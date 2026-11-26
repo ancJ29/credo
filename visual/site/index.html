@@ -23,7 +23,6 @@
   --muted: #4d5f76;
   --line: #c4d2e3;
   --soft: #eef3fa;
-  --hatch: rgb(19 36 59 / 0.08);
   /* The page's own blue, every value a shade of the Steel scale (0 lightest, 9 darkest): the fill,
      text on it, blue text, a tint, and edges and marks. */
   --accent: #4a76a9; /* steel 6 */
@@ -49,7 +48,6 @@
     --muted: #94a6bc;
     --line: #2f3f55;
     --soft: #1e2c3e;
-    --hatch: rgb(255 255 255 / 0.06);
     --accent: #324e71; /* steel 8 */
     --accent-ink: #ffffff;
     --accent-text: #9bc1e7; /* steel 3 */
@@ -73,7 +71,6 @@
   --muted: #94a6bc;
   --line: #2f3f55;
   --soft: #1e2c3e;
-  --hatch: rgb(255 255 255 / 0.06);
   --accent: #324e71; /* steel 8 */
   --accent-ink: #ffffff;
   --accent-text: #9bc1e7; /* steel 3 */
@@ -167,19 +164,30 @@ kbd {
 .map-head .lede { margin: 0; color: var(--muted); grid-column: 1; }
 .build-line { margin: 0; color: var(--muted); font-size: 13px; text-align: right; grid-column: 2; grid-row: 1 / span 2; max-width: 46ch; }
 .build-line code { font: 12px ui-monospace, Menlo, monospace; color: var(--ink); }
-.map {
-  display: grid;
-  grid-template-columns: 128px repeat(var(--parts), minmax(0, 1fr));
-  gap: 8px;
+.map { --heads-h: 28px; display: flex; flex-direction: column; gap: 12px; }
+/* The heads stay under the top line while the map scrolls; a band is its role's frame, and its
+   name stays at the band's top under the heads. Heads and bands share one column template and one
+   inline padding (a band's 10 px and its 1 px edge) so their columns line up. */
+.heads {
+  position: sticky; top: var(--top-h); z-index: 3; height: var(--heads-h); background: var(--table);
+  display: grid; grid-template-columns: var(--cols); gap: 8px; align-items: center; padding: 0 11px;
+}
+.lane {
+  display: grid; grid-template-columns: var(--cols); gap: 8px; padding: 10px;
+  background: var(--soft); border: 1px solid var(--line); border-radius: 10px;
 }
 .colhead { font-size: 13px; font-weight: 600; color: var(--muted); padding: 0 2px; }
-.person { display: grid; align-content: center; padding: 8px 2px; font-size: 14px; line-height: 1.35; }
-.person span { color: var(--muted); font-size: 13px; }
-.cell { display: grid; gap: 8px; align-content: start; min-width: 0; min-height: 96px; }
-.cell.empty {
-  border: 1px dashed var(--line); border-radius: 6px;
-  background: repeating-linear-gradient(135deg, transparent 0 7px, var(--hatch) 7px 8px);
+.person {
+  position: sticky; top: calc(var(--top-h) + var(--heads-h)); align-self: start;
+  display: grid; padding: 8px 2px; font-size: 14px; line-height: 1.35;
 }
+.person span { color: var(--muted); font-size: 13px; }
+.cell {
+  display: grid; gap: 8px; align-content: start; min-width: 0;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr));
+}
+.cell.empty { min-height: 48px; border: 1px dashed var(--line); border-radius: 6px; place-items: center; }
+.cell.empty::after { content: "\2014"; color: var(--muted); }
 .card {
   display: grid; align-content: start; justify-items: start; gap: 4px; min-width: 0;
   padding: 10px 12px; border: 0; border-radius: 6px; border-left: 3px solid var(--yes);
@@ -189,7 +197,7 @@ kbd {
 .card b { font-size: 14px; line-height: 1.35; font-weight: 600; }
 .card:hover b { text-decoration: underline; text-underline-offset: 3px; }
 .card .sub { color: var(--muted); font-size: 13px; }
-.card .part { display: none; color: var(--muted); font-size: 12px; }
+.card .part { color: var(--muted); font-size: 12px; }
 .pills { display: flex; flex-wrap: wrap; gap: 4px; }
 .pill { font-size: 12px; padding: 1px 7px; border-radius: 999px; background: var(--soft); color: var(--muted); }
 .pill.left { background: var(--accent); color: var(--accent-ink); }
@@ -335,12 +343,11 @@ body.look .bar .ask-text, body.look .bar .answer { display: none; }
 .help dt { text-align: right; }
 
 @media (max-width: 860px) {
-  .map { display: block; }
-  .colhead, .cell.empty, .map > .corner { display: none; }
-  .person { padding: 14px 2px 6px; border-top: 1px solid var(--line); margin-top: 6px; }
-  .cell { min-height: 0; margin-bottom: 8px; }
+  .heads, .cell.empty { display: none; }
+  .lane { display: block; }
+  .person { position: static; padding: 4px 2px 8px; }
+  .cell { grid-template-columns: 1fr; margin-bottom: 8px; }
   .card { width: 100%; }
-  .card .part { display: block; }
   .map-head { grid-template-columns: 1fr; }
   .build-line { grid-column: 1; grid-row: auto; text-align: left; }
 }

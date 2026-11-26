@@ -454,13 +454,28 @@ describe('the walks page', () => {
     expect(stored('answers:p1')!['office-b/b1']).toMatchObject({ answer: 'yes' });
   });
 
-  it('places the map as one cell per person and stage, whatever a cell holds', async () => {
+  it('sizes each part of the day by its fullest cell: slim where no one has a walk, double where a cell holds three or more', async () => {
+    await load({ name: 'p1' });
+    expect($('map').style.getPropertyValue('--cols')).toBe(
+      '128px minmax(64px, 0.5fr) minmax(0, 1fr)',
+    );
+
+    const data = makeData();
+    data.walks.push(walk('office-d', 'office', 'daily', ['d1']));
+    await load({ data, name: 'p1' });
+    expect($('map').style.getPropertyValue('--cols')).toBe(
+      '128px minmax(64px, 0.5fr) minmax(0, 2fr)',
+    );
+  });
+
+  it('places the map as one band per person, each holding its name and one cell per part of the day', async () => {
     await load({ name: 'p1' });
 
-    const cells = [...document.querySelectorAll('#map > .cell')];
+    const cells = [...document.querySelectorAll('#map > .lane > .cell')];
     expect(cells).toHaveLength(4);
-    expect(document.querySelectorAll('#map > .person')).toHaveLength(2);
-    expect(document.querySelectorAll('#map > .colhead')).toHaveLength(2);
+    expect(document.querySelectorAll('#map > .lane')).toHaveLength(2);
+    expect(document.querySelectorAll('#map > .lane > .person')).toHaveLength(2);
+    expect(document.querySelectorAll('#map > .heads > .colhead')).toHaveLength(2);
     expect(cells.map((cell) => cell.className)).toEqual([
       'cell empty',
       'cell',
@@ -470,7 +485,6 @@ describe('the walks page', () => {
     expect(cells[0].getAttribute('title')).toBe(words('emptyCell'));
     expect(cells[1].querySelectorAll('.card')).toHaveLength(2);
     expect(cells[3].querySelectorAll('.card')).toHaveLength(1);
-    expect($('map').style.getPropertyValue('--parts')).toBe('2');
     expect(text('map-sum')).toBe(words('mapSumLeft', { left: 6, all: 6, fresh: 6, changed: 0 }));
     expect(text('build-line')).toBe(
       `${words('blBranch')}walks-page${words('blCommit')}abc123def${words('blTimes', { committed: '2026-11-03 00:25 +07', built: '2026-11-03 00:30 +07' })}`,
