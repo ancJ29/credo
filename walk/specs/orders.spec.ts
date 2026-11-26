@@ -73,6 +73,9 @@ async function seed(): Promise<Seeded> {
 /** The init script of each page's latest opening, to be removed by the next. */
 const setups = new WeakMap<Page, Awaited<ReturnType<Page['addInitScript']>>>();
 
+/** The pages whose lost-photo address already fails at once, so a route is never stacked. */
+const photoRouted = new WeakSet<Page>();
+
 type Opening = {
   path: string;
   /** The failure the fake answers once; the full run provokes it in its own way. */
@@ -105,6 +108,11 @@ async function open(page: Page, language: Language, opening: Opening): Promise<O
         [language, handle],
       ),
     );
+    if (!photoRouted.has(page)) {
+      photoRouted.add(page);
+      // The fake's lost photo must fail at once, whatever the machine's network.
+      await page.route('https://photos.invalid/**', (route) => route.abort());
+    }
     const { path, cue, noDrivers, photoLost } = opening;
     const glue = path.includes('?') ? '&' : '?';
     await page.goto(
