@@ -121,4 +121,42 @@ describe('the password box', () => {
     expect(note()).toBe(WORDS.broken);
     expect(open()).toBe(false);
   });
+
+  describe('from a file', () => {
+    // jsdom's own address cannot be changed: a stand-in window of the four things the box reads
+    const standIn = (protocol: string) => {
+      const getItem = vi.fn(() => null);
+      const setItem = vi.fn();
+      const win = {
+        document,
+        crypto: webcrypto,
+        localStorage: { getItem, setItem },
+        location: { protocol },
+      } as unknown as Window;
+      return { win, getItem, setItem };
+    };
+
+    it('opens at once, remembering nothing, when the walks page is opened from a file', async () => {
+      const { win, getItem, setItem } = standIn('file:');
+      startGate(await hashOf('right'), win, { openOnFile: true });
+      expect(open()).toBe(true);
+      expect(box()).toBeNull();
+      expect(getItem).not.toHaveBeenCalled();
+      expect(setItem).not.toHaveBeenCalled();
+    });
+
+    it('asks at a web address even with the option', async () => {
+      const { win } = standIn('https:');
+      startGate(await hashOf('right'), win, { openOnFile: true });
+      expect(open()).toBe(false);
+      expect(box()).not.toBeNull();
+    });
+
+    it('asks from a file without the option, as the docs site calls it', async () => {
+      const { win } = standIn('file:');
+      startGate(await hashOf('right'), win);
+      expect(open()).toBe(false);
+      expect(box()).not.toBeNull();
+    });
+  });
 });

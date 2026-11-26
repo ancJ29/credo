@@ -2,7 +2,9 @@
 // password is typed the page's content is hidden and a plain box asks for it; the entry's SHA-256
 // (a fixed prefix plus the entry) is compared with the hash the build put in `ops/site-password.sha256`.
 // A right entry is remembered in this browser. It stops a curious outsider, not a determined one:
-// the page's own files are public. Browser code only; `gate-file.ts` is the build's reading of the hash.
+// the page's own files are public. The walks page alone passes `openOnFile`: opened from disk (a
+// `file:` address) it opens at once and remembers nothing, while at any web address it still asks;
+// the docs site never passes it, so it asks everywhere. Browser code only; `gate-file.ts` is the build's reading of the hash.
 
 /** Put before the entry before it is hashed. `ops/site-password.sh` writes the same prefix. */
 export const GATE_PREFIX = 'credo-site-gate:';
@@ -56,14 +58,15 @@ function remember(win: Window, hash: string) {
   }
 }
 
-/** Opens the page at once for a browser that remembers the right password, else draws the box. */
-export function startGate(hash: string, win: Window = window) {
+/** Opens the page at once for a browser that remembers the right password, or, with `openOnFile`, for
+ * a page opened from a file (nothing is remembered); else draws the box. */
+export function startGate(hash: string, win: Window = window, { openOnFile = false } = {}) {
   const doc = win.document;
   const open = () => {
     doc.documentElement.setAttribute('data-site-gate', 'open');
     doc.getElementById(BOX)?.remove();
   };
-  if (remembered(win) === hash) {
+  if ((openOnFile && win.location.protocol === 'file:') || remembered(win) === hash) {
     open();
     return;
   }
