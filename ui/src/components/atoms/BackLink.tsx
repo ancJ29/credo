@@ -9,7 +9,7 @@ const LOOK = {
   style: { display: 'inline-flex', gap: 6, alignItems: 'center' },
 } as const;
 
-/** A link back to where its caller says: a small arrow before its words, in the brand's shade 7. */
+/** A link back to where its caller says: a small arrow before its words, in the brand's shade 7; a caller that gives `onClick` is told the click and may stop the move to ask first. */
 export function BackLink({
   href,
   children,
@@ -17,7 +17,6 @@ export function BackLink({
 }: {
   href: string;
   children: string;
-  /** Told the click, which it may stop to ask first. */
   onClick?: (event: MouseEvent) => void;
 }) {
   // Inside the app's router the address is a move within the app, never a page load; the gallery draws it outside one.

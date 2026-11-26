@@ -989,8 +989,8 @@ export const ENTRIES: Entry[] = [
     name: 'BackLink',
     kind: 'Text',
     description:
-      "A link back to where its caller says: a small arrow before its words, in the brand's shade 7.",
-    props: 'href: string · children: string',
+      "A link back to where its caller says: a small arrow before its words, in the brand's shade 7; a caller that gives `onClick` is told the click and may stop the move to ask first.",
+    props: 'href: string · children: string · onClick?: (event: MouseEvent) => void',
     useWhen: ['A page leads back to where it came from, as one line under its content.'],
     dontUseWhen: ['A button that does something: use a button.', 'A link inside running text.'],
     states: [{ name: 'Default', node: <BackLinkSample /> }],

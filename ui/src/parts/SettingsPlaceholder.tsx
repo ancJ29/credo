@@ -33,10 +33,14 @@ export function SettingsPlaceholder({ id }: { id: keyof typeof PLANNED }) {
         >
           <Stack gap="xs">
             <Group justify="space-between" wrap="nowrap">
-              <Text fw={WEIGHTS.emphasis}>{t(`settings.group.${id}.${card}.title`)}</Text>
+              <Text fw={WEIGHTS.emphasis}>
+                {t(`settings.group.${id}.${card}.title` as 'settings.group.staff.roles.title')}
+              </Text>
               <Tag meaning="warning">{t('settings.coming')}</Tag>
             </Group>
-            <Text {...TYPE.caption}>{t(`settings.group.${id}.${card}.line`)}</Text>
+            <Text {...TYPE.caption}>
+              {t(`settings.group.${id}.${card}.line` as 'settings.group.staff.roles.line')}
+            </Text>
             <Stack gap={6} aria-hidden>
               <Skeleton height={10} width="55%" animate={false} />
               <Skeleton height={10} width="80%" animate={false} />

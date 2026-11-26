@@ -155,7 +155,7 @@ describe('a group’s header and its placeholder', () => {
     for (const [id, cards] of Object.entries(PLANNED))
       for (const card of cards)
         for (const dictionary of [words, wordsVi]) {
-          const group = dictionary.group[id as keyof typeof PLANNED] as Record<
+          const group = dictionary.group[id as keyof typeof PLANNED] as unknown as Record<
             string,
             { title: string; line: string }
           >;
