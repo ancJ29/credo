@@ -121,6 +121,9 @@ describe('11: the theme’s heading, page-title and field-label weights read WEI
     expect(headings?.fontWeight).toBe(String(WEIGHTS.emphasis));
     expect(headings?.sizes?.h2?.fontWeight).toBe(String(WEIGHTS.title));
     expect(label.label.fontWeight).toBe(WEIGHTS.label);
+    expect(components?.InputWrapper?.defaultProps).toMatchObject({
+      inputWrapperOrder: ['label', 'input', 'description', 'error'],
+    });
   });
 });
 

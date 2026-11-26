@@ -174,7 +174,11 @@ export const themeOf = (colour: string) => {
       PasswordInput: PasswordInput.extend({
         classNames: { root: classes.passwordRoot, input: classes.password },
       }),
-      InputWrapper: Input.Wrapper.extend({ styles: { label: { fontWeight: WEIGHTS.label } } }),
+      // A hint sits below its input, so a row of fields shares one input line whichever carry a hint.
+      InputWrapper: Input.Wrapper.extend({
+        defaultProps: { inputWrapperOrder: ['label', 'input', 'description', 'error'] },
+        styles: { label: { fontWeight: WEIGHTS.label } },
+      }),
       // A plain badge reads its text from Mantine's stylesheet, white; named filled, it reads the rule.
       Badge: Badge.extend({
         defaultProps: { radius: TOKENS.badgeRadius, variant: changes ? 'filled' : undefined },
