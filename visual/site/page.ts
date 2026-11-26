@@ -237,23 +237,38 @@ type Vars = Record<string, string | number | boolean>;
     );
   }
 
-  // The map of the day: people down, the day's stages across; one cell may hold several walks.
+  // The map of the day: one band per person, the day's stages across; one cell may hold several
+  // walks. A stage is as wide as its fullest cell needs: slim where no one has a walk, double where a
+  // cell holds three or more.
   function renderMap() {
     const map = $('map');
-    map.style.setProperty('--parts', String(W.parts.length));
-    map.replaceChildren(el('span', 'corner'));
-    for (const part of W.parts) map.append(el('span', 'colhead', part.name[ui]));
+    const tracks = W.parts.map((part) => {
+      const most = Math.max(
+        ...W.people.map(
+          (p) => W.walks.filter((w) => w.person === p.id && w.part === part.id).length,
+        ),
+      );
+      if (most === 0) return 'minmax(64px, 0.5fr)';
+      return most >= 3 ? 'minmax(0, 2fr)' : 'minmax(0, 1fr)';
+    });
+    map.style.setProperty('--cols', ['128px', ...tracks].join(' '));
+    const heads = el('div', 'heads');
+    heads.append(el('span', 'corner'));
+    for (const part of W.parts) heads.append(el('span', 'colhead', part.name[ui]));
+    map.replaceChildren(heads);
     for (const p of W.people) {
+      const lane = el('div', 'lane');
       const who = el('div', 'person');
       who.append(el('b', '', p.name[ui]), el('span', '', t(`dev_${p.device}`)));
-      map.append(who);
+      lane.append(who);
       for (const part of W.parts) {
         const walks = W.walks.filter((w) => w.person === p.id && w.part === part.id);
         const cell = el('div', walks.length ? 'cell' : 'cell empty');
         if (!walks.length) cell.title = t('emptyCell');
         for (const walk of walks) cell.append(card(walk, part));
-        map.append(cell);
+        lane.append(cell);
       }
+      map.append(lane);
     }
     const items = allItems();
     const left = items.filter(isLeft).length;
