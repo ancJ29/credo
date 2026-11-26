@@ -244,7 +244,9 @@ type Vars = Record<string, string | number | boolean>;
     const map = $('map');
     const tracks = W.parts.map((part) => {
       const most = Math.max(
-        ...W.people.map((p) => W.walks.filter((w) => w.person === p.id && w.part === part.id).length),
+        ...W.people.map(
+          (p) => W.walks.filter((w) => w.person === p.id && w.part === part.id).length,
+        ),
       );
       if (most === 0) return 'minmax(64px, 0.5fr)';
       return most >= 3 ? 'minmax(0, 2fr)' : 'minmax(0, 1fr)';
