@@ -1217,7 +1217,7 @@ describe('the walks page', () => {
   it('lists B, Shift+X and Esc in the help box', async () => {
     await load({ name: 'p1' });
     press('?');
-    const help = $('helpbox').textContent!;
+    const help = $('helpbox').textContent;
     for (const key of ['hB', 'hX', 'hEsc']) expect(help).toContain(words(key));
     const keys = [...$('helpbox').querySelectorAll('dt')].map((dt) => dt.textContent);
     expect(keys).toEqual(expect.arrayContaining(['B', '⇧ X', 'Esc']));
