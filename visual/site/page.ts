@@ -51,30 +51,74 @@ type Vars = Record<string, string | number | boolean>;
   // Storage: every read and write may throw (a private window, a blocked site, an opaque origin),
   // and the page works without it, its answers then living until the page closes.
   const PREFIX = 'credo-walks:';
+  // Memory stands in for storage only where the browser refuses it: a read that threw, or a key whose
+  // last write did not reach storage. Anywhere else a key storage lacks is gone, as when another tab
+  // cleared it, and this tab never writes it back.
   const memory: Record<string, unknown> = {};
+  const refused = new Set<string>();
   const store = {
     get<T>(name: string, fallback: T): T {
+      let threw = false;
       try {
         const raw = window.localStorage.getItem(PREFIX + name);
         if (raw !== null) return JSON.parse(raw) as T;
       } catch {
-        /* read from memory below */
+        threw = true;
       }
-      return name in memory ? (memory[name] as T) : fallback;
+      return (threw || refused.has(name)) && name in memory ? (memory[name] as T) : fallback;
     },
     set(name: string, value: unknown) {
       memory[name] = value;
       try {
         window.localStorage.setItem(PREFIX + name, JSON.stringify(value));
+        refused.delete(name);
       } catch {
-        /* kept in memory only */
+        refused.add(name);
       }
+    },
+    // Every name this page keeps, by the prefix and nothing else: another page's key is not ours.
+    names(): string[] {
+      const found = new Set(refused);
+      try {
+        for (const key of Object.keys(window.localStorage))
+          if (key.startsWith(PREFIX)) found.add(key.slice(PREFIX.length));
+      } catch {
+        /* storage is refused: only what memory holds */
+      }
+      return [...found];
+    },
+    // How many answers the page keeps, and under how many names.
+    tally(): { answers: number; names: number } {
+      let answers = 0;
+      let names = 0;
+      for (const name of store.names()) {
+        if (!name.startsWith('answers:')) continue;
+        const n = Object.keys(store.get<Record<string, unknown>>(name, {})).length;
+        if (n) {
+          answers += n;
+          names += 1;
+        }
+      }
+      return { answers, names };
+    },
+    // Removes every key of the page, one by one, and returns what it removed.
+    takeAll(): Record<string, unknown> {
+      const taken: Record<string, unknown> = {};
+      const names = store.names();
+      for (const name of names) taken[name] = store.get(name, null);
+      try {
+        for (const name of names) window.localStorage.removeItem(PREFIX + name);
+      } catch {
+        /* storage is refused: nothing there to remove */
+      }
+      for (const name of Object.keys(memory)) delete memory[name];
+      refused.clear();
+      return taken;
     },
   };
 
   // The page's own words, Tiếng Việt first. The screens open in the language their person reads.
-  const savedLang = store.get<Lang>('page-lang', 'vi');
-  let ui: Lang = LANGS.includes(savedLang) ? savedLang : 'vi';
+  let ui: Lang = 'vi';
   function t(key: string, vars?: Vars) {
     const text = WORDS[ui][key];
     return text.replace(/\{(\w+)\}/g, (_all, name: string) => String(vars![name]));
@@ -110,8 +154,18 @@ type Vars = Record<string, string | number | boolean>;
     show: null as string | null, // a device id; null is the person's own
     look: false,
     memo: null as 'no' | 'memo' | null,
-    listOpen: store.get('list-open', !window.matchMedia('(max-width: 760px)').matches),
+    listOpen: true,
+    last: '', // the last name used on this browser
   };
+  // What the browser keeps, read into the page's state: the language, the list's fold and the last
+  // name. The load, the clear and its Undo all come here, so no field is missed.
+  function readStorage() {
+    const lang = store.get<Lang>('page-lang', 'vi');
+    ui = LANGS.includes(lang) ? lang : 'vi';
+    state.listOpen = store.get('list-open', !window.matchMedia('(max-width: 760px)').matches);
+    state.last = store.get('last-name', '');
+  }
+  readStorage();
   // Answers are kept under the name, trimmed and compared without case.
   const nameKey = () => state.name.trim().toLowerCase();
   const answers = () => store.get<Record<string, Answer>>(`answers:${nameKey()}`, {});
@@ -308,7 +362,7 @@ type Vars = Record<string, string | number | boolean>;
     state.look = false;
     state.memo = null;
     closeMenu();
-    whoName.value = state.name || store.get('last-name', '');
+    whoName.value = state.name || state.last;
     render();
     whoName.focus();
   }
@@ -320,9 +374,40 @@ type Vars = Record<string, string | number | boolean>;
       return;
     }
     state.name = name;
+    state.last = name;
     store.set('last-name', name);
+    kept = null; // a name entered drops the copy a clear kept
+    $('undo').hidden = true;
     whoName.blur();
     toMap();
+  }
+
+  let undoTimer: ReturnType<typeof setTimeout> | undefined;
+  // The clear: what it removed, kept until a name is entered, so Undo puts it all back.
+  let kept: Record<string, unknown> | null = null;
+  function askClear() {
+    const { answers, names } = store.tally();
+    $('clear-h').textContent = t('clearKeeps', { n: answers, k: names });
+    closeMenu();
+    $('clear-box').hidden = false;
+    $('clear-cancel').focus();
+  }
+  function clearAll() {
+    $('clear-box').hidden = true;
+    kept = store.takeAll();
+    state.name = '';
+    readStorage();
+    clearTimeout(undoTimer);
+    $('undo-t').textContent = t('clearDone');
+    $('undo').hidden = false;
+    $('undo-btn').onclick = () => {
+      for (const [name, value] of Object.entries(kept!)) store.set(name, value);
+      kept = null;
+      $('undo').hidden = true;
+      readStorage();
+      showWho();
+    };
+    showWho();
   }
 
   function openWalk(id: string) {
@@ -377,8 +462,7 @@ type Vars = Record<string, string | number | boolean>;
     );
 
     if (view === 'who') {
-      const last = store.get('last-name', '');
-      $('who-note').textContent = last ? t('whoSeen', { name: last }) : '';
+      $('who-note').textContent = state.last ? t('whoSeen', { name: state.last }) : '';
       $('where').replaceChildren();
       return;
     }
@@ -630,7 +714,6 @@ type Vars = Record<string, string | number | boolean>;
     $('all-box').hidden = false;
     $('all-go').focus();
   }
-  let undoTimer: ReturnType<typeof setTimeout> | undefined;
   function allYes() {
     $('all-box').hidden = true;
     const walk = walkOf(state.at!.walk);
@@ -748,6 +831,9 @@ type Vars = Record<string, string | number | boolean>;
   $('all-yes-bar').addEventListener('click', askAllYes);
   $('all-go').addEventListener('click', allYes);
   $('all-cancel').addEventListener('click', () => ($('all-box').hidden = true));
+  $('clear-btn').addEventListener('click', askClear);
+  $('clear-go').addEventListener('click', clearAll);
+  $('clear-cancel').addEventListener('click', () => ($('clear-box').hidden = true));
   $('look').addEventListener('click', toggleLook);
   $('badge').addEventListener('click', toggleLook);
   $('menu-btn').addEventListener('click', () => ($('menu').hidden ? openMenu() : closeMenu()));
@@ -773,13 +859,15 @@ type Vars = Record<string, string | number | boolean>;
 
   document.addEventListener('keydown', (event) => {
     if (event.metaKey || event.ctrlKey || event.altKey) return;
-    const dialogs = !$('block').hidden || !$('helpbox').hidden || !$('all-box').hidden;
+    const dialogs =
+      !$('block').hidden || !$('helpbox').hidden || !$('all-box').hidden || !$('clear-box').hidden;
     if (event.key === 'Escape') {
       if (dialogs || !$('menu').hidden) {
         closeMenu();
         $('block').hidden = true;
         $('helpbox').hidden = true;
         $('all-box').hidden = true;
+        $('clear-box').hidden = true;
       } else if (state.memo) cancelMemo();
       else if (state.look) toggleLook();
       return;
@@ -791,9 +879,15 @@ type Vars = Record<string, string | number | boolean>;
       $('helpbox').hidden = false;
       return;
     }
+    if (k === 'x' && event.shiftKey && state.view !== 'who') {
+      event.preventDefault();
+      askClear();
+      return;
+    }
     if (state.view !== 'walk') return;
     const walk = walkOf(state.at!.walk);
     const acts: Record<string, () => void> = {
+      b: toMap,
       f: toggleLook,
       s: toggleList,
       arrowright: () => step(1),
