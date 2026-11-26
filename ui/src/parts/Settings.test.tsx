@@ -113,6 +113,62 @@ describe('Settings', () => {
     expect(onSave).toHaveBeenCalledExactlyOnceWith({ ...config, name: 'New name' });
   });
 
+  /** Two groups each hold a change: the name in Branding, the first language off in Languages. */
+  const twoChanges = async () => {
+    const onSave = vi.fn();
+    const drawn = draw(<Settings {...props({ onSave })} />);
+    await userEvent.clear(screen.getByLabelText(labelled(words.name)));
+    await userEvent.type(screen.getByLabelText(labelled(words.name)), 'New name');
+    drawn.rerender(<Settings {...props({ onSave, group: 'languages' })} />);
+    await userEvent.click(screen.getByRole('checkbox', { name: LANGUAGE_NAMES.vi }));
+    drawn.rerender(<Settings {...props({ onSave })} />);
+    return { onSave, drawn };
+  };
+  const dotOf = (group: 'branding' | 'languages') =>
+    screen.queryByRole('img', {
+      name: words.dirty.replace('{{group}}', words.group[group].name),
+    });
+  const languageBox = () =>
+    screen.getByRole<HTMLInputElement>('checkbox', { name: LANGUAGE_NAMES.vi });
+
+  it('a save sends only the open group’s change and the other group’s change stays, in its form and its dot', async () => {
+    const { onSave, drawn } = await twoChanges();
+
+    await userEvent.click(save());
+    expect(onSave).toHaveBeenCalledExactlyOnceWith({ ...config, name: 'New name' });
+
+    // the page now hands the saved settings back, without making the form again
+    const stored = { ...config, name: 'New name' };
+    drawn.rerender(<Settings {...props({ onSave, config: stored, group: 'languages' })} />);
+    expect(languageBox().checked).toBe(false);
+    expect(dotOf('languages')).toBeTruthy();
+    expect(dotOf('branding')).toBeNull();
+  });
+
+  it('Undo takes back only the open group’s change', async () => {
+    const { drawn } = await twoChanges();
+
+    await userEvent.click(screen.getByRole('button', { name: words.undo }));
+    expect(screen.getByLabelText<HTMLInputElement>(labelled(words.name)).value).toBe(config.name);
+    expect(dotOf('branding')).toBeNull();
+    expect(dotOf('languages')).toBeTruthy();
+
+    drawn.rerender(<Settings {...props({ group: 'languages' })} />);
+    expect(languageBox().checked).toBe(false);
+  });
+
+  it('Discard on the leave question takes back only the open group’s change', async () => {
+    await twoChanges();
+
+    await userEvent.click(
+      screen.getByRole('link', { name: new RegExp(words.group.languages.name) }),
+    );
+    await userEvent.click(screen.getByRole('button', { name: words.leaveDiscard }));
+
+    expect(dotOf('branding')).toBeNull();
+    expect(dotOf('languages')).toBeTruthy();
+  });
+
   it('refuses a save without a name, or with a colour that is not #rrggbb', async () => {
     draw(<Settings {...props()} />);
     expect(screen.queryByRole('button', { name: words.save })).toBeNull();

@@ -29,6 +29,9 @@ export function SettingsPage({ api, doc, onDoc, onSignedOut, onForbidden }: Prop
     kind: 'saved' | 'failed' | 'refused' | 'conflict';
   } | null>(null);
   const [saving, setSaving] = useState(false);
+  /** Raised by a reload from the server, which starts the form fresh; a save does not, so another
+   * group's unsaved change survives it. */
+  const [reloads, setReloads] = useState(0);
   const [pictureOutcome, setPictureOutcome] =
     useState<ComponentProps<typeof Settings>['pictureOutcome']>(null);
 
@@ -79,6 +82,7 @@ export function SettingsPage({ api, doc, onDoc, onSignedOut, onForbidden }: Prop
     setOutcome(null);
     try {
       onDoc(await api.getConfig());
+      setReloads((count) => count + 1);
       setStatus('ready');
     } catch {
       setStatus('failed');
@@ -91,7 +95,7 @@ export function SettingsPage({ api, doc, onDoc, onSignedOut, onForbidden }: Prop
 
   return (
     <Settings
-      key={doc.version}
+      key={reloads}
       status={status}
       group={group}
       config={doc.config}

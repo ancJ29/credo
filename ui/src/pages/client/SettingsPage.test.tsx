@@ -2,14 +2,15 @@ import { type ConfigDoc, NO_PICTURES, type TenantConfig } from '@credo/shared';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import { MemoryRouter, useLocation } from 'react-router';
+import { MemoryRouter, useLocation, useNavigate } from 'react-router';
+import { useState } from 'react';
 import { render } from '@testing-library/react';
 import { Providers } from '../../frame/Providers';
 import { draw } from '../../../tests/render';
 import { ApiError, type Api } from '../../api';
 import { SettingsPage } from './SettingsPage';
 
-import { DICTIONARIES } from '../../i18n';
+import { DICTIONARIES, LANGUAGE_NAMES } from '../../i18n';
 
 const words = DICTIONARIES.en;
 const starting = (word: string) => new RegExp(`^${word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`);
@@ -244,5 +245,56 @@ describe('the settings page by its address', () => {
 
     await waitFor(() => expect(where()).toBe('/settings/languages'));
     expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('a save keeps another group’s unsaved change', async () => {
+    const saveConfig = vi
+      .fn()
+      .mockImplementation((sent: TenantConfig) =>
+        Promise.resolve({ kind: 'saved', doc: { ...doc, version: 'v2', config: sent } }),
+      );
+    const getConfig = vi.fn().mockResolvedValue({ ...doc, version: 'v3' });
+    const api = { saveConfig, getConfig } as unknown as Api;
+    const dot = (group: string) =>
+      screen.queryByRole('img', { name: words.settings.dirty.replace('{{group}}', group) });
+    function Held() {
+      const [held, setHeld] = useState(doc);
+      const navigate = useNavigate();
+      return (
+        <>
+          <SettingsPage
+            api={api}
+            doc={held}
+            onDoc={setHeld}
+            onSignedOut={vi.fn()}
+            onForbidden={vi.fn()}
+          />
+          {/* the browser's back and forward buttons: no leave question */}
+          <button onClick={() => void navigate('/settings/languages')}>to languages</button>
+          <button onClick={() => void navigate('/settings/branding')}>to branding</button>
+        </>
+      );
+    }
+    render(
+      <Providers colour="#2f7d6d" language="en" test>
+        <MemoryRouter initialEntries={['/settings/branding']}>
+          <Held />
+        </MemoryRouter>
+      </Providers>,
+    );
+    await userEvent.type(screen.getByLabelText(starting(words.settings.name)), 'x');
+    await userEvent.click(screen.getByRole('button', { name: 'to languages' }));
+    await userEvent.click(screen.getByRole('checkbox', { name: LANGUAGE_NAMES.vi }));
+    await userEvent.click(screen.getByRole('button', { name: 'to branding' }));
+
+    await userEvent.click(screen.getByRole('button', { name: words.settings.save }));
+    await waitFor(() => expect(dot(words.settings.group.branding.name)).toBeNull());
+
+    expect(saveConfig).toHaveBeenCalledExactlyOnceWith({ ...config, name: 'Minh Phátx' }, 'v1');
+    expect(dot(words.settings.group.languages.name)).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: 'to languages' }));
+    expect(
+      screen.getByRole<HTMLInputElement>('checkbox', { name: LANGUAGE_NAMES.vi }).checked,
+    ).toBe(false);
   });
 });
