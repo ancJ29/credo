@@ -2,6 +2,9 @@ import { type ConfigDoc, NO_PICTURES, type TenantConfig } from '@credo/shared';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
+import { MemoryRouter, useLocation } from 'react-router';
+import { render } from '@testing-library/react';
+import { Providers } from '../../frame/Providers';
 import { draw } from '../../../tests/render';
 import { ApiError, type Api } from '../../api';
 import { SettingsPage } from './SettingsPage';
@@ -166,5 +169,80 @@ describe('a picture saved at its choice on the settings page', () => {
     );
     await choose();
     await waitFor(() => expect(onSignedOut).toHaveBeenCalledOnce());
+  });
+});
+
+/** Where the router stands, so a move the page makes can be read. */
+function Where() {
+  return <output data-testid="where">{useLocation().pathname}</output>;
+}
+
+describe('the settings page by its address', () => {
+  const at = (path: string, api: Partial<Api> = {}, onDoc = vi.fn()) =>
+    render(
+      <Providers colour="#2f7d6d" language="en" test>
+        <MemoryRouter initialEntries={[path]}>
+          <SettingsPage
+            api={api as Api}
+            doc={doc}
+            onDoc={onDoc}
+            onSignedOut={vi.fn()}
+            onForbidden={vi.fn()}
+          />
+          <Where />
+        </MemoryRouter>
+      </Providers>,
+    );
+  const where = () => screen.getByTestId('where').textContent;
+
+  it('a group’s address opens that group, and a bare one opens the first', () => {
+    const { unmount } = at('/settings/languages');
+    expect(screen.getByLabelText(words.settings.defaultLanguage)).toBeTruthy();
+    expect(screen.queryByLabelText(starting(words.settings.name))).toBeNull();
+    unmount();
+
+    at('/settings/');
+    expect(screen.getByLabelText(starting(words.settings.name))).toBeTruthy();
+    expect(where()).toBe('/settings/');
+  });
+
+  it('an address that names no group goes to the list', async () => {
+    at('/settings/nope');
+
+    await waitFor(() => expect(where()).toBe('/settings'));
+    expect(screen.getByLabelText(starting(words.settings.name))).toBeTruthy();
+  });
+
+  it('a group’s save sends the stored settings with its change, says which group is saved, and goes on to the group asked for', async () => {
+    const saved = { ...doc, version: 'v2', config: { ...config, name: 'Minh Phátx' } };
+    const saveConfig = vi.fn().mockResolvedValue({ kind: 'saved', doc: saved });
+    const onDoc = vi.fn();
+    at('/settings/branding', { saveConfig }, onDoc);
+    await userEvent.type(screen.getByLabelText(starting(words.settings.name)), 'x');
+
+    await userEvent.click(
+      screen.getByRole('link', { name: starting(words.settings.group.languages.name) }),
+    );
+    await userEvent.click(screen.getByRole('button', { name: words.settings.leaveSave }));
+
+    await waitFor(() => expect(where()).toBe('/settings/languages'));
+    expect(saveConfig).toHaveBeenCalledExactlyOnceWith(saved.config, 'v1');
+    expect(onDoc).toHaveBeenCalledWith(saved);
+  });
+
+  it('a conflict is told in the group saved, and not in another group', async () => {
+    const saveConfig = vi.fn().mockResolvedValue({ kind: 'conflict' });
+    at('/settings/branding', { saveConfig });
+    await userEvent.type(screen.getByLabelText(starting(words.settings.name)), 'x');
+
+    await userEvent.click(screen.getByRole('button', { name: words.settings.save }));
+    expect((await screen.findByRole('alert')).textContent).toContain(words.settings.conflict);
+    await userEvent.click(
+      screen.getByRole('link', { name: starting(words.settings.group.languages.name) }),
+    );
+    await userEvent.click(screen.getByRole('button', { name: words.settings.leaveDiscard }));
+
+    await waitFor(() => expect(where()).toBe('/settings/languages'));
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 });

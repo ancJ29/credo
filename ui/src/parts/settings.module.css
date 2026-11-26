@@ -1,0 +1,145 @@
+/* The settings page's frame: the list of groups beside a group from `sm` (768), the list or a group alone below. */
+.layout {
+  display: grid;
+  gap: var(--mantine-spacing-lg);
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+}
+
+@media (min-width: 48em) {
+  .layout {
+    grid-template-columns: 200px minmax(0, 1fr);
+  }
+}
+
+@media (min-width: 62em) {
+  .layout {
+    grid-template-columns: 236px minmax(0, 1fr);
+    gap: var(--mantine-spacing-xl);
+  }
+}
+
+.rail {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+@media (min-width: 48em) {
+  .rail {
+    position: sticky;
+    top: var(--mantine-spacing-md);
+  }
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--mantine-spacing-sm);
+  width: 100%;
+  padding: var(--mantine-spacing-xs) var(--mantine-spacing-sm);
+  border-left: 3px solid transparent;
+  border-radius: 0 var(--mantine-radius-md) var(--mantine-radius-md) 0;
+  color: inherit;
+  text-decoration: none;
+}
+
+.row:hover {
+  background: var(--mantine-color-default-hover);
+}
+
+.row[aria-current='true'] {
+  background: var(--mantine-color-default-hover);
+  border-left-color: var(--credo-brand-text);
+}
+
+.words {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+
+.summary {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.go {
+  color: var(--mantine-color-dimmed);
+}
+
+/* On a phone the list is a plain list of full rows, a line between them. */
+@media (max-width: 47.99em) {
+  .rail {
+    gap: 0;
+  }
+
+  .row {
+    border-left: 0;
+    border-radius: 0;
+    padding: var(--mantine-spacing-sm) var(--mantine-spacing-xs);
+  }
+
+  .row + .row {
+    border-top: 1px solid var(--mantine-color-default-border);
+  }
+}
+
+@media (min-width: 48em) {
+  .go {
+    display: none;
+  }
+}
+
+/* A group with a preview: the preview above its cards, and beside them where the width allows. */
+.group {
+  display: grid;
+  gap: var(--mantine-spacing-lg);
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: 'preview' 'cards';
+  align-items: start;
+}
+
+@media (min-width: 80em) {
+  .group {
+    grid-template-columns: minmax(0, 1fr) 340px;
+    grid-template-areas: 'cards preview';
+  }
+
+  .preview {
+    position: sticky;
+    top: var(--mantine-spacing-md);
+  }
+}
+
+.preview {
+  grid-area: preview;
+  min-width: 0;
+}
+
+.cards {
+  grid-area: cards;
+  min-width: 0;
+}
+
+/* The save bar stays at the foot of the screen while its group scrolls; a phone's menu bar is above it. */
+.bar {
+  position: sticky;
+  bottom: var(--mantine-spacing-md);
+  z-index: 11;
+  border-color: var(--credo-brand-text);
+}
+
+@media (max-width: 47.99em) {
+  .bar {
+    bottom: 4.5rem;
+  }
+}
+
+/* A card for a group still to come: the same card, drawn dashed. */
+.coming {
+  border-style: dashed;
+  border-width: 1.5px;
+}

@@ -1,5 +1,6 @@
 import { Anchor } from '@mantine/core';
 import { IconArrowLeft } from '@tabler/icons-react';
+import type { MouseEvent } from 'react';
 import { Link, useInRouterContext } from 'react-router';
 
 const LOOK = {
@@ -9,7 +10,16 @@ const LOOK = {
 } as const;
 
 /** A link back to where its caller says: a small arrow before its words, in the brand's shade 7. */
-export function BackLink({ href, children }: { href: string; children: string }) {
+export function BackLink({
+  href,
+  children,
+  onClick,
+}: {
+  href: string;
+  children: string;
+  /** Told the click, which it may stop to ask first. */
+  onClick?: (event: MouseEvent) => void;
+}) {
   // Inside the app's router the address is a move within the app, never a page load; the gallery draws it outside one.
   const inApp = useInRouterContext();
   const words = (
@@ -19,11 +29,11 @@ export function BackLink({ href, children }: { href: string; children: string })
     </>
   );
   return inApp ? (
-    <Anchor component={Link} to={href} {...LOOK}>
+    <Anchor component={Link} to={href} onClick={onClick} {...LOOK}>
       {words}
     </Anchor>
   ) : (
-    <Anchor href={href} {...LOOK}>
+    <Anchor href={href} onClick={onClick} {...LOOK}>
       {words}
     </Anchor>
   );

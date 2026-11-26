@@ -495,6 +495,7 @@ describe('the app', () => {
       '/settings',
     );
     await screen.findAllByText(wordsVi.nav.settings);
+    await userEvent.type(await screen.findByLabelText(labelled(wordsVi.settings.name)), 'x');
 
     await userEvent.click(
       await screen.findByRole('button', { name: DICTIONARIES.vi.settings.save }),
@@ -527,7 +528,9 @@ describe('the app', () => {
     expect(saveConfig).not.toHaveBeenCalled();
 
     await userEvent.click(screen.getByRole('button', { name: words.settings.save }));
-    expect((await screen.findByRole('status')).textContent).toBe(words.settings.saved);
+    expect((await screen.findByRole('status')).textContent).toBe(
+      words.settings.savedGroup.replace('{{group}}', words.settings.group.branding.name),
+    );
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Minh Phát Sài Gòn');
     expect(brandColour()).toBe('#b4532a');
   });
@@ -549,7 +552,9 @@ describe('the app', () => {
     await userEvent.type(name, 'Minh Phát Sài Gòn');
     await userEvent.click(screen.getByRole('button', { name: words.settings.save }));
 
-    expect((await screen.findByRole('status')).textContent).toBe(words.settings.saved);
+    expect((await screen.findByRole('status')).textContent).toBe(
+      words.settings.savedGroup.replace('{{group}}', words.settings.group.branding.name),
+    );
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Minh Phát Sài Gòn');
     expect(saveConfig).toHaveBeenCalledExactlyOnceWith(
       { ...config, name: 'Minh Phát Sài Gòn' },
@@ -574,7 +579,9 @@ describe('the app', () => {
     );
     await userEvent.click(screen.getByRole('button', { name: words.settings.save }));
 
-    expect((await screen.findByRole('status')).textContent).toBe(words.settings.saved);
+    expect((await screen.findByRole('status')).textContent).toBe(
+      words.settings.savedGroup.replace('{{group}}', words.settings.group.branding.name),
+    );
     expect(saveConfig).toHaveBeenCalledExactlyOnceWith({ ...config, colour: '#9e2d20' }, 'v1');
     expect(brandColour()).toBe('#9e2d20');
   });
@@ -618,6 +625,7 @@ describe('the app', () => {
       '/settings',
     );
 
+    await userEvent.type(await screen.findByLabelText(labelled(words.settings.name)), 'x');
     await userEvent.click(await screen.findByRole('button', { name: words.settings.save }));
 
     expect(await screen.findByLabelText(labelled(words.auth.username))).toBeTruthy();
@@ -637,6 +645,7 @@ describe('the app', () => {
       '/settings',
     );
 
+    await userEvent.type(await screen.findByLabelText(labelled(words.settings.name)), 'x');
     await userEvent.click(await screen.findByRole('button', { name: words.settings.save }));
     expect((await screen.findByRole('alert')).textContent).toContain(words.settings.conflict);
 
@@ -662,6 +671,7 @@ describe('the app', () => {
       '/settings',
     );
 
+    await userEvent.type(await screen.findByLabelText(labelled(words.settings.name)), 'x');
     await userEvent.click(await screen.findByRole('button', { name: words.settings.save }));
     await userEvent.click(
       await screen.findByRole('button', { name: words.settings.conflictReload }),
@@ -1102,6 +1112,9 @@ describe('the tab and the page’s language', () => {
     setup({ saveConfig }, { ...signedIn, 'credo.language': 'en' }, '/settings');
 
     await userEvent.click(
+      await screen.findByRole('button', { name: words.settings.formattedNameAdvanced }),
+    );
+    await userEvent.click(
       await screen.findByRole('textbox', { name: words.settings.formattedName }),
     );
     await userEvent.paste(formattedName);
@@ -1112,7 +1125,9 @@ describe('the tab and the page’s language', () => {
     expect(document.querySelector('[data-preview="card"]')?.textContent).toContain(description);
     await userEvent.click(screen.getByRole('button', { name: words.settings.save }));
 
-    expect((await screen.findByRole('status')).textContent).toBe(words.settings.saved);
+    expect((await screen.findByRole('status')).textContent).toBe(
+      words.settings.savedGroup.replace('{{group}}', words.settings.group.branding.name),
+    );
     expect(saveConfig).toHaveBeenCalledExactlyOnceWith(saved.config, 'v1');
     expect(document.querySelector('header [aria-hidden="true"] b')?.textContent).toBe('Minh');
     expect(screen.getAllByRole('heading', { level: 1 })[0].textContent).toContain('Minh Phát');

@@ -24,6 +24,7 @@ type Props = Parameters<typeof Settings>[0];
 
 const props = (more: Partial<Props> = {}): Props => ({
   status: 'ready',
+  group: 'branding',
   config,
   outcome: null,
   saving: false,
@@ -74,16 +75,12 @@ describe('Settings', () => {
 
     await userEvent.clear(name);
     await userEvent.type(name, 'Minh Phát Sài Gòn');
-    await userEvent.click(screen.getByRole('checkbox', { name: LANGUAGE_NAMES.en }));
     rerender(<Settings {...{ ...p, outcome: 'failed' as const }} />);
 
     expect(screen.getByRole('alert').textContent).toBe(words.saveFailed);
     expect(screen.getByLabelText<HTMLInputElement>(labelled(words.name)).value).toBe(
       'Minh Phát Sài Gòn',
     );
-    expect(
-      screen.getByRole<HTMLInputElement>('checkbox', { name: LANGUAGE_NAMES.en }).checked,
-    ).toBe(false);
   });
 
   it('a save over a newer one offers the newer settings', async () => {
@@ -97,13 +94,15 @@ describe('Settings', () => {
 
   it('a saved settings page says so, and a fresh one says nothing', () => {
     const { rerender } = draw(<Settings {...props({ outcome: 'saved' })} />);
-    expect(screen.getByRole('status').textContent).toBe(words.saved);
+    expect(screen.getByRole('status').textContent).toBe(
+      words.savedGroup.replace('{{group}}', words.group.branding.name),
+    );
 
     rerender(<Settings {...props()} />);
     expect(screen.queryByRole('status')).toBeNull();
   });
 
-  it('sends the whole draft on save', async () => {
+  it('sends the stored settings with only the open group’s change', async () => {
     const onSave = vi.fn();
     draw(<Settings {...props({ onSave })} />);
 
@@ -116,7 +115,7 @@ describe('Settings', () => {
 
   it('refuses a save without a name, or with a colour that is not #rrggbb', async () => {
     draw(<Settings {...props()} />);
-    expect(save().hasAttribute('disabled')).toBe(false);
+    expect(screen.queryByRole('button', { name: words.save })).toBeNull();
 
     await userEvent.clear(screen.getByLabelText(labelled(words.name)));
     expect(save().hasAttribute('disabled')).toBe(true);
@@ -130,7 +129,7 @@ describe('Settings', () => {
 
   it('moves the default to a language still offered, and refuses none', async () => {
     const onSave = vi.fn();
-    draw(<Settings {...props({ onSave })} />);
+    draw(<Settings {...props({ onSave, group: 'languages' })} />);
 
     await userEvent.click(screen.getByRole('checkbox', { name: LANGUAGE_NAMES.vi }));
     expect(screen.getByLabelText<HTMLSelectElement>(words.defaultLanguage).value).toBe('en');
@@ -139,11 +138,12 @@ describe('Settings', () => {
 
     await userEvent.click(screen.getByRole('checkbox', { name: LANGUAGE_NAMES.en }));
     expect(save().hasAttribute('disabled')).toBe(true);
+    expect(screen.getByText(words.languagesRequired)).toBeTruthy();
   });
 
   it('picks the default among the languages offered', async () => {
     const onSave = vi.fn();
-    draw(<Settings {...props({ onSave })} />);
+    draw(<Settings {...props({ onSave, group: 'languages' })} />);
 
     await userEvent.selectOptions(screen.getByLabelText(words.defaultLanguage), 'en');
     await userEvent.click(save());
@@ -211,8 +211,8 @@ describe('Settings', () => {
       within(field(words.logo)).getByRole('button', { name: words.logoRemove }),
     );
     expect(onPicture).toHaveBeenLastCalledWith('logo', null);
-    await userEvent.click(save());
-    expect(onSave).toHaveBeenCalledWith(config);
+    expect(screen.queryByTestId('save-bar')).toBeNull();
+    expect(onSave).not.toHaveBeenCalled();
   });
 
   it('17: a file over the limit or not an image is refused at the chooser, under its own field, in either language, and told to no one', async () => {
@@ -438,33 +438,43 @@ const scopeBrand = () =>
     .querySelector<HTMLElement>('[data-colour-scope]')!
     .style.getPropertyValue('--mantine-color-brand-7');
 
-describe('Settings in four blocks beside a preview', () => {
-  it('1: draws its fields in four titled blocks, Identity, Pictures, Color and frame, Languages, in that order, and one save after them, in both languages', () => {
+describe('Settings in three blocks beside a preview', () => {
+  it('1: Branding draws its fields in three titled blocks, Identity, Pictures, Color and frame, in that order, and the save only once a field changed, in both languages', async () => {
     const order = (dictionary: typeof words) => [
       dictionary.identity,
       dictionary.pictures,
       dictionary.frame,
-      dictionary.languagesSection,
     ];
     const { unmount } = draw(<Settings {...props()} />);
     const titles = () =>
       screen.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent);
-    expect(titles().slice(0, 4)).toEqual(order(words));
-    const last = screen.getByRole('heading', { level: 3, name: words.languagesSection });
+    expect(titles().slice(1, 4)).toEqual(order(words));
+    expect(screen.queryByRole('button', { name: words.save })).toBeNull();
+    await userEvent.type(screen.getByLabelText(labelled(words.name)), 'x');
     expect(screen.getAllByRole('button', { name: words.save })).toHaveLength(1);
-    expect(last.compareDocumentPosition(save()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     const block = (name: string) =>
       screen.getByRole('heading', { level: 3, name }).closest('section');
     expect(block(words.identity)?.contains(screen.getByLabelText(labelled(words.name)))).toBe(true);
     expect(block(words.frame)?.contains(screen.getByLabelText(words.colour))).toBe(true);
     expect(block(words.frame)?.querySelectorAll('[role="switch"]')).toHaveLength(3);
-    expect(block(words.languagesSection)?.querySelectorAll('input[type="checkbox"]')).toHaveLength(
-      2,
-    );
+    expect(screen.queryByRole('heading', { name: words.languagesSection })).toBeNull();
     unmount();
 
     draw(<Settings {...props()} />, 'vi');
-    expect(titles().slice(0, 4)).toEqual(order(wordsVi));
+    expect(titles().slice(1, 4)).toEqual(order(wordsVi));
+  });
+
+  it('1: Languages holds the languages block alone, with the checkboxes and the default', () => {
+    draw(<Settings {...props({ group: 'languages' })} />);
+
+    // the group's own heading and the block's share a word: the block is the one in a section
+    const block = screen
+      .getAllByRole('heading', { level: 3, name: words.languagesSection })
+      .map((heading) => heading.closest('section'))
+      .find(Boolean);
+    expect(block?.querySelectorAll('input[type="checkbox"]')).toHaveLength(2);
+    expect(block?.contains(screen.getByLabelText(words.defaultLanguage))).toBe(true);
+    expect(screen.queryByLabelText(labelled(words.name))).toBeNull();
   });
 
   it('2: the preview’s header and card draw the name, the logo, the colour and the white header as typed and chosen, before any save', async () => {
@@ -516,10 +526,10 @@ describe('Settings in four blocks beside a preview', () => {
 
     expect(screen.getAllByRole('heading').map((heading) => heading.textContent)).toEqual([
       words.title,
+      words.group.branding.name,
       words.identity,
       words.pictures,
       words.frame,
-      words.languagesSection,
       words.preview,
     ]);
     expect(screen.queryByRole('alert')).toBeNull();
@@ -529,15 +539,23 @@ describe('Settings in four blocks beside a preview', () => {
       expect(picture(which).getAttribute('aria-hidden')).toBe('true');
       expect(picture(which).hasAttribute('inert')).toBe(true);
     }
-    expect(screen.getAllByRole('textbox').length).toBe(4);
+    // the name, the description and the colour; the formatted name is folded away
+    expect(screen.getAllByRole('textbox').length).toBe(3);
   });
 });
+
+/** Opens the advanced fold of the Identity block and waits until the formatted name's box can be reached. */
+const openFold = async () => {
+  await userEvent.click(screen.getByRole('button', { name: words.formattedNameAdvanced }));
+  await screen.findByRole('textbox', { name: words.formattedName });
+};
 
 const FORMATTED = '<b>Minh</b><br><span style="color:#1d3557">Phát</span>';
 
 describe('Settings, the identity fields', () => {
-  it('11: the Identity block holds the name, the formatted name with its hint and preview, and the description', () => {
+  it('11: the Identity block holds the name and the description, and under the advanced fold the formatted name with its hint and preview', async () => {
     draw(<Settings {...props()} />);
+    await openFold();
 
     expect(screen.getByRole('heading', { level: 3, name: words.identity })).toBeDefined();
     expect(screen.getByRole('textbox', { name: labelled(words.name) })).toBeDefined();
@@ -550,6 +568,7 @@ describe('Settings, the identity fields', () => {
   it('11: typing redraws the field’s preview and the preview’s header and card before any save, the description on the card', async () => {
     const onSave = vi.fn();
     draw(<Settings {...props({ onSave })} />);
+    await openFold();
 
     await userEvent.click(screen.getByRole('textbox', { name: words.formattedName }));
     await userEvent.paste(FORMATTED);

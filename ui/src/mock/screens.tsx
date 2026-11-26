@@ -67,6 +67,7 @@ const settings = (
   >
     <Settings
       status="ready"
+      group="branding"
       config={config}
       outcome={null}
       saving={false}

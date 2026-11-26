@@ -85,7 +85,11 @@ describe('Settings by permission', () => {
     await userEvent.type(name, 'Minh Phát 2');
     await userEvent.click(screen.getByRole('button', { name: words.settings.save }));
 
-    expect(await screen.findByText(words.settings.saved)).toBeTruthy();
+    expect(
+      await screen.findByText(
+        words.settings.savedGroup.replace('{{group}}', words.settings.group.branding.name),
+      ),
+    ).toBeTruthy();
     expect(api.saveConfig).toHaveBeenCalledWith(
       expect.objectContaining({ name: 'Minh Phát 2' }),
       'v1',
