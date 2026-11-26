@@ -190,9 +190,10 @@ function SettingsForm({
   const [leaving, setLeaving] = useState<{ to: GroupId | null } | null>(null);
   const navigate = useNavigate();
   const go = (to: GroupId | null) => void navigate(to ? `/settings/${to}` : '/settings');
-  const undo = () => setDraft(config);
   /** A form, a bar and a question belong only to a group that holds settings, so what saves is one. */
   const saved = current as SavedGroup;
+  /** Takes back the open group's change only: another group's unsaved change stays. */
+  const undo = () => setDraft((was) => withGroup(was, config, saved));
   const valid = groupIsValid(saved, draft);
   const problem = valid
     ? null
