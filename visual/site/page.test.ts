@@ -980,6 +980,248 @@ describe('the walks page', () => {
     window.dispatchEvent(new Event('resize'));
     expect($('frame-wrap').querySelector('iframe')!.style.transform).toBe('scale(1)');
   });
+
+  it('goes back to the map with B from any screen of a walk, Look included, and not while typing or with a dialog open', async () => {
+    await load();
+    // the name comes first: B typed into the name field is a letter
+    press('b');
+    expect($('who-view').hidden).toBe(false);
+    enter('p1');
+    press('b');
+    expect($('map-view').hidden).toBe(false);
+
+    click(card('office-a'));
+    expect($('to-map').getAttribute('aria-keyshortcuts')).toBe('B');
+    expect($('to-map').querySelector('kbd')!.textContent).toBe('B');
+    expect($('to-map').querySelector('[data-t="toMap"]')!.textContent).toBe(words('toMap'));
+    press('b');
+    expect($('map-view').hidden).toBe(false);
+    expect($('stage').hidden).toBe(true);
+
+    // from a later screen, and from Look
+    click(card('office-a'));
+    press('ArrowRight');
+    press('f');
+    expect(document.body.classList.contains('look')).toBe(true);
+    press('b');
+    expect($('map-view').hidden).toBe(false);
+    expect(document.body.classList.contains('look')).toBe(false);
+
+    // not while typing a memo
+    click(card('office-a'));
+    press('n');
+    press('b');
+    expect($('stage').hidden).toBe(false);
+    press('Escape');
+    // not with a dialog open
+    click('all-yes');
+    press('b');
+    expect($('stage').hidden).toBe(false);
+    press('Escape');
+    press('b');
+    expect($('map-view').hidden).toBe(false);
+  });
+
+  it('keeps a second tab’s cleared answers gone: this tab’s next answer writes only itself', async () => {
+    await load({ name: 'p1' });
+    click(card('office-a'));
+    yes();
+    expect(Object.keys(stored('answers:p1')!)).toEqual(['office-a/a1']);
+    // another tab clears the page's answers
+    localStorage.removeItem('credo-walks:answers:p1');
+    yes();
+    expect(Object.keys(stored('answers:p1')!)).toEqual(['office-a/a2']);
+  });
+
+  it('reads an answer from memory when its write was refused', async () => {
+    await load({ name: 'p1' });
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('denied', 'SecurityError');
+    });
+    click(card('office-a'));
+    yes();
+    expect(stored('answers:p1')).toBeUndefined();
+    expect(rows()[0]).toContain(words('st_yes'));
+  });
+
+  it('opens one confirmation from Shift+X or the View menu’s item, counting what this browser keeps, and Esc or Cancel keeps everything', async () => {
+    const one = (screen: string) => ({
+      screen,
+      lang: 'vi',
+      version: 'v',
+      answer: 'yes',
+      memo: '',
+      at: '2026-11-02T12:00:00.000Z',
+    });
+    await load({
+      name: 'p1',
+      seed: {
+        'answers:p1': { 'office-a/a1': one('office-a/a1'), 'office-a/a2': one('office-a/a2') },
+        'answers:p2': { 'office-b/b1': one('office-b/b1') },
+        'answers:p3': {},
+      },
+    });
+    // a key that is not Shift+X opens nothing
+    press('x');
+    expect($('clear-box').hidden).toBe(true);
+    // the map: Shift+X opens it, with Cancel first
+    press('X', { shiftKey: true });
+    expect($('clear-box').hidden).toBe(false);
+    expect($('clear-h').textContent).toBe(words('clearKeeps', { n: 3, k: 2 }));
+    expect(document.activeElement).toBe($('clear-cancel'));
+    expect($('clear-go').querySelector('kbd')).toBeNull();
+    press('Escape');
+    expect($('clear-box').hidden).toBe(true);
+    // a walk, and the menu's item
+    click(card('office-a'));
+    click('menu-btn');
+    expect($('clear-btn').getAttribute('aria-keyshortcuts')).toBe('Shift+X');
+    expect($('clear-btn').querySelector('kbd')!.textContent).toBe('⇧X');
+    click('clear-btn');
+    expect($('menu').hidden).toBe(true);
+    expect($('clear-box').hidden).toBe(false);
+    // a key does nothing while the box is open
+    press('y');
+    expect(stored('answers:p1')).toMatchObject({ 'office-a/a1': { answer: 'yes' } });
+    click('clear-cancel');
+    expect($('clear-box').hidden).toBe(true);
+    press('X', { shiftKey: true });
+    expect($('clear-box').hidden).toBe(false);
+    press('Escape');
+    expect(Object.keys(stored('answers:p1')!)).toHaveLength(2);
+    expect(stored('answers:p2')).toBeDefined();
+    // the first page has no Shift+X: the name comes first
+    click('who-btn');
+    $('who-name').blur();
+    press('X', { shiftKey: true });
+    expect($('clear-box').hidden).toBe(true);
+  });
+
+  it('clears only the page’s own keys, every name’s, and leaves the remembered password and another page’s key', async () => {
+    const one = {
+      screen: 'office-a/a1',
+      lang: 'vi',
+      version: 'v',
+      answer: 'yes',
+      memo: '',
+      at: '2026-11-02T12:00:00.000Z',
+    };
+    await load({
+      name: 'p1',
+      seed: {
+        'answers:p1': { 'office-a/a1': one },
+        'answers:p2': { 'office-a/a1': one },
+        'page-lang': 'en',
+        'list-open': false,
+        'last-name': 'p2',
+      },
+    });
+    localStorage.setItem('credo-site-gate', 'the password');
+    localStorage.setItem('other-page:x', 'another page');
+    press('X', { shiftKey: true });
+    click('clear-go');
+    expect($('clear-box').hidden).toBe(true);
+    expect(Object.keys(localStorage).filter((key) => key.startsWith('credo-walks:'))).toEqual([]);
+    expect(localStorage.getItem('credo-site-gate')).toBe('the password');
+    expect(localStorage.getItem('other-page:x')).toBe('another page');
+    // the page starts again at who is answering: an empty name, Tiếng Việt, the list folded by width
+    expect($('who-view').hidden).toBe(false);
+    expect($<HTMLInputElement>('who-name').value).toBe('');
+    expect(document.documentElement.lang).toBe('vi');
+    expect($('undo').hidden).toBe(false);
+    expect(text('undo-t')).toBe(words('clearDone'));
+  });
+
+  it('puts every name’s answers, the last name, the language and the list’s fold back on Undo, offered until a name is entered', async () => {
+    const one = {
+      screen: 'office-a/a1',
+      lang: 'vi',
+      version: 'v',
+      answer: 'yes',
+      memo: '',
+      at: '2026-11-02T12:00:00.000Z',
+    };
+    await load({
+      name: 'p1',
+      seed: {
+        'answers:p1': { 'office-a/a1': one },
+        'answers:p2': { 'office-a/a1': one },
+        'page-lang': 'en',
+        'list-open': false,
+        'last-name': 'p2',
+      },
+    });
+    press('X', { shiftKey: true });
+    click('clear-go');
+    // no timer: the Undo is still there long after
+    vi.advanceTimersByTime(60000);
+    expect($('undo').hidden).toBe(false);
+    click('undo-btn');
+    expect($('undo').hidden).toBe(true);
+    expect(stored('answers:p1')).toEqual({ 'office-a/a1': one });
+    expect(stored('answers:p2')).toEqual({ 'office-a/a1': one });
+    expect(stored('page-lang')).toBe('en');
+    expect(stored('list-open')).toBe(false);
+    expect($<HTMLInputElement>('who-name').value).toBe('p1');
+    expect(document.documentElement.lang).toBe('en');
+    // cleared again: a name entered drops the kept copy
+    $('who-name').blur();
+    press('b');
+    expect($('who-view').hidden).toBe(false);
+    enter('p1');
+    press('X', { shiftKey: true });
+    click('clear-go');
+    expect($('undo').hidden).toBe(false);
+    enter('p1');
+    expect($('undo').hidden).toBe(true);
+    expect(stored('answers:p1')).toBeUndefined();
+  });
+
+  it('clears and restores what memory holds where the browser refuses storage', async () => {
+    await load({ name: 'p1' });
+    for (const method of ['getItem', 'setItem', 'removeItem'] as const)
+      vi.spyOn(Storage.prototype, method).mockImplementation(() => {
+        throw new DOMException('denied', 'SecurityError');
+      });
+    click(card('office-a'));
+    yes();
+    press('X', { shiftKey: true });
+    expect($('clear-h').textContent).toBe(words('clearKeeps', { n: 1, k: 1 }));
+    click('clear-go');
+    expect($('who-view').hidden).toBe(false);
+    click('undo-btn');
+    enter('p1');
+    click(card('office-a'));
+    expect(rows()[0]).toContain(words('st_yes'));
+  });
+
+  it('clears what it can when the browser cannot even list its storage', async () => {
+    await load({ name: 'p1' });
+    const own = Object.getOwnPropertyDescriptor(window, 'localStorage')!;
+    Object.defineProperty(window, 'localStorage', {
+      configurable: true,
+      get() {
+        throw new DOMException('denied', 'SecurityError');
+      },
+    });
+    try {
+      press('X', { shiftKey: true });
+      expect($('clear-h').textContent).toBe(words('clearKeeps', { n: 0, k: 0 }));
+      click('clear-go');
+      expect($('who-view').hidden).toBe(false);
+    } finally {
+      Object.defineProperty(window, 'localStorage', own);
+    }
+  });
+
+  it('lists B, Shift+X and Esc in the help box', async () => {
+    await load({ name: 'p1' });
+    press('?');
+    const help = $('helpbox').textContent!;
+    for (const key of ['hB', 'hX', 'hEsc']) expect(help).toContain(words(key));
+    const keys = [...$('helpbox').querySelectorAll('dt')].map((dt) => dt.textContent);
+    expect(keys).toEqual(expect.arrayContaining(['B', '⇧ X', 'Esc']));
+  });
 });
 
 const menu = (hidden: boolean) => $('menu').hidden === hidden;

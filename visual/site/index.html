@@ -116,6 +116,8 @@ kbd {
 .btn:hover { background: var(--accent-soft); }
 .btn.main { background: var(--accent); color: var(--accent-ink); border-color: var(--accent-line); }
 .btn.main:hover { filter: brightness(1.08); }
+.btn.danger { background: var(--no); color: var(--no-ink); border-color: var(--no); }
+.btn.danger:hover { filter: brightness(1.08); }
 .btn.round { width: 28px; padding: 0; justify-content: center; border-radius: 50%; }
 .btn[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent-line); }
 .hi {
@@ -372,7 +374,7 @@ body.look .bar .ask-text, body.look .bar .answer { display: none; }
 </head>
 <body>
 <header class="top" id="top">
-  <button type="button" class="btn" id="to-map" hidden data-t="toMap" data-t-aria-label="toMapLabel">← Map</button>
+  <button type="button" class="btn" id="to-map" hidden aria-keyshortcuts="B" data-t-aria-label="toMapLabel"><span data-t="toMap">← Map</span> <kbd>B</kbd></button>
   <button type="button" class="btn" id="list-btn" hidden aria-keyshortcuts="S" data-t-title="listToggle" data-t-aria-label="listToggle">☰</button>
   <button type="button" class="brand" id="brand" data-t="brand">Credo walks</button>
   <span class="where" id="where"></span>
@@ -403,6 +405,12 @@ body.look .bar .ask-text, body.look .bar .answer { display: none; }
       <button type="button" class="btn" data-theme="" aria-pressed="true" data-t="themeSystem">System</button>
       <button type="button" class="btn" data-theme="light" aria-pressed="false" data-t="themeLight">Light</button>
       <button type="button" class="btn" data-theme="dark" aria-pressed="false" data-t="themeDark">Dark</button>
+    </div>
+  </div>
+  <div class="menu-colour">
+    <h3 data-t="browserH">This browser</h3>
+    <div class="row">
+      <button type="button" class="btn" id="clear-btn" aria-keyshortcuts="Shift+X"><span data-t="clearItem">Clear everything…</span> <kbd>⇧X</kbd></button>
     </div>
   </div>
 </div>
@@ -487,6 +495,18 @@ body.look .bar .ask-text, body.look .bar .answer { display: none; }
   </div>
 </div>
 
+<div class="dialog" id="clear-box" hidden role="dialog" aria-modal="true" aria-labelledby="clear-h">
+  <div>
+    <h2 id="clear-h"></h2>
+    <p data-t="clearLost">Answers not yet pasted into the chat are gone once cleared.</p>
+    <p data-t="clearGate">The password this browser remembers stays.</p>
+    <div class="row">
+      <button type="button" class="btn" id="clear-cancel"><span data-t="cancel">Cancel</span> <kbd>Esc</kbd></button>
+      <button type="button" class="btn danger" id="clear-go" data-t="clearGo">Clear everything</button>
+    </div>
+  </div>
+</div>
+
 <div class="undo" id="undo" hidden role="status">
   <span id="undo-t"></span>
   <button type="button" class="btn" id="undo-btn" data-t="undo">Undo</button>
@@ -506,6 +526,9 @@ body.look .bar .ask-text, body.look .bar .answer { display: none; }
       <dt><kbd>←</kbd> <kbd>→</kbd></dt><dd data-t="hArrows"></dd>
       <dt><kbd>L</kbd></dt><dd data-t="hL"></dd>
       <dt><kbd>W</kbd></dt><dd data-t="hW"></dd>
+      <dt><kbd>B</kbd></dt><dd data-t="hB"></dd>
+      <dt><kbd>⇧</kbd> <kbd>X</kbd></dt><dd data-t="hX"></dd>
+      <dt><kbd>Esc</kbd></dt><dd data-t="hEsc"></dd>
     </dl>
     <div class="row"><button type="button" class="btn main" id="help-done" data-t="close">Close</button></div>
   </div>
