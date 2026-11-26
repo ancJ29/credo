@@ -1,8 +1,9 @@
 import { MantineProvider } from '@mantine/core';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import type { MouseEvent } from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { themeOf } from '../../design-system/appTheme';
 import { BackLink } from './BackLink';
 
@@ -36,5 +37,46 @@ describe('BackLink', () => {
     await userEvent.click(screen.getByRole('link', { name: 'Back' }));
 
     expect(await screen.findByText('There')).toBeTruthy();
+  });
+
+  it('4: tells the click to its caller, which may stop the move, inside the app or outside it', async () => {
+    const stop = vi.fn((event: MouseEvent) => event.preventDefault());
+    render(
+      <MantineProvider theme={themeOf('#2f7d6d')} env="test">
+        <MemoryRouter initialEntries={['/here']}>
+          <Routes>
+            <Route
+              path="/here"
+              element={
+                <BackLink href="/there" onClick={stop}>
+                  Back
+                </BackLink>
+              }
+            />
+            <Route path="/there" element={<p>There</p>} />
+          </Routes>
+        </MemoryRouter>
+      </MantineProvider>,
+    );
+
+    await userEvent.click(screen.getByRole('link', { name: 'Back' }));
+
+    expect(stop).toHaveBeenCalledOnce();
+    expect(screen.queryByText('There')).toBeNull();
+  });
+
+  it('4: outside the app, the same: the click is told', async () => {
+    const told = vi.fn((event: MouseEvent) => event.preventDefault());
+    render(
+      <MantineProvider theme={themeOf('#2f7d6d')} env="test">
+        <BackLink href="/login" onClick={told}>
+          Back
+        </BackLink>
+      </MantineProvider>,
+    );
+
+    await userEvent.click(screen.getByRole('link', { name: 'Back' }));
+
+    expect(told).toHaveBeenCalledOnce();
   });
 });

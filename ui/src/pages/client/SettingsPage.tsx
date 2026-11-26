@@ -1,8 +1,10 @@
 import type { ConfigDoc, PictureKind, TenantConfig } from '@credo/shared';
 import { type ComponentProps, useState } from 'react';
+import { Navigate, useLocation } from 'react-router';
 import { type Api, ApiError } from '../../api';
 import { refusal } from '../../page';
 import { Settings } from '../../parts/Settings';
+import { FIRST_GROUP, type GroupId, groupAt } from '../../settingsGroups';
 
 type Props = {
   api: Api;
@@ -18,24 +20,35 @@ type Props = {
  * not "saved" keeps what was typed. */
 export function SettingsPage({ api, doc, onDoc, onSignedOut, onForbidden }: Props) {
   const [status, setStatus] = useState<'loading' | 'failed' | 'ready'>('ready');
-  const [outcome, setOutcome] = useState<'saved' | 'failed' | 'refused' | 'conflict' | null>(null);
+  const { pathname } = useLocation();
+  const group = groupAt(pathname) ?? null;
+  const current = group ?? FIRST_GROUP;
+  /** How the last save ended, and for which group: another group shows none of it. */
+  const [ended, setOutcome] = useState<{
+    group: GroupId;
+    kind: 'saved' | 'failed' | 'refused' | 'conflict';
+  } | null>(null);
   const [saving, setSaving] = useState(false);
   const [pictureOutcome, setPictureOutcome] =
     useState<ComponentProps<typeof Settings>['pictureOutcome']>(null);
 
-  async function save(config: TenantConfig) {
+  /** One group's save: the stored settings with only that group's change. `after` runs once saved. */
+  async function save(config: TenantConfig, after?: () => void) {
+    const end = (kind: 'saved' | 'failed' | 'refused' | 'conflict') =>
+      setOutcome({ group: current, kind });
     setSaving(true);
     setOutcome(null);
     try {
       const result = await api.saveConfig(config, doc.version);
       if (result.kind === 'saved') onDoc(result.doc);
-      setOutcome(result.kind === 'saved' ? 'saved' : 'conflict');
+      end(result.kind === 'saved' ? 'saved' : 'conflict');
+      if (result.kind === 'saved') after?.();
     } catch (error) {
       // A 401 signs out and a 403 reads who they are again, the redraw replacing this page if the
       // right is gone; the page itself only tells a 400 from the rest.
       refusal(error, { onSignedOut, onForbidden });
       // A 400 is the BFF refusing these settings: trying again as they are can never succeed.
-      setOutcome(error instanceof ApiError && error.status === 400 ? 'refused' : 'failed');
+      end(error instanceof ApiError && error.status === 400 ? 'refused' : 'failed');
     } finally {
       setSaving(false);
     }
@@ -72,14 +85,19 @@ export function SettingsPage({ api, doc, onDoc, onSignedOut, onForbidden }: Prop
     }
   }
 
+  // An address that names no group of the settings goes to the list.
+  if (group === null && pathname.replace(/\/$/, '') !== '/settings')
+    return <Navigate to="/settings" replace />;
+
   return (
     <Settings
       key={doc.version}
       status={status}
+      group={group}
       config={doc.config}
-      outcome={outcome}
+      outcome={ended?.group === current ? ended.kind : null}
       saving={saving}
-      onSave={(config) => void save(config)}
+      onSave={(config, after) => void save(config, after)}
       pictures={doc.pictures}
       onPicture={(kind, picture, small) => void savePicture(kind, picture, small)}
       pictureOutcome={pictureOutcome}

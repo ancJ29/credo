@@ -2663,7 +2663,11 @@ describe('Gallery', () => {
     open(`${BASE}/pages/the-settings-page`);
     expect(stateNames()).toEqual(['The basics', 'Saved', 'Refused', 'A formatted name']);
     const page = part().getByRole('figure', { name: 'A formatted name' });
-    const typed = within(page).getByRole<HTMLTextAreaElement>('textbox', {
+    // the formatted name sits under the advanced fold
+    await userEvent.click(
+      within(page).getByRole('button', { name: DICTIONARIES.vi.settings.formattedNameAdvanced }),
+    );
+    const typed = await within(page).findByRole<HTMLTextAreaElement>('textbox', {
       name: DICTIONARIES.vi.settings.formattedName,
     });
     expect(typed.value).toContain('<b>');
@@ -2690,7 +2694,12 @@ describe('Gallery', () => {
     expect(within(empty).getByText(words.formattedNameHint)).toBeDefined();
     expect(within(empty).getByRole('textbox', { name: words.description })).toBeDefined();
     expect(empty.querySelector('b')).toBeNull();
-    await user.type(within(empty).getByRole('textbox', { name: words.formattedName }), '<b>x</b>');
+    // the formatted name sits under the advanced fold, in each state
+    await user.click(within(empty).getByRole('button', { name: words.formattedNameAdvanced }));
+    await user.type(
+      await within(empty).findByRole('textbox', { name: words.formattedName }),
+      '<b>x</b>',
+    );
     expect(empty.querySelector('[aria-hidden="true"] b')?.textContent).toBe('x');
     await user.type(within(empty).getByRole('textbox', { name: words.name }), 'Z');
     await user.type(within(empty).getByRole('textbox', { name: words.description }), 'D');

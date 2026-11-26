@@ -22,13 +22,18 @@ const entriesOf = (group: object, at = ''): [string, string][] =>
   );
 
 describe('the Vietnamese dictionary', () => {
-  it('Every new screen reads fully in Vietnamese: no value is the English one left behind, but the three names that are the same in both', () => {
+  it('Every new screen reads fully in Vietnamese: no value is the English one left behind, but the names and the pattern of words that are the same in both', () => {
     const english = new Map(entriesOf(DICTIONARIES.en));
     const same = entriesOf(DICTIONARIES.vi)
       .filter(([key, value]) => english.get(key) === value)
       .map(([key]) => key);
 
-    expect(same.sort()).toEqual(['app.name', 'nav.menu', 'settings.logo']);
+    expect(same.sort()).toEqual([
+      'app.name',
+      'nav.menu',
+      'settings.logo',
+      'settings.summaryBranding',
+    ]);
   });
 });
 

@@ -468,7 +468,7 @@ export function ClientApp({
                 element={guarded(user, 'deliveries', <DeliveryPage {...pageFor(user)} />)}
               />
               <Route
-                path="/settings"
+                path="/settings/:group?"
                 element={guarded(
                   user,
                   'settings',
