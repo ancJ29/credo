@@ -142,9 +142,31 @@ const linked = async (page: Page, rel: string) =>
 const fieldOf = (page: Page, label: string) =>
   page.getByText(label, { exact: true }).locator('xpath=..');
 
+/** A group of the settings opened from the list: on a phone the group open is left by its back link first. */
+async function openGroup(
+  page: Page,
+  words: (typeof DICTIONARIES)[Language],
+  id: 'branding' | 'staff',
+) {
+  const back = page.getByRole('link', { name: words.settings.groupsBack });
+  if (await back.isVisible()) await back.click();
+  await page
+    .getByRole('navigation', { name: words.settings.title })
+    .getByRole('link', { name: words.settings.group[id].name })
+    .click();
+  await expect(
+    page.getByRole('heading', { level: 3, name: words.settings.group[id].name, exact: true }),
+  ).toBeVisible();
+}
+
 async function walk(page: Page, language: Language, width: number) {
   const at = (screen: string, mask: Locator[] = []) => shot(page, screen, language, width, mask);
   const words = DICTIONARIES[language];
+  /** What saving the Branding group says. */
+  const branded = words.settings.savedGroup.replace(
+    '{{group}}',
+    words.settings.group.branding.name,
+  );
   await page.addInitScript((chosen) => localStorage.setItem('credo.language', chosen), language);
 
   // 1. Sign in, in the company's name and colours, from the client's own link.
@@ -199,7 +221,23 @@ async function walk(page: Page, language: Language, width: number) {
     .getByRole('link', { name: words.nav.settings })
     .click();
   await expect(page.getByRole('heading', { level: 2, name: words.settings.title })).toBeVisible();
+  // 23. The list of groups, and on a PC the first one beside it; a phone has the list alone.
+  await at('23-settings-list');
+  await openGroup(page, words, 'branding');
   await at('3-settings');
+
+  // 24. A group changed: its bar, with Undo and Save of that group alone; Undo takes it back.
+  await page.getByLabel(words.settings.description, { exact: true }).fill(NEW_DESCRIPTION);
+  await expect(page.getByTestId('save-bar')).toBeVisible();
+  await at('24-save-bar');
+  await page.getByRole('button', { name: words.settings.undo }).click();
+  await expect(page.getByTestId('save-bar')).toHaveCount(0);
+
+  // 25. A group still to come, then back to Branding for the screens after.
+  await openGroup(page, words, 'staff');
+  await expect(page.getByText(words.settings.comingTitle)).toBeVisible();
+  await at('25-settings-coming');
+  await openGroup(page, words, 'branding');
 
   // 7. A save that failed, what was typed kept.
   await page.getByLabel(words.settings.name).fill(NEW_NAME);
@@ -248,12 +286,13 @@ async function walk(page: Page, language: Language, width: number) {
 
   // 4. Saved: the app shows the new name and colour.
   await page.getByRole('button', { name: words.settings.save }).click();
-  await expect(page.getByRole('status')).toHaveText(words.settings.saved);
+  await expect(page.getByRole('status')).toHaveText(branded);
   await expect(page.getByRole('heading', { level: 1, name: NEW_NAME })).toBeVisible();
   await at('4-saved');
 
   // 14. The formatted name and the description typed: their preview, and the preview's header and
   // card, show them before the save.
+  await page.getByRole('button', { name: words.settings.formattedNameAdvanced }).click();
   await page.getByLabel(words.settings.formattedName, { exact: true }).fill(NEW_FORMATTED);
   await page.getByLabel(words.settings.description, { exact: true }).fill(NEW_DESCRIPTION);
   await page.getByRole('heading', { level: 2 }).click();
@@ -262,7 +301,7 @@ async function walk(page: Page, language: Language, width: number) {
 
   // 15. Saved: the header shows the formatted name, read by the plain one.
   await page.getByRole('button', { name: words.settings.save }).click();
-  await expect(page.getByRole('status')).toHaveText(words.settings.saved);
+  await expect(page.getByRole('status')).toHaveText(branded);
   await expect(page.getByRole('heading', { level: 1, name: NEW_NAME, exact: true })).toBeVisible();
   await expect(page.locator('header [aria-hidden="true"] b')).toBeVisible();
   await at('15-formatted-saved');
@@ -352,7 +391,7 @@ async function walk(page: Page, language: Language, width: number) {
   await page.getByRole('switch', { name: words.settings.whiteMenu }).check();
   await page.getByRole('heading', { level: 2 }).click();
   await page.getByRole('button', { name: words.settings.save }).click();
-  await expect(page.getByRole('status')).toHaveText(words.settings.saved);
+  await expect(page.getByRole('status')).toHaveText(branded);
   await expect(page.locator('header')).toHaveAttribute('data-white', 'true');
   await at('10-saved-white');
 
@@ -360,7 +399,7 @@ async function walk(page: Page, language: Language, width: number) {
   await page.getByRole('switch', { name: words.settings.menuIcons }).check();
   await page.getByRole('heading', { level: 2 }).click();
   await page.getByRole('button', { name: words.settings.save }).click();
-  await expect(page.getByRole('status')).toHaveText(words.settings.saved);
+  await expect(page.getByRole('status')).toHaveText(branded);
   if (width >= WIDTHS.tablet) {
     await page.getByRole('button', { name: words.nav.hideMenu }).click();
     await expect(

@@ -619,6 +619,44 @@ export const WALKS: Walk[] = [
         },
         question: 'Do the tab and the phone’s home screen show the company’s own icons?',
       },
+      {
+        id: '23-settings-list',
+        number: 23,
+        path: 'main',
+        scene: { path: '/settings' },
+        sentence: {
+          en: 'Settings: the list of groups, and the first one beside it',
+          vi: 'Cài đặt: danh sách các nhóm, nhóm đầu tiên mở bên cạnh',
+        },
+        question:
+          'Is it easy to find the right group of settings, on a PC and on a phone, even with more groups to come?',
+      },
+      {
+        id: '24-save-bar',
+        number: 24,
+        path: 'main',
+        scene: {
+          path: '/settings/branding',
+          steps: [{ fill: 'settings.description', text: 'Vật liệu xây dựng' }],
+        },
+        sentence: {
+          en: 'A group changed: the save bar, with Undo and Save for that group alone',
+          vi: 'Một nhóm có thay đổi: thanh lưu, với Hoàn tác và Lưu riêng cho nhóm đó',
+        },
+        question:
+          'Does the bar make clear that this group has unsaved changes and saves on its own?',
+      },
+      {
+        id: '25-settings-coming',
+        number: 25,
+        path: 'main',
+        scene: { path: '/settings/staff' },
+        sentence: {
+          en: 'A group still to come: what it will hold, marked Coming',
+          vi: 'Một nhóm sắp có: sẽ có những gì, đánh dấu Sắp có',
+        },
+        question: 'Does it show the group’s place clearly, and that it is coming?',
+      },
     ],
   },
   {

@@ -35,7 +35,7 @@ export const SECTIONS = [
 export const FIRST_GROUP: GroupId = 'branding';
 
 /** A group that holds real settings: the fields of the stored settings it saves. */
-export const SAVED_FIELDS = {
+const SAVED_FIELDS = {
   branding: [
     'name',
     'formattedName',

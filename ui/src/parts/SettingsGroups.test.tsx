@@ -188,6 +188,16 @@ describe('the save bar', () => {
     expect(list().queryByRole('img')).toBeNull();
   });
 
+  it('starts from what the mock drew typed in, over the stored settings, with the bar shown', () => {
+    page({ typed: { ...config, name: 'Typed name' } });
+
+    expect(screen.getByLabelText<HTMLInputElement>(new RegExp(words.name)).value).toBe(
+      'Typed name',
+    );
+    expect(screen.getByTestId('save-bar')).toBeTruthy();
+    expect(list().getAllByRole('link')[0].textContent).toContain('Minh Phát');
+  });
+
   it('says why a group cannot be saved yet: a name, a language, or a colour with no word', async () => {
     const { unmount } = page();
     await userEvent.clear(screen.getByLabelText(new RegExp(words.name)));

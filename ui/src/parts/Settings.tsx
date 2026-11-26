@@ -80,6 +80,8 @@ type Props = {
     kind: PictureKind;
     outcome: 'saved' | 'failed' | 'refused' | 'conflict';
   } | null;
+  /** Where the mock draws a form already typed in: what the draft starts as, over the stored `config`. */
+  typed?: TenantConfig;
   /** Why a logo was refused at the chooser, where the mock draws it before any file is chosen. */
   logoRefusal?: LogoRefusal;
   /** Makes an icon's file the sides its kind asks; the browser's canvas, which the tests put a stand-in for. */
@@ -114,10 +116,11 @@ function SettingsForm({
   onPicture,
   pictureOutcome,
   logoRefusal,
+  typed,
   makeIcon = makeIconReal,
 }: Props) {
   const { t } = useTranslation();
-  const [draft, setDraft] = useState(config);
+  const [draft, setDraft] = useState(typed ?? config);
   const change = (next: Partial<TenantConfig>) => setDraft((was) => ({ ...was, ...next }));
   /** Why the file just chosen for each picture was not taken: it is told to no one. */
   const [refused, setRefused] = useState<Partial<Record<PictureKind, LogoRefusal | null>>>({
