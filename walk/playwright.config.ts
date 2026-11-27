@@ -14,6 +14,13 @@ import { defineConfig, devices } from '@playwright/test';
  * rounded corner falls one of two ways, run by run, on a card's frame and on the logo. The
  * walk-steady probe took the same pictures five times under four settings, and only this one gave
  * one picture every time, in both sets ([the plan](../docs/plans/2026-10-31-walk-steady.md)).
+ *
+ * The four `--default-tile-*` and `--max-untiled-layer-*` switches make every page one tile. On
+ * GitHub's Linux runners one screen's menu gradient came out in one of two versions, one colour
+ * step apart, from the page's second row of drawing tiles down, depending on the machine. With
+ * every page drawn as one tile the same screen came out the same in 24 takes on 8 runners and 3
+ * processor models (two probes, 2026-11-27), and no other picture moved. A page taller than 4,096
+ * pixels is cut at 4,096.
  */
 export default defineConfig({
   testDir: 'specs',
@@ -26,7 +33,15 @@ export default defineConfig({
     colorScheme: 'light',
     ...devices['Desktop Chrome'],
     viewport: { width: 1280, height: 800 },
-    launchOptions: { args: ['--disable-partial-raster'] },
+    launchOptions: {
+      args: [
+        '--disable-partial-raster',
+        '--default-tile-width=4096',
+        '--default-tile-height=4096',
+        '--max-untiled-layer-width=4096',
+        '--max-untiled-layer-height=4096',
+      ],
+    },
   },
   projects: [
     // Piece 1's walk, named, not the other eleven ignored: a spec added later runs in no project

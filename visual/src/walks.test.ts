@@ -245,6 +245,15 @@ describe('the walks', () => {
     expect(support).toContain("required('CREDO_SHOTS_DIR', 'walk/run.sh gives it the folder");
     // the browser draws every tile whole, so a picture has one state
     expect(read('playwright.config.ts')).toContain("'--disable-partial-raster'");
+    // and every page is one tile, so the menu's gradient does not fall two ways from machine to machine
+    for (const switchName of [
+      '--default-tile-width=4096',
+      '--default-tile-height=4096',
+      '--max-untiled-layer-width=4096',
+      '--max-untiled-layer-height=4096',
+    ]) {
+      expect(read('playwright.config.ts')).toContain(`'${switchName}'`);
+    }
   });
 
   it('Each piece-2 scene’s person and cue are the ones its screen opens with in the walk spec', () => {
