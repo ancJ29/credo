@@ -1,0 +1,52 @@
+import { Text } from '@mantine/core';
+import { IconCheck } from '@tabler/icons-react';
+import { type CSSProperties, useId } from 'react';
+import { useTranslation } from 'react-i18next';
+import { PALETTES, paletteOfColour } from '../design-system/palettes';
+import { ICON_SIZES, WEIGHTS } from '../design-system/tokens';
+import classes from './settings.module.css';
+
+/** The six stock palettes as one group of buttons, each a swatch and its name; the one whose shade 7 is the colour is checked (the brand's border and tint, and a check on its swatch), none for any other colour. A press tells the screen the palette's shade 7. Each button is a radio, so the arrow keys move among them. */
+export function ColourButtons({
+  colour,
+  onPick,
+}: {
+  colour: string;
+  onPick: (colour: string) => void;
+}) {
+  const { t } = useTranslation();
+  const labelId = useId();
+  const name = useId();
+  const picked = paletteOfColour(colour)?.name;
+  return (
+    <div>
+      <Text id={labelId} size="sm" fw={WEIGHTS.label} mb="xs">
+        {t('settings.palette')}
+      </Text>
+      <div role="radiogroup" aria-labelledby={labelId} className={classes.palette}>
+        {PALETTES.map((palette) => (
+          <label
+            key={palette.name}
+            className={classes.option}
+            style={{ '--swatch': palette.shades[7] } as CSSProperties}
+          >
+            <input
+              type="radio"
+              name={name}
+              value={palette.name}
+              checked={picked === palette.name}
+              className={classes.optionInput}
+              onChange={() => onPick(palette.shades[7])}
+            />
+            <span className={classes.optionFace}>
+              <span className={classes.swatch} aria-hidden>
+                {picked === palette.name && <IconCheck size={ICON_SIZES.inline} stroke={3} />}
+              </span>
+              <span>{t(`settings.palettes.${palette.name}`)}</span>
+            </span>
+          </label>
+        ))}
+      </div>
+    </div>
+  );
+}

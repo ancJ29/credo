@@ -1,22 +1,42 @@
 import { Group, Stack, Text, Title } from '@mantine/core';
+import type { CSSProperties } from 'react';
 import { TOKENS, TYPE, WEIGHTS } from '../../design-system/tokens';
 import { BrandName } from '../atoms/BrandName';
 import { LogoTile } from '../atoms/LogoTile';
 
-/** The company logo tile beside its name as the first heading, formatted where a formatted name is given, with a short description in a caption under the name, bold and centred on the brand palest shade, a brand-1 line beneath. */
+// The texts of the band that changed and are not saved yet.
+export type ChangedTexts = { name?: boolean; description?: boolean };
+
+// The dashed outline of a text that changed and is not saved yet.
+const OUTLINE: CSSProperties = {
+  outline: '2px dashed var(--credo-brand-text)',
+  outlineOffset: 2,
+  borderRadius: 'var(--mantine-radius-sm)',
+};
+
+/** The company logo tile beside its name as the first heading, formatted where a formatted name is given, with a short description in a caption under the name, bold and centred on the brand palest shade, a brand-1 line beneath; where the name or the description is marked changed, that text is outlined with a dashed line. */
 export function BrandBand({
   name,
   logo,
   formatted,
   description,
+  changed,
 }: {
   name: string;
   logo?: string;
   formatted?: string;
   description?: string;
+  changed?: ChangedTexts;
 }) {
   const title = (
-    <Title order={1} size="md" lh="md" fw={WEIGHTS.title}>
+    <Title
+      order={1}
+      size="md"
+      lh="md"
+      fw={WEIGHTS.title}
+      data-changed={changed?.name ? 'true' : undefined}
+      style={changed?.name ? OUTLINE : undefined}
+    >
       <BrandName name={name} formatted={formatted} />
     </Title>
   );
@@ -34,7 +54,13 @@ export function BrandBand({
       {description ? (
         <Stack gap={0}>
           {title}
-          <Text {...TYPE.caption}>{description}</Text>
+          <Text
+            {...TYPE.caption}
+            data-changed={changed?.description ? 'true' : undefined}
+            style={changed?.description ? OUTLINE : undefined}
+          >
+            {description}
+          </Text>
         </Stack>
       ) : (
         title

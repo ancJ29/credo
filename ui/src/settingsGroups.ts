@@ -17,7 +17,7 @@ export const FIELD_WORDS = {
   name: 'settings.name',
   formattedName: 'settings.formattedName',
   description: 'settings.description',
-  colour: 'settings.colour',
+  colour: 'settings.colourBrand',
   whiteHeader: 'settings.whiteHeader',
   whiteMenu: 'settings.whiteMenu',
   menuIcons: 'settings.menuIcons',

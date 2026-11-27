@@ -1,15 +1,19 @@
-import { FileButton, Group, Image, Stack, Text } from '@mantine/core';
+import { FileButton, Image, Text } from '@mantine/core';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { FormMessage } from '../components/molecules/FormMessage';
 import { TYPE, WEIGHTS } from '../design-system/tokens';
+import classes from './settings.module.css';
 
-/** A field for one picture of the company: its label, an optional hint, the picture as it stands or its words for none, a button to choose another and, with a picture, one to remove it, then the message of the last try; each word comes from the screen, so the field serves any picture, and what is chosen or removed is told to the screen, which saves it. */
+/** A tile for one picture of the company: the picture as it stands, or the mark drawn from the first letter of the name on the brand colour where none is stored, then its name, a one-line hint and a button to choose another (and, with a picture, one to remove it), then the message of the last try. Each word comes from the screen, so the tile serves any picture; what is chosen or removed is told to the screen, which saves it. The tile is a card at a tablet's width and wider and a row of a list on a phone. */
 export function PictureField({
   label,
   hint,
   picture,
   none,
+  letter,
+  colour,
   choose,
+  chooseText = choose,
   remove,
   message,
   onChoose,
@@ -18,29 +22,42 @@ export function PictureField({
   label: string;
   hint?: string;
   picture?: string;
+  /** What the drawn mark is called to a reader, where no picture is stored. */
   none: string;
+  /** The mark's letter, and the colour it is drawn on. */
+  letter: string;
+  colour: string;
+  /** The button's name to a reader: it holds the words the button shows. */
   choose: string;
+  /** The words the button shows, where they are shorter than its name. */
+  chooseText?: string;
   remove: string;
   message?: { kind: 'saved' | 'error'; text: string };
   onChoose: (file: File | null) => void;
   onRemove: () => void;
 }) {
   return (
-    <Stack gap={6}>
-      <Text size="sm" fw={WEIGHTS.label}>
+    <div className={classes.tile}>
+      {picture ? (
+        <Image src={picture} alt="" className={classes.mark} fit="contain" />
+      ) : (
+        <div role="img" aria-label={none} className={classes.mark} style={{ background: colour }}>
+          {letter}
+        </div>
+      )}
+      <Text size="sm" fw={WEIGHTS.label} className={classes.tileName}>
         {label}
       </Text>
-      {hint && <Text {...TYPE.caption}>{hint}</Text>}
-      <Group>
-        {picture ? (
-          <Image src={picture} alt="" h={48} w={48} fit="contain" />
-        ) : (
-          <Text {...TYPE.caption}>{none}</Text>
-        )}
+      {hint && (
+        <Text {...TYPE.caption} className={classes.tileHint}>
+          {hint}
+        </Text>
+      )}
+      <div className={classes.tileActions}>
         <FileButton accept="image/*" onChange={onChoose}>
           {(props) => (
-            <ActionButton meaning="other" onClick={props.onClick}>
-              {choose}
+            <ActionButton meaning="other" onClick={props.onClick} label={choose}>
+              {chooseText}
             </ActionButton>
           )}
         </FileButton>
@@ -49,8 +66,12 @@ export function PictureField({
             {remove}
           </ActionButton>
         )}
-      </Group>
-      {message && <FormMessage kind={message.kind}>{message.text}</FormMessage>}
-    </Stack>
+      </div>
+      {message && (
+        <div className={classes.tileMessage}>
+          <FormMessage kind={message.kind}>{message.text}</FormMessage>
+        </div>
+      )}
+    </div>
   );
 }

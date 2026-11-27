@@ -3,7 +3,14 @@ import { describe, expect, it, vi } from 'vitest';
 import { draw } from '../../tests/render';
 import { PictureField } from './PictureField';
 
-const WORDS = { label: 'Logo', none: 'No logo', choose: 'Upload', remove: 'Remove' };
+const WORDS = {
+  label: 'Logo',
+  none: 'No logo',
+  letter: 'A',
+  colour: '#047857',
+  choose: 'Upload',
+  remove: 'Remove',
+};
 
 describe('PictureField', () => {
   it('17: draws its label and hint, the picture beside its choose and remove, and hides the picture from a reader', () => {
@@ -30,10 +37,19 @@ describe('PictureField', () => {
     const { container } = draw(<PictureField {...WORDS} onChoose={vi.fn()} onRemove={vi.fn()} />);
 
     expect(container.querySelector('img')).toBeNull();
-    expect(screen.getByText('No logo')).toBeDefined();
+    const mark = screen.getByRole('img', { name: 'No logo' });
+    expect(mark.textContent).toBe('A');
+    expect(mark.style.background).toBe('rgb(4, 120, 87)');
     expect(screen.queryByRole('button', { name: 'Remove' })).toBeNull();
     expect(screen.queryByRole('status')).toBeNull();
     expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('17: shows the words it is given on its button, and names the button by the longer words', () => {
+    draw(<PictureField {...WORDS} chooseText="Pick" onChoose={vi.fn()} onRemove={vi.fn()} />);
+
+    const button = screen.getByRole('button', { name: 'Upload' });
+    expect(button.textContent).toBe('Pick');
   });
 
   it('17: tells its screen the file chosen and the remove pressed', () => {

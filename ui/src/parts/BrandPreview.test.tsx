@@ -69,7 +69,7 @@ describe('the preview of the header and the sign-in card', () => {
     ).not.toBeNull();
   });
 
-  it('hides both pictures from a reader and takes no focus: only the title and two captions are read', () => {
+  it('hides both pictures from a reader and takes no focus: only its two captions are read', () => {
     const { container } = draw(<BrandPreview name="An Phat" logo="/logo.png" brand={BRICK} />);
 
     for (const which of ['header', 'card'] as const) {
@@ -77,9 +77,7 @@ describe('the preview of the header and the sign-in card', () => {
       expect(shown.getAttribute('aria-hidden')).toBe('true');
       expect(shown.hasAttribute('inert')).toBe(true);
     }
-    expect(screen.getAllByRole('heading').map((heading) => heading.textContent)).toEqual([
-      'Preview',
-    ]);
+    expect(screen.queryAllByRole('heading')).toEqual([]);
     expect(screen.queryByRole('banner')).toBeNull();
     expect(screen.queryByRole('alert')).toBeNull();
     expect(screen.queryByRole('status')).toBeNull();
