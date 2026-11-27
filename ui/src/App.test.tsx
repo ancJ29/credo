@@ -492,7 +492,7 @@ describe('the app', () => {
         ...signedIn,
         'credo.language': 'vi',
       },
-      '/settings',
+      '/settings/branding',
     );
     await screen.findAllByText(wordsVi.nav.settings);
     await userEvent.type(await screen.findByLabelText(labelled(wordsVi.settings.name)), 'x');
@@ -513,7 +513,7 @@ describe('the app', () => {
     const saveConfig = vi.fn<Api['saveConfig']>(() =>
       Promise.resolve({ kind: 'saved', doc: saved }),
     );
-    setup({ saveConfig }, { ...signedIn, 'credo.language': 'en' }, '/settings');
+    setup({ saveConfig }, { ...signedIn, 'credo.language': 'en' }, '/settings/branding');
 
     const name = await screen.findByLabelText(labelled(words.settings.name));
     await userEvent.clear(name);
@@ -528,9 +528,7 @@ describe('the app', () => {
     expect(saveConfig).not.toHaveBeenCalled();
 
     await userEvent.click(screen.getByRole('button', { name: words.settings.save }));
-    expect((await screen.findByRole('status')).textContent).toBe(
-      words.settings.savedGroup.replace('{{group}}', words.settings.group.branding.name),
-    );
+    expect((await screen.findByRole('status')).textContent).toBe(words.settings.savedMark);
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Minh Phát Sài Gòn');
     expect(brandColour()).toBe('#b4532a');
   });
@@ -544,7 +542,7 @@ describe('the app', () => {
     const saveConfig = vi.fn<Api['saveConfig']>(() =>
       Promise.resolve({ kind: 'saved', doc: saved }),
     );
-    setup({ saveConfig }, { ...signedIn, 'credo.language': 'en' }, '/settings');
+    setup({ saveConfig }, { ...signedIn, 'credo.language': 'en' }, '/settings/branding');
 
     const name = await screen.findByLabelText(labelled(words.settings.name));
     expect(brandColour()).toBe('#2f7d6d');
@@ -552,9 +550,7 @@ describe('the app', () => {
     await userEvent.type(name, 'Minh Phát Sài Gòn');
     await userEvent.click(screen.getByRole('button', { name: words.settings.save }));
 
-    expect((await screen.findByRole('status')).textContent).toBe(
-      words.settings.savedGroup.replace('{{group}}', words.settings.group.branding.name),
-    );
+    expect((await screen.findByRole('status')).textContent).toBe(words.settings.savedMark);
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Minh Phát Sài Gòn');
     expect(saveConfig).toHaveBeenCalledExactlyOnceWith(
       { ...config, name: 'Minh Phát Sài Gòn' },
@@ -572,23 +568,21 @@ describe('the app', () => {
     const saveConfig = vi.fn<Api['saveConfig']>(() =>
       Promise.resolve({ kind: 'saved', doc: saved }),
     );
-    setup({ saveConfig }, { ...signedIn, 'credo.language': 'en' }, '/settings');
+    setup({ saveConfig }, { ...signedIn, 'credo.language': 'en' }, '/settings/branding');
 
     await userEvent.click(
       await screen.findByRole('radio', { name: words.settings.palettes.brick }),
     );
     await userEvent.click(screen.getByRole('button', { name: words.settings.save }));
 
-    expect((await screen.findByRole('status')).textContent).toBe(
-      words.settings.savedGroup.replace('{{group}}', words.settings.group.branding.name),
-    );
+    expect((await screen.findByRole('status')).textContent).toBe(words.settings.savedMark);
     expect(saveConfig).toHaveBeenCalledExactlyOnceWith({ ...config, colour: '#9e2d20' }, 'v1');
     expect(brandColour()).toBe('#9e2d20');
   });
 
   it('A failed save says so and keeps what was typed', async () => {
     const saveConfig = vi.fn<Api['saveConfig']>(() => Promise.reject(new ApiError(503)));
-    setup({ saveConfig }, signedIn, '/settings');
+    setup({ saveConfig }, signedIn, '/settings/branding');
 
     const name = await screen.findByLabelText(labelled(words.settings.name));
     await userEvent.clear(name);
@@ -604,7 +598,7 @@ describe('the app', () => {
 
   it('A save the BFF refuses with a 400 says it was refused, not that the service is down, and keeps what was typed', async () => {
     const saveConfig = vi.fn<Api['saveConfig']>(() => Promise.reject(new ApiError(400)));
-    setup({ saveConfig }, signedIn, '/settings');
+    setup({ saveConfig }, signedIn, '/settings/branding');
 
     const name = await screen.findByLabelText(labelled(words.settings.name));
     await userEvent.clear(name);
@@ -622,7 +616,7 @@ describe('the app', () => {
     const { device } = setup(
       { saveConfig: () => Promise.reject(new ApiError(401)) },
       signedIn,
-      '/settings',
+      '/settings/branding',
     );
 
     await userEvent.type(await screen.findByLabelText(labelled(words.settings.name)), 'x');
@@ -642,7 +636,7 @@ describe('the app', () => {
     setup(
       { getConfig, saveConfig: () => Promise.resolve({ kind: 'conflict' }) },
       signedIn,
-      '/settings',
+      '/settings/branding',
     );
 
     await userEvent.type(await screen.findByLabelText(labelled(words.settings.name)), 'x');
@@ -668,7 +662,7 @@ describe('the app', () => {
     setup(
       { getConfig, saveConfig: () => Promise.resolve({ kind: 'conflict' }) },
       signedIn,
-      '/settings',
+      '/settings/branding',
     );
 
     await userEvent.type(await screen.findByLabelText(labelled(words.settings.name)), 'x');
@@ -1109,7 +1103,7 @@ describe('the tab and the page’s language', () => {
     const saveConfig = vi.fn<Api['saveConfig']>(() =>
       Promise.resolve({ kind: 'saved', doc: saved }),
     );
-    setup({ saveConfig }, { ...signedIn, 'credo.language': 'en' }, '/settings');
+    setup({ saveConfig }, { ...signedIn, 'credo.language': 'en' }, '/settings/branding');
 
     await userEvent.click(
       await screen.findByRole('button', { name: words.settings.formattedNameAdvanced }),
@@ -1125,9 +1119,7 @@ describe('the tab and the page’s language', () => {
     expect(document.querySelector('[data-preview="card"]')?.textContent).toContain(description);
     await userEvent.click(screen.getByRole('button', { name: words.settings.save }));
 
-    expect((await screen.findByRole('status')).textContent).toBe(
-      words.settings.savedGroup.replace('{{group}}', words.settings.group.branding.name),
-    );
+    expect((await screen.findByRole('status')).textContent).toBe(words.settings.savedMark);
     expect(saveConfig).toHaveBeenCalledExactlyOnceWith(saved.config, 'v1');
     expect(document.querySelector('header [aria-hidden="true"] b')?.textContent).toBe('Minh');
     expect(screen.getAllByRole('heading', { level: 1 })[0].textContent).toContain('Minh Phát');
@@ -1138,12 +1130,12 @@ describe('the tab and the page’s language', () => {
     expect(await screen.findByText(description)).toBeTruthy();
     expect(document.querySelector('h1 [aria-hidden="true"] b')?.textContent).toBe('Minh');
 
-    // Signing in again, as the spec's step 16 does, returns to the Settings page at its address.
+    // Signing in again, as the spec's step 16 does, returns to the Branding page at its address.
     await userEvent.type(screen.getByLabelText(labelled(words.auth.username)), 'root');
     await userEvent.type(screen.getByLabelText(labelled(words.auth.password)), 'pw');
     await userEvent.click(screen.getByRole('button', { name: words.auth.submit }));
     expect(
-      await screen.findByRole('heading', { level: 2, name: words.settings.title }),
+      await screen.findByRole('heading', { level: 2, name: words.settings.group.branding.name }),
     ).toBeTruthy();
   });
 });

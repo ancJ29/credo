@@ -1,96 +1,151 @@
 import { isHexColour, languagesAreValid, type TenantConfig } from '@credo/shared';
 import {
+  IconAddressBook,
   IconBox,
   IconBuilding,
   IconClipboardList,
   IconLanguage,
   IconTruckDelivery,
   IconUsers,
-  IconAddressBook,
 } from '@tabler/icons-react';
+import type { useTranslation } from 'react-i18next';
+import { paletteOfColour } from './design-system/palettes';
+import { LANGUAGE_NAMES } from './i18n';
 
-/** The groups of the company's settings, in the order the list draws them. */
-export const GROUP_IDS = [
-  'branding',
-  'languages',
-  'staff',
-  'orders',
-  'deliveries',
-  'customers',
-  'products',
+/** The fields of the stored settings a group saves, each with the word that names it in the save bar. */
+export const FIELD_WORDS = {
+  name: 'settings.name',
+  formattedName: 'settings.formattedName',
+  description: 'settings.description',
+  colour: 'settings.colour',
+  whiteHeader: 'settings.whiteHeader',
+  whiteMenu: 'settings.whiteMenu',
+  menuIcons: 'settings.menuIcons',
+  languages: 'settings.languages',
+  defaultLanguage: 'settings.defaultLanguage',
+} as const satisfies Partial<Record<keyof TenantConfig, string>>;
+
+type Field = keyof typeof FIELD_WORDS;
+type T = ReturnType<typeof useTranslation>['t'];
+
+type Common = {
+  /** The last part of the group's address and of its words (`settings.group.<id>`). */
+  id: string;
+  /** The heading of the landing the group sits under. */
+  section: 'company' | 'business';
+  icon: typeof IconBox;
+};
+
+/** A group that holds real settings: the fields it saves, its card's line, and what makes its values savable. */
+type ReadyGroup = Common & {
+  status: 'ready';
+  fields: readonly Field[];
+  /** The card's live line: what is set now. */
+  summary: (config: TenantConfig, t: T) => string;
+  /** The colour a card draws beside its line, if the group has one. */
+  swatch?: (config: TenantConfig) => string;
+  /** The word of what is missing before the values may be saved, or none. */
+  problem: (
+    draft: TenantConfig,
+  ) => 'settings.nameRequired' | 'settings.colourRequired' | 'settings.languagesRequired' | null;
+};
+
+/** A group still to come: its card and its page say so. */
+type ComingGroup = Common & { status: 'coming' };
+
+/** The groups of the company's settings, in the order the landing draws them: the one list the landing, the routes and the coming page read. */
+export const GROUPS = [
+  {
+    id: 'branding',
+    section: 'company',
+    icon: IconBuilding,
+    status: 'ready',
+    fields: [
+      'name',
+      'formattedName',
+      'description',
+      'colour',
+      'whiteHeader',
+      'whiteMenu',
+      'menuIcons',
+    ],
+    summary: (config, t) => {
+      const palette = paletteOfColour(config.colour);
+      return t('settings.summaryBranding', {
+        name: config.name,
+        colour: palette ? t(`settings.palettes.${palette.name}`) : config.colour,
+      });
+    },
+    swatch: (config) => config.colour,
+    problem: (draft) =>
+      draft.name.trim() === ''
+        ? 'settings.nameRequired'
+        : isHexColour(draft.colour)
+          ? null
+          : 'settings.colourRequired',
+  },
+  {
+    id: 'languages',
+    section: 'company',
+    icon: IconLanguage,
+    status: 'ready',
+    fields: ['languages', 'defaultLanguage'],
+    summary: (config, t) =>
+      t('settings.summaryLanguages', {
+        languages: config.languages.map((language) => LANGUAGE_NAMES[language]).join(', '),
+        default: LANGUAGE_NAMES[config.defaultLanguage],
+      }),
+    problem: (draft) => (languagesAreValid(draft) ? null : 'settings.languagesRequired'),
+  },
+  { id: 'staff', section: 'business', icon: IconUsers, status: 'coming' },
+  { id: 'orders', section: 'business', icon: IconClipboardList, status: 'coming' },
+  { id: 'deliveries', section: 'business', icon: IconTruckDelivery, status: 'coming' },
+  { id: 'customers', section: 'business', icon: IconAddressBook, status: 'coming' },
+  { id: 'products', section: 'business', icon: IconBox, status: 'coming' },
+] as const satisfies readonly (ReadyGroup | ComingGroup)[];
+
+export type SettingsGroup = (typeof GROUPS)[number];
+export type GroupId = SettingsGroup['id'];
+/** A group that holds real settings. */
+export type SavedGroup = Extract<SettingsGroup, { status: 'ready' }>;
+
+/** The two headings of the landing, with the word of each. */
+export const SECTIONS = [
+  { section: 'company', word: 'settings.groupsCompany' },
+  { section: 'business', word: 'settings.groupsOperations' },
 ] as const;
 
-export type GroupId = (typeof GROUP_IDS)[number];
-
-/** The two headings of the list, and the groups under each. */
-export const SECTIONS = [
-  { word: 'settings.groupsCompany', groups: ['branding', 'languages'] },
-  {
-    word: 'settings.groupsOperations',
-    groups: ['staff', 'orders', 'deliveries', 'customers', 'products'],
-  },
-] as const satisfies readonly { word: string; groups: readonly GroupId[] }[];
-
-/** The group a bare `/settings` opens beside the list. */
-export const FIRST_GROUP: GroupId = 'branding';
-
-/** A group that holds real settings: the fields of the stored settings it saves. */
-const SAVED_FIELDS = {
-  branding: [
-    'name',
-    'formattedName',
-    'description',
-    'colour',
-    'whiteHeader',
-    'whiteMenu',
-    'menuIcons',
-  ],
-  languages: ['languages', 'defaultLanguage'],
-} as const satisfies Partial<Record<GroupId, readonly (keyof TenantConfig)[]>>;
-
-/** A group that holds real settings. */
-export type SavedGroup = keyof typeof SAVED_FIELDS;
-
-/** The planned cards of a group still to come, by the word each is under (`settings.group.<id>.<card>`). */
-export const PLANNED = {
-  staff: ['roles', 'details', 'fields', 'code'],
-  orders: ['code', 'statuses', 'defaults'],
-  deliveries: ['statuses', 'windows', 'drivers'],
-  customers: ['fields', 'code'],
-  products: ['units', 'categories', 'fields'],
-} as const satisfies Partial<Record<GroupId, readonly string[]>>;
-
-export const ICONS = {
-  branding: IconBuilding,
-  languages: IconLanguage,
-  staff: IconUsers,
-  orders: IconClipboardList,
-  deliveries: IconTruckDelivery,
-  customers: IconAddressBook,
-  products: IconBox,
-} as const satisfies Record<GroupId, typeof IconBox>;
+/** The address of Settings, or of one group in it: the one place it is made. */
+export const settingsAddress = (id?: GroupId): string => (id ? `/settings/${id}` : '/settings');
 
 /** The group an address names, or `undefined` for none or an unknown one. */
-export const groupAt = (pathname: string): GroupId | undefined =>
-  GROUP_IDS.find((id) => pathname === `/settings/${id}`);
+export const groupAt = (pathname: string): SettingsGroup | undefined =>
+  GROUPS.find((group) => pathname === settingsAddress(group.id));
 
-/** Whether a group holds real settings, with the type narrowed to the ones that do. */
-export const isSaved = (id: GroupId): id is SavedGroup => id in SAVED_FIELDS;
+/** Whether a group holds real settings. */
+export const isSaved = (group: SettingsGroup): group is SavedGroup => group.status === 'ready';
 
 /** The stored settings with this group's fields taken from `draft`: what a group's save sends. */
-export function withGroup(stored: TenantConfig, draft: TenantConfig, id: SavedGroup): TenantConfig {
+export function withGroup(
+  stored: TenantConfig,
+  draft: TenantConfig,
+  group: SavedGroup,
+): TenantConfig {
   const next: Record<string, unknown> = { ...stored };
-  for (const field of SAVED_FIELDS[id]) next[field] = draft[field];
+  for (const field of group.fields) next[field] = draft[field];
   return next as TenantConfig;
 }
 
-/** Whether this group's fields differ between the stored settings and the draft. */
-export const isDirty = (id: GroupId, stored: TenantConfig, draft: TenantConfig): boolean =>
-  isSaved(id) &&
-  SAVED_FIELDS[id].some((field) => JSON.stringify(stored[field]) !== JSON.stringify(draft[field]));
+/** The fields of a group that differ between the stored settings and the draft; none for a group still to come. */
+export const changedFields = (
+  group: SettingsGroup,
+  stored: TenantConfig,
+  draft: TenantConfig,
+): readonly Field[] =>
+  isSaved(group)
+    ? group.fields.filter((field) => JSON.stringify(stored[field]) !== JSON.stringify(draft[field]))
+    : [];
 
-/** Whether a group's values may be saved: a name and a colour for Branding, a language for Languages. */
-export const groupIsValid = (id: SavedGroup, draft: TenantConfig): boolean =>
-  id === 'branding'
-    ? draft.name.trim() !== '' && isHexColour(draft.colour)
-    : languagesAreValid(draft);
+/** Whether this group's fields differ between the stored settings and the draft. */
+export const isDirty = (group: SettingsGroup, stored: TenantConfig, draft: TenantConfig): boolean =>
+  changedFields(group, stored, draft).length > 0;

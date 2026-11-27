@@ -8,7 +8,7 @@ const words = DICTIONARIES.en.settings;
 
 describe('the walk’s 17th scene, replayed on the real router and the fake', () => {
   it('25: the root chooses the logo for the coloured header, it is saved at once, and the header and the preview’s header wear it', async () => {
-    openApp('/settings', { language: 'en' });
+    openApp('/settings/branding', { language: 'en' });
     // the walk's finders: the field by its label, its status, the header's and the preview's picture
     const light = (await screen.findByText(words.logoOnColour, { selector: 'p' })).parentElement!;
     const content = '<svg xmlns="http://www.w3.org/2000/svg"/>';

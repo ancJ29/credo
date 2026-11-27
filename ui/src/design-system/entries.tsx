@@ -850,7 +850,7 @@ export const ENTRIES: Entry[] = [
     kind: KIND_OF_PAGE,
     name: 'The settings page',
     description:
-      'The page where a company sets its name, formatted name, description, two logos, colour and languages, drawn from parts only: titled blocks of fields and choices, a save that stays on the page and says saved, and a refusal said through a message, the logo’s too.',
+      'Settings as a landing of cards, one for every group, and a page for each group, drawn from parts only: a back link, a title, sections divided by hairlines, a save that stays on the page and says saved by the title, and a refusal said through a message, the logo’s too; a group still to come is an empty state with a way back.',
     props:
       'PageHeader · SectionCard · IdentityFields · ColorInput · Radio.Group · Switch · Checkbox.Group · NativeSelect · FormMessage · ActionButton',
     useWhen: [
@@ -863,8 +863,8 @@ export const ENTRIES: Entry[] = [
     ],
     instead: 'The form page',
     mustHave: [
-      'Fields in titled blocks.',
-      'The save stays on the page and says saved.',
+      'Fields in sections divided by hairlines.',
+      'The save stays on the page and says saved by its title.',
       'A refusal through a message, the logo’s too.',
     ],
     states: SettingsPageStates,

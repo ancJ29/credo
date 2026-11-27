@@ -1,56 +1,42 @@
-/* The settings page's frame: the list of groups beside a group from `sm` (768), the list or a group alone below. */
-.layout {
+/* The settings landing: a card for every group, three to a row from 1280 (80em), two from 768, one below. */
+.grid {
   display: grid;
-  gap: var(--mantine-spacing-lg);
+  gap: var(--mantine-spacing-md);
   grid-template-columns: minmax(0, 1fr);
-  align-items: start;
 }
 
 @media (min-width: 48em) {
-  .layout {
-    grid-template-columns: 200px minmax(0, 1fr);
+  .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
-@media (min-width: 62em) {
-  .layout {
-    grid-template-columns: 236px minmax(0, 1fr);
-    gap: var(--mantine-spacing-xl);
+@media (min-width: 80em) {
+  .grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 
-.rail {
+/* A card is the link: the whole of it. */
+.card {
   display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-@media (min-width: 48em) {
-  .rail {
-    position: sticky;
-    top: var(--mantine-spacing-md);
-  }
-}
-
-.row {
-  display: flex;
-  align-items: center;
-  gap: var(--mantine-spacing-sm);
-  width: 100%;
-  padding: var(--mantine-spacing-xs) var(--mantine-spacing-sm);
-  border-left: 3px solid transparent;
-  border-radius: 0 var(--mantine-radius-md) var(--mantine-radius-md) 0;
+  align-items: flex-start;
+  gap: var(--mantine-spacing-md);
+  padding: var(--mantine-spacing-md);
+  border: 1px solid var(--credo-border);
+  border-radius: var(--mantine-radius-md);
   color: inherit;
   text-decoration: none;
+  background: var(--mantine-color-body);
 }
 
-.row:hover {
+.card:hover {
   background: var(--mantine-color-default-hover);
 }
 
-.row[aria-current='true'] {
-  background: var(--mantine-color-default-hover);
-  border-left-color: var(--credo-brand-text);
+/* A group still to come: muted, on the sunken surface. */
+.card[data-coming='true'] {
+  background: var(--credo-surface-sunken);
 }
 
 .words {
@@ -60,37 +46,35 @@
   flex: 1;
 }
 
-.summary {
+.line {
+  display: flex;
+  align-items: center;
+  gap: var(--mantine-spacing-xs);
+  min-width: 0;
+}
+
+.line > span:last-child {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
 
+.dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
 .go {
   color: var(--mantine-color-dimmed);
+  flex: none;
 }
 
-/* On a phone the list is a plain list of full rows, a line between them. */
-@media (max-width: 47.99em) {
-  .rail {
-    gap: 0;
-  }
-
-  .row {
-    border-left: 0;
-    border-radius: 0;
-    padding: var(--mantine-spacing-sm) var(--mantine-spacing-xs);
-  }
-
-  .row + .row {
-    border-top: 1px solid var(--mantine-color-default-border);
-  }
-}
-
-@media (min-width: 48em) {
-  .go {
-    display: none;
-  }
+/* The sections of a group's page are divided by a hairline, not drawn as cards. */
+.sections > * + * {
+  border-top: 1px solid var(--credo-border);
+  padding-top: var(--mantine-spacing-lg);
 }
 
 /* A group with a preview: the preview above its cards, and beside them where the width allows. */
@@ -136,10 +120,4 @@
   .bar {
     bottom: 4.5rem;
   }
-}
-
-/* A card for a group still to come: the same card, drawn dashed. */
-.coming {
-  border-style: dashed;
-  border-width: 1.5px;
 }
