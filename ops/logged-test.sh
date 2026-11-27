@@ -78,6 +78,39 @@ check "  the stand-in wrote its sleep's pid" 1 "$([ -s "$T/sleep.pid" ] && echo 
 check "  the stand-in's sleep ends with the runner: its group is gone" 1 "$(sleep 0.3; if kill -0 "$(cat "$T/sleep.pid" 2>/dev/null || echo 999999)" 2>/dev/null; then echo 0; else echo 1; fi)"
 check "  the scratch folder is gone" 0 "$(find "$T/tmp" -mindepth 1 | wc -l | tr -d ' ')"
 
+echo "== a command that ends but leaves a child holding its output: the exit line and the code still come, bounded"
+# shellcheck disable=SC2016 # the stand-in's own shell expands them
+LOGGED_DRAIN_S=1 run_logged leftover --expect 1 -- bash -c 'echo up; sleep 30 & echo $! >"$0"; echo done; exit 7' "$T/left.pid"
+check "the exit is the command's, the log ends on it" "7 1" "$RC $(tail -n 1 "$LOGF" | grep -c '^== exit 7 after 0m0[0-5]s$' || true)"
+check "  the runner says what it ended" 1 "$(count '^== the command ended, but something it started still held its output for 1s: ended it$' "$OUT")"
+check "  its own lines are there" "1 1" "$(count '^up$' "$OUT") $(count '^done$' "$OUT")"
+check "  the child that held the pipe is gone" 1 "$(sleep 0.3; if kill -0 "$(cat "$T/left.pid" 2>/dev/null || echo 999999)" 2>/dev/null; then echo 0; else echo 1; fi)"
+check "  the scratch folder is gone" 0 "$(find "$T/tmp" -mindepth 1 | wc -l | tr -d ' ')"
+
+echo "== Ctrl-C after the command has ended, while a child still holds its output: the child ends too"
+# shellcheck disable=SC2016
+LOGGED_DRAIN_S=10 run_logged afterend --expect 1 -- bash -c 'sleep 30 & echo $! >"$0"; r=$PPID; ( sleep 1; kill -s INT $r ) >/dev/null 2>&1 & exit 0' "$T/after.pid"
+check "the exit is 130, the log ends on it" "130 1" "$RC $(tail -n 1 "$LOGF" | grep -c '^== exit 130 after 0m0[0-5]s$' || true)"
+check "  the child is gone" 1 "$(sleep 0.3; if kill -0 "$(cat "$T/after.pid" 2>/dev/null || echo 999999)" 2>/dev/null; then echo 0; else echo 1; fi)"
+
+echo "== a command that stops itself (as one reading the terminal would): SIGTTIN is ignored, so it goes on"
+# the stand-in has its own killer, in case a regression stops it for good
+# shellcheck disable=SC2016
+run_logged ttin --expect 1 -- bash -c 'me=$$; ( for _ in $(seq 1 80); do sleep 0.1; done; kill -s CONT $me; kill -s KILL $me ) >/dev/null 2>&1 & k=$!; kill -s TTIN $me; kill -s TTOU $me; echo survived; kill $k'
+check "it survives both, exit 0" "0 1" "$RC $(count '^survived$' "$OUT")"
+
+echo "== a command stopped dead (SIGSTOP): Ctrl-C ends it"
+# shellcheck disable=SC2016
+run_logged stopped --expect 1 -- bash -c 'echo $$ >"$0"; r=$PPID; me=$$; ( sleep 1; kill -s INT $r; sleep 8; kill -s CONT $me; kill -s KILL $me $r ) >/dev/null 2>&1 & kill -s STOP $me' "$T/stopped.pid"
+check "the exit is 130, the log ends on it" "130 1" "$RC $(tail -n 1 "$LOGF" | grep -c '^== exit 130 after 0m0[0-5]s$' || true)"
+check "  the stopped command is gone" 1 "$(sleep 0.3; if kill -0 "$(cat "$T/stopped.pid" 2>/dev/null || echo 999999)" 2>/dev/null; then echo 0; else echo 1; fi)"
+
+echo "== Ctrl-C and a command that ignores TERM: KILL follows after the grace"
+# shellcheck disable=SC2016
+LOGGED_GRACE_S=1 run_logged stubborn --expect 1 -- bash -c 'trap "" TERM; echo $$ >"$0"; kill -s INT $PPID; while :; do sleep 0.2; done' "$T/stubborn.pid"
+check "the exit is 130, the log ends on it" "130 1" "$RC $(tail -n 1 "$LOGF" | grep -c '^== exit 130 after 0m0[0-5]s$' || true)"
+check "  the command is gone" 1 "$(sleep 0.3; if kill -0 "$(cat "$T/stubborn.pid" 2>/dev/null || echo 999999)" 2>/dev/null; then echo 0; else echo 1; fi)"
+
 echo "== ops/watch-log.sh on the finished log: only the lines that change the next action, then its own exit"
 unset LOGGED_QUIET_S LOGGED_EXPECT_S
 export WATCH_POLL=1
@@ -106,6 +139,12 @@ check "  a line in between resets it: written once, seen dead once, then the exi
   wait
   echo "$RC $(count '^== watcher: no line' "$WOUT")"
 )"
+
+echo "== ops/watch-log.sh: a gate's own '== exit' line inside the output does not end it, the runner's does"
+printf '== g logged started now\n== exit 0\nRED  after the gate\n== exit 1 after 0m05s\nnever\n' >"$T/gate.log"
+RC=0
+WOUT=$(bash "$OPS_DIR/watch-log.sh" "$T/gate.log" --silence 5 2>&1) || RC=$?
+check "it ends 0 on the runner's line, and passes the RED after the gate's line" "0 3 1" "$RC $(wc -l <<<"$WOUT" | tr -d ' ') $(count '^RED  after the gate$' "$WOUT")"
 
 echo "== ops/watch-log.sh waits for a log that does not exist yet"
 (

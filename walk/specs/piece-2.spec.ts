@@ -260,8 +260,10 @@ async function walk(page: Page, language: Language, width: number) {
   await typed(words.addPerson.code, 'EMP-0100');
   await typed(words.addPerson.phone, '0909 123 456');
   await typed(words.addPerson.note, 'Mới vào làm.');
-  await page.getByLabel(words.addPerson.department).selectOption({ label: 'Kho' });
-  await page.getByLabel(words.addPerson.position).selectOption({ label: 'Nhân viên' });
+  await page.getByLabel(words.addPerson.department, { exact: true }).selectOption({ label: 'Kho' });
+  await page
+    .getByLabel(words.addPerson.position, { exact: true })
+    .selectOption({ label: 'Nhân viên' });
   await unfocus();
   await at('staff-2-add');
 
@@ -360,8 +362,10 @@ async function walk(page: Page, language: Language, width: number) {
   await page.getByLabel(fieldName('plate', language)).fill('51C-999.99');
   await page.getByLabel(fieldName('dependants', language)).fill('1');
   await page.getByLabel(fieldName('started', language)).fill('2026-10-01');
-  await page.getByLabel(words.addPerson.department).selectOption({ label: 'Kho' });
-  await page.getByLabel(words.addPerson.position).selectOption({ label: 'Nhân viên' });
+  await page.getByLabel(words.addPerson.department, { exact: true }).selectOption({ label: 'Kho' });
+  await page
+    .getByLabel(words.addPerson.position, { exact: true })
+    .selectOption({ label: 'Nhân viên' });
   await unfocus();
   await at('staff-12-own-fields');
 
@@ -375,7 +379,9 @@ async function walk(page: Page, language: Language, width: number) {
   // 14. The list searched and filtered.
   await open(page, language, { path: '/staff' });
   await typed(words.staff.search, 'phong');
-  await page.getByLabel(words.staff.filterPosition).selectOption({ label: 'Quản lý' });
+  await page
+    .getByLabel(words.staff.filterPosition, { exact: true })
+    .selectOption({ label: 'Quản lý' });
   await expect(page.getByRole('link', { name: 'Nguyễn Thị Lan' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Trần Văn Hùng' })).toHaveCount(0);
   // The position chosen after the search keeps the search: Châu is a manager too, and does not

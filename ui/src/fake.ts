@@ -827,7 +827,12 @@ export function createFakeApi({
         'saveConfig',
         () => {
           if (readAt !== `v${version}`) return { kind: 'conflict' as const };
-          config = structuredClone(next);
+          // The back end trims the name and the description as the shared schema does.
+          config = {
+            ...structuredClone(next),
+            name: next.name.trim(),
+            description: next.description.trim(),
+          };
           version += 1;
           return { kind: 'saved' as const, doc: docNow() };
         },

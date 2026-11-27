@@ -312,4 +312,54 @@ describe('the settings page by its address', () => {
       screen.getByRole<HTMLInputElement>('checkbox', { name: LANGUAGE_NAMES.en }).checked,
     ).toBe(false);
   });
+
+  it('a name the back end trims is saved: the bar, the field’s mark and the card’s mark go', async () => {
+    const saveConfig = vi.fn().mockImplementation((sent: TenantConfig) =>
+      Promise.resolve({
+        kind: 'saved',
+        doc: { ...doc, version: 'v2', config: { ...sent, name: sent.name.trim() } },
+      }),
+    );
+    const api = { saveConfig } as unknown as Api;
+    function Held() {
+      const [held, setHeld] = useState(doc);
+      const navigate = useNavigate();
+      return (
+        <>
+          <SettingsPage
+            api={api}
+            doc={held}
+            onDoc={setHeld}
+            onSignedOut={vi.fn()}
+            onForbidden={vi.fn()}
+          />
+          <button onClick={() => void navigate('/settings')}>to landing</button>
+        </>
+      );
+    }
+    render(
+      <Providers colour="#2f7d6d" language="en" test>
+        <MemoryRouter initialEntries={['/settings/branding']}>
+          <Held />
+        </MemoryRouter>
+      </Providers>,
+    );
+    const field = screen.getByLabelText(starting(words.settings.name));
+    await userEvent.clear(field);
+    await userEvent.type(field, ' Bình An ');
+    expect(screen.getByTestId('save-bar')).toBeTruthy();
+    expect(screen.getByText(words.settings.edited)).toBeTruthy();
+
+    await userEvent.click(screen.getByRole('button', { name: words.settings.save }));
+
+    await waitFor(() => expect(saveConfig).toHaveBeenCalledOnce());
+    await waitFor(() => expect(screen.queryByTestId('save-bar')).toBeNull());
+    expect(screen.queryByText(words.settings.edited)).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'to landing' }));
+    expect(
+      screen
+        .getByRole('link', { name: starting(words.settings.group.branding.name) })
+        .textContent?.includes(words.settings.unsaved),
+    ).toBe(false);
+  });
 });

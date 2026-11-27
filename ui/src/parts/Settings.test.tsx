@@ -100,6 +100,14 @@ describe('Settings', () => {
     expect(screen.queryByRole('status')).toBeNull();
   });
 
+  it('a save ended for a group still to come changes no draft', () => {
+    const { rerender } = draw(<Settings {...props({ group: 'staff' })} />);
+
+    rerender(<Settings {...props({ group: 'staff', outcome: 'saved' })} />);
+
+    expect(screen.getByText(words.comingTitle)).toBeTruthy();
+  });
+
   it('sends the stored settings with only the open group’s change', async () => {
     const onSave = vi.fn();
     draw(<Settings {...props({ onSave })} />);
