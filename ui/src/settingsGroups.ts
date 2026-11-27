@@ -8,7 +8,7 @@ import {
   IconTruckDelivery,
   IconUsers,
 } from '@tabler/icons-react';
-import type { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 import { paletteOfColour } from './design-system/palettes';
 import { LANGUAGE_NAMES } from './i18n';
 
@@ -26,7 +26,6 @@ export const FIELD_WORDS = {
 } as const satisfies Partial<Record<keyof TenantConfig, string>>;
 
 type Field = keyof typeof FIELD_WORDS;
-type T = ReturnType<typeof useTranslation>['t'];
 
 type Common = {
   /** The last part of the group's address and of its words (`settings.group.<id>`). */
@@ -41,7 +40,7 @@ type ReadyGroup = Common & {
   status: 'ready';
   fields: readonly Field[];
   /** The card's live line: what is set now. */
-  summary: (config: TenantConfig, t: T) => string;
+  summary: (config: TenantConfig, t: TFunction) => string;
   /** The colour a card draws beside its line, if the group has one. */
   swatch?: (config: TenantConfig) => string;
   /** The word of what is missing before the values may be saved, or none. */
@@ -147,5 +146,8 @@ export const changedFields = (
     : [];
 
 /** Whether this group's fields differ between the stored settings and the draft. */
-export const isDirty = (group: SettingsGroup, stored: TenantConfig, draft: TenantConfig): boolean =>
-  changedFields(group, stored, draft).length > 0;
+export const isDirty = (
+  group: SettingsGroup,
+  stored: TenantConfig,
+  draft: TenantConfig,
+): boolean => changedFields(group, stored, draft).length > 0;

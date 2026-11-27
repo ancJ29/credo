@@ -1,4 +1,5 @@
-import { Box, Group, Paper, Text, ThemeIcon } from '@mantine/core';
+import { Group, Paper, Text, ThemeIcon } from '@mantine/core';
+import { useMediaQuery } from '@mantine/hooks';
 import { useTranslation } from 'react-i18next';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { TONES } from '../design-system/tokens';
@@ -22,11 +23,8 @@ export function SettingsSaveBar({
   onUndo: () => void;
 }) {
   const { t } = useTranslation();
-  const save = (
-    <ActionButton meaning="main" submit busy={saving} disabled={problem !== null}>
-      {t('settings.save')}
-    </ActionButton>
-  );
+  /** On a phone the one main button reads "Save". */
+  const phone = useMediaQuery('(max-width: 47.99em)');
   return (
     <Paper withBorder shadow="md" p="sm" className={classes.bar} data-testid="save-bar">
       <Group justify="space-between" gap="md">
@@ -53,12 +51,9 @@ export function SettingsSaveBar({
           <ActionButton meaning="quiet" onClick={onUndo}>
             {t('settings.undo')}
           </ActionButton>
-          <Box visibleFrom="sm">{save}</Box>
-          <Box hiddenFrom="sm">
-            <ActionButton meaning="main" submit busy={saving} disabled={problem !== null}>
-              {t('settings.saveShort')}
-            </ActionButton>
-          </Box>
+          <ActionButton meaning="main" submit busy={saving} disabled={problem !== null}>
+            {t(phone ? 'settings.saveShort' : 'settings.save')}
+          </ActionButton>
         </Group>
       </Group>
     </Paper>

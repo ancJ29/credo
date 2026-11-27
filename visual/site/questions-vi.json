@@ -148,7 +148,7 @@
   "Does the tick tell the person they are signed in?": "Dấu tích có cho người dùng biết họ đã đăng nhập không?",
   "Would a person know to read a picture or paste the link instead?": "Người dùng có biết nên đọc từ ảnh hoặc dán đường dẫn thay thế không?",
   "Does this say what to do next?": "Màn hình này có nói bước tiếp theo phải làm gì không?",
-  "Is it easy to find the right group of settings, on a PC and on a phone, even with more groups to come?": "Có dễ tìm đúng nhóm cài đặt không, trên máy tính và trên điện thoại, kể cả khi sau này có thêm nhiều nhóm?",
-  "Does the bar make clear that this group has unsaved changes and saves on its own?": "Thanh này có cho thấy rõ nhóm đang có thay đổi chưa lưu và lưu riêng không?",
-  "Does it show the group’s place clearly, and that it is coming?": "Khung này có cho thấy rõ chỗ của nhóm và rằng nó sắp có không?"
+  "Does Settings now open on a page of cards, with each group on its own page?": "Cài đặt giờ có mở ra một trang các thẻ, mỗi nhóm một trang riêng không?",
+  "Does the bar make clear what changed in this group, and that Save applies to this group alone?": "Thanh này có cho thấy rõ nhóm này đã đổi gì, và nút Lưu chỉ áp dụng cho riêng nhóm này không?",
+  "Does the page say plainly that this group has no settings yet, and how to go back?": "Trang có nói rõ nhóm này chưa có cài đặt, và cách quay lại không?"
 }

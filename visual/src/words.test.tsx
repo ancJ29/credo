@@ -106,7 +106,7 @@ describe('the app’s own screens, drawn', () => {
 
     expect(en).toContain(`alert: ${DICTIONARIES.en.settings.saveFailed}`);
     expect(en).toContain('textbox "Company name" = "Minh Phát Sài Gòn"');
-    expect(vi).toContain('heading: Cài đặt');
+    expect(vi).toContain(`heading: ${DICTIONARIES.vi.settings.group.branding.name}`);
     expect(vi).not.toEqual(en);
     expect([...vi, ...en].filter(showsKey)).toEqual([]);
   });
@@ -135,10 +135,10 @@ describe('the app’s own screens, drawn', () => {
   it('leaves the menu of pages out of a screen’s words, and keeps it when the screen is about it', () => {
     const state = stateOf(3, 'filled');
 
-    expect(drawnWords(state.screen, state.colour, 'en')).not.toContain('link: Settings');
-    expect(drawnWords(state.screen, state.colour, 'en', { navigation: true })).toContain(
-      'link: Settings',
-    );
+    // the page's own back link is named like the menu's Settings, so another menu item stands for the menu
+    const menuItem = `link: ${DICTIONARIES.en.nav.staff}`;
+    expect(drawnWords(state.screen, state.colour, 'en')).not.toContain(menuItem);
+    expect(drawnWords(state.screen, state.colour, 'en', { navigation: true })).toContain(menuItem);
   });
 
   it('draws the open language menu of screen 5, which screen 3 lacks', () => {

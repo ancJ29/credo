@@ -629,7 +629,7 @@ export const WALKS: Walk[] = [
           vi: 'Cài đặt: mỗi nhóm một thẻ, nhóm sắp có được đánh dấu Sắp có',
         },
         question:
-          'Does Settings now open on a page of cards, with each group on its own page, as in the B mock?',
+          'Does Settings now open on a page of cards, with each group on its own page?',
       },
       {
         id: '24-save-bar',

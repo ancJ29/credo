@@ -181,8 +181,22 @@ describe('Settings', () => {
           .replace('{{fields}}', `${words.name}, ${words.description}`),
       ),
     ).toBeTruthy();
-    // on a phone the main button reads "Save"
-    expect(within(bar).getByRole('button', { name: words.saveShort })).toBeTruthy();
+    expect(within(bar).queryByRole('button', { name: words.saveShort })).toBeNull();
+  });
+
+  it('on a phone the one main button reads "Save"', async () => {
+    const original = window.matchMedia;
+    window.matchMedia = (query: string) => ({ ...original(query), matches: true });
+    try {
+      draw(<Settings {...props()} />);
+      await userEvent.type(screen.getByLabelText(labelled(words.name)), 'x');
+
+      const bar = within(screen.getByTestId('save-bar'));
+      expect(bar.getAllByRole('button', { name: words.saveShort })).toHaveLength(1);
+      expect(bar.queryByRole('button', { name: words.save })).toBeNull();
+    } finally {
+      window.matchMedia = original;
+    }
   });
 
   it('refuses a save without a name, or with a colour that is not #rrggbb', async () => {
