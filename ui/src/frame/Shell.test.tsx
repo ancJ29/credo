@@ -284,23 +284,38 @@ describe('Shell', () => {
       words.nav.myDeliveries,
       words.nav.orders,
       words.nav.deliveries,
-      words.nav.settings,
+      words.nav.staff,
       words.nav.more,
     ]);
     expect(links.map((link) => link.getAttribute('href'))).toEqual([
       '/my-deliveries',
       '/orders',
       '/deliveries',
-      '/settings',
+      '/staff',
       '/more',
     ]);
     expect(links.map((link) => link.getAttribute('aria-current'))).toEqual([
       null,
       null,
       null,
-      'page',
       null,
+      'page',
     ]);
+  });
+
+  it('3: Settings is the menu’s last page, below one divider, and not in the phone’s bar', () => {
+    shell(['en']);
+
+    const side = sideMenu();
+    const links = within(side).getAllByRole('link');
+    expect(links.at(-1)?.getAttribute('href')).toBe('/settings');
+    expect(within(side).getAllByRole('separator')).toHaveLength(1);
+    expect(side.querySelector('[role="separator"]')?.nextElementSibling).toBe(links.at(-1));
+    expect(
+      within(bar())
+        .getAllByRole('link')
+        .map((link) => link.getAttribute('href')),
+    ).not.toContain('/settings');
   });
 
   it('3: A page past the fourth marks More, and More itself is marked on its own page', () => {

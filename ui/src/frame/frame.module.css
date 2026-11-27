@@ -76,6 +76,14 @@
   border: 0;
 }
 
+/* Settings, opened rarely, stands below a line at the menu's end; in the strip the line is the
+   icons' width. */
+.divider {
+  margin: 8px 12px;
+  border-top: 1px solid var(--credo-on-menu);
+  opacity: 0.25;
+}
+
 .item {
   position: relative;
   display: flex;

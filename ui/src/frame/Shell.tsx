@@ -10,7 +10,7 @@ import {
   UnstyledButton,
 } from '@mantine/core';
 import { IconChevronDown, IconDots, IconLanguage, IconMenu2, IconX } from '@tabler/icons-react';
-import { createContext, type ReactNode, useState } from 'react';
+import { createContext, Fragment, type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation } from 'react-router';
 import type { Brand } from '../brand';
@@ -278,21 +278,25 @@ export function Shell({
           aria-label={t('nav.menu')}
         >
           {pages.map(({ id, path, label, icon: Icon }) => (
-            <Link
-              key={id}
-              to={path}
-              className={
-                strip
-                  ? `${side(classes.item, 'item')} ${looks.stripItem}`
-                  : side(classes.item, 'item')
-              }
-              aria-label={strip ? t(label) : undefined}
-              data-tip={strip ? t(label) : undefined}
-              aria-current={open(path) ? 'page' : undefined}
-            >
-              <Icon size={strip ? 22 : 20} stroke={1.6} />
-              {!strip && <span>{t(label)}</span>}
-            </Link>
+            <Fragment key={id}>
+              {id === 'settings' && (
+                <div role="separator" className={side(classes.divider, 'divider')} />
+              )}
+              <Link
+                to={path}
+                className={
+                  strip
+                    ? `${side(classes.item, 'item')} ${looks.stripItem}`
+                    : side(classes.item, 'item')
+                }
+                aria-label={strip ? t(label) : undefined}
+                data-tip={strip ? t(label) : undefined}
+                aria-current={open(path) ? 'page' : undefined}
+              >
+                <Icon size={strip ? 22 : 20} stroke={1.6} />
+                {!strip && <span>{t(label)}</span>}
+              </Link>
+            </Fragment>
           ))}
         </AppShell.Navbar>
       )}

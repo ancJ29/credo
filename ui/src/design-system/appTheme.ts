@@ -127,7 +127,7 @@ const variantColorResolver: VariantColorsResolver = (input) => {
 
 /**
  * The old app's look, coloured by the tenant's brand: only `brand` follows the tenant; the greys,
- * the green, the red, the font, the radii, the shadows and the underlined fields are fixed. Also the
+ * the green, the red, the font, the radii, the shadows and the boxed fields are fixed. Also the
  * design system's own entries: the main shade, a small-cornered badge, a table row's pale hover, a
  * centred dialog with a large title, the gradient button and a labelled divider. Light only.
  */
@@ -170,9 +170,8 @@ export const themeOf = (colour: string) => {
           iconColor: filled.ink === 'dark' ? filled.colour : undefined,
         },
       }),
-      Input: Input.extend({ classNames: { input: classes.input, wrapper: classes.wrapper } }),
       PasswordInput: PasswordInput.extend({
-        classNames: { root: classes.passwordRoot, input: classes.password },
+        classNames: { root: classes.passwordRoot },
       }),
       // A hint sits below its input, so a row of fields shares one input line whichever carry a hint.
       InputWrapper: Input.Wrapper.extend({

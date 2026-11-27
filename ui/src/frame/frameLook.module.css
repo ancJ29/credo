@@ -49,6 +49,11 @@
   border-right: 1px solid var(--credo-border);
 }
 
+.divider {
+  border-top-color: var(--credo-border);
+  opacity: 1;
+}
+
 .item {
   color: var(--credo-text);
 }

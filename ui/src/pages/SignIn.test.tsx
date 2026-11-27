@@ -206,7 +206,7 @@ describe('SignIn', () => {
     ).toBe(true);
   });
 
-  it('is the old card: a title over underlined fields with their placeholders, the one tick and no extras', () => {
+  it('is the old card: a title over boxed fields with their placeholders, the one tick and no extras', () => {
     draw(<SignIn brand={brand} status="idle" onSubmit={vi.fn()} />);
 
     expect(screen.getByRole('heading', { level: 2 }).textContent).toBe(words.auth.title);
