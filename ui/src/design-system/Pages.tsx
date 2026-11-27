@@ -29,7 +29,7 @@ import {
   IconPhoto,
   IconUser,
 } from '@tabler/icons-react';
-import { type ReactNode, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { MenuRow } from '../components/atoms/MenuRow';
@@ -56,7 +56,6 @@ import { PageShell } from '../parts/PageShell';
 import { SettingsLanding } from '../parts/SettingsLanding';
 import { BackLink } from '../components/atoms/BackLink';
 import { settingsAddress } from '../settingsGroups';
-import { MemoryRouter, useInRouterContext } from 'react-router';
 import { SectionCard } from '../components/organisms/SectionCard';
 import { drawIcon, MAX_LOGO_BYTES, pngOf, storedDeflate } from '@credo/shared';
 import { FilterBar } from './Fields';
@@ -1212,11 +1211,6 @@ function SettingsPage({ state }: { state: 'basics' | 'saved' | 'refused' | 'form
   );
 }
 
-/** A part that links drawn inside the app's router, or in one of its own where the gallery has none. */
-function Routed({ children }: { children: ReactNode }) {
-  return useInRouterContext() ? children : <MemoryRouter>{children}</MemoryRouter>;
-}
-
 /** A group still to come, as its page draws it: the way back, the group's name and the empty state with its way back. */
 function SettingsComing() {
   const { t } = useTranslation();
@@ -1243,24 +1237,22 @@ function SettingsComing() {
 function SettingsLandingSample() {
   const words = SAMPLES[useLanguage()];
   return (
-    <Routed>
-      <Stack p="md">
-        <SettingsLanding
-          config={{
-            name: words.shop,
-            colour: PALETTES[1].shades[7],
-            whiteHeader: false,
-            whiteMenu: false,
-            menuIcons: false,
-            languages: ['vi', 'en'],
-            defaultLanguage: 'vi',
-            formattedName: '',
-            description: '',
-          }}
-          unsaved={['languages']}
-        />
-      </Stack>
-    </Routed>
+    <Stack p="md">
+      <SettingsLanding
+        config={{
+          name: words.shop,
+          colour: PALETTES[1].shades[7],
+          whiteHeader: false,
+          whiteMenu: false,
+          menuIcons: false,
+          languages: ['vi', 'en'],
+          defaultLanguage: 'vi',
+          formattedName: '',
+          description: '',
+        }}
+        unsaved={['languages']}
+      />
+    </Stack>
   );
 }
 
@@ -1269,11 +1261,7 @@ export const SettingsPageStates = [
   { name: 'The landing', node: <SettingsLandingSample /> },
   {
     name: 'A group still to come',
-    node: (
-      <Routed>
-        <SettingsComing />
-      </Routed>
-    ),
+    node: <SettingsComing />,
   },
   { name: 'The basics', node: <SettingsPage state="basics" /> },
   { name: 'Saved', node: <SettingsPage state="saved" /> },

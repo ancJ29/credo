@@ -146,8 +146,5 @@ export const changedFields = (
     : [];
 
 /** Whether this group's fields differ between the stored settings and the draft. */
-export const isDirty = (
-  group: SettingsGroup,
-  stored: TenantConfig,
-  draft: TenantConfig,
-): boolean => changedFields(group, stored, draft).length > 0;
+export const isDirty = (group: SettingsGroup, stored: TenantConfig, draft: TenantConfig): boolean =>
+  changedFields(group, stored, draft).length > 0;

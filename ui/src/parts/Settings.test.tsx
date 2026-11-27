@@ -185,8 +185,10 @@ describe('Settings', () => {
   });
 
   it('on a phone the one main button reads "Save"', async () => {
-    const original = window.matchMedia;
-    window.matchMedia = (query: string) => ({ ...original(query), matches: true });
+    const original = window.matchMedia.bind(window);
+    const phone = vi
+      .spyOn(window, 'matchMedia')
+      .mockImplementation((query: string) => ({ ...original(query), matches: true }));
     try {
       draw(<Settings {...props()} />);
       await userEvent.type(screen.getByLabelText(labelled(words.name)), 'x');
@@ -195,7 +197,7 @@ describe('Settings', () => {
       expect(bar.getAllByRole('button', { name: words.saveShort })).toHaveLength(1);
       expect(bar.queryByRole('button', { name: words.save })).toBeNull();
     } finally {
-      window.matchMedia = original;
+      phone.mockRestore();
     }
   });
 

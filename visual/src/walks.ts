@@ -628,8 +628,7 @@ export const WALKS: Walk[] = [
           en: 'Settings: every group as a card, the groups still to come marked Coming',
           vi: 'Cài đặt: mỗi nhóm một thẻ, nhóm sắp có được đánh dấu Sắp có',
         },
-        question:
-          'Does Settings now open on a page of cards, with each group on its own page?',
+        question: 'Does Settings now open on a page of cards, with each group on its own page?',
       },
       {
         id: '24-save-bar',
