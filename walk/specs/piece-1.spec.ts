@@ -165,6 +165,22 @@ const saveButton = (page: Page, words: (typeof DICTIONARIES)[Language], width: n
     exact: true,
   });
 
+/** The preview as a person reaches it at this width: on a PC and a tablet it is on the page; on a phone it is behind the "Preview" row, which opens a drawer, and the drawer is closed again after the checks. */
+async function inPreview(
+  page: Page,
+  words: (typeof DICTIONARIES)[Language],
+  width: number,
+  check: () => Promise<void>,
+) {
+  if (width >= WIDTHS.tablet) return check();
+  await page.getByRole('button', { name: words.settings.previewOpenLine }).click();
+  const drawer = page.getByRole('dialog');
+  await expect(drawer).toBeVisible();
+  await check();
+  await drawer.getByRole('button', { name: words.settings.previewClose, exact: true }).click();
+  await expect(drawer).toBeHidden();
+}
+
 /** A group of the settings opened from the landing: the menu's Settings goes there from anywhere in Settings, and the group's card is the link to its address. */
 async function openGroup(
   page: Page,
@@ -310,7 +326,9 @@ async function walk(page: Page, language: Language, width: number) {
   await page.getByLabel(words.settings.formattedName, { exact: true }).fill(NEW_FORMATTED);
   await page.getByLabel(words.settings.description, { exact: true }).fill(NEW_DESCRIPTION);
   await page.getByRole('heading', { level: 2 }).click();
-  await expect(page.locator('[data-preview="card"]')).toContainText(NEW_DESCRIPTION);
+  await inPreview(page, words, width, () =>
+    expect(page.locator('[data-preview="card"]')).toContainText(NEW_DESCRIPTION),
+  );
   await at('14-formatted-typed');
 
   // 15. Saved: the header shows the formatted name, read by the plain one.
@@ -330,9 +348,8 @@ async function walk(page: Page, language: Language, width: number) {
   });
   await expect(light.getByRole('status')).toHaveText(words.settings.saved);
   await expect(page.locator('header img')).toHaveAttribute('src', /logo-on-colour/);
-  await expect(page.locator('[data-preview="header"] img')).toHaveAttribute(
-    'src',
-    /logo-on-colour/,
+  await inPreview(page, words, width, () =>
+    expect(page.locator('[data-preview="header"] img')).toHaveAttribute('src', /logo-on-colour/),
   );
   await at('21-logo-on-colour');
 
@@ -359,14 +376,16 @@ async function walk(page: Page, language: Language, width: number) {
   const appTag = kept.pictures['app-icon']?.version ?? '';
   expect(tabTag).not.toBe('');
   expect(appTag).not.toBe('');
-  await expect(page.locator('[data-preview="tab"] img')).toHaveAttribute(
-    'src',
-    new RegExp(`/tab-icon\\?v=${tabTag}$`),
-  );
-  await expect(page.locator('[data-preview="home"] img')).toHaveAttribute(
-    'src',
-    new RegExp(`/app-icon\\?v=${appTag}&size=192$`),
-  );
+  await inPreview(page, words, width, async () => {
+    await expect(page.locator('[data-preview="tab"] img')).toHaveAttribute(
+      'src',
+      new RegExp(`/tab-icon\\?v=${tabTag}$`),
+    );
+    await expect(page.locator('[data-preview="home"] img')).toHaveAttribute(
+      'src',
+      new RegExp(`/app-icon\\?v=${appTag}&size=192$`),
+    );
+  });
   await expect(page.locator('head link[rel="icon"]')).toHaveAttribute(
     'href',
     new RegExp(`/tab-icon\\?v=${tabTag}$`),
