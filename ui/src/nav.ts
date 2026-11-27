@@ -21,7 +21,7 @@ export type MenuPage = {
 
 type Person = { root: boolean; permissions: PermissionLayer };
 
-/** The menu's pages, one for each piece built, in the order the menu lists them. A page is in a
+/** The menu's pages, one for each piece built, in the order the menu lists them, Settings last: it is opened rarely. A page is in a
  * person's menu only when `allowed` says so; the BFF checks the same on every call, so this is a
  * view of it, never the guard. */
 export const PAGES = [
@@ -46,13 +46,6 @@ export const PAGES = [
     label: 'nav.deliveries',
     icon: IconTruckDelivery,
     allowed: (user: Person) => can(user, 'orders.canView'),
-  },
-  {
-    id: 'settings',
-    path: '/settings',
-    label: 'nav.settings',
-    icon: IconSettings,
-    allowed: (user: Person) => can(user, 'settings.canEdit'),
   },
   {
     id: 'staff',
@@ -81,6 +74,13 @@ export const PAGES = [
     label: 'nav.products',
     icon: IconPackage,
     allowed: (user: Person) => can(user, 'orders.canView'),
+  },
+  {
+    id: 'settings',
+    path: '/settings',
+    label: 'nav.settings',
+    icon: IconSettings,
+    allowed: (user: Person) => can(user, 'settings.canEdit'),
   },
 ] as const;
 

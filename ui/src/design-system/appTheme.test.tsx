@@ -80,7 +80,7 @@ describe('the old app’s fixed look', () => {
     expect(teal.colors?.gray).toEqual(rust.colors?.gray);
     expect(teal.colors?.gray?.[5]).toBe('#6b7280');
     expect(teal.fontFamily).toBe('"Noto Sans Variable", sans-serif');
-    expect(teal.components?.Input?.classNames).toHaveProperty('input');
+    expect(teal.components?.Input).toBeUndefined();
   });
 
   it('draws the primary button’s gradient between the brand’s shades 7 and 9', () => {
@@ -108,7 +108,7 @@ describe('11: the app’s theme is the design system’s, for every company’s 
         header: { padding: 'var(--mantine-spacing-sm) var(--mantine-spacing-md)' },
         title: { fontSize: 'var(--mantine-font-size-lg)', fontWeight: WEIGHTS.emphasis },
       });
-      expect(components?.Input).toBeDefined();
+      expect(components?.Input).toBeUndefined();
     },
   );
 });
@@ -251,8 +251,9 @@ describe('the design system’s gradient button and divider', () => {
     expect(screen.getByRole('separator').textContent).toBe('');
   });
 
-  it('keeps the app’s own entries, the fields’ line included', () => {
-    expect(themeOf('#2f7d6d').components?.Input).toBeDefined();
+  it('keeps the app’s own entries, the fields left as Mantine’s boxes', () => {
+    expect(themeOf('#2f7d6d').components?.Input).toBeUndefined();
+    expect(themeOf('#2f7d6d').components?.InputWrapper).toBeDefined();
     expect(themeOf('#2f7d6d').fontFamily).toContain('Noto Sans Variable');
   });
 });
