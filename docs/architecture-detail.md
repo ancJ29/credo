@@ -11,7 +11,7 @@ section of this page that its piece touches; this page whole only when a piece c
 
 ## The codemap
 
-Nine parts, and this is where to look for the thing that does X. **One line each on purpose: each
+Ten parts, and this is where to look for the thing that does X. **One line each on purpose: each
 part's own internals — what belongs in it, the file to copy, its own rules — are in that part's own
 `CLAUDE.md`, and are not restated here.** The last column is the point of the list: a part is only
 understood once you know what stops without it. What each part is *for*, which is what a reader
@@ -23,7 +23,7 @@ needs before touching any of it, is on
 | `ui/` | every screen a person sees: the client app and the operator console, one bundle split by address | everything anyone sees, and the walks and the visual report with it |
 | `bff/` | one Fastify app behind two entries, holding every rule: who is calling, what they may do, what a record's key is | every rule. c-storage enforces none of them |
 | `shared/` | what the two halves agree on: the wire contract, the record layout, the permission catalogue, the bounds | the halves drift apart in silence |
-| `services/c-storage/` | six HTTP routes over one SQLite file, in Go, with no framework and no router library | all data. Its file is copied to a bucket within a second, what runs on ridge is in [`products.md`](products.md) |
+| `services/c-storage/` | seven HTTP routes over one SQLite file, in Go, with no framework and no router library | all data. Its file is copied to a bucket within a second, what runs on ridge is in [`products.md`](products.md) |
 | `services/audit-backbone/` | a second Go service, in this repository and called by the back end for every change a person makes (locally; shipped by the release) | the history of every change ([the activity log](activity-log.md); whether it runs on ridge is [`products.md`](products.md)) |
 | `scripts/` | the local lanes — `pnpm stack`, `pnpm fake`, `pnpm demo` — and the steps the ops scripts hand to the product's own code | any way to run or seed anything locally, and the BFF's route tests |
 | `visual/` | the walks page: the app's own screens drawn without a browser | the one artefact a non-coder judges a screen from |
@@ -31,7 +31,7 @@ needs before touching any of it, is on
 | `walk/` | the browser walks: one spec a walk, every screen counted pixel by pixel | the end-to-end check |
 | `ops/` | three hand-written CloudFormation templates and the shell scripts; every AWS call in the repository is made here | every way to a machine |
 
-Six of the nine are in the pnpm workspace ([`pnpm-workspace.yaml`](../pnpm-workspace.yaml));
+Seven of the ten are in the pnpm workspace ([`pnpm-workspace.yaml`](../pnpm-workspace.yaml));
 `services/c-storage/`, `services/audit-backbone/` and `ops/` are deliberately outside it. Two shapes are easy to miss:
 the BFF is **one app with two entries**, not two back ends (`bff/src/server.ts`'s `buildBff` is
 shared and only the listener differs), and the UI is **one bundle with two apps in it** — the
@@ -62,7 +62,7 @@ with what is tested, what is held by review alone, and which routes resolve a co
 
 What a session reads here instead is where key design does real work — a person's photo and a delivery's photo
 record deliberately sit outside their list's prefix so a list read never drags them in
-(`deliveryPhoto` and `employeePhoto` in [`shared/src/records.ts`](../shared/src/records.ts)), and
+(`deliveryPhoto` and `employeePhoto` in [`shared/src/records.ts`](../shared/src/records.ts)), and so does each of a company's pictures, a record of its own beside the settings (`picture` in the same file), and
 orders and deliveries are keyed by day so a day's list stays one page, a page being at most 1,000
 records or about 4 MiB ([`order` in `shared/src/records.ts`](../shared/src/records.ts),
 [`MaxList` in `services/c-storage/internal/store/store.go`](../services/c-storage/internal/store/store.go)).
@@ -120,7 +120,7 @@ eight — `PORT`, `HOST`, the four for c-storage, `APP_ORIGIN` and `FRONT_DOOR_K
 ([`envSchema` in `bff/src/env.ts`](../bff/src/env.ts),
 [the environment `scripts/src/stack.ts` hands the back end](../scripts/src/stack.ts)) — and as a Lambda six, the same set
 without the listener's two, since API Gateway is the listener
-([`readLambdaEnv` in `bff/src/env.ts`](../bff/src/env.ts)). The optional audit pair is on top of both.
+([`readLambdaEnv` in `bff/src/env.ts`](../bff/src/env.ts)). The optional audit pair and the photo store's three are on top of both.
 
 ## How a call finds its tenant's box
 
@@ -330,9 +330,9 @@ the logical id, because a replaced box deletes its disk and the database with it
 Templates are read from `origin/main`, not the working copy (`#L140`). There is no CDK, SAM or
 Terraform anywhere.
 
-**What CI does.** [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) holds twelve jobs: five
+**What CI does.** [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) holds fifteen jobs: five
 gate jobs that run on every push and pull request — `check` (`make check` in c-storage), `audit` (the activity log's `make check`),
-`e2e` (its Bruno collection against the built binary), `app` (waits on seven package jobs, `app-bff` to `app-walk`, each one package's `pnpm check`) and
+`e2e` (its Bruno collection against the built binary), `app` (waits on seven package jobs, `app-bff` to `app-walk`, each one package's `pnpm check`; the scripts package's job waits on its two shard jobs, `scripts-shard` and `scripts-stages`) and
 `ops` (ShellCheck at a pinned SHA-256 plus cfn-lint over the three templates) — and then,
 on a push to `main` or a press of `ci` on `main` only, `deploy` in the `ridge` GitHub environment. That job ships **code, never stack
 shape** (`ci.yml`'s comment "Releases only: a template change stays the human's change set"): c-storage's arm64 binary to the box over an Instance Connect tunnel
@@ -529,7 +529,7 @@ Stated plainly, for both pages, so the next reader knows which parts to trust.
   keep it at one altitude, is this:** no non-test file in `bff/src` holds the word `fetch`; one test
   file in `shared/` names `node:` and no other file does; the layer-named directory search ran over
   every tracked path; and the coverage thresholds are declared per package (`ui/vitest.config.ts`'s
-  `thresholds`, and the same line in the other four). The nine parts' one-line descriptions were read off each part's own `CLAUDE.md`,
+  `thresholds`, and the same line in the other four). The parts' one-line descriptions were read off each part's own `CLAUDE.md`,
   and nothing of their internals was re-derived here.
 - **For the 2026-11-11 amendment** ([how a call finds its tenant's box](#how-a-call-finds-its-tenants-box)
   and its pair, [where a tenant's records live](architecture.md#where-a-tenants-records-live)), read
