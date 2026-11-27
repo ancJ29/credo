@@ -5,7 +5,7 @@
 # and "== exit". The session arms it as its Monitor's command. It writes nothing and signals nothing.
 # It waits for the log to exist. When the log grows by no line for <seconds> (default 90, three beats), it prints
 # "== watcher: no line for <n>s, the runner may be dead"; seen dead twice with no line between, it exits 3. It exits 0
-# after the "== exit" line. Exit 2: a bad call.
+# after the runner's "== exit <n> after <time>" line (a gate's own "== exit <n>" line in the output does not end it). Exit 2: a bad call.
 # Hidden, for the tests: WATCH_POLL (seconds between reads, default 1).
 set -euo pipefail
 
@@ -42,7 +42,7 @@ while :; do
       if [ "$first" = 1 ]; then say "$line"; first=0
       else
         case $line in
-          '== exit'*) say "$line"; exit 0 ;;
+          '== exit '*' after '*) say "$line"; exit 0 ;;
           '== expect'* | RED* | '== quiet'* | '== past'*) say "$line" ;;
           *) if [[ $line =~ ^[[:space:]]*FAIL[[:space:]] ]]; then say "$line"; fi ;;
         esac
