@@ -142,17 +142,37 @@ const linked = async (page: Page, rel: string) =>
 const fieldOf = (page: Page, label: string) =>
   page.getByText(label, { exact: true }).locator('xpath=..');
 
+/** Settings opened the way a person does at this width: the side menu on a PC and a tablet, "more" in the bar of a phone, whose menu is the bar. */
+async function openSettings(page: Page, words: (typeof DICTIONARIES)[Language], width: number) {
+  if (width >= WIDTHS.tablet) {
+    await page
+      .getByRole('navigation', { name: words.nav.menu })
+      .getByRole('link', { name: words.nav.settings })
+      .click();
+  } else {
+    await page
+      .getByRole('navigation', { name: words.nav.menu })
+      .getByRole('link', { name: words.nav.more, exact: true })
+      .click();
+    await page.getByRole('link', { name: words.nav.settings, exact: true }).click();
+  }
+}
+
+/** The one Save button of a group as a person sees it at this width: "Save" on a phone, "Save changes" elsewhere. */
+const saveButton = (page: Page, words: (typeof DICTIONARIES)[Language], width: number) =>
+  page.getByRole('button', {
+    name: width >= WIDTHS.tablet ? words.settings.save : words.settings.saveShort,
+    exact: true,
+  });
+
 /** A group of the settings opened from the landing: the menu's Settings goes there from anywhere in Settings, and the group's card is the link to its address. */
 async function openGroup(
   page: Page,
   words: (typeof DICTIONARIES)[Language],
+  width: number,
   id: 'branding' | 'staff',
 ) {
-  await page
-    .getByRole('navigation', { name: words.nav.menu })
-    .first()
-    .getByRole('link', { name: words.nav.settings })
-    .click();
+  await openSettings(page, words, width);
   await page.locator(`a[href="/settings/${id}"]`).click();
   await expect(
     page.getByRole('heading', { level: 2, name: words.settings.group[id].name, exact: true }),
@@ -213,14 +233,11 @@ async function walk(page: Page, language: Language, width: number) {
   await page.getByRole('button', { name: words.auth.submit, exact: true }).click();
   // Signing in lands on the first page of the menu, the orders: Settings is opened from the menu.
   await expect(page.getByRole('heading', { level: 2, name: words.nav.orders })).toBeVisible();
-  await page
-    .getByRole('navigation', { name: words.nav.menu })
-    .getByRole('link', { name: words.nav.settings })
-    .click();
+  await openSettings(page, words, width);
   await expect(page.getByRole('heading', { level: 2, name: words.settings.title })).toBeVisible();
   // 23. The landing: every group as a card, at every width.
   await at('23-settings-list');
-  await openGroup(page, words, 'branding');
+  await openGroup(page, words, width, 'branding');
   await at('3-settings');
 
   // 24. A group changed: its bar, with Undo and Save of that group alone; Undo takes it back.
@@ -231,10 +248,10 @@ async function walk(page: Page, language: Language, width: number) {
   await expect(page.getByTestId('save-bar')).toHaveCount(0);
 
   // 25. A group still to come, then back to Branding for the screens after.
-  await openGroup(page, words, 'staff');
+  await openGroup(page, words, width, 'staff');
   await expect(page.getByText(words.settings.comingTitle)).toBeVisible();
   await at('25-settings-coming');
-  await openGroup(page, words, 'branding');
+  await openGroup(page, words, width, 'branding');
 
   // 7. A save that failed, what was typed kept.
   await page.getByLabel(words.settings.name).fill(NEW_NAME);
@@ -250,7 +267,7 @@ async function walk(page: Page, language: Language, width: number) {
       ? route.fulfill({ status: 503, json: { error: 'Service unavailable' } })
       : route.fallback(),
   );
-  await page.getByRole('button', { name: words.settings.save }).click();
+  await saveButton(page, words, width).click();
   await expect(page.getByRole('alert')).toHaveText(words.settings.saveFailed);
   await expect(page.getByLabel(words.settings.name)).toHaveValue(NEW_NAME);
   await at('7-save-failed');
@@ -270,7 +287,7 @@ async function walk(page: Page, language: Language, width: number) {
     authId,
   );
   expect(theirs.ok()).toBe(true);
-  await page.getByRole('button', { name: words.settings.save }).click();
+  await saveButton(page, words, width).click();
   await expect(page.getByRole('alert')).toContainText(words.settings.conflict);
   await at('8-save-conflict');
 
@@ -282,7 +299,7 @@ async function walk(page: Page, language: Language, width: number) {
   await page.getByRole('heading', { level: 2 }).click();
 
   // 4. Saved: the app shows the new name and colour.
-  await page.getByRole('button', { name: words.settings.save }).click();
+  await saveButton(page, words, width).click();
   await expect(page.getByRole('status')).toHaveText(branded);
   await expect(page.getByRole('heading', { level: 1, name: NEW_NAME })).toBeVisible();
   await at('4-saved');
@@ -297,7 +314,7 @@ async function walk(page: Page, language: Language, width: number) {
   await at('14-formatted-typed');
 
   // 15. Saved: the header shows the formatted name, read by the plain one.
-  await page.getByRole('button', { name: words.settings.save }).click();
+  await saveButton(page, words, width).click();
   await expect(page.getByRole('status')).toHaveText(branded);
   await expect(page.getByRole('heading', { level: 1, name: NEW_NAME, exact: true })).toBeVisible();
   await expect(page.locator('header [aria-hidden="true"] b')).toBeVisible();
@@ -389,7 +406,7 @@ async function walk(page: Page, language: Language, width: number) {
   await page.getByRole('switch', { name: words.settings.whiteHeader }).check();
   await page.getByRole('switch', { name: words.settings.whiteMenu }).check();
   await page.getByRole('heading', { level: 2 }).click();
-  await page.getByRole('button', { name: words.settings.save }).click();
+  await saveButton(page, words, width).click();
   await expect(page.getByRole('status')).toHaveText(branded);
   await expect(page.locator('header')).toHaveAttribute('data-white', 'true');
   await at('10-saved-white');
@@ -397,7 +414,7 @@ async function walk(page: Page, language: Language, width: number) {
   // 11. The menu hidden to its icons: a PC's strip; a phone has its bar and no menu to hide.
   await page.getByRole('switch', { name: words.settings.menuIcons }).check();
   await page.getByRole('heading', { level: 2 }).click();
-  await page.getByRole('button', { name: words.settings.save }).click();
+  await saveButton(page, words, width).click();
   await expect(page.getByRole('status')).toHaveText(branded);
   if (width >= WIDTHS.tablet) {
     await page.getByRole('button', { name: words.nav.hideMenu }).click();

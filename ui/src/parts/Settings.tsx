@@ -113,6 +113,13 @@ function SettingsForm({
   const codeId = useId();
   const [draft, setDraft] = useState(typed ?? config);
   const change = (next: Partial<TenantConfig>) => setDraft((was) => ({ ...was, ...next }));
+  /** The outcome last drawn: a save that ended saved takes the group's saved values into the draft, so what the back end trimmed is no longer "unsaved". */
+  const [drawn, setDrawn] = useState(outcome);
+  const justSaved = GROUPS.filter(isSaved).find((candidate) => candidate.id === group);
+  if (drawn !== outcome) {
+    setDrawn(outcome);
+    if (outcome === 'saved' && justSaved) setDraft((was) => withGroup(was, config, justSaved));
+  }
   /** Why the file just chosen for each picture was not taken: it is told to no one. */
   const [refused, setRefused] = useState<Partial<Record<PictureKind, LogoRefusal | null>>>({
     logo: logoRefusal ?? null,
