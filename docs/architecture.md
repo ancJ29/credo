@@ -23,7 +23,7 @@ flowchart LR
   subgraph vpc["one VPC · no route out to the internet"]
     bff["the BFF<br/>[Lambda, arm64] bff/ with shared/ · every rule in the system"]
     subgraph box["the services · the environment's box, every tenant in it<br/>[EC2 t4g.nano]"]
-      cs["c-storage<br/>[Go service, systemd] six routes, no rules"]
+      cs["c-storage<br/>[Go service, systemd] seven routes, no rules"]
       db[("the records<br/>[one SQLite file] copied to its own bucket within a second · whether it runs on ridge is in products.md; ridge holds only invented companies")]
     end
     more["more boxes, each holding the tenants the operator puts on it<br/>[EC2] the pooled shape · the back end reaches them · whether one runs on ridge is in products.md"]
@@ -92,7 +92,7 @@ A person changes a customer's phone number. Every other action travels the same 
 | 1. The screen | The page draws the form and holds no rule of its own. It was handed one object to reach the back end with. The version it read goes back with the change. | `ui/src/pages/client/RecordPage.tsx`, `ui/src/parts/CustomerForm.tsx` |
 | 2. The call | That object sends one `PUT` to the customer's own address, with three headers: the device, the client's code and the session handle the device keeps. No cookie, and nothing in the body says who is calling. | `ui/src/api.ts` |
 | 3. The door | The front door passes the call on uncached, and the back end's one function starts. CloudFront matches the call's path and hands it to the HTTP API, which invokes the BFF's one Lambda function. | none |
-| 4. The company | The BFF's first hook reads the client's code from its header. It finds the one index record that maps that code to the client's minted id, and puts the id on the request. **It scopes and never authenticates.** That record also names the tenant's box, none meaning the first box, and the call goes there ([below](#where-a-tenants-records-live)). A record naming a box the back end was not handed is a 503. | none |
+| 4. The company | The BFF's first hook reads the client's code from its header. It finds the one index record that maps that code to the client's minted id, and puts the id on the request. **It scopes and never authenticates.** Two public reads, a company's pictures and its phone-app description, take the code from the address instead and read the company by the same lookup (`bff/src/app.ts`'s `tenantOfCode`); a company's own sign-up names no company at all. That record also names the tenant's box, none meaning the first box, and the call goes there ([below](#where-a-tenants-records-live)). A record naming a box the back end was not handed is a 503. | none |
 | 5. Who is calling | The route asks for the signed-in person. The session handle is hashed and its record read. The record is checked against the device it was issued to and against the sign-in's generation, then slid forward. | none |
 | 6. What they may do | One boolean: may this person edit orders? The three permission layers are read on **every** call, department then position then the person's own, from two records, the person's and the staff setup. That is five reads in all for a staff call, with the company, the session and the sign-in. A no is a 403 here, before the body is read. **This is the only place the question is asked.** The menu asks the same question, but only to decide what to draw. | none |
 | 7. The body | Only now is the request's JSON parsed, against the schema `shared/` declares and both halves use. A refusal is a 400 naming the field that failed, which is what the form shows. | none |
@@ -103,7 +103,7 @@ A person changes a customer's phone number. Every other action travels the same 
 
 ## What each part is for
 
-Nine parts make the system, four of them on the path that request took. **Each has one role, and
+Ten parts make the system, four of them on the path that request took. **Each has one role, and
 the role is what this page says.** What belongs inside a part, and the file to copy, are that part's own
 `CLAUDE.md`.
 
@@ -129,7 +129,7 @@ before (`shared/CLAUDE.md`'s rule SH1), and nothing in it needs a runtime beyond
 `node:` import, no clock, no randomness — so one declaration serves a browser, a Lambda and a script
 alike.
 
-**The store is `services/c-storage/`.** One Go binary, one SQLite file, one listener, six routes, and a
+**The store is `services/c-storage/`.** One Go binary, one SQLite file, one listener, seven routes, and a
 record whose meaning is the BFF's and not its own. A list is a prefix read in pages. Each page ends at 1,000 records or about 4 MiB, and the next starts after its last key.
 The back end reads every page, so a list is never short. Orders and deliveries are still filed by day, which
 keeps a day's list to a page. Its promises are a store's: a save over a record
@@ -150,12 +150,14 @@ the template is what the human reads and diffs — which is why CDK, with a pack
 synth step in ops, was rejected on day one
 ([the day-one plan's decision 8](plans/2026-10-27-architecture.md#decisions--the-machines)).
 
+**What partners read without the code is `site/`.** The docs site: the repository's own Markdown shown in place for readers who do not code, built by Docusaurus from the pages on one map and kept behind a password.
+
 **What a person judges it by is `visual/` and `walk/`.** `visual/` draws every screen of every walk
 from the app itself, with no browser, into one page a non-coder answers yes or no; `walk/`
 photographs the same screens in a real browser and counts every moved pixel raw against committed
 bases. Two parts, because one needs a browser and the other does not.
 
-Six of the nine are one pnpm workspace ([`pnpm-workspace.yaml`](../pnpm-workspace.yaml));
+Seven of the ten are one pnpm workspace ([`pnpm-workspace.yaml`](../pnpm-workspace.yaml));
 `services/c-storage/`, `services/audit-backbone/` and `ops/` stand outside it, each gated on its own terms. **No part
 has a directory named for a layer**, because a directory earns its name only where "everything in
 here is a ___" finishes in a word the product itself uses
@@ -181,8 +183,8 @@ What is not built is
 to say; what has run on ridge is in [`products.md`](products.md).
 
 - **What is pooled.** The back end, the HTTP API and the distribution are shared by every tenant.
-  The first box is the home box: it keeps the list of companies and the operator's records, and any
-  company with no box named is on it. The operator puts each new company on a box from the form,
+  The first box is the home box: it keeps the list of companies, the operator's records and the sign-ups waiting for the operator's answer, and any
+  company with no box named is on it, a company made from an approved sign-up among them. The operator puts each new company on a box from the form,
   which lists each box with its free disk and the companies it holds, and the code holds no rule
   for which and no number of companies a box. A tenant who pays for it is a group of one, on a box
   of its own.
