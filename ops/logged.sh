@@ -8,11 +8,17 @@
 # Ctrl-C (130). The command runs as given, no eval, in --dir (default the current folder); a command of several
 # steps is passed as: bash -c '...'. ops/watch-log.sh reads the log from another place and turns a quiet
 # command, an overrun or a dead runner into one line each.
-# A secret never passes through it: it takes none and masks none. A command that needs one keeps its own prompt
-# and pipe; this runner only carries what the command prints.
+# A secret never passes through it: it takes none and masks none. A command that needs one keeps its own pipe,
+# never a prompt on the terminal: the command runs in a background group with stdin /dev/null and with SIGTTIN and
+# SIGTTOU ignored, so reading the terminal fails with an error instead of stopping it; this runner only carries what
+# the command prints.
+# When the command ends, a child it left running that still holds its output is waited for a few seconds, then
+# ended with the command's whole process group, and the runner says so; the exit line and the command's own code
+# still come. Ctrl-C ends the group too (TERM, then KILL after a few seconds), whenever it comes.
 # Exit: the command's own, 2 when refused (no name, no expect, no command, --dir missing; nothing ran).
 # Hidden, for the tests: LOGGED_TICK (seconds between beats, default 30), LOGGED_QUIET_S and LOGGED_EXPECT_S
-# (the two limits in seconds).
+# (the two limits in seconds), LOGGED_DRAIN_S (seconds to wait for the output after the command ends, default 3)
+# and LOGGED_GRACE_S (seconds between TERM and KILL, default 3).
 set -euo pipefail
 # shellcheck source=lib.sh
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
@@ -46,11 +52,13 @@ RUN_DIR=$(cd "$RUN_DIR" && pwd)
 TICK=${LOGGED_TICK:-30}
 QUIET_S=${LOGGED_QUIET_S:-$((QUIET * 60))}
 EXPECT_S=${LOGGED_EXPECT_S:-$((EXPECT * 60))}
+DRAIN_S=${LOGGED_DRAIN_S:-3}
+GRACE_S=${LOGGED_GRACE_S:-3}
 RUNNER=$$
 set -m
 EXPECT_TEXT="$EXPECT minutes"
 [ "$EXPECT" != 1 ] || EXPECT_TEXT='1 minute'
-CMD_PID='' READER_PID='' BEAT_PID=''
+CMD_PID='' CMD_PGID='' READER_PID='' BEAT_PID=''
 
 # dur <seconds>: 45s, 3m, 4m30s
 dur() {
@@ -61,10 +69,21 @@ dur() {
 }
 mtime() { stat -c %Y "$1" 2>/dev/null || stat -f %m "$1"; }
 
-# stop <pid>: the job and everything it started. set -m below gives each background job its own process group
-# (the sandbox lists no processes, so a tree is not walked), and a group is signalled as one.
-# shellcheck disable=SC2329 # called by cleanup_extra
-stop() { kill -- "-$1" 2>/dev/null || kill "$1" 2>/dev/null || true; }
+alive() { kill -0 "$1" 2>/dev/null; }
+
+# end_group <pid>: the job and everything it started. set -m gives each background job its own process group (the
+# sandbox lists no processes, so a tree is not walked), and a group is signalled as one: CONT first (a stopped
+# process takes no TERM), TERM, then KILL for what is still there after GRACE_S seconds.
+end_group() {
+  local g=$1 i
+  kill -CONT -- "-$g" 2>/dev/null || { kill -TERM "$g" 2>/dev/null || true; return 0; }
+  kill -TERM -- "-$g" 2>/dev/null || true
+  for i in $(seq 1 $((GRACE_S * 10))); do
+    kill -0 -- "-$g" 2>/dev/null || return 0
+    sleep 0.1
+  done
+  kill -KILL -- "-$g" 2>/dev/null || true
+}
 
 # beat: a background loop of the runner's. It counts quiet only by the command's own lines ($WORK/last, touched
 # by the reader), and ends by itself when the runner's process is gone.
@@ -96,9 +115,10 @@ beat() {
 # shellcheck disable=SC2329 # lib.sh's on_exit calls it
 cleanup_extra() {
   # the shell's own "Terminated" notes are kept off the terminal
-  if [ -n "$BEAT_PID" ]; then { stop "$BEAT_PID"; wait "$BEAT_PID" || true; } 2>/dev/null; fi
-  if [ -n "$CMD_PID" ]; then { stop "$CMD_PID"; wait "$CMD_PID" || true; } 2>/dev/null; fi
-  if [ -n "$READER_PID" ]; then { stop "$READER_PID"; wait "$READER_PID" || true; } 2>/dev/null; fi
+  if [ -n "$BEAT_PID" ]; then { end_group "$BEAT_PID"; wait "$BEAT_PID" || true; } 2>/dev/null; fi
+  # the group outlives CMD_PID (cleared when the command ends), so it has its own record
+  if [ -n "$CMD_PGID" ]; then { end_group "$CMD_PGID"; wait "$CMD_PID" || true; } 2>/dev/null; fi
+  if [ -n "$READER_PID" ]; then { end_group "$READER_PID"; wait "$READER_PID" || true; } 2>/dev/null; fi
   EXIT_NOTE="after $(elapsed)"
 }
 
@@ -118,16 +138,34 @@ mkfifo "$WORK/cmd.fifo"
 ) &
 READER_PID=$!
 (
+  # a background group that reads the terminal is stopped, and bash 3.2's wait never returns for a stopped job:
+  # with these two ignored (they stay ignored through exec) the read fails instead
+  trap '' TTIN TTOU
   cd "$RUN_DIR" || exit 2
   exec "$@"
 ) >"$WORK/cmd.fifo" 2>&1 </dev/null &
 CMD_PID=$!
+CMD_PGID=$CMD_PID
 beat &
 BEAT_PID=$!
 
 rc=0
 wait "$CMD_PID" || rc=$?
 CMD_PID=''
-wait "$READER_PID" || true
+# the command has ended; a child it left running may still hold its output, so the reader gets a bounded time
+for _ in $(seq 1 $((DRAIN_S * 10))); do
+  alive "$READER_PID" || break
+  sleep 0.1
+done
+if alive "$READER_PID"; then
+  echo "== the command ended, but something it started still held its output for ${DRAIN_S}s: ended it"
+fi
+end_group "$CMD_PGID"
+CMD_PGID=''
+for _ in $(seq 1 20); do
+  alive "$READER_PID" || break
+  sleep 0.1
+done
+{ alive "$READER_PID" && end_group "$READER_PID"; wait "$READER_PID" || true; } 2>/dev/null
 READER_PID=''
 exit "$rc"
