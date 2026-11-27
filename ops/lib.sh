@@ -37,6 +37,7 @@ STEPS=0
 REDS=''
 SECRETS=''
 SECRET_LABELS=''
+EXIT_NOTE=''
 
 die() {
   echo "error: $*" >&2
@@ -108,7 +109,7 @@ log_start() {
 # final <text>: a line after the pipe is closed, to the terminal and the log
 final() { echo "$*" | tee -a "$LOG"; }
 
-# on_exit: removes the Bruno environment this run wrote, closes the tunnel, lets the log catch up,
+# on_exit (EXIT_NOTE, when a script's cleanup_extra sets it, follows the code: "== exit 0 after 12m04s"): removes the Bruno environment this run wrote, closes the tunnel, lets the log catch up,
 # searches it for the keys, removes the scratch folder, then ends the log. A second Ctrl-C, or
 # another signal, while it waits does not cut it short: the signals are ignored from here on.
 on_exit() {
@@ -150,7 +151,7 @@ on_exit() {
     fi
   fi
   if [ -n "$WORK" ]; then rm -rf "$WORK"; fi
-  final "== exit $rc"
+  final "== exit $rc${EXIT_NOTE:+ $EXIT_NOTE}"
   exit "$rc"
 }
 

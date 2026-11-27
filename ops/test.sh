@@ -14,7 +14,8 @@
 # walks-served.sh), which the walks workflow runs; and ops/seed.sh whole (/health must
 # name its own commit, the box above its floor, no key, address or password in its log) and the seed
 # workflow's guards.
-# Expected length: about a minute with a cold Go cache, about 40 seconds with a warm one.
+# Expected length: about a minute with a cold Go cache, about 40 seconds with a warm one, plus about 25 seconds for
+# ops/logged-test.sh (the runner's and the watcher's own tests).
 set -euo pipefail
 # The tests' own marker: lib.sh's real_ok refuses the tests' two switches on an environment that may hold
 # real data unless this is set beside them.
@@ -1807,6 +1808,12 @@ LEAK=1 OPS_DIR=$OPS_DIR OPS_LOG_DIR=$WORK/logs TMPDIR=$WORK/tmp MARK=$WORK/ssh.c
 check "a key in the log: the run fails" 1 "$rc"
 check "  the log names it" "RED  a key is in this log" "$(tail -n 2 "$WORK"/logs/*.log | head -n 1 | cut -c1-25)"
 check "  and the keys file is removed all the same" gone "$(if [ -e "$KENV" ]; then echo there; else echo gone; fi)"
+
+echo "== ops/logged.sh and ops/watch-log.sh, run whole on stand-in commands (the beat shortened to a second; its own file, which also runs alone)"
+rc=0
+LT_OUT=$(bash "$OPS_DIR/logged-test.sh" 2>&1) || rc=$?
+[ "$rc" = 0 ] || printf '%s\n' "$LT_OUT" | grep -E 'FAIL' | sed 's/^/  | /' || true
+check "the runner's and the watcher's own tests pass" 0 "$rc"
 
 echo "== the workflow's deploy job (a push to main or a press of ci on main only, never under act, one at a time, the account id masked; the app's gate and ship: rows 28 and 34)"
 WORKFLOW=$REPO_DIR/.github/workflows/ci.yml
