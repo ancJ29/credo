@@ -379,7 +379,9 @@ async function walk(page: Page, language: Language, width: number) {
   // 14. The list searched and filtered.
   await open(page, language, { path: '/staff' });
   await typed(words.staff.search, 'phong');
-  await page.getByLabel(words.staff.filterPosition).selectOption({ label: 'Quản lý' });
+  await page
+    .getByLabel(words.staff.filterPosition, { exact: true })
+    .selectOption({ label: 'Quản lý' });
   await expect(page.getByRole('link', { name: 'Nguyễn Thị Lan' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Trần Văn Hùng' })).toHaveCount(0);
   // The position chosen after the search keeps the search: Châu is a manager too, and does not
