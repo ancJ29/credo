@@ -61,7 +61,9 @@ is [Before a new screen](../docs/conventions/code.md#before-a-new-screen).
 ## Non-obvious facts
 
 - **A moved pixel is a raw pixel count:** `retries` stays 0 and `--disable-partial-raster` stays in
-  `launchOptions`, or an edge falls two ways run by run ([the plan](../docs/plans/2026-10-31-walk-steady.md)).
+  `launchOptions`, or an edge falls two ways run by run; so do `--default-tile-width=4096`,
+  `--default-tile-height=4096`, `--max-untiled-layer-width=4096` and `--max-untiled-layer-height=4096`,
+  or the menu's gradient falls two ways from machine to machine ([the plan](../docs/plans/2026-10-31-walk-steady.md)).
 - **The bases are one Mac's:** their names end `-darwin` (`WALKS`), and `--write` replaces them only
   after a green run.
 - **`visual` reads these files as text:** a reformat of a spec, or a renamed `at`, reds `visual`.
