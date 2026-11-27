@@ -260,8 +260,10 @@ async function walk(page: Page, language: Language, width: number) {
   await typed(words.addPerson.code, 'EMP-0100');
   await typed(words.addPerson.phone, '0909 123 456');
   await typed(words.addPerson.note, 'Mới vào làm.');
-  await page.getByLabel(words.addPerson.department).selectOption({ label: 'Kho' });
-  await page.getByLabel(words.addPerson.position).selectOption({ label: 'Nhân viên' });
+  await page.getByLabel(words.addPerson.department, { exact: true }).selectOption({ label: 'Kho' });
+  await page
+    .getByLabel(words.addPerson.position, { exact: true })
+    .selectOption({ label: 'Nhân viên' });
   await unfocus();
   await at('staff-2-add');
 
@@ -360,8 +362,10 @@ async function walk(page: Page, language: Language, width: number) {
   await page.getByLabel(fieldName('plate', language)).fill('51C-999.99');
   await page.getByLabel(fieldName('dependants', language)).fill('1');
   await page.getByLabel(fieldName('started', language)).fill('2026-10-01');
-  await page.getByLabel(words.addPerson.department).selectOption({ label: 'Kho' });
-  await page.getByLabel(words.addPerson.position).selectOption({ label: 'Nhân viên' });
+  await page.getByLabel(words.addPerson.department, { exact: true }).selectOption({ label: 'Kho' });
+  await page
+    .getByLabel(words.addPerson.position, { exact: true })
+    .selectOption({ label: 'Nhân viên' });
   await unfocus();
   await at('staff-12-own-fields');
 
