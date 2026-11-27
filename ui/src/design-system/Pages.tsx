@@ -53,6 +53,9 @@ import { IdentityFields } from '../parts/IdentityFields';
 import { PictureField } from '../parts/PictureField';
 import { DetailCard, DetailColumns, FieldPair } from '../parts/DetailCards';
 import { PageShell } from '../parts/PageShell';
+import { SettingsLanding } from '../parts/SettingsLanding';
+import { BackLink } from '../components/atoms/BackLink';
+import { settingsAddress } from '../settingsGroups';
 import { SectionCard } from '../components/organisms/SectionCard';
 import { drawIcon, MAX_LOGO_BYTES, pngOf, storedDeflate } from '@credo/shared';
 import { FilterBar } from './Fields';
@@ -1050,7 +1053,7 @@ export const ConfirmPageStates = [
   { name: 'Their removal asked', node: <PersonPasskeys asked /> },
 ];
 
-/** The settings page as the company's own draws it: four titled blocks (the name with its formatted name and description, the two logos from the photos, each with its choose and remove, the palette, the colour and the three switches, the languages) beside a preview of the header and the sign-in card, which comes first on a phone; `saved` says so above the blocks, `refused` says why above them and under the logo. */
+/** The settings page as the company's own draws it: four titled blocks (the name with its formatted name and description, the two logos from the photos, each with its choose and remove, the palette, the colour and the three switches, the languages) beside a preview of the header and the sign-in card, which comes first on a phone; `saved` says so by the title, `refused` says why above them and under the logo. */
 function SettingsPage({ state }: { state: 'basics' | 'saved' | 'refused' | 'formatted' }) {
   const { t } = useTranslation();
   const words = SAMPLES[useLanguage()];
@@ -1071,11 +1074,12 @@ function SettingsPage({ state }: { state: 'basics' | 'saved' | 'refused' | 'form
   });
   return (
     <Stack p="md" gap="lg">
-      <div>
-        <PageHeader title={t('settings.title')} />
-        <Text c="dimmed">{t('settings.intro')}</Text>
-      </div>
-      {state === 'saved' && <FormMessage kind="saved">{t('settings.saved')}</FormMessage>}
+      <BackLink href={settingsAddress()}>{t('settings.title')}</BackLink>
+      <PageHeader
+        title={t('settings.group.branding.name')}
+        subtitle={t('settings.group.branding.line')}
+        actions={state === 'saved' && <Text role="status">{t('settings.savedMark')}</Text>}
+      />
       {state === 'refused' && <FormMessage kind="error">{t('settings.saveRefused')}</FormMessage>}
       <DetailColumns
         sideFirst
@@ -1207,8 +1211,58 @@ function SettingsPage({ state }: { state: 'basics' | 'saved' | 'refused' | 'form
   );
 }
 
-/** The settings page's four states: the basics, saved, refused, and a formatted name with its description. */
+/** A group still to come, as its page draws it: the way back, the group's name and the empty state with its way back. */
+function SettingsComing() {
+  const { t } = useTranslation();
+  return (
+    <Stack p="md" gap="lg">
+      <BackLink href={settingsAddress()}>{t('settings.title')}</BackLink>
+      <PageHeader title={t('settings.group.staff.name')} />
+      <PageState
+        state="empty"
+        title={t('settings.comingTitle')}
+        add={
+          <ActionButton meaning="other" to={settingsAddress()}>
+            {t('settings.comingBack')}
+          </ActionButton>
+        }
+      >
+        {t('settings.comingText', { group: t('settings.group.staff.name').toLocaleLowerCase() })}
+      </PageState>
+    </Stack>
+  );
+}
+
+/** The settings landing as the page draws it: a card for every group, one with an unsaved change. */
+function SettingsLandingSample() {
+  const words = SAMPLES[useLanguage()];
+  return (
+    <Stack p="md">
+      <SettingsLanding
+        config={{
+          name: words.shop,
+          colour: PALETTES[1].shades[7],
+          whiteHeader: false,
+          whiteMenu: false,
+          menuIcons: false,
+          languages: ['vi', 'en'],
+          defaultLanguage: 'vi',
+          formattedName: '',
+          description: '',
+        }}
+        unsaved={['languages']}
+      />
+    </Stack>
+  );
+}
+
+/** The settings page's states: the landing, a group still to come, and a group as the basics, saved, refused, and a formatted name with its description. */
 export const SettingsPageStates = [
+  { name: 'The landing', node: <SettingsLandingSample /> },
+  {
+    name: 'A group still to come',
+    node: <SettingsComing />,
+  },
   { name: 'The basics', node: <SettingsPage state="basics" /> },
   { name: 'Saved', node: <SettingsPage state="saved" /> },
   { name: 'Refused', node: <SettingsPage state="refused" /> },

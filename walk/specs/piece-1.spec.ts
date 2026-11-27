@@ -142,31 +142,28 @@ const linked = async (page: Page, rel: string) =>
 const fieldOf = (page: Page, label: string) =>
   page.getByText(label, { exact: true }).locator('xpath=..');
 
-/** A group of the settings opened from the list: on a phone the group open is left by its back link first. */
+/** A group of the settings opened from the landing: the menu's Settings goes there from anywhere in Settings, and the group's card is the link to its address. */
 async function openGroup(
   page: Page,
   words: (typeof DICTIONARIES)[Language],
   id: 'branding' | 'staff',
 ) {
-  const back = page.getByRole('link', { name: words.settings.groupsBack });
-  if (await back.isVisible()) await back.click();
   await page
-    .getByRole('navigation', { name: words.settings.title })
-    .getByRole('link', { name: words.settings.group[id].name })
+    .getByRole('navigation', { name: words.nav.menu })
+    .first()
+    .getByRole('link', { name: words.nav.settings })
     .click();
+  await page.locator(`a[href="/settings/${id}"]`).click();
   await expect(
-    page.getByRole('heading', { level: 3, name: words.settings.group[id].name, exact: true }),
+    page.getByRole('heading', { level: 2, name: words.settings.group[id].name, exact: true }),
   ).toBeVisible();
 }
 
 async function walk(page: Page, language: Language, width: number) {
   const at = (screen: string, mask: Locator[] = []) => shot(page, screen, language, width, mask);
   const words = DICTIONARIES[language];
-  /** What saving the Branding group says. */
-  const branded = words.settings.savedGroup.replace(
-    '{{group}}',
-    words.settings.group.branding.name,
-  );
+  /** What saving a group says, by the group's title. */
+  const branded = words.settings.savedMark;
   await page.addInitScript((chosen) => localStorage.setItem('credo.language', chosen), language);
 
   // 1. Sign in, in the company's name and colours, from the client's own link.
@@ -221,7 +218,7 @@ async function walk(page: Page, language: Language, width: number) {
     .getByRole('link', { name: words.nav.settings })
     .click();
   await expect(page.getByRole('heading', { level: 2, name: words.settings.title })).toBeVisible();
-  // 23. The list of groups, and on a PC the first one beside it; a phone has the list alone.
+  // 23. The landing: every group as a card, at every width.
   await at('23-settings-list');
   await openGroup(page, words, 'branding');
   await at('3-settings');
@@ -372,8 +369,10 @@ async function walk(page: Page, language: Language, width: number) {
   await page.getByLabel(words.auth.username, { exact: true }).fill(ROOT.name);
   await page.getByLabel(words.auth.password, { exact: true }).fill(ROOT.password);
   await page.getByRole('button', { name: words.auth.submit, exact: true }).click();
-  // Signing out leaves the address at /settings, so the page signed in again is Settings itself.
-  await expect(page.getByRole('heading', { level: 2, name: words.settings.title })).toBeVisible();
+  // Signing in again returns to the address the page was left at, the Branding group's.
+  await expect(
+    page.getByRole('heading', { level: 2, name: words.settings.group.branding.name }),
+  ).toBeVisible();
 
   // 5. The language switched, from the header's button: its picture is taken here, while every
   // switch is off, so screens 1 to 9 keep the coloured frame; the menu is closed and the switch made
@@ -416,7 +415,7 @@ async function walk(page: Page, language: Language, width: number) {
   await page.getByRole('button', { name: words.user.language, exact: true }).click();
   await page.getByRole('menuitem', { name: LANGUAGE_NAMES[other] }).click();
   await expect(
-    page.getByRole('heading', { level: 2, name: DICTIONARIES[other].settings.title }),
+    page.getByRole('heading', { level: 2, name: DICTIONARIES[other].settings.group.branding.name }),
   ).toBeVisible();
 
   // 6. The service down at start.

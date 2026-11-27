@@ -2437,6 +2437,8 @@ describe('Gallery', () => {
     const entry = ENTRIES.find((each) => each.name === 'The settings page')!;
     expect(entry.kind).toBe(KIND_OF_PAGE);
     expect(entry.states.map((state) => state.name)).toEqual([
+      'The landing',
+      'A group still to come',
       'The basics',
       'Saved',
       'Refused',
@@ -2444,6 +2446,13 @@ describe('Gallery', () => {
     ]);
     drawn(entry);
     const figure = (name: string) => within(part().getByRole('figure', { name }));
+    // 0. The landing: a card a group, the one with an unsaved change marked; a group still to come: its empty state and way back.
+    const landing = figure('The landing');
+    expect(landing.getAllByRole('link')).toHaveLength(7);
+    expect(landing.getAllByText('● unsaved')).toHaveLength(1);
+    const coming = figure('A group still to come');
+    expect(coming.getByRole('status').textContent).toContain('This group has no settings yet');
+    expect(coming.getByRole('link', { name: 'Back to all settings' })).toBeDefined();
     // 1. The basics: four titled blocks in order and a preview, one main, no message.
     const basics = figure('The basics');
     expect(
@@ -2469,7 +2478,7 @@ describe('Gallery', () => {
     expect(basics.getAllByRole('button', { name: 'Save changes' })).toHaveLength(1);
     // 2. Saved: the message says so and the form stays.
     const saved = figure('Saved');
-    expect(saved.getByRole('status').textContent).toContain('Settings saved successfully');
+    expect(saved.getByRole('status').textContent).toBe('✓ Saved');
     expect(saved.getByRole('textbox', { name: /Company name/ })).toBeDefined();
     expect(saved.getByRole('button', { name: 'Save changes' })).toBeDefined();
     // 3. Refused: the whole form's message above the blocks, the logo's under the logo, both errors.
@@ -2661,7 +2670,14 @@ describe('Gallery', () => {
     cleanup();
 
     open(`${BASE}/pages/the-settings-page`);
-    expect(stateNames()).toEqual(['The basics', 'Saved', 'Refused', 'A formatted name']);
+    expect(stateNames()).toEqual([
+      'The landing',
+      'A group still to come',
+      'The basics',
+      'Saved',
+      'Refused',
+      'A formatted name',
+    ]);
     const page = part().getByRole('figure', { name: 'A formatted name' });
     // the formatted name sits under the advanced fold
     await userEvent.click(

@@ -625,11 +625,10 @@ export const WALKS: Walk[] = [
         path: 'main',
         scene: { path: '/settings' },
         sentence: {
-          en: 'Settings: the list of groups, and the first one beside it',
-          vi: 'Cài đặt: danh sách các nhóm, nhóm đầu tiên mở bên cạnh',
+          en: 'Settings: every group as a card, the groups still to come marked Coming',
+          vi: 'Cài đặt: mỗi nhóm một thẻ, nhóm sắp có được đánh dấu Sắp có',
         },
-        question:
-          'Is it easy to find the right group of settings, on a PC and on a phone, even with more groups to come?',
+        question: 'Does Settings now open on a page of cards, with each group on its own page?',
       },
       {
         id: '24-save-bar',
@@ -640,11 +639,11 @@ export const WALKS: Walk[] = [
           steps: [{ fill: 'settings.description', text: 'Vật liệu xây dựng' }],
         },
         sentence: {
-          en: 'A group changed: the save bar, with Undo and Save for that group alone',
-          vi: 'Một nhóm có thay đổi: thanh lưu, với Hoàn tác và Lưu riêng cho nhóm đó',
+          en: 'A group changed: the save bar says how many changes and which fields, with Undo and Save for that group alone',
+          vi: 'Một nhóm có thay đổi: thanh lưu nói có mấy thay đổi và những trường nào, với Hoàn tác và Lưu riêng cho nhóm đó',
         },
         question:
-          'Does the bar make clear that this group has unsaved changes and saves on its own?',
+          'Does the bar make clear what changed in this group, and that Save applies to this group alone?',
       },
       {
         id: '25-settings-coming',
@@ -652,10 +651,11 @@ export const WALKS: Walk[] = [
         path: 'main',
         scene: { path: '/settings/staff' },
         sentence: {
-          en: 'A group still to come: what it will hold, marked Coming',
-          vi: 'Một nhóm sắp có: sẽ có những gì, đánh dấu Sắp có',
+          en: 'A group still to come: its page says it has no settings yet, with a way back',
+          vi: 'Một nhóm sắp có: trang nói chưa có cài đặt, có đường quay lại',
         },
-        question: 'Does it show the group’s place clearly, and that it is coming?',
+        question:
+          'Does the page say plainly that this group has no settings yet, and how to go back?',
       },
     ],
   },

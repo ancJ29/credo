@@ -1,5 +1,5 @@
 import { type ConfigDoc, NO_PICTURES, type TenantConfig } from '@credo/shared';
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { MemoryRouter, useLocation, useNavigate } from 'react-router';
@@ -41,6 +41,8 @@ describe('a save the BFF refuses on the settings page', () => {
         onSignedOut={onSignedOut}
         onForbidden={onForbidden}
       />,
+      'en',
+      '/settings/branding',
     );
     await userEvent.type(await screen.findByLabelText(starting(words.settings.name)), 'x');
 
@@ -73,6 +75,8 @@ describe('a picture saved at its choice on the settings page', () => {
         onSignedOut={vi.fn()}
         onForbidden={vi.fn()}
       />,
+      'en',
+      '/settings/branding',
     );
   const light = () =>
     screen.getByText(words.settings.logoOnColour, { selector: 'p' }).parentElement!;
@@ -158,6 +162,8 @@ describe('a picture saved at its choice on the settings page', () => {
         onSignedOut={onSignedOut}
         onForbidden={vi.fn()}
       />,
+      'en',
+      '/settings/branding',
     );
 
     await choose();
@@ -196,39 +202,45 @@ describe('the settings page by its address', () => {
     );
   const where = () => screen.getByTestId('where').textContent;
 
-  it('a group’s address opens that group, and a bare one opens the first', () => {
+  it('a group’s address opens that group, and a bare one opens the landing', () => {
     const { unmount } = at('/settings/languages');
     expect(screen.getByLabelText(words.settings.defaultLanguage)).toBeTruthy();
     expect(screen.queryByLabelText(starting(words.settings.name))).toBeNull();
     unmount();
 
     at('/settings/');
-    expect(screen.getByLabelText(starting(words.settings.name))).toBeTruthy();
+    expect(screen.queryByLabelText(starting(words.settings.name))).toBeNull();
+    expect(
+      screen.getByRole('link', { name: starting(words.settings.group.branding.name) }),
+    ).toBeTruthy();
     expect(where()).toBe('/settings/');
   });
 
-  it('an address that names no group goes to the list', async () => {
+  it('an address that names no group goes to the landing', async () => {
     at('/settings/nope');
 
     await waitFor(() => expect(where()).toBe('/settings'));
-    expect(screen.getByLabelText(starting(words.settings.name))).toBeTruthy();
+    expect(
+      screen.getByRole('link', { name: starting(words.settings.group.branding.name) }),
+    ).toBeTruthy();
   });
 
-  it('a group’s save sends the stored settings with its change, says which group is saved, and goes on to the group asked for', async () => {
+  it('a group’s save sends the stored settings with its change, takes the saved doc, shows the Saved mark by the title and takes it away after a few seconds', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
     const saved = { ...doc, version: 'v2', config: { ...config, name: 'Minh Phátx' } };
     const saveConfig = vi.fn().mockResolvedValue({ kind: 'saved', doc: saved });
     const onDoc = vi.fn();
     at('/settings/branding', { saveConfig }, onDoc);
     await userEvent.type(screen.getByLabelText(starting(words.settings.name)), 'x');
 
-    await userEvent.click(
-      screen.getByRole('link', { name: starting(words.settings.group.languages.name) }),
-    );
-    await userEvent.click(screen.getByRole('button', { name: words.settings.leaveSave }));
+    await userEvent.click(screen.getByRole('button', { name: words.settings.save }));
 
-    await waitFor(() => expect(where()).toBe('/settings/languages'));
+    await waitFor(() => expect(onDoc).toHaveBeenCalledWith(saved));
     expect(saveConfig).toHaveBeenCalledExactlyOnceWith(saved.config, 'v1');
-    expect(onDoc).toHaveBeenCalledWith(saved);
+    expect((await screen.findAllByText(words.settings.savedMark)).length).toBe(1);
+    await act(() => vi.advanceTimersByTimeAsync(4100));
+    expect(screen.queryByText(words.settings.savedMark)).toBeNull();
+    vi.useRealTimers();
   });
 
   it('a conflict is told in the group saved, and not in another group', async () => {
@@ -238,25 +250,26 @@ describe('the settings page by its address', () => {
 
     await userEvent.click(screen.getByRole('button', { name: words.settings.save }));
     expect((await screen.findByRole('alert')).textContent).toContain(words.settings.conflict);
+    await userEvent.click(screen.getByRole('link', { name: words.settings.title }));
     await userEvent.click(
       screen.getByRole('link', { name: starting(words.settings.group.languages.name) }),
     );
-    await userEvent.click(screen.getByRole('button', { name: words.settings.leaveDiscard }));
 
     await waitFor(() => expect(where()).toBe('/settings/languages'));
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
-  it('a save keeps another group’s unsaved change', async () => {
+  it('a save keeps another group’s unsaved change, which its card on the landing shows', async () => {
     const saveConfig = vi
       .fn()
       .mockImplementation((sent: TenantConfig) =>
         Promise.resolve({ kind: 'saved', doc: { ...doc, version: 'v2', config: sent } }),
       );
-    const getConfig = vi.fn().mockResolvedValue({ ...doc, version: 'v3' });
-    const api = { saveConfig, getConfig } as unknown as Api;
-    const dot = (group: string) =>
-      screen.queryByRole('img', { name: words.settings.dirty.replace('{{group}}', group) });
+    const api = { saveConfig } as unknown as Api;
+    const marked = (group: string) =>
+      screen
+        .getByRole('link', { name: starting(group) })
+        .textContent?.includes(words.settings.unsaved);
     function Held() {
       const [held, setHeld] = useState(doc);
       const navigate = useNavigate();
@@ -269,9 +282,9 @@ describe('the settings page by its address', () => {
             onSignedOut={vi.fn()}
             onForbidden={vi.fn()}
           />
-          {/* the browser's back and forward buttons: no leave question */}
           <button onClick={() => void navigate('/settings/languages')}>to languages</button>
           <button onClick={() => void navigate('/settings/branding')}>to branding</button>
+          <button onClick={() => void navigate('/settings')}>to landing</button>
         </>
       );
     }
@@ -284,17 +297,19 @@ describe('the settings page by its address', () => {
     );
     await userEvent.type(screen.getByLabelText(starting(words.settings.name)), 'x');
     await userEvent.click(screen.getByRole('button', { name: 'to languages' }));
-    await userEvent.click(screen.getByRole('checkbox', { name: LANGUAGE_NAMES.vi }));
+    await userEvent.click(screen.getByRole('checkbox', { name: LANGUAGE_NAMES.en }));
     await userEvent.click(screen.getByRole('button', { name: 'to branding' }));
 
     await userEvent.click(screen.getByRole('button', { name: words.settings.save }));
-    await waitFor(() => expect(dot(words.settings.group.branding.name)).toBeNull());
+    await waitFor(() => expect(saveConfig).toHaveBeenCalledOnce());
+    await userEvent.click(screen.getByRole('button', { name: 'to landing' }));
 
     expect(saveConfig).toHaveBeenCalledExactlyOnceWith({ ...config, name: 'Minh Phátx' }, 'v1');
-    expect(dot(words.settings.group.languages.name)).toBeTruthy();
+    expect(marked(words.settings.group.languages.name)).toBe(true);
+    expect(marked(words.settings.group.branding.name)).toBe(false);
     await userEvent.click(screen.getByRole('button', { name: 'to languages' }));
     expect(
-      screen.getByRole<HTMLInputElement>('checkbox', { name: LANGUAGE_NAMES.vi }).checked,
+      screen.getByRole<HTMLInputElement>('checkbox', { name: LANGUAGE_NAMES.en }).checked,
     ).toBe(false);
   });
 });

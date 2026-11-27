@@ -11,7 +11,6 @@ import {
   type TenantConfig,
 } from '@credo/shared';
 import {
-  Box,
   Checkbox,
   ColorInput,
   Group,
@@ -22,39 +21,36 @@ import {
   Switch,
   Text,
 } from '@mantine/core';
-import { IconId, IconLanguage, IconPalette, IconPhoto } from '@tabler/icons-react';
-import { type MouseEvent, type SubmitEvent, useState } from 'react';
+import { type SubmitEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router';
 import { LANGUAGE_NAMES } from '../i18n';
 import { Loaded } from '../frame/Loaded';
 import { ActionButton } from '../components/atoms/ActionButton';
-import { FormMessage } from '../components/molecules/FormMessage';
-import { makeIcon as makeIconReal, type MadeIcon, smallIcon } from '../icons';
-import { BrandPreview } from './BrandPreview';
-import { IconPreview } from './IconPreview';
-import { PictureField } from './PictureField';
-import { IdentityFields } from './IdentityFields';
-import { DetailCard } from './DetailCards';
-import { PALETTES, paletteOfColour } from '../design-system/palettes';
-import { PageHeader } from '../components/organisms/PageHeader';
 import { BackLink } from '../components/atoms/BackLink';
-import { TYPE } from '../design-system/tokens';
+import { FormMessage } from '../components/molecules/FormMessage';
+import { PageHeader } from '../components/organisms/PageHeader';
+import { PageState } from '../components/organisms/PageState';
+import { PALETTES, paletteOfColour } from '../design-system/palettes';
+import { TONES, WEIGHTS } from '../design-system/tokens';
+import { makeIcon as makeIconReal, type MadeIcon, smallIcon } from '../icons';
 import {
-  FIRST_GROUP,
-  GROUP_IDS,
+  changedFields,
+  FIELD_WORDS,
+  GROUPS,
   type GroupId,
-  groupIsValid,
   isDirty,
   isSaved,
   type SavedGroup,
+  settingsAddress,
   withGroup,
 } from '../settingsGroups';
-import { SettingsGroupHead } from './SettingsGroupHead';
-import { SettingsGroupList } from './SettingsGroupList';
-import { SettingsLeave } from './SettingsLeave';
-import { SettingsPlaceholder } from './SettingsPlaceholder';
+import { BrandPreview } from './BrandPreview';
+import { IconPreview } from './IconPreview';
+import { IdentityFields } from './IdentityFields';
+import { PictureField } from './PictureField';
+import { SettingsLanding } from './SettingsLanding';
 import { SettingsSaveBar } from './SettingsSaveBar';
+import { SettingsSection } from './SettingsSection';
 import classes from './settings.module.css';
 
 type Props = {
@@ -64,9 +60,9 @@ type Props = {
   /** How the last save ended; a save over a newer one is a conflict. */
   outcome: 'saved' | 'failed' | 'refused' | 'conflict' | null;
   saving: boolean;
-  /** The stored settings with one group's change; `after` is run once it is saved. */
-  onSave: (config: TenantConfig, after?: () => void) => void;
-  /** The group the address names, or none: on a phone the list alone, elsewhere the first group beside it. */
+  /** The stored settings with one group's change. */
+  onSave: (config: TenantConfig) => void;
+  /** The group the address names, or none for the landing. */
   group: GroupId | null;
   onRetry: () => void;
   /** Shows the newer settings after a conflict. */
@@ -173,231 +169,231 @@ function SettingsForm({
     return { kind: said.kind, text: t(said.word) };
   };
 
-  const chooseLanguages = (languages: string[]) => {
-    const offered = LANGUAGES.filter((language) => languages.includes(language));
-    change({
-      languages: offered,
-      defaultLanguage: offered.includes(draft.defaultLanguage)
-        ? draft.defaultLanguage
-        : (offered[0] ?? draft.defaultLanguage),
-    });
+  const found = GROUPS.find((candidate) => candidate.id === group);
+  const dirtyIds = GROUPS.filter((candidate) => isDirty(candidate, config, draft)).map(
+    (candidate) => candidate.id,
+  );
+
+  /** A saved group's page: its sections, and the bar while it holds a change. */
+  const savedPage = (saved: SavedGroup) => {
+    const changed = changedFields(saved, config, draft);
+    const why = saved.problem(draft);
+    const problem = why && t(why);
+    return (
+      <form
+        onSubmit={(event: SubmitEvent) => {
+          event.preventDefault();
+          onSave(withGroup(config, draft, saved));
+        }}
+      >
+        <Stack gap="lg">
+          {outcome === 'failed' && (
+            <FormMessage kind="error">{t('settings.saveFailed')}</FormMessage>
+          )}
+          {outcome === 'refused' && (
+            <FormMessage kind="error">{t('settings.saveRefused')}</FormMessage>
+          )}
+          {outcome === 'conflict' && (
+            <FormMessage
+              kind="warning"
+              act={
+                <ActionButton meaning="other" onClick={onReload}>
+                  {t('settings.conflictReload')}
+                </ActionButton>
+              }
+            >
+              {t('settings.conflict')}
+            </FormMessage>
+          )}
+          {saved.id === 'branding' ? brandingPage : languagesPage}
+          {changed.length > 0 && (
+            <SettingsSaveBar
+              group={t(`settings.group.${saved.id}.name`)}
+              fields={changed.map((field) => t(FIELD_WORDS[field]))}
+              problem={problem}
+              saving={saving}
+              onUndo={() => setDraft((was) => withGroup(was, config, saved))}
+            />
+          )}
+        </Stack>
+      </form>
+    );
   };
 
-  const current = group ?? FIRST_GROUP;
-  const dirtyGroups = GROUP_IDS.filter((id) => isDirty(id, config, draft));
-  const dirty = dirtyGroups.includes(current);
-  /** Where the person asked to go while the question is open: a group, or the list. */
-  const [leaving, setLeaving] = useState<{ to: GroupId | null } | null>(null);
-  const navigate = useNavigate();
-  const go = (to: GroupId | null) => void navigate(to ? `/settings/${to}` : '/settings');
-  /** A form, a bar and a question belong only to a group that holds settings, so what saves is one. */
-  const saved = current as SavedGroup;
-  /** Takes back the open group's change only: another group's unsaved change stays. */
-  const undo = () => setDraft((was) => withGroup(was, config, saved));
-  const valid = groupIsValid(saved, draft);
-  const problem = valid
-    ? null
-    : current === 'languages'
-      ? t('settings.languagesRequired')
-      : draft.name.trim() === ''
-        ? t('settings.nameRequired')
-        : '';
+  const brandingPage = (
+    <div className={classes.group}>
+      <div className={classes.cards}>
+        <Stack gap="lg" className={classes.sections}>
+          <SettingsSection title={t('settings.identity')}>
+            <IdentityFields
+              name={draft.name}
+              formattedName={draft.formattedName}
+              description={draft.description}
+              onChange={(field, value) => change({ [field]: value })}
+            />
+          </SettingsSection>
+          <SettingsSection title={t('settings.pictures')} line={t('settings.picturesNote')}>
+            <SimpleGrid cols={{ base: 1, '30em': 2 }} type="container" spacing="lg">
+              <PictureField
+                label={t('settings.logo')}
+                picture={pictures.logo?.address}
+                none={t('settings.logoNone')}
+                choose={t('settings.logoChoose')}
+                remove={t('settings.logoRemove')}
+                message={messageOf('logo')}
+                onChoose={choosePicture('logo')}
+                onRemove={() => remove('logo')}
+              />
+              <PictureField
+                label={t('settings.logoOnColour')}
+                hint={t('settings.logoOnColourHint')}
+                picture={pictures['logo-on-colour']?.address}
+                none={t('settings.logoOnColourNone')}
+                choose={t('settings.logoOnColourChoose')}
+                remove={t('settings.logoOnColourRemove')}
+                message={messageOf('logo-on-colour')}
+                onChoose={choosePicture('logo-on-colour')}
+                onRemove={() => remove('logo-on-colour')}
+              />
+              <PictureField
+                label={t('settings.tabIcon')}
+                hint={t('settings.tabIconHint')}
+                picture={storedIcon('tab-icon')}
+                none={t('settings.iconDrawn')}
+                choose={t('settings.tabIconChoose')}
+                remove={t('settings.tabIconRemove')}
+                message={messageOf('tab-icon')}
+                onChoose={choosePicture('tab-icon')}
+                onRemove={() => remove('tab-icon')}
+              />
+              <PictureField
+                label={t('settings.appIcon')}
+                hint={t('settings.appIconHint')}
+                picture={storedIcon('app-icon')}
+                none={t('settings.iconDrawn')}
+                choose={t('settings.appIconChoose')}
+                remove={t('settings.appIconRemove')}
+                message={messageOf('app-icon')}
+                onChoose={choosePicture('app-icon')}
+                onRemove={() => remove('app-icon')}
+              />
+            </SimpleGrid>
+          </SettingsSection>
+          <SettingsSection title={t('settings.frame')}>
+            <Stack gap="lg">
+              <Radio.Group
+                label={t('settings.palette')}
+                value={paletteOfColour(draft.colour)?.name ?? ''}
+                onChange={(name) =>
+                  PALETTES.filter((palette) => palette.name === name).forEach((palette) =>
+                    change({ colour: palette.shades[7] }),
+                  )
+                }
+              >
+                <Group mt="xs" gap="lg" align="flex-start">
+                  {PALETTES.map((palette) => (
+                    <Radio
+                      key={palette.name}
+                      value={palette.name}
+                      label={t(`settings.palettes.${palette.name}`)}
+                      color={palette.shades[7]}
+                      size="lg"
+                      radius="xl"
+                      styles={{
+                        body: { flexDirection: 'column', alignItems: 'center', gap: 4 },
+                        labelWrapper: { alignItems: 'center' },
+                        radio: {
+                          backgroundColor: palette.shades[7],
+                          borderColor: palette.shades[7],
+                        },
+                      }}
+                    />
+                  ))}
+                </Group>
+              </Radio.Group>
+              <Stack gap="md">
+                <ColorInput
+                  label={t('settings.colour')}
+                  format="hex"
+                  withEyeDropper={false}
+                  value={draft.colour}
+                  onChange={(colour) => change({ colour })}
+                />
+                <Switch
+                  label={t('settings.whiteHeader')}
+                  checked={draft.whiteHeader}
+                  onChange={(event) => change({ whiteHeader: event.currentTarget.checked })}
+                />
+                <Switch
+                  label={t('settings.whiteMenu')}
+                  checked={draft.whiteMenu}
+                  onChange={(event) => change({ whiteMenu: event.currentTarget.checked })}
+                />
+                <Switch
+                  label={t('settings.menuIcons')}
+                  checked={draft.menuIcons}
+                  onChange={(event) => change({ menuIcons: event.currentTarget.checked })}
+                />
+              </Stack>
+            </Stack>
+          </SettingsSection>
+        </Stack>
+      </div>
+      <div className={classes.preview}>
+        <Stack gap="lg">
+          <BrandPreview
+            name={draft.name}
+            logo={pictures.logo?.address}
+            headerLogo={pictures.logo?.address}
+            headerLogoOnColour={pictures['logo-on-colour']?.address}
+            formatted={draft.formattedName}
+            description={draft.description}
+            brand={isHexColour(draft.colour) ? draft.colour : config.colour}
+            whiteHeader={draft.whiteHeader}
+          />
+          <IconPreview
+            name={draft.name}
+            tabIcon={pictures['tab-icon']?.address ?? ''}
+            appIcon={smallIcon(pictures['app-icon']?.address ?? '')}
+          />
+        </Stack>
+      </div>
+    </div>
+  );
 
-  const save = (after?: () => void) => {
-    const next = withGroup(config, draft, saved);
-    if (after) onSave(next, after);
-    else onSave(next);
-  };
-  const submit = (event: SubmitEvent) => {
-    event.preventDefault();
-    save();
-  };
-  /** A click on a row of the list: another group is gone to at once, or after the question. */
-  const open = (to: GroupId, event: MouseEvent) => {
-    if (!dirty || to === current) return;
-    event.preventDefault();
-    setLeaving({ to });
-  };
-  /** The back link of a phone: the list, after the question where the group holds changes. */
-  const back = (event: MouseEvent) => {
-    if (!dirty) return;
-    event.preventDefault();
-    setLeaving({ to: null });
-  };
-
-  const palette = paletteOfColour(config.colour);
-  const summaries = {
-    branding: t('settings.summaryBranding', {
-      name: config.name,
-      colour: palette ? t(`settings.palettes.${palette.name}`) : config.colour,
-    }),
-    languages: t('settings.summaryLanguages', {
-      languages: config.languages.map((language) => LANGUAGE_NAMES[language]).join(', '),
-      default: LANGUAGE_NAMES[config.defaultLanguage],
-    }),
-  };
-
-  const messages = (
-    <>
-      {outcome === 'saved' && (
-        <FormMessage kind="saved">
-          {t('settings.savedGroup', { group: t(`settings.group.${current}.name`) })}
-        </FormMessage>
-      )}
-      {outcome === 'failed' && <FormMessage kind="error">{t('settings.saveFailed')}</FormMessage>}
-      {outcome === 'refused' && <FormMessage kind="error">{t('settings.saveRefused')}</FormMessage>}
-      {outcome === 'conflict' && (
-        <FormMessage
-          kind="warning"
-          act={
-            <ActionButton meaning="other" onClick={onReload}>
-              {t('settings.conflictReload')}
-            </ActionButton>
+  /** The languages in use, each with its line (the default one cannot be turned off, and says why), and the default among those in use. */
+  const languagesPage = (
+    <Stack gap="lg" className={classes.sections}>
+      <SettingsSection title={t('settings.languages')}>
+        <Checkbox.Group
+          value={draft.languages}
+          onChange={(languages) =>
+            change({ languages: LANGUAGES.filter((language) => languages.includes(language)) })
           }
         >
-          {t('settings.conflict')}
-        </FormMessage>
-      )}
-    </>
-  );
-
-  const brandingCards = (
-    <Stack gap="lg">
-      <DetailCard icon={<IconId size={14} />} title={t('settings.identity')}>
-        <IdentityFields
-          name={draft.name}
-          formattedName={draft.formattedName}
-          description={draft.description}
-          onChange={(field, value) => change({ [field]: value })}
-        />
-      </DetailCard>
-      <DetailCard icon={<IconPhoto size={14} />} title={t('settings.pictures')}>
-        <Stack gap="md">
-          <Text {...TYPE.caption}>{t('settings.picturesNote')}</Text>
-          <SimpleGrid cols={{ base: 1, '30em': 2 }} type="container" spacing="lg">
-            <PictureField
-              label={t('settings.logo')}
-              picture={pictures.logo?.address}
-              none={t('settings.logoNone')}
-              choose={t('settings.logoChoose')}
-              remove={t('settings.logoRemove')}
-              message={messageOf('logo')}
-              onChoose={choosePicture('logo')}
-              onRemove={() => remove('logo')}
-            />
-            <PictureField
-              label={t('settings.logoOnColour')}
-              hint={t('settings.logoOnColourHint')}
-              picture={pictures['logo-on-colour']?.address}
-              none={t('settings.logoOnColourNone')}
-              choose={t('settings.logoOnColourChoose')}
-              remove={t('settings.logoOnColourRemove')}
-              message={messageOf('logo-on-colour')}
-              onChoose={choosePicture('logo-on-colour')}
-              onRemove={() => remove('logo-on-colour')}
-            />
-            <PictureField
-              label={t('settings.tabIcon')}
-              hint={t('settings.tabIconHint')}
-              picture={storedIcon('tab-icon')}
-              none={t('settings.iconDrawn')}
-              choose={t('settings.tabIconChoose')}
-              remove={t('settings.tabIconRemove')}
-              message={messageOf('tab-icon')}
-              onChoose={choosePicture('tab-icon')}
-              onRemove={() => remove('tab-icon')}
-            />
-            <PictureField
-              label={t('settings.appIcon')}
-              hint={t('settings.appIconHint')}
-              picture={storedIcon('app-icon')}
-              none={t('settings.iconDrawn')}
-              choose={t('settings.appIconChoose')}
-              remove={t('settings.appIconRemove')}
-              message={messageOf('app-icon')}
-              onChoose={choosePicture('app-icon')}
-              onRemove={() => remove('app-icon')}
-            />
-          </SimpleGrid>
-        </Stack>
-      </DetailCard>
-      <DetailCard icon={<IconPalette size={14} />} title={t('settings.frame')}>
-        <Stack gap="lg">
-          <Radio.Group
-            label={t('settings.palette')}
-            value={paletteOfColour(draft.colour)?.name ?? ''}
-            onChange={(name) =>
-              PALETTES.filter((palette) => palette.name === name).forEach((palette) =>
-                change({ colour: palette.shades[7] }),
-              )
-            }
-          >
-            <Group mt="xs" gap="lg" align="flex-start">
-              {PALETTES.map((palette) => (
-                <Radio
-                  key={palette.name}
-                  value={palette.name}
-                  label={t(`settings.palettes.${palette.name}`)}
-                  color={palette.shades[7]}
-                  size="lg"
-                  radius="xl"
-                  styles={{
-                    body: { flexDirection: 'column', alignItems: 'center', gap: 4 },
-                    labelWrapper: { alignItems: 'center' },
-                    radio: {
-                      backgroundColor: palette.shades[7],
-                      borderColor: palette.shades[7],
-                    },
-                  }}
-                />
-              ))}
-            </Group>
-          </Radio.Group>
-          <Stack gap="md">
-            <ColorInput
-              label={t('settings.colour')}
-              format="hex"
-              withEyeDropper={false}
-              value={draft.colour}
-              onChange={(colour) => change({ colour })}
-            />
-            <Switch
-              label={t('settings.whiteHeader')}
-              checked={draft.whiteHeader}
-              onChange={(event) => change({ whiteHeader: event.currentTarget.checked })}
-            />
-            <Switch
-              label={t('settings.whiteMenu')}
-              checked={draft.whiteMenu}
-              onChange={(event) => change({ whiteMenu: event.currentTarget.checked })}
-            />
-            <Switch
-              label={t('settings.menuIcons')}
-              checked={draft.menuIcons}
-              onChange={(event) => change({ menuIcons: event.currentTarget.checked })}
-            />
-          </Stack>
-        </Stack>
-      </DetailCard>
-    </Stack>
-  );
-
-  const languagesCard = (
-    <DetailCard icon={<IconLanguage size={14} />} title={t('settings.languagesSection')}>
-      <Stack gap="lg">
-        <Checkbox.Group
-          label={t('settings.languages')}
-          value={draft.languages}
-          onChange={chooseLanguages}
-        >
-          <Group mt="xs">
+          <Stack gap="sm">
             {LANGUAGES.map((language) => (
-              <Checkbox key={language} value={language} label={LANGUAGE_NAMES[language]} />
+              <Checkbox
+                key={language}
+                value={language}
+                label={LANGUAGE_NAMES[language]}
+                disabled={language === draft.defaultLanguage}
+                description={t(
+                  language === draft.defaultLanguage
+                    ? 'settings.languageDefaultLine'
+                    : 'settings.languageLine',
+                )}
+              />
             ))}
-          </Group>
+          </Stack>
         </Checkbox.Group>
+      </SettingsSection>
+      <SettingsSection
+        title={t('settings.defaultLanguage')}
+        line={t('settings.defaultLanguageHint')}
+      >
         <NativeSelect
-          label={t('settings.defaultLanguage')}
+          aria-label={t('settings.defaultLanguage')}
           value={draft.defaultLanguage}
           data={draft.languages.map((language) => ({
             value: language,
@@ -405,109 +401,54 @@ function SettingsForm({
           }))}
           onChange={(event) => change({ defaultLanguage: event.currentTarget.value as Language })}
         />
-      </Stack>
-    </DetailCard>
+      </SettingsSection>
+    </Stack>
   );
 
-  const body = !isSaved(current) ? (
-    <SettingsPlaceholder id={current} />
-  ) : (
-    <form onSubmit={submit}>
-      <Stack gap="lg">
-        {messages}
-        {current === 'branding' ? (
-          <div className={classes.group}>
-            <div className={classes.cards}>{brandingCards}</div>
-            <div className={classes.preview}>
-              <Stack gap="lg">
-                <BrandPreview
-                  name={draft.name}
-                  logo={pictures.logo?.address}
-                  headerLogo={pictures.logo?.address}
-                  headerLogoOnColour={pictures['logo-on-colour']?.address}
-                  formatted={draft.formattedName}
-                  description={draft.description}
-                  brand={isHexColour(draft.colour) ? draft.colour : config.colour}
-                  whiteHeader={draft.whiteHeader}
-                />
-                <IconPreview
-                  name={draft.name}
-                  tabIcon={pictures['tab-icon']?.address ?? ''}
-                  appIcon={smallIcon(pictures['app-icon']?.address ?? '')}
-                />
-              </Stack>
-            </div>
-          </div>
-        ) : (
-          languagesCard
-        )}
-        {dirty && (
-          <SettingsSaveBar
-            group={t(`settings.group.${current}.name`)}
-            problem={problem}
-            saving={saving}
-            onUndo={undo}
-          />
-        )}
-      </Stack>
-    </form>
-  );
-
+  if (!found) return <SettingsLanding config={config} unsaved={dirtyIds} />;
+  const name = t(`settings.group.${found.id}.name`);
   return (
-    <div className={classes.layout}>
-      <Box visibleFrom={group ? 'sm' : undefined}>
-        <SettingsGroupList
-          current={group === null ? FIRST_GROUP : group}
-          dirty={dirtyGroups}
-          summaries={summaries}
-          onOpen={open}
-        />
-      </Box>
-      <Box visibleFrom={group ? undefined : 'sm'}>
-        <Stack gap="lg">
-          {group && (
-            <Box hiddenFrom="sm">
-              <BackLink href="/settings" onClick={back}>
-                {t('settings.groupsBack')}
-              </BackLink>
-            </Box>
-          )}
-          <SettingsGroupHead id={current} />
-          {body}
-        </Stack>
-      </Box>
-      {leaving && (
-        <SettingsLeave
-          group={t(`settings.group.${current}.name`)}
-          canSave={valid}
-          onStay={() => setLeaving(null)}
-          onDiscard={() => {
-            setLeaving(null);
-            undo();
-            go(leaving.to);
-          }}
-          onSave={() => {
-            setLeaving(null);
-            save(() => go(leaving.to));
-          }}
-        />
+    <Stack gap="lg">
+      <BackLink href={settingsAddress()}>{t('settings.title')}</BackLink>
+      <PageHeader
+        title={name}
+        subtitle={isSaved(found) ? t(`settings.group.${found.id}.line`) : undefined}
+        actions={
+          outcome === 'saved' && (
+            <Text role="status" fw={WEIGHTS.label} c={TONES.success}>
+              {t('settings.savedMark')}
+            </Text>
+          )
+        }
+      />
+      {isSaved(found) ? (
+        savedPage(found)
+      ) : (
+        <PageState
+          state="empty"
+          title={t('settings.comingTitle')}
+          add={
+            <ActionButton meaning="other" to={settingsAddress()}>
+              {t('settings.comingBack')}
+            </ActionButton>
+          }
+        >
+          {t('settings.comingText', { group: name.toLocaleLowerCase() })}
+        </PageState>
       )}
-    </div>
+    </Stack>
   );
 }
 
-/** The company's settings: a list of groups, each saved alone. */
+/** The company's settings: a landing of every group, and a page for each, each saved alone. */
 export function Settings(props: Props) {
   const { t } = useTranslation();
   return (
-    <Stack gap="lg">
-      <div>
-        <PageHeader title={t('settings.title')} />
-        <Text c="dimmed">{t('settings.intro')}</Text>
-      </div>
+    <>
+      {props.status !== 'ready' && <PageHeader title={t('settings.title')} />}
       <Loaded status={props.status} onRetry={props.onRetry}>
         <SettingsForm {...props} />
       </Loaded>
-    </Stack>
+    </>
   );
 }

@@ -80,16 +80,15 @@ describe('Settings by permission', () => {
         .map((link) => link.textContent),
     ).toEqual([words.nav.settings, words.nav.staff]);
     await userEvent.click(menu().getByRole('link', { name: words.nav.settings }));
+    await userEvent.click(
+      await screen.findByRole('link', { name: starting(words.settings.group.branding.name) }),
+    );
     const name = await screen.findByLabelText(starting(words.settings.name));
     await userEvent.clear(name);
     await userEvent.type(name, 'Minh Phát 2');
     await userEvent.click(screen.getByRole('button', { name: words.settings.save }));
 
-    expect(
-      await screen.findByText(
-        words.settings.savedGroup.replace('{{group}}', words.settings.group.branding.name),
-      ),
-    ).toBeTruthy();
+    expect(await screen.findByText(words.settings.savedMark)).toBeTruthy();
     expect(api.saveConfig).toHaveBeenCalledWith(
       expect.objectContaining({ name: 'Minh Phát 2' }),
       'v1',

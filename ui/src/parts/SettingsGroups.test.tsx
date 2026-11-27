@@ -5,7 +5,15 @@ import { useLocation } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 import { draw } from '../../tests/render';
 import { DICTIONARIES } from '../i18n';
-import { GROUP_IDS, PLANNED } from '../settingsGroups';
+import {
+  changedFields,
+  GROUPS,
+  groupAt,
+  isDirty,
+  isSaved,
+  settingsAddress,
+  withGroup,
+} from '../settingsGroups';
 import { Settings } from './Settings';
 
 const config: TenantConfig = {
@@ -44,6 +52,9 @@ const wordsVi = DICTIONARIES.vi.settings;
 function Where() {
   return <output data-testid="where">{useLocation().pathname}</output>;
 }
+/** The page's own status: the router's readout is an `output`, which is one too. */
+const statuses = () =>
+  screen.getAllByRole('status').filter((status) => status.dataset.testid !== 'where');
 const where = () => screen.getByTestId('where').textContent;
 
 const page = (more: Partial<Props> = {}, language: 'en' | 'vi' = 'en') =>
@@ -54,114 +65,165 @@ const page = (more: Partial<Props> = {}, language: 'en' | 'vi' = 'en') =>
     </>,
     language,
   );
-const list = () => within(screen.getByRole('navigation'));
+const cards = () => screen.getAllByRole('link').filter((link) => link.className.includes('card'));
 const typeName = (text: string) =>
   userEvent.type(screen.getByLabelText(new RegExp(words.name)), text);
 
-describe('the list of groups', () => {
-  it('has two headings and a row a group, in order, each a link to its address, in both languages', () => {
-    const { unmount } = page();
-    const rows = () => list().getAllByRole('link');
+describe('the one list of groups', () => {
+  it('holds the seven groups in order, the first two ready under Company and the last five coming under Operations', () => {
+    expect(GROUPS.map((group) => [group.id, group.section, group.status])).toEqual([
+      ['branding', 'company', 'ready'],
+      ['languages', 'company', 'ready'],
+      ['staff', 'business', 'coming'],
+      ['orders', 'business', 'coming'],
+      ['deliveries', 'business', 'coming'],
+      ['customers', 'business', 'coming'],
+      ['products', 'business', 'coming'],
+    ]);
+  });
 
-    expect(list().getByText(words.groupsCompany)).toBeTruthy();
-    expect(list().getByText(words.groupsOperations)).toBeTruthy();
-    expect(rows().map((row) => row.getAttribute('href'))).toEqual(
-      GROUP_IDS.map((id) => `/settings/${id}`),
+  it('makes every address in one helper, and reads a group back from its address only', () => {
+    expect(settingsAddress()).toBe('/settings');
+    expect(settingsAddress('staff')).toBe('/settings/staff');
+    expect(groupAt('/settings/languages')?.id).toBe('languages');
+    expect(groupAt('/settings')).toBeUndefined();
+    expect(groupAt('/settings/nothing')).toBeUndefined();
+  });
+
+  it('knows a group’s changed fields and takes only that group into a save', () => {
+    const [branding, languages, staff] = [GROUPS[0], GROUPS[1], GROUPS[2]];
+    const draft = { ...config, name: 'New', defaultLanguage: 'en' as const };
+
+    expect(changedFields(branding, config, draft)).toEqual(['name']);
+    expect(changedFields(languages, config, draft)).toEqual(['defaultLanguage']);
+    expect(changedFields(staff, config, draft)).toEqual([]);
+    expect(isDirty(branding, config, draft)).toBe(true);
+    expect(isDirty(branding, config, config)).toBe(false);
+    expect(isDirty(staff, config, draft)).toBe(false);
+    expect(isSaved(branding) && withGroup(config, draft, branding)).toEqual({
+      ...config,
+      name: 'New',
+    });
+  });
+
+  it('says what makes a group’s values unsavable: no name, a colour that is not #rrggbb, no language', () => {
+    const [branding, languages] = [GROUPS[0], GROUPS[1]];
+
+    expect(branding.problem(config)).toBeNull();
+    expect(branding.problem({ ...config, name: ' ' })).toBe('settings.nameRequired');
+    expect(branding.problem({ ...config, colour: '#12' })).toBe('settings.colourRequired');
+    expect(languages.problem(config)).toBeNull();
+    expect(languages.problem({ ...config, languages: [] })).toBe('settings.languagesRequired');
+  });
+});
+
+describe('the landing', () => {
+  it('has two headings and a card a group, in order, each a link to its address, in both languages', () => {
+    const { unmount } = page({ group: null });
+
+    expect(screen.getByRole('heading', { level: 2, name: words.title })).toBeTruthy();
+    expect(screen.getByText(words.intro)).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 3, name: words.groupsCompany })).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 3, name: words.groupsOperations })).toBeTruthy();
+    expect(cards().map((card) => card.getAttribute('href'))).toEqual(
+      GROUPS.map((group) => settingsAddress(group.id)),
     );
-    expect(rows().map((row) => row.textContent)).toEqual([
-      `${words.group.branding.name}Minh Phát · #2f7d6d`,
-      `${words.group.languages.name}Tiếng Việt, English; default Tiếng Việt`,
+    expect(cards().map((card) => card.textContent)).toEqual([
+      `${words.group.branding.name}${words.group.branding.purpose}Minh Phát · #2f7d6d`,
+      `${words.group.languages.name}${words.group.languages.purpose}Tiếng Việt, English; default Tiếng Việt`,
       ...(['staff', 'orders', 'deliveries', 'customers', 'products'] as const).map(
-        (id) => `${words.group[id].name}${words.coming}`,
+        (id) => `${words.group[id].name}${words.comingLine}${words.coming}`,
       ),
     ]);
     unmount();
 
-    page({}, 'vi');
-    expect(rows()[0].textContent).toBe(`${wordsVi.group.branding.name}Minh Phát · #2f7d6d`);
-    expect(list().getByText(wordsVi.groupsOperations)).toBeTruthy();
-  });
-
-  it('names a palette’s colour by the palette, and marks the open group', () => {
-    page({ group: 'languages', config: { ...config, colour: '#3e618c' } });
-
-    expect(list().getAllByRole('link')[0].textContent).toBe(
-      `${words.group.branding.name}Minh Phát · ${words.palettes.steel}`,
+    page({ group: null }, 'vi');
+    expect(cards()[0].textContent).toBe(
+      `${wordsVi.group.branding.name}${wordsVi.group.branding.purpose}Minh Phát · #2f7d6d`,
     );
-    expect(
-      list()
-        .getAllByRole('link')
-        .filter((row) => row.getAttribute('aria-current') === 'true')
-        .map((row) => row.getAttribute('href')),
-    ).toEqual(['/settings/languages']);
+    expect(screen.getByRole('heading', { level: 3, name: wordsVi.groupsOperations })).toBeTruthy();
   });
 
-  it('a bare /settings opens the first group beside the list, with no back link', () => {
-    page({ group: null });
+  it('names a palette’s colour by the palette', () => {
+    page({ group: null, config: { ...config, colour: '#3e618c' } });
 
-    expect(list().getAllByRole('link')[0].getAttribute('aria-current')).toBe('true');
-    expect(screen.getByLabelText(new RegExp(words.name))).toBeTruthy();
-    expect(screen.queryByRole('link', { name: words.groupsBack })).toBeNull();
-  });
-
-  it('a group has a link back to the list, for a phone', () => {
-    page({ group: 'languages' });
-
-    expect(screen.getByRole('link', { name: words.groupsBack }).getAttribute('href')).toBe(
-      '/settings',
+    expect(cards()[0].textContent).toBe(
+      `${words.group.branding.name}${words.group.branding.purpose}Minh Phát · ${words.palettes.steel}`,
     );
   });
 
-  it('a click on a clean group’s row goes there at once', async () => {
+  it('a bare /settings is the landing, not a group: no form and no back link', () => {
     page({ group: null });
 
-    await userEvent.click(list().getByRole('link', { name: new RegExp(words.group.staff.name) }));
+    expect(screen.queryByLabelText(new RegExp(words.name))).toBeNull();
+    expect(screen.queryByRole('link', { name: words.title })).toBeNull();
+  });
+
+  it('marks a ready card whose group holds an unsaved change, and no other', () => {
+    page({ group: null, typed: { ...config, name: 'Typed name' } });
+
+    expect(cards().map((card) => card.textContent?.includes(words.unsaved))).toEqual([
+      true,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+    ]);
+  });
+
+  it('a click on a card goes to the group at once, a coming one too', async () => {
+    page({ group: null });
+
+    await userEvent.click(screen.getByRole('link', { name: new RegExp(words.group.staff.name) }));
 
     expect(where()).toBe('/settings/staff');
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 });
 
-describe('a group’s header and its placeholder', () => {
-  it('a group still to come says so, with a dashed card for each planned section and no form', () => {
-    page({ group: 'orders' });
+describe('a group’s page', () => {
+  it('has a link back to the landing, by the word Settings, and its name as the title with its line', () => {
+    page({ group: 'languages' });
 
-    expect(screen.getByRole('heading', { level: 3, name: words.group.orders.name })).toBeTruthy();
-    expect(screen.getByText(words.group.orders.line)).toBeTruthy();
-    expect(screen.getByText(words.comingTitle)).toBeTruthy();
-    expect(screen.getByText(words.comingText)).toBeTruthy();
-    const cards = [...document.querySelectorAll('section')].map((card) => card.textContent);
-    expect(cards).toHaveLength(PLANNED.orders.length);
-    PLANNED.orders.forEach((card, at) =>
-      expect(cards[at]).toContain(words.group.orders[card].title),
-    );
-    expect(screen.queryByRole('button', { name: words.save })).toBeNull();
-    expect(screen.queryByRole('link', { name: DICTIONARIES.en.nav.staffSetup })).toBeNull();
+    expect(screen.getByRole('link', { name: words.title }).getAttribute('href')).toBe('/settings');
+    expect(
+      screen.getByRole('heading', { level: 2, name: words.group.languages.name }),
+    ).toBeTruthy();
+    expect(screen.getByText(words.group.languages.line)).toBeTruthy();
   });
 
-  it('Staff points to the page that holds its settings today, in both languages', () => {
+  it('a group still to come says so with its name, an empty state and a way back, in both languages', () => {
     const { unmount } = page({ group: 'staff' });
-    expect(screen.getByText(words.staffNow)).toBeTruthy();
+
+    expect(screen.getByRole('heading', { level: 2, name: words.group.staff.name })).toBeTruthy();
     expect(
-      screen.getByRole('link', { name: DICTIONARIES.en.nav.staffSetup }).getAttribute('href'),
-    ).toBe('/staff-setup');
+      statuses()
+        .map((status) => status.textContent)
+        .join(),
+    ).toContain(words.comingTitle);
+    expect(
+      screen.getByText(words.comingText.replace('{{group}}', words.group.staff.name.toLowerCase())),
+    ).toBeTruthy();
+    expect(screen.getByRole('link', { name: words.comingBack }).getAttribute('href')).toBe(
+      '/settings',
+    );
+    expect(screen.queryByTestId('save-bar')).toBeNull();
     unmount();
 
     page({ group: 'staff' }, 'vi');
-    expect(screen.getByText(wordsVi.group.staff.roles.title)).toBeTruthy();
+    expect(
+      screen.getByText(
+        wordsVi.comingText.replace('{{group}}', wordsVi.group.staff.name.toLocaleLowerCase()),
+      ),
+    ).toBeTruthy();
   });
 
-  it('every planned section has its words in both dictionaries', () => {
-    for (const [id, cards] of Object.entries(PLANNED))
-      for (const card of cards)
-        for (const dictionary of [words, wordsVi]) {
-          const group = dictionary.group[id as keyof typeof PLANNED] as unknown as Record<
-            string,
-            { title: string; line: string }
-          >;
-          expect(group[card].title).not.toBe('');
-          expect(group[card].line).not.toBe('');
-        }
+  it('the “Saved” mark sits by the title of the group that was saved', () => {
+    page({ group: 'languages', outcome: 'saved' });
+
+    expect(statuses().map((status) => status.textContent)).toEqual([words.savedMark]);
   });
 });
 
@@ -173,19 +235,16 @@ describe('the save bar', () => {
     await typeName('x');
     expect(
       within(screen.getByTestId('save-bar')).getByText(
-        words.dirty.replace('{{group}}', words.group.branding.name),
+        words.dirty
+          .replace('{{count}}', '1')
+          .replace('{{group}}', words.group.branding.name)
+          .replace('{{fields}}', words.name),
       ),
-    ).toBeTruthy();
-    expect(
-      list().getByRole('img', {
-        name: words.dirty.replace('{{group}}', words.group.branding.name),
-      }),
     ).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: words.undo }));
 
     expect(screen.queryByTestId('save-bar')).toBeNull();
     expect(screen.getByLabelText<HTMLInputElement>(new RegExp(words.name)).value).toBe('Minh Phát');
-    expect(list().queryByRole('img')).toBeNull();
   });
 
   it('starts from what the mock drew typed in, over the stored settings, with the bar shown', () => {
@@ -195,20 +254,17 @@ describe('the save bar', () => {
       'Typed name',
     );
     expect(screen.getByTestId('save-bar')).toBeTruthy();
-    expect(list().getAllByRole('link')[0].textContent).toContain('Minh Phát');
   });
 
-  it('says why a group cannot be saved yet: a name, a language, or a colour with no word', async () => {
-    const { unmount } = page();
+  it('says why a group cannot be saved yet: a name, or a colour that is not #rrggbb', async () => {
+    page();
     await userEvent.clear(screen.getByLabelText(new RegExp(words.name)));
     expect(within(screen.getByTestId('save-bar')).getByText(words.nameRequired)).toBeTruthy();
     expect(screen.getByRole('button', { name: words.save }).hasAttribute('disabled')).toBe(true);
-    unmount();
 
-    page({ group: 'languages' });
-    await userEvent.click(screen.getByRole('checkbox', { name: 'Tiếng Việt' }));
-    await userEvent.click(screen.getByRole('checkbox', { name: 'English' }));
-    expect(within(screen.getByTestId('save-bar')).getByText(words.languagesRequired)).toBeTruthy();
+    await userEvent.type(screen.getByLabelText(new RegExp(words.name)), 'Name');
+    await userEvent.clear(screen.getByLabelText(words.colour));
+    expect(within(screen.getByTestId('save-bar')).getByText(words.colourRequired)).toBeTruthy();
   });
 
   it('Save sends the stored settings with only this group’s change, though another group was edited', async () => {
@@ -222,93 +278,13 @@ describe('the save bar', () => {
 
     expect(onSave).toHaveBeenCalledExactlyOnceWith({ ...config, defaultLanguage: 'en' });
   });
-});
 
-describe('leaving a group with unsaved changes', () => {
-  const dialog = () => within(screen.getByRole('dialog'));
-  const toLanguages = () =>
-    userEvent.click(list().getByRole('link', { name: new RegExp(words.group.languages.name) }));
-
-  it('asks, and Stay keeps the page and what was typed', async () => {
-    page();
+  it('a failed save keeps the bar and says so', async () => {
+    const p = props({ outcome: 'failed' });
+    draw(<Settings {...p} />);
     await typeName('x');
 
-    await toLanguages();
-    expect(dialog().getByText(words.leaveTitle)).toBeTruthy();
-    expect(
-      dialog().getByText(words.leaveText.replace('{{group}}', words.group.branding.name)),
-    ).toBeTruthy();
-    await userEvent.click(dialog().getByRole('button', { name: words.leaveStay }));
-
-    expect(screen.queryByRole('dialog')).toBeNull();
-    expect(where()).toBe('/settings');
-    expect(screen.getByLabelText<HTMLInputElement>(new RegExp(words.name)).value).toBe(
-      'Minh Phátx',
-    );
-  });
-
-  it('Discard goes on to the group and forgets the change', async () => {
-    page();
-    await typeName('x');
-
-    await toLanguages();
-    await userEvent.click(dialog().getByRole('button', { name: words.leaveDiscard }));
-
-    expect(where()).toBe('/settings/languages');
-    expect(screen.queryByRole('dialog')).toBeNull();
-    expect(screen.queryByTestId('save-bar')).toBeNull();
-  });
-
-  it('Save, then switch sends the group’s change and goes on once it is saved', async () => {
-    const onSave = vi.fn<Props['onSave']>();
-    page({ onSave });
-    await typeName('x');
-
-    await toLanguages();
-    await userEvent.click(dialog().getByRole('button', { name: words.leaveSave }));
-
-    expect(onSave).toHaveBeenCalledExactlyOnceWith(
-      { ...config, name: 'Minh Phátx' },
-      expect.any(Function),
-    );
-    expect(where()).toBe('/settings');
-    onSave.mock.calls[0][1]?.();
-    expect(await screen.findByText('/settings/languages')).toBeTruthy();
-  });
-
-  it('a group that cannot be saved offers only Discard and Stay', async () => {
-    page();
-    await userEvent.clear(screen.getByLabelText(new RegExp(words.name)));
-
-    await toLanguages();
-
-    expect(dialog().getByRole('button', { name: words.leaveSave }).hasAttribute('disabled')).toBe(
-      true,
-    );
-  });
-
-  it('the row of the group already open asks nothing', async () => {
-    page();
-    await typeName('x');
-
-    await userEvent.click(
-      list().getByRole('link', { name: new RegExp(words.group.branding.name) }),
-    );
-
-    expect(screen.queryByRole('dialog')).toBeNull();
-  });
-
-  it('the back link of a phone asks too, and a clean one goes at once', async () => {
-    const { unmount } = page({ group: 'languages' });
-    await userEvent.click(screen.getByRole('link', { name: words.groupsBack }));
-    expect(where()).toBe('/settings');
-    unmount();
-
-    page({ group: 'languages' });
-    await userEvent.click(screen.getByRole('checkbox', { name: 'English' }));
-    await userEvent.click(screen.getByRole('link', { name: words.groupsBack }));
-    expect(dialog().getByText(words.leaveTitle)).toBeTruthy();
-    await userEvent.click(dialog().getByRole('button', { name: words.leaveDiscard }));
-    expect(where()).toBe('/settings');
+    expect(screen.getByRole('alert').textContent).toBe(words.saveFailed);
+    expect(screen.getByTestId('save-bar')).toBeTruthy();
   });
 });

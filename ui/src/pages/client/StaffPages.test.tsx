@@ -313,7 +313,7 @@ describe('a 403 or a 401 on a page', () => {
   });
 
   it('A 403 on the settings save reads `me` again, and a person who may no longer change them is shown the page that says so', async () => {
-    const { api } = openApp('/settings', {
+    const { api } = openApp('/settings/branding', {
       as: 'EMP-0003',
       override: (spied, original) => {
         spied.saveConfig.mockRejectedValue(new ApiError(403));

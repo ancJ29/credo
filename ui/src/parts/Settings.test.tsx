@@ -94,9 +94,7 @@ describe('Settings', () => {
 
   it('a saved settings page says so, and a fresh one says nothing', () => {
     const { rerender } = draw(<Settings {...props({ outcome: 'saved' })} />);
-    expect(screen.getByRole('status').textContent).toBe(
-      words.savedGroup.replace('{{group}}', words.group.branding.name),
-    );
+    expect(screen.getByRole('status').textContent).toBe(words.savedMark);
 
     rerender(<Settings {...props()} />);
     expect(screen.queryByRole('status')).toBeNull();
@@ -113,25 +111,27 @@ describe('Settings', () => {
     expect(onSave).toHaveBeenCalledExactlyOnceWith({ ...config, name: 'New name' });
   });
 
-  /** Two groups each hold a change: the name in Branding, the first language off in Languages. */
+  /** Two groups each hold a change: the name in Branding, English off in Languages; Branding is open at the end. */
   const twoChanges = async () => {
     const onSave = vi.fn();
     const drawn = draw(<Settings {...props({ onSave })} />);
     await userEvent.clear(screen.getByLabelText(labelled(words.name)));
     await userEvent.type(screen.getByLabelText(labelled(words.name)), 'New name');
     drawn.rerender(<Settings {...props({ onSave, group: 'languages' })} />);
-    await userEvent.click(screen.getByRole('checkbox', { name: LANGUAGE_NAMES.vi }));
+    await userEvent.click(screen.getByRole('checkbox', { name: LANGUAGE_NAMES.en }));
     drawn.rerender(<Settings {...props({ onSave })} />);
     return { onSave, drawn };
   };
-  const dotOf = (group: 'branding' | 'languages') =>
-    screen.queryByRole('img', {
-      name: words.dirty.replace('{{group}}', words.group[group].name),
-    });
+  /** Whether a group's card on the landing carries the unsaved mark. */
+  const marked = (drawn: ReturnType<typeof draw>, group: 'branding' | 'languages', config = {}) => {
+    drawn.rerender(<Settings {...props({ group: null, ...config })} />);
+    const card = screen.getByRole('link', { name: new RegExp(words.group[group].name) });
+    return card.textContent?.includes(words.unsaved);
+  };
   const languageBox = () =>
-    screen.getByRole<HTMLInputElement>('checkbox', { name: LANGUAGE_NAMES.vi });
+    screen.getByRole<HTMLInputElement>('checkbox', { name: LANGUAGE_NAMES.en });
 
-  it('a save sends only the open group’s change and the other group’s change stays, in its form and its dot', async () => {
+  it('a save sends only the open group’s change and the other group’s change stays, in its form and its card', async () => {
     const { onSave, drawn } = await twoChanges();
 
     await userEvent.click(save());
@@ -141,8 +141,8 @@ describe('Settings', () => {
     const stored = { ...config, name: 'New name' };
     drawn.rerender(<Settings {...props({ onSave, config: stored, group: 'languages' })} />);
     expect(languageBox().checked).toBe(false);
-    expect(dotOf('languages')).toBeTruthy();
-    expect(dotOf('branding')).toBeNull();
+    expect(marked(drawn, 'languages', { config: stored })).toBe(true);
+    expect(marked(drawn, 'branding', { config: stored })).toBe(false);
   });
 
   it('Undo takes back only the open group’s change', async () => {
@@ -150,23 +150,55 @@ describe('Settings', () => {
 
     await userEvent.click(screen.getByRole('button', { name: words.undo }));
     expect(screen.getByLabelText<HTMLInputElement>(labelled(words.name)).value).toBe(config.name);
-    expect(dotOf('branding')).toBeNull();
-    expect(dotOf('languages')).toBeTruthy();
+    expect(marked(drawn, 'branding')).toBe(false);
+    expect(marked(drawn, 'languages')).toBe(true);
 
     drawn.rerender(<Settings {...props({ group: 'languages' })} />);
     expect(languageBox().checked).toBe(false);
   });
 
-  it('Discard on the leave question takes back only the open group’s change', async () => {
-    await twoChanges();
+  it('the bar names how many fields changed, in which group, and which', async () => {
+    draw(<Settings {...props()} />);
 
-    await userEvent.click(
-      screen.getByRole('link', { name: new RegExp(words.group.languages.name) }),
-    );
-    await userEvent.click(screen.getByRole('button', { name: words.leaveDiscard }));
+    await userEvent.type(screen.getByLabelText(labelled(words.name)), 'x');
+    const bar = screen.getByTestId('save-bar');
+    expect(
+      within(bar).getByText(
+        words.dirty
+          .replace('{{count}}', '1')
+          .replace('{{group}}', words.group.branding.name)
+          .replace('{{fields}}', words.name),
+      ),
+    ).toBeTruthy();
+    expect(within(bar).getByRole('button', { name: words.undo })).toBeTruthy();
 
-    expect(dotOf('branding')).toBeNull();
-    expect(dotOf('languages')).toBeTruthy();
+    await userEvent.type(screen.getByLabelText(words.description), 'y');
+    expect(
+      within(bar).getByText(
+        words.dirtyMany
+          .replace('{{count}}', '2')
+          .replace('{{group}}', words.group.branding.name)
+          .replace('{{fields}}', `${words.name}, ${words.description}`),
+      ),
+    ).toBeTruthy();
+    expect(within(bar).queryByRole('button', { name: words.saveShort })).toBeNull();
+  });
+
+  it('on a phone the one main button reads "Save"', async () => {
+    const original = window.matchMedia.bind(window);
+    const phone = vi
+      .spyOn(window, 'matchMedia')
+      .mockImplementation((query: string) => ({ ...original(query), matches: true }));
+    try {
+      draw(<Settings {...props()} />);
+      await userEvent.type(screen.getByLabelText(labelled(words.name)), 'x');
+
+      const bar = within(screen.getByTestId('save-bar'));
+      expect(bar.getAllByRole('button', { name: words.saveShort })).toHaveLength(1);
+      expect(bar.queryByRole('button', { name: words.save })).toBeNull();
+    } finally {
+      phone.mockRestore();
+    }
   });
 
   it('refuses a save without a name, or with a colour that is not #rrggbb', async () => {
@@ -183,18 +215,35 @@ describe('Settings', () => {
     expect(save().hasAttribute('disabled')).toBe(true);
   });
 
-  it('moves the default to a language still offered, and refuses none', async () => {
+  it('the default language cannot be turned off, and the default lists only the languages in use', async () => {
     const onSave = vi.fn();
     draw(<Settings {...props({ onSave, group: 'languages' })} />);
 
-    await userEvent.click(screen.getByRole('checkbox', { name: LANGUAGE_NAMES.vi }));
-    expect(screen.getByLabelText<HTMLSelectElement>(words.defaultLanguage).value).toBe('en');
-    await userEvent.click(save());
-    expect(onSave).toHaveBeenCalledWith({ ...config, languages: ['en'], defaultLanguage: 'en' });
+    const vi_ = screen.getByRole<HTMLInputElement>('checkbox', { name: LANGUAGE_NAMES.vi });
+    expect(vi_.disabled).toBe(true);
+    expect(screen.getByText(words.languageDefaultLine)).toBeTruthy();
+    expect(screen.getByText(words.languageLine)).toBeTruthy();
 
     await userEvent.click(screen.getByRole('checkbox', { name: LANGUAGE_NAMES.en }));
-    expect(save().hasAttribute('disabled')).toBe(true);
-    expect(screen.getByText(words.languagesRequired)).toBeTruthy();
+    const options = screen
+      .getByLabelText<HTMLSelectElement>(words.defaultLanguage)
+      .querySelectorAll('option');
+    expect([...options].map((option) => option.value)).toEqual(['vi']);
+    await userEvent.click(save());
+    expect(onSave).toHaveBeenCalledWith({ ...config, languages: ['vi'] });
+  });
+
+  it('a new default frees the old one to be turned off, and holds itself', async () => {
+    draw(<Settings {...props({ group: 'languages' })} />);
+
+    await userEvent.selectOptions(screen.getByLabelText(words.defaultLanguage), 'en');
+
+    expect(
+      screen.getByRole<HTMLInputElement>('checkbox', { name: LANGUAGE_NAMES.en }).disabled,
+    ).toBe(true);
+    expect(
+      screen.getByRole<HTMLInputElement>('checkbox', { name: LANGUAGE_NAMES.vi }).disabled,
+    ).toBe(false);
   });
 
   it('picks the default among the languages offered', async () => {
@@ -504,7 +553,7 @@ describe('Settings in three blocks beside a preview', () => {
     const { unmount } = draw(<Settings {...props()} />);
     const titles = () =>
       screen.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent);
-    expect(titles().slice(1, 4)).toEqual(order(words));
+    expect(titles().slice(0, 3)).toEqual(order(words));
     expect(screen.queryByRole('button', { name: words.save })).toBeNull();
     await userEvent.type(screen.getByLabelText(labelled(words.name)), 'x');
     expect(screen.getAllByRole('button', { name: words.save })).toHaveLength(1);
@@ -513,23 +562,22 @@ describe('Settings in three blocks beside a preview', () => {
     expect(block(words.identity)?.contains(screen.getByLabelText(labelled(words.name)))).toBe(true);
     expect(block(words.frame)?.contains(screen.getByLabelText(words.colour))).toBe(true);
     expect(block(words.frame)?.querySelectorAll('[role="switch"]')).toHaveLength(3);
-    expect(screen.queryByRole('heading', { name: words.languagesSection })).toBeNull();
+    expect(screen.queryByRole('heading', { name: words.languages })).toBeNull();
     unmount();
 
     draw(<Settings {...props()} />, 'vi');
-    expect(titles().slice(1, 4)).toEqual(order(wordsVi));
+    expect(titles().slice(0, 3)).toEqual(order(wordsVi));
   });
 
   it('1: Languages holds the languages block alone, with the checkboxes and the default', () => {
     draw(<Settings {...props({ group: 'languages' })} />);
 
-    // the group's own heading and the block's share a word: the block is the one in a section
-    const block = screen
-      .getAllByRole('heading', { level: 3, name: words.languagesSection })
-      .map((heading) => heading.closest('section'))
-      .find(Boolean);
-    expect(block?.querySelectorAll('input[type="checkbox"]')).toHaveLength(2);
-    expect(block?.contains(screen.getByLabelText(words.defaultLanguage))).toBe(true);
+    const block = (name: string) =>
+      screen.getByRole('heading', { level: 3, name }).closest('section');
+    expect(block(words.languages)?.querySelectorAll('input[type="checkbox"]')).toHaveLength(2);
+    expect(
+      block(words.defaultLanguage)?.contains(screen.getByLabelText(words.defaultLanguage)),
+    ).toBe(true);
     expect(screen.queryByLabelText(labelled(words.name))).toBeNull();
   });
 
@@ -581,7 +629,6 @@ describe('Settings in three blocks beside a preview', () => {
     draw(<Settings {...props()} />);
 
     expect(screen.getAllByRole('heading').map((heading) => heading.textContent)).toEqual([
-      words.title,
       words.group.branding.name,
       words.identity,
       words.pictures,
