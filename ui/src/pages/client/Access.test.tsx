@@ -78,7 +78,7 @@ describe('Settings by permission', () => {
       menu()
         .getAllByRole('link')
         .map((link) => link.textContent),
-    ).toEqual([words.nav.settings, words.nav.staff]);
+    ).toEqual([words.nav.staff, words.nav.settings]);
     await userEvent.click(menu().getByRole('link', { name: words.nav.settings }));
     await userEvent.click(
       await screen.findByRole('link', { name: starting(words.settings.group.branding.name) }),

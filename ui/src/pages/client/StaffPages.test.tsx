@@ -205,11 +205,11 @@ describe('the staff list', () => {
     ).toEqual([
       words.nav.orders,
       words.nav.deliveries,
-      words.nav.settings,
       words.nav.staff,
       words.nav.staffSetup,
       words.nav.customers,
       words.nav.products,
+      words.nav.settings,
     ]);
     root.unmount();
 
