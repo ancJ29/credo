@@ -40,6 +40,8 @@ If you only want to do a task and see what happens, [the operator guide](../docs
 | a copy of the app on this Mac that stays up between commands | [the quick start](../docs/quick-start.md), which holds the five commands, what each prints and which two print a password | the build, then seconds |
 | a partner's returned words read in and landed on `pre-merge`, one paste | `ops/words-in.sh <returned file> p1` ([the section](#a-partners-returned-words), which also holds making the file to send) | about 2 minutes, plus the question |
 | a package's gate (typecheck, eslint, prettier, tests, knip), or the whole repository's | `pnpm --filter @credo/<pkg> check`, or `pnpm check` for all six; each runs `ops/gate.sh`, which waits for the load and the gate lock and writes `logs/<stamp>-gate-<pkg>.log` ending `== exit <code>` (each Go service's own gate is `make check` in `services/<name>/`) | about 30 seconds a package, about 6 minutes for all |
+| any long command run for the machine, with a log, a beat every 30 seconds and one exit line | `bash /abs/ops/logged.sh --name <stem> --expect <minutes> [--quiet <minutes>] [--dir <worktree>] -- <command…>` ([the logged runner](#the-logged-runner)) | the command's own, plus nothing |
+| a log read from another place, only the lines that change the next action | `ops/watch-log.sh <log> [--silence <seconds>]` ([the logged runner](#the-logged-runner)) | until the log's `== exit` line |
 | to check an environment | `ops/check.sh <env> [--reads-only]` ([on production](#on-production)) | about 3 minutes |
 | to read ridge's c-storage from this Mac, with Bruno or curl | `ops/tunnel.sh ridge` ([the tunnel](#the-tunnel)) | until Ctrl-C, an hour at most |
 | the records back from the copy, to a new file, or onto the live one | `ops/restore.sh <env> [--at <time>] [--onto-live | --onto-blank] [--box <name>]` ([restoring the records](#restoring-the-records)) | about a minute |
@@ -712,6 +714,12 @@ the other four still show. It does not cover c-storage: that gate is `make check
 - **A forced red, to see the gate catch it:** break one line in one position, run `pnpm --filter @credo/shared
   check`, put it back. A new export in a file `shared/src/index.ts` re-exports is not a knip red (it is the
   package's public entry); one in a file only the app uses is.
+
+## The logged runner
+
+`ops/logged.sh --name <stem> --expect <minutes> [--quiet <minutes>] [--dir <folder>] -- <command> [<args>…]` runs one command, as given (no `eval`; several steps are `bash -c '…'`), in `--dir` (default the current folder), and the command can no longer go silent. Output goes to the terminal and to `logs/<stamp>-<stem>-logged.log` in the credo root, through `lib.sh`'s `log_start` and `on_exit`, so the log ends on `== exit <n> after <time>`, also after Ctrl-C (130). It prints the expected end as a clock time and the log's path, then every 30 seconds `== still running, 4m30s in, last output 12s ago` (the command's own lines only count, never the beat's); `== quiet for 3m: may be stuck` once the command has printed nothing for the quiet limit (default 3 minutes; it re-arms after the next line); `== past its expected 15 minutes` once. The beat is a background loop that the exit ends along with the command and everything it started, and that ends by itself if the runner's process is gone. A secret never passes through it: it takes none and masks none, so a command that needs one keeps its own prompt and pipe. A bad call (no name, no expect, no command, `--dir` not a folder) says `== refused: <why>` and exits 2 before anything runs. `ops/logged-test.sh` holds its cases, `ops/test.sh` runs them as one section; `LOGGED_TICK`, `LOGGED_QUIET_S` and `LOGGED_EXPECT_S` shorten the beat and the limits to seconds for the tests only.
+
+`ops/watch-log.sh <log> [--silence <seconds>]` reads such a log and writes nothing, for a session's Monitor. It waits for the log to exist, prints the start line and the expected-end line, then only the `RED` lines, the `FAIL` step lines, `== quiet`, `== past` and `== exit`; when no line has come for the silence (default 90 seconds, three beats) it prints `== watcher: no line for 90s, the runner may be dead`, and when it sees that twice with no line between it exits 3. It exits 0 after the `== exit` line.
 
 ## The check
 

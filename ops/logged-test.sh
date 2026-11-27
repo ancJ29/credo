@@ -1,0 +1,129 @@
+#!/usr/bin/env bash
+# ops/logged-test.sh: ops/logged.sh and ops/watch-log.sh, each run whole on stand-in commands with the beat
+# shortened to one second (LOGGED_TICK) and the limits given in seconds. ops/test.sh runs it as one section; it
+# also runs alone. Every process it starts ends inside it: the stand-in commands are short, and the one that is cut
+# off (Ctrl-C's case) is checked gone at the end.
+# Expected length: about 30 seconds.
+set -euo pipefail
+OPS_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+fail=0
+check() { # name wanted got
+  if [ "$2" = "$3" ]; then echo "  ok   $1"; else echo "  FAIL $1: wanted '$2', got '$3'"; fail=1; fi
+}
+T=$(mktemp -d "${TMPDIR:-/tmp}/credo-logged-test.XXXXXX")
+trap 'rm -rf "$T"' EXIT
+mkdir -p "$T/tmp"
+export TMPDIR=$T/tmp LOGGED_TICK=1
+
+# run_logged <name> <args...>: the runner, its log folder the test's own; RC, OUT (the terminal) and LOGF (its log)
+run_logged() {
+  local name=$1
+  shift
+  RC=0
+  OUT=$(OPS_LOG_DIR=$T/logs bash "$OPS_DIR/logged.sh" --name "$name" "$@" 2>&1) || RC=$?
+  LOGF=$(find "$T/logs" -name "*-$name-logged.log" 2>/dev/null | head -n 1)
+}
+count() { grep -c -- "$1" <<<"$2" || true; }
+
+echo "== ops/logged.sh refuses before anything runs"
+refused() { # name wanted-text <args...>
+  local name=$1 text=$2
+  shift 2
+  RC=0
+  OUT=$(OPS_LOG_DIR=$T/logs bash "$OPS_DIR/logged.sh" "$@" 2>&1) || RC=$?
+  check "$name" "2 1 none" "$RC $(count "^== refused: $text" "$OUT") $([ -e "$T/ran" ] && echo ran || echo none)"
+}
+refused "no name" "--name is required" --expect 1 -- touch "$T/ran"
+refused "no expect" "--expect <minutes> is required" --name x -- touch "$T/ran"
+refused "expect not minutes" "--expect takes whole minutes" --name x --expect soon -- touch "$T/ran"
+refused "no command" "no command after --" --name x --expect 1
+refused "a folder that is missing" "--dir $T/nope is not a folder" --name x --expect 1 --dir "$T/nope" -- touch "$T/ran"
+refused "an unknown parameter" "unknown parameter: --fast" --name x --expect 1 --fast -- touch "$T/ran"
+check "  and no log was made" 0 "$(find "$T/logs" -type f 2>/dev/null | wc -l | tr -d ' ')"
+
+echo "== a command that prints, goes quiet past the limit and the expected time, then exits 3"
+export LOGGED_QUIET_S=2 LOGGED_EXPECT_S=3
+run_logged over --expect 1 --dir "$T" -- bash -c 'echo hello; sleep 5; echo bye; pwd; exit 3'
+check "the exit is the command's" 3 "$RC"
+check "  the terminal and the log agree" "$OUT" "$(cat "$LOGF")"
+check "  the start line, then the expected end" "== over logged started|== expect: 1 minute, to end about" \
+  "$(sed -n 1p "$LOGF" | sed 's/ [0-9-]* [0-9:]* .*//')|$(sed -n 2p "$LOGF" | cut -c1-33)"
+check "  the log's path is the one named" 1 "$(count "the log is $LOGF\$" "$OUT")"
+check "  the command's own lines are there, run in --dir" "1 1 1" \
+  "$(count '^hello$' "$OUT") $(count '^bye$' "$OUT") $(count "^$(cd "$T" && pwd)\$" "$OUT")"
+check "  a beat each second, at least three" 1 "$([ "$(count '^== still running, ' "$OUT")" -ge 3 ] && echo 1 || echo 0)"
+check "  a beat counts from the command's last line, not its own: it only ever grows" 1 \
+  "$(count '^== still running, 0m0[0-9]s in, last output [3-5]s ago$' "$OUT" | sed 's/^[1-9].*/1/')"
+check "  the quiet line, once" 1 "$(count '^== quiet for 2s: may be stuck$' "$OUT")"
+check "  the overrun line, once" 1 "$(count '^== past its expected 1 minute$' "$OUT")"
+check "  the log ends on the exit line with the time" "1" "$(tail -n 1 "$LOGF" | grep -c '^== exit 3 after 0m0[0-9]s$' || true)"
+check "  the scratch folder is gone" 0 "$(find "$T/tmp" -mindepth 1 | wc -l | tr -d ' ')"
+
+echo "== a command that prints nothing yet, and a clean exit"
+LOGGED_EXPECT_S=60 run_logged quiet0 --expect 1 -- bash -c 'sleep 3'
+check "no output yet is said, the quiet line comes, the exit is 0" "0 1 1" \
+  "$RC $(count '^== still running, .* in, no output yet$' "$OUT" | sed 's/^[1-9].*/1/') $(count '^== quiet for 2s' "$OUT")"
+check "  nothing past its expected time at 3 seconds" 0 "$(count '^== past' "$OUT")"
+
+echo "== a command that does not exist"
+run_logged nocmd --expect 1 -- ops-logged-no-such-command
+check "exit 127, the log ends on it" "127 1" "$RC $(tail -n 1 "$LOGF" | grep -c '^== exit 127 after' || true)"
+
+echo "== Ctrl-C: the command and the beat end with the runner, and the log ends on 130"
+# the stand-in sends INT to its parent, the runner (a background job of a script ignores INT sent from outside)
+# shellcheck disable=SC2016 # the stand-in's own shell expands them
+run_logged intr --expect 1 -- bash -c 'echo up; sleep 20 & echo $! >"$0"; kill -s INT $PPID; wait' "$T/sleep.pid"
+check "the exit is 130, the log ends on it" "130 1" "$RC $(tail -n 1 "$LOGF" | grep -c '^== exit 130 after' || true)"
+check "  the stand-in wrote its sleep's pid" 1 "$([ -s "$T/sleep.pid" ] && echo 1 || echo 0)"
+check "  the stand-in's sleep ends with the runner: its group is gone" 1 "$(sleep 0.3; if kill -0 "$(cat "$T/sleep.pid" 2>/dev/null || echo 999999)" 2>/dev/null; then echo 0; else echo 1; fi)"
+check "  the scratch folder is gone" 0 "$(find "$T/tmp" -mindepth 1 | wc -l | tr -d ' ')"
+
+echo "== ops/watch-log.sh on the finished log: only the lines that change the next action, then its own exit"
+unset LOGGED_QUIET_S LOGGED_EXPECT_S
+export WATCH_POLL=1
+run_logged over2 --expect 1 -- bash -c 'echo hello; echo "RED  one thing"; echo "  FAIL a check: wanted 1, got 2"; echo "  ok   fine"; exit 1'
+RC=0
+WOUT=$(bash "$OPS_DIR/watch-log.sh" "$LOGF" --silence 5 2>&1) || RC=$?
+check "it exits 0 after the exit line" 0 "$RC"
+check "  it passes the start, the expect, the RED, the FAIL and the exit lines" "5" "$(grep -c -E '^(== over2 logged started|== expect|RED  one thing|  FAIL a check|== exit 1 after)' <<<"$WOUT")"
+check "  and nothing else" 5 "$(wc -l <<<"$WOUT" | tr -d ' ')"
+RC=0
+WOUT=$(bash "$OPS_DIR/watch-log.sh" "$T/logs/$(basename "$(find "$T/logs" -name '*-over-logged.log')")" --silence 5 2>&1) || RC=$?
+check "  a log with the quiet and the overrun lines passes both" "1 1" "$(count '^== quiet' "$WOUT") $(count '^== past' "$WOUT")"
+check "  and never a beat" 0 "$(count '^== still running' "$WOUT")"
+
+echo "== ops/watch-log.sh: the silence line, then its own exit when the runner is seen dead twice"
+printf '== x logged started now\n== expect: 1 minute, to end about 12:00; the log is here\nworking\n' >"$T/dead.log"
+RC=0
+WOUT=$(bash "$OPS_DIR/watch-log.sh" "$T/dead.log" --silence 2 2>&1) || RC=$?
+check "exit 3, the silence line twice" "3 2" "$RC $(count '^== watcher: no line for 2s, the runner may be dead$' "$WOUT")"
+check "  a line in between resets it: written once, seen dead once, then the exit line ends it" "0 1" "$(
+  rm -f "$T/late.log"
+  printf '== y logged started now\n' >"$T/late.log"
+  ( sleep 3; echo '== exit 0 after 0m03s' >>"$T/late.log" ) &
+  RC=0
+  WOUT=$(bash "$OPS_DIR/watch-log.sh" "$T/late.log" --silence 2 2>&1) || RC=$?
+  wait
+  echo "$RC $(count '^== watcher: no line' "$WOUT")"
+)"
+
+echo "== ops/watch-log.sh waits for a log that does not exist yet"
+(
+  sleep 2
+  printf '== z logged started now\n== exit 0 after 0m00s\n' >"$T/later.log"
+) &
+RC=0
+WOUT=$(bash "$OPS_DIR/watch-log.sh" "$T/later.log" --silence 30 2>&1) || RC=$?
+wait
+check "it prints the start and the exit, and ends 0" "0 2" "$RC $(wc -l <<<"$WOUT" | tr -d ' ')"
+
+echo "== ops/watch-log.sh refuses a bad call"
+RC=0
+bash "$OPS_DIR/watch-log.sh" >/dev/null 2>&1 || RC=$?
+check "no log: exit 2" 2 "$RC"
+RC=0
+bash "$OPS_DIR/watch-log.sh" "$T/x.log" --silence soon >/dev/null 2>&1 || RC=$?
+check "a silence that is not seconds: exit 2" 2 "$RC"
+
+[ "$fail" = 0 ] || { echo "ops/logged-test.sh: FAILURES"; exit 1; }
+echo "ops/logged-test.sh: all checks passed"
