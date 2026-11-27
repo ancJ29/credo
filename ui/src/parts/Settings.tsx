@@ -10,18 +10,9 @@ import {
   type Pictures,
   type TenantConfig,
 } from '@credo/shared';
-import {
-  Checkbox,
-  ColorInput,
-  Group,
-  NativeSelect,
-  Radio,
-  SimpleGrid,
-  Stack,
-  Switch,
-  Text,
-} from '@mantine/core';
-import { type SubmitEvent, useState } from 'react';
+import { Checkbox, ColorInput, NativeSelect, Stack, Switch, Text } from '@mantine/core';
+import { useMediaQuery } from '@mantine/hooks';
+import { type SubmitEvent, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LANGUAGE_NAMES } from '../i18n';
 import { Loaded } from '../frame/Loaded';
@@ -30,7 +21,6 @@ import { BackLink } from '../components/atoms/BackLink';
 import { FormMessage } from '../components/molecules/FormMessage';
 import { PageHeader } from '../components/organisms/PageHeader';
 import { PageState } from '../components/organisms/PageState';
-import { PALETTES, paletteOfColour } from '../design-system/palettes';
 import { TONES, WEIGHTS } from '../design-system/tokens';
 import { makeIcon as makeIconReal, type MadeIcon, smallIcon } from '../icons';
 import {
@@ -44,9 +34,11 @@ import {
   settingsAddress,
   withGroup,
 } from '../settingsGroups';
-import { BrandPreview } from './BrandPreview';
-import { IconPreview } from './IconPreview';
+import { BrandingPreview } from './BrandingPreview';
+import { ChangedField } from './ChangedField';
+import { ColourButtons } from './ColourButtons';
 import { IdentityFields } from './IdentityFields';
+import { markLetter } from './markLetter';
 import { PictureField } from './PictureField';
 import { SettingsLanding } from './SettingsLanding';
 import { SettingsSaveBar } from './SettingsSaveBar';
@@ -116,6 +108,9 @@ function SettingsForm({
   makeIcon = makeIconReal,
 }: Props) {
   const { t } = useTranslation();
+  /** On a phone the pictures are a list and the preview waits behind a row. */
+  const phone = useMediaQuery('(max-width: 47.99em)');
+  const codeId = useId();
   const [draft, setDraft] = useState(typed ?? config);
   const change = (next: Partial<TenantConfig>) => setDraft((was) => ({ ...was, ...next }));
   /** Why the file just chosen for each picture was not taken: it is told to no one. */
@@ -169,6 +164,14 @@ function SettingsForm({
     return { kind: said.kind, text: t(said.word) };
   };
 
+  /** Whether no picture of the four is stored: the note under the tiles says what the app uses then. */
+  const noPicture = [
+    pictures.logo?.address,
+    pictures['logo-on-colour']?.address,
+    storedIcon('tab-icon'),
+    storedIcon('app-icon'),
+  ].every((address) => !address);
+
   const found = GROUPS.find((candidate) => candidate.id === group);
   const dirtyIds = GROUPS.filter((candidate) => isDirty(candidate, config, draft)).map(
     (candidate) => candidate.id,
@@ -205,7 +208,7 @@ function SettingsForm({
               {t('settings.conflict')}
             </FormMessage>
           )}
-          {saved.id === 'branding' ? brandingPage : languagesPage}
+          {saved.id === 'branding' ? brandingPage(changed) : languagesPage}
           {changed.length > 0 && (
             <SettingsSaveBar
               group={t(`settings.group.${saved.id}.name`)}
@@ -220,146 +223,164 @@ function SettingsForm({
     );
   };
 
-  const brandingPage = (
-    <div className={classes.group}>
-      <div className={classes.cards}>
-        <Stack gap="lg" className={classes.sections}>
-          <SettingsSection title={t('settings.identity')}>
-            <IdentityFields
-              name={draft.name}
-              formattedName={draft.formattedName}
-              description={draft.description}
-              onChange={(field, value) => change({ [field]: value })}
-            />
-          </SettingsSection>
-          <SettingsSection title={t('settings.pictures')} line={t('settings.picturesNote')}>
-            <SimpleGrid cols={{ base: 1, '30em': 2 }} type="container" spacing="lg">
-              <PictureField
-                label={t('settings.logo')}
-                picture={pictures.logo?.address}
-                none={t('settings.logoNone')}
-                choose={t('settings.logoChoose')}
-                remove={t('settings.logoRemove')}
-                message={messageOf('logo')}
-                onChoose={choosePicture('logo')}
-                onRemove={() => remove('logo')}
+  /** Branding's page: its three sections and the preview, each field that changed marked. */
+  const brandingPage = (changed: readonly string[]) => {
+    const was = (...fields: string[]) => fields.some((field) => changed.includes(field));
+    const brand = isHexColour(draft.colour) ? draft.colour : config.colour;
+    const letter = markLetter(draft.name);
+    const tile = (
+      kind: PictureKind,
+      words: { label: string; hint: string; none: string; choose: string; remove: string },
+      address: string | undefined,
+    ) => (
+      <PictureField
+        label={words.label}
+        hint={words.hint}
+        picture={address}
+        none={words.none}
+        letter={letter}
+        colour={brand}
+        choose={words.choose}
+        chooseText={t(phone ? 'settings.pictureChooseShort' : 'settings.pictureChoose')}
+        remove={words.remove}
+        message={messageOf(kind)}
+        onChoose={choosePicture(kind)}
+        onRemove={() => remove(kind)}
+      />
+    );
+    return (
+      <div className={classes.group}>
+        <div className={classes.cards}>
+          <Stack gap="lg" className={classes.sections}>
+            <SettingsSection title={t('settings.identity')}>
+              <IdentityFields
+                name={draft.name}
+                formattedName={draft.formattedName}
+                description={draft.description}
+                changed={{
+                  name: was('name'),
+                  formattedName: was('formattedName'),
+                  description: was('description'),
+                }}
+                onChange={(field, value) => change({ [field]: value })}
               />
-              <PictureField
-                label={t('settings.logoOnColour')}
-                hint={t('settings.logoOnColourHint')}
-                picture={pictures['logo-on-colour']?.address}
-                none={t('settings.logoOnColourNone')}
-                choose={t('settings.logoOnColourChoose')}
-                remove={t('settings.logoOnColourRemove')}
-                message={messageOf('logo-on-colour')}
-                onChoose={choosePicture('logo-on-colour')}
-                onRemove={() => remove('logo-on-colour')}
-              />
-              <PictureField
-                label={t('settings.tabIcon')}
-                hint={t('settings.tabIconHint')}
-                picture={storedIcon('tab-icon')}
-                none={t('settings.iconDrawn')}
-                choose={t('settings.tabIconChoose')}
-                remove={t('settings.tabIconRemove')}
-                message={messageOf('tab-icon')}
-                onChoose={choosePicture('tab-icon')}
-                onRemove={() => remove('tab-icon')}
-              />
-              <PictureField
-                label={t('settings.appIcon')}
-                hint={t('settings.appIconHint')}
-                picture={storedIcon('app-icon')}
-                none={t('settings.iconDrawn')}
-                choose={t('settings.appIconChoose')}
-                remove={t('settings.appIconRemove')}
-                message={messageOf('app-icon')}
-                onChoose={choosePicture('app-icon')}
-                onRemove={() => remove('app-icon')}
-              />
-            </SimpleGrid>
-          </SettingsSection>
-          <SettingsSection title={t('settings.frame')}>
-            <Stack gap="lg">
-              <Radio.Group
-                label={t('settings.palette')}
-                value={paletteOfColour(draft.colour)?.name ?? ''}
-                onChange={(name) =>
-                  PALETTES.filter((palette) => palette.name === name).forEach((palette) =>
-                    change({ colour: palette.shades[7] }),
-                  )
-                }
-              >
-                <Group mt="xs" gap="lg" align="flex-start">
-                  {PALETTES.map((palette) => (
-                    <Radio
-                      key={palette.name}
-                      value={palette.name}
-                      label={t(`settings.palettes.${palette.name}`)}
-                      color={palette.shades[7]}
-                      size="lg"
-                      radius="xl"
-                      styles={{
-                        body: { flexDirection: 'column', alignItems: 'center', gap: 4 },
-                        labelWrapper: { alignItems: 'center' },
-                        radio: {
-                          backgroundColor: palette.shades[7],
-                          borderColor: palette.shades[7],
-                        },
-                      }}
-                    />
-                  ))}
-                </Group>
-              </Radio.Group>
-              <Stack gap="md">
-                <ColorInput
-                  label={t('settings.colour')}
-                  format="hex"
-                  withEyeDropper={false}
-                  value={draft.colour}
-                  onChange={(colour) => change({ colour })}
-                />
-                <Switch
-                  label={t('settings.whiteHeader')}
-                  checked={draft.whiteHeader}
-                  onChange={(event) => change({ whiteHeader: event.currentTarget.checked })}
-                />
-                <Switch
-                  label={t('settings.whiteMenu')}
-                  checked={draft.whiteMenu}
-                  onChange={(event) => change({ whiteMenu: event.currentTarget.checked })}
-                />
-                <Switch
-                  label={t('settings.menuIcons')}
-                  checked={draft.menuIcons}
-                  onChange={(event) => change({ menuIcons: event.currentTarget.checked })}
-                />
+            </SettingsSection>
+            <SettingsSection
+              title={t('settings.pictures')}
+              line={t('settings.picturesNote')}
+              beside
+            >
+              <Stack gap="sm">
+                <div className={classes.tiles}>
+                  {tile(
+                    'logo',
+                    {
+                      label: t('settings.logo'),
+                      hint: t('settings.logoHint'),
+                      none: t('settings.logoNone'),
+                      choose: t('settings.logoChoose'),
+                      remove: t('settings.logoRemove'),
+                    },
+                    pictures.logo?.address,
+                  )}
+                  {tile(
+                    'logo-on-colour',
+                    {
+                      label: t('settings.logoOnColour'),
+                      hint: t('settings.logoOnColourHint'),
+                      none: t('settings.logoOnColourNone'),
+                      choose: t('settings.logoOnColourChoose'),
+                      remove: t('settings.logoOnColourRemove'),
+                    },
+                    pictures['logo-on-colour']?.address,
+                  )}
+                  {tile(
+                    'tab-icon',
+                    {
+                      label: t('settings.tabIcon'),
+                      hint: t('settings.tabIconHint'),
+                      none: t('settings.iconDrawn'),
+                      choose: t('settings.tabIconChoose'),
+                      remove: t('settings.tabIconRemove'),
+                    },
+                    storedIcon('tab-icon'),
+                  )}
+                  {tile(
+                    'app-icon',
+                    {
+                      label: t('settings.appIcon'),
+                      hint: t('settings.appIconHint'),
+                      none: t('settings.iconDrawn'),
+                      choose: t('settings.appIconChoose'),
+                      remove: t('settings.appIconRemove'),
+                    },
+                    storedIcon('app-icon'),
+                  )}
+                </div>
+                {noPicture && (
+                  <Text size="sm" c="dimmed">
+                    {t('settings.picturesNone')}
+                  </Text>
+                )}
               </Stack>
-            </Stack>
-          </SettingsSection>
-        </Stack>
-      </div>
-      <div className={classes.preview}>
-        <Stack gap="lg">
-          <BrandPreview
+            </SettingsSection>
+            <SettingsSection title={t('settings.frame')}>
+              <Stack gap="md">
+                <ChangedField changed={was('colour')}>
+                  <Stack gap="md">
+                    <ColourButtons colour={draft.colour} onPick={(colour) => change({ colour })} />
+                    <div className={classes.code}>
+                      <Text component="label" htmlFor={codeId} size="sm">
+                        {t('settings.colour')}
+                      </Text>
+                      <ColorInput
+                        id={codeId}
+                        w={180}
+                        format="hex"
+                        withEyeDropper={false}
+                        value={draft.colour}
+                        onChange={(colour) => change({ colour })}
+                      />
+                    </div>
+                  </Stack>
+                </ChangedField>
+                {(['whiteHeader', 'whiteMenu', 'menuIcons'] as const).map((field) => (
+                  <ChangedField key={field} changed={was(field)} row>
+                    <Switch
+                      label={t(`settings.${field}`)}
+                      labelPosition="left"
+                      classNames={{ body: classes.switchBody }}
+                      checked={draft[field]}
+                      onChange={(event) => change({ [field]: event.currentTarget.checked })}
+                    />
+                  </ChangedField>
+                ))}
+              </Stack>
+            </SettingsSection>
+          </Stack>
+        </div>
+        <div className={classes.preview}>
+          <BrandingPreview
             name={draft.name}
             logo={pictures.logo?.address}
             headerLogo={pictures.logo?.address}
             headerLogoOnColour={pictures['logo-on-colour']?.address}
             formatted={draft.formattedName}
             description={draft.description}
-            brand={isHexColour(draft.colour) ? draft.colour : config.colour}
+            brand={brand}
             whiteHeader={draft.whiteHeader}
-          />
-          <IconPreview
-            name={draft.name}
             tabIcon={pictures['tab-icon']?.address ?? ''}
             appIcon={smallIcon(pictures['app-icon']?.address ?? '')}
+            dirty={changed.length > 0}
+            changed={{
+              name: was('name', 'formattedName'),
+              description: was('description'),
+            }}
           />
-        </Stack>
+        </div>
       </div>
-    </div>
-  );
+    );
+  };
 
   /** The languages in use, each with its line (the default one cannot be turned off, and says why), and the default among those in use. */
   const languagesPage = (

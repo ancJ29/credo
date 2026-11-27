@@ -1191,8 +1191,9 @@ export const ENTRIES: Entry[] = [
     name: 'BrandBand',
     kind: 'Headings',
     description:
-      'The company logo tile beside its name as the first heading, formatted where a formatted name is given, with a short description in a caption under the name, bold and centred on the brand palest shade, a brand-1 line beneath.',
-    props: 'name: string · logo?: string · formatted?: string · description?: string',
+      'The company logo tile beside its name as the first heading, formatted where a formatted name is given, with a short description in a caption under the name, bold and centred on the brand palest shade, a brand-1 line beneath; where the name or the description is marked changed, that text is outlined with a dashed line.',
+    props:
+      'name: string · logo?: string · formatted?: string · description?: string · changed?: ChangedTexts',
     useWhen: ["The company's logo and name lead a door or a card."],
     dontUseWhen: ["The logo alone: that is LogoTile's.", "A page's title: that is PageHeader's."],
     instead: 'LogoTile',
@@ -1275,7 +1276,7 @@ export const ENTRIES: Entry[] = [
     description:
       "A door's card: a bar in the brand's gradient across its top, the company's band with its formatted name and description where given, then what it holds.",
     props:
-      'name: string · logo?: string · formatted?: string · description?: string · children: ReactNode',
+      'name: string · logo?: string · formatted?: string · description?: string · changed?: ChangedTexts · children: ReactNode',
     useWhen: ['A page a person reaches before sign-in, the card holding its words and buttons.'],
     dontUseWhen: [
       "A block inside a signed-in page: that is SectionCard's.",

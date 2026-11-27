@@ -69,3 +69,28 @@ describe('BrandBand, the formatted name and the description', () => {
     expect(bare.container.querySelectorAll('p')).toHaveLength(0);
   });
 });
+
+describe('BrandBand, a text that changed', () => {
+  const drawn = (changed?: { name?: boolean; description?: boolean }) =>
+    render(
+      <MantineProvider theme={themeOf('#2f7d6d')} env="test">
+        <BrandBand name="Acme" description="Fast" changed={changed} />
+      </MantineProvider>,
+    );
+
+  it('outlines the name, or the description, that changed, and nothing else', () => {
+    const none = drawn();
+    expect(none.container.querySelector('[data-changed]')).toBeNull();
+    none.unmount();
+
+    const name = drawn({ name: true });
+    expect(name.container.querySelector('[data-changed]')?.textContent).toBe('Acme');
+    expect(name.container.querySelector<HTMLElement>('[data-changed]')?.style.outline).toContain(
+      'dashed',
+    );
+    name.unmount();
+
+    const description = drawn({ description: true });
+    expect(description.container.querySelector('[data-changed]')?.textContent).toBe('Fast');
+  });
+});

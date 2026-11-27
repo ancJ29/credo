@@ -26,4 +26,16 @@ describe('DoorCard', () => {
     expect(body.contains(screen.getByText('Inside'))).toBe(true);
     expect((card as HTMLElement).style.border).toBe('1px solid var(--credo-border-strong)');
   });
+
+  it('hands the changed texts to its band', () => {
+    const { container } = render(
+      <MantineProvider theme={themeOf('#2f7d6d')} env="test">
+        <DoorCard name="Acme" description="Fast" changed={{ description: true }}>
+          <p>Inside</p>
+        </DoorCard>
+      </MantineProvider>,
+    );
+
+    expect(container.querySelector('[data-changed]')?.textContent).toBe('Fast');
+  });
 });

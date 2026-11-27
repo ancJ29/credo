@@ -77,7 +77,7 @@
   padding-top: var(--mantine-spacing-lg);
 }
 
-/* A group with a preview: the preview above its cards, and beside them where the width allows. */
+/* A group with a preview: the preview above its sections, and beside them where the width allows. */
 .group {
   display: grid;
   gap: var(--mantine-spacing-lg);
@@ -88,7 +88,8 @@
 
 @media (min-width: 80em) {
   .group {
-    grid-template-columns: minmax(0, 1fr) 340px;
+    grid-template-columns: minmax(0, 600px) 340px;
+    justify-content: space-between;
     grid-template-areas: 'cards preview';
   }
 
@@ -106,6 +107,7 @@
 .cards {
   grid-area: cards;
   min-width: 0;
+  max-width: 600px;
 }
 
 /* The save bar stays at the foot of the screen while its group scrolls; a phone's menu bar is above it. */
@@ -120,4 +122,241 @@
   .bar {
     bottom: 4.5rem;
   }
+}
+
+/* A section's title with its line: beside it where the width allows, under it on a phone. */
+.sectionHead {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+@media (min-width: 48em) {
+  .sectionHead[data-beside='true'] {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: baseline;
+  }
+}
+
+/* The pictures: a 2 by 2 grid of tiles, and on a phone one list of rows. */
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--mantine-spacing-md);
+}
+
+.tile {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr);
+  grid-template-areas: 'mark name' 'mark hint' 'mark actions' 'message message';
+  column-gap: var(--mantine-spacing-md);
+  row-gap: 2px;
+  align-items: start;
+  padding: var(--mantine-spacing-md);
+  border: 1px solid var(--credo-border);
+  border-radius: var(--mantine-radius-md);
+}
+
+.mark {
+  grid-area: mark;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  border-radius: var(--mantine-radius-md);
+  color: var(--credo-on-filled);
+  font-size: var(--mantine-font-size-xl);
+  font-weight: var(--credo-weight-title);
+}
+
+.tileName {
+  grid-area: name;
+}
+
+.tileHint {
+  grid-area: hint;
+}
+
+.tileActions {
+  grid-area: actions;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mantine-spacing-xs);
+  margin-top: var(--mantine-spacing-xs);
+}
+
+.tileMessage {
+  grid-area: message;
+  margin-top: var(--mantine-spacing-xs);
+}
+
+@media (max-width: 47.99em) {
+  .tiles {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    border: 1px solid var(--credo-border);
+    border-radius: var(--mantine-radius-md);
+  }
+
+  .tile {
+    grid-template-columns: 48px minmax(0, 1fr) auto;
+    grid-template-areas: 'mark name actions' 'mark hint actions' 'message message message';
+    border: 0;
+    border-radius: 0;
+    padding: var(--mantine-spacing-sm);
+  }
+
+  .tile + .tile {
+    border-top: 1px solid var(--credo-border);
+  }
+
+  .mark {
+    width: 48px;
+    height: 48px;
+  }
+
+  .tileActions {
+    margin-top: 0;
+    align-self: center;
+    flex-direction: column;
+  }
+}
+
+/* The palette: six buttons of a swatch and a name, three to a row, on a phone two. */
+.palette {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--mantine-spacing-xs);
+}
+
+@media (max-width: 47.99em) {
+  .palette {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.option {
+  display: block;
+  position: relative;
+}
+
+.optionInput {
+  position: absolute;
+  opacity: 0;
+  inset: 0;
+  margin: 0;
+  cursor: pointer;
+}
+
+.optionFace {
+  display: flex;
+  align-items: center;
+  gap: var(--mantine-spacing-sm);
+  min-height: 44px;
+  padding: 0 var(--mantine-spacing-sm);
+  border: 1px solid var(--credo-border);
+  border-radius: var(--mantine-radius-md);
+  background: var(--mantine-color-body);
+}
+
+.optionInput:hover + .optionFace {
+  background: var(--mantine-color-default-hover);
+}
+
+.optionInput:checked + .optionFace {
+  border-color: var(--swatch);
+  background: color-mix(in srgb, var(--swatch) 10%, var(--mantine-color-body));
+}
+
+.optionInput:focus-visible + .optionFace {
+  outline: 2px solid var(--swatch);
+  outline-offset: 2px;
+}
+
+.swatch {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--swatch);
+  color: var(--credo-on-filled);
+}
+
+/* The colour code: its label beside the input. */
+.code {
+  display: flex;
+  align-items: center;
+  gap: var(--mantine-spacing-sm);
+}
+
+/* A switch is a row: its label at the left, the switch at the right. */
+.switchBody {
+  width: 100%;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 44px;
+}
+
+/* A field that changed carries a mark at the right of its label's line. */
+.changed {
+  position: relative;
+}
+
+.changedMark {
+  position: absolute;
+  top: 0;
+  right: 0;
+  color: var(--credo-brand-text);
+  font-size: var(--mantine-font-size-sm);
+  font-weight: var(--credo-weight-label);
+}
+
+.changedMark[data-row='true'] {
+  top: 50%;
+  right: 3.5rem;
+  transform: translateY(-50%);
+}
+
+/* The preview: on the sunken surface, its text no bigger than 15 px. */
+.panel {
+  padding: var(--mantine-spacing-md);
+  border-radius: var(--mantine-radius-lg);
+  background: var(--credo-surface-sunken);
+}
+
+.panel :is(h1, h2) {
+  font-size: var(--mantine-font-size-sm);
+}
+
+.panelBody {
+  margin-top: var(--mantine-spacing-md);
+  display: grid;
+  gap: var(--mantine-spacing-md);
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (min-width: 48em) and (max-width: 79.99em) {
+  .panelBody {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+}
+
+/* On a phone the preview waits behind one row. */
+.previewRow {
+  display: flex;
+  align-items: center;
+  gap: var(--mantine-spacing-md);
+  width: 100%;
+  padding: var(--mantine-spacing-sm) var(--mantine-spacing-md);
+  min-height: 44px;
+  border-radius: var(--mantine-radius-lg);
+  background: var(--credo-surface-sunken);
+  color: inherit;
+  text-align: left;
 }

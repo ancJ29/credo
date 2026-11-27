@@ -47,6 +47,7 @@ import { LANGUAGE_NAMES } from '../i18n';
 import { LISTS } from '../listSheet';
 import { numberOf, priceOf } from '../number';
 import { ListTable } from '../parts/ListTable';
+import { BrandingPreview } from '../parts/BrandingPreview';
 import { BrandPreview } from '../parts/BrandPreview';
 import { IconPreview } from '../parts/IconPreview';
 import { IdentityFields } from '../parts/IdentityFields';
@@ -1084,23 +1085,19 @@ function SettingsPage({ state }: { state: 'basics' | 'saved' | 'refused' | 'form
       <DetailColumns
         sideFirst
         side={
-          <Stack gap="lg">
-            <BrandPreview
-              name={identity.name}
-              logo={logo}
-              headerLogo={logo}
-              headerLogoOnColour={logoOnColour}
-              formatted={identity.formattedName}
-              description={identity.description}
-              brand={PALETTES[0].shades[7]}
-              whiteHeader={!formatted}
-            />
-            <IconPreview
-              name={identity.name}
-              tabIcon={icons.tab ?? tabIcon}
-              appIcon={icons.app ?? appIcon}
-            />
-          </Stack>
+          <BrandingPreview
+            name={identity.name}
+            logo={logo}
+            headerLogo={logo}
+            headerLogoOnColour={logoOnColour}
+            formatted={identity.formattedName}
+            description={identity.description}
+            brand={PALETTES[0].shades[7]}
+            whiteHeader={!formatted}
+            tabIcon={icons.tab ?? tabIcon}
+            appIcon={icons.app ?? appIcon}
+            dirty={false}
+          />
         }
         main={
           <Stack gap="lg">
@@ -1116,6 +1113,8 @@ function SettingsPage({ state }: { state: 'basics' | 'saved' | 'refused' | 'form
                   label={t('settings.logo')}
                   picture={logo}
                   none={t('settings.logoNone')}
+                  letter="A"
+                  colour={PALETTES[0].shades[7]}
                   choose={t('settings.logoChoose')}
                   remove={t('settings.logoRemove')}
                   message={
@@ -1134,6 +1133,8 @@ function SettingsPage({ state }: { state: 'basics' | 'saved' | 'refused' | 'form
                   hint={t('settings.logoOnColourHint')}
                   picture={logoOnColour}
                   none={t('settings.logoOnColourNone')}
+                  letter="A"
+                  colour={PALETTES[0].shades[7]}
                   choose={t('settings.logoOnColourChoose')}
                   remove={t('settings.logoOnColourRemove')}
                   onChoose={() => setLogoOnColour(PICTURE_ON_COLOUR)}
@@ -1144,6 +1145,8 @@ function SettingsPage({ state }: { state: 'basics' | 'saved' | 'refused' | 'form
                   hint={t('settings.tabIconHint')}
                   picture={icons.tab}
                   none={t('settings.iconDrawn')}
+                  letter="A"
+                  colour={PALETTES[0].shades[7]}
                   choose={t('settings.tabIconChoose')}
                   remove={t('settings.tabIconRemove')}
                   onChoose={() => setIcons((was) => ({ ...was, tab: tabIcon }))}
@@ -1154,6 +1157,8 @@ function SettingsPage({ state }: { state: 'basics' | 'saved' | 'refused' | 'form
                   hint={t('settings.appIconHint')}
                   picture={icons.app}
                   none={t('settings.iconDrawn')}
+                  letter="A"
+                  colour={PALETTES[0].shades[7]}
                   choose={t('settings.appIconChoose')}
                   remove={t('settings.appIconRemove')}
                   onChoose={() => setIcons((was) => ({ ...was, app: appIcon }))}
@@ -1398,6 +1403,8 @@ function PictureFieldSample({
         hint={t('settings.logoOnColourHint')}
         picture={picture}
         none={t('settings.logoOnColourNone')}
+        letter="A"
+        colour={PALETTES[0].shades[7]}
         choose={t('settings.logoOnColourChoose')}
         remove={t('settings.logoOnColourRemove')}
         message={

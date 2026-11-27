@@ -275,7 +275,7 @@ describe('Settings', () => {
     expect(within(logo).getByRole('button', { name: words.logoRemove })).toBeTruthy();
     const light = field(words.logoOnColour);
     expect(light.querySelector('img')).toBeNull();
-    expect(within(light).getByText(words.logoOnColourNone)).toBeTruthy();
+    expect(within(light).getByRole('img', { name: words.logoOnColourNone })).toBeTruthy();
     expect(within(light).getByText(words.logoOnColourHint)).toBeTruthy();
     expect(within(light).getByRole('button', { name: words.logoOnColourChoose })).toBeTruthy();
     expect(within(light).queryByRole('button', { name: words.logoOnColourRemove })).toBeNull();
@@ -435,7 +435,7 @@ describe('Settings', () => {
     input.dispatchEvent(new Event('change', { bubbles: true }));
 
     expect(onPicture).not.toHaveBeenCalled();
-    expect(screen.getByText(words.logoNone)).toBeTruthy();
+    expect(screen.getByRole('img', { name: words.logoNone })).toBeTruthy();
   });
 
   it('shows the six palettes as one radio group named Palette, in the human’s order, in both languages', () => {
@@ -713,9 +713,9 @@ describe('Settings, the tab icon and the phone-app icon', () => {
 
     for (const label of [words.tabIcon, words.appIcon]) {
       const one = within(field(label));
-      expect(one.getByText(words.iconDrawn)).toBeTruthy();
+      expect(one.getByRole('img', { name: words.iconDrawn })).toBeTruthy();
       expect(one.queryByRole('button', { name: /^Remove/ })).toBeNull();
-      expect(one.getByRole('button', { name: /^Upload/ })).toBeTruthy();
+      expect(one.getByRole('button', { name: /^Choose image/ })).toBeTruthy();
     }
     expect(screen.getByText(words.tabIconHint)).toBeTruthy();
     expect(screen.getByText(words.appIconHint)).toBeTruthy();
@@ -812,7 +812,7 @@ describe('Settings, the tab icon and the phone-app icon', () => {
     const stored = { ...held, 'tab-icon': { address: '/api/t', version: 'tag' } };
     draw(<Settings {...props({ pictures: stored, onPicture })} />);
 
-    expect(within(field(words.tabIcon)).queryByText(words.iconDrawn)).toBeNull();
+    expect(within(field(words.tabIcon)).queryByRole('img', { name: words.iconDrawn })).toBeNull();
     await user.click(
       within(field(words.tabIcon)).getByRole('button', { name: words.tabIconRemove }),
     );
@@ -835,6 +835,125 @@ describe('Settings, the tab icon and the phone-app icon', () => {
   it('12: a reply that predates the icons names none, and the preview draws no address', () => {
     draw(<Settings {...props()} />);
     expect(document.querySelector('[data-preview="tab"] img')?.getAttribute('src')).toBeNull();
-    expect(within(field(words.tabIcon)).getByText(words.iconDrawn)).toBeTruthy();
+    expect(within(field(words.tabIcon)).getByRole('img', { name: words.iconDrawn })).toBeTruthy();
+  });
+});
+
+/** Draws a test on a phone: every media query matches. */
+const onPhone = async (test: () => Promise<void>) => {
+  const original = window.matchMedia.bind(window);
+  const phone = vi
+    .spyOn(window, 'matchMedia')
+    .mockImplementation((query: string) => ({ ...original(query), matches: true }));
+  try {
+    await test();
+  } finally {
+    phone.mockRestore();
+  }
+};
+
+describe('Settings, Branding as the B mock draws it', () => {
+  const marks = () => screen.queryAllByText(words.edited);
+
+  it('marks each changed field "Edited" beside its label, and takes the mark off with Undo', async () => {
+    draw(<Settings {...props()} />);
+    expect(marks()).toHaveLength(0);
+
+    await userEvent.type(screen.getByLabelText(labelled(words.name)), 'x');
+    await userEvent.type(screen.getByLabelText(words.description), 'y');
+    await userEvent.click(screen.getByRole('radio', { name: words.palettes.brick }));
+    await userEvent.click(screen.getByRole('switch', { name: words.whiteMenu }));
+    expect(marks()).toHaveLength(4);
+    // the mark sits beside the label, so a field is still named by its label alone
+    expect(screen.getByLabelText(labelled(words.name))).toBeTruthy();
+    expect(screen.getByRole('switch', { name: words.whiteMenu })).toBeTruthy();
+
+    await openFold();
+    await userEvent.type(screen.getByRole('textbox', { name: words.formattedName }), 'z');
+    expect(marks()).toHaveLength(5);
+
+    await userEvent.click(screen.getByRole('button', { name: words.undo }));
+    expect(marks()).toHaveLength(0);
+  });
+
+  it('the preview says it holds unsaved changes while the form differs, and outlines the changed text', async () => {
+    draw(<Settings {...props({ config: { ...config, description: 'Fast' } })} />);
+    expect(screen.queryByText(words.previewChanged)).toBeNull();
+    expect(picture('card').querySelector('[data-changed]')).toBeNull();
+
+    await userEvent.type(screen.getByLabelText(words.description), 's');
+    expect(screen.getByText(words.previewChanged)).toBeTruthy();
+    expect(picture('card').querySelector('[data-changed]')?.textContent).toBe('Fasts');
+
+    await userEvent.type(screen.getByLabelText(labelled(words.name)), 'x');
+    expect(
+      [...picture('card').querySelectorAll('[data-changed]')].map((one) => one.textContent),
+    ).toEqual(['Minh Phátx', 'Fasts']);
+  });
+
+  it('draws the pictures as tiles with the drawn mark, and under them one line while none is stored', () => {
+    const { unmount } = draw(<Settings {...props()} />);
+
+    const tile = field(words.logo);
+    expect(within(tile).getByRole('img', { name: words.logoNone }).textContent).toBe('M');
+    expect(within(tile).getByRole('button', { name: words.logoChoose }).textContent).toBe(
+      words.pictureChoose,
+    );
+    expect(screen.getByText(words.picturesNone)).toBeTruthy();
+    expect(screen.getByText(words.picturesNote).parentElement?.getAttribute('data-beside')).toBe(
+      'true',
+    );
+    expect(screen.getByText(words.identity).parentElement?.getAttribute('data-beside')).toBeNull();
+    unmount();
+
+    draw(
+      <Settings
+        {...props({
+          pictures: { ...NO_PICTURES, logo: { address: '/api/a', version: 't' } },
+        })}
+      />,
+    );
+    expect(screen.queryByText(words.picturesNone)).toBeNull();
+  });
+
+  it('on a phone the buttons read "Choose" and the preview waits behind a row that opens it', async () => {
+    await onPhone(async () => {
+      draw(<Settings {...props()} />);
+
+      expect((await screen.findByRole('button', { name: words.logoChoose })).textContent).toBe(
+        words.pictureChooseShort,
+      );
+      expect(document.querySelector('[data-preview]')).toBeNull();
+      const row = screen.getByRole('button', { name: new RegExp(words.preview) });
+      expect(row.textContent).toContain(words.previewOpenLine);
+
+      await userEvent.click(row);
+      expect(await screen.findByRole('dialog')).toBeTruthy();
+      expect(picture('card').textContent).toContain('Minh Phát');
+      expect(screen.queryByText(words.previewChanged)).toBeNull();
+
+      await userEvent.click(screen.getByRole('button', { name: words.previewClose }));
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    });
+  });
+
+  it('on a phone the drawer says the preview holds unsaved changes', async () => {
+    await onPhone(async () => {
+      draw(<Settings {...props()} />);
+      await userEvent.type(screen.getByLabelText(labelled(words.name)), 'x');
+
+      await userEvent.click(screen.getByRole('button', { name: new RegExp(words.preview) }));
+      expect(await screen.findByText(words.previewChanged)).toBeTruthy();
+    });
+  });
+
+  it('says its words in Vietnamese too', async () => {
+    draw(<Settings {...props()} />, 'vi');
+    await userEvent.type(screen.getByLabelText(labelled(wordsVi.name)), 'x');
+
+    expect(screen.getByText(wordsVi.edited)).toBeTruthy();
+    expect(screen.getByText(wordsVi.previewChanged)).toBeTruthy();
+    expect(screen.getByText(wordsVi.picturesNone)).toBeTruthy();
+    expect(screen.getByLabelText(wordsVi.colour)).toBeTruthy();
   });
 });

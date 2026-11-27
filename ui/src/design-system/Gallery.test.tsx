@@ -157,7 +157,7 @@ describe('Gallery', () => {
     expect(part().getByText(/^A door’s card|^A door's card/)).toBeDefined();
     expect(
       part().getByText(
-        'name: string · logo?: string · formatted?: string · description?: string · children: ReactNode',
+        'name: string · logo?: string · formatted?: string · description?: string · changed?: ChangedTexts · children: ReactNode',
       ),
     ).toBeDefined();
     expect(stateNames()).toEqual(DOOR_CARD_STATES);
@@ -1611,7 +1611,7 @@ describe('Gallery', () => {
     expect(about().getByRole('heading', { level: 3, name: 'Props' })).toBeDefined();
     expect(
       about().getByText(
-        'name: string · logo?: string · formatted?: string · description?: string · children: ReactNode',
+        'name: string · logo?: string · formatted?: string · description?: string · changed?: ChangedTexts · children: ReactNode',
       ),
     ).toBeDefined();
     expect(about().getByRole('heading', { level: 3, name: 'Show' })).toBeDefined();
@@ -2457,9 +2457,9 @@ describe('Gallery', () => {
     const basics = figure('The basics');
     expect(
       basics.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent),
-    ).toEqual(['Identity', 'Pictures', 'Color and frame', 'Languages', 'Preview']);
+    ).toEqual(['Name and description', 'Pictures', 'Color and frame', 'Languages', 'Preview']);
     expect(basics.getByRole('textbox', { name: /Company name/ })).toBeDefined();
-    expect(basics.getByRole('textbox', { name: 'Brand color' })).toBeDefined();
+    expect(basics.getByRole('textbox', { name: 'Or a color code' })).toBeDefined();
     expect(basics.getAllByRole('radio')).toHaveLength(6);
     expect(basics.getAllByRole('checkbox')).toHaveLength(2);
     expect(basics.getAllByRole('switch')).toHaveLength(3);
@@ -2467,12 +2467,10 @@ describe('Gallery', () => {
     expect(part().getByRole('figure', { name: 'The basics' }).querySelectorAll('img')).toHaveLength(
       8,
     );
-    expect(basics.getByRole('button', { name: 'Upload tab icon' })).toBeDefined();
-    expect(basics.getByRole('button', { name: 'Upload phone app icon' })).toBeDefined();
-    expect(basics.getByRole('button', { name: 'Upload logo' })).toBeDefined();
-    expect(
-      basics.getByRole('button', { name: 'Upload logo for the colored header' }),
-    ).toBeDefined();
+    expect(basics.getByRole('button', { name: 'Choose image: tab icon' })).toBeDefined();
+    expect(basics.getByRole('button', { name: 'Choose image: phone icon' })).toBeDefined();
+    expect(basics.getByRole('button', { name: 'Choose image: logo' })).toBeDefined();
+    expect(basics.getByRole('button', { name: 'Choose image: light logo' })).toBeDefined();
     expect(basics.queryByRole('status')).toBeNull();
     expect(basics.queryByRole('alert')).toBeNull();
     expect(basics.getAllByRole('button', { name: 'Save changes' })).toHaveLength(1);
@@ -2519,11 +2517,7 @@ describe('Gallery', () => {
     expect(coloured.querySelector('[data-preview="card"] img')).not.toBeNull();
     expect(noLogo.querySelector('[data-preview="card"] img')).toBeNull();
     for (const each of figures) {
-      expect(
-        within(each)
-          .getAllByRole('heading')
-          .map((one) => one.textContent),
-      ).toEqual(['Preview']);
+      expect(within(each).queryAllByRole('heading')).toEqual([]);
     }
   });
 
@@ -2778,10 +2772,10 @@ describe('Gallery', () => {
     expect(withOne.getByRole('button', { name: words.logoOnColourChoose })).toBeDefined();
     await user.click(withOne.getByRole('button', { name: words.logoOnColourRemove }));
     expect(at('With a picture').querySelector('img')).toBeNull();
-    expect(withOne.getByText(words.logoOnColourNone)).toBeDefined();
+    expect(withOne.getByRole('img', { name: words.logoOnColourNone })).toBeDefined();
     expect(withOne.queryByRole('button', { name: words.logoOnColourRemove })).toBeNull();
     const none = within(at('None'));
-    expect(none.getByText(words.logoOnColourNone)).toBeDefined();
+    expect(none.getByRole('img', { name: words.logoOnColourNone })).toBeDefined();
     await user.upload(
       at('None').querySelector<HTMLInputElement>('input[type="file"]')!,
       new File(['x'], 'mark.png', { type: 'image/png' }),
