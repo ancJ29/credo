@@ -5,7 +5,7 @@ import { TableScroll } from '../../components/molecules/TableScroll';
 import { type TFunction } from 'i18next';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { readFirstSheet, writeWorkbook } from '../../importFile';
+import { NotUtf8Error, readFirstSheet, writeWorkbook } from '../../importFile';
 import {
   headingOf,
   LISTS,
@@ -24,11 +24,13 @@ import { FormMessage } from '../../components/molecules/FormMessage';
 import { PageHeader } from '../../components/organisms/PageHeader';
 
 /** Why a file was not read, or read to nothing. */
-type FileProblem = 'too-big' | 'unreadable' | 'too-many' | 'no-code' | 'no-name' | 'no-rows';
+type FileProblem =
+  'too-big' | 'unreadable' | 'not-utf8' | 'too-many' | 'no-code' | 'no-name' | 'no-rows';
 
 const FILE_WORDS = {
   'too-big': 'import.tooBig',
   unreadable: 'import.unreadable',
+  'not-utf8': 'import.notUtf8',
   'too-many': 'import.tooMany',
   'no-code': 'lists.noColumn',
   'no-name': 'lists.noColumn',
@@ -126,9 +128,9 @@ function ImportForm({
     let table;
     try {
       table = await readFirstSheet(chosen);
-    } catch {
+    } catch (error) {
       setStatus('idle');
-      return setProblem('unreadable');
+      return setProblem(error instanceof NotUtf8Error ? 'not-utf8' : 'unreadable');
     }
     setStatus('idle');
     const found = readList(kind, table, taken);
@@ -314,7 +316,7 @@ function ImportForm({
             </Stack>
             <TextInput
               type="file"
-              accept=".xlsx"
+              accept=".xlsx,.csv"
               label={t('import.file')}
               description={t('import.fileHint')}
               onChange={(event) => {

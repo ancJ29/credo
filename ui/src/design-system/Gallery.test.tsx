@@ -2322,7 +2322,9 @@ describe('Gallery', () => {
     // 1. Choose: the file field and its hint, the template, one main to read the file.
     const choose = figure('Choose');
     expect(choose.getByLabelText('Excel spreadsheet').getAttribute('type')).toBe('file');
-    expect(choose.getByText('.xlsx format, up to 2 MB and 500 rows.')).toBeDefined();
+    expect(
+      choose.getByText('.xlsx or .csv (UTF-8) format, up to 2 MB and 500 rows.'),
+    ).toBeDefined();
     expect(choose.getByRole('button', { name: 'Download template' })).toBeDefined();
     expect(mains('Choose')).toEqual(['Parse file']);
     expect(choose.queryByRole('table')).toBeNull();
