@@ -74,6 +74,7 @@ import { registerOperatorTeamRoutes } from './routes/operator-team';
 import { registerDeleteClientRoutes } from './routes/clients-delete';
 import { registerMoveClientRoutes } from './routes/client-move';
 import { registerRootPasswordRoutes } from './routes/root-password';
+import { registerStaffSwitchesRoutes } from './routes/staff-switches';
 import { registerManifestRoute } from './routes/manifest';
 import { registerPictureRoutes } from './routes/pictures';
 import { registerStaffRoutes } from './routes/staff';
@@ -668,6 +669,7 @@ export function buildApp({
     serviceKey,
   });
   registerRootPasswordRoutes(app, { storage, storeOfLine, now, operatorSignedIn, confirmed });
+  registerStaffSwitchesRoutes(app, { storage, storeOfLine, operatorSignedIn });
   registerDeleteClientRoutes(app, { storage, storeOfLine, now, operatorSignedIn, confirmed });
   registerMoveClientRoutes(app, { storage, boxStorage, now, operatorSignedIn, confirmed });
   registerOperatorTeamRoutes(app, { storage, now, operatorSignedIn, confirmed });

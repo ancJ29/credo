@@ -70,9 +70,10 @@ function failing(
 describe('The root adds a person with a name, a code, a phone, a department, a position and a note, and is then shown their sign-in name and a first password once, to copy and hand over; the password is never shown again and is kept only as its hash', () => {
   it('adds the person, answers their sign-in name and a password that follows the rule, and signs them in', async () => {
     const t = await staffTenant(cs);
+    const held = (await t.setup({})).setup;
     const setup = await t.setup({
-      departments: [{ name: 'Sales', permissions: {}, extra: {} }],
-      positions: [{ name: 'Clerk', permissions: {}, extra: {} }],
+      departments: [...held.departments, { name: 'Sales', permissions: {}, extra: {} }],
+      positions: [...held.positions, { name: 'Clerk', permissions: {}, extra: {} }],
     });
     const [dept] = setup.setup.departments;
     const [pos] = setup.setup.positions;
@@ -147,12 +148,13 @@ describe('Someone allowed to add people adds one with a name, a code, a phone an
   it('refuses a department or a position from someone who is not the root, 403, and writes nothing', async () => {
     const t = await staffTenant(cs);
     const clerk = await t.staff('CLERK', { own: { 'staff.canCreate': true } });
+    const held = (await t.setup({})).setup;
     const setup = await t.setup({
-      departments: [{ name: 'Sales', permissions: {}, extra: {} }],
-      positions: [{ name: 'Clerk', permissions: {}, extra: {} }],
+      departments: [...held.departments, { name: 'Sales', permissions: {}, extra: {} }],
+      positions: [...held.positions, { name: 'Clerk', permissions: {}, extra: {} }],
     });
-    const dept = setup.setup.departments[0].id;
-    const pos = setup.setup.positions[0].id;
+    const dept = setup.setup.departments.at(-1)!.id;
+    const pos = setup.setup.positions.at(-1)!.id;
     for (const over of [{ departmentId: dept }, { positionId: pos }]) {
       expect((await add(clerk.call, over)).statusCode).toBe(403);
     }
@@ -783,11 +785,12 @@ describe('Only the root gives a sign-in or a password, issues a QR code, changes
         'staff.canDelete': true,
       },
     });
+    const held = (await t.setup({})).setup;
     const setup = await t.setup({
-      departments: [{ name: 'Sales', permissions: {}, extra: {} }],
-      positions: [{ name: 'Clerk', permissions: {}, extra: {} }],
+      departments: [...held.departments, { name: 'Sales', permissions: {}, extra: {} }],
+      positions: [...held.positions, { name: 'Clerk', permissions: {}, extra: {} }],
     });
-    const dept = setup.setup.departments[0];
+    const dept = setup.setup.departments.at(-1)!;
     const reply = await added(t.rootCall, { code: 'EMP-1', departmentId: dept.id });
     const id = reply.employee.employee.id;
     const body = (over: object) => ({
@@ -828,10 +831,11 @@ describe('Only the root gives a sign-in or a password, issues a QR code, changes
   it('lets someone allowed to change a person send the unit and permissions they already hold, and no other', async () => {
     const t = await staffTenant(cs);
     const editor = await t.staff('EDITOR', { own: { 'staff.canEdit': true } });
+    const held = (await t.setup({})).setup;
     const setup = await t.setup({
-      departments: [{ name: 'Sales', permissions: {}, extra: {} }],
+      departments: [...held.departments, { name: 'Sales', permissions: {}, extra: {} }],
     });
-    const dept = setup.setup.departments[0];
+    const dept = setup.setup.departments.at(-1)!;
     const reply = await added(t.rootCall, { code: 'EMP-1', departmentId: dept.id });
     const same = await editor.call.send('PUT', `/api/employees/${reply.employee.employee.id}`, {
       version: reply.employee.version,
@@ -906,7 +910,7 @@ describe('The BFF checks the same permissions on every call, whatever the screen
       ['PUT', `/api/employees/${id}/password`],
     ] as const;
 
-  it('reads five records for a staff call, and no record twice: the client, the session, the sign-in, the person and the setup', async () => {
+  it('reads six records for a staff call, and no record twice: the client, the session, the sign-in, the person, the setup and credo’s switches', async () => {
     const reads: string[] = [];
     const t = await staffTenant(cs, {
       wrap: (client) => ({
@@ -921,8 +925,8 @@ describe('The BFF checks the same permissions on every call, whatever the screen
     for (const url of ['/api/staff-setup', '/api/employees']) {
       reads.length = 0;
       expect((await clerk.call.get(url)).statusCode).toBe(200);
-      expect(reads, url).toHaveLength(5);
-      expect(new Set(reads).size, url).toBe(5);
+      expect(reads, url).toHaveLength(6);
+      expect(new Set(reads).size, url).toBe(6);
     }
   });
 

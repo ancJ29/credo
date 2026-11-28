@@ -22,8 +22,8 @@ export type Viewer = { root: boolean; permissions: Record<PermissionId, boolean>
 /**
  * The version of the staff copy a viewer would be sent now: the SHA-256 of every input the answer
  * is made from, which are the tags of the `employee.` and `user.` lists, the setup record's own
- * tag, the viewer's root flag and permissions, and the BFF's build. A copy held under this version
- * is whole and is not listed again.
+ * tag and the switches' tag, the viewer's root flag and permissions, and the BFF's build. A copy
+ * held under this version is whole and is not listed again.
  *
  * The tags are read before the records the answer is made of, so a write that lands while the
  * answer is read moves a tag the version already passed: the version sent is older than the data,
@@ -46,6 +46,7 @@ export async function versionOf(
     employees,
     users,
     setup.version,
+    setup.switchesVersion,
     viewer.root,
     PERMISSIONS.map((id) => viewer.permissions[id] === true),
     build,

@@ -6,8 +6,11 @@ import {
   type PermissionLayer,
   recordKeys,
   type StaffSetup,
+  type StaffSwitches,
+  staffSwitchesSchema,
 } from '@credo/shared';
 import { expect } from 'vitest';
+import { readStaffSwitches, writeStaffSwitches } from '../src/records/staff-records';
 import { type RunningCStorage } from './c-storage';
 import { ROOT, seedEmployee, signIn, tenantWithRoot, withAuth } from './tenant';
 
@@ -31,12 +34,28 @@ export async function staffTenant(cs: RunningCStorage, options: TenantOptions = 
     customFields?: object[];
     numbering?: object;
   }) => {
-    const read = (await as(root).get('/api/staff-setup')).json<{ version: string }>();
+    const read = (await as(root).get('/api/staff-setup')).json<{
+      setup: StaffSetup;
+      version: string;
+    }>();
+    // A part left out stays as it is stored: a unit a person holds is not removed by leaving it out.
     const saved = await as(root).send('PUT', '/api/staff-setup', {
-      setup: { departments: [], positions: [], extra: {}, ...next },
+      setup: {
+        departments: read.setup.departments,
+        positions: read.setup.positions,
+        extra: {},
+        ...next,
+      },
       version: read.version,
     });
     return saved.json<{ setup: StaffSetup; version: string }>();
+  };
+  /** What credo's operator switches on for the company, as the operator's route saves it: the ones
+   * named change, the others stay as they were. */
+  const switches = async (next: Partial<StaffSwitches>) => {
+    const held = await readStaffSwitches(t.client, t.id);
+    const all = staffSwitchesSchema.parse({ ...held?.switches, ...next });
+    expect(await writeStaffSwitches(t.client, t.id, all, held?.tag ?? null)).toBe('saved');
   };
   /** A person who may sign in with `password`, holding `permissions` of their own and a unit each
    * in the setup, signed in. */
@@ -75,7 +94,17 @@ export async function staffTenant(cs: RunningCStorage, options: TenantOptions = 
     const session = await signIn(t.app, { name: code, password: person.password as string });
     return { ...person, authId: session.body.authId, call: as(session.body.authId) };
   };
-  return { ...t, root, rootCall: as(root), as, setup, staff, ROOT, keys: recordKeys.tenant(t.id) };
+  return {
+    ...t,
+    root,
+    rootCall: as(root),
+    as,
+    setup,
+    switches,
+    staff,
+    ROOT,
+    keys: recordKeys.tenant(t.id),
+  };
 }
 
 type Tenant = Awaited<ReturnType<typeof staffTenant>>;

@@ -82,7 +82,7 @@ type Who = {
   permissions: Record<PermissionId, boolean>;
   /** The person's id; none for the root. */
   employeeId?: string | null;
-  setup?: { setup: StaffSetup; version: string };
+  setup?: Awaited<ReturnType<typeof readSetup>>;
 };
 
 export type Deps = {
@@ -117,6 +117,13 @@ export function registerStaffRoutes(app: FastifyInstance, deps: Deps) {
 }
 
 const setupDoc = (storage: TenantStorage) => readSetup(storage, storage.tenantId);
+
+/** What a call answers of a setup read: the setup as the company has it and its tag, nothing of
+ * how the two records were read. */
+const servedSetup = ({ setup, version }: Awaited<ReturnType<typeof readSetup>>) => ({
+  setup,
+  version,
+});
 
 /** A person with how they sign in: ready once the root has given a password to the record that
  * names them. */
@@ -227,6 +234,25 @@ async function newest(storage: TenantStorage, id: string) {
   return found ? await docOf(storage, found) : null;
 }
 
+/** A department or a position the save removes is refused while anyone working holds it. A person
+ * who left does not count: their record keeps the name as saved. */
+async function mustNotStrandPeople(storage: TenantStorage, was: StaffSetup, now: StaffSetup) {
+  const gone = (kind: 'departments' | 'positions') =>
+    new Set(
+      was[kind].filter((unit) => !now[kind].some((kept) => kept.id === unit.id)).map((u) => u.id),
+    );
+  const departments = gone('departments');
+  const positions = gone('positions');
+  if (departments.size === 0 && positions.size === 0) return;
+  const held = (await everyone(storage)).some(
+    (person) =>
+      !person.archived &&
+      ((person.department !== null && departments.has(person.department.id)) ||
+        (person.position !== null && positions.has(person.position.id))),
+  );
+  if (held) throw new HttpError(400, 'Bad request', { details: 'setup: a unit still has people' });
+}
+
 /** The staff setup, its departments and positions: read, and saved. */
 function registerStaffSetup(app: FastifyInstance, deps: Deps) {
   const { forClient, signedIn, mustBeRoot, mustCan } = deps;
@@ -234,7 +260,7 @@ function registerStaffSetup(app: FastifyInstance, deps: Deps) {
   app.get(ROUTES.staffSetup, forClient, async (request) => {
     const who = await signedIn(request);
     mustCan(who, 'staff.canView');
-    return who.setup ?? (await setupDoc(request.storage));
+    return servedSetup(who.setup ?? (await setupDoc(request.storage)));
   });
 
   app.put(
@@ -246,7 +272,7 @@ function registerStaffSetup(app: FastifyInstance, deps: Deps) {
       mustBeRoot(who);
       const body = parse(saveStaffSetupRequestSchema, request.body);
       const current = await setupDoc(request.storage);
-      if (current.version !== body.version) throw conflict(current);
+      if (current.version !== body.version) throw conflict(servedSetup(current));
       /** An id sent must be one this list already holds: the BFF mints, a caller never chooses. */
       const mint = (units: typeof body.setup.departments, held: StaffSetup['departments']) => {
         const known = new Set(held.map((unit) => unit.id));
@@ -259,21 +285,23 @@ function registerStaffSetup(app: FastifyInstance, deps: Deps) {
         return units.map((unit) => ({ ...unit, id: unit.id ?? randomUUID() }));
       };
       const setup: StaffSetup = {
-        departments: mint(body.setup.departments, current.setup.departments),
-        positions: mint(body.setup.positions, current.setup.positions),
-        // A part the request leaves out stays as it was, so a caller that predates it erases nothing.
-        ...keptSetupParts(body.setup, current.setup),
+        departments: mint(body.setup.departments, current.stored.departments),
+        positions: mint(body.setup.positions, current.stored.positions),
+        // A part the request leaves out stays as it was, so a caller that predates it erases
+        // nothing; credo's switches stay as stored, whatever the request sends.
+        ...keptSetupParts(body.setup, current.stored),
         extra: body.setup.extra,
       };
+      await mustNotStrandPeople(request.storage, current.stored, setup);
       const key = recordKeys.tenant(request.tenantId).staffSetup;
       const saved = await request.storage.putRecord(
         key,
         setup,
         body.version === NO_SETUP_VERSION ? null : body.version,
       );
-      if (saved === 'moved') throw conflict(await setupDoc(request.storage));
-      entry.saved(current.setup, setup);
-      return await setupDoc(request.storage);
+      if (saved === 'moved') throw conflict(servedSetup(await setupDoc(request.storage)));
+      entry.saved(current.stored, setup);
+      return servedSetup(await setupDoc(request.storage));
     },
   );
 }

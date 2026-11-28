@@ -147,7 +147,8 @@ describe('A person’s history is what was done to them, newest first, each act 
     });
     expect((await lines(t.rootCall, person.id)).lines[0]?.changed).toBeUndefined();
 
-    await t.setup({ customFields: [SIZE], fields: { personalPhone: true, photo: false } });
+    await t.setup({ customFields: [SIZE] });
+    await t.switches({ personalPhone: true });
     expect((await lines(t.rootCall, person.id)).lines[0]?.changed).toEqual([
       'personalPhone',
       { own: 'size', label: SIZE.label },
@@ -188,9 +189,8 @@ describe('A person’s history is what was done to them, newest first, each act 
     ]);
     expect(await actions(viewer.call)).toEqual(['employee.email', 'employee.create']);
 
-    await t.setup({
-      fields: { personalPhone: false, photo: true, email: false, qr: false, passkey: false },
-    });
+    await t.setup({ fields: { email: false, qr: false, passkey: false } });
+    await t.switches({ avatar: true });
     expect(await actions(t.rootCall)).toEqual(['employee.photo', 'employee.create']);
   });
 
