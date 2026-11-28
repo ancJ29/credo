@@ -75,8 +75,10 @@ export type LicenceClass = (typeof LICENCE_CLASSES)[number];
 
 const dayText = z.string().refine(dayIsValid, 'a day');
 
+/** The most characters a short name holds. */
+export const SHORT_NAME_MAX = 20;
 /** A short name: 1 to 20 characters, trimmed. */
-export const shortNameSchema = z.string().trim().min(1).max(20);
+export const shortNameSchema = z.string().trim().min(1).max(SHORT_NAME_MAX);
 
 /** A driving licence: each part optional, as a class A1 licence has no end. */
 export const licenceSchema = z.strictObject({

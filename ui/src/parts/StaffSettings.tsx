@@ -63,8 +63,11 @@ const stored = (draft: Draft, kind: Kind) => ({
 
 /** The switches credo turned on, each with the word that names it. */
 const SWITCH_WORDS = [
+  ['shortName', 'setup.fieldShortName'],
   ['avatar', 'setup.fieldPhoto'],
   ['personalPhone', 'setup.fieldPersonalPhone'],
+  ['idCard', 'setup.fieldIdCard'],
+  ['licence', 'setup.fieldLicence'],
   ['birthDate', 'setup.fieldBirthDate'],
   ['startDate', 'setup.fieldStartDate'],
   ['address', 'setup.fieldAddress'],

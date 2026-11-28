@@ -25,6 +25,8 @@ const OUTCOME = {
 
 /** The items under "personal information", in the order the mock draws them. */
 const PERSONAL = [
+  ['idCard', 'setup.fieldIdCard'],
+  ['licence', 'setup.fieldLicence'],
   ['birthDate', 'setup.fieldBirthDate'],
   ['startDate', 'setup.fieldStartDate'],
   ['address', 'setup.fieldAddress'],
@@ -81,6 +83,12 @@ function SwitchesForm({ api, client, first, onSignedOut }: FormProps) {
         <Paper withBorder p="md">
           <Stack gap="lg">
             <Checkbox
+              label={t('setup.fieldShortName')}
+              description={t('operator.switchesShortNameLine')}
+              checked={ticks.shortName}
+              onChange={(event) => tick('shortName', event.currentTarget.checked)}
+            />
+            <Checkbox
               label={t('setup.fieldPhoto')}
               description={t('operator.switchesPhotoLine')}
               checked={ticks.avatar}
@@ -95,6 +103,7 @@ function SwitchesForm({ api, client, first, onSignedOut }: FormProps) {
             <TickGroup
               label={t('setup.fieldPersonal')}
               line={t('setup.fieldPersonalLine')}
+              note={t('setup.fieldPersonalNote')}
               items={PERSONAL.map(([key, word]) => ({ key, label: t(word), ticked: ticks[key] }))}
               onChange={(key, ticked) => tick(key as keyof StaffSwitches, ticked)}
             />
@@ -115,7 +124,7 @@ function SwitchesForm({ api, client, first, onSignedOut }: FormProps) {
 
 /**
  * What credo's operator switches on for a company's people, at `/operator/clients/:code/staff`: the
- * photo, the second phone and the personal items, each a tick, saved on one button over the tag read.
+ * short name, the photo, the second phone and the personal items, each a tick, saved on one button over the tag read.
  * A save over a newer one shows the ticks as they are now; a failure keeps what was ticked. The
  * company's root sees the result and cannot change it.
  */

@@ -1112,7 +1112,7 @@ export const ENTRIES: Entry[] = [
     name: 'PersonAvatar',
     kind: 'Marks',
     description:
-      'A person’s picture: their photo, or their letters on a tone made from their name. It is drawn small in a list’s row and large on the person’s page, and it is a mark beside the name, so a reader of the screen skips it.',
+      'A person’s picture: their photo, or their letters on a tone made from their name. It is drawn small in a list’s row and large on the person’s page, and its letters are a mark beside the name, so a reader of the screen skips them, while its photo is named by the person.',
     props: "name: string · letters: string · photo?: string | null · place: 'row' | 'page'",
     useWhen: [
       'A person is shown with a picture beside their name, in a list’s row or on their page, where the company keeps avatars.',

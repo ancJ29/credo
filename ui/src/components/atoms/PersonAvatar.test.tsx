@@ -36,11 +36,16 @@ describe('PersonAvatar', () => {
     expect(root(none.container).textContent).toBe('C');
   });
 
-  it('draws small in a list’s row and large on the person’s page, and is a mark the screen reader skips', () => {
+  it('draws small in a list’s row and large on the person’s page, and its letters are a mark the screen reader skips, its photo not', () => {
     const row = draw(<PersonAvatar name="An" letters="A" place="row" />);
     expect(root(row.container).getAttribute('style')).toContain(rem(SIZES.avatarRow));
     expect(root(row.container).getAttribute('aria-hidden')).toBe('true');
     row.unmount();
+    const photo = draw(
+      <PersonAvatar name="An" letters="A" photo="data:image/png;base64,AAAA" place="row" />,
+    );
+    expect(root(photo.container).getAttribute('aria-hidden')).toBeNull();
+    photo.unmount();
     const page = draw(<PersonAvatar name="An" letters="A" place="page" />);
     expect(root(page.container).getAttribute('style')).toContain(rem(SIZES.avatarPage));
   });

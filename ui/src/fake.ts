@@ -53,6 +53,8 @@ import {
   ORDER_LIST_DAYS,
   ORDER_PREFIX,
   orderSchema,
+  keptPerson,
+  personFor,
   personLineOf,
   type ReadEntry,
   type PermissionId,
@@ -752,8 +754,13 @@ export function createFakeApi({
     if (!found) throw notFound();
     return found;
   };
+  /** Whether the signed-in person sees personal information: the root, or a holder of the right. */
+  const sees = () => isRoot() || can(signedInUser(device.authId()!), 'staff.canSeePersonal');
+  /** What the viewer is sent of a person: `personFor`, the BFF's one home of it. */
+  const sent = (found: Employee) =>
+    personFor(structuredClone(found), { setup: servedSetup(), sees: sees() });
   const docOf = (found: Employee): EmployeeDoc => ({
-    employee: structuredClone(found),
+    employee: sent(found),
     version: `e${versions.get(found.id)}`,
     signIn: { name: found.code, ready: ready.has(found.id) },
   });
@@ -1195,16 +1202,13 @@ export function createFakeApi({
           setup: servedSetup(),
           people: [...people.values()].sort(byCode).map(docOf),
         };
-        const version = await sha256Hex(JSON.stringify([data, isRoot()]));
+        const version = await sha256Hex(JSON.stringify([data, isRoot(), sees()]));
         return held === version
           ? { changed: false as const, version }
           : { changed: true as const, version, data };
       }),
 
-    listEmployees: () =>
-      call('listEmployees', () =>
-        [...people.values()].map((found) => structuredClone(found)).sort(byCode),
-      ),
+    listEmployees: () => call('listEmployees', () => [...people.values()].map(sent).sort(byCode)),
 
     getEmployee: (id) => call('getEmployee', () => docOf(person(id))),
 
@@ -1222,7 +1226,11 @@ export function createFakeApi({
         return {
           // An act on an item the company has since switched off is no line, as the BFF drops it.
           lines: page.flatMap((entry) => {
-            const line = personLineOf(entry, { setup: servedSetup(), root: isRoot() });
+            const line = personLineOf(entry, {
+              setup: servedSetup(),
+              root: isRoot(),
+              sees: sees(),
+            });
             return line === null ? [] : [line];
           }),
           next: from + HISTORY_PAGE < mine.length ? page.at(-1)!.id : null,
@@ -1243,6 +1251,8 @@ export function createFakeApi({
             return { kind: 'taken' as const };
           }
           const root = isRoot();
+          // Personal items only from who sees them, as the BFF refuses.
+          if (request.personal !== undefined && !sees()) throw new ApiError(403);
           const added: Employee = {
             id: crypto.randomUUID(),
             code,
@@ -1251,7 +1261,9 @@ export function createFakeApi({
             position: root ? linkOf(setup.positions, request.positionId) : null,
             permissions: {},
             archived: false,
-            extra: structuredClone(request.extra),
+            ...structuredClone(
+              keptPerson(request, { extra: {} }, { setup: servedSetup(), sees: sees() }),
+            ),
           };
           people.set(added.id, added);
           versions.set(added.id, 1);
@@ -1672,9 +1684,16 @@ export function createFakeApi({
         () => {
           const found = person(id);
           if (request.version !== `e${versions.get(id)}`) return { kind: 'conflict' as const };
+          if (request.personal !== undefined && !sees()) throw new ApiError(403);
           const before = structuredClone(found);
+          const kept = keptPerson(request, found, { setup: servedSetup(), sees: sees() });
           found.name = request.name;
-          found.extra = structuredClone(request.extra);
+          found.extra = structuredClone(kept.extra);
+          // what the save keeps is written whole: an item it does not keep is gone
+          delete found.shortName;
+          delete found.personal;
+          if (kept.shortName !== undefined) found.shortName = kept.shortName;
+          if (kept.personal !== undefined) found.personal = structuredClone(kept.personal);
           if (request.departmentId !== undefined) {
             found.department = linkOf(setup.departments, request.departmentId);
           }
@@ -1778,6 +1797,7 @@ export function createFakeApi({
     getPhoto: (id) =>
       call('getPhoto', () => {
         person(id);
+        if (!staffConfig(servedSetup()).fields.avatar) throw new ApiError(403);
         return photoNow(id);
       }),
 
@@ -1786,6 +1806,7 @@ export function createFakeApi({
         'savePhoto',
         () => {
           person(id);
+          if (!staffConfig(servedSetup()).fields.avatar) throw new ApiError(403);
           const held = photos.get(id);
           if (request.version !== (held ? `p${held.version}` : '')) {
             return { kind: 'conflict' as const, current: photoNow(id) };

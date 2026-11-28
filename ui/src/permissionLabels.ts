@@ -6,6 +6,7 @@ export const PERMISSION_LABEL = {
   'staff.canCreate': 'permissions.staff_canCreate',
   'staff.canEdit': 'permissions.staff_canEdit',
   'staff.canDelete': 'permissions.staff_canDelete',
+  'staff.canSeePersonal': 'permissions.staff_canSeePersonal',
   'settings.canEdit': 'permissions.settings_canEdit',
   'orders.canView': 'permissions.orders_canView',
   'orders.canEdit': 'permissions.orders_canEdit',
@@ -18,5 +19,6 @@ export const NEEDS: Partial<Record<PermissionId, PermissionId>> = {
   'staff.canCreate': 'staff.canView',
   'staff.canEdit': 'staff.canView',
   'staff.canDelete': 'staff.canView',
+  'staff.canSeePersonal': 'staff.canView',
   'orders.canEdit': 'orders.canView',
 };

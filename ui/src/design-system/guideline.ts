@@ -1430,7 +1430,7 @@ export const GUIDELINE: {
       fixes: [
         'Its tone: made from the name, so a person keeps theirs.',
         'Its corners: square with a soft corner on the page, round in a row.',
-        'Its place in the reading: a mark beside the name, which a reader of the screen skips.',
+        'Its place in the reading: its letters are a mark beside the name, which a reader of the screen skips; its photo is named by the person.',
       ],
       states: [
         { name: 'A photo', line: 'The photo, at both places.' },

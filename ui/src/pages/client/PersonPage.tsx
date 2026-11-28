@@ -8,6 +8,7 @@ import {
   passwordIsValid,
   type PhotoReply,
   type SaveEmployeeRequest,
+  SHORT_NAME_MAX,
   type StaffSetup,
   staffConfig,
 } from '@credo/shared';
@@ -43,10 +44,11 @@ import { PersonHistory } from '../../parts/PersonHistory';
 import { PhotoPanel } from '../../parts/PhotoPanel';
 import { EmailPanel, PasskeysPanel, QrPanel } from '../../parts/SignInPanels';
 import {
-  PersonalFields,
+  keepsPersonal,
+  PersonalCard,
   type PersonalTexts,
-  personalStored,
   personalTextsOf,
+  personalToSend,
   refusedPersonal,
 } from '../../parts/personalFields';
 import { noteOf, personalPhoneOf, phoneOf, unitName } from '../../staffNames';
@@ -331,12 +333,16 @@ function PersonForm({
   const [note, setNote] = useState(noteOf(employee));
   const stored = ownTextsOf(customFields, employee.extra);
   const [values, setValues] = useState<OwnTexts>(stored);
-  const storedPersonal = personalTextsOf(employee.extra);
+  const [shortName, setShortName] = useState(employee.shortName ?? '');
+  // The personal card is drawn for whoever may see it, while the company keeps any item.
+  const seesPersonal = can(user, 'staff.canSeePersonal') && keepsPersonal(fields);
+  const storedPersonal = personalTextsOf(employee);
   const [personal, setPersonal] = useState<PersonalTexts>(storedPersonal);
   const [tried, setTried] = useState(false);
   // A value refused after a try is said at its field until it fits.
   const refused = tried ? refusedFields(customFields, values, stored) : [];
-  const refusedDates = tried ? refusedPersonal(fields, personal, storedPersonal) : [];
+  const refusedDates =
+    tried && seesPersonal ? refusedPersonal(fields, personal, storedPersonal) : [];
   const [department, setDepartment] = useState(employee.department?.id ?? '');
   const [position, setPosition] = useState(employee.position?.id ?? '');
   const [own, setOwn] = useState<PermissionLayer>(employee.permissions);
@@ -349,7 +355,7 @@ function PersonForm({
     setTried(true);
     if (
       refusedFields(customFields, values, stored).length > 0 ||
-      refusedPersonal(fields, personal, storedPersonal).length > 0
+      (seesPersonal && refusedPersonal(fields, personal, storedPersonal).length > 0)
     ) {
       return;
     }
@@ -362,9 +368,10 @@ function PersonForm({
         ...(fields.personalPhone ? { personalPhone: personalPhone.trim() || undefined } : {}),
         note: note.trim() || undefined,
         ...ownStored(customFields, values, { was: stored, extra: employee.extra }),
-        // after the company's own fields: the person's own three win over a field sharing a key
-        ...personalStored(fields, personal),
       }),
+      // an emptied short name is sent empty; personal items only from who sees them
+      ...(fields.shortName ? { shortName: shortName.trim() || null } : {}),
+      ...(seesPersonal ? { personal: personalToSend(fields, personal) } : {}),
       ...(user.root
         ? {
             departmentId: department || null,
@@ -440,6 +447,15 @@ function PersonForm({
                     value={name}
                     onChange={(event) => setName(event.currentTarget.value)}
                   />
+                  {fields.shortName && (
+                    <TextInput
+                      label={t('person.shortName')}
+                      maxLength={SHORT_NAME_MAX}
+                      readOnly={!editable}
+                      value={shortName}
+                      onChange={(event) => setShortName(event.currentTarget.value)}
+                    />
+                  )}
                   <TextInput
                     label={t('person.signInName')}
                     readOnly
@@ -471,13 +487,6 @@ function PersonForm({
                     </>
                   )}
                 </FieldPair>
-                <PersonalFields
-                  fields={fields}
-                  texts={personal}
-                  refused={refusedDates}
-                  readOnly={!editable}
-                  onChange={(next) => setPersonal((was) => ({ ...was, ...next }))}
-                />
                 <Text>
                   {!ready
                     ? t('person.signInNotYet')
@@ -486,6 +495,15 @@ function PersonForm({
                       : t('person.signInReady', { code: employee.code })}
                 </Text>
               </DetailCard>
+              {seesPersonal && (
+                <PersonalCard
+                  fields={fields}
+                  texts={personal}
+                  refused={refusedDates}
+                  readOnly={!editable}
+                  onChange={(next) => setPersonal((was) => ({ ...was, ...next }))}
+                />
+              )}
               <DetailCard icon={<IconPhone size={14} />} title={t('person.contacts')}>
                 <FieldPair>
                   <TextInput
@@ -551,6 +569,7 @@ function PersonForm({
                 page={page}
                 id={employee.id}
                 name={employee.name}
+                shortName={employee.shortName}
                 held={photo}
                 onHeld={onPhoto}
                 editable={editable}
