@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { extraInputSchema, extraSchema } from './extra';
 import { importRefusedSchema } from './import';
 import { codeSchema, employeeCodeIsValid, nameSchema } from './staff';
-import { tagSchema } from './wire';
+import { copyReplyOf, tagSchema } from './wire';
 
 /** The customers and the products the company sells to and sells: what the BFF reasons about is
  * typed, the rest (a phone, an address, a note) is in `extra`. A code is the employee's rule,
@@ -50,6 +50,16 @@ export type SaveCustomerRequest = z.infer<typeof saveCustomerRequestSchema>;
 /** A product with the version it was read at, for a save over it. */
 export const productDocSchema = z.strictObject({ product: productSchema, version: z.string() });
 export type ProductDoc = z.infer<typeof productDocSchema>;
+
+/** The customers' copy: every customer with the version it holds, in code order. */
+export const customersCopyDataSchema = z.strictObject({ customers: z.array(customerDocSchema) });
+export const customersCopySchema = copyReplyOf(customersCopyDataSchema);
+export type CustomersCopy = z.infer<typeof customersCopySchema>;
+
+/** The products' copy, as the customers' is. */
+export const productsCopyDataSchema = z.strictObject({ products: z.array(productDocSchema) });
+export const productsCopySchema = copyReplyOf(productsCopyDataSchema);
+export type ProductsCopy = z.infer<typeof productsCopySchema>;
 
 /** Saving a product over the version read: every value a person may correct, each required since
  * a save replaces `extra` whole. The code is not here: a new code is its own act. */

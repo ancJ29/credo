@@ -10,7 +10,7 @@ import { DICTIONARIES } from '../../i18n';
 import { makeQueryClient } from '../../queries';
 import { createFakeApi } from '../../fake';
 import { sceneParts } from '../../scene';
-import { STAFF_KEY, type StaffData } from '../../staffCopy';
+import { COPIES, type CopyData } from '../../copies';
 import { PersonPage } from './PersonPage';
 
 const words = DICTIONARIES.en;
@@ -34,13 +34,13 @@ async function opened(
   const whole = await createFakeApi({ device: parts.device, cue: null }).staffCopy('');
   if (!whole.changed) throw new Error('a first copy is whole');
   const client = makeQueryClient();
-  const held: StaffData = {
+  const held: CopyData['staff'] = {
     // a copy with people left out is one the server would not call unchanged
     version: lacking.length > 0 ? 'a'.repeat(64) : whole.version,
     setup: whole.data.setup,
     people: whole.data.people.filter((doc) => !lacking.includes(doc.employee.id)),
   };
-  if (seed) client.setQueryData(STAFF_KEY, held, { updatedAt: Date.now() - age });
+  if (seed) client.setQueryData(COPIES.staff.key, held, { updatedAt: Date.now() - age });
   const user = (await original.me()).user;
   render(
     <Providers colour="#2f7d6d" language="en" test>
@@ -118,7 +118,7 @@ describe('a person’s page over the staff copy', () => {
     await userEvent.click(screen.getByRole('button', { name: words.person.save }));
 
     await screen.findByText(words.person.saved);
-    const held = client.getQueryData<StaffData>(STAFF_KEY);
+    const held = client.getQueryData<CopyData['staff']>(COPIES.staff.key);
     expect(held?.people.find((doc) => doc.employee.id === lan.id)).toMatchObject({
       employee: { name: 'Tên mới' },
       version: 'e2',

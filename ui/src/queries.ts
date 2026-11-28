@@ -1,6 +1,7 @@
 import { type QueryKey, QueryClient } from '@tanstack/react-query';
+import type { CopyKind } from '@credo/shared';
 import type { Api } from './api';
-import { dropStaffCopy } from './staffCopy';
+import { dropCopy } from './copies';
 
 /** A new query client, its defaults keeping what the app did before it had one: no retry, no read on
  * the tab's focus or the network's return, and every mount reads again (`staleTime: 0`), the last
@@ -32,7 +33,8 @@ const PEOPLE_READS: QueryKey[] = [
 ];
 /** The writes whose answer is not the person's doc: the copy is marked, and the next visit checks. */
 const PEOPLE: QueryKey[] = [['employees'], ...PEOPLE_READS];
-const LISTS: QueryKey[] = [['list'], ['list-codes'], ['record'], ['order-lists']];
+/** What the import pages read: the codes a list holds. */
+const LIST_CODES: QueryKey[] = [['list-codes']];
 const ORDERS: QueryKey[] = [
   ['orders'],
   ['order'],
@@ -58,12 +60,9 @@ const STALE_AFTER: Partial<Record<keyof Api, QueryKey[]>> = {
   savePhoto: PEOPLE_READS,
   removePersonPasskeys: PEOPLE,
   saveStaffSetup: PEOPLE,
-  addCustomer: LISTS,
-  saveCustomer: LISTS,
-  importCustomers: LISTS,
-  addProduct: LISTS,
-  saveProduct: LISTS,
-  importProducts: LISTS,
+  // An add or a save answers with the record's doc, which the page puts into the list's copy.
+  importCustomers: LIST_CODES,
+  importProducts: LIST_CODES,
   createOrder: ORDERS,
   saveOrder: ORDERS,
   confirmOrder: ORDERS,
@@ -86,9 +85,15 @@ const STALE_AFTER: Partial<Record<keyof Api, QueryKey[]>> = {
   operatorPasskeyRemove: [['operator-passkeys']],
 };
 
-/** The writes made away from the staff list that change what it draws: the setup and the import. The
- * copy is emptied, not marked, so the list never draws the old one while it reads the new. */
-const DROPS_COPY = new Set<keyof Api>(['saveStaffSetup', 'importEmployees']);
+/** The writes made away from a list that change what it draws and answer none of its docs: the staff
+ * setup and the three imports. The copy is emptied, not marked, so the list never draws the old one
+ * while it reads the new. */
+const DROPS_COPY: Partial<Record<keyof Api, CopyKind>> = {
+  saveStaffSetup: 'staff',
+  importEmployees: 'staff',
+  importCustomers: 'customers',
+  importProducts: 'products',
+};
 
 /** The api, each write followed by marking the reads it changes stale, so a screen that holds them
  * reads again at its next visit. Marked only: a page open now reads again when it says so. */
@@ -102,7 +107,8 @@ export function withStaleMarks(api: Api, client: QueryClient): Api {
         try {
           return await call.apply(target, args);
         } finally {
-          if (DROPS_COPY.has(name as keyof Api)) void dropStaffCopy(client);
+          const drops = DROPS_COPY[name as keyof Api];
+          if (drops) void dropCopy(client, drops);
           for (const queryKey of keys) {
             void client.invalidateQueries({ queryKey, refetchType: 'none' });
           }

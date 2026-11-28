@@ -24,6 +24,8 @@ import {
   employeeDocSchema,
   employeeListReplySchema,
   staffCopySchema,
+  customersCopySchema,
+  productsCopySchema,
   authenticationResponseSchema,
   issueQrReplySchema,
   joinOptionsReplySchema,
@@ -240,6 +242,14 @@ describe('the fake Api', () => {
       await api.importEmployees([{ name: 'Nhập', extra: {} }]),
     );
     parses('listCustomers', customerListReplySchema, { customers: await api.listCustomers() });
+    const customersWhole = await api.customersCopy('');
+    parses('customersCopy', customersCopySchema, customersWhole);
+    parses('customersCopy', customersCopySchema, await api.customersCopy(customersWhole.version));
+    checked['customersCopy'] &&= customersWhole.changed;
+    const productsWhole = await api.productsCopy('');
+    parses('productsCopy', productsCopySchema, productsWhole);
+    parses('productsCopy', productsCopySchema, await api.productsCopy(productsWhole.version));
+    checked['productsCopy'] &&= productsWhole.changed;
     const firstCustomer = (await api.listCustomers())[0];
     parses('getCustomer', customerDocSchema, await api.getCustomer(firstCustomer.id));
     const savedCustomer = await api.saveCustomer(firstCustomer.id, {
@@ -511,6 +521,8 @@ describe('the fake Api', () => {
         'staffCopy',
         'addEmployee',
         'importEmployees',
+        'customersCopy',
+        'productsCopy',
         'listCustomers',
         'getCustomer',
         'addCustomer',
@@ -1734,16 +1746,27 @@ describe('the fake Api’s customers and products', () => {
 
     expect(await status(staff.listCustomers())).toBe(403);
     expect(await status(staff.listProducts())).toBe(403);
+    expect(await status(staff.customersCopy(''))).toBe(403);
+    expect(await status(staff.productsCopy(''))).toBe(403);
     expect(await status(staff.importCustomers([row]))).toBe(403);
     expect(await status(staff.importProducts([product]))).toBe(403);
     // the office sees both lists, and imports into neither
     expect((await office.listCustomers()).length).toBe(DEMO_CUSTOMERS.length);
     expect((await office.listProducts()).length).toBe(DEMO_PRODUCTS.length);
+    expect((await office.customersCopy('')).changed).toBe(true);
+    expect((await office.productsCopy('')).changed).toBe(true);
     expect(await status(office.importCustomers([row]))).toBe(403);
     expect(await status(office.importProducts([product]))).toBe(403);
 
     for (const code of [403, 409, 503]) {
-      for (const name of ['listCustomers', 'listProducts', 'importCustomers', 'importProducts']) {
+      for (const name of [
+        'listCustomers',
+        'listProducts',
+        'customersCopy',
+        'productsCopy',
+        'importCustomers',
+        'importProducts',
+      ]) {
         const cued = fake(`${name}:${code}`, root) as unknown as Record<
           string,
           (rows?: unknown[]) => Promise<unknown>

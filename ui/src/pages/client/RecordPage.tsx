@@ -1,13 +1,15 @@
 import { type CustomerDoc, can, type ProductDoc, type SaveProductRequest } from '@credo/shared';
 import { Stack } from '@mantine/core';
 import { PageState } from '../../components/organisms/PageState';
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router';
 import { ApiError, type Api } from '../../api';
+import { type CopyData, putDoc, useCopy } from '../../copies';
 import type { ListKind } from '../../listSheet';
 import { Loaded } from '../../frame/Loaded';
-import { type PageProps, refusal, useLoad } from '../../page';
+import { type PageProps, refusal } from '../../page';
 import { CustomerForm } from '../../parts/CustomerForm';
 import { ProductForm } from '../../parts/ProductForm';
 import { ActionButton } from '../../components/atoms/ActionButton';
@@ -19,7 +21,10 @@ type Outcome = 'saved' | 'failed' | 'forbidden' | 'refused' | 'conflict' | null;
 
 /** What one kind of record gives the page: its read, its save, its form and its outcomes. */
 type Spec<D, V> = {
-  load: (api: Api, id: string) => Promise<D | null>;
+  /** The record's doc in the list's copy, or null when the copy lacks it. */
+  find: (data: CopyData[ListKind], id: string) => D | null;
+  /** A doc a write answered, put into the copy. */
+  put: (client: QueryClient, doc: D) => void;
   /** The save over the version read: a conflict, or the document as stored. */
   save: (
     api: Api,
@@ -44,7 +49,9 @@ type CustomerValues = { name: string; extra: Record<string, unknown> };
 type ProductValues = Omit<SaveProductRequest, 'version'>;
 
 const CUSTOMER: Spec<CustomerDoc, CustomerValues> = {
-  load: (api, id) => api.getCustomer(id),
+  find: (data, id) =>
+    (data as CopyData['customers']).customers.find((doc) => doc.customer.id === id) ?? null,
+  put: (client, doc) => putDoc(client, 'customers', doc),
   save: (api, id, read, values) => api.saveCustomer(id, { version: read.version, ...values }),
   head: (doc) => doc.customer,
   refusedOn400: false,
@@ -61,7 +68,9 @@ const CUSTOMER: Spec<CustomerDoc, CustomerValues> = {
 };
 
 const PRODUCT: Spec<ProductDoc, ProductValues> = {
-  load: (api, id) => api.getProduct(id),
+  find: (data, id) =>
+    (data as CopyData['products']).products.find((doc) => doc.product.id === id) ?? null,
+  put: (client, doc) => putDoc(client, 'products', doc),
   save: (api, id, read, values) => api.saveProduct(id, { version: read.version, ...values }),
   head: (doc) => doc.product,
   refusedOn400: true,
@@ -100,13 +109,31 @@ function Record<D extends { version: string }, V>({
   const { api, user } = page;
   const { t } = useTranslation();
   const { id = '' } = useParams();
-  const loaded = useLoad(['record', kind, id], () => spec.load(api, id), page);
-  const [current, setCurrent] = useState<D | null>(null);
+  const client = useQueryClient();
+  const copy = useCopy(kind, page);
+  const [opened] = useState(() => Date.now());
+  const doc = copy.data ? spec.find(copy.data, id) : null;
+  // A record the copy lacks may have been added since it was checked: it is checked once more, and
+  // one still missing after a check made since this page opened is not there.
+  const missing = copy.data !== null && doc === null;
+  const checkedSince = copy.checkedAt !== null && copy.checkedAt >= opened;
+  const asked = useRef(false);
+  useEffect(() => {
+    if (missing && !checkedSince && !copy.checking && !asked.current) {
+      asked.current = true;
+      copy.refresh();
+    }
+  }, [missing, checkedSince, copy]);
+  const status =
+    copy.status === 'failed'
+      ? 'failed'
+      : copy.data === null || (missing && !(checkedSince && !copy.checking))
+        ? 'loading'
+        : 'ready';
   const [outcome, setOutcome] = useState<Outcome>(null);
   const [saving, setSaving] = useState(false);
   // The form starts afresh from the stored record when this changes: after a save or a reload.
   const [formKey, setFormKey] = useState(0);
-  const doc = current ?? loaded.data;
 
   async function save(read: D, values: V) {
     setSaving(true);
@@ -116,7 +143,7 @@ function Record<D extends { version: string }, V>({
       if (result.kind === 'conflict') {
         setOutcome('conflict');
       } else {
-        setCurrent(result.doc);
+        spec.put(client, result.doc);
         setFormKey((n) => n + 1);
         setOutcome('saved');
       }
@@ -135,7 +162,7 @@ function Record<D extends { version: string }, V>({
     return (
       <Stack gap="lg">
         <BackLink {...back} />
-        <Loaded status={loaded.status} onRetry={loaded.reload}>
+        <Loaded status={status} onRetry={copy.reload}>
           <PageState state="notFound">{t(`lists.${kind}.notThere`)}</PageState>
         </Loaded>
       </Stack>
@@ -143,13 +170,13 @@ function Record<D extends { version: string }, V>({
   }
 
   return (
-    <Loaded status={loaded.status} onRetry={loaded.reload}>
+    <Loaded status={status} onRetry={copy.reload}>
       <PageShell
         title={spec.head(doc).name}
         subtitle={spec.head(doc).code}
         back={back}
         status="ready"
-        onRetry={loaded.reload}
+        onRetry={copy.reload}
       >
         {outcome === 'saved' && <FormMessage kind="saved">{t(`lists.${kind}.saved`)}</FormMessage>}
         {(outcome === 'failed' || outcome === 'forbidden' || outcome === 'refused') && (
@@ -170,10 +197,9 @@ function Record<D extends { version: string }, V>({
               <ActionButton
                 meaning="other"
                 onClick={() => {
-                  setCurrent(null);
                   setOutcome(null);
-                  setFormKey((n) => n + 1);
-                  loaded.reload();
+                  // The check brings their newer record; the form starts afresh from it.
+                  void copy.check().then(() => setFormKey((n) => n + 1));
                 }}
               >
                 {t(`lists.${kind}.conflictReload`)}

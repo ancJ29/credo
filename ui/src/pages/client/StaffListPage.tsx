@@ -31,7 +31,7 @@ import { PageShell } from '../../parts/PageShell';
 import classes from './staffList.module.css';
 import { CopyAge } from '../../parts/CopyAge';
 import type { PageProps } from '../../page';
-import { useStaffCopy } from '../../staffCopy';
+import { useCopy } from '../../copies';
 import { phoneOf, unitName } from '../../staffNames';
 import {
   type Criteria,
@@ -84,7 +84,7 @@ export function StaffListPage(page: PageProps) {
   const { user } = page;
   const { t, i18n } = useTranslation();
   const language = i18n.language as Language;
-  const loaded = useStaffCopy(page);
+  const loaded = useCopy('staff', page);
   const [params, setParams] = useSearchParams();
   const { search } = useLocation();
   const { setup, people: docs } = loaded.data ?? NOTHING_YET;

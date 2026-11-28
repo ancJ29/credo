@@ -9,6 +9,8 @@ export const staffCalls = {
   listEmployees: down,
   getEmployee: down,
   staffCopy: down,
+  customersCopy: down,
+  productsCopy: down,
   addEmployee: down,
   importEmployees: down,
   listCustomers: down,

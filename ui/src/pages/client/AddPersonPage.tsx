@@ -22,7 +22,7 @@ import {
   refusedPersonal,
 } from '../../parts/personalFields';
 import { type PageProps, refusal, useLoad } from '../../page';
-import { putStaffDoc } from '../../staffCopy';
+import { putDoc } from '../../copies';
 import { ActionButton } from '../../components/atoms/ActionButton';
 import { FormMessage } from '../../components/molecules/FormMessage';
 import { PageHeader } from '../../components/organisms/PageHeader';
@@ -107,7 +107,7 @@ export function AddPersonPage(page: PageProps) {
       setStatus('idle');
       const { employee, password } = result.reply;
       // The staff copy takes the person in, so the list shows them at its next visit without a read.
-      putStaffDoc(client, employee);
+      putDoc(client, 'staff', employee);
       if (password === null) void navigate(`/staff/${employee.employee.id}`);
       else setMade({ employee, password });
     } catch (error) {

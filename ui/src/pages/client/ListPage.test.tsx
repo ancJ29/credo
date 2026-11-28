@@ -5,7 +5,8 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { openApp, type Spied } from '../../../tests/open';
-import { ApiError } from '../../api';
+import type { CustomerDoc, ProductDoc } from '@credo/shared';
+import { ApiError, type Api } from '../../api';
 
 import { DICTIONARIES } from '../../i18n';
 
@@ -18,6 +19,24 @@ const valueOf = (input: HTMLElement) => (input as HTMLInputElement).value;
 
 /** A note's text, as the page reads it: empty unless it is a string. */
 const textOf = (value: unknown) => (typeof value === 'string' ? value : '');
+
+/** The customers' copy as the page first reads it, its docs changed. */
+const customersOnce = (
+  spied: Spied,
+  original: Api,
+  change: (docs: CustomerDoc[]) => CustomerDoc[],
+) =>
+  spied.customersCopy.mockImplementationOnce(async (version) => {
+    const read = await original.customersCopy(version);
+    return read.changed ? { ...read, data: { customers: change(read.data.customers) } } : read;
+  });
+
+/** The products' copy as the page first reads it, its docs changed. */
+const productsOnce = (spied: Spied, original: Api, change: (docs: ProductDoc[]) => ProductDoc[]) =>
+  spied.productsCopy.mockImplementationOnce(async (version) => {
+    const read = await original.productsCopy(version);
+    return read.changed ? { ...read, data: { products: change(read.data.products) } } : read;
+  });
 
 /** The text of each row of the table, cell by cell. */
 const cells = () =>
@@ -107,13 +126,16 @@ describe('the customers and the products', () => {
 
   it('A customer’s phone and address are empty in the list when the record keeps none', async () => {
     openApp('/customers', {
-      override: (spied) => {
-        spied.listCustomers.mockResolvedValue([
+      override: (spied, original) => {
+        customersOnce(spied, original, () => [
           {
-            id: '00000000-0000-4000-8000-000000000001',
-            code: 'KH-9',
-            name: 'Chỉ có tên',
-            extra: { phone: 5 },
+            customer: {
+              id: '00000000-0000-4000-8000-000000000001',
+              code: 'KH-9',
+              name: 'Chỉ có tên',
+              extra: { phone: 5 },
+            },
+            version: 'c1',
           },
         ]);
       },
@@ -125,8 +147,8 @@ describe('the customers and the products', () => {
 
   it('says there is nothing yet while a list is empty, and offers another try when it cannot be read', async () => {
     const empty = openApp('/customers', {
-      override: (spied) => {
-        spied.listCustomers.mockResolvedValue([]);
+      override: (spied, original) => {
+        customersOnce(spied, original, () => []);
       },
     });
     expect(await screen.findByText(words.lists.customers.empty)).toBeTruthy();
@@ -134,7 +156,7 @@ describe('the customers and the products', () => {
 
     openApp('/products', {
       override: (spied) => {
-        spied.listProducts.mockRejectedValueOnce(new ApiError(503));
+        spied.productsCopy.mockRejectedValueOnce(new ApiError(503));
       },
     });
     expect(screen.getByLabelText(words.common.loading)).toBeTruthy();
@@ -149,7 +171,7 @@ describe('the customers and the products', () => {
       await screen.findByRole('heading', { level: 2, name: words.nav.customers }),
     ).toBeTruthy();
     await screen.findByText('KH-001');
-    expect(office.api.listCustomers).toHaveBeenCalledOnce();
+    expect(office.api.customersCopy).toHaveBeenCalledOnce();
     const menu = within(screen.getAllByRole('navigation', { name: words.nav.menu })[0]);
     expect(menu.getByText(words.nav.customers)).toBeTruthy();
     expect(menu.getByText(words.nav.products)).toBeTruthy();
@@ -166,7 +188,7 @@ describe('the customers and the products', () => {
     expect(
       await screen.findByRole('heading', { level: 2, name: words.forbidden.title }),
     ).toBeTruthy();
-    expect(warehouse.api.listCustomers).not.toHaveBeenCalled();
+    expect(warehouse.api.customersCopy).not.toHaveBeenCalled();
     expect(
       within(screen.getAllByRole('navigation', { name: words.nav.menu })[0]).queryByText(
         words.nav.customers,
@@ -231,8 +253,8 @@ describe('the customers and the products', () => {
         .getByRole('textbox', { name: words.lists.columns.code })
         .hasAttribute('readonly'),
     ).toBe(true);
-    expect(drawn.api.getCustomer).toHaveBeenCalledOnce();
-    expect(drawn.api.listCustomers).not.toHaveBeenCalled();
+    expect(drawn.api.customersCopy).toHaveBeenCalledOnce();
+    expect(drawn.api.getCustomer).not.toHaveBeenCalled();
     drawn.unmount();
 
     openApp(`/customers/${first.id}`, { language: 'vi' });
@@ -306,15 +328,12 @@ describe('the customers and the products', () => {
     const one = DEMO_CUSTOMERS[0];
     const drawn = openApp(`/customers/${one.id}`, {
       override: (spied, original) => {
-        spied.getCustomer.mockImplementationOnce(async (id) => {
-          const read = await original.getCustomer(id);
-          return (
-            read && {
-              ...read,
-              customer: { ...read.customer, extra: { ...read.customer.extra, tier: 'gold' } },
-            }
-          );
-        });
+        customersOnce(spied, original, (docs) =>
+          docs.map((read) => ({
+            ...read,
+            customer: { ...read.customer, extra: { ...read.customer.extra, tier: 'gold' } },
+          })),
+        );
       },
     });
     await screen.findByRole('heading', { level: 2, name: one.name });
@@ -399,7 +418,7 @@ describe('the customers and the products', () => {
     expect(valueOf(screen.getByRole('textbox', { name: words.lists.columns.phone }))).toBe(
       one.extra['phone'],
     );
-    expect(drawn.api.getCustomer).toHaveBeenCalledTimes(2);
+    expect(drawn.api.customersCopy).toHaveBeenCalledTimes(2);
   });
 
   it('A save that fails says so and keeps what was typed; one the BFF refuses as no longer allowed says that', async () => {
@@ -437,7 +456,7 @@ describe('the customers and the products', () => {
   it('The customer’s page has its way back while the record is still loading', async () => {
     openApp(`/customers/${DEMO_CUSTOMERS[0].id}`, {
       override: (spied) => {
-        spied.getCustomer.mockReturnValueOnce(new Promise(() => undefined));
+        spied.customersCopy.mockReturnValueOnce(new Promise(() => undefined));
       },
     });
 
@@ -449,7 +468,7 @@ describe('the customers and the products', () => {
     const first = DEMO_CUSTOMERS[0];
     openApp(`/customers/${first.id}`, {
       override: (spied) => {
-        spied.getCustomer.mockRejectedValueOnce(new ApiError(503));
+        spied.customersCopy.mockRejectedValueOnce(new ApiError(503));
       },
     });
 
@@ -512,8 +531,8 @@ describe('the customers and the products', () => {
     expect(
       basic.getByRole('textbox', { name: words.lists.columns.code }).hasAttribute('readonly'),
     ).toBe(true);
-    expect(drawn.api.getProduct).toHaveBeenCalledOnce();
-    expect(drawn.api.listProducts).not.toHaveBeenCalled();
+    expect(drawn.api.productsCopy).toHaveBeenCalledOnce();
+    expect(drawn.api.getProduct).not.toHaveBeenCalled();
     drawn.unmount();
 
     openApp(`/products/${noted.id}`, { language: 'vi' });
@@ -670,10 +689,9 @@ describe('the customers and the products', () => {
     const hidden: Record<string, unknown> = { ...noted.extra, tier: 'gold' };
     const first = openApp(`/products/${noted.id}`, {
       override: (spied, original) => {
-        spied.getProduct.mockImplementationOnce(async (id) => {
-          const read = await original.getProduct(id);
-          return read && { ...read, product: { ...read.product, extra: hidden } };
-        });
+        productsOnce(spied, original, (docs) =>
+          docs.map((read) => ({ ...read, product: { ...read.product, extra: hidden } })),
+        );
       },
     });
     await screen.findByRole('heading', { level: 2, name: noted.name });
@@ -689,10 +707,9 @@ describe('the customers and the products', () => {
 
     const second = openApp(`/products/${quiet.id}`, {
       override: (spied, original) => {
-        spied.getProduct.mockImplementationOnce(async (id) => {
-          const read = await original.getProduct(id);
-          return read && { ...read, product: { ...read.product, extra: { note: 5 } } };
-        });
+        productsOnce(spied, original, (docs) =>
+          docs.map((read) => ({ ...read, product: { ...read.product, extra: { note: 5 } } })),
+        );
       },
     });
     await screen.findByRole('heading', { level: 2, name: quiet.name });
@@ -754,7 +771,7 @@ describe('the customers and the products', () => {
     await screen.findByRole('heading', { level: 2, name: one.name });
     expect(screen.queryByRole('alert')).toBeNull();
     expect(valueOf(screen.getByRole('textbox', { name: words.lists.columns.unit }))).toBe(one.unit);
-    expect(drawn.api.getProduct).toHaveBeenCalledTimes(2);
+    expect(drawn.api.productsCopy).toHaveBeenCalledTimes(2);
   });
 
   it('A save that fails says so, one the BFF refuses as no longer allowed says that, and one it refuses as invalid says that; each keeps what was typed', async () => {
@@ -840,7 +857,7 @@ describe('the customers and the products', () => {
     const first = DEMO_PRODUCTS[0];
     openApp(`/products/${first.id}`, {
       override: (spied) => {
-        spied.getProduct.mockRejectedValueOnce(new ApiError(503));
+        spied.productsCopy.mockRejectedValueOnce(new ApiError(503));
       },
     });
 
@@ -1207,4 +1224,97 @@ describe('the customers and the products', () => {
     ).toBeTruthy();
     expect(screen.getByRole('button', { name: wordsVi.lists.products.create })).toBeTruthy();
   });
+});
+
+describe('the lists open from a copy the browser keeps', () => {
+  const opened = (kind: 'customers' | 'products') => ({
+    list: kind === 'customers' ? DEMO_CUSTOMERS : DEMO_PRODUCTS,
+    back: words.lists[kind].back,
+  });
+
+  it('A list says how old its copy is beside Import and Add, with the icon that checks it now; the check asks the BFF again', async () => {
+    const drawn = openApp('/customers');
+    await screen.findByText('KH-001');
+    const age = screen.getByTestId('copy-age');
+    expect(age.textContent).toBe(words.common.copyNow);
+    expect(drawn.api.customersCopy).toHaveBeenCalledExactlyOnceWith('');
+    const toolbar = age.parentElement as HTMLElement;
+    expect(within(toolbar).getByRole('link', { name: words.lists.import })).toBeTruthy();
+    expect(
+      within(toolbar).getByRole('link', { name: words.lists.customers.newButton }),
+    ).toBeTruthy();
+
+    await userEvent.click(within(age).getByRole('button', { name: words.common.copyRefresh }));
+
+    await waitFor(() => expect(drawn.api.customersCopy).toHaveBeenCalledTimes(2));
+    expect(drawn.api.customersCopy).toHaveBeenLastCalledWith(
+      expect.stringMatching(/^[0-9a-f]{64}$/),
+    );
+    expect(drawn.api.getCustomer).not.toHaveBeenCalled();
+  });
+
+  it.each(['customers', 'products'] as const)(
+    'A %s record opens and goes back with no spinner and no new check inside the minute, and a save is in the list at once',
+    async (kind) => {
+      const { list, back } = opened(kind);
+      const one = list[0];
+      const drawn = openApp(`/${kind}`);
+      await screen.findByText(one.code);
+
+      await userEvent.click(screen.getAllByRole('link', { name: one.name })[0]);
+      await screen.findByRole('heading', { level: 2, name: one.name });
+      expect(screen.queryByLabelText(words.common.loading)).toBeNull();
+      await userEvent.clear(screen.getByRole('textbox', { name: words.lists.columns.name }));
+      await userEvent.type(
+        screen.getByRole('textbox', { name: words.lists.columns.name }),
+        'Tên mới',
+      );
+      await userEvent.click(screen.getByRole('button', { name: words.lists[kind].save }));
+      expect((await screen.findByRole('status')).textContent).toBe(words.lists[kind].saved);
+      await userEvent.click(screen.getByRole('link', { name: back }));
+
+      expect(await screen.findByText('Tên mới')).toBeTruthy();
+      expect(screen.queryByLabelText(words.common.loading)).toBeNull();
+      expect(
+        drawn.api[kind === 'customers' ? 'customersCopy' : 'productsCopy'],
+      ).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it.each(['customers', 'products'] as const)(
+    'A %s record added is in the list at once, with no new check',
+    async (kind) => {
+      const { back } = opened(kind);
+      const drawn = openApp(`/${kind}`);
+      await screen.findByText('KH-001'.replace('KH', kind === 'customers' ? 'KH' : 'VT'));
+      await userEvent.click(screen.getByRole('link', { name: words.lists[kind].newButton }));
+      await screen.findByRole('heading', { level: 2, name: words.lists[kind].newTitle });
+      await userEvent.type(
+        screen.getByRole('textbox', { name: words.lists.columns.code }),
+        'zz-90',
+      );
+      await userEvent.type(
+        screen.getByRole('textbox', { name: words.lists.columns.name }),
+        'Mới thêm',
+      );
+      if (kind === 'products') {
+        await userEvent.type(
+          screen.getByRole('textbox', { name: words.lists.columns.unit }),
+          'bao',
+        );
+        await userEvent.type(
+          screen.getByRole('textbox', { name: starting(words.lists.columns.price) }),
+          '5000',
+        );
+      }
+      await userEvent.click(screen.getByRole('button', { name: words.lists[kind].create }));
+      await screen.findByRole('heading', { level: 2, name: 'Mới thêm' });
+      await userEvent.click(screen.getByRole('link', { name: back }));
+
+      expect(await screen.findByText('ZZ-90')).toBeTruthy();
+      expect(
+        drawn.api[kind === 'customers' ? 'customersCopy' : 'productsCopy'],
+      ).toHaveBeenCalledTimes(1);
+    },
+  );
 });

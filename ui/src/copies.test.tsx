@@ -1,24 +1,24 @@
-import type { EmployeeDoc, StaffCopy } from '@credo/shared';
+import type { CustomerDoc, EmployeeDoc, ProductDoc, StaffCopy } from '@credo/shared';
 import { focusManager, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { type ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ApiError } from './api';
+import { type Api, ApiError } from './api';
 import type { PageProps } from './page';
 import { makeQueryClient } from './queries';
 import {
-  clearStaffCopies,
-  dropStaffCopy,
+  clearCopies,
+  dropCopy,
   CHECK_EVERY_MS,
   type KeyValue,
-  persistStaffCopy,
-  putStaffDoc,
-  STAFF_KEY,
-  type StaffData,
-  staffPersister,
+  persistCopies,
+  putDoc,
+  COPIES,
+  type CopyData,
+  copyPersisters,
   TAB_CHECK_MS,
-  useStaffCopy,
-} from './staffCopy';
+  useCopy,
+} from './copies';
 
 const SETUP = { departments: [], positions: [], extra: {} };
 const doc = (n: number, over: object = {}): EmployeeDoc => ({
@@ -67,12 +67,12 @@ function setup(answers: (version: string) => Promise<StaffCopy>) {
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={client}>{children}</QueryClientProvider>
   );
-  const open = () => renderHook(() => useStaffCopy(page), { wrapper });
+  const open = () => renderHook(() => useCopy('staff', page), { wrapper });
   return { client, staffCopy, page, open };
 }
 
 const held = (client: ReturnType<typeof makeQueryClient>) =>
-  client.getQueryData<StaffData>(STAFF_KEY);
+  client.getQueryData<CopyData['staff']>(COPIES.staff.key);
 
 afterEach(() => {
   vi.useRealTimers();
@@ -120,7 +120,7 @@ describe('the staff copy as one load', () => {
     open().unmount();
     expect(staffCopy).not.toHaveBeenCalled();
 
-    client.setQueryData(STAFF_KEY, held(client), {
+    client.setQueryData(COPIES.staff.key, held(client), {
       updatedAt: Date.now() - CHECK_EVERY_MS - 1000,
     });
     open();
@@ -138,13 +138,13 @@ describe('the staff copy as one load', () => {
       await new Promise((resolve) => setTimeout(resolve, 20));
     };
 
-    client.setQueryData(STAFF_KEY, held(client), {
+    client.setQueryData(COPIES.staff.key, held(client), {
       updatedAt: Date.now() - TAB_CHECK_MS + 60_000,
     });
     await shown();
     expect(staffCopy).not.toHaveBeenCalled();
 
-    client.setQueryData(STAFF_KEY, held(client), { updatedAt: Date.now() - TAB_CHECK_MS });
+    client.setQueryData(COPIES.staff.key, held(client), { updatedAt: Date.now() - TAB_CHECK_MS });
     await shown();
     await waitFor(() => expect(staffCopy).toHaveBeenCalledOnce());
   });
@@ -191,8 +191,8 @@ describe('a write the page made, put into the copy', () => {
     await waitFor(() => expect(result.current.status).toBe('ready'));
     const checked = result.current.checkedAt;
 
-    act(() => putStaffDoc(client, doc(2)));
-    act(() => putStaffDoc(client, { ...doc(3), version: 'e4' }));
+    act(() => putDoc(client, 'staff', doc(2)));
+    act(() => putDoc(client, 'staff', { ...doc(3), version: 'e4' }));
 
     expect(held(client)?.people.map((one) => [one.employee.code, one.version])).toEqual([
       ['EMP-1', 'e1'],
@@ -200,12 +200,12 @@ describe('a write the page made, put into the copy', () => {
       ['EMP-3', 'e4'],
     ]);
     expect(held(client)?.version).toBe(VERSION);
-    expect(client.getQueryState(STAFF_KEY)?.dataUpdatedAt).toBe(checked);
+    expect(client.getQueryState(COPIES.staff.key)?.dataUpdatedAt).toBe(checked);
   });
 
   it('Has nowhere to put a doc when no copy is held', () => {
     const { client } = setup(() => Promise.resolve(whole(VERSION)));
-    putStaffDoc(client, doc(1));
+    putDoc(client, 'staff', doc(1));
     expect(held(client)).toBeUndefined();
   });
 
@@ -224,7 +224,7 @@ describe('a write the page made, put into the copy', () => {
 
     act(() => result.current.refresh());
     await waitFor(() => expect(staffCopy).toHaveBeenCalledTimes(2));
-    act(() => putStaffDoc(client, doc(2)));
+    act(() => putDoc(client, 'staff', doc(2)));
     await act(() => {
       finish(whole('b'.repeat(64), doc(1)));
       return Promise.resolve();
@@ -242,7 +242,7 @@ describe('a write the page made, put into the copy', () => {
 describe('the copy kept in the browser', () => {
   const persistent = (kv: KeyValue, handle = 'handle.secret') => {
     const made = setup(() => Promise.resolve(whole(VERSION, doc(1))));
-    persistStaffCopy(made.client, staffPersister(kv, 'acme', handle));
+    persistCopies(made.client, copyPersisters(kv, 'acme', handle));
     return made;
   };
 
@@ -253,7 +253,7 @@ describe('the copy kept in the browser', () => {
     await waitFor(() => expect(result.current.status).toBe('ready'));
     await waitFor(() => expect(kv.held.size).toBe(1));
     const [key, stored] = [...kv.held.entries()][0];
-    expect(key).toMatch(/^staff\/acme\/[0-9a-f]{16}\/staff$/);
+    expect(key).toMatch(/^copy\/acme\/[0-9a-f]{16}\/staff$/);
     expect(key + stored).not.toContain('secret');
 
     // a new visit of the browser: a new client over the same store
@@ -312,11 +312,11 @@ describe('the copy kept in the browser', () => {
     await waitFor(() => expect(result.current.status).toBe('ready'));
     await waitFor(() => expect(kv.held.size).toBe(2));
 
-    act(() => putStaffDoc(client, doc(2)));
+    act(() => putDoc(client, 'staff', doc(2)));
     await waitFor(() => expect([...kv.held.values()].join()).toContain('EMP-2'));
 
-    await clearStaffCopies(kv);
-    await clearStaffCopies(undefined);
+    await clearCopies(kv);
+    await clearCopies(undefined);
     expect([...kv.held.keys()]).toEqual(['other/key']);
   });
 
@@ -329,14 +329,14 @@ describe('the copy kept in the browser', () => {
     // the page that wrote is not the list: no list is open to read it again
     unmount();
 
-    await act(() => dropStaffCopy(client));
+    await act(() => dropCopy(client, 'staff'));
 
     expect(kv.held.size).toBe(0);
     expect(held(client)).toBeUndefined();
 
     const plain = setup(() => Promise.resolve(whole(VERSION, doc(1))));
-    plain.client.setQueryData(STAFF_KEY, { version: VERSION, setup: SETUP, people: [] });
-    await dropStaffCopy(plain.client);
+    plain.client.setQueryData(COPIES.staff.key, { version: VERSION, setup: SETUP, people: [] });
+    await dropCopy(plain.client, 'staff');
     expect(held(plain.client)).toBeUndefined();
   });
 
@@ -350,5 +350,142 @@ describe('the copy kept in the browser', () => {
     act(() => result.current.refresh());
 
     await waitFor(() => expect(kv.held.size).toBe(0));
+  });
+});
+
+describe('the customers’ and the products’ copies are the staff copy’s own piece, one for each kind', () => {
+  const customer = (n: number, over: object = {}): CustomerDoc => ({
+    customer: {
+      id: `00000000-0000-4000-8000-00000000000${n}`,
+      code: `KH-${n}`,
+      name: `Customer ${n}`,
+      extra: {},
+      ...over,
+    },
+    version: `c${n}`,
+  });
+  const product = (n: number): ProductDoc => ({
+    product: {
+      id: `00000000-0000-4000-8000-00000000010${n}`,
+      code: `SP-${n}`,
+      name: `Product ${n}`,
+      unit: 'bao',
+      price: 1000,
+      stocked: true,
+      extra: {},
+    },
+    version: `p${n}`,
+  });
+  const lists = () => {
+    const client = makeQueryClient();
+    const customersCopy = vi.fn(
+      (version: string): Promise<Awaited<ReturnType<Api['customersCopy']>>> =>
+        Promise.resolve(
+          version === VERSION
+            ? { changed: false, version }
+            : {
+                changed: true,
+                version: VERSION,
+                data: { customers: [customer(2), customer(1)] },
+              },
+        ),
+    );
+    const productsCopy = vi.fn((): Promise<Awaited<ReturnType<Api['productsCopy']>>> =>
+      Promise.resolve({ changed: true, version: VERSION, data: { products: [product(1)] } }),
+    );
+    const page = {
+      api: { customersCopy, productsCopy },
+      onSignedOut: vi.fn(),
+      onForbidden: vi.fn(),
+    } as unknown as PageProps;
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    );
+    return { client, customersCopy, productsCopy, page, wrapper };
+  };
+
+  it('Reads each kind under its own key, and a doc a write answered is put in its place in code order with the version kept', async () => {
+    const { client, page, wrapper, customersCopy } = lists();
+    const { result } = renderHook(() => useCopy('customers', page), { wrapper });
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+    expect(customersCopy).toHaveBeenCalledExactlyOnceWith('');
+    // as the BFF would answer, in code order; the fake here answers out of order, so the data is as sent
+    act(() => putDoc(client, 'customers', customer(3)));
+    act(() => putDoc(client, 'customers', { ...customer(2), version: 'c9' }));
+    const data = client.getQueryData<CopyData['customers']>(COPIES.customers.key);
+    expect(data?.customers.map((one) => [one.customer.code, one.version])).toEqual([
+      ['KH-1', 'c1'],
+      ['KH-2', 'c9'],
+      ['KH-3', 'c3'],
+    ]);
+    expect(data?.version).toBe(VERSION);
+    // a copy not held has nothing to put a doc in
+    act(() => putDoc(client, 'products', product(1)));
+    expect(client.getQueryData(COPIES.products.key)).toBeUndefined();
+  });
+
+  it('A page with no age line checks at every open, whatever the age of the copy', async () => {
+    const { client, page, wrapper, productsCopy } = lists();
+    client.setQueryData(
+      COPIES.products.key,
+      { version: VERSION, products: [product(1)] },
+      { updatedAt: Date.now() },
+    );
+    const quiet = renderHook(() => useCopy('products', page), { wrapper });
+    await waitFor(() => expect(quiet.result.current.status).toBe('ready'));
+    expect(productsCopy).not.toHaveBeenCalled();
+    quiet.unmount();
+
+    renderHook(() => useCopy('products', page, { every: true }), { wrapper });
+    await waitFor(() => expect(productsCopy).toHaveBeenCalledOnce());
+  });
+
+  it('Keeps each kind in a place of its own, restores it without a read, and a copy dropped leaves the other kind', async () => {
+    const kv = memory();
+    const first = lists();
+    persistCopies(first.client, copyPersisters(kv, 'acme', 'handle.secret'));
+    const customers = renderHook(() => useCopy('customers', first.page), {
+      wrapper: first.wrapper,
+    });
+    const products = renderHook(() => useCopy('products', first.page), { wrapper: first.wrapper });
+    await waitFor(() => expect(customers.result.current.status).toBe('ready'));
+    await waitFor(() => expect(products.result.current.status).toBe('ready'));
+    await waitFor(() => expect(kv.held.size).toBe(2));
+    expect([...kv.held.keys()].map((key) => key.split('/').at(-1)).sort()).toEqual([
+      'customers',
+      'products',
+    ]);
+
+    const again = lists();
+    persistCopies(again.client, copyPersisters(kv, 'acme', 'handle.secret'));
+    const restored = renderHook(() => useCopy('customers', again.page), {
+      wrapper: again.wrapper,
+    });
+    await waitFor(() => expect(restored.result.current.status).toBe('ready'));
+    expect(restored.result.current.data?.customers).toHaveLength(2);
+
+    // the page that wrote is not the list: no list is open to read it again
+    products.unmount();
+    await act(() => dropCopy(first.client, 'products'));
+    expect(first.client.getQueryData(COPIES.products.key)).toBeUndefined();
+    expect(first.client.getQueryData(COPIES.customers.key)).toBeDefined();
+    expect([...kv.held.keys()].map((key) => key.split('/').at(-1))).toEqual(['customers']);
+  });
+
+  it('A 403 drops that kind’s copy alone', async () => {
+    const kv = memory();
+    const made = lists();
+    persistCopies(made.client, copyPersisters(kv, 'acme', 'handle.secret'));
+    const customers = renderHook(() => useCopy('customers', made.page), { wrapper: made.wrapper });
+    await waitFor(() => expect(customers.result.current.status).toBe('ready'));
+    renderHook(() => useCopy('products', made.page), { wrapper: made.wrapper });
+    await waitFor(() => expect(kv.held.size).toBe(2));
+    made.productsCopy.mockImplementation(() => Promise.reject(new ApiError(403)));
+
+    const products = renderHook(() => useCopy('products', made.page), { wrapper: made.wrapper });
+    act(() => products.result.current.refresh());
+
+    await waitFor(() => expect(kv.held.size).toBe(1));
+    expect(made.client.getQueryData(COPIES.customers.key)).toBeDefined();
   });
 });

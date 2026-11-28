@@ -310,13 +310,26 @@ describe('a new order', () => {
     expect((await heading(words.forbidden.title)).textContent).toBe(words.forbidden.title);
   });
 
+  it('picks from the customers’ and the products’ copies, each asked once, and reads neither list whole', async () => {
+    const drawn = openApp('/orders/new', { as: LAN });
+    await heading(words.orders.newTitle);
+    await screen.findByRole('option', { name: /KH-001/ });
+
+    expect(drawn.api.customersCopy).toHaveBeenCalledExactlyOnceWith('');
+    expect(drawn.api.productsCopy).toHaveBeenCalledExactlyOnceWith('');
+    expect(drawn.api.listCustomers).not.toHaveBeenCalled();
+    expect(drawn.api.listProducts).not.toHaveBeenCalled();
+  });
+
   it('says the lists could not be loaded, and that nothing is chosen yet', async () => {
     openApp('/orders/new', {
       as: LAN,
-      override: (spied) => spied.listProducts.mockRejectedValue(new ApiError(503)),
+      override: (spied) => spied.productsCopy.mockRejectedValueOnce(new ApiError(503)),
     });
 
     expect((await screen.findByRole('alert')).textContent).toContain(words.common.loadFailed);
+    await userEvent.click(screen.getByRole('button', { name: words.common.retry }));
+    expect(await screen.findByRole('option', { name: /KH-001/ })).toBeTruthy();
   });
 
   it('a quantity cleared before the line is added counts as one, and a line whose product the list no longer holds is not drawn', async () => {
@@ -332,9 +345,19 @@ describe('a new order', () => {
     openApp(at(draftToday), {
       as: LAN,
       override: (spied, original) =>
-        spied.listProducts.mockImplementation(async () =>
-          (await original.listProducts()).filter((one) => one.id !== draftToday.lines[0].productId),
-        ),
+        spied.productsCopy.mockImplementation(async (version) => {
+          const read = await original.productsCopy(version);
+          return read.changed
+            ? {
+                ...read,
+                data: {
+                  products: read.data.products.filter(
+                    (one) => one.product.id !== draftToday.lines[0].productId,
+                  ),
+                },
+              }
+            : read;
+        }),
     });
     await heading(orderTitle(draftToday.number));
     await formReady();

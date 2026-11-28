@@ -10,6 +10,7 @@ import {
   addProductRequestSchema,
   customerDocSchema,
   customerListReplySchema,
+  customersCopySchema,
   customerSchema,
   importCustomersReplySchema,
   importProductsReplySchema,
@@ -17,13 +18,14 @@ import {
   priceSchema,
   productDocSchema,
   productListReplySchema,
+  productsCopySchema,
   productSchema,
   saveCustomerRequestSchema,
   saveProductRequestSchema,
   UNIT_MAX,
 } from './lists';
 import { recordKeys } from './records';
-import { listImportRoute, ROUTES } from './wire';
+import { copyRoute, listImportRoute, ROUTES } from './wire';
 
 const id = '00000000-0000-4000-8000-000000000001';
 
@@ -217,6 +219,38 @@ describe('the routes and the keys', () => {
     expect(tenant.customer('c1').startsWith(tenant.productPrefix)).toBe(false);
     expect(tenant.customer('c1').startsWith(tenant.employeePrefix)).toBe(false);
     expect(tenant.customer('c1').startsWith(tenant.all)).toBe(true);
+  });
+});
+
+describe('the copies of the lists', () => {
+  const version = 'a'.repeat(64);
+  const customer = { id, code: 'KH-1', name: 'A', extra: {} };
+  const product = {
+    id,
+    code: 'SP-1',
+    name: 'B',
+    unit: 'bao',
+    price: 1000,
+    stocked: true,
+    extra: {},
+  };
+
+  it('Each list is one copy route, and its answer is no change or the records each with its version', () => {
+    expect(copyRoute('customers')).toBe('/api/copies/customers');
+    expect(copyRoute('products')).toBe('/api/copies/products');
+    for (const [schema, list, record] of [
+      [customersCopySchema, 'customers', { customer, version }],
+      [productsCopySchema, 'products', { product, version }],
+    ] as const) {
+      expect(schema.safeParse({ changed: false, version }).success).toBe(true);
+      expect(schema.safeParse({ changed: true, version, data: { [list]: [record] } }).success).toBe(
+        true,
+      );
+      expect(schema.safeParse({ changed: true, version, data: { [list]: [{}] } }).success).toBe(
+        false,
+      );
+      expect(schema.safeParse({ changed: true, version }).success).toBe(false);
+    }
   });
 });
 

@@ -250,7 +250,7 @@ describe('words in', () => {
       await world.returned(world.edit('nav.orders', 1, 'Orders!')),
     );
     expect(english.out).toContain(
-      'change English nav.orders (en.ts line 30)\n  now:    Orders\n  theirs: Orders!',
+      'change English nav.orders (en.ts line 36)\n  now:    Orders\n  theirs: Orders!',
     );
   });
 
@@ -390,7 +390,7 @@ describe('words in', () => {
     const result = await world.wordsIn(file);
     expect(result.status).toBe(0);
     expect(result.out).toContain(
-      'clash Vietnamese nav.orders (vi.ts line 31), not written\n  sent:   Đơn hàng\n  now:    Đơn\n  theirs: Đơn đặt hàng',
+      'clash Vietnamese nav.orders (vi.ts line 37), not written\n  sent:   Đơn hàng\n  now:    Đơn\n  theirs: Đơn đặt hàng',
     );
     expect(result.out).toContain('gone nav.deliveries: no longer in the app, not written');
     expect(result.out).toContain('0 changes, 1 clashes, 1 keys gone, 0 notes');
@@ -402,11 +402,11 @@ describe('words in', () => {
     const vi = await readFile(world.viFile, 'utf8');
     await writeFile(world.viFile, vi.replace("orders: 'Đơn hàng',", "orders: 'Đơn p1',"));
     const second = await world.wordsIn(await world.returned(world.edit('nav.orders', 2, 'Đơn p2')));
-    expect(second.out).toContain('clash Vietnamese nav.orders (vi.ts line 31), not written');
+    expect(second.out).toContain('clash Vietnamese nav.orders (vi.ts line 37), not written');
     expect(second.out).toContain('  now:    Đơn p1\n  theirs: Đơn p2');
     expect(second.out).toContain('0 changes, 1 clashes');
     const alike = await world.wordsIn(await world.returned(world.edit('nav.orders', 2, 'Đơn p1')));
-    expect(alike.out).toBe(`already so Vietnamese nav.orders (vi.ts line 31)\n${NONE}`);
+    expect(alike.out).toBe(`already so Vietnamese nav.orders (vi.ts line 37)\n${NONE}`);
   });
 
   it('finds each of the 910 keys in each word file, as the app reads it', async () => {

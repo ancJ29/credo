@@ -27,8 +27,11 @@ import {
   configDocSchema,
   type PictureKind,
   type Customer,
+  type CopyKind,
   type CustomerDoc,
   customerDocSchema,
+  type CustomersCopy,
+  customersCopySchema,
   customerListReplySchema,
   customerRoutes,
   type DeliverSentRequest,
@@ -141,6 +144,8 @@ import {
   type SetPasswordReply,
   setPasswordReplySchema,
   type StaffSetupDoc,
+  type ProductsCopy,
+  productsCopySchema,
   type StaffCopy,
   staffCopySchema,
   staffSetupDocSchema,
@@ -332,6 +337,14 @@ export function createApi({
     const parsed = schema.safeParse(await response.json().catch(() => null));
     if (!parsed.success) throw new ApiError(null);
     return parsed.data;
+  }
+
+  /** A copy route's answer: the version held is sent in the query, none held sends none. */
+  async function copyOf<T>(kind: CopyKind, version: string, schema: Schema<T>) {
+    const sent = version === '' ? '' : `?version=${encodeURIComponent(version)}`;
+    const response = await send('GET', `${copyRoute(kind)}${sent}`);
+    if (!response.ok) throw new ApiError(response.status);
+    return await read(response, schema);
   }
 
   /** The record a 409 carries as it is now, or null when the answer holds none the schema reads. */
@@ -729,10 +742,17 @@ export function createApi({
     /** The staff copy: the setup and every person when the version sent is not the BFF's, or "no
      * change" when it is. No version is none held. */
     async staffCopy(version: string): Promise<StaffCopy> {
-      const sent = version === '' ? '' : `?version=${encodeURIComponent(version)}`;
-      const response = await send('GET', `${copyRoute('staff')}${sent}`);
-      if (!response.ok) throw new ApiError(response.status);
-      return await read(response, staffCopySchema);
+      return await copyOf('staff', version, staffCopySchema);
+    },
+
+    /** The customers' copy, as the staff copy is: every customer with its version, or "no change". */
+    async customersCopy(version: string): Promise<CustomersCopy> {
+      return await copyOf('customers', version, customersCopySchema);
+    },
+
+    /** The products' copy, as the customers' is. */
+    async productsCopy(version: string): Promise<ProductsCopy> {
+      return await copyOf('products', version, productsCopySchema);
     },
 
     /** A code already taken is a result: the form says so and keeps what was typed. */

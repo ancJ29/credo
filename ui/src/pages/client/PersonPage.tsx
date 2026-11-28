@@ -37,7 +37,7 @@ import {
   refusedFields,
 } from '../../parts/ownFields';
 import { type PageProps, refusal, useLoad } from '../../page';
-import { putStaffDoc, useStaffCopy } from '../../staffCopy';
+import { putDoc, useCopy } from '../../copies';
 import { PermissionEditor } from '../../parts/PermissionEditor';
 import { PhotoPanel } from '../../parts/PhotoPanel';
 import { EmailPanel, PasskeysPanel, QrPanel } from '../../parts/SignInPanels';
@@ -613,7 +613,7 @@ export function PersonPage(page: PageProps) {
   const { api } = page;
   const { id = '' } = useParams();
   const client = useQueryClient();
-  const copy = useStaffCopy(page);
+  const copy = useCopy('staff', page);
   const [opened] = useState(() => Date.now());
   const doc = copy.data?.people.find((one) => one.employee.id === id) ?? null;
   const setup = copy.data?.setup ?? null;
@@ -689,7 +689,7 @@ export function PersonPage(page: PageProps) {
 
   /** What a write answered with the person's doc: the copy takes it, and the form starts afresh. */
   const took = (written: EmployeeDoc) => {
-    putStaffDoc(client, written);
+    putDoc(client, 'staff', written);
     setFormKey((n) => n + 1);
   };
 
@@ -745,12 +745,12 @@ export function PersonPage(page: PageProps) {
           onPasskeysRemoved={() => setPasskeysNow(0)}
           codeChanged={codeChanged}
           onCodeChanged={(next) => {
-            putStaffDoc(client, next);
+            putDoc(client, 'staff', next);
             setOutcome(null);
             setCodeChanged(next.employee.code);
           }}
           onEmailChanged={(next) => {
-            putStaffDoc(client, next);
+            putDoc(client, 'staff', next);
             setOutcome(null);
           }}
           onConflict={() => setOutcome('conflict')}

@@ -514,6 +514,54 @@ describe('the API client', () => {
       expect(calls.map((call) => call.init.method)).toEqual(['GET', 'GET', 'GET']);
     });
 
+    it('asks each list’s copy at its own route as the staff copy is asked, and reads the records with their versions', async () => {
+      const version = 'a'.repeat(64);
+      const customer = {
+        id: '00000000-0000-4000-8000-000000000001',
+        code: 'KH-1',
+        name: 'Lan',
+        extra: {},
+      };
+      const product = {
+        id: '00000000-0000-4000-8000-000000000002',
+        code: 'SP-1',
+        name: 'Gạo',
+        unit: 'bao',
+        price: 1000,
+        stocked: true,
+        extra: {},
+      };
+      const { calls, api } = fake(
+        json({ changed: true, version, data: { customers: [{ customer, version: 'c1' }] } }),
+        json({ changed: false, version }),
+        json({}, 403),
+        json({ changed: true, version, data: { products: [{ product, version: 'p1' }] } }),
+        json({ changed: false, version }),
+        json({}, 503),
+      );
+
+      expect(await api.customersCopy('')).toMatchObject({
+        changed: true,
+        data: { customers: [{ version: 'c1' }] },
+      });
+      expect(await api.customersCopy(version)).toEqual({ changed: false, version });
+      await expect(api.customersCopy('b c')).rejects.toMatchObject({ status: 403 });
+      expect(await api.productsCopy('')).toMatchObject({
+        changed: true,
+        data: { products: [{ version: 'p1' }] },
+      });
+      expect(await api.productsCopy(version)).toEqual({ changed: false, version });
+      await expect(api.productsCopy('b c')).rejects.toMatchObject({ status: 503 });
+      expect(calls.map((call) => call.path)).toEqual([
+        '/api/copies/customers',
+        `/api/copies/customers?version=${version}`,
+        '/api/copies/customers?version=b%20c',
+        '/api/copies/products',
+        `/api/copies/products?version=${version}`,
+        '/api/copies/products?version=b%20c',
+      ]);
+    });
+
     it('adds a person, a code already taken being a result, and reads the first password the root is given', async () => {
       const added = { employee: personDoc, password: 'Abcdef1!' };
       const { calls, api } = fake(json(added, 201), json({}, 409), json({}, 503));
