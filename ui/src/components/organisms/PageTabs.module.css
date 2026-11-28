@@ -1,0 +1,11 @@
+/* A phone's tabs scroll sideways rather than wrap. */
+.list {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+
+.tab {
+  flex-shrink: 0;
+}

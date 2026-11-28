@@ -730,6 +730,16 @@ export const GUIDELINE: {
           is: 'content',
           line: 'The line under the title (a code, a day, an intro), dimmed; none draws none.',
         },
+        {
+          prop: 'lead',
+          is: 'content',
+          line: 'A record’s picture, before the title: a person’s avatar; none draws none.',
+        },
+        {
+          prop: 'tags',
+          is: 'content',
+          line: 'The words that mark the record, after the title and before its chip: a short name.',
+        },
       ],
       decides: [
         { what: 'The title’s style.', from: [{ table: 'TYPE', key: 'pageTitle' }] },
@@ -748,6 +758,10 @@ export const GUIDELINE: {
         {
           name: 'With status and subtitle',
           line: 'The title with the record’s chip, its line under it.',
+        },
+        {
+          name: 'A person',
+          line: 'The avatar, the name, its tag and chip, the line under them and the acts beside.',
         },
       ],
       serves: 'A screen picks parts, never a style',
@@ -1376,6 +1390,82 @@ export const GUIDELINE: {
       used: true,
     },
     {
+      part: 'PageTabs',
+      takes: [
+        {
+          prop: 'tabs',
+          is: 'content',
+          line: 'The tabs: each its name, its words and what it shows when open.',
+        },
+        { prop: 'value', is: 'content', line: 'The tab that is open; the screen holds it.' },
+        { prop: 'onChange', is: 'content', line: 'What the screen does when another is pressed.' },
+      ],
+      decides: [
+        {
+          what: 'The gap between the line of names and the open panel.',
+          from: [{ table: 'SPACING', key: 'lg' }],
+        },
+      ],
+      fixes: [
+        'Its line: the names at the start over a rule, the open one marked in the brand’s tone.',
+        'Its panels: only the open one is drawn, so what a panel reads, it reads when its tab opens.',
+        'Its phone: the names scroll sideways and never wrap.',
+      ],
+      states: [
+        { name: 'First open', line: 'The first tab marked, its panel under the line.' },
+        { name: 'Another open', line: 'A later tab marked, its panel under the line.' },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/components/organisms/PageTabs.test.tsx' },
+      followed: 'yes',
+    },
+    {
+      part: 'SaveBar',
+      takes: [
+        {
+          prop: 'subject',
+          is: 'content',
+          line: 'Whose changes these are: a group’s or a person’s name.',
+        },
+        {
+          prop: 'fields',
+          is: 'content',
+          line: 'The names of the fields that changed, in the order drawn.',
+        },
+        {
+          prop: 'problem',
+          is: 'content',
+          line: 'What is missing before it can be saved; none draws none.',
+        },
+        { prop: 'busy', is: 'meaning', line: 'Whether the save is under way.' },
+        { prop: 'onUndo', is: 'content', line: 'What Undo does.' },
+      ],
+      decides: [
+        { what: 'The marker’s tone.', from: [{ table: 'TONES', key: 'warning' }] },
+        { what: 'The problem’s tone.', from: [{ table: 'TONES', key: 'danger' }] },
+      ],
+      fixes: [
+        'Its place: sticky at the foot of the screen while the form scrolls, above a phone’s menu bar.',
+        'Its acts: Undo quiet, then the one main Save, which reads Save on a phone; a problem holds the Save back.',
+        'Its count: the words say one change or many, with the subject and the fields.',
+      ],
+      states: [
+        {
+          name: 'Changes',
+          tone: 'warning',
+          line: 'The count, the subject and the fields, Undo and Save.',
+        },
+        {
+          name: 'A problem',
+          tone: 'danger',
+          line: 'The same, with what is missing under it and Save held back.',
+        },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/components/organisms/SaveBar.test.tsx' },
+      followed: 'yes',
+    },
+    {
       part: 'Dialog',
       takes: [
         { prop: 'opened', is: 'meaning', line: 'Whether it is open over its page.' },
@@ -1901,11 +1991,20 @@ export const GUIDELINE: {
       takes: [
         { prop: 'label', is: 'content', line: 'The name of the fact.' },
         { prop: 'value', is: 'content', line: 'The fact; none draws a dash.' },
+        {
+          prop: 'mark',
+          is: 'meaning',
+          line: 'A word beside the value in a meaning, warning or danger: a licence’s days left.',
+        },
       ],
       decides: [{ what: 'The label’s style.', from: [{ table: 'TYPE', key: 'fieldLabel' }] }],
-      fixes: ['A dash for no value, and the small gap between the label and the value.'],
+      fixes: [
+        'A dash for no value, and the small gap between the label and the value.',
+        'The mark’s look: a `Tag` in the meaning it is given, beside the value.',
+      ],
       states: [
         { name: 'With a value, and with none', line: 'A label over its value, or over a dash.' },
+        { name: 'With a mark', tone: 'warning', line: 'The value with its mark beside it.' },
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/design-system/guideline.test.ts' },

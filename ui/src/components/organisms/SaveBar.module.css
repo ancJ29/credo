@@ -1,0 +1,13 @@
+/* The save bar stays at the foot of the screen while its group scrolls; a phone's menu bar is above it. */
+.bar {
+  position: sticky;
+  bottom: var(--mantine-spacing-md);
+  z-index: 11;
+  border-color: var(--credo-brand-text);
+}
+
+@media (max-width: 47.99em) {
+  .bar {
+    bottom: 4.5rem;
+  }
+}

@@ -26,6 +26,8 @@ import { DetailField } from '../components/molecules/DetailField';
 import { FormMessage } from '../components/molecules/FormMessage';
 import { TableScroll } from '../components/molecules/TableScroll';
 import { PageState } from '../components/organisms/PageState';
+import { PageTabs } from '../components/organisms/PageTabs';
+import { SaveBar } from '../components/organisms/SaveBar';
 import { Panel } from '../components/organisms/Panel';
 import { priceOf } from '../number';
 import { SAMPLES, useLanguage } from './samples';
@@ -604,3 +606,47 @@ function ActionMenuSample({ name }: { name: string }) {
 export const ActionMenuStates = platesOf('ActionMenu', ({ name }) => (
   <ActionMenuSample name={name} />
 ));
+
+/** The tabs of a person's page at each state: the first open, and a later one, each pressable. */
+function PageTabsSample({ name }: { name: string }) {
+  const { t } = useTranslation();
+  const words = SAMPLES[useLanguage()];
+  const [open, setOpen] = useState(name === 'First open' ? 'profile' : 'history');
+  const tab = (value: 'profile' | 'signIn' | 'permissions' | 'history') => ({
+    value,
+    label: t(`person.tab.${value}`),
+    panel: <Text>{`${t(`person.tab.${value}`)}: ${words.person}`}</Text>,
+  });
+  return (
+    <Stack w={520} maw="100%">
+      <PageTabs
+        tabs={[tab('profile'), tab('signIn'), tab('permissions'), tab('history')]}
+        value={open}
+        onChange={setOpen}
+      />
+    </Stack>
+  );
+}
+
+/** The tabs open on the first and on a later one. */
+export const PageTabsStates = platesOf('PageTabs', ({ name }) => <PageTabsSample name={name} />);
+
+/** The save bar at each state, in a form: counting changes, and holding the save back for a problem. */
+function SaveBarSample({ name }: { name: string }) {
+  const { t } = useTranslation();
+  const words = SAMPLES[useLanguage()];
+  return (
+    <Stack w={640} maw="100%">
+      <SaveBar
+        subject={words.person}
+        fields={[t('person.phone'), t('person.note')]}
+        problem={name === 'A problem' ? t('fields.invalidDate') : null}
+        busy={false}
+        onUndo={() => undefined}
+      />
+    </Stack>
+  );
+}
+
+/** The bar with its changes, and with a problem. */
+export const SaveBarStates = platesOf('SaveBar', ({ name }) => <SaveBarSample name={name} />);

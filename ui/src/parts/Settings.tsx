@@ -32,7 +32,7 @@ import {
 } from '../settingsGroups';
 import type { PageProps } from '../page';
 import { SettingsLanding } from './SettingsLanding';
-import { SettingsSaveBar } from './SettingsSaveBar';
+import { SaveBar } from '../components/organisms/SaveBar';
 import { useDraft } from '../useDraft';
 
 type Props = {
@@ -205,11 +205,11 @@ function SettingsForm({
             onRemove={remove}
           />
           {changed.length > 0 && (
-            <SettingsSaveBar
-              group={t(`settings.group.${saved.id}.name`)}
+            <SaveBar
+              subject={t(`settings.group.${saved.id}.name`)}
               fields={changed.map((field) => t(FIELD_WORDS[field]))}
               problem={problem}
-              saving={saving}
+              busy={saving}
               onUndo={() => setDraft((was) => withGroup(was, config, saved))}
             />
           )}

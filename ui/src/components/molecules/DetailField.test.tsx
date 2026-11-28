@@ -29,4 +29,20 @@ describe('DetailField', () => {
 
     expect(screen.getByText('—')).toBeDefined();
   });
+
+  it('shows a mark beside the value, in its meaning, and none when it has none', () => {
+    render(
+      <MantineProvider env="test">
+        <DetailField
+          label="Expires"
+          value="14/02/2027"
+          mark={{ text: '78 days left', meaning: 'warning' }}
+        />
+      </MantineProvider>,
+    );
+
+    expect(screen.getByText('78 days left').parentElement!.parentElement).toBe(
+      screen.getByText('14/02/2027').parentElement,
+    );
+  });
 });

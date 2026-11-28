@@ -19,7 +19,7 @@ import { useCopy } from '../copies';
 import { Loaded } from '../frame/Loaded';
 import { type PageProps, refusal, useLoad } from '../page';
 import { PermissionEditor } from './PermissionEditor';
-import { SettingsSaveBar } from './SettingsSaveBar';
+import { SaveBar } from '../components/organisms/SaveBar';
 import { SettingsSection } from './SettingsSection';
 import classes from './settings.module.css';
 import {
@@ -398,11 +398,11 @@ function StaffForm({ setup, people, saving, outcome, onSave, onRefused, onReload
           </SettingsSection>
         </Stack>
         {changed.length > 0 && (
-          <SettingsSaveBar
-            group={t('settings.group.staff.name')}
+          <SaveBar
+            subject={t('settings.group.staff.name')}
             fields={changed}
             problem={null}
-            saving={saving}
+            busy={saving}
             onUndo={() => {
               setDepartments(first.departments);
               setPositions(first.positions);

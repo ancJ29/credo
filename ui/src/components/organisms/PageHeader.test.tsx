@@ -50,4 +50,44 @@ describe('PageHeader', () => {
     expect(title.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(line.parentElement).toBe(title.closest('div')!.parentElement);
   });
+
+  it('a lead stands before the title and the tags after it, before the status chip; the acts stay beside the title', () => {
+    render(
+      <MantineProvider env="test">
+        <PageHeader
+          title="Staff member"
+          lead={<span data-testid="lead" />}
+          tags={<span data-testid="tag" />}
+          status="active"
+          subtitle="NV-001"
+          actions={<button>Edit</button>}
+        />
+      </MantineProvider>,
+    );
+
+    const title = screen.getByRole('heading', { name: 'Staff member', level: 2 });
+    const follows = (a: Node, b: Node) =>
+      Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(follows(screen.getByTestId('lead'), title)).toBe(true);
+    expect(follows(title, screen.getByTestId('tag'))).toBe(true);
+    expect(
+      follows(screen.getByTestId('tag'), document.querySelector('[data-status="active"]')!),
+    ).toBe(true);
+    expect(follows(title, screen.getByRole('button', { name: 'Edit' }))).toBe(true);
+    expect(follows(screen.getByRole('button', { name: 'Edit' }), screen.getByText('NV-001'))).toBe(
+      true,
+    );
+  });
+
+  it('tags with no status still stand after the title', () => {
+    render(
+      <MantineProvider env="test">
+        <PageHeader title="Staff member" tags={<span data-testid="tag" />} />
+      </MantineProvider>,
+    );
+
+    expect(screen.getByTestId('tag').parentElement).toBe(
+      screen.getByRole('heading', { name: 'Staff member' }).parentElement,
+    );
+  });
 });
