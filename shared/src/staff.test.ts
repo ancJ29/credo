@@ -13,8 +13,10 @@ import {
   setPasswordRequestSchema,
   setRootPasswordRequestSchema,
   staffConfig,
+  staffCopySchema,
   staffSetupSchema,
 } from './staff';
+import { copyQuerySchema, copyRoute } from './wire';
 
 const OFF = {
   personalPhone: false,
@@ -366,5 +368,40 @@ describe('staff', () => {
         fields: { birthDate: true, address: true },
       }).success,
     ).toBe(true);
+  });
+});
+
+describe('the staff copy', () => {
+  const version = 'a'.repeat(64);
+  const setup = { departments: [], positions: [], extra: {} };
+  const doc = {
+    employee: person,
+    version: 'b'.repeat(64),
+    signIn: { name: 'EMP-0001', ready: false },
+  };
+
+  it('is asked at one route, with a version or none, and a version that is no tag is refused', () => {
+    expect(copyRoute('staff')).toBe('/api/copies/staff');
+    expect(copyQuerySchema.safeParse({}).success).toBe(true);
+    expect(copyQuerySchema.safeParse({ version }).success).toBe(true);
+    expect(copyQuerySchema.safeParse({ version: 'A'.repeat(64) }).success).toBe(false);
+    expect(copyQuerySchema.safeParse({ version, other: 1 }).success).toBe(false);
+  });
+
+  it('parses both answers: no change with nothing more, and the whole with its data', () => {
+    expect(staffCopySchema.safeParse({ changed: false, version }).success).toBe(true);
+    expect(
+      staffCopySchema.safeParse({ changed: true, version, data: { setup, people: [doc] } }).success,
+    ).toBe(true);
+  });
+
+  it('refuses a no-change answer that carries data, and a whole one without it', () => {
+    expect(
+      staffCopySchema.safeParse({ changed: false, version, data: { setup, people: [] } }).success,
+    ).toBe(false);
+    expect(staffCopySchema.safeParse({ changed: true, version }).success).toBe(false);
+    expect(
+      staffCopySchema.safeParse({ changed: true, version, data: { setup, people: [{}] } }).success,
+    ).toBe(false);
   });
 });

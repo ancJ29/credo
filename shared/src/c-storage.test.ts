@@ -190,6 +190,37 @@ describe('listing records', () => {
   });
 });
 
+describe('the c-storage client reading a list tag', () => {
+  it('sends the prefix as one encoded query value with its own keys, and reads the tag', async () => {
+    const { calls, call } = fake(
+      new Response('{"tag":"T1"}', { status: 200 }),
+      new Response('{"tag":""}', { status: 200 }),
+    );
+    expect(await connect(call).listTag('tenant.a b&c.employee.')).toBe('T1');
+    expect(await connect(call).listTag('p.')).toBe('');
+    expect(calls[0]?.url).toBe(
+      'http://cs.test/api/list-tags/svc%20a?prefix=tenant.a%20b%26c.employee.',
+    );
+    expect(calls[0]?.init.method).toBe('GET');
+    expect(headersOf(calls[0]).get('x-access-key')).toBe('service-key');
+  });
+
+  it('reads a 404, any other refusal, a tag in no known shape and no answer as an error', async () => {
+    for (const answer of [
+      new Response('{}', { status: 404 }),
+      new Response('{}', { status: 400 }),
+      new Response('{}', { status: 200 }),
+      new Response('not json', { status: 200 }),
+      new TypeError('fetch failed'),
+    ]) {
+      const error = await connect(fake(answer).call)
+        .listTag('p.')
+        .catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(CStorageError);
+    }
+  });
+});
+
 describe('registering a service', () => {
   const connection = (call: typeof fetch) => ({
     baseUrl: 'http://cs.test',
