@@ -232,7 +232,7 @@ function OpenSide<Line extends { id: string }>({
  * goes back and forth. The names of the people an act was on come from `nameOf`, from the staff copy
  * the page already holds; one it lacks shows the act alone.
  */
-export function HistoryView({
+function HistoryView({
   page,
   id,
   version,
