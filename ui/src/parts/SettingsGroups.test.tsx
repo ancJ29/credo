@@ -1,4 +1,4 @@
-import { NO_PICTURES, type TenantConfig } from '@credo/shared';
+import { NO_PICTURES, type TenantConfig, type UserView } from '@credo/shared';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useLocation } from 'react-router';
@@ -14,6 +14,7 @@ import {
   settingsAddress,
   withGroup,
 } from '../settingsGroups';
+import type { PageProps } from '../page';
 import { Settings } from './Settings';
 
 const config: TenantConfig = {
@@ -45,6 +46,19 @@ const props = (more: Partial<Props> = {}): Props => ({
   ...more,
 });
 
+/** The staff page stands in for the real one, which has its own tests. */
+vi.mock('./StaffSettings', () => ({ StaffSettings: () => <p>the staff page</p> }));
+
+const ROOT: UserView = { name: 'root', root: true, permissions: {} };
+const pageProps = (user: UserView): PageProps => ({
+  api: {} as never,
+  user,
+  onSignedOut: vi.fn(),
+  onForbidden: vi.fn(),
+  today: () => '2026-11-28',
+  shrink: vi.fn(),
+});
+
 const words = DICTIONARIES.en.settings;
 const wordsVi = DICTIONARIES.vi.settings;
 
@@ -73,11 +87,11 @@ const typeName = (text: string) =>
   userEvent.type(screen.getByLabelText(new RegExp(words.name)), text);
 
 describe('the one list of groups', () => {
-  it('holds the seven groups in order, the first two ready under Company and the last five coming under Operations', () => {
+  it('holds the seven groups in order, the first two ready under Company, Staff keeping its own record, and the last four coming under Operations', () => {
     expect(GROUPS.map((group) => [group.id, group.section, group.status])).toEqual([
       ['branding', 'company', 'ready'],
       ['languages', 'company', 'ready'],
-      ['staff', 'business', 'coming'],
+      ['staff', 'business', 'apart'],
       ['orders', 'business', 'coming'],
       ['deliveries', 'business', 'coming'],
       ['customers', 'business', 'coming'],
@@ -131,13 +145,14 @@ describe('the landing', () => {
     expect(screen.getByText(words.intro)).toBeTruthy();
     expect(screen.getByRole('heading', { level: 3, name: words.groupsCompany })).toBeTruthy();
     expect(screen.getByRole('heading', { level: 3, name: words.groupsOperations })).toBeTruthy();
+    // Staff keeps its own record and is drawn for those it allows: no one is given here
     expect(cards().map((card) => card.getAttribute('href'))).toEqual(
-      GROUPS.map((group) => settingsAddress(group.id)),
+      GROUPS.filter((group) => group.id !== 'staff').map((group) => settingsAddress(group.id)),
     );
     expect(cards().map((card) => card.textContent)).toEqual([
       `${words.group.branding.name}${words.group.branding.purpose}${said(words.summaryBranding, { name: 'Minh Phát', colour: '#2f7d6d' })}`,
       `${words.group.languages.name}${words.group.languages.purpose}${said(words.summaryLanguages, { languages: 'Tiếng Việt, English', default: 'Tiếng Việt' })}`,
-      ...(['staff', 'orders', 'deliveries', 'customers', 'products'] as const).map(
+      ...(['orders', 'deliveries', 'customers', 'products'] as const).map(
         (id) => `${words.group[id].name}${words.comingLine}${words.coming}`,
       ),
     ]);
@@ -175,16 +190,56 @@ describe('the landing', () => {
       false,
       false,
       false,
-      false,
     ]);
   });
 
   it('a click on a card goes to the group at once, a coming one too', async () => {
     page({ group: null });
 
-    await userEvent.click(screen.getByRole('link', { name: new RegExp(words.group.staff.name) }));
+    await userEvent.click(screen.getByRole('link', { name: new RegExp(words.group.orders.name) }));
 
-    expect(where()).toBe('/settings/staff');
+    expect(where()).toBe('/settings/orders');
+  });
+
+  it('draws the Staff card for the root alone, with its purpose and no summary and no Coming mark', () => {
+    const { unmount } = page({ group: null, apart: pageProps(ROOT) });
+
+    const card = cards().find((one) => one.getAttribute('href') === '/settings/staff')!;
+    expect(card.textContent).toBe(`${words.group.staff.name}${words.group.staff.purpose}`);
+    unmount();
+
+    // an office person who may edit the settings is given no Staff card
+    page({
+      group: null,
+      apart: pageProps({ name: 'Hạnh', root: false, permissions: { 'settings.canEdit': true } }),
+    });
+    expect(cards().some((one) => one.getAttribute('href') === '/settings/staff')).toBe(false);
+  });
+});
+
+describe('a group that keeps its own record', () => {
+  it('draws its own page, under a link back, for the one it allows', () => {
+    page({ group: 'staff', apart: pageProps(ROOT) });
+
+    expect(screen.getByRole('link', { name: words.title }).getAttribute('href')).toBe('/settings');
+    expect(screen.getByText('the staff page')).toBeTruthy();
+  });
+
+  it('says it is forbidden to anyone else, and to a page given no one', () => {
+    const { unmount } = page({
+      group: 'staff',
+      apart: pageProps({ name: 'Hạnh', root: false, permissions: { 'settings.canEdit': true } }),
+    });
+    expect(
+      screen.getByRole('heading', { level: 2, name: DICTIONARIES.en.forbidden.title }),
+    ).toBeTruthy();
+    expect(screen.queryByText('the staff page')).toBeNull();
+    unmount();
+
+    page({ group: 'staff' });
+    expect(
+      screen.getByRole('heading', { level: 2, name: DICTIONARIES.en.forbidden.title }),
+    ).toBeTruthy();
   });
 });
 
@@ -200,16 +255,18 @@ describe('a group’s page', () => {
   });
 
   it('a group still to come says so with its name, an empty state and a way back, in both languages', () => {
-    const { unmount } = page({ group: 'staff' });
+    const { unmount } = page({ group: 'orders' });
 
-    expect(screen.getByRole('heading', { level: 2, name: words.group.staff.name })).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 2, name: words.group.orders.name })).toBeTruthy();
     expect(
       statuses()
         .map((status) => status.textContent)
         .join(),
     ).toContain(words.comingTitle);
     expect(
-      screen.getByText(words.comingText.replace('{{group}}', words.group.staff.name.toLowerCase())),
+      screen.getByText(
+        words.comingText.replace('{{group}}', words.group.orders.name.toLowerCase()),
+      ),
     ).toBeTruthy();
     expect(screen.getByRole('link', { name: words.comingBack }).getAttribute('href')).toBe(
       '/settings',
@@ -217,10 +274,10 @@ describe('a group’s page', () => {
     expect(screen.queryByTestId('save-bar')).toBeNull();
     unmount();
 
-    page({ group: 'staff' }, 'vi');
+    page({ group: 'orders' }, 'vi');
     expect(
       screen.getByText(
-        wordsVi.comingText.replace('{{group}}', wordsVi.group.staff.name.toLocaleLowerCase()),
+        wordsVi.comingText.replace('{{group}}', wordsVi.group.orders.name.toLocaleLowerCase()),
       ),
     ).toBeTruthy();
   });

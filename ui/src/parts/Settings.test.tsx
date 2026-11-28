@@ -101,9 +101,9 @@ describe('Settings', () => {
   });
 
   it('a save ended for a group still to come changes no draft', () => {
-    const { rerender } = draw(<Settings {...props({ group: 'staff' })} />);
+    const { rerender } = draw(<Settings {...props({ group: 'orders' })} />);
 
-    rerender(<Settings {...props({ group: 'staff', outcome: 'saved' })} />);
+    rerender(<Settings {...props({ group: 'orders', outcome: 'saved' })} />);
 
     expect(screen.getByText(words.comingTitle)).toBeTruthy();
   });

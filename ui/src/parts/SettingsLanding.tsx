@@ -1,4 +1,4 @@
-import type { TenantConfig } from '@credo/shared';
+import type { TenantConfig, UserView } from '@credo/shared';
 import { Stack, Text, ThemeIcon, Title } from '@mantine/core';
 import { IconChevronRight } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
@@ -9,6 +9,7 @@ import { TOKENS, TYPE, WEIGHTS } from '../design-system/tokens';
 import {
   GROUPS,
   type GroupId,
+  isApart,
   isSaved,
   SECTIONS,
   type SettingsGroup,
@@ -30,27 +31,33 @@ function GroupCard({
   const Icon = group.icon;
   const name = t(`settings.group.${group.id}.name`);
   return (
-    <Link to={settingsAddress(group.id)} className={classes.card} data-coming={!isSaved(group)}>
+    <Link
+      to={settingsAddress(group.id)}
+      className={classes.card}
+      data-coming={!isSaved(group) && !isApart(group)}
+    >
       <ThemeIcon variant="light" size={TOKENS.logoTile.size} radius="md" aria-hidden>
         <Icon size={22} />
       </ThemeIcon>
       <span className={classes.words}>
         <Text fw={WEIGHTS.title}>{name}</Text>
-        {isSaved(group) ? (
+        {isSaved(group) || isApart(group) ? (
           <>
             <Text {...TYPE.caption}>{t(`settings.group.${group.id}.purpose`)}</Text>
-            <span className={classes.line}>
-              {'swatch' in group && (
-                <span
-                  className={classes.dot}
-                  style={{ background: group.swatch(config) }}
-                  aria-hidden
-                />
-              )}
-              <Text component="span" size="sm">
-                {group.summary(config, t)}
-              </Text>
-            </span>
+            {isSaved(group) && (
+              <span className={classes.line}>
+                {'swatch' in group && (
+                  <span
+                    className={classes.dot}
+                    style={{ background: group.swatch(config) }}
+                    aria-hidden
+                  />
+                )}
+                <Text component="span" size="sm">
+                  {group.summary(config, t)}
+                </Text>
+              </span>
+            )}
             {unsaved && (
               <Text size="sm" c="var(--credo-warning-text)">
                 {t('settings.unsaved')}
@@ -61,7 +68,7 @@ function GroupCard({
           <Text {...TYPE.caption}>{t('settings.comingLine')}</Text>
         )}
       </span>
-      {isSaved(group) ? (
+      {isSaved(group) || isApart(group) ? (
         <IconChevronRight size={18} className={classes.go} aria-hidden />
       ) : (
         <Tag meaning="info">{t('settings.coming')}</Tag>
@@ -74,10 +81,13 @@ function GroupCard({
 export function SettingsLanding({
   config,
   unsaved,
+  user,
 }: {
   config: TenantConfig;
   /** The groups holding an unsaved change. */
   unsaved: readonly GroupId[];
+  /** Who is signed in: a group that keeps its own record is drawn only for those it allows; none given draws none. */
+  user?: UserView;
 }) {
   const { t } = useTranslation();
   return (
@@ -89,7 +99,11 @@ export function SettingsLanding({
             {t(word)}
           </Title>
           <div className={classes.grid}>
-            {GROUPS.filter((group) => group.section === section).map((group) => (
+            {GROUPS.filter(
+              (group) =>
+                group.section === section &&
+                (!isApart(group) || (user !== undefined && group.allowed(user))),
+            ).map((group) => (
               <GroupCard
                 key={group.id}
                 group={group}

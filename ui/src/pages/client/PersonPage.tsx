@@ -620,7 +620,7 @@ export function PersonPage(page: PageProps) {
   const doc = copy.data?.people.find((one) => one.employee.id === id) ?? null;
   const setup = copy.data?.setup ?? null;
   const wants = {
-    photo: doc !== null && setup !== null && staffConfig(setup).fields.photo,
+    photo: doc !== null && setup !== null && staffConfig(setup).fields.avatar,
     // Only the root reads a person's passkeys, where the company keeps them and the person stays.
     passkeys:
       doc !== null &&

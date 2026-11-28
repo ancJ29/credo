@@ -61,7 +61,6 @@ import { QrLanding } from './pages/client/QrLanding';
 import { SettingsPage } from './pages/client/SettingsPage';
 import { Shell } from './frame/Shell';
 import { StaffListPage } from './pages/client/StaffListPage';
-import { StaffSetupPage } from './pages/client/StaffSetupPage';
 import { SignIn } from './pages/SignIn';
 import { PasskeyNotGiven, type Passkeys } from './passkeys';
 import { UnknownClient } from './pages/client/UnknownClient';
@@ -531,6 +530,7 @@ function ClientAppBody({
                     onDoc={setDoc}
                     onSignedOut={signedOut}
                     onForbidden={() => void readAgain()}
+                    apart={pageFor(user)}
                   />,
                 )}
               />
@@ -559,10 +559,7 @@ function ClientAppBody({
                 path="/staff/:id"
                 element={guarded(user, 'staff', <PersonPage {...pageFor(user)} />)}
               />
-              <Route
-                path="/staff-setup"
-                element={guarded(user, 'staff-setup', <StaffSetupPage {...pageFor(user)} />)}
-              />
+              <Route path="/staff-setup" element={<Navigate to="/settings/staff" replace />} />
               {KINDS.map((kind) => (
                 <Route
                   key={kind}

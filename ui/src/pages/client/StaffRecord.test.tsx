@@ -26,6 +26,9 @@ const PHOTO = Object.values(DEMO_PHOTOS)[0];
 const menu = () => within(screen.getAllByRole('navigation', { name: words.nav.menu })[0]);
 const at = (code: string) => `/staff/${person(code).id}`;
 
+/** The pencil's words on a row of the staff page, by the name the row shows. */
+const edit = (name: string) => words.setup.edit.replace('{{name}}', name);
+
 /** The staff setup page's last field editor: the one a click on "Add a field" just made. */
 const lastOf = (label: string | RegExp) => screen.getAllByLabelText(label).at(-1) as HTMLElement;
 
@@ -45,48 +48,31 @@ const SLOW = { timeout: 20_000 };
 
 describe('the company’s optional fields', () => {
   it(
-    'The root chooses which optional fields the company keeps on a person, the second phone and the photo here, the QR code on until turned off; a field turned off is hidden everywhere, and what was stored in it stays',
+    'Credo’s operator chooses which optional fields the company keeps on a person, the second phone and the photo here; one the operator turned off is hidden everywhere, and what was stored in it stays',
     SLOW,
     async () => {
-      const { api } = openApp(at('EMP-0004'));
-      // on in the data set: the second phone with its value, the photo panel
-      expect(await screen.findByDisplayValue('0903 222 004')).toBeTruthy();
-      expect(screen.getByRole('heading', { level: 3, name: words.person.photo })).toBeTruthy();
-
-      // the root turns both off on the setup page and saves
-      await user.click(menu().getByRole('link', { name: words.nav.staffSetup }));
-      await user.click(
-        await screen.findByRole('checkbox', { name: words.setup.fieldPersonalPhone }),
-      );
-      await user.click(screen.getByRole('checkbox', { name: words.setup.fieldPhoto }));
-      await user.click(screen.getByRole('button', { name: words.setup.save }));
-      expect(await screen.findByText(words.setup.saved)).toBeTruthy();
-      expect((await api.getStaffSetup()).setup.fields).toEqual({
-        personalPhone: false,
-        photo: false,
-        email: true,
-        qr: true,
-        passkey: true,
-        startDate: true,
-        birthDate: true,
-        address: true,
+      const { api } = openApp(at('EMP-0004'), {
+        override: (spied, original) =>
+          changeSetup(spied, original, (setup) => ({
+            ...setup,
+            fields: { ...setup.fields!, personalPhone: false, avatar: false },
+          })),
       });
-
-      // hidden everywhere: the person's page, the add form, the list's initials
-      api.getPhoto.mockClear();
-      await user.click(menu().getByRole('link', { name: words.nav.staff }));
-      const lanRow = (await screen.findAllByText('Nguyễn Thị Lan'))
-        .at(-1)
-        ?.closest('tr') as HTMLElement;
-      expect(lanRow.textContent).not.toContain('NT');
-      await user.click(screen.getAllByRole('link', { name: 'Phạm Quốc Bảo' })[0]);
       await screen.findByLabelText(starting(words.person.name));
       expect(screen.queryByLabelText(words.person.personalPhone)).toBeNull();
       expect(screen.queryByRole('heading', { level: 3, name: words.person.photo })).toBeNull();
       expect(api.getPhoto).not.toHaveBeenCalled();
 
+      // hidden everywhere: the list's initials, the add form
+      await user.click(menu().getByRole('link', { name: words.nav.staff }));
+      const lanRow = (await screen.findAllByText('Nguyễn Thị Lan'))
+        .at(-1)
+        ?.closest('tr') as HTMLElement;
+      expect(lanRow.textContent).not.toContain('NT');
+
       // and what was stored stays: a save of the name keeps the second phone
-      await user.clear(screen.getByLabelText(starting(words.person.name)));
+      await user.click(screen.getAllByRole('link', { name: 'Phạm Quốc Bảo' })[0]);
+      await user.clear(await screen.findByLabelText(starting(words.person.name)));
       await enter(screen.getByLabelText(starting(words.person.name)), 'Bảo');
       await user.click(screen.getByRole('button', { name: words.person.save }));
       await screen.findByText(words.person.saved);
@@ -99,6 +85,13 @@ describe('the company’s optional fields', () => {
       expect(screen.queryByLabelText(words.addPerson.personalPhone)).toBeNull();
     },
   );
+
+  it('A company whose operator switched the second phone and the photo on draws them on a person’s page', async () => {
+    openApp(at('EMP-0004'));
+
+    expect(await screen.findByDisplayValue('0903 222 004')).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 3, name: words.person.photo })).toBeTruthy();
+  });
 
   it('Someone allowed to add people but not to see the staff list adds one without the fields the setup holds, which they cannot read', async () => {
     const { api } = openApp('/staff/new', {
@@ -151,15 +144,21 @@ describe('the company’s optional fields', () => {
     expect(api.getPhoto).not.toHaveBeenCalled();
   });
 
-  it('The setup page shows each switch as the company holds it, and keeps the fields and the numbering through a save of the departments', async () => {
-    const { api } = openApp('/staff-setup');
-    await screen.findByRole('heading', { level: 2, name: words.setup.title });
-    expect(
-      screen.getByRole<HTMLInputElement>('checkbox', { name: words.setup.fieldPersonalPhone })
-        .checked,
-    ).toBe(true);
+  it('The staff page keeps the fields and the numbering through a save of the departments, and credo’s switches as they were', async () => {
+    const { api } = openApp('/settings/staff');
+    await screen.findByRole('heading', { level: 2, name: words.settings.group.staff.name });
+    const row = await screen.findByRole('button', {
+      name: words.setup.edit.replace('{{name}}', 'Kho'),
+    });
+    await user.click(row);
+    await user.type(
+      within(screen.getByRole('group', { name: edit('Kho') })).getByRole('textbox', {
+        name: starting(words.setup.name),
+      }),
+      '!',
+    );
 
-    await user.click(screen.getByRole('button', { name: words.setup.save }));
+    await user.click(screen.getByRole('button', { name: words.settings.save }));
 
     await screen.findByText(words.setup.saved);
     const saved = (await api.getStaffSetup()).setup;
@@ -198,16 +197,16 @@ describe('the company’s own fields', () => {
     'The root adds the company’s own fields to a person, each with a name in Vietnamese and English, a kind (text, number, date, or a choice from a list) and whether the list shows it; they appear on the form, the person’s page and the list, and a value is checked as its kind says',
     SLOW,
     async () => {
-      const { api } = openApp('/staff-setup');
-      await screen.findByRole('heading', { level: 2, name: words.setup.title });
+      const { api } = openApp('/settings/staff');
+      await screen.findByRole('heading', { level: 2, name: words.settings.group.staff.name });
 
       await user.click(screen.getByRole('button', { name: words.setup.ownAdd }));
       await enter(lastOf(starting(words.setup.ownKey)), 'shoe');
       await enter(lastOf(starting(words.setup.ownNameVi)), 'Cỡ giày');
       await enter(lastOf(starting(words.setup.ownNameEn)), 'Shoe size');
       await user.selectOptions(lastOf(words.setup.ownKind), words.setup.ownKindNumber);
-      await user.click(lastOf(words.setup.ownInList));
-      await user.click(screen.getByRole('button', { name: words.setup.save }));
+      await user.click(lastOf(starting(words.setup.ownInList)));
+      await user.click(screen.getByRole('button', { name: words.settings.save }));
       await screen.findByText(words.setup.saved);
       expect((await api.getStaffSetup()).setup.customFields?.at(-1)).toEqual({
         key: 'shoe',
@@ -333,10 +332,12 @@ describe('the company’s own fields', () => {
     /** The setup page, opened once; its Save button is looked up once, since a role query walks
      * the whole page's accessibility tree. */
     const openSetup = async () => {
-      const { api } = openApp('/staff-setup');
-      await screen.findByRole('heading', { level: 2, name: words.setup.title });
-      const saveButton = screen.getByRole('button', { name: words.setup.save });
-      return { api, save: () => user.click(saveButton) };
+      const { api } = openApp('/settings/staff');
+      await screen.findByRole('heading', { level: 2, name: words.settings.group.staff.name });
+      return {
+        api,
+        save: () => user.click(screen.getByRole('button', { name: words.settings.save })),
+      };
     };
 
     // text set in one change event: these cases are about what the editor refuses, not keystrokes
@@ -409,29 +410,37 @@ describe('the company’s own fields', () => {
   });
 
   it('An option is renamed in the language shown, and a company with no field of its own says so', async () => {
-    const { api } = openApp('/staff-setup');
-    await screen.findByRole('heading', { level: 2, name: words.setup.title });
+    const { api } = openApp('/settings/staff');
+    await screen.findByRole('heading', { level: 2, name: words.settings.group.staff.name });
 
+    await user.click(await screen.findByRole('button', { name: edit('Bằng lái xe') }));
     await user.clear(screen.getAllByLabelText(words.setup.ownOptionEn)[0]);
     await enter(screen.getAllByLabelText(words.setup.ownOptionEn)[0], 'B2 class');
-    await user.click(screen.getByRole('button', { name: words.setup.save }));
+    await user.click(screen.getByRole('button', { name: words.settings.save }));
     await screen.findByText(words.setup.saved);
     const licence = (await api.getStaffSetup()).setup.customFields?.[0];
     expect(licence?.options.map((option) => option.label.en)).toEqual(['B2 class', 'Class C']);
 
-    for (const key of ['licence', 'started', 'plate', 'dependants']) {
+    for (const [key, name] of [
+      ['licence', 'Bằng lái xe'],
+      ['started', 'Ngày ký hợp đồng'],
+      ['plate', 'Biển số xe'],
+      ['dependants', 'Số người phụ thuộc'],
+    ]) {
+      await user.click(screen.getByRole('button', { name: edit(name) }));
       await user.click(screen.getByRole('button', { name: `${words.setup.remove} ${key}` }));
     }
     expect(screen.getAllByText(words.setup.none).length).toBeGreaterThan(0);
-    await user.click(screen.getByRole('button', { name: words.setup.save }));
+    await user.click(screen.getByRole('button', { name: words.settings.save }));
     await screen.findByText(words.setup.saved);
     expect((await api.getStaffSetup()).setup.customFields).toEqual([]);
   });
 
   it('A field’s key is fixed once it is saved', async () => {
-    openApp('/staff-setup');
-    await screen.findByRole('heading', { level: 2, name: words.setup.title });
+    openApp('/settings/staff');
+    await screen.findByRole('heading', { level: 2, name: words.settings.group.staff.name });
 
+    await user.click(await screen.findByRole('button', { name: edit('Bằng lái xe') }));
     expect(screen.getByDisplayValue('licence').hasAttribute('readonly')).toBe(true);
     await user.click(screen.getByRole('button', { name: words.setup.ownAdd }));
     expect(lastOf(starting(words.setup.ownKey)).hasAttribute('readonly')).toBe(false);
@@ -461,8 +470,8 @@ describe('the numbering', () => {
   });
 
   it('The root sets the prefix and the digits, sees the first code they give, and a numbering the BFF would refuse is said and not sent', async () => {
-    const { api } = openApp('/staff-setup');
-    await screen.findByRole('heading', { level: 2, name: words.setup.title });
+    const { api } = openApp('/settings/staff');
+    await screen.findByRole('heading', { level: 2, name: words.settings.group.staff.name });
     expect(
       screen.getByText(words.setup.numberingExample.replace('{{code}}', 'EMP-0001')),
     ).toBeTruthy();
@@ -474,7 +483,7 @@ describe('the numbering', () => {
     expect(
       screen.queryByText(words.setup.numberingExample.replace('{{code}}', 'EMP-0001')),
     ).toBeNull();
-    await user.click(screen.getByRole('button', { name: words.setup.save }));
+    await user.click(screen.getByRole('button', { name: words.settings.save }));
     expect((await screen.findByRole('alert')).textContent).toContain(words.setup.numberingInvalid);
     expect(api.saveStaffSetup).not.toHaveBeenCalled();
 
@@ -483,7 +492,7 @@ describe('the numbering', () => {
     expect(
       screen.getByText(words.setup.numberingExample.replace('{{code}}', 'NV001')),
     ).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: words.setup.save }));
+    await user.click(screen.getByRole('button', { name: words.settings.save }));
     await screen.findByText(words.setup.saved);
     expect((await api.getStaffSetup()).setup.numbering).toEqual({ prefix: 'NV', digits: 3 });
   });
@@ -941,14 +950,14 @@ describe('the list and its address', () => {
   };
 
   it('A search or a filter replaces the address, so back leaves the list and does not step through its narrowings', async () => {
-    appAt('/staff-setup', '/staff');
+    appAt('/settings/staff', '/staff');
     await user.type(await screen.findByLabelText(words.staff.search), 'lan');
     await user.selectOptions(screen.getByLabelText(words.staff.filterPosition), 'Quản lý');
     await waitFor(() => expect(address()).toContain('q=lan&position='));
 
     await user.click(screen.getByRole('button', { name: 'history back' }));
 
-    await waitFor(() => expect(address()).toBe('/staff-setup'));
+    await waitFor(() => expect(address()).toBe('/settings/staff'));
   });
 
   it('The menu’s Staff link clears the list’s address and the search box with it; history back to a searched list puts its word in the box', async () => {

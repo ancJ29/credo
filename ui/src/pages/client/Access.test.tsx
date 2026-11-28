@@ -28,6 +28,7 @@ describe('a route guard', () => {
       '/staff',
       `/staff/${person('EMP-0002').id}`,
       '/staff-setup',
+      '/settings/staff',
       '/staff/new',
       `/customers/${DEMO_CUSTOMERS[0].id}`,
       `/products/${DEMO_PRODUCTS[0].id}`,
@@ -59,7 +60,8 @@ describe('a route guard', () => {
     for (const [path, heading] of [
       ['/settings', words.settings.title],
       ['/staff', words.staff.title],
-      ['/staff-setup', words.setup.title],
+      ['/staff-setup', words.settings.group.staff.name],
+      ['/settings/staff', words.settings.group.staff.name],
       ['/staff/new', words.addPerson.title],
     ] as const) {
       const root = openApp(path);
@@ -104,15 +106,20 @@ describe('Settings by permission', () => {
   });
 
   it('The root gives the permission to a department on the setup page, and its people are offered it', async () => {
-    const { api } = openApp('/staff-setup');
-    const delivery = (await screen.findByDisplayValue('Giao hàng')).closest(
-      '.mantine-Paper-root',
-    ) as HTMLElement;
+    const { api } = openApp('/settings/staff');
+    await userEvent.click(
+      await screen.findByRole('button', {
+        name: words.setup.edit.replace('{{name}}', 'Giao hàng'),
+      }),
+    );
+    const delivery = within(
+      screen.getByRole('group', { name: words.setup.edit.replace('{{name}}', 'Giao hàng') }),
+    );
 
     await userEvent.click(
-      within(delivery).getByRole('checkbox', { name: words.permissions.settings_canEdit }),
+      delivery.getByRole('checkbox', { name: words.permissions.settings_canEdit }),
     );
-    await userEvent.click(screen.getByRole('button', { name: words.setup.save }));
+    await userEvent.click(screen.getByRole('button', { name: words.settings.save }));
 
     expect(await screen.findByText(words.setup.saved)).toBeTruthy();
     const saved = (await api.getStaffSetup()).setup.departments[2];

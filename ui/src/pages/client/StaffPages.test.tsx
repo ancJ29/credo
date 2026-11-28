@@ -210,7 +210,6 @@ describe('the staff list', () => {
       words.nav.orders,
       words.nav.deliveries,
       words.nav.staff,
-      words.nav.staffSetup,
       words.nav.customers,
       words.nav.products,
       words.nav.settings,
@@ -1232,7 +1231,7 @@ describe('the words', () => {
     const id = person('EMP-0007').id;
     const screens = [
       { path: '/staff', ready: 'table' },
-      { path: '/staff-setup', ready: 'textbox' },
+      { path: '/settings/staff', ready: 'textbox' },
       { path: '/staff/new', ready: 'textbox' },
       { path: `/staff/${id}`, ready: 'textbox' },
       { path: `/staff/${person('EMP-0008').id}`, ready: 'textbox' },

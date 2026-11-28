@@ -251,7 +251,7 @@ export function StaffListPage(page: PageProps) {
               <Card key={person.id} withBorder padding="sm" data-testid="staff-card">
                 <Group justify="space-between" wrap="nowrap" align="flex-start">
                   <Group gap="xs" wrap="nowrap">
-                    {fields.photo && (
+                    {fields.avatar && (
                       <Avatar name={person.name} color="initials" size={28} aria-hidden />
                     )}
                     <Anchor component={Link} to={`/staff/${person.id}`} state={{ list: search }}>
@@ -298,7 +298,7 @@ export function StaffListPage(page: PageProps) {
                     <Table.Tr key={person.id}>
                       <Table.Td>
                         <Group gap="xs" wrap="nowrap">
-                          {fields.photo && (
+                          {fields.avatar && (
                             <Avatar name={person.name} color="initials" size={28} aria-hidden />
                           )}
                           <Anchor

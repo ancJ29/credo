@@ -1,16 +1,14 @@
-import { DEMO_STAFF_SETUP } from '@credo/shared/demo';
+import { DEMO_EMPLOYEES, DEMO_STAFF_SETUP } from '@credo/shared/demo';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
-import { vi } from 'vitest';
-import { openApp } from '../../../tests/open';
-import { ApiError } from '../../api';
-import { DICTIONARIES } from '../../i18n';
+import { describe, expect, it, vi } from 'vitest';
+import { openApp } from '../../tests/open';
+import { ApiError } from '../api';
+import { DICTIONARIES } from '../i18n';
 
 const words = DICTIONARIES.en;
 const wordsVi = DICTIONARIES.vi;
-/** A label that carries a star is found by its word at the start, as the dictionary spells it. */
-const starting = (word: string) => new RegExp(`^${word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`);
+const PATH = '/settings/staff';
 /** One user for the file, with no wait on the event loop between the actions it makes: the default
  * `delay: 0` hands control back to the loop after every key and click, which a loaded machine
  * stretches; the events themselves, and what the page does with them, are the same. */
@@ -18,41 +16,54 @@ const user = userEvent.setup({ delay: null });
 /** The line under a permission that works only with seeing the staff list. */
 const NEEDS = words.permissions.needs.replace('{{what}}', words.permissions.staff_canView);
 
-/** Three long stories (dozens of keystrokes on Mantine's inputs, then a save and a re-read) take
- * 1 to 1.4 s alone and over 5 s in a whole `pnpm check` with other worktrees' gates running: named
- * slow here, one by one, while the default timeout stands for every other test. */
+/** Long stories (dozens of keystrokes on Mantine's inputs, then a save and a re-read) take over 5 s
+ * in a whole `pnpm check` with other worktrees' gates running: named slow, the default timeout
+ * standing for every other test. */
 const SLOW = { timeout: 20_000 };
 
-describe('the staff setup page', () => {
+const edit = (name: string) => words.setup.edit.replace('{{name}}', name);
+const save = () => screen.getByRole('button', { name: words.settings.save });
+const title = () =>
+  screen.findByRole('heading', { level: 2, name: words.settings.group.staff.name });
+/** A row opened by its pencil: what is under it. */
+async function opened(name: string) {
+  await user.click(await screen.findByRole('button', { name: edit(name) }));
+  return within(screen.getByRole('group', { name: edit(name) }));
+}
+const working = (kind: 'department' | 'position', name: string) =>
+  DEMO_EMPLOYEES.filter((person) => !person.archived && person[kind]?.name === name).length;
+
+describe('Settings › Staff', () => {
   it(
-    'The root keeps the company’s departments and positions, adding, renaming and removing them; a person names theirs by its id, so a rename follows them, and a removed one shows on them as it was saved',
+    'The root keeps the company’s departments and positions, adding and renaming them; a person names theirs by its id, so a rename follows them',
     SLOW,
     async () => {
-      const { api } = openApp('/staff-setup');
-      await screen.findByRole('heading', { level: 2, name: words.setup.title });
+      const { api } = openApp(PATH);
+      await title();
 
-      // add one, rename one, remove one
+      // add one, rename one
       await user.click(screen.getByRole('button', { name: words.setup.add }));
-      const names = screen.getAllByRole('textbox', { name: starting(words.setup.name) });
-      await user.type(names[3], 'Bếp');
-      const warehouse = screen.getByDisplayValue('Kho');
-      await user.clear(warehouse);
-      await user.type(warehouse, 'Kho hàng');
-      await user.click(screen.getByRole('button', { name: `${words.setup.remove} Giao hàng` }));
-      await user.click(screen.getByRole('button', { name: words.setup.save }));
+      const fresh = within(screen.getByRole('group', { name: edit(words.setup.name) }));
+      await user.type(fresh.getByRole('textbox', { name: /^Name/ }), 'Bếp');
+      const warehouse = await opened('Kho');
+      const name = warehouse.getByRole('textbox', { name: /^Name/ });
+      await user.clear(name);
+      await user.type(name, 'Kho hàng');
+      await user.click(save());
 
       expect((await screen.findByText(words.setup.saved)).textContent).toBe(words.setup.saved);
       const saved = await api.getStaffSetup();
       expect(saved.setup.departments.map((unit) => unit.name)).toEqual([
         'Kho hàng',
         'Văn phòng',
+        'Giao hàng',
         'Bếp',
       ]);
       // the new one was given an id, the others kept theirs
       expect(saved.setup.departments.every((unit) => unit.id.length > 0)).toBe(true);
       expect(saved.setup.departments[0]?.id).toBe(DEMO_STAFF_SETUP.departments[0]?.id);
 
-      // on the list: the rename follows each person, the removed one stays as it was saved
+      // on the list: the rename follows each person
       await user.click(
         within(screen.getAllByRole('navigation', { name: words.nav.menu })[0]).getByRole('link', {
           name: words.nav.staff,
@@ -62,103 +73,218 @@ describe('the staff setup page', () => {
         .at(-1)
         ?.closest('tr') as HTMLElement;
       expect(within(warehouseStaff).getByText('Kho hàng')).toBeTruthy();
-      const delivery = screen.getAllByText('Võ Thanh Tùng').at(-1)?.closest('tr') as HTMLElement;
-      expect(within(delivery).getByText('Giao hàng')).toBeTruthy();
     },
   );
 
-  it('The setup page switches the start date, the birth date and the address on and off and saves them, in English and in Vietnamese', async () => {
-    const { api } = openApp('/staff-setup');
-    const start = await screen.findByRole('checkbox', { name: words.setup.fieldStartDate });
-    const birth = screen.getByRole('checkbox', { name: words.setup.fieldBirthDate });
-    const address = screen.getByRole('checkbox', { name: words.setup.fieldAddress });
-    // on in the data set
-    expect([start, birth, address].map((box) => (box as HTMLInputElement).checked)).toEqual([
-      true,
-      true,
-      true,
-    ]);
+  it('Each unit shows how many people work in it, and its removal is refused while anyone does; one nobody holds goes', async () => {
+    openApp(PATH);
+    await title();
+    const kho = working('department', 'Kho');
+    expect(kho).toBeGreaterThan(1);
+    expect(
+      (await screen.findAllByText(words.setup.people.replace('{{count}}', String(kho)))).length,
+    ).toBeGreaterThan(0);
 
-    await user.click(start);
-    await user.click(birth);
-    await user.click(address);
-    await user.click(start);
-    await user.click(address);
-    await user.click(screen.getByRole('button', { name: words.setup.save }));
-    await screen.findByText(words.setup.saved);
-    expect((await api.getStaffSetup()).setup.fields).toMatchObject({
-      startDate: true,
-      birthDate: false,
-      address: true,
-    });
-    await user.click(birth);
-    expect((birth as HTMLInputElement).checked).toBe(true);
+    const row = await opened('Kho');
+    const remove = row.getByRole('button', { name: `${words.setup.remove} Kho` });
+    await waitFor(() => expect((remove as HTMLButtonElement).disabled).toBe(false));
+    await user.click(remove);
+    expect(row.getByText(words.setup.stillPeople.replace('{{count}}', String(kho)))).toBeTruthy();
+    expect(screen.queryByRole('button', { name: edit('Kho') })).not.toBeNull();
+
+    await user.click(screen.getByRole('button', { name: words.setup.add }));
+    const fresh = within(screen.getByRole('group', { name: edit(words.setup.name) }));
+    await user.click(fresh.getByRole('button', { name: words.setup.remove }));
+    expect(screen.queryByRole('group', { name: edit(words.setup.name) })).toBeNull();
   });
 
-  it('The setup page draws the email tick ticked where the company never set it, and a save keeps it', async () => {
-    const { api } = openApp('/staff-setup');
+  it('A row closes by its pencil again, a unit’s and an own field’s', async () => {
+    openApp(PATH);
+    await title();
+    const own = DEMO_STAFF_SETUP.customFields![0];
+
+    for (const name of ['Kho', own.label.vi]) {
+      await opened(name);
+      expect(screen.getByRole('group', { name: edit(name) })).toBeTruthy();
+      await user.click(screen.getByRole('button', { name: edit(name) }));
+      expect(screen.queryByRole('group', { name: edit(name) })).toBeNull();
+    }
+  });
+
+  it('The removal of a unit waits for the staff copy: no count is shown and the button is off until it is held', async () => {
+    openApp(PATH, {
+      override: (spied) => spied.staffCopy.mockReturnValue(new Promise(() => undefined)),
+    });
+    await title();
+
+    const row = await opened('Kho');
+    expect(
+      row.getByRole<HTMLButtonElement>('button', { name: `${words.setup.remove} Kho` }).disabled,
+    ).toBe(true);
+    expect(screen.queryByText(/^\d+ people$/)).toBeNull();
+  });
+
+  it('A position names its people the same way, in the singular for one', async () => {
+    openApp(PATH);
+    await title();
+
+    const lone = DEMO_STAFF_SETUP.positions.find((unit) => working('position', unit.name) === 1);
+    const many = DEMO_STAFF_SETUP.positions[0];
+    expect(
+      (
+        await screen.findAllByText(
+          words.setup.people.replace('{{count}}', String(working('position', many.name))),
+        )
+      ).length,
+    ).toBeGreaterThan(0);
+    if (lone) {
+      expect(screen.getAllByText(words.setup.peopleOne.replace('{{count}}', '1'))).not.toHaveLength(
+        0,
+      );
+    }
+  });
+
+  it('The first line names what credo turned on, or that it turned on none, in each language', async () => {
+    openApp(PATH);
+    expect(
+      await screen.findByText(
+        words.setup.switchesOn.replace(
+          '{{items}}',
+          [
+            words.setup.fieldPhoto,
+            words.setup.fieldPersonalPhone,
+            words.setup.fieldBirthDate,
+            words.setup.fieldStartDate,
+            words.setup.fieldAddress,
+          ].join(', '),
+        ),
+      ),
+    ).toBeTruthy();
+    // the root cannot change them: no tick for them is on the page
+    expect(screen.queryByRole('checkbox', { name: words.setup.fieldStartDate })).toBeNull();
+  });
+
+  it('says that credo turned on none where it has, in Vietnamese', async () => {
+    openApp(PATH, {
+      language: 'vi',
+      override: (spied, original) => {
+        spied.getStaffSetup.mockImplementation(async () => {
+          const doc = await original.getStaffSetup();
+          return {
+            ...doc,
+            setup: {
+              ...doc.setup,
+              fields: {
+                personalPhone: false,
+                avatar: false,
+                startDate: false,
+                birthDate: false,
+                address: false,
+              },
+            },
+          };
+        });
+      },
+    });
+
+    expect(await screen.findByText(wordsVi.setup.switchesNone)).toBeTruthy();
+    expect(screen.getByText(wordsVi.setup.extraTitle)).toBeTruthy();
+  });
+
+  it('The sign-in ticks are the root’s: the email is drawn ticked where the company never set it, an untick is saved and kept', async () => {
+    const { api } = openApp(PATH);
     const email = await screen.findByRole<HTMLInputElement>('checkbox', {
       name: words.setup.fieldEmail,
     });
     expect(email.checked).toBe(true);
+    expect(screen.queryByTestId('save-bar')).toBeNull();
 
-    await user.click(screen.getByRole('button', { name: words.setup.save }));
-    await screen.findByText(words.setup.saved);
-    expect((await api.getStaffSetup()).setup.fields).toMatchObject({ email: true });
-    expect(
-      screen.getByRole<HTMLInputElement>('checkbox', { name: words.setup.fieldEmail }).checked,
-    ).toBe(true);
+    await user.click(email);
+    expect(email.checked).toBe(false);
+    expect(within(screen.getByTestId('save-bar')).getByText(/Sign-in methods/)).toBeTruthy();
+    await user.click(save());
 
-    // the root switches it off and saves: the choice is kept, and the tick is drawn off
-    const again = screen.getByRole<HTMLInputElement>('checkbox', { name: words.setup.fieldEmail });
-    await user.click(again);
-    expect(again.checked).toBe(false);
-    await user.click(screen.getByRole('button', { name: words.setup.save }));
     await waitFor(async () =>
       expect((await api.getStaffSetup()).setup.fields).toMatchObject({ email: false }),
     );
-    expect(again.checked).toBe(false);
+    expect(
+      screen.getByRole<HTMLInputElement>('checkbox', { name: words.setup.fieldEmail }).checked,
+    ).toBe(false);
   });
 
-  it('The setup page draws the passkey tick ticked where the company never set it, and a save keeps an untick', async () => {
-    const { api } = openApp('/staff-setup');
+  it('The passkey tick is drawn ticked where the company never set it, and a save keeps an untick', async () => {
+    const { api } = openApp(PATH);
     const passkey = await screen.findByRole<HTMLInputElement>('checkbox', {
       name: words.setup.fieldPasskey,
     });
     expect(passkey.checked).toBe(true);
 
-    await user.click(screen.getByRole('button', { name: words.setup.save }));
-    await screen.findByText(words.setup.saved);
-    expect((await api.getStaffSetup()).setup.fields).toMatchObject({ passkey: true });
+    await user.click(passkey);
+    await user.click(save());
 
-    // the root unticks it and saves: the choice is kept, and the tick is drawn off
-    const again = screen.getByRole<HTMLInputElement>('checkbox', {
-      name: words.setup.fieldPasskey,
-    });
-    await user.click(again);
-    expect(again.checked).toBe(false);
-    await user.click(screen.getByRole('button', { name: words.setup.save }));
     await waitFor(async () =>
       expect((await api.getStaffSetup()).setup.fields).toMatchObject({ passkey: false }),
     );
-    expect(again.checked).toBe(false);
   });
 
-  it('The setup page names the three switches in Vietnamese', async () => {
-    openApp('/staff-setup', { language: 'vi' });
+  it('The bar names the parts changed, in the order the page draws them, and Undo puts them back', async () => {
+    openApp(PATH);
+    await title();
+    const warehouse = await opened('Kho');
+    await user.type(warehouse.getByRole('textbox', { name: /^Name/ }), ' 2');
+    await user.click(screen.getByRole('checkbox', { name: words.setup.fieldQr }));
+    await user.type(screen.getByRole('textbox', { name: words.setup.numberingPrefix }), 'X');
 
-    for (const name of [
-      wordsVi.setup.fieldStartDate,
-      wordsVi.setup.fieldBirthDate,
-      wordsVi.setup.fieldAddress,
-    ]) {
-      expect(await screen.findByRole('checkbox', { name })).toBeTruthy();
-    }
+    const bar = within(screen.getByTestId('save-bar'));
+    expect(
+      bar.getByText(
+        words.settings.dirtyMany
+          .replace('{{count}}', '3')
+          .replace('{{group}}', words.settings.group.staff.name)
+          .replace(
+            '{{fields}}',
+            [words.setup.departments, words.setup.signInsTitle, words.setup.numberingTitle].join(
+              ', ',
+            ),
+          ),
+      ),
+    ).toBeTruthy();
+
+    await user.click(bar.getByRole('button', { name: words.settings.undo }));
+    expect(screen.queryByTestId('save-bar')).toBeNull();
+    expect(screen.getByRole('button', { name: edit('Kho') })).toBeTruthy();
+  });
+
+  it('The company’s own fields are rows with their kind and the list tick, and a pencil that opens their inputs; one can be added, ticked, and removed', async () => {
+    const { api } = openApp(PATH);
+    await title();
+    const own = DEMO_STAFF_SETUP.customFields![0];
+
+    const row = await opened(own.label.vi);
+    expect(row.getByRole('textbox', { name: /^Field key/ })).toBeTruthy();
+    const tick = screen.getByRole<HTMLInputElement>('checkbox', {
+      name: `${words.setup.ownInList}: ${own.label.vi}`,
+    });
+    expect(tick.checked).toBe(own.inList);
+    await user.click(tick);
+    expect(tick.checked).toBe(!own.inList);
+
+    await user.click(screen.getByRole('button', { name: words.setup.ownAdd }));
+    const fresh = within(screen.getByRole('group', { name: edit(words.setup.ownKey) }));
+    await user.type(fresh.getByRole('textbox', { name: /^Field key/ }), 'shoe');
+    await user.type(fresh.getByRole('textbox', { name: /^Vietnamese label/ }), 'Giày');
+    await user.type(fresh.getByRole('textbox', { name: /^English label/ }), 'Shoe');
+    await user.click(save());
+
+    expect(await screen.findByText(words.setup.saved)).toBeTruthy();
+    const fields = (await api.getStaffSetup()).setup.customFields!;
+    expect(fields.at(-1)).toMatchObject({ key: 'shoe', kind: 'text' });
+    expect(fields[0]?.inList).toBe(!own.inList);
   });
 
   it('Piece 2’s permissions are to see the staff list, to add a person, to change a person’s name and details, and to archive a person; the root sets them at any of the three levels', async () => {
-    openApp('/staff-setup');
-    await screen.findByRole('heading', { level: 2, name: words.setup.title });
+    openApp(PATH);
+    await title();
 
     const labels = [
       words.permissions.staff_canView,
@@ -171,10 +297,8 @@ describe('the staff setup page', () => {
       words.permissions.deliveries_canDeliver,
     ];
     // a department takes each as a choice, in the catalogue's order
-    const office = screen
-      .getByDisplayValue('Văn phòng')
-      .closest('.mantine-Paper-root') as HTMLElement;
-    const boxes = within(office).getAllByRole('checkbox');
+    const office = await opened('Văn phòng');
+    const boxes = office.getAllByRole('checkbox');
     expect(
       boxes.map((box) => (box.closest('.mantine-Checkbox-root') as HTMLElement).textContent),
     ).toEqual(labels);
@@ -189,30 +313,29 @@ describe('the staff setup page', () => {
       false,
     ]);
     // a position takes each as allow, refuse or as the level above
-    const trainee = screen
-      .getByDisplayValue('Thực tập')
-      .closest('.mantine-Paper-root') as HTMLElement;
-    const edit = within(trainee).getByRole('radiogroup', {
+    const trainee = await opened('Thực tập');
+    const editing = trainee.getByRole('radiogroup', {
       name: `Thực tập: ${words.permissions.staff_canEdit}`,
     });
     expect(
-      within(edit).getByRole<HTMLInputElement>('radio', { name: words.permissions.refuse }).checked,
+      within(editing).getByRole<HTMLInputElement>('radio', { name: words.permissions.refuse })
+        .checked,
     ).toBe(true);
-    expect(within(trainee).getAllByRole('radiogroup')).toHaveLength(8);
+    expect(trainee.getAllByRole('radiogroup')).toHaveLength(8);
   });
 
   it('A permission that works only with seeing the staff list says so under itself while seeing is refused, at a department and at a position', async () => {
-    openApp('/staff-setup');
-    await screen.findByRole('heading', { level: 2, name: words.setup.title });
-    const paper = (name: string) =>
-      screen.getByDisplayValue(name).closest('.mantine-Paper-root') as HTMLElement;
-    const needs = (name: string) => within(paper(name)).queryAllByText(NEEDS);
-    expect(needs('Văn phòng')).toHaveLength(0);
+    openApp(PATH);
+    await title();
+    const officeRow = await opened('Văn phòng');
+    const needs = (row: { queryAllByText: (text: string) => HTMLElement[] }) =>
+      row.queryAllByText(NEEDS);
+    expect(needs(officeRow)).toHaveLength(0);
 
     // the office stops seeing: the two it still allows say so, the one it never allowed does not
-    const office = within(paper('Văn phòng')).getAllByRole('checkbox');
+    const office = officeRow.getAllByRole('checkbox');
     await user.click(office[0]);
-    expect(needs('Văn phòng')).toHaveLength(2);
+    expect(needs(officeRow)).toHaveLength(2);
     expect((office[1].closest('.mantine-Checkbox-root') as HTMLElement).textContent).toContain(
       NEEDS,
     );
@@ -220,90 +343,90 @@ describe('the staff setup page', () => {
       NEEDS,
     );
     await user.click(office[3]);
-    expect(needs('Văn phòng')).toHaveLength(3);
+    expect(needs(officeRow)).toHaveLength(3);
     await user.click(office[0]);
-    expect(needs('Văn phòng')).toHaveLength(0);
+    expect(needs(officeRow)).toHaveLength(0);
 
     // a position that refuses seeing and allows adding says so; one that leaves seeing to the
     // department above does not, since the page cannot know that department
+    const staffRow = await opened('Nhân viên');
     const staff = (label: string) =>
-      within(paper('Nhân viên')).getByRole('radiogroup', { name: `Nhân viên: ${label}` });
+      staffRow.getByRole('radiogroup', { name: `Nhân viên: ${label}` });
     await user.click(
       within(staff(words.permissions.staff_canCreate)).getByText(words.permissions.allow),
     );
-    expect(needs('Nhân viên')).toHaveLength(0);
+    expect(needs(staffRow)).toHaveLength(0);
     await user.click(
       within(staff(words.permissions.staff_canView)).getByText(words.permissions.refuse),
     );
-    expect(needs('Nhân viên')).toHaveLength(1);
+    expect(needs(staffRow)).toHaveLength(1);
     await user.click(
       within(staff(words.permissions.staff_canView)).getByText(words.permissions.inherit),
     );
-    expect(needs('Nhân viên')).toHaveLength(0);
+    expect(needs(staffRow)).toHaveLength(0);
   });
 
   it('A department that never said anything about seeing, and allows changing, says it needs seeing', async () => {
-    openApp('/staff-setup');
-    await screen.findByRole('heading', { level: 2, name: words.setup.title });
+    openApp(PATH);
+    await title();
     await user.click(screen.getByRole('button', { name: words.setup.add }));
-    const fresh = screen.getAllByRole('textbox', { name: starting(words.setup.name) })[3];
-    const paper = fresh.closest('.mantine-Paper-root') as HTMLElement;
-    const boxes = within(paper).getAllByRole('checkbox');
-    expect(within(paper).queryAllByText(NEEDS)).toHaveLength(0);
+    const fresh = within(screen.getByRole('group', { name: edit(words.setup.name) }));
+    const boxes = fresh.getAllByRole('checkbox');
+    expect(fresh.queryAllByText(NEEDS)).toHaveLength(0);
 
     await user.click(boxes[3]);
 
-    expect(within(paper).queryAllByText(NEEDS)).toHaveLength(1);
+    expect(fresh.queryAllByText(NEEDS)).toHaveLength(1);
   });
 
   it('The root’s save over newer ones is refused and what was typed is kept, and a failed save says so and keeps it too', async () => {
-    const { api } = openApp('/staff-setup', { cue: 'saveStaffSetup:409' });
-    await screen.findByRole('heading', { level: 2, name: words.setup.title });
-    const warehouse = screen.getByDisplayValue('Kho');
-    await user.clear(warehouse);
-    await user.type(warehouse, 'Kho mới');
+    const { api } = openApp(PATH, { cue: 'saveStaffSetup:409' });
+    await title();
+    const warehouse = await opened('Kho');
+    const name = warehouse.getByRole('textbox', { name: /^Name/ });
+    await user.clear(name);
+    await user.type(name, 'Kho mới');
 
-    await user.click(screen.getByRole('button', { name: words.setup.save }));
+    await user.click(save());
 
     expect((await screen.findByRole('alert')).textContent).toContain(words.setup.conflict);
     expect(screen.getByDisplayValue('Kho mới')).toBeTruthy();
     await user.click(screen.getByRole('button', { name: words.setup.conflictReload }));
-    expect(await screen.findByDisplayValue('Kho')).toBeTruthy();
+    expect(await screen.findByRole('button', { name: edit('Kho') })).toBeTruthy();
     expect(api.getStaffSetup).toHaveBeenCalledTimes(2);
   });
 
   it('A save that fails says so and keeps what was typed', async () => {
-    openApp('/staff-setup', { cue: 'saveStaffSetup:503' });
-    await screen.findByRole('heading', { level: 2, name: words.setup.title });
-    await user.type(screen.getByDisplayValue('Kho'), ' 2');
+    openApp(PATH, { cue: 'saveStaffSetup:503' });
+    await title();
+    const warehouse = await opened('Kho');
+    await user.type(warehouse.getByRole('textbox', { name: /^Name/ }), ' 2');
 
-    await user.click(screen.getByRole('button', { name: words.setup.save }));
+    await user.click(save());
 
     expect((await screen.findByRole('alert')).textContent).toContain(words.setup.saveFailed);
     expect(screen.getByDisplayValue('Kho 2')).toBeTruthy();
   });
 
   it('A department stores only what it allows, and a position what it allows or refuses; what is left alone is stored as nothing', async () => {
-    const { api } = openApp('/staff-setup');
-    await screen.findByRole('heading', { level: 2, name: words.setup.title });
-    const paper = (name: string) =>
-      screen.getByDisplayValue(name).closest('.mantine-Paper-root') as HTMLElement;
+    const { api } = openApp(PATH);
+    await title();
 
     // the warehouse stops seeing and starts archiving; the delivery hands start seeing
-    const warehouse = within(paper('Kho')).getAllByRole('checkbox');
+    const warehouse = (await opened('Kho')).getAllByRole('checkbox');
     await user.click(warehouse[0]);
     await user.click(warehouse[3]);
-    await user.click(within(paper('Giao hàng')).getAllByRole('checkbox')[0]);
+    await user.click((await opened('Giao hàng')).getAllByRole('checkbox')[0]);
     // the staff position refuses archiving; the manager's allowance is left as the level above
-    const staff = within(paper('Nhân viên')).getByRole('radiogroup', {
+    const staff = (await opened('Nhân viên')).getByRole('radiogroup', {
       name: `Nhân viên: ${words.permissions.staff_canDelete}`,
     });
     await user.click(within(staff).getByText(words.permissions.refuse));
-    const manager = within(paper('Quản lý')).getByRole('radiogroup', {
+    const manager = (await opened('Quản lý')).getByRole('radiogroup', {
       name: `Quản lý: ${words.permissions.staff_canDelete}`,
     });
     await user.click(within(manager).getByText(words.permissions.inherit));
-    await user.click(screen.getByRole('button', { name: words.setup.save }));
+    await user.click(save());
 
     expect(await screen.findByText(words.setup.saved)).toBeTruthy();
     const { setup } = await api.getStaffSetup();
@@ -326,7 +449,7 @@ describe('the staff setup page', () => {
   });
 
   it('A department loaded holding a stored `false` is saved without it, and a position keeps its refusals', async () => {
-    const { api } = openApp('/staff-setup', {
+    const { api } = openApp(PATH, {
       override: (spied, original) => {
         spied.getStaffSetup.mockImplementation(async () => {
           const doc = await original.getStaffSetup();
@@ -345,9 +468,13 @@ describe('the staff setup page', () => {
         });
       },
     });
-    await screen.findByRole('heading', { level: 2, name: words.setup.title });
+    await title();
+    // the load changes nothing by itself; a rename is the change to save
+    expect(screen.queryByTestId('save-bar')).toBeNull();
+    const row = await opened('Kho');
+    await user.type(row.getByRole('textbox', { name: /^Name/ }), '!');
 
-    await user.click(screen.getByRole('button', { name: words.setup.save }));
+    await user.click(save());
 
     expect(await screen.findByText(words.setup.saved)).toBeTruthy();
     const saved = vi.mocked(api.saveStaffSetup).mock.calls[0]?.[0];
@@ -359,21 +486,52 @@ describe('the staff setup page', () => {
     ]);
   });
 
-  it('A save the BFF refuses as it is says so and keeps what was typed; with every position removed the page says none yet', async () => {
-    openApp('/staff-setup', {
+  it('A save the BFF refuses as it is says so and keeps what was typed', async () => {
+    openApp(PATH, {
       override: (api) => {
         vi.mocked(api.saveStaffSetup).mockRejectedValue(new ApiError(400));
       },
     });
-    await screen.findByRole('heading', { level: 2, name: words.setup.title });
-    for (const name of ['Quản lý', 'Nhân viên', 'Thực tập']) {
-      await user.click(screen.getByRole('button', { name: `${words.setup.remove} ${name}` }));
-    }
-    expect(screen.getByText(words.setup.none)).toBeTruthy();
+    await title();
+    const warehouse = await opened('Kho');
+    await user.type(warehouse.getByRole('textbox', { name: /^Name/ }), '!');
 
-    await user.click(screen.getByRole('button', { name: words.setup.save }));
+    await user.click(save());
 
     expect((await screen.findByRole('alert')).textContent).toContain(words.setup.saveRefused);
-    expect(screen.getByText(words.setup.none)).toBeTruthy();
+    expect(screen.getByDisplayValue('Kho!')).toBeTruthy();
+  });
+
+  it('A company with no position or own field says none yet in its place', async () => {
+    openApp(PATH, {
+      override: (spied, original) => {
+        spied.getStaffSetup.mockImplementation(async () => {
+          const doc = await original.getStaffSetup();
+          return { ...doc, setup: { ...doc.setup, positions: [], customFields: [] } };
+        });
+      },
+    });
+    await title();
+
+    expect(screen.getAllByText(words.setup.none)).toHaveLength(2);
+  });
+
+  it('A fields or numbering the BFF would refuse is refused on the page, and nothing is sent', async () => {
+    const { api } = openApp(PATH);
+    await title();
+    const digits = screen.getByRole('textbox', { name: words.setup.numberingDigits });
+    await user.clear(digits);
+    await user.type(digits, '99');
+    await user.click(save());
+    expect((await screen.findByRole('alert')).textContent).toContain(words.setup.numberingInvalid);
+
+    await user.click(screen.getByRole('button', { name: words.setup.ownAdd }));
+    await user.clear(digits);
+    await user.type(digits, '4');
+    await user.click(save());
+    await waitFor(() =>
+      expect(screen.getByRole('alert').textContent).toContain(words.setup.ownInvalid),
+    );
+    expect(api.saveStaffSetup).not.toHaveBeenCalled();
   });
 });

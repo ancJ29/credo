@@ -4,7 +4,6 @@ import {
   IconClipboardList,
   IconPackage,
   IconSettings,
-  IconSitemap,
   IconTruck,
   IconTruckDelivery,
   IconUsers,
@@ -53,13 +52,6 @@ export const PAGES = [
     label: 'nav.staff',
     icon: IconUsers,
     allowed: (user: Person) => can(user, 'staff.canView'),
-  },
-  {
-    id: 'staff-setup',
-    path: '/staff-setup',
-    label: 'nav.staffSetup',
-    icon: IconSitemap,
-    allowed: (user: Person) => user.root,
   },
   {
     id: 'customers',

@@ -167,8 +167,8 @@ describe('an email on a person', () => {
   });
 
   it('C: The root turns the QR sign-in off in the staff setup, where it starts on beside the email, and the person’s page then shows the email alone', async () => {
-    const { api } = openApp('/staff-setup');
-    await screen.findByRole('heading', { level: 2, name: words.setup.title });
+    const { api } = openApp('/settings/staff');
+    await screen.findByRole('heading', { level: 2, name: words.settings.group.staff.name });
     const email = screen.getByRole<HTMLInputElement>('checkbox', {
       name: words.setup.fieldEmail,
     });
@@ -178,7 +178,7 @@ describe('an email on a person', () => {
     expect([email.checked, qr.checked]).toEqual([true, true]);
 
     await userEvent.click(qr);
-    await userEvent.click(screen.getByRole('button', { name: words.setup.save }));
+    await userEvent.click(screen.getByRole('button', { name: words.settings.save }));
     await screen.findByText(words.setup.saved);
     expect((await api.getStaffSetup()).setup.fields).toMatchObject({ email: true, qr: false });
 

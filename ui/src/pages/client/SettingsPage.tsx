@@ -2,7 +2,7 @@ import type { ConfigDoc, PictureKind, TenantConfig } from '@credo/shared';
 import { type ComponentProps, useEffect, useState } from 'react';
 import { Navigate, useLocation } from 'react-router';
 import { type Api, ApiError } from '../../api';
-import { refusal } from '../../page';
+import { type PageProps, refusal } from '../../page';
 import { Settings } from '../../parts/Settings';
 import { type GroupId, groupAt, settingsAddress } from '../../settingsGroups';
 
@@ -17,11 +17,13 @@ type Props = {
   onSignedOut: () => void;
   /** A 403 means what the person may do changed: the app reads who they are again. */
   onForbidden: () => void;
+  /** What a group that keeps its own record is drawn with. */
+  apart?: PageProps;
 };
 
 /** Settings wired to the BFF: a save sends the version it was read at, and an outcome that is
  * not "saved" keeps what was typed. */
-export function SettingsPage({ api, doc, onDoc, onSignedOut, onForbidden }: Props) {
+export function SettingsPage({ api, doc, onDoc, onSignedOut, onForbidden, apart }: Props) {
   const [status, setStatus] = useState<'loading' | 'failed' | 'ready'>('ready');
   const { pathname } = useLocation();
   const group = groupAt(pathname)?.id ?? null;
@@ -116,6 +118,7 @@ export function SettingsPage({ api, doc, onDoc, onSignedOut, onForbidden }: Prop
       pictureOutcome={pictureOutcome}
       onRetry={() => void reload()}
       onReload={() => void reload()}
+      apart={apart}
     />
   );
 }
