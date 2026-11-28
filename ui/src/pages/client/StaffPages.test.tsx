@@ -588,7 +588,15 @@ describe('a person’s page', () => {
   });
 
   it('A save over someone else’s newer one is refused, what was typed is kept, and the page offers the newer details', async () => {
-    const { api } = open('EMP-0002', { cue: 'saveEmployee:409' });
+    // no photo and no passkeys read: nothing but the check holds the reload back
+    const { api } = open('EMP-0002', {
+      cue: 'saveEmployee:409',
+      override: (spied, original) =>
+        changeSetup(spied, original, (setup) => {
+          const { fields: _f, ...bare } = setup;
+          return bare;
+        }),
+    });
     const name = await screen.findByLabelText(starting(words.person.name));
     await user.clear(name);
     await user.type(name, 'Tên mới');
