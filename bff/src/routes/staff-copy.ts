@@ -19,7 +19,10 @@ export function registerStaffCopy(
       version,
       data: async () => ({
         setup: setup.setup,
-        people: await staffPeople(request.storage),
+        people: await staffPeople(request.storage, {
+          setup: setup.setup,
+          sees: who.permissions['staff.canSeePersonal'],
+        }),
       }),
     };
   });

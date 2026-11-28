@@ -4,6 +4,8 @@ import {
   employeeSchema,
   normaliseSignInName,
   type PermissionId,
+  type PersonViewer,
+  personFor,
   PERMISSIONS,
   recordKeys,
   sha256Hex,
@@ -76,9 +78,13 @@ export async function listVersionOf(
  * Every person, those who left too, in code order, each with whether they can sign in: ready once a
  * sign-in record holding a password names them back. The sign-ins are listed once, not read one
  * person at a time. A person's record that does not parse is a fault; a sign-in that does not parse
- * is no sign-in, as `readSignIn` reads it.
+ * is no sign-in, as `readSignIn` reads it. Each person goes through `personFor`, so the copy holds
+ * what the viewer may be sent and nothing more.
  */
-export async function staffPeople(storage: TenantStorage): Promise<EmployeeDoc[]> {
+export async function staffPeople(
+  storage: TenantStorage,
+  viewer: PersonViewer,
+): Promise<EmployeeDoc[]> {
   const keys = recordKeys.tenant(storage.tenantId);
   const people = await recordTools(storage).every(keys.employeePrefix, employeeSchema, 'employee');
   const signIns = new Map<string, { employeeId: string | null; ready: boolean }>();
@@ -95,7 +101,7 @@ export async function staffPeople(storage: TenantStorage): Promise<EmployeeDoc[]
     .map(({ record, tag }) => {
       const held = signIns.get(normaliseSignInName(record.code));
       return {
-        employee: record,
+        employee: personFor(record, viewer),
         version: tag,
         signIn: { name: record.code, ready: held?.employeeId === record.id && held.ready },
       };

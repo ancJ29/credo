@@ -56,7 +56,11 @@ export function registerPersonHistory(
           throw new HttpError(503, 'Service unavailable');
         });
       const lines = page.entries.flatMap((entry) => {
-        const line = personLineOf(entry, { setup, root: who.root });
+        const line = personLineOf(entry, {
+          setup,
+          root: who.root,
+          sees: who.permissions['staff.canSeePersonal'],
+        });
         return line === null ? [] : [line];
       });
       return { lines, next: page.next };

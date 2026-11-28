@@ -142,9 +142,11 @@ describe('A person’s history is what was done to them, newest first, each act 
 
   it('names what the person’s page shows now: an own field once the setup holds it, never a field switched off or a key the page does not know', async () => {
     const { t, person, version } = await setup();
+    await t.switches({ personalPhone: true });
     await save(t, person.id, version, {
       extra: { size: 'L', personalPhone: '0900', secret: 'hidden' },
     });
+    await t.switches({ personalPhone: false });
     expect((await lines(t.rootCall, person.id)).lines[0]?.changed).toBeUndefined();
 
     await t.setup({ customFields: [SIZE] });
@@ -153,6 +155,28 @@ describe('A person’s history is what was done to them, newest first, each act 
       'personalPhone',
       { own: 'size', label: SIZE.label },
     ]);
+  });
+
+  it('names the short name by its switch, and a personal item only to who holds the right, never a value', async () => {
+    const { t, person, version } = await setup();
+    await t.switches({ shortName: true, idCard: true });
+    await save(t, person.id, version, {
+      shortName: 'Linh',
+      personal: { idCard: '000123456789' },
+    });
+    const viewer = await t.staff('VIEWER', { own: { 'staff.canView': true } });
+    const sees = await t.staff('SEES', {
+      own: { 'staff.canView': true, 'staff.canSeePersonal': true },
+    });
+    const changed = async (call: Call) => (await lines(call, person.id)).lines[0]?.changed;
+
+    expect(await changed(t.rootCall)).toEqual(['shortName', 'idCard']);
+    expect(await changed(sees.call)).toEqual(['shortName', 'idCard']);
+    expect(await changed(viewer.call)).toEqual(['shortName']);
+    expect(JSON.stringify((await lines(viewer.call, person.id)).lines)).not.toMatch(/0001234|Linh/);
+
+    await t.switches({ shortName: false, idCard: false });
+    expect(await changed(t.rootCall)).toBeUndefined();
   });
 
   it('names the permissions to the root alone', async () => {

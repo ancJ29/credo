@@ -23,6 +23,7 @@ const url = (id: string) => `/api/employees/${id}/photo`;
 describe('Someone allowed to change a person crops and saves a square photo, made small by the app, shown on the person’s page; the list shows initials', () => {
   it('answers no photo, null and an empty version, never a 404, for a person with none, and 404 for no one', async () => {
     const t = await staffTenant(cs);
+    await t.switches({ avatar: true });
     const reply = await added(t.rootCall);
 
     const none = await t.rootCall.get(url(reply.employee.employee.id));
@@ -37,6 +38,7 @@ describe('Someone allowed to change a person crops and saves a square photo, mad
 
   it('saves a photo over no version, answers it with the version it is at, and reads it back; a save over that version replaces it', async () => {
     const t = await staffTenant(cs);
+    await t.switches({ avatar: true });
     const id = (await added(t.rootCall)).employee.employee.id;
 
     const first = await t.rootCall.send('PUT', url(id), { photo: image(100), version: '' });
@@ -59,6 +61,7 @@ describe('Someone allowed to change a person crops and saves a square photo, mad
 
   it('keeps a photo with the person’s id in its own record, apart from the person’s', async () => {
     const t = await staffTenant(cs);
+    await t.switches({ avatar: true });
     const reply = await added(t.rootCall);
     const id = reply.employee.employee.id;
     await t.rootCall.send('PUT', url(id), { photo: image(100), version: '' });
@@ -73,6 +76,7 @@ describe('Someone allowed to change a person crops and saves a square photo, mad
 
   it('answers 409 with the photo as it is now when the version moved, or when one was saved over none, and changes nothing', async () => {
     const t = await staffTenant(cs);
+    await t.switches({ avatar: true });
     const id = (await added(t.rootCall)).employee.employee.id;
     const saved = photoReplySchema.parse(
       (await t.rootCall.send('PUT', url(id), { photo: image(100), version: '' })).json(),
@@ -93,6 +97,7 @@ describe('Someone allowed to change a person crops and saves a square photo, mad
 
   it('answers 409 with no current photo when a version is named for a person who has none', async () => {
     const t = await staffTenant(cs);
+    await t.switches({ avatar: true });
     const id = (await added(t.rootCall)).employee.employee.id;
 
     const stale = await t.rootCall.send('PUT', url(id), {
@@ -106,6 +111,7 @@ describe('Someone allowed to change a person crops and saves a square photo, mad
 
   it('lets whoever may see the staff read a photo and whoever may change a person save one, and no one else', async () => {
     const t = await staffTenant(cs);
+    await t.switches({ avatar: true });
     const id = (await added(t.rootCall)).employee.employee.id;
     await t.rootCall.send('PUT', url(id), { photo: image(100), version: '' });
     const viewer = await t.staff('VIEWER', { own: { 'staff.canView': true } });
@@ -133,6 +139,7 @@ describe('Someone allowed to change a person crops and saves a square photo, mad
 
   it('answers 404 to a save for no one, writing nothing', async () => {
     const t = await staffTenant(cs);
+    await t.switches({ avatar: true });
     const ghost = '3f2a91bc-0000-4000-8000-000000000001';
 
     const saved = await t.rootCall.send('PUT', url(ghost), { photo: image(100), version: '' });
@@ -142,9 +149,34 @@ describe('Someone allowed to change a person crops and saves a square photo, mad
   });
 });
 
+describe('The photo is credo’s switch: while the avatar is off the server refuses it', () => {
+  it('answers 403 to a read and a save, the root’s too, while the avatar is off, and stores nothing; switched on, both answer', async () => {
+    const t = await staffTenant(cs);
+    const id = (await added(t.rootCall)).employee.employee.id;
+    const editor = await t.staff('EDITOR', {
+      own: { 'staff.canView': true, 'staff.canEdit': true },
+    });
+
+    for (const call of [t.rootCall, editor.call]) {
+      expect((await call.get(url(id))).statusCode).toBe(403);
+      expect((await call.send('PUT', url(id), { photo: image(100), version: '' })).statusCode).toBe(
+        403,
+      );
+    }
+    expect(await t.client.getRecord(t.keys.employeePhoto(id))).toBeNull();
+
+    await t.switches({ avatar: true });
+    expect(
+      (await t.rootCall.send('PUT', url(id), { photo: image(100), version: '' })).statusCode,
+    ).toBe(200);
+    expect((await editor.call.get(url(id))).statusCode).toBe(200);
+  });
+});
+
 describe('A photo is an image of at most 50 KB in its own record; anything else is a 400', () => {
   it('refuses a photo over 50 KB, one that is not a JPEG, PNG or WebP image data URL, and a version that is no tag, 400, and stores nothing', async () => {
     const t = await staffTenant(cs);
+    await t.switches({ avatar: true });
     const id = (await added(t.rootCall)).employee.employee.id;
     const bodies = [
       { photo: image(MAX_PHOTO_BYTES + 1), version: '' },
@@ -172,6 +204,7 @@ describe('A photo is an image of at most 50 KB in its own record; anything else 
     const t = await staffTenant(cs, {
       logger: { stream: { write: (line: string) => void lines.push(line) } },
     });
+    await t.switches({ avatar: true });
     const { employee } = await seedEmployee(t.client, t.id, { code: 'EMP-9' });
     await t.client.putRecord(t.keys.employeePhoto(employee.id), { photo: 'not an image' });
 

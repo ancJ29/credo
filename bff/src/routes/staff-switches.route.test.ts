@@ -52,6 +52,9 @@ async function setup(options: Options = {}) {
 const ALL_OFF = {
   avatar: false,
   personalPhone: false,
+  shortName: false,
+  idCard: false,
+  licence: false,
   birthDate: false,
   startDate: false,
   address: false,
@@ -216,6 +219,9 @@ describe('The company is served credo’s switches, and its root cannot change t
         fields: {
           avatar: false,
           personalPhone: true,
+          shortName: true,
+          idCard: true,
+          licence: true,
           birthDate: true,
           startDate: true,
           address: true,
