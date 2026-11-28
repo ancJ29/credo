@@ -24,6 +24,7 @@ import { PasskeysPage } from './pages/operator/PasskeysPage';
 import { Providers } from './frame/Providers';
 import { makeQueryClient, withStaleMarks } from './queries';
 import { RootPasswordPage } from './pages/operator/RootPasswordPage';
+import { StaffSwitchesPage } from './pages/operator/StaffSwitchesPage';
 import { ServicesPage } from './pages/operator/ServicesPage';
 import { SessionEnded } from './parts/SessionEnded';
 import { signInWithPasskey } from './signInWithPasskey';
@@ -214,6 +215,10 @@ function ConsoleBody({ api, device, passkeys, build, test }: Props) {
             <Route
               path="/operator/clients/:code/root-password"
               element={<RootPasswordPage api={pageApi} passkeys={passkeys} onSignedOut={refused} />}
+            />
+            <Route
+              path="/operator/clients/:code/staff"
+              element={<StaffSwitchesPage api={pageApi} onSignedOut={refused} />}
             />
             <Route
               path="/operator/clients/:code/delete"

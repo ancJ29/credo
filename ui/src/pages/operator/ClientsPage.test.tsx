@@ -43,7 +43,7 @@ describe('ClientsPage', () => {
         'home',
         '21 Oct 2026',
         words.operator.copyLink,
-        `${words.operator.rootPassword}${words.operator.deleteClient}`,
+        `${words.operator.rootPassword}${words.operator.staffSwitches}${words.operator.deleteClient}`,
       ],
       [
         'Old One',
@@ -51,9 +51,15 @@ describe('ClientsPage', () => {
         'home',
         '—',
         words.operator.copyLink,
-        `${words.operator.rootPassword}${words.operator.deleteClient}`,
+        `${words.operator.rootPassword}${words.operator.staffSwitches}${words.operator.deleteClient}`,
       ],
     ]);
+    // each row offers the staff details, to the page that sets them
+    expect(
+      screen
+        .getByRole('link', { name: `${words.operator.staffSwitches}: binh-an` })
+        .getAttribute('href'),
+    ).toBe('/operator/clients/binh-an/staff');
     expect(screen.getByRole('columnheader', { name: words.operator.colName })).toBeTruthy();
     expect(screen.getByRole('link', { name: words.operator.add }).getAttribute('href')).toBe(
       '/operator/clients/new',
