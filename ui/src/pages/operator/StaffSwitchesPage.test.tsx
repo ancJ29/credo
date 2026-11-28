@@ -72,6 +72,7 @@ describe('what credo switches on for a company’s people', () => {
   it('A save sends the ticks with the version read, says saved, and the next save carries the new version', async () => {
     const { api } = open();
     await userEvent.click(await photo());
+    await userEvent.click(await box(words.setup.fieldPersonalPhone));
     await userEvent.click(await address());
     await userEvent.click(save());
 
@@ -79,7 +80,7 @@ describe('what credo switches on for a company’s people', () => {
     expect(api.setStaffSwitches).toHaveBeenCalledWith(DEMO_CODE, {
       switches: {
         avatar: false,
-        personalPhone: true,
+        personalPhone: false,
         birthDate: true,
         startDate: true,
         address: false,
