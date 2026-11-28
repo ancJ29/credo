@@ -3,7 +3,14 @@ import { DEMO_STAFF_SETUP } from '@credo/shared/demo';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import { openApp, person, type Spied } from '../../../tests/open';
+import {
+  changeCopy,
+  changePeople,
+  changeSetup,
+  openApp,
+  person,
+  type Spied,
+} from '../../../tests/open';
 import { ApiError, type Api } from '../../api';
 import { DICTIONARIES } from '../../i18n';
 
@@ -138,15 +145,12 @@ describe('the staff list', () => {
   it('A card whose department and position share a name shows both lines, with no duplicate-key warning', async () => {
     const warn = vi.spyOn(console, 'error').mockImplementation(() => {});
     openApp('/staff', {
-      override: (api, original) => {
-        api.listEmployees.mockImplementation(async () =>
-          (await original.listEmployees()).map((employee) => ({
-            ...employee,
-            department: { id: 'gone-d', name: 'Kế toán' },
-            position: { id: 'gone-p', name: 'Kế toán' },
-          })),
-        );
-      },
+      override: (api, original) =>
+        changePeople(api, original, (employee) => ({
+          ...employee,
+          department: { id: 'gone-d', name: 'Kế toán' },
+          position: { id: 'gone-p', name: 'Kế toán' },
+        })),
     });
     await screen.findAllByTestId('staff-card');
 
@@ -158,11 +162,11 @@ describe('the staff list', () => {
 
   it('Inactive with nobody who left says no one matches', async () => {
     openApp('/staff?status=inactive', {
-      override: (api, original) => {
-        api.listEmployees.mockImplementation(async () =>
-          (await original.listEmployees()).filter((employee) => !employee.archived),
-        );
-      },
+      override: (api, original) =>
+        changeCopy(api, original, (data) => ({
+          ...data,
+          people: data.people.filter((held) => !held.employee.archived),
+        })),
     });
 
     expect(await screen.findByText(words.staff.noMatch)).toBeTruthy();
@@ -277,7 +281,7 @@ describe('the staff list', () => {
 
   it('A 403 makes the UI read `me` again and redraw', async () => {
     // the cue stands for what the root just changed: the list is refused once, and `me` is read
-    const { api } = openApp('/staff', { as: 'EMP-0004', cue: 'listEmployees:403' });
+    const { api } = openApp('/staff', { as: 'EMP-0004', cue: 'staffCopy:403' });
     expect((await screen.findByRole('alert')).textContent).toContain(words.common.loadFailed);
     await waitFor(() => expect(api.me).toHaveBeenCalledTimes(2));
     // what they may do is as it was, so the page stays theirs and offers another try
@@ -296,7 +300,7 @@ describe('a 403 or a 401 on a page', () => {
   it('A 403 makes the UI read `me` again, and a person who may no longer see the list is shown the page that says so', async () => {
     const { api } = openApp('/staff', {
       as: 'EMP-0004',
-      cue: 'listEmployees:403',
+      cue: 'staffCopy:403',
       override: (api, original) => {
         let reads = 0;
         vi.mocked(api.me).mockImplementation(async () => {
@@ -337,7 +341,7 @@ describe('a 403 or a 401 on a page', () => {
   it('A 403 that `me` cannot be read after leaves the page as it was, and a 401 there signs out', async () => {
     const unavailable = openApp('/staff', {
       as: 'EMP-0004',
-      cue: 'listEmployees:403',
+      cue: 'staffCopy:403',
       override: refusedThen(() => Promise.reject(new ApiError(503))),
     });
     expect((await screen.findByRole('alert')).textContent).toContain(words.common.loadFailed);
@@ -346,7 +350,7 @@ describe('a 403 or a 401 on a page', () => {
 
     const signedOut = openApp('/staff', {
       as: 'EMP-0004',
-      cue: 'listEmployees:403',
+      cue: 'staffCopy:403',
       override: refusedThen(() => Promise.reject(new ApiError(401))),
     });
     expect(await screen.findByLabelText(new RegExp(words.auth.username))).toBeTruthy();
@@ -359,13 +363,13 @@ describe('a page left before it is read', () => {
     for (const ends of ['answers', 'fails'] as const) {
       const drawn = openApp('/staff', {
         override: (api, original) => {
-          vi.mocked(api.listEmployees).mockImplementation(
-            () =>
+          vi.mocked(api.staffCopy).mockImplementation(
+            (version) =>
               new Promise((resolve, reject) =>
                 setTimeout(
                   () =>
                     ends === 'answers'
-                      ? void original.listEmployees().then(resolve)
+                      ? void original.staffCopy(version).then(resolve)
                       : reject(new ApiError(503)),
                   150,
                 ),
@@ -373,13 +377,43 @@ describe('a page left before it is read', () => {
           );
         },
       });
-      await waitFor(() => expect(drawn.api.listEmployees).toHaveBeenCalled());
+      await waitFor(() => expect(drawn.api.staffCopy).toHaveBeenCalled());
       drawn.unmount();
 
       await new Promise((resolve) => setTimeout(resolve, 300));
 
       expect(document.body.textContent, ends).toBe('');
     }
+  });
+});
+
+describe('the staff copy on the list', () => {
+  it('Says beside the title when the list was last checked, and the refresh icon checks again with the version held and keeps the list', async () => {
+    const { api } = openApp('/staff');
+    await rowOf('Nguyễn Thị Lan');
+    expect(screen.getByTestId('copy-age').textContent).toBe(words.staff.copyNow);
+    expect(api.staffCopy).toHaveBeenCalledExactlyOnceWith('');
+    const whole = await (api.staffCopy.mock.results[0]?.value as ReturnType<typeof api.staffCopy>);
+
+    await user.click(screen.getByRole('button', { name: words.staff.copyRefresh }));
+
+    await waitFor(() => expect(api.staffCopy).toHaveBeenCalledTimes(2));
+    expect(api.staffCopy).toHaveBeenLastCalledWith(whole.version);
+    await rowOf('Nguyễn Thị Lan');
+  });
+
+  it('Shows a person the root just added at the next visit of the list, with no new check', async () => {
+    const { api } = openApp('/staff');
+    await rowOf('Nguyễn Thị Lan');
+    await user.click(screen.getByRole('link', { name: words.staff.add }));
+    await user.type(await screen.findByLabelText(starting(words.addPerson.name)), 'Mai Linh');
+    await user.click(screen.getByRole('button', { name: words.addPerson.submit }));
+    await screen.findByLabelText(words.addPerson.firstPassword);
+
+    await user.click(menu().getByRole('link', { name: words.nav.staff }));
+
+    await rowOf('Mai Linh');
+    expect(api.staffCopy).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -567,7 +601,7 @@ describe('a person’s page', () => {
     );
     await user.click(screen.getByRole('button', { name: words.person.conflictReload }));
     expect(await screen.findByDisplayValue('Trần Văn Hùng')).toBeTruthy();
-    expect(api.getEmployee).toHaveBeenCalledTimes(2);
+    expect(api.staffCopy).toHaveBeenCalledTimes(2);
   });
 
   it('A save that fails says so and keeps what was typed', async () => {
@@ -960,13 +994,11 @@ describe('the start date, the birth date and the address', () => {
   /** The data set's setup with these switches set over its own. */
   const switched =
     (on: Switches) =>
-    (spied: Spied, original: Api): void => {
-      spied.getStaffSetup.mockImplementation(async () => {
-        const read = await original.getStaffSetup();
-        const { fields } = staffConfig(read.setup);
-        return { ...read, setup: { ...read.setup, fields: { ...fields, ...on } } };
-      });
-    };
+    (spied: Spied, original: Api): void =>
+      changeSetup(spied, original, (setup) => ({
+        ...setup,
+        fields: { ...staffConfig(setup).fields, ...on },
+      }));
   const OFF = { startDate: false, birthDate: false, address: false };
   const LABELS = {
     startDate: words.fields.startDate,
@@ -1132,12 +1164,8 @@ describe('the start date, the birth date and the address', () => {
       inList: false,
     };
     const { api, unmount } = openApp(`/staff/${person('EMP-0005').id}`, {
-      override: (spied, original) => {
-        spied.getStaffSetup.mockImplementation(async () => {
-          const read = await original.getStaffSetup();
-          return { ...read, setup: { ...read.setup, customFields: [legacy] } };
-        });
-      },
+      override: (spied, original) =>
+        changeSetup(spied, original, (setup) => ({ ...setup, customFields: [legacy] })),
     });
 
     // both fields draw; the page is not lost
@@ -1155,12 +1183,8 @@ describe('the start date, the birth date and the address', () => {
     // the add page: the same
     unmount();
     const added = openApp('/staff/new', {
-      override: (spied, original) => {
-        spied.getStaffSetup.mockImplementation(async () => {
-          const read = await original.getStaffSetup();
-          return { ...read, setup: { ...read.setup, customFields: [legacy] } };
-        });
-      },
+      override: (spied, original) =>
+        changeSetup(spied, original, (setup) => ({ ...setup, customFields: [legacy] })),
     });
     await user.type(await screen.findByLabelText(starting(words.addPerson.name)), 'Mai Linh');
     await user.type(screen.getAllByLabelText('Old address').at(-1) as HTMLElement, 'old');

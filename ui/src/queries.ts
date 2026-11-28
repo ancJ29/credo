@@ -18,14 +18,19 @@ export function makeQueryClient() {
   });
 }
 
-const PEOPLE: QueryKey[] = [
-  ['employees'],
-  ['employee'],
+/** What the staff pages' other reads hold of a person: the setup and import pages, the drivers and
+ * a person's photo and passkeys. The staff copy itself, `['employees']`, is not here: a write the
+ * page makes puts its answer into the copy, and the copy is checked by its own rules. */
+const PEOPLE_READS: QueryKey[] = [
+  ['employee-photo'],
+  ['employee-passkeys'],
   ['import-staff'],
   ['staff-setup'],
   ['staff-setup-doc'],
   ['drivers'],
 ];
+/** The writes whose answer is not the person's doc: the copy is marked, and the next visit checks. */
+const PEOPLE: QueryKey[] = [['employees'], ...PEOPLE_READS];
 const LISTS: QueryKey[] = [['list'], ['list-codes'], ['record'], ['order-lists']];
 const ORDERS: QueryKey[] = [
   ['orders'],
@@ -40,16 +45,17 @@ const OPERATORS: QueryKey[] = [['operators']];
 
 /** Which reads a write makes stale, by the call's name: what another screen shows after it. */
 const STALE_AFTER: Partial<Record<keyof Api, QueryKey[]>> = {
-  addEmployee: PEOPLE,
+  // These answer with the person's doc, which the page puts into the copy.
+  addEmployee: PEOPLE_READS,
+  saveEmployee: PEOPLE_READS,
+  changeCode: PEOPLE_READS,
+  setEmail: PEOPLE_READS,
+  archiveEmployee: PEOPLE_READS,
+  restoreEmployee: PEOPLE_READS,
   importEmployees: PEOPLE,
-  saveEmployee: PEOPLE,
   setPassword: PEOPLE,
-  changeCode: PEOPLE,
-  setEmail: PEOPLE,
-  savePhoto: PEOPLE,
+  savePhoto: PEOPLE_READS,
   removePersonPasskeys: PEOPLE,
-  archiveEmployee: PEOPLE,
-  restoreEmployee: PEOPLE,
   saveStaffSetup: PEOPLE,
   addCustomer: LISTS,
   saveCustomer: LISTS,

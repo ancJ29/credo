@@ -23,6 +23,7 @@ import {
   createClientReplySchema,
   employeeDocSchema,
   employeeListReplySchema,
+  staffCopySchema,
   authenticationResponseSchema,
   issueQrReplySchema,
   joinOptionsReplySchema,
@@ -227,6 +228,10 @@ describe('the fake Api', () => {
     );
     parses('listEmployees', employeeListReplySchema, { employees: await api.listEmployees() });
     parses('getEmployee', employeeDocSchema, await api.getEmployee(id));
+    const whole = await api.staffCopy('');
+    parses('staffCopy', staffCopySchema, whole);
+    parses('staffCopy', staffCopySchema, await api.staffCopy(whole.version));
+    checked['staffCopy'] &&= whole.changed;
     const added = await api.addEmployee({ name: 'Mới', code: 'new-1', extra: {} });
     parses('addEmployee', addEmployeeReplySchema, added.kind === 'added' ? added.reply : null);
     parses(
@@ -503,6 +508,7 @@ describe('the fake Api', () => {
         'saveStaffSetup',
         'listEmployees',
         'getEmployee',
+        'staffCopy',
         'addEmployee',
         'importEmployees',
         'listCustomers',

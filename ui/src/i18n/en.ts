@@ -499,6 +499,12 @@ export const en = {
     chipActive: 'Active',
     chipInactive: 'Inactive',
     back: 'Back to staff directory',
+    copyNow: 'Updated just now',
+    copyMinutes: 'Updated {{count}} min ago',
+    copyHours: 'Updated {{count}} h ago',
+    copyDays: 'Updated {{count}} d ago',
+    copyFailed: 'Could not check; showing the saved copy.',
+    copyRefresh: 'Update the list',
   },
   addPerson: {
     basic: 'Basic information',

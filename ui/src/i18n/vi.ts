@@ -501,6 +501,12 @@ export const vi: Dictionary = {
     chipActive: 'Đang hoạt động',
     chipInactive: 'Đã khóa',
     back: 'Quay lại danh sách nhân viên',
+    copyNow: 'Cập nhật vừa xong',
+    copyMinutes: 'Cập nhật {{count}} phút trước',
+    copyHours: 'Cập nhật {{count}} giờ trước',
+    copyDays: 'Cập nhật {{count}} ngày trước',
+    copyFailed: 'Chưa kiểm tra được, đang dùng bản đã lưu.',
+    copyRefresh: 'Cập nhật danh sách',
   },
   addPerson: {
     basic: 'Thông tin cơ bản',

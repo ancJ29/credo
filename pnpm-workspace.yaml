@@ -45,6 +45,8 @@ catalog:
   # The passkey ceremonies on the server; the newest release two weeks old on 2026-10-30, its types inside.
   '@simplewebauthn/server': 14.0.3
   '@tabler/icons-react': 3.49.0
+  # The staff query's copy kept in the browser between visits (the per-query persister); the release of its query-core.
+  '@tanstack/query-persist-client-core': 5.107.1
   # Server data's cache in the browser; the newest release two weeks old on 2026-11-28 (5.107.1, of 2026-11-06).
   '@tanstack/react-query': 5.107.1
   '@testing-library/dom': ^10.4.2
@@ -63,6 +65,8 @@ catalog:
   fastify: 5.12.7
   eslint-plugin-react-hooks: ^7.1.1
   i18next: 26.4.2
+  # The browser's IndexedDB as a key-value store, under the staff copy's persister.
+  idb-keyval: 6.2.2
   jsdom: 30.1.1
   # Reads a QR code's text from the camera's frames and from a picture, in every browser; no dependencies, its types inside.
   jsqr: 1.4.0

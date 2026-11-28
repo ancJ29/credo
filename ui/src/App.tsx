@@ -9,6 +9,7 @@ import { OperatorApp } from './OperatorApp';
 import { SignUpPage } from './pages/SignUpPage';
 import { UnknownClient } from './pages/client/UnknownClient';
 import type { Passkeys } from './passkeys';
+import type { KeyValue } from './staffCopy';
 import { type Look, Providers } from './frame/Providers';
 
 type Props = {
@@ -30,6 +31,8 @@ type Props = {
   today?: () => string;
   /** Makes a delivery's photo small enough to send; the browser's own when none is given. */
   shrink?: (file: File) => Promise<string>;
+  /** Where the staff copy is kept between visits; in memory only when none is given. */
+  staffStore?: KeyValue;
 };
 
 /** The operator's door is `/operator`; it is drawn outside the client's boot, which asks a
