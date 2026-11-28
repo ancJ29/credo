@@ -78,10 +78,15 @@ import {
   HOME_BOX,
   type MoveClientReply,
   sendableOn,
+  saveStaffSwitchesRequestSchema,
+  type StaffSwitchesReply,
+  staffSwitchesReplySchema,
   setRootPasswordRequestSchema,
   sha256Hex,
   staffConfig,
   type StaffSetup,
+  staffSwitchesOf,
+  withSwitches,
   type TenantConfig,
   type UserView,
   waitAfter,
@@ -125,6 +130,7 @@ import {
   type DeliveryResult,
   type PhotoAddressResult,
   type OrderResult,
+  type SaveStaffSwitchesResult,
 } from './api';
 import { createDeviceStore } from './device';
 import { type Passkeys, PasskeyAlreadyHere, PasskeyNotGiven } from './passkeys';
@@ -229,7 +235,35 @@ type Options = {
   /** The week's waiting request of the second driver was delivered without its picture: the driver
    * asked where to send it and never sent, so its address leads nowhere. */
   photoLost?: boolean;
+  /** Where the operator's saved staff switches are kept, so a save in the console reaches the
+   * company's app in the same tab; the fake's own memory when none is given. */
+  storage?: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 };
+
+/** The key under which the tab keeps the staff switches the operator saved, with the company's code
+ * after it: the answer the operator's read gives, as the tab's own JSON. */
+const SWITCHES_KEY = 'credo.fake.staffSwitches';
+/** A tag as the BFF's are, 64 hex digits, here the number of saves. */
+const switchesTag = (saves: number) => saves.toString(16).padStart(64, '0');
+
+/** What a stored text holds: null for none, and for text that is not JSON. */
+const jsonOf = (raw: string | null): unknown => {
+  try {
+    return raw === null ? null : JSON.parse(raw);
+  } catch {
+    return null;
+  }
+};
+
+/** A store that lives as long as the fake does. */
+function memoryStore(): NonNullable<Options['storage']> {
+  const held = new Map<string, string>();
+  return {
+    getItem: (key) => held.get(key) ?? null,
+    setItem: (key, value) => void held.set(key, value),
+    removeItem: (key) => void held.delete(key),
+  };
+}
 
 /**
  * The `Api` over the demo data set, held in memory and seeded afresh at each load: the same
@@ -243,6 +277,7 @@ export function createFakeApi({
   drift = false,
   noDrivers = false,
   photoLost = false,
+  storage = memoryStore(),
 }: Options): Api {
   let config: TenantConfig = structuredClone(DEMO_CONFIG);
   let version = 1;
@@ -296,6 +331,18 @@ export function createFakeApi({
     }));
   }
   let setupVersion = 1;
+  /** A company's switches and tag: the operator's save as the tab keeps it (a value that does not
+   * read is dropped), or what the demo company's setup holds. */
+  const switchesOf = (code: string): StaffSwitchesReply => {
+    const kept = staffSwitchesReplySchema.safeParse(
+      jsonOf(storage.getItem(`${SWITCHES_KEY}.${code}`)),
+    );
+    return kept.success && kept.data.version !== null
+      ? kept.data
+      : { switches: staffSwitchesOf(null, code === DEMO_CODE ? setup : {}), version: null };
+  };
+  /** The demo company's setup as it is served: credo's switches over its own. */
+  const servedSetup = () => withSwitches(structuredClone(setup), switchesOf(DEMO_CODE).switches);
   const people = new Map<string, Employee>(
     DEMO_EMPLOYEES.map((person) => [person.id, structuredClone(person)]),
   );
@@ -1078,10 +1125,32 @@ export function createFakeApi({
       }),
 
     getStaffSetup: () =>
-      call('getStaffSetup', () => ({
-        setup: structuredClone(setup),
-        version: `s${setupVersion}`,
-      })),
+      call('getStaffSetup', () => ({ setup: servedSetup(), version: `s${setupVersion}` })),
+
+    getStaffSwitches: (code) =>
+      call('getStaffSwitches', () => {
+        if (!device.operatorAuthId()) throw signedOut();
+        if (!clients.has(code)) throw notFound();
+        return structuredClone(switchesOf(code));
+      }),
+
+    setStaffSwitches: (code, request) =>
+      call(
+        'setStaffSwitches',
+        (): SaveStaffSwitchesResult => {
+          if (!device.operatorAuthId()) throw signedOut();
+          if (!clients.has(code)) throw notFound();
+          const parsed = saveStaffSwitchesRequestSchema.safeParse(request);
+          if (!parsed.success) throw new ApiError(400, true);
+          const now = switchesOf(code);
+          if (parsed.data.version !== now.version) return { kind: 'conflict', current: now };
+          const saves = now.version === null ? 1 : Number.parseInt(now.version, 16) + 1;
+          const doc = { switches: parsed.data.switches, version: switchesTag(saves) };
+          storage.setItem(`${SWITCHES_KEY}.${code}`, JSON.stringify(doc));
+          return { kind: 'saved', doc };
+        },
+        (): SaveStaffSwitchesResult => ({ kind: 'conflict', current: switchesOf(code) }),
+      ),
 
     saveStaffSetup: (next, readAt) =>
       call(
@@ -1090,17 +1159,29 @@ export function createFakeApi({
           if (readAt !== `s${setupVersion}`) return { kind: 'conflict' as const };
           const mint = (units: typeof next.departments) =>
             units.map((unit) => ({ ...unit, id: unit.id ?? crypto.randomUUID() }));
-          setup = structuredClone({
+          const saved: StaffSetup = structuredClone({
             departments: mint(next.departments),
             positions: mint(next.positions),
-            // A part the save leaves out stays as it was, as the BFF keeps it.
+            // A part the save leaves out stays as it was, as the BFF keeps it, and credo's switches
+            // stay as stored.
             ...keptSetupParts(next, setup),
             extra: next.extra,
           });
+          // A unit a working person holds is not removed, as the BFF refuses it.
+          const kept = (units: StaffSetup['departments']) => new Set(units.map((unit) => unit.id));
+          const [departments, positions] = [kept(saved.departments), kept(saved.positions)];
+          const stranded = [...people.values()].some(
+            (person) =>
+              !person.archived &&
+              ((person.department !== null && !departments.has(person.department.id)) ||
+                (person.position !== null && !positions.has(person.position.id))),
+          );
+          if (stranded) throw new ApiError(400, true);
+          setup = saved;
           setupVersion += 1;
           return {
             kind: 'saved' as const,
-            doc: { setup: structuredClone(setup), version: `s${setupVersion}` },
+            doc: { setup: servedSetup(), version: `s${setupVersion}` },
           };
         },
         () => ({ kind: 'conflict' as const }),
@@ -1111,7 +1192,7 @@ export function createFakeApi({
     staffCopy: (held) =>
       call('staffCopy', async () => {
         const data = {
-          setup: structuredClone(setup),
+          setup: servedSetup(),
           people: [...people.values()].sort(byCode).map(docOf),
         };
         const version = await sha256Hex(JSON.stringify([data, isRoot()]));
@@ -1141,7 +1222,7 @@ export function createFakeApi({
         return {
           // An act on an item the company has since switched off is no line, as the BFF drops it.
           lines: page.flatMap((entry) => {
-            const line = personLineOf(entry, { setup, root: isRoot() });
+            const line = personLineOf(entry, { setup: servedSetup(), root: isRoot() });
             return line === null ? [] : [line];
           }),
           next: from + HISTORY_PAGE < mine.length ? page.at(-1)!.id : null,
@@ -1957,6 +2038,7 @@ export function fakeParts(search: string, storage: Parameters<typeof createDevic
       drift: params.has('drift'),
       noDrivers: params.has('no-drivers'),
       photoLost: params.has('photo-lost'),
+      storage,
     }),
     device,
     passkeys: createFakePasskeys({ cue }),

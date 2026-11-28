@@ -59,6 +59,7 @@ import {
   numberText,
   staffConfig,
   staffSetupDocSchema,
+  staffSwitchesReplySchema,
 } from '@credo/shared';
 import {
   DEMO_CLIENTS,
@@ -226,7 +227,11 @@ describe('the fake Api', () => {
     const setup = await api.getStaffSetup();
     parses('getStaffSetup', staffSetupDocSchema, setup);
     const savedSetup = await api.saveStaffSetup(
-      { departments: [{ name: 'Mới', permissions: {}, extra: {} }], positions: [], extra: {} },
+      {
+        departments: [...setup.setup.departments, { name: 'Mới', permissions: {}, extra: {} }],
+        positions: setup.setup.positions,
+        extra: {},
+      },
       setup.version,
     );
     parses(
@@ -483,6 +488,17 @@ describe('the fake Api', () => {
       rootPasswordReplySchema,
       await api.setRootPassword('hoa-sen', { password: null, confirm: CONFIRM }),
     );
+    const switches = await api.getStaffSwitches('hoa-sen');
+    parses('getStaffSwitches', staffSwitchesReplySchema, switches);
+    const switched = await api.setStaffSwitches('hoa-sen', {
+      switches: switches.switches,
+      version: null,
+    });
+    parses(
+      'setStaffSwitches',
+      staffSwitchesReplySchema,
+      switched.kind === 'saved' ? switched.doc : null,
+    );
     parses(
       'deleteClient',
       deleteClientReplySchema,
@@ -574,6 +590,8 @@ describe('the fake Api', () => {
         'saveConfig',
         'makeClient',
         'setRootPassword',
+        'getStaffSwitches',
+        'setStaffSwitches',
         'deleteClient',
         'moveClient',
         'listOperators',
@@ -1305,7 +1323,7 @@ describe('the fake Api', () => {
     const { api: plain } = fakeParts('?fake', memory())!;
     expect((await plain.getStaffSetup()).setup.fields).toEqual({
       personalPhone: true,
-      photo: true,
+      avatar: true,
       startDate: true,
       birthDate: true,
       address: true,
@@ -1990,34 +2008,204 @@ describe('the fake Api’s record and list', () => {
     const { setup, version } = await api.getStaffSetup();
     expect(setup.fields).toEqual({
       personalPhone: true,
-      photo: true,
+      avatar: true,
       startDate: true,
       birthDate: true,
       address: true,
     });
     expect(setup.customFields).toHaveLength(4);
 
+    // the switches are credo's: a save sending them off leaves them on
     const changed = {
       ...setup,
-      fields: { personalPhone: false, photo: false },
+      fields: { personalPhone: false, avatar: false, qr: false },
       customFields: [],
       numbering: { prefix: 'X-', digits: 2 },
     };
     const kept = await api.saveStaffSetup(changed, version);
-    expect(kept.kind === 'saved' && kept.doc.setup).toMatchObject(changed);
+    expect(kept.kind === 'saved' && kept.doc.setup).toMatchObject({
+      ...changed,
+      fields: { ...setup.fields, qr: false },
+    });
 
     const bare = await api.saveStaffSetup(
-      { departments: [], positions: [], extra: {} },
+      { departments: setup.departments, positions: setup.positions, extra: {} },
       kept.kind === 'saved' ? kept.doc.version : '',
     );
     expect(bare.kind === 'saved' && bare.doc.setup).toEqual({
-      departments: [],
-      positions: [],
-      fields: changed.fields,
+      departments: setup.departments,
+      positions: setup.positions,
+      fields: { ...setup.fields, qr: false },
       customFields: changed.customFields,
       numbering: changed.numbering,
       extra: {},
     });
+  });
+});
+
+describe('the staff switches in the fake', () => {
+  const OFF = {
+    avatar: false,
+    personalPhone: false,
+    birthDate: false,
+    startDate: false,
+    address: false,
+  };
+  const KEY = `credo.fake.staffSwitches.${DEMO_CODE}`;
+  const withStorage = (
+    storage = memory(),
+    cue = '',
+    held = { operator: 'fake.operator', client: 'fake.session' },
+  ) => ({
+    storage,
+    api: createFakeApi({
+      device: { authId: () => held.client, operatorAuthId: () => held.operator },
+      cue: parseCue(cue || null),
+      storage,
+    }),
+  });
+
+  it('reads the demo company as its setup left it, a company made since as all off, and saves over the tag read', async () => {
+    const { api } = withStorage();
+
+    const first = await api.getStaffSwitches(DEMO_CODE);
+    expect(first).toEqual({
+      switches: {
+        personalPhone: true,
+        avatar: true,
+        startDate: true,
+        birthDate: true,
+        address: true,
+      },
+      version: null,
+    });
+    await api.makeClient('another-one', 'Another One');
+    expect(await api.getStaffSwitches('another-one')).toEqual({ switches: OFF, version: null });
+
+    const saved = await api.setStaffSwitches(DEMO_CODE, {
+      switches: { ...first.switches, avatar: false, address: false },
+      version: null,
+    });
+    expect(saved.kind === 'saved' && saved.doc.version).toMatch(/^[0-9a-f]{64}$/);
+    const doc = saved.kind === 'saved' ? saved.doc : null;
+    expect(await api.getStaffSwitches(DEMO_CODE)).toEqual(doc);
+    const again = await api.setStaffSwitches(DEMO_CODE, { switches: OFF, version: doc!.version });
+    expect(again.kind === 'saved' && again.doc.version).not.toBe(doc!.version);
+    // an old tag, and none where one is kept, are conflicts with the switches as they are now
+    for (const version of [doc!.version, null]) {
+      const stale = await api.setStaffSwitches(DEMO_CODE, { switches: first.switches, version });
+      expect(stale).toEqual({
+        kind: 'conflict',
+        current: again.kind === 'saved' ? again.doc : null,
+      });
+    }
+  });
+
+  it('serves the company’s setup, its copy and a person’s history with credo’s switches, and keeps them against the root’s save', async () => {
+    const { api } = withStorage();
+    const before = await api.getStaffSetup();
+    await api.setStaffSwitches(DEMO_CODE, {
+      switches: { ...OFF, birthDate: true },
+      version: null,
+    });
+
+    const served = await api.getStaffSetup();
+    expect(served.setup.fields).toMatchObject({ ...OFF, birthDate: true });
+    expect(served.version).toBe(before.version);
+    const copy = await api.staffCopy('');
+    expect(copy.changed && copy.data.setup).toEqual(served.setup);
+    const saved = await api.saveStaffSetup(
+      { ...served.setup, fields: { ...served.setup.fields!, birthDate: false, qr: true } },
+      served.version,
+    );
+    expect(saved.kind === 'saved' && saved.doc.setup.fields).toMatchObject({
+      birthDate: true,
+      qr: true,
+    });
+    // the photo item reads in a person's history
+    const history = await api.personHistory(DEMO_EMPLOYEES[3].id);
+    expect(history.lines.some((line) => line.action === 'employee.photo')).toBe(false);
+  });
+
+  it('shares what the operator saved with the company’s app of the same tab, and drops a value that does not read', async () => {
+    const storage = memory();
+    await withStorage(storage).api.setStaffSwitches(DEMO_CODE, {
+      switches: { ...OFF, address: true },
+      version: null,
+    });
+
+    const other = withStorage(storage).api;
+    expect((await other.getStaffSetup()).setup.fields).toMatchObject({ ...OFF, address: true });
+
+    for (const bad of [
+      'not json',
+      '{"switches":{"fax":true},"version":"x"}',
+      '{"switches":{},"version":null}',
+    ]) {
+      storage.setItem(KEY, bad);
+      const read = await withStorage(storage).api.getStaffSwitches(DEMO_CODE);
+      expect(read.version, bad).toBeNull();
+      expect(read.switches.avatar, bad).toBe(true);
+    }
+  });
+
+  it('refuses as the BFF does: 401 without the operator, 404 for an unknown client, 400 for a malformed save', async () => {
+    const noOperator = createFakeApi({
+      device: { authId: () => null, operatorAuthId: () => null },
+      cue: null,
+    });
+    const { api } = withStorage();
+
+    expect(await status(noOperator.getStaffSwitches(DEMO_CODE))).toBe(401);
+    expect(
+      await status(noOperator.setStaffSwitches(DEMO_CODE, { switches: OFF, version: null })),
+    ).toBe(401);
+    expect(await status(api.getStaffSwitches('nobody'))).toBe(404);
+    expect(await status(api.setStaffSwitches('nobody', { switches: OFF, version: null }))).toBe(
+      404,
+    );
+    expect(await status(api.setStaffSwitches(DEMO_CODE, { switches: OFF, version: 'v1' }))).toBe(
+      400,
+    );
+  });
+
+  it('answers a cue once: 503 on the read and on the save, and a 409 that holds the switches as they are', async () => {
+    for (const cue of ['getStaffSwitches:503', 'setStaffSwitches:503']) {
+      const { api } = withStorage(memory(), cue);
+      const call = cue.startsWith('get')
+        ? () => api.getStaffSwitches(DEMO_CODE)
+        : () => api.setStaffSwitches(DEMO_CODE, { switches: OFF, version: null });
+      expect(await status(call()), cue).toBe(503);
+      expect(await status(call()), cue).toBe('answered');
+    }
+    const { api } = withStorage(memory(), 'setStaffSwitches:409');
+    const stale = await api.setStaffSwitches(DEMO_CODE, { switches: OFF, version: null });
+    expect(stale.kind).toBe('conflict');
+    expect((await api.setStaffSwitches(DEMO_CODE, { switches: OFF, version: null })).kind).toBe(
+      'saved',
+    );
+  });
+
+  it('refuses a save that removes a unit a working person holds, as the BFF does', async () => {
+    const { api } = withStorage();
+    const { setup, version } = await api.getStaffSetup();
+    const held = DEMO_EMPLOYEES.find((person) => person.department !== null && !person.archived)!;
+    const without = (id: string) => setup.departments.filter((unit) => unit.id !== id);
+
+    expect(
+      await status(
+        api.saveStaffSetup({ ...setup, departments: without(held.department!.id) }, version),
+      ),
+    ).toBe(400);
+    expect(
+      await status(
+        api.saveStaffSetup(
+          { ...setup, positions: setup.positions.filter((u) => u.id !== held.position?.id) },
+          version,
+        ),
+      ),
+    ).toBe(400);
+    expect((await api.getStaffSetup()).version).toBe(version);
   });
 });
 

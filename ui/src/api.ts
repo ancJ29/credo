@@ -119,6 +119,10 @@ import {
   deleteClientReplySchema,
   rootPasswordRoute,
   type SetRootPasswordRequest,
+  clientStaffSwitchesRoute,
+  type SaveStaffSwitchesRequest,
+  type StaffSwitchesReply,
+  staffSwitchesReplySchema,
   type Reconciliation,
   reconciliationListReplySchema,
   reconciliationRoutes,
@@ -254,6 +258,10 @@ export type CloseDayResult = { kind: 'closed'; reconciliation: Reconciliation } 
 
 /** A staff setup or a person saved, or the version moved: a conflict is a result, not an error. */
 export type SaveStaffSetupResult = { kind: 'saved'; doc: StaffSetupDoc } | { kind: 'conflict' };
+/** A company's staff switches saved by the operator, or the tag moved: a conflict is a result and
+ * holds the switches as they are now. */
+export type SaveStaffSwitchesResult =
+  { kind: 'saved'; doc: StaffSwitchesReply } | { kind: 'conflict'; current: StaffSwitchesReply };
 /** A customer saved, or the version moved: a conflict is a result, not an error. */
 export type SaveCustomerResult = { kind: 'saved'; doc: CustomerDoc } | { kind: 'conflict' };
 /** A customer added with its version, or its code is already in the list: a result, not an error. */
@@ -713,6 +721,29 @@ export function createApi({
       const response = await send('POST', rootPasswordRoute(code), request, 'operator');
       if (!response.ok) throw new ApiError(response.status);
       return await read(response, rootPasswordReplySchema);
+    },
+
+    /** What credo has switched on for a client's people, with its tag (`null`: never saved). */
+    async getStaffSwitches(code: string): Promise<StaffSwitchesReply> {
+      const response = await send('GET', clientStaffSwitchesRoute(code), undefined, 'operator');
+      if (!response.ok) throw new ApiError(response.status);
+      return await read(response, staffSwitchesReplySchema);
+    },
+
+    /** The operator's save of a client's switches over the tag read. */
+    async setStaffSwitches(
+      code: string,
+      request: SaveStaffSwitchesRequest,
+    ): Promise<SaveStaffSwitchesResult> {
+      const response = await send('PUT', clientStaffSwitchesRoute(code), request, 'operator');
+      if (response.status === 409) {
+        // A conflict that does not hold the switches as they are now is no answer the page can show.
+        const current = await currentOf(response, staffSwitchesReplySchema);
+        if (!current) throw new ApiError(409);
+        return { kind: 'conflict', current };
+      }
+      if (!response.ok) throw new ApiError(response.status);
+      return { kind: 'saved', doc: await read(response, staffSwitchesReplySchema) };
     },
 
     /** Every client on this stack, newest first, as the operator is shown them. */
