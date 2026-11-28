@@ -945,15 +945,30 @@ export const GUIDELINE: {
     {
       part: 'PictureField',
       takes: [
-        { prop: 'label', is: 'content', line: 'The field’s name, above the picture.' },
+        { prop: 'label', is: 'content', line: 'The field’s name, beside the picture.' },
         { prop: 'hint', is: 'content', line: 'A line under the name; none draws none.' },
         {
           prop: 'picture',
           is: 'content',
-          line: 'The picture as it stands; none draws the words for none.',
+          line: 'The picture as it stands; none draws the mark of the letter on the colour.',
         },
-        { prop: 'none', is: 'content', line: 'The words said where there is no picture.' },
-        { prop: 'choose', is: 'content', line: 'The words of the button that chooses a file.' },
+        {
+          prop: 'none',
+          is: 'content',
+          line: 'What the drawn mark is called to a reader, where there is no picture.',
+        },
+        { prop: 'letter', is: 'content', line: 'The letter of the drawn mark.' },
+        { prop: 'brand', is: 'content', line: 'The brand colour the drawn mark is drawn on.' },
+        {
+          prop: 'choose',
+          is: 'content',
+          line: 'The name of the button that chooses a file, to a reader.',
+        },
+        {
+          prop: 'chooseText',
+          is: 'content',
+          line: 'The words the button shows where they are shorter than its name; its name by default.',
+        },
         {
           prop: 'remove',
           is: 'content',
@@ -970,13 +985,13 @@ export const GUIDELINE: {
       decides: [{ what: 'The weight of its label.', from: [{ table: 'WEIGHTS', key: 'label' }] }],
       fixes: [
         'Its gap between parts: 6 px, as the settings page had it.',
-        'Its order: the label, the hint, then the picture beside its buttons, then the message.',
-        'Its picture: 48 px square, fitted inside, hidden from a reader.',
+        'Its order: the picture at the left, the label, the hint and the buttons beside it, then the message.',
+        'Its picture: 56 px square (48 on a phone), fitted inside, hidden from a reader; where none is stored, the drawn mark with its name for a reader.',
         'Its buttons: choose is another meaning, remove is a quiet one.',
       ],
       states: [
         { name: 'With a picture', line: 'The picture beside its choose and remove.' },
-        { name: 'None', line: 'The words for none beside the choose.' },
+        { name: 'None', line: 'The drawn mark beside the choose.' },
         { name: 'Refused', line: 'The picture, with the refusal under it as an error.' },
         { name: 'Saved', line: 'The picture, with the saved message under it.' },
       ],

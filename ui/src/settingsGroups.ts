@@ -9,8 +9,12 @@ import {
   IconUsers,
 } from '@tabler/icons-react';
 import type { TFunction } from 'i18next';
+import type { ComponentType } from 'react';
 import { paletteOfColour } from './design-system/palettes';
+import type { GroupPageProps } from './groupPage';
 import { LANGUAGE_NAMES } from './i18n';
+import { BrandingPage } from './parts/BrandingPage';
+import { LanguagesPage } from './parts/LanguagesPage';
 
 /** The fields of the stored settings a group saves, each with the word that names it in the save bar. */
 export const FIELD_WORDS = {
@@ -35,9 +39,11 @@ type Common = {
   icon: typeof IconBox;
 };
 
-/** A group that holds real settings: the fields it saves, its card's line, and what makes its values savable. */
+/** A group that holds real settings: the fields it saves, its page, its card's line, and what makes its values savable. */
 type ReadyGroup = Common & {
   status: 'ready';
+  /** The group's page: what the form draws under its title. */
+  page: ComponentType<GroupPageProps>;
   fields: readonly Field[];
   /** The card's live line: what is set now. */
   summary: (config: TenantConfig, t: TFunction) => string;
@@ -59,6 +65,7 @@ export const GROUPS = [
     section: 'company',
     icon: IconBuilding,
     status: 'ready',
+    page: BrandingPage,
     fields: [
       'name',
       'formattedName',
@@ -88,6 +95,7 @@ export const GROUPS = [
     section: 'company',
     icon: IconLanguage,
     status: 'ready',
+    page: LanguagesPage,
     fields: ['languages', 'defaultLanguage'],
     summary: (config, t) =>
       t('settings.summaryLanguages', {
@@ -117,9 +125,9 @@ export const SECTIONS = [
 /** The address of Settings, or of one group in it: the one place it is made. */
 export const settingsAddress = (id?: GroupId): string => (id ? `/settings/${id}` : '/settings');
 
-/** The group an address names, or `undefined` for none or an unknown one. */
+/** The group an address names, a trailing slash allowed, or `undefined` for none or an unknown one. */
 export const groupAt = (pathname: string): SettingsGroup | undefined =>
-  GROUPS.find((group) => pathname === settingsAddress(group.id));
+  GROUPS.find((group) => pathname.replace(/\/$/, '') === settingsAddress(group.id));
 
 /** Whether a group holds real settings. */
 export const isSaved = (group: SettingsGroup): group is SavedGroup => group.status === 'ready';
@@ -135,15 +143,20 @@ export function withGroup(
   return next as TenantConfig;
 }
 
+/** Whether two values of a field are the same: a list is the same in any order, as the checkboxes may reorder the languages. */
+export const sameValue = (a: unknown, b: unknown): boolean => {
+  const key = (value: unknown) =>
+    JSON.stringify(Array.isArray(value) ? [...(value as unknown[])].sort() : value);
+  return key(a) === key(b);
+};
+
 /** The fields of a group that differ between the stored settings and the draft; none for a group still to come. */
 export const changedFields = (
   group: SettingsGroup,
   stored: TenantConfig,
   draft: TenantConfig,
 ): readonly Field[] =>
-  isSaved(group)
-    ? group.fields.filter((field) => JSON.stringify(stored[field]) !== JSON.stringify(draft[field]))
-    : [];
+  isSaved(group) ? group.fields.filter((field) => !sameValue(stored[field], draft[field])) : [];
 
 /** Whether this group's fields differ between the stored settings and the draft. */
 export const isDirty = (group: SettingsGroup, stored: TenantConfig, draft: TenantConfig): boolean =>

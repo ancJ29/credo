@@ -277,9 +277,9 @@ export function Shell({
           visibleFrom="sm"
           aria-label={t('nav.menu')}
         >
-          {pages.map(({ id, path, label, icon: Icon }) => (
+          {pages.map(({ id, path, label, icon: Icon }, at) => (
             <Fragment key={id}>
-              {id === 'settings' && (
+              {id === 'settings' && at > 0 && (
                 <div role="separator" className={side(classes.divider, 'divider')} />
               )}
               <Link

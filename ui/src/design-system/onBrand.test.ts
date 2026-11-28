@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { themeOf, shadesOf } from './appTheme';
 import { credoVariables } from './cssVariables';
-import { contrast, onBrand, onWhite, beforeOf, type Surface } from './onBrand';
-import { PALETTES } from './palettes';
+import { contrast, inkOn, onBrand, onWhite, beforeOf, type Surface } from './onBrand';
+import { NEUTRAL, PALETTES } from './palettes';
 
 const SURFACES: Surface[] = ['filled', 'header', 'menu'];
 const WHITE = '#ffffff';
@@ -150,5 +150,16 @@ describe('onBrand', () => {
       expect(contrast(WHITE, shades[6])).toBeGreaterThanOrEqual(4.5);
       expect(onWhite(shades, 6).shade, `${name} link`).toBe(6);
     }
+  });
+});
+
+describe('inkOn', () => {
+  it('3: is white on a dark colour and the theme’s darkest grey on a light one, the one that reads better', () => {
+    expect(inkOn('#047857')).toBe(WHITE);
+    expect(inkOn('#ffd54f')).toBe(NEUTRAL[9]);
+    for (const colour of ['#047857', '#ffd54f', '#808080'])
+      expect(contrast(colour, inkOn(colour))).toBeGreaterThanOrEqual(
+        Math.max(contrast(colour, WHITE), contrast(colour, NEUTRAL[9])) - 1e-9,
+      );
   });
 });

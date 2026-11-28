@@ -7,7 +7,7 @@ const WORDS = {
   label: 'Logo',
   none: 'No logo',
   letter: 'A',
-  colour: '#047857',
+  brand: '#047857',
   choose: 'Upload',
   remove: 'Remove',
 };
@@ -43,6 +43,15 @@ describe('PictureField', () => {
     expect(screen.queryByRole('button', { name: 'Remove' })).toBeNull();
     expect(screen.queryByRole('status')).toBeNull();
     expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('17: the drawn mark’s letter is in the ink that reads on the colour it is drawn on, a draft colour too', () => {
+    const { rerender } = draw(<PictureField {...WORDS} onChoose={vi.fn()} onRemove={vi.fn()} />);
+    expect(screen.getByRole('img', { name: 'No logo' }).style.color).toBe('rgb(255, 255, 255)');
+
+    rerender(<PictureField {...WORDS} brand="#ffd54f" onChoose={vi.fn()} onRemove={vi.fn()} />);
+
+    expect(screen.getByRole('img', { name: 'No logo' }).style.color).not.toBe('rgb(255, 255, 255)');
   });
 
   it('17: shows the words it is given on its button, and names the button by the longer words', () => {

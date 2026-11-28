@@ -1,9 +1,9 @@
 import { Group, Paper, Text, ThemeIcon } from '@mantine/core';
-import { useMediaQuery } from '@mantine/hooks';
 import { useTranslation } from 'react-i18next';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { TONES } from '../design-system/tokens';
 import classes from './settings.module.css';
+import { usePhone } from '../usePhone';
 
 /** The bar a group shows while it holds unsaved changes: how many, in which group, which fields, why it cannot be saved yet if so, Undo (quiet) and the one Save of that group (on a phone, "Save"). */
 export function SettingsSaveBar({
@@ -24,7 +24,7 @@ export function SettingsSaveBar({
 }) {
   const { t } = useTranslation();
   /** On a phone the one main button reads "Save". */
-  const phone = useMediaQuery('(max-width: 47.99em)');
+  const phone = usePhone();
   return (
     <Paper withBorder shadow="md" p="sm" className={classes.bar} data-testid="save-bar">
       <Group justify="space-between" gap="md">

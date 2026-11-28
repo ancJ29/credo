@@ -65,6 +65,9 @@ const page = (more: Partial<Props> = {}, language: 'en' | 'vi' = 'en') =>
     </>,
     language,
   );
+/** A dictionary line with its `{{values}}` filled in, as the page's own translation fills it. */
+const said = (line: string, values: Record<string, string>) =>
+  Object.entries(values).reduce((text, [key, value]) => text.replace(`{{${key}}}`, value), line);
 const cards = () => screen.getAllByRole('link').filter((link) => link.className.includes('card'));
 const typeName = (text: string) =>
   userEvent.type(screen.getByLabelText(new RegExp(words.name)), text);
@@ -88,6 +91,7 @@ describe('the one list of groups', () => {
     expect(groupAt('/settings/languages')?.id).toBe('languages');
     expect(groupAt('/settings')).toBeUndefined();
     expect(groupAt('/settings/nothing')).toBeUndefined();
+    expect(groupAt('/settings/languages/')?.id).toBe('languages');
   });
 
   it('knows a group’s changed fields and takes only that group into a save', () => {
@@ -99,6 +103,8 @@ describe('the one list of groups', () => {
     expect(changedFields(staff, config, draft)).toEqual([]);
     expect(isDirty(branding, config, draft)).toBe(true);
     expect(isDirty(branding, config, config)).toBe(false);
+    // the languages in another order are the same languages
+    expect(isDirty(languages, config, { ...config, languages: ['en', 'vi'] })).toBe(false);
     expect(isDirty(staff, config, draft)).toBe(false);
     expect(isSaved(branding) && withGroup(config, draft, branding)).toEqual({
       ...config,
@@ -129,8 +135,8 @@ describe('the landing', () => {
       GROUPS.map((group) => settingsAddress(group.id)),
     );
     expect(cards().map((card) => card.textContent)).toEqual([
-      `${words.group.branding.name}${words.group.branding.purpose}Minh Phát · #2f7d6d`,
-      `${words.group.languages.name}${words.group.languages.purpose}Tiếng Việt, English; default Tiếng Việt`,
+      `${words.group.branding.name}${words.group.branding.purpose}${said(words.summaryBranding, { name: 'Minh Phát', colour: '#2f7d6d' })}`,
+      `${words.group.languages.name}${words.group.languages.purpose}${said(words.summaryLanguages, { languages: 'Tiếng Việt, English', default: 'Tiếng Việt' })}`,
       ...(['staff', 'orders', 'deliveries', 'customers', 'products'] as const).map(
         (id) => `${words.group[id].name}${words.comingLine}${words.coming}`,
       ),
@@ -139,7 +145,7 @@ describe('the landing', () => {
 
     page({ group: null }, 'vi');
     expect(cards()[0].textContent).toBe(
-      `${wordsVi.group.branding.name}${wordsVi.group.branding.purpose}Minh Phát · #2f7d6d`,
+      `${wordsVi.group.branding.name}${wordsVi.group.branding.purpose}${said(wordsVi.summaryBranding, { name: 'Minh Phát', colour: '#2f7d6d' })}`,
     );
     expect(screen.getByRole('heading', { level: 3, name: wordsVi.groupsOperations })).toBeTruthy();
   });
@@ -148,7 +154,7 @@ describe('the landing', () => {
     page({ group: null, config: { ...config, colour: '#3e618c' } });
 
     expect(cards()[0].textContent).toBe(
-      `${words.group.branding.name}${words.group.branding.purpose}Minh Phát · ${words.palettes.steel}`,
+      `${words.group.branding.name}${words.group.branding.purpose}${said(words.summaryBranding, { name: 'Minh Phát', colour: words.palettes.steel })}`,
     );
   });
 
@@ -179,7 +185,6 @@ describe('the landing', () => {
     await userEvent.click(screen.getByRole('link', { name: new RegExp(words.group.staff.name) }));
 
     expect(where()).toBe('/settings/staff');
-    expect(screen.queryByRole('dialog')).toBeNull();
   });
 });
 

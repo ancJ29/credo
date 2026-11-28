@@ -58,6 +58,8 @@ type Vars = Record<string, string | number | boolean>;
   const refused = new Set<string>();
   const store = {
     get<T>(name: string, fallback: T): T {
+      // A key whose last write was refused is read from memory: storage holds an older value.
+      if (refused.has(name) && name in memory) return memory[name] as T;
       let threw = false;
       try {
         const raw = window.localStorage.getItem(PREFIX + name);
@@ -65,7 +67,7 @@ type Vars = Record<string, string | number | boolean>;
       } catch {
         threw = true;
       }
-      return (threw || refused.has(name)) && name in memory ? (memory[name] as T) : fallback;
+      return threw && name in memory ? (memory[name] as T) : fallback;
     },
     set(name: string, value: unknown) {
       memory[name] = value;

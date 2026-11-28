@@ -318,8 +318,35 @@ describe('Shell', () => {
     ).not.toContain('/settings');
   });
 
-  it('3: A page past the fourth marks More, and More itself is marked on its own page', () => {
-    const later = [...PAGES.filter((page) => page.id !== 'settings'), PAGES[3]];
+  it('3: The bar marks the open page among the first four, and More only for a page past them', () => {
+    const marked = (path: string) => {
+      const { unmount } = draw(
+        <Shell
+          brand={brand}
+          user="root"
+          languages={['en']}
+          onLanguage={vi.fn()}
+          onSignOut={vi.fn()}
+        >
+          <p>the page</p>
+        </Shell>,
+        'en',
+        path,
+      );
+      const open = within(bar())
+        .getAllByRole('link')
+        .filter((link) => link.getAttribute('aria-current') === 'page')
+        .map((link) => link.getAttribute('aria-label'));
+      unmount();
+      return open;
+    };
+
+    expect(marked('/orders')).toEqual([words.nav.orders]);
+    expect(marked('/staff-setup')).toEqual([words.nav.more]);
+    expect(marked('/settings')).toEqual([words.nav.more]);
+  });
+
+  it('3: A person whose only page is Settings sees no divider above it', () => {
     draw(
       <Shell
         brand={brand}
@@ -327,19 +354,14 @@ describe('Shell', () => {
         languages={['en']}
         onLanguage={vi.fn()}
         onSignOut={vi.fn()}
-        pages={later}
+        pages={PAGES.filter((page) => page.id === 'settings')}
       >
         <p>the page</p>
       </Shell>,
     );
-    const links = within(bar()).getAllByRole('link');
-    expect(links.map((link) => link.getAttribute('aria-current'))).toEqual([
-      null,
-      null,
-      null,
-      null,
-      'page',
-    ]);
+
+    expect(within(sideMenu()).queryAllByRole('separator')).toHaveLength(0);
+    expect(within(sideMenu()).getAllByRole('link')).toHaveLength(1);
   });
 
   it('3: The bar’s More goes to the address the app gives it', () => {

@@ -1,4 +1,5 @@
 import { LANGUAGES } from '@credo/shared';
+import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { draw } from '../../tests/render';
 import { DICTIONARIES } from '../i18n';
@@ -48,6 +49,17 @@ describe('the walk’s screens', () => {
       expect(drawn('logo-not-image', language)).toContain(words.logoNotImage);
     }
     expect(drawn('logo-too-large', 'en')).not.toContain(DICTIONARIES.en.settings.saveRefused);
+  });
+
+  it('Draws screen 14’s formatted name with the fold open, as the walk opens it before typing there, and screen 13 with it closed', () => {
+    const state = (id: string) => SCREENS[2].states.find((found) => found.id === id)!.screen;
+    const words = DICTIONARIES.en.settings;
+
+    const formatted = draw(state('formatted'));
+    expect(screen.getByRole('textbox', { name: words.formattedName })).toBeDefined();
+    formatted.unmount();
+    draw(state('typed'));
+    expect(screen.queryByRole('textbox', { name: words.formattedName })).toBeNull();
   });
 
   it('numbers piece 1’s screens as its walk does, screens 9 to 12 after them, and draws no operator screen', () => {

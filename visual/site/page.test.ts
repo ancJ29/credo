@@ -1044,6 +1044,21 @@ describe('the walks page', () => {
     expect(rows()[0]).toContain(words('st_yes'));
   });
 
+  it('reads a refused write’s answer from memory, not the older one storage still holds', async () => {
+    await load({ name: 'p1' });
+    click(card('office-a'));
+    yes();
+    expect(Object.keys(stored('answers:p1')!)).toEqual(['office-a/a1']);
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('full', 'QuotaExceededError');
+    });
+
+    yes();
+
+    expect(Object.keys(stored('answers:p1')!)).toEqual(['office-a/a1']);
+    expect(rows()[1]).toContain(words('st_yes'));
+  });
+
   it('opens one confirmation from Shift+X or the View menu’s item, counting what this browser keeps, and Esc or Cancel keeps everything', async () => {
     const one = (screen: string) => ({
       screen,

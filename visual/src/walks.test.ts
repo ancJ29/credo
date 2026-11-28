@@ -349,6 +349,15 @@ describe('the walks', () => {
     }
   });
 
+  it('types screen 24’s description as the piece 1 spec types it, whole', () => {
+    const spec = read('specs/piece-1.spec.ts');
+    const typed = /const NEW_DESCRIPTION = '([^']+)';/.exec(spec)![1];
+    const screen = WALKS.flatMap((walk) => walk.screens).find((one) => one.id === '24-save-bar')!;
+    const steps = screen.scene!.steps!;
+
+    expect(steps).toEqual([{ fill: 'settings.description', text: typed }]);
+  });
+
   it('opens each passkeys scene as the passkeys spec opens it: its address with the token in the fragment, who is signed in, and its cue', () => {
     const spec = read('specs/operator-passkeys.spec.ts');
     const body = spec.slice(spec.indexOf('async function walk('));
