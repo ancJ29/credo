@@ -105,6 +105,8 @@ import {
   type OwnPasskeyItem,
   ownPasskeyListReplySchema,
   type OwnPasskeyRemovedReply,
+  type OwnHistoryReply,
+  ownHistoryReplySchema,
   type PersonHistoryReply,
   personHistoryReplySchema,
   personPasskeysReplySchema,
@@ -457,6 +459,14 @@ export function createApi({
       const response = await send('GET', `${employeeRoutes.history(id)}${query}`);
       if (!response.ok) throw new ApiError(response.status);
       return await read(response, personHistoryReplySchema);
+    },
+
+    /** One page of what a person did, newest first, as `personHistory` reads what was done to them. */
+    async personHistoryBy(id: string, after?: string): Promise<OwnHistoryReply> {
+      const query = after === undefined ? '' : `?after=${encodeURIComponent(after)}`;
+      const response = await send('GET', `${employeeRoutes.historyBy(id)}${query}`);
+      if (!response.ok) throw new ApiError(response.status);
+      return await read(response, ownHistoryReplySchema);
     },
 
     /** Removes every passkey of a person, for the root alone, and ends their sessions; the answer is

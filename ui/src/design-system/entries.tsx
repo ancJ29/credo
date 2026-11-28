@@ -84,6 +84,7 @@ import {
   RowListStates,
   PersonAvatarStates,
   PersonNameStates,
+  SideSwitchStates,
 } from './Contract';
 import {
   DetailColumnsStates,
@@ -1123,6 +1124,23 @@ export const ENTRIES: Entry[] = [
     ],
     instead: 'LogoTile',
     states: PersonAvatarStates,
+  },
+  {
+    group: 'Atoms',
+    name: 'SideSwitch',
+    kind: 'Forms',
+    description:
+      'A switch between the sides of one card: one of a few sides shown at a time, the chosen one marked, each side’s words on its own segment across the card’s width. It holds nothing: the screen says which side is chosen.',
+    props:
+      'label: string · value: string · sides: { value: string; label: string }[] · onChange: (value: string) => void',
+    useWhen: [
+      'One card shows the same kind of thing from two sides, as what was done to a person and what the person did.',
+    ],
+    dontUseWhen: [
+      'Pages of a screen that each have their own address: those are tabs, with a link each.',
+      'A choice of one among settings to save: that is a radio group in a form.',
+    ],
+    states: SideSwitchStates,
   },
   {
     group: 'Atoms',

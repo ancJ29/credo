@@ -240,6 +240,36 @@ func TestTheKeyedFeedReadsTheTenantThePathNames(t *testing.T) {
 	}
 }
 
+// The keyed feed by actor reads what one actor did in the tenant its path names, newest first, in
+// pages by cursor; another tenant's entries, a cursor of the other feed and a tenant it cannot read
+// are refused or never shown.
+func TestTheKeyedFeedByActorReadsTheTenantThePathNames(t *testing.T) {
+	h, s, _ := routes(t, time.Now())
+	mustAppend(t, s, time.Now(),
+		entry("acme", "emp-1", "first", "emp-9"), entry("acme", "emp-1", "second", ""),
+		entry("other", "emp-1", "other's", "emp-9"), entry("acme", "emp-2", "elsewhere", "emp-9"))
+	at := func(query string) *httptest.ResponseRecorder {
+		return ungatedGet(h, Prefix+"/of/acme/by-actor/emp-1"+query)
+	}
+
+	one := readFeed(t, at("?limit=1"))
+	if len(one.Activities) != 1 || one.Activities[0].Action != "second" || one.NextCursor == "" {
+		t.Fatalf("the first page = %+v, want the newest alone and a cursor", one)
+	}
+	rest := readFeed(t, at("?limit=5&cursor="+one.NextCursor))
+	if len(rest.Activities) != 1 || rest.Activities[0].Action != "first" {
+		t.Fatalf("the next page = %+v, want the first entry alone", rest.Activities)
+	}
+	target := readFeed(t, ungatedGet(h, Prefix+"/of/acme/by-target/emp-9?limit=1"))
+	if w := at("?cursor=" + target.NextCursor); target.NextCursor == "" || w.Code != http.StatusBadRequest {
+		t.Errorf("a by-target cursor = %d, want 400", w.Code)
+	}
+	if w := ungatedGet(h, Prefix+"/of/a%23b/by-actor/emp-1"); w.Code != http.StatusBadRequest ||
+		!strings.Contains(details(t, w), "clientId must not contain") {
+		t.Errorf("a tenant with # = %d %s, want 400 naming it", w.Code, w.Body)
+	}
+}
+
 // ungatedGet is a GET with no gate in front, as the keyed listener's key has passed it already.
 func ungatedGet(h http.Handler, path string) *httptest.ResponseRecorder {
 	w := httptest.NewRecorder()

@@ -46,12 +46,13 @@ func RegisterReader(mux Router, repo Reader) {
 	mux.HandleFunc("GET "+Prefix+"/by-target/{targetId}", r.byTarget)
 }
 
-// RegisterKeyedReader adds the feed by subject for one named tenant, on the keyed listener: its
-// caller holds the key, which already mints a read token for any tenant, so it gains no reach. The
-// path differs from the open feed's, so the open mux never answers it.
+// RegisterKeyedReader adds the feeds by subject and by actor for one named tenant, on the keyed
+// listener: its caller holds the key, which already mints a read token for any tenant, so it gains
+// no reach. The paths differ from the open feeds', so the open mux never answers them.
 func RegisterKeyedReader(mux Router, repo Reader) {
 	r := &reader{repo: repo}
 	mux.HandleFunc("GET "+Prefix+"/of/{clientId}/by-target/{targetId}", r.keyedByTarget)
+	mux.HandleFunc("GET "+Prefix+"/of/{clientId}/by-actor/{actorId}", r.keyedByActor)
 }
 
 // RegisterWriter adds the append route. Its caller is the client's system,
@@ -100,6 +101,16 @@ func (rd *reader) keyedByTarget(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	rd.list(w, r, clientID, r.PathValue("targetId"), rd.repo.ByTarget)
+}
+
+// keyedByActor reads what one actor did in the tenant the path names, as keyedByTarget does.
+func (rd *reader) keyedByActor(w http.ResponseWriter, r *http.Request) {
+	clientID := r.PathValue("clientId")
+	if err := validateID("clientId", clientID); err != nil {
+		httpx.BadRequest(w, err.Error())
+		return
+	}
+	rd.list(w, r, clientID, r.PathValue("actorId"), rd.repo.ByActor)
 }
 
 type queryFn func(ctx context.Context, clientID, id, cursor string, limit int) (Page, error)

@@ -1660,7 +1660,7 @@ describe('Gallery', () => {
   });
 
   it('213 case 1: every entry carries one to three use lines and one to three don’t-use lines', () => {
-    expect(ENTRIES).toHaveLength(56);
+    expect(ENTRIES).toHaveLength(57);
     for (const entry of ENTRIES) {
       for (const lines of [entry.useWhen, entry.dontUseWhen]) {
         expect(lines.length, entry.name).toBeGreaterThanOrEqual(1);
@@ -1966,6 +1966,27 @@ describe('Gallery', () => {
     expect(about().getByText(/Built and in use; .* open item 651 moves them\./)).toBeDefined();
     cleanup();
     open(`${BASE}/atoms/back-link`);
+    expect(about().getByText(/Built and in use; .* open item 651 moves them\./)).toBeDefined();
+  });
+
+  it('the side switch is drawn at each of its sides, in the picked language, and a side pressed is chosen', async () => {
+    open(`${BASE}/atoms/side-switch`);
+
+    expect(stateNames()).toEqual(['First side', 'Second side']);
+    const first = within(part().getByRole('figure', { name: 'First side' }));
+    expect(first.getByRole<HTMLInputElement>('radio', { name: DICTIONARIES.vi.history.side.to }).checked).toBe(
+      true,
+    );
+    await userEvent.click(first.getByText(DICTIONARIES.vi.history.side.by));
+    expect(first.getByRole<HTMLInputElement>('radio', { name: DICTIONARIES.vi.history.side.by }).checked).toBe(
+      true,
+    );
+    expect(
+      within(part().getByRole('figure', { name: 'Second side' })).getByRole<HTMLInputElement>(
+        'radio',
+        { name: DICTIONARIES.vi.history.side.by },
+      ).checked,
+    ).toBe(true);
     expect(about().getByText(/Built and in use; .* open item 651 moves them\./)).toBeDefined();
   });
 

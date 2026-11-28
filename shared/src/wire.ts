@@ -47,6 +47,7 @@ export const employeeRoutes = {
   code: (id: string) => `${ROUTES.employees}/${id}/code`,
   photo: (id: string) => `${ROUTES.employees}/${id}/photo`,
   history: (id: string) => `${ROUTES.employees}/${id}/history`,
+  historyBy: (id: string) => `${ROUTES.employees}/${id}/history/by`,
 };
 
 /** A customer's own route, under `ROUTES.customers`. */

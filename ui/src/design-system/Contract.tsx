@@ -10,6 +10,7 @@ import { IconSettings, IconUsers } from '@tabler/icons-react';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { MenuRow } from '../components/atoms/MenuRow';
 import { PersonAvatar } from '../components/atoms/PersonAvatar';
+import { SideSwitch } from '../components/atoms/SideSwitch';
 import { Tag } from '../components/atoms/Tag';
 import { PersonName } from '../components/molecules/PersonName';
 import { OpenableRow } from '../components/molecules/OpenableRow';
@@ -477,6 +478,29 @@ function PersonAvatarSample({ name }: { name: string }) {
 
 export const PersonAvatarStates = platesOf('PersonAvatar', ({ name }) => (
   <PersonAvatarSample name={name} />
+));
+
+/** A switch at each of its states, drawn by the part itself: the first side chosen, the second; a side pressed is drawn chosen. */
+function SideSwitchSample({ name }: { name: string }) {
+  const { t } = useTranslation();
+  const [side, setSide] = useState(name === 'First side' ? 'to' : 'by');
+  return (
+    <Stack w={394} maw="100%">
+      <SideSwitch
+        label={t('history.title')}
+        value={side}
+        sides={[
+          { value: 'to', label: t('history.side.to') },
+          { value: 'by', label: t('history.side.by') },
+        ]}
+        onChange={setSide}
+      />
+    </Stack>
+  );
+}
+
+export const SideSwitchStates = platesOf('SideSwitch', ({ name }) => (
+  <SideSwitchSample name={name} />
 ));
 
 /** A name in a list at each of its states, drawn by the part itself: with a short name and an avatar, and with neither. */

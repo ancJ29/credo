@@ -38,13 +38,15 @@ export type Step =
    * choices it sits in by the words of its label, `with` fills a word's `{{name}}`; `text` says the
    * words are the control's own (the signed-in person's name on the menu button), not a key;
    * `after` is what follows the words in the control's own name, the same in both languages (a
-   * device's name after "Remove"). */
+   * device's name after "Remove"); `link` says it is a link and no button, for a name the menu's
+   * button bears too (the signed-in person's own, in a list). */
   | {
       press: string;
       within?: string;
       with?: Record<string, string>;
       text?: true;
       after?: string;
+      link?: true;
     }
   /** Replaces what is typed in the field with these words by `text`. */
   | { fill: string; text: string }
@@ -1632,6 +1634,30 @@ export const WALKS: Walk[] = [
           vi: 'Thêm một người chưa có đăng nhập, do root cấp',
         },
         question: 'Is it clear who gives the sign-in?',
+      },
+      {
+        id: 'office-11-history-by',
+        number: 11,
+        path: 'main',
+        scene: {
+          path: '/staff/new',
+          as: 'EMP-0001',
+          steps: [
+            ...FILLED_ADD_BY_OFFICE,
+            { press: 'addPerson.submit' },
+            { press: 'staff.back' },
+            { press: 'Nguyễn Thị Lan', text: true, link: true },
+            { press: 'history.open' },
+            { press: 'history.side.by' },
+            { see: 'history.did.create' },
+          ],
+        },
+        sentence: {
+          en: 'What a person did: the person they added, by name, and when',
+          vi: 'Những gì một người đã làm: người họ vừa thêm, ghi tên, và khi nào',
+        },
+        question:
+          'Do the switch and the line it shows read right: what they did, to whom by name, and when?',
       },
       {
         id: 'office-3-forbidden',

@@ -229,6 +229,7 @@ const PROOF: Record<string, (w: (typeof DICTIONARIES)['en']) => string> = {
   'admin-staff:staff-35-no-personal': () => 'heading: Võ Thanh Tùng',
   'office-staff:office-1-menu': (w) => `link: ${w.nav.staff}`,
   'office-staff:office-2-add': (w) => `region: ${w.person.signInNotYet}`,
+  'office-staff:office-11-history-by': (w) => `heading: ${w.history.did.create}`,
   'office-staff:office-3-forbidden': (w) => `heading: ${w.forbidden.title}`,
   'office-staff:office-4-nothing': (w) => `heading: ${w.nothing.title}`,
   'office-staff:office-5-settings': (w) => `link: ${w.nav.settings}`,

@@ -295,6 +295,8 @@ type FormProps = {
   onPasskeysRemoved: () => void;
   /** The code the person was just given, or null. */
   codeChanged: string | null;
+  /** A colleague's name by their id, from the staff copy, or null where it lacks them. */
+  nameOf: (id: string) => string | null;
   onCodeChanged: (doc: EmployeeDoc) => void;
   onEmailChanged: (doc: EmployeeDoc) => void;
   onConflict: () => void;
@@ -318,6 +320,7 @@ function PersonForm({
   passkeys,
   onPasskeysRemoved,
   codeChanged,
+  nameOf,
   ...actions
 }: FormProps) {
   const { t } = useTranslation();
@@ -618,7 +621,12 @@ function PersonForm({
                 failed={archiveFailed}
               />
             )}
-            <PersonHistory page={page} id={employee.id} version={doc.version} />
+            <PersonHistory
+              page={page}
+              id={employee.id}
+              version={doc.version}
+              nameOf={nameOf}
+            />
           </Stack>
         }
       />
@@ -770,6 +778,10 @@ export function PersonPage(page: PageProps) {
           passkeys={passkeysNow ?? passkeysRead.data}
           onPasskeysRemoved={() => setPasskeysNow(0)}
           codeChanged={codeChanged}
+          // The form is drawn only where the copy holds the person, so the copy is there.
+          nameOf={(other) =>
+            copy.data!.people.find((one) => one.employee.id === other)?.employee.name ?? null
+          }
           onCodeChanged={(next) => {
             putDoc(client, 'staff', next);
             // The change is this person's own: what is typed stays, over the version it made.

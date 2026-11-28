@@ -1235,6 +1235,28 @@ export const GUIDELINE: {
       followed: { item: 651 },
     },
     {
+      part: 'SideSwitch',
+      takes: [
+        { prop: 'label', is: 'content', line: 'The switch’s name, for a reader of the screen.' },
+        { prop: 'sides', is: 'content', line: 'The sides: each its key and its words.' },
+        { prop: 'value', is: 'content', line: 'The key of the side shown now.' },
+        { prop: 'onChange', is: 'content', line: 'What it does when another side is pressed, by its key.' },
+      ],
+      decides: [],
+      fixes: [
+        'Its look: Mantine’s segmented control, small, across the whole width of its card, the chosen side marked.',
+        'Its order: the sides as given, the first at the start.',
+      ],
+      states: [
+        { name: 'First side', line: 'The first side is chosen and marked.' },
+        { name: 'Second side', line: 'The second side is chosen and marked.' },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/components/atoms/SideSwitch.test.tsx' },
+      followed: { item: 651 },
+      used: true,
+    },
+    {
       part: 'ActionRow',
       takes: [
         {

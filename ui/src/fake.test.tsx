@@ -32,6 +32,8 @@ import {
   meReplySchema,
   ownPasskeyListReplySchema,
   ownPasskeyRemovedReplySchema,
+  ownHistoryReplySchema,
+  personActorId,
   personHistoryReplySchema,
   personPasskeysReplySchema,
   clientLinkPath,
@@ -177,6 +179,11 @@ describe('the fake Api', () => {
       'personHistory',
       personHistoryReplySchema,
       await api.personHistory(DEMO_EMPLOYEES[0]?.id ?? ''),
+    );
+    parses(
+      'personHistoryBy',
+      ownHistoryReplySchema,
+      await api.personHistoryBy(DEMO_EMPLOYEES[0]?.id ?? ''),
     );
     const lan = fake('', { client: `fake.session.${DEMO_EMPLOYEES[0]?.id}` });
     parses('ownPasskeys', ownPasskeyListReplySchema, { passkeys: await lan.ownPasskeys() });
@@ -520,6 +527,7 @@ describe('the fake Api', () => {
         'ownPasskeyRemove',
         'personPasskeys',
         'personHistory',
+        'personHistoryBy',
         'removePersonPasskeys',
         'signUp',
         'listSignUps',
@@ -1127,6 +1135,187 @@ describe('the fake Api', () => {
     expect(await status(api.personHistory(lanId))).toBe(403);
     held.client = 'fake.session';
     expect(await status(api.personHistory('no-one'))).toBe(404);
+  });
+
+  it('19b: The fake enters every act a person’s writes make under their own name, and reads them back newest first, with the other person an act was on', async () => {
+    const lanId = DEMO_EMPLOYEES[0]?.id ?? '';
+    const driverId = DEMO_EMPLOYEES[4]?.id ?? '';
+    const held: { client?: string } = { client: `fake.session.${lanId}` };
+    const api = fake('', held);
+    const actions = async (id: string, after?: string) =>
+      (await api.personHistoryBy(id, after)).lines.map((line) => line.action);
+
+    // nothing yet: the data set's own past is no one's history, and the root has none to read
+    expect(await api.personHistoryBy(lanId)).toEqual({ lines: [], next: null });
+
+    const customer = (await api.listCustomers())[0];
+    await api.addCustomer({ code: 'kh-91', name: 'Thêm', extra: {} });
+    await api.saveCustomer(customer.id, { version: 'c1', name: 'Đổi', extra: {} });
+    const product = (await api.listProducts())[0];
+    await api.addProduct({
+      code: 'vt-91',
+      name: 'Thêm',
+      unit: 'bao',
+      price: 5000,
+      stocked: false,
+      extra: {},
+    });
+    await api.saveProduct(product.id, {
+      version: 'p1',
+      name: 'Đổi',
+      unit: 'bao',
+      price: 1000,
+      stocked: false,
+      extra: {},
+    });
+    const week = await api.listOrders('2026-10-29', DEMO_TODAY);
+    const draft = week.find((one) => one.state === 'draft')!;
+    const read = await api.getOrder(draft.day, draft.id);
+    const line = { productId: DEMO_PRODUCTS[1].id, quantity: 2 };
+    const made = await api.createOrder({
+      day: DEMO_TODAY,
+      customerId: DEMO_CUSTOMERS[0].id,
+      lines: [line],
+      extra: {},
+    });
+    const saved = await api.saveOrder(DEMO_TODAY, made.order.id, {
+      day: DEMO_TODAY,
+      customerId: DEMO_CUSTOMERS[0].id,
+      lines: [line, { productId: DEMO_PRODUCTS[2].id, quantity: 1 }],
+      extra: {},
+      version: made.version,
+    });
+    const drivers = await api.listDrivers();
+    await api.confirmOrder(DEMO_TODAY, made.order.id, {
+      version: saved.kind === 'done' ? saved.doc.version : '',
+      driverId: drivers[0].id,
+      day: DEMO_TODAY,
+    });
+    const waiting = (await api.listDeliveries(DEMO_TODAY)).find((one) => one.state === 'waiting')!;
+    await api.cancelDelivery(DEMO_TODAY, waiting.id, {
+      version: (await api.getDelivery(DEMO_TODAY, waiting.id)).version,
+    });
+    await api.sendOrder(waiting.order.day, waiting.order.id, {
+      version: (await api.getOrder(waiting.order.day, waiting.order.id)).version,
+      driverId: drivers[0].id,
+      day: DEMO_TODAY,
+    });
+    await api.cancelOrder(draft.day, draft.id, { version: read.version });
+    await api.saveConfig(DEMO_CONFIG, 'v1');
+    await api.savePicture('logo-on-colour', 'data:image/png;base64,iVBORw0KGgo=', null);
+    const config = await api.getStaffSetup();
+    await api.saveStaffSetup(config.setup, config.version);
+    const added = await api.addEmployee({ name: 'Mới', code: 'EMP-0100', extra: {} });
+    if (added.kind !== 'added') throw new Error('a free code is added');
+    const newcomer = added.reply.employee.employee;
+    await api.saveEmployee(newcomer.id, { version: 'e1', name: 'Mới Hơn', extra: {} });
+    await api.saveEmployee(lanId, {
+      version: (await api.getEmployee(lanId)).version,
+      name: 'Lan Mới',
+      extra: {},
+    });
+
+    held.client = 'fake.session';
+    const acts = [
+      'customer.create',
+      'customer.save',
+      'product.create',
+      'product.save',
+      'order.create',
+      'order.save',
+      'order.confirm',
+      'delivery.cancel',
+      'order.send',
+      'order.cancel',
+      'config.save',
+      'config.picture',
+      'staff.setup',
+      'employee.create',
+      'employee.save',
+      'employee.save',
+    ];
+    // newest first, a page of twenty, and the acts of a person on others carry the other's id
+    const mine = await api.personHistoryBy(lanId);
+    expect(mine.lines.map((one) => one.action)).toEqual([...acts].reverse());
+    expect(mine.next).toBeNull();
+    expect(mine.lines[0]).toMatchObject({ action: 'employee.save', changed: ['name'] });
+    expect(mine.lines[0]).not.toHaveProperty('target');
+    expect(mine.lines[1]).toMatchObject({ action: 'employee.save', target: newcomer.id });
+    expect(mine.lines[2]).toMatchObject({ action: 'employee.create', target: newcomer.id });
+    expect(await actions(newcomer.id)).toEqual([]);
+
+    // the day's close, and a driver's photo and delivery, are entered under their own person
+    const closer = { client: `fake.session.${lanId}` };
+    const settling = fake('', closer);
+    const tungId = DEMO_EMPLOYEES.find((one) => one.code === 'EMP-0005')!.id;
+    const closing = await settling.closeDay(
+      DEMO_TODAY,
+      tungId,
+      closeRequestFor(driverDay(await settling.listDeliveries(DEMO_TODAY), tungId), 1),
+    );
+    expect(closing.kind).toBe('closed');
+    closer.client = 'fake.session';
+    expect((await settling.personHistoryBy(lanId)).lines.map((one) => one.action)).toEqual([
+      'reconciliation.close',
+    ]);
+
+    const drove = { client: `fake.session.${driverId}` };
+    const driving = fake('', drove);
+    const toDeliver = (await driving.myDeliveries(DEMO_TODAY)).find(
+      (one) => one.state === 'waiting',
+    )!;
+    const address = await driving.askPhotoAddress(
+      DEMO_TODAY,
+      toDeliver.id,
+      photoAddressRequestOf(DEMO_WALK_PROOF),
+    );
+    await driving.putPhoto(address.kind === 'address' ? address.url : '', DEMO_WALK_PROOF);
+    await driving.deliver(DEMO_TODAY, toDeliver.id, { version: 'g1' });
+    drove.client = 'fake.session';
+    expect((await driving.personHistoryBy(driverId)).lines.map((one) => one.action)).toEqual([
+      'delivery.deliver',
+      'delivery.photo',
+    ]);
+  });
+
+  it('19c: The fake pages what a person did twenty at a time, drops the lines the viewer’s page does not show, and refuses a read as the real one does', async () => {
+    const lanId = DEMO_EMPLOYEES[0]?.id ?? '';
+    const hungId = DEMO_EMPLOYEES[1]?.id ?? '';
+    const held: { client?: string } = { client: `fake.session.${lanId}` };
+    const api = fake('', held, true);
+    const customer = (await api.listCustomers())[0];
+    for (let n = 0; n < 21; n++) {
+      const read = await api.getCustomer(customer.id);
+      await api.saveCustomer(customer.id, { version: read.version, name: `N${n}`, extra: {} });
+    }
+    // an act on an item the company keeps, then switches off, is no line
+    await api.issueQr(hungId);
+    held.client = 'fake.session';
+    expect((await api.personHistoryBy(lanId)).lines[0]?.action).toBe('employee.qr');
+    const first = await api.personHistoryBy(lanId);
+    expect(first.lines).toHaveLength(20);
+    expect(first.next).toBe(first.lines.at(-1)?.id);
+    const second = await api.personHistoryBy(lanId, first.next ?? '');
+    expect(second.lines).toHaveLength(2);
+    expect(second.next).toBeNull();
+    expect(await status(api.personHistoryBy(lanId, 'not-a-line'))).toBe(400);
+
+    const config = await api.getStaffSetup();
+    await api.saveStaffSetup(
+      { ...config.setup, fields: { ...staffConfig(config.setup).fields, qr: false } },
+      config.version,
+    );
+    expect((await api.personHistoryBy(lanId)).lines[0]?.action).toBe('customer.save');
+    expect((await api.personHistoryBy(lanId)).lines.map((one) => one.action)).not.toContain(
+      'employee.qr',
+    );
+
+    expect(await status(fake('').personHistoryBy(lanId))).toBe(401);
+    held.client = `fake.session.${DEMO_EMPLOYEES[4]?.id}`;
+    expect(await status(api.personHistoryBy(lanId))).toBe(403);
+    held.client = 'fake.session';
+    expect(await status(api.personHistoryBy('no-one'))).toBe(404);
+    expect(personActorId(lanId)).toBe(`employee.${lanId}`);
   });
 
   it('18: The fake takes a sign-up and shows its address waiting, refuses a taken, a kept and a waiting address, and a full queue', async () => {

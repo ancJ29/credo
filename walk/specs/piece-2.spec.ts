@@ -606,6 +606,15 @@ async function walk(page: Page, language: Language, width: number) {
   await expect(page.getByText(words.person.signInNotYet)).toBeVisible();
   await at('office-2-add');
 
+  // 11. What the person did: back to the list, her own page, the history, and the side of her own
+  // acts. The one line is the add just made; the time is masked.
+  await page.getByRole('link', { name: words.staff.back }).click();
+  await personNamed(page, 'Nguyễn Thị Lan');
+  await press(words.history.open);
+  await page.getByText(words.history.side.by, { exact: true }).click();
+  await expect(page.getByRole('heading', { name: words.history.did.create })).toBeVisible();
+  await at('office-11-history-by', await historyWhen(page));
+
   await open(page, language, { path: '/settings/staff', as: 'EMP-0001' });
   await expect(title(words.forbidden.title)).toBeVisible();
   await at('office-3-forbidden');

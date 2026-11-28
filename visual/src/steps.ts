@@ -43,7 +43,7 @@ function target(
 ): { selector: string; name: string; within: string | undefined; kind: string } {
   if ('press' in step) {
     return {
-      selector: PRESSED,
+      selector: step.link ? 'a[href]' : PRESSED,
       name:
         (step.text ? step.press : wordsFor(dictionary, step.press, step.with)) + (step.after ?? ''),
       within: step.within === undefined ? undefined : wordsFor(dictionary, step.within),

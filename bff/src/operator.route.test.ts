@@ -460,6 +460,7 @@ describe('The operator never reads or changes a client, never sees a root’s pa
         '│       ├── /email (PUT)',
         '│       ├── /qr (POST)',
         '│       └── /history (GET, HEAD)',
+        '│           └── /by (GET, HEAD)',
         '├── /api/deliveries (GET, HEAD)',
         '│   └── /:day/:id (GET, HEAD)',
         '│       ├── /deliver (POST)',

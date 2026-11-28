@@ -481,20 +481,20 @@ describe('the walks', () => {
     expect(spec).toContain('status: 503');
   });
 
-  it('puts piece 2’s groups A, B, C and D in four walks, fifty-three screens in all, each a scene and none from the mock', () => {
+  it('puts piece 2’s groups A, B, C and D in four walks, fifty-four screens in all, each a scene and none from the mock', () => {
     const piece2 = piece2Walks();
 
     expect(piece2.map((walk) => [walk.id, walk.person, walk.part, walk.screens.length])).toEqual([
       ['admin-staff-setup', 'admin', 'setup', 2],
       ['admin-staff', 'admin', 'staff', 35],
-      ['office-staff', 'office', 'staff', 10],
+      ['office-staff', 'office', 'staff', 11],
       ['phone-sign-in', 'driver', 'staff', 6],
     ]);
     const screens = piece2.flatMap((walk) => walk.screens);
-    expect(screens).toHaveLength(53);
+    expect(screens).toHaveLength(54);
     expect(screens.filter((screen) => screen.mock !== undefined)).toEqual([]);
     expect(screens.filter((screen) => screen.scene === undefined)).toEqual([]);
-    expect(new Set(screens.map((screen) => screen.id)).size).toBe(53);
+    expect(new Set(screens.map((screen) => screen.id)).size).toBe(54);
     expect(piece2.map((walk) => walk.screens.map((screen) => screen.number))).toEqual([
       [1, 2],
       [
@@ -531,16 +531,17 @@ describe('the walks', () => {
       'staff-15-code-changed',
       'staff-16-field-refused',
     ]);
-    expect(office?.slice(4, 5)).toEqual(['office-5-settings']);
+    expect(office?.slice(2, 3)).toEqual(['office-11-history-by']);
+    expect(office?.slice(5, 6)).toEqual(['office-5-settings']);
   });
 
   it('puts C’s six screens after B’s, the screens the plan names, the phone’s walk being all C’s', () => {
     const [, staff, office, phone] = piece2Walks().map((walk) => walk.screens.map((s) => s.id));
 
     expect(staff?.slice(16, 18)).toEqual(['staff-17-email', 'staff-18-qr']);
-    expect(office?.slice(5, 7)).toEqual(['office-6-password', 'office-7-password-wrong']);
+    expect(office?.slice(6, 8)).toEqual(['office-6-password', 'office-7-password-wrong']);
     // the passkeys' three follow the password's two, each as the manager who holds two
-    expect(office?.slice(7)).toEqual([
+    expect(office?.slice(8)).toEqual([
       'office-8-passkeys',
       'office-9-passkey-remove-asked',
       'office-10-passkey-removed',
@@ -655,6 +656,8 @@ describe('the walks', () => {
       'EMP-0003',
       'EMP-0001',
       'EMP-0001',
+      'EMP-0001',
+      // what the person added did, read from their own page right after the add
       'EMP-0001',
       'EMP-0005',
       'EMP-0003',

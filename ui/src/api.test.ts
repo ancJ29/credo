@@ -1095,6 +1095,25 @@ describe('the API client', () => {
       ]);
     });
 
+    it('C: reads a page of what a person did the same way, from its own route, and refuses an answer in no known shape', async () => {
+      const id = '7f0c9a52-5b2e-4a39-9d5f-0c6a8e1b2d34';
+      const line = { id: 'a', action: 'customer.save', at: '2026-11-28T10:00:00.000Z' };
+      const { calls, api } = fake(
+        json({ lines: [line], next: 'c u/r' }),
+        json({ lines: [{ ...line, name: 'Acme' }], next: null }),
+        json({}, 503),
+      );
+
+      expect(await api.personHistoryBy(id, 'c u/r')).toEqual({ lines: [line], next: 'c u/r' });
+      await expect(api.personHistoryBy(id)).rejects.toMatchObject({ status: null });
+      await expect(api.personHistoryBy(id)).rejects.toMatchObject({ status: 503 });
+      expect(calls.map((call) => [call.init.method, call.path])).toEqual([
+        ['GET', `/api/employees/${id}/history/by?after=c%20u%2Fr`],
+        ['GET', `/api/employees/${id}/history/by`],
+        ['GET', `/api/employees/${id}/history/by`],
+      ]);
+    });
+
     it('C: sends a company’s sign-up, a 409 being an address taken, and any other refusal an error, the 503 of a full queue among them', async () => {
       const request = {
         code: 'phu-quy',

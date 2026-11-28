@@ -86,6 +86,7 @@ export function recordingActivity() {
     },
     mintToken: () => Promise.resolve('unused'),
     readTarget: () => Promise.resolve({ entries: [], next: null }),
+    readActor: () => Promise.resolve({ entries: [], next: null }),
   };
   return { entries, client };
 }

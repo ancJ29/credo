@@ -7,7 +7,12 @@ import {
   createActivityClient,
   entryLine,
   HISTORY_PAGE,
+  OPERATOR_ACTIONS,
+  OWN_ACTIONS,
+  ownHistoryReplySchema,
+  ownLineOf,
   PERSON_ACTIONS,
+  personActorId,
   personHistoryReplySchema,
   personLineOf,
   readEntriesByTarget,
@@ -573,6 +578,150 @@ describe('a line of a person’s history', () => {
     ).toBe(false);
     expect(
       personHistoryReplySchema.safeParse({ lines: [{ ...line, changed: ['0901234'] }], next: null })
+        .success,
+    ).toBe(false);
+  });
+});
+
+describe('reading what one actor did under the key', () => {
+  it('asks the keyed by-actor route for the path’s client and actor, and answers its cursor', async () => {
+    const entries = [
+      {
+        id: 'a',
+        clientId: 'c 1',
+        actorId: personActorId('p 1'),
+        action: 'customer.save',
+        targetId: null,
+        memo: {},
+        createdAt: 'z',
+      },
+    ];
+    const { calls, call } = fake(
+      new Response(JSON.stringify({ activities: entries, nextCursor: 'abc' }), { status: 200 }),
+    );
+    const page = await client(call).readActor('c 1', personActorId('p 1'), {
+      after: 'xyz',
+      limit: HISTORY_PAGE,
+    });
+    expect(page).toEqual({ entries, next: 'abc' });
+    expect(calls[0]?.url).toBe(
+      'http://audit.test/api/activities/of/c%201/by-actor/employee.p%201?limit=20&cursor=xyz',
+    );
+    const no = fake(new Response('{}', { status: 400 }));
+    await expect(client(no.call).readActor('c', 'a')).rejects.toMatchObject({ status: 400 });
+  });
+});
+
+describe('what a person did', () => {
+  const self = '3f1c1d4e-5b6a-4c7d-8e9f-0a1b2c3d4e5f';
+  const other = '7a7a7a7a-5b6a-4c7d-8e9f-0a1b2c3d4e5f';
+  const setup = (fields: StaffSetup['fields'] = {}): StaffSetup => ({
+    departments: [],
+    positions: [],
+    extra: {},
+    fields,
+  });
+  const entry = (action: string, memo: unknown, targetId: string | null = null): ReadEntry => ({
+    id: 'e1',
+    clientId: 'c1',
+    actorId: personActorId(self),
+    action,
+    targetId,
+    memo,
+    createdAt: '2026-11-28T10:00:00.000Z',
+  });
+  const viewer = { setup: setup(), root: false, sees: true, self };
+  const memo = { by: 'Lan', before: null, after: null };
+  const person = (name: string) => ({
+    id: other,
+    code: 'EMP-2',
+    name,
+    department: null,
+    position: null,
+    permissions: {},
+    archived: false,
+    extra: {},
+  });
+
+  it('names the actor of a person by one rule', () => {
+    expect(personActorId('p1')).toBe('employee.p1');
+  });
+
+  it('holds every action of the log as a person’s own or the operator’s, and none as both', () => {
+    const all = Object.keys(ACTIONS).sort();
+    expect([...OWN_ACTIONS, ...OPERATOR_ACTIONS].sort()).toEqual(all);
+    expect(OPERATOR_ACTIONS.every((action) => action.startsWith('client.'))).toBe(true);
+    expect(OWN_ACTIONS.some((action) => action.startsWith('client.'))).toBe(false);
+  });
+
+  it('gives the act alone for every kind but a person, and none for the operator’s', () => {
+    for (const action of OWN_ACTIONS.filter((name) => !name.startsWith('employee.'))) {
+      expect(ownLineOf(entry(action, memo, 'rec-1'), viewer)).toEqual({
+        id: 'e1',
+        action,
+        at: '2026-11-28T10:00:00.000Z',
+      });
+    }
+    for (const action of OPERATOR_ACTIONS) {
+      expect(ownLineOf(entry(action, memo), viewer)).toBeNull();
+    }
+    expect(ownLineOf(entry('mystery.act', memo), viewer)).toBeNull();
+  });
+
+  it('drops a refused attempt and a memo in no known shape', () => {
+    expect(ownLineOf(entry('customer.save', { ...memo, outcome: 'refused' }), viewer)).toBeNull();
+    expect(ownLineOf(entry('customer.save', 'odd'), viewer)).toBeNull();
+    expect(ownLineOf(entry('customer.save', { before: null }), viewer)).toBeNull();
+  });
+
+  it('names no act on an item the company switched off, and the QR and passkey acts to the root alone', () => {
+    const on = { avatar: true, email: true, qr: true, passkey: true };
+    for (const [action, item] of [
+      ['employee.photo', 'avatar'],
+      ['employee.email', 'email'],
+      ['employee.qr', 'qr'],
+      ['employee.passkey', 'passkey'],
+      ['employee.passkeyRemove', 'passkey'],
+      ['employee.passkeysRemove', 'passkey'],
+    ] as const) {
+      const at = (fields: StaffSetup['fields'], root: boolean) =>
+        ownLineOf(entry(action, memo, other), { ...viewer, setup: setup(fields), root });
+      expect(at({ ...on, [item]: false }, true)).toBeNull();
+      expect(at(on, true)?.action).toBe(action);
+      expect(at(on, false) === null).toBe(item === 'qr' || item === 'passkey');
+    }
+  });
+
+  it('carries the other person’s id for an act on them, and none for an act on oneself', () => {
+    expect(ownLineOf(entry('employee.code', memo, other), viewer)?.target).toBe(other);
+    expect(ownLineOf(entry('employee.code', memo, self), viewer)).not.toHaveProperty('target');
+    expect(ownLineOf(entry('employee.import', memo), viewer)).not.toHaveProperty('target');
+  });
+
+  it('names the fields a save changed, never a value, and the permissions to the root alone', () => {
+    const before = person('Mai');
+    const after = { ...person('Mai Linh'), permissions: { 'staff.canView': true } };
+    const saved = entry('employee.save', { ...memo, before, after }, other);
+    expect(ownLineOf(saved, viewer)?.changed).toEqual(['name']);
+    expect(ownLineOf(saved, { ...viewer, root: true })?.changed).toEqual(['name', 'permissions']);
+    expect(JSON.stringify(ownLineOf(saved, viewer))).not.toContain('Linh');
+    const same = entry('employee.save', { ...memo, before, after: before }, other);
+    expect(ownLineOf(same, viewer)).not.toHaveProperty('changed');
+    expect(ownLineOf(entry('employee.create', { ...memo, after }, other), viewer)).not.toHaveProperty(
+      'changed',
+    );
+  });
+
+  it('refuses a reply that carries a value or a record’s name', () => {
+    const line = { id: 'a', action: 'customer.save', at: 'z' };
+    expect(ownHistoryReplySchema.safeParse({ lines: [line], next: null }).success).toBe(true);
+    for (const extra of [{ name: 'Acme' }, { value: '0901' }]) {
+      expect(
+        ownHistoryReplySchema.safeParse({ lines: [{ ...line, ...extra }], next: null }).success,
+      ).toBe(false);
+    }
+    expect(
+      ownHistoryReplySchema.safeParse({ lines: [{ ...line, action: 'client.create' }], next: null })
         .success,
     ).toBe(false);
   });
