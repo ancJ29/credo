@@ -162,7 +162,9 @@ finish_screen() {
   { kill -KILL -- "-$SCREEN_PID" 2>/dev/null || kill -KILL "$SCREEN_PID" 2>/dev/null || true; wait "$SCREEN_PID" || true; } 2>/dev/null
   SCREEN_PID=''
 }
-# follow: the log, line by line, to the terminal; a blocked terminal blocks only this, and it ends after the exit line
+# follow: the log, line by line, to the terminal; a blocked terminal blocks only this, and it ends after the exit line,
+# or, with the whole log read, when the runner's process is gone (the beat's own check: a runner killed outright
+# writes no exit line)
 follow() {
   local line pending=''
   exec 5<"$LOG"
@@ -175,6 +177,7 @@ follow() {
     elif [ -n "$line" ]; then
       pending=$pending$line
     else
+      kill -0 "$RUNNER" 2>/dev/null || exit 0
       sleep 0.1
     fi
   done
