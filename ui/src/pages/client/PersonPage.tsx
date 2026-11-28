@@ -663,6 +663,11 @@ export function PersonPage(page: PageProps) {
   // The form starts afresh from the stored person when this changes: after a save or an archive,
   // not after a new code, so what was typed in the details survives it.
   const [formKey, setFormKey] = useState(0);
+  // The version the form was drawn from: a save goes out over it, not the copy's newest, so a newer
+  // person that lands under an open form meets a conflict instead of being overwritten.
+  const [drawn, setDrawn] = useState<{ key: number; version: string } | null>(null);
+  if (doc && (drawn === null || drawn.key !== formKey))
+    setDrawn({ key: formKey, version: doc.version });
 
   const status =
     copy.status === 'failed' || photoRead.status === 'failed' || passkeysRead.status === 'failed'
@@ -748,24 +753,27 @@ export function PersonPage(page: PageProps) {
           codeChanged={codeChanged}
           onCodeChanged={(next) => {
             putDoc(client, 'staff', next);
+            // The change is this person's own: what is typed stays, over the version it made.
+            setDrawn((was) => was && { ...was, version: next.version });
             setOutcome(null);
             setCodeChanged(next.employee.code);
           }}
           onEmailChanged={(next) => {
             putDoc(client, 'staff', next);
+            setDrawn((was) => was && { ...was, version: next.version });
             setOutcome(null);
           }}
           onConflict={() => setOutcome('conflict')}
-          onSave={(request) => void save(request, doc.version)}
+          onSave={(request) => void save(request, drawn?.version ?? doc.version)}
           onReload={() => {
             setPhotoNow(null);
             setPasskeysNow(null);
-            setFormKey((n) => n + 1);
             setOutcome(null);
             setCodeChanged(null);
-            copy.refresh();
             photoRead.reload();
             passkeysRead.reload();
+            // The check brings their newer person; the form starts afresh from it.
+            void copy.check().then(() => setFormKey((n) => n + 1));
           }}
           onArchive={() => void archive(doc.version)}
           onRestore={() => void restore(doc.version)}

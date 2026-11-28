@@ -134,6 +134,10 @@ function Record<D extends { version: string }, V>({
   const [saving, setSaving] = useState(false);
   // The form starts afresh from the stored record when this changes: after a save or a reload.
   const [formKey, setFormKey] = useState(0);
+  // The record the form was drawn from: a save goes out over its version, not the copy's newest, so
+  // a newer record that lands under an open form meets a conflict instead of being overwritten.
+  const [drawn, setDrawn] = useState<{ key: number; doc: D } | null>(null);
+  if (doc && (drawn === null || drawn.key !== formKey)) setDrawn({ key: formKey, doc });
 
   async function save(read: D, values: V) {
     setSaving(true);
@@ -214,7 +218,7 @@ function Record<D extends { version: string }, V>({
           doc,
           editable: can(user, 'orders.canEdit'),
           saving,
-          onSave: (values) => void save(doc, values),
+          onSave: (values) => void save(drawn?.doc ?? doc, values),
         })}
       </PageShell>
     </Loaded>
