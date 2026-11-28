@@ -764,7 +764,8 @@ export function PersonPage(page: PageProps) {
             setOutcome(null);
           }}
           onConflict={() => setOutcome('conflict')}
-          onSave={(request) => void save(request, drawn?.version ?? doc.version)}
+          // `drawn` is set in the render that first has the person, before the form can be pressed.
+          onSave={(request) => void save(request, drawn!.version)}
           onReload={() => {
             setPhotoNow(null);
             setPasskeysNow(null);

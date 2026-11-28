@@ -218,7 +218,8 @@ function Record<D extends { version: string }, V>({
           doc,
           editable: can(user, 'orders.canEdit'),
           saving,
-          onSave: (values) => void save(drawn?.doc ?? doc, values),
+          // `drawn` is set in the render that first has the record, before the form can be pressed.
+          onSave: (values) => void save(drawn!.doc, values),
         })}
       </PageShell>
     </Loaded>
