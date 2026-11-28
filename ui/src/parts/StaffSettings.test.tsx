@@ -441,6 +441,7 @@ describe('Settings › Staff', () => {
         'staff.canView': true,
         'staff.canCreate': true,
         'staff.canEdit': true,
+        'staff.canSeePersonal': true,
         'orders.canView': true,
         'orders.canEdit': true,
       },

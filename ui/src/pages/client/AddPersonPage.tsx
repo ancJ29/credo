@@ -92,6 +92,7 @@ export function AddPersonPage(page: PageProps) {
     }
     setStatus('busy');
     try {
+      const typedPersonal = seesPersonal ? personalToSend(fields, personal) : {};
       const extra = mergeExtra(
         {},
         {
@@ -108,7 +109,7 @@ export function AddPersonPage(page: PageProps) {
         ...(form.code.trim() ? { code: form.code } : {}),
         extra,
         ...(fields.shortName && form.shortName.trim() ? { shortName: form.shortName.trim() } : {}),
-        ...(seesPersonal ? { personal: personalToSend(fields, personal) } : {}),
+        ...(Object.keys(typedPersonal).length > 0 ? { personal: typedPersonal } : {}),
         ...(user.root
           ? { departmentId: form.department || null, positionId: form.position || null }
           : {}),

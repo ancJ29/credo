@@ -573,6 +573,8 @@ describe('a person’s page', () => {
       version: 'e1',
       name: 'Trần Hùng',
       extra: { note: person('EMP-0002').extra.note },
+      shortName: 'Hùng T.',
+      personal: { idCard: '000100000002' },
     });
   });
 
@@ -1008,22 +1010,25 @@ describe('a person’s page', () => {
   });
 });
 
-describe('the start date, the birth date and the address', () => {
-  type Switches = Partial<Record<'startDate' | 'birthDate' | 'address', boolean>>;
+describe('the personal card: the ID card, the licence, the two dates and the address', () => {
+  type Key = 'idCard' | 'licence' | 'startDate' | 'birthDate' | 'address';
   /** The data set's setup with these switches set over its own. */
   const switched =
-    (on: Switches) =>
+    (on: Partial<Record<Key, boolean>>) =>
     (spied: Spied, original: Api): void =>
       changeSetup(spied, original, (setup) => ({
         ...setup,
         fields: { ...staffConfig(setup).fields, ...on },
       }));
-  const OFF = { startDate: false, birthDate: false, address: false };
-  const LABELS = {
-    startDate: words.fields.startDate,
-    birthDate: words.fields.birthDate,
-    address: words.fields.address,
+  const OFF = { idCard: false, licence: false, startDate: false, birthDate: false, address: false };
+  const LABELS: Record<Key, string[]> = {
+    idCard: [words.fields.idCard],
+    licence: [words.fields.licenceNumber, words.fields.licenceClass, words.fields.licenceExpires],
+    startDate: [words.fields.startDate],
+    birthDate: [words.fields.birthDate],
+    address: [words.fields.address],
   };
+  const TUNG = `/staff/${person('EMP-0005').id}`;
   const gridOf = (field: HTMLElement) => field.closest('.mantine-SimpleGrid-root');
   /** A date typed as text: a browser's date input never offers a day that is not one, so the
    * input is made a text input first, as an older browser's would be. */
@@ -1032,50 +1037,60 @@ describe('the start date, the birth date and the address', () => {
     fireEvent.change(field, { target: { value } });
   };
 
-  it('With the three switched on, a person’s page shows the start and birth dates in one row and the address below; each switched off, its field is absent', async () => {
-    openApp(`/staff/${person('EMP-0005').id}`);
+  it('draws the card with the dates in one row and the address below, in its own card and not the basic one', async () => {
+    openApp(TUNG);
 
-    const basic = await cardOf(words.person.basic);
-    const start = within(basic).getByLabelText<HTMLInputElement>(words.fields.startDate);
-    const birth = within(basic).getByLabelText<HTMLInputElement>(words.fields.birthDate);
-    const address = within(basic).getByLabelText<HTMLInputElement>(words.fields.address);
+    const card = await cardOf(words.fields.personalCard);
+    const start = within(card).getByLabelText<HTMLInputElement>(words.fields.startDate);
+    const birth = within(card).getByLabelText<HTMLInputElement>(words.fields.birthDate);
+    const address = within(card).getByLabelText<HTMLInputElement>(words.fields.address);
     expect([start.type, birth.type, address.type]).toEqual(['date', 'date', 'text']);
     expect([start.value, birth.value, address.value]).toEqual([
       '2023-08-21',
       '1985-01-30',
       '45 Lê Lợi, Quận 3, TP. Hồ Chí Minh',
     ]);
-    // the two dates share a row, the address is outside it, below
     expect(gridOf(start)).not.toBeNull();
     expect(gridOf(start)).toBe(gridOf(birth));
     expect(gridOf(address)).not.toBe(gridOf(start));
     expect(start.compareDocumentPosition(address) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const basic = await cardOf(words.person.basic);
+    expect(within(basic).queryByLabelText(words.fields.address)).toBeNull();
   });
 
-  it.each(['startDate', 'birthDate', 'address'] as const)(
+  it.each(['idCard', 'licence', 'startDate', 'birthDate', 'address'] as const)(
     'The %s switched off leaves its field out and the others in',
     async (key) => {
-      openApp(`/staff/${person('EMP-0005').id}`, { override: switched({ [key]: false }) });
+      openApp(TUNG, { override: switched({ [key]: false }) });
 
-      await cardOf(words.person.basic);
-      for (const [other, label] of Object.entries(LABELS)) {
-        expect(screen.queryByLabelText(label) === null, `${key} ${other}`).toBe(other === key);
+      await cardOf(words.fields.personalCard);
+      for (const [other, labels] of Object.entries(LABELS)) {
+        for (const label of labels) {
+          expect(screen.queryByLabelText(label) === null, `${key} ${other}`).toBe(other === key);
+        }
       }
     },
   );
 
-  it('All three switched off draw no row and no address', async () => {
-    openApp(`/staff/${person('EMP-0005').id}`, { override: switched(OFF) });
+  it('All five switched off draw no card at all', async () => {
+    openApp(TUNG, { override: switched(OFF) });
 
     await cardOf(words.person.basic);
-    for (const label of Object.values(LABELS)) expect(screen.queryByLabelText(label)).toBeNull();
+    expect(screen.queryByRole('heading', { level: 3, name: words.fields.personalCard })).toBeNull();
+    for (const label of Object.values(LABELS).flat()) {
+      expect(screen.queryByLabelText(label)).toBeNull();
+    }
   });
 
-  it('Someone who may only see reads the three and changes none', async () => {
-    openApp(`/staff/${person('EMP-0005').id}`, {
+  it('Someone who may see personal information but not change it reads the items and changes none; someone without the right sees no card', async () => {
+    const reader = openApp(TUNG, {
       override: (spied) => {
         spied.me.mockResolvedValue({
-          user: { name: 'Hạnh', root: false, permissions: { 'staff.canView': true } },
+          user: {
+            name: 'Hạnh',
+            root: false,
+            permissions: { 'staff.canView': true, 'staff.canSeePersonal': true },
+          },
         });
       },
     });
@@ -1083,9 +1098,21 @@ describe('the start date, the birth date and the address', () => {
     const start = await screen.findByLabelText<HTMLInputElement>(words.fields.startDate);
     expect(start.readOnly).toBe(true);
     expect(screen.getByLabelText<HTMLInputElement>(words.fields.address).readOnly).toBe(true);
+    expect(screen.getByLabelText<HTMLSelectElement>(words.fields.licenceClass).disabled).toBe(true);
+    reader.unmount();
+
+    openApp(TUNG, {
+      override: (spied) => {
+        spied.me.mockResolvedValue({
+          user: { name: 'Hạnh', root: false, permissions: { 'staff.canView': true } },
+        });
+      },
+    });
+    await cardOf(words.person.basic);
+    expect(screen.queryByLabelText(words.fields.startDate)).toBeNull();
   });
 
-  it('The add page shows the same three, and Add sends them in extra under startDate, birthDate and address', async () => {
+  it('The add page shows the card, and Add sends the items typed in `personal`, trimmed', async () => {
     const { api } = openApp('/staff/new');
 
     await user.type(await screen.findByLabelText(starting(words.addPerson.name)), 'Mai Linh');
@@ -1096,26 +1123,33 @@ describe('the start date, the birth date and the address', () => {
       target: { value: '1999-12-31' },
     });
     await user.type(screen.getByLabelText(words.fields.address), ' 7 Trần Phú ');
+    await user.selectOptions(screen.getByLabelText(words.fields.licenceClass), 'B2');
     await user.click(screen.getByRole('button', { name: words.addPerson.submit }));
 
     await screen.findByRole('heading', { level: 2, name: words.addPerson.madeTitle });
     expect(api.addEmployee).toHaveBeenCalledWith(
       expect.objectContaining({
-        extra: { startDate: '2026-03-05', birthDate: '1999-12-31', address: '7 Trần Phú' },
+        extra: {},
+        personal: {
+          startDate: '2026-03-05',
+          birthDate: '1999-12-31',
+          address: '7 Trần Phú',
+          licence: { class: 'B2' },
+        },
       }),
     );
-    // another person: the three are empty again
+    // another person: the items are empty again
     await user.click(screen.getByRole('button', { name: words.addPerson.another }));
     expect(screen.getByLabelText<HTMLInputElement>(words.fields.address).value).toBe('');
     expect(screen.getByLabelText<HTMLInputElement>(words.fields.startDate).value).toBe('');
   });
 
-  it('The add page sends none of the three left empty, and none whose switch is off', async () => {
+  it('The add page sends no `personal` when every item is left empty, and none whose switch is off', async () => {
     const empty = openApp('/staff/new');
     await user.type(await screen.findByLabelText(starting(words.addPerson.name)), 'Mai Linh');
     await user.click(screen.getByRole('button', { name: words.addPerson.submit }));
     await screen.findByRole('heading', { level: 2, name: words.addPerson.madeTitle });
-    expect(empty.api.addEmployee).toHaveBeenCalledWith(expect.objectContaining({ extra: {} }));
+    expect(empty.api.addEmployee.mock.calls[0]?.[0]).not.toHaveProperty('personal');
     empty.unmount();
 
     const off = openApp('/staff/new', { override: switched(OFF) });
@@ -1123,7 +1157,7 @@ describe('the start date, the birth date and the address', () => {
     expect(screen.queryByLabelText(words.fields.birthDate)).toBeNull();
     await user.click(screen.getByRole('button', { name: words.addPerson.submit }));
     await screen.findByRole('heading', { level: 2, name: words.addPerson.madeTitle });
-    expect(off.api.addEmployee).toHaveBeenCalledWith(expect.objectContaining({ extra: {} }));
+    expect(off.api.addEmployee.mock.calls[0]?.[0]).not.toHaveProperty('personal');
   });
 
   it('A date that is not a real day is refused at its field and nothing is sent, on the add page and on the person’s page', async () => {
@@ -1138,27 +1172,27 @@ describe('the start date, the birth date and the address', () => {
     expect(screen.queryByText(words.fields.invalidDate)).toBeNull();
     added.unmount();
 
-    const shown = openApp(`/staff/${person('EMP-0005').id}`);
+    const shown = openApp(TUNG);
     typeDay(await screen.findByLabelText(words.fields.birthDate), '1985-13-01');
     await user.click(screen.getByRole('button', { name: words.person.save }));
     expect(await screen.findByText(words.fields.invalidDate)).toBeTruthy();
     expect(shown.api.saveEmployee).not.toHaveBeenCalled();
   });
 
-  it('A person’s page saves the three typed, an emptied one removes its key, and a value stored while a switch was on survives a save made while it is off', async () => {
-    const { api } = openApp(`/staff/${person('EMP-0005').id}`);
+  it('A person’s page saves the items typed in `personal`, an emptied one is left out, and a value stored while a switch was on survives a save made while it is off', async () => {
+    const { api } = openApp(TUNG);
     fireEvent.change(await screen.findByLabelText(words.fields.startDate), {
       target: { value: '2024-01-02' },
     });
     await user.clear(screen.getByLabelText(words.fields.address));
     await user.click(screen.getByRole('button', { name: words.person.save }));
     await screen.findByText(words.person.saved);
-    const extra = api.saveEmployee.mock.calls[0]?.[1].extra;
-    expect(extra).toMatchObject({ startDate: '2024-01-02', birthDate: '1985-01-30' });
-    expect(Object.keys(extra ?? {})).not.toContain('address');
+    const personal = api.saveEmployee.mock.calls[0]?.[1].personal;
+    expect(personal).toMatchObject({ startDate: '2024-01-02', birthDate: '1985-01-30' });
+    expect(Object.keys(personal ?? {})).not.toContain('address');
 
-    // the switches off: the stored values stay
-    const off = openApp(`/staff/${person('EMP-0005').id}`, { override: switched(OFF) });
+    // the switches off: no card, nothing sent, and the stored values stay on the server
+    const off = openApp(TUNG, { override: switched(OFF) });
     const name = (await screen.findAllByLabelText(starting(words.person.name))).at(
       -1,
     ) as HTMLElement;
@@ -1167,63 +1201,16 @@ describe('the start date, the birth date and the address', () => {
       screen.getAllByRole('button', { name: words.person.save }).at(-1) as HTMLElement,
     );
     await waitFor(() => expect(off.api.saveEmployee).toHaveBeenCalled());
-    expect(off.api.saveEmployee.mock.calls[0]?.[1].extra).toMatchObject({
-      startDate: '2023-08-21',
-      birthDate: '1985-01-30',
-      address: '45 Lê Lợi, Quận 3, TP. Hồ Chí Minh',
-    });
-  });
-
-  it('An own field stored under the key address leaves the staff screens drawn, and the person’s own address wins over it on a save', async () => {
-    const legacy = {
-      key: 'address',
-      label: { vi: 'Nơi ở cũ', en: 'Old address' },
-      kind: 'text' as const,
-      options: [],
-      inList: false,
-    };
-    const { api, unmount } = openApp(`/staff/${person('EMP-0005').id}`, {
-      override: (spied, original) =>
-        changeSetup(spied, original, (setup) => ({ ...setup, customFields: [legacy] })),
-    });
-
-    // both fields draw; the page is not lost
-    const [own, mine] = [
-      await screen.findByLabelText('Old address'),
-      screen.getByLabelText(words.fields.address),
-    ];
-    await user.clear(mine);
-    await user.type(mine, '9 Hai Bà Trưng');
-    await user.type(own, 'old');
-    await user.click(screen.getByRole('button', { name: words.person.save }));
-    await screen.findByText(words.person.saved);
-    expect(api.saveEmployee.mock.calls[0]?.[1].extra).toMatchObject({ address: '9 Hai Bà Trưng' });
-
-    // the add page: the same
-    unmount();
-    const added = openApp('/staff/new', {
-      override: (spied, original) =>
-        changeSetup(spied, original, (setup) => ({ ...setup, customFields: [legacy] })),
-    });
-    await user.type(await screen.findByLabelText(starting(words.addPerson.name)), 'Mai Linh');
-    await user.type(screen.getAllByLabelText('Old address').at(-1) as HTMLElement, 'old');
-    await user.type(
-      screen.getAllByLabelText(words.fields.address).at(-1) as HTMLElement,
-      '7 Trần Phú',
-    );
-    await user.click(
-      screen.getAllByRole('button', { name: words.addPerson.submit }).at(-1) as HTMLElement,
-    );
-    await waitFor(() => expect(added.api.addEmployee).toHaveBeenCalled());
-    expect(added.api.addEmployee.mock.calls[0]?.[0].extra).toMatchObject({ address: '7 Trần Phú' });
+    expect(off.api.saveEmployee.mock.calls[0]?.[1]).not.toHaveProperty('personal');
   });
 
   it('The labels read in Vietnamese', async () => {
-    openApp(`/staff/${person('EMP-0005').id}`, { language: 'vi' });
+    openApp(TUNG, { language: 'vi' });
 
     expect(await screen.findByLabelText(wordsVi.fields.startDate)).toBeTruthy();
     expect(screen.getByLabelText(wordsVi.fields.birthDate)).toBeTruthy();
     expect(screen.getByLabelText(wordsVi.fields.address)).toBeTruthy();
+    expect(screen.getByLabelText(wordsVi.fields.idCard)).toBeTruthy();
     expect(screen.getByLabelText('Ngày ký hợp đồng')).toBeTruthy();
   });
 });

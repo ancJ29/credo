@@ -1485,6 +1485,7 @@ describe('the fake Api’s staff', () => {
         'staff.canCreate': true,
         'staff.canEdit': true,
         'staff.canDelete': true,
+        'staff.canSeePersonal': true,
         'settings.canEdit': false,
         'orders.canView': true,
         'orders.canEdit': true,
@@ -1497,6 +1498,7 @@ describe('the fake Api’s staff', () => {
       'staff.canCreate': false,
       'staff.canEdit': false,
       'staff.canDelete': false,
+      'staff.canSeePersonal': false,
       'settings.canEdit': false,
       'orders.canView': false,
       'orders.canEdit': false,
@@ -2068,7 +2070,7 @@ describe('the fake’s short name and personal information', () => {
     expect(page.employee.extra).not.toHaveProperty('birthDate');
     const listed = (await api.listEmployees()).find((one) => one.id === tung?.id);
     expect(listed?.personal?.idCard).toBe('000100000005');
-    const copy = await api.staffCopy(null);
+    const copy = await api.staffCopy('');
     expect(
       copy.changed &&
         copy.data.people.find((one) => one.employee.id === tung?.id)?.employee.personal,
@@ -2082,7 +2084,7 @@ describe('the fake’s short name and personal information', () => {
     expect(sent.employee.shortName).toBe('Tùng');
     expect(sent.employee).not.toHaveProperty('personal');
     expect(JSON.stringify(await blind.listEmployees())).not.toMatch(SECRETS);
-    const blindCopy = await blind.staffCopy(null);
+    const blindCopy = await blind.staffCopy('');
     expect(JSON.stringify(blindCopy)).not.toMatch(SECRETS);
     // the copy's version follows the viewer's right
     expect(copy.version).not.toBe(blindCopy.version);
