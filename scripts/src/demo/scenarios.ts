@@ -1,4 +1,9 @@
-import type { CustomField, PermissionLayer, StaffFields } from '@credo/shared';
+import {
+  type CustomField,
+  type PermissionLayer,
+  type StaffFields,
+  staffSwitchesOf,
+} from '@credo/shared';
 
 /** A scenario is a kind of company: a trade and a size, as data. Each piece's generator reads every
  * profile; a new scenario is one more profile here. */
@@ -176,6 +181,9 @@ export const STAFF_FIELDS: StaffFields = {
   birthDate: true,
   address: true,
 };
+
+/** What the operator has switched on for a demo company: the same items as its setup's fields. */
+export const STAFF_SWITCHES = staffSwitchesOf(null, { fields: STAFF_FIELDS });
 
 const view: PermissionLayer = { 'staff.canView': true };
 const office: PermissionLayer = {

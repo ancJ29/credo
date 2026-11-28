@@ -10,6 +10,7 @@ import { applyCopy } from './apply';
 import { addDays } from './days';
 import { writeLedger } from './ledger';
 import { customersOf, productsOf } from './lists';
+import { STAFF_SWITCHES } from './scenarios';
 import {
   A1,
   A2,
@@ -104,6 +105,28 @@ describe('the copy’s customers and products, written by the first fill', () =>
     const { customers } = await listsOf(storage, A1.code);
     expect(customers).toHaveLength(30);
     expect(customers.find((one) => one.code === first.code)?.name).toBe('Chỗ đã có');
+  });
+
+  it('the first fill writes the data set’s switches as credo’s record, and a copy whose operator has set them keeps them', async () => {
+    const storage = await fresh();
+    await make(storage, A1);
+    await make(storage, A2);
+    const kept = { ...STAFF_SWITCHES, avatar: !STAFF_SWITCHES.avatar, address: false };
+    await storage.putRecord(
+      recordKeys.tenant(await tenantOf(storage, A2.code)).staffSwitches,
+      kept,
+      null,
+    );
+
+    await applyCopy(storage, A1, TODAY);
+    await applyCopy(storage, A2, TODAY);
+
+    const held = async (code: string) =>
+      (await storage.getRecord(recordKeys.tenant(await tenantOf(storage, code)).staffSwitches))
+        ?.data;
+    expect(await held(A1.code)).toEqual(STAFF_SWITCHES);
+    expect(STAFF_SWITCHES).toMatchObject({ personalPhone: true, birthDate: true, address: true });
+    expect(await held(A2.code)).toEqual(kept);
   });
 
   it('row 22: a refusal other than a code already there stops the run red, naming the list and the code', async () => {
