@@ -12,7 +12,7 @@ import {
   type SessionReply,
   type UserView,
 } from '@credo/shared';
-import { QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider, useQueryClient } from '@tanstack/react-query';
 import {
   type ReactElement,
   Suspense,
@@ -152,7 +152,16 @@ async function boot(api: Api, device: DeviceStore, linked: string | null) {
  * anyone out; any other failure says the service is unavailable and offers a retry. An address
  * that names no company we know shows one screen in credo's colour and nothing of any client's.
  */
-export function ClientApp({
+export function ClientApp(props: Props) {
+  const [client] = useState(makeQueryClient);
+  return (
+    <QueryClientProvider client={client}>
+      <ClientAppBody {...props} />
+    </QueryClientProvider>
+  );
+}
+
+function ClientAppBody({
   api,
   device,
   passkeys,
@@ -197,11 +206,12 @@ export function ClientApp({
   /** What the pages read is held in one cache for this company and this person, and is dropped when
    * either changes, at sign-out and at a 401: nothing one person read is drawn for another. */
   const owner = `${code}/${user?.name ?? ''}`;
-  const queries = useMemo(() => {
-    void owner;
-    return makeQueryClient();
-  }, [owner]);
-  useEffect(() => () => queries.clear(), [queries]);
+  const queries = useQueryClient();
+  const [held, setHeld] = useState(owner);
+  if (held !== owner) {
+    setHeld(owner);
+    queries.clear();
+  }
   const pageApi = useMemo(() => withStaleMarks(api, queries), [api, queries]);
 
   useEffect(() => {
@@ -408,223 +418,221 @@ export function ClientApp({
 
   return (
     <Providers colour={config.colour} language={language} test={test} {...look}>
-      <QueryClientProvider client={queries}>
-        <CompanyHead
-          manifest={manifest}
-          company={
-            brand.tabIcon
-              ? {
-                  tabIcon: brand.tabIcon,
-                  appIcon: brand.appIcon!,
-                  colour: config.colour,
-                  whiteHeader: config.whiteHeader,
-                }
-              : undefined
-          }
-        />
-        <title>{config.name}</title>
-        {landing ? (
-          <QrLanding
-            brand={brand}
-            status={qrStatus === 'refused' ? 'refused' : 'busy'}
-            languages={config.languages}
-            onLanguage={chooseLanguage}
-            onPassword={() => {
-              setQrStatus('done');
-              void navigate('/', { replace: true });
-            }}
-          />
-        ) : user ? (
-          <Shell
-            brand={brand}
-            look={config}
-            user={user.name}
-            pages={pages}
-            passwordPath="/password"
-            passkeyPath="/passkeys"
-            shown={device.menuShown()}
-            onShown={device.setMenuShown}
-            languages={config.languages}
-            onLanguage={chooseLanguage}
-            onSignOut={() => void signOut()}
-          >
-            {first ? (
-              <Routes>
-                {ownPassword(user)}
-                <Route
-                  path="/my-deliveries"
-                  element={guarded(user, 'my-deliveries', <MyDeliveriesPage {...pageFor(user)} />)}
-                />
-                <Route
-                  path="/my-deliveries/:day/:id"
-                  element={guarded(user, 'my-deliveries', <MyDeliveryPage {...pageFor(user)} />)}
-                />
-                <Route
-                  path="/orders"
-                  element={guarded(user, 'orders', <OrdersPage {...pageFor(user)} />)}
-                />
-                <Route
-                  path="/orders/new"
-                  element={
-                    can(user, 'orders.canEdit') ? (
-                      <NewOrderPage {...pageFor(user)} />
-                    ) : (
-                      <Notice kind="forbidden" />
-                    )
-                  }
-                />
-                <Route
-                  path="/orders/:day/:id"
-                  element={guarded(user, 'orders', <OrderPage {...pageFor(user)} />)}
-                />
-                <Route
-                  path="/deliveries"
-                  element={guarded(user, 'deliveries', <DeliveriesPage {...pageFor(user)} />)}
-                />
-                <Route
-                  path="/deliveries/:day/drivers/:driverId"
-                  element={guarded(user, 'deliveries', <DriverDayPage {...pageFor(user)} />)}
-                />
-                <Route
-                  path="/deliveries/:day/:id"
-                  element={guarded(user, 'deliveries', <DeliveryPage {...pageFor(user)} />)}
-                />
-                <Route
-                  path="/settings/:group?"
-                  element={guarded(
-                    user,
-                    'settings',
-                    <SettingsPage
-                      api={api}
-                      doc={doc}
-                      onDoc={setDoc}
-                      onSignedOut={signedOut}
-                      onForbidden={() => void readAgain()}
-                    />,
-                  )}
-                />
-                <Route
-                  path="/staff"
-                  element={guarded(user, 'staff', <StaffListPage {...pageFor(user)} />)}
-                />
-                <Route
-                  path="/staff/new"
-                  element={
-                    can(user, 'staff.canCreate') ? (
-                      <AddPersonPage {...pageFor(user)} />
-                    ) : (
-                      <Notice kind="forbidden" />
-                    )
-                  }
-                />
-                <Route
-                  path="/staff/import"
-                  element={
-                    // Only the root imports staff (case-table row 4): no permission allows it.
-                    user.root ? <ImportPage {...pageFor(user)} /> : <Notice kind="forbidden" />
-                  }
-                />
-                <Route
-                  path="/staff/:id"
-                  element={guarded(user, 'staff', <PersonPage {...pageFor(user)} />)}
-                />
-                <Route
-                  path="/staff-setup"
-                  element={guarded(user, 'staff-setup', <StaffSetupPage {...pageFor(user)} />)}
-                />
-                {KINDS.map((kind) => (
-                  <Route
-                    key={kind}
-                    path={`/${kind}`}
-                    element={guarded(user, kind, <ListPage kind={kind} {...pageFor(user)} />)}
-                  />
-                ))}
-                {KINDS.map((kind) => (
-                  <Route
-                    key={kind}
-                    path={`/${kind}/new`}
-                    element={
-                      // Whoever may edit orders adds, as they correct these records (case-table row 11),
-                      // and only through a page their menu lists: the list's own question comes first.
-                      mayOpen(user, kind) && can(user, 'orders.canEdit') ? (
-                        <AddRecordPage kind={kind} {...pageFor(user)} />
-                      ) : (
-                        <Notice kind="forbidden" />
-                      )
-                    }
-                  />
-                ))}
-                {KINDS.map((kind) => (
-                  <Route
-                    key={kind}
-                    path={`/${kind}/:id`}
-                    element={guarded(user, kind, <RecordPage kind={kind} {...pageFor(user)} />)}
-                  />
-                ))}
-                {KINDS.map((kind) => (
-                  <Route
-                    key={kind}
-                    path={`/${kind}/import`}
-                    element={
-                      // Only the root imports (case-table row 22): no permission allows it.
-                      user.root ? (
-                        <ListImportPage kind={kind} {...pageFor(user)} />
-                      ) : (
-                        <Notice kind="forbidden" />
-                      )
-                    }
-                  />
-                ))}
-                <Route path="*" element={<Navigate to={first.path} replace />} />
-              </Routes>
-            ) : (
-              <Routes>
-                {ownPassword(user)}
-                <Route path="*" element={<Notice kind="nothing" />} />
-              </Routes>
-            )}
-          </Shell>
-        ) : (
-          <Routes>
-            <Route
-              path="/login/qr"
-              element={
-                <Suspense fallback={null}>
-                  <QrScanPage
-                    brand={brand}
-                    api={api}
-                    onSession={(session) => enterByQr(session, scanRemember)}
-                    languages={config.languages}
-                    onLanguage={chooseLanguage}
-                  />
-                </Suspense>
+      <CompanyHead
+        manifest={manifest}
+        company={
+          brand.tabIcon
+            ? {
+                tabIcon: brand.tabIcon,
+                appIcon: brand.appIcon!,
+                colour: config.colour,
+                whiteHeader: config.whiteHeader,
               }
-            />
-            <Route
-              path="*"
-              element={
-                <SignIn
+            : undefined
+        }
+      />
+      <title>{config.name}</title>
+      {landing ? (
+        <QrLanding
+          brand={brand}
+          status={qrStatus === 'refused' ? 'refused' : 'busy'}
+          languages={config.languages}
+          onLanguage={chooseLanguage}
+          onPassword={() => {
+            setQrStatus('done');
+            void navigate('/', { replace: true });
+          }}
+        />
+      ) : user ? (
+        <Shell
+          brand={brand}
+          look={config}
+          user={user.name}
+          pages={pages}
+          passwordPath="/password"
+          passkeyPath="/passkeys"
+          shown={device.menuShown()}
+          onShown={device.setMenuShown}
+          languages={config.languages}
+          onLanguage={chooseLanguage}
+          onSignOut={() => void signOut()}
+        >
+          {first ? (
+            <Routes>
+              {ownPassword(user)}
+              <Route
+                path="/my-deliveries"
+                element={guarded(user, 'my-deliveries', <MyDeliveriesPage {...pageFor(user)} />)}
+              />
+              <Route
+                path="/my-deliveries/:day/:id"
+                element={guarded(user, 'my-deliveries', <MyDeliveryPage {...pageFor(user)} />)}
+              />
+              <Route
+                path="/orders"
+                element={guarded(user, 'orders', <OrdersPage {...pageFor(user)} />)}
+              />
+              <Route
+                path="/orders/new"
+                element={
+                  can(user, 'orders.canEdit') ? (
+                    <NewOrderPage {...pageFor(user)} />
+                  ) : (
+                    <Notice kind="forbidden" />
+                  )
+                }
+              />
+              <Route
+                path="/orders/:day/:id"
+                element={guarded(user, 'orders', <OrderPage {...pageFor(user)} />)}
+              />
+              <Route
+                path="/deliveries"
+                element={guarded(user, 'deliveries', <DeliveriesPage {...pageFor(user)} />)}
+              />
+              <Route
+                path="/deliveries/:day/drivers/:driverId"
+                element={guarded(user, 'deliveries', <DriverDayPage {...pageFor(user)} />)}
+              />
+              <Route
+                path="/deliveries/:day/:id"
+                element={guarded(user, 'deliveries', <DeliveryPage {...pageFor(user)} />)}
+              />
+              <Route
+                path="/settings/:group?"
+                element={guarded(
+                  user,
+                  'settings',
+                  <SettingsPage
+                    api={api}
+                    doc={doc}
+                    onDoc={setDoc}
+                    onSignedOut={signedOut}
+                    onForbidden={() => void readAgain()}
+                  />,
+                )}
+              />
+              <Route
+                path="/staff"
+                element={guarded(user, 'staff', <StaffListPage {...pageFor(user)} />)}
+              />
+              <Route
+                path="/staff/new"
+                element={
+                  can(user, 'staff.canCreate') ? (
+                    <AddPersonPage {...pageFor(user)} />
+                  ) : (
+                    <Notice kind="forbidden" />
+                  )
+                }
+              />
+              <Route
+                path="/staff/import"
+                element={
+                  // Only the root imports staff (case-table row 4): no permission allows it.
+                  user.root ? <ImportPage {...pageFor(user)} /> : <Notice kind="forbidden" />
+                }
+              />
+              <Route
+                path="/staff/:id"
+                element={guarded(user, 'staff', <PersonPage {...pageFor(user)} />)}
+              />
+              <Route
+                path="/staff-setup"
+                element={guarded(user, 'staff-setup', <StaffSetupPage {...pageFor(user)} />)}
+              />
+              {KINDS.map((kind) => (
+                <Route
+                  key={kind}
+                  path={`/${kind}`}
+                  element={guarded(user, kind, <ListPage kind={kind} {...pageFor(user)} />)}
+                />
+              ))}
+              {KINDS.map((kind) => (
+                <Route
+                  key={kind}
+                  path={`/${kind}/new`}
+                  element={
+                    // Whoever may edit orders adds, as they correct these records (case-table row 11),
+                    // and only through a page their menu lists: the list's own question comes first.
+                    mayOpen(user, kind) && can(user, 'orders.canEdit') ? (
+                      <AddRecordPage kind={kind} {...pageFor(user)} />
+                    ) : (
+                      <Notice kind="forbidden" />
+                    )
+                  }
+                />
+              ))}
+              {KINDS.map((kind) => (
+                <Route
+                  key={kind}
+                  path={`/${kind}/:id`}
+                  element={guarded(user, kind, <RecordPage kind={kind} {...pageFor(user)} />)}
+                />
+              ))}
+              {KINDS.map((kind) => (
+                <Route
+                  key={kind}
+                  path={`/${kind}/import`}
+                  element={
+                    // Only the root imports (case-table row 22): no permission allows it.
+                    user.root ? (
+                      <ListImportPage kind={kind} {...pageFor(user)} />
+                    ) : (
+                      <Notice kind="forbidden" />
+                    )
+                  }
+                />
+              ))}
+              <Route path="*" element={<Navigate to={first.path} replace />} />
+            </Routes>
+          ) : (
+            <Routes>
+              {ownPassword(user)}
+              <Route path="*" element={<Notice kind="nothing" />} />
+            </Routes>
+          )}
+        </Shell>
+      ) : (
+        <Routes>
+          <Route
+            path="/login/qr"
+            element={
+              <Suspense fallback={null}>
+                <QrScanPage
                   brand={brand}
-                  status={signIn}
-                  waitSeconds={waitSeconds}
+                  api={api}
+                  onSession={(session) => enterByQr(session, scanRemember)}
                   languages={config.languages}
                   onLanguage={chooseLanguage}
-                  onSubmit={(n, p, r) => void submit(n, p, r)}
-                  onPasskey={asked ? (remember) => void pressPasskey(asked, remember) : undefined}
-                  onQr={
-                    qrOn
-                      ? (remember) => {
-                          setScanRemember(remember);
-                          void navigate('/login/qr');
-                        }
-                      : undefined
-                  }
                 />
-              }
-            />
-          </Routes>
-        )}
-      </QueryClientProvider>
+              </Suspense>
+            }
+          />
+          <Route
+            path="*"
+            element={
+              <SignIn
+                brand={brand}
+                status={signIn}
+                waitSeconds={waitSeconds}
+                languages={config.languages}
+                onLanguage={chooseLanguage}
+                onSubmit={(n, p, r) => void submit(n, p, r)}
+                onPasskey={asked ? (remember) => void pressPasskey(asked, remember) : undefined}
+                onQr={
+                  qrOn
+                    ? (remember) => {
+                        setScanRemember(remember);
+                        void navigate('/login/qr');
+                      }
+                    : undefined
+                }
+              />
+            }
+          />
+        </Routes>
+      )}
     </Providers>
   );
 }

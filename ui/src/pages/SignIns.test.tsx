@@ -225,7 +225,7 @@ describe('the walk spec’s passkey scenes, replayed on the real router', () => 
     expect(
       await screen.findByRole('heading', { level: 2, name: words.ownPasskey.title }),
     ).toBeTruthy();
-    expect(screen.getByText(words.ownPasskey.text)).toBeTruthy();
+    expect(await screen.findByText(words.ownPasskey.text)).toBeTruthy();
 
     await userEvent.click(screen.getByRole('button', { name: words.ownPasskey.submit }));
     expect((await screen.findByRole('status')).textContent).toContain(words.ownPasskey.added);
@@ -259,7 +259,7 @@ describe('the walk spec’s own-passkey and person-passkey scenes, replayed on t
     expect(
       await screen.findByRole('heading', { level: 2, name: words.ownPasskeys.title }),
     ).toBeTruthy();
-    expect(screen.getByRole('cell', { name: 'iPhone · Safari' })).toBeTruthy();
+    expect(await screen.findByRole('cell', { name: 'iPhone · Safari' })).toBeTruthy();
     expect(screen.getByRole('cell', { name: 'Windows · Chrome' })).toBeTruthy();
 
     await userEvent.click(screen.getByRole('button', { name: PC }));
