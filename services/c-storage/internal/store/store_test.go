@@ -15,7 +15,7 @@ import (
 
 func open(t *testing.T) *Store {
 	t.Helper()
-	db, err := sqlitedb.Open(filepath.Join(t.TempDir(), "c-storage.db"), Schema, Version)
+	db, err := sqlitedb.Open(filepath.Join(t.TempDir(), "c-storage.db"), Schema, Version, Steps)
 	if err != nil {
 		t.Fatalf("open: %v", err)
 	}
@@ -199,7 +199,7 @@ func TestAListThatFailsIsAnError(t *testing.T) {
 }
 
 func TestTheFreeBytesOfAClosedStoreAreAnError(t *testing.T) {
-	db, err := sqlitedb.Open(filepath.Join(t.TempDir(), "c-storage.db"), Schema, Version)
+	db, err := sqlitedb.Open(filepath.Join(t.TempDir(), "c-storage.db"), Schema, Version, Steps)
 	if err != nil {
 		t.Fatalf("open: %v", err)
 	}
@@ -210,5 +210,144 @@ func TestTheFreeBytesOfAClosedStoreAreAnError(t *testing.T) {
 	db.Close()
 	if _, err := s.FreeBytes(context.Background()); err == nil {
 		t.Fatal("free bytes of a closed store succeeded")
+	}
+}
+
+// A write renews its list's tag, with a fresh random one each time, and a read does not; a list
+// no write has touched has none.
+func TestAWriteRenewsItsListsTagAndAReadDoesNot(t *testing.T) {
+	s := open(t)
+	ctx := context.Background()
+	tag := func(prefix string) string {
+		t.Helper()
+		got, err := s.ListTag(ctx, "svc", prefix)
+		if err != nil {
+			t.Fatalf("list tag: %v", err)
+		}
+		return got
+	}
+	if got := tag("t.1.employee."); got != "" {
+		t.Fatalf("a list never written = %q, want an empty tag", got)
+	}
+	if err := s.Put(ctx, "svc", "t.1.employee.a", json.RawMessage(`{}`), nil); err != nil {
+		t.Fatalf("put: %v", err)
+	}
+	first := tag("t.1.employee.")
+	if len(first) < 20 {
+		t.Fatalf("the tag = %q, want fresh random text", first)
+	}
+	_, _ = s.Get(ctx, "svc", "t.1.employee.a")
+	_, _, _ = s.List(ctx, "svc", "t.1.employee.", "")
+	if got := tag("t.1.employee."); got != first {
+		t.Errorf("a read moved the tag: %q then %q", first, got)
+	}
+	// The same data again is still a write: the tag moves.
+	if err := s.Put(ctx, "svc", "t.1.employee.a", json.RawMessage(`{}`), nil); err != nil {
+		t.Fatalf("put: %v", err)
+	}
+	second := tag("t.1.employee.")
+	if second == first {
+		t.Errorf("a write left the tag at %q", first)
+	}
+	if err := s.Remove(ctx, "svc", "t.1.employee.a", nil); err != nil {
+		t.Fatalf("remove: %v", err)
+	}
+	if got := tag("t.1.employee."); got == second || got == "" {
+		t.Errorf("a removal left the tag %q, was %q", got, second)
+	}
+}
+
+// A write refused for a moved tag, a removal of nothing, a write under another list, a write to a
+// service of another code and a key with no dot leave the list's tag where it was.
+func TestOnlyAChangeUnderTheListMovesItsTag(t *testing.T) {
+	s := open(t)
+	ctx := context.Background()
+	if err := s.Put(ctx, "svc", "t.1.employee.a", json.RawMessage(`{}`), nil); err != nil {
+		t.Fatalf("put: %v", err)
+	}
+	was, _ := s.ListTag(ctx, "svc", "t.1.employee.")
+	if err := s.Put(ctx, "svc", "t.1.employee.a", json.RawMessage(`{"n":1}`), &Precondition{Tag: Tag([]byte(`{"n":2}`))}); !errors.Is(err, ErrMoved) {
+		t.Fatalf("a stale write = %v, want ErrMoved", err)
+	}
+	if err := s.Remove(ctx, "svc", "t.1.employee.nobody", nil); err != nil {
+		t.Fatalf("remove of nothing: %v", err)
+	}
+	for _, other := range []struct{ code, key string }{
+		{"svc", "t.1.employee-photo.a"}, {"svc", "t.1.user.a"}, {"other", "t.1.employee.a"}, {"svc", "nodot"},
+	} {
+		if err := s.Put(ctx, other.code, other.key, json.RawMessage(`{}`), nil); err != nil {
+			t.Fatalf("put %v: %v", other, err)
+		}
+	}
+	if got, _ := s.ListTag(ctx, "svc", "t.1.employee."); got != was {
+		t.Errorf("the tag moved from %q to %q without a change under its list", was, got)
+	}
+	var rows int
+	if err := s.db.QueryRow(`SELECT count(*) FROM list_tags`).Scan(&rows); err != nil || rows != 4 {
+		t.Errorf("%d list tags, %v; want 4: the key with no dot belongs to no list", rows, err)
+	}
+}
+
+// A write whose tag cannot be stored is not committed, and a tag that cannot be read is an error.
+func TestAListTagThatCannotBeStoredOrReadIsAnError(t *testing.T) {
+	s := open(t)
+	ctx := context.Background()
+	if _, err := s.db.Exec(`DROP TABLE list_tags`); err != nil {
+		t.Fatalf("drop: %v", err)
+	}
+	if err := s.Put(ctx, "svc", "t.a", json.RawMessage(`{}`), nil); err == nil {
+		t.Error("a write that could not renew its tag succeeded")
+	}
+	if _, err := s.Get(ctx, "svc", "t.a"); !errors.Is(err, ErrNotFound) {
+		t.Errorf("after it the record reads %v, want ErrNotFound", err)
+	}
+	if _, err := s.ListTag(ctx, "svc", "t."); err == nil {
+		t.Error("a tag read without its table succeeded")
+	}
+}
+
+// A version-1 file carried up by Steps holds the table a new file holds, and its records.
+func TestAVersionOneFileOpensAtTwoWithItsRecords(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "c-storage.db")
+	oldSchema, _, _ := strings.Cut(Schema, "-- One row a list")
+	old, err := sqlitedb.Open(path, oldSchema, 1, nil)
+	if err != nil {
+		t.Fatalf("open v1: %v", err)
+	}
+	if _, err := old.Exec(`INSERT INTO records (service_code, key, data) VALUES ('svc', 'k', '{}')`); err != nil {
+		t.Fatalf("seed: %v", err)
+	}
+	old.Close()
+
+	db, err := sqlitedb.Open(path, Schema, Version, Steps)
+	if err != nil {
+		t.Fatalf("carry up: %v", err)
+	}
+	defer db.Close()
+	s := New(db)
+	if _, err := s.Get(context.Background(), "svc", "k"); err != nil {
+		t.Errorf("the record after the step: %v", err)
+	}
+	fresh := open(t)
+	shape := `SELECT group_concat(name || ' ' || type || ' ' || pk, ',') FROM pragma_table_info('list_tags')`
+	var carried, made string
+	if err := db.QueryRow(shape).Scan(&carried); err != nil {
+		t.Fatalf("read: %v", err)
+	}
+	if err := fresh.db.QueryRow(shape).Scan(&made); err != nil || carried != made || carried == "" {
+		t.Errorf("list_tags from the step = %q, from the schema = %q (%v)", carried, made, err)
+	}
+	if err := s.Put(context.Background(), "svc", "a.b", json.RawMessage(`{}`), nil); err != nil {
+		t.Errorf("a write after the step: %v", err)
+	}
+
+	// A file at 3 is refused by this binary.
+	if _, err := db.Exec(`PRAGMA user_version = 3`); err != nil {
+		t.Fatalf("stamp: %v", err)
+	}
+	db.Close()
+	if again, err := sqlitedb.Open(path, Schema, Version, Steps); err == nil {
+		again.Close()
+		t.Error("a file at version 3 opened")
 	}
 }

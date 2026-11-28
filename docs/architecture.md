@@ -23,7 +23,7 @@ flowchart LR
   subgraph vpc["one VPC · no route out to the internet"]
     bff["the BFF<br/>[Lambda, arm64] bff/ with shared/ · every rule in the system"]
     subgraph box["the services · the environment's box, every tenant in it<br/>[EC2 t4g.nano]"]
-      cs["c-storage<br/>[Go service, systemd] seven routes, no rules"]
+      cs["c-storage<br/>[Go service, systemd] eight routes, no rules"]
       db[("the records<br/>[one SQLite file] copied to its own bucket within a second · whether it runs on ridge is in products.md; ridge holds only invented companies")]
     end
     more["more boxes, each holding the tenants the operator puts on it<br/>[EC2] the pooled shape · the back end reaches them · whether one runs on ridge is in products.md"]
@@ -129,7 +129,7 @@ before (`shared/CLAUDE.md`'s rule SH1), and nothing in it needs a runtime beyond
 `node:` import, no clock, no randomness — so one declaration serves a browser, a Lambda and a script
 alike.
 
-**The store is `services/c-storage/`.** One Go binary, one SQLite file, one listener, seven routes, and a
+**The store is `services/c-storage/`.** One Go binary, one SQLite file, one listener, eight routes, and a
 record whose meaning is the BFF's and not its own. A list is a prefix read in pages. Each page ends at 1,000 records or about 4 MiB, and the next starts after its last key.
 The back end reads every page, so a list is never short. Orders and deliveries are still filed by day, which
 keeps a day's list to a page. Its promises are a store's: a save over a record

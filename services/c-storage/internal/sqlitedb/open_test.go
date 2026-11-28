@@ -17,7 +17,7 @@ const (
 // stamped, and opens again as itself.
 func TestOpenCreatesAStampedFileAndReopensIt(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "data", "a.db")
-	db, err := Open(path, schema, version)
+	db, err := Open(path, schema, version, nil)
 	if err != nil {
 		t.Fatalf("Open: %v", err)
 	}
@@ -32,7 +32,7 @@ func TestOpenCreatesAStampedFileAndReopensIt(t *testing.T) {
 	db.Close()
 
 	// A schema that would fail if run again proves the second open skipped it.
-	again, err := Open(path, "this is not SQL", version)
+	again, err := Open(path, "this is not SQL", version, nil)
 	if err != nil {
 		t.Fatalf("reopen: %v", err)
 	}
@@ -43,7 +43,7 @@ func TestOpenCreatesAStampedFileAndReopensIt(t *testing.T) {
 // lock already, so a second one waits at its BEGIN instead of reading the same
 // row and committing over the first.
 func TestEveryTransactionTakesTheWriteLockAtBegin(t *testing.T) {
-	db, err := Open(filepath.Join(t.TempDir(), "a.db"), schema, version)
+	db, err := Open(filepath.Join(t.TempDir(), "a.db"), schema, version, nil)
 	if err != nil {
 		t.Fatalf("Open: %v", err)
 	}
@@ -92,7 +92,7 @@ func TestOpenRefusesWhatItCannotUse(t *testing.T) {
 		"another binary's version":     {future, schema, "user_version 2"},
 		"a schema that does not apply": {filepath.Join(dir, "new.db"), "this is not SQL", "apply"},
 	} {
-		db, err := Open(tc.path, tc.schema, version)
+		db, err := Open(tc.path, tc.schema, version, nil)
 		if err == nil {
 			db.Close()
 			t.Errorf("%s: Open succeeded", name)
@@ -107,7 +107,7 @@ func TestOpenRefusesWhatItCannotUse(t *testing.T) {
 // seed makes a file as another binary would have left it.
 func seed(t *testing.T, path, sql string) string {
 	t.Helper()
-	db, err := Open(path, schema, version)
+	db, err := Open(path, schema, version, nil)
 	if err != nil {
 		t.Fatalf("seed %s: %v", path, err)
 	}
@@ -121,7 +121,7 @@ func seed(t *testing.T, path, sql string) string {
 // busy_timeout is what makes a second writer wait its turn instead of failing:
 // every connection the pool opens carries it, not only the first.
 func TestEveryConnectionWaitsForTheWriteLock(t *testing.T) {
-	db, err := Open(filepath.Join(t.TempDir(), "a.db"), schema, version)
+	db, err := Open(filepath.Join(t.TempDir(), "a.db"), schema, version, nil)
 	if err != nil {
 		t.Fatalf("Open: %v", err)
 	}
@@ -141,5 +141,40 @@ func TestEveryConnectionWaitsForTheWriteLock(t *testing.T) {
 		if err := conn.QueryRowContext(t.Context(), `PRAGMA busy_timeout`).Scan(&ms); err != nil || ms != 5000 {
 			t.Errorf("busy_timeout = %d, %v; want 5000", ms, err)
 		}
+	}
+}
+
+// A file at an older version is carried up by each step from its version, with its rows, and
+// stamped; a step that fails leaves the file at its old version.
+func TestOpenCarriesAnOlderFileUpByItsSteps(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "a.db")
+	old, err := Open(path, schema, 1, nil)
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	if _, err := old.Exec(`INSERT INTO t (id) VALUES ('kept')`); err != nil {
+		t.Fatalf("insert: %v", err)
+	}
+	old.Close()
+
+	steps := map[int]string{1: `ALTER TABLE t ADD COLUMN a TEXT;`, 2: `ALTER TABLE t ADD COLUMN b TEXT;`}
+	broken := map[int]string{1: `ALTER TABLE t ADD COLUMN a TEXT;`, 2: `this is not SQL;`}
+	if db, err := Open(path, schema, 3, broken); err == nil || !strings.Contains(err.Error(), "carry it from user_version 1") {
+		db.Close()
+		t.Fatalf("a failing step: err = %v", err)
+	}
+
+	db, err := Open(path, schema, 3, steps)
+	if err != nil {
+		t.Fatalf("carry up: %v", err)
+	}
+	defer db.Close()
+	var id string
+	var stamped, columns int
+	if err := db.QueryRow(`SELECT (SELECT id FROM t), user_version, (SELECT count(*) FROM pragma_table_info('t')) FROM pragma_user_version`).Scan(&id, &stamped, &columns); err != nil {
+		t.Fatalf("read: %v", err)
+	}
+	if id != "kept" || stamped != 3 || columns != 3 {
+		t.Fatalf("row %q, user_version %d, %d columns; want kept, 3, 3", id, stamped, columns)
 	}
 }

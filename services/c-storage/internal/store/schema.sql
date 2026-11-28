@@ -13,3 +13,13 @@ CREATE TABLE records (
   data         TEXT NOT NULL,
   PRIMARY KEY (service_code, key)
 ) STRICT;
+
+-- One row a list: the tag a write to any record under the prefix renews. A removal leaves no row of
+-- its own to carry a mark, so the list carries it. Steps (store.go) makes the same table from
+-- version 1.
+CREATE TABLE list_tags (
+  service_code TEXT NOT NULL,
+  prefix       TEXT NOT NULL,
+  tag          TEXT NOT NULL,
+  PRIMARY KEY (service_code, prefix)
+) STRICT;

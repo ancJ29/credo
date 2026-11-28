@@ -39,6 +39,7 @@ func Build(internalKey, superAdminKey string, st *store.Store) *Server {
 
 	s.handle("GET /api/records/{serviceCode}/{key}", s.withAccessKey(s.getRecord))
 	s.handle("GET /api/records/{serviceCode}", s.withAccessKey(s.listRecords))
+	s.handle("GET /api/list-tags/{serviceCode}", s.withAccessKey(s.getListTag))
 	s.handle("POST /api/records/{serviceCode}", s.withAccessKey(s.pushRecord))
 	s.handle("DELETE /api/records/{serviceCode}/{key}", s.withAccessKey(s.removeRecord))
 

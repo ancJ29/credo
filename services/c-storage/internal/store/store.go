@@ -3,6 +3,7 @@ package store
 
 import (
 	"context"
+	"crypto/rand"
 	"crypto/sha256"
 	"crypto/subtle"
 	"database/sql"
@@ -11,6 +12,7 @@ import (
 	"encoding/json"
 	"errors"
 	"path/filepath"
+	"strings"
 	"sync/atomic"
 	"syscall"
 	"time"
@@ -24,7 +26,18 @@ import (
 var Schema string
 
 // Version is the user_version a file holds once Schema is applied.
-const Version = 1
+const Version = 2
+
+// Steps carries a file one version up: Steps[n] is the SQL that takes a file at version n to n+1,
+// applied by sqlitedb.Open in the order of the versions, in one transaction with the stamp.
+var Steps = map[int]string{
+	1: `CREATE TABLE list_tags (
+  service_code TEXT NOT NULL,
+  prefix       TEXT NOT NULL,
+  tag          TEXT NOT NULL,
+  PRIMARY KEY (service_code, prefix)
+) STRICT;`,
+}
 
 var (
 	ErrExists    = errors.New("the service code is already registered")
@@ -129,14 +142,55 @@ func (s *Store) write(ctx context.Context, code, key string, p *Precondition, qu
 	if p != nil && (p.Absent != absent || (!absent && Tag(data) != p.Tag)) {
 		return ErrMoved
 	}
-	if _, err := tx.ExecContext(ctx, query, args...); err != nil {
+	res, err := tx.ExecContext(ctx, query, args...)
+	if err != nil {
 		return err
+	}
+	// The driver's RowsAffected never fails. A removal of nothing moves no list.
+	if n, _ := res.RowsAffected(); n > 0 {
+		if err := renewTag(ctx, tx, code, key); err != nil {
+			return err
+		}
 	}
 	err = tx.Commit()
 	if err == nil {
 		s.wrote()
 	}
 	return err
+}
+
+// listOf is the list a key belongs to: the key up to and with its last dot, or false for a key
+// with no dot, which belongs to no list.
+func listOf(key string) (string, bool) {
+	i := strings.LastIndexByte(key, '.')
+	if i < 0 {
+		return "", false
+	}
+	return key[:i+1], true
+}
+
+// renewTag gives key's list a fresh random tag in the transaction that changed a record under it.
+// The tag is random, never a count, so a file copied to another box or restored from its copy
+// cannot repeat a tag a caller holds.
+func renewTag(ctx context.Context, tx *sql.Tx, code, key string) error {
+	prefix, ok := listOf(key)
+	if !ok {
+		return nil
+	}
+	_, err := tx.ExecContext(ctx, `INSERT INTO list_tags (service_code, prefix, tag) VALUES (?, ?, ?)
+		ON CONFLICT (service_code, prefix) DO UPDATE SET tag = excluded.tag`, code, prefix, rand.Text())
+	return err
+}
+
+// ListTag is the tag of the list under prefix, which a write to any record whose key is that
+// prefix and one more segment renews, and "" for a list no write has touched since the table began.
+func (s *Store) ListTag(ctx context.Context, code, prefix string) (string, error) {
+	var tag string
+	err := s.db.QueryRowContext(ctx, `SELECT tag FROM list_tags WHERE service_code = ? AND prefix = ?`, code, prefix).Scan(&tag)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", nil
+	}
+	return tag, err
 }
 
 // Admits reports whether accessKey is code's key; an unknown code admits

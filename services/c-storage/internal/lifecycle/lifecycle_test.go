@@ -147,7 +147,7 @@ func answered(t *testing.T, addr string, ran <-chan error) {
 func started(t *testing.T, grace time.Duration) (dbPath string, ln net.Listener, stop context.CancelFunc, done <-chan error) {
 	t.Helper()
 	dbPath = filepath.Join(t.TempDir(), "c-storage.db")
-	db, err := sqlitedb.Open(dbPath, store.Schema, store.Version)
+	db, err := sqlitedb.Open(dbPath, store.Schema, store.Version, store.Steps)
 	if err != nil {
 		t.Fatalf("open: %v", err)
 	}
@@ -231,7 +231,7 @@ func TestAWriteInFlightAtShutdownCommits(t *testing.T) {
 		t.Fatalf("serve = %v, want a clean stop", err)
 	}
 	// The file is read back after the stop, as the next start would find it.
-	db, err := sqlitedb.Open(dbPath, store.Schema, store.Version)
+	db, err := sqlitedb.Open(dbPath, store.Schema, store.Version, store.Steps)
 	if err != nil {
 		t.Fatalf("reopen: %v", err)
 	}
