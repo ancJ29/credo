@@ -45,13 +45,14 @@ group of tenants, and the local stack runs two:
 [how a call finds its tenant's box](#how-a-call-finds-its-tenants-box)), at the path the box's systemd unit names
 (`ops/c-storage.service`'s `DB_PATH`), served by a unit that restarts the process whenever it stops
 (`ops/c-storage.service`'s `Restart=always`), opened in WAL with
-`_txlock=immediate` ([`services/c-storage/internal/sqlitedb/open.go#L33`](../services/c-storage/internal/sqlitedb/open.go#L33)).
-The whole schema is two `STRICT` tables — `services(code, hashed_access_key)` and
-`records(service_code, key, data)` — in
+`_txlock=immediate` ([`services/c-storage/internal/sqlitedb/open.go#L35`](../services/c-storage/internal/sqlitedb/open.go#L35)).
+The whole schema is three `STRICT` tables — `services(code, hashed_access_key)`,
+`records(service_code, key, data)` and `list_tags(service_code, prefix, tag)` — in
 [`services/c-storage/internal/store/schema.sql#L4`](../services/c-storage/internal/store/schema.sql#L4). There are no
-timestamps, no indexes beyond the primary keys and no migration chain: the schema is applied only
-to a file with no tables, stamped `user_version = 1`, and a file at any other version stops the
-process at start-up ([`open.go#L56`](../services/c-storage/internal/sqlitedb/open.go#L56)).
+timestamps, no indexes beyond the primary keys: the schema is applied to a file with no tables, stamped
+`user_version = 2`, and a file at version 1 is carried up by the one step in `store.Steps` (adding
+`list_tags`); a file at a newer version stops the process at start-up
+([`open.go#L66`](../services/c-storage/internal/sqlitedb/open.go#L66)).
 
 **What a tenant is — and where it is not.** A client is a tenant, its records sit under its minted
 id, the key layout has one home, and **c-storage has no concept of a tenant at all**, so separation

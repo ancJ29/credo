@@ -219,21 +219,23 @@ read a record as absent, exactly one lands (`TestOfWritesNamingNoRecordOneLands`
 ## The schema version is checked at open
 
 [`schema.sql`](../../internal/store/schema.sql) is the database's whole shape. Opening
-applies it, in one transaction, only to a file with no table, and stamps `user_version` 1. A file
-at 1 opens; any other version, or a file at 0 that already holds a table, stops the process at
-start-up (`TestOpenRefusesWhatItCannotUse`), so a file this binary did not make fails before
+applies it, in one transaction, to a file with no table, and stamps `user_version` 2. A file at 2
+opens; a file at 1 is carried up first by `store.Steps`, which holds the one step so far (the
+`list_tags` table) and is run in one transaction with the stamp; a newer version, or a file at 0
+that already holds a table, stops the process at start-up (`TestOpenRefusesWhatItCannotUse`), so a file this binary did not make fails before
 anything answers, never on a caller's request.
 
-- *Rejected:* a chain of numbered migrations from an empty file. It earns its keep only once a
-  database holds data in an earlier shape; until then it is code nobody has run, on the path to
-  every new file. Starting from the end state keeps the first start the same as every later one.
+- *Rejected:* a chain of numbered migrations from an empty file. A new file is made from the end
+  state, so its first start is the same as every later one; a step runs only on a file that
+  already holds data in an earlier shape (`TestAVersionOneFileOpensAtTwoWithItsRecords` holds that
+  the step and the schema make the same table).
 - *Hazard no gate catches:* editing `schema.sql` changes no existing database. The file is read
   only for a new one, so an edit with the version left at 1 passes every test, each on a fresh
   file, and does nothing to a database that already holds data. A schema change then needs the
-  version raised beside it (`Version` in `internal/store`) and a step that carries a version-1
-  file to it, written with that change. *Trigger:* the first schema change once a box holds a
-  client's data. Until then every database is new: the local stack starts each run on a fresh one
-  ([the app frame](../../../../docs/plans/2026-10-27-app-frame.md#the-frame)), and no box exists yet.
+  version raised beside it (`Version` in `internal/store`) and a step in `Steps` that carries the
+  file from the old version to it, written with that change, as `list_tags` did for version 2.
+  *Hazard:* a binary from before a step refuses the file once it is stamped higher, so rolling a
+  box back needs the step undone first.
 
 ## The listener binds one address
 
