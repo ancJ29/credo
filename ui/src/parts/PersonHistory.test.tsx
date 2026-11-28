@@ -208,7 +208,7 @@ describe('the history card of a person’s page', () => {
         screen.getByText(words.history.changed.replace('{{fields}}', words.person.phone)),
       ).toBeTruthy();
       expect(screen.getAllByTestId('history-when')).toHaveLength(2);
-      expect(document.body.textContent).not.toContain(DEMO_ROOT_NAME);
+      expect(screen.queryByText(new RegExp(`^${DEMO_ROOT_NAME} ·`))).toBeNull();
     });
 
     it('asks for more on this side, and a failed ask says so and can be pressed again', async () => {

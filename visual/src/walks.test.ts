@@ -270,12 +270,25 @@ describe('the walks', () => {
     const screens = piece2Walks().flatMap((walk) => walk.screens);
 
     expect([...openings.keys()]).toEqual(screens.map((screen) => screen.id));
+    // a screen the spec takes in the tab of the screen before it, since the fake forgets what a new
+    // opening did: it opens nothing, and its scene is that screen's own, as the same person
+    const continues = new Map([['office-11-history-by', 'office-2-add']]);
     for (const screen of screens) {
       const steps = openings.get(screen.id)!;
       const { as, cue } = screen.scene!;
       // equal, not only present: a screen given another person or another cue is a difference too
       const named = (key: string) =>
         [...steps.matchAll(new RegExp(`\\b${key}: '([^']+)'`, 'g'))].map((found) => found[1]);
+      const before = continues.get(screen.id);
+      if (before !== undefined) {
+        const first = screens.find((each) => each.id === before)!.scene!;
+        expect(named('as'), `${screen.id}: as`).toEqual([]);
+        expect(named('cue'), `${screen.id}: cue`).toEqual([]);
+        expect(steps, `${screen.id}: opens nothing`).not.toContain('await open(');
+        expect([as, cue], screen.id).toEqual([first.as, first.cue]);
+        expect(screen.scene!.steps!.slice(0, first.steps!.length), screen.id).toEqual(first.steps);
+        continue;
+      }
       expect(named('as'), `${screen.id}: as`).toEqual(as === undefined ? [] : [as]);
       expect(named('cue'), `${screen.id}: cue`).toEqual(cue === undefined ? [] : [cue]);
       // the switches and a phone that is signed out are flags: set on both sides, or on neither
@@ -501,7 +514,8 @@ describe('the walks', () => {
         1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25,
         26, 27, 28, 29, 30, 31, 32, 33, 34, 35,
       ],
-      [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+      // the person's own acts, screen 11, is shot right after the add, in its tab
+      [1, 2, 11, 3, 4, 5, 6, 7, 8, 9, 10],
       [1, 2, 3, 4, 5, 6],
     ]);
     expect(piece2[1].screens.filter((s) => s.path === 'wrong').map((s) => s.number)).toEqual([

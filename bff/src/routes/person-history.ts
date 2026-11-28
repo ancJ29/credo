@@ -58,7 +58,12 @@ function readOf<Line>(
       request.log.warn({ err: error }, 'the audit service did not give a person’s history');
       throw new HttpError(503, 'Service unavailable');
     });
-    const viewer = { setup, root: who.root, sees: who.permissions['staff.canSeePersonal'], self: id };
+    const viewer = {
+      setup,
+      root: who.root,
+      sees: who.permissions['staff.canSeePersonal'],
+      self: id,
+    };
     const lines = page.entries.flatMap((entry) => {
       const line = lineOf(entry, viewer);
       return line === null ? [] : [line];
@@ -75,14 +80,6 @@ export function registerPersonHistory(
   app: FastifyInstance,
   deps: Pick<Deps, 'forClient' | 'signedIn' | 'mustCan'> & { activity: ActivityClient | null },
 ) {
-  app.get(
-    employeeRoutes.history(':id'),
-    deps.forClient,
-    readOf(deps, 'readTarget', personLineOf),
-  );
-  app.get(
-    employeeRoutes.historyBy(':id'),
-    deps.forClient,
-    readOf(deps, 'readActor', ownLineOf),
-  );
+  app.get(employeeRoutes.history(':id'), deps.forClient, readOf(deps, 'readTarget', personLineOf));
+  app.get(employeeRoutes.historyBy(':id'), deps.forClient, readOf(deps, 'readActor', ownLineOf));
 }

@@ -136,13 +136,7 @@ function Lines({ lines }: { lines: PersonLine[] }) {
 
 /** What the person did: the act, the other person's name as a link to their page where the staff
  * copy holds it, and when. */
-function OwnLines({
-  lines,
-  nameOf,
-}: {
-  lines: OwnLine[];
-  nameOf: (id: string) => string | null;
-}) {
+function OwnLines({ lines, nameOf }: { lines: OwnLine[]; nameOf: (id: string) => string | null }) {
   const { t } = useTranslation();
   return (
     <Stack gap="sm">

@@ -621,12 +621,7 @@ function PersonForm({
                 failed={archiveFailed}
               />
             )}
-            <PersonHistory
-              page={page}
-              id={employee.id}
-              version={doc.version}
-              nameOf={nameOf}
-            />
+            <PersonHistory page={page} id={employee.id} version={doc.version} nameOf={nameOf} />
           </Stack>
         }
       />

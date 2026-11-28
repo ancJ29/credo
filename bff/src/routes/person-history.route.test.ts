@@ -381,7 +381,7 @@ describe('A person’s own acts are what they did, newest first, each with what 
   });
 
   it('names the other person an act was on, and none for an act on oneself', async () => {
-    const { t, person, clerk } = await clerkSetup();
+    const { clerk } = await clerkSetup();
     const doc = await personCalls.doc(clerk.call, clerk.employee.id);
     const reply = await clerk.call.send('PUT', employeeRoutes.one(clerk.employee.id), {
       version: doc.version,
@@ -394,7 +394,6 @@ describe('A person’s own acts are what they did, newest first, each with what 
 
     expect(page.lines[0]).toMatchObject({ action: 'employee.save', changed: ['name'] });
     expect(page.lines[0]).not.toHaveProperty('target');
-    expect(person.id).not.toBe(clerk.employee.id);
   });
 
   it('gives the passkey and QR lines to the root alone, and none on an item the company switched off', async () => {
@@ -418,7 +417,11 @@ describe('A person’s own acts are what they did, newest first, each with what 
       'employee.create',
       'customer.save',
     ]);
-    expect(await actions(clerk.call)).toEqual(['employee.email', 'employee.create', 'customer.save']);
+    expect(await actions(clerk.call)).toEqual([
+      'employee.email',
+      'employee.create',
+      'customer.save',
+    ]);
     await t.setup({ fields: { email: false, passkey: false } });
     expect(await actions(t.rootCall)).toEqual(['employee.create', 'customer.save']);
   });

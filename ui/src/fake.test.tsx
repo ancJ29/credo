@@ -1209,10 +1209,11 @@ describe('the fake Api', () => {
     if (added.kind !== 'added') throw new Error('a free code is added');
     const newcomer = added.reply.employee.employee;
     await api.saveEmployee(newcomer.id, { version: 'e1', name: 'Mới Hơn', extra: {} });
+    const own = await api.getEmployee(lanId);
     await api.saveEmployee(lanId, {
-      version: (await api.getEmployee(lanId)).version,
+      version: own.version,
       name: 'Lan Mới',
-      extra: {},
+      extra: own.employee.extra,
     });
 
     held.client = 'fake.session';
@@ -1286,7 +1287,7 @@ describe('the fake Api', () => {
     const customer = (await api.listCustomers())[0];
     for (let n = 0; n < 21; n++) {
       const read = await api.getCustomer(customer.id);
-      await api.saveCustomer(customer.id, { version: read.version, name: `N${n}`, extra: {} });
+      await api.saveCustomer(customer.id, { version: read!.version, name: `N${n}`, extra: {} });
     }
     // an act on an item the company keeps, then switches off, is no line
     await api.issueQr(hungId);

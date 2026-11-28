@@ -615,11 +615,11 @@ describe('reading what one actor did under the key', () => {
 describe('what a person did', () => {
   const self = '3f1c1d4e-5b6a-4c7d-8e9f-0a1b2c3d4e5f';
   const other = '7a7a7a7a-5b6a-4c7d-8e9f-0a1b2c3d4e5f';
-  const setup = (fields: StaffSetup['fields'] = {}): StaffSetup => ({
+  const setup = (fields: Partial<NonNullable<StaffSetup['fields']>> = {}): StaffSetup => ({
     departments: [],
     positions: [],
     extra: {},
-    fields,
+    fields: { personalPhone: false, avatar: true, ...fields },
   });
   const entry = (action: string, memo: unknown, targetId: string | null = null): ReadEntry => ({
     id: 'e1',
@@ -684,7 +684,7 @@ describe('what a person did', () => {
       ['employee.passkeyRemove', 'passkey'],
       ['employee.passkeysRemove', 'passkey'],
     ] as const) {
-      const at = (fields: StaffSetup['fields'], root: boolean) =>
+      const at = (fields: Partial<NonNullable<StaffSetup['fields']>>, root: boolean) =>
         ownLineOf(entry(action, memo, other), { ...viewer, setup: setup(fields), root });
       expect(at({ ...on, [item]: false }, true)).toBeNull();
       expect(at(on, true)?.action).toBe(action);
@@ -707,9 +707,9 @@ describe('what a person did', () => {
     expect(JSON.stringify(ownLineOf(saved, viewer))).not.toContain('Linh');
     const same = entry('employee.save', { ...memo, before, after: before }, other);
     expect(ownLineOf(same, viewer)).not.toHaveProperty('changed');
-    expect(ownLineOf(entry('employee.create', { ...memo, after }, other), viewer)).not.toHaveProperty(
-      'changed',
-    );
+    expect(
+      ownLineOf(entry('employee.create', { ...memo, after }, other), viewer),
+    ).not.toHaveProperty('changed');
   });
 
   it('refuses a reply that carries a value or a record’s name', () => {

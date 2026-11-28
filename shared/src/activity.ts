@@ -201,8 +201,7 @@ export function createActivityClient(
         throw new ActivityError(null, 'the audit service sent a token in no known shape');
       return parsed.data.token;
     },
-    readTarget: (clientId, targetId, page) =>
-      readKeyed(clientId, 'by-target', targetId, page),
+    readTarget: (clientId, targetId, page) => readKeyed(clientId, 'by-target', targetId, page),
     readActor: (clientId, actorId, page) => readKeyed(clientId, 'by-actor', actorId, page),
   };
 }
@@ -504,9 +503,7 @@ export function ownLineOf(
   if (!action.data.startsWith('employee.')) return line;
   const target = entry.targetId !== null && entry.targetId !== viewer.self ? entry.targetId : null;
   const changed =
-    action.data === 'employee.save'
-      ? changedNames(memo.data.before, memo.data.after, viewer)
-      : [];
+    action.data === 'employee.save' ? changedNames(memo.data.before, memo.data.after, viewer) : [];
   return {
     ...line,
     ...(target === null ? {} : { target }),

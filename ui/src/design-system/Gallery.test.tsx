@@ -1974,13 +1974,13 @@ describe('Gallery', () => {
 
     expect(stateNames()).toEqual(['First side', 'Second side']);
     const first = within(part().getByRole('figure', { name: 'First side' }));
-    expect(first.getByRole<HTMLInputElement>('radio', { name: DICTIONARIES.vi.history.side.to }).checked).toBe(
-      true,
-    );
+    expect(
+      first.getByRole<HTMLInputElement>('radio', { name: DICTIONARIES.vi.history.side.to }).checked,
+    ).toBe(true);
     await userEvent.click(first.getByText(DICTIONARIES.vi.history.side.by));
-    expect(first.getByRole<HTMLInputElement>('radio', { name: DICTIONARIES.vi.history.side.by }).checked).toBe(
-      true,
-    );
+    expect(
+      first.getByRole<HTMLInputElement>('radio', { name: DICTIONARIES.vi.history.side.by }).checked,
+    ).toBe(true);
     expect(
       within(part().getByRole('figure', { name: 'Second side' })).getByRole<HTMLInputElement>(
         'radio',

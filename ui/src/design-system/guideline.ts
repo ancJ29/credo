@@ -1240,7 +1240,11 @@ export const GUIDELINE: {
         { prop: 'label', is: 'content', line: 'The switch’s name, for a reader of the screen.' },
         { prop: 'sides', is: 'content', line: 'The sides: each its key and its words.' },
         { prop: 'value', is: 'content', line: 'The key of the side shown now.' },
-        { prop: 'onChange', is: 'content', line: 'What it does when another side is pressed, by its key.' },
+        {
+          prop: 'onChange',
+          is: 'content',
+          line: 'What it does when another side is pressed, by its key.',
+        },
       ],
       decides: [],
       fixes: [
