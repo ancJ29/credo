@@ -337,7 +337,11 @@ describe('a line of a person’s history', () => {
   });
   const saved = (before: unknown, after: unknown, by = 'Lan') =>
     entry('employee.save', { by, before, after, outcome: 'saved' });
-  const viewer = { setup: setup({ fields: { personalPhone: false, avatar: true } }), root: true };
+  const viewer = {
+    setup: setup({ fields: { personalPhone: false, avatar: true } }),
+    root: true,
+    sees: true,
+  };
 
   it('names the acts done to a person and no other', () => {
     expect(PERSON_ACTIONS).toHaveLength(13);
@@ -351,7 +355,7 @@ describe('a line of a person’s history', () => {
   });
 
   it('names no act on an item the company switched off, and the QR and passkey acts to the root alone', () => {
-    const act = (name: string, who: { setup: StaffSetup; root: boolean }) =>
+    const act = (name: string, who: { setup: StaffSetup; root: boolean; sees: boolean }) =>
       personLineOf(entry(name, { by: 'Lan', before: null, after: null }), who);
     const kept = ['employee.photo', 'employee.email', 'employee.qr', 'employee.passkey'] as const;
     const off = { personalPhone: false, avatar: false, email: false, qr: false, passkey: false };
@@ -365,21 +369,25 @@ describe('a line of a person’s history', () => {
       ['employee.passkeysRemove', 'passkey'],
     ] as const) {
       expect(
-        act(name, { setup: setup({ fields: { ...on, [item]: false } }), root: true }),
+        act(name, { setup: setup({ fields: { ...on, [item]: false } }), root: true, sees: true }),
       ).toBeNull();
-      expect(act(name, { setup: setup({ fields: on }), root: true })?.action).toBe(name);
+      expect(act(name, { setup: setup({ fields: on }), root: true, sees: true })?.action).toBe(
+        name,
+      );
     }
     // the acts that name no item show whatever is switched off
     for (const name of ['employee.create', 'employee.code', 'employee.password']) {
-      expect(act(name, { setup: setup({ fields: off }), root: false })?.action).toBe(name);
+      expect(act(name, { setup: setup({ fields: off }), root: false, sees: true })?.action).toBe(
+        name,
+      );
     }
     // a manager who is not the root reads the photo and email lines, not the QR and passkey ones
     for (const name of kept) {
-      const seen = act(name, { setup: setup({ fields: on }), root: false });
+      const seen = act(name, { setup: setup({ fields: on }), root: false, sees: true });
       expect(seen === null).toBe(name === 'employee.qr' || name === 'employee.passkey');
     }
     for (const name of ['employee.passkeyRemove', 'employee.passkeysRemove']) {
-      expect(act(name, { setup: setup({ fields: on }), root: false })).toBeNull();
+      expect(act(name, { setup: setup({ fields: on }), root: false, sees: true })).toBeNull();
     }
   });
 
@@ -396,6 +404,9 @@ describe('a line of a person’s history', () => {
       fields: {
         personalPhone: true,
         avatar: false,
+        shortName: true,
+        idCard: true,
+        licence: true,
         startDate: true,
         birthDate: true,
         address: true,
@@ -406,23 +417,26 @@ describe('a line of a person’s history', () => {
     const after = {
       ...person,
       name: 'Mai Linh',
+      shortName: 'Linh',
       department: null,
       position: { ...person.position, name: 'Trưởng ca' },
       permissions: { 'staff.canView': true },
-      extra: {
-        phone: '2',
-        personalPhone: '3',
-        note: 'b',
-        size: 'L',
+      personal: {
+        idCard: '000123456789',
+        licence: { number: 'B2' },
         startDate: '2026-01-01',
         birthDate: '1990-01-01',
         address: 'y',
       },
+      extra: { phone: '2', personalPhone: '3', note: 'b', size: 'L' },
     };
-    const line = personLineOf(saved(before, after), { setup: full, root: true });
+    const line = personLineOf(saved(before, after), { setup: full, root: true, sees: true });
     expect(line?.changed).toEqual([
       'name',
+      'shortName',
       'department',
+      'idCard',
+      'licence',
       'startDate',
       'birthDate',
       'address',
@@ -432,7 +446,9 @@ describe('a line of a person’s history', () => {
       { own: 'size', label: own.label },
       'permissions',
     ]);
-    expect(JSON.stringify(line)).not.toMatch(/Mai Linh|Trưởng ca|"2"|"3"|"b"|"L"|"y"/);
+    expect(JSON.stringify(line)).not.toMatch(
+      /Mai Linh|Linh|Trưởng ca|000123456789|B2|"2"|"3"|"b"|"L"|"y"/,
+    );
     expect(personHistoryReplySchema.safeParse({ lines: [line], next: null }).success).toBe(true);
   });
 
@@ -451,15 +467,74 @@ describe('a line of a person’s history', () => {
         size: 'L',
       },
     };
-    const nothing = personLineOf(saved(before, after), { setup: setup(), root: false });
+    const nothing = personLineOf(saved(before, after), { setup: setup(), root: false, sees: true });
     expect(nothing).toEqual({
       id: 'e1',
       action: 'employee.save',
       by: 'Lan',
       at: '2026-11-28T10:00:00.000Z',
     });
-    const root = personLineOf(saved(before, after), { setup: setup(), root: true });
+    const root = personLineOf(saved(before, after), { setup: setup(), root: true, sees: true });
     expect(root?.changed).toEqual(['permissions']);
+  });
+
+  it('names a personal item only to who sees it, and an old record’s dates by where they are kept now', () => {
+    const on = setup({
+      fields: {
+        personalPhone: false,
+        avatar: false,
+        shortName: true,
+        idCard: true,
+        licence: true,
+        startDate: true,
+        birthDate: true,
+        address: true,
+      },
+    });
+    const before = {
+      ...person,
+      shortName: 'Lan',
+      personal: { idCard: '000123456789' },
+      extra: { birthDate: '1990-01-01', address: 'x' },
+    };
+    const after = {
+      ...person,
+      shortName: 'Lan T',
+      personal: {
+        idCard: '000123456780',
+        licence: { class: 'B2' },
+        startDate: '2026-01-01',
+        birthDate: '1990-01-01',
+      },
+      extra: { address: 'y' },
+    };
+    const names = (who: { sees: boolean; fields?: typeof on }) =>
+      personLineOf(saved(before, after), {
+        setup: who.fields ?? on,
+        root: false,
+        sees: who.sees,
+      })?.changed;
+    // who sees it: the short name, the items changed; the moved birth date is no change
+    expect(names({ sees: true })).toEqual([
+      'shortName',
+      'idCard',
+      'licence',
+      'startDate',
+      'address',
+    ]);
+    // who does not: the short name alone
+    expect(names({ sees: false })).toEqual(['shortName']);
+    // an item switched off is named to no one
+    const off = setup({
+      fields: { personalPhone: false, avatar: false, shortName: false, idCard: true },
+    });
+    expect(names({ sees: true, fields: off })).toEqual(['idCard']);
+    // an old memo written before `personal` existed still reads, its dates moved without a change
+    const moved = { ...before, personal: undefined, extra: { birthDate: '1990-01-01' } };
+    const kept = { ...person, personal: { birthDate: '1990-01-01' }, extra: {} };
+    expect(
+      personLineOf(saved(moved, kept), { setup: on, root: false, sees: true })?.changed,
+    ).toBeUndefined();
   });
 
   it('shows a save that changed nothing, and one whose records are in no known shape, as a save alone', () => {
@@ -475,7 +550,7 @@ describe('a line of a person’s history', () => {
       customFields: [own],
     });
     expect(
-      personLineOf(saved(person, { ...person }), { setup: full, root: true })?.changed,
+      personLineOf(saved(person, { ...person }), { setup: full, root: true, sees: true })?.changed,
     ).toBeUndefined();
     expect(personLineOf(saved(person, 'odd'), viewer)?.changed).toBeUndefined();
     expect(personLineOf(saved('odd', person), viewer)?.changed).toBeUndefined();

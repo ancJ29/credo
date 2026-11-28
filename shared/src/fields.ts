@@ -66,15 +66,27 @@ export const customFieldsWriteSchema = customFieldsSchema.refine(
 );
 
 /** The items credo's operator switches on for a company, each once: the photo (`avatar`), the second
- * phone, and the personal items. The one list the record, the setup's `fields` and the operator's page
- * all read. */
-export const SWITCHES = ['avatar', 'personalPhone', 'birthDate', 'startDate', 'address'] as const;
+ * phone, the short name, and the personal items. The one list the record, the setup's `fields` and the
+ * operator's page all read. */
+export const SWITCHES = [
+  'avatar',
+  'personalPhone',
+  'shortName',
+  'idCard',
+  'licence',
+  'birthDate',
+  'startDate',
+  'address',
+] as const;
 
 /** The operator's switches for one company, its own record: a boolean a key, an absent key read as
  * off, so a record saved before a key existed still reads. */
 export const staffSwitchesSchema = z.strictObject({
   avatar: z.boolean().default(false),
   personalPhone: z.boolean().default(false),
+  shortName: z.boolean().default(false),
+  idCard: z.boolean().default(false),
+  licence: z.boolean().default(false),
   birthDate: z.boolean().default(false),
   startDate: z.boolean().default(false),
   address: z.boolean().default(false),
@@ -103,8 +115,13 @@ export const staffFieldsSchema = z.preprocess(
     qr: z.boolean().optional(),
     /** The passkey sign-in; absent reads as on, and a saved `false` is kept, the root's too. */
     passkey: z.boolean().optional(),
-    /** The start date, the birth date and the address: values in `extra` under these same names.
-     * Absent from a setup saved before they existed, and read as off. */
+    /** The short name, the ID card and the licence, kept typed and apart in `personal`. Absent from a
+     * setup saved before they existed, and read as off. */
+    shortName: z.boolean().optional(),
+    idCard: z.boolean().optional(),
+    licence: z.boolean().optional(),
+    /** The start date, the birth date and the address, kept in `personal`. Absent from a setup saved
+     * before they existed, and read as off. */
     startDate: z.boolean().optional(),
     birthDate: z.boolean().optional(),
     address: z.boolean().optional(),

@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { customerSchema } from './lists';
 import { PERMISSIONS } from './permissions';
-import { employeeSchema, type StaffSetup, staffConfig } from './staff';
+import { employeeSchema, personalOf, type StaffSetup, staffConfig } from './staff';
 
 /** How long the back end waits for the audit service before it saves the change anyway and logs
  * the entry as lost: the one bound, read by every call of the client. */
@@ -305,8 +305,11 @@ export type PersonAction = z.infer<typeof personActionSchema>;
  * field is named by its key and its label instead, after the note. */
 export const PERSON_FIELDS = [
   'name',
+  'shortName',
   'department',
   'position',
+  'idCard',
+  'licence',
   'startDate',
   'birthDate',
   'address',
@@ -340,12 +343,13 @@ export const personHistoryReplySchema = z.strictObject({
 export type PersonHistoryReply = z.infer<typeof personHistoryReplySchema>;
 
 /** The names of the fields a save changed, among those the person's page shows the viewer: a unit by
- * its id, a field switched off or removed from the setup and a key the page does not know never, and
- * the permissions to the root alone. */
+ * its id, a field switched off or removed from the setup and a key the page does not know never, the
+ * personal items to who sees them (an old record's dates compared through `personalOf`), and the
+ * permissions to the root alone. */
 function changedNames(
   before: unknown,
   after: unknown,
-  { setup, root }: { setup: StaffSetup; root: boolean },
+  { setup, root, sees }: { setup: StaffSetup; root: boolean; sees: boolean },
 ) {
   const was = employeeSchema.safeParse(before);
   const now = employeeSchema.safeParse(after);
@@ -356,10 +360,12 @@ function changedNames(
   const extra = (key: string) => differs(a.extra[key], b.extra[key]);
   const names: z.infer<typeof changedSchema>[] = [];
   if (a.name !== b.name) names.push('name');
+  if (fields.shortName && differs(a.shortName, b.shortName)) names.push('shortName');
   if (a.department?.id !== b.department?.id) names.push('department');
   if (a.position?.id !== b.position?.id) names.push('position');
-  for (const key of ['startDate', 'birthDate', 'address'] as const) {
-    if (fields[key] && extra(key)) names.push(key);
+  const [pa, pb] = [personalOf(a), personalOf(b)];
+  for (const key of ['idCard', 'licence', 'startDate', 'birthDate', 'address'] as const) {
+    if (sees && fields[key] && differs(pa[key], pb[key])) names.push(key);
   }
   if (extra('phone')) names.push('phone');
   if (fields.personalPhone && extra('personalPhone')) names.push('personalPhone');
@@ -399,7 +405,7 @@ function shown(action: PersonAction, { setup, root }: { setup: StaffSetup; root:
  * the BFF and the fake alike. */
 export function personLineOf(
   entry: ReadEntry,
-  viewer: { setup: StaffSetup; root: boolean },
+  viewer: { setup: StaffSetup; root: boolean; sees: boolean },
 ): PersonLine | null {
   const action = personActionSchema.safeParse(entry.action);
   const memo = printedMemoSchema.safeParse(entry.memo);
