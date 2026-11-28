@@ -82,9 +82,9 @@ export function StaffListPage(page: PageProps) {
   const { t, i18n } = useTranslation();
   const language = i18n.language as Language;
   const loaded = useLoad(
+    ['employees'],
     async () => ({ setup: (await api.getStaffSetup()).setup, people: await api.listEmployees() }),
     page,
-    [api],
   );
   const [params, setParams] = useSearchParams();
   const { search } = useLocation();

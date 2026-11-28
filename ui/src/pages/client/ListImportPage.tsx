@@ -73,9 +73,9 @@ export function ListImportPage({ kind, ...page }: PageProps & { kind: ListKind }
   const { t, i18n } = useTranslation();
   const language = i18n.language as Language;
   const loaded = useLoad(
+    ['list-codes', kind, language],
     async () => new Set((await LISTS[kind].load(api, language)).map((row) => row.code)),
     page,
-    [api, kind, language],
   );
   if (loaded.data) return <ImportForm page={page} kind={kind} taken={loaded.data} />;
   return (

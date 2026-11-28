@@ -45,6 +45,8 @@ catalog:
   # The passkey ceremonies on the server; the newest release two weeks old on 2026-10-30, its types inside.
   '@simplewebauthn/server': 14.0.3
   '@tabler/icons-react': 3.49.0
+  # Server data's cache in the browser; the newest release two weeks old on 2026-11-28 (5.107.1, of 2026-11-06).
+  '@tanstack/react-query': 5.107.1
   '@testing-library/dom': ^10.4.2
   '@testing-library/react': ^16.3.3
   '@testing-library/user-event': ^14.6.7

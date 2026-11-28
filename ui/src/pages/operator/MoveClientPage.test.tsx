@@ -1,4 +1,5 @@
 import { type ClientListItem, type MoveClientReply } from '@credo/shared';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
@@ -7,6 +8,7 @@ import { openApp, type Spied } from '../../../tests/open';
 import { ApiError } from '../../api';
 import { Providers } from '../../frame/Providers';
 import { DICTIONARIES } from '../../i18n';
+import { makeQueryClient } from '../../queries';
 import { sceneParts } from '../../scene';
 import { MoveClientPage } from './MoveClientPage';
 
@@ -28,22 +30,24 @@ function page({ cue, code = 'hoa-sen', before }: Options = {}) {
   const wait = vi.fn<(ms: number) => Promise<void>>(() => Promise.resolve());
   render(
     <Providers colour="#2f7d6d" language="en" test>
-      <MemoryRouter initialEntries={[`/operator/clients/${code}/move`]}>
-        <Routes>
-          <Route
-            path="/operator/clients/:code/move"
-            element={
-              <MoveClientPage
-                api={api}
-                passkeys={parts.passkeys}
-                onSignedOut={vi.fn()}
-                wait={wait}
-              />
-            }
-          />
-          <Route path="/operator/clients" element={<h2>The list came back</h2>} />
-        </Routes>
-      </MemoryRouter>
+      <QueryClientProvider client={makeQueryClient()}>
+        <MemoryRouter initialEntries={[`/operator/clients/${code}/move`]}>
+          <Routes>
+            <Route
+              path="/operator/clients/:code/move"
+              element={
+                <MoveClientPage
+                  api={api}
+                  passkeys={parts.passkeys}
+                  onSignedOut={vi.fn()}
+                  wait={wait}
+                />
+              }
+            />
+            <Route path="/operator/clients" element={<h2>The list came back</h2>} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>
     </Providers>,
   );
   return { api, wait, original };
