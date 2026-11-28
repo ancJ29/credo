@@ -588,14 +588,17 @@ describe('a person’s page', () => {
   });
 
   it('A save over someone else’s newer one is refused, what was typed is kept, and the page offers the newer details', async () => {
-    // no photo and no passkeys read: nothing but the check holds the reload back
+    // the second check comes late, after the photo's and the passkeys' reads: only waiting for the
+    // check shows the newer details
     const { api } = open('EMP-0002', {
       cue: 'saveEmployee:409',
-      override: (spied, original) =>
-        changeSetup(spied, original, (setup) => {
-          const { fields: _f, ...bare } = setup;
-          return bare;
-        }),
+      override: (spied, original) => {
+        let asked = 0;
+        spied.staffCopy.mockImplementation(async (version) => {
+          if (asked++ > 0) await new Promise((later) => setTimeout(later, 200));
+          return original.staffCopy(version);
+        });
+      },
     });
     const name = await screen.findByLabelText(starting(words.person.name));
     await user.clear(name);
