@@ -27,7 +27,9 @@ export function useDraft(
     const retake =
       open &&
       ((outcome === 'saved' && seen.outcome !== 'saved') ||
-        (seen.outcome === 'conflict' && seen.config !== config));
+        // "Reload" ends the conflict as the settings move; a picture's save moves them too, with the
+        // conflict still standing, and the typed text stays.
+        (seen.outcome === 'conflict' && outcome !== 'conflict' && seen.config !== config));
     setDraft((was) => {
       const next = rebased(was, seen.config, config);
       return retake ? withGroup(next, config, open) : next;
