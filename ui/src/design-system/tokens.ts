@@ -20,6 +20,9 @@ export const WIDTHS = {
   table: 640,
 } as const;
 
+/** The phone's width as a media query: below the `sm` break the frame and the stylesheets use. Its one home, read by `usePhone` and by the dialog. */
+export const PHONE_QUERY = '(max-width: 47.99em)';
+
 /** The icon sizes in px, by where the icon sits: a screen names the place, never the number. The
  * screens write the numbers today (the guideline's values page). */
 export const ICON_SIZES = { inline: 14, field: 16, button: 18, bar: 22, mark: 36 } as const;

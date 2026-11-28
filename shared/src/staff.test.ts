@@ -14,6 +14,7 @@ import {
   personFor,
   shortNameSchema,
   normaliseEmployeeCode,
+  PASSWORD_CHECKS,
   passwordIsValid,
   saveEmployeeRequestSchema,
   saveStaffSetupRequestSchema,
@@ -105,6 +106,35 @@ describe('staff', () => {
     expect(setPasswordRequestSchema.safeParse({ password: 'Abcdef1!' }).success).toBe(true);
     expect(setPasswordRequestSchema.safeParse({ password: null }).success).toBe(true);
     expect(setPasswordRequestSchema.safeParse({ password: 'weak' }).success).toBe(false);
+  });
+
+  it('Each of the password’s five rules is met alone by its own character, and a password that meets all five is valid', () => {
+    expect(PASSWORD_CHECKS.map(({ key }) => key)).toEqual([
+      'length',
+      'capital',
+      'small',
+      'digit',
+      'special',
+    ]);
+    const unmet = (password: string) =>
+      PASSWORD_CHECKS.filter(({ met }) => !met(password)).map(({ key }) => key);
+    expect(unmet('')).toEqual(['length', 'capital', 'small', 'digit', 'special']);
+    expect(unmet('Abcde1!')).toEqual(['length']);
+    expect(unmet('abcdef1!')).toEqual(['capital']);
+    expect(unmet('ABCDEF1!')).toEqual(['small']);
+    expect(unmet('Abcdefg!')).toEqual(['digit']);
+    expect(unmet('Abcdefg1')).toEqual(['special']);
+    expect(unmet('Abcdef1#')).toEqual(['special']);
+    // 8 to 128 characters with no space at an end, all five met: valid, with the guard's own bounds beyond
+    for (const good of ['Abcdef1!', 'Two words 1!', `Aa1!${'x'.repeat(124)}`]) {
+      expect(unmet(good), good).toEqual([]);
+      expect(passwordIsValid(good), good).toBe(true);
+    }
+    // the five are met and the guard still refuses: past 128, and a space at an end
+    for (const bad of [`Aa1!${'x'.repeat(125)}`, ' Abcdef1!', 'Abcdef1! ']) {
+      expect(unmet(bad), bad).toEqual([]);
+      expect(passwordIsValid(bad), bad).toBe(false);
+    }
   });
 
   it('A root’s password set anew holds a typed one under the rule or none, and the operator’s touch', () => {

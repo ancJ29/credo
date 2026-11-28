@@ -35,6 +35,17 @@ export const codeSchema = z.string().regex(EMPLOYEE_CODE);
 const PASSWORD = /^(?!\s)(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[^\p{C}]{8,128}(?<!\s)$/u;
 export const passwordIsValid = (password: string) => PASSWORD.test(password);
 
+/** The password's five rules, each by its key and whether a password meets it, in the order they are
+ * read: a screen ticks them as the password is typed. `passwordIsValid` stays the guard (it also
+ * bounds the length at 128 and refuses a space at an end or a control character). */
+export const PASSWORD_CHECKS = [
+  { key: 'length', met: (password: string) => password.length >= 8 },
+  { key: 'capital', met: (password: string) => /[A-Z]/.test(password) },
+  { key: 'small', met: (password: string) => /[a-z]/.test(password) },
+  { key: 'digit', met: (password: string) => /\d/.test(password) },
+  { key: 'special', met: (password: string) => /[@$!%*?&]/.test(password) },
+] as const;
+
 /** A name as a record keeps it: 1 to 200 characters, trimmed. */
 export const nameSchema = z.string().trim().min(1).max(200);
 
