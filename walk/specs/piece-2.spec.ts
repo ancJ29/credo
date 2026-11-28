@@ -3,7 +3,7 @@ import { DEMO_CODE, DEMO_CUSTOM_FIELDS, DEMO_EMPLOYEES, DEMO_QR_SECRET } from '@
 import { demoImportFile } from '@credo/ui/import-demo';
 import { DICTIONARIES } from '@credo/ui/words';
 import { expect, type Locator, type Page, test } from '@playwright/test';
-import { required, shot, virtualAuthenticator, WIDTHS } from '../support';
+import { historyWhen, required, shot, virtualAuthenticator, WIDTHS } from '../support';
 
 /**
  * Piece 2's groups A, B, C and D, four walks in one run: the staff setup and the staff list, the person's
@@ -580,7 +580,7 @@ async function walk(page: Page, language: Language, width: number) {
   await expect(page.getByRole('status')).toHaveText(words.person.saved);
   await press(words.history.open);
   await expect(page.getByRole('heading', { name: words.history.did.save })).toBeVisible();
-  await at('staff-34-history', [page.getByTestId('history-when')]);
+  await at('staff-34-history', await historyWhen(page));
 
   // The office's walk: people signed in by their code, as their permissions allow.
   await open(page, language, { path: '/staff', as: 'EMP-0001' });
