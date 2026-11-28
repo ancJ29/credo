@@ -1660,7 +1660,7 @@ describe('Gallery', () => {
   });
 
   it('213 case 1: every entry carries one to three use lines and one to three don’t-use lines', () => {
-    expect(ENTRIES).toHaveLength(54);
+    expect(ENTRIES).toHaveLength(56);
     for (const entry of ENTRIES) {
       for (const lines of [entry.useWhen, entry.dontUseWhen]) {
         expect(lines.length, entry.name).toBeGreaterThanOrEqual(1);
@@ -2003,7 +2003,7 @@ describe('Gallery', () => {
         entry.kind !== KIND_OF_PAGE,
     );
     // A set that found nothing would quiet the loop.
-    expect(parts.length).toBe(35);
+    expect(parts.length).toBe(37);
     expect(GUIDELINE.contracts.map((contract) => contract.part).sort()).toEqual(
       parts.map((entry) => entry.name).sort(),
     );
@@ -2863,5 +2863,29 @@ describe('Gallery', () => {
     await user.click(pencil);
     expect(pencil.getAttribute('aria-expanded')).toBe('false');
     await user.click(full.getByRole('button', { name: dictionary.add }));
+  });
+
+  it('the avatar, the name with its short name and the group’s note draw each state, at both places, in the picked language', () => {
+    const plate = (name: string) => within(part().getByRole('figure', { name }));
+    open(`${BASE}/atoms/person-avatar`);
+    expect(stateNames()).toEqual(['A photo', 'Two letters', 'One letter']);
+    const photo = plate('A photo');
+    expect(photo.getAllByRole('img', { hidden: true })).toHaveLength(2);
+    expect(plate('Two letters').getAllByText('AV')).toHaveLength(2);
+    expect(plate('One letter').getAllByText('A')).toHaveLength(2);
+    cleanup();
+
+    open(`${BASE}/molecules/person-name`);
+    expect(stateNames()).toEqual(['With a short name and an avatar', 'With neither']);
+    const full = plate('With a short name and an avatar');
+    expect(full.getByText(SAMPLES.vi.person)).toBeDefined();
+    expect(full.getByText(SAMPLES.vi.shortName)).toBeDefined();
+    expect(plate('With neither').queryByText(SAMPLES.vi.shortName)).toBeNull();
+    cleanup();
+
+    open(`${BASE}/molecules/tick-group`);
+    expect(stateNames()).toEqual(['All ticked', 'Some ticked', 'None ticked', 'With its note']);
+    expect(plate('With its note').getByText(DICTIONARIES.vi.setup.fieldPersonalNote)).toBeDefined();
+    expect(plate('Some ticked').queryByText(DICTIONARIES.vi.setup.fieldPersonalNote)).toBeNull();
   });
 });

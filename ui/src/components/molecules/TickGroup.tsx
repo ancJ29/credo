@@ -1,18 +1,20 @@
-import { Checkbox, Paper, Stack } from '@mantine/core';
-import { ROLES, SPACING } from '../../design-system/tokens';
+import { Checkbox, Paper, Stack, Text } from '@mantine/core';
+import { ROLES, SPACING, TYPE } from '../../design-system/tokens';
 
 // One item of a group: its key, its label, an optional line under it, and whether it is ticked.
 type TickItem = { key: string; label: string; line?: string; ticked: boolean };
 
-/** A tick for a whole group over its items: ticked when every item is, a dash when some are, empty when none; pressed, it ticks all, or clears all when all were ticked. The items sit indented in a tinted box under it, each its own tick with its line. */
+/** A tick for a whole group over its items: ticked when every item is, a dash when some are, empty when none; pressed, it ticks all, or clears all when all were ticked. The items sit indented in a tinted box under it, each its own tick with its line, and under them a note when there is one. */
 export function TickGroup({
   label,
   line,
   items,
+  note,
   onChange,
 }: {
   label: string;
   line?: string;
+  note?: string;
   items: TickItem[];
   onChange: (key: string, ticked: boolean) => void;
 }) {
@@ -38,6 +40,7 @@ export function TickGroup({
               onChange={(event) => onChange(item.key, event.currentTarget.checked)}
             />
           ))}
+          {note && <Text {...TYPE.caption}>{note}</Text>}
         </Stack>
       </Paper>
     </Stack>

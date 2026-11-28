@@ -1,3 +1,4 @@
+import { avatarLetters } from '@credo/shared';
 import { Anchor, Group, Stack, Table, Text } from '@mantine/core';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
@@ -8,7 +9,9 @@ import classes from './Gallery.module.css';
 import { IconSettings, IconUsers } from '@tabler/icons-react';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { MenuRow } from '../components/atoms/MenuRow';
+import { PersonAvatar } from '../components/atoms/PersonAvatar';
 import { Tag } from '../components/atoms/Tag';
+import { PersonName } from '../components/molecules/PersonName';
 import { OpenableRow } from '../components/molecules/OpenableRow';
 import { TickGroup } from '../components/molecules/TickGroup';
 import { RowList } from '../components/organisms/RowList';
@@ -365,7 +368,9 @@ const SAMPLE_ITEMS = [
 /** A group of ticks at each of its states, drawn by the part itself: all, some and none ticked; a tick pressed is drawn so. */
 function TickGroupSample({ name }: { name: string }) {
   const { t } = useTranslation();
-  const start = { 'All ticked': 3, 'Some ticked': 1, 'None ticked': 0 }[name as 'All ticked'];
+  const start = { 'All ticked': 3, 'Some ticked': 1, 'None ticked': 0, 'With its note': 1 }[
+    name as 'All ticked'
+  ];
   const [ticked, setTicked] = useState<Record<string, boolean>>(
     Object.fromEntries(SAMPLE_ITEMS.map(([key], at) => [key, at < start])),
   );
@@ -374,6 +379,7 @@ function TickGroupSample({ name }: { name: string }) {
       <TickGroup
         label={t('setup.fieldPersonal')}
         line={t('setup.fieldPersonalLine')}
+        note={name === 'With its note' ? t('setup.fieldPersonalNote') : undefined}
         items={SAMPLE_ITEMS.map(([key, word]) => ({
           key,
           label: t(word),
@@ -447,3 +453,46 @@ function RowListSample({ name }: { name: string }) {
 }
 
 export const RowListStates = platesOf('RowList', ({ name }) => <RowListSample name={name} />);
+
+/** A flat square, the one drawn photo of the samples. */
+const SAMPLE_PHOTO =
+  'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><rect width="8" height="8" fill="%23868e96"/></svg>';
+
+/** An avatar at each of its states, drawn by the part itself, in a list's row and on a page: a photo, two letters, one letter. */
+function PersonAvatarSample({ name }: { name: string }) {
+  const words = SAMPLES[useLanguage()];
+  const shown = {
+    'A photo': { letters: avatarLetters(words.person), photo: SAMPLE_PHOTO },
+    'Two letters': { letters: avatarLetters(words.person, words.shortNameTwo), photo: null },
+    'One letter': { letters: avatarLetters(words.person), photo: null },
+  }[name as 'A photo'];
+  return (
+    <Group>
+      {(['row', 'page'] as const).map((place) => (
+        <PersonAvatar key={place} name={words.person} place={place} {...shown} />
+      ))}
+    </Group>
+  );
+}
+
+export const PersonAvatarStates = platesOf('PersonAvatar', ({ name }) => (
+  <PersonAvatarSample name={name} />
+));
+
+/** A name in a list at each of its states, drawn by the part itself: with a short name and an avatar, and with neither. */
+function PersonNameSample({ name }: { name: string }) {
+  const words = SAMPLES[useLanguage()];
+  const full = name === 'With a short name and an avatar';
+  return (
+    <PersonName
+      name={words.person}
+      to="/staff"
+      shortName={full ? words.shortName : undefined}
+      avatar={full ? { letters: avatarLetters(words.person, words.shortName) } : undefined}
+    />
+  );
+}
+
+export const PersonNameStates = platesOf('PersonName', ({ name }) => (
+  <PersonNameSample name={name} />
+));

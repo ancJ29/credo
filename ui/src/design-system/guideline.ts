@@ -320,6 +320,9 @@ export const GUIDELINE: {
     },
     sizes: {
       chip: 'The language chip’s size in the header, which a screen’s prop and the frame’s stylesheet both draw. 12 px.',
+      avatarRow: 'A person’s avatar in a list’s row, beside their name. 28 px.',
+      avatarPage:
+        'A person’s avatar on their own page, where it is the picture shown large. 96 px.',
     },
     tones: {
       danger: 'Something failed or will destroy: an error, a delete’s last step.',
@@ -1267,6 +1270,11 @@ export const GUIDELINE: {
           line: 'The items: each its key, its words, an optional line and whether it is ticked.',
         },
         {
+          prop: 'note',
+          is: 'content',
+          line: 'A line under the items, as who sees them; none draws none.',
+        },
+        {
           prop: 'onChange',
           is: 'content',
           line: 'What it does when an item is ticked or cleared, by its key; the group’s own tick calls it once for each item.',
@@ -1274,6 +1282,7 @@ export const GUIDELINE: {
       ],
       decides: [
         { what: 'The gap between its ticks.', from: [{ table: 'SPACING', key: 'xs' }] },
+        { what: 'The note’s look.', from: [{ table: 'TYPE', key: 'caption' }] },
         {
           what: 'The items’ box: its padding, its indent and its tint.',
           from: [
@@ -1291,6 +1300,7 @@ export const GUIDELINE: {
         { name: 'All ticked', line: 'The group’s tick is ticked, every item ticked.' },
         { name: 'Some ticked', line: 'The group’s tick shows a dash.' },
         { name: 'None ticked', line: 'The group’s tick is empty.' },
+        { name: 'With its note', line: 'A line under the items, small and quiet.' },
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/components/molecules/TickGroup.test.tsx' },
@@ -1383,6 +1393,90 @@ export const GUIDELINE: {
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/components/organisms/RowList.test.tsx' },
       followed: { item: 651 },
+    },
+    {
+      part: 'PersonAvatar',
+      takes: [
+        {
+          prop: 'name',
+          is: 'content',
+          line: 'The person’s name: the photo’s words, and what the tone is made from.',
+        },
+        {
+          prop: 'letters',
+          is: 'content',
+          line: 'The letters drawn when there is no photo, one or two.',
+        },
+        {
+          prop: 'photo',
+          is: 'content',
+          line: 'The person’s photo; none, or null, draws the letters.',
+        },
+        {
+          prop: 'place',
+          is: 'meaning',
+          line: 'Where it sits: a list’s row, or the person’s page.',
+        },
+      ],
+      decides: [
+        {
+          what: 'Its size, from where it sits.',
+          from: [
+            { table: 'SIZES', key: 'avatarRow' },
+            { table: 'SIZES', key: 'avatarPage' },
+          ],
+        },
+      ],
+      fixes: [
+        'Its tone: made from the name, so a person keeps theirs.',
+        'Its corners: square with a soft corner on the page, round in a row.',
+        'Its place in the reading: a mark beside the name, which a reader of the screen skips.',
+      ],
+      states: [
+        { name: 'A photo', line: 'The photo, at both places.' },
+        { name: 'Two letters', line: 'Two letters on a tone, at both places.' },
+        { name: 'One letter', line: 'One letter on a tone, at both places.' },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/components/atoms/PersonAvatar.test.tsx' },
+      followed: { item: 651 },
+      used: true,
+    },
+    {
+      part: 'PersonName',
+      takes: [
+        { prop: 'name', is: 'content', line: 'The person’s name, the link’s words.' },
+        { prop: 'to', is: 'content', line: 'The address of the person’s page.' },
+        {
+          prop: 'linkState',
+          is: 'content',
+          line: 'What the link carries to the page it opens; none carries none.',
+        },
+        {
+          prop: 'shortName',
+          is: 'content',
+          line: 'The short name, in a tag beside the name; none draws none.',
+        },
+        {
+          prop: 'avatar',
+          is: 'content',
+          line: 'The letters and photo of the avatar before the name; none draws none.',
+        },
+      ],
+      decides: [{ what: 'The gap between its parts.', from: [{ table: 'SPACING', key: 'xs' }] }],
+      fixes: [
+        'Its parts, in a row that does not wrap: the avatar, the name, the short name.',
+        'Its avatar: a `PersonAvatar` in a row’s place.',
+        'Its short name: a `Tag` in the brand’s tone.',
+      ],
+      states: [
+        { name: 'With a short name and an avatar', line: 'The avatar, the name and its tag.' },
+        { name: 'With neither', line: 'The name as a link alone.' },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/components/molecules/PersonName.test.tsx' },
+      followed: { item: 651 },
+      used: true,
     },
     {
       part: 'TableScroll',

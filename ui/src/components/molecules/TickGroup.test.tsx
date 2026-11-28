@@ -61,4 +61,19 @@ describe('TickGroup', () => {
       ['two', false],
     ]);
   });
+
+  it('draws a note under its items when it is given one, and none otherwise', () => {
+    const { unmount } = draw(
+      <TickGroup
+        label="Personal"
+        items={items([true])}
+        note="Only some see these"
+        onChange={vi.fn()}
+      />,
+    );
+    expect(screen.getByText('Only some see these')).toBeDefined();
+    unmount();
+    group([true]);
+    expect(screen.queryByText('Only some see these')).toBeNull();
+  });
 });

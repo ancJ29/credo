@@ -82,6 +82,8 @@ import {
   TickGroupStates,
   OpenableRowStates,
   RowListStates,
+  PersonAvatarStates,
+  PersonNameStates,
 } from './Contract';
 import {
   DetailColumnsStates,
@@ -1107,6 +1109,23 @@ export const ENTRIES: Entry[] = [
   },
   {
     group: 'Atoms',
+    name: 'PersonAvatar',
+    kind: 'Marks',
+    description:
+      'A person’s picture: their photo, or their letters on a tone made from their name. It is drawn small in a list’s row and large on the person’s page, and it is a mark beside the name, so a reader of the screen skips it.',
+    props: "name: string · letters: string · photo?: string | null · place: 'row' | 'page'",
+    useWhen: [
+      'A person is shown with a picture beside their name, in a list’s row or on their page, where the company keeps avatars.',
+    ],
+    dontUseWhen: [
+      'A company’s logo or a client’s mark: that is LogoTile’s.',
+      'A photo that is the content of a page, as a delivery’s proof: that is an image.',
+    ],
+    instead: 'LogoTile',
+    states: PersonAvatarStates,
+  },
+  {
+    group: 'Atoms',
     name: 'ActionButton',
     kind: 'Buttons',
     description:
@@ -1145,9 +1164,9 @@ export const ENTRIES: Entry[] = [
     name: 'TickGroup',
     kind: 'Forms',
     description:
-      'A tick for a whole group over its items: ticked when every item is, a dash when some are, empty when none; pressed, it ticks all, or clears all when all were ticked. The items sit indented in a tinted box under it, each its own tick with its line.',
+      'A tick for a whole group over its items: ticked when every item is, a dash when some are, empty when none; pressed, it ticks all, or clears all when all were ticked. The items sit indented in a tinted box under it, each its own tick with its line, and under them a note when there is one.',
     props:
-      'label: string · line?: string · items: TickItem[] · onChange: (key: string, ticked: boolean) => void',
+      'label: string · line?: string · items: TickItem[] · note?: string · onChange: (key: string, ticked: boolean) => void',
     useWhen: [
       'Several items belong under one name and each is ticked on or off: the personal items of a person’s record.',
     ],
@@ -1174,6 +1193,24 @@ export const ENTRIES: Entry[] = [
     ],
     instead: 'MenuRow',
     states: OpenableRowStates,
+  },
+  {
+    group: 'Molecules',
+    name: 'PersonName',
+    kind: 'Lists',
+    description:
+      'A person’s name in a list: the name as a link to their page, the short name in a tag beside it, and the avatar before it where the company keeps one.',
+    props:
+      'name: string · to: string · linkState?: unknown · shortName?: string · avatar?: { letters: string; photo?: string | null }',
+    useWhen: [
+      'A list of people, in a table’s cell or a phone’s card, names each person and opens their page.',
+    ],
+    dontUseWhen: [
+      'A name that is plain text, as a heading: that is a title.',
+      'A row of a list that is no person: that is MenuRow’s.',
+    ],
+    instead: 'MenuRow',
+    states: PersonNameStates,
   },
   {
     group: 'Molecules',

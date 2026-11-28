@@ -2,12 +2,16 @@ import {
   type AddEmployeeRequest,
   addEmployeeRequestSchema,
   type CustomField,
+  dayIsValid,
   employeeCodeIsValid,
   fieldValueIsValid,
   fieldValueToStore,
   IMPORT_MAX_ROWS,
   type Language,
+  LICENCE_CLASSES,
   normaliseEmployeeCode,
+  type Personal,
+  shortNameSchema,
   type StaffSetup,
   staffConfig,
 } from '@credo/shared';
@@ -20,13 +24,47 @@ export type Table = Cell[][];
 /** A column of the staff file: one of the form's built-in fields, or one of the company's own. */
 export type Column =
   | {
-      key: 'name' | 'code' | 'phone' | 'personalPhone' | 'department' | 'position' | 'note';
+      key:
+        | 'name'
+        | 'code'
+        | 'phone'
+        | 'personalPhone'
+        | 'department'
+        | 'position'
+        | 'note'
+        | PersonalColumn;
       field?: undefined;
     }
   | { key: string; field: CustomField };
 
+/** The columns of the short name and the personal items, in the order the sheet has them. */
+export const PERSONAL_COLUMNS = [
+  'shortName',
+  'idCard',
+  'licenceNumber',
+  'licenceClass',
+  'licenceExpires',
+  'birthDate',
+  'startDate',
+  'address',
+] as const;
+export type PersonalColumn = (typeof PERSONAL_COLUMNS)[number];
+
+/** The switch that keeps each personal column. */
+const SWITCH_OF = {
+  shortName: 'shortName',
+  idCard: 'idCard',
+  licenceNumber: 'licence',
+  licenceClass: 'licence',
+  licenceExpires: 'licence',
+  birthDate: 'birthDate',
+  startDate: 'startDate',
+  address: 'address',
+} as const;
+
 /** The columns the add form shows for this company, in the form's order: the second phone only
- * while the company keeps it, then the company's own fields. */
+ * while the company keeps it, the short name and the personal items each while it keeps them, then
+ * the company's own fields. */
 export function columnsOf(setup: StaffSetup): Column[] {
   const { fields, customFields } = staffConfig(setup);
   return [
@@ -37,6 +75,7 @@ export function columnsOf(setup: StaffSetup): Column[] {
     { key: 'department' },
     { key: 'position' },
     { key: 'note' },
+    ...PERSONAL_COLUMNS.filter((key) => fields[SWITCH_OF[key]]).map((key) => ({ key }) as const),
     ...customFields.map((field) => ({ key: field.key, field })),
   ];
 }
@@ -94,6 +133,14 @@ export function templateSheets(
       department: unit(setup.departments, row),
       position: unit(setup.positions, row),
       note: '',
+      shortName: words.sampleShortName,
+      idCard: words.sampleIdCard,
+      licenceNumber: words.sampleLicenceNumber,
+      licenceClass: ['B', 'C'][row],
+      licenceExpires: `2030-0${row + 1}-15`,
+      birthDate: `1990-0${row + 1}-15`,
+      startDate: `2026-0${row + 1}-15`,
+      address: words.sampleText,
     }[column.key as 'name'];
   };
   const names = (list: readonly { name: string }[]) => list.map((item) => item.name).join(', ');
@@ -117,6 +164,14 @@ export function templateSheets(
       department: words.writeDepartment.replaceAll('{{names}}', names(setup.departments)),
       position: words.writePosition.replaceAll('{{names}}', names(setup.positions)),
       note: words.writeNote,
+      shortName: words.writeShortName,
+      idCard: words.writeIdCard,
+      licenceNumber: words.writeLicenceNumber,
+      licenceClass: words.writeLicenceClass.replaceAll('{{names}}', LICENCE_CLASSES.join(', ')),
+      licenceExpires: words.writeDate,
+      birthDate: words.writeDate,
+      startDate: words.writeDate,
+      address: words.writeText,
     }[column.key as 'name'];
   };
   return [
@@ -150,6 +205,8 @@ export type Problem =
   | { kind: 'department'; name: string }
   | { kind: 'position'; name: string }
   | { kind: 'field'; field: CustomField }
+  /** A short name or a personal item the add refuses, by the column it is in. */
+  | { kind: 'personal'; column: PersonalColumn }
   /** Every cell fits, but the row as a whole is no add (its details together are too long). */
   | { kind: 'row' };
 
@@ -239,7 +296,20 @@ export function readStaff(table: Table, setup: StaffSetup, taken: ReadonlySet<st
       if (fieldValueIsValid(field, value)) keep(field.key, fieldValueToStore(field, value));
       else problems.push({ kind: 'field', field });
     }
-    const asked = { name, ...(code === '' ? {} : { code }), extra, departmentId, positionId };
+    const { shortName, personal } = readPersonal(
+      cell,
+      (key) => row[where.get(key) ?? -1],
+      problems,
+    );
+    const asked = {
+      name,
+      ...(code === '' ? {} : { code }),
+      extra,
+      departmentId,
+      positionId,
+      ...(shortName === undefined ? {} : { shortName }),
+      ...(personal === undefined ? {} : { personal }),
+    };
     // The row as the add reads it, so no row that the add would refuse is offered.
     if (problems.length === 0 && !addEmployeeRequestSchema.safeParse(asked).success) {
       problems.push({ kind: 'row' });
@@ -269,4 +339,71 @@ function choiceValue(field: CustomField, typed: string) {
       plain(option.label.en) === plain(typed),
   );
   return found?.value ?? typed;
+}
+
+/** A cell that holds a number gives back the digits it lost: a sheet drops the leading zeros of an
+ * ID card or a licence number it reads as a number. Anything else is as typed. */
+const digitsOf = (raw: Cell | undefined) =>
+  typeof raw === 'number' && Number.isInteger(raw) && raw >= 0
+    ? String(raw).padStart(12, '0')
+    : textOf(raw);
+
+/** A licence class as typed, in any case, with or without "Hạng" or "Class" before it. */
+const classOf = (typed: string) => {
+  const bare = plain(typed)
+    .replace(/^(hang|class)\s*/, '')
+    .toUpperCase();
+  return LICENCE_CLASSES.find((each) => each === bare);
+};
+
+/**
+ * The short name and the personal items of a row: each is checked as the add checks it, and one that
+ * is not refused is a problem of its column. An empty cell says nothing, and a column the company
+ * does not keep is not in the sheet's map, so it reads empty.
+ */
+function readPersonal(
+  cell: (key: string) => string,
+  raw: (key: string) => Cell | undefined,
+  problems: Problem[],
+): { shortName?: string; personal?: Personal } {
+  const refuse = (column: PersonalColumn) => problems.push({ kind: 'personal', column });
+  const day = (key: 'birthDate' | 'startDate' | 'licenceExpires') => {
+    const typed = cell(key);
+    if (typed === '') return undefined;
+    if (!dayIsValid(typed)) {
+      refuse(key);
+      return undefined;
+    }
+    return typed;
+  };
+  const shortName = cell('shortName');
+  if (shortName !== '' && !shortNameSchema.safeParse(shortName).success) refuse('shortName');
+  const idCard = digitsOf(raw('idCard'));
+  if (idCard !== '' && !/^\d{12}$/.test(idCard)) refuse('idCard');
+  const number = digitsOf(raw('licenceNumber'));
+  if (number !== '' && !/^[A-Za-z0-9]{1,20}$/.test(number)) refuse('licenceNumber');
+  const typedClass = cell('licenceClass');
+  const licenceClass = typedClass === '' ? undefined : classOf(typedClass);
+  if (typedClass !== '' && licenceClass === undefined) refuse('licenceClass');
+  const expires = day('licenceExpires');
+  const birthDate = day('birthDate');
+  const startDate = day('startDate');
+  const address = cell('address');
+  if (address.length > 500) refuse('address');
+  const licence = {
+    ...(number === '' ? {} : { number }),
+    ...(licenceClass === undefined ? {} : { class: licenceClass }),
+    ...(expires === undefined ? {} : { expires }),
+  };
+  const personal: Personal = {
+    ...(idCard === '' ? {} : { idCard }),
+    ...(Object.keys(licence).length === 0 ? {} : { licence }),
+    ...(birthDate === undefined ? {} : { birthDate }),
+    ...(startDate === undefined ? {} : { startDate }),
+    ...(address === '' ? {} : { address }),
+  };
+  return {
+    ...(shortName === '' ? {} : { shortName }),
+    ...(Object.keys(personal).length === 0 ? {} : { personal }),
+  };
 }
