@@ -732,7 +732,10 @@ export function createFakeApi({
       action,
       targetId,
       memo: { by: by?.name ?? ROOT.name, before, after, outcome: 'saved' },
-      createdAt: new Date().toISOString(),
+      // Counted minutes on the data set's day, so a scene reads the same each time it is drawn.
+      createdAt: new Date(
+        Date.parse(`${DEMO_TODAY}T09:00:00Z`) + logged.length * 60_000,
+      ).toISOString(),
     });
   };
   /** One's own act, entered under one's own person: the root has none. */
