@@ -39,6 +39,7 @@ import {
 import { type PageProps, refusal, useLoad } from '../../page';
 import { putDoc, useCopy } from '../../copies';
 import { PermissionEditor } from '../../parts/PermissionEditor';
+import { PersonHistory } from '../../parts/PersonHistory';
 import { PhotoPanel } from '../../parts/PhotoPanel';
 import { EmailPanel, PasskeysPanel, QrPanel } from '../../parts/SignInPanels';
 import {
@@ -598,6 +599,7 @@ function PersonForm({
                 failed={archiveFailed}
               />
             )}
+            <PersonHistory page={page} id={employee.id} version={doc.version} />
           </Stack>
         }
       />

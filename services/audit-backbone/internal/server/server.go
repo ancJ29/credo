@@ -73,6 +73,7 @@ func Build(writeKey string, d Domains, buildVersion string, now func() time.Time
 	}
 	activity.RegisterWriter(s.keyed, d.Writer, now)
 	activity.RegisterTokens(s.keyed, s.key.Mint)
+	activity.RegisterKeyedReader(s.keyed, d.Reader)
 	// The one registration that gets the open mux. Nothing that writes or mints
 	// may ever be registered here.
 	activity.RegisterReader(s.open, d.Reader)

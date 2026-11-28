@@ -224,6 +224,7 @@ const PROOF: Record<string, (w: (typeof DICTIONARIES)['en']) => string> = {
     `button: ${w.person.passkeysConfirm.replace('{{name}}', 'Nguyễn Thị Lan')}`,
   'admin-staff:staff-33-person-passkeys-removed': (w) =>
     `status: ${w.person.passkeysRemoved.replace('{{name}}', 'Nguyễn Thị Lan')}`,
+  'admin-staff:staff-34-history': (w) => `heading: ${w.history.did.save}`,
   'office-staff:office-1-menu': (w) => `link: ${w.nav.staff}`,
   'office-staff:office-2-add': (w) => `region: ${w.person.signInNotYet}`,
   'office-staff:office-3-forbidden': (w) => `heading: ${w.forbidden.title}`,

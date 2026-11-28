@@ -196,7 +196,7 @@ export function registerOwnPasskeyRoutes<Who extends Signed>(
     { ...forClient, config: { audit: 'employee.passkey' } },
     async (request, reply) => {
       const who = await signedIn(request);
-      const entry = declare(request, personOf(who));
+      const entry = declare(request, personOf(who), who.employeeId ?? undefined);
       await mustBeOn(request);
       if (now() - who.issuedAt > ADD_FRESH_MS) throw new HttpError(403, 'Forbidden');
       const handle = who.employeeId ?? request.tenantId;
@@ -243,7 +243,7 @@ export function registerOwnPasskeyRoutes<Who extends Signed>(
       request,
     ): Promise<{ passkeys: OwnPasskeyListReply['passkeys']; session: SessionReplyBody }> => {
       const who = await signedIn(request);
-      const entry = declare(request, personOf(who));
+      const entry = declare(request, personOf(who), who.employeeId ?? undefined);
       const device = deviceOf(request);
       await mustBeOn(request);
       const { id } = parse(z.object({ id: z.string().max(1024) }), request.params);
