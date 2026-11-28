@@ -32,6 +32,7 @@ import {
   meReplySchema,
   ownPasskeyListReplySchema,
   ownPasskeyRemovedReplySchema,
+  personHistoryReplySchema,
   personPasskeysReplySchema,
   clientLinkPath,
   SIGN_UP_WAITING,
@@ -171,6 +172,11 @@ describe('the fake Api', () => {
     parses('removePersonPasskeys', personPasskeysReplySchema, {
       count: await api.removePersonPasskeys(DEMO_EMPLOYEES[0]?.id ?? ''),
     });
+    parses(
+      'personHistory',
+      personHistoryReplySchema,
+      await api.personHistory(DEMO_EMPLOYEES[0]?.id ?? ''),
+    );
     const lan = fake('', { client: `fake.session.${DEMO_EMPLOYEES[0]?.id}` });
     parses('ownPasskeys', ownPasskeyListReplySchema, { passkeys: await lan.ownPasskeys() });
     parses(
@@ -497,6 +503,7 @@ describe('the fake Api', () => {
         'ownPasskeys',
         'ownPasskeyRemove',
         'personPasskeys',
+        'personHistory',
         'removePersonPasskeys',
         'signUp',
         'listSignUps',
@@ -1004,6 +1011,91 @@ describe('the fake Api', () => {
     );
     expect(await status(api.personPasskeys(lanId))).toBe(404);
     expect(await status(api.removePersonPasskeys(lanId))).toBe(404);
+  });
+
+  it('19: The fake answers a person’s history from its own writes alone: each act of a person, one’s own acts, newest first, a page at a time, and a refused read as the real one refuses', async () => {
+    const lanId = DEMO_EMPLOYEES[0]?.id ?? '';
+    const hungId = DEMO_EMPLOYEES[1]?.id ?? '';
+    const baoId = DEMO_EMPLOYEES[3]?.id ?? '';
+    const held: { client?: string } = { client: 'fake.session' };
+    const api = fake('', held, true);
+    const actions = async (id: string) =>
+      (await api.personHistory(id)).lines.map((line) => line.action);
+
+    // the data set's own past is no one's history: only what was written here
+    expect(await api.personHistory(hungId)).toEqual({ lines: [], next: null });
+
+    const doc = (await api.getEmployee(hungId)).employee;
+    const saved = await api.saveEmployee(hungId, {
+      version: 'e1',
+      name: `${doc.name} Jr`,
+      extra: { ...doc.extra, phone: '0900' },
+    });
+    if (saved.kind !== 'saved') throw new Error('a save at the version read is saved');
+    await api.setPassword(hungId, null);
+    const coded = await api.changeCode(hungId, { version: 'e2', code: 'EMP-0099' });
+    if (coded.kind !== 'changed') throw new Error('a free code is taken');
+    const mailed = await api.setEmail(hungId, { version: 'e3', email: 'hung@example.test' });
+    if (mailed.kind !== 'set') throw new Error('a free email is taken');
+    await api.issueQr(hungId);
+    await api.savePhoto(hungId, { photo: DEMO_PHOTO ?? '', version: '' });
+    await api.archiveEmployee(hungId, 'e4');
+    await api.restoreEmployee(hungId, 'e5');
+    await api.removePersonPasskeys(hungId);
+    const added = await api.addEmployee({ name: 'Mới', code: 'EMP-0100', extra: {} });
+    if (added.kind !== 'added') throw new Error('a free code is added');
+    const imported = await api.importEmployees([{ name: 'Nhập', code: 'EMP-0101', extra: {} }]);
+    const [one] = imported.results;
+    if (one?.kind !== 'added') throw new Error('a free code is imported');
+
+    expect(await actions(hungId)).toEqual([
+      'employee.passkeysRemove',
+      'employee.restore',
+      'employee.archive',
+      'employee.photo',
+      'employee.qr',
+      'employee.email',
+      'employee.code',
+      'employee.password',
+      'employee.save',
+    ]);
+    expect((await api.personHistory(hungId)).lines.at(-1)).toMatchObject({
+      by: DEMO_ROOT_NAME,
+      changed: ['name', 'phone'],
+    });
+    expect(await actions(added.reply.employee.employee.id)).toEqual(['employee.create']);
+    expect(await actions(one.employee.id)).toEqual(['employee.import']);
+
+    // one's own acts are entered under oneself; the root has no person to enter them under
+    held.client = `fake.session.${baoId}`;
+    await api.changePassword('old', 'Valid-pass-1!');
+    await api.ownPasskeyAdd({ token: 'fake.token', response: CREDENTIAL });
+    held.client = `fake.session.${lanId}`;
+    await api.ownPasskeyRemove(DEMO_PERSON_PASSKEYS[0]?.id ?? '');
+    held.client = 'fake.session';
+    await api.changePassword('old', 'Valid-pass-1!');
+    expect(await actions(baoId)).toEqual(['employee.passkey', 'employee.password']);
+    expect(await actions(lanId)).toEqual(['employee.passkeyRemove']);
+    expect((await api.personHistory(baoId)).lines[1]).toMatchObject({
+      by: DEMO_EMPLOYEES[3]?.name,
+    });
+
+    // twenty to a page, the cursor the last line's
+    for (let n = 0; n < 20; n++) await api.setPassword(lanId, null);
+    const first = await api.personHistory(lanId);
+    expect(first.lines).toHaveLength(20);
+    expect(first.next).toBe(first.lines.at(-1)?.id);
+    const second = await api.personHistory(lanId, first.next ?? '');
+    expect(second.lines.map((line) => line.action)).toEqual(['employee.passkeyRemove']);
+    expect(second.next).toBeNull();
+    expect(await status(api.personHistory(lanId, 'not-a-line'))).toBe(400);
+
+    // refused as the BFF refuses
+    expect(await status(fake('').personHistory(lanId))).toBe(401);
+    held.client = `fake.session.${DEMO_EMPLOYEES[4]?.id}`;
+    expect(await status(api.personHistory(lanId))).toBe(403);
+    held.client = 'fake.session';
+    expect(await status(api.personHistory('no-one'))).toBe(404);
   });
 
   it('18: The fake takes a sign-up and shows its address waiting, refuses a taken, a kept and a waiting address, and a full queue', async () => {

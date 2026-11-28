@@ -2,12 +2,18 @@ import { describe, expect, it } from 'vitest';
 import {
   ActivityError,
   ACTIONS,
+  AUDIT_READ_TIMEOUT_MS,
   AUDIT_TIMEOUT_MS,
   createActivityClient,
   entryLine,
+  HISTORY_PAGE,
+  PERSON_ACTIONS,
+  personHistoryReplySchema,
+  personLineOf,
   readEntriesByTarget,
   type ReadEntry,
 } from './activity';
+import type { StaffSetup } from './staff';
 
 describe('the actions of a removed passkey', () => {
   it('11: one’s own removal and the root’s removal of all each read in words', () => {
@@ -215,5 +221,251 @@ describe('a printed line', () => {
     expect(entryLine({ ...base, memo: { odd: true }, action: 'thing.done' })).toBe(
       '2026-11-10T10:00:00.000Z  employee.7  thing.done',
     );
+  });
+});
+
+describe('reading one record of one client under the key', () => {
+  const entries = [
+    {
+      id: 'a',
+      clientId: 'c 1',
+      actorId: 'root',
+      action: 'employee.save',
+      targetId: 'p 1',
+      memo: {},
+      createdAt: 'z',
+    },
+  ];
+
+  it('asks the keyed route for the path’s client and record, with the page asked for, and answers its cursor', async () => {
+    const body = { activities: entries, nextCursor: 'abc' };
+    const { calls, call } = fake(new Response(JSON.stringify(body), { status: 200 }));
+    const page = await client(call).readTarget('c 1', 'p 1', { after: 'xyz', limit: HISTORY_PAGE });
+    expect(page).toEqual({ entries, next: 'abc' });
+    expect(calls[0]?.url).toBe(
+      'http://audit.test/api/activities/of/c%201/by-target/p%201?limit=20&cursor=xyz',
+    );
+    expect(calls[0]?.init.method).toBe('GET');
+    expect(new Headers(calls[0]?.init.headers).get('x-internal-access-key')).toBe('write-key');
+  });
+
+  it('asks for no page by default, and the last page has no cursor', async () => {
+    const { calls, call } = fake(
+      new Response(JSON.stringify({ activities: entries }), { status: 200 }),
+    );
+    expect(await client(call).readTarget('c', 'p')).toEqual({ entries, next: null });
+    expect(calls[0]?.url).toBe('http://audit.test/api/activities/of/c/by-target/p?');
+  });
+
+  it('refuses a refusal, a page in no known shape and a body that is not JSON', async () => {
+    const no = fake(new Response('{}', { status: 400 }));
+    await expect(client(no.call).readTarget('c', 'p')).rejects.toMatchObject({
+      status: 400,
+      message: 'the audit service answered 400 to a read',
+    });
+    const odd = fake(new Response('{"activities":3}', { status: 200 }));
+    await expect(client(odd.call).readTarget('c', 'p')).rejects.toMatchObject({ status: null });
+    const text = fake(new Response('<html>', { status: 200 }));
+    await expect(client(text.call).readTarget('c', 'p')).rejects.toMatchObject({ status: null });
+  });
+
+  it('has a bound of its own, longer than a write’s, and is not held past it', async () => {
+    expect(AUDIT_READ_TIMEOUT_MS).toBe(5_000);
+    expect(AUDIT_READ_TIMEOUT_MS).toBeGreaterThan(AUDIT_TIMEOUT_MS);
+    const hanging: typeof fetch = (_url, init) =>
+      new Promise((_resolve, reject) => {
+        init?.signal?.addEventListener('abort', () => reject(new Error('aborted')));
+      });
+    const slow = createActivityClient({
+      baseUrl: 'http://audit.test',
+      key: 'k',
+      fetch: hanging,
+      timeoutMs: 1,
+      readTimeoutMs: 50,
+    });
+    const began = Date.now();
+    await expect(slow.readTarget('c', 'p')).rejects.toMatchObject({ status: null });
+    expect(Date.now() - began).toBeGreaterThanOrEqual(40);
+  });
+
+  it('takes the read bound from the constant when none is given', async () => {
+    const seen: (AbortSignal | null | undefined)[] = [];
+    const call: typeof fetch = (_url, init) => {
+      seen.push(init?.signal);
+      return Promise.resolve(new Response('{"activities":[]}', { status: 200 }));
+    };
+    await createActivityClient({ baseUrl: 'http://a.test', key: 'k', fetch: call }).readTarget(
+      'c',
+      'p',
+    );
+    expect(seen[0]).toBeInstanceOf(AbortSignal);
+  });
+});
+
+describe('a line of a person’s history', () => {
+  const person = {
+    id: '3f1c1d4e-5b6a-4c7d-8e9f-0a1b2c3d4e5f',
+    code: 'EMP-1',
+    name: 'Mai',
+    department: { id: '11111111-1111-4111-8111-111111111111', name: 'Kho' },
+    position: { id: '22222222-2222-4222-8222-222222222222', name: 'Trưởng' },
+    permissions: {},
+    archived: false,
+    extra: {},
+  };
+  const setup = (over: Partial<StaffSetup> = {}): StaffSetup => ({
+    departments: [],
+    positions: [],
+    extra: {},
+    ...over,
+  });
+  const own = {
+    key: 'size',
+    label: { vi: 'Cỡ áo', en: 'Shirt size' },
+    kind: 'text' as const,
+    options: [],
+    inList: false,
+  };
+  const entry = (action: string, memo: unknown): ReadEntry => ({
+    id: 'e1',
+    clientId: 'c1',
+    actorId: 'root',
+    action,
+    targetId: person.id,
+    memo,
+    createdAt: '2026-11-28T10:00:00.000Z',
+  });
+  const saved = (before: unknown, after: unknown, by = 'Lan') =>
+    entry('employee.save', { by, before, after, outcome: 'saved' });
+  const viewer = { setup: setup(), root: true };
+
+  it('names the acts done to a person and no other', () => {
+    expect(PERSON_ACTIONS).toHaveLength(13);
+    for (const action of PERSON_ACTIONS) {
+      expect(personLineOf(entry(action, { by: 'Lan', before: null, after: null }), viewer)).toEqual(
+        { id: 'e1', action, by: 'Lan', at: '2026-11-28T10:00:00.000Z' },
+      );
+    }
+    expect(personLineOf(entry('customer.save', { by: 'Lan' }), viewer)).toBeNull();
+    expect(personLineOf(entry('staff.setup', { by: 'Lan' }), viewer)).toBeNull();
+  });
+
+  it('drops a refused attempt, and a memo in no known shape', () => {
+    expect(
+      personLineOf(entry('employee.code', { by: 'Lan', before: null, outcome: 'refused' }), viewer),
+    ).toBeNull();
+    expect(personLineOf(entry('employee.code', 'odd'), viewer)).toBeNull();
+    expect(personLineOf(entry('employee.code', { before: null }), viewer)).toBeNull();
+  });
+
+  it('names a save’s fields in the page’s order, never a value', () => {
+    const full = setup({
+      fields: {
+        personalPhone: true,
+        photo: false,
+        startDate: true,
+        birthDate: true,
+        address: true,
+      },
+      customFields: [own],
+    });
+    const before = { ...person, extra: { phone: '1', note: 'a', size: 'M', address: 'x' } };
+    const after = {
+      ...person,
+      name: 'Mai Linh',
+      department: null,
+      position: { ...person.position, name: 'Trưởng ca' },
+      permissions: { 'staff.canView': true },
+      extra: {
+        phone: '2',
+        personalPhone: '3',
+        note: 'b',
+        size: 'L',
+        startDate: '2026-01-01',
+        birthDate: '1990-01-01',
+        address: 'y',
+      },
+    };
+    const line = personLineOf(saved(before, after), { setup: full, root: true });
+    expect(line?.changed).toEqual([
+      'name',
+      'department',
+      'startDate',
+      'birthDate',
+      'address',
+      'phone',
+      'personalPhone',
+      'note',
+      { own: 'size', label: own.label },
+      'permissions',
+    ]);
+    expect(JSON.stringify(line)).not.toMatch(/Mai Linh|Trưởng ca|"2"|"3"|"b"|"L"|"y"/);
+    expect(personHistoryReplySchema.safeParse({ lines: [line], next: null }).success).toBe(true);
+  });
+
+  it('names no unit renamed, no switched-off item, no removed field, no unknown key, and permissions to the root alone', () => {
+    const before = { ...person, extra: { phone: '1', personalPhone: 'p', gone: 'g', secret: 's' } };
+    const after = {
+      ...person,
+      department: { ...person.department, name: 'Kho mới' },
+      permissions: { 'staff.canView': true },
+      extra: {
+        phone: '1',
+        personalPhone: 'q',
+        gone: 'h',
+        secret: 't',
+        startDate: '2026-01-01',
+        size: 'L',
+      },
+    };
+    const nothing = personLineOf(saved(before, after), { setup: setup(), root: false });
+    expect(nothing).toEqual({
+      id: 'e1',
+      action: 'employee.save',
+      by: 'Lan',
+      at: '2026-11-28T10:00:00.000Z',
+    });
+    const root = personLineOf(saved(before, after), { setup: setup(), root: true });
+    expect(root?.changed).toEqual(['permissions']);
+  });
+
+  it('shows a save that changed nothing, and one whose records are in no known shape, as a save alone', () => {
+    expect(personLineOf(saved(person, { ...person }), viewer)?.changed).toBeUndefined();
+    const full = setup({
+      fields: {
+        personalPhone: true,
+        photo: false,
+        startDate: true,
+        birthDate: true,
+        address: true,
+      },
+      customFields: [own],
+    });
+    expect(
+      personLineOf(saved(person, { ...person }), { setup: full, root: true })?.changed,
+    ).toBeUndefined();
+    expect(personLineOf(saved(person, 'odd'), viewer)?.changed).toBeUndefined();
+    expect(personLineOf(saved('odd', person), viewer)?.changed).toBeUndefined();
+    expect(personLineOf(saved(person, { ...person, department: null }), viewer)?.changed).toEqual([
+      'department',
+    ]);
+    expect(personLineOf(saved(person, { ...person, position: null }), viewer)?.changed).toEqual([
+      'position',
+    ]);
+  });
+
+  it('refuses a reply that carries a value', () => {
+    const line = { id: 'a', action: 'employee.save', by: 'Lan', at: 'z' };
+    expect(personHistoryReplySchema.safeParse({ lines: [line], next: null }).success).toBe(true);
+    expect(
+      personHistoryReplySchema.safeParse({
+        lines: [{ ...line, changed: ['phone'], value: '0901' }],
+        next: null,
+      }).success,
+    ).toBe(false);
+    expect(
+      personHistoryReplySchema.safeParse({ lines: [{ ...line, changed: ['0901234'] }], next: null })
+        .success,
+    ).toBe(false);
   });
 });

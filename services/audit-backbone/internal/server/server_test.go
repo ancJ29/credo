@@ -81,6 +81,7 @@ var everyRoute = []route{
 	{"POST " + activity.Prefix, plain(http.MethodPost, activity.Prefix,
 		`{"activities":[{"clientId":"acme","actorId":"emp-1","action":"x"}]}`)},
 	{"POST " + activity.TokensPath, plain(http.MethodPost, activity.TokensPath, `{"clientId":"acme"}`)},
+	{"GET of a client by-target", plain(http.MethodGet, activity.Prefix+"/of/acme/by-target/emp-1", "")},
 }
 
 // The open listener's routes. Each takes a read token.

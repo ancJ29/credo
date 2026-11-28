@@ -77,6 +77,7 @@ import { registerRootPasswordRoutes } from './routes/root-password';
 import { registerManifestRoute } from './routes/manifest';
 import { registerPictureRoutes } from './routes/pictures';
 import { registerStaffRoutes } from './routes/staff';
+import { registerPersonHistory } from './routes/person-history';
 import { registerStaffCopy } from './routes/staff-copy';
 
 declare module 'fastify' {
@@ -589,7 +590,7 @@ export function buildApp({
     { ...forClient, config: { audit: 'employee.password' } },
     async (request): Promise<SessionReplyBody> => {
       const who = await signedIn(request);
-      const entry = declare(request, personOf(who));
+      const entry = declare(request, personOf(who), who.employeeId ?? undefined);
       const device = deviceOf(request);
       const body = parse(changeOwnPasswordRequestSchema, request.body);
       const counted = await countTry(request.storage, waitKey, who.signInName, now);
@@ -735,6 +736,7 @@ export function buildApp({
 
   registerStaffRoutes(app, { now, forClient, signedIn, mustBeRoot, mustCan });
   registerStaffCopy(app, { forClient, signedIn, mustCan, build });
+  registerPersonHistory(app, { forClient, signedIn, mustCan, activity });
   registerListRoutes(app, { now, forClient, signedIn, mustBeRoot, mustCan, build });
   const requests = registerOrderRoutes(app, { now, forClient, signedIn, mustBeRoot, mustCan });
   registerDeliveryPhotoRoutes(app, { now, forClient, photoStore }, requests);

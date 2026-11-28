@@ -63,6 +63,8 @@ on 2026-11-18 with that writer, and its id stays unused.
   Register through the `listener`'s `HandleFunc` and never on `l.mux` directly.
   `TestEveryRegisteredRouteIsListed` reads the recorded patterns, so a route
   added without an entry in `everyRoute` or `everyOpenRoute` fails the gate.
+  The keyed listener also serves one read, the feed by subject for a tenant the path names
+  (`RegisterKeyedReader`), since its holder already mints a token for any tenant.
 - **One gate covers each whole mux, unknown paths included:** the key on the
   keyed, the read token on the open. Only `GET /health`, and on the open
   listener a preflight, answer before it. A 404 for an unknown path beside a

@@ -105,6 +105,8 @@ import {
   type OwnPasskeyItem,
   ownPasskeyListReplySchema,
   type OwnPasskeyRemovedReply,
+  type PersonHistoryReply,
+  personHistoryReplySchema,
   personPasskeysReplySchema,
   ownPasskeyRemovedReplySchema,
   type PasskeySignInRequest,
@@ -438,6 +440,15 @@ export function createApi({
       const response = await send('GET', signInRoutes.employeePasskeys(id));
       if (!response.ok) throw new ApiError(response.status);
       return (await read(response, personPasskeysReplySchema)).count;
+    },
+
+    /** One page of what was done to a person, newest first, for whoever may see the staff; `after` is
+     * the cursor the last page gave. A 503 is the log not answering, a 400 a cursor it refuses. */
+    async personHistory(id: string, after?: string): Promise<PersonHistoryReply> {
+      const query = after === undefined ? '' : `?after=${encodeURIComponent(after)}`;
+      const response = await send('GET', `${employeeRoutes.history(id)}${query}`);
+      if (!response.ok) throw new ApiError(response.status);
+      return await read(response, personHistoryReplySchema);
     },
 
     /** Removes every passkey of a person, for the root alone, and ends their sessions; the answer is

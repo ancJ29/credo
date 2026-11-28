@@ -1,0 +1,263 @@
+import {
+  type ActivityClient,
+  ActivityError,
+  employeeRoutes,
+  HISTORY_PAGE,
+  personHistoryReplySchema,
+} from '@credo/shared';
+import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
+import { clientOf, type RunningAudit, startAudit } from '../../tests/audit';
+import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
+import { personCalls, staffTenant } from '../../tests/staff';
+import { DEVICE, withAuth } from '../../tests/tenant';
+
+let cs: RunningCStorage;
+let audit: RunningAudit;
+beforeAll(async () => {
+  cs = await startCStorage(inject('cStorageBinary'));
+  audit = await startAudit(inject('auditBinary'));
+});
+afterAll(async () => {
+  await cs.stop();
+  await audit.stop();
+});
+
+type Tenant = Awaited<ReturnType<typeof staffTenant>>;
+type Call = Tenant['rootCall'];
+
+const NOW = Date.UTC(2026, 10, 28, 9, 0, 0);
+const SIZE = { key: 'size', label: { vi: 'Cỡ áo', en: 'Shirt size' }, kind: 'text' };
+
+/** A tenant whose BFF logs to the real audit service, and a person the root added. */
+async function setup(activity: ActivityClient | null = clientOf(audit)) {
+  const t = await staffTenant(cs, {
+    now: () => NOW,
+    ...(activity === null ? {} : { activity }),
+  });
+  const { employee } = await personCalls.added(t.rootCall, { name: 'Mai Linh', code: 'EMP-1' });
+  return { t, person: employee.employee, version: employee.version };
+}
+
+const history = (call: Call, id: string, query = '') =>
+  call.get(`${employeeRoutes.history(id)}${query}`);
+
+/** The lines of a page the call must have answered whole. */
+async function lines(call: Call, id: string, query = '') {
+  const reply = await history(call, id, query);
+  expect(reply.statusCode).toBe(200);
+  return personHistoryReplySchema.parse(reply.json());
+}
+
+/** A save of the person as the root, over the version given; answers the new version. */
+async function save(t: Tenant, id: string, version: string, over: object) {
+  const reply = await t.rootCall.send('PUT', employeeRoutes.one(id), {
+    version,
+    name: 'Mai Linh',
+    extra: {},
+    ...over,
+  });
+  expect(reply.statusCode).toBe(200);
+  return reply.json<{ version: string }>().version;
+}
+
+describe('A person’s history is what was done to them, newest first, each act with who and when', () => {
+  it('reads an add, a save, a password and a code as lines, naming the fields a save changed and never a value', async () => {
+    const { t, person, version } = await setup();
+    const saved = await save(t, person.id, version, {
+      name: 'Mai Linh Tran',
+      extra: { phone: '0901234567', note: 'late shift' },
+    });
+    const password = 'Mai-secret-pass-77!';
+    expect(
+      (await t.rootCall.send('PUT', employeeRoutes.password(person.id), { password })).statusCode,
+    ).toBe(200);
+    expect(
+      (
+        await t.rootCall.send('PUT', employeeRoutes.code(person.id), {
+          version: saved,
+          code: 'EMP-9',
+        })
+      ).statusCode,
+    ).toBe(200);
+
+    const page = await lines(t.rootCall, person.id);
+
+    expect(page.next).toBeNull();
+    expect(page.lines.map((line) => line.action)).toEqual([
+      'employee.code',
+      'employee.password',
+      'employee.save',
+      'employee.create',
+    ]);
+    expect(page.lines.every((line) => line.by === 'root')).toBe(true);
+    expect(page.lines[2]?.changed).toEqual(['name', 'phone', 'note']);
+    expect(page.lines.every((line) => line.at === new Date(NOW).toISOString())).toBe(true);
+    const text = JSON.stringify(page);
+    for (const value of ['Mai Linh Tran', '0901234567', 'late shift', password, 'EMP-9']) {
+      expect(text).not.toContain(value);
+    }
+  });
+
+  it('names a person’s save by who made it, as shown then', async () => {
+    const { t, person } = await setup();
+    const clerk = await t.staff('CLERK', { own: { 'staff.canView': true, 'staff.canEdit': true } });
+    const doc = await personCalls.doc(t.rootCall, person.id);
+    const reply = await clerk.call.send('PUT', employeeRoutes.one(person.id), {
+      version: doc.version,
+      name: 'Mai L',
+      extra: {},
+    });
+    expect(reply.statusCode).toBe(200);
+
+    const page = await lines(t.rootCall, person.id);
+
+    expect(page.lines[0]).toMatchObject({
+      action: 'employee.save',
+      by: clerk.employee.name,
+      changed: ['name'],
+    });
+  });
+
+  it('drops a refused attempt, though the log holds it', async () => {
+    const { t, person, version } = await setup();
+    await save(t, person.id, version, { name: 'Mai L' });
+    const stale = await t.rootCall.send('PUT', employeeRoutes.one(person.id), {
+      version,
+      name: 'Other',
+      extra: {},
+    });
+    expect(stale.statusCode).toBe(409);
+
+    const held = await clientOf(audit).readTarget(t.id, person.id);
+    expect(held.entries.map((entry) => (entry.memo as { outcome: string }).outcome)).toEqual([
+      'refused',
+      'saved',
+      'saved',
+    ]);
+    expect((await lines(t.rootCall, person.id)).lines.map((line) => line.action)).toEqual([
+      'employee.save',
+      'employee.create',
+    ]);
+  });
+
+  it('names what the person’s page shows now: an own field once the setup holds it, never a field switched off or a key the page does not know', async () => {
+    const { t, person, version } = await setup();
+    await save(t, person.id, version, {
+      extra: { size: 'L', personalPhone: '0900', secret: 'hidden' },
+    });
+    expect((await lines(t.rootCall, person.id)).lines[0]?.changed).toBeUndefined();
+
+    await t.setup({ customFields: [SIZE], fields: { personalPhone: true, photo: false } });
+    expect((await lines(t.rootCall, person.id)).lines[0]?.changed).toEqual([
+      'personalPhone',
+      { own: 'size', label: SIZE.label },
+    ]);
+  });
+
+  it('names the permissions to the root alone', async () => {
+    const { t, person, version } = await setup();
+    await save(t, person.id, version, { permissions: { 'orders.canView': true } });
+    const viewer = await t.staff('VIEWER', { own: { 'staff.canView': true } });
+
+    expect((await lines(t.rootCall, person.id)).lines[0]?.changed).toEqual(['permissions']);
+    expect((await lines(viewer.call, person.id)).lines[0]?.changed).toBeUndefined();
+  });
+
+  it('has the person’s own password change, from now on, by their own name', async () => {
+    const { t } = await setup();
+    const own = await t.staff('OWN', { own: { 'staff.canView': true } });
+    const changed = await t.app.inject({
+      method: 'PUT',
+      url: '/api/auth/password',
+      headers: { ...withAuth(own.authId), 'x-device-id': DEVICE },
+      payload: { current: own.password, password: 'Own-new-pass-77!' },
+    });
+    expect(changed.statusCode).toBe(200);
+
+    const page = await lines(t.rootCall, own.employee.id);
+
+    expect(page.lines).toEqual([
+      expect.objectContaining({ action: 'employee.password', by: own.employee.name }),
+    ]);
+  });
+
+  it('reads the log of this client alone', async () => {
+    const { t, person } = await setup();
+    const other = await staffTenant(cs, { code: 'other-co', activity: clientOf(audit) });
+    const there = await personCalls.added(other.rootCall, { name: 'Else', code: 'EMP-1' });
+
+    expect((await lines(t.rootCall, person.id)).lines).toHaveLength(1);
+    expect((await history(t.rootCall, there.employee.employee.id)).statusCode).toBe(404);
+    expect((await lines(other.rootCall, there.employee.employee.id)).lines).toHaveLength(1);
+  });
+});
+
+describe('A person’s history comes in pages of twenty, each asked for by the cursor the last one gave', () => {
+  it('answers twenty lines and a cursor, then the rest and none', async () => {
+    const { t, person } = await setup();
+    await clientOf(audit).log(
+      Array.from({ length: 24 }, (_, index) => ({
+        clientId: t.id,
+        actorId: 'root',
+        action: 'employee.photo' as const,
+        targetId: person.id,
+        memo: { by: `Lan ${index}`, before: null, after: null, outcome: 'saved' },
+        timestamp: new Date(NOW + index).toISOString(),
+      })),
+    );
+
+    const first = await lines(t.rootCall, person.id);
+    expect(first.lines).toHaveLength(HISTORY_PAGE);
+    expect(first.next).not.toBeNull();
+    const second = await lines(t.rootCall, person.id, `?after=${first.next}`);
+    expect(second.lines).toHaveLength(5);
+    expect(second.next).toBeNull();
+    const ids = [...first.lines, ...second.lines].map((line) => line.id);
+    expect(new Set(ids).size).toBe(25);
+  });
+
+  it('refuses a cursor that is no text, one the log refuses, and a query it does not know, as a 400', async () => {
+    const { t, person } = await setup();
+    for (const query of ['?after=!!', '?after=', '?after=abc', '?page=2']) {
+      expect((await history(t.rootCall, person.id, query)).statusCode, query).toBe(400);
+    }
+  });
+});
+
+describe('Who may read a person’s history, and when it cannot be read', () => {
+  it('is answered to whoever may see the staff, and refused to the rest and to no one signed in', async () => {
+    const { t, person } = await setup();
+    const viewer = await t.staff('VIEWER', { own: { 'staff.canView': true } });
+    const none = await t.staff('NONE');
+
+    expect((await history(viewer.call, person.id)).statusCode).toBe(200);
+    expect((await history(none.call, person.id)).statusCode).toBe(403);
+    expect((await history(t.as(''), person.id)).statusCode).toBe(401);
+  });
+
+  it('is a 404 for an id no person holds, or no id', async () => {
+    const { t } = await setup();
+    for (const id of ['9b1f6b0e-7c1d-4f4e-9a7f-2f6f0f3a1b11', 'nobody']) {
+      expect((await history(t.rootCall, id)).statusCode, id).toBe(404);
+    }
+  });
+
+  it('is a 503 with no log configured, one that does not answer, or one that refuses', async () => {
+    const real = clientOf(audit);
+    const failing = (error: Error): ActivityClient => ({
+      ...real,
+      readTarget: () => Promise.reject(error),
+    });
+    for (const activity of [
+      null,
+      failing(new ActivityError(null, 'did not answer')),
+      failing(new ActivityError(500, 'broke')),
+      failing(new Error('odd')),
+    ]) {
+      const { t, person } = await setup(activity);
+      const reply = await history(t.rootCall, person.id);
+      expect(reply.statusCode).toBe(503);
+      expect(reply.body).not.toContain(audit.key);
+    }
+  });
+});

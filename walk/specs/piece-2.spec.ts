@@ -7,8 +7,8 @@ import { required, shot, virtualAuthenticator, WIDTHS } from '../support';
 
 /**
  * Piece 2's groups A, B, C and D, four walks in one run: the staff setup and the staff list, the person's
- * pages, the import, the office's and the phone's, fifty-one screens, each in Vietnamese and in English
- * at the three widths (51 × 2 × 3 = 306). The `fake` project runs it on `pnpm fake -- …`, the UI alone over the data set,
+ * pages, the import, the office's and the phone's, fifty-two screens, each in Vietnamese and in English
+ * at the three widths (52 × 2 × 3 = 312). The `fake` project runs it on `pnpm fake -- …`, the UI alone over the data set,
  * and keeps the pictures as the full run's reference; the `full` project runs it on the stack
  * (`pnpm stack -- …`) and compares them with the bases, or with the fake run's pictures. Each screen opens at an address of its own, so a screen never meets
  * what an earlier one changed. Words come from the app's own dictionaries.
@@ -567,6 +567,17 @@ async function walk(page: Page, language: Language, width: number) {
   );
   await at('staff-33-person-passkeys-removed');
 
+  // 34. What was done to a person: a phone number saved, then the history opened. The times are the
+  // run's own, so they are masked.
+  await open(page, language, { path: '/staff' });
+  await personNamed(page, 'Trần Văn Hùng');
+  await typed(words.person.phone, '0909 555 777');
+  await press(words.person.save);
+  await expect(page.getByRole('status')).toHaveText(words.person.saved);
+  await press(words.history.open);
+  await expect(page.getByRole('heading', { name: words.history.did.save })).toBeVisible();
+  await at('staff-34-history', [page.getByTestId('history-when')]);
+
   // The office's walk: people signed in by their code, as their permissions allow.
   await open(page, language, { path: '/staff', as: 'EMP-0001' });
   await expect(title(words.staff.title)).toBeVisible();
@@ -705,7 +716,7 @@ for (const [device, width] of Object.entries(WIDTHS)) {
       ['vi', 'Vietnamese'],
       ['en', 'English'],
     ] as const) {
-      test(`walks all fifty-one screens in ${name}`, async ({ page }) => {
+      test(`walks all fifty-two screens in ${name}`, async ({ page }) => {
         await walk(page, language, width);
       });
     }

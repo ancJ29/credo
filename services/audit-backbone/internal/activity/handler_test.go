@@ -24,6 +24,7 @@ func routes(t *testing.T, now time.Time) (http.Handler, *Store, *sql.DB) {
 	s, db := newStore(t)
 	mux := http.NewServeMux()
 	RegisterReader(mux, s)
+	RegisterKeyedReader(mux, s)
 	RegisterWriter(mux, s, func() time.Time { return now })
 	RegisterTokens(mux, readKey.Mint)
 	return mux, s, db
@@ -209,6 +210,41 @@ func TestAFeedReadsTheTokensTenantAlone(t *testing.T) {
 			t.Errorf("%s with acme's token = %+v, want acme's entry alone", path, f.Activities)
 		}
 	}
+}
+
+// The keyed feed by subject reads the tenant its path names, newest first, in pages by cursor, and
+// a tenant it cannot read or a cursor it cannot use is a 400.
+func TestTheKeyedFeedReadsTheTenantThePathNames(t *testing.T) {
+	h, s, _ := routes(t, time.Now())
+	mustAppend(t, s, time.Now(),
+		entry("acme", "emp-1", "first", "emp-9"), entry("acme", "emp-1", "second", "emp-9"),
+		entry("other", "emp-1", "other's", "emp-9"), entry("acme", "emp-1", "elsewhere", "emp-8"))
+	at := func(query string) *httptest.ResponseRecorder {
+		return ungatedGet(h, Prefix+"/of/acme/by-target/emp-9"+query)
+	}
+
+	one := readFeed(t, at("?limit=1"))
+	if len(one.Activities) != 1 || one.Activities[0].Action != "second" || one.NextCursor == "" {
+		t.Fatalf("the first page = %+v, want the newest alone and a cursor", one)
+	}
+	rest := readFeed(t, at("?limit=5&cursor="+one.NextCursor))
+	if len(rest.Activities) != 1 || rest.Activities[0].Action != "first" {
+		t.Fatalf("the next page = %+v, want the first entry alone", rest.Activities)
+	}
+	if w := at("?cursor=%21%21"); w.Code != http.StatusBadRequest {
+		t.Errorf("a bad cursor = %d, want 400", w.Code)
+	}
+	if w := ungatedGet(h, Prefix+"/of/a%23b/by-target/emp-9"); w.Code != http.StatusBadRequest ||
+		!strings.Contains(details(t, w), "clientId must not contain") {
+		t.Errorf("a tenant with # = %d %s, want 400 naming it", w.Code, w.Body)
+	}
+}
+
+// ungatedGet is a GET with no gate in front, as the keyed listener's key has passed it already.
+func ungatedGet(h http.Handler, path string) *httptest.ResponseRecorder {
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, httptest.NewRequest(http.MethodGet, path, nil))
+	return w
 }
 
 // The mint answers a token for the tenant it was asked for, which reads that

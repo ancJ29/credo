@@ -3,7 +3,7 @@
 **Decided** 2026-08-31. **Amended** 2026-10-04 (trimmed; ported to opus with
 one key, `/health` on both listeners, loopback binding); 2026-10-16 (a gate on
 each mux, the read token on the open one); 2026-11-13 (the keyed listener binds
-the box's private address on ridge, the open one stays on loopback).
+the box's private address on ridge, the open one stays on loopback); 2026-11-28 (a keyed read by subject).
 
 A reader a browser calls and a keyed writer share one process, so "a browser's
 token cannot write" has to be a fact about the code. It is made structural,
@@ -14,7 +14,8 @@ side cannot reach the writer or the mint.
 open handler *with the key and a token*, so a 404 cannot be a gate passing by
 accident. `TestEveryRegisteredRouteIsListed` fails when a pattern is
 registered that the test's route lists do not name, so a new route cannot
-escape the boundary tests.
+escape the boundary tests. Since 2026-11-28 the keyed mux also serves one read, the feed by subject
+for a tenant its path names, because the key's holder already mints a token for any tenant.
 
 **Rejected: one mux, with the open routes exempted from the gate by path.**
 The exemption is a condition that can evaluate the wrong way. A registration

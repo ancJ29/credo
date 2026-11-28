@@ -470,25 +470,25 @@ describe('the walks', () => {
     expect(spec).toContain('status: 503');
   });
 
-  it('puts piece 2’s groups A, B, C and D in four walks, fifty-one screens in all, each a scene and none from the mock', () => {
+  it('puts piece 2’s groups A, B, C and D in four walks, fifty-two screens in all, each a scene and none from the mock', () => {
     const piece2 = piece2Walks();
 
     expect(piece2.map((walk) => [walk.id, walk.person, walk.part, walk.screens.length])).toEqual([
       ['admin-staff-setup', 'admin', 'setup', 2],
-      ['admin-staff', 'admin', 'staff', 33],
+      ['admin-staff', 'admin', 'staff', 34],
       ['office-staff', 'office', 'staff', 10],
       ['phone-sign-in', 'driver', 'staff', 6],
     ]);
     const screens = piece2.flatMap((walk) => walk.screens);
-    expect(screens).toHaveLength(51);
+    expect(screens).toHaveLength(52);
     expect(screens.filter((screen) => screen.mock !== undefined)).toEqual([]);
     expect(screens.filter((screen) => screen.scene === undefined)).toEqual([]);
-    expect(new Set(screens.map((screen) => screen.id)).size).toBe(51);
+    expect(new Set(screens.map((screen) => screen.id)).size).toBe(52);
     expect(piece2.map((walk) => walk.screens.map((screen) => screen.number))).toEqual([
       [1, 2],
       [
         1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25,
-        26, 27, 28, 29, 30, 31, 32, 33,
+        26, 27, 28, 29, 30, 31, 32, 33, 34,
       ],
       [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
       [1, 2, 3, 4, 5, 6],
@@ -571,6 +571,7 @@ describe('the walks', () => {
       ['staff-31-person-passkeys', 31, 'main'],
       ['staff-32-person-passkeys-asked', 32, 'main'],
       ['staff-33-person-passkeys-removed', 33, 'main'],
+      ['staff-34-history', 34, 'main'],
     ]);
     expect(staff[21].scene!.steps).toEqual([
       { attach: 'import.file', file: 'import-no-name' },

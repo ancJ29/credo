@@ -1511,6 +1511,26 @@ export const WALKS: Walk[] = [
         },
         question: 'Does it say the passkeys are gone and the person signed out?',
       },
+      {
+        id: 'staff-34-history',
+        number: 34,
+        path: 'main',
+        scene: {
+          path: personAt('EMP-0002'),
+          steps: [
+            { fill: 'person.phone', text: '0909 555 777' },
+            { press: 'person.save' },
+            { see: 'person.saved' },
+            { press: 'history.open' },
+            { see: 'history.did.save' },
+          ],
+        },
+        sentence: {
+          en: 'What was done to a person: the save, the field it changed by name, who and when',
+          vi: 'Những gì đã làm với một người: lần lưu, tên mục đã đổi, ai làm và khi nào',
+        },
+        question: 'Does the history read right: what was done, the fields by name, who and when?',
+      },
     ],
   },
   {

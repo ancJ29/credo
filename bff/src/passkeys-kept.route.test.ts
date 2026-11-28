@@ -284,6 +284,7 @@ describe('11: the activity writes "passkey removed" for one’s own', () => {
     expect(saved[0]).toMatchObject({
       action: 'employee.passkeyRemove',
       actorId: `employee.${person.employee.id}`,
+      targetId: person.employee.id,
       clientId: t.id,
       memo: { outcome: 'saved' },
     });
