@@ -914,9 +914,9 @@ export const ENTRIES: Entry[] = [
     name: 'PictureField',
     kind: 'Fields',
     description:
-      'A field for one picture of the company: its label, an optional hint, the picture as it stands or its words for none, a button to choose another and, with a picture, one to remove it, then the message of the last try; each word comes from the screen, so the field serves any picture, and what is chosen or removed is told to the screen, which saves it.',
+      'A tile for one picture of the company: the picture as it stands, or the mark drawn from the first letter of the name on the brand colour where none is stored, then its name, an optional hint, a button to choose another and, with a picture, one to remove it, then the message of the last try; each word comes from the screen, so the field serves any picture, and what is chosen or removed is told to the screen, which saves it.',
     props:
-      "label: string · hint?: string · picture?: string · none: string · choose: string · remove: string · message?: { kind: 'saved' | 'error'; text: string } · onChoose: (file: File | null) => void · onRemove: () => void",
+      "label: string · hint?: string · picture?: string · none: string · letter: string · brand: string · choose: string · chooseText?: string · remove: string · message?: { kind: 'saved' | 'error'; text: string } · onChoose: (file: File | null) => void · onRemove: () => void",
     useWhen: [
       'A page lets a company choose one of its pictures: a logo, and later its icons.',
       'A picture is shown beside its choose and remove, with its refusal under it.',

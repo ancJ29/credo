@@ -108,7 +108,7 @@ describe('Settings', () => {
     expect(screen.getByText(words.comingTitle)).toBeTruthy();
   });
 
-  it('sends the stored settings with only the open group’s change', async () => {
+  it('sends the stored settings with the group’s change', async () => {
     const onSave = vi.fn();
     draw(<Settings {...props({ onSave })} />);
 

@@ -52,7 +52,7 @@ export function BrandingPage({
       picture={address}
       none={words.none}
       letter={letter}
-      colour={brand}
+      brand={brand}
       choose={words.choose}
       chooseText={t(phone ? 'settings.pictureChooseShort' : 'settings.pictureChoose')}
       remove={words.remove}

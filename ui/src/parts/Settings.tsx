@@ -8,7 +8,7 @@ import {
   type TenantConfig,
 } from '@credo/shared';
 import { Stack, Text } from '@mantine/core';
-import { type SubmitEvent, useState } from 'react';
+import { type Dispatch, type SetStateAction, type SubmitEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Loaded } from '../frame/Loaded';
 import { ActionButton } from '../components/atoms/ActionButton';
@@ -31,6 +31,7 @@ import {
 } from '../settingsGroups';
 import { SettingsLanding } from './SettingsLanding';
 import { SettingsSaveBar } from './SettingsSaveBar';
+import { useDraft } from '../useDraft';
 
 type Props = {
   status: 'loading' | 'failed' | 'ready';
@@ -81,6 +82,8 @@ const readAsDataUrl = (file: File) =>
   });
 
 function SettingsForm({
+  draft,
+  setDraft,
   group,
   config,
   outcome,
@@ -91,19 +94,14 @@ function SettingsForm({
   onPicture,
   pictureOutcome,
   logoRefusal,
-  typed,
   makeIcon = makeIconReal,
-}: Props) {
+}: Props & {
+  /** What the form holds: the stored settings with this person's changes. */
+  draft: TenantConfig;
+  setDraft: Dispatch<SetStateAction<TenantConfig>>;
+}) {
   const { t } = useTranslation();
-  const [draft, setDraft] = useState(typed ?? config);
   const change = (next: Partial<TenantConfig>) => setDraft((was) => ({ ...was, ...next }));
-  /** The outcome last drawn: a save that ended saved takes the group's saved values into the draft, so what the back end trimmed is no longer "unsaved". */
-  const [drawn, setDrawn] = useState(outcome);
-  const justSaved = GROUPS.filter(isSaved).find((candidate) => candidate.id === group);
-  if (drawn !== outcome) {
-    setDrawn(outcome);
-    if (outcome === 'saved' && justSaved) setDraft((was) => withGroup(was, config, justSaved));
-  }
   /** Why the file just chosen for each picture was not taken: it is told to no one. */
   const [refused, setRefused] = useState<Partial<Record<PictureKind, LogoRefusal | null>>>({
     logo: logoRefusal ?? null,
@@ -249,11 +247,12 @@ function SettingsForm({
 /** The company's settings: a landing of every group, and a page for each, each saved alone. */
 export function Settings(props: Props) {
   const { t } = useTranslation();
+  const [draft, setDraft] = useDraft(props.config, props.outcome, props.group, props.typed);
   return (
     <>
       {props.status !== 'ready' && <PageHeader title={t('settings.title')} />}
       <Loaded status={props.status} onRetry={props.onRetry}>
-        <SettingsForm {...props} />
+        <SettingsForm {...props} draft={draft} setDraft={setDraft} />
       </Loaded>
     </>
   );

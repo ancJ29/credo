@@ -125,9 +125,9 @@ export const SECTIONS = [
 /** The address of Settings, or of one group in it: the one place it is made. */
 export const settingsAddress = (id?: GroupId): string => (id ? `/settings/${id}` : '/settings');
 
-/** The group an address names, or `undefined` for none or an unknown one. */
+/** The group an address names, a trailing slash allowed, or `undefined` for none or an unknown one. */
 export const groupAt = (pathname: string): SettingsGroup | undefined =>
-  GROUPS.find((group) => pathname === settingsAddress(group.id));
+  GROUPS.find((group) => pathname.replace(/\/$/, '') === settingsAddress(group.id));
 
 /** Whether a group holds real settings. */
 export const isSaved = (group: SettingsGroup): group is SavedGroup => group.status === 'ready';
@@ -143,15 +143,19 @@ export function withGroup(
   return next as TenantConfig;
 }
 
+/** Whether two values of a field are the same: a list is the same in any order, as the checkboxes may reorder the languages. */
+export const sameValue = (a: unknown, b: unknown): boolean => {
+  const key = (value: unknown) => JSON.stringify(Array.isArray(value) ? [...value].sort() : value);
+  return key(a) === key(b);
+};
+
 /** The fields of a group that differ between the stored settings and the draft; none for a group still to come. */
 export const changedFields = (
   group: SettingsGroup,
   stored: TenantConfig,
   draft: TenantConfig,
 ): readonly Field[] =>
-  isSaved(group)
-    ? group.fields.filter((field) => JSON.stringify(stored[field]) !== JSON.stringify(draft[field]))
-    : [];
+  isSaved(group) ? group.fields.filter((field) => !sameValue(stored[field], draft[field])) : [];
 
 /** Whether this group's fields differ between the stored settings and the draft. */
 export const isDirty = (group: SettingsGroup, stored: TenantConfig, draft: TenantConfig): boolean =>

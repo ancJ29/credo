@@ -7,7 +7,7 @@ const WORDS = {
   label: 'Logo',
   none: 'No logo',
   letter: 'A',
-  colour: '#047857',
+  brand: '#047857',
   choose: 'Upload',
   remove: 'Remove',
 };
