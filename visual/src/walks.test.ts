@@ -651,6 +651,8 @@ describe('the walks', () => {
     expect(scenes.filter((scene) => scene.as !== undefined).map((scene) => scene.as)).toEqual([
       // the passkey's first three, as the person the root gave an email, and the fourth, who holds none
       ...Array<string>(4).fill('EMP-0002'),
+      // the person's page as someone without the right to see personal information
+      'EMP-0003',
       'EMP-0001',
       'EMP-0001',
       'EMP-0001',
