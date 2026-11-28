@@ -720,7 +720,7 @@ export const vi: Dictionary = {
     templateHint:
       'Bao gồm các cột chuẩn, danh sách phòng ban và chức vụ của công ty, cùng bảng hướng dẫn chi tiết.',
     file: 'Tệp Excel',
-    fileHint: 'Định dạng .xlsx, tối đa 2 MB và 500 dòng.',
+    fileHint: 'Định dạng .xlsx hoặc .csv (UTF-8), tối đa 2 MB và 500 dòng.',
     chosen: 'Đã chọn: {{name}}',
     read: 'Đọc tệp',
     sheetStaff: 'Nhân viên',
@@ -744,7 +744,10 @@ export const vi: Dictionary = {
     writeDate: 'Ngày theo định dạng YYYY-MM-DD (ví dụ: 2026-10-29).',
     writeChoice: 'Chọn một trong: {{names}}.',
     tooBig: 'Tệp vượt quá giới hạn 2 MB. Vui lòng chia nhỏ tệp và thử lại.',
-    unreadable: 'Định dạng tệp không hợp lệ. Vui lòng tải lên tệp Excel (.xlsx) theo mẫu.',
+    unreadable:
+      'Định dạng tệp không hợp lệ. Vui lòng tải lên tệp Excel (.xlsx) hoặc CSV (.csv) theo mẫu.',
+    notUtf8:
+      'Tệp CSV này không phải UTF-8. Trong Excel, hãy lưu lại dưới dạng “CSV UTF-8 (Comma delimited)” rồi thử lại.',
     tooMany: 'Tệp vượt quá giới hạn 500 dòng. Vui lòng chia nhỏ tệp để nhập từng đợt.',
     noName: 'Thiếu cột bắt buộc “{{name}}”. Vui lòng đối chiếu với mẫu và tải lại.',
     noRows: 'Không tìm thấy dòng dữ liệu nào bên dưới tiêu đề.',

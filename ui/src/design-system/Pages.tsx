@@ -699,7 +699,7 @@ function Choose() {
           </Stack>
           <TextInput
             type="file"
-            accept=".xlsx"
+            accept=".xlsx,.csv"
             label={t('import.file')}
             description={t('import.fileHint')}
           />

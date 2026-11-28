@@ -106,7 +106,7 @@ function DropDownField() {
 function FileField() {
   const { t } = useTranslation();
   return threeWays(
-    (extra) => <TextInput type="file" accept=".xlsx" label={t('import.file')} {...extra} />,
+    (extra) => <TextInput type="file" accept=".xlsx,.csv" label={t('import.file')} {...extra} />,
     t('import.fileHint'),
     t('import.unreadable'),
   );

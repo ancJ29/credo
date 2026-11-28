@@ -719,7 +719,7 @@ export const en = {
     templateHint:
       'Includes standard columns, company departments and positions, plus guidance notes on required formatting.',
     file: 'Excel spreadsheet',
-    fileHint: '.xlsx format, up to 2 MB and 500 rows.',
+    fileHint: '.xlsx or .csv (UTF-8) format, up to 2 MB and 500 rows.',
     chosen: 'Selected: {{name}}',
     read: 'Parse file',
     sheetStaff: 'Staff',
@@ -744,7 +744,9 @@ export const en = {
     writeChoice: 'Select one of: {{names}}.',
     tooBig: 'File exceeds 2 MB limit and cannot be processed. Please reduce file size and retry.',
     unreadable:
-      'Invalid file format. Please upload an Excel (.xlsx) file using the provided template.',
+      'Invalid file format. Please upload an Excel (.xlsx) or CSV (.csv) file using the provided template.',
+    notUtf8:
+      'This CSV file is not UTF-8. In Excel, save it again as “CSV UTF-8 (Comma delimited)” and retry.',
     tooMany: 'File exceeds the 500-row limit. Please split the file and import in batches.',
     noName: 'Missing required column “{{name}}”. Please check the template headers and re-upload.',
     noRows: 'No data rows found below the header row.',
