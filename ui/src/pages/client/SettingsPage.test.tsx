@@ -467,7 +467,7 @@ describe('what the form holds while the stored settings change under it', () => 
     held({
       savePicture,
       saveConfig: vi.fn().mockResolvedValue({ kind: 'conflict' }),
-      getConfig: vi.fn(() => Promise.resolve({ ...newer })),
+      getConfig: vi.fn(() => Promise.resolve(structuredClone(newer))),
     });
     await userEvent.type(name(), 'x');
     await userEvent.click(screen.getByRole('button', { name: words.settings.save }));
