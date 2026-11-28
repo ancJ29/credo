@@ -13,6 +13,7 @@ import {
   fieldValueToText,
   nextCode,
   numberingSchema,
+  staffFieldsSchema,
 } from './fields';
 
 const label = { vi: 'Nhãn', en: 'Label' };
@@ -134,6 +135,20 @@ describe('a company’s own fields', () => {
     expect(fieldValueShown(choice, 'b2', 'en')).toBe('Class B2');
     expect(fieldValueShown(choice, 'gone', 'en')).toBe('gone');
     expect(fieldValueShown(field('number'), 4, 'en')).toBe('4');
+  });
+});
+
+describe('the person’s optional fields', () => {
+  it('reads an old setup’s photo as the avatar, and refuses what is no object of fields', () => {
+    expect(staffFieldsSchema.parse({ photo: true })).toEqual({
+      avatar: true,
+      personalPhone: false,
+    });
+    expect(staffFieldsSchema.parse({ photo: true, avatar: false }).avatar).toBe(false);
+    expect(staffFieldsSchema.parse({}).avatar).toBe(false);
+    for (const bad of [null, 'photo', 5, { fax: true }]) {
+      expect(staffFieldsSchema.safeParse(bad).success, String(bad)).toBe(false);
+    }
   });
 });
 
