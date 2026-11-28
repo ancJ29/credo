@@ -19,6 +19,7 @@ export function BrandingPage({
   draft,
   config,
   changed,
+  foldOpen,
   change,
   pictures,
   messageOf,
@@ -70,6 +71,7 @@ export function BrandingPage({
               name={draft.name}
               formattedName={draft.formattedName}
               description={draft.description}
+              foldOpen={foldOpen}
               changed={{
                 name: was('name'),
                 formattedName: was('formattedName'),

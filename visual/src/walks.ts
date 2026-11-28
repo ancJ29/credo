@@ -393,11 +393,11 @@ export const WALKS: Walk[] = [
         path: 'main',
         mock: { screen: 3, state: 'filled' },
         sentence: {
-          en: 'Settings: name, logo, colour, languages',
-          vi: 'Cài đặt: tên, logo, màu, ngôn ngữ',
+          en: 'Branding: the name and description, the pictures, the colour and the frame, the preview beside them',
+          vi: 'Thương hiệu: tên và mô tả, các hình, màu và khung, phần xem trước bên cạnh',
         },
         question:
-          'Does the page read in clear sections, the preview showing the header and the sign-in card?',
+          'Does Branding read in clear sections with the fields first and the preview beside them, showing the header and the sign-in card?',
       },
       {
         id: '4-saved',
@@ -636,7 +636,7 @@ export const WALKS: Walk[] = [
         path: 'main',
         scene: {
           path: '/settings/branding',
-          steps: [{ fill: 'settings.description', text: 'Vật liệu xây dựng' }],
+          steps: [{ fill: 'settings.description', text: 'Vật liệu xây dựng, giao tận công trình' }],
         },
         sentence: {
           en: 'A group changed: the save bar says how many changes and which fields, with Undo and Save for that group alone',

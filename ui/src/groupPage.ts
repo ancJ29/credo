@@ -6,6 +6,8 @@ export type GroupPageProps = {
   /** The stored settings. */
   config: TenantConfig;
   changed: readonly string[];
+  /** Where the mock draws a fold of the page open. */
+  foldOpen?: boolean;
   change: (next: Partial<TenantConfig>) => void;
   pictures: Pictures;
   /** What sits under a picture's field, if anything. */

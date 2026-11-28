@@ -15,6 +15,20 @@ const openFold = async () => {
 };
 
 describe('IdentityFields', () => {
+  it('draws the fold open where the mock asks, as the walk has opened it', () => {
+    draw(
+      <IdentityFields
+        name="An"
+        formattedName="<b>An</b>"
+        description=""
+        foldOpen
+        onChange={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByRole('textbox', { name: words.formattedName })).toBeDefined();
+  });
+
   it('250.2 step 1: holds the name and the description, and under the advanced fold the formatted name with its hint and preview', async () => {
     draw(
       <IdentityFields

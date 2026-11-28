@@ -58,6 +58,8 @@ type Props = {
   } | null;
   /** Where the mock draws a form already typed in: what the draft starts as, over the stored `config`. */
   typed?: TenantConfig;
+  /** Where the mock draws the formatted-name fold open, as the walk has opened it. */
+  foldOpen?: boolean;
   /** Why a logo was refused at the chooser, where the mock draws it before any file is chosen. */
   logoRefusal?: LogoRefusal;
   /** Makes an icon's file the sides its kind asks; the browser's canvas, which the tests put a stand-in for. */
@@ -94,6 +96,7 @@ function SettingsForm({
   onPicture,
   pictureOutcome,
   logoRefusal,
+  foldOpen,
   makeIcon = makeIconReal,
 }: Props & {
   /** What the form holds: the stored settings with this person's changes. */
@@ -190,6 +193,7 @@ function SettingsForm({
             config={config}
             changed={changed}
             change={change}
+            foldOpen={foldOpen}
             pictures={pictures}
             messageOf={messageOf}
             onChoose={choosePicture}
