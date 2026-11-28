@@ -599,8 +599,15 @@ describe('a person’s page', () => {
     expect(screen.getByLabelText<HTMLInputElement>(starting(words.person.name)).value).toBe(
       'Tên mới',
     );
+    // the other person's save is stored: the reload shows it, not the details first read
+    await api.saveEmployee(person('EMP-0002').id, {
+      version: 'e1',
+      name: 'Tên của người kia',
+      extra: person('EMP-0002').extra,
+    });
     await user.click(screen.getByRole('button', { name: words.person.conflictReload }));
-    expect(await screen.findByDisplayValue('Trần Văn Hùng')).toBeTruthy();
+    expect(await screen.findByDisplayValue('Tên của người kia')).toBeTruthy();
+    expect(screen.queryByDisplayValue('Tên mới')).toBeNull();
     expect(api.staffCopy).toHaveBeenCalledTimes(2);
   });
 
