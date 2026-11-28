@@ -36,7 +36,7 @@ var allKeys = keys{internalKey, adminKey, accessKey}
 // build is the real wiring over a fresh file holding one service, "svc".
 func build(t *testing.T) (*Server, *sql.DB) {
 	t.Helper()
-	db, err := sqlitedb.Open(filepath.Join(t.TempDir(), "c-storage.db"), store.Schema, store.Version)
+	db, err := sqlitedb.Open(filepath.Join(t.TempDir(), "c-storage.db"), store.Schema, store.Version, store.Steps)
 	if err != nil {
 		t.Fatalf("open: %v", err)
 	}
@@ -93,6 +93,7 @@ var everyRoute = []route{
 	{"POST", "/api/records/svc", `{"key":"k","data":{}}`, true},
 	{"DELETE", "/api/records/svc/k", "", true},
 	{"GET", "/api/records/svc?prefix=k", "", true},
+	{"GET", "/api/list-tags/svc?prefix=k.", "", true},
 	{"POST", "/api/services/register", `{"code":"new","accessKey":"k"}`, false},
 	{"POST", "/api/services/rekey", `{"code":"new","accessKey":"k2"}`, false},
 	{"GET", statusPath, "", false},
@@ -566,8 +567,10 @@ func TestARekeyReplacesTheKeyAndKeepsTheRecords(t *testing.T) {
 // names files on disk.
 func TestAStoreFailureIsAGeneric500(t *testing.T) {
 	s, db := build(t)
-	if _, err := db.Exec(`DROP TABLE records`); err != nil {
-		t.Fatalf("drop: %v", err)
+	for _, table := range []string{"records", "list_tags"} {
+		if _, err := db.Exec(`DROP TABLE ` + table); err != nil {
+			t.Fatalf("drop: %v", err)
+		}
 	}
 	for _, rt := range everyRoute {
 		if !rt.record {
@@ -623,7 +626,7 @@ func statusOf(t *testing.T, s *Server) (free uint64, at *time.Time) {
 func buildBare(t *testing.T) (*Server, string) {
 	t.Helper()
 	dir := t.TempDir()
-	db, err := sqlitedb.Open(filepath.Join(dir, "c-storage.db"), store.Schema, store.Version)
+	db, err := sqlitedb.Open(filepath.Join(dir, "c-storage.db"), store.Schema, store.Version, store.Steps)
 	if err != nil {
 		t.Fatalf("open: %v", err)
 	}
@@ -687,5 +690,45 @@ func TestTheStatusOfADiskThatCannotBeReadIsAGeneric500(t *testing.T) {
 	res := serve(s, request("GET", statusPath, "", allKeys))
 	if res.Code != http.StatusInternalServerError || strings.TrimSpace(res.Body.String()) != `{"error":"Internal server error"}` {
 		t.Errorf("status over a missing directory = %d %s, want a generic 500", res.Code, res.Body)
+	}
+}
+
+// A list's tag is "" until a write comes, then changes with each write or removal under the list
+// and with nothing else, and each service has its own.
+func TestAListTagMovesWithWritesUnderItsList(t *testing.T) {
+	s, _ := build(t)
+	read := func(prefix string) string {
+		t.Helper()
+		var body struct{ Tag string }
+		if err := json.Unmarshal([]byte(call(t, s, "GET", "/api/list-tags/svc?prefix="+url.QueryEscape(prefix), "", http.StatusOK)), &body); err != nil {
+			t.Fatalf("read: %v", err)
+		}
+		return body.Tag
+	}
+	if got := read("a."); got != "" {
+		t.Fatalf("a list never written = %q, want an empty tag", got)
+	}
+	call(t, s, "POST", "/api/records/svc", `{"key":"a.1","data":{}}`, http.StatusCreated)
+	first := read("a.")
+	call(t, s, "POST", "/api/records/svc", `{"key":"a-photo.1","data":{}}`, http.StatusCreated)
+	if got := read("a."); first == "" || got != first {
+		t.Errorf("a write under another list moved the tag: %q then %q", first, got)
+	}
+	call(t, s, "GET", "/api/records/svc/a.1", "", http.StatusOK)
+	call(t, s, "GET", "/api/records/svc?prefix=a.", "", http.StatusOK)
+	if got := read("a."); got != first {
+		t.Errorf("a read moved the tag: %q then %q", first, got)
+	}
+	call(t, s, "DELETE", "/api/records/svc/a.1", "", http.StatusNoContent)
+	if got := read("a."); got == "" || got == first {
+		t.Errorf("a removal left the tag %q, was %q", got, first)
+	}
+}
+
+// A list tag is read like a list: one non-empty prefix.
+func TestAListTagNeedsOneNonEmptyPrefix(t *testing.T) {
+	s, _ := build(t)
+	for _, query := range []string{"", "?prefix=", "?prefix=a&prefix=b", "?prefix=%ff", "?other=a"} {
+		call(t, s, "GET", "/api/list-tags/svc"+query, "", http.StatusBadRequest)
 	}
 }

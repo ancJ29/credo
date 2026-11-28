@@ -96,6 +96,11 @@ describe('the c-storage client sends what its Bruno request sends', () => {
     expect(wire).toEqual(request);
   });
 
+  it('reads a list tag as 26-read-a-lists-tag does', async () => {
+    const wire = await sent((call) => client(call).listTag(`${key}.`));
+    expect(wire).toEqual(requestOf('02-records/26-read-a-lists-tag.yml', values));
+  });
+
   it('writes a record whole as 02-push-record does', async () => {
     const data = (requestOf('02-records/02-push-record.yml', values).body as { data: unknown })
       .data;

@@ -75,6 +75,7 @@ import {
   type MoveClientReply,
   sendableOn,
   setRootPasswordRequestSchema,
+  sha256Hex,
   staffConfig,
   type StaffSetup,
   type TenantConfig,
@@ -1069,6 +1070,20 @@ export function createFakeApi({
         },
         () => ({ kind: 'conflict' as const }),
       ),
+
+    // The version is whatever the copy is made of, read as text and folded to 64 hex digits: the same
+    // state is the same version, so "no change" answers the version just given.
+    staffCopy: (held) =>
+      call('staffCopy', async () => {
+        const data = {
+          setup: structuredClone(setup),
+          people: [...people.values()].sort(byCode).map(docOf),
+        };
+        const version = await sha256Hex(JSON.stringify([data, isRoot()]));
+        return held === version
+          ? { changed: false as const, version }
+          : { changed: true as const, version, data };
+      }),
 
     listEmployees: () =>
       call('listEmployees', () =>

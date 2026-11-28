@@ -8,6 +8,7 @@ export const staffCalls = {
   saveStaffSetup: down,
   listEmployees: down,
   getEmployee: down,
+  staffCopy: down,
   addEmployee: down,
   importEmployees: down,
   listCustomers: down,

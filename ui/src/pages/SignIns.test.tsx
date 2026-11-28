@@ -1,9 +1,9 @@
-import { type EmployeeDoc, staffConfig } from '@credo/shared';
+import { staffConfig } from '@credo/shared';
 import { DEMO_QR_SECRET } from '@credo/shared/demo';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { openApp, person, type Spied } from '../../tests/open';
+import { changeCopy, openApp, person, type Spied } from '../../tests/open';
 import { ApiError, type Api } from '../api';
 
 import { DICTIONARIES } from '../i18n';
@@ -22,11 +22,19 @@ const OLD = 'Old-password-1!';
 
 /** A company whose root saved the email sign-in off: the setup read says so. */
 const emailOff = (spied: Spied, original: Api) =>
-  spied.getStaffSetup.mockImplementation(async () => {
-    const read = await original.getStaffSetup();
-    const fields = { ...staffConfig(read.setup).fields, email: false };
-    return { ...read, setup: { ...read.setup, fields } };
+  changeCopy(spied, original, (data) => {
+    const fields = { ...staffConfig(data.setup).fields, email: false };
+    return { ...data, setup: { ...data.setup, fields } };
   });
+
+/** Every person holding an email, as the copy says. */
+const withEmail = (data: Parameters<Parameters<typeof changeCopy>[2]>[0]) => ({
+  ...data,
+  people: data.people.map((held) => ({
+    ...held,
+    employee: { ...held.employee, email: 'hung@minh-phat.example' },
+  })),
+});
 
 /** The user's menu, opened by the button that names the person. */
 const openUserMenu = (name: string) => userEvent.click(screen.getByRole('button', { name }));
@@ -69,26 +77,22 @@ describe('an email on a person', () => {
   });
 
   it('C: A person’s page says it signs in with the email only while the company has the email sign-in on', async () => {
-    const withEmail =
-      (api: { getEmployee: (id: string) => Promise<EmployeeDoc> }) => async (id: string) => {
-        const held = await api.getEmployee(id);
-        return { ...held, employee: { ...held.employee, email: 'hung@minh-phat.example' } };
-      };
     const off = openApp(at('EMP-0002'), {
-      override: (spied, original) => {
-        spied.getEmployee.mockImplementation(withEmail(original));
-        emailOff(spied, original);
-      },
+      override: (spied, original) =>
+        changeCopy(spied, original, (data) => {
+          const fields = { ...staffConfig(data.setup).fields, email: false };
+          return withEmail({ ...data, setup: { ...data.setup, fields } });
+        }),
     });
     expect(
       await screen.findByText(filled(words.person.signInReady, { code: 'EMP-0002' })),
     ).toBeTruthy();
-    expect(off.api.getEmployee).toHaveBeenCalled();
+    expect(off.api.staffCopy).toHaveBeenCalled();
     off.unmount();
 
     openApp(at('EMP-0002'), {
       signIns: true,
-      override: (spied, original) => spied.getEmployee.mockImplementation(withEmail(original)),
+      override: (spied, original) => changeCopy(spied, original, (data) => withEmail(data)),
     });
     expect(
       await screen.findByText(
@@ -297,10 +301,9 @@ describe('the walk spec’s own-passkey and person-passkey scenes, replayed on t
 
 /** A company whose root saved the passkey sign-in off: the setup read says so. */
 const passkeysOff = (spied: Spied, original: Api) =>
-  spied.getStaffSetup.mockImplementation(async () => {
-    const read = await original.getStaffSetup();
-    const fields = { ...staffConfig(read.setup).fields, passkey: false };
-    return { ...read, setup: { ...read.setup, fields } };
+  changeCopy(spied, original, (data) => {
+    const fields = { ...staffConfig(data.setup).fields, passkey: false };
+    return { ...data, setup: { ...data.setup, fields } };
   });
 
 describe('16: the passkeys panel on a person’s page', () => {

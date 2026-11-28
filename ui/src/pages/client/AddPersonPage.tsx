@@ -1,6 +1,7 @@
 import { can, type EmployeeDoc, employeeCodeIsValid, staffConfig } from '@credo/shared';
 import { NativeSelect, Stack, Text, Textarea, TextInput } from '@mantine/core';
 import { IconLogin, IconNote, IconPhone, IconUser } from '@tabler/icons-react';
+import { useQueryClient } from '@tanstack/react-query';
 import { type SubmitEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
@@ -21,6 +22,7 @@ import {
   refusedPersonal,
 } from '../../parts/personalFields';
 import { type PageProps, refusal, useLoad } from '../../page';
+import { putStaffDoc } from '../../staffCopy';
 import { ActionButton } from '../../components/atoms/ActionButton';
 import { FormMessage } from '../../components/molecules/FormMessage';
 import { PageHeader } from '../../components/organisms/PageHeader';
@@ -43,6 +45,7 @@ export function AddPersonPage(page: PageProps) {
   const { api, user } = page;
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const client = useQueryClient();
   // Whoever may add reads the setup when they may see the staff: the fields the company keeps are in
   // it; the departments and positions are chosen by the root alone.
   const reads = can(user, 'staff.canView');
@@ -103,6 +106,8 @@ export function AddPersonPage(page: PageProps) {
       if (result.kind === 'taken') return setStatus('taken');
       setStatus('idle');
       const { employee, password } = result.reply;
+      // The staff copy takes the person in, so the list shows them at its next visit without a read.
+      putStaffDoc(client, employee);
       if (password === null) void navigate(`/staff/${employee.employee.id}`);
       else setMade({ employee, password });
     } catch (error) {

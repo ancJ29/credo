@@ -1,0 +1,61 @@
+import { ActionIcon, Group, Text } from '@mantine/core';
+import { IconRefresh } from '@tabler/icons-react';
+import { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { TONES, TYPE } from '../design-system/tokens';
+
+const MINUTE = 60_000;
+const HOUR = 60 * MINUTE;
+const DAY = 24 * HOUR;
+/** How often the words are read again: a minute's change shows within this. */
+const TICK_MS = 15_000;
+
+/** When a copy was last checked, in words that grow with the age, and the icon that checks it now.
+ * A check that failed says so: the copy drawn is the one before it. */
+export function CopyAge({
+  checkedAt,
+  failed,
+  checking,
+  onRefresh,
+}: {
+  /** The time of the last check, in milliseconds. */
+  checkedAt: number;
+  failed: boolean;
+  checking: boolean;
+  onRefresh: () => void;
+}) {
+  const { t } = useTranslation();
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const tick = setInterval(() => setNow(Date.now()), TICK_MS);
+    return () => clearInterval(tick);
+  }, []);
+  const age = Math.max(0, now - checkedAt);
+  const words =
+    age < MINUTE
+      ? t('staff.copyNow')
+      : age < HOUR
+        ? t('staff.copyMinutes', { count: Math.floor(age / MINUTE) })
+        : age < DAY
+          ? t('staff.copyHours', { count: Math.floor(age / HOUR) })
+          : t('staff.copyDays', { count: Math.floor(age / DAY) });
+  return (
+    <Group gap={4} wrap="nowrap" data-testid="copy-age">
+      <Text {...TYPE.caption} c={failed ? TONES.danger : 'dimmed'}>
+        {failed ? `${words}. ${t('staff.copyFailed')}` : words}
+      </Text>
+      <ActionIcon
+        variant="subtle"
+        color={TONES.info}
+        aria-label={t('staff.copyRefresh')}
+        loading={checking}
+        onClick={() => {
+          setNow(Date.now());
+          onRefresh();
+        }}
+      >
+        <IconRefresh size={16} aria-hidden />
+      </ActionIcon>
+    </Group>
+  );
+}

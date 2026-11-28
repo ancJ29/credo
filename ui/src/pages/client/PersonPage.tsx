@@ -22,7 +22,8 @@ import {
   IconShieldCheck,
   IconUser,
 } from '@tabler/icons-react';
-import { type SubmitEvent, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { type SubmitEvent, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation, useParams } from 'react-router';
 import { DetailCard, DetailColumns, FieldPair } from '../../parts/DetailCards';
@@ -36,6 +37,7 @@ import {
   refusedFields,
 } from '../../parts/ownFields';
 import { type PageProps, refusal, useLoad } from '../../page';
+import { putStaffDoc, useStaffCopy } from '../../staffCopy';
 import { PermissionEditor } from '../../parts/PermissionEditor';
 import { PhotoPanel } from '../../parts/PhotoPanel';
 import { EmailPanel, PasskeysPanel, QrPanel } from '../../parts/SignInPanels';
@@ -603,27 +605,49 @@ function PersonForm({
   );
 }
 
-/** One person: their details, how they sign in and, for whoever may, changes. A save sends the
- * version it was read at; a conflict, a failure or a refusal keeps what was typed. */
+/** One person: their details, how they sign in and, for whoever may, changes. The person and the
+ * setup come from the staff copy, drawn at once; the photo and the passkeys are one read each, run
+ * together. A save sends the version it was read at; a conflict, a failure or a refusal keeps what
+ * was typed. */
 export function PersonPage(page: PageProps) {
   const { api } = page;
   const { id = '' } = useParams();
-  const loaded = useLoad(
-    ['employee', id],
-    async () => {
-      const doc = await api.getEmployee(id);
-      const { setup } = await api.getStaffSetup();
-      const photo = staffConfig(setup).fields.photo ? await api.getPhoto(id) : null;
-      // Only the root reads a person's passkeys, where the company keeps them and the person stays.
-      const passkeys =
-        page.user.root && !doc.employee.archived && staffConfig(setup).fields.passkey
-          ? await api.personPasskeys(id)
-          : null;
-      return { doc, setup, photo, passkeys };
-    },
+  const client = useQueryClient();
+  const copy = useStaffCopy(page);
+  const [opened] = useState(() => Date.now());
+  const doc = copy.data?.people.find((one) => one.employee.id === id) ?? null;
+  const setup = copy.data?.setup ?? null;
+  const wants = {
+    photo: doc !== null && setup !== null && staffConfig(setup).fields.photo,
+    // Only the root reads a person's passkeys, where the company keeps them and the person stays.
+    passkeys:
+      doc !== null &&
+      setup !== null &&
+      page.user.root &&
+      !doc.employee.archived &&
+      staffConfig(setup).fields.passkey,
+  };
+  const photoRead = useLoad(
+    ['employee-photo', id, wants.photo],
+    async () => (wants.photo ? await api.getPhoto(id) : null),
     page,
   );
-  const [current, setCurrent] = useState<EmployeeDoc | null>(null);
+  const passkeysRead = useLoad(
+    ['employee-passkeys', id, wants.passkeys],
+    async () => (wants.passkeys ? await api.personPasskeys(id) : null),
+    page,
+  );
+  // A person the copy lacks may have been added since it was checked: it is checked once more,
+  // and a person still missing after a check made since this page opened is not there.
+  const missing = copy.data !== null && doc === null;
+  const checkedSince = copy.checkedAt !== null && copy.checkedAt >= opened;
+  const asked = useRef(false);
+  useEffect(() => {
+    if (missing && !checkedSince && !copy.checking && !asked.current) {
+      asked.current = true;
+      copy.refresh();
+    }
+  }, [missing, checkedSince, copy]);
   const [outcome, setOutcome] = useState<SaveOutcome>(null);
   const [saving, setSaving] = useState(false);
   const [gavePassword, setGavePassword] = useState(false);
@@ -637,7 +661,17 @@ export function PersonPage(page: PageProps) {
   // The form starts afresh from the stored person when this changes: after a save or an archive,
   // not after a new code, so what was typed in the details survives it.
   const [formKey, setFormKey] = useState(0);
-  const data = loaded.data;
+
+  const status =
+    copy.status === 'failed' || photoRead.status === 'failed' || passkeysRead.status === 'failed'
+      ? 'failed'
+      : missing
+        ? checkedSince && !copy.checking
+          ? 'failed'
+          : 'loading'
+        : doc === null || photoRead.status === 'loading' || passkeysRead.status === 'loading'
+          ? 'loading'
+          : 'ready';
 
   async function act<T extends { kind: string }>(
     run: () => Promise<T | { kind: 'conflict' }>,
@@ -653,14 +687,19 @@ export function PersonPage(page: PageProps) {
     }
   }
 
+  /** What a write answered with the person's doc: the copy takes it, and the form starts afresh. */
+  const took = (written: EmployeeDoc) => {
+    putStaffDoc(client, written);
+    setFormKey((n) => n + 1);
+  };
+
   async function save(request: Omit<SaveEmployeeRequest, 'version'>, version: string) {
     setSaving(true);
     setOutcome(null);
     await act(
       () => api.saveEmployee(id, { ...request, version }),
       (result) => {
-        setCurrent(result.doc);
-        setFormKey((n) => n + 1);
+        took(result.doc);
         setOutcome('saved');
       },
       (kind) => setOutcome(kind === 'forbidden' ? 'forbidden' : 'failed'),
@@ -673,10 +712,7 @@ export function PersonPage(page: PageProps) {
     setOutcome(null);
     await act(
       () => api.archiveEmployee(id, version),
-      (result) => {
-        setCurrent(result.doc);
-        setFormKey((n) => n + 1);
-      },
+      (result) => took(result.doc),
       () => setArchiveFailed(true),
     );
   }
@@ -686,53 +722,51 @@ export function PersonPage(page: PageProps) {
     setOutcome(null);
     await act(
       () => api.restoreEmployee(id, version),
-      (result) => {
-        setCurrent(result.doc);
-        setFormKey((n) => n + 1);
-      },
+      (result) => took(result.doc),
       () => setArchiveFailed(true),
     );
   }
 
   return (
-    <Loaded status={loaded.status} onRetry={loaded.reload}>
-      {data && (
+    <Loaded status={status} onRetry={copy.reload}>
+      {doc && setup && (
         <PersonForm
           key={formKey}
           page={page}
-          doc={current ?? data.doc}
-          setup={data.setup}
+          doc={doc}
+          setup={setup}
           outcome={outcome}
           saving={saving}
-          ready={(current ?? data.doc).signIn.ready || gavePassword}
+          ready={doc.signIn.ready || gavePassword}
           archiveFailed={archiveFailed}
-          photo={photoNow ?? data.photo}
+          photo={photoNow ?? photoRead.data}
           onPhoto={setPhotoNow}
-          passkeys={passkeysNow ?? data.passkeys}
+          passkeys={passkeysNow ?? passkeysRead.data}
           onPasskeysRemoved={() => setPasskeysNow(0)}
           codeChanged={codeChanged}
           onCodeChanged={(next) => {
-            setCurrent(next);
+            putStaffDoc(client, next);
             setOutcome(null);
             setCodeChanged(next.employee.code);
           }}
           onEmailChanged={(next) => {
-            setCurrent(next);
+            putStaffDoc(client, next);
             setOutcome(null);
           }}
           onConflict={() => setOutcome('conflict')}
-          onSave={(request) => void save(request, (current ?? data.doc).version)}
+          onSave={(request) => void save(request, doc.version)}
           onReload={() => {
-            setCurrent(null);
             setPhotoNow(null);
             setPasskeysNow(null);
             setFormKey((n) => n + 1);
             setOutcome(null);
             setCodeChanged(null);
-            loaded.reload();
+            copy.refresh();
+            photoRead.reload();
+            passkeysRead.reload();
           }}
-          onArchive={() => void archive((current ?? data.doc).version)}
-          onRestore={() => void restore((current ?? data.doc).version)}
+          onArchive={() => void archive(doc.version)}
+          onRestore={() => void restore(doc.version)}
           onPasswordGiven={() => setGavePassword(true)}
         />
       )}

@@ -23,7 +23,7 @@ needs before touching any of it, is on
 | `ui/` | every screen a person sees: the client app and the operator console, one bundle split by address | everything anyone sees, and the walks and the visual report with it |
 | `bff/` | one Fastify app behind two entries, holding every rule: who is calling, what they may do, what a record's key is | every rule. c-storage enforces none of them |
 | `shared/` | what the two halves agree on: the wire contract, the record layout, the permission catalogue, the bounds | the halves drift apart in silence |
-| `services/c-storage/` | seven HTTP routes over one SQLite file, in Go, with no framework and no router library | all data. Its file is copied to a bucket within a second, what runs on ridge is in [`products.md`](products.md) |
+| `services/c-storage/` | eight HTTP routes over one SQLite file, in Go, with no framework and no router library | all data. Its file is copied to a bucket within a second, what runs on ridge is in [`products.md`](products.md) |
 | `services/audit-backbone/` | a second Go service, in this repository and called by the back end for every change a person makes (locally; shipped by the release) | the history of every change ([the activity log](activity-log.md); whether it runs on ridge is [`products.md`](products.md)) |
 | `scripts/` | the local lanes — `pnpm stack`, `pnpm fake`, `pnpm demo` — and the steps the ops scripts hand to the product's own code | any way to run or seed anything locally, and the BFF's route tests |
 | `visual/` | the walks page: the app's own screens drawn without a browser | the one artefact a non-coder judges a screen from |
@@ -46,12 +46,13 @@ group of tenants, and the local stack runs two:
 (`ops/c-storage.service`'s `DB_PATH`), served by a unit that restarts the process whenever it stops
 (`ops/c-storage.service`'s `Restart=always`), opened in WAL with
 `_txlock=immediate` ([`services/c-storage/internal/sqlitedb/open.go#L33`](../services/c-storage/internal/sqlitedb/open.go#L33)).
-The whole schema is two `STRICT` tables — `services(code, hashed_access_key)` and
-`records(service_code, key, data)` — in
+The whole schema is three `STRICT` tables — `services(code, hashed_access_key)`,
+`records(service_code, key, data)` and `list_tags(service_code, prefix, tag)` — in
 [`services/c-storage/internal/store/schema.sql#L4`](../services/c-storage/internal/store/schema.sql#L4). There are no
-timestamps, no indexes beyond the primary keys and no migration chain: the schema is applied only
-to a file with no tables, stamped `user_version = 1`, and a file at any other version stops the
-process at start-up ([`open.go#L56`](../services/c-storage/internal/sqlitedb/open.go#L56)).
+timestamps, no indexes beyond the primary keys: the schema is applied to a file with no tables, stamped
+`user_version = 2`, and a file at version 1 is carried up by the one step in `store.Steps` (adding
+`list_tags`); a file at a newer version stops the process at start-up
+([`open.go#L66`](../services/c-storage/internal/sqlitedb/open.go#L66)).
 
 **What a tenant is — and where it is not.** A client is a tenant, its records sit under its minted
 id, the key layout has one home, and **c-storage has no concept of a tenant at all**, so separation

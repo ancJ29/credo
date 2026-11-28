@@ -3,7 +3,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation, useNavigate } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
-import { openApp, person } from '../../../tests/open';
+import { changeCopy, changePeople, changeSetup, openApp, person } from '../../../tests/open';
 import { draw } from '../../../tests/render';
 import { App } from '../../App';
 import { sceneParts } from '../../scene';
@@ -137,13 +137,11 @@ describe('the company’s optional fields', () => {
 
   it('A company that saved no fields keeps none: nothing beyond the phone and the note is asked, and no photo is read', async () => {
     const { api } = openApp(at('EMP-0004'), {
-      override: (spied, original) => {
-        spied.getStaffSetup.mockImplementation(async () => {
-          const read = await original.getStaffSetup();
-          const { fields: _f, customFields: _c, numbering: _n, ...bare } = read.setup;
-          return { ...read, setup: bare };
-        });
-      },
+      override: (spied, original) =>
+        changeSetup(spied, original, (setup) => {
+          const { fields: _f, customFields: _c, numbering: _n, ...bare } = setup;
+          return bare;
+        }),
     });
 
     await screen.findByLabelText(starting(words.person.name));
@@ -301,17 +299,11 @@ describe('the company’s own fields', () => {
 
   it('A form that drops a key it does not show erases it: this one keeps a key it does not know and a field turned off, and an emptied field removes its key', async () => {
     const { api } = openApp(at('EMP-0005'), {
-      override: (spied, original) => {
-        spied.getEmployee.mockImplementation(async (id) => {
-          const read = await original.getEmployee(id);
-          read.employee.extra = {
-            ...read.employee.extra,
-            legacy: { kept: true },
-            personalPhone: 'x',
-          };
-          return read;
-        });
-      },
+      override: (spied, original) =>
+        changePeople(spied, original, (employee) => ({
+          ...employee,
+          extra: { ...employee.extra, legacy: { kept: true }, personalPhone: 'x' },
+        })),
     });
     const plate = await screen.findByLabelText('Vehicle plate');
     await user.clear(plate);
@@ -861,29 +853,24 @@ describe('the person’s page keeps what the person did', () => {
 
   it('A value kept on a person that no longer fits its field is theirs until another is typed: a removed choice is listed as itself, and only a changed value is refused', async () => {
     const { api } = openApp(at('EMP-0006'), {
-      override: (spied, original) => {
-        spied.getStaffSetup.mockImplementation(async () => {
-          const doc = await original.getStaffSetup();
-          return {
-            ...doc,
-            setup: {
-              ...doc.setup,
-              customFields: doc.setup.customFields!.map((field) =>
-                field.key === 'licence'
-                  ? { ...field, options: field.options.filter((o) => o.value !== 'b2') }
-                  : field,
-              ),
+      override: (spied, original) =>
+        changeCopy(spied, original, (data) => ({
+          setup: {
+            ...data.setup,
+            customFields: data.setup.customFields!.map((field) =>
+              field.key === 'licence'
+                ? { ...field, options: field.options.filter((o) => o.value !== 'b2') }
+                : field,
+            ),
+          },
+          people: data.people.map((held) => ({
+            ...held,
+            employee: {
+              ...held.employee,
+              extra: { ...held.employee.extra, dependants: 'abc' },
             },
-          };
-        });
-        spied.getEmployee.mockImplementation(async (id) => {
-          const doc = await original.getEmployee(id);
-          return {
-            ...doc,
-            employee: { ...doc.employee, extra: { ...doc.employee.extra, dependants: 'abc' } },
-          };
-        });
-      },
+          })),
+        })),
     });
     const licence = await screen.findByLabelText<HTMLSelectElement>('Driving licence');
     expect(licence.value).toBe('b2');
@@ -1055,20 +1042,13 @@ describe('the list and its address', () => {
 
   it('A choice field the list does not show has no filter', async () => {
     openApp('/staff', {
-      override: (spied, original) => {
-        spied.getStaffSetup.mockImplementation(async () => {
-          const doc = await original.getStaffSetup();
-          return {
-            ...doc,
-            setup: {
-              ...doc.setup,
-              customFields: doc.setup.customFields!.map((field) =>
-                field.key === 'licence' ? { ...field, inList: false } : field,
-              ),
-            },
-          };
-        });
-      },
+      override: (spied, original) =>
+        changeSetup(spied, original, (setup) => ({
+          ...setup,
+          customFields: setup.customFields!.map((field) =>
+            field.key === 'licence' ? { ...field, inList: false } : field,
+          ),
+        })),
     });
     await screen.findAllByText('Nguyễn Thị Lan');
 

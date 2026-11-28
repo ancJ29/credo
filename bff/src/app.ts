@@ -77,6 +77,7 @@ import { registerRootPasswordRoutes } from './routes/root-password';
 import { registerManifestRoute } from './routes/manifest';
 import { registerPictureRoutes } from './routes/pictures';
 import { registerStaffRoutes } from './routes/staff';
+import { registerStaffCopy } from './routes/staff-copy';
 
 declare module 'fastify' {
   interface FastifyRequest {
@@ -733,6 +734,7 @@ export function buildApp({
   );
 
   registerStaffRoutes(app, { now, forClient, signedIn, mustBeRoot, mustCan });
+  registerStaffCopy(app, { forClient, signedIn, mustCan, build });
   registerListRoutes(app, { now, forClient, signedIn, mustBeRoot, mustCan });
   const requests = registerOrderRoutes(app, { now, forClient, signedIn, mustBeRoot, mustCan });
   registerDeliveryPhotoRoutes(app, { now, forClient, photoStore }, requests);

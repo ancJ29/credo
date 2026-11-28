@@ -176,6 +176,21 @@ export type ConfigDoc = z.infer<typeof configDocSchema>;
 const TAG = /^[0-9a-f]{64}$/;
 export const tagSchema = z.string().regex(TAG);
 
+/** A copy of one list the browser keeps: the page asks `copyRoute(kind)` with the version it holds
+ * (none when it holds no copy), and the answer is whole or says nothing changed. */
+export const copyRoute = (kind: 'staff') => `/api/copies/${kind}`;
+
+/** A copy route's query: the version the browser holds, a SHA-256 hex, absent for no copy. */
+export const copyQuerySchema = z.strictObject({ version: tagSchema.optional() });
+
+/** What a copy route answers, both ways one JSON body: `changed: false` with the version held and
+ * nothing more, or `changed: true` with the version now and the data. */
+export const copyReplyOf = <T extends z.ZodType>(dataSchema: T) =>
+  z.discriminatedUnion('changed', [
+    z.strictObject({ changed: z.literal(false), version: tagSchema }),
+    z.strictObject({ changed: z.literal(true), version: tagSchema, data: dataSchema }),
+  ]);
+
 /** `version` is null only for the first save, when no settings exist yet. */
 export const saveConfigRequestSchema = z.strictObject({
   config: tenantConfigSchema,

@@ -3,6 +3,7 @@ import { type Mock, vi } from 'vitest';
 import { type Api } from '../src/api';
 import { App } from '../src/App';
 import { sceneParts } from '../src/scene';
+import type { KeyValue } from '../src/staffCopy';
 import { drawApp } from './render';
 
 /** A data-set person by code. */
@@ -28,6 +29,8 @@ type Options = {
   /** A delivered request whose picture never arrived. */
   photoLost?: boolean;
   language?: 'en' | 'vi';
+  /** Where the app keeps the staff copy; in memory only when none is given. */
+  staffStore?: KeyValue;
   /** What makes a delivery's photo small: the scene's stand-in unless given. */
   shrink?: (file: File) => Promise<string>;
   /** Changes a call before the app draws, given the fake as it was before the spies. */
@@ -53,6 +56,7 @@ export function openApp(
     language = 'en',
     shrink,
     override,
+    staffStore,
   }: Options = {},
 ) {
   const parts = sceneParts({
@@ -83,9 +87,49 @@ export function openApp(
         build={build}
         today={today}
         shrink={shrink ?? parts.shrink}
+        staffStore={staffStore}
         test
       />,
       path,
     ),
   };
+}
+
+type CopyData = Extract<Awaited<ReturnType<Api['staffCopy']>>, { changed: true }>['data'];
+
+/** The staff copy as the fake answers it, changed before the page reads it: `change` is given the
+ * setup and the people of every whole answer, and a "no change" answer goes through as it is. */
+export function changeCopy(spied: Spied, original: Api, change: (data: CopyData) => CopyData) {
+  spied.staffCopy.mockImplementation(async (version) => {
+    const read = await original.staffCopy(version);
+    return read.changed ? { ...read, data: change(read.data) } : read;
+  });
+}
+
+/** The setup as a page reads it, changed: by the copy and by the setup read both, since a page
+ * that has no copy (the add page) reads the setup by itself. */
+export function changeSetup(
+  spied: Spied,
+  original: Api,
+  change: (setup: CopyData['setup']) => CopyData['setup'],
+) {
+  changeCopy(spied, original, (data) => ({ ...data, setup: change(data.setup) }));
+  spied.getStaffSetup.mockImplementation(async () => {
+    const read = await original.getStaffSetup();
+    return { ...read, setup: change(read.setup) };
+  });
+}
+
+/** Every person as the copy holds them, changed. */
+export function changePeople(
+  spied: Spied,
+  original: Api,
+  change: (
+    employee: CopyData['people'][number]['employee'],
+  ) => CopyData['people'][number]['employee'],
+) {
+  changeCopy(spied, original, (data) => ({
+    ...data,
+    people: data.people.map((held) => ({ ...held, employee: change(held.employee) })),
+  }));
 }

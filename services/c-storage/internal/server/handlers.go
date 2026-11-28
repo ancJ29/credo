@@ -88,14 +88,44 @@ type listedRecord struct {
 	Tag  string          `json:"tag"`
 }
 
+// onePrefix reads the request's one non-empty prefix, and answers the refusal itself when there is
+// not one: false means the response is already written.
+func onePrefix(w http.ResponseWriter, r *http.Request) (string, bool) {
+	prefixes := r.URL.Query()["prefix"]
+	if len(prefixes) != 1 || prefixes[0] == "" || !utf8.ValidString(prefixes[0]) {
+		httpx.BadRequest(w, "prefix is one non-empty string")
+		return "", false
+	}
+	return prefixes[0], true
+}
+
+type listTagBody struct {
+	Tag string `json:"tag"`
+}
+
+// getListTag answers the tag of the list under one prefix, which changes whenever a record under it
+// is written or removed, and "" for a list no write has touched. A copy of the list kept with its
+// tag is whole while the tag stands.
+func (s *Server) getListTag(w http.ResponseWriter, r *http.Request) {
+	prefix, ok := onePrefix(w, r)
+	if !ok {
+		return
+	}
+	tag, err := s.store.ListTag(r.Context(), r.PathValue("serviceCode"), prefix)
+	if err != nil {
+		httpx.Internal(w, err)
+		return
+	}
+	httpx.JSON(w, http.StatusOK, listTagBody{Tag: tag})
+}
+
 // listRecords answers the records under one prefix, never a short list that looks whole: more
 // than store.MaxList is `more`, the next page being the same request with `after` the last key
 // read, and a missing or empty prefix is refused, since it would read the
 // whole service.
 func (s *Server) listRecords(w http.ResponseWriter, r *http.Request) {
-	prefixes := r.URL.Query()["prefix"]
-	if len(prefixes) != 1 || prefixes[0] == "" || !utf8.ValidString(prefixes[0]) {
-		httpx.BadRequest(w, "prefix is one non-empty string")
+	prefix, ok := onePrefix(w, r)
+	if !ok {
 		return
 	}
 	afters := r.URL.Query()["after"]
@@ -107,11 +137,11 @@ func (s *Server) listRecords(w http.ResponseWriter, r *http.Request) {
 	if len(afters) == 1 {
 		after = afters[0]
 	}
-	if !strings.HasPrefix(after, prefixes[0]) && after != "" {
+	if !strings.HasPrefix(after, prefix) && after != "" {
 		httpx.BadRequest(w, "after is a key under the prefix")
 		return
 	}
-	found, more, err := s.store.List(r.Context(), r.PathValue("serviceCode"), prefixes[0], after)
+	found, more, err := s.store.List(r.Context(), r.PathValue("serviceCode"), prefix, after)
 	if err != nil {
 		httpx.Internal(w, err)
 		return

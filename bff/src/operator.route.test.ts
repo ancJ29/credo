@@ -393,6 +393,7 @@ describe('The operator never reads or changes a client, never sees a root’s pa
     expect(routes).toBe(
       `${[
         '├── /api/config (GET, HEAD, PUT)',
+        '├── /api/copies/staff (GET, HEAD)',
         '├── /api/customers (GET, HEAD, POST)',
         '│   ├── /import (POST)',
         '│   └── /:id (GET, HEAD, PUT)',

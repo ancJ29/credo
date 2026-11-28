@@ -12,7 +12,7 @@ import {
 } from './fields';
 import { permissionLayerSchema } from './permissions';
 import { emailSchema } from './records';
-import { confirmationSchema, tagSchema } from './wire';
+import { confirmationSchema, copyReplyOf, tagSchema } from './wire';
 
 /** A code is 2 to 20 of the letters A to Z, digits and hyphens, unique in any case: a code is
  * typed in any case and kept in capitals. */
@@ -146,6 +146,14 @@ export const staffSetupSchema = z.strictObject({
   extra: extraSchema,
 });
 export type StaffSetup = z.infer<typeof staffSetupSchema>;
+
+/** The staff copy's data: the setup and every person, those who left too, in code order. */
+export const staffCopyDataSchema = z.strictObject({
+  setup: staffSetupSchema,
+  people: z.array(employeeDocSchema),
+});
+export const staffCopySchema = copyReplyOf(staffCopyDataSchema);
+export type StaffCopy = z.infer<typeof staffCopySchema>;
 
 /** What the setup says about a person's fields and codes, whole: off (the email, QR and passkey sign-ins on), none and
  * `EMP-0001` style where it says nothing; a saved `email: false`, `qr: false` or `passkey: false` is kept. The one place those

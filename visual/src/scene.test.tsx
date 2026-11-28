@@ -85,7 +85,7 @@ describe('a scene on the walks page', () => {
   });
 
   it('shows the failure of a call the scene cues, as the app does', async () => {
-    const { container } = scene({ path: '/staff', cue: 'listEmployees:503' });
+    const { container } = scene({ path: '/staff', cue: 'staffCopy:503' });
 
     await waitFor(() => expect(phase(container)).toBe('done'), ENDS);
 

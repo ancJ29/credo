@@ -2,6 +2,7 @@ import {
   can,
   type CustomField,
   type Employee,
+  type EmployeeDoc,
   fieldValueShown,
   type Language,
   type StaffSetup,
@@ -28,7 +29,9 @@ import { useTranslation } from 'react-i18next';
 import { Link, useLocation, useSearchParams } from 'react-router';
 import { PageShell } from '../../parts/PageShell';
 import classes from './staffList.module.css';
-import { type PageProps, useLoad } from '../../page';
+import { CopyAge } from '../../parts/CopyAge';
+import type { PageProps } from '../../page';
+import { useStaffCopy } from '../../staffCopy';
 import { phoneOf, unitName } from '../../staffNames';
 import {
   type Criteria,
@@ -51,7 +54,7 @@ const named = (label: string) => ({
 });
 
 /** What the table draws while nothing is read yet. */
-const NOTHING_YET: { setup: StaffSetup; people: Employee[] } = {
+const NOTHING_YET: { setup: StaffSetup; people: EmployeeDoc[] } = {
   setup: { departments: [], positions: [], extra: {} },
   people: [],
 };
@@ -78,17 +81,14 @@ function known(criteria: Criteria, setup: StaffSetup, choices: readonly CustomFi
  * a department, a position, a status, and the company's choice fields. Names
  * come from the staff setup as it stands, so a rename follows each person. */
 export function StaffListPage(page: PageProps) {
-  const { api, user } = page;
+  const { user } = page;
   const { t, i18n } = useTranslation();
   const language = i18n.language as Language;
-  const loaded = useLoad(
-    ['employees'],
-    async () => ({ setup: (await api.getStaffSetup()).setup, people: await api.listEmployees() }),
-    page,
-  );
+  const loaded = useStaffCopy(page);
   const [params, setParams] = useSearchParams();
   const { search } = useLocation();
-  const { setup, people: everyone } = loaded.data ?? NOTHING_YET;
+  const { setup, people: docs } = loaded.data ?? NOTHING_YET;
+  const everyone = docs.map((doc) => doc.employee);
   const { fields, customFields } = staffConfig(setup);
   const columns = customFields.filter((field) => field.inList);
   const choices = columns.filter((field) => field.kind === 'choice');
@@ -157,17 +157,23 @@ export function StaffListPage(page: PageProps) {
       status={loaded.status}
       onRetry={loaded.reload}
       actions={
-        user.root ? (
-          // The root alone imports staff, as the import page's route checks (case-table row 4).
-          <ActionRow>
+        <ActionRow>
+          {loaded.checkedAt !== null && (
+            <CopyAge
+              checkedAt={loaded.checkedAt}
+              failed={loaded.checkFailed}
+              checking={loaded.checking}
+              onRefresh={loaded.refresh}
+            />
+          )}
+          {/* The root alone imports staff, as the import page's route checks (case-table row 4). */}
+          {user.root && (
             <ActionButton meaning="other" to="/staff/import">
               {t('staff.import')}
             </ActionButton>
-            {add}
-          </ActionRow>
-        ) : (
-          add
-        )
+          )}
+          {add}
+        </ActionRow>
       }
     >
       <div className={classes.filters}>

@@ -21,6 +21,8 @@ describe('the record keys', () => {
     const tenant = recordKeys.tenant(id);
     expect(tenant.config).toBe(`tenant.${id}.config`);
     expect(tenant.user('root')).toBe(`tenant.${id}.user.root`);
+    expect(tenant.user('root').startsWith(tenant.userPrefix)).toBe(true);
+    expect(tenant.employee('p1').startsWith(tenant.userPrefix)).toBe(false);
     expect(tenant.session('device-0001')).toBe(`tenant.${id}.session.device-0001`);
     expect(tenant.employee('p1')).toBe(`tenant.${id}.employee.p1`);
     expect(tenant.employee('p1').startsWith(tenant.employeePrefix)).toBe(true);

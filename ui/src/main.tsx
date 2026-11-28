@@ -1,5 +1,6 @@
 import '@fontsource-variable/noto-sans';
 import '@mantine/core/styles.css';
+import { createStore, del, get, keys, set } from 'idb-keyval';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router';
 import { App } from './App';
@@ -34,6 +35,18 @@ function realParts() {
   };
 }
 
+/** The staff copy is kept in IndexedDB, in a store of its own, on the real build alone: the fake
+ * build keeps it in memory, as its data changes with every visit. */
+const store = createStore('credo', 'copies');
+const staffStore = fake
+  ? undefined
+  : {
+      get: (key: string) => get<string>(key, store),
+      set: (key: string, value: string) => set(key, value, store),
+      del: (key: string) => del(key, store),
+      keys: async () => (await keys(store)).filter((key) => typeof key === 'string'),
+    };
+
 /** The address names a company only on the real build: the fake build is served at names of its own. */
 const address = fake ? undefined : location.hostname;
 
@@ -46,6 +59,7 @@ createRoot(document.getElementById('root')!).render(
       build={build}
       today={today}
       address={address}
+      staffStore={staffStore}
     />
   </BrowserRouter>,
 );

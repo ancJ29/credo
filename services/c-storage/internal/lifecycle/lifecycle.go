@@ -29,7 +29,7 @@ const readHeaderTimeout = 10 * time.Second
 // server that answers while pointed at no database is the most expensive
 // outcome there is.
 func Run(ctx context.Context, cfg *config.Config) error {
-	db, err := sqlitedb.Open(cfg.DBPath, store.Schema, store.Version)
+	db, err := sqlitedb.Open(cfg.DBPath, store.Schema, store.Version, store.Steps)
 	if err != nil {
 		return fmt.Errorf("open the records database: %w", err)
 	}

@@ -1,0 +1,74 @@
+import { act, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { draw } from '../../tests/render';
+import { DICTIONARIES } from '../i18n';
+import { CopyAge } from './CopyAge';
+
+const words = DICTIONARIES.en.staff;
+const NOW = Date.UTC(2026, 10, 28, 9, 0, 0);
+const MINUTE = 60_000;
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+const shown = (ago: number, over: Partial<Parameters<typeof CopyAge>[0]> = {}) =>
+  draw(
+    <CopyAge
+      checkedAt={NOW - ago}
+      failed={false}
+      checking={false}
+      onRefresh={() => undefined}
+      {...over}
+    />,
+  );
+
+describe('the age of the copy', () => {
+  it('Says just now under a minute, then minutes, hours and days, with the number', () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'], now: NOW });
+    for (const [ago, text] of [
+      [0, words.copyNow],
+      [59_000, words.copyNow],
+      [3 * MINUTE, words.copyMinutes.replace('{{count}}', '3')],
+      [2 * 60 * MINUTE + 5, words.copyHours.replace('{{count}}', '2')],
+      [3 * 24 * 60 * MINUTE, words.copyDays.replace('{{count}}', '3')],
+      [-5000, words.copyNow],
+    ] as const) {
+      const drawn = shown(ago);
+      expect(screen.getByTestId('copy-age').textContent, String(ago)).toBe(text);
+      drawn.unmount();
+    }
+  });
+
+  it('Reads the clock again as time passes, and the refresh icon says now and asks for a check', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'], now: NOW });
+    const refresh = vi.fn();
+    shown(0, { onRefresh: refresh });
+    expect(screen.getByTestId('copy-age').textContent).toBe(words.copyNow);
+
+    vi.setSystemTime(NOW + 3 * MINUTE);
+    act(() => {
+      vi.advanceTimersByTime(15_000);
+    });
+    expect(screen.getByTestId('copy-age').textContent).toBe(
+      words.copyMinutes.replace('{{count}}', '3'),
+    );
+
+    // the icon is a button by its name; a press reads the time again at once
+    vi.setSystemTime(NOW + 3 * MINUTE + 5000);
+    await userEvent
+      .setup({ advanceTimers: vi.advanceTimersByTime })
+      .click(screen.getByRole('button', { name: words.copyRefresh }));
+    expect(refresh).toHaveBeenCalledOnce();
+  });
+
+  it('Says a failed check kept the copy, and shows the icon at work while it checks', () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'], now: NOW });
+    shown(2 * MINUTE, { failed: true, checking: true });
+    expect(screen.getByTestId('copy-age').textContent).toContain(words.copyFailed);
+    expect(
+      screen.getByRole('button', { name: words.copyRefresh }).hasAttribute('data-loading'),
+    ).toBe(true);
+  });
+});

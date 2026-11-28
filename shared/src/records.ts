@@ -34,6 +34,8 @@ export const recordKeys = {
     all: `tenant.${id}.`,
     config: `tenant.${id}.config`,
     user: (name: string) => `tenant.${id}.user.${name}`,
+    /** Every sign-in of the tenant: the staff copy lists them once to tell who can sign in. */
+    userPrefix: `tenant.${id}.user.`,
     /** By the session's minted id; the device it was issued to is beside it in the record. */
     session: (sessionId: string) => `tenant.${id}.session.${sessionId}`,
     /** A person, by their minted id. */
