@@ -25,12 +25,17 @@ describe('a write marks the reads it changes stale', () => {
     const client = makeQueryClient();
     client.setQueryData(['employees'], [1]);
     client.setQueryData(['orders', 1], [2]);
+    client.setQueryData(['customers'], [3]);
+    client.setQueryData(['products'], [4]);
     const saveEmployee = vi.fn(() => Promise.resolve('saved'));
     const api = {
       saveEmployee,
       setPassword: vi.fn(() => Promise.resolve('given')),
       saveStaffSetup: vi.fn(() => Promise.reject(new Error('conflict'))),
       sendOrder: vi.fn(() => Promise.reject(new Error('down'))),
+      importCustomers: vi.fn(() => Promise.resolve('imported')),
+      importProducts: vi.fn(() => Promise.resolve('imported')),
+      saveCustomer: vi.fn(() => Promise.resolve('saved')),
       me: vi.fn(() => Promise.resolve('me')),
     } as unknown as Api;
     return { client, api: withStaleMarks(api, client), saveEmployee };
@@ -48,6 +53,24 @@ describe('a write marks the reads it changes stale', () => {
     await expect(api.saveStaffSetup({} as never, 'v')).rejects.toThrow('conflict');
     await waitFor(() => expect(client.getQueryData(['employees'])).toBeUndefined());
     expect(client.getQueryData(['orders', 1])).toEqual([2]);
+  });
+
+  it('An import empties its list’s copy and no other, so the list reads whole whatever its age', async () => {
+    const { client, api } = held();
+    expect(await api.importCustomers([])).toBe('imported');
+    await waitFor(() => expect(client.getQueryData(['customers'])).toBeUndefined());
+    expect(client.getQueryData(['products'])).toEqual([4]);
+    expect(client.getQueryData(['employees'])).toEqual([1]);
+
+    expect(await api.importProducts([])).toBe('imported');
+    await waitFor(() => expect(client.getQueryData(['products'])).toBeUndefined());
+  });
+
+  it('A customer saved leaves the list’s copy alone, the page putting the answer into it', async () => {
+    const { client, api } = held();
+    expect(await api.saveCustomer('c', {} as never)).toBe('saved');
+    expect(client.getQueryState(['customers'])?.isInvalidated).toBe(false);
+    expect(client.getQueryData(['customers'])).toEqual([3]);
   });
 
   it('A person saved leaves the staff copy alone, the page putting the answer into it', async () => {

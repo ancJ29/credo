@@ -1,7 +1,6 @@
-import { copyQuerySchema, copyRoute } from '@credo/shared';
 import type { FastifyInstance } from 'fastify';
-import { parse } from '../errors';
 import { staffPeople, versionOf } from '../records/copies';
+import { registerCopy } from './copies';
 import type { Deps } from './staff';
 
 /**
@@ -14,18 +13,14 @@ export function registerStaffCopy(
   app: FastifyInstance,
   deps: Pick<Deps, 'forClient' | 'signedIn' | 'mustCan'> & { build: string },
 ) {
-  const { forClient, signedIn, mustCan, build } = deps;
-
-  app.get(copyRoute('staff'), forClient, async (request) => {
-    const who = await signedIn(request);
-    mustCan(who, 'staff.canView');
-    const { version: held } = parse(copyQuerySchema, request.query);
-    const { version, setup } = await versionOf(request.storage, who, build, who.setup);
-    if (held === version) return { changed: false, version };
+  registerCopy(app, deps, 'staff', 'staff.canView', async (request, who) => {
+    const { version, setup } = await versionOf(request.storage, who, deps.build, who.setup);
     return {
-      changed: true,
       version,
-      data: { setup: setup.setup, people: await staffPeople(request.storage) },
+      data: async () => ({
+        setup: setup.setup,
+        people: await staffPeople(request.storage),
+      }),
     };
   });
 }

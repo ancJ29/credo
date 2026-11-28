@@ -37,6 +37,7 @@ import {
   SendPanel,
   useMoney,
 } from '../../parts/OrderParts';
+import { useCopy } from '../../copies';
 import { type PageProps, refusal, useLoad } from '../../page';
 import { ActionButton } from '../../components/atoms/ActionButton';
 import { PageShell } from '../../parts/PageShell';
@@ -412,17 +413,32 @@ function OrderView({ doc, steps }: { doc: OrderDoc; steps: ReactNode }) {
   );
 }
 
-/** The company's lists an order picks from, read once; the form is drawn when both are in. */
+/** The company's lists an order picks from, as the browser's copies of them, each checked at every
+ * open (this page has no age line); the form is drawn when both are in. */
 function Editor(props: { page: PageProps; existing: Existing | null }) {
-  const { api } = props.page;
-  const loaded = useLoad(
-    ['order-lists'],
-    async () => ({ customers: await api.listCustomers(), products: await api.listProducts() }),
-    props.page,
-  );
+  const customers = useCopy('customers', props.page, { every: true });
+  const products = useCopy('products', props.page, { every: true });
+  const status =
+    customers.status === 'failed' || products.status === 'failed'
+      ? 'failed'
+      : customers.data && products.data
+        ? 'ready'
+        : 'loading';
   return (
-    <Loaded status={loaded.status} onRetry={loaded.reload}>
-      {loaded.data && <FormFields {...props} {...loaded.data} />}
+    <Loaded
+      status={status}
+      onRetry={() => {
+        customers.reload();
+        products.reload();
+      }}
+    >
+      {customers.data && products.data && (
+        <FormFields
+          {...props}
+          customers={customers.data.customers.map((doc) => doc.customer)}
+          products={products.data.products.map((doc) => doc.product)}
+        />
+      )}
     </Loaded>
   );
 }

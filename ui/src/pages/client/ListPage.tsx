@@ -3,24 +3,26 @@ import {} from '@mantine/core';
 import { ActionRow } from '../../components/molecules/ActionRow';
 import { PageState } from '../../components/organisms/PageState';
 import { useTranslation } from 'react-i18next';
-import { LISTS, type ListKind } from '../../listSheet';
-import { type PageProps, useLoad } from '../../page';
+import { cellsOf, LISTS, type ListKind } from '../../listSheet';
+import { useCopy } from '../../copies';
+import type { PageProps } from '../../page';
+import { CopyAge } from '../../parts/CopyAge';
 import { ListTable } from '../../parts/ListTable';
 import { PageShell } from '../../parts/PageShell';
 import { ActionButton } from '../../components/atoms/ActionButton';
 
 /**
- * The company's customers or products as the BFF lists them, in code order, with the root's way to
+ * The company's customers or products as the browser's copy of the list holds them, in code order,
+ * drawn at once with its age and a way to check it now, with the root's way to
  * import more from Excel and an Add for whoever may edit orders. Whoever may see orders has these pages (the root alone imports), and the
  * BFF checks the same on every call. A price is shown as the language writes a number.
  */
 export function ListPage({ kind, ...page }: PageProps & { kind: ListKind }) {
-  const { api } = page;
   const { t, i18n } = useTranslation();
   const language = i18n.language as Language;
   const list = LISTS[kind];
-  const loaded = useLoad(['list', kind, language], () => list.load(api, language), page);
-  const rows = loaded.data ?? [];
+  const loaded = useCopy(kind, page);
+  const rows = loaded.data ? cellsOf(kind, loaded.data, language) : [];
 
   return (
     <PageShell
@@ -29,6 +31,14 @@ export function ListPage({ kind, ...page }: PageProps & { kind: ListKind }) {
       onRetry={loaded.reload}
       actions={
         <ActionRow>
+          {loaded.checkedAt !== null && (
+            <CopyAge
+              checkedAt={loaded.checkedAt}
+              failed={loaded.checkFailed}
+              checking={loaded.checking}
+              onRefresh={loaded.refresh}
+            />
+          )}
           {page.user.root && (
             <ActionButton meaning="other" to={`/${kind}/import`}>
               {t('lists.import')}

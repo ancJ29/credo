@@ -33,21 +33,21 @@ export function CopyAge({
   const age = Math.max(0, now - checkedAt);
   const words =
     age < MINUTE
-      ? t('staff.copyNow')
+      ? t('common.copyNow')
       : age < HOUR
-        ? t('staff.copyMinutes', { count: Math.floor(age / MINUTE) })
+        ? t('common.copyMinutes', { count: Math.floor(age / MINUTE) })
         : age < DAY
-          ? t('staff.copyHours', { count: Math.floor(age / HOUR) })
-          : t('staff.copyDays', { count: Math.floor(age / DAY) });
+          ? t('common.copyHours', { count: Math.floor(age / HOUR) })
+          : t('common.copyDays', { count: Math.floor(age / DAY) });
   return (
     <Group gap={4} wrap="nowrap" data-testid="copy-age">
       <Text {...TYPE.caption} c={failed ? TONES.danger : 'dimmed'}>
-        {failed ? `${words}. ${t('staff.copyFailed')}` : words}
+        {failed ? `${words}. ${t('common.copyFailed')}` : words}
       </Text>
       <ActionIcon
         variant="subtle"
         color={TONES.info}
-        aria-label={t('staff.copyRefresh')}
+        aria-label={t('common.copyRefresh')}
         loading={checking}
         onClick={() => {
           setNow(Date.now());

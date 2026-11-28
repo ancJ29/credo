@@ -22,7 +22,9 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { declare, personOf } from '../audit';
 import { HttpError, parse, replyFor } from '../errors';
+import { listVersionOf } from '../records/copies';
 import { recordTools, type TenantStorage } from '../records/records';
+import { registerCopy } from './copies';
 import { type Deps, idOf, paramsOf } from './staff';
 
 /** What one list is to the routes: where its records sit, how a row is read, how a record is
@@ -98,7 +100,7 @@ type Result<Record> =
 /** The customers' and the products' routes: whoever may see orders reads a list, and the company's
  * root alone imports into it, checked on the server. A list is read in code order, never short; an import adds each row as
  * one add, one after another, and answers one result for each row. */
-export function registerListRoutes(app: FastifyInstance, deps: Deps) {
+export function registerListRoutes(app: FastifyInstance, deps: Deps & { build: string }) {
   const { forClient, signedIn, mustBeRoot, mustCan } = deps;
 
   function registerList<
@@ -131,6 +133,25 @@ export function registerListRoutes(app: FastifyInstance, deps: Deps) {
         throw new CStorageError(412, 'a record already sat under a fresh id');
       }
     }
+
+    /** The list's copy, each record as its own page reads it (`docOf`, defined below) in code order. */
+    registerCopy(app, deps, kind.field, 'orders.canView', async (request) => {
+      const version = await listVersionOf(request.storage, kind.field, deps.build);
+      return {
+        version,
+        data: async () => {
+          const listed = await recordTools(request.storage).every(
+            kind.prefix(request.storage.tenantId),
+            kind.record,
+            kind.name,
+          );
+          listed.sort((a, b) => byCode(a.record, b.record));
+          return {
+            [kind.field]: listed.map(({ record, tag }) => docOf({ record, version: tag })),
+          };
+        },
+      };
+    });
 
     app.get(kind.route, forClient, async (request) => {
       mustCan(await signedIn(request), 'orders.canView');

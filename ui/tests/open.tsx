@@ -3,7 +3,7 @@ import { type Mock, vi } from 'vitest';
 import { type Api } from '../src/api';
 import { App } from '../src/App';
 import { sceneParts } from '../src/scene';
-import type { KeyValue } from '../src/staffCopy';
+import type { KeyValue } from '../src/copies';
 import { drawApp } from './render';
 
 /** A data-set person by code. */
@@ -30,7 +30,7 @@ type Options = {
   photoLost?: boolean;
   language?: 'en' | 'vi';
   /** Where the app keeps the staff copy; in memory only when none is given. */
-  staffStore?: KeyValue;
+  copyStore?: KeyValue;
   /** What makes a delivery's photo small: the scene's stand-in unless given. */
   shrink?: (file: File) => Promise<string>;
   /** Changes a call before the app draws, given the fake as it was before the spies. */
@@ -56,7 +56,7 @@ export function openApp(
     language = 'en',
     shrink,
     override,
-    staffStore,
+    copyStore,
   }: Options = {},
 ) {
   const parts = sceneParts({
@@ -87,7 +87,7 @@ export function openApp(
         build={build}
         today={today}
         shrink={shrink ?? parts.shrink}
-        staffStore={staffStore}
+        copyStore={copyStore}
         test
       />,
       path,

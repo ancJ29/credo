@@ -54,6 +54,24 @@ export async function versionOf(
 }
 
 /**
+ * The version of a list's copy (the customers' or the products') a viewer would be sent now: the
+ * SHA-256 of the kind, the tag of the list and the BFF's build. Everyone who may see orders is sent
+ * the same answer, so nothing of the viewer is in it. The tag is read before the records, as
+ * `versionOf` reads its tags: a write that lands while the answer is read is sent at the next check.
+ */
+export async function listVersionOf(
+  storage: TenantStorage,
+  kind: 'customers' | 'products',
+  build: string,
+) {
+  const keys = recordKeys.tenant(storage.tenantId);
+  const tag = await storage.listTag(
+    kind === 'customers' ? keys.customerPrefix : keys.productPrefix,
+  );
+  return sha256Hex(JSON.stringify([kind, tag, build]));
+}
+
+/**
  * Every person, those who left too, in code order, each with whether they can sign in: ready once a
  * sign-in record holding a password names them back. The sign-ins are listed once, not read one
  * person at a time. A person's record that does not parse is a fault; a sign-in that does not parse

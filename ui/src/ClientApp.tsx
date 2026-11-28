@@ -43,7 +43,7 @@ import { ListImportPage } from './pages/client/ListImportPage';
 import { ListPage } from './pages/client/ListPage';
 import { type PageProps } from './page';
 import { makeQueryClient, withStaleMarks } from './queries';
-import { clearStaffCopies, type KeyValue, persistStaffCopy, staffPersister } from './staffCopy';
+import { clearCopies, copyPersisters, type KeyValue, persistCopies } from './copies';
 import { shrinkToProof } from './photo';
 import { PersonPage } from './pages/client/PersonPage';
 import { RecordPage } from './pages/client/RecordPage';
@@ -84,7 +84,7 @@ type Props = {
   shrink?: (file: File) => Promise<string>;
   /** Where the staff copy is kept between visits: the browser's IndexedDB in the real build. Given
    * none, as the fake, the walks page and every test draw the app, the copy stays in memory. */
-  staffStore?: KeyValue;
+  copyStore?: KeyValue;
 };
 
 /** Every list kind there is: a kind added to `LISTS` gets its list, add and import routes here. */
@@ -174,7 +174,7 @@ function ClientAppBody({
   look,
   today = localToday,
   shrink = shrinkToProof,
-  staffStore,
+  copyStore,
 }: Props) {
   const [phase, setPhase] = useState<'loading' | 'unavailable' | 'unknown' | 'waiting'>('loading');
   const [doc, setDoc] = useState<ConfigDoc | null>(null);
@@ -223,9 +223,9 @@ function ClientAppBody({
   const handle = device.authId();
   const persister = useMemo(() => {
     void owner;
-    return staffStore && handle ? staffPersister(staffStore, String(code), handle) : null;
-  }, [owner, staffStore, code, handle]);
-  if (persister) persistStaffCopy(queries, persister);
+    return copyStore && handle ? copyPersisters(copyStore, String(code), handle) : null;
+  }, [owner, copyStore, code, handle]);
+  if (persister) persistCopies(queries, persister);
   const pageApi = useMemo(() => withStaleMarks(api, queries), [api, queries]);
 
   useEffect(() => {
@@ -245,11 +245,11 @@ function ClientAppBody({
   const enterByQr = useCallback(
     (session: SessionReply, remember = true) => {
       device.setAuthId(session.authId, remember);
-      void clearStaffCopies(staffStore);
+      void clearCopies(copyStore);
       setUser(session.user);
       void navigate('/', { replace: true });
     },
-    [device, navigate, staffStore],
+    [device, navigate, copyStore],
   );
 
   useEffect(() => {
@@ -321,7 +321,7 @@ function ClientAppBody({
   const language = languageShown(config, chosen);
   const signedOut = () => {
     // No copy of the staff stays in the browser past a sign-out, or comes before a sign-in.
-    void clearStaffCopies(staffStore);
+    void clearCopies(copyStore);
     queries.clear();
     device.clearAuthId();
     setUser(null);
@@ -332,7 +332,7 @@ function ClientAppBody({
     try {
       const session = await api.signIn(name, password);
       device.setAuthId(session.authId, remember);
-      void clearStaffCopies(staffStore);
+      void clearCopies(copyStore);
       setSignIn('idle');
       setUser(session.user);
     } catch (error) {
@@ -362,7 +362,7 @@ function ClientAppBody({
       const response = await passkeys.authenticate(current.reply.options);
       const session = await api.passkeySignIn({ token: current.reply.token, response });
       device.setAuthId(session.authId, remember);
-      void clearStaffCopies(staffStore);
+      void clearCopies(copyStore);
       setSignIn('idle');
       setUser(session.user);
     } catch (error) {

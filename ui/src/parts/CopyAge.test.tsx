@@ -5,7 +5,7 @@ import { draw } from '../../tests/render';
 import { DICTIONARIES } from '../i18n';
 import { CopyAge } from './CopyAge';
 
-const words = DICTIONARIES.en.staff;
+const words = DICTIONARIES.en.common;
 const NOW = Date.UTC(2026, 10, 28, 9, 0, 0);
 const MINUTE = 60_000;
 

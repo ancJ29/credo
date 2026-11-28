@@ -178,7 +178,10 @@ export const tagSchema = z.string().regex(TAG);
 
 /** A copy of one list the browser keeps: the page asks `copyRoute(kind)` with the version it holds
  * (none when it holds no copy), and the answer is whole or says nothing changed. */
-export const copyRoute = (kind: 'staff') => `/api/copies/${kind}`;
+export const copyRoute = (kind: CopyKind) => `/api/copies/${kind}`;
+
+/** The lists a browser keeps a copy of. */
+export type CopyKind = 'staff' | 'customers' | 'products';
 
 /** A copy route's query: the version the browser holds, a SHA-256 hex, absent for no copy. */
 export const copyQuerySchema = z.strictObject({ version: tagSchema.optional() });

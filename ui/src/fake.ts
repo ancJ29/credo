@@ -1152,6 +1152,27 @@ export function createFakeApi({
         return { results };
       }),
 
+    // The version is whatever the copy is made of, as the staff copy's is.
+    customersCopy: (held) =>
+      call('customersCopy', async () => {
+        mayOnly('orders.canView');
+        const data = { customers: [...customers.values()].sort(byCode).map(customerDocOf) };
+        const version = await sha256Hex(JSON.stringify(data));
+        return held === version
+          ? { changed: false as const, version }
+          : { changed: true as const, version, data };
+      }),
+
+    productsCopy: (held) =>
+      call('productsCopy', async () => {
+        mayOnly('orders.canView');
+        const data = { products: [...products.values()].sort(byCode).map(productDocOf) };
+        const version = await sha256Hex(JSON.stringify(data));
+        return held === version
+          ? { changed: false as const, version }
+          : { changed: true as const, version, data };
+      }),
+
     listCustomers: () =>
       call('listCustomers', () => {
         mayOnly('orders.canView');

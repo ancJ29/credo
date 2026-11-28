@@ -38,7 +38,7 @@ function realParts() {
 /** The staff copy is kept in IndexedDB, in a store of its own, on the real build alone: the fake
  * build keeps it in memory, as its data changes with every visit. */
 const store = createStore('credo', 'copies');
-const staffStore = fake
+const copyStore = fake
   ? undefined
   : {
       get: (key: string) => get<string>(key, store),
@@ -59,7 +59,7 @@ createRoot(document.getElementById('root')!).render(
       build={build}
       today={today}
       address={address}
-      staffStore={staffStore}
+      copyStore={copyStore}
     />
   </BrowserRouter>,
 );

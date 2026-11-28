@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { openApp } from '../../../tests/open';
 import { DICTIONARIES } from '../../i18n';
-import type { KeyValue } from '../../staffCopy';
+import type { KeyValue } from '../../copies';
 
 const words = DICTIONARIES.en;
 
@@ -22,12 +22,12 @@ function memory(initial: Record<string, string> = {}): KeyValue & { held: Map<st
 describe('the staff copy kept in the browser', () => {
   it('Keeps the list of a signed-in session, and signing out leaves no copy behind', async () => {
     const store = memory({ 'other/key': 'stays' });
-    openApp('/staff', { staffStore: store });
+    openApp('/staff', { copyStore: store });
     await screen.findAllByText('Nguyễn Thị Lan');
     await waitFor(() =>
-      expect([...store.held.keys()].filter((k) => k.startsWith('staff/'))).toHaveLength(1),
+      expect([...store.held.keys()].filter((k) => k.startsWith('copy/'))).toHaveLength(1),
     );
-    expect([...store.held.keys()].join()).toMatch(/staff\/[^/]+\/[0-9a-f]{16}\/staff/);
+    expect([...store.held.keys()].join()).toMatch(/copy\/[^/]+\/[0-9a-f]{16}\/staff/);
 
     await userEvent.click(screen.getByRole('button', { name: 'root' }));
     await userEvent.click(screen.getByRole('menuitem', { name: words.user.signOut }));
@@ -37,16 +37,35 @@ describe('the staff copy kept in the browser', () => {
   });
 
   it('Signing in leaves no copy of an earlier session, and a session that holds none is read from the service', async () => {
-    const store = memory({ 'staff/old/0000000000000000/staff': 'old', 'other/key': 'stays' });
-    const { api } = openApp('/staff', { out: true, staffStore: store });
+    const store = memory({ 'copy/old/0000000000000000/staff': 'old', 'other/key': 'stays' });
+    const { api } = openApp('/staff', { out: true, copyStore: store });
     await userEvent.type(await screen.findByLabelText(words.auth.username), 'root');
     await userEvent.type(screen.getByLabelText(words.auth.password), 'Fake-password-1!');
 
     await userEvent.click(screen.getByRole('button', { name: words.auth.submit }));
 
     await screen.findAllByText('Nguyễn Thị Lan');
-    expect(store.held.has('staff/old/0000000000000000/staff')).toBe(false);
+    expect(store.held.has('copy/old/0000000000000000/staff')).toBe(false);
     expect(store.held.get('other/key')).toBe('stays');
     expect(api.staffCopy).toHaveBeenCalledOnce();
+  });
+
+  it('Keeps the customers’ and the products’ lists each in a place of its own, and signing out leaves none of them behind', async () => {
+    const store = memory({ 'other/key': 'stays' });
+    openApp('/customers', { copyStore: store });
+    await screen.findByText('KH-001');
+    await userEvent.click(screen.getAllByRole('link', { name: words.nav.products })[0]);
+    await screen.findByText('VT-001');
+    await waitFor(() =>
+      expect(
+        [...store.held.keys()].filter((k) => k.startsWith('copy/')).map((k) => k.split('/').at(-1)),
+      ).toEqual(['customers', 'products']),
+    );
+
+    await userEvent.click(screen.getByRole('button', { name: 'root' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: words.user.signOut }));
+
+    await screen.findByLabelText(words.auth.username);
+    await waitFor(() => expect([...store.held.keys()]).toEqual(['other/key']));
   });
 });

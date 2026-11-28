@@ -735,7 +735,7 @@ export function buildApp({
 
   registerStaffRoutes(app, { now, forClient, signedIn, mustBeRoot, mustCan });
   registerStaffCopy(app, { forClient, signedIn, mustCan, build });
-  registerListRoutes(app, { now, forClient, signedIn, mustBeRoot, mustCan });
+  registerListRoutes(app, { now, forClient, signedIn, mustBeRoot, mustCan, build });
   const requests = registerOrderRoutes(app, { now, forClient, signedIn, mustBeRoot, mustCan });
   registerDeliveryPhotoRoutes(app, { now, forClient, photoStore }, requests);
   registerReconciliationRoutes(app, { now, forClient, signedIn, mustBeRoot, mustCan });

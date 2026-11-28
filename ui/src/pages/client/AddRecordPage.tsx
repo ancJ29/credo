@@ -6,8 +6,10 @@ import {
 } from '@credo/shared';
 import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router';
 import type { Api } from '../../api';
+import { putDoc } from '../../copies';
 import type { ListKind } from '../../listSheet';
 import { type PageProps, refusal } from '../../page';
 import { CustomerForm } from '../../parts/CustomerForm';
@@ -19,8 +21,9 @@ type Outcome = 'taken' | 'failed' | 'forbidden' | null;
 
 /** What one kind of record gives the add page: its add call, its form over a blank record. */
 type Spec<V> = {
-  /** The add call: the id of the record added, or null when its code is taken. */
-  add: (api: Api, values: V, code: string) => Promise<string | null>;
+  /** The add call: the record's doc goes into the list's copy, and the id of the record added is
+   * answered, or null when its code is taken. */
+  add: (api: Api, client: QueryClient, values: V, code: string) => Promise<string | null>;
   form: (props: {
     saving: boolean;
     taken: boolean;
@@ -44,9 +47,11 @@ type CustomerValues = Pick<AddCustomerRequest, 'name' | 'extra'>;
 type ProductValues = Omit<AddProductRequest, 'code'>;
 
 const CUSTOMER: Spec<CustomerValues> = {
-  add: async (api, values, code) => {
+  add: async (api, client, values, code) => {
     const result = await api.addCustomer({ code, ...values });
-    return result.kind === 'taken' ? null : result.doc.customer.id;
+    if (result.kind === 'taken') return null;
+    putDoc(client, 'customers', result.doc);
+    return result.doc.customer.id;
   },
   form: ({ saving, taken, onSave }) => (
     <CustomerForm
@@ -60,9 +65,11 @@ const CUSTOMER: Spec<CustomerValues> = {
 };
 
 const PRODUCT: Spec<ProductValues> = {
-  add: async (api, values, code) => {
+  add: async (api, client, values, code) => {
     const result = await api.addProduct({ code, ...values });
-    return result.kind === 'taken' ? null : result.doc.product.id;
+    if (result.kind === 'taken') return null;
+    putDoc(client, 'products', result.doc);
+    return result.doc.product.id;
   },
   form: ({ saving, taken, onSave }) => (
     <ProductForm doc={BLANK_PRODUCT} editable saving={saving} adding={{ taken }} onSave={onSave} />
@@ -75,7 +82,7 @@ const PRODUCT: Spec<ProductValues> = {
  * and a code the list already holds is refused with every box as typed. The product's stock switch
  * starts on, as the import reads a blank stock cell (`readStocked`), so the two ways in agree on a
  * product nobody said anything about; its unit and price are asked, as the import asks them. A
- * record added opens on its own page.
+ * record added is put into the list's copy and opens on its own page.
  */
 export function AddRecordPage({ kind, ...page }: PageProps & { kind: ListKind }) {
   return PAGES[kind](kind, page);
@@ -91,6 +98,7 @@ function Add<V>({ kind, spec, page }: { kind: ListKind; spec: Spec<V>; page: Pag
   const { api } = page;
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const client = useQueryClient();
   const [outcome, setOutcome] = useState<Outcome>(null);
   const [saving, setSaving] = useState(false);
 
@@ -98,7 +106,7 @@ function Add<V>({ kind, spec, page }: { kind: ListKind; spec: Spec<V>; page: Pag
     setSaving(true);
     setOutcome(null);
     try {
-      const id = await spec.add(api, values, code);
+      const id = await spec.add(api, client, values, code);
       if (id === null) {
         setOutcome('taken');
       } else {
