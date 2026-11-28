@@ -208,9 +208,12 @@ function ClientAppBody({
   const named = clientCodeSchema.safeParse(linked ?? device.clientCode());
   const code = named.success ? named.data : null;
   const manifest = code === null ? null : `${ROUTES.manifest}/${code}`;
-  /** What the pages read is held in one cache for this company and this person, and is dropped when
-   * either changes, at sign-out and at a 401: nothing one person read is drawn for another. */
-  const owner = `${code}/${user?.name ?? ''}`;
+  /** The session this device holds; two people of one name hold two. */
+  const handle = device.authId();
+  /** What the pages read is held in one cache for this company and this session, and is dropped when
+   * either changes, at sign-out and at a 401: nothing one person read is drawn for another, a second
+   * person of the same name included. */
+  const owner = `${code}/${handle ?? ''}`;
   const queries = useQueryClient();
   const [held, setHeld] = useState(owner);
   if (held !== owner) {
@@ -220,7 +223,6 @@ function ClientAppBody({
   // The staff query is kept in the browser for this company and this session; the client is the
   // one above every phase, so only its persister follows the person. Set while drawing, since the
   // page's own query starts before any effect of this component runs.
-  const handle = device.authId();
   const persister = useMemo(() => {
     void owner;
     return copyStore && handle ? copyPersisters(copyStore, String(code), handle) : null;
