@@ -9,6 +9,8 @@ import {
   numberingSchema,
   type StaffFields,
   staffFieldsSchema,
+  type StaffSwitches,
+  SWITCHES,
 } from './fields';
 import { permissionLayerSchema } from './permissions';
 import { emailSchema } from './records';
@@ -166,7 +168,7 @@ export function staffConfig(setup: Partial<StaffSetup>): {
   return {
     fields: {
       personalPhone: false,
-      photo: false,
+      avatar: false,
       email: true,
       qr: true,
       passkey: true,
@@ -204,10 +206,40 @@ export const saveStaffSetupRequestSchema = z.strictObject({
 });
 export type SaveStaffSetupRequest = z.infer<typeof saveStaffSetupRequestSchema>;
 
+/** The switches as a company has them: credo's own record where it has been saved, else what the
+ * setup stored before the record read: nothing changes for a company until the operator first saves
+ * its switches. */
+export function staffSwitchesOf(
+  record: StaffSwitches | null,
+  setup: Partial<StaffSetup>,
+): StaffSwitches {
+  if (record) return record;
+  const { fields } = staffConfig(setup);
+  return {
+    avatar: fields.avatar,
+    personalPhone: fields.personalPhone,
+    birthDate: fields.birthDate,
+    startDate: fields.startDate,
+    address: fields.address,
+  };
+}
+
+/** The setup as it is served: credo's switches over the setup's own. */
+export function withSwitches(setup: StaffSetup, switches: StaffSwitches): StaffSetup {
+  return { ...setup, fields: { ...setup.fields, ...switches } };
+}
+
 /** The setup's optional parts after a save: each one sent replaces the stored one, and one left out
- * is the stored one, so a caller that predates a part erases nothing. */
+ * is the stored one, so a caller that predates a part erases nothing. The switches are credo's: the
+ * stored ones stay whatever the save sends. */
 export function keptSetupParts(sent: SaveStaffSetupRequest['setup'], stored: StaffSetup) {
-  const fields = sent.fields ?? stored.fields;
+  const sentFields = sent.fields ?? stored.fields;
+  const fields = sentFields
+    ? {
+        ...sentFields,
+        ...Object.fromEntries(SWITCHES.map((key) => [key, stored.fields?.[key] ?? false])),
+      }
+    : undefined;
   const customFields = sent.customFields ?? stored.customFields;
   const numbering = sent.numbering ?? stored.numbering;
   return {

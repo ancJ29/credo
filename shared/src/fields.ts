@@ -65,24 +65,52 @@ export const customFieldsWriteSchema = customFieldsSchema.refine(
   { error: 'a field key' },
 );
 
-/** The person's optional fields the root switches on; `staffConfig` reads an absent one as off,
- * except email and passkey, which it reads as on. */
-export const staffFieldsSchema = z.strictObject({
+/** The items credo's operator switches on for a company, each once: the photo (`avatar`), the second
+ * phone, and the personal items. The one list the record, the setup's `fields` and the operator's page
+ * all read. */
+export const SWITCHES = ['avatar', 'personalPhone', 'birthDate', 'startDate', 'address'] as const;
+export type Switch = (typeof SWITCHES)[number];
+
+/** The operator's switches for one company, its own record: a boolean a key, an absent key read as
+ * off, so a record saved before a key existed still reads. */
+export const staffSwitchesSchema = z.strictObject({
+  avatar: z.boolean().default(false),
   personalPhone: z.boolean().default(false),
-  photo: z.boolean().default(false),
-  /** The email is a second sign-in name; the QR switch lets the root show a person a QR code.
-   * Absent from a setup saved before they existed, `staffConfig` reads email as on and QR as off;
-   * a saved `false` is kept. */
-  email: z.boolean().optional(),
-  qr: z.boolean().optional(),
-  /** The passkey sign-in; absent reads as on, and a saved `false` is kept, the root's too. */
-  passkey: z.boolean().optional(),
-  /** The start date, the birth date and the address: values in `extra` under these same names.
-   * Absent from a setup saved before they existed, and read as off. */
-  startDate: z.boolean().optional(),
-  birthDate: z.boolean().optional(),
-  address: z.boolean().optional(),
+  birthDate: z.boolean().default(false),
+  startDate: z.boolean().default(false),
+  address: z.boolean().default(false),
 });
+export type StaffSwitches = z.output<typeof staffSwitchesSchema>;
+
+/** A setup stored before the photo was named `avatar` holds `photo`: it reads as `avatar`. */
+const photoAsAvatar = (fields: unknown) => {
+  if (typeof fields !== 'object' || fields === null || !('photo' in fields)) return fields;
+  const { photo, ...rest } = fields;
+  return { avatar: photo, ...rest };
+};
+
+/** The person's optional fields: the switches credo's operator turns on (`staffConfig` reads an
+ * absent one as off), and the sign-ins the root turns on, which `staffConfig` reads as on when
+ * absent. */
+export const staffFieldsSchema = z.preprocess(
+  photoAsAvatar,
+  z.strictObject({
+    personalPhone: z.boolean().default(false),
+    avatar: z.boolean().default(false),
+    /** The email is a second sign-in name; the QR switch lets the root show a person a QR code.
+     * Absent from a setup saved before they existed, `staffConfig` reads email as on and QR as off;
+     * a saved `false` is kept. */
+    email: z.boolean().optional(),
+    qr: z.boolean().optional(),
+    /** The passkey sign-in; absent reads as on, and a saved `false` is kept, the root's too. */
+    passkey: z.boolean().optional(),
+    /** The start date, the birth date and the address: values in `extra` under these same names.
+     * Absent from a setup saved before they existed, and read as off. */
+    startDate: z.boolean().optional(),
+    birthDate: z.boolean().optional(),
+    address: z.boolean().optional(),
+  }),
+);
 export type StaffFields = z.output<typeof staffFieldsSchema>;
 
 /** How a code is numbered when it is left empty: a prefix and the digits after it. */

@@ -337,7 +337,7 @@ describe('a line of a person’s history', () => {
   });
   const saved = (before: unknown, after: unknown, by = 'Lan') =>
     entry('employee.save', { by, before, after, outcome: 'saved' });
-  const viewer = { setup: setup({ fields: { personalPhone: false, photo: true } }), root: true };
+  const viewer = { setup: setup({ fields: { personalPhone: false, avatar: true } }), root: true };
 
   it('names the acts done to a person and no other', () => {
     expect(PERSON_ACTIONS).toHaveLength(13);
@@ -354,10 +354,10 @@ describe('a line of a person’s history', () => {
     const act = (name: string, who: { setup: StaffSetup; root: boolean }) =>
       personLineOf(entry(name, { by: 'Lan', before: null, after: null }), who);
     const kept = ['employee.photo', 'employee.email', 'employee.qr', 'employee.passkey'] as const;
-    const off = { personalPhone: false, photo: false, email: false, qr: false, passkey: false };
-    const on = { personalPhone: false, photo: true, email: true, qr: true, passkey: true };
+    const off = { personalPhone: false, avatar: false, email: false, qr: false, passkey: false };
+    const on = { personalPhone: false, avatar: true, email: true, qr: true, passkey: true };
     for (const [name, item] of [
-      ['employee.photo', 'photo'],
+      ['employee.photo', 'avatar'],
       ['employee.email', 'email'],
       ['employee.qr', 'qr'],
       ['employee.passkey', 'passkey'],
@@ -395,7 +395,7 @@ describe('a line of a person’s history', () => {
     const full = setup({
       fields: {
         personalPhone: true,
-        photo: false,
+        avatar: false,
         startDate: true,
         birthDate: true,
         address: true,
@@ -467,7 +467,7 @@ describe('a line of a person’s history', () => {
     const full = setup({
       fields: {
         personalPhone: true,
-        photo: false,
+        avatar: false,
         startDate: true,
         birthDate: true,
         address: true,

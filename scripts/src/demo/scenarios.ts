@@ -170,7 +170,7 @@ export const CUSTOM_FIELDS: CustomField[] = [
 
 export const STAFF_FIELDS: StaffFields = {
   personalPhone: true,
-  photo: false,
+  avatar: false,
   qr: true,
   startDate: true,
   birthDate: true,

@@ -68,6 +68,9 @@ export const recordKeys = {
     /** The last number given to an order and to a request: its own record, raised over its tag. */
     documentNumbering: `tenant.${id}.document-numbering`,
     staffSetup: `tenant.${id}.staff-setup`,
+    /** What credo's operator switched on for the company's people: its own record, so the root's save
+     * of the setup and the operator's of the switches never meet a false conflict. */
+    staffSwitches: `tenant.${id}.staff-switches`,
     /** The demo seed's ledger for the tenant, the seed's alone: the BFF never reads it, and its key
      * starts with none of the prefixes the BFF lists. */
     seed: `tenant.${id}.seed`,

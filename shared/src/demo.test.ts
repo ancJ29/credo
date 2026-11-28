@@ -59,7 +59,7 @@ describe('the demo data set', () => {
 
     expect(fields).toEqual({
       personalPhone: true,
-      photo: true,
+      avatar: true,
       email: true,
       // the data set's setup says nothing of it, so QR sign-in is on, as for every setup that never set it
       qr: true,

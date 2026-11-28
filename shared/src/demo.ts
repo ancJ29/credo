@@ -261,7 +261,7 @@ export const DEMO_STAFF_SETUP: StaffSetup = {
   ],
   fields: {
     personalPhone: true,
-    photo: true,
+    avatar: true,
     startDate: true,
     birthDate: true,
     address: true,

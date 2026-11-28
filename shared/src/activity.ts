@@ -48,6 +48,7 @@ export const ACTIONS = {
   'client.delete': 'client deleted',
   'client.rootPassword': 'root password set',
   'client.move': 'client moved',
+  'client.staffSwitches': 'staff switches saved',
 } as const;
 export type ActionId = keyof typeof ACTIONS;
 
@@ -379,7 +380,7 @@ function shown(action: PersonAction, { setup, root }: { setup: StaffSetup; root:
   const { fields } = staffConfig(setup);
   switch (action) {
     case 'employee.photo':
-      return fields.photo;
+      return fields.avatar;
     case 'employee.email':
       return fields.email;
     case 'employee.qr':
