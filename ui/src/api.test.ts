@@ -1018,6 +1018,28 @@ describe('the API client', () => {
       ]);
     });
 
+    it('C: reads a page of a person’s history, the cursor carried as `after`, and refuses an answer in no known shape or a refusal', async () => {
+      const id = '7f0c9a52-5b2e-4a39-9d5f-0c6a8e1b2d34';
+      const line = { id: 'a', action: 'employee.save', by: 'Lan', at: '2026-11-28T10:00:00.000Z' };
+      const { calls, api } = fake(
+        json({ lines: [line], next: 'c u/r' }),
+        json({ lines: [], next: null }),
+        json({ lines: [{ ...line, value: '0901' }], next: null }),
+        json({}, 503),
+      );
+
+      expect(await api.personHistory(id)).toEqual({ lines: [line], next: 'c u/r' });
+      expect(await api.personHistory(id, 'c u/r')).toEqual({ lines: [], next: null });
+      await expect(api.personHistory(id)).rejects.toMatchObject({ status: null });
+      await expect(api.personHistory(id)).rejects.toMatchObject({ status: 503 });
+      expect(calls.map((call) => [call.init.method, call.path])).toEqual([
+        ['GET', `/api/employees/${id}/history`],
+        ['GET', `/api/employees/${id}/history?after=c%20u%2Fr`],
+        ['GET', `/api/employees/${id}/history`],
+        ['GET', `/api/employees/${id}/history`],
+      ]);
+    });
+
     it('C: sends a company’s sign-up, a 409 being an address taken, and any other refusal an error, the 503 of a full queue among them', async () => {
       const request = {
         code: 'phu-quy',

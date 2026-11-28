@@ -1,9 +1,15 @@
 import { z } from 'zod';
 import { customerSchema } from './lists';
+import { PERMISSIONS } from './permissions';
+import { employeeSchema, type StaffSetup, staffConfig } from './staff';
 
 /** How long the back end waits for the audit service before it saves the change anyway and logs
  * the entry as lost: the one bound, read by every call of the client. */
 export const AUDIT_TIMEOUT_MS = 600;
+
+/** How long a read of the audit service may take: a read answers a person who waits, where a write
+ * is never allowed to hold the change it records. */
+export const AUDIT_READ_TIMEOUT_MS = 5_000;
 
 /** Every action an entry may carry, to the words the printout shows. One list, declared once. */
 export const ACTIONS = {
@@ -111,11 +117,19 @@ export type ActivityClient = {
   log(entries: ActivityEntry[]): Promise<void>;
   /** A read token for one client, for the keyed listener's holder to read with. */
   mintToken(clientId: string): Promise<string>;
+  /** One page of what was done to one record of one client, newest written first, read under the key
+   * with no token, and the cursor of the next page, or null at the last. A 400 is a cursor the log
+   * refuses. */
+  readTarget(
+    clientId: string,
+    targetId: string,
+    page?: { after?: string; limit?: number },
+  ): Promise<{ entries: ReadEntry[]; next: string | null }>;
 };
 
 /** The audit service's keyed listener: its write and its token mint. */
 export function createActivityClient(
-  connection: Connection & { baseUrl: string; key: string },
+  connection: Connection & { baseUrl: string; key: string; readTimeoutMs?: number },
 ): ActivityClient {
   const keyed = { 'x-internal-access-key': connection.key };
   return {
@@ -153,6 +167,28 @@ export function createActivityClient(
         throw new ActivityError(null, 'the audit service sent a token in no known shape');
       return parsed.data.token;
     },
+    async readTarget(clientId, targetId, { after, limit } = {}) {
+      const what = 'a read';
+      const query = new URLSearchParams();
+      if (limit !== undefined) query.set('limit', String(limit));
+      if (after !== undefined) query.set('cursor', after);
+      const response = await call(
+        { ...connection, timeoutMs: connection.readTimeoutMs ?? AUDIT_READ_TIMEOUT_MS },
+        `${connection.baseUrl}/api/activities/of/${encodeURIComponent(clientId)}/by-target/${encodeURIComponent(targetId)}?${query.toString()}`,
+        { method: 'GET', headers: keyed },
+        what,
+      );
+      if (response.status !== 200) {
+        throw new ActivityError(
+          response.status,
+          `the audit service answered ${response.status} to ${what}`,
+        );
+      }
+      const parsed = pageSchema.safeParse(await response.json().catch(() => null));
+      if (!parsed.success)
+        throw new ActivityError(null, 'the audit service sent entries in no known shape');
+      return { entries: parsed.data.activities, next: parsed.data.nextCursor ?? null };
+    },
   };
 }
 
@@ -167,7 +203,10 @@ const readEntrySchema = z.object({
 });
 export type ReadEntry = z.infer<typeof readEntrySchema>;
 
-const pageSchema = z.object({ activities: z.array(readEntrySchema) });
+const pageSchema = z.object({
+  activities: z.array(readEntrySchema),
+  nextCursor: z.string().min(1).optional(),
+});
 
 /** One record's entries, newest written first, from the open listener under a read token. */
 export async function readEntriesByTarget(
@@ -237,4 +276,114 @@ export function entryLine(entry: ReadEntry): string {
           changedFields(before, after),
         ];
   return [entry.createdAt, by, label, ...what.filter((part) => part !== null)].join('  ');
+}
+
+/** The most lines a person's history shows at once; "more" asks for as many again. */
+export const HISTORY_PAGE = 20;
+
+/** The acts a person's page names, from the log's list: what was done to the person. */
+export const PERSON_ACTIONS = [
+  'employee.create',
+  'employee.import',
+  'employee.save',
+  'employee.archive',
+  'employee.restore',
+  'employee.password',
+  'employee.code',
+  'employee.photo',
+  'employee.email',
+  'employee.qr',
+  'employee.passkey',
+  'employee.passkeyRemove',
+  'employee.passkeysRemove',
+] as const satisfies readonly ActionId[];
+const personActionSchema = z.enum(PERSON_ACTIONS);
+export type PersonAction = z.infer<typeof personActionSchema>;
+
+/** The fields of a save a line may name, in the order the person's page shows them; a company's own
+ * field is named by its key and its label instead, after the note. */
+export const PERSON_FIELDS = [
+  'name',
+  'department',
+  'position',
+  'startDate',
+  'birthDate',
+  'address',
+  'phone',
+  'personalPhone',
+  'note',
+  'permissions',
+] as const;
+const ownNameSchema = z.strictObject({
+  own: z.string(),
+  label: z.strictObject({ vi: z.string(), en: z.string() }),
+});
+const changedSchema = z.union([z.enum(PERSON_FIELDS), ownNameSchema]);
+
+/** One line of a person's history: the act, who did it as shown then, when, and for a save the names
+ * of the fields it changed and never their values. */
+export const personLineSchema = z.strictObject({
+  id: z.string(),
+  action: personActionSchema,
+  by: z.string(),
+  at: z.string(),
+  changed: z.array(changedSchema).optional(),
+});
+export type PersonLine = z.infer<typeof personLineSchema>;
+
+/** A page of lines and the cursor to ask for the next one, null at the last. */
+export const personHistoryReplySchema = z.strictObject({
+  lines: z.array(personLineSchema),
+  next: z.string().nullable(),
+});
+export type PersonHistoryReply = z.infer<typeof personHistoryReplySchema>;
+
+/** The names of the fields a save changed, among those the person's page shows the viewer: a unit by
+ * its id, a field switched off or removed from the setup and a key the page does not know never, and
+ * the permissions to the root alone. */
+function changedNames(
+  before: unknown,
+  after: unknown,
+  { setup, root }: { setup: StaffSetup; root: boolean },
+) {
+  const was = employeeSchema.safeParse(before);
+  const now = employeeSchema.safeParse(after);
+  if (!was.success || !now.success) return [];
+  const [a, b] = [was.data, now.data];
+  const { fields, customFields } = staffConfig(setup);
+  const differs = (x: unknown, y: unknown) => JSON.stringify(x) !== JSON.stringify(y);
+  const extra = (key: string) => differs(a.extra[key], b.extra[key]);
+  const names: z.infer<typeof changedSchema>[] = [];
+  if (a.name !== b.name) names.push('name');
+  if (a.department?.id !== b.department?.id) names.push('department');
+  if (a.position?.id !== b.position?.id) names.push('position');
+  for (const key of ['startDate', 'birthDate', 'address'] as const) {
+    if (fields[key] && extra(key)) names.push(key);
+  }
+  if (extra('phone')) names.push('phone');
+  if (fields.personalPhone && extra('personalPhone')) names.push('personalPhone');
+  if (extra('note')) names.push('note');
+  for (const field of customFields) {
+    if (extra(field.key)) names.push({ own: field.key, label: field.label });
+  }
+  if (root && PERMISSIONS.some((id) => a.permissions[id] !== b.permissions[id])) {
+    names.push('permissions');
+  }
+  return names;
+}
+
+/** What one entry of the log says to a person's page, or null for none: an act that is not one done
+ * to a person, a refused attempt, a memo in no known shape. The one home of what a line may name, for
+ * the BFF and the fake alike. */
+export function personLineOf(
+  entry: ReadEntry,
+  viewer: { setup: StaffSetup; root: boolean },
+): PersonLine | null {
+  const action = personActionSchema.safeParse(entry.action);
+  const memo = printedMemoSchema.safeParse(entry.memo);
+  if (!action.success || !memo.success || memo.data.outcome === 'refused') return null;
+  const line = { id: entry.id, action: action.data, by: memo.data.by, at: entry.createdAt };
+  if (action.data !== 'employee.save') return line;
+  const changed = changedNames(memo.data.before, memo.data.after, viewer);
+  return changed.length === 0 ? line : { ...line, changed };
 }

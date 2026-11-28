@@ -216,6 +216,12 @@ describe('the settings page by its address', () => {
     expect(where()).toBe('/settings/');
   });
 
+  it('a group’s address with a slash at its end opens the group, not the landing', () => {
+    at('/settings/branding/');
+
+    expect(screen.getByLabelText(starting(words.settings.name))).toBeTruthy();
+  });
+
   it('an address that names no group goes to the landing', async () => {
     at('/settings/nope');
 
@@ -361,5 +367,144 @@ describe('the settings page by its address', () => {
         .getByRole('link', { name: starting(words.settings.group.branding.name) })
         .textContent?.includes(words.settings.unsaved),
     ).toBe(false);
+  });
+});
+
+describe('what the form holds while the stored settings change under it', () => {
+  const newer = { ...doc, version: 'v2', config: { ...config, name: 'Của người khác' } };
+
+  /** The page over a document the test's app holds, with buttons to move between the groups. */
+  const held = (api: Partial<Api>, first: ConfigDoc = doc) => {
+    function Held() {
+      const [stored, setStored] = useState(first);
+      const navigate = useNavigate();
+      return (
+        <>
+          <SettingsPage
+            api={api as Api}
+            doc={stored}
+            onDoc={setStored}
+            onSignedOut={vi.fn()}
+            onForbidden={vi.fn()}
+          />
+          <button onClick={() => void navigate('/settings/languages')}>to languages</button>
+          <button onClick={() => void navigate('/settings/branding')}>to branding</button>
+          <button onClick={() => void navigate('/settings')}>to landing</button>
+        </>
+      );
+    }
+    return render(
+      <Providers colour="#2f7d6d" language="en" test>
+        <MemoryRouter initialEntries={['/settings/branding']}>
+          <Held />
+        </MemoryRouter>
+      </Providers>,
+    );
+  };
+  const go = (where: string) => userEvent.click(screen.getByRole('button', { name: where }));
+  const name = () => screen.getByLabelText<HTMLInputElement>(starting(words.settings.name));
+  const english = () => screen.getByRole<HTMLInputElement>('checkbox', { name: LANGUAGE_NAMES.en });
+
+  it('6: a reload after a conflict shows the newer settings in the group and keeps another group’s change', async () => {
+    const api = {
+      saveConfig: vi.fn().mockResolvedValue({ kind: 'conflict' }),
+      getConfig: vi.fn().mockResolvedValue(newer),
+    };
+    held(api);
+    await go('to languages');
+    await userEvent.click(english());
+    await go('to branding');
+    await userEvent.type(name(), 'x');
+    await userEvent.click(screen.getByRole('button', { name: words.settings.save }));
+
+    await userEvent.click(
+      await screen.findByRole('button', { name: words.settings.conflictReload }),
+    );
+
+    await waitFor(() => expect(name().value).toBe('Của người khác'));
+    expect(screen.queryByTestId('save-bar')).toBeNull();
+    await go('to languages');
+    expect(english().checked).toBe(false);
+    expect(screen.getByTestId('save-bar')).toBeTruthy();
+  });
+
+  it('6: a reload that fails says so and can be tried again, the drafts still held', async () => {
+    const api = {
+      saveConfig: vi.fn().mockResolvedValue({ kind: 'conflict' }),
+      getConfig: vi.fn().mockRejectedValueOnce(new Error('down')).mockResolvedValue(newer),
+    };
+    held(api);
+    await userEvent.type(name(), 'x');
+    await userEvent.click(screen.getByRole('button', { name: words.settings.save }));
+    await userEvent.click(
+      await screen.findByRole('button', { name: words.settings.conflictReload }),
+    );
+
+    await userEvent.click(await screen.findByRole('button', { name: words.common.retry }));
+
+    await waitFor(() => expect(name().value).toBe('Của người khác'));
+  });
+
+  it('7: a picture’s save that brings another session’s newer settings shows none of them as this person’s change', async () => {
+    const savePicture = vi.fn().mockResolvedValue({ kind: 'saved', doc: newer });
+    held({ savePicture });
+    await userEvent.type(screen.getByLabelText(starting(words.settings.description)), 'mô tả');
+
+    await userEvent.upload(
+      document.querySelectorAll<HTMLInputElement>('input[type=file]')[0],
+      new File(['x'], 'logo.png', { type: 'image/png' }),
+    );
+
+    await waitFor(() => expect(name().value).toBe('Của người khác'));
+    const bar = screen.getByTestId('save-bar').textContent;
+    expect(bar).toContain(words.settings.description);
+    expect(bar).not.toContain(`: ${words.settings.name}`);
+    expect(bar).toContain('1');
+  });
+
+  it('18: a failed save’s message goes when the person leaves the group, and is not there on coming back', async () => {
+    held({ saveConfig: vi.fn().mockRejectedValue(new ApiError(503)) });
+    await userEvent.type(name(), 'x');
+    await userEvent.click(screen.getByRole('button', { name: words.settings.save }));
+    expect((await screen.findByRole('alert')).textContent).toContain(words.settings.saveFailed);
+
+    await go('to landing');
+    await go('to branding');
+
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(name().value).toBe('Minh Phátx');
+  });
+
+  it('18: a refused save says so, and its message too goes with the visit', async () => {
+    held({ saveConfig: vi.fn().mockRejectedValue(new ApiError(400)) });
+    await userEvent.type(name(), 'x');
+    await userEvent.click(screen.getByRole('button', { name: words.settings.save }));
+    expect((await screen.findByRole('alert')).textContent).toContain(words.settings.saveRefused);
+
+    await go('to languages');
+
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('18: one group’s save under way does not make another group’s Save busy', async () => {
+    let finish: (value: unknown) => void = () => {};
+    const saveConfig = vi.fn().mockReturnValue(new Promise((resolve) => (finish = resolve)));
+    held({ saveConfig });
+    await go('to languages');
+    await userEvent.click(english());
+    await go('to branding');
+    await userEvent.type(name(), 'x');
+    await userEvent.click(screen.getByRole('button', { name: words.settings.save }));
+    await waitFor(() => expect(saveConfig).toHaveBeenCalledOnce());
+    expect(
+      screen.getByRole('button', { name: words.settings.save }).hasAttribute('data-loading'),
+    ).toBe(true);
+
+    await go('to languages');
+
+    expect(
+      screen.getByRole('button', { name: words.settings.save }).hasAttribute('data-loading'),
+    ).toBe(false);
+    await act(() => Promise.resolve(finish({ kind: 'conflict' })));
   });
 });

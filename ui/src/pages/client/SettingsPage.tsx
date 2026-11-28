@@ -30,10 +30,14 @@ export function SettingsPage({ api, doc, onDoc, onSignedOut, onForbidden }: Prop
     group: GroupId | null;
     kind: 'saved' | 'failed' | 'refused' | 'conflict';
   } | null>(null);
-  const [saving, setSaving] = useState(false);
-  /** Raised by a reload from the server, which starts the form fresh; a save does not, so another
-   * group's unsaved change survives it. */
-  const [reloads, setReloads] = useState(0);
+  /** The group whose save is under way: another group's bar shows nothing of it. */
+  const [saving, setSaving] = useState<{ group: GroupId | null } | null>(null);
+  // An outcome belongs to the visit: it goes when the person leaves the group, and is not there on coming back.
+  const [visiting, setVisiting] = useState(group);
+  if (visiting !== group) {
+    setVisiting(group);
+    setOutcome(null);
+  }
   const [pictureOutcome, setPictureOutcome] =
     useState<ComponentProps<typeof Settings>['pictureOutcome']>(null);
 
@@ -47,7 +51,7 @@ export function SettingsPage({ api, doc, onDoc, onSignedOut, onForbidden }: Prop
   /** One group's save: the stored settings with only that group's change. */
   async function save(config: TenantConfig) {
     const end = (kind: 'saved' | 'failed' | 'refused' | 'conflict') => setOutcome({ group, kind });
-    setSaving(true);
+    setSaving({ group });
     setOutcome(null);
     try {
       const result = await api.saveConfig(config, doc.version);
@@ -60,7 +64,7 @@ export function SettingsPage({ api, doc, onDoc, onSignedOut, onForbidden }: Prop
       // A 400 is the BFF refusing these settings: trying again as they are can never succeed.
       end(error instanceof ApiError && error.status === 400 ? 'refused' : 'failed');
     } finally {
-      setSaving(false);
+      setSaving(null);
     }
   }
 
@@ -83,13 +87,12 @@ export function SettingsPage({ api, doc, onDoc, onSignedOut, onForbidden }: Prop
     }
   }
 
-  /** The newer settings: read again, and the form starts from them. */
+  /** The newer settings: read again. The open group takes them over what was typed in it, and the other groups keep their changes. */
   async function reload() {
     setStatus('loading');
-    setOutcome(null);
     try {
       onDoc(await api.getConfig());
-      setReloads((count) => count + 1);
+      setOutcome(null);
       setStatus('ready');
     } catch {
       setStatus('failed');
@@ -102,12 +105,11 @@ export function SettingsPage({ api, doc, onDoc, onSignedOut, onForbidden }: Prop
 
   return (
     <Settings
-      key={reloads}
       status={status}
       group={group}
       config={doc.config}
       outcome={ended?.group === group ? ended.kind : null}
-      saving={saving}
+      saving={saving !== null && saving.group === group}
       onSave={(config) => void save(config)}
       pictures={doc.pictures}
       onPicture={(kind, picture, small) => void savePicture(kind, picture, small)}

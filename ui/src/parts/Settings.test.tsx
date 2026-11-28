@@ -108,7 +108,7 @@ describe('Settings', () => {
     expect(screen.getByText(words.comingTitle)).toBeTruthy();
   });
 
-  it('sends the stored settings with only the open group’s change', async () => {
+  it('sends the stored settings with the group’s change', async () => {
     const onSave = vi.fn();
     draw(<Settings {...props({ onSave })} />);
 
@@ -883,6 +883,17 @@ describe('Settings, Branding as the B mock draws it', () => {
     await userEvent.click(screen.getByRole('button', { name: words.undo }));
     expect(marks()).toHaveLength(0);
   });
+
+  it('the phone’s preview row draws its letter in the ink that reads on the draft colour', () =>
+    onPhone(() => {
+      draw(<Settings {...props({ config: { ...config, colour: '#ffd54f' } })} />);
+
+      const row = screen.getByRole('button', { name: new RegExp(words.preview) });
+      const letter = row.querySelector<HTMLElement>('[aria-hidden]')!;
+      expect(letter.style.background).toBe('rgb(255, 213, 79)');
+      expect(letter.style.color).not.toBe('rgb(255, 255, 255)');
+      return Promise.resolve();
+    }));
 
   it('the preview says it holds unsaved changes while the form differs, and outlines the changed text', async () => {
     draw(<Settings {...props({ config: { ...config, description: 'Fast' } })} />);

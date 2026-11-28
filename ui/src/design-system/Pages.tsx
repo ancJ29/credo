@@ -1114,7 +1114,7 @@ function SettingsPage({ state }: { state: 'basics' | 'saved' | 'refused' | 'form
                   picture={logo}
                   none={t('settings.logoNone')}
                   letter="A"
-                  colour={PALETTES[0].shades[7]}
+                  brand={PALETTES[0].shades[7]}
                   choose={t('settings.logoChoose')}
                   remove={t('settings.logoRemove')}
                   message={
@@ -1134,7 +1134,7 @@ function SettingsPage({ state }: { state: 'basics' | 'saved' | 'refused' | 'form
                   picture={logoOnColour}
                   none={t('settings.logoOnColourNone')}
                   letter="A"
-                  colour={PALETTES[0].shades[7]}
+                  brand={PALETTES[0].shades[7]}
                   choose={t('settings.logoOnColourChoose')}
                   remove={t('settings.logoOnColourRemove')}
                   onChoose={() => setLogoOnColour(PICTURE_ON_COLOUR)}
@@ -1146,7 +1146,7 @@ function SettingsPage({ state }: { state: 'basics' | 'saved' | 'refused' | 'form
                   picture={icons.tab}
                   none={t('settings.iconDrawn')}
                   letter="A"
-                  colour={PALETTES[0].shades[7]}
+                  brand={PALETTES[0].shades[7]}
                   choose={t('settings.tabIconChoose')}
                   remove={t('settings.tabIconRemove')}
                   onChoose={() => setIcons((was) => ({ ...was, tab: tabIcon }))}
@@ -1158,7 +1158,7 @@ function SettingsPage({ state }: { state: 'basics' | 'saved' | 'refused' | 'form
                   picture={icons.app}
                   none={t('settings.iconDrawn')}
                   letter="A"
-                  colour={PALETTES[0].shades[7]}
+                  brand={PALETTES[0].shades[7]}
                   choose={t('settings.appIconChoose')}
                   remove={t('settings.appIconRemove')}
                   onChoose={() => setIcons((was) => ({ ...was, app: appIcon }))}
@@ -1404,7 +1404,7 @@ function PictureFieldSample({
         picture={picture}
         none={t('settings.logoOnColourNone')}
         letter="A"
-        colour={PALETTES[0].shades[7]}
+        brand={PALETTES[0].shades[7]}
         choose={t('settings.logoOnColourChoose')}
         remove={t('settings.logoOnColourRemove')}
         message={

@@ -212,6 +212,7 @@ describe('A company’s person adds a passkey, checked against the company’s o
     expect(added[0]).toMatchObject({
       action: 'employee.passkey',
       actorId: `employee.${person.employee.id}`,
+      targetId: person.employee.id,
       clientId: t.id,
       memo: { outcome: 'saved' },
     });

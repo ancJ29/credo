@@ -206,7 +206,7 @@ export const SCREENS: MockScreen[] = [
         id: 'formatted',
         label: 'formatted: both fields typed, the frame keeps the saved look',
         colour: FILLED.colour,
-        screen: settings(TYPED, { typed: FORMATTED }, {}, TYPED),
+        screen: settings(TYPED, { typed: FORMATTED, foldOpen: true }, {}, TYPED),
       },
     ],
   },

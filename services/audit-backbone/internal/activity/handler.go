@@ -46,6 +46,14 @@ func RegisterReader(mux Router, repo Reader) {
 	mux.HandleFunc("GET "+Prefix+"/by-target/{targetId}", r.byTarget)
 }
 
+// RegisterKeyedReader adds the feed by subject for one named tenant, on the keyed listener: its
+// caller holds the key, which already mints a read token for any tenant, so it gains no reach. The
+// path differs from the open feed's, so the open mux never answers it.
+func RegisterKeyedReader(mux Router, repo Reader) {
+	r := &reader{repo: repo}
+	mux.HandleFunc("GET "+Prefix+"/of/{clientId}/by-target/{targetId}", r.keyedByTarget)
+}
+
 // RegisterWriter adds the append route. Its caller is the client's system,
 // holding the key.
 func RegisterWriter(mux Router, repo Writer, now func() time.Time) {
@@ -77,18 +85,27 @@ func RegisterTokens(mux Router, mint func(clientID string) (string, time.Time)) 
 type reader struct{ repo Reader }
 
 func (rd *reader) byActor(w http.ResponseWriter, r *http.Request) {
-	rd.list(w, r, r.PathValue("actorId"), rd.repo.ByActor)
+	rd.list(w, r, auth.ClientID(r), r.PathValue("actorId"), rd.repo.ByActor)
 }
 
 func (rd *reader) byTarget(w http.ResponseWriter, r *http.Request) {
-	rd.list(w, r, r.PathValue("targetId"), rd.repo.ByTarget)
+	rd.list(w, r, auth.ClientID(r), r.PathValue("targetId"), rd.repo.ByTarget)
+}
+
+// keyedByTarget reads the tenant the path names, since the key's holder is no one tenant's token.
+func (rd *reader) keyedByTarget(w http.ResponseWriter, r *http.Request) {
+	clientID := r.PathValue("clientId")
+	if err := validateID("clientId", clientID); err != nil {
+		httpx.BadRequest(w, err.Error())
+		return
+	}
+	rd.list(w, r, clientID, r.PathValue("targetId"), rd.repo.ByTarget)
 }
 
 type queryFn func(ctx context.Context, clientID, id, cursor string, limit int) (Page, error)
 
-func (rd *reader) list(w http.ResponseWriter, r *http.Request, id string, query queryFn) {
+func (rd *reader) list(w http.ResponseWriter, r *http.Request, clientID, id string, query queryFn) {
 	q := r.URL.Query()
-	clientID := auth.ClientID(r)
 
 	limit := DefaultLimit
 	if raw := q.Get("limit"); raw != "" {

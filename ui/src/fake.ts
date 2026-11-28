@@ -13,6 +13,7 @@ import {
   SIGN_UPS_WAITING_MAX,
   type OwnPasskeyItem,
   type WaitingSignUp,
+  type ActionId,
   addedNewestFirst,
   addOperatorRequestSchema,
   deleteClientRequestSchema,
@@ -37,6 +38,7 @@ import {
   type Employee,
   type EmployeeDoc,
   gapOf,
+  HISTORY_PAGE,
   handedInSchema,
   type ImportResult,
   keptSetupParts,
@@ -51,6 +53,8 @@ import {
   ORDER_LIST_DAYS,
   ORDER_PREFIX,
   orderSchema,
+  personLineOf,
+  type ReadEntry,
   type PermissionId,
   type PhotoReply,
   priceLines,
@@ -710,6 +714,34 @@ export function createFakeApi({
     versions.set(found.id, (versions.get(found.id) as number) + 1);
     return docOf(found);
   };
+  /** What the fake's own writes did to people, as the log would hold it, oldest first: the only
+   * entries a history is read from, so the fake and the stack draw the same lines. */
+  const logged: ReadEntry[] = [];
+  /** Enters an act on a person, by whoever the device is signed in as. */
+  const enter = (
+    action: ActionId,
+    targetId: string,
+    before: unknown = null,
+    after: unknown = null,
+  ) => {
+    const by = isRoot() ? undefined : people.get(device.authId()!.slice(STAFF_HANDLE.length));
+    logged.push({
+      id: `fake-entry-${logged.length + 1}`,
+      clientId: DEMO_CODE,
+      actorId: by ? `employee.${by.id}` : 'root',
+      action,
+      targetId,
+      memo: { by: by?.name ?? ROOT.name, before, after, outcome: 'saved' },
+      // Counted minutes on the data set's day, so a scene reads the same each time it is drawn.
+      createdAt: new Date(
+        Date.parse(`${DEMO_TODAY}T09:00:00Z`) + logged.length * 60_000,
+      ).toISOString(),
+    });
+  };
+  /** One's own act, entered under one's own person: the root has none. */
+  const ownAct = (action: ActionId) => {
+    if (!isRoot()) enter(action, device.authId()!.slice(STAFF_HANDLE.length));
+  };
   const linkOf = (units: StaffSetup['departments'], id: string | null | undefined) => {
     const unit = units.find((candidate) => candidate.id === id);
     return unit ? { id: unit.id, name: unit.name } : null;
@@ -899,6 +931,7 @@ export function createFakeApi({
           });
         }
         signInCredential = { handle, id: response.id };
+        ownAct('employee.passkey');
       }),
 
     ownPasskeys: () =>
@@ -918,6 +951,7 @@ export function createFakeApi({
         if (!held.some((one) => one.id === id)) throw notFound();
         const left = held.filter((one) => one.id !== id);
         ownLists.set(handle, left);
+        ownAct('employee.passkeyRemove');
         return {
           passkeys: left.map((one) => ({ ...one })),
           session: { authId: handle, expiresAt: Date.now() + WEEK, user: signedInUser(handle) },
@@ -938,6 +972,7 @@ export function createFakeApi({
         rootOnly();
         if (!staffConfig(setup).fields.passkey) throw notFound();
         ownLists.set(`${STAFF_HANDLE}${person(id).id}`, []);
+        enter('employee.passkeysRemove', id);
         return 0;
       }),
 
@@ -1092,6 +1127,24 @@ export function createFakeApi({
 
     getEmployee: (id) => call('getEmployee', () => docOf(person(id))),
 
+    // The acts the fake's own writes entered, newest first, a page at a time: the cursor is the
+    // last line's id, as the log's is the last entry's.
+    personHistory: (id, after) =>
+      call('personHistory', () => {
+        if (!device.authId()) throw signedOut();
+        mayOnly('staff.canView');
+        person(id);
+        const mine = logged.filter((entry) => entry.targetId === id).reverse();
+        const from = after === undefined ? 0 : mine.findIndex((entry) => entry.id === after) + 1;
+        if (after !== undefined && from === 0) throw new ApiError(400);
+        const page = mine.slice(from, from + HISTORY_PAGE);
+        return {
+          // The fake enters only what a person's page names, so every entry is a line.
+          lines: page.map((entry) => personLineOf(entry, { setup, root: isRoot() })!),
+          next: from + HISTORY_PAGE < mine.length ? page.at(-1)!.id : null,
+        };
+      }),
+
     addEmployee: (request) =>
       call(
         'addEmployee',
@@ -1119,6 +1172,7 @@ export function createFakeApi({
           people.set(added.id, added);
           versions.set(added.id, 1);
           if (root) ready.add(added.id);
+          enter('employee.create', added.id, null, added);
           return {
             kind: 'added' as const,
             reply: { employee: docOf(added), password: root ? MADE_PASSWORD : null },
@@ -1147,6 +1201,9 @@ export function createFakeApi({
           }
           const { employee } = added.reply.employee;
           ready.delete(employee.id);
+          // The add by hand was entered as an add; the import's own entry is the one kept.
+          logged.pop();
+          enter('employee.import', employee.id, null, employee);
           results.push({ kind: 'added', employee });
         }
         return { results };
@@ -1531,6 +1588,7 @@ export function createFakeApi({
         () => {
           const found = person(id);
           if (request.version !== `e${versions.get(id)}`) return { kind: 'conflict' as const };
+          const before = structuredClone(found);
           found.name = request.name;
           found.extra = structuredClone(request.extra);
           if (request.departmentId !== undefined) {
@@ -1540,6 +1598,7 @@ export function createFakeApi({
             found.position = linkOf(setup.positions, request.positionId);
           }
           if (request.permissions) found.permissions = { ...request.permissions };
+          enter('employee.save', id, before, found);
           return { kind: 'saved' as const, doc: moved(found) };
         },
         () => ({ kind: 'conflict' as const }),
@@ -1548,6 +1607,7 @@ export function createFakeApi({
     setPassword: (id, password) =>
       call('setPassword', () => {
         ready.add(person(id).id);
+        enter('employee.password', id);
         return { password: password ?? MADE_PASSWORD };
       }),
 
@@ -1562,6 +1622,7 @@ export function createFakeApi({
             return { kind: 'taken' as const };
           }
           found.code = code;
+          enter('employee.code', id);
           return { kind: 'changed' as const, doc: moved(found) };
         },
         () => ({ kind: 'conflict' as const }),
@@ -1580,6 +1641,7 @@ export function createFakeApi({
           }
           if (email === null) delete found.email;
           else found.email = email;
+          enter('employee.email', id);
           return { kind: 'set' as const, doc: moved(found) };
         },
         () => ({ kind: 'conflict' as const }),
@@ -1593,6 +1655,7 @@ export function createFakeApi({
         // given to the screen keeps holding.
         const secret = `fake-qr-minted-${++minted}`;
         qrs.set(id, secret);
+        enter('employee.qr', id);
         return { link: qrLink(DEMO_CODE, id, secret), expiresAt: Date.now() + QR_MINUTES * 60_000 };
       }),
 
@@ -1618,6 +1681,7 @@ export function createFakeApi({
           const handle = device.authId();
           if (!handle) throw signedOut();
           if (!passwordIsValid(password)) throw new ApiError(400);
+          ownAct('employee.password');
           return {
             kind: 'changed' as const,
             session: { authId: handle, expiresAt: Date.now() + WEEK, user: signedInUser(handle) },
@@ -1644,6 +1708,7 @@ export function createFakeApi({
           }
           const version = (held?.version ?? 0) + 1;
           photos.set(id, { photo: request.photo, version });
+          enter('employee.photo', id);
           return {
             kind: 'saved' as const,
             reply: { photo: request.photo, version: `p${version}` },
@@ -1658,6 +1723,7 @@ export function createFakeApi({
         () => {
           const found = person(id);
           if (readAt !== `e${versions.get(id)}`) return { kind: 'conflict' as const };
+          enter('employee.archive', id, found, { ...found, archived: true });
           found.archived = true;
           return { kind: 'archived' as const, doc: moved(found) };
         },
@@ -1670,6 +1736,7 @@ export function createFakeApi({
         () => {
           const found = person(id);
           if (readAt !== `e${versions.get(id)}`) return { kind: 'conflict' as const };
+          enter('employee.restore', id, found, { ...found, archived: false });
           found.archived = false;
           return { kind: 'restored' as const, doc: moved(found) };
         },

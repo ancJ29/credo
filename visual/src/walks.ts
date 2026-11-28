@@ -393,11 +393,11 @@ export const WALKS: Walk[] = [
         path: 'main',
         mock: { screen: 3, state: 'filled' },
         sentence: {
-          en: 'Settings: name, logo, colour, languages',
-          vi: 'Cài đặt: tên, logo, màu, ngôn ngữ',
+          en: 'Branding: the name and description, the pictures, the colour and the frame, the preview beside them',
+          vi: 'Thương hiệu: tên và mô tả, các hình, màu và khung, phần xem trước bên cạnh',
         },
         question:
-          'Does the page read in clear sections, the preview showing the header and the sign-in card?',
+          'Does Branding read in clear sections with the fields first and the preview beside them, showing the header and the sign-in card?',
       },
       {
         id: '4-saved',
@@ -636,7 +636,7 @@ export const WALKS: Walk[] = [
         path: 'main',
         scene: {
           path: '/settings/branding',
-          steps: [{ fill: 'settings.description', text: 'Vật liệu xây dựng' }],
+          steps: [{ fill: 'settings.description', text: 'Vật liệu xây dựng, giao tận công trình' }],
         },
         sentence: {
           en: 'A group changed: the save bar says how many changes and which fields, with Undo and Save for that group alone',
@@ -1510,6 +1510,26 @@ export const WALKS: Walk[] = [
           vi: 'Đã gỡ khóa truy cập của người đó, và họ bị đăng xuất khỏi mọi nơi',
         },
         question: 'Does it say the passkeys are gone and the person signed out?',
+      },
+      {
+        id: 'staff-34-history',
+        number: 34,
+        path: 'main',
+        scene: {
+          path: personAt('EMP-0002'),
+          steps: [
+            { fill: 'person.phone', text: '0909 555 777' },
+            { press: 'person.save' },
+            { see: 'person.saved' },
+            { press: 'history.open' },
+            { see: 'history.did.save' },
+          ],
+        },
+        sentence: {
+          en: 'What was done to a person: the save, the field it changed by name, who and when',
+          vi: 'Những gì đã làm với một người: lần lưu, tên mục đã đổi, ai làm và khi nào',
+        },
+        question: 'Does the history read right: what was done, the fields by name, who and when?',
       },
     ],
   },

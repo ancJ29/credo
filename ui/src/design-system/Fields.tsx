@@ -119,7 +119,7 @@ function ColourField() {
   return threeWays(
     (extra) => (
       <ColorInput
-        label={t('settings.colour')}
+        label={t('settings.colourBrand')}
         format="hex"
         withEyeDropper={false}
         defaultValue={PALETTES[0].shades[7]}

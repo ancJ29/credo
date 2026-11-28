@@ -323,7 +323,7 @@ describe('Gallery', () => {
       ['Long text', vi.lists.columns.note, vi.import.writeNote, vi.lists.products.noteTooLong],
       ['Drop-down', vi.addPerson.department, SAMPLES.vi.departmentHint, SAMPLES.vi.departmentError],
       ['File', vi.import.file, vi.import.fileHint, vi.import.unreadable],
-      ['Colour', vi.settings.colour, SAMPLES.vi.colourHint, SAMPLES.vi.colourError],
+      ['Colour', vi.settings.colourBrand, SAMPLES.vi.colourHint, SAMPLES.vi.colourError],
     ];
     for (const [name, label, hint, error] of kinds) {
       const plate = within(part().getByRole('figure', { name }));
@@ -2434,6 +2434,7 @@ describe('Gallery', () => {
   });
 
   it('236 case 12: the settings page draws its fields and choices in four titled blocks beside a preview, saved, and a refusal as a message', () => {
+    const settings = DICTIONARIES.en.settings;
     const entry = ENTRIES.find((each) => each.name === 'The settings page')!;
     expect(entry.kind).toBe(KIND_OF_PAGE);
     expect(entry.states.map((state) => state.name)).toEqual([
@@ -2449,17 +2450,17 @@ describe('Gallery', () => {
     // 0. The landing: a card a group, the one with an unsaved change marked; a group still to come: its empty state and way back.
     const landing = figure('The landing');
     expect(landing.getAllByRole('link')).toHaveLength(7);
-    expect(landing.getAllByText('● unsaved')).toHaveLength(1);
+    expect(landing.getAllByText(settings.unsaved)).toHaveLength(1);
     const coming = figure('A group still to come');
-    expect(coming.getByRole('status').textContent).toContain('This group has no settings yet');
-    expect(coming.getByRole('link', { name: 'Back to all settings' })).toBeDefined();
+    expect(coming.getByRole('status').textContent).toContain(settings.comingTitle);
+    expect(coming.getByRole('link', { name: settings.comingBack })).toBeDefined();
     // 1. The basics: four titled blocks in order and a preview, one main, no message.
     const basics = figure('The basics');
     expect(
       basics.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent),
     ).toEqual(['Name and description', 'Pictures', 'Color and frame', 'Languages', 'Preview']);
-    expect(basics.getByRole('textbox', { name: /Company name/ })).toBeDefined();
-    expect(basics.getByRole('textbox', { name: 'Or a color code' })).toBeDefined();
+    expect(basics.getByRole('textbox', { name: new RegExp(settings.name) })).toBeDefined();
+    expect(basics.getByRole('textbox', { name: settings.colour })).toBeDefined();
     expect(basics.getAllByRole('radio')).toHaveLength(6);
     expect(basics.getAllByRole('checkbox')).toHaveLength(2);
     expect(basics.getAllByRole('switch')).toHaveLength(3);
@@ -2467,18 +2468,18 @@ describe('Gallery', () => {
     expect(part().getByRole('figure', { name: 'The basics' }).querySelectorAll('img')).toHaveLength(
       8,
     );
-    expect(basics.getByRole('button', { name: 'Choose image: tab icon' })).toBeDefined();
-    expect(basics.getByRole('button', { name: 'Choose image: phone icon' })).toBeDefined();
-    expect(basics.getByRole('button', { name: 'Choose image: logo' })).toBeDefined();
-    expect(basics.getByRole('button', { name: 'Choose image: light logo' })).toBeDefined();
+    expect(basics.getByRole('button', { name: settings.tabIconChoose })).toBeDefined();
+    expect(basics.getByRole('button', { name: settings.appIconChoose })).toBeDefined();
+    expect(basics.getByRole('button', { name: settings.logoChoose })).toBeDefined();
+    expect(basics.getByRole('button', { name: settings.logoOnColourChoose })).toBeDefined();
     expect(basics.queryByRole('status')).toBeNull();
     expect(basics.queryByRole('alert')).toBeNull();
-    expect(basics.getAllByRole('button', { name: 'Save changes' })).toHaveLength(1);
+    expect(basics.getAllByRole('button', { name: settings.save })).toHaveLength(1);
     // 2. Saved: the message says so and the form stays.
     const saved = figure('Saved');
-    expect(saved.getByRole('status').textContent).toBe('✓ Saved');
-    expect(saved.getByRole('textbox', { name: /Company name/ })).toBeDefined();
-    expect(saved.getByRole('button', { name: 'Save changes' })).toBeDefined();
+    expect(saved.getByRole('status').textContent).toBe(settings.savedMark);
+    expect(saved.getByRole('textbox', { name: new RegExp(settings.name) })).toBeDefined();
+    expect(saved.getByRole('button', { name: settings.save })).toBeDefined();
     // 3. Refused: the whole form's message above the blocks, the logo's under the logo, both errors.
     const refused = figure('Refused');
     const alerts = refused.getAllByRole('alert');

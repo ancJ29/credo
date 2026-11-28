@@ -1,12 +1,14 @@
 import { Drawer, Group, Text, Title, UnstyledButton } from '@mantine/core';
-import { useDisclosure, useMediaQuery } from '@mantine/hooks';
+import { useDisclosure } from '@mantine/hooks';
 import { IconChevronDown } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
+import { inkOn } from '../design-system/onBrand';
 import { TYPE, WEIGHTS } from '../design-system/tokens';
 import { BrandPreview } from './BrandPreview';
 import { IconPreview } from './IconPreview';
 import { markLetter } from './markLetter';
 import classes from './settings.module.css';
+import { usePhone } from '../usePhone';
 
 /** What Branding shows of itself as it will look: the header and the sign-in card, the tab and the phone icon, on the sunken surface, with "Includes unsaved changes" while the form differs from what is saved. On a phone it is one row, "Preview", that opens the same in a drawer. */
 export function BrandingPreview({
@@ -39,7 +41,7 @@ export function BrandingPreview({
   changed?: { name?: boolean; description?: boolean };
 }) {
   const { t } = useTranslation();
-  const phone = useMediaQuery('(max-width: 47.99em)');
+  const phone = usePhone();
   const [opened, { open, close }] = useDisclosure(false);
   const note = dirty && <Text {...TYPE.caption}>{t('settings.previewChanged')}</Text>;
   const body = (
@@ -62,7 +64,11 @@ export function BrandingPreview({
     return (
       <>
         <UnstyledButton className={classes.previewRow} onClick={open} aria-haspopup="dialog">
-          <span className={classes.mark} style={{ background: brand }} aria-hidden>
+          <span
+            className={classes.mark}
+            style={{ background: brand, color: inkOn(brand) }}
+            aria-hidden
+          >
             {markLetter(name)}
           </span>
           <span style={{ flex: 1 }}>

@@ -11,6 +11,7 @@ export function IdentityFields({
   formattedName,
   description,
   changed = {},
+  foldOpen = false,
   onChange,
 }: {
   name: string;
@@ -18,6 +19,8 @@ export function IdentityFields({
   description: string;
   /** The fields that differ from what is saved. */
   changed?: { name?: boolean; formattedName?: boolean; description?: boolean };
+  /** Where the mock draws the formatted-name fold already open, as the walk opens it before typing there. */
+  foldOpen?: boolean;
   onChange: (field: 'name' | 'formattedName' | 'description', value: string) => void;
 }) {
   const { t } = useTranslation();
@@ -40,7 +43,11 @@ export function IdentityFields({
           onChange={(event) => onChange('description', event.currentTarget.value)}
         />
       </ChangedField>
-      <Accordion variant="default" chevronPosition="left">
+      <Accordion
+        variant="default"
+        chevronPosition="left"
+        defaultValue={foldOpen ? 'formatted' : null}
+      >
         <Accordion.Item value="formatted">
           <Accordion.Control>{t('settings.formattedNameAdvanced')}</Accordion.Control>
           <Accordion.Panel>

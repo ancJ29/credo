@@ -40,7 +40,7 @@ function GroupCard({
           <>
             <Text {...TYPE.caption}>{t(`settings.group.${group.id}.purpose`)}</Text>
             <span className={classes.line}>
-              {group.id === 'branding' && (
+              {'swatch' in group && (
                 <span
                   className={classes.dot}
                   style={{ background: group.swatch(config) }}

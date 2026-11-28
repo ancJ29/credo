@@ -1,6 +1,7 @@
 import { FileButton, Image, Text } from '@mantine/core';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { FormMessage } from '../components/molecules/FormMessage';
+import { inkOn } from '../design-system/onBrand';
 import { TYPE, WEIGHTS } from '../design-system/tokens';
 import classes from './settings.module.css';
 
@@ -11,7 +12,7 @@ export function PictureField({
   picture,
   none,
   letter,
-  colour,
+  brand,
   choose,
   chooseText = choose,
   remove,
@@ -24,9 +25,9 @@ export function PictureField({
   picture?: string;
   /** What the drawn mark is called to a reader, where no picture is stored. */
   none: string;
-  /** The mark's letter, and the colour it is drawn on. */
+  /** The mark's letter, and the brand colour it is drawn on. */
   letter: string;
-  colour: string;
+  brand: string;
   /** The button's name to a reader: it holds the words the button shows. */
   choose: string;
   /** The words the button shows, where they are shorter than its name. */
@@ -41,7 +42,12 @@ export function PictureField({
       {picture ? (
         <Image src={picture} alt="" className={classes.mark} fit="contain" />
       ) : (
-        <div role="img" aria-label={none} className={classes.mark} style={{ background: colour }}>
+        <div
+          role="img"
+          aria-label={none}
+          className={classes.mark}
+          style={{ background: brand, color: inkOn(brand) }}
+        >
           {letter}
         </div>
       )}
