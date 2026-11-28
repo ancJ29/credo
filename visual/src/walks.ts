@@ -882,7 +882,7 @@ export const WALKS: Walk[] = [
         number: 14,
         path: 'main',
         scene: {
-          path: '/operator/clients/minh-phat/staff',
+          path: '/operator/clients/demo/staff',
           operator: true,
           steps: [{ see: 'operator.switchesTitle', with: { name: 'Minh Phát' } }],
         },
@@ -897,7 +897,7 @@ export const WALKS: Walk[] = [
         number: 15,
         path: 'main',
         scene: {
-          path: '/operator/clients/minh-phat/staff',
+          path: '/operator/clients/demo/staff',
           operator: true,
           steps: [
             { press: 'setup.fieldPhoto' },

@@ -145,12 +145,12 @@ async function walk(page: Page, language: Language, width: number) {
   await at('op-13-approved');
 
   // 14. A company's staff details: what the operator has switched on for Minh Phát's people.
-  await open(page, language, { path: '/operator/clients/minh-phat/staff', operator: true });
+  await open(page, language, { path: '/operator/clients/demo/staff', operator: true });
   await expect(page.getByRole('checkbox', { name: words.setup.fieldPhoto })).toBeChecked();
   await at('op-14-staff-switches');
 
   // 15. The photo and the address unticked and saved.
-  await open(page, language, { path: '/operator/clients/minh-phat/staff', operator: true });
+  await open(page, language, { path: '/operator/clients/demo/staff', operator: true });
   await page.getByRole('checkbox', { name: words.setup.fieldPhoto }).uncheck();
   await page.getByRole('checkbox', { name: words.setup.fieldAddress, exact: true }).uncheck();
   await press(words.operator.switchesSave);
