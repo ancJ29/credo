@@ -1257,6 +1257,134 @@ export const GUIDELINE: {
       used: true,
     },
     {
+      part: 'TickGroup',
+      takes: [
+        { prop: 'label', is: 'content', line: 'The group’s name, beside its own tick.' },
+        { prop: 'line', is: 'content', line: 'The line under the group’s name; none draws none.' },
+        {
+          prop: 'items',
+          is: 'content',
+          line: 'The items: each its key, its words, an optional line and whether it is ticked.',
+        },
+        {
+          prop: 'onChange',
+          is: 'content',
+          line: 'What it does when an item is ticked or cleared, by its key; the group’s own tick calls it once for each item.',
+        },
+      ],
+      decides: [
+        { what: 'The gap between its ticks.', from: [{ table: 'SPACING', key: 'xs' }] },
+        {
+          what: 'The items’ box: its padding, its indent and its tint.',
+          from: [
+            { table: 'SPACING', key: 'sm' },
+            { table: 'SPACING', key: 'lg' },
+            { table: 'ROLES', key: 'surface-sunken' },
+          ],
+        },
+      ],
+      fixes: [
+        'The group’s tick: ticked when every item is, a dash when some are, empty when none; pressed, it ticks all, or clears all when all were ticked.',
+        'Its items: in the order given, each its own tick, under the group’s.',
+      ],
+      states: [
+        { name: 'All ticked', line: 'The group’s tick is ticked, every item ticked.' },
+        { name: 'Some ticked', line: 'The group’s tick shows a dash.' },
+        { name: 'None ticked', line: 'The group’s tick is empty.' },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/components/molecules/TickGroup.test.tsx' },
+      followed: { item: 651 },
+    },
+    {
+      part: 'OpenableRow',
+      takes: [
+        { prop: 'name', is: 'content', line: 'The row’s name.' },
+        {
+          prop: 'note',
+          is: 'content',
+          line: 'A count or a short note at the end; none draws none.',
+        },
+        { prop: 'mark', is: 'content', line: 'A word in a tag beside the name; none draws none.' },
+        {
+          prop: 'tick',
+          is: 'content',
+          line: 'A tick at the end with its words and what it does; none draws none.',
+        },
+        { prop: 'open', is: 'meaning', line: 'Whether the row is open: the screen holds it.' },
+        { prop: 'onToggle', is: 'content', line: 'What the pencil does.' },
+        {
+          prop: 'openLabel',
+          is: 'content',
+          line: 'The pencil’s words, for whoever cannot see it.',
+        },
+        { prop: 'children', is: 'content', line: 'What opens under the row.' },
+      ],
+      decides: [
+        {
+          what: 'Its padding and the gap between its parts.',
+          from: [
+            { table: 'SPACING', key: 'xs' },
+            { table: 'SPACING', key: 'sm' },
+          ],
+        },
+        { what: 'The line above what opens.', from: [{ table: 'ROLES', key: 'border' }] },
+        { what: 'The pencil’s size.', from: [{ table: 'ICON_SIZES', key: 'field' }] },
+        {
+          what: 'Its name’s weight and its note’s look.',
+          from: [
+            { table: 'TYPE', key: 'bodyStrong' },
+            { table: 'TYPE', key: 'caption' },
+          ],
+        },
+      ],
+      fixes: [
+        'The pencil: at the end, drawn for each row, saying whether it is open.',
+        'What opens: under the row, only while it is open.',
+      ],
+      states: [
+        { name: 'Closed', line: 'The name, its note and the pencil.' },
+        { name: 'Open', line: 'What the screen puts under the row, under a line.' },
+        {
+          name: 'Open, refused',
+          line: 'What opens holds a message saying why the act is refused.',
+        },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/components/molecules/OpenableRow.test.tsx' },
+      followed: { item: 651 },
+    },
+    {
+      part: 'RowList',
+      takes: [
+        { prop: 'rows', is: 'content', line: 'The rows, each an `OpenableRow`.' },
+        { prop: 'addLabel', is: 'content', line: 'The words of the act that adds a row.' },
+        { prop: 'onAdd', is: 'content', line: 'What the add does.' },
+        {
+          prop: 'empty',
+          is: 'content',
+          line: 'The words shown in place of the rows when there are none.',
+        },
+      ],
+      decides: [
+        { what: 'Its edge.', from: [{ table: 'ROLES', key: 'border' }] },
+        { what: 'The gap between the frame and the add.', from: [{ table: 'SPACING', key: 'sm' }] },
+        { what: 'The add’s icon.', from: [{ table: 'ICON_SIZES', key: 'button' }] },
+        { what: 'The empty words’ look.', from: [{ table: 'TYPE', key: 'caption' }] },
+      ],
+      fixes: [
+        'Its rows: in the order given, a line between each, in one frame.',
+        'Its add: a quiet act with a plus, under the frame, drawn also when there are no rows.',
+      ],
+      states: [
+        { name: 'Full', line: 'The rows in a frame, the add under it.' },
+        { name: 'Empty', line: 'The words that say there are none, the add under them.' },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/components/organisms/RowList.test.tsx' },
+      followed: { item: 651 },
+    },
+    {
       part: 'TableScroll',
       takes: [
         {

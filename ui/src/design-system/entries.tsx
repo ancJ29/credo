@@ -79,6 +79,9 @@ import {
   PageStateStates,
   PanelStates,
   TableScrollStates,
+  TickGroupStates,
+  OpenableRowStates,
+  RowListStates,
 } from './Contract';
 import {
   DetailColumnsStates,
@@ -1139,6 +1142,41 @@ export const ENTRIES: Entry[] = [
   },
   {
     group: 'Molecules',
+    name: 'TickGroup',
+    kind: 'Forms',
+    description:
+      'A tick for a whole group over its items: ticked when every item is, a dash when some are, empty when none; pressed, it ticks all, or clears all when all were ticked. The items sit indented in a tinted box under it, each its own tick with its line.',
+    props:
+      'label: string · line?: string · items: TickItem[] · onChange: (key: string, ticked: boolean) => void',
+    useWhen: [
+      'Several items belong under one name and each is ticked on or off: the personal items of a person’s record.',
+    ],
+    dontUseWhen: [
+      'One tick alone, or items with no name over them: that is a plain checkbox.',
+      'Items that exclude each other: that is a choice of one.',
+    ],
+    states: TickGroupStates,
+  },
+  {
+    group: 'Molecules',
+    name: 'OpenableRow',
+    kind: 'Lists',
+    description:
+      'A row of a list that opens in place: its name, then a note (a count), a mark and a tick where it has them, and a pencil that opens what the screen puts under it. The row says only whether it is open; the screen holds that.',
+    props:
+      'name: string · note?: string · mark?: string · tick?: Tick · open: boolean · onToggle: () => void · openLabel: string · children?: ReactNode',
+    useWhen: [
+      'A list of units a person edits where they stand, a department or a company’s own field: the pencil opens its inputs under it.',
+    ],
+    dontUseWhen: [
+      'A row that opens a page of its own: that is MenuRow’s.',
+      'A table of records: that is DataTable’s.',
+    ],
+    instead: 'MenuRow',
+    states: OpenableRowStates,
+  },
+  {
+    group: 'Molecules',
     name: 'TableScroll',
     kind: 'Lists',
     description:
@@ -1371,6 +1409,23 @@ export const ENTRIES: Entry[] = [
         node: <SectionCardSample />,
       },
     ],
+  },
+  {
+    group: 'Organisms',
+    name: 'RowList',
+    kind: 'Lists',
+    description:
+      'A framed list of openable rows with a line between them, and under it the act that adds one; with no rows, the words that say so in their place.',
+    props: 'rows: ReactNode[] · addLabel: string · onAdd: () => void · empty: string',
+    useWhen: [
+      'A page lists units the person adds to and edits in place, with OpenableRows as its rows.',
+    ],
+    dontUseWhen: [
+      'A list of records with columns: that is DataTable’s.',
+      'A list whose rows open pages: that is a menu page’s rows.',
+    ],
+    instead: 'DataTable',
+    states: RowListStates,
   },
   {
     group: 'Organisms',

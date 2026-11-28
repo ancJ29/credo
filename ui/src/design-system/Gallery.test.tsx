@@ -1660,7 +1660,7 @@ describe('Gallery', () => {
   });
 
   it('213 case 1: every entry carries one to three use lines and one to three don’t-use lines', () => {
-    expect(ENTRIES).toHaveLength(51);
+    expect(ENTRIES).toHaveLength(54);
     for (const entry of ENTRIES) {
       for (const lines of [entry.useWhen, entry.dontUseWhen]) {
         expect(lines.length, entry.name).toBeGreaterThanOrEqual(1);
@@ -2003,7 +2003,7 @@ describe('Gallery', () => {
         entry.kind !== KIND_OF_PAGE,
     );
     // A set that found nothing would quiet the loop.
-    expect(parts.length).toBe(32);
+    expect(parts.length).toBe(35);
     expect(GUIDELINE.contracts.map((contract) => contract.part).sort()).toEqual(
       parts.map((entry) => entry.name).sort(),
     );
@@ -2451,7 +2451,7 @@ describe('Gallery', () => {
     const figure = (name: string) => within(part().getByRole('figure', { name }));
     // 0. The landing: a card a group, the one with an unsaved change marked; a group still to come: its empty state and way back.
     const landing = figure('The landing');
-    expect(landing.getAllByRole('link')).toHaveLength(7);
+    expect(landing.getAllByRole('link')).toHaveLength(6);
     expect(landing.getAllByText(settings.unsaved)).toHaveLength(1);
     const coming = figure('A group still to come');
     expect(coming.getByRole('status').textContent).toContain(settings.comingTitle);
@@ -2827,5 +2827,41 @@ describe('Gallery', () => {
       new File(['x'], 'mark.png', { type: 'image/png' }),
     );
     expect(page.querySelectorAll('[data-preview="card"] img')).toHaveLength(1);
+  });
+
+  it('the tick group, the openable row and the row list answer a press in their plates, as a screen’s would', async () => {
+    const user = userEvent.setup();
+    // the stage starts in Vietnamese
+    const dictionary = DICTIONARIES.vi.setup;
+    const shop = SAMPLES.vi.shop;
+    const plate = (name: string) => within(part().getByRole('figure', { name }));
+
+    open(`${BASE}/molecules/tick-group`);
+    const some = plate('Some ticked');
+    const address = some.getByRole<HTMLInputElement>('checkbox', { name: dictionary.fieldAddress });
+    expect(address.checked).toBe(false);
+    await user.click(address);
+    expect(address.checked).toBe(true);
+    cleanup();
+
+    open(`${BASE}/molecules/openable-row`);
+    const closed = plate('Closed');
+    expect(closed.queryByRole('group')).toBeNull();
+    await user.click(
+      closed.getByRole('button', { name: dictionary.edit.replace('{{name}}', shop) }),
+    );
+    expect(closed.getByRole('group')).toBeDefined();
+    cleanup();
+
+    open(`${BASE}/organisms/row-list`);
+    const full = plate('Full');
+    const pencil = full.getAllByRole('button', {
+      name: dictionary.edit.replace('{{name}}', shop),
+    })[0];
+    await user.click(pencil);
+    expect(pencil.getAttribute('aria-expanded')).toBe('true');
+    await user.click(pencil);
+    expect(pencil.getAttribute('aria-expanded')).toBe('false');
+    await user.click(full.getByRole('button', { name: dictionary.add }));
   });
 });

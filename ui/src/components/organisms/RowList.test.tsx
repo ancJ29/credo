@@ -1,0 +1,40 @@
+import { screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
+import { draw } from '../../../tests/render';
+import { OpenableRow } from '../molecules/OpenableRow';
+import { RowList } from './RowList';
+
+const row = (name: string) => (
+  <OpenableRow key={name} name={name} open={false} onToggle={vi.fn()} openLabel={`Edit ${name}`} />
+);
+
+describe('RowList', () => {
+  it('draws its rows in order with a line between them, and the add act under them', async () => {
+    const onAdd = vi.fn();
+    draw(
+      <RowList
+        rows={[row('Kho'), row('Giao hang'), row('Ban hang')]}
+        addLabel="Add"
+        onAdd={onAdd}
+        empty="None"
+      />,
+    );
+
+    expect(
+      screen.getAllByRole('button', { name: /^Edit / }).map((b) => b.getAttribute('aria-label')),
+    ).toEqual(['Edit Kho', 'Edit Giao hang', 'Edit Ban hang']);
+    expect(screen.getAllByRole('separator')).toHaveLength(2);
+    expect(screen.queryByText('None')).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Add' }));
+    expect(onAdd).toHaveBeenCalledTimes(1);
+  });
+
+  it('says so in place of its rows when it has none, and still offers the add', () => {
+    draw(<RowList rows={[]} addLabel="Add" onAdd={vi.fn()} empty="None yet" />);
+
+    expect(screen.getByText('None yet')).toBeDefined();
+    expect(screen.queryByRole('button', { name: /^Edit / })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Add' })).toBeDefined();
+  });
+});

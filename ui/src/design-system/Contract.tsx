@@ -1,7 +1,7 @@
 import { Anchor, Group, Stack, Table, Text } from '@mantine/core';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import type { ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
 import { GUIDELINE, type Contract, type PartState } from './guideline';
 import { followedWords, heldWords } from './Charter';
 import classes from './Gallery.module.css';
@@ -9,6 +9,9 @@ import { IconSettings, IconUsers } from '@tabler/icons-react';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { MenuRow } from '../components/atoms/MenuRow';
 import { Tag } from '../components/atoms/Tag';
+import { OpenableRow } from '../components/molecules/OpenableRow';
+import { TickGroup } from '../components/molecules/TickGroup';
+import { RowList } from '../components/organisms/RowList';
 import { ActionRow } from '../components/molecules/ActionRow';
 import { CopyText } from '../components/molecules/CopyText';
 import { DataTable } from '../components/molecules/DataTable';
@@ -352,3 +355,95 @@ function TagSample({ state: { name } }: { state: PartState }) {
 
 /** A tag in the brand's tone, and one in each meaning's. */
 export const TagStates = platesOf('Tag', (state) => <TagSample state={state} />);
+
+const SAMPLE_ITEMS = [
+  ['birthDate', 'setup.fieldBirthDate'],
+  ['startDate', 'setup.fieldStartDate'],
+  ['address', 'setup.fieldAddress'],
+] as const;
+
+/** A group of ticks at each of its states, drawn by the part itself: all, some and none ticked; a tick pressed is drawn so. */
+function TickGroupSample({ name }: { name: string }) {
+  const { t } = useTranslation();
+  const start = { 'All ticked': 3, 'Some ticked': 1, 'None ticked': 0 }[name as 'All ticked'];
+  const [ticked, setTicked] = useState<Record<string, boolean>>(
+    Object.fromEntries(SAMPLE_ITEMS.map(([key], at) => [key, at < start])),
+  );
+  return (
+    <Stack w={394} maw="100%">
+      <TickGroup
+        label={t('setup.fieldPersonal')}
+        line={t('setup.fieldPersonalLine')}
+        items={SAMPLE_ITEMS.map(([key, word]) => ({
+          key,
+          label: t(word),
+          ticked: ticked[key],
+        }))}
+        onChange={(key, value) => setTicked((was) => ({ ...was, [key]: value }))}
+      />
+    </Stack>
+  );
+}
+
+export const TickGroupStates = platesOf('TickGroup', ({ name }) => <TickGroupSample name={name} />);
+
+/** A row of a list at each of its states, drawn by the part itself: closed, open, and open with its removal refused. */
+function OpenableRowSample({ name }: { name: string }) {
+  const { t } = useTranslation();
+  const words = SAMPLES[useLanguage()];
+  const [open, setOpen] = useState(name !== 'Closed');
+  return (
+    <Stack w={394} maw="100%">
+      <OpenableRow
+        name={words.shop}
+        note={t('setup.people', { count: 5 })}
+        open={open}
+        onToggle={() => setOpen(!open)}
+        openLabel={t('setup.edit', { name: words.shop })}
+      >
+        {name === 'Open, refused' ? (
+          <FormMessage kind="warning">{t('setup.stillPeople', { count: 5 })}</FormMessage>
+        ) : (
+          <Text>{t('setup.name')}</Text>
+        )}
+      </OpenableRow>
+    </Stack>
+  );
+}
+
+export const OpenableRowStates = platesOf('OpenableRow', ({ name }) => (
+  <OpenableRowSample name={name} />
+));
+
+/** A list of rows at each of its states, drawn by the part itself: full, and empty. */
+function RowListSample({ name }: { name: string }) {
+  const { t } = useTranslation();
+  const words = SAMPLES[useLanguage()];
+  const [open, setOpen] = useState<number | null>(null);
+  const names = [words.shop, words.person];
+  return (
+    <Stack w={394} maw="100%">
+      <RowList
+        rows={
+          name === 'Empty'
+            ? []
+            : names.map((each, at) => (
+                <OpenableRow
+                  key={each}
+                  name={each}
+                  note={t('setup.people', { count: at + 2 })}
+                  open={open === at}
+                  onToggle={() => setOpen(open === at ? null : at)}
+                  openLabel={t('setup.edit', { name: each })}
+                />
+              ))
+        }
+        addLabel={t('setup.add')}
+        onAdd={() => setOpen(null)}
+        empty={t('setup.none')}
+      />
+    </Stack>
+  );
+}
+
+export const RowListStates = platesOf('RowList', ({ name }) => <RowListSample name={name} />);
