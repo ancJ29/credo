@@ -111,6 +111,24 @@ LOGGED_GRACE_S=1 run_logged stubborn --expect 1 -- bash -c 'trap "" TERM; echo $
 check "the exit is 130, the log ends on it" "130 1" "$RC $(tail -n 1 "$LOGF" | grep -c '^== exit 130 after 0m0[0-5]s$' || true)"
 check "  the command is gone" 1 "$(sleep 0.3; if kill -0 "$(cat "$T/stubborn.pid" 2>/dev/null || echo 999999)" 2>/dev/null; then echo 0; else echo 1; fi)"
 
+echo "== a runner killed outright writes no exit line: its screen copier ends by itself, within seconds"
+# The terminal here is a pipe, whose reading end sees its end only once every process holding the writing end is gone:
+# the screen copier is one of them. The stand-in writes the runner's pid (its own parent) and its own, and waits.
+# shellcheck disable=SC2016
+{ OPS_LOG_DIR=$T/logs bash "$OPS_DIR/logged.sh" --name killed --expect 1 -- bash -c 'echo "$PPID $$" >"$0"; exec sleep 30' "$T/killed.pid" 2>&1; } |
+  { cat >"$T/killed.out"; : >"$T/killed.eof"; } &
+for _ in $(seq 1 50); do [ -s "$T/killed.pid" ] && break; sleep 0.1; done
+read -r runner command_pid <"$T/killed.pid"
+kill -KILL "$runner"
+kill -KILL "$command_pid" 2>/dev/null || true
+for _ in $(seq 1 80); do [ -e "$T/killed.eof" ] && break; sleep 0.1; done
+check "  the terminal is let go within 8 seconds: nothing the runner started still holds it" 1 "$([ -e "$T/killed.eof" ] && echo 1 || echo 0)"
+if [ ! -e "$T/killed.eof" ]; then
+  # a copier that would never end: the exit line it waits for, so the test leaves nothing behind
+  echo '== exit 0 after 0m00s' >>"$(find "$T/logs" -name '*-killed-logged.log' | head -n 1)"
+fi
+wait 2>/dev/null || true
+
 echo "== the run line hides what follows a flag named key, token, password or secret; the command still gets it"
 # shellcheck disable=SC2016
 run_logged secret --expect 1 -- bash -c '[ "$0" = --password=hun""ter2 ] && [ "$2" = abc""123 ] && [ "$4" = s3cr""3t ] && echo received' \

@@ -9,6 +9,7 @@ import { makeQueryClient } from './queries';
 import {
   clearCopies,
   dropCopy,
+  endCopies,
   CHECK_EVERY_MS,
   type KeyValue,
   persistCopies,
@@ -239,6 +240,126 @@ describe('a write the page made, put into the copy', () => {
   });
 });
 
+describe('a write the page made while the first read was still out', () => {
+  it('Leaves the copy for the read to fill, with the version blank so the next check brings everything; the app is never left with no list', async () => {
+    let finish: (copy: StaffCopy) => void = () => undefined;
+    const { open, client, staffCopy } = setup(() => new Promise((resolve) => (finish = resolve)));
+    const { result } = open();
+    await waitFor(() => expect(staffCopy).toHaveBeenCalledOnce());
+
+    act(() => putDoc(client, 'staff', doc(2)));
+    expect(held(client)).toBeUndefined();
+    await act(() => {
+      finish(whole(VERSION, doc(1)));
+      return Promise.resolve();
+    });
+
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+    expect(held(client)?.people.map((one) => one.employee.code)).toEqual(['EMP-1']);
+    expect(held(client)?.version).toBe('');
+  });
+
+  it('The same for a list: a customer saved while the customers’ first read is out leaves the list read, not a copy with no list', async () => {
+    const client = makeQueryClient();
+    let finish: (copy: Awaited<ReturnType<Api['customersCopy']>>) => void = () => undefined;
+    const customersCopy = vi.fn(
+      () => new Promise<Awaited<ReturnType<Api['customersCopy']>>>((resolve) => (finish = resolve)),
+    );
+    const page = {
+      api: { customersCopy },
+      onSignedOut: vi.fn(),
+      onForbidden: vi.fn(),
+    } as unknown as PageProps;
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    );
+    const { result } = renderHook(() => useCopy('customers', page), { wrapper });
+    await waitFor(() => expect(customersCopy).toHaveBeenCalledOnce());
+    const one = {
+      customer: { id: '00000000-0000-4000-8000-000000000001', code: 'KH-1', name: 'A', extra: {} },
+      version: 'c1',
+    };
+
+    act(() => putDoc(client, 'customers', one));
+    await act(() => {
+      finish({ changed: true, version: VERSION, data: { customers: [one] } });
+      return Promise.resolve();
+    });
+
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+    expect(result.current.data).toEqual({ version: '', customers: [one] });
+  });
+
+  it('A customer saved while the staff copy is being checked leaves the staff version alone', async () => {
+    let finish: (copy: StaffCopy) => void = () => undefined;
+    let first = true;
+    const { open, client, staffCopy } = setup(() => {
+      if (first) {
+        first = false;
+        return Promise.resolve(whole(VERSION, doc(1)));
+      }
+      return new Promise((resolve) => (finish = resolve));
+    });
+    const { result } = open();
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+    act(() => result.current.refresh());
+    await waitFor(() => expect(staffCopy).toHaveBeenCalledTimes(2));
+
+    act(() =>
+      putDoc(client, 'customers', {
+        customer: {
+          id: '00000000-0000-4000-8000-000000000001',
+          code: 'KH-1',
+          name: 'A',
+          extra: {},
+        },
+        version: 'c1',
+      }),
+    );
+    await act(() => {
+      finish(whole('b'.repeat(64), doc(1), doc(2)));
+      return Promise.resolve();
+    });
+
+    await waitFor(() => expect(held(client)?.version).toBe('b'.repeat(64)));
+    expect(held(client)?.people).toHaveLength(2);
+  });
+});
+
+describe('a sign-out while a check is out', () => {
+  const during = async () => {
+    const kv = memory();
+    let finish: (copy: StaffCopy) => void = () => undefined;
+    const made = setup(() => new Promise((resolve) => (finish = resolve)));
+    persistCopies(made.client, copyPersisters(kv, 'acme', 'handle.secret'));
+    made.open();
+    await waitFor(() => expect(made.staffCopy).toHaveBeenCalledOnce());
+    return { ...made, kv, answer: () => finish(whole(VERSION, doc(1))) };
+  };
+  const later = () => new Promise((resolve) => setTimeout(resolve, 50));
+
+  it('Leaves nothing in the browser when the copies were ended and cleared and the check then comes back', async () => {
+    const { client, kv, answer } = await during();
+
+    endCopies(client);
+    await clearCopies(kv);
+    answer();
+    await later();
+
+    expect(kv.held.size).toBe(0);
+  });
+
+  it('Keeps nothing from a session replaced by another’s persisters', async () => {
+    const { client, kv, answer } = await during();
+
+    persistCopies(client, copyPersisters(kv, 'acme', 'other.handle'));
+    answer();
+    await later();
+
+    expect(kv.held.size).toBe(0);
+  });
+});
+
 describe('the copy kept in the browser', () => {
   const persistent = (kv: KeyValue, handle = 'handle.secret') => {
     const made = setup(() => Promise.resolve(whole(VERSION, doc(1))));
@@ -262,6 +383,25 @@ describe('the copy kept in the browser', () => {
     await waitFor(() => expect(restored.result.current.status).toBe('ready'));
     expect(restored.result.current.data?.people).toHaveLength(1);
     expect(again.staffCopy).not.toHaveBeenCalled();
+  });
+
+  it('A copy two days old is drawn at once with its age, and checked beside it: it is kept until replaced', async () => {
+    const kv = memory();
+    const first = persistent(kv);
+    first.open();
+    await waitFor(() => expect(kv.held.size).toBe(1));
+    const [key, stored] = [...kv.held.entries()][0];
+    const old = JSON.parse(stored) as { state: { dataUpdatedAt: number } };
+    old.state.dataUpdatedAt = Date.now() - 2 * 24 * 3_600_000;
+    kv.held.set(key, JSON.stringify(old));
+
+    const again = persistent(kv);
+    const restored = again.open();
+    await waitFor(() => expect(restored.result.current.status).toBe('ready'));
+
+    expect(restored.result.current.data?.people).toHaveLength(1);
+    // the check beside it sends the version the old copy held, where a dropped copy sends none
+    await waitFor(() => expect(again.staffCopy).toHaveBeenCalledExactlyOnceWith(VERSION));
   });
 
   it('A restored copy older than a minute is checked beside the drawing of it', async () => {

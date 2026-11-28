@@ -126,4 +126,38 @@ describe('a person’s page over the staff copy', () => {
     expect(api.staffCopy).not.toHaveBeenCalled();
     await waitFor(() => expect(screen.getByDisplayValue('Tên mới')).toBeTruthy());
   });
+
+  it('A newer person that lands under an open form meets a conflict on save, not an overwrite', async () => {
+    const { api, client } = await opened(lan.id);
+    const name = await screen.findByDisplayValue(lan.name);
+    // someone else saves them, and the check the tab's return makes brings theirs under the form
+    await api.saveEmployee(lan.id, { version: 'e1', name: 'Someone else', extra: lan.extra });
+    await client.refetchQueries({ queryKey: COPIES.staff.key });
+    await userEvent.clear(name);
+    await userEvent.type(name, 'Tên mới');
+
+    await userEvent.click(screen.getByRole('button', { name: words.person.save }));
+
+    expect((await screen.findByRole('alert')).textContent).toContain(words.person.conflict);
+  });
+
+  it('Reload after a conflict waits for the check and shows the newer person, and the save after it goes through', async () => {
+    const { api } = await opened(lan.id, { cue: 'saveEmployee:409' });
+    const name = await screen.findByDisplayValue(lan.name);
+    await userEvent.type(name, ' x');
+    await userEvent.click(screen.getByRole('button', { name: words.person.save }));
+    await screen.findByRole('alert');
+    await api.saveEmployee(lan.id, { version: 'e1', name: 'Someone else', extra: lan.extra });
+
+    await userEvent.click(screen.getByRole('button', { name: words.person.conflictReload }));
+
+    const newer = await screen.findByDisplayValue('Someone else');
+    await userEvent.type(newer, '!');
+    await userEvent.click(screen.getByRole('button', { name: words.person.save }));
+    await screen.findByText(words.person.saved);
+    expect(api.saveEmployee).toHaveBeenLastCalledWith(
+      lan.id,
+      expect.objectContaining({ version: 'e2', name: 'Someone else!' }),
+    );
+  });
 });

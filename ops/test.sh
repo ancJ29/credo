@@ -4046,7 +4046,7 @@ echo "== ops/root-password.sh run whole (rows 1, 2, 3, 6, 8, 15, 16, 17: ridge's
 # can), the typing sent once each prompt shows, so nothing is echoed; elsewhere the typing is a file on
 # the script's input and the script is told so for this test (OPS_TEST_NO_TTY).
 cat >"$WORK/rp-driver.py" <<'DRIVER'
-import os, pty, select, sys, time
+import os, pty, select, sys, termios, time
 answers = open(sys.argv[1]).read().split("\n")
 if answers and answers[-1] == "":
     answers.pop()
@@ -4071,7 +4071,15 @@ while True:
         at = seen.find(prompts[said], consumed)
         if at >= 0:
             consumed = at + len(prompts[said])
-            time.sleep(0.3)
+            # Typed only once the script has switched echo off (its read -s follows the prompt): a typing sent
+            # in the gap would be echoed into the transcript. Bounded at 5 s; then it types anyway and says so.
+            waited = 0.0
+            while termios.tcgetattr(fd)[3] & termios.ECHO and waited < 5.0:
+                time.sleep(0.02)
+                waited += 0.02
+            if termios.tcgetattr(fd)[3] & termios.ECHO:
+                sys.stderr.write("rp-driver: echo still on after 5 s at prompt %d; typing anyway\n" % (said + 1))
+            time.sleep(0.05)
             os.write(fd, b"\x04" if answers[said] == "^D" else answers[said].encode() + b"\n")
             said += 1
 _, status = os.waitpid(pid, 0)

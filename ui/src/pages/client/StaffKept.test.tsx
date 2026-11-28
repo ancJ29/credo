@@ -36,6 +36,29 @@ describe('the staff copy kept in the browser', () => {
     await waitFor(() => expect([...store.held.keys()]).toEqual(['other/key']));
   });
 
+  it('Signing out while the first read is still out leaves no copy behind when the read comes back', async () => {
+    const store = memory();
+    let answer: () => void = () => undefined;
+    openApp('/staff', {
+      copyStore: store,
+      override: (spied, original) =>
+        spied.staffCopy.mockImplementation(
+          (version) =>
+            new Promise((resolve) => {
+              answer = () => void original.staffCopy(version).then(resolve);
+            }),
+        ),
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'root' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: words.user.signOut }));
+    await screen.findByLabelText(words.auth.username);
+
+    answer();
+    await new Promise((resolve) => setTimeout(resolve, 100));
+
+    expect([...store.held.keys()]).toEqual([]);
+  });
+
   it('Signing in leaves no copy of an earlier session, and a session that holds none is read from the service', async () => {
     const store = memory({ 'copy/old/0000000000000000/staff': 'old', 'other/key': 'stays' });
     const { api } = openApp('/staff', { out: true, copyStore: store });

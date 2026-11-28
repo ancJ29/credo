@@ -588,7 +588,18 @@ describe('a person’s page', () => {
   });
 
   it('A save over someone else’s newer one is refused, what was typed is kept, and the page offers the newer details', async () => {
-    const { api } = open('EMP-0002', { cue: 'saveEmployee:409' });
+    // the second check comes late, after the photo's and the passkeys' reads: only waiting for the
+    // check shows the newer details
+    const { api } = open('EMP-0002', {
+      cue: 'saveEmployee:409',
+      override: (spied, original) => {
+        let asked = 0;
+        spied.staffCopy.mockImplementation(async (version) => {
+          if (asked++ > 0) await new Promise((later) => setTimeout(later, 200));
+          return original.staffCopy(version);
+        });
+      },
+    });
     const name = await screen.findByLabelText(starting(words.person.name));
     await user.clear(name);
     await user.type(name, 'Tên mới');
@@ -599,8 +610,15 @@ describe('a person’s page', () => {
     expect(screen.getByLabelText<HTMLInputElement>(starting(words.person.name)).value).toBe(
       'Tên mới',
     );
+    // the other person's save is stored: the reload shows it, not the details first read
+    await api.saveEmployee(person('EMP-0002').id, {
+      version: 'e1',
+      name: 'Tên của người kia',
+      extra: person('EMP-0002').extra,
+    });
     await user.click(screen.getByRole('button', { name: words.person.conflictReload }));
-    expect(await screen.findByDisplayValue('Trần Văn Hùng')).toBeTruthy();
+    expect(await screen.findByDisplayValue('Tên của người kia')).toBeTruthy();
+    expect(screen.queryByDisplayValue('Tên mới')).toBeNull();
     expect(api.staffCopy).toHaveBeenCalledTimes(2);
   });
 

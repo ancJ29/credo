@@ -511,6 +511,24 @@ describe('a code changed', () => {
     ).toBe('Kho');
   });
 
+  it('Details typed before a code change are saved after it, over the version the change made, with no conflict', async () => {
+    const { api } = openApp(at('EMP-0004'));
+    const name = await screen.findByLabelText(starting(words.person.name));
+    await user.clear(name);
+    await user.type(name, 'Tên mới');
+    await user.type(await screen.findByLabelText(words.person.codeNew), 'nv-12');
+    await user.click(screen.getByRole('button', { name: words.person.codeSet }));
+    await screen.findByText(words.person.codeChanged.replace('{{code}}', 'NV-12'));
+
+    await user.click(screen.getByRole('button', { name: words.person.save }));
+
+    expect(await screen.findByText(words.person.saved)).toBeTruthy();
+    expect(api.saveEmployee).toHaveBeenCalledWith(
+      person('EMP-0004').id,
+      expect.objectContaining({ version: 'e2', name: 'Tên mới' }),
+    );
+  });
+
   it('A code already taken or not a code is said, and the person’s code is as it was', async () => {
     const { api } = openApp(at('EMP-0004'));
     const field = await screen.findByLabelText(words.person.codeNew);

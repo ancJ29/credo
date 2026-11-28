@@ -1,6 +1,7 @@
 import { DEMO_CUSTOMERS, DEMO_PRODUCTS } from '@credo/shared/demo';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 import type { Spied } from '../../../tests/open';
@@ -104,5 +105,36 @@ describe.each(KINDS)('a $kind record’s page over its list’s copy', ({ kind, 
     await opened(kind, one.id, { seed: false, cue: `${kind}Copy:503` });
 
     expect((await screen.findByRole('alert')).textContent).toContain(words.common.loadFailed);
+  });
+
+  it('A newer record that lands under an open form meets a conflict on save, not an overwrite', async () => {
+    const { api, client } = await opened(kind, one.id);
+    await screen.findByRole('heading', { level: 2, name });
+    const held = client.getQueryData<CopyData['customers'] & CopyData['products']>(
+      COPIES[kind].key,
+    );
+    const list = kind === 'customers' ? held!.customers : held!.products;
+    const read = list.find(
+      (doc) => ('customer' in doc ? doc.customer.id : doc.product.id) === one.id,
+    )!;
+    // someone else saves it, and the check the tab's return makes brings theirs under the form
+    if (kind === 'customers') {
+      await api.saveCustomer(one.id, { version: read.version, name: 'Someone else', extra: {} });
+    } else {
+      await api.saveProduct(one.id, {
+        version: read.version,
+        name: 'Someone else',
+        unit: 'kg',
+        price: 1,
+        stocked: true,
+        extra: {},
+      });
+    }
+    await client.refetchQueries({ queryKey: COPIES[kind].key });
+
+    await userEvent.type(screen.getAllByRole('textbox')[0], '9');
+    await userEvent.click(screen.getByRole('button', { name: words.lists[kind].save }));
+
+    expect((await screen.findByRole('alert')).textContent).toContain(words.lists[kind].conflict);
   });
 });

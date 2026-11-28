@@ -339,6 +339,58 @@ describe('the app', () => {
     expect(tab.getItem('credo.session')).toBeNull();
   });
 
+  it('A second person of the same name signing in by QR over an open session is shown their own staff list, not the first person’s copy', async () => {
+    const people = (name: string) =>
+      [
+        {
+          employee: {
+            id: '7f0c9a52-5b2e-4a39-9d5f-0c6a8e1b2d31',
+            code: 'EMP-1',
+            name,
+            department: null,
+            position: null,
+            permissions: {},
+            archived: false,
+            extra: {},
+          },
+          version: 'e1',
+          signIn: { name: 'EMP-1', ready: true },
+        },
+      ] as const;
+    let read = 0;
+    let letIn: () => void = () => undefined;
+    const link = `/staff?client-code=minh-phat&qr=${crypto.randomUUID()}.${'a'.repeat(32)}`;
+    const { storage } = setup(
+      {
+        me: () => Promise.resolve({ user: { ...root, name: 'An' } }),
+        staffCopy: () =>
+          Promise.resolve({
+            changed: true as const,
+            version: 'a'.repeat(64),
+            data: {
+              setup: { departments: [], positions: [], extra: {} },
+              people: [...people(read++ === 0 ? 'Người của An cũ' : 'Người của An mới')],
+            },
+          }),
+        signInQr: () =>
+          new Promise((resolve) => {
+            letIn = () => resolve({ authId: 'q.s', expiresAt: 1, user: { ...root, name: 'An' } });
+          }),
+      },
+      signedIn,
+      link,
+    );
+    await screen.findAllByText('Người của An cũ');
+
+    letIn();
+    // the second person is in once their handle is kept and the app has left the first person's list
+    await waitFor(() => expect(storage.getItem('credo.session')).toBe('q.s'));
+    await waitFor(() => expect(screen.queryAllByText('Người của An cũ')).toHaveLength(0));
+    await userEvent.click((await screen.findAllByRole('link', { name: words.nav.staff }))[0]);
+
+    expect((await screen.findAllByText('Người của An mới')).length).toBeGreaterThan(0);
+  });
+
   it('2: The scan page opened from the card keeps the handle on the device only where “Remember me” was ticked', async () => {
     const code = `${crypto.randomUUID()}.${'a'.repeat(32)}`;
     const scanned = async (untick: boolean) => {

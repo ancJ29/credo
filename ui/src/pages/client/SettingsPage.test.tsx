@@ -462,6 +462,29 @@ describe('what the form holds while the stored settings change under it', () => 
     expect(bar).toContain('1');
   });
 
+  it('A picture saved after a conflict keeps the typed text and the notice, and the reload after it still takes the newer settings', async () => {
+    const savePicture = vi.fn().mockResolvedValue({ kind: 'saved', doc: newer });
+    held({
+      savePicture,
+      saveConfig: vi.fn().mockResolvedValue({ kind: 'conflict' }),
+      getConfig: vi.fn(() => Promise.resolve(structuredClone(newer))),
+    });
+    await userEvent.type(name(), 'x');
+    await userEvent.click(screen.getByRole('button', { name: words.settings.save }));
+    await screen.findByRole('button', { name: words.settings.conflictReload });
+
+    await userEvent.upload(
+      document.querySelectorAll<HTMLInputElement>('input[type=file]')[0],
+      new File(['x'], 'logo.png', { type: 'image/png' }),
+    );
+
+    await waitFor(() => expect(savePicture).toHaveBeenCalled());
+    expect(name().value).toBe('Minh Phátx');
+    expect(screen.getByRole('button', { name: words.settings.conflictReload })).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: words.settings.conflictReload }));
+    await waitFor(() => expect(name().value).toBe('Của người khác'));
+  });
+
   it('18: a failed save’s message goes when the person leaves the group, and is not there on coming back', async () => {
     held({ saveConfig: vi.fn().mockRejectedValue(new ApiError(503)) });
     await userEvent.type(name(), 'x');

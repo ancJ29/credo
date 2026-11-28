@@ -45,6 +45,10 @@ async function staffFile(rows: Record<string, string>[], name = 'staff.xlsx') {
   return new File([blob], name);
 }
 
+/** Rows as the text of a CSV file, every cell quoted. */
+const csvOf = (rows: string[][]) =>
+  rows.map((row) => row.map((cell) => `"${cell.replaceAll('"', '""')}"`).join(',')).join('\r\n');
+
 /** Chooses the file and presses “Read the file”. */
 async function chooseAndRead(file: File) {
   await userEvent.upload(await waitFor(field), file);
@@ -461,6 +465,25 @@ describe('the import page', () => {
       true,
     );
     expect(screen.queryByText(starting(chosen('')))).toBeNull();
+  });
+
+  it('A CSV file previews like its Excel twin, and one that is not UTF-8 says to save it as CSV UTF-8', async () => {
+    openApp('/staff/import');
+    const columns = columnsOf(DEMO_STAFF_SETUP);
+    const heading = columns.map((column) => headingOf(column, 'en'));
+    const row = columns.map((column) => (column.key === 'name' ? 'Ngô Thu Hà' : ''));
+
+    await chooseAndRead(
+      new File(['\uFEFF' + csvOf([heading, row])], 'staff.csv', { type: 'text/csv' }),
+    );
+    expect(await screen.findByText(summary(1, 1, 0))).toBeTruthy();
+    expect(screen.getByRole('table').textContent).toContain('Ngô Thu Hà');
+
+    await userEvent.click(screen.getByRole('button', { name: words.import.another }));
+    await chooseAndRead(new File([new Uint8Array([0x4e, 0x67, 0xf4])], 'old.csv'));
+    await waitFor(async () =>
+      expect((await screen.findByRole('alert')).textContent).toBe(words.import.notUtf8),
+    );
   });
 
   it('A file over 2 MB or 500 rows is refused before reading, and one that is not an Excel file or has no name column or no row says what to fix', async () => {
