@@ -609,6 +609,7 @@ export function PersonPage(page: PageProps) {
   const { api } = page;
   const { id = '' } = useParams();
   const loaded = useLoad(
+    ['employee', id],
     async () => {
       const doc = await api.getEmployee(id);
       const { setup } = await api.getStaffSetup();
@@ -621,7 +622,6 @@ export function PersonPage(page: PageProps) {
       return { doc, setup, photo, passkeys };
     },
     page,
-    [api, id],
   );
   const [current, setCurrent] = useState<EmployeeDoc | null>(null);
   const [outcome, setOutcome] = useState<SaveOutcome>(null);

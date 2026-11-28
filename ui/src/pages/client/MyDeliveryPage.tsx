@@ -45,7 +45,7 @@ export function MyDeliveryPage(page: PageProps) {
   const { day = '', id = '' } = useParams();
   const { t, i18n } = useTranslation();
   const money = useMoney();
-  const loaded = useLoad(() => api.getDelivery(day, id), page, [api, day, id]);
+  const loaded = useLoad(['delivery', day, id], () => api.getDelivery(day, id), page);
   const [written, setWritten] = useState<DeliveryDoc | null>(null);
   /** The photo as it will be sent: made small, kept until it is sent. */
   const [photo, setPhoto] = useState<string | null>(null);

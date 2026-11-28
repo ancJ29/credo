@@ -39,7 +39,7 @@ const READ_ONLY = { input: { fontFamily: 'ui-monospace, monospace' } };
 export function RootPasswordPage({ api, passkeys, onSignedOut }: Props) {
   const { t } = useTranslation();
   const { code = '' } = useParams();
-  const loaded = useLoad(() => api.listClients(), { onSignedOut }, [api]);
+  const loaded = useLoad(['clients'], () => api.listClients(), { onSignedOut });
   const client = loaded.data?.find((item) => item.code === code);
   const [typed, setTyped] = useState({ code: '', first: '', again: '' });
   const [problem, setProblem] = useState<Problem | null>(null);

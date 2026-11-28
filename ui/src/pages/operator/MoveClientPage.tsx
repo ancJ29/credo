@@ -42,9 +42,9 @@ export function MoveClientPage({ api, passkeys, onSignedOut, wait = sleep }: Pro
   const { code = '' } = useParams();
   const navigate = useNavigate();
   const loaded = useLoad(
+    ['clients-boxes'],
     () => Promise.all([api.listClients(), api.operatorBoxes()]),
     { onSignedOut },
-    [api],
   );
   const client = loaded.data?.[0].find((item) => item.code === code);
   const here = client?.box ?? HOME_BOX;

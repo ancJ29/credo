@@ -46,10 +46,11 @@ export function AddPersonPage(page: PageProps) {
   // Whoever may add reads the setup when they may see the staff: the fields the company keeps are in
   // it; the departments and positions are chosen by the root alone.
   const reads = can(user, 'staff.canView');
-  const loaded = useLoad(async () => (reads ? (await api.getStaffSetup()).setup : null), page, [
-    api,
-    reads,
-  ]);
+  const loaded = useLoad(
+    ['staff-setup', reads],
+    async () => (reads ? (await api.getStaffSetup()).setup : null),
+    page,
+  );
   const [form, setForm] = useState(EMPTY);
   const [own, setOwn] = useState<OwnTexts>({});
   const [personal, setPersonal] = useState<PersonalTexts>(NO_PERSONAL);

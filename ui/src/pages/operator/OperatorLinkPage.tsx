@@ -37,7 +37,7 @@ const READ_ONLY = { input: { fontFamily: 'ui-monospace, monospace' } };
 export function OperatorLinkPage({ api, passkeys, onSignedOut }: Props) {
   const { t } = useTranslation();
   const { id = '' } = useParams();
-  const loaded = useLoad(() => api.listOperators(), { onSignedOut }, [api]);
+  const loaded = useLoad(['operators'], () => api.listOperators(), { onSignedOut });
   const colleague = loaded.data?.find((one) => one.id === id && !one.you);
   const [problem, setProblem] = useState<Problem | null>(null);
   const [busy, setBusy] = useState(false);

@@ -30,6 +30,7 @@ export function OwnPasskeysPage(props: Props) {
   const { t, i18n } = useTranslation();
   const language = i18n.language as Language;
   const loaded = useLoad<Read>(
+    ['own-passkeys'],
     async () => {
       try {
         return await api.ownPasskeys();
@@ -39,7 +40,6 @@ export function OwnPasskeysPage(props: Props) {
       }
     },
     props,
-    [api],
   );
   const [left, setLeft] = useState<OwnPasskeyItem[] | null>(null);
   const [asking, setAsking] = useState<string | null>(null);

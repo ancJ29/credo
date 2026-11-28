@@ -100,7 +100,7 @@ function Record<D extends { version: string }, V>({
   const { api, user } = page;
   const { t } = useTranslation();
   const { id = '' } = useParams();
-  const loaded = useLoad(() => spec.load(api, id), page, [api, id]);
+  const loaded = useLoad(['record', kind, id], () => spec.load(api, id), page);
   const [current, setCurrent] = useState<D | null>(null);
   const [outcome, setOutcome] = useState<Outcome>(null);
   const [saving, setSaving] = useState(false);

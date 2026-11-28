@@ -18,7 +18,7 @@ type Props = { api: Api; onSignedOut: () => void };
 export function OperatorsPage({ api, onSignedOut }: Props) {
   const { t, i18n } = useTranslation();
   const language = i18n.language as Language;
-  const loaded = useLoad(() => api.listOperators(), { onSignedOut }, [api]);
+  const loaded = useLoad(['operators'], () => api.listOperators(), { onSignedOut });
   const operators = loaded.data ?? [];
 
   return (

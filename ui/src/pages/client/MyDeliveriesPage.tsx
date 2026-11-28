@@ -21,7 +21,7 @@ export function MyDeliveriesPage(page: PageProps) {
   const { t, i18n } = useTranslation();
   const money = useMoney();
   const day = page.today();
-  const loaded = useLoad(() => page.api.myDeliveries(day), page, [page.api, day]);
+  const loaded = useLoad(['my-deliveries', day], () => page.api.myDeliveries(day), page);
   const rows = loaded.data ?? [];
 
   return (

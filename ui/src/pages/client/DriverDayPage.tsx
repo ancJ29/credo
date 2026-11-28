@@ -38,9 +38,9 @@ export function DriverDayPage(page: PageProps) {
   const money = useMoney();
   const gapText = useGapText();
   const loaded = useLoad(
+    ['driver-day', day],
     () => Promise.all([api.listDeliveries(day), api.listReconciliations(day)]),
     page,
-    [api, day],
   );
   const [cash, setCash] = useState<number | ''>('');
   const [asking, setAsking] = useState(false);

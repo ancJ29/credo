@@ -37,6 +37,7 @@ type Held = { reply: OptionsReply; at: number };
 export function OwnPasskeyPage({ api, passkeys, onSignedOut }: Props) {
   const { t } = useTranslation();
   const loaded = useLoad<Held | null>(
+    ['own-passkey-options'],
     async () => {
       try {
         return { reply: await api.ownPasskeyOptions(), at: Date.now() };
@@ -46,7 +47,7 @@ export function OwnPasskeyPage({ api, passkeys, onSignedOut }: Props) {
       }
     },
     { onSignedOut },
-    [api],
+    { fresh: true },
   );
 
   return (

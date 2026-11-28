@@ -29,7 +29,7 @@ export function DeliveryPage(page: PageProps) {
   const { t, i18n } = useTranslation();
   const language = i18n.language as Language;
   const money = useMoney();
-  const loaded = useLoad(() => api.getDelivery(day, id), page, [api, day, id]);
+  const loaded = useLoad(['delivery', day, id], () => api.getDelivery(day, id), page);
   const [written, setWritten] = useState<DeliveryDoc | null>(null);
   const [outcome, setOutcome] = useState<Outcome<DeliveryDoc>>(null);
   const [busy, setBusy] = useState(false);
