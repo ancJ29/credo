@@ -239,7 +239,7 @@ type Options = {
   photoLost?: boolean;
   /** Where the operator's saved staff switches are kept, so a save in the console reaches the
    * company's app in the same tab; the fake's own memory when none is given. */
-  storage?: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
+  storage?: Pick<Storage, 'getItem' | 'setItem'>;
 };
 
 /** The key under which the tab keeps the staff switches the operator saved, with the company's code
@@ -263,7 +263,6 @@ function memoryStore(): NonNullable<Options['storage']> {
   return {
     getItem: (key) => held.get(key) ?? null,
     setItem: (key, value) => void held.set(key, value),
-    removeItem: (key) => void held.delete(key),
   };
 }
 

@@ -147,7 +147,7 @@ describe('the person’s optional fields', () => {
     expect(staffFieldsSchema.parse({ photo: true, avatar: false }).avatar).toBe(false);
     expect(staffFieldsSchema.parse({}).avatar).toBe(false);
     for (const bad of [null, 'photo', 5, { fax: true }]) {
-      expect(staffFieldsSchema.safeParse(bad).success, String(bad)).toBe(false);
+      expect(staffFieldsSchema.safeParse(bad).success, JSON.stringify(bad)).toBe(false);
     }
   });
 });
