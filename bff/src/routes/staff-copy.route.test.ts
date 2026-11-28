@@ -101,6 +101,8 @@ describe('The staff copy is the setup and every person in one answer, or "no cha
 
   it('keeps the version after a photo is saved: a photo is no part of the copy', async () => {
     const t = await staffTenant(cs);
+    // the photo is credo's switch: on before the version is read, since a switch moves it
+    await t.switches({ avatar: true });
     const id = (await added(t.rootCall)).employee.employee.id;
     const { version } = await whole(t.rootCall);
     const saved = await t.rootCall.send('PUT', `/api/employees/${id}/photo`, {
