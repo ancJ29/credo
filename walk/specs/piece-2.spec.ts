@@ -228,6 +228,11 @@ async function walk(page: Page, language: Language, width: number) {
   const typed = (label: string, text: string) =>
     page.getByRole('textbox', { name: exactly(label) }).fill(text);
   const press = (name: string) => page.getByRole('button', { name, exact: true }).click();
+  /** An act of the person page's ⋯ menu: the button of three dots, then the item. */
+  const fromMenu = async (item: string) => {
+    await press(words.person.moreActs);
+    await page.getByRole('menuitem', { name: item, exact: true }).click();
+  };
   /** A form's heading is clicked, so no field is left focused for the picture. */
   const unfocus = () => page.getByRole('heading', { level: 2 }).click();
   /** Chromium's virtual authenticator, on the stack alone: the fake lane has its own fake device. */
@@ -295,27 +300,26 @@ async function walk(page: Page, language: Language, width: number) {
   await expect(page.getByText(words.permissions.custom, { exact: true })).toBeVisible();
   await at('staff-5-permissions');
 
-  // 6. A password made, shown once; masked, since it is minted (QA rule 7). Held by
+  // 6. A password made in its dialog, shown once; masked, since it is minted (QA rule 7). Held by
   // bff/src/routes/employees.route.test.ts: "signs the person out on every device: a session issued before
   // the new password is a 401", and bff/src/calling/password.test.ts as for screen 3.
   await open(page, language, { path: '/staff' });
   await personNamed(page, 'Bùi Ngọc Anh');
-  await press(words.person.passwordMake);
+  await press(words.person.openPassword);
+  await press(words.person.passwordSet);
   await expect(page.getByLabel(words.person.passwordShown)).toBeVisible();
   await at('staff-6-password', [page.getByLabel(words.person.passwordShown)]);
 
-  // 7. Archive, after a check.
+  // 7. Switching off, after a check in a dialog.
   await open(page, language, { path: '/staff' });
   await personNamed(page, 'Đặng Hoài Nam');
-  await press(words.person.archive);
+  await fromMenu(words.person.switchOff);
   await expect(
-    page.getByRole('button', {
-      name: words.person.archiveConfirm.replace('{{name}}', 'Đặng Hoài Nam'),
-    }),
+    page.getByRole('button', { name: words.person.switchOffConfirm, exact: true }),
   ).toBeVisible();
   await at('staff-7-archive');
 
-  // 8. People who left, by the status choice: the screen opens on Inactive.
+  // 8. People who left, by the status choice: the screen opens on Left.
   await open(page, language, { path: '/staff?status=inactive' });
   await expect(page.getByRole('link', { name: 'Hoàng Gia Huy' })).toBeVisible();
   await at('staff-8-left');
@@ -397,6 +401,7 @@ async function walk(page: Page, language: Language, width: number) {
   // 15. A code changed: the page says the person signs in with the new one.
   await open(page, language, { path: '/staff' });
   await personNamed(page, 'Phạm Quốc Bảo');
+  await fromMenu(words.person.openCode);
   await typed(words.person.codeNew, 'nv-12');
   await press(words.person.codeSet);
   await expect(page.getByRole('status')).toHaveText(
@@ -422,12 +427,12 @@ async function walk(page: Page, language: Language, width: number) {
   );
   await at('staff-17-email');
 
-  // 18. A QR code and its link, for one sign-in within 15 minutes; both are minted, so both are
-  // masked (QA rule 7). Held by bff/src/sign-ins.route.test.ts: "C: A QR code is 32 random bytes kept
+  // 18. A QR code and its link in a dialog, for one sign-in within 15 minutes; both are minted, so both are
+  // masked (QA rule 7); the time left reads whole minutes ("15 minutes") for the first minute, so it needs none. Held by bff/src/sign-ins.route.test.ts: "C: A QR code is 32 random bytes kept
   // as their hash, in one record per person, and the secret is in the link alone".
   await open(page, language, { path: '/staff', signIns: true });
   await personNamed(page, 'Phạm Quốc Bảo');
-  await press(words.person.qrShow);
+  await press(words.person.openQr);
   const code = page.getByRole('img', { name: words.person.qrImage });
   await expect(code).toBeVisible();
   await at('staff-18-qr', [code, page.getByLabel(words.person.qrLink)]);
@@ -465,12 +470,14 @@ async function walk(page: Page, language: Language, width: number) {
   );
   await at('staff-22-no-name');
 
-  // 23. A person who left, switched back on: the data set's EMP-0008, the unlock pressed and confirmed.
+  // 23. A person who left, brought back: the data set's EMP-0008, "bring back" pressed and confirmed.
   await open(page, language, { path: '/staff?status=inactive' });
   await personNamed(page, 'Hoàng Gia Huy');
-  await press(words.person.restore);
-  await press(words.person.restoreConfirm.replace('{{name}}', 'Hoàng Gia Huy'));
-  await expect(page.getByRole('button', { name: words.person.archive, exact: true })).toBeVisible();
+  await press(words.person.switchOn);
+  await press(words.person.switchOnConfirm);
+  await expect(
+    page.getByRole('button', { name: words.person.openPassword, exact: true }),
+  ).toBeVisible();
   await at('staff-23-back-on');
 
   // 24. An email given on the default switches: the person signs in by it, in the box where others type their code.
@@ -589,6 +596,19 @@ async function walk(page: Page, language: Language, width: number) {
   ).toHaveCount(0);
   await expect(page.getByLabel(words.person.phone, { exact: true })).toHaveValue('0903 111 005');
   await at('staff-35-no-personal');
+
+  // 36. A new code already taken: the data set's EMP-0003, refused at its field with its holder named.
+  await open(page, language, { path: '/staff' });
+  await personNamed(page, 'Phạm Quốc Bảo');
+  await fromMenu(words.person.openCode);
+  await typed(words.person.codeNew, 'EMP-0003');
+  await press(words.person.codeSet);
+  await expect(
+    page.getByText(
+      words.person.codeTakenBy.replace('{{code}}', 'EMP-0003').replace('{{name}}', 'Lê Minh Châu'),
+    ),
+  ).toBeVisible();
+  await at('staff-36-code-taken');
 
   // The office's walk: people signed in by their code, as their permissions allow.
   await open(page, language, { path: '/staff', as: 'EMP-0001' });

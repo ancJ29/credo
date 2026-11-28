@@ -1181,7 +1181,10 @@ export const WALKS: Walk[] = [
         id: 'staff-6-password',
         number: 6,
         path: 'main',
-        scene: { path: personAt('EMP-0007'), steps: [{ press: 'person.passwordMake' }] },
+        scene: {
+          path: personAt('EMP-0007'),
+          steps: [{ press: 'person.openPassword' }, { press: 'person.passwordSet' }],
+        },
         sentence: {
           en: 'A password typed or made, shown once',
           vi: 'Mật khẩu tự nhập hoặc do ứng dụng tạo, chỉ hiện một lần',
@@ -1192,12 +1195,15 @@ export const WALKS: Walk[] = [
         id: 'staff-7-archive',
         number: 7,
         path: 'main',
-        scene: { path: personAt('EMP-0006'), steps: [{ press: 'person.archive' }] },
-        sentence: {
-          en: 'Lock, after a check: their sign-in stops at once, their record is kept',
-          vi: 'Khóa, sau khi hỏi lại: đăng nhập dừng ngay, hồ sơ vẫn được giữ',
+        scene: {
+          path: personAt('EMP-0006'),
+          steps: [{ press: 'person.moreActs' }, { press: 'person.switchOff' }],
         },
-        question: 'Is “lock” the word for someone who left, and is the check clear?',
+        sentence: {
+          en: 'Mark as left, after a check: their sign-in stops at once, their record is kept',
+          vi: 'Cho nghỉ, sau khi hỏi lại: đăng nhập dừng ngay, hồ sơ vẫn được giữ',
+        },
+        question: 'Is “Mark as left” the word for someone who left, and is the check clear?',
       },
       {
         id: 'staff-8-left',
@@ -1205,8 +1211,8 @@ export const WALKS: Walk[] = [
         path: 'main',
         scene: { path: '/staff?status=inactive' },
         sentence: {
-          en: 'Inactive: people who left, by the status choice',
-          vi: 'Ngừng hoạt động: người đã nghỉ việc, theo lựa chọn trạng thái',
+          en: 'Left: people who left, by the status choice',
+          vi: 'Đã nghỉ: người đã nghỉ việc, theo lựa chọn trạng thái',
         },
         question: 'Should the admin find people who left this way?',
       },
@@ -1289,7 +1295,12 @@ export const WALKS: Walk[] = [
         path: 'main',
         scene: {
           path: personAt('EMP-0004'),
-          steps: [{ fill: 'person.codeNew', text: 'nv-12' }, { press: 'person.codeSet' }],
+          steps: [
+            { press: 'person.moreActs' },
+            { press: 'person.openCode' },
+            { fill: 'person.codeNew', text: 'nv-12' },
+            { press: 'person.codeSet' },
+          ],
         },
         sentence: {
           en: 'A code changed: the person signs in with the new one',
@@ -1337,7 +1348,7 @@ export const WALKS: Walk[] = [
         id: 'staff-18-qr',
         number: 18,
         path: 'main',
-        scene: { path: personAt('EMP-0004'), signIns: true, steps: [{ press: 'person.qrShow' }] },
+        scene: { path: personAt('EMP-0004'), signIns: true, steps: [{ press: 'person.openQr' }] },
         sentence: {
           en: 'A QR code and its link, for one sign-in within 15 minutes',
           vi: 'Mã QR và đường dẫn của nó, để đăng nhập một lần trong 15 phút',
@@ -1401,16 +1412,13 @@ export const WALKS: Walk[] = [
         path: 'main',
         scene: {
           path: personAt('EMP-0008'),
-          steps: [
-            { press: 'person.restore' },
-            { press: 'person.restoreConfirm', with: { name: 'Hoàng Gia Huy' } },
-          ],
+          steps: [{ press: 'person.switchOn' }, { press: 'person.switchOnConfirm' }],
         },
         sentence: {
-          en: 'Someone who left, switched back on: the record as it was, and they sign in as before',
-          vi: 'Người đã nghỉ, được mở khóa lại: hồ sơ như cũ, và họ đăng nhập như trước',
+          en: 'Someone who left, brought back: the record as it was, and they sign in as before',
+          vi: 'Người đã nghỉ, được cho làm lại: hồ sơ như cũ, và họ đăng nhập như trước',
         },
-        question: 'Is anything lost from the record of someone switched back on?',
+        question: 'Is anything lost from the record of someone brought back?',
       },
       {
         id: 'staff-24-email-sign-in',
@@ -1596,6 +1604,25 @@ export const WALKS: Walk[] = [
           vi: 'Cùng người đó khi xem bằng tài khoản không có quyền “Xem thông tin cá nhân”: không có thẻ thông tin cá nhân, và máy chủ cũng không gửi',
         },
         question: 'Is the personal information out of sight for someone who may not see it?',
+      },
+      {
+        id: 'staff-36-code-taken',
+        number: 36,
+        path: 'wrong',
+        scene: {
+          path: personAt('EMP-0004'),
+          steps: [
+            { press: 'person.moreActs' },
+            { press: 'person.openCode' },
+            { fill: 'person.codeNew', text: 'EMP-0003' },
+            { press: 'person.codeSet' },
+          ],
+        },
+        sentence: {
+          en: 'A new code already taken: refused at its field, naming whose it is',
+          vi: 'Mã mới đã có người dùng: bị từ chối ngay tại ô nhập, nêu tên người đang giữ mã',
+        },
+        question: 'Does it say whose the code is, and that another must be chosen?',
       },
     ],
   },

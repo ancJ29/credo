@@ -192,8 +192,7 @@ const PROOF: Record<string, (w: (typeof DICTIONARIES)['en']) => string> = {
   'admin-staff:staff-4-person': (w) => `textbox "${w.person.phone}" = "0903 111 002"`,
   'admin-staff:staff-5-permissions': (w) => `radio "${w.permissions.allow}" checked`,
   'admin-staff:staff-6-password': (w) => `textbox "${w.person.passwordShown}" = "Fake-password-1!"`,
-  'admin-staff:staff-7-archive': (w) =>
-    `button: ${w.person.archiveConfirm.replace('{{name}}', 'Đặng Hoài Nam')}`,
+  'admin-staff:staff-7-archive': (w) => `button: ${w.person.switchOffConfirm}`,
   'admin-staff:staff-8-left': () => 'link: Hoàng Gia Huy',
   'admin-staff:staff-9-code-taken': (w) => `alert: ${w.addPerson.taken}`,
   'admin-staff:staff-10-save-conflict': (w) => `alert: ${w.person.conflict}`,
@@ -211,7 +210,7 @@ const PROOF: Record<string, (w: (typeof DICTIONARIES)['en']) => string> = {
   'admin-staff:staff-21-imported': (w) => `heading: ${w.import.doneTitle}`,
   'admin-staff:staff-22-no-name': (w) =>
     `alert: ${w.import.noName.replaceAll('{{name}}', w.addPerson.name)}`,
-  'admin-staff:staff-23-back-on': (w) => `button: ${w.person.archive}`,
+  'admin-staff:staff-23-back-on': (w) => `button: ${w.person.openPassword}`,
   'admin-staff:staff-24-email-sign-in': (w) =>
     `textbox "${w.auth.username}" = "hung@minh-phat.example" placeholder "${w.auth.usernamePlaceholder}"`,
   'admin-staff:staff-25-add-passkey': (w) => `heading: ${w.ownPasskey.title}`,
@@ -227,6 +226,7 @@ const PROOF: Record<string, (w: (typeof DICTIONARIES)['en']) => string> = {
     `status: ${w.person.passkeysRemoved.replace('{{name}}', 'Nguyễn Thị Lan')}`,
   'admin-staff:staff-34-history': (w) => `heading: ${w.history.did.save}`,
   'admin-staff:staff-35-no-personal': () => 'heading: Võ Thanh Tùng',
+  'admin-staff:staff-36-code-taken': (w) => `textbox "${w.person.codeNew}" = "EMP-0003"`,
   'office-staff:office-1-menu': (w) => `link: ${w.nav.staff}`,
   'office-staff:office-2-add': (w) => `region: ${w.person.signInNotYet}`,
   'office-staff:office-11-history-by': (w) => `heading: ${w.history.did.create}`,
