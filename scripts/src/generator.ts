@@ -176,6 +176,8 @@ export async function seedClient(
       name: person.name,
       code: person.code,
       extra: person.extra,
+      ...(person.shortName ? { shortName: person.shortName } : {}),
+      ...(person.personal ? { personal: person.personal } : {}),
       ...(units
         ? {
             departmentId: minted('departments', person.department),

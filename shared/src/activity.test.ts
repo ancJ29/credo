@@ -531,7 +531,7 @@ describe('a line of a person’s history', () => {
     expect(names({ sees: true, fields: off })).toEqual(['idCard']);
     // an old memo written before `personal` existed still reads, its dates moved without a change
     const moved = { ...before, personal: undefined, extra: { birthDate: '1990-01-01' } };
-    const kept = { ...person, personal: { birthDate: '1990-01-01' }, extra: {} };
+    const kept = { ...person, shortName: 'Lan', personal: { birthDate: '1990-01-01' }, extra: {} };
     expect(
       personLineOf(saved(moved, kept), { setup: on, root: false, sees: true })?.changed,
     ).toBeUndefined();

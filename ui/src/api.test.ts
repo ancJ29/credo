@@ -221,6 +221,9 @@ describe('the API client', () => {
     const off = {
       avatar: false,
       personalPhone: false,
+      shortName: false,
+      idCard: false,
+      licence: false,
       birthDate: false,
       startDate: false,
       address: false,

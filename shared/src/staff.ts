@@ -89,7 +89,6 @@ export const licenceSchema = z.strictObject({
   class: z.enum(LICENCE_CLASSES).optional(),
   expires: dayText.optional(),
 });
-export type Licence = z.infer<typeof licenceSchema>;
 
 /** What a person's page keeps apart as personal: sent only to who may see it, and only the items the
  * company switched on. Each item is optional. */

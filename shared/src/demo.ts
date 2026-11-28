@@ -193,12 +193,12 @@ const POSITIONS = { manager: id(11), staff: id(12), trainee: id(13) };
 /** The company's own fields: one of each kind, the choice and the date shown in the list. */
 export const DEMO_CUSTOM_FIELDS: CustomField[] = [
   {
-    key: 'licence',
-    label: { vi: 'Bằng lái xe', en: 'Driving licence' },
+    key: 'contract',
+    label: { vi: 'Loại hợp đồng', en: 'Contract type' },
     kind: 'choice',
     options: [
-      { value: 'b2', label: { vi: 'Hạng B2', en: 'Class B2' } },
-      { value: 'c', label: { vi: 'Hạng C', en: 'Class C' } },
+      { value: 'probation', label: { vi: 'Thử việc', en: 'Probation' } },
+      { value: 'permanent', label: { vi: 'Chính thức', en: 'Permanent' } },
     ],
     inList: true,
   },
@@ -225,8 +225,9 @@ export const DEMO_CUSTOM_FIELDS: CustomField[] = [
   },
 ];
 
-/** The demo company's departments and positions, with what each may do, the second phone and the
- * photo switched on, its own fields and its numbering. */
+/** The demo company's departments and positions, with what each may do (the office sees personal
+ * information, the warehouse does not), the second phone, the photo, the short name, the ID card and
+ * the licence switched on, its own fields and its numbering. */
 export const DEMO_STAFF_SETUP: StaffSetup = {
   departments: [
     { id: DEPARTMENTS.warehouse, name: 'Kho', permissions: { 'staff.canView': true }, extra: {} },
@@ -237,6 +238,7 @@ export const DEMO_STAFF_SETUP: StaffSetup = {
         'staff.canView': true,
         'staff.canCreate': true,
         'staff.canEdit': true,
+        'staff.canSeePersonal': true,
         'orders.canView': true,
         'orders.canEdit': true,
       },
@@ -262,6 +264,9 @@ export const DEMO_STAFF_SETUP: StaffSetup = {
   fields: {
     personalPhone: true,
     avatar: true,
+    shortName: true,
+    idCard: true,
+    licence: true,
     startDate: true,
     birthDate: true,
     address: true,
@@ -298,13 +303,14 @@ export const DEMO_EMPLOYEES: Employee[] = [
     position: manager,
     permissions: {},
     archived: false,
-    extra: {
-      phone: '0903 111 001',
-      note: 'Phụ trách nhân sự.',
+    shortName: 'Lan',
+    personal: {
+      idCard: '000100000001',
       startDate: '2022-02-14',
       birthDate: '1988-06-09',
       address: '12 Nguyễn Huệ, Quận 1, TP. Hồ Chí Minh',
     },
+    extra: { phone: '0903 111 001', note: 'Phụ trách nhân sự.' },
   },
   {
     id: id(102),
@@ -314,6 +320,8 @@ export const DEMO_EMPLOYEES: Employee[] = [
     position: staff,
     permissions: { 'staff.canDelete': true },
     archived: false,
+    shortName: 'Hùng T.',
+    personal: { idCard: '000100000002' },
     extra: { phone: '0903 111 002', note: 'Được lưu trữ nhân viên, theo lời quản lý.' },
   },
   {
@@ -324,12 +332,9 @@ export const DEMO_EMPLOYEES: Employee[] = [
     position: manager,
     permissions: { 'settings.canEdit': true },
     archived: false,
-    extra: {
-      phone: '0903 111 003',
-      started: '2024-03-04',
-      startDate: '2024-03-04',
-      birthDate: '1991-11-23',
-    },
+    shortName: 'Châu',
+    personal: { idCard: '000100000003', startDate: '2024-03-04', birthDate: '1991-11-23' },
+    extra: { phone: '0903 111 003', started: '2024-03-04' },
   },
   {
     id: id(104),
@@ -349,14 +354,19 @@ export const DEMO_EMPLOYEES: Employee[] = [
     position: staff,
     permissions: {},
     archived: false,
-    extra: {
-      phone: '0903 111 005',
-      note: 'Lái xe tải nhỏ.',
-      licence: 'c',
-      started: '2023-08-21',
+    shortName: 'Tùng',
+    personal: {
+      idCard: '000100000005',
+      licence: { number: 'C0054321', class: 'C', expires: '2029-08-21' },
       startDate: '2023-08-21',
       birthDate: '1985-01-30',
       address: '45 Lê Lợi, Quận 3, TP. Hồ Chí Minh',
+    },
+    extra: {
+      phone: '0903 111 005',
+      note: 'Lái xe tải nhỏ.',
+      contract: 'permanent',
+      started: '2023-08-21',
       plate: '51C-123.45',
       dependants: 2,
     },
@@ -369,7 +379,9 @@ export const DEMO_EMPLOYEES: Employee[] = [
     position: trainee,
     permissions: {},
     archived: false,
-    extra: { phone: '0903 111 006', licence: 'b2', started: '2026-09-01' },
+    shortName: 'Nam',
+    personal: { licence: { class: 'B2' } },
+    extra: { phone: '0903 111 006', contract: 'probation', started: '2026-09-01' },
   },
   {
     id: id(107),
@@ -408,7 +420,15 @@ export type DemoImportRow = Partial<
     | 'department'
     | 'position'
     | 'note'
-    | 'licence'
+    | 'shortName'
+    | 'idCard'
+    | 'licenceNumber'
+    | 'licenceClass'
+    | 'licenceExpires'
+    | 'birthDate'
+    | 'startDate'
+    | 'address'
+    | 'contract'
     | 'started'
     | 'plate'
     | 'dependants',
@@ -427,6 +447,8 @@ export const DEMO_IMPORT_ROWS: DemoImportRow[] = [
     department: 'Kho',
     position: 'Nhân viên',
     note: 'Mới vào làm.',
+    shortName: 'Linh',
+    startDate: '2026-11-02',
   },
   {
     name: 'Ngô Thu Hà',
@@ -434,8 +456,11 @@ export const DEMO_IMPORT_ROWS: DemoImportRow[] = [
     phone: '0909 777 888',
     department: 'Văn phòng',
     position: 'Thực tập',
-    licence: 'b2',
+    contract: 'probation',
     started: '2026-10-01',
+    idCard: '000200000100',
+    licenceClass: 'B2',
+    birthDate: '1999-04-12',
   },
   {
     name: 'Lý Quang Minh',

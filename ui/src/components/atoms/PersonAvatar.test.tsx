@@ -4,7 +4,8 @@ import { draw } from '../../../tests/render';
 import { SIZES } from '../../design-system/tokens';
 import { PersonAvatar } from './PersonAvatar';
 
-const root = (container: HTMLElement) => container.firstElementChild as HTMLElement;
+const root = (container: HTMLElement) =>
+  container.querySelector('.mantine-Avatar-root') as HTMLElement;
 
 describe('PersonAvatar', () => {
   it('draws the letters it is given, not the name’s own initials', () => {

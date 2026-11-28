@@ -164,9 +164,9 @@ describe('the list’s address', () => {
     expect(address()).toBe('?q=lan');
     await userEvent.selectOptions(screen.getByLabelText(words.staff.filterDepartment), 'Kho');
     await userEvent.selectOptions(screen.getByLabelText(words.staff.status), words.staff.statusAll);
-    await userEvent.selectOptions(screen.getByLabelText('Driving licence'), 'Class C');
+    await userEvent.selectOptions(screen.getByLabelText('Contract type'), 'Permanent');
     expect(address()).toBe(
-      `?q=lan&department=${DEMO_STAFF_SETUP.departments[0]?.id}&status=all&f.licence=c`,
+      `?q=lan&department=${DEMO_STAFF_SETUP.departments[0]?.id}&status=all&f.contract=permanent`,
     );
     await userEvent.clear(search);
     await userEvent.selectOptions(
@@ -178,8 +178,8 @@ describe('the list’s address', () => {
       words.staff.statusActive,
     );
     await userEvent.selectOptions(
-      screen.getByLabelText('Driving licence'),
-      words.staff.filterAllOf.replace('{{field}}', 'driving licence'),
+      screen.getByLabelText('Contract type'),
+      words.staff.filterAllOf.replace('{{field}}', 'contract type'),
     );
     expect(address()).toBe('');
   });

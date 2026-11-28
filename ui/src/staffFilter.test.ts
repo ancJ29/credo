@@ -26,16 +26,16 @@ describe('the staff list’s search and filters', () => {
       department: 'd1',
       position: 'p1',
       status: 'inactive' as const,
-      choices: { licence: 'c', plate: '' },
+      choices: { contract: 'permanent', plate: '' },
     };
     const written = paramsOf(set);
     expect(written.toString()).toBe(
-      'q=nguyen+lan&department=d1&position=p1&status=inactive&f.licence=c',
+      'q=nguyen+lan&department=d1&position=p1&status=inactive&f.contract=permanent',
     );
-    expect(criteriaOf(written)).toEqual({ ...set, choices: { licence: 'c' } });
+    expect(criteriaOf(written)).toEqual({ ...set, choices: { contract: 'permanent' } });
     expect(criteriaOf(new URLSearchParams(''))).toEqual(none);
     // a choice with no value, and an address with anything else, are not criteria
-    expect(criteriaOf(new URLSearchParams('f.licence=&other=1&left=0'))).toEqual(none);
+    expect(criteriaOf(new URLSearchParams('f.contract=&other=1&left=0'))).toEqual(none);
   });
 
   it('The status is kept in the address: Active is the bare address, Inactive and All are written, and an unknown value reads as Active and an old left=1 link, which meant everyone, as All', () => {
@@ -63,11 +63,12 @@ describe('the staff list’s search and filters', () => {
 
     expect(wordsShown(driver, shown)).toEqual([
       'Võ Thanh Tùng',
+      'Tùng',
       'EMP-0005',
       'Giao hàng',
       'Nhân viên',
       '0903 111 005',
-      'Class C',
+      'Permanent',
       '2023-08-21',
     ]);
     const finds = (q: string) => matches(driver, { ...none, q }, shown);
@@ -77,6 +78,11 @@ describe('the staff list’s search and filters', () => {
     expect(finds('tung xe')).toBe(false);
     // the vehicle plate is in the record and not in the list
     expect(finds('51c')).toBe(false);
+    // the short name is found, with its marks off; a person without one has none to find
+    const nicknamed = { ...driver, shortName: 'Biệt Danh' };
+    expect(matches(nicknamed, { ...none, q: 'biet danh' }, shown)).toBe(true);
+    expect(finds('biet danh')).toBe(false);
+    expect(wordsShown({ ...driver, shortName: undefined }, shown)[1]).toBe('');
   });
 
   it('The filters hold together, a person who left shows only with the filter, and a choice is the option’s key', () => {
@@ -90,8 +96,8 @@ describe('the staff list’s search and filters', () => {
     expect(test(driver, { department: delivery })).toBe(true);
     expect(test(driver, { department: delivery, position: trainee })).toBe(false);
     expect(test(driver, { position: trainee })).toBe(false);
-    expect(test(driver, { choices: { licence: 'c' } })).toBe(true);
-    expect(test(driver, { choices: { licence: 'b2' } })).toBe(false);
+    expect(test(driver, { choices: { contract: 'permanent' } })).toBe(true);
+    expect(test(driver, { choices: { contract: 'probation' } })).toBe(false);
     expect(test(left, {})).toBe(false);
     expect(test(left, { status: 'all' })).toBe(true);
     expect(test(left, { status: 'inactive' })).toBe(true);

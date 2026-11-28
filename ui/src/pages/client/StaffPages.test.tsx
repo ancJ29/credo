@@ -45,7 +45,7 @@ describe('the staff list', () => {
         .getAllByRole('cell')
         .map((cell) => cell.textContent),
     ).toEqual([
-      'NTNguyễn Thị Lan',
+      'LNguyễn Thị LanLan',
       'EMP-0001',
       'Văn phòng',
       'Quản lý',
@@ -112,7 +112,7 @@ describe('the staff list', () => {
       words.staff.status,
       words.staff.filterDepartment,
       words.staff.filterPosition,
-      'Driving licence',
+      'Contract type',
     ].map((name) => screen.getByLabelText(name));
     // one row container holds all five, in today's order
     const row = controls[0]?.closest('[class*="filters"]');
@@ -131,7 +131,7 @@ describe('the staff list', () => {
     ).toEqual([
       words.staff.filterAllDepartments,
       words.staff.filterAllPositions,
-      words.staff.filterAllOf.replace('{{field}}', 'driving licence'),
+      words.staff.filterAllOf.replace('{{field}}', 'contract type'),
     ]);
     // the visible label shows under 768 only, the accessible name stays
     for (const control of controls) {
@@ -187,7 +187,9 @@ describe('the staff list', () => {
     expect(lan.getByRole('link', { name: 'Nguyễn Thị Lan' }).getAttribute('href')).toMatch(
       /^\/staff\/.+/,
     );
-    expect(all[0]?.textContent).toBe('NTNguyễn Thị LanActiveEMP-0001Văn phòngQuản lý0903 111 001');
+    expect(all[0]?.textContent).toBe(
+      'LNguyễn Thị LanLanActiveEMP-0001Văn phòngQuản lý0903 111 001',
+    );
     // Huy left: the chip says so
     expect(all[7]?.textContent).toContain(words.staff.chipInactive);
     // a person in no department has no empty line for it
@@ -713,7 +715,7 @@ describe('a person’s page', () => {
     ).toHaveLength(1);
     expect(
       screen.getAllByText(`${words.permissions.inherit}: ${words.permissions.refused}`),
-    ).toHaveLength(7);
+    ).toHaveLength(8);
 
     // the person's own: allow archiving, which nothing above allows; allow seeing, which the department already does
     await user.click(
@@ -749,7 +751,7 @@ describe('a person’s page', () => {
     ).toBeTruthy();
     expect(
       screen.getAllByText(`${words.permissions.inherit}: ${words.permissions.allowed}`),
-    ).toHaveLength(4);
+    ).toHaveLength(5);
     await user.click(
       within(
         screen.getByRole('radiogroup', { name: `${words.person.permissions}: ${label}` }),

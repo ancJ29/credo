@@ -1324,6 +1324,9 @@ describe('the fake Api', () => {
     expect((await plain.getStaffSetup()).setup.fields).toEqual({
       personalPhone: true,
       avatar: true,
+      shortName: true,
+      idCard: true,
+      licence: true,
       startDate: true,
       birthDate: true,
       address: true,
@@ -2009,6 +2012,9 @@ describe('the fake Api’s record and list', () => {
     expect(setup.fields).toEqual({
       personalPhone: true,
       avatar: true,
+      shortName: true,
+      idCard: true,
+      licence: true,
       startDate: true,
       birthDate: true,
       address: true,
@@ -2043,10 +2049,116 @@ describe('the fake Api’s record and list', () => {
   });
 });
 
+describe('the fake’s short name and personal information', () => {
+  const [lan, , chau, , tung] = DEMO_EMPLOYEES;
+  /** The fake as a data-set person is signed in to it. */
+  const as = (who: (typeof DEMO_EMPLOYEES)[number] | undefined) =>
+    fake('', { client: `fake.session.${who?.id}` });
+  const SECRETS = /000100000005|C0054321|1985-01-30|Lê Lợi/;
+
+  it('sends the root and the office all of a person, and a viewer without the right only the short name, in the page, the list and the copy', async () => {
+    const api = fake();
+    const page = await api.getEmployee(tung?.id ?? '');
+    expect(page.employee.shortName).toBe('Tùng');
+    expect(page.employee.personal?.licence).toEqual({
+      number: 'C0054321',
+      class: 'C',
+      expires: '2029-08-21',
+    });
+    expect(page.employee.extra).not.toHaveProperty('birthDate');
+    const listed = (await api.listEmployees()).find((one) => one.id === tung?.id);
+    expect(listed?.personal?.idCard).toBe('000100000005');
+    const copy = await api.staffCopy(null);
+    expect(
+      copy.changed &&
+        copy.data.people.find((one) => one.employee.id === tung?.id)?.employee.personal,
+    ).toBeDefined();
+    const office = await api.signIn('EMP-0001', 'pw');
+    expect(office.user.permissions['staff.canSeePersonal']).toBe(true);
+
+    // Châu is in the warehouse: the right is the office's alone
+    const blind = as(chau);
+    const sent = await blind.getEmployee(tung?.id ?? '');
+    expect(sent.employee.shortName).toBe('Tùng');
+    expect(sent.employee).not.toHaveProperty('personal');
+    expect(JSON.stringify(await blind.listEmployees())).not.toMatch(SECRETS);
+    const blindCopy = await blind.staffCopy(null);
+    expect(JSON.stringify(blindCopy)).not.toMatch(SECRETS);
+    // the copy's version follows the viewer's right
+    expect(copy.version).not.toBe(blindCopy.version);
+  });
+
+  it('refuses a save or an add carrying `personal` from who lacks the right, 403, and a save without it keeps what is stored', async () => {
+    const api = as(chau);
+    const found = await api.getEmployee(tung?.id ?? '');
+    const save = { version: found.version, name: found.employee.name, extra: found.employee.extra };
+    expect(
+      await status(
+        api.saveEmployee(tung?.id ?? '', { ...save, personal: { idCard: '000999999999' } }),
+      ),
+    ).toBe(403);
+    expect(await status(api.addEmployee({ name: 'Mai', extra: {}, personal: {} }))).toBe(403);
+
+    const saved = await api.saveEmployee(tung?.id ?? '', { ...save, shortName: 'Tùng K.' });
+    expect(saved.kind === 'saved' && saved.doc.employee.shortName).toBe('Tùng K.');
+    // the office reads what was stored, nothing lost
+    expect((await as(lan).getEmployee(tung?.id ?? '')).employee.personal?.idCard).toBe(
+      '000100000005',
+    );
+  });
+
+  it('writes an old record’s dates into `personal` at its next save, an item switched off or left out as the BFF keeps it, and `shortName: null` empties it', async () => {
+    const api = fake();
+    const found = await api.getEmployee(chau?.id ?? '');
+    const kept = await api.saveEmployee(chau?.id ?? '', {
+      version: found.version,
+      name: found.employee.name,
+      extra: { ...found.employee.extra, birthDate: '1991-11-23', address: 'Mới' },
+      shortName: null,
+      personal: { startDate: '2024-03-04' },
+    });
+    const doc = kept.kind === 'saved' ? kept.doc : null;
+    expect(doc?.employee).not.toHaveProperty('shortName');
+    expect(doc?.employee.personal).toEqual({ startDate: '2024-03-04' });
+    expect(doc?.employee.extra).not.toHaveProperty('address');
+    // the add carries both, and is sent them back
+    const added = await api.addEmployee({
+      name: 'Mai',
+      extra: {},
+      shortName: 'Linh',
+      personal: { idCard: '000200000009' },
+    });
+    expect(added.kind === 'added' && added.reply.employee.employee).toMatchObject({
+      shortName: 'Linh',
+      personal: { idCard: '000200000009' },
+    });
+  });
+
+  it('refuses the photo, read and saved, while the avatar is off', async () => {
+    const storage = memory();
+    const api = createFakeApi({
+      device: { authId: () => 'fake.session', operatorAuthId: () => 'fake.operator' },
+      cue: parseCue(null),
+      storage,
+    });
+    await api.setStaffSwitches(DEMO_CODE, {
+      switches: { ...(await api.getStaffSwitches(DEMO_CODE)).switches, avatar: false },
+      version: null,
+    });
+    expect(await status(api.getPhoto(lan?.id ?? ''))).toBe(403);
+    expect(await status(api.savePhoto(lan?.id ?? '', { photo: DEMO_PHOTO, version: '' }))).toBe(
+      403,
+    );
+  });
+});
+
 describe('the staff switches in the fake', () => {
   const OFF = {
     avatar: false,
     personalPhone: false,
+    shortName: false,
+    idCard: false,
+    licence: false,
     birthDate: false,
     startDate: false,
     address: false,
@@ -2073,6 +2185,9 @@ describe('the staff switches in the fake', () => {
       switches: {
         personalPhone: true,
         avatar: true,
+        shortName: true,
+        idCard: true,
+        licence: true,
         startDate: true,
         birthDate: true,
         address: true,

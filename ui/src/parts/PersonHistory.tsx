@@ -30,6 +30,9 @@ const DID = {
 /** What each field a save changed is called on the person's page. */
 const FIELD = {
   name: 'person.name',
+  shortName: 'person.shortName',
+  idCard: 'fields.idCard',
+  licence: 'setup.fieldLicence',
   department: 'person.department',
   position: 'person.position',
   startDate: 'fields.startDate',

@@ -757,10 +757,10 @@ export function createFakeApi({
   /** Whether the signed-in person sees personal information: the root, or a holder of the right. */
   const sees = () => isRoot() || can(signedInUser(device.authId()!), 'staff.canSeePersonal');
   /** What the viewer is sent of a person: `personFor`, the BFF's one home of it. */
-  const sent = (found: Employee) =>
+  const sentTo = (found: Employee) =>
     personFor(structuredClone(found), { setup: servedSetup(), sees: sees() });
   const docOf = (found: Employee): EmployeeDoc => ({
-    employee: sent(found),
+    employee: sentTo(found),
     version: `e${versions.get(found.id)}`,
     signIn: { name: found.code, ready: ready.has(found.id) },
   });
@@ -1208,7 +1208,7 @@ export function createFakeApi({
           : { changed: true as const, version, data };
       }),
 
-    listEmployees: () => call('listEmployees', () => [...people.values()].map(sent).sort(byCode)),
+    listEmployees: () => call('listEmployees', () => [...people.values()].map(sentTo).sort(byCode)),
 
     getEmployee: (id) => call('getEmployee', () => docOf(person(id))),
 

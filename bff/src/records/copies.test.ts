@@ -59,6 +59,9 @@ const can = (...ids: PermissionId[]) =>
   >;
 const VIEWER: Viewer = { root: false, permissions: can('staff.canView') };
 
+/** A viewer who sees everything, of a company that keeps nothing: each person goes through `personFor`. */
+const SEES_ALL = { setup: { departments: [], positions: [], extra: {} }, sees: true };
+
 describe('the version of the staff copy', () => {
   const version = async (
     over: { tags?: Record<string, string>; records?: Record<string, unknown> } = {},
@@ -134,7 +137,7 @@ describe('the people of the staff copy', () => {
       [keys.user('emp-4')]: SIGN_IN(d.id),
       [keys.user('emp-5')]: { not: 'a sign-in' },
     });
-    const people = await staffPeople(storage);
+    const people = await staffPeople(storage, SEES_ALL);
     expect(people.map((p) => [p.employee.code, p.signIn])).toEqual([
       ['EMP-1', { name: 'EMP-1', ready: true }],
       ['EMP-2', { name: 'EMP-2', ready: false }],
@@ -149,9 +152,9 @@ describe('the people of the staff copy', () => {
   });
 
   it('is an empty list for a company with no one, and a fault for a person that does not parse', async () => {
-    expect(await staffPeople(company({}).storage)).toEqual([]);
+    expect(await staffPeople(company({}).storage, SEES_ALL)).toEqual([]);
     await expect(
-      staffPeople(company({ [keys.employee('x')]: { nonsense: true } }).storage),
+      staffPeople(company({ [keys.employee('x')]: { nonsense: true } }).storage, SEES_ALL),
     ).rejects.toThrow('employee record does not parse');
   });
 });

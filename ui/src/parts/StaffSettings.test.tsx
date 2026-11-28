@@ -151,8 +151,11 @@ describe('Settings › Staff', () => {
         words.setup.switchesOn.replace(
           '{{items}}',
           [
+            words.setup.fieldShortName,
             words.setup.fieldPhoto,
             words.setup.fieldPersonalPhone,
+            words.setup.fieldIdCard,
+            words.setup.fieldLicence,
             words.setup.fieldBirthDate,
             words.setup.fieldStartDate,
             words.setup.fieldAddress,
@@ -291,6 +294,7 @@ describe('Settings › Staff', () => {
       words.permissions.staff_canCreate,
       words.permissions.staff_canEdit,
       words.permissions.staff_canDelete,
+      words.permissions.staff_canSeePersonal,
       words.permissions.settings_canEdit,
       words.permissions.orders_canView,
       words.permissions.orders_canEdit,
@@ -307,6 +311,7 @@ describe('Settings › Staff', () => {
       true,
       true,
       false,
+      true,
       false,
       true,
       true,
@@ -321,7 +326,7 @@ describe('Settings › Staff', () => {
       within(editing).getByRole<HTMLInputElement>('radio', { name: words.permissions.refuse })
         .checked,
     ).toBe(true);
-    expect(trainee.getAllByRole('radiogroup')).toHaveLength(8);
+    expect(trainee.getAllByRole('radiogroup')).toHaveLength(9);
   });
 
   it('A permission that works only with seeing the staff list says so under itself while seeing is refused, at a department and at a position', async () => {
@@ -332,10 +337,10 @@ describe('Settings › Staff', () => {
       row.queryAllByText(NEEDS);
     expect(needs(officeRow)).toHaveLength(0);
 
-    // the office stops seeing: the two it still allows say so, the one it never allowed does not
+    // the office stops seeing: the three it still allows say so, the one it never allowed does not
     const office = officeRow.getAllByRole('checkbox');
     await user.click(office[0]);
-    expect(needs(officeRow)).toHaveLength(2);
+    expect(needs(officeRow)).toHaveLength(3);
     expect((office[1].closest('.mantine-Checkbox-root') as HTMLElement).textContent).toContain(
       NEEDS,
     );
@@ -343,7 +348,7 @@ describe('Settings › Staff', () => {
       NEEDS,
     );
     await user.click(office[3]);
-    expect(needs(officeRow)).toHaveLength(3);
+    expect(needs(officeRow)).toHaveLength(4);
     await user.click(office[0]);
     expect(needs(officeRow)).toHaveLength(0);
 

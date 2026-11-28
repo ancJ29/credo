@@ -763,7 +763,6 @@ export const vi: Dictionary = {
     address: 'Địa chỉ',
     invalidChoice: 'Vui lòng chọn một mục trong danh sách.',
     invalidText: 'Vượt quá độ dài tối đa (tối đa 500 ký tự).',
-    shortName: 'Tên viết tắt',
     personalCard: 'Thông tin cá nhân',
     idCard: 'Số CCCD',
     invalidIdCard: 'Số CCCD gồm đúng 12 chữ số.',
@@ -771,7 +770,6 @@ export const vi: Dictionary = {
     invalidLicenceNumber: 'Số giấy phép gồm chữ và số, tối đa 20 ký tự.',
     licenceClass: 'Hạng giấy phép',
     licenceExpires: 'Ngày hết hạn',
-    invalidShortName: 'Tên viết tắt tối đa 20 ký tự.',
   },
   import: {
     title: 'Nhập danh sách nhân viên từ Excel',

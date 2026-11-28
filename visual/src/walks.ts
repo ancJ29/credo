@@ -1584,6 +1584,17 @@ export const WALKS: Walk[] = [
         },
         question: 'Does the history read right: what was done, the fields by name, who and when?',
       },
+      {
+        id: 'staff-35-no-personal',
+        number: 35,
+        path: 'main',
+        scene: { path: personAt('EMP-0005'), as: 'EMP-0003' },
+        sentence: {
+          en: 'The same person as someone without “See personal information”: no personal card, and none of it sent',
+          vi: 'Cùng người đó khi xem bằng tài khoản không có quyền “Xem thông tin cá nhân”: không có thẻ thông tin cá nhân, và máy chủ cũng không gửi',
+        },
+        question: 'Is the personal information out of sight for someone who may not see it?',
+      },
     ],
   },
   {

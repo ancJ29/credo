@@ -97,6 +97,13 @@ export function personalToSend(fields: Required<StaffFields>, texts: PersonalTex
   };
 }
 
+/** The words an item is refused in. */
+type ErrorWord =
+  | 'fields.invalidIdCard'
+  | 'fields.invalidLicenceNumber'
+  | 'fields.invalidDate'
+  | 'fields.invalidText';
+
 type Props = {
   fields: Required<StaffFields>;
   texts: PersonalTexts;
@@ -110,7 +117,7 @@ type Props = {
  * the company keeps it. */
 export function PersonalCard({ fields, texts, refused, readOnly, onChange }: Props) {
   const { t } = useTranslation();
-  const input = (key: Key, error: string, type?: 'date') => (
+  const input = (key: Key, error: ErrorWord, type?: 'date') => (
     <TextInput
       label={t(`fields.${key}`)}
       type={type}

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { tenantConfigSchema } from './config';
 import {
+  DEMO_CUSTOM_FIELDS,
   DEMO_CLIENTS,
   DEMO_CODE,
   DEMO_CONFIG,
@@ -54,7 +55,7 @@ describe('the demo data set', () => {
     ).toHaveLength(2);
   });
 
-  it('The demo setup switches the second phone, the photo, the start date, the birth date and the address on, holds one field of each kind and numbers codes as EMP- and 4 digits; every value a person holds is one its field takes, and the photos are ones the BFF would take', () => {
+  it('The demo setup switches the second phone, the photo, the short name, the ID card, the licence, the start date, the birth date and the address on, holds one field of each kind and numbers codes as EMP- and 4 digits; every value a person holds is one its field takes, and the photos are ones the BFF would take', () => {
     const { fields, customFields, numbering } = staffConfig(DEMO_STAFF_SETUP);
 
     expect(fields).toEqual({
@@ -64,6 +65,9 @@ describe('the demo data set', () => {
       // the data set's setup says nothing of it, so QR sign-in is on, as for every setup that never set it
       qr: true,
       passkey: true,
+      shortName: true,
+      idCard: true,
+      licence: true,
       startDate: true,
       birthDate: true,
       address: true,
@@ -77,9 +81,8 @@ describe('the demo data set', () => {
     expect(numbering).toEqual({ prefix: 'EMP-', digits: 4 });
     for (const person of DEMO_EMPLOYEES) {
       for (const key of ['startDate', 'birthDate'] as const) {
-        const day = person.extra[key];
-        if (day !== undefined)
-          expect(dayIsValid(day as string), `${person.code} ${key}`).toBe(true);
+        const day = person.personal?.[key];
+        if (day !== undefined) expect(dayIsValid(day), `${person.code} ${key}`).toBe(true);
       }
       for (const field of customFields) {
         const stored = person.extra[field.key];
@@ -200,5 +203,31 @@ describe('the demo services', () => {
     expect(new Date(DEMO_SERVICES.checkedAt).getUTCHours()).toBe(12);
     expect(new Date(DEMO_SERVICES.checkedAt).getUTCMinutes()).toBe(0);
     expect(new Date(DEMO_SERVICES.checkedAt).getUTCSeconds()).toBe(0);
+  });
+});
+
+describe('the demo staff’s short names and personal information', () => {
+  it('Five people have a short name as the mock draws them, every ID card is invented and begins 000, the licence is the built-in one with no own field of it, and the office alone sees personal information', () => {
+    const named = Object.fromEntries(DEMO_EMPLOYEES.map((p) => [p.code, p.shortName]));
+    expect(Object.values(named).filter(Boolean)).toEqual(['Lan', 'Hùng T.', 'Châu', 'Tùng', 'Nam']);
+    for (const person of DEMO_EMPLOYEES) {
+      const card = person.personal?.idCard;
+      if (card !== undefined) expect(card.startsWith('000'), person.code).toBe(true);
+      expect(person.extra, person.code).not.toHaveProperty('licence');
+      for (const key of ['startDate', 'birthDate', 'address']) {
+        expect(person.extra, `${person.code} ${key}`).not.toHaveProperty(key);
+      }
+    }
+    const tung = DEMO_EMPLOYEES.find((p) => p.code === 'EMP-0005');
+    expect(tung?.personal?.licence).toEqual({
+      number: 'C0054321',
+      class: 'C',
+      expires: '2029-08-21',
+    });
+    expect(DEMO_CUSTOM_FIELDS.map((field) => field.key)).not.toContain('licence');
+    const holders = DEMO_STAFF_SETUP.departments.filter(
+      (unit) => unit.permissions['staff.canSeePersonal'],
+    );
+    expect(holders.map((unit) => unit.name)).toEqual(['Văn phòng']);
   });
 });

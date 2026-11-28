@@ -763,7 +763,6 @@ export const en = {
     address: 'Residential address',
     invalidChoice: 'Please select a valid option from the list.',
     invalidText: 'Maximum character limit exceeded (up to 500 characters).',
-    shortName: 'Short name',
     personalCard: 'Personal information',
     idCard: 'ID card number',
     invalidIdCard: 'An ID card number is exactly 12 digits.',
@@ -771,7 +770,6 @@ export const en = {
     invalidLicenceNumber: 'A licence number is letters and digits, up to 20 characters.',
     licenceClass: 'Licence class',
     licenceExpires: 'Expiry date',
-    invalidShortName: 'A short name is up to 20 characters.',
   },
   import: {
     title: 'Import staff from Excel',

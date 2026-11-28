@@ -581,6 +581,15 @@ async function walk(page: Page, language: Language, width: number) {
   await expect(page.getByRole('heading', { name: words.history.did.save })).toBeVisible();
   await at('staff-34-history', await historyWhen(page));
 
+  // 35. The same person's page as someone without "see personal information": no personal card.
+  await open(page, language, { path: '/staff', as: 'EMP-0003' });
+  await personNamed(page, 'Võ Thanh Tùng');
+  await expect(
+    page.getByRole('heading', { level: 3, name: words.fields.personalCard }),
+  ).toHaveCount(0);
+  await expect(page.getByLabel(words.person.phone, { exact: true })).toHaveValue('0903 111 005');
+  await at('staff-35-no-personal');
+
   // The office's walk: people signed in by their code, as their permissions allow.
   await open(page, language, { path: '/staff', as: 'EMP-0001' });
   await expect(title(words.staff.title)).toBeVisible();

@@ -68,7 +68,7 @@ describe('the company’s optional fields', () => {
       const lanRow = (await screen.findAllByText('Nguyễn Thị Lan'))
         .at(-1)
         ?.closest('tr') as HTMLElement;
-      expect(lanRow.textContent).not.toContain('NT');
+      expect(lanRow.querySelector('[aria-hidden="true"]')).toBeNull();
 
       // and what was stored stays: a save of the name keeps the second phone
       await user.click(screen.getAllByRole('link', { name: 'Phạm Quốc Bảo' })[0]);
@@ -114,7 +114,7 @@ describe('the company’s optional fields', () => {
     });
     await user.type(await screen.findByLabelText(starting(words.addPerson.name)), 'Mai Linh');
     expect(screen.queryByLabelText(words.addPerson.personalPhone)).toBeNull();
-    expect(screen.queryByLabelText('Driving licence')).toBeNull();
+    expect(screen.queryByLabelText('Contract type')).toBeNull();
 
     await user.click(screen.getByRole('button', { name: words.addPerson.submit }));
 
@@ -139,7 +139,7 @@ describe('the company’s optional fields', () => {
 
     await screen.findByLabelText(starting(words.person.name));
     expect(screen.queryByLabelText(words.person.personalPhone)).toBeNull();
-    expect(screen.queryByLabelText('Driving licence')).toBeNull();
+    expect(screen.queryByLabelText('Contract type')).toBeNull();
     expect(screen.queryByRole('heading', { level: 3, name: words.person.photo })).toBeNull();
     expect(api.getPhoto).not.toHaveBeenCalled();
   });
@@ -229,18 +229,20 @@ describe('the company’s own fields', () => {
       // a value that fits is kept as a number
       await user.clear(screen.getByLabelText('Shoe size'));
       await user.type(screen.getByLabelText('Shoe size'), '41,5');
-      await user.selectOptions(screen.getByLabelText('Driving licence'), 'Class C');
+      await user.selectOptions(screen.getByLabelText('Contract type'), 'Permanent');
       await user.type(screen.getByLabelText('Vehicle plate'), '51C-999.99');
       await user.click(screen.getByRole('button', { name: words.addPerson.submit }));
       await user.click(await screen.findByRole('link', { name: words.addPerson.open }));
 
       // on the person's page and in the list
       expect(await screen.findByDisplayValue('41.5')).toBeTruthy();
-      expect(screen.getByLabelText<HTMLSelectElement>('Driving licence').value).toBe('c');
+      expect(screen.getByLabelText<HTMLSelectElement>('Contract type').value).toBe('permanent');
       expect(screen.getByLabelText('Vehicle plate')).toBeTruthy();
       expect(screen.getByLabelText('Contract date')).toBeTruthy();
       expect(api.addEmployee).toHaveBeenCalledWith(
-        expect.objectContaining({ extra: { shoe: 41.5, licence: 'c', plate: '51C-999.99' } }),
+        expect.objectContaining({
+          extra: { shoe: 41.5, contract: 'permanent', plate: '51C-999.99' },
+        }),
       );
       await user.click(screen.getByRole('link', { name: words.staff.back }));
       const row = (await screen.findAllByText('Mai Linh')).at(-1)?.closest('tr') as HTMLElement;
@@ -251,12 +253,12 @@ describe('the company’s own fields', () => {
         words.staff.colDepartment,
         words.staff.colPosition,
         words.staff.colPhone,
-        'Driving licence',
+        'Contract type',
         'Contract date',
         'Shoe size',
         words.staff.colStatus,
       ]);
-      expect(within(row).getAllByRole('cell').at(-4)?.textContent).toBe('Class C');
+      expect(within(row).getAllByRole('cell').at(-4)?.textContent).toBe('Permanent');
       expect(within(row).getAllByRole('cell').at(-2)?.textContent).toBe('41.5');
     },
   );
@@ -264,12 +266,12 @@ describe('the company’s own fields', () => {
   it('The company’s own fields are named and chosen in the language shown, a choice by its options’ names', async () => {
     openApp(at('EMP-0005'), { language: 'vi' });
 
-    const licence = await screen.findByLabelText<HTMLSelectElement>('Bằng lái xe');
-    expect(licence.value).toBe('c');
+    const licence = await screen.findByLabelText<HTMLSelectElement>('Loại hợp đồng');
+    expect(licence.value).toBe('permanent');
     expect([...licence.options].map((option) => option.text)).toEqual([
       wordsVi.fields.noneChosen,
-      'Hạng B2',
-      'Hạng C',
+      'Thử việc',
+      'Chính thức',
     ]);
     expect(screen.getByLabelText<HTMLInputElement>('Ngày ký hợp đồng').type).toBe('date');
     expect(screen.getByLabelText<HTMLInputElement>('Ngày ký hợp đồng').value).toBe('2023-08-21');
@@ -313,11 +315,8 @@ describe('the company’s own fields', () => {
     expect(extra).toEqual({
       phone: '0903 111 005',
       note: 'Lái xe tải nhỏ.',
-      licence: 'c',
+      contract: 'permanent',
       started: '2023-08-21',
-      startDate: '2023-08-21',
-      birthDate: '1985-01-30',
-      address: '45 Lê Lợi, Quận 3, TP. Hồ Chí Minh',
       dependants: 2,
       legacy: { kept: true },
       personalPhone: 'x',
@@ -413,16 +412,16 @@ describe('the company’s own fields', () => {
     const { api } = openApp('/settings/staff');
     await screen.findByRole('heading', { level: 2, name: words.settings.group.staff.name });
 
-    await user.click(await screen.findByRole('button', { name: edit('Bằng lái xe') }));
+    await user.click(await screen.findByRole('button', { name: edit('Loại hợp đồng') }));
     await user.clear(screen.getAllByLabelText(words.setup.ownOptionEn)[0]);
     await enter(screen.getAllByLabelText(words.setup.ownOptionEn)[0], 'B2 class');
     await user.click(screen.getByRole('button', { name: words.settings.save }));
     await screen.findByText(words.setup.saved);
     const licence = (await api.getStaffSetup()).setup.customFields?.[0];
-    expect(licence?.options.map((option) => option.label.en)).toEqual(['B2 class', 'Class C']);
+    expect(licence?.options.map((option) => option.label.en)).toEqual(['B2 class', 'Permanent']);
 
     for (const [key, name] of [
-      ['licence', 'Bằng lái xe'],
+      ['contract', 'Loại hợp đồng'],
       ['started', 'Ngày ký hợp đồng'],
       ['plate', 'Biển số xe'],
       ['dependants', 'Số người phụ thuộc'],
@@ -440,8 +439,8 @@ describe('the company’s own fields', () => {
     openApp('/settings/staff');
     await screen.findByRole('heading', { level: 2, name: words.settings.group.staff.name });
 
-    await user.click(await screen.findByRole('button', { name: edit('Bằng lái xe') }));
-    expect(screen.getByDisplayValue('licence').hasAttribute('readonly')).toBe(true);
+    await user.click(await screen.findByRole('button', { name: edit('Loại hợp đồng') }));
+    expect(screen.getByDisplayValue('contract').hasAttribute('readonly')).toBe(true);
     await user.click(screen.getByRole('button', { name: words.setup.ownAdd }));
     expect(lastOf(starting(words.setup.ownKey)).hasAttribute('readonly')).toBe(false);
   });
@@ -608,7 +607,7 @@ describe('a photo', () => {
     // the list shows initials, not the picture
     await user.click(menu().getByRole('link', { name: words.nav.staff }));
     const row = (await screen.findAllByText('Trần Văn Hùng')).at(-1)?.closest('tr') as HTMLElement;
-    expect(row.textContent).toContain('TV');
+    expect(row.textContent).toContain('HT');
     expect(within(row).queryByRole('img')).toBeNull();
   });
 
@@ -680,7 +679,9 @@ describe('search and filters', () => {
       ['0903 111 006', 'Đặng Hoài Nam'],
       ['thuc tap', 'Đặng Hoài Nam'],
       // the company's own fields the list shows, a choice by its name in the language
-      ['b2', 'Đặng Hoài Nam'],
+      ['probation', 'Đặng Hoài Nam'],
+      // the short name, with the marks off
+      ['hung t', 'Trần Văn Hùng'],
       ['2023-08-21', 'Võ Thanh Tùng'],
     ] as const) {
       await user.clear(search);
@@ -698,7 +699,7 @@ describe('search and filters', () => {
     const search = await screen.findByLabelText(wordsVi.staff.search);
     await screen.findAllByText('Nguyễn Thị Lan');
 
-    await user.type(search, 'hang b2');
+    await user.type(search, 'thu viec');
     expect(names()).toEqual(['Đặng Hoài Nam']);
     await user.clear(search);
     await user.type(search, 'dang hoai');
@@ -727,11 +728,11 @@ describe('search and filters', () => {
     );
     await user.selectOptions(screen.getByLabelText(words.staff.status), words.staff.statusActive);
     // a choice field shown in the list
-    await user.selectOptions(screen.getByLabelText('Driving licence'), 'Class B2');
+    await user.selectOptions(screen.getByLabelText('Contract type'), 'Probation');
     expect(names()).toEqual(['Đặng Hoài Nam']);
     await user.selectOptions(
-      screen.getByLabelText('Driving licence'),
-      words.staff.filterAllOf.replace('{{field}}', 'driving licence'),
+      screen.getByLabelText('Contract type'),
+      words.staff.filterAllOf.replace('{{field}}', 'contract type'),
     );
     expect(names()).toHaveLength(7);
     // a field that is not a choice, or not shown in the list, has no filter
@@ -741,13 +742,13 @@ describe('search and filters', () => {
 
   it('The address keeps both, so a copied link opens the same list', async () => {
     const kho = DEMO_STAFF_SETUP.departments[0]?.id;
-    openApp(`/staff?q=${encodeURIComponent('bảo')}&department=${kho}&status=all&f.licence=`);
+    openApp(`/staff?q=${encodeURIComponent('bảo')}&department=${kho}&status=all&f.contract=`);
 
     expect((await screen.findByLabelText<HTMLInputElement>(words.staff.search)).value).toBe('bảo');
     expect(names()).toEqual(['Phạm Quốc Bảo']);
     expect(screen.getByLabelText<HTMLSelectElement>(words.staff.filterDepartment).value).toBe(kho);
     expect(screen.getByLabelText<HTMLSelectElement>(words.staff.status).value).toBe('all');
-    expect(screen.getByLabelText<HTMLSelectElement>('Driving licence').value).toBe('');
+    expect(screen.getByLabelText<HTMLSelectElement>('Contract type').value).toBe('');
   });
 });
 
@@ -885,8 +886,8 @@ describe('the person’s page keeps what the person did', () => {
           setup: {
             ...data.setup,
             customFields: data.setup.customFields!.map((field) =>
-              field.key === 'licence'
-                ? { ...field, options: field.options.filter((o) => o.value !== 'b2') }
+              field.key === 'contract'
+                ? { ...field, options: field.options.filter((o) => o.value !== 'probation') }
                 : field,
             ),
           },
@@ -899,9 +900,9 @@ describe('the person’s page keeps what the person did', () => {
           })),
         })),
     });
-    const licence = await screen.findByLabelText<HTMLSelectElement>('Driving licence');
-    expect(licence.value).toBe('b2');
-    expect(licence.selectedOptions[0]?.textContent).toBe('b2');
+    const licence = await screen.findByLabelText<HTMLSelectElement>('Contract type');
+    expect(licence.value).toBe('probation');
+    expect(licence.selectedOptions[0]?.textContent).toBe('probation');
     await typePhone('0903 999 000');
 
     await user.click(screen.getByRole('button', { name: words.person.save }));
@@ -909,7 +910,7 @@ describe('the person’s page keeps what the person did', () => {
     await screen.findByText(words.person.saved);
     expect(api.saveEmployee).toHaveBeenCalledTimes(1);
     expect(api.saveEmployee.mock.calls[0]?.[1].extra).toMatchObject({
-      licence: 'b2',
+      contract: 'probation',
       dependants: 'abc',
     });
 
@@ -1055,12 +1056,12 @@ describe('the list and its address', () => {
   });
 
   it('A criterion the page cannot show, a removed department or a field it does not list, narrows nothing', async () => {
-    appAt('/staff?department=gone&position=gone&f.plate=51C&f.licence=zzz');
+    appAt('/staff?department=gone&position=gone&f.plate=51C&f.contract=zzz');
     await screen.findByLabelText(words.staff.search);
     await screen.findAllByText('Nguyễn Thị Lan');
 
     expect(screen.getByLabelText<HTMLSelectElement>(words.staff.filterDepartment).value).toBe('');
-    expect(screen.getByLabelText<HTMLSelectElement>('Driving licence').value).toBe('');
+    expect(screen.getByLabelText<HTMLSelectElement>('Contract type').value).toBe('');
     expect(screen.queryByText(words.staff.noMatch)).toBeNull();
     // the next narrowing drops them from the address
     await user.type(screen.getByLabelText(words.staff.search), 'lan');
@@ -1073,13 +1074,13 @@ describe('the list and its address', () => {
         changeSetup(spied, original, (setup) => ({
           ...setup,
           customFields: setup.customFields!.map((field) =>
-            field.key === 'licence' ? { ...field, inList: false } : field,
+            field.key === 'contract' ? { ...field, inList: false } : field,
           ),
         })),
     });
     await screen.findAllByText('Nguyễn Thị Lan');
 
-    expect(screen.queryByLabelText('Driving licence')).toBeNull();
+    expect(screen.queryByLabelText('Contract type')).toBeNull();
   });
 
   it('The page’s own Back returns to the list as it was narrowed, and to the bare list when the person was opened by address', async () => {
@@ -1116,5 +1117,179 @@ describe('the list and its address', () => {
 
     await screen.findByLabelText(words.staff.search);
     expect(address()).toBe('/staff');
+  });
+});
+
+describe('a person’s short name and personal information', () => {
+  const heading = () =>
+    screen.queryByRole('heading', { level: 3, name: words.fields.personalCard });
+  const input = (label: string) => screen.getByLabelText<HTMLInputElement>(label);
+  const TUNG = '000100000005';
+
+  it('draws the personal card, the items the company keeps and the short name for the root, as the person holds them', async () => {
+    openApp(at('EMP-0005'));
+
+    expect(
+      await screen.findByRole('heading', { level: 3, name: words.fields.personalCard }),
+    ).toBeTruthy();
+    expect(input(words.person.shortName).value).toBe('Tùng');
+    expect(input(words.fields.idCard).value).toBe(TUNG);
+    expect(input(words.fields.licenceNumber).value).toBe('C0054321');
+    expect(screen.getByLabelText<HTMLSelectElement>(words.fields.licenceClass).value).toBe('C');
+    expect(input(words.fields.licenceExpires).value).toBe('2029-08-21');
+    expect(input(words.fields.birthDate).value).toBe('1985-01-30');
+    expect(input(words.fields.startDate).value).toBe('2023-08-21');
+    expect(input(words.fields.address).value).toBe('45 Lê Lợi, Quận 3, TP. Hồ Chí Minh');
+  });
+
+  it('draws the card for someone holding the right, and for someone without it neither the card nor any of it from the server', async () => {
+    const holder = openApp(at('EMP-0005'), { as: 'EMP-0001' });
+    expect(
+      await screen.findByRole('heading', { level: 3, name: words.fields.personalCard }),
+    ).toBeTruthy();
+    expect(input(words.fields.idCard).value).toBe(TUNG);
+    holder.unmount();
+
+    const { api } = openApp(at('EMP-0005'), {
+      as: 'EMP-0003',
+      override: (spied) =>
+        spied.me.mockResolvedValue({
+          user: {
+            name: 'Lê Minh Châu',
+            root: false,
+            permissions: { 'staff.canView': true, 'staff.canEdit': true },
+          },
+        }),
+    });
+    // the short name is the company's to show; the personal part is the right's
+    expect((await screen.findByLabelText<HTMLInputElement>(words.person.shortName)).value).toBe(
+      'Tùng',
+    );
+    expect(heading()).toBeNull();
+    expect(screen.queryByLabelText(words.fields.idCard)).toBeNull();
+    const sent = await api.getEmployee(person('EMP-0005').id);
+    expect(sent.employee).not.toHaveProperty('personal');
+    expect(JSON.stringify(sent)).not.toMatch(/000100000005|C0054321|1985-01-30|Lê Lợi/);
+    // saving sends no `personal` and keeps the short name
+    await enter(screen.getByLabelText(words.person.phone, { exact: true }), '0903 999 000');
+    await user.click(screen.getByRole('button', { name: words.person.save }));
+    await waitFor(() => expect(api.saveEmployee).toHaveBeenCalledTimes(1));
+    expect(api.saveEmployee.mock.calls[0]?.[1]).not.toHaveProperty('personal');
+    expect(api.saveEmployee.mock.calls[0]?.[1]).toMatchObject({ shortName: 'Tùng' });
+  });
+
+  it('refuses an ID card that is not 12 digits on its field, and sends nothing', async () => {
+    const { api } = openApp(at('EMP-0005'));
+    await screen.findByRole('heading', { level: 3, name: words.fields.personalCard });
+
+    await user.clear(input(words.fields.idCard));
+    await enter(input(words.fields.idCard), '12345678901');
+    await user.click(screen.getByRole('button', { name: words.person.save }));
+
+    expect(await screen.findByText(words.fields.invalidIdCard)).toBeTruthy();
+    expect(api.saveEmployee).not.toHaveBeenCalled();
+    // fixed, it goes
+    await user.clear(input(words.fields.idCard));
+    await enter(input(words.fields.idCard), '000123456789');
+    await user.click(screen.getByRole('button', { name: words.person.save }));
+    await screen.findByText(words.person.saved);
+    expect(api.saveEmployee.mock.calls[0]?.[1].personal?.idCard).toBe('000123456789');
+  });
+
+  it('refuses a licence number that does not fit on its field, and sends nothing', async () => {
+    const { api } = openApp(at('EMP-0005'));
+    await screen.findByRole('heading', { level: 3, name: words.fields.personalCard });
+
+    await user.clear(input(words.fields.licenceNumber));
+    await enter(input(words.fields.licenceNumber), 'a b');
+    await user.click(screen.getByRole('button', { name: words.person.save }));
+
+    expect(await screen.findByText(words.fields.invalidLicenceNumber)).toBeTruthy();
+    expect(api.saveEmployee).not.toHaveBeenCalled();
+  });
+
+  it('sends an emptied item empty, an item typed as typed, and the short name emptied as null', async () => {
+    const { api } = openApp(at('EMP-0005'));
+    await screen.findByRole('heading', { level: 3, name: words.fields.personalCard });
+
+    await user.clear(input(words.fields.address));
+    fireEvent.change(input(words.fields.birthDate), { target: { value: '' } });
+    await user.selectOptions(screen.getByLabelText(words.fields.licenceClass), 'B');
+    await user.clear(input(words.person.shortName));
+    await user.click(screen.getByRole('button', { name: words.person.save }));
+    await screen.findByText(words.person.saved);
+
+    const request = api.saveEmployee.mock.calls[0]?.[1];
+    expect(request?.shortName).toBeNull();
+    expect(request?.personal).toEqual({
+      idCard: TUNG,
+      licence: { number: 'C0054321', class: 'B', expires: '2029-08-21' },
+      startDate: '2023-08-21',
+    });
+    // the bag no longer holds the personal keys
+    expect(request?.extra).not.toHaveProperty('birthDate');
+    expect(request?.extra).not.toHaveProperty('address');
+  });
+
+  it('draws nothing of the card while the company keeps none of its items', async () => {
+    openApp(at('EMP-0005'), {
+      override: (spied, original) =>
+        changeSetup(spied, original, (setup) => ({
+          ...setup,
+          fields: {
+            personalPhone: false,
+            avatar: false,
+          },
+        })),
+    });
+
+    await screen.findByLabelText(starting(words.person.name));
+    expect(heading()).toBeNull();
+    expect(screen.queryByLabelText(words.person.shortName)).toBeNull();
+  });
+
+  it('adds a person with a short name and personal items from the root, and from someone with no right to them, neither the card nor any of it', async () => {
+    const root = openApp('/staff/new');
+    await user.type(await screen.findByLabelText(starting(words.addPerson.name)), 'Mai Linh');
+    await enter(screen.getByLabelText(words.addPerson.shortName), 'Linh');
+    await enter(screen.getByLabelText(words.fields.idCard), '000200000007');
+    await user.click(screen.getByRole('button', { name: words.addPerson.submit }));
+
+    await waitFor(() => expect(root.api.addEmployee).toHaveBeenCalledTimes(1));
+    expect(root.api.addEmployee).toHaveBeenCalledWith(
+      expect.objectContaining({ shortName: 'Linh', personal: { idCard: '000200000007' } }),
+    );
+    root.unmount();
+
+    const clerk = openApp('/staff/new', {
+      as: 'EMP-0001',
+      override: (spied) =>
+        spied.me.mockResolvedValue({
+          user: {
+            name: 'Hạnh',
+            root: false,
+            permissions: { 'staff.canView': true, 'staff.canCreate': true },
+          },
+        }),
+    });
+    await user.type(await screen.findByLabelText(starting(words.addPerson.name)), 'Mai Linh');
+    expect(screen.queryByLabelText(words.fields.idCard)).toBeNull();
+    expect(screen.getByLabelText(words.addPerson.shortName)).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: words.addPerson.submit }));
+    await waitFor(() => expect(clerk.api.addEmployee).toHaveBeenCalledTimes(1));
+    expect(clerk.api.addEmployee.mock.calls[0]?.[0]).not.toHaveProperty('personal');
+  });
+
+  it('shows each person in the list with the avatar’s letters and the short name beside the name', async () => {
+    openApp('/staff');
+    const lan = (await screen.findAllByText('Nguyễn Thị Lan')).at(-1)?.closest('tr') as HTMLElement;
+    expect(within(lan).getByText('L')).toBeTruthy();
+    expect(within(lan).getByText('Lan')).toBeTruthy();
+    const hung = screen.getAllByText('Trần Văn Hùng').at(-1)?.closest('tr') as HTMLElement;
+    expect(within(hung).getByText('HT')).toBeTruthy();
+    expect(within(hung).getByText('Hùng T.')).toBeTruthy();
+    // a person with no short name: the last word's letter, and no tag
+    const bao = screen.getAllByText('Phạm Quốc Bảo').at(-1)?.closest('tr') as HTMLElement;
+    expect(within(bao).getByText('B')).toBeTruthy();
   });
 });

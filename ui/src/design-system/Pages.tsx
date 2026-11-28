@@ -383,6 +383,7 @@ function NewRecord({ refused }: { refused: boolean }) {
           <SectionCard icon={<IconUser size={14} />} title={t('addPerson.basic')}>
             <FieldPair>
               <TextInput label={t('addPerson.name')} required defaultValue={words.person} />
+              <TextInput label={t('addPerson.shortName')} defaultValue={words.shortName} />
               <TextInput
                 label={t('addPerson.code')}
                 description={t('addPerson.codeHint')}

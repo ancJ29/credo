@@ -38,7 +38,7 @@ export type Column =
   | { key: string; field: CustomField };
 
 /** The columns of the short name and the personal items, in the order the sheet has them. */
-export const PERSONAL_COLUMNS = [
+const PERSONAL_COLUMNS = [
   'shortName',
   'idCard',
   'licenceNumber',

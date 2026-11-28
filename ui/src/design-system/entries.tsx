@@ -1112,7 +1112,7 @@ export const ENTRIES: Entry[] = [
     name: 'PersonAvatar',
     kind: 'Marks',
     description:
-      'A person’s picture: their photo, or their letters on a tone made from their name. It is drawn small in a list’s row and large on the person’s page, and its letters are a mark beside the name, so a reader of the screen skips them, while its photo is named by the person.',
+      'A person’s picture: their photo, or their letters on a tone made from their name. It is drawn small in a list’s row and large on the person’s page; its letters are a mark beside the name, so a reader of the screen skips them, and its photo is named by the person.',
     props: "name: string · letters: string · photo?: string | null · place: 'row' | 'page'",
     useWhen: [
       'A person is shown with a picture beside their name, in a list’s row or on their page, where the company keeps avatars.',
@@ -1166,7 +1166,7 @@ export const ENTRIES: Entry[] = [
     description:
       'A tick for a whole group over its items: ticked when every item is, a dash when some are, empty when none; pressed, it ticks all, or clears all when all were ticked. The items sit indented in a tinted box under it, each its own tick with its line, and under them a note when there is one.',
     props:
-      'label: string · line?: string · items: TickItem[] · note?: string · onChange: (key: string, ticked: boolean) => void',
+      'label: string · line?: string · note?: string · items: TickItem[] · onChange: (key: string, ticked: boolean) => void',
     useWhen: [
       'Several items belong under one name and each is ticked on or off: the personal items of a person’s record.',
     ],
@@ -1201,7 +1201,7 @@ export const ENTRIES: Entry[] = [
     description:
       'A person’s name in a list: the name as a link to their page, the short name in a tag beside it, and the avatar before it where the company keeps one.',
     props:
-      'name: string · to: string · linkState?: unknown · shortName?: string · avatar?: { letters: string; photo?: string | null }',
+      'name: string · to: string · linkState?: unknown · shortName?: string · avatar?: AvatarLook',
     useWhen: [
       'A list of people, in a table’s cell or a phone’s card, names each person and opens their page.',
     ],

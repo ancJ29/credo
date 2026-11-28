@@ -1,21 +1,21 @@
 import { screen } from '@testing-library/react';
-import { MemoryRouter, useLocation } from 'react-router-dom';
+import { useLocation } from 'react-router';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { draw } from '../../../tests/render';
 import { PersonName } from './PersonName';
 
 function Where() {
-  const { pathname, state } = useLocation();
-  return <p data-testid="where">{`${pathname} ${JSON.stringify(state)}`}</p>;
+  const here = useLocation();
+  return <p data-testid="where">{`${here.pathname} ${JSON.stringify(here.state)}`}</p>;
 }
 
 const name = (props: Partial<Parameters<typeof PersonName>[0]> = {}) =>
   draw(
-    <MemoryRouter>
+    <>
       <PersonName name="Nguyễn Thị Lan" to="/staff/1" {...props} />
       <Where />
-    </MemoryRouter>,
+    </>,
   );
 
 describe('PersonName', () => {

@@ -1,5 +1,6 @@
 import {
   type CustomField,
+  type LicenceClass,
   type PermissionLayer,
   type StaffFields,
   staffSwitchesOf,
@@ -15,8 +16,8 @@ export type DepartmentProfile = {
   permissions: PermissionLayer;
   /** Its part of the headcount, in proportion. */
   share: number;
-  /** The licences its people hold (values of the licence field), or none. */
-  licences: string[];
+  /** The licence classes its people hold (the built-in licence's), or none. */
+  licences: LicenceClass[];
   /** The kind of vehicle plate its people have, or none. */
   plate: 'car' | 'moto' | null;
 };
@@ -141,16 +142,6 @@ const positions: PositionProfile[] = [
 /** The company's own fields, the same in every scenario. */
 export const CUSTOM_FIELDS: CustomField[] = [
   {
-    key: 'licence',
-    label: { vi: 'Bằng lái xe', en: 'Driving licence' },
-    kind: 'choice',
-    options: [
-      { value: 'b2', label: { vi: 'Hạng B2', en: 'Class B2' } },
-      { value: 'c', label: { vi: 'Hạng C', en: 'Class C' } },
-    ],
-    inList: true,
-  },
-  {
     key: 'started',
     label: { vi: 'Ngày ký hợp đồng', en: 'Contract date' },
     kind: 'date',
@@ -177,6 +168,9 @@ export const STAFF_FIELDS: StaffFields = {
   personalPhone: true,
   avatar: false,
   qr: true,
+  shortName: true,
+  idCard: true,
+  licence: true,
   startDate: true,
   birthDate: true,
   address: true,
@@ -209,7 +203,7 @@ export const SCENARIOS: Record<ScenarioId, Scenario> = {
         { name: 'Văn phòng bán hàng', permissions: office, share: 10, licences: [], plate: null },
         { name: 'Kế toán', permissions: view, share: 3, licences: [], plate: null },
         { name: 'Bãi vật liệu', permissions: view, share: 17, licences: [], plate: null },
-        { name: 'Lái xe tải', permissions: driving, share: 15, licences: ['c'], plate: 'car' },
+        { name: 'Lái xe tải', permissions: driving, share: 15, licences: ['C'], plate: 'car' },
       ],
       positions,
       numbering: { prefix: 'VL-', digits: 3 },
@@ -324,7 +318,7 @@ export const SCENARIOS: Record<ScenarioId, Scenario> = {
       departments: [
         { name: 'Kinh doanh tuyến', permissions: view, share: 22, licences: [], plate: 'moto' },
         { name: 'Kho', permissions: view, share: 16, licences: [], plate: null },
-        { name: 'Giao hàng', permissions: driving, share: 14, licences: ['b2', 'c'], plate: 'car' },
+        { name: 'Giao hàng', permissions: driving, share: 14, licences: ['B2', 'C'], plate: 'car' },
         { name: 'Văn phòng', permissions: office, share: 8, licences: [], plate: null },
       ],
       positions,

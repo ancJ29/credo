@@ -225,6 +225,7 @@ async function addPerson(
     name: person.name,
     code: person.code,
     extra: person.extra,
+    ...(person.personal ? { personal: person.personal } : {}),
     departmentId,
     positionId,
   });

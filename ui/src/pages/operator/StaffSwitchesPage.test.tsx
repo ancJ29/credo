@@ -22,6 +22,9 @@ const NOW = (over: object, version: string | null = null) => ({
   switches: {
     avatar: false,
     personalPhone: false,
+    shortName: false,
+    idCard: false,
+    licence: false,
     birthDate: false,
     startDate: false,
     address: false,
@@ -80,6 +83,9 @@ describe('what credo switches on for a company’s people', () => {
       switches: {
         avatar: false,
         personalPhone: true,
+        shortName: true,
+        idCard: true,
+        licence: true,
         birthDate: true,
         startDate: true,
         address: false,
@@ -93,6 +99,37 @@ describe('what credo switches on for a company’s people', () => {
     await waitFor(() => expect(api.setStaffSwitches).toHaveBeenCalledTimes(2));
     expect(api.setStaffSwitches.mock.calls[1]?.[1].version).toMatch(/^[0-9a-f]{64}$/);
     expect(await screen.findByText(words.operator.switchesSaved)).toBeTruthy();
+  });
+
+  it('draws the short name first, then the photo and the second phone, the personal items in the mock’s order with the note of who sees them, and saves each tick', async () => {
+    const { api } = open({
+      override: (held) => held.getStaffSwitches.mockResolvedValue(NOW({})),
+    });
+    await box(words.setup.fieldShortName);
+    // the short name, the photo, the second phone, the group and its five items
+    const all = screen.getAllByRole('checkbox');
+    expect(all).toHaveLength(9);
+    expect(all[0]).toBe(await box(words.setup.fieldShortName));
+    expect(screen.getByText(words.setup.fieldPersonalNote)).toBeTruthy();
+    expect(screen.getByText(words.operator.switchesShortNameLine)).toBeTruthy();
+
+    for (const word of [
+      words.setup.fieldShortName,
+      words.setup.fieldIdCard,
+      words.setup.fieldLicence,
+    ]) {
+      expect((await box(word)).checked).toBe(false);
+      await userEvent.click(await box(word));
+    }
+    await userEvent.click(save());
+
+    expect(await screen.findByText(words.operator.switchesSaved)).toBeTruthy();
+    expect(api.setStaffSwitches.mock.calls[0]?.[1].switches).toMatchObject({
+      shortName: true,
+      idCard: true,
+      licence: true,
+      avatar: false,
+    });
   });
 
   it('Pressing the group ticks every personal item, or clears them all when all were ticked', async () => {

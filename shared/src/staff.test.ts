@@ -281,6 +281,9 @@ describe('staff', () => {
     const kept = {
       personalPhone: true,
       avatar: false,
+      shortName: false,
+      idCard: false,
+      licence: false,
       birthDate: false,
       startDate: false,
       address: false,
@@ -336,6 +339,9 @@ describe('staff', () => {
     expect(keptSetupParts(sent, bare).fields).toEqual({
       personalPhone: false,
       avatar: false,
+      shortName: false,
+      idCard: false,
+      licence: false,
       birthDate: false,
       startDate: false,
       address: false,
@@ -595,7 +601,7 @@ describe('a person’s short name and personal information', () => {
     const add = { name: 'Lan', extra: {}, shortName: 'Lan', personal: full.personal };
     expect(addEmployeeRequestSchema.safeParse(add).success).toBe(true);
     expect(addEmployeeRequestSchema.safeParse({ ...add, shortName: null }).success).toBe(false);
-    const save = { version: 'v1', name: 'Lan', extra: {}, shortName: null, personal: {} };
+    const save = { version: 'a'.repeat(64), name: 'Lan', extra: {}, shortName: null, personal: {} };
     expect(saveEmployeeRequestSchema.safeParse(save).success).toBe(true);
     expect(saveEmployeeRequestSchema.safeParse({ ...save, shortName: 'Lan' }).success).toBe(true);
     expect(
