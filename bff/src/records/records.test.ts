@@ -22,6 +22,10 @@ function fake() {
       sent.push(`list ${prefix}`);
       return Promise.resolve({ records: [{ key: `${prefix}x`, data: 1, tag: 't2' }], more: false });
     },
+    listTag: (prefix) => {
+      sent.push(`tag ${prefix}`);
+      return Promise.resolve('t3');
+    },
     putRecord: (key, _data, ifTag) => {
       sent.push(`put ${key} ${String(ifTag)}`);
       return Promise.resolve(ifTag === 'old' ? 'moved' : 'saved');
@@ -52,6 +56,15 @@ describe('a company client', () => {
     await client.listRecords(OWN.customerPrefix);
     await client.listRecords(OWN.all);
     expect(sent).toEqual([`list ${OWN.customerPrefix}`, `list ${OWN.all}`]);
+  });
+
+  it('refuses a list tag outside the company and reads one under its own', async () => {
+    const { sent, client } = fake();
+    expect(() => client.listTag(THEIRS.employeePrefix)).toThrow('GET a list tag outside');
+    expect(() => client.listTag(LONGER.all)).toThrow('GET a list tag outside');
+    expect(sent).toEqual([]);
+    expect(await client.listTag(OWN.employeePrefix)).toBe('t3');
+    expect(sent).toEqual([`tag ${OWN.employeePrefix}`]);
   });
 
   it("refuses the prefix without its last dot and an id that begins with the company's", () => {

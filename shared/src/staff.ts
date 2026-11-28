@@ -151,7 +151,6 @@ export type StaffSetup = z.infer<typeof staffSetupSchema>;
 export const staffCopySchema = copyReplyOf(
   z.strictObject({ setup: staffSetupSchema, people: z.array(employeeDocSchema) }),
 );
-export type StaffCopy = z.infer<typeof staffCopySchema>;
 
 /** What the setup says about a person's fields and codes, whole: off (the email, QR and passkey sign-ins on), none and
  * `EMP-0001` style where it says nothing; a saved `email: false`, `qr: false` or `passkey: false` is kept. The one place those

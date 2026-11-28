@@ -1,11 +1,11 @@
 import { CStorageError, type CStorageClient, recordKeys, type StoredClient } from '@credo/shared';
 import type { z } from 'zod';
 
-/** The four record calls of a storage client: what the record helpers and the sessions need, and
+/** The record calls of a storage client: what the record helpers and the sessions need, and
  * what both the whole client and a company's client offer. */
 export type RecordStore = Pick<
   CStorageClient,
-  'getRecord' | 'listRecords' | 'putRecord' | 'removeRecord'
+  'getRecord' | 'listRecords' | 'listTag' | 'putRecord' | 'removeRecord'
 >;
 
 /** The one answer to which store a line's company stands on (`buildApp` makes it): the store, or
@@ -39,6 +39,10 @@ export function tenantStorage(store: RecordStore, tenantId: string): TenantStora
     listRecords(prefix, after) {
       within(prefix, 'GET a list');
       return store.listRecords(prefix, after);
+    },
+    listTag(prefix) {
+      within(prefix, 'GET a list tag');
+      return store.listTag(prefix);
     },
     putRecord(key, data, ifTag) {
       within(key, 'POST a record');

@@ -16,6 +16,7 @@ describe('the one list read', () => {
           more: asked.length < pages.length,
         });
       },
+      listTag: () => Promise.resolve(''),
       putRecord: () => Promise.resolve('saved'),
       removeRecord: () => Promise.resolve('removed'),
     };
