@@ -1139,8 +1139,11 @@ export function createFakeApi({
         if (after !== undefined && from === 0) throw new ApiError(400);
         const page = mine.slice(from, from + HISTORY_PAGE);
         return {
-          // The fake enters only what a person's page names, so every entry is a line.
-          lines: page.map((entry) => personLineOf(entry, { setup, root: isRoot() })!),
+          // An act on an item the company has since switched off is no line, as the BFF drops it.
+          lines: page.flatMap((entry) => {
+            const line = personLineOf(entry, { setup, root: isRoot() });
+            return line === null ? [] : [line];
+          }),
           next: from + HISTORY_PAGE < mine.length ? page.at(-1)!.id : null,
         };
       }),

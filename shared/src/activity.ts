@@ -372,6 +372,27 @@ function changedNames(
   return names;
 }
 
+/** Whether the person's page shows what an act is about to this viewer: the photo, email, QR and
+ * passkey acts only while the company keeps that item, and the QR and passkey acts to the root alone,
+ * as the page shows those panels. */
+function shown(action: PersonAction, { setup, root }: { setup: StaffSetup; root: boolean }) {
+  const { fields } = staffConfig(setup);
+  switch (action) {
+    case 'employee.photo':
+      return fields.photo;
+    case 'employee.email':
+      return fields.email;
+    case 'employee.qr':
+      return fields.qr && root;
+    case 'employee.passkey':
+    case 'employee.passkeyRemove':
+    case 'employee.passkeysRemove':
+      return fields.passkey && root;
+    default:
+      return true;
+  }
+}
+
 /** What one entry of the log says to a person's page, or null for none: an act that is not one done
  * to a person, a refused attempt, a memo in no known shape. The one home of what a line may name, for
  * the BFF and the fake alike. */
@@ -382,6 +403,7 @@ export function personLineOf(
   const action = personActionSchema.safeParse(entry.action);
   const memo = printedMemoSchema.safeParse(entry.memo);
   if (!action.success || !memo.success || memo.data.outcome === 'refused') return null;
+  if (!shown(action.data, viewer)) return null;
   const line = { id: entry.id, action: action.data, by: memo.data.by, at: entry.createdAt };
   if (action.data !== 'employee.save') return line;
   const changed = changedNames(memo.data.before, memo.data.after, viewer);

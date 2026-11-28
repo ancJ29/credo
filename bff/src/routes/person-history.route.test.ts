@@ -163,6 +163,37 @@ describe('A person’s history is what was done to them, newest first, each act 
     expect((await lines(viewer.call, person.id)).lines[0]?.changed).toBeUndefined();
   });
 
+  it('names no act on an item the company switched off, and the QR and passkey acts to the root alone', async () => {
+    const { t, person } = await setup();
+    const viewer = await t.staff('VIEWER', { own: { 'staff.canView': true } });
+    await clientOf(audit).log(
+      ['employee.photo', 'employee.email', 'employee.qr', 'employee.passkey'].map((action, n) => ({
+        clientId: t.id,
+        actorId: 'root',
+        action: action as 'employee.qr',
+        targetId: person.id,
+        memo: { by: 'root', before: null, after: null, outcome: 'saved' },
+        timestamp: new Date(NOW + n + 1).toISOString(),
+      })),
+    );
+    const actions = async (call: Call) =>
+      (await lines(call, person.id)).lines.map((line) => line.action);
+
+    // the photo is off until the company turns it on; the email, QR and passkey are on
+    expect(await actions(t.rootCall)).toEqual([
+      'employee.passkey',
+      'employee.qr',
+      'employee.email',
+      'employee.create',
+    ]);
+    expect(await actions(viewer.call)).toEqual(['employee.email', 'employee.create']);
+
+    await t.setup({
+      fields: { personalPhone: false, photo: true, email: false, qr: false, passkey: false },
+    });
+    expect(await actions(t.rootCall)).toEqual(['employee.photo', 'employee.create']);
+  });
+
   it('has the person’s own password change, from now on, by their own name', async () => {
     const { t } = await setup();
     const own = await t.staff('OWN', { own: { 'staff.canView': true } });
@@ -199,7 +230,7 @@ describe('A person’s history comes in pages of twenty, each asked for by the c
       Array.from({ length: 24 }, (_, index) => ({
         clientId: t.id,
         actorId: 'root',
-        action: 'employee.photo' as const,
+        action: 'employee.code' as const,
         targetId: person.id,
         memo: { by: `Lan ${index}`, before: null, after: null, outcome: 'saved' },
         timestamp: new Date(NOW + index).toISOString(),

@@ -337,7 +337,7 @@ describe('a line of a person’s history', () => {
   });
   const saved = (before: unknown, after: unknown, by = 'Lan') =>
     entry('employee.save', { by, before, after, outcome: 'saved' });
-  const viewer = { setup: setup(), root: true };
+  const viewer = { setup: setup({ fields: { personalPhone: false, photo: true } }), root: true };
 
   it('names the acts done to a person and no other', () => {
     expect(PERSON_ACTIONS).toHaveLength(13);
@@ -348,6 +348,39 @@ describe('a line of a person’s history', () => {
     }
     expect(personLineOf(entry('customer.save', { by: 'Lan' }), viewer)).toBeNull();
     expect(personLineOf(entry('staff.setup', { by: 'Lan' }), viewer)).toBeNull();
+  });
+
+  it('names no act on an item the company switched off, and the QR and passkey acts to the root alone', () => {
+    const act = (name: string, who: { setup: StaffSetup; root: boolean }) =>
+      personLineOf(entry(name, { by: 'Lan', before: null, after: null }), who);
+    const kept = ['employee.photo', 'employee.email', 'employee.qr', 'employee.passkey'] as const;
+    const off = { personalPhone: false, photo: false, email: false, qr: false, passkey: false };
+    const on = { personalPhone: false, photo: true, email: true, qr: true, passkey: true };
+    for (const [name, item] of [
+      ['employee.photo', 'photo'],
+      ['employee.email', 'email'],
+      ['employee.qr', 'qr'],
+      ['employee.passkey', 'passkey'],
+      ['employee.passkeyRemove', 'passkey'],
+      ['employee.passkeysRemove', 'passkey'],
+    ] as const) {
+      expect(
+        act(name, { setup: setup({ fields: { ...on, [item]: false } }), root: true }),
+      ).toBeNull();
+      expect(act(name, { setup: setup({ fields: on }), root: true })?.action).toBe(name);
+    }
+    // the acts that name no item show whatever is switched off
+    for (const name of ['employee.create', 'employee.code', 'employee.password']) {
+      expect(act(name, { setup: setup({ fields: off }), root: false })?.action).toBe(name);
+    }
+    // a manager who is not the root reads the photo and email lines, not the QR and passkey ones
+    for (const name of kept) {
+      const seen = act(name, { setup: setup({ fields: on }), root: false });
+      expect(seen === null).toBe(name === 'employee.qr' || name === 'employee.passkey');
+    }
+    for (const name of ['employee.passkeyRemove', 'employee.passkeysRemove']) {
+      expect(act(name, { setup: setup({ fields: on }), root: false })).toBeNull();
+    }
   });
 
   it('drops a refused attempt, and a memo in no known shape', () => {

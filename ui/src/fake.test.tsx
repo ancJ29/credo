@@ -1066,6 +1066,19 @@ describe('the fake Api', () => {
     expect(await actions(added.reply.employee.employee.id)).toEqual(['employee.create']);
     expect(await actions(one.employee.id)).toEqual(['employee.import']);
 
+    // the company switches the QR sign-in off: the act it made no longer shows
+    const config = await api.getStaffSetup();
+    const switched = await api.saveStaffSetup(
+      {
+        ...config.setup,
+        fields: { ...config.setup.fields!, qr: false },
+      },
+      config.version,
+    );
+    if (switched.kind !== 'saved') throw new Error('a save at the version read is saved');
+    expect(await actions(hungId)).not.toContain('employee.qr');
+    expect(await actions(hungId)).toContain('employee.photo');
+
     // one's own acts are entered under oneself; the root has no person to enter them under
     held.client = `fake.session.${baoId}`;
     await api.changePassword('old', 'Valid-pass-1!');
