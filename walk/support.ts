@@ -161,13 +161,17 @@ export async function historyWhen(page: Page): Promise<Locator[]> {
       const rect = rects[0];
       if (rect.width > width)
         throw new Error(`a time stamp outruns the mask: ${stamp.textContent}`);
-      const left = rect.left + view.scrollX;
-      if (left + width > doc.documentElement.scrollWidth) {
+      // A margin on every side, from whole pixels, so no anti-aliased glyph edge shows beside the block.
+      const left = Math.floor(rect.left + view.scrollX) - 2;
+      const top = Math.floor(rect.top + view.scrollY) - 1;
+      const right = left + 2 + 1 + width + 2;
+      const bottom = Math.ceil(rect.bottom + view.scrollY) + 1;
+      if (right > doc.documentElement.scrollWidth) {
         throw new Error(`a time stamp's mask leaves the page: ${stamp.textContent}`);
       }
       const block = doc.createElement('div');
       block.setAttribute(attribute, '');
-      block.style.cssText = `position:absolute;pointer-events:none;left:${left}px;top:${rect.top + view.scrollY}px;width:${width}px;height:${rect.height}px;`;
+      block.style.cssText = `position:absolute;pointer-events:none;left:${left}px;top:${top}px;width:${right - left}px;height:${bottom - top}px;`;
       doc.body.append(block);
     }
   }, WHENS);
