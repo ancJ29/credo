@@ -217,7 +217,7 @@ longer `findBy` would hide that; its default stands. The change: those two tests
 `user.paste`), one draw per field; their rules are unchanged, and each mutation of the rule they hold (no refusal of invalid
 fields, an option's English name saved as its Vietnamese one, an option's value lost, a removed field kept) is red from its
 assertion. Alone, at a load of 3 to 5: the first test 1667 ms to 937 ms, the second 838 ms to 552 ms. Left open: the 1.0 to 1.4 s stories
-named `SLOW` (a 20 s timeout, in this file and in `StaffSetupPage.test.tsx`) hold the same typing and the same hidden cause; a
+named `SLOW` (a 20 s timeout, in this file and in `StaffSettings.test.tsx`) hold the same typing and the same hidden cause; a
 longer timeout is what qa.md rule 6 rejects, so they should be made cheap the same way and `SLOW` removed. The `SignIns.test.tsx`
 and `cli.test.ts` reds above were not looked at here, so the item stays open.
 
@@ -2203,7 +2203,7 @@ The guideline's rule "a screen picks parts, never a style" (`ui/src/design-syste
 
 - **The list page:** `ListPage.tsx#L25-L51`, `OrdersPage.tsx#L57`, `StaffListPage.tsx#L276`, `ClientsPage.tsx#L167`, `OperatorsPage.tsx#L37`, `PasskeysPage.tsx#L91`.
 - **The phone page:** `MyDeliveriesPage.tsx#L28-L62`, `MyDeliveryPage.tsx#L94-L161`.
-- **The form page:** `AddPersonPage.tsx#L249`, `AddRecordPage.tsx#L115`, `NewOrderPage` (`OrderPage.tsx#L431`), `OwnPasswordPage.tsx#L84`, `AddOperatorPage.tsx#L121`, `NewClient.tsx#L89`, `StaffSetupPage.tsx#L165`.
+- **The form page:** `AddPersonPage.tsx#L249`, `AddRecordPage.tsx#L115`, `NewOrderPage` (`OrderPage.tsx#L431`), `OwnPasswordPage.tsx#L84`, `AddOperatorPage.tsx#L121`, `NewClient.tsx#L89`, `StaffSettings.tsx#L230`.
 - **The day sheet:** `DeliveriesPage.tsx#L37-L134`, `DriverDayPage.tsx#L116-L258`.
 - **The import page:** `ImportPage.tsx#L234-L340`, `ListImportPage.tsx`.
 - **The menu page:** `MorePage.tsx#L20-L44`.
@@ -2230,7 +2230,7 @@ The guideline's rule "a page has one main action" (`ui/src/design-system/guideli
 
 ## 658. A message's children can be a node, which lets a screen put a style back into the message — the machine; `[DEFERRED]` (the pre-main review of the screens-on-parts piece's landing 2, 2026-11-22, Low)
 
-`FormMessage`'s `children` is words, and the contract says a screen passes content and meaning only, yet seven sites pass a node: the words and an act (a button) inside their own `Stack gap="xs"`, six with `align="flex-start"` (`ui/src/pages/client/DeliveryPage.tsx#L74`, `PersonPage.tsx#L97` and `#L424`, `RecordPage.tsx#L161`, `StaffSetupPage.tsx#L145`, `ui/src/parts/OrderParts.tsx#L254`, `Settings.tsx#L104`). The act's gap, place and size are each screen's: five buttons are `size="xs"` and two are not, and one field keeps its own `styles`. *Fix:* an `act` take on the part (the content, a node) that the part lays out, with `children` back to words. *Trigger:* landing 3 of the screens-on-parts plan, which moves those buttons.
+`FormMessage`'s `children` is words, and the contract says a screen passes content and meaning only, yet seven sites pass a node: the words and an act (a button) inside their own `Stack gap="xs"`, six with `align="flex-start"` (`ui/src/pages/client/DeliveryPage.tsx#L74`, `PersonPage.tsx#L97` and `#L424`, `RecordPage.tsx#L161`, `StaffSettings.tsx#L246`, `ui/src/parts/OrderParts.tsx#L254`, `Settings.tsx#L104`). The act's gap, place and size are each screen's: five buttons are `size="xs"` and two are not, and one field keeps its own `styles`. *Fix:* an `act` take on the part (the content, a node) that the part lays out, with `children` back to words. *Trigger:* landing 3 of the screens-on-parts plan, which moves those buttons.
 
 *Update (222 step 10, 2026-11-22):* six of the seven sites now use `act` (the settings page, the conflict reloads of the person, record and staff set-up pages, the outcome's theirs button), so `children` is not narrowed yet: `ui/src/pages/client/DeliveryPage.tsx`'s cancelled line (its open-order button was left in its own `Stack` at step 8 and moved onto `act` at step 10's fix) is done, and one site still passes a node, `ui/src/pages/client/PersonPage.tsx#L97` (the shown password, words and a read-only field, which `act` cannot take as it is no act), and `act` itself takes any node. *Trigger:* the first change to either page, or landing 4.
 

@@ -186,7 +186,7 @@ async function openGroup(
   page: Page,
   words: (typeof DICTIONARIES)[Language],
   width: number,
-  id: 'branding' | 'staff',
+  id: 'branding' | 'staff' | 'orders',
 ) {
   await openSettings(page, words, width);
   await page.locator(`a[href="/settings/${id}"]`).click();
@@ -263,10 +263,23 @@ async function walk(page: Page, language: Language, width: number) {
   await page.getByRole('button', { name: words.settings.undo }).click();
   await expect(page.getByTestId('save-bar')).toHaveCount(0);
 
-  // 25. A group still to come, then back to Branding for the screens after.
-  await openGroup(page, words, width, 'staff');
+  // 25. A group still to come: Orders.
+  await openGroup(page, words, width, 'orders');
   await expect(page.getByText(words.settings.comingTitle)).toBeVisible();
   await at('25-settings-coming');
+
+  // 26. Settings › Staff: Kho opened, its removal refused while people work in it; then back to
+  // Branding for the screens after.
+  await openGroup(page, words, width, 'staff');
+  await expect(
+    page.getByRole('heading', { level: 2, name: words.settings.group.staff.name }),
+  ).toBeVisible();
+  await page.getByRole('button', { name: words.setup.edit.replace('{{name}}', 'Kho') }).click();
+  await page.getByRole('button', { name: `${words.setup.remove} Kho` }).click();
+  await expect(
+    page.getByText(new RegExp(words.setup.stillPeople.replace('{{count}}', '\\d+'))),
+  ).toBeVisible();
+  await at('26-settings-staff');
   await openGroup(page, words, width, 'branding');
 
   // 7. A save that failed, what was typed kept.

@@ -649,13 +649,31 @@ export const WALKS: Walk[] = [
         id: '25-settings-coming',
         number: 25,
         path: 'main',
-        scene: { path: '/settings/staff' },
+        scene: { path: '/settings/orders' },
         sentence: {
           en: 'A group still to come: its page says it has no settings yet, with a way back',
           vi: 'Một nhóm sắp có: trang nói chưa có cài đặt, có đường quay lại',
         },
         question:
           'Does the page say plainly that this group has no settings yet, and how to go back?',
+      },
+      {
+        id: '26-settings-staff',
+        number: 26,
+        path: 'main',
+        scene: {
+          path: '/settings/staff',
+          steps: [
+            { press: 'setup.edit', with: { name: 'Kho' } },
+            { press: 'setup.remove', after: ' Kho' },
+          ],
+        },
+        sentence: {
+          en: 'Settings › Staff: credo’s choices in one line, each department with its people, and a department that still has people refused its removal',
+          vi: 'Cài đặt › Nhân viên: lựa chọn của credo trong một dòng, mỗi phòng ban kèm số người, phòng ban còn người thì không được xoá',
+        },
+        question:
+          'Does it read right that departments, positions and own fields are the company’s to set here, with credo’s choice in one line?',
       },
     ],
   },
@@ -859,6 +877,41 @@ export const WALKS: Walk[] = [
         },
         question: 'Does it say the company is approved and open, and is it in the list?',
       },
+      {
+        id: 'op-14-staff-switches',
+        number: 14,
+        path: 'main',
+        scene: {
+          path: '/operator/clients/minh-phat/staff',
+          operator: true,
+          steps: [{ see: 'operator.switchesTitle', with: { name: 'Minh Phát' } }],
+        },
+        sentence: {
+          en: 'A company’s staff details: the photo, the second phone and the personal items, each a tick the operator sets',
+          vi: 'Thông tin nhân viên của một công ty: ảnh đại diện, số điện thoại phụ và các mục cá nhân, mỗi mục một ô tích do người vận hành chọn',
+        },
+        question: 'Would you know what each tick turns on for the company’s people?',
+      },
+      {
+        id: 'op-15-staff-switches-saved',
+        number: 15,
+        path: 'main',
+        scene: {
+          path: '/operator/clients/minh-phat/staff',
+          operator: true,
+          steps: [
+            { press: 'setup.fieldPhoto' },
+            { press: 'setup.fieldAddress' },
+            { press: 'operator.switchesSave' },
+            { see: 'operator.switchesSaved' },
+          ],
+        },
+        sentence: {
+          en: 'The photo and the address unticked and saved: the page says the company now follows the ticks',
+          vi: 'Bỏ tích ảnh đại diện và địa chỉ rồi lưu: trang nói công ty giờ theo các mục đã chọn',
+        },
+        question: 'Does it say plainly that the change is saved and the company follows it?',
+      },
     ],
   },
 
@@ -1034,7 +1087,7 @@ export const WALKS: Walk[] = [
         id: 'setup-1-departments-positions',
         number: 1,
         path: 'main',
-        scene: { path: '/staff-setup' },
+        scene: { path: '/settings/staff' },
         sentence: {
           en: 'Departments and positions, each with what its staff may do',
           vi: 'Phòng ban và chức vụ, mỗi nơi kèm những việc nhân viên được làm',
@@ -1045,7 +1098,7 @@ export const WALKS: Walk[] = [
         id: 'setup-2-fields',
         number: 2,
         path: 'main',
-        scene: { path: '/staff-setup', steps: [{ press: 'setup.ownAdd' }] },
+        scene: { path: '/settings/staff', steps: [{ press: 'setup.ownAdd' }] },
         sentence: {
           en: 'The person’s fields: the switches, the company’s own fields, the code numbering',
           vi: 'Các mục của một người: công tắc, mục riêng của công ty, cách đánh mã',
@@ -1573,7 +1626,7 @@ export const WALKS: Walk[] = [
         id: 'office-3-forbidden',
         number: 3,
         path: 'wrong',
-        scene: { path: '/staff-setup', as: 'EMP-0001' },
+        scene: { path: '/settings/staff', as: 'EMP-0001' },
         sentence: {
           en: 'A page this person may not open',
           vi: 'Một trang người này không được mở',

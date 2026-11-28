@@ -182,7 +182,8 @@ const moneyIn = (w: (typeof DICTIONARIES)['en'], amount: number) =>
 
 /** A line only a scene whose steps ran can hold, for each piece-2 screen, in a language's words. */
 const PROOF: Record<string, (w: (typeof DICTIONARIES)['en']) => string> = {
-  'admin-staff-setup:setup-1-departments-positions': (w) => `heading: ${w.setup.title}`,
+  'admin-staff-setup:setup-1-departments-positions': (w) =>
+    `heading: ${w.settings.group.staff.name}`,
   // the field just added has no key yet; the saved ones show theirs
   'admin-staff-setup:setup-2-fields': (w) => `textbox "${w.setup.ownKey}"`,
   'admin-staff:staff-1-list': (w) => `heading: ${w.staff.title}`,

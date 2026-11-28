@@ -69,7 +69,6 @@ export const customFieldsWriteSchema = customFieldsSchema.refine(
  * phone, and the personal items. The one list the record, the setup's `fields` and the operator's page
  * all read. */
 export const SWITCHES = ['avatar', 'personalPhone', 'birthDate', 'startDate', 'address'] as const;
-export type Switch = (typeof SWITCHES)[number];
 
 /** The operator's switches for one company, its own record: a boolean a key, an absent key read as
  * off, so a record saved before a key existed still reads. */

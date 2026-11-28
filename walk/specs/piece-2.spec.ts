@@ -238,17 +238,16 @@ async function walk(page: Page, language: Language, width: number) {
   };
 
   // Group A of the staff setup, and the staff list.
-  await open(page, language, { path: '/staff-setup' });
-  await expect(title(words.setup.title)).toBeVisible();
+  await open(page, language, { path: '/settings/staff' });
+  await expect(title(words.settings.group.staff.name)).toBeVisible();
   await at('setup-1-departments-positions');
 
   // B2. The person's fields, the company's own fields and the numbering: one more field added.
-  await open(page, language, { path: '/staff-setup' });
-  await expect(title(words.setup.title)).toBeVisible();
+  await open(page, language, { path: '/settings/staff' });
+  await expect(title(words.settings.group.staff.name)).toBeVisible();
   await press(words.setup.ownAdd);
-  await expect(page.getByLabel(exactly(words.setup.ownKey))).toHaveCount(
-    DEMO_CUSTOM_FIELDS.length + 1,
-  );
+  // the new field's row is the one open: its key is the one such box on the page
+  await expect(page.getByLabel(exactly(words.setup.ownKey))).toHaveCount(1);
   await unfocus();
   await at('setup-2-fields');
 
@@ -598,7 +597,7 @@ async function walk(page: Page, language: Language, width: number) {
   await expect(page.getByText(words.person.signInNotYet)).toBeVisible();
   await at('office-2-add');
 
-  await open(page, language, { path: '/staff-setup', as: 'EMP-0001' });
+  await open(page, language, { path: '/settings/staff', as: 'EMP-0001' });
   await expect(title(words.forbidden.title)).toBeVisible();
   await at('office-3-forbidden');
 
