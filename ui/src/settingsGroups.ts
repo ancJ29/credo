@@ -9,8 +9,12 @@ import {
   IconUsers,
 } from '@tabler/icons-react';
 import type { TFunction } from 'i18next';
+import type { ComponentType } from 'react';
 import { paletteOfColour } from './design-system/palettes';
+import type { GroupPageProps } from './groupPage';
 import { LANGUAGE_NAMES } from './i18n';
+import { BrandingPage } from './parts/BrandingPage';
+import { LanguagesPage } from './parts/LanguagesPage';
 
 /** The fields of the stored settings a group saves, each with the word that names it in the save bar. */
 export const FIELD_WORDS = {
@@ -35,9 +39,11 @@ type Common = {
   icon: typeof IconBox;
 };
 
-/** A group that holds real settings: the fields it saves, its card's line, and what makes its values savable. */
+/** A group that holds real settings: the fields it saves, its page, its card's line, and what makes its values savable. */
 type ReadyGroup = Common & {
   status: 'ready';
+  /** The group's page: what the form draws under its title. */
+  page: ComponentType<GroupPageProps>;
   fields: readonly Field[];
   /** The card's live line: what is set now. */
   summary: (config: TenantConfig, t: TFunction) => string;
@@ -59,6 +65,7 @@ export const GROUPS = [
     section: 'company',
     icon: IconBuilding,
     status: 'ready',
+    page: BrandingPage,
     fields: [
       'name',
       'formattedName',
@@ -88,6 +95,7 @@ export const GROUPS = [
     section: 'company',
     icon: IconLanguage,
     status: 'ready',
+    page: LanguagesPage,
     fields: ['languages', 'defaultLanguage'],
     summary: (config, t) =>
       t('settings.summaryLanguages', {

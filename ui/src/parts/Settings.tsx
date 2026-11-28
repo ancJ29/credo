@@ -1,20 +1,15 @@
 import {
   type IconKind,
-  isHexColour,
   isIconKind,
-  type Language,
-  LANGUAGES,
   logoIsValid,
   MAX_LOGO_BYTES,
   type PictureKind,
   type Pictures,
   type TenantConfig,
 } from '@credo/shared';
-import { Checkbox, ColorInput, NativeSelect, Stack, Switch, Text } from '@mantine/core';
-import { useMediaQuery } from '@mantine/hooks';
-import { type SubmitEvent, useId, useState } from 'react';
+import { Stack, Text } from '@mantine/core';
+import { type SubmitEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { LANGUAGE_NAMES } from '../i18n';
 import { Loaded } from '../frame/Loaded';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { BackLink } from '../components/atoms/BackLink';
@@ -22,7 +17,7 @@ import { FormMessage } from '../components/molecules/FormMessage';
 import { PageHeader } from '../components/organisms/PageHeader';
 import { PageState } from '../components/organisms/PageState';
 import { TONES, WEIGHTS } from '../design-system/tokens';
-import { makeIcon as makeIconReal, type MadeIcon, smallIcon } from '../icons';
+import { makeIcon as makeIconReal, type MadeIcon } from '../icons';
 import {
   changedFields,
   FIELD_WORDS,
@@ -34,20 +29,12 @@ import {
   settingsAddress,
   withGroup,
 } from '../settingsGroups';
-import { BrandingPreview } from './BrandingPreview';
-import { ChangedField } from './ChangedField';
-import { ColourButtons } from './ColourButtons';
-import { IdentityFields } from './IdentityFields';
-import { markLetter } from './markLetter';
-import { PictureField } from './PictureField';
 import { SettingsLanding } from './SettingsLanding';
 import { SettingsSaveBar } from './SettingsSaveBar';
-import { SettingsSection } from './SettingsSection';
-import classes from './settings.module.css';
 
 type Props = {
   status: 'loading' | 'failed' | 'ready';
-  /** The stored settings, or what was typed when the last save failed. */
+  /** The stored settings. */
   config: TenantConfig;
   /** How the last save ended; a save over a newer one is a conflict. */
   outcome: 'saved' | 'failed' | 'refused' | 'conflict' | null;
@@ -108,9 +95,6 @@ function SettingsForm({
   makeIcon = makeIconReal,
 }: Props) {
   const { t } = useTranslation();
-  /** On a phone the pictures are a list and the preview waits behind a row. */
-  const phone = useMediaQuery('(max-width: 47.99em)');
-  const codeId = useId();
   const [draft, setDraft] = useState(typed ?? config);
   const change = (next: Partial<TenantConfig>) => setDraft((was) => ({ ...was, ...next }));
   /** The outcome last drawn: a save that ended saved takes the group's saved values into the draft, so what the back end trimmed is no longer "unsaved". */
@@ -156,10 +140,6 @@ function SettingsForm({
     onPicture(kind, null);
   };
 
-  /** An icon's address where one is stored: the drawn one, which has no version, is no picture to remove. */
-  const storedIcon = (kind: IconKind) =>
-    pictures[kind]?.version ? pictures[kind].address : undefined;
-
   /** What sits under a picture's field: its refusal at the chooser, else how its save ended. */
   const messageOf = (kind: PictureKind) => {
     const why = refused[kind];
@@ -170,14 +150,6 @@ function SettingsForm({
     const said = PICTURE_OUTCOMES[pictureOutcome.outcome];
     return { kind: said.kind, text: t(said.word) };
   };
-
-  /** Whether no picture of the four is stored: the note under the tiles says what the app uses then. */
-  const noPicture = [
-    pictures.logo?.address,
-    pictures['logo-on-colour']?.address,
-    storedIcon('tab-icon'),
-    storedIcon('app-icon'),
-  ].every((address) => !address);
 
   const found = GROUPS.find((candidate) => candidate.id === group);
   const dirtyIds = GROUPS.filter((candidate) => isDirty(candidate, config, draft)).map(
@@ -215,7 +187,16 @@ function SettingsForm({
               {t('settings.conflict')}
             </FormMessage>
           )}
-          {saved.id === 'branding' ? brandingPage(changed) : languagesPage}
+          <saved.page
+            draft={draft}
+            config={config}
+            changed={changed}
+            change={change}
+            pictures={pictures}
+            messageOf={messageOf}
+            onChoose={choosePicture}
+            onRemove={remove}
+          />
           {changed.length > 0 && (
             <SettingsSaveBar
               group={t(`settings.group.${saved.id}.name`)}
@@ -229,209 +210,6 @@ function SettingsForm({
       </form>
     );
   };
-
-  /** Branding's page: its three sections and the preview, each field that changed marked. */
-  const brandingPage = (changed: readonly string[]) => {
-    const was = (...fields: string[]) => fields.some((field) => changed.includes(field));
-    const brand = isHexColour(draft.colour) ? draft.colour : config.colour;
-    const letter = markLetter(draft.name);
-    const tile = (
-      kind: PictureKind,
-      words: { label: string; hint: string; none: string; choose: string; remove: string },
-      address: string | undefined,
-    ) => (
-      <PictureField
-        label={words.label}
-        hint={words.hint}
-        picture={address}
-        none={words.none}
-        letter={letter}
-        colour={brand}
-        choose={words.choose}
-        chooseText={t(phone ? 'settings.pictureChooseShort' : 'settings.pictureChoose')}
-        remove={words.remove}
-        message={messageOf(kind)}
-        onChoose={choosePicture(kind)}
-        onRemove={() => remove(kind)}
-      />
-    );
-    return (
-      <div className={classes.group}>
-        <div className={classes.cards}>
-          <Stack gap="lg" className={classes.sections}>
-            <SettingsSection title={t('settings.identity')}>
-              <IdentityFields
-                name={draft.name}
-                formattedName={draft.formattedName}
-                description={draft.description}
-                changed={{
-                  name: was('name'),
-                  formattedName: was('formattedName'),
-                  description: was('description'),
-                }}
-                onChange={(field, value) => change({ [field]: value })}
-              />
-            </SettingsSection>
-            <SettingsSection
-              title={t('settings.pictures')}
-              line={t('settings.picturesNote')}
-              beside
-            >
-              <Stack gap="sm">
-                <div className={classes.tiles}>
-                  {tile(
-                    'logo',
-                    {
-                      label: t('settings.logo'),
-                      hint: t('settings.logoHint'),
-                      none: t('settings.logoNone'),
-                      choose: t('settings.logoChoose'),
-                      remove: t('settings.logoRemove'),
-                    },
-                    pictures.logo?.address,
-                  )}
-                  {tile(
-                    'logo-on-colour',
-                    {
-                      label: t('settings.logoOnColour'),
-                      hint: t('settings.logoOnColourHint'),
-                      none: t('settings.logoOnColourNone'),
-                      choose: t('settings.logoOnColourChoose'),
-                      remove: t('settings.logoOnColourRemove'),
-                    },
-                    pictures['logo-on-colour']?.address,
-                  )}
-                  {tile(
-                    'tab-icon',
-                    {
-                      label: t('settings.tabIcon'),
-                      hint: t('settings.tabIconHint'),
-                      none: t('settings.iconDrawn'),
-                      choose: t('settings.tabIconChoose'),
-                      remove: t('settings.tabIconRemove'),
-                    },
-                    storedIcon('tab-icon'),
-                  )}
-                  {tile(
-                    'app-icon',
-                    {
-                      label: t('settings.appIcon'),
-                      hint: t('settings.appIconHint'),
-                      none: t('settings.iconDrawn'),
-                      choose: t('settings.appIconChoose'),
-                      remove: t('settings.appIconRemove'),
-                    },
-                    storedIcon('app-icon'),
-                  )}
-                </div>
-                {noPicture && (
-                  <Text size="sm" c="dimmed">
-                    {t('settings.picturesNone')}
-                  </Text>
-                )}
-              </Stack>
-            </SettingsSection>
-            <SettingsSection title={t('settings.frame')}>
-              <Stack gap="md">
-                <ChangedField changed={was('colour')}>
-                  <Stack gap="md">
-                    <ColourButtons colour={draft.colour} onPick={(colour) => change({ colour })} />
-                    <div className={classes.code}>
-                      <Text component="label" htmlFor={codeId} size="sm">
-                        {t('settings.colour')}
-                      </Text>
-                      <ColorInput
-                        id={codeId}
-                        w={180}
-                        format="hex"
-                        withEyeDropper={false}
-                        value={draft.colour}
-                        onChange={(colour) => change({ colour })}
-                      />
-                    </div>
-                  </Stack>
-                </ChangedField>
-                {(['whiteHeader', 'whiteMenu', 'menuIcons'] as const).map((field) => (
-                  <ChangedField key={field} changed={was(field)} row>
-                    <Switch
-                      label={t(`settings.${field}`)}
-                      labelPosition="left"
-                      classNames={{ body: classes.switchBody }}
-                      checked={draft[field]}
-                      onChange={(event) => change({ [field]: event.currentTarget.checked })}
-                    />
-                  </ChangedField>
-                ))}
-              </Stack>
-            </SettingsSection>
-          </Stack>
-        </div>
-        <div className={classes.preview}>
-          <BrandingPreview
-            name={draft.name}
-            logo={pictures.logo?.address}
-            headerLogo={pictures.logo?.address}
-            headerLogoOnColour={pictures['logo-on-colour']?.address}
-            formatted={draft.formattedName}
-            description={draft.description}
-            brand={brand}
-            whiteHeader={draft.whiteHeader}
-            tabIcon={pictures['tab-icon']?.address ?? ''}
-            appIcon={smallIcon(pictures['app-icon']?.address ?? '')}
-            dirty={changed.length > 0}
-            changed={{
-              name: was('name', 'formattedName'),
-              description: was('description'),
-            }}
-          />
-        </div>
-      </div>
-    );
-  };
-
-  /** The languages in use, each with its line (the default one cannot be turned off, and says why), and the default among those in use. */
-  const languagesPage = (
-    <Stack gap="lg" className={classes.sections}>
-      <SettingsSection title={t('settings.languages')}>
-        <Checkbox.Group
-          value={draft.languages}
-          onChange={(languages) =>
-            change({ languages: LANGUAGES.filter((language) => languages.includes(language)) })
-          }
-        >
-          <Stack gap="sm">
-            {LANGUAGES.map((language) => (
-              <Checkbox
-                key={language}
-                value={language}
-                label={LANGUAGE_NAMES[language]}
-                disabled={language === draft.defaultLanguage}
-                description={t(
-                  language === draft.defaultLanguage
-                    ? 'settings.languageDefaultLine'
-                    : 'settings.languageLine',
-                )}
-              />
-            ))}
-          </Stack>
-        </Checkbox.Group>
-      </SettingsSection>
-      <SettingsSection
-        title={t('settings.defaultLanguage')}
-        line={t('settings.defaultLanguageHint')}
-      >
-        <NativeSelect
-          aria-label={t('settings.defaultLanguage')}
-          value={draft.defaultLanguage}
-          data={draft.languages.map((language) => ({
-            value: language,
-            label: LANGUAGE_NAMES[language],
-          }))}
-          onChange={(event) => change({ defaultLanguage: event.currentTarget.value as Language })}
-        />
-      </SettingsSection>
-    </Stack>
-  );
 
   if (!found) return <SettingsLanding config={config} unsaved={dirtyIds} />;
   const name = t(`settings.group.${found.id}.name`);
