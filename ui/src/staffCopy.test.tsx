@@ -8,6 +8,7 @@ import type { PageProps } from './page';
 import { makeQueryClient } from './queries';
 import {
   clearStaffCopies,
+  dropStaffCopy,
   CHECK_EVERY_MS,
   type KeyValue,
   persistStaffCopy,
@@ -317,6 +318,26 @@ describe('the copy kept in the browser', () => {
     await clearStaffCopies(kv);
     await clearStaffCopies(undefined);
     expect([...kv.held.keys()]).toEqual(['other/key']);
+  });
+
+  it('A copy emptied by a write elsewhere is gone from memory and from the browser, with or without one kept', async () => {
+    const kv = memory();
+    const { open, client } = persistent(kv);
+    const { result, unmount } = open();
+    await waitFor(() => expect(kv.held.size).toBe(1));
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+    // the page that wrote is not the list: no list is open to read it again
+    unmount();
+
+    await act(() => dropStaffCopy(client));
+
+    expect(kv.held.size).toBe(0);
+    expect(held(client)).toBeUndefined();
+
+    const plain = setup(() => Promise.resolve(whole(VERSION, doc(1))));
+    plain.client.setQueryData(STAFF_KEY, { version: VERSION, setup: SETUP, people: [] });
+    await dropStaffCopy(plain.client);
+    expect(held(plain.client)).toBeUndefined();
   });
 
   it('A 403 drops the stored copy as well', async () => {

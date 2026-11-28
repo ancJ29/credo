@@ -2,7 +2,7 @@ import { ActionIcon, Group, Text } from '@mantine/core';
 import { IconRefresh } from '@tabler/icons-react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { TYPE } from '../design-system/tokens';
+import { TONES, TYPE } from '../design-system/tokens';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -41,12 +41,12 @@ export function CopyAge({
           : t('staff.copyDays', { count: Math.floor(age / DAY) });
   return (
     <Group gap={4} wrap="nowrap" data-testid="copy-age">
-      <Text {...TYPE.caption} c={failed ? 'red' : 'dimmed'}>
+      <Text {...TYPE.caption} c={failed ? TONES.danger : 'dimmed'}>
         {failed ? `${words}. ${t('staff.copyFailed')}` : words}
       </Text>
       <ActionIcon
         variant="subtle"
-        color="gray"
+        color={TONES.info}
         aria-label={t('staff.copyRefresh')}
         loading={checking}
         onClick={() => {

@@ -1,5 +1,6 @@
 import { type QueryKey, QueryClient } from '@tanstack/react-query';
 import type { Api } from './api';
+import { dropStaffCopy } from './staffCopy';
 
 /** A new query client, its defaults keeping what the app did before it had one: no retry, no read on
  * the tab's focus or the network's return, and every mount reads again (`staleTime: 0`), the last
@@ -85,6 +86,10 @@ const STALE_AFTER: Partial<Record<keyof Api, QueryKey[]>> = {
   operatorPasskeyRemove: [['operator-passkeys']],
 };
 
+/** The writes made away from the staff list that change what it draws: the setup and the import. The
+ * copy is emptied, not marked, so the list never draws the old one while it reads the new. */
+const DROPS_COPY = new Set<keyof Api>(['saveStaffSetup', 'importEmployees']);
+
 /** The api, each write followed by marking the reads it changes stale, so a screen that holds them
  * reads again at its next visit. Marked only: a page open now reads again when it says so. */
 export function withStaleMarks(api: Api, client: QueryClient): Api {
@@ -97,6 +102,7 @@ export function withStaleMarks(api: Api, client: QueryClient): Api {
         try {
           return await call.apply(target, args);
         } finally {
+          if (DROPS_COPY.has(name as keyof Api)) void dropStaffCopy(client);
           for (const queryKey of keys) {
             void client.invalidateQueries({ queryKey, refetchType: 'none' });
           }

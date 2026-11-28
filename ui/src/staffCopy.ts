@@ -154,6 +154,14 @@ export function persistStaffCopy(client: QueryClient, persister: StaffPersister)
   client.setQueryDefaults(STAFF_KEY, { persister: persister.persisterFn });
 }
 
+/** The copy emptied, here and in the browser, by a write elsewhere that changes what it holds: the
+ * next page that opens has nothing to draw and reads it whole, whatever the age of what was held. */
+export async function dropStaffCopy(client: QueryClient) {
+  const stored = persisters.get(client)?.clear();
+  await client.resetQueries({ queryKey: STAFF_KEY, exact: true });
+  await stored;
+}
+
 /** The copy dropped, here and in the browser: the check that is refused ends with no data. */
 async function forget(client: QueryClient) {
   client.getQueryCache().find({ queryKey: STAFF_KEY, exact: true })?.setState({

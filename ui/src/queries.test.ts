@@ -1,3 +1,4 @@
+import { waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { Api } from './api';
 import { makeQueryClient, withStaleMarks } from './queries';
@@ -28,6 +29,7 @@ describe('a write marks the reads it changes stale', () => {
     const api = {
       saveEmployee,
       setPassword: vi.fn(() => Promise.resolve('given')),
+      saveStaffSetup: vi.fn(() => Promise.reject(new Error('conflict'))),
       sendOrder: vi.fn(() => Promise.reject(new Error('down'))),
       me: vi.fn(() => Promise.resolve('me')),
     } as unknown as Api;
@@ -39,6 +41,13 @@ describe('a write marks the reads it changes stale', () => {
     expect(await api.setPassword('p', null)).toBe('given');
     expect(client.getQueryState(['employees'])?.isInvalidated).toBe(true);
     expect(client.getQueryState(['orders', 1])?.isInvalidated).toBe(false);
+  });
+
+  it('A setup saved empties the staff copy, so the list reads whole whatever its age, even when the save fails', async () => {
+    const { client, api } = held();
+    await expect(api.saveStaffSetup({} as never, 'v')).rejects.toThrow('conflict');
+    await waitFor(() => expect(client.getQueryData(['employees'])).toBeUndefined());
+    expect(client.getQueryData(['orders', 1])).toEqual([2]);
   });
 
   it('A person saved leaves the staff copy alone, the page putting the answer into it', async () => {
