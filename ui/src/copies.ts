@@ -62,10 +62,11 @@ export const CHECK_EVERY_MS = 60_000;
 /** A tab shown again checks the copy only when the last check is this old or older. */
 export const TAB_CHECK_MS = 600_000;
 
-/** How many of the page's own writes each app has put into a copy: a check that began before a
- * write ends after it, and must not undo it. */
-const writes = new WeakMap<QueryClient, number>();
-const writesOf = (client: QueryClient) => writes.get(client) ?? 0;
+/** How many of the page's own writes each app has put into each kind of copy: a check that began
+ * before a write to its kind ends after it, and must not undo it. A write to another kind is no
+ * reason to distrust a copy. */
+const writes = new WeakMap<QueryClient, Partial<Record<CopyKind, number>>>();
+const writesOf = (client: QueryClient, kind: CopyKind) => writes.get(client)?.[kind] ?? 0;
 
 /**
  * One copy as one load of a page: the last data at once, a check beside it. A check sends the
@@ -90,7 +91,7 @@ export function useCopy<K extends CopyKind>(
     refetchOnWindowFocus: (held) => Date.now() - held.state.dataUpdatedAt >= TAB_CHECK_MS,
     queryFn: async (): Promise<Held> => {
       const held = client.getQueryData<Held>(key);
-      const before = writesOf(client);
+      const before = writesOf(client, kind);
       let reply;
       try {
         reply = await call(api, held?.version ?? '');
@@ -100,7 +101,13 @@ export function useCopy<K extends CopyKind>(
         throw error;
       }
       const now = client.getQueryData<Held>(key);
-      if (writesOf(client) !== before) return { ...(now as Held), version: '' };
+      if (writesOf(client, kind) !== before) {
+        // A write while nothing was held had no copy to go into: the read fills the copy, and its
+        // version stays blank, since the answer may not hold that write.
+        // (Nothing held means the version sent was blank, and a blank version is answered whole.)
+        const base = now ?? (reply as { data: Held }).data;
+        return { ...base, version: '' };
+      }
       if (!reply.changed) return held as Held;
       return { version: reply.version, ...reply.data } as Held;
     },
@@ -133,7 +140,7 @@ export function putDoc<K extends CopyKind>(client: QueryClient, kind: K, doc: Do
     recordOf: (doc: Doc[K]) => { id: string; code: string };
   };
   const checked = client.getQueryState(key)?.dataUpdatedAt;
-  writes.set(client, writesOf(client) + 1);
+  writes.set(client, { ...writes.get(client), [kind]: writesOf(client, kind) + 1 });
   client.setQueryData<CopyData[K]>(
     key,
     (held) =>

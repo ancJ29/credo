@@ -239,6 +239,92 @@ describe('a write the page made, put into the copy', () => {
   });
 });
 
+describe('a write the page made while the first read was still out', () => {
+  it('Leaves the copy for the read to fill, with the version blank so the next check brings everything; the app is never left with no list', async () => {
+    let finish: (copy: StaffCopy) => void = () => undefined;
+    const { open, client, staffCopy } = setup(() => new Promise((resolve) => (finish = resolve)));
+    const { result } = open();
+    await waitFor(() => expect(staffCopy).toHaveBeenCalledOnce());
+
+    act(() => putDoc(client, 'staff', doc(2)));
+    expect(held(client)).toBeUndefined();
+    await act(() => {
+      finish(whole(VERSION, doc(1)));
+      return Promise.resolve();
+    });
+
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+    expect(held(client)?.people.map((one) => one.employee.code)).toEqual(['EMP-1']);
+    expect(held(client)?.version).toBe('');
+  });
+
+  it('The same for a list: a customer saved while the customers’ first read is out leaves the list read, not a copy with no list', async () => {
+    const client = makeQueryClient();
+    let finish: (copy: Awaited<ReturnType<Api['customersCopy']>>) => void = () => undefined;
+    const customersCopy = vi.fn(
+      () => new Promise<Awaited<ReturnType<Api['customersCopy']>>>((resolve) => (finish = resolve)),
+    );
+    const page = {
+      api: { customersCopy },
+      onSignedOut: vi.fn(),
+      onForbidden: vi.fn(),
+    } as unknown as PageProps;
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    );
+    const { result } = renderHook(() => useCopy('customers', page), { wrapper });
+    await waitFor(() => expect(customersCopy).toHaveBeenCalledOnce());
+    const one = {
+      customer: { id: '00000000-0000-4000-8000-000000000001', code: 'KH-1', name: 'A', extra: {} },
+      version: 'c1',
+    };
+
+    act(() => putDoc(client, 'customers', one));
+    await act(() => {
+      finish({ changed: true, version: VERSION, data: { customers: [one] } });
+      return Promise.resolve();
+    });
+
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+    expect(result.current.data).toEqual({ version: '', customers: [one] });
+  });
+
+  it('A customer saved while the staff copy is being checked leaves the staff version alone', async () => {
+    let finish: (copy: StaffCopy) => void = () => undefined;
+    let first = true;
+    const { open, client, staffCopy } = setup(() => {
+      if (first) {
+        first = false;
+        return Promise.resolve(whole(VERSION, doc(1)));
+      }
+      return new Promise((resolve) => (finish = resolve));
+    });
+    const { result } = open();
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+    act(() => result.current.refresh());
+    await waitFor(() => expect(staffCopy).toHaveBeenCalledTimes(2));
+
+    act(() =>
+      putDoc(client, 'customers', {
+        customer: {
+          id: '00000000-0000-4000-8000-000000000001',
+          code: 'KH-1',
+          name: 'A',
+          extra: {},
+        },
+        version: 'c1',
+      }),
+    );
+    await act(() => {
+      finish(whole('b'.repeat(64), doc(1), doc(2)));
+      return Promise.resolve();
+    });
+
+    await waitFor(() => expect(held(client)?.version).toBe('b'.repeat(64)));
+    expect(held(client)?.people).toHaveLength(2);
+  });
+});
+
 describe('the copy kept in the browser', () => {
   const persistent = (kv: KeyValue, handle = 'handle.secret') => {
     const made = setup(() => Promise.resolve(whole(VERSION, doc(1))));
