@@ -34,6 +34,9 @@ type Seeded = { code: string; rootPassword: string; people: Record<string, strin
 
 const FULL = () => test.info().project.name === 'full';
 
+/** The save of one person: screen 11 stubs it to a 503 and takes the stub away after. */
+const EMPLOYEE_SAVE = '**/api/employees/*';
+
 /** The fake's handle for a data-set person, and the root's; a device keeps it in the tab. */
 const handleOf = (code?: string) =>
   code === undefined
@@ -341,7 +344,7 @@ async function walk(page: Page, language: Language, width: number) {
   await personNamed(page, 'Trần Văn Hùng');
   await typed(words.person.name, 'Trần Hùng');
   if (FULL()) {
-    await page.route('**/api/employees/*', (route) =>
+    await page.route(EMPLOYEE_SAVE, (route) =>
       route.request().method() === 'PUT'
         ? route.fulfill({ status: 503, json: { error: 'Service unavailable' } })
         : route.fallback(),
@@ -353,6 +356,7 @@ async function walk(page: Page, language: Language, width: number) {
     'Trần Hùng',
   );
   await at('staff-11-save-failed');
+  if (FULL()) await page.unroute(EMPLOYEE_SAVE);
 
   // 12. Adding a person with the company's own fields and a second phone; the code left empty.
   await open(page, language, { path: '/staff/new' });
