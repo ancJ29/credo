@@ -360,7 +360,7 @@ describe('the app', () => {
     let read = 0;
     let letIn: () => void = () => undefined;
     const link = `/staff?client-code=minh-phat&qr=${crypto.randomUUID()}.${'a'.repeat(32)}`;
-    setup(
+    const { storage } = setup(
       {
         me: () => Promise.resolve({ user: { ...root, name: 'An' } }),
         staffCopy: () =>
@@ -383,6 +383,9 @@ describe('the app', () => {
     await screen.findAllByText('Người của An cũ');
 
     letIn();
+    // the second person is in once their handle is kept and the app has left the first person's list
+    await waitFor(() => expect(storage.getItem('credo.session')).toBe('q.s'));
+    await waitFor(() => expect(screen.queryAllByText('Người của An cũ')).toHaveLength(0));
     await userEvent.click((await screen.findAllByRole('link', { name: words.nav.staff }))[0]);
 
     expect((await screen.findAllByText('Người của An mới')).length).toBeGreaterThan(0);
