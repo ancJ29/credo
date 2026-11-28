@@ -6,13 +6,13 @@ import { PHONE_QUERY, TONES } from '../../design-system/tokens';
 import { vi as vietnamese } from '../../i18n/vi';
 import { Dialog } from './Dialog';
 
-const realMatchMedia = window.matchMedia;
+const realMatchMedia = window.matchMedia.bind(window);
 /** The screen is a phone's width, as the media query answers it. */
 const onAPhone = () => {
-  window.matchMedia = ((query: string) => ({
+  window.matchMedia = vi.fn((query: string) => ({
     ...realMatchMedia(query),
     matches: query === PHONE_QUERY,
-  })) as typeof window.matchMedia;
+  }));
 };
 afterEach(() => {
   window.matchMedia = realMatchMedia;

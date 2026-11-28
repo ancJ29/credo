@@ -20,7 +20,11 @@ const show = () =>
 const bar = () => document.querySelector('[role="progressbar"], .mantine-Progress-root')!;
 const section = () => document.querySelector('.mantine-Progress-section')!;
 const text = (words: string) => screen.getByText(words);
-const tick = (ms: number) => act(() => vi.advanceTimersByTime(ms));
+const tick = (ms: number) => {
+  act(() => {
+    vi.advanceTimersByTime(ms);
+  });
+};
 
 describe('Countdown', () => {
   beforeEach(() => {
@@ -58,6 +62,19 @@ describe('Countdown', () => {
     // a clock past its end stays at the ended words
     tick(5_000);
     expect(text('Expired')).toBeDefined();
+  });
+
+  it('never reads more than the whole run, as when this clock runs behind the one that set the end', () => {
+    draw(
+      <Countdown
+        endsAt={START + 15 * MINUTE + 5_000}
+        total={15 * MINUTE}
+        warnUnder={2 * MINUTE}
+        ended="Expired"
+      />,
+    );
+
+    expect(text(en.parts.countdownMinutes.replace('{{count}}', '15'))).toBeDefined();
   });
 
   it('keeps no timer once it is gone', () => {

@@ -1,27 +1,26 @@
 import {
   can,
   differences,
-  employeeCodeIsValid,
   layersOf,
   type EmployeeDoc,
   type PermissionLayer,
-  passwordIsValid,
   type PhotoReply,
   type SaveEmployeeRequest,
   SHORT_NAME_MAX,
   type StaffSetup,
   staffConfig,
 } from '@credo/shared';
-import { NativeSelect, PasswordInput, Stack, Text, Textarea, TextInput } from '@mantine/core';
-import { ActionRow } from '../../components/molecules/ActionRow';
+import { Group, NativeSelect, Stack, Text, Textarea, TextInput } from '@mantine/core';
 import {
-  IconArchive,
   IconKey,
   IconLock,
   IconNote,
   IconPhone,
+  IconPower,
+  IconQrcode,
   IconShieldCheck,
   IconUser,
+  IconUserCheck,
 } from '@tabler/icons-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { type SubmitEvent, useEffect, useRef, useState } from 'react';
@@ -42,7 +41,11 @@ import { putDoc, useCopy } from '../../copies';
 import { PermissionEditor } from '../../parts/PermissionEditor';
 import { PersonHistory } from '../../parts/PersonHistory';
 import { PhotoPanel } from '../../parts/PhotoPanel';
-import { EmailPanel, PasskeysPanel, QrPanel } from '../../parts/SignInPanels';
+import { EmailPanel, PasskeysPanel } from '../../parts/SignInPanels';
+import { CodeDialog } from '../../parts/CodeDialog';
+import { PasswordDialog } from '../../parts/PasswordDialog';
+import { QrDialog } from '../../parts/QrDialog';
+import { SwitchOffDialog } from '../../parts/SwitchOffDialog';
 import {
   keepsPersonal,
   PersonalCard,
@@ -52,233 +55,14 @@ import {
   refusedPersonal,
 } from '../../parts/personalFields';
 import { noteOf, personalPhoneOf, phoneOf, unitName } from '../../staffNames';
-import { TYPE } from '../../design-system/tokens';
+import { ICON_SIZES, TYPE } from '../../design-system/tokens';
 import { ActionButton } from '../../components/atoms/ActionButton';
+import { ActionMenu, type MenuAct } from '../../components/atoms/ActionMenu';
 import { FormMessage } from '../../components/molecules/FormMessage';
 import { PageShell } from '../../parts/PageShell';
 
 const READ_ONLY = { input: { fontFamily: 'ui-monospace, monospace' } };
 type SaveOutcome = 'saved' | 'failed' | 'forbidden' | 'conflict' | null;
-
-/** The password the root gives, typed twice or made by the app, and shown once. */
-function PasswordPanel({
-  page,
-  id,
-  onGiven,
-}: {
-  page: PageProps;
-  id: string;
-  onGiven: () => void;
-}) {
-  const { t } = useTranslation();
-  const [typed, setTyped] = useState({ first: '', again: '' });
-  const [problem, setProblem] = useState<'invalid' | 'mismatch' | 'failed' | null>(null);
-  /** Held in this state alone: the password is shown once and kept nowhere else. */
-  const [shown, setShown] = useState<string | null>(null);
-
-  async function give(password: string | null) {
-    setProblem(null);
-    try {
-      const reply = await page.api.setPassword(id, password);
-      setTyped({ first: '', again: '' });
-      setShown(reply.password);
-      onGiven();
-    } catch (error) {
-      refusal(error, page);
-      setProblem('failed');
-    }
-  }
-
-  const submit = (event: SubmitEvent) => {
-    event.preventDefault();
-    if (!passwordIsValid(typed.first)) return setProblem('invalid');
-    if (typed.first !== typed.again) return setProblem('mismatch');
-    void give(typed.first);
-  };
-
-  return (
-    <DetailCard icon={<IconLock size={14} />} title={t('person.password')}>
-      {shown !== null && (
-        <FormMessage kind="success">
-          <Stack gap="xs">
-            {t('person.passwordOnce')}
-            <TextInput
-              label={t('person.passwordShown')}
-              value={shown}
-              readOnly
-              styles={READ_ONLY}
-            />
-          </Stack>
-        </FormMessage>
-      )}
-      {problem !== null && (
-        <FormMessage kind="error">
-          {t(
-            problem === 'invalid'
-              ? 'person.passwordInvalid'
-              : problem === 'mismatch'
-                ? 'person.passwordMismatch'
-                : 'person.passwordFailed',
-          )}
-        </FormMessage>
-      )}
-      <form onSubmit={submit}>
-        <Stack gap="sm">
-          <PasswordInput
-            label={t('person.passwordNew')}
-            description={t('person.passwordHint')}
-            autoComplete="new-password"
-            value={typed.first}
-            onChange={(event) => setTyped({ ...typed, first: event.currentTarget.value })}
-          />
-          <PasswordInput
-            label={t('person.passwordAgain')}
-            autoComplete="new-password"
-            value={typed.again}
-            onChange={(event) => setTyped({ ...typed, again: event.currentTarget.value })}
-          />
-          <ActionRow>
-            <ActionButton meaning="other" submit>
-              {t('person.passwordSet')}
-            </ActionButton>
-            <ActionButton meaning="other" onClick={() => void give(null)}>
-              {t('person.passwordMake')}
-            </ActionButton>
-          </ActionRow>
-        </Stack>
-      </form>
-    </DetailCard>
-  );
-}
-
-/** A new code: the root's alone. The person signs in with it from then on and is signed out
- * everywhere; the old code is free again. */
-function CodePanel({
-  page,
-  id,
-  version,
-  changedTo,
-  onChanged,
-  onConflict,
-}: {
-  page: PageProps;
-  id: string;
-  version: string;
-  /** The code the person was just given, kept above the form that was redrawn by it. */
-  changedTo: string | null;
-  onChanged: (doc: EmployeeDoc) => void;
-  onConflict: () => void;
-}) {
-  const { t } = useTranslation();
-  const [typed, setTyped] = useState('');
-  const [problem, setProblem] = useState<'invalid' | 'taken' | 'failed' | null>(null);
-
-  async function change(event: SubmitEvent) {
-    event.preventDefault();
-    if (!employeeCodeIsValid(typed)) return setProblem('invalid');
-    setProblem(null);
-    try {
-      const result = await page.api.changeCode(id, { version, code: typed });
-      if (result.kind === 'changed') {
-        // The new code is said above the form; the box starts again, as a redrawn form's did.
-        setTyped('');
-        onChanged(result.doc);
-      } else if (result.kind === 'conflict') onConflict();
-      else setProblem('taken');
-    } catch (error) {
-      refusal(error, page);
-      setProblem('failed');
-    }
-  }
-
-  return (
-    <DetailCard icon={<IconKey size={14} />} title={t('person.codeTitle')}>
-      <Text c="dimmed">{t('person.codeText')}</Text>
-      {changedTo !== null && (
-        <FormMessage kind="saved">{t('person.codeChanged', { code: changedTo })}</FormMessage>
-      )}
-      {problem !== null && (
-        <FormMessage kind="error">
-          {t(
-            problem === 'invalid'
-              ? 'person.codeInvalid'
-              : problem === 'taken'
-                ? 'person.codeTaken'
-                : 'person.codeFailed',
-          )}
-        </FormMessage>
-      )}
-      <form onSubmit={(event) => void change(event)}>
-        <Stack gap="sm" align="flex-start">
-          <TextInput
-            label={t('person.codeNew')}
-            autoCapitalize="characters"
-            autoComplete="off"
-            value={typed}
-            onChange={(event) => setTyped(event.currentTarget.value)}
-          />
-          <ActionButton meaning="other" submit>
-            {t('person.codeSet')}
-          </ActionButton>
-        </Stack>
-      </form>
-    </DetailCard>
-  );
-}
-
-/** Locking, after a check: someone who left is stopped at their next step. Its mirror, the unlock,
- * is drawn for someone who left, with the same check: they sign in again as before. */
-function ArchivePanel({
-  name,
-  back,
-  onSwitch,
-  failed,
-}: {
-  name: string;
-  back: boolean;
-  onSwitch: () => void;
-  failed: boolean;
-}) {
-  const { t } = useTranslation();
-  const [asking, setAsking] = useState(false);
-  const words = back
-    ? {
-        title: t('person.restore'),
-        text: t('person.restoreText'),
-        failed: t('person.restoreFailed'),
-        confirm: t('person.restoreConfirm', { name }),
-        cancel: t('person.restoreCancel'),
-      }
-    : {
-        title: t('person.archive'),
-        text: t('person.archiveText'),
-        failed: t('person.archiveFailed'),
-        confirm: t('person.archiveConfirm', { name }),
-        cancel: t('person.archiveCancel'),
-      };
-  return (
-    <DetailCard icon={<IconArchive size={14} />} title={words.title}>
-      <Stack gap="sm" align="flex-start">
-        <Text c="dimmed">{words.text}</Text>
-        {failed && <FormMessage kind="error">{words.failed}</FormMessage>}
-        {asking ? (
-          <ActionRow>
-            <ActionButton meaning="main" onClick={onSwitch}>
-              {words.confirm}
-            </ActionButton>
-            <ActionButton meaning="other" onClick={() => setAsking(false)}>
-              {words.cancel}
-            </ActionButton>
-          </ActionRow>
-        ) : (
-          <ActionButton meaning="other" onClick={() => setAsking(true)}>
-            {words.title}
-          </ActionButton>
-        )}
-      </Stack>
-    </DetailCard>
-  );
-}
 
 type FormProps = {
   page: PageProps;
@@ -287,7 +71,6 @@ type FormProps = {
   outcome: SaveOutcome;
   saving: boolean;
   ready: boolean;
-  archiveFailed: boolean;
   photo: PhotoReply | null;
   onPhoto: (photo: PhotoReply) => void;
   /** How many passkeys the person holds, read for the root where passkeys are on; null unread. */
@@ -297,13 +80,17 @@ type FormProps = {
   codeChanged: string | null;
   /** A colleague's name by their id, from the staff copy, or null where it lacks them. */
   nameOf: (id: string) => string | null;
+  /** The name of whoever holds a code, from the staff copy, or null where it lacks them. */
+  holderOf: (code: string) => string | null;
   onCodeChanged: (doc: EmployeeDoc) => void;
   onEmailChanged: (doc: EmployeeDoc) => void;
   onConflict: () => void;
   onSave: (request: Omit<SaveEmployeeRequest, 'version'>) => void;
   onReload: () => void;
-  onArchive: () => void;
-  onRestore: () => void;
+  /** A person switched off or back on: the doc the service answered with. */
+  onSwitched: (doc: EmployeeDoc) => void;
+  /** A dialog met a newer record: the staff copy is checked, so the next press goes over it. */
+  onDialogConflict: () => void;
   onPasswordGiven: () => void;
 };
 
@@ -314,13 +101,13 @@ function PersonForm({
   outcome,
   saving,
   ready,
-  archiveFailed,
   photo,
   onPhoto,
   passkeys,
   onPasskeysRemoved,
   codeChanged,
   nameOf,
+  holderOf,
   ...actions
 }: FormProps) {
   const { t } = useTranslation();
@@ -349,6 +136,8 @@ function PersonForm({
   const [department, setDepartment] = useState(employee.department?.id ?? '');
   const [position, setPosition] = useState(employee.position?.id ?? '');
   const [own, setOwn] = useState<PermissionLayer>(employee.permissions);
+  // The dialog a header act opened over the page, if one is.
+  const [dialog, setDialog] = useState<'password' | 'qr' | 'code' | 'switch' | null>(null);
   // What a permission left alone would give: the layers as chosen on the form, with no layer of
   // their own (an empty one adds nothing).
   const below = layersOf(setup, { departmentId: department, positionId: position, own: {} });
@@ -403,14 +192,73 @@ function PersonForm({
     />
   );
 
+  // Each act of the header is shown to whom the server lets do it, as the person stands.
+  const working = !employee.archived;
+  const canSwitch = can(user, 'staff.canDelete');
+  const more: MenuAct[] = [
+    ...(user.root && working
+      ? [
+          {
+            label: t('person.openCode'),
+            icon: <IconKey size={ICON_SIZES.field} />,
+            onClick: () => setDialog('code'),
+          },
+        ]
+      : []),
+    ...(canSwitch && working
+      ? [
+          {
+            label: t('person.switchOff'),
+            icon: <IconPower size={ICON_SIZES.field} />,
+            onClick: () => setDialog('switch'),
+            danger: true,
+          },
+        ]
+      : []),
+  ];
+  const header = (
+    <Group gap="xs">
+      {user.root && working && fields.qr && (
+        <ActionButton
+          meaning="other"
+          icon={<IconQrcode size={ICON_SIZES.button} />}
+          onClick={() => setDialog('qr')}
+        >
+          {t('person.openQr')}
+        </ActionButton>
+      )}
+      {user.root && working && (
+        <ActionButton
+          meaning="other"
+          icon={<IconLock size={ICON_SIZES.button} />}
+          onClick={() => setDialog('password')}
+        >
+          {t('person.openPassword')}
+        </ActionButton>
+      )}
+      {canSwitch && !working && (
+        <ActionButton
+          meaning="other"
+          icon={<IconUserCheck size={ICON_SIZES.button} />}
+          onClick={() => setDialog('switch')}
+        >
+          {t('person.switchOn')}
+        </ActionButton>
+      )}
+      {more.length > 0 && <ActionMenu label={t('person.moreActs')} acts={more} />}
+    </Group>
+  );
+  const close = () => setDialog(null);
+
   return (
     <PageShell
       title={employee.name}
+      actions={header}
       back={{
         href: `/staff${typeof listed === 'string' ? listed : ''}`,
         children: t('staff.back'),
       }}
-      recordStatus={employee.archived ? 'inactive' : undefined}
+      recordStatus={employee.archived ? 'inactive' : 'active'}
       subtitle={employee.code}
       status="ready"
     >
@@ -420,6 +268,9 @@ function PersonForm({
         </FormMessage>
       )}
       {outcome === 'saved' && <FormMessage kind="saved">{t('person.saved')}</FormMessage>}
+      {codeChanged !== null && (
+        <FormMessage kind="saved">{t('person.codeChanged', { code: codeChanged })}</FormMessage>
+      )}
       {(outcome === 'failed' || outcome === 'forbidden') && (
         <FormMessage kind="error">
           {t(outcome === 'failed' ? 'person.saveFailed' : 'person.saveForbidden')}
@@ -578,19 +429,6 @@ function PersonForm({
                 editable={editable}
               />
             )}
-            {user.root && !employee.archived && (
-              <PasswordPanel page={page} id={employee.id} onGiven={actions.onPasswordGiven} />
-            )}
-            {user.root && !employee.archived && (
-              <CodePanel
-                page={page}
-                id={employee.id}
-                version={doc.version}
-                changedTo={codeChanged}
-                onChanged={actions.onCodeChanged}
-                onConflict={actions.onConflict}
-              />
-            )}
             {user.root && !employee.archived && fields.email && (
               <EmailPanel
                 page={page}
@@ -601,9 +439,6 @@ function PersonForm({
                 onConflict={actions.onConflict}
               />
             )}
-            {user.root && !employee.archived && fields.qr && (
-              <QrPanel page={page} id={employee.id} />
-            )}
             {passkeys !== null && (
               <PasskeysPanel
                 page={page}
@@ -613,18 +448,41 @@ function PersonForm({
                 onRemoved={onPasskeysRemoved}
               />
             )}
-            {can(user, 'staff.canDelete') && (
-              <ArchivePanel
-                name={employee.name}
-                back={employee.archived}
-                onSwitch={employee.archived ? actions.onRestore : actions.onArchive}
-                failed={archiveFailed}
-              />
-            )}
             <PersonHistory page={page} id={employee.id} version={doc.version} nameOf={nameOf} />
           </Stack>
         }
       />
+      {dialog === 'password' && (
+        <PasswordDialog
+          page={page}
+          person={employee}
+          onClose={close}
+          onGiven={actions.onPasswordGiven}
+        />
+      )}
+      {dialog === 'qr' && <QrDialog page={page} person={employee} onClose={close} />}
+      {dialog === 'code' && (
+        <CodeDialog
+          page={page}
+          person={employee}
+          version={doc.version}
+          holderOf={holderOf}
+          onClose={close}
+          onChanged={actions.onCodeChanged}
+          onConflict={actions.onDialogConflict}
+        />
+      )}
+      {dialog === 'switch' && (
+        <SwitchOffDialog
+          page={page}
+          person={employee}
+          version={doc.version}
+          back={employee.archived}
+          onClose={close}
+          onDone={actions.onSwitched}
+          onConflict={actions.onDialogConflict}
+        />
+      )}
     </PageShell>
   );
 }
@@ -675,7 +533,6 @@ export function PersonPage(page: PageProps) {
   const [outcome, setOutcome] = useState<SaveOutcome>(null);
   const [saving, setSaving] = useState(false);
   const [gavePassword, setGavePassword] = useState(false);
-  const [archiveFailed, setArchiveFailed] = useState(false);
   const [codeChanged, setCodeChanged] = useState<string | null>(null);
   // The photo as last saved or taken from a conflict, held here and not in the form: a save of the
   // details redraws the form, and its photo would go back to the one first read.
@@ -736,26 +593,6 @@ export function PersonPage(page: PageProps) {
     setSaving(false);
   }
 
-  async function archive(version: string) {
-    setArchiveFailed(false);
-    setOutcome(null);
-    await act(
-      () => api.archiveEmployee(id, version),
-      (result) => took(result.doc),
-      () => setArchiveFailed(true),
-    );
-  }
-
-  async function restore(version: string) {
-    setArchiveFailed(false);
-    setOutcome(null);
-    await act(
-      () => api.restoreEmployee(id, version),
-      (result) => took(result.doc),
-      () => setArchiveFailed(true),
-    );
-  }
-
   return (
     <Loaded status={status} onRetry={copy.reload}>
       {doc && setup && (
@@ -767,7 +604,6 @@ export function PersonPage(page: PageProps) {
           outcome={outcome}
           saving={saving}
           ready={doc.signIn.ready || gavePassword}
-          archiveFailed={archiveFailed}
           photo={photoNow ?? photoRead.data}
           onPhoto={setPhotoNow}
           passkeys={passkeysNow ?? passkeysRead.data}
@@ -776,6 +612,9 @@ export function PersonPage(page: PageProps) {
           // The form is drawn only where the copy holds the person, so the copy is there.
           nameOf={(other) =>
             copy.data!.people.find((one) => one.employee.id === other)?.employee.name ?? null
+          }
+          holderOf={(code) =>
+            copy.data!.people.find((one) => one.employee.code === code)?.employee.name ?? null
           }
           onCodeChanged={(next) => {
             putDoc(client, 'staff', next);
@@ -802,8 +641,8 @@ export function PersonPage(page: PageProps) {
             // The check brings their newer person; the form starts afresh from it.
             void copy.check().then(() => setFormKey((n) => n + 1));
           }}
-          onArchive={() => void archive(doc.version)}
-          onRestore={() => void restore(doc.version)}
+          onSwitched={took}
+          onDialogConflict={() => void copy.check()}
           onPasswordGiven={() => setGavePassword(true)}
         />
       )}

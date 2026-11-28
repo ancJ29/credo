@@ -142,28 +142,28 @@ describe('an email on a person', () => {
       await screen.findByRole('heading', { level: 3, name: words.person.emailTitle }),
     ).toBeTruthy();
     expect(screen.getByLabelText(words.person.emailNew)).toBeTruthy();
-    expect(screen.getByRole('heading', { level: 3, name: words.person.qrTitle })).toBeTruthy();
+    expect(screen.getByRole('button', { name: words.person.openQr })).toBeTruthy();
   });
 
-  it('C: The email panel is the root’s alone, only while the company keeps the email, and the QR panel does not follow it', async () => {
+  it('C: The email panel is the root’s alone, only while the company keeps the email, and the QR code does not follow it', async () => {
     openApp(at('EMP-0002'), { override: emailOff });
     await screen.findByRole('heading', { level: 2, name: 'Trần Văn Hùng' });
     expect(screen.queryByRole('heading', { name: words.person.emailTitle })).toBeNull();
-    expect(screen.getByRole('heading', { name: words.person.qrTitle })).toBeTruthy();
+    expect(screen.getByRole('button', { name: words.person.openQr })).toBeTruthy();
   });
 
   it('C: Someone allowed to change people sees neither the email nor the QR code, and nor does the page of a person who left', async () => {
     openApp(at('EMP-0002'), { as: 'EMP-0001', signIns: true });
     await screen.findByRole('heading', { level: 2, name: 'Trần Văn Hùng' });
     expect(screen.queryByRole('heading', { name: words.person.emailTitle })).toBeNull();
-    expect(screen.queryByRole('heading', { name: words.person.qrTitle })).toBeNull();
+    expect(screen.queryByRole('button', { name: words.person.openQr })).toBeNull();
   });
 
   it('C: A person who left shows neither the email nor the QR code to the root', async () => {
     openApp(at('EMP-0008'), { signIns: true });
     await screen.findByRole('heading', { level: 2, name: 'Hoàng Gia Huy' });
     expect(screen.queryByRole('heading', { name: words.person.emailTitle })).toBeNull();
-    expect(screen.queryByRole('heading', { name: words.person.qrTitle })).toBeNull();
+    expect(screen.queryByRole('button', { name: words.person.openQr })).toBeNull();
   });
 
   it('C: The root turns the QR sign-in off in the staff setup, where it starts on beside the email, and the person’s page then shows the email alone', async () => {
@@ -187,7 +187,7 @@ describe('an email on a person', () => {
     expect(
       await screen.findByRole('heading', { level: 3, name: words.person.emailTitle }),
     ).toBeTruthy();
-    expect(screen.queryByRole('heading', { name: words.person.qrTitle })).toBeNull();
+    expect(screen.queryByRole('button', { name: words.person.openQr })).toBeNull();
   });
 });
 
@@ -399,10 +399,10 @@ describe('16: the passkeys panel on a person’s page', () => {
 });
 
 describe('a QR code for a person', () => {
-  it('9: The root shows a person a QR code and its link, copies the link, and a new code asks first while one is shown; “Keep this one” keeps it', async () => {
+  it('9: The root opens a QR code from a person’s header: the code is issued at once, with its link and the time left, the link is copied by its button, and a new code asks first while one is live; “Keep this one” keeps it', async () => {
     const user = userEvent.setup();
     const { api } = openApp(at('EMP-0004'), { signIns: true });
-    await user.click(await screen.findByRole('button', { name: words.person.qrShow }));
+    await user.click(await screen.findByRole('button', { name: words.person.openQr }));
 
     const link = await screen.findByLabelText<HTMLInputElement>(words.person.qrLink);
     expect(link.readOnly).toBe(true);
@@ -412,8 +412,8 @@ describe('a QR code for a person', () => {
       ),
     );
     expect(screen.getByRole('img', { name: words.person.qrImage })).toBeTruthy();
-    expect(screen.getByText(words.person.qrOnce)).toBeTruthy();
-    expect(api.issueQr).toHaveBeenCalledWith(person('EMP-0004').id);
+    expect(screen.getByText(words.parts.countdownMinutes.replace('{{count}}', '15'))).toBeTruthy();
+    expect(api.issueQr).toHaveBeenCalledExactlyOnceWith(person('EMP-0004').id);
 
     // the link is copied by its button
     await user.click(
@@ -423,30 +423,38 @@ describe('a QR code for a person', () => {
 
     // a new code asks first: keeping the one shown asks the BFF for nothing
     const first = link.value;
-    await user.click(screen.getByRole('button', { name: words.person.qrNew }));
+    await user.click(screen.getByRole('button', { name: words.person.qrNewConfirm }));
     expect(screen.getByText(words.person.qrNewAsk)).toBeTruthy();
-    expect(screen.queryByRole('button', { name: words.person.qrNew })).toBeNull();
     await user.click(screen.getByRole('button', { name: words.person.qrNewCancel }));
     expect(screen.queryByText(words.person.qrNewAsk)).toBeNull();
     expect(link.value).toBe(first);
     expect(api.issueQr).toHaveBeenCalledTimes(1);
 
-    await user.click(screen.getByRole('button', { name: words.person.qrNew }));
     await user.click(screen.getByRole('button', { name: words.person.qrNewConfirm }));
-    await waitFor(() => expect(link.value).not.toBe(first));
+    await user.click(screen.getByRole('button', { name: words.person.qrNewConfirm }));
+    await waitFor(() =>
+      expect(screen.getByLabelText<HTMLInputElement>(words.person.qrLink).value).not.toBe(first),
+    );
     expect(api.issueQr).toHaveBeenCalledTimes(2);
     expect(screen.queryByText(words.person.qrNewAsk)).toBeNull();
   });
 
-  it('C: A QR code that could not be made says so, and the button asks again', async () => {
-    openApp(at('EMP-0004'), { signIns: true, cue: 'issueQr:503' });
-    await userEvent.click(await screen.findByRole('button', { name: words.person.qrShow }));
+  it('C: A QR code that could not be made says so in the dialog, and “Make a new code” asks again; opened again after “Done”, it asks the service for a new one', async () => {
+    const user = userEvent.setup();
+    const { api } = openApp(at('EMP-0004'), { signIns: true, cue: 'issueQr:503' });
+    await user.click(await screen.findByRole('button', { name: words.person.openQr }));
 
     expect((await screen.findByRole('alert')).textContent).toBe(words.person.qrFailed);
     expect(screen.queryByRole('img', { name: words.person.qrImage })).toBeNull();
-    await userEvent.click(screen.getByRole('button', { name: words.person.qrShow }));
+    await user.click(screen.getByRole('button', { name: words.person.qrNewConfirm }));
     expect(await screen.findByRole('img', { name: words.person.qrImage })).toBeTruthy();
     expect(screen.queryByRole('alert')).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: words.parts.done }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await user.click(screen.getByRole('button', { name: words.person.openQr }));
+    expect(await screen.findByRole('img', { name: words.person.qrImage })).toBeTruthy();
+    expect(api.issueQr).toHaveBeenCalledTimes(3);
   });
 });
 

@@ -497,16 +497,27 @@ describe('the numbering', () => {
   });
 });
 
-describe('a code changed', () => {
-  it('The root changes a person’s code: from then on they sign in with the new one, they are signed out everywhere, and nothing that names the person changes', async () => {
-    const { api } = openApp(at('EMP-0004'));
-    await user.type(await screen.findByLabelText(words.person.codeNew), 'nv-12');
+/** The code dialog, opened from the header's ⋯ menu. */
+const openCode = async () => {
+  await user.click(await screen.findByRole('button', { name: words.person.moreActs }));
+  await user.click(screen.getByRole('menuitem', { name: words.person.openCode }));
+  return within(screen.getByRole('dialog'));
+};
+const codeBox = () => screen.getByLabelText<HTMLInputElement>(words.person.codeNew);
+const changeCode = () => user.click(screen.getByRole('button', { name: words.person.codeSet }));
 
-    await user.click(screen.getByRole('button', { name: words.person.codeSet }));
+describe('a code changed', () => {
+  it('The root changes a person’s code in a dialog: from then on they sign in with the new one, they are signed out everywhere, the dialog closes and the page says so, and nothing that names the person changes', async () => {
+    const { api } = openApp(at('EMP-0004'));
+    await openCode();
+    await user.type(codeBox(), 'nv-12');
+
+    await changeCode();
 
     expect(
       await screen.findByText(words.person.codeChanged.replace('{{code}}', 'NV-12')),
     ).toBeTruthy();
+    expect(screen.queryByRole('dialog')).toBeNull();
     expect(api.changeCode).toHaveBeenCalledWith(person('EMP-0004').id, {
       version: 'e1',
       code: 'nv-12',
@@ -524,8 +535,9 @@ describe('a code changed', () => {
     const name = await screen.findByLabelText(starting(words.person.name));
     await user.clear(name);
     await user.type(name, 'Tên mới');
-    await user.type(await screen.findByLabelText(words.person.codeNew), 'nv-12');
-    await user.click(screen.getByRole('button', { name: words.person.codeSet }));
+    await openCode();
+    await user.type(codeBox(), 'nv-12');
+    await changeCode();
     await screen.findByText(words.person.codeChanged.replace('{{code}}', 'NV-12'));
 
     await user.click(screen.getByRole('button', { name: words.person.save }));
@@ -537,45 +549,73 @@ describe('a code changed', () => {
     );
   });
 
-  it('A code already taken or not a code is said, and the person’s code is as it was', async () => {
+  it('A code not a code is said at its field and nothing is sent; one already taken names its holder from the staff copy, and the person’s code is as it was', async () => {
     const { api } = openApp(at('EMP-0004'));
-    const field = await screen.findByLabelText(words.person.codeNew);
-    const change = () => user.click(screen.getByRole('button', { name: words.person.codeSet }));
+    await openCode();
 
-    await user.type(field, 'x');
-    await change();
+    await user.type(codeBox(), 'x');
+    await changeCode();
     expect(await screen.findByText(words.person.codeInvalid)).toBeTruthy();
     expect(api.changeCode).not.toHaveBeenCalled();
 
-    await user.clear(field);
-    await user.type(field, 'emp-0008');
-    await change();
-    expect(await screen.findByText(words.person.codeTaken)).toBeTruthy();
+    await user.clear(codeBox());
+    await user.type(codeBox(), 'emp-0008');
+    await changeCode();
+    expect(
+      await screen.findByText(
+        words.person.codeTakenBy
+          .replace('{{code}}', 'EMP-0008')
+          .replace('{{name}}', person('EMP-0008').name),
+      ),
+    ).toBeTruthy();
+    expect(screen.getByRole('dialog')).toBeTruthy();
     expect(screen.getByText('EMP-0004')).toBeTruthy();
   });
 
-  it('A code change that fails says so, and one over someone else’s newer save offers the newer details', async () => {
+  it('A code the service says is taken whose holder the staff copy does not hold is refused in today’s words', async () => {
+    openApp(at('EMP-0004'), {
+      override: (spied) => spied.changeCode.mockResolvedValueOnce({ kind: 'taken' }),
+    });
+    await openCode();
+
+    await user.type(codeBox(), 'zz-99');
+    await changeCode();
+
+    expect(await screen.findByText(words.person.codeTaken)).toBeTruthy();
+  });
+
+  it('A code change that fails says so in the dialog, and one over someone else’s newer save says another change came first and checks the staff copy', async () => {
     const failing = openApp(at('EMP-0004'), { cue: 'changeCode:503' });
-    await user.type(await screen.findByLabelText(words.person.codeNew), 'nv-12');
-    await user.click(screen.getByRole('button', { name: words.person.codeSet }));
-    expect(await screen.findByText(words.person.codeFailed)).toBeTruthy();
+    await openCode();
+    await user.type(codeBox(), 'nv-12');
+    await changeCode();
+    expect((await within(screen.getByRole('dialog')).findByRole('alert')).textContent).toBe(
+      words.person.codeFailed,
+    );
     failing.unmount();
 
-    openApp(at('EMP-0004'), { cue: 'changeCode:409' });
-    await user.type(await screen.findByLabelText(words.person.codeNew), 'nv-12');
-    await user.click(screen.getByRole('button', { name: words.person.codeSet }));
-    expect(await screen.findByText(words.person.conflict)).toBeTruthy();
+    const stale = openApp(at('EMP-0004'), { cue: 'changeCode:409' });
+    await openCode();
+    await user.type(codeBox(), 'nv-12');
+    await changeCode();
+    expect((await within(screen.getByRole('dialog')).findByRole('alert')).textContent).toBe(
+      words.person.dialogConflict,
+    );
+    await waitFor(() => expect(stale.api.staffCopy.mock.calls.length).toBeGreaterThan(1));
+    // what was typed stays for the next press
+    expect(codeBox().value).toBe('nv-12');
   });
 
   it('Only the root changes a code: no one else is offered it, nor is a person who left', async () => {
     const office = openApp(at('EMP-0002'), { as: 'EMP-0001' });
     await screen.findByLabelText(starting(words.person.name));
-    expect(screen.queryByLabelText(words.person.codeNew)).toBeNull();
+    await user.click(screen.getByRole('button', { name: words.person.moreActs }));
+    expect(screen.queryByRole('menuitem', { name: words.person.openCode })).toBeNull();
     office.unmount();
 
     openApp(at('EMP-0008'));
     await screen.findByText(words.person.archived);
-    expect(screen.queryByLabelText(words.person.codeNew)).toBeNull();
+    expect(screen.queryByRole('button', { name: words.person.moreActs })).toBeNull();
   });
 });
 
@@ -838,21 +878,22 @@ describe('the person’s page keeps what the person did', () => {
   it('What was typed in the details survives a code change, and a problem said about one try is gone at the next', async () => {
     const { api } = openApp(at('EMP-0004'));
     await typePhone('0903 999 000');
-    const field = screen.getByLabelText(words.person.codeNew);
-    const change = () => user.click(screen.getByRole('button', { name: words.person.codeSet }));
-    await user.type(field, 'emp-0008');
-    await change();
-    expect(await screen.findByText(words.person.codeTaken)).toBeTruthy();
+    await openCode();
+    await user.type(codeBox(), 'emp-0008');
+    await changeCode();
+    const taken = words.person.codeTakenBy
+      .replace('{{code}}', 'EMP-0008')
+      .replace('{{name}}', person('EMP-0008').name);
+    expect(await screen.findByText(taken)).toBeTruthy();
 
-    await user.clear(field);
-    await user.type(field, 'nv-12');
-    await change();
+    await user.clear(codeBox());
+    await user.type(codeBox(), 'nv-12');
+    await changeCode();
 
     expect(
       await screen.findByText(words.person.codeChanged.replace('{{code}}', 'NV-12')),
     ).toBeTruthy();
-    expect(screen.queryByText(words.person.codeTaken)).toBeNull();
-    expect(screen.getByLabelText<HTMLInputElement>(words.person.codeNew).value).toBe('');
+    expect(screen.queryByText(taken)).toBeNull();
     expect(screen.getByRole<HTMLInputElement>('textbox', { name: words.person.phone }).value).toBe(
       '0903 999 000',
     );
@@ -867,8 +908,9 @@ describe('the person’s page keeps what the person did', () => {
 
   it('The words about a new code go when the newer details are read', async () => {
     const { api } = openApp(at('EMP-0004'));
-    await user.type(await screen.findByLabelText(words.person.codeNew), 'nv-12');
-    await user.click(screen.getByRole('button', { name: words.person.codeSet }));
+    await openCode();
+    await user.type(codeBox(), 'nv-12');
+    await changeCode();
     await screen.findByText(words.person.codeChanged.replace('{{code}}', 'NV-12'));
     api.saveEmployee.mockResolvedValueOnce({ kind: 'conflict' });
 

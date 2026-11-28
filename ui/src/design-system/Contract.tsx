@@ -80,7 +80,7 @@ export function ContractPanel({ contract, built }: { contract: Contract; built?:
 }
 
 /** The plates of a part to come, one for each state its contract names, drawn by `draw`. */
-export const platesOf = (part: string, draw: (state: PartState) => ReactNode) =>
+const platesOf = (part: string, draw: (state: PartState) => ReactNode) =>
   contractOf(part)!.states.map((state) => ({ name: state.name, node: draw(state) }));
 
 /** The words a message kind or a page state is drawn with, in the picked language: the dictionary's where a screen says them, else the samples'. */

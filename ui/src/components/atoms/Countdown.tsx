@@ -21,7 +21,8 @@ export function Countdown({
     const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(timer);
   }, []);
-  const left = Math.max(0, endsAt - now);
+  // Never more than the whole run: a clock that runs behind the one that set the end does not read longer than it.
+  const left = Math.min(total, Math.max(0, endsAt - now));
   const warning = left <= warnUnder;
   const seconds = Math.ceil(left / 1000);
   const minutes = Math.ceil(left / 60_000);

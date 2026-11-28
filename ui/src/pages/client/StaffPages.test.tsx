@@ -188,7 +188,7 @@ describe('the staff list', () => {
       /^\/staff\/.+/,
     );
     expect(all[0]?.textContent).toBe(
-      'LNguyễn Thị LanLanActiveEMP-0001Văn phòngQuản lý0903 111 001',
+      `LNguyễn Thị LanLan${words.staff.chipActive}EMP-0001Văn phòngQuản lý0903 111 001`,
     );
     // Huy left: the chip says so
     expect(all[7]?.textContent).toContain(words.staff.chipInactive);
@@ -587,7 +587,9 @@ describe('a person’s page', () => {
       true,
     );
     expect(screen.queryByRole('button', { name: words.person.save })).toBeNull();
-    expect(screen.queryByRole('button', { name: words.person.archive })).toBeNull();
+    // none of the header's acts: no password, no code, no switching off
+    expect(screen.queryByRole('button', { name: words.person.openPassword })).toBeNull();
+    expect(screen.queryByRole('button', { name: words.person.moreActs })).toBeNull();
   });
 
   it('A save over someone else’s newer one is refused, what was typed is kept, and the page offers the newer details', async () => {
@@ -809,70 +811,135 @@ describe('a person’s page', () => {
     );
   });
 
-  it('The root gives a person a password, typed twice or made by the app, of at least 8 characters with a capital, a small letter, a digit and one of `@$!%*?&`; it is shown once, and it signs the person out on every device', async () => {
+  /** The ⋯ menu's item, pressed. */
+  const fromMenu = async (name: string) => {
+    await user.click(screen.getByRole('button', { name: words.person.moreActs }));
+    await user.click(screen.getByRole('menuitem', { name }));
+  };
+  const inDialog = () => within(screen.getByRole('dialog'));
+
+  it('The root gives a person a password in a dialog, made by the app or typed twice, of at least 8 characters with a capital, a small letter, a digit and one of `@$!%*?&`; it is shown once, and it signs the person out on every device', async () => {
     const { api } = open('EMP-0007');
     await screen.findByText(words.person.signInNotYet);
-    const give = () => user.click(screen.getByRole('button', { name: words.person.passwordSet }));
+    expect(screen.queryByRole('dialog')).toBeNull();
 
-    // refused on the page before any call
-    await user.type(screen.getByLabelText(words.person.passwordNew), 'weak');
-    await give();
-    expect((await screen.findByRole('alert')).textContent).toContain(words.person.passwordInvalid);
-    await user.clear(screen.getByLabelText(words.person.passwordNew));
-    await user.type(screen.getByLabelText(words.person.passwordNew), 'Abcdef1!');
-    await user.type(screen.getByLabelText(words.person.passwordAgain), 'Abcdef1?');
-    await give();
-    expect((await screen.findByRole('alert')).textContent).toContain(words.person.passwordMismatch);
-    expect(api.setPassword).not.toHaveBeenCalled();
-
-    // typed twice
-    await user.clear(screen.getByLabelText(words.person.passwordAgain));
-    await user.type(screen.getByLabelText(words.person.passwordAgain), 'Abcdef1!');
-    await give();
-    expect(await screen.findByDisplayValue('Abcdef1!')).toBeTruthy();
-    expect(api.setPassword).toHaveBeenCalledWith(person('EMP-0007').id, 'Abcdef1!');
+    // typed twice: the dialog waits for the rules and for the two boxes to agree
+    await user.click(screen.getByRole('button', { name: words.person.openPassword }));
+    await user.click(inDialog().getByText(words.person.passwordTyped));
+    const set = () =>
+      inDialog().getByRole<HTMLButtonElement>('button', { name: words.person.passwordSet });
+    await user.type(inDialog().getByLabelText(words.person.passwordNew), 'weak');
+    expect(set().disabled).toBe(true);
+    await user.clear(inDialog().getByLabelText(words.person.passwordNew));
+    await user.type(inDialog().getByLabelText(words.person.passwordNew), 'Abcdef1!');
+    await user.type(inDialog().getByLabelText(words.person.passwordAgain), 'Abcdef1!');
+    await user.click(set());
+    expect(await inDialog().findByDisplayValue('Abcdef1!')).toBeTruthy();
+    expect(api.setPassword).toHaveBeenCalledExactlyOnceWith(person('EMP-0007').id, 'Abcdef1!');
+    expect(inDialog().getByText(words.person.passwordOnce)).toBeTruthy();
+    await user.click(inDialog().getByRole('button', { name: words.parts.done }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    // the person can sign in now, and the password is on no screen
     expect(screen.getByText(words.person.signInReady.replace('{{code}}', 'EMP-0007'))).toBeTruthy();
-    // the fields are emptied: the password is on the screen once
-    expect(screen.getByLabelText<HTMLInputElement>(words.person.passwordNew).value).toBe('');
+    expect(screen.queryByDisplayValue('Abcdef1!')).toBeNull();
 
-    // made by the app
-    await user.click(screen.getByRole('button', { name: words.person.passwordMake }));
+    // made by the app: the default, with none typed, shown once again as a new one
+    await user.click(screen.getByRole('button', { name: words.person.openPassword }));
+    expect(inDialog().queryByDisplayValue('Abcdef1!')).toBeNull();
+    await user.click(inDialog().getByRole('button', { name: words.person.passwordSet }));
     await waitFor(() =>
       expect(api.setPassword).toHaveBeenLastCalledWith(person('EMP-0007').id, null),
     );
-    expect(screen.queryByDisplayValue('Abcdef1!')).toBeNull();
-    expect(screen.getByText(words.person.passwordOnce)).toBeTruthy();
+    expect(await inDialog().findByText(words.person.passwordOnce)).toBeTruthy();
   });
 
-  it('A password the page could not set says so', async () => {
+  it('A password the page could not set says so inside the dialog', async () => {
     open('EMP-0007', { cue: 'setPassword:503' });
     await screen.findByText(words.person.signInNotYet);
 
-    await user.click(screen.getByRole('button', { name: words.person.passwordMake }));
+    await user.click(screen.getByRole('button', { name: words.person.openPassword }));
+    await user.click(inDialog().getByRole('button', { name: words.person.passwordSet }));
 
-    expect((await screen.findByRole('alert')).textContent).toContain(words.person.passwordFailed);
+    expect((await inDialog().findByRole('alert')).textContent).toBe(words.person.passwordFailed);
   });
 
-  it('Someone allowed locks a person who left, after a check: they are stopped at their next step, and their record and code are kept; the page then offers the unlock', async () => {
+  it('The root’s header offers the QR code and the password, and the code and switching off in the ⋯ menu, under the working status', async () => {
+    open('EMP-0006');
+    await screen.findByRole('heading', { level: 2, name: 'Đặng Hoài Nam' });
+
+    expect(screen.getByRole('button', { name: words.person.openQr })).toBeTruthy();
+    expect(screen.getByRole('button', { name: words.person.openPassword })).toBeTruthy();
+    expect(screen.getByText(words.staff.chipActive)).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: words.person.moreActs }));
+    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
+      words.person.openCode,
+      words.person.switchOff,
+    ]);
+  });
+
+  it('A company with QR sign-in off has no QR code in the header, and the password is still offered', async () => {
+    open('EMP-0006', {
+      override: (spied, original) =>
+        changeSetup(spied, original, (setup) => ({
+          ...setup,
+          fields: { ...staffConfig(setup).fields, qr: false },
+        })),
+    });
+    await screen.findByRole('heading', { level: 2, name: 'Đặng Hoài Nam' });
+
+    expect(screen.queryByRole('button', { name: words.person.openQr })).toBeNull();
+    expect(screen.getByRole('button', { name: words.person.openPassword })).toBeTruthy();
+  });
+
+  it('Someone allowed to switch people off but not the root has only that, in the ⋯ menu', async () => {
+    open('EMP-0006', { as: 'EMP-0001' });
+    await screen.findByRole('heading', { level: 2, name: 'Đặng Hoài Nam' });
+
+    expect(screen.queryByRole('button', { name: words.person.openPassword })).toBeNull();
+    expect(screen.queryByRole('button', { name: words.person.openQr })).toBeNull();
+    await user.click(screen.getByRole('button', { name: words.person.moreActs }));
+    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
+      words.person.switchOff,
+    ]);
+  });
+
+  it('The QR code opens in a dialog that issues one, and “Done” closes it', async () => {
+    const { api } = open('EMP-0006');
+    await screen.findByRole('heading', { level: 2, name: 'Đặng Hoài Nam' });
+
+    await user.click(screen.getByRole('button', { name: words.person.openQr }));
+
+    expect(await inDialog().findByRole('img', { name: words.person.qrImage })).toBeTruthy();
+    expect(api.issueQr).toHaveBeenCalledExactlyOnceWith(person('EMP-0006').id);
+    await user.click(inDialog().getByRole('button', { name: words.parts.done }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('Someone allowed locks a person who has not left, after a check in a dialog: they are stopped at their next step, and their record and code are kept; the page then offers to bring them back', async () => {
     const { api } = open('EMP-0006', { as: 'EMP-0001' });
     await screen.findByRole('heading', { level: 2, name: 'Đặng Hoài Nam' });
 
-    // the check first: nothing is locked until it is answered
-    await user.click(screen.getByRole('button', { name: words.person.archive }));
-    expect(api.archiveEmployee).not.toHaveBeenCalled();
-    await user.click(screen.getByRole('button', { name: words.person.archiveCancel }));
-    await user.click(screen.getByRole('button', { name: words.person.archive }));
-    await user.click(
-      screen.getByRole('button', {
-        name: words.person.archiveConfirm.replace('{{name}}', 'Đặng Hoài Nam'),
+    // the check first: nothing is switched off until it is answered
+    await fromMenu(words.person.switchOff);
+    expect(
+      screen.getByRole('dialog', {
+        name: words.person.switchOffTitle.replace('{{name}}', 'Đặng Hoài Nam'),
       }),
-    );
+    ).toBeTruthy();
+    expect(api.archiveEmployee).not.toHaveBeenCalled();
+    await user.click(inDialog().getByRole('button', { name: words.parts.cancel }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await fromMenu(words.person.switchOff);
+    await user.click(inDialog().getByRole('button', { name: words.person.switchOffConfirm }));
 
     expect(await screen.findByText(words.person.archived)).toBeTruthy();
+    expect(screen.queryByRole('dialog')).toBeNull();
     expect(api.archiveEmployee).toHaveBeenCalledOnce();
-    // the lock is gone and the unlock is offered instead
-    expect(screen.queryByRole('button', { name: words.person.archive })).toBeNull();
-    expect(screen.getByRole('button', { name: words.person.restore })).toBeTruthy();
+    // the status says so, the acts of a working person are gone and "bring back" is offered
+    expect(screen.getByText(words.staff.chipInactive)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: words.person.moreActs })).toBeNull();
+    expect(screen.queryByRole('button', { name: words.person.openPassword })).toBeNull();
+    expect(screen.getByRole('button', { name: words.person.switchOn })).toBeTruthy();
     expect(screen.queryByRole('button', { name: words.person.save })).toBeNull();
     expect((await api.getEmployee(person('EMP-0006').id)).employee).toMatchObject({
       archived: true,
@@ -884,123 +951,107 @@ describe('a person’s page', () => {
     expect(screen.queryByText('Đặng Hoài Nam')).toBeNull();
   });
 
-  it('A lock that fails says so, and one over a newer record is refused', async () => {
+  it('A switching off that fails says so inside the dialog, and one over a newer record says another change came first and checks the copy', async () => {
     const failing = open('EMP-0006', { cue: 'archiveEmployee:503' });
     await screen.findByRole('heading', { level: 2, name: 'Đặng Hoài Nam' });
-    await user.click(screen.getByRole('button', { name: words.person.archive }));
-    await user.click(
-      screen.getByRole('button', {
-        name: words.person.archiveConfirm.replace('{{name}}', 'Đặng Hoài Nam'),
-      }),
-    );
-    expect((await screen.findByRole('alert')).textContent).toContain(words.person.archiveFailed);
+    await fromMenu(words.person.switchOff);
+    await user.click(inDialog().getByRole('button', { name: words.person.switchOffConfirm }));
+    expect((await inDialog().findByRole('alert')).textContent).toBe(words.person.archiveFailed);
     failing.unmount();
 
-    open('EMP-0006', { cue: 'archiveEmployee:409' });
+    const stale = open('EMP-0006', { cue: 'archiveEmployee:409' });
     await screen.findByRole('heading', { level: 2, name: 'Đặng Hoài Nam' });
-    await user.click(screen.getByRole('button', { name: words.person.archive }));
-    await user.click(
-      screen.getByRole('button', {
-        name: words.person.archiveConfirm.replace('{{name}}', 'Đặng Hoài Nam'),
-      }),
-    );
-    expect((await screen.findByRole('alert')).textContent).toContain(words.person.conflict);
+    await fromMenu(words.person.switchOff);
+    await user.click(inDialog().getByRole('button', { name: words.person.switchOffConfirm }));
+    expect((await inDialog().findByRole('alert')).textContent).toBe(words.person.dialogConflict);
+    // the copy was checked, and the dialog stays for the next press
+    await waitFor(() => expect(stale.api.staffCopy.mock.calls.length).toBeGreaterThan(1));
+    expect(screen.getByRole('dialog')).toBeTruthy();
   });
 
-  it('Switched back on, a person who left is a working person again: no Inactive badge, the actions back, the record as it was', async () => {
+  it('Brought back, a person who left is a working person again: the working status, the acts back, the record as it was', async () => {
     const { api } = open('EMP-0008', { as: 'EMP-0001' });
     await screen.findByRole('heading', { level: 2, name: 'Hoàng Gia Huy' });
     expect(screen.getByText(words.staff.chipInactive)).toBeTruthy();
     expect(screen.queryByRole('button', { name: words.person.save })).toBeNull();
 
-    // the check first: nobody is unlocked until it is answered
-    await user.click(screen.getByRole('button', { name: words.person.restore }));
-    expect(api.restoreEmployee).not.toHaveBeenCalled();
-    await user.click(screen.getByRole('button', { name: words.person.restoreCancel }));
-    await user.click(screen.getByRole('button', { name: words.person.restore }));
-    await user.click(
-      screen.getByRole('button', {
-        name: words.person.restoreConfirm.replace('{{name}}', 'Hoàng Gia Huy'),
+    // the check first: nobody is switched on until it is answered
+    await user.click(screen.getByRole('button', { name: words.person.switchOn }));
+    expect(
+      screen.getByRole('dialog', {
+        name: words.person.switchOnTitle.replace('{{name}}', 'Hoàng Gia Huy'),
       }),
-    );
+    ).toBeTruthy();
+    expect(api.restoreEmployee).not.toHaveBeenCalled();
+    await user.click(inDialog().getByRole('button', { name: words.parts.cancel }));
+    await user.click(screen.getByRole('button', { name: words.person.switchOn }));
+    await user.click(inDialog().getByRole('button', { name: words.person.switchOnConfirm }));
 
-    expect(await screen.findByRole('button', { name: words.person.archive })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: words.person.moreActs })).toBeTruthy();
     expect(api.restoreEmployee).toHaveBeenCalledOnce();
     expect(screen.queryByText(words.staff.chipInactive)).toBeNull();
+    expect(screen.getByText(words.staff.chipActive)).toBeTruthy();
     expect(screen.queryByText(words.person.archived)).toBeNull();
     expect(screen.getByRole('button', { name: words.person.save })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: words.person.restore })).toBeNull();
+    expect(screen.queryByRole('button', { name: words.person.switchOn })).toBeNull();
     expect((await api.getEmployee(person('EMP-0008').id)).employee).toMatchObject({
       archived: false,
       code: 'EMP-0008',
     });
   });
 
-  it('The unlock is offered only on a person who left, and only to someone allowed to lock', async () => {
+  it('Bringing back is offered only on a person who left, and only to someone allowed to switch people off', async () => {
     const working = open('EMP-0006', { as: 'EMP-0001' });
     await screen.findByRole('heading', { level: 2, name: 'Đặng Hoài Nam' });
-    expect(screen.getByRole('button', { name: words.person.archive })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: words.person.restore })).toBeNull();
+    expect(screen.getByRole('button', { name: words.person.moreActs })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: words.person.switchOn })).toBeNull();
     working.unmount();
 
     const notAllowed = open('EMP-0008', { as: 'EMP-0004' });
     await screen.findByRole('heading', { level: 2, name: 'Hoàng Gia Huy' });
     expect(screen.getByText(words.staff.chipInactive)).toBeTruthy();
-    expect(screen.queryByRole('button', { name: words.person.restore })).toBeNull();
-    expect(screen.queryByRole('button', { name: words.person.archive })).toBeNull();
+    expect(screen.queryByRole('button', { name: words.person.switchOn })).toBeNull();
+    expect(screen.queryByRole('button', { name: words.person.moreActs })).toBeNull();
     notAllowed.unmount();
   });
 
-  it('An unlock the BFF refuses says so, and the page stays as it was', async () => {
+  it('A bringing back the BFF refuses says so, and the page stays as it was', async () => {
     const failing = open('EMP-0008', { cue: 'restoreEmployee:503' });
     await screen.findByRole('heading', { level: 2, name: 'Hoàng Gia Huy' });
-    await user.click(screen.getByRole('button', { name: words.person.restore }));
-    await user.click(
-      screen.getByRole('button', {
-        name: words.person.restoreConfirm.replace('{{name}}', 'Hoàng Gia Huy'),
-      }),
-    );
-    expect(
-      (await screen.findAllByRole('alert')).map((alert) => alert.textContent).join(' '),
-    ).toContain(words.person.restoreFailed);
+    await user.click(screen.getByRole('button', { name: words.person.switchOn }));
+    await user.click(inDialog().getByRole('button', { name: words.person.switchOnConfirm }));
+    expect((await inDialog().findByRole('alert')).textContent).toBe(words.person.restoreFailed);
+    await user.click(inDialog().getByRole('button', { name: words.parts.cancel }));
     expect(screen.getByText(words.staff.chipInactive)).toBeTruthy();
     expect(screen.queryByRole('button', { name: words.person.save })).toBeNull();
     failing.unmount();
 
     open('EMP-0008', { cue: 'restoreEmployee:409' });
     await screen.findByRole('heading', { level: 2, name: 'Hoàng Gia Huy' });
-    await user.click(screen.getByRole('button', { name: words.person.restore }));
-    await user.click(
-      screen.getByRole('button', {
-        name: words.person.restoreConfirm.replace('{{name}}', 'Hoàng Gia Huy'),
-      }),
-    );
-    expect(
-      (await screen.findAllByRole('alert')).map((alert) => alert.textContent).join(' '),
-    ).toContain(words.person.conflict);
+    await user.click(screen.getByRole('button', { name: words.person.switchOn }));
+    await user.click(inDialog().getByRole('button', { name: words.person.switchOnConfirm }));
+    expect((await inDialog().findByRole('alert')).textContent).toBe(words.person.dialogConflict);
     expect(screen.getByText(words.staff.chipInactive)).toBeTruthy();
   });
 
-  it('Both panels read in Vietnamese and in English', async () => {
+  it('Both confirms read in Vietnamese and in English', async () => {
     const left = open('EMP-0008', { language: 'vi' });
     await screen.findByRole('heading', { level: 2, name: 'Hoàng Gia Huy' });
-    await user.click(screen.getByRole('button', { name: wordsVi.person.restore }));
+    await user.click(screen.getByRole('button', { name: wordsVi.person.switchOn }));
     expect(
-      screen.getByRole('button', {
-        name: wordsVi.person.restoreConfirm.replace('{{name}}', 'Hoàng Gia Huy'),
+      screen.getByRole('dialog', {
+        name: wordsVi.person.switchOnTitle.replace('{{name}}', 'Hoàng Gia Huy'),
       }),
     ).toBeTruthy();
-    expect(screen.getByRole('button', { name: wordsVi.person.restoreCancel })).toBeTruthy();
+    expect(inDialog().getByRole('button', { name: wordsVi.person.switchOnConfirm })).toBeTruthy();
+    expect(inDialog().getByRole('button', { name: wordsVi.parts.cancel })).toBeTruthy();
     left.unmount();
 
     open('EMP-0006', { language: 'vi' });
     await screen.findByRole('heading', { level: 2, name: 'Đặng Hoài Nam' });
-    await user.click(screen.getByRole('button', { name: wordsVi.person.archive }));
-    expect(
-      screen.getByRole('button', {
-        name: wordsVi.person.archiveConfirm.replace('{{name}}', 'Đặng Hoài Nam'),
-      }),
-    ).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: wordsVi.person.moreActs }));
+    await user.click(screen.getByRole('menuitem', { name: wordsVi.person.switchOff }));
+    expect(inDialog().getByRole('button', { name: wordsVi.person.switchOffConfirm })).toBeTruthy();
   });
 
   it('A person who is not there says the page could not be loaded', async () => {

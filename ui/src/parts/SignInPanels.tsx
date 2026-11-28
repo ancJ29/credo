@@ -2,14 +2,12 @@ import { emailSchema, type EmployeeDoc } from '@credo/shared';
 import { Stack, Text, TextInput } from '@mantine/core';
 import { ActionRow } from '../components/molecules/ActionRow';
 import { ActionButton } from '../components/atoms/ActionButton';
-import { IconFingerprint, IconMail, IconQrcode } from '@tabler/icons-react';
+import { IconFingerprint, IconMail } from '@tabler/icons-react';
 import { type SubmitEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DetailCard } from './DetailCards';
 import { type PageProps, refusal } from '../page';
-import { QrCode } from './QrCode';
-import { CopyText } from '../components/molecules/CopyText';
-import { TYPE, WEIGHTS } from '../design-system/tokens';
+import { WEIGHTS } from '../design-system/tokens';
 import { FormMessage } from '../components/molecules/FormMessage';
 
 /** An email: a second name to sign in with, the root's alone to give or take back. No mail is ever
@@ -167,69 +165,6 @@ export function PasskeysPanel({
               </ActionButton>
             )}
           </>
-        )}
-      </Stack>
-    </DetailCard>
-  );
-}
-
-/** A QR code for one sign-in on a phone, within 15 minutes: the root's alone to show, its link
- * copied by a button, and a new code, which cancels the last, asked for first while one is shown.
- * The code and its link are held in this state alone. */
-export function QrPanel({ page, id }: { page: PageProps; id: string }) {
-  const { t } = useTranslation();
-  const [link, setLink] = useState<string | null>(null);
-  const [failed, setFailed] = useState(false);
-  const [asking, setAsking] = useState(false);
-
-  async function show() {
-    setFailed(false);
-    setAsking(false);
-    try {
-      const issued = await page.api.issueQr(id);
-      setLink(new URL(issued.link, window.location.origin).href);
-    } catch (error) {
-      refusal(error, page);
-      setFailed(true);
-    }
-  }
-
-  return (
-    <DetailCard icon={<IconQrcode size={14} />} title={t('person.qrTitle')}>
-      <Stack gap="sm" align="flex-start">
-        <Text c="dimmed">{t('person.qrText')}</Text>
-        {failed && <FormMessage kind="error">{t('person.qrFailed')}</FormMessage>}
-        {link !== null && (
-          <Stack gap="xs" w="100%">
-            <QrCode value={link} label={t('person.qrImage')} />
-            <CopyText
-              value={link}
-              label={t('operator.copyLink')}
-              about={t('person.qrTitle')}
-              field={t('person.qrLink')}
-            />
-            <Text {...TYPE.caption}>{t('person.qrOnce')}</Text>
-          </Stack>
-        )}
-        {asking ? (
-          <Stack gap="sm">
-            <Text>{t('person.qrNewAsk')}</Text>
-            <ActionRow>
-              <ActionButton meaning="main" onClick={() => void show()}>
-                {t('person.qrNewConfirm')}
-              </ActionButton>
-              <ActionButton meaning="other" onClick={() => setAsking(false)}>
-                {t('person.qrNewCancel')}
-              </ActionButton>
-            </ActionRow>
-          </Stack>
-        ) : (
-          <ActionButton
-            meaning="other"
-            onClick={() => (link === null ? void show() : setAsking(true))}
-          >
-            {link === null ? t('person.qrShow') : t('person.qrNew')}
-          </ActionButton>
         )}
       </Stack>
     </DetailCard>
