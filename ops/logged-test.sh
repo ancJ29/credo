@@ -111,6 +111,32 @@ LOGGED_GRACE_S=1 run_logged stubborn --expect 1 -- bash -c 'trap "" TERM; echo $
 check "the exit is 130, the log ends on it" "130 1" "$RC $(tail -n 1 "$LOGF" | grep -c '^== exit 130 after 0m0[0-5]s$' || true)"
 check "  the command is gone" 1 "$(sleep 0.3; if kill -0 "$(cat "$T/stubborn.pid" 2>/dev/null || echo 999999)" 2>/dev/null; then echo 0; else echo 1; fi)"
 
+echo "== the run line hides what follows a flag named key, token, password or secret; the command still gets it"
+# shellcheck disable=SC2016
+run_logged secret --expect 1 -- bash -c '[ "$0" = --password=hun""ter2 ] && [ "$2" = abc""123 ] && [ "$4" = s3cr""3t ] && echo received' \
+  --password=hunter2 --token abc123 --Secret s3cr3t --token --verbose
+check "the command received the real values, exit 0" "0 1" "$RC $(count '^received$' "$OUT")"
+check "  the run line shows *** and keeps the other arguments" 1 \
+  "$(count '^== run: bash -c .* --password=\*\*\* --token \*\*\* --Secret \*\*\* --token --verbose (in ' "$OUT")"
+check "  no value is in the log or on the terminal" "0 0" "$(grep -c -e hunter2 -e abc123 -e s3cr3t "$LOGF" || true) $(grep -c -e hunter2 -e abc123 -e s3cr3t <<<"$OUT" || true)"
+
+echo "== a terminal that takes nothing (a pipe nobody reads) does not stop the log or the command"
+mkfifo "$T/blocked.fifo"
+( exec 7<>"$T/blocked.fifo"; exec sleep 60 ) &
+holder=$!
+# shellcheck disable=SC2016
+big='i=0; while [ $i -lt 2000 ]; do echo "line $i xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"; i=$((i+1)); done; echo last'
+began=$(date +%s)
+RC=0
+OPS_LOG_DIR=$T/logs LOGGED_DRAIN_S=1 bash "$OPS_DIR/logged.sh" --name blocked --expect 1 -- bash -c "$big" >"$T/blocked.fifo" 2>&1 || RC=$?
+took=$(($(date +%s) - began))
+kill "$holder" 2>/dev/null || true
+wait "$holder" 2>/dev/null || true
+LOGF=$(find "$T/logs" -name '*-blocked-logged.log' | head -n 1)
+check "the exit is the command's, and it came in bounded time" "0 1" "$RC $([ "$took" -lt 15 ] && echo 1 || echo 0)"
+check "  the log holds every line, the last one and the exit line" "2000 1 1" \
+  "$(grep -c '^line ' "$LOGF") $(grep -c '^last$' "$LOGF") $(tail -n 1 "$LOGF" | grep -c '^== exit 0 after ' || true)"
+
 echo "== ops/watch-log.sh on the finished log: only the lines that change the next action, then its own exit"
 unset LOGGED_QUIET_S LOGGED_EXPECT_S
 export WATCH_POLL=1
@@ -155,6 +181,25 @@ RC=0
 WOUT=$(bash "$OPS_DIR/watch-log.sh" "$T/later.log" --silence 30 2>&1) || RC=$?
 wait
 check "it prints the start and the exit, and ends 0" "0 2" "$RC $(wc -l <<<"$WOUT" | tr -d ' ')"
+
+echo "== ops/watch-log.sh --name: armed before the run, it takes the first log of that name that is new"
+mkdir -p "$T/logs"
+printf '== OLD logged started now\n== exit 0 after 0m01s\n' >"$T/logs/2000-01-01-000000-armedrun-logged.log"
+WATCH_POLL=1 bash "$OPS_DIR/watch-log.sh" --name armedrun --dir "$T/logs" --silence 30 >"$T/armed.out" 2>&1 &
+watcher=$!
+sleep 2
+check "  nothing printed while no new log exists" 0 "$(wc -c <"$T/armed.out" | tr -d ' ')"
+run_logged armedrun --expect 1 -- bash -c 'echo hi; echo "RED  seen"; exit 0'
+RC=0
+wait "$watcher" || RC=$?
+check "it ends 0 on the new run's exit line, never reading the old log" "0 0 1 1 1" \
+  "$RC $(grep -c OLD "$T/armed.out") $(grep -c '^== armedrun logged started' "$T/armed.out") $(grep -c '^RED  seen$' "$T/armed.out") $(grep -c '^== exit 0 after' "$T/armed.out")"
+RC=0
+bash "$OPS_DIR/watch-log.sh" --name x "$T/x.log" >/dev/null 2>&1 || RC=$?
+check "a path with --name: exit 2" 2 "$RC"
+RC=0
+bash "$OPS_DIR/watch-log.sh" --dir "$T" "$T/x.log" >/dev/null 2>&1 || RC=$?
+check "--dir without --name: exit 2" 2 "$RC"
 
 echo "== ops/watch-log.sh refuses a bad call"
 RC=0

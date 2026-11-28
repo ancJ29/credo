@@ -8,8 +8,9 @@
 # Ctrl-C (130). The command runs as given, no eval, in --dir (default the current folder); a command of several
 # steps is passed as: bash -c '...'. ops/watch-log.sh reads the log from another place and turns a quiet
 # command, an overrun or a dead runner into one line each.
-# A secret never passes through it: it takes none and masks none. A command that needs one keeps its own pipe,
-# never a prompt on the terminal: the command runs in a background group with stdin /dev/null and with SIGTTIN and
+# A secret never passes through it: it takes none and masks none, and its "== run:" line shows every argument after
+# a flag whose name says key, token, password or secret (--password=x, --token x) as ***; a secret inside a bash -c
+# string is not seen, so a command that needs one keeps its own pipe, never a prompt on the terminal: the command runs in a background group with stdin /dev/null and with SIGTTIN and
 # SIGTTOU ignored, so reading the terminal fails with an error instead of stopping it; this runner only carries what
 # the command prints.
 # When the command ends, a child it left running that still holds its output is waited for a few seconds, then
@@ -122,9 +123,68 @@ cleanup_extra() {
   EXIT_NOTE="after $(elapsed)"
 }
 
+# a run line that shows no secret: the argument after a flag named key, token, password or secret is ***
+SHOWN=''
+hide_next=0
+for arg in "$@"; do
+  if [ "$hide_next" = 1 ]; then
+    hide_next=0
+    case $arg in -*) ;; *) SHOWN="$SHOWN ***"; continue ;; esac
+  fi
+  case $arg in
+    -*)
+      flag=$(printf '%s' "${arg%%=*}" | tr '[:upper:]' '[:lower:]')
+      case $flag in
+        *key* | *token* | *password* | *secret*)
+          if [ "$flag" != "$(printf '%s' "$arg" | tr '[:upper:]' '[:lower:]')" ]; then arg="${arg%%=*}=***"; else hide_next=1; fi ;;
+      esac ;;
+  esac
+  SHOWN="$SHOWN $arg"
+done
+
+# the screen is fed from the log, not by tee: tee writes the log and /dev/null, the terminal is fd 4
+exec 4>&1 1>/dev/null
+SCREEN_PID=''
+# final's last call, the exit line, waits a bounded time for the screen copy to catch up, then ends it
+# shellcheck disable=SC2329 # lib.sh's on_exit calls it
+final() {
+  echo "$*" | tee -a "$LOG" >/dev/null
+  case $* in '== exit '*' after '*) finish_screen ;; esac
+}
+# shellcheck disable=SC2329 # final calls it
+finish_screen() {
+  [ -n "$SCREEN_PID" ] || return 0
+  for _ in $(seq 1 $((DRAIN_S * 10))); do
+    alive "$SCREEN_PID" || break
+    sleep 0.1
+  done
+  # a follower stuck on a terminal that takes nothing has nothing to clean up: KILL, no grace
+  { kill -KILL -- "-$SCREEN_PID" 2>/dev/null || kill -KILL "$SCREEN_PID" 2>/dev/null || true; wait "$SCREEN_PID" || true; } 2>/dev/null
+  SCREEN_PID=''
+}
+# follow: the log, line by line, to the terminal; a blocked terminal blocks only this, and it ends after the exit line
+follow() {
+  local line pending=''
+  exec 5<"$LOG"
+  while :; do
+    if IFS= read -r line <&5; then
+      line=$pending$line
+      pending=''
+      printf '%s\n' "$line" >&4
+      case $line in '== exit '*' after '*) exit 0 ;; esac
+    elif [ -n "$line" ]; then
+      pending=$pending$line
+    else
+      sleep 0.1
+    fi
+  done
+}
+
 log_start "$NAME" logged
+follow >/dev/null 2>&1 &
+SCREEN_PID=$!
 echo "== expect: $EXPECT_TEXT, to end about $(clock $((START + EXPECT_S))); the quiet limit is $(dur "$QUIET_S"); the log is $LOG"
-echo "== run: $* (in $RUN_DIR)"
+echo "== run:$SHOWN (in $RUN_DIR)"
 
 : >"$WORK/last"
 mkfifo "$WORK/cmd.fifo"
@@ -135,7 +195,7 @@ mkfifo "$WORK/cmd.fifo"
     : >"$WORK/last"
     [ -e "$WORK/seen" ] || : >"$WORK/seen"
   done <"$WORK/cmd.fifo"
-) &
+) 4>&- &
 READER_PID=$!
 (
   # a background group that reads the terminal is stopped, and bash 3.2's wait never returns for a stopped job:
@@ -143,10 +203,10 @@ READER_PID=$!
   trap '' TTIN TTOU
   cd "$RUN_DIR" || exit 2
   exec "$@"
-) >"$WORK/cmd.fifo" 2>&1 </dev/null &
+) >"$WORK/cmd.fifo" 2>&1 </dev/null 4>&- &
 CMD_PID=$!
 CMD_PGID=$CMD_PID
-beat &
+beat 4>&- &
 BEAT_PID=$!
 
 rc=0

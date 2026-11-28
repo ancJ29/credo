@@ -14,8 +14,8 @@
 # walks-served.sh), which the walks workflow runs; and ops/seed.sh whole (/health must
 # name its own commit, the box above its floor, no key, address or password in its log) and the seed
 # workflow's guards.
-# Expected length: about a minute with a cold Go cache, about 40 seconds with a warm one, plus about 25 seconds for
-# ops/logged-test.sh (the runner's and the watcher's own tests).
+# Expected length: 7 to 12.5 minutes, as measured on 2026-11-27 (run it through ops/logged.sh with --expect 13);
+# ops/logged-test.sh (the runner's and the watcher's own tests) is about 30 seconds of it.
 set -euo pipefail
 # The tests' own marker: lib.sh's real_ok refuses the tests' two switches on an environment that may hold
 # real data unless this is set beside them.
