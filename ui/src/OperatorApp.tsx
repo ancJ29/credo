@@ -1,5 +1,5 @@
 import { JOIN_PATH, type Language, LANGUAGES } from '@credo/shared';
-import { QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router';
 import { AddClientPage } from './pages/operator/AddClientPage';
@@ -72,7 +72,16 @@ function Joining({ api, device, passkeys, test }: Props) {
   );
 }
 
-function Console({ api, device, passkeys, build, test }: Props) {
+function Console(props: Props) {
+  const [client] = useState(makeQueryClient);
+  return (
+    <QueryClientProvider client={client}>
+      <ConsoleBody {...props} />
+    </QueryClientProvider>
+  );
+}
+
+function ConsoleBody({ api, device, passkeys, build, test }: Props) {
   const [phase, setPhase] = useState<'loading' | 'unavailable' | 'signedOut' | 'signedIn'>(() =>
     device.operatorAuthId() ? 'loading' : 'signedOut',
   );
@@ -92,11 +101,12 @@ function Console({ api, device, passkeys, build, test }: Props) {
   /** What the pages read is held in one cache for the operator signed in and the console's round,
    * dropped when either changes, at sign-out and at a 401. */
   const owner = `${round}/${phase === 'signedIn' ? who.id : ''}`;
-  const queries = useMemo(() => {
-    void owner;
-    return makeQueryClient();
-  }, [owner]);
-  useEffect(() => () => queries.clear(), [queries]);
+  const queries = useQueryClient();
+  const [held, setHeld] = useState(owner);
+  if (held !== owner) {
+    setHeld(owner);
+    queries.clear();
+  }
   const pageApi = useMemo(() => withStaleMarks(api, queries), [api, queries]);
 
   useEffect(() => {
@@ -118,10 +128,8 @@ function Console({ api, device, passkeys, build, test }: Props) {
     );
   }, [api, device, attempt]);
 
-  const refused = () => {
-    queries.clear();
-    setEnded('idle');
-  };
+  // The page stays under the prompt, so what it holds stays; another operator's sign-in changes the owner.
+  const refused = () => setEnded('idle');
 
   const leave = () => {
     device.clearOperatorAuthId();
@@ -177,95 +185,85 @@ function Console({ api, device, passkeys, build, test }: Props) {
 
   return (
     <Providers colour={BEFORE_CONFIG.colour} language={chosen} test={test}>
-      <QueryClientProvider client={queries}>
-        {phase === 'loading' || phase === 'unavailable' ? (
-          <Boot status={phase} hop={hop} onRetry={retry} />
-        ) : phase === 'signedOut' ? (
-          <OperatorSignIn
-            status={signIn}
-            languages={LANGUAGES}
-            onLanguage={chooseLanguage}
-            onSubmit={() => void submitSignIn()}
-          />
-        ) : (
-          <OperatorPage
-            name={who.name}
-            shown={device.menuShown()}
-            onShown={device.setMenuShown}
-            onLanguage={chooseLanguage}
-            onSignOut={() => void signOut()}
-          >
-            <Routes key={round}>
-              <Route
-                path="/operator/clients"
-                element={<ClientsPage api={pageApi} onSignedOut={refused} />}
-              />
-              <Route
-                path="/operator/clients/new"
-                element={<AddClientPage api={pageApi} onSignedOut={refused} />}
-              />
-              <Route
-                path="/operator/clients/:code/root-password"
-                element={
-                  <RootPasswordPage api={pageApi} passkeys={passkeys} onSignedOut={refused} />
-                }
-              />
-              <Route
-                path="/operator/clients/:code/delete"
-                element={
-                  <DeleteClientPage api={pageApi} passkeys={passkeys} onSignedOut={refused} />
-                }
-              />
-              <Route
-                path="/operator/clients/:code/move"
-                element={<MoveClientPage api={pageApi} passkeys={passkeys} onSignedOut={refused} />}
-              />
-              <Route
-                path="/operator/operators"
-                element={<OperatorsPage api={pageApi} onSignedOut={refused} />}
-              />
-              <Route
-                path="/operator/operators/new"
-                element={
-                  <AddOperatorPage api={pageApi} passkeys={passkeys} onSignedOut={refused} />
-                }
-              />
-              <Route
-                path="/operator/operators/:id/link"
-                element={
-                  <OperatorLinkPage api={pageApi} passkeys={passkeys} onSignedOut={refused} />
-                }
-              />
-              <Route
-                path="/operator/operators/:id/delete"
-                element={
-                  <DeleteOperatorPage api={pageApi} passkeys={passkeys} onSignedOut={refused} />
-                }
-              />
-              <Route
-                path="/operator/passkeys"
-                element={<PasskeysPage api={pageApi} passkeys={passkeys} onSignedOut={refused} />}
-              />
-              <Route
-                path="/operator/services"
-                element={<ServicesPage api={pageApi} build={build} onSignedOut={refused} />}
-              />
-              <Route path="/operator/more" element={<MorePage />} />
-              {SOON_PAGES.map((page) => (
-                <Route key={page.id} path={page.path} element={<SoonPage label={page.label} />} />
-              ))}
-              <Route path="*" element={<Navigate to={OPERATOR_PAGES[0].path} replace />} />
-            </Routes>
-            {ended !== null && (
-              <SessionEnded
-                status={ended}
-                onContinue={() => void goOn()}
-                onSignOut={() => void signOut()}
-              />
-            )}
-          </OperatorPage>
-        )}
-      </QueryClientProvider>
+      {phase === 'loading' || phase === 'unavailable' ? (
+        <Boot status={phase} hop={hop} onRetry={retry} />
+      ) : phase === 'signedOut' ? (
+        <OperatorSignIn
+          status={signIn}
+          languages={LANGUAGES}
+          onLanguage={chooseLanguage}
+          onSubmit={() => void submitSignIn()}
+        />
+      ) : (
+        <OperatorPage
+          name={who.name}
+          shown={device.menuShown()}
+          onShown={device.setMenuShown}
+          onLanguage={chooseLanguage}
+          onSignOut={() => void signOut()}
+        >
+          <Routes key={round}>
+            <Route
+              path="/operator/clients"
+              element={<ClientsPage api={pageApi} onSignedOut={refused} />}
+            />
+            <Route
+              path="/operator/clients/new"
+              element={<AddClientPage api={pageApi} onSignedOut={refused} />}
+            />
+            <Route
+              path="/operator/clients/:code/root-password"
+              element={<RootPasswordPage api={pageApi} passkeys={passkeys} onSignedOut={refused} />}
+            />
+            <Route
+              path="/operator/clients/:code/delete"
+              element={<DeleteClientPage api={pageApi} passkeys={passkeys} onSignedOut={refused} />}
+            />
+            <Route
+              path="/operator/clients/:code/move"
+              element={<MoveClientPage api={pageApi} passkeys={passkeys} onSignedOut={refused} />}
+            />
+            <Route
+              path="/operator/operators"
+              element={<OperatorsPage api={pageApi} onSignedOut={refused} />}
+            />
+            <Route
+              path="/operator/operators/new"
+              element={<AddOperatorPage api={pageApi} passkeys={passkeys} onSignedOut={refused} />}
+            />
+            <Route
+              path="/operator/operators/:id/link"
+              element={<OperatorLinkPage api={pageApi} passkeys={passkeys} onSignedOut={refused} />}
+            />
+            <Route
+              path="/operator/operators/:id/delete"
+              element={
+                <DeleteOperatorPage api={pageApi} passkeys={passkeys} onSignedOut={refused} />
+              }
+            />
+            <Route
+              path="/operator/passkeys"
+              element={<PasskeysPage api={pageApi} passkeys={passkeys} onSignedOut={refused} />}
+            />
+            <Route
+              path="/operator/services"
+              element={<ServicesPage api={pageApi} build={build} onSignedOut={refused} />}
+            />
+            <Route path="/operator/more" element={<MorePage />} />
+            {SOON_PAGES.map((page) => (
+              <Route key={page.id} path={page.path} element={<SoonPage label={page.label} />} />
+            ))}
+            <Route path="*" element={<Navigate to={OPERATOR_PAGES[0].path} replace />} />
+          </Routes>
+          {ended !== null && (
+            <SessionEnded
+              status={ended}
+              onContinue={() => void goOn()}
+              onSignOut={() => void signOut()}
+            />
+          )}
+        </OperatorPage>
+      )}
     </Providers>
   );
 }

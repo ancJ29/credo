@@ -1,5 +1,6 @@
 import type { UserView } from '@credo/shared';
-import { type QueryKey, useQuery, useQueryClient } from '@tanstack/react-query';
+import { hashKey, type QueryKey, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect } from 'react';
 import { type Api, ApiError } from './api';
 
 /** What every page of the staff area is given. */
@@ -55,10 +56,16 @@ export function useLoad<T>(
   { fresh = false }: { fresh?: boolean } = {},
 ): { status: 'loading' | 'failed' | 'ready'; data: T | null; reload: () => void } {
   const client = useQueryClient();
+  const hash = hashKey(key);
+  // A read that is no use later, such as one's own passkey challenge, is not kept once its page leaves.
+  useEffect(
+    () => () => {
+      if (fresh) client.removeQueries({ predicate: (held) => held.queryHash === hash });
+    },
+    [client, fresh, hash],
+  );
   const query = useQuery({
     queryKey: key,
-    // A read that is no use later, such as one's own passkey challenge, is not kept.
-    gcTime: fresh ? 0 : undefined,
     queryFn: async () => {
       try {
         return await load();
