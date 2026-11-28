@@ -729,7 +729,7 @@ export function createApi({
     /** The staff copy: the setup and every person when the version sent is not the BFF's, or "no
      * change" when it is. No version is none held. */
     async staffCopy(version: string): Promise<StaffCopy> {
-      const sent = version === '' ? '' : `?version=${version}`;
+      const sent = version === '' ? '' : `?version=${encodeURIComponent(version)}`;
       const response = await send('GET', `${copyRoute('staff')}${sent}`);
       if (!response.ok) throw new ApiError(response.status);
       return await read(response, staffCopySchema);

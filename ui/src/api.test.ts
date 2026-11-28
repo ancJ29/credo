@@ -490,6 +490,30 @@ describe('the API client', () => {
       ]);
     });
 
+    it('asks the staff copy with no query for no version and the version held otherwise, reads both answers and refuses any other status', async () => {
+      const version = 'a'.repeat(64);
+      const setup = { departments: [], positions: [], extra: {} };
+      const { calls, api } = fake(
+        json({ changed: true, version, data: { setup, people: [personDoc] } }),
+        json({ changed: false, version }),
+        json({}, 403),
+      );
+
+      expect(await api.staffCopy('')).toMatchObject({
+        changed: true,
+        version,
+        data: { people: [{ version: 'e1' }] },
+      });
+      expect(await api.staffCopy(version)).toEqual({ changed: false, version });
+      await expect(api.staffCopy('b c')).rejects.toMatchObject({ status: 403 });
+      expect(calls.map((call) => call.path)).toEqual([
+        '/api/copies/staff',
+        `/api/copies/staff?version=${version}`,
+        '/api/copies/staff?version=b%20c',
+      ]);
+      expect(calls.map((call) => call.init.method)).toEqual(['GET', 'GET', 'GET']);
+    });
+
     it('adds a person, a code already taken being a result, and reads the first password the root is given', async () => {
       const added = { employee: personDoc, password: 'Abcdef1!' };
       const { calls, api } = fake(json(added, 201), json({}, 409), json({}, 503));
