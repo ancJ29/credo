@@ -72,11 +72,13 @@ type Props = {
   /** Set once a value was refused: the field says why. */
   refused: boolean;
   readOnly: boolean;
+  /** What a newer save holds, said under the box. */
+  newer?: string;
   onChange: (value: string) => void;
 };
 
 /** One of the company's own fields, drawn by its kind and named in the language shown. */
-export function OwnFieldInput({ field, value, refused, readOnly, onChange }: Props) {
+export function OwnFieldInput({ field, value, refused, readOnly, newer, onChange }: Props) {
   const { t, i18n } = useTranslation();
   const label = field.label[i18n.language as Language];
   const error = refused ? t(INVALID[field.kind]) : undefined;
@@ -87,6 +89,7 @@ export function OwnFieldInput({ field, value, refused, readOnly, onChange }: Pro
         value={value}
         disabled={readOnly}
         error={error}
+        description={newer}
         onChange={(event) => onChange(event.currentTarget.value)}
         data={[
           { value: '', label: t('fields.noneChosen') },
@@ -110,6 +113,7 @@ export function OwnFieldInput({ field, value, refused, readOnly, onChange }: Pro
       inputMode={field.kind === 'number' ? 'decimal' : undefined}
       readOnly={readOnly}
       error={error}
+      description={newer}
       value={value}
       onChange={(event) => onChange(event.currentTarget.value)}
     />

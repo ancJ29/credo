@@ -12,8 +12,8 @@ const NO_RETRY = () => undefined;
  * The shell of a list page: the heading, an optional action row beside it, and the body inside the
  * `Loaded` wrapper. A client's own list page takes this rather than writing the shell again. `status`
  * is the data's load state; `recordStatus` is the status of the record the page shows, a chip beside
- * the title, `subtitle` the line under it, and `back` the way back, a link above it. The heading is
- * `PageHeader`'s, the one way on every page.
+ * the title, `subtitle` the line under it, `lead` a picture before it and `tags` words after it, and
+ * `back` the way back, a link above it. The heading is `PageHeader`'s, the one way on every page.
  */
 export function PageShell({
   title,
@@ -23,6 +23,8 @@ export function PageShell({
   back,
   recordStatus,
   subtitle,
+  lead,
+  tags,
   children,
 }: {
   title: string;
@@ -32,12 +34,21 @@ export function PageShell({
   back?: { href: string; children: string };
   recordStatus?: Status;
   subtitle?: string;
+  lead?: ReactNode;
+  tags?: ReactNode;
   children: ReactNode;
 }) {
   return (
     <Stack gap="lg">
       {back && <BackLink {...back} />}
-      <PageHeader title={title} actions={actions} status={recordStatus} subtitle={subtitle} />
+      <PageHeader
+        title={title}
+        actions={actions}
+        status={recordStatus}
+        subtitle={subtitle}
+        lead={lead}
+        tags={tags}
+      />
       <Loaded status={status} onRetry={onRetry ?? NO_RETRY}>
         {children}
       </Loaded>

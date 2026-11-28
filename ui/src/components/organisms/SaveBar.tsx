@@ -1,7 +1,7 @@
 import { Group, Paper, Text, ThemeIcon } from '@mantine/core';
+import { useMediaQuery } from '@mantine/hooks';
 import { useTranslation } from 'react-i18next';
-import { TONES } from '../../design-system/tokens';
-import { usePhone } from '../../usePhone';
+import { PHONE_QUERY, TONES } from '../../design-system/tokens';
 import { ActionButton } from '../atoms/ActionButton';
 import classes from './SaveBar.module.css';
 
@@ -21,7 +21,7 @@ export function SaveBar({
 }) {
   const { t } = useTranslation();
   /** On a phone the one main button reads "Save". */
-  const phone = usePhone();
+  const phone = useMediaQuery(PHONE_QUERY);
   return (
     <Paper withBorder shadow="md" p="sm" className={classes.bar} data-testid="save-bar">
       <Group justify="space-between" gap="md">

@@ -16,7 +16,7 @@ export function PageTabs({
   onChange: (value: string) => void;
 }) {
   return (
-    <Tabs value={value} onChange={(next) => onChange(next ?? value)} keepMounted={false}>
+    <Tabs value={value} onChange={(next) => onChange(next as string)} keepMounted={false}>
       <Tabs.List className={classes.list}>
         {tabs.map((tab) => (
           <Tabs.Tab key={tab.value} value={tab.value} className={classes.tab}>

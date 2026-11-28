@@ -2,7 +2,7 @@ import { DEMO_ROOT_NAME } from '@credo/shared/demo';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { openApp, person } from '../../tests/open';
+import { openApp, person, startEditing } from '../../tests/open';
 import { ApiError } from '../api';
 import { DICTIONARIES } from '../i18n';
 
@@ -10,13 +10,14 @@ const words = DICTIONARIES.en;
 const wordsVi = DICTIONARIES.vi;
 const hung = person('EMP-0002');
 const at = `/staff/${hung.id}`;
-const open = () => screen.findByRole('button', { name: words.history.open });
+/** The History tab, found; pressing it reads the history. */
+const tab = () => screen.findByRole('tab', { name: words.person.tab.history });
+const open = async () => userEvent.click(await tab());
 
-describe('the history card of a person’s page', () => {
-  it('stays closed and makes no call until pressed, then reads what was done, newest first, with the fields by name, who and when', async () => {
+describe('the history tab of a person’s page', () => {
+  it('makes no call until its tab is opened, then reads what was done, newest first, with the fields by name, who and when', async () => {
     const { api } = openApp(at);
-    const press = await open();
-    expect(screen.getByRole('heading', { name: words.history.title })).toBeTruthy();
+    const press = await tab();
     expect(api.personHistory).not.toHaveBeenCalled();
     await api.saveEmployee(hung.id, {
       version: 'e1',
@@ -46,7 +47,7 @@ describe('the history card of a person’s page', () => {
 
   it('says so when nothing was done to the person', async () => {
     openApp(at);
-    await userEvent.click(await open());
+    await open();
 
     expect(await screen.findByText(words.history.empty)).toBeTruthy();
   });
@@ -69,7 +70,9 @@ describe('the history card of a person’s page', () => {
           spied.personHistory.mockResolvedValueOnce({ lines: [line], next: null }),
       });
       const dictionary = language === 'en' ? words : wordsVi;
-      await userEvent.click(await screen.findByRole('button', { name: dictionary.history.open }));
+      await userEvent.click(
+        await screen.findByRole('tab', { name: dictionary.person.tab.history }),
+      );
       const fields = `${dictionary.person.name}, ${language === 'en' ? 'Shirt size' : 'Cỡ áo'}`;
       expect(
         await screen.findByText(dictionary.history.changed.replace('{{fields}}', fields)),
@@ -87,9 +90,9 @@ describe('the history card of a person’s page', () => {
           .mockRejectedValueOnce(new ApiError(503));
       },
     });
-    await open();
+    await tab();
     for (let n = 0; n < 22; n++) await api.setPassword(hung.id, null);
-    await userEvent.click(await open());
+    await open();
     expect(await screen.findAllByText(words.history.did.password)).toHaveLength(20);
 
     await userEvent.click(screen.getByRole('button', { name: words.history.more }));
@@ -105,9 +108,9 @@ describe('the history card of a person’s page', () => {
 
   it('keeps the lines of every page asked for when a third page follows', async () => {
     const { api } = openApp(at);
-    await open();
+    await tab();
     for (let n = 0; n < 45; n++) await api.setPassword(hung.id, null);
-    await userEvent.click(await open());
+    await open();
     await screen.findAllByText(words.history.did.password);
 
     await userEvent.click(screen.getByRole('button', { name: words.history.more }));
@@ -119,7 +122,7 @@ describe('the history card of a person’s page', () => {
 
   it('says a read that failed could not be loaded and reads again when pressed', async () => {
     const { api } = openApp(at, { cue: 'personHistory:503' });
-    await userEvent.click(await open());
+    await open();
 
     expect((await screen.findByRole('alert')).textContent).toBe(words.history.failed);
     await userEvent.click(screen.getByRole('button', { name: words.history.open }));
@@ -128,14 +131,17 @@ describe('the history card of a person’s page', () => {
     expect(api.personHistory).toHaveBeenCalledTimes(2);
   });
 
-  it('closes with the form a save redraws, and pressed again shows the save', async () => {
+  it('is read again after a save, by the version it was read at, when its tab is opened again', async () => {
     const { api } = openApp(at);
-    await userEvent.click(await open());
+    await open();
     await screen.findByText(words.history.empty);
+    await userEvent.click(screen.getByRole('tab', { name: words.person.tab.profile }));
+    await startEditing();
     await userEvent.type(await screen.findByLabelText(words.person.phone), '0909');
     await userEvent.click(screen.getByRole('button', { name: words.person.save }));
+    await screen.findByText(words.person.saved);
 
-    await userEvent.click(await open());
+    await open();
     expect(await screen.findByText(words.history.did.save)).toBeTruthy();
     expect(api.personHistory).toHaveBeenCalledTimes(2);
   });
@@ -156,7 +162,7 @@ describe('the history card of a person’s page', () => {
         override: (spied) =>
           spied.personHistoryBy.mockResolvedValue({ lines: [own()], next: null }),
       });
-      await userEvent.click(await open());
+      await open();
       await screen.findByText(words.history.empty);
       expect(api.personHistoryBy).not.toHaveBeenCalled();
       expect(screen.getByRole('radio', { name: words.history.side.to })).toHaveProperty(
@@ -179,7 +185,7 @@ describe('the history card of a person’s page', () => {
 
     it('says so when the person has done nothing', async () => {
       openApp(at);
-      await userEvent.click(await open());
+      await open();
       await userEvent.click(await by());
 
       expect(await screen.findByText(words.history.emptyBy)).toBeTruthy();
@@ -196,7 +202,7 @@ describe('the history card of a person’s page', () => {
             next: null,
           }),
       });
-      await userEvent.click(await open());
+      await open();
       await userEvent.click(await by());
 
       const link = await screen.findByRole('link', { name: lan.name });
@@ -222,7 +228,7 @@ describe('the history card of a person’s page', () => {
               next: null,
             }),
       });
-      await userEvent.click(await open());
+      await open();
       await userEvent.click(await by());
       await screen.findByText(words.history.by.customerSave);
 
@@ -238,7 +244,7 @@ describe('the history card of a person’s page', () => {
 
     it('says a failed read could not be loaded and reads that side again when pressed', async () => {
       const { api } = openApp(at, { cue: 'personHistoryBy:503' });
-      await userEvent.click(await open());
+      await open();
       await screen.findByText(words.history.empty);
       await userEvent.click(await by());
 
@@ -252,7 +258,7 @@ describe('the history card of a person’s page', () => {
 
     it('draws the switch in the language shown', async () => {
       openApp(at, { language: 'vi' });
-      await userEvent.click(await screen.findByRole('button', { name: wordsVi.history.open }));
+      await userEvent.click(await screen.findByRole('tab', { name: wordsVi.person.tab.history }));
 
       expect(await screen.findByRole('radio', { name: wordsVi.history.side.by })).toBeTruthy();
       expect(screen.getByRole('radio', { name: wordsVi.history.side.to })).toBeTruthy();

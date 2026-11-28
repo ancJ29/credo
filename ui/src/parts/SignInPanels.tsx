@@ -7,7 +7,8 @@ import { type SubmitEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DetailCard } from './DetailCards';
 import { type PageProps, refusal } from '../page';
-import { WEIGHTS } from '../design-system/tokens';
+import { Dialog } from '../components/organisms/Dialog';
+import { DetailField } from '../components/molecules/DetailField';
 import { FormMessage } from '../components/molecules/FormMessage';
 
 /** An email: a second name to sign in with, the root's alone to give or take back. No mail is ever
@@ -102,9 +103,7 @@ export function EmailPanel({
   );
 }
 
-/** A person's passkeys, the root's alone: how many they hold, and one press, asked first, that
- * removes them all, signing the person out everywhere, for a lost phone. It shows while one is
- * held, and after a removal says so, by name. */
+/** A person's passkeys, the root's alone: how many they hold, and one press that opens a confirm, in a dialog, which removes them all, signing the person out everywhere, for a lost phone. It shows while one is held, and after a removal says so, by name. */
 export function PasskeysPanel({
   page,
   id,
@@ -121,10 +120,12 @@ export function PasskeysPanel({
 }) {
   const { t } = useTranslation();
   const [asking, setAsking] = useState(false);
+  const [busy, setBusy] = useState(false);
   const [outcome, setOutcome] = useState<'removed' | 'failed' | null>(null);
 
   async function removeAll() {
     setOutcome(null);
+    setBusy(true);
     try {
       await page.api.removePersonPasskeys(id);
       setAsking(false);
@@ -132,9 +133,9 @@ export function PasskeysPanel({
       onRemoved();
     } catch (error) {
       refusal(error, page);
-      setAsking(false);
       setOutcome('failed');
     }
+    setBusy(false);
   }
 
   if (held === 0 && outcome !== 'removed') return null;
@@ -145,28 +146,47 @@ export function PasskeysPanel({
           <FormMessage kind="success">{t('person.passkeysRemoved', { name })}</FormMessage>
         ) : (
           <>
-            <Text fw={WEIGHTS.label}>{t('person.passkeysHeld', { count: held })}</Text>
+            <DetailField
+              label={t('person.passkeysTitle')}
+              value={t('person.passkeysHeld', { count: held })}
+            />
             <Text c="dimmed">{t('person.passkeysText', { name })}</Text>
-            {outcome === 'failed' && (
-              <FormMessage kind="error">{t('person.passkeysFailed')}</FormMessage>
-            )}
-            {asking ? (
-              <ActionRow>
-                <ActionButton meaning="main" onClick={() => void removeAll()}>
-                  {t('person.passkeysConfirm', { name })}
-                </ActionButton>
-                <ActionButton meaning="other" onClick={() => setAsking(false)}>
-                  {t('person.passkeysCancel')}
-                </ActionButton>
-              </ActionRow>
-            ) : (
-              <ActionButton meaning="other" onClick={() => setAsking(true)}>
-                {t('person.passkeysRemove')}
-              </ActionButton>
-            )}
+            <ActionButton meaning="other" onClick={() => setAsking(true)}>
+              {t('person.passkeysRemoveAll')}
+            </ActionButton>
           </>
         )}
       </Stack>
+      {asking && (
+        <Dialog
+          opened
+          onClose={() => {
+            setAsking(false);
+            setOutcome(null);
+          }}
+          title={t('person.passkeysAsk', { name })}
+          problem={outcome === 'failed' ? t('person.passkeysFailed') : undefined}
+          acts={{
+            main: {
+              label: t('person.passkeysConfirm', { name }),
+              onClick: () => void removeAll(),
+              busy,
+            },
+            others: [
+              {
+                label: t('person.passkeysCancel'),
+                onClick: () => {
+                  setAsking(false);
+                  setOutcome(null);
+                },
+              },
+            ],
+            danger: true,
+          }}
+        >
+          <Text>{t('person.passkeysText', { name })}</Text>
+        </Dialog>
+      )}
     </DetailCard>
   );
 }

@@ -3,7 +3,15 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation, useNavigate } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
-import { changeCopy, changePeople, changeSetup, openApp, person } from '../../../tests/open';
+import {
+  changeCopy,
+  changePeople,
+  changeSetup,
+  editing,
+  openApp,
+  person,
+  startEditing,
+} from '../../../tests/open';
 import { draw } from '../../../tests/render';
 import { App } from '../../App';
 import { sceneParts } from '../../scene';
@@ -24,7 +32,10 @@ const user = userEvent.setup({ delay: null });
 
 const PHOTO = Object.values(DEMO_PHOTOS)[0];
 const menu = () => within(screen.getAllByRole('navigation', { name: words.nav.menu })[0]);
-const at = (code: string) => `/staff/${person(code).id}`;
+/** A person's page, read first: the acts of the header are there. */
+const readAt = (code: string) => `/staff/${person(code).id}`;
+/** A person's page opened already editing, as the router's state says: the details are boxes. */
+const at = (code: string) => editing(readAt(code));
 
 /** The pencil's words on a row of the staff page, by the name the row shows. */
 const edit = (name: string) => words.setup.edit.replace('{{name}}', name);
@@ -72,6 +83,7 @@ describe('the company’s optional fields', () => {
 
       // and what was stored stays: a save of the name keeps the second phone
       await user.click(screen.getAllByRole('link', { name: 'Phạm Quốc Bảo' })[0]);
+      await startEditing();
       await user.clear(await screen.findByLabelText(starting(words.person.name)));
       await enter(screen.getByLabelText(starting(words.person.name)), 'Bảo');
       await user.click(screen.getByRole('button', { name: words.person.save }));
@@ -180,6 +192,7 @@ describe('the company’s own fields', () => {
     await user.type(screen.getByLabelText(words.addPerson.personalPhone), ' 0909 000 111 ');
     await user.click(screen.getByRole('button', { name: words.addPerson.submit }));
     await user.click(await screen.findByRole('link', { name: words.addPerson.open }));
+    await startEditing();
 
     const second = await screen.findByLabelText<HTMLInputElement>(words.person.personalPhone);
     expect(second.value).toBe('0909 000 111');
@@ -235,10 +248,10 @@ describe('the company’s own fields', () => {
       await user.click(await screen.findByRole('link', { name: words.addPerson.open }));
 
       // on the person's page and in the list
-      expect(await screen.findByDisplayValue('41.5')).toBeTruthy();
-      expect(screen.getByLabelText<HTMLSelectElement>('Contract type').value).toBe('permanent');
-      expect(screen.getByLabelText('Vehicle plate')).toBeTruthy();
-      expect(screen.getByLabelText('Contract date')).toBeTruthy();
+      expect(await screen.findByText('41.5')).toBeTruthy();
+      expect(screen.getByText('Permanent')).toBeTruthy();
+      expect(screen.getByText('51C-999.99')).toBeTruthy();
+      expect(screen.getByText('Contract date')).toBeTruthy();
       expect(api.addEmployee).toHaveBeenCalledWith(
         expect.objectContaining({
           extra: { shoe: 41.5, contract: 'permanent', plate: '51C-999.99' },
@@ -508,7 +521,7 @@ const changeCode = () => user.click(screen.getByRole('button', { name: words.per
 
 describe('a code changed', () => {
   it('The root changes a person’s code in a dialog: from then on they sign in with the new one, they are signed out everywhere, the dialog closes and the page says so, and nothing that names the person changes', async () => {
-    const { api } = openApp(at('EMP-0004'));
+    const { api } = openApp(readAt('EMP-0004'));
     await openCode();
     await user.type(codeBox(), 'nv-12');
 
@@ -523,11 +536,10 @@ describe('a code changed', () => {
       code: 'nv-12',
     });
     expect(screen.getByText('NV-12')).toBeTruthy();
-    expect(screen.getByText(words.person.signInReady.replace('{{code}}', 'NV-12'))).toBeTruthy();
     // the same person, by id: their department is still theirs
-    expect(
-      screen.getByLabelText<HTMLSelectElement>(words.person.department).selectedOptions[0]?.text,
-    ).toBe('Kho');
+    expect(screen.getByText('Kho', { selector: 'p' })).toBeTruthy();
+    await user.click(screen.getByRole('tab', { name: words.person.tab.signIn }));
+    expect(screen.getByText(words.person.signInReady.replace('{{code}}', 'NV-12'))).toBeTruthy();
   });
 
   it('Details typed before a code change are saved after it, over the version the change made, with no conflict', async () => {
@@ -535,7 +547,8 @@ describe('a code changed', () => {
     const name = await screen.findByLabelText(starting(words.person.name));
     await user.clear(name);
     await user.type(name, 'Tên mới');
-    await openCode();
+    // while editing, the code's dialog opens from the button beside the code
+    await user.click(screen.getByRole('button', { name: words.person.openCode }));
     await user.type(codeBox(), 'nv-12');
     await changeCode();
     await screen.findByText(words.person.codeChanged.replace('{{code}}', 'NV-12'));
@@ -550,7 +563,7 @@ describe('a code changed', () => {
   });
 
   it('A code not a code is said at its field and nothing is sent; one already taken names its holder from the staff copy, and the person’s code is as it was', async () => {
-    const { api } = openApp(at('EMP-0004'));
+    const { api } = openApp(readAt('EMP-0004'));
     await openCode();
 
     await user.type(codeBox(), 'x');
@@ -573,7 +586,7 @@ describe('a code changed', () => {
   });
 
   it('A code the service says is taken whose holder the staff copy does not hold is refused in today’s words', async () => {
-    openApp(at('EMP-0004'), {
+    openApp(readAt('EMP-0004'), {
       override: (spied) => spied.changeCode.mockResolvedValueOnce({ kind: 'taken' }),
     });
     await openCode();
@@ -585,7 +598,7 @@ describe('a code changed', () => {
   });
 
   it('A code change that fails says so in the dialog, and one over someone else’s newer save says another change came first and checks the staff copy', async () => {
-    const failing = openApp(at('EMP-0004'), { cue: 'changeCode:503' });
+    const failing = openApp(readAt('EMP-0004'), { cue: 'changeCode:503' });
     await openCode();
     await user.type(codeBox(), 'nv-12');
     await changeCode();
@@ -594,7 +607,7 @@ describe('a code changed', () => {
     );
     failing.unmount();
 
-    const stale = openApp(at('EMP-0004'), { cue: 'changeCode:409' });
+    const stale = openApp(readAt('EMP-0004'), { cue: 'changeCode:409' });
     await openCode();
     await user.type(codeBox(), 'nv-12');
     await changeCode();
@@ -607,13 +620,13 @@ describe('a code changed', () => {
   });
 
   it('Only the root changes a code: no one else is offered it, nor is a person who left', async () => {
-    const office = openApp(at('EMP-0002'), { as: 'EMP-0001' });
-    await screen.findByLabelText(starting(words.person.name));
+    const office = openApp(readAt('EMP-0002'), { as: 'EMP-0001' });
+    await screen.findByRole('heading', { level: 2, name: 'Trần Văn Hùng' });
     await user.click(screen.getByRole('button', { name: words.person.moreActs }));
     expect(screen.queryByRole('menuitem', { name: words.person.openCode })).toBeNull();
     office.unmount();
 
-    openApp(at('EMP-0008'));
+    openApp(readAt('EMP-0008'));
     await screen.findByText(words.person.archived);
     expect(screen.queryByRole('button', { name: words.person.moreActs })).toBeNull();
   });
@@ -625,7 +638,7 @@ describe('a photo', () => {
 
   it('Someone allowed to change a person crops and saves a square photo, made small by the app, shown on the person’s page; the list shows initials', async () => {
     vi.mocked(shrinkToPhoto).mockResolvedValue(PHOTO);
-    const { api } = openApp(at('EMP-0002'));
+    const { api } = openApp(readAt('EMP-0002'));
     expect(await screen.findByText(words.person.photoNone)).toBeTruthy();
 
     await choose();
@@ -635,7 +648,10 @@ describe('a photo', () => {
       photo: PHOTO,
       version: '',
     });
-    expect(screen.getByRole('img', { name: 'Trần Văn Hùng' }).getAttribute('src')).toBe(PHOTO);
+    // the header's avatar and the photo's card both show it
+    const shown = screen.getAllByRole('img', { name: 'Trần Văn Hùng' });
+    expect(shown).toHaveLength(2);
+    expect(shown.map((img) => img.getAttribute('src'))).toEqual([PHOTO, PHOTO]);
     expect(screen.queryByText(words.person.photoNone)).toBeNull();
     // a second photo goes over the first, at the version it was saved at
     await choose();
@@ -653,10 +669,10 @@ describe('a photo', () => {
 
   it('A photo the person already has is shown, and a file that cannot be used, a failed save and a newer photo are each said', async () => {
     vi.mocked(shrinkToPhoto).mockRejectedValueOnce(new Error('not a picture'));
-    openApp(at('EMP-0003'));
-    expect((await screen.findByRole('img', { name: 'Lê Minh Châu' })).getAttribute('src')).toBe(
-      PHOTO,
-    );
+    openApp(readAt('EMP-0003'));
+    expect(
+      (await screen.findAllByRole('img', { name: 'Lê Minh Châu' }))[0].getAttribute('src'),
+    ).toBe(PHOTO);
     expect(screen.queryByText(words.person.photoNone)).toBeNull();
 
     await choose();
@@ -665,22 +681,22 @@ describe('a photo', () => {
 
   it('A photo that fails to save says so, and one over someone else’s newer photo says that', async () => {
     vi.mocked(shrinkToPhoto).mockResolvedValue(PHOTO);
-    const failing = openApp(at('EMP-0003'), { cue: 'savePhoto:503' });
-    await screen.findByRole('img', { name: 'Lê Minh Châu' });
+    const failing = openApp(readAt('EMP-0003'), { cue: 'savePhoto:503' });
+    await screen.findAllByRole('img', { name: 'Lê Minh Châu' });
     await choose();
     expect(await screen.findByText(words.person.photoFailed)).toBeTruthy();
     failing.unmount();
 
-    openApp(at('EMP-0003'), { cue: 'savePhoto:409' });
-    await screen.findByRole('img', { name: 'Lê Minh Châu' });
+    openApp(readAt('EMP-0003'), { cue: 'savePhoto:409' });
+    await screen.findAllByRole('img', { name: 'Lê Minh Châu' });
     await choose();
     expect(await screen.findByText(words.person.photoConflict)).toBeTruthy();
   });
 
   it('A cancelled choice saves nothing', async () => {
     vi.mocked(shrinkToPhoto).mockClear();
-    const { api } = openApp(at('EMP-0003'));
-    await screen.findByRole('img', { name: 'Lê Minh Châu' });
+    const { api } = openApp(readAt('EMP-0003'));
+    await screen.findAllByRole('img', { name: 'Lê Minh Châu' });
     fireEvent.change(document.querySelector<HTMLInputElement>('input[type=file]')!, {
       target: { files: [] },
     });
@@ -689,9 +705,9 @@ describe('a photo', () => {
   });
 
   it('A person who may only see has no way to change the photo', async () => {
-    const { api } = openApp(at('EMP-0003'), { as: 'EMP-0004' });
+    const { api } = openApp(readAt('EMP-0003'), { as: 'EMP-0004' });
 
-    expect(await screen.findByRole('img', { name: 'Lê Minh Châu' })).toBeTruthy();
+    expect(await screen.findAllByRole('img', { name: 'Lê Minh Châu' })).toHaveLength(2);
     expect(screen.queryByRole('button', { name: words.person.photoChoose })).toBeNull();
     expect(api.savePhoto).not.toHaveBeenCalled();
   });
@@ -878,7 +894,7 @@ describe('the person’s page keeps what the person did', () => {
   it('What was typed in the details survives a code change, and a problem said about one try is gone at the next', async () => {
     const { api } = openApp(at('EMP-0004'));
     await typePhone('0903 999 000');
-    await openCode();
+    await user.click(screen.getByRole('button', { name: words.person.openCode }));
     await user.type(codeBox(), 'emp-0008');
     await changeCode();
     const taken = words.person.codeTakenBy
@@ -908,7 +924,8 @@ describe('the person’s page keeps what the person did', () => {
 
   it('The words about a new code go when the newer details are read', async () => {
     const { api } = openApp(at('EMP-0004'));
-    await openCode();
+    await typePhone('0903 999 000');
+    await user.click(screen.getByRole('button', { name: words.person.openCode }));
     await user.type(codeBox(), 'nv-12');
     await changeCode();
     await screen.findByText(words.person.codeChanged.replace('{{code}}', 'NV-12'));
@@ -957,6 +974,7 @@ describe('the person’s page keeps what the person did', () => {
     });
 
     // another value typed in a field that still has its stored one is checked
+    await startEditing();
     const dependants = screen.getByLabelText('Dependants');
     await user.clear(dependants);
     await user.type(dependants, 'two');
@@ -1152,7 +1170,7 @@ describe('the list and its address', () => {
   });
 
   it('A person opened by address goes back to the bare list', async () => {
-    appAt(at('EMP-0001'));
+    appAt(readAt('EMP-0001'));
     await screen.findByRole('heading', { level: 2, name: 'Nguyễn Thị Lan' });
 
     await user.click(screen.getByRole('link', { name: words.staff.back }));

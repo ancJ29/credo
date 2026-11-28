@@ -25,7 +25,8 @@ export type PersonalTexts = {
   startDate: string;
   address: string;
 };
-type Key = keyof PersonalTexts;
+export type PersonalKey = keyof PersonalTexts;
+type Key = PersonalKey;
 
 export const NO_PERSONAL: PersonalTexts = {
   idCard: '',
@@ -109,13 +110,15 @@ type Props = {
   texts: PersonalTexts;
   refused: readonly Key[];
   readOnly: boolean;
+  /** What a newer save holds for an item, said under its box. */
+  newer?: Partial<Record<Key, string>>;
   onChange: (next: Partial<PersonalTexts>) => void;
 };
 
 /** The personal information card of a person's page and of the add form, for whoever may see it:
  * the ID card, the licence's number, class and expiry, the two dates and the address, each only while
  * the company keeps it. */
-export function PersonalCard({ fields, texts, refused, readOnly, onChange }: Props) {
+export function PersonalCard({ fields, texts, refused, readOnly, newer = {}, onChange }: Props) {
   const { t } = useTranslation();
   const input = (key: Key, error: ErrorWord, type?: 'date') => (
     <TextInput
@@ -123,6 +126,7 @@ export function PersonalCard({ fields, texts, refused, readOnly, onChange }: Pro
       type={type}
       readOnly={readOnly}
       error={refused.includes(key) ? t(error) : undefined}
+      description={newer[key]}
       value={texts[key]}
       onChange={(event) => onChange({ [key]: event.currentTarget.value })}
     />
@@ -136,6 +140,7 @@ export function PersonalCard({ fields, texts, refused, readOnly, onChange }: Pro
           <NativeSelect
             label={t('fields.licenceClass')}
             disabled={readOnly}
+            description={newer.licenceClass}
             value={texts.licenceClass}
             onChange={(event) => onChange({ licenceClass: event.currentTarget.value })}
             data={[

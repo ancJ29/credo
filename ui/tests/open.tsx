@@ -1,7 +1,10 @@
 import { DEMO_EMPLOYEES } from '@credo/shared/demo';
+import { screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { type Mock, vi } from 'vitest';
 import { type Api } from '../src/api';
 import { App } from '../src/App';
+import { DICTIONARIES } from '../src/i18n';
 import { sceneParts } from '../src/scene';
 import type { KeyValue } from '../src/copies';
 import { drawApp } from './render';
@@ -43,7 +46,7 @@ export type Spied = { [K in keyof Api]: Mock<Api[K]> };
 /** The app on the fake, at `path`, already signed in as the root or as a data-set person (by
  * code); each call of the fake is a spy. */
 export function openApp(
-  path: string,
+  path: string | { pathname: string; state: unknown },
   {
     as,
     cue,
@@ -132,4 +135,14 @@ export function changePeople(
     ...data,
     people: data.people.map((held) => ({ ...held, employee: change(held.employee) })),
   }));
+}
+
+/** The address of a person's page that opens already editing, as the list's row and quick view will: the router's state says `edit`. */
+export const editing = (path: string) => ({ pathname: path, state: { edit: true } });
+
+/** Opens a person's page to editing in place, as a press of its "Edit" does: the details become boxes. */
+export async function startEditing(language: 'en' | 'vi' = 'en') {
+  await userEvent.click(
+    await screen.findByRole('button', { name: DICTIONARIES[language].person.edit }),
+  );
 }

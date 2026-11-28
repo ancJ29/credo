@@ -1,8 +1,14 @@
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { draw } from '../../../tests/render';
+import { PHONE_QUERY } from '../../design-system/tokens';
 import { SaveBar } from './SaveBar';
+
+const realMatchMedia = window.matchMedia.bind(window);
+afterEach(() => {
+  window.matchMedia = realMatchMedia;
+});
 
 const bar = (props: Partial<Parameters<typeof SaveBar>[0]> = {}) =>
   draw(
@@ -57,5 +63,16 @@ describe('SaveBar', () => {
     );
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
     expect(onUndo).toHaveBeenCalledOnce();
+  });
+
+  it('reads Save on a phone, where the one main button is short', () => {
+    window.matchMedia = vi.fn((query: string) => ({
+      ...realMatchMedia(query),
+      matches: query === PHONE_QUERY,
+    }));
+    bar();
+
+    expect(screen.getByRole('button', { name: 'Save' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Save changes' })).toBeNull();
   });
 });

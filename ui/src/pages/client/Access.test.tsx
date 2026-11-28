@@ -54,7 +54,7 @@ describe('a route guard', () => {
 
   it('Someone who may see the staff list opens a person by its address, and the root opens every page', async () => {
     const reader = openApp(`/staff/${person('EMP-0002').id}`, { as: 'EMP-0004' });
-    expect(await screen.findByDisplayValue('Trần Văn Hùng')).toBeTruthy();
+    expect(await screen.findByRole('heading', { level: 2, name: 'Trần Văn Hùng' })).toBeTruthy();
     reader.unmount();
 
     for (const [path, heading] of [

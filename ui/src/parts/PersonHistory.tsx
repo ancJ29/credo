@@ -6,7 +6,6 @@ import {
   type PersonLine,
 } from '@credo/shared';
 import { Anchor, Stack, Text } from '@mantine/core';
-import { IconHistory } from '@tabler/icons-react';
 import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
@@ -16,7 +15,6 @@ import { FormMessage } from '../components/molecules/FormMessage';
 import { TYPE } from '../design-system/tokens';
 import { dayOf, timeOf } from '../day';
 import { type PageProps, refusal, useLoad } from '../page';
-import { DetailCard } from './DetailCards';
 
 /** What each act reads as, in the dictionary. */
 const DID = {
@@ -232,7 +230,7 @@ function OpenSide<Line extends { id: string }>({
  * goes back and forth. The names of the people an act was on come from `nameOf`, from the staff copy
  * the page already holds; one it lacks shows the act alone.
  */
-function HistoryView({
+export function HistoryView({
   page,
   id,
   version,
@@ -283,37 +281,5 @@ function HistoryView({
         </div>
       )}
     </Stack>
-  );
-}
-
-/**
- * What was done to a person, and what they did, at the foot of their page: a card that stays closed
- * until it is pressed, so the page makes no call for it. It reads through its own load, never the
- * staff copy, and moves whole where the page changes.
- */
-export function PersonHistory({
-  page,
-  id,
-  version,
-  nameOf,
-}: {
-  page: PageProps;
-  id: string;
-  /** The version the person is at: a save reads the history again. */
-  version: string;
-  nameOf: (id: string) => string | null;
-}) {
-  const { t } = useTranslation();
-  const [open, setOpen] = useState(false);
-  return (
-    <DetailCard icon={<IconHistory size={14} />} title={t('history.title')}>
-      {open ? (
-        <HistoryView key={version} page={page} id={id} version={version} nameOf={nameOf} />
-      ) : (
-        <ActionButton meaning="other" onClick={() => setOpen(true)}>
-          {t('history.open')}
-        </ActionButton>
-      )}
-    </DetailCard>
   );
 }

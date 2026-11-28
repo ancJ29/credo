@@ -18,3 +18,36 @@ export const personalPhoneOf = (person: Pick<Employee, 'extra'>) =>
 /** What a sentence calls a person: the short name where they have one, else the last word of their name, which is the given name. */
 export const spokenName = (person: Pick<Employee, 'name' | 'shortName'>) =>
   person.shortName || person.name.split(' ').pop()!;
+
+/** A phone as the page shows it: ten digits from 0 in groups of 4, 3 and 3, anything else as typed. */
+export function phoneShown(phone: string) {
+  const digits = phone.replace(/[\s.-]/g, '');
+  return /^0\d{9}$/.test(digits)
+    ? `${digits.slice(0, 4)} ${digits.slice(4, 7)} ${digits.slice(7)}`
+    : phone;
+}
+
+/** An ID card number as the page shows it: twelve digits in groups of three, anything else as typed. */
+export const idShown = (idCard: string) =>
+  /^\d{12}$/.test(idCard) ? (idCard.match(/\d{3}/g) as string[]).join(' ') : idCard;
+
+/** The days under which a licence's end is marked. */
+const LICENCE_WARN_DAYS = 90;
+
+/** What a licence's end says of it, counted from `today` (both `YYYY-MM-DD`): the days left while
+ * they are under 90, that it has ended once past, nothing otherwise. */
+export function licenceMark(
+  expires: string,
+  today: string,
+): { kind: 'left'; days: number } | { kind: 'ended' } | null {
+  const days = Math.round(
+    (Date.parse(`${expires}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86_400_000,
+  );
+  if (days < 0) return { kind: 'ended' };
+  return days < LICENCE_WARN_DAYS ? { kind: 'left', days } : null;
+}
+
+/** The keys whose text differs between two drawings of a form, in the first's order. A key the
+ * first lacks counts as empty. */
+export const movedFields = (was: Record<string, string>, now: Record<string, string>) =>
+  Object.keys({ ...was, ...now }).filter((key) => (was[key] ?? '') !== (now[key] ?? ''));

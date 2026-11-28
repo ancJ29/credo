@@ -1072,7 +1072,7 @@ describe('Gallery', () => {
     expect(mark.getByText(words.person.licenceLeft.replace('{{count}}', '78'))).toBeDefined();
   });
 
-  it('the record page is a kind of page whose four states read first, edit in place with the bar, show the newer values after a lost save, and fit a phone', async () => {
+  it('the record page is a kind of page whose four states read first, edit in place with the bar, show the newer values after a lost save, and fit a phone', () => {
     const { en } = DICTIONARIES;
     const entry = ENTRIES.find((each) => each.name === 'The record page')!;
     expect(entry.kind).toBe(KIND_OF_PAGE);

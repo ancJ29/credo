@@ -22,7 +22,7 @@ and what was left behind is its recap, [`recaps/2026-11-09-audit-backbone-move.m
 
 **What a person can see of it today.** One command, `pnpm local activity`, prints the entries of one
 record in the local copy, read through the service's token-gated read path ([the quick-start](quick-start.md)
-says how to run it). One screen shows entries: a person's page, whose foot reads what was done to that person and what that person did (`ui/src/parts/PersonHistory.tsx`'s `PersonHistory`); the undo is not built.
+says how to run it). One screen shows entries: a person's page, whose History tab reads what was done to that person and what that person did (`ui/src/parts/PersonHistory.tsx`'s `HistoryView`); the undo is not built.
 
 **How long entries are kept.** The service holds 180 days from the act (`RetentionDays` in
 `services/audit-backbone/internal/activity/model.go`), and the human decided that stands. A deleted

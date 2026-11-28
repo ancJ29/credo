@@ -153,6 +153,9 @@ const SILENT = 'silent';
  * leads nowhere. The pictures that were sent are their own data URLs. */
 const PHOTO_STORE = 'https://photos.invalid';
 
+/** The phone another person's save gives a person when the cue `saveEmployee:409` makes the next save lose. */
+const SOMEONE_FIRST_PHONE = '0903 111 999';
+
 /** One call and the status it answers once: `?cue=saveConfig:409`. The authenticator's is
  * `passkey:notGiven`, and `operatorServices:silent` is a call nothing answers. */
 export type Cue = { call: string; status: Status | typeof NOT_GIVEN | typeof SILENT };
@@ -1736,7 +1739,16 @@ export function createFakeApi({
           enter('employee.save', id, before, found);
           return { kind: 'saved' as const, doc: moved(found) };
         },
-        () => ({ kind: 'conflict' as const }),
+        // Someone saved first: their phone is stored before the conflict is answered, as the stack's
+        // walk does it through the real API, so the page can say what they changed it to.
+        () => {
+          const found = person(id);
+          const before = structuredClone(found);
+          found.extra = { ...found.extra, phone: SOMEONE_FIRST_PHONE };
+          enter('employee.save', id, before, found);
+          moved(found);
+          return { kind: 'conflict' as const };
+        },
       ),
 
     setPassword: (id, password) =>

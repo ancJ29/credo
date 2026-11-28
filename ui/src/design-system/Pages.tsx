@@ -1048,7 +1048,6 @@ function PersonPasskeys({ asked }: { asked: boolean }) {
         opened={opened}
         onClose={close}
         title={t('person.passkeysAsk', { name })}
-        subject={name}
         acts={{
           main: { label: t('person.passkeysConfirm', { name }), onClick: close },
           others: [{ label: t('person.passkeysCancel'), onClick: close }],

@@ -687,6 +687,16 @@ export const GUIDELINE: {
           is: 'content',
           line: 'The line under the title (a code, a day, an intro); none draws none.',
         },
+        {
+          prop: 'lead',
+          is: 'content',
+          line: 'The record’s picture, before the title; none draws none.',
+        },
+        {
+          prop: 'tags',
+          is: 'content',
+          line: 'The words that mark the record, after the title; none draws none.',
+        },
         { prop: 'children', is: 'content', line: 'The page’s body, drawn when its data is ready.' },
       ],
       decides: [
