@@ -192,6 +192,9 @@ function copyPersister(
         await kv.del(await place());
       },
     },
+    // A copy is checked on every open anyway, so it is kept until replaced: the default of a day
+    // would drop what a long weekend left, and Monday would open on a spinner.
+    maxAge: Infinity,
     buster: FORMAT,
     // A copy whose data the shared schema refuses is no copy: the persister drops it.
     deserialize: (stored) => {

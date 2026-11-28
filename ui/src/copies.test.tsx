@@ -385,6 +385,26 @@ describe('the copy kept in the browser', () => {
     expect(again.staffCopy).not.toHaveBeenCalled();
   });
 
+  it('A copy two days old is drawn at once with its age, and checked beside it: it is kept until replaced', async () => {
+    const kv = memory();
+    const first = persistent(kv);
+    first.open();
+    await waitFor(() => expect(kv.held.size).toBe(1));
+    const [key, stored] = [...kv.held.entries()][0];
+    const old = JSON.parse(stored) as { state: { dataUpdatedAt: number } };
+    const then = Date.now() - 2 * 24 * 3_600_000;
+    old.state.dataUpdatedAt = then;
+    kv.held.set(key, JSON.stringify(old));
+
+    const again = persistent(kv);
+    const restored = again.open();
+    await waitFor(() => expect(restored.result.current.status).toBe('ready'));
+
+    expect(restored.result.current.data?.people).toHaveLength(1);
+    expect(restored.result.current.checkedAt).toBe(then);
+    await waitFor(() => expect(again.staffCopy).toHaveBeenCalledOnce());
+  });
+
   it('A restored copy older than a minute is checked beside the drawing of it', async () => {
     const kv = memory();
     const first = persistent(kv);
