@@ -32,7 +32,7 @@ export function OrdersPage(page: PageProps) {
   const language = i18n.language as Language;
   const money = useMoney();
   const [weeks, setWeeks] = useState(1);
-  const loaded = useLoad(() => readWeeks(page, weeks), page, [page.api, weeks]);
+  const loaded = useLoad(['orders', weeks], () => readWeeks(page, weeks), page);
   const rows: Order[] = loaded.data ?? [];
   const from = addDays(page.today(), 1 - weeks * ORDER_LIST_DAYS);
 

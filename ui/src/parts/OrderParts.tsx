@@ -144,7 +144,7 @@ export function SendPanel({
   onSend: (driverId: string, day: string) => void;
 }) {
   const { t } = useTranslation();
-  const loaded = useLoad(() => page.api.listDrivers(), page, [page.api]);
+  const loaded = useLoad(['drivers'], () => page.api.listDrivers(), page);
   const drivers = loaded.data ?? [];
   const [driverId, setDriverId] = useState('');
   const [day, setDay] = useState(() => {
@@ -238,7 +238,14 @@ export function OutcomeAlert<Doc>({
  * arrived leaves an address that leads nowhere: the page then says so, never a broken picture. */
 export function ProofPhoto({ page, day, id }: { page: PageProps; day: string; id: string }) {
   const { t } = useTranslation();
-  const loaded = useLoad(() => page.api.getDeliveryPhoto(day, id), page, [page.api, day, id]);
+  const loaded = useLoad(
+    ['delivery-photo', day, id],
+    () => page.api.getDeliveryPhoto(day, id),
+    page,
+    {
+      fresh: true,
+    },
+  );
   const [missing, setMissing] = useState(false);
   return (
     <Paper withBorder p="md">

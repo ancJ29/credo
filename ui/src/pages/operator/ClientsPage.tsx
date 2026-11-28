@@ -22,7 +22,7 @@ type Props = { api: Api; onSignedOut: () => void };
  * the code, the day it was made and a button that copies the client's sign-in link. */
 export function ClientsPage({ api, onSignedOut }: Props) {
   const { t, i18n } = useTranslation();
-  const loaded = useLoad(() => api.listClients(), { onSignedOut }, [api]);
+  const loaded = useLoad(['clients'], () => api.listClients(), { onSignedOut });
   const clients = loaded.data ?? [];
   const [boxes, setBoxes] = useState(0);
   const [waiting, setWaiting] = useState<WaitingSignUp[]>([]);

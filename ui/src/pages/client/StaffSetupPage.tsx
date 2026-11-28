@@ -187,7 +187,7 @@ function SetupForm({ setup, saving, outcome, onSave, onRefused, onReload }: Form
  * the version it was read at; an outcome that is not "saved" keeps what was typed. */
 export function StaffSetupPage(page: PageProps) {
   const { api } = page;
-  const loaded = useLoad(() => api.getStaffSetup(), page, [api]);
+  const loaded = useLoad(['staff-setup-doc'], () => api.getStaffSetup(), page);
   const [outcome, setOutcome] = useState<Outcome>(null);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState<typeof loaded.data>(null);

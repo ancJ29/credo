@@ -27,9 +27,9 @@ export function DeliveriesPage(page: PageProps) {
   const day = asked.success ? asked.data : page.today();
   const gapText = useGapText();
   const loaded = useLoad(
+    ['deliveries', day],
     () => Promise.all([page.api.listDeliveries(day), page.api.listReconciliations(day)]),
     page,
-    [page.api, day],
   );
   const [rows, closedDays] = loaded.data ?? [[], []];
   const drivers = [...new Map(rows.map((row) => [row.driver.id, row.driver])).values()];

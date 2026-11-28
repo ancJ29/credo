@@ -1,0 +1,55 @@
+import { describe, expect, it, vi } from 'vitest';
+import type { Api } from './api';
+import { makeQueryClient, withStaleMarks } from './queries';
+
+describe('the query client', () => {
+  it('Keeps what the app did before it had one: no retry, no read on focus or reconnect, every mount reads', () => {
+    expect(makeQueryClient().getDefaultOptions().queries).toEqual({
+      retry: false,
+      refetchOnWindowFocus: false,
+      refetchOnReconnect: false,
+      staleTime: 0,
+    });
+  });
+
+  it('Each client is its own: what one holds the next does not', () => {
+    const one = makeQueryClient();
+    one.setQueryData(['employees'], [1]);
+    expect(makeQueryClient().getQueryData(['employees'])).toBeUndefined();
+  });
+});
+
+describe('a write marks the reads it changes stale', () => {
+  const held = () => {
+    const client = makeQueryClient();
+    client.setQueryData(['employees'], [1]);
+    client.setQueryData(['orders', 1], [2]);
+    const saveEmployee = vi.fn(() => Promise.resolve('saved'));
+    const api = {
+      saveEmployee,
+      sendOrder: vi.fn(() => Promise.reject(new Error('down'))),
+      me: vi.fn(() => Promise.resolve('me')),
+    } as unknown as Api;
+    return { client, api: withStaleMarks(api, client), saveEmployee };
+  };
+
+  it('A person saved marks the staff list stale and gives back the answer', async () => {
+    const { client, api, saveEmployee } = held();
+    expect(await api.saveEmployee('p', {} as never)).toBe('saved');
+    expect(saveEmployee).toHaveBeenCalledWith('p', {});
+    expect(client.getQueryState(['employees'])?.isInvalidated).toBe(true);
+    expect(client.getQueryState(['orders', 1])?.isInvalidated).toBe(false);
+  });
+
+  it('A write that fails marks the same and the failure goes on to the page', async () => {
+    const { client, api } = held();
+    await expect(api.sendOrder('d', 'i', {} as never)).rejects.toThrow('down');
+    expect(client.getQueryState(['orders', 1])?.isInvalidated).toBe(true);
+  });
+
+  it('A call that changes nothing goes through as it is', async () => {
+    const { client, api } = held();
+    expect(await api.me()).toBe('me');
+    expect(client.getQueryState(['employees'])?.isInvalidated).toBe(false);
+  });
+});

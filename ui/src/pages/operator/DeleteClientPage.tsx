@@ -36,7 +36,7 @@ export function DeleteClientPage({ api, passkeys, onSignedOut }: Props) {
   const { t } = useTranslation();
   const { code = '' } = useParams();
   const navigate = useNavigate();
-  const loaded = useLoad(() => api.listClients(), { onSignedOut }, [api]);
+  const loaded = useLoad(['clients'], () => api.listClients(), { onSignedOut });
   const client = loaded.data?.find((item) => item.code === code);
   const [typed, setTyped] = useState('');
   const [problem, setProblem] = useState<Problem | null>(null);

@@ -12,7 +12,17 @@ import {
   type SessionReply,
   type UserView,
 } from '@credo/shared';
-import { type ReactElement, Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
+import { QueryClientProvider, useQueryClient } from '@tanstack/react-query';
+import {
+  type ReactElement,
+  Suspense,
+  lazy,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router';
 import { AddRecordPage } from './pages/client/AddRecordPage';
 import { AddPersonPage } from './pages/client/AddPersonPage';
@@ -32,6 +42,7 @@ import { ImportPage } from './pages/client/ImportPage';
 import { ListImportPage } from './pages/client/ListImportPage';
 import { ListPage } from './pages/client/ListPage';
 import { type PageProps } from './page';
+import { makeQueryClient, withStaleMarks } from './queries';
 import { shrinkToProof } from './photo';
 import { PersonPage } from './pages/client/PersonPage';
 import { RecordPage } from './pages/client/RecordPage';
@@ -141,7 +152,16 @@ async function boot(api: Api, device: DeviceStore, linked: string | null) {
  * anyone out; any other failure says the service is unavailable and offers a retry. An address
  * that names no company we know shows one screen in credo's colour and nothing of any client's.
  */
-export function ClientApp({
+export function ClientApp(props: Props) {
+  const [client] = useState(makeQueryClient);
+  return (
+    <QueryClientProvider client={client}>
+      <ClientAppBody {...props} />
+    </QueryClientProvider>
+  );
+}
+
+function ClientAppBody({
   api,
   device,
   passkeys,
@@ -183,6 +203,16 @@ export function ClientApp({
   const named = clientCodeSchema.safeParse(linked ?? device.clientCode());
   const code = named.success ? named.data : null;
   const manifest = code === null ? null : `${ROUTES.manifest}/${code}`;
+  /** What the pages read is held in one cache for this company and this person, and is dropped when
+   * either changes, at sign-out and at a 401: nothing one person read is drawn for another. */
+  const owner = `${code}/${user?.name ?? ''}`;
+  const queries = useQueryClient();
+  const [held, setHeld] = useState(owner);
+  if (held !== owner) {
+    setHeld(owner);
+    queries.clear();
+  }
+  const pageApi = useMemo(() => withStaleMarks(api, queries), [api, queries]);
 
   useEffect(() => {
     void boot(api, device, linked).then((found) => {
@@ -275,6 +305,7 @@ export function ClientApp({
   // A language the company stopped offering gives way to its default.
   const language = languageShown(config, chosen);
   const signedOut = () => {
+    queries.clear();
     device.clearAuthId();
     setUser(null);
   };
@@ -371,7 +402,7 @@ export function ClientApp({
     </>
   );
   const pageFor = (who: UserView): PageProps => ({
-    api,
+    api: pageApi,
     user: who,
     onSignedOut: signedOut,
     onForbidden: () => void readAgain(),

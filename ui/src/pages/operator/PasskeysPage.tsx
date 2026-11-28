@@ -32,7 +32,7 @@ const NOTICE = {
 export function PasskeysPage({ api, passkeys, onSignedOut }: Props) {
   const { t, i18n } = useTranslation();
   const language = i18n.language as Language;
-  const loaded = useLoad(() => api.operatorPasskeys(), { onSignedOut }, [api]);
+  const loaded = useLoad(['operator-passkeys'], () => api.operatorPasskeys(), { onSignedOut });
   const [changed, setChanged] = useState<PasskeyItem[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<Notice>(null);

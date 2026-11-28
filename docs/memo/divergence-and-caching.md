@@ -63,7 +63,7 @@ flowchart LR
 - **A client's own page is composed of the shared pieces, never a copy of the default page's
   body.** *Why:* otherwise one melting pot becomes N drifting copies, which is this review's top
   finding. What makes it possible: one `Api` passed in (`ui/src/page.ts#L6-L16`), one load hook
-  carrying refusal handling (`useLoad`, `refusal`, `ui/src/page.ts#L31`, `#L25`), one
+  carrying refusal handling (`useLoad`, `refusal`, `ui/src/page.ts#L51`, `#L25`), one
   loading/failed/retry component (`ui/src/Loaded.tsx`) and a kind-driven list.
 - **Three extractions come before the first client page exists** — a piece, not a line: the page
   shell (title, action row, `Loaded` wrapper), once written by hand twice, now
@@ -103,7 +103,7 @@ refusal shape in the code convention becomes a preference rather than a rule.
 
 ## 3. Server data and client state
 
-**Server data is read through `useLoad` (`ui/src/page.ts#L31`) and rendered through `<Loaded>`
+**Server data is read through `useLoad` (`ui/src/page.ts#L51`) and rendered through `<Loaded>`
 (`ui/src/Loaded.tsx#L12`); there is no cache and no store for it, so a screen reads the server on
 every mount and a write is followed by `reload()`. Client state has two homes and no third — how a
 list is filtered or paged goes in the URL (`ui/src/StaffListPage.tsx#L86`), what the device keeps

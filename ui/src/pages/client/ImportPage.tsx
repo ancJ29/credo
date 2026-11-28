@@ -76,6 +76,7 @@ export function ImportPage(page: PageProps) {
   const { api } = page;
   const { t } = useTranslation();
   const loaded = useLoad(
+    ['import-staff'],
     async () => {
       const [setup, people] = await Promise.all([api.getStaffSetup(), api.listEmployees()]);
       // The root's own sign-in name is a code no one may be given, though no person holds it.
@@ -83,7 +84,6 @@ export function ImportPage(page: PageProps) {
       return { setup: setup.setup, taken: new Set(codes) };
     },
     page,
-    [api],
   );
   if (loaded.data) return <ImportForm page={page} {...loaded.data} />;
   return (

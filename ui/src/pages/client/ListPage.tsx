@@ -19,7 +19,7 @@ export function ListPage({ kind, ...page }: PageProps & { kind: ListKind }) {
   const { t, i18n } = useTranslation();
   const language = i18n.language as Language;
   const list = LISTS[kind];
-  const loaded = useLoad(() => list.load(api, language), page, [api, kind, language]);
+  const loaded = useLoad(['list', kind, language], () => list.load(api, language), page);
   const rows = loaded.data ?? [];
 
   return (

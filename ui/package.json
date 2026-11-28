@@ -17,6 +17,7 @@
     "@mantine/hooks": "catalog:",
     "@simplewebauthn/browser": "catalog:",
     "@tabler/icons-react": "catalog:",
+    "@tanstack/react-query": "catalog:",
     "i18next": "catalog:",
     "jsqr": "catalog:",
     "qrcode.react": "catalog:",

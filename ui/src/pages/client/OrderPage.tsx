@@ -416,9 +416,9 @@ function OrderView({ doc, steps }: { doc: OrderDoc; steps: ReactNode }) {
 function Editor(props: { page: PageProps; existing: Existing | null }) {
   const { api } = props.page;
   const loaded = useLoad(
+    ['order-lists'],
     async () => ({ customers: await api.listCustomers(), products: await api.listProducts() }),
     props.page,
-    [api],
   );
   return (
     <Loaded status={loaded.status} onRetry={loaded.reload}>
@@ -443,7 +443,7 @@ export function NewOrderPage(page: PageProps) {
 export function OrderPage(page: PageProps) {
   const { day = '', id = '' } = useParams();
   const { t } = useTranslation();
-  const loaded = useLoad(() => page.api.getOrder(day, id), page, [page.api, day, id]);
+  const loaded = useLoad(['order', day, id], () => page.api.getOrder(day, id), page);
   const [written, setWritten] = useState<OrderDoc | null>(null);
   const [done, setDone] = useState<Done | null>(null);
   const [resets, setResets] = useState(0);

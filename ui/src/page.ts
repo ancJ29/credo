@@ -1,5 +1,6 @@
 import type { UserView } from '@credo/shared';
-import { type DependencyList, useEffect, useState } from 'react';
+import { hashKey, type QueryKey, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect } from 'react';
 import { type Api, ApiError } from './api';
 
 /** What every page of the staff area is given. */
@@ -45,43 +46,41 @@ export function refusal(
   return 'failed';
 }
 
-/** A page's data as one state, read again when `deps` change or `reload` is called. */
+/** A page's data as one state, read through the query client under `key`: the key names the read and
+ * its arguments (`['employee', id]`), never an object. A page visited again draws the last data at
+ * once while the read runs again; `reload` empties the read and runs it again, as a first visit. */
 export function useLoad<T>(
+  key: QueryKey,
   load: () => Promise<T>,
   page: Refusal,
-  deps: DependencyList,
+  { fresh = false }: { fresh?: boolean } = {},
 ): { status: 'loading' | 'failed' | 'ready'; data: T | null; reload: () => void } {
-  const [state, setState] = useState<{ status: 'loading' | 'failed' | 'ready'; data: T | null }>({
-    status: 'loading',
-    data: null,
-  });
-  const [attempt, setAttempt] = useState(0);
-  useEffect(() => {
-    let live = true;
-    void load()
-      .then(
-        (data) => ({ status: 'ready' as const, data }),
-        (error: unknown) => {
-          refusal(error, page);
-          return { status: 'failed' as const, data: null };
-        },
-      )
-      .then((next) => {
-        // A read that ends after its page left, or after a newer read began, is not drawn.
-        if (live) setState(next);
-      });
-    return () => {
-      live = false;
-    };
-    // `load` and `page` are new each render; the caller names what a new read depends on.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [...deps, attempt]);
-  return {
-    status: state.status,
-    data: state.data,
-    reload: () => {
-      setState({ status: 'loading', data: null });
-      setAttempt((n) => n + 1);
+  const client = useQueryClient();
+  const hash = hashKey(key);
+  // A read that is no use later, such as one's own passkey challenge, is not kept once its page leaves.
+  useEffect(
+    () => () => {
+      if (fresh) client.removeQueries({ predicate: (held) => held.queryHash === hash });
     },
+    [client, fresh, hash],
+  );
+  const query = useQuery({
+    queryKey: key,
+    queryFn: async () => {
+      try {
+        return await load();
+      } catch (error) {
+        // Once per failed read, whatever has left the page by the time it ends.
+        refusal(error, page);
+        throw error;
+      }
+    },
+  });
+  const status = query.isError ? 'failed' : query.isPending ? 'loading' : 'ready';
+  return {
+    status,
+    // Ready is neither pending nor failed, so the data is there.
+    data: status === 'ready' ? (query.data as T) : null,
+    reload: () => void client.resetQueries({ queryKey: key, exact: true }),
   };
 }
