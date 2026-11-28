@@ -267,6 +267,8 @@ describe('the walks page’s capture', () => {
       const script = await pageScript();
       expect(script).toContain(WORDS.title);
       expect(script).toContain('SITE_GATE_HASH');
+      // the page opened from disk skips the password box: the entry passes the gate `openOnFile: true`
+      expect(script).toMatch(/openOnFile:\s*(!0|true)\b/);
       expect(process.env['NODE_ENV']).toBeUndefined();
     } finally {
       process.env['NODE_ENV'] = 'test';
