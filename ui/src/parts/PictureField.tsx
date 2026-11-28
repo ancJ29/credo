@@ -1,6 +1,7 @@
 import { FileButton, Image, Text } from '@mantine/core';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { FormMessage } from '../components/molecules/FormMessage';
+import { inkOn } from '../design-system/onBrand';
 import { TYPE, WEIGHTS } from '../design-system/tokens';
 import classes from './settings.module.css';
 
@@ -41,7 +42,12 @@ export function PictureField({
       {picture ? (
         <Image src={picture} alt="" className={classes.mark} fit="contain" />
       ) : (
-        <div role="img" aria-label={none} className={classes.mark} style={{ background: brand }}>
+        <div
+          role="img"
+          aria-label={none}
+          className={classes.mark}
+          style={{ background: brand, color: inkOn(brand) }}
+        >
           {letter}
         </div>
       )}

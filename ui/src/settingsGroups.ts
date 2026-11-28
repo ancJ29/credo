@@ -145,7 +145,8 @@ export function withGroup(
 
 /** Whether two values of a field are the same: a list is the same in any order, as the checkboxes may reorder the languages. */
 export const sameValue = (a: unknown, b: unknown): boolean => {
-  const key = (value: unknown) => JSON.stringify(Array.isArray(value) ? [...value].sort() : value);
+  const key = (value: unknown) =>
+    JSON.stringify(Array.isArray(value) ? [...(value as unknown[])].sort() : value);
   return key(a) === key(b);
 };
 

@@ -22,6 +22,10 @@ const SPANS: Record<Surface, Record<Ink, readonly number[]>> = {
 /** The ink's colour: white, or the theme's darkest grey, read from the theme's own list. */
 const INKS: Record<Ink, string> = { white: WHITE, dark: NEUTRAL[9] };
 
+/** The ink that reads best on a plain `#rrggbb` colour itself, such as a mark drawn on the company's colour: white, or the theme's darkest grey, the one with the greater contrast. */
+export const inkOn = (colour: string): string =>
+  contrast(colour, INKS.white) >= contrast(colour, INKS.dark) ? INKS.white : INKS.dark;
+
 /** The last shade a span can move to, and the first. */
 const DARKEST = 9;
 const LIGHTEST = 0;

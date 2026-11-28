@@ -2,6 +2,7 @@ import { Drawer, Group, Text, Title, UnstyledButton } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
 import { IconChevronDown } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
+import { inkOn } from '../design-system/onBrand';
 import { TYPE, WEIGHTS } from '../design-system/tokens';
 import { BrandPreview } from './BrandPreview';
 import { IconPreview } from './IconPreview';
@@ -63,7 +64,11 @@ export function BrandingPreview({
     return (
       <>
         <UnstyledButton className={classes.previewRow} onClick={open} aria-haspopup="dialog">
-          <span className={classes.mark} style={{ background: brand }} aria-hidden>
+          <span
+            className={classes.mark}
+            style={{ background: brand, color: inkOn(brand) }}
+            aria-hidden
+          >
             {markLetter(name)}
           </span>
           <span style={{ flex: 1 }}>

@@ -428,6 +428,23 @@ describe('what the form holds while the stored settings change under it', () => 
     expect(screen.getByTestId('save-bar')).toBeTruthy();
   });
 
+  it('6: a reload that fails says so and can be tried again, the drafts still held', async () => {
+    const api = {
+      saveConfig: vi.fn().mockResolvedValue({ kind: 'conflict' }),
+      getConfig: vi.fn().mockRejectedValueOnce(new Error('down')).mockResolvedValue(newer),
+    };
+    held(api);
+    await userEvent.type(name(), 'x');
+    await userEvent.click(screen.getByRole('button', { name: words.settings.save }));
+    await userEvent.click(
+      await screen.findByRole('button', { name: words.settings.conflictReload }),
+    );
+
+    await userEvent.click(await screen.findByRole('button', { name: words.common.retry }));
+
+    await waitFor(() => expect(name().value).toBe('Của người khác'));
+  });
+
   it('7: a picture’s save that brings another session’s newer settings shows none of them as this person’s change', async () => {
     const savePicture = vi.fn().mockResolvedValue({ kind: 'saved', doc: newer });
     held({ savePicture });
@@ -458,6 +475,17 @@ describe('what the form holds while the stored settings change under it', () => 
     expect(name().value).toBe('Minh Phátx');
   });
 
+  it('18: a refused save says so, and its message too goes with the visit', async () => {
+    held({ saveConfig: vi.fn().mockRejectedValue(new ApiError(400)) });
+    await userEvent.type(name(), 'x');
+    await userEvent.click(screen.getByRole('button', { name: words.settings.save }));
+    expect((await screen.findByRole('alert')).textContent).toContain(words.settings.saveRefused);
+
+    await go('to languages');
+
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
   it('18: one group’s save under way does not make another group’s Save busy', async () => {
     let finish: (value: unknown) => void = () => {};
     const saveConfig = vi.fn().mockReturnValue(new Promise((resolve) => (finish = resolve)));
@@ -477,6 +505,6 @@ describe('what the form holds while the stored settings change under it', () => 
     expect(
       screen.getByRole('button', { name: words.settings.save }).hasAttribute('data-loading'),
     ).toBe(false);
-    await act(async () => finish({ kind: 'conflict' }));
+    await act(() => Promise.resolve(finish({ kind: 'conflict' })));
   });
 });
