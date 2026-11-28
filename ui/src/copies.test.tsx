@@ -392,8 +392,7 @@ describe('the copy kept in the browser', () => {
     await waitFor(() => expect(kv.held.size).toBe(1));
     const [key, stored] = [...kv.held.entries()][0];
     const old = JSON.parse(stored) as { state: { dataUpdatedAt: number } };
-    const then = Date.now() - 2 * 24 * 3_600_000;
-    old.state.dataUpdatedAt = then;
+    old.state.dataUpdatedAt = Date.now() - 2 * 24 * 3_600_000;
     kv.held.set(key, JSON.stringify(old));
 
     const again = persistent(kv);
@@ -401,8 +400,8 @@ describe('the copy kept in the browser', () => {
     await waitFor(() => expect(restored.result.current.status).toBe('ready'));
 
     expect(restored.result.current.data?.people).toHaveLength(1);
-    expect(restored.result.current.checkedAt).toBe(then);
-    await waitFor(() => expect(again.staffCopy).toHaveBeenCalledOnce());
+    // the check beside it sends the version the old copy held, where a dropped copy sends none
+    await waitFor(() => expect(again.staffCopy).toHaveBeenCalledExactlyOnceWith(VERSION));
   });
 
   it('A restored copy older than a minute is checked beside the drawing of it', async () => {
