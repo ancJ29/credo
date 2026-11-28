@@ -1,4 +1,4 @@
-import { avatarLetters } from '@credo/shared';
+import { avatarLetters, PASSWORD_CHECKS } from '@credo/shared';
 import { Anchor, Group, Stack, Table, Text } from '@mantine/core';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
@@ -6,8 +6,11 @@ import { type ReactNode, useState } from 'react';
 import { GUIDELINE, type Contract, type PartState } from './guideline';
 import { followedWords, heldWords } from './Charter';
 import classes from './Gallery.module.css';
-import { IconSettings, IconUsers } from '@tabler/icons-react';
+import { IconKey, IconLock, IconPower, IconSettings, IconUsers } from '@tabler/icons-react';
 import { ActionButton } from '../components/atoms/ActionButton';
+import { ActionMenu } from '../components/atoms/ActionMenu';
+import { CheckList } from '../components/atoms/CheckList';
+import { Countdown } from '../components/atoms/Countdown';
 import { MenuRow } from '../components/atoms/MenuRow';
 import { PersonAvatar } from '../components/atoms/PersonAvatar';
 import { SideSwitch } from '../components/atoms/SideSwitch';
@@ -26,6 +29,7 @@ import { PageState } from '../components/organisms/PageState';
 import { Panel } from '../components/organisms/Panel';
 import { priceOf } from '../number';
 import { SAMPLES, useLanguage } from './samples';
+import { ICON_SIZES } from './tokens';
 
 /** The contract of a part, by the name of its entry. */
 export const contractOf = (part: string) =>
@@ -76,7 +80,7 @@ export function ContractPanel({ contract, built }: { contract: Contract; built?:
 }
 
 /** The plates of a part to come, one for each state its contract names, drawn by `draw`. */
-const platesOf = (part: string, draw: (state: PartState) => ReactNode) =>
+export const platesOf = (part: string, draw: (state: PartState) => ReactNode) =>
   contractOf(part)!.states.map((state) => ({ name: state.name, node: draw(state) }));
 
 /** The words a message kind or a page state is drawn with, in the picked language: the dictionary's where a screen says them, else the samples'. */
@@ -519,4 +523,84 @@ function PersonNameSample({ name }: { name: string }) {
 
 export const PersonNameStates = platesOf('PersonName', ({ name }) => (
   <PersonNameSample name={name} />
+));
+
+/** The password's five rules at each of its states, drawn by the part itself: none met, the first three met, all met. */
+function CheckListSample({ name }: { name: string }) {
+  const { t } = useTranslation();
+  const met = { 'None met': 0, 'Some met': 3, 'All met': 5 }[name as 'None met'];
+  return (
+    <Stack w={394} maw="100%">
+      <CheckList
+        lines={PASSWORD_CHECKS.map(({ key }, at) => ({
+          text: t(`person.passwordRules.${key}`),
+          met: at < met,
+        }))}
+      />
+    </Stack>
+  );
+}
+
+/** A framed list of rules, none, some and all of them met. */
+export const CheckListStates = platesOf('CheckList', ({ name }) => <CheckListSample name={name} />);
+
+/** A countdown at each of its states, drawn by the part itself: minutes left, seconds left, and ended. */
+function CountdownSample({ name }: { name: string }) {
+  const { t } = useTranslation();
+  const MINUTE = 60_000;
+  const [endsAt] = useState(
+    () =>
+      Date.now() + { 'In minutes': 9 * MINUTE, 'In seconds': 90_000, Ended: 0 }[name as 'Ended'],
+  );
+  return (
+    <Stack w={394} maw="100%">
+      <Countdown
+        endsAt={endsAt}
+        total={15 * MINUTE}
+        warnUnder={2 * MINUTE}
+        ended={t('person.qrEnded')}
+      />
+    </Stack>
+  );
+}
+
+/** A countdown in minutes, in seconds and ended. */
+export const CountdownStates = platesOf('Countdown', ({ name }) => <CountdownSample name={name} />);
+
+/** The act menu at each of its states, drawn by the part itself and opened by a press: plain acts, and a danger last. */
+function ActionMenuSample({ name }: { name: string }) {
+  const { t } = useTranslation();
+  const acts = [
+    {
+      label: t('person.openCode'),
+      icon: <IconKey size={ICON_SIZES.field} />,
+      onClick: () => undefined,
+    },
+    ...(name === 'With a danger'
+      ? [
+          {
+            label: t('person.switchOff'),
+            icon: <IconPower size={ICON_SIZES.field} />,
+            onClick: () => undefined,
+            danger: true,
+          },
+        ]
+      : [
+          {
+            label: t('person.openPassword'),
+            icon: <IconLock size={ICON_SIZES.field} />,
+            onClick: () => undefined,
+          },
+        ]),
+  ];
+  return (
+    <Stack mih={160} w={394} maw="100%" align="flex-end">
+      <ActionMenu label={t('person.moreActs')} acts={acts} />
+    </Stack>
+  );
+}
+
+/** The menu of acts with plain acts, and with a danger. */
+export const ActionMenuStates = platesOf('ActionMenu', ({ name }) => (
+  <ActionMenuSample name={name} />
 ));

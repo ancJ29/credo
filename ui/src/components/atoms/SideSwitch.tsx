@@ -1,6 +1,9 @@
 import { SegmentedControl } from '@mantine/core';
 
-/** A switch between the sides of one card: one of a few sides shown at a time, the chosen one marked, each side's words on its own segment across the card's width. */
+// One side of the switch: its key and its words.
+export type Side = { value: string; label: string };
+
+/** A switch between the sides of one card: one of a few sides shown at a time, the chosen one marked, each side's words on its own segment across the card's width. It holds nothing: the screen says which side is chosen. */
 export function SideSwitch({
   label,
   value,
@@ -9,7 +12,7 @@ export function SideSwitch({
 }: {
   label: string;
   value: string;
-  sides: { value: string; label: string }[];
+  sides: Side[];
   onChange: (value: string) => void;
 }) {
   return (

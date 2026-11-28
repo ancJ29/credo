@@ -85,6 +85,9 @@ import {
   PersonAvatarStates,
   PersonNameStates,
   SideSwitchStates,
+  CheckListStates,
+  CountdownStates,
+  ActionMenuStates,
 } from './Contract';
 import {
   DetailColumnsStates,
@@ -558,7 +561,7 @@ export const ENTRIES: Entry[] = [
     name: 'Photos and codes',
     kind: 'Mantine’s own',
     description:
-      'Mantine’s own picture as the theme dresses it, with the sign-in QR code beside it: a person’s photo and its choose button, a delivery’s proof, a company’s logo, the code a phone reads to sign in, its link with the copy button and the question a new code asks first.',
+      'Mantine’s own picture as the theme dresses it, with the sign-in QR code beside it: a person’s photo and its choose button, a delivery’s proof, a company’s logo, the code a phone reads to sign in. Its link, its countdown and the question a new code asks are the dialog’s, under Organisms.',
     props: 'Image · FileButton · Avatar · QrCode (value, label)',
     useWhen: [
       'A person’s or a company’s picture is shown, or chosen from a file on the device.',
@@ -589,21 +592,6 @@ export const ENTRIES: Entry[] = [
     ],
     instead: 'BackLink',
     states: LinkStates,
-  },
-  {
-    group: 'Foundations',
-    name: 'Dialog',
-    kind: 'Mantine’s own',
-    description:
-      'Mantine’s own dialog as the theme dresses it: a press opens it over the page, as the ended session’s dialog says its title, its text and the two ways on.',
-    props: 'Modal · opened · onClose · title · centered',
-    useWhen: ['The page waits on one answer and nothing beneath works until it comes.'],
-    dontUseWhen: [
-      'A message that needs no answer: that is FormMessage’s.',
-      'A list of choices behind a header button: that is under Menus.',
-    ],
-    instead: 'FormMessage',
-    states: DialogStates,
   },
   {
     group: 'Pages',
@@ -839,7 +827,7 @@ export const ENTRIES: Entry[] = [
       'You need a page that hands back a made value once and never again.',
     ],
     dontUseWhen: [
-      'A question that fits in a line over the page it came from: that is a dialog, which this app does not use for acts.',
+      'An act on one record that asks over its page: that is a dialog’s. This page is for what changes a company for good.',
       'A form that only saves what was typed: that is the form page’s.',
     ],
     instead: 'The form page',
@@ -1130,9 +1118,8 @@ export const ENTRIES: Entry[] = [
     name: 'SideSwitch',
     kind: 'Forms',
     description:
-      'A switch between the sides of one card: one of a few sides shown at a time, the chosen one marked, each side’s words on its own segment across the card’s width. It holds nothing: the screen says which side is chosen.',
-    props:
-      'label: string · value: string · sides: { value: string; label: string }[] · onChange: (value: string) => void',
+      "A switch between the sides of one card: one of a few sides shown at a time, the chosen one marked, each side's words on its own segment across the card's width. It holds nothing: the screen says which side is chosen.",
+    props: 'label: string · value: string · sides: Side[] · onChange: (value: string) => void',
     useWhen: [
       'One card shows the same kind of thing from two sides, as what was done to a person and what the person did.',
     ],
@@ -1144,12 +1131,59 @@ export const ENTRIES: Entry[] = [
   },
   {
     group: 'Atoms',
+    name: 'CheckList',
+    kind: 'Forms',
+    description:
+      "A framed list of rules, each ticked in the success tone when it is met and marked dimmed when it is not, as a password is typed; a reader of the screen hears each one's state.",
+    props: 'lines: CheckLine[]',
+    useWhen: ['A field has rules that tick as they are met while it is typed: a new password.'],
+    dontUseWhen: [
+      'A list of items the person ticks themselves: that is TickGroup’s.',
+      'One problem with a field: that is the field’s own error under it.',
+    ],
+    instead: 'TickGroup',
+    states: CheckListStates,
+  },
+  {
+    group: 'Atoms',
+    name: 'Countdown',
+    kind: 'Forms',
+    description:
+      'The time left until an end, in words over a bar: whole minutes at first, then by the second under the threshold it is given, in the warning tone; at zero the ended words it is given.',
+    props: 'endsAt: number · total: number · warnUnder: number · ended: string',
+    useWhen: ['A code or a link is good for a time, and the person should see how long is left.'],
+    dontUseWhen: [
+      'A time that passed, as when a list was last checked: that is a line of words.',
+      'The progress of a task: that is a loader.',
+    ],
+    instead: 'PageState',
+    states: CountdownStates,
+  },
+  {
+    group: 'Atoms',
+    name: 'ActionMenu',
+    kind: 'Buttons',
+    description:
+      'The button of three dots and the menu of acts it opens, each with its words and icon: the dangers come last, after a line, in the danger tone, so what opens a confirm is never read as a plain act.',
+    props: 'label: string · acts: MenuAct[]',
+    useWhen: [
+      'A record’s page or row has acts beside its main ones, and one of them may switch it off.',
+    ],
+    dontUseWhen: [
+      'The frame’s own menus, the language’s and the person’s: those are under Menus.',
+      'One act that is the page’s: that is an ActionButton in the header.',
+    ],
+    instead: 'ActionButton',
+    states: ActionMenuStates,
+  },
+  {
+    group: 'Atoms',
     name: 'ActionButton',
     kind: 'Buttons',
     description:
-      'The button a page offers an act with: its meaning (the main action, another, a quiet one or a danger) decides its look, at one size and the width of its words; an address makes it a link, busy shows the loader and takes no second press.',
+      'The button a page offers an act with: its meaning (the main action, another, a quiet one or a danger) decides its look, at one size and the width of its words, or the width of its block when it is wide; an address makes it a link, busy shows the loader and takes no second press.',
     props:
-      "meaning: 'main' | 'other' | 'quiet' | 'danger' · children: string · onClick?: () => void · to?: string · submit?: boolean · busy?: boolean · disabled?: boolean · icon?: ReactNode · label?: string",
+      "meaning: 'main' | 'other' | 'quiet' | 'danger' · children: string · onClick?: () => void · to?: string · submit?: boolean · busy?: boolean · disabled?: boolean · icon?: ReactNode · label?: string · wide?: boolean",
     useWhen: [
       'A page offers an act: one main action a page, the others as other or quiet.',
       'A delete’s last step, on the page that confirms it, is a danger.',
@@ -1496,6 +1530,26 @@ export const ENTRIES: Entry[] = [
     ],
     instead: 'SectionCard',
     states: PanelStates,
+  },
+  {
+    group: 'Organisms',
+    name: 'Dialog',
+    kind: 'Overlays',
+    description:
+      'The dialog an act on one record opens over its page: a title and the subject under it, what it holds, an optional problem and a foot of acts, the main last and a danger set at the start; a confirm adds a tile and the lines of what will happen. It is centred from 768 and fills the screen on a phone, its buttons at full width with the main on top.',
+    props:
+      'opened: boolean · onClose: () => void · title: string · subject?: string · acts: DialogActs · problem?: string · confirm?: DialogConfirm · children?: ReactNode',
+    useWhen: [
+      'An act on one record asks for words or a check over the page it came from: a password, a code, switching a person off.',
+      'A made value is handed back once, with its copy button.',
+    ],
+    dontUseWhen: [
+      'A message that needs no answer: that is FormMessage’s.',
+      'What changes a company for good: that is the confirm page’s, a page of its own.',
+      'A list of choices behind a header button: that is ActionMenu’s.',
+    ],
+    instead: 'FormMessage',
+    states: DialogStates,
   },
   {
     group: 'Organisms',

@@ -242,9 +242,15 @@ export const GUIDELINE: {
         followed: 'yes',
       },
       {
-        says: 'A page has one main action, drawn as the filled button, and any other act is the other or the quiet one; a danger is red only at the last step of a delete, which a page of its own confirms (open item 306).',
-        why: 'Two filled buttons ask the person to choose between equals, and a red button before the last step cries danger where there is none; the person finds the next step by its look.',
+        says: 'A page has one main action, drawn as the filled button, and any other act is the other or the quiet one; a danger is red only at the last step of a delete: an act on one record, as switching a person off, is confirmed in a dialog over its page, and what changes a company for good keeps a page of its own (open item 306).',
+        why: 'Two filled buttons ask the person to choose between equals, and a red button before the last step cries danger where there is none; the person finds the next step by its look. A record’s act is asked where the record is, and what cannot be undone for a whole company is asked where nothing else is.',
         heldBy: 'review',
+        followed: 'yes',
+      },
+      {
+        says: 'The act that opens the confirm of a delete (a menu’s item, a sheet’s foot) wears the danger tone in its words and is never filled; the red button is the confirm’s own last press.',
+        why: 'The opening act warns without shouting, so the one filled red button a person meets is the one that cannot be taken back.',
+        heldBy: { check: 'ui/src/components/atoms/ActionMenu.test.tsx' },
         followed: 'yes',
       },
       {
@@ -571,6 +577,11 @@ export const GUIDELINE: {
           is: 'content',
           line: 'The name a screen reader says for it, where its words alone do not say which one it is (one in each row of a table).',
         },
+        {
+          prop: 'wide',
+          is: 'meaning',
+          line: 'That it takes the width of its block, as a phone’s sheet draws its buttons.',
+        },
       ],
       decides: [
         {
@@ -600,7 +611,7 @@ export const GUIDELINE: {
           name: 'Danger',
           look: 'red',
           tone: 'danger',
-          line: 'A delete’s last step, on the page that confirms it.',
+          line: 'A delete’s last step, in the dialog or on the page that confirms it.',
         },
       ],
       serves: 'A page has one main action',
@@ -613,7 +624,7 @@ export const GUIDELINE: {
         {
           prop: 'status',
           is: 'meaning',
-          line: 'Which state the record is in: an order’s, a delivery request’s, or a person’s active or not (archived).',
+          line: 'Which state the record is in: an order’s, a delivery request’s, or a person’s working or left (archived).',
         },
       ],
       decides: [
@@ -638,8 +649,12 @@ export const GUIDELINE: {
         { name: 'cancelled', tone: 'danger', line: 'An order or a request cancelled.' },
         { name: 'waiting', tone: 'warning', line: 'A request waiting for its delivery.' },
         { name: 'delivered', tone: 'success', line: 'A request delivered.' },
-        { name: 'active', tone: 'success', line: 'A person who may sign in.' },
-        { name: 'inactive', tone: 'info', line: 'A person who is archived.' },
+        { name: 'active', tone: 'success', line: 'A person who is working and may sign in.' },
+        {
+          name: 'inactive',
+          tone: 'info',
+          line: 'A person who has left: switched off, their record kept.',
+        },
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/components/atoms/StatusBadge.test.tsx' },
@@ -1257,6 +1272,181 @@ export const GUIDELINE: {
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/components/atoms/SideSwitch.test.tsx' },
+      followed: { item: 651 },
+      used: true,
+    },
+    {
+      part: 'CheckList',
+      takes: [
+        {
+          prop: 'lines',
+          is: 'content',
+          line: 'The rules: each its words and whether it is met now.',
+        },
+      ],
+      decides: [
+        {
+          what: 'A met line’s colour: the success tone.',
+          from: [{ table: 'TONES', key: 'success' }],
+        },
+        { what: 'The size of a line’s mark.', from: [{ table: 'ICON_SIZES', key: 'field' }] },
+      ],
+      fixes: [
+        'Its frame: Mantine’s bordered paper, a line a row.',
+        'A met line ticked, one not met marked and dimmed; each is said to a reader of the screen as met or not met, in their language.',
+        'Its order: the lines as given.',
+      ],
+      states: [
+        { name: 'None met', line: 'Every line marked and dimmed.' },
+        { name: 'Some met', line: 'The lines met ticked in the success tone, the rest dimmed.' },
+        { name: 'All met', line: 'Every line ticked.' },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/components/atoms/CheckList.test.tsx' },
+      followed: { item: 651 },
+      used: true,
+    },
+    {
+      part: 'Countdown',
+      takes: [
+        { prop: 'endsAt', is: 'content', line: 'The moment it ends, in milliseconds.' },
+        { prop: 'total', is: 'content', line: 'How long it ran from its start, for the bar.' },
+        {
+          prop: 'warnUnder',
+          is: 'meaning',
+          line: 'The time left under which it reads by the second, in the warning tone.',
+        },
+        { prop: 'ended', is: 'content', line: 'The words it says at zero.' },
+      ],
+      decides: [
+        {
+          what: 'Its tone: the success tone while there is time, the warning tone in the last stretch.',
+          from: [
+            { table: 'TONES', key: 'success' },
+            { table: 'TONES', key: 'warning' },
+          ],
+        },
+        { what: 'Its words’ weight.', from: [{ table: 'WEIGHTS', key: 'emphasis' }] },
+      ],
+      fixes: [
+        'Its words: whole minutes while there are more than the threshold, then minutes and seconds, then the ended words.',
+        'Its bar: it follows what the words say, so it stands still as long as they do.',
+        'Its clock: it ticks each second and stops when it is gone.',
+      ],
+      states: [
+        { name: 'In minutes', tone: 'success', line: 'The whole minutes left, over a bar.' },
+        { name: 'In seconds', tone: 'warning', line: 'Minutes and seconds in the last stretch.' },
+        { name: 'Ended', tone: 'warning', line: 'The ended words over an empty bar.' },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/components/atoms/Countdown.test.tsx' },
+      followed: { item: 651 },
+      used: true,
+    },
+    {
+      part: 'ActionMenu',
+      takes: [
+        { prop: 'label', is: 'content', line: 'The button’s name, for a reader of the screen.' },
+        {
+          prop: 'acts',
+          is: 'content',
+          line: 'The acts: each its words, its icon, what it does and whether it is a danger.',
+        },
+      ],
+      decides: [
+        { what: 'A danger’s colour in the menu.', from: [{ table: 'TONES', key: 'danger' }] },
+        { what: 'The size of the button’s dots.', from: [{ table: 'ICON_SIZES', key: 'button' }] },
+      ],
+      fixes: [
+        'Its button: the three dots, in the default look at the height of a small button.',
+        'Its order: the plain acts as given, then a line, then the dangers; a danger is never filled.',
+        'Its place: drawn where it stands, never in a portal, so a screen’s markup holds it.',
+      ],
+      states: [
+        { name: 'Plain acts', line: 'Each act with its icon and words.' },
+        {
+          name: 'With a danger',
+          tone: 'danger',
+          line: 'The danger last, after a line, in the danger tone.',
+        },
+      ],
+      serves: 'The act that opens the confirm of a delete',
+      heldBy: { check: 'ui/src/components/atoms/ActionMenu.test.tsx' },
+      followed: { item: 651 },
+      used: true,
+    },
+    {
+      part: 'Dialog',
+      takes: [
+        { prop: 'opened', is: 'meaning', line: 'Whether it is open over its page.' },
+        { prop: 'onClose', is: 'content', line: 'What it does when it is closed.' },
+        { prop: 'title', is: 'content', line: 'Its title.' },
+        {
+          prop: 'subject',
+          is: 'content',
+          line: 'The line under the title, who or what it is about.',
+        },
+        {
+          prop: 'acts',
+          is: 'content',
+          line: 'The foot’s acts: the one main, the others before it, and whether the main is a danger, which is set at the start.',
+        },
+        {
+          prop: 'problem',
+          is: 'content',
+          line: 'What went wrong, said inside it; none says none.',
+        },
+        {
+          prop: 'confirm',
+          is: 'content',
+          line: 'For a confirm: the tone and icon of its tile and the lines of what will happen.',
+        },
+        {
+          prop: 'children',
+          is: 'content',
+          line: 'What it holds: the fields and words of its act.',
+        },
+      ],
+      decides: [
+        {
+          what: 'Its title and header: large at the emphasis weight, the legacy’s padding.',
+          from: [
+            { table: 'TOKENS', key: 'dialogTitle' },
+            { table: 'TOKENS', key: 'dialogHeader' },
+            { table: 'WEIGHTS', key: 'emphasis' },
+          ],
+        },
+        {
+          what: 'A confirm tile’s colour, from its tone.',
+          from: [{ table: 'TONES', key: 'danger' }],
+        },
+        { what: 'The subject’s style: a dimmed note.', from: [{ table: 'TYPE', key: 'caption' }] },
+        { what: 'The gap between its foot’s buttons.', from: [{ table: 'SPACING', key: 'xs' }] },
+      ],
+      fixes: [
+        'Its place: centred from 768, and the whole screen below it (`PHONE_QUERY`), with the foot at the bottom.',
+        'Its foot: the others before the main on a computer, the main last; on a phone each button at full width with the main on top.',
+        'Its main is pressed by Enter in a field, and a danger main is the one red button.',
+        'Its markup: drawn where it stands, never in a portal, so a screen’s markup holds it; it sits outside any form of its page, since it is a form itself.',
+        'Its close button: named in the language shown.',
+      ],
+      states: [
+        { name: 'A form', line: 'A subject, fields and a foot of a cancel and a main.' },
+        {
+          name: 'A made value shown once',
+          line: 'The value with its copy button, and “Done” as the one act.',
+        },
+        { name: 'A countdown', line: 'A code with the time left over a bar, and the code’s link.' },
+        {
+          name: 'A confirm',
+          tone: 'danger',
+          line: 'A tile and the lines of what will happen, the last press a danger.',
+        },
+        { name: 'A refusal', tone: 'danger', line: 'The problem said inside it, over the foot.' },
+        { name: 'On a phone', line: 'The whole screen, its buttons at full width.' },
+      ],
+      serves: 'A page has one main action',
+      heldBy: { check: 'ui/src/components/organisms/Dialog.test.tsx' },
       followed: { item: 651 },
       used: true,
     },
