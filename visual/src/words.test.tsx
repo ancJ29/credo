@@ -189,7 +189,7 @@ const PROOF: Record<string, (w: (typeof DICTIONARIES)['en']) => string> = {
   'admin-staff:staff-1-list': (w) => `heading: ${w.staff.title}`,
   'admin-staff:staff-2-add': (w) => `textbox "${w.addPerson.name}" = "Mai Linh"`,
   'admin-staff:staff-3-added': (w) => `textbox "${w.addPerson.firstPassword}" = "Fake-password-1!"`,
-  'admin-staff:staff-4-person': (w) => `textbox "${w.person.phone}" = "0903 111 002"`,
+  'admin-staff:staff-4-person': () => 'text: 0903 111 002',
   'admin-staff:staff-5-permissions': (w) => `radio "${w.permissions.allow}" checked`,
   'admin-staff:staff-6-password': (w) => `textbox "${w.person.passwordShown}" = "Fake-password-1!"`,
   'admin-staff:staff-7-archive': (w) => `button: ${w.person.switchOffConfirm}`,
@@ -227,6 +227,8 @@ const PROOF: Record<string, (w: (typeof DICTIONARIES)['en']) => string> = {
   'admin-staff:staff-34-history': (w) => `heading: ${w.history.did.save}`,
   'admin-staff:staff-35-no-personal': () => 'heading: Võ Thanh Tùng',
   'admin-staff:staff-36-code-taken': (w) => `textbox "${w.person.codeNew}" = "EMP-0003"`,
+  'admin-staff:staff-37-editing': (w) =>
+    `text: ${w.settings.dirtyMany.replace('{{count}}', '2').replace('{{group}}', 'Nguyễn Thị Lan').replace('{{fields}}', `${w.person.phone}, ${w.person.note}`)}`,
   'office-staff:office-1-menu': (w) => `link: ${w.nav.staff}`,
   'office-staff:office-2-add': (w) => `region: ${w.person.signInNotYet}`,
   'office-staff:office-11-history-by': (w) => `heading: ${w.history.did.create}`,

@@ -341,7 +341,11 @@ const NEW_PASSWORD: Step[] = [
 const IMPORT_CHOSEN: Step[] = [{ attach: 'import.file', file: 'import' }];
 
 /** A person's name replaced, for the screens that save it. */
-const RENAMED: Step[] = [{ fill: 'person.name', text: 'Trần Hùng' }, { press: 'person.save' }];
+const RENAMED: Step[] = [
+  { press: 'person.edit' },
+  { fill: 'person.name', text: 'Trần Hùng' },
+  { press: 'person.save' },
+];
 
 /** The customers' file, then the products', chosen on their import pages. */
 const CUSTOMERS_CHOSEN: Step[] = [{ attach: 'import.file', file: 'customers' }];
@@ -1169,7 +1173,10 @@ export const WALKS: Walk[] = [
         path: 'main',
         scene: {
           path: personAt('EMP-0004'),
-          steps: [{ press: 'permissions.allow', within: 'permissions.staff_canDelete' }],
+          steps: [
+            { press: 'person.tab.permissions' },
+            { press: 'permissions.allow', within: 'permissions.staff_canDelete' },
+          ],
         },
         sentence: {
           en: 'A person’s own permissions, over their department’s and position’s',
@@ -1334,6 +1341,7 @@ export const WALKS: Walk[] = [
           path: personAt('EMP-0002'),
           signIns: true,
           steps: [
+            { press: 'person.tab.signIn' },
             { fill: 'person.emailNew', text: 'hung@minh-phat.example' },
             { press: 'person.emailSet' },
           ],
@@ -1427,6 +1435,7 @@ export const WALKS: Walk[] = [
         scene: {
           path: personAt('EMP-0002'),
           steps: [
+            { press: 'person.tab.signIn' },
             { fill: 'person.emailNew', text: 'hung@minh-phat.example' },
             { press: 'person.emailSet' },
             { press: 'root', text: true },
@@ -1537,7 +1546,10 @@ export const WALKS: Walk[] = [
         id: 'staff-31-person-passkeys',
         number: 31,
         path: 'main',
-        scene: { path: personAt('EMP-0001'), steps: [{ see: 'person.passkeysTitle' }] },
+        scene: {
+          path: personAt('EMP-0001'),
+          steps: [{ press: 'person.tab.signIn' }, { see: 'person.passkeysTitle' }],
+        },
         sentence: {
           en: 'The root on a person’s page: the passkeys they hold, and the way to remove them all',
           vi: 'Root xem trang của một người: số khóa truy cập họ có, và cách gỡ hết',
@@ -1549,7 +1561,10 @@ export const WALKS: Walk[] = [
         id: 'staff-32-person-passkeys-asked',
         number: 32,
         path: 'main',
-        scene: { path: personAt('EMP-0001'), steps: [{ press: 'person.passkeysRemove' }] },
+        scene: {
+          path: personAt('EMP-0001'),
+          steps: [{ press: 'person.tab.signIn' }, { press: 'person.passkeysRemoveAll' }],
+        },
         sentence: {
           en: 'Removing a person’s passkeys asks first',
           vi: 'Gỡ khóa truy cập của một người thì được hỏi trước',
@@ -1563,7 +1578,8 @@ export const WALKS: Walk[] = [
         scene: {
           path: personAt('EMP-0001'),
           steps: [
-            { press: 'person.passkeysRemove' },
+            { press: 'person.tab.signIn' },
+            { press: 'person.passkeysRemoveAll' },
             { press: 'person.passkeysConfirm', with: { name: 'Nguyễn Thị Lan' } },
             { see: 'person.passkeysTitle' },
           ],
@@ -1581,10 +1597,11 @@ export const WALKS: Walk[] = [
         scene: {
           path: personAt('EMP-0002'),
           steps: [
+            { press: 'person.edit' },
             { fill: 'person.phone', text: '0909 555 777' },
             { press: 'person.save' },
             { see: 'person.saved' },
-            { press: 'history.open' },
+            { press: 'person.tab.history' },
             { see: 'history.did.save' },
           ],
         },
@@ -1624,6 +1641,24 @@ export const WALKS: Walk[] = [
         },
         question: 'Does it say whose the code is, and that another must be chosen?',
       },
+      {
+        id: 'staff-37-editing',
+        number: 37,
+        path: 'main',
+        scene: {
+          path: personAt('EMP-0001'),
+          steps: [
+            { press: 'person.edit' },
+            { fill: 'person.phone', text: '0903 111 009' },
+            { fill: 'person.note', text: 'Phụ trách sổ sách kho Bình Dương.' },
+          ],
+        },
+        sentence: {
+          en: 'A person edited in place: the details as boxes, and a bar at the foot counting the changes',
+          vi: 'Sửa một người ngay trên trang: thông tin thành ô nhập, và thanh ở chân trang đếm số thay đổi',
+        },
+        question: 'Does the bar say what changed, and is it clear how to save or undo?',
+      },
     ],
   },
   {
@@ -1654,7 +1689,11 @@ export const WALKS: Walk[] = [
         scene: {
           path: '/staff/new',
           as: 'EMP-0001',
-          steps: [...FILLED_ADD_BY_OFFICE, { press: 'addPerson.submit' }],
+          steps: [
+            ...FILLED_ADD_BY_OFFICE,
+            { press: 'addPerson.submit' },
+            { press: 'person.tab.signIn' },
+          ],
         },
         sentence: {
           en: 'Adding a person without a sign-in, which the root gives',
@@ -1674,7 +1713,7 @@ export const WALKS: Walk[] = [
             { press: 'addPerson.submit' },
             { press: 'staff.back' },
             { press: 'Nguyễn Thị Lan', text: true, link: true },
-            { press: 'history.open' },
+            { press: 'person.tab.history' },
             { press: 'history.side.by' },
             { see: 'history.did.create' },
           ],
