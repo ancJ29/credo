@@ -9,6 +9,7 @@ import { makeQueryClient } from './queries';
 import {
   clearCopies,
   dropCopy,
+  endCopies,
   CHECK_EVERY_MS,
   type KeyValue,
   persistCopies,
@@ -322,6 +323,40 @@ describe('a write the page made while the first read was still out', () => {
 
     await waitFor(() => expect(held(client)?.version).toBe('b'.repeat(64)));
     expect(held(client)?.people).toHaveLength(2);
+  });
+});
+
+describe('a sign-out while a check is out', () => {
+  const during = async () => {
+    const kv = memory();
+    let finish: (copy: StaffCopy) => void = () => undefined;
+    const made = setup(() => new Promise((resolve) => (finish = resolve)));
+    persistCopies(made.client, copyPersisters(kv, 'acme', 'handle.secret'));
+    made.open();
+    await waitFor(() => expect(made.staffCopy).toHaveBeenCalledOnce());
+    return { ...made, kv, answer: () => finish(whole(VERSION, doc(1))) };
+  };
+  const later = () => new Promise((resolve) => setTimeout(resolve, 50));
+
+  it('Leaves nothing in the browser when the copies were ended and cleared and the check then comes back', async () => {
+    const { client, kv, answer } = await during();
+
+    endCopies(client);
+    await clearCopies(kv);
+    answer();
+    await later();
+
+    expect(kv.held.size).toBe(0);
+  });
+
+  it('Keeps nothing from a session replaced by another’s persisters', async () => {
+    const { client, kv, answer } = await during();
+
+    persistCopies(client, copyPersisters(kv, 'acme', 'other.handle'));
+    answer();
+    await later();
+
+    expect(kv.held.size).toBe(0);
   });
 });
 

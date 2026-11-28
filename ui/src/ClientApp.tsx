@@ -43,7 +43,7 @@ import { ListImportPage } from './pages/client/ListImportPage';
 import { ListPage } from './pages/client/ListPage';
 import { type PageProps } from './page';
 import { makeQueryClient, withStaleMarks } from './queries';
-import { clearCopies, copyPersisters, type KeyValue, persistCopies } from './copies';
+import { clearCopies, copyPersisters, endCopies, type KeyValue, persistCopies } from './copies';
 import { shrinkToProof } from './photo';
 import { PersonPage } from './pages/client/PersonPage';
 import { RecordPage } from './pages/client/RecordPage';
@@ -323,6 +323,7 @@ function ClientAppBody({
   const language = languageShown(config, chosen);
   const signedOut = () => {
     // No copy of the staff stays in the browser past a sign-out, or comes before a sign-in.
+    endCopies(queries);
     void clearCopies(copyStore);
     queries.clear();
     device.clearAuthId();

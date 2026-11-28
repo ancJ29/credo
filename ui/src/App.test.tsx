@@ -383,9 +383,7 @@ describe('the app', () => {
     await screen.findAllByText('Người của An cũ');
 
     letIn();
-    await userEvent.click(
-      (await screen.findAllByRole('link', { name: words.nav.staff }))[0],
-    );
+    await userEvent.click((await screen.findAllByRole('link', { name: words.nav.staff }))[0]);
 
     expect((await screen.findAllByText('Người của An mới')).length).toBeGreaterThan(0);
   });

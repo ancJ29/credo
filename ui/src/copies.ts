@@ -172,13 +172,22 @@ const STORED = 'copy/';
 
 /** The copy of one kind kept for one company and one session: under the company's code, a short
  * hash of the session's handle (never the handle) and the kind, in the one place the query's own key lands. */
-function copyPersister(kv: KeyValue, code: string, handle: string, kind: CopyKind) {
+function copyPersister(
+  kv: KeyValue,
+  code: string,
+  handle: string,
+  kind: CopyKind,
+  session: { ended: boolean },
+) {
   const { key, schema } = COPIES[kind];
   const place = async () => `${STORED}${code}/${(await sha256Hex(handle)).slice(0, 16)}/${kind}`;
   const persister = createQueryPersister<string>({
     storage: {
       getItem: async () => kv.get(await place()),
-      setItem: async (_key, value) => kv.set(await place(), value),
+      // A session that has ended keeps nothing: a check still out when the person signed out ends later.
+      setItem: async (_key, value) => {
+        if (!session.ended) await kv.set(await place(), value);
+      },
       removeItem: async () => {
         await kv.del(await place());
       },
@@ -197,6 +206,10 @@ function copyPersister(kv: KeyValue, code: string, handle: string, kind: CopyKin
     kind,
     persisterFn: persister.persisterFn,
     persist: (client: QueryClient) => persister.persistQueryByKey(key, client),
+    /** The session this copy was made for is over: nothing is kept from now on. */
+    end: () => {
+      session.ended = true;
+    },
     /** This session's copy removed from the browser. */
     clear: async () => {
       await kv.del(await place());
@@ -206,8 +219,10 @@ function copyPersister(kv: KeyValue, code: string, handle: string, kind: CopyKin
 export type CopyPersister = ReturnType<typeof copyPersister>;
 
 /** One persister for each kind of copy. */
-export const copyPersisters = (kv: KeyValue, code: string, handle: string): CopyPersister[] =>
-  KINDS.map((kind) => copyPersister(kv, code, handle, kind));
+export const copyPersisters = (kv: KeyValue, code: string, handle: string): CopyPersister[] => {
+  const session = { ended: false };
+  return KINDS.map((kind) => copyPersister(kv, code, handle, kind, session));
+};
 
 /** Every copy this browser holds, any company's, any session's: signing in or out leaves none. */
 export async function clearCopies(kv: KeyValue | undefined) {
@@ -221,10 +236,19 @@ const persisters = new WeakMap<QueryClient, Map<CopyKind, CopyPersister>>();
 
 /** Keeps this app's copies in the browser: each kind's query, through its `persister`. */
 export function persistCopies(client: QueryClient, kept: CopyPersister[]) {
+  // The persisters of an earlier session end with it.
+  for (const old of persisters.get(client)?.values() ?? []) {
+    if (!kept.includes(old)) old.end();
+  }
   persisters.set(client, new Map(kept.map((one) => [one.kind, one])));
   for (const one of kept) {
     client.setQueryDefaults(COPIES[one.kind].key, { persister: one.persisterFn });
   }
+}
+
+/** The session's copies are over: nothing more is kept in the browser, whatever call is still out. */
+export function endCopies(client: QueryClient) {
+  for (const one of persisters.get(client)?.values() ?? []) one.end();
 }
 
 /** A copy emptied, here and in the browser, by a write elsewhere that changes what it holds: the
