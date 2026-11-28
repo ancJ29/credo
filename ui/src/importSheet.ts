@@ -48,7 +48,7 @@ const PERSONAL_COLUMNS = [
   'startDate',
   'address',
 ] as const;
-export type PersonalColumn = (typeof PERSONAL_COLUMNS)[number];
+type PersonalColumn = (typeof PERSONAL_COLUMNS)[number];
 
 /** The switch that keeps each personal column. */
 const SWITCH_OF = {
