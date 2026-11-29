@@ -675,6 +675,206 @@ box_close() {
 # clock <epoch seconds> → HH:MM local time (GNU date, then BSD's)
 clock() { date -d "@$1" +%H:%M 2>/dev/null || date -r "$1" +%H:%M; }
 
+# ---- The one machine lock (docs/conventions/qa.md "The gate lock"): <credo root>/.gate-lock, a folder made with mkdir,
+# its owner file one line: pid=<pid> id=<id> started=<date time> epoch=<seconds> script=<path> log=<path>. The gate
+# (ops/gate.sh, id gate-<pid>) and every one-off the human runs (id ONE_OFF_ID) take it through the functions below.
+# A one-off sources this file, calls one_off_lock before anything that tests or writes, and never `exec`s while it
+# holds the lock (the EXIT trap that releases it would be lost). Written for bash 3.2.
+
+# lock_owner_pid <owner text>: the pid in a lock's owner file ("pid=123 ..." the gate's and a one-off's, "pid 123 started ..." the full run's)
+lock_owner_pid() { printf '%s' "$1" | sed -n 's/^pid[= ]\([0-9][0-9]*\).*/\1/p'; }
+
+# lock_owner_field <owner text> <key>: the value of key=value in an owner line (empty when absent or in the old forms)
+lock_owner_field() { printf '%s' "$1" | sed -n "s/.* $2=\([^ ]*\).*/\1/p"; }
+
+# lock_owner_line <id> <script> <log>: the owner line for this process
+lock_owner_line() {
+  local now
+  now=$(date +%s)
+  printf 'pid=%s id=%s started=%s epoch=%s script=%s log=%s\n' "$$" "$1" "$(date '+%Y-%m-%d %H:%M:%S')" "$now" "$2" "$3"
+}
+
+# file_mtime <path>: the modification time in seconds (GNU stat, then BSD's: BSD's -c is an error, GNU's -f is not)
+file_mtime() { stat -c %Y "$1" 2>/dev/null || stat -f %m "$1" 2>/dev/null; }
+
+# pid_state <pid>: whether that process is alive. Sets PID_KIND (alive, dead or unknown) and PID_SAY, in words
+# (ps lists nothing in the sandbox, so kill -0 is asked). Called directly, never in $(...), so the variables survive.
+pid_state() {
+  local err
+  if [ -z "$1" ]; then
+    PID_KIND=unknown PID_SAY="its pid could not be read"
+  elif err=$(kill -0 "$1" 2>&1); then
+    PID_KIND=alive PID_SAY="pid $1 is still alive"
+  elif printf '%s' "$err" | grep -q 'No such process'; then
+    PID_KIND=dead PID_SAY="pid $1 is not alive"
+  else
+    PID_KIND=unknown PID_SAY="pid $1 could not be checked (${err:-kill -0 failed})"
+  fi
+}
+
+# lock_orphan <lock folder>: whether the lock's holder is gone. Returns 0 and sets ORPHAN_WHY (in words) for an orphan,
+# 1 for a live holder or one that cannot be told. The four orphans: no owner file in a folder older than
+# LOCK_NO_OWNER_AGE seconds (60: a run killed while taking it); the owner's pid is not alive; the pid is alive but its
+# command line does not name the owner's script (the pid was reused); the owner started more than LOCK_MAX_AGE
+# seconds ago (10800: every run is bounded at 90 minutes, so a holder older than that is hung; it is not killed).
+# A one-line owner of an older form (no epoch, no script) has only the pid test. Called directly, never in $(...).
+lock_orphan() {
+  local lock=$1 owner pid epoch script cmd now age
+  ORPHAN_WHY=''
+  [ -d "$lock" ] || return 1
+  now=$(date +%s)
+  owner=$(cat "$lock/owner" 2>/dev/null)
+  if [ -z "$owner" ]; then
+    age=$((now - $(file_mtime "$lock" || echo "$now")))
+    if [ "$age" -gt "${LOCK_NO_OWNER_AGE:-60}" ]; then
+      ORPHAN_WHY="the lock folder has no owner file and is ${age}s old (a run killed while taking it)"
+      return 0
+    fi
+    return 1
+  fi
+  pid=$(lock_owner_pid "$owner")
+  pid_state "$pid"
+  case $PID_KIND in
+    dead)
+      ORPHAN_WHY="the owner's $PID_SAY"
+      return 0
+      ;;
+    alive) ;;
+    *) return 1 ;;
+  esac
+  script=$(lock_owner_field "$owner" script)
+  if [ -n "$script" ]; then
+    cmd=$(ps -ww -p "$pid" -o command= 2>/dev/null || true)
+    if [ -n "$cmd" ] && ! printf '%s' "$cmd" | grep -qF -- "$(basename "$script")"; then
+      ORPHAN_WHY="pid $pid is alive but its command line ($cmd) does not name $(basename "$script"): the pid was reused"
+      return 0
+    fi
+  fi
+  epoch=$(lock_owner_field "$owner" epoch)
+  if [ -n "$epoch" ] && [ $((now - epoch)) -gt "${LOCK_MAX_AGE:-10800}" ]; then
+    ORPHAN_WHY="the owner started more than $(( ${LOCK_MAX_AGE:-10800} / 3600 )) hours ago and pid $pid is still alive, so it is hung: it is not stopped here, stop it yourself"
+    return 0
+  fi
+  return 1
+}
+
+# lock_clear <lock folder> <owner text judged an orphan>: removes it, by renaming it aside first (atomic: of two waiters
+# only one wins). Returns 1, leaving the lock as it was, when what was renamed is not the owner judged.
+lock_clear() {
+  local lock=$1 judged=$2 aside seen
+  aside="$lock.orphan.$$"
+  mv "$lock" "$aside" 2>/dev/null || return 1
+  seen=$(cat "$aside/owner" 2>/dev/null || true)
+  if [ "$seen" != "$judged" ]; then
+    if ! mv "$aside" "$lock" 2>/dev/null; then
+      rm -f "$aside/owner"
+      rmdir "$aside" 2>/dev/null || true
+    fi
+    return 1
+  fi
+  rm -f "$aside/owner"
+  rmdir "$aside" 2>/dev/null || true
+  return 0
+}
+
+# one_off_lock [lock folder]: the one-off's lock, held until its EXIT. Needs ONE_OFF_ID (eight hex characters) in the
+# script; the folder is the parameter, else GATE_LOCK, else <credo root>/.gate-lock. A lock whose owner's pid is
+# GATE_HOLDER is the caller's: not taken again, nothing to release. An orphan is cleared with one logged line naming
+# its owner. A live holder (and a full run's .full-run-lock, GATE_RUN_LOCK) is waited for: before waiting the bound
+# and the clock time it ends, then a line every ONE_OFF_LOCK_POLL seconds (30); after ONE_OFF_LOCK_WAIT seconds
+# (1800) it returns 2, taking nothing. On success it exports GATE_HOLDER=<pid> and sets the EXIT trap (and the
+# signal traps that reach it) to one_off_unlock, unless log_start's on_exit is already the EXIT trap (then the script's
+# cleanup_extra calls one_off_unlock). Use: one_off_lock || exit $?
+ONE_OFF_HELD=no ONE_OFF_LOCK_PATH=''
+one_off_lock() {
+  local root lock runlock owner start now waited limit poll say='' held
+  root=$(dirname "$(git -C "$REPO_DIR" rev-parse --path-format=absolute --git-common-dir)")
+  lock=${1:-${GATE_LOCK:-$root/.gate-lock}}
+  runlock=${GATE_RUN_LOCK:-$root/.full-run-lock}
+  limit=${ONE_OFF_LOCK_WAIT:-1800}
+  poll=${ONE_OFF_LOCK_POLL:-30}
+  case ${ONE_OFF_ID:-} in
+    [0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]) ;;
+    *)
+      echo "== refused: ONE_OFF_ID is not set to eight hex characters"
+      return 2
+      ;;
+  esac
+  echo "== one-off $ONE_OFF_ID started $(date '+%Y-%m-%d %H:%M:%S')"
+  owner=$(cat "$lock/owner" 2>/dev/null || true)
+  if [ -n "${GATE_HOLDER:-}" ] && [ "$(lock_owner_pid "$owner")" = "$GATE_HOLDER" ]; then
+    echo "== lock $lock: not taken, held by the calling run (pid $GATE_HOLDER)"
+    return 0
+  fi
+  start=$(date +%s)
+  while :; do
+    if [ ! -e "$runlock" ] && mkdir "$lock" 2>/dev/null; then
+      lock_owner_line "$ONE_OFF_ID" "$(cd "$(dirname "$0")" && pwd)/$(basename "$0")" "${ONE_OFF_LOG:-none}" >"$lock/owner"
+      ONE_OFF_HELD=yes ONE_OFF_LOCK_PATH=$lock
+      export GATE_HOLDER=$$
+      # a script that called log_start has lib.sh's on_exit as its EXIT trap, which calls cleanup_extra: it defines
+      # cleanup_extra() { one_off_unlock; } and the traps stay; one that did not gets the release and the signals here
+      if [ -z "$(trap -p EXIT)" ]; then
+        trap one_off_unlock EXIT
+        trap 'exit 130' INT
+        trap 'exit 143' TERM
+        trap 'exit 129' HUP
+      fi
+      echo "== lock $lock taken by $ONE_OFF_ID (pid $$) at $(date '+%H:%M:%S')"
+      return 0
+    fi
+    if [ -e "$runlock" ]; then
+      held=$runlock
+      owner=$(cat "$runlock/owner" 2>/dev/null || true)
+      say="a full run holds $runlock: ${owner:-owner unknown}"
+    else
+      held=$lock
+      owner=$(cat "$lock/owner" 2>/dev/null || true)
+      if lock_orphan "$lock"; then
+        echo "== old lock cleared: $ORPHAN_WHY; its owner was: ${owner:-no owner file}"
+        if lock_clear "$lock" "$owner"; then continue; fi
+        echo "== the old lock changed hands while it was being cleared; looking again"
+        continue
+      fi
+      say="lock $lock is held by: ${owner:-owner unknown}"
+    fi
+    now=$(date +%s)
+    waited=$((now - start))
+    if [ "$waited" -ge "$limit" ]; then
+      echo "== refused: gave up after ${waited}s waiting for $held ($say). Nothing was run. A live holder is never cleared: wait for it, then run this again"
+      return 2
+    fi
+    if [ "$waited" -eq 0 ]; then
+      echo "== waiting: $say; it may wait up to ${limit}s, until $(clock $((start + limit))), a line every ${poll}s"
+    else
+      echo "== waiting ${waited}s so far: $say ($(date '+%H:%M:%S'))"
+    fi
+    sleep "$poll"
+  done
+}
+
+# one_off_unlock: the EXIT trap. Removes the lock only while its owner is this one-off's id; another's is left alone
+# and said. A script's own last cleanup goes in a function one_off_cleanup, which this calls first.
+one_off_unlock() {
+  local owner
+  if declare -F one_off_cleanup >/dev/null; then one_off_cleanup || true; fi
+  [ "$ONE_OFF_HELD" = yes ] || return 0
+  ONE_OFF_HELD=no
+  owner=$(cat "$ONE_OFF_LOCK_PATH/owner" 2>/dev/null || true)
+  case " $owner " in
+    *" id=$ONE_OFF_ID "*)
+      rm -f "$ONE_OFF_LOCK_PATH/owner"
+      rmdir "$ONE_OFF_LOCK_PATH" 2>/dev/null || true
+      if [ -d "$ONE_OFF_LOCK_PATH" ]; then
+        echo "== lock $ONE_OFF_LOCK_PATH released $(date '+%H:%M:%S') but still present: lock free at the end: NO"
+      else
+        echo "== lock $ONE_OFF_LOCK_PATH released $(date '+%H:%M:%S'): lock free at the end: yes"
+      fi
+      ;;
+    *) echo "== lock $ONE_OFF_LOCK_PATH is no longer this one-off's (owner: ${owner:-none}): left alone" ;;
+  esac
+}
+
 # tunnel_hold <seconds>: asks the open connection every <seconds> whether it is still up, and dies
 # naming the drop when it is not. The sleep runs apart from the log's pipe and is waited on, so a
 # signal ends the wait at once and on_exit runs.
