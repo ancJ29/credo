@@ -12,18 +12,11 @@ import { TableScroll } from '../../components/molecules/TableScroll';
 import { type TFunction } from 'i18next';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { NotUtf8Error, readFirstSheet, writeWorkbook } from '../../importFile';
-import {
-  columnsOf,
-  headingOf,
-  type Problem,
-  type ReadRow,
-  readStaff,
-  templateSheets,
-} from '../../importSheet';
+import { NotUtf8Error, readFirstSheet } from '../../importFile';
+import { columnsOf, headingOf, type Problem, type ReadRow, readStaff } from '../../importSheet';
 import { INVALID } from '../../parts/ownFields';
 import { type PageProps, refusal, useLoad } from '../../page';
-import { saveAs } from '../../saveAs';
+import { saveStaffTemplate } from '../../staffTemplate';
 import { TONES, TYPE } from '../../design-system/tokens';
 import { ActionButton } from '../../components/atoms/ActionButton';
 import { PageShell } from '../../parts/PageShell';
@@ -120,10 +113,6 @@ function ImportForm({
   const [ended, setEnded] = useState(false);
 
   const held = rows?.filter((row) => row.request !== null) ?? [];
-
-  async function template() {
-    saveAs(await writeWorkbook(templateSheets(setup, language)), `staff-${language}.xlsx`);
-  }
 
   async function read(chosen: File) {
     setProblem(null);
@@ -305,7 +294,7 @@ function ImportForm({
         <Paper withBorder p="md">
           <Stack gap="lg">
             <Stack gap="xs" align="flex-start">
-              <ActionButton meaning="other" onClick={() => void template()}>
+              <ActionButton meaning="other" onClick={() => void saveStaffTemplate(setup, language)}>
                 {t('import.template')}
               </ActionButton>
               <Text {...TYPE.caption}>{t('import.templateHint')}</Text>

@@ -37,6 +37,9 @@ const FULL = () => test.info().project.name === 'full';
 /** The save of one person: screen 11 stubs it to a 503 and takes the stub away after. */
 const EMPLOYEE_SAVE = '**/api/employees/*';
 
+/** The save of a person's login email: screen 41 stubs it to a 503 and takes the stub away after. */
+const EMAIL_SAVE = '**/api/employees/*/email';
+
 /** The fake's handle for a data-set person, and the root's; a device keeps it in the tab. */
 const handleOf = (code?: string) =>
   code === undefined
@@ -245,6 +248,12 @@ async function walk(page: Page, language: Language, width: number) {
   };
   /** A form's heading is clicked, so no field is left focused for the picture. */
   const unfocus = () => page.getByRole('heading', { level: 2 }).click();
+  /** The same inside a dialog standing over the page: its own heading. */
+  const unfocusDialog = () => page.getByRole('dialog').getByRole('heading').first().click();
+  /** The add dialog's fold of the rest, opened. */
+  const openMore = () => press(words.addPerson.more);
+  /** A box of the open dialog: the page behind it has filters of the same names. */
+  const inDialog = (label: string) => page.getByRole('dialog').getByLabel(label, { exact: true });
   /** Chromium's virtual authenticator, on the stack alone: the fake lane has its own fake device. */
   const authenticator = FULL() ? await virtualAuthenticator(page) : null;
   const ownMenu = async (item: string) => {
@@ -271,17 +280,16 @@ async function walk(page: Page, language: Language, width: number) {
   await expect(page.getByRole('button', { name: 'Trần Văn Hùng', exact: true })).toBeVisible();
   await at('staff-1-list');
 
-  // 2. Adding a person: the form filled.
+  // 2. Adding a person: the dialog over the list, filled.
   await open(page, language, { path: '/staff/new' });
   await typed(words.addPerson.name, 'Mai Linh');
   await typed(words.addPerson.code, 'EMP-0100');
   await typed(words.addPerson.phone, '0909 123 456');
+  await openMore();
   await typed(words.addPerson.note, 'Mới vào làm.');
-  await page.getByLabel(words.addPerson.department, { exact: true }).selectOption({ label: 'Kho' });
-  await page
-    .getByLabel(words.addPerson.position, { exact: true })
-    .selectOption({ label: 'Nhân viên' });
-  await unfocus();
+  await inDialog(words.addPerson.department).selectOption({ label: 'Kho' });
+  await inDialog(words.addPerson.position).selectOption({ label: 'Nhân viên' });
+  await unfocusDialog();
   await at('staff-2-add');
 
   // 3. Added: the sign-in name and a first password, shown once; the password is masked, since the
@@ -382,15 +390,14 @@ async function walk(page: Page, language: Language, width: number) {
   await open(page, language, { path: '/staff/new' });
   await typed(words.addPerson.name, 'Mai Linh');
   await typed(words.addPerson.phone, '0909 123 456');
+  await openMore();
   await typed(words.addPerson.personalPhone, '0909 555 666');
   await page.getByLabel(fieldName('plate', language)).fill('51C-999.99');
   await page.getByLabel(fieldName('dependants', language)).fill('1');
   await page.getByLabel(fieldName('started', language)).fill('2026-10-01');
-  await page.getByLabel(words.addPerson.department, { exact: true }).selectOption({ label: 'Kho' });
-  await page
-    .getByLabel(words.addPerson.position, { exact: true })
-    .selectOption({ label: 'Nhân viên' });
-  await unfocus();
+  await inDialog(words.addPerson.department).selectOption({ label: 'Kho' });
+  await inDialog(words.addPerson.position).selectOption({ label: 'Nhân viên' });
+  await unfocusDialog();
   await at('staff-12-own-fields');
 
   // 13. A person's photo.
@@ -398,6 +405,9 @@ async function walk(page: Page, language: Language, width: number) {
   await personNamed(page, 'Lê Minh Châu', language);
   await expect(title('Lê Minh Châu')).toBeVisible();
   await expect(page.getByRole('img', { name: 'Lê Minh Châu' }).first()).toBeVisible();
+  // the avatar's camera opens the dialog: her photo as it will be kept, the square and the circle
+  await press(words.person.photoChange);
+  await expect(page.getByRole('dialog').getByRole('img', { name: 'Lê Minh Châu' })).toHaveCount(2);
   await at('staff-13-photo');
 
   // 14. The list searched and filtered.
@@ -429,6 +439,7 @@ async function walk(page: Page, language: Language, width: number) {
   // 16. A value the company's own field refuses.
   await open(page, language, { path: '/staff/new' });
   await typed(words.addPerson.name, 'Mai Linh');
+  await openMore();
   await page.getByLabel(fieldName('dependants', language)).fill('two');
   await press(words.addPerson.submit);
   await expect(page.getByText(words.fields.invalidNumber)).toBeVisible();
@@ -438,11 +449,17 @@ async function walk(page: Page, language: Language, width: number) {
   await open(page, language, { path: '/staff', signIns: true });
   await personNamed(page, 'Trần Văn Hùng', language);
   await tab(words.person.tab.signIn);
+  await press(words.person.emailOpen);
   await typed(words.person.emailNew, 'hung@minh-phat.example');
-  await press(words.person.emailSet);
-  await expect(page.getByRole('status')).toHaveText(
-    words.person.emailChanged.replace('{{email}}', 'hung@minh-phat.example'),
-  );
+  await press(words.parts.save);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(
+    page.getByText(
+      words.person.signInReadyEmail
+        .replace('{{code}}', 'EMP-0002')
+        .replace('{{email}}', 'hung@minh-phat.example'),
+    ),
+  ).toBeVisible();
   await at('staff-17-email');
 
   // 18. A QR code and its link in a dialog, for one sign-in within 15 minutes; both are minted, so both are
@@ -502,11 +519,10 @@ async function walk(page: Page, language: Language, width: number) {
   const company = await open(page, language, { path: '/staff' });
   await personNamed(page, 'Trần Văn Hùng', language);
   await tab(words.person.tab.signIn);
+  await press(words.person.emailOpen);
   await typed(words.person.emailNew, 'hung@minh-phat.example');
-  await press(words.person.emailSet);
-  await expect(page.getByRole('status')).toHaveText(
-    words.person.emailChanged.replace('{{email}}', 'hung@minh-phat.example'),
-  );
+  await press(words.parts.save);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
   await page.getByRole('button', { name: 'root', exact: true }).click();
   await page.getByRole('menuitem', { name: words.user.signOut }).click();
   await typed(words.auth.username, 'hung@minh-phat.example');
@@ -667,6 +683,28 @@ async function walk(page: Page, language: Language, width: number) {
   await expect(switchOf).toBeChecked();
   await at('staff-40-switch-asks');
 
+  // 41. The login email's save failed: the fake answers it with a 503 once; on the stack the save is
+  // stubbed to a 503, as screen 11's is. The dialog says so itself, and what was typed stays.
+  await open(page, language, { path: '/staff', signIns: true, cue: 'setEmail:503' });
+  await personNamed(page, 'Trần Văn Hùng', language);
+  await tab(words.person.tab.signIn);
+  await press(words.person.emailOpen);
+  await typed(words.person.emailNew, 'hung@minh-phat.example');
+  if (FULL()) {
+    await page.route(EMAIL_SAVE, (route) =>
+      route.request().method() === 'PUT'
+        ? route.fulfill({ status: 503, json: { error: 'Service unavailable' } })
+        : route.fallback(),
+    );
+  }
+  await press(words.parts.save);
+  await expect(page.getByRole('alert')).toHaveText(words.person.emailFailed);
+  await expect(page.getByRole('textbox', { name: exactly(words.person.emailNew) })).toHaveValue(
+    'hung@minh-phat.example',
+  );
+  await at('staff-41-email-failed');
+  if (FULL()) await page.unroute(EMAIL_SAVE);
+
   // The office's walk: people signed in by their code, as their permissions allow.
   await open(page, language, { path: '/staff', as: 'EMP-0001' });
   await expect(title(words.staff.title)).toBeVisible();
@@ -678,6 +716,7 @@ async function walk(page: Page, language: Language, width: number) {
   await typed(words.addPerson.name, 'Mai Linh');
   await typed(words.addPerson.code, 'EMP-0100');
   await typed(words.addPerson.phone, '0909 123 456');
+  await openMore();
   await typed(words.addPerson.note, 'Mới vào làm.');
   await press(words.addPerson.submit);
   await tab(words.person.tab.signIn);

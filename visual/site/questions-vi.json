@@ -161,5 +161,6 @@
   "Does the bar say what changed, and is it clear how to save or undo?": "Thanh ở chân trang có nói đã đổi gì, và có rõ cách lưu hoặc hoàn tác không?",
   "Does the quick view say enough about a person without opening their page?": "Phần xem nhanh có nói đủ về một người mà không cần mở trang của họ không?",
   "Are these the acts the admin wants from a row, with leaving last?": "Đây có phải là những thao tác quản trị muốn có ở mỗi dòng, với việc rời đi đặt cuối cùng không?",
-  "Does the switch always ask first, and is the question clear?": "Việc chuyển có luôn hỏi trước, và câu hỏi có rõ ràng không?"
+  "Does the switch always ask first, and is the question clear?": "Việc chuyển có luôn hỏi trước, và câu hỏi có rõ ràng không?",
+  "Would the admin know the email was not saved, and that it can be tried again?": "Quản trị viên có biết email chưa được lưu, và có thể thử lại không?"
 }

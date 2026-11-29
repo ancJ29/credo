@@ -44,6 +44,10 @@ const edit = (name: string) => words.setup.edit.replace('{{name}}', name);
 /** The staff setup page's last field editor: the one a click on "Add a field" just made. */
 const lastOf = (label: string | RegExp) => screen.getAllByLabelText(label).at(-1) as HTMLElement;
 
+/** The add dialog's fold of the rest, opened by a press, as a person does before typing in it. */
+const openMore = () =>
+  user.click(screen.getByRole('button', { name: new RegExp(words.addPerson.more) }));
+
 /** Text put into a field in one step: the field is clicked and the text pasted, so the page draws
  * once for the whole text and not once per character. `userEvent.type` costs a draw of the whole
  * editor and a wait on the event loop for each key, which a loaded machine stretches past the
@@ -72,7 +76,7 @@ describe('the company’s optional fields', () => {
       });
       await screen.findByLabelText(starting(words.person.name));
       expect(screen.queryByLabelText(words.person.personalPhone)).toBeNull();
-      expect(screen.queryByRole('heading', { level: 3, name: words.person.photo })).toBeNull();
+      expect(screen.queryByRole('button', { name: words.person.photoChange })).toBeNull();
       expect(api.getPhoto).not.toHaveBeenCalled();
 
       // hidden everywhere: the list's initials, the add form
@@ -103,7 +107,7 @@ describe('the company’s optional fields', () => {
     openApp(at('EMP-0004'));
 
     expect(await screen.findByDisplayValue('0903 222 004')).toBeTruthy();
-    expect(screen.getByRole('heading', { level: 3, name: words.person.photo })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: words.person.photoChange })).toBeTruthy();
   });
 
   it('Someone allowed to add people but not to see the staff list adds one without the fields the setup holds, which they cannot read', async () => {
@@ -128,6 +132,10 @@ describe('the company’s optional fields', () => {
     await user.type(await screen.findByLabelText(starting(words.addPerson.name)), 'Mai Linh');
     expect(screen.queryByLabelText(words.addPerson.personalPhone)).toBeNull();
     expect(screen.queryByLabelText('Contract type')).toBeNull();
+    // nothing the company keeps is folded for them but the note
+    expect(screen.getByRole('button', { name: new RegExp(words.addPerson.more) }).textContent).toBe(
+      `${words.addPerson.more}${words.addPerson.note}`,
+    );
 
     await user.click(screen.getByRole('button', { name: words.addPerson.submit }));
 
@@ -153,7 +161,7 @@ describe('the company’s optional fields', () => {
     await screen.findByLabelText(starting(words.person.name));
     expect(screen.queryByLabelText(words.person.personalPhone)).toBeNull();
     expect(screen.queryByLabelText('Contract type')).toBeNull();
-    expect(screen.queryByRole('heading', { level: 3, name: words.person.photo })).toBeNull();
+    expect(screen.queryByRole('button', { name: words.person.photoChange })).toBeNull();
     expect(api.getPhoto).not.toHaveBeenCalled();
   });
 
@@ -190,9 +198,10 @@ describe('the company’s own fields', () => {
   it('The second phone is asked when a person is added and when one is changed, and kept as typed', async () => {
     const { api } = openApp('/staff/new');
     await user.type(await screen.findByLabelText(starting(words.addPerson.name)), 'Mai Linh');
+    await openMore();
     await user.type(screen.getByLabelText(words.addPerson.personalPhone), ' 0909 000 111 ');
     await user.click(screen.getByRole('button', { name: words.addPerson.submit }));
-    await user.click(await screen.findByRole('link', { name: words.addPerson.open }));
+    await user.click(await screen.findByRole('button', { name: words.addPerson.open }));
     await startEditing();
 
     const second = await screen.findByLabelText<HTMLInputElement>(words.person.personalPhone);
@@ -234,6 +243,7 @@ describe('the company’s own fields', () => {
       await user.click(menu().getByRole('link', { name: words.nav.staff }));
       await user.click(await screen.findByRole('link', { name: words.staff.add }));
       await enter(await screen.findByLabelText(starting(words.addPerson.name)), 'Mai Linh');
+      await openMore();
       await user.type(screen.getByLabelText('Shoe size'), 'abc');
       await user.click(screen.getByRole('button', { name: words.addPerson.submit }));
       expect(await screen.findByText(words.fields.invalidNumber)).toBeTruthy();
@@ -243,10 +253,13 @@ describe('the company’s own fields', () => {
       // a value that fits is kept as a number
       await user.clear(screen.getByLabelText('Shoe size'));
       await user.type(screen.getByLabelText('Shoe size'), '41,5');
-      await user.selectOptions(screen.getByLabelText('Contract type'), 'Permanent');
+      await user.selectOptions(
+        within(screen.getByRole('dialog')).getByLabelText('Contract type'),
+        'Permanent',
+      );
       await user.type(screen.getByLabelText('Vehicle plate'), '51C-999.99');
       await user.click(screen.getByRole('button', { name: words.addPerson.submit }));
-      await user.click(await screen.findByRole('link', { name: words.addPerson.open }));
+      await user.click(await screen.findByRole('button', { name: words.addPerson.open }));
 
       // on the person's page and in the list
       expect(await screen.findByText('41.5')).toBeTruthy();
@@ -633,28 +646,45 @@ describe('a code changed', () => {
 });
 
 describe('a photo', () => {
+  const camera = async () =>
+    user.click(await screen.findByRole('button', { name: words.person.photoChange }));
   const choose = (file = new File(['x'], 'face.png', { type: 'image/png' })) =>
     user.upload(document.querySelector<HTMLInputElement>('input[type=file]')!, file);
+  const dialog = async () => within(await screen.findByRole('dialog'));
 
-  it('Someone allowed to change a person crops and saves a square photo, made small by the app, shown on the person’s page; the list shows initials', async () => {
+  it('Someone allowed to change a person presses the avatar’s camera, chooses a picture, which the app makes small and shows as it will be kept, square and as the circle, and saves it; the page shows it and the list shows initials', async () => {
     vi.mocked(shrinkToPhoto).mockResolvedValue(PHOTO);
     const { api } = openApp(readAt('EMP-0002'));
-    expect(await screen.findByText(words.person.photoNone)).toBeTruthy();
+    await camera();
+    const photo = await dialog();
+    expect(photo.getByRole('heading', { name: new RegExp(words.person.photo) })).toBeTruthy();
+    // nothing chosen yet: the letters stand, and there is nothing to save
+    expect(photo.queryByRole('img')).toBeNull();
+    expect(
+      photo.getByRole<HTMLButtonElement>('button', { name: words.person.photoSave }).disabled,
+    ).toBe(true);
 
     await choose();
 
-    expect(await screen.findByText(words.person.photoSaved)).toBeTruthy();
+    await waitFor(() =>
+      expect(photo.getAllByRole('img', { name: 'Trần Văn Hùng' })).toHaveLength(2),
+    );
+    expect(photo.getByText(words.person.photoSquare)).toBeTruthy();
+    expect(photo.getByText(words.person.photoSmall)).toBeTruthy();
+    expect(api.savePhoto).not.toHaveBeenCalled();
+    await user.click(photo.getByRole('button', { name: words.person.photoSave }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(api.savePhoto).toHaveBeenCalledWith(person('EMP-0002').id, {
       photo: PHOTO,
       version: '',
     });
-    // the header's avatar and the photo's card both show it
-    const shown = screen.getAllByRole('img', { name: 'Trần Văn Hùng' });
-    expect(shown).toHaveLength(2);
-    expect(shown.map((img) => img.getAttribute('src'))).toEqual([PHOTO, PHOTO]);
-    expect(screen.queryByText(words.person.photoNone)).toBeNull();
+    const shown = await screen.findAllByRole('img', { name: 'Trần Văn Hùng' });
+    expect(shown.map((img) => img.getAttribute('src'))).toEqual([PHOTO]);
     // a second photo goes over the first, at the version it was saved at
+    await camera();
     await choose();
+    await user.click((await dialog()).getByRole('button', { name: words.person.photoSave }));
     await waitFor(() => expect(api.savePhoto).toHaveBeenCalledTimes(2));
     expect(api.savePhoto).toHaveBeenLastCalledWith(person('EMP-0002').id, {
       photo: PHOTO,
@@ -667,48 +697,61 @@ describe('a photo', () => {
     expect(within(row).queryByRole('img')).toBeNull();
   });
 
-  it('A photo the person already has is shown, and a file that cannot be used, a failed save and a newer photo are each said', async () => {
+  it('A photo the person already has is shown in the dialog, and a file that cannot be used is said and leaves nothing to save', async () => {
     vi.mocked(shrinkToPhoto).mockRejectedValueOnce(new Error('not a picture'));
     openApp(readAt('EMP-0003'));
     expect(
       (await screen.findAllByRole('img', { name: 'Lê Minh Châu' }))[0].getAttribute('src'),
     ).toBe(PHOTO);
-    expect(screen.queryByText(words.person.photoNone)).toBeNull();
+    await camera();
+    const photo = await dialog();
+    expect(photo.getAllByRole('img', { name: 'Lê Minh Châu' })).toHaveLength(2);
 
     await choose();
-    expect(await screen.findByText(words.person.photoUnusable)).toBeTruthy();
+
+    expect(await photo.findByText(words.person.photoUnusable)).toBeTruthy();
+    expect(
+      photo.getByRole<HTMLButtonElement>('button', { name: words.person.photoSave }).disabled,
+    ).toBe(true);
   });
 
-  it('A photo that fails to save says so, and one over someone else’s newer photo says that', async () => {
+  it('A photo that fails to save says so in the dialog, and one over someone else’s newer photo says that', async () => {
     vi.mocked(shrinkToPhoto).mockResolvedValue(PHOTO);
     const failing = openApp(readAt('EMP-0003'), { cue: 'savePhoto:503' });
-    await screen.findAllByRole('img', { name: 'Lê Minh Châu' });
+    await camera();
     await choose();
-    expect(await screen.findByText(words.person.photoFailed)).toBeTruthy();
+    await user.click((await dialog()).getByRole('button', { name: words.person.photoSave }));
+    expect(await (await dialog()).findByText(words.person.photoFailed)).toBeTruthy();
     failing.unmount();
 
     openApp(readAt('EMP-0003'), { cue: 'savePhoto:409' });
-    await screen.findAllByRole('img', { name: 'Lê Minh Châu' });
+    await camera();
     await choose();
-    expect(await screen.findByText(words.person.photoConflict)).toBeTruthy();
+    await user.click((await dialog()).getByRole('button', { name: words.person.photoSave }));
+    expect(await (await dialog()).findByText(words.person.photoConflict)).toBeTruthy();
   });
 
-  it('A cancelled choice saves nothing', async () => {
+  it('A cancelled choice saves nothing, and Cancel leaves the dialog', async () => {
     vi.mocked(shrinkToPhoto).mockClear();
     const { api } = openApp(readAt('EMP-0003'));
-    await screen.findAllByRole('img', { name: 'Lê Minh Châu' });
+    await camera();
+    await dialog();
     fireEvent.change(document.querySelector<HTMLInputElement>('input[type=file]')!, {
       target: { files: [] },
     });
     expect(shrinkToPhoto).not.toHaveBeenCalled();
     expect(api.savePhoto).not.toHaveBeenCalled();
+
+    await user.click((await dialog()).getByRole('button', { name: words.parts.cancel }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 
-  it('A person who may only see has no way to change the photo', async () => {
+  it('A person who may only see has no camera, and still sees the photo', async () => {
     const { api } = openApp(readAt('EMP-0003'), { as: 'EMP-0004' });
 
-    expect(await screen.findAllByRole('img', { name: 'Lê Minh Châu' })).toHaveLength(2);
-    expect(screen.queryByRole('button', { name: words.person.photoChoose })).toBeNull();
+    expect(await screen.findAllByRole('img', { name: 'Lê Minh Châu' })).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: words.person.photoChange })).toBeNull();
     expect(api.savePhoto).not.toHaveBeenCalled();
   });
 });
@@ -809,10 +852,19 @@ describe('search and filters', () => {
 });
 
 describe('the person’s page keeps what the person did', () => {
+  const camera = async () =>
+    user.click(await screen.findByRole('button', { name: words.person.photoChange }));
   const choose = () =>
     user.upload(
       document.querySelector<HTMLInputElement>('input[type=file]')!,
       new File(['x'], 'face.png', { type: 'image/png' }),
+    );
+  /** The photo dialog's save, pressed once a picture is chosen. */
+  const save = async () =>
+    user.click(
+      within(await screen.findByRole('dialog')).getByRole('button', {
+        name: words.person.photoSave,
+      }),
     );
   const typePhone = async (value: string) => {
     const phone = await screen.findByRole('textbox', { name: words.person.phone });
@@ -823,16 +875,21 @@ describe('the person’s page keeps what the person did', () => {
   it('A photo just saved stays shown after the details are saved, and the next photo goes over it at its version', async () => {
     vi.mocked(shrinkToPhoto).mockResolvedValue(PHOTO);
     const { api } = openApp(at('EMP-0002'));
-    await screen.findByText(words.person.photoNone);
+    await camera();
     await choose();
-    await screen.findByText(words.person.photoSaved);
+    await save();
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 
     await typePhone('0903 999 000');
     await user.click(screen.getByRole('button', { name: words.person.save }));
     await screen.findByText(words.person.saved);
 
-    expect(screen.queryByText(words.person.photoNone)).toBeNull();
+    expect(screen.getAllByRole('img', { name: 'Trần Văn Hùng' })[0].getAttribute('src')).toBe(
+      PHOTO,
+    );
+    await camera();
     await choose();
+    await save();
     await waitFor(() => expect(api.savePhoto).toHaveBeenCalledTimes(2));
     expect(api.savePhoto).toHaveBeenLastCalledWith(person('EMP-0002').id, {
       photo: PHOTO,
@@ -850,11 +907,18 @@ describe('the person’s page keeps what the person did', () => {
         void original;
       },
     });
-    await screen.findByText(words.person.photoNone);
-
+    await camera();
     await choose();
+    await save();
     expect(await screen.findByText(words.person.photoConflict)).toBeTruthy();
+    // what was chosen is not kept: the newer photo is shown, and a new choice is made over it
+    expect(
+      within(screen.getByRole('dialog')).getByRole<HTMLButtonElement>('button', {
+        name: words.person.photoSave,
+      }).disabled,
+    ).toBe(true);
     await choose();
+    await save();
 
     await waitFor(() => expect(api.savePhoto).toHaveBeenCalledTimes(2));
     expect(api.savePhoto).toHaveBeenNthCalledWith(1, person('EMP-0002').id, {
@@ -865,7 +929,7 @@ describe('the person’s page keeps what the person did', () => {
       photo: PHOTO,
       version: '',
     });
-    expect(await screen.findByText(words.person.photoSaved)).toBeTruthy();
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 
   it('A photo conflict that carries no newer photo is said all the same', async () => {
@@ -875,20 +939,19 @@ describe('the person’s page keeps what the person did', () => {
         spied.savePhoto.mockResolvedValue({ kind: 'conflict', current: null });
       },
     });
-    await screen.findByText(words.person.photoNone);
-
+    await camera();
     await choose();
 
+    await save();
+
     expect(await screen.findByText(words.person.photoConflict)).toBeTruthy();
-    expect(screen.getByText(words.person.photoNone)).toBeTruthy();
   });
 
   it('A person who left has no way to change the photo', async () => {
     openApp(at('EMP-0008'));
     await screen.findByText(words.person.archived);
 
-    expect(screen.getByRole('heading', { level: 3, name: words.person.photo })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: words.person.photoChoose })).toBeNull();
+    expect(screen.queryByRole('button', { name: words.person.photoChange })).toBeNull();
   });
 
   it('What was typed in the details survives a code change, and a problem said about one try is gone at the next', async () => {
@@ -1308,6 +1371,7 @@ describe('a person’s short name and personal information', () => {
   it('adds a person with a short name and personal items from the root, and from someone with no right to them, neither the card nor any of it', async () => {
     const root = openApp('/staff/new');
     await user.type(await screen.findByLabelText(starting(words.addPerson.name)), 'Mai Linh');
+    await openMore();
     await enter(screen.getByLabelText(words.addPerson.shortName), 'Linh');
     await enter(screen.getByLabelText(words.fields.idCard), '000200000007');
     await user.click(screen.getByRole('button', { name: words.addPerson.submit }));
@@ -1330,6 +1394,7 @@ describe('a person’s short name and personal information', () => {
         }),
     });
     await user.type(await screen.findByLabelText(starting(words.addPerson.name)), 'Mai Linh');
+    await openMore();
     expect(screen.queryByLabelText(words.fields.idCard)).toBeNull();
     expect(screen.getByLabelText(words.addPerson.shortName)).toBeTruthy();
     await user.click(screen.getByRole('button', { name: words.addPerson.submit }));

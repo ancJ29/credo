@@ -42,19 +42,23 @@ const withEmail = (data: Parameters<Parameters<typeof changeCopy>[2]>[0]) => ({
 /** The user's menu, opened by the button that names the person. */
 const openUserMenu = (name: string) => userEvent.click(screen.getByRole('button', { name }));
 
+/** The login email's dialog, opened by the Sign-in tab's button, and the dialog drawn. */
+const openEmail = async () => {
+  await userEvent.click(await screen.findByRole('button', { name: words.person.emailOpen }));
+  return within(await screen.findByRole('dialog'));
+};
+
 describe('an email on a person', () => {
-  it('C: The root gives a person an email on their page and takes it back; the page says it signs in beside the code and that no mail was sent', async () => {
+  it('C: The root gives a person an email in a dialog and takes it back; the page says it signs in beside the code and that no mail was sent, and the box holds the email held', async () => {
     const { api } = openApp(at('EMP-0002'), { signIns: true });
     await toSignIn();
-    await userEvent.type(
-      await screen.findByLabelText(words.person.emailNew),
-      ' Hung@Minh-Phat.Example ',
-    );
-    await userEvent.click(screen.getByRole('button', { name: words.person.emailSet }));
+    const give = await openEmail();
+    expect(give.getByText(words.person.emailText)).toBeTruthy();
+    expect(give.queryByRole('button', { name: words.person.emailRemove })).toBeNull();
+    await userEvent.type(give.getByLabelText(words.person.emailNew), ' Hung@Minh-Phat.Example ');
+    await userEvent.click(give.getByRole('button', { name: words.parts.save }));
 
-    expect((await screen.findAllByRole('status'))[0]?.textContent).toBe(
-      filled(words.person.emailChanged, { email: 'hung@minh-phat.example' }),
-    );
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(api.setEmail).toHaveBeenCalledWith(person('EMP-0002').id, {
       version: 'e1',
       email: ' Hung@Minh-Phat.Example ',
@@ -67,17 +71,72 @@ describe('an email on a person', () => {
         }),
       ),
     ).toBeTruthy();
-    expect(screen.getByLabelText<HTMLInputElement>(words.person.emailNew).value).toBe('');
 
-    await userEvent.click(screen.getByRole('button', { name: words.person.emailRemove }));
-    expect(await screen.findByText(words.person.emailRemoved));
+    // reopened, the box is filled with the one held, and it can be taken back
+    const take = await openEmail();
+    expect(take.getByLabelText<HTMLInputElement>(words.person.emailNew).value).toBe(
+      'hung@minh-phat.example',
+    );
+    await userEvent.click(take.getByRole('button', { name: words.person.emailRemove }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(api.setEmail).toHaveBeenLastCalledWith(person('EMP-0002').id, {
       version: 'e2',
       email: null,
     });
     expect(screen.getByText(filled(words.person.signInReady, { code: 'EMP-0002' }))).toBeTruthy();
     expect(screen.getByText(words.person.emailNone)).toBeTruthy();
-    expect(screen.queryByRole('button', { name: words.person.emailRemove })).toBeNull();
+    expect(
+      (await openEmail()).queryByRole('button', { name: words.person.emailRemove }),
+    ).toBeNull();
+  });
+
+  it('C: The page’s ⋯ menu and the list’s row menu each open the same dialog, for the root where the company keeps the email', async () => {
+    const page = openApp(at('EMP-0002'));
+    await userEvent.click(await screen.findByRole('button', { name: words.person.moreActs }));
+    await userEvent.click(screen.getByRole('menuitem', { name: words.person.emailOpen }));
+    expect(
+      within(await screen.findByRole('dialog')).getByLabelText(words.person.emailNew),
+    ).toBeTruthy();
+    page.unmount();
+
+    openApp('/staff');
+    const lan = (await screen.findAllByText('Trần Văn Hùng')).at(-1)?.closest('tr') as HTMLElement;
+    await userEvent.click(within(lan).getByRole('button', { name: words.person.moreActs }));
+    await userEvent.click(screen.getByRole('menuitem', { name: words.person.emailOpen }));
+    const give = within(await screen.findByRole('dialog'));
+    await userEvent.type(give.getByLabelText(words.person.emailNew), 'hung@minh-phat.example');
+    await userEvent.click(give.getByRole('button', { name: words.parts.save }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('C: A list row’s email dialog over a newer record says another change came first and checks the staff copy again', async () => {
+    const { api } = openApp('/staff', {
+      override: (spied) => {
+        spied.setEmail.mockResolvedValueOnce({ kind: 'conflict' });
+      },
+    });
+    const row = (await screen.findAllByText('Trần Văn Hùng')).at(-1)?.closest('tr') as HTMLElement;
+    await userEvent.click(within(row).getByRole('button', { name: words.person.moreActs }));
+    await userEvent.click(screen.getByRole('menuitem', { name: words.person.emailOpen }));
+    const give = within(await screen.findByRole('dialog'));
+    await userEvent.type(give.getByLabelText(words.person.emailNew), 'hung@minh-phat.example');
+
+    await userEvent.click(give.getByRole('button', { name: words.parts.save }));
+
+    expect(await give.findByText(words.person.dialogConflict)).toBeTruthy();
+    await waitFor(() => expect(api.staffCopy).toHaveBeenCalledTimes(2));
+  });
+
+  it('C: A company without the email sign-in, and anyone but the root, is offered the email in neither menu', async () => {
+    const off = openApp(at('EMP-0002'), { override: emailOff });
+    await userEvent.click(await screen.findByRole('button', { name: words.person.moreActs }));
+    expect(screen.queryByRole('menuitem', { name: words.person.emailOpen })).toBeNull();
+    off.unmount();
+
+    openApp('/staff', { as: 'EMP-0001' });
+    const row = (await screen.findAllByText('Trần Văn Hùng')).at(-1)?.closest('tr') as HTMLElement;
+    await userEvent.click(within(row).getByRole('button', { name: words.person.moreActs }));
+    expect(screen.queryByRole('menuitem', { name: words.person.emailOpen })).toBeNull();
   });
 
   it('C: A person’s page says it signs in with the email only while the company has the email sign-in on', async () => {
@@ -110,7 +169,7 @@ describe('an email on a person', () => {
     ).toBeTruthy();
   });
 
-  it('C: An email that is no address is said at the panel and sent to no one; one that already signs someone in, a version that moved and a failed save each say so', async () => {
+  it('C: An email that is no address or is taken is said at its field and nothing wrong is sent; a version that moved and a failed save are each said inside the dialog', async () => {
     const { api } = openApp(at('EMP-0002'), {
       signIns: true,
       override: (spied) => {
@@ -121,59 +180,61 @@ describe('an email on a person', () => {
       },
     });
     await toSignIn();
-    const field = await screen.findByLabelText(words.person.emailNew);
-    const give = screen.getByRole('button', { name: words.person.emailSet });
+    const give = await openEmail();
+    const field = give.getByLabelText<HTMLInputElement>(words.person.emailNew);
+    const save = () => userEvent.click(give.getByRole('button', { name: words.parts.save }));
 
     await userEvent.type(field, 'not an address');
-    await userEvent.click(give);
-    expect((await screen.findByRole('alert')).textContent).toBe(words.person.emailInvalid);
+    await save();
+    expect(await give.findByText(words.person.emailInvalid)).toBeTruthy();
     expect(api.setEmail).not.toHaveBeenCalled();
 
     await userEvent.clear(field);
     await userEvent.type(field, 'lan@minh-phat.example');
-    await userEvent.click(give);
-    expect((await screen.findByRole('alert')).textContent).toBe(words.person.emailTaken);
-    expect((field as HTMLInputElement).value).toBe('lan@minh-phat.example');
+    await save();
+    expect(await give.findByText(words.person.emailTaken)).toBeTruthy();
+    expect(field.value).toBe('lan@minh-phat.example');
 
-    await userEvent.click(give);
-    expect(await screen.findByText(words.person.conflict));
+    await save();
+    expect(await give.findByText(words.person.dialogConflict)).toBeTruthy();
+    expect(give.queryByText(words.person.emailTaken)).toBeNull();
 
-    await userEvent.click(give);
-    expect(await screen.findByText(words.person.emailFailed)).toBeTruthy();
-    expect((field as HTMLInputElement).value).toBe('lan@minh-phat.example');
+    await save();
+    expect(await give.findByText(words.person.emailFailed)).toBeTruthy();
+    expect(field.value).toBe('lan@minh-phat.example');
   });
 
   it('C: The root’s person page offers the email and the QR code where the company never set the switches', async () => {
     openApp(at('EMP-0002'));
     await toSignIn();
-    expect(
-      await screen.findByRole('heading', { level: 3, name: words.person.emailTitle }),
-    ).toBeTruthy();
-    expect(screen.getByLabelText(words.person.emailNew)).toBeTruthy();
+    expect(await screen.findByText(words.person.emailTitle)).toBeTruthy();
+    expect(screen.getByRole('button', { name: words.person.emailOpen })).toBeTruthy();
     expect(screen.getByRole('button', { name: words.person.openQr })).toBeTruthy();
   });
 
-  it('C: The email panel is the root’s alone, only while the company keeps the email, and the QR code does not follow it', async () => {
+  it('C: The email’s button is the root’s alone, only while the company keeps the email, and the QR code does not follow it', async () => {
     openApp(at('EMP-0002'), { override: emailOff });
     await toSignIn();
     await screen.findByRole('heading', { level: 2, name: 'Trần Văn Hùng' });
-    expect(screen.queryByRole('heading', { name: words.person.emailTitle })).toBeNull();
+    expect(screen.queryByText(words.person.emailTitle)).toBeNull();
+    expect(screen.queryByRole('button', { name: words.person.emailOpen })).toBeNull();
     expect(screen.getByRole('button', { name: words.person.openQr })).toBeTruthy();
   });
 
-  it('C: Someone allowed to change people sees neither the email nor the QR code, and nor does the page of a person who left', async () => {
+  it('C: Someone allowed to change people can read the email but not give it, and sees no QR code, and nor does the page of a person who left', async () => {
     openApp(at('EMP-0002'), { as: 'EMP-0001', signIns: true });
     await toSignIn();
     await screen.findByRole('heading', { level: 2, name: 'Trần Văn Hùng' });
-    expect(screen.queryByRole('heading', { name: words.person.emailTitle })).toBeNull();
+    expect(screen.getByText(words.person.emailTitle)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: words.person.emailOpen })).toBeNull();
     expect(screen.queryByRole('button', { name: words.person.openQr })).toBeNull();
   });
 
-  it('C: A person who left shows neither the email nor the QR code to the root', async () => {
+  it('C: A person who left shows neither the email’s button nor the QR code to the root', async () => {
     openApp(at('EMP-0008'), { signIns: true });
     await toSignIn();
     await screen.findByRole('heading', { level: 2, name: 'Hoàng Gia Huy' });
-    expect(screen.queryByRole('heading', { name: words.person.emailTitle })).toBeNull();
+    expect(screen.queryByRole('button', { name: words.person.emailOpen })).toBeNull();
     expect(screen.queryByRole('button', { name: words.person.openQr })).toBeNull();
   });
 
@@ -196,9 +257,7 @@ describe('an email on a person', () => {
     await userEvent.click(menu().getByRole('link', { name: words.nav.staff }));
     await openFromList('Trần Văn Hùng');
     await toSignIn();
-    expect(
-      await screen.findByRole('heading', { level: 3, name: words.person.emailTitle }),
-    ).toBeTruthy();
+    expect(await screen.findByRole('button', { name: words.person.emailOpen })).toBeTruthy();
     expect(screen.queryByRole('button', { name: words.person.openQr })).toBeNull();
   });
 });
@@ -207,11 +266,9 @@ describe('the walk spec’s email sign-in, replayed on the real router', () => {
   it('WK6: The root gives a person an email on the default switches, signs out, and the email typed in the one box signs that person in', async () => {
     const { api, device } = openApp(at('EMP-0002'));
     await toSignIn();
-    await userEvent.type(
-      await screen.findByLabelText(words.person.emailNew),
-      'hung@minh-phat.example',
-    );
-    await userEvent.click(screen.getByRole('button', { name: words.person.emailSet }));
+    const give = await openEmail();
+    await userEvent.type(give.getByLabelText(words.person.emailNew), 'hung@minh-phat.example');
+    await userEvent.click(give.getByRole('button', { name: words.parts.save }));
     await screen.findByText(
       filled(words.person.signInReadyEmail, { code: 'EMP-0002', email: 'hung@minh-phat.example' }),
     );

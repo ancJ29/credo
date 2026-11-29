@@ -25,7 +25,6 @@ import {
 } from 'react';
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router';
 import { AddRecordPage } from './pages/client/AddRecordPage';
-import { AddPersonPage } from './pages/client/AddPersonPage';
 import { type Api, ApiError } from './api';
 import { Boot } from './frame/Boot';
 import { CompanyHead } from './frame/CompanyHead';
@@ -60,7 +59,7 @@ import { OwnPasswordPage } from './pages/client/OwnPasswordPage';
 import { QrLanding } from './pages/client/QrLanding';
 import { SettingsPage } from './pages/client/SettingsPage';
 import { Shell } from './frame/Shell';
-import { StaffListPage } from './pages/client/StaffListPage';
+import { StaffAddPage, StaffListPage } from './pages/client/StaffListPage';
 import { SignIn } from './pages/SignIn';
 import { PasskeyNotGiven, type Passkeys } from './passkeys';
 import { UnknownClient } from './pages/client/UnknownClient';
@@ -542,7 +541,7 @@ function ClientAppBody({
                 path="/staff/new"
                 element={
                   can(user, 'staff.canCreate') ? (
-                    <AddPersonPage {...pageFor(user)} />
+                    <StaffAddPage {...pageFor(user)} />
                   ) : (
                     <Notice kind="forbidden" />
                   )

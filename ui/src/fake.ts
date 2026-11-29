@@ -239,6 +239,8 @@ type Options = {
   drift?: boolean;
   /** No one is allowed to deliver yet: the data set's drivers' departments lack the right. */
   noDrivers?: boolean;
+  /** The company has no person yet: the staff list is empty, to be seen on its own. */
+  noStaff?: boolean;
   /** The week's waiting request of the second driver was delivered without its picture: the driver
    * asked where to send it and never sent, so its address leads nowhere. */
   photoLost?: boolean;
@@ -282,6 +284,7 @@ export function createFakeApi({
   signIns = false,
   drift = false,
   noDrivers = false,
+  noStaff = false,
   photoLost = false,
   storage = memoryStore(),
 }: Options): Api {
@@ -349,10 +352,11 @@ export function createFakeApi({
   };
   /** The demo company's setup as it is served: credo's switches over its own. */
   const servedSetup = () => withSwitches(structuredClone(setup), switchesOf(DEMO_CODE).switches);
+  const company = noStaff ? [] : DEMO_EMPLOYEES;
   const people = new Map<string, Employee>(
-    DEMO_EMPLOYEES.map((person) => [person.id, structuredClone(person)]),
+    company.map((person) => [person.id, structuredClone(person)]),
   );
-  const versions = new Map<string, number>(DEMO_EMPLOYEES.map((person) => [person.id, 1]));
+  const versions = new Map<string, number>(company.map((person) => [person.id, 1]));
   /** Each person's photo and the version it is at; a person with none is not here. */
   const photos = new Map(
     Object.entries(DEMO_PHOTOS).map(([owner, photo]) => [owner, { photo, version: 1 }]),
@@ -2089,7 +2093,7 @@ const FAKE_KEY = 'credo.fake';
 /** What the app is given on `?fake`: the fake, and a device kept in the tab's own storage, linked
  * to the demo company, so a fake sign-in never touches what the device keeps for the real app.
  * The tab remembers the switch once read, so a reload without `?fake` is still the fake; null when
- * the address names no `?fake` and the tab never did. `&sign-ins` has the company use sign-in by
+ * the address names no `?fake` and the tab never did. `&no-staff` has the company with no person yet, `&sign-ins` has the company use sign-in by
  * email and by QR code; `&drift` has c-storage a build ahead of the others. */
 export function fakeParts(search: string, storage: Parameters<typeof createDeviceStore>[0]) {
   const params = new URLSearchParams(search);
@@ -2105,6 +2109,7 @@ export function fakeParts(search: string, storage: Parameters<typeof createDevic
       signIns: params.has('sign-ins'),
       drift: params.has('drift'),
       noDrivers: params.has('no-drivers'),
+      noStaff: params.has('no-staff'),
       photoLost: params.has('photo-lost'),
       storage,
     }),
