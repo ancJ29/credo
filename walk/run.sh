@@ -2,6 +2,7 @@
 # walk/run.sh: the full run of the walks, one command for every walk (docs/plans/2026-10-31-walk-steady.md).
 #
 #   bash walk/run.sh <walk>… [--moved <screen>,…|all] [--write] [--checks] [--lanes <1-8>] [--serial] [--steady]
+#   bash walk/run.sh <one walk> --only '<pattern>' [--fake-look] [--moved <screen>,…|all] [--lanes <1-8>] [--serial] [--checks]
 #   bash walk/run.sh <walk>… --fake-look [--moved <screen>,…|all] [--lanes <1-8>] [--serial] [--checks]
 #   bash walk/run.sh <walk>… --bytes <a run's folder>
 #
@@ -31,6 +32,16 @@
 #             every fake pass took all its tests, whatever moved; 1 when a fake pass is red or its pictures cannot be read; 2
 #             refused. With --moved, a moved screen not named is listed apart as "moved, not named", exit still 0. Refused
 #             with --write, --bytes and --steady. The log's name ends in -look.
+#   --only    after a red: only the tests of ONE named walk whose title matches the pattern (Playwright's --grep) run, and the run is
+#             never the verdict. With --fake-look: those tests on the fake alone, read against the bases, the look's folder and
+#             its pictures (about a minute for one piece-2 test). Without it: those tests on the fake and on both stack passes
+#             (every second pass runs, whatever moved), with the comparisons between the passes and against the bases (about 3
+#             minutes for one piece-2 test); the bases of the tests not run are retired, not red, and a picture that moved against
+#             a base is named, not red. The last lines are "== only: <n> of <m> tests green, <k> screens moved (…), <j> new; a
+#             part of <walk>[, on the fake alone], not the verdict" and "== done", never "== verdict:" (red: "== only: red: …").
+#             Exit 0 when every matching test passed and every comparison between passes read 0, 1 otherwise, 2 refused: with
+#             no walk or more than one, with --write, --bytes or --steady, and when the pattern matches no test of the walk
+#             (--checks lists the titles). It writes no base and no record. The log's name ends in -only.
 #   --bytes   no browser, no stack: each walk's full-1 pictures in a finished run's folder (the line "pictures and
 #             results in" of run 1) against the committed bases, byte for byte; any byte off, or a name on one
 #             side only, is red. Alone: not with --write, --moved or --checks.

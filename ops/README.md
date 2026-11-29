@@ -37,6 +37,7 @@ If you only want to do a task and see what happens, [the operator guide](../docs
 | your own preview of a committed folder (such as the app frame's mock) | `ops/pages-preview.sh --worktree … --sub … --branch …` ([previews](#previews-on-cloudflare-pages)) | about 2 minutes |
 | a piece's full run of the walks (the walk and visual package checks unless the gate just passed the tree, then two runs, the bases committed between) | `ops/full-run.sh --worktree … --branch … --walks …` ([the full run](#the-full-run)) | the walks' own, about 15 minutes a run for all twelve walks |
 | a piece's fake look in the middle of the day: each walk's fake against its bases, the moved and new screens as pairs of pictures in one folder, never a verdict | `bash <the piece's worktree>/walk/run.sh <walks…> --fake-look` ([the fake look](#the-fake-look)) | about 4 minutes for all twelve walks |
+| one failed test of a walk run again, never the verdict: on the fake alone, or on every pass | `bash <the piece's worktree>/walk/run.sh <one walk> --only '<test title>' [--fake-look]` ([the fake look](#the-fake-look)) | about 1 minute on the fake, about 3 on every pass, for one piece-2 test |
 | ridge's acts on one page of copy-and-paste blocks: deploy, check, down, back, the operator, the demo copies | [the operator guide](../docs/operator-guide.md), which draws on this runbook | the page's own, per act |
 | a copy of the app on this Mac that stays up between commands | [the quick start](../docs/quick-start.md), which holds the five commands, what each prints and which two print a password | the build, then seconds |
 | a partner's returned words read in and landed on `pre-merge`, one paste | `ops/words-in.sh <returned file> p1` ([the section](#a-partners-returned-words), which also holds making the file to send) | about 2 minutes, plus the question |
@@ -581,6 +582,11 @@ and `== done`, and the walks folder of the run (`walks/run-<date>-<sha>/look/`) 
 arrow keys flip through a pair. It is a look, never a verdict: it prints no `== verdict:` line, writes no base and no record, and is
 refused with `--write`, `--bytes` and `--steady`. A walk with no fake (piece-1) is named as left out. It exits 0 when every fake
 pass took all its tests, whatever moved, and 1 when a fake pass is red (`walk/run.sh`'s header).
+
+After a red walk, `--only '<test title>'` (one named walk) runs just the matching tests: with `--fake-look` on the fake alone,
+about a minute for one piece-2 test; without it on the fake and both stack passes, about 3 minutes. It is a part of a walk, so
+it ends `== only: <n> of <m> tests green, <k> screens moved (…); a part of <walk>, not the verdict` and `== done`, never a
+verdict, and writes no base and no record; then the walk whole, once.
 
 ## The full run
 
