@@ -7,8 +7,8 @@ import { historyWhen, required, shot, virtualAuthenticator, WIDTHS } from '../su
 
 /**
  * Piece 2's groups A, B, C and D, four walks in one run: the staff setup and the staff list, the person's
- * pages, the import, the office's and the phone's, fifty-two screens, each in Vietnamese and in English
- * at the three widths (52 × 2 × 3 = 312). The `fake` project runs it on `pnpm fake -- …`, the UI alone over the data set,
+ * pages, the import, the office's and the phone's, fifty-nine screens, each in Vietnamese and in English
+ * at the three widths (59 × 2 × 3 = 354). The `fake` project runs it on `pnpm fake -- …`, the UI alone over the data set,
  * and keeps the pictures as the full run's reference; the `full` project runs it on the stack
  * (`pnpm stack -- …`) and compares them with the bases, or with the fake run's pictures. Each screen opens at an address of its own, so a screen never meets
  * what an earlier one changed. Words come from the app's own dictionaries.
@@ -203,8 +203,11 @@ const exactly = (label: string) =>
   new RegExp(`^${label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*\\*?$`);
 
 /** A person of the data set, by name, from the list. */
-const personNamed = async (page: Page, name: string) => {
-  await page.getByRole('link', { name }).click();
+const personNamed = async (page: Page, name: string, language: Language) => {
+  // The name opens the quick view, and its foot opens the page. The last button so named is the
+  // list's: a person signed in as this one has the same name on the header's menu, before it.
+  await page.getByRole('button', { name, exact: true }).last().click();
+  await page.getByRole('button', { name: DICTIONARIES[language].staff.openFull, exact: true }).click();
   await expect(page.getByRole('heading', { level: 2, name })).toBeVisible();
 };
 
@@ -263,7 +266,7 @@ async function walk(page: Page, language: Language, width: number) {
 
   await open(page, language, { path: '/staff' });
   await expect(title(words.staff.title)).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Trần Văn Hùng' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Trần Văn Hùng', exact: true })).toBeVisible();
   await at('staff-1-list');
 
   // 2. Adding a person: the form filled.
@@ -289,13 +292,13 @@ async function walk(page: Page, language: Language, width: number) {
 
   // 4. A person's page.
   await open(page, language, { path: '/staff' });
-  await personNamed(page, 'Trần Văn Hùng');
+  await personNamed(page, 'Trần Văn Hùng', language);
   await expect(title('Trần Văn Hùng')).toBeVisible();
   await at('staff-4-person');
 
   // 5. A person's own permissions: one allowed over what their department and position give.
   await open(page, language, { path: '/staff' });
-  await personNamed(page, 'Phạm Quốc Bảo');
+  await personNamed(page, 'Phạm Quốc Bảo', language);
   await tab(words.person.tab.permissions);
   await page
     .getByRole('radiogroup', {
@@ -310,7 +313,7 @@ async function walk(page: Page, language: Language, width: number) {
   // bff/src/routes/employees.route.test.ts: "signs the person out on every device: a session issued before
   // the new password is a 401", and bff/src/calling/password.test.ts as for screen 3.
   await open(page, language, { path: '/staff' });
-  await personNamed(page, 'Bùi Ngọc Anh');
+  await personNamed(page, 'Bùi Ngọc Anh', language);
   await press(words.person.openPassword);
   await press(words.person.passwordSet);
   await expect(page.getByLabel(words.person.passwordShown)).toBeVisible();
@@ -318,7 +321,7 @@ async function walk(page: Page, language: Language, width: number) {
 
   // 7. Switching off, after a check in a dialog.
   await open(page, language, { path: '/staff' });
-  await personNamed(page, 'Đặng Hoài Nam');
+  await personNamed(page, 'Đặng Hoài Nam', language);
   await fromMenu(words.person.switchOff);
   await expect(
     page.getByRole('button', { name: words.person.switchOffConfirm, exact: true }),
@@ -327,7 +330,7 @@ async function walk(page: Page, language: Language, width: number) {
 
   // 8. People who left, by the status choice: the screen opens on Left.
   await open(page, language, { path: '/staff?status=inactive' });
-  await expect(page.getByRole('link', { name: 'Hoàng Gia Huy' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Hoàng Gia Huy', exact: true })).toBeVisible();
   await at('staff-8-left');
 
   // 9. The code already taken: the data set holds EMP-0008, a person who left.
@@ -340,7 +343,7 @@ async function walk(page: Page, language: Language, width: number) {
 
   // 10. Someone else saved first: the fake answers the save with a conflict once.
   const client = await open(page, language, { path: '/staff', cue: 'saveEmployee:409' });
-  await personNamed(page, 'Trần Văn Hùng');
+  await personNamed(page, 'Trần Văn Hùng', language);
   await press(words.person.edit);
   await typed(words.person.name, 'Trần Hùng');
   if (client) await someoneSavesFirst(page, client, 'EMP-0002');
@@ -355,7 +358,7 @@ async function walk(page: Page, language: Language, width: number) {
   // 11. A save that failed: the fake answers it with a 503 once; on the stack the save is stubbed
   // to a 503, as piece 1's screen 7 is.
   await open(page, language, { path: '/staff', cue: 'saveEmployee:503' });
-  await personNamed(page, 'Trần Văn Hùng');
+  await personNamed(page, 'Trần Văn Hùng', language);
   await press(words.person.edit);
   await typed(words.person.name, 'Trần Hùng');
   if (FULL()) {
@@ -390,7 +393,7 @@ async function walk(page: Page, language: Language, width: number) {
 
   // 13. A person's photo.
   await open(page, language, { path: '/staff' });
-  await personNamed(page, 'Lê Minh Châu');
+  await personNamed(page, 'Lê Minh Châu', language);
   await expect(title('Lê Minh Châu')).toBeVisible();
   await expect(page.getByRole('img', { name: 'Lê Minh Châu' }).first()).toBeVisible();
   await at('staff-13-photo');
@@ -401,18 +404,18 @@ async function walk(page: Page, language: Language, width: number) {
   await page
     .getByLabel(words.staff.filterPosition, { exact: true })
     .selectOption({ label: 'Quản lý' });
-  await expect(page.getByRole('link', { name: 'Nguyễn Thị Lan' })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Trần Văn Hùng' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Nguyễn Thị Lan', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Trần Văn Hùng', exact: true })).toHaveCount(0);
   // The position chosen after the search keeps the search: Châu is a manager too, and does not
   // match "phong", so she shows only if the search was lost.
-  await expect(page.getByRole('link', { name: 'Lê Minh Châu' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Lê Minh Châu', exact: true })).toHaveCount(0);
   await expect(page).toHaveURL(/q=phong/);
   await unfocus();
   await at('staff-14-search');
 
   // 15. A code changed: the page says the person signs in with the new one.
   await open(page, language, { path: '/staff' });
-  await personNamed(page, 'Phạm Quốc Bảo');
+  await personNamed(page, 'Phạm Quốc Bảo', language);
   await fromMenu(words.person.openCode);
   await typed(words.person.codeNew, 'nv-12');
   await press(words.person.codeSet);
@@ -431,7 +434,7 @@ async function walk(page: Page, language: Language, width: number) {
 
   // 17. An email given: the person may sign in with it, and no mail is sent.
   await open(page, language, { path: '/staff', signIns: true });
-  await personNamed(page, 'Trần Văn Hùng');
+  await personNamed(page, 'Trần Văn Hùng', language);
   await tab(words.person.tab.signIn);
   await typed(words.person.emailNew, 'hung@minh-phat.example');
   await press(words.person.emailSet);
@@ -444,7 +447,7 @@ async function walk(page: Page, language: Language, width: number) {
   // masked (QA rule 7); the time left reads whole minutes ("15 minutes") for the first minute, so it needs none. Held by bff/src/sign-ins.route.test.ts: "C: A QR code is 32 random bytes kept
   // as their hash, in one record per person, and the secret is in the link alone".
   await open(page, language, { path: '/staff', signIns: true });
-  await personNamed(page, 'Phạm Quốc Bảo');
+  await personNamed(page, 'Phạm Quốc Bảo', language);
   await press(words.person.openQr);
   const code = page.getByRole('img', { name: words.person.qrImage });
   await expect(code).toBeVisible();
@@ -485,7 +488,7 @@ async function walk(page: Page, language: Language, width: number) {
 
   // 23. A person who left, brought back: the data set's EMP-0008, "bring back" pressed and confirmed.
   await open(page, language, { path: '/staff?status=inactive' });
-  await personNamed(page, 'Hoàng Gia Huy');
+  await personNamed(page, 'Hoàng Gia Huy', language);
   await press(words.person.switchOn);
   await press(words.person.switchOnConfirm);
   await expect(
@@ -495,7 +498,7 @@ async function walk(page: Page, language: Language, width: number) {
 
   // 24. An email given on the default switches: the person signs in by it, in the box where others type their code.
   const company = await open(page, language, { path: '/staff' });
-  await personNamed(page, 'Trần Văn Hùng');
+  await personNamed(page, 'Trần Văn Hùng', language);
   await tab(words.person.tab.signIn);
   await typed(words.person.emailNew, 'hung@minh-phat.example');
   await press(words.person.emailSet);
@@ -565,14 +568,14 @@ async function walk(page: Page, language: Language, width: number) {
 
   // 31. The root on a person's page: the passkeys the person holds, two in the data set.
   await open(page, language, { path: '/staff' });
-  await personNamed(page, 'Nguyễn Thị Lan');
+  await personNamed(page, 'Nguyễn Thị Lan', language);
   await tab(words.person.tab.signIn);
   await expect(page.getByText(words.person.passkeysHeld.replace('{{count}}', '2'))).toBeVisible();
   await at('staff-31-person-passkeys');
 
   // 32. The press to remove them all asks first.
   await open(page, language, { path: '/staff' });
-  await personNamed(page, 'Nguyễn Thị Lan');
+  await personNamed(page, 'Nguyễn Thị Lan', language);
   await tab(words.person.tab.signIn);
   await press(words.person.passkeysRemoveAll);
   await expect(
@@ -585,7 +588,7 @@ async function walk(page: Page, language: Language, width: number) {
 
   // 33. Removed: the person is signed out everywhere, said by name.
   await open(page, language, { path: '/staff' });
-  await personNamed(page, 'Nguyễn Thị Lan');
+  await personNamed(page, 'Nguyễn Thị Lan', language);
   await tab(words.person.tab.signIn);
   await press(words.person.passkeysRemoveAll);
   await press(words.person.passkeysConfirm.replace('{{name}}', 'Nguyễn Thị Lan'));
@@ -597,7 +600,7 @@ async function walk(page: Page, language: Language, width: number) {
   // 34. What was done to a person: a phone number saved, then the history opened. The times are the
   // run's own, so they are masked.
   await open(page, language, { path: '/staff' });
-  await personNamed(page, 'Trần Văn Hùng');
+  await personNamed(page, 'Trần Văn Hùng', language);
   await press(words.person.edit);
   await typed(words.person.phone, '0909 555 777');
   await pressSave();
@@ -608,7 +611,7 @@ async function walk(page: Page, language: Language, width: number) {
 
   // 35. The same person's page as someone without "see personal information": no personal card.
   await open(page, language, { path: '/staff', as: 'EMP-0003' });
-  await personNamed(page, 'Võ Thanh Tùng');
+  await personNamed(page, 'Võ Thanh Tùng', language);
   await expect(
     page.getByRole('heading', { level: 3, name: words.fields.personalCard }),
   ).toHaveCount(0);
@@ -617,7 +620,7 @@ async function walk(page: Page, language: Language, width: number) {
 
   // 36. A new code already taken: the data set's EMP-0003, refused at its field with its holder named.
   await open(page, language, { path: '/staff' });
-  await personNamed(page, 'Phạm Quốc Bảo');
+  await personNamed(page, 'Phạm Quốc Bảo', language);
   await fromMenu(words.person.openCode);
   await typed(words.person.codeNew, 'EMP-0003');
   await press(words.person.codeSet);
@@ -630,13 +633,37 @@ async function walk(page: Page, language: Language, width: number) {
 
   // 37. A person edited in place: the phone and the note changed, the bar at the foot counting two.
   await open(page, language, { path: '/staff' });
-  await personNamed(page, 'Nguyễn Thị Lan');
+  await personNamed(page, 'Nguyễn Thị Lan', language);
   await press(words.person.edit);
   await typed(words.person.phone, '0903 111 009');
   await typed(words.person.note, 'Phụ trách sổ sách kho Bình Dương.');
   await expect(page.getByTestId('save-bar')).toBeVisible();
   await unfocus();
   await at('staff-37-editing');
+
+  // 38. A person's quick view: the name pressed in the list, the drawer over it.
+  await open(page, language, { path: '/staff' });
+  await page.getByRole('button', { name: 'Trần Văn Hùng', exact: true }).click();
+  await expect(page.getByRole('dialog', { name: 'Trần Văn Hùng' })).toBeVisible();
+  await at('staff-38-quick-view');
+
+  // 39. A row's menu, opened on the first person's row.
+  await open(page, language, { path: '/staff' });
+  await page.getByRole('button', { name: words.person.moreActs }).first().click();
+  await expect(page.getByRole('menuitem', { name: words.staff.viewQuick })).toBeVisible();
+  await at('staff-39-row-menu');
+
+  // 40. A row's switch pressed: the confirm opens and the switch is still on.
+  await open(page, language, { path: '/staff' });
+  const switchOf = page.getByRole('switch', {
+    name: words.staff.switchFor.replace('{{name}}', 'Đặng Hoài Nam'),
+  });
+  await switchOf.click();
+  await expect(
+    page.getByRole('button', { name: words.person.switchOffConfirm, exact: true }),
+  ).toBeVisible();
+  await expect(switchOf).toBeChecked();
+  await at('staff-40-switch-asks');
 
   // The office's walk: people signed in by their code, as their permissions allow.
   await open(page, language, { path: '/staff', as: 'EMP-0001' });
@@ -658,7 +685,7 @@ async function walk(page: Page, language: Language, width: number) {
   // 11. What the person did: back to the list, her own page, the history, and the side of her own
   // acts. The one line is the add just made; the time is masked.
   await page.getByRole('link', { name: words.staff.back }).click();
-  await personNamed(page, 'Nguyễn Thị Lan');
+  await personNamed(page, 'Nguyễn Thị Lan', language);
   await tab(words.person.tab.history);
   await page.getByText(words.history.side.by, { exact: true }).click();
   await expect(page.getByRole('heading', { name: words.history.did.create })).toBeVisible();
@@ -786,7 +813,7 @@ for (const [device, width] of Object.entries(WIDTHS)) {
       ['vi', 'Vietnamese'],
       ['en', 'English'],
     ] as const) {
-      test(`walks all fifty-two screens in ${name}`, async ({ page }) => {
+      test(`walks all fifty-nine screens in ${name}`, async ({ page }) => {
         await walk(page, language, width);
       });
     }
