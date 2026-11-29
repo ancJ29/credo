@@ -36,6 +36,7 @@ If you only want to do a task and see what happens, [the operator guide](../docs
 | your own preview of a walks page built here | `ops/walks-preview.sh [<built folder>]` ([previews](#previews-on-cloudflare-pages)) | about 2 minutes |
 | your own preview of a committed folder (such as the app frame's mock) | `ops/pages-preview.sh --worktree … --sub … --branch …` ([previews](#previews-on-cloudflare-pages)) | about 2 minutes |
 | a piece's full run of the walks (the walk and visual package checks unless the gate just passed the tree, then two runs, the bases committed between) | `ops/full-run.sh --worktree … --branch … --walks …` ([the full run](#the-full-run)) | the walks' own, about 15 minutes a run for all twelve walks |
+| a piece's fake look in the middle of the day: each walk's fake against its bases, the moved and new screens as pairs of pictures in one folder, never a verdict | `bash <the piece's worktree>/walk/run.sh <walks…> --fake-look` ([the fake look](#the-fake-look)) | about 4 minutes for all twelve walks |
 | ridge's acts on one page of copy-and-paste blocks: deploy, check, down, back, the operator, the demo copies | [the operator guide](../docs/operator-guide.md), which draws on this runbook | the page's own, per act |
 | a copy of the app on this Mac that stays up between commands | [the quick start](../docs/quick-start.md), which holds the five commands, what each prints and which two print a password | the build, then seconds |
 | a partner's returned words read in and landed on `pre-merge`, one paste | `ops/words-in.sh <returned file> p1` ([the section](#a-partners-returned-words), which also holds making the file to send) | about 2 minutes, plus the question |
@@ -568,6 +569,18 @@ root). A good ending is `project found`, `== verdict: good` and `== done`.
   project name, no credential, a missing tool, the production branch, or a project not in the account).
 - **== verdict: bad: ...:** the line names what failed (wrangler did not install, its deploy exited non-zero, or the
   deployment's address was not in its output).
+
+## The fake look
+
+Use this in the middle of the day, when a piece has moved screens and you want to see them before the evening's walk.
+`bash <the piece's worktree>/walk/run.sh <walks…> --fake-look` runs only each walk's fake pass (no stack is built or started),
+on the same refusals, strays and lanes as a full run, and reads each fake's pictures against the walk's bases, counts only.
+After about 4 minutes on four lanes it prints `== look: 5 screens moved (…), 1 new, in 3 walks; on the fake alone, not the verdict`
+and `== done`, and the walks folder of the run (`walks/run-<date>-<sha>/look/`) holds each moved or new picture as
+`<screen>-<language>-<width>.fake.png`, beside its `.base.png` where it has a base; Finder lists them in pairs, and Preview's
+arrow keys flip through a pair. It is a look, never a verdict: it prints no `== verdict:` line, writes no base and no record, and is
+refused with `--write`, `--bytes` and `--steady`. A walk with no fake (piece-1) is named as left out. It exits 0 when every fake
+pass took all its tests, whatever moved, and 1 when a fake pass is red (`walk/run.sh`'s header).
 
 ## The full run
 
