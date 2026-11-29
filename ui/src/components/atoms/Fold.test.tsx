@@ -11,8 +11,13 @@ describe('Fold', () => {
         <input aria-label="Inside" />
       </Fold>,
     );
-    const press = screen.getByRole('button', { name: /More information/ });
+    const press = screen.getByRole('button', { name: 'More information' });
     expect(press.textContent).toContain('Short name, note');
+    // named by the title alone, described by the line
+    expect(press.getAttribute('aria-label')).toBe('More information');
+    expect(document.getElementById(press.getAttribute('aria-describedby')!)?.textContent).toBe(
+      'Short name, note',
+    );
     expect(press.getAttribute('aria-expanded')).toBe('false');
     expect(screen.queryByRole('textbox', { name: 'Inside' })).toBeNull();
     // closed, what is inside stays in the page but is hidden from the reader of the screen

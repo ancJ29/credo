@@ -1842,7 +1842,7 @@ export const GUIDELINE: {
       ],
       fixes: [
         'Its frame: Mantine’s accordion with one item, in the contained look, the chevron at the end.',
-        'Its press: the whole head, which says whether it is open to a reader of the screen.',
+        'Its press: the whole head, which says whether it is open to a reader of the screen; it is named by the title alone, and the line is its description.',
       ],
       states: [
         {

@@ -84,9 +84,11 @@ function target(
 
 /** The element a step names, once the page shows it; null until then. */
 function find(body: HTMLElement, { selector, name, within }: ReturnType<typeof target>) {
+  // A person at an open dialog acts inside it: the page behind has controls of the same names.
+  const open = body.querySelector<HTMLElement>('[role=dialog]');
   const scopes =
     within === undefined
-      ? [body]
+      ? [open ?? body]
       : [...body.querySelectorAll<HTMLElement>('[role=radiogroup], [role=group]')].filter((group) =>
           nameOf(group).includes(within),
         );
