@@ -208,7 +208,7 @@ describe('The company is served credo’s switches, and its root cannot change t
     expect(copy.data.setup).toEqual(served.setup);
   });
 
-  it('keeps the switches whatever the root’s save sends, and the root’s own sign-in choices', async () => {
+  it('keeps the switches and the sign-in methods whatever the root’s save sends', async () => {
     const t = await setup();
     await t.save({ avatar: true }, null);
     const read = staffSetupDocSchema.parse((await t.rootCall.get('/api/staff-setup')).json());
@@ -233,10 +233,12 @@ describe('The company is served credo’s switches, and its root cannot change t
 
     expect(saved.statusCode).toBe(200);
     const fields = staffSetupDocSchema.parse(saved.json()).setup.fields;
-    expect(fields).toMatchObject({ ...ALL_OFF, avatar: true, qr: true });
+    expect(fields).toMatchObject({ ...ALL_OFF, avatar: true });
+    expect(fields).not.toHaveProperty('qr');
     expect((await t.read()).switches).toEqual({ ...ALL_OFF, avatar: true });
     // and it is the stored setup's own switches that the save wrote: off
     const stored = await t.client.getRecord(t.keys.staffSetup);
-    expect(stored?.data).toMatchObject({ fields: { ...ALL_OFF, qr: true } });
+    expect(stored?.data).toMatchObject({ fields: ALL_OFF });
+    expect(stored?.data).not.toHaveProperty('fields.qr');
   });
 });

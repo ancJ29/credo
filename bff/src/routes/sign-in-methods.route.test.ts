@@ -198,7 +198,7 @@ describe('credo’s operator reads and saves how a company’s people sign in', 
     expect(await t.records()).toEqual(recordsBefore);
   });
 
-  it('logs each save with the methods before and after, and a refused one not at all', async () => {
+  it('logs each save with the methods before and after, and a refused one as refused with no methods', async () => {
     const { entries, client: activity } = recordingActivity();
     const t = await setup({ activity });
     entries.length = 0;
@@ -216,6 +216,8 @@ describe('credo’s operator reads and saves how a company’s people sign in', 
         before: CODE_ONLY,
         after: { code: false, email: false, qr: true, passkey: false },
       },
+      { outcome: 'refused', before: null },
+      { outcome: 'refused', before: null },
     ]);
     expect(saves[0]).toMatchObject({ clientId: t.id, targetId: t.id });
   });
