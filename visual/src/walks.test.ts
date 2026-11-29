@@ -101,20 +101,26 @@ describe('the walks', () => {
     ]);
   });
 
-  it('puts the operator’s walk after piece 1’s: fifteen screens, numbered 1 to 15, each a scene and none from the mock, the failures on the wrong path', () => {
+  it('puts the operator’s walk after piece 1’s: twenty screens, numbered 1 to 20, each a scene and none from the mock, the failures on the wrong path', () => {
     const walk = WALKS[1];
 
     expect(walk.id).toBe('operator-setup');
     expect(walk.screens.map((screen) => screen.number)).toEqual([
-      1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15,
+      1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20,
     ]);
     expect(walk.screens.filter((s) => s.path === 'wrong').map((s) => s.id)).toEqual([
       'op-4-code-taken',
       'op-7-list-failed',
       'op-8-code-invalid',
       'op-9-make-failed',
+      'op-19-methods-no-way-in',
+      'op-20-methods-failed',
     ]);
     expect(walk.screens.filter((s) => s.mock !== undefined)).toEqual([]);
+    expect(walk.screens.find((s) => s.id === 'op-18-door-without-qr')?.scene).toMatchObject({
+      out: true,
+      noQr: true,
+    });
     expect(walk.screens.filter((s) => s.navigation).map((s) => s.id)).toEqual(['op-5-dashboard']);
     expect(PEOPLE[0].id).toBe(walk.person);
     expect(PEOPLE[0].device).toBe('pc');
@@ -135,6 +141,11 @@ describe('the walks', () => {
       'op-13-approved',
       'op-14-staff-switches',
       'op-15-staff-switches-saved',
+      'op-16-sign-in-methods',
+      'op-17-sign-in-methods-saved',
+      'op-18-door-without-qr',
+      'op-19-methods-no-way-in',
+      'op-20-methods-failed',
     ]) {
       const at = body.indexOf(`await at('${id}'`);
       expect(at, id).toBeGreaterThan(0);

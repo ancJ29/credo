@@ -79,6 +79,8 @@ export type Scene = {
   drift?: true;
   /** Nobody is signed in: a phone opening a QR code's link. */
   out?: true;
+  /** The company's operator has turned its QR code sign-in off: its sign-in screen has no QR code button. */
+  noQr?: true;
   /** No one is allowed to deliver yet: the data set's drivers' departments lack the right. */
   noDrivers?: true;
   /** A delivered request whose picture never arrived: the driver asked where to send it and delivered. */
@@ -922,6 +924,98 @@ export const WALKS: Walk[] = [
           vi: 'Bỏ tích ảnh đại diện và địa chỉ rồi lưu: trang nói công ty giờ theo các mục đã chọn',
         },
         question: 'Does it say plainly that the change is saved and the company follows it?',
+      },
+      {
+        id: 'op-16-sign-in-methods',
+        number: 16,
+        path: 'main',
+        scene: {
+          path: '/operator/clients/demo/sign-in-methods',
+          operator: true,
+          steps: [{ see: 'operator.methodsTitle', with: { name: 'Minh Phát' } }],
+        },
+        sentence: {
+          en: 'A company’s sign-in methods: four ticks, each a way its people may sign in, which the operator sets',
+          vi: 'Phương thức đăng nhập của một công ty: bốn ô tích, mỗi ô một cách nhân viên được đăng nhập, do người vận hành chọn',
+        },
+        question: 'Would you know what each tick lets the company’s people do at their sign-in?',
+      },
+      {
+        id: 'op-17-sign-in-methods-saved',
+        number: 17,
+        path: 'main',
+        scene: {
+          path: '/operator/clients/demo/sign-in-methods',
+          operator: true,
+          steps: [
+            { press: 'operator.methodQr' },
+            { press: 'operator.methodsSave' },
+            { see: 'operator.methodsSaved' },
+          ],
+        },
+        sentence: {
+          en: 'The QR code unticked and saved: the page says the company’s people sign in this way from their next sign-in',
+          vi: 'Bỏ tích mã QR rồi lưu: trang nói nhân viên của công ty đăng nhập theo cách này từ lần đăng nhập tiếp theo',
+        },
+        question: 'Does it say plainly that the change is saved and when it applies?',
+      },
+      {
+        id: 'op-18-door-without-qr',
+        number: 18,
+        path: 'main',
+        scene: {
+          path: '/login?client-code=demo',
+          out: true,
+          noQr: true,
+          steps: [{ see: 'auth.title' }],
+        },
+        sentence: {
+          en: 'The company’s sign-in screen after that save: no QR code button',
+          vi: 'Màn hình đăng nhập của công ty sau khi lưu: không còn nút mã QR',
+        },
+        question: 'Is the QR code button gone from the company’s sign-in screen?',
+      },
+      {
+        id: 'op-19-methods-no-way-in',
+        number: 19,
+        path: 'wrong',
+        scene: {
+          path: '/operator/clients/demo/sign-in-methods',
+          operator: true,
+          steps: [
+            { press: 'operator.methodCode' },
+            { press: 'operator.methodEmail' },
+            { press: 'operator.methodQr' },
+            { press: 'operator.methodPasskey' },
+            { press: 'operator.methodsSave' },
+            { see: 'operator.methodsNoWayIn' },
+          ],
+        },
+        sentence: {
+          en: 'Every method unticked and saved: refused in one line, nothing is saved',
+          vi: 'Bỏ tích mọi phương thức rồi lưu: bị từ chối bằng một dòng, không có gì được lưu',
+        },
+        question: 'Does it say that at least one method must stay on?',
+      },
+      {
+        id: 'op-20-methods-failed',
+        number: 20,
+        path: 'wrong',
+        scene: {
+          path: '/operator/clients/demo/sign-in-methods',
+          operator: true,
+          cue: 'setClientSignInMethods:503',
+          steps: [
+            { press: 'operator.methodQr' },
+            { press: 'operator.methodsSave' },
+            { see: 'operator.methodsFailed' },
+          ],
+        },
+        sentence: {
+          en: 'A save that fails: the page says it is not saved and keeps the ticks',
+          vi: 'Lưu không được: trang nói chưa lưu và giữ nguyên các ô đã chọn',
+        },
+        question: 'Does it say the change is not saved and that it can be tried again?',
       },
     ],
   },
