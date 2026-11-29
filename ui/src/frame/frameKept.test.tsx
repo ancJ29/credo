@@ -9,7 +9,9 @@ import { SessionEnded } from '../parts/SessionEnded';
 const WORD = '·';
 
 /** The page as drawn, without the style blocks the library writes into it (they grow with every render of the file),
- * with its random ids named alike and the sliding indicator's late flag left out. Every word is
+ * with its random ids named alike and the two late flags left out: the sliding indicator's, and the
+ * shell's `data-resizing`, which stands for a moment after the first draw and is gone by the time a
+ * slow machine reads the page. Every word is
  * made one dot, a text and each aria-label, placeholder, title and alt, so the snapshot keeps the
  * markup and not the partners' words. */
 const markup = () => {
@@ -26,7 +28,8 @@ const markup = () => {
   }
   return page.innerHTML
     .replace(/mantine-[a-z0-9]{9}(?=["-])/g, 'mantine-ID')
-    .replace(/ data-initialized="true"/g, '');
+    .replace(/ data-initialized="true"/g, '')
+    .replace(/ data-resizing="true"/g, '');
 };
 
 describe('the screens already inside the app’s frame', () => {

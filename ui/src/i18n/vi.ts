@@ -241,6 +241,26 @@ export const vi: Dictionary = {
     switchesFailed: 'Chưa lưu được. Các mục đã chọn được giữ lại; vui lòng thử lại.',
     switchesConflict:
       'Người khác đã lưu trước. Các mục hiện là những gì đã lưu; thay đổi của bạn chưa được lưu.',
+    methodsButton: 'Phương thức đăng nhập',
+    methodsTitle: 'Phương thức đăng nhập của {{name}}',
+    methodsIntro:
+      'Chọn cách nhân viên của {{name}} đăng nhập. Thay đổi áp dụng từ lần đăng nhập tiếp theo; không ai bị đăng xuất.',
+    methodCode: 'Mã nhân viên và mật khẩu',
+    methodCodeLine: 'Mã nhân viên, hoặc root cho tài khoản root, cùng mật khẩu.',
+    methodEmail: 'Email và mật khẩu',
+    methodEmailLine: 'Email root đặt cho một người, dùng làm tên đăng nhập thứ hai.',
+    methodQr: 'Mã QR',
+    methodQrLine: 'Đăng nhập trên điện thoại, hiệu lực 15 phút, dùng 1 lần.',
+    methodPasskey: 'Khóa truy cập',
+    methodPasskeyLine: 'Khuôn mặt, vân tay hoặc mã PIN thiết bị.',
+    methodsSave: 'Lưu phương thức',
+    methodsSaved:
+      'Đã lưu. Nhân viên của công ty đăng nhập theo cách này từ lần đăng nhập tiếp theo.',
+    methodsNoWayIn:
+      'Hãy giữ bật ít nhất một phương thức: tắt hết thì không ai trong công ty đăng nhập được, kể cả root.',
+    methodsConflict:
+      'Người khác đã lưu trước. Các mục hiện là những gì đã lưu; thay đổi của bạn chưa được lưu.',
+    methodsFailed: 'Chưa lưu được. Các mục đã chọn được giữ lại; vui lòng thử lại.',
     deleteClient: 'Xóa',
     deleteClientTitle: 'Xóa khách hàng {{name}}',
     deleteClientIntro:
