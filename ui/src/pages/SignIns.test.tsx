@@ -109,6 +109,24 @@ describe('an email on a person', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 
+  it('C: A list row’s email dialog over a newer record says another change came first and checks the staff copy again', async () => {
+    const { api } = openApp('/staff', {
+      override: (spied) => {
+        spied.setEmail.mockResolvedValueOnce({ kind: 'conflict' });
+      },
+    });
+    const row = (await screen.findAllByText('Trần Văn Hùng')).at(-1)?.closest('tr') as HTMLElement;
+    await userEvent.click(within(row).getByRole('button', { name: words.person.moreActs }));
+    await userEvent.click(screen.getByRole('menuitem', { name: words.person.emailOpen }));
+    const give = within(await screen.findByRole('dialog'));
+    await userEvent.type(give.getByLabelText(words.person.emailNew), 'hung@minh-phat.example');
+
+    await userEvent.click(give.getByRole('button', { name: words.parts.save }));
+
+    expect(await give.findByText(words.person.dialogConflict)).toBeTruthy();
+    await waitFor(() => expect(api.staffCopy).toHaveBeenCalledTimes(2));
+  });
+
   it('C: A company without the email sign-in, and anyone but the root, is offered the email in neither menu', async () => {
     const off = openApp(at('EMP-0002'), { override: emailOff });
     await userEvent.click(await screen.findByRole('button', { name: words.person.moreActs }));
