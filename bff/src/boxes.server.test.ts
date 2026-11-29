@@ -59,6 +59,7 @@ describe('The BFF is handed its other boxes by STORAGE_BOXES and routes a compan
         SERVICE_ACCESS_KEY: home.accessKey,
         APP_ORIGIN: ORIGIN,
         FRONT_DOOR_KEYS: 'door-key-one',
+        BODY_ENCODING: 'off',
         STORAGE_BOXES: JSON.stringify({
           b2: { url: box2.baseUrl, internalKey: box2.internalAccessKey, serviceKey: secondKey },
         }),

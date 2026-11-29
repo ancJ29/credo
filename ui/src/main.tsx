@@ -6,7 +6,14 @@ import { BrowserRouter } from 'react-router';
 import { App } from './App';
 import { createApi } from './api';
 import { browserPasskeys } from './browserPasskeys';
+import { scrambledStore } from './copies';
 import { createDeviceStore } from './device';
+import { encodingOf, tunnelFetch } from './tunnel';
+
+/** On a production page every call to the BFF is one sealed `POST`, and the copies kept in the
+ * browser are sealed too. The page learns it from its own `index.html`, so one build serves every
+ * environment; the fake and every test have no such meta. */
+const encoded = encodingOf(document) === 'on';
 
 /** `?fake` serves the app over invented data, and only in the fake build (`vite build --mode
  * fake`): the test is a constant there and false in every other build, which drops the fake and its
@@ -25,6 +32,7 @@ function realParts() {
     clientCode: device.clientCode,
     authId: device.authId,
     operatorAuthId: device.operatorAuthId,
+    ...(encoded ? { fetch: tunnelFetch(fetch) } : {}),
   });
   return {
     api,
@@ -38,14 +46,13 @@ function realParts() {
 /** The staff copy is kept in IndexedDB, in a store of its own, on the real build alone: the fake
  * build keeps it in memory, as its data changes with every visit. */
 const store = createStore('credo', 'copies');
-const copyStore = fake
-  ? undefined
-  : {
-      get: (key: string) => get<string>(key, store),
-      set: (key: string, value: string) => set(key, value, store),
-      del: (key: string) => del(key, store),
-      keys: async () => (await keys(store)).filter((key) => typeof key === 'string'),
-    };
+const indexedDb = {
+  get: (key: string) => get<string>(key, store),
+  set: (key: string, value: string) => set(key, value, store),
+  del: (key: string) => del(key, store),
+  keys: async () => (await keys(store)).filter((key) => typeof key === 'string'),
+};
+const copyStore = fake ? undefined : encoded ? scrambledStore(indexedDb) : indexedDb;
 
 /** The address names a company only on the real build: the fake build is served at names of its own. */
 const address = fake ? undefined : location.hostname;
