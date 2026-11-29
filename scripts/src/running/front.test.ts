@@ -1,3 +1,4 @@
+import { generateKeyPairSync } from 'node:crypto';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { connect } from 'node:net';
 import { createServer, type IncomingMessage, type Server } from 'node:http';
@@ -5,7 +6,7 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { TUNNEL_ROOM_BYTES } from '@credo/shared';
+import { LOCAL_PASSKEY_PATH, TUNNEL_ROOM_BYTES } from '@credo/shared';
 import { createFront } from './front';
 
 type Seen = { method: string; url: string; headers: IncomingMessage['headers']; body: string };
@@ -295,6 +296,112 @@ describe('the local front with no BFF', () => {
       expect(await (await fetch(`${aloneUrl}/`)).text()).toBe('<div id="root"></div>');
     } finally {
       await close(alone);
+    }
+  });
+});
+
+describe('the local front, given the local passkey', () => {
+  const PAGE = '<!doctype html><html lang="en"><head><title>t</title></head><body></body></html>';
+  const pair = generateKeyPairSync('ec', { namedCurve: 'P-256' });
+  const held = {
+    id: Buffer.from('credential-id-0001').toString('base64url'),
+    privateKey: pair.privateKey.export({ format: 'der', type: 'pkcs8' }).toString('base64'),
+    userHandle: Buffer.from('operator-1').toString('base64url'),
+  };
+  const META = `<meta name="credo-local-passkey" content="${held.id}">`;
+
+  async function serving(
+    html: string,
+    localPasskey?: Parameters<typeof createFront>[0]['localPasskey'],
+  ) {
+    const folder = await mkdtemp(join(tmpdir(), 'credo-front-local-'));
+    await writeFile(join(folder, 'index.html'), html);
+    const server = createFront({
+      staticDir: folder,
+      bffUrl: null,
+      ...(localPasskey ? { localPasskey } : {}),
+    });
+    const address = await listen(server);
+    return {
+      address,
+      done: async () => {
+        await close(server);
+        await rm(folder, { recursive: true, force: true });
+      },
+    };
+  }
+  const post = (address: string, body: string) =>
+    fetch(`${address}${LOCAL_PASSKEY_PATH}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body,
+    });
+
+  it('writes the meta naming the credential first in the head, at every address that is the page, and answers 500 for a page with no head', async () => {
+    const local = await serving(PAGE, { held, origin: () => 'http://localhost:3180' });
+    try {
+      for (const path of ['/', '/index.html', '/operator', '/no/such/page']) {
+        const answer = await fetch(`${local.address}${path}`);
+        expect(await answer.text(), path).toBe(PAGE.replace('<head>', `<head>${META}`));
+      }
+    } finally {
+      await local.done();
+    }
+    const headless = await serving('<div id="root"></div>', {
+      held,
+      origin: () => 'http://localhost:3180',
+    });
+    try {
+      expect((await fetch(`${headless.address}/`)).status).toBe(500);
+    } finally {
+      await headless.done();
+    }
+  });
+
+  it('answers the options’ challenge for the front’s origin, with the held id and user handle at counter 0, and refuses a body with no challenge', async () => {
+    const local = await serving(PAGE, { held, origin: () => 'http://localhost:3180' });
+    try {
+      for (let again = 0; again < 2; again++) {
+        const answer = await post(
+          local.address,
+          JSON.stringify({ challenge: 'Y2hhbGw', rpId: 'x' }),
+        );
+        expect(answer.status).toBe(200);
+        const credential = (await answer.json()) as {
+          id: string;
+          response: { clientDataJSON: string; authenticatorData: string; userHandle: string };
+        };
+        expect(credential.id).toBe(held.id);
+        expect(credential.response.userHandle).toBe(held.userHandle);
+        expect(
+          JSON.parse(Buffer.from(credential.response.clientDataJSON, 'base64url').toString()),
+        ).toMatchObject({
+          type: 'webauthn.get',
+          challenge: 'Y2hhbGw',
+          origin: 'http://localhost:3180',
+        });
+        // the counter is never moved on: bytes 33 to 36 of the authenticator data
+        expect(
+          Buffer.from(credential.response.authenticatorData, 'base64url').readUInt32BE(33),
+        ).toBe(0);
+      }
+      for (const body of ['{}', '{"challenge":""}', 'not json', '']) {
+        expect((await post(local.address, body)).status, body).toBe(400);
+      }
+    } finally {
+      await local.done();
+    }
+  });
+
+  it('Guard: a front without it writes no meta and signs nothing: its path is the page, as ever', async () => {
+    const plain = await serving(PAGE);
+    try {
+      expect(await (await fetch(`${plain.address}/`)).text()).toBe(PAGE);
+      const answer = await post(plain.address, JSON.stringify({ challenge: 'Y2hhbGw' }));
+      expect(answer.status).toBe(200);
+      expect(await answer.text()).toBe(PAGE);
+    } finally {
+      await plain.done();
     }
   });
 });

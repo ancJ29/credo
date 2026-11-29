@@ -2,7 +2,8 @@ import { generateKeyPairSync, randomUUID } from 'node:crypto';
 import { buildApp } from '@credo/bff';
 import { createClient, ROOT_NAME } from '@credo/bff/clients';
 import { hashPassword } from '@credo/bff/password';
-import { writeStaffSwitches } from '@credo/bff/staff-records';
+import { tenantStorage } from '@credo/bff/company-copy';
+import { setSignInPassword, writeStaffSwitches } from '@credo/bff/staff-records';
 import { createOperator, makeLink } from '@credo/bff/operators';
 import { createSessions, OPERATOR_SESSION } from '@credo/bff/sessions';
 import {
@@ -38,6 +39,7 @@ import {
   type StoredRoster,
   AUTH_HEADER,
   recordKeys,
+  storedClientSchema,
 } from '@credo/shared';
 import {
   DEMO_CLIENTS,
@@ -588,4 +590,25 @@ export async function seedDemo(
     }
   }
   return { rootPassword, people, invitedToken, operatorHandle, operatorPasskey };
+}
+
+/**
+ * Gives the demo client's root one password of the caller's choosing, by the product's own write
+ * (as `root-password.ts` does for ridge's copies): the hash replaces the first password's, and
+ * a fresh generation ends the generator's own root sessions. The root and the index were written
+ * moments ago by `seedDemo`, so the record is the root's and the index parses.
+ */
+export async function setDemoRootPassword(storage: CStorageClient, password: string) {
+  const index = await storage.getRecord(recordKeys.client(DEMO_CODE));
+  const { id } = storedClientSchema.parse(index!.data);
+  const set = await setSignInPassword(
+    tenantStorage(storage, id),
+    id,
+    ROOT_NAME,
+    (user) => user.root,
+    await hashPassword(password),
+    Date.now,
+  );
+  /* v8 ignore next -- unreachable: the root's record was written a moment ago and is the root's */
+  if (set === 'not owned') throw new Error('the demo root record changed under the first start');
 }

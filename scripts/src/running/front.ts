@@ -1,8 +1,14 @@
 import { readFile } from 'node:fs/promises';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { extname, resolve, sep } from 'node:path';
-import { type BodyEncoding, TUNNEL_ROOM_BYTES } from '@credo/shared';
-import { pageWithEncoding } from './page';
+import { SoftwareAuthenticator } from '@credo/bff/tests/authenticator';
+import {
+  type BodyEncoding,
+  ceremonyOptionsSchema,
+  LOCAL_PASSKEY_PATH,
+  TUNNEL_ROOM_BYTES,
+} from '@credo/shared';
+import { pageWithEncoding, pageWithLocalPasskey } from './page';
 
 /** A logo is at most 200 KB; with the rest of a settings body nothing real nears a megabyte. A
  * sealed call adds the tunnel's room, as the BFF's limit does. */
@@ -56,6 +62,7 @@ export function createFront({
   bffUrl,
   frontDoorKey = null,
   bodyEncoding = 'off',
+  localPasskey = null,
 }: {
   staticDir: string;
   bffUrl: string | null;
@@ -65,12 +72,39 @@ export function createFront({
   /** `on` writes the meta that tells the page every call goes through the tunnel into the page it
    * serves as `index.html`; `off` serves it byte for byte. */
   bodyEncoding?: BodyEncoding;
+  /** `pnpm local` alone: the data set's operator's walk passkey, held here. The page carries a
+   * meta naming its id, and `POST /local/passkey` answers a ceremony's options with its answer, at
+   * counter 0, for the origin `origin()` gives. Never given to `pnpm stack`, a walk, ridge or
+   * production, whose pages and routes are written elsewhere. */
+  localPasskey?: {
+    held: { id: string; privateKey: string; userHandle: string };
+    origin: () => string;
+  } | null;
 }) {
   const root = resolve(staticDir);
   const index = resolve(root, 'index.html');
   /** The page's own bytes, with the body encoding written into them when it is on. */
-  const withEncoding = (html: Buffer) =>
-    bodyEncoding === 'off' ? html : pageWithEncoding(html.toString('utf8'), bodyEncoding);
+  const withEncoding = (html: Buffer) => {
+    if (bodyEncoding === 'off' && localPasskey === null) return html;
+    const encoded = pageWithEncoding(html.toString('utf8'), bodyEncoding);
+    return localPasskey === null ? encoded : pageWithLocalPasskey(encoded, localPasskey.held.id);
+  };
+
+  /** The answer to a ceremony's options, signed by the held passkey: the private key stays here. */
+  async function answerPasskey(request: IncomingMessage, response: ServerResponse) {
+    let options: ReturnType<typeof ceremonyOptionsSchema.safeParse>;
+    try {
+      options = ceremonyOptionsSchema.safeParse(JSON.parse((await readBody(request)).toString()));
+    } catch {
+      return sendError(response, 400, 'Bad request');
+    }
+    if (!options.success) return sendError(response, 400, 'Bad request');
+    const { held, origin } = localPasskey!;
+    const answer = new SoftwareAuthenticator(origin(), undefined, held).authenticate(options.data, {
+      counter: 0,
+    });
+    return send(response, 200, JSON.stringify(answer), 'application/json');
+  }
 
   async function api(request: IncomingMessage, response: ServerResponse, url: URL) {
     if (bffUrl === null) return sendError(response, 404, 'No BFF here');
@@ -130,6 +164,10 @@ export function createFront({
     } catch {
       // a request line that names no path, such as `GET // HTTP/1.1`
       return sendError(response, 400, 'Bad request');
+    }
+    if (localPasskey !== null && request.method === 'POST' && url.pathname === LOCAL_PASSKEY_PATH) {
+      void answerPasskey(request, response);
+      return;
     }
     void (url.pathname.startsWith('/api/')
       ? api(request, response, url)

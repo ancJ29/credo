@@ -1,9 +1,27 @@
-import { mkdtemp, rm, stat } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createCStorageClient } from '@credo/shared';
+import {
+  AUTH_HEADER,
+  CLIENT_HEADER,
+  createCStorageClient,
+  LOCAL_PASSKEY_META,
+  LOCAL_PASSKEY_PATH,
+  optionsReplySchema,
+  passkeyRoutes,
+  rootPasswordRoute,
+  ROUTES,
+} from '@credo/shared';
+import { DEMO_CODE, DEMO_PASSKEYS } from '@credo/shared/demo';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { type LocalIo, type LocalPaths, localPaths, runLocal } from './local';
+import {
+  type Handle,
+  LOCAL_ROOT_PASSWORD,
+  type LocalIo,
+  type LocalPaths,
+  localPaths,
+  runLocal,
+} from './local';
 import { freePort } from './running/processes';
 import { buildArtifacts, startStack } from './stack';
 
@@ -89,6 +107,68 @@ describe('the local environment, whole', () => {
         const status = await runLocal(argv, io);
         return { status, lines: [...printed] };
       };
+      // Case 13: the root signs in with the fixed password, and with no other.
+      const front = `http://localhost:${ports.front}`;
+      const post = (path: string, body: unknown, headers: Record<string, string> = {}) =>
+        fetch(`${front}${path}`, {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+            'x-device-id': 'device-walk-0001',
+            ...headers,
+          },
+          body: JSON.stringify(body),
+        });
+      const rootSignIn = (password: string) =>
+        post(ROUTES.signIn, { name: 'root', password }, { [CLIENT_HEADER]: DEMO_CODE });
+      expect((await rootSignIn(LOCAL_ROOT_PASSWORD)).status).toBe(200);
+      expect((await rootSignIn('Demo1234?')).status).toBe(401);
+
+      // Case 14: the page names the passkey, and the front's answer signs the operator in and lets a
+      // touch-guarded act through.
+      const handle = JSON.parse(await readFile(paths.handle, 'utf8')) as Handle;
+      expect((await stat(paths.handle)).mode & 0o777).toBe(0o600);
+      expect(handle.demo.rootPassword).toBe(LOCAL_ROOT_PASSWORD);
+      const page = await (await fetch(`${front}/operator`)).text();
+      expect(page).toContain(
+        `<meta name="${LOCAL_PASSKEY_META}" content="${DEMO_PASSKEYS[0].id}">`,
+      );
+      const answerFor = async (options: unknown) =>
+        await (await post(LOCAL_PASSKEY_PATH, options)).json();
+      const options = optionsReplySchema.parse(
+        await (await post(ROUTES.operatorPasskeyOptions, {})).json(),
+      );
+      const signedIn = await post(ROUTES.operatorPasskeySignIn, {
+        token: options.token,
+        response: await answerFor(options.options),
+      });
+      expect(signedIn.status).toBe(200);
+      const { authId } = (await signedIn.json()) as { authId: string };
+      const asked = optionsReplySchema.parse(
+        await (
+          await post(
+            passkeyRoutes.confirmOptions,
+            { act: 'root-password' },
+            { [AUTH_HEADER]: authId },
+          )
+        ).json(),
+      );
+      expect(JSON.stringify(asked.options)).toContain(DEMO_PASSKEYS[0].id);
+      const set = await fetch(`${front}${rootPasswordRoute(DEMO_CODE)}`, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'x-device-id': 'device-walk-0001',
+          [AUTH_HEADER]: authId,
+        },
+        body: JSON.stringify({
+          password: LOCAL_ROOT_PASSWORD,
+          confirm: { token: asked.token, response: await answerFor(asked.options) },
+        }),
+      });
+      expect(set.status).toBe(200);
+      expect((await rootSignIn(LOCAL_ROOT_PASSWORD)).status).toBe(200);
+
       const up = await say('status');
       expect(up.status).toBe(0);
       expect(up.lines.filter((line) => line.includes(': up on port'))).toHaveLength(6);

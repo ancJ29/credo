@@ -9,6 +9,8 @@ import {
   boxesReplySchema,
   CLIENT_HEADER,
   joinOptionsReplySchema,
+  LOCAL_PASSKEY_META,
+  LOCAL_PASSKEY_PATH,
   operatorMeReplySchema,
   operatorSessionReplySchema,
   optionsReplySchema,
@@ -23,6 +25,7 @@ import {
 import { DEMO_INVITED_NAME, DEMO_PASSKEYS } from '@credo/shared/demo';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { commandOf, runStack } from './cli';
+import { LOCAL_ROOT_PASSWORD } from './local';
 import { BFF_ENV_KEYS } from '@credo/bff/env';
 import { freePort } from './running/processes';
 import {
@@ -98,6 +101,15 @@ describe('pnpm stack', () => {
       expect(signedIn.status).toBe(200);
       expect(await signedIn.json()).toMatchObject({ user: { name: 'root', root: true } });
       expect((await signIn(stack.url, stack.rootName, 'not the password')).status).toBe(401);
+
+      // Guard: this is the walks' stack, with none of `pnpm local`'s sign-ins. Its page has no
+      // local-passkey meta, `/local/passkey` is the page and signs nothing, and its root's password
+      // is its own (the local one does not sign in).
+      expect(await (await fetch(`${stack.url}/operator`)).text()).not.toContain(LOCAL_PASSKEY_META);
+      const asked = await post(stack.url, LOCAL_PASSKEY_PATH, { challenge: 'Y2hhbGw' });
+      expect(await asked.text()).toContain('<div id="root">');
+      expect(stack.rootPassword).not.toBe(LOCAL_ROOT_PASSWORD);
+      expect((await signIn(stack.url, stack.rootName, LOCAL_ROOT_PASSWORD)).status).toBe(401);
     });
   });
 
