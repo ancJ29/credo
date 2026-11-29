@@ -59,7 +59,6 @@ import {
   setPasswordReplySchema,
   newestOrdersFirst,
   numberText,
-  staffConfig,
   staffSetupDocSchema,
   staffSwitchesReplySchema,
   clientSignInMethodsReplySchema,
@@ -139,6 +138,22 @@ const CREDENTIAL = {
 };
 const CONFIRM = { token: 'fake.token', response: CREDENTIAL };
 const DEMO_PHOTO = Object.values(DEMO_PHOTOS)[0];
+
+/** What the operator does to a company's methods on the page: reads them and saves them with
+ * `change` laid over, as a fake whose device holds the operator's handle. */
+const operatorSets = async (
+  api: ReturnType<typeof fake>,
+  change: Partial<Record<'code' | 'email' | 'qr' | 'passkey', boolean>>,
+) => {
+  const now = await api.getClientSignInMethods(DEMO_CODE);
+  const saved = await api.setClientSignInMethods(DEMO_CODE, {
+    methods: { ...now.methods, ...change },
+    version: now.version,
+  });
+  expect(saved.kind).toBe('saved');
+};
+/** The handles of a root's tab that is also the operator's: the console and the app share it. */
+const BOTH = { client: 'fake.session', operator: 'fake.operator' };
 
 const status = async (answer: Promise<unknown>) =>
   await answer.then(
@@ -807,8 +822,8 @@ describe('the fake Api', () => {
     }
   });
 
-  it('C: The fake signs in by email where the company never set the email switch, and not where the root saved it off', async () => {
-    const api = fake('', { client: 'fake.session' });
+  it('C: The fake signs in by email where the company never set the email switch, and not where the operator turned it off', async () => {
+    const api = fake('', BOTH);
     const hung = DEMO_EMPLOYEES[1];
     const read = await api.getEmployee(hung.id);
     const given = await api.setEmail(hung.id, {
@@ -818,27 +833,16 @@ describe('the fake Api', () => {
     expect(given.kind).toBe('set');
     expect((await api.signIn('hung@minh-phat.example', 'pw')).user.name).toBe(hung.name);
 
-    const held = await api.getStaffSetup();
-    await api.saveStaffSetup(
-      { ...held.setup, fields: { ...staffConfig(held.setup).fields, email: false } },
-      held.version,
-    );
+    await operatorSets(api, { email: false });
     expect(await status(api.signIn('hung@minh-phat.example', 'pw'))).toBe(401);
   });
 
   it('C: The fake signs no one in by email while the company has the email sign-in off', async () => {
-    const api = fake('', { client: 'fake.session' }, true);
+    const api = fake('', BOTH, true);
     const hung = DEMO_EMPLOYEES[1];
     const read = await api.getEmployee(hung.id);
     await api.setEmail(hung.id, { version: read.version, email: 'hung@minh-phat.example' });
-    const switchEmail = async (email: boolean) => {
-      const held = await api.getStaffSetup();
-      const saved = await api.saveStaffSetup(
-        { ...held.setup, fields: { ...staffConfig(held.setup).fields, email } },
-        held.version,
-      );
-      expect(saved.kind).toBe('saved');
-    };
+    const switchEmail = (email: boolean) => operatorSets(api, { email });
 
     await switchEmail(false);
     expect(await status(api.signIn('hung@minh-phat.example', 'pw'))).toBe(401);
@@ -906,7 +910,7 @@ describe('the fake Api', () => {
   });
 
   it('C: The door’s passkey options come where the company has passkeys on, and are none where it switched them off; no passkey is held yet, so a sign-in by one is refused', async () => {
-    const api = fake('', { client: 'fake.session' });
+    const api = fake('', BOTH);
 
     expect(await api.passkeyOptions()).toEqual({
       options: { challenge: 'fake-challenge' },
@@ -915,11 +919,7 @@ describe('the fake Api', () => {
     expect(await status(api.passkeySignIn({ token: 'fake.token', response: CREDENTIAL }))).toBe(
       401,
     );
-    const held = await api.getStaffSetup();
-    await api.saveStaffSetup(
-      { ...held.setup, fields: { ...staffConfig(held.setup).fields, passkey: false } },
-      held.version,
-    );
+    await operatorSets(api, { passkey: false });
     expect(await api.passkeyOptions()).toBeNull();
   });
 
@@ -927,7 +927,7 @@ describe('the fake Api', () => {
     const staffId = DEMO_EMPLOYEES[3]?.id ?? '';
     const response = { token: 'fake.token', response: CREDENTIAL };
 
-    const root = fake('', { client: 'fake.session' });
+    const root = fake('', BOTH);
     expect(await status(root.passkeySignIn(response))).toBe(401);
     expect(await root.ownPasskeyOptions()).toEqual({
       options: { challenge: 'fake-challenge' },
@@ -950,11 +950,7 @@ describe('the fake Api', () => {
     expect(await status(out.ownPasskeyOptions())).toBe(401);
     expect(await status(out.ownPasskeyAdd(response))).toBe(401);
 
-    const held = await root.getStaffSetup();
-    await root.saveStaffSetup(
-      { ...held.setup, fields: { ...staffConfig(held.setup).fields, passkey: false } },
-      held.version,
-    );
+    await operatorSets(root, { passkey: false });
     expect(await status(root.ownPasskeyOptions())).toBe(404);
     expect(await status(root.ownPasskeyAdd(response))).toBe(404);
     expect(await status(root.passkeySignIn(response))).toBe(401);
@@ -1005,12 +1001,8 @@ describe('the fake Api', () => {
     const out = fake('');
     expect(await status(out.ownPasskeys())).toBe(401);
     expect(await status(out.ownPasskeyRemove('x'))).toBe(401);
-    const root = fake('', { client: 'fake.session' });
-    const held = await root.getStaffSetup();
-    await root.saveStaffSetup(
-      { ...held.setup, fields: { ...staffConfig(held.setup).fields, passkey: false } },
-      held.version,
-    );
+    const root = fake('', BOTH);
+    await operatorSets(root, { passkey: false });
     expect(await status(root.ownPasskeys())).toBe(404);
     expect(await status(root.ownPasskeyRemove('x'))).toBe(404);
   });
@@ -1019,7 +1011,7 @@ describe('the fake Api', () => {
     const lanId = DEMO_EMPLOYEES[0]?.id ?? '';
     const baoId = DEMO_EMPLOYEES[3]?.id ?? '';
     // one fake, signed in as whoever `held` says, as a tab is
-    const held: { client?: string } = { client: 'fake.session' };
+    const held: { client?: string; operator?: string } = { ...BOTH };
     const api = fake('', held);
     expect(await api.personPasskeys(lanId)).toBe(DEMO_PERSON_PASSKEYS.length);
     expect(await api.personPasskeys(baoId)).toBe(0);
@@ -1045,11 +1037,7 @@ describe('the fake Api', () => {
     expect(await status(api.removePersonPasskeys('no-one'))).toBe(404);
     expect(await status(fake('').personPasskeys(lanId))).toBe(401);
     expect(await status(fake('').removePersonPasskeys(lanId))).toBe(401);
-    const setup = await api.getStaffSetup();
-    await api.saveStaffSetup(
-      { ...setup.setup, fields: { ...staffConfig(setup.setup).fields, passkey: false } },
-      setup.version,
-    );
+    await operatorSets(api, { passkey: false });
     expect(await status(api.personPasskeys(lanId))).toBe(404);
     expect(await status(api.removePersonPasskeys(lanId))).toBe(404);
   });
@@ -1058,7 +1046,7 @@ describe('the fake Api', () => {
     const lanId = DEMO_EMPLOYEES[0]?.id ?? '';
     const hungId = DEMO_EMPLOYEES[1]?.id ?? '';
     const baoId = DEMO_EMPLOYEES[3]?.id ?? '';
-    const held: { client?: string } = { client: 'fake.session' };
+    const held: { client?: string; operator?: string } = { ...BOTH };
     const api = fake('', held, true);
     const actions = async (id: string) =>
       (await api.personHistory(id)).lines.map((line) => line.action);
@@ -1107,16 +1095,8 @@ describe('the fake Api', () => {
     expect(await actions(added.reply.employee.employee.id)).toEqual(['employee.create']);
     expect(await actions(one.employee.id)).toEqual(['employee.import']);
 
-    // the company switches the QR sign-in off: the act it made no longer shows
-    const config = await api.getStaffSetup();
-    const switched = await api.saveStaffSetup(
-      {
-        ...config.setup,
-        fields: { ...config.setup.fields!, qr: false },
-      },
-      config.version,
-    );
-    if (switched.kind !== 'saved') throw new Error('a save at the version read is saved');
+    // the operator switches the QR sign-in off: the act it made no longer shows
+    await operatorSets(api, { qr: false });
     expect(await actions(hungId)).not.toContain('employee.qr');
     expect(await actions(hungId)).toContain('employee.photo');
 
@@ -1297,7 +1277,7 @@ describe('the fake Api', () => {
   it('19c: The fake pages what a person did twenty at a time, drops the lines the viewer’s page does not show, and refuses a read as the real one does', async () => {
     const lanId = DEMO_EMPLOYEES[0]?.id ?? '';
     const hungId = DEMO_EMPLOYEES[1]?.id ?? '';
-    const held: { client?: string } = { client: `fake.session.${lanId}` };
+    const held: { client?: string; operator?: string } = { client: `fake.session.${lanId}` };
     const api = fake('', held, true);
     const customer = (await api.listCustomers())[0];
     for (let n = 0; n < 21; n++) {
@@ -1316,11 +1296,8 @@ describe('the fake Api', () => {
     expect(second.next).toBeNull();
     expect(await status(api.personHistoryBy(lanId, 'not-a-line'))).toBe(400);
 
-    const config = await api.getStaffSetup();
-    await api.saveStaffSetup(
-      { ...config.setup, fields: { ...staffConfig(config.setup).fields, qr: false } },
-      config.version,
-    );
+    held.operator = 'fake.operator';
+    await operatorSets(api, { qr: false });
     expect((await api.personHistoryBy(lanId)).lines[0]?.action).toBe('customer.save');
     expect((await api.personHistoryBy(lanId)).lines.map((one) => one.action)).not.toContain(
       'employee.qr',
@@ -1449,8 +1426,8 @@ describe('the fake Api', () => {
     expect(second.link).toBe(first.link);
   });
 
-  it('C: A QR code signs in once as the person it was shown for, a new code cancels the last, and a company whose root saved the QR sign-in off shows and accepts none', async () => {
-    const api = fake('', { client: 'fake.session' }, true);
+  it('C: A QR code signs in once as the person it was shown for, a new code cancels the last, and a company whose operator turned the QR sign-in off shows and accepts none', async () => {
+    const api = fake('', BOTH, true);
     const bao = DEMO_EMPLOYEES.find((person) => person.code === 'EMP-0004')!;
 
     // the data set holds one for the phone's walk, and spending it uses it up
@@ -1478,25 +1455,17 @@ describe('the fake Api', () => {
     expect(archivedRead.employee.archived).toBe(true);
     expect(await status(api.signInQr(left.id, secretOf(issued.link)))).toBe(401);
 
-    // the root saves the QR sign-in off: nothing is shown, and nothing signs in
-    const off = fake('', { client: 'fake.session' });
-    const held = await off.getStaffSetup();
-    await off.saveStaffSetup(
-      { ...held.setup, fields: { ...staffConfig(held.setup).fields, qr: false } },
-      held.version,
-    );
+    // the operator turns the QR sign-in off: nothing is shown, and nothing signs in
+    const off = fake('', BOTH);
+    await operatorSets(off, { qr: false });
     expect(await status(off.issueQr(bao.id))).toBe(403);
     expect(await status(off.signInQr(bao.id, DEMO_QR_SECRET))).toBe(401);
   });
 
-  it('10: the door’s read names the four methods by the setup’s switches, on until the root saves one off', async () => {
-    const api = fake('', { client: 'fake.session' });
+  it('10: the door’s read names the four methods, on until the operator turns one off', async () => {
+    const api = fake('', BOTH);
     expect(await api.signInMethods()).toEqual({ code: true, email: true, qr: true, passkey: true });
-    const held = await api.getStaffSetup();
-    await api.saveStaffSetup(
-      { ...held.setup, fields: { ...staffConfig(held.setup).fields, qr: false } },
-      held.version,
-    );
+    await operatorSets(api, { qr: false });
     expect(await api.signInMethods()).toEqual({
       code: true,
       email: true,
@@ -2361,6 +2330,69 @@ describe('the fake’s short name and personal information', () => {
     expect(await status(api.savePhoto(lan?.id ?? '', { photo: DEMO_PHOTO, version: '' }))).toBe(
       403,
     );
+  });
+});
+
+describe('the sign-ins follow the operator’s methods in the fake', () => {
+  it('7: a code name, the root’s too, is refused as an unknown name while code + password is off, an email still signs in, and the code name signs in again once it is on', async () => {
+    const api = fake('', BOTH, true);
+    const hung = DEMO_EMPLOYEES[1];
+    const read = await api.getEmployee(hung.id);
+    await api.setEmail(hung.id, { version: read.version, email: 'hung@minh-phat.example' });
+    await operatorSets(api, { code: false });
+
+    expect(await status(api.signIn(hung.code, 'pw'))).toBe(401);
+    expect((await api.signIn('hung@minh-phat.example', 'pw')).user.name).toBe(hung.name);
+    // the root's code name is refused as an unknown name too: the way back is the operator
+    expect(await status(api.signIn(DEMO_ROOT_NAME, 'pw'))).toBe(401);
+    await operatorSets(api, { code: true });
+    expect((await api.signIn(DEMO_ROOT_NAME, 'pw')).user.root).toBe(true);
+    expect((await api.signIn(hung.code, 'pw')).user.name).toBe(hung.name);
+  });
+
+  it('7: a passkey sign-in and an email the operator turned off are refused as the BFF refuses them', async () => {
+    const api = fake('', BOTH);
+    await api.ownPasskeyAdd(CONFIRM);
+    await operatorSets(api, { passkey: false, email: false });
+
+    expect(await status(api.passkeySignIn(CONFIRM))).toBe(401);
+    expect(await status(api.ownPasskeyOptions())).toBe(404);
+    const hung = DEMO_EMPLOYEES[1];
+    const read = await api.getEmployee(hung.id);
+    expect(
+      await status(api.setEmail(hung.id, { version: read.version, email: 'a@b.example' })),
+    ).toBe(403);
+  });
+
+  it('8: `noQr` keeps the demo company’s methods with QR off, and leaves the methods already kept', async () => {
+    const kept = (noQr: boolean, storage = memory()) =>
+      createFakeApi({
+        device: { authId: () => null, operatorAuthId: () => 'fake.operator' },
+        cue: null,
+        noQr,
+        storage,
+      });
+
+    expect(await kept(true).signInMethods()).toEqual({
+      code: true,
+      email: true,
+      qr: false,
+      passkey: true,
+    });
+    expect((await kept(false).signInMethods()).qr).toBe(true);
+
+    const storage = memory();
+    const first = kept(false, storage);
+    await first.setClientSignInMethods(DEMO_CODE, {
+      methods: { code: true, email: false, qr: true, passkey: false },
+      version: null,
+    });
+    expect(await kept(true, storage).signInMethods()).toEqual({
+      code: true,
+      email: false,
+      qr: true,
+      passkey: false,
+    });
   });
 });
 

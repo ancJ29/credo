@@ -23,7 +23,7 @@ admin-setup/22-icons steel c03bea9996f8
 admin-setup/23-settings-list steel b2101ac88bca
 admin-setup/24-save-bar steel 8573bccee493
 admin-setup/25-settings-coming steel 8045db3b031a
-admin-setup/26-settings-staff steel e8401610872a
+admin-setup/26-settings-staff steel e32b7937588a
 operator-setup/op-1-sign-in steel 4c94dbf4e3bb
 operator-setup/op-2-new-client steel 7dba08bc99c2
 operator-setup/op-3-made steel 89a7e64ea19e
@@ -50,8 +50,8 @@ operator-services/sv-2-two-builds steel 1a9cfb74a8e0
 operator-services/sv-3-storage-silent steel 80699bc3fe04
 operator-services/sv-4-bff-silent steel bb8971db7975
 operator-services/sv-5-unavailable steel b3e44ee1f574
-admin-staff-setup/setup-1-departments-positions steel cdb994956db8
-admin-staff-setup/setup-2-fields steel 849f07514502
+admin-staff-setup/setup-1-departments-positions steel 3cfe1e2c5406
+admin-staff-setup/setup-2-fields steel c69d04f0a990
 admin-staff/staff-1-list steel 3540ae507b40
 admin-staff/staff-2-add steel b15c9c0e61d5
 admin-staff/staff-3-added steel cf4b8da06a7f
@@ -199,7 +199,7 @@ admin-setup/22-icons emerald a0577b88fc38
 admin-setup/23-settings-list emerald 69ebd5fe66ef
 admin-setup/24-save-bar emerald b7e9538a16d1
 admin-setup/25-settings-coming emerald 489f00bcaa11
-admin-setup/26-settings-staff emerald e9ff2550b296
+admin-setup/26-settings-staff emerald cfedbd397637
 operator-setup/op-1-sign-in emerald 33c08326eb29
 operator-setup/op-2-new-client emerald e0d72325014d
 operator-setup/op-3-made emerald 5239e88fbc44
@@ -226,8 +226,8 @@ operator-services/sv-2-two-builds emerald b81fa2676f26
 operator-services/sv-3-storage-silent emerald 8d9a29e9340e
 operator-services/sv-4-bff-silent emerald 9b055ec66185
 operator-services/sv-5-unavailable emerald b3e44ee1f574
-admin-staff-setup/setup-1-departments-positions emerald 5c1f95141c3f
-admin-staff-setup/setup-2-fields emerald e3ddbf045f72
+admin-staff-setup/setup-1-departments-positions emerald fe9490ef0de7
+admin-staff-setup/setup-2-fields emerald 64283496d135
 admin-staff/staff-1-list emerald 892432f49594
 admin-staff/staff-2-add emerald ca4d2acc8699
 admin-staff/staff-3-added emerald 322f8feb8cef
@@ -375,7 +375,7 @@ admin-setup/22-icons brick 71dc68d45f55
 admin-setup/23-settings-list brick 7f73f0f3f261
 admin-setup/24-save-bar brick 03f1dd2470d4
 admin-setup/25-settings-coming brick 00ff91ac2cfd
-admin-setup/26-settings-staff brick a229fedb8471
+admin-setup/26-settings-staff brick 6d38c8aea831
 operator-setup/op-1-sign-in brick ed7cc7ecffbe
 operator-setup/op-2-new-client brick 6d2238a8c8ee
 operator-setup/op-3-made brick 9432febfbf85
@@ -402,8 +402,8 @@ operator-services/sv-2-two-builds brick 16616db8c25e
 operator-services/sv-3-storage-silent brick bea8210f5530
 operator-services/sv-4-bff-silent brick 89143e3f2bd3
 operator-services/sv-5-unavailable brick b3e44ee1f574
-admin-staff-setup/setup-1-departments-positions brick a8c1ad55f76c
-admin-staff-setup/setup-2-fields brick 780a04ca3136
+admin-staff-setup/setup-1-departments-positions brick 3a4b6075f63a
+admin-staff-setup/setup-2-fields brick da72245d7c43
 admin-staff/staff-1-list brick c82117d517c9
 admin-staff/staff-2-add brick bd87e239e0c5
 admin-staff/staff-3-added brick 53852c7a657f
@@ -551,7 +551,7 @@ admin-setup/22-icons bronze 271c8ef2a54c
 admin-setup/23-settings-list bronze f4f0326c67f8
 admin-setup/24-save-bar bronze e121f365de18
 admin-setup/25-settings-coming bronze 4760ae901af7
-admin-setup/26-settings-staff bronze 4172eede4d00
+admin-setup/26-settings-staff bronze 62a4bcc834b0
 operator-setup/op-1-sign-in bronze 78f5a4af7a8b
 operator-setup/op-2-new-client bronze 8aa85e6cb42a
 operator-setup/op-3-made bronze c7533574cdfc
@@ -578,8 +578,8 @@ operator-services/sv-2-two-builds bronze 587024d988fc
 operator-services/sv-3-storage-silent bronze 87dcd233d1d5
 operator-services/sv-4-bff-silent bronze f97a07cdffb6
 operator-services/sv-5-unavailable bronze b3e44ee1f574
-admin-staff-setup/setup-1-departments-positions bronze e81cc56488d8
-admin-staff-setup/setup-2-fields bronze 650e3653e08d
+admin-staff-setup/setup-1-departments-positions bronze ce206d9500d3
+admin-staff-setup/setup-2-fields bronze cda118bde19d
 admin-staff/staff-1-list bronze b568b7b79a29
 admin-staff/staff-2-add bronze 4351eb92dadd
 admin-staff/staff-3-added bronze 50abd1c1e202
@@ -727,7 +727,7 @@ admin-setup/22-icons plum 9a44b9ff76cf
 admin-setup/23-settings-list plum 1c69f3b03149
 admin-setup/24-save-bar plum 9e5090cdd7f2
 admin-setup/25-settings-coming plum 4c244c06ebaf
-admin-setup/26-settings-staff plum 1eaa675bdc6d
+admin-setup/26-settings-staff plum e7f6ebe9bfd9
 operator-setup/op-1-sign-in plum f6758d288ddd
 operator-setup/op-2-new-client plum 5a573b69789d
 operator-setup/op-3-made plum c7dcaece35da
@@ -754,8 +754,8 @@ operator-services/sv-2-two-builds plum 8b0aaec84a0b
 operator-services/sv-3-storage-silent plum 940a8410e5de
 operator-services/sv-4-bff-silent plum 07c3a90c82d0
 operator-services/sv-5-unavailable plum b3e44ee1f574
-admin-staff-setup/setup-1-departments-positions plum 573e26e6af12
-admin-staff-setup/setup-2-fields plum 548c97f7615d
+admin-staff-setup/setup-1-departments-positions plum cba75beb9c90
+admin-staff-setup/setup-2-fields plum 93876e7b7a8b
 admin-staff/staff-1-list plum abd18561cb29
 admin-staff/staff-2-add plum abebe0593817
 admin-staff/staff-3-added plum 575b71e8dddd
@@ -903,7 +903,7 @@ admin-setup/22-icons indigo 903218551402
 admin-setup/23-settings-list indigo 10bd296b51e5
 admin-setup/24-save-bar indigo ed4817e9ae6b
 admin-setup/25-settings-coming indigo 258f9decc966
-admin-setup/26-settings-staff indigo c7c28d2a43e0
+admin-setup/26-settings-staff indigo 66132cc10843
 operator-setup/op-1-sign-in indigo 0474bc4c62e6
 operator-setup/op-2-new-client indigo b6196cdeb6d8
 operator-setup/op-3-made indigo 6e27b8e796cd
@@ -930,8 +930,8 @@ operator-services/sv-2-two-builds indigo d0446e04b987
 operator-services/sv-3-storage-silent indigo 4e1d93487d43
 operator-services/sv-4-bff-silent indigo 2399373e97cd
 operator-services/sv-5-unavailable indigo b3e44ee1f574
-admin-staff-setup/setup-1-departments-positions indigo 6e496d3f5e42
-admin-staff-setup/setup-2-fields indigo 08bcd2ab8ab3
+admin-staff-setup/setup-1-departments-positions indigo 95892c8858ed
+admin-staff-setup/setup-2-fields indigo 83aff489f8f1
 admin-staff/staff-1-list indigo 4181dc0848df
 admin-staff/staff-2-add indigo e64c5ee3164e
 admin-staff/staff-3-added indigo 91b1fc4a1354
@@ -1079,7 +1079,7 @@ admin-setup/22-icons company 0f3c4071146b
 admin-setup/23-settings-list company 771b37c7cef2
 admin-setup/24-save-bar company 626847c97def
 admin-setup/25-settings-coming company 14c0e5c3f0ce
-admin-setup/26-settings-staff company 702bdb6fa601
+admin-setup/26-settings-staff company f68ba443019b
 operator-setup/op-1-sign-in company 4d73a3d05a55
 operator-setup/op-2-new-client company 28b3175f4059
 operator-setup/op-3-made company 3274f816c21a
@@ -1106,8 +1106,8 @@ operator-services/sv-2-two-builds company 653c16dc7aac
 operator-services/sv-3-storage-silent company 6318efd34be7
 operator-services/sv-4-bff-silent company 02f8d0b00c55
 operator-services/sv-5-unavailable company b3e44ee1f574
-admin-staff-setup/setup-1-departments-positions company 8b1cd4ba94c7
-admin-staff-setup/setup-2-fields company f4a81184e707
+admin-staff-setup/setup-1-departments-positions company 7b7cd1a5efe2
+admin-staff-setup/setup-2-fields company 16910856df7d
 admin-staff/staff-1-list company c61d4bfd7cba
 admin-staff/staff-2-add company 67c379230166
 admin-staff/staff-3-added company ecb744848d47
@@ -1255,7 +1255,7 @@ admin-setup/22-icons terracotta af86cb3b5703
 admin-setup/23-settings-list terracotta 9d9755b1a5a4
 admin-setup/24-save-bar terracotta 4bfdf5a07466
 admin-setup/25-settings-coming terracotta 255b4d4626bb
-admin-setup/26-settings-staff terracotta e48c94a0475a
+admin-setup/26-settings-staff terracotta 51b4d4b866ce
 operator-setup/op-1-sign-in terracotta 2096b5419ad5
 operator-setup/op-2-new-client terracotta 4a62403e0158
 operator-setup/op-3-made terracotta 971a23ca654b
@@ -1282,8 +1282,8 @@ operator-services/sv-2-two-builds terracotta 38ed2e7b8846
 operator-services/sv-3-storage-silent terracotta 53c5a0ed7a73
 operator-services/sv-4-bff-silent terracotta 69337258ac96
 operator-services/sv-5-unavailable terracotta b3e44ee1f574
-admin-staff-setup/setup-1-departments-positions terracotta 03195521e7b8
-admin-staff-setup/setup-2-fields terracotta 3edad2ab1163
+admin-staff-setup/setup-1-departments-positions terracotta 74aa90260074
+admin-staff-setup/setup-2-fields terracotta 3e14e8708713
 admin-staff/staff-1-list terracotta 981789a1551c
 admin-staff/staff-2-add terracotta 26c6dde02286
 admin-staff/staff-3-added terracotta b83841e477b8
@@ -1431,7 +1431,7 @@ admin-setup/22-icons red 31046f1d7de1
 admin-setup/23-settings-list red d364f7973e83
 admin-setup/24-save-bar red d3c6912f8414
 admin-setup/25-settings-coming red ac8010dbdb63
-admin-setup/26-settings-staff red fe3c030b3d13
+admin-setup/26-settings-staff red aea90e3a414f
 operator-setup/op-1-sign-in red ab419333dcc4
 operator-setup/op-2-new-client red ef4d16bda7d0
 operator-setup/op-3-made red d983e704eca6
@@ -1458,8 +1458,8 @@ operator-services/sv-2-two-builds red 927bf62c83a7
 operator-services/sv-3-storage-silent red d519348c7c40
 operator-services/sv-4-bff-silent red 66bd139136f3
 operator-services/sv-5-unavailable red b3e44ee1f574
-admin-staff-setup/setup-1-departments-positions red d7fdb508b5d7
-admin-staff-setup/setup-2-fields red ca2b50235a62
+admin-staff-setup/setup-1-departments-positions red 70cf5f0a08bb
+admin-staff-setup/setup-2-fields red 2c49c79713ed
 admin-staff/staff-1-list red 81ebde7e12f8
 admin-staff/staff-2-add red 9f2350a86454
 admin-staff/staff-3-added red 8d5756662f0c
@@ -1607,7 +1607,7 @@ admin-setup/22-icons amber f3d9fab0353e
 admin-setup/23-settings-list amber c5f9baa96c66
 admin-setup/24-save-bar amber 6e075201162a
 admin-setup/25-settings-coming amber cd797080b037
-admin-setup/26-settings-staff amber d36d927accb5
+admin-setup/26-settings-staff amber 99f62ac09510
 operator-setup/op-1-sign-in amber 705bd4ea3d32
 operator-setup/op-2-new-client amber 809dc3b23954
 operator-setup/op-3-made amber 45a3952d42af
@@ -1634,8 +1634,8 @@ operator-services/sv-2-two-builds amber 0f25c664ecc8
 operator-services/sv-3-storage-silent amber c842489a81c5
 operator-services/sv-4-bff-silent amber 1a7f8941edfe
 operator-services/sv-5-unavailable amber b3e44ee1f574
-admin-staff-setup/setup-1-departments-positions amber dd13d51fdebf
-admin-staff-setup/setup-2-fields amber 2cf0b3ee3bcf
+admin-staff-setup/setup-1-departments-positions amber c5c1afb811ed
+admin-staff-setup/setup-2-fields amber ac99961bd584
 admin-staff/staff-1-list amber 822765816892
 admin-staff/staff-2-add amber 5ce471c8070f
 admin-staff/staff-3-added amber ffcddf821ca1

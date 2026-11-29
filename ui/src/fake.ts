@@ -249,6 +249,9 @@ type Options = {
   noDrivers?: boolean;
   /** The company has no person yet: the staff list is empty, to be seen on its own. */
   noStaff?: boolean;
+  /** The demo company's methods, where none are kept, are kept with QR code off: a scene's door
+   * without its QR button. */
+  noQr?: boolean;
   /** The week's waiting request of the second driver was delivered without its picture: the driver
    * asked where to send it and never sent, so its address leads nowhere. */
   photoLost?: boolean;
@@ -296,6 +299,7 @@ export function createFakeApi({
   drift = false,
   noDrivers = false,
   noStaff = false,
+  noQr = false,
   photoLost = false,
   storage = memoryStore(),
 }: Options): Api {
@@ -385,6 +389,9 @@ export function createFakeApi({
     const kept = methodsOf(DEMO_CODE);
     return kept.version === null ? served : withSignInMethods(served, kept.methods);
   };
+  if (noQr && methodsOf(DEMO_CODE).version === null) {
+    keepMethods(DEMO_CODE, { ...methodsOf(DEMO_CODE).methods, qr: false }, null);
+  }
   const company = noStaff ? [] : DEMO_EMPLOYEES;
   const people = new Map<string, Employee>(
     company.map((person) => [person.id, structuredClone(person)]),
@@ -946,14 +953,15 @@ export function createFakeApi({
         if (waiting && waiting.until > Date.now()) {
           throw new ApiError(429, true, Math.ceil((waiting.until - Date.now()) / 1000));
         }
-        if (entered === DEMO_ROOT_NAME) {
+        const codeOn = methodsOf(DEMO_CODE).methods.code;
+        if (codeOn && entered === DEMO_ROOT_NAME) {
           waits.delete(entered);
           return { authId: 'fake.session', expiresAt: Date.now() + WEEK, user: ROOT };
         }
         const staff = [...people.values()].find(
           (candidate) =>
-            (normaliseSignInName(candidate.code) === entered ||
-              (staffConfig(setup).fields.email && candidate.email === entered)) &&
+            ((codeOn && normaliseSignInName(candidate.code) === entered) ||
+              (staffConfig(servedSetup()).fields.email && candidate.email === entered)) &&
             !candidate.archived &&
             ready.has(candidate.id),
         );
@@ -1016,7 +1024,7 @@ export function createFakeApi({
     signInMethods: () => call('signInMethods', () => ({ ...methodsOf(DEMO_CODE).methods })),
 
     passkeyOptions: () =>
-      call('passkeyOptions', () => (staffConfig(setup).fields.passkey ? OPTIONS : null)),
+      call('passkeyOptions', () => (staffConfig(servedSetup()).fields.passkey ? OPTIONS : null)),
 
     // The fake's one credential belongs to whoever added it last: a sign-in by it is theirs, and with
     // none added, or passkeys off, it is refused as a passkey no one holds is.
@@ -1025,7 +1033,7 @@ export function createFakeApi({
         const held = signInCredential;
         if (
           held === null ||
-          !staffConfig(setup).fields.passkey ||
+          !staffConfig(servedSetup()).fields.passkey ||
           !ownList(held.handle).some((one) => one.id === held.id)
         ) {
           throw signedOut();
@@ -1040,7 +1048,7 @@ export function createFakeApi({
     ownPasskeyOptions: () =>
       call('ownPasskeyOptions', () => {
         if (!device.authId()) throw signedOut();
-        if (!staffConfig(setup).fields.passkey) throw notFound();
+        if (!staffConfig(servedSetup()).fields.passkey) throw notFound();
         return OPTIONS;
       }),
 
@@ -1048,7 +1056,7 @@ export function createFakeApi({
       call('ownPasskeyAdd', () => {
         const handle = device.authId();
         if (!handle) throw signedOut();
-        if (!staffConfig(setup).fields.passkey) throw notFound();
+        if (!staffConfig(servedSetup()).fields.passkey) throw notFound();
         const held = ownList(handle);
         if (!held.some((one) => one.id === response.id)) {
           held.push({
@@ -1066,7 +1074,7 @@ export function createFakeApi({
       call('ownPasskeys', () => {
         const handle = device.authId();
         if (!handle) throw signedOut();
-        if (!staffConfig(setup).fields.passkey) throw notFound();
+        if (!staffConfig(servedSetup()).fields.passkey) throw notFound();
         return ownList(handle).map((one) => ({ ...one }));
       }),
 
@@ -1074,7 +1082,7 @@ export function createFakeApi({
       call('ownPasskeyRemove', () => {
         const handle = device.authId();
         if (!handle) throw signedOut();
-        if (!staffConfig(setup).fields.passkey) throw notFound();
+        if (!staffConfig(servedSetup()).fields.passkey) throw notFound();
         const held = ownList(handle);
         if (!held.some((one) => one.id === id)) throw notFound();
         const left = held.filter((one) => one.id !== id);
@@ -1090,7 +1098,7 @@ export function createFakeApi({
       call('personPasskeys', () => {
         if (!device.authId()) throw signedOut();
         rootOnly();
-        if (!staffConfig(setup).fields.passkey) throw notFound();
+        if (!staffConfig(servedSetup()).fields.passkey) throw notFound();
         return ownList(`${STAFF_HANDLE}${person(id).id}`).length;
       }),
 
@@ -1098,7 +1106,7 @@ export function createFakeApi({
       call('removePersonPasskeys', () => {
         if (!device.authId()) throw signedOut();
         rootOnly();
-        if (!staffConfig(setup).fields.passkey) throw notFound();
+        if (!staffConfig(servedSetup()).fields.passkey) throw notFound();
         ownLists.set(`${STAFF_HANDLE}${person(id).id}`, []);
         enter('employee.passkeysRemove', id);
         return 0;
@@ -1843,7 +1851,7 @@ export function createFakeApi({
         'setEmail',
         () => {
           const found = person(id);
-          if (!staffConfig(setup).fields.email) throw new ApiError(403);
+          if (!staffConfig(servedSetup()).fields.email) throw new ApiError(403);
           if (request.version !== `e${versions.get(id)}`) return { kind: 'conflict' as const };
           const email = request.email === null ? null : normaliseSignInName(request.email);
           if ([...people.values()].some((other) => other.id !== id && other.email === email)) {
@@ -1860,7 +1868,7 @@ export function createFakeApi({
     issueQr: (id) =>
       call('issueQr', () => {
         person(id);
-        if (!staffConfig(setup).fields.qr) throw new ApiError(403);
+        if (!staffConfig(servedSetup()).fields.qr) throw new ApiError(403);
         // Counted, not random: the same walk shows the same link on every build, so an answer
         // given to the screen keeps holding.
         const secret = `fake-qr-minted-${++minted}`;
@@ -1872,7 +1880,12 @@ export function createFakeApi({
     signInQr: (id, secret) =>
       call('signInQr', () => {
         const staff = people.get(id);
-        if (!staffConfig(setup).fields.qr || !staff || staff.archived || qrs.get(id) !== secret) {
+        if (
+          !staffConfig(servedSetup()).fields.qr ||
+          !staff ||
+          staff.archived ||
+          qrs.get(id) !== secret
+        ) {
           throw signedOut();
         }
         // Spent: a second opening finds nothing.

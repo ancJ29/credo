@@ -185,8 +185,15 @@ function ClientAppBody({
   /** What the door's passkey button signs in with: asked as the door opens, kept with its time. */
   const [asked, setAsked] = useState<Asked | null>(null);
   const [waitSeconds, setWaitSeconds] = useState(0);
-  /** Whether the company has the QR sign-in on, asked as the door opens; the button draws only where it says so. */
-  const [qrOn, setQrOn] = useState(false);
+  /** The four sign-in methods the operator has on, asked as the door opens; the door draws only
+   * what they say. Null until answered or when the answer fails: the door as it was, the form, QR
+   * off, the passkey by its options. */
+  const [methods, setMethods] = useState<{
+    code: boolean;
+    email: boolean;
+    qr: boolean;
+    passkey: boolean;
+  } | null>(null);
   /** What the address named when the app opened; the sign-in's own navigation does not change it. */
   const { search } = useLocation();
   const [linked] = useState(
@@ -273,10 +280,7 @@ function ClientAppBody({
   useEffect(() => {
     if (!doc || user) return;
     void askOptions(api).then(setAsked);
-    void api.signInMethods().then(
-      (methods) => setQrOn(methods.qr),
-      () => setQrOn(false),
-    );
+    void api.signInMethods().then(setMethods, () => setMethods(null));
   }, [api, doc, user]);
 
   const retry = () => {
@@ -637,9 +641,14 @@ function ClientAppBody({
                 languages={config.languages}
                 onLanguage={chooseLanguage}
                 onSubmit={(n, p, r) => void submit(n, p, r)}
-                onPasskey={asked ? (remember) => void pressPasskey(asked, remember) : undefined}
+                password={methods ? methods.code || methods.email : true}
+                onPasskey={
+                  asked && (methods?.passkey ?? true)
+                    ? (remember) => void pressPasskey(asked, remember)
+                    : undefined
+                }
                 onQr={
-                  qrOn
+                  methods?.qr
                     ? (remember) => {
                         setScanRemember(remember);
                         void navigate('/login/qr');
