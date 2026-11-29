@@ -95,9 +95,14 @@ describe('the local passkey door', () => {
     await expect(
       door.authenticate({ challenge: 'c', allowCredentials: 'nonsense' }),
     ).resolves.toEqual(fromDevice);
+    for (const allowCredentials of [[{ type: 'public-key' }], [{ id: 7 }], [null]]) {
+      await expect(door.authenticate({ challenge: 'c', allowCredentials })).resolves.toEqual(
+        fromDevice,
+      );
+    }
     await door.register({ challenge: 'c', user: { id: 'u' } });
 
-    expect(device.authenticate).toHaveBeenCalledTimes(2);
+    expect(device.authenticate).toHaveBeenCalledTimes(5);
     expect(device.register).toHaveBeenCalledOnce();
     expect(sent).not.toHaveBeenCalled();
   });
