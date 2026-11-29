@@ -484,6 +484,27 @@ describe('walk/run.sh --checks', () => {
     expect(out).toMatch(/== verdict: checks only: nothing was run/);
   });
 
+  it('lists piece-2’s six tests, each pattern matching exactly one, and refuses a pattern that matches two', () => {
+    const l = layout();
+    writeFileSync(l.ps, '  1     0 /sbin/launchd\n');
+
+    const { code, out } = run(l, ['piece-2', '--checks'], { SHIM_LISTED: '6' });
+
+    expect(code).toBe(0);
+    expect(out).toContain('piece-2: fake lists 6 tests');
+    expect(out).toContain('piece-2: full lists 6 tests');
+    expect(out).toMatch(/== verdict: checks only: nothing was run/);
+    refusedWith(
+      l,
+      ['piece-2', '--checks'],
+      /== refused: the pattern for '.*' does not match exactly 1 test/,
+      {
+        SHIM_LISTED: '6',
+        SHIM_MATCHES: '2',
+      },
+    );
+  });
+
   it('reads everything, names a stray it would stop, acts on nothing and logs every line', () => {
     const l = layout();
     writeFileSync(
@@ -710,27 +731,42 @@ describe('walk/run.sh on stand-ins for the stack, the fake and the browser', () 
         .filter(Boolean)
         .map((file) => file.slice(folder.length))
         .sort();
+    /** A test's own pattern, after the walk's name, left off. */
+    const patternOff = (line: string) =>
+      line.replace(/^(-- stack \d+\/\d+: [^,]+, [^,]+).*$/, '$1');
     /** Every pass holds until `lanes` passes have started: only passes at once get through. */
     const held = (lanes: number) => {
       const dir = mkdtempSync(join(temp, 'hold-'));
       return { SHIM_HOLD_FOR: String(lanes), SHIM_HOLD_DIR: dir };
     };
 
-    it('piece-2’s fake and both its stack passes run at once, on three lanes, and the verdict waits for all', () => {
+    it('piece-2’s fake and the stack of each of its tests run at once, on four lanes, and the verdict waits for all', () => {
       const l = layout();
 
-      const { code, out } = run(l, ['piece-2'], held(3));
+      const { code, out } = run(l, ['piece-2'], held(4));
 
-      expect(out).toContain('== 3/6 the passes: 3 lane(s) at once');
-      for (const n of [1, 2, 3]) expect(out).toMatch(new RegExp(`\\[lane ${n}\\] -- stack 1/1: `));
-      expect(stacks(out).sort()).toEqual([
+      expect(out).toContain('== 3/6 the passes: 4 lane(s) at once');
+      for (const n of [1, 2, 3, 4]) expect(out).toMatch(new RegExp(`\\[lane ${n}\\] -- stack `));
+      expect(stacks(out).map(patternOff).sort()).toEqual([
         '-- stack 1/1: fake, piece-2',
-        '-- stack 1/1: full-1, piece-2',
-        '-- stack 1/1: full-2, piece-2',
+        '-- stack 1/2: full-1, piece-2',
+        '-- stack 1/2: full-2, piece-2',
+        '-- stack 2/2: full-1, piece-2',
+        '-- stack 2/2: full-2, piece-2',
       ]);
       expect(out).toContain('fake piece-2: 2 of 2 tests passed');
+      expect(out).toContain('full-1 piece-2: 2 of 2 tests passed');
       expect(out).toMatch(/== verdict: green/);
       expect(code).toBe(0);
+    });
+
+    it('piece-2 on four lanes gives the same stacks and pictures as --serial', () => {
+      const four = run(layout(), ['piece-2'], held(4));
+      const serial = run(layout(), ['piece-2', '--serial'], held(1));
+
+      expect([four.code, serial.code]).toEqual([0, 0]);
+      expect(stacks(four.out).sort()).toEqual(stacks(serial.out).sort());
+      expect(pictureNames(folderOf(four.out))).toEqual(pictureNames(folderOf(serial.out)));
     });
 
     it('the default is four lanes taking the next pass as each is free, and a walk with two passes runs on two', () => {
@@ -738,7 +774,7 @@ describe('walk/run.sh on stand-ins for the stack, the fake and the browser', () 
       const small = run(layout(), ['piece-1']);
 
       expect(four.out).toContain('== 3/6 the passes: 4 lane(s) at once');
-      expect(four.out).toContain('11 passes in order');
+      expect(four.out).toContain('13 passes in order');
       expect(four.out).toMatch(/== verdict: green/);
       expect(four.code).toBe(0);
       expect(small.out).toContain('== 3/6 the passes: 2 lane(s) at once');
@@ -762,16 +798,14 @@ describe('walk/run.sh on stand-ins for the stack, the fake and the browser', () 
     it('the passes run in the order: every fake, longest first, then every stack pass, longest first, full-1 before full-2', () => {
       const { out } = run(layout(), [...walks, '--serial']);
 
-      // a test's own pattern, after the walk's name, is left off
-      const order = stacks(out).map((line) =>
-        line.replace(/^(-- stack \d+\/\d+: [^,]+, [^,]+).*$/, '$1'),
-      );
+      const order = stacks(out).map(patternOff);
       expect(order).toEqual([
         '-- stack 1/1: fake, piece-2',
         '-- stack 1/1: fake, admin-lists',
         '-- stack 1/1: fake, operator',
-        '-- stack 1/1: full-1, piece-2',
-        '-- stack 1/1: full-2, piece-2',
+        ...['full-1', 'full-2'].flatMap((phase) =>
+          [1, 2].map((n) => `-- stack ${n}/2: ${phase}, piece-2`),
+        ),
         '-- stack 1/1: full-1, admin-lists',
         '-- stack 1/1: full-2, admin-lists',
         ...['full-1', 'full-2'].flatMap((phase) =>
@@ -953,13 +987,13 @@ describe('walk/run.sh on stand-ins for the stack, the fake and the browser', () 
       const l = layout();
 
       const { code, out } = run(l, ['piece-2'], {
-        ...held(3),
+        ...held(4),
         SHIM_SLOW_PROJECT: 'full',
         SHIM_SLOW_SECS: '4',
       });
 
-      // the two stack passes (the slow ones) are done, on two lanes, before the first comparison starts
-      expect(out.match(/slow pass done/g)).toHaveLength(2);
+      // the four stack passes (two tests, two passes; the slow ones) are done, on four lanes, before the first comparison starts
+      expect(out.match(/slow pass done/g)).toHaveLength(4);
       const first = out.indexOf('-- compare fake to full-1: piece-2 (load ');
       expect(first).toBeGreaterThan(out.lastIndexOf('slow pass done'));
       for (const label of ['fake to full-1', 'full-1 to full-2']) {
@@ -1192,6 +1226,8 @@ describe('walk/run.sh builds once and starts every pass from the copy', () => {
     expect(lines(passes).sort()).toEqual(
       [
         ...twice(told('fake', 'fake', 'unset')),
+        // piece-2 runs a stack a test: two tests on each of its two stack passes
+        ...twice(told('stack', 'stack', 'unset')),
         ...twice(told('stack', 'stack', 'unset')),
         ...twice(told('stack', 'services', 'a1b2c3d4e5f6')),
       ].sort(),
@@ -1316,11 +1352,12 @@ describe('walk/run.sh when the browser is taken from under the run', () => {
 
     const { code, out } = run(l, ['piece-2', '--serial'], {
       SHIM_CHROMIUM: b.exe,
-      ...taken(l, b.exe, 3),
+      // five passes: the fake, then each of the two tests on both stack passes
+      ...taken(l, b.exe, 5),
     });
 
     expect(code).toBe(1);
-    expect(out).toContain('-- stack 1/1: full-2, piece-2');
+    expect(out).toContain('-- stack 2/2: full-2, piece-2');
     expect(out).not.toContain('the browser is gone; the lane stopped');
     expect(out.indexOf('the browser was removed during the run')).toBeLessThan(
       out.indexOf('== 4/6 the raw count'),
@@ -1335,7 +1372,7 @@ describe('walk/run.sh when the browser is taken from under the run', () => {
     const { code, out } = run(l, ['piece-2', '--moved', 'all'], { SHIM_CHROMIUM: b.exe });
 
     expect(code).toBe(0);
-    expect(out).toContain('-- stack 1/1: full-2, piece-2');
+    expect(out).toContain('-- stack 2/2: full-2, piece-2');
     expect(out).not.toContain('the browser');
   });
 });
@@ -1632,6 +1669,265 @@ describe('walk/run.sh takes the second stack pass only when it can matter', () =
     git(l.tree, 'commit', '-q', '-m', 'bases');
     expect(run(l, ['operator'], { SHIM_OS_VERSION: '' }).out).toMatch(
       /second pass, operator: runs \(os could not be read \(was unread at /,
+    );
+  });
+});
+
+describe('walk/run.sh --fake-look: a look on the fakes alone, never the verdict', () => {
+  const baseDir = (l: ReturnType<typeof layout>) =>
+    join(l.tree, 'walk/specs/operator.spec.ts-snapshots');
+  const base = (l: ReturnType<typeof layout>, screen: string) =>
+    join(baseDir(l), `${screen}-en-390-operator-full-darwin.png`);
+  /** A tree whose operator bases are committed: s2 moved from what the fake shows, s3 absent (so new). */
+  function looked() {
+    const l = layout();
+    expect(run(l, ['operator', '--moved', 'all', '--write']).code).toBe(0);
+    writeFileSync(base(l, 's2'), readFileSync(pictures.moved));
+    rmSync(base(l, 's3'));
+    git(l.tree, 'add', '.');
+    git(l.tree, 'commit', '-q', '-m', 'bases');
+    return l;
+  }
+  const lookFolder = (l: ReturnType<typeof layout>) => {
+    const runs = readdirSync(join(l.root, 'walks')).filter((name) => name.startsWith('run-'));
+    return join(l.root, 'walks', runs[runs.length - 1], 'look');
+  };
+  const record = (l: ReturnType<typeof layout>) => {
+    const file = join(l.root, 'logs/steady-walks.txt');
+    return existsSync(file) ? readFileSync(file, 'utf8') : '';
+  };
+  const stackLines = (out: string, phase: string) =>
+    out.split('\n').filter((line) => new RegExp(`-- stack \\d+/\\d+: ${phase}`).test(line));
+
+  it('names the moved and the new screen, puts the pairs in the folder, exits 0 and has no verdict, bases and record as they were', () => {
+    const l = looked();
+    const before = record(l);
+
+    const { out, code } = run(l, ['operator', '--fake-look']);
+
+    expect(code).toBe(0);
+    expect(out).toContain(
+      '== look: 1 screens moved (s2), 1 new, in 1 walks; on the fake alone, not the verdict',
+    );
+    expect(out).not.toContain('== verdict:');
+    expect(out).toMatch(/== done at /);
+    expect(out.trimEnd().split('\n').slice(-2)[0]).toMatch(/^== look: /);
+    expect(readdirSync(lookFolder(l)).sort()).toEqual([
+      's2-en-390.base.png',
+      's2-en-390.fake.png',
+      's3-en-390.fake.png',
+    ]);
+    expect(readFileSync(join(lookFolder(l), 's2-en-390.fake.png'))).toEqual(
+      readFileSync(pictures.plain),
+    );
+    expect(readFileSync(join(lookFolder(l), 's2-en-390.base.png'))).toEqual(
+      readFileSync(pictures.moved),
+    );
+    expect(stackLines(out, 'full-')).toHaveLength(0);
+    expect(stackLines(out, 'fake')).toHaveLength(1);
+    expect(record(l)).toBe(before);
+    expect(git(l.tree, 'status', '--porcelain')).toBe('');
+  });
+
+  it('with --moved, a moved screen not named is listed apart and the exit stays 0; the named one is not', () => {
+    const l = looked();
+
+    const apart = run(l, ['operator', '--fake-look', '--moved', 's3']);
+
+    expect(apart.code).toBe(0);
+    expect(apart.out).toContain('moved, not named in --moved (1): s2');
+    expect(apart.out).toContain('== look: 1 screens moved (s2), 1 new');
+
+    const named = run(l, ['operator', '--fake-look', '--moved', 's2']);
+
+    expect(named.code).toBe(0);
+    expect(named.out).not.toContain('moved, not named');
+  });
+
+  it('a look of bases that all agree finds nothing moved', () => {
+    const l = layout();
+    expect(run(l, ['operator', '--moved', 'all', '--write']).code).toBe(0);
+    git(l.tree, 'add', '.');
+    git(l.tree, 'commit', '-q', '-m', 'bases');
+
+    const { out, code } = run(l, ['operator', '--fake-look']);
+
+    expect(code).toBe(0);
+    expect(out).toContain(
+      '== look: 0 screens moved, 0 new, in 0 walks; on the fake alone, not the verdict',
+    );
+    expect(readdirSync(lookFolder(l))).toEqual([]);
+  });
+
+  it('a red fake pass exits 1, still with no verdict line', () => {
+    const l = looked();
+
+    const { out, code } = run(l, ['operator', '--fake-look'], {
+      SHIM_RED_PROJECT: 'operator-fake',
+    });
+
+    expect(code).toBe(1);
+    expect(out).toMatch(/== look: red: .*fake operator took 0 of 2 tests/);
+    expect(out).not.toContain('== verdict:');
+    expect(out).toMatch(/== done at /);
+  });
+
+  it('is refused with --write, --bytes and --steady, and for a walk that has no fake', () => {
+    const l = layout();
+
+    refusedWith(l, ['operator', '--fake-look', '--write'], /== refused: --fake-look is a look/);
+    refusedWith(
+      l,
+      ['operator', '--fake-look', '--bytes', l.root],
+      /== refused: --fake-look is a look/,
+    );
+    refusedWith(l, ['operator', '--fake-look', '--steady'], /== refused: --fake-look is a look/);
+    refusedWith(
+      l,
+      ['piece-1', '--fake-look'],
+      /== refused: --fake-look needs a walk that has a fake/,
+    );
+  });
+
+  it('names piece-1 as left out, runs no stack pass, and the log is its own', () => {
+    const l = looked();
+
+    const { out, code } = run(l, ['piece-1', 'operator', '--fake-look']);
+
+    expect(code).toBe(0);
+    expect(out).toContain('left out of the look (no fake): piece-1');
+    expect(stackLines(out, 'full-')).toHaveLength(0);
+    expect(
+      readdirSync(join(l.root, 'logs')).filter((name) => name.endsWith('-look.log')),
+    ).toHaveLength(1);
+  });
+
+  it('builds the fake alone, never the stack', () => {
+    const l = looked();
+    const log = join(l.root, 'builds.txt');
+
+    const { code } = run(l, ['operator', 'services', '--fake-look'], { SHIM_BUILD_LOG: log });
+
+    expect(code).toBe(0);
+    const built = readFileSync(log, 'utf8');
+    expect(built).toMatch(/^fake /m);
+    expect(built).not.toMatch(/^stack /m);
+  });
+});
+
+describe('walk/run.sh --only: a part of one walk, never the verdict', () => {
+  const baseOf = (l: ReturnType<typeof layout>, screen: string) =>
+    join(l.tree, `walk/specs/operator.spec.ts-snapshots/${screen}-en-390-operator-full-darwin.png`);
+  /** A tree whose operator bases are committed, s2 moved from what the stand-ins show and s3 absent. */
+  function looked() {
+    const l = layout();
+    expect(run(l, ['operator', '--moved', 'all', '--write']).code).toBe(0);
+    writeFileSync(baseOf(l, 's2'), readFileSync(pictures.moved));
+    rmSync(baseOf(l, 's3'));
+    git(l.tree, 'add', '.');
+    git(l.tree, 'commit', '-q', '-m', 'bases');
+    return l;
+  }
+  const record = (l: ReturnType<typeof layout>) =>
+    readFileSync(join(l.root, 'logs/steady-walks.txt'), 'utf8');
+  const lastRun = (l: ReturnType<typeof layout>) => {
+    const runs = readdirSync(join(l.root, 'walks')).filter((name) => name.startsWith('run-'));
+    return join(l.root, 'walks', runs[runs.length - 1]);
+  };
+  const passes = (out: string, phase: string) =>
+    out.split('\n').filter((line) => new RegExp(`-- stack \\d+/\\d+: ${phase}`).test(line)).length;
+
+  it('with --fake-look runs the matching test on the fake alone and ends as a part, no verdict', () => {
+    const l = looked();
+    const before = record(l);
+
+    const { out, code } = run(l, ['operator', '--fake-look', '--only', 'screen 2']);
+
+    expect(code).toBe(0);
+    expect(out).toContain(
+      '== only: 1 of 1 tests green, 1 screens moved (s2), 0 new; a part of operator, on the fake alone, not the verdict',
+    );
+    expect(out).not.toContain('== verdict:');
+    expect(out).not.toContain('== look:');
+    expect(out).toMatch(/== done at /);
+    expect(passes(out, 'fake')).toBe(1);
+    expect(passes(out, 'full-')).toBe(0);
+    expect(readdirSync(join(lastRun(l), 'look')).sort()).toEqual([
+      's2-en-390.base.png',
+      's2-en-390.fake.png',
+    ]);
+    expect(record(l)).toBe(before);
+    expect(git(l.tree, 'status', '--porcelain')).toBe('');
+  });
+
+  it('alone runs the matching test on the fake and both stack passes, compares, and writes nothing', () => {
+    const l = looked();
+    const before = record(l);
+
+    const { out, code } = run(l, ['operator', '--only', 'screen 2']);
+
+    expect(code).toBe(0);
+    expect(out).toContain(
+      '== only: 1 of 1 tests green, 1 screens moved (s2), 0 new; a part of operator, not the verdict',
+    );
+    expect(out).not.toContain('== verdict:');
+    expect(passes(out, 'fake')).toBe(1);
+    expect(passes(out, 'full-1')).toBe(1);
+    expect(passes(out, 'full-2')).toBe(1);
+    expect(out).toContain('compare fake to full-1: operator: 1 pictures, 0 moved');
+    expect(out).toContain('compare full-1 to full-2: operator: 1 pictures, 0 moved');
+    expect(out).toContain('steady record: none for a part of a walk');
+    expect(out).toContain('not asked (--write)');
+    expect(record(l)).toBe(before);
+    expect(git(l.tree, 'status', '--porcelain')).toBe('');
+  });
+
+  it('a red test exits 1, with or without --fake-look, still no verdict line', () => {
+    const l = looked();
+
+    const full = run(l, ['operator', '--only', 'screen 2'], { SHIM_RED_PROJECT: 'operator-full' });
+    const fake = run(l, ['operator', '--fake-look', '--only', 'screen 2'], {
+      SHIM_RED_PROJECT: 'operator-fake',
+    });
+
+    expect(full.code).toBe(1);
+    expect(full.out).toMatch(/== only: red: .*a part of operator, not the verdict/);
+    expect(fake.code).toBe(1);
+    expect(fake.out).toMatch(/== only: red: .*a part of operator, on the fake alone/);
+    for (const { out } of [full, fake]) expect(out).not.toContain('== verdict:');
+  });
+
+  it('is refused for no pattern, two walks, --write, --bytes, --steady, and a pattern that matches no test', () => {
+    const l = layout();
+
+    refusedWith(l, ['operator', '--only'], /== refused: --only needs a pattern/);
+    refusedWith(
+      l,
+      ['operator', 'driver-deliveries', '--only', 'x'],
+      /== refused: --only is a part of one walk: name exactly one walk, not 2/,
+    );
+    refusedWith(
+      l,
+      ['operator', '--only', 'x', '--write'],
+      /== refused: --only is a part of a walk/,
+    );
+    refusedWith(
+      l,
+      ['operator', '--only', 'x', '--bytes', l.root],
+      /== refused: --only is a part of a walk/,
+    );
+    refusedWith(
+      l,
+      ['operator', '--only', 'x', '--steady'],
+      /== refused: --only is a part of a walk/,
+    );
+    refusedWith(
+      l,
+      ['operator', '--only', 'nothing'],
+      /== refused: Playwright lists no test matching --only nothing for project operator-fake/,
+      {
+        SHIM_MATCHES: '0',
+      },
     );
   });
 });
