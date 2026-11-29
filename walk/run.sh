@@ -140,7 +140,7 @@
 # nothing for it: no base enters or moves without the two stacks agreeing.
 #
 # TIME: about 13 minutes of passes for all twelve walks on four lanes (51 lane-minutes of passes in all, 18 of them second passes
-# that a run skips where nothing moved; piece 2's fake and its stack passes, six tests' stacks a pass, run at once), after about a minute to build. A line "== n/6" prints with the time elapsed and the
+# that a run skips where nothing moved; piece 2's fake and its stack passes, twelve tests' stacks a pass, run at once), after about a minute to build. A line "== n/6" prints with the time elapsed and the
 # load; "-- stack k/K" within a pass.
 # Run the small loops in YOUR terminal, on the Mac: they open a browser (headless Chromium). Nothing else may test on
 # this Mac while they run: they refuse on a busy Mac, and a loaded Mac moves pixels.
@@ -172,9 +172,9 @@ bases_here() { [ "$this_os" = "$BASES_OS" ]; }
 # stack pass | the seconds of its fake pass (- for none): the 11-29 01:21 run's, kept here so everyone
 # reads the same table. They only order the jobs (longest first); a free lane takes the next, so the
 # order needs to be about right, not exact. A stack a test shares the pass's seconds over its tests.
-# Piece-2 runs a stack a test for speed, not for a fixed client code: its six tests are independent (a fresh browser context each,
-# a client of its own from the seed door on every opening, a set of picture names no other test writes), so six stacks of about
-# 1.5 minutes spread over the lanes where one stack of six tests held a lane for about 8 (walk-speed-5; each
+# Piece-2 runs a stack a test for speed, not for a fixed client code: its twelve tests are independent (a fresh browser context each,
+# a client of its own from the seed door on every opening, a set of picture names no other test writes), so twelve stacks of about
+# 0.75 minutes (half of a 60-screen walk, 120 seconds at most) spread over the lanes where one stack of the walk's six tests (then) held a lane for about 8 (walk-speed-5; each
 # run proves it again: a test that met another's state would move a picture against its base or the fake).
 WALKS='
 piece-1|piece-1.spec.ts|-|chromium|pass|walk/specs/piece-1.spec.ts-snapshots|-chromium|91|-
