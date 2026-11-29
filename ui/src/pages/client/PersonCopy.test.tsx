@@ -4,7 +4,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
-import type { Spied } from '../../../tests/open';
+import { startEditing, type Spied } from '../../../tests/open';
 import { Providers } from '../../frame/Providers';
 import { DICTIONARIES } from '../../i18n';
 import { makeQueryClient } from '../../queries';
@@ -84,7 +84,7 @@ describe('a person’s page over the staff copy', () => {
   it('Opens from the copy with no read of the person or the setup, the photo and the passkeys read beside it', async () => {
     const { api } = await opened(lan.id);
 
-    await screen.findByDisplayValue(lan.name);
+    await screen.findByRole('heading', { level: 2, name: lan.name });
 
     expect(api.staffCopy).not.toHaveBeenCalled();
     expect(api.getEmployee).not.toHaveBeenCalled();
@@ -96,7 +96,7 @@ describe('a person’s page over the staff copy', () => {
   it('A person the copy lacks is checked for once, and shown when the check finds them', async () => {
     const { api } = await opened(lan.id, { lacking: [lan.id] });
 
-    await screen.findByDisplayValue(lan.name);
+    await screen.findByRole('heading', { level: 2, name: lan.name });
 
     expect(api.staffCopy).toHaveBeenCalledOnce();
   });
@@ -111,6 +111,7 @@ describe('a person’s page over the staff copy', () => {
 
   it('A save puts the answered doc into the copy, with its version kept, and reads nothing more', async () => {
     const { api, client } = await opened(lan.id);
+    await startEditing();
     const name = await screen.findByDisplayValue(lan.name);
     await userEvent.clear(name);
     await userEvent.type(name, 'Tên mới');
@@ -124,40 +125,81 @@ describe('a person’s page over the staff copy', () => {
       version: 'e2',
     });
     expect(api.staffCopy).not.toHaveBeenCalled();
-    await waitFor(() => expect(screen.getByDisplayValue('Tên mới')).toBeTruthy());
+    // the form is read again, from the doc the save answered with
+    await waitFor(() =>
+      expect(screen.getByRole('heading', { level: 2, name: 'Tên mới' })).toBeTruthy(),
+    );
+    expect(screen.queryByRole('textbox')).toBeNull();
   });
 
-  it('A newer person that lands under an open form meets a conflict on save, not an overwrite', async () => {
+  it('A newer person that lands under an open form meets a conflict on save, not an overwrite, and says under the box what they changed it to', async () => {
     const { api, client } = await opened(lan.id);
+    await startEditing();
     const name = await screen.findByDisplayValue(lan.name);
     // someone else saves them, and the check the tab's return makes brings theirs under the form
     await api.saveEmployee(lan.id, { version: 'e1', name: 'Someone else', extra: lan.extra });
     await client.refetchQueries({ queryKey: COPIES.staff.key });
+    expect(
+      await screen.findByText(words.person.latest.replace('{{value}}', 'Someone else')),
+    ).toBeTruthy();
     await userEvent.clear(name);
     await userEvent.type(name, 'Tên mới');
 
     await userEvent.click(screen.getByRole('button', { name: words.person.save }));
 
     expect((await screen.findByRole('alert')).textContent).toContain(words.person.conflict);
+    // the save went out over the version the form was drawn from, not the copy's newest
+    expect(api.saveEmployee).toHaveBeenLastCalledWith(
+      lan.id,
+      expect.objectContaining({ version: 'e1', name: 'Tên mới' }),
+    );
+    expect(screen.getByDisplayValue('Tên mới')).toBeTruthy();
   });
 
-  it('Reload after a conflict waits for the check and shows the newer person, and the save after it goes through', async () => {
+  it('A save that lost checks the copy and shows the newer phone under its box; Reload takes the newer values and the save after it goes through over their version', async () => {
     const { api } = await opened(lan.id, { cue: 'saveEmployee:409' });
+    await startEditing();
     const name = await screen.findByDisplayValue(lan.name);
     await userEvent.type(name, ' x');
+    expect(screen.queryByText(/^Latest: /)).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: words.person.save }));
     await screen.findByRole('alert');
-    await api.saveEmployee(lan.id, { version: 'e1', name: 'Someone else', extra: lan.extra });
+
+    expect(
+      await screen.findByText(`${words.person.latest.replace('{{value}}', '0903 111 999')}`),
+    ).toBeTruthy();
+    expect(api.staffCopy).toHaveBeenCalled();
+    // what was typed is kept until Reload
+    expect(screen.getByDisplayValue(`${lan.name} x`)).toBeTruthy();
 
     await userEvent.click(screen.getByRole('button', { name: words.person.conflictReload }));
 
-    const newer = await screen.findByDisplayValue('Someone else');
-    await userEvent.type(newer, '!');
+    const phone = await screen.findByDisplayValue('0903 111 999');
+    expect(screen.getByDisplayValue(lan.name)).toBeTruthy();
+    expect(screen.queryByText(/^Latest: /)).toBeNull();
+    await userEvent.type(phone, '0');
     await userEvent.click(screen.getByRole('button', { name: words.person.save }));
     await screen.findByText(words.person.saved);
     expect(api.saveEmployee).toHaveBeenLastCalledWith(
       lan.id,
-      expect.objectContaining({ version: 'e2', name: 'Someone else!' }),
+      expect.objectContaining({ version: 'e2' }),
     );
+  });
+
+  it('Undo drops what was typed and reads the person again, and Cancel editing does the same', async () => {
+    await opened(lan.id);
+    await startEditing();
+    const name = await screen.findByDisplayValue(lan.name);
+    await userEvent.type(name, ' x');
+    expect(screen.getByTestId('save-bar')).toBeTruthy();
+
+    await userEvent.click(screen.getByRole('button', { name: words.settings.undo }));
+
+    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(screen.queryByTestId('save-bar')).toBeNull();
+    await startEditing();
+    expect(screen.getByDisplayValue(lan.name)).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: words.person.stopEdit }));
+    expect(screen.queryByRole('textbox')).toBeNull();
   });
 });

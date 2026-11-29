@@ -14,7 +14,7 @@ side cannot reach the writer or the mint.
 open handler *with the key and a token*, so a 404 cannot be a gate passing by
 accident. `TestEveryRegisteredRouteIsListed` fails when a pattern is
 registered that the test's route lists do not name, so a new route cannot
-escape the boundary tests. Since 2026-11-28 the keyed mux also serves one read, the feed by subject
+escape the boundary tests. Since 2026-11-28 the keyed mux also serves two reads, the feeds by subject and by actor
 for a tenant its path names, because the key's holder already mints a token for any tenant.
 
 **Rejected: one mux, with the open routes exempted from the gate by path.**

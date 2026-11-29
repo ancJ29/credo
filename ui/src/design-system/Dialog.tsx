@@ -1,42 +1,123 @@
-import { Modal, Stack, Text } from '@mantine/core';
+import { Stack, Text, TextInput } from '@mantine/core';
+import { IconPower } from '@tabler/icons-react';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActionButton } from '../components/atoms/ActionButton';
-import { ActionRow } from '../components/molecules/ActionRow';
+import { Countdown } from '../components/atoms/Countdown';
+import { CopyText } from '../components/molecules/CopyText';
+import { Dialog } from '../components/organisms/Dialog';
+import { QrCode } from '../parts/QrCode';
+import { contractOf } from './Contract';
+import { SAMPLES, useLanguage } from './samples';
+import { ICON_SIZES } from './tokens';
 
-/** The dialog a press opens, in the ended session's words. */
-export const DialogStates: { name: string; node: ReactNode }[] = [
-  { name: 'The ended session', node: <EndedSession /> },
-];
+const SAMPLE_LINK = 'https://an-phat.example/login?qr=a.b';
+const MINUTE = 60_000;
 
-/** A button that opens the ended session's dialog: its title, its text and the two ways on, each of which closes it. */
-function EndedSession() {
+/** One state of the dialog, drawn by the part itself and opened by a press: its title, its subject, what it holds and its foot, as a screen of the staff says them. */
+function DialogSample({ name }: { name: string }) {
   const { t } = useTranslation();
+  const words = SAMPLES[useLanguage()];
   const [opened, setOpened] = useState(false);
+  const [endsAt] = useState(() => Date.now() + 9 * MINUTE);
+  const close = () => setOpened(false);
+  const cancel = { label: t('parts.cancel'), onClick: close };
+  const subject = `${words.person} · EMP-0001`;
+  const shared = { opened, onClose: close, subject };
+  let draw: ReactNode;
+  if (name === 'A made value shown once')
+    draw = (
+      <Dialog
+        {...shared}
+        title={t('person.passwordSet')}
+        acts={{ main: { label: t('parts.done'), onClick: close } }}
+      >
+        <Stack>
+          <CopyText
+            value="Lan-7429-Kho!"
+            label={t('operator.copy')}
+            about={t('person.password')}
+            field={t('person.passwordShown')}
+          />
+          <Text>{t('person.passwordOnce')}</Text>
+        </Stack>
+      </Dialog>
+    );
+  else if (name === 'A countdown')
+    draw = (
+      <Dialog
+        {...shared}
+        title={t('person.qrTitle')}
+        acts={{
+          main: { label: t('parts.done'), onClick: close },
+          others: [{ label: t('person.qrNewConfirm'), onClick: close }],
+        }}
+      >
+        <Stack align="center">
+          <QrCode value={SAMPLE_LINK} label={t('person.qrImage')} />
+          <Countdown
+            endsAt={endsAt}
+            total={15 * MINUTE}
+            warnUnder={2 * MINUTE}
+            ended={t('person.qrEnded')}
+          />
+          <CopyText
+            value={SAMPLE_LINK}
+            label={t('operator.copyLink')}
+            about={t('person.qrTitle')}
+            field={t('person.qrLink')}
+          />
+        </Stack>
+      </Dialog>
+    );
+  else if (name === 'A confirm')
+    draw = (
+      <Dialog
+        opened={opened}
+        onClose={close}
+        title={t('person.switchOffTitle', { name: words.person })}
+        acts={{
+          main: { label: t('person.switchOffConfirm'), onClick: close },
+          others: [cancel],
+          danger: true,
+        }}
+        confirm={{
+          tone: 'danger',
+          icon: <IconPower size={ICON_SIZES.mark} />,
+          lines: [
+            t('person.switchOffSignOut', { name: words.shortName }),
+            t('person.switchOffKept'),
+            t('person.switchOffBack', { name: words.shortName }),
+          ],
+        }}
+      />
+    );
+  else
+    draw = (
+      <Dialog
+        {...shared}
+        title={t('person.codeTitle')}
+        problem={name === 'A refusal' ? t('person.codeFailed') : undefined}
+        acts={{ main: { label: t('person.codeSet'), onClick: close }, others: [cancel] }}
+      >
+        <TextInput label={t('person.codeNew')} defaultValue="EMP-0012" />
+      </Dialog>
+    );
   return (
     <>
       <ActionButton meaning="other" onClick={() => setOpened(true)}>
-        {t('passkey.endedTitle')}
+        {name}
       </ActionButton>
-      <Modal
-        opened={opened}
-        onClose={() => setOpened(false)}
-        withinPortal={false}
-        centered
-        title={t('passkey.endedTitle')}
-      >
-        <Stack>
-          <Text>{t('passkey.endedText')}</Text>
-          <ActionRow>
-            <ActionButton meaning="other" onClick={() => setOpened(false)}>
-              {t('user.signOut')}
-            </ActionButton>
-            <ActionButton meaning="main" onClick={() => setOpened(false)}>
-              {t('passkey.endedButton')}
-            </ActionButton>
-          </ActionRow>
-        </Stack>
-      </Modal>
+      {draw}
     </>
   );
 }
+
+/** The dialog at each state its contract names, each closed until a press opens it; the phone's, in a frame as wide as a phone. */
+export const DialogStates: { name: string; node: ReactNode; phone?: true }[] = contractOf(
+  'Dialog',
+)!.states.map(({ name }) => ({
+  name,
+  node: <DialogSample name={name} />,
+  ...(name === 'On a phone' ? { phone: true as const } : {}),
+}));

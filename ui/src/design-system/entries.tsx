@@ -1,3 +1,4 @@
+import { avatarLetters } from '@credo/shared';
 import {
   Badge,
   Box,
@@ -29,6 +30,8 @@ import { DoorHeading } from '../components/atoms/DoorHeading';
 import { FieldLabel } from '../components/atoms/FieldLabel';
 import { HeaderLogo } from '../components/atoms/HeaderLogo';
 import { LogoTile } from '../components/atoms/LogoTile';
+import { PersonAvatar } from '../components/atoms/PersonAvatar';
+import { Tag } from '../components/atoms/Tag';
 import { StatusBadge, type Status } from '../components/atoms/StatusBadge';
 import { BrandBand } from '../components/molecules/BrandBand';
 import { DetailField } from '../components/molecules/DetailField';
@@ -56,6 +59,7 @@ import { SAMPLES, useLanguage } from './samples';
 import { OnTheBrand, OnTheLinks } from './OnTheBrand';
 import {
   ConfirmPageStates,
+  RecordPageStates,
   SettingsPageStates,
   BrandPreviewStates,
   IconPreviewStates,
@@ -79,6 +83,17 @@ import {
   PageStateStates,
   PanelStates,
   TableScrollStates,
+  TickGroupStates,
+  OpenableRowStates,
+  RowListStates,
+  PersonAvatarStates,
+  PersonNameStates,
+  SideSwitchStates,
+  CheckListStates,
+  CountdownStates,
+  ActionMenuStates,
+  PageTabsStates,
+  SaveBarStates,
 } from './Contract';
 import {
   DetailColumnsStates,
@@ -315,6 +330,18 @@ function DetailFieldSample() {
   );
 }
 
+/** The detail field with a mark beside its value. */
+function DetailFieldMarkSample() {
+  const { t } = useTranslation();
+  return (
+    <DetailField
+      label={t('fields.licenceExpires')}
+      value="14/02/2027"
+      mark={{ text: t('person.licenceLeft', { count: 78 }), meaning: 'warning' }}
+    />
+  );
+}
+
 /** The section title, worded by the dictionary's basics line. */
 function SectionTitleSample() {
   const { t } = useTranslation();
@@ -342,6 +369,21 @@ function PageHeaderSample({ state }: { state: string }) {
         <PageHeader title={t('nav.staff')} actions={<Button>{t('staff.add')}</Button>} />
       ) : state === 'Title only' ? (
         <PageHeader title={t('nav.staff')} />
+      ) : state === 'A person' ? (
+        <PageHeader
+          title={words.person}
+          lead={
+            <PersonAvatar
+              name={words.person}
+              letters={avatarLetters(words.person, words.shortNameTwo)}
+              place="page"
+            />
+          }
+          tags={<Tag>{words.shortName}</Tag>}
+          status="active"
+          subtitle="EMP-0001 · 0903 111 001"
+          actions={<Button>{t('person.edit')}</Button>}
+        />
       ) : (
         <PageHeader title={words.person} status="inactive" subtitle="NV-001" />
       )}
@@ -552,7 +594,7 @@ export const ENTRIES: Entry[] = [
     name: 'Photos and codes',
     kind: 'Mantine’s own',
     description:
-      'Mantine’s own picture as the theme dresses it, with the sign-in QR code beside it: a person’s photo and its choose button, a delivery’s proof, a company’s logo, the code a phone reads to sign in, its link with the copy button and the question a new code asks first.',
+      'Mantine’s own picture as the theme dresses it, with the sign-in QR code beside it: a person’s photo and its choose button, a delivery’s proof, a company’s logo, the code a phone reads to sign in. Its link, its countdown and the question a new code asks are the dialog’s, under Organisms.',
     props: 'Image · FileButton · Avatar · QrCode (value, label)',
     useWhen: [
       'A person’s or a company’s picture is shown, or chosen from a file on the device.',
@@ -585,21 +627,6 @@ export const ENTRIES: Entry[] = [
     states: LinkStates,
   },
   {
-    group: 'Foundations',
-    name: 'Dialog',
-    kind: 'Mantine’s own',
-    description:
-      'Mantine’s own dialog as the theme dresses it: a press opens it over the page, as the ended session’s dialog says its title, its text and the two ways on.',
-    props: 'Modal · opened · onClose · title · centered',
-    useWhen: ['The page waits on one answer and nothing beneath works until it comes.'],
-    dontUseWhen: [
-      'A message that needs no answer: that is FormMessage’s.',
-      'A list of choices behind a header button: that is under Menus.',
-    ],
-    instead: 'FormMessage',
-    states: DialogStates,
-  },
-  {
     group: 'Pages',
     name: 'The page base',
     description:
@@ -626,7 +653,7 @@ export const ENTRIES: Entry[] = [
     description:
       'The shell of a page: a way back above, its heading with the record’s status chip and what acts on it beside, then its body, drawn only when its data is ready.',
     props:
-      "title: string · actions?: ReactNode · status: 'loading' | 'failed' | 'ready' · onRetry?: () => void · back?: { href: string; children: string } · recordStatus?: Status · subtitle?: string · children: ReactNode",
+      "title: string · actions?: ReactNode · status: 'loading' | 'failed' | 'ready' · onRetry?: () => void · back?: { href: string; children: string } · recordStatus?: Status · subtitle?: string · lead?: ReactNode · tags?: ReactNode · children: ReactNode",
     useWhen: ['A signed-in page loads its data and shows it under its title.'],
     dontUseWhen: [
       'A page before sign-in: that is DoorCard’s.',
@@ -833,7 +860,7 @@ export const ENTRIES: Entry[] = [
       'You need a page that hands back a made value once and never again.',
     ],
     dontUseWhen: [
-      'A question that fits in a line over the page it came from: that is a dialog, which this app does not use for acts.',
+      'An act on one record that asks over its page: that is a dialog’s. This page is for what changes a company for good.',
       'A form that only saves what was typed: that is the form page’s.',
     ],
     instead: 'The form page',
@@ -844,6 +871,32 @@ export const ENTRIES: Entry[] = [
       'A made value read-only beside its copy button.',
     ],
     states: ConfirmPageStates,
+  },
+  {
+    group: 'Pages',
+    kind: KIND_OF_PAGE,
+    name: 'The record page',
+    description:
+      'One record read first, as a staff member’s page: a header with the picture, the name, its tag and chip and one line of who it is, the record’s acts beside it, one main, and tabs for what is not the profile. The main act turns the profile’s values into boxes in place, and a bar at the foot counts the changes; a save that lost shows what the others saved, under each field. Drawn from parts only.',
+    props:
+      'PageHeader · PageTabs · SectionCard · DetailField · TextInput · SaveBar · FormMessage · ActionButton · ActionMenu',
+    useWhen: [
+      'You are about to build the page of one record that people read far more than they change.',
+      'You need a record whose edit stays on its page, with its changes counted.',
+    ],
+    dontUseWhen: [
+      'A form that makes a new record and then shows what was made: that is the form page’s.',
+      'A page that edits one company-wide group of settings: that is the settings page’s.',
+    ],
+    instead: 'The form page',
+    mustHave: [
+      'The record read first, its values as text and not as boxes.',
+      'The record’s acts beside its title, one main.',
+      'Tabs for what is not the profile; a tab reads when it opens.',
+      'Editing in place with the save bar, which counts the changes.',
+      'A conflict shows the newer values under their fields.',
+    ],
+    states: RecordPageStates,
   },
   {
     group: 'Pages',
@@ -1104,12 +1157,92 @@ export const ENTRIES: Entry[] = [
   },
   {
     group: 'Atoms',
+    name: 'PersonAvatar',
+    kind: 'Marks',
+    description:
+      'A person’s picture: their photo, or their letters on a tone made from their name. It is drawn small in a list’s row and large on the person’s page; its letters are a mark beside the name, so a reader of the screen skips them, and its photo is named by the person.',
+    props: "name: string · letters: string · photo?: string | null · place: 'row' | 'page'",
+    useWhen: [
+      'A person is shown with a picture beside their name, in a list’s row or on their page, where the company keeps avatars.',
+    ],
+    dontUseWhen: [
+      'A company’s logo or a client’s mark: that is LogoTile’s.',
+      'A photo that is the content of a page, as a delivery’s proof: that is an image.',
+    ],
+    instead: 'LogoTile',
+    states: PersonAvatarStates,
+  },
+  {
+    group: 'Atoms',
+    name: 'SideSwitch',
+    kind: 'Forms',
+    description:
+      "A switch between the sides of one card: one of a few sides shown at a time, the chosen one marked, each side's words on its own segment across the card's width. It holds nothing: the screen says which side is chosen.",
+    props: 'label: string · value: string · sides: Side[] · onChange: (value: string) => void',
+    useWhen: [
+      'One card shows the same kind of thing from two sides, as what was done to a person and what the person did.',
+    ],
+    dontUseWhen: [
+      'Pages of a screen that each have their own address: those are tabs, with a link each.',
+      'A choice of one among settings to save: that is a radio group in a form.',
+    ],
+    states: SideSwitchStates,
+  },
+  {
+    group: 'Atoms',
+    name: 'CheckList',
+    kind: 'Forms',
+    description:
+      "A framed list of rules, each ticked in the success tone when it is met and marked dimmed when it is not, as a password is typed; a reader of the screen hears each one's state.",
+    props: 'lines: CheckLine[]',
+    useWhen: ['A field has rules that tick as they are met while it is typed: a new password.'],
+    dontUseWhen: [
+      'A list of items the person ticks themselves: that is TickGroup’s.',
+      'One problem with a field: that is the field’s own error under it.',
+    ],
+    instead: 'TickGroup',
+    states: CheckListStates,
+  },
+  {
+    group: 'Atoms',
+    name: 'Countdown',
+    kind: 'Forms',
+    description:
+      'The time left until an end, in words over a bar: whole minutes at first, then by the second under the threshold it is given, in the warning tone; at zero the ended words it is given.',
+    props: 'endsAt: number · total: number · warnUnder: number · ended: string',
+    useWhen: ['A code or a link is good for a time, and the person should see how long is left.'],
+    dontUseWhen: [
+      'A time that passed, as when a list was last checked: that is a line of words.',
+      'The progress of a task: that is a loader.',
+    ],
+    instead: 'PageState',
+    states: CountdownStates,
+  },
+  {
+    group: 'Atoms',
+    name: 'ActionMenu',
+    kind: 'Buttons',
+    description:
+      'The button of three dots and the menu of acts it opens, each with its words and icon: the dangers come last, after a line, in the danger tone, so what opens a confirm is never read as a plain act.',
+    props: 'label: string · acts: MenuAct[]',
+    useWhen: [
+      'A record’s page or row has acts beside its main ones, and one of them may switch it off.',
+    ],
+    dontUseWhen: [
+      'The frame’s own menus, the language’s and the person’s: those are under Menus.',
+      'One act that is the page’s: that is an ActionButton in the header.',
+    ],
+    instead: 'ActionButton',
+    states: ActionMenuStates,
+  },
+  {
+    group: 'Atoms',
     name: 'ActionButton',
     kind: 'Buttons',
     description:
-      'The button a page offers an act with: its meaning (the main action, another, a quiet one or a danger) decides its look, at one size and the width of its words; an address makes it a link, busy shows the loader and takes no second press.',
+      'The button a page offers an act with: its meaning (the main action, another, a quiet one or a danger) decides its look, at one size and the width of its words, or the width of its block when it is wide; an address makes it a link, busy shows the loader and takes no second press.',
     props:
-      "meaning: 'main' | 'other' | 'quiet' | 'danger' · children: string · onClick?: () => void · to?: string · submit?: boolean · busy?: boolean · disabled?: boolean · icon?: ReactNode · label?: string",
+      "meaning: 'main' | 'other' | 'quiet' | 'danger' · children: string · onClick?: () => void · to?: string · submit?: boolean · busy?: boolean · disabled?: boolean · icon?: ReactNode · label?: string · wide?: boolean",
     useWhen: [
       'A page offers an act: one main action a page, the others as other or quiet.',
       'A delete’s last step, on the page that confirms it, is a danger.',
@@ -1136,6 +1269,59 @@ export const ENTRIES: Entry[] = [
     ],
     instead: 'PageHeader',
     states: ActionRowStates,
+  },
+  {
+    group: 'Molecules',
+    name: 'TickGroup',
+    kind: 'Forms',
+    description:
+      'A tick for a whole group over its items: ticked when every item is, a dash when some are, empty when none; pressed, it ticks all, or clears all when all were ticked. The items sit indented in a tinted box under it, each its own tick with its line, and under them a note when there is one.',
+    props:
+      'label: string · line?: string · note?: string · items: TickItem[] · onChange: (key: string, ticked: boolean) => void',
+    useWhen: [
+      'Several items belong under one name and each is ticked on or off: the personal items of a person’s record.',
+    ],
+    dontUseWhen: [
+      'One tick alone, or items with no name over them: that is a plain checkbox.',
+      'Items that exclude each other: that is a choice of one.',
+    ],
+    states: TickGroupStates,
+  },
+  {
+    group: 'Molecules',
+    name: 'OpenableRow',
+    kind: 'Lists',
+    description:
+      'A row of a list that opens in place: its name, then a note (a count), a mark and a tick where it has them, and a pencil that opens what the screen puts under it. The row says only whether it is open; the screen holds that.',
+    props:
+      'name: string · note?: string · mark?: string · tick?: Tick · open: boolean · onToggle: () => void · openLabel: string · children?: ReactNode',
+    useWhen: [
+      'A list of units a person edits where they stand, a department or a company’s own field: the pencil opens its inputs under it.',
+    ],
+    dontUseWhen: [
+      'A row that opens a page of its own: that is MenuRow’s.',
+      'A table of records: that is DataTable’s.',
+    ],
+    instead: 'MenuRow',
+    states: OpenableRowStates,
+  },
+  {
+    group: 'Molecules',
+    name: 'PersonName',
+    kind: 'Lists',
+    description:
+      'A person’s name in a list: the name as a link to their page, the short name in a tag beside it, and the avatar before it where the company keeps one.',
+    props:
+      'name: string · to: string · linkState?: unknown · shortName?: string · avatar?: AvatarLook',
+    useWhen: [
+      'A list of people, in a table’s cell or a phone’s card, names each person and opens their page.',
+    ],
+    dontUseWhen: [
+      'A name that is plain text, as a heading: that is a title.',
+      'A row of a list that is no person: that is MenuRow’s.',
+    ],
+    instead: 'MenuRow',
+    states: PersonNameStates,
   },
   {
     group: 'Molecules',
@@ -1220,8 +1406,9 @@ export const ENTRIES: Entry[] = [
     group: 'Molecules',
     name: 'DetailField',
     kind: 'Fields',
-    description: 'A label over its value; with no value, a dash. It takes its words as props.',
-    props: 'label: string · value?: string',
+    description:
+      'A label over its value; with no value, a dash. A mark may stand beside the value, a tag in a meaning, as a licence’s days left. It takes its words as props.',
+    props: 'label: string · value?: string · mark?: Mark',
     useWhen: ["A record's label and its value are read, not edited."],
     dontUseWhen: [
       'The value is edited: use a field.',
@@ -1234,6 +1421,7 @@ export const ENTRIES: Entry[] = [
         name: 'With a value, and with none',
         node: <DetailFieldSample />,
       },
+      { name: 'With a mark', node: <DetailFieldMarkSample /> },
     ],
   },
   {
@@ -1374,6 +1562,23 @@ export const ENTRIES: Entry[] = [
   },
   {
     group: 'Organisms',
+    name: 'RowList',
+    kind: 'Lists',
+    description:
+      'A framed list of openable rows with a line between them, and under it the act that adds one; with no rows, the words that say so in their place.',
+    props: 'rows: ReactNode[] · addLabel: string · onAdd: () => void · empty: string',
+    useWhen: [
+      'A page lists units the person adds to and edits in place, with OpenableRows as its rows.',
+    ],
+    dontUseWhen: [
+      'A list of records with columns: that is DataTable’s.',
+      'A list whose rows open pages: that is a menu page’s rows.',
+    ],
+    instead: 'DataTable',
+    states: RowListStates,
+  },
+  {
+    group: 'Organisms',
     name: 'Panel',
     kind: 'Cards',
     description:
@@ -1389,11 +1594,65 @@ export const ENTRIES: Entry[] = [
   },
   {
     group: 'Organisms',
+    name: 'Dialog',
+    kind: 'Overlays',
+    description:
+      'The dialog an act on one record opens over its page: a title and the subject under it, what it holds, an optional problem and a foot of acts, the main last and a danger set at the start; a confirm adds a tile and the lines of what will happen. It is centred from 768 and fills the screen on a phone, its buttons at full width with the main on top.',
+    props:
+      'opened: boolean · onClose: () => void · title: string · subject?: string · acts: DialogActs · problem?: string · confirm?: DialogConfirm · children?: ReactNode',
+    useWhen: [
+      'An act on one record asks for words or a check over the page it came from: a password, a code, switching a person off.',
+      'A made value is handed back once, with its copy button.',
+    ],
+    dontUseWhen: [
+      'A message that needs no answer: that is FormMessage’s.',
+      'What changes a company for good: that is the confirm page’s, a page of its own.',
+      'A list of choices behind a header button: that is ActionMenu’s.',
+    ],
+    instead: 'FormMessage',
+    states: DialogStates,
+  },
+  {
+    group: 'Organisms',
+    name: 'PageTabs',
+    kind: 'Navigation',
+    description:
+      'The tabs of one page: a line of tab names over the open tab’s panel. Only the open panel is drawn, so what a panel reads, it reads when its tab opens; on a phone the names scroll sideways. It holds nothing: the screen says which tab is open.',
+    props: 'tabs: readonly PageTab[] · value: string · onChange: (value: string) => void',
+    useWhen: ['A record’s page holds more than its profile: sign-in, permissions, history.'],
+    dontUseWhen: [
+      'Two sides of one card: that is SideSwitch’s.',
+      'A way to other pages: that is the frame’s menu, under Menus.',
+    ],
+    instead: 'SideSwitch',
+    states: PageTabsStates,
+  },
+  {
+    group: 'Organisms',
+    name: 'SaveBar',
+    kind: 'Overlays',
+    description:
+      'The bar a form shows while it holds unsaved changes: how many, in whom or in which group, which fields, why it cannot be saved yet if so, Undo (quiet) and the one Save (on a phone, "Save"). It stays at the foot of the screen while the form scrolls, above a phone\'s menu bar.',
+    props:
+      'subject: string · fields: readonly string[] · problem: string | null · busy: boolean · onUndo: () => void',
+    useWhen: [
+      'A form is edited in place and its changes are saved together: a settings group, a person’s profile.',
+    ],
+    dontUseWhen: [
+      'A form that is only sent once, with no changes to count: that is its own main ActionButton.',
+      'A message after the save: that is FormMessage’s.',
+    ],
+    instead: 'ActionButton',
+    states: SaveBarStates,
+  },
+  {
+    group: 'Organisms',
     name: 'PageHeader',
     kind: 'Headers',
     description:
-      "A page's heading, with what acts on the page beside it. A record's status is a chip beside the title, and a subtitle the line under it, dimmed and close to it. No phone variant.",
-    props: 'title: string · actions?: ReactNode · status?: Status · subtitle?: string',
+      "A page's heading, with what acts on the page beside it. A record's status is a chip beside the title, and a subtitle the line under it, dimmed and close to it; a record's picture (`lead`) stands before the title and its tags (`tags`) after it, before the chip. The acts wrap under the heading where the width runs out. No phone variant.",
+    props:
+      'title: string · actions?: ReactNode · status?: Status · subtitle?: string · lead?: ReactNode · tags?: ReactNode',
     useWhen: ['A page opens with its title, and the actions that act on the whole page beside it.'],
     dontUseWhen: [
       "A section inside the page: that is SectionTitle's.",
@@ -1413,6 +1672,7 @@ export const ENTRIES: Entry[] = [
         name: 'With status and subtitle',
         node: <PageHeaderSample state="With status and subtitle" />,
       },
+      { name: 'A person', node: <PageHeaderSample state="A person" /> },
     ],
   },
   {

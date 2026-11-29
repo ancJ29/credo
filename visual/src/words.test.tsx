@@ -182,17 +182,17 @@ const moneyIn = (w: (typeof DICTIONARIES)['en'], amount: number) =>
 
 /** A line only a scene whose steps ran can hold, for each piece-2 screen, in a language's words. */
 const PROOF: Record<string, (w: (typeof DICTIONARIES)['en']) => string> = {
-  'admin-staff-setup:setup-1-departments-positions': (w) => `heading: ${w.setup.title}`,
+  'admin-staff-setup:setup-1-departments-positions': (w) =>
+    `heading: ${w.settings.group.staff.name}`,
   // the field just added has no key yet; the saved ones show theirs
   'admin-staff-setup:setup-2-fields': (w) => `textbox "${w.setup.ownKey}"`,
   'admin-staff:staff-1-list': (w) => `heading: ${w.staff.title}`,
   'admin-staff:staff-2-add': (w) => `textbox "${w.addPerson.name}" = "Mai Linh"`,
   'admin-staff:staff-3-added': (w) => `textbox "${w.addPerson.firstPassword}" = "Fake-password-1!"`,
-  'admin-staff:staff-4-person': (w) => `textbox "${w.person.phone}" = "0903 111 002"`,
+  'admin-staff:staff-4-person': () => 'region: 0903 111 002',
   'admin-staff:staff-5-permissions': (w) => `radio "${w.permissions.allow}" checked`,
   'admin-staff:staff-6-password': (w) => `textbox "${w.person.passwordShown}" = "Fake-password-1!"`,
-  'admin-staff:staff-7-archive': (w) =>
-    `button: ${w.person.archiveConfirm.replace('{{name}}', 'Đặng Hoài Nam')}`,
+  'admin-staff:staff-7-archive': (w) => `button: ${w.person.switchOffConfirm}`,
   'admin-staff:staff-8-left': () => 'link: Hoàng Gia Huy',
   'admin-staff:staff-9-code-taken': (w) => `alert: ${w.addPerson.taken}`,
   'admin-staff:staff-10-save-conflict': (w) => `alert: ${w.person.conflict}`,
@@ -202,7 +202,8 @@ const PROOF: Record<string, (w: (typeof DICTIONARIES)['en']) => string> = {
   'admin-staff:staff-13-photo': () => 'img: Lê Minh Châu',
   'admin-staff:staff-14-search': (w) =>
     `textbox "${w.staff.search}" = "phong" placeholder "${w.staff.searchPlaceholder}"`,
-  'admin-staff:staff-15-code-changed': () => 'main: NV-12',
+  'admin-staff:staff-15-code-changed': (w) =>
+    `status: ${w.person.codeChanged.replace('{{code}}', 'NV-12')}`,
   'admin-staff:staff-16-field-refused': (w) => `region: ${w.fields.invalidNumber}`,
   'admin-staff:staff-19-import': (w) =>
     `main: ${w.import.chosen.replace('{{name}}', 'import.xlsx')}`,
@@ -210,7 +211,7 @@ const PROOF: Record<string, (w: (typeof DICTIONARIES)['en']) => string> = {
   'admin-staff:staff-21-imported': (w) => `heading: ${w.import.doneTitle}`,
   'admin-staff:staff-22-no-name': (w) =>
     `alert: ${w.import.noName.replaceAll('{{name}}', w.addPerson.name)}`,
-  'admin-staff:staff-23-back-on': (w) => `button: ${w.person.archive}`,
+  'admin-staff:staff-23-back-on': (w) => `button: ${w.person.openPassword}`,
   'admin-staff:staff-24-email-sign-in': (w) =>
     `textbox "${w.auth.username}" = "hung@minh-phat.example" placeholder "${w.auth.usernamePlaceholder}"`,
   'admin-staff:staff-25-add-passkey': (w) => `heading: ${w.ownPasskey.title}`,
@@ -225,8 +226,13 @@ const PROOF: Record<string, (w: (typeof DICTIONARIES)['en']) => string> = {
   'admin-staff:staff-33-person-passkeys-removed': (w) =>
     `status: ${w.person.passkeysRemoved.replace('{{name}}', 'Nguyễn Thị Lan')}`,
   'admin-staff:staff-34-history': (w) => `heading: ${w.history.did.save}`,
+  'admin-staff:staff-35-no-personal': () => 'heading: Võ Thanh Tùng',
+  'admin-staff:staff-36-code-taken': (w) => `textbox "${w.person.codeNew}" = "EMP-0003"`,
+  'admin-staff:staff-37-editing': (w) =>
+    `form: ${w.settings.dirtyMany.replace('{{count}}', '2').replace('{{group}}', 'Nguyễn Thị Lan').replace('{{fields}}', `${w.person.phone}, ${w.person.note}`)}`,
   'office-staff:office-1-menu': (w) => `link: ${w.nav.staff}`,
   'office-staff:office-2-add': (w) => `region: ${w.person.signInNotYet}`,
+  'office-staff:office-11-history-by': (w) => `heading: ${w.history.did.create}`,
   'office-staff:office-3-forbidden': (w) => `heading: ${w.forbidden.title}`,
   'office-staff:office-4-nothing': (w) => `heading: ${w.nothing.title}`,
   'office-staff:office-5-settings': (w) => `link: ${w.nav.settings}`,

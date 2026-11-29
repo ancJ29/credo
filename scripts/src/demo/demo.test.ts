@@ -76,14 +76,18 @@ describe('the scenarios', () => {
       new Set(SCENARIOS.S1.staff.departments.map((d) => d.name)),
     );
     expect(
-      s1.filter((p) => p.department === 'Lái xe tải').every((p) => p.extra.licence === 'c'),
+      s1
+        .filter((p) => p.department === 'Lái xe tải')
+        .every((p) => p.personal?.licence?.class === 'C'),
     ).toBe(true);
     expect(
       s2
         .filter((p) => p.department === 'Kinh doanh tuyến')
         .every((p) => String(p.extra.plate).includes('-X') || String(p.extra.plate).includes('-Y')),
     ).toBe(true);
-    expect(s2.some((p) => p.department === 'Giao hàng' && p.extra.licence === 'b2')).toBe(true);
+    expect(
+      s2.some((p) => p.department === 'Giao hàng' && p.personal?.licence?.class === 'B2'),
+    ).toBe(true);
     const live = (people: Person[]) => people.filter((p) => !p.archived).length;
     expect(live(s1)).toBeGreaterThanOrEqual(40);
     expect(live(s1)).toBeLessThanOrEqual(50);
@@ -286,6 +290,7 @@ describe('the schemas', () => {
           name: person.name,
           code: person.code,
           extra: person.extra,
+          ...(person.personal ? { personal: person.personal } : {}),
           departmentId: departments.get(person.department),
           positionId: positions.get(person.position),
         };
@@ -307,6 +312,7 @@ describe('the schemas', () => {
             position: { id: add.positionId, name: person.position },
             permissions: person.permissions,
             archived: person.archived,
+            ...(person.personal ? { personal: person.personal } : {}),
             extra: person.extra,
           }).success,
         ).toBe(true);

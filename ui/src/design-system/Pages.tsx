@@ -31,15 +31,23 @@ import {
 } from '@tabler/icons-react';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { avatarLetters } from '@credo/shared';
 import { ActionButton } from '../components/atoms/ActionButton';
+import { ActionMenu } from '../components/atoms/ActionMenu';
+import { PersonAvatar } from '../components/atoms/PersonAvatar';
+import { Tag } from '../components/atoms/Tag';
 import { MenuRow } from '../components/atoms/MenuRow';
 import { StatusBadge, type Status } from '../components/atoms/StatusBadge';
 import { ActionRow } from '../components/molecules/ActionRow';
 import { CopyText } from '../components/molecules/CopyText';
 import { DataTable } from '../components/molecules/DataTable';
+import { DetailField } from '../components/molecules/DetailField';
 import { TableScroll } from '../components/molecules/TableScroll';
 import { FormMessage } from '../components/molecules/FormMessage';
+import { Dialog } from '../components/organisms/Dialog';
 import { PageHeader } from '../components/organisms/PageHeader';
+import { PageTabs } from '../components/organisms/PageTabs';
+import { SaveBar } from '../components/organisms/SaveBar';
 import { PageState } from '../components/organisms/PageState';
 import { Panel } from '../components/organisms/Panel';
 import { dayOf, shownDay } from '../day';
@@ -383,6 +391,7 @@ function NewRecord({ refused }: { refused: boolean }) {
           <SectionCard icon={<IconUser size={14} />} title={t('addPerson.basic')}>
             <FieldPair>
               <TextInput label={t('addPerson.name')} required defaultValue={words.person} />
+              <TextInput label={t('addPerson.shortName')} defaultValue={words.shortName} />
               <TextInput
                 label={t('addPerson.code')}
                 description={t('addPerson.codeHint')}
@@ -1015,31 +1024,43 @@ function PasskeyList({ state }: { state: 'list' | 'asked' | 'removed' | 'empty' 
   );
 }
 
-/** The root's passkeys panel on a person's page: how many they hold, why to remove them all, and the one press; `asked` swaps the press for the question's confirm and its way back. */
+/** The Sign-in tab's passkeys line on a person's page, the root's: how many they hold and the press that opens the confirm; `asked` opens the confirm over the page, drawn once pressed. */
 function PersonPasskeys({ asked }: { asked: boolean }) {
   const { t } = useTranslation();
   const name = SAMPLES[useLanguage()].person;
+  const [opened, setOpened] = useState(false);
+  const close = () => setOpened(false);
   return (
     <Stack p="md" gap="lg">
       <DetailCard icon={<IconFingerprint size={14} />} title={t('person.passkeysTitle')}>
         <Stack gap="sm" align="flex-start">
-          <Text fw={WEIGHTS.label}>{t('person.passkeysHeld', { count: 2 })}</Text>
+          <DetailField
+            label={t('person.passkeysTitle')}
+            value={t('person.passkeysHeld', { count: 2 })}
+          />
           <Text c="dimmed">{t('person.passkeysText', { name })}</Text>
-          {asked ? (
-            <ActionRow>
-              <ActionButton meaning="main">{t('person.passkeysConfirm', { name })}</ActionButton>
-              <ActionButton meaning="other">{t('person.passkeysCancel')}</ActionButton>
-            </ActionRow>
-          ) : (
-            <ActionButton meaning="other">{t('person.passkeysRemove')}</ActionButton>
-          )}
+          <ActionButton meaning="other" onClick={() => setOpened(true)}>
+            {asked ? t('person.passkeysAsk', { name }) : t('person.passkeysRemoveAll')}
+          </ActionButton>
         </Stack>
       </DetailCard>
+      <Dialog
+        opened={opened}
+        onClose={close}
+        title={t('person.passkeysAsk', { name })}
+        acts={{
+          main: { label: t('person.passkeysConfirm', { name }), onClick: close },
+          others: [{ label: t('person.passkeysCancel'), onClick: close }],
+          danger: true,
+        }}
+      >
+        <Text>{t('person.passkeysText', { name })}</Text>
+      </Dialog>
     </Stack>
   );
 }
 
-/** The confirm page's eleven states: a delete, a change, and made, then the add-a-passkey page's two and the passkey list's four at the phone's width, then the root's panel on a person's page and its question at a PC's. */
+/** The confirm page's eleven states: a delete, a change, and made, then the add-a-passkey page's two and the passkey list's four at the phone's width, then the root's passkeys line on a person's page and its confirm at a PC's. */
 export const ConfirmPageStates = [
   { name: 'A delete', node: <Confirm erase /> },
   { name: 'A change', node: <Confirm erase={false} /> },
@@ -1052,6 +1073,113 @@ export const ConfirmPageStates = [
   { name: 'No passkey yet', node: <PasskeyList state="empty" />, phone: true as const },
   { name: 'A person’s passkeys', node: <PersonPasskeys asked={false} /> },
   { name: 'Their removal asked', node: <PersonPasskeys asked /> },
+];
+
+/** What a person's page shows of one person, at each state: read first, editing in place with the save bar, a save that lost (the newer values under the fields), and on a phone. */
+function RecordPage({ state }: { state: 'read' | 'editing' | 'lost' | 'phone' }) {
+  const { t } = useTranslation();
+  const words = SAMPLES[useLanguage()];
+  const [editing, setEditing] = useState(state !== 'read' && state !== 'phone');
+  const [tab, setTab] = useState('profile');
+  const [phone, setPhone] = useState(
+    state === 'editing' || state === 'lost' ? '0901 234 000' : words.phone,
+  );
+  const lost = state === 'lost';
+  const changed = phone !== words.phone;
+  const field = (label: string, value: string, name: string, newer?: string) =>
+    editing ? (
+      <TextInput
+        label={label}
+        value={name === 'phone' ? phone : value}
+        readOnly={name !== 'phone'}
+        description={newer ? t('person.latest', { value: newer }) : undefined}
+        onChange={(event) => name === 'phone' && setPhone(event.currentTarget.value)}
+      />
+    ) : (
+      <DetailField label={label} value={value} />
+    );
+  const profile = (
+    <Stack gap="lg">
+      {lost && (
+        <FormMessage
+          kind="warning"
+          act={<ActionButton meaning="other">{t('person.conflictReload')}</ActionButton>}
+        >
+          {t('person.conflict')}
+        </FormMessage>
+      )}
+      <DetailCard icon={<IconUser size={14} />} title={t('person.basic')}>
+        <FieldPair>
+          {field(t('person.name'), words.person, 'name')}
+          {field(t('person.shortName'), words.shortName, 'shortName')}
+          {field(t('person.signInName'), words.codeValue, 'code')}
+          {field(t('person.department'), words.departmentValue, 'department')}
+        </FieldPair>
+      </DetailCard>
+      <DetailCard icon={<IconPhone size={14} />} title={t('person.contacts')}>
+        {field(t('person.phone'), phone, 'phone', lost ? '0903 111 999' : undefined)}
+      </DetailCard>
+      {editing && changed && (
+        <SaveBar
+          subject={words.person}
+          fields={[t('person.phone')]}
+          problem={null}
+          busy={false}
+          onUndo={() => {
+            setPhone(words.phone);
+            setEditing(false);
+          }}
+        />
+      )}
+    </Stack>
+  );
+  const tabs = (['profile', 'signIn', 'permissions', 'history'] as const).map((value) => ({
+    value,
+    label: t(`person.tab.${value}`),
+    panel: value === 'profile' ? profile : <Text c="dimmed">{t(`person.tab.${value}`)}</Text>,
+  }));
+  return (
+    <Stack p="md" gap="lg" maw={960}>
+      <PageHeader
+        title={words.person}
+        lead={
+          <PersonAvatar
+            name={words.person}
+            letters={avatarLetters(words.person, words.shortNameTwo)}
+            place="page"
+          />
+        }
+        tags={<Tag>{words.shortName}</Tag>}
+        status="active"
+        subtitle={`${words.codeValue} · ${words.departmentValue} · ${words.phone}`}
+        actions={
+          <Group gap="xs">
+            <ActionButton
+              meaning={editing ? 'quiet' : 'main'}
+              onClick={() => setEditing((was) => !was)}
+            >
+              {t(editing ? 'person.stopEdit' : 'person.edit')}
+            </ActionButton>
+            {!editing && (
+              <ActionMenu
+                label={t('person.moreActs')}
+                acts={[{ label: t('person.openCode'), onClick: () => undefined }]}
+              />
+            )}
+          </Group>
+        }
+      />
+      <PageTabs tabs={tabs} value={tab} onChange={setTab} />
+    </Stack>
+  );
+}
+
+/** The record page's four states: read first, editing in place with the bar, a save that lost, and on a phone. */
+export const RecordPageStates = [
+  { name: 'Read first', node: <RecordPage state="read" /> },
+  { name: 'Editing with the bar', node: <RecordPage state="editing" /> },
+  { name: 'A save that lost', node: <RecordPage state="lost" /> },
+  { name: 'On a phone', node: <RecordPage state="phone" />, phone: true as const },
 ];
 
 /** The settings page as the company's own draws it: four titled blocks (the name with its formatted name and description, the two logos from the photos, each with its choose and remove, the palette, the colour and the three switches, the languages) beside a preview of the header and the sign-in card, which comes first on a phone; `saved` says so by the title, `refused` says why above them and under the logo. */

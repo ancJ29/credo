@@ -2,7 +2,7 @@ import type { Language } from '@credo/shared';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { render } from '@testing-library/react';
 import type { ReactNode } from 'react';
-import { MemoryRouter } from 'react-router';
+import { MemoryRouter, type To } from 'react-router';
 import { Providers } from '../src/frame/Providers';
 import { makeQueryClient } from '../src/queries';
 
@@ -31,6 +31,6 @@ export function draw(screen: ReactNode, language: Language = 'en', path = '/sett
 }
 
 /** The whole app, which brings its own look and words, at `path`. */
-export function drawApp(app: ReactNode, path = '/') {
+export function drawApp(app: ReactNode, path: To = '/') {
   return render(<MemoryRouter initialEntries={[path]}>{app}</MemoryRouter>);
 }

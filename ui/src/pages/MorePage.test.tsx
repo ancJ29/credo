@@ -37,7 +37,6 @@ describe('MorePage', () => {
     expect(main().getByRole('heading', { level: 2 }).textContent).toBe(words.nav.more);
     const links = main().getAllByRole('link');
     expect(links.map((link) => link.textContent)).toEqual([
-      words.nav.staffSetup,
       words.nav.customers,
       words.nav.products,
       words.nav.settings,
@@ -45,7 +44,6 @@ describe('MorePage', () => {
       'Mine',
     ]);
     expect(links.map((link) => link.getAttribute('href'))).toEqual([
-      '/staff-setup',
       '/customers',
       '/products',
       '/settings',

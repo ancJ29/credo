@@ -1,0 +1,197 @@
+import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { draw } from '../../../tests/render';
+import { PHONE_QUERY, TONES } from '../../design-system/tokens';
+import { vi as vietnamese } from '../../i18n/vi';
+import { Dialog } from './Dialog';
+
+const realMatchMedia = window.matchMedia.bind(window);
+/** The screen is a phone's width, as the media query answers it. */
+const onAPhone = () => {
+  window.matchMedia = vi.fn((query: string) => ({
+    ...realMatchMedia(query),
+    matches: query === PHONE_QUERY,
+  }));
+};
+afterEach(() => {
+  window.matchMedia = realMatchMedia;
+});
+
+const base = {
+  opened: true,
+  onClose: vi.fn(),
+  title: 'Set password',
+  acts: { main: { label: 'Set', onClick: vi.fn() } },
+};
+
+describe('Dialog', () => {
+  it('draws its title with the subject under it, and what it holds, as a dialog named by both', () => {
+    draw(
+      <Dialog {...base} subject="Nguyễn Thị Lan · EMP-0001">
+        <p>Inside</p>
+      </Dialog>,
+    );
+
+    const dialog = screen.getByRole('dialog', { name: /Set password/ });
+    expect(within(dialog).getByText('Nguyễn Thị Lan · EMP-0001')).toBeDefined();
+    expect(within(dialog).getByText('Inside')).toBeDefined();
+  });
+
+  it('draws nothing while closed', () => {
+    draw(<Dialog {...base} opened={false} />);
+
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('draws no subject line when it has none', () => {
+    draw(<Dialog {...base} />);
+
+    expect(screen.getByRole('dialog').querySelector('.mantine-Modal-title')!.textContent).toBe(
+      'Set password',
+    );
+  });
+
+  it('draws the others before the main, which sits last, and each act does its own', async () => {
+    const main = vi.fn();
+    const cancel = vi.fn();
+    draw(
+      <Dialog
+        {...base}
+        acts={{
+          main: { label: 'Set', onClick: main },
+          others: [{ label: 'Cancel', onClick: cancel }],
+        }}
+      />,
+    );
+
+    const buttons = within(screen.getByRole('dialog')).getAllByRole('button');
+    expect(buttons.map((button) => button.textContent)).toEqual(['', 'Cancel', 'Set']);
+    expect(buttons[2].getAttribute('data-variant')).toBe('filled');
+    await userEvent.click(buttons[1]);
+    expect(cancel).toHaveBeenCalledOnce();
+    await userEvent.click(buttons[2]);
+    expect(main).toHaveBeenCalledOnce();
+  });
+
+  it('draws a danger main in the danger tone, and a main otherwise in the main look', () => {
+    const { unmount } = draw(<Dialog {...base} acts={{ ...base.acts, danger: true }} />);
+    expect(screen.getByRole('button', { name: 'Set' }).getAttribute('style') ?? '').toContain(
+      `--mantine-color-${TONES.danger}-`,
+    );
+    unmount();
+
+    draw(<Dialog {...base} />);
+    expect(screen.getByRole('button', { name: 'Set' }).getAttribute('style') ?? '').not.toContain(
+      TONES.danger,
+    );
+  });
+
+  it('presses the main when Enter is pressed in a field, and not while the main waits or is under way', async () => {
+    const main = vi.fn();
+    const field = <input aria-label="Code" />;
+    const { rerender } = draw(
+      <Dialog {...base} acts={{ main: { label: 'Set', onClick: main } }}>
+        {field}
+      </Dialog>,
+    );
+    await userEvent.type(screen.getByLabelText('Code'), 'x{Enter}');
+    expect(main).toHaveBeenCalledOnce();
+
+    rerender(
+      <Dialog {...base} acts={{ main: { label: 'Set', onClick: main, disabled: true } }}>
+        {field}
+      </Dialog>,
+    );
+    await userEvent.type(screen.getByLabelText('Code'), '{Enter}');
+    expect(main).toHaveBeenCalledOnce();
+
+    rerender(
+      <Dialog {...base} acts={{ main: { label: 'Set', onClick: main, busy: true } }}>
+        {field}
+      </Dialog>,
+    );
+    await userEvent.type(screen.getByLabelText('Code'), '{Enter}');
+    expect(main).toHaveBeenCalledOnce();
+  });
+
+  it('draws its problem as an error inside it, and none while there is none', () => {
+    const { rerender } = draw(<Dialog {...base} />);
+    expect(screen.queryByRole('alert')).toBeNull();
+
+    rerender(<Dialog {...base} problem="It failed" />);
+
+    expect(within(screen.getByRole('dialog')).getByRole('alert').textContent).toBe('It failed');
+  });
+
+  it('draws a confirm’s tile in its tone over the lines of what will happen', () => {
+    draw(
+      <Dialog
+        {...base}
+        confirm={{
+          tone: 'danger',
+          icon: <svg data-icon="power" />,
+          lines: ['Signed out at once', 'The record is kept'],
+        }}
+      />,
+    );
+
+    const dialog = screen.getByRole('dialog');
+    const tile = dialog.querySelector('.mantine-ThemeIcon-root')!;
+    expect(tile.querySelector('[data-icon="power"]')).not.toBeNull();
+    expect(tile.getAttribute('style') ?? '').toContain(`--mantine-color-${TONES.danger}-`);
+    expect(
+      within(dialog)
+        .getAllByRole('listitem')
+        .map((line) => line.textContent),
+    ).toEqual(['Signed out at once', 'The record is kept']);
+  });
+
+  it('closes by its close button, named in the language shown, and by the escape key', async () => {
+    const onClose = vi.fn();
+    draw(<Dialog {...base} onClose={onClose} />, 'vi');
+
+    await userEvent.click(screen.getByRole('button', { name: vietnamese.parts.close }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+    await userEvent.keyboard('{Escape}');
+    expect(onClose).toHaveBeenCalledTimes(2);
+  });
+
+  it('draws where it stands, not in a portal, so a screen’s markup holds it', () => {
+    const { container } = draw(<Dialog {...base} />);
+
+    expect(container.contains(screen.getByRole('dialog'))).toBe(true);
+  });
+
+  it('is centred and as wide as it is on a computer: buttons the width of their words, the others before the main', () => {
+    draw(
+      <Dialog {...base} acts={{ ...base.acts, others: [{ label: 'Cancel', onClick: vi.fn() }] }} />,
+    );
+
+    expect(
+      screen
+        .getByRole('dialog')
+        .closest('.mantine-Modal-content')!
+        .getAttribute('data-full-screen'),
+    ).toBeNull();
+    expect(screen.getByRole('button', { name: 'Set' }).getAttribute('style') ?? '').toContain(
+      'width: fit-content',
+    );
+  });
+
+  it('fills the screen on a phone, its buttons at full width with the main on top', () => {
+    onAPhone();
+    draw(
+      <Dialog {...base} acts={{ ...base.acts, others: [{ label: 'Cancel', onClick: vi.fn() }] }} />,
+    );
+
+    const dialog = screen.getByRole('dialog');
+    expect(dialog.closest('.mantine-Modal-content')!.getAttribute('data-full-screen')).toBe('true');
+    const buttons = within(dialog)
+      .getAllByRole('button')
+      .filter((button) => button.textContent !== '');
+    expect(buttons.map((button) => button.textContent)).toEqual(['Set', 'Cancel']);
+    for (const button of buttons)
+      expect(button.getAttribute('style') ?? '', button.textContent).toContain('width: 100%');
+  });
+});

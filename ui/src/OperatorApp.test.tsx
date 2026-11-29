@@ -81,6 +81,8 @@ function setup(
     deleteClient: vi.fn(() => Promise.resolve({ left: 0 })),
     moveClient: vi.fn(() => Promise.reject(new ApiError(null))),
     setRootPassword: vi.fn(() => Promise.resolve({ made: null })),
+    getStaffSwitches: vi.fn(() => Promise.reject(new ApiError(null))),
+    setStaffSwitches: vi.fn(() => Promise.reject(new ApiError(null))),
     ...staffCalls,
     listClients: vi.fn(() => Promise.resolve(CLIENTS)),
     operatorServices: vi.fn(() => Promise.reject(new ApiError(null))),

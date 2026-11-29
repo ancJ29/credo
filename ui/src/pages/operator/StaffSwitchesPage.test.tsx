@@ -1,0 +1,190 @@
+import { DEMO_CODE } from '@credo/shared/demo';
+import { screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it } from 'vitest';
+import { openApp } from '../../../tests/open';
+import { ApiError } from '../../api';
+import { DICTIONARIES } from '../../i18n';
+
+const words = DICTIONARIES.en;
+const PATH = `/operator/clients/${DEMO_CODE}/staff`;
+const open = (options: Parameters<typeof openApp>[1] = {}) =>
+  openApp(PATH, { operator: true, ...options });
+
+const box = async (name: string | RegExp) =>
+  await screen.findByRole<HTMLInputElement>('checkbox', { name });
+const photo = () => box(new RegExp(`^${words.setup.fieldPhoto}`));
+const personal = () => box(new RegExp(`^${words.setup.fieldPersonal}`));
+const address = () => box(words.setup.fieldAddress);
+const save = () => screen.getByRole('button', { name: words.operator.switchesSave });
+
+const NOW = (over: object, version: string | null = null) => ({
+  switches: {
+    avatar: false,
+    personalPhone: false,
+    shortName: false,
+    idCard: false,
+    licence: false,
+    birthDate: false,
+    startDate: false,
+    address: false,
+    ...over,
+  },
+  version,
+});
+
+describe('what credo switches on for a company’s people', () => {
+  it('The clients list offers Staff details on each row, to a page naming the company', async () => {
+    openApp('/operator/clients', { operator: true });
+    const link = await screen.findByRole('link', {
+      name: `${words.operator.staffSwitches}: ${DEMO_CODE}`,
+    });
+    expect(link.getAttribute('href')).toBe(PATH);
+    await userEvent.click(link);
+
+    expect(
+      await screen.findByRole('heading', {
+        level: 2,
+        name: words.operator.switchesTitle.replace('{{name}}', 'Minh Phát'),
+      }),
+    ).toBeTruthy();
+  });
+
+  it('Each tick is as the company has it: the group ticked when every personal item is, a dash when some are, empty when none', async () => {
+    // the demo company has them all on, as its setup left them
+    open();
+    expect((await photo()).checked).toBe(true);
+    expect((await personal()).checked).toBe(true);
+    expect((await personal()).indeterminate).toBe(false);
+    expect((await address()).checked).toBe(true);
+  });
+
+  it('shows a dash for some personal items and an empty group for none', async () => {
+    const some = open({
+      override: (api) => api.getStaffSwitches.mockResolvedValue(NOW({ address: true })),
+    });
+    expect((await personal()).indeterminate).toBe(true);
+    expect((await photo()).checked).toBe(false);
+    some.unmount();
+
+    open({ override: (api) => api.getStaffSwitches.mockResolvedValue(NOW({})) });
+    expect((await personal()).checked).toBe(false);
+    expect((await personal()).indeterminate).toBe(false);
+  });
+
+  it('A save sends the ticks with the version read, says saved, and the next save carries the new version', async () => {
+    const { api } = open();
+    await userEvent.click(await photo());
+    await userEvent.click(await box(words.setup.fieldPersonalPhone));
+    await userEvent.click(await address());
+    await userEvent.click(save());
+
+    expect(await screen.findByText(words.operator.switchesSaved)).toBeTruthy();
+    expect(api.setStaffSwitches).toHaveBeenCalledWith(DEMO_CODE, {
+      switches: {
+        avatar: false,
+        personalPhone: false,
+        shortName: true,
+        idCard: true,
+        licence: true,
+        birthDate: true,
+        startDate: true,
+        address: false,
+      },
+      version: null,
+    });
+    expect((await photo()).checked).toBe(false);
+
+    await userEvent.click(await photo());
+    await userEvent.click(save());
+    await waitFor(() => expect(api.setStaffSwitches).toHaveBeenCalledTimes(2));
+    expect(api.setStaffSwitches.mock.calls[1]?.[1].version).toMatch(/^[0-9a-f]{64}$/);
+    expect(await screen.findByText(words.operator.switchesSaved)).toBeTruthy();
+  });
+
+  it('draws the short name first, then the photo and the second phone, the personal items in the mock’s order with the note of who sees them, and saves each tick', async () => {
+    const { api } = open({
+      override: (held) => held.getStaffSwitches.mockResolvedValue(NOW({})),
+    });
+    await box(words.setup.fieldShortName);
+    // the short name, the photo, the second phone, the group and its five items
+    const all = screen.getAllByRole('checkbox');
+    expect(all).toHaveLength(9);
+    expect(all[0]).toBe(await box(words.setup.fieldShortName));
+    expect(screen.getByText(words.setup.fieldPersonalNote)).toBeTruthy();
+    expect(screen.getByText(words.operator.switchesShortNameLine)).toBeTruthy();
+
+    for (const word of [
+      words.setup.fieldShortName,
+      words.setup.fieldIdCard,
+      words.setup.fieldLicence,
+    ]) {
+      expect((await box(word)).checked).toBe(false);
+      await userEvent.click(await box(word));
+    }
+    await userEvent.click(save());
+
+    expect(await screen.findByText(words.operator.switchesSaved)).toBeTruthy();
+    expect(api.setStaffSwitches.mock.calls[0]?.[1].switches).toMatchObject({
+      shortName: true,
+      idCard: true,
+      licence: true,
+      avatar: false,
+    });
+  });
+
+  it('Pressing the group ticks every personal item, or clears them all when all were ticked', async () => {
+    open({ override: (api) => api.getStaffSwitches.mockResolvedValue(NOW({ address: true })) });
+    await userEvent.click(await personal());
+    expect((await address()).checked).toBe(true);
+    expect((await box(words.setup.fieldBirthDate)).checked).toBe(true);
+    await userEvent.click(await personal());
+    expect((await address()).checked).toBe(false);
+  });
+
+  it('A save over a newer one shows the ticks as they are now, and says so', async () => {
+    open({
+      override: (api) =>
+        api.setStaffSwitches.mockResolvedValue({
+          kind: 'conflict',
+          current: NOW({ avatar: true }, 'a'.repeat(64)),
+        }),
+    });
+    await userEvent.click(await address());
+    await userEvent.click(save());
+
+    expect(await screen.findByText(words.operator.switchesConflict)).toBeTruthy();
+    expect((await photo()).checked).toBe(true);
+    expect((await address()).checked).toBe(false);
+  });
+
+  it('A failed save keeps the ticks, and says it did not save', async () => {
+    open({ cue: 'setStaffSwitches:503' });
+    await userEvent.click(await photo());
+    await userEvent.click(save());
+
+    expect(await screen.findByText(words.operator.switchesFailed)).toBeTruthy();
+    expect((await photo()).checked).toBe(false);
+  });
+
+  it('A 401 on the save opens the prompt over the page, the ticks kept', async () => {
+    const { api } = open({
+      override: (spied) => spied.setStaffSwitches.mockRejectedValue(new ApiError(401)),
+    });
+    await userEvent.click(await photo());
+    await userEvent.click(save());
+
+    expect(await screen.findByRole('dialog', { name: words.passkey.endedTitle })).toBeTruthy();
+    expect(api.setStaffSwitches).toHaveBeenCalledOnce();
+    expect((await photo()).checked).toBe(false);
+  });
+
+  it('An unknown code is not found, with the way back', async () => {
+    openApp('/operator/clients/nobody/staff', { operator: true });
+
+    expect(await screen.findByText(words.operator.rootUnknown)).toBeTruthy();
+    expect(screen.getByRole('link', { name: words.operator.back }).getAttribute('href')).toBe(
+      '/operator/clients',
+    );
+  });
+});

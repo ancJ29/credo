@@ -43,8 +43,9 @@
   "Is anything missing from a person’s page?": "Trang của một người có thiếu gì không?",
   "Would the admin see what this person may do, and what is theirs alone?": "Quản trị có thấy người này được làm gì, và cái gì là của riêng họ không?",
   "Is a password from the person’s page how a business would do it?": "Cấp mật khẩu từ trang của người đó có phải là cách doanh nghiệp sẽ làm không?",
-  "Is “lock” the word for someone who left, and is the check clear?": "“Khóa” có phải là từ dành cho người đã nghỉ, và bước xác nhận có rõ không?",
-  "Is anything lost from the record of someone switched back on?": "Hồ sơ của người được mở khóa lại có bị mất gì không?",
+  "Is “Mark as left” the word for someone who left, and is the check clear?": "“Cho nghỉ” có phải là từ dành cho người đã nghỉ, và bước xác nhận có rõ không?",
+  "Is anything lost from the record of someone brought back?": "Hồ sơ của người được cho làm lại có bị mất gì không?",
+  "Does it say whose the code is, and that another must be chosen?": "Trang có nói mã này của ai, và phải chọn mã khác không?",
   "Would a person whose root gave them an email sign in by it here, in the box where others type their code?": "Người được root cấp email có đăng nhập bằng email ở đây, trong ô mà người khác gõ mã của họ, không?",
   "Would a person know from this page what a passkey is, and that their password stays?": "Người dùng có biết từ trang này khóa truy cập là gì, và mật khẩu của họ vẫn dùng được không?",
   "Does it say plainly that the passkey is added, and how to use it next time?": "Trang có nói rõ khóa truy cập đã được thêm, và lần sau dùng thế nào không?",
@@ -151,5 +152,11 @@
   "Does Settings now open on a page of cards, with each group on its own page?": "Cài đặt giờ có mở ra một trang các thẻ, mỗi nhóm một trang riêng không?",
   "Does the bar make clear what changed in this group, and that Save applies to this group alone?": "Thanh này có cho thấy rõ nhóm này đã đổi gì, và nút Lưu chỉ áp dụng cho riêng nhóm này không?",
   "Does the page say plainly that this group has no settings yet, and how to go back?": "Trang có nói rõ nhóm này chưa có cài đặt, và cách quay lại không?",
-  "Does the history read right: what was done, the fields by name, who and when?": "Lịch sử có dễ đọc không: đã làm gì, tên các mục đã đổi, ai làm và khi nào?"
+  "Does the history read right: what was done, the fields by name, who and when?": "Lịch sử có dễ đọc không: đã làm gì, tên các mục đã đổi, ai làm và khi nào?",
+  "Do the switch and the line it shows read right: what they did, to whom by name, and when?": "Nút chuyển và dòng hiện ra có dễ đọc không: họ đã làm gì, với ai (ghi tên) và khi nào?",
+  "Does it read right that departments, positions and own fields are the company’s to set here, with credo’s choice in one line?": "Có hợp lý không khi phòng ban, chức vụ và trường riêng do công ty đặt ở đây, còn lựa chọn của credo nằm trong một dòng?",
+  "Would you know what each tick turns on for the company’s people?": "Bạn có biết mỗi ô tích bật điều gì cho nhân viên của công ty không?",
+  "Does it say plainly that the change is saved and the company follows it?": "Trang có nói rõ thay đổi đã được lưu và công ty giờ theo nó không?",
+  "Is the personal information out of sight for someone who may not see it?": "Thông tin cá nhân có bị ẩn với người không có quyền xem không?",
+  "Does the bar say what changed, and is it clear how to save or undo?": "Thanh ở chân trang có nói đã đổi gì, và có rõ cách lưu hoặc hoàn tác không?"
 }

@@ -1,6 +1,7 @@
 import {
   can,
   type CustomField,
+  avatarLetters,
   type Employee,
   type EmployeeDoc,
   fieldValueShown,
@@ -8,25 +9,14 @@ import {
   type StaffSetup,
   staffConfig,
 } from '@credo/shared';
-import {
-  Anchor,
-  Avatar,
-  Box,
-  Card,
-  Group,
-  NativeSelect,
-  Stack,
-  Table,
-  Text,
-  TextInput,
-} from '@mantine/core';
+import { Box, Card, Group, NativeSelect, Stack, Table, Text, TextInput } from '@mantine/core';
 import { ActionRow } from '../../components/molecules/ActionRow';
 import { TableScroll } from '../../components/molecules/TableScroll';
 import { PageState } from '../../components/organisms/PageState';
 import { IconSearch } from '@tabler/icons-react';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useLocation, useSearchParams } from 'react-router';
+import { useLocation, useSearchParams } from 'react-router';
 import { PageShell } from '../../parts/PageShell';
 import classes from './staffList.module.css';
 import { CopyAge } from '../../parts/CopyAge';
@@ -44,6 +34,7 @@ import {
 import { TYPE } from '../../design-system/tokens';
 import { ActionButton } from '../../components/atoms/ActionButton';
 import { StatusBadge } from '../../components/atoms/StatusBadge';
+import { PersonName } from '../../components/molecules/PersonName';
 
 /** A filter's name: shown above it on a phone, and from `sm` up only the accessible name, as the old
  * app's one-line filters show the value alone. */
@@ -119,6 +110,17 @@ export function StaffListPage(page: PageProps) {
     written.current.push({ address: address.toString(), criteria: made });
     setParams(address, { replace: true });
   };
+  /** A person's name in the list: the avatar's letters while the company keeps avatars, the name as
+   * the link to the page, the short name beside it. */
+  const nameOf = (person: Employee) => (
+    <PersonName
+      name={person.name}
+      to={`/staff/${person.id}`}
+      linkState={{ list: search }}
+      shortName={person.shortName}
+      avatar={fields.avatar ? { letters: avatarLetters(person.name, person.shortName) } : undefined}
+    />
+  );
   // In the order the BFF answers, which is code order.
   const people = everyone.filter((person) =>
     matches(person, criteria, { setup, language, columns }),
@@ -250,14 +252,7 @@ export function StaffListPage(page: PageProps) {
             {people.map((person) => (
               <Card key={person.id} withBorder padding="sm" data-testid="staff-card">
                 <Group justify="space-between" wrap="nowrap" align="flex-start">
-                  <Group gap="xs" wrap="nowrap">
-                    {fields.photo && (
-                      <Avatar name={person.name} color="initials" size={28} aria-hidden />
-                    )}
-                    <Anchor component={Link} to={`/staff/${person.id}`} state={{ list: search }}>
-                      {person.name}
-                    </Anchor>
-                  </Group>
+                  {nameOf(person)}
                   {chip(person)}
                 </Group>
                 {(
@@ -296,20 +291,7 @@ export function StaffListPage(page: PageProps) {
                 <Table.Tbody>
                   {people.map((person) => (
                     <Table.Tr key={person.id}>
-                      <Table.Td>
-                        <Group gap="xs" wrap="nowrap">
-                          {fields.photo && (
-                            <Avatar name={person.name} color="initials" size={28} aria-hidden />
-                          )}
-                          <Anchor
-                            component={Link}
-                            to={`/staff/${person.id}`}
-                            state={{ list: search }}
-                          >
-                            {person.name}
-                          </Anchor>
-                        </Group>
-                      </Table.Td>
+                      <Table.Td>{nameOf(person)}</Table.Td>
                       <Table.Td>{person.code}</Table.Td>
                       <Table.Td>{unitName(person.department, setup.departments)}</Table.Td>
                       <Table.Td>{unitName(person.position, setup.positions)}</Table.Td>

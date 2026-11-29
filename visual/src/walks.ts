@@ -38,13 +38,15 @@ export type Step =
    * choices it sits in by the words of its label, `with` fills a word's `{{name}}`; `text` says the
    * words are the control's own (the signed-in person's name on the menu button), not a key;
    * `after` is what follows the words in the control's own name, the same in both languages (a
-   * device's name after "Remove"). */
+   * device's name after "Remove"); `link` says it is a link and no button, for a name the menu's
+   * button bears too (the signed-in person's own, in a list). */
   | {
       press: string;
       within?: string;
       with?: Record<string, string>;
       text?: true;
       after?: string;
+      link?: true;
     }
   /** Replaces what is typed in the field with these words by `text`. */
   | { fill: string; text: string }
@@ -339,7 +341,11 @@ const NEW_PASSWORD: Step[] = [
 const IMPORT_CHOSEN: Step[] = [{ attach: 'import.file', file: 'import' }];
 
 /** A person's name replaced, for the screens that save it. */
-const RENAMED: Step[] = [{ fill: 'person.name', text: 'Trần Hùng' }, { press: 'person.save' }];
+const RENAMED: Step[] = [
+  { press: 'person.edit' },
+  { fill: 'person.name', text: 'Trần Hùng' },
+  { press: 'person.save' },
+];
 
 /** The customers' file, then the products', chosen on their import pages. */
 const CUSTOMERS_CHOSEN: Step[] = [{ attach: 'import.file', file: 'customers' }];
@@ -649,13 +655,31 @@ export const WALKS: Walk[] = [
         id: '25-settings-coming',
         number: 25,
         path: 'main',
-        scene: { path: '/settings/staff' },
+        scene: { path: '/settings/orders' },
         sentence: {
           en: 'A group still to come: its page says it has no settings yet, with a way back',
           vi: 'Một nhóm sắp có: trang nói chưa có cài đặt, có đường quay lại',
         },
         question:
           'Does the page say plainly that this group has no settings yet, and how to go back?',
+      },
+      {
+        id: '26-settings-staff',
+        number: 26,
+        path: 'main',
+        scene: {
+          path: '/settings/staff',
+          steps: [
+            { press: 'setup.edit', with: { name: 'Kho' } },
+            { press: 'setup.remove', after: ' Kho' },
+          ],
+        },
+        sentence: {
+          en: 'Settings › Staff: credo’s choices in one line, each department with its people, and a department that still has people refused its removal',
+          vi: 'Cài đặt › Nhân viên: lựa chọn của credo trong một dòng, mỗi phòng ban kèm số người, phòng ban còn người thì không được xoá',
+        },
+        question:
+          'Does it read right that departments, positions and own fields are the company’s to set here, with credo’s choice in one line?',
       },
     ],
   },
@@ -859,6 +883,41 @@ export const WALKS: Walk[] = [
         },
         question: 'Does it say the company is approved and open, and is it in the list?',
       },
+      {
+        id: 'op-14-staff-switches',
+        number: 14,
+        path: 'main',
+        scene: {
+          path: '/operator/clients/demo/staff',
+          operator: true,
+          steps: [{ see: 'operator.switchesTitle', with: { name: 'Minh Phát' } }],
+        },
+        sentence: {
+          en: 'A company’s staff details: the photo, the second phone and the personal items, each a tick the operator sets',
+          vi: 'Thông tin nhân viên của một công ty: ảnh đại diện, số điện thoại phụ và các mục cá nhân, mỗi mục một ô tích do người vận hành chọn',
+        },
+        question: 'Would you know what each tick turns on for the company’s people?',
+      },
+      {
+        id: 'op-15-staff-switches-saved',
+        number: 15,
+        path: 'main',
+        scene: {
+          path: '/operator/clients/demo/staff',
+          operator: true,
+          steps: [
+            { press: 'setup.fieldPhoto' },
+            { press: 'setup.fieldAddress' },
+            { press: 'operator.switchesSave' },
+            { see: 'operator.switchesSaved' },
+          ],
+        },
+        sentence: {
+          en: 'The photo and the address unticked and saved: the page says the company now follows the ticks',
+          vi: 'Bỏ tích ảnh đại diện và địa chỉ rồi lưu: trang nói công ty giờ theo các mục đã chọn',
+        },
+        question: 'Does it say plainly that the change is saved and the company follows it?',
+      },
     ],
   },
 
@@ -1034,7 +1093,7 @@ export const WALKS: Walk[] = [
         id: 'setup-1-departments-positions',
         number: 1,
         path: 'main',
-        scene: { path: '/staff-setup' },
+        scene: { path: '/settings/staff' },
         sentence: {
           en: 'Departments and positions, each with what its staff may do',
           vi: 'Phòng ban và chức vụ, mỗi nơi kèm những việc nhân viên được làm',
@@ -1045,7 +1104,7 @@ export const WALKS: Walk[] = [
         id: 'setup-2-fields',
         number: 2,
         path: 'main',
-        scene: { path: '/staff-setup', steps: [{ press: 'setup.ownAdd' }] },
+        scene: { path: '/settings/staff', steps: [{ press: 'setup.ownAdd' }] },
         sentence: {
           en: 'The person’s fields: the switches, the company’s own fields, the code numbering',
           vi: 'Các mục của một người: công tắc, mục riêng của công ty, cách đánh mã',
@@ -1114,7 +1173,10 @@ export const WALKS: Walk[] = [
         path: 'main',
         scene: {
           path: personAt('EMP-0004'),
-          steps: [{ press: 'permissions.allow', within: 'permissions.staff_canDelete' }],
+          steps: [
+            { press: 'person.tab.permissions' },
+            { press: 'permissions.allow', within: 'permissions.staff_canDelete' },
+          ],
         },
         sentence: {
           en: 'A person’s own permissions, over their department’s and position’s',
@@ -1126,7 +1188,10 @@ export const WALKS: Walk[] = [
         id: 'staff-6-password',
         number: 6,
         path: 'main',
-        scene: { path: personAt('EMP-0007'), steps: [{ press: 'person.passwordMake' }] },
+        scene: {
+          path: personAt('EMP-0007'),
+          steps: [{ press: 'person.openPassword' }, { press: 'person.passwordSet' }],
+        },
         sentence: {
           en: 'A password typed or made, shown once',
           vi: 'Mật khẩu tự nhập hoặc do ứng dụng tạo, chỉ hiện một lần',
@@ -1137,12 +1202,15 @@ export const WALKS: Walk[] = [
         id: 'staff-7-archive',
         number: 7,
         path: 'main',
-        scene: { path: personAt('EMP-0006'), steps: [{ press: 'person.archive' }] },
-        sentence: {
-          en: 'Lock, after a check: their sign-in stops at once, their record is kept',
-          vi: 'Khóa, sau khi hỏi lại: đăng nhập dừng ngay, hồ sơ vẫn được giữ',
+        scene: {
+          path: personAt('EMP-0006'),
+          steps: [{ press: 'person.moreActs' }, { press: 'person.switchOff' }],
         },
-        question: 'Is “lock” the word for someone who left, and is the check clear?',
+        sentence: {
+          en: 'Mark as left, after a check: their sign-in stops at once, their record is kept',
+          vi: 'Cho nghỉ, sau khi hỏi lại: đăng nhập dừng ngay, hồ sơ vẫn được giữ',
+        },
+        question: 'Is “Mark as left” the word for someone who left, and is the check clear?',
       },
       {
         id: 'staff-8-left',
@@ -1150,8 +1218,8 @@ export const WALKS: Walk[] = [
         path: 'main',
         scene: { path: '/staff?status=inactive' },
         sentence: {
-          en: 'Inactive: people who left, by the status choice',
-          vi: 'Ngừng hoạt động: người đã nghỉ việc, theo lựa chọn trạng thái',
+          en: 'Left: people who left, by the status choice',
+          vi: 'Đã nghỉ: người đã nghỉ việc, theo lựa chọn trạng thái',
         },
         question: 'Should the admin find people who left this way?',
       },
@@ -1234,7 +1302,12 @@ export const WALKS: Walk[] = [
         path: 'main',
         scene: {
           path: personAt('EMP-0004'),
-          steps: [{ fill: 'person.codeNew', text: 'nv-12' }, { press: 'person.codeSet' }],
+          steps: [
+            { press: 'person.moreActs' },
+            { press: 'person.openCode' },
+            { fill: 'person.codeNew', text: 'nv-12' },
+            { press: 'person.codeSet' },
+          ],
         },
         sentence: {
           en: 'A code changed: the person signs in with the new one',
@@ -1268,6 +1341,7 @@ export const WALKS: Walk[] = [
           path: personAt('EMP-0002'),
           signIns: true,
           steps: [
+            { press: 'person.tab.signIn' },
             { fill: 'person.emailNew', text: 'hung@minh-phat.example' },
             { press: 'person.emailSet' },
           ],
@@ -1282,7 +1356,7 @@ export const WALKS: Walk[] = [
         id: 'staff-18-qr',
         number: 18,
         path: 'main',
-        scene: { path: personAt('EMP-0004'), signIns: true, steps: [{ press: 'person.qrShow' }] },
+        scene: { path: personAt('EMP-0004'), signIns: true, steps: [{ press: 'person.openQr' }] },
         sentence: {
           en: 'A QR code and its link, for one sign-in within 15 minutes',
           vi: 'Mã QR và đường dẫn của nó, để đăng nhập một lần trong 15 phút',
@@ -1346,16 +1420,13 @@ export const WALKS: Walk[] = [
         path: 'main',
         scene: {
           path: personAt('EMP-0008'),
-          steps: [
-            { press: 'person.restore' },
-            { press: 'person.restoreConfirm', with: { name: 'Hoàng Gia Huy' } },
-          ],
+          steps: [{ press: 'person.switchOn' }, { press: 'person.switchOnConfirm' }],
         },
         sentence: {
-          en: 'Someone who left, switched back on: the record as it was, and they sign in as before',
-          vi: 'Người đã nghỉ, được mở khóa lại: hồ sơ như cũ, và họ đăng nhập như trước',
+          en: 'Someone who left, brought back: the record as it was, and they sign in as before',
+          vi: 'Người đã nghỉ, được cho làm lại: hồ sơ như cũ, và họ đăng nhập như trước',
         },
-        question: 'Is anything lost from the record of someone switched back on?',
+        question: 'Is anything lost from the record of someone brought back?',
       },
       {
         id: 'staff-24-email-sign-in',
@@ -1364,6 +1435,7 @@ export const WALKS: Walk[] = [
         scene: {
           path: personAt('EMP-0002'),
           steps: [
+            { press: 'person.tab.signIn' },
             { fill: 'person.emailNew', text: 'hung@minh-phat.example' },
             { press: 'person.emailSet' },
             { press: 'root', text: true },
@@ -1474,7 +1546,10 @@ export const WALKS: Walk[] = [
         id: 'staff-31-person-passkeys',
         number: 31,
         path: 'main',
-        scene: { path: personAt('EMP-0001'), steps: [{ see: 'person.passkeysTitle' }] },
+        scene: {
+          path: personAt('EMP-0001'),
+          steps: [{ press: 'person.tab.signIn' }, { see: 'person.passkeysTitle' }],
+        },
         sentence: {
           en: 'The root on a person’s page: the passkeys they hold, and the way to remove them all',
           vi: 'Root xem trang của một người: số khóa truy cập họ có, và cách gỡ hết',
@@ -1486,7 +1561,10 @@ export const WALKS: Walk[] = [
         id: 'staff-32-person-passkeys-asked',
         number: 32,
         path: 'main',
-        scene: { path: personAt('EMP-0001'), steps: [{ press: 'person.passkeysRemove' }] },
+        scene: {
+          path: personAt('EMP-0001'),
+          steps: [{ press: 'person.tab.signIn' }, { press: 'person.passkeysRemoveAll' }],
+        },
         sentence: {
           en: 'Removing a person’s passkeys asks first',
           vi: 'Gỡ khóa truy cập của một người thì được hỏi trước',
@@ -1500,7 +1578,8 @@ export const WALKS: Walk[] = [
         scene: {
           path: personAt('EMP-0001'),
           steps: [
-            { press: 'person.passkeysRemove' },
+            { press: 'person.tab.signIn' },
+            { press: 'person.passkeysRemoveAll' },
             { press: 'person.passkeysConfirm', with: { name: 'Nguyễn Thị Lan' } },
             { see: 'person.passkeysTitle' },
           ],
@@ -1518,10 +1597,11 @@ export const WALKS: Walk[] = [
         scene: {
           path: personAt('EMP-0002'),
           steps: [
+            { press: 'person.edit' },
             { fill: 'person.phone', text: '0909 555 777' },
             { press: 'person.save' },
             { see: 'person.saved' },
-            { press: 'history.open' },
+            { press: 'person.tab.history' },
             { see: 'history.did.save' },
           ],
         },
@@ -1530,6 +1610,54 @@ export const WALKS: Walk[] = [
           vi: 'Những gì đã làm với một người: lần lưu, tên mục đã đổi, ai làm và khi nào',
         },
         question: 'Does the history read right: what was done, the fields by name, who and when?',
+      },
+      {
+        id: 'staff-35-no-personal',
+        number: 35,
+        path: 'main',
+        scene: { path: personAt('EMP-0005'), as: 'EMP-0003' },
+        sentence: {
+          en: 'The same person as someone without “See personal information”: no personal card, and none of it sent',
+          vi: 'Cùng người đó khi xem bằng tài khoản không có quyền “Xem thông tin cá nhân”: không có thẻ thông tin cá nhân, và máy chủ cũng không gửi',
+        },
+        question: 'Is the personal information out of sight for someone who may not see it?',
+      },
+      {
+        id: 'staff-36-code-taken',
+        number: 36,
+        path: 'wrong',
+        scene: {
+          path: personAt('EMP-0004'),
+          steps: [
+            { press: 'person.moreActs' },
+            { press: 'person.openCode' },
+            { fill: 'person.codeNew', text: 'EMP-0003' },
+            { press: 'person.codeSet' },
+          ],
+        },
+        sentence: {
+          en: 'A new code already taken: refused at its field, naming whose it is',
+          vi: 'Mã mới đã có người dùng: bị từ chối ngay tại ô nhập, nêu tên người đang giữ mã',
+        },
+        question: 'Does it say whose the code is, and that another must be chosen?',
+      },
+      {
+        id: 'staff-37-editing',
+        number: 37,
+        path: 'main',
+        scene: {
+          path: personAt('EMP-0001'),
+          steps: [
+            { press: 'person.edit' },
+            { fill: 'person.phone', text: '0903 111 009' },
+            { fill: 'person.note', text: 'Phụ trách sổ sách kho Bình Dương.' },
+          ],
+        },
+        sentence: {
+          en: 'A person edited in place: the details as boxes, and a bar at the foot counting the changes',
+          vi: 'Sửa một người ngay trên trang: thông tin thành ô nhập, và thanh ở chân trang đếm số thay đổi',
+        },
+        question: 'Does the bar say what changed, and is it clear how to save or undo?',
       },
     ],
   },
@@ -1561,7 +1689,11 @@ export const WALKS: Walk[] = [
         scene: {
           path: '/staff/new',
           as: 'EMP-0001',
-          steps: [...FILLED_ADD_BY_OFFICE, { press: 'addPerson.submit' }],
+          steps: [
+            ...FILLED_ADD_BY_OFFICE,
+            { press: 'addPerson.submit' },
+            { press: 'person.tab.signIn' },
+          ],
         },
         sentence: {
           en: 'Adding a person without a sign-in, which the root gives',
@@ -1570,10 +1702,35 @@ export const WALKS: Walk[] = [
         question: 'Is it clear who gives the sign-in?',
       },
       {
+        id: 'office-11-history-by',
+        number: 11,
+        path: 'main',
+        scene: {
+          path: '/staff/new',
+          as: 'EMP-0001',
+          steps: [
+            ...FILLED_ADD_BY_OFFICE,
+            { press: 'addPerson.submit' },
+            { press: 'person.tab.signIn' },
+            { press: 'staff.back' },
+            { press: 'Nguyễn Thị Lan', text: true, link: true },
+            { press: 'person.tab.history' },
+            { press: 'history.side.by' },
+            { see: 'history.did.create' },
+          ],
+        },
+        sentence: {
+          en: 'What a person did: the person they added, by name, and when',
+          vi: 'Những gì một người đã làm: người họ vừa thêm, ghi tên, và khi nào',
+        },
+        question:
+          'Do the switch and the line it shows read right: what they did, to whom by name, and when?',
+      },
+      {
         id: 'office-3-forbidden',
         number: 3,
         path: 'wrong',
-        scene: { path: '/staff-setup', as: 'EMP-0001' },
+        scene: { path: '/settings/staff', as: 'EMP-0001' },
         sentence: {
           en: 'A page this person may not open',
           vi: 'Một trang người này không được mở',

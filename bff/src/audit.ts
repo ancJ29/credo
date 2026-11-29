@@ -1,4 +1,4 @@
-import type { ActionId, ActivityEntry } from '@credo/shared';
+import { type ActionId, type ActivityEntry, personActorId } from '@credo/shared';
 import type { FastifyRequest } from 'fastify';
 
 declare module 'fastify' {
@@ -21,7 +21,7 @@ export type Declared = Pick<ActivityEntry, 'actorId' | 'action' | 'memo'> & {
 /** Who an entry names: `employee.<id>`, or `root` (the root has no employee id). Three kinds
  * cannot collide, `operator.<id>` being the third. */
 const actorOf = (who: { employeeId?: string | null }) =>
-  who.employeeId ? `employee.${who.employeeId}` : 'root';
+  who.employeeId ? personActorId(who.employeeId) : 'root';
 
 /** A person signed in to a client: the entry's actor, and the name as shown now. */
 export const personOf = (who: { employeeId?: string | null; name: string }) => ({

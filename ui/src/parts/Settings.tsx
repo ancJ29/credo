@@ -23,14 +23,16 @@ import {
   FIELD_WORDS,
   GROUPS,
   type GroupId,
+  isApart,
   isDirty,
   isSaved,
   type SavedGroup,
   settingsAddress,
   withGroup,
 } from '../settingsGroups';
+import type { PageProps } from '../page';
 import { SettingsLanding } from './SettingsLanding';
-import { SettingsSaveBar } from './SettingsSaveBar';
+import { SaveBar } from '../components/organisms/SaveBar';
 import { useDraft } from '../useDraft';
 
 type Props = {
@@ -56,6 +58,8 @@ type Props = {
     kind: PictureKind;
     outcome: 'saved' | 'failed' | 'refused' | 'conflict';
   } | null;
+  /** What a group that keeps its own record is drawn with: the staff area's page props, which carry who is signed in. None draws such a group nowhere. */
+  apart?: PageProps;
   /** Where the mock draws a form already typed in: what the draft starts as, over the stored `config`. */
   typed?: TenantConfig;
   /** Where the mock draws the formatted-name fold open, as the walk has opened it. */
@@ -98,6 +102,7 @@ function SettingsForm({
   logoRefusal,
   foldOpen,
   makeIcon = makeIconReal,
+  apart,
 }: Props & {
   /** What the form holds: the stored settings with this person's changes. */
   draft: TenantConfig;
@@ -200,11 +205,11 @@ function SettingsForm({
             onRemove={remove}
           />
           {changed.length > 0 && (
-            <SettingsSaveBar
-              group={t(`settings.group.${saved.id}.name`)}
+            <SaveBar
+              subject={t(`settings.group.${saved.id}.name`)}
               fields={changed.map((field) => t(FIELD_WORDS[field]))}
               problem={problem}
-              saving={saving}
+              busy={saving}
               onUndo={() => setDraft((was) => withGroup(was, config, saved))}
             />
           )}
@@ -213,8 +218,23 @@ function SettingsForm({
     );
   };
 
-  if (!found) return <SettingsLanding config={config} unsaved={dirtyIds} />;
+  if (!found) return <SettingsLanding config={config} unsaved={dirtyIds} user={apart?.user} />;
   const name = t(`settings.group.${found.id}.name`);
+  if (isApart(found)) {
+    // Its page draws its own title and saves itself; to anyone it does not allow it is the forbidden notice.
+    return (
+      <Stack gap="lg">
+        <BackLink href={settingsAddress()}>{t('settings.title')}</BackLink>
+        {apart && found.allowed(apart.user) ? (
+          <found.page {...apart} />
+        ) : (
+          <PageState state="forbidden" title={t('forbidden.title')}>
+            {t('forbidden.text')}
+          </PageState>
+        )}
+      </Stack>
+    );
+  }
   return (
     <Stack gap="lg">
       <BackLink href={settingsAddress()}>{t('settings.title')}</BackLink>

@@ -1,4 +1,10 @@
-import { can, type EmployeeDoc, employeeCodeIsValid, staffConfig } from '@credo/shared';
+import {
+  can,
+  type EmployeeDoc,
+  employeeCodeIsValid,
+  SHORT_NAME_MAX,
+  staffConfig,
+} from '@credo/shared';
 import { NativeSelect, Stack, Text, Textarea, TextInput } from '@mantine/core';
 import { IconLogin, IconNote, IconPhone, IconUser } from '@tabler/icons-react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -15,10 +21,11 @@ import {
   refusedFields,
 } from '../../parts/ownFields';
 import {
+  keepsPersonal,
   NO_PERSONAL,
-  PersonalFields,
+  PersonalCard,
   type PersonalTexts,
-  personalStored,
+  personalToSend,
   refusedPersonal,
 } from '../../parts/personalFields';
 import { type PageProps, refusal, useLoad } from '../../page';
@@ -30,6 +37,7 @@ import { PageHeader } from '../../components/organisms/PageHeader';
 const READ_ONLY = { input: { fontFamily: 'ui-monospace, monospace' } };
 const EMPTY = {
   name: '',
+  shortName: '',
   code: '',
   phone: '',
   personalPhone: '',
@@ -68,7 +76,9 @@ export function AddPersonPage(page: PageProps) {
   const codeOk = form.code.trim() === '' || employeeCodeIsValid(form.code);
   // A value refused after a try is said at its field until it fits.
   const refused = codeShown ? refusedFields(customFields, own) : [];
-  const refusedDates = codeShown ? refusedPersonal(fields, personal) : [];
+  // The personal card is drawn for whoever may see it, while the company keeps any item.
+  const seesPersonal = can(user, 'staff.canSeePersonal') && keepsPersonal(fields);
+  const refusedDates = codeShown && seesPersonal ? refusedPersonal(fields, personal) : [];
 
   async function submit(event: SubmitEvent) {
     event.preventDefault();
@@ -76,12 +86,13 @@ export function AddPersonPage(page: PageProps) {
     if (
       !codeOk ||
       refusedFields(customFields, own).length > 0 ||
-      refusedPersonal(fields, personal).length > 0
+      (seesPersonal && refusedPersonal(fields, personal).length > 0)
     ) {
       return;
     }
     setStatus('busy');
     try {
+      const typedPersonal = seesPersonal ? personalToSend(fields, personal) : {};
       const extra = mergeExtra(
         {},
         {
@@ -91,14 +102,14 @@ export function AddPersonPage(page: PageProps) {
             : {}),
           note: form.note.trim() || undefined,
           ...ownStored(customFields, own),
-          // after the company's own fields: the person's own three win over a field sharing a key
-          ...personalStored(fields, personal),
         },
       );
       const result = await api.addEmployee({
         name: form.name,
         ...(form.code.trim() ? { code: form.code } : {}),
         extra,
+        ...(fields.shortName && form.shortName.trim() ? { shortName: form.shortName.trim() } : {}),
+        ...(Object.keys(typedPersonal).length > 0 ? { personal: typedPersonal } : {}),
         ...(user.root
           ? { departmentId: form.department || null, positionId: form.position || null }
           : {}),
@@ -177,6 +188,14 @@ export function AddPersonPage(page: PageProps) {
                   value={form.name}
                   onChange={(event) => change({ name: event.currentTarget.value })}
                 />
+                {fields.shortName && (
+                  <TextInput
+                    label={t('addPerson.shortName')}
+                    maxLength={SHORT_NAME_MAX}
+                    value={form.shortName}
+                    onChange={(event) => change({ shortName: event.currentTarget.value })}
+                  />
+                )}
                 <TextInput
                   label={t('addPerson.code')}
                   description={t('addPerson.codeHint')}
@@ -209,14 +228,16 @@ export function AddPersonPage(page: PageProps) {
                   </>
                 )}
               </FieldPair>
-              <PersonalFields
+            </DetailCard>
+            {seesPersonal && (
+              <PersonalCard
                 fields={fields}
                 texts={personal}
                 refused={refusedDates}
                 readOnly={false}
                 onChange={(next) => setPersonal((was) => ({ ...was, ...next }))}
               />
-            </DetailCard>
+            )}
             <DetailCard icon={<IconPhone size={14} />} title={t('addPerson.contacts')}>
               <FieldPair>
                 <TextInput

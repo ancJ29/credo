@@ -1,0 +1,301 @@
+import {
+  dayIsValid,
+  type Employee,
+  fieldValueShown,
+  type Language,
+  SHORT_NAME_MAX,
+  type StaffSetup,
+  staffConfig,
+} from '@credo/shared';
+import { NativeSelect, Stack, Textarea, TextInput } from '@mantine/core';
+import { IconBuilding, IconId, IconNote, IconPhone, IconUser } from '@tabler/icons-react';
+import type { ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
+import { ActionButton } from '../components/atoms/ActionButton';
+import { DetailField } from '../components/molecules/DetailField';
+import { shownDay } from '../day';
+import { idShown, licenceMark, phoneShown, unitName } from '../staffNames';
+import { DetailCard, DetailColumns, FieldPair } from './DetailCards';
+import type { Draft } from './profileDraft';
+import { OwnFieldInput } from './ownFields';
+import { PersonalCard, type PersonalKey, type PersonalTexts } from './personalFields';
+
+const READ_ONLY = { input: { fontFamily: 'ui-monospace, monospace' } };
+
+type Props = {
+  employee: Employee;
+  setup: StaffSetup;
+  /** Whether the person may see the personal items (the right, and the company keeping any). */
+  seesPersonal: boolean;
+  /** Whether the person's details are boxes: only for one who may change them. */
+  editing: boolean;
+  /** The root chooses the department and the position; anyone else reads them. */
+  root: boolean;
+  draft: Draft;
+  onChange: (next: Partial<Draft>) => void;
+  /** The own fields and personal items refused after a try, by key. */
+  refusedOwn: readonly string[];
+  refusedPersonal: readonly PersonalKey[];
+  /** What a newer save holds for a key (`name`, `own.<key>`, `personal.<key>`), said under its box. */
+  newer: Record<string, string>;
+  today: string;
+  /** The root's way to the code's dialog, beside the code in the boxes. */
+  onOpenCode?: () => void;
+  /** The photo's card, which stays at the head of the side column until a photo has its own dialog. */
+  photoPanel?: ReactNode;
+};
+
+/** The Profile tab of a person's page: the basic details, contacts, note, personal information and the company's own fields, read as text, or as boxes while the person is edited in place. */
+export function PersonProfile({
+  employee,
+  setup,
+  seesPersonal,
+  editing,
+  root,
+  draft,
+  onChange,
+  refusedOwn,
+  refusedPersonal,
+  newer,
+  today,
+  onOpenCode,
+  photoPanel,
+}: Props) {
+  const { t, i18n } = useTranslation();
+  const language = i18n.language as Language;
+  const { fields, customFields } = staffConfig(setup);
+  const latest = (key: string) =>
+    newer[key] === undefined ? undefined : t('person.latest', { value: newer[key] });
+  const text = (
+    key: Exclude<keyof Draft, 'own' | 'personal'>,
+    label: string,
+    extra: { type?: 'tel'; max?: number } = {},
+  ) => (
+    <TextInput
+      label={label}
+      type={extra.type}
+      maxLength={extra.max}
+      description={latest(key)}
+      value={draft[key]}
+      onChange={(event) => onChange({ [key]: event.currentTarget.value })}
+    />
+  );
+  const unit = (key: 'department' | 'position', label: string, units: StaffSetup['departments']) =>
+    root ? (
+      <NativeSelect
+        label={label}
+        value={draft[key]}
+        description={latest(key)}
+        onChange={(event) => onChange({ [key]: event.currentTarget.value })}
+        data={[
+          { value: '', label: t('person.noneChosen') },
+          ...units.map((one) => ({ value: one.id, label: one.name })),
+        ]}
+      />
+    ) : (
+      <TextInput label={label} readOnly value={unitName(employee[key], units) ?? ''} />
+    );
+  // A day as the language writes it; what is not a day is shown as it stands.
+  const day = (value: string) => (dayIsValid(value) ? shownDay(value, language) : value);
+
+  const basic = (
+    <DetailCard icon={<IconUser size={14} />} title={t('person.basic')}>
+      {editing ? (
+        <FieldPair>
+          <TextInput
+            label={t('person.name')}
+            required
+            description={latest('name')}
+            value={draft.name}
+            onChange={(event) => onChange({ name: event.currentTarget.value })}
+          />
+          {fields.shortName && text('shortName', t('person.shortName'), { max: SHORT_NAME_MAX })}
+          <Stack gap="xs" align="flex-start">
+            <TextInput
+              label={t('person.signInName')}
+              readOnly
+              w="100%"
+              value={employee.code}
+              styles={READ_ONLY}
+            />
+            {root && !employee.archived && onOpenCode && (
+              <ActionButton meaning="quiet" onClick={onOpenCode}>
+                {t('person.openCode')}
+              </ActionButton>
+            )}
+          </Stack>
+          {unit('department', t('person.department'), setup.departments)}
+          {unit('position', t('person.position'), setup.positions)}
+        </FieldPair>
+      ) : (
+        <FieldPair>
+          <DetailField label={t('person.name')} value={employee.name} />
+          {fields.shortName && (
+            <DetailField label={t('person.shortName')} value={employee.shortName} />
+          )}
+          <DetailField label={t('person.code')} value={employee.code} />
+          <DetailField
+            label={t('person.department')}
+            value={unitName(employee.department, setup.departments) ?? ''}
+          />
+          <DetailField
+            label={t('person.position')}
+            value={unitName(employee.position, setup.positions) ?? ''}
+          />
+        </FieldPair>
+      )}
+    </DetailCard>
+  );
+
+  const contact = (
+    <DetailCard icon={<IconPhone size={14} />} title={t('person.contacts')}>
+      {editing ? (
+        <FieldPair>
+          {text('phone', t('person.phone'), { type: 'tel' })}
+          {fields.personalPhone &&
+            text('personalPhone', t('person.personalPhone'), { type: 'tel' })}
+        </FieldPair>
+      ) : (
+        <FieldPair>
+          <DetailField label={t('person.phone')} value={phoneShown(draft.phone)} />
+          {fields.personalPhone && (
+            <DetailField
+              label={t('person.personalPhone')}
+              value={phoneShown(draft.personalPhone)}
+            />
+          )}
+        </FieldPair>
+      )}
+    </DetailCard>
+  );
+
+  const note = (
+    <DetailCard icon={<IconNote size={14} />} title={t('person.note')}>
+      {editing ? (
+        <Textarea
+          label={t('person.note')}
+          description={latest('note')}
+          value={draft.note}
+          onChange={(event) => onChange({ note: event.currentTarget.value })}
+        />
+      ) : (
+        <DetailField label={t('person.note')} value={draft.note} />
+      )}
+    </DetailCard>
+  );
+
+  const personalNewer = Object.fromEntries(
+    Object.entries(newer)
+      .filter(([key]) => key.startsWith('personal.'))
+      .map(([key]) => [key.slice('personal.'.length), latest(key)]),
+  ) as Partial<Record<PersonalKey, string>>;
+  const personal: PersonalTexts = draft.personal;
+  const expires = dayIsValid(personal.licenceExpires)
+    ? licenceMark(personal.licenceExpires, today)
+    : null;
+  const licenceLine =
+    personal.licenceNumber !== '' && personal.licenceClass !== ''
+      ? t('person.licenceShown', { number: personal.licenceNumber, class: personal.licenceClass })
+      : personal.licenceNumber || personal.licenceClass;
+  const personalRead = (
+    <DetailCard icon={<IconId size={14} />} title={t('fields.personalCard')}>
+      <Stack gap="md">
+        {fields.idCard && (
+          <DetailField label={t('fields.idCard')} value={idShown(personal.idCard)} />
+        )}
+        {fields.licence && (
+          <FieldPair>
+            <DetailField label={t('fields.licenceNumber')} value={licenceLine} />
+            <DetailField
+              label={t('fields.licenceExpires')}
+              value={day(personal.licenceExpires)}
+              mark={
+                expires === null
+                  ? undefined
+                  : expires.kind === 'ended'
+                    ? { text: t('person.licenceExpired'), meaning: 'danger' }
+                    : { text: t('person.licenceLeft', { count: expires.days }), meaning: 'warning' }
+              }
+            />
+          </FieldPair>
+        )}
+        {(fields.birthDate || fields.startDate) && (
+          <FieldPair>
+            {fields.startDate && (
+              <DetailField label={t('fields.startDate')} value={day(personal.startDate)} />
+            )}
+            {fields.birthDate && (
+              <DetailField label={t('fields.birthDate')} value={day(personal.birthDate)} />
+            )}
+          </FieldPair>
+        )}
+        {fields.address && <DetailField label={t('fields.address')} value={personal.address} />}
+      </Stack>
+    </DetailCard>
+  );
+
+  const own = customFields.length > 0 && (
+    <DetailCard icon={<IconBuilding size={14} />} title={t('person.ownFields')}>
+      {editing ? (
+        customFields.map((field) => (
+          <OwnFieldInput
+            key={field.key}
+            field={field}
+            value={draft.own[field.key]}
+            refused={refusedOwn.includes(field.key)}
+            readOnly={false}
+            newer={latest(`own.${field.key}`)}
+            onChange={(value) => onChange({ own: { ...draft.own, [field.key]: value } })}
+          />
+        ))
+      ) : (
+        <FieldPair>
+          {customFields.map((field) => (
+            <DetailField
+              key={field.key}
+              label={field.label[language]}
+              value={
+                field.kind === 'date' && draft.own[field.key]
+                  ? day(draft.own[field.key])
+                  : fieldValueShown(field, draft.own[field.key], language)
+              }
+            />
+          ))}
+        </FieldPair>
+      )}
+    </DetailCard>
+  );
+
+  return (
+    <DetailColumns
+      main={
+        <Stack gap="lg">
+          {basic}
+          {contact}
+          {note}
+        </Stack>
+      }
+      side={
+        photoPanel || seesPersonal || own ? (
+          <Stack gap="lg">
+            {photoPanel}
+            {seesPersonal &&
+              (editing ? (
+                <PersonalCard
+                  fields={fields}
+                  texts={personal}
+                  refused={refusedPersonal}
+                  readOnly={false}
+                  newer={personalNewer}
+                  onChange={(next) => onChange({ personal: { ...personal, ...next } })}
+                />
+              ) : (
+                personalRead
+              ))}
+            {own}
+          </Stack>
+        ) : undefined
+      }
+    />
+  );
+}

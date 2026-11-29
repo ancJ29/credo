@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { logoIsValid, type PictureKind, tenantConfigSchema } from './config';
+import { staffSwitchesSchema } from './fields';
 import { permissionLayerSchema } from './permissions';
 import { boxNameSchema, clientCodeSchema, KEPT_CODES } from './records';
 
@@ -46,6 +47,7 @@ export const employeeRoutes = {
   code: (id: string) => `${ROUTES.employees}/${id}/code`,
   photo: (id: string) => `${ROUTES.employees}/${id}/photo`,
   history: (id: string) => `${ROUTES.employees}/${id}/history`,
+  historyBy: (id: string) => `${ROUTES.employees}/${id}/history/by`,
 };
 
 /** A customer's own route, under `ROUTES.customers`. */
@@ -328,6 +330,31 @@ export const operatorRoutes = {
 /** The route that sets a client's root password anew, by the client's code. */
 export const rootPasswordRoute = (code: string) =>
   `${ROUTES.operatorClients}/${code}/root-password`;
+
+/** The route of a client's staff switches, by the client's code: the operator's alone. */
+export const clientStaffSwitchesRoute = (code: string) =>
+  `${ROUTES.operatorClients}/${code}/staff-switches`;
+
+/** A company's staff switches and the tag they were read at: `null` for a company whose operator has
+ * never saved them. */
+export const staffSwitchesReplySchema = z.strictObject({
+  switches: staffSwitchesSchema,
+  version: z.string().nullable(),
+});
+export type StaffSwitchesReply = z.infer<typeof staffSwitchesReplySchema>;
+
+/** Saving the switches over the tag read, `null` where none was saved yet. */
+export const saveStaffSwitchesRequestSchema = z.strictObject({
+  switches: staffSwitchesSchema,
+  version: tagSchema.nullable(),
+});
+export type SaveStaffSwitchesRequest = z.infer<typeof saveStaffSwitchesRequestSchema>;
+
+/** A save over newer switches: the switches as they are now. */
+export const staffSwitchesConflictSchema = z.strictObject({
+  error: z.string(),
+  current: staffSwitchesReplySchema,
+});
 
 /** The route that deletes a client whole, by the client's code: `DELETE` on the client's own path
  * under the operator's clients. */

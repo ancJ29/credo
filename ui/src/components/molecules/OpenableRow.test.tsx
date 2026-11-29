@@ -1,0 +1,66 @@
+import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
+import { draw } from '../../../tests/render';
+import { OpenableRow } from './OpenableRow';
+
+describe('OpenableRow', () => {
+  it('draws its name, and a note, a mark and a tick only where it is given them', () => {
+    const { rerender } = draw(
+      <OpenableRow name="Kho" open={false} onToggle={vi.fn()} openLabel="Edit Kho" />,
+    );
+    expect(screen.getByText('Kho')).toBeDefined();
+    expect(screen.queryByRole('checkbox')).toBeNull();
+
+    rerender(
+      <OpenableRow
+        name="Kho"
+        note="5 people"
+        mark="Text"
+        tick={{ label: 'In the list', checked: true, onChange: vi.fn() }}
+        open={false}
+        onToggle={vi.fn()}
+        openLabel="Edit Kho"
+      />,
+    );
+    expect(screen.getByText('5 people')).toBeDefined();
+    expect(screen.getByText('Text')).toBeDefined();
+    expect(screen.getByRole<HTMLInputElement>('checkbox', { name: 'In the list' }).checked).toBe(
+      true,
+    );
+  });
+
+  it('reports the tick and the pencil, and draws what is put under it only while open', async () => {
+    const onToggle = vi.fn();
+    const onChange = vi.fn();
+    const row = (open: boolean) => (
+      <OpenableRow
+        name="Kho"
+        tick={{ label: 'In the list', checked: false, onChange }}
+        open={open}
+        onToggle={onToggle}
+        openLabel="Edit Kho"
+      >
+        <p>Under the row</p>
+      </OpenableRow>
+    );
+    const { rerender } = draw(row(false));
+    const pencil = screen.getByRole('button', { name: 'Edit Kho' });
+    expect(pencil.getAttribute('aria-expanded')).toBe('false');
+    expect(screen.queryByText('Under the row')).toBeNull();
+    expect(screen.queryByRole('group', { name: 'Edit Kho' })).toBeNull();
+
+    await userEvent.click(pencil);
+    await userEvent.click(screen.getByRole('checkbox', { name: 'In the list' }));
+    expect(onToggle).toHaveBeenCalledTimes(1);
+    expect(onChange).toHaveBeenCalledWith(true);
+
+    rerender(row(true));
+    expect(
+      within(screen.getByRole('group', { name: 'Edit Kho' })).getByText('Under the row'),
+    ).toBeDefined();
+    expect(screen.getByRole('button', { name: 'Edit Kho' }).getAttribute('aria-expanded')).toBe(
+      'true',
+    );
+  });
+});

@@ -108,7 +108,25 @@ describe('ActionButton', () => {
       'disabled:meaning',
       'icon:content',
       'label:content',
+      'wide:meaning',
     ]);
+  });
+
+  it('a wide button takes the width of its block, and the others the width of their words', () => {
+    draw(
+      <>
+        <ActionButton meaning="main" wide>
+          Wide
+        </ActionButton>
+        <ActionButton meaning="other">Narrow</ActionButton>
+      </>,
+    );
+    expect(screen.getByRole('button', { name: 'Wide' }).getAttribute('style') ?? '').toContain(
+      'width: 100%',
+    );
+    expect(screen.getByRole('button', { name: 'Narrow' }).getAttribute('style') ?? '').toContain(
+      'width: fit-content',
+    );
   });
 
   it('222 step 8: a label is the name a screen reader says, where the words alone do not say which one', () => {

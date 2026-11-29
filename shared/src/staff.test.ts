@@ -4,9 +4,17 @@ import {
   changeCodeRequestSchema,
   byCode,
   employeeCodeIsValid,
+  avatarLetters,
   employeeSchema,
+  keptPerson,
   keptSetupParts,
+  LICENCE_CLASSES,
+  personalOf,
+  personalSchema,
+  personFor,
+  shortNameSchema,
   normaliseEmployeeCode,
+  PASSWORD_CHECKS,
   passwordIsValid,
   saveEmployeeRequestSchema,
   saveStaffSetupRequestSchema,
@@ -15,15 +23,21 @@ import {
   staffConfig,
   staffCopySchema,
   staffSetupSchema,
+  staffSwitchesOf,
+  withSwitches,
 } from './staff';
+import { SWITCHES, type StaffSwitches, staffSwitchesSchema } from './fields';
 import { copyQuerySchema, copyRoute } from './wire';
 
 const OFF = {
   personalPhone: false,
-  photo: false,
+  avatar: false,
   email: false,
   qr: false,
   passkey: false,
+  shortName: false,
+  idCard: false,
+  licence: false,
   startDate: false,
   birthDate: false,
   address: false,
@@ -92,6 +106,35 @@ describe('staff', () => {
     expect(setPasswordRequestSchema.safeParse({ password: 'Abcdef1!' }).success).toBe(true);
     expect(setPasswordRequestSchema.safeParse({ password: null }).success).toBe(true);
     expect(setPasswordRequestSchema.safeParse({ password: 'weak' }).success).toBe(false);
+  });
+
+  it('Each of the password’s five rules is met alone by its own character, and a password that meets all five is valid', () => {
+    expect(PASSWORD_CHECKS.map(({ key }) => key)).toEqual([
+      'length',
+      'capital',
+      'small',
+      'digit',
+      'special',
+    ]);
+    const unmet = (password: string) =>
+      PASSWORD_CHECKS.filter(({ met }) => !met(password)).map(({ key }) => key);
+    expect(unmet('')).toEqual(['length', 'capital', 'small', 'digit', 'special']);
+    expect(unmet('Abcde1!')).toEqual(['length']);
+    expect(unmet('abcdef1!')).toEqual(['capital']);
+    expect(unmet('ABCDEF1!')).toEqual(['small']);
+    expect(unmet('Abcdefg!')).toEqual(['digit']);
+    expect(unmet('Abcdefg1')).toEqual(['special']);
+    expect(unmet('Abcdef1#')).toEqual(['special']);
+    // 8 to 128 characters with no space at an end, all five met: valid, with the guard's own bounds beyond
+    for (const good of ['Abcdef1!', 'Two words 1!', `Aa1!${'x'.repeat(124)}`]) {
+      expect(unmet(good), good).toEqual([]);
+      expect(passwordIsValid(good), good).toBe(true);
+    }
+    // the five are met and the guard still refuses: past 128, and a space at an end
+    for (const bad of [`Aa1!${'x'.repeat(125)}`, ' Abcdef1!', 'Abcdef1! ']) {
+      expect(unmet(bad), bad).toEqual([]);
+      expect(passwordIsValid(bad), bad).toBe(false);
+    }
   });
 
   it('A root’s password set anew holds a typed one under the rule or none, and the operator’s touch', () => {
@@ -218,13 +261,13 @@ describe('staff', () => {
     // a switch left out is off, but the email's, which is on
     const set = {
       ...bare,
-      fields: { photo: true },
+      fields: { avatar: true },
       customFields: [own],
       numbering: { prefix: 'NV', digits: 3 },
     };
     expect(staffSetupSchema.safeParse(set).success).toBe(true);
     expect(staffConfig(staffSetupSchema.parse(set))).toEqual({
-      fields: { ...DEFAULTS, photo: true },
+      fields: { ...DEFAULTS, avatar: true },
       customFields: [{ ...own, options: [], inList: false }],
       numbering: { prefix: 'NV', digits: 3 },
     });
@@ -260,13 +303,23 @@ describe('staff', () => {
     const stored = {
       departments: [],
       positions: [],
-      fields: { personalPhone: true, photo: false },
+      fields: { personalPhone: true, avatar: false },
       numbering: { prefix: 'NV', digits: 3 },
       extra: {},
     };
 
+    const kept = {
+      personalPhone: true,
+      avatar: false,
+      shortName: false,
+      idCard: false,
+      licence: false,
+      birthDate: false,
+      startDate: false,
+      address: false,
+    };
     expect(keptSetupParts({ departments: [], positions: [], extra: {} }, stored)).toEqual({
-      fields: stored.fields,
+      fields: kept,
       numbering: stored.numbering,
     });
     // nothing sent and nothing stored is nothing; an own field stored is kept
@@ -289,7 +342,7 @@ describe('staff', () => {
         {
           departments: [],
           positions: [],
-          fields: { personalPhone: false, photo: true },
+          fields: { personalPhone: false, avatar: true },
           customFields: [],
           numbering: { prefix: 'X-', digits: 2 },
           extra: {},
@@ -297,10 +350,96 @@ describe('staff', () => {
         stored,
       ),
     ).toEqual({
-      fields: { personalPhone: false, photo: true },
+      // credo's switches stay as stored whatever the save sends
+      fields: kept,
       customFields: [],
       numbering: { prefix: 'X-', digits: 2 },
     });
+  });
+
+  it('The root’s save keeps credo’s switches and the sign-ins it sends, and a setup without fields stays without', () => {
+    const sent = {
+      departments: [],
+      positions: [],
+      fields: { personalPhone: true, avatar: true, address: true, passkey: false },
+      extra: {},
+    };
+    const bare = { departments: [], positions: [], extra: {} };
+    // a company with no stored fields: the switches are written off, the sign-in kept
+    expect(keptSetupParts(sent, bare).fields).toEqual({
+      personalPhone: false,
+      avatar: false,
+      shortName: false,
+      idCard: false,
+      licence: false,
+      birthDate: false,
+      startDate: false,
+      address: false,
+      passkey: false,
+    });
+    expect(keptSetupParts({ ...bare, fields: undefined }, bare)).toEqual({});
+  });
+
+  it('A stored setup’s `photo` reads as `avatar`, and the setup is served with credo’s switches over its own', () => {
+    const stored = staffSetupSchema.parse({
+      departments: [],
+      positions: [],
+      fields: { personalPhone: true, photo: true, address: true },
+      extra: {},
+    });
+    expect(stored.fields).toEqual({ personalPhone: true, avatar: true, address: true });
+    // both written: `avatar` wins
+    expect(
+      staffSetupSchema.parse({
+        departments: [],
+        positions: [],
+        fields: { photo: true, avatar: false },
+        extra: {},
+      }).fields?.avatar,
+    ).toBe(false);
+    // no record: the setup's own, whole
+    const own = staffSwitchesOf(null, stored);
+    expect(own).toEqual({
+      avatar: true,
+      personalPhone: true,
+      shortName: false,
+      idCard: false,
+      licence: false,
+      birthDate: false,
+      startDate: false,
+      address: true,
+    });
+    expect(staffSwitchesOf(null, { departments: [], positions: [], extra: {} })).toEqual({
+      avatar: false,
+      personalPhone: false,
+      shortName: false,
+      idCard: false,
+      licence: false,
+      birthDate: false,
+      startDate: false,
+      address: false,
+    });
+    // a record: the record
+    const record = { ...own, avatar: false, address: false };
+    expect(staffSwitchesOf(record, stored)).toBe(record);
+    expect(staffSwitchesSchema.parse({})).toEqual({
+      avatar: false,
+      personalPhone: false,
+      shortName: false,
+      idCard: false,
+      licence: false,
+      birthDate: false,
+      startDate: false,
+      address: false,
+    });
+    expect(staffSwitchesSchema.safeParse({ avatar: true, fax: true }).success).toBe(false);
+    const served = withSwitches(stored, record);
+    expect(served.fields).toEqual({ ...record });
+    expect(withSwitches({ departments: [], positions: [], extra: {} }, record).fields).toEqual(
+      record,
+    );
+    // the list is the one the schema holds
+    expect([...SWITCHES].sort()).toEqual(Object.keys(record).sort());
   });
 
   it('C: A person’s email is optional and kept as a sign-in name is, and the company’s switch for the email sign-in is on until turned off, the QR code’s on until turned off', () => {
@@ -318,31 +457,31 @@ describe('staff', () => {
         extra: {},
       }).success,
     ).toBe(true);
-    expect(staffConfig({ fields: { personalPhone: true, photo: false, qr: true } }).fields).toEqual(
-      { ...DEFAULTS, personalPhone: true, qr: true },
-    );
+    expect(
+      staffConfig({ fields: { personalPhone: true, avatar: false, qr: true } }).fields,
+    ).toEqual({ ...DEFAULTS, personalPhone: true, qr: true });
     // the QR sign-in starts on where the switch was never set, and a saved `false` keeps it off
     expect(staffConfig({}).fields.qr).toBe(true);
-    expect(staffConfig({ fields: { personalPhone: true, photo: false } }).fields.qr).toBe(true);
+    expect(staffConfig({ fields: { personalPhone: true, avatar: false } }).fields.qr).toBe(true);
     expect(
-      staffConfig({ fields: { personalPhone: false, photo: false, qr: false } }).fields.qr,
+      staffConfig({ fields: { personalPhone: false, avatar: false, qr: false } }).fields.qr,
     ).toBe(false);
     // the email sign-in starts on where the switch was never set, and a saved `false` keeps it off
     expect(staffConfig({}).fields.email).toBe(true);
-    expect(staffConfig({ fields: { personalPhone: true, photo: false } }).fields.email).toBe(true);
+    expect(staffConfig({ fields: { personalPhone: true, avatar: false } }).fields.email).toBe(true);
     expect(
-      staffConfig({ fields: { personalPhone: false, photo: false, email: false } }).fields.email,
+      staffConfig({ fields: { personalPhone: false, avatar: false, email: false } }).fields.email,
     ).toBe(false);
     expect(
-      staffConfig({ fields: { personalPhone: false, photo: false, email: true } }).fields.email,
+      staffConfig({ fields: { personalPhone: false, avatar: false, email: true } }).fields.email,
     ).toBe(true);
     // the passkey sign-in starts on where the switch was never set, and a saved `false` keeps it off
     expect(staffConfig({}).fields.passkey).toBe(true);
-    expect(staffConfig({ fields: { personalPhone: true, photo: false } }).fields.passkey).toBe(
+    expect(staffConfig({ fields: { personalPhone: true, avatar: false } }).fields.passkey).toBe(
       true,
     );
     expect(
-      staffConfig({ fields: { personalPhone: false, photo: false, passkey: false } }).fields
+      staffConfig({ fields: { personalPhone: false, avatar: false, passkey: false } }).fields
         .passkey,
     ).toBe(false);
     expect(
@@ -355,7 +494,7 @@ describe('staff', () => {
     ).toBe(true);
     // the start date, the birth date and the address are switches the same way
     expect(
-      staffConfig({ fields: { personalPhone: false, photo: false, startDate: true } }).fields,
+      staffConfig({ fields: { personalPhone: false, avatar: false, startDate: true } }).fields,
     ).toEqual({
       ...DEFAULTS,
       startDate: true,
@@ -403,5 +542,272 @@ describe('the staff copy', () => {
     expect(
       staffCopySchema.safeParse({ changed: true, version, data: { setup, people: [{}] } }).success,
     ).toBe(false);
+  });
+});
+
+describe('a person’s short name and personal information', () => {
+  const full = {
+    ...person,
+    permissions: {},
+    archived: false,
+    shortName: 'Lan',
+    personal: {
+      idCard: '000123456789',
+      licence: { number: 'B200123', class: 'B2', expires: '2030-05-01' },
+      birthDate: '1990-02-03',
+      startDate: '2024-01-02',
+      address: '12 Lê Lợi',
+    },
+    extra: { phone: '0901', personalPhone: '0902', note: 'n' },
+  } as const;
+  const setupWith = (on: Partial<StaffSwitches>) => ({
+    departments: [],
+    positions: [],
+    extra: {},
+    fields: { ...staffSwitchesSchema.parse({}), ...on },
+  });
+  const ALL = Object.fromEntries(SWITCHES.map((key) => [key, true])) as StaffSwitches;
+  const PERSONAL_ITEMS = ['idCard', 'licence', 'birthDate', 'startDate', 'address'] as const;
+
+  it('keeps a short name of 1 to 20 characters, trimmed, and typed personal items: a 12-digit ID card, a licence, two days and an address', () => {
+    expect(shortNameSchema.parse('  Hùng T.  ')).toBe('Hùng T.');
+    for (const bad of ['', '   ', 'x'.repeat(21)])
+      expect(shortNameSchema.safeParse(bad).success).toBe(false);
+    expect(personalSchema.safeParse(full.personal).success).toBe(true);
+    expect(personalSchema.safeParse({}).success).toBe(true);
+    // a licence with no end, as a class A1 licence has none
+    expect(personalSchema.safeParse({ licence: { class: 'A1' } }).success).toBe(true);
+    for (const bad of [
+      { idCard: '00012345678' },
+      { idCard: '0001234567890' },
+      { idCard: '00012345678a' },
+      { licence: { number: 'x'.repeat(21) } },
+      { licence: { number: 'a b' } },
+      { licence: { class: 'Z' } },
+      { licence: { expires: '2030-02-30' } },
+      { birthDate: '03/02/1990' },
+      { startDate: '2024-13-01' },
+      { address: '' },
+      { address: 'x'.repeat(501) },
+      { passport: '1' },
+    ]) {
+      expect(personalSchema.safeParse(bad).success, JSON.stringify(bad)).toBe(false);
+    }
+    expect(employeeSchema.safeParse(full).success).toBe(true);
+    expect(employeeSchema.safeParse({ ...full, shortName: '' }).success).toBe(false);
+    expect(employeeSchema.safeParse({ ...person, extra: {} }).success).toBe(true);
+    // the classes: the 2025 law's fifteen, then the older ones
+    expect(LICENCE_CLASSES.slice(0, 15)).toEqual([
+      'A1',
+      'A',
+      'B1',
+      'B',
+      'C1',
+      'C',
+      'D1',
+      'D2',
+      'D',
+      'BE',
+      'C1E',
+      'CE',
+      'D1E',
+      'D2E',
+      'DE',
+    ]);
+    expect(LICENCE_CLASSES.slice(15)).toEqual([
+      'A2',
+      'A3',
+      'A4',
+      'B2',
+      'E',
+      'FB2',
+      'FC',
+      'FD',
+      'FE',
+    ]);
+  });
+
+  it('is added and saved with both: a save may empty the short name with null, and an add may not', () => {
+    const add = { name: 'Lan', extra: {}, shortName: 'Lan', personal: full.personal };
+    expect(addEmployeeRequestSchema.safeParse(add).success).toBe(true);
+    expect(addEmployeeRequestSchema.safeParse({ ...add, shortName: null }).success).toBe(false);
+    const save = { version: 'a'.repeat(64), name: 'Lan', extra: {}, shortName: null, personal: {} };
+    expect(saveEmployeeRequestSchema.safeParse(save).success).toBe(true);
+    expect(saveEmployeeRequestSchema.safeParse({ ...save, shortName: 'Lan' }).success).toBe(true);
+    expect(
+      saveEmployeeRequestSchema.safeParse({ ...save, personal: { idCard: '1' } }).success,
+    ).toBe(false);
+    // both are optional: an older caller sends neither
+    const { shortName: _s, personal: _p, ...older } = save;
+    expect(saveEmployeeRequestSchema.safeParse(older).success).toBe(true);
+  });
+
+  it('reads an old record’s birth date, start date and address from `extra`, and a value in `personal` wins', () => {
+    const old = { extra: { birthDate: '1990-02-03', startDate: '2024-01-02', address: 'Cũ' } };
+    expect(personalOf(old)).toEqual({
+      birthDate: '1990-02-03',
+      startDate: '2024-01-02',
+      address: 'Cũ',
+    });
+    expect(personalOf({ ...old, personal: { address: 'Mới', idCard: '000123456789' } })).toEqual({
+      birthDate: '1990-02-03',
+      startDate: '2024-01-02',
+      address: 'Mới',
+      idCard: '000123456789',
+    });
+    // a value that is no day, no text or empty is not read, and none is nothing
+    expect(personalOf({ extra: { birthDate: '03/02/1990', startDate: 5, address: '' } })).toEqual(
+      {},
+    );
+    expect(personalOf({ extra: {} })).toEqual({});
+  });
+
+  it('sends a viewer a person by what the company keeps and what the viewer may see: every viewer, every switch, every item', () => {
+    // the short name follows its switch alone, for who sees personal information or not
+    for (const sees of [true, false]) {
+      expect(personFor(full, { setup: setupWith({ shortName: true }), sees }).shortName).toBe(
+        'Lan',
+      );
+      expect(personFor(full, { setup: setupWith({}), sees })).not.toHaveProperty('shortName');
+    }
+    // who does not see: no personal part, whatever is switched on
+    const blind = personFor(full, { setup: setupWith(ALL), sees: false });
+    expect(blind).not.toHaveProperty('personal');
+    expect(JSON.stringify(blind)).not.toMatch(/000123456789|B200123|1990|2024|Lê Lợi|2030/);
+    // who sees: each item only while it is switched on, none of the others
+    for (const item of PERSONAL_ITEMS) {
+      const sent = personFor(full, { setup: setupWith({ [item]: true }), sees: true });
+      expect(sent.personal, item).toEqual({ [item]: full.personal[item] });
+    }
+    expect(personFor(full, { setup: setupWith(ALL), sees: true }).personal).toEqual(full.personal);
+    // every item off: no personal part at all, to who sees it too
+    expect(personFor(full, { setup: setupWith({}), sees: true })).not.toHaveProperty('personal');
+    // a person with nothing kept has none to send
+    expect(
+      personFor(
+        { ...person, permissions: {}, archived: false, extra: {} },
+        {
+          setup: setupWith(ALL),
+          sees: true,
+        },
+      ),
+    ).not.toHaveProperty('personal');
+    // the rest of the person is as stored
+    expect(blind).toMatchObject({ id: ID, code: 'EMP-0001', name: 'Lan', archived: false });
+  });
+
+  it('sends the second phone only while it is on, and never the old personal keys in `extra`', () => {
+    const old = {
+      ...person,
+      permissions: {},
+      archived: false,
+      extra: {
+        phone: '1',
+        personalPhone: '2',
+        birthDate: '1990-02-03',
+        startDate: '2024-01-02',
+        address: 'a',
+      },
+    };
+    const on = personFor(old, { setup: setupWith({ personalPhone: true }), sees: true });
+    expect(on.extra).toEqual({ phone: '1', personalPhone: '2' });
+    const off = personFor(old, { setup: setupWith({}), sees: true });
+    expect(off.extra).toEqual({ phone: '1' });
+    // an old record's dates and address go out in `personal` where they are on and seen
+    expect(personFor(old, { setup: setupWith(ALL), sees: true }).personal).toEqual({
+      birthDate: '1990-02-03',
+      startDate: '2024-01-02',
+      address: 'a',
+    });
+    expect(personFor(old, { setup: setupWith(ALL), sees: false })).not.toHaveProperty('personal');
+  });
+
+  it('keeps on a save what the saver was not sent: by switch, by right and by what is absent', () => {
+    const stored = { ...full, extra: { phone: '1', personalPhone: '2' } };
+    const saver = { extra: { phone: '9' } };
+    const all = { setup: setupWith({ ...ALL, personalPhone: false }), sees: true };
+    // `personal` absent keeps every item, and `shortName` absent keeps it
+    const kept = keptPerson(saver, stored, all);
+    expect(kept.personal).toEqual(full.personal);
+    expect(kept.shortName).toBe('Lan');
+    // the second phone is kept while it is off, and written while it is on
+    expect(kept.extra).toEqual({ phone: '9', personalPhone: '2' });
+    expect(
+      keptPerson({ extra: { personalPhone: '7' } }, stored, {
+        ...all,
+        setup: setupWith({ personalPhone: true }),
+      }).extra,
+    ).toEqual({ personalPhone: '7' });
+    // an item left out of `personal` is emptied, and one sent is written
+    const sent = keptPerson(
+      { ...saver, shortName: 'Lan T', personal: { idCard: '000123456780', address: 'Mới' } },
+      stored,
+      all,
+    );
+    expect(sent.personal).toEqual({ idCard: '000123456780', address: 'Mới' });
+    expect(sent.shortName).toBe('Lan T');
+    // `shortName: null` empties it, and everything emptied leaves no `personal` at all
+    const emptied = keptPerson({ ...saver, shortName: null, personal: {} }, stored, all);
+    expect(emptied).not.toHaveProperty('shortName');
+    expect(emptied).not.toHaveProperty('personal');
+    // an empty licence is no licence
+    expect(keptPerson({ ...saver, personal: { licence: {} } }, stored, all)).not.toHaveProperty(
+      'personal',
+    );
+    // who does not see keeps every stored item, whatever was sent
+    const blind = keptPerson({ ...saver, personal: { idCard: '000999999999' } }, stored, {
+      setup: setupWith(ALL),
+      sees: false,
+    });
+    expect(blind.personal).toEqual(full.personal);
+    // an item switched off is kept, whatever who sees it sends, and the others are written
+    for (const item of PERSONAL_ITEMS) {
+      const result = keptPerson({ ...saver, personal: { address: 'Mới' } }, stored, {
+        setup: setupWith({ ...ALL, [item]: false }),
+        sees: true,
+      });
+      expect(result.personal?.[item], item).toEqual(full.personal[item]);
+      if (item !== 'address') expect(result.personal?.address).toBe('Mới');
+    }
+    // a short name switched off is kept, and not written
+    const off = keptPerson({ ...saver, shortName: 'Khác' }, stored, {
+      setup: setupWith({}),
+      sees: true,
+    });
+    expect(off.shortName).toBe('Lan');
+    // the old keys leave `extra` for `personal`, at the next save by whoever saves
+    const old = {
+      ...person,
+      permissions: {},
+      archived: false,
+      extra: { birthDate: '1990-02-03', address: 'Cũ', phone: '1' },
+    };
+    const moved = keptPerson(
+      { extra: { phone: '1', birthDate: '1990-02-03', address: 'Cũ' } },
+      old,
+      { setup: setupWith({}), sees: false },
+    );
+    expect(moved.extra).toEqual({ phone: '1' });
+    expect(moved.personal).toEqual({ birthDate: '1990-02-03', address: 'Cũ' });
+    // an add: nothing stored
+    expect(
+      keptPerson({ extra: {}, shortName: 'Lan', personal: full.personal }, { extra: {} }, all),
+    ).toMatchObject({
+      shortName: 'Lan',
+      personal: full.personal,
+    });
+  });
+
+  it('draws the avatar’s letters from the short name’s first two words, else the name’s last word', () => {
+    expect(avatarLetters('Nguyễn Thị Lan')).toBe('L');
+    expect(avatarLetters('Nguyễn Thị Lan', 'Lan')).toBe('L');
+    expect(avatarLetters('Trần Hùng Tuấn', 'Hùng T.')).toBe('HT');
+    expect(avatarLetters('Trần Hùng Tuấn', 'Hùng Tuấn Anh')).toBe('HT');
+    expect(avatarLetters('  Lê Minh Châu  ')).toBe('C');
+    // capitals, a composed letter whole, whether it was typed composed or not
+    expect(avatarLetters('Võ Thanh đạt')).toBe('Đ');
+    expect(avatarLetters('Ngô Ân'.normalize('NFD'))).toBe('Â'.normalize('NFC'));
+    expect(avatarLetters('Ơ'.normalize('NFD'))).toHaveLength(1);
+    expect(avatarLetters('Nam', '  Ơn ')).toBe('Ơ');
   });
 });

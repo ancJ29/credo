@@ -425,6 +425,16 @@ describe('the import page', () => {
     expect(screen.getByText(words.import.doneInvalid.replace('{{count}}', '1'))).toBeTruthy();
   });
 
+  it('refuses in the preview a personal item that is not valid, naming its column, and adds the rows that hold', async () => {
+    openApp('/staff/import');
+    await chooseAndRead(await staffFile([{ name: 'Một', idCard: '123' }, { name: 'Hai' }]));
+
+    expect(await screen.findByText(summary(1, 2, 1))).toBeTruthy();
+    expect(
+      screen.getByText(words.import.refusedPersonal.replace('{{field}}', words.addPerson.idCard)),
+    ).toBeTruthy();
+  });
+
   it('refuses in the preview a row whose details together are too long, as the add would', async () => {
     openApp('/staff/import');
     await chooseAndRead(

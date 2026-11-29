@@ -35,8 +35,8 @@ describe('the walk’s settings steps, replayed on the real router and the fake'
     expect(screen.queryByTestId('save-bar')).toBeNull();
 
     await toLanding();
-    await userEvent.click(await card(words.group.staff.name));
-    await screen.findByRole('heading', { level: 2, name: words.group.staff.name });
+    await userEvent.click(await card(words.group.orders.name));
+    await screen.findByRole('heading', { level: 2, name: words.group.orders.name });
     expect(screen.getByText(words.comingTitle)).toBeTruthy();
   });
 

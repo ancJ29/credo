@@ -15,6 +15,8 @@ export const SAMPLES: Record<
   Language,
   {
     person: string;
+    shortName: string;
+    shortNameTwo: string;
     phone: string;
     people: readonly { name: string; phone: string }[];
     lines: readonly { name: string; quantity: number; amount: number }[];
@@ -56,6 +58,8 @@ export const SAMPLES: Record<
 > = {
   en: {
     person: 'An Nguyen',
+    shortName: 'An',
+    shortNameTwo: 'An N.',
     phone: '0901 234 567',
     people: [
       { name: 'An Nguyen', phone: '0901 234 567' },
@@ -112,6 +116,8 @@ export const SAMPLES: Record<
   },
   vi: {
     person: 'Nguyễn Văn An',
+    shortName: 'An',
+    shortNameTwo: 'An V.',
     phone: '0901 234 567',
     people: [
       { name: 'Nguyễn Văn An', phone: '0901 234 567' },

@@ -54,6 +54,10 @@ import {
   ROUTES,
   rootPasswordReplySchema,
   rootPasswordRoute,
+  clientStaffSwitchesRoute,
+  saveStaffSwitchesRequestSchema,
+  staffSwitchesConflictSchema,
+  staffSwitchesReplySchema,
   sameOperatorName,
   saveConfigRequestSchema,
   servicesReplySchema,
@@ -92,6 +96,7 @@ describe('the wire contract', () => {
     expect(employeeRoutes.restore('i')).toBe('/api/employees/i/restore');
     expect(employeeRoutes.password('i')).toBe('/api/employees/i/password');
     expect(employeeRoutes.history('i')).toBe('/api/employees/i/history');
+    expect(employeeRoutes.historyBy('i')).toBe('/api/employees/i/history/by');
     expect(employeeRoutes.code('i')).toBe('/api/employees/i/code');
     expect(employeeRoutes.photo('i')).toBe('/api/employees/i/photo');
   });
@@ -438,6 +443,31 @@ describe('the operator’s passkey ceremonies', () => {
     expect(deleteClientReplySchema.safeParse({ left: 1.5 }).success).toBe(false);
     expect(deleteClientReplySchema.safeParse({}).success).toBe(false);
     expect(confirmActSchema.safeParse('delete-client').success).toBe(true);
+  });
+
+  it('A client’s staff switches are read and saved at a route named by the code, the save over the tag read or none', () => {
+    expect(clientStaffSwitchesRoute('acme-vn')).toBe(
+      '/api/operator/clients/acme-vn/staff-switches',
+    );
+    const switches = { avatar: true };
+    expect(staffSwitchesReplySchema.parse({ switches, version: null }).switches.address).toBe(
+      false,
+    );
+    expect(staffSwitchesReplySchema.safeParse({ switches, version: 'v1' }).success).toBe(true);
+    expect(staffSwitchesReplySchema.safeParse({ switches }).success).toBe(false);
+    expect(
+      saveStaffSwitchesRequestSchema.safeParse({ switches, version: 'a'.repeat(64) }).success,
+    ).toBe(true);
+    expect(saveStaffSwitchesRequestSchema.safeParse({ switches, version: null }).success).toBe(
+      true,
+    );
+    expect(saveStaffSwitchesRequestSchema.safeParse({ switches, version: '' }).success).toBe(false);
+    expect(saveStaffSwitchesRequestSchema.safeParse({ switches }).success).toBe(false);
+    const current = { switches: {}, version: 'v1' };
+    expect(staffSwitchesConflictSchema.safeParse({ error: 'Conflict', current }).success).toBe(
+      true,
+    );
+    expect(staffSwitchesConflictSchema.safeParse({ error: 'Conflict' }).success).toBe(false);
   });
 
   it('A client’s root password is set at a route named by the code, and answers the made one or none', () => {

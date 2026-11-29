@@ -32,6 +32,8 @@ import {
   meReplySchema,
   ownPasskeyListReplySchema,
   ownPasskeyRemovedReplySchema,
+  ownHistoryReplySchema,
+  personActorId,
   personHistoryReplySchema,
   personPasskeysReplySchema,
   clientLinkPath,
@@ -59,6 +61,7 @@ import {
   numberText,
   staffConfig,
   staffSetupDocSchema,
+  staffSwitchesReplySchema,
 } from '@credo/shared';
 import {
   DEMO_CLIENTS,
@@ -177,6 +180,11 @@ describe('the fake Api', () => {
       personHistoryReplySchema,
       await api.personHistory(DEMO_EMPLOYEES[0]?.id ?? ''),
     );
+    parses(
+      'personHistoryBy',
+      ownHistoryReplySchema,
+      await api.personHistoryBy(DEMO_EMPLOYEES[0]?.id ?? ''),
+    );
     const lan = fake('', { client: `fake.session.${DEMO_EMPLOYEES[0]?.id}` });
     parses('ownPasskeys', ownPasskeyListReplySchema, { passkeys: await lan.ownPasskeys() });
     parses(
@@ -226,7 +234,11 @@ describe('the fake Api', () => {
     const setup = await api.getStaffSetup();
     parses('getStaffSetup', staffSetupDocSchema, setup);
     const savedSetup = await api.saveStaffSetup(
-      { departments: [{ name: 'Mới', permissions: {}, extra: {} }], positions: [], extra: {} },
+      {
+        departments: [...setup.setup.departments, { name: 'Mới', permissions: {}, extra: {} }],
+        positions: setup.setup.positions,
+        extra: {},
+      },
       setup.version,
     );
     parses(
@@ -483,6 +495,17 @@ describe('the fake Api', () => {
       rootPasswordReplySchema,
       await api.setRootPassword('hoa-sen', { password: null, confirm: CONFIRM }),
     );
+    const switches = await api.getStaffSwitches('hoa-sen');
+    parses('getStaffSwitches', staffSwitchesReplySchema, switches);
+    const switched = await api.setStaffSwitches('hoa-sen', {
+      switches: switches.switches,
+      version: null,
+    });
+    parses(
+      'setStaffSwitches',
+      staffSwitchesReplySchema,
+      switched.kind === 'saved' ? switched.doc : null,
+    );
     parses(
       'deleteClient',
       deleteClientReplySchema,
@@ -504,6 +527,7 @@ describe('the fake Api', () => {
         'ownPasskeyRemove',
         'personPasskeys',
         'personHistory',
+        'personHistoryBy',
         'removePersonPasskeys',
         'signUp',
         'listSignUps',
@@ -574,6 +598,8 @@ describe('the fake Api', () => {
         'saveConfig',
         'makeClient',
         'setRootPassword',
+        'getStaffSwitches',
+        'setStaffSwitches',
         'deleteClient',
         'moveClient',
         'listOperators',
@@ -1111,6 +1137,188 @@ describe('the fake Api', () => {
     expect(await status(api.personHistory('no-one'))).toBe(404);
   });
 
+  it('19b: The fake enters every act a person’s writes make under their own name, and reads them back newest first, with the other person an act was on', async () => {
+    const lanId = DEMO_EMPLOYEES[0]?.id ?? '';
+    const driverId = DEMO_EMPLOYEES[4]?.id ?? '';
+    const held: { client?: string } = { client: `fake.session.${lanId}` };
+    const api = fake('', held);
+    const actions = async (id: string, after?: string) =>
+      (await api.personHistoryBy(id, after)).lines.map((line) => line.action);
+
+    // nothing yet: the data set's own past is no one's history, and the root has none to read
+    expect(await api.personHistoryBy(lanId)).toEqual({ lines: [], next: null });
+
+    const customer = (await api.listCustomers())[0];
+    await api.addCustomer({ code: 'kh-91', name: 'Thêm', extra: {} });
+    await api.saveCustomer(customer.id, { version: 'c1', name: 'Đổi', extra: {} });
+    const product = (await api.listProducts())[0];
+    await api.addProduct({
+      code: 'vt-91',
+      name: 'Thêm',
+      unit: 'bao',
+      price: 5000,
+      stocked: false,
+      extra: {},
+    });
+    await api.saveProduct(product.id, {
+      version: 'p1',
+      name: 'Đổi',
+      unit: 'bao',
+      price: 1000,
+      stocked: false,
+      extra: {},
+    });
+    const week = await api.listOrders('2026-10-29', DEMO_TODAY);
+    const draft = week.find((one) => one.state === 'draft')!;
+    const read = await api.getOrder(draft.day, draft.id);
+    const line = { productId: DEMO_PRODUCTS[1].id, quantity: 2 };
+    const made = await api.createOrder({
+      day: DEMO_TODAY,
+      customerId: DEMO_CUSTOMERS[0].id,
+      lines: [line],
+      extra: {},
+    });
+    const saved = await api.saveOrder(DEMO_TODAY, made.order.id, {
+      day: DEMO_TODAY,
+      customerId: DEMO_CUSTOMERS[0].id,
+      lines: [line, { productId: DEMO_PRODUCTS[2].id, quantity: 1 }],
+      extra: {},
+      version: made.version,
+    });
+    const drivers = await api.listDrivers();
+    await api.confirmOrder(DEMO_TODAY, made.order.id, {
+      version: saved.kind === 'done' ? saved.doc.version : '',
+      driverId: drivers[0].id,
+      day: DEMO_TODAY,
+    });
+    const waiting = (await api.listDeliveries(DEMO_TODAY)).find((one) => one.state === 'waiting')!;
+    await api.cancelDelivery(DEMO_TODAY, waiting.id, {
+      version: (await api.getDelivery(DEMO_TODAY, waiting.id)).version,
+    });
+    await api.sendOrder(waiting.order.day, waiting.order.id, {
+      version: (await api.getOrder(waiting.order.day, waiting.order.id)).version,
+      driverId: drivers[0].id,
+      day: DEMO_TODAY,
+    });
+    await api.cancelOrder(draft.day, draft.id, { version: read.version });
+    await api.saveConfig(DEMO_CONFIG, 'v1');
+    await api.savePicture('logo-on-colour', 'data:image/png;base64,iVBORw0KGgo=', null);
+    const config = await api.getStaffSetup();
+    await api.saveStaffSetup(config.setup, config.version);
+    const added = await api.addEmployee({ name: 'Mới', code: 'EMP-0100', extra: {} });
+    if (added.kind !== 'added') throw new Error('a free code is added');
+    const newcomer = added.reply.employee.employee;
+    await api.saveEmployee(newcomer.id, { version: 'e1', name: 'Mới Hơn', extra: {} });
+    const own = await api.getEmployee(lanId);
+    await api.saveEmployee(lanId, {
+      version: own.version,
+      name: 'Lan Mới',
+      extra: own.employee.extra,
+    });
+
+    held.client = 'fake.session';
+    const acts = [
+      'customer.create',
+      'customer.save',
+      'product.create',
+      'product.save',
+      'order.create',
+      'order.save',
+      'order.confirm',
+      'delivery.cancel',
+      'order.send',
+      'order.cancel',
+      'config.save',
+      'config.picture',
+      'staff.setup',
+      'employee.create',
+      'employee.save',
+      'employee.save',
+    ];
+    // newest first, a page of twenty, and the acts of a person on others carry the other's id
+    const mine = await api.personHistoryBy(lanId);
+    expect(mine.lines.map((one) => one.action)).toEqual([...acts].reverse());
+    expect(mine.next).toBeNull();
+    expect(mine.lines[0]).toMatchObject({ action: 'employee.save', changed: ['name'] });
+    expect(mine.lines[0]).not.toHaveProperty('target');
+    expect(mine.lines[1]).toMatchObject({ action: 'employee.save', target: newcomer.id });
+    expect(mine.lines[2]).toMatchObject({ action: 'employee.create', target: newcomer.id });
+    expect(await actions(newcomer.id)).toEqual([]);
+
+    // the day's close, and a driver's photo and delivery, are entered under their own person
+    const closer = { client: `fake.session.${lanId}` };
+    const settling = fake('', closer);
+    const tungId = DEMO_EMPLOYEES.find((one) => one.code === 'EMP-0005')!.id;
+    const closing = await settling.closeDay(
+      DEMO_TODAY,
+      tungId,
+      closeRequestFor(driverDay(await settling.listDeliveries(DEMO_TODAY), tungId), 1),
+    );
+    expect(closing.kind).toBe('closed');
+    closer.client = 'fake.session';
+    expect((await settling.personHistoryBy(lanId)).lines.map((one) => one.action)).toEqual([
+      'reconciliation.close',
+    ]);
+
+    const drove = { client: `fake.session.${driverId}` };
+    const driving = fake('', drove);
+    const toDeliver = (await driving.myDeliveries(DEMO_TODAY)).find(
+      (one) => one.state === 'waiting',
+    )!;
+    const address = await driving.askPhotoAddress(
+      DEMO_TODAY,
+      toDeliver.id,
+      photoAddressRequestOf(DEMO_WALK_PROOF),
+    );
+    await driving.putPhoto(address.kind === 'address' ? address.url : '', DEMO_WALK_PROOF);
+    await driving.deliver(DEMO_TODAY, toDeliver.id, { version: 'g1' });
+    drove.client = 'fake.session';
+    expect((await driving.personHistoryBy(driverId)).lines.map((one) => one.action)).toEqual([
+      'delivery.deliver',
+      'delivery.photo',
+    ]);
+  });
+
+  it('19c: The fake pages what a person did twenty at a time, drops the lines the viewer’s page does not show, and refuses a read as the real one does', async () => {
+    const lanId = DEMO_EMPLOYEES[0]?.id ?? '';
+    const hungId = DEMO_EMPLOYEES[1]?.id ?? '';
+    const held: { client?: string } = { client: `fake.session.${lanId}` };
+    const api = fake('', held, true);
+    const customer = (await api.listCustomers())[0];
+    for (let n = 0; n < 21; n++) {
+      const read = await api.getCustomer(customer.id);
+      await api.saveCustomer(customer.id, { version: read!.version, name: `N${n}`, extra: {} });
+    }
+    // an act on an item the company keeps, then switches off, is no line
+    await api.issueQr(hungId);
+    held.client = 'fake.session';
+    expect((await api.personHistoryBy(lanId)).lines[0]?.action).toBe('employee.qr');
+    const first = await api.personHistoryBy(lanId);
+    expect(first.lines).toHaveLength(20);
+    expect(first.next).toBe(first.lines.at(-1)?.id);
+    const second = await api.personHistoryBy(lanId, first.next ?? '');
+    expect(second.lines).toHaveLength(2);
+    expect(second.next).toBeNull();
+    expect(await status(api.personHistoryBy(lanId, 'not-a-line'))).toBe(400);
+
+    const config = await api.getStaffSetup();
+    await api.saveStaffSetup(
+      { ...config.setup, fields: { ...staffConfig(config.setup).fields, qr: false } },
+      config.version,
+    );
+    expect((await api.personHistoryBy(lanId)).lines[0]?.action).toBe('customer.save');
+    expect((await api.personHistoryBy(lanId)).lines.map((one) => one.action)).not.toContain(
+      'employee.qr',
+    );
+
+    expect(await status(fake('').personHistoryBy(lanId))).toBe(401);
+    held.client = `fake.session.${DEMO_EMPLOYEES[4]?.id}`;
+    expect(await status(api.personHistoryBy(lanId))).toBe(403);
+    held.client = 'fake.session';
+    expect(await status(api.personHistoryBy('no-one'))).toBe(404);
+    expect(personActorId(lanId)).toBe(`employee.${lanId}`);
+  });
+
   it('18: The fake takes a sign-up and shows its address waiting, refuses a taken, a kept and a waiting address, and a full queue', async () => {
     const held: { client?: string } = {};
     const code = { current: null as string | null };
@@ -1305,7 +1513,10 @@ describe('the fake Api', () => {
     const { api: plain } = fakeParts('?fake', memory())!;
     expect((await plain.getStaffSetup()).setup.fields).toEqual({
       personalPhone: true,
-      photo: true,
+      avatar: true,
+      shortName: true,
+      idCard: true,
+      licence: true,
       startDate: true,
       birthDate: true,
       address: true,
@@ -1464,6 +1675,7 @@ describe('the fake Api’s staff', () => {
         'staff.canCreate': true,
         'staff.canEdit': true,
         'staff.canDelete': true,
+        'staff.canSeePersonal': true,
         'settings.canEdit': false,
         'orders.canView': true,
         'orders.canEdit': true,
@@ -1476,6 +1688,7 @@ describe('the fake Api’s staff', () => {
       'staff.canCreate': false,
       'staff.canEdit': false,
       'staff.canDelete': false,
+      'staff.canSeePersonal': false,
       'settings.canEdit': false,
       'orders.canView': false,
       'orders.canEdit': false,
@@ -1990,34 +2203,316 @@ describe('the fake Api’s record and list', () => {
     const { setup, version } = await api.getStaffSetup();
     expect(setup.fields).toEqual({
       personalPhone: true,
-      photo: true,
+      avatar: true,
+      shortName: true,
+      idCard: true,
+      licence: true,
       startDate: true,
       birthDate: true,
       address: true,
     });
     expect(setup.customFields).toHaveLength(4);
 
+    // the switches are credo's: a save sending them off leaves them on
     const changed = {
       ...setup,
-      fields: { personalPhone: false, photo: false },
+      fields: { personalPhone: false, avatar: false, qr: false },
       customFields: [],
       numbering: { prefix: 'X-', digits: 2 },
     };
     const kept = await api.saveStaffSetup(changed, version);
-    expect(kept.kind === 'saved' && kept.doc.setup).toMatchObject(changed);
+    expect(kept.kind === 'saved' && kept.doc.setup).toMatchObject({
+      ...changed,
+      fields: { ...setup.fields, qr: false },
+    });
 
     const bare = await api.saveStaffSetup(
-      { departments: [], positions: [], extra: {} },
+      { departments: setup.departments, positions: setup.positions, extra: {} },
       kept.kind === 'saved' ? kept.doc.version : '',
     );
     expect(bare.kind === 'saved' && bare.doc.setup).toEqual({
-      departments: [],
-      positions: [],
-      fields: changed.fields,
+      departments: setup.departments,
+      positions: setup.positions,
+      fields: { ...setup.fields, qr: false },
       customFields: changed.customFields,
       numbering: changed.numbering,
       extra: {},
     });
+  });
+});
+
+describe('the fake’s short name and personal information', () => {
+  const [lan, , chau, , tung] = DEMO_EMPLOYEES;
+  /** The fake as a data-set person is signed in to it. */
+  const as = (who: (typeof DEMO_EMPLOYEES)[number] | undefined) =>
+    fake('', { client: `fake.session.${who?.id}` });
+  const SECRETS = /000100000005|C0054321|1985-01-30|Lê Lợi/;
+
+  it('sends the root and the office all of a person, and a viewer without the right only the short name, in the page, the list and the copy', async () => {
+    const api = fake();
+    const page = await api.getEmployee(tung?.id ?? '');
+    expect(page.employee.shortName).toBe('Tùng');
+    expect(page.employee.personal?.licence).toEqual({
+      number: 'C0054321',
+      class: 'C',
+      expires: '2029-08-21',
+    });
+    expect(page.employee.extra).not.toHaveProperty('birthDate');
+    const listed = (await api.listEmployees()).find((one) => one.id === tung?.id);
+    expect(listed?.personal?.idCard).toBe('000100000005');
+    const copy = await api.staffCopy('');
+    expect(
+      copy.changed &&
+        copy.data.people.find((one) => one.employee.id === tung?.id)?.employee.personal,
+    ).toBeDefined();
+    const office = await api.signIn('EMP-0001', 'pw');
+    expect(office.user.permissions['staff.canSeePersonal']).toBe(true);
+
+    // Châu is in the warehouse: the right is the office's alone
+    const blind = as(chau);
+    const sent = await blind.getEmployee(tung?.id ?? '');
+    expect(sent.employee.shortName).toBe('Tùng');
+    expect(sent.employee).not.toHaveProperty('personal');
+    expect(JSON.stringify(await blind.listEmployees())).not.toMatch(SECRETS);
+    const blindCopy = await blind.staffCopy('');
+    expect(JSON.stringify(blindCopy)).not.toMatch(SECRETS);
+    // the copy's version follows the viewer's right
+    expect(copy.version).not.toBe(blindCopy.version);
+  });
+
+  it('refuses a save or an add carrying `personal` from who lacks the right, 403, and a save without it keeps what is stored', async () => {
+    const api = as(chau);
+    const found = await api.getEmployee(tung?.id ?? '');
+    const save = { version: found.version, name: found.employee.name, extra: found.employee.extra };
+    expect(
+      await status(
+        api.saveEmployee(tung?.id ?? '', { ...save, personal: { idCard: '000999999999' } }),
+      ),
+    ).toBe(403);
+    expect(await status(api.addEmployee({ name: 'Mai', extra: {}, personal: {} }))).toBe(403);
+
+    const saved = await api.saveEmployee(tung?.id ?? '', { ...save, shortName: 'Tùng K.' });
+    expect(saved.kind === 'saved' && saved.doc.employee.shortName).toBe('Tùng K.');
+    // the office reads what was stored, nothing lost
+    expect((await as(lan).getEmployee(tung?.id ?? '')).employee.personal?.idCard).toBe(
+      '000100000005',
+    );
+  });
+
+  it('writes an old record’s dates into `personal` at its next save, an item switched off or left out as the BFF keeps it, and `shortName: null` empties it', async () => {
+    const api = fake();
+    const found = await api.getEmployee(chau?.id ?? '');
+    const kept = await api.saveEmployee(chau?.id ?? '', {
+      version: found.version,
+      name: found.employee.name,
+      extra: { ...found.employee.extra, birthDate: '1991-11-23', address: 'Mới' },
+      shortName: null,
+      personal: { startDate: '2024-03-04' },
+    });
+    const doc = kept.kind === 'saved' ? kept.doc : null;
+    expect(doc?.employee).not.toHaveProperty('shortName');
+    expect(doc?.employee.personal).toEqual({ startDate: '2024-03-04' });
+    expect(doc?.employee.extra).not.toHaveProperty('address');
+    // the add carries both, and is sent them back
+    const added = await api.addEmployee({
+      name: 'Mai',
+      extra: {},
+      shortName: 'Linh',
+      personal: { idCard: '000200000009' },
+    });
+    expect(added.kind === 'added' && added.reply.employee.employee).toMatchObject({
+      shortName: 'Linh',
+      personal: { idCard: '000200000009' },
+    });
+  });
+
+  it('refuses the photo, read and saved, while the avatar is off', async () => {
+    const storage = memory();
+    const api = createFakeApi({
+      device: { authId: () => 'fake.session', operatorAuthId: () => 'fake.operator' },
+      cue: parseCue(null),
+      storage,
+    });
+    await api.setStaffSwitches(DEMO_CODE, {
+      switches: { ...(await api.getStaffSwitches(DEMO_CODE)).switches, avatar: false },
+      version: null,
+    });
+    expect(await status(api.getPhoto(lan?.id ?? ''))).toBe(403);
+    expect(await status(api.savePhoto(lan?.id ?? '', { photo: DEMO_PHOTO, version: '' }))).toBe(
+      403,
+    );
+  });
+});
+
+describe('the staff switches in the fake', () => {
+  const OFF = {
+    avatar: false,
+    personalPhone: false,
+    shortName: false,
+    idCard: false,
+    licence: false,
+    birthDate: false,
+    startDate: false,
+    address: false,
+  };
+  const KEY = `credo.fake.staffSwitches.${DEMO_CODE}`;
+  const withStorage = (
+    storage = memory(),
+    cue = '',
+    held = { operator: 'fake.operator', client: 'fake.session' },
+  ) => ({
+    storage,
+    api: createFakeApi({
+      device: { authId: () => held.client, operatorAuthId: () => held.operator },
+      cue: parseCue(cue || null),
+      storage,
+    }),
+  });
+
+  it('reads the demo company as its setup left it, a company made since as all off, and saves over the tag read', async () => {
+    const { api } = withStorage();
+
+    const first = await api.getStaffSwitches(DEMO_CODE);
+    expect(first).toEqual({
+      switches: {
+        personalPhone: true,
+        avatar: true,
+        shortName: true,
+        idCard: true,
+        licence: true,
+        startDate: true,
+        birthDate: true,
+        address: true,
+      },
+      version: null,
+    });
+    await api.makeClient('another-one', 'Another One');
+    expect(await api.getStaffSwitches('another-one')).toEqual({ switches: OFF, version: null });
+
+    const saved = await api.setStaffSwitches(DEMO_CODE, {
+      switches: { ...first.switches, avatar: false, address: false },
+      version: null,
+    });
+    expect(saved.kind === 'saved' && saved.doc.version).toMatch(/^[0-9a-f]{64}$/);
+    const doc = saved.kind === 'saved' ? saved.doc : null;
+    expect(await api.getStaffSwitches(DEMO_CODE)).toEqual(doc);
+    const again = await api.setStaffSwitches(DEMO_CODE, { switches: OFF, version: doc!.version });
+    expect(again.kind === 'saved' && again.doc.version).not.toBe(doc!.version);
+    // an old tag, and none where one is kept, are conflicts with the switches as they are now
+    for (const version of [doc!.version, null]) {
+      const stale = await api.setStaffSwitches(DEMO_CODE, { switches: first.switches, version });
+      expect(stale).toEqual({
+        kind: 'conflict',
+        current: again.kind === 'saved' ? again.doc : null,
+      });
+    }
+  });
+
+  it('serves the company’s setup, its copy and a person’s history with credo’s switches, and keeps them against the root’s save', async () => {
+    const { api } = withStorage();
+    const before = await api.getStaffSetup();
+    await api.setStaffSwitches(DEMO_CODE, {
+      switches: { ...OFF, birthDate: true },
+      version: null,
+    });
+
+    const served = await api.getStaffSetup();
+    expect(served.setup.fields).toMatchObject({ ...OFF, birthDate: true });
+    expect(served.version).toBe(before.version);
+    const copy = await api.staffCopy('');
+    expect(copy.changed && copy.data.setup).toEqual(served.setup);
+    const saved = await api.saveStaffSetup(
+      { ...served.setup, fields: { ...served.setup.fields!, birthDate: false, qr: true } },
+      served.version,
+    );
+    expect(saved.kind === 'saved' && saved.doc.setup.fields).toMatchObject({
+      birthDate: true,
+      qr: true,
+    });
+    // the photo item reads in a person's history
+    const history = await api.personHistory(DEMO_EMPLOYEES[3].id);
+    expect(history.lines.some((line) => line.action === 'employee.photo')).toBe(false);
+  });
+
+  it('shares what the operator saved with the company’s app of the same tab, and drops a value that does not read', async () => {
+    const storage = memory();
+    await withStorage(storage).api.setStaffSwitches(DEMO_CODE, {
+      switches: { ...OFF, address: true },
+      version: null,
+    });
+
+    const other = withStorage(storage).api;
+    expect((await other.getStaffSetup()).setup.fields).toMatchObject({ ...OFF, address: true });
+
+    for (const bad of [
+      'not json',
+      '{"switches":{"fax":true},"version":"x"}',
+      '{"switches":{},"version":null}',
+    ]) {
+      storage.setItem(KEY, bad);
+      const read = await withStorage(storage).api.getStaffSwitches(DEMO_CODE);
+      expect(read.version, bad).toBeNull();
+      expect(read.switches.avatar, bad).toBe(true);
+    }
+  });
+
+  it('refuses as the BFF does: 401 without the operator, 404 for an unknown client, 400 for a malformed save', async () => {
+    const noOperator = createFakeApi({
+      device: { authId: () => null, operatorAuthId: () => null },
+      cue: null,
+    });
+    const { api } = withStorage();
+
+    expect(await status(noOperator.getStaffSwitches(DEMO_CODE))).toBe(401);
+    expect(
+      await status(noOperator.setStaffSwitches(DEMO_CODE, { switches: OFF, version: null })),
+    ).toBe(401);
+    expect(await status(api.getStaffSwitches('nobody'))).toBe(404);
+    expect(await status(api.setStaffSwitches('nobody', { switches: OFF, version: null }))).toBe(
+      404,
+    );
+    expect(await status(api.setStaffSwitches(DEMO_CODE, { switches: OFF, version: 'v1' }))).toBe(
+      400,
+    );
+  });
+
+  it('answers a cue once: 503 on the read and on the save, and a 409 that holds the switches as they are', async () => {
+    for (const cue of ['getStaffSwitches:503', 'setStaffSwitches:503']) {
+      const { api } = withStorage(memory(), cue);
+      const call = cue.startsWith('get')
+        ? () => api.getStaffSwitches(DEMO_CODE)
+        : () => api.setStaffSwitches(DEMO_CODE, { switches: OFF, version: null });
+      expect(await status(call()), cue).toBe(503);
+      expect(await status(call()), cue).toBe('answered');
+    }
+    const { api } = withStorage(memory(), 'setStaffSwitches:409');
+    const stale = await api.setStaffSwitches(DEMO_CODE, { switches: OFF, version: null });
+    expect(stale.kind).toBe('conflict');
+    expect((await api.setStaffSwitches(DEMO_CODE, { switches: OFF, version: null })).kind).toBe(
+      'saved',
+    );
+  });
+
+  it('refuses a save that removes a unit a working person holds, as the BFF does', async () => {
+    const { api } = withStorage();
+    const { setup, version } = await api.getStaffSetup();
+    const held = DEMO_EMPLOYEES.find((person) => person.department !== null && !person.archived)!;
+    const without = (id: string) => setup.departments.filter((unit) => unit.id !== id);
+
+    expect(
+      await status(
+        api.saveStaffSetup({ ...setup, departments: without(held.department!.id) }, version),
+      ),
+    ).toBe(400);
+    expect(
+      await status(
+        api.saveStaffSetup(
+          { ...setup, positions: setup.positions.filter((u) => u.id !== held.position?.id) },
+          version,
+        ),
+      ),
+    ).toBe(400);
+    expect((await api.getStaffSetup()).version).toBe(version);
   });
 });
 

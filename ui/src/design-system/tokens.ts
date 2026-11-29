@@ -20,6 +20,9 @@ export const WIDTHS = {
   table: 640,
 } as const;
 
+/** The phone's width as a media query: below the `sm` break the frame and the stylesheets use. Its one home, read by `usePhone` and by the dialog. */
+export const PHONE_QUERY = '(max-width: 47.99em)';
+
 /** The icon sizes in px, by where the icon sits: a screen names the place, never the number. The
  * screens write the numbers today (the guideline's values page). */
 export const ICON_SIZES = { inline: 14, field: 16, button: 18, bar: 22, mark: 36 } as const;
@@ -37,8 +40,8 @@ export const ANGLES = { header: BRAND_SHADES.deg, menu: 180 } as const;
  */
 export const WEIGHTS = { label: 500, emphasis: 600, title: 700 } as const;
 
-/** The sizes in px that a screen's own prop and a frame stylesheet both draw: the language chip's. */
-export const SIZES = { chip: 12 } as const;
+/** The sizes in px that a screen's own prop and a frame stylesheet both draw: the language chip's, and a person's avatar in a list's row and on their page. */
+export const SIZES = { chip: 12, avatarRow: 28, avatarPage: 96 } as const;
 
 /**
  * The text styles the screens draw, read by name as props: `<Text {...TYPE.caption}>`. A use that

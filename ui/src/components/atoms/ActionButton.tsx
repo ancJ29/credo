@@ -11,7 +11,7 @@ const LOOKS = {
   danger: { variant: 'filled', color: TONES.danger },
 } as const;
 
-/** The button a page offers an act with: its meaning (the main action, another, a quiet one or a danger) decides its look, at one size and the width of its words; an address makes it a link, busy shows the loader and takes no second press. */
+/** The button a page offers an act with: its meaning (the main action, another, a quiet one or a danger) decides its look, at one size and the width of its words, or the width of its block when it is wide; an address makes it a link, busy shows the loader and takes no second press. */
 export function ActionButton({
   meaning,
   children,
@@ -22,6 +22,7 @@ export function ActionButton({
   disabled,
   icon,
   label,
+  wide,
 }: {
   meaning: 'main' | 'other' | 'quiet' | 'danger';
   children: string;
@@ -32,12 +33,13 @@ export function ActionButton({
   disabled?: boolean;
   icon?: ReactNode;
   label?: string;
+  wide?: boolean;
 }) {
   const shared = {
     ...LOOKS[meaning],
     size: 'sm',
     fw: WEIGHTS.emphasis,
-    style: { width: 'fit-content' },
+    style: { width: wide ? '100%' : 'fit-content' },
     loading: busy,
     disabled,
     leftSection: icon,

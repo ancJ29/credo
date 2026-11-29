@@ -1,5 +1,6 @@
-import type { PhotoReply } from '@credo/shared';
-import { Avatar, FileButton, Group, Image, Stack, Text } from '@mantine/core';
+import { avatarLetters, type PhotoReply } from '@credo/shared';
+import { FileButton, Group, Stack, Text } from '@mantine/core';
+import { PersonAvatar } from '../components/atoms/PersonAvatar';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { IconPhoto } from '@tabler/icons-react';
 import { useState } from 'react';
@@ -15,6 +16,8 @@ type Props = {
   page: PageProps;
   id: string;
   name: string;
+  /** The short name, when the company keeps one: the letters come from it. */
+  shortName?: string;
   /** The photo as it stands, with its version: the page's, since a save of the details redraws the
    * form and must not take the photo's version back to the one first read. */
   held: PhotoReply;
@@ -26,7 +29,7 @@ type Props = {
 
 /** A person's photo: shown, and for whoever may change a person, chosen from a file. The picture
  * is made small in the browser; a save sends the version it was read at. */
-export function PhotoPanel({ page, id, name, held, onHeld, editable }: Props) {
+export function PhotoPanel({ page, id, name, shortName, held, onHeld, editable }: Props) {
   const { t } = useTranslation();
   const [outcome, setOutcome] = useState<Outcome>(null);
 
@@ -57,11 +60,12 @@ export function PhotoPanel({ page, id, name, held, onHeld, editable }: Props) {
   return (
     <DetailCard icon={<IconPhoto size={14} />} title={t('person.photo')}>
       <Group>
-        {held.photo ? (
-          <Image src={held.photo} alt={name} h={96} w={96} fit="cover" radius="md" />
-        ) : (
-          <Avatar name={name} color="initials" size={96} radius="md" aria-hidden />
-        )}
+        <PersonAvatar
+          name={name}
+          letters={avatarLetters(name, shortName)}
+          photo={held.photo}
+          place="page"
+        />
         {!held.photo && <Text c="dimmed">{t('person.photoNone')}</Text>}
       </Group>
       {outcome === 'saved' && <FormMessage kind="saved">{t('person.photoSaved')}</FormMessage>}

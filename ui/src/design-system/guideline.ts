@@ -242,9 +242,15 @@ export const GUIDELINE: {
         followed: 'yes',
       },
       {
-        says: 'A page has one main action, drawn as the filled button, and any other act is the other or the quiet one; a danger is red only at the last step of a delete, which a page of its own confirms (open item 306).',
-        why: 'Two filled buttons ask the person to choose between equals, and a red button before the last step cries danger where there is none; the person finds the next step by its look.',
+        says: 'A page has one main action, drawn as the filled button, and any other act is the other or the quiet one; a danger is red only at the last step of a delete: an act on one record, as switching a person off, is confirmed in a dialog over its page, and what changes a company for good keeps a page of its own (open item 306).',
+        why: 'Two filled buttons ask the person to choose between equals, and a red button before the last step cries danger where there is none; the person finds the next step by its look. A record’s act is asked where the record is, and what cannot be undone for a whole company is asked where nothing else is.',
         heldBy: 'review',
+        followed: 'yes',
+      },
+      {
+        says: 'The act that opens the confirm of a delete (a menu’s item, a sheet’s foot) wears the danger tone in its words and is never filled; the red button is the confirm’s own last press.',
+        why: 'The opening act warns without shouting, so the one filled red button a person meets is the one that cannot be taken back.',
+        heldBy: { check: 'ui/src/components/atoms/ActionMenu.test.tsx' },
         followed: 'yes',
       },
       {
@@ -320,6 +326,9 @@ export const GUIDELINE: {
     },
     sizes: {
       chip: 'The language chip’s size in the header, which a screen’s prop and the frame’s stylesheet both draw. 12 px.',
+      avatarRow: 'A person’s avatar in a list’s row, beside their name. 28 px.',
+      avatarPage:
+        'A person’s avatar on their own page, where it is the picture shown large. 96 px.',
     },
     tones: {
       danger: 'Something failed or will destroy: an error, a delete’s last step.',
@@ -568,6 +577,11 @@ export const GUIDELINE: {
           is: 'content',
           line: 'The name a screen reader says for it, where its words alone do not say which one it is (one in each row of a table).',
         },
+        {
+          prop: 'wide',
+          is: 'meaning',
+          line: 'That it takes the width of its block, as a phone’s sheet draws its buttons.',
+        },
       ],
       decides: [
         {
@@ -597,7 +611,7 @@ export const GUIDELINE: {
           name: 'Danger',
           look: 'red',
           tone: 'danger',
-          line: 'A delete’s last step, on the page that confirms it.',
+          line: 'A delete’s last step, in the dialog or on the page that confirms it.',
         },
       ],
       serves: 'A page has one main action',
@@ -610,7 +624,7 @@ export const GUIDELINE: {
         {
           prop: 'status',
           is: 'meaning',
-          line: 'Which state the record is in: an order’s, a delivery request’s, or a person’s active or not (archived).',
+          line: 'Which state the record is in: an order’s, a delivery request’s, or a person’s working or left (archived).',
         },
       ],
       decides: [
@@ -635,8 +649,12 @@ export const GUIDELINE: {
         { name: 'cancelled', tone: 'danger', line: 'An order or a request cancelled.' },
         { name: 'waiting', tone: 'warning', line: 'A request waiting for its delivery.' },
         { name: 'delivered', tone: 'success', line: 'A request delivered.' },
-        { name: 'active', tone: 'success', line: 'A person who may sign in.' },
-        { name: 'inactive', tone: 'info', line: 'A person who is archived.' },
+        { name: 'active', tone: 'success', line: 'A person who is working and may sign in.' },
+        {
+          name: 'inactive',
+          tone: 'info',
+          line: 'A person who has left: switched off, their record kept.',
+        },
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/components/atoms/StatusBadge.test.tsx' },
@@ -668,6 +686,16 @@ export const GUIDELINE: {
           prop: 'subtitle',
           is: 'content',
           line: 'The line under the title (a code, a day, an intro); none draws none.',
+        },
+        {
+          prop: 'lead',
+          is: 'content',
+          line: 'The record’s picture, before the title; none draws none.',
+        },
+        {
+          prop: 'tags',
+          is: 'content',
+          line: 'The words that mark the record, after the title; none draws none.',
         },
         { prop: 'children', is: 'content', line: 'The page’s body, drawn when its data is ready.' },
       ],
@@ -712,6 +740,16 @@ export const GUIDELINE: {
           is: 'content',
           line: 'The line under the title (a code, a day, an intro), dimmed; none draws none.',
         },
+        {
+          prop: 'lead',
+          is: 'content',
+          line: 'A record’s picture, before the title: a person’s avatar; none draws none.',
+        },
+        {
+          prop: 'tags',
+          is: 'content',
+          line: 'The words that mark the record, after the title and before its chip: a short name.',
+        },
       ],
       decides: [
         { what: 'The title’s style.', from: [{ table: 'TYPE', key: 'pageTitle' }] },
@@ -730,6 +768,10 @@ export const GUIDELINE: {
         {
           name: 'With status and subtitle',
           line: 'The title with the record’s chip, its line under it.',
+        },
+        {
+          name: 'A person',
+          line: 'The avatar, the name, its tag and chip, the line under them and the acts beside.',
         },
       ],
       serves: 'A screen picks parts, never a style',
@@ -1232,6 +1274,283 @@ export const GUIDELINE: {
       followed: { item: 651 },
     },
     {
+      part: 'SideSwitch',
+      takes: [
+        { prop: 'label', is: 'content', line: 'The switch’s name, for a reader of the screen.' },
+        { prop: 'sides', is: 'content', line: 'The sides: each its key and its words.' },
+        { prop: 'value', is: 'content', line: 'The key of the side shown now.' },
+        {
+          prop: 'onChange',
+          is: 'content',
+          line: 'What it does when another side is pressed, by its key.',
+        },
+      ],
+      decides: [],
+      fixes: [
+        'Its look: Mantine’s segmented control, small, across the whole width of its card, the chosen side marked.',
+        'Its order: the sides as given, the first at the start.',
+      ],
+      states: [
+        { name: 'First side', line: 'The first side is chosen and marked.' },
+        { name: 'Second side', line: 'The second side is chosen and marked.' },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/components/atoms/SideSwitch.test.tsx' },
+      followed: { item: 651 },
+      used: true,
+    },
+    {
+      part: 'CheckList',
+      takes: [
+        {
+          prop: 'lines',
+          is: 'content',
+          line: 'The rules: each its words and whether it is met now.',
+        },
+      ],
+      decides: [
+        {
+          what: 'A met line’s colour: the success tone.',
+          from: [{ table: 'TONES', key: 'success' }],
+        },
+        { what: 'The size of a line’s mark.', from: [{ table: 'ICON_SIZES', key: 'field' }] },
+      ],
+      fixes: [
+        'Its frame: Mantine’s bordered paper, a line a row.',
+        'A met line ticked, one not met marked and dimmed; each is said to a reader of the screen as met or not met, in their language.',
+        'Its order: the lines as given.',
+      ],
+      states: [
+        { name: 'None met', line: 'Every line marked and dimmed.' },
+        { name: 'Some met', line: 'The lines met ticked in the success tone, the rest dimmed.' },
+        { name: 'All met', line: 'Every line ticked.' },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/components/atoms/CheckList.test.tsx' },
+      followed: { item: 651 },
+      used: true,
+    },
+    {
+      part: 'Countdown',
+      takes: [
+        { prop: 'endsAt', is: 'content', line: 'The moment it ends, in milliseconds.' },
+        { prop: 'total', is: 'content', line: 'How long it ran from its start, for the bar.' },
+        {
+          prop: 'warnUnder',
+          is: 'meaning',
+          line: 'The time left under which it reads by the second, in the warning tone.',
+        },
+        { prop: 'ended', is: 'content', line: 'The words it says at zero.' },
+      ],
+      decides: [
+        {
+          what: 'Its tone: the success tone while there is time, the warning tone in the last stretch.',
+          from: [
+            { table: 'TONES', key: 'success' },
+            { table: 'TONES', key: 'warning' },
+          ],
+        },
+        { what: 'Its words’ weight.', from: [{ table: 'WEIGHTS', key: 'emphasis' }] },
+      ],
+      fixes: [
+        'Its words: whole minutes while there are more than the threshold, then minutes and seconds, then the ended words.',
+        'Its bar: it follows what the words say, so it stands still as long as they do.',
+        'Its clock: it ticks each second and stops when it is gone.',
+      ],
+      states: [
+        { name: 'In minutes', tone: 'success', line: 'The whole minutes left, over a bar.' },
+        { name: 'In seconds', tone: 'warning', line: 'Minutes and seconds in the last stretch.' },
+        { name: 'Ended', tone: 'warning', line: 'The ended words over an empty bar.' },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/components/atoms/Countdown.test.tsx' },
+      followed: { item: 651 },
+      used: true,
+    },
+    {
+      part: 'ActionMenu',
+      takes: [
+        { prop: 'label', is: 'content', line: 'The button’s name, for a reader of the screen.' },
+        {
+          prop: 'acts',
+          is: 'content',
+          line: 'The acts: each its words, its icon, what it does and whether it is a danger.',
+        },
+      ],
+      decides: [
+        { what: 'A danger’s colour in the menu.', from: [{ table: 'TONES', key: 'danger' }] },
+        { what: 'The size of the button’s dots.', from: [{ table: 'ICON_SIZES', key: 'button' }] },
+      ],
+      fixes: [
+        'Its button: the three dots, in the default look at the height of a small button.',
+        'Its order: the plain acts as given, then a line, then the dangers; a danger is never filled.',
+        'Its place: drawn where it stands, never in a portal, so a screen’s markup holds it.',
+      ],
+      states: [
+        { name: 'Plain acts', line: 'Each act with its icon and words.' },
+        {
+          name: 'With a danger',
+          tone: 'danger',
+          line: 'The danger last, after a line, in the danger tone.',
+        },
+      ],
+      serves: 'The act that opens the confirm of a delete',
+      heldBy: { check: 'ui/src/components/atoms/ActionMenu.test.tsx' },
+      followed: { item: 651 },
+      used: true,
+    },
+    {
+      part: 'PageTabs',
+      takes: [
+        {
+          prop: 'tabs',
+          is: 'content',
+          line: 'The tabs: each its name, its words and what it shows when open.',
+        },
+        { prop: 'value', is: 'content', line: 'The tab that is open; the screen holds it.' },
+        { prop: 'onChange', is: 'content', line: 'What the screen does when another is pressed.' },
+      ],
+      decides: [
+        {
+          what: 'The gap between the line of names and the open panel.',
+          from: [{ table: 'SPACING', key: 'lg' }],
+        },
+      ],
+      fixes: [
+        'Its line: the names at the start over a rule, the open one marked in the brand’s tone.',
+        'Its panels: only the open one is drawn, so what a panel reads, it reads when its tab opens.',
+        'Its phone: the names scroll sideways and never wrap.',
+      ],
+      states: [
+        { name: 'First open', line: 'The first tab marked, its panel under the line.' },
+        { name: 'Another open', line: 'A later tab marked, its panel under the line.' },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/components/organisms/PageTabs.test.tsx' },
+      followed: 'yes',
+    },
+    {
+      part: 'SaveBar',
+      takes: [
+        {
+          prop: 'subject',
+          is: 'content',
+          line: 'Whose changes these are: a group’s or a person’s name.',
+        },
+        {
+          prop: 'fields',
+          is: 'content',
+          line: 'The names of the fields that changed, in the order drawn.',
+        },
+        {
+          prop: 'problem',
+          is: 'content',
+          line: 'What is missing before it can be saved; none draws none.',
+        },
+        { prop: 'busy', is: 'meaning', line: 'Whether the save is under way.' },
+        { prop: 'onUndo', is: 'content', line: 'What Undo does.' },
+      ],
+      decides: [
+        { what: 'The marker’s tone.', from: [{ table: 'TONES', key: 'warning' }] },
+        { what: 'The problem’s tone.', from: [{ table: 'TONES', key: 'danger' }] },
+      ],
+      fixes: [
+        'Its place: sticky at the foot of the screen while the form scrolls, above a phone’s menu bar.',
+        'Its acts: Undo quiet, then the one main Save, which reads Save on a phone; a problem holds the Save back.',
+        'Its count: the words say one change or many, with the subject and the fields.',
+      ],
+      states: [
+        {
+          name: 'Changes',
+          tone: 'warning',
+          line: 'The count, the subject and the fields, Undo and Save.',
+        },
+        {
+          name: 'A problem',
+          tone: 'danger',
+          line: 'The same, with what is missing under it and Save held back.',
+        },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/components/organisms/SaveBar.test.tsx' },
+      followed: 'yes',
+    },
+    {
+      part: 'Dialog',
+      takes: [
+        { prop: 'opened', is: 'meaning', line: 'Whether it is open over its page.' },
+        { prop: 'onClose', is: 'content', line: 'What it does when it is closed.' },
+        { prop: 'title', is: 'content', line: 'Its title.' },
+        {
+          prop: 'subject',
+          is: 'content',
+          line: 'The line under the title, who or what it is about.',
+        },
+        {
+          prop: 'acts',
+          is: 'content',
+          line: 'The foot’s acts: the one main, the others before it, and whether the main is a danger, which is set at the start.',
+        },
+        {
+          prop: 'problem',
+          is: 'content',
+          line: 'What went wrong, said inside it; none says none.',
+        },
+        {
+          prop: 'confirm',
+          is: 'content',
+          line: 'For a confirm: the tone and icon of its tile and the lines of what will happen.',
+        },
+        {
+          prop: 'children',
+          is: 'content',
+          line: 'What it holds: the fields and words of its act.',
+        },
+      ],
+      decides: [
+        {
+          what: 'Its title and header: large at the emphasis weight, the legacy’s padding.',
+          from: [
+            { table: 'TOKENS', key: 'dialogTitle' },
+            { table: 'TOKENS', key: 'dialogHeader' },
+            { table: 'WEIGHTS', key: 'emphasis' },
+          ],
+        },
+        {
+          what: 'A confirm tile’s colour, from its tone.',
+          from: [{ table: 'TONES', key: 'danger' }],
+        },
+        { what: 'The subject’s style: a dimmed note.', from: [{ table: 'TYPE', key: 'caption' }] },
+        { what: 'The gap between its foot’s buttons.', from: [{ table: 'SPACING', key: 'xs' }] },
+      ],
+      fixes: [
+        'Its place: centred from 768, and the whole screen below it (`PHONE_QUERY`), with the foot at the bottom.',
+        'Its foot: the others before the main on a computer, the main last; on a phone each button at full width with the main on top.',
+        'Its main is pressed by Enter in a field, and a danger main is the one red button.',
+        'Its markup: drawn where it stands, never in a portal, so a screen’s markup holds it; it sits outside any form of its page, since it is a form itself.',
+        'Its close button: named in the language shown.',
+      ],
+      states: [
+        { name: 'A form', line: 'A subject, fields and a foot of a cancel and a main.' },
+        {
+          name: 'A made value shown once',
+          line: 'The value with its copy button, and “Done” as the one act.',
+        },
+        { name: 'A countdown', line: 'A code with the time left over a bar, and the code’s link.' },
+        {
+          name: 'A confirm',
+          tone: 'danger',
+          line: 'A tile and the lines of what will happen, the last press a danger.',
+        },
+        { name: 'A refusal', tone: 'danger', line: 'The problem said inside it, over the foot.' },
+        { name: 'On a phone', line: 'The whole screen, its buttons at full width.' },
+      ],
+      serves: 'A page has one main action',
+      heldBy: { check: 'ui/src/components/organisms/Dialog.test.tsx' },
+      followed: { item: 651 },
+      used: true,
+    },
+    {
       part: 'ActionRow',
       takes: [
         {
@@ -1253,6 +1572,225 @@ export const GUIDELINE: {
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/design-system/guideline.test.ts' },
+      followed: { item: 651 },
+      used: true,
+    },
+    {
+      part: 'TickGroup',
+      takes: [
+        { prop: 'label', is: 'content', line: 'The group’s name, beside its own tick.' },
+        { prop: 'line', is: 'content', line: 'The line under the group’s name; none draws none.' },
+        {
+          prop: 'items',
+          is: 'content',
+          line: 'The items: each its key, its words, an optional line and whether it is ticked.',
+        },
+        {
+          prop: 'note',
+          is: 'content',
+          line: 'A line under the items, as who sees them; none draws none.',
+        },
+        {
+          prop: 'onChange',
+          is: 'content',
+          line: 'What it does when an item is ticked or cleared, by its key; the group’s own tick calls it once for each item.',
+        },
+      ],
+      decides: [
+        { what: 'The gap between its ticks.', from: [{ table: 'SPACING', key: 'xs' }] },
+        { what: 'The note’s look.', from: [{ table: 'TYPE', key: 'caption' }] },
+        {
+          what: 'The items’ box: its padding, its indent and its tint.',
+          from: [
+            { table: 'SPACING', key: 'sm' },
+            { table: 'SPACING', key: 'lg' },
+            { table: 'ROLES', key: 'surface-sunken' },
+          ],
+        },
+      ],
+      fixes: [
+        'The group’s tick: ticked when every item is, a dash when some are, empty when none; pressed, it ticks all, or clears all when all were ticked.',
+        'Its items: in the order given, each its own tick, under the group’s.',
+      ],
+      states: [
+        { name: 'All ticked', line: 'The group’s tick is ticked, every item ticked.' },
+        { name: 'Some ticked', line: 'The group’s tick shows a dash.' },
+        { name: 'None ticked', line: 'The group’s tick is empty.' },
+        { name: 'With its note', line: 'A line under the items, small and quiet.' },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/components/molecules/TickGroup.test.tsx' },
+      followed: { item: 651 },
+    },
+    {
+      part: 'OpenableRow',
+      takes: [
+        { prop: 'name', is: 'content', line: 'The row’s name.' },
+        {
+          prop: 'note',
+          is: 'content',
+          line: 'A count or a short note at the end; none draws none.',
+        },
+        { prop: 'mark', is: 'content', line: 'A word in a tag beside the name; none draws none.' },
+        {
+          prop: 'tick',
+          is: 'content',
+          line: 'A tick at the end with its words and what it does; none draws none.',
+        },
+        { prop: 'open', is: 'meaning', line: 'Whether the row is open: the screen holds it.' },
+        { prop: 'onToggle', is: 'content', line: 'What the pencil does.' },
+        {
+          prop: 'openLabel',
+          is: 'content',
+          line: 'The pencil’s words, for whoever cannot see it.',
+        },
+        { prop: 'children', is: 'content', line: 'What opens under the row.' },
+      ],
+      decides: [
+        {
+          what: 'Its padding and the gap between its parts.',
+          from: [
+            { table: 'SPACING', key: 'xs' },
+            { table: 'SPACING', key: 'sm' },
+          ],
+        },
+        { what: 'The line above what opens.', from: [{ table: 'ROLES', key: 'border' }] },
+        { what: 'The pencil’s size.', from: [{ table: 'ICON_SIZES', key: 'field' }] },
+        {
+          what: 'Its name’s weight and its note’s look.',
+          from: [
+            { table: 'TYPE', key: 'bodyStrong' },
+            { table: 'TYPE', key: 'caption' },
+          ],
+        },
+      ],
+      fixes: [
+        'The pencil: at the end, drawn for each row, saying whether it is open.',
+        'What opens: under the row, only while it is open.',
+      ],
+      states: [
+        { name: 'Closed', line: 'The name, its note and the pencil.' },
+        { name: 'Open', line: 'What the screen puts under the row, under a line.' },
+        {
+          name: 'Open, refused',
+          line: 'What opens holds a message saying why the act is refused.',
+        },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/components/molecules/OpenableRow.test.tsx' },
+      followed: { item: 651 },
+    },
+    {
+      part: 'RowList',
+      takes: [
+        { prop: 'rows', is: 'content', line: 'The rows, each an `OpenableRow`.' },
+        { prop: 'addLabel', is: 'content', line: 'The words of the act that adds a row.' },
+        { prop: 'onAdd', is: 'content', line: 'What the add does.' },
+        {
+          prop: 'empty',
+          is: 'content',
+          line: 'The words shown in place of the rows when there are none.',
+        },
+      ],
+      decides: [
+        { what: 'Its edge.', from: [{ table: 'ROLES', key: 'border' }] },
+        { what: 'The gap between the frame and the add.', from: [{ table: 'SPACING', key: 'sm' }] },
+        { what: 'The add’s icon.', from: [{ table: 'ICON_SIZES', key: 'button' }] },
+        { what: 'The empty words’ look.', from: [{ table: 'TYPE', key: 'caption' }] },
+      ],
+      fixes: [
+        'Its rows: in the order given, a line between each, in one frame.',
+        'Its add: a quiet act with a plus, under the frame, drawn also when there are no rows.',
+      ],
+      states: [
+        { name: 'Full', line: 'The rows in a frame, the add under it.' },
+        { name: 'Empty', line: 'The words that say there are none, the add under them.' },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/components/organisms/RowList.test.tsx' },
+      followed: { item: 651 },
+    },
+    {
+      part: 'PersonAvatar',
+      takes: [
+        {
+          prop: 'name',
+          is: 'content',
+          line: 'The person’s name: the photo’s words, and what the tone is made from.',
+        },
+        {
+          prop: 'letters',
+          is: 'content',
+          line: 'The letters drawn when there is no photo, one or two.',
+        },
+        {
+          prop: 'photo',
+          is: 'content',
+          line: 'The person’s photo; none, or null, draws the letters.',
+        },
+        {
+          prop: 'place',
+          is: 'meaning',
+          line: 'Where it sits: a list’s row, or the person’s page.',
+        },
+      ],
+      decides: [
+        {
+          what: 'Its size, from where it sits.',
+          from: [
+            { table: 'SIZES', key: 'avatarRow' },
+            { table: 'SIZES', key: 'avatarPage' },
+          ],
+        },
+      ],
+      fixes: [
+        'Its tone: made from the name, so a person keeps theirs.',
+        'Its corners: square with a soft corner on the page, round in a row.',
+        'Its place in the reading: its letters are a mark beside the name, which a reader of the screen skips; its photo is named by the person.',
+      ],
+      states: [
+        { name: 'A photo', line: 'The photo, at both places.' },
+        { name: 'Two letters', line: 'Two letters on a tone, at both places.' },
+        { name: 'One letter', line: 'One letter on a tone, at both places.' },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/components/atoms/PersonAvatar.test.tsx' },
+      followed: { item: 651 },
+      used: true,
+    },
+    {
+      part: 'PersonName',
+      takes: [
+        { prop: 'name', is: 'content', line: 'The person’s name, the link’s words.' },
+        { prop: 'to', is: 'content', line: 'The address of the person’s page.' },
+        {
+          prop: 'linkState',
+          is: 'content',
+          line: 'What the link carries to the page it opens; none carries none.',
+        },
+        {
+          prop: 'shortName',
+          is: 'content',
+          line: 'The short name, in a tag beside the name; none draws none.',
+        },
+        {
+          prop: 'avatar',
+          is: 'content',
+          line: 'The letters and photo of the avatar before the name; none draws none.',
+        },
+      ],
+      decides: [{ what: 'The gap between its parts.', from: [{ table: 'SPACING', key: 'xs' }] }],
+      fixes: [
+        'Its parts, in a row that does not wrap: the avatar, the name, the short name.',
+        'Its avatar: a `PersonAvatar` in a row’s place.',
+        'Its short name: a `Tag` in the brand’s tone.',
+      ],
+      states: [
+        { name: 'With a short name and an avatar', line: 'The avatar, the name and its tag.' },
+        { name: 'With neither', line: 'The name as a link alone.' },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/components/molecules/PersonName.test.tsx' },
       followed: { item: 651 },
       used: true,
     },
@@ -1463,11 +2001,20 @@ export const GUIDELINE: {
       takes: [
         { prop: 'label', is: 'content', line: 'The name of the fact.' },
         { prop: 'value', is: 'content', line: 'The fact; none draws a dash.' },
+        {
+          prop: 'mark',
+          is: 'meaning',
+          line: 'A word beside the value in a meaning, warning or danger: a licence’s days left.',
+        },
       ],
       decides: [{ what: 'The label’s style.', from: [{ table: 'TYPE', key: 'fieldLabel' }] }],
-      fixes: ['A dash for no value, and the small gap between the label and the value.'],
+      fixes: [
+        'A dash for no value, and the small gap between the label and the value.',
+        'The mark’s look: a `Tag` in the meaning it is given, beside the value.',
+      ],
       states: [
         { name: 'With a value, and with none', line: 'A label over its value, or over a dash.' },
+        { name: 'With a mark', tone: 'warning', line: 'The value with its mark beside it.' },
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/design-system/guideline.test.ts' },

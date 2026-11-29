@@ -512,9 +512,9 @@ describe('C: An email names the person by id in its own record', () => {
     reads.length = 0;
     expect(await status(t, 'lan@x.example', lan.password)).toBe(200);
 
-    expect(byCode).toHaveLength(5);
-    expect(reads).toHaveLength(6);
-    expect(new Set(reads).size).toBe(6);
+    expect(byCode).toHaveLength(6);
+    expect(reads).toHaveLength(7);
+    expect(new Set(reads).size).toBe(7);
   });
 
   it('C: An email whose person’s sign-in record names another person signs no one in', async () => {
@@ -654,7 +654,7 @@ describe('C: A QR code is 32 random bytes kept as their hash, in one record per 
     expect((await me(t, held)).statusCode).toBe(401);
   });
 
-  it('C: A QR code opened reads the client, the code, the person, the setup and the sign-in, and no record twice', async () => {
+  it('C: A QR code opened reads the client, the code, the person, the setup, credo’s switches and the sign-in, and no record twice', async () => {
     const reads: string[] = [];
     const t = await qrTenant({
       wrap: (client): CStorageClient => ({
@@ -672,8 +672,8 @@ describe('C: A QR code is 32 random bytes kept as their hash, in one record per 
     const opened = await openQr(t, bao.id, code.secret);
 
     expect(opened.statusCode).toBe(200);
-    expect(reads).toHaveLength(5);
-    expect(new Set(reads).size).toBe(5);
+    expect(reads).toHaveLength(6);
+    expect(new Set(reads).size).toBe(6);
   });
 
   it('C: Spending a QR code removes the record with its tag, so two openings sign in once', async () => {

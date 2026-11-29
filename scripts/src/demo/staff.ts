@@ -1,4 +1,4 @@
-import type { PermissionLayer } from '@credo/shared';
+import type { PermissionLayer, Personal } from '@credo/shared';
 import { addDays, atMinute, daysBetween, isSunday } from './days';
 import { type DepartmentProfile, MANAGER, SCENARIOS, type ScenarioId } from './scenarios';
 import { type Stream, streamOf } from './stream';
@@ -26,6 +26,8 @@ export type Person = {
   position: string;
   permissions: PermissionLayer;
   archived: boolean;
+  /** The personal items it holds: a driver's licence class, from the built-in licence. */
+  personal?: Personal;
   extra: Record<string, unknown>;
 };
 
@@ -130,7 +132,9 @@ function makePerson(scenario: ScenarioId, s: Stream, taken: Set<string>, draw: D
   const name = uniqueName(s, taken);
   const extra: Record<string, unknown> = { phone: phone(s), started: draw.startedOn };
   if (s.chance(0.3)) extra.personalPhone = phone(s);
-  if (draw.department.licences.length > 0) extra.licence = s.pick(draw.department.licences);
+  // drawn here, where the licence field's value was drawn, so the rest of the draws stay as they were
+  const licences = draw.department.licences;
+  const licence = licences.length > 0 ? s.pick(licences) : null;
   if (draw.department.plate) extra.plate = plate(s, draw.department.plate);
   extra.dependants = s.int(4);
   if (s.chance(0.1)) extra.note = s.pick(NOTES);
@@ -141,6 +145,7 @@ function makePerson(scenario: ScenarioId, s: Stream, taken: Set<string>, draw: D
     position: position.name,
     permissions: {},
     archived: draw.archived,
+    ...(licence ? { personal: { licence: { class: licence } } } : {}),
     extra,
   };
 }

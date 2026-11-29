@@ -110,20 +110,6 @@
   max-width: 600px;
 }
 
-/* The save bar stays at the foot of the screen while its group scrolls; a phone's menu bar is above it. */
-.bar {
-  position: sticky;
-  bottom: var(--mantine-spacing-md);
-  z-index: 11;
-  border-color: var(--credo-brand-text);
-}
-
-@media (max-width: 47.99em) {
-  .bar {
-    bottom: 4.5rem;
-  }
-}
-
 /* A section's title with its line: beside it where the width allows, under it on a phone. */
 .sectionHead {
   display: flex;

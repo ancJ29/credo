@@ -59,6 +59,8 @@ function reasonOf(problem: Problem, t: TFunction, language: Language) {
       return t('import.refusedPosition', { name: problem.name });
     case 'row':
       return t('import.refusedRow');
+    case 'personal':
+      return t('import.refusedPersonal', { field: t(`addPerson.${problem.column}`) });
     case 'field':
       return t('import.refusedField', {
         field: problem.field.label[language],

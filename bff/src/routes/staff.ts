@@ -16,12 +16,15 @@ import {
   IMPORT_ROUTE,
   importCallSchema,
   type ImportResult,
+  keptPerson,
   keptSetupParts,
   normaliseEmployeeCode,
   nextCode,
   type Numbering,
   normaliseSignInName,
   PERMISSIONS,
+  type PersonViewer,
+  personFor,
   type PhotoReply,
   QR_MINUTES,
   qrLink,
@@ -82,7 +85,7 @@ type Who = {
   permissions: Record<PermissionId, boolean>;
   /** The person's id; none for the root. */
   employeeId?: string | null;
-  setup?: { setup: StaffSetup; version: string };
+  setup?: Awaited<ReturnType<typeof readSetup>>;
 };
 
 export type Deps = {
@@ -118,9 +121,27 @@ export function registerStaffRoutes(app: FastifyInstance, deps: Deps) {
 
 const setupDoc = (storage: TenantStorage) => readSetup(storage, storage.tenantId);
 
-/** A person with how they sign in: ready once the root has given a password to the record that
- * names them. */
-async function docOf(storage: TenantStorage, found: { employee: Employee; tag: string }) {
+/** What a call answers of a setup read: the setup as the company has it and its tag, nothing of
+ * how the two records were read. */
+const servedSetup = ({ setup, version }: Awaited<ReturnType<typeof readSetup>>) => ({
+  setup,
+  version,
+});
+
+/** What a call's viewer is sent of a person: the setup as served and whether they may see personal
+ * information (the root always). The setup is the one the check read, or is read now. */
+async function viewerOf(storage: TenantStorage, who: Who): Promise<PersonViewer> {
+  const read = who.setup ?? (await setupDoc(storage));
+  return { setup: read.setup, sees: who.permissions['staff.canSeePersonal'] };
+}
+
+/** A person as the viewer is sent them, with how they sign in: ready once the root has given a
+ * password to the record that names them. */
+async function docOf(
+  storage: TenantStorage,
+  found: { employee: Employee; tag: string },
+  viewer: PersonViewer,
+) {
   const signIn = await readSignIn(
     storage,
     storage.tenantId,
@@ -128,7 +149,7 @@ async function docOf(storage: TenantStorage, found: { employee: Employee; tag: s
   );
   const ready = signIn?.user.employeeId === found.employee.id && !!signIn.user.passwordHash;
   const doc: EmployeeDoc = {
-    employee: found.employee,
+    employee: personFor(found.employee, viewer),
     version: found.tag,
     signIn: { name: found.employee.code, ready },
   };
@@ -222,9 +243,28 @@ async function raiseGiven(storage: TenantStorage, prefix: string, number: number
 }
 
 /** The person as stored now, for an answer; none if they are gone. */
-async function newest(storage: TenantStorage, id: string) {
+async function newest(storage: TenantStorage, id: string, viewer: PersonViewer) {
   const found = await readEmployee(storage, storage.tenantId, id);
-  return found ? await docOf(storage, found) : null;
+  return found ? await docOf(storage, found, viewer) : null;
+}
+
+/** A department or a position the save removes is refused while anyone working holds it. A person
+ * who left does not count: their record keeps the name as saved. */
+async function mustNotStrandPeople(storage: TenantStorage, was: StaffSetup, now: StaffSetup) {
+  const gone = (kind: 'departments' | 'positions') =>
+    new Set(
+      was[kind].filter((unit) => !now[kind].some((kept) => kept.id === unit.id)).map((u) => u.id),
+    );
+  const departments = gone('departments');
+  const positions = gone('positions');
+  if (departments.size === 0 && positions.size === 0) return;
+  const held = (await everyone(storage)).some(
+    (person) =>
+      !person.archived &&
+      ((person.department !== null && departments.has(person.department.id)) ||
+        (person.position !== null && positions.has(person.position.id))),
+  );
+  if (held) throw new HttpError(400, 'Bad request', { details: 'setup: a unit still has people' });
 }
 
 /** The staff setup, its departments and positions: read, and saved. */
@@ -234,7 +274,7 @@ function registerStaffSetup(app: FastifyInstance, deps: Deps) {
   app.get(ROUTES.staffSetup, forClient, async (request) => {
     const who = await signedIn(request);
     mustCan(who, 'staff.canView');
-    return who.setup ?? (await setupDoc(request.storage));
+    return servedSetup(who.setup ?? (await setupDoc(request.storage)));
   });
 
   app.put(
@@ -246,7 +286,7 @@ function registerStaffSetup(app: FastifyInstance, deps: Deps) {
       mustBeRoot(who);
       const body = parse(saveStaffSetupRequestSchema, request.body);
       const current = await setupDoc(request.storage);
-      if (current.version !== body.version) throw conflict(current);
+      if (current.version !== body.version) throw conflict(servedSetup(current));
       /** An id sent must be one this list already holds: the BFF mints, a caller never chooses. */
       const mint = (units: typeof body.setup.departments, held: StaffSetup['departments']) => {
         const known = new Set(held.map((unit) => unit.id));
@@ -259,21 +299,23 @@ function registerStaffSetup(app: FastifyInstance, deps: Deps) {
         return units.map((unit) => ({ ...unit, id: unit.id ?? randomUUID() }));
       };
       const setup: StaffSetup = {
-        departments: mint(body.setup.departments, current.setup.departments),
-        positions: mint(body.setup.positions, current.setup.positions),
-        // A part the request leaves out stays as it was, so a caller that predates it erases nothing.
-        ...keptSetupParts(body.setup, current.setup),
+        departments: mint(body.setup.departments, current.stored.departments),
+        positions: mint(body.setup.positions, current.stored.positions),
+        // A part the request leaves out stays as it was, so a caller that predates it erases
+        // nothing; credo's switches stay as stored, whatever the request sends.
+        ...keptSetupParts(body.setup, current.stored),
         extra: body.setup.extra,
       };
+      await mustNotStrandPeople(request.storage, current.stored, setup);
       const key = recordKeys.tenant(request.tenantId).staffSetup;
       const saved = await request.storage.putRecord(
         key,
         setup,
         body.version === NO_SETUP_VERSION ? null : body.version,
       );
-      if (saved === 'moved') throw conflict(await setupDoc(request.storage));
-      entry.saved(current.setup, setup);
-      return await setupDoc(request.storage);
+      if (saved === 'moved') throw conflict(servedSetup(await setupDoc(request.storage)));
+      entry.saved(current.stored, setup);
+      return servedSetup(await setupDoc(request.storage));
     },
   );
 }
@@ -283,15 +325,19 @@ function registerStaffReads(app: FastifyInstance, deps: Deps) {
   const { forClient, signedIn, mustCan } = deps;
 
   app.get(ROUTES.employees, forClient, async (request) => {
-    mustCan(await signedIn(request), 'staff.canView');
-    const employees = await everyone(request.storage);
+    const who = await signedIn(request);
+    mustCan(who, 'staff.canView');
+    const viewer = await viewerOf(request.storage, who);
+    const employees = (await everyone(request.storage)).map((person) => personFor(person, viewer));
     employees.sort(byCode);
     return { employees };
   });
 
   app.get(employeeRoutes.one(':id'), forClient, async (request) => {
-    mustCan(await signedIn(request), 'staff.canView');
-    return await docOf(request.storage, await mustFind(request.storage, idOf(request)));
+    const who = await signedIn(request);
+    mustCan(who, 'staff.canView');
+    const viewer = await viewerOf(request.storage, who);
+    return await docOf(request.storage, await mustFind(request.storage, idOf(request)), viewer);
   });
 }
 
@@ -360,6 +406,10 @@ function registerStaffAdds(app: FastifyInstance, deps: Deps) {
     if (!who.root && (body.departmentId != null || body.positionId != null)) {
       throw new HttpError(403, 'Forbidden');
     }
+    // Personal items only from who sees them.
+    const viewer = { setup: read.setup, sees: who.permissions['staff.canSeePersonal'] };
+    if (body.personal !== undefined && !viewer.sees) throw new HttpError(403, 'Forbidden');
+    const kept = keptPerson(body, { extra: {} }, viewer);
     const department = linkTo(read.setup.departments, body.departmentId, 'department');
     const position = linkTo(read.setup.positions, body.positionId, 'position');
 
@@ -383,7 +433,7 @@ function registerStaffAdds(app: FastifyInstance, deps: Deps) {
         position,
         permissions: {},
         archived: false,
-        extra: body.extra,
+        ...kept,
       });
       if (!person.success) throw new HttpError(400, 'Bad request', { details: 'code' });
       return person.data;
@@ -437,7 +487,11 @@ function registerStaffAdds(app: FastifyInstance, deps: Deps) {
       const { person, password } = await addPerson(request.storage, read, who, body, who.root);
       entry.target(person.id);
       entry.saved(null, person);
-      const employee = await docOf(request.storage, await mustFind(request.storage, person.id));
+      const employee = await docOf(
+        request.storage,
+        await mustFind(request.storage, person.id),
+        await viewerOf(request.storage, who),
+      );
       return reply.status(201).send({ employee, password });
     },
   );
@@ -515,7 +569,11 @@ function registerStaffChanges(app: FastifyInstance, deps: Deps) {
       ) {
         throw new HttpError(403, 'Forbidden');
       }
+      const viewer = await viewerOf(request.storage, who);
+      // Personal items are sent only by who sees them.
+      if (body.personal !== undefined && !viewer.sees) throw new HttpError(403, 'Forbidden');
       const { setup } = who.root ? await setupDoc(request.storage) : { setup: null };
+      const { shortName: _name, personal: _personal, ...base } = current;
       /** A link left as it is keeps the name it was saved with, whether or not its unit remains. */
       const link = (
         kept: Employee['department'],
@@ -527,19 +585,19 @@ function registerStaffChanges(app: FastifyInstance, deps: Deps) {
           ? kept
           : linkTo(units, sent, kind);
       const updated: Employee = {
-        ...current,
+        ...base,
         name: body.name,
-        extra: body.extra,
+        ...keptPerson(body, current, viewer),
         department: link(current.department, setup?.departments, body.departmentId, 'department'),
         position: link(current.position, setup?.positions, body.positionId, 'position'),
         permissions: who.root && body.permissions ? body.permissions : current.permissions,
       };
       const key = recordKeys.tenant(request.tenantId).employee(current.id);
       if ((await request.storage.putRecord(key, updated, body.version)) === 'moved') {
-        throw conflict(await newest(request.storage, current.id));
+        throw conflict(await newest(request.storage, current.id, viewer));
       }
       entry.saved(current, updated);
-      return await newest(request.storage, current.id);
+      return await newest(request.storage, current.id, viewer);
     },
   );
 
@@ -549,6 +607,7 @@ function registerStaffChanges(app: FastifyInstance, deps: Deps) {
     async (request) => {
       const who = await signedIn(request);
       const entry = declare(request, personOf(who), paramsOf(request).id);
+      const viewer = await viewerOf(request.storage, who);
       mustCan(who, 'staff.canDelete');
       const found = await mustFind(request.storage, idOf(request));
       const body = parse(archiveEmployeeRequestSchema, request.body);
@@ -560,7 +619,7 @@ function registerStaffChanges(app: FastifyInstance, deps: Deps) {
           body.version,
         )) === 'moved'
       ) {
-        throw conflict(await newest(request.storage, found.employee.id));
+        throw conflict(await newest(request.storage, found.employee.id, viewer));
       }
       entry.saved(found.employee, { ...found.employee, archived: true });
       // A fresh generation on their sign-in record, so a session from before cannot wake when they
@@ -571,7 +630,7 @@ function registerStaffChanges(app: FastifyInstance, deps: Deps) {
         normaliseSignInName(found.employee.code),
         (user) => user.employeeId === found.employee.id,
       );
-      return await newest(request.storage, found.employee.id);
+      return await newest(request.storage, found.employee.id, viewer);
     },
   );
 
@@ -583,6 +642,7 @@ function registerStaffChanges(app: FastifyInstance, deps: Deps) {
     async (request) => {
       const who = await signedIn(request);
       const entry = declare(request, personOf(who), paramsOf(request).id);
+      const viewer = await viewerOf(request.storage, who);
       mustCan(who, 'staff.canDelete');
       const found = await mustFind(request.storage, idOf(request));
       const body = parse(archiveEmployeeRequestSchema, request.body);
@@ -594,7 +654,7 @@ function registerStaffChanges(app: FastifyInstance, deps: Deps) {
           body.version,
         )) === 'moved'
       ) {
-        throw conflict(await newest(request.storage, found.employee.id));
+        throw conflict(await newest(request.storage, found.employee.id, viewer));
       }
       entry.saved(found.employee, { ...found.employee, archived: false });
       // The switch off may have written the flag and failed to end the sessions: ended again here, so
@@ -605,7 +665,7 @@ function registerStaffChanges(app: FastifyInstance, deps: Deps) {
         normaliseSignInName(found.employee.code),
         (user) => user.employeeId === found.employee.id,
       );
-      return await newest(request.storage, found.employee.id);
+      return await newest(request.storage, found.employee.id, viewer);
     },
   );
 
@@ -648,17 +708,18 @@ function registerStaffChanges(app: FastifyInstance, deps: Deps) {
     async (request) => {
       const who = await signedIn(request);
       const entry = declare(request, personOf(who), paramsOf(request).id);
+      const viewer = await viewerOf(request.storage, who);
       mustBeRoot(who);
       const found = await mustFind(request.storage, idOf(request));
       const body = parse(changeCodeRequestSchema, request.body);
       // A person who left keeps their code taken, so it is never freed by a change.
       if (body.version !== found.tag || found.employee.archived) {
-        throw conflict(await docOf(request.storage, found));
+        throw conflict(await docOf(request.storage, found, viewer));
       }
       const code = normaliseEmployeeCode(body.code);
       if (code === found.employee.code) {
         request.audit = []; // nothing changed, so nothing is entered
-        return await docOf(request.storage, found);
+        return await docOf(request.storage, found, viewer);
       }
       const keys = recordKeys.tenant(request.tenantId);
       const oldName = normaliseSignInName(found.employee.code);
@@ -687,7 +748,7 @@ function registerStaffChanges(app: FastifyInstance, deps: Deps) {
         if (mine?.user.employeeId === found.employee.id) {
           await request.storage.removeRecord(keys.user(name), mine.tag);
         }
-        throw conflict(await newest(request.storage, found.employee.id));
+        throw conflict(await newest(request.storage, found.employee.id, viewer));
       }
       entry.saved(found.employee, { ...found.employee, code });
       // The old record is removed over the tag it was read at. If it moved, a password may have been
@@ -696,23 +757,24 @@ function registerStaffChanges(app: FastifyInstance, deps: Deps) {
       let seen = old;
       for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
         if ((await request.storage.removeRecord(keys.user(oldName), seen.tag)) === 'removed') {
-          return await newest(request.storage, found.employee.id);
+          return await newest(request.storage, found.employee.id, viewer);
         }
         const again = await readSignIn(request.storage, request.tenantId, oldName);
         // Gone, or taken over by another person: nothing of this person's is left to free.
         if (!again || again.user.employeeId !== found.employee.id) {
-          return await newest(request.storage, found.employee.id);
+          return await newest(request.storage, found.employee.id, viewer);
         }
         // A person who no longer holds the new code has changed again, perhaps back to this old one,
         // whose record is then the claim of that change and not this change's to remove.
         const current = await mustFind(request.storage, found.employee.id);
-        if (current.employee.code !== code) return await newest(request.storage, found.employee.id);
+        if (current.employee.code !== code)
+          return await newest(request.storage, found.employee.id, viewer);
         const mine = await readSignIn(request.storage, request.tenantId, name);
         if (mine?.user.employeeId === found.employee.id) {
           // A claim copies the hash, and a password given writes a fresh salted one: a record that
           // holds this change's hash is a change back's claim, which is not this change's to remove.
           if (again.user.passwordHash === mine.user.passwordHash) {
-            return await newest(request.storage, found.employee.id);
+            return await newest(request.storage, found.employee.id, viewer);
           }
           await request.storage.putRecord(
             keys.user(name),
@@ -746,8 +808,17 @@ function registerStaffPhotos(app: FastifyInstance, deps: Deps) {
     return { photo: parsed.data.photo, version: found.tag };
   }
 
+  /** The photo is the company's only while credo's switch is on: 403 otherwise, as the email's and
+   * the QR's routes are. */
+  async function mustKeepPhotos(storage: TenantStorage, who: Who) {
+    const read = who.setup ?? (await setupDoc(storage));
+    if (!staffConfig(read.setup).fields.avatar) throw new HttpError(403, 'Forbidden');
+  }
+
   app.get(employeeRoutes.photo(':id'), forClient, async (request) => {
-    mustCan(await signedIn(request), 'staff.canView');
+    const who = await signedIn(request);
+    mustCan(who, 'staff.canView');
+    await mustKeepPhotos(request.storage, who);
     const found = await mustFind(request.storage, idOf(request));
     return await photoOf(request.storage, found.employee.id);
   });
@@ -759,6 +830,7 @@ function registerStaffPhotos(app: FastifyInstance, deps: Deps) {
       const who = await signedIn(request);
       const entry = declare(request, personOf(who), paramsOf(request).id);
       mustCan(who, 'staff.canEdit');
+      await mustKeepPhotos(request.storage, who);
       const found = await mustFind(request.storage, idOf(request));
       const body = parse(savePhotoRequestSchema, request.body);
       const key = recordKeys.tenant(request.tenantId).employeePhoto(found.employee.id);
@@ -824,17 +896,18 @@ function registerStaffSignIns(app: FastifyInstance, deps: Deps) {
     async (request) => {
       const who = await signedIn(request);
       const entry = declare(request, personOf(who), paramsOf(request).id);
+      const viewer = await viewerOf(request.storage, who);
       mustBeRoot(who);
       const found = await mustFind(request.storage, idOf(request));
       if (!staffConfig((await setupDoc(request.storage)).setup).fields.email) {
         throw new HttpError(403, 'Forbidden');
       }
       const body = parse(setEmailRequestSchema, request.body);
-      if (body.version !== found.tag) throw conflict(await docOf(request.storage, found));
+      if (body.version !== found.tag) throw conflict(await docOf(request.storage, found, viewer));
       const before = found.employee.email ?? null;
       if (body.email === before) {
         request.audit = []; // nothing changed, so nothing is entered
-        return await docOf(request.storage, found);
+        return await docOf(request.storage, found, viewer);
       }
       // The old email's record, read before the new one is claimed: it is removed over this tag
       // alone, so a claim of the same email made since (a change back) is never removed.
@@ -849,11 +922,11 @@ function registerStaffSignIns(app: FastifyInstance, deps: Deps) {
           const mine = await readEmailClaim(request.storage, request.tenantId, body.email);
           await dropEmail(request.storage, body.email, mine, found.employee.id);
         }
-        throw conflict(await newest(request.storage, found.employee.id));
+        throw conflict(await newest(request.storage, found.employee.id, viewer));
       }
       entry.saved(found.employee, updated);
       if (before !== null) await dropEmail(request.storage, before, old, found.employee.id);
-      return await newest(request.storage, found.employee.id);
+      return await newest(request.storage, found.employee.id, viewer);
     },
   );
 

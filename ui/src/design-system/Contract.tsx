@@ -1,14 +1,24 @@
+import { avatarLetters, PASSWORD_CHECKS } from '@credo/shared';
 import { Anchor, Group, Stack, Table, Text } from '@mantine/core';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import type { ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
 import { GUIDELINE, type Contract, type PartState } from './guideline';
 import { followedWords, heldWords } from './Charter';
 import classes from './Gallery.module.css';
-import { IconSettings, IconUsers } from '@tabler/icons-react';
+import { IconKey, IconLock, IconPower, IconSettings, IconUsers } from '@tabler/icons-react';
 import { ActionButton } from '../components/atoms/ActionButton';
+import { ActionMenu } from '../components/atoms/ActionMenu';
+import { CheckList } from '../components/atoms/CheckList';
+import { Countdown } from '../components/atoms/Countdown';
 import { MenuRow } from '../components/atoms/MenuRow';
+import { PersonAvatar } from '../components/atoms/PersonAvatar';
+import { SideSwitch } from '../components/atoms/SideSwitch';
 import { Tag } from '../components/atoms/Tag';
+import { PersonName } from '../components/molecules/PersonName';
+import { OpenableRow } from '../components/molecules/OpenableRow';
+import { TickGroup } from '../components/molecules/TickGroup';
+import { RowList } from '../components/organisms/RowList';
 import { ActionRow } from '../components/molecules/ActionRow';
 import { CopyText } from '../components/molecules/CopyText';
 import { DataTable } from '../components/molecules/DataTable';
@@ -16,9 +26,12 @@ import { DetailField } from '../components/molecules/DetailField';
 import { FormMessage } from '../components/molecules/FormMessage';
 import { TableScroll } from '../components/molecules/TableScroll';
 import { PageState } from '../components/organisms/PageState';
+import { PageTabs } from '../components/organisms/PageTabs';
+import { SaveBar } from '../components/organisms/SaveBar';
 import { Panel } from '../components/organisms/Panel';
 import { priceOf } from '../number';
 import { SAMPLES, useLanguage } from './samples';
+import { ICON_SIZES } from './tokens';
 
 /** The contract of a part, by the name of its entry. */
 export const contractOf = (part: string) =>
@@ -352,3 +365,288 @@ function TagSample({ state: { name } }: { state: PartState }) {
 
 /** A tag in the brand's tone, and one in each meaning's. */
 export const TagStates = platesOf('Tag', (state) => <TagSample state={state} />);
+
+const SAMPLE_ITEMS = [
+  ['birthDate', 'setup.fieldBirthDate'],
+  ['startDate', 'setup.fieldStartDate'],
+  ['address', 'setup.fieldAddress'],
+] as const;
+
+/** A group of ticks at each of its states, drawn by the part itself: all, some and none ticked; a tick pressed is drawn so. */
+function TickGroupSample({ name }: { name: string }) {
+  const { t } = useTranslation();
+  const start = { 'All ticked': 3, 'Some ticked': 1, 'None ticked': 0, 'With its note': 1 }[
+    name as 'All ticked'
+  ];
+  const [ticked, setTicked] = useState<Record<string, boolean>>(
+    Object.fromEntries(SAMPLE_ITEMS.map(([key], at) => [key, at < start])),
+  );
+  return (
+    <Stack w={394} maw="100%">
+      <TickGroup
+        label={t('setup.fieldPersonal')}
+        line={t('setup.fieldPersonalLine')}
+        note={name === 'With its note' ? t('setup.fieldPersonalNote') : undefined}
+        items={SAMPLE_ITEMS.map(([key, word]) => ({
+          key,
+          label: t(word),
+          ticked: ticked[key],
+        }))}
+        onChange={(key, value) => setTicked((was) => ({ ...was, [key]: value }))}
+      />
+    </Stack>
+  );
+}
+
+export const TickGroupStates = platesOf('TickGroup', ({ name }) => <TickGroupSample name={name} />);
+
+/** A row of a list at each of its states, drawn by the part itself: closed, open, and open with its removal refused. */
+function OpenableRowSample({ name }: { name: string }) {
+  const { t } = useTranslation();
+  const words = SAMPLES[useLanguage()];
+  const [open, setOpen] = useState(name !== 'Closed');
+  return (
+    <Stack w={394} maw="100%">
+      <OpenableRow
+        name={words.shop}
+        note={t('setup.people', { count: 5 })}
+        open={open}
+        onToggle={() => setOpen(!open)}
+        openLabel={t('setup.edit', { name: words.shop })}
+      >
+        {name === 'Open, refused' ? (
+          <FormMessage kind="warning">{t('setup.stillPeople', { count: 5 })}</FormMessage>
+        ) : (
+          <Text>{t('setup.name')}</Text>
+        )}
+      </OpenableRow>
+    </Stack>
+  );
+}
+
+export const OpenableRowStates = platesOf('OpenableRow', ({ name }) => (
+  <OpenableRowSample name={name} />
+));
+
+/** A list of rows at each of its states, drawn by the part itself: full, and empty. */
+function RowListSample({ name }: { name: string }) {
+  const { t } = useTranslation();
+  const words = SAMPLES[useLanguage()];
+  const [open, setOpen] = useState<number | null>(null);
+  const names = [words.shop, words.person];
+  return (
+    <Stack w={394} maw="100%">
+      <RowList
+        rows={
+          name === 'Empty'
+            ? []
+            : names.map((each, at) => (
+                <OpenableRow
+                  key={each}
+                  name={each}
+                  note={t('setup.people', { count: at + 2 })}
+                  open={open === at}
+                  onToggle={() => setOpen(open === at ? null : at)}
+                  openLabel={t('setup.edit', { name: each })}
+                />
+              ))
+        }
+        addLabel={t('setup.add')}
+        onAdd={() => setOpen(null)}
+        empty={t('setup.none')}
+      />
+    </Stack>
+  );
+}
+
+export const RowListStates = platesOf('RowList', ({ name }) => <RowListSample name={name} />);
+
+/** A flat square, the one drawn photo of the samples. */
+const SAMPLE_PHOTO =
+  'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><rect width="8" height="8" fill="%23868e96"/></svg>';
+
+/** An avatar at each of its states, drawn by the part itself, in a list's row and on a page: a photo, two letters, one letter. */
+function PersonAvatarSample({ name }: { name: string }) {
+  const words = SAMPLES[useLanguage()];
+  const shown = {
+    'A photo': { letters: avatarLetters(words.person), photo: SAMPLE_PHOTO },
+    'Two letters': { letters: avatarLetters(words.person, words.shortNameTwo), photo: null },
+    'One letter': { letters: avatarLetters(words.person), photo: null },
+  }[name as 'A photo'];
+  return (
+    <Group>
+      {(['row', 'page'] as const).map((place) => (
+        <PersonAvatar key={place} name={words.person} place={place} {...shown} />
+      ))}
+    </Group>
+  );
+}
+
+export const PersonAvatarStates = platesOf('PersonAvatar', ({ name }) => (
+  <PersonAvatarSample name={name} />
+));
+
+/** A switch at each of its states, drawn by the part itself: the first side chosen, the second; a side pressed is drawn chosen. */
+function SideSwitchSample({ name }: { name: string }) {
+  const { t } = useTranslation();
+  const [side, setSide] = useState(name === 'First side' ? 'to' : 'by');
+  return (
+    <Stack w={394} maw="100%">
+      <SideSwitch
+        label={t('history.title')}
+        value={side}
+        sides={[
+          { value: 'to', label: t('history.side.to') },
+          { value: 'by', label: t('history.side.by') },
+        ]}
+        onChange={setSide}
+      />
+    </Stack>
+  );
+}
+
+export const SideSwitchStates = platesOf('SideSwitch', ({ name }) => (
+  <SideSwitchSample name={name} />
+));
+
+/** A name in a list at each of its states, drawn by the part itself: with a short name and an avatar, and with neither. */
+function PersonNameSample({ name }: { name: string }) {
+  const words = SAMPLES[useLanguage()];
+  const full = name === 'With a short name and an avatar';
+  return (
+    <PersonName
+      name={words.person}
+      to="/staff"
+      shortName={full ? words.shortName : undefined}
+      avatar={full ? { letters: avatarLetters(words.person, words.shortName) } : undefined}
+    />
+  );
+}
+
+export const PersonNameStates = platesOf('PersonName', ({ name }) => (
+  <PersonNameSample name={name} />
+));
+
+/** The password's five rules at each of its states, drawn by the part itself: none met, the first three met, all met. */
+function CheckListSample({ name }: { name: string }) {
+  const { t } = useTranslation();
+  const met = { 'None met': 0, 'Some met': 3, 'All met': 5 }[name as 'None met'];
+  return (
+    <Stack w={394} maw="100%">
+      <CheckList
+        lines={PASSWORD_CHECKS.map(({ key }, at) => ({
+          text: t(`person.passwordRules.${key}`),
+          met: at < met,
+        }))}
+      />
+    </Stack>
+  );
+}
+
+/** A framed list of rules, none, some and all of them met. */
+export const CheckListStates = platesOf('CheckList', ({ name }) => <CheckListSample name={name} />);
+
+/** A countdown at each of its states, drawn by the part itself: minutes left, seconds left, and ended. */
+function CountdownSample({ name }: { name: string }) {
+  const { t } = useTranslation();
+  const MINUTE = 60_000;
+  const [endsAt] = useState(
+    () =>
+      Date.now() + { 'In minutes': 9 * MINUTE, 'In seconds': 90_000, Ended: 0 }[name as 'Ended'],
+  );
+  return (
+    <Stack w={394} maw="100%">
+      <Countdown
+        endsAt={endsAt}
+        total={15 * MINUTE}
+        warnUnder={2 * MINUTE}
+        ended={t('person.qrEnded')}
+      />
+    </Stack>
+  );
+}
+
+/** A countdown in minutes, in seconds and ended. */
+export const CountdownStates = platesOf('Countdown', ({ name }) => <CountdownSample name={name} />);
+
+/** The act menu at each of its states, drawn by the part itself and opened by a press: plain acts, and a danger last. */
+function ActionMenuSample({ name }: { name: string }) {
+  const { t } = useTranslation();
+  const acts = [
+    {
+      label: t('person.openCode'),
+      icon: <IconKey size={ICON_SIZES.field} />,
+      onClick: () => undefined,
+    },
+    ...(name === 'With a danger'
+      ? [
+          {
+            label: t('person.switchOff'),
+            icon: <IconPower size={ICON_SIZES.field} />,
+            onClick: () => undefined,
+            danger: true,
+          },
+        ]
+      : [
+          {
+            label: t('person.openPassword'),
+            icon: <IconLock size={ICON_SIZES.field} />,
+            onClick: () => undefined,
+          },
+        ]),
+  ];
+  return (
+    <Stack mih={160} w={394} maw="100%" align="flex-end">
+      <ActionMenu label={t('person.moreActs')} acts={acts} />
+    </Stack>
+  );
+}
+
+/** The menu of acts with plain acts, and with a danger. */
+export const ActionMenuStates = platesOf('ActionMenu', ({ name }) => (
+  <ActionMenuSample name={name} />
+));
+
+/** The tabs of a person's page at each state: the first open, and a later one, each pressable. */
+function PageTabsSample({ name }: { name: string }) {
+  const { t } = useTranslation();
+  const words = SAMPLES[useLanguage()];
+  const [open, setOpen] = useState(name === 'First open' ? 'profile' : 'history');
+  const tab = (value: 'profile' | 'signIn' | 'permissions' | 'history') => ({
+    value,
+    label: t(`person.tab.${value}`),
+    panel: <Text>{`${t(`person.tab.${value}`)}: ${words.person}`}</Text>,
+  });
+  return (
+    <Stack w={520} maw="100%">
+      <PageTabs
+        tabs={[tab('profile'), tab('signIn'), tab('permissions'), tab('history')]}
+        value={open}
+        onChange={setOpen}
+      />
+    </Stack>
+  );
+}
+
+/** The tabs open on the first and on a later one. */
+export const PageTabsStates = platesOf('PageTabs', ({ name }) => <PageTabsSample name={name} />);
+
+/** The save bar at each state, in a form: counting changes, and holding the save back for a problem. */
+function SaveBarSample({ name }: { name: string }) {
+  const { t } = useTranslation();
+  const words = SAMPLES[useLanguage()];
+  return (
+    <Stack w={640} maw="100%">
+      <SaveBar
+        subject={words.person}
+        fields={[t('person.phone'), t('person.note')]}
+        problem={name === 'A problem' ? t('fields.invalidDate') : null}
+        busy={false}
+        onUndo={() => undefined}
+      />
+    </Stack>
+  );
+}
+
+/** The bar with its changes, and with a problem. */
+export const SaveBarStates = platesOf('SaveBar', ({ name }) => <SaveBarSample name={name} />);

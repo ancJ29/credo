@@ -4,7 +4,9 @@ import {
   type CStorageClient,
   employeeDocSchema,
   employeeListReplySchema,
+  employeeSchema,
   passwordIsValid,
+  staffCopySchema,
   storedUserSchema,
 } from '@credo/shared';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
@@ -70,9 +72,10 @@ function failing(
 describe('The root adds a person with a name, a code, a phone, a department, a position and a note, and is then shown their sign-in name and a first password once, to copy and hand over; the password is never shown again and is kept only as its hash', () => {
   it('adds the person, answers their sign-in name and a password that follows the rule, and signs them in', async () => {
     const t = await staffTenant(cs);
+    const held = (await t.setup({})).setup;
     const setup = await t.setup({
-      departments: [{ name: 'Sales', permissions: {}, extra: {} }],
-      positions: [{ name: 'Clerk', permissions: {}, extra: {} }],
+      departments: [...held.departments, { name: 'Sales', permissions: {}, extra: {} }],
+      positions: [...held.positions, { name: 'Clerk', permissions: {}, extra: {} }],
     });
     const [dept] = setup.setup.departments;
     const [pos] = setup.setup.positions;
@@ -147,12 +150,13 @@ describe('Someone allowed to add people adds one with a name, a code, a phone an
   it('refuses a department or a position from someone who is not the root, 403, and writes nothing', async () => {
     const t = await staffTenant(cs);
     const clerk = await t.staff('CLERK', { own: { 'staff.canCreate': true } });
+    const held = (await t.setup({})).setup;
     const setup = await t.setup({
-      departments: [{ name: 'Sales', permissions: {}, extra: {} }],
-      positions: [{ name: 'Clerk', permissions: {}, extra: {} }],
+      departments: [...held.departments, { name: 'Sales', permissions: {}, extra: {} }],
+      positions: [...held.positions, { name: 'Clerk', permissions: {}, extra: {} }],
     });
-    const dept = setup.setup.departments[0].id;
-    const pos = setup.setup.positions[0].id;
+    const dept = setup.setup.departments.at(-1)!.id;
+    const pos = setup.setup.positions.at(-1)!.id;
     for (const over of [{ departmentId: dept }, { positionId: pos }]) {
       expect((await add(clerk.call, over)).statusCode).toBe(403);
     }
@@ -663,6 +667,7 @@ describe('A person signs in with their code and password on the company’s link
           'staff.canCreate': false,
           'staff.canEdit': false,
           'staff.canDelete': false,
+          'staff.canSeePersonal': false,
           'settings.canEdit': false,
           'orders.canView': false,
           'orders.canEdit': false,
@@ -764,6 +769,7 @@ describe('Piece 2’s permissions are to see the staff list, to add a person, to
       'staff.canCreate': true,
       'staff.canEdit': true,
       'staff.canDelete': true,
+      'staff.canSeePersonal': false,
       'settings.canEdit': false,
       'orders.canView': false,
       'orders.canEdit': false,
@@ -783,11 +789,12 @@ describe('Only the root gives a sign-in or a password, issues a QR code, changes
         'staff.canDelete': true,
       },
     });
+    const held = (await t.setup({})).setup;
     const setup = await t.setup({
-      departments: [{ name: 'Sales', permissions: {}, extra: {} }],
-      positions: [{ name: 'Clerk', permissions: {}, extra: {} }],
+      departments: [...held.departments, { name: 'Sales', permissions: {}, extra: {} }],
+      positions: [...held.positions, { name: 'Clerk', permissions: {}, extra: {} }],
     });
-    const dept = setup.setup.departments[0];
+    const dept = setup.setup.departments.at(-1)!;
     const reply = await added(t.rootCall, { code: 'EMP-1', departmentId: dept.id });
     const id = reply.employee.employee.id;
     const body = (over: object) => ({
@@ -828,10 +835,11 @@ describe('Only the root gives a sign-in or a password, issues a QR code, changes
   it('lets someone allowed to change a person send the unit and permissions they already hold, and no other', async () => {
     const t = await staffTenant(cs);
     const editor = await t.staff('EDITOR', { own: { 'staff.canEdit': true } });
+    const held = (await t.setup({})).setup;
     const setup = await t.setup({
-      departments: [{ name: 'Sales', permissions: {}, extra: {} }],
+      departments: [...held.departments, { name: 'Sales', permissions: {}, extra: {} }],
     });
-    const dept = setup.setup.departments[0];
+    const dept = setup.setup.departments.at(-1)!;
     const reply = await added(t.rootCall, { code: 'EMP-1', departmentId: dept.id });
     const same = await editor.call.send('PUT', `/api/employees/${reply.employee.employee.id}`, {
       version: reply.employee.version,
@@ -906,7 +914,7 @@ describe('The BFF checks the same permissions on every call, whatever the screen
       ['PUT', `/api/employees/${id}/password`],
     ] as const;
 
-  it('reads five records for a staff call, and no record twice: the client, the session, the sign-in, the person and the setup', async () => {
+  it('reads six records for a staff call, and no record twice: the client, the session, the sign-in, the person, the setup and credo’s switches', async () => {
     const reads: string[] = [];
     const t = await staffTenant(cs, {
       wrap: (client) => ({
@@ -921,8 +929,8 @@ describe('The BFF checks the same permissions on every call, whatever the screen
     for (const url of ['/api/staff-setup', '/api/employees']) {
       reads.length = 0;
       expect((await clerk.call.get(url)).statusCode).toBe(200);
-      expect(reads, url).toHaveLength(5);
-      expect(new Set(reads).size, url).toBe(5);
+      expect(reads, url).toHaveLength(6);
+      expect(new Set(reads).size, url).toBe(6);
     }
   });
 
@@ -1434,5 +1442,260 @@ describe('Every write names the tag it read: a write that finds the record gone 
         ...over,
       });
     expect((await send({ departmentId: null })).statusCode).toBe(200);
+  });
+});
+
+describe('A person’s short name and personal information reach only who may see them, and only the items the company keeps', () => {
+  const PERSONAL = {
+    idCard: '000123456789',
+    licence: { number: 'B200123', class: 'B2', expires: '2030-05-01' },
+    birthDate: '1990-02-03',
+    startDate: '2024-01-02',
+    address: '12 Lê Lợi',
+  };
+  const ALL = {
+    shortName: true,
+    idCard: true,
+    licence: true,
+    birthDate: true,
+    startDate: true,
+    address: true,
+  };
+  const SECRETS = /000123456789|B200123|1990-02-03|2024-01-02|Lê Lợi|2030-05-01/;
+  const save = (call: Call, id: string, version: string, over: object = {}) =>
+    call.send('PUT', `/api/employees/${id}`, { version, name: 'Mai Linh', extra: {}, ...over });
+  /** The person as the record stands, whatever any viewer is sent. */
+  const stored = async (t: Tenant, id: string) =>
+    employeeSchema.parse((await t.client.getRecord(t.keys.employee(id)))?.data);
+  /** Every reply of the staff that carries the person: the page, the list and the copy. */
+  async function everywhere(call: Call, id: string) {
+    const page = await doc(call, id);
+    const listed = (await list(call)).find((one) => one.id === id);
+    const answer = staffCopySchema.parse((await call.get('/api/copies/staff')).json());
+    if (!answer.changed) throw new Error('a call with no version is answered whole');
+    const copied = answer.data.people.find((one) => one.employee.id === id)?.employee;
+    return { page: page.employee, listed, copied };
+  }
+
+  it('sends the right’s holder and the root a person’s short name and all five items, on the page, in the list and in the copy; and who lacks it the short name alone', async () => {
+    const t = await staffTenant(cs);
+    await t.switches(ALL);
+    const reply = await added(t.rootCall, { shortName: 'Lan', personal: PERSONAL });
+    const id = reply.employee.employee.id;
+    const holder = await t.staff('HOLDER', {
+      own: { 'staff.canView': true, 'staff.canSeePersonal': true },
+    });
+    const viewer = await t.staff('VIEWER', { own: { 'staff.canView': true } });
+
+    for (const call of [t.rootCall, holder.call]) {
+      const sent = await everywhere(call, id);
+      for (const person of [sent.page, sent.listed, sent.copied]) {
+        expect(person).toMatchObject({ shortName: 'Lan', personal: PERSONAL });
+      }
+    }
+    const blind = await everywhere(viewer.call, id);
+    for (const person of [blind.page, blind.listed, blind.copied]) {
+      expect(person?.shortName).toBe('Lan');
+      expect(person).not.toHaveProperty('personal');
+    }
+    expect(JSON.stringify(blind)).not.toMatch(SECRETS);
+    expect((await stored(t, id)).personal).toEqual(PERSONAL);
+  });
+
+  it('sends only the items switched on, and the next save keeps what was switched off', async () => {
+    const t = await staffTenant(cs);
+    await t.switches(ALL);
+    const reply = await added(t.rootCall, { shortName: 'Lan', personal: PERSONAL });
+    const id = reply.employee.employee.id;
+
+    await t.switches({ address: false, licence: false, shortName: false });
+    const sent = await everywhere(t.rootCall, id);
+    for (const person of [sent.page, sent.listed, sent.copied]) {
+      expect(person?.personal).toEqual({
+        idCard: PERSONAL.idCard,
+        birthDate: PERSONAL.birthDate,
+        startDate: PERSONAL.startDate,
+      });
+      expect(person).not.toHaveProperty('shortName');
+    }
+    // a save that sends what it was sent, and a short name, writes the three on and keeps the rest
+    const saved = await save(t.rootCall, id, reply.employee.version, {
+      shortName: 'Khác',
+      personal: { idCard: '000999999999', birthDate: PERSONAL.birthDate },
+    });
+    expect(saved.statusCode).toBe(200);
+    expect(await stored(t, id)).toMatchObject({
+      shortName: 'Lan',
+      personal: {
+        idCard: '000999999999',
+        birthDate: PERSONAL.birthDate,
+        licence: PERSONAL.licence,
+        address: PERSONAL.address,
+      },
+    });
+    expect((await stored(t, id)).personal).not.toHaveProperty('startDate');
+  });
+
+  it('keeps everything when a save sends no `personal` or no short name, and empties what it names empty', async () => {
+    const t = await staffTenant(cs);
+    await t.switches(ALL);
+    const reply = await added(t.rootCall, { shortName: 'Lan', personal: PERSONAL });
+    const id = reply.employee.employee.id;
+
+    const kept = await save(t.rootCall, id, reply.employee.version);
+    expect(kept.statusCode).toBe(200);
+    expect(await stored(t, id)).toMatchObject({ shortName: 'Lan', personal: PERSONAL });
+
+    const emptied = await save(t.rootCall, id, employeeDocSchema.parse(kept.json()).version, {
+      shortName: null,
+      personal: { address: 'Mới' },
+    });
+    expect(emptied.statusCode).toBe(200);
+    const now = await stored(t, id);
+    expect(now).not.toHaveProperty('shortName');
+    expect(now.personal).toEqual({ address: 'Mới' });
+  });
+
+  it('refuses an ID card that is not 12 digits, 400, and stores nothing', async () => {
+    const t = await staffTenant(cs);
+    await t.switches(ALL);
+    const reply = await added(t.rootCall);
+    const id = reply.employee.employee.id;
+    for (const idCard of ['00012345678', '0001234567890', '00012345678x']) {
+      expect(
+        (await save(t.rootCall, id, reply.employee.version, { personal: { idCard } })).statusCode,
+      ).toBe(400);
+      expect((await add(t.rootCall, { code: 'EMP-9', personal: { idCard } })).statusCode).toBe(400);
+    }
+    expect(await stored(t, id)).not.toHaveProperty('personal');
+  });
+
+  it('refuses a save or an add carrying `personal` from who lacks the right, 403, and writes nothing; the same save without it goes', async () => {
+    const t = await staffTenant(cs);
+    await t.switches(ALL);
+    const reply = await added(t.rootCall, { shortName: 'Lan', personal: PERSONAL });
+    const id = reply.employee.employee.id;
+    const editor = await t.staff('EDITOR', {
+      own: { 'staff.canView': true, 'staff.canEdit': true, 'staff.canCreate': true },
+    });
+
+    const refused = await save(editor.call, id, reply.employee.version, {
+      personal: { idCard: '000999999999' },
+    });
+    expect(refused.statusCode).toBe(403);
+    expect(
+      (await add(editor.call, { code: 'EMP-9', personal: { idCard: '000999999999' } })).statusCode,
+    ).toBe(403);
+    expect(await codes(t.rootCall)).not.toContain('EMP-9');
+    expect(await stored(t, id)).toMatchObject({ shortName: 'Lan', personal: PERSONAL });
+
+    // without `personal` it is saved, the short name changes, and nothing personal is erased
+    const saved = await save(editor.call, id, reply.employee.version, { shortName: 'Linh' });
+    expect(saved.statusCode).toBe(200);
+    expect(await stored(t, id)).toMatchObject({ shortName: 'Linh', personal: PERSONAL });
+    expect(JSON.stringify(saved.json())).not.toMatch(SECRETS);
+    // an add without it is a person with no personal part
+    const plain = await added(editor.call, { code: 'EMP-8', shortName: 'Nam' });
+    expect(plain.employee.employee).toMatchObject({ shortName: 'Nam' });
+    expect(await stored(t, plain.employee.employee.id)).not.toHaveProperty('personal');
+  });
+
+  it('sends an old record’s dates and address in `personal`, and stores them there at its next save by whoever saves, out of `extra`', async () => {
+    const t = await staffTenant(cs);
+    await t.switches(ALL);
+    const old = await t.staff(
+      'OLD',
+      {},
+      {
+        extra: { phone: '1', birthDate: '1990-02-03', startDate: '2024-01-02', address: 'Lê Lợi' },
+      },
+      { signedIn: false },
+    );
+    const holder = await t.staff('HOLDER', {
+      own: { 'staff.canView': true, 'staff.canSeePersonal': true },
+    });
+    const editor = await t.staff('EDITOR', {
+      own: { 'staff.canView': true, 'staff.canEdit': true },
+    });
+    const id = old.employee.id;
+
+    const sent = await everywhere(holder.call, id);
+    for (const person of [sent.page, sent.listed, sent.copied]) {
+      expect(person?.personal).toEqual({
+        birthDate: '1990-02-03',
+        startDate: '2024-01-02',
+        address: 'Lê Lợi',
+      });
+      expect(person?.extra).toEqual({ phone: '1' });
+    }
+    const blind = await everywhere(editor.call, id);
+    expect(JSON.stringify(blind)).not.toMatch(/1990-02-03|2024-01-02|Lê Lợi/);
+
+    // the editor, who sees nothing personal, saves what they were sent: the dates move, none is lost
+    const version = (await doc(editor.call, id)).version;
+    expect((await save(editor.call, id, version, { extra: { phone: '2' } })).statusCode).toBe(200);
+    const now = await stored(t, id);
+    expect(now.extra).toEqual({ phone: '2' });
+    expect(now.personal).toEqual({
+      birthDate: '1990-02-03',
+      startDate: '2024-01-02',
+      address: 'Lê Lợi',
+    });
+  });
+
+  it('keeps a second phone stored while the switch is off, sends none, and writes it while on', async () => {
+    const t = await staffTenant(cs);
+    const reply = await added(t.rootCall, { extra: { phone: '1', personalPhone: '2' } });
+    const id = reply.employee.employee.id;
+    // an add with the switch off kept no second phone
+    expect((await stored(t, id)).extra).toEqual({ phone: '1' });
+
+    await t.switches({ personalPhone: true });
+    const on = await save(t.rootCall, id, reply.employee.version, {
+      extra: { phone: '1', personalPhone: '2' },
+    });
+    expect(employeeDocSchema.parse(on.json()).employee.extra).toEqual({
+      phone: '1',
+      personalPhone: '2',
+    });
+
+    await t.switches({ personalPhone: false });
+    expect((await doc(t.rootCall, id)).employee.extra).toEqual({ phone: '1' });
+    const off = await save(t.rootCall, id, employeeDocSchema.parse(on.json()).version, {
+      extra: { phone: '3', personalPhone: 'x' },
+    });
+    expect(off.statusCode).toBe(200);
+    expect((await stored(t, id)).extra).toEqual({ phone: '3', personalPhone: '2' });
+  });
+
+  it('moves the staff copy’s version, and its contents, when the viewer gains the right', async () => {
+    const t = await staffTenant(cs);
+    await t.switches(ALL);
+    await added(t.rootCall, { shortName: 'Lan', personal: PERSONAL });
+    const viewer = await t.staff('VIEWER', { department: { 'staff.canView': true } });
+    const whole = async () => {
+      const answer = staffCopySchema.parse((await viewer.call.get('/api/copies/staff')).json());
+      if (!answer.changed) throw new Error('a call with no version is answered whole');
+      return answer;
+    };
+    const before = await whole();
+    expect(JSON.stringify(before.data)).not.toMatch(SECRETS);
+
+    const held = (await t.rootCall.get('/api/staff-setup')).json<{
+      setup: { departments: { id: string; permissions: object }[] };
+    }>().setup.departments;
+    await t.setup({
+      departments: held.map((unit) => ({
+        ...unit,
+        permissions: { ...unit.permissions, 'staff.canSeePersonal': true },
+      })),
+    });
+
+    // the old version no longer stands: the copy is sent again, with the personal part
+    const stale = await viewer.call.get(`/api/copies/staff?version=${before.version}`);
+    const after = staffCopySchema.parse(stale.json());
+    expect(after.changed).toBe(true);
+    expect(after.version).not.toBe(before.version);
+    expect(JSON.stringify(after)).toMatch(/000123456789/);
   });
 });

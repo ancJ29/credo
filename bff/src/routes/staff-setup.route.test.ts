@@ -1,7 +1,7 @@
 import { staffSetupDocSchema } from '@credo/shared';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
-import { staffTenant } from '../../tests/staff';
+import { personCalls, staffTenant } from '../../tests/staff';
 
 let cs: RunningCStorage;
 beforeAll(async () => {
@@ -53,6 +53,71 @@ describe('The root keeps the company’s departments and positions, adding, rena
       employee: { department: unknown };
     }>();
     expect(removed.employee.department).toEqual({ id: sales.id, name: 'Sales' });
+  });
+});
+
+describe('A department or position with people working in it is not removed; one held only by a person who left is', () => {
+  it('refuses a save that removes a unit a working person holds, 400, and stores nothing; a unit nobody holds goes', async () => {
+    const t = await staffTenant(cs);
+    const first = await t.setup({
+      departments: [unit('Sales'), unit('Shops')],
+      positions: [unit('Clerk'), unit('Lead')],
+    });
+    const [sales, shops] = first.setup.departments;
+    const [clerk, lead] = first.setup.positions;
+    await personCalls.added(t.rootCall, {
+      code: 'EMP-1',
+      departmentId: sales.id,
+      positionId: clerk.id,
+    });
+    await personCalls.added(t.rootCall, { code: 'EMP-2' });
+    const sendWith = (departments: object[], positions: object[]) =>
+      t.rootCall.send('PUT', '/api/staff-setup', {
+        setup: { ...first.setup, departments, positions },
+        version: first.version,
+      });
+
+    for (const [departments, positions] of [
+      [[shops], [clerk, lead]],
+      [[sales, shops], [lead]],
+    ]) {
+      const refused = await sendWith(departments, positions);
+      expect(refused.statusCode).toBe(400);
+      expect(refused.json<{ details: string }>().details).toBe('setup: a unit still has people');
+    }
+    expect((await t.rootCall.get('/api/staff-setup')).json()).toEqual(first);
+
+    const freed = await sendWith([sales], [clerk]);
+    expect(freed.statusCode).toBe(200);
+    expect(staffSetupDocSchema.parse(freed.json()).setup.departments).toHaveLength(1);
+  });
+
+  it('lets a unit go once the only person holding it has left, and the person keeps its name', async () => {
+    const t = await staffTenant(cs);
+    const first = await t.setup({ departments: [unit('Sales')], positions: [unit('Clerk')] });
+    const [sales] = first.setup.departments;
+    const [clerk] = first.setup.positions;
+    const added = await personCalls.added(t.rootCall, {
+      code: 'EMP-1',
+      departmentId: sales.id,
+      positionId: clerk.id,
+    });
+    const left = await t.rootCall.send(
+      'POST',
+      `/api/employees/${added.employee.employee.id}/archive`,
+      {
+        version: added.employee.version,
+      },
+    );
+    expect(left.statusCode).toBe(200);
+
+    const gone = await t.rootCall.send('PUT', '/api/staff-setup', {
+      setup: { ...first.setup, departments: [], positions: [] },
+      version: first.version,
+    });
+    expect(gone.statusCode).toBe(200);
+    const person = await personCalls.doc(t.rootCall, added.employee.employee.id);
+    expect(person.employee.department).toEqual({ id: sales.id, name: 'Sales' });
   });
 });
 
@@ -165,16 +230,10 @@ describe('The root chooses which optional fields the company keeps on a person, 
     inList: true,
   };
 
-  it('stores the field switches, the company’s own fields and the numbering, and returns them as saved', async () => {
+  it('stores the sign-in switches, the company’s own fields and the numbering, and returns them as saved', async () => {
     const t = await staffTenant(cs);
     const sent = {
-      fields: {
-        personalPhone: true,
-        photo: false,
-        startDate: true,
-        birthDate: false,
-        address: true,
-      },
+      fields: { email: false, qr: true, passkey: false },
       customFields: [licence],
       numbering: { prefix: 'NV', digits: 3 },
     };
@@ -189,14 +248,14 @@ describe('The root chooses which optional fields the company keeps on a person, 
   it('keeps what a save leaves out, so a caller that predates a part erases nothing, and replaces what it sends', async () => {
     const t = await staffTenant(cs);
     const first = await t.setup({
-      fields: { personalPhone: true, photo: true },
+      fields: { email: false, passkey: true },
       customFields: [licence],
       numbering: { prefix: 'NV', digits: 3 },
     });
 
     const renamed = await t.setup({ departments: [unit('Sales')] });
     const replaced = await t.setup({
-      fields: { personalPhone: false, photo: true },
+      fields: { email: true, passkey: false },
       customFields: [],
       numbering: { prefix: 'A', digits: 2 },
     });
@@ -207,7 +266,7 @@ describe('The root chooses which optional fields the company keeps on a person, 
       numbering: first.setup.numbering,
     });
     expect(replaced.setup).toMatchObject({
-      fields: { personalPhone: false, photo: true },
+      fields: { email: true, passkey: false },
       customFields: [],
       numbering: { prefix: 'A', digits: 2 },
     });

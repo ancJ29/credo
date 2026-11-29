@@ -1,0 +1,47 @@
+import { describe, expect, it } from 'vitest';
+import { idShown, licenceMark, movedFields, phoneShown } from './staffNames';
+
+describe('phoneShown', () => {
+  it('groups ten digits from 0 as 4, 3 and 3, however they were typed', () => {
+    expect(phoneShown('0903111001')).toBe('0903 111 001');
+    expect(phoneShown('0903 111 001')).toBe('0903 111 001');
+    expect(phoneShown('0903.111-001')).toBe('0903 111 001');
+  });
+
+  it('leaves anything else as typed', () => {
+    expect(phoneShown('+84 903 111 001')).toBe('+84 903 111 001');
+    expect(phoneShown('090311100')).toBe('090311100');
+    expect(phoneShown('')).toBe('');
+  });
+});
+
+describe('idShown', () => {
+  it('groups twelve digits by three and leaves anything else as typed', () => {
+    expect(idShown('079188012345')).toBe('079 188 012 345');
+    expect(idShown('07918801')).toBe('07918801');
+  });
+});
+
+describe('licenceMark', () => {
+  it('counts the days left under 90, from the day given', () => {
+    expect(licenceMark('2027-02-14', '2026-11-28')).toEqual({ kind: 'left', days: 78 });
+    expect(licenceMark('2026-11-28', '2026-11-28')).toEqual({ kind: 'left', days: 0 });
+  });
+
+  it('says nothing at 90 days or more, and that it ended once past', () => {
+    expect(licenceMark('2027-02-26', '2026-11-28')).toBeNull();
+    expect(licenceMark('2026-11-27', '2026-11-28')).toEqual({ kind: 'ended' });
+  });
+});
+
+describe('movedFields', () => {
+  it('names the keys that differ, a missing key counting as empty', () => {
+    expect(movedFields({ a: '1', b: '', c: 'x' }, { a: '1', b: '2', d: 'y' })).toEqual([
+      'b',
+      'c',
+      'd',
+    ]);
+    expect(movedFields({ a: '1' }, { a: '1' })).toEqual([]);
+    expect(movedFields({ a: '' }, {})).toEqual([]);
+  });
+});

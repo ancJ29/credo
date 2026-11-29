@@ -1,6 +1,13 @@
-import { type CustomField, IMPORT_MAX_ROWS, type Language, type StaffSetup } from '@credo/shared';
+import {
+  type CustomField,
+  IMPORT_MAX_ROWS,
+  type Language,
+  LICENCE_CLASSES,
+  type StaffSetup,
+} from '@credo/shared';
 import { DEMO_IMPORT_ROWS, DEMO_STAFF_SETUP } from '@credo/shared/demo';
 import { describe, expect, it } from 'vitest';
+import { readCsv } from './importFile';
 import { DICTIONARIES } from './i18n';
 import {
   type Cell,
@@ -54,7 +61,15 @@ describe('the staff file’s columns', () => {
       'department',
       'position',
       'note',
-      'licence',
+      'shortName',
+      'idCard',
+      'licenceNumber',
+      'licenceClass',
+      'licenceExpires',
+      'birthDate',
+      'startDate',
+      'address',
+      'contract',
       'started',
       'plate',
       'dependants',
@@ -70,12 +85,17 @@ describe('the staff file’s columns', () => {
   });
 
   it('are headed by the form’s own words, or the field’s name, in the language', () => {
-    const [name, , , , , , , licence] = columnsOf(DEMO_STAFF_SETUP);
+    const columns = columnsOf(DEMO_STAFF_SETUP);
+    const [name] = columns;
+    const contract = columns.find((column) => column.key === 'contract')!;
+    const idCard = columns.find((column) => column.key === 'idCard')!;
 
     expect(headingOf(name, 'en')).toBe(HEAD.en.name);
     expect(headingOf(name, 'vi')).toBe(HEAD.vi.name);
-    expect(headingOf(licence, 'en')).toBe('Driving licence');
-    expect(headingOf(licence, 'vi')).toBe('Bằng lái xe');
+    expect(headingOf(contract, 'en')).toBe('Contract type');
+    expect(headingOf(contract, 'vi')).toBe('Loại hợp đồng');
+    expect(headingOf(idCard, 'en')).toBe(HEAD.en.idCard);
+    expect(headingOf(idCard, 'vi')).toBe('Số CCCD');
   });
 
   it('read a cell as the text a person typed: a date as year-month-day, empty as nothing', () => {
@@ -116,13 +136,28 @@ describe('the template', () => {
       'Kho',
       'Quản lý',
       '',
-      'Class B2',
+      W.sampleShortName,
+      W.sampleIdCard,
+      W.sampleLicenceNumber,
+      'B',
+      '2030-01-15',
+      '1990-01-15',
+      '2026-01-15',
+      W.sampleText,
+      'Probation',
       '2026-01-15',
       W.sampleText,
       '1',
     ]);
     expect(second?.slice(4, 6)).toEqual(['Văn phòng', 'Nhân viên']);
-    expect(second?.slice(7)).toEqual(['Class C', '2026-02-15', W.sampleText, '2']);
+    expect(second?.slice(10, 15)).toEqual([
+      'C',
+      '2030-02-15',
+      '1990-02-15',
+      '2026-02-15',
+      W.sampleText,
+    ]);
+    expect(second?.slice(15)).toEqual(['Permanent', '2026-02-15', W.sampleText, '2']);
     expect(staff?.name).toBe(W.sheetStaff);
     expect(notes?.name).toBe(W.sheetNotes);
   });
@@ -143,9 +178,19 @@ describe('the template', () => {
     expect(of(HEAD.en.phone)?.[2]).toBe(W.writePhone);
     expect(of(HEAD.en.personalPhone)?.[2]).toBe(W.writePhone);
     expect(of(HEAD.en.note)?.[2]).toBe(W.writeNote);
-    expect(of('Driving licence')?.[2]).toBe(
-      W.writeChoice.replaceAll('{{names}}', 'Class B2, Class C'),
+    expect(of('Contract type')?.[2]).toBe(
+      W.writeChoice.replaceAll('{{names}}', 'Probation, Permanent'),
     );
+    expect(of(HEAD.en.shortName)?.[2]).toBe(W.writeShortName);
+    expect(of(HEAD.en.idCard)?.[2]).toBe(W.writeIdCard);
+    expect(of(HEAD.en.licenceNumber)?.[2]).toBe(W.writeLicenceNumber);
+    expect(of(HEAD.en.licenceClass)?.[2]).toBe(
+      W.writeLicenceClass.replaceAll('{{names}}', LICENCE_CLASSES.join(', ')),
+    );
+    for (const day of [HEAD.en.licenceExpires, HEAD.en.birthDate, HEAD.en.startDate]) {
+      expect(of(day)?.[2]).toBe(W.writeDate);
+    }
+    expect(of(HEAD.en.address)?.[2]).toBe(W.writeText);
     expect(of('Contract date')?.[2]).toBe(W.writeDate);
     expect(of('Vehicle plate')?.[2]).toBe(W.writeText);
     expect(of('Dependants')?.[2]).toBe(W.writeNumber);
@@ -166,7 +211,7 @@ describe('the template', () => {
       expect(of(HEAD.en.position)).toBe(
         'Of: Quản lý, Nhân viên, Thực tập. Again: Quản lý, Nhân viên, Thực tập.',
       );
-      expect(of('Driving licence')).toBe('Of: Class B2, Class C. Again: Class B2, Class C.');
+      expect(of('Contract type')).toBe('Of: Probation, Permanent. Again: Probation, Permanent.');
     } finally {
       Object.assign(words, was);
     }
@@ -236,13 +281,16 @@ describe('the staff file, read', () => {
     expect(numbered?.request).toEqual({
       name: 'Mai Linh',
       extra: { phone: '0909 123 456', note: 'Mới vào làm.' },
+      shortName: 'Linh',
+      personal: { startDate: '2026-11-02' },
       departmentId: DEMO_STAFF_SETUP.departments[0]?.id,
       positionId: DEMO_STAFF_SETUP.positions[1]?.id,
     });
     expect(given?.request).toEqual({
       name: 'Ngô Thu Hà',
       code: 'EMP-0100',
-      extra: { phone: '0909 777 888', licence: 'b2', started: '2026-10-01' },
+      extra: { phone: '0909 777 888', contract: 'probation', started: '2026-10-01' },
+      personal: { idCard: '000200000100', licence: { class: 'B2' }, birthDate: '1999-04-12' },
       departmentId: DEMO_STAFF_SETUP.departments[1]?.id,
       positionId: DEMO_STAFF_SETUP.positions[2]?.id,
     });
@@ -256,12 +304,12 @@ describe('the staff file, read', () => {
         unaccented(HEAD.vi.note).toLowerCase(),
         `${HEAD.en.position.toUpperCase()} *`,
         HEAD.vi.name.toLowerCase(),
-        'Driving licence',
+        'Contract type',
         unaccented(HEAD.vi.department),
         unaccented(HEAD.vi.code),
       ],
-      ['một ghi chú', 'nhan vien', 'Lê Văn', 'hạng c', 'KHO', 'nv-1'],
-      ['', '', 'Hạ', 'Class B2', '', ''],
+      ['một ghi chú', 'nhan vien', 'Lê Văn', 'chính thức', 'KHO', 'nv-1'],
+      ['', '', 'Hạ', 'Probation', '', ''],
     ];
 
     const [first, second] = read(table);
@@ -269,12 +317,163 @@ describe('the staff file, read', () => {
     expect(first?.request).toEqual({
       name: 'Lê Văn',
       code: 'NV-1',
-      extra: { note: 'một ghi chú', licence: 'c' },
+      extra: { note: 'một ghi chú', contract: 'permanent' },
       departmentId: DEMO_STAFF_SETUP.departments[0]?.id,
       positionId: DEMO_STAFF_SETUP.positions[1]?.id,
     });
-    expect(second?.request?.extra).toEqual({ licence: 'b2' });
+    expect(second?.request?.extra).toEqual({ contract: 'probation' });
     expect(second?.request?.departmentId).toBeNull();
+  });
+
+  describe('the short name and the personal items', () => {
+    const KEEPS = {
+      personalPhone: false,
+      avatar: false,
+      shortName: true,
+      idCard: true,
+      licence: true,
+      birthDate: true,
+      startDate: true,
+      address: true,
+    };
+    const setup = { ...BARE, fields: KEEPS };
+    const head = [
+      'name',
+      'shortName',
+      'idCard',
+      'licenceNumber',
+      'licenceClass',
+      'licenceExpires',
+      'birthDate',
+      'startDate',
+      'address',
+    ] as const;
+    const file = (...rows: Cell[][]): Table => [head.map((key) => HEAD.en[key]), ...rows];
+    const one = (...cells: Cell[]) => read(file(['Lan', ...cells]), setup)[0];
+
+    it('are columns only while the company keeps them: the template carries those on and none that are off', () => {
+      const keys = (fields: object) =>
+        columnsOf({ ...BARE, fields: { personalPhone: false, avatar: false, ...fields } })
+          .map((column) => column.key)
+          .slice(5);
+      expect(keys({})).toEqual(['note']);
+      expect(keys({ idCard: true })).toEqual(['note', 'idCard']);
+      expect(keys({ licence: true })).toEqual([
+        'note',
+        'licenceNumber',
+        'licenceClass',
+        'licenceExpires',
+      ]);
+      expect(keys(KEEPS)).toEqual(['note', ...head.slice(1)]);
+      const [staff, notes] = templateSheets(setup, 'vi');
+      expect(staff?.rows[0]).toEqual(columnsOf(setup).map((column) => headingOf(column, 'vi')));
+      expect(notes?.rows).toHaveLength(columnsOf(setup).length + 1);
+      // a file with the columns of a company that keeps none reads them as nothing
+      const bare = read(file(['Lan', 'L', '000123456789']), BARE)[0];
+      expect(bare?.request).toEqual({
+        name: 'Lan',
+        extra: {},
+        departmentId: null,
+        positionId: null,
+      });
+    });
+
+    it('turn a row into the add with `shortName` and `personal`, each item only when it has a value', () => {
+      const row = one(
+        'Lan',
+        '000123456789',
+        'B200123',
+        'Hạng B2',
+        '2030-05-01',
+        '1990-02-03',
+        '2024-01-02',
+        '12 Lê Lợi',
+      );
+      expect(row.problems).toEqual([]);
+      expect(row.request).toEqual({
+        name: 'Lan',
+        extra: {},
+        departmentId: null,
+        positionId: null,
+        shortName: 'Lan',
+        personal: {
+          idCard: '000123456789',
+          licence: { number: 'B200123', class: 'B2', expires: '2030-05-01' },
+          birthDate: '1990-02-03',
+          startDate: '2024-01-02',
+          address: '12 Lê Lợi',
+        },
+      });
+      // a row with none of them is the add as before
+      expect(one().request).toEqual({
+        name: 'Lan',
+        extra: {},
+        departmentId: null,
+        positionId: null,
+      });
+      // a licence of a class alone has no end, and a date cell is a day
+      expect(one('', '', '', 'C', new Date('2030-05-01T00:00:00Z')).request?.personal).toEqual({
+        licence: { class: 'C', expires: '2030-05-01' },
+      });
+    });
+
+    it('gives an ID card or a licence number a sheet read as a number its leading zeros back, to 12 digits', () => {
+      const row = one('', 123456789, 12345);
+      expect(row.request?.personal).toEqual({
+        idCard: '000123456789',
+        licence: { number: '000000012345' },
+      });
+      // a text cell is as typed, and a number that is too long stays so, and is refused
+      expect(one('', '000123456789').request?.personal?.idCard).toBe('000123456789');
+      expect(one('', 1234567890123).problems).toEqual([{ kind: 'personal', column: 'idCard' }]);
+      expect(one('', -5).problems).toEqual([{ kind: 'personal', column: 'idCard' }]);
+    });
+
+    it('reads a class without “Hạng” or “Class” and in any case, and refuses one that is none', () => {
+      for (const typed of ['b2', 'B2', 'Hạng B2', 'hang b2', 'Class B2', 'class b2', ' B2 ']) {
+        expect(one('', '', '', typed).request?.personal?.licence?.class, typed).toBe('B2');
+      }
+      expect(one('', '', '', 'c1e').request?.personal?.licence?.class).toBe('C1E');
+      const bad = one('', '', '', 'Z9');
+      expect(bad.problems).toEqual([{ kind: 'personal', column: 'licenceClass' }]);
+      expect(bad.request).toBeNull();
+    });
+
+    it('refuses a row with a value its item refuses, naming the column, as an own field’s value does', () => {
+      const refused = (cells: Cell[]) =>
+        one(...cells).problems.map((problem) =>
+          problem.kind === 'personal' ? problem.column : problem.kind,
+        );
+      expect(refused(['x'.repeat(21)])).toEqual(['shortName']);
+      expect(refused(['', '1234'])).toEqual(['idCard']);
+      expect(refused(['', '', 'a b'])).toEqual(['licenceNumber']);
+      expect(refused(['', '', '', '', '2030-02-30'])).toEqual(['licenceExpires']);
+      expect(refused(['', '', '', '', '', '03/02/1990'])).toEqual(['birthDate']);
+      expect(refused(['', '', '', '', '', '', '2024-13-01'])).toEqual(['startDate']);
+      expect(refused(['', '', '', '', '', '', '', 'x'.repeat(501)])).toEqual(['address']);
+      expect(one('x'.repeat(21)).request).toBeNull();
+    });
+
+    it('holds the same rows whether the file is a .xlsx or a .csv', () => {
+      const cells = [
+        [
+          'Lan',
+          'L',
+          '000123456789',
+          'B200123',
+          'B2',
+          '2030-05-01',
+          '1990-02-03',
+          '2024-01-02',
+          'Lê Lợi',
+        ],
+        ['Hà', '', '', '', 'Z9', '', '', '', ''],
+      ];
+      const text = [head.map((key) => HEAD.en[key]), ...cells]
+        .map((row) => row.join(','))
+        .join('\n');
+      expect(read(readCsv(text), setup)).toEqual(read(file(...cells), setup));
+    });
   });
 
   it('takes the first of two columns headed alike', () => {

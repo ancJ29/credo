@@ -5,10 +5,13 @@ import {
   customFieldsSchema,
   customFieldsWriteSchema,
   DEFAULT_NUMBERING,
+  dayIsValid,
   type Numbering,
   numberingSchema,
   type StaffFields,
   staffFieldsSchema,
+  type StaffSwitches,
+  SWITCHES,
 } from './fields';
 import { permissionLayerSchema } from './permissions';
 import { emailSchema } from './records';
@@ -32,6 +35,17 @@ export const codeSchema = z.string().regex(EMPLOYEE_CODE);
 const PASSWORD = /^(?!\s)(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[^\p{C}]{8,128}(?<!\s)$/u;
 export const passwordIsValid = (password: string) => PASSWORD.test(password);
 
+/** The password's five rules, each by its key and whether a password meets it, in the order they are
+ * read: a screen ticks them as the password is typed. `passwordIsValid` stays the guard (it also
+ * bounds the length at 128 and refuses a space at an end or a control character). */
+export const PASSWORD_CHECKS = [
+  { key: 'length', met: (password: string) => password.length >= 8 },
+  { key: 'capital', met: (password: string) => /[A-Z]/.test(password) },
+  { key: 'small', met: (password: string) => /[a-z]/.test(password) },
+  { key: 'digit', met: (password: string) => /\d/.test(password) },
+  { key: 'special', met: (password: string) => /[@$!%*?&]/.test(password) },
+] as const;
+
 /** A name as a record keeps it: 1 to 200 characters, trimmed. */
 export const nameSchema = z.string().trim().min(1).max(200);
 
@@ -40,8 +54,69 @@ export const nameSchema = z.string().trim().min(1).max(200);
 export const unitLinkSchema = z.strictObject({ id: z.uuid(), name: z.string() });
 export type UnitLink = z.infer<typeof unitLinkSchema>;
 
+/** The licence classes, the 2025 law's fifteen first, then the older ones still carried until they
+ * expire. */
+export const LICENCE_CLASSES = [
+  'A1',
+  'A',
+  'B1',
+  'B',
+  'C1',
+  'C',
+  'D1',
+  'D2',
+  'D',
+  'BE',
+  'C1E',
+  'CE',
+  'D1E',
+  'D2E',
+  'DE',
+  'A2',
+  'A3',
+  'A4',
+  'B2',
+  'E',
+  'FB2',
+  'FC',
+  'FD',
+  'FE',
+] as const;
+export type LicenceClass = (typeof LICENCE_CLASSES)[number];
+
+const dayText = z.string().refine(dayIsValid, 'a day');
+
+/** The most characters a short name holds. */
+export const SHORT_NAME_MAX = 20;
+/** A short name: 1 to 20 characters, trimmed. */
+export const shortNameSchema = z.string().trim().min(1).max(SHORT_NAME_MAX);
+
+/** A driving licence: each part optional, as a class A1 licence has no end. */
+export const licenceSchema = z.strictObject({
+  number: z
+    .string()
+    .regex(/^[A-Za-z0-9]{1,20}$/)
+    .optional(),
+  class: z.enum(LICENCE_CLASSES).optional(),
+  expires: dayText.optional(),
+});
+
+/** What a person's page keeps apart as personal: sent only to who may see it, and only the items the
+ * company switched on. Each item is optional. */
+export const personalSchema = z.strictObject({
+  idCard: z
+    .string()
+    .regex(/^\d{12}$/)
+    .optional(),
+  licence: licenceSchema.optional(),
+  birthDate: dayText.optional(),
+  startDate: dayText.optional(),
+  address: z.string().trim().min(1).max(500).optional(),
+});
+export type Personal = z.infer<typeof personalSchema>;
+
 /** A person: what the BFF reasons about is typed; the phone, the note and a company's own fields
- * are in `extra`. */
+ * are in `extra`, and the short name and the personal items are typed apart. */
 export const employeeSchema = z.strictObject({
   id: z.uuid(),
   code: codeSchema,
@@ -50,6 +125,10 @@ export const employeeSchema = z.strictObject({
   position: unitLinkSchema.nullable(),
   /** The second sign-in name, the root's to give; absent until one is. */
   email: emailSchema.nullable().optional(),
+  /** What the person is called in the list; sent only while the company keeps it. */
+  shortName: shortNameSchema.optional(),
+  /** Sent only to who may see personal information, and only the items switched on. */
+  personal: personalSchema.optional(),
   /** Only what differs from the position's, and the department's. */
   permissions: permissionLayerSchema.default({}),
   archived: z.boolean().default(false),
@@ -75,6 +154,8 @@ export const addEmployeeRequestSchema = z.strictObject({
   name: nameSchema,
   code: z.string().refine(employeeCodeIsValid, 'a code').optional(),
   extra: extraInputSchema,
+  shortName: shortNameSchema.optional(),
+  personal: personalSchema.optional(),
   departmentId: z.uuid().nullable().optional(),
   positionId: z.uuid().nullable().optional(),
 });
@@ -88,12 +169,17 @@ export const addEmployeeReplySchema = z.strictObject({
 export type AddEmployeeReply = z.infer<typeof addEmployeeReplySchema>;
 
 /** Saving a person over the version read. The name and `extra` are for whoever may change a person,
- * and each is required, since a save replaces `extra` whole; the rest only for the root, and an
- * absent one is unchanged. */
+ * and each is required, since a save replaces `extra` whole; the department, position and
+ * permissions only for the root, and an absent one is unchanged. */
 export const saveEmployeeRequestSchema = z.strictObject({
   version: tagSchema,
   name: nameSchema,
   extra: extraInputSchema,
+  /** Absent keeps the short name, null empties it. */
+  shortName: shortNameSchema.nullable().optional(),
+  /** Absent keeps every item; present, an item left out is emptied. Only for who sees personal
+   * information. */
+  personal: personalSchema.optional(),
   departmentId: z.uuid().nullable().optional(),
   positionId: z.uuid().nullable().optional(),
   permissions: permissionLayerSchema.optional(),
@@ -166,7 +252,10 @@ export function staffConfig(setup: Partial<StaffSetup>): {
   return {
     fields: {
       personalPhone: false,
-      photo: false,
+      avatar: false,
+      shortName: false,
+      idCard: false,
+      licence: false,
       email: true,
       qr: true,
       passkey: true,
@@ -204,10 +293,43 @@ export const saveStaffSetupRequestSchema = z.strictObject({
 });
 export type SaveStaffSetupRequest = z.infer<typeof saveStaffSetupRequestSchema>;
 
+/** The switches as a company has them: credo's own record where it has been saved, else what the
+ * setup stored before the record read: nothing changes for a company until the operator first saves
+ * its switches. */
+export function staffSwitchesOf(
+  record: StaffSwitches | null,
+  setup: Partial<StaffSetup>,
+): StaffSwitches {
+  if (record) return record;
+  const { fields } = staffConfig(setup);
+  return {
+    avatar: fields.avatar,
+    personalPhone: fields.personalPhone,
+    shortName: fields.shortName,
+    idCard: fields.idCard,
+    licence: fields.licence,
+    birthDate: fields.birthDate,
+    startDate: fields.startDate,
+    address: fields.address,
+  };
+}
+
+/** The setup as it is served: credo's switches over the setup's own. */
+export function withSwitches(setup: StaffSetup, switches: StaffSwitches): StaffSetup {
+  return { ...setup, fields: { ...setup.fields, ...switches } };
+}
+
 /** The setup's optional parts after a save: each one sent replaces the stored one, and one left out
- * is the stored one, so a caller that predates a part erases nothing. */
+ * is the stored one, so a caller that predates a part erases nothing. The switches are credo's: the
+ * stored ones stay whatever the save sends. */
 export function keptSetupParts(sent: SaveStaffSetupRequest['setup'], stored: StaffSetup) {
-  const fields = sent.fields ?? stored.fields;
+  const sentFields = sent.fields ?? stored.fields;
+  const fields = sentFields
+    ? {
+        ...sentFields,
+        ...Object.fromEntries(SWITCHES.map((key) => [key, stored.fields?.[key] ?? false])),
+      }
+    : undefined;
   const customFields = sent.customFields ?? stored.customFields;
   const numbering = sent.numbering ?? stored.numbering;
   return {
@@ -215,4 +337,121 @@ export function keptSetupParts(sent: SaveStaffSetupRequest['setup'], stored: Sta
     ...(customFields ? { customFields } : {}),
     ...(numbering ? { numbering } : {}),
   };
+}
+
+/** The keys of `extra` that moved into `personal`: an old record may still hold them. */
+const OLD_PERSONAL_KEYS = ['birthDate', 'startDate', 'address'] as const;
+
+/** A person's personal items whole: `personal`, under an old record's start date, birth date and
+ * address from `extra` (an old value that is no good is not read); a value in `personal` wins. The
+ * one home of old records. */
+export function personalOf(employee: Pick<Employee, 'personal' | 'extra'>): Personal {
+  const old = Object.fromEntries(
+    OLD_PERSONAL_KEYS.flatMap((key) => {
+      const parsed = personalSchema.shape[key].safeParse(employee.extra[key]);
+      return parsed.success && parsed.data !== undefined ? [[key, parsed.data]] : [];
+    }),
+  );
+  return { ...old, ...employee.personal };
+}
+
+/** Who is asking, for what a person is sent or kept: the setup as served (credo's switches over its
+ * own) and whether the viewer may see personal information. */
+export type PersonViewer = { setup: Partial<StaffSetup>; sees: boolean };
+
+const without = (extra: Record<string, unknown>, keys: readonly string[]) =>
+  Object.fromEntries(Object.entries(extra).filter(([key]) => !keys.includes(key)));
+
+/** Personal items as stored: an absent item and an empty licence are no key. */
+function tidyPersonal(personal: Personal): Personal | undefined {
+  const { licence, ...rest } = personal;
+  const kept: Personal = {
+    ...Object.fromEntries(Object.entries(rest).filter(([, value]) => value !== undefined)),
+    ...(licence && Object.values(licence).some((part) => part !== undefined) ? { licence } : {}),
+  };
+  return Object.keys(kept).length === 0 ? undefined : kept;
+}
+
+/** The personal items a company keeps: only those switched on. */
+function switchedOn(personal: Personal, fields: Required<StaffFields>): Personal {
+  return {
+    ...(fields.idCard && personal.idCard !== undefined ? { idCard: personal.idCard } : {}),
+    ...(fields.licence && personal.licence !== undefined ? { licence: personal.licence } : {}),
+    ...(fields.birthDate && personal.birthDate !== undefined
+      ? { birthDate: personal.birthDate }
+      : {}),
+    ...(fields.startDate && personal.startDate !== undefined
+      ? { startDate: personal.startDate }
+      : {}),
+    ...(fields.address && personal.address !== undefined ? { address: personal.address } : {}),
+  };
+}
+
+/** What a viewer is sent of a person, the one home for the BFF and the fake: the short name only
+ * while switched on; `personal` only to who sees it and only the items switched on; `extra` never
+ * with the old personal keys, and without the second phone while it is off. */
+export function personFor(employee: Employee, { setup, sees }: PersonViewer): Employee {
+  const { fields } = staffConfig(setup);
+  const { personal: _personal, shortName, ...rest } = employee;
+  const personal = tidyPersonal(sees ? switchedOn(personalOf(employee), fields) : {});
+  return {
+    ...rest,
+    ...(fields.shortName && shortName !== undefined ? { shortName } : {}),
+    ...(personal ? { personal } : {}),
+    extra: without(employee.extra, [
+      ...OLD_PERSONAL_KEYS,
+      ...(fields.personalPhone ? [] : ['personalPhone']),
+    ]),
+  };
+}
+
+/** What a save keeps, the one home for the BFF and the fake: what the saver was not sent comes from
+ * the stored record. A short name or an item switched off, or `personal` from who does not see it, is
+ * the stored one; `shortName: null` empties it, and within `personal` an item left out is emptied. The
+ * old personal keys leave `extra` for `personal`, and the second phone stays while it is off. */
+export function keptPerson(
+  sent: { extra: Record<string, unknown>; shortName?: string | null; personal?: Personal },
+  stored: Pick<Employee, 'shortName' | 'personal' | 'extra'>,
+  { setup, sees }: PersonViewer,
+): Pick<Employee, 'extra' | 'shortName' | 'personal'> {
+  const { fields } = staffConfig(setup);
+  const was = personalOf(stored);
+  const given = sees ? sent.personal : undefined;
+  const personal = tidyPersonal(
+    given === undefined
+      ? was
+      : {
+          idCard: fields.idCard ? given.idCard : was.idCard,
+          licence: fields.licence ? given.licence : was.licence,
+          birthDate: fields.birthDate ? given.birthDate : was.birthDate,
+          startDate: fields.startDate ? given.startDate : was.startDate,
+          address: fields.address ? given.address : was.address,
+        },
+  );
+  const shortName =
+    fields.shortName && sent.shortName !== undefined
+      ? (sent.shortName ?? undefined)
+      : stored.shortName;
+  const phone = stored.extra.personalPhone;
+  return {
+    extra: {
+      ...without(sent.extra, [
+        ...OLD_PERSONAL_KEYS,
+        ...(fields.personalPhone ? [] : ['personalPhone']),
+      ]),
+      ...(!fields.personalPhone && phone !== undefined ? { personalPhone: phone } : {}),
+    },
+    ...(shortName !== undefined ? { shortName } : {}),
+    ...(personal ? { personal } : {}),
+  };
+}
+
+/** The letters of a person's avatar, in capitals: the first letters of the short name's first two
+ * words ("Hùng T." gives "HT"), else the first letter of the name's last word ("Nguyễn Thị Lan" gives
+ * "L"). A composed letter is kept whole. */
+export function avatarLetters(name: string, shortName?: string) {
+  const letter = (word: string) => [...word.normalize('NFC')].slice(0, 1).join('');
+  const words = (text: string) => text.trim().split(/\s+/);
+  const picked = shortName ? words(shortName).slice(0, 2) : words(name).slice(-1);
+  return picked.map(letter).join('').toUpperCase();
 }

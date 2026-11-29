@@ -2,6 +2,7 @@ import { generateKeyPairSync, randomUUID } from 'node:crypto';
 import { buildApp } from '@credo/bff';
 import { createClient, ROOT_NAME } from '@credo/bff/clients';
 import { hashPassword } from '@credo/bff/password';
+import { writeStaffSwitches } from '@credo/bff/staff-records';
 import { createOperator, makeLink } from '@credo/bff/operators';
 import { createSessions, OPERATOR_SESSION } from '@credo/bff/sessions';
 import {
@@ -31,6 +32,7 @@ import {
   ROUTES,
   type SessionReply,
   type StaffSetupDoc,
+  staffSwitchesOf,
   type StoredAccount,
   type StoredOwnPasskeys,
   type StoredRoster,
@@ -160,6 +162,9 @@ export async function seedClient(
     },
     version: read.version,
   });
+  // The switches are credo's, not the root's: the record the operator's route writes holds the data
+  // set's, as the operator would have saved them for this company.
+  await writeStaffSwitches(storage, made.id, staffSwitchesOf(null, DEMO_STAFF_SETUP), null);
   /** The minted id of the unit the data set holds at this place in its list. Only a person added
    * by the root is given units, and each of them has both in the data set. */
   const minted = (kind: 'departments' | 'positions', link: UnitLink | null) =>
@@ -171,6 +176,8 @@ export async function seedClient(
       name: person.name,
       code: person.code,
       extra: person.extra,
+      ...(person.shortName ? { shortName: person.shortName } : {}),
+      ...(person.personal ? { personal: person.personal } : {}),
       ...(units
         ? {
             departmentId: minted('departments', person.department),

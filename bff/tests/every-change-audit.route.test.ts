@@ -41,6 +41,7 @@ async function setup() {
   const counting: ActivityClient = {
     mintToken: (clientId) => real.mintToken(clientId),
     readTarget: (clientId, targetId, page) => real.readTarget(clientId, targetId, page),
+    readActor: (clientId, actorId, page) => real.readActor(clientId, actorId, page),
     log: (entries) => {
       calls.push(entries.length);
       return real.log(entries);

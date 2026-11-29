@@ -342,7 +342,7 @@ describe('Shell', () => {
     };
 
     expect(marked('/orders')).toEqual([words.nav.orders]);
-    expect(marked('/staff-setup')).toEqual([words.nav.more]);
+    expect(marked('/settings/staff')).toEqual([words.nav.more]);
     expect(marked('/settings')).toEqual([words.nav.more]);
   });
 

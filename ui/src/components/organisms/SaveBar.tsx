@@ -1,30 +1,27 @@
 import { Group, Paper, Text, ThemeIcon } from '@mantine/core';
+import { useMediaQuery } from '@mantine/hooks';
 import { useTranslation } from 'react-i18next';
-import { ActionButton } from '../components/atoms/ActionButton';
-import { TONES } from '../design-system/tokens';
-import classes from './settings.module.css';
-import { usePhone } from '../usePhone';
+import { PHONE_QUERY, TONES } from '../../design-system/tokens';
+import { ActionButton } from '../atoms/ActionButton';
+import classes from './SaveBar.module.css';
 
-/** The bar a group shows while it holds unsaved changes: how many, in which group, which fields, why it cannot be saved yet if so, Undo (quiet) and the one Save of that group (on a phone, "Save"). */
-export function SettingsSaveBar({
-  group,
+/** The bar a form shows while it holds unsaved changes: how many, in whom or in which group, which fields, why it cannot be saved yet if so, Undo (quiet) and the one Save (on a phone, "Save"). It stays at the foot of the screen while the form scrolls, above a phone's menu bar. */
+export function SaveBar({
+  subject,
   fields,
   problem,
-  saving,
+  busy,
   onUndo,
 }: {
-  /** The group's name, as the landing shows it. */
-  group: string;
-  /** The names of the fields that changed, in the order the group draws them. */
+  subject: string;
   fields: readonly string[];
-  /** What is missing before it can be saved, or none. */
   problem: string | null;
-  saving: boolean;
+  busy: boolean;
   onUndo: () => void;
 }) {
   const { t } = useTranslation();
   /** On a phone the one main button reads "Save". */
-  const phone = usePhone();
+  const phone = useMediaQuery(PHONE_QUERY);
   return (
     <Paper withBorder shadow="md" p="sm" className={classes.bar} data-testid="save-bar">
       <Group justify="space-between" gap="md">
@@ -36,7 +33,7 @@ export function SettingsSaveBar({
             <Text>
               {t(fields.length === 1 ? 'settings.dirty' : 'settings.dirtyMany', {
                 count: fields.length,
-                group,
+                group: subject,
                 fields: fields.join(', '),
               })}
             </Text>
@@ -51,7 +48,7 @@ export function SettingsSaveBar({
           <ActionButton meaning="quiet" onClick={onUndo}>
             {t('settings.undo')}
           </ActionButton>
-          <ActionButton meaning="main" submit busy={saving} disabled={problem !== null}>
+          <ActionButton meaning="main" submit busy={busy} disabled={problem !== null}>
             {t(phone ? 'settings.saveShort' : 'settings.save')}
           </ActionButton>
         </Group>

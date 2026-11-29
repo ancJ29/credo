@@ -198,6 +198,13 @@ export function ClientsPage({ api, onSignedOut }: Props) {
                         >
                           {t('operator.rootPassword')}
                         </ActionButton>
+                        <ActionButton
+                          meaning="other"
+                          to={`/operator/clients/${client.code}/staff`}
+                          label={`${t('operator.staffSwitches')}: ${client.code}`}
+                        >
+                          {t('operator.staffSwitches')}
+                        </ActionButton>
                         {boxes > 1 && (
                           <ActionButton
                             meaning="other"

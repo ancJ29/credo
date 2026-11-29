@@ -217,6 +217,61 @@ describe('the API client', () => {
     expect(headersOf(calls[0]).get('x-auth-id')).toBe('device-0001.operator');
   });
 
+  it('A client’s staff switches are read and saved with the operator’s handle and no client code; a 409 is a result holding the switches as now, and a refusal or a wrong shape is an error', async () => {
+    const off = {
+      avatar: false,
+      personalPhone: false,
+      shortName: false,
+      idCard: false,
+      licence: false,
+      birthDate: false,
+      startDate: false,
+      address: false,
+    };
+    const tag = 'a'.repeat(64);
+    const { calls, api } = fake(
+      json({ switches: off, version: null }),
+      json({ switches: { ...off, avatar: true }, version: tag }),
+      json({ error: 'Conflict', current: { switches: off, version: tag } }, 409),
+      json({ error: 'Conflict' }, 409),
+      json({}, 503),
+      json({ switches: { avatar: 1 }, version: null }),
+      json({}, 404),
+      json({}, 503),
+    );
+
+    expect(await api.getStaffSwitches('binh-an')).toEqual({ switches: off, version: null });
+    expect(
+      await api.setStaffSwitches('binh-an', { switches: { ...off, avatar: true }, version: null }),
+    ).toEqual({
+      kind: 'saved',
+      doc: { switches: { ...off, avatar: true }, version: tag },
+    });
+    expect(await api.setStaffSwitches('binh-an', { switches: off, version: null })).toEqual({
+      kind: 'conflict',
+      current: { switches: off, version: tag },
+    });
+    await expect(
+      api.setStaffSwitches('binh-an', { switches: off, version: null }),
+    ).rejects.toMatchObject({ status: 409 });
+    await expect(
+      api.setStaffSwitches('binh-an', { switches: off, version: tag }),
+    ).rejects.toMatchObject({
+      status: 503,
+    });
+    await expect(api.getStaffSwitches('binh-an')).rejects.toMatchObject({ status: null });
+    await expect(api.getStaffSwitches('nobody')).rejects.toMatchObject({ status: 404 });
+    await expect(api.getStaffSwitches('binh-an')).rejects.toMatchObject({ status: 503 });
+    expect(calls[0]?.path).toBe('/api/operator/clients/binh-an/staff-switches');
+    expect(calls[1]?.init.method).toBe('PUT');
+    expect(JSON.parse(calls[1]?.init.body as string)).toEqual({
+      switches: { ...off, avatar: true },
+      version: null,
+    });
+    expect(headersOf(calls[0]).has('x-client-code')).toBe(false);
+    expect(headersOf(calls[0]).get('x-auth-id')).toBe('device-0001.operator');
+  });
+
   it('B1: The operators are read with the operator’s handle and no client code, as answered; a refusal or a reply of the wrong shape is an error', async () => {
     const operators = [
       {
@@ -1037,6 +1092,25 @@ describe('the API client', () => {
         ['GET', `/api/employees/${id}/history?after=c%20u%2Fr`],
         ['GET', `/api/employees/${id}/history`],
         ['GET', `/api/employees/${id}/history`],
+      ]);
+    });
+
+    it('C: reads a page of what a person did the same way, from its own route, and refuses an answer in no known shape', async () => {
+      const id = '7f0c9a52-5b2e-4a39-9d5f-0c6a8e1b2d34';
+      const line = { id: 'a', action: 'customer.save', at: '2026-11-28T10:00:00.000Z' };
+      const { calls, api } = fake(
+        json({ lines: [line], next: 'c u/r' }),
+        json({ lines: [{ ...line, name: 'Acme' }], next: null }),
+        json({}, 503),
+      );
+
+      expect(await api.personHistoryBy(id, 'c u/r')).toEqual({ lines: [line], next: 'c u/r' });
+      await expect(api.personHistoryBy(id)).rejects.toMatchObject({ status: null });
+      await expect(api.personHistoryBy(id)).rejects.toMatchObject({ status: 503 });
+      expect(calls.map((call) => [call.init.method, call.path])).toEqual([
+        ['GET', `/api/employees/${id}/history/by?after=c%20u%2Fr`],
+        ['GET', `/api/employees/${id}/history/by`],
+        ['GET', `/api/employees/${id}/history/by`],
       ]);
     });
 

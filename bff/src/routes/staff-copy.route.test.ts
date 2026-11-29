@@ -101,6 +101,8 @@ describe('The staff copy is the setup and every person in one answer, or "no cha
 
   it('keeps the version after a photo is saved: a photo is no part of the copy', async () => {
     const t = await staffTenant(cs);
+    // the photo is credo's switch: on before the version is read, since a switch moves it
+    await t.switches({ avatar: true });
     const id = (await added(t.rootCall)).employee.employee.id;
     const { version } = await whole(t.rootCall);
     const saved = await t.rootCall.send('PUT', `/api/employees/${id}/photo`, {
@@ -117,10 +119,11 @@ describe('The staff copy is the setup and every person in one answer, or "no cha
     const forRoot = (await whole(t.rootCall)).version;
     const forManager = (await whole(manager.call)).version;
     expect(forManager).not.toBe(forRoot);
+    const held = (await t.setup({})).setup.departments;
     const setup = await t.setup({
-      departments: [{ name: 'Office', permissions: { 'staff.canEdit': true }, extra: {} }],
+      departments: [...held, { name: 'Office', permissions: { 'staff.canEdit': true }, extra: {} }],
     });
-    expect(setup.setup.departments).toHaveLength(1);
+    expect(setup.setup.departments).toHaveLength(2);
     const after = await copy(manager.call, forManager);
     expect(after.changed).toBe(true);
     expect(after.version).not.toBe(forManager);

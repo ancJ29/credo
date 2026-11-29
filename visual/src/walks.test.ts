@@ -87,26 +87,26 @@ describe('the walks', () => {
     expect(() => resolveDrawn(lacking(99, 'empty'), SCREENS)).toThrow('"99 empty"');
   });
 
-  it('18: holds piece 1’s eight screens in the app frame’s numbers, screen 9 after them, the white frame’s 10 and 11, the sign-in wait’s 12, the preview’s 13, the formatted name’s 14 to 16, the sign-up’s four as 17 to 20, the logo for the coloured header’s 21, the icons’ 22, and the settings list’s, save bar’s and placeholder’s 23 to 25', () => {
+  it('18: holds piece 1’s eight screens in the app frame’s numbers, screen 9 after them, the white frame’s 10 and 11, the sign-in wait’s 12, the preview’s 13, the formatted name’s 14 to 16, the sign-up’s four as 17 to 20, the logo for the coloured header’s 21, the icons’ 22, and the settings list’s, save bar’s, placeholder’s and Staff page’s 23 to 26', () => {
     const screens = WALKS[0].screens;
 
     expect(screens.map((screen) => screen.number)).toEqual([
-      1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25,
+      1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26,
     ]);
     expect(screens.filter((screen) => screen.path === 'main').map((s) => s.number)).toEqual([
-      1, 3, 4, 5, 10, 11, 13, 14, 15, 16, 17, 19, 21, 22, 23, 24, 25,
+      1, 3, 4, 5, 10, 11, 13, 14, 15, 16, 17, 19, 21, 22, 23, 24, 25, 26,
     ]);
     expect(screens.filter((screen) => screen.path === 'wrong').map((s) => s.number)).toEqual([
       2, 6, 7, 8, 9, 12, 18, 20,
     ]);
   });
 
-  it('puts the operator’s walk after piece 1’s: thirteen screens, numbered 1 to 13, each a scene and none from the mock, the failures on the wrong path', () => {
+  it('puts the operator’s walk after piece 1’s: fifteen screens, numbered 1 to 15, each a scene and none from the mock, the failures on the wrong path', () => {
     const walk = WALKS[1];
 
     expect(walk.id).toBe('operator-setup');
     expect(walk.screens.map((screen) => screen.number)).toEqual([
-      1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13,
+      1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15,
     ]);
     expect(walk.screens.filter((s) => s.path === 'wrong').map((s) => s.id)).toEqual([
       'op-4-code-taken',
@@ -133,6 +133,8 @@ describe('the walks', () => {
       'op-11-waiting',
       'op-12-refuse-asked',
       'op-13-approved',
+      'op-14-staff-switches',
+      'op-15-staff-switches-saved',
     ]) {
       const at = body.indexOf(`await at('${id}'`);
       expect(at, id).toBeGreaterThan(0);
@@ -268,12 +270,25 @@ describe('the walks', () => {
     const screens = piece2Walks().flatMap((walk) => walk.screens);
 
     expect([...openings.keys()]).toEqual(screens.map((screen) => screen.id));
+    // a screen the spec takes in the tab of the screen before it, since the fake forgets what a new
+    // opening did: it opens nothing, and its scene is that screen's own, as the same person
+    const continues = new Map([['office-11-history-by', 'office-2-add']]);
     for (const screen of screens) {
       const steps = openings.get(screen.id)!;
       const { as, cue } = screen.scene!;
       // equal, not only present: a screen given another person or another cue is a difference too
       const named = (key: string) =>
         [...steps.matchAll(new RegExp(`\\b${key}: '([^']+)'`, 'g'))].map((found) => found[1]);
+      const before = continues.get(screen.id);
+      if (before !== undefined) {
+        const first = screens.find((each) => each.id === before)!.scene!;
+        expect(named('as'), `${screen.id}: as`).toEqual([]);
+        expect(named('cue'), `${screen.id}: cue`).toEqual([]);
+        expect(steps, `${screen.id}: opens nothing`).not.toContain('await open(');
+        expect([as, cue], screen.id).toEqual([first.as, first.cue]);
+        expect(screen.scene!.steps!.slice(0, first.steps!.length), screen.id).toEqual(first.steps);
+        continue;
+      }
       expect(named('as'), `${screen.id}: as`).toEqual(as === undefined ? [] : [as]);
       expect(named('cue'), `${screen.id}: cue`).toEqual(cue === undefined ? [] : [cue]);
       // the switches and a phone that is signed out are flags: set on both sides, or on neither
@@ -479,31 +494,32 @@ describe('the walks', () => {
     expect(spec).toContain('status: 503');
   });
 
-  it('puts piece 2’s groups A, B, C and D in four walks, fifty-two screens in all, each a scene and none from the mock', () => {
+  it('puts piece 2’s groups A, B, C and D in four walks, fifty-six screens in all, each a scene and none from the mock', () => {
     const piece2 = piece2Walks();
 
     expect(piece2.map((walk) => [walk.id, walk.person, walk.part, walk.screens.length])).toEqual([
       ['admin-staff-setup', 'admin', 'setup', 2],
-      ['admin-staff', 'admin', 'staff', 34],
-      ['office-staff', 'office', 'staff', 10],
+      ['admin-staff', 'admin', 'staff', 37],
+      ['office-staff', 'office', 'staff', 11],
       ['phone-sign-in', 'driver', 'staff', 6],
     ]);
     const screens = piece2.flatMap((walk) => walk.screens);
-    expect(screens).toHaveLength(52);
+    expect(screens).toHaveLength(56);
     expect(screens.filter((screen) => screen.mock !== undefined)).toEqual([]);
     expect(screens.filter((screen) => screen.scene === undefined)).toEqual([]);
-    expect(new Set(screens.map((screen) => screen.id)).size).toBe(52);
+    expect(new Set(screens.map((screen) => screen.id)).size).toBe(56);
     expect(piece2.map((walk) => walk.screens.map((screen) => screen.number))).toEqual([
       [1, 2],
       [
         1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25,
-        26, 27, 28, 29, 30, 31, 32, 33, 34,
+        26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37,
       ],
-      [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+      // the person's own acts, screen 11, is shot right after the add, in its tab
+      [1, 2, 11, 3, 4, 5, 6, 7, 8, 9, 10],
       [1, 2, 3, 4, 5, 6],
     ]);
     expect(piece2[1].screens.filter((s) => s.path === 'wrong').map((s) => s.number)).toEqual([
-      9, 10, 11, 16, 22, 28, 29,
+      9, 10, 11, 16, 22, 28, 29, 36,
     ]);
     expect(piece2[2].screens.filter((s) => s.path === 'wrong').map((s) => s.number)).toEqual([
       3, 4, 7,
@@ -529,16 +545,17 @@ describe('the walks', () => {
       'staff-15-code-changed',
       'staff-16-field-refused',
     ]);
-    expect(office?.slice(4, 5)).toEqual(['office-5-settings']);
+    expect(office?.slice(2, 3)).toEqual(['office-11-history-by']);
+    expect(office?.slice(5, 6)).toEqual(['office-5-settings']);
   });
 
   it('puts C’s six screens after B’s, the screens the plan names, the phone’s walk being all C’s', () => {
     const [, staff, office, phone] = piece2Walks().map((walk) => walk.screens.map((s) => s.id));
 
     expect(staff?.slice(16, 18)).toEqual(['staff-17-email', 'staff-18-qr']);
-    expect(office?.slice(5, 7)).toEqual(['office-6-password', 'office-7-password-wrong']);
+    expect(office?.slice(6, 8)).toEqual(['office-6-password', 'office-7-password-wrong']);
     // the passkeys' three follow the password's two, each as the manager who holds two
-    expect(office?.slice(7)).toEqual([
+    expect(office?.slice(8)).toEqual([
       'office-8-passkeys',
       'office-9-passkey-remove-asked',
       'office-10-passkey-removed',
@@ -581,6 +598,9 @@ describe('the walks', () => {
       ['staff-32-person-passkeys-asked', 32, 'main'],
       ['staff-33-person-passkeys-removed', 33, 'main'],
       ['staff-34-history', 34, 'main'],
+      ['staff-35-no-personal', 35, 'main'],
+      ['staff-36-code-taken', 36, 'wrong'],
+      ['staff-37-editing', 37, 'main'],
     ]);
     expect(staff[21].scene!.steps).toEqual([
       { attach: 'import.file', file: 'import-no-name' },
@@ -648,8 +668,12 @@ describe('the walks', () => {
     expect(scenes.filter((scene) => scene.as !== undefined).map((scene) => scene.as)).toEqual([
       // the passkey's first three, as the person the root gave an email, and the fourth, who holds none
       ...Array<string>(4).fill('EMP-0002'),
+      // the person's page as someone without the right to see personal information
+      'EMP-0003',
       'EMP-0001',
       'EMP-0001',
+      'EMP-0001',
+      // what the person added did, read from their own page right after the add
       'EMP-0001',
       'EMP-0005',
       'EMP-0003',

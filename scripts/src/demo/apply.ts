@@ -3,6 +3,7 @@ import { buildApp } from '@credo/bff';
 import { createClient, ROOT_NAME, startingConfig } from '@credo/bff/clients';
 import { tenantStorage } from '@credo/bff/company-copy';
 import { createSessions } from '@credo/bff/sessions';
+import { readStaffSwitches, writeStaffSwitches } from '@credo/bff/staff-records';
 import {
   type AddEmployeeReply,
   AUTH_HEADER,
@@ -33,6 +34,7 @@ import {
   recordKeys,
   ROUTES,
   type StaffSetupDoc,
+  type StaffSwitches,
   HOME_BOX,
   isMoving,
   storedClientSchema,
@@ -48,7 +50,7 @@ import { FORGETTING_SINK, type PhotoSink, sendPicture } from '../running/photo-s
 import { allCopies, assertLedgerScenario, type MappedCopy } from './mapping';
 import { plannedDeliveries, plannedOrders } from './orders';
 import { closeOf } from './reconcile';
-import { MANAGER, SCENARIOS } from './scenarios';
+import { MANAGER, SCENARIOS, STAFF_SWITCHES } from './scenarios';
 import { ANCHOR, dayEvents, type Person, staffAsOf, type StaffEvent } from './staff';
 
 /** A first fill holds the last three weeks: this many days, the last of them yesterday. */
@@ -155,6 +157,13 @@ function driverFor(storage: CStorageClient, tenantId: string, code: string, phot
       people.set(name, issued.authId);
       return issued.authId;
     },
+    /** The copy's switches, credo's record: written once, as the operator's route would, and a copy
+     * that holds them is left as it is. The root's save cannot write them. */
+    async keepSwitches(switches: StaffSwitches) {
+      if (!(await readStaffSwitches(company, tenantId))) {
+        await writeStaffSwitches(company, tenantId, switches, null);
+      }
+    },
     async close() {
       await sessions.end(authId);
       for (const held of people.values()) await sessions.end(held);
@@ -216,6 +225,7 @@ async function addPerson(
     name: person.name,
     code: person.code,
     extra: person.extra,
+    ...(person.personal ? { personal: person.personal } : {}),
     departmentId,
     positionId,
   });
@@ -305,6 +315,7 @@ async function fill(
       version: setup.version,
     });
   }
+  await driver.keepSwitches(STAFF_SWITCHES);
   const units = await unitsOf(driver);
   const people = staffAsOf(copy.client, copy.scenario, firstDay);
   for (const person of people) await addPerson(driver, units, person, skipped, log, copy.code);

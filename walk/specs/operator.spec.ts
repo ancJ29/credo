@@ -4,8 +4,8 @@ import { expect, type Locator, type Page, test } from '@playwright/test';
 import { boxFigures, required, shot, WIDTHS } from '../support';
 
 /**
- * The operator's walk: thirteen screens, each in Vietnamese and in English at the three widths
- * (13 × 2 × 3 = 78). The `operator-fake` project runs it on `pnpm fake -- …`, the UI alone over the
+ * The operator's walk: fifteen screens, each in Vietnamese and in English at the three widths
+ * (15 × 2 × 3 = 90). The `operator-fake` project runs it on `pnpm fake -- …`, the UI alone over the
  * data set, and keeps the pictures as the full run's reference; the `operator-full` project runs it
  * on a stack (`pnpm stack -- …`) and compares them with the bases, or with the fake run's pictures.
  * Each screen opens at an address of its own, so a screen never meets what an earlier one made. The
@@ -144,6 +144,19 @@ async function walk(page: Page, language: Language, width: number) {
   ).toBeVisible();
   await at('op-13-approved');
 
+  // 14. A company's staff details: what the operator has switched on for Minh Phát's people.
+  await open(page, language, { path: '/operator/clients/demo/staff', operator: true });
+  await expect(page.getByRole('checkbox', { name: words.setup.fieldPhoto })).toBeChecked();
+  await at('op-14-staff-switches');
+
+  // 15. The photo and the address unticked and saved.
+  await open(page, language, { path: '/operator/clients/demo/staff', operator: true });
+  await page.getByRole('checkbox', { name: words.setup.fieldPhoto }).uncheck();
+  await page.getByRole('checkbox', { name: words.setup.fieldAddress, exact: true }).uncheck();
+  await press(words.operator.switchesSave);
+  await expect(page.getByText(words.operator.switchesSaved)).toBeVisible();
+  await at('op-15-staff-switches-saved');
+
   // 2. A new client: its code and the company's name, in the frame.
   await open(page, language, { path: '/operator/clients/new', operator: true });
   await expect(title(words.operator.newTitle)).toBeVisible();
@@ -219,7 +232,7 @@ for (const [device, width] of Object.entries(WIDTHS)) {
       ['vi', 'Vietnamese'],
       ['en', 'English'],
     ] as const) {
-      test(`walks all thirteen screens in ${name}`, async ({ page }) => {
+      test(`walks all fifteen screens in ${name}`, async ({ page }) => {
         await walk(page, language, width);
       });
     }

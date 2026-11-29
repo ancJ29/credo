@@ -57,6 +57,42 @@ describe('Only the root imports staff: no permission allows it, and the server c
   });
 });
 
+describe('A row carries a short name and personal items, kept as an add by hand keeps them', () => {
+  it('stores them typed, only those the company keeps, and refuses an ID card that is not 12 digits', async () => {
+    const t = await staffTenant(cs);
+    await t.switches({ shortName: true, idCard: true, licence: true, address: true });
+
+    const results = await imported(t, [
+      row({
+        code: 'NV-1',
+        shortName: 'Lan',
+        personal: {
+          idCard: '000123456789',
+          licence: { number: 'B200123', class: 'B2', expires: '2030-05-01' },
+          birthDate: '1990-02-03',
+          address: '12 Lê Lợi',
+        },
+      }),
+      row({ code: 'NV-2', personal: { idCard: '1234' } }),
+    ]);
+
+    expect(results.map((result) => result.kind)).toEqual(['added', 'refused']);
+    const first = results[0];
+    if (first.kind !== 'added') throw new Error('a row that holds is added');
+    const stored = (await t.client.getRecord(t.keys.employee(first.employee.id)))?.data;
+    // the birth date is switched off, so it is not kept
+    expect(stored).toMatchObject({
+      shortName: 'Lan',
+      personal: {
+        idCard: '000123456789',
+        licence: { number: 'B200123', class: 'B2', expires: '2030-05-01' },
+        address: '12 Lê Lợi',
+      },
+    });
+    expect(stored).not.toHaveProperty('personal.birthDate');
+  });
+});
+
 describe('The rows that hold are added as people without a sign-in, each through the same checks as one added by hand', () => {
   it('adds each row as a person with no password, in the order sent, and answers each with the person', async () => {
     const t = await staffTenant(cs);

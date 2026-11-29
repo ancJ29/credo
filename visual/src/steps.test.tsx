@@ -56,6 +56,10 @@ function Page({ later = false }: { later?: boolean }) {
       </a>
       <button onClick={() => setSaved('plain')}>Archive</button>
       <button onClick={() => setSaved('confirm')}>Archive Mai</button>
+      <button onClick={() => setSaved('button')}>Same</button>
+      <a href="#same" onClick={() => setSaved('link-same')}>
+        Same
+      </a>
       <div role="radiogroup" aria-label="Their own permissions: Add a person">
         <label>
           <input type="radio" name="b" onChange={() => setAllowed('add')} />
@@ -193,6 +197,15 @@ describe('a scene’s steps', () => {
 
     await runSteps(document.body, [{ press: 'Archive', text: true }], WORDS, QUICK);
     expect(out()).toBe('plain');
+  });
+
+  it('press the link of a name a button of the page also bears, when the step says it is a link', async () => {
+    draw();
+
+    await runSteps(document.body, [{ press: 'Same', text: true }], WORDS, QUICK);
+    expect(out()).toBe('button');
+    await runSteps(document.body, [{ press: 'Same', text: true, link: true }], WORDS, QUICK);
+    expect(out()).toBe('link-same');
   });
 
   it('wait for what a step names to show, then do it', async () => {

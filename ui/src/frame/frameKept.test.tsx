@@ -1,3 +1,4 @@
+import userEvent from '@testing-library/user-event';
 import { screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { openApp, person } from '../../tests/open';
@@ -42,6 +43,9 @@ describe('the screens already inside the app’s frame', () => {
 
   it('9: the ways to sign in, an email and a QR code', async () => {
     openApp(`/staff/${person('EMP-0002').id}`, { signIns: true });
+    await userEvent.click(
+      await screen.findByRole('tab', { name: DICTIONARIES.en.person.tab.signIn }),
+    );
     await screen.findByLabelText(DICTIONARIES.en.person.emailNew);
     expect(markup()).toMatchSnapshot('ways');
   });

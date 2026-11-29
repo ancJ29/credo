@@ -53,6 +53,10 @@ import {
   ORDER_LIST_DAYS,
   ORDER_PREFIX,
   orderSchema,
+  keptPerson,
+  ownLineOf,
+  personActorId,
+  personFor,
   personLineOf,
   type ReadEntry,
   type PermissionId,
@@ -78,10 +82,15 @@ import {
   HOME_BOX,
   type MoveClientReply,
   sendableOn,
+  saveStaffSwitchesRequestSchema,
+  type StaffSwitchesReply,
+  staffSwitchesReplySchema,
   setRootPasswordRequestSchema,
   sha256Hex,
   staffConfig,
   type StaffSetup,
+  staffSwitchesOf,
+  withSwitches,
   type TenantConfig,
   type UserView,
   waitAfter,
@@ -125,6 +134,7 @@ import {
   type DeliveryResult,
   type PhotoAddressResult,
   type OrderResult,
+  type SaveStaffSwitchesResult,
 } from './api';
 import { createDeviceStore } from './device';
 import { type Passkeys, PasskeyAlreadyHere, PasskeyNotGiven } from './passkeys';
@@ -142,6 +152,9 @@ const SILENT = 'silent';
 /** Where the fake's photo store would be: a name no one answers, so a picture that was not sent
  * leads nowhere. The pictures that were sent are their own data URLs. */
 const PHOTO_STORE = 'https://photos.invalid';
+
+/** The phone another person's save gives a person when the cue `saveEmployee:409` makes the next save lose. */
+const SOMEONE_FIRST_PHONE = '0903 111 999';
 
 /** One call and the status it answers once: `?cue=saveConfig:409`. The authenticator's is
  * `passkey:notGiven`, and `operatorServices:silent` is a call nothing answers. */
@@ -229,7 +242,34 @@ type Options = {
   /** The week's waiting request of the second driver was delivered without its picture: the driver
    * asked where to send it and never sent, so its address leads nowhere. */
   photoLost?: boolean;
+  /** Where the operator's saved staff switches are kept, so a save in the console reaches the
+   * company's app in the same tab; the fake's own memory when none is given. */
+  storage?: Pick<Storage, 'getItem' | 'setItem'>;
 };
+
+/** The key under which the tab keeps the staff switches the operator saved, with the company's code
+ * after it: the answer the operator's read gives, as the tab's own JSON. */
+const SWITCHES_KEY = 'credo.fake.staffSwitches';
+/** A tag as the BFF's are, 64 hex digits, here the number of saves. */
+const switchesTag = (saves: number) => saves.toString(16).padStart(64, '0');
+
+/** What a stored text holds: null for none, and for text that is not JSON. */
+const jsonOf = (raw: string | null): unknown => {
+  try {
+    return raw === null ? null : JSON.parse(raw);
+  } catch {
+    return null;
+  }
+};
+
+/** A store that lives as long as the fake does. */
+function memoryStore(): NonNullable<Options['storage']> {
+  const held = new Map<string, string>();
+  return {
+    getItem: (key) => held.get(key) ?? null,
+    setItem: (key, value) => void held.set(key, value),
+  };
+}
 
 /**
  * The `Api` over the demo data set, held in memory and seeded afresh at each load: the same
@@ -243,6 +283,7 @@ export function createFakeApi({
   drift = false,
   noDrivers = false,
   photoLost = false,
+  storage = memoryStore(),
 }: Options): Api {
   let config: TenantConfig = structuredClone(DEMO_CONFIG);
   let version = 1;
@@ -296,6 +337,18 @@ export function createFakeApi({
     }));
   }
   let setupVersion = 1;
+  /** A company's switches and tag: the operator's save as the tab keeps it (a value that does not
+   * read is dropped), or what the demo company's setup holds. */
+  const switchesOf = (code: string): StaffSwitchesReply => {
+    const kept = staffSwitchesReplySchema.safeParse(
+      jsonOf(storage.getItem(`${SWITCHES_KEY}.${code}`)),
+    );
+    return kept.success && kept.data.version !== null
+      ? kept.data
+      : { switches: staffSwitchesOf(null, code === DEMO_CODE ? setup : {}), version: null };
+  };
+  /** The demo company's setup as it is served: credo's switches over its own. */
+  const servedSetup = () => withSwitches(structuredClone(setup), switchesOf(DEMO_CODE).switches);
   const people = new Map<string, Employee>(
     DEMO_EMPLOYEES.map((person) => [person.id, structuredClone(person)]),
   );
@@ -606,6 +659,7 @@ export function createFakeApi({
     requestVersions.set(made.id, 1);
     found.state = 'confirmed';
     found.request = { id: made.id, number: made.number, day: made.day, driver };
+    enter(confirming ? 'order.confirm' : 'order.send', found.id);
     return orderMoved(found);
   };
   /** A driver's day closed as the BFF closes it: the cash is whole đồng, the request has to name
@@ -647,6 +701,7 @@ export function createFakeApi({
       closedAt: Date.now(),
     };
     closed.set(key, made);
+    enter('reconciliation.close', null);
     return { kind: 'closed', reconciliation: structuredClone(made) };
   };
   const customerDocOf = (found: Customer): CustomerDoc => ({
@@ -705,8 +760,13 @@ export function createFakeApi({
     if (!found) throw notFound();
     return found;
   };
+  /** Whether the signed-in person sees personal information: the root, or a holder of the right. */
+  const sees = () => isRoot() || can(signedInUser(device.authId()!), 'staff.canSeePersonal');
+  /** What the viewer is sent of a person: `personFor`, the BFF's one home of it. */
+  const sentTo = (found: Employee) =>
+    personFor(structuredClone(found), { setup: servedSetup(), sees: sees() });
   const docOf = (found: Employee): EmployeeDoc => ({
-    employee: structuredClone(found),
+    employee: sentTo(found),
     version: `e${versions.get(found.id)}`,
     signIn: { name: found.code, ready: ready.has(found.id) },
   });
@@ -717,10 +777,10 @@ export function createFakeApi({
   /** What the fake's own writes did to people, as the log would hold it, oldest first: the only
    * entries a history is read from, so the fake and the stack draw the same lines. */
   const logged: ReadEntry[] = [];
-  /** Enters an act on a person, by whoever the device is signed in as. */
+  /** Enters an act, by whoever the device is signed in as: on a record, or on none. */
   const enter = (
     action: ActionId,
-    targetId: string,
+    targetId: string | null,
     before: unknown = null,
     after: unknown = null,
   ) => {
@@ -728,7 +788,7 @@ export function createFakeApi({
     logged.push({
       id: `fake-entry-${logged.length + 1}`,
       clientId: DEMO_CODE,
-      actorId: by ? `employee.${by.id}` : 'root',
+      actorId: by ? personActorId(by.id) : 'root',
       action,
       targetId,
       memo: { by: by?.name ?? ROOT.name, before, after, outcome: 'saved' },
@@ -741,6 +801,34 @@ export function createFakeApi({
   /** One's own act, entered under one's own person: the root has none. */
   const ownAct = (action: ActionId) => {
     if (!isRoot()) enter(action, device.authId()!.slice(STAFF_HANDLE.length));
+  };
+  /** A page of a history, newest first, as the log answers it: the cursor is the last entry's id, one
+   * the entries do not hold is a 400, and a line the viewer's page does not show is dropped, as the
+   * BFF drops it. */
+  const historyPage = <Line>(
+    id: string,
+    belongs: (entry: ReadEntry) => boolean,
+    after: string | undefined,
+    lineOf: (
+      entry: ReadEntry,
+      viewer: { setup: StaffSetup; root: boolean; sees: boolean; self: string },
+    ) => Line | null,
+  ) => {
+    if (!device.authId()) throw signedOut();
+    mayOnly('staff.canView');
+    person(id);
+    const mine = logged.filter(belongs).reverse();
+    const from = after === undefined ? 0 : mine.findIndex((entry) => entry.id === after) + 1;
+    if (after !== undefined && from === 0) throw new ApiError(400);
+    const page = mine.slice(from, from + HISTORY_PAGE);
+    const viewer = { setup: servedSetup(), root: isRoot(), sees: sees(), self: id };
+    return {
+      lines: page.flatMap((entry) => {
+        const line = lineOf(entry, viewer);
+        return line === null ? [] : [line];
+      }),
+      next: from + HISTORY_PAGE < mine.length ? page.at(-1)!.id : null,
+    };
   };
   const linkOf = (units: StaffSetup['departments'], id: string | null | undefined) => {
     const unit = units.find((candidate) => candidate.id === id);
@@ -867,6 +955,7 @@ export function createFakeApi({
             description: next.description.trim(),
           };
           version += 1;
+          enter('config.save', null);
           return { kind: 'saved' as const, doc: docNow() };
         },
         () => ({ kind: 'conflict' as const }),
@@ -880,6 +969,7 @@ export function createFakeApi({
             return { kind: 'conflict' as const, doc: docNow() };
           }
           held[kind] = { picture, tick: held[kind].tick + 1 };
+          enter('config.picture', null);
           return { kind: 'saved' as const, doc: docNow() };
         },
         () => ({ kind: 'conflict' as const, doc: docNow() }),
@@ -1078,10 +1168,32 @@ export function createFakeApi({
       }),
 
     getStaffSetup: () =>
-      call('getStaffSetup', () => ({
-        setup: structuredClone(setup),
-        version: `s${setupVersion}`,
-      })),
+      call('getStaffSetup', () => ({ setup: servedSetup(), version: `s${setupVersion}` })),
+
+    getStaffSwitches: (code) =>
+      call('getStaffSwitches', () => {
+        if (!device.operatorAuthId()) throw signedOut();
+        if (!clients.has(code)) throw notFound();
+        return structuredClone(switchesOf(code));
+      }),
+
+    setStaffSwitches: (code, request) =>
+      call(
+        'setStaffSwitches',
+        (): SaveStaffSwitchesResult => {
+          if (!device.operatorAuthId()) throw signedOut();
+          if (!clients.has(code)) throw notFound();
+          const parsed = saveStaffSwitchesRequestSchema.safeParse(request);
+          if (!parsed.success) throw new ApiError(400, true);
+          const now = switchesOf(code);
+          if (parsed.data.version !== now.version) return { kind: 'conflict', current: now };
+          const saves = now.version === null ? 1 : Number.parseInt(now.version, 16) + 1;
+          const doc = { switches: parsed.data.switches, version: switchesTag(saves) };
+          storage.setItem(`${SWITCHES_KEY}.${code}`, JSON.stringify(doc));
+          return { kind: 'saved', doc };
+        },
+        (): SaveStaffSwitchesResult => ({ kind: 'conflict', current: switchesOf(code) }),
+      ),
 
     saveStaffSetup: (next, readAt) =>
       call(
@@ -1090,17 +1202,30 @@ export function createFakeApi({
           if (readAt !== `s${setupVersion}`) return { kind: 'conflict' as const };
           const mint = (units: typeof next.departments) =>
             units.map((unit) => ({ ...unit, id: unit.id ?? crypto.randomUUID() }));
-          setup = structuredClone({
+          const saved: StaffSetup = structuredClone({
             departments: mint(next.departments),
             positions: mint(next.positions),
-            // A part the save leaves out stays as it was, as the BFF keeps it.
+            // A part the save leaves out stays as it was, as the BFF keeps it, and credo's switches
+            // stay as stored.
             ...keptSetupParts(next, setup),
             extra: next.extra,
           });
+          // A unit a working person holds is not removed, as the BFF refuses it.
+          const kept = (units: StaffSetup['departments']) => new Set(units.map((unit) => unit.id));
+          const [departments, positions] = [kept(saved.departments), kept(saved.positions)];
+          const stranded = [...people.values()].some(
+            (person) =>
+              !person.archived &&
+              ((person.department !== null && !departments.has(person.department.id)) ||
+                (person.position !== null && !positions.has(person.position.id))),
+          );
+          if (stranded) throw new ApiError(400, true);
+          setup = saved;
           setupVersion += 1;
+          enter('staff.setup', null);
           return {
             kind: 'saved' as const,
-            doc: { setup: structuredClone(setup), version: `s${setupVersion}` },
+            doc: { setup: servedSetup(), version: `s${setupVersion}` },
           };
         },
         () => ({ kind: 'conflict' as const }),
@@ -1111,19 +1236,16 @@ export function createFakeApi({
     staffCopy: (held) =>
       call('staffCopy', async () => {
         const data = {
-          setup: structuredClone(setup),
+          setup: servedSetup(),
           people: [...people.values()].sort(byCode).map(docOf),
         };
-        const version = await sha256Hex(JSON.stringify([data, isRoot()]));
+        const version = await sha256Hex(JSON.stringify([data, isRoot(), sees()]));
         return held === version
           ? { changed: false as const, version }
           : { changed: true as const, version, data };
       }),
 
-    listEmployees: () =>
-      call('listEmployees', () =>
-        [...people.values()].map((found) => structuredClone(found)).sort(byCode),
-      ),
+    listEmployees: () => call('listEmployees', () => [...people.values()].map(sentTo).sort(byCode)),
 
     getEmployee: (id) => call('getEmployee', () => docOf(person(id))),
 
@@ -1131,21 +1253,13 @@ export function createFakeApi({
     // last line's id, as the log's is the last entry's.
     personHistory: (id, after) =>
       call('personHistory', () => {
-        if (!device.authId()) throw signedOut();
-        mayOnly('staff.canView');
-        person(id);
-        const mine = logged.filter((entry) => entry.targetId === id).reverse();
-        const from = after === undefined ? 0 : mine.findIndex((entry) => entry.id === after) + 1;
-        if (after !== undefined && from === 0) throw new ApiError(400);
-        const page = mine.slice(from, from + HISTORY_PAGE);
-        return {
-          // An act on an item the company has since switched off is no line, as the BFF drops it.
-          lines: page.flatMap((entry) => {
-            const line = personLineOf(entry, { setup, root: isRoot() });
-            return line === null ? [] : [line];
-          }),
-          next: from + HISTORY_PAGE < mine.length ? page.at(-1)!.id : null,
-        };
+        return historyPage(id, (entry) => entry.targetId === id, after, personLineOf);
+      }),
+
+    // What the person did: the entries made under their actor id, read as the BFF reads them.
+    personHistoryBy: (id, after) =>
+      call('personHistoryBy', () => {
+        return historyPage(id, (entry) => entry.actorId === personActorId(id), after, ownLineOf);
       }),
 
     addEmployee: (request) =>
@@ -1162,6 +1276,8 @@ export function createFakeApi({
             return { kind: 'taken' as const };
           }
           const root = isRoot();
+          // Personal items only from who sees them, as the BFF refuses.
+          if (request.personal !== undefined && !sees()) throw new ApiError(403);
           const added: Employee = {
             id: crypto.randomUUID(),
             code,
@@ -1170,7 +1286,9 @@ export function createFakeApi({
             position: root ? linkOf(setup.positions, request.positionId) : null,
             permissions: {},
             archived: false,
-            extra: structuredClone(request.extra),
+            ...structuredClone(
+              keptPerson(request, { extra: {} }, { setup: servedSetup(), sees: sees() }),
+            ),
           };
           people.set(added.id, added);
           versions.set(added.id, 1);
@@ -1263,6 +1381,7 @@ export function createFakeApi({
                 extra: row.extra,
               }),
           );
+          if (record) enter('customer.create', record.id);
           return record
             ? { kind: 'added' as const, doc: customerDocOf(record) }
             : { kind: 'taken' as const };
@@ -1283,6 +1402,7 @@ export function createFakeApi({
           found.name = request.name;
           found.extra = structuredClone(request.extra);
           customerVersions.set(id, (customerVersions.get(id) as number) + 1);
+          enter('customer.save', id);
           return { kind: 'saved' as const, doc: customerDocOf(found) };
         },
         () => ({ kind: 'conflict' as const }),
@@ -1321,6 +1441,7 @@ export function createFakeApi({
                 extra: row.extra,
               }),
           );
+          if (record) enter('product.create', record.id);
           return record
             ? { kind: 'added' as const, doc: productDocOf(record) }
             : { kind: 'taken' as const };
@@ -1344,6 +1465,7 @@ export function createFakeApi({
           found.stocked = request.stocked;
           found.extra = structuredClone(request.extra);
           productVersions.set(id, (productVersions.get(id) as number) + 1);
+          enter('product.save', id);
           return { kind: 'saved' as const, doc: productDocOf(found) };
         },
         () => ({ kind: 'conflict' as const }),
@@ -1410,6 +1532,7 @@ export function createFakeApi({
         lastOrder += 1;
         orders.set(made.id, made);
         orderVersions.set(made.id, 1);
+        enter('order.create', made.id);
         return orderDoc(made);
       }),
 
@@ -1423,6 +1546,7 @@ export function createFakeApi({
           if (stale) return stale;
           if (request.day !== day) throw new ApiError(400);
           Object.assign(found, priced(request), { extra: structuredClone(request.extra) });
+          enter('order.save', found.id);
           return orderMoved(found);
         },
         () => ({ kind: 'conflict' as const, current: orderDoc(orderAt(day, id)) }),
@@ -1454,6 +1578,7 @@ export function createFakeApi({
             found.state === 'draft' || (found.state === 'confirmed' && !deliveredOf(found)),
           );
           if (stale) return stale;
+          enter('order.cancel', found.id);
           return withdraw(found);
         },
         () => ({ kind: 'conflict' as const, current: orderDoc(orderAt(day, id)) }),
@@ -1502,6 +1627,7 @@ export function createFakeApi({
           if (!asked.has(id)) throw new ApiError(400);
           // The photo, then the request, then the order, as the BFF writes them.
           deliverRequest(found, sent.get(id) ?? null);
+          enter('delivery.deliver', found.id);
           return { kind: 'done', doc: requestDoc(found) };
         },
         // The office cancels the order, and so the request, before the driver's send arrives.
@@ -1520,6 +1646,7 @@ export function createFakeApi({
         if (found.driver.id !== driver.id) throw new ApiError(403);
         if (found.state !== 'waiting') return { kind: 'conflict', current: requestDoc(found) };
         asked.add(id);
+        enter('delivery.photo', found.id);
         return { kind: 'address', url: `${PHOTO_STORE}/upload/${id}` };
       }),
 
@@ -1550,6 +1677,7 @@ export function createFakeApi({
           }
           // The request is cancelled first; the order then names no live request.
           cancelRequest(found);
+          enter('delivery.cancel', found.id);
           return { kind: 'done', doc: requestDoc(found) };
         },
         () => ({ kind: 'conflict', current: requestDoc(requestAt(day, id)) }),
@@ -1591,9 +1719,16 @@ export function createFakeApi({
         () => {
           const found = person(id);
           if (request.version !== `e${versions.get(id)}`) return { kind: 'conflict' as const };
+          if (request.personal !== undefined && !sees()) throw new ApiError(403);
           const before = structuredClone(found);
+          const kept = keptPerson(request, found, { setup: servedSetup(), sees: sees() });
           found.name = request.name;
-          found.extra = structuredClone(request.extra);
+          found.extra = structuredClone(kept.extra);
+          // what the save keeps is written whole: an item it does not keep is gone
+          delete found.shortName;
+          delete found.personal;
+          if (kept.shortName !== undefined) found.shortName = kept.shortName;
+          if (kept.personal !== undefined) found.personal = structuredClone(kept.personal);
           if (request.departmentId !== undefined) {
             found.department = linkOf(setup.departments, request.departmentId);
           }
@@ -1604,7 +1739,19 @@ export function createFakeApi({
           enter('employee.save', id, before, found);
           return { kind: 'saved' as const, doc: moved(found) };
         },
-        () => ({ kind: 'conflict' as const }),
+        // Someone saved first: their phone is stored before the conflict is answered, as the stack's
+        // walk does it through the real API, so the page can say what they changed it to.
+        () => {
+          const found = people.get(id);
+          // a person the fake does not hold has no newer save to show, as for the other cues
+          if (found) {
+            const before = structuredClone(found);
+            found.extra = { ...found.extra, phone: SOMEONE_FIRST_PHONE };
+            enter('employee.save', id, before, found);
+            moved(found);
+          }
+          return { kind: 'conflict' as const };
+        },
       ),
 
     setPassword: (id, password) =>
@@ -1697,6 +1844,7 @@ export function createFakeApi({
     getPhoto: (id) =>
       call('getPhoto', () => {
         person(id);
+        if (!staffConfig(servedSetup()).fields.avatar) throw new ApiError(403);
         return photoNow(id);
       }),
 
@@ -1705,6 +1853,7 @@ export function createFakeApi({
         'savePhoto',
         () => {
           person(id);
+          if (!staffConfig(servedSetup()).fields.avatar) throw new ApiError(403);
           const held = photos.get(id);
           if (request.version !== (held ? `p${held.version}` : '')) {
             return { kind: 'conflict' as const, current: photoNow(id) };
@@ -1957,6 +2106,7 @@ export function fakeParts(search: string, storage: Parameters<typeof createDevic
       drift: params.has('drift'),
       noDrivers: params.has('no-drivers'),
       photoLost: params.has('photo-lost'),
+      storage,
     }),
     device,
     passkeys: createFakePasskeys({ cue }),

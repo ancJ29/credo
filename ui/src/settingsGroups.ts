@@ -1,4 +1,4 @@
-import { isHexColour, languagesAreValid, type TenantConfig } from '@credo/shared';
+import { isHexColour, languagesAreValid, type TenantConfig, type UserView } from '@credo/shared';
 import {
   IconAddressBook,
   IconBox,
@@ -13,8 +13,10 @@ import type { ComponentType } from 'react';
 import { paletteOfColour } from './design-system/palettes';
 import type { GroupPageProps } from './groupPage';
 import { LANGUAGE_NAMES } from './i18n';
+import type { PageProps } from './page';
 import { BrandingPage } from './parts/BrandingPage';
 import { LanguagesPage } from './parts/LanguagesPage';
+import { StaffSettings } from './parts/StaffSettings';
 
 /** The fields of the stored settings a group saves, each with the word that names it in the save bar. */
 export const FIELD_WORDS = {
@@ -53,6 +55,13 @@ type ReadyGroup = Common & {
   problem: (
     draft: TenantConfig,
   ) => 'settings.nameRequired' | 'settings.colourRequired' | 'settings.languagesRequired' | null;
+};
+
+/** A group that keeps a record of its own, not the company's settings: its page saves itself, on its own version, and only those `allowed` see its card or its page. */
+type ApartGroup = Common & {
+  status: 'apart';
+  page: ComponentType<PageProps>;
+  allowed: (user: UserView) => boolean;
 };
 
 /** A group still to come: its card and its page say so. */
@@ -104,12 +113,20 @@ export const GROUPS = [
       }),
     problem: (draft) => (languagesAreValid(draft) ? null : 'settings.languagesRequired'),
   },
-  { id: 'staff', section: 'business', icon: IconUsers, status: 'coming' },
+  {
+    id: 'staff',
+    section: 'business',
+    icon: IconUsers,
+    status: 'apart',
+    page: StaffSettings,
+    // Units carry permissions, which only the root gives.
+    allowed: (user) => user.root,
+  },
   { id: 'orders', section: 'business', icon: IconClipboardList, status: 'coming' },
   { id: 'deliveries', section: 'business', icon: IconTruckDelivery, status: 'coming' },
   { id: 'customers', section: 'business', icon: IconAddressBook, status: 'coming' },
   { id: 'products', section: 'business', icon: IconBox, status: 'coming' },
-] as const satisfies readonly (ReadyGroup | ComingGroup)[];
+] as const satisfies readonly (ReadyGroup | ApartGroup | ComingGroup)[];
 
 export type SettingsGroup = (typeof GROUPS)[number];
 export type GroupId = SettingsGroup['id'];
@@ -128,6 +145,12 @@ export const settingsAddress = (id?: GroupId): string => (id ? `/settings/${id}`
 /** The group an address names, a trailing slash allowed, or `undefined` for none or an unknown one. */
 export const groupAt = (pathname: string): SettingsGroup | undefined =>
   GROUPS.find((group) => pathname.replace(/\/$/, '') === settingsAddress(group.id));
+
+/** A group that keeps its own record. */
+type ApartGroupOf = Extract<SettingsGroup, { status: 'apart' }>;
+
+/** Whether a group keeps its own record. */
+export const isApart = (group: SettingsGroup): group is ApartGroupOf => group.status === 'apart';
 
 /** Whether a group holds real settings. */
 export const isSaved = (group: SettingsGroup): group is SavedGroup => group.status === 'ready';

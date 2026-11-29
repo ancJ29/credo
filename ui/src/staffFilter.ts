@@ -81,11 +81,13 @@ type Shown = {
   columns: readonly CustomField[];
 };
 
-/** Every word the list shows for a person: name, code, department, position, phone and the
- * company's own fields it shows, a choice by its name in the language. */
+/** Every word the list shows for a person: name, short name (sent only while the company keeps it),
+ * code, department, position, phone and the company's own fields it shows, a choice by its name in
+ * the language. */
 export function wordsShown(person: Employee, { setup, language, columns }: Shown) {
   return [
     person.name,
+    person.shortName ?? '',
     person.code,
     unitName(person.department, setup.departments) ?? '',
     unitName(person.position, setup.positions) ?? '',

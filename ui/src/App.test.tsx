@@ -81,6 +81,8 @@ function setup(
     deleteClient: vi.fn(() => Promise.reject(new ApiError(null))),
     moveClient: vi.fn(() => Promise.reject(new ApiError(null))),
     setRootPassword: vi.fn(() => Promise.reject(new ApiError(null))),
+    getStaffSwitches: vi.fn(() => Promise.reject(new ApiError(null))),
+    setStaffSwitches: vi.fn(() => Promise.reject(new ApiError(null))),
     operatorServices: vi.fn(() => Promise.reject(new ApiError(null))),
     operatorBoxes: vi.fn(() => Promise.reject(new ApiError(null))),
     ...staffCalls,
@@ -446,7 +448,6 @@ describe('the app', () => {
     const main = () => within(document.querySelector('main')!);
     await screen.findByRole('heading', { level: 2, name: words.nav.more });
     expect((await main().findAllByRole('link')).map((link) => link.getAttribute('href'))).toEqual([
-      '/customers',
       '/products',
       '/settings',
       '/password',
