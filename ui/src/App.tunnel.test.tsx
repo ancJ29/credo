@@ -7,7 +7,7 @@ import {
   tunnelRequestSchema,
   unscrambleJson,
 } from '@credo/shared';
-import { screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { drawApp } from '../tests/render';
 import { noPasskeys } from '../tests/unused';
@@ -45,7 +45,16 @@ const memory = (initial: Record<string, string>) => {
 async function opened(through: boolean) {
   const crossed: { url: string; method: string | undefined; body: unknown }[] = [];
   const inside: string[] = [];
+  let flying = 0;
   const network: typeof fetch = async (input, init = {}) => {
+    flying += 1;
+    try {
+      return await answered(input, init);
+    } finally {
+      flying -= 1;
+    }
+  };
+  const answered: typeof fetch = async (input, init = {}) => {
     const url = input as string;
     crossed.push({ url, method: init.method, body: init.body });
     if (!through) {
@@ -71,6 +80,11 @@ async function opened(through: boolean) {
   });
   drawApp(<App api={api} device={device} passkeys={noPasskeys} build="dev" test />);
   expect(await screen.findByLabelText(new RegExp(DICTIONARIES.en.auth.username))).toBeTruthy();
+  // The sign-in screen goes on asking (its passkey options, its methods) after its form shows: the
+  // test ends only when every call is answered and its state set, never with one still in flight
+  // to settle once the page is gone.
+  await waitFor(() => expect(flying).toBe(0));
+  await act(async () => {});
   return { crossed, inside };
 }
 
