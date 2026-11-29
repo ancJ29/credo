@@ -121,6 +121,10 @@ import {
   deleteClientReplySchema,
   rootPasswordRoute,
   type SetRootPasswordRequest,
+  clientSignInMethodsReplySchema,
+  clientSignInMethodsRoute,
+  type ClientSignInMethodsReply,
+  type SaveClientSignInMethodsRequest,
   clientStaffSwitchesRoute,
   type SaveStaffSwitchesRequest,
   type StaffSwitchesReply,
@@ -264,6 +268,11 @@ export type SaveStaffSetupResult = { kind: 'saved'; doc: StaffSetupDoc } | { kin
  * holds the switches as they are now. */
 export type SaveStaffSwitchesResult =
   { kind: 'saved'; doc: StaffSwitchesReply } | { kind: 'conflict'; current: StaffSwitchesReply };
+/** A company's sign-in methods saved by the operator, or the tag moved: a conflict is a result and
+ * holds the methods as they are now. */
+export type SaveClientSignInMethodsResult =
+  | { kind: 'saved'; doc: ClientSignInMethodsReply }
+  | { kind: 'conflict'; current: ClientSignInMethodsReply };
 /** A customer saved, or the version moved: a conflict is a result, not an error. */
 export type SaveCustomerResult = { kind: 'saved'; doc: CustomerDoc } | { kind: 'conflict' };
 /** A customer added with its version, or its code is already in the list: a result, not an error. */
@@ -754,6 +763,30 @@ export function createApi({
       }
       if (!response.ok) throw new ApiError(response.status);
       return { kind: 'saved', doc: await read(response, staffSwitchesReplySchema) };
+    },
+
+    /** The sign-in methods credo has set for a client, with their tag (`null`: never saved, and the
+     * methods are the stand-in). */
+    async getClientSignInMethods(code: string): Promise<ClientSignInMethodsReply> {
+      const response = await send('GET', clientSignInMethodsRoute(code), undefined, 'operator');
+      if (!response.ok) throw new ApiError(response.status);
+      return await read(response, clientSignInMethodsReplySchema);
+    },
+
+    /** The operator's save of a client's sign-in methods over the tag read. */
+    async setClientSignInMethods(
+      code: string,
+      request: SaveClientSignInMethodsRequest,
+    ): Promise<SaveClientSignInMethodsResult> {
+      const response = await send('PUT', clientSignInMethodsRoute(code), request, 'operator');
+      if (response.status === 409) {
+        // A conflict that does not hold the methods as they are now is no answer the page can show.
+        const current = await currentOf(response, clientSignInMethodsReplySchema);
+        if (!current) throw new ApiError(409);
+        return { kind: 'conflict', current };
+      }
+      if (!response.ok) throw new ApiError(response.status);
+      return { kind: 'saved', doc: await read(response, clientSignInMethodsReplySchema) };
     },
 
     /** Every client on this stack, newest first, as the operator is shown them. */
