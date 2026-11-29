@@ -345,37 +345,65 @@ const DOOR_FILES = [
   'pages/SignUpPage.tsx',
 ];
 
-/** What a source draws itself that a part decides: a page title, a table's least width, a `Button`. */
+/** The four files that draw a Modal, a Drawer, a Menu or an Accordion of their own today, and what each draws: moved to a part when next touched. */
+const RAW_FILES: Record<string, string> = {
+  'parts/SessionEnded.tsx': 'a Modal',
+  'parts/BrandingPreview.tsx': 'a Drawer',
+  'frame/Shell.tsx': 'a Menu',
+  'parts/IdentityFields.tsx': 'an Accordion',
+};
+
+/** What a source draws itself that a part decides: a page title, a table's least width, a `Button`, a Modal, Drawer, Tabs, Menu, Avatar or Accordion. */
 function drawnRaw(source: string) {
   const found: string[] = [];
   if (/<Title \{\.\.\.TYPE\.pageTitle\}/.test(source)) found.push('a page title');
   if (/minWidth=\{/.test(source)) found.push('a least width');
   if (/<Button\b/.test(source)) found.push('a Button');
+  for (const name of ['Modal', 'Drawer', 'Tabs', 'Menu', 'Avatar', 'Accordion']) {
+    if (new RegExp(`<${name}\\b`).test(source))
+      found.push(`${/^[AEIOU]/.test(name) ? 'an' : 'a'} ${name}`);
+  }
   return found;
 }
 
 describe('The screens’ page base', () => {
-  it('222 case 15: no screen draws a page title, a least width or a Button, but the four door files, whose Buttons stay', () => {
+  it('222 case 15: no screen draws a page title, a least width, a Button, a Modal, a Drawer, Tabs, a Menu, an Avatar or an Accordion, but the four door files, whose Buttons stay, and the four files named in RAW_FILES', () => {
     expect(drawnRaw('<Title {...TYPE.pageTitle}>x</Title>')).toEqual(['a page title']);
     expect(drawnRaw('<Table.ScrollContainer minWidth={640}>')).toEqual(['a least width']);
     expect(drawnRaw('<Button>x</Button>')).toEqual(['a Button']);
+    expect(drawnRaw('<Modal opened onClose={f}>x</Modal>')).toEqual(['a Modal']);
+    expect(drawnRaw('<Drawer opened>x</Drawer>')).toEqual(['a Drawer']);
+    expect(drawnRaw('<Tabs value="a"><Tabs.Tab value="a" /></Tabs>')).toEqual(['a Tabs']);
+    expect(drawnRaw('<Menu><Menu.Item>x</Menu.Item></Menu>')).toEqual(['a Menu']);
+    expect(drawnRaw('<Avatar src="x" />')).toEqual(['an Avatar']);
+    expect(drawnRaw('<Accordion><Accordion.Item value="a" /></Accordion>')).toEqual([
+      'an Accordion',
+    ]);
     expect(
-      drawnRaw('<PageHeader title="x" /><ActionButton meaning="main">x</ActionButton>'),
+      drawnRaw(
+        '<PageHeader title="x" /><ActionButton meaning="main">x</ActionButton><PersonAvatar /><MenuRow /><ActionMenu /><PageTabs />',
+      ),
     ).toEqual([]);
     const screens = Object.entries(SCREENS)
       .map(([path, source]) => [path.replace('../', ''), source] as const)
       .filter(([path]) => !path.startsWith('components/') && !path.startsWith('mock/'));
     // A set that found nothing would quiet the check below.
     expect(screens.length).toBeGreaterThan(50);
-    expect(screens.map(([path]) => path)).toEqual(expect.arrayContaining(DOOR_FILES));
+    expect(screens.map(([path]) => path)).toEqual(
+      expect.arrayContaining([...DOOR_FILES, ...Object.keys(RAW_FILES)]),
+    );
     const found = screens
-      .filter(([path]) => !DOOR_FILES.includes(path))
+      .filter(([path]) => !DOOR_FILES.includes(path) && !(path in RAW_FILES))
       .flatMap(([path, source]) => drawnRaw(source).map((what) => `${path} draws ${what}`));
     expect(found).toEqual([]);
     const doors = screens
       .filter(([path]) => DOOR_FILES.includes(path))
       .flatMap(([, source]) => drawnRaw(source));
     expect(doors.sort()).toEqual(['a Button', 'a Button', 'a Button', 'a Button']);
+    // Each named file still draws what it is named for: one that no longer does leaves the list.
+    for (const [path, source] of screens.filter(([path]) => path in RAW_FILES)) {
+      expect(drawnRaw(source), path).toEqual([RAW_FILES[path]]);
+    }
   });
 });
 

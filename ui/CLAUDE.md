@@ -37,8 +37,10 @@ a directory of your own making is not on this list and is not a directory (vites
   `SignIn` itself is the client's alone and is drawn outside any route).
 - **`frame/`**: the frame a screen is drawn inside: the shell, the providers, the boot, the load
   state (`ui/src/frame/Shell.tsx`'s `Shell`, `ui/src/frame/Loaded.tsx`'s `Loaded`).
-- **`parts/`**: a piece a screen is built from, that no route mounts
-  (`ui/src/parts/DetailCards.tsx`'s `DetailCard`, `ui/src/parts/PageShell.tsx`'s `PageShell`).
+- **`parts/`**: a piece a screen is built from that knows a record, a server call or a screen's own
+  words, and that no route mounts (`ui/src/parts/PageShell.tsx`'s `PageShell`; `ui/src/parts/DetailCards.tsx`'s
+  `DetailCard`); it never imports `pages/`. A piece that only draws a look is a component, and a module
+  with no screen goes to the top level.
 - **`design-system/`**: the look in one place: a token, the app's own theme and the six palettes
   (`ui/src/design-system/appTheme.ts`'s `themeOf`, `ui/src/design-system/palettes.ts`'s `PALETTES`,
   `ui/src/design-system/tokens.ts`'s `ROLES`, the text on a colour in `ui/src/design-system/onBrand.ts`'s
@@ -51,8 +53,11 @@ a directory of your own making is not on this list and is not a directory (vites
   `organisms/`), with its gallery entry; Mantine stays the base
   (`ui/src/components/atoms/StatusBadge.tsx`'s `StatusBadge`,
   `ui/src/components/molecules/DetailField.tsx`'s `DetailField`,
-  `ui/src/components/organisms/SectionCard.tsx`'s `SectionCard`). What each level holds and when a
-  piece joins are rules in the guideline.
+  `ui/src/components/organisms/SectionCard.tsx`'s `SectionCard`). A level is set by what a piece
+  contains: an atom holds no part of ours, a molecule at least one atom of ours, an organism is a block of
+  a page (`ui/src/components/organisms/DoorPage.tsx`'s `DoorPage` is the doors' template); a piece imports
+  only from the levels below, never its own. Every look a screen needs gets its part and gallery entry
+  first, even at its first use: the rules are in the guideline.
 - **`i18n/`**: the dictionary (`ui/src/i18n/en.ts`'s `en`).
 - **`mock/`**: the standalone harness that draws a screen on fake data
   (`ui/src/mock/MockPage.tsx`'s `MockPage`).

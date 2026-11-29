@@ -1,6 +1,6 @@
 import { daySchema, type DeliveryRequest, driverDay } from '@credo/shared';
 import { Anchor, Group, Paper, Stack, Table, Text, TextInput, Title } from '@mantine/core';
-import { TableScroll } from '../../components/molecules/TableScroll';
+import { TableScroll } from '../../components/atoms/TableScroll';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router';
 import { Loaded } from '../../frame/Loaded';

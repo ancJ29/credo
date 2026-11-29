@@ -9,7 +9,7 @@ import {
 } from '@credo/shared';
 import { Anchor, NumberInput, Paper, Stack, Table, Text, Title } from '@mantine/core';
 import { ActionRow } from '../../components/molecules/ActionRow';
-import { TableScroll } from '../../components/molecules/TableScroll';
+import { TableScroll } from '../../components/atoms/TableScroll';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router';
