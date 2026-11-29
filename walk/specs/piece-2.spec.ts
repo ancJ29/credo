@@ -763,35 +763,50 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
   // picture shows (a click that scrolled the button into view placed it for that scroll, and the picture's own scroll to the
   // top then flipped it, upward or downward by the moment, differing between the fake and the stack).
   await page.evaluate('window.scrollTo(0, 0)');
-  const moreActs = page.getByRole('button', { name: words.person.moreActs }).first();
-  await expect(moreActs).toBeInViewport({ ratio: 1 });
-  await moreActs.click();
-  // The pointer is parked and the page scrolled to the top as the picture will do, and the menu must
-  // still stand after it: a menu closed by then fails here, rather than moving a picture.
-  await page.mouse.move(0, 0);
-  await page.evaluate('window.scrollTo(0, 0)');
-  await expect(page.getByRole('menuitem', { name: words.staff.viewQuick })).toBeVisible();
-  // The dropdown's place holds still across three frames (its side and its rect), so floating-ui's last re-place is done
-  // before the picture, whatever the scroll or a resize did to it.
-  await page.locator('.mantine-Menu-dropdown').evaluate(async (dropdown) => {
-    const frame = () => new Promise((done) => requestAnimationFrame(done));
-    const place = () => {
-      const r = dropdown.getBoundingClientRect();
-      return `${dropdown.getAttribute('data-position')}/${[r.x, r.y, r.width, r.height].map(Math.round).join(',')}`;
-    };
-    let held = 0;
-    let last = '';
-    for (let frames = 0; held < 3; frames++) {
-      if (frames > 120) throw new Error(`the menu did not hold its place in 120 frames: ${last}`);
-      await frame();
-      const now = place();
-      held = now === last ? held + 1 : 0;
-      last = now;
-    }
-  });
-  // Diagnostic: the menu's state read in the page, before the picture and again if the item is gone after it.
-  const menuDump = (): Promise<string> =>
-    page.evaluate(`(() => {
+  // The window is made as tall as the page for this screen: a full-page capture of a taller page lays it out taller than
+  // the window for the capture, and floating-ui, measuring room below then, re-places the menu (downward, past the
+  // window and under the bar) between the shots. A page that already fits its window is captured as it stands, so the menu
+  // is placed once. The picture's fixed bottom bar sits at the page's foot for this screen alone. The width is unchanged,
+  // so no layout query flips; the window is put back after.
+  const windowBefore = page.viewportSize();
+  if (!windowBefore) throw new Error('staff-39: the page has no viewport to restore');
+  try {
+    await page.setViewportSize({
+      width: windowBefore.width,
+      height: await page.evaluate<number>('document.documentElement.scrollHeight'),
+    });
+    await page.evaluate(
+      'new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))',
+    );
+    const moreActs = page.getByRole('button', { name: words.person.moreActs }).first();
+    await expect(moreActs).toBeInViewport({ ratio: 1 });
+    await moreActs.click();
+    // The pointer is parked and the page scrolled to the top as the picture will do, and the menu must
+    // still stand after it: a menu closed by then fails here, rather than moving a picture.
+    await page.mouse.move(0, 0);
+    await page.evaluate('window.scrollTo(0, 0)');
+    await expect(page.getByRole('menuitem', { name: words.staff.viewQuick })).toBeVisible();
+    // The dropdown's place holds still across three frames (its side and its rect), so floating-ui's last re-place is done
+    // before the picture, whatever the scroll or a resize did to it.
+    await page.locator('.mantine-Menu-dropdown').evaluate(async (dropdown) => {
+      const frame = () => new Promise((done) => requestAnimationFrame(done));
+      const place = () => {
+        const r = dropdown.getBoundingClientRect();
+        return `${dropdown.getAttribute('data-position')}/${[r.x, r.y, r.width, r.height].map(Math.round).join(',')}`;
+      };
+      let held = 0;
+      let last = '';
+      for (let frames = 0; held < 3; frames++) {
+        if (frames > 120) throw new Error(`the menu did not hold its place in 120 frames: ${last}`);
+        await frame();
+        const now = place();
+        held = now === last ? held + 1 : 0;
+        last = now;
+      }
+    });
+    // Diagnostic: the menu's state read in the page, before the picture and again if the item is gone after it.
+    const menuDump = (): Promise<string> =>
+      page.evaluate(`(() => {
       const d = document.querySelector('.mantine-Menu-dropdown');
       const b = document.querySelector('[aria-haspopup="menu"][aria-expanded="true"]') || document.querySelector('[aria-haspopup="menu"]');
       const rect = (e) => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(Math.round).join(','); };
@@ -807,18 +822,21 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
         'window=' + window.innerWidth + 'x' + window.innerHeight + ' scrollHeight=' + document.documentElement.scrollHeight,
       ].filter(Boolean).join('\\n');
     })()`);
-  const dumpBefore = await menuDump();
-  await at('staff-39-row-menu');
-  // `shot` repeats its full-page picture until two are equal, so a menu closed during the shots is saved closed with no red:
-  // it fails on this line instead, not as a moved picture.
-  try {
-    await expect(page.getByRole('menuitem', { name: words.staff.viewQuick })).toBeVisible({
-      timeout: 5000,
-    });
-  } catch {
-    throw new Error(
-      `staff-39: menu gone after the picture\nBEFORE:\n${dumpBefore}\nAFTER:\n${await menuDump()}\nEVENTS:\n${(await page.evaluate<string[]>('window.__menuLog || []')).join('\n')}`,
-    );
+    const dumpBefore = await menuDump();
+    await at('staff-39-row-menu');
+    // `shot` repeats its full-page picture until two are equal, so a menu closed during the shots is saved closed with no red:
+    // it fails on this line instead, not as a moved picture.
+    try {
+      await expect(page.getByRole('menuitem', { name: words.staff.viewQuick })).toBeVisible({
+        timeout: 5000,
+      });
+    } catch {
+      throw new Error(
+        `staff-39: menu gone after the picture\nBEFORE:\n${dumpBefore}\nAFTER:\n${await menuDump()}\nEVENTS:\n${(await page.evaluate<string[]>('window.__menuLog || []')).join('\n')}`,
+      );
+    }
+  } finally {
+    await page.setViewportSize(windowBefore);
   }
 
   // 40. A row's switch pressed: the confirm opens and the switch is still on.
