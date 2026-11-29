@@ -208,9 +208,9 @@ const exactly = (label: string) =>
 /** A person of the data set, by name, from the list. */
 const personNamed = async (page: Page, name: string, language: Language) => {
   // The name opens the quick view, and its foot opens the page. The list's button is the one in the
-  // table: a person signed in as this one has the same name on the header's menu, and that button is
-  // there before the list has drawn its rows.
-  await page.getByRole('table').getByRole('button', { name, exact: true }).click();
+  // page's main (a table or cards, by width): a person signed in as this one has the same name on
+  // the header's menu, outside main, and that button is there before the list has drawn its rows.
+  await page.getByRole('main').getByRole('button', { name, exact: true }).click();
   await page
     .getByRole('button', { name: DICTIONARIES[language].staff.openFull, exact: true })
     .click();
