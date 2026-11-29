@@ -128,7 +128,7 @@ export type TunnelRequest = z.infer<typeof tunnelRequestSchema>;
 
 /** The answer inside a sealed reply: the call's own status, its content type and its text. */
 export const tunnelAnswerSchema = z.strictObject({
-  status: z.number().int().min(100).max(599),
+  status: z.number().int().min(200).max(599),
   type: z.string().nullable(),
   text: z.string(),
 });

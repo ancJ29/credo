@@ -143,7 +143,7 @@ describe('the tunnel’s envelopes', () => {
 
   it('holds an answer by its status, type and text, and refuses another shape', () => {
     expect(tunnelAnswerSchema.safeParse({ status: 204, type: null, text: '' }).success).toBe(true);
-    expect(tunnelAnswerSchema.safeParse({ status: 99, type: null, text: '' }).success).toBe(false);
+    expect(tunnelAnswerSchema.safeParse({ status: 199, type: null, text: '' }).success).toBe(false);
     expect(tunnelAnswerSchema.safeParse({ status: 200, type: 'a/b', text: '', x: 1 }).success).toBe(
       false,
     );
