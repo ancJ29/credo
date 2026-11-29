@@ -38,6 +38,14 @@ describe('Dialog', () => {
     expect(within(dialog).getByText('Inside')).toBeDefined();
   });
 
+  it("pins its fixed layer to the screen's left edge, so a page with a side menu's padding does not push the dialog off the right", () => {
+    draw(<Dialog {...base} />);
+
+    const inner = screen.getByRole('dialog').parentElement!;
+    expect(inner.className).toContain('mantine-Modal-inner');
+    expect(inner.style.insetInlineStart).toBe('0px');
+  });
+
   it('draws nothing while closed', () => {
     draw(<Dialog {...base} opened={false} />);
 
