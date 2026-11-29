@@ -3,7 +3,7 @@ import { DEMO_QR_SECRET } from '@credo/shared/demo';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { changeCopy, openApp, person, type Spied } from '../../tests/open';
+import { changeCopy, openApp, openFromList, person, type Spied } from '../../tests/open';
 import { ApiError, type Api } from '../api';
 
 import { DICTIONARIES } from '../i18n';
@@ -194,7 +194,7 @@ describe('an email on a person', () => {
     expect((await api.getStaffSetup()).setup.fields).toMatchObject({ email: true, qr: false });
 
     await userEvent.click(menu().getByRole('link', { name: words.nav.staff }));
-    await userEvent.click((await screen.findAllByRole('link', { name: 'Trần Văn Hùng' }))[0]);
+    await openFromList('Trần Văn Hùng');
     await toSignIn();
     expect(
       await screen.findByRole('heading', { level: 3, name: words.person.emailTitle }),

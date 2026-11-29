@@ -193,7 +193,7 @@ const PROOF: Record<string, (w: (typeof DICTIONARIES)['en']) => string> = {
   'admin-staff:staff-5-permissions': (w) => `radio "${w.permissions.allow}" checked`,
   'admin-staff:staff-6-password': (w) => `textbox "${w.person.passwordShown}" = "Fake-password-1!"`,
   'admin-staff:staff-7-archive': (w) => `button: ${w.person.switchOffConfirm}`,
-  'admin-staff:staff-8-left': () => 'link: Hoàng Gia Huy',
+  'admin-staff:staff-8-left': () => 'button: Hoàng Gia Huy',
   'admin-staff:staff-9-code-taken': (w) => `alert: ${w.addPerson.taken}`,
   'admin-staff:staff-10-save-conflict': (w) => `alert: ${w.person.conflict}`,
   'admin-staff:staff-11-save-failed': (w) => `alert: ${w.person.saveFailed}`,
@@ -230,6 +230,10 @@ const PROOF: Record<string, (w: (typeof DICTIONARIES)['en']) => string> = {
   'admin-staff:staff-36-code-taken': (w) => `textbox "${w.person.codeNew}" = "EMP-0003"`,
   'admin-staff:staff-37-editing': (w) =>
     `form: ${w.settings.dirtyMany.replace('{{count}}', '2').replace('{{group}}', 'Nguyễn Thị Lan').replace('{{fields}}', `${w.person.phone}, ${w.person.note}`)}`,
+  'admin-staff:staff-38-quick-view': (w) => `button: ${w.staff.openFull}`,
+  'admin-staff:staff-39-row-menu': (w) => `menuitem: ${w.staff.viewQuick}`,
+  'admin-staff:staff-40-switch-asks': (w) =>
+    `heading: ${w.person.switchOffTitle.replace('{{name}}', 'Đặng Hoài Nam')}`,
   'office-staff:office-1-menu': (w) => `link: ${w.nav.staff}`,
   'office-staff:office-2-add': (w) => `region: ${w.person.signInNotYet}`,
   'office-staff:office-11-history-by': (w) => `heading: ${w.history.did.create}`,

@@ -72,6 +72,9 @@ export function Dialog({
       opened={opened}
       onClose={onClose}
       withinPortal={false}
+      // Rendered inside the page, Mantine's fixed `inner` has a width but no left edge, so it starts where the page's text
+      // does, past the side menu's padding, and a dialog at 768 hangs off the right of the screen. Pinned to the screen's edge.
+      styles={{ inner: { insetInlineStart: 0 } }}
       fullScreen={phone}
       closeButtonProps={{ 'aria-label': t('parts.close') }}
       title={

@@ -1,0 +1,159 @@
+import { fireEvent, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
+import { draw } from '../../../tests/render';
+import { atWidth } from '../../../tests/width';
+import { RecordList, type RecordItem } from './RecordList';
+
+const words = {
+  person: 'Staff',
+  status: 'Status',
+  acts: 'Quick actions',
+  menu: 'More',
+  call: 'Call',
+};
+const columns = [{ heading: 'Department · Position' }, { heading: 'Phone', oneLine: true }];
+
+const item = (key: string, over: Partial<RecordItem> = {}): RecordItem => ({
+  key,
+  lead: <span data-testid={`lead-${key}`}>L</span>,
+  title: `Name ${key}`,
+  onOpen: vi.fn(),
+  tags: <span>TAG {key}</span>,
+  subtitle: `CODE-${key}`,
+  lines: [`CODE-${key} · Office · Manager`, '0903 111 001'],
+  cells: [['Office', 'Manager'], '0903 111 001'],
+  status: <span>switch {key}</span>,
+  quick: [
+    { label: 'QR code', icon: <svg data-icon="qr" />, onClick: vi.fn() },
+    { label: 'Password', icon: <svg data-icon="lock" />, onClick: vi.fn() },
+  ],
+  call: 'tel:0903111001',
+  menu: [
+    { label: 'Quick view', onClick: vi.fn() },
+    { label: 'Mark as left…', onClick: vi.fn(), danger: true },
+  ],
+  ...over,
+});
+
+const list = (items: RecordItem[], note?: string[]) =>
+  draw(<RecordList words={words} columns={columns} items={items} note={note} />);
+
+const itemsOf = (...keys: string[]) => keys.map((key) => item(key));
+
+describe('RecordList', () => {
+  it('from 1200 draws a table: the person (lead, name, tag, code), the columns it is given, the status and every quick act as an icon, with the menu after them', async () => {
+    atWidth('wide');
+    const first = item('a');
+    list([first, item('b', { cells: ['Warehouse', '0903 111 002'] })]);
+
+    expect(screen.getAllByRole('columnheader').map((heading) => heading.textContent)).toEqual([
+      'Staff',
+      'Department · Position',
+      'Phone',
+      'Status',
+      'Quick actions',
+    ]);
+    const row = within(screen.getAllByRole('row')[1]);
+    expect(row.getByTestId('lead-a')).toBeDefined();
+    expect(row.getByText('TAG a')).toBeDefined();
+    expect(row.getByText('CODE-a')).toBeDefined();
+    // two lines in one cell: the first plain, the second dimmed
+    expect(row.getByText('Office').getAttribute('style') ?? '').not.toContain('dimmed');
+    expect(row.getByText('Manager').getAttribute('style') ?? '').toContain('dimmed');
+    expect(row.getByText('switch a')).toBeDefined();
+    expect(row.getByRole('button', { name: 'QR code' })).toBeDefined();
+    expect(row.getByRole('button', { name: 'Password' })).toBeDefined();
+    expect(within(screen.getAllByRole('row')[2]).getByText('Warehouse')).toBeDefined();
+    // pressing the name opens, and the phone stays on one line
+    await userEvent.click(row.getByRole('button', { name: 'Name a' }));
+    expect(first.onOpen).toHaveBeenCalledOnce();
+    await userEvent.click(row.getByRole('button', { name: 'QR code' }));
+    expect(first.quick[0].onClick).toHaveBeenCalledOnce();
+    expect(screen.getAllByRole('cell', { name: '0903 111 001' })[0].style.whiteSpace).toBe(
+      'nowrap',
+    );
+    // the menu holds the record's acts only, the danger last
+    await userEvent.click(row.getByRole('button', { name: 'More' }));
+    expect(screen.getAllByRole('menuitem').map((menuItem) => menuItem.textContent)).toEqual([
+      'Quick view',
+      'Mark as left…',
+    ]);
+  });
+
+  it('from 768 draws one row a record: the avatar, the name, the tag and the first line, then the status, the first quick act as an icon, and a menu that holds the other quick acts first', async () => {
+    atWidth('rows');
+    const first = item('a');
+    list([first, item('b')]);
+
+    expect(screen.queryByRole('table')).toBeNull();
+    expect(screen.getAllByTestId('record')).toHaveLength(2);
+    const row = within(screen.getAllByTestId('record')[0]);
+    expect(row.getByTestId('lead-a')).toBeDefined();
+    expect(row.getByText('CODE-a · Office · Manager')).toBeDefined();
+    expect(row.queryByText('0903 111 001')).toBeNull();
+    expect(row.getByText('switch a')).toBeDefined();
+    expect(row.getByRole('button', { name: 'QR code' })).toBeDefined();
+    expect(row.queryByRole('button', { name: 'Password' })).toBeNull();
+    await userEvent.click(row.getByRole('button', { name: 'More' }));
+    expect(screen.getAllByRole('menuitem').map((menuItem) => menuItem.textContent)).toEqual([
+      'Password',
+      'Quick view',
+      'Mark as left…',
+    ]);
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Password' }));
+    expect(first.quick[1].onClick).toHaveBeenCalledOnce();
+  });
+
+  it('on a phone draws one card a record: the name, the tag and both lines, a menu, then under a line the status, the first quick act in words and the call', async () => {
+    atWidth('phone');
+    list([item('a')]);
+
+    expect(screen.queryByRole('table')).toBeNull();
+    expect(screen.getAllByTestId('record')).toHaveLength(1);
+    expect(screen.getByText('CODE-a · Office · Manager')).toBeDefined();
+    expect(screen.getByText('0903 111 001')).toBeDefined();
+    expect(screen.getByText('switch a')).toBeDefined();
+    const qr = screen.getByRole('button', { name: 'QR code' });
+    expect(qr.textContent).toBe('QR code');
+    expect(screen.getByRole('link', { name: 'Call' }).getAttribute('href')).toBe('tel:0903111001');
+    expect(screen.queryByRole('button', { name: 'Password' })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'More' }));
+    expect(screen.getAllByRole('menuitem').map((menuItem) => menuItem.textContent)).toEqual([
+      'Password',
+      'Quick view',
+      'Mark as left…',
+    ]);
+  });
+
+  it('draws no quick act, no call and no phone line for a record that has none', () => {
+    atWidth('phone');
+    list([item('a', { quick: [], call: undefined, lines: ['CODE-a'] })]);
+
+    expect(screen.queryByRole('link', { name: 'Call' })).toBeNull();
+    expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual([
+      'Name a',
+      '',
+    ]);
+  });
+
+  it('says the note under the list, each line in its place, at every width, and none when it has none', () => {
+    atWidth('rows');
+    const { unmount } = list(itemsOf('a'), ['8 of 26 people', 'People who left come last']);
+    expect(screen.getByText('8 of 26 people')).toBeDefined();
+    expect(screen.getByText('People who left come last')).toBeDefined();
+    unmount();
+
+    atWidth('wide');
+    const wide = list(itemsOf('a'), ['8 of 26 people']);
+    expect(screen.getByText('8 of 26 people')).toBeDefined();
+    wide.unmount();
+
+    atWidth('phone');
+    const bare = list(itemsOf('a'));
+    expect(screen.queryByText('8 of 26 people')).toBeNull();
+    bare.unmount();
+    list(itemsOf('a'), []);
+    expect(screen.queryByText('8 of 26 people')).toBeNull();
+  });
+});

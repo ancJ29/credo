@@ -494,25 +494,25 @@ describe('the walks', () => {
     expect(spec).toContain('status: 503');
   });
 
-  it('puts piece 2’s groups A, B, C and D in four walks, fifty-six screens in all, each a scene and none from the mock', () => {
+  it('puts piece 2’s groups A, B, C and D in four walks, fifty-nine screens in all, each a scene and none from the mock', () => {
     const piece2 = piece2Walks();
 
     expect(piece2.map((walk) => [walk.id, walk.person, walk.part, walk.screens.length])).toEqual([
       ['admin-staff-setup', 'admin', 'setup', 2],
-      ['admin-staff', 'admin', 'staff', 37],
+      ['admin-staff', 'admin', 'staff', 40],
       ['office-staff', 'office', 'staff', 11],
       ['phone-sign-in', 'driver', 'staff', 6],
     ]);
     const screens = piece2.flatMap((walk) => walk.screens);
-    expect(screens).toHaveLength(56);
+    expect(screens).toHaveLength(59);
     expect(screens.filter((screen) => screen.mock !== undefined)).toEqual([]);
     expect(screens.filter((screen) => screen.scene === undefined)).toEqual([]);
-    expect(new Set(screens.map((screen) => screen.id)).size).toBe(56);
+    expect(new Set(screens.map((screen) => screen.id)).size).toBe(59);
     expect(piece2.map((walk) => walk.screens.map((screen) => screen.number))).toEqual([
       [1, 2],
       [
         1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25,
-        26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37,
+        26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40,
       ],
       // the person's own acts, screen 11, is shot right after the add, in its tab
       [1, 2, 11, 3, 4, 5, 6, 7, 8, 9, 10],
@@ -601,6 +601,9 @@ describe('the walks', () => {
       ['staff-35-no-personal', 35, 'main'],
       ['staff-36-code-taken', 36, 'wrong'],
       ['staff-37-editing', 37, 'main'],
+      ['staff-38-quick-view', 38, 'main'],
+      ['staff-39-row-menu', 39, 'main'],
+      ['staff-40-switch-asks', 40, 'main'],
     ]);
     expect(staff[21].scene!.steps).toEqual([
       { attach: 'import.file', file: 'import-no-name' },

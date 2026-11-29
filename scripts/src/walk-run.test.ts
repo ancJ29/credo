@@ -315,6 +315,24 @@ describe('walk/run.sh refuses before it acts', () => {
     });
   });
 
+  it('a gate lock whose owner is the caller (GATE_HOLDER) is not a stranger’s', () => {
+    const l = layout();
+    mkdirSync(join(l.root, '.gate-lock'));
+    writeFileSync(
+      join(l.root, '.gate-lock', 'owner'),
+      'pid=4242 id=0a1b2c3d started=2026-11-29 09:00:00 epoch=1 script=/x/one-off.sh log=none\n',
+    );
+
+    // another pid in GATE_HOLDER: still a stranger's lock
+    refusedWith(l, ['operator'], /== refused: the gate lock .* is there/, { GATE_HOLDER: '4243' });
+    // the owner's own pid: passes the lock and meets the next refusal, the load
+    refusedWith(l, ['operator'], /== refused: the Mac's one-minute load is 13.40, above 12/, {
+      GATE_HOLDER: '4242',
+      SHIM_LOAD: '13.40',
+    });
+    rmSync(join(l.root, '.gate-lock'), { recursive: true });
+  });
+
   it('a Chromium or a headless shell that is not installed', () => {
     const l = layout();
 

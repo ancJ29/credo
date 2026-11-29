@@ -18,10 +18,14 @@ export const WIDTHS = {
   amount: 320,
   date: 240,
   table: 640,
+  sheet: 480,
 } as const;
 
 /** The phone's width as a media query: below the `sm` break the frame and the stylesheets use. Its one home, read by `usePhone` and by the dialog. */
 export const PHONE_QUERY = '(max-width: 47.99em)';
+
+/** The width from which a list is a table: the `lg` break (75em), as `PHONE_QUERY` is below `sm`. Between the two a list is one row a record. */
+export const WIDE_QUERY = '(min-width: 75em)';
 
 /** The icon sizes in px, by where the icon sits: a screen names the place, never the number. The
  * screens write the numbers today (the guideline's values page). */

@@ -68,6 +68,7 @@ import { settingsAddress } from '../settingsGroups';
 import { SectionCard } from '../components/organisms/SectionCard';
 import { drawIcon, MAX_LOGO_BYTES, pngOf, storedDeflate } from '@credo/shared';
 import { FilterBar } from './Fields';
+import { SheetSample, StaffRecords } from './StaffRecords';
 import { WaitingRows } from './SignUpStates';
 import { PALETTES } from './palettes';
 import { PICTURE, PICTURE_ON_COLOUR } from './Photos';
@@ -330,46 +331,45 @@ function Filtered() {
   );
 }
 
-/** The staff list at the phone's width: a card a row, the name and its chip first, the other columns as captions. */
-function Cards() {
+/** The staff list as the staff page draws it: the title with its count under it, the filters, the records at the width of the frame it stands in (the table, the rows or the cards) with the note under them, and the quick view over it when `quickView` says so. */
+function StaffList({ quickView }: { quickView?: boolean }) {
   const { t } = useTranslation();
-  const language = useLanguage();
   return (
     <Stack p="md">
       <PageShell
         title={t('staff.title')}
+        subtitle={t('staff.summary', { working: 24, left: 2 })}
         status="ready"
         actions={
-          <ActionButton meaning="main" to="/staff/new">
-            {t('staff.add')}
-          </ActionButton>
+          <ActionRow>
+            <ActionButton meaning="other" to="/staff/import">
+              {t('staff.import')}
+            </ActionButton>
+            <ActionButton meaning="main" to="/staff/new">
+              {t('staff.add')}
+            </ActionButton>
+          </ActionRow>
         }
       >
-        <Stack gap="xs">
-          {staffOf(language).map((person) => (
-            <Panel key={person.id} to={`/staff/${person.id}`}>
-              <Group justify="space-between" wrap="nowrap" align="flex-start">
-                <Text fw={WEIGHTS.title}>{person.name}</Text>
-                <StatusBadge status={person.status} />
-              </Group>
-              <Text {...TYPE.caption}>{person.code}</Text>
-              <Text {...TYPE.caption}>{person.phone}</Text>
-            </Panel>
-          ))}
-        </Stack>
+        <FilterBar />
+        <StaffRecords />
+        {quickView && <SheetSample openAtStart />}
       </PageShell>
     </Stack>
   );
 }
 
-/** The list page's eight states: a list, filtered with a status, empty, loading, failed, at the phone's width, then the console's list of companies waiting for approval and a refusal asked. */
+/** The list page's eleven states: a list, filtered with a status, empty, loading, failed, the staff list as a table with its quick acts, as rows, with its quick view open and as cards on a phone, then the console's list of companies waiting for approval and a refusal asked. */
 export const ListPageStates = [
   { name: 'A list', node: <ListState state="list" /> },
   { name: 'Filtered, with a status', node: <Filtered /> },
   { name: 'Empty', node: <ListState state="empty" /> },
   { name: 'Loading', node: <ListState state="loading" /> },
   { name: 'Failed', node: <ListState state="failed" /> },
-  { name: 'At the phone', node: <Cards />, phone: true as const },
+  { name: 'Staff, quick acts', node: <StaffList />, pc: true as const },
+  { name: 'Staff, rows', node: <StaffList />, tablet: true as const },
+  { name: 'Staff, quick view open', node: <StaffList quickView />, pc: true as const },
+  { name: 'At the phone', node: <StaffList />, phone: true as const },
   { name: 'Waiting for approval', node: <WaitingRows /> },
   { name: 'A refusal asked', node: <WaitingRows asked /> },
 ];

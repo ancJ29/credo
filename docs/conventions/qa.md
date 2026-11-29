@@ -356,10 +356,29 @@ alone.
   `rmdir`.** A red exit skips a last line but not a trap, and a lock left held costs the next
   session its whole budget waiting on a run that is not there.
 - **The report says whether the lock was free at the end.**
+- **Every script the human runs holds it, a one-off included,** under an id of its own: `ONE_OFF_ID`, eight hex
+  characters, set on the script's first lines and printed on its log's first line. The owner file is one line,
+  pid first: `pid=<pid> id=<id> started=<date time> epoch=<seconds> script=<path> log=<path>`
+  (`ops/lib.sh`'s `lock_owner_line`; the gate's id is `gate-<pid>`). A one-off calls `ops/lib.sh`'s `one_off_lock`
+  before anything that tests or writes, and its EXIT trap, `one_off_unlock`, removes the lock only while the
+  owner's id is its own. It never `exec`s while it holds the lock, since `exec` drops the trap. It exports
+  `GATE_HOLDER=<its pid>`: `ops/gate.sh`, `ops/full-run.sh` and `walk/run.sh` take a gate lock whose owner's
+  pid is `GATE_HOLDER` for the caller's own, not a stranger's. `ops/one-off-template.sh` is the script to copy.
+- **A live holder is waited for, and an orphan is cleared.** Before waiting, the script prints how long it
+  may wait and until what clock time (30 minutes, `ONE_OFF_LOCK_WAIT`), then one line every 30 seconds naming
+  the holder's id, pid and start; after the wait it refuses with exit 2 and takes nothing. A full run's
+  `.full-run-lock` is waited for the same way and never cleared. An orphan is removed with one logged line
+  naming its old owner, then the lock is taken, in four cases (`ops/lib.sh`'s `lock_orphan`): the folder has no
+  owner file and is older than a minute (a run killed while taking it); the owner's pid is not alive; the pid
+  is alive but its command line does not name the owner's script (the pid was reused); the owner started more
+  than three hours ago (`LOCK_MAX_AGE`; every run is bounded at 90 minutes, so that holder is hung, and the log
+  names its pid for the human to stop). Nothing is ever killed. The gate clears an orphan the same way.
 
 *Why:* two whole runs at once share the cores and the ports, so one's red can be the other's doing;
-`mkdir` is atomic, and there is no `flock` here. *Rejected:* a bare `mkdir` with the decision left
-to the caller, and a release on the script's last line.
+`mkdir` is atomic, and there is no `flock` here; a lock left by a killed run, cleared by hand with an
+`rm -rf` pasted from a refusal, cost the next run its start. *Rejected:* a bare `mkdir` with the decision
+left to the caller, a release on the script's last line, and a lock cleared on its age alone while its
+owner is provably the one running.
 
 ### The log is the receipt
 

@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { WEIGHTS } from '../../design-system/tokens';
 import { TableScroll } from './TableScroll';
 
-/** A table of rows under headings, in a scrolling frame: numbers at the right, an optional total line in bold, every row lit under the pointer. It takes its words as props. */
+/** A table of rows under headings, in a scrolling frame: numbers at the right, a one-line column (a phone number, a status) kept on one line, an optional total line in bold, every row lit under the pointer. It takes its words as props. */
 export function DataTable({
   columns,
   rows,
@@ -14,13 +14,14 @@ export function DataTable({
   total?: ReactNode[];
 }) {
   const side = (index: number) => (columns[index].number ? 'right' : undefined);
+  const line = (index: number) => lineOf(columns[index].oneLine);
   return (
     <TableScroll>
       <Table highlightOnHover>
         <Table.Thead>
           <Table.Tr>
-            {columns.map(({ heading, number }) => (
-              <Table.Th key={heading} ta={number ? 'right' : undefined}>
+            {columns.map(({ heading, number, oneLine }) => (
+              <Table.Th key={heading} ta={number ? 'right' : undefined} style={lineOf(oneLine)}>
                 {heading}
               </Table.Th>
             ))}
@@ -30,7 +31,7 @@ export function DataTable({
           {rows.map(({ key, cells }) => (
             <Table.Tr key={key}>
               {cells.map((cell, index) => (
-                <Table.Td key={columns[index].heading} ta={side(index)}>
+                <Table.Td key={columns[index].heading} ta={side(index)} style={line(index)}>
                   {cell}
                 </Table.Td>
               ))}
@@ -53,8 +54,11 @@ export function DataTable({
   );
 }
 
-/** A column: its heading, and whether it holds a number, which the part sets at the right. */
-type Column = { heading: string; number?: boolean };
+/** A column: its heading, whether it holds a number, which the part sets at the right, and whether its cells stay on one line. */
+export type Column = { heading: string; number?: boolean; oneLine?: boolean };
+
+/** The style of a one-line column's cells: no wrapping, the table's scroll taking what the width cannot. */
+const lineOf = (oneLine?: boolean) => (oneLine ? { whiteSpace: 'nowrap' as const } : undefined);
 
 /** A row: its key, and one cell for each column, a name that opens a page being a link. */
 type Row = { key: string; cells: ReactNode[] };

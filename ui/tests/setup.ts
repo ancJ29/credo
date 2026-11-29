@@ -1,5 +1,6 @@
 import { cleanup } from '@testing-library/react';
 import { afterEach } from 'vitest';
+import { backToWide, matchesNow } from './width';
 
 // A test file that sets `@vitest-environment node` (the demo file made as the walk spec makes it)
 // has no window to prepare.
@@ -9,7 +10,7 @@ if (typeof window !== 'undefined') {
   Object.defineProperty(window, 'matchMedia', {
     writable: true,
     value: (query: string) => ({
-      matches: false,
+      matches: matchesNow(query),
       media: query,
       onchange: null,
       addEventListener: () => {},
@@ -27,4 +28,7 @@ if (typeof window !== 'undefined') {
   Element.prototype.scrollIntoView = () => {};
 }
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  backToWide();
+});

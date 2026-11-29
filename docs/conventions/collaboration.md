@@ -100,6 +100,16 @@ The loop is drawn [at a glance](#at-a-glance). Five hand-offs, each with its rul
    first comment says its expected length. *Rejected:* a list of commands to paste, and their
    output pasted back. The human then relays by hand what a file can carry.
 
+   **Every such script holds the gate lock under an id of its own** ([QA](qa.md#the-gate-lock)), so two
+   of the human's scripts never run at once and a lock left by a killed run clears itself. It is
+   written from `ops/one-off-template.sh`: `ONE_OFF_ID=<eight hex characters>` on its first lines,
+   drawn when the script is written and checked unique across the folder's scripts; `ops/lib.sh` of the
+   tree it runs against sourced; `one_off_lock` called before anything that tests or writes (it
+   waits for a live holder and clears an orphan); and the release is its EXIT trap, never a last line.
+   It never `exec`s while it holds the lock: it calls, waits and reads the exit code. *Why:* five
+   one-offs each refused on a lock and printed an `rm -rf` for the human to paste; the rule moves
+   that decision into one helper. The scripts written before it are not rewritten.
+
    **While the human's script runs, the machine answers in words alone** and changes nothing the
    script reads, until the human says it has ended; then it reads the log first. *Why:* bash reads
    a script as it runs, so an edit changes what runs next, and the log then matches no file anyone

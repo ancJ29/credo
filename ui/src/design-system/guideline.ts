@@ -354,6 +354,8 @@ export const GUIDELINE: {
       date: 'A field that holds a day and stands alone, outside a form of several: the deliveries’ day, a day shown on its own. 240 px at most.',
       table:
         'A table’s least width, in the list table part: below it the table scrolls sideways and its columns keep their room. 640 px at least.',
+      sheet:
+        'A record’s quick view drawn from the right over its list: the drawer’s width from 768; a phone’s takes 90% of the height from the bottom instead. 480 px.',
     },
     icons: {
       inline:
@@ -555,6 +557,11 @@ export const GUIDELINE: {
           prop: 'to',
           is: 'content',
           line: 'The address it goes to, where the act is a move to another page: it is then drawn as a link.',
+        },
+        {
+          prop: 'href',
+          is: 'content',
+          line: 'An address outside the app, as a phone call’s `tel:`: it is then drawn as a link that leaves the router.',
         },
         {
           prop: 'submit',
@@ -1092,7 +1099,7 @@ export const GUIDELINE: {
         {
           prop: 'columns',
           is: 'meaning',
-          line: 'Each column: its heading, and whether it holds a number.',
+          line: 'Each column: its heading, whether it holds a number, and whether its cells stay on one line.',
         },
         {
           prop: 'rows',
@@ -1117,6 +1124,7 @@ export const GUIDELINE: {
       ],
       fixes: [
         'A number’s side: a column that holds a number has its heading, cells and total at the right.',
+        'A one-line column (a phone number, a status) never wraps its heading or cells; the table’s scroll takes what the width cannot.',
         'Its rows under the pointer: every row lit, at the theme’s colour.',
         'Its table sits in `TableScroll`, which writes the least width; no screen writes one.',
       ],
@@ -1759,38 +1767,182 @@ export const GUIDELINE: {
       used: true,
     },
     {
-      part: 'PersonName',
+      part: 'IconAction',
       takes: [
-        { prop: 'name', is: 'content', line: 'The person’s name, the link’s words.' },
-        { prop: 'to', is: 'content', line: 'The address of the person’s page.' },
         {
-          prop: 'linkState',
+          prop: 'label',
           is: 'content',
-          line: 'What the link carries to the page it opens; none carries none.',
+          line: 'The act’s words: the name a reader of the screen hears and the tip under the pointer.',
+        },
+        { prop: 'icon', is: 'content', line: 'The picture that stands for the act.' },
+        { prop: 'onClick', is: 'content', line: 'The act it performs when pressed.' },
+        {
+          prop: 'href',
+          is: 'content',
+          line: 'An address outside the app, as a phone call’s `tel:`: it is then a link.',
         },
         {
-          prop: 'shortName',
-          is: 'content',
-          line: 'The short name, in a tag beside the name; none draws none.',
-        },
-        {
-          prop: 'avatar',
-          is: 'content',
-          line: 'The letters and photo of the avatar before the name; none draws none.',
+          prop: 'framed',
+          is: 'meaning',
+          line: 'That it stands among buttons and wears the default look, not the bare one of a table’s row.',
         },
       ],
-      decides: [{ what: 'The gap between its parts.', from: [{ table: 'SPACING', key: 'xs' }] }],
+      decides: [],
       fixes: [
-        'Its parts, in a row that does not wrap: the avatar, the name, the short name.',
-        'Its avatar: a `PersonAvatar` in a row’s place.',
-        'Its short name: a `Tag` in the brand’s tone.',
+        'Its size: the height of a small input, so it lines up with the menu button beside it.',
+        'Its tip: drawn where it stands, never in a portal, so a screen’s markup holds it.',
       ],
       states: [
-        { name: 'With a short name and an avatar', line: 'The avatar, the name and its tag.' },
-        { name: 'With neither', line: 'The name as a link alone.' },
+        { name: 'An act', line: 'An icon pressed, named by its words.' },
+        { name: 'A call', line: 'A framed icon that follows a `tel:` address.' },
       ],
       serves: 'A screen picks parts, never a style',
-      heldBy: { check: 'ui/src/components/molecules/PersonName.test.tsx' },
+      heldBy: { check: 'ui/src/components/atoms/IconAction.test.tsx' },
+      followed: { item: 651 },
+      used: true,
+    },
+    {
+      part: 'StatusSwitch',
+      takes: [
+        { prop: 'name', is: 'content', line: 'The person it acts on, for its accessible name.' },
+        {
+          prop: 'on',
+          is: 'meaning',
+          line: 'Whether the person is working: the switch is on, with its word.',
+        },
+        {
+          prop: 'onPress',
+          is: 'content',
+          line: 'What a press asks of the screen: the switch itself never flips.',
+        },
+      ],
+      decides: [],
+      fixes: [
+        'Its words: “working” when on, “left” when off, from the dictionary, in the language shown.',
+        'Its word never wraps.',
+        'Its state: only the one it is given; a press asks and the screen decides.',
+      ],
+      states: [
+        { name: 'Working', tone: 'success', line: 'On, with “working” beside it.' },
+        { name: 'Left', tone: 'info', line: 'Off, with “left” beside it.' },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/components/atoms/StatusSwitch.test.tsx' },
+      followed: { item: 651 },
+      used: true,
+    },
+    {
+      part: 'RecordList',
+      takes: [
+        {
+          prop: 'words',
+          is: 'content',
+          line: 'The table’s three own headings (the person, the status, the quick acts) and the names of the menu button and the call.',
+        },
+        {
+          prop: 'columns',
+          is: 'meaning',
+          line: 'The table’s other columns: each its heading and whether its cells stay on one line.',
+        },
+        {
+          prop: 'items',
+          is: 'content',
+          line: 'The records: each its lead, title (and what pressing it does), tags, code, lines, table cells, status, quick acts, call address and menu.',
+        },
+        {
+          prop: 'note',
+          is: 'content',
+          line: 'The lines under the list that say what is shown; none draws none.',
+        },
+      ],
+      decides: [
+        { what: 'The gap between a card’s parts.', from: [{ table: 'SPACING', key: 'md' }] },
+        { what: 'Its frame’s edge.', from: [{ table: 'ROLES', key: 'border' }] },
+      ],
+      fixes: [
+        'Its three forms, by `WIDE_QUERY` (75em) and `PHONE_QUERY` (below 48em): from 1200 a table (every quick act an icon), from 768 one row a record, below 768 one card a record.',
+        'A row keeps the first quick act and a card words it; the other quick acts join the top of the menu.',
+        'Its order in a row and a card: the lead, the name with its tags, the lines, the status, the acts.',
+        'A name is a press, never a link; the menu’s dangers come last after a line (ActionMenu’s).',
+        'Its note sits under the list, dimmed, at every width.',
+      ],
+      states: [
+        {
+          name: 'A table',
+          line: 'From 1200: the person, the columns, the status and every quick act as an icon.',
+        },
+        { name: 'Rows', line: 'From 768: one row a record, the first quick act and the menu.' },
+        {
+          name: 'Cards',
+          line: 'On a phone: one card a record, with the status, the act in words and the call.',
+        },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/components/organisms/RecordList.test.tsx' },
+      followed: { item: 651 },
+      used: true,
+    },
+    {
+      part: 'Sheet',
+      takes: [
+        { prop: 'opened', is: 'meaning', line: 'Whether it is open over its list.' },
+        { prop: 'onClose', is: 'content', line: 'What it does when it is closed.' },
+        {
+          prop: 'lead',
+          is: 'content',
+          line: 'The picture before the title, as the avatar; none draws none.',
+        },
+        { prop: 'title', is: 'content', line: 'The record’s name, which names the sheet.' },
+        {
+          prop: 'tags',
+          is: 'content',
+          line: 'The words after the title, as a short name and a status.',
+        },
+        {
+          prop: 'line',
+          is: 'content',
+          line: 'The line under them, as the code and where the person works.',
+        },
+        {
+          prop: 'acts',
+          is: 'content',
+          line: 'The row of acts at its top: each its words, icon and what it does or the address it follows.',
+        },
+        {
+          prop: 'sections',
+          is: 'content',
+          line: 'The sections of fields: each a title and its fields, a label over a value with a mark where it has one.',
+        },
+        {
+          prop: 'foot',
+          is: 'content',
+          line: 'The foot: the main act, and an act at the start that opens a confirm, a danger or not.',
+        },
+      ],
+      decides: [
+        { what: 'Its width from 768.', from: [{ table: 'WIDTHS', key: 'sheet' }] },
+        { what: 'A danger’s colour at its foot.', from: [{ table: 'TONES', key: 'danger' }] },
+        { what: 'Its title’s weight.', from: [{ table: 'WEIGHTS', key: 'emphasis' }] },
+        { what: 'The gap between its sections.', from: [{ table: 'SPACING', key: 'sm' }] },
+      ],
+      fixes: [
+        'Its place: from the right from 768, from the bottom on a phone (`PHONE_QUERY`), drawn where it stands, never in a portal.',
+        'Its sections: two fields a row from 768, one on a phone.',
+        'Its foot stays in view while the sections scroll; a danger’s opener is in the danger tone and never filled, the main at the end.',
+        'Its close button: named in the language shown.',
+      ],
+      states: [
+        {
+          name: 'From the right',
+          line: 'A drawer from 768: the head, the acts, the sections and the foot.',
+        },
+        {
+          name: 'Bottom sheet',
+          line: 'On a phone, rising from the bottom to nine tenths of the height.',
+        },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/components/organisms/Sheet.test.tsx' },
       followed: { item: 651 },
       used: true,
     },

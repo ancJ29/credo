@@ -1659,6 +1659,42 @@ export const WALKS: Walk[] = [
         },
         question: 'Does the bar say what changed, and is it clear how to save or undo?',
       },
+      {
+        id: 'staff-38-quick-view',
+        number: 38,
+        path: 'main',
+        scene: { path: '/staff', steps: [{ press: 'Trần Văn Hùng', text: true }] },
+        sentence: {
+          en: 'A person’s quick view from the list: their contact, personal information and sign-in, and the acts to take',
+          vi: 'Xem nhanh một người từ danh sách: liên hệ, thông tin cá nhân, đăng nhập và các việc có thể làm',
+        },
+        question: 'Does the quick view say enough about a person without opening their page?',
+      },
+      {
+        id: 'staff-39-row-menu',
+        number: 39,
+        path: 'main',
+        scene: { path: '/staff', steps: [{ press: 'person.moreActs' }] },
+        sentence: {
+          en: 'A row’s menu: the quick view, the page, editing, a new code, and marking as left last',
+          vi: 'Menu của một dòng: xem nhanh, mở hồ sơ, sửa, đổi mã, và cho nghỉ ở cuối',
+        },
+        question: 'Are these the acts the admin wants from a row, with leaving last?',
+      },
+      {
+        id: 'staff-40-switch-asks',
+        number: 40,
+        path: 'main',
+        scene: {
+          path: '/staff',
+          steps: [{ press: 'staff.switchFor', with: { name: 'Đặng Hoài Nam' } }],
+        },
+        sentence: {
+          en: 'A row’s switch pressed: the question opens, and the switch stays on until it is answered',
+          vi: 'Bấm công tắc của một dòng: câu hỏi hiện ra, và công tắc vẫn bật cho đến khi trả lời',
+        },
+        question: 'Does the switch always ask first, and is the question clear?',
+      },
     ],
   },
   {
@@ -1713,7 +1749,8 @@ export const WALKS: Walk[] = [
             { press: 'addPerson.submit' },
             { press: 'person.tab.signIn' },
             { press: 'staff.back' },
-            { press: 'Nguyễn Thị Lan', text: true, link: true },
+            { press: 'person.moreActs' },
+            { press: 'staff.openProfile' },
             { press: 'person.tab.history' },
             { press: 'history.side.by' },
             { see: 'history.did.create' },

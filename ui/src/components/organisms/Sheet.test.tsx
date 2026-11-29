@@ -1,0 +1,145 @@
+import { fireEvent, screen, within } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import { atWidth } from '../../../tests/width';
+import { draw } from '../../../tests/render';
+import { TONES } from '../../design-system/tokens';
+import { vi as vietnamese } from '../../i18n/vi';
+import { Sheet } from './Sheet';
+
+const base = {
+  opened: true,
+  onClose: vi.fn(),
+  title: 'Trần Văn Hùng',
+  line: 'EMP-0002 · Văn phòng · Nhân viên',
+  acts: [],
+  sections: [],
+  foot: { main: { label: 'Open full profile', onClick: vi.fn() } },
+};
+
+describe('Sheet', () => {
+  it('draws its head (the lead, the title, the tags and the line under them), its acts, its sections of fields and its foot, as a dialog named by its title, where it stands and not in a portal', () => {
+    const press = vi.fn();
+    const { container } = draw(
+      <Sheet
+        {...base}
+        lead={<span data-testid="lead">HT</span>}
+        tags={<span>HÙNG T.</span>}
+        acts={[
+          { label: 'Edit', icon: <svg data-icon="pencil" />, onClick: press },
+          { label: 'Call', icon: <svg />, href: 'tel:0903111002' },
+        ]}
+        sections={[
+          {
+            title: 'Contact',
+            fields: [
+              { label: 'Phone', value: '0903 111 002' },
+              { label: 'Second phone' },
+              {
+                label: 'Licence ends',
+                value: '05/2029',
+                mark: { text: '78 days left', meaning: 'warning' },
+              },
+            ],
+          },
+          { title: 'Sign-in', fields: [{ label: 'Code', value: 'EMP-0002' }] },
+        ]}
+      />,
+    );
+
+    const sheet = screen.getByRole('dialog', { name: 'Trần Văn Hùng' });
+    expect(container.contains(sheet)).toBe(true);
+    const inside = within(sheet);
+    expect(inside.getByTestId('lead')).toBeDefined();
+    expect(inside.getByText('HÙNG T.')).toBeDefined();
+    expect(inside.getByText('EMP-0002 · Văn phòng · Nhân viên')).toBeDefined();
+    expect(
+      inside.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent),
+    ).toEqual(['Contact', 'Sign-in']);
+    expect(inside.getByText('0903 111 002')).toBeDefined();
+    expect(inside.getByText('—')).toBeDefined();
+    expect(inside.getByText('78 days left')).toBeDefined();
+    fireEvent.click(inside.getByRole('button', { name: 'Edit' }));
+    expect(press).toHaveBeenCalledOnce();
+    expect(inside.getByRole('link', { name: 'Call' }).getAttribute('href')).toBe('tel:0903111002');
+    expect(
+      inside.getByRole('button', { name: 'Open full profile' }).getAttribute('data-variant'),
+    ).toBe('filled');
+  });
+
+  it('draws no tags, line or lead when it is given none, and no start at its foot', () => {
+    draw(<Sheet {...base} line={undefined} />);
+
+    const sheet = within(screen.getByRole('dialog'));
+    expect(sheet.queryByText('EMP-0002 · Văn phòng · Nhân viên')).toBeNull();
+    expect(sheet.getAllByRole('button').map((button) => button.textContent)).toEqual([
+      '',
+      'Open full profile',
+    ]);
+  });
+
+  it('puts the foot’s start at the start, in the danger tone and never filled when it is a danger, and the main at the end', () => {
+    const start = vi.fn();
+    const main = vi.fn();
+    draw(
+      <Sheet
+        {...base}
+        foot={{
+          main: { label: 'Open full profile', onClick: main },
+          start: { label: 'Mark as left…', onClick: start, danger: true },
+        }}
+      />,
+    );
+
+    const foot = within(screen.getByRole('dialog'));
+    const buttons = foot.getAllByRole('button').slice(-2);
+    expect(buttons.map((button) => button.textContent)).toEqual([
+      'Mark as left…',
+      'Open full profile',
+    ]);
+    const danger = buttons[0];
+    expect(danger.getAttribute('data-variant')).toBe('subtle');
+    expect(danger.getAttribute('style') ?? '').toContain(`--mantine-color-${TONES.danger}-`);
+    fireEvent.click(danger);
+    expect(start).toHaveBeenCalledOnce();
+    fireEvent.click(buttons[1]);
+    expect(main).toHaveBeenCalledOnce();
+  });
+
+  it('draws a start that is no danger in the plain tone', () => {
+    draw(
+      <Sheet
+        {...base}
+        foot={{
+          main: { label: 'Open full profile', onClick: vi.fn() },
+          start: { label: 'Bring back…', onClick: vi.fn() },
+        }}
+      />,
+    );
+
+    const back = screen.getByRole('button', { name: 'Bring back…' });
+    expect(back.getAttribute('style') ?? '').not.toContain(TONES.danger);
+  });
+
+  it('opens from the right from 768 and from the bottom on a phone, its close button named in the language', () => {
+    const { unmount } = draw(<Sheet {...base} />, 'vi');
+    const root = document.querySelector('.mantine-Drawer-root')!;
+    expect(root.getAttribute('style') ?? '').toContain('--drawer-justify: flex-end');
+    expect(screen.getByRole('button', { name: vietnamese.parts.close })).toBeDefined();
+    unmount();
+
+    atWidth('phone');
+    draw(<Sheet {...base} />);
+    expect(
+      document.querySelector('.mantine-Drawer-root')!.getAttribute('style') ?? '',
+    ).not.toContain('--drawer-justify: flex-end');
+  });
+
+  it('closes by its close button', () => {
+    const close = vi.fn();
+    draw(<Sheet {...base} onClose={close} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+
+    expect(close).toHaveBeenCalledOnce();
+  });
+});

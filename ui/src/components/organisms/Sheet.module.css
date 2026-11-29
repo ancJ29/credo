@@ -1,0 +1,15 @@
+/* The sheet is a column: its head and foot stay, and the sections between them scroll. */
+.content {
+  display: flex;
+  flex-direction: column;
+}
+
+.body {
+  flex: 1;
+  overflow-y: auto;
+}
+
+.foot {
+  border-top: 1px solid var(--credo-border);
+  padding: var(--mantine-spacing-md);
+}
