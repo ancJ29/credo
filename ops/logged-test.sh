@@ -13,6 +13,7 @@ check() { # name wanted got
 T=$(mktemp -d "${TMPDIR:-/tmp}/credo-logged-test.XXXXXX")
 trap 'rm -rf "$T"' EXIT
 mkdir -p "$T/tmp"
+unset ONE_OFF_ID # a one-off's gate exports its id: the cases with no id must not see it
 export TMPDIR=$T/tmp LOGGED_TICK=1
 
 # run_logged <name> <args...>: the runner, its log folder the test's own; RC, OUT (the terminal) and LOGF (its log)
@@ -64,6 +65,16 @@ LOGGED_EXPECT_S=60 run_logged quiet0 --expect 1 -- bash -c 'sleep 3'
 check "no output yet is said, the quiet line comes, the exit is 0" "0 1 1" \
   "$RC $(count '^== still running, .* in, no output yet$' "$OUT" | sed 's/^[1-9].*/1/') $(count '^== quiet for 2s' "$OUT")"
 check "  nothing past its expected time at 3 seconds" 0 "$(count '^== past' "$OUT")"
+
+echo "== the one-off's id on each beat, only when ONE_OFF_ID is set"
+LOGGED_EXPECT_S=60 ONE_OFF_ID=d2c928ba run_logged withid --expect 1 -- bash -c 'echo hi; sleep 3'
+check "a beat carries (one-off <id>), none is without it, the exit is 0" "0 1 0" \
+  "$RC $([ "$(count '^== still running, .* in, last output [0-9]*s ago (one-off d2c928ba)$' "$OUT")" -ge 1 ] && echo 1 || echo 0) $(count '^== still running, .* in, last output [0-9a-z]* ago$' "$OUT")"
+LOGGED_EXPECT_S=60 ONE_OFF_ID=d2c928ba run_logged withid0 --expect 1 -- bash -c 'sleep 3'
+check "  the no-output beat carries it too" 1 "$([ "$(count '^== still running, .* in, no output yet (one-off d2c928ba)$' "$OUT")" -ge 1 ] && echo 1 || echo 0)"
+LOGGED_EXPECT_S=60 run_logged noid --expect 1 -- bash -c 'echo hi; sleep 3'
+check "  with no id the beats are as before" "0 0 1" \
+  "$RC $(count '(one-off [0-9a-f]' "$OUT") $([ "$(count '^== still running, .* in, last output [0-9a-z]* ago$' "$OUT")" -ge 1 ] && echo 1 || echo 0)"
 
 echo "== a command that does not exist"
 run_logged nocmd --expect 1 -- ops-logged-no-such-command

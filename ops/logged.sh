@@ -4,7 +4,8 @@
 # logs/<date>-<time>-<stem>-logged.log in the credo root. It says when it started, when the command should end
 # and where the log is; every 30 seconds it says how long the command has run and how long it has been quiet;
 # once, "== quiet for <limit>: may be stuck" when the command has printed nothing for the quiet limit (default 3
-# minutes); once, "== past its expected <n> minutes"; and it ends on "== exit <n> after <time>", also after
+# minutes); when ONE_OFF_ID is set (a one-off started this runner), each beat line ends with " (one-off <id>)" and
+# is otherwise unchanged; once, "== past its expected <n> minutes"; and it ends on "== exit <n> after <time>", also after
 # Ctrl-C (130). The command runs as given, no eval, in --dir (default the current folder); a command of several
 # steps is passed as: bash -c '...'. ops/watch-log.sh reads the log from another place and turns a quiet
 # command, an overrun or a dead runner into one line each.
@@ -56,6 +57,9 @@ EXPECT_S=${LOGGED_EXPECT_S:-$((EXPECT * 60))}
 DRAIN_S=${LOGGED_DRAIN_S:-3}
 GRACE_S=${LOGGED_GRACE_S:-3}
 RUNNER=$$
+# the one-off that started this runner (lib.sh's one_off_lock exports its id): each beat ends with it
+ID_TAIL=''
+[ -z "${ONE_OFF_ID:-}" ] || ID_TAIL=" (one-off $ONE_OFF_ID)"
 set -m
 EXPECT_TEXT="$EXPECT minutes"
 [ "$EXPECT" != 1 ] || EXPECT_TEXT='1 minute'
@@ -97,9 +101,9 @@ beat() {
     quiet=$((now - last))
     [ "$last" -eq "$seen_last" ] || { warned_quiet=0; seen_last=$last; }
     if [ ! -e "$WORK/seen" ]; then
-      echo "== still running, $(elapsed) in, no output yet"
+      echo "== still running, $(elapsed) in, no output yet$ID_TAIL"
     else
-      echo "== still running, $(elapsed) in, last output $(dur "$quiet") ago"
+      echo "== still running, $(elapsed) in, last output $(dur "$quiet") ago$ID_TAIL"
     fi
     if [ "$quiet" -ge "$QUIET_S" ] && [ "$warned_quiet" = 0 ]; then
       echo "== quiet for $(dur "$QUIET_S"): may be stuck"
