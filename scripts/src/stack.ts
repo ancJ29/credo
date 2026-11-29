@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { mkdir, mkdtemp, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, stat } from 'node:fs/promises';
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -34,6 +34,34 @@ export async function buildArtifacts(dir: string): Promise<Artifacts> {
   await buildAudit(audit);
   await build({ root: UI_DIR, logLevel: 'warn', build: { outDir: uiDir, emptyOutDir: true } });
   return { cStorage, audit, uiDir, dir };
+}
+
+/** Whether `file` is a file there. */
+export const isFile = (file: string) =>
+  stat(file).then(
+    (found) => found.isFile(),
+    () => false,
+  );
+
+/**
+ * What `buildArtifacts` made, found again in `dir` (a run that builds once and starts the stack many
+ * times, `CREDO_BUILT`): refuses by name the part that is not there, and never writes.
+ */
+export async function builtArtifacts(dir: string): Promise<Artifacts> {
+  const artifacts = {
+    cStorage: join(dir, 'c-storage'),
+    audit: join(dir, 'audit'),
+    uiDir: join(dir, 'ui'),
+    dir,
+  };
+  for (const [name, file] of [
+    ['c-storage', artifacts.cStorage],
+    ['audit', artifacts.audit],
+    ['the UI (ui/index.html)', join(artifacts.uiDir, 'index.html')],
+  ]) {
+    if (!(await isFile(file))) throw new Error(`the built copy ${dir} has no ${name}`);
+  }
+  return artifacts;
 }
 
 export type RunningStack = {

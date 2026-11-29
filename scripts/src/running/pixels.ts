@@ -103,3 +103,12 @@ export function comparePictures(left: Picture, right: Picture): Difference {
   }
   return pixels === 0 ? { kind: 'equal' } : { kind: 'moved', pixels, shade, box };
 }
+
+/** Two PNG files compared: files of the same bytes that open with the PNG signature read as equal with no decode of
+ * either (the common case: a settled screen shot twice, or a stack's picture and the fake's), anything else by its
+ * pixels. A file that is not a PNG is never read as equal, whatever the other holds. */
+export function comparePngs(left: Uint8Array, right: Uint8Array): Difference {
+  const png = left.length >= SIGNATURE.length && SIGNATURE.every((value, i) => left[i] === value);
+  if (png && Buffer.compare(left, right) === 0) return { kind: 'equal' };
+  return comparePictures(decodePng(left), decodePng(right));
+}

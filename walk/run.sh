@@ -1,27 +1,71 @@
 #!/usr/bin/env bash
 # walk/run.sh: the full run of the walks, one command for every walk (docs/plans/2026-10-31-walk-steady.md).
 #
-#   bash walk/run.sh <walk>… [--moved <screen>,…|all] [--write] [--checks] [--serial]
+#   bash walk/run.sh <walk>… [--moved <screen>,…|all] [--write] [--checks] [--lanes <1-8>] [--serial] [--steady]
 #   bash walk/run.sh <walk>… --bytes <a run's folder>
 #
 # Walks: piece-1, piece-2, admin-lists, office-orders, driver-deliveries, office-reconcile, operator, passkeys, services, root-password, team, delete-client (the table below). It takes every picture of each walk on the
-# fake UI (where the walk has one), then on the stack, then on fresh stacks again, and counts raw the
+# fake UI (where the walk has one), then on the stack, then on fresh stacks again (only when it can matter, below), and counts raw the
 # pixels that moved between the passes and against the committed base images: no threshold, no
-# comparator that skips softened edges. Green means fake = stack = stack again pixel for pixel, and
+# comparator that skips softened edges. Green means fake = stack = stack again pixel for pixel (the second stack where it ran), and
 # against the bases only the screens named in --moved moved.
 #   --moved   the screens whose base may move (the pictures' names without language and width), or all
 #   --write   after a green read only: the first stack's pictures replace the walk's bases, new ones
 #             are added and retired ones removed; the machine reads git's diff and commits
 #   --checks  the refusals and Playwright's listings only, then stop
-#   --serial  one lane, the walks one after the other as before; the default runs the walks' lanes (the table's
-#             last column) at once, each on stacks of its own, its lines prefixed "[lane n]"
+#   --lanes   how many passes run at once, 1 to 8 (default 4): every pass is a job (a walk's fake, a stack pass, or one
+#             test's stack for a walk that runs a stack a test) and a lane that is free takes the next, each pass on a
+#             stack of its own, its lines prefixed "[lane n]"; the order is every fake first, longest first, then every
+#             stack pass longest first (the table's last two columns, seconds), so no lane waits on one walk
+#   --serial  the same as --lanes 1: the jobs one after the other, in that order
+#   --steady  every walk's second stack pass runs, and each that reads 0 is recorded: for a diagnosis, a measure, or the human's
+#             ask. Not with --bytes.
 #   --bytes   no browser, no stack: each walk's full-1 pictures in a finished run's folder (the line "pictures and
 #             results in" of run 1) against the committed bases, byte for byte; any byte off, or a name on one
 #             side only, is red. Alone: not with --write, --moved or --checks.
 #
-# TIME: about 15 to 20 minutes for the first three walks (a Mac with nothing else running): the fake
-# passes about 2 minutes, a pass of the stacks about 6 (the operator's 18 stacks 2½, piece 2's 2½,
-# piece 1's ½). A line "== n/8" prints with the time elapsed and the load; "-- stack k/K" within a pass.
+# BUILT ONCE: after the strays, `pnpm walk-build` builds the stack (c-storage, the audit service, the UI), the same stack with
+# the services walk's stamp (when that walk runs) and the fake UI, once, into $RUN/build/{stack,services,fake}; the line "built
+# once" says so. Each pass starts from its folder (CREDO_BUILT, which `pnpm stack` and `pnpm fake` read: they build nothing
+# then, refuse by name a part that is missing, and never remove it). A build that ends red ends the run red before any pass.
+# The run removes $RUN/build on every exit, so the run's folder keeps the pictures.
+#
+# THE COUNT: a walk's two comparisons (fake to full-1, full-1 to full-2) start in the background as soon as every pass of the
+# walk has its line in results.txt, in the lane whose pass completed it, so their lines ("compare ...", prefixed "[lane n]")
+# appear while other passes still run; the lane ends when they have. Each is bounded (WALK_COUNT_MAX, 300 seconds: past it,
+# stopped and read red) and is in the lane's process group, so a stop reaches it. The join (step 4) reads their files in the
+# walks' order, so raw.txt and the verdict read as ever, runs the two for a walk some pass of which never ran, and then
+# compares each walk against the bases. A walk whose second pass did not run has only the first of the two comparisons.
+# Two picture files of the same bytes read 0 moved without a decode (scripts/src/running/pixels.ts's comparePngs), here and
+# in `shot`'s rule of two equal shots.
+#
+# THE SECOND STACK PASS (full-2) runs for a walk only when it can matter (the human's yes of 2026-11-29 08:50): when the walk's
+# pictures moved or are new against its bases, or a cause of steadiness changed since the walk last read 0 between its two stacks.
+# Moved or new is read on the run itself: as the walk's fake ends, its pictures are compared with the bases (counts only, "fake to the
+# bases"; piece-1 has no fake, so its own full-1 stands, "full-1 as read for its second pass"), and a picture moved or new sends the
+# second pass. A green run needs fake = full-1, so the fake against the bases says what full-1 will write; --moved does not matter
+# here (the day's runs pass --moved all). A base retired alone sends nothing. The causes, read at step 1 and printed on one line:
+#   browser     Chromium's revision and the headless shell's
+#   playwright  walk/node_modules/@playwright/test's version
+#   os          sw_vers -productVersion, sw_vers -buildVersion and uname -m
+#   config      the blob id of walk/playwright.config.ts (the browser's switches, widths, timeouts)
+#   capture     the blob ids of walk/support.ts and scripts/src/running/pixels.ts (the decode and compare `shot` settles by)
+#   deps        the blob id of pnpm-lock.yaml (every dependency in one id)
+#   spec        the blob id of the walk's own spec in walk/specs/ (its steps and waits), per walk
+#   lanes       the lane count (the load the run puts on the Mac)
+# A blob id is HEAD's (the run refuses a dirty tree); a cause that cannot be read ("unread") counts as changed. The record is
+# $ROOT_DIR/logs/steady-walks.txt: one line a walk whose full-1 to full-2 read 0 and that is red nowhere else (walk, time, run
+# folder, each cause as name=value, tab apart; a walk's last line is its record); no line, an unreadable file or a cause that
+# differs sends the second pass, named with the first changed cause, its old and new value. A walk decided at step 1 (a cause
+# changed, no record, --steady) can have its second pass claimed from the start; any other waits for its fake, and a lane with
+# nothing else to take waits, once a second, while such a decision is pending. The line "second pass, <walk>: ..." says each
+# decision, and the verdict lists the walks that skipped it apart. THE GUARD: a walk whose second pass did not run, but whose full-1
+# moved or added a picture against its bases, is red ("its second pass did not run"), whatever --moved says, and --write writes
+# nothing for it: no base enters or moves without the two stacks agreeing.
+#
+# TIME: about 13 minutes of passes for all twelve walks on four lanes (51 lane-minutes of passes in all, 18 of them second passes
+# that a run skips where nothing moved; piece 2's fake and its two stack passes run at once), after about a minute to build. A line "== n/6" prints with the time elapsed and the
+# load; "-- stack k/K" within a pass.
 # Run it in YOUR terminal, on the Mac: it opens a browser (headless Chromium). Nothing else may test on
 # this Mac while it runs: it refuses on a busy Mac, and a loaded Mac moves pixels.
 #
@@ -31,7 +75,7 @@
 # pictures, results.txt (each pass's exit and tests passed) and raw.txt (each moved picture: pixels,
 # largest shade, box) are in $ROOT_DIR/walks/run-<date>-<sha>/.
 #
-# WHAT IT CHANGES: the folders above and the log; with --write, the walks' base images (uncommitted);
+# WHAT IT CHANGES: the folders above (the build folder only while it runs), the log and logs/steady-walks.txt (appended to); with --write, the walks' base images (uncommitted);
 # walk/test-results and walk/playwright-report (git-ignored). Strays first: a process of credo's whose
 # parent is 1 (left by a killed stack) is stopped, named; one with a live parent is someone's run, and
 # the script refuses. The worktree and $ROOT_DIR come from git, never from the environment.
@@ -40,21 +84,23 @@ set -uo pipefail
 
 # One line a walk: name | spec | its fake project (- for none) | its full project | a stack per pass
 # or per test (the operator's walk makes a client by a fixed code, so each test has a stack of its
-# own) | the folder of its bases | the end of a base's name after the picture's | its lane (the memo's
-# measured split: piece 2; the office and driver walks; the others).
+# own) | the folder of its bases | the end of a base's name after the picture's | the seconds of one
+# stack pass | the seconds of its fake pass (- for none): the 11-29 01:21 run's, kept here so everyone
+# reads the same table. They only order the jobs (longest first); a free lane takes the next, so the
+# order needs to be about right, not exact. A stack a test shares the pass's seconds over its tests.
 WALKS='
-piece-1|piece-1.spec.ts|-|chromium|pass|walk/specs/piece-1.spec.ts-snapshots|-chromium-darwin|3
-piece-2|piece-2.spec.ts|fake|full|pass|walk/specs/piece-2.spec.ts-snapshots|-full-darwin|1
-admin-lists|lists.spec.ts|lists-fake|lists-full|pass|walk/specs/lists.spec.ts-snapshots|-lists-full-darwin|2
-office-orders|orders.spec.ts|orders-fake|orders-full|pass|walk/specs/orders.spec.ts-snapshots|-orders-full-darwin|2
-driver-deliveries|driver.spec.ts|driver-fake|driver-full|pass|walk/specs/driver.spec.ts-snapshots|-driver-full-darwin|2
-office-reconcile|reconcile.spec.ts|reconcile-fake|reconcile-full|pass|walk/specs/reconcile.spec.ts-snapshots|-reconcile-full-darwin|2
-operator|operator.spec.ts|operator-fake|operator-full|test|walk/specs/operator.spec.ts-snapshots|-operator-full-darwin|3
-passkeys|operator-passkeys.spec.ts|passkeys-fake|passkeys-full|test|walk/specs/operator-passkeys.spec.ts-snapshots|-passkeys-full-darwin|3
-services|operator-services.spec.ts|services-fake|services-full|pass|walk/specs/operator-services.spec.ts-snapshots|-services-full-darwin|3
-root-password|operator-root-password.spec.ts|root-password-fake|root-password-full|test|walk/specs/operator-root-password.spec.ts-snapshots|-root-password-full-darwin|3
-team|operator-team.spec.ts|team-fake|team-full|test|walk/specs/operator-team.spec.ts-snapshots|-team-full-darwin|3
-delete-client|operator-delete-client.spec.ts|delete-client-fake|delete-client-full|test|walk/specs/operator-delete-client.spec.ts-snapshots|-delete-client-full-darwin|3
+piece-1|piece-1.spec.ts|-|chromium|pass|walk/specs/piece-1.spec.ts-snapshots|-chromium-darwin|91|-
+piece-2|piece-2.spec.ts|fake|full|pass|walk/specs/piece-2.spec.ts-snapshots|-full-darwin|483|190
+admin-lists|lists.spec.ts|lists-fake|lists-full|pass|walk/specs/lists.spec.ts-snapshots|-lists-full-darwin|176|53
+office-orders|orders.spec.ts|orders-fake|orders-full|pass|walk/specs/orders.spec.ts-snapshots|-orders-full-darwin|126|42
+driver-deliveries|driver.spec.ts|driver-fake|driver-full|pass|walk/specs/driver.spec.ts-snapshots|-driver-full-darwin|61|19
+office-reconcile|reconcile.spec.ts|reconcile-fake|reconcile-full|pass|walk/specs/reconcile.spec.ts-snapshots|-reconcile-full-darwin|70|23
+operator|operator.spec.ts|operator-fake|operator-full|test|walk/specs/operator.spec.ts-snapshots|-operator-full-darwin|66|32
+passkeys|operator-passkeys.spec.ts|passkeys-fake|passkeys-full|test|walk/specs/operator-passkeys.spec.ts-snapshots|-passkeys-full-darwin|56|19
+services|operator-services.spec.ts|services-fake|services-full|pass|walk/specs/operator-services.spec.ts-snapshots|-services-full-darwin|16|16
+root-password|operator-root-password.spec.ts|root-password-fake|root-password-full|test|walk/specs/operator-root-password.spec.ts-snapshots|-root-password-full-darwin|49|13
+team|operator-team.spec.ts|team-fake|team-full|test|walk/specs/operator-team.spec.ts-snapshots|-team-full-darwin|50|16
+delete-client|operator-delete-client.spec.ts|delete-client-fake|delete-client-full|test|walk/specs/operator-delete-client.spec.ts-snapshots|-delete-client-full-darwin|45|12
 '
 walk_field() { # <walk> <column>
   printf '%s\n' "$WALKS" | awk -F'|' -v w="$1" -v c="$2" '$1 == w { print $c }'
@@ -95,7 +141,7 @@ fi
 # Nothing the walk or the stack reads comes from outside (the --inside part below is this script's
 # own, started with the folders it needs).
 if [ "${1:-}" != "--inside" ]; then
-  unset CREDO_SHOTS_DIR CREDO_FAKE_DIR CREDO_REFERENCE_DIR PLAYWRIGHT_BROWSERS_PATH RUN_DIR
+  unset CREDO_SHOTS_DIR CREDO_FAKE_DIR CREDO_REFERENCE_DIR CREDO_BUILT CREDO_BUILD PLAYWRIGHT_BROWSERS_PATH RUN_DIR
 fi
 
 elapsed() {
@@ -114,9 +160,33 @@ regex_escape() {
   sed 's#[][\.*^$()+?{}|/]#\\&#g'
 }
 walk_pw() { pnpm --filter @credo/walk exec playwright "$@"; }
+# A comparison that does not end in COUNT_MAX seconds is stopped and read red (a hung compare would hold its lane, and the run, for ever).
+COUNT_MAX="${WALK_COUNT_MAX:-300}"
+kill_tree() { # <pid>: its children first, then it
+  local child
+  for child in $(pgrep -P "$1" 2>/dev/null); do kill_tree "$child"; done
+  kill -TERM "$1" 2>/dev/null
+}
+bounded() { # <out file> <command…>: the command's text to the file; its own exit, or 124 when it ran past COUNT_MAX seconds
+  local outf="$1" pid ticks=0
+  shift
+  "$@" >"$outf" 2>&1 </dev/null &
+  pid=$!
+  while kill -0 "$pid" 2>/dev/null; do
+    ticks=$((ticks + 1))
+    if [ "$ticks" -ge $((COUNT_MAX * 5)) ]; then
+      kill_tree "$pid"
+      wait "$pid" 2>/dev/null
+      echo "  the comparison did not end in $COUNT_MAX s and was stopped" >>"$outf"
+      return 124
+    fi
+    sleep 0.2
+  done
+  wait "$pid"
+}
 
 # Inside a stack or the fake: one pass of one walk, run by `pnpm stack -- bash <this file> --inside
-# <phase> <walk> <pattern> <k>` (phase fake, full-1 or full-2). The pictures go to CREDO_SHOTS_DIR; the
+# <phase> <walk> <pattern> <k>` (phase fake, full-1 or full-2; k the job's number). The pictures go to CREDO_SHOTS_DIR; the
 # pass's exit and tests passed go to $RUN_DIR/results.txt, and this part always ends 0: whether a pass
 # is red is the outer part's to say.
 if [ "${1:-}" = "--inside" ]; then
@@ -130,7 +200,7 @@ if [ "${1:-}" = "--inside" ]; then
   cd "$tree" || exit 97
   trap 'echo "-- interrupted (elapsed $(elapsed))"; exit 130' INT TERM HUP
   out="$RUN_DIR/out/$phase-$walk-$k.out"
-  # Playwright's own output folder, one a pass, so lanes at once do not empty each other's.
+  # Playwright's own output folder, one a job (k), so lanes at once do not empty each other's.
   args=(--project "$project" --reporter=list --output "$RUN_DIR/pw/$phase-$walk-$k")
   [ -z "$pattern" ] || args+=(-g "$pattern")
   walk_pw test "${args[@]}" 2>&1 </dev/null | tee "$out"
@@ -150,7 +220,7 @@ mkdir -p "$logdir" 2>/dev/null
 log="$logdir/$(date '+%Y%m%d-%H%M')-walk${names:--none}.log"
 
 main() {
-  local interrupted="" walks=() moved="" write="" checks_only="" bytes_from="" serial=""
+  local interrupted="" walks=() moved="" write="" checks_only="" bytes_from="" serial="" lanes=4 lanes_given="" steady_all=""
   trap 'interrupted="at $(elapsed)"' INT TERM HUP
   refuse() {
     echo "== refused: $1"
@@ -166,13 +236,25 @@ main() {
         ;;
       --write) write=yes ;;
       --checks) checks_only=yes ;;
-      --serial) serial=yes ;;
+      --steady) steady_all=yes ;;
+      --serial)
+        serial=yes
+        lanes=1
+        ;;
+      --lanes)
+        [ $# -ge 2 ] || refuse "--lanes needs a number from 1 to 8"
+        case "$2" in
+          [1-8]) lanes="$2" lanes_given=yes ;;
+          *) refuse "--lanes needs a number from 1 to 8, not '$2'" ;;
+        esac
+        shift
+        ;;
       --bytes)
         [ $# -ge 2 ] && [ "${2#-}" = "$2" ] || refuse "--bytes needs a run's folder"
         bytes_from="$2"
         shift
         ;;
-      -*) refuse "unknown option $1 (walks: $(walk_names | tr '\n' ' '); options: --moved --write --checks --serial)" ;;
+      -*) refuse "unknown option $1 (walks: $(walk_names | tr '\n' ' '); options: --moved --write --checks --lanes --serial --steady)" ;;
       *)
         walk_names | grep -qx "$1" || refuse "unknown walk '$1' (walks: $(walk_names | tr '\n' ' '))"
         walks+=("$1")
@@ -203,7 +285,7 @@ main() {
   }
 
   if [ -n "$bytes_from" ]; then
-    [ -z "$write$moved$checks_only$serial" ] || refuse "--bytes stands alone: not with --write, --moved, --checks or --serial"
+    [ -z "$write$moved$checks_only$serial$lanes_given$steady_all" ] || refuse "--bytes stands alone: not with --write, --moved, --checks, --lanes, --serial or --steady"
     # Run 2 of a full run: files only, so no browser, no stack, no load check.
     echo "== 1/2 checks (elapsed $(elapsed))"
     local dirty_b tool_name walk
@@ -308,7 +390,7 @@ main() {
     (cd "$tree/walk" && env "${listing_env[@]}" pnpm exec playwright test --list --project "$project" "$@" 2>&1 </dev/null | plain |
       awk -F' › ' '/^[[:space:]]*\[/ { print $(NF - 1) " " $NF }')
   }
-  local walk project titles n pattern
+  local walk project titles n pattern test_patterns=""
   for walk in "${walks[@]}"; do
     for project in "$(walk_field "$walk" 3)" "$(walk_field "$walk" 4)"; do
       [ "$project" != - ] || continue
@@ -320,10 +402,37 @@ main() {
         while IFS= read -r title; do
           pattern="$(printf '%s' "$title" | regex_escape)"
           [ "$(list_titles "$project" -g "$pattern" | sed '/^$/d' | wc -l | tr -d ' ')" = 1 ] || refuse "the pattern for '$title' does not match exactly 1 test"
+          # the walk's stacks, one a test: the jobs below are made from these, not listed a second time
+          test_patterns="$test_patterns$walk"$'\t'"$pattern"$'\n'
         done <<<"$titles"
       fi
     done
   done
+
+  # The causes of steadiness, read once here: a walk's second stack pass is needed only where its pictures moved or are new against
+  # the bases (read below, on the fake) or where one of these changed since the walk last read 0 between its two stacks (the record,
+  # logs/steady-walks.txt). A cause that cannot be read is "unread", and counts as changed. The reading and comparing is TypeScript
+  # (scripts/src/walks.ts, `steady`); this only collects the values. The blob ids are HEAD's, which match the files on disk: the run
+  # refuses a dirty tree.
+  local steady_file="$root/logs/steady-walks.txt" common_causes causes_lines="" checked="" os_a os_b os_c os_now capture
+  blob_of() { git -C "$tree" rev-parse -q --verify "HEAD:$1" 2>/dev/null || echo unread; }
+  os_a="$(sw_vers -productVersion 2>/dev/null)"
+  os_b="$(sw_vers -buildVersion 2>/dev/null)"
+  os_c="$(uname -m 2>/dev/null)"
+  if [ -n "$os_a" ] && [ -n "$os_b" ] && [ -n "$os_c" ]; then os_now="$os_a,$os_b,$os_c"; else os_now=unread; fi
+  capture="$(blob_of walk/support.ts),$(blob_of scripts/src/running/pixels.ts)"
+  case "$capture" in *unread*) capture=unread ;; esac
+  common_causes="$(printf 'browser=chromium-%s,shell-%s\tplaywright=%s\tos=%s\tconfig=%s\tcapture=%s\tdeps=%s\tlanes=%s' \
+    "$chromium_rev" "${shell_dir##*-}" "$pw_version" "$os_now" "$(blob_of walk/playwright.config.ts)" "$capture" "$(blob_of pnpm-lock.yaml)" "$lanes")"
+  for walk in "${walks[@]}"; do
+    causes_lines="$causes_lines$(printf '%s\t%s\tspec=%s' "$walk" "$common_causes" "$(blob_of "walk/specs/$(walk_field "$walk" 2)")")"$'\n'
+  done
+  echo "  causes of steadiness: ${common_causes//$'\t'/; }; each walk's spec"
+  if [ -n "$steady_all" ]; then
+    for walk in "${walks[@]}"; do checked="$checked$walk"$'\t'"run"$'\t'"--steady asked every second pass"$'\n'; done
+  else
+    checked="$(printf '%s' "$causes_lines" | tool steady check "$steady_file" 2>&1)" || checked=""
+  fi
 
   # Nothing else of credo's running. A strays' choice from the process list: the leftovers of a
   # killed run (parent 1) are stopped below; a run with a live parent is someone's, and this refuses.
@@ -365,17 +474,73 @@ main() {
   fi
   stop_if_interrupted
 
-  mkdir -p "$run/out" || finish "red: cannot make $run" 1
+  mkdir -p "$run/out" "$run/jobs" "$run/decide" || finish "red: cannot make $run" 1
   : >"$results"
   : >"$run/raw.txt"
   echo "  pictures and results in $run"
   export RUN_DIR="$run"
+  # The built copy goes with the run, on every way out of it (a green end, a red one, a refusal, Ctrl-C): the run's folder keeps the pictures.
+  # shellcheck disable=SC2064  # the path is read now, on purpose: the trap runs where `run` may be gone
+  trap "rm -rf $(printf '%q' "$run/build")" EXIT
+
+  # The stack, the services walk's stack and the fake are built once, before any pass (pnpm walk-build; each verdict is its
+  # exit code), and every pass starts from its folder (CREDO_BUILT). The services walk's UI is built with the build its fake
+  # shows (shared/src/demo.ts), so the page names one build on the stack as it does on the fake.
+  local demo_build="" need_stack="" need_fake="" w_built
+  for walk in "${walks[@]}"; do
+    [ "$walk" = services ] || need_stack=yes
+    [ "$(walk_field "$walk" 3)" = - ] || need_fake=yes
+  done
+  case " ${walks[*]} " in
+    *" services "*)
+      demo_build="$(sed -n "/^export const DEMO_SERVICES/,/^};/s/^  build: '\([0-9a-f]*\)',\$/\1/p" "$tree/shared/src/demo.ts")"
+      [ -n "$demo_build" ] || finish "red: the fake's build could not be read from shared/src/demo.ts; no pass ran" 1
+      ;;
+  esac
+  build_one() { # <kind> <folder name> [the build stamp]: pnpm walk-build, its text in $run/out/build-<name>.out
+    local kind="$1" name="$2" benv=() brc
+    [ -z "${3:-}" ] || benv=(CREDO_BUILD="$3")
+    (cd "$tree" && env ${benv[@]+"${benv[@]}"} pnpm walk-build -- "$kind" "$run/build/$name" >"$run/out/build-$name.out" 2>&1 </dev/null)
+    brc=$?
+    stop_if_interrupted
+    echo "  built $name: exit $brc (elapsed $(elapsed))"
+    [ "$brc" -eq 0 ] || {
+      tail -20 "$run/out/build-$name.out" | sed 's/^/    /'
+      finish "red: the $name build exited $brc, so no pass ran; its text: $run/out/build-$name.out" 1
+    }
+  }
+  # The bases under the pictures' names (a base's own name carries the platform and the project), made before the passes: the
+  # fake's compare against them decides a second pass, and the count reads them again.
+  local bw_name bw_base
+  for walk in "${walks[@]}"; do
+    mkdir -p "$run/bases/$walk"
+    bw_name="$(walk_field "$walk" 7)"
+    for bw_base in "$tree/$(walk_field "$walk" 6)"/*.png; do
+      [ -e "$bw_base" ] || continue
+      cp "$bw_base" "$run/bases/$walk/$(basename "$bw_base" "$bw_name.png").png"
+    done
+  done
+  # Each walk's second pass: decided now where a cause changed or the record has no line for the walk ("run"); any other walk is
+  # "pending" until its fake's pictures (piece-1's full-1) are read against the bases. A file a walk: its verdict, a tab, its words.
+  local d_line d_verdict d_text
+  for walk in "${walks[@]}"; do
+    d_line="$(printf '%s' "$checked" | awk -F'\t' -v w="$walk" '$1 == w' | head -1)"
+    IFS=$'\t' read -r _ d_verdict d_text <<<"$d_line"
+    case "$d_verdict" in
+      skip) printf 'pending\t%s\n' "$d_text" >"$run/decide/$walk" ;;
+      run) printf 'run\truns (%s)\n' "$d_text" >"$run/decide/$walk" ;;
+      *) printf 'run\truns (the record could not be read)\n' >"$run/decide/$walk" ;;
+    esac
+  done
+  echo "  building once into $run/build (elapsed $(elapsed))"
+  if [ -n "$need_stack" ]; then build_one stack stack; w_built="stack"; fi
+  if [ -n "$demo_build" ]; then build_one stack services "$demo_build"; w_built="${w_built:+$w_built, }services"; fi
+  if [ -n "$need_fake" ]; then build_one fake fake; w_built="${w_built:+$w_built, }fake"; fi
+  echo "  built once: ${w_built:-nothing} in $run/build (elapsed $(elapsed))"
 
   # One stack (or the fake) for one pass: the exit and the tests passed are read from results.txt.
-  local k=0
-  pass_of() { # <phase> <walk> <pattern> <how many> <of>
+  pass_of() { # <phase> <walk> <pattern> <how many> <of> <job number>
     local phase="$1" w="$2" pat="$3"
-    k=$((k + 1))
     ! stranger_lock || {
       echo "  the gate lock $gate_lock appeared; the lane stopped before $phase $w"
       return 3
@@ -387,27 +552,17 @@ main() {
     echo "-- stack $4/$5: $phase, $w${pat:+, $pat} (load $(load_now); elapsed $(elapsed))"
     mkdir -p "$run/$phase/$w"
     if [ "$phase" = fake ]; then
-      (cd "$tree" && CREDO_SHOTS_DIR="$run/$phase/$w" pnpm fake -- bash "$self" --inside "$phase" "$w" "$pat" "$k" 2>&1 </dev/null)
+      (cd "$tree" && CREDO_BUILT="$run/build/fake" CREDO_SHOTS_DIR="$run/$phase/$w" pnpm fake -- bash "$self" --inside "$phase" "$w" "$pat" "$6" 2>&1 </dev/null)
     else
-      # The services walk's UI is built with the build its fake shows (shared/src/demo.ts), so the page
-      # names one build on the stack as it does on the fake.
-      local stamp=()
+      local built="$run/build/stack" stamp=()
       if [ "$w" = services ]; then
-        local demo_build
-        demo_build="$(sed -n "/^export const DEMO_SERVICES/,/^};/s/^  build: '\([0-9a-f]*\)',\$/\1/p" "$tree/shared/src/demo.ts")"
-        [ -n "$demo_build" ] || {
-          echo "  the fake's build could not be read from shared/src/demo.ts"
-          return 4
-        }
+        built="$run/build/services"
         stamp=(CREDO_BUILD="$demo_build")
       fi
       # BODY_ENCODING=off: a value left in the human's shell never reaches a walk, which stubs calls by their path.
-      (cd "$tree" && env BODY_ENCODING=off ${stamp[@]+"${stamp[@]}"} CREDO_SHOTS_DIR="$run/$phase/$w" pnpm stack -- bash "$self" --inside "$phase" "$w" "$pat" "$k" 2>&1 </dev/null)
+      (cd "$tree" && env BODY_ENCODING=off ${stamp[@]+"${stamp[@]}"} CREDO_BUILT="$built" CREDO_SHOTS_DIR="$run/$phase/$w" pnpm stack -- bash "$self" --inside "$phase" "$w" "$pat" "$6" 2>&1 </dev/null)
     fi
     echo "  exited $? after $(elapsed)"
-  }
-  patterns_of() { # <walk>: one regex a line, one test each
-    list_titles "$(walk_field "$1" 4)" | sed '/^$/d' | regex_escape
   }
   # Every pass of a phase for a walk must have exited 0 with all its tests passed.
   read_passes() { # <phase> <walk> <expected tests>
@@ -424,66 +579,207 @@ main() {
     list_titles "$(walk_field "$1" "$2")" | sed '/^$/d' | wc -l | tr -d ' '
   }
 
-  # One lane: its walks' passes in today's order (the fakes, then the two stack phases), each on a
-  # stack of its own. It runs in a subshell, so what it reads back (results.txt) is read after the join.
-  lane_run() { # <walk>…
-    local lw phase total_stacks done_stacks pattern
-    for lw in "$@"; do
-      if [ "$(walk_field "$lw" 3)" = - ]; then
-        echo "  $lw has no fake"
-        continue
+  # The jobs, one line each in $run/jobs.list: number, phase, walk, which of how many for the walk's phase, the pass's weight
+  # (tenths of a second, from the table), the test's pattern (a stack a test) or nothing. The order: every fake first, longest
+  # first, then every stack pass longest first (full-1 before full-2 at a tie, then the walks' order). The fakes are the short
+  # work and end first, which a later piece reads; the longest stack passes start early and the short ones fill the lanes' ends.
+  make_jobs() {
+    local order=0 w phase weight ntests idx pat
+    : >"$run/jobs.raw"
+    for w in "${walks[@]}"; do
+      if [ "$(walk_field "$w" 3)" = - ]; then
+        echo "  $w has no fake"
+      else
+        order=$((order + 1))
+        printf '0\t%s\tfake\t%s\t%s\t1\t1\t\n' "$(($(walk_field "$w" 9) * 10))" "$order" "$w" >>"$run/jobs.raw"
       fi
-      pass_of fake "$lw" "" 1 1 || return $?
     done
-    for phase in full-1 full-2; do
-      for lw in "$@"; do
-        if [ "$(walk_field "$lw" 5)" = pass ]; then
-          pass_of "$phase" "$lw" "" 1 1 || return $?
+    for w in "${walks[@]}"; do
+      for phase in full-1 full-2; do
+        if [ "$(walk_field "$w" 5)" = pass ]; then
+          order=$((order + 1))
+          printf '1\t%s\t%s\t%s\t%s\t1\t1\t\n' "$(($(walk_field "$w" 8) * 10))" "$phase" "$order" "$w" >>"$run/jobs.raw"
         else
-          total_stacks="$(patterns_of "$lw" | wc -l | tr -d ' ')"
-          done_stacks=0
-          while IFS= read -r pattern; do
-            done_stacks=$((done_stacks + 1))
-            pass_of "$phase" "$lw" "$pattern" "$done_stacks" "$total_stacks" || return $?
-          done <<<"$(patterns_of "$lw")"
+          ntests="$(printf '%s' "$test_patterns" | awk -F'\t' -v w="$w" '$1 == w' | wc -l | tr -d ' ')"
+          weight=$(($(walk_field "$w" 8) * 10 / ntests))
+          idx=0
+          while IFS= read -r pat; do
+            idx=$((idx + 1))
+            order=$((order + 1))
+            printf '1\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$weight" "$phase" "$order" "$w" "$idx" "$ntests" "$pat" >>"$run/jobs.raw"
+          done <<<"$(printf '%s' "$test_patterns" | awk -F'\t' -v w="$w" '$1 == w { print $2 }')"
         fi
       done
     done
+    sort -t $'\t' -k1,1n -k2,2nr -k3,3 -k4,4n "$run/jobs.raw" | awk -F'\t' -v OFS='\t' '{ print NR, $3, $5, $6, $7, $2, $8 }' >"$run/jobs.list"
+    rm -f "$run/jobs.raw"
+  }
+  make_jobs
+  local job_total
+  job_total="$(wc -l <"$run/jobs.list" | tr -d ' ')"
+
+  # A walk's second pass: "run", "skip" or "pending" (the walk's pictures not yet read against the bases). A pending walk whose deciding
+  # job (its fake; piece-1's full-1) has its done mark without a decision (the lane ended red) runs: nothing says it may be skipped.
+  decision_of() { # <walk>
+    local dw="$1" dv dphase dn ended=""
+    dphase=full-1
+    [ "$(walk_field "$dw" 3)" = - ] || dphase=fake
+    dn="$(awk -F'\t' -v w="$dw" -v p="$dphase" '$3 == w && $2 == p { print $1 }' "$run/jobs.list" | head -1)"
+    # the job's end is read before the decision, which a lane writes before the job's done mark: an end read here shows the decision
+    if [ -z "$dn" ] || [ -e "$run/jobs/$dn.done" ]; then ended=yes; fi
+    dv="$(cut -f1 "$run/decide/$dw" 2>/dev/null)"
+    case "$dv" in run | skip) echo "$dv" && return ;; esac
+    if [ -n "$ended" ]; then echo run; else echo pending; fi
+  }
+  skipped_walk() { [ "$(decision_of "$1")" = skip ]; } # <walk>
+  # A lane claims the next job by making its folder: mkdir is atomic, so two lanes never take one. A second pass of a walk not yet
+  # decided is claimed by no lane, and one decided "skip" by none at all; a lane with nothing to claim waits, once a second, while
+  # a decision is pending, and ends when none is (every job's done mark ends a decision's wait, however the job ended).
+  claim_job() { # sets job_line; returns 1 when no job is left
+    local n waiting jphase_c jwalk_c
+    while :; do
+      waiting=""
+      for ((n = 1; n <= job_total; n++)); do
+        [ ! -e "$run/jobs/$n" ] || continue
+        job_line="$(sed -n "${n}p" "$run/jobs.list")"
+        IFS=$'\t' read -r _ jphase_c jwalk_c _ <<<"$job_line"
+        if [ "$jphase_c" = full-2 ]; then
+          case "$(decision_of "$jwalk_c")" in
+            skip) continue ;;
+            pending)
+              waiting=yes
+              continue
+              ;;
+          esac
+        fi
+        mkdir "$run/jobs/$n" 2>/dev/null || continue
+        return 0
+      done
+      [ -n "$waiting" ] || return 1
+      sleep 1
+    done
+  }
+  # Decides a walk's second pass when its pictures are read against the bases, counts only: a picture moved or new sends it. The
+  # fake's pictures stand for full-1's, since a green run needs the two equal (and fake to full-1 is red where they are not);
+  # piece-1 has no fake, so its own full-1 stands. A base retired alone sends nothing, since no picture enters a base.
+  decide_on() { # <walk> <fake|full-1>
+    local dw="$1" from="$2" since out rc counts text label what="the fake" nmoved nnew
+    [ "$(cut -f1 "$run/decide/$dw" 2>/dev/null)" = pending ] || return 0
+    since="$(cut -f2 "$run/decide/$dw")"
+    label="fake to the bases: $dw"
+    [ "$from" = fake ] || {
+      what="its full-1"
+      label="full-1 as read for its second pass: $dw"
+    }
+    bounded "$run/decide/$dw.cmp" tool compare "$label" "$run/$from/$dw" "$run/bases/$dw" --bases --moved all --allow-retired
+    rc=$?
+    out="$(sed -n 1p "$run/decide/$dw.cmp")"
+    counts="$(printf '%s\n' "$out" | sed -n 's/.*pictures, \([0-9][0-9]*\) moved, \([0-9][0-9]*\) new, [0-9][0-9]* without a counterpart, \([0-9][0-9]*\) unreadable.*/\1 \2 \3/p')"
+    compare_stamp "$label"
+    echo "$out"
+    if [ "$rc" -ne 0 ] || [ -z "$counts" ]; then
+      text="runs (the pictures could not be read against the bases, read on $what)"
+      printf 'run\t%s\n' "$text" >"$run/decide/$dw.new"
+    elif [ "$counts" = "0 0 0" ]; then
+      text="not needed (nothing moved; $since)"
+      printf 'skip\t%s\n' "$text" >"$run/decide/$dw.new"
+    else
+      read -r nmoved nnew _ <<<"$counts"
+      text="runs ($nmoved moved, $nnew new against the bases, read on $what)"
+      printf 'run\t%s\n' "$text" >"$run/decide/$dw.new"
+    fi
+    mv "$run/decide/$dw.new" "$run/decide/$dw"
+    echo "  second pass, $dw: $text"
   }
 
-  # The lanes: the table's last column, or one lane for --serial; only those the walks name, in order.
-  local lane_ids=() lane_walks=() lane_pgids=() li lane_of found
-  for walk in "${walks[@]}"; do
-    lane_of=1
-    [ -n "$serial" ] || lane_of="$(walk_field "$walk" 8)"
-    found=-1
-    for ((li = 0; li < ${#lane_ids[@]}; li++)); do
-      [ "${lane_ids[li]}" != "$lane_of" ] || found=$li
+  # A walk's two comparisons (fake to full-1, full-1 to full-2), each text and exit kept in $run/count/<walk>.<which>.out and
+  # .rc, its raw lines in <walk>.raw, and the walk marked done last. A lane starts it, in the background, when every pass of the
+  # walk has its line in results.txt, so its lines appear while other passes still run (printed at once, in one piece). The join
+  # reads the files in the walks' order, and runs it there for a walk some pass of which never ran.
+  count_walk() { # <walk>
+    local cw="$1" cdir="$run/count" which from_a from_b label cstamp
+    mkdir -p "$cdir"
+    : >"$cdir/$cw.raw"
+    for which in fake full2; do
+      if [ "$which" = fake ]; then
+        [ "$(walk_field "$cw" 3)" != - ] || continue
+        from_a=fake from_b=full-1 label="fake to full-1: $cw"
+      else
+        ! skipped_walk "$cw" || continue
+        from_a=full-1 from_b=full-2 label="full-1 to full-2: $cw"
+      fi
+      cstamp="$(compare_stamp "$label")"
+      bounded "$cdir/$cw.$which.out" tool compare "$label" "$run/$from_a/$cw" "$run/$from_b/$cw" --raw "$cdir/$cw.raw"
+      echo $? >"$cdir/$cw.$which.rc"
+      printf '%s\n%s\n' "$cstamp" "$(cat "$cdir/$cw.$which.out")"
     done
-    if [ "$found" -ge 0 ]; then
-      lane_walks[found]="${lane_walks[found]} $walk"
-    else
-      lane_ids+=("$lane_of")
-      lane_walks+=("$walk")
-    fi
+    : >"$cdir/$cw.done"
+  }
+  # Called by the lane that ended a pass of the walk: when every pass the walk has in the job list has its line in results.txt
+  # (whichever lane ran it), one lane (the one whose mkdir wins) starts the walk's comparisons in the background.
+  count_when_complete() { # <walk>
+    local cw="$1" want have
+    want="$(awk -F'\t' -v w="$cw" -v skip="$(decision_of "$cw")" '$3 == w && !(skip == "skip" && $2 == "full-2")' "$run/jobs.list" | wc -l | tr -d ' ')"
+    have="$(awk -v w="$cw" '$2 == w' "$results" | wc -l | tr -d ' ')"
+    [ "$have" -ge "$want" ] || return 0
+    mkdir -p "$run/count"
+    mkdir "$run/count/$cw.start" 2>/dev/null || return 0
+    count_walk "$cw" &
+  }
+
+  # One lane: the jobs in order, each on a stack of its own, until none is left. It runs in a subshell, so what it reads back
+  # (results.txt) is read after the join. A job's done mark is made when its pass returns, whatever its result. A lane that is
+  # refused (the gate lock, the browser gone) ends; the others go on, and the walk of the job it held reads red for the tests
+  # it lacks. The lane ends when the comparisons it started have.
+  lane_run() {
+    local lrc=0 job_line jn jphase jwalk jidx jof _ jpat
+    set +m # the comparisons stay in this lane's process group, so the run's stop reaches them
+    while claim_job; do
+      IFS=$'\t' read -r jn jphase jwalk jidx jof _ jpat <<<"$job_line"
+      pass_of "$jphase" "$jwalk" "$jpat" "$jidx" "$jof" "$jn"
+      lrc=$?
+      # the walk's second pass is decided before the job's done mark: the fake's pictures, or piece-1's full-1, against the bases
+      if [ "$lrc" -eq 0 ]; then
+        if [ "$jphase" = fake ]; then
+          decide_on "$jwalk" fake
+        elif [ "$jphase" = full-1 ] && [ "$(walk_field "$jwalk" 3)" = - ]; then
+          decide_on "$jwalk" full-1
+        fi
+      fi
+      : >"$run/jobs/$jn.done"
+      [ "$lrc" -eq 0 ] || break
+      count_when_complete "$jwalk"
+    done
+    wait
+    return $lrc
+  }
+
+  # The lanes: --lanes of them (4 by default, 1 for --serial), no more than there are jobs.
+  local lane_total=$lanes lane_pgids=() li
+  [ "$lane_total" -le "$job_total" ] || lane_total=$job_total
+  echo "== 3/6 the passes: $lane_total lane(s) at once (elapsed $(elapsed))"
+  echo "  $job_total passes in order: the fakes longest first, then the stack passes longest first; a free lane takes the next"
+  for walk in "${walks[@]}"; do
+    case "$(cut -f1 "$run/decide/$walk")" in
+      run) echo "  second pass, $walk: $(cut -f2 "$run/decide/$walk")" ;;
+      *) echo "  second pass, $walk: decided when its pictures are read against the bases" ;;
+    esac
   done
-  echo "== 3/6 the passes: ${#lane_ids[@]} lane(s) at once (elapsed $(elapsed))"
   # Job control gives each lane a process group of its own, so a signal from the terminal reaches this
   # script alone and this script stops the lanes (TERM to every group), whatever stopped the run.
   set -m
-  for ((li = 0; li < ${#lane_ids[@]}; li++)); do
-    echo "  lane ${lane_ids[$li]}: ${lane_walks[$li]}"
+  for ((li = 1; li <= lane_total; li++)); do
+    echo "  lane $li"
     {
-      # shellcheck disable=SC2086  # the walk names hold no glob or space
-      lane_run ${lane_walks[$li]}
-      echo $? >"$run/lane-${lane_ids[$li]}.rc"
+      lane_run
+      echo $? >"$run/lane-$li.rc"
     } 2>&1 | {
       # the prefixer ignores TERM: it ends at the end of the lane's output, so a stopped lane's last lines land
       trap '' TERM
-      exec awk -v p="$([ ${#lane_ids[@]} -gt 1 ] && echo "[lane ${lane_ids[$li]}] ")" '{ print p $0; fflush() }'
+      exec awk -v p="$([ "$lane_total" -gt 1 ] && echo "[lane $li] ")" '{ print p $0; fflush() }'
     } &
-    jobs -p >"$run/jobs.txt"
-    lane_pgids+=("$(tail -1 "$run/jobs.txt")")
+    jobs -p >"$run/lanes.txt"
+    lane_pgids+=("$(tail -1 "$run/lanes.txt")")
   done
   stop_lanes() { # <signal>
     local g
@@ -516,16 +812,15 @@ main() {
   stop_if_interrupted
   [ -z "$lock_hit" ] || finish "red: the gate lock $gate_lock appeared; every lane was stopped; what ran is in $run" 1
   local lrc browser_lost=""
-  for ((li = 0; li < ${#lane_ids[@]}; li++)); do
-    lrc="$(cat "$run/lane-${lane_ids[$li]}.rc" 2>/dev/null || echo unread)"
+  for ((li = 1; li <= lane_total; li++)); do
+    lrc="$(cat "$run/lane-$li.rc" 2>/dev/null || echo unread)"
     case "$lrc" in
       0) ;;
-      3) finish "red: the gate lock $gate_lock appeared; lane ${lane_ids[$li]} stopped" 1 ;;
+      3) finish "red: the gate lock $gate_lock appeared; lane $li stopped" 1 ;;
       *)
         [ "$lrc" != 5 ] || browser_lost=yes
-        reds+=("lane ${lane_ids[$li]} ended with $lrc")
-        # a lane that died may have read a walk of it as green when it was not: none of its walks is written
-        red_walks+="${lane_walks[$li]} "
+        # the walk of the job this lane held, and of those no lane took, reads red below for the tests it lacks
+        reds+=("lane $li ended with $lrc")
         ;;
     esac
   done
@@ -539,40 +834,31 @@ main() {
   for walk in "${walks[@]}"; do
     [ "$(walk_field "$walk" 3)" = - ] || read_passes fake "$walk" "$(want_tests "$walk" 3)"
     read_passes full-1 "$walk" "$(want_tests "$walk" 4)"
-    read_passes full-2 "$walk" "$(want_tests "$walk" 4)"
+    if skipped_walk "$walk"; then
+      echo "  full-2 $walk: second pass not run ($(cut -f2 "$run/decide/$walk"))"
+    else
+      read_passes full-2 "$walk" "$(want_tests "$walk" 4)"
+    fi
   done
 
   echo "== 4/6 the raw count: every pixel that moved (elapsed $(elapsed))"
-  local w out rc base suffix view opts
+  echo "  the two comparisons of a walk started when its last pass ended (their lines are above, in the lanes' output); the bases next"
+  local w out rc suffix view opts cdir="$run/count" which guard
   for w in "${walks[@]}"; do
-    if [ "$(walk_field "$w" 3)" != - ]; then
-      compare_stamp "fake to full-1: $w"
-      out="$(tool compare "fake to full-1: $w" "$run/fake/$w" "$run/full-1/$w" --raw "$run/raw.txt")"
-      rc=$?
-      echo "$out"
+    # a walk some pass of which never ran (a lane ended red or was stopped) is counted here, as before
+    [ -e "$cdir/$w.done" ] || count_walk "$w"
+    for which in fake full2; do
+      [ -e "$cdir/$w.$which.rc" ] || continue
+      out="$(cat "$cdir/$w.$which.out")"
+      rc="$(cat "$cdir/$w.$which.rc")"
       verdicts+=("$(printf '%s\n' "$out" | sed -n 1p | sed 's/^compare //'): $(printf '%s\n' "$out" | tail -1)")
-      [ $rc -eq 0 ] || {
-        reds+=("fake to full-1: $w")
+      [ "$rc" -eq 0 ] || {
+        if [ "$which" = fake ]; then reds+=("fake to full-1: $w"); else reds+=("full-1 to full-2: $w"); fi
         red_walks+="$w "
       }
-    fi
-    compare_stamp "full-1 to full-2: $w"
-    out="$(tool compare "full-1 to full-2: $w" "$run/full-1/$w" "$run/full-2/$w" --raw "$run/raw.txt")"
-    rc=$?
-    echo "$out"
-    verdicts+=("$(printf '%s\n' "$out" | sed -n 1p | sed 's/^compare //'): $(printf '%s\n' "$out" | tail -1)")
-    [ $rc -eq 0 ] || {
-      reds+=("full-1 to full-2: $w")
-      red_walks+="$w "
-    }
-    # The bases under the pictures' names: a base's own name carries the platform and the project.
-    suffix="$(walk_field "$w" 7)"
-    view="$run/bases/$w"
-    mkdir -p "$view"
-    for base in "$tree/$(walk_field "$w" 6)"/*.png; do
-      [ -e "$base" ] || continue
-      cp "$base" "$view/$(basename "$base" "$suffix.png").png"
     done
+    cat "$cdir/$w.raw" >>"$run/raw.txt"
+    view="$run/bases/$w"
     opts=(--bases --raw "$run/raw.txt")
     [ -z "$moved" ] || opts+=(--moved "$moved")
     [ -z "$write" ] || opts+=(--allow-retired)
@@ -585,8 +871,34 @@ main() {
       reds+=("full-1 to the bases: $w")
       red_walks+="$w "
     }
+    # The guard: a walk whose second pass did not run must have full-1 equal to its bases, whatever --moved says, so no base
+    # enters (or moves) without the two stacks agreeing.
+    if skipped_walk "$w"; then
+      guard="$(printf '%s\n' "$out" | sed -n '1s/.*pictures, \([0-9][0-9]*\) moved, \([0-9][0-9]*\) new,.*/\1 \2/p')"
+      [ "$guard" = "0 0" ] || {
+        echo "  red $w: its second pass did not run, but its full-1 moved or added pictures against the bases (${guard:-count unread}); no base is written for it"
+        reds+=("its second pass did not run: $w")
+        red_walks+="$w "
+      }
+    fi
   done
   stop_if_interrupted
+
+  # The record: a line for each walk whose second pass ran and whose full-1 to full-2 read 0 (and that is red nowhere else), with the
+  # causes it read at step 1; a skipped walk or a red one writes none.
+  local record_lines="" record_done
+  for w in "${walks[@]}"; do
+    skipped_walk "$w" && continue
+    case "$red_walks" in *" $w "*) continue ;; esac
+    [ "$(cat "$cdir/$w.full2.rc" 2>/dev/null)" = 0 ] || continue
+    record_lines="$record_lines$(printf '%s' "$causes_lines" | awk -F'\t' -v w="$w" '$1 == w')"$'\n'
+  done
+  if [ -n "${record_lines//$'\n'/}" ]; then
+    record_done="$(printf '%s' "$record_lines" | tool steady write "$steady_file" "$(date '+%m-%d %H:%M')" "$run" 2>&1)"
+    echo "  steady record: $record_done"
+  else
+    echo "  steady record: no walk to write"
+  fi
 
   echo "== 5/6 the bases (elapsed $(elapsed))"
   if [ -z "$write" ]; then
@@ -617,8 +929,18 @@ main() {
 
   echo "== 6/6 the verdict (elapsed $(elapsed))"
   printf '  %s\n' "${verdicts[@]}"
+  # the walks whose second pass did not run, apart from the comparisons above
+  local skipped_n=0
+  for w in "${walks[@]}"; do
+    skipped_walk "$w" || continue
+    [ "$skipped_n" -gt 0 ] || echo "  second pass not run, apart from the comparisons above:"
+    skipped_n=$((skipped_n + 1))
+    echo "    $w: $(cut -f2 "$run/decide/$w")"
+  done
+  local skipped_note=""
+  [ "$skipped_n" -eq 0 ] || skipped_note="; $skipped_n second pass(es) not needed"
   if [ ${#reds[@]} -eq 0 ]; then
-    finish "green: ${#verdicts[@]} comparisons, every raw count as asked; results in $run" 0
+    finish "green: ${#verdicts[@]} comparisons, every raw count as asked; results in $run$skipped_note" 0
   fi
   finish "red: $(printf '%s; ' "${reds[@]}")with the raw counts above; bring $log back" 1
 }

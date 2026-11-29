@@ -15,6 +15,11 @@
 #   another), because walk/run.sh stops its lanes and ends red when the gate lock appears mid-run. A bare
 #   walk/run.sh takes no lock of its own, so the gate cannot wait for one. An unreadable load refuses. Released from the EXIT hook, logged with its time. Under CI there is none, and the
 #   log says so. A call made by a gate that holds the lock (GATE_HOLDER is its pid) does not take it again.
+# THE RECORD: a whole gate (no package named) that ends green, on a tree that was clean at its start and at its end,
+#   appends one line "<code tree id> <commit> <time>" to <credo root>/logs/gated-trees.txt (OPS_LOG_DIR names another
+#   folder), under the lock it holds. The code tree is the commit's files without the walks' base pictures (lib.sh's
+#   code_tree_id). ops/full-run.sh reads it to skip the walk and visual package checks. A red run, a package's gate, a
+#   dirty tree and a run under CI write nothing, and the log says which.
 set -uo pipefail
 
 # shellcheck source=lib.sh
@@ -131,6 +136,45 @@ else
   take_lock
 fi
 
+# The code tree the whole gate reads, taken before any step: the record is written only if it is the same, and the
+# tree clean, at the end.
+START_TREE=''
+if [ "$label" = all ] && [ -z "${CI:-}" ]; then
+  if [ -n "$(git -C "$REPO_DIR" status --porcelain 2>/dev/null)" ]; then
+    echo "record: not kept for this run, the tree is not clean at its start"
+  else
+    START_TREE=$(code_tree_id "$REPO_DIR") || START_TREE=''
+    [ -n "$START_TREE" ] || echo "record: not kept for this run, the code tree could not be read"
+  fi
+fi
+
+# record_gate: appends the line when the run is a whole green one on the tree it started on
+record_gate() {
+  local now_tree file
+  [ "$label" = all ] || return 0
+  [ -z "${CI:-}" ] || {
+    echo "record: none, CI is set"
+    return 0
+  }
+  [ -n "$START_TREE" ] || return 0
+  [ -z "$REDS" ] || {
+    echo "record: none, the run is red"
+    return 0
+  }
+  now_tree=$(code_tree_id "$REPO_DIR") || now_tree=''
+  if [ "$now_tree" != "$START_TREE" ] || [ -n "$(git -C "$REPO_DIR" status --porcelain 2>/dev/null)" ]; then
+    echo "record: none, the tree changed or was not clean at the end"
+    return 0
+  fi
+  file=$(gated_trees_file "$root")
+  mkdir -p "$(dirname "$file")"
+  printf '%s %s %s\n' "$START_TREE" "$(git -C "$REPO_DIR" rev-parse --short HEAD)" "$(date '+%Y-%m-%d %H:%M:%S %z')" >>"$file" || {
+    echo "record: could not write $file"
+    return 0
+  }
+  echo "record: kept in $file: $START_TREE at $(git -C "$REPO_DIR" rev-parse --short HEAD)"
+}
+
 results=''
 # has_script <dir> <script>: whether that package's package.json defines it. Exit 0: it does. Exit 64: it does not, a
 # plain "no". Anything else (an unparseable package.json 2, node missing from PATH 127, node dying) is a failure to
@@ -196,6 +240,7 @@ run_step prettier pnpm exec prettier --check .
 run_each test
 run_step knip pnpm exec knip
 
+record_gate
 echo "== steps: $results"
 echo "not covered: each Go service's own gate, make check in services/<name>/"
 verdict
