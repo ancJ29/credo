@@ -36,6 +36,7 @@ import {
   signInRequestSchema,
   SIGN_UP_WAITING,
   signInRoutes,
+  signInMethodsOf,
   staffConfig,
   storedClientSchema,
   type StoredUser,
@@ -571,11 +572,13 @@ export function buildApp({
     },
   );
 
-  /** What the door may know before anyone signs in: whether the company has the QR sign-in on, and
-   * nothing else of its setup. A read, so it changes nothing and needs no exemption. */
+  /** What the door may know before anyone signs in: which of the company's four sign-in methods are
+   * on, and nothing else of its setup. Today by the stand-in (the setup's own, code on); the
+   * operator's record is read here once it is served. A read, so it changes nothing and needs no
+   * exemption. */
   app.get(signInRoutes.methods, forClient, async (request): Promise<SignInMethodsReply> => {
     const setup = await readSetup(request.storage, request.storage.tenantId);
-    return { qr: staffConfig(setup.setup).fields.qr };
+    return signInMethodsOf(null, setup.setup);
   });
 
   /** Whether `password` is the one a sign-in record holds. A record with none (a person who has only
