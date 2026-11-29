@@ -458,12 +458,33 @@ async function walk(page: Page, language: Language, width: number) {
   await dependants.fill('two');
   await press(words.addPerson.submit);
   await expect(page.getByText(words.fields.invalidNumber)).toBeVisible();
-  // The dialog's body is left where the browser scrolled it to reach the field and the button, which
-  // depends on where it started: the refused field is brought to the body's middle, as a fixed place with its label and error in view, and
-  // two frames are let pass for the scroll to settle.
-  await dependants.evaluate(async (field) => {
-    field.scrollIntoView({ block: 'center', behavior: 'instant' });
-    await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+  // The dialog's scroller is its own element (Mantine's `.mantine-Modal-content`, role "dialog": the
+  // header is sticky and the footer sits inside it), its max-height is in dvh and the fold above the
+  // field is still opening when the error appears. Where it stood was therefore wherever the browser
+  // had scrolled it to reach the button, and a centred field moves again when the fold or the error
+  // settles or the picture's own resize changes the height. The place that does not move is the end,
+  // which the browser clamps to: the refused field, its error, Notes and the foot in view. The scroll
+  // goes to the end, waits for scrollTop and scrollHeight to hold still across three frames, and
+  // fails here, not as a different picture, when the dialog is not at its end (no scroll at all, as
+  // at 1280 where it fits, is also at its end).
+  await page.getByRole('dialog').evaluate(async (dialog) => {
+    const frame = () => new Promise((done) => requestAnimationFrame(done));
+    if (!['auto', 'scroll'].includes(getComputedStyle(dialog).overflowY)) {
+      throw new Error('the dialog is not its own scroller: the fix names the wrong element');
+    }
+    let held = 0;
+    let last = '';
+    for (let frames = 0; held < 3; frames++) {
+      if (frames > 120) throw new Error('the dialog did not hold still in 120 frames');
+      dialog.scrollTop = dialog.scrollHeight;
+      await frame();
+      const now = `${dialog.scrollTop}/${dialog.scrollHeight}`;
+      held = now === last ? held + 1 : 0;
+      last = now;
+    }
+    if (dialog.scrollTop + dialog.clientHeight < dialog.scrollHeight - 1) {
+      throw new Error(`the dialog is not at its end: ${last}, shown ${dialog.clientHeight}`);
+    }
   });
   await at('staff-16-field-refused');
 
