@@ -2168,6 +2168,7 @@ passes "every job restores what it downloads: toolchains by version, the pnpm st
 passes "  the same in the seed workflow" cache_guards "$REPO_DIR/.github/workflows/seed.yml"
 passes "  and in the walks workflow" cache_guards "$REPO_DIR/.github/workflows/walks.yml"
 passes "  and in the docs workflow" cache_guards "$REPO_DIR/.github/workflows/docs.yml"
+passes "  and in the walk workflow" cache_guards "$REPO_DIR/.github/workflows/walk.yml"
 passes ".node-version is one exact Node 26 release" node_pin_guard "$REPO_DIR/.node-version"
 printf '26\n' >"$WORK/node-version-loose"
 refuses "  a loose .node-version, whose cache key would never change with the release, is refused" "exact 26.x.y" node_pin_guard "$WORK/node-version-loose"

@@ -7,6 +7,7 @@ name: ci
 
 on:
   push:
+    branches-ignore: ["exp-walk"]
     paths:
       - "services/c-storage/**"
       - "services/audit-backbone/**"
