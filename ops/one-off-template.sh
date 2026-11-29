@@ -19,7 +19,7 @@
 # FILL: WHAT TO READ: the first lines ("== one-off <id> started", "== lock … taken by <id>"), each "== step" line, the verdict
 # line, then "== exit <n> after <time>". Its log is <credo root>/logs/<stamp>-<stem>-one-off.log.
 set -uo pipefail
-ONE_OFF_ID=REPLACE_ME # FILL: eight hex characters: head -c 4 /dev/urandom | od -An -tx1 | tr -d ' \n' ; not in any other script of one-off/
+export ONE_OFF_ID=REPLACE_ME # FILL: eight hex characters: head -c 4 /dev/urandom | od -An -tx1 | tr -d ' \n' ; not in any other script of one-off/
 STEM=REPLACE_ME       # FILL: the log's name
 TREE=REPLACE_ME       # FILL: the worktree whose ops/lib.sh and code this runs against, an absolute path
 BRANCH=REPLACE_ME     # FILL: the branch the worktree must be on
@@ -30,7 +30,7 @@ for a in "$@"; do
   case "$a" in --check) CHECK=yes ;; *) refuse "unknown argument '$a' (only --check is understood)" ;; esac
 done
 case $ONE_OFF_ID in [0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]) ;; *) refuse "ONE_OFF_ID is not eight hex characters" ;; esac
-[ "$(grep -lE "^ONE_OFF_ID=$ONE_OFF_ID( |\$)" "$CREDO"/one-off/*.sh 2>/dev/null | wc -l | tr -d ' ')" -le 1 ] || refuse "ONE_OFF_ID $ONE_OFF_ID is in another script of $CREDO/one-off: draw another"
+[ "$(grep -lE "^(export )?ONE_OFF_ID=$ONE_OFF_ID( |\$)" "$CREDO"/one-off/*.sh 2>/dev/null | wc -l | tr -d ' ')" -le 1 ] || refuse "ONE_OFF_ID $ONE_OFF_ID is in another script of $CREDO/one-off: draw another"
 [ -f "$TREE/ops/lib.sh" ] || refuse "$TREE/ops/lib.sh is not there"
 [ "$(git -C "$TREE" rev-parse --abbrev-ref HEAD 2>/dev/null)" = "$BRANCH" ] || refuse "HEAD in $TREE is not on $BRANCH"
 [ -z "$(git -C "$TREE" status --porcelain 2>&1)" ] || refuse "the worktree $TREE is not clean"
