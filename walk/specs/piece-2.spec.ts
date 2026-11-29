@@ -459,10 +459,10 @@ async function walk(page: Page, language: Language, width: number) {
   await press(words.addPerson.submit);
   await expect(page.getByText(words.fields.invalidNumber)).toBeVisible();
   // The dialog's body is left where the browser scrolled it to reach the field and the button, which
-  // depends on where it started: the refused field is brought to the body's top, as a fixed place, and
+  // depends on where it started: the refused field is brought to the body's middle, as a fixed place with its label and error in view, and
   // two frames are let pass for the scroll to settle.
   await dependants.evaluate(async (field) => {
-    field.scrollIntoView({ block: 'start', behavior: 'instant' });
+    field.scrollIntoView({ block: 'center', behavior: 'instant' });
     await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
   });
   await at('staff-16-field-refused');
