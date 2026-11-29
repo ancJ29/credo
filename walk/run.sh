@@ -104,9 +104,17 @@
 
 set -uo pipefail
 
+# The platform of the committed bases: GitHub's runners' (the walk's verdict runs there). A base is named
+# <screen>-<language>-<width><the table's seventh column>-$BASES_OS.png. This machine's platform is `uname -s` in lower case;
+# WALK_OS stands in for it in the stand-in tests only.
+BASES_OS=linux
+this_os="${WALK_OS:-$(uname -s | tr '[:upper:]' '[:lower:]')}"
+bases_here() { [ "$this_os" = "$BASES_OS" ]; }
+
 # One line a walk: name | spec | its fake project (- for none) | its full project | a stack per pass
 # or per test (the operator's walk makes a client by a fixed code, so each test has a stack of its
-# own) | the folder of its bases | the end of a base's name after the picture's | the seconds of one
+# own) | the folder of its bases | the end of a base's name after the picture's, without the platform: the run appends
+# -$BASES_OS (a row that still names one is refused) | the seconds of one
 # stack pass | the seconds of its fake pass (- for none): the 11-29 01:21 run's, kept here so everyone
 # reads the same table. They only order the jobs (longest first); a free lane takes the next, so the
 # order needs to be about right, not exact. A stack a test shares the pass's seconds over its tests.
@@ -115,22 +123,23 @@ set -uo pipefail
 # 1.5 minutes spread over the lanes where one stack of six tests held a lane for about 8 (walk-speed-5; each
 # run proves it again: a test that met another's state would move a picture against its base or the fake).
 WALKS='
-piece-1|piece-1.spec.ts|-|chromium|pass|walk/specs/piece-1.spec.ts-snapshots|-chromium-darwin|91|-
-piece-2|piece-2.spec.ts|fake|full|test|walk/specs/piece-2.spec.ts-snapshots|-full-darwin|483|190
-admin-lists|lists.spec.ts|lists-fake|lists-full|pass|walk/specs/lists.spec.ts-snapshots|-lists-full-darwin|176|53
-office-orders|orders.spec.ts|orders-fake|orders-full|pass|walk/specs/orders.spec.ts-snapshots|-orders-full-darwin|126|42
-driver-deliveries|driver.spec.ts|driver-fake|driver-full|pass|walk/specs/driver.spec.ts-snapshots|-driver-full-darwin|61|19
-office-reconcile|reconcile.spec.ts|reconcile-fake|reconcile-full|pass|walk/specs/reconcile.spec.ts-snapshots|-reconcile-full-darwin|70|23
-operator|operator.spec.ts|operator-fake|operator-full|test|walk/specs/operator.spec.ts-snapshots|-operator-full-darwin|66|32
-passkeys|operator-passkeys.spec.ts|passkeys-fake|passkeys-full|test|walk/specs/operator-passkeys.spec.ts-snapshots|-passkeys-full-darwin|56|19
-services|operator-services.spec.ts|services-fake|services-full|pass|walk/specs/operator-services.spec.ts-snapshots|-services-full-darwin|16|16
-root-password|operator-root-password.spec.ts|root-password-fake|root-password-full|test|walk/specs/operator-root-password.spec.ts-snapshots|-root-password-full-darwin|49|13
-team|operator-team.spec.ts|team-fake|team-full|test|walk/specs/operator-team.spec.ts-snapshots|-team-full-darwin|50|16
-delete-client|operator-delete-client.spec.ts|delete-client-fake|delete-client-full|test|walk/specs/operator-delete-client.spec.ts-snapshots|-delete-client-full-darwin|45|12
+piece-1|piece-1.spec.ts|-|chromium|pass|walk/specs/piece-1.spec.ts-snapshots|-chromium|91|-
+piece-2|piece-2.spec.ts|fake|full|test|walk/specs/piece-2.spec.ts-snapshots|-full|483|190
+admin-lists|lists.spec.ts|lists-fake|lists-full|pass|walk/specs/lists.spec.ts-snapshots|-lists-full|176|53
+office-orders|orders.spec.ts|orders-fake|orders-full|pass|walk/specs/orders.spec.ts-snapshots|-orders-full|126|42
+driver-deliveries|driver.spec.ts|driver-fake|driver-full|pass|walk/specs/driver.spec.ts-snapshots|-driver-full|61|19
+office-reconcile|reconcile.spec.ts|reconcile-fake|reconcile-full|pass|walk/specs/reconcile.spec.ts-snapshots|-reconcile-full|70|23
+operator|operator.spec.ts|operator-fake|operator-full|test|walk/specs/operator.spec.ts-snapshots|-operator-full|66|32
+passkeys|operator-passkeys.spec.ts|passkeys-fake|passkeys-full|test|walk/specs/operator-passkeys.spec.ts-snapshots|-passkeys-full|56|19
+services|operator-services.spec.ts|services-fake|services-full|pass|walk/specs/operator-services.spec.ts-snapshots|-services-full|16|16
+root-password|operator-root-password.spec.ts|root-password-fake|root-password-full|test|walk/specs/operator-root-password.spec.ts-snapshots|-root-password-full|49|13
+team|operator-team.spec.ts|team-fake|team-full|test|walk/specs/operator-team.spec.ts-snapshots|-team-full|50|16
+delete-client|operator-delete-client.spec.ts|delete-client-fake|delete-client-full|test|walk/specs/operator-delete-client.spec.ts-snapshots|-delete-client-full|45|12
 '
 walk_field() { # <walk> <column>
   printf '%s\n' "$WALKS" | awk -F'|' -v w="$1" -v c="$2" '$1 == w { print $c }'
 }
+walk_suffix() { printf '%s-%s' "$(walk_field "$1" 7)" "$BASES_OS"; } # <walk>: the end of a base's name after the picture's
 walk_names() { printf '%s\n' "$WALKS" | awk -F'|' 'NF > 1 { print $1 }'; }
 
 self="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$(basename "${BASH_SOURCE[0]}")"
@@ -186,6 +195,14 @@ regex_escape() {
   sed 's#[][\.*^$()+?{}|/]#\\&#g'
 }
 walk_pw() { pnpm --filter @credo/walk exec playwright "$@"; }
+# Playwright's own listing of a project's tests (placeholders for what the specs read when they load; no browser needed).
+listing_env=(CREDO_URL=http://127.0.0.1:1 CREDO_SEED_URL=http://127.0.0.1:1 CREDO_CLIENT_CODE=x CREDO_ROOT_NAME=x CREDO_ROOT_PASSWORD=x CREDO_OPERATOR_NAME=x CREDO_OPERATOR_PASSWORD=x CREDO_SHOTS_DIR=/nonexistent)
+list_titles() { # <project> [-g pattern]: one line a test, "describe test"
+  local project="$1"
+  shift
+  (cd "$tree/walk" && env "${listing_env[@]}" pnpm exec playwright test --list --project "$project" "$@" 2>&1 </dev/null | plain |
+    awk -F' › ' '/^[[:space:]]*\[/ { print $(NF - 1) " " $NF }')
+}
 # A comparison that does not end in COUNT_MAX seconds is stopped and read red (a hung compare would hold its lane, and the run, for ever).
 COUNT_MAX="${WALK_COUNT_MAX:-300}"
 kill_tree() { # <pid>: its children first, then it
@@ -234,6 +251,431 @@ if [ "${1:-}" = "--inside" ]; then
   echo "$phase $walk $k $rc $(plain <"$out" | awk '/^[[:space:]]+[0-9]+ passed/ { p += $1 } END { print p + 0 }')" >>"$RUN_DIR/results.txt"
   exit 0
 fi
+
+# GitHub's three jobs (.github/workflows/walk.yml): --gh-build, --gh-shard and --gh-join. Each reads files and runs commands
+# only (no strays, load, gate lock or claim: a runner is a fresh machine) and refuses unless it is on a runner (GITHUB_ACTIONS=true
+# on linux). Their text goes to stdout; the workflow keeps it.
+gh_refuse() {
+  echo "== refused: $1"
+  exit 2
+}
+gh_on_runner() { # <mode>
+  { [ "${GITHUB_ACTIONS:-}" = true ] && [ "$this_os" = linux ]; } ||
+    gh_refuse "$1 runs on a GitHub runner only (GITHUB_ACTIONS=true on linux), and this is $this_os${GITHUB_ACTIONS:+ with GITHUB_ACTIONS=$GITHUB_ACTIONS}: the walk's verdict is a push of exp-walk"
+}
+sha256_of() { # <file>
+  if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1" | cut -d' ' -f1; else shasum -a 256 "$1" | cut -d' ' -f1; fi
+}
+# gh_toolchain <node|pw|browser>: node and pnpm (Node from .node-version, which setup-node installs, not the Mac's nvm pin); pw adds
+# Playwright's version; browser adds its Chromium and headless shell.
+gh_toolchain() {
+  local level="$1" t gh_node node_now gh_pnpm pnpm_now pw
+  for t in node pnpm git awk; do command -v "$t" >/dev/null 2>&1 || gh_refuse "$t is not installed"; done
+  gh_node="v$(tr -d ' \t\r\n' <"$tree/.node-version" 2>/dev/null)"
+  [ "$gh_node" != v ] || gh_refuse "no .node-version in $tree"
+  node_now="$(node --version 2>&1)"
+  [ "$node_now" = "$gh_node" ] || gh_refuse "node is '$node_now', .node-version wants $gh_node"
+  gh_pnpm="$(sed -n 's/.*"packageManager": *"pnpm@\([^"+]*\).*/\1/p' "$tree/package.json" 2>/dev/null | head -1)"
+  pnpm_now="$(cd "$tree" && pnpm --version 2>&1 | tail -1)"
+  [ -n "$gh_pnpm" ] && [ "$pnpm_now" = "$gh_pnpm" ] || gh_refuse "pnpm is '$pnpm_now', the repo's packageManager wants '${gh_pnpm:-unread}'"
+  [ -d "$tree/node_modules" ] || gh_refuse "no node_modules in $tree: the install comes first"
+  [ "$level" != node ] || return 0
+  pw="$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' "$tree/walk/node_modules/@playwright/test/package.json" 2>/dev/null | head -1)"
+  case "$pw" in
+    "$want_playwright".*) ;;
+    *) gh_refuse "Playwright is '${pw:-unread}', expected $want_playwright.x" ;;
+  esac
+  [ "$level" = browser ] || return 0
+  local cpath crev sdir
+  cpath="$(cd "$tree/walk" && node --input-type=module -e "import { chromium } from '@playwright/test'; console.log(chromium.executablePath())" 2>/dev/null | tail -1)"
+  [ -n "$cpath" ] && [ -e "$cpath" ] || gh_refuse "Playwright's Chromium is not installed (${cpath:-no path read})"
+  crev="$(printf '%s' "$cpath" | sed -n 's#.*/chromium-\([0-9][0-9]*\)/.*#\1#p')"
+  sdir="$(dirname "$(printf '%s' "$cpath" | sed 's#/chromium-[0-9][0-9]*/.*#/x#')")/chromium_headless_shell-$crev"
+  [ -n "$crev" ] && [ -d "$sdir" ] || gh_refuse "Playwright's headless shell is not installed (looked for ${sdir:-none})"
+  echo "  node $node_now, pnpm $pnpm_now, Playwright $pw, Chromium r$crev"
+}
+gh_services_stamp() { sed -n "/^export const DEMO_SERVICES/,/^};/s/^  build: '\([0-9a-f]*\)',\$/\1/p" "$tree/shared/src/demo.ts"; }
+gh_walk_args() { # sets gh_walks to the walks named, or all of them
+  local a
+  gh_walks=()
+  for a in "$@"; do
+    walk_names | grep -qx "$a" || gh_refuse "unknown walk '$a' (walks: $(walk_names | tr '\n' ' '))"
+    gh_walks+=("$a")
+  done
+  [ ${#gh_walks[@]} -gt 0 ] || while IFS= read -r a; do gh_walks+=("$a"); done <<<"$(walk_names)"
+}
+
+# --gh-build <folder> [<walk>…]: the stack, the services walk's stack and the fake built once into <folder>/build; the jobs of every
+# pass (every walk's fake, full-1 and full-2; a walk with a stack a test, one job a test) packed into at most 12 shards, longest
+# first, each into the least-loaded shard, so equal jobs (a test's two stack passes) fall into different shards.
+gh_build() {
+  gh_on_runner --gh-build
+  local folder="${1:-}"
+  [ -n "$folder" ] || gh_refuse "--gh-build needs a folder"
+  mkdir -p "$folder" || gh_refuse "cannot make $folder"
+  folder="$(cd "$folder" && pwd)"
+  shift
+  gh_walk_args "$@"
+  gh_toolchain pw
+  local walk project titles n pattern title test_patterns="" need_stack="" need_fake="" demo_build="" built_what=""
+  for walk in "${gh_walks[@]}"; do
+    for project in "$(walk_field "$walk" 3)" "$(walk_field "$walk" 4)"; do
+      [ "$project" != - ] || continue
+      titles="$(list_titles "$project")"
+      n="$(printf '%s\n' "$titles" | sed '/^$/d' | wc -l | tr -d ' ')"
+      [ "$n" -gt 0 ] || gh_refuse "Playwright lists no test for project $project ($walk)"
+      echo "  $walk: $project lists $n tests"
+      if [ "$project" = "$(walk_field "$walk" 4)" ] && [ "$(walk_field "$walk" 5)" = test ]; then
+        while IFS= read -r title; do
+          pattern="$(printf '%s' "$title" | regex_escape)"
+          [ "$(gh_titles_n_pattern "$project" "$pattern")" = 1 ] || gh_refuse "the pattern for '$title' does not match exactly 1 test"
+          test_patterns="$test_patterns$walk"$'\t'"$pattern"$'\n'
+        done <<<"$titles"
+      fi
+    done
+    [ "$walk" = services ] || need_stack=yes
+    [ "$(walk_field "$walk" 3)" = - ] || need_fake=yes
+  done
+  case " ${gh_walks[*]} " in
+    *" services "*)
+      demo_build="$(gh_services_stamp)"
+      [ -n "$demo_build" ] || gh_refuse "the fake's build could not be read from shared/src/demo.ts"
+      ;;
+  esac
+  mkdir -p "$folder/build" "$folder/shards" "$folder/out" || gh_refuse "cannot make $folder"
+  printf '%s\n' "${gh_walks[@]}" >"$folder/walks.txt"
+  gh_build_one() { # <kind> <name> [the build stamp]
+    local kind="$1" name="$2" benv=() brc
+    [ -z "${3:-}" ] || benv=(CREDO_BUILD="$3")
+    (cd "$tree" && env ${benv[@]+"${benv[@]}"} pnpm walk-build -- "$kind" "$folder/build/$name" >"$folder/out/build-$name.out" 2>&1 </dev/null)
+    brc=$?
+    echo "  built $name: exit $brc (elapsed $(elapsed))"
+    [ "$brc" -eq 0 ] || {
+      tail -20 "$folder/out/build-$name.out" | sed 's/^/    /'
+      echo "== build red: the $name build exited $brc, so no pass runs; its text: $folder/out/build-$name.out"
+      exit 1
+    }
+  }
+  echo "  building once into $folder/build (elapsed $(elapsed))"
+  if [ -n "$need_stack" ]; then gh_build_one stack stack && built_what="stack"; fi
+  if [ -n "$demo_build" ]; then gh_build_one stack services "$demo_build" && built_what="${built_what:+$built_what, }services"; fi
+  if [ -n "$need_fake" ]; then gh_build_one fake fake && built_what="${built_what:+$built_what, }fake"; fi
+  echo "  built once: ${built_what:-nothing} in $folder/build (elapsed $(elapsed))"
+
+  # The jobs: weight (tenths of a second, at least 1), phase, order, walk, which of how many, the test's pattern or nothing.
+  local order=0 w phase weight ntests idx pat
+  : >"$folder/jobs.raw"
+  for w in "${gh_walks[@]}"; do
+    [ "$(walk_field "$w" 3)" != - ] || continue
+    order=$((order + 1))
+    weight=$(($(walk_field "$w" 9) * 10))
+    printf '%s\tfake\t%s\t%s\t1\t1\t\n' "$((weight > 0 ? weight : 1))" "$order" "$w" >>"$folder/jobs.raw"
+  done
+  for w in "${gh_walks[@]}"; do
+    for phase in full-1 full-2; do
+      if [ "$(walk_field "$w" 5)" = pass ]; then
+        order=$((order + 1))
+        weight=$(($(walk_field "$w" 8) * 10))
+        printf '%s\t%s\t%s\t%s\t1\t1\t\n' "$((weight > 0 ? weight : 1))" "$phase" "$order" "$w" >>"$folder/jobs.raw"
+      else
+        ntests="$(printf '%s' "$test_patterns" | awk -F'\t' -v w="$w" '$1 == w' | wc -l | tr -d ' ')"
+        weight=$(($(walk_field "$w" 8) * 10 / ntests))
+        idx=0
+        while IFS= read -r pat; do
+          idx=$((idx + 1))
+          order=$((order + 1))
+          printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$((weight > 0 ? weight : 1))" "$phase" "$order" "$w" "$idx" "$ntests" "$pat" >>"$folder/jobs.raw"
+        done <<<"$(printf '%s' "$test_patterns" | awk -F'\t' -v w="$w" '$1 == w { print $2 }')"
+      fi
+    done
+  done
+  local job_total
+  job_total="$(wc -l <"$folder/jobs.raw" | tr -d ' ')"
+  sort -t $'\t' -k1,1nr -k2,2 -k3,3n "$folder/jobs.raw" | awk -F'\t' -v OFS='\t' -v max=12 -v n="$job_total" -v dir="$folder/shards" '
+    BEGIN { s = (n < max) ? n : max; for (i = 1; i <= s; i++) load[i] = 0 }
+    { best = 1; for (i = 2; i <= s; i++) if (load[i] < load[best]) best = i
+      load[best] += $1; print $2, $4, $5, $6, $7 > (dir "/" best ".txt") }'
+  rm -f "$folder/jobs.raw"
+  local shard_total=$((job_total < 12 ? job_total : 12)) k list=""
+  for ((k = 1; k <= shard_total; k++)); do
+    echo "  shard $k: $(wc -l <"$folder/shards/$k.txt" | tr -d ' ') jobs"
+    list="${list:+$list,}$k"
+  done
+  echo "  $job_total jobs in $shard_total shards (every walk's second pass included)"
+  echo "[$list]" >"$folder/shards.json"
+  echo "[$list]"
+}
+gh_titles_n_pattern() { list_titles "$1" -g "$2" | sed '/^$/d' | wc -l | tr -d ' '; } # <project> <pattern>
+
+# --gh-shard <folder> <k>: shard k's jobs in order, one at a time, each started from <folder>/build as the Mac's pass_of starts one.
+gh_shard() {
+  gh_on_runner --gh-shard
+  local folder="${1:-}" k="${2:-}"
+  [ -d "$folder" ] && [ -n "$k" ] || gh_refuse "--gh-shard needs a folder and a shard number"
+  folder="$(cd "$folder" && pwd)"
+  case "$k" in *[!0-9]* | "") gh_refuse "the shard number is '$k'" ;; esac
+  [ -f "$folder/shards/$k.txt" ] || gh_refuse "no shard $k in $folder/shards"
+  gh_toolchain browser
+  local rd="$folder/shard-$k" jobs_n n=0 phase walk pat built stamp red="" demo_build
+  mkdir -p "$rd/out" "$rd/pw" || gh_refuse "cannot make $rd"
+  : >"$rd/results.txt"
+  export RUN_DIR="$rd"
+  jobs_n="$(wc -l <"$folder/shards/$k.txt" | tr -d ' ')"
+  demo_build=""
+  grep -q "$(printf '\tservices\t')" "$folder/shards/$k.txt" && {
+    demo_build="$(gh_services_stamp)"
+    [ -n "$demo_build" ] || gh_refuse "the fake's build could not be read from shared/src/demo.ts"
+  }
+  echo "== shard $k: $jobs_n jobs (elapsed $(elapsed))"
+  while IFS=$'\t' read -r phase walk _ _ pat; do
+    n=$((n + 1))
+    echo "-- shard $k job $n/$jobs_n: $phase, $walk${pat:+, $pat} (elapsed $(elapsed))"
+    mkdir -p "$folder/$phase/$walk"
+    if [ "$phase" = fake ]; then
+      (cd "$tree" && CREDO_BUILT="$folder/build/fake" CREDO_SHOTS_DIR="$folder/$phase/$walk" pnpm fake -- bash "$self" --inside "$phase" "$walk" "$pat" "$n" 2>&1 </dev/null)
+    else
+      built="$folder/build/stack"
+      stamp=()
+      if [ "$walk" = services ]; then
+        built="$folder/build/services"
+        stamp=(CREDO_BUILD="$demo_build")
+      fi
+      (cd "$tree" && env BODY_ENCODING=off ${stamp[@]+"${stamp[@]}"} CREDO_BUILT="$built" CREDO_SHOTS_DIR="$folder/$phase/$walk" pnpm stack -- bash "$self" --inside "$phase" "$walk" "$pat" "$n" 2>&1 </dev/null)
+    fi
+    echo "  exited $? after $(elapsed)"
+  done <"$folder/shards/$k.txt"
+  cp "$rd/results.txt" "$folder/results-$k.txt"
+  # every picture with its SHA-256; the pictures equal to their bases leave the folder, the moved and new ones stay
+  local tsv="$folder/pictures-$k.tsv" picture name base state kept=0 gone=0
+  : >"$tsv"
+  while IFS=$'\t' read -r phase walk; do
+    for picture in "$folder/$phase/$walk"/*.png; do
+      [ -e "$picture" ] || continue
+      name="$(basename "$picture")"
+      base="$tree/$(walk_field "$walk" 6)/${name%.png}$(walk_suffix "$walk").png"
+      state=kept
+      if [ -f "$base" ] && [ "$(sha256_of "$base")" = "$(sha256_of "$picture")" ]; then state=removed; fi
+      printf '%s\t%s\t%s\t%s\t%s\n' "$phase" "$walk" "$name" "$(sha256_of "$picture")" "$state" >>"$tsv"
+      if [ "$state" = removed ]; then
+        rm -f "$picture"
+        gone=$((gone + 1))
+      else
+        kept=$((kept + 1))
+      fi
+    done
+  done < <(awk -F'\t' '!seen[$1 FS $2]++ { print $1 "\t" $2 }' "$folder/shards/$k.txt")
+  echo "  pictures: $kept moved or new (kept), $gone equal to their bases (not sent)"
+  local cpu cores
+  cpu="$(lscpu 2>/dev/null | sed -n 's/^Model name: *//p' | head -n 1 | tr '|=' '//')"
+  cores="$(lscpu 2>/dev/null | sed -n 's/^CPU(s): *//p' | head -n 1)"
+  echo "shard $k runner: processor ${cpu:-unread}, ${cores:-unread} processors, image ${ImageOS:-unread} ${ImageVersion:-unread}" | tee "$folder/runner-$k.txt"
+  # red: a job with no line, a pass that did not exit 0
+  [ "$(wc -l <"$folder/results-$k.txt" | tr -d ' ')" = "$jobs_n" ] || red="$(wc -l <"$folder/results-$k.txt" | tr -d ' ') of $jobs_n passes left a result"
+  awk '$4 != 0 { bad = 1 } END { exit !bad }' "$folder/results-$k.txt" && red="${red:+$red; }a pass exited red"
+  if [ -n "$red" ]; then
+    echo "== shard $k: red: $red"
+    exit 1
+  fi
+  echo "== shard $k: green: $jobs_n passes"
+  exit 0
+}
+
+# --gh-join <folder> [--write]: every shard's results and pictures joined, the removed pictures put back from the checkout's bases, and
+# the Mac's steps 4 to 6 for every walk (each pass's tests; fake to full-1; full-1 to full-2; full-1 to the bases with --moved all;
+# the raw count; the verdict as the Mac prints it). With --write, each green walk's bases are written under the bases' platform
+# name into the checkout, and <folder>/bases holds what a commit needs: the changed and new bases, removed.txt, bases.sha256, run.txt.
+gh_join() {
+  gh_on_runner --gh-join
+  local folder="${1:-}" write="" a
+  [ -n "$folder" ] && [ -d "$folder" ] || gh_refuse "--gh-join needs the folder the shards were saved into"
+  folder="$(cd "$folder" && pwd)"
+  shift
+  for a in "$@"; do
+    case "$a" in
+      --write) write=yes ;;
+      *) gh_refuse "--gh-join takes only --write, not '$a'" ;;
+    esac
+  done
+  gh_toolchain node
+  [ -s "$folder/walks.txt" ] || gh_refuse "no walks.txt in $folder: the build's plan is missing"
+  local walks=() w verdicts=() reds=() red_walks=" " results="$folder/results.txt" f
+  while IFS= read -r w; do
+    walk_names | grep -qx "$w" || gh_refuse "walks.txt names an unknown walk '$w'"
+    walks+=("$w")
+  done <"$folder/walks.txt"
+  echo "== 3/6 the passes joined (elapsed $(elapsed))"
+  : >"$results"
+  : >"$folder/raw.txt"
+  : >"$folder/runners.txt"
+  for f in "$folder"/results-*.txt; do [ -e "$f" ] && cat "$f" >>"$results"; done
+  for f in "$folder"/runner-*.txt; do [ -e "$f" ] && cat "$f" >>"$folder/runners.txt"; done
+  echo "  $(wc -l <"$results" | tr -d ' ') pass results from $(find "$folder" -maxdepth 1 -name 'results-*.txt' | wc -l | tr -d ' ') shards; $(wc -l <"$folder/runners.txt" | tr -d ' ') runners:"
+  sed 's/^/    /' "$folder/runners.txt"
+  # the pictures a shard did not send, put back from the checkout's base of the same name when its bytes are the recorded ones
+  local phase name sha state base put=0
+  for f in "$folder"/pictures-*.tsv; do
+    [ -e "$f" ] || continue
+    while IFS=$'\t' read -r phase w name sha state; do
+      [ "$state" = removed ] || continue
+      base="$tree/$(walk_field "$w" 6)/${name%.png}$(walk_suffix "$w").png"
+      if [ -f "$base" ] && [ "$(sha256_of "$base")" = "$sha" ]; then
+        mkdir -p "$folder/$phase/$w"
+        cp "$base" "$folder/$phase/$w/$name"
+        put=$((put + 1))
+      else
+        reds+=("a picture not sent could not be put back from its base: $phase $w $name")
+        red_walks+="$w "
+      fi
+    done <"$f"
+  done
+  echo "  $put pictures put back from their bases"
+  read_passes() { # <phase> <walk> <expected tests>
+    local phase="$1" pw="$2" want="$3" got bad
+    got="$(awk -v p="$phase" -v w="$pw" '$1 == p && $2 == w { n += $5 } END { print n + 0 }' "$results")"
+    bad="$(awk -v p="$phase" -v w="$pw" '$1 == p && $2 == w && $4 != 0 { print "pass " $3 " exit " $4 }' "$results" | tr '\n' ';')"
+    echo "  $phase $pw: $got of $want tests passed${bad:+; $bad}"
+    if [ "$got" != "$want" ] || [ -n "$bad" ]; then
+      reds+=("$phase $pw took $got of $want tests${bad:+ ($bad)}")
+      red_walks+="$pw "
+    fi
+  }
+  for w in "${walks[@]}"; do
+    [ "$(walk_field "$w" 3)" = - ] || read_passes fake "$w" "$(gh_titles_n "$(walk_field "$w" 3)")"
+    read_passes full-1 "$w" "$(gh_titles_n "$(walk_field "$w" 4)")"
+    read_passes full-2 "$w" "$(gh_titles_n "$(walk_field "$w" 4)")"
+  done
+
+  # the bases under the pictures' names, as the Mac's run makes them
+  local bw_base
+  for w in "${walks[@]}"; do
+    mkdir -p "$folder/bases-view/$w"
+    for bw_base in "$tree/$(walk_field "$w" 6)"/*.png; do
+      [ -e "$bw_base" ] || continue
+      cp "$bw_base" "$folder/bases-view/$w/$(basename "$bw_base" "$(walk_suffix "$w").png").png"
+    done
+  done
+  # keep_moved <id> <output of a comparison> <dir a> <dir b>: both sides of its moved pictures, at most 12
+  keep_moved() {
+    local id="$1" out="$2" da="$3" db="$4" kept=0 n
+    while IFS= read -r n; do
+      [ -n "$n" ] || continue
+      [ "$kept" -lt 12 ] || break
+      [ -f "$da/$n" ] && [ -f "$db/$n" ] || continue
+      mkdir -p "$folder/moved/$id/a" "$folder/moved/$id/b"
+      cp "$da/$n" "$folder/moved/$id/a/$n"
+      cp "$db/$n" "$folder/moved/$id/b/$n"
+      kept=$((kept + 1))
+    done <<<"$(printf '%s\n' "$out" | sed -n 's/^  moved \([^ :]*\.png\):.*/\1/p')"
+  }
+  echo "== 4/6 the raw count: every pixel that moved (elapsed $(elapsed))"
+  local out rc label opts
+  gh_compare() { # <id> <label> <dir a> <dir b> [options…]
+    local id="$1" label="$2" da="$3" db="$4"
+    shift 4
+    echo "-- compare $label (elapsed $(elapsed))"
+    bounded "$folder/compare-$id.out" tool compare "$label" "$da" "$db" "$@"
+    rc=$?
+    out="$(cat "$folder/compare-$id.out")"
+    echo "$out"
+    verdicts+=("$(printf '%s\n' "$out" | sed -n 1p | sed 's/^compare //'): $(printf '%s\n' "$out" | tail -1)")
+    [ "$rc" -eq 0 ] || keep_moved "$id" "$out" "$da" "$db"
+  }
+  for w in "${walks[@]}"; do
+    if [ "$(walk_field "$w" 3)" != - ]; then
+      gh_compare "$w-fake-full-1" "fake to full-1: $w" "$folder/fake/$w" "$folder/full-1/$w" --raw "$folder/raw.txt"
+      [ "$rc" -eq 0 ] || {
+        reds+=("fake to full-1: $w")
+        red_walks+="$w "
+      }
+    fi
+    gh_compare "$w-full-1-full-2" "full-1 to full-2: $w" "$folder/full-1/$w" "$folder/full-2/$w" --raw "$folder/raw.txt"
+    [ "$rc" -eq 0 ] || {
+      reds+=("full-1 to full-2: $w")
+      red_walks+="$w "
+    }
+    opts=(--bases --raw "$folder/raw.txt" --moved all)
+    [ -z "$write" ] || opts+=(--allow-retired)
+    gh_compare "$w-full-1-bases" "full-1 to the bases: $w" "$folder/full-1/$w" "$folder/bases-view/$w" "${opts[@]}"
+    [ "$rc" -eq 0 ] || {
+      reds+=("full-1 to the bases: $w")
+      red_walks+="$w "
+    }
+  done
+
+  echo "== 5/6 the bases (elapsed $(elapsed))"
+  if [ -z "$write" ]; then
+    echo "  not asked (--write)"
+  else
+    local dir suffix picture written pre changed=0
+    mkdir -p "$folder/bases"
+    : >"$folder/bases/removed.txt"
+    for w in "${walks[@]}"; do
+      case "$red_walks" in
+        *" $w "*)
+          echo "  $w: not written: the read is red"
+          continue
+          ;;
+      esac
+      dir="$(walk_field "$w" 6)"
+      suffix="$(walk_suffix "$w")"
+      pre="$folder/bases-before/$w"
+      mkdir -p "$pre"
+      for picture in "$tree/$dir"/*.png; do [ -e "$picture" ] && cp "$picture" "$pre/"; done
+      rm -f "$tree/$dir"/*.png
+      mkdir -p "$tree/$dir"
+      written=0
+      for picture in "$folder/full-1/$w"/*.png; do
+        [ -e "$picture" ] || continue
+        name="$(basename "$picture" .png)$suffix.png"
+        cp "$picture" "$tree/$dir/$name"
+        written=$((written + 1))
+        if [ ! -f "$pre/$name" ] || [ "$(sha256_of "$pre/$name")" != "$(sha256_of "$picture")" ]; then
+          mkdir -p "$folder/bases/$dir"
+          cp "$picture" "$folder/bases/$dir/$name"
+          changed=$((changed + 1))
+        fi
+      done
+      for picture in "$pre"/*.png; do
+        [ -e "$picture" ] || continue
+        [ -f "$tree/$dir/$(basename "$picture")" ] || echo "$dir/$(basename "$picture")" >>"$folder/bases/removed.txt"
+      done
+      echo "  $w: $written bases written"
+    done
+    (cd "$tree" && find walk/specs -type f -name '*.png' -path '*-snapshots/*' | LC_ALL=C sort | while IFS= read -r picture; do
+      printf '%s  %s\n' "$(sha256_of "$picture")" "$picture"
+    done) >"$folder/bases/bases.sha256"
+    printf '%s\n' "${GITHUB_SHA:-unread}" >"$folder/bases/run.txt"
+    echo "  $changed bases changed or new, $(wc -l <"$folder/bases/removed.txt" | tr -d ' ') removed, $(wc -l <"$folder/bases/bases.sha256" | tr -d ' ') bases in the tree; in $folder/bases"
+  fi
+
+  echo "== 6/6 the verdict (elapsed $(elapsed))"
+  printf '  %s\n' ${verdicts[@]+"${verdicts[@]}"}
+  if [ ${#reds[@]} -eq 0 ]; then
+    echo "== verdict: green: ${#verdicts[@]} comparisons, every raw count as asked; results in $folder"
+    echo "== done at $(date '+%H:%M:%S') (elapsed $(elapsed))"
+    exit 0
+  fi
+  echo "== verdict: red: $(printf '%s; ' "${reds[@]}")with the raw counts above; the moved pictures are in $folder/moved"
+  echo "== done at $(date '+%H:%M:%S') (elapsed $(elapsed))"
+  exit 1
+}
+gh_titles_n() { list_titles "$1" | sed '/^$/d' | wc -l | tr -d ' '; } # <project>: how many tests Playwright lists
+
+gh_main() {
+  local mode="$1"
+  shift
+  case "$mode" in
+    --gh-build) gh_build "$@" ;;
+    --gh-shard) gh_shard "$@" ;;
+    --gh-join) gh_join "$@" ;;
+  esac
+}
+case "${1:-}" in
+  --gh-build | --gh-shard | --gh-join)
+    gh_main "$@"
+    exit $?
+    ;;
+esac
 
 # The log's name from the walks named; the log is appended to, every line `tee -ai`'d (-i: a Ctrl-C
 # reaches the script and its children but not the tee, so the verdict lands).
@@ -297,6 +739,10 @@ main() {
     esac
     shift
   done
+  # a row of the table that still names a platform would put it twice in a base's name
+  local tb_rows
+  tb_rows="$(printf '%s\n' "$WALKS" | awk -F'|' 'NF > 1 && $7 ~ /-(darwin|linux|win32)$/ { print $1 }' | tr '\n' ' ')"
+  [ -z "$tb_rows" ] || refuse "the table's seventh column still names a platform for: $tb_rows; the run appends -$BASES_OS itself"
   [ ${#walks[@]} -gt 0 ] || refuse "no walk named (walks: $(walk_names | tr '\n' ' '))"
   if [ -n "$only" ]; then
     [ ${#walks[@]} -eq 1 ] || refuse "--only is a part of one walk: name exactly one walk, not ${#walks[@]}"
@@ -307,6 +753,12 @@ main() {
     local lk_has="" lk_w
     for lk_w in "${walks[@]}"; do [ "$(walk_field "$lk_w" 3)" = - ] || lk_has=yes; done
     [ -n "$lk_has" ] || refuse "--fake-look needs a walk that has a fake (piece-1 has none)"
+  fi
+
+  # The bases are another platform's: a verdict, --steady or --write here would count every pixel of text. The small loops (--fake-look,
+  # --only), --checks and --bytes stay.
+  if ! bases_here && [ -z "$look$only$checks_only$bytes_from" ]; then
+    refuse "the bases are $BASES_OS's (GitHub's runners) and this machine is $this_os: the walk's verdict runs on GitHub, a push of exp-walk"
   fi
 
   local sha
@@ -350,7 +802,7 @@ main() {
     echo "== 2/2 the bytes of run 1's pictures against the bases (elapsed $(elapsed))"
     local bw bsuffix bview bbase bout brc
     for bw in "${walks[@]}"; do
-      bsuffix="$(walk_field "$bw" 7)"
+      bsuffix="$(walk_suffix "$bw")"
       bview="$run/bytes/$bw"
       mkdir -p "$bview"
       for bbase in "$tree/$(walk_field "$bw" 6)"/*.png; do
@@ -428,13 +880,6 @@ main() {
 
   # Playwright's own listing of each walk's projects (placeholders for what the specs read when they
   # load; no browser needed). A stack a test: each test's title is a pattern that must match 1.
-  local listing_env=(CREDO_URL=http://127.0.0.1:1 CREDO_SEED_URL=http://127.0.0.1:1 CREDO_CLIENT_CODE=x CREDO_ROOT_NAME=x CREDO_ROOT_PASSWORD=x CREDO_OPERATOR_NAME=x CREDO_OPERATOR_PASSWORD=x CREDO_SHOTS_DIR=/nonexistent)
-  list_titles() { # <project> [-g pattern]: one line a test, "describe test"
-    local project="$1"
-    shift
-    (cd "$tree/walk" && env "${listing_env[@]}" pnpm exec playwright test --list --project "$project" "$@" 2>&1 </dev/null | plain |
-      awk -F' › ' '/^[[:space:]]*\[/ { print $(NF - 1) " " $NF }')
-  }
   local walk project titles n pattern test_patterns=""
   for walk in "${walks[@]}"; do
     for project in "$(walk_field "$walk" 3)" "$(walk_field "$walk" 4)"; do
@@ -564,7 +1009,7 @@ main() {
   local bw_name bw_base
   for walk in "${walks[@]}"; do
     mkdir -p "$run/bases/$walk"
-    bw_name="$(walk_field "$walk" 7)"
+    bw_name="$(walk_suffix "$walk")"
     for bw_base in "$tree/$(walk_field "$walk" 6)"/*.png; do
       [ -e "$bw_base" ] || continue
       cp "$bw_base" "$run/bases/$walk/$(basename "$bw_base" "$bw_name.png").png"
@@ -894,6 +1339,7 @@ main() {
     local lw lname lstem ltarget lcounts lout lrc2 lleft="" lmoved="" lnew="" lnamed="" lwalks=0 lwalk_hit lscreen
     local lmoved_names lnew_names lmoved_n lnew_n lnamed_n llist lcap=12
     mkdir -p "$run/look"
+    bases_here || echo "  the bases are $BASES_OS's and this machine is $this_os: not compared here, the look is its tests alone"
     look_join() { awk -v max="$lcap" 'NF { n++; if (n <= max) printf "%s%s", (n > 1 ? ", " : ""), $0 } END { if (n > max) printf ", …"; print "" }'; }
     for lw in "${walks[@]}"; do
       if [ "$(walk_field "$lw" 3)" = - ]; then
@@ -901,6 +1347,7 @@ main() {
         continue
       fi
       read_passes fake "$lw" "$(want_tests "$lw" 3)"
+      bases_here || continue
       compare_stamp "fake to the bases: $lw"
       bounded "$run/decide/$lw.look" tool compare "fake to the bases: $lw" "$run/fake/$lw" "$run/bases/$lw" --bases --moved all --allow-retired
       lrc2=$?
@@ -1004,6 +1451,11 @@ main() {
       }
     done
     cat "$cdir/$w.raw" >>"$run/raw.txt"
+    if ! bases_here; then
+      echo "  full-1 to the bases: $w: not compared on this machine (the bases are $BASES_OS's, this is $this_os)"
+      only_moved="" only_new=""
+      continue
+    fi
     view="$run/bases/$w"
     opts=(--bases --raw "$run/raw.txt")
     [ -z "$moved" ] || opts+=(--moved "$moved")
@@ -1067,7 +1519,7 @@ main() {
           continue
           ;;
       esac
-      suffix="$(walk_field "$w" 7)"
+      suffix="$(walk_suffix "$w")"
       rm -f "$tree/$(walk_field "$w" 6)"/*.png
       mkdir -p "$tree/$(walk_field "$w" 6)"
       written=0
