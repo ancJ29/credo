@@ -953,11 +953,11 @@ export function createFakeApi({
         if (waiting && waiting.until > Date.now()) {
           throw new ApiError(429, true, Math.ceil((waiting.until - Date.now()) / 1000));
         }
-        if (entered === DEMO_ROOT_NAME) {
+        const codeOn = methodsOf(DEMO_CODE).methods.code;
+        if (codeOn && entered === DEMO_ROOT_NAME) {
           waits.delete(entered);
           return { authId: 'fake.session', expiresAt: Date.now() + WEEK, user: ROOT };
         }
-        const codeOn = methodsOf(DEMO_CODE).methods.code;
         const staff = [...people.values()].find(
           (candidate) =>
             ((codeOn && normaliseSignInName(candidate.code) === entered) ||

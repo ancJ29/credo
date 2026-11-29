@@ -2334,7 +2334,7 @@ describe('the fake’s short name and personal information', () => {
 });
 
 describe('the sign-ins follow the operator’s methods in the fake', () => {
-  it('7: a code name is refused as an unknown name while code + password is off, the root’s own name and an email still sign in', async () => {
+  it('7: a code name, the root’s too, is refused as an unknown name while code + password is off, an email still signs in, and the code name signs in again once it is on', async () => {
     const api = fake('', BOTH, true);
     const hung = DEMO_EMPLOYEES[1];
     const read = await api.getEmployee(hung.id);
@@ -2343,8 +2343,10 @@ describe('the sign-ins follow the operator’s methods in the fake', () => {
 
     expect(await status(api.signIn(hung.code, 'pw'))).toBe(401);
     expect((await api.signIn('hung@minh-phat.example', 'pw')).user.name).toBe(hung.name);
-    expect((await api.signIn(DEMO_ROOT_NAME, 'pw')).user.root).toBe(true);
+    // the root's code name is refused as an unknown name too: the way back is the operator
+    expect(await status(api.signIn(DEMO_ROOT_NAME, 'pw'))).toBe(401);
     await operatorSets(api, { code: true });
+    expect((await api.signIn(DEMO_ROOT_NAME, 'pw')).user.root).toBe(true);
     expect((await api.signIn(hung.code, 'pw')).user.name).toBe(hung.name);
   });
 
