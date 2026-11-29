@@ -9,6 +9,7 @@ import {
   changeSetup,
   editing,
   openApp,
+  openFromList,
   person,
   startEditing,
 } from '../../../tests/open';
@@ -79,10 +80,10 @@ describe('the company’s optional fields', () => {
       const lanRow = (await screen.findAllByText('Nguyễn Thị Lan'))
         .at(-1)
         ?.closest('tr') as HTMLElement;
-      expect(lanRow.querySelector('[aria-hidden="true"]')).toBeNull();
+      expect(lanRow.querySelector('.mantine-Avatar-root')).toBeNull();
 
       // and what was stored stays: a save of the name keeps the second phone
-      await user.click(screen.getAllByRole('link', { name: 'Phạm Quốc Bảo' })[0]);
+      await openFromList('Phạm Quốc Bảo');
       await startEditing();
       await user.clear(await screen.findByLabelText(starting(words.person.name)));
       await enter(screen.getByLabelText(starting(words.person.name)), 'Bảo');
@@ -261,18 +262,17 @@ describe('the company’s own fields', () => {
       const row = (await screen.findAllByText('Mai Linh')).at(-1)?.closest('tr') as HTMLElement;
       const headers = screen.getAllByRole('columnheader').map((cell) => cell.textContent);
       expect(headers).toEqual([
-        words.staff.colName,
-        words.staff.colCode,
-        words.staff.colDepartment,
-        words.staff.colPosition,
+        words.staff.colPerson,
+        words.staff.colDepartmentPosition,
         words.staff.colPhone,
         'Contract type',
         'Contract date',
         'Shoe size',
         words.staff.colStatus,
+        words.staff.colActs,
       ]);
-      expect(within(row).getAllByRole('cell').at(-4)?.textContent).toBe('Permanent');
-      expect(within(row).getAllByRole('cell').at(-2)?.textContent).toBe('41.5');
+      expect(within(row).getAllByRole('cell').at(-5)?.textContent).toBe('Permanent');
+      expect(within(row).getAllByRole('cell').at(-3)?.textContent).toBe('41.5');
     },
   );
 
@@ -718,7 +718,7 @@ describe('search and filters', () => {
     screen
       .getAllByRole('row')
       .slice(1)
-      .map((row) => within(row).getAllByRole('link')[0]?.textContent);
+      .map((row) => within(row).getAllByRole('button')[0]?.textContent);
 
   it('Search finds a person by any word the list shows, the company’s own fields included, with or without accents and in any case', async () => {
     openApp('/staff');
@@ -1145,7 +1145,7 @@ describe('the list and its address', () => {
 
   it('The page’s own Back returns to the list as it was narrowed, and to the bare list when the person was opened by address', async () => {
     appAt('/staff?q=lan');
-    await user.click((await screen.findAllByRole('link', { name: 'Nguyễn Thị Lan' }))[0]);
+    await openFromList('Nguyễn Thị Lan');
     await screen.findByRole('heading', { level: 2, name: 'Nguyễn Thị Lan' });
 
     await user.click(screen.getByRole('link', { name: words.staff.back }));
@@ -1154,13 +1154,10 @@ describe('the list and its address', () => {
     expect(address()).toBe('/staff?q=lan');
   });
 
-  it('The table’s link leads Back to the list as it was narrowed, as the card’s does', async () => {
+  it('The row menu’s “Open profile” leads Back to the list as it was narrowed, as the quick view’s foot does', async () => {
     appAt('/staff?q=lan');
-    await screen.findAllByRole('link', { name: 'Nguyễn Thị Lan' });
-    const tableLink = within(screen.getByRole('table')).getByRole('link', {
-      name: 'Nguyễn Thị Lan',
-    });
-    await user.click(tableLink);
+    await user.click((await screen.findAllByRole('button', { name: words.person.moreActs }))[0]);
+    await user.click(screen.getByRole('menuitem', { name: words.staff.openProfile }));
     await screen.findByRole('heading', { level: 2, name: 'Nguyễn Thị Lan' });
 
     await user.click(screen.getByRole('link', { name: words.staff.back }));
