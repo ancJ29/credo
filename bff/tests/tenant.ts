@@ -3,6 +3,7 @@ import type { InjectOptions } from 'fastify';
 import {
   CLIENT_HEADER,
   type ActivityClient,
+  type BodyEncoding,
   type CStorageClient,
   type Employee,
   normaliseSignInName,
@@ -141,6 +142,8 @@ export async function bffOn(
     build?: string;
     /** The operator's address (`APP_ORIGIN`); a test of ridge's names passes `operator.<domain>`. */
     origin?: string;
+    /** `on` makes the BFF refuse a plain call (a 406); `off` is the default. */
+    bodyEncoding?: BodyEncoding;
   } = {},
 ) {
   const service = await freshTenant(cs);
@@ -156,6 +159,7 @@ export async function bffOn(
     serviceKey: service.accessKey,
     logger: options.logger ?? forgottenEntryFails,
     ...(options.build === undefined ? {} : { build: options.build }),
+    ...(options.bodyEncoding === undefined ? {} : { bodyEncoding: options.bodyEncoding }),
   });
   return { ...service, app, time };
 }

@@ -2291,19 +2291,25 @@ describe('Gallery', () => {
     ]);
   });
 
-  it('213 case 17: every part’s entry draws its contract, and each duplicate’s winner is named on the other’s entry', () => {
-    const parts = ENTRIES.filter(
-      (entry) =>
-        ['Atoms', 'Molecules', 'Organisms', 'Pages'].includes(entry.group) &&
-        entry.name !== 'The page base' &&
-        entry.kind !== KIND_OF_PAGE,
-    );
-    // A set that found nothing would quiet the loop.
-    expect(parts.length).toBe(49);
+  /** The entries that are parts: each draws its contract on its own page. */
+  const contractParts = ENTRIES.filter(
+    (entry) =>
+      ['Atoms', 'Molecules', 'Organisms', 'Pages'].includes(entry.group) &&
+      entry.name !== 'The page base' &&
+      entry.kind !== KIND_OF_PAGE,
+  );
+
+  it('213 case 17: the parts are the contracts’ parts, none missing and none more', () => {
+    // A set that found nothing would quiet the loop below.
+    expect(contractParts.length).toBe(49);
     expect(GUIDELINE.contracts.map((contract) => contract.part).sort()).toEqual(
-      parts.map((entry) => entry.name).sort(),
+      contractParts.map((entry) => entry.name).sort(),
     );
-    for (const { group, name } of parts) {
+  });
+
+  it.each(contractParts.map((entry) => [entry.name, entry.group] as const))(
+    '213 case 17: the entry of %s draws its contract',
+    (name, group) => {
       open(`${BASE}/${slugOf(group)}/${slugOf(name)}`);
       expect(
         about().getByRole('heading', { level: 3, name: 'Takes from a screen' }),
@@ -2314,7 +2320,10 @@ describe('Gallery', () => {
         name,
       ).toBeDefined();
       cleanup();
-    }
+    },
+  );
+
+  it('213 case 17: each duplicate’s winner is named on the other’s entry', () => {
     const words = (name: string) => {
       const entry = ENTRIES.find((each) => each.name === name)!;
       return [...entry.useWhen, ...entry.dontUseWhen].join(' ');

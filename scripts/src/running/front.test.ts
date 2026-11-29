@@ -5,6 +5,7 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { TUNNEL_ROOM_BYTES } from '@credo/shared';
 import { createFront } from './front';
 
 type Seen = { method: string; url: string; headers: IncomingMessage['headers']; body: string };
@@ -216,10 +217,68 @@ describe('the local front', () => {
     expect((await fetch(`${url}/`)).status).toBe(200);
   });
 
-  it('refuses a body of more than a megabyte', async () => {
-    const body = 'x'.repeat(1024 * 1024 + 1);
+  it('refuses a body of more than a megabyte and the tunnel’s room, and takes one a sealed call may hold', async () => {
+    const room = 1024 * 1024 + TUNNEL_ROOM_BYTES;
 
-    expect((await put(body)).status).toBe(413);
+    expect((await put('x'.repeat(room + 1))).status).toBe(413);
+    expect((await put('x'.repeat(room))).status).toBe(200);
+  });
+});
+
+describe('the local front, as it serves the page for a body encoding', () => {
+  const PAGE = '<!doctype html><html lang="en"><head><title>t</title></head><body></body></html>';
+  const META = '<meta name="credo-body-encoding" content="on">';
+  async function serving(html: string, bodyEncoding?: 'on' | 'off') {
+    const folder = await mkdtemp(join(tmpdir(), 'credo-front-encoding-'));
+    await writeFile(join(folder, 'index.html'), html);
+    const server = createFront({
+      staticDir: folder,
+      bffUrl: null,
+      ...(bodyEncoding ? { bodyEncoding } : {}),
+    });
+    const address = await listen(server);
+    return {
+      address,
+      done: async () => {
+        await close(server);
+        await rm(folder, { recursive: true, force: true });
+      },
+    };
+  }
+
+  it('serves index.html with the meta first in the head when on, at every address that is the page', async () => {
+    const on = await serving(PAGE, 'on');
+    try {
+      for (const path of ['/', '/index.html', '/login', '/no/such/page']) {
+        const answer = await fetch(`${on.address}${path}`);
+        expect(answer.headers.get('content-type'), path).toBe('text/html; charset=utf-8');
+        expect(await answer.text(), path).toBe(PAGE.replace('<head>', `<head>${META}`));
+      }
+    } finally {
+      await on.done();
+    }
+  });
+
+  it('serves index.html byte for byte when off, or when none is named, though it has no head', async () => {
+    for (const named of ['off', undefined] as const) {
+      const off = await serving(named ? PAGE : '<div id="root"></div>', named);
+      try {
+        const answer = await fetch(`${off.address}/`);
+        expect(await answer.text()).toBe(named ? PAGE : '<div id="root"></div>');
+      } finally {
+        await off.done();
+      }
+    }
+  });
+
+  it('answers 500 for a page with no head when on, and goes on serving', async () => {
+    const on = await serving('<div id="root"></div>', 'on');
+    try {
+      expect((await fetch(`${on.address}/`)).status).toBe(500);
+      expect((await fetch(`${on.address}/api/config`)).status).toBe(404);
+    } finally {
+      await on.done();
+    }
   });
 });
 

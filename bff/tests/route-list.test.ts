@@ -51,8 +51,8 @@ describe('The route list: every route that changes data writes an entry or says 
     expect(declared.length + exempt.length).toBe(changing.length);
     expect({ declared: declared.length, exempt: exempt.length, total: changing.length }).toEqual({
       declared: 38,
-      exempt: 20,
-      total: 58,
+      exempt: 21,
+      total: 59,
     });
   });
 
@@ -64,7 +64,7 @@ describe('The route list: every route that changes data writes an entry or says 
     }
   });
 
-  it('exempts only the routes that change no client’s data: sign-in, sign-out and the operator’s own account', () => {
+  it('exempts only the routes that change no client’s data: sign-in, sign-out, the operator’s own account and the tunnel, whose inner call declares its own entry', () => {
     expect(
       changing
         .filter((one) => one.exempt)
@@ -90,6 +90,7 @@ describe('The route list: every route that changes data writes an entry or says 
       'POST /api/operator/passkeys/confirm-options',
       'POST /api/operator/passkeys/options',
       'POST /api/operator/sign-out',
+      'POST /api/request',
       'POST /api/sign-up',
     ]);
   });

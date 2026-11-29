@@ -14,6 +14,7 @@ import {
   type KeyValue,
   persistCopies,
   putDoc,
+  scrambledStore,
   COPIES,
   type CopyData,
   copyPersisters,
@@ -627,5 +628,75 @@ describe('the customers’ and the products’ copies are the staff copy’s own
 
     await waitFor(() => expect(kv.held.size).toBe(1));
     expect(made.client.getQueryData(COPIES.customers.key)).toBeDefined();
+  });
+});
+
+describe('the copy kept sealed, where the page’s body encoding is on', () => {
+  const visit = (kv: KeyValue) => {
+    const made = setup(() => Promise.resolve(whole(VERSION, doc(1))));
+    persistCopies(made.client, copyPersisters(kv, 'acme', 'handle.secret'));
+    return made;
+  };
+
+  it('keeps a value that holds none of the copy’s names, and opens it back on the next visit without a read', async () => {
+    const raw = memory();
+    const kv = scrambledStore(raw);
+    const first = visit(kv);
+    first.open();
+    await waitFor(() => expect(raw.held.size).toBe(1));
+    const [, stored] = [...raw.held.entries()][0];
+    for (const word of ['Person 1', 'EMP-1', 'people', 'version', 'state']) {
+      expect(stored, word).not.toContain(word);
+    }
+    expect(stored).toMatch(/^[A-Za-z0-9+/]+=*$/);
+
+    const again = visit(kv);
+    const restored = again.open();
+    await waitFor(() => expect(restored.result.current.status).toBe('ready'));
+    expect(restored.result.current.data?.people).toHaveLength(1);
+    expect(again.staffCopy).not.toHaveBeenCalled();
+  });
+
+  it('drops a plain copy it meets and reads the copy whole', async () => {
+    const raw = memory();
+    const plain = visit(raw);
+    plain.open();
+    await waitFor(() => expect(raw.held.size).toBe(1));
+    const [key, kept] = [...raw.held.entries()][0];
+    expect(kept).toContain('Person 1');
+
+    const sealed = visit(scrambledStore(raw));
+    const { result } = sealed.open();
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+    expect(sealed.staffCopy).toHaveBeenCalledExactlyOnceWith('');
+    await waitFor(() => expect(raw.held.get(key)).not.toContain('Person 1'));
+  });
+
+  it('drops a sealed copy a plain store meets, which is not JSON, and reads the copy whole', async () => {
+    const raw = memory();
+    const sealed = visit(scrambledStore(raw));
+    sealed.open();
+    await waitFor(() => expect(raw.held.size).toBe(1));
+
+    const plain = visit(raw);
+    const { result } = plain.open();
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+    expect(plain.staffCopy).toHaveBeenCalledExactlyOnceWith('');
+  });
+
+  it('reads as none a value that is base64 of something sealed by no one, and removes it', async () => {
+    const raw = memory();
+    const kv = scrambledStore(raw);
+    raw.held.set('a', btoa('short'));
+    raw.held.set('b', 'not base64 {"json": true}');
+    expect(await kv.get('a')).toBeUndefined();
+    expect(await kv.get('b')).toBeUndefined();
+    expect(await kv.get('c')).toBeUndefined();
+    expect(await kv.keys()).toEqual([]);
+    await kv.set('d', 'Công ty');
+    expect(await kv.get('d')).toBe('Công ty');
+    expect(await kv.keys()).toEqual(['d']);
+    await kv.del('d');
+    expect(await kv.keys()).toEqual([]);
   });
 });

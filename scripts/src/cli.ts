@@ -2,7 +2,7 @@ import { spawn } from 'node:child_process';
 import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { constants, tmpdir } from 'node:os';
 import { isAbsolute, join } from 'node:path';
-import { STACK_ENV } from '@credo/shared';
+import { bodyEncodingSchema, STACK_ENV } from '@credo/shared';
 import { builtFake, type FakeArtifacts, type RunningFake, withFake } from './fake';
 import { startDemo, type DemoCopy } from './demo/apply';
 import { vietnamToday } from './demo/days';
@@ -141,20 +141,31 @@ async function runUp<Built, Running>(
   }
 }
 
-/** `pnpm stack`: c-storage, the BFF and the UI, with the demo client. */
-export const runStack = (
+/**
+ * `pnpm stack`: c-storage, the BFF and the UI, with the demo client. `bodyEncoding` is the
+ * `BODY_ENCODING` of the human's environment: `off` when none is named, and any word but `on` and
+ * `off` is refused by name (2) before anything is built. `on` starts the BFF and the front encoded.
+ */
+export async function runStack(
   argv: string[],
   build: (dir: string) => Promise<Artifacts>,
   out: (line: string) => void,
-) =>
-  runUp<Artifacts, RunningStack>(
+  settings: { bodyEncoding?: string | undefined } = {},
+) {
+  const encoding = bodyEncodingSchema.safeParse(settings.bodyEncoding ?? 'off');
+  if (!encoding.success) {
+    out(`error: BODY_ENCODING must be on or off, not "${settings.bodyEncoding}"`);
+    return 2;
+  }
+  const bodyEncoding = encoding.data;
+  return runUp<Artifacts, RunningStack>(
     argv,
     {
       name: 'the stack',
       building: 'building c-storage and the UI',
       build,
       existing: builtArtifacts,
-      up: withStack,
+      up: (artifacts, use) => withStack(artifacts, use, { bodyEncoding }),
       url: (stack) => stack.url,
       env: (stack) => ({
         [STACK_ENV.CREDO_URL]: stack.url,
@@ -177,6 +188,7 @@ export const runStack = (
     },
     out,
   );
+}
 
 /** `pnpm fake`: the UI alone, over invented data, with no BFF and no c-storage. */
 export const runFake = (

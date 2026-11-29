@@ -9,6 +9,9 @@
 #   (APP_ORIGIN is the app's address: a passkey is bound to it); then sends the bundle and compares the
 #   function's CodeSha256 with the one sent; only then sets the function's description to the commit;
 #   sends the UI's files, index.html last, with the commit in its metadata.
+#   The body encoding is on in production and off on ridge (lib.sh's body_encoding_of, by INVENTED_ENVS), unless BODY_ENCODING=on|off
+#   is named in this run's own environment: the function is given it (bff_settings_set) and the index.html sent carries
+#   the page's meta exactly when it is on (the product's `ridge_cli page`), so the function and the page agree.
 #   In the job: APP_BUNDLE (the bundle's index.js) and APP_UI_DIR (the UI's built folder) name what the
 #   job built from the commit it runs on, before it took the role. By hand: builds <sha> (main's tip
 #   when none) in a throwaway worktree, without the AWS session; a sha main lacks is refused.
@@ -31,6 +34,8 @@ LOCAL_PORT=${APP_LOCAL_PORT:-3193}
 log_start app "$ENVNAME"
 mkwork
 real_ok "$ENVNAME" "it ships main's commits alone, never backwards, and changes nothing else"
+# Read first, so a BODY_ENCODING that is neither on nor off stops the run before anything is read or sent.
+encoding=$(body_encoding_of "$ENVNAME") || exit 1
 
 cleanup_extra() {
   rm -f "$WORK/bff-env.json"
@@ -71,6 +76,10 @@ else
 fi
 [ -f "$bundle" ] || die "no bundle at $bundle"
 [ -f "$ui/index.html" ] || die "the UI's folder holds no index.html"
+# The page that is sent is the built one with the body encoding written in (or as it was, off): the build is one for every
+# environment, and the writer is the product's own, which names the meta in one place.
+ridge_cli page "$encoding" "$(cd "$ui" && pwd)/index.html" "$WORK/index.html" >/dev/null || die "index.html could not be written for body encoding $encoding"
+echo "body encoding: $encoding"
 # The Services status page compares the builds of the app, the BFF and c-storage: a bundle or a UI built
 # without the commit would read "dev" on ridge for good, on either path (the job's or build_app's).
 grep -qF -- "$sha" "$bundle" || die "the bundle carries no $sha: it was built without CREDO_BUILD"
@@ -146,6 +155,6 @@ step "the UI's files, index.html last"
 # and carries the commit, which the check reads back through CloudFront.
 aws s3 cp "$ui/" "s3://$UI_BUCKET/" --recursive --exclude index.html \
   --cache-control 'public, max-age=31536000, immutable' --only-show-errors
-aws s3 cp "$ui/index.html" "s3://$UI_BUCKET/index.html" \
+aws s3 cp "$WORK/index.html" "s3://$UI_BUCKET/index.html" \
   --cache-control no-cache --content-type 'text/html; charset=utf-8' --metadata "commit=$sha" --only-show-errors
 echo "shipped $sha"

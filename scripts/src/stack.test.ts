@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
@@ -13,8 +13,12 @@ import {
   operatorSessionReplySchema,
   optionsReplySchema,
   recordKeys,
+  scrambleJson,
   storedClientSchema,
   tokenOfFragment,
+  TUNNEL_TYPE,
+  tunnelAnswerSchema,
+  unscrambleJson,
 } from '@credo/shared';
 import { DEMO_INVITED_NAME, DEMO_PASSKEYS } from '@credo/shared/demo';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -94,6 +98,46 @@ describe('pnpm stack', () => {
       expect(signedIn.status).toBe(200);
       expect(await signedIn.json()).toMatchObject({ user: { name: 'root', root: true } });
       expect((await signIn(stack.url, stack.rootName, 'not the password')).status).toBe(401);
+    });
+  });
+
+  it('With the body encoding on, the page carries the meta, a plain call is 406 and the same call through the tunnel is answered; off, none of it', async () => {
+    const call = { method: 'GET', path: '/api/config', headers: { [CLIENT_HEADER]: 'demo' } };
+    const tunnelled = async (url: string) => {
+      const sealed = await scrambleJson(call, randomBytes(16));
+      const reply = await fetch(`${url}/api/request`, {
+        method: 'POST',
+        headers: { 'content-type': TUNNEL_TYPE },
+        body: sealed,
+      });
+      return {
+        status: reply.status,
+        answer: tunnelAnswerSchema.parse(
+          await unscrambleJson(new Uint8Array(await reply.arrayBuffer())),
+        ),
+      };
+    };
+    await withStack(
+      artifacts,
+      async (stack) => {
+        expect(await (await fetch(`${stack.url}/settings`)).text()).toContain(
+          '<meta name="credo-body-encoding" content="on">',
+        );
+        const headers = { [CLIENT_HEADER]: stack.clientCode };
+        expect((await fetch(`${stack.url}/api/config`, { headers })).status).toBe(406);
+        const through = await tunnelled(stack.url);
+        expect([through.status, through.answer.status]).toEqual([200, 200]);
+        expect(JSON.parse(through.answer.text)).toMatchObject({ config: { name: 'Minh Phát' } });
+      },
+      { bodyEncoding: 'on' },
+    );
+    await withStack(artifacts, async (stack) => {
+      expect(await (await fetch(`${stack.url}/settings`)).text()).not.toContain(
+        'credo-body-encoding',
+      );
+      const headers = { [CLIENT_HEADER]: stack.clientCode };
+      expect((await fetch(`${stack.url}/api/config`, { headers })).status).toBe(200);
+      expect((await tunnelled(stack.url)).answer.status).toBe(200);
     });
   });
 

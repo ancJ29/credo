@@ -6,6 +6,7 @@ import {
   CLIENT_HEADER,
   clientCodeSchema,
   clientLinkPath,
+  type BodyEncoding,
   type BoxesReply,
   type ClientListReply,
   type ServicesReply,
@@ -80,6 +81,7 @@ import { registerPictureRoutes } from './routes/pictures';
 import { registerStaffRoutes } from './routes/staff';
 import { registerPersonHistory } from './routes/person-history';
 import { registerStaffCopy } from './routes/staff-copy';
+import { registerTunnelRoutes } from './routes/tunnel';
 
 declare module 'fastify' {
   interface FastifyRequest {
@@ -117,6 +119,9 @@ export type AppDeps = {
   logger: boolean | { level?: string; stream: { write: (line: string) => void } };
   /** The commit this BFF was built from, `dev` unstamped. */
   build?: string;
+  /** `on`: a plain call is refused with a 406 and the page calls through the tunnel. `off` (the
+   * default): every call names its own path. The tunnel answers either way. */
+  bodyEncoding?: BodyEncoding;
   /** Told of every route as Fastify registers it: the route-list test reads the list from here. */
   onRoute?: (route: RouteOptions) => void;
 };
@@ -133,6 +138,7 @@ export function buildApp({
   serviceKey,
   logger,
   build = 'dev',
+  bodyEncoding = 'off',
   onRoute,
 }: AppDeps) {
   const app = Fastify({ logger });
@@ -743,6 +749,7 @@ export function buildApp({
   const requests = registerOrderRoutes(app, { now, forClient, signedIn, mustBeRoot, mustCan });
   registerDeliveryPhotoRoutes(app, { now, forClient, photoStore }, requests);
   registerReconciliationRoutes(app, { now, forClient, signedIn, mustBeRoot, mustCan });
+  registerTunnelRoutes(app, { bodyEncoding });
 
   return app;
 }

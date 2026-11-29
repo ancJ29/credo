@@ -1,4 +1,4 @@
-import { boxNameSchema, HOME_BOX } from '@credo/shared';
+import { bodyEncodingSchema, boxNameSchema, HOME_BOX } from '@credo/shared';
 import { z } from 'zod';
 
 /** What the BFF needs to reach c-storage, whether a listener or a Lambda runs it. */
@@ -82,6 +82,11 @@ const photoStorePair = {
   path: ['PHOTO_STORE_URL'],
 };
 
+/** Whether every call to the BFF is one sealed `POST` (`on`) or names its own path (`off`). A
+ * listener (a laptop, a test, a walk) defaults to `off`; the Lambda is refused without it named,
+ * so a deploy cannot go plain by omission. */
+const encodingShape = { BODY_ENCODING: bodyEncodingSchema.default('off') };
+
 const envSchema = z
   .object({
     PORT: z.coerce.number().int().min(1).max(65535),
@@ -91,6 +96,7 @@ const envSchema = z
     ...frontDoorShape,
     ...auditShape,
     ...photoStoreShape,
+    ...encodingShape,
   })
   .refine(auditTogether, auditPair)
   .refine(photoStoreTogether, photoStorePair);
@@ -103,7 +109,8 @@ export type BffEnv = StorageEnv &
   z.infer<z.ZodObject<typeof originShape>> &
   z.infer<z.ZodObject<typeof frontDoorShape>> &
   z.infer<z.ZodObject<typeof auditShape>> &
-  z.infer<z.ZodObject<typeof photoStoreShape>>;
+  z.infer<z.ZodObject<typeof photoStoreShape>> &
+  z.infer<z.ZodObject<typeof encodingShape>>;
 
 function failure(error: z.ZodError): never {
   const names = [...new Set(error.issues.map((issue) => issue.path.join('.')))];
@@ -119,7 +126,7 @@ export function readEnv(env: Record<string, string | undefined>) {
   return parsed.data;
 }
 
-/** The Lambda's environment: the same four c-storage variables, the audit pair and the photo store's three if set, the app's address, the front door's keys and no
+/** The Lambda's environment: the same four c-storage variables, the audit pair and the photo store's three if set, the app's address, the front door's keys, the body encoding named (never defaulted) and no
  * listener, since API Gateway is the listener. Errors as `readEnv` does. */
 export function readLambdaEnv(env: Record<string, string | undefined>): BffEnv {
   const parsed = z
@@ -129,6 +136,7 @@ export function readLambdaEnv(env: Record<string, string | undefined>): BffEnv {
       ...frontDoorShape,
       ...auditShape,
       ...photoStoreShape,
+      BODY_ENCODING: bodyEncodingSchema,
     })
     .refine(auditTogether, auditPair)
     .refine(photoStoreTogether, photoStorePair)

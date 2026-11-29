@@ -10,8 +10,12 @@ import {
   sessionReplySchema,
   storedClientSchema,
   storedUserSchema,
+  scrambleJson,
+  TUNNEL_TYPE,
+  tunnelAnswerSchema,
+  unscrambleJson,
 } from '@credo/shared';
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { type RunningCStorage, startCStorage } from '../tests/c-storage';
 import { bffOn, DAY_MS, DEVICE, scoped, seedTenant, signIn, withAuth } from '../tests/tenant';
@@ -468,10 +472,74 @@ describe('The operator never reads or changes a client, never sees a root’s pa
         '│       └── /photo (GET, HEAD)',
         '│           └── -address (POST)',
         '├── /api/drivers (GET, HEAD)',
-        '└── /api/reconciliations (GET, HEAD)',
-        '    └── /:day/:driverId/close (POST)',
+        '├── /api/reconciliations (GET, HEAD)',
+        '│   └── /:day/:driverId/close (POST)',
+        '└── /api/request (POST)',
       ].join('\n')}\n`,
     );
+  });
+});
+
+describe('The tunnel reaches every route, and so reaches no more than the operator’s handle does plain', () => {
+  const tenantRoutes = [
+    ['GET', '/api/config'],
+    ['PUT', '/api/config'],
+    ['GET', '/api/staff-setup'],
+    ['GET', '/api/employees'],
+    ['POST', '/api/employees'],
+    ['GET', '/api/copies/staff'],
+    ['GET', '/api/auth/me'],
+    ['GET', '/api/orders?from=2026-10-01&to=2026-10-02'],
+  ] as const;
+
+  it('refuses an operator’s handle at every tenant route through the tunnel exactly as it does plain', async () => {
+    const t = await signedInOperator();
+    expect((await t.make(acme)).statusCode).toBe(201);
+    const headers = { 'x-client-code': acme.code, 'x-device-id': DEVICE, 'x-auth-id': t.authId };
+    for (const [method, path] of tenantRoutes) {
+      const body = method === 'GET' ? undefined : {};
+      const plain = await t.app.inject({
+        method,
+        url: path,
+        headers,
+        ...(body ? { payload: body } : {}),
+      });
+      // The company's settings read is public (its name and colour); every other call asks a person.
+      const open = method === 'GET' && path === '/api/config';
+      expect(plain.statusCode, `${method} ${path}`).toBe(open ? 200 : 401);
+      {
+        const sealed = await scrambleJson(
+          { method, path, headers, ...(body ? { body } : {}) },
+          randomBytes(16),
+        );
+        const reply = await t.app.inject({
+          method: 'POST',
+          url: '/api/request',
+          headers: { 'content-type': TUNNEL_TYPE },
+          payload: Buffer.from(sealed),
+        });
+        const answer = tunnelAnswerSchema.parse(await unscrambleJson(reply.rawPayload));
+        expect([method, path, answer.status]).toEqual([method, path, plain.statusCode]);
+        expect(JSON.parse(answer.text)).toEqual(plain.json());
+      }
+    }
+  });
+
+  it('opens no tenant route to the operator through a tunnelled call to the operator’s own, nor a tunnel inside a tunnel', async () => {
+    const t = await signedInOperator();
+    const headers = { 'x-auth-id': t.authId };
+    const through = async (call: object) => {
+      const reply = await t.app.inject({
+        method: 'POST',
+        url: '/api/request',
+        headers: { 'content-type': TUNNEL_TYPE },
+        payload: Buffer.from(await scrambleJson(call, randomBytes(16))),
+      });
+      return reply;
+    };
+    const own = await through({ method: 'GET', path: '/api/operator/clients', headers });
+    expect(tunnelAnswerSchema.parse(await unscrambleJson(own.rawPayload)).status).toBe(200);
+    expect((await through({ method: 'POST', path: '/api/request', headers })).statusCode).toBe(400);
   });
 });
 

@@ -484,7 +484,8 @@ main() {
         built="$run/build/services"
         stamp=(CREDO_BUILD="$demo_build")
       fi
-      (cd "$tree" && env ${stamp[@]+"${stamp[@]}"} CREDO_BUILT="$built" CREDO_SHOTS_DIR="$run/$phase/$w" pnpm stack -- bash "$self" --inside "$phase" "$w" "$pat" "$6" 2>&1 </dev/null)
+      # BODY_ENCODING=off: a value left in the human's shell never reaches a walk, which stubs calls by their path.
+      (cd "$tree" && env BODY_ENCODING=off ${stamp[@]+"${stamp[@]}"} CREDO_BUILT="$built" CREDO_SHOTS_DIR="$run/$phase/$w" pnpm stack -- bash "$self" --inside "$phase" "$w" "$pat" "$6" 2>&1 </dev/null)
     fi
     echo "  exited $? after $(elapsed)"
   }

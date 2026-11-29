@@ -41,6 +41,7 @@ Drawn from [`app.ts`](../../bff/src/app.ts), [`errors.ts`](../../bff/src/errors.
 | It promises | Protects against | Why |
 | --- | --- | --- |
 | A call without the front door's key is a 403 before anything is read, and a key can be replaced with two held | an address reached around CloudFront | [the front door](#a-call-without-the-front-doors-key-is-refused-before-anything-is-read) |
+| On a production deploy every call is one sealed `POST /api/request`, and a plain call is a 406 | a body read in devtools, a proxy or a log | [the tunnel](#on-production-every-call-is-one-sealed-post-and-a-plain-call-is-refused) |
 | The company is read first, and reading it authenticates nobody | a caller taking a resolved company for a signed-in person | [the company](#the-company-is-resolved-first-and-that-authenticates-nobody) |
 | A session lasts a week; an operator's ends an hour unused, twelve from issue | a console left open all day | [the session](#a-session-lasts-a-week-and-an-operators-an-hour-unused) |
 | A 401 means the session is over; a 403 means only this act is refused | an outage signing everyone out | [401 against 403](#a-401-ends-the-session-a-403-ends-only-the-act) |
@@ -499,6 +500,29 @@ refuses them, and the stage's throttle bounds the rate.
 - *Hazard for a caller:* the count and the write are not one step, so a burst may pass 20 by the
   requests in flight.
 - *Rejected:* a mail to the requester, since the new app sends none.
+
+## On production every call is one sealed `POST`, and a plain call is refused
+
+`BODY_ENCODING` is `on` or `off`. A listener (a laptop, a test, a walk) reads it from its environment and
+defaults to `off`; the Lambda refuses to start without it named (`readLambdaEnv`), so a deploy cannot go
+plain by omission. `ops/` writes it: `on` for any environment not in `INVENTED_ENVS`, `off` for ridge, unless
+`BODY_ENCODING=on|off` is named in the deploy's own environment, which wins. `POST /api/request`
+([`bff/src/routes/tunnel.ts`](../../bff/src/routes/tunnel.ts)) takes a body sealed by
+[`shared/src/tunnel.ts`](../../shared/src/tunnel.ts): 16 random bytes, then the call (its method, a path under
+`/api/`, the three call headers and its JSON) and a check, XORed with the SHA-256 of a seed and those bytes. It
+checks the envelope (a nested tunnel, an absolute address, an unknown method or a fourth header is a 400, as is a
+body that does not open), makes the call inside the same app with `app.inject()` (so the door, the tenant and the
+audit all run, and the log names the real method and path) and answers 200 with the call's own status, type and
+text sealed. It answers whatever the setting. When `on`, any other `/api/` call is a 406 from a `preHandler`, so the
+door's 403 still comes first; the tunnel's own inner call carries a mark minted per process, and the company's
+pictures and the phone-app manifest (`PLAIN_ROUTES`: an `img` tag and the browser cannot seal) stay plain.
+
+- *The surprise:* **the scramble keeps a body out of devtools, a proxy's log and a glance, and nothing from
+  anyone who reads the bundle: its seed ships in the page.** It is a deterrent, not secrecy.
+- *Held by:* `bff/src/routes/tunnel.route.test.ts`, `bff/src/server.test.ts` (the setting, the door before the 406),
+  `bff/src/lambda.test.ts` (the sealed answer leaves as base64), `shared/src/tunnel.test.ts`.
+- *Not covered:* a tab left open across the deploy that turns it on meets the 406 until it is reloaded;
+  the largest answer once base64'd against the Lambda's 6 MB.
 
 ## Where the rest is
 
