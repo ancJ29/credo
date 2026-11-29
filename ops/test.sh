@@ -4143,13 +4143,13 @@ while True:
         if at >= 0:
             consumed = at + len(prompts[said])
             # Typed only once the script has switched echo off (its read -s follows the prompt): a typing sent
-            # in the gap would be echoed into the transcript. Bounded at 5 s; then it types anyway and says so.
+            # in the gap would be echoed into the transcript. Bounded at 50 s, under the reap's 60 s; then it types anyway and says so.
             waited = 0.0
-            while termios.tcgetattr(fd)[3] & termios.ECHO and waited < 5.0:
+            while termios.tcgetattr(fd)[3] & termios.ECHO and waited < 50.0:
                 time.sleep(0.02)
                 waited += 0.02
             if termios.tcgetattr(fd)[3] & termios.ECHO:
-                sys.stderr.write("rp-driver: echo still on after 5 s at prompt %d; typing anyway\n" % (said + 1))
+                sys.stderr.write("rp-driver: echo still on after 50 s at prompt %d; typing anyway\n" % (said + 1))
             time.sleep(0.05)
             os.write(fd, b"\x04" if answers[said] == "^D" else answers[said].encode() + b"\n")
             said += 1
@@ -4278,6 +4278,7 @@ for weak in 'weak' 'ALLUPPERCASE1!' 'NoDigits!!' 'NoSymbol123a' 'Short1!'; do
   rp_run "$weak"$'\n'"$weak" ridge "$c1"
   refused_untouched "a password that breaks piece 2's rule ($weak) is refused before the box is opened" "the password or a code is refused"
   check "  the log names the rule and not the password" "1 0" "$(rp_lines 'the password breaks the rule') $(rp_seen "$weak")"
+  check "  and the driver never typed before echo was off" 0 "$(grep -c '^rp-driver: echo still on' "$S/out" || true)"
 done
 export OPS_LOG_DIR=$E2E/logs-rp-foreign
 rp_run "$NEWPW"$'\n'"$NEWPW" ridge "$c1" some-real-client
