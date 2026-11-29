@@ -2285,6 +2285,9 @@ describe('walk/run.sh on GitHub: --gh-build, --gh-shard and --gh-join', () => {
 
   it('--gh-join with --write writes nothing for a red walk', () => {
     const l = based();
+    // a base the pictures differ from, so a write would show in the tree
+    writeFileSync(bases(l, 's3'), readFileSync(pictures.moved));
+    git(l.tree, 'commit', '-q', '-am', 'a base off');
     const { folder } = walked(l, { SHIM_MOVED_IN: 'full-2' });
 
     const { out, code } = run(l, ['--gh-join', folder, '--write'], GH);
