@@ -3594,7 +3594,11 @@ six_reads() { # the log of a run → how many of the six reads that need no clie
 bruno_files() { find "$E2E/repo/services/c-storage/bruno/environments" -name '*.yml' | wc -l | tr -d ' '; }
 NOCLIENT="the root signs in through the edge"
 
+# An environment not listed is production, whose function is on (lib.sh's body_encoding_of), and the check reads it back
+# against that answer: the stand-in function says on for taiga, and off again for the ridge runs after it.
+jq -c '.BodyEncoding = "on"' "$CHK/fn.json" >"$CHK/fn.body" && mv "$CHK/fn.body" "$CHK/fn.json"
 chk_run real check.sh taiga
+jq -c '.BodyEncoding = "off"' "$CHK/fn.json" >"$CHK/fn.body" && mv "$CHK/fn.body" "$CHK/fn.json"
 check "case 7: the check on an environment not listed ends green, saying it is safe there" "0 1 1" \
   "$RC $(chk_has '^== green' "$S/out") $(chk_has '^ok   taiga may hold real data; this script is safe there: it only reads' "$S/out")"
 check "  no key is read off the box (the ssh calls hold neither keys file)" "0 0" \
@@ -3606,6 +3610,16 @@ check "case 8: the check on an environment not listed makes no client and sweeps
 check "  and still runs the six reads that need no client, each green" 6 "$(six_reads "$S/out")"
 check "  and layer four's reads and the commit agreement are made" "1 1" \
   "$(chk_has '^ok   /health, the function.s description and index.html.s metadata name one commit: yes' "$S/out") $(chk_has '^ok   the UI.s bucket blocks all public access' "$S/out")"
+
+# the body encoding is read back: a ridge function that holds it on, and a production function that holds it off, are red
+jq -c '.BodyEncoding = "on"' "$CHK/fn.json" >"$CHK/fn.body" && mv "$CHK/fn.body" "$CHK/fn.json"
+chk_run encodedridge check.sh ridge --reads-only
+check "the body encoding: a ridge function that holds it on is red, naming what ridge asks" "1 1" \
+  "$RC $(chk_has "^RED .*the function.s BODY_ENCODING is off, as ridge.s kind asks" "$S/out")"
+jq -c '.BodyEncoding = "off"' "$CHK/fn.json" >"$CHK/fn.body" && mv "$CHK/fn.body" "$CHK/fn.json"
+chk_run plainprod check.sh taiga
+check "  and a taiga (production) function that holds it off is red" "1 1" \
+  "$RC $(chk_has "^RED .*the function.s BODY_ENCODING is on, as taiga.s kind asks" "$S/out")"
 
 # the photo is mandatory: a function holding the eight alone is red, and the red names the box's file
 cp "$CHK/fn.json" "$CHK/fn.eleven"
@@ -3782,8 +3796,8 @@ echo "== ops/check.sh reads the front door: the API's own address refuses, the a
 chk_run door check.sh ridge --reads-only
 check "case 12: the check reads the API's own address refusing a call, and the app answering one sent with a wrong key" "0 1 1" \
   "$RC $(chk_has "^ok   the API's own address refuses a call that did not come through the front door: 403" "$S/out") $(chk_has "^ok   the app's address answers a call sent with a wrong door key of its own: 404" "$S/out")"
-check "  and the function's variables now name FRONT_DOOR_KEYS among the eight" 1 \
-  "$(chk_has "^ok   the function's variables (names only; never the super-admin key): APP_ORIGIN,AUDIT_KEY,AUDIT_URL,C_STORAGE_URL,FRONT_DOOR_KEYS," "$S/out")"
+check "  and the function's variables now name FRONT_DOOR_KEYS among the nine" 1 \
+  "$(chk_has "^ok   the function's variables (names only; never the super-admin key): APP_ORIGIN,AUDIT_KEY,AUDIT_URL,BODY_ENCODING,C_STORAGE_URL,FRONT_DOOR_KEYS," "$S/out")"
 door_case() { # <the API's status> <the edge's mode> → the reds door_reads finds, with those two stand-ins
   local aport eport out apid epid
   aport=$(free_port)
@@ -3928,7 +3942,7 @@ check "15: with a box added, app.sh ships, and hands the back end that box besid
   "$RC $(grep -c "^shipped $app_sha\$" "$S/out" || true) $(jq -r '.Variables.STORAGE_BOXES | fromjson | keys | join(",")' "$S/envfile.seen")"
 check "  the box's address, its internal key and the BFF's service key on it are written as the box's own" "http://10.20.30.41:$BOX_PORT $FAKE_IKEY $FAKE_SKEY" \
   "$(jq -r '.Variables.STORAGE_BOXES | fromjson | .b2 | "\(.url) \(.internalKey) \(.serviceKey)"' "$S/envfile.seen")"
-check "  the home box's variables are as they were, with STORAGE_BOXES beside them" "APP_ORIGIN,AUDIT_KEY,AUDIT_URL,C_STORAGE_URL,FRONT_DOOR_KEYS,INTERNAL_ACCESS_KEY,SERVICE_ACCESS_KEY,SERVICE_CODE,STORAGE_BOXES http://10.20.30.40:$BOX_PORT" \
+check "  the home box's variables are as they were, BODY_ENCODING among them, with STORAGE_BOXES beside them" "APP_ORIGIN,AUDIT_KEY,AUDIT_URL,BODY_ENCODING,C_STORAGE_URL,FRONT_DOOR_KEYS,INTERNAL_ACCESS_KEY,SERVICE_ACCESS_KEY,SERVICE_CODE,STORAGE_BOXES http://10.20.30.40:$BOX_PORT" \
   "$(jq -r '.Variables | keys | join(",")' "$S/envfile.seen") $(jq -r .Variables.C_STORAGE_URL "$S/envfile.seen")"
 check "  the BFF's service is made sure of on the box added too, through its own instance and its own forward" "1 yes 1" \
   "$(grep -c '^box b2: service ' "$S/out" || true) $([ "$(grep -c 'ec2-user@i-test-b2' "$S/ssh.calls" || true)" -gt 0 ] && echo yes || echo no) $(grep -c -e "-L 127.0.0.1:$APP_LOCAL:10.20.30.41:$BOX_PORT" "$S/ssh.calls" || true)"
