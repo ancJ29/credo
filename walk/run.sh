@@ -75,7 +75,7 @@
 # nothing for it: no base enters or moves without the two stacks agreeing.
 #
 # TIME: about 13 minutes of passes for all twelve walks on four lanes (51 lane-minutes of passes in all, 18 of them second passes
-# that a run skips where nothing moved; piece 2's fake and its two stack passes run at once), after about a minute to build. A line "== n/6" prints with the time elapsed and the
+# that a run skips where nothing moved; piece 2's fake and its stack passes, six tests' stacks a pass, run at once), after about a minute to build. A line "== n/6" prints with the time elapsed and the
 # load; "-- stack k/K" within a pass.
 # Run it in YOUR terminal, on the Mac: it opens a browser (headless Chromium). Nothing else may test on
 # this Mac while it runs: it refuses on a busy Mac, and a loaded Mac moves pixels.
@@ -99,9 +99,13 @@ set -uo pipefail
 # stack pass | the seconds of its fake pass (- for none): the 11-29 01:21 run's, kept here so everyone
 # reads the same table. They only order the jobs (longest first); a free lane takes the next, so the
 # order needs to be about right, not exact. A stack a test shares the pass's seconds over its tests.
+# Piece-2 runs a stack a test for speed, not for a fixed client code: its six tests are independent (a fresh browser context each,
+# a client of its own from the seed door on every opening, a set of picture names no other test writes), so six stacks of about
+# 1.5 minutes spread over the lanes where one stack of six tests held a lane for about 8 (walk-speed-5; each
+# run proves it again: a test that met another's state would move a picture against its base or the fake).
 WALKS='
 piece-1|piece-1.spec.ts|-|chromium|pass|walk/specs/piece-1.spec.ts-snapshots|-chromium-darwin|91|-
-piece-2|piece-2.spec.ts|fake|full|pass|walk/specs/piece-2.spec.ts-snapshots|-full-darwin|483|190
+piece-2|piece-2.spec.ts|fake|full|test|walk/specs/piece-2.spec.ts-snapshots|-full-darwin|483|190
 admin-lists|lists.spec.ts|lists-fake|lists-full|pass|walk/specs/lists.spec.ts-snapshots|-lists-full-darwin|176|53
 office-orders|orders.spec.ts|orders-fake|orders-full|pass|walk/specs/orders.spec.ts-snapshots|-orders-full-darwin|126|42
 driver-deliveries|driver.spec.ts|driver-fake|driver-full|pass|walk/specs/driver.spec.ts-snapshots|-driver-full-darwin|61|19

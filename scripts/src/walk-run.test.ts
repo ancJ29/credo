@@ -484,6 +484,27 @@ describe('walk/run.sh --checks', () => {
     expect(out).toMatch(/== verdict: checks only: nothing was run/);
   });
 
+  it('lists piece-2’s six tests, each pattern matching exactly one, and refuses a pattern that matches two', () => {
+    const l = layout();
+    writeFileSync(l.ps, '  1     0 /sbin/launchd\n');
+
+    const { code, out } = run(l, ['piece-2', '--checks'], { SHIM_LISTED: '6' });
+
+    expect(code).toBe(0);
+    expect(out).toContain('piece-2: fake lists 6 tests');
+    expect(out).toContain('piece-2: full lists 6 tests');
+    expect(out).toMatch(/== verdict: checks only: nothing was run/);
+    refusedWith(
+      l,
+      ['piece-2', '--checks'],
+      /== refused: the pattern for '.*' does not match exactly 1 test/,
+      {
+        SHIM_LISTED: '6',
+        SHIM_MATCHES: '2',
+      },
+    );
+  });
+
   it('reads everything, names a stray it would stop, acts on nothing and logs every line', () => {
     const l = layout();
     writeFileSync(
@@ -710,27 +731,42 @@ describe('walk/run.sh on stand-ins for the stack, the fake and the browser', () 
         .filter(Boolean)
         .map((file) => file.slice(folder.length))
         .sort();
+    /** A test's own pattern, after the walk's name, left off. */
+    const patternOff = (line: string) =>
+      line.replace(/^(-- stack \d+\/\d+: [^,]+, [^,]+).*$/, '$1');
     /** Every pass holds until `lanes` passes have started: only passes at once get through. */
     const held = (lanes: number) => {
       const dir = mkdtempSync(join(temp, 'hold-'));
       return { SHIM_HOLD_FOR: String(lanes), SHIM_HOLD_DIR: dir };
     };
 
-    it('piece-2’s fake and both its stack passes run at once, on three lanes, and the verdict waits for all', () => {
+    it('piece-2’s fake and the stack of each of its tests run at once, on four lanes, and the verdict waits for all', () => {
       const l = layout();
 
-      const { code, out } = run(l, ['piece-2'], held(3));
+      const { code, out } = run(l, ['piece-2'], held(4));
 
-      expect(out).toContain('== 3/6 the passes: 3 lane(s) at once');
-      for (const n of [1, 2, 3]) expect(out).toMatch(new RegExp(`\\[lane ${n}\\] -- stack 1/1: `));
-      expect(stacks(out).sort()).toEqual([
+      expect(out).toContain('== 3/6 the passes: 4 lane(s) at once');
+      for (const n of [1, 2, 3, 4]) expect(out).toMatch(new RegExp(`\\[lane ${n}\\] -- stack `));
+      expect(stacks(out).map(patternOff).sort()).toEqual([
         '-- stack 1/1: fake, piece-2',
-        '-- stack 1/1: full-1, piece-2',
-        '-- stack 1/1: full-2, piece-2',
+        '-- stack 1/2: full-1, piece-2',
+        '-- stack 1/2: full-2, piece-2',
+        '-- stack 2/2: full-1, piece-2',
+        '-- stack 2/2: full-2, piece-2',
       ]);
       expect(out).toContain('fake piece-2: 2 of 2 tests passed');
+      expect(out).toContain('full-1 piece-2: 2 of 2 tests passed');
       expect(out).toMatch(/== verdict: green/);
       expect(code).toBe(0);
+    });
+
+    it('piece-2 on four lanes gives the same stacks and pictures as --serial', () => {
+      const four = run(layout(), ['piece-2'], held(4));
+      const serial = run(layout(), ['piece-2', '--serial'], held(1));
+
+      expect([four.code, serial.code]).toEqual([0, 0]);
+      expect(stacks(four.out).sort()).toEqual(stacks(serial.out).sort());
+      expect(pictureNames(folderOf(four.out))).toEqual(pictureNames(folderOf(serial.out)));
     });
 
     it('the default is four lanes taking the next pass as each is free, and a walk with two passes runs on two', () => {
@@ -738,7 +774,7 @@ describe('walk/run.sh on stand-ins for the stack, the fake and the browser', () 
       const small = run(layout(), ['piece-1']);
 
       expect(four.out).toContain('== 3/6 the passes: 4 lane(s) at once');
-      expect(four.out).toContain('11 passes in order');
+      expect(four.out).toContain('13 passes in order');
       expect(four.out).toMatch(/== verdict: green/);
       expect(four.code).toBe(0);
       expect(small.out).toContain('== 3/6 the passes: 2 lane(s) at once');
@@ -762,16 +798,14 @@ describe('walk/run.sh on stand-ins for the stack, the fake and the browser', () 
     it('the passes run in the order: every fake, longest first, then every stack pass, longest first, full-1 before full-2', () => {
       const { out } = run(layout(), [...walks, '--serial']);
 
-      // a test's own pattern, after the walk's name, is left off
-      const order = stacks(out).map((line) =>
-        line.replace(/^(-- stack \d+\/\d+: [^,]+, [^,]+).*$/, '$1'),
-      );
+      const order = stacks(out).map(patternOff);
       expect(order).toEqual([
         '-- stack 1/1: fake, piece-2',
         '-- stack 1/1: fake, admin-lists',
         '-- stack 1/1: fake, operator',
-        '-- stack 1/1: full-1, piece-2',
-        '-- stack 1/1: full-2, piece-2',
+        ...['full-1', 'full-2'].flatMap((phase) =>
+          [1, 2].map((n) => `-- stack ${n}/2: ${phase}, piece-2`),
+        ),
         '-- stack 1/1: full-1, admin-lists',
         '-- stack 1/1: full-2, admin-lists',
         ...['full-1', 'full-2'].flatMap((phase) =>
