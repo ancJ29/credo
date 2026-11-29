@@ -319,15 +319,29 @@ export function withSwitches(setup: StaffSetup, switches: StaffSwitches): StaffS
   return { ...setup, fields: { ...setup.fields, ...switches } };
 }
 
+/** The sign-in keys of the fields: the operator's alone, decided by the methods record. */
+const SIGN_IN_KEYS = ['email', 'qr', 'passkey'] as const;
+
 /** The setup's optional parts after a save: each one sent replaces the stored one, and one left out
- * is the stored one, so a caller that predates a part erases nothing. The switches are credo's: the
- * stored ones stay whatever the save sends. */
+ * is the stored one, so a caller that predates a part erases nothing. The switches are credo's and
+ * so are the sign-in methods (email, QR, passkey): the stored ones stay whatever the save sends, an
+ * absent one absent. */
 export function keptSetupParts(sent: SaveStaffSetupRequest['setup'], stored: StaffSetup) {
   const sentFields = sent.fields ?? stored.fields;
   const fields = sentFields
     ? {
-        ...sentFields,
+        ...Object.fromEntries(
+          Object.entries(sentFields).filter(
+            ([key]) => !(SIGN_IN_KEYS as readonly string[]).includes(key),
+          ),
+        ),
         ...Object.fromEntries(SWITCHES.map((key) => [key, stored.fields?.[key] ?? false])),
+        ...Object.fromEntries(
+          SIGN_IN_KEYS.filter((key) => stored.fields?.[key] !== undefined).map((key) => [
+            key,
+            stored.fields?.[key],
+          ]),
+        ),
       }
     : undefined;
   const customFields = sent.customFields ?? stored.customFields;

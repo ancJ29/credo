@@ -49,6 +49,7 @@ export async function versionOf(
     users,
     setup.version,
     setup.switchesVersion,
+    setup.methodsVersion,
     viewer.root,
     PERMISSIONS.map((id) => viewer.permissions[id] === true),
     build,

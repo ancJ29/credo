@@ -101,19 +101,22 @@ const photoAsAvatar = (fields: unknown) => {
 };
 
 /** The person's optional fields: the switches credo's operator turns on (`staffConfig` reads an
- * absent one as off), and the sign-ins the root turns on, which `staffConfig` reads as on when
- * absent. */
+ * absent one as off), and the sign-ins as the company stored them. The root's save keeps those
+ * three as stored (`keptSetupParts`); the operator's methods record decides them
+ * (`signInMethodsOf`). */
 export const staffFieldsSchema = z.preprocess(
   photoAsAvatar,
   z.strictObject({
     personalPhone: z.boolean().default(false),
     avatar: z.boolean().default(false),
-    /** The email is a second sign-in name; the QR switch lets the root show a person a QR code.
+    /** The email is a second sign-in name; the QR switch lets the root show a person a QR code. The
+     * operator decides them now; a stored one is read where the company has no methods record.
      * Absent from a setup saved before they existed, `staffConfig` reads email as on and QR as off;
      * a saved `false` is kept. */
     email: z.boolean().optional(),
     qr: z.boolean().optional(),
-    /** The passkey sign-in; absent reads as on, and a saved `false` is kept, the root's too. */
+    /** The passkey sign-in; absent reads as on, and a saved `false` is kept. The operator decides it
+     * now, as email and QR. */
     passkey: z.boolean().optional(),
     /** The short name, the ID card and the licence, kept typed and apart in `personal`. Absent from a
      * setup saved before they existed, and read as off. */

@@ -357,7 +357,7 @@ describe('staff', () => {
     });
   });
 
-  it('The root’s save keeps credo’s switches and the sign-ins it sends, and a setup without fields stays without', () => {
+  it('The root’s save keeps credo’s switches and the stored sign-ins whatever it sends, and a setup without fields stays without', () => {
     const sent = {
       departments: [],
       positions: [],
@@ -375,8 +375,20 @@ describe('staff', () => {
       birthDate: false,
       startDate: false,
       address: false,
-      passkey: false,
     });
+    // stored sign-ins stay as stored whatever is sent
+    const stored = {
+      ...bare,
+      fields: { personalPhone: false, avatar: false, email: true, qr: false },
+    };
+    expect(
+      keptSetupParts({ ...sent, fields: { ...sent.fields, email: false, qr: true } }, stored)
+        .fields,
+    ).toMatchObject({
+      email: true,
+      qr: false,
+    });
+    expect(keptSetupParts(sent, stored).fields).not.toHaveProperty('passkey');
     expect(keptSetupParts({ ...bare, fields: undefined }, bare)).toEqual({});
   });
 
