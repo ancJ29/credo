@@ -17,6 +17,9 @@ type Props = {
   /** Idle, waiting on the service, the last attempt refused, or the name made to wait; and for the
    * passkey: waiting on the touch, the passkey not given, or one that opens nothing here. */
   status: 'idle' | 'busy' | 'refused' | 'wait' | 'passkeyBusy' | 'notGiven' | 'passkeyRefused';
+  /** Whether the name and password form is drawn: code + password or email + password is on. While
+   * it is off the door holds the remember tick and the other ways. */
+  password?: boolean;
   /** The seconds a 'wait' asks for. */
   waitSeconds?: number;
   /** What is already typed, for a mock of a half-filled form. */
@@ -73,6 +76,7 @@ export function SignInFrame({ brand, title, languages = [], onLanguage, children
 export function SignIn({
   brand,
   status,
+  password: passwordOn = true,
   waitSeconds = 0,
   initial,
   onSubmit,
@@ -106,44 +110,50 @@ export function SignIn({
       )}
       <form onSubmit={submit}>
         <Stack gap="lg">
-          <TextInput
-            size="md"
-            label={t('auth.username')}
-            placeholder={t('auth.usernamePlaceholder')}
-            leftSection={<IconUser size={18} />}
-            autoComplete="username"
-            autoCapitalize="none"
-            required
-            withAsterisk={false}
-            value={username}
-            onChange={(event) => setUsername(event.currentTarget.value)}
-          />
-          <PasswordInput
-            size="md"
-            label={t('auth.password')}
-            placeholder={t('auth.passwordPlaceholder')}
-            leftSection={<IconLock size={18} />}
-            autoComplete="current-password"
-            required
-            withAsterisk={false}
-            value={password}
-            onChange={(event) => setPassword(event.currentTarget.value)}
-          />
+          {passwordOn && (
+            <>
+              <TextInput
+                size="md"
+                label={t('auth.username')}
+                placeholder={t('auth.usernamePlaceholder')}
+                leftSection={<IconUser size={18} />}
+                autoComplete="username"
+                autoCapitalize="none"
+                required
+                withAsterisk={false}
+                value={username}
+                onChange={(event) => setUsername(event.currentTarget.value)}
+              />
+              <PasswordInput
+                size="md"
+                label={t('auth.password')}
+                placeholder={t('auth.passwordPlaceholder')}
+                leftSection={<IconLock size={18} />}
+                autoComplete="current-password"
+                required
+                withAsterisk={false}
+                value={password}
+                onChange={(event) => setPassword(event.currentTarget.value)}
+              />
+            </>
+          )}
           <Checkbox
             label={t('auth.remember')}
             checked={remember}
             onChange={(event) => setRemember(event.currentTarget.checked)}
           />
-          <Button
-            type="submit"
-            fullWidth
-            size="md"
-            loading={status === 'busy'}
-            style={{ background: BRAND_GRADIENT, color: 'var(--credo-on-header)' }}
-          >
-            {t('auth.submit')}
-          </Button>
-          {(onPasskey || onQr) && <Divider label={t('auth.or')} />}
+          {passwordOn && (
+            <Button
+              type="submit"
+              fullWidth
+              size="md"
+              loading={status === 'busy'}
+              style={{ background: BRAND_GRADIENT, color: 'var(--credo-on-header)' }}
+            >
+              {t('auth.submit')}
+            </Button>
+          )}
+          {passwordOn && (onPasskey || onQr) && <Divider label={t('auth.or')} />}
           {onPasskey && (
             <Button
               type="button"

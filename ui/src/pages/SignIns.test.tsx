@@ -580,6 +580,64 @@ describe('the door’s QR button', () => {
   });
 });
 
+describe('the door by the operator’s methods', () => {
+  const methods = (on: Partial<Record<'code' | 'email' | 'qr' | 'passkey', boolean>>) => ({
+    code: false,
+    email: false,
+    qr: false,
+    passkey: false,
+    ...on,
+  });
+  const doorWith = async (on: Parameters<typeof methods>[0]) => {
+    const opened = openApp('/', {
+      out: true,
+      override: (spied) => spied.signInMethods.mockResolvedValue(methods(on)),
+    });
+    await screen.findByRole('heading', { level: 2, name: words.auth.title });
+    await waitFor(() => expect(opened.api.signInMethods).toHaveBeenCalled());
+    return opened;
+  };
+
+  it('2: the passkey button is drawn only while passkey is on', async () => {
+    const off = await doorWith({ code: true });
+    expect(screen.queryByRole('button', { name: words.auth.passkey })).toBeNull();
+    off.unmount();
+
+    await doorWith({ code: true, passkey: true });
+    expect(await screen.findByRole('button', { name: words.auth.passkey })).toBeTruthy();
+  });
+
+  it('1: the name and password form goes while code + password and email are both off', async () => {
+    await doorWith({ passkey: true });
+    expect(await screen.findByRole('button', { name: words.auth.passkey })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: words.auth.submit })).toBeNull();
+    expect(screen.queryByText(words.auth.or)).toBeNull();
+  });
+
+  it('1: the form stays while email alone is on', async () => {
+    await doorWith({ email: true });
+    expect(screen.getByRole('button', { name: words.auth.submit })).toBeTruthy();
+  });
+
+  it('3: on the fake, after the operator turns QR off, the door draws no QR code button', async () => {
+    // The operator saves before the door asks, as the same tab's console would.
+    openApp('/', {
+      out: true,
+      operator: true,
+      override: (spied, original) =>
+        spied.signInMethods.mockImplementation(async () => {
+          await original.setClientSignInMethods('demo', {
+            methods: { code: true, email: true, qr: false, passkey: true },
+            version: null,
+          });
+          return original.signInMethods();
+        }),
+    });
+    await screen.findByRole('button', { name: words.auth.passkey });
+    expect(screen.queryByRole('button', { name: words.qrScan.button })).toBeNull();
+  });
+});
+
 describe('the phone that opens a QR code', () => {
   const link = (secret: string, id = person('EMP-0004').id) =>
     `/login?client-code=demo&qr=${id}.${secret}`;
