@@ -44,6 +44,7 @@ export function SceneView({
         signIns: scene.signIns,
         drift: scene.drift,
         out: scene.out,
+        noQr: scene.noQr,
         noDrivers: scene.noDrivers,
         photoLost: scene.photoLost,
         language,

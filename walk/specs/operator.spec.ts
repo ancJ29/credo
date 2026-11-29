@@ -4,8 +4,8 @@ import { expect, type Locator, type Page, test } from '@playwright/test';
 import { boxFigures, required, shot, WIDTHS } from '../support';
 
 /**
- * The operator's walk: fifteen screens, each in Vietnamese and in English at the three widths
- * (15 × 2 × 3 = 90). The `operator-fake` project runs it on `pnpm fake -- …`, the UI alone over the
+ * The operator's walk: twenty screens, each in Vietnamese and in English at the three widths
+ * (20 × 2 × 3 = 120). The `operator-fake` project runs it on `pnpm fake -- …`, the UI alone over the
  * data set, and keeps the pictures as the full run's reference; the `operator-full` project runs it
  * on a stack (`pnpm stack -- …`) and compares them with the bases, or with the fake run's pictures.
  * Each screen opens at an address of its own, so a screen never meets what an earlier one made. The
@@ -21,14 +21,20 @@ type Opening = { path: string; operator?: true; cue?: string };
 const FULL = () => test.info().project.name === 'operator-full';
 
 /** Makes the call a cue names answer its status, as the stack would if it failed: the list is a
- * `GET` of the clients' route and making one a `POST` to it. */
+ * `GET` of the clients' route and making one a `POST` to it; saving a company's sign-in methods is a
+ * `PUT` to its own route. */
 async function provoke(page: Page, cue: string) {
   const [call, status] = cue.split(':');
+  const failure = { status: Number(status), json: { error: 'Service unavailable' } };
+  if (call === 'setClientSignInMethods') {
+    await page.route('**/api/operator/clients/demo/sign-in-methods', (route) =>
+      route.request().method() === 'PUT' ? route.fulfill(failure) : route.fallback(),
+    );
+    return;
+  }
   const method = call === 'listClients' ? 'GET' : 'POST';
   await page.route('**/api/operator/clients', (route) =>
-    route.request().method() === method
-      ? route.fulfill({ status: Number(status), json: { error: 'Service unavailable' } })
-      : route.fallback(),
+    route.request().method() === method ? route.fulfill(failure) : route.fallback(),
   );
 }
 
@@ -45,7 +51,7 @@ async function open(page: Page, language: Language, { path, operator, cue }: Ope
       },
       [language, operator ? 'fake.operator' : ''],
     );
-    await page.goto(`${path}?fake${cue ? `&cue=${cue}` : ''}`);
+    await page.goto(`${path}${path.includes('?') ? '&' : '?'}fake${cue ? `&cue=${cue}` : ''}`);
     return;
   }
   // A failure stubbed for an earlier screen is not this one's.
@@ -157,6 +163,59 @@ async function walk(page: Page, language: Language, width: number) {
   await expect(page.getByText(words.operator.switchesSaved)).toBeVisible();
   await at('op-15-staff-switches-saved');
 
+  // 16. The company's sign-in methods, as the page opens: its four ticks and the one way to save.
+  await open(page, language, {
+    path: '/operator/clients/demo/sign-in-methods',
+    operator: true,
+  });
+  await expect(page.getByRole('checkbox', { name: words.operator.methodCode })).toBeChecked();
+  await at('op-16-sign-in-methods');
+
+  // 17. QR code unticked and saved.
+  await open(page, language, {
+    path: '/operator/clients/demo/sign-in-methods',
+    operator: true,
+  });
+  await page.getByRole('checkbox', { name: words.operator.methodQr }).uncheck();
+  await press(words.operator.methodsSave);
+  await expect(page.getByText(words.operator.methodsSaved)).toBeVisible();
+  await at('op-17-sign-in-methods-saved');
+
+  // 18. The company's link (`clientLinkPath('demo')`), the company's sign-in screen after that save, signed out, in the same tab: it keeps the save
+  // on the fake (the tab's storage) and the BFF does on the stack. The door has no QR code button.
+  await open(page, language, { path: '/login?client-code=demo' });
+  await expect(title(words.auth.title)).toBeVisible();
+  await expect(page.getByRole('button', { name: words.qrScan.button })).toHaveCount(0);
+  await at('op-18-door-without-qr');
+
+  // 19. Every method unticked: the save is refused in one line, and nothing is sent.
+  await open(page, language, {
+    path: '/operator/clients/demo/sign-in-methods',
+    operator: true,
+  });
+  for (const method of [
+    words.operator.methodCode,
+    words.operator.methodEmail,
+    words.operator.methodQr,
+    words.operator.methodPasskey,
+  ]) {
+    await page.getByRole('checkbox', { name: method }).uncheck();
+  }
+  await press(words.operator.methodsSave);
+  await expect(page.getByRole('alert')).toHaveText(words.operator.methodsNoWayIn);
+  await at('op-19-methods-no-way-in');
+
+  // 20. A save that fails: the fake answers the save with a 503 once; on the stack it is stubbed.
+  await open(page, language, {
+    path: '/operator/clients/demo/sign-in-methods',
+    operator: true,
+    cue: 'setClientSignInMethods:503',
+  });
+  await page.getByRole('checkbox', { name: words.operator.methodQr }).uncheck();
+  await press(words.operator.methodsSave);
+  await expect(page.getByRole('alert')).toHaveText(words.operator.methodsFailed);
+  await at('op-20-methods-failed');
+
   // 2. A new client: its code and the company's name, in the frame.
   await open(page, language, { path: '/operator/clients/new', operator: true });
   await expect(title(words.operator.newTitle)).toBeVisible();
@@ -232,7 +291,7 @@ for (const [device, width] of Object.entries(WIDTHS)) {
       ['vi', 'Vietnamese'],
       ['en', 'English'],
     ] as const) {
-      test(`walks all fifteen screens in ${name}`, async ({ page }) => {
+      test(`walks all twenty screens in ${name}`, async ({ page }) => {
         await walk(page, language, width);
       });
     }

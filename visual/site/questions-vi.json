@@ -162,5 +162,10 @@
   "Does the quick view say enough about a person without opening their page?": "Phần xem nhanh có nói đủ về một người mà không cần mở trang của họ không?",
   "Are these the acts the admin wants from a row, with leaving last?": "Đây có phải là những thao tác quản trị muốn có ở mỗi dòng, với việc rời đi đặt cuối cùng không?",
   "Does the switch always ask first, and is the question clear?": "Việc chuyển có luôn hỏi trước, và câu hỏi có rõ ràng không?",
-  "Would the admin know the email was not saved, and that it can be tried again?": "Quản trị viên có biết email chưa được lưu, và có thể thử lại không?"
+  "Would the admin know the email was not saved, and that it can be tried again?": "Quản trị viên có biết email chưa được lưu, và có thể thử lại không?",
+  "Would you know what each tick lets the company’s people do at their sign-in?": "Bạn có biết mỗi ô tích cho phép nhân viên của công ty làm gì khi đăng nhập không?",
+  "Does it say plainly that the change is saved and when it applies?": "Trang có nói rõ thay đổi đã được lưu và áp dụng khi nào không?",
+  "Is the QR code button gone from the company’s sign-in screen?": "Nút mã QR đã biến mất khỏi màn hình đăng nhập của công ty chưa?",
+  "Does it say that at least one method must stay on?": "Trang có nói rằng phải giữ bật ít nhất một phương thức không?",
+  "Does it say the change is not saved and that it can be tried again?": "Trang có nói thay đổi chưa được lưu và có thể thử lại không?"
 }
