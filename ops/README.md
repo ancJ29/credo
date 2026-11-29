@@ -577,7 +577,10 @@ Use this when a piece has passed its checks and needs its one full run before it
 checks first (`pnpm --filter @credo/walk check`, then `@credo/visual`'s, each verdict its exit code, a red refusing run 1),
 unless a whole green gate just passed this tree, and then runs `walk/run.sh` twice in the
 piece's worktree, run 1 with `--write` (the new and moved bases), run 2 plain, every count 0. Run 1 builds the stack and the
-fake once, then four lanes take the passes in turn, the longest first (`walk/run.sh`'s header: `--lanes`, `--serial`). Between them it makes one
+fake once, then four lanes take the passes in turn, the longest first (`walk/run.sh`'s header: `--lanes`, `--serial`). A walk's
+second stack pass runs only when its pictures moved or are new against its bases, or a cause of steadiness changed since it last
+read 0 (`walk/run.sh`'s header: the causes, the record, `--steady`); the others are named apart in the
+verdict. Between them it makes one
 local commit of the base pictures alone (`walk/specs/*-snapshots/*.png`; anything else in the tree is a stop), since
 `walk/run.sh` refuses a dirty tree. Nothing is pushed. A piece's one-off in `one-off/` only calls it:
 

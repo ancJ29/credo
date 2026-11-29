@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # walk/run.sh: the full run of the walks, one command for every walk (docs/plans/2026-10-31-walk-steady.md).
 #
-#   bash walk/run.sh <walk>… [--moved <screen>,…|all] [--write] [--checks] [--lanes <1-8>] [--serial]
+#   bash walk/run.sh <walk>… [--moved <screen>,…|all] [--write] [--checks] [--lanes <1-8>] [--serial] [--steady]
 #   bash walk/run.sh <walk>… --bytes <a run's folder>
 #
 # Walks: piece-1, piece-2, admin-lists, office-orders, driver-deliveries, office-reconcile, operator, passkeys, services, root-password, team, delete-client (the table below). It takes every picture of each walk on the
-# fake UI (where the walk has one), then on the stack, then on fresh stacks again, and counts raw the
+# fake UI (where the walk has one), then on the stack, then on fresh stacks again (only when it can matter, below), and counts raw the
 # pixels that moved between the passes and against the committed base images: no threshold, no
-# comparator that skips softened edges. Green means fake = stack = stack again pixel for pixel, and
+# comparator that skips softened edges. Green means fake = stack = stack again pixel for pixel (the second stack where it ran), and
 # against the bases only the screens named in --moved moved.
 #   --moved   the screens whose base may move (the pictures' names without language and width), or all
 #   --write   after a green read only: the first stack's pictures replace the walk's bases, new ones
@@ -18,6 +18,8 @@
 #             stack of its own, its lines prefixed "[lane n]"; the order is every fake first, longest first, then every
 #             stack pass longest first (the table's last two columns, seconds), so no lane waits on one walk
 #   --serial  the same as --lanes 1: the jobs one after the other, in that order
+#   --steady  every walk's second stack pass runs, and each that reads 0 is recorded: for a diagnosis, a measure, or the human's
+#             ask. Not with --bytes.
 #   --bytes   no browser, no stack: each walk's full-1 pictures in a finished run's folder (the line "pictures and
 #             results in" of run 1) against the committed bases, byte for byte; any byte off, or a name on one
 #             side only, is red. Alone: not with --write, --moved or --checks.
@@ -33,12 +35,36 @@
 # appear while other passes still run; the lane ends when they have. Each is bounded (WALK_COUNT_MAX, 300 seconds: past it,
 # stopped and read red) and is in the lane's process group, so a stop reaches it. The join (step 4) reads their files in the
 # walks' order, so raw.txt and the verdict read as ever, runs the two for a walk some pass of which never ran, and then
-# compares each walk against the bases.
+# compares each walk against the bases. A walk whose second pass did not run has only the first of the two comparisons.
 # Two picture files of the same bytes read 0 moved without a decode (scripts/src/running/pixels.ts's comparePngs), here and
 # in `shot`'s rule of two equal shots.
 #
-# TIME: about 13 minutes of passes for all twelve walks on four lanes (51 lane-minutes of passes in all; piece 2's fake and
-# its two stack passes run at once), after about a minute to build. A line "== n/6" prints with the time elapsed and the
+# THE SECOND STACK PASS (full-2) runs for a walk only when it can matter (the human's yes of 2026-11-29 08:50): when the walk's
+# pictures moved or are new against its bases, or a cause of steadiness changed since the walk last read 0 between its two stacks.
+# Moved or new is read on the run itself: as the walk's fake ends, its pictures are compared with the bases (counts only, "fake to the
+# bases"; piece-1 has no fake, so its own full-1 stands, "full-1 as read for its second pass"), and a picture moved or new sends the
+# second pass. A green run needs fake = full-1, so the fake against the bases says what full-1 will write; --moved does not matter
+# here (the day's runs pass --moved all). A base retired alone sends nothing. The causes, read at step 1 and printed on one line:
+#   browser     Chromium's revision and the headless shell's
+#   playwright  walk/node_modules/@playwright/test's version
+#   os          sw_vers -productVersion, sw_vers -buildVersion and uname -m
+#   config      the blob id of walk/playwright.config.ts (the browser's switches, widths, timeouts)
+#   capture     the blob ids of walk/support.ts and scripts/src/running/pixels.ts (the decode and compare `shot` settles by)
+#   deps        the blob id of pnpm-lock.yaml (every dependency in one id)
+#   spec        the blob id of the walk's own spec in walk/specs/ (its steps and waits), per walk
+#   lanes       the lane count (the load the run puts on the Mac)
+# A blob id is HEAD's (the run refuses a dirty tree); a cause that cannot be read ("unread") counts as changed. The record is
+# $ROOT_DIR/logs/steady-walks.txt: one line a walk whose full-1 to full-2 read 0 and that is red nowhere else (walk, time, run
+# folder, each cause as name=value, tab apart; a walk's last line is its record); no line, an unreadable file or a cause that
+# differs sends the second pass, named with the first changed cause, its old and new value. A walk decided at step 1 (a cause
+# changed, no record, --steady) can have its second pass claimed from the start; any other waits for its fake, and a lane with
+# nothing else to take waits, once a second, while such a decision is pending. The line "second pass, <walk>: ..." says each
+# decision, and the verdict lists the walks that skipped it apart. THE GUARD: a walk whose second pass did not run, but whose full-1
+# moved or added a picture against its bases, is red ("its second pass did not run"), whatever --moved says, and --write writes
+# nothing for it: no base enters or moves without the two stacks agreeing.
+#
+# TIME: about 13 minutes of passes for all twelve walks on four lanes (51 lane-minutes of passes in all, 18 of them second passes
+# that a run skips where nothing moved; piece 2's fake and its two stack passes run at once), after about a minute to build. A line "== n/6" prints with the time elapsed and the
 # load; "-- stack k/K" within a pass.
 # Run it in YOUR terminal, on the Mac: it opens a browser (headless Chromium). Nothing else may test on
 # this Mac while it runs: it refuses on a busy Mac, and a loaded Mac moves pixels.
@@ -49,7 +75,7 @@
 # pictures, results.txt (each pass's exit and tests passed) and raw.txt (each moved picture: pixels,
 # largest shade, box) are in $ROOT_DIR/walks/run-<date>-<sha>/.
 #
-# WHAT IT CHANGES: the folders above (the build folder only while it runs) and the log; with --write, the walks' base images (uncommitted);
+# WHAT IT CHANGES: the folders above (the build folder only while it runs), the log and logs/steady-walks.txt (appended to); with --write, the walks' base images (uncommitted);
 # walk/test-results and walk/playwright-report (git-ignored). Strays first: a process of credo's whose
 # parent is 1 (left by a killed stack) is stopped, named; one with a live parent is someone's run, and
 # the script refuses. The worktree and $ROOT_DIR come from git, never from the environment.

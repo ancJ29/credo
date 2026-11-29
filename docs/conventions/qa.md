@@ -196,7 +196,10 @@ The map of walks. A dash is a part of the day not built yet.
    input gives the same picture. A date, a name or anything random is fixed at its source (the data
    set, the fake, the stack's seed). A mask, a box of one colour, covers only what a unit test holds
    and the human need not judge, and names that test. The run script prints the raw count of moved
-   pixels for every comparison it makes. *Rejected:* a tolerance, a threshold or a comparator that
+   pixels for every comparison it makes. The run takes each walk a second time on fresh stacks, red
+   on any pixel between the two, when the walk's pictures moved or are new against its bases or a
+   cause of steadiness changed since it last read 0; `walk/run.sh`'s header names the causes.
+   *Amended* 2026-11-29 by the human's yes (08:50). *Rejected:* a tolerance, a threshold or a comparator that
    skips anti-aliased pixels: it hides a picture that is not steady, and the next real move of one
    shade inside it. *Rejected:* a mask over what moves, such as a card's frame: the human judges the
    frame. The human answers yes or no for the business, from the picture and one short question,

@@ -14,7 +14,9 @@
 #                                                              it. A tree that differs in any other file, a missing or
 #                                                              unreadable record or a dirty tree runs them. The one-offs
 #                                                              of the walks carry no checks of their own.
-#   1. bash walk/run.sh <walks> [--moved <screens>] --write    writes the new and moved bases
+#   1. bash walk/run.sh <walks> [--moved <screens>] --write    writes the new and moved bases; a walk's second stack
+#                                                              pass runs only when it can matter (walk/run.sh's header);
+#                                                              this script reads only its "compare full-1 to the bases"
 #   2. bash walk/run.sh <walks> --bytes <run 1's folder>       run 1's pictures against the committed bases, byte for
 #                                                              byte, every count 0 (starts only if run 1 ended
 #                                                              "== verdict: green" and "== done"); no second browser run
