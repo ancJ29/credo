@@ -3924,14 +3924,16 @@ e2e_fresh app-ridge-off
 APP_UI_DIR=$E2E/ui-head e2e_run app.sh ridge
 check "ridge by its kind, given a page with a head, is off and the page is as built" "0 off yes" \
   "$RC $(jq -r .Variables.BODY_ENCODING "$S/envfile.seen") $(cmp -s "$S/index.sent" "$E2E/ui-head/index.html" && echo yes || echo no)"
+# a refused run may make no aws call at all, so its calls file may not exist: that counts as none
+aws_calls() { { cat "$S/aws.calls" 2>/dev/null || true; } | grep -c -- "$1" || true; }
 e2e_fresh app-body-word
 BODY_ENCODING=maybe e2e_run app.sh ridge
 check "a BODY_ENCODING that is neither on nor off is refused by name, before the function or the UI is touched" "1 1 0 gone" \
-  "$RC $(grep -c "BODY_ENCODING must be on or off, not 'maybe'" "$S/out" || true) $(grep -c 'lambda update-function' "$S/aws.calls" || true) $(file_state "$S/code.zip")"
+  "$RC $(grep -c "BODY_ENCODING must be on or off, not 'maybe'" "$S/out" || true) $(aws_calls 'lambda update-function') $(file_state "$S/code.zip")"
 e2e_fresh app-prod-headless
 e2e_run app.sh prodtest
 check "a production page with no head, which cannot carry the meta, is refused before the function or the UI is touched" "1 1 0 gone" \
-  "$RC $(grep -c 'index.html could not be written for body encoding on' "$S/out" || true) $(grep -c 'lambda update-function' "$S/aws.calls" || true) $(file_state "$S/code.zip")"
+  "$RC $(grep -c 'index.html could not be written for body encoding on' "$S/out" || true) $(aws_calls 'lambda update-function') $(file_state "$S/code.zip")"
 
 # case 15 of docs/plans/2026-11-11-pooled-shape.md: a stack that holds a box beside the home box
 echo "== ops/app.sh with a box added: the back end is handed every box, and a box that does not answer stops the run before any setting (case 15)"
