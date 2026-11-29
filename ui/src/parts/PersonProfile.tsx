@@ -9,7 +9,6 @@ import {
 } from '@credo/shared';
 import { NativeSelect, Stack, Textarea, TextInput } from '@mantine/core';
 import { IconBuilding, IconId, IconNote, IconPhone, IconUser } from '@tabler/icons-react';
-import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { DetailField } from '../components/molecules/DetailField';
@@ -41,8 +40,6 @@ type Props = {
   today: string;
   /** The root's way to the code's dialog, beside the code in the boxes. */
   onOpenCode?: () => void;
-  /** The photo's card, which stays at the head of the side column until a photo has its own dialog. */
-  photoPanel?: ReactNode;
 };
 
 /** The Profile tab of a person's page: the basic details, contacts, note, personal information and the company's own fields, read as text, or as boxes while the person is edited in place. */
@@ -59,7 +56,6 @@ export function PersonProfile({
   newer,
   today,
   onOpenCode,
-  photoPanel,
 }: Props) {
   const { t, i18n } = useTranslation();
   const language = i18n.language as Language;
@@ -276,9 +272,8 @@ export function PersonProfile({
         </Stack>
       }
       side={
-        photoPanel || seesPersonal || own ? (
+        seesPersonal || own ? (
           <Stack gap="lg">
-            {photoPanel}
             {seesPersonal &&
               (editing ? (
                 <PersonalCard

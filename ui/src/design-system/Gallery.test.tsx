@@ -848,9 +848,12 @@ describe('Gallery', () => {
     ]);
     const { vi: words } = DICTIONARIES;
     const person = within(part().getByRole('figure', { name: 'A person’s photo' }));
-    expect(person.getByRole('img', { name: SAMPLES.vi.person }).getAttribute('src')).toContain(
-      'data:image/svg+xml',
-    );
+    // The picture as it will be kept: the square and the circle, both named by the person.
+    const kept = person.getAllByRole('img', { name: SAMPLES.vi.person });
+    expect(kept).toHaveLength(2);
+    expect(kept[0].getAttribute('src')).toContain('data:image/svg+xml');
+    expect(person.getByText(words.person.photoSquare)).toBeDefined();
+    expect(person.getByText(words.person.photoSmall)).toBeDefined();
     expect(person.getByRole('button', { name: words.person.photoChoose })).toBeDefined();
     // A file chosen on the device reaches the button's callback, and the sample keeps nothing.
     const picture = new File(['x'], 'photo.png', { type: 'image/png' });
@@ -939,6 +942,7 @@ describe('Gallery', () => {
 
     expect(stateNames()).toEqual([
       'A form',
+      'A form with a fold',
       'A made value shown once',
       'A countdown',
       'A confirm',
@@ -959,6 +963,17 @@ describe('Gallery', () => {
     expect(form.getByRole('button', { name: words.parts.cancel })).toBeDefined();
     await userEvent.click(form.getByRole('button', { name: words.person.codeSet }));
     await waitFor(() => expect(state('A form').queryByRole('dialog')).toBeNull());
+
+    const folded = await press('A form with a fold');
+    expect(folded.getByRole('heading', { name: words.addPerson.title })).toBeDefined();
+    expect(folded.getByLabelText(new RegExp(`^${words.addPerson.name}`))).toBeDefined();
+    const fold = folded.getByRole('button', { name: new RegExp(words.addPerson.more) });
+    expect(fold.getAttribute('aria-expanded')).toBe('false');
+    expect(folded.queryByRole('textbox', { name: words.addPerson.shortName })).toBeNull();
+    await userEvent.click(fold);
+    expect(await folded.findByRole('textbox', { name: words.addPerson.shortName })).toBeDefined();
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(state('A form with a fold').queryByRole('dialog')).toBeNull());
 
     const made = await press('A made value shown once');
     expect(made.getByLabelText(words.person.passwordShown)).toBeDefined();
@@ -1919,7 +1934,7 @@ describe('Gallery', () => {
   });
 
   it('213 case 1: every entry carries one to three use lines and one to three don’t-use lines', () => {
-    expect(ENTRIES).toHaveLength(66);
+    expect(ENTRIES).toHaveLength(68);
     for (const entry of ENTRIES) {
       for (const lines of [entry.useWhen, entry.dontUseWhen]) {
         expect(lines.length, entry.name).toBeGreaterThanOrEqual(1);
@@ -2276,19 +2291,25 @@ describe('Gallery', () => {
     ]);
   });
 
-  it('213 case 17: every part’s entry draws its contract, and each duplicate’s winner is named on the other’s entry', () => {
-    const parts = ENTRIES.filter(
-      (entry) =>
-        ['Atoms', 'Molecules', 'Organisms', 'Pages'].includes(entry.group) &&
-        entry.name !== 'The page base' &&
-        entry.kind !== KIND_OF_PAGE,
-    );
-    // A set that found nothing would quiet the loop.
-    expect(parts.length).toBe(47);
+  /** The entries that are parts: each draws its contract on its own page. */
+  const contractParts = ENTRIES.filter(
+    (entry) =>
+      ['Atoms', 'Molecules', 'Organisms', 'Pages'].includes(entry.group) &&
+      entry.name !== 'The page base' &&
+      entry.kind !== KIND_OF_PAGE,
+  );
+
+  it('213 case 17: the parts are the contracts’ parts, none missing and none more', () => {
+    // A set that found nothing would quiet the loop below.
+    expect(contractParts.length).toBe(49);
     expect(GUIDELINE.contracts.map((contract) => contract.part).sort()).toEqual(
-      parts.map((entry) => entry.name).sort(),
+      contractParts.map((entry) => entry.name).sort(),
     );
-    for (const { group, name } of parts) {
+  });
+
+  it.each(contractParts.map((entry) => [entry.name, entry.group] as const))(
+    '213 case 17: the entry of %s draws its contract',
+    (name, group) => {
       open(`${BASE}/${slugOf(group)}/${slugOf(name)}`);
       expect(
         about().getByRole('heading', { level: 3, name: 'Takes from a screen' }),
@@ -2299,7 +2320,10 @@ describe('Gallery', () => {
         name,
       ).toBeDefined();
       cleanup();
-    }
+    },
+  );
+
+  it('213 case 17: each duplicate’s winner is named on the other’s entry', () => {
     const words = (name: string) => {
       const entry = ENTRIES.find((each) => each.name === name)!;
       return [...entry.useWhen, ...entry.dontUseWhen].join(' ');
@@ -2583,7 +2607,7 @@ describe('Gallery', () => {
     expect(made.getByRole('textbox', { name: 'Initial password' }).hasAttribute('readonly')).toBe(
       true,
     );
-    expect(made.getByRole('link', { name: 'View employee profile' })).toBeDefined();
+    expect(made.getByRole('link', { name: 'Open profile' })).toBeDefined();
   });
 
   it('236 case 8: the day sheet draws a panel a driver and a part of the day, totals at the right, the cash field and the close’s ask', () => {
@@ -3181,11 +3205,45 @@ describe('Gallery', () => {
   it('the avatar and the group’s note draw each state, at both places, in the picked language', () => {
     const plate = (name: string) => within(part().getByRole('figure', { name }));
     open(`${BASE}/atoms/person-avatar`);
-    expect(stateNames()).toEqual(['A photo', 'Two letters', 'One letter']);
+    expect(stateNames()).toEqual(['A photo', 'Two letters', 'One letter', 'A camera']);
     const photo = plate('A photo');
     expect(photo.getAllByRole('img', { hidden: true })).toHaveLength(2);
+    expect(photo.queryByRole('button')).toBeNull();
     expect(plate('Two letters').getAllByText('AV')).toHaveLength(2);
     expect(plate('One letter').getAllByText('A')).toHaveLength(2);
+    // The camera is drawn on the page's avatar alone, named for what it does.
+    expect(
+      plate('A camera').getAllByRole('button', { name: DICTIONARIES.vi.person.photoChange }),
+    ).toHaveLength(1);
+    // the sample's press changes nothing
+    fireEvent.click(
+      plate('A camera').getByRole('button', { name: DICTIONARIES.vi.person.photoChange }),
+    );
+    cleanup();
+
+    open(`${BASE}/molecules/photo-preview`);
+    expect(stateNames()).toEqual(['A photo', 'Letters']);
+    expect(plate('A photo').getAllByRole('img', { hidden: true })).toHaveLength(2);
+    expect(plate('Letters').getAllByText('A')).toHaveLength(2);
+    expect(plate('Letters').getByText(DICTIONARIES.vi.person.photoSquare)).toBeDefined();
+    cleanup();
+
+    open(`${BASE}/atoms/fold`);
+    expect(stateNames()).toEqual(['Closed']);
+    const folded = plate('Closed');
+    expect(folded.queryByRole('textbox', { name: DICTIONARIES.vi.addPerson.note })).toBeNull();
+    fireEvent.click(
+      folded.getByRole('button', { name: new RegExp(DICTIONARIES.vi.addPerson.more) }),
+    );
+    expect(folded.getByLabelText(DICTIONARIES.vi.addPerson.note)).toBeDefined();
+    cleanup();
+
+    open(`${BASE}/organisms/page-state`);
+    const hinted = plate('Empty').getByRole('link', {
+      name: DICTIONARIES.vi.staff.emptyHintLink,
+    });
+    expect(hinted.getAttribute('href')).toBe('/settings/staff');
+    expect(plate('Forbidden').queryByRole('link')).toBeNull();
     cleanup();
 
     open(`${BASE}/molecules/tick-group`);

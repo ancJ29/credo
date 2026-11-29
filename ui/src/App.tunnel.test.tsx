@@ -1,0 +1,103 @@
+import {
+  type ConfigDoc,
+  NO_PICTURES,
+  scrambleJson,
+  type TenantConfig,
+  tunnelAnswerSchema,
+  tunnelRequestSchema,
+  unscrambleJson,
+} from '@credo/shared';
+import { screen, waitFor } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+import { drawApp } from '../tests/render';
+import { noPasskeys } from '../tests/unused';
+import { createApi } from './api';
+import { App } from './App';
+import { createDeviceStore } from './device';
+import { DICTIONARIES } from './i18n';
+import { tunnelFetch } from './tunnel';
+
+const config: TenantConfig = {
+  name: 'Minh Phát',
+  colour: '#2f7d6d',
+  whiteHeader: false,
+  whiteMenu: false,
+  menuIcons: false,
+  languages: ['vi', 'en'],
+  defaultLanguage: 'en',
+  formattedName: '',
+  description: '',
+};
+const doc: ConfigDoc = { config, version: 'v1', pictures: NO_PICTURES };
+
+const memory = (initial: Record<string, string>) => {
+  const kept = new Map(Object.entries(initial));
+  return {
+    getItem: (key: string) => kept.get(key) ?? null,
+    setItem: (key: string, value: string) => void kept.set(key, value),
+    removeItem: (key: string) => void kept.delete(key),
+  };
+};
+
+/** The app on a device linked to a company, calling a BFF that answers its settings: every call
+ * it makes is kept as it crossed the network. When `through` is set the app's fetch is the
+ * tunnel's, and the BFF behind it opens each call as the real one does. */
+async function opened(through: boolean) {
+  const crossed: { url: string; method: string | undefined; body: unknown }[] = [];
+  const inside: string[] = [];
+  const network: typeof fetch = async (input, init = {}) => {
+    const url = input as string;
+    crossed.push({ url, method: init.method, body: init.body });
+    if (!through) {
+      inside.push(`${init.method} ${url}`);
+      return Response.json(doc);
+    }
+    const call = tunnelRequestSchema.parse(await unscrambleJson(init.body as Uint8Array));
+    inside.push(`${call.method} ${call.path}`);
+    const answer = tunnelAnswerSchema.parse({
+      status: 200,
+      type: 'application/json',
+      text: JSON.stringify(doc),
+    });
+    return new Response(Buffer.from(await scrambleJson(answer, new Uint8Array(16))));
+  };
+  const device = createDeviceStore(memory({ 'credo.client': 'minh-phat' }), undefined);
+  const api = createApi({
+    deviceId: device.deviceId(),
+    clientCode: device.clientCode,
+    authId: device.authId,
+    operatorAuthId: device.operatorAuthId,
+    fetch: through ? tunnelFetch(network) : network,
+  });
+  drawApp(<App api={api} device={device} passkeys={noPasskeys} build="dev" test />);
+  expect(await screen.findByLabelText(new RegExp(DICTIONARIES.en.auth.username))).toBeTruthy();
+  return { crossed, inside };
+}
+
+describe('the app, over the tunnel or not', () => {
+  it('on, every call it makes to reach the sign-in screen is the tunnel’s one POST, and the call inside is the settings read', async () => {
+    const { crossed, inside } = await opened(true);
+
+    expect(crossed.length).toBeGreaterThan(0);
+    for (const one of crossed) {
+      expect(one.url).toBe('/api/request');
+      expect(one.method).toBe('POST');
+      expect(one.body).toBeInstanceOf(Uint8Array);
+    }
+    // Whatever else the screen asks as it opens, the first call is the settings read.
+    // The far side opens each call after it crossed, so the record of what was inside follows the crossing.
+    await waitFor(() => expect(inside).toHaveLength(crossed.length));
+    expect(inside[0]).toBe('GET /api/config');
+  });
+
+  it('off, every call names its real path', async () => {
+    const { crossed, inside } = await opened(false);
+
+    expect(crossed[0]?.url).toBe('/api/config');
+    for (const one of crossed) {
+      expect(one.url).toMatch(/^\/api\/(?!request)/);
+      expect(one.body).not.toBeInstanceOf(Uint8Array);
+    }
+    expect(inside[0]).toBe('GET /api/config');
+  });
+});

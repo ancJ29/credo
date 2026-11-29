@@ -14,6 +14,7 @@ import { Group, Stack } from '@mantine/core';
 import {
   IconKey,
   IconLock,
+  IconMail,
   IconPencil,
   IconPower,
   IconQrcode,
@@ -36,6 +37,7 @@ import { shownDay } from '../../day';
 import { type PageProps, refusal, useLoad } from '../../page';
 import { putDoc, useCopy } from '../../copies';
 import { CodeDialog } from '../../parts/CodeDialog';
+import { EmailDialog } from '../../parts/EmailDialog';
 import { mergeExtra, ownStored, refusedFields } from '../../parts/ownFields';
 import { PageShell } from '../../parts/PageShell';
 import { PasswordDialog } from '../../parts/PasswordDialog';
@@ -43,7 +45,7 @@ import { PersonPermissions, sourcesOf } from '../../parts/PersonPermissions';
 import { HistoryView } from '../../parts/PersonHistory';
 import { PersonProfile } from '../../parts/PersonProfile';
 import { PersonSignIn } from '../../parts/PersonSignIn';
-import { PhotoPanel } from '../../parts/PhotoPanel';
+import { PhotoDialog } from '../../parts/PhotoDialog';
 import { type Draft, draftOf, flatOf } from '../../parts/profileDraft';
 import { keepsPersonal, personalToSend, refusedPersonal } from '../../parts/personalFields';
 import { QrDialog } from '../../parts/QrDialog';
@@ -98,7 +100,6 @@ type FormProps = {
   onTab: (tab: string) => void;
   onCodeChanged: (doc: EmployeeDoc) => void;
   onEmailChanged: (doc: EmployeeDoc) => void;
-  onConflict: () => void;
   onSave: (request: Omit<SaveEmployeeRequest, 'version'>) => void;
   onReload: () => void;
   /** A person switched off or back on: the doc the service answered with. */
@@ -145,7 +146,9 @@ function PersonForm({
   const [tried, setTried] = useState(false);
   const [own, setOwn] = useState(drawn.employee.permissions);
   // The dialog a header act opened over the page, if one is.
-  const [dialog, setDialog] = useState<'password' | 'qr' | 'code' | 'switch' | null>(null);
+  const [dialog, setDialog] = useState<
+    'password' | 'qr' | 'code' | 'email' | 'photo' | 'switch' | null
+  >(null);
 
   // A value refused after a try is said at its field until it fits.
   const refusedOwn = tried ? refusedFields(customFields, draft.own, first.own) : [];
@@ -244,6 +247,15 @@ function PersonForm({
           },
         ]
       : []),
+    ...(user.root && working && !editing && fields.email
+      ? [
+          {
+            label: t('person.emailOpen'),
+            icon: <IconMail size={ICON_SIZES.field} />,
+            onClick: () => setDialog('email'),
+          },
+        ]
+      : []),
     ...(canSwitch && working && !editing
       ? [
           {
@@ -314,19 +326,6 @@ function PersonForm({
           newer={editing ? newer : {}}
           today={page.today()}
           onOpenCode={() => setDialog('code')}
-          photoPanel={
-            photo && (
-              <PhotoPanel
-                page={page}
-                id={employee.id}
-                name={employee.name}
-                shortName={employee.shortName}
-                held={photo}
-                onHeld={onPhoto}
-                editable={editable}
-              />
-            )
-          }
         />
         {editing && changed.length > 0 && (
           <SaveBar
@@ -354,8 +353,7 @@ function PersonForm({
           ready={ready}
           passkeys={passkeys}
           onPasskeysRemoved={onPasskeysRemoved}
-          onEmailChanged={actions.onEmailChanged}
-          onConflict={actions.onConflict}
+          onOpenEmail={() => setDialog('email')}
         />
       ),
     },
@@ -404,6 +402,7 @@ function PersonForm({
       letters={avatarLetters(employee.name, employee.shortName)}
       photo={photo?.photo}
       place="page"
+      onChange={editable && photo ? () => setDialog('photo') : undefined}
     />
   ) : undefined;
   const line = [
@@ -469,6 +468,19 @@ function PersonForm({
         />
       )}
       {dialog === 'qr' && <QrDialog page={page} person={employee} onClose={close} />}
+      {dialog === 'photo' && photo && (
+        <PhotoDialog page={page} person={employee} held={photo} onHeld={onPhoto} onClose={close} />
+      )}
+      {dialog === 'email' && (
+        <EmailDialog
+          page={page}
+          person={employee}
+          version={doc.version}
+          onClose={close}
+          onChanged={actions.onEmailChanged}
+          onConflict={actions.onDialogConflict}
+        />
+      )}
       {dialog === 'code' && (
         <CodeDialog
           page={page}
@@ -653,10 +665,6 @@ export function PersonPage(page: PageProps) {
             putDoc(client, 'staff', next);
             setDrawn((was) => was && { ...was, doc: ownChange(was.doc, next) });
             setOutcome(null);
-          }}
-          onConflict={() => {
-            setOutcome('conflict');
-            void copy.check();
           }}
           onSave={(request) => void save(request, drawn!.doc.version)}
           onReload={() => {

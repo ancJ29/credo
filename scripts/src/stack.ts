@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildAudit, buildCStorage } from '@credo/bff/tests/build';
-import { type CStorageClient, joinLinkPath } from '@credo/shared';
+import { type BodyEncoding, type CStorageClient, joinLinkPath, ROUTES } from '@credo/shared';
 import { DEMO_CODE, OPERATOR_NAME } from '@credo/shared/demo';
 import { build } from 'vite';
 import { createFront } from './running/front';
@@ -129,6 +129,8 @@ export function bffEnvironment(settings: {
   photoStore?: { url: string; keyId: string; keySecret: string };
   /** The boxes beyond the home box, each with its address and keys; none by default. */
   boxes?: Record<string, { url: string; internalKey: string; serviceKey: string }>;
+  /** `on`: the BFF refuses a plain call and the page goes through the tunnel; `off` by default. */
+  bodyEncoding?: BodyEncoding;
 }) {
   return {
     PORT: String(settings.port),
@@ -141,6 +143,7 @@ export function bffEnvironment(settings: {
     AUDIT_KEY: settings.audit.key,
     APP_ORIGIN: settings.appOrigin,
     FRONT_DOOR_KEYS: settings.frontDoorKey,
+    BODY_ENCODING: settings.bodyEncoding ?? 'off',
     // The home box's four variables are above; the others are handed in here, none by default.
     STORAGE_BOXES: JSON.stringify(settings.boxes ?? {}),
     ...(settings.photoStore
@@ -169,6 +172,8 @@ export type StackFacts = {
  * door's failure. */
 export type StartOptions = {
   seed?: typeof seedClient;
+  /** The body encoding the BFF and the front are started with; `off` when none is given. */
+  bodyEncoding?: BodyEncoding;
   dataDir?: string;
   ports?: Partial<StackFacts['ports']>;
   /** The audit service's two ports: the keyed one and the open one. */
@@ -276,7 +281,12 @@ export async function startStack(
     const bffUrl = `http://127.0.0.1:${bffPort}`;
     // The door's key is made a run and held by the front and the BFF alone: it is not in the facts file.
     const frontDoorKey = randomBytes(32).toString('hex');
-    const front = createFront({ staticDir: artifacts.uiDir, bffUrl, frontDoorKey });
+    const front = createFront({
+      staticDir: artifacts.uiDir,
+      bffUrl,
+      frontDoorKey,
+      bodyEncoding: options.bodyEncoding,
+    });
     stops.unshift(() => new Promise((resolve) => front.close(resolve)));
     const { port: frontPort } = await listening(front, options.ports?.front);
     appOrigin = `http://localhost:${frontPort}`;
@@ -292,6 +302,7 @@ export async function startStack(
           audit: { url: auditUrl, key: auditKey },
           appOrigin,
           frontDoorKey,
+          bodyEncoding: options.bodyEncoding,
           photoStore: photos.store,
           boxes: boxSettings,
         }),
@@ -299,8 +310,9 @@ export async function startStack(
       },
     );
     stops.unshift(bff.stop);
-    await waitUntilUp(`${bffUrl}/api/config`, bff, 'the BFF', undefined, {
-      'x-client-code': DEMO_CODE,
+    // The probe is the phone-app manifest of the demo company: a plain route the encoded BFF answers
+    // plain too (PLAIN_ROUTES), so the same probe serves `on` and `off`; a plain `/api/config` is a 406 when on.
+    await waitUntilUp(`${bffUrl}${ROUTES.manifest}/${DEMO_CODE}`, bff, 'the BFF', undefined, {
       'x-front-door-key': frontDoorKey,
     });
 
@@ -347,7 +359,7 @@ export async function startStack(
 export async function withStack<T>(
   artifacts: Artifacts,
   use: (stack: RunningStack) => Promise<T>,
-  options: Pick<StartOptions, 'seed'> = {},
+  options: Pick<StartOptions, 'seed' | 'bodyEncoding'> = {},
 ): Promise<T> {
   const dataDir = await mkdtemp(join(tmpdir(), 'credo-stack-'));
   try {

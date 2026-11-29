@@ -10,6 +10,9 @@ export const ROUTES = {
   pictures: '/api/pictures',
   /** The phone-app description of a company: `GET /api/manifest/<code>`, no sign-in. */
   manifest: '/api/manifest',
+  /** The one call a page makes when the back end's body encoding is on: `POST`, its body the call
+   * sealed (`tunnel.ts`). */
+  request: '/api/request',
   signIn: '/api/auth/sign-in',
   signOut: '/api/auth/sign-out',
   me: '/api/auth/me',

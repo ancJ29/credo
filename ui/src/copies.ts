@@ -3,12 +3,16 @@ import {
   type CopyKind,
   type CustomerDoc,
   customersCopyDataSchema,
+  fromBase64,
   type EmployeeDoc,
   type ProductDoc,
   productsCopyDataSchema,
+  scramble,
   sha256Hex,
   type StaffSetup,
   staffCopyDataSchema,
+  toBase64,
+  unscramble,
 } from '@credo/shared';
 import {
   experimental_createQueryPersister as createQueryPersister,
@@ -165,6 +169,36 @@ export type KeyValue = {
   del: (key: string) => Promise<unknown>;
   keys: () => Promise<string[]>;
 };
+
+/** The same store when the page's body encoding is on: each value is kept sealed (the tunnel's
+ * codec, as base64 text), so devtools' Application tab shows none of a company's records. A copy
+ * kept in the other mode does not open: it is removed and read as none, so the copy is read again
+ * whole. A sealed value read by a plain store is not JSON, which the persister drops as it drops a
+ * copy of the wrong shape. */
+export function scrambledStore(kv: KeyValue): KeyValue {
+  return {
+    ...kv,
+    get: async (key) => {
+      const stored = await kv.get(key);
+      if (stored === undefined) return undefined;
+      const sealed = fromBase64(stored);
+      const opened = sealed && (await unscramble(sealed));
+      if (opened) return new TextDecoder().decode(opened);
+      await kv.del(key);
+      return undefined;
+    },
+    set: async (key, value) =>
+      kv.set(
+        key,
+        toBase64(
+          await scramble(
+            new TextEncoder().encode(value),
+            crypto.getRandomValues(new Uint8Array(16)),
+          ),
+        ),
+      ),
+  };
+}
 
 /** Raised when what a copy keeps changes shape: a copy of another format is no copy. */
 const FORMAT = '1';

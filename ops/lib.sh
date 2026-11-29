@@ -215,6 +215,19 @@ is_invented() {
   return 1
 }
 
+# body_encoding_of <env> → on or off: whether the app's calls are one sealed POST each (docs/memo/bff.md, "The tunnel").
+# Production is on and an invented environment (INVENTED_ENVS, ridge) is off, so nothing is remembered at a deploy. An
+# explicit BODY_ENCODING in the caller's own environment wins, to try one ridge deploy on or one production deploy off; a
+# value other than on or off is refused, and an empty one counts as none. The page's meta (app.sh) and the function's
+# BODY_ENCODING (bff_settings_set) both come from this one answer.
+body_encoding_of() {
+  case "${BODY_ENCODING:-}" in
+    on | off) printf '%s\n' "$BODY_ENCODING" ;;
+    '') if is_invented "$1"; then echo off; else echo on; fi ;;
+    *) die "BODY_ENCODING must be on or off, not '$BODY_ENCODING'" ;;
+  esac
+}
+
 # refuse_real <env> <why>: dies with <why> (the script's own words) unless the environment is listed as
 # invented. A script that must never act on a real company's records calls it after log_start, so the
 # refusal lands in the log, and before main_synced, so it comes before any AWS call.
@@ -1508,7 +1521,8 @@ bff_vpc() {
 }
 
 # bff_settings_set <the door's key or keys, comma-separated>: the function's environment, set from the keys
-# this run holds (INTERNAL_KEY, SERVICE_CODE, SERVICE_ACCESS_KEY, read from the box) and the one it is given.
+# this run holds (INTERNAL_KEY, SERVICE_CODE, SERVICE_ACCESS_KEY, read from the box) and the one it is given,
+# and BODY_ENCODING, which body_encoding_of answers for ENVNAME (the Lambda refuses to start without it named).
 # The deploy and a key run write it alike. The environment goes in from a 0600 file, never a command line;
 # the file is deleted at once, then the update is waited for. APP_ORIGIN is the app's own address, which every
 # passkey is checked against: CloudFront's name, kept for good.
@@ -1517,13 +1531,15 @@ bff_settings_set() {
   [ -n "$AUDIT_KEY" ] || die "bff_settings_set: audit_read first"
   # and the photo store's three, or a call that never read them would wipe them
   [ -n "$PHOTO_STORE_READ" ] || die "bff_settings_set: photo_store_read first"
+  local encoding
+  encoding=$(body_encoding_of "${ENVNAME:?bff_settings_set needs ENVNAME}") || exit 1
   (
     umask 077
     # STORAGE_BOXES goes in only when the stack holds boxes beyond the home box (other_boxes_read made it); without
-    # them the environment is the eight variables it always was.
-    STORAGE_BOXES=${STORAGE_BOXES_JSON:-} INTERNAL_ACCESS_KEY=$INTERNAL_KEY SERVICE_CODE=$SERVICE_CODE SERVICE_ACCESS_KEY=$SERVICE_ACCESS_KEY C_STORAGE_URL=http://$BOX_LISTEN_ADDR:$BOX_PORT APP_ORIGIN=${APP_ADDRESS%/} FRONT_DOOR_KEYS=$1 AUDIT_URL=$AUDIT_URL AUDIT_KEY=$AUDIT_KEY \
+    # them the environment is the nine variables it always was.
+    STORAGE_BOXES=${STORAGE_BOXES_JSON:-} INTERNAL_ACCESS_KEY=$INTERNAL_KEY SERVICE_CODE=$SERVICE_CODE SERVICE_ACCESS_KEY=$SERVICE_ACCESS_KEY C_STORAGE_URL=http://$BOX_LISTEN_ADDR:$BOX_PORT APP_ORIGIN=${APP_ADDRESS%/} FRONT_DOOR_KEYS=$1 AUDIT_URL=$AUDIT_URL AUDIT_KEY=$AUDIT_KEY BODY_ENCODING=$encoding \
       PHOTO_STORE_URL=${PHOTO_STORE_URL:-} PHOTO_STORE_KEY_ID=${PHOTO_STORE_KEY_ID:-} PHOTO_STORE_KEY_SECRET=${PHOTO_STORE_KEY_SECRET:-} \
-      jq -n '{Variables: ({C_STORAGE_URL: env.C_STORAGE_URL, INTERNAL_ACCESS_KEY: env.INTERNAL_ACCESS_KEY, SERVICE_CODE: env.SERVICE_CODE, SERVICE_ACCESS_KEY: env.SERVICE_ACCESS_KEY, APP_ORIGIN: env.APP_ORIGIN, FRONT_DOOR_KEYS: env.FRONT_DOOR_KEYS, AUDIT_URL: env.AUDIT_URL, AUDIT_KEY: env.AUDIT_KEY} + (if env.STORAGE_BOXES != "" then {STORAGE_BOXES: env.STORAGE_BOXES} else {} end) + (if env.PHOTO_STORE_URL != "" then {PHOTO_STORE_URL: env.PHOTO_STORE_URL, PHOTO_STORE_KEY_ID: env.PHOTO_STORE_KEY_ID, PHOTO_STORE_KEY_SECRET: env.PHOTO_STORE_KEY_SECRET} else {} end))}' \
+      jq -n '{Variables: ({C_STORAGE_URL: env.C_STORAGE_URL, INTERNAL_ACCESS_KEY: env.INTERNAL_ACCESS_KEY, SERVICE_CODE: env.SERVICE_CODE, SERVICE_ACCESS_KEY: env.SERVICE_ACCESS_KEY, APP_ORIGIN: env.APP_ORIGIN, FRONT_DOOR_KEYS: env.FRONT_DOOR_KEYS, AUDIT_URL: env.AUDIT_URL, AUDIT_KEY: env.AUDIT_KEY, BODY_ENCODING: env.BODY_ENCODING} + (if env.STORAGE_BOXES != "" then {STORAGE_BOXES: env.STORAGE_BOXES} else {} end) + (if env.PHOTO_STORE_URL != "" then {PHOTO_STORE_URL: env.PHOTO_STORE_URL, PHOTO_STORE_KEY_ID: env.PHOTO_STORE_KEY_ID, PHOTO_STORE_KEY_SECRET: env.PHOTO_STORE_KEY_SECRET} else {} end))}' \
       >"$WORK/bff-env.json"
   )
   aws lambda update-function-configuration --function-name "$BFF_NAME" \
@@ -1652,9 +1668,9 @@ audit_entry_problems() {
 # BFF_FN_QUERY: the only fields of the function's configuration the check reads, as --query. The
 # configuration's Environment.Variables hold the BFF's two access keys, so no read takes it whole: the
 # names come as a list and the two values the check compares are the non-secret ones (APP_ORIGIN,
-# C_STORAGE_URL). No key value reaches the shell, the here-strings below, or a temp file, on any environment.
+# C_STORAGE_URL) and the body encoding, which is `on` or `off`. No key value reaches the shell, the here-strings below, or a temp file, on any environment.
 # shellcheck disable=SC2034,SC2016 # check.sh reads it; the backticks are JMESPath's literal, not a substitution
-BFF_FN_QUERY='{VpcConfig: VpcConfig, Description: Description, Names: keys(Environment.Variables || `{}`), AppOrigin: Environment.Variables.APP_ORIGIN, Url: Environment.Variables.C_STORAGE_URL}'
+BFF_FN_QUERY='{VpcConfig: VpcConfig, Description: Description, Names: keys(Environment.Variables || `{}`), AppOrigin: Environment.Variables.APP_ORIGIN, Url: Environment.Variables.C_STORAGE_URL, BodyEncoding: Environment.Variables.BODY_ENCODING}'
 
 # function_network_verdict <the function, read by BFF_FN_QUERY> <subnet> <group> → yes, or no: in ridge's
 # subnet, under the BFF's group alone
@@ -1663,13 +1679,13 @@ function_network_verdict() {
     'if .VpcConfig.SubnetIds == [$s] and .VpcConfig.SecurityGroupIds == [$g] then "yes" else "no" end' <<<"$1"
 }
 
-# BFF_ENV_NAMES: the eight variables the function holds, sorted, and no other (never the super-admin key)
+# BFF_ENV_NAMES: the nine variables the function holds, sorted, and no other (never the super-admin key)
 # shellcheck disable=SC2034 # check.sh reads it
-BFF_ENV_NAMES=APP_ORIGIN,AUDIT_KEY,AUDIT_URL,C_STORAGE_URL,FRONT_DOOR_KEYS,INTERNAL_ACCESS_KEY,SERVICE_ACCESS_KEY,SERVICE_CODE
-# BFF_ENV_NAMES_PHOTOS: the same eight and the photo store's three, which check.sh wants: the photo is mandatory (with no store
-# no driver can deliver), so the eight alone are red
+BFF_ENV_NAMES=APP_ORIGIN,AUDIT_KEY,AUDIT_URL,BODY_ENCODING,C_STORAGE_URL,FRONT_DOOR_KEYS,INTERNAL_ACCESS_KEY,SERVICE_ACCESS_KEY,SERVICE_CODE
+# BFF_ENV_NAMES_PHOTOS: the same nine and the photo store's three, which check.sh wants: the photo is mandatory (with no store
+# no driver can deliver), so the nine alone are red
 # shellcheck disable=SC2034 # check.sh reads it
-BFF_ENV_NAMES_PHOTOS=APP_ORIGIN,AUDIT_KEY,AUDIT_URL,C_STORAGE_URL,FRONT_DOOR_KEYS,INTERNAL_ACCESS_KEY,PHOTO_STORE_KEY_ID,PHOTO_STORE_KEY_SECRET,PHOTO_STORE_URL,SERVICE_ACCESS_KEY,SERVICE_CODE
+BFF_ENV_NAMES_PHOTOS=APP_ORIGIN,AUDIT_KEY,AUDIT_URL,BODY_ENCODING,C_STORAGE_URL,FRONT_DOOR_KEYS,INTERNAL_ACCESS_KEY,PHOTO_STORE_KEY_ID,PHOTO_STORE_KEY_SECRET,PHOTO_STORE_URL,SERVICE_ACCESS_KEY,SERVICE_CODE
 # function_env_wanted <the boxes added, as stack_boxes names them, one a line or none> → the names the function should hold:
 # BFF_ENV_NAMES_PHOTOS, and STORAGE_BOXES after them exactly when the stack names a box beyond the home one (app.sh writes it
 # then, and only then), so a STORAGE_BOXES left behind after a box's removal is not what is wanted. Sorted, as function_env_names is.
@@ -1686,6 +1702,11 @@ function_env_names() {
 # function's APP_ORIGIN is the app's address with no trailing slash, the name its passkeys are bound to
 function_origin_verdict() {
   jq -r --arg a "${2%/}" 'if (.AppOrigin // "") == $a and $a != "" then "yes" else "no" end' <<<"$1"
+}
+
+# function_body_encoding <the function, read by BFF_FN_QUERY> → its BODY_ENCODING, empty when it holds none
+function_body_encoding() {
+  jq -r '.BodyEncoding // empty' <<<"$1"
 }
 
 # function_url <the function, read by BFF_FN_QUERY> → its C_STORAGE_URL, empty when it holds none

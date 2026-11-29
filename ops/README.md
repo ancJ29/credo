@@ -75,6 +75,11 @@ every such script calls exactly one of the two (the section "every script that r
 says what it does on production"), so a new script meets the same rule. The production plan must never
 name its stack `ridge`.
 
+The same list decides the body encoding: production is `on` and ridge `off`, by `body_encoding_of` in `ops/lib.sh`,
+written by `app.sh` and `keys.sh` into the function's `BODY_ENCODING` and, by `app.sh`, into the `index.html` it sends.
+A `BODY_ENCODING=on` or `off` in the run's own environment wins, for one deploy; `check.sh` reads the function's value
+back against the same answer.
+
 | Script | On production | Why |
 | --- | --- | --- |
 | `ops/stack.sh` | works | a change set is shown first, and a removal or replacement is refused unless named; the network and GitHub stacks sit under every environment |

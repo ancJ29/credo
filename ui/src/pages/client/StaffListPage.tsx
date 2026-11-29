@@ -9,7 +9,7 @@ import {
   type StaffSetup,
   staffConfig,
 } from '@credo/shared';
-import { NativeSelect, TextInput } from '@mantine/core';
+import { Group, NativeSelect, TextInput } from '@mantine/core';
 import { ActionRow } from '../../components/molecules/ActionRow';
 import { PageState } from '../../components/organisms/PageState';
 import { RecordList, type RecordItem } from '../../components/organisms/RecordList';
@@ -17,6 +17,7 @@ import {
   IconEye,
   IconKey,
   IconLock,
+  IconMail,
   IconPencil,
   IconPower,
   IconQrcode,
@@ -33,12 +34,15 @@ import classes from './staffList.module.css';
 import { CopyAge } from '../../parts/CopyAge';
 import type { PageProps } from '../../page';
 import { putDoc, useCopy } from '../../copies';
+import { AddPersonDialog } from '../../parts/AddPersonDialog';
 import { CodeDialog } from '../../parts/CodeDialog';
+import { EmailDialog } from '../../parts/EmailDialog';
 import { PasswordDialog } from '../../parts/PasswordDialog';
 import { QrDialog } from '../../parts/QrDialog';
 import { QuickView } from '../../parts/QuickView';
 import { SwitchOffDialog } from '../../parts/SwitchOffDialog';
 import { actsOf } from '../../staffActs';
+import { saveStaffTemplate } from '../../staffTemplate';
 import { phoneOf, phoneShown, unitName } from '../../staffNames';
 import {
   type Criteria,
@@ -90,7 +94,7 @@ function known(criteria: Criteria, setup: StaffSetup, choices: readonly CustomFi
 /** The staff, as the BFF lists them, in code order, narrowed by what the address holds: typed words,
  * a department, a position, a status, and the company's choice fields. Names
  * come from the staff setup as it stands, so a rename follows each person. */
-export function StaffListPage(page: PageProps) {
+export function StaffListPage({ adding = false, ...page }: PageProps & { adding?: boolean }) {
   const { user } = page;
   const { t, i18n } = useTranslation();
   const language = i18n.language as Language;
@@ -146,7 +150,7 @@ export function StaffListPage(page: PageProps) {
   // The quick view open (a person's id) and the dialog an act opened over the list: which act, on whom.
   const [quick, setQuick] = useState<string | null>(null);
   const [dialog, setDialog] = useState<{
-    act: 'password' | 'qr' | 'code' | 'switch';
+    act: 'password' | 'qr' | 'code' | 'email' | 'switch';
     id: string;
   } | null>(null);
   const shown = docs.find((doc) => doc.employee.id === quick);
@@ -160,7 +164,7 @@ export function StaffListPage(page: PageProps) {
     const department = unitName(person.department, setup.departments);
     const position = unitName(person.position, setup.positions);
     const phone = phoneOf(person);
-    const act = (what: 'password' | 'qr' | 'code' | 'switch') => () =>
+    const act = (what: 'password' | 'qr' | 'code' | 'email' | 'switch') => () =>
       setDialog({ act: what, id: person.id });
     return {
       key: person.id,
@@ -239,6 +243,15 @@ export function StaffListPage(page: PageProps) {
               },
             ]
           : []),
+        ...(may.email
+          ? [
+              {
+                label: t('person.emailOpen'),
+                icon: <IconMail size={ICON_SIZES.field} />,
+                onClick: act('email'),
+              },
+            ]
+          : []),
         ...(may.switch
           ? [
               {
@@ -274,9 +287,17 @@ export function StaffListPage(page: PageProps) {
     />
   );
 
+  // Nobody yet: the list's heading and filters give way to the empty state, which carries the acts.
+  const nobody = loaded.data !== null && everyone.length === 0;
   const add = can(user, 'staff.canCreate') && (
-    <ActionButton meaning="main" to="/staff/new">
+    <ActionButton meaning="main" to={`/staff/new${search}`}>
       {t('staff.add')}
+    </ActionButton>
+  );
+  // The root alone imports staff, as the import page's route checks (case-table row 4).
+  const importFile = user.root && (
+    <ActionButton meaning="other" to="/staff/import">
+      {t('staff.import')}
     </ActionButton>
   );
 
@@ -284,7 +305,9 @@ export function StaffListPage(page: PageProps) {
     <PageShell
       title={t('staff.title')}
       subtitle={
-        loaded.data ? t('staff.summary', { working, left: everyone.length - working }) : undefined
+        loaded.data && !nobody
+          ? t('staff.summary', { working, left: everyone.length - working })
+          : undefined
       }
       status={loaded.status}
       onRetry={loaded.reload}
@@ -298,84 +321,109 @@ export function StaffListPage(page: PageProps) {
               onRefresh={loaded.refresh}
             />
           )}
-          {/* The root alone imports staff, as the import page's route checks (case-table row 4). */}
-          {user.root && (
-            <ActionButton meaning="other" to="/staff/import">
-              {t('staff.import')}
-            </ActionButton>
-          )}
-          {add}
+          {!nobody && importFile}
+          {!nobody && add}
         </ActionRow>
       }
     >
-      <div className={classes.filters}>
-        <TextInput
-          {...named(t('staff.search'))}
-          className={classes.search}
-          leftSection={<IconSearch size={16} />}
-          placeholder={t('staff.searchPlaceholder')}
-          value={typed}
-          onChange={(event) => {
-            setTyped(event.currentTarget.value);
-            if (!composing.current) narrow({ q: event.currentTarget.value });
-          }}
-          onCompositionStart={() => {
-            composing.current = true;
-          }}
-          onCompositionEnd={(event) => {
-            composing.current = false;
-            narrow({ q: event.currentTarget.value });
-          }}
-        />
-        <NativeSelect
-          {...named(t('staff.status'))}
-          value={criteria.status}
-          onChange={(event) => narrow({ status: event.currentTarget.value as Status })}
-          data={[
-            { value: 'active', label: t('staff.statusActive') },
-            { value: 'inactive', label: t('staff.statusInactive') },
-            { value: 'all', label: t('staff.statusAll') },
-          ]}
-        />
-        {unitFilter(
-          t('staff.filterDepartment'),
-          t('staff.filterAllDepartments'),
-          'department',
-          setup.departments,
-        )}
-        {unitFilter(
-          t('staff.filterPosition'),
-          t('staff.filterAllPositions'),
-          'position',
-          setup.positions,
-        )}
-        {choices.map((field) => (
+      {!nobody && (
+        <div className={classes.filters}>
+          <TextInput
+            {...named(t('staff.search'))}
+            className={classes.search}
+            leftSection={<IconSearch size={16} />}
+            placeholder={t('staff.searchPlaceholder')}
+            value={typed}
+            onChange={(event) => {
+              setTyped(event.currentTarget.value);
+              if (!composing.current) narrow({ q: event.currentTarget.value });
+            }}
+            onCompositionStart={() => {
+              composing.current = true;
+            }}
+            onCompositionEnd={(event) => {
+              composing.current = false;
+              narrow({ q: event.currentTarget.value });
+            }}
+          />
           <NativeSelect
-            key={field.key}
-            {...named(field.label[language])}
-            value={criteria.choices[field.key] ?? ''}
-            onChange={(event) =>
-              narrow({ choices: { ...criteria.choices, [field.key]: event.currentTarget.value } })
-            }
+            {...named(t('staff.status'))}
+            value={criteria.status}
+            onChange={(event) => narrow({ status: event.currentTarget.value as Status })}
             data={[
-              {
-                value: '',
-                label: t('staff.filterAllOf', {
-                  field: lowerFirst(field.label[language], language),
-                }),
-              },
-              ...field.options.map((option) => ({
-                value: option.value,
-                label: option.label[language],
-              })),
+              { value: 'active', label: t('staff.statusActive') },
+              { value: 'inactive', label: t('staff.statusInactive') },
+              { value: 'all', label: t('staff.statusAll') },
             ]}
           />
-        ))}
-      </div>
-      {people.length === 0 ? (
-        <PageState state="empty">
-          {t(everyone.length === 0 ? 'staff.empty' : 'staff.noMatch')}
+          {unitFilter(
+            t('staff.filterDepartment'),
+            t('staff.filterAllDepartments'),
+            'department',
+            setup.departments,
+          )}
+          {unitFilter(
+            t('staff.filterPosition'),
+            t('staff.filterAllPositions'),
+            'position',
+            setup.positions,
+          )}
+          {choices.map((field) => (
+            <NativeSelect
+              key={field.key}
+              {...named(field.label[language])}
+              value={criteria.choices[field.key] ?? ''}
+              onChange={(event) =>
+                narrow({ choices: { ...criteria.choices, [field.key]: event.currentTarget.value } })
+              }
+              data={[
+                {
+                  value: '',
+                  label: t('staff.filterAllOf', {
+                    field: lowerFirst(field.label[language], language),
+                  }),
+                },
+                ...field.options.map((option) => ({
+                  value: option.value,
+                  label: option.label[language],
+                })),
+              ]}
+            />
+          ))}
+        </div>
+      )}
+      {nobody ? (
+        <PageState
+          state="empty"
+          title={t('staff.emptyTitle')}
+          add={
+            <Group gap="xs">
+              {importFile}
+              {add}
+              {user.root && (
+                <ActionButton
+                  meaning="other"
+                  onClick={() => void saveStaffTemplate(setup, language)}
+                >
+                  {t('staff.template')}
+                </ActionButton>
+              )}
+            </Group>
+          }
+          hint={
+            user.root
+              ? {
+                  text: t('staff.emptyHint'),
+                  link: t('staff.emptyHintLink'),
+                  to: '/settings/staff',
+                }
+              : undefined
+          }
+        >
+          {t('staff.empty')}
         </PageState>
+      ) : people.length === 0 ? (
+        <PageState state="empty">{t('staff.noMatch')}</PageState>
       ) : (
         <RecordList
           words={{
@@ -411,6 +459,7 @@ export function StaffListPage(page: PageProps) {
           }}
         />
       )}
+      {adding && <AddPersonDialog page={page} onClose={() => void navigate(`/staff${search}`)} />}
       {asked && (
         <>
           {asked.act === 'password' && (
@@ -435,6 +484,16 @@ export function StaffListPage(page: PageProps) {
               onConflict={() => void loaded.check()}
             />
           )}
+          {asked.act === 'email' && (
+            <EmailDialog
+              page={page}
+              person={asked.doc.employee}
+              version={asked.doc.version}
+              onClose={() => setDialog(null)}
+              onChanged={(next) => putDoc(client, 'staff', next)}
+              onConflict={() => void loaded.check()}
+            />
+          )}
           {asked.act === 'switch' && (
             <SwitchOffDialog
               page={page}
@@ -448,6 +507,18 @@ export function StaffListPage(page: PageProps) {
           )}
         </>
       )}
+    </PageShell>
+  );
+}
+
+/** Adding a person, from the address `/staff/new`: the list with the add dialog open over it, so a link keeps working and closing the dialog returns to the list as it was narrowed. Someone who may add but not see the staff gets the dialog over an empty page, which they leave for the first page they have. */
+export function StaffAddPage(page: PageProps) {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  if (can(page.user, 'staff.canView')) return <StaffListPage {...page} adding />;
+  return (
+    <PageShell title={t('staff.title')} status="ready">
+      <AddPersonDialog page={page} onClose={() => void navigate('/')} />
     </PageShell>
   );
 }

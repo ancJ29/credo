@@ -83,6 +83,7 @@ describe('the Lambda bundle', () => {
           SERVICE_ACCESS_KEY: tenant.accessKey,
           APP_ORIGIN: ORIGIN,
           FRONT_DOOR_KEYS: 'door-key-one',
+          BODY_ENCODING: 'off',
         },
       },
     );

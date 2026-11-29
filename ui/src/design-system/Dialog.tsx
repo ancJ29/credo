@@ -1,9 +1,10 @@
-import { Stack, Text, TextInput } from '@mantine/core';
+import { Stack, Text, Textarea, TextInput } from '@mantine/core';
 import { IconPower } from '@tabler/icons-react';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { Countdown } from '../components/atoms/Countdown';
+import { Fold } from '../components/atoms/Fold';
 import { CopyText } from '../components/molecules/CopyText';
 import { Dialog } from '../components/organisms/Dialog';
 import { QrCode } from '../parts/QrCode';
@@ -40,6 +41,29 @@ function DialogSample({ name }: { name: string }) {
             field={t('person.passwordShown')}
           />
           <Text>{t('person.passwordOnce')}</Text>
+        </Stack>
+      </Dialog>
+    );
+  else if (name === 'A form with a fold')
+    draw = (
+      <Dialog
+        {...shared}
+        subject={undefined}
+        title={t('addPerson.title')}
+        acts={{ main: { label: t('addPerson.submit'), onClick: close }, others: [cancel] }}
+      >
+        <Stack>
+          <TextInput label={t('addPerson.name')} required defaultValue={words.person} />
+          <TextInput label={t('addPerson.code')} description={t('addPerson.codeHint')} />
+          <Fold
+            title={t('addPerson.more')}
+            line={`${t('addPerson.shortName')}, ${t('addPerson.note')}`}
+          >
+            <Stack>
+              <TextInput label={t('addPerson.shortName')} />
+              <Textarea label={t('addPerson.note')} />
+            </Stack>
+          </Fold>
         </Stack>
       </Dialog>
     );

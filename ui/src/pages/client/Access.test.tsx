@@ -62,7 +62,7 @@ describe('a route guard', () => {
       ['/staff', words.staff.title],
       ['/staff-setup', words.settings.group.staff.name],
       ['/settings/staff', words.settings.group.staff.name],
-      ['/staff/new', words.addPerson.title],
+      ['/staff/new', words.staff.title],
     ] as const) {
       const root = openApp(path);
       expect(await screen.findByRole('heading', { level: 2, name: heading }), path).toBeTruthy();

@@ -87,6 +87,8 @@ import {
   OpenableRowStates,
   RowListStates,
   PersonAvatarStates,
+  PhotoPreviewStates,
+  FoldStates,
   SideSwitchStates,
   CheckListStates,
   CountdownStates,
@@ -599,8 +601,8 @@ export const ENTRIES: Entry[] = [
     name: 'Photos and codes',
     kind: 'Mantine’s own',
     description:
-      'Mantine’s own picture as the theme dresses it, with the sign-in QR code beside it: a person’s photo and its choose button, a delivery’s proof, a company’s logo, the code a phone reads to sign in. Its link, its countdown and the question a new code asks are the dialog’s, under Organisms.',
-    props: 'Image · FileButton · Avatar · QrCode (value, label)',
+      'Mantine’s own picture as the theme dresses it, with the sign-in QR code beside it: what the photo dialog holds (the picture as it will be kept, and its choose button), a delivery’s proof, a company’s logo, the code a phone reads to sign in. Its link, its countdown and the question a new code asks are the dialog’s, under Organisms.',
+    props: 'Image · FileButton · PhotoPreview · QrCode (value, label)',
     useWhen: [
       'A person’s or a company’s picture is shown, or chosen from a file on the device.',
       'A delivery’s proof is shown under its title.',
@@ -1166,10 +1168,12 @@ export const ENTRIES: Entry[] = [
     name: 'PersonAvatar',
     kind: 'Marks',
     description:
-      'A person’s picture: their photo, or their letters on a tone made from their name. It is drawn small in a list’s row and large on the person’s page; its letters are a mark beside the name, so a reader of the screen skips them, and its photo is named by the person.',
-    props: "name: string · letters: string · photo?: string | null · place: 'row' | 'page'",
+      'A person’s picture: their photo, or their letters on a tone made from their name. It is drawn small in a list’s row and large on the person’s page; its letters are a mark beside the name, so a reader of the screen skips them, and its photo is named by the person. Given an act to change the photo, it draws a camera at its corner, named for what it does.',
+    props:
+      "name: string · letters: string · photo?: string | null · place: 'row' | 'page' · onChange?: () => void",
     useWhen: [
       'A person is shown with a picture beside their name, in a list’s row or on their page, where the company keeps avatars.',
+      'The person’s page lets the photo be changed from the avatar itself: give it the act, and its camera is drawn.',
     ],
     dontUseWhen: [
       'A company’s logo or a client’s mark: that is LogoTile’s.',
@@ -1177,6 +1181,23 @@ export const ENTRIES: Entry[] = [
     ],
     instead: 'LogoTile',
     states: PersonAvatarStates,
+  },
+  {
+    group: 'Atoms',
+    name: 'Fold',
+    kind: 'Forms',
+    description:
+      'A folded block of a form, closed until a press opens it: its title, which names the press, and a line naming what it holds, which describes it, over what is inside.',
+    props: 'title: string · line: string · children: ReactNode',
+    useWhen: [
+      'A form asks a few fields always and keeps the rest for those who need them: fold the rest and say in its line what it holds.',
+    ],
+    dontUseWhen: [
+      'Pages of a screen that each have their own address: those are tabs.',
+      'A block that is always read: that is SectionCard’s.',
+    ],
+    instead: 'SectionCard',
+    states: FoldStates,
   },
   {
     group: 'Atoms',
@@ -1394,6 +1415,21 @@ export const ENTRIES: Entry[] = [
     ],
     instead: 'ActionButton',
     states: CopyTextStates,
+  },
+  {
+    group: 'Molecules',
+    name: 'PhotoPreview',
+    kind: 'Marks',
+    description:
+      'A picture as it will be kept: the large square, and the small circle it becomes in a list, side by side and stacked on a phone, each under its words; the person’s letters stand where there is no picture.',
+    props: 'name: string · letters: string · photo?: string | null',
+    useWhen: ['A person’s photo is chosen and the person sees what will be kept before saving it.'],
+    dontUseWhen: [
+      'A person beside their name: that is PersonAvatar’s.',
+      'A picture that is the content of a page, as a delivery’s proof: that is an image.',
+    ],
+    instead: 'PersonAvatar',
+    states: PhotoPreviewStates,
   },
   {
     group: 'Molecules',
@@ -1738,9 +1774,9 @@ export const ENTRIES: Entry[] = [
     name: 'PageState',
     kind: 'States',
     description:
-      'What a whole page shows in the place of its body when its data is not a list or a record: loading, failed with a retry, forbidden, nothing, empty with an add, or not found. A failed load is an error message with a default-look retry under it, the rest a title over words, spoken as a status; the loader is named and with a least height.',
+      'What a whole page shows in the place of its body when its data is not a list or a record: loading, failed with a retry, forbidden, nothing, empty with an add and, under it, a hint of words and one link, or not found. A failed load is an error message with a default-look retry under it, the rest a title over words, spoken as a status; the loader is named and with a least height.',
     props:
-      "state: 'loading' | 'failed' | 'forbidden' | 'nothing' | 'empty' | 'notFound' · title?: string · onRetry?: () => void · add?: ReactNode · children?: string",
+      "state: 'loading' | 'failed' | 'forbidden' | 'nothing' | 'empty' | 'notFound' · title?: string · onRetry?: () => void · add?: ReactNode · hint?: PageHint · children?: string",
     useWhen: [
       'A page’s data is loading, failed, forbidden, empty or missing, and the page says so in the place of its body.',
     ],

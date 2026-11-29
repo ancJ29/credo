@@ -2,12 +2,13 @@ import { type EmployeeDoc, type StaffSetup, staffConfig } from '@credo/shared';
 import { Stack, Text } from '@mantine/core';
 import { IconLogin } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
+import { ActionButton } from '../components/atoms/ActionButton';
 import { DetailField } from '../components/molecules/DetailField';
 import type { PageProps } from '../page';
 import { DetailCard } from './DetailCards';
-import { EmailPanel, PasskeysPanel } from './SignInPanels';
+import { PasskeysPanel } from './SignInPanels';
 
-/** The Sign-in tab of a person's page: the name they sign in with, whether they can yet and the email, for whoever may see the person; for the root, the email's panel and the passkeys held, removed behind a confirm. */
+/** The Sign-in tab of a person's page: the name they sign in with, whether they can yet and the email, for whoever may see the person; for the root, the way to the email's dialog and the passkeys held, removed behind a confirm. */
 export function PersonSignIn({
   page,
   doc,
@@ -15,8 +16,7 @@ export function PersonSignIn({
   ready,
   passkeys,
   onPasskeysRemoved,
-  onEmailChanged,
-  onConflict,
+  onOpenEmail,
 }: {
   page: PageProps;
   doc: EmployeeDoc;
@@ -24,8 +24,7 @@ export function PersonSignIn({
   ready: boolean;
   passkeys: number | null;
   onPasskeysRemoved: () => void;
-  onEmailChanged: (doc: EmployeeDoc) => void;
-  onConflict: () => void;
+  onOpenEmail: () => void;
 }) {
   const { t } = useTranslation();
   const { employee } = doc;
@@ -35,11 +34,16 @@ export function PersonSignIn({
     <Stack gap="lg">
       <DetailCard icon={<IconLogin size={14} />} title={t('person.tab.signIn')}>
         <DetailField label={t('person.signInName')} value={employee.code} />
-        {fields.email && !panel && (
+        {fields.email && (
           <DetailField
             label={t('person.emailTitle')}
             value={employee.email ?? t('person.emailNone')}
           />
+        )}
+        {panel && (
+          <ActionButton meaning="other" onClick={onOpenEmail}>
+            {t('person.emailOpen')}
+          </ActionButton>
         )}
         <Text>
           {!ready
@@ -49,16 +53,6 @@ export function PersonSignIn({
               : t('person.signInReady', { code: employee.code })}
         </Text>
       </DetailCard>
-      {panel && (
-        <EmailPanel
-          page={page}
-          id={employee.id}
-          version={doc.version}
-          email={employee.email ?? null}
-          onChanged={onEmailChanged}
-          onConflict={onConflict}
-        />
-      )}
       {passkeys !== null && (
         <PasskeysPanel
           page={page}

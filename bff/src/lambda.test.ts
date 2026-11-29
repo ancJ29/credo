@@ -1,3 +1,5 @@
+import { randomBytes } from 'node:crypto';
+import { scrambleJson, TUNNEL_TYPE, tunnelAnswerSchema, unscrambleJson } from '@credo/shared';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { freePort, freshTenant, startCStorage, type RunningCStorage } from '../tests/c-storage';
 import { CODE, ORIGIN, ROOT, seedTenant } from '../tests/tenant';
@@ -58,6 +60,7 @@ async function setUp() {
     SERVICE_ACCESS_KEY: tenant.accessKey,
     APP_ORIGIN: ORIGIN,
     FRONT_DOOR_KEYS: DOOR,
+    BODY_ENCODING: 'off',
   };
   const port = await freePort();
   const door = { 'x-front-door-key': DOOR };
@@ -131,6 +134,37 @@ describe('the Lambda entry', () => {
     }
   });
 
+  it('9: the tunnel’s sealed answer leaves as base64 bytes, and a sealed body that arrives as base64 opens', async () => {
+    const { handler, door, close } = await setUp();
+    try {
+      const sealed = await scrambleJson(
+        { method: 'GET', path: '/api/config', headers: { 'x-client-code': 'no-such-co' } },
+        randomBytes(16),
+      );
+      const answered = await handler(
+        {
+          ...httpApiEvent({
+            method: 'POST',
+            path: '/api/request',
+            headers: { ...door, 'content-type': TUNNEL_TYPE },
+            body: Buffer.from(sealed).toString('base64'),
+          }),
+          isBase64Encoded: true,
+        },
+        context,
+      );
+      expect(answered.statusCode).toBe(200);
+      expect(answered.isBase64Encoded).toBe(true);
+      expect(answered.headers['content-type']).toBe(TUNNEL_TYPE);
+      const opened = tunnelAnswerSchema.parse(
+        await unscrambleJson(Buffer.from(answered.body, 'base64')),
+      );
+      expect(opened.status).toBe(404);
+    } finally {
+      await close();
+    }
+  });
+
   it('answers an HTTP API event as the listener answers the same request', async () => {
     const { both, close } = await setUp();
     try {
@@ -199,7 +233,7 @@ describe('the Lambda entry', () => {
     ).toThrowError(
       expect.objectContaining({
         message:
-          'invalid environment: C_STORAGE_URL, SERVICE_CODE, SERVICE_ACCESS_KEY, APP_ORIGIN, FRONT_DOOR_KEYS',
+          'invalid environment: C_STORAGE_URL, SERVICE_CODE, SERVICE_ACCESS_KEY, APP_ORIGIN, FRONT_DOOR_KEYS, BODY_ENCODING',
       }) as Error,
     );
   });
