@@ -194,7 +194,7 @@ mkdir -p "$logdir" 2>/dev/null
 log="$logdir/$(date '+%Y%m%d-%H%M')-walk${names:--none}.log"
 
 main() {
-  local interrupted="" walks=() moved="" write="" checks_only="" bytes_from="" serial="" lanes=4 lanes_given=""
+  local interrupted="" walks=() moved="" write="" checks_only="" bytes_from="" serial="" lanes=4 lanes_given="" steady_all=""
   trap 'interrupted="at $(elapsed)"' INT TERM HUP
   refuse() {
     echo "== refused: $1"
@@ -210,6 +210,7 @@ main() {
         ;;
       --write) write=yes ;;
       --checks) checks_only=yes ;;
+      --steady) steady_all=yes ;;
       --serial)
         serial=yes
         lanes=1
@@ -227,7 +228,7 @@ main() {
         bytes_from="$2"
         shift
         ;;
-      -*) refuse "unknown option $1 (walks: $(walk_names | tr '\n' ' '); options: --moved --write --checks --lanes --serial)" ;;
+      -*) refuse "unknown option $1 (walks: $(walk_names | tr '\n' ' '); options: --moved --write --checks --lanes --serial --steady)" ;;
       *)
         walk_names | grep -qx "$1" || refuse "unknown walk '$1' (walks: $(walk_names | tr '\n' ' '))"
         walks+=("$1")
@@ -258,7 +259,7 @@ main() {
   }
 
   if [ -n "$bytes_from" ]; then
-    [ -z "$write$moved$checks_only$serial$lanes_given" ] || refuse "--bytes stands alone: not with --write, --moved, --checks, --lanes or --serial"
+    [ -z "$write$moved$checks_only$serial$lanes_given$steady_all" ] || refuse "--bytes stands alone: not with --write, --moved, --checks, --lanes, --serial or --steady"
     # Run 2 of a full run: files only, so no browser, no stack, no load check.
     echo "== 1/2 checks (elapsed $(elapsed))"
     local dirty_b tool_name walk
@@ -382,6 +383,31 @@ main() {
     done
   done
 
+  # The causes of steadiness, read once here: a walk's second stack pass is needed only where its pictures moved or are new against
+  # the bases (read below, on the fake) or where one of these changed since the walk last read 0 between its two stacks (the record,
+  # logs/steady-walks.txt). A cause that cannot be read is "unread", and counts as changed. The reading and comparing is TypeScript
+  # (scripts/src/walks.ts, `steady`); this only collects the values. The blob ids are HEAD's, which match the files on disk: the run
+  # refuses a dirty tree.
+  local steady_file="$root/logs/steady-walks.txt" common_causes causes_lines="" checked="" os_a os_b os_c os_now capture
+  blob_of() { git -C "$tree" rev-parse -q --verify "HEAD:$1" 2>/dev/null || echo unread; }
+  os_a="$(sw_vers -productVersion 2>/dev/null)"
+  os_b="$(sw_vers -buildVersion 2>/dev/null)"
+  os_c="$(uname -m 2>/dev/null)"
+  if [ -n "$os_a" ] && [ -n "$os_b" ] && [ -n "$os_c" ]; then os_now="$os_a,$os_b,$os_c"; else os_now=unread; fi
+  capture="$(blob_of walk/support.ts),$(blob_of scripts/src/running/pixels.ts)"
+  case "$capture" in *unread*) capture=unread ;; esac
+  common_causes="$(printf 'browser=chromium-%s,shell-%s\tplaywright=%s\tos=%s\tconfig=%s\tcapture=%s\tdeps=%s\tlanes=%s' \
+    "$chromium_rev" "${shell_dir##*-}" "$pw_version" "$os_now" "$(blob_of walk/playwright.config.ts)" "$capture" "$(blob_of pnpm-lock.yaml)" "$lanes")"
+  for walk in "${walks[@]}"; do
+    causes_lines="$causes_lines$(printf '%s\t%s\tspec=%s' "$walk" "$common_causes" "$(blob_of "walk/specs/$(walk_field "$walk" 2)")")"$'\n'
+  done
+  echo "  causes of steadiness: ${common_causes//$'\t'/; }; each walk's spec"
+  if [ -n "$steady_all" ]; then
+    for walk in "${walks[@]}"; do checked="$checked$walk"$'\t'"run"$'\t'"--steady asked every second pass"$'\n'; done
+  else
+    checked="$(printf '%s' "$causes_lines" | tool steady check "$steady_file" 2>&1)" || checked=""
+  fi
+
   # Nothing else of credo's running. A strays' choice from the process list: the leftovers of a
   # killed run (parent 1) are stopped below; a run with a live parent is someone's, and this refuses.
   local listing found kind pid cmd strays=() busy=() me
@@ -422,7 +448,7 @@ main() {
   fi
   stop_if_interrupted
 
-  mkdir -p "$run/out" "$run/jobs" || finish "red: cannot make $run" 1
+  mkdir -p "$run/out" "$run/jobs" "$run/decide" || finish "red: cannot make $run" 1
   : >"$results"
   : >"$run/raw.txt"
   echo "  pictures and results in $run"
@@ -457,6 +483,29 @@ main() {
       finish "red: the $name build exited $brc, so no pass ran; its text: $run/out/build-$name.out" 1
     }
   }
+  # The bases under the pictures' names (a base's own name carries the platform and the project), made before the passes: the
+  # fake's compare against them decides a second pass, and the count reads them again.
+  local bw_name bw_base
+  for walk in "${walks[@]}"; do
+    mkdir -p "$run/bases/$walk"
+    bw_name="$(walk_field "$walk" 7)"
+    for bw_base in "$tree/$(walk_field "$walk" 6)"/*.png; do
+      [ -e "$bw_base" ] || continue
+      cp "$bw_base" "$run/bases/$walk/$(basename "$bw_base" "$bw_name.png").png"
+    done
+  done
+  # Each walk's second pass: decided now where a cause changed or the record has no line for the walk ("run"); any other walk is
+  # "pending" until its fake's pictures (piece-1's full-1) are read against the bases. A file a walk: its verdict, a tab, its words.
+  local d_line d_verdict d_text
+  for walk in "${walks[@]}"; do
+    d_line="$(printf '%s' "$checked" | awk -F'\t' -v w="$walk" '$1 == w' | head -1)"
+    IFS=$'\t' read -r _ d_verdict d_text <<<"$d_line"
+    case "$d_verdict" in
+      skip) printf 'pending\t%s\n' "$d_text" >"$run/decide/$walk" ;;
+      run) printf 'run\truns (%s)\n' "$d_text" >"$run/decide/$walk" ;;
+      *) printf 'run\truns (the record could not be read)\n' >"$run/decide/$walk" ;;
+    esac
+  done
   echo "  building once into $run/build (elapsed $(elapsed))"
   if [ -n "$need_stack" ]; then build_one stack stack; w_built="stack"; fi
   if [ -n "$demo_build" ]; then build_one stack services "$demo_build"; w_built="${w_built:+$w_built, }services"; fi
@@ -543,15 +592,78 @@ main() {
   local job_total
   job_total="$(wc -l <"$run/jobs.list" | tr -d ' ')"
 
-  # A lane claims the next job by making its folder: mkdir is atomic, so two lanes never take one. `cursor` is the lane's own.
+  # A walk's second pass: "run", "skip" or "pending" (the walk's pictures not yet read against the bases). A pending walk whose deciding
+  # job (its fake; piece-1's full-1) has its done mark without a decision (the lane ended red) runs: nothing says it may be skipped.
+  decision_of() { # <walk>
+    local dw="$1" dv dphase dn ended=""
+    dphase=full-1
+    [ "$(walk_field "$dw" 3)" = - ] || dphase=fake
+    dn="$(awk -F'\t' -v w="$dw" -v p="$dphase" '$3 == w && $2 == p { print $1 }' "$run/jobs.list" | head -1)"
+    # the job's end is read before the decision, which a lane writes before the job's done mark: an end read here shows the decision
+    if [ -z "$dn" ] || [ -e "$run/jobs/$dn.done" ]; then ended=yes; fi
+    dv="$(cut -f1 "$run/decide/$dw" 2>/dev/null)"
+    case "$dv" in run | skip) echo "$dv" && return ;; esac
+    if [ -n "$ended" ]; then echo run; else echo pending; fi
+  }
+  skipped_walk() { [ "$(decision_of "$1")" = skip ]; } # <walk>
+  # A lane claims the next job by making its folder: mkdir is atomic, so two lanes never take one. A second pass of a walk not yet
+  # decided is claimed by no lane, and one decided "skip" by none at all; a lane with nothing to claim waits, once a second, while
+  # a decision is pending, and ends when none is (every job's done mark ends a decision's wait, however the job ended).
   claim_job() { # sets job_line; returns 1 when no job is left
-    while [ "$cursor" -lt "$job_total" ]; do
-      cursor=$((cursor + 1))
-      mkdir "$run/jobs/$cursor" 2>/dev/null || continue
-      job_line="$(sed -n "${cursor}p" "$run/jobs.list")"
-      return 0
+    local n waiting jphase_c jwalk_c
+    while :; do
+      waiting=""
+      for ((n = 1; n <= job_total; n++)); do
+        [ ! -e "$run/jobs/$n" ] || continue
+        job_line="$(sed -n "${n}p" "$run/jobs.list")"
+        IFS=$'\t' read -r _ jphase_c jwalk_c _ <<<"$job_line"
+        if [ "$jphase_c" = full-2 ]; then
+          case "$(decision_of "$jwalk_c")" in
+            skip) continue ;;
+            pending)
+              waiting=yes
+              continue
+              ;;
+          esac
+        fi
+        mkdir "$run/jobs/$n" 2>/dev/null || continue
+        return 0
+      done
+      [ -n "$waiting" ] || return 1
+      sleep 1
     done
-    return 1
+  }
+  # Decides a walk's second pass when its pictures are read against the bases, counts only: a picture moved or new sends it. The
+  # fake's pictures stand for full-1's, since a green run needs the two equal (and fake to full-1 is red where they are not);
+  # piece-1 has no fake, so its own full-1 stands. A base retired alone sends nothing, since no picture enters a base.
+  decide_on() { # <walk> <fake|full-1>
+    local dw="$1" from="$2" since out rc counts text label what="the fake" nmoved nnew
+    [ "$(cut -f1 "$run/decide/$dw" 2>/dev/null)" = pending ] || return 0
+    since="$(cut -f2 "$run/decide/$dw")"
+    label="fake to the bases: $dw"
+    [ "$from" = fake ] || {
+      what="its full-1"
+      label="full-1 as read for its second pass: $dw"
+    }
+    bounded "$run/decide/$dw.cmp" tool compare "$label" "$run/$from/$dw" "$run/bases/$dw" --bases --moved all --allow-retired
+    rc=$?
+    out="$(sed -n 1p "$run/decide/$dw.cmp")"
+    counts="$(printf '%s\n' "$out" | sed -n 's/.*pictures, \([0-9][0-9]*\) moved, \([0-9][0-9]*\) new, [0-9][0-9]* without a counterpart, \([0-9][0-9]*\) unreadable.*/\1 \2 \3/p')"
+    compare_stamp "$label"
+    echo "$out"
+    if [ "$rc" -ne 0 ] || [ -z "$counts" ]; then
+      text="runs (the pictures could not be read against the bases, read on $what)"
+      printf 'run\t%s\n' "$text" >"$run/decide/$dw.new"
+    elif [ "$counts" = "0 0 0" ]; then
+      text="not needed (nothing moved; $since)"
+      printf 'skip\t%s\n' "$text" >"$run/decide/$dw.new"
+    else
+      read -r nmoved nnew _ <<<"$counts"
+      text="runs ($nmoved moved, $nnew new against the bases, read on $what)"
+      printf 'run\t%s\n' "$text" >"$run/decide/$dw.new"
+    fi
+    mv "$run/decide/$dw.new" "$run/decide/$dw"
+    echo "  second pass, $dw: $text"
   }
 
   # A walk's two comparisons (fake to full-1, full-1 to full-2), each text and exit kept in $run/count/<walk>.<which>.out and
@@ -567,6 +679,7 @@ main() {
         [ "$(walk_field "$cw" 3)" != - ] || continue
         from_a=fake from_b=full-1 label="fake to full-1: $cw"
       else
+        ! skipped_walk "$cw" || continue
         from_a=full-1 from_b=full-2 label="full-1 to full-2: $cw"
       fi
       cstamp="$(compare_stamp "$label")"
@@ -580,7 +693,7 @@ main() {
   # (whichever lane ran it), one lane (the one whose mkdir wins) starts the walk's comparisons in the background.
   count_when_complete() { # <walk>
     local cw="$1" want have
-    want="$(awk -F'\t' -v w="$cw" '$3 == w' "$run/jobs.list" | wc -l | tr -d ' ')"
+    want="$(awk -F'\t' -v w="$cw" -v skip="$(decision_of "$cw")" '$3 == w && !(skip == "skip" && $2 == "full-2")' "$run/jobs.list" | wc -l | tr -d ' ')"
     have="$(awk -v w="$cw" '$2 == w' "$results" | wc -l | tr -d ' ')"
     [ "$have" -ge "$want" ] || return 0
     mkdir -p "$run/count"
@@ -593,12 +706,20 @@ main() {
   # refused (the gate lock, the browser gone) ends; the others go on, and the walk of the job it held reads red for the tests
   # it lacks. The lane ends when the comparisons it started have.
   lane_run() {
-    local lrc=0 cursor=0 job_line jn jphase jwalk jidx jof _ jpat
+    local lrc=0 job_line jn jphase jwalk jidx jof _ jpat
     set +m # the comparisons stay in this lane's process group, so the run's stop reaches them
     while claim_job; do
       IFS=$'\t' read -r jn jphase jwalk jidx jof _ jpat <<<"$job_line"
       pass_of "$jphase" "$jwalk" "$jpat" "$jidx" "$jof" "$jn"
       lrc=$?
+      # the walk's second pass is decided before the job's done mark: the fake's pictures, or piece-1's full-1, against the bases
+      if [ "$lrc" -eq 0 ]; then
+        if [ "$jphase" = fake ]; then
+          decide_on "$jwalk" fake
+        elif [ "$jphase" = full-1 ] && [ "$(walk_field "$jwalk" 3)" = - ]; then
+          decide_on "$jwalk" full-1
+        fi
+      fi
       : >"$run/jobs/$jn.done"
       [ "$lrc" -eq 0 ] || break
       count_when_complete "$jwalk"
@@ -612,6 +733,12 @@ main() {
   [ "$lane_total" -le "$job_total" ] || lane_total=$job_total
   echo "== 3/6 the passes: $lane_total lane(s) at once (elapsed $(elapsed))"
   echo "  $job_total passes in order: the fakes longest first, then the stack passes longest first; a free lane takes the next"
+  for walk in "${walks[@]}"; do
+    case "$(cut -f1 "$run/decide/$walk")" in
+      run) echo "  second pass, $walk: $(cut -f2 "$run/decide/$walk")" ;;
+      *) echo "  second pass, $walk: decided when its pictures are read against the bases" ;;
+    esac
+  done
   # Job control gives each lane a process group of its own, so a signal from the terminal reaches this
   # script alone and this script stops the lanes (TERM to every group), whatever stopped the run.
   set -m
@@ -681,12 +808,16 @@ main() {
   for walk in "${walks[@]}"; do
     [ "$(walk_field "$walk" 3)" = - ] || read_passes fake "$walk" "$(want_tests "$walk" 3)"
     read_passes full-1 "$walk" "$(want_tests "$walk" 4)"
-    read_passes full-2 "$walk" "$(want_tests "$walk" 4)"
+    if skipped_walk "$walk"; then
+      echo "  full-2 $walk: second pass not run ($(cut -f2 "$run/decide/$walk"))"
+    else
+      read_passes full-2 "$walk" "$(want_tests "$walk" 4)"
+    fi
   done
 
   echo "== 4/6 the raw count: every pixel that moved (elapsed $(elapsed))"
   echo "  the two comparisons of a walk started when its last pass ended (their lines are above, in the lanes' output); the bases next"
-  local w out rc base suffix view opts cdir="$run/count" which
+  local w out rc suffix view opts cdir="$run/count" which guard
   for w in "${walks[@]}"; do
     # a walk some pass of which never ran (a lane ended red or was stopped) is counted here, as before
     [ -e "$cdir/$w.done" ] || count_walk "$w"
@@ -701,14 +832,7 @@ main() {
       }
     done
     cat "$cdir/$w.raw" >>"$run/raw.txt"
-    # The bases under the pictures' names: a base's own name carries the platform and the project.
-    suffix="$(walk_field "$w" 7)"
     view="$run/bases/$w"
-    mkdir -p "$view"
-    for base in "$tree/$(walk_field "$w" 6)"/*.png; do
-      [ -e "$base" ] || continue
-      cp "$base" "$view/$(basename "$base" "$suffix.png").png"
-    done
     opts=(--bases --raw "$run/raw.txt")
     [ -z "$moved" ] || opts+=(--moved "$moved")
     [ -z "$write" ] || opts+=(--allow-retired)
@@ -721,8 +845,34 @@ main() {
       reds+=("full-1 to the bases: $w")
       red_walks+="$w "
     }
+    # The guard: a walk whose second pass did not run must have full-1 equal to its bases, whatever --moved says, so no base
+    # enters (or moves) without the two stacks agreeing.
+    if skipped_walk "$w"; then
+      guard="$(printf '%s\n' "$out" | sed -n '1s/.*pictures, \([0-9][0-9]*\) moved, \([0-9][0-9]*\) new,.*/\1 \2/p')"
+      [ "$guard" = "0 0" ] || {
+        echo "  red $w: its second pass did not run, but its full-1 moved or added pictures against the bases (${guard:-count unread}); no base is written for it"
+        reds+=("its second pass did not run: $w")
+        red_walks+="$w "
+      }
+    fi
   done
   stop_if_interrupted
+
+  # The record: a line for each walk whose second pass ran and whose full-1 to full-2 read 0 (and that is red nowhere else), with the
+  # causes it read at step 1; a skipped walk or a red one writes none.
+  local record_lines="" record_done
+  for w in "${walks[@]}"; do
+    skipped_walk "$w" && continue
+    case "$red_walks" in *" $w "*) continue ;; esac
+    [ "$(cat "$cdir/$w.full2.rc" 2>/dev/null)" = 0 ] || continue
+    record_lines="$record_lines$(printf '%s' "$causes_lines" | awk -F'\t' -v w="$w" '$1 == w')"$'\n'
+  done
+  if [ -n "${record_lines//$'\n'/}" ]; then
+    record_done="$(printf '%s' "$record_lines" | tool steady write "$steady_file" "$(date '+%m-%d %H:%M')" "$run" 2>&1)"
+    echo "  steady record: $record_done"
+  else
+    echo "  steady record: no walk to write"
+  fi
 
   echo "== 5/6 the bases (elapsed $(elapsed))"
   if [ -z "$write" ]; then
@@ -753,8 +903,18 @@ main() {
 
   echo "== 6/6 the verdict (elapsed $(elapsed))"
   printf '  %s\n' "${verdicts[@]}"
+  # the walks whose second pass did not run, apart from the comparisons above
+  local skipped_n=0
+  for w in "${walks[@]}"; do
+    skipped_walk "$w" || continue
+    [ "$skipped_n" -gt 0 ] || echo "  second pass not run, apart from the comparisons above:"
+    skipped_n=$((skipped_n + 1))
+    echo "    $w: $(cut -f2 "$run/decide/$w")"
+  done
+  local skipped_note=""
+  [ "$skipped_n" -eq 0 ] || skipped_note="; $skipped_n second pass(es) not needed"
   if [ ${#reds[@]} -eq 0 ]; then
-    finish "green: ${#verdicts[@]} comparisons, every raw count as asked; results in $run" 0
+    finish "green: ${#verdicts[@]} comparisons, every raw count as asked; results in $run$skipped_note" 0
   fi
   finish "red: $(printf '%s; ' "${reds[@]}")with the raw counts above; bring $log back" 1
 }
