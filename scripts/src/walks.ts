@@ -12,7 +12,7 @@ export type Io = {
 };
 
 const USAGE =
-  'usage: compare <label> <left> <right> [--bases [--allow-retired]] [--bytes] [--moved <screen>,…|all] [--raw <file>] | strays <root> <pid> | claim <browsers-dir> <revision>';
+  'usage: compare <label> <left> <right> [--bases [--allow-retired]] [--bytes] [--moved <screen>,…|all] [--raw <file>] | strays <root> <pid> | claim <browsers-dir> <revision> | steady check <record> | steady write <record> <time> <run folder>';
 
 /** A picture's screen: its name without the language and the width. */
 const screenOf = (name: string) => name.replace(/-(en|vi)-\d+\.png$/, '');
@@ -150,6 +150,84 @@ async function compare(
   return reds.length === 0 ? 0 : 1;
 }
 
+/** One walk's causes of steadiness, from a line on stdin: the walk, then each cause as `name=value`, tab apart. */
+type Causes = { walk: string; causes: [string, string][] };
+const parseCauses = (text: string): Causes[] =>
+  text
+    .split('\n')
+    .filter((line) => line.trim() !== '')
+    .map((line) => {
+      const [walk, ...fields] = line.split('\t');
+      return {
+        walk,
+        causes: fields.map((field) => {
+          const at = field.indexOf('=');
+          return [field.slice(0, at), field.slice(at + 1)] as [string, string];
+        }),
+      };
+    });
+
+/** `steady check`: for each walk on stdin, whether the record (a walk's last line is its record) shows the same causes
+ * when the walk last read 0 between its two stacks. A cause that changed, that was never recorded or that either side
+ * could not read ("unread") sends the second pass; the first one found is named with both values. One line a walk:
+ * `<walk>`, `skip` or `run`, and the words, tab apart. A missing or unreadable record sends every second pass. */
+async function steadyCheck(record: string, input: string, out: Io['out']) {
+  const text = await readFile(record, 'utf8').catch(() => '');
+  const last = new Map<string, string[]>();
+  for (const line of text.split('\n')) {
+    const fields = line.split('\t');
+    if (fields.length > 3) last.set(fields[0], fields);
+  }
+  for (const { walk, causes } of parseCauses(input)) {
+    const fields = last.get(walk);
+    if (!fields) {
+      out(`${walk}\trun\tno record of this walk reading 0 yet`);
+      continue;
+    }
+    const before = new Map(
+      fields.slice(3).map((f): [string, string] => [f.split('=')[0], f.slice(f.indexOf('=') + 1)]),
+    );
+    const changed = causes.find(
+      ([name, value]) => value === 'unread' || before.get(name) !== value,
+    );
+    if (!changed) {
+      out(`${walk}\tskip\tthe same causes since ${fields[1]}`);
+      continue;
+    }
+    const [name, value] = changed;
+    const was = before.get(name);
+    const wasText = was === undefined ? 'not recorded' : `was ${was}`;
+    out(
+      value === 'unread'
+        ? `${walk}\trun\t${name} could not be read (${wasText} at ${fields[1]})`
+        : `${walk}\trun\t${name} ${value}, ${wasText} at ${fields[1]}`,
+    );
+  }
+  return 0;
+}
+
+/** `steady write`: one line a walk on stdin appended to the record: the walk, the time, the run's folder and the causes. */
+async function steadyWrite(
+  record: string,
+  time: string,
+  run: string,
+  input: string,
+  out: Io['out'],
+) {
+  const lines = parseCauses(input).map(
+    ({ walk, causes }) =>
+      [walk, time, run, ...causes.map(([n, v]) => `${n}=${v}`)].join('\t') + '\n',
+  );
+  try {
+    await appendFile(record, lines.join(''));
+    out(`${lines.length} walks written to ${record}`);
+    return 0;
+  } catch (error) {
+    out(`unwritten: ${(error as Error).message}`);
+    return 1;
+  }
+}
+
 /** The commands `walk/run.sh` calls: `compare`, the raw count of two folders, and `strays`, the
  * leftover processes in a `ps` listing on stdin, and `claim`, the browser claim kept by the trunk (the
  * worktree listing on stdin; exit 1 when it cannot be made true). Exit 0 green, 1 red, 2 a call or a listing it
@@ -185,6 +263,12 @@ export async function walksCommand(argv: string[], io: Io): Promise<number> {
       io.out(`unclaimed: ${(error as Error).message}`);
       return 1;
     }
+  }
+  if (command === 'steady' && rest[0] === 'check' && rest.length === 2) {
+    return steadyCheck(rest[1], await io.stdin(), io.out);
+  }
+  if (command === 'steady' && rest[0] === 'write' && rest.length === 4) {
+    return steadyWrite(rest[1], rest[2], rest[3], await io.stdin(), io.out);
   }
   io.out(USAGE);
   return 2;

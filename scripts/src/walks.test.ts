@@ -351,3 +351,124 @@ describe('the claim, from a worktree listing', () => {
     expect((await run(['claim', '/nonexistent/browsers'])).code).toBe(2);
   });
 });
+
+describe('the steady record, read and written', () => {
+  const causes = (playwright: string, extra = '') =>
+    `piece-2\tplaywright=${playwright}\tos=15.1,24B,arm64${extra}\n`;
+  const recordIn = async (text: string) => {
+    const file = join(temp, `record-${count++}.txt`);
+    await writeFile(file, text);
+    return file;
+  };
+
+  it('the same causes skip, naming the time of the record', async () => {
+    const file = await recordIn(
+      'piece-2\t11-29 14:02\t/runs/a\tplaywright=1.64.0\tos=15.1,24B,arm64\n',
+    );
+
+    expect(await run(['steady', 'check', file], causes('1.64.0'))).toEqual({
+      code: 0,
+      lines: ['piece-2\tskip\tthe same causes since 11-29 14:02'],
+    });
+  });
+
+  it('a cause changed runs, named with both values, the first one found', async () => {
+    const file = await recordIn(
+      'piece-2\t11-29 14:02\t/runs/a\tplaywright=1.64.0\tos=15.1,24B,arm64\n',
+    );
+
+    expect((await run(['steady', 'check', file], causes('1.64.1'))).lines).toEqual([
+      'piece-2\trun\tplaywright 1.64.1, was 1.64.0 at 11-29 14:02',
+    ]);
+    expect(
+      (await run(['steady', 'check', file], 'piece-2\tos=15.2,24C,arm64\tplaywright=1.64.1\n'))
+        .lines,
+    ).toEqual(['piece-2\trun\tos 15.2,24C,arm64, was 15.1,24B,arm64 at 11-29 14:02']);
+  });
+
+  it('a cause the record never held, or that cannot be read, runs', async () => {
+    const file = await recordIn(
+      'piece-2\t11-29 14:02\t/runs/a\tplaywright=1.64.0\tos=15.1,24B,arm64\n',
+    );
+
+    expect((await run(['steady', 'check', file], causes('1.64.0', '\tspec=abc'))).lines).toEqual([
+      'piece-2\trun\tspec abc, not recorded at 11-29 14:02',
+    ]);
+    expect(
+      (await run(['steady', 'check', file], 'piece-2\tplaywright=unread\tos=15.1,24B,arm64\n'))
+        .lines,
+    ).toEqual(['piece-2\trun\tplaywright could not be read (was 1.64.0 at 11-29 14:02)']);
+    expect(
+      (await run(['steady', 'check', file], 'piece-2\tspec=unread\tplaywright=1.64.0\n')).lines,
+    ).toEqual(['piece-2\trun\tspec could not be read (not recorded at 11-29 14:02)']);
+  });
+
+  it('no record, an unreadable one, or only another walk’s line runs', async () => {
+    const other = await recordIn('team\t11-29 14:02\t/runs/a\tplaywright=1.64.0\n\n');
+
+    for (const file of [join(temp, 'no-such-record.txt'), temp, other]) {
+      expect((await run(['steady', 'check', file], causes('1.64.0'))).lines).toEqual([
+        'piece-2\trun\tno record of this walk reading 0 yet',
+      ]);
+    }
+  });
+
+  it('the last line of a walk is its record, and one line a walk is answered, blank lines passed over', async () => {
+    const file = await recordIn(
+      [
+        'piece-2\t11-28 09:00\t/runs/a\tplaywright=1.63.0',
+        'team\t11-29 10:00\t/runs/b\tplaywright=1.64.0',
+        'piece-2\t11-29 14:02\t/runs/c\tplaywright=1.64.0',
+        '',
+      ].join('\n'),
+    );
+
+    expect(
+      (
+        await run(
+          ['steady', 'check', file],
+          '\npiece-2\tplaywright=1.64.0\nteam\tplaywright=1.63.0\n',
+        )
+      ).lines,
+    ).toEqual([
+      'piece-2\tskip\tthe same causes since 11-29 14:02',
+      'team\trun\tplaywright 1.63.0, was 1.64.0 at 11-29 10:00',
+    ]);
+  });
+
+  it('write appends one line a walk: the walk, the time, the run and each cause, and check reads it back', async () => {
+    const file = join(temp, `record-${count++}.txt`);
+    await writeFile(file, 'team\t11-28 09:00\t/runs/a\tplaywright=1.63.0\n');
+
+    const written = await run(
+      ['steady', 'write', file, '11-29 14:02', '/runs/b'],
+      'piece-2\tplaywright=1.64.0\tos=15.1,24B,arm64\nteam\tplaywright=1.64.0\n',
+    );
+
+    expect(written).toEqual({ code: 0, lines: [`2 walks written to ${file}`] });
+    expect(await readFile(file, 'utf8')).toBe(
+      [
+        'team\t11-28 09:00\t/runs/a\tplaywright=1.63.0',
+        'piece-2\t11-29 14:02\t/runs/b\tplaywright=1.64.0\tos=15.1,24B,arm64',
+        'team\t11-29 14:02\t/runs/b\tplaywright=1.64.0',
+        '',
+      ].join('\n'),
+    );
+    expect((await run(['steady', 'check', file], 'team\tplaywright=1.64.0\n')).lines).toEqual([
+      'team\tskip\tthe same causes since 11-29 14:02',
+    ]);
+  });
+
+  it('a record that cannot be written is said, exit 1, and a call it does not understand is refused', async () => {
+    const lost = await run(
+      ['steady', 'write', join(temp, 'no-folder', 'record.txt'), 't', '/runs/b'],
+      'team\tplaywright=1.64.0\n',
+    );
+
+    expect(lost.code).toBe(1);
+    expect(lost.lines[0]).toMatch(/^unwritten: /);
+    expect((await run(['steady', 'check'])).code).toBe(2);
+    expect((await run(['steady', 'write', 'f', 't'])).code).toBe(2);
+    expect((await run(['steady', 'mend', 'f'])).lines[0]).toMatch(/^usage:/);
+  });
+});
