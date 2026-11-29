@@ -1,5 +1,5 @@
 # walk
-Stack: Playwright on Chromium · Gate: `pnpm check` from the root typechecks and lints this package and runs no spec; the real check is `walk/run.sh`, in the human's terminal · Ship: none
+Stack: Playwright on Chromium · Gate: `pnpm check` from the root typechecks and lints this package and runs no spec; the real check is the `walk` workflow on GitHub (`.github/workflows/walk.yml`, started by a push of `exp-walk`), and `walk/run.sh <walk> --fake-look` or `--only` for the small loops on the Mac · Ship: none
 
 The browser walks: one spec per walk, each screen shot in two languages at three widths, on the fake
 and on a stack, the pictures counted raw against each other and the committed bases.
@@ -64,8 +64,10 @@ is [Before a new screen](../docs/conventions/code.md#before-a-new-screen).
   `launchOptions`, or an edge falls two ways run by run; so do `--default-tile-width=4096`,
   `--default-tile-height=4096`, `--max-untiled-layer-width=4096` and `--max-untiled-layer-height=4096`,
   or the menu's gradient falls two ways from machine to machine ([the plan](../docs/plans/2026-10-31-walk-steady.md)).
-- **The bases are one Mac's:** their names end `-darwin` (`WALKS`), and `--write` replaces them only
-  after a green run.
+- **The bases are GitHub's runners':** their names end `-linux` (`BASES_OS` in `walk/run.sh`; `WALKS`' seventh column
+  names the project only), and only a green run on GitHub writes them (`--gh-join --write`, committed by the
+  session from the `walk-bases` artifact). On the Mac the verdict and `--write` refuse; `--fake-look` and
+  `--only` run and do not compare against the bases.
 - **`visual` reads these files as text:** a reformat of a spec, or a renamed `at`, reds `visual`.
 
 ## Where the rest is

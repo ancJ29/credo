@@ -5,6 +5,39 @@
 #   bash walk/run.sh <one walk> --only '<pattern>' [--fake-look] [--moved <screen>,…|all] [--lanes <1-8>] [--serial] [--checks]
 #   bash walk/run.sh <walk>… --fake-look [--moved <screen>,…|all] [--lanes <1-8>] [--serial] [--checks]
 #   bash walk/run.sh <walk>… --bytes <a run's folder>
+#   bash walk/run.sh --gh-build <folder> [<walk>…]      GitHub's three jobs (.github/workflows/walk.yml), never run by hand:
+#   bash walk/run.sh --gh-shard <folder> <k>            the build once and the shards' plan, one shard's passes, and the
+#   bash walk/run.sh --gh-join <folder> [--write]       verdict (below, "THE DAY'S WALK ON GITHUB")
+#
+# THE BASES ARE GITHUB'S, NOT THIS MAC'S: a base picture is named <screen>-<language>-<width><the table's seventh column>-linux.png
+# (BASES_OS, below), taken on GitHub's runners and written only by a green run there (--gh-join --write). On a machine that is not
+# that platform the verdict (no mode), --write and --steady refuse at once, exit 2: "== refused: the bases are linux's (GitHub's
+# runners) and this machine is darwin: the walk's verdict runs on GitHub, a push of exp-walk". The small loops run as they did,
+# --fake-look and --only, each saying in one line that the bases are not compared on this machine: they compare their own passes
+# (fake to full-1, full-1 to full-2), skip the compare against the bases, and the look has its tests and no pairs. --checks and
+# --bytes stay. WALK_OS stands in for the machine's platform (`uname -s`, lower case) in the stand-in tests only.
+#
+# THE DAY'S WALK ON GITHUB (the session makes an empty commit on exp-pre-merge's tip as exp-walk; the human pushes it): about 13 minutes
+# on the clock and about 80 runner minutes, estimated from the 11-26 measures (a job's setup 43 to 62 s with its caches restored;
+# piece 2's stack pass 452 to 540 s with its build, its fake 212 to 222 s). Three jobs, which run only on a runner (GITHUB_ACTIONS=true on
+# linux; each checks Node against .node-version, pnpm and Playwright as the Mac does, and reads no strays, load, gate lock or claim):
+#   --gh-build <folder> [<walk>…]  all twelve walks when none is named: builds the stack, the services walk's stack and the fake once
+#             into <folder>/build, lists each walk's tests, makes the job list with every walk's second pass in it (a walk's fake, its
+#             full-1 and full-2, a stack a test one job a test), packs it into at most 12 shards (longest first, each job into the
+#             least-loaded shard, so a test's two stack passes run on two runners) as <folder>/shards/<k>.txt, and prints the shard
+#             numbers as one JSON list (also <folder>/shards.json) for the workflow's matrix. <folder>/walks.txt names the walks.
+#   --gh-shard <folder> <k>  shard k's jobs in order, one at a time, each as the Mac's pass_of runs one (the stack or the fake from
+#             <folder>/build, then --inside); writes results-<k>.txt and pictures-<k>.tsv (each picture with its SHA-256 and whether it
+#             is kept or removed), removes each picture whose bytes equal its base's (the Mac's rule: byte-equal pictures are not
+#             sent), prints the runner's processor and image, and exits 1 when a pass is red.
+#   --gh-join <folder> [--write]  joins every shard's results, puts back each removed picture from the checkout's base of the same
+#             name and SHA-256, and runs steps 4 to 6 for every walk as the Mac does (each pass's tests; fake to full-1; full-1 to
+#             full-2; full-1 to the bases with --moved all; the raw count; the verdict as printed below). The moved pictures of each red
+#             comparison, both sides, at most 12 a comparison, go into <folder>/moved. With --write each green walk's bases are written
+#             into the checkout under the -linux names, the -darwin ones gone, and <folder>/bases holds what a commit needs: the changed
+#             and new bases with their paths, removed.txt, bases.sha256 (every base of the tree, from the repo root) and run.txt.
+#             It keeps no steady record: nothing on a runner outlives the run.
+# `main` being in the tree is the session's check before the push: a runner's shallow checkout has no main.
 #
 # Walks: piece-1, piece-2, admin-lists, office-orders, driver-deliveries, office-reconcile, operator, passkeys, services, root-password, team, delete-client (the table below). It takes every picture of each walk on the
 # fake UI (where the walk has one), then on the stack, then on fresh stacks again (only when it can matter, below), and counts raw the
@@ -88,8 +121,8 @@
 # TIME: about 13 minutes of passes for all twelve walks on four lanes (51 lane-minutes of passes in all, 18 of them second passes
 # that a run skips where nothing moved; piece 2's fake and its stack passes, six tests' stacks a pass, run at once), after about a minute to build. A line "== n/6" prints with the time elapsed and the
 # load; "-- stack k/K" within a pass.
-# Run it in YOUR terminal, on the Mac: it opens a browser (headless Chromium). Nothing else may test on
-# this Mac while it runs: it refuses on a busy Mac, and a loaded Mac moves pixels.
+# Run the small loops in YOUR terminal, on the Mac: they open a browser (headless Chromium). Nothing else may test on
+# this Mac while they run: they refuse on a busy Mac, and a loaded Mac moves pixels.
 #
 # WHAT YOU SHOULD SEE AT THE END: "== verdict: green" and "== done", exit 0. A red names every
 # comparison that moved and its raw count. Exit 1 red, 2 refused before acting (a line "== refused:"),

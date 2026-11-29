@@ -2,6 +2,7 @@
 # ops/full-run.sh --worktree <dir> --branch <branch> --walks <w1,w2,…> [--moved <screen,…|all>] [--subject <commit subject>]
 #   [--stem <log name>] [--node <vX.Y.Z>] [--lock <path>] [--run-lock <path>] [--check]
 # The one body of a piece's FULL RUN, in the human's terminal on the Mac: two runs of `walk/run.sh` in the piece's worktree, after the walk and visual package checks the gate has not just passed.
+# RETIRED FOR THE WALK: the bases are GitHub's runners' (-linux) and the Mac's run 1 refuses ("the walk's verdict runs on GitHub, a push of exp-walk"); the day's walk is the `walk` workflow (walk/run.sh's header). The script stays in place.
 # Each piece's one-off only calls this with its parameters (milestones D, B1, B2 each had a copy of this body).
 #   0. pnpm --filter @credo/walk check, then @credo/visual's (in the worktree), each verdict its exit code, both run
 #                                                              even when the first is red; either red refuses run 1.
