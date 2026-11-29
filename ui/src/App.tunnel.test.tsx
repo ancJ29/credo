@@ -7,7 +7,7 @@ import {
   tunnelRequestSchema,
   unscrambleJson,
 } from '@credo/shared';
-import { screen } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { drawApp } from '../tests/render';
 import { noPasskeys } from '../tests/unused';
@@ -85,7 +85,8 @@ describe('the app, over the tunnel or not', () => {
       expect(one.body).toBeInstanceOf(Uint8Array);
     }
     // Whatever else the screen asks as it opens, the first call is the settings read.
-    expect(inside).toHaveLength(crossed.length);
+    // The far side opens each call after it crossed, so the record of what was inside follows the crossing.
+    await waitFor(() => expect(inside).toHaveLength(crossed.length));
     expect(inside[0]).toBe('GET /api/config');
   });
 
