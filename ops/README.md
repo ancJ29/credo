@@ -584,7 +584,8 @@ v26.12.1, from nvm); `--lock` the gate lock it refuses on (default `<credo root>
 `<credo root>/.full-run-lock`); `--check` runs the refusals and shows the two commands, then stops, taking no lock. It never
 takes the gate lock: `walk/run.sh` refuses while it exists, and the gate waits while `.full-run-lock` exists. It takes `.full-run-lock` after the refusals, so two full runs
 cannot overlap, and releases it on green, red and interrupt. A lock left behind (a run killed hard) is refused on, never
-cleared by the script: the refusal names the owner and prints the `rm -rf` that clears it.
+cleared by the script: the refusal names the owner and prints the `rm -rf` that clears it. A gate lock whose owner's pid
+is `GATE_HOLDER` (a one-off that holds it and calls this script) is the caller's, and is not refused on.
 - **== refused: ...:** nothing ran; the line names why (a missing parameter, no worktree, the wrong branch, a dirty tree,
   the gate lock held with its owner, another full run's lock held with its owner, the wrong Node). It is in the log too.
 - **== verdict: red: ...:** the run and its failure are named (run 1 not green, more than base pictures in the tree, run 2
@@ -702,9 +703,16 @@ script, `walk`), `0+1skipped` is one that skipped a package, and neither is a pa
 the other four still show. It does not cover c-storage: that gate is `make check` in `services/c-storage/`.
 
 - **The lock is held by someone:** the log says by whom and waits; after 30 minutes it gives up. A lock left behind
-  (a run killed hard) is refused on, never cleared by the script: the refusal names the owner, says whether its pid
-  is still alive, and prints the one `rm -rf` that clears it only when the owner is gone or cannot be checked; a live
-  owner is told to be waited for, since a healthy full run (6 to 35 minutes) outlasts the 30-minute wait.
+  by a killed run clears itself: with no owner file in a folder older than a minute, with a dead owner pid, with a pid
+  that is alive but whose command line does not name the owner's script, or with an owner that started over three hours
+  ago, the gate logs one `old lock … cleared` line naming the old owner, then takes it (`lib.sh`'s `lock_orphan`;
+  nothing is killed). The owner file is one line, `pid=<pid> id=gate-<pid> started=… epoch=… script=… log=…`. A lock
+  whose owner's pid cannot be read is still refused on, with the one `rm -rf` that clears it; a live owner is told to
+  be waited for, since a healthy full run (6 to 35 minutes) outlasts the 30-minute wait.
+- **A one-off script holds the same lock** under its own `ONE_OFF_ID` (`lib.sh`'s `one_off_lock` and
+  `one_off_unlock`; the rule is [the gate lock](../docs/conventions/qa.md#the-gate-lock); `ops/one-off-template.sh` is the
+  script to copy; `ops/lock-test.sh` holds its cases, which `ops/test.sh` runs). It exports `GATE_HOLDER`, and the gate,
+  `ops/full-run.sh` and `walk/run.sh` take a lock whose owner's pid is that for the caller's.
 - **A full run is going:** `ops/full-run.sh` holds `.full-run-lock` for its whole time, and `walk/run.sh` stops its
   lanes and ends red when `.gate-lock` appears mid-run. So the gate waits (same loop, same 30 minutes, same refusal
   naming `.full-run-lock`) while that lock exists, and a short check never reddens a long run. A bare

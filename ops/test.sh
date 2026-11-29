@@ -15,7 +15,7 @@
 # name its own commit, the box above its floor, no key, address or password in its log) and the seed
 # workflow's guards.
 # Expected length: 7 to 12.5 minutes, as measured on 2026-11-27 (run it through ops/logged.sh with --expect 13);
-# ops/logged-test.sh (the runner's and the watcher's own tests) is about 30 seconds of it.
+# ops/logged-test.sh (the runner's and the watcher's own tests) is about 30 seconds of it, ops/lock-test.sh (the one-off lock's) about 40.
 set -euo pipefail
 # The tests' own marker: lib.sh's real_ok refuses the tests' two switches on an environment that may hold
 # real data unless this is set beside them.
@@ -1814,6 +1814,12 @@ rc=0
 LT_OUT=$(bash "$OPS_DIR/logged-test.sh" 2>&1) || rc=$?
 [ "$rc" = 0 ] || printf '%s\n' "$LT_OUT" | grep -E 'FAIL' | sed 's/^/  | /' || true
 check "the runner's and the watcher's own tests pass" 0 "$rc"
+
+echo "== the one-off lock (lib.sh's one_off_lock, lock_orphan, lock_clear: its own file, which also runs alone)"
+rc=0
+LK_OUT=$(bash "$OPS_DIR/lock-test.sh" 2>&1) || rc=$?
+[ "$rc" = 0 ] || printf '%s\n' "$LK_OUT" | grep -E 'FAIL' | sed 's/^/  | /' || true
+check "the one-off lock's own tests pass" 0 "$rc"
 
 echo "== the workflow's deploy job (a push to main or a press of ci on main only, never under act, one at a time, the account id masked; the app's gate and ship: rows 28 and 34)"
 WORKFLOW=$REPO_DIR/.github/workflows/ci.yml
@@ -5518,8 +5524,16 @@ printf 'pid 4242 started x for a,b\n' >"$FRLOCK/owner"
 fr
 check "with both held, the gate lock refuses first" 1 "$(grep -c 'the gate lock .* is held' "$FRW/out" || true)"
 check "  and the other's run lock is left as it was" 1 "$(grep -c '^pid 4242' "$FRLOCK/owner" || true)"
-rmdir "$FRW/gate-lock"
 rm -rf "$FRLOCK"
+# a gate lock whose owner's pid is GATE_HOLDER is the caller's: the refusal does not fire, the full run goes on
+printf 'pid=4242 id=0a1b2c3d started=T epoch=1 script=/x/one-off.sh log=none\n' >"$FRW/gate-lock/owner"
+GATE_HOLDER=4242 fr --check
+check "a gate lock held by the caller (GATE_HOLDER is the owner's pid) does not refuse, exit 0" 0 "$FR_RC"
+check "  and the log says whose it is" 1 "$(grep -c 'the gate lock .* is held by the calling run (pid 4242)' "$FRW/out" || true)"
+GATE_HOLDER=4243 fr --check
+check "a GATE_HOLDER that is not the owner's pid still refuses, exit 2" 2 "$FR_RC"
+rm -f "$FRW/gate-lock/owner"
+rmdir "$FRW/gate-lock"
 
 # row 4: the verdict names what moved, what is new, and each named screen that moved nothing, read from the
 # compare lines; --moved only asked (s1,s2,s3,s4,s5), and the counts still decide the exit
@@ -5554,6 +5568,7 @@ mkdir -p "$GW/bin"
 cat >"$GW/bin/pnpm" <<'STUB'
 #!/bin/sh
 echo "$*" >>"$GATE_CALLS"
+[ -z "${GATE_OWNER_SEEN:-}" ] || [ -s "$GATE_OWNER_SEEN" ] || cat "$GATE_LOCK/owner" >"$GATE_OWNER_SEEN" 2>/dev/null
 [ -z "${GATE_SLOW:-}" ] || sleep "$GATE_SLOW"
 if [ -n "${GATE_FAIL:-}" ]; then
   case "$*" in *"$GATE_FAIL"*) exit 1 ;; esac
@@ -5568,6 +5583,24 @@ chmod +x "$GW/bin/pnpm" "$GW/bin/uptime"
 echo "14:00  up 1 day,  2:00, 3 users,  load averages: 1.00 1.00 1.00" >"$GW/load-ok"
 echo "14:00  up 1 day,  2:00, 3 users,  load averages: 9.50 9.00 9.00" >"$GW/load-high"
 echo "garbage" >"$GW/load-bad"
+# a live holder (a sleep this section started, ended at its end) and a dead one (a process started and ended here)
+sleep 600 &
+GLIVE=$!
+sleep 0 &
+GDEAD=$!
+wait "$GDEAD" || true
+# a stand-in ps (the sandbox this is written in refuses ps): "ps -ww -p <pid> -o command=" prints $GW/psdir/<pid>, or nothing
+mkdir -p "$GW/psdir"
+cat >"$GW/bin/ps" <<'STUB'
+#!/bin/sh
+while [ $# -gt 0 ]; do
+  case "$1" in -p) pid=$2; shift ;; esac
+  shift
+done
+cat "$GATE_PSDIR/$pid" 2>/dev/null
+STUB
+chmod +x "$GW/bin/ps"
+echo "sleep 600" >"$GW/psdir/$GLIVE"
 GN=0 GRC=0 GOUT='' GLOG='' GCALLS=''
 # gate_run [VAR=value ...] -- <gate.sh arguments>: sets GRC, GOUT (the terminal), GLOG (the log), GCALLS (pnpm's calls)
 gate_run() {
@@ -5583,7 +5616,7 @@ gate_run() {
   : >"$GCALLS"
   GRC=0
   env -u CI -u GATE_HOLDER PATH="$GW/bin:$BASE_PATH" OPS_LOG_DIR="$GW/logs-$GN" GATE_CALLS="$GCALLS" GATE_LOCK="$GW/lock" GATE_RUN_LOCK="$GW/runlock" \
-    GATE_UPTIME_FILE="$GW/load-ok" GATE_POLL=1 GATE_WAIT_MAX=2 \
+    GATE_UPTIME_FILE="$GW/load-ok" GATE_POLL=1 GATE_WAIT_MAX=2 GATE_PSDIR="$GW/psdir" \
     ${envs[@]+"${envs[@]}"} bash "$OPS_DIR/gate.sh" "$@" >"$GOUT" 2>&1 || GRC=$?
   GLOG=$(find "$GW/logs-$GN" -name '*.log' 2>/dev/null | head -1 || true)
 }
@@ -5654,21 +5687,21 @@ check "  and took no lock" 0 "$([ -d "$GW/lock" ] && echo 1 || echo 0)"
 check "  and ran no step" 0 "$(wc -l <"$GCALLS" | tr -d ' ')"
 # a held lock names its owner
 mkdir "$GW/lock"
-echo "pid=99999 log=other-lane.log started=T" >"$GW/lock/owner"
+echo "pid=$GLIVE log=other-lane.log started=T" >"$GW/lock/owner"
 gate_run -- shared
-check "case 8: a held lock is waited for, naming its owner" 1 "$(seenre '^waiting: lock .* is held by: pid=99999 log=other-lane.log' "$GLOG")"
+check "case 8: a held lock is waited for, naming its owner" 1 "$(seenre "^waiting: lock .* is held by: pid=$GLIVE log=other-lane.log" "$GLOG")"
 check "  and the run gives up with exit 1" 1 "$GRC"
 check "  and ran no step" 0 "$(wc -l <"$GCALLS" | tr -d ' ')"
 # the step-3 property that matters most: a giving-up run leaves a foreign lock exactly where it was
-check "case 10b: a giving-up run leaves the foreign lock's owner as it was" "pid=99999 log=other-lane.log started=T" "$(cat "$GW/lock/owner")"
+check "case 10b: a giving-up run leaves the foreign lock's owner as it was" "pid=$GLIVE log=other-lane.log started=T" "$(cat "$GW/lock/owner")"
 check "  and the lock itself" 1 "$([ -d "$GW/lock" ] && echo 1 || echo 0)"
 # case 11: a nested call, whose holder is the lock's owner, does not take it, and the outer lock survives
-echo "pid=4242 log=outer started=T" >"$GW/lock/owner"
-gate_run GATE_HOLDER=4242 -- shared
+echo "pid=$GLIVE log=outer started=T" >"$GW/lock/owner"
+gate_run GATE_HOLDER=$GLIVE -- shared
 check "case 11: a nested call runs the steps" 0 "$GRC"
-check "  says it did not take the lock" 1 "$(hits "$GLOG" 'lock: not taken, held by the calling gate (pid 4242)')"
+check "  says it did not take the lock" 1 "$(hits "$GLOG" "lock: not taken, held by the calling gate (pid $GLIVE)")"
 check "  and runs all five steps" 5 "$(grep -c '^\[[1-5]/5\]' "$GLOG" || true)"
-check "  and the outer lock and its owner survive" "pid=4242 log=outer started=T" "$(cat "$GW/lock/owner")"
+check "  and the outer lock and its owner survive" "pid=$GLIVE log=outer started=T" "$(cat "$GW/lock/owner")"
 # a stale holder (not the owner) is not a nested call: it waits
 gate_run GATE_HOLDER=1111 -- shared
 check "case 11b: a holder that is not the owner waits like anyone" 1 "$(seenre '^waiting: lock' "$GLOG")"
@@ -5676,7 +5709,7 @@ check "case 11b: a holder that is not the owner waits like anyone" 1 "$(seenre '
 gate_run CI=1 GATE_UPTIME_FILE="$GW/load-high" -- shared
 check "case 12: under CI the gate runs green past a held lock and a high load" 0 "$GRC"
 check "  and the log says it skipped both" 1 "$(hits "$GLOG" 'lock: skipped, CI is set')"
-check "  and the foreign lock was left alone" "pid=4242 log=outer started=T" "$(cat "$GW/lock/owner")"
+check "  and the foreign lock was left alone" "pid=$GLIVE log=outer started=T" "$(cat "$GW/lock/owner")"
 rm -f "$GW/lock/owner"
 rmdir "$GW/lock"
 # case 9: an unreadable load refuses rather than taking the lock
@@ -5749,11 +5782,53 @@ check "  says its pid is alive" 1 "$(hits "$GLOG" "pid $$ is still alive")"
 check "R1: a live owner is waited for, so no rm -rf is printed" 0 "$(hits "$GLOG" "rm -rf")"
 check "  and the refusal says to wait and clear nothing" 1 "$(hits "$GLOG" "That run is still going: wait for it")"
 check "  and the lock is as it was" "pid=$$ log=other.log started=T" "$(cat "$GW/lock/owner")"
-echo "pid=999999 log=other.log started=T" >"$GW/lock/owner"
+# the four orphans (qa.md "The gate lock"): each is cleared with one logged line naming its owner, then the gate runs
+echo "pid=$GDEAD log=other.log started=T" >"$GW/lock/owner"
 gate_run -- shared
-check "M2: a dead owner is said to be not alive" 1 "$(hits "$GLOG" "pid 999999 is not alive")"
-check "R1: a dead owner gets the one command that clears it" 1 "$(hits "$GLOG" "clear it with: rm -rf '$GW/lock'")"
-check "  and is not told to wait" 0 "$(hits "$GLOG" "wait for it")"
+check "orphan 2: a dead owner's lock is cleared, the gate runs green, exit 0" 0 "$GRC"
+check "  the log names the old owner and why" 1 "$(seenre "^old lock .* cleared: the owner's pid $GDEAD is not alive; its owner was: pid=$GDEAD log=other.log" "$GLOG")"
+check "  all five steps ran" 5 "$(grep -c '^\[[1-5]/5\]' "$GLOG" || true)"
+check "  and the lock is free at the end" 1 "$(grep -c 'lock free at the end: yes' "$GLOG" || true)"
+mkdir "$GW/lock"
+echo "pid=$GLIVE id=gate-1 started=T epoch=$(date +%s) script=$OPS_DIR/gate.sh log=x" >"$GW/lock/owner"
+gate_run -- shared
+check "orphan 3: a live pid whose command line does not name the owner's script (reused) is cleared" 0 "$GRC"
+check "  the log says the pid was reused" 1 "$(seenre "^old lock .* cleared: pid $GLIVE is alive but its command line .* does not name gate.sh: the pid was reused" "$GLOG")"
+mkdir "$GW/lock"
+echo "pid=$GLIVE id=gate-1 started=T epoch=1 script= log=x" >"$GW/lock/owner"
+gate_run -- shared
+check "orphan 4: an owner older than three hours is cleared, exit 0" 0 "$GRC"
+check "  the log says it is hung and not stopped" 1 "$(seenre "^old lock .* cleared: the owner started more than 3 hours ago and pid $GLIVE is still alive" "$GLOG")"
+check "  and nothing was killed: the holder's process is still alive" 1 "$(kill -0 "$GLIVE" 2>/dev/null && echo 1 || echo 0)"
+mkdir "$GW/lock"
+touch -t 202001010000 "$GW/lock"
+gate_run -- shared
+check "orphan 1: a lock folder with no owner file, older than a minute, is cleared" 0 "$GRC"
+check "  the log says so" 1 "$(seenre "^old lock .* cleared: the lock folder has no owner file and is [0-9]*s old (a run killed while taking it); its owner was: no owner file" "$GLOG")"
+mkdir "$GW/lock"
+gate_run -- shared
+check "a lock folder with no owner file, just made, is waited for (a run taking it), exit 1" 1 "$GRC"
+check "  and is left as it was" 1 "$([ -d "$GW/lock" ] && echo 1 || echo 0)"
+rmdir "$GW/lock"
+# a live holder that does name its script, started just now, is waited for, never cleared
+bash -c 'sleep 600; :' gate-holder.sh &
+GNAMED=$!
+echo "bash gate-holder.sh" >"$GW/psdir/$GNAMED"
+mkdir "$GW/lock"
+echo "pid=$GNAMED id=gate-2 started=T epoch=$(date +%s) script=/somewhere/gate-holder.sh log=x" >"$GW/lock/owner"
+gate_run -- shared
+check "a live holder whose command line names its script is waited for, exit 1" 1 "$GRC"
+check "  and its lock is as it was" 1 "$([ -d "$GW/lock" ] && grep -q "^pid=$GNAMED id=gate-2 " "$GW/lock/owner" && echo 1 || echo 0)"
+kill "$GNAMED" 2>/dev/null || true
+{ wait "$GNAMED"; } 2>/dev/null || true
+rm -f "$GW/lock/owner"
+rmdir "$GW/lock"
+# the gate's own owner line: pid, id, start, epoch, script, log (the pnpm stand-in copies the owner file once)
+GATE_OWNER_SEEN=$GW/owner-seen
+gate_run GATE_OWNER_SEEN="$GATE_OWNER_SEEN" -- shared
+check "the owner line the gate writes holds pid, id, start, epoch, script and log" 1 \
+  "$(grep -c '^pid=[0-9][0-9]* id=gate-[0-9][0-9]* started=[0-9-]* [0-9:]* epoch=[0-9][0-9]* script=.*/gate.sh log=.*gate-shared.log$' "$GATE_OWNER_SEEN" || true)"
+mkdir "$GW/lock"
 echo "no pid here" >"$GW/lock/owner"
 gate_run -- shared
 check "M2: an owner with no readable pid says so" 1 "$(hits "$GLOG" "its pid could not be read")"
@@ -5795,6 +5870,8 @@ GLOG=$(find "$GW/logs-$GN" -name '*.log' | head -1)
 check "M3: once the full run's lock goes the gate runs and is green" 0 "$GRC"
 check "  having waited first" 1 "$(seenre '^waiting: a full run holds' "$GLOG")"
 check "  and having taken and freed its own lock" 1 "$(grep -c 'lock free at the end: yes' "$GLOG" || true)"
+kill "$GLIVE" 2>/dev/null || true
+wait "$GLIVE" 2>/dev/null || true
 
 # ---- the scripts' answer on an environment that may hold real data (docs/plans/2026-11-12-safe-scripts.md, cases 1 to 6)
 echo "== every script that reaches an environment says what it does on production (INVENTED_ENVS, refuse_real, real_ok)"

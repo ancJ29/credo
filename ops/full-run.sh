@@ -19,7 +19,8 @@
 #   --subject <text>   the bases commit's subject (default "test(walk): the bases of <walks>")
 #   --stem <name>      the log's name, logs/<YYYYMMDD-HHMM>-<stem>.log (default full-run)
 #   --node <vX.Y.Z>    the Node it needs, from nvm's folder (default v26.12.1)
-#   --lock <path>      the gate lock it refuses on, never takes (default <credo root>/.gate-lock)
+#   --lock <path>      the gate lock it refuses on, never takes (default <credo root>/.gate-lock); a lock whose owner's
+#                      pid is GATE_HOLDER, the caller's (a one-off that holds it), is not refused on
 #   --run-lock <path>  the full run's own lock, taken after the refusals and released at the end (default
 #                      <credo root>/.full-run-lock); a lock left behind is refused on, never cleared by this script
 #   --check            run the refusals and show the plan, then stop: nothing is run, committed or written
@@ -215,7 +216,10 @@ main() {
   [ "$branch" = "$BRANCH" ] || refuse "the worktree is on '$branch', not '$BRANCH'"
   dirty="$(git -C "$TREE" status --porcelain 2>&1)" || refuse "git status failed: $dirty"
   [ -z "$dirty" ] || refuse "the tree is not clean: $(printf '%s\n' "$dirty" | head -5 | tr '\n' ';')"
-  if [ -e "$LOCK" ]; then
+  # a gate lock whose owner's pid is GATE_HOLDER is the caller's (a one-off holding it, or a gate), not a stranger's
+  if [ -e "$LOCK" ] && [ -n "${GATE_HOLDER:-}" ] && [ "$(lock_owner_pid "$(cat "$LOCK/owner" 2>/dev/null)")" = "$GATE_HOLDER" ]; then
+    echo "  the gate lock $LOCK is held by the calling run (pid $GATE_HOLDER): not a stranger's"
+  elif [ -e "$LOCK" ]; then
     owner="$(cat "$LOCK/owner" 2>/dev/null || cat "$LOCK" 2>/dev/null || echo unreadable)"
     refuse "the gate lock $LOCK is held (owner: $(printf '%s' "$owner" | tr '\n' ' ')); wait for it"
   fi

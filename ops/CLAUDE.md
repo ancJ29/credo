@@ -14,6 +14,7 @@ What a person or CI runs against ridge and the hosting account. Not product code
 - **A script a person runs on this Mac, no environment:** `ops/pages-preview.sh`, with its own `refuse` and `say`.
 - **A filter, no log:** `ops/walks-digest.sh`.
 - **A wrapper that runs another command with a log, a beat and one exit line:** `ops/logged.sh`, on `lib.sh`'s `log_start` and `on_exit`; its reader is `ops/watch-log.sh`, and its tests are `ops/logged-test.sh`, which `ops/test.sh` runs ([the logged runner](README.md#the-logged-runner)).
+- **A one-off the human runs (in the credo root's `one-off/`, outside git):** copied from `ops/one-off-template.sh`, which holds the gate lock under the script's own `ONE_OFF_ID` through `lib.sh`'s `one_off_lock`, released by its EXIT trap, never `exec`ing a command while it holds it; its cases are `ops/lock-test.sh`, which `ops/test.sh` runs ([the gate lock](../docs/conventions/qa.md#the-gate-lock)).
 
 ## This package's own rules
 
