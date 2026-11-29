@@ -238,21 +238,17 @@ describe('an email on a person', () => {
     expect(screen.queryByRole('button', { name: words.person.openQr })).toBeNull();
   });
 
-  it('C: The root turns the QR sign-in off in the staff setup, where it starts on beside the email, and the person’s page then shows the email alone', async () => {
-    const { api } = openApp('/settings/staff');
+  it('C: The operator turns the QR sign-in off, where it starts on beside the email, and the person’s page then shows the email alone', async () => {
+    // The operator saved before the root's tab read the staff copy, as the same tab's console does.
+    openApp('/settings/staff', {
+      operator: true,
+      override: (_spied, original) =>
+        void original.setClientSignInMethods('demo', {
+          methods: { code: true, email: true, qr: false, passkey: true },
+          version: null,
+        }),
+    });
     await screen.findByRole('heading', { level: 2, name: words.settings.group.staff.name });
-    const email = screen.getByRole<HTMLInputElement>('checkbox', {
-      name: words.setup.fieldEmail,
-    });
-    const qr = screen.getByRole<HTMLInputElement>('checkbox', {
-      name: words.setup.fieldQr,
-    });
-    expect([email.checked, qr.checked]).toEqual([true, true]);
-
-    await userEvent.click(qr);
-    await userEvent.click(screen.getByRole('button', { name: words.settings.save }));
-    await screen.findByText(words.setup.saved);
-    expect((await api.getStaffSetup()).setup.fields).toMatchObject({ email: true, qr: false });
 
     await userEvent.click(menu().getByRole('link', { name: words.nav.staff }));
     await openFromList('Trần Văn Hùng');

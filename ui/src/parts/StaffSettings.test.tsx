@@ -194,40 +194,14 @@ describe('Settings › Staff', () => {
     expect(screen.getByText(wordsVi.setup.extraTitle)).toBeTruthy();
   });
 
-  it('The sign-in ticks are the root’s: the email is drawn ticked where the company never set it, an untick is saved and kept', async () => {
-    const { api } = openApp(PATH);
-    const email = await screen.findByRole<HTMLInputElement>('checkbox', {
-      name: words.setup.fieldEmail,
-    });
-    expect(email.checked).toBe(true);
-    expect(screen.queryByTestId('save-bar')).toBeNull();
+  it('5: Settings › Staff holds no sign-in methods: no tick for the email, the QR code or the passkey, and no such section', async () => {
+    openApp(PATH);
+    await title();
 
-    await user.click(email);
-    expect(email.checked).toBe(false);
-    expect(within(screen.getByTestId('save-bar')).getByText(/Sign-in methods/)).toBeTruthy();
-    await user.click(save());
-
-    await waitFor(async () =>
-      expect((await api.getStaffSetup()).setup.fields).toMatchObject({ email: false }),
-    );
-    expect(
-      screen.getByRole<HTMLInputElement>('checkbox', { name: words.setup.fieldEmail }).checked,
-    ).toBe(false);
-  });
-
-  it('The passkey tick is drawn ticked where the company never set it, and a save keeps an untick', async () => {
-    const { api } = openApp(PATH);
-    const passkey = await screen.findByRole<HTMLInputElement>('checkbox', {
-      name: words.setup.fieldPasskey,
-    });
-    expect(passkey.checked).toBe(true);
-
-    await user.click(passkey);
-    await user.click(save());
-
-    await waitFor(async () =>
-      expect((await api.getStaffSetup()).setup.fields).toMatchObject({ passkey: false }),
-    );
+    for (const name of [/email/i, /QR/i, /passkey/i]) {
+      expect(screen.queryByRole('checkbox', { name })).toBeNull();
+    }
+    expect(screen.queryByText(/Sign-in methods/)).toBeNull();
   });
 
   it('The bar names the parts changed, in the order the page draws them, and Undo puts them back', async () => {
@@ -235,21 +209,15 @@ describe('Settings › Staff', () => {
     await title();
     const warehouse = await opened('Kho');
     await user.type(warehouse.getByRole('textbox', { name: /^Name/ }), ' 2');
-    await user.click(screen.getByRole('checkbox', { name: words.setup.fieldQr }));
     await user.type(screen.getByRole('textbox', { name: words.setup.numberingPrefix }), 'X');
 
     const bar = within(screen.getByTestId('save-bar'));
     expect(
       bar.getByText(
         words.settings.dirtyMany
-          .replace('{{count}}', '3')
+          .replace('{{count}}', '2')
           .replace('{{group}}', words.settings.group.staff.name)
-          .replace(
-            '{{fields}}',
-            [words.setup.departments, words.setup.signInsTitle, words.setup.numberingTitle].join(
-              ', ',
-            ),
-          ),
+          .replace('{{fields}}', [words.setup.departments, words.setup.numberingTitle].join(', ')),
       ),
     ).toBeTruthy();
 
