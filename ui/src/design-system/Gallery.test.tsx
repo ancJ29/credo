@@ -233,30 +233,41 @@ describe('Gallery', () => {
   });
 
   // Walks every entry: 10 s, three times its alone time or more (item 671).
-  it('8: each component’s description and props in the table are its file’s doc comment and props', async () => {
-    const user = userEvent.setup();
-    open(BASE);
+  // One test a level, so each walks a share of the files: the whole walk took over a third of the
+  // timeout alone (5 to 6 s of 10 s, 2026-11-29), and a loaded machine passed it.
+  it.each([...new Set(Object.keys(SOURCES).map((path) => path.split('/').slice(-2)[0]))])(
+    '8: each component’s description and props in the table are its file’s doc comment and props, %s',
+    async (level) => {
+      const user = userEvent.setup();
+      open(BASE);
 
-    for (const [path, source] of Object.entries(SOURCES)) {
-      const text = source;
-      const name = path.split('/').pop()!.replace('.tsx', '');
-      const docMatch = /\/\*\* ([\s\S]*?) \*\/\nexport function/.exec(text);
-      expect(docMatch, `${path}: a one-block doc comment over \`export function\``).not.toBeNull();
-      const typedMatch = /export function \w+\(\{[^}]*\}: \{([\s\S]*?)\}\) \{/.exec(text);
-      expect(typedMatch, `${path}: props typed inline as \`({ ... }: { ... })\``).not.toBeNull();
-      const doc = docMatch![1];
-      const typed = typedMatch![1];
-      const props = typed
-        .split(/;|\n/)
-        .map((line) => line.trim())
-        .filter((line) => line !== '')
-        .join(' · ');
+      for (const [path, source] of Object.entries(SOURCES).filter(
+        ([each]) => each.split('/').slice(-2)[0] === level,
+      )) {
+        const text = source;
+        const name = path.split('/').pop()!.replace('.tsx', '');
+        const docMatch = /\/\*\* ([\s\S]*?) \*\/\nexport function/.exec(text);
+        expect(
+          docMatch,
+          `${path}: a one-block doc comment over \`export function\``,
+        ).not.toBeNull();
+        const typedMatch = /export function \w+\(\{[^}]*\}: \{([\s\S]*?)\}\) \{/.exec(text);
+        expect(typedMatch, `${path}: props typed inline as \`({ ... }: { ... })\``).not.toBeNull();
+        const doc = docMatch![1];
+        const typed = typedMatch![1];
+        const props = typed
+          .split(/;|\n/)
+          .map((line) => line.trim())
+          .filter((line) => line !== '')
+          .join(' · ');
 
-      await user.click(list().getByRole('link', { name }));
-      expect(part().getByText(doc)).toBeDefined();
-      expect(part().getByText(props)).toBeDefined();
-    }
-  }, 10_000);
+        await user.click(list().getByRole('link', { name }));
+        expect(part().getByText(doc)).toBeDefined();
+        expect(part().getByText(props)).toBeDefined();
+      }
+    },
+    10_000,
+  );
 
   it('9: on a part of two states or more “One at a time” shows one state and a row to pick another; a part of one state has no switch; another part opens on all states', async () => {
     const user = userEvent.setup();
@@ -1983,25 +1994,31 @@ describe('Gallery', () => {
   }, 10_000);
 
   // Walks every entry: 10 s, three times its alone time or more (item 671).
-  it('213 case 3: the side panel shows the part’s use lines under its description, before its props', () => {
-    for (const entry of ENTRIES) {
-      open(`${BASE}/${slugOf(entry.group)}/${slugOf(entry.name)}`);
-      const side = about();
-      const use = side.getByRole('heading', { level: 3, name: 'Use when' });
-      const dont = side.getByRole('heading', { level: 3, name: 'Don’t use when' });
-      for (const line of [...entry.useWhen, ...entry.dontUseWhen]) {
-        expect(side.getByText(line), entry.name).toBeDefined();
+  // One test a group, so each walks a share of the entries (the whole walk took 5 to 6 s of 10 s alone).
+  it.each([...new Set(ENTRIES.map((entry) => entry.group))])(
+    '213 case 3: the side panel shows the part’s use lines under its description, before its props, %s',
+    (group) => {
+      for (const entry of ENTRIES.filter((each) => each.group === group)) {
+        open(`${BASE}/${slugOf(entry.group)}/${slugOf(entry.name)}`);
+        const side = about();
+        const use = side.getByRole('heading', { level: 3, name: 'Use when' });
+        const dont = side.getByRole('heading', { level: 3, name: 'Don’t use when' });
+        for (const line of [...entry.useWhen, ...entry.dontUseWhen]) {
+          expect(side.getByText(line), entry.name).toBeDefined();
+        }
+        const before = (a: Node, b: Node) =>
+          Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+        expect(before(side.getByText(entry.description), use), entry.name).toBe(true);
+        expect(before(use, dont), entry.name).toBe(true);
+        expect(
+          before(dont, side.getByRole('heading', { level: 3, name: 'Props' })),
+          entry.name,
+        ).toBe(true);
+        cleanup();
       }
-      const before = (a: Node, b: Node) =>
-        Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
-      expect(before(side.getByText(entry.description), use), entry.name).toBe(true);
-      expect(before(use, dont), entry.name).toBe(true);
-      expect(before(dont, side.getByRole('heading', { level: 3, name: 'Props' })), entry.name).toBe(
-        true,
-      );
-      cleanup();
-    }
-  }, 10_000);
+    },
+    10_000,
+  );
 
   it('3: asks search engines not to list it and carries its title', () => {
     open(BASE);

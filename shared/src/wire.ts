@@ -459,6 +459,15 @@ export type RegistrationResponse = z.infer<typeof registrationResponseSchema>;
 export const authenticationResponseSchema = credentialSchema;
 export type AuthenticationResponse = z.infer<typeof authenticationResponseSchema>;
 
+/** Where the page learns that it is the local environment's own: `<meta name=… content="<credential
+ * id>">` in `index.html`, written by `pnpm local`'s front alone. The id is the data set's operator's
+ * walk passkey, which is public; never a secret. */
+export const LOCAL_PASSKEY_META = 'credo-local-passkey';
+
+/** The route `pnpm local`'s front answers itself, never passing it to the BFF: options in, a
+ * passkey's answer out. No other front has it. */
+export const LOCAL_PASSKEY_PATH = '/local/passkey';
+
 /** The challenge is signed, not stored: the options come with the token that binds it, and the
  * answer sends the token back. */
 const challengeToken = z.string().min(1);

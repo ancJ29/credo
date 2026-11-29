@@ -8,6 +8,7 @@ import { createApi } from './api';
 import { browserPasskeys } from './browserPasskeys';
 import { scrambledStore } from './copies';
 import { createDeviceStore } from './device';
+import { withLocalPasskey } from './localPasskeys';
 import { encodingOf, tunnelFetch } from './tunnel';
 
 /** On a production page every call to the BFF is one sealed `POST`, and the copies kept in the
@@ -37,7 +38,7 @@ function realParts() {
   return {
     api,
     device,
-    passkeys: browserPasskeys,
+    passkeys: withLocalPasskey(document, location, browserPasskeys),
     build: import.meta.env.VITE_CREDO_BUILD as string,
     today: undefined,
   };

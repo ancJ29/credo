@@ -11,7 +11,7 @@ import { DEMO_CODE, OPERATOR_NAME } from '@credo/shared/demo';
 import { build } from 'vite';
 import { createFront } from './running/front';
 import { createPhotoStore, newPhotoKey, type PhotoSink } from './running/photo-store';
-import { ROOT_NAME, seedClient, seedDemo } from './generator';
+import { ROOT_NAME, seedClient, seedDemo, setDemoRootPassword } from './generator';
 import { newKey, startStore } from './local-store';
 import { freePort, startProcess, waitUntilUp } from './running/processes';
 import { createSeeding, logToStderr } from './seeding';
@@ -70,7 +70,8 @@ export type RunningStack = {
   /** The demo client's code, whose link is `/login?client-code=<code>`. */
   clientCode: string;
   rootName: string;
-  /** Known to this process and to whoever it hands it to; stored nowhere readable. */
+  /** Known to this process and to whoever it hands it to; stored nowhere readable (on `pnpm local`
+   * alone it is the fixed local one, which the handle keeps for the command to print). */
   rootPassword: string;
   /** The data set's active operator, whose two passkeys are the fake's. */
   operatorName: string;
@@ -79,7 +80,8 @@ export type RunningStack = {
   operatorHandle: string;
   /** One of that operator's two passkeys as a walk can touch it, minted per stack: the credential's id
    * and user handle (base64url) and its private key (PKCS8, base64), as JSON. Handed to a command
-   * once, never printed, stored or committed. */
+   * once, never printed or committed. Under `pnpm local` alone it is also kept in the 0600 handle,
+   * and the front uses it to answer the page's passkey ceremony; no other stack keeps it. */
   operatorPasskey: string;
   /** The invited operator's one-time link to make their first passkey,
    * `<address>/operator/join#<token>`, made by the active one. Known to this process and to whoever
@@ -210,6 +212,11 @@ export type StartOptions = {
    * own under `dataDir`, the BFF's service registered on it. A stack started again on kept data
    * (`resume`) runs none: its keys are not kept. */
   moreBoxes?: string[];
+  /** `pnpm local` alone: the demo root's password is the one given (set after the data set, when the
+   * stack is not resuming) and the front answers the data set's operator's passkey ceremony with the
+   * stack's own walk passkey. Not in `withStack`'s options, so `pnpm stack`, `pnpm demo` and the walks
+   * cannot carry it. */
+  localSignIns?: { rootPassword: string };
   /** Stands the stack up again on data a stopped stack left: the keys that open it, kept from the
    * first start, and what the first start printed. The demo set is not made again, so the people
    * and the operator's session are not known to the resumed stack. */
@@ -218,7 +225,7 @@ export type StartOptions = {
     superAdminKey: string;
     service: { code: string; accessKey: string };
     auditKey: string;
-    demo: { rootPassword: string; operatorLink: string };
+    demo: { rootPassword: string; operatorLink: string; operatorPasskey?: string };
   };
 };
 
@@ -292,6 +299,12 @@ export async function startStack(
     const photos: PhotoSink = { store: photoStore.settingsAt(photoPort), keep: photoStore.keep };
 
     const seededDemo = resume ? null : await seedDemo(storage, undefined, photos);
+    if (seededDemo && options.localSignIns) {
+      await setDemoRootPassword(storage, options.localSignIns.rootPassword);
+    }
+    const operatorPasskey = seededDemo
+      ? JSON.stringify(seededDemo.operatorPasskey)
+      : (resume?.demo.operatorPasskey ?? '');
     let seeded = 0;
     const seeding = createSeeding(
       () => (options.seed ?? seedClient)(storage, `walk-${++seeded}`, undefined, undefined, photos),
@@ -314,6 +327,18 @@ export async function startStack(
       bffUrl,
       frontDoorKey,
       bodyEncoding: options.bodyEncoding,
+      ...(options.localSignIns && operatorPasskey
+        ? {
+            localPasskey: {
+              held: JSON.parse(operatorPasskey) as {
+                id: string;
+                privateKey: string;
+                userHandle: string;
+              },
+              origin: () => appOrigin,
+            },
+          }
+        : {}),
     });
     stops.unshift(() => new Promise((resolve) => front.close(resolve)));
     const { port: frontPort } = await listening(front, options.ports?.front);
@@ -356,10 +381,12 @@ export async function startStack(
       url: appOrigin,
       clientCode: DEMO_CODE,
       rootName: ROOT_NAME,
-      rootPassword: seededDemo ? seededDemo.rootPassword : resume!.demo.rootPassword,
+      rootPassword: seededDemo
+        ? (options.localSignIns?.rootPassword ?? seededDemo.rootPassword)
+        : resume!.demo.rootPassword,
       operatorName: OPERATOR_NAME,
       operatorHandle: seededDemo ? seededDemo.operatorHandle : '',
-      operatorPasskey: seededDemo ? JSON.stringify(seededDemo.operatorPasskey) : '',
+      operatorPasskey,
       operatorLink: seededDemo
         ? `${appOrigin}${joinLinkPath(seededDemo.invitedToken)}`
         : resume!.demo.operatorLink,

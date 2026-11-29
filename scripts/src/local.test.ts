@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import {
   type CStorageClient,
   createActivityClient,
+  passwordIsValid,
   recordKeys,
   storedClientSchema,
   tenantConfigSchema,
@@ -17,6 +18,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import {
   type Handle,
   LOCAL_PORTS,
+  LOCAL_ROOT_PASSWORD,
   type LocalIo,
   type LocalPaths,
   localPaths,
@@ -178,6 +180,16 @@ describe('the handle', () => {
   });
 });
 
+/** The data set's operator's passkey as the stack hands it: JSON, with a private key that is no key. */
+const PASSKEY = JSON.stringify({ id: 'cred-id', privateKey: 'not-a-key', userHandle: 'handle' });
+
+describe('the local sign-ins', () => {
+  it('has a root password that meets the app’s own rule', () => {
+    expect(passwordIsValid(LOCAL_ROOT_PASSWORD)).toBe(true);
+    expect(LOCAL_ROOT_PASSWORD).toBe('Demo1234!');
+  });
+});
+
 describe('local keep', () => {
   const stubStack = (stop: () => Promise<void>): StartedStack =>
     ({
@@ -186,6 +198,7 @@ describe('local keep', () => {
       rootName: 'root',
       rootPassword: 'pw-1',
       operatorLink: 'http://localhost:3180/operator/join#tok',
+      operatorPasskey: PASSKEY,
       dataDir: paths.data,
       facts: {
         ports: LOCAL_PORTS,
@@ -216,10 +229,20 @@ describe('local keep', () => {
         uiDir: join(paths.build, 'ui'),
         dir: paths.build,
       },
-      { dataDir: paths.data, ports, auditPorts },
+      {
+        dataDir: paths.data,
+        ports,
+        auditPorts,
+        localSignIns: { rootPassword: LOCAL_ROOT_PASSWORD },
+      },
     );
+    // the handle keeps the operator's passkey, for the next start and for the front
     expect(JSON.parse(await readFile(paths.handle, 'utf8'))).toEqual(
-      handleOf({ keeper: process.pid, dataDir: paths.data }),
+      handleOf({
+        keeper: process.pid,
+        dataDir: paths.data,
+        demo: { ...handleOf().demo, operatorPasskey: PASSKEY },
+      }),
     );
     ask();
     expect(await running).toBe(0);
@@ -230,9 +253,16 @@ describe('local keep', () => {
     const said = lines();
     const stop = vi.fn(() => Promise.resolve());
     const start = vi.fn(() => Promise.resolve(stubStack(stop)));
+    const stoppedDemo = { ...handleOf().demo, operatorPasskey: PASSKEY };
     await writeHandle(
       paths,
-      handleOf({ ports, dataDir: paths.data, stopped: { at: '09:00' }, keeper: 11 }),
+      handleOf({
+        ports,
+        dataDir: paths.data,
+        stopped: { at: '09:00' },
+        keeper: 11,
+        demo: stoppedDemo,
+      }),
     );
     const running = runLocal(['keep'], baseIo(said, { start, stopped: Promise.resolve() }));
 
@@ -241,17 +271,20 @@ describe('local keep', () => {
       dataDir: paths.data,
       ports,
       auditPorts,
+      localSignIns: { rootPassword: LOCAL_ROOT_PASSWORD },
       resume: {
         internalAccessKey: 'ik',
         superAdminKey: 'sk',
         service: { code: 'demo', accessKey: 'ak' },
         auditKey: 'audit-key',
-        demo: handleOf().demo,
+        demo: stoppedDemo,
       },
     });
     const now = (await readHandle()) as Handle;
     expect(now.stopped).toBeUndefined();
     expect(now.keeper).toBe(process.pid);
+    // the resumed stack hands its passkey back, so the handle keeps it
+    expect(now.demo.operatorPasskey).toBe(PASSKEY);
   });
 
   it('says why when the stack will not start, publishes no handle, and exits 1', async () => {
@@ -1195,8 +1228,9 @@ describe('local down', () => {
 
 describe('local up', () => {
   /** A keeper stand-in: a child that publishes the handle, then serves the front's port. */
-  const standIn = async (port: number, delayMs: number) => {
+  const standIn = async (port: number, delayMs: number, demo: Partial<Handle['demo']> = {}) => {
     const handle = handleOf({
+      demo: { ...handleOf().demo, ...demo },
       url: `http://localhost:${port}`,
       ports: { ...LOCAL_PORTS, front: port },
     });
@@ -1215,7 +1249,7 @@ describe('local up', () => {
   it('builds, starts the keeper, waits for the front and prints where to go and how to sign in', async () => {
     const port = await freePort();
     const said = lines();
-    const keeper = await standIn(port, 80);
+    const keeper = await standIn(port, 80, { rootPassword: LOCAL_ROOT_PASSWORD });
     const kept: { current: Started | null } = { current: null };
     const build = vi.fn(() =>
       Promise.resolve({ cStorage: 'c', audit: 'a', uiDir: 'u', dir: paths.build }),
@@ -1236,13 +1270,47 @@ describe('local up', () => {
         'building c-storage and the UI, then starting the stack: this may take up to 5 s, until 12:34',
       );
       expect(said.out).toContain('still working');
+      // a stopped environment from before this piece holds no passkey, so no operator line
       expect(said.out.slice(-4)).toEqual([
         `the environment is up at http://localhost:${port}`,
         `the demo client's link is http://localhost:${port}/login?client-code=demo`,
-        'sign in as root with the password pw-1',
-        `the invited operator joins by http://localhost:3180/operator/join#tok`,
+        'sign in as root with the password Demo1234!',
+        'the invited operator joins by http://localhost:3180/operator/join#tok, which makes a real passkey on this device',
       ]);
       expect(said.err).toEqual([]);
+    } finally {
+      await kept.current?.stop();
+    }
+  });
+
+  it('prints the operator’s line when the handle holds a passkey', async () => {
+    const port = await freePort();
+    const said = lines();
+    const keeper = await standIn(port, 60, {
+      rootPassword: LOCAL_ROOT_PASSWORD,
+      operatorPasskey: PASSKEY,
+    });
+    const kept: { current: Started | null } = { current: null };
+    try {
+      const status = await runLocal(
+        ['up'],
+        baseIo(said, {
+          ports: { ...ports, front: port },
+          build: () => Promise.resolve({ cStorage: 'c', audit: 'a', uiDir: 'u', dir: paths.build }),
+          keeper: async () => (kept.current = await keeper()),
+        }),
+      );
+
+      expect(status).toBe(0);
+      expect(said.out.slice(-5)).toEqual([
+        `the environment is up at http://localhost:${port}`,
+        `the demo client's link is http://localhost:${port}/login?client-code=demo`,
+        'sign in as root with the password Demo1234!',
+        `the operator signs in at http://localhost:${port}/operator with the sign-in button alone: this local stack answers for its passkey, and no device is asked`,
+        'the invited operator joins by http://localhost:3180/operator/join#tok, which makes a real passkey on this device',
+      ]);
+      expect(said.out.join('\n')).not.toContain('cred-id');
+      expect(said.out.join('\n')).not.toContain('not-a-key');
     } finally {
       await kept.current?.stop();
     }

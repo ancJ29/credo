@@ -36,6 +36,11 @@ export const LOCAL_PORTS: StackFacts['ports'] = {
   seedDoor: 3183,
 };
 
+/** The demo root's password on `pnpm local`, the same on every run: a person can remember and type
+ * it, and it meets the app's rule (`passwordIsValid`). Sign-in does not apply the rule, so the
+ * record is the product's own write of it. Local alone: `pnpm stack` and the walks make a new one. */
+export const LOCAL_ROOT_PASSWORD = 'Demo1234!';
+
 /** The audit service's two ports, the keyed one and the open one, fixed beside the four. */
 export const LOCAL_AUDIT_PORTS = { keyed: 3184, open: 3185 };
 
@@ -70,7 +75,16 @@ export type Handle = StackFacts & {
   keeper: number;
   dataDir: string;
   url: string;
-  demo: { clientCode: string; rootName: string; rootPassword: string; operatorLink: string };
+  demo: {
+    clientCode: string;
+    rootName: string;
+    rootPassword: string;
+    operatorLink: string;
+    /** The data set's operator's walk passkey, as JSON with its private key: under `pnpm local`
+     * alone, kept here (0600, with c-storage's keys) for the front to answer the page's passkey
+     * ceremony, and never printed. Absent from a handle written before the front did. */
+    operatorPasskey?: string;
+  };
   /** Set by `stop`, and by nothing else: the processes are ended on purpose and the data is kept
    * to be resumed. A handle without it whose processes are gone is a crashed run. */
   stopped?: { at: string };
@@ -262,7 +276,14 @@ async function up(io: LocalIo) {
   io.out(`the environment is up at ${handle.url}`);
   io.out(`the demo client's link is ${handle.url}/login?client-code=${handle.demo.clientCode}`);
   io.out(`sign in as ${handle.demo.rootName} with the password ${handle.demo.rootPassword}`);
-  io.out(`the invited operator joins by ${handle.demo.operatorLink}`);
+  if (handle.demo.operatorPasskey) {
+    io.out(
+      `the operator signs in at ${handle.url}/operator with the sign-in button alone: this local stack answers for its passkey, and no device is asked`,
+    );
+  }
+  io.out(
+    `the invited operator joins by ${handle.demo.operatorLink}, which makes a real passkey on this device`,
+  );
   return 0;
 }
 
@@ -291,6 +312,7 @@ async function keep(io: LocalIo) {
         dataDir: paths.data,
         ports,
         auditPorts,
+        localSignIns: { rootPassword: LOCAL_ROOT_PASSWORD },
         ...(resume && {
           resume: {
             internalAccessKey: resume.cStorage.internalAccessKey,
@@ -312,6 +334,7 @@ async function keep(io: LocalIo) {
         rootName: stack.rootName,
         rootPassword: stack.rootPassword,
         operatorLink: stack.operatorLink,
+        ...(stack.operatorPasskey && { operatorPasskey: stack.operatorPasskey }),
       },
     });
     io.out(`listening: the stack stands at ${stack.url}`);

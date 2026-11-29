@@ -14,6 +14,14 @@ const WORD = '·';
  * slow machine reads the page. Every word is
  * made one dot, a text and each aria-label, placeholder, title and alt, so the snapshot keeps the
  * markup and not the partners' words. */
+/* Mantine's random id is `mantine-` and `Math.random().toString(36).slice(2, 11)`: one to nine
+ * characters (a short random number has fewer digits), so the mask takes one to nine, and only in
+ * the attributes that carry an id, never in a class such as `mantine-focus-auto`. */
+const ID_ATTRIBUTE = /\b(id|for|aria-controls|aria-labelledby|aria-describedby)="([^"]*)"/g;
+const maskIds = (_whole: string, name: string, value: string) =>
+  `${name}="${value.replace(/mantine-[a-z0-9]{1,9}(?=-|\s|$)/g, 'mantine-ID')}"`;
+const maskMantineIds = (html: string) => html.replace(ID_ATTRIBUTE, maskIds);
+
 const markup = () => {
   const page = document.body.cloneNode(true) as HTMLElement;
   for (const style of page.querySelectorAll('style')) style.remove();
@@ -26,11 +34,20 @@ const markup = () => {
       if (element.hasAttribute(name)) element.setAttribute(name, WORD);
     }
   }
-  return page.innerHTML
-    .replace(/mantine-[a-z0-9]{9}(?=["-])/g, 'mantine-ID')
+  return maskMantineIds(page.innerHTML)
     .replace(/ data-initialized="true"/g, '')
     .replace(/ data-resizing="true"/g, '');
 };
+
+describe('the id mask', () => {
+  it('9: masks a random Mantine id of 7, 8 and 9 characters and leaves a class alone', () => {
+    const html = (id: string) =>
+      `<label for="mantine-${id}" class="mantine-focus-auto" id="mantine-${id}-label" aria-controls="mantine-${id}">`;
+    for (const id of ['gmg81g1', 'gmg81g1x', 'gmg81g1xy']) {
+      expect(maskMantineIds(html(id))).toBe(html('x').replaceAll('mantine-x', 'mantine-ID'));
+    }
+  });
+});
 
 describe('the screens already inside the app’s frame', () => {
   it('9: the session-ended prompt keeps the markup it had', () => {
