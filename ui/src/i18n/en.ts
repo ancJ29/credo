@@ -242,6 +242,25 @@ export const en = {
     switchesFailed: 'Not saved. Your ticks are kept; please try again.',
     switchesConflict:
       'These were saved by someone else first. The ticks now show what is saved; your change was not.',
+    methodsButton: 'Sign-in methods',
+    methodsTitle: 'Sign-in methods for {{name}}',
+    methodsIntro:
+      'Choose how {{name}}’s people sign in. A change applies from their next sign-in; no one is signed out.',
+    methodCode: 'Staff code and password',
+    methodCodeLine: 'The staff code, or root for the company’s root, with the password.',
+    methodEmail: 'Email and password',
+    methodEmailLine: 'The email the root gives a person, as a second sign-in name.',
+    methodQr: 'QR code',
+    methodQrLine: 'Sign in on a phone, valid for 15 minutes, one use.',
+    methodPasskey: 'Passkey',
+    methodPasskeyLine: 'Face, fingerprint or the device PIN.',
+    methodsSave: 'Save methods',
+    methodsSaved: 'Saved. The company’s people sign in this way from their next sign-in.',
+    methodsNoWayIn:
+      'Keep at least one method on: with none, no one of the company can sign in, its root included.',
+    methodsConflict:
+      'These were saved by someone else first. The ticks now show what is saved; your change was not.',
+    methodsFailed: 'Not saved. Your ticks are kept; please try again.',
     deleteClient: 'Delete',
     deleteClientTitle: 'Delete {{name}}',
     deleteClientIntro:
