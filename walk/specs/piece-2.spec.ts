@@ -571,7 +571,7 @@ async function walk(page: Page, language: Language, width: number) {
   await ownMenu(words.user.signOut);
   await press(words.auth.passkey);
   await expect(
-    page.getByRole('main').getByRole('button', { name: 'Trần Văn Hùng', exact: true }),
+    page.getByRole('banner').getByRole('button', { name: 'Trần Văn Hùng', exact: true }),
   ).toBeVisible();
   await expect(title(words.ownPasskey.title)).toBeVisible();
   await at('staff-27-passkey-sign-in');
@@ -823,7 +823,7 @@ async function walk(page: Page, language: Language, width: number) {
   await open(page, language, { path: qrAddress(page, false), out: true, signIns: true });
   await expect(title(words.staff.title)).toBeVisible();
   await expect(
-    page.getByRole('main').getByRole('button', { name: 'Phạm Quốc Bảo', exact: true }),
+    page.getByRole('banner').getByRole('button', { name: 'Phạm Quốc Bảo', exact: true }),
   ).toBeVisible();
   await at('phone-1-signed-in');
 
