@@ -759,12 +759,36 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
     }).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['aria-expanded', 'data-expanded'] });
     note('installed, the first menu button ' + (button() ? 'found' : 'missing'));
   })()`);
-  await page.getByRole('button', { name: words.person.moreActs }).first().click();
+  // The page is at its top before the press, so the press scrolls nothing and the menu is placed once, for the page the
+  // picture shows (a click that scrolled the button into view placed it for that scroll, and the picture's own scroll to the
+  // top then flipped it, upward or downward by the moment, differing between the fake and the stack).
+  await page.evaluate('window.scrollTo(0, 0)');
+  const moreActs = page.getByRole('button', { name: words.person.moreActs }).first();
+  await expect(moreActs).toBeInViewport({ ratio: 1 });
+  await moreActs.click();
   // The pointer is parked and the page scrolled to the top as the picture will do, and the menu must
   // still stand after it: a menu closed by then fails here, rather than moving a picture.
   await page.mouse.move(0, 0);
   await page.evaluate('window.scrollTo(0, 0)');
   await expect(page.getByRole('menuitem', { name: words.staff.viewQuick })).toBeVisible();
+  // The dropdown's place holds still across three frames (its side and its rect), so floating-ui's last re-place is done
+  // before the picture, whatever the scroll or a resize did to it.
+  await page.locator('.mantine-Menu-dropdown').evaluate(async (dropdown) => {
+    const frame = () => new Promise((done) => requestAnimationFrame(done));
+    const place = () => {
+      const r = dropdown.getBoundingClientRect();
+      return `${dropdown.getAttribute('data-position')}/${[r.x, r.y, r.width, r.height].map(Math.round).join(',')}`;
+    };
+    let held = 0;
+    let last = '';
+    for (let frames = 0; held < 3; frames++) {
+      if (frames > 120) throw new Error(`the menu did not hold its place in 120 frames: ${last}`);
+      await frame();
+      const now = place();
+      held = now === last ? held + 1 : 0;
+      last = now;
+    }
+  });
   // Diagnostic: the menu's state read in the page, before the picture and again if the item is gone after it.
   const menuDump = (): Promise<string> =>
     page.evaluate(`(() => {
