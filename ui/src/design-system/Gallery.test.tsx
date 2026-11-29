@@ -701,6 +701,8 @@ describe('Gallery', () => {
       theirs.getByRole('button', { name: en.person.passkeysConfirm.replace('{{name}}', name) }),
     ).toBeDefined();
     expect(theirs.getByRole('button', { name: en.person.passkeysCancel })).toBeDefined();
+    fireEvent.click(theirs.getByRole('button', { name: en.person.passkeysCancel }));
+    expect(theirs.queryByRole('button', { name: en.person.passkeysCancel })).toBeNull();
     // 6. The words: Vietnamese beside English, and the removal's question names the other devices.
     expect(words.ownPasskeys.title).toBe('Khóa truy cập của bạn');
     expect(words.person.passkeysCancel).toBe('Giữ lại');
@@ -1026,6 +1028,15 @@ describe('Gallery', () => {
       words.person.openCode,
       words.person.switchOff,
     ]);
+    // each act of a sample does nothing, and pressing it closes the menu
+    await userEvent.click(danger.getByRole('menuitem', { name: words.person.switchOff }));
+    expect(danger.queryByRole('menuitem')).toBeNull();
+    await userEvent.click(danger.getByRole('button', { name: words.person.moreActs }));
+    await userEvent.click(danger.getByRole('menuitem', { name: words.person.openCode }));
+    await userEvent.click(plain.getByRole('button', { name: words.person.moreActs }));
+    await userEvent.click(plain.getByRole('menuitem', { name: words.person.openCode }));
+    await userEvent.click(plain.getByRole('button', { name: words.person.moreActs }));
+    await userEvent.click(plain.getByRole('menuitem', { name: words.person.openPassword }));
   });
 
   it('the page tabs, the save bar, the header’s person and the detail field’s mark are drawn at each state their contracts name, in the picked language', async () => {
@@ -1052,6 +1063,9 @@ describe('Gallery', () => {
     expect(changes.getByTestId('save-bar').textContent).toContain(
       `2 thay đổi chưa lưu trong ${SAMPLES.vi.person}: ${words.person.phone}, ${words.person.note}`,
     );
+    // Undo in a sample does nothing
+    await userEvent.click(changes.getByRole('button', { name: words.settings.undo }));
+    expect(changes.getByTestId('save-bar')).toBeDefined();
     const problem = within(part().getByRole('figure', { name: 'A problem' }));
     expect(problem.getByText(words.fields.invalidDate)).toBeDefined();
     expect(
@@ -1072,7 +1086,7 @@ describe('Gallery', () => {
     expect(mark.getByText(words.person.licenceLeft.replace('{{count}}', '78'))).toBeDefined();
   });
 
-  it('the record page is a kind of page whose four states read first, edit in place with the bar, show the newer values after a lost save, and fit a phone', () => {
+  it('the record page is a kind of page whose four states read first, edit in place with the bar, show the newer values after a lost save, and fit a phone', async () => {
     const { en } = DICTIONARIES;
     const entry = ENTRIES.find((each) => each.name === 'The record page')!;
     expect(entry.kind).toBe(KIND_OF_PAGE);
@@ -1117,6 +1131,10 @@ describe('Gallery', () => {
     expect(read.getByTestId('save-bar')).toBeDefined();
     fireEvent.click(read.getByRole('button', { name: en.settings.undo }));
     expect(read.queryAllByRole('textbox')).toHaveLength(0);
+    // The menu's act does nothing and closes it.
+    await userEvent.click(read.getByRole('button', { name: en.person.moreActs }));
+    await userEvent.click(read.getByRole('menuitem', { name: en.person.openCode }));
+    expect(read.queryByRole('menuitem')).toBeNull();
     // Another tab is a placeholder panel.
     fireEvent.click(read.getByRole('tab', { name: en.person.tab.history }));
     expect(read.getByText(en.person.tab.history, { selector: 'p' })).toBeDefined();
