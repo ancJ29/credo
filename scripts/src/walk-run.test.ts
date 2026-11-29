@@ -70,6 +70,7 @@ beforeAll(() => {
   writeFileSync(join(seed, 'scripts/.gitkeep'), '');
   writeFileSync(join(seed, '.gitignore'), 'node_modules/\n');
   writeFileSync(join(seed, 'package.json'), '{ "packageManager": "pnpm@12.10.1" }\n');
+  writeFileSync(join(seed, '.node-version'), '26.12.1\n');
   writeFileSync(join(seed, 'walk/run.sh'), readFileSync(RUN_SH));
   git(seed, 'init', '-q', '-b', 'main');
   git(seed, 'add', '.');
@@ -134,7 +135,14 @@ case " $* " in
       case " $* " in *" --project $SHIM_SLOW_PROJECT "*) sleep "\${SHIM_SLOW_SECS:-2}"; echo "slow pass done" ;; esac
     fi
     if [ -n "$SHIM_RED_PROJECT" ]; then
-      case " $* " in *" --project $SHIM_RED_PROJECT "*) echo "  0 passed"; exit 1 ;; esac
+      # entries "project" or "project:part of the pattern", apart by spaces; SHIM_RED_LINE is what Playwright would have printed
+      for red in $SHIM_RED_PROJECT; do
+        case " $* " in
+          *" --project \${red%%:*} "*)
+            sub=""; case "$red" in *:*) sub="\${red#*:}" ;; esac
+            case "$last" in *"$sub"*) [ -z "$SHIM_RED_LINE" ] || printf '%b\n' "$SHIM_RED_LINE"; echo "  0 passed"; exit 1 ;; esac ;;
+        esac
+      done
     fi
     if [ -n "$SHIM_SLEEP_DIR" ]; then
       [ -z "$SHIM_LOCK" ] || mkdir "$SHIM_LOCK" 2>/dev/null
@@ -230,6 +238,8 @@ function run(l: ReturnType<typeof layout>, args: string[], env: Setup = {}) {
       SHIM_PICTURE: pictures.plain,
       SHIM_PICTURE_MOVED: pictures.moved,
       SHIM_MOVED_IN: 'none',
+      // the stand-ins are the bases' platform unless a case says it is another machine
+      WALK_OS: 'linux',
       ...env,
     },
   });
@@ -537,7 +547,7 @@ const readdirLog = (l: ReturnType<typeof layout>) =>
 
 describe('walk/run.sh on stand-ins for the stack, the fake and the browser', () => {
   const baseOf = (l: ReturnType<typeof layout>, screen: string) =>
-    join(l.tree, `walk/specs/operator.spec.ts-snapshots/${screen}-en-390-operator-full-darwin.png`);
+    join(l.tree, `walk/specs/operator.spec.ts-snapshots/${screen}-en-390-operator-full-linux.png`);
   const committed = (l: ReturnType<typeof layout>) => {
     run(l, ['operator', '--moved', 'all', '--write']);
     git(l.tree, 'add', '.');
@@ -596,7 +606,7 @@ describe('walk/run.sh on stand-ins for the stack, the fake and the browser', () 
     expect(first.out).toMatch(/== verdict: green/);
     expect(first.code).toBe(0);
     expect(first.out).toContain('passkeys: 2 bases written');
-    expect(existsSync(join(folder, 's2-en-390-passkeys-full-darwin.png'))).toBe(true);
+    expect(existsSync(join(folder, 's2-en-390-passkeys-full-linux.png'))).toBe(true);
   });
 
   it('knows the root password walk by its name, a stack to each test, and makes its folder of bases with --write', () => {
@@ -612,7 +622,7 @@ describe('walk/run.sh on stand-ins for the stack, the fake and the browser', () 
     expect(first.out).toContain('root-password: 2 bases written');
     expect(first.out).toMatch(/== verdict: green/);
     expect(first.code).toBe(0);
-    expect(existsSync(join(folder, 's2-en-390-root-password-full-darwin.png'))).toBe(true);
+    expect(existsSync(join(folder, 's2-en-390-root-password-full-linux.png'))).toBe(true);
   });
 
   it('knows the operators walk by the name team, a stack to each test, and makes its folder of bases with --write', () => {
@@ -628,7 +638,7 @@ describe('walk/run.sh on stand-ins for the stack, the fake and the browser', () 
     expect(first.out).toContain('team: 2 bases written');
     expect(first.out).toMatch(/== verdict: green/);
     expect(first.code).toBe(0);
-    expect(existsSync(join(folder, 's2-en-390-team-full-darwin.png'))).toBe(true);
+    expect(existsSync(join(folder, 's2-en-390-team-full-linux.png'))).toBe(true);
   });
 
   it('a picture that moves between the two stacks is red and nothing is written', () => {
@@ -892,14 +902,14 @@ describe('walk/run.sh on stand-ins for the stack, the fake and the browser', () 
 
       expect(out).toContain('piece-2: 2 bases written');
       expect(out).toContain('admin-lists: not written: the read is red');
-      expect(existsSync(baseFile(l, 'piece-2.spec.ts', '-full-darwin', 's2'))).toBe(true);
-      expect(existsSync(baseFile(l, 'lists.spec.ts', '-lists-full-darwin', 's2'))).toBe(false);
+      expect(existsSync(baseFile(l, 'piece-2.spec.ts', '-full-linux', 's2'))).toBe(true);
+      expect(existsSync(baseFile(l, 'lists.spec.ts', '-lists-full-linux', 's2'))).toBe(false);
       expect(code).toBe(1);
     });
 
     it('a red walk’s bases stay as they were, and the run still ends red, exit 1', () => {
       const l = layout();
-      const kept = baseFile(l, 'lists.spec.ts', '-lists-full-darwin', 's2');
+      const kept = baseFile(l, 'lists.spec.ts', '-lists-full-linux', 's2');
       mkdirSync(join(l.tree, 'walk/specs/lists.spec.ts-snapshots'), { recursive: true });
       writeFileSync(kept, 'the base as it was');
       git(l.tree, 'add', '.');
@@ -926,7 +936,7 @@ describe('walk/run.sh on stand-ins for the stack, the fake and the browser', () 
       );
       expect(out).not.toContain('-- stack');
       expect(existsSync(join(l.root, 'builds.log'))).toBe(false);
-      expect(existsSync(baseFile(l, 'piece-2.spec.ts', '-full-darwin', 's2'))).toBe(false);
+      expect(existsSync(baseFile(l, 'piece-2.spec.ts', '-full-linux', 's2'))).toBe(false);
       expect(code).toBe(1);
     });
 
@@ -1156,6 +1166,7 @@ describe('walk/run.sh on stand-ins for the stack, the fake and the browser', () 
           SHIM_PICTURE: pictures.plain,
           SHIM_PICTURE_MOVED: pictures.moved,
           SHIM_MOVED_IN: 'none',
+          WALK_OS: 'linux',
           ...s.env,
         },
         detached: true,
@@ -1536,7 +1547,7 @@ describe('walk/run.sh takes the second stack pass only when it can matter', () =
     expect(secondPasses(moved.out, 'operator')).toBe(2);
     expect(secondPasses(moved.out, 'driver-deliveries')).toBe(1);
 
-    rmSync(join(l.tree, 'walk/specs/driver.spec.ts-snapshots/s3-en-390-driver-full-darwin.png'));
+    rmSync(join(l.tree, 'walk/specs/driver.spec.ts-snapshots/s3-en-390-driver-full-linux.png'));
     git(l.tree, 'add', '.');
     git(l.tree, 'commit', '-q', '-m', 'one base fewer');
     const added = run(l, ['operator', 'driver-deliveries']);
@@ -1677,7 +1688,7 @@ describe('walk/run.sh --fake-look: a look on the fakes alone, never the verdict'
   const baseDir = (l: ReturnType<typeof layout>) =>
     join(l.tree, 'walk/specs/operator.spec.ts-snapshots');
   const base = (l: ReturnType<typeof layout>, screen: string) =>
-    join(baseDir(l), `${screen}-en-390-operator-full-darwin.png`);
+    join(baseDir(l), `${screen}-en-390-operator-full-linux.png`);
   /** A tree whose operator bases are committed: s2 moved from what the fake shows, s3 absent (so new). */
   function looked() {
     const l = layout();
@@ -1817,7 +1828,7 @@ describe('walk/run.sh --fake-look: a look on the fakes alone, never the verdict'
 
 describe('walk/run.sh --only: a part of one walk, never the verdict', () => {
   const baseOf = (l: ReturnType<typeof layout>, screen: string) =>
-    join(l.tree, `walk/specs/operator.spec.ts-snapshots/${screen}-en-390-operator-full-darwin.png`);
+    join(l.tree, `walk/specs/operator.spec.ts-snapshots/${screen}-en-390-operator-full-linux.png`);
   /** A tree whose operator bases are committed, s2 moved from what the stand-ins show and s3 absent. */
   function looked() {
     const l = layout();
@@ -1929,5 +1940,594 @@ describe('walk/run.sh --only: a part of one walk, never the verdict', () => {
         SHIM_MATCHES: '0',
       },
     );
+  });
+});
+
+describe('walk/run.sh on a machine that is not the bases’ platform', () => {
+  const bases = (l: ReturnType<typeof layout>, screen: string, os = 'linux') =>
+    join(l.tree, `walk/specs/operator.spec.ts-snapshots/${screen}-en-390-operator-full-${os}.png`);
+  /** A tree whose operator bases are committed, equal to what the stand-ins take. */
+  function based() {
+    const l = layout();
+    mkdirSync(join(l.tree, 'walk/specs/operator.spec.ts-snapshots'), { recursive: true });
+    for (const screen of ['s2', 's3'])
+      writeFileSync(bases(l, screen), readFileSync(pictures.plain));
+    git(l.tree, 'add', '.');
+    git(l.tree, 'commit', '-q', '-m', 'bases');
+    return l;
+  }
+  const gone =
+    "== refused: the bases are linux's \\(GitHub's runners\\) and this machine is darwin";
+  const push = ": the walk's verdict runs on GitHub, a push of exp-walk";
+
+  it('a verdict run and --write each refuse with exit 2, the line naming the push', () => {
+    const l = based();
+
+    refusedWith(l, ['operator'], new RegExp(gone + push), { WALK_OS: 'darwin' });
+    refusedWith(l, ['operator', '--moved', 'all', '--write'], new RegExp(gone + push), {
+      WALK_OS: 'darwin',
+    });
+    refusedWith(l, ['operator', '--steady'], new RegExp(gone + push), { WALK_OS: 'darwin' });
+  });
+
+  it('--fake-look exits 0 with its tests green and no pair, its line naming the bases’ platform, git clean', () => {
+    const l = based();
+    // what the fake shows differs from the bases, and still nothing is compared
+    writeFileSync(bases(l, 's2'), readFileSync(pictures.moved));
+    git(l.tree, 'commit', '-q', '-am', 'a base off');
+
+    const { out, code } = run(l, ['operator', '--fake-look'], { WALK_OS: 'darwin' });
+
+    expect(code).toBe(0);
+    expect(out).toContain("the bases are linux's and this machine is darwin: not compared here");
+    expect(out).toContain('fake operator: 2 of 2 tests passed');
+    expect(out).toContain(
+      '== look: 0 screens moved, 0 new, in 0 walks; on the fake alone, not the verdict',
+    );
+    expect(out).not.toContain('== verdict:');
+    expect(out).not.toContain('fake to the bases');
+    expect(
+      readdirSync(join(l.root, 'walks', readdirSync(join(l.root, 'walks'))[0], 'look')),
+    ).toEqual([]);
+    expect(git(l.tree, 'status', '--porcelain')).toBe('');
+  });
+
+  it('--only compares fake to full-1 and full-1 to full-2, and not the bases', () => {
+    const l = based();
+    writeFileSync(bases(l, 's2'), readFileSync(pictures.moved));
+    git(l.tree, 'commit', '-q', '-am', 'a base off');
+
+    const { out, code } = run(l, ['operator', '--only', 'screen 2'], { WALK_OS: 'darwin' });
+
+    expect(code).toBe(0);
+    expect(out).toContain('compare fake to full-1: operator');
+    expect(out).toContain('compare full-1 to full-2: operator');
+    expect(out).toContain('full-1 to the bases: operator: not compared on this machine');
+    expect(out).not.toContain('compare full-1 to the bases');
+    expect(out).toContain(
+      '== only: 1 of 1 tests green, 0 screens moved, 0 new; a part of operator',
+    );
+    expect(out).not.toContain('== verdict:');
+    expect(git(l.tree, 'status', '--porcelain')).toBe('');
+  });
+
+  it('--checks refuses a table row whose suffix still names a platform', () => {
+    const l = layout();
+    const file = join(l.tree, 'walk/run.sh');
+    writeFileSync(
+      file,
+      readFileSync(file, 'utf8').replace('-operator-full|66', '-operator-full-darwin|66'),
+    );
+    git(l.tree, 'commit', '-q', '-am', 'a row the old way');
+
+    refusedWith(
+      l,
+      ['operator', '--checks'],
+      /== refused: the table's seventh column still names a platform for: operator/,
+    );
+  });
+});
+
+describe('walk/run.sh on GitHub: --gh-build, --gh-shard and --gh-join', () => {
+  const GH = { GITHUB_ACTIONS: 'true' };
+  const bases = (l: ReturnType<typeof layout>, screen: string, os = 'linux') =>
+    join(l.tree, `walk/specs/operator.spec.ts-snapshots/${screen}-en-390-operator-full-${os}.png`);
+  /** A tree whose operator bases (s2, s3) are committed under `os`, equal to what the stand-ins take. */
+  function based(os = 'linux') {
+    const l = layout();
+    mkdirSync(join(l.tree, 'walk/specs/operator.spec.ts-snapshots'), { recursive: true });
+    for (const screen of ['s2', 's3'])
+      writeFileSync(bases(l, screen, os), readFileSync(pictures.plain));
+    git(l.tree, 'add', '.');
+    git(l.tree, 'commit', '-q', '-m', 'bases');
+    return l;
+  }
+  const folderOf = (l: ReturnType<typeof layout>) => join(l.root, 'gh');
+  const shardLines = (folder: string, k: number) =>
+    readFileSync(join(folder, 'shards', `${k}.txt`), 'utf8')
+      .split('\n')
+      .filter(Boolean);
+  const shardCount = (folder: string) =>
+    readdirSync(join(folder, 'shards')).filter((f) => f.endsWith('.txt')).length;
+  /** The build, then every shard, each run on its own: what the three jobs do on a runner. */
+  function walked(l: ReturnType<typeof layout>, env: Setup = {}, walks = ['operator']) {
+    const folder = folderOf(l);
+    const built = run(l, ['--gh-build', folder, ...walks], { ...GH, ...env });
+    expect(built.code).toBe(0);
+    const codes: Array<number | null> = [];
+    for (let k = 1; k <= shardCount(folder); k++)
+      codes.push(run(l, ['--gh-shard', folder, String(k)], { ...GH, ...env }).code);
+    return { folder, codes };
+  }
+
+  it('--gh-build and --gh-shard and --gh-join refuse off a runner, and on a machine that is not linux', () => {
+    const l = layout();
+    const folder = folderOf(l);
+
+    for (const mode of ['--gh-build', '--gh-shard', '--gh-join']) {
+      refusedWith(l, [mode, folder, '1'], /runs on a GitHub runner only/);
+      refusedWith(l, [mode, folder, '1'], /runs on a GitHub runner only.*this is darwin/, {
+        ...GH,
+        WALK_OS: 'darwin',
+      });
+    }
+  });
+
+  it('--gh-build builds once, lists, and packs every pass, second passes included, into shards of at most 12, a test’s two stack passes apart', () => {
+    const l = layout();
+    const folder = folderOf(l);
+    const buildLog = join(l.root, 'build.log');
+
+    const { out, code } = run(
+      l,
+      ['--gh-build', folder, 'operator', 'passkeys', 'team', 'root-password'],
+      { ...GH, SHIM_BUILD_LOG: buildLog },
+    );
+
+    expect(code).toBe(0);
+    expect(readFileSync(buildLog, 'utf8').trim().split('\n')).toEqual([
+      `stack ${folder}/build/stack CREDO_BUILD=unset`,
+      `fake ${folder}/build/fake CREDO_BUILD=unset`,
+    ]);
+    expect(out).toContain('operator: operator-full lists 2 tests');
+    // four walks, each: a fake, and two tests' stack passes twice = 5 jobs, 20 in all, in 12 shards
+    expect(out).toContain('20 jobs in 12 shards');
+    expect(out.trimEnd().split('\n').slice(-1)[0]).toBe(
+      `[${Array.from({ length: 12 }, (_, i) => i + 1).join(',')}]`,
+    );
+    expect(shardCount(folder)).toBe(12);
+    const where = new Map<string, number[]>();
+    let total = 0;
+    for (let k = 1; k <= 12; k++)
+      for (const line of shardLines(folder, k)) {
+        const [phase = '', walk = '', idx = ''] = line.split('\t');
+        const key = `${walk} ${idx}`;
+        total++;
+        if (phase !== 'fake') where.set(key, [...(where.get(key) ?? []), k]);
+      }
+    expect(total).toBe(20);
+    // 4 walks x 2 tests: each test's full-1 and full-2 in two different shards
+    expect(where.size).toBe(8);
+    for (const shards of where.values()) {
+      expect(shards).toHaveLength(2);
+      expect(new Set(shards).size).toBe(2);
+    }
+    expect(readFileSync(join(folder, 'walks.txt'), 'utf8')).toBe(
+      'operator\npasskeys\nteam\nroot-password\n',
+    );
+  });
+
+  it('--gh-build with fewer jobs than 12 makes one shard a job, and a node that is not .node-version’s refuses', () => {
+    const l = layout();
+    const folder = folderOf(l);
+
+    const { out, code } = run(l, ['--gh-build', folder, 'operator'], GH);
+
+    expect(code).toBe(0);
+    expect(out).toContain('5 jobs in 5 shards');
+    expect(out.trimEnd().split('\n').slice(-1)[0]).toBe('[1,2,3,4,5]');
+    refusedWith(
+      l,
+      ['--gh-build', join(l.root, 'gh2'), 'operator'],
+      /== refused: node is 'v22.1.0', .node-version wants v26.12.1/,
+      { ...GH, SHIM_NODE: 'v22.1.0' },
+    );
+  });
+
+  it('--gh-shard runs exactly its shard’s jobs from the build folder, and writes its results and its pictures’ list', () => {
+    const l = based();
+    const folder = folderOf(l);
+    // 4 walks, 20 jobs, 12 shards: some shard holds two jobs
+    expect(
+      run(l, ['--gh-build', folder, 'operator', 'passkeys', 'team', 'root-password'], GH).code,
+    ).toBe(0);
+    const k = [...Array(12).keys()]
+      .map((i) => i + 1)
+      .find((i) => shardLines(folder, i).length === 2);
+    expect(k).toBeDefined();
+    const jobs = shardLines(folder, k ?? 0);
+    const builtLog = join(l.root, 'built.log');
+
+    const { out, code } = run(l, ['--gh-shard', folder, String(k)], {
+      ...GH,
+      SHIM_BUILT_LOG: builtLog,
+      ImageOS: 'ubuntu24',
+      ImageVersion: '20261110.1',
+    });
+
+    expect(code).toBe(0);
+    expect(out).toContain(`== shard ${k}: 2 jobs`);
+    expect(out).toContain(`== shard ${k}: green: 2 passes`);
+    const results = readFileSync(join(folder, `results-${k}.txt`), 'utf8')
+      .trim()
+      .split('\n');
+    expect(results).toHaveLength(2);
+    expect(results.map((line) => line.split(' ').slice(0, 2).join(' ')).sort()).toEqual(
+      jobs.map((line) => line.split('\t').slice(0, 2).join(' ')).sort(),
+    );
+    // each pass started from the built copy
+    for (const line of readFileSync(builtLog, 'utf8').trim().split('\n'))
+      expect(line).toMatch(/^(stack|fake) CREDO_BUILT=.*\/build\/(stack|fake) there=yes/);
+    expect(
+      readFileSync(join(folder, `pictures-${k}.tsv`), 'utf8')
+        .split('\n')
+        .filter(Boolean).length,
+    ).toBeGreaterThan(0);
+    expect(out).toContain(`shard ${k} runner: processor `);
+    expect(out).toContain('image ubuntu24 20261110.1');
+  });
+
+  it('--gh-shard sends a picture that moved, and not one equal to its base', () => {
+    const l = based();
+    // s3's base is not what the fake takes: moved; s2's is equal
+    writeFileSync(bases(l, 's3'), readFileSync(pictures.moved));
+    git(l.tree, 'commit', '-q', '-am', 'a base off');
+    const folder = folderOf(l);
+    expect(run(l, ['--gh-build', folder, 'operator'], GH).code).toBe(0);
+    const k = [1, 2, 3, 4, 5].find((i) => shardLines(folder, i)[0]?.startsWith('fake'));
+
+    const { code } = run(l, ['--gh-shard', folder, String(k)], GH);
+
+    expect(code).toBe(0);
+    expect(readdirSync(join(folder, 'fake/operator'))).toEqual(['s3-en-390.png']);
+    const rows = readFileSync(join(folder, `pictures-${k}.tsv`), 'utf8')
+      .split('\n')
+      .filter(Boolean)
+      .map((line) => line.split('\t'));
+    expect(rows.map((r) => [r[0], r[1], r[2], r[4]])).toEqual([
+      ['fake', 'operator', 's2-en-390.png', 'removed'],
+      ['fake', 'operator', 's3-en-390.png', 'kept'],
+    ]);
+    expect(rows[0]?.[3]).toBe(
+      createHash('sha256').update(readFileSync(pictures.plain)).digest('hex'),
+    );
+  });
+
+  it('--gh-shard exits 1 on a red pass, and 0 on a green one', () => {
+    const l = based();
+
+    const { codes } = walked(l, { SHIM_RED_PROJECT: 'operator-full' });
+
+    // the shard of the fake is green, every shard of a stack pass red
+    expect(codes.filter((c) => c === 0)).toHaveLength(1);
+    expect(codes.filter((c) => c === 1)).toHaveLength(4);
+  });
+
+  it('--gh-join reads two shards’ worth of passes green with the Mac’s verdict lines, and puts back a picture it was not sent', () => {
+    const l = based();
+    const { folder, codes } = walked(l);
+    expect(codes.every((c) => c === 0)).toBe(true);
+    // every picture equals its base: none was sent
+    expect(existsSync(join(folder, 'full-1/operator/s2-en-390.png'))).toBe(false);
+
+    const { out, code } = run(l, ['--gh-join', folder], GH);
+
+    expect(code).toBe(0);
+    expect(out).toContain('6 pictures put back from their bases');
+    expect(out).toContain('fake operator: 2 of 2 tests passed');
+    expect(out).toContain('full-2 operator: 2 of 2 tests passed');
+    expect(out).toContain('compare fake to full-1: operator: 2 pictures, 0 moved');
+    expect(out).toContain('compare full-1 to full-2: operator: 2 pictures, 0 moved');
+    expect(out).toContain('compare full-1 to the bases: operator: 2 pictures, 0 moved, 0 new');
+    expect(out).toMatch(/== verdict: green: 3 comparisons, every raw count as asked/);
+    expect(out.trimEnd().split('\n').slice(-1)[0]).toMatch(/^== done at /);
+    expect(readFileSync(join(folder, 'full-1/operator/s2-en-390.png'))).toEqual(
+      readFileSync(pictures.plain),
+    );
+    expect(git(l.tree, 'status', '--porcelain')).toBe('');
+  });
+
+  it('--gh-join reds a picture that differs between the stack passes and keeps both sides in moved/', () => {
+    const l = based();
+    const { folder } = walked(l, { SHIM_MOVED_IN: 'full-2' });
+
+    const { out, code } = run(l, ['--gh-join', folder], GH);
+
+    expect(code).toBe(1);
+    expect(out).toMatch(/== verdict: red: .*full-1 to full-2: operator/);
+    expect(out).not.toMatch(/== verdict: green/);
+    expect(out.trimEnd().split('\n').slice(-1)[0]).toMatch(/^== done at /);
+    const pair = join(folder, 'moved/operator-full-1-full-2');
+    expect(readdirSync(join(pair, 'a')).sort()).toEqual(['s2-en-390.png', 's3-en-390.png']);
+    expect(readFileSync(join(pair, 'b/s2-en-390.png'))).toEqual(readFileSync(pictures.moved));
+  });
+
+  it('--gh-join with --write writes the green walks’ bases under -linux names, removes the -darwin ones and hands over bases/', () => {
+    const l = based('darwin');
+    const { folder, codes } = walked(l, { GITHUB_SHA: 'abc123' });
+    expect(codes.every((c) => c === 0)).toBe(true);
+
+    const { out, code } = run(l, ['--gh-join', folder, '--write'], { ...GH, GITHUB_SHA: 'abc123' });
+
+    expect(code).toBe(0);
+    expect(out).toContain('operator: 2 bases written');
+    expect(out).toMatch(/== verdict: green/);
+    const dir = 'walk/specs/operator.spec.ts-snapshots';
+    expect(readdirSync(join(l.tree, dir)).sort()).toEqual([
+      's2-en-390-operator-full-linux.png',
+      's3-en-390-operator-full-linux.png',
+    ]);
+    const handed = join(folder, 'bases');
+    expect(readdirSync(join(handed, dir)).sort()).toEqual([
+      's2-en-390-operator-full-linux.png',
+      's3-en-390-operator-full-linux.png',
+    ]);
+    expect(
+      readFileSync(join(handed, 'removed.txt'), 'utf8').split('\n').filter(Boolean).sort(),
+    ).toEqual([
+      `${dir}/s2-en-390-operator-full-darwin.png`,
+      `${dir}/s3-en-390-operator-full-darwin.png`,
+    ]);
+    expect(readFileSync(join(handed, 'run.txt'), 'utf8')).toBe('abc123\n');
+    // the list holds every base of the tree, and the tree passes it
+    expect(readFileSync(join(handed, 'bases.sha256'), 'utf8').trim().split('\n')).toHaveLength(2);
+    for (const line of readFileSync(join(handed, 'bases.sha256'), 'utf8').trim().split('\n')) {
+      const [sum = '', file = ''] = line.split('  ');
+      expect(
+        createHash('sha256')
+          .update(readFileSync(join(l.tree, file)))
+          .digest('hex'),
+      ).toBe(sum);
+    }
+    expect(git(l.tree, 'status', '--porcelain')).toContain('operator-full-linux.png');
+  });
+
+  it('--gh-join with --write writes nothing for a red walk', () => {
+    const l = based();
+    // a base the pictures differ from, so a write would show in the tree
+    writeFileSync(bases(l, 's3'), readFileSync(pictures.moved));
+    git(l.tree, 'commit', '-q', '-am', 'a base off');
+    const { folder } = walked(l, { SHIM_MOVED_IN: 'full-2' });
+
+    const { out, code } = run(l, ['--gh-join', folder, '--write'], GH);
+
+    expect(code).toBe(1);
+    expect(out).toContain('operator: not written: the read is red');
+    expect(git(l.tree, 'status', '--porcelain')).toBe('');
+    expect(readFileSync(join(folder, 'bases/removed.txt'), 'utf8')).toBe('');
+    expect(existsSync(join(folder, 'bases/walk'))).toBe(false);
+  });
+});
+
+describe('walk/run.sh on GitHub, after a red: --only-file, a part’s join, and the ready Walk-only lines', () => {
+  const GH = { GITHUB_ACTIONS: 'true' };
+  const TITLE = 'a walk on a pc (1280) walks screen 3';
+  const PATTERN = 'a walk on a pc \\(1280\\) walks screen 3';
+  const bases = (l: ReturnType<typeof layout>, screen: string) =>
+    join(l.tree, `walk/specs/operator.spec.ts-snapshots/${screen}-en-390-operator-full-linux.png`);
+  /** A tree whose operator bases (s2, s3) are committed, equal to what the stand-ins take. */
+  function based() {
+    const l = layout();
+    mkdirSync(join(l.tree, 'walk/specs/operator.spec.ts-snapshots'), { recursive: true });
+    for (const screen of ['s2', 's3'])
+      writeFileSync(bases(l, screen), readFileSync(pictures.plain));
+    git(l.tree, 'add', '.');
+    git(l.tree, 'commit', '-q', '-m', 'bases');
+    return l;
+  }
+  const shardLines = (folder: string) =>
+    readdirSync(join(folder, 'shards'))
+      .filter((f) => f.endsWith('.txt'))
+      .flatMap((f) =>
+        readFileSync(join(folder, 'shards', f), 'utf8')
+          .split('\n')
+          .filter(Boolean),
+      )
+      .sort();
+  const shardCount = (folder: string) =>
+    readdirSync(join(folder, 'shards')).filter((f) => f.endsWith('.txt')).length;
+  const onlyFile = (l: ReturnType<typeof layout>, ...lines: string[]) => {
+    const file = join(l.root, `only-${count++}.txt`);
+    writeFileSync(file, lines.join('\n') + '\n');
+    return file;
+  };
+  /** The build from an only-file, then every shard: what the jobs of a part do on a runner. */
+  function partWalked(l: ReturnType<typeof layout>, file: string, env: Setup = {}) {
+    const folder = join(l.root, `gh-${count++}`);
+    const built = run(l, ['--gh-build', folder, '--only-file', file], { ...GH, ...env });
+    expect(built.code).toBe(0);
+    const codes: Array<number | null> = [];
+    for (let k = 1; k <= shardCount(folder); k++)
+      codes.push(run(l, ['--gh-shard', folder, String(k)], { ...GH, ...env }).code);
+    return { folder, codes, built: built.out };
+  }
+  const lastLine = (out: string) => out.trimEnd().split('\n').slice(-1)[0];
+
+  it('--gh-build --only-file makes exactly the named tests’ jobs, one a shard, and builds only what they need', () => {
+    const l = layout();
+    const folder = join(l.root, 'gh');
+    const buildLog = join(l.root, 'build.log');
+    const file = onlyFile(
+      l,
+      'a line of the message that is not one',
+      'Walk-only: admin-lists',
+      `Walk-only: operator: ${TITLE}`,
+      'Walk-only: admin-lists',
+    );
+
+    const { out, code } = run(l, ['--gh-build', folder, '--only-file', file], {
+      ...GH,
+      SHIM_BUILD_LOG: buildLog,
+    });
+
+    expect(code).toBe(0);
+    // admin-lists whole: its fake, full-1, full-2; operator's one test: its fake, full-1, full-2: 6 jobs, 6 shards, one a shard
+    expect(out).toContain('6 jobs in 6 shards');
+    expect(shardCount(folder)).toBe(6);
+    expect(shardLines(folder)).toEqual(
+      [
+        'fake\tadmin-lists\t1\t1\t',
+        'full-1\tadmin-lists\t1\t1\t',
+        'full-2\tadmin-lists\t1\t1\t',
+        `fake\toperator\t1\t1\t${PATTERN}`,
+        `full-1\toperator\t1\t1\t${PATTERN}`,
+        `full-2\toperator\t1\t1\t${PATTERN}`,
+      ].sort(),
+    );
+    expect(readFileSync(join(folder, 'walks.txt'), 'utf8')).toBe('admin-lists\noperator\n');
+    expect(readFileSync(join(folder, 'part.txt'), 'utf8')).toBe(
+      'admin-lists\t2\t2\noperator\t1\t1\n',
+    );
+    expect(out.trimEnd().split('\n').slice(-1)[0]).toBe('[1,2,3,4,5,6]');
+    // the services walk is not named: its stack is not built
+    expect(readFileSync(buildLog, 'utf8').trim().split('\n')).toEqual([
+      `stack ${folder}/build/stack CREDO_BUILD=unset`,
+      `fake ${folder}/build/fake CREDO_BUILD=unset`,
+    ]);
+  });
+
+  it('--gh-build --only-file refuses an unknown walk, a title that matches no test, and one that matches more than one', () => {
+    const l = layout();
+    const folder = join(l.root, 'gh');
+
+    refusedWith(
+      l,
+      ['--gh-build', folder, '--only-file', onlyFile(l, 'Walk-only: nowhere')],
+      /== refused: unknown walk 'nowhere'/,
+      GH,
+    );
+    refusedWith(
+      l,
+      ['--gh-build', folder, '--only-file', onlyFile(l, `Walk-only: operator: ${TITLE}`)],
+      /== refused: 'a walk on a pc \(1280\) walks screen 3' matches 0 tests of operator/,
+      { ...GH, SHIM_MATCHES: '0' },
+    );
+    refusedWith(
+      l,
+      ['--gh-build', folder, '--only-file', onlyFile(l, `Walk-only: operator: ${TITLE}`)],
+      /== refused: 'a walk on a pc \(1280\) walks screen 3' matches 2 tests of operator/,
+      { ...GH, SHIM_MATCHES: '2' },
+    );
+    refusedWith(
+      l,
+      ['--gh-build', folder, '--only-file', onlyFile(l, 'nothing to run again here')],
+      /== refused: no Walk-only line in /,
+      GH,
+    );
+    expect(existsSync(join(folder, 'shards'))).toBe(false);
+  });
+
+  it('--gh-join of a part ends "== only:" and never "== verdict:", writes no base, and exits 0 when its tests passed and no count moved', () => {
+    const l = based();
+    const { folder, codes } = partWalked(l, onlyFile(l, `Walk-only: operator: ${TITLE}`));
+    expect(codes.every((c) => c === 0)).toBe(true);
+
+    const { out, code } = run(l, ['--gh-join', folder], GH);
+
+    expect(code, out).toBe(0);
+    expect(out).toContain('operator: 1 of 1 tests passed');
+    expect(out).toContain(
+      '== only: 1 of 1 tests green; 0 pictures moved between passes, 0 against the bases; a part of the walk, not the verdict',
+    );
+    expect(out).not.toContain('== verdict:');
+    expect(lastLine(out)).toMatch(/^== done at /);
+    expect(existsSync(join(folder, 'bases'))).toBe(false);
+    expect(git(l.tree, 'status', '--porcelain')).toBe('');
+    // a part gives no base even when asked
+    expect(run(l, ['--gh-join', folder, '--write'], GH).out).toMatch(
+      /== refused: a part of the walk writes no base/,
+    );
+  });
+
+  it('--gh-join of a part exits 1 on a red count between passes, and still no verdict line', () => {
+    const l = based();
+    const { folder } = partWalked(l, onlyFile(l, `Walk-only: operator: ${TITLE}`), {
+      SHIM_MOVED_IN: 'full-2',
+    });
+
+    const { out, code } = run(l, ['--gh-join', folder], GH);
+
+    expect(code, out).toBe(1);
+    expect(out).toMatch(
+      /== only: red: .*full-1 to full-2: operator; 1 of 1 tests green; 1 pictures moved between passes, 0 against the bases; a part of the walk, not the verdict/,
+    );
+    expect(out).not.toContain('== verdict:');
+    expect(existsSync(join(folder, 'bases'))).toBe(false);
+    expect(git(l.tree, 'status', '--porcelain')).toBe('');
+    expect(lastLine(out)).toMatch(/^== done at /);
+  });
+
+  describe('the ready lines of a red run', () => {
+    /** The whole run of two walks, one with a stack a test (operator) and one with a stack a pass (admin-lists), then its join. */
+    function reddened(env: Setup, walks = ['operator', 'admin-lists']) {
+      const l = based();
+      const folder = join(l.root, 'gh');
+      expect(run(l, ['--gh-build', folder, ...walks], { ...GH, ...env }).code).toBe(0);
+      for (let k = 1; k <= shardCount(folder); k++)
+        run(l, ['--gh-shard', folder, String(k)], { ...GH, ...env });
+      const joined = run(l, ['--gh-join', folder], { ...GH, ...env });
+      return { l, folder, ...joined };
+    }
+    const RED_LINES =
+      '  ✓  1 [lists-full] › lists.spec.ts:1:1 › a walk on a pc (1280) › walks screen 2 (1ms)\\n' +
+      '  1) [lists-full] › lists.spec.ts:1:1 › a walk on a pc (1280) › walks screen 3 ─────────';
+
+    it('name a failed test of a walk with a stack a test and one of a walk with a stack a pass, by their titles exactly', () => {
+      const { out, code, folder } = reddened({
+        SHIM_RED_PROJECT: 'operator-full:3 lists-full',
+        SHIM_RED_LINE: RED_LINES,
+      });
+
+      const ready = [`Walk-only: operator: ${TITLE}`, `Walk-only: admin-lists: ${TITLE}`];
+      expect(code).toBe(1);
+      expect(out).toMatch(/== verdict: red: /);
+      expect(readFileSync(join(folder, 'only.txt'), 'utf8').trimEnd().split('\n')).toEqual(ready);
+      // printed at the end of the verdict, before "== done"
+      const lines = out.trimEnd().split('\n');
+      expect(lines.slice(-3)).toEqual(
+        [...ready, expect.stringMatching(/^== done at /)].slice(0, 3),
+      );
+    });
+
+    it('name a walk whose pictures differ between passes whole', () => {
+      const { out, code, folder } = reddened({ SHIM_MOVED_IN: 'full-2' }, ['operator']);
+
+      expect(code).toBe(1);
+      expect(readFileSync(join(folder, 'only.txt'), 'utf8')).toBe('Walk-only: operator\n');
+      expect(out).toMatch(/\nWalk-only: operator\n== done at /);
+    });
+
+    it('are read back by --only-file into the same jobs', () => {
+      const { l, folder } = reddened({
+        SHIM_RED_PROJECT: 'operator-full:3 lists-full',
+        SHIM_RED_LINE: RED_LINES,
+      });
+      const again = join(l.root, 'gh-again');
+
+      const { code } = run(l, ['--gh-build', again, '--only-file', join(folder, 'only.txt')], GH);
+
+      expect(code).toBe(0);
+      // each walk's one test: its fake, full-1 and full-2, the title as a pattern
+      expect(shardLines(again)).toEqual(
+        ['operator', 'admin-lists']
+          .flatMap((walk) =>
+            ['fake', 'full-1', 'full-2'].map((phase) => `${phase}\t${walk}\t1\t1\t${PATTERN}`),
+          )
+          .sort(),
+      );
+      expect(readFileSync(join(again, 'part.txt'), 'utf8')).toBe(
+        'operator\t1\t1\nadmin-lists\t1\t1\n',
+      );
+    });
   });
 });
