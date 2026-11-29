@@ -228,6 +228,9 @@ async function walk(page: Page, language: Language, width: number) {
   const typed = (label: string, text: string) =>
     page.getByRole('textbox', { name: exactly(label) }).fill(text);
   const press = (name: string) => page.getByRole('button', { name, exact: true }).click();
+  /** The save bar's button as a person sees it at this width: "Save" on a phone, "Save changes" from a tablet up. */
+  const pressSave = () =>
+    press(width >= WIDTHS.tablet ? words.settings.save : words.settings.saveShort);
   /** A tab of the person's page. */
   const tab = (name: string) => page.getByRole('tab', { name, exact: true }).click();
   /** An act of the person page's ⋯ menu: the button of three dots, then the item. */
@@ -341,7 +344,7 @@ async function walk(page: Page, language: Language, width: number) {
   await press(words.person.edit);
   await typed(words.person.name, 'Trần Hùng');
   if (client) await someoneSavesFirst(page, client, 'EMP-0002');
-  await press(words.person.save);
+  await pressSave();
   await expect(page.getByRole('alert')).toContainText(words.person.conflict);
   // the check shows what they changed the phone to, under its box
   await expect(
@@ -362,7 +365,7 @@ async function walk(page: Page, language: Language, width: number) {
         : route.fallback(),
     );
   }
-  await press(words.person.save);
+  await pressSave();
   await expect(page.getByRole('alert')).toHaveText(words.person.saveFailed);
   await expect(page.getByRole('textbox', { name: exactly(words.person.name) })).toHaveValue(
     'Trần Hùng',
@@ -597,7 +600,7 @@ async function walk(page: Page, language: Language, width: number) {
   await personNamed(page, 'Trần Văn Hùng');
   await press(words.person.edit);
   await typed(words.person.phone, '0909 555 777');
-  await press(words.person.save);
+  await pressSave();
   await expect(page.getByRole('status')).toHaveText(words.person.saved);
   await tab(words.person.tab.history);
   await expect(page.getByRole('heading', { name: words.history.did.save })).toBeVisible();
