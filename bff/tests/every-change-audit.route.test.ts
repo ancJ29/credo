@@ -183,7 +183,7 @@ describe('Every change writes its entry to the real audit service', () => {
 
   it('a code or an email saved as it already stands is answered and writes no entry, refused or saved', async () => {
     const { t, entriesOf } = await setup();
-    await t.setup({ fields: { email: true } });
+    await t.methods({ email: true });
     const {
       employee: { employee },
     } = await personCalls.added(t.rootCall);

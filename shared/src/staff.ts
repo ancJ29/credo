@@ -241,9 +241,11 @@ export const staffCopyDataSchema = z.strictObject({
 export const staffCopySchema = copyReplyOf(staffCopyDataSchema);
 export type StaffCopy = z.infer<typeof staffCopySchema>;
 
-/** What the setup says about a person's fields and codes, whole: off (the email, QR and passkey sign-ins on), none and
- * `EMP-0001` style where it says nothing; a saved `email: false`, `qr: false` or `passkey: false` is kept. The one place those
- * defaults are written. */
+/** What the setup says about a person's fields and codes, whole: off (the email, QR and passkey sign-ins
+ * on), none and `EMP-0001` style where it says nothing; a saved `email: false`, `qr: false` or
+ * `passkey: false` is kept. The sign-ins are the operator's to switch: the BFF serves the setup with
+ * the operator's methods over these three (`withSignInMethods`), so this reads them as set. The one
+ * place those defaults are written. */
 export function staffConfig(setup: Partial<StaffSetup>): {
   fields: Required<StaffFields>;
   customFields: CustomField[];
@@ -319,31 +321,28 @@ export function withSwitches(setup: StaffSetup, switches: StaffSwitches): StaffS
   return { ...setup, fields: { ...setup.fields, ...switches } };
 }
 
-/** The sign-in keys of the fields: the operator's alone, decided by the methods record. */
-const SIGN_IN_KEYS = ['email', 'qr', 'passkey'] as const;
-
 /** The setup's optional parts after a save: each one sent replaces the stored one, and one left out
  * is the stored one, so a caller that predates a part erases nothing. The switches are credo's and
  * so are the sign-in methods (email, QR, passkey): the stored ones stay whatever the save sends, an
  * absent one absent. */
 export function keptSetupParts(sent: SaveStaffSetupRequest['setup'], stored: StaffSetup) {
   const sentFields = sent.fields ?? stored.fields;
+  const kept = stored.fields;
   const fields = sentFields
     ? {
-        ...Object.fromEntries(
-          Object.entries(sentFields).filter(
-            ([key]) => !(SIGN_IN_KEYS as readonly string[]).includes(key),
-          ),
-        ),
-        ...Object.fromEntries(SWITCHES.map((key) => [key, stored.fields?.[key] ?? false])),
-        ...Object.fromEntries(
-          SIGN_IN_KEYS.filter((key) => stored.fields?.[key] !== undefined).map((key) => [
-            key,
-            stored.fields?.[key],
-          ]),
-        ),
+        ...sentFields,
+        ...Object.fromEntries(SWITCHES.map((key) => [key, kept?.[key] ?? false])),
+        // The sign-ins are the operator's: the stored ones, an absent one absent, whatever is sent.
+        email: kept?.email,
+        qr: kept?.qr,
+        passkey: kept?.passkey,
       }
     : undefined;
+  if (fields) {
+    for (const key of ['email', 'qr', 'passkey'] as const) {
+      if (fields[key] === undefined) delete fields[key];
+    }
+  }
   const customFields = sent.customFields ?? stored.customFields;
   const numbering = sent.numbering ?? stored.numbering;
   return {

@@ -13,7 +13,7 @@ import { SoftwareAuthenticator } from '../tests/authenticator';
 import { recordingActivity } from '../tests/audit';
 import { type RunningCStorage, startCStorage } from '../tests/c-storage';
 import { staffTenant } from '../tests/staff';
-import { DEVICE, ORIGIN, withAuth } from '../tests/tenant';
+import { DEVICE, ORIGIN, signIn, withAuth } from '../tests/tenant';
 import { startingConfig } from './records/clients';
 
 let cs: RunningCStorage;
@@ -154,7 +154,7 @@ describe('A company’s person adds a passkey, checked against the company’s o
       response: new SoftwareAuthenticator(ORIGIN).register(asked.options as never),
     };
     expect((await send(t, signInRoutes.ownPasskeyOptions, t.root)).statusCode).toBe(200);
-    await t.setup({ fields: { passkey: false } });
+    await t.methods({ passkey: false });
 
     for (const authId of [person.authId, t.root]) {
       expect((await send(t, signInRoutes.ownPasskeyOptions, authId)).statusCode).toBe(404);
@@ -403,6 +403,20 @@ describe('A person signs in by the passkey they added, nothing typed', () => {
     });
   });
 
+  it('8: signs the root in by their own passkey while code + password is off, and refuses their code name', async () => {
+    const t = await staffTenant(cs);
+    const authenticator = new SoftwareAuthenticator(ORIGIN);
+    await addWith(t, t.root, authenticator);
+    await t.methods({ code: false });
+
+    const { reply } = await signInWith(t, authenticator);
+    const typed = await signIn(t.app, t.ROOT);
+
+    expect(reply.statusCode).toBe(200);
+    expect((await who(t, sessionOf(reply).authId)).json()).toMatchObject({ user: { root: true } });
+    expect(typed.response.statusCode).toBe(401);
+  });
+
   it('ends the session the device kept, as a password’s sign-in does', async () => {
     const t = await staffTenant(cs);
     const { person, authenticator } = await holding(t);
@@ -422,7 +436,7 @@ describe('A person signs in by the passkey they added, nothing typed', () => {
     const t = await staffTenant(cs);
     const { person, authenticator } = await holding(t);
     const before = await asked(t);
-    await t.setup({ fields: { passkey: false } });
+    await t.methods({ passkey: false });
 
     const options = await send(t, signInRoutes.passkeyOptions, '');
     const refused = await send(t, signInRoutes.passkeySignIn, '', {
@@ -430,7 +444,7 @@ describe('A person signs in by the passkey they added, nothing typed', () => {
       response: authenticator.authenticate(before.options),
     });
     const spentBefore = (await heldBy(t, person.employee.id))?.spent;
-    await t.setup({ fields: { passkey: true } });
+    await t.methods({ passkey: true });
     const again = await signInWith(t, authenticator);
 
     expect(options.statusCode).toBe(404);

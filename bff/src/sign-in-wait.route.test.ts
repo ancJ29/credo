@@ -114,7 +114,7 @@ describe('C: Wrong passwords make a name wait, through the real back end', () =>
 
   it('C: A sign-in by email and one by the same person’s code count on one name', async () => {
     const t = await staffTenant(cs);
-    await t.setup({ fields: { email: true } });
+    await t.methods({ email: true });
     const added = await personCalls.added(t.rootCall, { code: 'EMP-0001' });
     const lan = added.employee;
     const set = await t.rootCall.send('PUT', `/api/employees/${lan.employee.id}/email`, {

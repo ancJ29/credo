@@ -196,7 +196,7 @@ describe('A switches record that does not parse is a fault', () => {
 describe('The company is served credo’s switches, and its root cannot change them', () => {
   it('serves the setup and the staff copy with the operator’s switches over the setup’s own', async () => {
     const t = await setup();
-    await t.setup({ fields: { email: false } });
+    await t.methods({ email: false });
     await t.save({ avatar: true, startDate: true }, null);
 
     const served = staffSetupDocSchema.parse((await t.rootCall.get('/api/staff-setup')).json());

@@ -36,7 +36,7 @@ import {
   signInRequestSchema,
   SIGN_UP_WAITING,
   signInRoutes,
-  signInMethodsOf,
+  STARTING_SIGN_IN_METHODS,
   staffConfig,
   storedClientSchema,
   type StoredUser,
@@ -76,6 +76,7 @@ import { registerOperatorTeamRoutes } from './routes/operator-team';
 import { registerDeleteClientRoutes } from './routes/clients-delete';
 import { registerMoveClientRoutes } from './routes/client-move';
 import { registerRootPasswordRoutes } from './routes/root-password';
+import { registerSignInMethodsRoutes } from './routes/sign-in-methods';
 import { registerStaffSwitchesRoutes } from './routes/staff-switches';
 import { registerManifestRoute } from './routes/manifest';
 import { registerPictureRoutes } from './routes/pictures';
@@ -472,16 +473,23 @@ export function buildApp({
   });
 
   /** The sign-in record a typed name opens: the code's own, or, for an email, the record of the code
-   * of the person the email names. An email names no one unless that person's record holds it and
-   * the company has the email sign-in on (the setup is read first and handed on). No mail is ever
-   * sent to it, so it proves nothing but that the root gave it. */
+   * of the person the email names. The setup is read first, for a code too, and handed on. Where the
+   * operator has code + password off a code name is no one's, and where the email sign-in is off an
+   * email names no one: the same refusal as an unknown name, its password check still spent and its
+   * try still counted, so neither the answer nor its time says which. No mail is ever sent to an
+   * email, so it proves nothing but that the root gave it. */
   async function accountOf(storage: TenantStorage, typed: string) {
-    if (!typed.includes('@')) {
-      return { name: typed, found: await readSignIn(storage, storage.tenantId, typed), handed: {} };
-    }
     const setup = await readSetup(storage, storage.tenantId);
     const none = { name: typed, found: null, handed: { setup } };
-    if (!staffConfig(setup.setup).fields.email) return none;
+    if (!typed.includes('@')) {
+      if (!setup.methods.code) return none;
+      return {
+        name: typed,
+        found: await readSignIn(storage, storage.tenantId, typed),
+        handed: { setup },
+      };
+    }
+    if (!setup.methods.email) return none;
     const claim = await readEmailClaim(storage, storage.tenantId, typed);
     const person = claim
       ? await readEmployee(storage, storage.tenantId, claim.claim.employeeId)
@@ -573,12 +581,10 @@ export function buildApp({
   );
 
   /** What the door may know before anyone signs in: which of the company's four sign-in methods are
-   * on, and nothing else of its setup. Today by the stand-in (the setup's own, code on); the
-   * operator's record is read here once it is served. A read, so it changes nothing and needs no
-   * exemption. */
+   * on, as the operator set them (the stand-in until the first save), and nothing else of its setup.
+   * A read, so it changes nothing and needs no exemption. */
   app.get(signInRoutes.methods, forClient, async (request): Promise<SignInMethodsReply> => {
-    const setup = await readSetup(request.storage, request.storage.tenantId);
-    return signInMethodsOf(null, setup.setup);
+    return (await readSetup(request.storage, request.storage.tenantId)).methods;
   });
 
   /** Whether `password` is the one a sign-in record holds. A record with none (a person who has only
@@ -679,6 +685,7 @@ export function buildApp({
   });
   registerRootPasswordRoutes(app, { storage, storeOfLine, now, operatorSignedIn, confirmed });
   registerStaffSwitchesRoutes(app, { storage, storeOfLine, operatorSignedIn });
+  registerSignInMethodsRoutes(app, { storage, storeOfLine, operatorSignedIn });
   registerDeleteClientRoutes(app, { storage, storeOfLine, now, operatorSignedIn, confirmed });
   registerMoveClientRoutes(app, { storage, boxStorage, now, operatorSignedIn, confirmed });
   registerOperatorTeamRoutes(app, { storage, now, operatorSignedIn, confirmed });
@@ -730,6 +737,7 @@ export function buildApp({
         name: body.name,
         madeAt: now(),
         box: { name: box, storage: held },
+        methods: STARTING_SIGN_IN_METHODS,
       });
       if (made === 'taken') throw new HttpError(409, 'That code is taken');
       // The client has no id until it is made, so a refusal before has no client to name.

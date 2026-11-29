@@ -13,7 +13,7 @@ import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { recordingActivity } from '../tests/audit';
 import { type RunningCStorage, startCStorage } from '../tests/c-storage';
 import { joinedOperator } from '../tests/operator';
-import { bffOn, scoped, seedTenant, signIn, withAuth } from '../tests/tenant';
+import { bffOn, DEVICE, scoped, seedTenant, signIn, withAuth } from '../tests/tenant';
 
 let cs: RunningCStorage;
 beforeAll(async () => {
@@ -124,6 +124,13 @@ describe('3: an approval makes the company with the root’s chosen password, an
     expect(
       (await signIn(company, { name: 'root', password: ASKED.password })).response.statusCode,
     ).toBe(200);
+    // 16: the company opens with code + password alone
+    const door = await scoped(t.app, 'phu-quy').inject({
+      method: 'GET',
+      url: '/api/auth/methods',
+      headers: { 'x-device-id': DEVICE },
+    });
+    expect(door.json()).toEqual({ code: true, email: false, qr: false, passkey: false });
     expect(await t.client.getRecord(recordKeys.signUp('phu-quy'))).toBeNull();
   });
 });

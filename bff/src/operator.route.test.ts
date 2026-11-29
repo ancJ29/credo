@@ -129,6 +129,13 @@ describe('The operator makes a client from a code and the company’s name, and 
       name: reply.rootName,
       password: reply.password,
     });
+    // 16: the company opens with code + password alone
+    const door = await scoped(t.app, 'acme').inject({
+      method: 'GET',
+      url: '/api/auth/methods',
+      headers: { 'x-device-id': DEVICE },
+    });
+    expect(door.json()).toEqual({ code: true, email: false, qr: false, passkey: false });
     expect(signedIn.response.statusCode).toBe(200);
     expect(sessionReplySchema.parse(signedIn.body).user).toEqual({
       name: 'root',
@@ -440,6 +447,7 @@ describe('The operator never reads or changes a client, never sees a root’s pa
         '│   └── /:code (DELETE)',
         '│       ├── /root-password (POST)',
         '│       ├── /staff-switches (GET, HEAD, PUT)',
+        '│       ├── /sign-in-methods (GET, HEAD, PUT)',
         '│       └── /move (POST)',
         '├── /api/operator/operators (GET, HEAD, POST)',
         '│   └── /:id (DELETE)',

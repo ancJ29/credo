@@ -117,7 +117,8 @@ export function registerOwnPasskeyRoutes<Who extends Signed>(
     if (!(await isOn(request))) throw new HttpError(404, 'Not found');
   }
 
-  /** Whether the company has passkeys on. */
+  /** Whether the company has passkeys on, as its operator set them: the served setup holds the
+   * operator's methods over its own. */
   async function isOn(request: FastifyRequest) {
     const { setup } = await readSetup(request.storage, request.tenantId);
     return staffConfig(setup).fields.passkey;

@@ -251,7 +251,7 @@ describe('10: where passkeys are off the list and the removal answer 404', () =>
   it('answers 404 to both, for a person and for the root, and removes nothing', async () => {
     const t = await staffTenant(cs);
     const { person, phone } = await holding(t);
-    await t.setup({ fields: { passkey: false } });
+    await t.methods({ passkey: false });
 
     for (const authId of [person.authId, t.root]) {
       expect((await list(t, authId)).statusCode).toBe(404);
@@ -446,13 +446,16 @@ describe('The root counts a person’s passkeys and removes them all', () => {
 
   it('10: answers 404 to the count and the removal where passkeys are off, and removes nothing', async () => {
     const t = await staffTenant(cs);
-    const { person } = await holding(t);
-    await t.setup({ fields: { passkey: false } });
+    const { person, phone } = await holding(t);
+    await t.methods({ passkey: false });
 
     expect((await asRoot(t, 'GET', person.employee.id)).statusCode).toBe(404);
     expect((await asRoot(t, 'DELETE', person.employee.id)).statusCode).toBe(404);
     expect((await heldBy(t, person.employee.id))?.passkeys).toHaveLength(2);
     expect((await who(t, person.authId)).statusCode).toBe(200);
+    // 17: a method turned off erases nothing: on again, the person's passkey signs in
+    await t.methods({ passkey: true });
+    expect(await signInBy(t, phone)).toBe(200);
   });
 
   it('11: writes "passkeys removed" in the activity, the person as its target, naming no key', async () => {

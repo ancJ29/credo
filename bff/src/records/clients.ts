@@ -9,6 +9,8 @@ import {
   isMoving,
   newestFirst,
   type CStorageClient,
+  type SignInMethods,
+  STARTING_SIGN_IN_METHODS,
   type StoredClient,
   recordKeys,
   storedClientDeletionSchema,
@@ -57,6 +59,9 @@ type NewClient = {
   /** The box the company lives on: its settings and root are written there and its line names
    * it. None, they sit in `storage` and the line names no box. */
   box?: { name: string; storage: CStorageClient };
+  /** The company's sign-in methods, written as its record: the operator's create and a sign-up's
+   * approval give the starting ones, the data set's none, which leaves them to the stand-in. */
+  methods?: SignInMethods;
 };
 
 /** The records a company is made of, written in the one order: the settings, the root under the hash
@@ -64,7 +69,7 @@ type NewClient = {
  * sign-up that waits on the code, which then does not hold it against itself. */
 async function writeClient(
   storage: CStorageClient,
-  { code, name, madeAt, settings = {}, logo, box }: NewClient,
+  { code, name, madeAt, settings = {}, logo, box, methods }: NewClient,
   rootHash: () => Promise<string>,
   ownRequest: boolean,
 ): Promise<{ id: string } | 'taken'> {
@@ -85,6 +90,7 @@ async function writeClient(
   await createRecord(company, keys.config, config);
   if (logo !== undefined) await createRecord(company, keys.picture('logo'), { picture: logo });
   await createRecord(company, keys.user(ROOT_NAME), root);
+  if (methods) await createRecord(company, keys.signInMethods, methods);
   const index: StoredClient = { id, name, madeAt, ...(box ? { box: box.name } : {}) };
   const saved = await storage.putRecord(recordKeys.client(code), index, null);
   return saved === 'saved' ? { id } : 'taken';
@@ -117,7 +123,9 @@ export async function createClientFromSignUp(
   client: NewClient,
   passwordHash: string,
 ): Promise<{ id: string } | 'taken'> {
-  return await writeClient(storage, client, () => Promise.resolve(passwordHash), true);
+  // Only the approval of a sign-up makes a company this way: it starts with code + password alone.
+  const started = { ...client, methods: STARTING_SIGN_IN_METHODS };
+  return await writeClient(storage, started, () => Promise.resolve(passwordHash), true);
 }
 
 /**
