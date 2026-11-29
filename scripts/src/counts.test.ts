@@ -81,6 +81,13 @@ function run(argv: string[], files: Record<string, string> = FILES, rules: Rules
 }
 
 describe('counts, on a repository the test controls', () => {
+  it('says "none" when no unlisted file holds a form marker', () => {
+    const { 'f3.tsx': _unlisted, ...files } = FILES;
+    const { out } = run(['rules'], files);
+
+    expect(out).toContain('      unlisted files that hold a form marker: none');
+  });
+
   it('says each count as "C<n>  N of M", with its blind spot and what it saw beside it', () => {
     const { code, out, err } = run(['rules']);
     expect(code).toBe(0);

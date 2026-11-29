@@ -189,7 +189,7 @@ const PROOF: Record<string, (w: (typeof DICTIONARIES)['en']) => string> = {
   'admin-staff:staff-1-list': (w) => `heading: ${w.staff.title}`,
   'admin-staff:staff-2-add': (w) => `textbox "${w.addPerson.name}" = "Mai Linh"`,
   'admin-staff:staff-3-added': (w) => `textbox "${w.addPerson.firstPassword}" = "Fake-password-1!"`,
-  'admin-staff:staff-4-person': () => 'text: 0903 111 002',
+  'admin-staff:staff-4-person': () => 'region: 0903 111 002',
   'admin-staff:staff-5-permissions': (w) => `radio "${w.permissions.allow}" checked`,
   'admin-staff:staff-6-password': (w) => `textbox "${w.person.passwordShown}" = "Fake-password-1!"`,
   'admin-staff:staff-7-archive': (w) => `button: ${w.person.switchOffConfirm}`,
@@ -202,7 +202,8 @@ const PROOF: Record<string, (w: (typeof DICTIONARIES)['en']) => string> = {
   'admin-staff:staff-13-photo': () => 'img: Lê Minh Châu',
   'admin-staff:staff-14-search': (w) =>
     `textbox "${w.staff.search}" = "phong" placeholder "${w.staff.searchPlaceholder}"`,
-  'admin-staff:staff-15-code-changed': () => 'main: NV-12',
+  'admin-staff:staff-15-code-changed': (w) =>
+    `status: ${w.person.codeChanged.replace('{{code}}', 'NV-12')}`,
   'admin-staff:staff-16-field-refused': (w) => `region: ${w.fields.invalidNumber}`,
   'admin-staff:staff-19-import': (w) =>
     `main: ${w.import.chosen.replace('{{name}}', 'import.xlsx')}`,
@@ -228,7 +229,7 @@ const PROOF: Record<string, (w: (typeof DICTIONARIES)['en']) => string> = {
   'admin-staff:staff-35-no-personal': () => 'heading: Võ Thanh Tùng',
   'admin-staff:staff-36-code-taken': (w) => `textbox "${w.person.codeNew}" = "EMP-0003"`,
   'admin-staff:staff-37-editing': (w) =>
-    `text: ${w.settings.dirtyMany.replace('{{count}}', '2').replace('{{group}}', 'Nguyễn Thị Lan').replace('{{fields}}', `${w.person.phone}, ${w.person.note}`)}`,
+    `form: ${w.settings.dirtyMany.replace('{{count}}', '2').replace('{{group}}', 'Nguyễn Thị Lan').replace('{{fields}}', `${w.person.phone}, ${w.person.note}`)}`,
   'office-staff:office-1-menu': (w) => `link: ${w.nav.staff}`,
   'office-staff:office-2-add': (w) => `region: ${w.person.signInNotYet}`,
   'office-staff:office-11-history-by': (w) => `heading: ${w.history.did.create}`,

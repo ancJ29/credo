@@ -1711,6 +1711,7 @@ export const WALKS: Walk[] = [
           steps: [
             ...FILLED_ADD_BY_OFFICE,
             { press: 'addPerson.submit' },
+            { press: 'person.tab.signIn' },
             { press: 'staff.back' },
             { press: 'Nguyễn Thị Lan', text: true, link: true },
             { press: 'person.tab.history' },

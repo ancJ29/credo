@@ -1742,11 +1742,14 @@ export function createFakeApi({
         // Someone saved first: their phone is stored before the conflict is answered, as the stack's
         // walk does it through the real API, so the page can say what they changed it to.
         () => {
-          const found = person(id);
-          const before = structuredClone(found);
-          found.extra = { ...found.extra, phone: SOMEONE_FIRST_PHONE };
-          enter('employee.save', id, before, found);
-          moved(found);
+          const found = people.get(id);
+          // a person the fake does not hold has no newer save to show, as for the other cues
+          if (found) {
+            const before = structuredClone(found);
+            found.extra = { ...found.extra, phone: SOMEONE_FIRST_PHONE };
+            enter('employee.save', id, before, found);
+            moved(found);
+          }
           return { kind: 'conflict' as const };
         },
       ),
