@@ -80,8 +80,6 @@ function namedMains(source: string): number {
 
 /** The page files that name the main meaning more than once, each with how many times and why: the acts sit in states a page never draws together, or in a form of their own. */
 const MAIN_MORE_THAN_ONCE: Record<string, number> = {
-  // The made state's open link, and the form's send: a person is added once, then the page shows what was made.
-  'pages/client/AddPersonPage.tsx': 2,
   // The done state's rest, the preview's add, and the pick's read: three steps of one import, one drawn at a time.
   'pages/client/ImportPage.tsx': 3,
   'pages/client/ListImportPage.tsx': 3,

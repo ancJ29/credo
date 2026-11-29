@@ -86,4 +86,27 @@ describe('PageState', () => {
     );
     expect(screen.getByRole('button').getAttribute('data-variant')).toBe('default');
   });
+
+  it('an empty list says a hint under its add, with one link to where it leads, and no other state does', () => {
+    const hint = {
+      text: 'Before adding people, set up',
+      link: 'Settings › Staff',
+      to: '/settings/staff',
+    };
+    const { unmount } = draw(
+      <PageState state="empty" title="No staff" hint={hint}>
+        None yet.
+      </PageState>,
+    );
+    const link = screen.getByRole('link', { name: 'Settings › Staff' });
+    expect(link.getAttribute('href')).toBe('/settings/staff');
+    expect(link.parentElement?.textContent).toBe('Before adding people, set up Settings › Staff');
+    unmount();
+    draw(
+      <PageState state="forbidden" title="Denied" hint={hint}>
+        Ask the owner.
+      </PageState>,
+    );
+    expect(screen.queryByRole('link')).toBeNull();
+  });
 });

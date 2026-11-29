@@ -147,11 +147,15 @@ const SIGN_UP_FILLED: Step[] = [
   { fill: 'signUp.password', text: 'Gach-Men-2026!' },
 ];
 
-/** The add form, filled as the root fills it: the same steps for the form and for what follows. */
+/** The add dialog's fold of the rest, opened as a person opens it before typing in it. */
+const MORE: Step = { press: 'addPerson.more' };
+
+/** The add dialog, filled as the root fills it: the same steps for the dialog and for what follows. */
 const FILLED_ADD: Step[] = [
   { fill: 'addPerson.name', text: 'Mai Linh' },
   { fill: 'addPerson.code', text: 'EMP-0100' },
   { fill: 'addPerson.phone', text: '0909 123 456' },
+  MORE,
   { fill: 'addPerson.note', text: 'Mới vào làm.' },
   { choose: 'addPerson.department', option: 'Kho' },
   { choose: 'addPerson.position', option: 'Nhân viên' },
@@ -194,6 +198,7 @@ const JOIN_LINK = `/operator/join#${DEMO_JOIN_TOKEN}`;
 const FILLED_OWN: Step[] = [
   { fill: 'addPerson.name', text: 'Mai Linh' },
   { fill: 'addPerson.phone', text: '0909 123 456' },
+  MORE,
   { fill: 'addPerson.personalPhone', text: '0909 555 666' },
   { fill: 'field.plate', text: '51C-999.99' },
   { fill: 'field.dependants', text: '1' },
@@ -1275,8 +1280,11 @@ export const WALKS: Walk[] = [
         id: 'staff-13-photo',
         number: 13,
         path: 'main',
-        scene: { path: personAt('EMP-0003') },
-        sentence: { en: 'A person’s photo', vi: 'Ảnh của một người' },
+        scene: { path: personAt('EMP-0003'), steps: [{ press: 'person.photoChange' }] },
+        sentence: {
+          en: 'A person’s photo, in the dialog the avatar’s camera opens: as it will be kept',
+          vi: 'Ảnh của một người, trong hộp thoại mở từ máy ảnh trên ảnh đại diện: như sẽ được lưu',
+        },
         question: 'Is the photo where the admin would look for it?',
       },
       {
@@ -1323,6 +1331,7 @@ export const WALKS: Walk[] = [
           path: '/staff/new',
           steps: [
             { fill: 'addPerson.name', text: 'Mai Linh' },
+            MORE,
             { fill: 'field.dependants', text: 'two' },
             { press: 'addPerson.submit' },
           ],
@@ -1342,12 +1351,13 @@ export const WALKS: Walk[] = [
           signIns: true,
           steps: [
             { press: 'person.tab.signIn' },
+            { press: 'person.emailOpen' },
             { fill: 'person.emailNew', text: 'hung@minh-phat.example' },
-            { press: 'person.emailSet' },
+            { press: 'parts.save' },
           ],
         },
         sentence: {
-          en: 'An email given: the person may sign in with it',
+          en: 'An email given in its dialog: the person may sign in with it',
           vi: 'Đã cấp email: người đó có thể đăng nhập bằng email',
         },
         question: 'Is it clear the email is a second way to sign in, and that no mail is sent?',
@@ -1436,8 +1446,9 @@ export const WALKS: Walk[] = [
           path: personAt('EMP-0002'),
           steps: [
             { press: 'person.tab.signIn' },
+            { press: 'person.emailOpen' },
             { fill: 'person.emailNew', text: 'hung@minh-phat.example' },
-            { press: 'person.emailSet' },
+            { press: 'parts.save' },
             { press: 'root', text: true },
             { press: 'user.signOut' },
             { fill: 'auth.username', text: 'hung@minh-phat.example' },
@@ -1694,6 +1705,27 @@ export const WALKS: Walk[] = [
           vi: 'Bấm công tắc của một dòng: câu hỏi hiện ra, và công tắc vẫn bật cho đến khi trả lời',
         },
         question: 'Does the switch always ask first, and is the question clear?',
+      },
+      {
+        id: 'staff-41-email-failed',
+        number: 41,
+        path: 'wrong',
+        scene: {
+          path: personAt('EMP-0002'),
+          signIns: true,
+          cue: 'setEmail:503',
+          steps: [
+            { press: 'person.tab.signIn' },
+            { press: 'person.emailOpen' },
+            { fill: 'person.emailNew', text: 'hung@minh-phat.example' },
+            { press: 'parts.save' },
+          ],
+        },
+        sentence: {
+          en: 'The login email’s save failed: said inside the dialog, what was typed kept',
+          vi: 'Lưu email đăng nhập không thành công: báo ngay trong hộp thoại, nội dung đã nhập vẫn còn',
+        },
+        question: 'Would the admin know the email was not saved, and that it can be tried again?',
       },
     ],
   },

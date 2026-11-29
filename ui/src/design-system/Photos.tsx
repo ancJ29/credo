@@ -1,7 +1,9 @@
-import { Avatar, FileButton, Group, Image, Paper, Stack, Text, Title } from '@mantine/core';
+import { avatarLetters } from '@credo/shared';
+import { FileButton, Group, Image, Paper, Stack, Text, Title } from '@mantine/core';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActionButton } from '../components/atoms/ActionButton';
+import { PhotoPreview } from '../components/molecules/PhotoPreview';
 import { QrCode } from '../parts/QrCode';
 import { SAMPLES, useLanguage } from './samples';
 import { SPACING } from './tokens';
@@ -25,16 +27,13 @@ export const PhotoStates: { name: string; node: ReactNode }[] = [
   { name: 'The sign-in QR code', node: <SignInQr /> },
 ];
 
-/** A person's photo at 96 with the button that chooses another, and the avatar drawn where none is held. */
+/** What the photo dialog holds: the picture as it will be kept, the square and the small circle, with the button that chooses another and its hint. */
 function PersonPhoto() {
   const { t } = useTranslation();
   const words = SAMPLES[useLanguage()];
   return (
     <Stack gap="sm" align="flex-start">
-      <Group>
-        <Image src={PICTURE} alt={words.person} h={96} w={96} fit="cover" radius="md" />
-        <Avatar name={words.person} color="initials" size={96} radius="md" aria-hidden />
-      </Group>
+      <PhotoPreview name={words.person} letters={avatarLetters(words.person)} photo={PICTURE} />
       <FileButton accept="image/*" onChange={() => undefined}>
         {(props) => (
           <ActionButton meaning="other" onClick={props.onClick}>

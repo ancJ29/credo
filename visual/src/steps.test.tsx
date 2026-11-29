@@ -144,6 +144,18 @@ describe('a scene’s steps', () => {
     expect(out()).toBe('link');
   });
 
+  it('act inside the dialog that stands open over the page, whose controls bear the same names as the page’s', async () => {
+    host = document.body.appendChild(document.createElement('div'));
+    host.innerHTML =
+      '<label>Department<select><option value="">None</option><option value="p">Page</option></select></label>' +
+      '<div role="dialog"><label>Department<select><option value="">None</option><option value="d">Kho</option></select></label></div>';
+    const [page, dialog] = [...host.querySelectorAll('select')];
+
+    await runSteps(document.body, [{ choose: 'form.department', option: 'Kho' }], WORDS, QUICK);
+
+    expect([page.value, dialog.value]).toEqual(['', 'd']);
+  });
+
   it('press the choice of the group named by its label’s words, not the same choice of another', async () => {
     draw();
 

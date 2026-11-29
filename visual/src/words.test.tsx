@@ -199,7 +199,7 @@ const PROOF: Record<string, (w: (typeof DICTIONARIES)['en']) => string> = {
   'admin-staff:staff-11-save-failed': (w) => `alert: ${w.person.saveFailed}`,
   'admin-staff:staff-12-own-fields': (w) =>
     `textbox "${w.addPerson.personalPhone}" = "0909 555 666"`,
-  'admin-staff:staff-13-photo': () => 'img: Lê Minh Châu',
+  'admin-staff:staff-13-photo': (w) => `button: ${w.person.photoSave}`,
   'admin-staff:staff-14-search': (w) =>
     `textbox "${w.staff.search}" = "phong" placeholder "${w.staff.searchPlaceholder}"`,
   'admin-staff:staff-15-code-changed': (w) =>
@@ -241,7 +241,10 @@ const PROOF: Record<string, (w: (typeof DICTIONARIES)['en']) => string> = {
   'office-staff:office-4-nothing': (w) => `heading: ${w.nothing.title}`,
   'office-staff:office-5-settings': (w) => `link: ${w.nav.settings}`,
   'admin-staff:staff-17-email': (w) =>
-    `status: ${w.person.emailChanged.replace('{{email}}', 'hung@minh-phat.example')}`,
+    `region: ${w.person.signInReadyEmail
+      .replace('{{code}}', 'EMP-0002')
+      .replace('{{email}}', 'hung@minh-phat.example')}`,
+  'admin-staff:staff-41-email-failed': (w) => `alert: ${w.person.emailFailed}`,
   'admin-staff:staff-18-qr': (w) => `img: ${w.person.qrImage}`,
   'office-staff:office-6-password': (w) => `status: ${w.ownPassword.changed}`,
   'office-staff:office-7-password-wrong': (w) => `alert: ${w.ownPassword.wrong}`,

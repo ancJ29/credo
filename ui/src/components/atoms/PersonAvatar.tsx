@@ -1,19 +1,24 @@
-import { Avatar } from '@mantine/core';
-import { SIZES } from '../../design-system/tokens';
+import { ActionIcon, Avatar, Box } from '@mantine/core';
+import { IconCamera } from '@tabler/icons-react';
+import { useTranslation } from 'react-i18next';
+import { ICON_SIZES, SIZES } from '../../design-system/tokens';
 
-/** A person’s picture: their photo, or their letters on a tone made from their name. It is drawn small in a list’s row and large on the person’s page; its letters are a mark beside the name, so a reader of the screen skips them, and its photo is named by the person. */
+/** A person’s picture: their photo, or their letters on a tone made from their name. It is drawn small in a list’s row and large on the person’s page; its letters are a mark beside the name, so a reader of the screen skips them, and its photo is named by the person. Given an act to change the photo, it draws a camera at its corner, named for what it does. */
 export function PersonAvatar({
   name,
   letters,
   photo,
   place,
+  onChange,
 }: {
   name: string;
   letters: string;
   photo?: string | null;
   place: 'row' | 'page';
+  onChange?: () => void;
 }) {
-  return (
+  const { t } = useTranslation();
+  const avatar = (
     <Avatar
       name={name}
       color="initials"
@@ -25,5 +30,23 @@ export function PersonAvatar({
     >
       {letters}
     </Avatar>
+  );
+  if (onChange === undefined) return avatar;
+  return (
+    <Box pos="relative" w="fit-content">
+      {avatar}
+      <ActionIcon
+        variant="default"
+        size="md"
+        radius="xl"
+        pos="absolute"
+        bottom={-6}
+        right={-6}
+        aria-label={t('person.photoChange')}
+        onClick={onChange}
+      >
+        <IconCamera size={ICON_SIZES.inline} />
+      </ActionIcon>
+    </Box>
   );
 }

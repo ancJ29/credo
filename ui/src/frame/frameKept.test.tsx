@@ -46,7 +46,7 @@ describe('the screens already inside the app’s frame', () => {
     await userEvent.click(
       await screen.findByRole('tab', { name: DICTIONARIES.en.person.tab.signIn }),
     );
-    await screen.findByLabelText(DICTIONARIES.en.person.emailNew);
+    await screen.findByRole('button', { name: DICTIONARIES.en.person.emailOpen });
     expect(markup()).toMatchSnapshot('ways');
   });
 });

@@ -2,7 +2,7 @@ import type { UserView } from '@credo/shared';
 import { describe, expect, it } from 'vitest';
 import { actsOf } from './staffActs';
 
-const fields = { qr: true } as Parameters<typeof actsOf>[2];
+const fields = { qr: true, email: true } as Parameters<typeof actsOf>[2];
 const root: UserView = { name: 'root', root: true, permissions: {} };
 const holder = (...ids: string[]): UserView => ({
   name: 'Lan',
@@ -17,9 +17,11 @@ describe('actsOf', () => {
       password: true,
       code: true,
       qr: true,
+      email: true,
       switch: true,
     });
     expect(actsOf(root, { archived: false }, { qr: false } as typeof fields).qr).toBe(false);
+    expect(actsOf(root, { archived: false }, { email: false } as typeof fields).email).toBe(false);
   });
 
   it('gives a person who left only switching back on, and the root’s acts to no one else', () => {
@@ -28,6 +30,7 @@ describe('actsOf', () => {
       password: false,
       code: false,
       qr: false,
+      email: false,
       switch: true,
     });
     expect(actsOf(holder('staff.canEdit'), { archived: false }, fields)).toEqual({
@@ -35,6 +38,7 @@ describe('actsOf', () => {
       password: false,
       code: false,
       qr: false,
+      email: false,
       switch: false,
     });
     expect(actsOf(holder('staff.canDelete'), { archived: false }, fields).switch).toBe(true);
