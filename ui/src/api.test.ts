@@ -217,6 +217,50 @@ describe('the API client', () => {
     expect(headersOf(calls[0]).get('x-auth-id')).toBe('device-0001.operator');
   });
 
+  it('A client’s sign-in methods are read and saved with the operator’s handle and no client code; a 409 is a result holding the methods as now, and a refusal or a wrong shape is an error', async () => {
+    const some = { code: true, email: false, qr: false, passkey: false };
+    const tag = 'a'.repeat(64);
+    const { calls, api } = fake(
+      json({ methods: some, version: null }),
+      json({ methods: { ...some, qr: true }, version: tag }),
+      json({ error: 'Conflict', current: { methods: some, version: tag } }, 409),
+      json({ error: 'Conflict' }, 409),
+      json({}, 503),
+      json({ methods: { code: 1 }, version: null }),
+      json({}, 404),
+      json({}, 503),
+    );
+
+    expect(await api.getClientSignInMethods('binh-an')).toEqual({ methods: some, version: null });
+    expect(
+      await api.setClientSignInMethods('binh-an', {
+        methods: { ...some, qr: true },
+        version: null,
+      }),
+    ).toEqual({ kind: 'saved', doc: { methods: { ...some, qr: true }, version: tag } });
+    expect(await api.setClientSignInMethods('binh-an', { methods: some, version: null })).toEqual({
+      kind: 'conflict',
+      current: { methods: some, version: tag },
+    });
+    await expect(
+      api.setClientSignInMethods('binh-an', { methods: some, version: null }),
+    ).rejects.toMatchObject({ status: 409 });
+    await expect(
+      api.setClientSignInMethods('binh-an', { methods: some, version: tag }),
+    ).rejects.toMatchObject({ status: 503 });
+    await expect(api.getClientSignInMethods('binh-an')).rejects.toMatchObject({ status: null });
+    await expect(api.getClientSignInMethods('nobody')).rejects.toMatchObject({ status: 404 });
+    await expect(api.getClientSignInMethods('binh-an')).rejects.toMatchObject({ status: 503 });
+    expect(calls[0]?.path).toBe('/api/operator/clients/binh-an/sign-in-methods');
+    expect(calls[1]?.init.method).toBe('PUT');
+    expect(JSON.parse(calls[1]?.init.body as string)).toEqual({
+      methods: { ...some, qr: true },
+      version: null,
+    });
+    expect(headersOf(calls[0]).has('x-client-code')).toBe(false);
+    expect(headersOf(calls[0]).get('x-auth-id')).toBe('device-0001.operator');
+  });
+
   it('A client’s staff switches are read and saved with the operator’s handle and no client code; a 409 is a result holding the switches as now, and a refusal or a wrong shape is an error', async () => {
     const off = {
       avatar: false,
@@ -948,11 +992,26 @@ describe('the API client', () => {
       expect(calls[2]?.init.body).toBe(JSON.stringify({ id, secret: 'a'.repeat(32) }));
     });
 
-    it('C: asks the door whether the company has the QR sign-in on, with no session, and says nothing else', async () => {
-      const { calls, api } = fake(json({ qr: true }), json({ qr: false }), json({}, 503));
+    it('C: asks the door which sign-in methods the company has on, with no session, and says nothing else', async () => {
+      const { calls, api } = fake(
+        json({ qr: true }),
+        json({ code: true, email: false, qr: false, passkey: true }),
+        json({}, 503),
+      );
 
-      expect(await api.signInMethods()).toEqual({ qr: true });
-      expect(await api.signInMethods()).toEqual({ qr: false });
+      // an older BFF's QR alone reads as the other three on
+      expect(await api.signInMethods()).toEqual({
+        code: true,
+        email: true,
+        qr: true,
+        passkey: true,
+      });
+      expect(await api.signInMethods()).toEqual({
+        code: true,
+        email: false,
+        qr: false,
+        passkey: true,
+      });
       await expect(api.signInMethods()).rejects.toMatchObject({ status: 503 });
       expect(calls.map((call) => [call.init.method, call.path])).toEqual([
         ['GET', '/api/auth/methods'],

@@ -83,6 +83,13 @@ import {
   type MoveClientReply,
   sendableOn,
   saveStaffSwitchesRequestSchema,
+  clientSignInMethodsReplySchema,
+  type ClientSignInMethodsReply,
+  saveClientSignInMethodsRequestSchema,
+  type SignInMethods,
+  signInMethodsOf,
+  STARTING_SIGN_IN_METHODS,
+  withSignInMethods,
   type StaffSwitchesReply,
   staffSwitchesReplySchema,
   setRootPasswordRequestSchema,
@@ -134,6 +141,7 @@ import {
   type DeliveryResult,
   type PhotoAddressResult,
   type OrderResult,
+  type SaveClientSignInMethodsResult,
   type SaveStaffSwitchesResult,
 } from './api';
 import { createDeviceStore } from './device';
@@ -252,6 +260,9 @@ type Options = {
 /** The key under which the tab keeps the staff switches the operator saved, with the company's code
  * after it: the answer the operator's read gives, as the tab's own JSON. */
 const SWITCHES_KEY = 'credo.fake.staffSwitches';
+/** The key under which the tab keeps the sign-in methods the operator saved, with the company's code
+ * after it: the answer the operator's read gives, as the tab's own JSON. */
+const METHODS_KEY = 'credo.fake.signInMethods';
 /** A tag as the BFF's are, 64 hex digits, here the number of saves. */
 const switchesTag = (saves: number) => saves.toString(16).padStart(64, '0');
 
@@ -350,8 +361,30 @@ export function createFakeApi({
       ? kept.data
       : { switches: staffSwitchesOf(null, code === DEMO_CODE ? setup : {}), version: null };
   };
-  /** The demo company's setup as it is served: credo's switches over its own. */
-  const servedSetup = () => withSwitches(structuredClone(setup), switchesOf(DEMO_CODE).switches);
+  /** A company's sign-in methods and tag: the operator's save as the tab keeps it (a value that does
+   * not read is dropped), else the stand-in the demo company's setup gives, with no tag. */
+  const methodsOf = (code: string): ClientSignInMethodsReply => {
+    const kept = clientSignInMethodsReplySchema.safeParse(
+      jsonOf(storage.getItem(`${METHODS_KEY}.${code}`)),
+    );
+    return kept.success && kept.data.version !== null
+      ? kept.data
+      : { methods: signInMethodsOf(null, code === DEMO_CODE ? setup : {}), version: null };
+  };
+  /** Keeps a company's methods under the tag after the one read, as the BFF's record is written. */
+  const keepMethods = (code: string, methods: SignInMethods, read: string | null) => {
+    const saves = read === null ? 1 : Number.parseInt(read, 16) + 1;
+    const doc = { methods, version: switchesTag(saves) };
+    storage.setItem(`${METHODS_KEY}.${code}`, JSON.stringify(doc));
+    return doc;
+  };
+  /** The demo company's setup as it is served: credo's switches over its own, then the operator's
+   * methods once some are kept. */
+  const servedSetup = () => {
+    const served = withSwitches(structuredClone(setup), switchesOf(DEMO_CODE).switches);
+    const kept = methodsOf(DEMO_CODE);
+    return kept.version === null ? served : withSignInMethods(served, kept.methods);
+  };
   const company = noStaff ? [] : DEMO_EMPLOYEES;
   const people = new Map<string, Employee>(
     company.map((person) => [person.id, structuredClone(person)]),
@@ -877,6 +910,7 @@ export function createFakeApi({
           madeAt: Date.now(),
           link: clientLinkPath(code),
         });
+        keepMethods(code, STARTING_SIGN_IN_METHODS, null);
         waitingSignUps.delete(code);
         return { kind: 'approved' as const, link: clientLinkPath(code) };
       }),
@@ -979,7 +1013,7 @@ export function createFakeApi({
         () => ({ kind: 'conflict' as const, doc: docNow() }),
       ),
 
-    signInMethods: () => call('signInMethods', () => ({ qr: staffConfig(setup).fields.qr })),
+    signInMethods: () => call('signInMethods', () => ({ ...methodsOf(DEMO_CODE).methods })),
 
     passkeyOptions: () =>
       call('passkeyOptions', () => (staffConfig(setup).fields.passkey ? OPTIONS : null)),
@@ -1197,6 +1231,28 @@ export function createFakeApi({
           return { kind: 'saved', doc };
         },
         (): SaveStaffSwitchesResult => ({ kind: 'conflict', current: switchesOf(code) }),
+      ),
+
+    getClientSignInMethods: (code) =>
+      call('getClientSignInMethods', () => {
+        if (!device.operatorAuthId()) throw signedOut();
+        if (!clients.has(code)) throw notFound();
+        return structuredClone(methodsOf(code));
+      }),
+
+    setClientSignInMethods: (code, request) =>
+      call(
+        'setClientSignInMethods',
+        (): SaveClientSignInMethodsResult => {
+          if (!device.operatorAuthId()) throw signedOut();
+          if (!clients.has(code)) throw notFound();
+          const parsed = saveClientSignInMethodsRequestSchema.safeParse(request);
+          if (!parsed.success) throw new ApiError(400, true);
+          const now = methodsOf(code);
+          if (parsed.data.version !== now.version) return { kind: 'conflict', current: now };
+          return { kind: 'saved', doc: keepMethods(code, parsed.data.methods, now.version) };
+        },
+        (): SaveClientSignInMethodsResult => ({ kind: 'conflict', current: methodsOf(code) }),
       ),
 
     saveStaffSetup: (next, readAt) =>
@@ -2071,6 +2127,7 @@ export function createFakeApi({
           if (clients.has(code)) return { kind: 'taken' as const };
           if (box !== undefined && box !== HOME_BOX) boxOf.set(code, box);
           clients.set(code, { code, name, madeAt: Date.now(), link: clientLinkPath(code) });
+          keepMethods(code, STARTING_SIGN_IN_METHODS, null);
           return {
             kind: 'made' as const,
             client: {

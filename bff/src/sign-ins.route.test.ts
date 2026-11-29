@@ -768,7 +768,7 @@ describe('C: A QR code is 32 random bytes kept as their hash, in one record per 
     expect(await t.client.getRecord(t.keys.signInQr(bao.id))).toBeNull();
   });
 
-  it('2: The door’s read tells anyone at the company’s address whether the QR sign-in is on, and nothing else of the setup', async () => {
+  it('2: The door’s read tells anyone at the company’s address which of the four sign-in methods are on, and nothing else of the setup', async () => {
     const t = await staffTenant(cs);
     const read = () =>
       t.app.inject({
@@ -780,12 +780,12 @@ describe('C: A QR code is 32 random bytes kept as their hash, in one record per 
     // no session, and a setup that never said: on
     const first = await read();
     expect(first.statusCode).toBe(200);
-    expect(first.json()).toEqual({ qr: true });
+    expect(first.json()).toEqual({ code: true, email: true, qr: true, passkey: true });
 
     await t.setup({ fields: { qr: false, email: true, passkey: true } });
-    expect((await read()).json()).toEqual({ qr: false });
-    await t.setup({ fields: { qr: true } });
-    expect((await read()).json()).toEqual({ qr: true });
+    expect((await read()).json()).toEqual({ code: true, email: true, qr: false, passkey: true });
+    await t.setup({ fields: { qr: true, email: false, passkey: false } });
+    expect((await read()).json()).toEqual({ code: true, email: false, qr: true, passkey: false });
   });
 
   it('3: A code opened where the setup never set the QR switch signs in once, and the same code again is the one 401', async () => {
