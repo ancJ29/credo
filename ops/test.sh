@@ -6404,7 +6404,7 @@ check "8: the destroy on a whole ridge: exit 0, its verdict, the log ending on i
   "$RC $(grep -c '^== verdict: ridge is destroyed, ci.yml and seed.yml are off$' "$OPS_LOG_DIR"/*.log || true) $(tail -n 1 "$OPS_LOG_DIR"/*.log)"
 check "  it deleted in the one-off's order: the box, its disk, the bucket's files, the stack" "wait instance-terminated,ec2 delete-volume,s3 rm,cloudformation delete-stack," \
   "$(grep -oE -e 'wait instance-terminated|ec2 delete-volume|s3 rm|cloudformation delete-stack' "$S/aws.calls" | tr '\n' ',')"
-check "  ci.yml and seed.yml are off, walks.yml stays on, no workflow file is deleted (the four: ci, docs, seed, walks)" "disabled_manually disabled_manually active 4" \
+check "  ci.yml and seed.yml are off, walks.yml stays on (so does walk.yml, which names no environment), no workflow file is deleted (the five: ci, docs, seed, walk, walks)" "disabled_manually disabled_manually active 5" \
   "$(cat "$S/wf.ci.yml") $(cat "$S/wf.seed.yml") $(cat "$S/wf.walks.yml") $(find "$CYC/repo/.github/workflows" -type f | wc -l | tr -d ' ')"
 check "  the account id is in neither the log nor the terminal" 0 "$(cat "$OPS_LOG_DIR"/*.log "$S/out" | grep -cF "$ACCT" || true)"
 check "  the bucket's three deletes were counted against the three files" 1 "$(grep -c '^   AWS reported 3 delete(s); 3 file(s) were counted before$' "$OPS_LOG_DIR"/*.log || true)"
