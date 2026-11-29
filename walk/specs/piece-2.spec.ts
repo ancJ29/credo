@@ -735,6 +735,30 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
   // The list is drawn and its check has ended (the age line reads "just now", its icon spins no more) before the press.
   await expect(page.getByTestId('copy-age')).toContainText(words.common.copyNow);
   await expect(page.locator('.mantine-ActionIcon-loader')).toHaveCount(0);
+  // Diagnostic: what happens to the page from the press to the picture, in order with the time since the press, so a
+  // menu that closes names what came before it (an outside press or key, a resize, a media query flipping, the
+  // button's state, the row's own element leaving the page, focus).
+  await page.evaluate(`(() => {
+    const log = [];
+    const t0 = performance.now();
+    const note = (what) => log.push(Math.round(performance.now() - t0) + 'ms ' + what);
+    window.__menuLog = log;
+    const where = (e) => (e && e.tagName ? e.tagName + (e.getAttribute('aria-label') ? '[' + e.getAttribute('aria-label') + ']' : '') : String(e));
+    for (const type of ['mousedown', 'mouseup', 'click', 'touchstart', 'keydown', 'focusin', 'focusout', 'visibilitychange', 'scroll'])
+      document.addEventListener(type, (e) => note(type + ' on ' + where(e.target) + ' trusted=' + e.isTrusted), true);
+    for (const type of ['resize', 'blur', 'focus'])
+      window.addEventListener(type, () => note('window ' + type + ' ' + window.innerWidth + 'x' + window.innerHeight), true);
+    for (const query of ['(max-width: 47.99em)', '(min-width: 75em)'])
+      window.matchMedia(query).addEventListener('change', (e) => note('media ' + query + ' now ' + e.matches));
+    const button = () => document.querySelector('main [aria-haspopup="menu"]');
+    new MutationObserver((records) => {
+      for (const r of records) {
+        if (r.type === 'attributes') note('attribute ' + r.attributeName + ' of ' + where(r.target) + ' now ' + r.target.getAttribute(r.attributeName));
+        else for (const n of r.removedNodes) if (n.nodeType === 1 && (n.matches('[data-menu-dropdown],table,tr,[data-testid=record]') || n.querySelector('[data-menu-dropdown]'))) note('removed ' + n.tagName + ' ' + (n.getAttribute('data-testid') || n.className || ''));
+      }
+    }).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['aria-expanded', 'data-expanded'] });
+    note('installed, the first menu button ' + (button() ? 'found' : 'missing'));
+  })()`);
   await page.getByRole('button', { name: words.person.moreActs }).first().click();
   // The pointer is parked and the page scrolled to the top as the picture will do, and the menu must
   // still stand after it: a menu closed by then fails here, rather than moving a picture.
@@ -769,7 +793,7 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
     });
   } catch {
     throw new Error(
-      `staff-39: menu gone after the picture\nBEFORE:\n${dumpBefore}\nAFTER:\n${await menuDump()}`,
+      `staff-39: menu gone after the picture\nBEFORE:\n${dumpBefore}\nAFTER:\n${await menuDump()}\nEVENTS:\n${(await page.evaluate<string[]>('window.__menuLog || []')).join('\n')}`,
     );
   }
 
