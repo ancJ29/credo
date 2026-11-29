@@ -1,15 +1,37 @@
 import { spawn } from 'node:child_process';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { constants, tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { isAbsolute, join } from 'node:path';
 import { STACK_ENV } from '@credo/shared';
-import { type FakeArtifacts, type RunningFake, withFake } from './fake';
+import { builtFake, type FakeArtifacts, type RunningFake, withFake } from './fake';
 import { startDemo, type DemoCopy } from './demo/apply';
 import { vietnamToday } from './demo/days';
-import { type Artifacts, type RunningStack, withStack } from './stack';
+import { type Artifacts, builtArtifacts, type RunningStack, withStack } from './stack';
 
 /** `pnpm stack -- <command>` or `pnpm stack <command>`; pnpm may or may not pass the `--` on. */
 export const commandOf = (argv: string[]) => (argv[0] === '--' ? argv.slice(1) : argv);
+
+/**
+ * `pnpm walk-build -- stack|fake <absolute folder>`: builds what `pnpm stack` or `pnpm fake` would
+ * build into the folder and leaves it there, for a run that starts many of them from one copy
+ * (`CREDO_BUILT`, see `runUp`). Ends 0 when built, 2 on a usage it refuses; a build that fails throws.
+ */
+export async function runBuild(
+  argv: string[],
+  builders: { stack: (dir: string) => Promise<unknown>; fake: (dir: string) => Promise<unknown> },
+  out: (line: string) => void,
+) {
+  const [kind, dir, ...rest] = commandOf(argv);
+  const build = kind === 'stack' || kind === 'fake' ? builders[kind] : undefined;
+  if (!build || dir === undefined || !isAbsolute(dir) || rest.length > 0) {
+    out('usage: pnpm walk-build -- stack|fake <absolute folder>');
+    return 2;
+  }
+  out(`building the ${kind} into ${dir}`);
+  await mkdir(dir, { recursive: true });
+  await build(dir);
+  return 0;
+}
 
 const SIGNALS = ['SIGINT', 'SIGTERM', 'SIGHUP'] as const;
 type Signal = (typeof SIGNALS)[number];
@@ -73,6 +95,8 @@ type Kit<Built, Running> = {
   name: string;
   building: string;
   build: (dir: string) => Promise<Built>;
+  /** What `build` made, found again in a folder the caller built (`CREDO_BUILT`); refuses by name a part that is missing. */
+  existing: (dir: string) => Promise<Built>;
   up: (built: Built, use: (running: Running) => Promise<number>) => Promise<number>;
   url: (running: Running) => string;
   env: (running: Running) => Record<string, string>;
@@ -82,7 +106,8 @@ type Kit<Built, Running> = {
 
 /**
  * The whole of `pnpm stack` and `pnpm fake`: build, bring it up, and either run the command given
- * against it or wait for Ctrl-C, then always take it down. The exit status is the command's. What
+ * against it or wait for Ctrl-C, then always take it down. With `CREDO_BUILT` set to a folder a run
+ * built once (`pnpm walk-build`), it starts from that folder instead of building, and never removes it. The exit status is the command's. What
  * the waiting prints, passwords included, is printed only when no command was given: a command gets
  * them in its environment and needs no printed copy. A signal at any point, the build and the
  * start-up included, is held until it is down: it goes on to the command, or ends the wait, and a
@@ -95,10 +120,11 @@ async function runUp<Built, Running>(
 ) {
   const command = commandOf(argv);
   const signals = watchSignals();
-  const dir = await mkdtemp(join(tmpdir(), 'credo-stack-build-'));
+  const given = process.env['CREDO_BUILT'];
+  const dir = given ?? (await mkdtemp(join(tmpdir(), 'credo-stack-build-')));
   try {
-    out(kit.building);
-    const built = await kit.build(dir);
+    out(given ? `${kit.name} starts from the built copy in ${given}` : kit.building);
+    const built = await (given ? kit.existing(given) : kit.build(dir));
     return await kit.up(built, async (running) => {
       const early = signals.received();
       if (early) return statusOfSignal(early);
@@ -111,7 +137,7 @@ async function runUp<Built, Running>(
     });
   } finally {
     signals.stop();
-    await rm(dir, { recursive: true, force: true });
+    if (!given) await rm(dir, { recursive: true, force: true });
   }
 }
 
@@ -127,6 +153,7 @@ export const runStack = (
       name: 'the stack',
       building: 'building c-storage and the UI',
       build,
+      existing: builtArtifacts,
       up: withStack,
       url: (stack) => stack.url,
       env: (stack) => ({
@@ -163,6 +190,7 @@ export const runFake = (
       name: 'the fake',
       building: 'building the fake UI',
       build,
+      existing: builtFake,
       up: withFake,
       url: (fake) => fake.url,
       env: (fake) => ({
@@ -195,6 +223,7 @@ export const runDemo = (
       name: 'the demo stack',
       building: 'building c-storage and the UI',
       build,
+      existing: builtArtifacts,
       up: (artifacts, use) =>
         withStack(artifacts, async (stack) => {
           out('making the demo copies');

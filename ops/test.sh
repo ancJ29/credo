@@ -5612,6 +5612,13 @@ printf 'not a record\n' >"$FRW/logs/gated-trees.txt"
 rm -f "$FRW/pnpmcalls" "$FRW/ran"
 fr
 check "a record that holds other trees only runs both checks" "0 2" "$FR_RC $(fr_calls)"
+# the script is called from another worktree's copy (ops/README.md): the record is read for --worktree's tree, never the caller's
+printf '%s abc1234 2026-01-02 03:04:05 +0000\n' "$(code_tree_id "$REPO_DIR")" >"$FRW/logs/gated-trees.txt"
+rm -f "$FRW/pnpmcalls" "$FRW/ran"
+fr
+check "a record that holds the tree the script was called from, not the worktree's, runs both checks" "0 2" "$FR_RC $(fr_calls)"
+fr --check
+check "  and --check says the checks would run, naming no record" 1 "$(grep -c 'checks: run first, this code tree is not in the record' "$FRW/out" || true)"
 rm -f "$FRW/logs/gated-trees.txt"
 mkdir "$FRW/logs/gated-trees.txt"
 rm -f "$FRW/pnpmcalls" "$FRW/ran"

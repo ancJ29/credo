@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { DEMO_CODE, DEMO_ROOT_NAME } from '@credo/shared/demo';
 import { build } from 'vite';
 import { createFront } from './running/front';
+import { isFile } from './stack';
 
 const UI_DIR = fileURLToPath(new URL('../../ui/', import.meta.url));
 
@@ -20,6 +21,15 @@ export async function buildFake(dir: string): Promise<FakeArtifacts> {
     logLevel: 'warn',
     build: { outDir: uiDir, emptyOutDir: true },
   });
+  return { uiDir };
+}
+
+/** What `buildFake` made, found again in `dir` (`CREDO_BUILT`): refuses by name what is not there, never writes. */
+export async function builtFake(dir: string): Promise<FakeArtifacts> {
+  const uiDir = join(dir, 'ui-fake');
+  if (!(await isFile(join(uiDir, 'index.html')))) {
+    throw new Error(`the built copy ${dir} has no fake UI (ui-fake/index.html)`);
+  }
   return { uiDir };
 }
 

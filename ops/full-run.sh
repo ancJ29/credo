@@ -54,7 +54,8 @@
 # them with git checkout -- walk/specs in the worktree.
 # Exit: 0 green, 1 red (the run and its failure named), 2 refused, 130 interrupted.
 # TIME: the two package checks about 4 to 5 minutes together, none when the gate just proved the tree; run 1 is the walks'
-# own, 6 to 35 minutes; run 2 is seconds. Steps print "== n/5" with the elapsed time. The checks wait without a clock on
+# own (walk/run.sh builds the stack and the fake once, then four lanes take the passes: about 15 minutes for all twelve
+# walks, a few minutes for one); run 2 is seconds. Steps print "== n/5" with the elapsed time. The checks wait without a clock on
 # their own: the run prints how long it may wait and until when, then one line every 30 seconds (FULL_RUN_BEAT, for a test).
 # LOGS of a check: logs/<stamp>-<stem>-check-<package>.out holds its text; its own gate log is logs/<date>-gate-<package>.log.
 # Look for at the end: "== verdict: green", "== done", exit 0.

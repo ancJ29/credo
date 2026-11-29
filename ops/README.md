@@ -35,7 +35,7 @@ If you only want to do a task and see what happens, [the operator guide](../docs
 | the password of the walks page and the docs site, set or changed (run in `pre-merge`'s worktree; it writes only `ops/site-password.sha256`, which the machine then commits there, checks, moves `main` over and hands you the push for; the push publishes the two pages and runs no app checks) | `cd <the credo root>/pre-merge && bash ops/site-password.sh` ([the site's password](#the-sites-password)) | under a minute, plus the typing |
 | your own preview of a walks page built here | `ops/walks-preview.sh [<built folder>]` ([previews](#previews-on-cloudflare-pages)) | about 2 minutes |
 | your own preview of a committed folder (such as the app frame's mock) | `ops/pages-preview.sh --worktree … --sub … --branch …` ([previews](#previews-on-cloudflare-pages)) | about 2 minutes |
-| a piece's full run of the walks (the walk and visual package checks unless the gate just passed the tree, then two runs, the bases committed between) | `ops/full-run.sh --worktree … --branch … --walks …` ([the full run](#the-full-run)) | the walks' own, 6 to 35 minutes a run |
+| a piece's full run of the walks (the walk and visual package checks unless the gate just passed the tree, then two runs, the bases committed between) | `ops/full-run.sh --worktree … --branch … --walks …` ([the full run](#the-full-run)) | the walks' own, about 15 minutes a run for all twelve walks |
 | ridge's acts on one page of copy-and-paste blocks: deploy, check, down, back, the operator, the demo copies | [the operator guide](../docs/operator-guide.md), which draws on this runbook | the page's own, per act |
 | a copy of the app on this Mac that stays up between commands | [the quick start](../docs/quick-start.md), which holds the five commands, what each prints and which two print a password | the build, then seconds |
 | a partner's returned words read in and landed on `pre-merge`, one paste | `ops/words-in.sh <returned file> p1` ([the section](#a-partners-returned-words), which also holds making the file to send) | about 2 minutes, plus the question |
@@ -571,7 +571,8 @@ Use this when a piece has passed its checks and needs its one full run before it
 `ops/full-run.sh` is the one body of a piece's full run, in your terminal on the Mac: it runs the walk and visual package
 checks first (`pnpm --filter @credo/walk check`, then `@credo/visual`'s, each verdict its exit code, a red refusing run 1),
 unless a whole green gate just passed this tree, and then runs `walk/run.sh` twice in the
-piece's worktree, run 1 with `--write` (the new and moved bases), run 2 plain, every count 0. Between them it makes one
+piece's worktree, run 1 with `--write` (the new and moved bases), run 2 plain, every count 0. Run 1 builds the stack and the
+fake once, then four lanes take the passes in turn, the longest first (`walk/run.sh`'s header: `--lanes`, `--serial`). Between them it makes one
 local commit of the base pictures alone (`walk/specs/*-snapshots/*.png`; anything else in the tree is a stop), since
 `walk/run.sh` refuses a dirty tree. Nothing is pushed. A piece's one-off in `one-off/` only calls it:
 

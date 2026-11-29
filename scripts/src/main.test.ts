@@ -140,3 +140,44 @@ describe('pnpm fake as a process', () => {
     expect((await readdir(fakeTemp)).filter((name) => name.startsWith('credo-'))).toEqual([]);
   });
 });
+
+describe('pnpm walk-build as a process', () => {
+  it('builds the fake into the folder it is given, and pnpm fake with CREDO_BUILT serves from it without building and leaves it in place', async () => {
+    const built = join(temp, 'built-copy');
+    const page = join(built, 'ui-fake', 'index.html');
+    const build = spawn(
+      process.execPath,
+      ['--import', 'tsx', 'src/build-main.ts', '--', 'fake', built],
+      {
+        cwd: SCRIPTS,
+        stdio: ['ignore', 'ignore', 'inherit'],
+      },
+    );
+    const buildStatus = await new Promise((resolve) => build.once('exit', resolve));
+    expect(buildStatus).toBe(0);
+    expect(await readFile(page, 'utf8')).toContain('<div id="root">');
+
+    const file = join(temp, 'built-read');
+    const fakeTemp = await mkdtemp(join(temp, 'tmp-'));
+    const command = `
+      fetch(process.env.CREDO_URL + '/?fake').then((response) => response.text()).then((text) => {
+        require('fs').writeFileSync(process.env.READ_FILE, text);
+      });`;
+    const fake = spawn(
+      process.execPath,
+      ['--import', 'tsx', 'src/fake-main.ts', '--', process.execPath, '-e', command],
+      {
+        cwd: SCRIPTS,
+        env: { ...process.env, TMPDIR: fakeTemp, READ_FILE: file, CREDO_BUILT: built },
+        stdio: ['ignore', 'ignore', 'inherit'],
+      },
+    );
+    const status = await new Promise((resolve) => fake.once('exit', resolve));
+
+    expect(status).toBe(0);
+    expect(await readFile(file, 'utf8')).toContain('<div id="root">');
+    // it built nothing of its own, and the copy it was given is still there
+    expect((await readdir(fakeTemp)).filter((name) => name.startsWith('credo-'))).toEqual([]);
+    expect(await readFile(page, 'utf8')).toContain('<div id="root">');
+  });
+});

@@ -90,7 +90,16 @@ echo "\${SHIM_CHROMIUM:-}"`,
   shim(
     'pnpm',
     `if [ "$1" = --version ]; then echo "\${SHIM_PNPM:-12.10.1}"; exit 0; fi
+if [ "$1" = walk-build ]; then
+  # the stand-in build: records the kind, the folder and the stamp, and makes the folder; SHIM_BUILD_RED names a folder whose build ends 1
+  [ -z "$SHIM_BUILD_LOG" ] || echo "$3 $4 CREDO_BUILD=\${CREDO_BUILD-unset}" >> "$SHIM_BUILD_LOG"
+  [ "$(basename "$4")" != "\${SHIM_BUILD_RED:-none}" ] || { echo "stand-in: the build is red"; exit 1; }
+  mkdir -p "$4" && echo built > "$4/built"
+  exit 0
+fi
 if [ "$1" = stack ] || [ "$1" = fake ]; then
+  # what the pass is told of its built copy: the kind, the folder, whether it is there, and the stamp
+  [ -z "$SHIM_BUILT_LOG" ] || echo "$1 CREDO_BUILT=$CREDO_BUILT there=$([ -f "$CREDO_BUILT/built" ] && echo yes || echo no) CREDO_BUILD=\${CREDO_BUILD-unset}" >> "$SHIM_BUILT_LOG"
   shift 2
   if [ -n "$SHIM_PRUNE" ]; then
     # a pass that ends with the browser taken from under the run, as another project's install does
@@ -122,7 +131,7 @@ case " $* " in
       done
     fi
     if [ -n "$SHIM_SLOW_PROJECT" ]; then
-      case " $* " in *" --project $SHIM_SLOW_PROJECT "*) sleep "\${SHIM_SLOW_SECS:-2}" ;; esac
+      case " $* " in *" --project $SHIM_SLOW_PROJECT "*) sleep "\${SHIM_SLOW_SECS:-2}"; echo "slow pass done" ;; esac
     fi
     if [ -n "$SHIM_RED_PROJECT" ]; then
       case " $* " in *" --project $SHIM_RED_PROJECT "*) echo "  0 passed"; exit 1 ;; esac
@@ -703,29 +712,94 @@ describe('walk/run.sh on stand-ins for the stack, the fake and the browser', () 
       return { SHIM_HOLD_FOR: String(lanes), SHIM_HOLD_DIR: dir };
     };
 
-    it('three lanes run at once, each walk’s passes as before, and the verdict waits for all', () => {
+    it('piece-2’s fake and both its stack passes run at once, on three lanes, and the verdict waits for all', () => {
       const l = layout();
 
-      const { code, out } = run(l, walks, held(3));
+      const { code, out } = run(l, ['piece-2'], held(3));
 
       expect(out).toContain('== 3/6 the passes: 3 lane(s) at once');
-      for (const n of [1, 2, 3]) expect(out).toContain(`[lane ${n}] -- stack 1/1: fake`);
-      expect(out).toContain('[lane 3] -- stack 2/2: full-1, operator');
-      expect(out).toContain('fake operator: 2 of 2 tests passed');
+      for (const n of [1, 2, 3]) expect(out).toMatch(new RegExp(`\\[lane ${n}\\] -- stack 1/1: `));
+      expect(stacks(out).sort()).toEqual([
+        '-- stack 1/1: fake, piece-2',
+        '-- stack 1/1: full-1, piece-2',
+        '-- stack 1/1: full-2, piece-2',
+      ]);
+      expect(out).toContain('fake piece-2: 2 of 2 tests passed');
       expect(out).toMatch(/== verdict: green/);
       expect(code).toBe(0);
     });
 
-    it('--serial gives the same passes and pictures in one lane, the walks one after the other', () => {
-      const lanes = run(layout(), walks, held(3));
-      const serial = run(layout(), [...walks, '--serial'], held(1));
+    it('the default is four lanes taking the next pass as each is free, and a walk with two passes runs on two', () => {
+      const four = run(layout(), walks, held(4));
+      const small = run(layout(), ['piece-1']);
 
+      expect(four.out).toContain('== 3/6 the passes: 4 lane(s) at once');
+      expect(four.out).toContain('11 passes in order');
+      expect(four.out).toMatch(/== verdict: green/);
+      expect(four.code).toBe(0);
+      expect(small.out).toContain('== 3/6 the passes: 2 lane(s) at once');
+      expect(small.code).toBe(0);
+    });
+
+    it('--lanes sets the count, and --lanes 2 gives the same passes and pictures as --serial', () => {
+      const two = run(layout(), [...walks, '--lanes', '2'], held(2));
+      const serial = run(layout(), [...walks, '--serial'], held(1));
+      const once = run(layout(), [...walks, '--lanes', '1'], held(1));
+
+      expect(two.out).toContain('== 3/6 the passes: 2 lane(s) at once');
       expect(serial.out).toContain('== 3/6 the passes: 1 lane(s) at once');
       expect(serial.out).not.toContain('[lane');
-      expect(serial.code).toBe(0);
-      expect(stacks(serial.out).sort()).toEqual(stacks(lanes.out).sort());
-      expect(pictureNames(folderOf(serial.out))).toEqual(pictureNames(folderOf(lanes.out)));
-      expect(stacks(serial.out)[0]).toContain('fake, piece-2');
+      expect([two.code, serial.code, once.code]).toEqual([0, 0, 0]);
+      expect(stacks(two.out).sort()).toEqual(stacks(serial.out).sort());
+      expect(stacks(once.out)).toEqual(stacks(serial.out));
+      expect(pictureNames(folderOf(two.out))).toEqual(pictureNames(folderOf(serial.out)));
+    });
+
+    it('the passes run in the order: every fake, longest first, then every stack pass, longest first, full-1 before full-2', () => {
+      const { out } = run(layout(), [...walks, '--serial']);
+
+      // a test's own pattern, after the walk's name, is left off
+      const order = stacks(out).map((line) =>
+        line.replace(/^(-- stack \d+\/\d+: [^,]+, [^,]+).*$/, '$1'),
+      );
+      expect(order).toEqual([
+        '-- stack 1/1: fake, piece-2',
+        '-- stack 1/1: fake, admin-lists',
+        '-- stack 1/1: fake, operator',
+        '-- stack 1/1: full-1, piece-2',
+        '-- stack 1/1: full-2, piece-2',
+        '-- stack 1/1: full-1, admin-lists',
+        '-- stack 1/1: full-2, admin-lists',
+        ...['full-1', 'full-2'].flatMap((phase) =>
+          [1, 2].map((n) => `-- stack ${n}/2: ${phase}, operator`),
+        ),
+      ]);
+    });
+
+    it('--lanes needs a number from 1 to 8, and 0, 9 and a word are refused before any act', () => {
+      const l = layout();
+
+      refusedWith(
+        l,
+        ['piece-2', '--lanes', '0'],
+        /== refused: --lanes needs a number from 1 to 8, not '0'/,
+      );
+      refusedWith(
+        l,
+        ['piece-2', '--lanes', '9'],
+        /== refused: --lanes needs a number from 1 to 8, not '9'/,
+      );
+      refusedWith(
+        l,
+        ['piece-2', '--lanes', 'x'],
+        /== refused: --lanes needs a number from 1 to 8, not 'x'/,
+      );
+      refusedWith(l, ['piece-2', '--lanes'], /== refused: --lanes needs a number from 1 to 8$/m);
+      refusedWith(
+        l,
+        ['piece-2', '--bytes', temp, '--lanes', '2'],
+        /== refused: --bytes stands alone/,
+      );
     });
 
     it('each pass writes Playwright’s output into a folder of its own in the run’s', () => {
@@ -741,6 +815,30 @@ describe('walk/run.sh on stand-ins for the stack, the fake and the browser', () 
       expect(outputs.length).toBe(stacks(out).length);
       expect(new Set(outputs).size).toBe(outputs.length);
       for (const dir of outputs) expect(dir.startsWith(`${folderOf(out)}/pw/`)).toBe(true);
+    });
+
+    it('two tests of one walk in two lanes write two out files and two Playwright folders, named by the job', () => {
+      const l = layout();
+      const log = join(temp, `args-${count++}.log`);
+
+      const { out, code } = run(l, ['operator'], { ...held(2), SHIM_ARGS_LOG: log });
+
+      const outFiles = readdirSync(join(folderOf(out), 'out'))
+        .filter((name) => !name.startsWith('build-'))
+        .sort();
+      expect(outFiles).toEqual([
+        'fake-operator-1.out',
+        'full-1-operator-2.out',
+        'full-1-operator-3.out',
+        'full-2-operator-4.out',
+        'full-2-operator-5.out',
+      ]);
+      const outputs = readFileSync(log, 'utf8')
+        .split('\n')
+        .map((line) => /--output (\S+)/.exec(line)?.[1]?.split('/pw/')[1])
+        .filter((dir): dir is string => dir !== undefined);
+      expect(outputs.sort()).toEqual(outFiles.map((name) => name.replace(/\.out$/, '')));
+      expect(code).toBe(0);
     });
 
     /** A base of a walk's folder, as it is on disk. */
@@ -778,26 +876,19 @@ describe('walk/run.sh on stand-ins for the stack, the fake and the browser', () 
       expect(code).toBe(1);
     });
 
-    it('a lane that ended red writes no base for any walk of that lane', () => {
+    it('the services walk’s build that cannot be read ends the run red before any build or pass, and no base is written', () => {
       const l = layout();
 
-      const { code, out } = run(l, [
-        'piece-2',
-        'operator',
-        'services',
-        '--moved',
-        'all',
-        '--write',
-      ]);
+      const { code, out } = run(l, ['piece-2', 'services', '--moved', 'all', '--write'], {
+        SHIM_BUILD_LOG: join(l.root, 'builds.log'),
+      });
 
-      expect(out).toMatch(/lane 3 ended with 4/);
-      expect(out).toContain('operator: not written: the read is red');
-      expect(out).toContain('services: not written: the read is red');
-      expect(out).toContain('piece-2: 2 bases written');
-      expect(existsSync(baseFile(l, 'operator.spec.ts', '-operator-full-darwin', 's2'))).toBe(
-        false,
+      expect(out).toMatch(
+        /== verdict: red: the fake's build could not be read from shared\/src\/demo.ts; no pass ran/,
       );
-      expect(existsSync(baseFile(l, 'piece-2.spec.ts', '-full-darwin', 's2'))).toBe(true);
+      expect(out).not.toContain('-- stack');
+      expect(existsSync(join(l.root, 'builds.log'))).toBe(false);
+      expect(existsSync(baseFile(l, 'piece-2.spec.ts', '-full-darwin', 's2'))).toBe(false);
       expect(code).toBe(1);
     });
 
@@ -833,24 +924,46 @@ describe('walk/run.sh on stand-ins for the stack, the fake and the browser', () 
         }
         expect(out.indexOf(`compare full-1 to the bases: ${walk}: `)).toBeGreaterThan(joined);
       }
-      expect(out).toContain('[lane 1] compare fake to full-1: piece-2: ');
+      expect(out).toMatch(/\[lane \d\] compare fake to full-1: piece-2: /);
       expect(code).toBe(0);
     });
 
-    it('a fast lane’s count lines land while the slow lane is still in its passes', () => {
+    it('a fast walk’s count lines land while a slow walk is still in its passes', () => {
       const l = layout();
 
       const { code, out } = run(l, ['piece-2', 'admin-lists'], {
         ...held(2),
         SHIM_SLOW_PROJECT: 'lists-full',
-        SHIM_SLOW_SECS: '5',
+        SHIM_SLOW_SECS: '6',
       });
 
       const fast = out.indexOf('compare full-1 to full-2: piece-2: ');
-      const slowLast = out.indexOf('-- stack 1/1: full-2, admin-lists');
+      const slowEnded = out.lastIndexOf('slow pass done');
       expect(fast).toBeGreaterThan(-1);
-      expect(slowLast).toBeGreaterThan(-1);
-      expect(fast).toBeLessThan(slowLast);
+      expect(slowEnded).toBeGreaterThan(-1);
+      expect(fast).toBeLessThan(out.indexOf('slow pass done'));
+      expect(code).toBe(0);
+    });
+
+    it('a walk’s comparisons wait for every one of its passes, whichever lane ran it, and start once', () => {
+      const l = layout();
+
+      const { code, out } = run(l, ['piece-2'], {
+        ...held(3),
+        SHIM_SLOW_PROJECT: 'full',
+        SHIM_SLOW_SECS: '4',
+      });
+
+      // the two stack passes (the slow ones) are done, on two lanes, before the first comparison starts
+      expect(out.match(/slow pass done/g)).toHaveLength(2);
+      const first = out.indexOf('-- compare fake to full-1: piece-2 (load ');
+      expect(first).toBeGreaterThan(out.lastIndexOf('slow pass done'));
+      for (const label of ['fake to full-1', 'full-1 to full-2']) {
+        expect(out.match(new RegExp(`compare ${label}: piece-2: `, 'g'))).toHaveLength(1);
+      }
+      expect(out.indexOf('compare full-1 to full-2: piece-2: ')).toBeLessThan(
+        out.indexOf('== 4/6'),
+      );
       expect(code).toBe(0);
     });
 
@@ -889,7 +1002,10 @@ describe('walk/run.sh on stand-ins for the stack, the fake and the browser', () 
       const l = layout();
       const b = ownBrowser();
 
-      const { code, out } = run(l, ['piece-2'], { SHIM_CHROMIUM: b.exe, ...taken(l, b.exe, 1) });
+      const { code, out } = run(l, ['piece-2', '--serial'], {
+        SHIM_CHROMIUM: b.exe,
+        ...taken(l, b.exe, 1),
+      });
 
       const joined = out.indexOf('== 4/6 the raw count');
       // no picture of a pass that never started: the comparison is made and read red here, at the join
@@ -940,7 +1056,10 @@ describe('walk/run.sh on stand-ins for the stack, the fake and the browser', () 
       mkdirSync(join(s.env.SHIM_HOLD_DIR));
       const began = Date.now();
 
-      const { code, out } = run(l, walks, { ...s.env, SHIM_LOCK: join(l.root, '.gate-lock') });
+      const { code, out } = run(l, [...walks, '--lanes', '3'], {
+        ...s.env,
+        SHIM_LOCK: join(l.root, '.gate-lock'),
+      });
 
       expect(out).toMatch(/== verdict: red: the gate lock .* appeared; every lane was stopped/);
       expect(out).toContain('== done');
@@ -956,7 +1075,7 @@ describe('walk/run.sh on stand-ins for the stack, the fake and the browser', () 
       mkdirSync(join(s.env.SHIM_HOLD_DIR));
       const began = Date.now();
 
-      const { code, out } = run(l, walks, {
+      const { code, out } = run(l, [...walks, '--lanes', '3'], {
         ...s.env,
         SHIM_HOLD_TERM: 'yes',
         SHIM_LOCK: join(l.root, '.gate-lock'),
@@ -976,7 +1095,10 @@ describe('walk/run.sh on stand-ins for the stack, the fake and the browser', () 
       const s = sleeping();
       mkdirSync(join(s.env.SHIM_HOLD_DIR));
 
-      const { out } = run(l, walks, { ...s.env, SHIM_LOCK: join(l.root, '.gate-lock') });
+      const { out } = run(l, [...walks, '--lanes', '3'], {
+        ...s.env,
+        SHIM_LOCK: join(l.root, '.gate-lock'),
+      });
 
       expect(out).not.toMatch(/^Terminated/m);
       expect(out).toMatch(/\[lane 1\] .*interrupted|\[lane 1\] .*exited/);
@@ -986,7 +1108,7 @@ describe('walk/run.sh on stand-ins for the stack, the fake and the browser', () 
       const l = layout();
       const s = sleeping();
       mkdirSync(join(s.env.SHIM_HOLD_DIR));
-      const child = spawn('/bin/bash', [join(l.tree, 'walk/run.sh'), ...walks], {
+      const child = spawn('/bin/bash', [join(l.tree, 'walk/run.sh'), ...walks, '--lanes', '3'], {
         env: {
           ...process.env,
           NVM_DIR: join(temp, 'no-nvm'),
@@ -1012,6 +1134,7 @@ describe('walk/run.sh on stand-ins for the stack, the fake and the browser', () 
       expect(out).toMatch(/== verdict: red: interrupted at .*nothing of credo's is left running/);
       expect(out).toContain('== done');
       expect(s.left()).toEqual([]);
+      expect(existsSync(join(folderOf(out), 'build'))).toBe(false);
     });
   });
 
@@ -1022,6 +1145,101 @@ describe('walk/run.sh on stand-ins for the stack, the fake and the browser', () 
 
     expect(code).toBe(1);
     expect(out).toMatch(/== verdict: red: fake operator took 1 of 2 tests/);
+  });
+});
+
+describe('walk/run.sh builds once and starts every pass from the copy', () => {
+  const folderOf = (out: string) => /^ {2}pictures and results in (.*)$/m.exec(out)?.[1] ?? '';
+  /** The services walk reads the build its fake shows from shared/src/demo.ts: a tree that holds one. */
+  const stamped = (l: ReturnType<typeof layout>) => {
+    mkdirSync(join(l.tree, 'shared/src'), { recursive: true });
+    writeFileSync(
+      join(l.tree, 'shared/src/demo.ts'),
+      "export const DEMO_SERVICES = {\n  build: 'a1b2c3d4e5f6',\n};\n",
+    );
+    git(l.tree, 'add', '.');
+    git(l.tree, 'commit', '-q', '-m', 'the demo build');
+  };
+  const lines = (file: string) => readFileSync(file, 'utf8').split('\n').filter(Boolean);
+
+  it('builds the stack, the services’ stamped stack and the fake once, one line says so before the first pass, and every pass starts from its own folder', () => {
+    const l = layout();
+    stamped(l);
+    const builds = join(l.root, 'builds.log');
+    const passes = join(l.root, 'passes.log');
+
+    const { code, out } = run(l, ['piece-2', 'services', '--serial'], {
+      SHIM_BUILD_LOG: builds,
+      SHIM_BUILT_LOG: passes,
+    });
+
+    const folder = folderOf(out);
+    expect(lines(builds)).toEqual([
+      `stack ${folder}/build/stack CREDO_BUILD=unset`,
+      `stack ${folder}/build/services CREDO_BUILD=a1b2c3d4e5f6`,
+      `fake ${folder}/build/fake CREDO_BUILD=unset`,
+    ]);
+    expect(out.match(/built once: /g)).toHaveLength(1);
+    expect(out.indexOf('built once: stack, services, fake')).toBeLessThan(out.indexOf('== 3/6'));
+    expect(out.indexOf('built once: ')).toBeLessThan(out.indexOf('-- stack'));
+    const told = (kind: string, name: string, stamp: string) =>
+      `${kind} CREDO_BUILT=${folder}/build/${name} there=yes CREDO_BUILD=${stamp}`;
+    expect(lines(passes).sort()).toEqual(
+      [
+        ...Array(2).fill(told('fake', 'fake', 'unset')),
+        ...Array(2).fill(told('stack', 'stack', 'unset')),
+        ...Array(2).fill(told('stack', 'services', 'a1b2c3d4e5f6')),
+      ].sort(),
+    );
+    expect(out).toMatch(/== verdict: green/);
+    expect(code).toBe(0);
+    // the run's folder keeps the pictures, not the copy
+    expect(existsSync(join(folder, 'build'))).toBe(false);
+    expect(existsSync(join(folder, 'full-1/piece-2'))).toBe(true);
+  });
+
+  it('builds only what the walks need, and an ambient CREDO_BUILD is not passed on', () => {
+    const l = layout();
+    stamped(l);
+    const builds = join(l.root, 'builds.log');
+
+    const first = run(l, ['piece-1'], { SHIM_BUILD_LOG: builds, CREDO_BUILD: 'ambient' });
+    const folder = folderOf(first.out);
+    expect(lines(builds)).toEqual([`stack ${folder}/build/stack CREDO_BUILD=unset`]);
+    rmSync(builds);
+
+    const second = run(l, ['services'], { SHIM_BUILD_LOG: builds });
+    const again = folderOf(second.out);
+    expect(lines(builds)).toEqual([
+      `stack ${again}/build/services CREDO_BUILD=a1b2c3d4e5f6`,
+      `fake ${again}/build/fake CREDO_BUILD=unset`,
+    ]);
+    expect([first.code, second.code]).toEqual([0, 0]);
+  });
+
+  it('a build that ends red ends the run red before any pass, its text shown, and no copy is left', () => {
+    const l = layout();
+
+    const { code, out } = run(l, ['piece-2'], { SHIM_BUILD_RED: 'fake' });
+
+    expect(out).toContain('built stack: exit 0');
+    expect(out).toContain('    stand-in: the build is red');
+    expect(out).toMatch(/== verdict: red: the fake build exited 1, so no pass ran/);
+    expect(out).not.toContain('-- stack');
+    expect(out).toContain('== done');
+    expect(code).toBe(1);
+    expect(existsSync(join(folderOf(out), 'build'))).toBe(false);
+  });
+
+  it('the copy is gone after a red run too', () => {
+    const l = layout();
+
+    const { code, out } = run(l, ['admin-lists'], { SHIM_RED_PROJECT: 'lists-full' });
+
+    expect(code).toBe(1);
+    expect(out).toContain('== done');
+    expect(existsSync(join(folderOf(out), 'build'))).toBe(false);
+    expect(existsSync(join(folderOf(out), 'full-1/admin-lists'))).toBe(true);
   });
 });
 
@@ -1036,7 +1254,10 @@ describe('walk/run.sh when the browser is taken from under the run', () => {
     const l = layout();
     const b = ownBrowser();
 
-    const { code, out } = run(l, ['piece-2'], { SHIM_CHROMIUM: b.exe, ...taken(l, b.exe, 1) });
+    const { code, out } = run(l, ['piece-2', '--serial'], {
+      SHIM_CHROMIUM: b.exe,
+      ...taken(l, b.exe, 1),
+    });
 
     expect(code).toBe(1);
     expect(out).toContain('the browser is gone; the lane stopped before full-1 piece-2');
@@ -1058,7 +1279,7 @@ describe('walk/run.sh when the browser is taken from under the run', () => {
     committedBases(l);
     const b = ownBrowser();
 
-    const { code, out } = run(l, ['piece-2', '--write', '--moved', 'all'], {
+    const { code, out } = run(l, ['piece-2', '--serial', '--write', '--moved', 'all'], {
       SHIM_CHROMIUM: b.exe,
       ...taken(l, b.exe, 2),
     });
@@ -1073,7 +1294,10 @@ describe('walk/run.sh when the browser is taken from under the run', () => {
     const l = layout();
     const b = ownBrowser();
 
-    const { code, out } = run(l, ['piece-2'], { SHIM_CHROMIUM: b.exe, ...taken(l, b.shell, 1) });
+    const { code, out } = run(l, ['piece-2', '--serial'], {
+      SHIM_CHROMIUM: b.exe,
+      ...taken(l, b.shell, 1),
+    });
 
     expect(code).toBe(1);
     expect(out).toContain(
@@ -1085,7 +1309,10 @@ describe('walk/run.sh when the browser is taken from under the run', () => {
     const l = layout();
     const b = ownBrowser();
 
-    const { code, out } = run(l, ['piece-2'], { SHIM_CHROMIUM: b.exe, ...taken(l, b.exe, 3) });
+    const { code, out } = run(l, ['piece-2', '--serial'], {
+      SHIM_CHROMIUM: b.exe,
+      ...taken(l, b.exe, 3),
+    });
 
     expect(code).toBe(1);
     expect(out).toContain('-- stack 1/1: full-2, piece-2');
