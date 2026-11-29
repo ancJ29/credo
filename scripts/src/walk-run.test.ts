@@ -987,13 +987,13 @@ describe('walk/run.sh on stand-ins for the stack, the fake and the browser', () 
       const l = layout();
 
       const { code, out } = run(l, ['piece-2'], {
-        ...held(3),
+        ...held(4),
         SHIM_SLOW_PROJECT: 'full',
         SHIM_SLOW_SECS: '4',
       });
 
-      // the two stack passes (the slow ones) are done, on two lanes, before the first comparison starts
-      expect(out.match(/slow pass done/g)).toHaveLength(2);
+      // the four stack passes (two tests, two passes; the slow ones) are done, on four lanes, before the first comparison starts
+      expect(out.match(/slow pass done/g)).toHaveLength(4);
       const first = out.indexOf('-- compare fake to full-1: piece-2 (load ');
       expect(first).toBeGreaterThan(out.lastIndexOf('slow pass done'));
       for (const label of ['fake to full-1', 'full-1 to full-2']) {
