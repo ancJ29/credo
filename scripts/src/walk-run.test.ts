@@ -1182,13 +1182,14 @@ describe('walk/run.sh builds once and starts every pass from the copy', () => {
     expect(out.match(/built once: /g)).toHaveLength(1);
     expect(out.indexOf('built once: stack, services, fake')).toBeLessThan(out.indexOf('== 3/6'));
     expect(out.indexOf('built once: ')).toBeLessThan(out.indexOf('-- stack'));
+    const twice = (line: string) => [line, line];
     const told = (kind: string, name: string, stamp: string) =>
       `${kind} CREDO_BUILT=${folder}/build/${name} there=yes CREDO_BUILD=${stamp}`;
     expect(lines(passes).sort()).toEqual(
       [
-        ...Array(2).fill(told('fake', 'fake', 'unset')),
-        ...Array(2).fill(told('stack', 'stack', 'unset')),
-        ...Array(2).fill(told('stack', 'services', 'a1b2c3d4e5f6')),
+        ...twice(told('fake', 'fake', 'unset')),
+        ...twice(told('stack', 'stack', 'unset')),
+        ...twice(told('stack', 'services', 'a1b2c3d4e5f6')),
       ].sort(),
     );
     expect(out).toMatch(/== verdict: green/);
