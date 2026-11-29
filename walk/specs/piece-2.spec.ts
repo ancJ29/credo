@@ -207,9 +207,10 @@ const exactly = (label: string) =>
 
 /** A person of the data set, by name, from the list. */
 const personNamed = async (page: Page, name: string, language: Language) => {
-  // The name opens the quick view, and its foot opens the page. The last button so named is the
-  // list's: a person signed in as this one has the same name on the header's menu, before it.
-  await page.getByRole('button', { name, exact: true }).last().click();
+  // The name opens the quick view, and its foot opens the page. The list's button is the one in the
+  // page's main (a table or cards, by width): a person signed in as this one has the same name on
+  // the header's menu, outside main, and that button is there before the list has drawn its rows.
+  await page.getByRole('main').getByRole('button', { name, exact: true }).click();
   await page
     .getByRole('button', { name: DICTIONARIES[language].staff.openFull, exact: true })
     .click();
@@ -753,7 +754,7 @@ async function walk(page: Page, language: Language, width: number) {
   // Changing one's own password: from the user's menu, the current one first. The full run types
   // the person's real one.
   const lan = await open(page, language, { path: '/staff', as: 'EMP-0001' });
-  await page.getByRole('button', { name: 'Nguyễn Thị Lan' }).click();
+  await page.getByRole('banner').getByRole('button', { name: 'Nguyễn Thị Lan' }).click();
   await page.getByRole('menuitem', { name: words.user.password, exact: true }).click();
   await expect(title(words.ownPassword.title)).toBeVisible();
   await page
