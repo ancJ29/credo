@@ -44,7 +44,7 @@ export async function scramble(
   sealed.set(plain, NONCE_BYTES);
   sealed.set(check, NONCE_BYTES + plain.length);
   for (let at = NONCE_BYTES; at < sealed.length; at += 1) {
-    sealed[at] = sealed[at]! ^ key[(at - NONCE_BYTES) % key.length]!;
+    sealed[at] = sealed[at] ^ key[(at - NONCE_BYTES) % key.length];
   }
   return sealed;
 }
@@ -57,7 +57,7 @@ export async function unscramble(sealed: Uint8Array): Promise<Uint8Array<ArrayBu
   const nonce = Uint8Array.from(sealed.subarray(0, NONCE_BYTES));
   const key = await digestOf(bytesOf(SEED), nonce);
   const opened = Uint8Array.from(sealed.subarray(NONCE_BYTES));
-  for (let at = 0; at < opened.length; at += 1) opened[at] = opened[at]! ^ key[at % key.length]!;
+  for (let at = 0; at < opened.length; at += 1) opened[at] = opened[at] ^ key[at % key.length];
   const plain = opened.slice(0, opened.length - CHECK_BYTES);
   const check = opened.slice(opened.length - CHECK_BYTES);
   const expected = (await digestOf(plain)).slice(0, CHECK_BYTES);

@@ -199,13 +199,13 @@ describe('A tunnelled call answers what it answers plain', () => {
   it('refuses a body that does not open, is no bytes, or holds a nested tunnel, each with a plain 400', async () => {
     const t = await staffTenant(cs);
     const send = (options: object) =>
-      t.app.inject({ method: 'POST', url: ROUTES.request, ...options } as never);
+      t.app.inject({ method: 'POST', url: ROUTES.request, ...options });
     const valid = await scrambleJson(
       { method: 'GET', path: '/api/config', headers: {} },
       randomBytes(16),
     );
     const changed = Buffer.from(valid);
-    changed[20] = changed[20]! ^ 1;
+    changed[20] = changed[20] ^ 1;
     for (const options of [
       { headers: { 'content-type': TUNNEL_TYPE }, payload: changed },
       { headers: { 'content-type': TUNNEL_TYPE }, payload: Buffer.from('short') },
@@ -240,12 +240,12 @@ describe('The tunnel makes the inner call as the outer one was made', () => {
       logger: false,
       bodyEncoding,
     });
-    app.post('/api/probe', async (request) => ({
+    app.post('/api/probe', (request) => ({
       headers: request.headers,
       length: JSON.stringify(request.body).length,
       method: request.method,
     }));
-    app.delete('/api/probe', async (_request, reply) => reply.code(204).send());
+    app.delete('/api/probe', (_request, reply) => reply.code(204).send());
     return app;
   }
 

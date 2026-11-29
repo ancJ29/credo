@@ -57,7 +57,7 @@ describe('scramble, which keeps a call’s body out of a glance at devtools', ()
     const sealed = await scramble(text('{"a":1}'), nonce(3));
     for (const at of [0, 16, sealed.length - 1]) {
       const changed = sealed.slice();
-      changed[at] = changed[at]! ^ 1;
+      changed[at] = changed[at] ^ 1;
       expect(await unscramble(changed), `byte ${at}`).toBeNull();
     }
     expect(await unscramble(sealed.slice(0, 23))).toBeNull();

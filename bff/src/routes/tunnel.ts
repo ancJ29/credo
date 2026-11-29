@@ -42,13 +42,13 @@ export function registerTunnelRoutes(
 
   // A route no `/api` call reaches (an unknown path, a 404) has no pattern and passes: it leaks nothing.
   // A preHandler runs after the door's `onRequest`, so a call without the key is still the door's 403.
-  app.addHook('preHandler', async (request) => {
+  app.addHook('preHandler', (request, _reply, done) => {
     const url = request.routeOptions.url;
-    if (bodyEncoding === 'off' || url === undefined) return;
-    if (url === ROUTES.request || isPlain(request.method, url)) return;
+    if (bodyEncoding === 'off' || url === undefined) return done();
+    if (url === ROUTES.request || isPlain(request.method, url)) return done();
     const sent = request.headers[MARK_HEADER];
-    if (typeof sent === 'string' && constantTimeEqual(Buffer.from(sent), mark)) return;
-    throw new HttpError(406, 'Not acceptable');
+    if (typeof sent === 'string' && constantTimeEqual(Buffer.from(sent), mark)) return done();
+    return done(new HttpError(406, 'Not acceptable'));
   });
 
   // The sealed body is bytes: any route reads it as a Buffer, which no route's schema takes, so
