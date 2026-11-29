@@ -84,7 +84,7 @@ beforeAll(() => {
   shim(
     'node',
     `if [ "$1" = --version ]; then echo "\${SHIM_NODE:-v26.12.1}"; exit 0; fi
-if [ "$1" = --import ]; then [ -z "$SHIM_COMPARE_SLEEP" ] || sleep "$SHIM_COMPARE_SLEEP"; cd "${SCRIPTS}" && exec "${process.execPath}" "$@"; fi
+if [ "$1" = --import ]; then case " $* " in *" compare "*" --bases "*) ;; *" compare "*) [ -z "$SHIM_COMPARE_SLEEP" ] || sleep "$SHIM_COMPARE_SLEEP" ;; esac; cd "${SCRIPTS}" && exec "${process.execPath}" "$@"; fi
 echo "\${SHIM_CHROMIUM:-}"`,
   );
   shim(
@@ -892,8 +892,10 @@ describe('walk/run.sh on stand-ins for the stack, the fake and the browser', () 
       const { code, out } = run(l, ['piece-2'], { SHIM_CHROMIUM: b.exe, ...taken(l, b.exe, 1) });
 
       const joined = out.indexOf('== 4/6 the raw count');
-      expect(out.indexOf('compare fake to full-1: piece-2: ')).toBeGreaterThan(joined);
-      expect(out).toContain('compare full-1 to full-2: piece-2: 0 pictures');
+      // no picture of a pass that never started: the comparison is made and read red here, at the join
+      expect(out.indexOf('-- compare fake to full-1: piece-2 (load ')).toBeGreaterThan(joined);
+      expect(out.indexOf('-- compare full-1 to full-2: piece-2 (load ')).toBeGreaterThan(joined);
+      expect(out).toMatch(/== verdict: red: .*fake to full-1: piece-2; full-1 to full-2: piece-2/);
       expect(code).toBe(1);
     });
 

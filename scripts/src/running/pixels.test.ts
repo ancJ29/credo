@@ -179,7 +179,7 @@ describe('two PNG files compared, the same bytes without a decode', () => {
     // the signature and then nothing a decoder could read: decoding it would throw, so an equal reading proves there was none
     const undecodable = Buffer.concat([SIGNATURE, Buffer.from('no header, no data')]);
 
-    expect(() => decodePng(undecodable)).toThrow(/no header/);
+    expect(() => decodePng(undecodable)).toThrow(/cut short/);
     expect(comparePngs(undecodable, Buffer.from(undecodable))).toEqual({ kind: 'equal' });
   });
 

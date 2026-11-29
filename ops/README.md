@@ -589,7 +589,7 @@ cannot overlap, and releases it on green, red and interrupt. A lock left behind 
 cleared by the script: the refusal names the owner and prints the `rm -rf` that clears it. A gate lock whose owner's pid
 is `GATE_HOLDER` (a one-off that holds it and calls this script) is the caller's, and is not refused on.
 - **The package checks, run or skipped:** one line says which, and why. They are skipped when the worktree's code tree
-  is in `<credo root>/logs/gated-trees.txt`, where a whole green `ops/gate.sh` (`pnpm check`, no package named) appends
+  is in `gated-trees.txt` in the credo root's logs folder, where a whole green `ops/gate.sh` (`pnpm check`, no package named) appends
   one line, the code tree's id, the commit and the time ([the gate](#the-gate)); the code tree is the commit's files
   without the walks' base pictures, so the bases commit between the two runs keeps it. Any other file changed, a record
   that is missing or unreadable or a dirty tree runs them, as the day's one-offs ran them. They run before the run lock
@@ -727,7 +727,7 @@ the other four still show. It does not cover c-storage: that gate is `make check
   naming `.full-run-lock`) while that lock exists, and a short check never reddens a long run. A bare
   `walk/run.sh` takes no lock, so a gate cannot wait for it: start the gate when no walk is running.
 - **The record of a green whole gate:** a run with no package named that ends green, on a tree clean at its start and at its
-  end (not under CI), appends `<code tree id> <commit> <time>` to `<credo root>/logs/gated-trees.txt` and says so; a red
+  end (not under CI), appends `<code tree id> <commit> <time>` to `gated-trees.txt` in the credo root's logs folder and says so; a red
   run, a package's gate and a changed tree write nothing. [The full run](#the-full-run) reads it to skip the walk and
   visual package checks it would otherwise run first.
 - **No package list, or a package.json that cannot be read:** `pnpm check` refuses when `pnpm-workspace.yaml` yields

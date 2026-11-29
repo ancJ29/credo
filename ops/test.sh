@@ -5581,7 +5581,7 @@ check "with no record, the run goes green, exit 0" 0 "$FR_RC"
 check "  and both package checks ran, the walk's first, in the worktree" "tree --filter @credo/walk check
 tree --filter @credo/visual check" "$(cat "$FRW/pnpmcalls")"
 check "  and the line says why they ran" 1 "$(grep -c 'run: no record of a green whole gate' "$FRW/out" || true)"
-check "  and the beat line names how long it may wait and until when" 1 "$(grep -c 'check: may take up to 30 minutes, until [0-9:]* ([0-9:]* now)' "$FRW/out" || true)"
+check "  and each check names how long it may wait and until when" 2 "$(grep -c 'check: may take up to 30 minutes, until [0-9:]* ([0-9:]* now)' "$FRW/out" || true)"
 check "  and the run's own steps are numbered 2/5 for the checks and 3/5 for run 1" 2 "$(grep -c '^== [23]/5 ' "$FRW/out" || true)"
 rm -f "$FRW/pnpmcalls" "$FRW/ran"
 fr_record
@@ -5620,6 +5620,7 @@ check "an unreadable record (a folder) runs both checks" "0 2" "$FR_RC $(fr_call
 rmdir "$FRW/logs/gated-trees.txt"
 fr_record
 printf 'dirty\n' >"$FRW/tree/walk/untracked.txt"
+rm -f "$FRW/pnpmcalls"
 fr
 check "a dirty tree is refused before any check, exit 2" "2 0" "$FR_RC $(fr_calls)"
 rm -f "$FRW/tree/walk/untracked.txt"

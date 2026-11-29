@@ -179,7 +179,7 @@ The map of walks. A dash is a part of the day not built yet.
    not cover c-storage, whose gate is `make check` in `services/c-storage/`. A bare `walk/run.sh` takes no
    lock, so a gate started during one still reddens it. And `pnpm -r run check` exists and is the
    wrong command (six gates on one lock, with eslint, prettier and knip run six times). Its
-   details are in `ops/README.md`'s "The gate". **A whole green gate also leaves one line** (the code tree's id, the commit, the time) in the credo root's `logs/gated-trees.txt`, and a piece's full run (`ops/full-run.sh`) skips the walk and visual package checks when its tree is there, naming the gate's commit and time, and runs them first when it is not. **A plan in `docs/plans/` written before
+   details are in `ops/README.md`'s "The gate". **A whole green gate also leaves one line** (the code tree's id, the commit, the time) in `gated-trees.txt` in the credo root's logs folder, and a piece's full run (`ops/full-run.sh`) skips the walk and visual package checks when its tree is there, naming the gate's commit and time, and runs them first when it is not. **A plan in `docs/plans/` written before
    2026-11-09 may spell a hand-assembled chain of the five steps: it was true when written and is
    a dated record, not a living document, so it is never read as the current way and never
    edited to match.** **A branch's green describes the branch, not the tree the
