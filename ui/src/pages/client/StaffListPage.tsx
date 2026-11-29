@@ -9,20 +9,37 @@ import {
   type StaffSetup,
   staffConfig,
 } from '@credo/shared';
-import { Box, Card, Group, NativeSelect, Stack, Table, Text, TextInput } from '@mantine/core';
+import { NativeSelect, TextInput } from '@mantine/core';
 import { ActionRow } from '../../components/molecules/ActionRow';
-import { TableScroll } from '../../components/molecules/TableScroll';
 import { PageState } from '../../components/organisms/PageState';
-import { IconSearch } from '@tabler/icons-react';
+import { RecordList, type RecordItem } from '../../components/organisms/RecordList';
+import {
+  IconEye,
+  IconKey,
+  IconLock,
+  IconPencil,
+  IconPower,
+  IconQrcode,
+  IconSearch,
+  IconUserCheck,
+  IconExternalLink,
+} from '@tabler/icons-react';
+import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useLocation, useSearchParams } from 'react-router';
+import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import { PageShell } from '../../parts/PageShell';
 import classes from './staffList.module.css';
 import { CopyAge } from '../../parts/CopyAge';
 import type { PageProps } from '../../page';
-import { useCopy } from '../../copies';
-import { phoneOf, unitName } from '../../staffNames';
+import { putDoc, useCopy } from '../../copies';
+import { CodeDialog } from '../../parts/CodeDialog';
+import { PasswordDialog } from '../../parts/PasswordDialog';
+import { QrDialog } from '../../parts/QrDialog';
+import { QuickView } from '../../parts/QuickView';
+import { SwitchOffDialog } from '../../parts/SwitchOffDialog';
+import { actsOf } from '../../staffActs';
+import { phoneOf, phoneShown, unitName } from '../../staffNames';
 import {
   type Criteria,
   criteriaOf,
@@ -31,10 +48,12 @@ import {
   paramsOf,
   type Status,
 } from '../../staffFilter';
-import { TYPE } from '../../design-system/tokens';
+import { ICON_SIZES } from '../../design-system/tokens';
 import { ActionButton } from '../../components/atoms/ActionButton';
+import { PersonAvatar } from '../../components/atoms/PersonAvatar';
 import { StatusBadge } from '../../components/atoms/StatusBadge';
-import { PersonName } from '../../components/molecules/PersonName';
+import { StatusSwitch } from '../../components/atoms/StatusSwitch';
+import { Tag } from '../../components/atoms/Tag';
 
 /** A filter's name: shown above it on a phone, and from `sm` up only the accessible name, as the old
  * app's one-line filters show the value alone. */
@@ -110,21 +129,133 @@ export function StaffListPage(page: PageProps) {
     written.current.push({ address: address.toString(), criteria: made });
     setParams(address, { replace: true });
   };
-  /** A person's name in the list: the avatar's letters while the company keeps avatars, the name as
-   * the link to the page, the short name beside it. */
-  const nameOf = (person: Employee) => (
-    <PersonName
-      name={person.name}
-      to={`/staff/${person.id}`}
-      linkState={{ list: search }}
-      shortName={person.shortName}
-      avatar={fields.avatar ? { letters: avatarLetters(person.name, person.shortName) } : undefined}
-    />
-  );
-  // In the order the BFF answers, which is code order.
-  const people = everyone.filter((person) =>
+  // In the order the BFF answers, which is code order; under "all" the people who left come last, the
+  // sort being stable so each group keeps its code order.
+  const found = everyone.filter((person) =>
     matches(person, criteria, { setup, language, columns }),
   );
+  const people =
+    criteria.status === 'all'
+      ? [...found].sort((a, b) => Number(a.archived) - Number(b.archived))
+      : found;
+  const working = everyone.filter((person) => !person.archived).length;
+  const docOf = (id: string) => docs.find((doc) => doc.employee.id === id)!;
+
+  const client = useQueryClient();
+  const navigate = useNavigate();
+  // The quick view open (a person's id) and the dialog an act opened over the list: which act, on whom.
+  const [quick, setQuick] = useState<string | null>(null);
+  const [dialog, setDialog] = useState<{
+    act: 'password' | 'qr' | 'code' | 'switch';
+    id: string;
+  } | null>(null);
+  const shown = docs.find((doc) => doc.employee.id === quick);
+  const asked = dialog === null ? null : { ...dialog, doc: docOf(dialog.id) };
+  const openPage = (id: string, edit?: boolean) =>
+    void navigate(`/staff/${id}`, { state: { list: search, ...(edit ? { edit: true } : {}) } });
+
+  /** One person as the list draws them: the acts shown to whom may do them, as the server lets. */
+  const itemOf = (person: Employee): RecordItem => {
+    const may = actsOf(user, person, fields);
+    const department = unitName(person.department, setup.departments);
+    const position = unitName(person.position, setup.positions);
+    const phone = phoneOf(person);
+    const act = (what: 'password' | 'qr' | 'code' | 'switch') => () =>
+      setDialog({ act: what, id: person.id });
+    return {
+      key: person.id,
+      lead: fields.avatar ? (
+        <PersonAvatar
+          name={person.name}
+          letters={avatarLetters(person.name, person.shortName)}
+          place="row"
+        />
+      ) : undefined,
+      title: person.name,
+      onOpen: () => setQuick(person.id),
+      tags: person.shortName ? <Tag>{person.shortName}</Tag> : undefined,
+      subtitle: person.code,
+      lines: [
+        [person.code, department, position].filter(Boolean).join(' · '),
+        ...(phone ? [phoneShown(phone)] : []),
+      ],
+      cells: [
+        [department, position].filter((unit) => unit !== null),
+        phoneShown(phone),
+        ...columns.map((field) => fieldValueShown(field, person.extra[field.key], language)),
+      ],
+      status: may.switch ? (
+        <StatusSwitch name={person.name} on={!person.archived} onPress={act('switch')} />
+      ) : (
+        <StatusBadge status={person.archived ? 'inactive' : 'active'} />
+      ),
+      quick: [
+        ...(may.qr
+          ? [
+              {
+                label: t('person.openQr'),
+                icon: <IconQrcode size={ICON_SIZES.button} />,
+                onClick: act('qr'),
+              },
+            ]
+          : []),
+        ...(may.password
+          ? [
+              {
+                label: t('person.openPassword'),
+                icon: <IconLock size={ICON_SIZES.button} />,
+                onClick: act('password'),
+              },
+            ]
+          : []),
+      ],
+      call: phone ? `tel:${phone.replace(/[\s.-]/g, '')}` : undefined,
+      menu: [
+        {
+          label: t('staff.viewQuick'),
+          icon: <IconEye size={ICON_SIZES.field} />,
+          onClick: () => setQuick(person.id),
+        },
+        {
+          label: t('staff.openProfile'),
+          icon: <IconExternalLink size={ICON_SIZES.field} />,
+          onClick: () => openPage(person.id),
+        },
+        ...(may.edit
+          ? [
+              {
+                label: t('staff.editInfo'),
+                icon: <IconPencil size={ICON_SIZES.field} />,
+                onClick: () => openPage(person.id, true),
+              },
+            ]
+          : []),
+        ...(may.code
+          ? [
+              {
+                label: t('person.openCode'),
+                icon: <IconKey size={ICON_SIZES.field} />,
+                onClick: act('code'),
+              },
+            ]
+          : []),
+        ...(may.switch
+          ? [
+              {
+                label: t(person.archived ? 'person.switchOn' : 'person.switchOff'),
+                icon: person.archived ? (
+                  <IconUserCheck size={ICON_SIZES.field} />
+                ) : (
+                  <IconPower size={ICON_SIZES.field} />
+                ),
+                onClick: act('switch'),
+                danger: !person.archived,
+              },
+            ]
+          : []),
+      ],
+    };
+  };
 
   const unitFilter = (
     label: string,
@@ -143,10 +274,6 @@ export function StaffListPage(page: PageProps) {
     />
   );
 
-  const chip = (person: Employee) => (
-    <StatusBadge status={person.archived ? 'inactive' : 'active'} />
-  );
-
   const add = can(user, 'staff.canCreate') && (
     <ActionButton meaning="main" to="/staff/new">
       {t('staff.add')}
@@ -156,6 +283,9 @@ export function StaffListPage(page: PageProps) {
   return (
     <PageShell
       title={t('staff.title')}
+      subtitle={
+        loaded.data ? t('staff.summary', { working, left: everyone.length - working }) : undefined
+      }
       status={loaded.status}
       onRetry={loaded.reload}
       actions={
@@ -247,67 +377,75 @@ export function StaffListPage(page: PageProps) {
           {t(everyone.length === 0 ? 'staff.empty' : 'staff.noMatch')}
         </PageState>
       ) : (
+        <RecordList
+          words={{
+            person: t('staff.colPerson'),
+            status: t('staff.colStatus'),
+            acts: t('staff.colActs'),
+            menu: t('person.moreActs'),
+            call: t('staff.call'),
+          }}
+          columns={[
+            { heading: t('staff.colDepartmentPosition') },
+            { heading: t('staff.colPhone'), oneLine: true },
+            ...columns.map((field) => ({ heading: field.label[language] })),
+          ]}
+          items={people.map(itemOf)}
+          note={[
+            t('staff.noteShown', { shown: people.length, total: everyone.length }),
+            ...(criteria.status === 'all' ? [t('staff.noteLeftLast')] : []),
+          ]}
+        />
+      )}
+      {shown && (
+        <QuickView
+          page={page}
+          doc={shown}
+          setup={setup}
+          onClose={() => setQuick(null)}
+          onAct={(act) => {
+            setQuick(null);
+            if (act === 'open') openPage(shown.employee.id);
+            else if (act === 'edit') openPage(shown.employee.id, true);
+            else setDialog({ act, id: shown.employee.id });
+          }}
+        />
+      )}
+      {asked && (
         <>
-          <Stack gap="xs" hiddenFrom="sm" data-testid="staff-cards">
-            {people.map((person) => (
-              <Card key={person.id} withBorder padding="sm" data-testid="staff-card">
-                <Group justify="space-between" wrap="nowrap" align="flex-start">
-                  {nameOf(person)}
-                  {chip(person)}
-                </Group>
-                {(
-                  [
-                    ['code', person.code],
-                    ['department', unitName(person.department, setup.departments)],
-                    ['position', unitName(person.position, setup.positions)],
-                    ['phone', phoneOf(person)],
-                  ] as const
-                )
-                  .filter(([, line]) => line)
-                  .map(([field, line]) => (
-                    <Text {...TYPE.caption} key={field}>
-                      {line}
-                    </Text>
-                  ))}
-              </Card>
-            ))}
-          </Stack>
-          <Box visibleFrom="sm">
-            <TableScroll>
-              <Table highlightOnHover>
-                <Table.Thead>
-                  <Table.Tr>
-                    <Table.Th>{t('staff.colName')}</Table.Th>
-                    <Table.Th>{t('staff.colCode')}</Table.Th>
-                    <Table.Th>{t('staff.colDepartment')}</Table.Th>
-                    <Table.Th>{t('staff.colPosition')}</Table.Th>
-                    <Table.Th>{t('staff.colPhone')}</Table.Th>
-                    {columns.map((field) => (
-                      <Table.Th key={field.key}>{field.label[language]}</Table.Th>
-                    ))}
-                    <Table.Th>{t('staff.colStatus')}</Table.Th>
-                  </Table.Tr>
-                </Table.Thead>
-                <Table.Tbody>
-                  {people.map((person) => (
-                    <Table.Tr key={person.id}>
-                      <Table.Td>{nameOf(person)}</Table.Td>
-                      <Table.Td>{person.code}</Table.Td>
-                      <Table.Td>{unitName(person.department, setup.departments)}</Table.Td>
-                      <Table.Td>{unitName(person.position, setup.positions)}</Table.Td>
-                      <Table.Td>{phoneOf(person)}</Table.Td>
-                      {columns.map((field) => (
-                        <Table.Td key={field.key}>
-                          {fieldValueShown(field, person.extra[field.key], language)}
-                        </Table.Td>
-                      ))}
-                      <Table.Td>{chip(person)}</Table.Td>
-                    </Table.Tr>
-                  ))}
-                </Table.Tbody>
-              </Table>
-            </TableScroll>
-          </Box>
+          {asked.act === 'password' && (
+            <PasswordDialog
+              page={page}
+              person={asked.doc.employee}
+              onClose={() => setDialog(null)}
+              onGiven={() => undefined}
+            />
+          )}
+          {asked.act === 'qr' && (
+            <QrDialog page={page} person={asked.doc.employee} onClose={() => setDialog(null)} />
+          )}
+          {asked.act === 'code' && (
+            <CodeDialog
+              page={page}
+              person={asked.doc.employee}
+              version={asked.doc.version}
+              holderOf={(code) => everyone.find((one) => one.code === code)?.name ?? null}
+              onClose={() => setDialog(null)}
+              onChanged={(next) => putDoc(client, 'staff', next)}
+              onConflict={() => void loaded.check()}
+            />
+          )}
+          {asked.act === 'switch' && (
+            <SwitchOffDialog
+              page={page}
+              person={asked.doc.employee}
+              version={asked.doc.version}
+              back={asked.doc.employee.archived}
+              onClose={() => setDialog(null)}
+              onDone={(next) => putDoc(client, 'staff', next)}
+              onConflict={() => void loaded.check()}
+            />
+          )}
         </>
       )}
     </PageShell>

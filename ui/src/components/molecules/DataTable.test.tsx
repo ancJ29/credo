@@ -57,6 +57,20 @@ describe('DataTable', () => {
     expect(document.querySelector('tfoot')).toBeNull();
   });
 
+  it('a one-line column keeps its heading and its cells on one line, and the others may wrap', () => {
+    draw(
+      <DataTable
+        columns={[{ heading: 'Name' }, { heading: 'Phone', oneLine: true }]}
+        rows={[{ key: 'an', cells: ['An Nguyen', '0903 111 001'] }]}
+      />,
+    );
+
+    expect(screen.getByRole('columnheader', { name: 'Phone' }).style.whiteSpace).toBe('nowrap');
+    expect(screen.getByRole('cell', { name: '0903 111 001' }).style.whiteSpace).toBe('nowrap');
+    expect(screen.getByRole('columnheader', { name: 'Name' }).style.whiteSpace).toBe('');
+    expect(screen.getByRole('cell', { name: 'An Nguyen' }).style.whiteSpace).toBe('');
+  });
+
   it('231 case 6: a name that is a link in a cell opens its page', async () => {
     draw(
       <>

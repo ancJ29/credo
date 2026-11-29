@@ -103,6 +103,7 @@ describe('ActionButton', () => {
       'children:content',
       'onClick:content',
       'to:content',
+      'href:content',
       'submit:meaning',
       'busy:meaning',
       'disabled:meaning',
@@ -110,6 +111,18 @@ describe('ActionButton', () => {
       'label:content',
       'wide:meaning',
     ]);
+  });
+
+  it('an address outside the app makes a link that leaves the router, at the meaning’s look, and the answers that follow stay put', () => {
+    draw(
+      <ActionButton meaning="other" href="tel:0903111001">
+        Call
+      </ActionButton>,
+    );
+
+    const link = screen.getByRole('link', { name: 'Call' });
+    expect(link.getAttribute('href')).toBe('tel:0903111001');
+    expect(link.getAttribute('data-variant')).toBe('default');
   });
 
   it('a wide button takes the width of its block, and the others the width of their words', () => {

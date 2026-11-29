@@ -11,12 +11,13 @@ const LOOKS = {
   danger: { variant: 'filled', color: TONES.danger },
 } as const;
 
-/** The button a page offers an act with: its meaning (the main action, another, a quiet one or a danger) decides its look, at one size and the width of its words, or the width of its block when it is wide; an address makes it a link, busy shows the loader and takes no second press. */
+/** The button a page offers an act with: its meaning (the main action, another, a quiet one or a danger) decides its look, at one size and the width of its words, or the width of its block when it is wide; an address makes it a link (one outside the app, as a phone call’s `tel:`, is `href`), busy shows the loader and takes no second press. */
 export function ActionButton({
   meaning,
   children,
   onClick,
   to,
+  href,
   submit,
   busy,
   disabled,
@@ -28,6 +29,7 @@ export function ActionButton({
   children: string;
   onClick?: () => void;
   to?: string;
+  href?: string;
   submit?: boolean;
   busy?: boolean;
   disabled?: boolean;
@@ -48,6 +50,12 @@ export function ActionButton({
   if (to !== undefined)
     return (
       <Button component={Link} to={to} {...shared}>
+        {children}
+      </Button>
+    );
+  if (href !== undefined)
+    return (
+      <Button component="a" href={href} {...shared}>
         {children}
       </Button>
     );

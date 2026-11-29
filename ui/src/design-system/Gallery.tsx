@@ -108,13 +108,13 @@ export function Part({
           {shown.map((state) => (
             <figure key={state.name} aria-label={state.name} className={classes.plate}>
               <div className={classes.sample}>
-                {state.phone ? (
+                {state.phone || state.tablet || state.pc ? (
                   <Viewport
-                    title={`${state.name}, at the phone’s width`}
+                    title={`${state.name}, at the ${state.phone ? 'phone’s' : state.tablet ? 'tablet’s' : 'PC’s'} width`}
                     colour={colour}
                     language={language}
                     scheme="light"
-                    width={WIDTHS.phone}
+                    width={state.phone ? WIDTHS.phone : state.tablet ? WIDTHS.tablet : WIDTHS.pc}
                     test={test}
                   >
                     {state.node}

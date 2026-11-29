@@ -14,6 +14,7 @@ import {
   type Spied,
 } from '../../../tests/open';
 import { ApiError, type Api } from '../../api';
+import { atWidth } from '../../../tests/width';
 import { DICTIONARIES } from '../../i18n';
 
 const words = DICTIONARIES.en;
@@ -47,19 +48,20 @@ describe('the staff list', () => {
         .getAllByRole('cell')
         .map((cell) => cell.textContent),
     ).toEqual([
-      'LNguyễn Thị LanLan',
-      'EMP-0001',
-      'Văn phòng',
-      'Quản lý',
+      'LNguyễn Thị LanLanEMP-0001',
+      'Văn phòngQuản lý',
       '0903 111 001',
       '',
       '',
       words.staff.chipActive,
+      '',
     ]);
+    const codeOf = (row: HTMLElement) =>
+      /EMP-\d{4}/.exec(within(row).getAllByRole('cell')[0]?.textContent ?? '')?.[0];
     const codes = screen
       .getAllByRole('row')
       .slice(1)
-      .map((row) => within(row).getAllByRole('cell')[1]?.textContent);
+      .map((row) => codeOf(row));
     expect(codes).toEqual([
       'EMP-0001',
       'EMP-0002',
@@ -79,19 +81,21 @@ describe('the staff list', () => {
       words.staff.statusAll,
     ]);
     expect(screen.queryByLabelText('Show people who left')).toBeNull();
-    // 222 case 11: the chip is the design system's StatusBadge, its status on it
-    const chip = within(lan).getByText(words.staff.chipActive).closest('.mantine-Badge-root');
-    expect(chip?.getAttribute('data-status')).toBe('active');
+    // the root holds the right to switch people off, so the status is a switch, on for Lan
+    expect(
+      within(lan).getByRole<HTMLInputElement>('switch', {
+        name: words.staff.switchFor.replace('{{name}}', 'Nguyễn Thị Lan'),
+      }).checked,
+    ).toBe(true);
 
     await user.selectOptions(status, words.staff.statusInactive);
     const left = await rowOf('Hoàng Gia Huy');
     expect(within(left).getByText(words.staff.chipInactive)).toBeTruthy();
     expect(
-      within(left)
-        .getByText(words.staff.chipInactive)
-        .closest('.mantine-Badge-root')
-        ?.getAttribute('data-status'),
-    ).toBe('inactive');
+      within(left).getByRole<HTMLInputElement>('switch', {
+        name: words.staff.switchFor.replace('{{name}}', 'Hoàng Gia Huy'),
+      }).checked,
+    ).toBe(false);
     expect(screen.getAllByRole('row')).toHaveLength(2);
     expect(screen.queryByText('Nguyễn Thị Lan')).toBeNull();
 
@@ -101,7 +105,8 @@ describe('the staff list', () => {
     const all = screen
       .getAllByRole('row')
       .slice(1)
-      .map((row) => within(row).getAllByRole('cell')[1]?.textContent);
+      .map((row) => codeOf(row));
+    // the people who left come last, each group in code order
     expect(all.at(-1)).toBe('EMP-0008');
   });
 
@@ -144,7 +149,7 @@ describe('the staff list', () => {
     }
   });
 
-  it('A card whose department and position share a name shows both lines, with no duplicate-key warning', async () => {
+  it('A row whose department and position share a name shows both lines, with no duplicate-key warning', async () => {
     const warn = vi.spyOn(console, 'error').mockImplementation(() => {});
     openApp('/staff', {
       override: (api, original) =>
@@ -154,10 +159,9 @@ describe('the staff list', () => {
           position: { id: 'gone-p', name: 'Kế toán' },
         })),
     });
-    await screen.findAllByTestId('staff-card');
+    const lan = await rowOf('Nguyễn Thị Lan');
 
-    const lan = screen.getAllByTestId('staff-card')[0];
-    expect(lan.textContent).toContain('EMP-0001Kế toánKế toán0903 111 001');
+    expect(within(lan).getAllByRole('cell')[1].textContent).toBe('Kế toánKế toán');
     expect(warn.mock.calls.flat().join(' ')).not.toContain('same key');
     warn.mockRestore();
   });
@@ -175,31 +179,284 @@ describe('the staff list', () => {
     expect(screen.queryByRole('table')).toBeNull();
   });
 
-  it('Under 768 one card a person shows the name as a link, code, department, position, phone and chip, and a missing value leaves no empty line; from 768 the table', async () => {
+  it('Under 768 one card a person shows the name as a press, code, department, position, phone, status and acts, and from 768 the table or one row a person', async () => {
+    atWidth('phone');
     openApp('/staff?status=all');
+    await screen.findAllByTestId('record');
+
+    expect(screen.queryByRole('table')).toBeNull();
+    const all = screen.getAllByTestId('record');
+    expect(all).toHaveLength(8);
+    const lan = within(all[0]);
+    expect(lan.getByRole('button', { name: 'Nguyễn Thị Lan' })).toBeTruthy();
+    expect(all[0].textContent).toContain('EMP-0001 · Văn phòng · Quản lý');
+    expect(all[0].textContent).toContain('0903 111 001');
+    expect(lan.getByRole('button', { name: words.person.openQr })).toBeTruthy();
+    expect(lan.getByRole('link', { name: words.staff.call }).getAttribute('href')).toBe(
+      'tel:0903111001',
+    );
+    // Huy left: the last card, with his switch off
+    expect(all[7].textContent).toContain(words.staff.chipInactive);
+  });
+
+  it('From 768 to 1200 one row a person, the first quick act on the row and the password in the menu', async () => {
+    atWidth('rows');
+    openApp('/staff');
+    await screen.findAllByTestId('record');
+
+    expect(screen.queryByRole('table')).toBeNull();
+    const lan = within(screen.getAllByTestId('record')[0]);
+    expect(lan.getByText('EMP-0001 · Văn phòng · Quản lý')).toBeTruthy();
+    expect(lan.getByRole('button', { name: words.person.openQr })).toBeTruthy();
+    expect(lan.queryByRole('button', { name: words.person.openPassword })).toBeNull();
+    await user.click(lan.getByRole('button', { name: words.person.moreActs }));
+    expect(screen.getByRole('menuitem', { name: words.person.openPassword })).toBeTruthy();
+  });
+
+  it('A person who may only view sees the status as a chip, with no switch, no quick act and a menu of the two ways to look', async () => {
+    openApp('/staff', { as: 'EMP-0004' });
+    const lan = await rowOf('Nguyễn Thị Lan');
+
+    expect(within(lan).queryByRole('switch')).toBeNull();
+    expect(
+      within(lan)
+        .getByText(words.staff.chipActive)
+        .closest('.mantine-Badge-root')
+        ?.getAttribute('data-status'),
+    ).toBe('active');
+    expect(within(lan).queryByRole('button', { name: words.person.openQr })).toBeNull();
+    expect(within(lan).queryByRole('button', { name: words.person.openPassword })).toBeNull();
+    await user.click(within(lan).getByRole('button', { name: words.person.moreActs }));
+    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
+      words.staff.viewQuick,
+      words.staff.openProfile,
+    ]);
+  });
+
+  it('Says under the title how many people work and how many left, and under the list how many of them show, and that the people who left come last under “all”', async () => {
+    openApp('/staff');
     await rowOf('Nguyễn Thị Lan');
 
-    // both are drawn, one shown by the width: the table from 768, the cards under it
-    expect(screen.getByRole('table').closest('.mantine-visible-from-sm')).toBeTruthy();
-    const cards = within(screen.getByTestId('staff-cards'));
-    const all = cards.getAllByTestId('staff-card');
-    expect(all).toHaveLength(8);
-    expect(screen.getByTestId('staff-cards').className).toContain('mantine-hidden-from-sm');
-    const lan = within(all[0]);
-    expect(lan.getByRole('link', { name: 'Nguyễn Thị Lan' }).getAttribute('href')).toMatch(
-      /^\/staff\/.+/,
-    );
-    expect(all[0]?.textContent).toBe(
-      `LNguyễn Thị LanLan${words.staff.chipActive}EMP-0001Văn phòngQuản lý0903 111 001`,
-    );
-    // Huy left: the chip says so
-    expect(all[7]?.textContent).toContain(words.staff.chipInactive);
-    // a person in no department has no empty line for it
-    const ngocAnh = all.find((card) => card.textContent?.includes('Bùi Ngọc Anh')) as HTMLElement;
-    expect(ngocAnh.querySelectorAll('p').length).toBeLessThan(all[0].querySelectorAll('p').length);
     expect(
-      [...ngocAnh.querySelectorAll('p')].every((line) => line.textContent?.trim() !== ''),
-    ).toBe(true);
+      screen.getByText(words.staff.summary.replace('{{working}}', '7').replace('{{left}}', '1')),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(words.staff.noteShown.replace('{{shown}}', '7').replace('{{total}}', '8')),
+    ).toBeTruthy();
+    expect(screen.queryByText(words.staff.noteLeftLast)).toBeNull();
+
+    await user.selectOptions(screen.getByLabelText(words.staff.status), words.staff.statusAll);
+
+    expect(
+      screen.getByText(words.staff.noteShown.replace('{{shown}}', '8').replace('{{total}}', '8')),
+    ).toBeTruthy();
+    expect(screen.getByText(words.staff.noteLeftLast)).toBeTruthy();
+  });
+
+  it('A switch asks first: a press opens the confirm and the switch stays on, a cancel leaves it, and a confirm switches the person off in the list', async () => {
+    const { api } = openApp('/staff');
+    const nam = await rowOf('Đặng Hoài Nam');
+    const switchOf = () =>
+      within(nam).getByRole<HTMLInputElement>('switch', {
+        name: words.staff.switchFor.replace('{{name}}', 'Đặng Hoài Nam'),
+      });
+
+    await user.click(switchOf());
+
+    const dialog = within(await screen.findByRole('dialog'));
+    expect(
+      dialog.getByText(words.person.switchOffTitle.replace('{{name}}', 'Đặng Hoài Nam')),
+    ).toBeTruthy();
+    expect(switchOf().checked).toBe(true);
+    expect(api.archiveEmployee).not.toHaveBeenCalled();
+    await user.click(dialog.getByRole('button', { name: words.parts.cancel }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(switchOf().checked).toBe(true);
+
+    await user.click(switchOf());
+    await user.click(
+      within(await screen.findByRole('dialog')).getByRole('button', {
+        name: words.person.switchOffConfirm,
+      }),
+    );
+
+    await waitFor(() => expect(api.archiveEmployee).toHaveBeenCalledOnce());
+    // the answer reached the copy: he is no longer among the people working
+    await waitFor(() => expect(screen.queryByText('Đặng Hoài Nam')).toBeNull());
+  });
+
+  it('The ⋯ menu opens each act over the list: the QR code, the password and the code, whose answer reaches the copy, and “Open profile” and “Edit details” open the page', async () => {
+    const { api } = openApp('/staff');
+    const lan = await rowOf('Nguyễn Thị Lan');
+
+    await user.click(within(lan).getByRole('button', { name: words.person.openQr }));
+    expect(
+      await screen.findByRole('dialog', { name: new RegExp(words.person.qrTitle) }),
+    ).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: words.parts.done }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    await user.click(within(lan).getByRole('button', { name: words.person.openPassword }));
+    await user.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: words.parts.cancel }),
+    );
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    await user.click(within(lan).getByRole('button', { name: words.person.moreActs }));
+    await user.click(screen.getByRole('menuitem', { name: words.person.openCode }));
+    const code = within(await screen.findByRole('dialog'));
+    await user.clear(code.getByLabelText(words.person.codeNew));
+    await user.type(code.getByLabelText(words.person.codeNew), 'EMP-0200');
+    await user.click(code.getByRole('button', { name: words.person.codeSet }));
+    // the new code is in the copy: the row shows it
+    await waitFor(() => expect(within(lan).getByText('EMP-0200')).toBeTruthy());
+    expect(api.changeCode).toHaveBeenCalledOnce();
+  });
+
+  it('“Edit details” opens the person’s page already editing, and the quick view’s Edit does the same', async () => {
+    const first = openApp('/staff');
+    const lan = await rowOf('Nguyễn Thị Lan');
+    await user.click(within(lan).getByRole('button', { name: words.person.moreActs }));
+    await user.click(screen.getByRole('menuitem', { name: words.staff.editInfo }));
+    expect(await screen.findByLabelText(starting(words.person.name))).toBeTruthy();
+    first.unmount();
+
+    openApp('/staff');
+    await user.click(await screen.findByRole('button', { name: 'Trần Văn Hùng' }));
+    await user.click(
+      within(await screen.findByRole('dialog', { name: 'Trần Văn Hùng' })).getByRole('button', {
+        name: words.person.edit,
+      }),
+    );
+    expect(await screen.findByLabelText(starting(words.person.name))).toBeTruthy();
+  });
+
+  it('A name opens the quick view, which reads the copy; its Edit, password, QR code and switch close it and open the act, and its foot opens the page', async () => {
+    const { api } = openApp('/staff');
+    const calls = vi.mocked(api.getEmployee).mock.calls.length;
+    await user.click(await screen.findByRole('button', { name: 'Trần Văn Hùng' }));
+
+    const sheet = within(await screen.findByRole('dialog', { name: 'Trần Văn Hùng' }));
+    expect(sheet.getByText('0903 111 002')).toBeTruthy();
+    expect(api.getEmployee).toHaveBeenCalledTimes(calls);
+    await user.click(sheet.getByRole('button', { name: words.person.openPassword }));
+    expect(
+      await screen.findByRole('dialog', { name: new RegExp(words.person.passwordSet) }),
+    ).toBeTruthy();
+    expect(screen.queryByRole('dialog', { name: 'Trần Văn Hùng' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: words.parts.cancel }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    await user.click(screen.getByRole('button', { name: 'Trần Văn Hùng' }));
+    await user.click(
+      within(await screen.findByRole('dialog', { name: 'Trần Văn Hùng' })).getByRole('button', {
+        name: words.person.switchOff,
+      }),
+    );
+    expect(
+      await screen.findByRole('dialog', {
+        name: words.person.switchOffTitle.replace('{{name}}', 'Trần Văn Hùng'),
+      }),
+    ).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: words.parts.cancel }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    await user.click(screen.getByRole('button', { name: 'Trần Văn Hùng' }));
+    await user.click(
+      within(await screen.findByRole('dialog', { name: 'Trần Văn Hùng' })).getByRole('button', {
+        name: words.staff.openFull,
+      }),
+    );
+    expect(await screen.findByRole('heading', { level: 2, name: 'Trần Văn Hùng' })).toBeTruthy();
+  });
+
+  it('A person who only views sees one who left as a chip too, under “all”', async () => {
+    openApp('/staff?status=all', { as: 'EMP-0004' });
+    const huy = await rowOf('Hoàng Gia Huy');
+
+    expect(
+      within(huy)
+        .getByText(words.staff.chipInactive)
+        .closest('.mantine-Badge-root')
+        ?.getAttribute('data-status'),
+    ).toBe('inactive');
+  });
+
+  it('The menu’s “Quick view” opens the view, and its close button closes it', async () => {
+    openApp('/staff');
+    const lan = await rowOf('Nguyễn Thị Lan');
+    await user.click(within(lan).getByRole('button', { name: words.person.moreActs }));
+    await user.click(screen.getByRole('menuitem', { name: words.staff.viewQuick }));
+
+    expect(await screen.findByRole('dialog', { name: 'Nguyễn Thị Lan' })).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: words.parts.close }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('A password given in the list’s dialog is shown once, and a code already taken is refused at its field, naming its holder from the copy or, where the copy lacks them, without a name', async () => {
+    const { api } = openApp('/staff', {
+      override: (spied, original) => {
+        let asked = 0;
+        spied.changeCode.mockImplementation(async (id, request) =>
+          ++asked === 2 ? { kind: 'taken' as const } : original.changeCode(id, request),
+        );
+      },
+    });
+    const lan = await rowOf('Nguyễn Thị Lan');
+    await user.click(within(lan).getByRole('button', { name: words.person.openPassword }));
+    await user.click(
+      within(await screen.findByRole('dialog')).getByRole('button', {
+        name: words.person.passwordSet,
+      }),
+    );
+    expect(await screen.findByLabelText(words.person.passwordShown)).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: words.parts.done }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    await user.click(within(lan).getByRole('button', { name: words.person.moreActs }));
+    await user.click(screen.getByRole('menuitem', { name: words.person.openCode }));
+    const code = within(await screen.findByRole('dialog'));
+    await user.type(code.getByLabelText(words.person.codeNew), 'EMP-0003');
+    await user.click(code.getByRole('button', { name: words.person.codeSet }));
+    expect(
+      await screen.findByText(
+        words.person.codeTakenBy
+          .replace('{{code}}', 'EMP-0003')
+          .replace('{{name}}', 'Lê Minh Châu'),
+      ),
+    ).toBeTruthy();
+    await user.clear(code.getByLabelText(words.person.codeNew));
+    await user.type(code.getByLabelText(words.person.codeNew), 'EMP-0999');
+    await user.click(code.getByRole('button', { name: words.person.codeSet }));
+    expect(await screen.findByText(words.person.codeTaken)).toBeTruthy();
+    expect(api.changeCode).toHaveBeenCalledTimes(2);
+  });
+
+  it('A dialog over a newer record says so and checks the copy again: switching off and a new code each', async () => {
+    const { api } = openApp('/staff', {
+      cue: 'archiveEmployee:409',
+      override: (spied) => spied.changeCode.mockResolvedValue({ kind: 'conflict' }),
+    });
+    const nam = await rowOf('Đặng Hoài Nam');
+    await user.click(within(nam).getByRole('switch'));
+    await user.click(
+      within(await screen.findByRole('dialog')).getByRole('button', {
+        name: words.person.switchOffConfirm,
+      }),
+    );
+    expect(await screen.findByText(words.person.dialogConflict)).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: words.parts.cancel }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    const checks = api.staffCopy.mock.calls.length;
+
+    await user.click(within(nam).getByRole('button', { name: words.person.moreActs }));
+    await user.click(screen.getByRole('menuitem', { name: words.person.openCode }));
+    const code = within(await screen.findByRole('dialog'));
+    await user.type(code.getByLabelText(words.person.codeNew), 'EMP-0300');
+    await user.click(code.getByRole('button', { name: words.person.codeSet }));
+
+    expect(await screen.findByText(words.person.dialogConflict)).toBeTruthy();
+    await waitFor(() => expect(api.staffCopy.mock.calls.length).toBeGreaterThan(checks));
   });
 
   it('Each person sees in the menu only the pages their permissions allow, and on a page only the buttons for what they may do; a page they may not open says so, and with no page at all one page says there is nothing for them yet', async () => {

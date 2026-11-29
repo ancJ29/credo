@@ -87,7 +87,6 @@ import {
   OpenableRowStates,
   RowListStates,
   PersonAvatarStates,
-  PersonNameStates,
   SideSwitchStates,
   CheckListStates,
   CountdownStates,
@@ -95,6 +94,12 @@ import {
   PageTabsStates,
   SaveBarStates,
 } from './Contract';
+import {
+  IconActionStates,
+  RecordListStates,
+  SheetStates,
+  StatusSwitchStates,
+} from './StaffRecords';
 import {
   DetailColumnsStates,
   FieldPairStates,
@@ -419,8 +424,8 @@ export type Entry = {
   toCome?: true;
   /** What a new page of this kind must have, one short line each: only a kind of page has them. */
   mustHave?: string[];
-  /** A state drawn `phone` stands in a frame as wide as a phone, where the app's breakpoints answer to it. */
-  states: { name: string; node: ReactNode; phone?: true }[];
+  /** A state drawn `phone`, `tablet` or `pc` stands in a frame as wide as that screen, where the app's breakpoints answer to it. */
+  states: { name: string; node: ReactNode; phone?: true; tablet?: true; pc?: true }[];
 };
 
 /** The kind a page of the app's own sits under in Pages: each entry in it carries `mustHave`. */
@@ -707,7 +712,7 @@ export const ENTRIES: Entry[] = [
     kind: KIND_OF_PAGE,
     name: 'The list page',
     description:
-      'A list of records, drawn from parts only: the title with its acts beside it, a kind’s records in a table, the staff list filtered by a status chip, empty with its add, loading, failed, and at a phone’s width a card each row.',
+      'A list of records, drawn from parts only: the title with its acts beside it, a kind’s records in a table, the staff list filtered by a status chip, the staff list acting from its rows (a table with quick acts, rows, its quick view open), empty with its add, loading, failed, and at a phone’s width a card each row.',
     props:
       'PageShell · ActionRow · ActionButton · ListTable · DataTable · StatusBadge · PageState · Panel',
     useWhen: [
@@ -725,6 +730,7 @@ export const ENTRIES: Entry[] = [
       'A status as a StatusBadge column.',
       'Empty said by PageState with its add.',
       'At the phone’s width a card a row, the name and its chip first, the other columns as captions.',
+      'A switch that changes a record asks first: a press opens the confirm and the switch stays as it was until it is confirmed.',
     ],
     states: ListPageStates,
   },
@@ -1237,12 +1243,47 @@ export const ENTRIES: Entry[] = [
   },
   {
     group: 'Atoms',
+    name: 'IconAction',
+    kind: 'Buttons',
+    description:
+      'An act drawn as its icon alone, named by its words for a reader of the screen and as a tip under the pointer: pressed, or followed to an address outside the app (a phone call’s `tel:`). Framed in the default look where it stands among buttons, bare in a table’s row.',
+    props:
+      'label: string · icon: ReactNode · onClick?: () => void · href?: string · framed?: boolean',
+    useWhen: [
+      'A row’s quick act, where the icon says it and the table has no room for words: the QR code, the password, a call.',
+    ],
+    dontUseWhen: [
+      'An act with room for its words: that is ActionButton’s.',
+      'A list of acts behind three dots: that is ActionMenu’s.',
+    ],
+    instead: 'ActionButton',
+    states: IconActionStates,
+  },
+  {
+    group: 'Atoms',
+    name: 'StatusSwitch',
+    kind: 'Buttons',
+    description:
+      'A person’s working switch with its word beside it, “working” when on and “left” when off, named for the person it acts on. It never flips by itself: it shows the state it is given, and a press only asks the screen, which decides. The word never wraps.',
+    props: 'name: string · on: boolean · onPress: () => void',
+    useWhen: [
+      'A person’s row says whether they work, and a press asks first before switching them off or back on.',
+    ],
+    dontUseWhen: [
+      'A status that only reads: that is StatusBadge’s.',
+      'A setting that flips at once and is saved with its page: that is a choice under Choices.',
+    ],
+    instead: 'StatusBadge',
+    states: StatusSwitchStates,
+  },
+  {
+    group: 'Atoms',
     name: 'ActionButton',
     kind: 'Buttons',
     description:
-      'The button a page offers an act with: its meaning (the main action, another, a quiet one or a danger) decides its look, at one size and the width of its words, or the width of its block when it is wide; an address makes it a link, busy shows the loader and takes no second press.',
+      'The button a page offers an act with: its meaning (the main action, another, a quiet one or a danger) decides its look, at one size and the width of its words, or the width of its block when it is wide; an address makes it a link (one outside the app, as a phone call’s `tel:`, is `href`), busy shows the loader and takes no second press.',
     props:
-      "meaning: 'main' | 'other' | 'quiet' | 'danger' · children: string · onClick?: () => void · to?: string · submit?: boolean · busy?: boolean · disabled?: boolean · icon?: ReactNode · label?: string · wide?: boolean",
+      "meaning: 'main' | 'other' | 'quiet' | 'danger' · children: string · onClick?: () => void · to?: string · href?: string · submit?: boolean · busy?: boolean · disabled?: boolean · icon?: ReactNode · label?: string · wide?: boolean",
     useWhen: [
       'A page offers an act: one main action a page, the others as other or quiet.',
       'A delete’s last step, on the page that confirms it, is a danger.',
@@ -1307,24 +1348,6 @@ export const ENTRIES: Entry[] = [
   },
   {
     group: 'Molecules',
-    name: 'PersonName',
-    kind: 'Lists',
-    description:
-      'A person’s name in a list: the name as a link to their page, the short name in a tag beside it, and the avatar before it where the company keeps one.',
-    props:
-      'name: string · to: string · linkState?: unknown · shortName?: string · avatar?: AvatarLook',
-    useWhen: [
-      'A list of people, in a table’s cell or a phone’s card, names each person and opens their page.',
-    ],
-    dontUseWhen: [
-      'A name that is plain text, as a heading: that is a title.',
-      'A row of a list that is no person: that is MenuRow’s.',
-    ],
-    instead: 'MenuRow',
-    states: PersonNameStates,
-  },
-  {
-    group: 'Molecules',
     name: 'TableScroll',
     kind: 'Lists',
     description:
@@ -1342,7 +1365,7 @@ export const ENTRIES: Entry[] = [
     name: 'DataTable',
     kind: 'Lists',
     description:
-      'A table of rows under headings, in a scrolling frame: numbers at the right, an optional total line in bold, every row lit under the pointer. It takes its words as props.',
+      'A table of rows under headings, in a scrolling frame: numbers at the right, a one-line column (a phone number, a status) kept on one line, an optional total line in bold, every row lit under the pointer. It takes its words as props.',
     props: 'columns: Column[] · rows: Row[] · total?: ReactNode[]',
     useWhen: [
       'A page draws a table of its own: an order’s lines with their total, or a list whose name opens a page.',
@@ -1611,6 +1634,41 @@ export const ENTRIES: Entry[] = [
     ],
     instead: 'FormMessage',
     states: DialogStates,
+  },
+  {
+    group: 'Organisms',
+    name: 'RecordList',
+    kind: 'Lists',
+    description:
+      'The records of a list at every width: from 1200 a table (the person, the columns it is given, the status and the quick acts as icons), from 768 one row a record, below 768 one card a record. A row keeps the first quick act and the card words it; the others join the top of the menu. Each record gives its parts and the list places them, in the same order at every width; a note under the list says what is shown.',
+    props: 'words: RecordWords · columns: Column[] · items: RecordItem[] · note?: string[]',
+    useWhen: [
+      'A list of people or records acts from its rows: a switch, quick acts, a menu, and a name that opens a quick view.',
+    ],
+    dontUseWhen: [
+      'A kind’s list of customers or products that only opens a page: that is ListTable’s.',
+      'A table of figures with a total: that is DataTable’s.',
+    ],
+    instead: 'DataTable',
+    states: RecordListStates,
+  },
+  {
+    group: 'Organisms',
+    name: 'Sheet',
+    kind: 'Overlays',
+    description:
+      'A record’s quick view over its list: a drawer from the right from 768 and a bottom sheet on a phone, drawn where it stands, never in a portal. Its head is a lead (the avatar), the title, tags and the line under them; a row of acts, the sections of fields (two to a row, one on a phone) and a foot that stays in view, an act at the start that opens a confirm, in the danger tone where it is a danger and never filled, the main at the end.',
+    props:
+      'opened: boolean · onClose: () => void · lead?: ReactNode · title: string · tags?: ReactNode · line?: string · acts: SheetAct[] · sections: SheetSection[] · foot: SheetFoot',
+    useWhen: [
+      'A record opens from its list to be read and acted on at a glance, with no page of its own to load.',
+    ],
+    dontUseWhen: [
+      'An act on one record that asks for words or a check: that is Dialog’s.',
+      'The record’s whole page with its tabs: that is the record page’s.',
+    ],
+    instead: 'Dialog',
+    states: SheetStates,
   },
   {
     group: 'Organisms',

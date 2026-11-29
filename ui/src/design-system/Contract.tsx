@@ -15,7 +15,6 @@ import { MenuRow } from '../components/atoms/MenuRow';
 import { PersonAvatar } from '../components/atoms/PersonAvatar';
 import { SideSwitch } from '../components/atoms/SideSwitch';
 import { Tag } from '../components/atoms/Tag';
-import { PersonName } from '../components/molecules/PersonName';
 import { OpenableRow } from '../components/molecules/OpenableRow';
 import { TickGroup } from '../components/molecules/TickGroup';
 import { RowList } from '../components/organisms/RowList';
@@ -507,24 +506,6 @@ function SideSwitchSample({ name }: { name: string }) {
 
 export const SideSwitchStates = platesOf('SideSwitch', ({ name }) => (
   <SideSwitchSample name={name} />
-));
-
-/** A name in a list at each of its states, drawn by the part itself: with a short name and an avatar, and with neither. */
-function PersonNameSample({ name }: { name: string }) {
-  const words = SAMPLES[useLanguage()];
-  const full = name === 'With a short name and an avatar';
-  return (
-    <PersonName
-      name={words.person}
-      to="/staff"
-      shortName={full ? words.shortName : undefined}
-      avatar={full ? { letters: avatarLetters(words.person, words.shortName) } : undefined}
-    />
-  );
-}
-
-export const PersonNameStates = platesOf('PersonName', ({ name }) => (
-  <PersonNameSample name={name} />
 ));
 
 /** The password's five rules at each of its states, drawn by the part itself: none met, the first three met, all met. */

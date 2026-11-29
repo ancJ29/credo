@@ -1,0 +1,243 @@
+import { avatarLetters } from '@credo/shared';
+import {
+  IconEye,
+  IconKey,
+  IconLock,
+  IconPencil,
+  IconPhone,
+  IconPower,
+  IconQrcode,
+} from '@tabler/icons-react';
+import { useState, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
+import { ActionButton } from '../components/atoms/ActionButton';
+import { IconAction } from '../components/atoms/IconAction';
+import { PersonAvatar } from '../components/atoms/PersonAvatar';
+import { StatusBadge } from '../components/atoms/StatusBadge';
+import { StatusSwitch } from '../components/atoms/StatusSwitch';
+import { Tag } from '../components/atoms/Tag';
+import { RecordList, type RecordItem } from '../components/organisms/RecordList';
+import { Sheet } from '../components/organisms/Sheet';
+import { contractOf } from './Contract';
+import { SAMPLES, useLanguage } from './samples';
+import { ICON_SIZES } from './tokens';
+
+/** The people the staff list's samples hold, as the list gives them to `RecordList`: their avatar letters, name with a short name for the first, code, department and position, phone, a switch (the last has left, so shows the chip), the QR code and password as quick acts and a menu. Every act does nothing. */
+function useSampleRecords(): RecordItem[] {
+  const { t } = useTranslation();
+  const words = SAMPLES[useLanguage()];
+  const nothing = () => undefined;
+  return words.people.map((person, at) => {
+    const code = `NV-00${at + 1}`;
+    const left = at === words.people.length - 1;
+    const short = at === 0 ? words.shortName : undefined;
+    return {
+      key: code,
+      lead: (
+        <PersonAvatar name={person.name} letters={avatarLetters(person.name, short)} place="row" />
+      ),
+      title: person.name,
+      onOpen: nothing,
+      tags: short ? <Tag>{short}</Tag> : undefined,
+      subtitle: code,
+      lines: [`${code} · ${words.departmentValue} · ${words.staffMember}`, person.phone],
+      cells: [[words.departmentValue, words.staffMember], person.phone],
+      status: left ? (
+        <StatusBadge status="inactive" />
+      ) : (
+        <StatusSwitch name={person.name} on onPress={nothing} />
+      ),
+      quick: [
+        {
+          label: t('person.openQr'),
+          icon: <IconQrcode size={ICON_SIZES.button} />,
+          onClick: nothing,
+        },
+        {
+          label: t('person.openPassword'),
+          icon: <IconLock size={ICON_SIZES.button} />,
+          onClick: nothing,
+        },
+      ],
+      call: `tel:${person.phone.replace(/\s/g, '')}`,
+      menu: [
+        {
+          label: t('staff.viewQuick'),
+          icon: <IconEye size={ICON_SIZES.field} />,
+          onClick: nothing,
+        },
+        {
+          label: t('staff.editInfo'),
+          icon: <IconPencil size={ICON_SIZES.field} />,
+          onClick: nothing,
+        },
+        {
+          label: t('person.openCode'),
+          icon: <IconKey size={ICON_SIZES.field} />,
+          onClick: nothing,
+        },
+        {
+          label: t('person.switchOff'),
+          icon: <IconPower size={ICON_SIZES.field} />,
+          onClick: nothing,
+          danger: true,
+        },
+      ],
+    };
+  });
+}
+
+/** The staff list's records at the width the window gives, as the staff list draws them, with the note under them. */
+export function StaffRecords() {
+  const { t } = useTranslation();
+  const items = useSampleRecords();
+  return (
+    <RecordList
+      words={{
+        person: t('staff.colPerson'),
+        status: t('staff.colStatus'),
+        acts: t('staff.colActs'),
+        menu: t('person.moreActs'),
+        call: t('staff.call'),
+      }}
+      columns={[
+        { heading: t('staff.colDepartmentPosition') },
+        { heading: t('staff.colPhone'), oneLine: true },
+      ]}
+      items={items}
+      note={[t('staff.noteShown', { shown: items.length, total: 26 }), t('staff.noteLeftLast')]}
+    />
+  );
+}
+
+/** The quick view of the first sample person, opened by a press (or open from the start where a page's state draws it open), as the staff list's quick view draws it: the avatar, name, short name and status, the acts, the sections and the foot. */
+export function SheetSample({ openAtStart }: { openAtStart?: boolean }): ReactNode {
+  const { t } = useTranslation();
+  const words = SAMPLES[useLanguage()];
+  const [opened, setOpened] = useState(openAtStart ?? false);
+  const close = () => setOpened(false);
+  return (
+    <>
+      {!openAtStart && (
+        <ActionButton meaning="other" onClick={() => setOpened(true)}>
+          {t('staff.viewQuick')}
+        </ActionButton>
+      )}
+      <Sheet
+        opened={opened}
+        onClose={close}
+        lead={
+          <PersonAvatar
+            name={words.person}
+            letters={avatarLetters(words.person, words.shortName)}
+            place="page"
+          />
+        }
+        title={words.person}
+        tags={
+          <>
+            <Tag>{words.shortName}</Tag>
+            <StatusBadge status="active" />
+          </>
+        }
+        line={`NV-001 · ${words.departmentValue} · ${words.staffMember}`}
+        acts={[
+          {
+            label: t('person.edit'),
+            icon: <IconPencil size={ICON_SIZES.button} />,
+            onClick: close,
+          },
+          {
+            label: t('person.openQr'),
+            icon: <IconQrcode size={ICON_SIZES.button} />,
+            onClick: close,
+          },
+          {
+            label: t('staff.call'),
+            icon: <IconPhone size={ICON_SIZES.button} />,
+            href: `tel:${words.phone.replace(/\s/g, '')}`,
+          },
+        ]}
+        sections={[
+          {
+            title: t('staff.sectionContact'),
+            fields: [
+              { label: t('person.phone'), value: words.phone },
+              { label: t('person.personalPhone') },
+            ],
+          },
+          {
+            title: t('staff.sectionSignIn'),
+            fields: [
+              { label: t('person.signInName'), value: words.codeValue },
+              { label: t('staff.password'), value: t('staff.passwordSet') },
+            ],
+          },
+        ]}
+        foot={{
+          main: { label: t('staff.openFull'), onClick: close },
+          start: { label: t('person.switchOff'), onClick: close, danger: true },
+        }}
+      />
+    </>
+  );
+}
+
+/** A working switch on and off, as a person’s row draws it. */
+function SwitchSample({ name }: { name: string }) {
+  const words = SAMPLES[useLanguage()];
+  const [on, setOn] = useState(name === 'Working');
+  // A press asks: the sample, like a screen, decides, and flips at once only to show the switch's two states.
+  return <StatusSwitch name={words.person} on={on} onPress={() => setOn(!on)} />;
+}
+
+/** An act as an icon alone, and a call framed beside buttons. */
+function IconActionSample({ name }: { name: string }) {
+  const { t } = useTranslation();
+  return name === 'An act' ? (
+    <IconAction
+      label={t('person.openQr')}
+      icon={<IconQrcode size={ICON_SIZES.button} />}
+      onClick={() => undefined}
+    />
+  ) : (
+    <IconAction
+      framed
+      label={t('staff.call')}
+      icon={<IconPhone size={ICON_SIZES.button} />}
+      href="tel:0901234567"
+    />
+  );
+}
+
+type State = { name: string; node: ReactNode; phone?: true; tablet?: true; pc?: true };
+
+/** The records at each state its contract names: the table in a frame as wide as a PC, the rows as a tablet and the cards as a phone. */
+export const RecordListStates: State[] = contractOf('RecordList')!.states.map(({ name }) => ({
+  name,
+  node: <StaffRecords />,
+  ...(name === 'A table'
+    ? { pc: true as const }
+    : name === 'Rows'
+      ? { tablet: true as const }
+      : { phone: true as const }),
+}));
+
+/** The sheet at each state its contract names, closed until a press opens it: from the right in a frame as wide as a PC, from the bottom in a phone's. */
+export const SheetStates: State[] = contractOf('Sheet')!.states.map(({ name }) => ({
+  name,
+  node: <SheetSample />,
+  ...(name === 'From the right' ? { pc: true as const } : { phone: true as const }),
+}));
+
+/** The switch on and off. */
+export const StatusSwitchStates: State[] = contractOf('StatusSwitch')!.states.map(({ name }) => ({
+  name,
+  node: <SwitchSample name={name} />,
+}));
+
+/** The icon act pressed, and a call. */
+export const IconActionStates: State[] = contractOf('IconAction')!.states.map(({ name }) => ({
+  name,
+  node: <IconActionSample name={name} />,
+}));
