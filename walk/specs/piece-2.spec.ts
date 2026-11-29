@@ -741,10 +741,37 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
   await page.mouse.move(0, 0);
   await page.evaluate('window.scrollTo(0, 0)');
   await expect(page.getByRole('menuitem', { name: words.staff.viewQuick })).toBeVisible();
+  // Diagnostic: the menu's state read in the page, before the picture and again if the item is gone after it.
+  const menuDump = (): Promise<string> =>
+    page.evaluate(`(() => {
+      const d = document.querySelector('.mantine-Menu-dropdown');
+      const b = document.querySelector('[aria-haspopup="menu"][aria-expanded="true"]') || document.querySelector('[aria-haspopup="menu"]');
+      const rect = (e) => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(Math.round).join(','); };
+      let a = b ? b.parentElement : null;
+      while (a && getComputedStyle(a).overflow === 'visible' && getComputedStyle(a).overflowX === 'visible' && getComputedStyle(a).overflowY === 'visible') a = a.parentElement;
+      const cs = d ? getComputedStyle(d) : null;
+      const data = d ? Array.from(d.attributes).filter((x) => x.name.startsWith('data-')).map((x) => x.name + '=' + x.value).join(' ') : '';
+      return [
+        'dropdown=' + (d ? 'yes' : 'no') + (cs ? ' display=' + cs.display + ' visibility=' + cs.visibility + ' opacity=' + cs.opacity : ''),
+        d ? 'style="' + (d.getAttribute('style') || '') + '" data: ' + data : '',
+        'button aria-expanded=' + (b ? b.getAttribute('aria-expanded') : 'none') + ' rect=' + (b ? rect(b) : 'none'),
+        'clipping ancestor=' + (a ? a.tagName + '.' + a.className + ' rect=' + rect(a) : 'none'),
+        'window=' + window.innerWidth + 'x' + window.innerHeight + ' scrollHeight=' + document.documentElement.scrollHeight,
+      ].filter(Boolean).join('\\n');
+    })()`);
+  const dumpBefore = await menuDump();
   await at('staff-39-row-menu');
   // `shot` repeats its full-page picture until two are equal, so a menu closed during the shots is saved closed with no red:
   // it fails on this line instead, not as a moved picture.
-  await expect(page.getByRole('menuitem', { name: words.staff.viewQuick })).toBeVisible();
+  try {
+    await expect(page.getByRole('menuitem', { name: words.staff.viewQuick })).toBeVisible({
+      timeout: 5000,
+    });
+  } catch {
+    throw new Error(
+      `staff-39: menu gone after the picture\nBEFORE:\n${dumpBefore}\nAFTER:\n${await menuDump()}`,
+    );
+  }
 
   // 40. A row's switch pressed: the confirm opens and the switch is still on.
   await open(page, language, { path: '/staff' });
