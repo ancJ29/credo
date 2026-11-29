@@ -75,6 +75,26 @@ describe('a scene’s parts', () => {
     expect((await second.getEmployee(id)).employee.archived).toBe(false);
   });
 
+  it('8: draw the door without its QR code button when QR is off, and with it when it is not', async () => {
+    const words = DICTIONARIES.en;
+    const door = async (noQr: boolean) => {
+      const { api, device, passkeys, build } = sceneParts({ out: true, noQr, language: 'en' });
+      const drawn = drawApp(
+        <App api={api} device={device} passkeys={passkeys} build={build} test />,
+        '/',
+      );
+      await screen.findByRole('button', { name: words.auth.passkey });
+      return drawn;
+    };
+
+    const off = await door(true);
+    expect(screen.queryByRole('button', { name: words.qrScan.button })).toBeNull();
+    off.unmount();
+
+    await door(false);
+    expect(await screen.findByRole('button', { name: words.qrScan.button })).toBeTruthy();
+  });
+
   it('hand over the whole app', () => {
     expect(typeof App).toBe('function');
   });
