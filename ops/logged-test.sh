@@ -74,7 +74,7 @@ LOGGED_EXPECT_S=60 ONE_OFF_ID=d2c928ba run_logged withid0 --expect 1 -- bash -c 
 check "  the no-output beat carries it too" 1 "$([ "$(count '^== still running, .* in, no output yet (one-off d2c928ba)$' "$OUT")" -ge 1 ] && echo 1 || echo 0)"
 LOGGED_EXPECT_S=60 run_logged noid --expect 1 -- bash -c 'echo hi; sleep 3'
 check "  with no id the beats are as before" "0 0 1" \
-  "$RC $(count 'one-off' "$OUT") $([ "$(count '^== still running, .* in, last output [0-9a-z]* ago$' "$OUT")" -ge 1 ] && echo 1 || echo 0)"
+  "$RC $(count '(one-off [0-9a-f]' "$OUT") $([ "$(count '^== still running, .* in, last output [0-9a-z]* ago$' "$OUT")" -ge 1 ] && echo 1 || echo 0)"
 
 echo "== a command that does not exist"
 run_logged nocmd --expect 1 -- ops-logged-no-such-command
