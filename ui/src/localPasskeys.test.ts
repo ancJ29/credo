@@ -1,5 +1,5 @@
 import { LOCAL_PASSKEY_META, LOCAL_PASSKEY_PATH } from '@credo/shared';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { withLocalPasskey } from './localPasskeys';
 import { PasskeyNotGiven, type Passkeys } from './passkeys';
 
@@ -44,6 +44,25 @@ const setup = (
 };
 
 describe('the local passkey door', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('asks the front through the global fetch when no send is given', async () => {
+    const { device, sent } = setup();
+    vi.stubGlobal('fetch', sent);
+    const door = withLocalPasskey(pageWith(ID), LOCAL, device);
+
+    const options = { challenge: 'c0' };
+    await expect(door.authenticate(options)).resolves.toEqual(credential);
+
+    expect(sent).toHaveBeenCalledExactlyOnceWith(LOCAL_PASSKEY_PATH, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(options),
+    });
+  });
+
   it('answers a sign-in and a touch naming the meta’s id from the front, and never asks the device', async () => {
     const { device, send, sent } = setup();
     const door = withLocalPasskey(pageWith(ID), LOCAL, device, send);
