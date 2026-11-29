@@ -8,9 +8,10 @@
 # Exit: 0 green, 1 any step red. Not covered: each Go service's own gate, `make check` in services/<name>/.
 # THE LOCK: one whole run at a time on this machine, <credo root>/.gate-lock (GATE_LOCK names another, for a
 #   test), taken once the one-minute load is under GATE_LOAD_MAX (8) in one wait loop that logs each wait with the
-#   owner; gives up with exit 1 after GATE_WAIT_MAX seconds (1800), never taking a lock it did not make or
-#   clearing one: the refusal names the owner, says whether its pid is alive and prints the one rm -rf that clears
-#   it. It also waits while a full run (ops/full-run.sh) holds <credo root>/.full-run-lock (GATE_RUN_LOCK names
+#   owner; gives up with exit 1 after GATE_WAIT_MAX seconds (1800), never taking a lock a live holder made. An
+#   orphan (lib.sh's lock_orphan: no owner file for a minute, a dead pid, a reused pid, a holder past 3 hours) is
+#   cleared with one logged line naming its owner, then taken. The owner line is lib.sh's lock_owner_line, its id gate-<pid>.
+#   The refusal names the owner, says whether its pid is alive and, when it is not or cannot be checked, prints the one rm -rf. It also waits while a full run (ops/full-run.sh) holds <credo root>/.full-run-lock (GATE_RUN_LOCK names
 #   another), because walk/run.sh stops its lanes and ends red when the gate lock appears mid-run. A bare
 #   walk/run.sh takes no lock of its own, so the gate cannot wait for one. An unreadable load refuses. Released from the EXIT hook, logged with its time. Under CI there is none, and the
 #   log says so. A call made by a gate that holds the lock (GATE_HOLDER is its pid) does not take it again.
@@ -61,25 +62,7 @@ cleanup_extra() {
   fi
 }
 
-# lock_owner_pid <owner text>: the pid in a lock's owner file ("pid=123 ..." the gate's, "pid 123 started ..." the full run's)
-lock_owner_pid() { printf '%s' "$1" | sed -n 's/^pid[= ]\([0-9][0-9]*\).*/\1/p'; }
-
-# pid_state <pid>: whether that process is alive. Sets PID_KIND (alive, dead or unknown) and PID_SAY, in words
-# (ps lists nothing here, so kill -0 is asked). Called directly, never in $(...), so the variables survive.
-pid_state() {
-  local err
-  if [ -z "$1" ]; then
-    PID_KIND=unknown PID_SAY="its pid could not be read"
-  elif err=$(kill -0 "$1" 2>&1); then
-    PID_KIND=alive PID_SAY="pid $1 is still alive"
-  elif printf '%s' "$err" | grep -q 'No such process'; then
-    PID_KIND=dead PID_SAY="pid $1 is not alive"
-  else
-    PID_KIND=unknown PID_SAY="pid $1 could not be checked (${err:-kill -0 failed})"
-  fi
-}
-
-# give_up <lock held at the last look, or empty>: the refusal after GATE_WAIT_MAX. It never clears a lock. With one in
+# give_up <lock held at the last look, or empty>: the refusal after GATE_WAIT_MAX. It clears nothing here. With one in
 # the way it names the owner and says whether the owner is alive. The clearing rm -rf is printed only when the owner
 # is not alive or cannot be checked: a live owner (a full run takes 6 to 35 minutes, longer than the wait) is waited
 # for, since clearing its lock would let a second run start beside it.
@@ -94,7 +77,7 @@ give_up() {
   if [ "$PID_KIND" = alive ]; then
     die "gave up after ${WAIT_MAX}s waiting for the lock $held (owner: ${owner:-unknown}; $PID_SAY). Nothing was run. That run is still going: wait for it and run the gate again, and clear nothing -- removing a live run's lock would let a second one start beside it"
   fi
-  die "gave up after ${WAIT_MAX}s waiting for the lock $held (owner: ${owner:-unknown}; $PID_SAY). Nothing was run. If that run is over (a run killed hard leaves its lock behind), clear it with: rm -rf '$held' -- this script never clears a lock itself"
+  die "gave up after ${WAIT_MAX}s waiting for the lock $held (owner: ${owner:-unknown}; $PID_SAY). Nothing was run. If that run is over (a run killed hard leaves its lock behind), clear it with: rm -rf '$held' -- this script clears only a gate lock it can show is an orphan, and this one it could not"
 }
 
 # take_lock: waits for the load under the ceiling, no full run's lock and the gate lock free, in one loop, and takes it.
@@ -113,13 +96,18 @@ take_lock() {
       echo "waiting: a full run holds $RUN_LOCK: ${owner:-owner unknown} (the gate lock would stop its walks) ($(date '+%H:%M:%S'))"
     elif mkdir "$LOCK" 2>/dev/null; then
       HELD=yes
-      printf 'pid=%s log=%s started=%s\n' "$$" "$LOG" "$(date '+%Y-%m-%d %H:%M:%S')" >"$LOCK/owner"
+      lock_owner_line "gate-$$" "$(cd "$(dirname "$0")" && pwd)/$(basename "$0")" "$LOG" >"$LOCK/owner"
       export GATE_HOLDER=$$
       echo "lock $LOCK taken $(date '+%H:%M:%S') at load $load"
       return 0
     else
       held=$LOCK
       owner=$(cat "$LOCK/owner" 2>/dev/null)
+      if lock_orphan "$LOCK"; then
+        echo "old lock $LOCK cleared: $ORPHAN_WHY; its owner was: ${owner:-no owner file} ($(date '+%H:%M:%S'))"
+        lock_clear "$LOCK" "$owner" || echo "the old lock changed hands while it was being cleared; looking again"
+        continue
+      fi
       echo "waiting: lock $LOCK is held by: ${owner:-owner unknown} ($(date '+%H:%M:%S'))"
     fi
     if [ $(($(date +%s) - start)) -ge "$WAIT_MAX" ]; then
