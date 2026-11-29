@@ -183,11 +183,9 @@ export function scrambledStore(kv: KeyValue): KeyValue {
       if (stored === undefined) return undefined;
       const sealed = fromBase64(stored);
       const opened = sealed && (await unscramble(sealed));
-      if (!opened) {
-        await kv.del(key);
-        return undefined;
-      }
-      return new TextDecoder().decode(opened);
+      if (opened) return new TextDecoder().decode(opened);
+      await kv.del(key);
+      return undefined;
     },
     set: async (key, value) =>
       kv.set(
