@@ -557,7 +557,13 @@ describe('the door’s QR button', () => {
   it('8: and none where it is off or the read fails', async () => {
     const off = openApp('/', {
       out: true,
-      override: (spied) => spied.signInMethods.mockResolvedValue({ qr: false }),
+      override: (spied) =>
+        spied.signInMethods.mockResolvedValue({
+          code: true,
+          email: true,
+          qr: false,
+          passkey: true,
+        }),
     });
     await screen.findByRole('heading', { level: 2, name: words.auth.title });
     await waitFor(() => expect(off.api.signInMethods).toHaveBeenCalled());

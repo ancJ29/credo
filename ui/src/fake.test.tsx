@@ -62,6 +62,8 @@ import {
   staffConfig,
   staffSetupDocSchema,
   staffSwitchesReplySchema,
+  clientSignInMethodsReplySchema,
+  STARTING_SIGN_IN_METHODS,
 } from '@credo/shared';
 import {
   DEMO_CLIENTS,
@@ -506,6 +508,17 @@ describe('the fake Api', () => {
       staffSwitchesReplySchema,
       switched.kind === 'saved' ? switched.doc : null,
     );
+    const methods = await api.getClientSignInMethods('hoa-sen');
+    parses('getClientSignInMethods', clientSignInMethodsReplySchema, methods);
+    const methodsSet = await api.setClientSignInMethods('hoa-sen', {
+      methods: methods.methods,
+      version: methods.version,
+    });
+    parses(
+      'setClientSignInMethods',
+      clientSignInMethodsReplySchema,
+      methodsSet.kind === 'saved' ? methodsSet.doc : null,
+    );
     parses(
       'deleteClient',
       deleteClientReplySchema,
@@ -600,6 +613,8 @@ describe('the fake Api', () => {
         'setRootPassword',
         'getStaffSwitches',
         'setStaffSwitches',
+        'getClientSignInMethods',
+        'setClientSignInMethods',
         'deleteClient',
         'moveClient',
         'listOperators',
@@ -1474,15 +1489,20 @@ describe('the fake Api', () => {
     expect(await status(off.signInQr(bao.id, DEMO_QR_SECRET))).toBe(401);
   });
 
-  it('10: the door’s read answers whether QR is on by the setup’s switch, on until the root saves it off', async () => {
+  it('10: the door’s read names the four methods by the setup’s switches, on until the root saves one off', async () => {
     const api = fake('', { client: 'fake.session' });
-    expect(await api.signInMethods()).toEqual({ qr: true });
+    expect(await api.signInMethods()).toEqual({ code: true, email: true, qr: true, passkey: true });
     const held = await api.getStaffSetup();
     await api.saveStaffSetup(
       { ...held.setup, fields: { ...staffConfig(held.setup).fields, qr: false } },
       held.version,
     );
-    expect(await api.signInMethods()).toEqual({ qr: false });
+    expect(await api.signInMethods()).toEqual({
+      code: true,
+      email: true,
+      qr: false,
+      passkey: true,
+    });
   });
 
   it('C: Anyone signed in changes their own password, a wrong current one is said and not an error, and a password off the rule is a 400', async () => {
@@ -2341,6 +2361,139 @@ describe('the fake’s short name and personal information', () => {
     expect(await status(api.savePhoto(lan?.id ?? '', { photo: DEMO_PHOTO, version: '' }))).toBe(
       403,
     );
+  });
+});
+
+describe('the sign-in methods in the fake', () => {
+  const ALL = { code: true, email: true, qr: true, passkey: true };
+  const ONLY_EMAIL = { code: false, email: true, qr: false, passkey: false };
+  const NONE = { code: false, email: false, qr: false, passkey: false };
+  const KEY = `credo.fake.signInMethods.${DEMO_CODE}`;
+  const withStorage = (
+    storage = memory(),
+    cue = '',
+    held = { operator: 'fake.operator', client: 'fake.session' },
+  ) => ({
+    storage,
+    api: createFakeApi({
+      device: { authId: () => held.client, operatorAuthId: () => held.operator },
+      cue: parseCue(cue || null),
+      storage,
+    }),
+  });
+
+  it('1, 2: reads the demo company as its setup left it, a company made since as code and password alone, and saves over the tag read', async () => {
+    const { api } = withStorage();
+
+    const first = await api.getClientSignInMethods(DEMO_CODE);
+    expect(first).toEqual({ methods: ALL, version: null });
+    await api.makeClient('another-one', 'Another One');
+    const made = await api.getClientSignInMethods('another-one');
+    expect(made.methods).toEqual(STARTING_SIGN_IN_METHODS);
+    expect(made.version).toMatch(/^[0-9a-f]{64}$/);
+
+    const saved = await api.setClientSignInMethods(DEMO_CODE, {
+      methods: ONLY_EMAIL,
+      version: null,
+    });
+    expect(saved.kind === 'saved' && saved.doc.version).toMatch(/^[0-9a-f]{64}$/);
+    const doc = saved.kind === 'saved' ? saved.doc : null;
+    expect(doc?.methods).toEqual(ONLY_EMAIL);
+    expect(await api.getClientSignInMethods(DEMO_CODE)).toEqual(doc);
+    const again = await api.setClientSignInMethods(DEMO_CODE, {
+      methods: ALL,
+      version: doc!.version,
+    });
+    expect(again.kind === 'saved' && again.doc.version).not.toBe(doc!.version);
+    // an old tag, and none where one is kept, are conflicts with the methods as they are now
+    for (const version of [doc!.version, null]) {
+      const stale = await api.setClientSignInMethods(DEMO_CODE, { methods: ONLY_EMAIL, version });
+      expect(stale).toEqual({
+        kind: 'conflict',
+        current: again.kind === 'saved' ? again.doc : null,
+      });
+    }
+  });
+
+  it('2: a company a sign-up’s approval makes starts with code and password alone', async () => {
+    const { api } = withStorage();
+    const [waiting] = await api.listSignUps();
+    expect(await api.approveSignUp(waiting.code)).toMatchObject({ kind: 'approved' });
+    expect((await api.getClientSignInMethods(waiting.code)).methods).toEqual(
+      STARTING_SIGN_IN_METHODS,
+    );
+  });
+
+  it('8, 9: keeps a save in the tab for a reload, serves it in the setup and the copy, and answers the door with it', async () => {
+    const storage = memory();
+    const { api } = withStorage(storage);
+    const before = await api.getStaffSetup();
+    await api.setClientSignInMethods(DEMO_CODE, { methods: ONLY_EMAIL, version: null });
+
+    // a reload of the tab: a new fake over the same storage
+    const reloaded = withStorage(storage).api;
+    expect(await reloaded.getClientSignInMethods(DEMO_CODE)).toMatchObject({ methods: ONLY_EMAIL });
+    expect(await reloaded.signInMethods()).toEqual(ONLY_EMAIL);
+    const served = await reloaded.getStaffSetup();
+    expect(served.setup.fields).toMatchObject({ email: true, qr: false, passkey: false });
+    expect(served.setup.fields).not.toHaveProperty('code');
+    expect(served.version).toBe(before.version);
+    const copy = await reloaded.staffCopy('');
+    expect(copy.changed && copy.data.setup).toEqual(served.setup);
+  });
+
+  it('drops a value that does not read', async () => {
+    const storage = memory();
+    for (const bad of [
+      'not json',
+      '{"methods":{"fax":true},"version":"x"}',
+      '{"methods":{"code":true,"email":true,"qr":true,"passkey":true},"version":null}',
+    ]) {
+      storage.setItem(KEY, bad);
+      const read = await withStorage(storage).api.getClientSignInMethods(DEMO_CODE);
+      expect(read, bad).toEqual({ methods: ALL, version: null });
+    }
+  });
+
+  it('3, 8: refuses as the BFF does: 401 without the operator, 404 for an unknown client, 400 for none ticked or a malformed save', async () => {
+    const noOperator = createFakeApi({
+      device: { authId: () => null, operatorAuthId: () => null },
+      cue: null,
+    });
+    const { api } = withStorage();
+
+    expect(await status(noOperator.getClientSignInMethods(DEMO_CODE))).toBe(401);
+    expect(
+      await status(noOperator.setClientSignInMethods(DEMO_CODE, { methods: ALL, version: null })),
+    ).toBe(401);
+    expect(await status(api.getClientSignInMethods('nobody'))).toBe(404);
+    expect(
+      await status(api.setClientSignInMethods('nobody', { methods: ALL, version: null })),
+    ).toBe(404);
+    expect(
+      await status(api.setClientSignInMethods(DEMO_CODE, { methods: NONE, version: null })),
+    ).toBe(400);
+    expect(
+      await status(api.setClientSignInMethods(DEMO_CODE, { methods: ALL, version: 'v1' })),
+    ).toBe(400);
+    expect((await api.getClientSignInMethods(DEMO_CODE)).version).toBeNull();
+  });
+
+  it('answers a cue once: 503 on the read and on the save, and a 409 that holds the methods as they are', async () => {
+    for (const cue of ['getClientSignInMethods:503', 'setClientSignInMethods:503']) {
+      const { api } = withStorage(memory(), cue);
+      const call = cue.startsWith('get')
+        ? () => api.getClientSignInMethods(DEMO_CODE)
+        : () => api.setClientSignInMethods(DEMO_CODE, { methods: ALL, version: null });
+      expect(await status(call()), cue).toBe(503);
+      expect(await status(call()), cue).toBe('answered');
+    }
+    const { api } = withStorage(memory(), 'setClientSignInMethods:409');
+    const stale = await api.setClientSignInMethods(DEMO_CODE, { methods: ALL, version: null });
+    expect(stale).toEqual({ kind: 'conflict', current: { methods: ALL, version: null } });
+    expect(
+      (await api.setClientSignInMethods(DEMO_CODE, { methods: ALL, version: null })).kind,
+    ).toBe('saved');
   });
 });
 

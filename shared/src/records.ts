@@ -71,6 +71,9 @@ export const recordKeys = {
     /** What credo's operator switched on for the company's people: its own record, so the root's save
      * of the setup and the operator's of the switches never meet a false conflict. */
     staffSwitches: `tenant.${id}.staff-switches`,
+    /** The company's sign-in methods, the operator's alone: its own record, copied by a move and
+     * swept by a deletion with every key under the prefix. */
+    signInMethods: `tenant.${id}.signin-methods`,
     /** The demo seed's ledger for the tenant, the seed's alone: the BFF never reads it, and its key
      * starts with none of the prefixes the BFF lists. */
     seed: `tenant.${id}.seed`,

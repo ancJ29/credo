@@ -55,8 +55,14 @@ export function parseQr(raw: string | null) {
 export const issueQrReplySchema = z.strictObject({ link: z.string(), expiresAt: z.number() });
 export type IssueQrReply = z.infer<typeof issueQrReplySchema>;
 
-/** What the door may know before anyone signs in: whether the company has QR sign-in on, and nothing else of its setup. */
-export const signInMethodsReplySchema = z.strictObject({ qr: z.boolean() });
+/** What the door may know before anyone signs in: which of the company's four sign-in methods are on,
+ * and nothing else of its setup. A key an older BFF does not send reads as on, the door as it was. */
+export const signInMethodsReplySchema = z.strictObject({
+  code: z.boolean().default(true),
+  email: z.boolean().default(true),
+  qr: z.boolean(),
+  passkey: z.boolean().default(true),
+});
 export type SignInMethodsReply = z.infer<typeof signInMethodsReplySchema>;
 
 /** A phone opening a QR code's link. */
@@ -109,7 +115,7 @@ export type PersonPasskeysReply = z.infer<typeof personPasskeysReplySchema>;
 /** The routes of these ways, beside `ROUTES` and `employeeRoutes`. */
 export const signInRoutes = {
   qr: '/api/auth/sign-in-qr',
-  /** What the door may ask with no session (GET): whether QR sign-in is on. */
+  /** What the door may ask with no session (GET): which of the four sign-in methods are on. */
   methods: '/api/auth/methods',
   password: '/api/auth/password',
   email: (id: string) => `${ROUTES.employees}/${id}/email`,

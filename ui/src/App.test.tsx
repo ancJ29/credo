@@ -83,6 +83,8 @@ function setup(
     setRootPassword: vi.fn(() => Promise.reject(new ApiError(null))),
     getStaffSwitches: vi.fn(() => Promise.reject(new ApiError(null))),
     setStaffSwitches: vi.fn(() => Promise.reject(new ApiError(null))),
+    getClientSignInMethods: vi.fn(() => Promise.reject(new ApiError(null))),
+    setClientSignInMethods: vi.fn(() => Promise.reject(new ApiError(null))),
     operatorServices: vi.fn(() => Promise.reject(new ApiError(null))),
     operatorBoxes: vi.fn(() => Promise.reject(new ApiError(null))),
     ...staffCalls,
@@ -399,7 +401,8 @@ describe('the app', () => {
       const tab = memory();
       const opened = setup(
         {
-          signInMethods: () => Promise.resolve({ qr: true }),
+          signInMethods: () =>
+            Promise.resolve({ code: true, email: true, qr: true, passkey: true }),
           signInQr: () => Promise.resolve({ authId: 'q.s', expiresAt: 1, user: root }),
         },
         {},

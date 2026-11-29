@@ -49,6 +49,7 @@ export const ACTIONS = {
   'client.rootPassword': 'root password set',
   'client.move': 'client moved',
   'client.staffSwitches': 'staff switches saved',
+  'client.signInMethods': 'sign-in methods set',
 } as const;
 export type ActionId = keyof typeof ACTIONS;
 
@@ -441,6 +442,7 @@ export const OPERATOR_ACTIONS = [
   'client.rootPassword',
   'client.move',
   'client.staffSwitches',
+  'client.signInMethods',
 ] as const satisfies readonly ActionId[];
 
 /** Every act the company's app logs with a person as its actor: the whole of `ACTIONS` but the
