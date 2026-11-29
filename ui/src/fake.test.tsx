@@ -3167,6 +3167,15 @@ describe('the fake Api’s orders and delivery requests', () => {
     expect((await plain!.api.getDelivery(lost.day, lost.id)).request.state).toBe('waiting');
   });
 
+  it('`no-staff` has the company with no person yet, which the same address without it does not', async () => {
+    const signedIn = { 'credo.session': 'fake.session' };
+    const empty = fakeParts('?fake&no-staff', memory(signedIn));
+    const plain = fakeParts('?fake', memory(signedIn));
+
+    expect(await empty!.api.listEmployees()).toEqual([]);
+    expect((await plain!.api.listEmployees()).length).toBeGreaterThan(0);
+  });
+
   it('?fake gives the pages the data set’s today, whatever day the page is opened on, and `no-drivers` takes the right away', async () => {
     const parts = fakeParts('?fake&no-drivers', memory());
 

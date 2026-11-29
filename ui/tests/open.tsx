@@ -29,6 +29,8 @@ type Options = {
   out?: boolean;
   /** No one is allowed to deliver yet. */
   noDrivers?: boolean;
+  /** The company has no person yet. */
+  noStaff?: boolean;
   /** A delivered request whose picture never arrived. */
   photoLost?: boolean;
   language?: 'en' | 'vi';
@@ -55,6 +57,7 @@ export function openApp(
     drift,
     out,
     noDrivers,
+    noStaff,
     photoLost,
     language = 'en',
     shrink,
@@ -70,6 +73,7 @@ export function openApp(
     drift,
     out,
     noDrivers,
+    noStaff,
     photoLost,
     language,
   });

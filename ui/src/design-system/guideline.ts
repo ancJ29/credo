@@ -498,6 +498,11 @@ export const GUIDELINE: {
           line: 'The act of an empty list’s add button, an `ActionButton` the screen passes, only where the page’s heading offers none; drawn in no other state.',
         },
         {
+          prop: 'hint',
+          is: 'content',
+          line: 'A line under an empty list’s add: its words, and the words and address of one link; drawn in no other state.',
+        },
+        {
           prop: 'children',
           is: 'content',
           line: 'Its words, as text and no more, where a state has any; a failed load, given none, says the dictionary’s own.',
@@ -520,6 +525,7 @@ export const GUIDELINE: {
         'Its failed message: an error message, the whole width of the column, over its retry.',
         'Its retry button: a default button under the failed message, left-aligned, with the dictionary’s retry words.',
         'Its spoken role: alert for a failed load, status for the rest, none while loading.',
+        'Its hint: a dimmed line under the add of an empty list, the words and then one link in the default look.',
       ],
       states: [
         { name: 'Loading', line: 'The page’s data is on its way.' },
@@ -1541,6 +1547,10 @@ export const GUIDELINE: {
       states: [
         { name: 'A form', line: 'A subject, fields and a foot of a cancel and a main.' },
         {
+          name: 'A form with a fold',
+          line: 'The fields always asked, and under them a folded block of the rest, closed until a press opens it.',
+        },
+        {
           name: 'A made value shown once',
           line: 'The value with its copy button, and “Done” as the one act.',
         },
@@ -1741,6 +1751,11 @@ export const GUIDELINE: {
           is: 'meaning',
           line: 'Where it sits: a list’s row, or the person’s page.',
         },
+        {
+          prop: 'onChange',
+          is: 'content',
+          line: 'The act of changing the photo; with none given, no camera is drawn.',
+        },
       ],
       decides: [
         {
@@ -1750,21 +1765,94 @@ export const GUIDELINE: {
             { table: 'SIZES', key: 'avatarPage' },
           ],
         },
+        { what: 'The size of the camera’s icon.', from: [{ table: 'ICON_SIZES', key: 'inline' }] },
       ],
       fixes: [
         'Its tone: made from the name, so a person keeps theirs.',
         'Its corners: square with a soft corner on the page, round in a row.',
         'Its place in the reading: its letters are a mark beside the name, which a reader of the screen skips; its photo is named by the person.',
+        'Its camera: a round button at the bottom corner in the default look, named for what it does in the language shown, drawn only where an act is given.',
       ],
       states: [
         { name: 'A photo', line: 'The photo, at both places.' },
         { name: 'Two letters', line: 'Two letters on a tone, at both places.' },
         { name: 'One letter', line: 'One letter on a tone, at both places.' },
+        { name: 'A camera', line: 'The photo with the camera at its corner, a press changing it.' },
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/components/atoms/PersonAvatar.test.tsx' },
       followed: { item: 651 },
       used: true,
+    },
+    {
+      part: 'PhotoPreview',
+      takes: [
+        {
+          prop: 'name',
+          is: 'content',
+          line: 'The person’s name: the picture’s words, and what the tone is made from.',
+        },
+        {
+          prop: 'letters',
+          is: 'content',
+          line: 'The letters drawn where there is no picture, one or two.',
+        },
+        {
+          prop: 'photo',
+          is: 'content',
+          line: 'The picture as it will be kept; none, or null, draws the letters.',
+        },
+      ],
+      decides: [
+        {
+          what: 'The gap between the two pictures and under each.',
+          from: [
+            { table: 'SPACING', key: 'lg' },
+            { table: 'SPACING', key: 'xs' },
+          ],
+        },
+        { what: 'Each picture’s words: a dimmed note.', from: [{ table: 'TYPE', key: 'caption' }] },
+      ],
+      fixes: [
+        'Its pair: the large square, which is the avatar of the person’s page, and the small circle, which is the avatar of a list’s row, each under its words.',
+        'Its order: side by side from 768, stacked on a phone, the square first.',
+      ],
+      states: [
+        { name: 'A photo', line: 'The picture, as the square and as the circle.' },
+        { name: 'Letters', line: 'The letters on a tone, as the square and as the circle.' },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/components/molecules/PhotoPreview.test.tsx' },
+      followed: 'yes',
+    },
+    {
+      part: 'Fold',
+      takes: [
+        { prop: 'title', is: 'content', line: 'The fold’s name, shown on its press.' },
+        {
+          prop: 'line',
+          is: 'content',
+          line: 'A line under the name that says what the fold holds.',
+        },
+        { prop: 'children', is: 'content', line: 'What is inside: the fields it hides.' },
+      ],
+      decides: [
+        { what: 'The name’s weight.', from: [{ table: 'WEIGHTS', key: 'emphasis' }] },
+        { what: 'The line’s style: a dimmed note.', from: [{ table: 'TYPE', key: 'caption' }] },
+      ],
+      fixes: [
+        'Its frame: Mantine’s accordion with one item, in the contained look, the chevron at the end.',
+        'Its press: the whole head, which says whether it is open to a reader of the screen.',
+      ],
+      states: [
+        {
+          name: 'Closed',
+          line: 'The name and its line, the fields hidden until a press opens them.',
+        },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/components/atoms/Fold.test.tsx' },
+      followed: 'yes',
     },
     {
       part: 'IconAction',

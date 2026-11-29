@@ -30,6 +30,8 @@ type SceneOptions = {
   out?: boolean;
   /** No one is allowed to deliver yet. */
   noDrivers?: boolean;
+  /** The company has no person yet. */
+  noStaff?: boolean;
   /** A delivered request whose picture never arrived. */
   photoLost?: boolean;
   language: Language;
@@ -59,6 +61,7 @@ export function sceneParts({
   drift,
   out,
   noDrivers,
+  noStaff,
   photoLost,
   language,
 }: SceneOptions) {
@@ -74,7 +77,7 @@ export function sceneParts({
   );
   const parsed = parseCue(cue ?? null);
   return {
-    api: createFakeApi({ device, cue: parsed, signIns, drift, noDrivers, photoLost }),
+    api: createFakeApi({ device, cue: parsed, signIns, drift, noDrivers, noStaff, photoLost }),
     device,
     passkeys: createFakePasskeys({ cue: parsed }),
     /** The build the app says it was built from, as the data set holds it. */

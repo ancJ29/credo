@@ -1,5 +1,5 @@
 import { avatarLetters, PASSWORD_CHECKS } from '@credo/shared';
-import { Anchor, Group, Stack, Table, Text } from '@mantine/core';
+import { Anchor, Group, Stack, Table, Text, TextInput } from '@mantine/core';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { type ReactNode, useState } from 'react';
@@ -12,10 +12,12 @@ import { ActionMenu } from '../components/atoms/ActionMenu';
 import { CheckList } from '../components/atoms/CheckList';
 import { Countdown } from '../components/atoms/Countdown';
 import { MenuRow } from '../components/atoms/MenuRow';
+import { Fold } from '../components/atoms/Fold';
 import { PersonAvatar } from '../components/atoms/PersonAvatar';
 import { SideSwitch } from '../components/atoms/SideSwitch';
 import { Tag } from '../components/atoms/Tag';
 import { OpenableRow } from '../components/molecules/OpenableRow';
+import { PhotoPreview } from '../components/molecules/PhotoPreview';
 import { TickGroup } from '../components/molecules/TickGroup';
 import { RowList } from '../components/organisms/RowList';
 import { ActionRow } from '../components/molecules/ActionRow';
@@ -128,7 +130,7 @@ function PageStateSample({ state: { name } }: { state: PartState }) {
     Failed: t('common.loadFailed'),
     Forbidden: t('forbidden.title'),
     Nothing: t('nothing.title'),
-    Empty: t('staff.title'),
+    Empty: t('staff.emptyTitle'),
     'Not found': words('Not found'),
   };
   return (
@@ -138,6 +140,11 @@ function PageStateSample({ state: { name } }: { state: PartState }) {
         title={titles[name]}
         onRetry={() => undefined}
         add={<ActionButton meaning="other">{t('staff.add')}</ActionButton>}
+        hint={{
+          text: t('staff.emptyHint'),
+          link: t('staff.emptyHintLink'),
+          to: '/settings/staff',
+        }}
       >
         {words(name)}
       </PageState>
@@ -471,11 +478,19 @@ function PersonAvatarSample({ name }: { name: string }) {
     'A photo': { letters: avatarLetters(words.person), photo: SAMPLE_PHOTO },
     'Two letters': { letters: avatarLetters(words.person, words.shortNameTwo), photo: null },
     'One letter': { letters: avatarLetters(words.person), photo: null },
+    'A camera': { letters: avatarLetters(words.person), photo: SAMPLE_PHOTO },
   }[name as 'A photo'];
+  const places = name === 'A camera' ? (['page'] as const) : (['row', 'page'] as const);
   return (
     <Group>
-      {(['row', 'page'] as const).map((place) => (
-        <PersonAvatar key={place} name={words.person} place={place} {...shown} />
+      {places.map((place) => (
+        <PersonAvatar
+          key={place}
+          name={words.person}
+          place={place}
+          onChange={name === 'A camera' ? () => undefined : undefined}
+          {...shown}
+        />
       ))}
     </Group>
   );
@@ -484,6 +499,43 @@ function PersonAvatarSample({ name }: { name: string }) {
 export const PersonAvatarStates = platesOf('PersonAvatar', ({ name }) => (
   <PersonAvatarSample name={name} />
 ));
+
+/** The preview at each of its states, drawn by the part itself: a picture, then the letters. */
+function PhotoPreviewSample({ name }: { name: string }) {
+  const words = SAMPLES[useLanguage()];
+  return (
+    <PhotoPreview
+      name={words.person}
+      letters={avatarLetters(words.person)}
+      photo={name === 'A photo' ? SAMPLE_PHOTO : null}
+    />
+  );
+}
+
+export const PhotoPreviewStates = platesOf('PhotoPreview', ({ name }) => (
+  <PhotoPreviewSample name={name} />
+));
+
+/** A fold, closed, with the words of the staff add's own and two fields inside. */
+function FoldSample() {
+  const { t } = useTranslation();
+  const words = SAMPLES[useLanguage()];
+  return (
+    <Stack w={394} maw="100%">
+      <Fold
+        title={t('addPerson.more')}
+        line={`${t('addPerson.shortName')}, ${t('addPerson.note')}`}
+      >
+        <Stack>
+          <TextInput label={t('addPerson.shortName')} defaultValue={words.shortName} />
+          <TextInput label={t('addPerson.note')} />
+        </Stack>
+      </Fold>
+    </Stack>
+  );
+}
+
+export const FoldStates = platesOf('Fold', () => <FoldSample />);
 
 /** A switch at each of its states, drawn by the part itself: the first side chosen, the second; a side pressed is drawn chosen. */
 function SideSwitchSample({ name }: { name: string }) {

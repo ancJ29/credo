@@ -35,6 +35,9 @@ const rowOf = async (name: string) => {
 const cardOf = async (title: string) =>
   (await screen.findByRole('heading', { level: 3, name: title })).closest('section') as HTMLElement;
 const menu = () => within(screen.getAllByRole('navigation', { name: words.nav.menu })[0]);
+/** The add dialog's fold of the rest, opened by a press, as a person does before typing in it. */
+const openMore = () =>
+  user.click(screen.getByRole('button', { name: new RegExp(words.addPerson.more) }));
 
 describe('the staff list', () => {
   it('The staff list shows each person’s name, code, department, position, phone and status chip, in code order; the status choice opens on Active and shows people who left or everyone', async () => {
@@ -682,16 +685,53 @@ describe('a person added', () => {
     await user.type(await screen.findByLabelText(starting(words.addPerson.name)), name);
     await user.type(screen.getByLabelText(starting(words.addPerson.code)), code);
     if (phone) await user.type(screen.getByLabelText(words.addPerson.phone), phone);
-    if (note) await user.type(screen.getByLabelText(words.addPerson.note), note);
+    if (note) {
+      await openMore();
+      await user.type(screen.getByLabelText(words.addPerson.note), note);
+    }
   };
+  const press = () => user.click(screen.getByRole('button', { name: words.addPerson.submit }));
+
+  it('The add is a dialog over the list: the staff stay drawn behind it, it names the fold, and for the root says the first password is made and shown once', async () => {
+    openApp('/staff/new');
+
+    const dialog = within(await screen.findByRole('dialog'));
+    expect(dialog.getByRole('heading', { name: new RegExp(words.addPerson.title) })).toBeTruthy();
+    expect(await rowOf('Nguyễn Thị Lan')).toBeTruthy();
+    expect(dialog.getByText(words.addPerson.passwordNote)).toBeTruthy();
+    // the fold names what this company keeps in it, and is closed
+    const fold = dialog.getByRole('button', { name: new RegExp(words.addPerson.more) });
+    expect(fold.getAttribute('aria-expanded')).toBe('false');
+    expect(fold.textContent).toContain(words.addPerson.note);
+  });
+
+  it('Closing the dialog returns to the list as it was narrowed, and the add button opens it over that list', async () => {
+    openApp('/staff?q=Lan');
+    await rowOf('Nguyễn Thị Lan');
+    await user.click(screen.getByRole('link', { name: words.staff.add }));
+    expect(await screen.findByRole('dialog')).toBeTruthy();
+    expect(screen.getByRole<HTMLInputElement>('textbox', { name: words.staff.search }).value).toBe(
+      'Lan',
+    );
+
+    await user.click(screen.getByRole('button', { name: words.parts.cancel }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(screen.getByRole<HTMLInputElement>('textbox', { name: words.staff.search }).value).toBe(
+      'Lan',
+    );
+    expect(await rowOf('Nguyễn Thị Lan')).toBeTruthy();
+  });
 
   it('The root adds a person with a name, a code, a phone, a department, a position and a note, and is then shown their sign-in name and a first password once, to copy and hand over; the password is never shown again and is kept only as its hash', async () => {
     const { api } = openApp('/staff/new');
     await fill('Mai Linh', 'emp-0100', '0909', 'Mới vào');
-    await user.selectOptions(screen.getByLabelText(words.addPerson.department), 'Kho');
-    await user.selectOptions(screen.getByLabelText(words.addPerson.position), 'Nhân viên');
+    // the list behind has filters of the same names: the dialog's own boxes are chosen
+    const form = within(screen.getByRole('dialog'));
+    await user.selectOptions(form.getByLabelText(words.addPerson.department), 'Kho');
+    await user.selectOptions(form.getByLabelText(words.addPerson.position), 'Nhân viên');
 
-    await user.click(screen.getByRole('button', { name: words.addPerson.submit }));
+    await press();
 
     expect(
       await screen.findByRole('heading', { level: 2, name: words.addPerson.madeTitle }),
@@ -701,6 +741,12 @@ describe('a person added', () => {
     );
     const shown = screen.getByLabelText<HTMLInputElement>(words.addPerson.firstPassword).value;
     expect(shown.length).toBeGreaterThan(7);
+    // each value has a copy button of its own
+    expect(
+      screen.getByRole('button', {
+        name: `${words.operator.copy}: ${words.addPerson.firstPassword}`,
+      }),
+    ).toBeTruthy();
     expect(api.addEmployee).toHaveBeenCalledWith({
       name: 'Mai Linh',
       code: 'emp-0100',
@@ -716,21 +762,36 @@ describe('a person added', () => {
     // their page: they are the root's, with a sign-in
     await user.type(screen.getByLabelText(starting(words.addPerson.name)), 'Người khác');
     await user.type(screen.getByLabelText(starting(words.addPerson.code)), 'EMP-0101');
-    await user.click(screen.getByRole('button', { name: words.addPerson.submit }));
-    await user.click(await screen.findByRole('link', { name: words.addPerson.open }));
+    await press();
+    await user.click(await screen.findByRole('button', { name: words.addPerson.open }));
     await user.click(await screen.findByRole('tab', { name: words.person.tab.signIn }));
     expect(
       await screen.findByText(words.person.signInReady.replace('{{code}}', 'EMP-0101')),
     ).toBeTruthy();
   });
 
+  it('Closing the made state returns to the list, which already holds the person', async () => {
+    const { api } = openApp('/staff/new');
+    await fill('Mai Linh', 'EMP-0100');
+    await press();
+    await screen.findByLabelText(words.addPerson.firstPassword);
+
+    await user.click(screen.getByRole('button', { name: words.parts.close }));
+
+    expect(await rowOf('Mai Linh')).toBeTruthy();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(api.staffCopy).toHaveBeenCalledTimes(1);
+  });
+
   it('Someone allowed to add people adds one with a name, a code, a phone and a note, without a department, a position or a sign-in, which the root gives; the person’s page says they cannot sign in yet', async () => {
     const { api } = openApp('/staff/new', { as: 'EMP-0001' });
     await fill('Mai Linh', 'emp-0100', '0909', 'Mới vào');
-    expect(screen.queryByLabelText(words.addPerson.department)).toBeNull();
-    expect(screen.queryByLabelText(words.addPerson.position)).toBeNull();
+    const form = within(screen.getByRole('dialog'));
+    expect(form.queryByLabelText(words.addPerson.department)).toBeNull();
+    expect(form.queryByLabelText(words.addPerson.position)).toBeNull();
+    expect(form.queryByText(words.addPerson.passwordNote)).toBeNull();
 
-    await user.click(screen.getByRole('button', { name: words.addPerson.submit }));
+    await press();
 
     await user.click(await screen.findByRole('tab', { name: words.person.tab.signIn }));
     expect(await screen.findByText(words.person.signInNotYet)).toBeTruthy();
@@ -742,11 +803,31 @@ describe('a person added', () => {
     expect(screen.queryByLabelText(words.addPerson.firstPassword)).toBeNull();
   });
 
+  it('Someone who may add but not see the staff has the dialog over an empty page, and leaves it for the first page they have', async () => {
+    openApp('/staff/new', {
+      override: (spied) => {
+        spied.me.mockResolvedValue({
+          user: {
+            name: 'Hạnh',
+            root: false,
+            permissions: { 'staff.canCreate': true, 'settings.canEdit': true },
+          },
+        });
+      },
+    });
+    const dialog = within(await screen.findByRole('dialog'));
+    expect(await dialog.findByLabelText(starting(words.addPerson.name))).toBeTruthy();
+
+    await user.click(dialog.getByRole('button', { name: words.parts.cancel }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
   it('A code is 2 to 20 of the letters A to Z, digits and hyphens, unique in the company in any case, among people who left too, and is the person’s sign-in name; a code already taken is refused, and its holder is unchanged', async () => {
     const { api } = openApp('/staff/new');
     await fill('Mai Linh', 'E');
 
-    await user.click(screen.getByRole('button', { name: words.addPerson.submit }));
+    await press();
 
     expect(await screen.findByText(words.addPerson.codeInvalid)).toBeTruthy();
     expect(api.addEmployee).not.toHaveBeenCalled();
@@ -754,9 +835,13 @@ describe('a person added', () => {
     // a code that a person who left holds, typed in another case
     await user.clear(screen.getByLabelText(starting(words.addPerson.code)));
     await user.type(screen.getByLabelText(starting(words.addPerson.code)), 'emp-0008');
-    await user.click(screen.getByRole('button', { name: words.addPerson.submit }));
+    await press();
 
+    // said in the dialog, and the code's own box is marked
     expect((await screen.findByRole('alert')).textContent).toContain(words.addPerson.taken);
+    expect(screen.getByLabelText(starting(words.addPerson.code)).getAttribute('aria-invalid')).toBe(
+      'true',
+    );
     expect(screen.getByLabelText<HTMLInputElement>(starting(words.addPerson.name)).value).toBe(
       'Mai Linh',
     );
@@ -768,7 +853,7 @@ describe('a person added', () => {
     const { api } = openApp('/staff/new');
     await fill('Mai Linh', '   ');
 
-    await user.click(screen.getByRole('button', { name: words.addPerson.submit }));
+    await press();
 
     await screen.findByRole('heading', { level: 2, name: words.addPerson.madeTitle });
     expect(vi.mocked(api.addEmployee).mock.calls[0]?.[0]).toEqual({
@@ -779,16 +864,28 @@ describe('a person added', () => {
     });
   });
 
-  it('A save that fails says so and keeps what was typed (an add)', async () => {
+  it('A save that fails says so inside the dialog and keeps what was typed (an add)', async () => {
     openApp('/staff/new', { cue: 'addEmployee:503' });
     await fill('Mai Linh', 'EMP-0100');
 
-    await user.click(screen.getByRole('button', { name: words.addPerson.submit }));
+    await press();
 
     expect((await screen.findByRole('alert')).textContent).toContain(words.addPerson.failed);
     expect(screen.getByLabelText<HTMLInputElement>(starting(words.addPerson.name)).value).toBe(
       'Mai Linh',
     );
+  });
+
+  it('The dialog waits for the setup: its add is off until the setup is read, and a setup that cannot be read offers a retry', async () => {
+    openApp('/staff/new', { cue: 'getStaffSetup:503' });
+
+    const dialog = within(await screen.findByRole('dialog'));
+    expect((await dialog.findAllByRole('alert')).length).toBeGreaterThan(0);
+    expect(
+      dialog.getByRole<HTMLButtonElement>('button', { name: words.addPerson.submit }).disabled,
+    ).toBe(true);
+    await user.click(dialog.getByRole('button', { name: words.common.retry }));
+    expect(await dialog.findByLabelText(starting(words.addPerson.name))).toBeTruthy();
   });
 });
 
@@ -1153,6 +1250,7 @@ describe('a person’s page', () => {
     await user.click(screen.getByRole('button', { name: words.person.moreActs }));
     expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
       words.person.openCode,
+      words.person.emailOpen,
       words.person.switchOff,
     ]);
   });
@@ -1452,6 +1550,7 @@ describe('the personal card: the ID card, the licence, the two dates and the add
     const { api } = openApp('/staff/new');
 
     await user.type(await screen.findByLabelText(starting(words.addPerson.name)), 'Mai Linh');
+    await openMore();
     fireEvent.change(screen.getByLabelText(words.fields.startDate), {
       target: { value: '2026-03-05' },
     });
@@ -1499,6 +1598,7 @@ describe('the personal card: the ID card, the licence, the two dates and the add
   it('A date that is not a real day is refused at its field and nothing is sent, on the add page and on the person’s page', async () => {
     const added = openApp('/staff/new');
     await user.type(await screen.findByLabelText(starting(words.addPerson.name)), 'Mai Linh');
+    await openMore();
     typeDay(screen.getByLabelText(words.fields.startDate), '2026-02-30');
     await user.click(screen.getByRole('button', { name: words.addPerson.submit }));
     expect(await screen.findByText(words.fields.invalidDate)).toBeTruthy();
