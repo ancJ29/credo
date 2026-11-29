@@ -1635,3 +1635,145 @@ describe('walk/run.sh takes the second stack pass only when it can matter', () =
     );
   });
 });
+
+describe('walk/run.sh --fake-look: a look on the fakes alone, never the verdict', () => {
+  const baseDir = (l: ReturnType<typeof layout>) =>
+    join(l.tree, 'walk/specs/operator.spec.ts-snapshots');
+  const base = (l: ReturnType<typeof layout>, screen: string) =>
+    join(baseDir(l), `${screen}-en-390-operator-full-darwin.png`);
+  /** A tree whose operator bases are committed: s2 moved from what the fake shows, s3 absent (so new). */
+  function looked() {
+    const l = layout();
+    expect(run(l, ['operator', '--moved', 'all', '--write']).code).toBe(0);
+    writeFileSync(base(l, 's2'), readFileSync(pictures.moved));
+    rmSync(base(l, 's3'));
+    git(l.tree, 'add', '.');
+    git(l.tree, 'commit', '-q', '-m', 'bases');
+    return l;
+  }
+  const lookFolder = (l: ReturnType<typeof layout>) => {
+    const runs = readdirSync(join(l.root, 'walks')).filter((name) => name.startsWith('run-'));
+    return join(l.root, 'walks', runs[runs.length - 1], 'look');
+  };
+  const record = (l: ReturnType<typeof layout>) => {
+    const file = join(l.root, 'logs/steady-walks.txt');
+    return existsSync(file) ? readFileSync(file, 'utf8') : '';
+  };
+  const stackLines = (out: string, phase: string) =>
+    out.split('\n').filter((line) => new RegExp(`-- stack \\d+/\\d+: ${phase}`).test(line));
+
+  it('names the moved and the new screen, puts the pairs in the folder, exits 0 and has no verdict, bases and record as they were', () => {
+    const l = looked();
+    const before = record(l);
+
+    const { out, code } = run(l, ['operator', '--fake-look']);
+
+    expect(code).toBe(0);
+    expect(out).toContain(
+      '== look: 1 screens moved (s2), 1 new, in 1 walks; on the fake alone, not the verdict',
+    );
+    expect(out).not.toContain('== verdict:');
+    expect(out).toMatch(/== done at /);
+    expect(out.trimEnd().split('\n').slice(-2)[0]).toMatch(/^== look: /);
+    expect(readdirSync(lookFolder(l)).sort()).toEqual([
+      's2-en-390.base.png',
+      's2-en-390.fake.png',
+      's3-en-390.fake.png',
+    ]);
+    expect(readFileSync(join(lookFolder(l), 's2-en-390.fake.png'))).toEqual(
+      readFileSync(pictures.plain),
+    );
+    expect(readFileSync(join(lookFolder(l), 's2-en-390.base.png'))).toEqual(
+      readFileSync(pictures.moved),
+    );
+    expect(stackLines(out, 'full-')).toHaveLength(0);
+    expect(stackLines(out, 'fake')).toHaveLength(1);
+    expect(record(l)).toBe(before);
+    expect(git(l.tree, 'status', '--porcelain')).toBe('');
+  });
+
+  it('with --moved, a moved screen not named is listed apart and the exit stays 0; the named one is not', () => {
+    const l = looked();
+
+    const apart = run(l, ['operator', '--fake-look', '--moved', 's3']);
+
+    expect(apart.code).toBe(0);
+    expect(apart.out).toContain('moved, not named in --moved (1): s2');
+    expect(apart.out).toContain('== look: 1 screens moved (s2), 1 new');
+
+    const named = run(l, ['operator', '--fake-look', '--moved', 's2']);
+
+    expect(named.code).toBe(0);
+    expect(named.out).not.toContain('moved, not named');
+  });
+
+  it('a look of bases that all agree finds nothing moved', () => {
+    const l = layout();
+    expect(run(l, ['operator', '--moved', 'all', '--write']).code).toBe(0);
+    git(l.tree, 'add', '.');
+    git(l.tree, 'commit', '-q', '-m', 'bases');
+
+    const { out, code } = run(l, ['operator', '--fake-look']);
+
+    expect(code).toBe(0);
+    expect(out).toContain(
+      '== look: 0 screens moved, 0 new, in 0 walks; on the fake alone, not the verdict',
+    );
+    expect(readdirSync(lookFolder(l))).toEqual([]);
+  });
+
+  it('a red fake pass exits 1, still with no verdict line', () => {
+    const l = looked();
+
+    const { out, code } = run(l, ['operator', '--fake-look'], {
+      SHIM_RED_PROJECT: 'operator-fake',
+    });
+
+    expect(code).toBe(1);
+    expect(out).toMatch(/== look: red: .*fake operator took 0 of 2 tests/);
+    expect(out).not.toContain('== verdict:');
+    expect(out).toMatch(/== done at /);
+  });
+
+  it('is refused with --write, --bytes and --steady, and for a walk that has no fake', () => {
+    const l = layout();
+
+    refusedWith(l, ['operator', '--fake-look', '--write'], /== refused: --fake-look is a look/);
+    refusedWith(
+      l,
+      ['operator', '--fake-look', '--bytes', l.root],
+      /== refused: --fake-look is a look/,
+    );
+    refusedWith(l, ['operator', '--fake-look', '--steady'], /== refused: --fake-look is a look/);
+    refusedWith(
+      l,
+      ['piece-1', '--fake-look'],
+      /== refused: --fake-look needs a walk that has a fake/,
+    );
+  });
+
+  it('names piece-1 as left out, runs no stack pass, and the log is its own', () => {
+    const l = looked();
+
+    const { out, code } = run(l, ['piece-1', 'operator', '--fake-look']);
+
+    expect(code).toBe(0);
+    expect(out).toContain('left out of the look (no fake): piece-1');
+    expect(stackLines(out, 'full-')).toHaveLength(0);
+    expect(
+      readdirSync(join(l.root, 'logs')).filter((name) => name.endsWith('-look.log')),
+    ).toHaveLength(1);
+  });
+
+  it('builds the fake alone, never the stack', () => {
+    const l = looked();
+    const log = join(l.root, 'builds.txt');
+
+    const { code } = run(l, ['operator', 'services', '--fake-look'], { SHIM_BUILD_LOG: log });
+
+    expect(code).toBe(0);
+    const built = readFileSync(log, 'utf8');
+    expect(built).toMatch(/^fake /m);
+    expect(built).not.toMatch(/^stack /m);
+  });
+});

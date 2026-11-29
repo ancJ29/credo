@@ -2,6 +2,7 @@
 # walk/run.sh: the full run of the walks, one command for every walk (docs/plans/2026-10-31-walk-steady.md).
 #
 #   bash walk/run.sh <walk>… [--moved <screen>,…|all] [--write] [--checks] [--lanes <1-8>] [--serial] [--steady]
+#   bash walk/run.sh <walk>… --fake-look [--moved <screen>,…|all] [--lanes <1-8>] [--serial] [--checks]
 #   bash walk/run.sh <walk>… --bytes <a run's folder>
 #
 # Walks: piece-1, piece-2, admin-lists, office-orders, driver-deliveries, office-reconcile, operator, passkeys, services, root-password, team, delete-client (the table below). It takes every picture of each walk on the
@@ -20,6 +21,16 @@
 #   --serial  the same as --lanes 1: the jobs one after the other, in that order
 #   --steady  every walk's second stack pass runs, and each that reads 0 is recorded: for a diagnosis, a measure, or the human's
 #             ask. Not with --bytes.
+#   --fake-look  a look in the middle of the day, never the verdict (about 4 minutes for all twelve walks on four lanes): the
+#             same refusals, strays and lanes, but only each walk's fake pass runs (no stack is built or started), and each
+#             fake's pictures are read against the bases, counts only. Each moved or new picture goes into $RUN/look/ as
+#             <screen>-<language>-<width>.fake.png beside its .base.png (a new one has no base), and nothing else is in that
+#             folder. It writes no base, no record and no second-pass decision, and prints no "== verdict:" line, so no reader
+#             of a walk's log can take it for a run: its last lines are "== look: n screens moved (…), m new, in k walks; on
+#             the fake alone, not the verdict" and "== done". A walk with no fake (piece-1) is named as left out. Exit 0 when
+#             every fake pass took all its tests, whatever moved; 1 when a fake pass is red or its pictures cannot be read; 2
+#             refused. With --moved, a moved screen not named is listed apart as "moved, not named", exit still 0. Refused
+#             with --write, --bytes and --steady. The log's name ends in -look.
 #   --bytes   no browser, no stack: each walk's full-1 pictures in a finished run's folder (the line "pictures and
 #             results in" of run 1) against the committed bases, byte for byte; any byte off, or a name on one
 #             side only, is red. Alone: not with --write, --moved or --checks.
@@ -215,12 +226,13 @@ names=""
 for arg in "$@"; do
   case "$arg" in -*) ;; *) walk_names | grep -qx "$arg" && names="$names-$arg" ;; esac
 done
+case " $* " in *" --fake-look "*) names="$names-look" ;; esac
 logdir="$root/logs"
 mkdir -p "$logdir" 2>/dev/null
 log="$logdir/$(date '+%Y%m%d-%H%M')-walk${names:--none}.log"
 
 main() {
-  local interrupted="" walks=() moved="" write="" checks_only="" bytes_from="" serial="" lanes=4 lanes_given="" steady_all=""
+  local interrupted="" walks=() moved="" write="" checks_only="" bytes_from="" serial="" lanes=4 lanes_given="" steady_all="" look=""
   trap 'interrupted="at $(elapsed)"' INT TERM HUP
   refuse() {
     echo "== refused: $1"
@@ -237,6 +249,7 @@ main() {
       --write) write=yes ;;
       --checks) checks_only=yes ;;
       --steady) steady_all=yes ;;
+      --fake-look) look=yes ;;
       --serial)
         serial=yes
         lanes=1
@@ -254,7 +267,7 @@ main() {
         bytes_from="$2"
         shift
         ;;
-      -*) refuse "unknown option $1 (walks: $(walk_names | tr '\n' ' '); options: --moved --write --checks --lanes --serial --steady)" ;;
+      -*) refuse "unknown option $1 (walks: $(walk_names | tr '\n' ' '); options: --moved --write --checks --lanes --serial --steady --fake-look --bytes)" ;;
       *)
         walk_names | grep -qx "$1" || refuse "unknown walk '$1' (walks: $(walk_names | tr '\n' ' '))"
         walks+=("$1")
@@ -263,6 +276,12 @@ main() {
     shift
   done
   [ ${#walks[@]} -gt 0 ] || refuse "no walk named (walks: $(walk_names | tr '\n' ' '))"
+  if [ -n "$look" ]; then
+    [ -z "$write$bytes_from$steady_all" ] || refuse "--fake-look is a look, never the verdict: not with --write, --bytes or --steady"
+    local lk_has="" lk_w
+    for lk_w in "${walks[@]}"; do [ "$(walk_field "$lk_w" 3)" = - ] || lk_has=yes; done
+    [ -n "$lk_has" ] || refuse "--fake-look needs a walk that has a fake (piece-1 has none)"
+  fi
 
   local sha
   sha="$(git -C "$tree" rev-parse --short HEAD 2>/dev/null)" || refuse "cannot read the worktree's commit"
@@ -491,12 +510,15 @@ main() {
     [ "$walk" = services ] || need_stack=yes
     [ "$(walk_field "$walk" 3)" = - ] || need_fake=yes
   done
-  case " ${walks[*]} " in
+  # a look builds no stack, so it reads no stamp for the services' stack
+  case " ${look:-${walks[*]}} " in
     *" services "*)
       demo_build="$(sed -n "/^export const DEMO_SERVICES/,/^};/s/^  build: '\([0-9a-f]*\)',\$/\1/p" "$tree/shared/src/demo.ts")"
       [ -n "$demo_build" ] || finish "red: the fake's build could not be read from shared/src/demo.ts; no pass ran" 1
       ;;
   esac
+  # a look runs the fakes alone: no stack is built, and so no services' stamped stack either
+  [ -z "$look" ] || need_stack=""
   build_one() { # <kind> <folder name> [the build stamp]: pnpm walk-build, its text in $run/out/build-<name>.out
     local kind="$1" name="$2" benv=() brc
     [ -z "${3:-}" ] || benv=(CREDO_BUILD="$3")
@@ -595,6 +617,7 @@ main() {
       fi
     done
     for w in "${walks[@]}"; do
+      [ -z "$look" ] || continue # a look has the fakes alone
       for phase in full-1 full-2; do
         if [ "$(walk_field "$w" 5)" = pass ]; then
           order=$((order + 1))
@@ -739,7 +762,7 @@ main() {
       pass_of "$jphase" "$jwalk" "$jpat" "$jidx" "$jof" "$jn"
       lrc=$?
       # the walk's second pass is decided before the job's done mark: the fake's pictures, or piece-1's full-1, against the bases
-      if [ "$lrc" -eq 0 ]; then
+      if [ "$lrc" -eq 0 ] && [ -z "$look" ]; then
         if [ "$jphase" = fake ]; then
           decide_on "$jwalk" fake
         elif [ "$jphase" = full-1 ] && [ "$(walk_field "$jwalk" 3)" = - ]; then
@@ -748,7 +771,7 @@ main() {
       fi
       : >"$run/jobs/$jn.done"
       [ "$lrc" -eq 0 ] || break
-      count_when_complete "$jwalk"
+      [ -n "$look" ] || count_when_complete "$jwalk"
     done
     wait
     return $lrc
@@ -758,8 +781,13 @@ main() {
   local lane_total=$lanes lane_pgids=() li
   [ "$lane_total" -le "$job_total" ] || lane_total=$job_total
   echo "== 3/6 the passes: $lane_total lane(s) at once (elapsed $(elapsed))"
-  echo "  $job_total passes in order: the fakes longest first, then the stack passes longest first; a free lane takes the next"
+  if [ -n "$look" ]; then
+    echo "  $job_total fake passes in order, longest first (a look: the fakes alone, no stack); a free lane takes the next"
+  else
+    echo "  $job_total passes in order: the fakes longest first, then the stack passes longest first; a free lane takes the next"
+  fi
   for walk in "${walks[@]}"; do
+    [ -z "$look" ] || break
     case "$(cut -f1 "$run/decide/$walk")" in
       run) echo "  second pass, $walk: $(cut -f2 "$run/decide/$walk")" ;;
       *) echo "  second pass, $walk: decided when its pictures are read against the bases" ;;
@@ -830,6 +858,82 @@ main() {
     [ -n "$browser_what" ] || browser_gone || browser_what="the browser read at the start"
     echo "  the browser was removed during the run: $browser_what (Chromium r$chromium_rev) is gone, so a pass without its pictures is this and not moved pixels; something deleted it, most often another project's Playwright install. Restore it: $install_hint"
     reds=("the browser was removed during the run: $browser_what" ${reds[@]+"${reds[@]}"})
+  fi
+  if [ -n "$look" ]; then
+    # THE LOOK: each fake's pictures against the bases, counts and names only. It decides nothing and writes nothing but the
+    # copies in $run/look; it ends with "== look:" and "== done", never "== verdict:", and its exit is the fake passes' alone.
+    echo "== 4/6 each fake against the bases (elapsed $(elapsed))"
+    local lw lname lstem ltarget lcounts lout lrc2 lleft="" lmoved="" lnew="" lnamed="" lwalks=0 lwalk_hit lscreen
+    local lmoved_names lnew_names lmoved_n lnew_n lnamed_n llist lcap=12
+    mkdir -p "$run/look"
+    look_join() { awk -v max="$lcap" 'NF { n++; if (n <= max) printf "%s%s", (n > 1 ? ", " : ""), $0 } END { if (n > max) printf ", …"; print "" }'; }
+    for lw in "${walks[@]}"; do
+      if [ "$(walk_field "$lw" 3)" = - ]; then
+        lleft="${lleft:+$lleft, }$lw"
+        continue
+      fi
+      read_passes fake "$lw" "$(want_tests "$lw" 3)"
+      compare_stamp "fake to the bases: $lw"
+      bounded "$run/decide/$lw.look" tool compare "fake to the bases: $lw" "$run/fake/$lw" "$run/bases/$lw" --bases --moved all --allow-retired
+      lrc2=$?
+      lout="$(cat "$run/decide/$lw.look")"
+      echo "$lout"
+      lcounts="$(printf '%s\n' "$lout" | sed -n '1s/.*pictures, \([0-9][0-9]*\) moved, \([0-9][0-9]*\) new, [0-9][0-9]* without a counterpart, \([0-9][0-9]*\) unreadable.*/\1 \2 \3/p')"
+      if [ "$lrc2" -ne 0 ] || [ -z "$lcounts" ]; then
+        reds+=("look: the fake of $lw could not be read against the bases")
+        continue
+      fi
+      lmoved_names="$(printf '%s\n' "$lout" | sed -n 's/^  moved \([^ :]*\.png\):.*/\1/p')"
+      lnew_names="$(printf '%s\n' "$lout" | sed -n 's/^  new \(.*\.png\)$/\1/p')"
+      lwalk_hit=""
+      while IFS= read -r lname; do
+        [ -n "$lname" ] || continue
+        lwalk_hit=yes
+        lstem="${lname%.png}"
+        ltarget="$lstem"
+        [ ! -e "$run/look/$ltarget.fake.png" ] || ltarget="$lw--$lstem"
+        cp "$run/fake/$lw/$lname" "$run/look/$ltarget.fake.png"
+        cp "$run/bases/$lw/$lname" "$run/look/$ltarget.base.png"
+        lscreen="$(printf '%s' "$lname" | sed -E 's/-(en|vi)-[0-9]+\.png$//')"
+        lmoved="$lmoved$lscreen"$'\n'
+        case "${moved:-all}" in
+          all) ;;
+          *) case ",$moved," in *",$lscreen,"*) ;; *) lnamed="$lnamed$lscreen"$'\n' ;; esac ;;
+        esac
+      done <<<"$lmoved_names"
+      while IFS= read -r lname; do
+        [ -n "$lname" ] || continue
+        lwalk_hit=yes
+        lstem="${lname%.png}"
+        ltarget="$lstem"
+        [ ! -e "$run/look/$ltarget.fake.png" ] || ltarget="$lw--$lstem"
+        cp "$run/fake/$lw/$lname" "$run/look/$ltarget.fake.png"
+        lnew="$lnew$(printf '%s' "$lname" | sed -E 's/-(en|vi)-[0-9]+\.png$//')"$'\n'
+      done <<<"$lnew_names"
+      [ -z "$lwalk_hit" ] || lwalks=$((lwalks + 1))
+    done
+    stop_if_interrupted
+    lmoved="$(printf '%s' "$lmoved" | sed '/^$/d' | sort -u)"
+    lnew="$(printf '%s' "$lnew" | sed '/^$/d' | sort -u)"
+    lnamed="$(printf '%s' "$lnamed" | sed '/^$/d' | sort -u)"
+    lmoved_n="$(printf '%s' "$lmoved" | sed '/^$/d' | wc -l | tr -d ' ')"
+    lnew_n="$(printf '%s' "$lnew" | sed '/^$/d' | wc -l | tr -d ' ')"
+    lnamed_n="$(printf '%s' "$lnamed" | sed '/^$/d' | wc -l | tr -d ' ')"
+    echo "== 5/6 the look (elapsed $(elapsed))"
+    echo "  the pictures are in $run/look: each moved or new screen as <screen>-<language>-<width>.fake.png, beside its .base.png where it has a base"
+    [ -z "$lleft" ] || echo "  left out of the look (no fake): $lleft"
+    [ "$lnamed_n" -eq 0 ] || echo "  moved, not named in --moved ($lnamed_n): $(printf '%s\n' "$lnamed" | look_join)"
+    [ "$lnew_n" -eq 0 ] || echo "  new, with no base: $(printf '%s\n' "$lnew" | look_join)"
+    llist=""
+    [ "$lmoved_n" -eq 0 ] || llist=" ($(printf '%s\n' "$lmoved" | look_join))"
+    if [ ${#reds[@]} -eq 0 ]; then
+      echo "== look: $lmoved_n screens moved$llist, $lnew_n new, in $lwalks walks; on the fake alone, not the verdict"
+      echo "== done at $(date '+%H:%M:%S') (elapsed $(elapsed))"
+      exit 0
+    fi
+    echo "== look: red: $(printf '%s; ' "${reds[@]}")the look above is partial; $lmoved_n screens moved$llist, $lnew_n new, in $lwalks walks; on the fake alone, not the verdict"
+    echo "== done at $(date '+%H:%M:%S') (elapsed $(elapsed))"
+    exit 1
   fi
   for walk in "${walks[@]}"; do
     [ "$(walk_field "$walk" 3)" = - ] || read_passes fake "$walk" "$(want_tests "$walk" 3)"
