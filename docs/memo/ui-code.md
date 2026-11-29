@@ -55,7 +55,7 @@ Copy `ui/src/pages/client/ListPage.tsx`'s `ListPage`, for a screen the client ap
 2. A call it needs is a method on `createApi` in `ui/src/api.ts`, with its twin in `ui/src/fake.ts`'s `createFakeApi`; the two answer the same shape.
 3. Its route is one route element in `ui/src/ClientApp.tsx`, beside the `/staff` one, wrapped by `guarded`; the menu's entry, if it has one, goes in `ui/src/nav.ts`'s `PAGES`.
 4. Its words go in `ui/src/i18n/en.ts` first, then `vi.ts`.
-5. A piece that no route mounts goes in `ui/src/parts/`; a piece drawn a third time goes into `ui/src/components/` with its gallery entry.
+5. A piece that knows a record, a server call or a screen's own words, and that no route mounts, goes in `ui/src/parts/`; a piece that only draws a look goes into `ui/src/components/` with its gallery entry, first, even at its first use (a level is what it contains: an atom holds no part of ours, a molecule at least one atom, an organism is a block of a page); a module with no screen goes to the top level.
 6. Its test sits beside it and opens the whole app with `ui/tests/open.tsx`'s `openApp`; copy `ui/src/pages/client/ListPage.test.tsx`.
 7. Its look comes from the guideline, `ui/src/design-system/guideline.ts`'s `GUIDELINE`: a colour by its role, text by its style, a choice the guideline does not make asked.
 
