@@ -1226,6 +1226,8 @@ describe('walk/run.sh builds once and starts every pass from the copy', () => {
     expect(lines(passes).sort()).toEqual(
       [
         ...twice(told('fake', 'fake', 'unset')),
+        // piece-2 runs a stack a test: two tests on each of its two stack passes
+        ...twice(told('stack', 'stack', 'unset')),
         ...twice(told('stack', 'stack', 'unset')),
         ...twice(told('stack', 'services', 'a1b2c3d4e5f6')),
       ].sort(),
@@ -1350,11 +1352,12 @@ describe('walk/run.sh when the browser is taken from under the run', () => {
 
     const { code, out } = run(l, ['piece-2', '--serial'], {
       SHIM_CHROMIUM: b.exe,
-      ...taken(l, b.exe, 3),
+      // five passes: the fake, then each of the two tests on both stack passes
+      ...taken(l, b.exe, 5),
     });
 
     expect(code).toBe(1);
-    expect(out).toContain('-- stack 1/1: full-2, piece-2');
+    expect(out).toContain('-- stack 2/2: full-2, piece-2');
     expect(out).not.toContain('the browser is gone; the lane stopped');
     expect(out.indexOf('the browser was removed during the run')).toBeLessThan(
       out.indexOf('== 4/6 the raw count'),
@@ -1369,7 +1372,7 @@ describe('walk/run.sh when the browser is taken from under the run', () => {
     const { code, out } = run(l, ['piece-2', '--moved', 'all'], { SHIM_CHROMIUM: b.exe });
 
     expect(code).toBe(0);
-    expect(out).toContain('-- stack 1/1: full-2, piece-2');
+    expect(out).toContain('-- stack 2/2: full-2, piece-2');
     expect(out).not.toContain('the browser');
   });
 });
