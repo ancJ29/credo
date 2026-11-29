@@ -1,0 +1,105 @@
+import { randomBytes, randomUUID } from 'node:crypto';
+import {
+  type BodyEncoding,
+  PLAIN_ROUTES,
+  ROUTES,
+  scrambleJson,
+  TUNNEL_TYPE,
+  tunnelRequestSchema,
+  type TunnelAnswer,
+  unscrambleJson,
+} from '@credo/shared';
+import type { FastifyInstance } from 'fastify';
+import { exempt } from '../audit';
+import { constantTimeEqual } from '../calling/constant-time';
+import { HttpError } from '../errors';
+
+/** The header the tunnel puts on the call it makes inside, and the gate looks for. */
+const MARK_HEADER = 'x-tunnel-mark';
+/** Fastify's own bound on a body, which a plain call meets, and the room an envelope needs on top
+ * (the headers, the path, the nonce and the check): a call that fits plain fits tunnelled. */
+const PLAIN_LIMIT = 1_048_576;
+const ENVELOPE_ROOM = 16_384;
+
+const isPlain = (method: string, url: string | undefined) =>
+  PLAIN_ROUTES.some((route) => route.method === method && route.url === url);
+
+/**
+ * `POST /api/request`: the one call a page makes when the encoding is on. The sealed body holds
+ * the call (its method, its path, the three call headers and its JSON); the tunnel makes it inside
+ * this app, so every hook runs (the door, the tenant, the audit) and the log names the real method
+ * and path, and answers its status, type and text sealed. It answers whatever the setting, so a
+ * tunnelled call to an `off` BFF works too. An `on` BFF refuses every other plain `/api/` call
+ * with a 406, the plain list and the tunnel's own inner call apart.
+ */
+export function registerTunnelRoutes(
+  app: FastifyInstance,
+  { bodyEncoding }: { bodyEncoding: BodyEncoding },
+) {
+  /** Minted for this process: only a call the tunnel made inside carries it. */
+  const mark = Buffer.from(randomUUID());
+
+  // A route no `/api` call reaches (an unknown path, a 404) has no pattern and passes: it leaks nothing.
+  // A preHandler runs after the door's `onRequest`, so a call without the key is still the door's 403.
+  app.addHook('preHandler', async (request) => {
+    const url = request.routeOptions.url;
+    if (bodyEncoding === 'off' || url === undefined) return;
+    if (url === ROUTES.request || isPlain(request.method, url)) return;
+    const sent = request.headers[MARK_HEADER];
+    if (typeof sent === 'string' && constantTimeEqual(Buffer.from(sent), mark)) return;
+    throw new HttpError(406, 'Not acceptable');
+  });
+
+  // The sealed body is bytes: any route reads it as a Buffer, which no route's schema takes, so
+  // a plain call of that type is a 400 there as a body of the wrong shape is.
+  app.addContentTypeParser(
+    TUNNEL_TYPE,
+    { parseAs: 'buffer', bodyLimit: PLAIN_LIMIT + ENVELOPE_ROOM },
+    (_request, body, done) => done(null, body),
+  );
+  app.post(
+    ROUTES.request,
+    exempt('the call inside declares its own entry; the tunnel changes nothing', {
+      bodyLimit: PLAIN_LIMIT + ENVELOPE_ROOM,
+    }),
+    async (request, reply) => {
+      // A body that is not bytes (another type, or none) is as unopenable as bytes that do not open.
+      const opened = Buffer.isBuffer(request.body) ? await unscrambleJson(request.body) : undefined;
+      const call = tunnelRequestSchema.safeParse(opened);
+      if (!call.success) throw new HttpError(400, 'Bad request');
+      const { method, path, headers, body } = call.data;
+      // What the door and the audit read of the outer call goes inside with it: the door's key, and
+      // the browser's name, which names a passkey's device.
+      const carried = Object.fromEntries(
+        ['x-front-door-key', 'user-agent'].flatMap((name) => {
+          const value = request.headers[name];
+          return typeof value === 'string' ? [[name, value]] : [];
+        }),
+      );
+      const inner = await app.inject({
+        method,
+        url: path,
+        headers: {
+          ...headers,
+          ...carried,
+          ...(body === undefined ? {} : { 'content-type': 'application/json' }),
+          [MARK_HEADER]: mark.toString(),
+        },
+        ...(body === undefined ? {} : { payload: JSON.stringify(body) }),
+      });
+      const answer: TunnelAnswer = {
+        status: inner.statusCode,
+        type:
+          inner.headers['content-type'] === undefined
+            ? null
+            : String(inner.headers['content-type']),
+        text: inner.payload,
+      };
+      return reply
+        .code(200)
+        .type(TUNNEL_TYPE)
+        .header('cache-control', 'no-store')
+        .send(Buffer.from(await scrambleJson(answer, randomBytes(16))));
+    },
+  );
+}

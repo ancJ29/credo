@@ -1,7 +1,16 @@
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { freePort, freshTenant, startCStorage, type RunningCStorage } from '../tests/c-storage';
 import { CODE, ORIGIN, ROOT, scoped, seedTenant, signIn, withAuth } from '../tests/tenant';
-import { customerRoutes, readEntriesByTarget, recordKeys } from '@credo/shared';
+import { randomBytes } from 'node:crypto';
+import {
+  customerRoutes,
+  readEntriesByTarget,
+  recordKeys,
+  scrambleJson,
+  TUNNEL_TYPE,
+  tunnelAnswerSchema,
+  unscrambleJson,
+} from '@credo/shared';
 import { clientOf, type RunningAudit, startAudit } from '../tests/audit';
 import { readAppOrigin, readEnv, readLambdaEnv, readStorageEnv } from './env';
 import { buildBff, startBff } from './server';
@@ -27,6 +36,7 @@ const environment = (port: number, tenant: Awaited<ReturnType<typeof freshTenant
   SERVICE_ACCESS_KEY: tenant.accessKey,
   APP_ORIGIN: ORIGIN,
   FRONT_DOOR_KEYS: DOOR,
+  BODY_ENCODING: 'off',
 });
 
 describe('the BFF as a process runs it', () => {
@@ -237,6 +247,7 @@ describe('the audit service, as the BFF is given it', () => {
     SERVICE_ACCESS_KEY: 'a',
     APP_ORIGIN: ORIGIN,
     FRONT_DOOR_KEYS: 'k',
+    BODY_ENCODING: 'off',
   };
 
   it('is optional, but only as a pair: one without the other names the missing variable and no value', () => {
@@ -300,6 +311,76 @@ describe('the audit service, as the BFF is given it', () => {
       const token = await clientOf(audit).mintToken(id);
       const entries = await readEntriesByTarget({ readUrl: audit.openUrl, token }, customer.id);
       expect(entries).toHaveLength(1);
+    } finally {
+      await app.close();
+    }
+  });
+});
+
+describe('the body encoding, as the environment names it', () => {
+  const base = {
+    PORT: '3182',
+    C_STORAGE_URL: 'http://127.0.0.1:3181',
+    INTERNAL_ACCESS_KEY: 'i',
+    SERVICE_CODE: 's',
+    SERVICE_ACCESS_KEY: 'a',
+    APP_ORIGIN: ORIGIN,
+    FRONT_DOOR_KEYS: 'k',
+  };
+
+  it('is off on a listener that names nothing, on or off as named, and refuses any other word by its name', () => {
+    expect(readEnv(base).BODY_ENCODING).toBe('off');
+    expect(readEnv({ ...base, BODY_ENCODING: 'on' }).BODY_ENCODING).toBe('on');
+    expect(readEnv({ ...base, BODY_ENCODING: 'off' }).BODY_ENCODING).toBe('off');
+    for (const word of ['yes', 'ON', '', 'true']) {
+      expect(() => readEnv({ ...base, BODY_ENCODING: word }), word).toThrowError(
+        'invalid environment: BODY_ENCODING',
+      );
+    }
+  });
+
+  it('is never defaulted on the Lambda: a deploy that names none does not start, and a wrong word does not either', () => {
+    expect(readLambdaEnv({ ...base, BODY_ENCODING: 'on' }).BODY_ENCODING).toBe('on');
+    expect(readLambdaEnv({ ...base, BODY_ENCODING: 'off' }).BODY_ENCODING).toBe('off');
+    for (const missing of [base, { ...base, BODY_ENCODING: 'yes' }]) {
+      expect(() => readLambdaEnv(missing)).toThrowError('invalid environment: BODY_ENCODING');
+    }
+  });
+
+  it('on, answers the door’s 403 before the 406, and with the key a plain call is 406 while the tunnel carries the same call', async () => {
+    const tenant = await freshTenant(cs);
+    await seedTenant(tenant.client, CODE);
+    const app = buildBff(readLambdaEnv({ ...environment(0, tenant), BODY_ENCODING: 'on' }), {
+      logger: false,
+    });
+    try {
+      const plain = {
+        method: 'GET' as const,
+        url: '/api/config',
+        headers: { 'x-client-code': CODE },
+      };
+      expect((await app.inject(plain)).statusCode).toBe(403);
+      expect(
+        (await app.inject({ ...plain, headers: { ...plain.headers, 'x-front-door-key': DOOR } }))
+          .statusCode,
+      ).toBe(406);
+      const sealed = await scrambleJson(
+        { method: 'GET', path: '/api/config', headers: { 'x-client-code': CODE } },
+        randomBytes(16),
+      );
+      const through = (headers: Record<string, string>) =>
+        app.inject({
+          method: 'POST',
+          url: '/api/request',
+          headers: { 'content-type': TUNNEL_TYPE, ...headers },
+          payload: Buffer.from(sealed),
+        });
+      // Without the key the door refuses the tunnel itself; with it, the inner call is the plain one.
+      expect((await through({})).statusCode).toBe(403);
+      const answered = await through({ 'x-front-door-key': DOOR });
+      expect(answered.statusCode).toBe(200);
+      const opened = tunnelAnswerSchema.parse(await unscrambleJson(answered.rawPayload));
+      expect(opened.status).toBe(404);
     } finally {
       await app.close();
     }

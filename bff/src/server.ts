@@ -46,6 +46,7 @@ export function buildBff(
     serviceKey: config.SERVICE_ACCESS_KEY,
     logger,
     build: BUILD,
+    bodyEncoding: config.BODY_ENCODING,
   });
   // The first hook, on every route and on the not-found handler: a call the front door did not
   // pass on is refused before a company is looked up. Digests are compared, so the keys' lengths

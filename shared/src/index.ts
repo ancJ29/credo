@@ -17,5 +17,6 @@ export * from './records';
 export * from './signins';
 export * from './signups';
 export * from './staff';
+export * from './tunnel';
 export * from './widths';
 export * from './wire';
