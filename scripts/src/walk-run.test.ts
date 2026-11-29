@@ -2281,12 +2281,14 @@ describe('walk/run.sh on GitHub: --gh-build, --gh-shard and --gh-join', () => {
     expect(readFileSync(join(handed, 'run.txt'), 'utf8')).toBe('abc123\n');
     // the list holds every base of the tree, and the tree passes it
     expect(readFileSync(join(handed, 'bases.sha256'), 'utf8').trim().split('\n')).toHaveLength(2);
-    expect(
-      spawnSync('shasum', ['-a', '256', '-c', join(handed, 'bases.sha256')], {
-        cwd: l.tree,
-        encoding: 'utf8',
-      }).status,
-    ).toBe(0);
+    for (const line of readFileSync(join(handed, 'bases.sha256'), 'utf8').trim().split('\n')) {
+      const [sum = '', file = ''] = line.split('  ');
+      expect(
+        createHash('sha256')
+          .update(readFileSync(join(l.tree, file)))
+          .digest('hex'),
+      ).toBe(sum);
+    }
     expect(git(l.tree, 'status', '--porcelain')).toContain('operator-full-linux.png');
   });
 
