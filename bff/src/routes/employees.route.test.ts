@@ -1066,16 +1066,15 @@ describe('A permission layer that cannot be read answers 503, never a partial se
   });
 
   it('reads no layer for the root, who needs none', async () => {
-    // the root signs in first: a sign-in reads the setup, for the methods
-    let cut = false;
     const t = await staffTenant(cs, {
       wrap: failing(
         (call, key) =>
-          cut && call === 'get' && (key.endsWith('.staff-setup') || key.includes('.employee.')),
+          call === 'get' && (key.endsWith('.staff-setup') || key.includes('.employee.')),
       ),
     });
-    cut = true;
     expect((await me(t, t.root)).statusCode).toBe(200);
+    // and the root signs in with the setup cut: a code sign-in reads the methods record alone
+    expect((await signIn(t.app, t.ROOT)).response.statusCode).toBe(200);
   });
 });
 

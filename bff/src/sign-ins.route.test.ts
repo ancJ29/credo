@@ -492,7 +492,7 @@ describe('C: An email names the person by id in its own record', () => {
     expect(storedSignInEmailSchema.parse(kept?.data).employeeId).toBe(other);
   });
 
-  it('C: A sign-in by email reads one record more than by code, and no record twice', async () => {
+  it('C: A sign-in by email reads no record twice, and by code the methods record twice: once for the door, once with the setup the view needs', async () => {
     const reads: string[] = [];
     const t = await emailTenant({
       wrap: (client): CStorageClient => ({
@@ -512,7 +512,7 @@ describe('C: An email names the person by id in its own record', () => {
     reads.length = 0;
     expect(await status(t, 'lan@x.example', lan.password)).toBe(200);
 
-    expect(byCode).toHaveLength(7);
+    expect(byCode).toHaveLength(8);
     expect(reads).toHaveLength(8);
     expect(new Set(reads).size).toBe(8);
   });

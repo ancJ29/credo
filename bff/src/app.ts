@@ -49,6 +49,7 @@ import Fastify, { type FastifyRequest, type RouteOptions } from 'fastify';
 import { companiesByBox, createClient, listClients, ROOT_NAME } from './records/clients';
 import { type StoreOfLine, type TenantStorage, tenantStorage } from './records/records';
 import { clearWait, countTry, waitKeyFrom } from './records/sign-in-wait';
+import { readSignInMethods } from './records/sign-in-methods';
 import { HttpError, parse, replyFor } from './errors';
 import { type Declared, declare, type Entry, exempt, operatorOf, personOf } from './audit';
 import { constantTimeEqual } from './calling/constant-time';
@@ -473,22 +474,22 @@ export function buildApp({
   });
 
   /** The sign-in record a typed name opens: the code's own, or, for an email, the record of the code
-   * of the person the email names. The setup is read first, for a code too, and handed on. Where the
-   * operator has code + password off a code name is no one's, and where the email sign-in is off an
-   * email names no one: the same refusal as an unknown name, its password check still spent and its
-   * try still counted, so neither the answer nor its time says which. No mail is ever sent to an
-   * email, so it proves nothing but that the root gave it. */
+   * of the person the email names. A code name reads only the operator's methods record, never the
+   * staff setup: a company with none has code + password on (the stand-in's code is always on), so
+   * the root still signs in when the setup cannot be read; a record that cannot be read is the 503.
+   * Where code + password is off a code name is no one's, and where the email sign-in is off an
+   * email names no one (the setup is read first, for the email's stand-in, and handed on): the same
+   * refusal as an unknown name, its password check still spent and its try still counted, so
+   * neither the answer nor its time says which. No mail is ever sent to an email, so it proves
+   * nothing but that the root gave it. */
   async function accountOf(storage: TenantStorage, typed: string) {
+    if (!typed.includes('@')) {
+      const record = await readSignInMethods(storage, storage.tenantId);
+      if (record && !record.methods.code) return { name: typed, found: null, handed: {} };
+      return { name: typed, found: await readSignIn(storage, storage.tenantId, typed), handed: {} };
+    }
     const setup = await readSetup(storage, storage.tenantId);
     const none = { name: typed, found: null, handed: { setup } };
-    if (!typed.includes('@')) {
-      if (!setup.methods.code) return none;
-      return {
-        name: typed,
-        found: await readSignIn(storage, storage.tenantId, typed),
-        handed: { setup },
-      };
-    }
     if (!setup.methods.email) return none;
     const claim = await readEmailClaim(storage, storage.tenantId, typed);
     const person = claim
