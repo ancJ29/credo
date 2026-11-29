@@ -1159,6 +1159,7 @@ describe('walk/run.sh on stand-ins for the stack, the fake and the browser', () 
           SHIM_PICTURE: pictures.plain,
           SHIM_PICTURE_MOVED: pictures.moved,
           SHIM_MOVED_IN: 'none',
+          WALK_OS: 'linux',
           ...s.env,
         },
         detached: true,
