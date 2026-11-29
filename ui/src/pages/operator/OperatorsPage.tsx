@@ -1,6 +1,6 @@
 import type { Language } from '@credo/shared';
 import { Badge, Group, Stack, Table, Text } from '@mantine/core';
-import { TableScroll } from '../../components/molecules/TableScroll';
+import { TableScroll } from '../../components/atoms/TableScroll';
 import { useTranslation } from 'react-i18next';
 import type { Api } from '../../api';
 import { dayOf } from '../../day';

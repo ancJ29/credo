@@ -6,7 +6,7 @@ import { ApiError } from '../../api';
 import { ActionButton } from '../../components/atoms/ActionButton';
 import { ActionRow } from '../../components/molecules/ActionRow';
 import { FormMessage } from '../../components/molecules/FormMessage';
-import { TableScroll } from '../../components/molecules/TableScroll';
+import { TableScroll } from '../../components/atoms/TableScroll';
 import { PageHeader } from '../../components/organisms/PageHeader';
 import { Panel } from '../../components/organisms/Panel';
 import { dayOf } from '../../day';

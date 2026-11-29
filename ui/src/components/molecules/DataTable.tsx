@@ -1,7 +1,7 @@
 import { Table } from '@mantine/core';
 import type { ReactNode } from 'react';
 import { WEIGHTS } from '../../design-system/tokens';
-import { TableScroll } from './TableScroll';
+import { TableScroll } from '../atoms/TableScroll';
 
 /** A table of rows under headings, in a scrolling frame: numbers at the right, a one-line column (a phone number, a status) kept on one line, an optional total line in bold, every row lit under the pointer. It takes its words as props. */
 export function DataTable({
