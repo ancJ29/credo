@@ -75,12 +75,19 @@ jobs:
       - name: Install
         run: pnpm install --frozen-lockfile
       # The build, once, and the shard list: the passes of every walk packed into at most 12 shards.
+      # The push's commit message is text, never a command: it reaches the script as an environment variable only. Its Walk-only lines
+      # (after a red, the tests to run again) go to a file; with none, the whole walk runs.
       - name: Build once and plan the shards
         id: build
+        env:
+          COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
         run: |
           set -o pipefail
           mkdir -p "$RUNNER_TEMP/walk"
-          bash walk/run.sh --gh-build "$RUNNER_TEMP/walk" 2>&1 | tee "$RUNNER_TEMP/walk-build.log"
+          printf '%s\n' "$COMMIT_MESSAGE" | grep '^Walk-only: ' > "$RUNNER_TEMP/only.txt" || true
+          only=()
+          if [ -s "$RUNNER_TEMP/only.txt" ]; then only=(--only-file "$RUNNER_TEMP/only.txt"); fi
+          bash walk/run.sh --gh-build "$RUNNER_TEMP/walk" "${only[@]}" 2>&1 | tee "$RUNNER_TEMP/walk-build.log"
           echo "shards=$(cat "$RUNNER_TEMP/walk/shards.json")" >> "$GITHUB_OUTPUT"
       # One tar: an artifact's zip keeps neither a binary's executable bit nor a link, a tar keeps both.
       - name: Pack the build
@@ -104,6 +111,8 @@ jobs:
           path: |
             ${{ runner.temp }}/walk/walks.txt
             ${{ runner.temp }}/walk/shards.json
+            ${{ runner.temp }}/walk/part.txt
+            ${{ runner.temp }}/walk/shards
           retention-days: 1
           if-no-files-found: error
       - name: Keep the build's text
@@ -303,10 +312,17 @@ jobs:
           pattern: walk-shard-*
           merge-multiple: true
           path: ${{ runner.temp }}/walk
+      # A part of the walk (part.txt, from the build's Walk-only lines) counts and writes no base: its last lines are "== only:".
       - name: The counts and the verdict
+        id: join
         run: |
           set -o pipefail
-          bash walk/run.sh --gh-join "$RUNNER_TEMP/walk" --write 2>&1 | tee "$RUNNER_TEMP/walk/join.log"
+          write=(--write)
+          if [ -f "$RUNNER_TEMP/walk/part.txt" ]; then
+            write=()
+            echo "part=yes" >> "$GITHUB_OUTPUT"
+          fi
+          bash walk/run.sh --gh-join "$RUNNER_TEMP/walk" "${write[@]}" 2>&1 | tee "$RUNNER_TEMP/walk/join.log"
       - name: Keep the verdict
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -316,14 +332,15 @@ jobs:
             ${{ runner.temp }}/walk/join.log
             ${{ runner.temp }}/walk/results.txt
             ${{ runner.temp }}/walk/raw.txt
+            ${{ runner.temp }}/walk/only.txt
             ${{ runner.temp }}/walk/runners.txt
             ${{ runner.temp }}/walk/moved
             ${{ runner.temp }}/walk/shard-*/out
           retention-days: 7
           if-no-files-found: warn
-      # Only a green whole run gives the bases.
+      # Only a green whole run gives the bases: a part of the walk never does.
       - name: Keep the bases
-        if: success()
+        if: success() && steps.join.outputs.part != 'yes'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: walk-bases
