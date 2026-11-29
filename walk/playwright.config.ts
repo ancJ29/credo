@@ -31,7 +31,7 @@ export default defineConfig({
   use: {
     // A click, fill or other action whose target never appears fails in 15 seconds, with its locator in the error, instead of
     // waiting out the test's 120 seconds (eighteen such waits cost about 36 lane-minutes on 2026-11-29). It is about ten times a
-    // screen's mean on a loaded stack (piece 2's 59 screens take about 90 seconds). The test's own timeout stays 120 seconds,
+    // screen's mean on a loaded stack (piece 2's 60 screens, in two tests of thirty, take about 90 seconds in all). The test's own timeout stays 120 seconds,
     // as QA rule 6 asks: this is shorter, not a retry.
     actionTimeout: 15_000,
     baseURL: process.env[STACK_ENV.CREDO_URL],
