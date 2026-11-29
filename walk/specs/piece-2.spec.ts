@@ -742,6 +742,9 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
   await page.evaluate('window.scrollTo(0, 0)');
   await expect(page.getByRole('menuitem', { name: words.staff.viewQuick })).toBeVisible();
   await at('staff-39-row-menu');
+  // `shot` repeats its full-page picture until two are equal, so a menu closed during the shots is saved closed with no red:
+  // it fails on this line instead, not as a moved picture.
+  await expect(page.getByRole('menuitem', { name: words.staff.viewQuick })).toBeVisible();
 
   // 40. A row's switch pressed: the confirm opens and the switch is still on.
   await open(page, language, { path: '/staff' });
