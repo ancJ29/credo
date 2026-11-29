@@ -146,3 +146,11 @@ export async function startEditing(language: 'en' | 'vi' = 'en') {
     await screen.findByRole('button', { name: DICTIONARIES[language].person.edit }),
   );
 }
+
+/** A person's page opened from the list as a person opens it: the name pressed, which opens the quick view, then its foot's full page. */
+export async function openFromList(name: string, language: 'en' | 'vi' = 'en') {
+  await userEvent.click((await screen.findAllByRole('button', { name }))[0]);
+  await userEvent.click(
+    await screen.findByRole('button', { name: DICTIONARIES[language].staff.openFull }),
+  );
+}

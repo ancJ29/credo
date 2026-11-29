@@ -5,6 +5,7 @@ import { CREDO_COLOUR } from '@credo/shared';
 import { DEMO_CONFIG } from '@credo/shared/demo';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { openApp } from '../../tests/open';
+import { atWidth, type Width } from '../../tests/width';
 import { DICTIONARIES, LANGUAGE_NAMES } from '../i18n';
 import { Gallery, Part } from './Gallery';
 import { ENTRIES, KIND_OF_PAGE, slugOf, type Entry } from './entries';
@@ -768,7 +769,7 @@ describe('Gallery', () => {
     cleanup();
     // 3. The list page's two: the waiting rows above the companies, and a refusal asked.
     const list = ENTRIES.find((each) => each.name === 'The list page')!;
-    expect(list.states.slice(6).map((state) => state.name)).toEqual([
+    expect(list.states.slice(9).map((state) => state.name)).toEqual([
       'Waiting for approval',
       'A refusal asked',
     ]);
@@ -1086,6 +1087,82 @@ describe('Gallery', () => {
     expect(mark.getByText(words.person.licenceLeft.replace('{{count}}', '78'))).toBeDefined();
   });
 
+  it('the record list, the sheet, the status switch and the icon action are drawn at each state their contracts name, pressed, in the picked language', async () => {
+    const { vi: words } = DICTIONARIES;
+    const framed = (title: string, width: Width) => {
+      const frame = part().getByTitle<HTMLIFrameElement>(title);
+      atWidth(width);
+      act(() => {
+        fireEvent.load(frame);
+      });
+      return within(frame.contentDocument!.body);
+    };
+    open(`${BASE}/organisms/record-list`);
+    expect(stateNames()).toEqual(['A table', 'Rows', 'Cards']);
+    const table = framed('A table, at the PC’s width', 'wide');
+    expect(table.getAllByRole('columnheader')).toHaveLength(5);
+    fireEvent.click(table.getAllByRole('button', { name: SAMPLES.vi.person })[0]);
+    fireEvent.click(table.getAllByRole('switch')[0]);
+    fireEvent.click(table.getAllByRole('button', { name: words.person.openQr })[0]);
+    fireEvent.click(table.getAllByRole('button', { name: words.person.moreActs })[0]);
+    fireEvent.click(table.getAllByRole('menuitem', { name: words.staff.viewQuick })[0]);
+    const rows = framed('Rows, at the tablet’s width', 'rows');
+    expect(rows.getAllByTestId('record')).toHaveLength(3);
+    const cards = framed('Cards, at the phone’s width', 'phone');
+    expect(cards.getAllByRole('link', { name: words.staff.call })).toHaveLength(3);
+    cleanup();
+
+    open(`${BASE}/organisms/sheet`);
+    expect(stateNames()).toEqual(['From the right', 'Bottom sheet']);
+    const right = framed('From the right, at the PC’s width', 'wide');
+    expect(right.queryByRole('dialog')).toBeNull();
+    fireEvent.click(right.getByRole('button', { name: words.staff.viewQuick }));
+    const drawer = within(right.getByRole('dialog', { name: SAMPLES.vi.person }));
+    expect(drawer.getByText(words.staff.sectionContact)).toBeDefined();
+    expect(drawer.getByRole('link', { name: words.staff.call }).getAttribute('href')).toMatch(
+      /^tel:/,
+    );
+    fireEvent.click(drawer.getByRole('button', { name: words.person.edit }));
+    await waitFor(() => expect(right.queryByRole('dialog')).toBeNull());
+    fireEvent.click(right.getByRole('button', { name: words.staff.viewQuick }));
+    fireEvent.click(right.getByRole('button', { name: words.staff.openFull }));
+    await waitFor(() => expect(right.queryByRole('dialog')).toBeNull());
+    fireEvent.click(right.getByRole('button', { name: words.staff.viewQuick }));
+    fireEvent.click(right.getByRole('button', { name: words.person.switchOff }));
+    await waitFor(() => expect(right.queryByRole('dialog')).toBeNull());
+    fireEvent.click(right.getByRole('button', { name: words.staff.viewQuick }));
+    fireEvent.click(right.getByRole('button', { name: words.person.openQr }));
+    await waitFor(() => expect(right.queryByRole('dialog')).toBeNull());
+    const bottom = framed('Bottom sheet, at the phone’s width', 'phone');
+    fireEvent.click(bottom.getByRole('button', { name: words.staff.viewQuick }));
+    expect(bottom.getByRole('dialog', { name: SAMPLES.vi.person })).toBeDefined();
+    cleanup();
+
+    open(`${BASE}/atoms/status-switch`);
+    expect(stateNames()).toEqual(['Working', 'Left']);
+    const working = within(part().getByRole('figure', { name: 'Working' }));
+    expect(working.getByRole<HTMLInputElement>('switch').checked).toBe(true);
+    expect(working.getByText(words.staff.chipActive)).toBeDefined();
+    fireEvent.click(working.getByRole('switch'));
+    expect(working.getByRole<HTMLInputElement>('switch').checked).toBe(false);
+    const left = within(part().getByRole('figure', { name: 'Left' }));
+    expect(left.getByRole<HTMLInputElement>('switch').checked).toBe(false);
+    cleanup();
+
+    open(`${BASE}/atoms/icon-action`);
+    expect(stateNames()).toEqual(['An act', 'A call']);
+    fireEvent.click(
+      within(part().getByRole('figure', { name: 'An act' })).getByRole('button', {
+        name: words.person.openQr,
+      }),
+    );
+    expect(
+      within(part().getByRole('figure', { name: 'A call' }))
+        .getByRole('link', { name: words.staff.call })
+        .getAttribute('href'),
+    ).toBe('tel:0901234567');
+  });
+
   it('the record page is a kind of page whose four states read first, edit in place with the bar, show the newer values after a lost save, and fit a phone', async () => {
     const { en } = DICTIONARIES;
     const entry = ENTRIES.find((each) => each.name === 'The record page')!;
@@ -1215,7 +1292,7 @@ describe('Gallery', () => {
     const { spacing, widths, icons, corners, shadows, formats } = GUIDELINE.values;
     const tables = [
       [spacing, Object.keys(SPACING), 5],
-      [widths, Object.keys(WIDTHS), 6],
+      [widths, Object.keys(WIDTHS), 7],
       [icons, Object.keys(ICON_SIZES), 5],
       [corners, Object.keys(RADII), 5],
       [shadows, ['lg', 'xl', 'bar-shadow', 'header-shadow'], 4],
@@ -1842,7 +1919,7 @@ describe('Gallery', () => {
   });
 
   it('213 case 1: every entry carries one to three use lines and one to three don’t-use lines', () => {
-    expect(ENTRIES).toHaveLength(63);
+    expect(ENTRIES).toHaveLength(66);
     for (const entry of ENTRIES) {
       for (const lines of [entry.useWhen, entry.dontUseWhen]) {
         expect(lines.length, entry.name).toBeGreaterThanOrEqual(1);
@@ -2207,7 +2284,7 @@ describe('Gallery', () => {
         entry.kind !== KIND_OF_PAGE,
     );
     // A set that found nothing would quiet the loop.
-    expect(parts.length).toBe(44);
+    expect(parts.length).toBe(47);
     expect(GUIDELINE.contracts.map((contract) => contract.part).sort()).toEqual(
       parts.map((entry) => entry.name).sort(),
     );
@@ -2407,26 +2484,54 @@ describe('Gallery', () => {
     expect(figure('Loading').queryByRole('table')).toBeNull();
     expect(figure('Failed').getByRole('alert').textContent).toContain('Unable to load page');
     expect(figure('Failed').getByRole('button', { name: 'Try again' })).toBeDefined();
-    // 6. At the phone's width: a frame, a card a row, the name and its chip first, the rest captions.
-    const frame = part().getByTitle<HTMLIFrameElement>('At the phone, at the phone’s width');
-    act(() => {
-      fireEvent.load(frame);
-    });
-    expect(frame.getAttribute('width')).toBe('390');
-    const body = within(frame.contentDocument!.body);
-    expect(body.queryByRole('table')).toBeNull();
-    const cards = body
-      .getAllByRole('link')
-      .filter((link) => link.getAttribute('href')?.startsWith('/staff/s'));
-    expect(cards.map((card) => card.getAttribute('href'))).toEqual([
-      '/staff/s1',
-      '/staff/s2',
-      '/staff/s3',
+    // 6. The staff list's four: the table with its quick acts, the rows, the quick view open, the cards.
+    expect(entry.states.slice(5, 9).map((state) => state.name)).toEqual([
+      'Staff, quick acts',
+      'Staff, rows',
+      'Staff, quick view open',
+      'At the phone',
     ]);
-    expect(cards[0].textContent).toBe(
-      `An Nguyen${DICTIONARIES.en.staff.chipActive}NV-0010901 234 567`,
+    const framed = (name: string, width: Width, title: string) => {
+      const frame = part().getByTitle<HTMLIFrameElement>(title);
+      atWidth(width);
+      act(() => {
+        fireEvent.load(frame);
+      });
+      return within(frame.contentDocument!.body);
+    };
+    const en = DICTIONARIES.en;
+    const table = framed('Staff, quick acts', 'wide', 'Staff, quick acts, at the PC’s width');
+    expect(table.getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual([
+      en.staff.colPerson,
+      en.staff.colDepartmentPosition,
+      en.staff.colPhone,
+      en.staff.colStatus,
+      en.staff.colActs,
+    ]);
+    expect(
+      table.getByText(en.staff.summary.replace('{{working}}', '24').replace('{{left}}', '2')),
+    ).toBeDefined();
+    expect(table.getAllByRole('switch')).toHaveLength(2);
+    expect(table.getByText(en.staff.noteLeftLast)).toBeDefined();
+    const tablet = framed('Staff, rows', 'rows', 'Staff, rows, at the tablet’s width');
+    expect(tablet.queryByRole('table')).toBeNull();
+    expect(tablet.getAllByTestId('record')).toHaveLength(3);
+    const quick = framed(
+      'Staff, quick view open',
+      'wide',
+      'Staff, quick view open, at the PC’s width',
     );
-    expect(cards[2].textContent).toContain(DICTIONARIES.en.staff.chipInactive);
+    expect(quick.getByRole('dialog', { name: 'An Nguyen' })).toBeDefined();
+    const cards = framed('At the phone', 'phone', 'At the phone, at the phone’s width');
+    expect(cards.queryByRole('table')).toBeNull();
+    const all = cards.getAllByTestId('record');
+    expect(all).toHaveLength(3);
+    expect(all[0].textContent).toContain('An Nguyen');
+    expect(all[0].textContent).toContain('0901 234 567');
+    expect(within(all[0]).getByRole('link', { name: en.staff.call }).getAttribute('href')).toBe(
+      'tel:0901234567',
+    );
+    expect(within(all[2]).getByText(en.staff.chipInactive)).toBeDefined();
   });
 
   it('236 case 7: the form page draws blocks of fields, a field’s refusal on the field and a whole form’s above, one main at the foot, the made state', () => {
@@ -3073,7 +3178,7 @@ describe('Gallery', () => {
     await user.click(full.getByRole('button', { name: dictionary.add }));
   });
 
-  it('the avatar, the name with its short name and the group’s note draw each state, at both places, in the picked language', () => {
+  it('the avatar and the group’s note draw each state, at both places, in the picked language', () => {
     const plate = (name: string) => within(part().getByRole('figure', { name }));
     open(`${BASE}/atoms/person-avatar`);
     expect(stateNames()).toEqual(['A photo', 'Two letters', 'One letter']);
@@ -3081,14 +3186,6 @@ describe('Gallery', () => {
     expect(photo.getAllByRole('img', { hidden: true })).toHaveLength(2);
     expect(plate('Two letters').getAllByText('AV')).toHaveLength(2);
     expect(plate('One letter').getAllByText('A')).toHaveLength(2);
-    cleanup();
-
-    open(`${BASE}/molecules/person-name`);
-    expect(stateNames()).toEqual(['With a short name and an avatar', 'With neither']);
-    const full = plate('With a short name and an avatar');
-    expect(full.getByText(SAMPLES.vi.person)).toBeDefined();
-    expect(full.getByText(SAMPLES.vi.shortName)).toBeDefined();
-    expect(plate('With neither').queryByText(SAMPLES.vi.shortName)).toBeNull();
     cleanup();
 
     open(`${BASE}/molecules/tick-group`);

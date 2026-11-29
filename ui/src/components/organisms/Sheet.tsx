@@ -1,0 +1,126 @@
+import { Button, Drawer, Group, SimpleGrid, Stack, Text, Title } from '@mantine/core';
+import { type ReactNode, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { PHONE_QUERY, SPACING, TONES, TYPE, WEIGHTS, WIDTHS } from '../../design-system/tokens';
+import { ActionButton } from '../atoms/ActionButton';
+import { useMatches } from '../atoms/useMatches';
+import { DetailField, type Mark } from '../molecules/DetailField';
+import classes from './Sheet.module.css';
+
+// One act of the sheet’s row: its words and icon, and what it does or the address it follows.
+export type SheetAct = { label: string; icon: ReactNode; onClick?: () => void; href?: string };
+
+// A section of the sheet: its title, and its fields, each a label over its value with a mark where it has one.
+export type SheetSection = {
+  title: string;
+  fields: { label: string; value?: string; mark?: Mark }[];
+};
+
+// The sheet’s foot: the main act at the end, and at the start an act that opens a confirm, in the danger tone where it is a danger.
+export type SheetFoot = {
+  main: { label: string; onClick: () => void };
+  start?: { label: string; onClick: () => void; danger?: boolean };
+};
+
+/** A record’s quick view over its list: a drawer from the right from 768 and a bottom sheet on a phone, drawn where it stands, never in a portal. Its head is a lead (the avatar), the title, tags and the line under them; a row of acts, the sections of fields (two to a row, one on a phone) and a foot that stays in view, an act at the start that opens a confirm, in the danger tone where it is a danger and never filled, the main at the end. */
+export function Sheet({
+  opened,
+  onClose,
+  lead,
+  title,
+  tags,
+  line,
+  acts,
+  sections,
+  foot,
+}: {
+  opened: boolean;
+  onClose: () => void;
+  lead?: ReactNode;
+  title: string;
+  tags?: ReactNode;
+  line?: string;
+  acts: SheetAct[];
+  sections: SheetSection[];
+  foot: SheetFoot;
+}) {
+  const { t } = useTranslation();
+  const [node, watch] = useState<HTMLSpanElement | null>(null);
+  const phone = useMatches(node, PHONE_QUERY);
+  return (
+    <>
+      <span ref={watch} hidden />
+      <Drawer.Root
+        opened={opened}
+        onClose={onClose}
+        withinPortal={false}
+        position={phone ? 'bottom' : 'right'}
+        size={phone ? '90%' : WIDTHS.sheet}
+      >
+        <Drawer.Overlay />
+        <Drawer.Content className={classes.content}>
+          <Drawer.Header>
+            <Group gap="md" wrap="nowrap" flex={1} align="flex-start">
+              {lead}
+              <Stack gap={4}>
+                <Drawer.Title fw={WEIGHTS.emphasis}>{title}</Drawer.Title>
+                {tags && <Group gap="xs">{tags}</Group>}
+                {line && <Text {...TYPE.caption}>{line}</Text>}
+              </Stack>
+            </Group>
+            <Drawer.CloseButton aria-label={t('parts.close')} />
+          </Drawer.Header>
+          <Drawer.Body className={classes.body}>
+            <Stack gap="lg">
+              <Group gap="xs">
+                {acts.map(({ label, icon, onClick, href }) => (
+                  <ActionButton
+                    key={label}
+                    meaning="other"
+                    icon={icon}
+                    onClick={onClick}
+                    href={href}
+                  >
+                    {label}
+                  </ActionButton>
+                ))}
+              </Group>
+              {sections.map(({ title: heading, fields }) => (
+                <Stack key={heading} gap={SPACING.sm}>
+                  <Title order={3} {...TYPE.sectionLabel}>
+                    {heading}
+                  </Title>
+                  <SimpleGrid cols={{ base: 1, sm: 2 }}>
+                    {fields.map(({ label, value, mark }) => (
+                      <DetailField key={label} label={label} value={value} mark={mark} />
+                    ))}
+                  </SimpleGrid>
+                </Stack>
+              ))}
+            </Stack>
+          </Drawer.Body>
+          <div className={classes.foot}>
+            <Group justify="space-between" wrap="nowrap">
+              {foot.start ? (
+                <Button
+                  variant="subtle"
+                  size="sm"
+                  color={foot.start.danger ? TONES.danger : undefined}
+                  fw={WEIGHTS.emphasis}
+                  onClick={foot.start.onClick}
+                >
+                  {foot.start.label}
+                </Button>
+              ) : (
+                <span />
+              )}
+              <ActionButton meaning="main" onClick={foot.main.onClick}>
+                {foot.main.label}
+              </ActionButton>
+            </Group>
+          </div>
+        </Drawer.Content>
+      </Drawer.Root>
+    </>
+  );
+}

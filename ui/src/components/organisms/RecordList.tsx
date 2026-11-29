@@ -1,0 +1,206 @@
+import { Anchor, Divider, Group, Paper, Stack, Text } from '@mantine/core';
+import { IconPhone } from '@tabler/icons-react';
+import { useState, type ReactNode } from 'react';
+import {
+  ICON_SIZES,
+  PHONE_QUERY,
+  ROLES,
+  SPACING,
+  TYPE,
+  WEIGHTS,
+  WIDE_QUERY,
+} from '../../design-system/tokens';
+import { ActionButton } from '../atoms/ActionButton';
+import { ActionMenu, type MenuAct } from '../atoms/ActionMenu';
+import { IconAction } from '../atoms/IconAction';
+import { useMatches } from '../atoms/useMatches';
+import { DataTable, type Column } from '../molecules/DataTable';
+
+// A quick act of a record: its words and icon, and what it does.
+export type RecordAct = { label: string; icon: ReactNode; onClick: () => void };
+
+// A cell of the table: one line of words, or several (the first plain, the others dimmed).
+export type Cell = string | string[];
+
+// One record of the list: its key; the lead (the avatar), the title with what pressing it does (open the quick view), tags and the subtitle (a code) that name it; the lines a row or card says under the title; the table’s other cells; its status; its quick acts; the address that calls it (`tel:` and the number); and the acts of its menu.
+export type RecordItem = {
+  key: string;
+  lead?: ReactNode;
+  title: string;
+  onOpen: () => void;
+  tags?: ReactNode;
+  subtitle: string;
+  lines: string[];
+  cells: Cell[];
+  status: ReactNode;
+  quick: RecordAct[];
+  call?: string;
+  menu: MenuAct[];
+};
+
+// The words the list says for itself: the table’s three own headings, and the names of the menu button and the call.
+export type RecordWords = {
+  person: string;
+  status: string;
+  acts: string;
+  menu: string;
+  call: string;
+};
+
+/** The records of a list at every width: from 1200 a table (the person, the columns it is given, the status and the quick acts as icons), from 768 one row a record, below 768 one card a record. A row keeps the first quick act and the card words it; the others join the top of the menu. Each record gives its parts and the list places them, in the same order at every width; a note under the list says what is shown. */
+export function RecordList({
+  words,
+  columns,
+  items,
+  note,
+}: {
+  words: RecordWords;
+  columns: Column[];
+  items: RecordItem[];
+  note?: string[];
+}) {
+  const [node, watch] = useState<HTMLDivElement | null>(null);
+  const phone = useMatches(node, PHONE_QUERY);
+  const wide = useMatches(node, WIDE_QUERY);
+  const menuOf = ({ quick, menu }: RecordItem, standing: number): MenuAct[] => [
+    ...quick.slice(standing),
+    ...menu,
+  ];
+  const name = (item: RecordItem) => (
+    <Group gap="xs" wrap="nowrap">
+      <Anchor component="button" type="button" fw={WEIGHTS.emphasis} onClick={item.onOpen}>
+        {item.title}
+      </Anchor>
+      {item.tags}
+    </Group>
+  );
+  const icon = ({ label, icon: mark, onClick }: RecordAct) => (
+    <IconAction key={label} label={label} icon={mark} onClick={onClick} />
+  );
+  const table = (
+    <DataTable
+      columns={[
+        { heading: words.person },
+        ...columns,
+        { heading: words.status, oneLine: true },
+        { heading: words.acts },
+      ]}
+      rows={items.map((item) => ({
+        key: item.key,
+        cells: [
+          <Group key="person" gap="sm" wrap="nowrap">
+            {item.lead}
+            <Stack gap={0}>
+              {name(item)}
+              <Text {...TYPE.caption}>{item.subtitle}</Text>
+            </Stack>
+          </Group>,
+          ...item.cells.map((cell, at) =>
+            typeof cell === 'string' ? (
+              cell
+            ) : (
+              <Stack key={at} gap={0}>
+                {cell.map((line, row) => (
+                  <Text key={row} size="sm" c={row === 0 ? undefined : 'dimmed'}>
+                    {line}
+                  </Text>
+                ))}
+              </Stack>
+            ),
+          ),
+          item.status,
+          <Group key="acts" gap="xs" wrap="nowrap">
+            {item.quick.map(icon)}
+            <ActionMenu label={words.menu} acts={menuOf(item, item.quick.length)} />
+          </Group>,
+        ],
+      }))}
+    />
+  );
+  const rows = (
+    <Paper withBorder style={{ borderColor: ROLES.border }}>
+      {items.map((item, at) => (
+        <div key={item.key} data-testid="record">
+          {at > 0 && <Divider />}
+          <Group gap="md" p={SPACING.sm} wrap="nowrap" justify="space-between">
+            <Group gap="sm" wrap="nowrap" miw={0}>
+              {item.lead}
+              <Stack gap={0}>
+                {name(item)}
+                <Text {...TYPE.caption}>{item.lines[0]}</Text>
+              </Stack>
+            </Group>
+            <Group gap="xs" wrap="nowrap">
+              {item.status}
+              {item.quick.slice(0, 1).map(icon)}
+              <ActionMenu label={words.menu} acts={menuOf(item, 1)} />
+            </Group>
+          </Group>
+        </div>
+      ))}
+    </Paper>
+  );
+  const cards = (
+    <Stack gap="xs">
+      {items.map((item) => (
+        <Paper
+          key={item.key}
+          data-testid="record"
+          withBorder
+          p={SPACING.md}
+          style={{ borderColor: ROLES.border }}
+        >
+          <Stack gap={SPACING.sm}>
+            <Group gap="sm" wrap="nowrap" align="flex-start" justify="space-between">
+              <Group gap="sm" wrap="nowrap" align="flex-start" miw={0}>
+                {item.lead}
+                <Stack gap={2}>
+                  {name(item)}
+                  {item.lines.map((line, row) => (
+                    <Text key={row} {...TYPE.caption}>
+                      {line}
+                    </Text>
+                  ))}
+                </Stack>
+              </Group>
+              <ActionMenu label={words.menu} acts={menuOf(item, 1)} />
+            </Group>
+            <Divider />
+            <Group gap="xs" wrap="nowrap" justify="space-between">
+              {item.status}
+              <Group gap="xs" wrap="nowrap">
+                {item.quick.slice(0, 1).map(({ label, icon: mark, onClick }) => (
+                  <ActionButton key={label} meaning="other" icon={mark} onClick={onClick}>
+                    {label}
+                  </ActionButton>
+                ))}
+                {item.call !== undefined && (
+                  <IconAction
+                    framed
+                    label={words.call}
+                    icon={<IconPhone size={ICON_SIZES.button} />}
+                    href={item.call}
+                  />
+                )}
+              </Group>
+            </Group>
+          </Stack>
+        </Paper>
+      ))}
+    </Stack>
+  );
+  return (
+    <Stack ref={watch} gap="xs">
+      {phone ? cards : wide ? table : rows}
+      {note && note.length > 0 && (
+        <Group justify="space-between" gap="xs">
+          {note.map((line) => (
+            <Text key={line} {...TYPE.caption} fw={WEIGHTS.label}>
+              {line}
+            </Text>
+          ))}
+        </Group>
+      )}
+    </Stack>
+  );
+}
