@@ -13,6 +13,7 @@ check() { # name wanted got
 T=$(mktemp -d "${TMPDIR:-/tmp}/credo-logged-test.XXXXXX")
 trap 'rm -rf "$T"' EXIT
 mkdir -p "$T/tmp"
+unset ONE_OFF_ID # a one-off's gate exports its id: the cases with no id must not see it
 export TMPDIR=$T/tmp LOGGED_TICK=1
 
 # run_logged <name> <args...>: the runner, its log folder the test's own; RC, OUT (the terminal) and LOGF (its log)
