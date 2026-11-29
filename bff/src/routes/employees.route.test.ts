@@ -914,7 +914,7 @@ describe('The BFF checks the same permissions on every call, whatever the screen
       ['PUT', `/api/employees/${id}/password`],
     ] as const;
 
-  it('reads six records for a staff call, and no record twice: the client, the session, the sign-in, the person, the setup and credo’s switches', async () => {
+  it('reads seven records for a staff call, and no record twice: the client, the session, the sign-in, the person, the setup, credo’s switches and the sign-in methods', async () => {
     const reads: string[] = [];
     const t = await staffTenant(cs, {
       wrap: (client) => ({
@@ -929,8 +929,8 @@ describe('The BFF checks the same permissions on every call, whatever the screen
     for (const url of ['/api/staff-setup', '/api/employees']) {
       reads.length = 0;
       expect((await clerk.call.get(url)).statusCode).toBe(200);
-      expect(reads, url).toHaveLength(6);
-      expect(new Set(reads).size, url).toBe(6);
+      expect(reads, url).toHaveLength(7);
+      expect(new Set(reads).size, url).toBe(7);
     }
   });
 
@@ -1066,12 +1066,15 @@ describe('A permission layer that cannot be read answers 503, never a partial se
   });
 
   it('reads no layer for the root, who needs none', async () => {
+    // the root signs in first: a sign-in reads the setup, for the methods
+    let cut = false;
     const t = await staffTenant(cs, {
       wrap: failing(
         (call, key) =>
-          call === 'get' && (key.endsWith('.staff-setup') || key.includes('.employee.')),
+          cut && call === 'get' && (key.endsWith('.staff-setup') || key.includes('.employee.')),
       ),
     });
+    cut = true;
     expect((await me(t, t.root)).statusCode).toBe(200);
   });
 });
