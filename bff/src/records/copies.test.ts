@@ -78,7 +78,7 @@ describe('the version of the staff copy', () => {
       setup: empty,
       version: '',
       switchesVersion: null,
-      methods: { code: true, email: true, qr: false, passkey: true },
+      methods: { code: true, email: true, qr: true, passkey: true },
       methodsVersion: null,
       stored: empty,
     });
@@ -124,7 +124,7 @@ describe('the version of the staff copy', () => {
       setup: empty,
       version: 'v1',
       switchesVersion: null,
-      methods: { code: true, email: true, qr: false, passkey: true },
+      methods: { code: true, email: true, qr: true, passkey: true },
       methodsVersion: null,
       stored: empty,
     };
