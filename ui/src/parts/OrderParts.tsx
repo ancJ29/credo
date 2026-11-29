@@ -1,7 +1,7 @@
 import type { DeliveryRequest, OrderLine } from '@credo/shared';
 import { Image, NativeSelect, Paper, Stack, Table, Text, TextInput, Title } from '@mantine/core';
 import { ActionRow } from '../components/molecules/ActionRow';
-import { TableScroll } from '../components/molecules/TableScroll';
+import { TableScroll } from '../components/atoms/TableScroll';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { type SubmitEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';

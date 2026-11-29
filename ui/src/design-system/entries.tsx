@@ -1368,7 +1368,7 @@ export const ENTRIES: Entry[] = [
     states: OpenableRowStates,
   },
   {
-    group: 'Molecules',
+    group: 'Atoms',
     name: 'TableScroll',
     kind: 'Lists',
     description:

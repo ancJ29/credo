@@ -8,7 +8,7 @@ import {
 } from '@credo/shared';
 import { Paper, Stack, Table, Text, TextInput } from '@mantine/core';
 import { ActionRow } from '../../components/molecules/ActionRow';
-import { TableScroll } from '../../components/molecules/TableScroll';
+import { TableScroll } from '../../components/atoms/TableScroll';
 import { type TFunction } from 'i18next';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';

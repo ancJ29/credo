@@ -42,7 +42,7 @@ import { ActionRow } from '../components/molecules/ActionRow';
 import { CopyText } from '../components/molecules/CopyText';
 import { DataTable } from '../components/molecules/DataTable';
 import { DetailField } from '../components/molecules/DetailField';
-import { TableScroll } from '../components/molecules/TableScroll';
+import { TableScroll } from '../components/atoms/TableScroll';
 import { FormMessage } from '../components/molecules/FormMessage';
 import { Dialog } from '../components/organisms/Dialog';
 import { PageHeader } from '../components/organisms/PageHeader';

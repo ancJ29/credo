@@ -151,6 +151,20 @@ describe('Gallery', () => {
     }
   });
 
+  it('atomic levels: each molecule imports an atom of ours, but the four named here, which hold none and move when next touched', () => {
+    // The level test (`guideline.ts`): an atom holds no part of ours, a molecule at least one atom.
+    const NO_ATOM = ['ActionRow', 'FormMessage', 'SectionTitle', 'TickGroup'];
+    const holdsAtom = (source: string) => /from '\.\.\/atoms\//.test(source);
+    expect(holdsAtom("import { Tag } from '../atoms/Tag';")).toBe(true);
+    expect(holdsAtom("import { Table } from '@mantine/core';")).toBe(false);
+    const molecules = found.filter((file) => file.level === 'molecules').map(({ name }) => name);
+    expect(molecules.length).toBeGreaterThan(5);
+    const bare = molecules.filter(
+      (name) => !holdsAtom(String(SOURCES[`../components/molecules/${name}.tsx`])),
+    );
+    expect(bare).toEqual(NO_ATOM);
+  });
+
   it('5: a part’s address opens that part alone, with its group, name, description, props and states', () => {
     open(`${BASE}/organisms/door-card`);
 
@@ -2280,7 +2294,7 @@ describe('Gallery', () => {
     ).toEqual([SAMPLES.vi.cancel, SAMPLES.vi.saveDraft, SAMPLES.vi.send]);
     expect(about().getByText(/Built and in use; .* open item 651 moves them\./)).toBeDefined();
     cleanup();
-    open(`${BASE}/molecules/table-scroll`);
+    open(`${BASE}/atoms/table-scroll`);
     expect(stateNames()).toEqual(['Default']);
     expect(about().getByText(/The app follows it\./)).toBeDefined();
     const decided = GUIDELINE.contracts.find(

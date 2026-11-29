@@ -1,6 +1,6 @@
 import { type Language, type PasskeyItem } from '@credo/shared';
 import { Stack, Table, Text } from '@mantine/core';
-import { TableScroll } from '../../components/molecules/TableScroll';
+import { TableScroll } from '../../components/atoms/TableScroll';
 import { IconFingerprint } from '@tabler/icons-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
