@@ -1,6 +1,6 @@
 import { appendFile, readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { type Box, comparePictures, decodePng } from './running/pixels';
+import { type Box, comparePngs } from './running/pixels';
 import { registerClaim } from './running/claim';
 import { classifyProcesses, parseProcessList } from './running/strays';
 
@@ -87,10 +87,7 @@ async function compare(
     try {
       const difference = options.bytes
         ? await compareBytes(join(left, name), join(right, name))
-        : comparePictures(
-            decodePng(await readFile(join(left, name))),
-            decodePng(await readFile(join(right, name))),
-          );
+        : comparePngs(await readFile(join(left, name)), await readFile(join(right, name)));
       seen.add(screenOf(name));
       if (difference.kind === 'equal') continue;
       movedCount++;

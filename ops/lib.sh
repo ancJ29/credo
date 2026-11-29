@@ -675,6 +675,51 @@ box_close() {
 # clock <epoch seconds> → HH:MM local time (GNU date, then BSD's)
 clock() { date -d "@$1" +%H:%M 2>/dev/null || date -r "$1" +%H:%M; }
 
+# ---- The record of a green whole gate (the walk-speed campaign, piece 1). ops/gate.sh with no package appends
+# "<code tree id> <commit> <time>" to <credo root>/logs/gated-trees.txt (OPS_LOG_DIR names another folder);
+# ops/full-run.sh skips the walk and visual package checks when the tree it runs on is there. The code tree is the
+# commit's files without the walks' base pictures (walk/specs/**/*-snapshots/**): the bases branch differs from the
+# gated tree only there, and the gate does not read a picture.
+CODE_TREE_SKIP=$'\twalk/specs/([^\t]*/)?[^/\t]*-snapshots/'
+
+# code_tree_id <worktree>: the id of HEAD's code tree (git's hash of the listing without the bases); exit 1 when git cannot list it
+code_tree_id() {
+  local listing
+  listing=$(git -C "$1" ls-tree -r HEAD 2>/dev/null) || return 1
+  [ -n "$listing" ] || return 1
+  printf '%s\n' "$listing" | { grep -v -E "$CODE_TREE_SKIP" || true; } | git -C "$1" hash-object --stdin
+}
+
+# gated_trees_file <credo root>: where the record is kept
+gated_trees_file() { printf '%s/gated-trees.txt' "${OPS_LOG_DIR:-$1/logs}"; }
+
+# gate_recorded <worktree> <credo root>: whether HEAD's code tree is in the record. Sets GATED_NOTE to one line saying
+# which commit and time recorded it, or why not. Exit 0 recorded, 1 not recorded, missing or unreadable (never trusted).
+GATED_NOTE=''
+# shellcheck disable=SC2034  # GATED_NOTE is read by ops/full-run.sh, which sources this file
+gate_recorded() {
+  local id file line dirty
+  file=$(gated_trees_file "$2")
+  if ! dirty=$(git -C "$1" status --porcelain 2>/dev/null) || [ -n "$dirty" ]; then
+    GATED_NOTE="the tree is not clean, so no record applies"
+    return 1
+  fi
+  if ! id=$(code_tree_id "$1") || [ -z "$id" ]; then
+    GATED_NOTE="the code tree of $1 could not be read"
+    return 1
+  fi
+  if [ ! -r "$file" ]; then
+    GATED_NOTE="no record of a green whole gate ($file is missing or unreadable)"
+    return 1
+  fi
+  line=$(grep -m 1 "^$id " "$file" 2>/dev/null) || {
+    GATED_NOTE="this code tree is not in the record of green whole gates"
+    return 1
+  }
+  GATED_NOTE="the whole gate was green on this code tree: $(printf '%s' "$line" | cut -d ' ' -f 2-)"
+  return 0
+}
+
 # ---- The one machine lock (docs/conventions/qa.md "The gate lock"): <credo root>/.gate-lock, a folder made with mkdir,
 # its owner file one line: pid=<pid> id=<id> started=<date time> epoch=<seconds> script=<path> log=<path>. The gate
 # (ops/gate.sh, id gate-<pid>) and every one-off the human runs (id ONE_OFF_ID) take it through the functions below.

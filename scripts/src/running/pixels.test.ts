@@ -1,6 +1,6 @@
 import { deflateSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
-import { comparePictures, decodePng, type Picture } from './pixels';
+import { comparePictures, comparePngs, decodePng, type Picture } from './pixels';
 
 /** A PNG made here, so each case is exactly the bytes it names. Chunk checksums are written as
  * zero: the reader checks the signature, the header and the compressed data, which zlib sums. */
@@ -171,5 +171,38 @@ describe('the pictures the walk takes, read pixel by pixel', () => {
     for (const [, bytes, why] of cases) {
       expect(() => decodePng(bytes)).toThrow(why);
     }
+  });
+});
+
+describe('two PNG files compared, the same bytes without a decode', () => {
+  it('files of the same bytes read equal without either being decoded', () => {
+    // the signature and then nothing a decoder could read: decoding it would throw, so an equal reading proves there was none
+    const undecodable = Buffer.concat([SIGNATURE, Buffer.from('no header, no data')]);
+
+    expect(() => decodePng(undecodable)).toThrow(/no header/);
+    expect(comparePngs(undecodable, Buffer.from(undecodable))).toEqual({ kind: 'equal' });
+  });
+
+  it('files of other bytes are read by their pixels: equal, moved or of two sizes', () => {
+    const plain = png(9, 7, gradient, { filter: () => 0, level: 0 });
+    const packed = png(9, 7, gradient, { level: 9 });
+    const off = png(9, 7, (x, y) => (x === 2 && y === 3 ? [0, 0, 0, 255] : gradient(x, y)));
+
+    expect(comparePngs(plain, packed)).toEqual({ kind: 'equal' });
+    expect(comparePngs(plain, off)).toMatchObject({ kind: 'moved', pixels: 1 });
+    expect(comparePngs(plain, png(9, 8, gradient))).toEqual({
+      kind: 'size',
+      left: '9x7',
+      right: '9x8',
+    });
+  });
+
+  it('a file that is not a PNG is never read as equal, even beside the same bytes', () => {
+    const text = Buffer.from('plain text, not a picture');
+
+    expect(() => comparePngs(text, Buffer.from(text))).toThrow(/not a PNG/);
+    expect(() => comparePngs(Buffer.from([0x89, 0x50]), Buffer.from([0x89, 0x50]))).toThrow(
+      /not a PNG/,
+    );
   });
 });

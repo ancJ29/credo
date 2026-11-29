@@ -19,6 +19,14 @@
 #             results in" of run 1) against the committed bases, byte for byte; any byte off, or a name on one
 #             side only, is red. Alone: not with --write, --moved or --checks.
 #
+# THE COUNT: a walk's two comparisons (fake to full-1, full-1 to full-2) start in the background, in its lane, as its last
+# pass (full-2) ends, so their lines ("compare ...", prefixed "[lane n]") appear while slower lanes still run; the lane ends
+# when they have. Each is bounded (WALK_COUNT_MAX, 300 seconds: past it, stopped and read red) and is in the lane's process
+# group, so a stop reaches it. The join (step 4) reads their files in the walks' order, so raw.txt and the verdict read
+# as ever, runs the two for a walk whose lane ended before its last pass, and then compares each walk against the bases.
+# Two picture files of the same bytes read 0 moved without a decode (scripts/src/running/pixels.ts's comparePngs), here and
+# in `shot`'s rule of two equal shots.
+#
 # TIME: about 15 to 20 minutes for the first three walks (a Mac with nothing else running): the fake
 # passes about 2 minutes, a pass of the stacks about 6 (the operator's 18 stacks 2½, piece 2's 2½,
 # piece 1's ½). A line "== n/8" prints with the time elapsed and the load; "-- stack k/K" within a pass.
@@ -114,6 +122,30 @@ regex_escape() {
   sed 's#[][\.*^$()+?{}|/]#\\&#g'
 }
 walk_pw() { pnpm --filter @credo/walk exec playwright "$@"; }
+# A comparison that does not end in COUNT_MAX seconds is stopped and read red (a hung compare would hold its lane, and the run, for ever).
+COUNT_MAX="${WALK_COUNT_MAX:-300}"
+kill_tree() { # <pid>: its children first, then it
+  local child
+  for child in $(pgrep -P "$1" 2>/dev/null); do kill_tree "$child"; done
+  kill -TERM "$1" 2>/dev/null
+}
+bounded() { # <out file> <command…>: the command's text to the file; its own exit, or 124 when it ran past COUNT_MAX seconds
+  local outf="$1" pid ticks=0
+  shift
+  "$@" >"$outf" 2>&1 </dev/null &
+  pid=$!
+  while kill -0 "$pid" 2>/dev/null; do
+    ticks=$((ticks + 1))
+    if [ "$ticks" -ge $((COUNT_MAX * 5)) ]; then
+      kill_tree "$pid"
+      wait "$pid" 2>/dev/null
+      echo "  the comparison did not end in $COUNT_MAX s and was stopped" >>"$outf"
+      return 124
+    fi
+    sleep 0.2
+  done
+  wait "$pid"
+}
 
 # Inside a stack or the fake: one pass of one walk, run by `pnpm stack -- bash <this file> --inside
 # <phase> <walk> <pattern> <k>` (phase fake, full-1 or full-2). The pictures go to CREDO_SHOTS_DIR; the
@@ -423,9 +455,41 @@ main() {
     list_titles "$(walk_field "$1" "$2")" | sed '/^$/d' | wc -l | tr -d ' '
   }
 
+  # A walk's two comparisons (fake to full-1, full-1 to full-2), each text and exit kept in $run/count/<walk>.<which>.out and
+  # .rc, its raw lines in <walk>.raw, and the walk marked done last. A lane starts it, in the background, as the walk's last
+  # pass ends, so its lines appear while slower lanes still run (printed at once, in one piece). The join reads the files in
+  # the walks' order, and runs it there for a walk whose lane never got to it.
+  count_walk() { # <walk>
+    local cw="$1" cdir="$run/count" which from_a from_b label cstamp
+    mkdir -p "$cdir"
+    : >"$cdir/$cw.raw"
+    for which in fake full2; do
+      if [ "$which" = fake ]; then
+        [ "$(walk_field "$cw" 3)" != - ] || continue
+        from_a=fake from_b=full-1 label="fake to full-1: $cw"
+      else
+        from_a=full-1 from_b=full-2 label="full-1 to full-2: $cw"
+      fi
+      cstamp="$(compare_stamp "$label")"
+      bounded "$cdir/$cw.$which.out" tool compare "$label" "$run/$from_a/$cw" "$run/$from_b/$cw" --raw "$cdir/$cw.raw"
+      echo $? >"$cdir/$cw.$which.rc"
+      printf '%s\n%s\n' "$cstamp" "$(cat "$cdir/$cw.$which.out")"
+    done
+    : >"$cdir/$cw.done"
+  }
+
   # One lane: its walks' passes in today's order (the fakes, then the two stack phases), each on a
   # stack of its own. It runs in a subshell, so what it reads back (results.txt) is read after the join.
+  # A walk's comparisons start in the background as its last pass (full-2) ends; the lane ends when they have.
   lane_run() { # <walk>…
+    local lrc
+    set +m # the comparisons stay in this lane's process group, so the run's stop reaches them
+    lane_passes "$@"
+    lrc=$?
+    wait
+    return $lrc
+  }
+  lane_passes() { # <walk>…
     local lw phase total_stacks done_stacks pattern
     for lw in "$@"; do
       if [ "$(walk_field "$lw" 3)" = - ]; then
@@ -446,6 +510,7 @@ main() {
             pass_of "$phase" "$lw" "$pattern" "$done_stacks" "$total_stacks" || return $?
           done <<<"$(patterns_of "$lw")"
         fi
+        [ "$phase" != full-2 ] || count_walk "$lw" &
       done
     done
   }
@@ -542,28 +607,22 @@ main() {
   done
 
   echo "== 4/6 the raw count: every pixel that moved (elapsed $(elapsed))"
-  local w out rc base suffix view opts
+  echo "  the two comparisons of a walk started when its last pass ended (their lines are above, in the lanes' output); the bases next"
+  local w out rc base suffix view opts cdir="$run/count" which
   for w in "${walks[@]}"; do
-    if [ "$(walk_field "$w" 3)" != - ]; then
-      compare_stamp "fake to full-1: $w"
-      out="$(tool compare "fake to full-1: $w" "$run/fake/$w" "$run/full-1/$w" --raw "$run/raw.txt")"
-      rc=$?
-      echo "$out"
+    # a walk whose lane never got to its comparisons (the lane ended red or was stopped) is counted here, as before
+    [ -e "$cdir/$w.done" ] || count_walk "$w"
+    for which in fake full2; do
+      [ -e "$cdir/$w.$which.rc" ] || continue
+      out="$(cat "$cdir/$w.$which.out")"
+      rc="$(cat "$cdir/$w.$which.rc")"
       verdicts+=("$(printf '%s\n' "$out" | sed -n 1p | sed 's/^compare //'): $(printf '%s\n' "$out" | tail -1)")
-      [ $rc -eq 0 ] || {
-        reds+=("fake to full-1: $w")
+      [ "$rc" -eq 0 ] || {
+        if [ "$which" = fake ]; then reds+=("fake to full-1: $w"); else reds+=("full-1 to full-2: $w"); fi
         red_walks+="$w "
       }
-    fi
-    compare_stamp "full-1 to full-2: $w"
-    out="$(tool compare "full-1 to full-2: $w" "$run/full-1/$w" "$run/full-2/$w" --raw "$run/raw.txt")"
-    rc=$?
-    echo "$out"
-    verdicts+=("$(printf '%s\n' "$out" | sed -n 1p | sed 's/^compare //'): $(printf '%s\n' "$out" | tail -1)")
-    [ $rc -eq 0 ] || {
-      reds+=("full-1 to full-2: $w")
-      red_walks+="$w "
-    }
+    done
+    cat "$cdir/$w.raw" >>"$run/raw.txt"
     # The bases under the pictures' names: a base's own name carries the platform and the project.
     suffix="$(walk_field "$w" 7)"
     view="$run/bases/$w"

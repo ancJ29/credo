@@ -84,7 +84,7 @@ beforeAll(() => {
   shim(
     'node',
     `if [ "$1" = --version ]; then echo "\${SHIM_NODE:-v26.12.1}"; exit 0; fi
-if [ "$1" = --import ]; then cd "${SCRIPTS}" && exec "${process.execPath}" "$@"; fi
+if [ "$1" = --import ]; then [ -z "$SHIM_COMPARE_SLEEP" ] || sleep "$SHIM_COMPARE_SLEEP"; cd "${SCRIPTS}" && exec "${process.execPath}" "$@"; fi
 echo "\${SHIM_CHROMIUM:-}"`,
   );
   shim(
@@ -120,6 +120,9 @@ case " $* " in
         i=$((i + 1)); if [ "$i" -gt 100 ]; then echo "  0 passed (held, no other lane started)"; exit 1; fi
         sleep 0.1
       done
+    fi
+    if [ -n "$SHIM_SLOW_PROJECT" ]; then
+      case " $* " in *" --project $SHIM_SLOW_PROJECT "*) sleep "\${SHIM_SLOW_SECS:-2}" ;; esac
     fi
     if [ -n "$SHIM_RED_PROJECT" ]; then
       case " $* " in *" --project $SHIM_RED_PROJECT "*) echo "  0 passed"; exit 1 ;; esac
@@ -232,6 +235,13 @@ const refusedWith = (
   expect(existsSync(join(l.root, 'walks'))).toBe(false);
   expect(git(l.tree, 'status', '--porcelain')).toBe('');
 };
+
+/** The browser taken after `after` passes: what the stand-in pnpm does with it. */
+const taken = (l: ReturnType<typeof layout>, prune: string, after: number) => ({
+  SHIM_PRUNE: prune,
+  SHIM_PRUNE_AFTER: String(after),
+  SHIM_PRUNE_COUNT: join(l.root, 'prune-count.txt'),
+});
 
 /** A browser folder of this test's own, so taking it spares every other test (never the machine's). */
 const ownBrowser = () => {
@@ -803,6 +813,103 @@ describe('walk/run.sh on stand-ins for the stack, the fake and the browser', () 
       expect(code).toBe(1);
     });
 
+    const rawLines = (out: string) =>
+      readFileSync(join(folderOf(out), 'raw.txt'), 'utf8')
+        .split('\n')
+        .filter(Boolean);
+
+    it('a walk’s two comparisons start when its last pass ends: their lines come before the join’s header', () => {
+      const l = layout();
+
+      const { code, out } = run(l, ['piece-2', 'admin-lists'], held(2));
+
+      const joined = out.indexOf('== 4/6 the raw count');
+      for (const walk of ['piece-2', 'admin-lists']) {
+        for (const label of ['fake to full-1', 'full-1 to full-2']) {
+          const at = out.indexOf(`compare ${label}: ${walk}: `);
+          expect(at).toBeGreaterThan(-1);
+          expect(at).toBeLessThan(joined);
+          expect(out.indexOf(`-- compare ${label}: ${walk} (load `)).toBeLessThan(at);
+        }
+        expect(out.indexOf(`compare full-1 to the bases: ${walk}: `)).toBeGreaterThan(joined);
+      }
+      expect(out).toContain('[lane 1] compare fake to full-1: piece-2: ');
+      expect(code).toBe(0);
+    });
+
+    it('a fast lane’s count lines land while the slow lane is still in its passes', () => {
+      const l = layout();
+
+      const { code, out } = run(l, ['piece-2', 'admin-lists'], {
+        ...held(2),
+        SHIM_SLOW_PROJECT: 'lists-full',
+        SHIM_SLOW_SECS: '5',
+      });
+
+      const fast = out.indexOf('compare full-1 to full-2: piece-2: ');
+      const slowLast = out.indexOf('-- stack 1/1: full-2, admin-lists');
+      expect(fast).toBeGreaterThan(-1);
+      expect(slowLast).toBeGreaterThan(-1);
+      expect(fast).toBeLessThan(slowLast);
+      expect(code).toBe(0);
+    });
+
+    it('raw.txt and the verdict read in the walks’ order, whichever lane counted first', () => {
+      const l = layout();
+
+      const { code, out } = run(l, ['piece-2', 'admin-lists'], {
+        ...held(2),
+        SHIM_MOVED_IN: 'fake',
+        SHIM_SLOW_PROJECT: 'full',
+        SHIM_SLOW_SECS: '3',
+      });
+
+      expect(code).toBe(1);
+      const raw = rawLines(out);
+      expect(raw.map((line) => line.split(': ').slice(0, 2).join(': '))).toEqual([
+        'fake to full-1: piece-2 s2-en-390.png',
+        'fake to full-1: piece-2 s3-en-390.png',
+        'fake to full-1: admin-lists s2-en-390.png',
+        'fake to full-1: admin-lists s3-en-390.png',
+      ]);
+      const verdict = out.slice(out.indexOf('== 6/6 the verdict'));
+      expect(verdict.indexOf('fake to full-1: piece-2')).toBeLessThan(
+        verdict.indexOf('fake to full-1: admin-lists'),
+      );
+      expect(out).toMatch(
+        /== verdict: red: .*fake to full-1: piece-2; .*fake to full-1: admin-lists/,
+      );
+      // the lane that counted first (admin-lists, the quick one) printed its lines first
+      expect(out.indexOf('compare fake to full-1: admin-lists: ')).toBeLessThan(
+        out.indexOf('compare fake to full-1: piece-2: '),
+      );
+    });
+
+    it('a walk whose lane stopped before its last pass is counted at the join, as before', () => {
+      const l = layout();
+      const b = ownBrowser();
+
+      const { code, out } = run(l, ['piece-2'], { SHIM_CHROMIUM: b.exe, ...taken(l, b.exe, 1) });
+
+      const joined = out.indexOf('== 4/6 the raw count');
+      expect(out.indexOf('compare fake to full-1: piece-2: ')).toBeGreaterThan(joined);
+      expect(out).toContain('compare full-1 to full-2: piece-2: 0 pictures');
+      expect(code).toBe(1);
+    });
+
+    it('a comparison that runs past the bound is stopped, read red, and the run goes on to the verdict', () => {
+      const l = layout();
+      const began = Date.now();
+
+      const { code, out } = run(l, ['piece-2'], { SHIM_COMPARE_SLEEP: '6', WALK_COUNT_MAX: '1' });
+
+      expect(out).toContain('the comparison did not end in 1 s and was stopped');
+      expect(out).toMatch(/== verdict: red: .*fake to full-1: piece-2; full-1 to full-2: piece-2/);
+      expect(out).toContain('== done');
+      expect(code).toBe(1);
+      expect(Date.now() - began).toBeLessThan(40_000);
+    });
+
     /** Passes that sleep: the pids the stand-in recorded, and which of them still live. */
     const sleeping = () => {
       const dir = mkdtempSync(join(temp, 'sleep-'));
@@ -917,11 +1024,6 @@ describe('walk/run.sh on stand-ins for the stack, the fake and the browser', () 
 });
 
 describe('walk/run.sh when the browser is taken from under the run', () => {
-  const taken = (l: ReturnType<typeof layout>, prune: string, after: number) => ({
-    SHIM_PRUNE: prune,
-    SHIM_PRUNE_AFTER: String(after),
-    SHIM_PRUNE_COUNT: join(l.root, 'prune-count.txt'),
-  });
   const committedBases = (l: ReturnType<typeof layout>) => {
     run(l, ['piece-2', '--moved', 'all', '--write']);
     git(l.tree, 'add', '.');

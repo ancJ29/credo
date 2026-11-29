@@ -5440,7 +5440,17 @@ refuses_quiet "a deploy's commit too short to match is refused" "too short" \
 echo "== ops/full-run.sh's run lock, on a stand-in worktree and a stand-in walk/run.sh (nothing real is run)"
 FR=$OPS_DIR/full-run.sh
 FRW=$WORK/fr
-mkdir -p "$FRW/nvm/versions/node/v0.0.1/bin" "$FRW/tree/walk/specs/x-snapshots" "$FRW/logs" "$FRW/pics"
+mkdir -p "$FRW/nvm/versions/node/v0.0.1/bin" "$FRW/tree/walk/specs/x-snapshots" "$FRW/logs" "$FRW/pics" "$FRW/bin"
+# the stand-in pnpm: records "<cwd> <arguments>"; PNPM_RED names a package whose check ends 1; PNPM_SLEEP holds it
+cat >"$FRW/bin/pnpm" <<'STUB'
+#!/bin/sh
+echo "$(basename "$PWD") $*" >>"$PNPM_CALLS"
+[ -z "${PNPM_PIDS:-}" ] || echo "$$ $PPID" >"$PNPM_PIDS"
+[ -z "${PNPM_SLEEP:-}" ] || sleep "$PNPM_SLEEP"
+case "$*" in *"@credo/${PNPM_RED:-none} "*) echo "stand-in: red"; exit 1 ;; esac
+echo "stand-in: green"
+STUB
+chmod +x "$FRW/bin/pnpm"
 printf '#!/bin/sh\necho v0.0.1\n' >"$FRW/nvm/versions/node/v0.0.1/bin/node"
 chmod +x "$FRW/nvm/versions/node/v0.0.1/bin/node"
 : >"$FRW/tree/walk/specs/x-snapshots/.keep"
@@ -5468,7 +5478,7 @@ git -C "$FRW/tree" -c user.name=t -c user.email=t@t -c commit.gpgsign=false comm
 FRLOCK=$FRW/.full-run-lock
 fr() { # <args…>: the full run on the stand-ins, its text in $FRW/out, its exit in $FR_RC
   FR_RC=0
-  NVM_DIR=$FRW/nvm OPS_LOG_DIR=$FRW/logs STUB_RAN=$FRW/ran STUB_PICS=$FRW/pics STUB_PID=$FRW/stubpid \
+  PATH="$FRW/bin:$PATH" PNPM_CALLS=$FRW/pnpmcalls NVM_DIR=$FRW/nvm OPS_LOG_DIR=$FRW/logs STUB_RAN=$FRW/ran STUB_PICS=$FRW/pics STUB_PID=$FRW/stubpid \
     bash "$FR" --worktree "$FRW/tree" --branch piece --walks a,b --node v0.0.1 --lock "$FRW/gate-lock" \
     --run-lock "$FRLOCK" --stem frtest "$@" >"$FRW/out" 2>&1 || FR_RC=$?
 }
@@ -5484,6 +5494,7 @@ check "  and the other's lock is as it was" "pid 4242 started 2026-01-02 03:04:0
 rm -rf "$FRLOCK"
 fr
 check "a full run with no lock goes green, exit 0" 0 "$FR_RC"
+check "  and its steps are numbered of five" 1 "$(grep -c '^== 5/5 the verdict' "$FRW/out" || true)"
 check "  and the run lock is gone after it" gone "$([ -e "$FRLOCK" ] && echo there || echo gone)"
 check "  both runs ran" 2 "$(cat "$FRW/ran" 2>/dev/null | wc -l | tr -d ' ')"
 rm -f "$FRW/ran"
@@ -5492,7 +5503,7 @@ check "a red run 1 ends red, exit 1" 1 "$FR_RC"
 check "  and the run lock is gone after it" gone "$([ -e "$FRLOCK" ] && echo there || echo gone)"
 rm -f "$FRW/ran" "$FRW/stubpid"
 fr_bg() {
-  NVM_DIR=$FRW/nvm OPS_LOG_DIR=$FRW/logs STUB_RAN=$FRW/ran STUB_PICS=$FRW/pics STUB_PID=$FRW/stubpid STUB_SLEEP=1 \
+  PATH="$FRW/bin:$PATH" PNPM_CALLS=$FRW/pnpmcalls NVM_DIR=$FRW/nvm OPS_LOG_DIR=$FRW/logs STUB_RAN=$FRW/ran STUB_PICS=$FRW/pics STUB_PID=$FRW/stubpid STUB_SLEEP=1 \
     bash "$FR" --worktree "$FRW/tree" --branch piece --walks a,b --node v0.0.1 --lock "$FRW/gate-lock" \
     --run-lock "$FRLOCK" --stem frtest >"$FRW/out" 2>&1 &
   FRPID=$!
@@ -5558,6 +5569,105 @@ check "  and the run still ends green on its counts, exit 0" 0 "$FR_RC"
 fr --moved s1,s2
 check "with nothing seen, the verdict says none for each" 1 "$(grep -c '^== verdict: green: .*moved none, new none, named but not moved none' "$FRW/out" || true)"
 
+# The walk and visual package checks (the walk-speed campaign, piece 1): skipped when the code tree is in the record of
+# green whole gates, run first otherwise, a red one refusing run 1. The stand-in pnpm records its calls.
+FRSNAP=$FRW/tree/walk/specs/x-snapshots
+fr_commit() { git -C "$FRW/tree" -c user.name=t -c user.email=t@t -c commit.gpgsign=false commit -q -a -m "$1"; }
+fr_calls() { if [ -e "$FRW/pnpmcalls" ]; then wc -l <"$FRW/pnpmcalls" | tr -d ' '; else echo 0; fi; }
+fr_record() { printf '%s abc1234 2026-01-02 03:04:05 +0000\n' "$(code_tree_id "$FRW/tree")" >"$FRW/logs/gated-trees.txt"; }
+rm -f "$FRW/pnpmcalls" "$FRW/ran" "$FRW/logs/gated-trees.txt"
+fr
+check "with no record, the run goes green, exit 0" 0 "$FR_RC"
+check "  and both package checks ran, the walk's first, in the worktree" "tree --filter @credo/walk check
+tree --filter @credo/visual check" "$(cat "$FRW/pnpmcalls")"
+check "  and the line says why they ran" 1 "$(grep -c 'run: no record of a green whole gate' "$FRW/out" || true)"
+check "  and the beat line names how long it may wait and until when" 1 "$(grep -c 'check: may take up to 30 minutes, until [0-9:]* ([0-9:]* now)' "$FRW/out" || true)"
+check "  and the run's own steps are numbered 2/5 for the checks and 3/5 for run 1" 2 "$(grep -c '^== [23]/5 ' "$FRW/out" || true)"
+rm -f "$FRW/pnpmcalls" "$FRW/ran"
+fr_record
+fr
+check "a tree whose code tree is recorded goes green, exit 0" 0 "$FR_RC"
+check "  with no package check run" 0 "$(fr_calls)"
+check "  one line says they were skipped, naming the gate's commit and time" 1 "$(grep -c 'skipped: the whole gate was green on this code tree: abc1234 2026-01-02 03:04:05' "$FRW/out" || true)"
+check "  and both walk runs ran" 2 "$(wc -l <"$FRW/ran" | tr -d ' ')"
+rm -f "$FRW/pnpmcalls" "$FRW/ran"
+fr --check
+check "--check says the checks are skipped, and runs nothing" "0 0" "$(fr_calls) $([ -e "$FRW/ran" ] && echo 1 || echo 0)"
+check "  naming the gate's commit" 1 "$(grep -c 'checks: skipped, the whole gate was green on this code tree: abc1234' "$FRW/out" || true)"
+# a bases commit (only pictures) keeps the code tree; one other file changes it
+printf 'moved\n' >"$FRSNAP/a.png"
+git -C "$FRW/tree" add -A
+fr_commit bases
+fr --check
+check "a commit of base pictures alone leaves the checks skipped" 1 "$(grep -c 'checks: skipped' "$FRW/out" || true)"
+printf '# a change\n' >>"$FRW/tree/walk/run.sh"
+fr_commit "one file"
+fr --check
+check "--check says the checks would run when one other file changed" 1 "$(grep -c 'checks: run first, this code tree is not in the record' "$FRW/out" || true)"
+rm -f "$FRW/pnpmcalls" "$FRW/ran"
+fr
+check "a run on a tree with one file changed since the record runs both checks" "0 2" "$FR_RC $(fr_calls)"
+rm -f "$FRW/logs/gated-trees.txt"
+printf 'not a record\n' >"$FRW/logs/gated-trees.txt"
+rm -f "$FRW/pnpmcalls" "$FRW/ran"
+fr
+check "a record that holds other trees only runs both checks" "0 2" "$FR_RC $(fr_calls)"
+rm -f "$FRW/logs/gated-trees.txt"
+mkdir "$FRW/logs/gated-trees.txt"
+rm -f "$FRW/pnpmcalls" "$FRW/ran"
+fr
+check "an unreadable record (a folder) runs both checks" "0 2" "$FR_RC $(fr_calls)"
+rmdir "$FRW/logs/gated-trees.txt"
+fr_record
+printf 'dirty\n' >"$FRW/tree/walk/untracked.txt"
+fr
+check "a dirty tree is refused before any check, exit 2" "2 0" "$FR_RC $(fr_calls)"
+rm -f "$FRW/tree/walk/untracked.txt"
+# a red check refuses run 1, takes no run lock it keeps, and the other check still runs
+rm -f "$FRW/logs/gated-trees.txt" "$FRW/pnpmcalls" "$FRW/ran"
+PNPM_RED=walk fr
+check "a red walk check ends the run red, exit 1" 1 "$FR_RC"
+check "  the visual check still ran (both verdicts are read)" 2 "$(fr_calls)"
+check "  run 1 was never started" none "$([ -e "$FRW/ran" ] && echo ran || echo none)"
+check "  the verdict names the package and its exit" 1 "$(grep -c '^== verdict: red: @credo/walk check exit 1 (its text: ' "$FRW/out" || true)"
+check "  and the run lock is gone" gone "$([ -e "$FRLOCK" ] && echo there || echo gone)"
+rm -f "$FRW/pnpmcalls"
+PNPM_RED=visual fr
+check "a red visual check alone also ends the run red, exit 1" 1 "$FR_RC"
+check "  naming the visual package" 1 "$(grep -c '^== verdict: red: @credo/visual check exit 1' "$FRW/out" || true)"
+# a lock held by another run is refused before the checks, which take minutes
+mkdir "$FRLOCK"
+printf 'pid 4242 started T for a,b\n' >"$FRLOCK/owner"
+rm -f "$FRW/pnpmcalls"
+fr
+check "another run's lock is refused before any check runs" "2 0" "$FR_RC $(fr_calls)"
+rm -rf "$FRLOCK"
+# a check that takes a while beats, and an interrupt during it ends 130 with the lock never held and the check stopped
+rm -f "$FRW/pnpmcalls" "$FRW/ran"
+PNPM_SLEEP=3 FULL_RUN_BEAT=1 fr
+check "a slow check goes green, exit 0" 0 "$FR_RC"
+check "  and a line says it is still running, each beat" 1 "$([ "$(grep -c 'check still running: [0-9]*s' "$FRW/out" || true)" -ge 2 ] && echo 1 || echo 0)"
+rm -f "$FRW/pnpmcalls" "$FRW/ran" "$FRW/pnpmpids"
+(
+  PATH="$FRW/bin:$PATH" PNPM_CALLS=$FRW/pnpmcalls PNPM_PIDS=$FRW/pnpmpids PNPM_SLEEP=30 NVM_DIR=$FRW/nvm OPS_LOG_DIR=$FRW/logs STUB_RAN=$FRW/ran STUB_PICS=$FRW/pics \
+    bash "$FR" --worktree "$FRW/tree" --branch piece --walks a,b --node v0.0.1 --lock "$FRW/gate-lock" \
+    --run-lock "$FRLOCK" --stem frtest >"$FRW/out" 2>&1
+) &
+FRPID=$!
+for _ in $(seq 1 100); do
+  [ -s "$FRW/pnpmpids" ] && break
+  sleep 0.1
+done
+read -r FRCHECK FRMAIN <"$FRW/pnpmpids"
+kill -TERM "$FRMAIN"
+FR_RC=0
+wait "$FRPID" || FR_RC=$?
+check "an interrupt during a check ends 130" 130 "$FR_RC"
+check "  and no run was started" none "$([ -e "$FRW/ran" ] && echo ran || echo none)"
+sleep 0.3
+check "  and the stand-in check was stopped, not left to outlive the run" gone "$(kill -0 "$FRCHECK" 2>/dev/null && echo alive || echo gone)"
+rm -f "$FRW/logs/gated-trees.txt"
+
 # ---- ops/gate.sh (docs/plans/2026-11-09-one-gate-command.md, cases 1 to 13 and the three that step 2 to 4 added)
 # pnpm and uptime are stand-ins on PATH: pnpm logs its arguments to GATE_CALLS and exits 1 when they hold GATE_FAIL,
 # uptime prints a file. The gate's lock, log folder and polling are the overrides its own header names, so no run
@@ -5617,7 +5727,7 @@ gate_run() {
   GRC=0
   env -u CI -u GATE_HOLDER PATH="$GW/bin:$BASE_PATH" OPS_LOG_DIR="$GW/logs-$GN" GATE_CALLS="$GCALLS" GATE_LOCK="$GW/lock" GATE_RUN_LOCK="$GW/runlock" \
     GATE_UPTIME_FILE="$GW/load-ok" GATE_POLL=1 GATE_WAIT_MAX=2 GATE_PSDIR="$GW/psdir" \
-    ${envs[@]+"${envs[@]}"} bash "$OPS_DIR/gate.sh" "$@" >"$GOUT" 2>&1 || GRC=$?
+    ${envs[@]+"${envs[@]}"} bash "${GATE_SH:-$OPS_DIR/gate.sh}" "$@" >"$GOUT" 2>&1 || GRC=$?
   GLOG=$(find "$GW/logs-$GN" -name '*.log' 2>/dev/null | head -1 || true)
 }
 hits() { grep -cF -- "$2" "$1" || true; } # <file> <fixed text>: how many lines hold it
@@ -5872,6 +5982,103 @@ check "  having waited first" 1 "$(seenre '^waiting: a full run holds' "$GLOG")"
 check "  and having taken and freed its own lock" 1 "$(grep -c 'lock free at the end: yes' "$GLOG" || true)"
 kill "$GLIVE" 2>/dev/null || true
 wait "$GLIVE" 2>/dev/null || true
+
+# The record of a green whole gate (the walk-speed campaign, piece 1): a stand-in repository holds a copy of ops/, one
+# package that has typecheck and test scripts, and one walk base picture; the record is the file in OPS_LOG_DIR.
+echo "== ops/gate.sh's record of a green whole gate (gated-trees.txt: the code tree's id, the commit, the time)"
+GR=$WORK/gaterec
+GRL=$WORK/gaterec-logs # outside the repository, so a record never makes its tree dirty
+mkdir -p "$GR/ops" "$GR/shared" "$GR/walk/specs/a.spec.ts-snapshots" "$GRL"
+cp "$OPS_DIR/gate.sh" "$OPS_DIR/lib.sh" "$GR/ops/"
+printf '{ "scripts": { "typecheck": "x", "test": "x" } }\n' >"$GR/shared/package.json"
+printf 'packages:\n  - shared\n' >"$GR/pnpm-workspace.yaml"
+printf 'one\n' >"$GR/walk/specs/a.spec.ts-snapshots/a.png"
+printf 'code\n' >"$GR/walk/run.txt"
+git -C "$GR" init -q -b piece
+git -C "$GR" add -A
+git -C "$GR" -c user.name=t -c user.email=t@t -c commit.gpgsign=false commit -q -m one
+GATE_SH=$GR/ops/gate.sh
+GREC=$GRL/gated-trees.txt
+grec_lines() { if [ -e "$GREC" ]; then wc -l <"$GREC" | tr -d ' '; else echo 0; fi; }
+grec_commit() { git -C "$GR" -c user.name=t -c user.email=t@t -c commit.gpgsign=false commit -q -a -m "$1"; }
+GRID=$(code_tree_id "$GR")
+check "the code tree's id is a 40-character hash" 1 "$([ "${#GRID}" = 40 ] && echo 1 || echo 0)"
+gate_run OPS_LOG_DIR="$GRL" GATE_WORKSPACE="$GR/pnpm-workspace.yaml" -- shared
+check "a package's gate writes no record, exit 0" "0 0" "$GRC $(grec_lines)"
+gate_run OPS_LOG_DIR="$GRL" GATE_WORKSPACE="$GR/pnpm-workspace.yaml" GATE_FAIL="exec knip" --
+check "a red whole gate writes no record, exit 1" "1 0" "$GRC $(grec_lines)"
+check "  and says so" 1 "$(hits "$GOUT" 'record: none, the run is red')"
+gate_run OPS_LOG_DIR="$GRL" GATE_WORKSPACE="$GR/pnpm-workspace.yaml" --
+check "a green whole gate writes one line, exit 0" "0 1" "$GRC $(grec_lines)"
+check "  the line is the code tree's id, the commit and the time" 1 \
+  "$(grep -c "^$GRID $(git -C "$GR" rev-parse --short HEAD) [0-9-]* [0-9:]* [+-][0-9]*$" "$GREC" || true)"
+check "  the run says where it kept it" 1 "$(hits "$GOUT" "record: kept in $GREC")"
+printf 'two\n' >"$GR/walk/specs/a.spec.ts-snapshots/a.png"
+printf 'new\n' >"$GR/walk/specs/a.spec.ts-snapshots/b.png"
+git -C "$GR" add -A
+grec_commit bases
+check "a change to a base picture alone keeps the code tree's id" "$GRID" "$(code_tree_id "$GR")"
+printf 'moved\n' >"$GR/walk/run.txt"
+grec_commit code
+check "a change to any other file moves it" 1 "$([ "$(code_tree_id "$GR")" != "$GRID" ] && echo 1 || echo 0)"
+printf 'x\n' >"$GR/walk/untracked.txt"
+gate_run OPS_LOG_DIR="$GRL" GATE_WORKSPACE="$GR/pnpm-workspace.yaml" --
+check "a green whole gate on a tree that is not clean writes no record" "0 1" "$GRC $(grec_lines)"
+check "  and says why" 1 "$(hits "$GOUT" 'record: not kept for this run, the tree is not clean at its start')"
+rm -f "$GR/walk/untracked.txt"
+gate_run OPS_LOG_DIR="$GRL" GATE_WORKSPACE="$GR/pnpm-workspace.yaml" CI=1 --
+check "a whole gate under CI writes no record" "0 1" "$GRC $(grec_lines)"
+gate_run OPS_LOG_DIR="$GRL" GATE_WORKSPACE="$GR/pnpm-workspace.yaml" --
+check "a second green whole gate on the new code tree adds a second line" "0 2" "$GRC $(grec_lines)"
+# a tree changed under the gate by a step: the stand-in pnpm writes a file when it runs eslint
+cat >"$GW/bin/pnpm" <<'STUB'
+#!/bin/sh
+echo "$*" >>"$GATE_CALLS"
+case "$*" in *"exec eslint"*) echo x >"$GATE_TOUCH" ;; esac
+exit 0
+STUB
+gate_run OPS_LOG_DIR="$GRL" GATE_WORKSPACE="$GR/pnpm-workspace.yaml" GATE_TOUCH="$GR/walk/touched.txt" --
+check "a whole gate whose tree changed during the run writes no record" "0 2" "$GRC $(grec_lines)"
+check "  and says so" 1 "$(hits "$GOUT" 'record: none, the tree changed or was not clean at the end')"
+rm -f "$GR/walk/touched.txt"
+# the stand-in pnpm of the other cases, as it was
+cat >"$GW/bin/pnpm" <<'STUB'
+#!/bin/sh
+echo "$*" >>"$GATE_CALLS"
+[ -z "${GATE_OWNER_SEEN:-}" ] || [ -s "$GATE_OWNER_SEEN" ] || cat "$GATE_LOCK/owner" >"$GATE_OWNER_SEEN" 2>/dev/null
+[ -z "${GATE_SLOW:-}" ] || sleep "$GATE_SLOW"
+if [ -n "${GATE_FAIL:-}" ]; then
+  case "$*" in *"$GATE_FAIL"*) exit 1 ;; esac
+fi
+exit 0
+STUB
+GATE_SH=''
+# gate_recorded: the reader full-run.sh uses (called here, not in a subshell, so GATED_NOTE is read)
+OPS_LOG_DIR=$GRL
+GRR=0
+git -C "$GR" checkout -q HEAD
+gate_recorded "$GR" "$GR" || GRR=$?
+check "a tree whose code tree is in the record reads as recorded" 0 "$GRR"
+check "  and the note names the commit and the time" 1 "$(printf '%s' "$GATED_NOTE" | grep -c 'green on this code tree: [0-9a-f]* [0-9-]* [0-9:]* ' || true)"
+printf 'again\n' >"$GR/walk/run.txt"
+GRR=0
+gate_recorded "$GR" "$GR" || GRR=$?
+check "a tree that is not clean never reads as recorded" 1 "$GRR"
+git -C "$GR" checkout -q -- walk/run.txt
+printf 'third\n' >"$GR/walk/run.txt"
+grec_commit third
+GRR=0
+gate_recorded "$GR" "$GR" || GRR=$?
+check "a code tree not in the record reads as not recorded" 1 "$GRR"
+check "  and the note says so" 1 "$(printf '%s' "$GATED_NOTE" | grep -c 'not in the record' || true)"
+GRR=0
+OPS_LOG_DIR=$GR/none gate_recorded "$GR" "$GR" || GRR=$?
+check "a missing record reads as not recorded" 1 "$GRR"
+check "  and the note names the file" 1 "$(printf '%s' "$GATED_NOTE" | grep -c 'none/gated-trees.txt' || true)"
+GRR=0
+gate_recorded "$WORK" "$GR" || GRR=$?
+check "a folder that is no repository reads as not recorded" 1 "$GRR"
+unset OPS_LOG_DIR
 
 # ---- the scripts' answer on an environment that may hold real data (docs/plans/2026-11-12-safe-scripts.md, cases 1 to 6)
 echo "== every script that reaches an environment says what it does on production (INVENTED_ENVS, refuse_real, real_ok)"

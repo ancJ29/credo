@@ -110,6 +110,22 @@ describe('the raw count of two folders of pictures', () => {
     expect(lines).toContain('  moved a-1-en-390.png: size 4x5 against 4x4');
   });
 
+  it('files of the same bytes count 0 moved with no decode: even a body no decoder reads', async () => {
+    const same = Buffer.concat([
+      Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+      Buffer.from('no header, no data'),
+    ]);
+    const d = await folders({ 'a-1-en-390.png': same }, { 'a-1-en-390.png': Buffer.from(same) });
+
+    const { code, lines } = await run(['compare', 'x', d.left, d.right]);
+
+    expect(code).toBe(0);
+    expect(lines).toEqual([
+      'compare x: 1 pictures, 0 moved, 0 new, 0 without a counterpart, 0 unreadable',
+      'result: green',
+    ]);
+  });
+
   it('a file it cannot read is named and red, never read as equal', async () => {
     const d = await folders(
       { 'a-1-en-390.png': 'not a picture' },
