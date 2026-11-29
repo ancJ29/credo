@@ -363,6 +363,20 @@ failure screens put nothing of a company in the head, and the console never draw
 - _Held by:_ `ui/src/frame/CompanyHead.test.tsx`, `ui/src/App.test.tsx`, `ui/src/indexHtml.test.ts`.
 - _Not covered:_ the sizes made on a canvas (`ui/src/icons.ts`); the walk and an iPhone hold them.
 
+## On a production page every call goes through the tunnel, and the copies are kept sealed
+
+`main.tsx` reads `<meta name="credo-body-encoding" content="on">` from its own `index.html` before the first call
+(`encodingOf`), written by whoever serves the page (`ops/app.sh`, through `ridge_cli page`, and the local front
+under `BODY_ENCODING=on`), so one build serves every environment. When it says `on`, `createApi` is handed
+`tunnelFetch`, which wraps each call to `/api/` into the sealed `POST /api/request` and returns a plain `Response`
+built from the opened answer; `api.ts` does not change. A call elsewhere (the photo's `PUT` to its store) passes
+untouched. The staff, customer and product copies in IndexedDB are kept through `scrambledStore`, which seals each
+value (the same codec, as base64 text): a copy kept in the other mode does not open and is read again whole.
+
+- _The surprise:_ **a page with no meta is plain, which is how the fake, `pnpm report` and every test run.** Only a
+  served page with the meta sends sealed calls.
+- _Held by:_ `ui/src/tunnel.test.ts`, `ui/src/App.tunnel.test.tsx`, `ui/src/copies.test.tsx`.
+
 ## Where the rest is
 
 - What belongs in this package and the file to copy: [`ui/CLAUDE.md`](../../ui/CLAUDE.md).

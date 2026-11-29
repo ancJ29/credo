@@ -235,6 +235,10 @@ else
     "$(printf '%s' ",$got_names," | grep -qF ',PHOTO_STORE_URL,' && printf '%s' ",$got_names," | grep -qF ',PHOTO_STORE_KEY_ID,' && printf '%s' ",$got_names," | grep -qF ',PHOTO_STORE_KEY_SECRET,' && echo yes || echo no)"
   # STORAGE_BOXES is among them exactly when the stack holds a box beyond the home one (app.sh writes it then and only then)
   expect "the function's variables (names only; never the super-admin key)" "$(function_env_wanted "$(stack_boxes)")" "$got_names"
+  # Production is on and ridge is off, by INVENTED_ENVS (lib.sh's body_encoding_of); a deploy that named BODY_ENCODING for
+  # itself is read here under the same name, so a one-off ridge run on is red until it is put back.
+  want_encoding=$(body_encoding_of "$ENVNAME") || exit 1
+  expect "the function's BODY_ENCODING is $want_encoding, as $ENVNAME's kind asks (ridge off, production on)" "$want_encoding" "$(function_body_encoding "$fn")"
   expect "the function's APP_ORIGIN is the app's address, which its passkeys are bound to" yes "$(function_origin_verdict "$fn" "$APP_ADDRESS")"
   expect "the function reaches c-storage at the box's private address" yes \
     "$([ "$(function_url "$fn")" = "http://$BOX_LISTEN_ADDR:$BOX_PORT" ] && echo yes || echo no)"

@@ -20,6 +20,8 @@ set -euo pipefail
 # The tests' own marker: lib.sh's real_ok refuses the tests' two switches on an environment that may hold
 # real data unless this is set beside them.
 export OPS_TESTS_RUNNING=1
+# a BODY_ENCODING left in the human's shell must not move the body-encoding cases below
+unset BODY_ENCODING
 
 # shellcheck source=lib.sh
 . "$(dirname "$0")/lib.sh"
@@ -2875,7 +2877,7 @@ case "$*" in
     else
       printf '{"ETag":"E","DistributionConfig":{"Origins":{"Items":[{"Id":"ui","CustomHeaders":{"Quantity":0}},{"Id":"api","CustomHeaders":{"Quantity":1,"Items":[{"HeaderName":"x-front-door-key","HeaderValue":"%s"}]}}]}}}\n' "$([ -f "$S/door.key" ] && cat "$S/door.key" || echo "$FAKE_DKEY")"
     fi ;;
-  *"s3 cp"*) : ;;
+  *"s3 cp"*) if [[ "${args[3]:-}" == s3://*/index.html ]]; then cp "${args[2]}" "$S/index.sent"; fi ;;
   *) echo "stand-in aws: unknown: $*" >&2; exit 1 ;;
 esac
 STANDIN
@@ -3261,17 +3263,29 @@ check "  an ingress rule beside the two is refused" no \
   "$(bff_rules_verdict "$(rules "$egress_rule" "$audit_egress")" "$(rules "$(tcp 443 "$none" sg-bff)")" sg-box "$BOX_PORT" "$AUDIT_PORT")"
 
 # The function as BFF_FN_QUERY reads it: the names of its variables, and the two non-secret values; never a key's value.
-fn='{"VpcConfig":{"SubnetIds":["subnet-test"],"SecurityGroupIds":["sg-bff"]},"Description":"abc","Names":["C_STORAGE_URL","INTERNAL_ACCESS_KEY","SERVICE_CODE","SERVICE_ACCESS_KEY","APP_ORIGIN","FRONT_DOOR_KEYS","AUDIT_URL","AUDIT_KEY"],"AppOrigin":"https://app.example.test","Url":"u"}'
+fn='{"VpcConfig":{"SubnetIds":["subnet-test"],"SecurityGroupIds":["sg-bff"]},"Description":"abc","Names":["C_STORAGE_URL","INTERNAL_ACCESS_KEY","SERVICE_CODE","SERVICE_ACCESS_KEY","APP_ORIGIN","FRONT_DOOR_KEYS","AUDIT_URL","AUDIT_KEY","BODY_ENCODING"],"AppOrigin":"https://app.example.test","Url":"u","BodyEncoding":"off"}'
 check "the function is read by names and two non-secret values, never its variables whole" 0 "$(printf '%s' "$BFF_FN_QUERY" | grep -c 'INTERNAL_ACCESS_KEY\|SERVICE_ACCESS_KEY\|Environment.Variables}' || true)"
 check "  and the query asks for the names, the origin and the storage address" 3 "$(printf '%s' "$BFF_FN_QUERY" | grep -o 'keys(Environment.Variables\|Variables.APP_ORIGIN\|Variables.C_STORAGE_URL' | wc -l | tr -d ' ')"
 check "the function sits in ridge's subnet under the BFF's group alone" yes "$(function_network_verdict "$fn" subnet-test sg-bff)"
 check "  another subnet is refused" no "$(function_network_verdict "$fn" subnet-other sg-bff)"
 check "  a second group is refused" no "$(function_network_verdict "$(jq -c '.VpcConfig.SecurityGroupIds += ["sg-box"]' <<<"$fn")" subnet-test sg-bff)"
 check "  a function out of the VPC is refused" no "$(function_network_verdict "$(jq -c '.VpcConfig = {SubnetIds: [], SecurityGroupIds: []}' <<<"$fn")" subnet-test sg-bff)"
-check "the function holds the eight variables" "$BFF_ENV_NAMES" "$(function_env_names "$fn")"
-check "  and the super-admin key among them is seen" "APP_ORIGIN,AUDIT_KEY,AUDIT_URL,C_STORAGE_URL,FRONT_DOOR_KEYS,INTERNAL_ACCESS_KEY,SERVICE_ACCESS_KEY,SERVICE_CODE,X_SUPER_ADMIN_KEY" \
+check "the function holds the nine variables" "$BFF_ENV_NAMES" "$(function_env_names "$fn")"
+check "  and the super-admin key among them is seen" "APP_ORIGIN,AUDIT_KEY,AUDIT_URL,BODY_ENCODING,C_STORAGE_URL,FRONT_DOOR_KEYS,INTERNAL_ACCESS_KEY,SERVICE_ACCESS_KEY,SERVICE_CODE,X_SUPER_ADMIN_KEY" \
   "$(function_env_names "$(jq -c '.Names += ["X_SUPER_ADMIN_KEY"]' <<<"$fn")")"
 check "  a function with no environment is seen" "" "$(function_env_names '{}')"
+check "the function's BODY_ENCODING is read from the one query, and none reads as empty" "off on none none" \
+  "$(function_body_encoding "$fn") $(function_body_encoding "$(jq -c '.BodyEncoding = "on"' <<<"$fn")") $(function_body_encoding "$(jq -c 'del(.BodyEncoding)' <<<"$fn")" | grep . || echo none) $(function_body_encoding '{}' | grep . || echo none)"
+check "  and the query asks for it" 1 "$(printf '%s' "$BFF_FN_QUERY" | grep -c 'BodyEncoding: Environment.Variables.BODY_ENCODING' || true)"
+# body_encoding_of (the body encoding by the environment's kind): ridge off, any other name on, an explicit word wins, nothing else is taken
+check "body encoding: ridge is off and an unlisted name is on, whatever it is called" "off on on" \
+  "$(bash -c '. "$1/lib.sh"; unset BODY_ENCODING; body_encoding_of ridge' _ "$OPS_DIR") $(bash -c '. "$1/lib.sh"; unset BODY_ENCODING; body_encoding_of prod' _ "$OPS_DIR") $(bash -c '. "$1/lib.sh"; unset BODY_ENCODING; body_encoding_of ridge-two' _ "$OPS_DIR")"
+check "  an explicit BODY_ENCODING wins, either way: on for ridge, off for production" "on off" \
+  "$(BODY_ENCODING=on bash -c '. "$1/lib.sh"; body_encoding_of ridge' _ "$OPS_DIR") $(BODY_ENCODING=off bash -c '. "$1/lib.sh"; body_encoding_of prod' _ "$OPS_DIR")"
+check "  an empty one counts as none" "off on" \
+  "$(BODY_ENCODING='' bash -c '. "$1/lib.sh"; body_encoding_of ridge' _ "$OPS_DIR") $(BODY_ENCODING='' bash -c '. "$1/lib.sh"; body_encoding_of prod' _ "$OPS_DIR")"
+body_refused=$(BODY_ENCODING=maybe bash -c '. "$1/lib.sh"; body_encoding_of ridge' _ "$OPS_DIR" 2>&1 || true)
+check "  any other word is refused by name, whatever the environment" "error: BODY_ENCODING must be on or off, not 'maybe'" "$body_refused"
 check "the function's APP_ORIGIN is the app's address, with or without a trailing slash on the address" "yes yes" \
   "$(function_origin_verdict "$fn" https://app.example.test) $(function_origin_verdict "$fn" https://app.example.test/)"
 check "  another address, an origin with a path, and no origin at all are refused" "no no no no" \
@@ -3841,8 +3855,10 @@ $([ "$(line_of 'get-function-configuration .*CodeSha256')" -lt "$(line_of 'lambd
 $(sed -n 's/^SubnetIds=\([^,]*\),SecurityGroupIds=\(.*\)$/\1 \2/p' "$S/vpc")"
 check "  the environment file was 0600 when aws read it, and is gone" "600 gone" "$(cat "$S/envfile.mode") $(file_state "$(cat "$S/envfile.path")")"
 check "  and it was gone by the next aws call, not left until the run's end" gone "$(file_state "$S/envfile.kept")"
-check "  it names the eight variables, and the super-admin key is not among them" "APP_ORIGIN,AUDIT_KEY,AUDIT_URL,C_STORAGE_URL,FRONT_DOOR_KEYS,INTERNAL_ACCESS_KEY,SERVICE_ACCESS_KEY,SERVICE_CODE 0" \
+check "  it names the nine variables, and the super-admin key is not among them" "APP_ORIGIN,AUDIT_KEY,AUDIT_URL,BODY_ENCODING,C_STORAGE_URL,FRONT_DOOR_KEYS,INTERNAL_ACCESS_KEY,SERVICE_ACCESS_KEY,SERVICE_CODE 0" \
   "$(jq -r '.Variables | keys | join(",")' "$S/envfile.seen") $(grep -c "$FAKE_AKEY" "$S/envfile.seen" || true)"
+check "  body encoding: on ridge the function is told off, and the index.html sent is the built one with no meta" "off yes 1" \
+  "$(jq -r .Variables.BODY_ENCODING "$S/envfile.seen") $(cmp -s "$S/index.sent" "$E2E/ui/index.html" && echo yes || echo no) $(grep -c '^body encoding: off$' "$S/out" || true)"
 check "  and holds the app's address as the origin its passkeys are bound to" "$FAKE_APP" "$(jq -r .Variables.APP_ORIGIN "$S/envfile.seen")"
 check "  and holds the box's private address for c-storage" "http://10.20.30.40:$BOX_PORT" "$(jq -r .Variables.C_STORAGE_URL "$S/envfile.seen")"
 check "  the UI's files other than index.html are kept a year, index.html is read again with the commit in its metadata" "1 1 1" \
@@ -3870,6 +3886,38 @@ check "15: with no photo-store.env the deploy prints that photos are off, and th
 GITHUB_ACTIONS='' e2e_run app.sh ridge
 check "a second app.sh finds the service present, and the box's file left as it is" "0 1 1" \
   "$RC $(grep -c '^service present$' "$S/out" || true) $(grep -c '^shipped ' "$S/out" || true)"
+
+# the body encoding (docs/memo/bff.md, "The tunnel"): production on, ridge off, by INVENTED_ENVS; an explicit word in the run's own environment wins
+echo "== ops/app.sh and the body encoding: the environment's kind decides, an explicit word wins, any other word is refused, a page that cannot carry the meta is refused before anything is sent"
+mkdir -p "$E2E/ui-head/assets"
+cp "$E2E/ui/assets/"* "$E2E/ui-head/assets/"
+printf '<!doctype html><html><head><title>t</title></head><body><div id="root"></div></body></html>\n' >"$E2E/ui-head/index.html"
+body_meta='<meta name="credo-body-encoding" content="on">'
+sent_meta() { grep -cF -- "$body_meta" "$S/index.sent" || true; }
+e2e_fresh app-prod
+APP_UI_DIR=$E2E/ui-head e2e_run app.sh prodtest
+check "a production name: the function is told on, and the index.html sent carries the page's meta, once" "0 on 1 1" \
+  "$RC $(jq -r .Variables.BODY_ENCODING "$S/envfile.seen") $(sent_meta) $(grep -c '^body encoding: on$' "$S/out" || true)"
+e2e_fresh app-ridge-on
+BODY_ENCODING=on APP_UI_DIR=$E2E/ui-head e2e_run app.sh ridge
+check "an explicit BODY_ENCODING=on turns ridge on for the run: the function is told on and the page carries the meta" "0 on 1" \
+  "$RC $(jq -r .Variables.BODY_ENCODING "$S/envfile.seen") $(sent_meta)"
+e2e_fresh app-prod-off
+BODY_ENCODING=off APP_UI_DIR=$E2E/ui-head e2e_run app.sh prodtest
+check "an explicit BODY_ENCODING=off turns production off for the run: the function is told off and the page carries no meta" "0 off 0" \
+  "$RC $(jq -r .Variables.BODY_ENCODING "$S/envfile.seen") $(sent_meta)"
+e2e_fresh app-ridge-off
+APP_UI_DIR=$E2E/ui-head e2e_run app.sh ridge
+check "ridge by its kind, given a page with a head, is off and the page is as built" "0 off yes" \
+  "$RC $(jq -r .Variables.BODY_ENCODING "$S/envfile.seen") $(cmp -s "$S/index.sent" "$E2E/ui-head/index.html" && echo yes || echo no)"
+e2e_fresh app-body-word
+BODY_ENCODING=maybe e2e_run app.sh ridge
+check "a BODY_ENCODING that is neither on nor off is refused by name, before the function or the UI is touched" "1 1 0 gone" \
+  "$RC $(grep -c "BODY_ENCODING must be on or off, not 'maybe'" "$S/out" || true) $(grep -c 'lambda update-function' "$S/aws.calls" || true) $(file_state "$S/code.zip")"
+e2e_fresh app-prod-headless
+e2e_run app.sh prodtest
+check "a production page with no head, which cannot carry the meta, is refused before the function or the UI is touched" "1 1 0 gone" \
+  "$RC $(grep -c 'index.html could not be written for body encoding on' "$S/out" || true) $(grep -c 'lambda update-function' "$S/aws.calls" || true) $(file_state "$S/code.zip")"
 
 # case 15 of docs/plans/2026-11-11-pooled-shape.md: a stack that holds a box beside the home box
 echo "== ops/app.sh with a box added: the back end is handed every box, and a box that does not answer stops the run before any setting (case 15)"
@@ -3976,7 +4024,7 @@ e2e_fresh app-photos
 GITHUB_ACTIONS=true FAKE_PHOTO_STORE=1 e2e_run app.sh ridge
 check "15: with a photo-store.env on the box the function's environment holds the three settings as the file has them" "0 $FAKE_PURL $FAKE_PKID $FAKE_PSEC" \
   "$RC $(jq -r .Variables.PHOTO_STORE_URL "$S/envfile.seen") $(jq -r .Variables.PHOTO_STORE_KEY_ID "$S/envfile.seen") $(jq -r .Variables.PHOTO_STORE_KEY_SECRET "$S/envfile.seen")"
-check "  the eight variables stay, so the function holds eleven names, and check.sh takes that list" "$BFF_ENV_NAMES_PHOTOS yes" \
+check "  the nine variables stay, so the function holds twelve names, and check.sh takes that list" "$BFF_ENV_NAMES_PHOTOS yes" \
   "$(jq -r '.Variables | keys | join(",")' "$S/envfile.seen") $([ "$(function_env_names "$(jq -c '{Names: (.Variables | keys)}' "$S/envfile.seen")")" = "$BFF_ENV_NAMES_PHOTOS" ] && echo yes || echo no)"
 check "  each of the three is masked first, and is in no log and nowhere on the terminal but the mask lines" "3 0 0" \
   "$(grep -cE "^::add-mask::($FAKE_PURL|$FAKE_PKID|$FAKE_PSEC)\$" "$S/out" || true) $(cat "$OPS_LOG_DIR"/*.log | grep -cE "$FAKE_PURL|$FAKE_PKID|$FAKE_PSEC" || true) $(grep -v '^::add-mask::' "$S/out" | grep -cE "$FAKE_PURL|$FAKE_PKID|$FAKE_PSEC" || true)"
@@ -5230,6 +5278,7 @@ check "case 14, internal: the run ends green, and says which key it replaced" "0
 check "  the new key is 64 hex characters and not the old; the super-admin key is as it was" "yes $FAKE_AKEY" "$(is_new "$old_i" "$new_i") $(boxkey X_SUPER_ADMIN_KEY keys.env)"
 check "  its order: the keys file on the box, the store restarted, then the function's copy" "write keys.env,restart,settings 1" "$(events)"
 check "  the function holds the new key and the door's key as it was" "$new_i $FAKE_DKEY" "$(function_var INTERNAL_ACCESS_KEY) $(function_var FRONT_DOOR_KEYS)"
+check "  and the body encoding as the deploy wrote it, the key run writing it alike (ridge: off)" "off" "$(function_var BODY_ENCODING)"
 check "  and the log's address and key as they were: a settings call replaces the whole environment" "http://10.20.30.40:$AUDIT_PORT $FAKE_UKEY" "$(function_var AUDIT_URL) $(function_var AUDIT_KEY)"
 check "  the old key is read back refused (401) and the new accepted (200) by the real store" "1 1" \
   "$(grep -c '^ok   the store refuses the old internal key: 401$' "$S/out" || true) $(grep -c '^ok     and accepts the new: 200$' "$S/out" || true)"
