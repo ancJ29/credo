@@ -800,6 +800,7 @@ one_off_lock() {
       return 2
       ;;
   esac
+  export ONE_OFF_ID # the runners it starts (ops/logged.sh) name it on their beats
   echo "== one-off $ONE_OFF_ID started $(date '+%Y-%m-%d %H:%M:%S')"
   owner=$(cat "$lock/owner" 2>/dev/null || true)
   if [ -n "${GATE_HOLDER:-}" ] && [ "$(lock_owner_pid "$owner")" = "$GATE_HOLDER" ]; then
