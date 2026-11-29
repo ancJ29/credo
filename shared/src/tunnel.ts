@@ -134,6 +134,10 @@ export const tunnelAnswerSchema = z.strictObject({
 });
 export type TunnelAnswer = z.infer<typeof tunnelAnswerSchema>;
 
+/** What a sealed call may hold beyond the plain call's own body: its headers, its path and its
+ * framing, so a call that fits plain fits tunnelled. The BFF's and the front's body limits add it. */
+export const TUNNEL_ROOM_BYTES = 16_384;
+
 /** The type of a sealed body, both ways. */
 export const TUNNEL_TYPE = 'application/octet-stream';
 

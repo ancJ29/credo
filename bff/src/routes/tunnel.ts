@@ -4,6 +4,7 @@ import {
   PLAIN_ROUTES,
   ROUTES,
   scrambleJson,
+  TUNNEL_ROOM_BYTES,
   TUNNEL_TYPE,
   tunnelRequestSchema,
   type TunnelAnswer,
@@ -16,10 +17,10 @@ import { HttpError } from '../errors';
 
 /** The header the tunnel puts on the call it makes inside, and the gate looks for. */
 const MARK_HEADER = 'x-tunnel-mark';
-/** Fastify's own bound on a body, which a plain call meets, and the room an envelope needs on top
- * (the headers, the path, the nonce and the check): a call that fits plain fits tunnelled. */
+/** Fastify's own bound on a body, which a plain call meets; the tunnel's adds the envelope's room,
+ * so a call that fits plain fits tunnelled. */
 const PLAIN_LIMIT = 1_048_576;
-const ENVELOPE_ROOM = 16_384;
+const TUNNEL_LIMIT = PLAIN_LIMIT + TUNNEL_ROOM_BYTES;
 
 const isPlain = (method: string, url: string | undefined) =>
   PLAIN_ROUTES.some((route) => route.method === method && route.url === url);
@@ -54,13 +55,13 @@ export function registerTunnelRoutes(
   // a plain call of that type is a 400 there as a body of the wrong shape is.
   app.addContentTypeParser(
     TUNNEL_TYPE,
-    { parseAs: 'buffer', bodyLimit: PLAIN_LIMIT + ENVELOPE_ROOM },
+    { parseAs: 'buffer', bodyLimit: TUNNEL_LIMIT },
     (_request, body, done) => done(null, body),
   );
   app.post(
     ROUTES.request,
     exempt('the call inside declares its own entry; the tunnel changes nothing', {
-      bodyLimit: PLAIN_LIMIT + ENVELOPE_ROOM,
+      bodyLimit: TUNNEL_LIMIT,
     }),
     async (request, reply) => {
       // A body that is not bytes (another type, or none) is as unopenable as bytes that do not open.

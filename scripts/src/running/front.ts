@@ -1,9 +1,12 @@
 import { readFile } from 'node:fs/promises';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { extname, resolve, sep } from 'node:path';
+import { type BodyEncoding, TUNNEL_ROOM_BYTES } from '@credo/shared';
+import { pageWithEncoding } from './page';
 
-/** A logo is at most 200 KB; with the rest of a settings body nothing real nears a megabyte. */
-const MAX_BODY_BYTES = 1024 * 1024;
+/** A logo is at most 200 KB; with the rest of a settings body nothing real nears a megabyte. A
+ * sealed call adds the tunnel's room, as the BFF's limit does. */
+const MAX_BODY_BYTES = 1024 * 1024 + TUNNEL_ROOM_BYTES;
 
 const TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
@@ -52,14 +55,22 @@ export function createFront({
   staticDir,
   bffUrl,
   frontDoorKey = null,
+  bodyEncoding = 'off',
 }: {
   staticDir: string;
   bffUrl: string | null;
   /** The key the front adds to each `/api` call, as `x-front-door-key`, replacing any the caller
    * sent, as the real front door does; none under `pnpm fake`, which has no BFF to send it to. */
   frontDoorKey?: string | null;
+  /** `on` writes the meta that tells the page every call goes through the tunnel into the page it
+   * serves as `index.html`; `off` serves it byte for byte. */
+  bodyEncoding?: BodyEncoding;
 }) {
   const root = resolve(staticDir);
+  const index = resolve(root, 'index.html');
+  /** The page's own bytes, with the body encoding written into them when it is on. */
+  const withEncoding = (html: Buffer) =>
+    bodyEncoding === 'off' ? html : pageWithEncoding(html.toString('utf8'), bodyEncoding);
 
   async function api(request: IncomingMessage, response: ServerResponse, url: URL) {
     if (bffUrl === null) return sendError(response, 404, 'No BFF here');
@@ -96,7 +107,7 @@ export function createFront({
   /** The file the path names inside the UI's folder; anything else is the app's own page, which
    * routes it. A page that cannot be read answers 500 and leaves the front standing. */
   async function page(response: ServerResponse, pathname: string) {
-    let wanted = resolve(root, 'index.html');
+    let wanted = index;
     try {
       const candidate = resolve(root, `.${decodeURIComponent(pathname)}`);
       if (candidate.startsWith(root + sep)) wanted = candidate;
@@ -105,8 +116,8 @@ export function createFront({
     }
     try {
       const bytes = await readFile(wanted).catch(() => null);
-      if (bytes) return send(response, 200, bytes, TYPES[extname(wanted)]);
-      return send(response, 200, await readFile(resolve(root, 'index.html')), TYPES['.html']);
+      if (bytes && wanted !== index) return send(response, 200, bytes, TYPES[extname(wanted)]);
+      return send(response, 200, withEncoding(bytes ?? (await readFile(index))), TYPES['.html']);
     } catch {
       return sendError(response, 500, 'The page could not be read');
     }
