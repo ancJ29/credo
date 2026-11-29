@@ -5,7 +5,7 @@
 #   bash walk/run.sh <one walk> --only '<pattern>' [--fake-look] [--moved <screen>,…|all] [--lanes <1-8>] [--serial] [--checks]
 #   bash walk/run.sh <walk>… --fake-look [--moved <screen>,…|all] [--lanes <1-8>] [--serial] [--checks]
 #   bash walk/run.sh <walk>… --bytes <a run's folder>
-#   bash walk/run.sh --gh-build <folder> [<walk>…]      GitHub's three jobs (.github/workflows/walk.yml), never run by hand:
+#   bash walk/run.sh --gh-build <folder> [--only-file <file>|<walk>…]  GitHub's three jobs (.github/workflows/walk.yml), never run by hand:
 #   bash walk/run.sh --gh-shard <folder> <k>            the build once and the shards' plan, one shard's passes, and the
 #   bash walk/run.sh --gh-join <folder> [--write]       verdict (below, "THE DAY'S WALK ON GITHUB")
 #
@@ -38,6 +38,27 @@
 #             and new bases with their paths, removed.txt, bases.sha256 (every base of the tree, from the repo root) and run.txt.
 #             It keeps no steady record: nothing on a runner outlives the run.
 # `main` being in the tree is the session's check before the push: a runner's shallow checkout has no main.
+#
+# AFTER A RED, ONLY THE FAILED TESTS RUN AGAIN ON GITHUB (a part of the walk, never the verdict). The input is the pushed commit's
+# message, in lines of two forms (a push has no input field, and a hand-started run's inputs need the workflow on main):
+#   Walk-only: <walk>             every test of that walk
+#   Walk-only: <walk>: <title>    one test, its title as Playwright lists it ("describe test", as --checks and the verdict print it)
+# With no such line the run is the whole walk, the verdict. The workflow gives the lines to the build job through an environment
+# variable (a message is text it must not run), writes them to a file and calls --gh-build <folder> --only-file <file>:
+#   --gh-build   an unknown walk, or a title matching no test of its walk or more than one, refuses (exit 2, "== refused:"), the build
+#                job red within about a minute. The jobs are the named tests' passes (the fake where the walk has one, full-1, full-2),
+#                one a shard (at most 12); only what the named walks need is built (the services stack only for services).
+#                <folder>/part.txt (a line a walk: the walk, its fake's and its stack's tests named) says the run is a part.
+#   --gh-join    on a part it reads the same counts, counts the pictures against the bases only (--moved all, nothing written; --write
+#                is refused), and ends "== only: <n> of <m> tests green; <j> pictures moved between passes, <k> against the bases; a
+#                part of the walk, not the verdict" (red: "== only: red: …") and "== done", never "== verdict:". Exit 0 when every
+#                named test passed and every count between passes reads 0, 1 otherwise. A base enters only from a whole run's green.
+# A red run's last lines (the verdict's, or a part's before its "== only:") are the ready Walk-only lines, also in <folder>/only.txt
+# (the walk-verdict artifact): one line a failed test (its title read from that pass's Playwright output; for a walk with a stack a
+# test, the job's own pattern), one line, the whole walk, for a walk whose pictures differ between fake and full-1 or between full-1 and
+# full-2 (a picture is named by its screen, language and width, not by its test), and a pass that took fewer tests than listed names
+# its missing tests too. The session copies them into the empty commit's message (the index's step 1). Time: about 8 minutes on the
+# clock and about 14 runner minutes for one test, a part of the whole walk's 13 minutes and 80.
 #
 # Walks: piece-1, piece-2, admin-lists, office-orders, driver-deliveries, office-reconcile, operator, passkeys, services, root-password, team, delete-client (the table below). It takes every picture of each walk on the
 # fake UI (where the walk has one), then on the stack, then on fresh stacks again (only when it can matter, below), and counts raw the
@@ -338,9 +359,42 @@ gh_walk_args() { # sets gh_walks to the walks named, or all of them
   [ ${#gh_walks[@]} -gt 0 ] || while IFS= read -r a; do gh_walks+=("$a"); done <<<"$(walk_names)"
 }
 
-# --gh-build <folder> [<walk>…]: the stack, the services walk's stack and the fake built once into <folder>/build; the jobs of every
+# gh_only_parse <file>: the Walk-only lines of a commit message (or of a verdict's only.txt), one of two forms:
+#   Walk-only: <walk>              every test of that walk
+#   Walk-only: <walk>: <title>     one test, its title as Playwright lists it ("describe test")
+# Any other line is ignored. Sets gh_walks (the walks named, once each, in order) and gh_only_rows (a line a walk and title, the title
+# empty for a whole walk). An unknown walk, or no line at all, refuses.
+gh_only_parse() {
+  local line rest walk title
+  gh_walks=()
+  gh_only_rows=""
+  while IFS= read -r line || [ -n "$line" ]; do
+    line="${line%$'\r'}"
+    case "$line" in "Walk-only: "*) ;; *) continue ;; esac
+    rest="$(printf '%s' "${line#Walk-only: }" | sed 's/[[:space:]]*$//')"
+    case "$rest" in
+      *": "*)
+        walk="${rest%%: *}"
+        title="${rest#*: }"
+        ;;
+      *)
+        walk="$rest"
+        title=""
+        ;;
+    esac
+    walk_names | grep -qx "$walk" || gh_refuse "unknown walk '$walk' in the Walk-only lines (walks: $(walk_names | tr '\n' ' '))"
+    case " ${gh_walks[*]-} " in *" $walk "*) ;; *) gh_walks+=("$walk") ;; esac
+    gh_only_rows+="$walk"$'\t'"$title"$'\n'
+  done <"$1"
+  [ ${#gh_walks[@]} -gt 0 ] || gh_refuse "no Walk-only line in $1"
+}
+
+# --gh-build <folder> [--only-file <file>] [<walk>…]: the stack, the services walk's stack and the fake built once into <folder>/build; the jobs of every
 # pass (every walk's fake, full-1 and full-2; a walk with a stack a test, one job a test) packed into at most 12 shards, longest
 # first, each into the least-loaded shard, so equal jobs (a test's two stack passes) fall into different shards.
+# With --only-file <file> the run is a part: the walks and tests the file's Walk-only lines name, their three passes (the fake where
+# the walk has one, full-1, full-2), a test a job where the walk has a stack a test; <folder>/part.txt (a line a walk: the walk, its
+# fake's and its stack's tests named) says so. A walk unknown, a title matching no test of its walk or more than one, refuses.
 gh_build() {
   gh_on_runner --gh-build
   local folder="${1:-}"
@@ -348,24 +402,72 @@ gh_build() {
   mkdir -p "$folder" || gh_refuse "cannot make $folder"
   folder="$(cd "$folder" && pwd)"
   shift
-  gh_walk_args "$@"
+  local part="" gh_only_rows="" plan=""
+  if [ "${1:-}" = --only-file ]; then
+    [ -n "${2:-}" ] && [ -f "$2" ] || gh_refuse "--only-file needs a file: ${2:-none given}"
+    [ $# -eq 2 ] || gh_refuse "--only-file names the walks: no walk is named beside it"
+    part=yes
+    gh_only_parse "$2"
+  else
+    gh_walk_args "$@"
+  fi
   gh_toolchain pw
   local walk project titles n pattern title test_patterns="" need_stack="" need_fake="" demo_build="" built_what=""
+  local sel whole sel_pat fake_n full_n full_total=0 fake_pat pass_pat c
   for walk in "${gh_walks[@]}"; do
-    for project in "$(walk_field "$walk" 3)" "$(walk_field "$walk" 4)"; do
+    sel=""
+    whole=yes
+    sel_pat=""
+    fake_n=0
+    full_n=0
+    fake_pat=""
+    pass_pat=""
+    if [ -n "$part" ]; then
+      sel="$(printf '%s' "$gh_only_rows" | awk -F'\t' -v w="$walk" '$1 == w && $2 != "" && !seen[$2]++ { print $2 }')"
+      if ! printf '%s' "$gh_only_rows" | awk -F'\t' -v w="$walk" '$1 == w && $2 == "" { f = 1 } END { exit !f }'; then
+        whole=""
+        while IFS= read -r title; do
+          pattern="$(printf '%s' "$title" | regex_escape)"
+          sel_pat="${sel_pat:+$sel_pat|}$pattern"
+        done <<<"$sel"
+      fi
+    fi
+    for project in "$(walk_field "$walk" 4)" "$(walk_field "$walk" 3)"; do
       [ "$project" != - ] || continue
       titles="$(list_titles "$project")"
       n="$(printf '%s\n' "$titles" | sed '/^$/d' | wc -l | tr -d ' ')"
       [ "$n" -gt 0 ] || gh_refuse "Playwright lists no test for project $project ($walk)"
       echo "  $walk: $project lists $n tests"
-      if [ "$project" = "$(walk_field "$walk" 4)" ] && [ "$(walk_field "$walk" 5)" = test ]; then
-        while IFS= read -r title; do
-          pattern="$(printf '%s' "$title" | regex_escape)"
-          [ "$(gh_titles_n_pattern "$project" "$pattern")" = 1 ] || gh_refuse "the pattern for '$title' does not match exactly 1 test"
-          test_patterns="$test_patterns$walk"$'\t'"$pattern"$'\n'
-        done <<<"$titles"
+      if [ "$project" = "$(walk_field "$walk" 4)" ]; then
+        full_n="$n"
+        full_total="$n"
+        if [ -z "$whole" ]; then
+          # a part: each title must match exactly one test of the walk's stack project
+          while IFS= read -r title; do
+            pattern="$(printf '%s' "$title" | regex_escape)"
+            c="$(gh_titles_n_pattern "$project" "$pattern")"
+            [ "$c" = 1 ] || gh_refuse "'$title' matches $c tests of $walk (project $project), and exactly 1 is needed: walk/run.sh $walk --checks lists the titles"
+            [ "$(walk_field "$walk" 5)" != test ] || test_patterns="$test_patterns$walk"$'\t'"$pattern"$'\n'
+          done <<<"$sel"
+          full_n="$(gh_titles_n_pattern "$project" "$sel_pat")"
+          pass_pat="$sel_pat"
+        elif [ "$(walk_field "$walk" 5)" = test ]; then
+          while IFS= read -r title; do
+            pattern="$(printf '%s' "$title" | regex_escape)"
+            [ "$(gh_titles_n_pattern "$project" "$pattern")" = 1 ] || gh_refuse "the pattern for '$title' does not match exactly 1 test"
+            test_patterns="$test_patterns$walk"$'\t'"$pattern"$'\n'
+          done <<<"$titles"
+        fi
+      else
+        fake_n="$n"
+        if [ -z "$whole" ]; then
+          fake_n="$(gh_titles_n_pattern "$project" "$sel_pat")"
+          [ "$fake_n" -gt 0 ] || gh_refuse "the named tests of $walk match no test of its fake (project $project)"
+          fake_pat="$sel_pat"
+        fi
       fi
     done
+    plan="$plan$walk"$'\t'"$full_total"$'\t'"$fake_pat"$'\t'"$pass_pat"$'\t'"$fake_n"$'\t'"$full_n"$'\n'
     [ "$walk" = services ] || need_stack=yes
     [ "$(walk_field "$walk" 3)" = - ] || need_fake=yes
   done
@@ -395,24 +497,31 @@ gh_build() {
   if [ -n "$need_fake" ]; then gh_build_one fake fake && built_what="${built_what:+$built_what, }fake"; fi
   echo "  built once: ${built_what:-nothing} in $folder/build (elapsed $(elapsed))"
 
-  # The jobs: weight (tenths of a second, at least 1), phase, order, walk, which of how many, the test's pattern or nothing.
-  local order=0 w phase weight ntests idx pat
+  # The jobs: weight (tenths of a second, at least 1), phase, order, walk, which of how many, the test's pattern or nothing. In a part
+  # a walk's weights are scaled by the share of its tests that run.
+  local order=0 w phase weight ntests idx pat full_total_w full_n_w
   : >"$folder/jobs.raw"
   for w in "${gh_walks[@]}"; do
     [ "$(walk_field "$w" 3)" != - ] || continue
     order=$((order + 1))
-    weight=$(($(walk_field "$w" 9) * 10))
-    printf '%s\tfake\t%s\t%s\t1\t1\t\n' "$((weight > 0 ? weight : 1))" "$order" "$w" >>"$folder/jobs.raw"
+    full_total_w="$(printf '%s' "$plan" | awk -F'\t' -v w="$w" '$1 == w { print $2 }')"
+    full_n_w="$(printf '%s' "$plan" | awk -F'\t' -v w="$w" '$1 == w { print $6 }')"
+    pat="$(printf '%s' "$plan" | awk -F'\t' -v w="$w" '$1 == w { print $3 }')"
+    weight=$(($(walk_field "$w" 9) * 10 * full_n_w / full_total_w))
+    printf '%s\tfake\t%s\t%s\t1\t1\t%s\n' "$((weight > 0 ? weight : 1))" "$order" "$w" "$pat" >>"$folder/jobs.raw"
   done
   for w in "${gh_walks[@]}"; do
+    full_total_w="$(printf '%s' "$plan" | awk -F'\t' -v w="$w" '$1 == w { print $2 }')"
+    full_n_w="$(printf '%s' "$plan" | awk -F'\t' -v w="$w" '$1 == w { print $6 }')"
     for phase in full-1 full-2; do
       if [ "$(walk_field "$w" 5)" = pass ]; then
         order=$((order + 1))
-        weight=$(($(walk_field "$w" 8) * 10))
-        printf '%s\t%s\t%s\t%s\t1\t1\t\n' "$((weight > 0 ? weight : 1))" "$phase" "$order" "$w" >>"$folder/jobs.raw"
+        weight=$(($(walk_field "$w" 8) * 10 * full_n_w / full_total_w))
+        pat="$(printf '%s' "$plan" | awk -F'\t' -v w="$w" '$1 == w { print $4 }')"
+        printf '%s\t%s\t%s\t%s\t1\t1\t%s\n' "$((weight > 0 ? weight : 1))" "$phase" "$order" "$w" "$pat" >>"$folder/jobs.raw"
       else
         ntests="$(printf '%s' "$test_patterns" | awk -F'\t' -v w="$w" '$1 == w' | wc -l | tr -d ' ')"
-        weight=$(($(walk_field "$w" 8) * 10 / ntests))
+        weight=$(($(walk_field "$w" 8) * 10 / full_total_w))
         idx=0
         while IFS= read -r pat; do
           idx=$((idx + 1))
@@ -422,6 +531,10 @@ gh_build() {
       fi
     done
   done
+  if [ -n "$part" ]; then
+    printf '%s' "$plan" | awk -F'\t' -v OFS='\t' '{ print $1, $5, $6 }' >"$folder/part.txt"
+    echo "  a part of the walk: $(awk -F'\t' '{ n += $3 } END { print n + 0 }' "$folder/part.txt") tests in $(wc -l <"$folder/part.txt" | tr -d ' ') walks, not the verdict"
+  fi
   local job_total
   job_total="$(wc -l <"$folder/jobs.raw" | tr -d ' ')"
   sort -t $'\t' -k1,1nr -k2,2 -k3,3n "$folder/jobs.raw" | awk -F'\t' -v OFS='\t' -v max=12 -v n="$job_total" -v dir="$folder/shards" '
@@ -529,6 +642,9 @@ gh_join() {
       *) gh_refuse "--gh-join takes only --write, not '$a'" ;;
     esac
   done
+  local part=""
+  [ ! -f "$folder/part.txt" ] || part=yes
+  [ -z "$part" ] || [ -z "$write" ] || gh_refuse "a part of the walk writes no base: --write is for a whole run"
   gh_toolchain node
   [ -s "$folder/walks.txt" ] || gh_refuse "no walks.txt in $folder: the build's plan is missing"
   local walks=() w verdicts=() reds=() red_walks=" " results="$folder/results.txt" f
@@ -562,6 +678,7 @@ gh_join() {
     done <"$f"
   done
   echo "  $put pictures put back from their bases"
+  part_n() { awk -F'\t' -v w="$1" -v c="$2" '$1 == w { print $c }' "$folder/part.txt"; } # <walk> <column: 2 its fake's tests, 3 its stack's>
   read_passes() { # <phase> <walk> <expected tests>
     local phase="$1" pw="$2" want="$3" got bad
     got="$(awk -v p="$phase" -v w="$pw" '$1 == p && $2 == w { n += $5 } END { print n + 0 }' "$results")"
@@ -573,6 +690,12 @@ gh_join() {
     fi
   }
   for w in "${walks[@]}"; do
+    if [ -n "$part" ]; then
+      [ "$(walk_field "$w" 3)" = - ] || read_passes fake "$w" "$(part_n "$w" 2)"
+      read_passes full-1 "$w" "$(part_n "$w" 3)"
+      read_passes full-2 "$w" "$(part_n "$w" 3)"
+      continue
+    fi
     [ "$(walk_field "$w" 3)" = - ] || read_passes fake "$w" "$(gh_titles_n "$(walk_field "$w" 3)")"
     read_passes full-1 "$w" "$(gh_titles_n "$(walk_field "$w" 4)")"
     read_passes full-2 "$w" "$(gh_titles_n "$(walk_field "$w" 4)")"
@@ -601,7 +724,7 @@ gh_join() {
     done <<<"$(printf '%s\n' "$out" | sed -n 's/^  moved \([^ :]*\.png\):.*/\1/p')"
   }
   echo "== 4/6 the raw count: every pixel that moved (elapsed $(elapsed))"
-  local out rc label opts
+  local out rc label opts between=0 against=0 cm cn moved_walks=" "
   gh_compare() { # <id> <label> <dir a> <dir b> [options…]
     local id="$1" label="$2" da="$3" db="$4"
     shift 4
@@ -610,6 +733,17 @@ gh_join() {
     rc=$?
     out="$(cat "$folder/compare-$id.out")"
     echo "$out"
+    # the pictures that moved or are new, from the comparison's own count line (a part prints them)
+    cm="$(printf '%s\n' "$out" | grep '^compare ' | head -1 | sed -n 's/^compare .*: [0-9]* pictures, \([0-9]*\) moved, \([0-9]*\) new.*/\1/p')"
+    cn="$(printf '%s\n' "$out" | grep '^compare ' | head -1 | sed -n 's/^compare .*: [0-9]* pictures, \([0-9]*\) moved, \([0-9]*\) new.*/\2/p')"
+    case "$id" in
+      *-full-1-bases) against=$((against + ${cm:-0} + ${cn:-0})) ;;
+      *)
+        between=$((between + ${cm:-0} + ${cn:-0}))
+        # a walk whose pictures differ between passes: the ready lines name it whole
+        [ "${cm:-0}" -eq 0 ] || moved_walks+="$(printf '%s' "$id" | sed 's/-fake-full-1$//; s/-full-1-full-2$//') "
+        ;;
+    esac
     verdicts+=("$(printf '%s\n' "$out" | sed -n 1p | sed 's/^compare //'): $(printf '%s\n' "$out" | tail -1)")
     [ "$rc" -eq 0 ] || keep_moved "$id" "$out" "$da" "$db"
   }
@@ -627,7 +761,8 @@ gh_join() {
       red_walks+="$w "
     }
     opts=(--bases --raw "$folder/raw.txt" --moved all)
-    [ -z "$write" ] || opts+=(--allow-retired)
+    # a base of a test that did not run has no picture: retired, not red
+    [ -z "$write$part" ] || opts+=(--allow-retired)
     gh_compare "$w-full-1-bases" "full-1 to the bases: $w" "$folder/full-1/$w" "$folder/bases-view/$w" "${opts[@]}"
     [ "$rc" -eq 0 ] || {
       reds+=("full-1 to the bases: $w")
@@ -636,7 +771,9 @@ gh_join() {
   done
 
   echo "== 5/6 the bases (elapsed $(elapsed))"
-  if [ -z "$write" ]; then
+  if [ -n "$part" ]; then
+    echo "  not asked: a part of the walk writes no base"
+  elif [ -z "$write" ]; then
     echo "  not asked (--write)"
   else
     local dir suffix picture written pre changed=0
@@ -681,16 +818,120 @@ gh_join() {
     echo "  $changed bases changed or new, $(wc -l <"$folder/bases/removed.txt" | tr -d ' ') removed, $(wc -l <"$folder/bases/bases.sha256" | tr -d ' ') bases in the tree; in $folder/bases"
   fi
 
+  # gh_only_lines: the ready Walk-only lines of a red run into <folder>/only.txt: one line a failed test (its title from that pass's
+  # Playwright output, or, for a walk with a stack a test, from the job's own pattern), and one line, the whole walk, where pictures
+  # differ between fake and full-1 or between full-1 and full-2 (a picture is named by its screen, language and width, not by its test).
+  # A pass that took fewer tests than listed names its missing tests too.
+  gh_only_lines() {
+    local only_whole="$moved_walks" only_tests="" sf k n phase jw pat row rc_j got_j bad kind project outf title want_n lt_args=() oline
+    if [ ! -d "$folder/shards" ]; then
+      # no plan of the jobs: a walk with a red pass is named whole
+      only_whole+="$red_walks"
+    else
+      for sf in "$folder"/shards/*.txt; do
+        [ -e "$sf" ] || continue
+        k="$(basename "$sf" .txt)"
+        n=0
+        while IFS=$'\t' read -r phase jw _ _ pat; do
+          n=$((n + 1))
+          kind="$(walk_field "$jw" 5)"
+          row="$(awk -v p="$phase" -v w="$jw" -v n="$n" '$1 == p && $2 == w && $3 == n { print $4 " " $5 }' "$folder/results-$k.txt" 2>/dev/null | head -1)"
+          bad=""
+          if [ -z "$row" ]; then
+            bad=yes
+          else
+            rc_j="${row%% *}"
+            got_j="${row##* }"
+            [ "$rc_j" = 0 ] || bad=yes
+            if [ -z "$bad" ] && [ "$kind" = test ] && [ "$phase" != fake ] && [ "$got_j" != 1 ]; then bad=yes; fi
+            if [ -z "$bad" ]; then
+              case "$red_walks" in
+                *" $jw "*)
+                  # a walk that took too few tests: this pass is bad when it took fewer than it was to
+                  if [ "$phase" = fake ]; then project="$(walk_field "$jw" 3)"; else project="$(walk_field "$jw" 4)"; fi
+                  lt_args=()
+                  [ -z "$pat" ] || lt_args=(-g "$pat")
+                  want_n="$(list_titles "$project" ${lt_args[@]+"${lt_args[@]}"} | sed '/^$/d' | wc -l | tr -d ' ')"
+                  [ "$got_j" = "$want_n" ] || bad=yes
+                  ;;
+              esac
+            fi
+          fi
+          [ -n "$bad" ] || continue
+          if [ "$kind" = test ] && [ "$phase" != fake ]; then
+            only_tests+="$jw"$'\t'"$(printf '%s' "$pat" | sed 's/\\\(.\)/\1/g')"$'\n'
+            continue
+          fi
+          if [ "$phase" = fake ]; then project="$(walk_field "$jw" 3)"; else project="$(walk_field "$jw" 4)"; fi
+          outf="$folder/shard-$k/out/$phase-$jw-$n.out"
+          lt_args=()
+          [ -z "$pat" ] || lt_args=(-g "$pat")
+          if [ -f "$outf" ] && plain <"$outf" | grep -Eq '^[[:space:]]+(✓|✘|[0-9]+\)) '; then
+            plain <"$outf" | grep -E '^[[:space:]]+✓[[:space:]]+[0-9]+ \[' | sed -E 's/^[[:space:]]+✓[[:space:]]+[0-9]+ //' | gh_pw_title >"$folder/.passed"
+            list_titles "$project" ${lt_args[@]+"${lt_args[@]}"} | sed '/^$/d' >"$folder/.listed"
+            while IFS= read -r title; do
+              [ -z "$title" ] || only_tests+="$jw"$'\t'"$title"$'\n'
+            done <<<"$(awk 'NR == FNR { p[$0] = 1; next } !($0 in p)' "$folder/.passed" "$folder/.listed")"
+            rm -f "$folder/.passed" "$folder/.listed"
+          elif [ -z "$pat" ]; then
+            only_whole+="$jw "
+          else
+            while IFS= read -r title; do
+              [ -z "$title" ] || only_tests+="$jw"$'\t'"$title"$'\n'
+            done <<<"$(list_titles "$project" "${lt_args[@]}" | sed '/^$/d')"
+          fi
+        done <"$sf"
+      done
+    fi
+    for oline in "${walks[@]}"; do
+      case "$only_whole" in
+        *" $oline "*) echo "Walk-only: $oline" ;;
+        *) printf '%s' "$only_tests" | awk -F'\t' -v w="$oline" '$1 == w && !seen[$2]++ { print "Walk-only: " w ": " $2 }' ;;
+      esac
+    done >"$folder/only.txt"
+  }
+
   echo "== 6/6 the verdict (elapsed $(elapsed))"
   printf '  %s\n' ${verdicts[@]+"${verdicts[@]}"}
+  : >"$folder/only.txt"
+  [ ${#reds[@]} -eq 0 ] || gh_only_lines
+  gh_only_print() {
+    [ -s "$folder/only.txt" ] || return 0
+    echo "-- run again alone: the next push's commit message carries these lines ($folder/only.txt)"
+    cat "$folder/only.txt"
+  }
+  if [ -n "$part" ]; then
+    # a part of the walk is not the walk: the last lines are "== only:" and "== done", never "== verdict:"
+    local o_got=0 o_want=0 o_w o_min o_p
+    for o_w in "${walks[@]}"; do
+      o_want=$((o_want + $(part_n "$o_w" 3)))
+      o_min="$(awk -v w="$o_w" -v hf="$([ "$(walk_field "$o_w" 3)" = - ] && echo 0 || echo 1)" '$2 == w { n[$1] += $5 } END { m = n["full-1"] + 0; if (n["full-2"] + 0 < m) m = n["full-2"] + 0; if (hf == 1 && n["fake"] + 0 < m) m = n["fake"] + 0; print m }' "$results")"
+      o_p="$o_min"
+      o_got=$((o_got + o_p))
+    done
+    local o_tail="$o_got of $o_want tests green; $between pictures moved between passes, $against against the bases; a part of the walk, not the verdict"
+    if [ ${#reds[@]} -eq 0 ]; then
+      echo "== only: $o_tail"
+      echo "== done at $(date '+%H:%M:%S') (elapsed $(elapsed))"
+      exit 0
+    fi
+    gh_only_print
+    echo "== only: red: $(printf '%s; ' "${reds[@]}")$o_tail"
+    echo "== done at $(date '+%H:%M:%S') (elapsed $(elapsed))"
+    exit 1
+  fi
   if [ ${#reds[@]} -eq 0 ]; then
     echo "== verdict: green: ${#verdicts[@]} comparisons, every raw count as asked; results in $folder"
     echo "== done at $(date '+%H:%M:%S') (elapsed $(elapsed))"
     exit 0
   fi
   echo "== verdict: red: $(printf '%s; ' "${reds[@]}")with the raw counts above; the moved pictures are in $folder/moved"
+  gh_only_print
   echo "== done at $(date '+%H:%M:%S') (elapsed $(elapsed))"
   exit 1
+}
+gh_pw_title() { # Playwright's lines "[project] › file › describe › test (1.2s)" on stdin: "describe test", as list_titles prints them
+  sed -E 's/ \(retry #[0-9]+\)//; s/[[:space:]]*\([0-9.]+(ms|s|m)\)[[:space:]]*$//; s/ ─.*$//' | awk -F' › ' 'NF > 1 { print $(NF - 1) " " $NF }'
 }
 gh_titles_n() { list_titles "$1" | sed '/^$/d' | wc -l | tr -d ' '; } # <project>: how many tests Playwright lists
 

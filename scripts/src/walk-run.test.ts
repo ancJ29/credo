@@ -135,7 +135,14 @@ case " $* " in
       case " $* " in *" --project $SHIM_SLOW_PROJECT "*) sleep "\${SHIM_SLOW_SECS:-2}"; echo "slow pass done" ;; esac
     fi
     if [ -n "$SHIM_RED_PROJECT" ]; then
-      case " $* " in *" --project $SHIM_RED_PROJECT "*) echo "  0 passed"; exit 1 ;; esac
+      # entries "project" or "project:part of the pattern", apart by spaces; SHIM_RED_LINE is what Playwright would have printed
+      for red in $SHIM_RED_PROJECT; do
+        case " $* " in
+          *" --project \${red%%:*} "*)
+            sub=""; case "$red" in *:*) sub="\${red#*:}" ;; esac
+            case "$last" in *"$sub"*) [ -z "$SHIM_RED_LINE" ] || printf '%b\n' "$SHIM_RED_LINE"; echo "  0 passed"; exit 1 ;; esac ;;
+        esac
+      done
     fi
     if [ -n "$SHIM_SLEEP_DIR" ]; then
       [ -z "$SHIM_LOCK" ] || mkdir "$SHIM_LOCK" 2>/dev/null
@@ -2297,5 +2304,228 @@ describe('walk/run.sh on GitHub: --gh-build, --gh-shard and --gh-join', () => {
     expect(git(l.tree, 'status', '--porcelain')).toBe('');
     expect(readFileSync(join(folder, 'bases/removed.txt'), 'utf8')).toBe('');
     expect(existsSync(join(folder, 'bases/walk'))).toBe(false);
+  });
+});
+
+describe('walk/run.sh on GitHub, after a red: --only-file, a part’s join, and the ready Walk-only lines', () => {
+  const GH = { GITHUB_ACTIONS: 'true' };
+  const TITLE = 'a walk on a pc (1280) walks screen 3';
+  const PATTERN = 'a walk on a pc \\(1280\\) walks screen 3';
+  const bases = (l: ReturnType<typeof layout>, screen: string) =>
+    join(l.tree, `walk/specs/operator.spec.ts-snapshots/${screen}-en-390-operator-full-linux.png`);
+  /** A tree whose operator bases (s2, s3) are committed, equal to what the stand-ins take. */
+  function based() {
+    const l = layout();
+    mkdirSync(join(l.tree, 'walk/specs/operator.spec.ts-snapshots'), { recursive: true });
+    for (const screen of ['s2', 's3'])
+      writeFileSync(bases(l, screen), readFileSync(pictures.plain));
+    git(l.tree, 'add', '.');
+    git(l.tree, 'commit', '-q', '-m', 'bases');
+    return l;
+  }
+  const shardLines = (folder: string) =>
+    readdirSync(join(folder, 'shards'))
+      .filter((f) => f.endsWith('.txt'))
+      .flatMap((f) =>
+        readFileSync(join(folder, 'shards', f), 'utf8')
+          .split('\n')
+          .filter(Boolean),
+      )
+      .sort();
+  const shardCount = (folder: string) =>
+    readdirSync(join(folder, 'shards')).filter((f) => f.endsWith('.txt')).length;
+  const onlyFile = (l: ReturnType<typeof layout>, ...lines: string[]) => {
+    const file = join(l.root, `only-${count++}.txt`);
+    writeFileSync(file, lines.join('\n') + '\n');
+    return file;
+  };
+  /** The build from an only-file, then every shard: what the jobs of a part do on a runner. */
+  function partWalked(l: ReturnType<typeof layout>, file: string, env: Setup = {}) {
+    const folder = join(l.root, `gh-${count++}`);
+    const built = run(l, ['--gh-build', folder, '--only-file', file], { ...GH, ...env });
+    expect(built.code).toBe(0);
+    const codes: Array<number | null> = [];
+    for (let k = 1; k <= shardCount(folder); k++)
+      codes.push(run(l, ['--gh-shard', folder, String(k)], { ...GH, ...env }).code);
+    return { folder, codes, built: built.out };
+  }
+  const lastLine = (out: string) => out.trimEnd().split('\n').slice(-1)[0];
+
+  it('--gh-build --only-file makes exactly the named tests’ jobs, one a shard, and builds only what they need', () => {
+    const l = layout();
+    const folder = join(l.root, 'gh');
+    const buildLog = join(l.root, 'build.log');
+    const file = onlyFile(
+      l,
+      'a line of the message that is not one',
+      'Walk-only: admin-lists',
+      `Walk-only: operator: ${TITLE}`,
+      'Walk-only: admin-lists',
+    );
+
+    const { out, code } = run(l, ['--gh-build', folder, '--only-file', file], {
+      ...GH,
+      SHIM_BUILD_LOG: buildLog,
+    });
+
+    expect(code).toBe(0);
+    // admin-lists whole: its fake, full-1, full-2; operator's one test: its fake, full-1, full-2: 6 jobs, 6 shards, one a shard
+    expect(out).toContain('6 jobs in 6 shards');
+    expect(shardCount(folder)).toBe(6);
+    expect(shardLines(folder)).toEqual(
+      [
+        'fake\tadmin-lists\t1\t1\t',
+        'full-1\tadmin-lists\t1\t1\t',
+        'full-2\tadmin-lists\t1\t1\t',
+        `fake\toperator\t1\t1\t${PATTERN}`,
+        `full-1\toperator\t1\t1\t${PATTERN}`,
+        `full-2\toperator\t1\t1\t${PATTERN}`,
+      ].sort(),
+    );
+    expect(readFileSync(join(folder, 'walks.txt'), 'utf8')).toBe('admin-lists\noperator\n');
+    expect(readFileSync(join(folder, 'part.txt'), 'utf8')).toBe(
+      'admin-lists\t2\t2\noperator\t1\t1\n',
+    );
+    expect(out.trimEnd().split('\n').slice(-1)[0]).toBe('[1,2,3,4,5,6]');
+    // the services walk is not named: its stack is not built
+    expect(readFileSync(buildLog, 'utf8').trim().split('\n')).toEqual([
+      `stack ${folder}/build/stack CREDO_BUILD=unset`,
+      `fake ${folder}/build/fake CREDO_BUILD=unset`,
+    ]);
+  });
+
+  it('--gh-build --only-file refuses an unknown walk, a title that matches no test, and one that matches more than one', () => {
+    const l = layout();
+    const folder = join(l.root, 'gh');
+
+    refusedWith(
+      l,
+      ['--gh-build', folder, '--only-file', onlyFile(l, 'Walk-only: nowhere')],
+      /== refused: unknown walk 'nowhere'/,
+      GH,
+    );
+    refusedWith(
+      l,
+      ['--gh-build', folder, '--only-file', onlyFile(l, `Walk-only: operator: ${TITLE}`)],
+      /== refused: 'a walk on a pc \(1280\) walks screen 3' matches 0 tests of operator/,
+      { ...GH, SHIM_MATCHES: '0' },
+    );
+    refusedWith(
+      l,
+      ['--gh-build', folder, '--only-file', onlyFile(l, `Walk-only: operator: ${TITLE}`)],
+      /== refused: 'a walk on a pc \(1280\) walks screen 3' matches 2 tests of operator/,
+      { ...GH, SHIM_MATCHES: '2' },
+    );
+    refusedWith(
+      l,
+      ['--gh-build', folder, '--only-file', onlyFile(l, 'nothing to run again here')],
+      /== refused: no Walk-only line in /,
+      GH,
+    );
+    expect(existsSync(join(folder, 'shards'))).toBe(false);
+  });
+
+  it('--gh-join of a part ends "== only:" and never "== verdict:", writes no base, and exits 0 when its tests passed and no count moved', () => {
+    const l = based();
+    const { folder, codes } = partWalked(l, onlyFile(l, `Walk-only: operator: ${TITLE}`));
+    expect(codes.every((c) => c === 0)).toBe(true);
+
+    const { out, code } = run(l, ['--gh-join', folder], GH);
+
+    expect(code, out).toBe(0);
+    expect(out).toContain('operator: 1 of 1 tests passed');
+    expect(out).toContain(
+      '== only: 1 of 1 tests green; 0 pictures moved between passes, 0 against the bases; a part of the walk, not the verdict',
+    );
+    expect(out).not.toContain('== verdict:');
+    expect(lastLine(out)).toMatch(/^== done at /);
+    expect(existsSync(join(folder, 'bases'))).toBe(false);
+    expect(git(l.tree, 'status', '--porcelain')).toBe('');
+    // a part gives no base even when asked
+    expect(run(l, ['--gh-join', folder, '--write'], GH).out).toMatch(
+      /== refused: a part of the walk writes no base/,
+    );
+  });
+
+  it('--gh-join of a part exits 1 on a red count between passes, and still no verdict line', () => {
+    const l = based();
+    const { folder } = partWalked(l, onlyFile(l, `Walk-only: operator: ${TITLE}`), {
+      SHIM_MOVED_IN: 'full-2',
+    });
+
+    const { out, code } = run(l, ['--gh-join', folder], GH);
+
+    expect(code, out).toBe(1);
+    expect(out).toMatch(
+      /== only: red: .*full-1 to full-2: operator; 1 of 1 tests green; 1 pictures moved between passes, 0 against the bases; a part of the walk, not the verdict/,
+    );
+    expect(out).not.toContain('== verdict:');
+    expect(existsSync(join(folder, 'bases'))).toBe(false);
+    expect(git(l.tree, 'status', '--porcelain')).toBe('');
+    expect(lastLine(out)).toMatch(/^== done at /);
+  });
+
+  describe('the ready lines of a red run', () => {
+    /** The whole run of two walks, one with a stack a test (operator) and one with a stack a pass (admin-lists), then its join. */
+    function reddened(env: Setup, walks = ['operator', 'admin-lists']) {
+      const l = based();
+      const folder = join(l.root, 'gh');
+      expect(run(l, ['--gh-build', folder, ...walks], { ...GH, ...env }).code).toBe(0);
+      for (let k = 1; k <= shardCount(folder); k++)
+        run(l, ['--gh-shard', folder, String(k)], { ...GH, ...env });
+      const joined = run(l, ['--gh-join', folder], { ...GH, ...env });
+      return { l, folder, ...joined };
+    }
+    const RED_LINES =
+      '  ✓  1 [lists-full] › lists.spec.ts:1:1 › a walk on a pc (1280) › walks screen 2 (1ms)\\n' +
+      '  1) [lists-full] › lists.spec.ts:1:1 › a walk on a pc (1280) › walks screen 3 ─────────';
+
+    it('name a failed test of a walk with a stack a test and one of a walk with a stack a pass, by their titles exactly', () => {
+      const { out, code, folder } = reddened({
+        SHIM_RED_PROJECT: 'operator-full:3 lists-full',
+        SHIM_RED_LINE: RED_LINES,
+      });
+
+      const ready = [`Walk-only: operator: ${TITLE}`, `Walk-only: admin-lists: ${TITLE}`];
+      expect(code).toBe(1);
+      expect(out).toMatch(/== verdict: red: /);
+      expect(readFileSync(join(folder, 'only.txt'), 'utf8').trimEnd().split('\n')).toEqual(ready);
+      // printed at the end of the verdict, before "== done"
+      const lines = out.trimEnd().split('\n');
+      expect(lines.slice(-3)).toEqual(
+        [...ready, expect.stringMatching(/^== done at /)].slice(0, 3),
+      );
+    });
+
+    it('name a walk whose pictures differ between passes whole', () => {
+      const { out, code, folder } = reddened({ SHIM_MOVED_IN: 'full-2' }, ['operator']);
+
+      expect(code).toBe(1);
+      expect(readFileSync(join(folder, 'only.txt'), 'utf8')).toBe('Walk-only: operator\n');
+      expect(out).toMatch(/\nWalk-only: operator\n== done at /);
+    });
+
+    it('are read back by --only-file into the same jobs', () => {
+      const { l, folder } = reddened({
+        SHIM_RED_PROJECT: 'operator-full:3 lists-full',
+        SHIM_RED_LINE: RED_LINES,
+      });
+      const again = join(l.root, 'gh-again');
+
+      const { code } = run(l, ['--gh-build', again, '--only-file', join(folder, 'only.txt')], GH);
+
+      expect(code).toBe(0);
+      // each walk's one test: its fake, full-1 and full-2, the title as a pattern
+      expect(shardLines(again)).toEqual(
+        ['operator', 'admin-lists']
+          .flatMap((walk) =>
+            ['fake', 'full-1', 'full-2'].map((phase) => `${phase}\t${walk}\t1\t1\t${PATTERN}`),
+          )
+          .sort(),
+      );
+      expect(readFileSync(join(again, 'part.txt'), 'utf8')).toBe(
+        'operator\t1\t1\nadmin-lists\t1\t1\n',
+      );
+    });
   });
 });
