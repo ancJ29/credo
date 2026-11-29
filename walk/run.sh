@@ -231,12 +231,13 @@ for arg in "$@"; do
   case "$arg" in -*) ;; *) walk_names | grep -qx "$arg" && names="$names-$arg" ;; esac
 done
 case " $* " in *" --fake-look "*) names="$names-look" ;; esac
+case " $* " in *" --only "*) names="$names-only" ;; esac
 logdir="$root/logs"
 mkdir -p "$logdir" 2>/dev/null
 log="$logdir/$(date '+%Y%m%d-%H%M')-walk${names:--none}.log"
 
 main() {
-  local interrupted="" walks=() moved="" write="" checks_only="" bytes_from="" serial="" lanes=4 lanes_given="" steady_all="" look=""
+  local interrupted="" walks=() moved="" write="" checks_only="" bytes_from="" serial="" lanes=4 lanes_given="" steady_all="" look="" only="" only_args=()
   trap 'interrupted="at $(elapsed)"' INT TERM HUP
   refuse() {
     echo "== refused: $1"
@@ -254,6 +255,12 @@ main() {
       --checks) checks_only=yes ;;
       --steady) steady_all=yes ;;
       --fake-look) look=yes ;;
+      --only)
+        [ $# -ge 2 ] && [ "${2#-}" = "$2" ] || refuse "--only needs a pattern: the part of a test's title to run again"
+        only="$2"
+        only_args=(-g "$2")
+        shift
+        ;;
       --serial)
         serial=yes
         lanes=1
@@ -271,7 +278,7 @@ main() {
         bytes_from="$2"
         shift
         ;;
-      -*) refuse "unknown option $1 (walks: $(walk_names | tr '\n' ' '); options: --moved --write --checks --lanes --serial --steady --fake-look --bytes)" ;;
+      -*) refuse "unknown option $1 (walks: $(walk_names | tr '\n' ' '); options: --moved --write --checks --lanes --serial --steady --fake-look --only --bytes)" ;;
       *)
         walk_names | grep -qx "$1" || refuse "unknown walk '$1' (walks: $(walk_names | tr '\n' ' '))"
         walks+=("$1")
@@ -280,6 +287,10 @@ main() {
     shift
   done
   [ ${#walks[@]} -gt 0 ] || refuse "no walk named (walks: $(walk_names | tr '\n' ' '))"
+  if [ -n "$only" ]; then
+    [ ${#walks[@]} -eq 1 ] || refuse "--only is a part of one walk: name exactly one walk, not ${#walks[@]}"
+    [ -z "$write$bytes_from$steady_all" ] || refuse "--only is a part of a walk, never the verdict: not with --write, --bytes or --steady"
+  fi
   if [ -n "$look" ]; then
     [ -z "$write$bytes_from$steady_all" ] || refuse "--fake-look is a look, never the verdict: not with --write, --bytes or --steady"
     local lk_has="" lk_w
@@ -417,9 +428,9 @@ main() {
   for walk in "${walks[@]}"; do
     for project in "$(walk_field "$walk" 3)" "$(walk_field "$walk" 4)"; do
       [ "$project" != - ] || continue
-      titles="$(list_titles "$project")"
+      titles="$(list_titles "$project" ${only_args[@]+"${only_args[@]}"})"
       n="$(printf '%s\n' "$titles" | sed '/^$/d' | wc -l | tr -d ' ')"
-      [ "$n" -gt 0 ] || refuse "Playwright lists no test for project $project ($walk)"
+      [ "$n" -gt 0 ] || refuse "Playwright lists no test${only:+ matching --only "$only"} for project $project ($walk)${only:+; --checks lists the titles}"
       echo "  $walk: $project lists $n tests"
       if [ "$project" = "$(walk_field "$walk" 4)" ] && [ "$(walk_field "$walk" 5)" = test ]; then
         while IFS= read -r title; do
@@ -451,8 +462,10 @@ main() {
     causes_lines="$causes_lines$(printf '%s\t%s\tspec=%s' "$walk" "$common_causes" "$(blob_of "walk/specs/$(walk_field "$walk" 2)")")"$'\n'
   done
   echo "  causes of steadiness: ${common_causes//$'\t'/; }; each walk's spec"
-  if [ -n "$steady_all" ]; then
-    for walk in "${walks[@]}"; do checked="$checked$walk"$'\t'"run"$'\t'"--steady asked every second pass"$'\n'; done
+  if [ -n "$steady_all" ] || [ -n "$only" ]; then
+    local steady_why="--steady asked every second pass"
+    [ -z "$only" ] || steady_why="--only runs every pass of the tests it names"
+    for walk in "${walks[@]}"; do checked="$checked$walk"$'\t'"run"$'\t'"$steady_why"$'\n'; done
   else
     checked="$(printf '%s' "$causes_lines" | tool steady check "$steady_file" 2>&1)" || checked=""
   fi
@@ -602,7 +615,7 @@ main() {
     fi
   }
   want_tests() { # <walk> <project column>
-    list_titles "$(walk_field "$1" "$2")" | sed '/^$/d' | wc -l | tr -d ' '
+    list_titles "$(walk_field "$1" "$2")" ${only_args[@]+"${only_args[@]}"} | sed '/^$/d' | wc -l | tr -d ' '
   }
 
   # The jobs, one line each in $run/jobs.list: number, phase, walk, which of how many for the walk's phase, the pass's weight
@@ -617,7 +630,7 @@ main() {
         echo "  $w has no fake"
       else
         order=$((order + 1))
-        printf '0\t%s\tfake\t%s\t%s\t1\t1\t\n' "$(($(walk_field "$w" 9) * 10))" "$order" "$w" >>"$run/jobs.raw"
+        printf '0\t%s\tfake\t%s\t%s\t1\t1\t%s\n' "$(($(walk_field "$w" 9) * 10))" "$order" "$w" "$only" >>"$run/jobs.raw"
       fi
     done
     for w in "${walks[@]}"; do
@@ -625,7 +638,7 @@ main() {
       for phase in full-1 full-2; do
         if [ "$(walk_field "$w" 5)" = pass ]; then
           order=$((order + 1))
-          printf '1\t%s\t%s\t%s\t%s\t1\t1\t\n' "$(($(walk_field "$w" 8) * 10))" "$phase" "$order" "$w" >>"$run/jobs.raw"
+          printf '1\t%s\t%s\t%s\t%s\t1\t1\t%s\n' "$(($(walk_field "$w" 8) * 10))" "$phase" "$order" "$w" "$only" >>"$run/jobs.raw"
         else
           ntests="$(printf '%s' "$test_patterns" | awk -F'\t' -v w="$w" '$1 == w' | wc -l | tr -d ' ')"
           weight=$(($(walk_field "$w" 8) * 10 / ntests))
@@ -930,6 +943,20 @@ main() {
     [ "$lnew_n" -eq 0 ] || echo "  new, with no base: $(printf '%s\n' "$lnew" | look_join)"
     llist=""
     [ "$lmoved_n" -eq 0 ] || llist=" ($(printf '%s\n' "$lmoved" | look_join))"
+    if [ -n "$only" ]; then
+      # a part of the walk on the fake alone: the same look, ended as a part (--only), with the tests' own count
+      local lonly_got lonly_want
+      lonly_got="$(awk -v w="${walks[0]}" '$1 == "fake" && $2 == w { n += $5 } END { print n + 0 }' "$results")"
+      lonly_want="$(want_tests "${walks[0]}" 3)"
+      if [ ${#reds[@]} -eq 0 ]; then
+        echo "== only: $lonly_got of $lonly_want tests green, $lmoved_n screens moved$llist, $lnew_n new; a part of ${walks[0]}, on the fake alone, not the verdict"
+        echo "== done at $(date '+%H:%M:%S') (elapsed $(elapsed))"
+        exit 0
+      fi
+      echo "== only: red: $(printf '%s; ' "${reds[@]}")$lonly_got of $lonly_want tests green, $lmoved_n screens moved$llist, $lnew_n new; a part of ${walks[0]}, on the fake alone, not the verdict"
+      echo "== done at $(date '+%H:%M:%S') (elapsed $(elapsed))"
+      exit 1
+    fi
     if [ ${#reds[@]} -eq 0 ]; then
       echo "== look: $lmoved_n screens moved$llist, $lnew_n new, in $lwalks walks; on the fake alone, not the verdict"
       echo "== done at $(date '+%H:%M:%S') (elapsed $(elapsed))"
@@ -951,7 +978,7 @@ main() {
 
   echo "== 4/6 the raw count: every pixel that moved (elapsed $(elapsed))"
   echo "  the two comparisons of a walk started when its last pass ended (their lines are above, in the lanes' output); the bases next"
-  local w out rc suffix view opts cdir="$run/count" which guard
+  local w out rc suffix view opts cdir="$run/count" which guard only_moved="" only_new="" only_walk="${walks[0]}"
   for w in "${walks[@]}"; do
     # a walk some pass of which never ran (a lane ended red or was stopped) is counted here, as before
     [ -e "$cdir/$w.done" ] || count_walk "$w"
@@ -970,10 +997,15 @@ main() {
     opts=(--bases --raw "$run/raw.txt")
     [ -z "$moved" ] || opts+=(--moved "$moved")
     [ -z "$write" ] || opts+=(--allow-retired)
+    # a part of a walk reads what moved against the bases but never decides on it: every moved picture is named, and the bases of
+    # the tests it did not run are retired, not red
+    [ -z "$only" ] || opts=(--bases --raw "$run/raw.txt" --moved all --allow-retired)
     compare_stamp "full-1 to the bases: $w"
     out="$(tool compare "full-1 to the bases: $w" "$run/full-1/$w" "$view" "${opts[@]}")"
     rc=$?
     echo "$out"
+    only_moved="$(printf '%s\n' "$out" | sed -n 's/^  moved \([^ :]*\.png\):.*/\1/p' | sed -E 's/-(en|vi)-[0-9]+\.png$//' | sort -u)"
+    only_new="$(printf '%s\n' "$out" | sed -n 's/^  new \(.*\.png\)$/\1/p' | sed -E 's/-(en|vi)-[0-9]+\.png$//' | sort -u)"
     verdicts+=("$(printf '%s\n' "$out" | sed -n 1p | sed 's/^compare //'): $(printf '%s\n' "$out" | tail -1)")
     [ $rc -eq 0 ] || {
       reds+=("full-1 to the bases: $w")
@@ -1001,7 +1033,9 @@ main() {
     [ "$(cat "$cdir/$w.full2.rc" 2>/dev/null)" = 0 ] || continue
     record_lines="$record_lines$(printf '%s' "$causes_lines" | awk -F'\t' -v w="$w" '$1 == w')"$'\n'
   done
-  if [ -n "${record_lines//$'\n'/}" ]; then
+  if [ -n "$only" ]; then
+    echo "  steady record: none for a part of a walk"
+  elif [ -n "${record_lines//$'\n'/}" ]; then
     record_done="$(printf '%s' "$record_lines" | tool steady write "$steady_file" "$(date '+%m-%d %H:%M')" "$run" 2>&1)"
     echo "  steady record: $record_done"
   else
@@ -1035,6 +1069,26 @@ main() {
     echo "  the machine reads git's diff and commits them (none, if the run ends red)"
   fi
 
+  if [ -n "$only" ]; then
+    # a part of a walk is not the walk: the last lines are "== only:" and "== done", never "== verdict:"
+    echo "== 6/6 the part read (elapsed $(elapsed))"
+    printf '  %s\n' "${verdicts[@]}"
+    local o_got o_want o_n o_list o_new_n
+    o_got="$(awk -v w="$only_walk" '$1 == "full-1" && $2 == w { n += $5 } END { print n + 0 }' "$results")"
+    o_want="$(want_tests "$only_walk" 4)"
+    o_n="$(printf '%s\n' "$only_moved" | sed '/^$/d' | wc -l | tr -d ' ')"
+    o_new_n="$(printf '%s\n' "$only_new" | sed '/^$/d' | wc -l | tr -d ' ')"
+    o_list=""
+    [ "$o_n" -eq 0 ] || o_list=" ($(printf '%s\n' "$only_moved" | awk -v max=12 'NF { n++; if (n <= max) printf "%s%s", (n > 1 ? ", " : ""), $0 } END { if (n > max) printf ", …"; print "" }'))"
+    if [ ${#reds[@]} -eq 0 ]; then
+      echo "== only: $o_got of $o_want tests green, $o_n screens moved$o_list, $o_new_n new; a part of $only_walk, not the verdict"
+      echo "== done at $(date '+%H:%M:%S') (elapsed $(elapsed))"
+      exit 0
+    fi
+    echo "== only: red: $(printf '%s; ' "${reds[@]}")$o_got of $o_want tests green, $o_n screens moved$o_list, $o_new_n new; a part of $only_walk, not the verdict; bring $log back"
+    echo "== done at $(date '+%H:%M:%S') (elapsed $(elapsed))"
+    exit 1
+  fi
   echo "== 6/6 the verdict (elapsed $(elapsed))"
   printf '  %s\n' "${verdicts[@]}"
   # the walks whose second pass did not run, apart from the comparisons above

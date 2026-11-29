@@ -1811,3 +1811,120 @@ describe('walk/run.sh --fake-look: a look on the fakes alone, never the verdict'
     expect(built).not.toMatch(/^stack /m);
   });
 });
+
+describe('walk/run.sh --only: a part of one walk, never the verdict', () => {
+  const baseOf = (l: ReturnType<typeof layout>, screen: string) =>
+    join(l.tree, `walk/specs/operator.spec.ts-snapshots/${screen}-en-390-operator-full-darwin.png`);
+  /** A tree whose operator bases are committed, s2 moved from what the stand-ins show and s3 absent. */
+  function looked() {
+    const l = layout();
+    expect(run(l, ['operator', '--moved', 'all', '--write']).code).toBe(0);
+    writeFileSync(baseOf(l, 's2'), readFileSync(pictures.moved));
+    rmSync(baseOf(l, 's3'));
+    git(l.tree, 'add', '.');
+    git(l.tree, 'commit', '-q', '-m', 'bases');
+    return l;
+  }
+  const record = (l: ReturnType<typeof layout>) =>
+    readFileSync(join(l.root, 'logs/steady-walks.txt'), 'utf8');
+  const lastRun = (l: ReturnType<typeof layout>) => {
+    const runs = readdirSync(join(l.root, 'walks')).filter((name) => name.startsWith('run-'));
+    return join(l.root, 'walks', runs[runs.length - 1]);
+  };
+  const passes = (out: string, phase: string) =>
+    out.split('\n').filter((line) => new RegExp(`-- stack \\d+/\\d+: ${phase}`).test(line)).length;
+
+  it('with --fake-look runs the matching test on the fake alone and ends as a part, no verdict', () => {
+    const l = looked();
+    const before = record(l);
+
+    const { out, code } = run(l, ['operator', '--fake-look', '--only', 'screen 2']);
+
+    expect(code).toBe(0);
+    expect(out).toContain(
+      '== only: 1 of 1 tests green, 1 screens moved (s2), 0 new; a part of operator, on the fake alone, not the verdict',
+    );
+    expect(out).not.toContain('== verdict:');
+    expect(out).not.toContain('== look:');
+    expect(out).toMatch(/== done at /);
+    expect(passes(out, 'fake')).toBe(1);
+    expect(passes(out, 'full-')).toBe(0);
+    expect(readdirSync(join(lastRun(l), 'look')).sort()).toEqual([
+      's2-en-390.base.png',
+      's2-en-390.fake.png',
+    ]);
+    expect(record(l)).toBe(before);
+    expect(git(l.tree, 'status', '--porcelain')).toBe('');
+  });
+
+  it('alone runs the matching test on the fake and both stack passes, compares, and writes nothing', () => {
+    const l = looked();
+    const before = record(l);
+
+    const { out, code } = run(l, ['operator', '--only', 'screen 2']);
+
+    expect(code).toBe(0);
+    expect(out).toContain(
+      '== only: 1 of 1 tests green, 1 screens moved (s2), 0 new; a part of operator, not the verdict',
+    );
+    expect(out).not.toContain('== verdict:');
+    expect(passes(out, 'fake')).toBe(1);
+    expect(passes(out, 'full-1')).toBe(1);
+    expect(passes(out, 'full-2')).toBe(1);
+    expect(out).toContain('compare fake to full-1: operator: 1 pictures, 0 moved');
+    expect(out).toContain('compare full-1 to full-2: operator: 1 pictures, 0 moved');
+    expect(out).toContain('steady record: none for a part of a walk');
+    expect(out).toContain('not asked (--write)');
+    expect(record(l)).toBe(before);
+    expect(git(l.tree, 'status', '--porcelain')).toBe('');
+  });
+
+  it('a red test exits 1, with or without --fake-look, still no verdict line', () => {
+    const l = looked();
+
+    const full = run(l, ['operator', '--only', 'screen 2'], { SHIM_RED_PROJECT: 'operator-full' });
+    const fake = run(l, ['operator', '--fake-look', '--only', 'screen 2'], {
+      SHIM_RED_PROJECT: 'operator-fake',
+    });
+
+    expect(full.code).toBe(1);
+    expect(full.out).toMatch(/== only: red: .*a part of operator, not the verdict/);
+    expect(fake.code).toBe(1);
+    expect(fake.out).toMatch(/== only: red: .*a part of operator, on the fake alone/);
+    for (const { out } of [full, fake]) expect(out).not.toContain('== verdict:');
+  });
+
+  it('is refused for no pattern, two walks, --write, --bytes, --steady, and a pattern that matches no test', () => {
+    const l = layout();
+
+    refusedWith(l, ['operator', '--only'], /== refused: --only needs a pattern/);
+    refusedWith(
+      l,
+      ['operator', 'driver-deliveries', '--only', 'x'],
+      /== refused: --only is a part of one walk: name exactly one walk, not 2/,
+    );
+    refusedWith(
+      l,
+      ['operator', '--only', 'x', '--write'],
+      /== refused: --only is a part of a walk/,
+    );
+    refusedWith(
+      l,
+      ['operator', '--only', 'x', '--bytes', l.root],
+      /== refused: --only is a part of a walk/,
+    );
+    refusedWith(
+      l,
+      ['operator', '--only', 'x', '--steady'],
+      /== refused: --only is a part of a walk/,
+    );
+    refusedWith(
+      l,
+      ['operator', '--only', 'nothing'],
+      /== refused: Playwright lists no test matching --only "nothing"/,
+      {
+        SHIM_MATCHES: '0',
+      },
+    );
+  });
+});
