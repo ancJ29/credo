@@ -76,6 +76,14 @@ want_node="v26.12.1"
 want_playwright="1.64"
 max_load=12
 gate_lock="$root/.gate-lock"
+# stranger_lock: whether a gate lock is there that is not the caller's. A one-off (or a gate) that holds the lock and runs
+# this script exports GATE_HOLDER, its pid, which its owner file names first ("pid=<pid> ..."): that lock is the caller's.
+stranger_lock() {
+  [ -e "$gate_lock" ] || return 1
+  [ -n "${GATE_HOLDER:-}" ] || return 0
+  case "$(cat "$gate_lock/owner" 2>/dev/null)" in "pid=$GATE_HOLDER "*) return 1 ;; esac
+  return 0
+}
 began="$(date +%s)"
 # nvm loads lazily in the human's zsh, so a bash script finds Homebrew's older node: nvm's own folder
 # for the wanted node goes first on PATH, exported so the stack and the walk inherit it.
@@ -250,7 +258,7 @@ main() {
   git -C "$tree" rev-parse -q --verify MERGE_HEAD >/dev/null 2>&1 && refuse "a merge is going in the worktree"
   git -C "$tree" merge-base --is-ancestor main HEAD 2>/dev/null || refuse "main is not merged into $(git -C "$tree" rev-parse --abbrev-ref HEAD): the walks must run on main's code"
   [ -d "$tree/node_modules" ] || refuse "no node_modules in $tree: run pnpm install --offline --frozen-lockfile there first"
-  [ ! -e "$gate_lock" ] || refuse "the gate lock $gate_lock is there: a gate is running; wait for it"
+  ! stranger_lock || refuse "the gate lock $gate_lock is there: a gate is running; wait for it"
   local load
   load="$(load_now)"
   [ -n "$load" ] || refuse "the Mac's load could not be read from uptime"
@@ -368,7 +376,7 @@ main() {
   pass_of() { # <phase> <walk> <pattern> <how many> <of>
     local phase="$1" w="$2" pat="$3"
     k=$((k + 1))
-    [ ! -e "$gate_lock" ] || {
+    ! stranger_lock || {
       echo "  the gate lock $gate_lock appeared; the lane stopped before $phase $w"
       return 3
     }
@@ -491,7 +499,7 @@ main() {
     if [ -z "$stopping" ]; then
       if [ -n "$interrupted" ]; then
         stopping=yes
-      elif [ -e "$gate_lock" ]; then
+      elif stranger_lock; then
         stopping=yes
         lock_hit=yes
       fi
