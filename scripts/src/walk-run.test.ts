@@ -1921,7 +1921,7 @@ describe('walk/run.sh --only: a part of one walk, never the verdict', () => {
     refusedWith(
       l,
       ['operator', '--only', 'nothing'],
-      /== refused: Playwright lists no test matching --only "nothing"/,
+      /== refused: Playwright lists no test matching --only nothing for project operator-fake/,
       {
         SHIM_MATCHES: '0',
       },
