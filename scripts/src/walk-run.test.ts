@@ -494,22 +494,22 @@ describe('walk/run.sh --checks', () => {
     expect(out).toMatch(/== verdict: checks only: nothing was run/);
   });
 
-  it('lists piece-2’s six tests, each pattern matching exactly one, and refuses a pattern that matches two', () => {
+  it('lists piece-2’s twelve tests, each pattern matching exactly one, and refuses a pattern that matches two', () => {
     const l = layout();
     writeFileSync(l.ps, '  1     0 /sbin/launchd\n');
 
-    const { code, out } = run(l, ['piece-2', '--checks'], { SHIM_LISTED: '6' });
+    const { code, out } = run(l, ['piece-2', '--checks'], { SHIM_LISTED: '12' });
 
     expect(code).toBe(0);
-    expect(out).toContain('piece-2: fake lists 6 tests');
-    expect(out).toContain('piece-2: full lists 6 tests');
+    expect(out).toContain('piece-2: fake lists 12 tests');
+    expect(out).toContain('piece-2: full lists 12 tests');
     expect(out).toMatch(/== verdict: checks only: nothing was run/);
     refusedWith(
       l,
       ['piece-2', '--checks'],
       /== refused: the pattern for '.*' does not match exactly 1 test/,
       {
-        SHIM_LISTED: '6',
+        SHIM_LISTED: '12',
         SHIM_MATCHES: '2',
       },
     );
