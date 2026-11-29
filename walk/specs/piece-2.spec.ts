@@ -258,7 +258,10 @@ async function walk(page: Page, language: Language, width: number) {
   /** Chromium's virtual authenticator, on the stack alone: the fake lane has its own fake device. */
   const authenticator = FULL() ? await virtualAuthenticator(page) : null;
   const ownMenu = async (item: string) => {
-    await page.getByRole('button', { name: 'Trần Văn Hùng', exact: true }).click();
+    await page
+      .getByRole('banner')
+      .getByRole('button', { name: 'Trần Văn Hùng', exact: true })
+      .click();
     await page.getByRole('menuitem', { name: item, exact: true }).click();
   };
 
@@ -278,7 +281,9 @@ async function walk(page: Page, language: Language, width: number) {
 
   await open(page, language, { path: '/staff' });
   await expect(title(words.staff.title)).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Trần Văn Hùng', exact: true })).toBeVisible();
+  await expect(
+    page.getByRole('main').getByRole('button', { name: 'Trần Văn Hùng', exact: true }),
+  ).toBeVisible();
   await at('staff-1-list');
 
   // 2. Adding a person: the dialog over the list, filled.
@@ -341,7 +346,9 @@ async function walk(page: Page, language: Language, width: number) {
 
   // 8. People who left, by the status choice: the screen opens on Left.
   await open(page, language, { path: '/staff?status=inactive' });
-  await expect(page.getByRole('button', { name: 'Hoàng Gia Huy', exact: true })).toBeVisible();
+  await expect(
+    page.getByRole('main').getByRole('button', { name: 'Hoàng Gia Huy', exact: true }),
+  ).toBeVisible();
   await at('staff-8-left');
 
   // 9. The code already taken: the data set holds EMP-0008, a person who left.
@@ -417,11 +424,17 @@ async function walk(page: Page, language: Language, width: number) {
   await page
     .getByLabel(words.staff.filterPosition, { exact: true })
     .selectOption({ label: 'Quản lý' });
-  await expect(page.getByRole('button', { name: 'Nguyễn Thị Lan', exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Trần Văn Hùng', exact: true })).toHaveCount(0);
+  await expect(
+    page.getByRole('main').getByRole('button', { name: 'Nguyễn Thị Lan', exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('main').getByRole('button', { name: 'Trần Văn Hùng', exact: true }),
+  ).toHaveCount(0);
   // The position chosen after the search keeps the search: Châu is a manager too, and does not
   // match "phong", so she shows only if the search was lost.
-  await expect(page.getByRole('button', { name: 'Lê Minh Châu', exact: true })).toHaveCount(0);
+  await expect(
+    page.getByRole('main').getByRole('button', { name: 'Lê Minh Châu', exact: true }),
+  ).toHaveCount(0);
   await expect(page).toHaveURL(/q=phong/);
   await unfocus();
   await at('staff-14-search');
@@ -524,7 +537,7 @@ async function walk(page: Page, language: Language, width: number) {
   await typed(words.person.emailNew, 'hung@minh-phat.example');
   await press(words.parts.save);
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  await page.getByRole('button', { name: 'root', exact: true }).click();
+  await page.getByRole('banner').getByRole('button', { name: 'root', exact: true }).click();
   await page.getByRole('menuitem', { name: words.user.signOut }).click();
   await typed(words.auth.username, 'hung@minh-phat.example');
   // The stack types the 12 characters `madePassword` makes (bff/src/calling/password.ts); the fake
@@ -557,7 +570,9 @@ async function walk(page: Page, language: Language, width: number) {
   await expect(page.getByRole('status')).toHaveText(words.ownPasskey.added);
   await ownMenu(words.user.signOut);
   await press(words.auth.passkey);
-  await expect(page.getByRole('button', { name: 'Trần Văn Hùng', exact: true })).toBeVisible();
+  await expect(
+    page.getByRole('main').getByRole('button', { name: 'Trần Văn Hùng', exact: true }),
+  ).toBeVisible();
   await expect(title(words.ownPasskey.title)).toBeVisible();
   await at('staff-27-passkey-sign-in');
 
@@ -662,7 +677,7 @@ async function walk(page: Page, language: Language, width: number) {
 
   // 38. A person's quick view: the name pressed in the list, the drawer over it.
   await open(page, language, { path: '/staff' });
-  await page.getByRole('button', { name: 'Trần Văn Hùng', exact: true }).click();
+  await page.getByRole('main').getByRole('button', { name: 'Trần Văn Hùng', exact: true }).click();
   await expect(page.getByRole('dialog', { name: 'Trần Văn Hùng' })).toBeVisible();
   await at('staff-38-quick-view');
 
@@ -807,7 +822,9 @@ async function walk(page: Page, language: Language, width: number) {
   // The phone's walk: a QR code opened on a phone that is signed out.
   await open(page, language, { path: qrAddress(page, false), out: true, signIns: true });
   await expect(title(words.staff.title)).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Phạm Quốc Bảo', exact: true })).toBeVisible();
+  await expect(
+    page.getByRole('main').getByRole('button', { name: 'Phạm Quốc Bảo', exact: true }),
+  ).toBeVisible();
   await at('phone-1-signed-in');
 
   await open(page, language, { path: qrAddress(page, true), out: true, signIns: true });
