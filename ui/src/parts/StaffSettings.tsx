@@ -6,7 +6,7 @@ import {
   type StaffSetup,
   staffConfig,
 } from '@credo/shared';
-import { Checkbox, Group, Stack, Text, TextInput } from '@mantine/core';
+import { Group, Stack, Text, TextInput } from '@mantine/core';
 import { type SubmitEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '../api';
@@ -199,7 +199,6 @@ function StaffForm({ setup, people, saving, outcome, onSave, onRefused, onReload
   const example = numbering.success ? nextCode(numbering.data, []) : null;
 
   const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
-  const signIns = ({ email, qr, passkey }: FieldsDraft['fields']) => [email, qr, passkey];
   const changed = [
     !same(
       departments.map((draft) => stored(draft, 'departments')),
@@ -210,7 +209,6 @@ function StaffForm({ setup, people, saving, outcome, onSave, onRefused, onReload
       first.positions.map((draft) => stored(draft, 'positions')),
     ) && t('setup.positions'),
     !same(fields.own, first.fields.own) && t('setup.ownTitle'),
-    !same(signIns(fields.fields), signIns(first.fields.fields)) && t('setup.signInsTitle'),
     !same([fields.prefix, fields.digits], [first.fields.prefix, first.fields.digits]) &&
       t('setup.numberingTitle'),
   ].filter((name): name is string => name !== false);
@@ -350,29 +348,6 @@ function StaffForm({ setup, people, saving, outcome, onSave, onRefused, onReload
               }}
               empty={t('setup.none')}
             />
-          </SettingsSection>
-          <SettingsSection title={t('setup.signInsTitle')} line={t('setup.signInsLine')} beside>
-            <Stack gap="sm">
-              {(
-                [
-                  ['email', 'setup.fieldEmail'],
-                  ['qr', 'setup.fieldQr'],
-                  ['passkey', 'setup.fieldPasskey'],
-                ] as const
-              ).map(([key, word]) => (
-                <Checkbox
-                  key={key}
-                  label={t(word)}
-                  checked={fields.fields[key]}
-                  onChange={(event) =>
-                    setFields({
-                      ...fields,
-                      fields: { ...fields.fields, [key]: event.currentTarget.checked },
-                    })
-                  }
-                />
-              ))}
-            </Stack>
           </SettingsSection>
           <SettingsSection title={t('setup.numberingTitle')} line={t('setup.numberingLine')} beside>
             <Stack gap="sm">

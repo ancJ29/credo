@@ -238,21 +238,17 @@ describe('an email on a person', () => {
     expect(screen.queryByRole('button', { name: words.person.openQr })).toBeNull();
   });
 
-  it('C: The root turns the QR sign-in off in the staff setup, where it starts on beside the email, and the person’s page then shows the email alone', async () => {
-    const { api } = openApp('/settings/staff');
+  it('C: The operator turns the QR sign-in off, where it starts on beside the email, and the person’s page then shows the email alone', async () => {
+    // The operator saved before the root's tab read the staff copy, as the same tab's console does.
+    openApp('/settings/staff', {
+      operator: true,
+      override: (_spied, original) =>
+        void original.setClientSignInMethods('demo', {
+          methods: { code: true, email: true, qr: false, passkey: true },
+          version: null,
+        }),
+    });
     await screen.findByRole('heading', { level: 2, name: words.settings.group.staff.name });
-    const email = screen.getByRole<HTMLInputElement>('checkbox', {
-      name: words.setup.fieldEmail,
-    });
-    const qr = screen.getByRole<HTMLInputElement>('checkbox', {
-      name: words.setup.fieldQr,
-    });
-    expect([email.checked, qr.checked]).toEqual([true, true]);
-
-    await userEvent.click(qr);
-    await userEvent.click(screen.getByRole('button', { name: words.settings.save }));
-    await screen.findByText(words.setup.saved);
-    expect((await api.getStaffSetup()).setup.fields).toMatchObject({ email: true, qr: false });
 
     await userEvent.click(menu().getByRole('link', { name: words.nav.staff }));
     await openFromList('Trần Văn Hùng');
@@ -576,6 +572,64 @@ describe('the door’s QR button', () => {
     });
     await screen.findByRole('heading', { level: 2, name: words.auth.title });
     await waitFor(() => expect(down.api.signInMethods).toHaveBeenCalled());
+    expect(screen.queryByRole('button', { name: words.qrScan.button })).toBeNull();
+  });
+});
+
+describe('the door by the operator’s methods', () => {
+  const methods = (on: Partial<Record<'code' | 'email' | 'qr' | 'passkey', boolean>>) => ({
+    code: false,
+    email: false,
+    qr: false,
+    passkey: false,
+    ...on,
+  });
+  const doorWith = async (on: Parameters<typeof methods>[0]) => {
+    const opened = openApp('/', {
+      out: true,
+      override: (spied) => spied.signInMethods.mockResolvedValue(methods(on)),
+    });
+    await screen.findByRole('heading', { level: 2, name: words.auth.title });
+    await waitFor(() => expect(opened.api.signInMethods).toHaveBeenCalled());
+    return opened;
+  };
+
+  it('2: the passkey button is drawn only while passkey is on', async () => {
+    const off = await doorWith({ code: true });
+    expect(screen.queryByRole('button', { name: words.auth.passkey })).toBeNull();
+    off.unmount();
+
+    await doorWith({ code: true, passkey: true });
+    expect(await screen.findByRole('button', { name: words.auth.passkey })).toBeTruthy();
+  });
+
+  it('1: the name and password form goes while code + password and email are both off', async () => {
+    await doorWith({ passkey: true });
+    expect(await screen.findByRole('button', { name: words.auth.passkey })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: words.auth.submit })).toBeNull();
+    expect(screen.queryByText(words.auth.or)).toBeNull();
+  });
+
+  it('1: the form stays while email alone is on', async () => {
+    await doorWith({ email: true });
+    expect(screen.getByRole('button', { name: words.auth.submit })).toBeTruthy();
+  });
+
+  it('3: on the fake, after the operator turns QR off, the door draws no QR code button', async () => {
+    // The operator saves before the door asks, as the same tab's console would.
+    openApp('/', {
+      out: true,
+      operator: true,
+      override: (spied, original) =>
+        spied.signInMethods.mockImplementation(async () => {
+          await original.setClientSignInMethods('demo', {
+            methods: { code: true, email: true, qr: false, passkey: true },
+            version: null,
+          });
+          return original.signInMethods();
+        }),
+    });
+    await screen.findByRole('button', { name: words.auth.passkey });
     expect(screen.queryByRole('button', { name: words.qrScan.button })).toBeNull();
   });
 });

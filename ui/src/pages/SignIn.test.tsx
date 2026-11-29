@@ -115,6 +115,30 @@ describe('SignIn', () => {
     expect(screen.getByRole('button', { name: words.qrScan.button })).toBeTruthy();
   });
 
+  it('1: draws no name, password or sign-in button while the form is off, and keeps the tick and the other ways', async () => {
+    const onPasskey = vi.fn();
+    const onQr = vi.fn();
+    draw(
+      <SignIn
+        brand={brand}
+        status="idle"
+        password={false}
+        onSubmit={vi.fn()}
+        onPasskey={onPasskey}
+        onQr={onQr}
+      />,
+    );
+
+    expect(screen.queryByLabelText(labelled(words.auth.username))).toBeNull();
+    expect(screen.queryByLabelText(labelled(words.auth.password))).toBeNull();
+    expect(screen.queryByRole('button', { name: words.auth.submit })).toBeNull();
+    expect(screen.queryByText(words.auth.or)).toBeNull();
+    expect(screen.getByRole('checkbox', { name: words.auth.remember })).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: words.auth.passkey }));
+    expect(onPasskey).toHaveBeenCalledExactlyOnceWith(true);
+    expect(screen.getByRole('button', { name: words.qrScan.button })).toBeTruthy();
+  });
+
   it('16: tells a passkey not given and one refused as one red line each, and waits on the touch in the passkey button alone', () => {
     const shown = (status: 'notGiven' | 'passkeyRefused' | 'passkeyBusy') => {
       draw(<SignIn brand={brand} status={status} onSubmit={vi.fn()} onPasskey={vi.fn()} />);
