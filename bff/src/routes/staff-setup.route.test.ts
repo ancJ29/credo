@@ -230,10 +230,10 @@ describe('The root chooses which optional fields the company keeps on a person, 
     inList: true,
   };
 
-  it('stores the sign-in switches, the company’s own fields and the numbering, and returns them as saved', async () => {
+  it('stores the person’s fields, the company’s own fields and the numbering, and returns them as saved', async () => {
     const t = await staffTenant(cs);
     const sent = {
-      fields: { email: false, qr: true, passkey: false },
+      fields: { personalPhone: false, avatar: false },
       customFields: [licence],
       numbering: { prefix: 'NV', digits: 3 },
     };
@@ -248,14 +248,14 @@ describe('The root chooses which optional fields the company keeps on a person, 
   it('keeps what a save leaves out, so a caller that predates a part erases nothing, and replaces what it sends', async () => {
     const t = await staffTenant(cs);
     const first = await t.setup({
-      fields: { email: false, passkey: true },
+      fields: { personalPhone: false, avatar: false },
       customFields: [licence],
       numbering: { prefix: 'NV', digits: 3 },
     });
 
     const renamed = await t.setup({ departments: [unit('Sales')] });
     const replaced = await t.setup({
-      fields: { email: true, passkey: false },
+      fields: { personalPhone: false, avatar: false },
       customFields: [],
       numbering: { prefix: 'A', digits: 2 },
     });
@@ -266,10 +266,39 @@ describe('The root chooses which optional fields the company keeps on a person, 
       numbering: first.setup.numbering,
     });
     expect(replaced.setup).toMatchObject({
-      fields: { email: true, passkey: false },
+      fields: { personalPhone: false, avatar: false },
       customFields: [],
       numbering: { prefix: 'A', digits: 2 },
     });
+  });
+
+  it('leaves the stored email, QR and passkey as they were whatever the root sends: the operator decides them', async () => {
+    const t = await staffTenant(cs);
+    const stored = { personalPhone: false, avatar: false, email: false, qr: true, passkey: false };
+    await t.client.putRecord(
+      t.keys.staffSetup,
+      { departments: [], positions: [], fields: stored, extra: {} },
+      null,
+    );
+
+    const saved = await t.setup({
+      fields: { personalPhone: true, avatar: false, email: true, qr: false, passkey: true },
+    });
+
+    expect(saved.setup.fields).toMatchObject({
+      personalPhone: false,
+      email: false,
+      qr: true,
+      passkey: false,
+    });
+    const kept = await t.client.getRecord(t.keys.staffSetup);
+    expect(kept?.data).toMatchObject({ fields: { email: false, qr: true, passkey: false } });
+
+    // a setup that never held them is saved without them: an absent one stays absent
+    const bare = await staffTenant(cs);
+    const sent = await bare.setup({ fields: { personalPhone: true, avatar: false, qr: true } });
+    expect(sent.setup.fields).not.toHaveProperty('qr');
+    expect(sent.setup.fields).toMatchObject({ personalPhone: false });
   });
 
   it('leaves a setup that never held them without them, as `staffConfig` reads it', async () => {

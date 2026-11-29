@@ -78,6 +78,8 @@ describe('the version of the staff copy', () => {
       setup: empty,
       version: '',
       switchesVersion: null,
+      methods: { code: true, email: true, qr: true, passkey: true },
+      methodsVersion: null,
       stored: empty,
     });
     expect(asked.sort()).toEqual(
@@ -86,12 +88,13 @@ describe('the version of the staff copy', () => {
         `tag ${keys.userPrefix}`,
         `get ${keys.staffSetup}`,
         `get ${keys.staffSwitches}`,
+        `get ${keys.signInMethods}`,
       ].sort(),
     );
     expect(await version()).toBe(first.version);
   });
 
-  it('moves with each input and with no other: either list’s tag, the setup, the switches, the root flag, a right and the build', async () => {
+  it('moves with each input and with no other: either list’s tag, the setup, the switches, the sign-in methods, the root flag, a right and the build', async () => {
     const base = await version();
     const moved = [
       await version({ tags: { [keys.employeePrefix]: 'e1' } }),
@@ -100,11 +103,14 @@ describe('the version of the staff copy', () => {
         records: { [keys.staffSetup]: { departments: [], positions: [], extra: {} } },
       }),
       await version({ records: { [keys.staffSwitches]: { avatar: true } } }),
+      await version({
+        records: { [keys.signInMethods]: { code: true, email: false, qr: false, passkey: false } },
+      }),
       await version({}, { ...VIEWER, root: true }),
       await version({}, { root: false, permissions: can('staff.canView', 'staff.canEdit') }),
       await version({}, VIEWER, 'b2'),
     ];
-    expect(new Set([base, ...moved]).size).toBe(8);
+    expect(new Set([base, ...moved]).size).toBe(9);
     // two tags swapped between the lists are not the same state
     expect(
       await version({ tags: { [keys.employeePrefix]: 'x', [keys.userPrefix]: 'y' } }),
@@ -114,7 +120,14 @@ describe('the version of the staff copy', () => {
   it('uses the setup the caller has just read and reads none itself', async () => {
     const { asked, storage } = company({});
     const empty = { departments: [], positions: [], extra: {} };
-    const handed = { setup: empty, version: 'v1', switchesVersion: null, stored: empty };
+    const handed = {
+      setup: empty,
+      version: 'v1',
+      switchesVersion: null,
+      methods: { code: true, email: true, qr: true, passkey: true },
+      methodsVersion: null,
+      stored: empty,
+    };
     const { version: given, setup } = await versionOf(storage, VIEWER, 'b1', handed);
     expect(setup).toBe(handed);
     expect(asked.filter((call) => call.startsWith('get'))).toEqual([]);

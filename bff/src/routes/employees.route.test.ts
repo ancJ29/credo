@@ -914,7 +914,7 @@ describe('The BFF checks the same permissions on every call, whatever the screen
       ['PUT', `/api/employees/${id}/password`],
     ] as const;
 
-  it('reads six records for a staff call, and no record twice: the client, the session, the sign-in, the person, the setup and credo’s switches', async () => {
+  it('reads seven records for a staff call, and no record twice: the client, the session, the sign-in, the person, the setup, credo’s switches and the sign-in methods', async () => {
     const reads: string[] = [];
     const t = await staffTenant(cs, {
       wrap: (client) => ({
@@ -929,8 +929,8 @@ describe('The BFF checks the same permissions on every call, whatever the screen
     for (const url of ['/api/staff-setup', '/api/employees']) {
       reads.length = 0;
       expect((await clerk.call.get(url)).statusCode).toBe(200);
-      expect(reads, url).toHaveLength(6);
-      expect(new Set(reads).size, url).toBe(6);
+      expect(reads, url).toHaveLength(7);
+      expect(new Set(reads).size, url).toBe(7);
     }
   });
 
@@ -1073,6 +1073,8 @@ describe('A permission layer that cannot be read answers 503, never a partial se
       ),
     });
     expect((await me(t, t.root)).statusCode).toBe(200);
+    // and the root signs in with the setup cut: a code sign-in reads the methods record alone
+    expect((await signIn(t.app, t.ROOT)).response.statusCode).toBe(200);
   });
 });
 

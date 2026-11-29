@@ -196,7 +196,7 @@ describe('A switches record that does not parse is a fault', () => {
 describe('The company is served credo’s switches, and its root cannot change them', () => {
   it('serves the setup and the staff copy with the operator’s switches over the setup’s own', async () => {
     const t = await setup();
-    await t.setup({ fields: { email: false } });
+    await t.methods({ email: false });
     await t.save({ avatar: true, startDate: true }, null);
 
     const served = staffSetupDocSchema.parse((await t.rootCall.get('/api/staff-setup')).json());
@@ -208,7 +208,7 @@ describe('The company is served credo’s switches, and its root cannot change t
     expect(copy.data.setup).toEqual(served.setup);
   });
 
-  it('keeps the switches whatever the root’s save sends, and the root’s own sign-in choices', async () => {
+  it('keeps the switches and the sign-in methods whatever the root’s save sends', async () => {
     const t = await setup();
     await t.save({ avatar: true }, null);
     const read = staffSetupDocSchema.parse((await t.rootCall.get('/api/staff-setup')).json());
@@ -233,10 +233,12 @@ describe('The company is served credo’s switches, and its root cannot change t
 
     expect(saved.statusCode).toBe(200);
     const fields = staffSetupDocSchema.parse(saved.json()).setup.fields;
-    expect(fields).toMatchObject({ ...ALL_OFF, avatar: true, qr: true });
+    expect(fields).toMatchObject({ ...ALL_OFF, avatar: true });
+    expect(fields).not.toHaveProperty('qr');
     expect((await t.read()).switches).toEqual({ ...ALL_OFF, avatar: true });
     // and it is the stored setup's own switches that the save wrote: off
     const stored = await t.client.getRecord(t.keys.staffSetup);
-    expect(stored?.data).toMatchObject({ fields: { ...ALL_OFF, qr: true } });
+    expect(stored?.data).toMatchObject({ fields: ALL_OFF });
+    expect(stored?.data).not.toHaveProperty('fields.qr');
   });
 });

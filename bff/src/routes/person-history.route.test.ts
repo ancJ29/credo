@@ -220,7 +220,7 @@ describe('A person’s history is what was done to them, newest first, each act 
     ]);
     expect(await actions(viewer.call)).toEqual(['employee.email', 'employee.create']);
 
-    await t.setup({ fields: { email: false, qr: false, passkey: false } });
+    await t.methods({ email: false, qr: false, passkey: false });
     await t.switches({ avatar: true });
     expect(await actions(t.rootCall)).toEqual(['employee.photo', 'employee.create']);
   });
@@ -422,7 +422,7 @@ describe('A person’s own acts are what they did, newest first, each with what 
       'employee.create',
       'customer.save',
     ]);
-    await t.setup({ fields: { email: false, passkey: false } });
+    await t.methods({ email: false, passkey: false });
     expect(await actions(t.rootCall)).toEqual(['employee.create', 'customer.save']);
   });
 

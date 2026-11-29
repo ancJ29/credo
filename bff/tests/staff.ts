@@ -5,11 +5,14 @@ import {
   type Employee,
   type PermissionLayer,
   recordKeys,
+  type SignInMethods,
+  signInMethodsSchema,
   type StaffSetup,
   type StaffSwitches,
   staffSwitchesSchema,
 } from '@credo/shared';
 import { expect } from 'vitest';
+import { readSignInMethods, writeSignInMethods } from '../src/records/sign-in-methods';
 import { readStaffSwitches, writeStaffSwitches } from '../src/records/staff-records';
 import { type RunningCStorage } from './c-storage';
 import { ROOT, seedEmployee, signIn, tenantWithRoot, withAuth } from './tenant';
@@ -57,6 +60,20 @@ export async function staffTenant(cs: RunningCStorage, options: TenantOptions = 
     const all = staffSwitchesSchema.parse({ ...held?.switches, ...next });
     expect(await writeStaffSwitches(t.client, t.id, all, held?.tag ?? null)).toBe('saved');
   };
+  /** What credo's operator sets as the company's sign-in methods, as the operator's route leaves
+   * them: the ones named change, the others stay as they were (all on before a first save). */
+  const methods = async (next: Partial<SignInMethods>) => {
+    const held = await readSignInMethods(t.client, t.id);
+    const all = signInMethodsSchema.parse({
+      code: true,
+      email: true,
+      qr: true,
+      passkey: true,
+      ...held?.methods,
+      ...next,
+    });
+    expect(await writeSignInMethods(t.client, t.id, all, held?.tag ?? null)).toBe('saved');
+  };
   /** A person who may sign in with `password`, holding `permissions` of their own and a unit each
    * in the setup, signed in. */
   const staff = async (
@@ -101,6 +118,7 @@ export async function staffTenant(cs: RunningCStorage, options: TenantOptions = 
     as,
     setup,
     switches,
+    methods,
     staff,
     ROOT,
     keys: recordKeys.tenant(t.id),

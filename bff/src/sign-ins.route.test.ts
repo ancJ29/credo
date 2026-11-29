@@ -99,7 +99,7 @@ describe('C: An email names the person by id in its own record', () => {
   /** A tenant whose company has the email sign-in on, as the sign-in by email needs. */
   const emailTenant = async (options: Parameters<typeof staffTenant>[1] = {}) => {
     const t = await staffTenant(cs, options);
-    await t.setup({ fields: { email: true } });
+    await t.methods({ email: true });
     return t;
   };
 
@@ -307,7 +307,7 @@ describe('C: An email names the person by id in its own record', () => {
     const t = await emailTenant();
     const lan = await person(t, { code: 'EMP-0001' });
     await withEmail(t, lan, 'lan@x.example');
-    await t.setup({ fields: { email: false } });
+    await t.methods({ email: false });
 
     const off = await signIn(t.app, { name: 'lan@x.example', password: lan.password });
     const wrong = await signIn(t.app, { name: 'emp-0001', password: 'Wrong-pass-9!' });
@@ -317,7 +317,7 @@ describe('C: An email names the person by id in its own record', () => {
     expect((await doc(t.rootCall, lan.id)).employee.email).toBe('lan@x.example');
     expect(await t.client.getRecord(t.keys.signInEmail('lan@x.example'))).not.toBeNull();
     expect(await status(t, 'emp-0001', lan.password)).toBe(200);
-    await t.setup({ fields: { email: true } });
+    await t.methods({ email: true });
     expect(await status(t, 'lan@x.example', lan.password)).toBe(200);
   });
 
@@ -334,7 +334,7 @@ describe('C: An email names the person by id in its own record', () => {
 
   it('C: A person’s email is set only while the company has the email sign-in on: a 403 when the root saved it off', async () => {
     const t = await staffTenant(cs);
-    await t.setup({ fields: { email: false } });
+    await t.methods({ email: false });
     const lan = await person(t, { code: 'EMP-0001' });
 
     const off = await setEmail(t, lan.id, lan.version, 'lan@x.example');
@@ -492,7 +492,7 @@ describe('C: An email names the person by id in its own record', () => {
     expect(storedSignInEmailSchema.parse(kept?.data).employeeId).toBe(other);
   });
 
-  it('C: A sign-in by email reads one record more than by code, and no record twice', async () => {
+  it('C: A sign-in by email reads no record twice, and by code the methods record twice: once for the door, once with the setup the view needs', async () => {
     const reads: string[] = [];
     const t = await emailTenant({
       wrap: (client): CStorageClient => ({
@@ -512,9 +512,9 @@ describe('C: An email names the person by id in its own record', () => {
     reads.length = 0;
     expect(await status(t, 'lan@x.example', lan.password)).toBe(200);
 
-    expect(byCode).toHaveLength(6);
-    expect(reads).toHaveLength(7);
-    expect(new Set(reads).size).toBe(7);
+    expect(byCode).toHaveLength(8);
+    expect(reads).toHaveLength(8);
+    expect(new Set(reads).size).toBe(8);
   });
 
   it('C: An email whose person’s sign-in record names another person signs no one in', async () => {
@@ -602,7 +602,7 @@ describe('Switched off and back on, a person signs in as before', () => {
 describe('C: A QR code is 32 random bytes kept as their hash, in one record per person', () => {
   const qrTenant = async (options: Parameters<typeof staffTenant>[1] = {}) => {
     const t = await staffTenant(cs, options);
-    await t.setup({ fields: { qr: true } });
+    await t.methods({ qr: true });
     return t;
   };
 
@@ -654,7 +654,7 @@ describe('C: A QR code is 32 random bytes kept as their hash, in one record per 
     expect((await me(t, held)).statusCode).toBe(401);
   });
 
-  it('C: A QR code opened reads the client, the code, the person, the setup, credo’s switches and the sign-in, and no record twice', async () => {
+  it('C: A QR code opened reads the client, the code, the person, the setup, credo’s switches, the sign-in methods and the sign-in, and no record twice', async () => {
     const reads: string[] = [];
     const t = await qrTenant({
       wrap: (client): CStorageClient => ({
@@ -672,8 +672,8 @@ describe('C: A QR code is 32 random bytes kept as their hash, in one record per 
     const opened = await openQr(t, bao.id, code.secret);
 
     expect(opened.statusCode).toBe(200);
-    expect(reads).toHaveLength(6);
-    expect(new Set(reads).size).toBe(6);
+    expect(reads).toHaveLength(7);
+    expect(new Set(reads).size).toBe(7);
   });
 
   it('C: Spending a QR code removes the record with its tag, so two openings sign in once', async () => {
@@ -706,7 +706,7 @@ describe('C: A QR code is 32 random bytes kept as their hash, in one record per 
         },
       }),
     });
-    await t.setup({ fields: { qr: true } });
+    await t.methods({ qr: true });
     const bao = await person(t, { code: 'EMP-0004' });
     const code = await issued(t, bao.id);
     const held = (await signIn(t.app, { name: 'emp-0004', password: bao.password })).body.authId;
@@ -751,9 +751,9 @@ describe('C: A QR code is 32 random bytes kept as their hash, in one record per 
   it('C: The QR code is issued by the root alone, and only while the company has the QR sign-in on', async () => {
     const t = await staffTenant(cs);
     const bao = await person(t, { code: 'EMP-0004' });
-    await t.setup({ fields: { qr: false } });
+    await t.methods({ qr: false });
     const off = await issue(t, bao.id);
-    await t.setup({ fields: { qr: true } });
+    await t.methods({ qr: true });
     const everything = {
       'staff.canView': true,
       'staff.canCreate': true,
@@ -782,9 +782,9 @@ describe('C: A QR code is 32 random bytes kept as their hash, in one record per 
     expect(first.statusCode).toBe(200);
     expect(first.json()).toEqual({ code: true, email: true, qr: true, passkey: true });
 
-    await t.setup({ fields: { qr: false, email: true, passkey: true } });
+    await t.methods({ qr: false, email: true, passkey: true });
     expect((await read()).json()).toEqual({ code: true, email: true, qr: false, passkey: true });
-    await t.setup({ fields: { qr: true, email: false, passkey: false } });
+    await t.methods({ qr: true, email: false, passkey: false });
     expect((await read()).json()).toEqual({ code: true, email: false, qr: true, passkey: false });
   });
 
@@ -801,10 +801,55 @@ describe('C: A QR code is 32 random bytes kept as their hash, in one record per 
     const t = await qrTenant();
     const bao = await person(t, { code: 'EMP-0004' });
     const code = await issued(t, bao.id);
-    await t.setup({ fields: { qr: false } });
+    await t.methods({ qr: false });
 
     expect((await openQr(t, bao.id, code.secret)).statusCode).toBe(401);
     expect(await t.client.getRecord(t.keys.signInQr(bao.id))).not.toBeNull();
+    // turned on again, the code still in time signs in
+    await t.methods({ qr: true });
+    expect((await openQr(t, bao.id, code.secret)).statusCode).toBe(200);
+  });
+
+  it('7: While code + password is off a code name is refused as an unknown name, and the try is counted; turned on again it signs in', async () => {
+    const t = await staffTenant(cs);
+    const lan = await person(t, { code: 'EMP-0001' });
+    await t.methods({ code: false });
+
+    const off = await signIn(t.app, { name: 'emp-0001', password: lan.password });
+    const unknown = await signIn(t.app, { name: 'emp-9999', password: lan.password });
+
+    expect(off.response.statusCode).toBe(401);
+    expect(off.response.body).toBe(unknown.response.body);
+    expect(await t.client.getRecord(t.keys.user('emp-0001'))).not.toBeNull();
+    // the try was counted: a wrong one after it is not the first
+    const counted = await t.client.listRecords(`tenant.${t.id}.signin-wait.`);
+    expect(counted.records.length).toBeGreaterThan(0);
+    await t.methods({ code: true });
+    expect(await status(t, 'emp-0001', lan.password)).toBe(200);
+  });
+
+  it('14: A company with no methods record signs in as its stored setup says, code + password on', async () => {
+    const t = await staffTenant(cs);
+    const lan = await person(t, { code: 'EMP-0001' });
+    await t.client.putRecord(
+      t.keys.staffSetup,
+      {
+        departments: [],
+        positions: [],
+        fields: { personalPhone: false, avatar: false, email: false, qr: false, passkey: false },
+        extra: {},
+      },
+      (await t.client.getRecord(t.keys.staffSetup))?.tag ?? null,
+    );
+
+    expect(await t.client.getRecord(t.keys.signInMethods)).toBeNull();
+    expect(await status(t, 'emp-0001', lan.password)).toBe(200);
+    const door = await t.app.inject({
+      method: 'GET',
+      url: '/api/auth/methods',
+      headers: { 'x-device-id': DEVICE },
+    });
+    expect(door.json()).toEqual({ code: true, email: false, qr: false, passkey: false });
   });
 
   it('C: A person who left, or whose sign-in record is not theirs or not there, is refused and the code stays unspent', async () => {
@@ -985,7 +1030,7 @@ describe('C: One’s own password', () => {
 
   it('C: A person signed in by a QR code with no password yet cannot give a current one: 403', async () => {
     const t = await staffTenant(cs);
-    await t.setup({ fields: { qr: true } });
+    await t.methods({ qr: true });
     const fresh = await seedEmployee(t.client, t.id, { code: 'NEW-1', password: null });
     const code = await issued(t, fresh.employee.id);
     const opened = await openQr(t, fresh.employee.id, code.secret);

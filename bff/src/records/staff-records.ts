@@ -6,6 +6,8 @@ import {
   employeeSchema,
   normaliseSignInName,
   recordKeys,
+  signInMethodsOf,
+  withSignInMethods,
   type StaffSetup,
   staffSetupSchema,
   type StaffSwitches,
@@ -19,6 +21,7 @@ import {
   storedUserSchema,
 } from '@credo/shared';
 import type { RecordStore } from './records';
+import { readSignInMethods } from './sign-in-methods';
 
 /** The staff records as the routes and the sign-in read them. A record that does not parse is a
  * fault, a 500 that names its kind and never its key: never a person skipped or defaulted. */
@@ -64,16 +67,20 @@ export async function writeStaffSwitches(
 }
 
 /**
- * The setup as the company has it, read from its two records: `setup` is what every reader shows
- * or checks, with credo's switches over its own once the operator has saved them; `version` is the
- * setup's tag (`''` for a company that has never saved one, which reads as an empty setup);
- * `switchesVersion` is the switches' tag, `null` before the first save; and `stored` is the setup as
- * kept, which the root's save alone builds on.
+ * The setup as the company has it, read from its records: `setup` is what every reader shows
+ * or checks, with credo's switches over its own once the operator has saved them, and the
+ * operator's sign-in methods over its email, QR and passkey once their record exists; `version` is
+ * the setup's tag (`''` for a company that has never saved one, which reads as an empty setup);
+ * `switchesVersion` is the switches' tag, `null` before the first save; `methods` are the four
+ * sign-in methods (the record, else the stored setup's, code on) and `methodsVersion` their tag,
+ * `null` before the first save; and `stored` is the setup as kept, which the root's save alone
+ * builds on.
  */
 export async function readSetup(storage: RecordStore, tenantId: string) {
-  const [found, switches] = await Promise.all([
+  const [found, switches, record] = await Promise.all([
     storage.getRecord(recordKeys.tenant(tenantId).staffSetup),
     readStaffSwitches(storage, tenantId),
+    readSignInMethods(storage, tenantId),
   ]);
   let stored: StaffSetup = { departments: [], positions: [], extra: {} };
   if (found) {
@@ -81,10 +88,14 @@ export async function readSetup(storage: RecordStore, tenantId: string) {
     if (!parsed.success) throw new Error('the staff setup does not parse');
     stored = parsed.data;
   }
+  const switched = switches ? withSwitches(stored, switches.switches) : stored;
+  const methods = signInMethodsOf(record?.methods ?? null, stored);
   return {
-    setup: switches ? withSwitches(stored, switches.switches) : stored,
+    setup: record ? withSignInMethods(switched, record.methods) : switched,
     version: found ? found.tag : NO_SETUP_VERSION,
     switchesVersion: switches?.tag ?? null,
+    methods,
+    methodsVersion: record?.tag ?? null,
     stored,
   };
 }

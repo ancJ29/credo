@@ -129,6 +129,13 @@ describe('The operator makes a client from a code and the company’s name, and 
       name: reply.rootName,
       password: reply.password,
     });
+    // 16: the company opens with code + password alone
+    const door = await scoped(t.app, 'acme').inject({
+      method: 'GET',
+      url: '/api/auth/methods',
+      headers: { 'x-device-id': DEVICE },
+    });
+    expect(door.json()).toEqual({ code: true, email: false, qr: false, passkey: false });
     expect(signedIn.response.statusCode).toBe(200);
     expect(sessionReplySchema.parse(signedIn.body).user).toEqual({
       name: 'root',
@@ -273,7 +280,7 @@ function watched(
 }
 
 describe('Create writes the tenant’s records before the code’s index, each If-None-Match: *', () => {
-  it('writes the settings, then the root, then the index, each only where nothing exists', async () => {
+  it('writes the settings, then the root, then the sign-in methods, then the index, each only where nothing exists', async () => {
     let calls: ReturnType<typeof watched>['calls'] = [];
     const t = await signedInOperator({
       wrap: (client) => {
@@ -288,9 +295,10 @@ describe('Create writes the tenant’s records before the code’s index, each I
     expect(puts.map((call) => call.key.replace(/tenant\.[^.]+\./, 'tenant.<id>.'))).toEqual([
       'tenant.<id>.config',
       'tenant.<id>.user.root',
+      'tenant.<id>.signin-methods',
       'client.acme',
     ]);
-    expect(puts.map((call) => call.ifTag)).toEqual([null, null, null]);
+    expect(puts.map((call) => call.ifTag)).toEqual([null, null, null, null]);
   });
 
   it('answers 409 when the code was taken in between, and the rival’s index stands', async () => {
@@ -440,6 +448,7 @@ describe('The operator never reads or changes a client, never sees a root’s pa
         '│   └── /:code (DELETE)',
         '│       ├── /root-password (POST)',
         '│       ├── /staff-switches (GET, HEAD, PUT)',
+        '│       ├── /sign-in-methods (GET, HEAD, PUT)',
         '│       └── /move (POST)',
         '├── /api/operator/operators (GET, HEAD, POST)',
         '│   └── /:id (DELETE)',
