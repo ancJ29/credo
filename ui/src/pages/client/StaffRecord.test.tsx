@@ -183,12 +183,10 @@ describe('the company’s optional fields', () => {
 
     await screen.findByText(words.setup.saved);
     const saved = (await api.getStaffSetup()).setup;
-    expect(saved.fields).toEqual({
-      ...DEMO_STAFF_SETUP.fields,
-      email: true,
-      qr: true,
-      passkey: true,
-    });
+    expect(saved.fields).toEqual(DEMO_STAFF_SETUP.fields);
+    for (const method of ['email', 'qr', 'passkey']) {
+      expect(saved.fields).not.toHaveProperty(method);
+    }
     expect(saved.customFields).toEqual(DEMO_STAFF_SETUP.customFields);
     expect(saved.numbering).toEqual(DEMO_STAFF_SETUP.numbering);
   });

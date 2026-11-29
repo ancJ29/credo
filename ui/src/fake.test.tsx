@@ -2202,7 +2202,8 @@ describe('the fake Api’s record and list', () => {
     });
     expect(setup.customFields).toHaveLength(4);
 
-    // the switches are credo's: a save sending them off leaves them on
+    // the switches are credo's: a save sending them off leaves them on, and the sign-in
+    // methods are the operator's: a save sending one (here QR) cannot set it
     const changed = {
       ...setup,
       fields: { personalPhone: false, avatar: false, qr: false },
@@ -2212,8 +2213,9 @@ describe('the fake Api’s record and list', () => {
     const kept = await api.saveStaffSetup(changed, version);
     expect(kept.kind === 'saved' && kept.doc.setup).toMatchObject({
       ...changed,
-      fields: { ...setup.fields, qr: false },
+      fields: setup.fields,
     });
+    expect(kept.kind === 'saved' && kept.doc.setup.fields).not.toHaveProperty('qr');
 
     const bare = await api.saveStaffSetup(
       { departments: setup.departments, positions: setup.positions, extra: {} },
@@ -2222,7 +2224,7 @@ describe('the fake Api’s record and list', () => {
     expect(bare.kind === 'saved' && bare.doc.setup).toEqual({
       departments: setup.departments,
       positions: setup.positions,
-      fields: { ...setup.fields, qr: false },
+      fields: setup.fields,
       customFields: changed.customFields,
       numbering: changed.numbering,
       extra: {},
@@ -2610,10 +2612,9 @@ describe('the staff switches in the fake', () => {
       { ...served.setup, fields: { ...served.setup.fields!, birthDate: false, qr: true } },
       served.version,
     );
-    expect(saved.kind === 'saved' && saved.doc.setup.fields).toMatchObject({
-      birthDate: true,
-      qr: true,
-    });
+    expect(saved.kind === 'saved' && saved.doc.setup.fields).toMatchObject({ birthDate: true });
+    // the sign-in methods are the operator's: the root's save sending QR cannot set it
+    expect(saved.kind === 'saved' && saved.doc.setup.fields).not.toHaveProperty('qr');
     // the photo item reads in a person's history
     const history = await api.personHistory(DEMO_EMPLOYEES[3].id);
     expect(history.lines.some((line) => line.action === 'employee.photo')).toBe(false);
