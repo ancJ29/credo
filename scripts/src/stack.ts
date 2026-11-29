@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildAudit, buildCStorage } from '@credo/bff/tests/build';
-import { type BodyEncoding, type CStorageClient, joinLinkPath } from '@credo/shared';
+import { type BodyEncoding, type CStorageClient, joinLinkPath, ROUTES } from '@credo/shared';
 import { DEMO_CODE, OPERATOR_NAME } from '@credo/shared/demo';
 import { build } from 'vite';
 import { createFront } from './running/front';
@@ -310,8 +310,9 @@ export async function startStack(
       },
     );
     stops.unshift(bff.stop);
-    await waitUntilUp(`${bffUrl}/api/config`, bff, 'the BFF', undefined, {
-      'x-client-code': DEMO_CODE,
+    // The probe is the phone-app manifest of the demo company: a plain route the encoded BFF answers
+    // plain too (PLAIN_ROUTES), so the same probe serves `on` and `off`; a plain `/api/config` is a 406 when on.
+    await waitUntilUp(`${bffUrl}${ROUTES.manifest}/${DEMO_CODE}`, bff, 'the BFF', undefined, {
       'x-front-door-key': frontDoorKey,
     });
 

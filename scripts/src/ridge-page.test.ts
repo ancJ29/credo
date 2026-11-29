@@ -58,7 +58,7 @@ describe('ridge page, which writes the UI’s index.html for the environment', (
     ]) {
       const ran = await page(...argv);
       expect(ran.status, argv.join(' ')).toBe(2);
-      expect(ran.errors[0]).toContain('usage: page <on|off>');
+      expect(ran.errors[0]).toContain('page <on|off> <index.html in> <index.html out>');
     }
     await expect(readFile(out)).rejects.toThrow('ENOENT');
   });
