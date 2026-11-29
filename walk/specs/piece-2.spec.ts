@@ -207,7 +207,9 @@ const personNamed = async (page: Page, name: string, language: Language) => {
   // The name opens the quick view, and its foot opens the page. The last button so named is the
   // list's: a person signed in as this one has the same name on the header's menu, before it.
   await page.getByRole('button', { name, exact: true }).last().click();
-  await page.getByRole('button', { name: DICTIONARIES[language].staff.openFull, exact: true }).click();
+  await page
+    .getByRole('button', { name: DICTIONARIES[language].staff.openFull, exact: true })
+    .click();
   await expect(page.getByRole('heading', { level: 2, name })).toBeVisible();
 };
 
