@@ -189,7 +189,9 @@ jobs:
         run: pnpm --filter @credo/walk exec playwright install chromium
       # The browser's system packages as .deb files, by the runner image and Playwright's version: on a hit they install with no
       # network. On a miss Playwright's install-deps runs with the image's Microsoft package list set aside (its 403 cost a probe
-      # job its runner on 11-27) and the downloaded files are kept for the next run.
+      # job its runner on 11-27) and the downloaded files are kept for the next run. The kept files install in one apt
+      # transaction, never one by one with dpkg: the 2026-11-29 run kept a paired upgrade (libasound2-data 0.5 breaks
+      # libasound2t64 below 0.5), and dpkg refused the first file of the pair; apt orders the pair.
       - name: Restore the system packages
         id: debs
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -214,8 +216,9 @@ jobs:
           debs=(~/.cache/walk-debs/*.deb)
           if [ "$DEBS_HIT" = true ] && [ "${#debs[@]}" -gt 0 ]; then
             echo "system packages: restored ${#debs[@]} files, installing with no network"
-            sudo dpkg -i "${debs[@]}" || {
+            sudo apt-get install -y --no-download "${debs[@]}" || {
               echo "the kept packages did not install; Playwright's install-deps takes over"
+              sudo apt-get --fix-broken install -y || sudo dpkg --configure -a || true
               deps_from_the_network
             }
           else
