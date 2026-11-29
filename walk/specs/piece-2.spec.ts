@@ -259,6 +259,38 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
   const openMore = () => press(words.addPerson.more);
   /** A box of the open dialog: the page behind it has filters of the same names. */
   const inDialog = (label: string) => page.getByRole('dialog').getByLabel(label, { exact: true });
+  /**
+   * The dialog's scroller is its own element (Mantine's `.mantine-Modal-content`, role "dialog": the
+   * header is sticky and the footer sits inside it), its max-height is in dvh and the fold above the
+   * field is still opening when the error appears. Where it stood was therefore wherever the browser had
+   * scrolled it to reach the button, and a centred field moves again when the fold or the error settles
+   * or the picture's own resize changes the height. The place that does not move is the end, which the
+   * browser clamps to: the refused field, its error, Notes and the foot in view. The scroll goes to the
+   * end, waits for scrollTop and scrollHeight to hold still across three frames, and fails here, not as
+   * a different picture, when the dialog is not at its end (no scroll at all, as at 1280 where it fits,
+   * is also at its end).
+   */
+  const dialogToEnd = () =>
+    page.getByRole('dialog').evaluate(async (dialog) => {
+      const frame = () => new Promise((done) => requestAnimationFrame(done));
+      if (!['auto', 'scroll'].includes(getComputedStyle(dialog).overflowY)) {
+        throw new Error('the dialog is not its own scroller: the fix names the wrong element');
+      }
+      let held = 0;
+      let last = '';
+      for (let frames = 0; held < 3; frames++) {
+        if (frames > 120) throw new Error('the dialog did not hold still in 120 frames');
+        dialog.scrollTop = dialog.scrollHeight;
+        await frame();
+        const now = `${dialog.scrollTop}/${dialog.scrollHeight}`;
+        held = now === last ? held + 1 : 0;
+        last = now;
+      }
+      if (dialog.scrollTop + dialog.clientHeight < dialog.scrollHeight - 1) {
+        throw new Error(`the dialog is not at its end: ${last}, shown ${dialog.clientHeight}`);
+      }
+    });
+
   /** Chromium's virtual authenticator, on the stack alone: the fake lane has its own fake device. */
   const authenticator = FULL() ? await virtualAuthenticator(page) : null;
   const ownMenu = async (item: string) => {
@@ -411,6 +443,12 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
     await inDialog(words.addPerson.department).selectOption({ label: 'Kho' });
     await inDialog(words.addPerson.position).selectOption({ label: 'Nhân viên' });
     await unfocusDialog();
+    // The own fields sit at the end of the fold, above Notes: the end of the dialog is where it holds still (see
+    // `dialogToEnd`), and each own field is read to be in view there, at every width, so the picture shows them.
+    await dialogToEnd();
+    for (const key of ['plate', 'dependants', 'started']) {
+      await expect(page.getByLabel(fieldName(key, language))).toBeInViewport();
+    }
     await at('staff-12-own-fields');
 
     // 13. A person's photo.
@@ -465,34 +503,7 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
     await dependants.fill('two');
     await press(words.addPerson.submit);
     await expect(page.getByText(words.fields.invalidNumber)).toBeVisible();
-    // The dialog's scroller is its own element (Mantine's `.mantine-Modal-content`, role "dialog": the
-    // header is sticky and the footer sits inside it), its max-height is in dvh and the fold above the
-    // field is still opening when the error appears. Where it stood was therefore wherever the browser
-    // had scrolled it to reach the button, and a centred field moves again when the fold or the error
-    // settles or the picture's own resize changes the height. The place that does not move is the end,
-    // which the browser clamps to: the refused field, its error, Notes and the foot in view. The scroll
-    // goes to the end, waits for scrollTop and scrollHeight to hold still across three frames, and
-    // fails here, not as a different picture, when the dialog is not at its end (no scroll at all, as
-    // at 1280 where it fits, is also at its end).
-    await page.getByRole('dialog').evaluate(async (dialog) => {
-      const frame = () => new Promise((done) => requestAnimationFrame(done));
-      if (!['auto', 'scroll'].includes(getComputedStyle(dialog).overflowY)) {
-        throw new Error('the dialog is not its own scroller: the fix names the wrong element');
-      }
-      let held = 0;
-      let last = '';
-      for (let frames = 0; held < 3; frames++) {
-        if (frames > 120) throw new Error('the dialog did not hold still in 120 frames');
-        dialog.scrollTop = dialog.scrollHeight;
-        await frame();
-        const now = `${dialog.scrollTop}/${dialog.scrollHeight}`;
-        held = now === last ? held + 1 : 0;
-        last = now;
-      }
-      if (dialog.scrollTop + dialog.clientHeight < dialog.scrollHeight - 1) {
-        throw new Error(`the dialog is not at its end: ${last}, shown ${dialog.clientHeight}`);
-      }
-    });
+    await dialogToEnd();
     await at('staff-16-field-refused');
 
     // 17. An email given: the person may sign in with it, and no mail is sent.
