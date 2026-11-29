@@ -732,7 +732,14 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
 
   // 39. A row's menu, opened on the first person's row.
   await open(page, language, { path: '/staff' });
+  // The list is drawn and its check has ended (the age line reads "just now", its icon spins no more) before the press.
+  await expect(page.getByTestId('copy-age')).toContainText(words.common.copyNow);
+  await expect(page.locator('.mantine-ActionIcon-loader')).toHaveCount(0);
   await page.getByRole('button', { name: words.person.moreActs }).first().click();
+  // The pointer is parked and the page scrolled to the top as the picture will do, and the menu must
+  // still stand after it: a menu closed by then fails here, rather than moving a picture.
+  await page.mouse.move(0, 0);
+  await page.evaluate('window.scrollTo(0, 0)');
   await expect(page.getByRole('menuitem', { name: words.staff.viewQuick })).toBeVisible();
   await at('staff-39-row-menu');
 
