@@ -30,6 +30,10 @@ export default defineConfig({
       // elsewhere: demo-main.ts is the same hand-off for `pnpm demo`: src/demo.test.ts runs
       // src/cli.ts's runDemo in this process, and src/main.test.ts runs the entry as a process.
       //
+      // elsewhere: build-main.ts is the same hand-off for `pnpm walk-build`: src/built.test.ts runs
+      // src/cli.ts's runBuild in this process, and src/main.test.ts runs the entry as a process and
+      // reads `pnpm fake` serve from what it built.
+      //
       // elsewhere: ridge-main.ts only binds runRidge to the process and to fd 3, the terminal ops/
       // operator.sh hands on. ops/test.sh runs ops/operator.sh whole under a pseudo-terminal and
       // reads the operator's link on it and nowhere else; runRidge is tested in src/ridge.test.ts.
@@ -59,6 +63,7 @@ export default defineConfig({
         'src/**/*.test.ts',
         'src/main.ts',
         'src/fake-main.ts',
+        'src/build-main.ts',
         'src/ridge-main.ts',
         'src/demo-main.ts',
         'src/demo-files-main.ts',

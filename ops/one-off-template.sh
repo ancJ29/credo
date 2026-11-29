@@ -14,6 +14,8 @@
 # It holds the machine's one lock (<credo root>/.gate-lock) under its own id, ONE_OFF_ID below, for its whole run: another
 # script of yours that starts meanwhile waits for it and says so every 30 seconds; a lock left behind by a run that was
 # killed is named in the log and cleared by the next run.
+# A one-off of the walks (a piece's full run) calls ops/full-run.sh and carries no package check of its own: the run does the
+# walk and visual checks itself, or skips them with one line when a whole green gate (`pnpm check`) just passed this tree.
 # FILL: TIME: about <n> minutes, at most <m>.
 # FILL: WHAT MUST BE TRUE: <each step's exit 0, and what else makes it green>.
 # FILL: WHAT TO READ: the first lines ("== one-off <id> started", "== lock … taken by <id>"), each "== step" line, the verdict

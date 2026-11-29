@@ -3,7 +3,7 @@ import { generateKeyPairSync, randomBytes } from 'node:crypto';
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { type EnvName, type Language } from '@credo/shared';
-import { comparePictures, decodePng, type Difference } from '@credo/scripts/pixels';
+import { comparePngs, type Difference } from '@credo/scripts/pixels';
 import { expect, type Locator, type Page } from '@playwright/test';
 
 /** The widths the visual report draws a screen at; every walk shoots the same three. */
@@ -38,7 +38,7 @@ const describeMove = (difference: Exclude<Difference, { kind: 'equal' }>) =>
 /** The one way a picture is taken. The pointer is parked in the corner first (a button under it is
  * drawn hovered, and which one depends on where the last click left it) and the page is scrolled to
  * the top (a fixed bar is drawn where the scroll left it), once no button loader is on the page. Then full-page shots, animations off and
- * the caret hidden and a table's hover scrollbar not drawn, until two in a row are equal pixel for pixel by the raw reader, at most ten, or a
+ * the caret hidden and a table's hover scrollbar not drawn, until two in a row are equal (the same bytes, or the same pixel for pixel by the raw reader), at most ten, or a
  * red naming the pixels between the last two. The picture is written to
  * `CREDO_SHOTS_DIR/<screen>-<language>-<width>.png`; `walk/run.sh` compares folders and bases, this
  * compares nothing with a base. `mask` paints over what is minted on every run and the human need not
@@ -77,7 +77,7 @@ export async function shot(
   for (let taken = 1; taken < MAX_SHOTS; taken++) {
     await page.waitForTimeout(BETWEEN_SHOTS_MS);
     const next = await take();
-    const difference = comparePictures(decodePng(last), decodePng(next));
+    const difference = comparePngs(last, next);
     if (difference.kind === 'equal') {
       await writeFile(join(dir, name), next);
       return;

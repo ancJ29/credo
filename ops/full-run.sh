@@ -1,9 +1,22 @@
 #!/bin/bash
 # ops/full-run.sh --worktree <dir> --branch <branch> --walks <w1,w2,…> [--moved <screen,…|all>] [--subject <commit subject>]
 #   [--stem <log name>] [--node <vX.Y.Z>] [--lock <path>] [--run-lock <path>] [--check]
-# The one body of a piece's FULL RUN, in the human's terminal on the Mac: two runs of `walk/run.sh` in the piece's worktree.
+# The one body of a piece's FULL RUN, in the human's terminal on the Mac: two runs of `walk/run.sh` in the piece's worktree, after the walk and visual package checks the gate has not just passed.
 # Each piece's one-off only calls this with its parameters (milestones D, B1, B2 each had a copy of this body).
-#   1. bash walk/run.sh <walks> [--moved <screens>] --write    writes the new and moved bases
+#   0. pnpm --filter @credo/walk check, then @credo/visual's (in the worktree), each verdict its exit code, both run
+#                                                              even when the first is red; either red refuses run 1.
+#                                                              SKIPPED, with one line naming the gate's commit and time,
+#                                                              when the worktree's code tree is in <credo root>/logs/
+#                                                              gated-trees.txt, which a whole green `pnpm check`
+#                                                              (ops/gate.sh with no package) appends: the code tree is
+#                                                              the commit's files without the bases' pictures (lib.sh's
+#                                                              code_tree_id), so the bases commit of run 1's kind keeps
+#                                                              it. A tree that differs in any other file, a missing or
+#                                                              unreadable record or a dirty tree runs them. The one-offs
+#                                                              of the walks carry no checks of their own.
+#   1. bash walk/run.sh <walks> [--moved <screens>] --write    writes the new and moved bases; a walk's second stack
+#                                                              pass runs only when it can matter (walk/run.sh's header);
+#                                                              this script reads only its "compare full-1 to the bases"
 #   2. bash walk/run.sh <walks> --bytes <run 1's folder>       run 1's pictures against the committed bases, byte for
 #                                                              byte, every count 0 (starts only if run 1 ended
 #                                                              "== verdict: green" and "== done"); no second browser run
@@ -23,7 +36,8 @@
 #                      pid is GATE_HOLDER, the caller's (a one-off that holds it), is not refused on
 #   --run-lock <path>  the full run's own lock, taken after the refusals and released at the end (default
 #                      <credo root>/.full-run-lock); a lock left behind is refused on, never cleared by this script
-#   --check            run the refusals and show the plan, then stop: nothing is run, committed or written
+#   --check            run the refusals and show the plan (the two package checks too: run or skipped, and why), then
+#                      stop: nothing is run, committed or written
 #
 # REFUSES (exit 2, "== refused: <why>", written to the log too) before acting: a bad or missing parameter; the
 # worktree is not one; HEAD is not on the branch; the tree is not clean; the gate lock is there (its owner is named);
@@ -41,7 +55,11 @@
 # worktree, uncommitted, and the next run refuses the dirty tree until you decide: commit them if the pictures are good, or discard
 # them with git checkout -- walk/specs in the worktree.
 # Exit: 0 green, 1 red (the run and its failure named), 2 refused, 130 interrupted.
-# TIME: run 1 is the walks' own, 6 to 35 minutes; run 2 is seconds. Steps print "== n/4" with the elapsed time.
+# TIME: the two package checks about 4 to 5 minutes together, none when the gate just proved the tree; run 1 is the walks'
+# own (walk/run.sh builds the stack and the fake once, then four lanes take the passes: about 15 minutes for all twelve
+# walks, a few minutes for one); run 2 is seconds. Steps print "== n/5" with the elapsed time. The checks wait without a clock on
+# their own: the run prints how long it may wait and until when, then one line every 30 seconds (FULL_RUN_BEAT, for a test).
+# LOGS of a check: logs/<stamp>-<stem>-check-<package>.out holds its text; its own gate log is logs/<date>-gate-<package>.log.
 # Look for at the end: "== verdict: green", "== done", exit 0.
 set -uo pipefail
 
@@ -91,7 +109,10 @@ if [ -x "$NODE_BIN/node" ]; then
   export PATH
 fi
 
-TOTAL=4
+TOTAL=5
+CHECK_PID=''
+BEAT=${FULL_RUN_BEAT:-30}
+CHECK_MAX_MIN=30
 began="$(date +%s)"
 n=0
 elapsed() {
@@ -102,8 +123,13 @@ step() {
   n=$((n + 1))
   echo "== $n/$TOTAL $1 (elapsed $(elapsed))"
 }
-take_run_lock() { # atomic: mkdir either makes the folder or fails; a lock found is refused on, never cleared here
+refuse_run_lock_held() { # another full run's lock is there: refuse, naming its owner and the one command that clears a lock left behind
   local owner pid
+  owner="$(cat "$RUNLOCK/owner" 2>/dev/null || echo 'unreadable (being taken just now, or left half-made)')"
+  pid="$(printf '%s' "$owner" | sed -n 's/^pid \([0-9][0-9]*\) .*/\1/p')"
+  refuse "another full run holds the run lock $RUNLOCK (owner: $(printf '%s' "$owner" | tr '\n' ' ')). Nothing was run. If that run is over (a run killed hard leaves its lock behind), check ${pid:+with: ps -p $pid, then }clear it with: rm -rf '$RUNLOCK' -- this script never clears a lock itself"
+}
+take_run_lock() { # atomic: mkdir either makes the folder or fails; a lock found is refused on, never cleared here
   if mkdir "$RUNLOCK" 2>/dev/null; then
     HELD=yes
     # macOS's bash 3.2 has no BASHPID: a child's parent is this subshell, the process that holds the lock
@@ -111,9 +137,7 @@ take_run_lock() { # atomic: mkdir either makes the folder or fails; a lock found
     return 0
   fi
   [ -d "$RUNLOCK" ] || refuse "the run lock $RUNLOCK could not be made"
-  owner="$(cat "$RUNLOCK/owner" 2>/dev/null || echo 'unreadable (being taken just now, or left half-made)')"
-  pid="$(printf '%s' "$owner" | sed -n 's/^pid \([0-9][0-9]*\) .*/\1/p')"
-  refuse "another full run holds the run lock $RUNLOCK (owner: $(printf '%s' "$owner" | tr '\n' ' ')). Nothing was run. If that run is over (a run killed hard leaves its lock behind), check ${pid:+with: ps -p $pid, then }clear it with: rm -rf '$RUNLOCK' -- this script never clears a lock itself"
+  refuse_run_lock_held
 }
 release_run_lock() {
   [ "$HELD" = yes ] || return 0
@@ -128,6 +152,7 @@ refuse() {
 red() {
   echo "== verdict: red: $1"
   echo "== done at $(date '+%H:%M:%S') (elapsed $(elapsed)); bring $LOG and the walk logs back"
+  stop_check
   release_run_lock
   exit 1
 }
@@ -194,12 +219,36 @@ found_in_compare() {
   printf '%s' "$kind"
 }
 
+stop_check() { # the check in hand, if any: its children first, then it
+  [ -z "$CHECK_PID" ] || { pkill -TERM -P "$CHECK_PID" 2>/dev/null; kill -TERM "$CHECK_PID" 2>/dev/null; }
+  CHECK_PID=''
+}
+
+# run_check <package>: that package's own check in the worktree, its text to the check's file; the exit is the verdict.
+# Says before it waits how long it may wait and until what time (read here), then a line every BEAT seconds.
+run_check() { # sets CHECK_RC
+  local pkg="$1" out="$logdir/$STAMPED-check-$1.out" waited=0 by
+  by="$(date -v+${CHECK_MAX_MIN}M '+%H:%M' 2>/dev/null || date -d "+${CHECK_MAX_MIN} minutes" '+%H:%M')"
+  echo "  @credo/$pkg check: may take up to $CHECK_MAX_MIN minutes, until $by ($(date '+%H:%M:%S') now); its text: $out"
+  (cd "$TREE" && exec pnpm --filter "@credo/$pkg" check) >"$out" 2>&1 </dev/null &
+  CHECK_PID=$!
+  while kill -0 "$CHECK_PID" 2>/dev/null; do
+    sleep 1
+    waited=$((waited + 1))
+    if [ $((waited % BEAT)) -eq 0 ]; then echo "  @credo/$pkg check still running: ${waited}s ($(date '+%H:%M:%S'))"; fi
+  done
+  wait "$CHECK_PID"
+  CHECK_RC=$?
+  CHECK_PID=''
+  echo "  @credo/$pkg check: exit $CHECK_RC after ${waited}s"
+}
+
 ended_green() { # <out>
   grep -q '^== verdict: green' "$1" && grep -q '^== done' "$1"
 }
 
 main() {
-  trap 'echo "== interrupted at $(elapsed)"; release_run_lock; exit 130' INT TERM HUP
+  trap 'echo "== interrupted at $(elapsed)"; stop_check; release_run_lock; exit 130' INT TERM HUP
   echo "== $0 — $(date '+%Y-%m-%d %H:%M:%S %z')"
 
   step "the refusals"
@@ -223,6 +272,8 @@ main() {
     owner="$(cat "$LOCK/owner" 2>/dev/null || cat "$LOCK" 2>/dev/null || echo unreadable)"
     refuse "the gate lock $LOCK is held (owner: $(printf '%s' "$owner" | tr '\n' ' ')); wait for it"
   fi
+  # Looked at here too, since the package checks below take minutes before the lock is taken (taking is still atomic, later)
+  [ ! -e "$RUNLOCK" ] || refuse_run_lock_held
   node_now="$(node --version 2>&1)"
   [ "$node_now" = "$WANT_NODE" ] || refuse "node is '$node_now', expected $WANT_NODE from nvm"
   [ "$(command -v node)" = "$NODE_BIN/node" ] || refuse "node is $(command -v node), not nvm's $NODE_BIN/node"
@@ -235,14 +286,35 @@ main() {
   [ -z "$MOVED" ] || run1+=(--moved "$MOVED")
   run1+=(--write)
   local subject="${SUBJECT:-test(walk): the bases of $walks}"
+  local gated=no
+  gate_recorded "$TREE" "$root" && gated=yes
   if [ "$CHECK" = yes ]; then
     echo "== check only: nothing run, committed or written. It would run, in $TREE:"
+    if [ "$gated" = yes ]; then
+      echo "  the walk and visual package checks: skipped, $GATED_NOTE"
+    else
+      echo "  the walk and visual package checks: run first, $GATED_NOTE"
+    fi
     echo "  run 1: bash walk/run.sh ${run1[*]}"
     echo "  then commit only walk/specs/*-snapshots/*.png as: $subject (none, if run 1 moved no base)"
     echo "  run 2: bash walk/run.sh ${wargs[*]} --bytes <run 1's folder>   (every count 0)"
     echo "== verdict: check only"
     echo "== done at $(date '+%H:%M:%S')"
     return 0
+  fi
+
+  # The checks go before the run lock: a package gate waits while a full run holds it.
+  step "the walk and visual package checks"
+  if [ "$gated" = yes ]; then
+    echo "  skipped: $GATED_NOTE"
+  else
+    echo "  run: $GATED_NOTE"
+    local pkg bad=''
+    for pkg in walk visual; do
+      run_check "$pkg"
+      [ "$CHECK_RC" = 0 ] || bad="${bad}${bad:+; }@credo/$pkg check exit $CHECK_RC (its text: $logdir/$STAMPED-check-$pkg.out)"
+    done
+    [ -z "$bad" ] || red "$bad; run 1 not started, nothing committed"
   fi
 
   take_run_lock

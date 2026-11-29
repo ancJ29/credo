@@ -35,7 +35,7 @@ If you only want to do a task and see what happens, [the operator guide](../docs
 | the password of the walks page and the docs site, set or changed (run in `pre-merge`'s worktree; it writes only `ops/site-password.sha256`, which the machine then commits there, checks, moves `main` over and hands you the push for; the push publishes the two pages and runs no app checks) | `cd <the credo root>/pre-merge && bash ops/site-password.sh` ([the site's password](#the-sites-password)) | under a minute, plus the typing |
 | your own preview of a walks page built here | `ops/walks-preview.sh [<built folder>]` ([previews](#previews-on-cloudflare-pages)) | about 2 minutes |
 | your own preview of a committed folder (such as the app frame's mock) | `ops/pages-preview.sh --worktree … --sub … --branch …` ([previews](#previews-on-cloudflare-pages)) | about 2 minutes |
-| a piece's full run of the walks (two runs, the bases committed between) | `ops/full-run.sh --worktree … --branch … --walks …` ([the full run](#the-full-run)) | the walks' own, 6 to 35 minutes a run |
+| a piece's full run of the walks (the walk and visual package checks unless the gate just passed the tree, then two runs, the bases committed between) | `ops/full-run.sh --worktree … --branch … --walks …` ([the full run](#the-full-run)) | the walks' own, about 15 minutes a run for all twelve walks |
 | ridge's acts on one page of copy-and-paste blocks: deploy, check, down, back, the operator, the demo copies | [the operator guide](../docs/operator-guide.md), which draws on this runbook | the page's own, per act |
 | a copy of the app on this Mac that stays up between commands | [the quick start](../docs/quick-start.md), which holds the five commands, what each prints and which two print a password | the build, then seconds |
 | a partner's returned words read in and landed on `pre-merge`, one paste | `ops/words-in.sh <returned file> p1` ([the section](#a-partners-returned-words), which also holds making the file to send) | about 2 minutes, plus the question |
@@ -573,8 +573,14 @@ root). A good ending is `project found`, `== verdict: good` and `== done`.
 
 Use this when a piece has passed its checks and needs its one full run before it moves on: it runs the walks twice.
 
-`ops/full-run.sh` is the one body of a piece's full run, in your terminal on the Mac: it runs `walk/run.sh` twice in the
-piece's worktree, run 1 with `--write` (the new and moved bases), run 2 plain, every count 0. Between them it makes one
+`ops/full-run.sh` is the one body of a piece's full run, in your terminal on the Mac: it runs the walk and visual package
+checks first (`pnpm --filter @credo/walk check`, then `@credo/visual`'s, each verdict its exit code, a red refusing run 1),
+unless a whole green gate just passed this tree, and then runs `walk/run.sh` twice in the
+piece's worktree, run 1 with `--write` (the new and moved bases), run 2 plain, every count 0. Run 1 builds the stack and the
+fake once, then four lanes take the passes in turn, the longest first (`walk/run.sh`'s header: `--lanes`, `--serial`). A walk's
+second stack pass runs only when its pictures moved or are new against its bases, or a cause of steadiness changed since it last
+read 0 (`walk/run.sh`'s header: the causes, the record, `--steady`); the others are named apart in the
+verdict. Between them it makes one
 local commit of the base pictures alone (`walk/specs/*-snapshots/*.png`; anything else in the tree is a stop), since
 `walk/run.sh` refuses a dirty tree. Nothing is pushed. A piece's one-off in `one-off/` only calls it:
 
@@ -591,6 +597,13 @@ takes the gate lock: `walk/run.sh` refuses while it exists, and the gate waits w
 cannot overlap, and releases it on green, red and interrupt. A lock left behind (a run killed hard) is refused on, never
 cleared by the script: the refusal names the owner and prints the `rm -rf` that clears it. A gate lock whose owner's pid
 is `GATE_HOLDER` (a one-off that holds it and calls this script) is the caller's, and is not refused on.
+- **The package checks, run or skipped:** one line says which, and why. They are skipped when the worktree's code tree
+  is in `gated-trees.txt` in the credo root's logs folder, where a whole green `ops/gate.sh` (`pnpm check`, no package named) appends
+  one line, the code tree's id, the commit and the time ([the gate](#the-gate)); the code tree is the commit's files
+  without the walks' base pictures, so the bases commit between the two runs keeps it. Any other file changed, a record
+  that is missing or unreadable or a dirty tree runs them, as the day's one-offs ran them. They run before the run lock
+  is taken (a gate waits while a full run holds it), print how long they may take and until when, then a line every 30
+  seconds; their text is `logs/<stamp>-<stem>-check-<package>.out`. `--check` says which without running them.
 - **== refused: ...:** nothing ran; the line names why (a missing parameter, no worktree, the wrong branch, a dirty tree,
   the gate lock held with its owner, another full run's lock held with its owner, the wrong Node). It is in the log too.
 - **== verdict: red: ...:** the run and its failure are named (run 1 not green, more than base pictures in the tree, run 2
@@ -722,6 +735,10 @@ the other four still show. It does not cover c-storage: that gate is `make check
   lanes and ends red when `.gate-lock` appears mid-run. So the gate waits (same loop, same 30 minutes, same refusal
   naming `.full-run-lock`) while that lock exists, and a short check never reddens a long run. A bare
   `walk/run.sh` takes no lock, so a gate cannot wait for it: start the gate when no walk is running.
+- **The record of a green whole gate:** a run with no package named that ends green, on a tree clean at its start and at its
+  end (not under CI), appends `<code tree id> <commit> <time>` to `gated-trees.txt` in the credo root's logs folder and says so; a red
+  run, a package's gate and a changed tree write nothing. [The full run](#the-full-run) reads it to skip the walk and
+  visual package checks it would otherwise run first.
 - **No package list, or a package.json that cannot be read:** `pnpm check` refuses when `pnpm-workspace.yaml` yields
   no package, and a `package.json` it cannot parse (or no `node`) is a red step, never a skip.
 - **A forced red, to see the gate catch it:** break one line in one position, run `pnpm --filter @credo/shared
