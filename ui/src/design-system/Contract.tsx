@@ -25,7 +25,7 @@ import { CopyText } from '../components/molecules/CopyText';
 import { DataTable } from '../components/molecules/DataTable';
 import { DetailField } from '../components/molecules/DetailField';
 import { FormMessage } from '../components/molecules/FormMessage';
-import { TableScroll } from '../components/molecules/TableScroll';
+import { TableScroll } from '../components/atoms/TableScroll';
 import { PageState } from '../components/organisms/PageState';
 import { PageTabs } from '../components/organisms/PageTabs';
 import { SaveBar } from '../components/organisms/SaveBar';

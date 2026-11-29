@@ -1,6 +1,6 @@
 import { clientAddress, HOME_BOX, type Language, type WaitingSignUp } from '@credo/shared';
 import { Group, Stack, Table, Text, Title } from '@mantine/core';
-import { TableScroll } from '../../components/molecules/TableScroll';
+import { TableScroll } from '../../components/atoms/TableScroll';
 import { PageState } from '../../components/organisms/PageState';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';

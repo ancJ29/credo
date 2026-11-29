@@ -18,7 +18,7 @@ import {
   TextInput,
 } from '@mantine/core';
 import { ActionRow } from '../../components/molecules/ActionRow';
-import { TableScroll } from '../../components/molecules/TableScroll';
+import { TableScroll } from '../../components/atoms/TableScroll';
 import { IconListDetails, IconPackage, IconTruck } from '@tabler/icons-react';
 import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';

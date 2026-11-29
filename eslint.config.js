@@ -3,7 +3,7 @@ import { defineConfig } from 'eslint/config';
 import reactHooks from 'eslint-plugin-react-hooks';
 import tseslint from 'typescript-eslint';
 
-// The design system's direction: a component imports only from the levels below its own, the tokens
+// The design system's direction: a component imports only from the levels below its own (none of its own level), the tokens
 // and packages (the design guideline's levels rule, `ui/src/design-system/guideline.ts`). Tests are outside it.
 const LEVELS = [
   { level: 'atoms', above: ['molecules', 'organisms'] },
@@ -69,6 +69,12 @@ export default defineConfig(
                     message: `A ${level.slice(0, -1)} imports only from the levels below its own.`,
                   },
                 ]),
+            // The same level too: a part is made of the levels below it, never of its own (a
+            // stylesheet beside it is not a part).
+            {
+              regex: `^(\\./(?!.*\\.css$)|\\.\\./${level}(/|$))`,
+              message: `A ${level.slice(0, -1)} imports no part of its own level: it is made of the levels below.`,
+            },
             {
               regex: '^\\.\\./\\.\\.(/(?!design-system/tokens$)|$)',
               message: 'A component imports only the tokens, and packages, outside components/.',
@@ -78,6 +84,24 @@ export default defineConfig(
       ],
     },
   })),
+  // A part of the app (`parts/`) is drawn by a screen, so it never imports a screen.
+  {
+    files: ['ui/src/parts/**/*.{ts,tsx}'],
+    ignores: ['**/*.test.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              regex: '^\\.\\./pages(/|$)',
+              message: 'A part is drawn by a screen: it never imports one from pages/.',
+            },
+          ],
+        },
+      ],
+    },
+  },
   // No colour, weight or size of its own outside the design system: a screen reads the theme's
   // variables and `tokens.ts`. The design system, the tests and the mock harness (a page of
   // fixtures) are outside it.
