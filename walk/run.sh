@@ -917,12 +917,12 @@ main() {
       [ -z "$lwalk_hit" ] || lwalks=$((lwalks + 1))
     done
     stop_if_interrupted
-    lmoved="$(printf '%s' "$lmoved" | sed '/^$/d' | sort -u)"
-    lnew="$(printf '%s' "$lnew" | sed '/^$/d' | sort -u)"
-    lnamed="$(printf '%s' "$lnamed" | sed '/^$/d' | sort -u)"
-    lmoved_n="$(printf '%s' "$lmoved" | sed '/^$/d' | wc -l | tr -d ' ')"
-    lnew_n="$(printf '%s' "$lnew" | sed '/^$/d' | wc -l | tr -d ' ')"
-    lnamed_n="$(printf '%s' "$lnamed" | sed '/^$/d' | wc -l | tr -d ' ')"
+    lmoved="$(printf '%s\n' "$lmoved" | sed '/^$/d' | sort -u)"
+    lnew="$(printf '%s\n' "$lnew" | sed '/^$/d' | sort -u)"
+    lnamed="$(printf '%s\n' "$lnamed" | sed '/^$/d' | sort -u)"
+    lmoved_n="$(printf '%s\n' "$lmoved" | sed '/^$/d' | wc -l | tr -d ' ')"
+    lnew_n="$(printf '%s\n' "$lnew" | sed '/^$/d' | wc -l | tr -d ' ')"
+    lnamed_n="$(printf '%s\n' "$lnamed" | sed '/^$/d' | wc -l | tr -d ' ')"
     echo "== 5/6 the look (elapsed $(elapsed))"
     echo "  the pictures are in $run/look: each moved or new screen as <screen>-<language>-<width>.fake.png, beside its .base.png where it has a base"
     [ -z "$lleft" ] || echo "  left out of the look (no fake): $lleft"
