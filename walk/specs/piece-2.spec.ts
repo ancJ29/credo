@@ -256,6 +256,15 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
     await press(words.person.moreActs);
     await page.getByRole('menuitem', { name: item, exact: true }).click();
   };
+  /** The code's dialog: the ⋯ menu's act from 768 up; on a phone, which has no menu, the button under the sign-in name in the sign-in tab. */
+  const openCode = async () => {
+    if (width >= WIDTHS.tablet) {
+      await fromMenu(words.person.openCode);
+    } else {
+      await tab(words.person.tab.signIn);
+      await press(words.person.openCode);
+    }
+  };
   /** A form's heading is clicked, so no field is left focused for the picture. */
   const unfocus = () => page.getByRole('heading', { level: 2 }).click();
   /** The same inside a dialog standing over the page: its own heading. */
@@ -372,13 +381,7 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
     // the new password is a 401", and bff/src/calling/password.test.ts as for screen 3.
     await open(page, language, { path: '/staff' });
     await personNamed(page, 'Bùi Ngọc Anh', language);
-    // On a phone the password act is the first of the "…" menu, the header holding the three main acts.
-    if (width >= WIDTHS.tablet) {
-      await press(words.person.openPassword);
-    } else {
-      await press(words.person.moreActs);
-      await page.getByRole('menuitem', { name: words.person.openPassword, exact: true }).click();
-    }
+    await press(words.person.openPassword);
     await pressInDialog(words.person.passwordSet);
     await expect(page.getByLabel(words.person.passwordShown)).toBeVisible();
     await at('staff-6-password', [page.getByLabel(words.person.passwordShown)]);
@@ -506,7 +509,7 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
     // 15. A code changed: the page says the person signs in with the new one.
     await open(page, language, { path: '/staff' });
     await personNamed(page, 'Phạm Quốc Bảo', language);
-    await fromMenu(words.person.openCode);
+    await openCode();
     await typed(words.person.codeNew, 'nv-12');
     await press(words.person.codeSet);
     await expect(page.getByRole('status')).toHaveText(
@@ -601,10 +604,7 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
     await press(words.person.switchOn);
     await pressInDialog(words.person.switchOnConfirm);
     await expect(
-      page.getByRole('button', {
-        name: width >= WIDTHS.tablet ? words.person.openPassword : words.person.moreActs,
-        exact: true,
-      }),
+      page.getByRole('button', { name: words.person.openPassword, exact: true }),
     ).toBeVisible();
     await at('staff-23-back-on');
 
@@ -740,7 +740,7 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
   // 36. A new code already taken: the data set's EMP-0003, refused at its field with its holder named.
   await open(page, language, { path: '/staff' });
   await personNamed(page, 'Phạm Quốc Bảo', language);
-  await fromMenu(words.person.openCode);
+  await openCode();
   await typed(words.person.codeNew, 'EMP-0003');
   await press(words.person.codeSet);
   await expect(
