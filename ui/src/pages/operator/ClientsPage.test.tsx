@@ -361,6 +361,19 @@ describe('17: the waiting companies above the list', () => {
     expect(api.refuseSignUp).toHaveBeenCalledExactlyOnceWith('son-ha');
   });
 
+  it('the dialog’s close button, like Keep it waiting, sends nothing', async () => {
+    const api = apiOf();
+    await screen.findByText(waiting.name);
+
+    await refuse();
+    await userEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: words.parts.close }),
+    );
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(api.refuseSignUp).not.toHaveBeenCalled();
+  });
+
   it('says a refusal that failed, and keeps the request', async () => {
     apiOf({ refuseSignUp: vi.fn(() => Promise.reject(new ApiError(503))) });
     await screen.findByText(waiting.name);

@@ -827,6 +827,7 @@ describe('Gallery', () => {
     ).toBe('filled');
     expect(rows.getByRole('button', { name: dict.person.moreActs })).toBeDefined();
     expect(rows.queryByRole('dialog')).toBeNull();
+    fireEvent.click(rows.getByRole('button', { name: dict.operator.approve }));
     const asked = card('A refusal asked');
     expect(
       asked.getByRole('dialog', {
@@ -1229,6 +1230,7 @@ describe('Gallery', () => {
       name: words.operator.approve,
     });
     expect(main.getAttribute('data-variant')).toBe('filled');
+    fireEvent.click(main);
   });
 
   it('the record page is a kind of page whose four states read first, edit in place with the bar, show the newer values after a lost save, and fit a phone', async () => {
