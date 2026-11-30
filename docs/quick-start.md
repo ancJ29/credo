@@ -37,6 +37,8 @@ A [passkey](partners/words.md#passkey) is a sign-in without a password. You get 
 If something is up already it changes nothing, says so, and tells you to look at what is up (step 3).
 If another program holds one of the ports, it names the port and changes nothing.
 
+To change the UI while it runs, use `pnpm local up --watch` (the same command, in the same place): it does everything above, then stays in your terminal and rebuilds the UI on each saved change, one line a rebuild; reload the address to see it. Ctrl-C stops the watcher only, and the stack keeps running. On a stack that is up already, it starts only the watcher.
+
 ## 2. Put a demo company in it
 
 ```sh

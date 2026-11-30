@@ -153,6 +153,8 @@ const baseIo = (said: ReturnType<typeof lines>, over: Partial<LocalIo> = {}): Lo
   heartbeatMs: 5,
   start: () => Promise.reject(new Error('not started here')),
   stopped: Promise.resolve(),
+  watchUi: () => Promise.reject(new Error('not watched here')),
+  interrupted: () => Promise.resolve(),
   ...over,
 });
 
@@ -1470,6 +1472,97 @@ describe('local up', () => {
     expect(((await readHandle()) as Handle).stopped).toEqual({ at: '09:00' });
   });
 
+  it('refuses a flag it does not know, with the usage, before anything is touched', async () => {
+    const said = lines();
+    const build = vi.fn(() => Promise.reject(new Error('must not build')));
+
+    expect(await runLocal(['up', '--wach'], baseIo(said, { build }))).toBe(2);
+    expect(said.err).toEqual([
+      'unknown flag --wach',
+      'usage: pnpm local up [--watch] | status | seed <code> [<name>] | activity <code> <record id> | stop | down',
+    ]);
+    expect(build).not.toHaveBeenCalled();
+  });
+
+  it('with --watch, after the stack is up, says what it watches and waits for Ctrl-C; a rebuild and an error are one line each and the watcher goes on', async () => {
+    const port = await freePort();
+    const said = lines();
+    const keeper = await standIn(port, 40);
+    const kept: { current: Started | null } = { current: null };
+    const close = vi.fn(() => Promise.resolve());
+    let ctrlC = () => undefined as void;
+    let watched = '';
+    try {
+      const run = runLocal(
+        ['up', '--watch'],
+        baseIo(said, {
+          ports: { ...ports, front: port },
+          build: () => Promise.resolve({ cStorage: 'c', audit: 'a', uiDir: 'u', dir: paths.build }),
+          keeper: async () => (kept.current = await keeper()),
+          watchUi: (dir, report) => {
+            watched = dir;
+            report({ ok: true, ms: 1234 });
+            report({ ok: false, message: 'Unexpected token' });
+            report({ ok: true, ms: 800 });
+            return Promise.resolve({ close });
+          },
+          interrupted: () => new Promise<void>((resolve) => (ctrlC = resolve)),
+        }),
+      );
+      await vi.waitFor(() => expect(watched).not.toBe(''));
+      expect(close).not.toHaveBeenCalled();
+      ctrlC();
+
+      expect(await run).toBe(0);
+      expect(watched).toBe(join(paths.build, 'ui'));
+      expect(close).toHaveBeenCalledOnce();
+      expect(said.out.slice(-6)).toEqual([
+        `watching the UI's sources (ui/); each saved change is rebuilt into ${join(paths.build, 'ui')}`,
+        `reload http://localhost:${port} to see it; a rebuild takes a few seconds`,
+        'Ctrl-C stops the watcher only: the stack keeps running, and pnpm local down stops it',
+        '12:34 rebuilt the UI in 1.2 s',
+        '12:34 rebuilt the UI in 0.8 s',
+        'the watcher is stopped; the stack keeps running',
+      ]);
+      expect(said.err).toEqual(['12:34 the UI did not build, still watching: Unexpected token']);
+    } finally {
+      await kept.current?.stop();
+    }
+  });
+
+  it('with --watch on a stack already up, starts only the watcher: no build, no keeper', async () => {
+    const said = lines();
+    const build = vi.fn(() => Promise.reject(new Error('must not build')));
+    const keeper = vi.fn(() => Promise.reject(new Error('must not start')));
+    const watchUi = vi.fn(() => Promise.resolve({ close: () => Promise.resolve() }));
+    await mkdir(join(paths.build, 'ui'), { recursive: true });
+    await writeHandle(paths, handleOf({ dataDir: paths.data }));
+
+    const status = await runLocal(['up', '--watch'], baseIo(said, { build, keeper, watchUi }));
+
+    expect(status).toBe(0);
+    expect(build).not.toHaveBeenCalled();
+    expect(keeper).not.toHaveBeenCalled();
+    expect(watchUi).toHaveBeenCalledWith(join(paths.build, 'ui'), expect.any(Function));
+    expect(said.out[0]).toBe(
+      'the environment is already up: only the watcher starts, nothing is rebuilt or restarted',
+    );
+    expect(said.out[2]).toBe(
+      'reload http://localhost:3180 to see it; a rebuild takes a few seconds',
+    );
+  });
+
+  it('with --watch, ends with 1 and says so when the watcher cannot start', async () => {
+    const said = lines();
+    await mkdir(join(paths.build, 'ui'), { recursive: true });
+    await writeHandle(paths, handleOf({ dataDir: paths.data }));
+
+    const status = await runLocal(['up', '--watch'], baseIo(said));
+
+    expect(status).toBe(1);
+    expect(said.err).toEqual(['the watcher did not start: not watched here']);
+  });
+
   it('refuses when the environment has a handle already, before it builds anything', async () => {
     const said = lines();
     const build = vi.fn(() => Promise.reject(new Error('must not build')));
@@ -1550,7 +1643,7 @@ describe('a verb it does not know', () => {
 
     expect(await runLocal(['sideways'], baseIo(said))).toBe(2);
     expect(said.err).toEqual([
-      'usage: pnpm local up | status | seed <code> [<name>] | activity <code> <record id> | stop | down',
+      'usage: pnpm local up [--watch] | status | seed <code> [<name>] | activity <code> <record id> | stop | down',
     ]);
   });
 });

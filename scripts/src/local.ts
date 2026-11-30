@@ -23,6 +23,7 @@ import {
   type StackFacts,
   type StartedStack,
   type StartOptions,
+  type UiRebuild,
 } from './stack';
 import { type Started, waitUntilUp } from './running/processes';
 
@@ -119,6 +120,13 @@ export type LocalIo = {
   auditPorts: typeof LOCAL_AUDIT_PORTS;
   /** `up`: builds c-storage and the UI into the folder given. */
   build: (dir: string) => Promise<Artifacts>;
+  /** `up --watch`: builds the UI again into the folder given at each change of its sources. */
+  watchUi: (
+    uiDir: string,
+    report: (rebuild: UiRebuild) => void,
+  ) => Promise<{ close: () => Promise<void> }>;
+  /** `up --watch`: settles when a person ends the watcher (Ctrl-C). */
+  interrupted: () => Promise<void>;
   /** `up`: starts the process that keeps the stack standing, free of this one. */
   keeper: () => Promise<Started>;
   /** `up`: the time of day as a person reads it, for "wait until". */
@@ -153,7 +161,7 @@ export type LocalIo = {
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const USAGE =
-  'usage: pnpm local up | status | seed <code> [<name>] | activity <code> <record id> | stop | down';
+  'usage: pnpm local up [--watch] | status | seed <code> [<name>] | activity <code> <record id> | stop | down';
 
 const exists = (path: string) =>
   access(path).then(
@@ -213,9 +221,41 @@ const dataIntact = async (paths: LocalPaths) =>
   (await exists(join(paths.build, 'audit'))) &&
   (await exists(join(paths.build, 'ui')));
 
+/** `pnpm local up --watch`: stays in the foreground rebuilding the UI into the folder the standing
+ * stack's front serves, one line a rebuild, until Ctrl-C, which ends the watcher alone. */
+async function watchFront(io: LocalIo, url: string) {
+  const uiDir = join(io.paths.build, 'ui');
+  io.out(`watching the UI's sources (ui/); each saved change is rebuilt into ${uiDir}`);
+  io.out(`reload ${url} to see it; a rebuild takes a few seconds`);
+  io.out('Ctrl-C stops the watcher only: the stack keeps running, and pnpm local down stops it');
+  let watcher: { close: () => Promise<void> };
+  try {
+    watcher = await io.watchUi(uiDir, (rebuild) =>
+      rebuild.ok
+        ? io.out(`${io.clock(0)} rebuilt the UI in ${(rebuild.ms / 1000).toFixed(1)} s`)
+        : io.err(`${io.clock(0)} the UI did not build, still watching: ${rebuild.message}`),
+    );
+  } catch (error) {
+    io.err(`the watcher did not start: ${messageOf(error)}`);
+    return 1;
+  }
+  await io.interrupted();
+  await watcher.close();
+  io.out('the watcher is stopped; the stack keeps running');
+  return 0;
+}
+
 /** `pnpm local up`: builds, starts the keeper and returns once the front answers, leaving the stack
- * standing and a handle behind. */
-async function up(io: LocalIo) {
+ * standing and a handle behind. With `--watch` it then stays, rebuilding the UI at each change; on a
+ * stack already up it starts the watcher alone. */
+async function up(io: LocalIo, flags: string[]) {
+  const unknown = flags.filter((flag) => flag.startsWith('-') && flag !== '--watch');
+  if (unknown.length > 0) {
+    io.err(`unknown flag ${unknown.join(' ')}`);
+    io.err(USAGE);
+    return 2;
+  }
+  const watch = flags.includes('--watch');
   const { paths, ports } = io;
   const taken = await takenPorts(io);
   // A handle that `stop` marked is not a running environment: it is data to resume, if it is intact.
@@ -223,6 +263,12 @@ async function up(io: LocalIo) {
   if (await exists(paths.handle)) {
     const read = readableHandle(await readFile(paths.handle, 'utf8'), paths);
     stopped = typeof read !== 'string' && read.stopped !== undefined;
+    if (!stopped && watch && typeof read !== 'string' && (await exists(join(paths.build, 'ui')))) {
+      io.out(
+        'the environment is already up: only the watcher starts, nothing is rebuilt or restarted',
+      );
+      return await watchFront(io, read.url);
+    }
     if (!stopped) {
       io.err(`the environment is already up: its handle is ${paths.handle}`);
       io.err('nothing was changed; run pnpm local status to see what is up');
@@ -284,7 +330,7 @@ async function up(io: LocalIo) {
   io.out(
     `the invited operator joins by ${handle.demo.operatorLink}, which makes a real passkey on this device`,
   );
-  return 0;
+  return watch ? await watchFront(io, handle.url) : 0;
 }
 
 /** `pnpm local keep`, started by `up` and never by a person: stands the stack up on the fixed
@@ -794,7 +840,7 @@ async function stop(io: LocalIo) {
  * acted on or a verb that cannot be read.
  */
 export async function runLocal(argv: string[], io: LocalIo): Promise<number> {
-  if (argv[0] === 'up') return await up(io);
+  if (argv[0] === 'up') return await up(io, argv.slice(1));
   if (argv[0] === 'status') return await status(io);
   if (argv[0] === 'stop') return await stop(io);
   if (argv[0] === 'down') return await down(io);

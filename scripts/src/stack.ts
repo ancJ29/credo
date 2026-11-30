@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { buildAudit, buildCStorage } from '@credo/bff/tests/build';
 import { type BodyEncoding, type CStorageClient, joinLinkPath, ROUTES } from '@credo/shared';
 import { DEMO_CODE, OPERATOR_NAME } from '@credo/shared/demo';
-import { build } from 'vite';
+import { build, type Rollup } from 'vite';
 import { createFront } from './running/front';
 import { createPhotoStore, newPhotoKey, type PhotoSink } from './running/photo-store';
 import { ROOT_NAME, seedClient, seedDemo, setDemoRootPassword } from './generator';
@@ -34,6 +34,36 @@ export async function buildArtifacts(dir: string): Promise<Artifacts> {
   await buildAudit(audit);
   await build({ root: UI_DIR, logLevel: 'warn', build: { outDir: uiDir, emptyOutDir: true } });
   return { cStorage, audit, uiDir, dir };
+}
+
+/** What a watched rebuild of the UI came to. */
+export type UiRebuild = { ok: true; ms: number } | { ok: false; message: string };
+
+/**
+ * Vite's build in watch mode on the UI's sources, writing into `uiDir`, the folder a standing stack's
+ * front serves. `emptyOutDir` is off: the front reads each file as asked, so a folder emptied
+ * for a rebuild would answer 404 to a reload; a rebuild overwrites the files it makes, and the
+ * hashed assets of an earlier build stay until `down`. `report` is told of each build, the first
+ * included, and of an error without the watcher ending. `close` stops the watcher.
+ */
+export async function watchUi(uiDir: string, report: (rebuild: UiRebuild) => void) {
+  const watcher = (await build({
+    root: UI_DIR,
+    logLevel: 'silent',
+    build: { outDir: uiDir, emptyOutDir: false, watch: {} },
+  })) as Rollup.RollupWatcher;
+  let startedAt = Date.now();
+  watcher.on('event', (event) => {
+    if (event.code === 'BUNDLE_START') startedAt = Date.now();
+    else if (event.code === 'BUNDLE_END') {
+      report({ ok: true, ms: Date.now() - startedAt });
+      void event.result.close();
+    } else if (event.code === 'ERROR') {
+      report({ ok: false, message: event.error.message });
+      void event.result?.close();
+    }
+  });
+  return { close: () => watcher.close() };
 }
 
 /** Whether `file` is a file there. */

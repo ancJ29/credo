@@ -96,6 +96,8 @@ describe('the local environment, whole', () => {
       settleMs: 10_000,
       start: startStack,
       stopped,
+      watchUi: () => Promise.reject(new Error('not watched here')),
+      interrupted: () => Promise.resolve(),
     };
     const keeping = runLocal(['keep'], io).finally(() => (keeperEnded = true));
     try {
