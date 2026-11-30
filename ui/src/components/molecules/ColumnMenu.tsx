@@ -18,10 +18,11 @@ import {
   IconSortAscendingLetters,
   IconSortDescendingLetters,
 } from '@tabler/icons-react';
-import { useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useContext, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ICON_SIZES, ROLES, TYPE, WEIGHTS } from '../../design-system/tokens';
 import { ActionButton } from '../atoms/ActionButton';
+import { ColumnWidths } from '../atoms/columnWidths';
 
 /** The small button after a column’s heading and the dropdown it opens, as Excel’s: a sort (A to Z, Z to A, none), or a filter by values (a search and a ticked list) or by a formula such as >=01/01/2025. The button is grey at rest and takes the theme’s colour, its name saying so, while something is set; the ticks are a draft that Apply keeps. */
 export function ColumnMenu({
@@ -43,6 +44,8 @@ export function ColumnMenu({
 }) {
   const { t } = useTranslation();
   const [opened, setOpened] = useState(false);
+  // In a table whose columns resize, the menu holds the one entry that puts every width back.
+  const widths = useContext(ColumnWidths);
   const set =
     sort !== undefined ? sort !== null : (values?.chosen.length ?? 0) > 0 || !!formula?.typed;
   const name =
@@ -103,6 +106,14 @@ export function ColumnMenu({
               {pick(null, t('column.sortOff'), null)}
             </>
           )}
+          {widths && (
+            <>
+              <Menu.Divider />
+              <Menu.Item disabled={!widths.custom} onClick={widths.reset}>
+                {t('column.resetWidths')}
+              </Menu.Item>
+            </>
+          )}
         </Menu.Dropdown>
       </Menu>
     );
@@ -127,6 +138,20 @@ export function ColumnMenu({
       <Popover.Dropdown style={DROPDOWN_TEXT}>
         {values && <ValuesForm {...values} onApply={onValues} onDone={close} />}
         {formula && <FormulaForm {...formula} onApply={onFormula} onDone={close} />}
+        {widths && (
+          <Group justify="flex-end" mt={4}>
+            <ActionButton
+              meaning="quiet"
+              disabled={!widths.custom}
+              onClick={() => {
+                widths.reset();
+                close();
+              }}
+            >
+              {t('column.resetWidths')}
+            </ActionButton>
+          </Group>
+        )}
       </Popover.Dropdown>
     </Popover>
   );

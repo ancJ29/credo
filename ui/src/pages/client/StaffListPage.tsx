@@ -64,6 +64,7 @@ import {
   valueOptions,
 } from '../../staffFilter';
 import { parseFormula } from '../../formula';
+import { columnsKey } from '../../columnsKey';
 import { ICON_SIZES, TYPE } from '../../design-system/tokens';
 import { ActionButton } from '../../components/atoms/ActionButton';
 import { PersonAvatar } from '../../components/atoms/PersonAvatar';
@@ -707,6 +708,7 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
         </PageState>
       ) : (
         <RecordList
+          storeAs={columnsKey('staff')}
           words={{
             person: t('staff.colPerson'),
             status: t('staff.colStatus'),

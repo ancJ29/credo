@@ -1488,8 +1488,8 @@ export const ENTRIES: Entry[] = [
     name: 'DataTable',
     kind: 'Lists',
     description:
-      'A table of rows under headings, in a scrolling frame: numbers at the right, a one-line column (a phone number, a status) kept on one line, an optional total line in bold, every row lit under the pointer; a column may carry a control after its heading, its parts kept whole. It takes its words as props.',
-    props: 'columns: Column[] · rows: Row[] · total?: ReactNode[]',
+      'A table of rows under headings, in a scrolling frame: numbers at the right, a one-line column (a phone number, a status) kept on one line, an optional total line in bold, every row lit under the pointer; a column may carry a control after its heading, its parts kept whole; given a place to keep them (`storeAs`), each heading has a grip on its right edge that resizes the column, the widths kept on this device only. It takes its words as props.',
+    props: 'columns: Column[] · rows: Row[] · total?: ReactNode[] · storeAs?: string',
     useWhen: [
       'A page draws a table of its own: an order’s lines with their total, or a list whose name opens a page.',
     ],
@@ -1796,9 +1796,9 @@ export const ENTRIES: Entry[] = [
     name: 'RecordList',
     kind: 'Lists',
     description:
-      'The records of a list at every width: from 1200 a table (the person, the columns it is given, the status and the quick acts as icons), from 768 one row a record, below 768 one card a record. A row keeps the first quick act and the card words it; the others join the top of the menu. A list that is `compact` draws its phone card as one press: the name, one dimmed line (the record’s `card`) and one act or chip at the right, the whole card opening the record; the menu, the status and the bottom row stay on the wider forms. Each record gives its parts and the list places them, in the same order at every width; a note under the list says what is shown. In the table a column may carry a control after its heading (a column menu); the person’s is `personControl`.',
+      'The records of a list at every width: from 1200 a table (the person, the columns it is given, the status and the quick acts as icons), from 768 one row a record, below 768 one card a record. A row keeps the first quick act and the card words it; the others join the top of the menu. A list that is `compact` draws its phone card as one press: the name, one dimmed line (the record’s `card`) and one act or chip at the right, the whole card opening the record; the menu, the status and the bottom row stay on the wider forms. Each record gives its parts and the list places them, in the same order at every width; a note under the list says what is shown. In the table a column may carry a control after its heading (a column menu), the person’s being `personControl`, and a list given `storeAs` lets each column be resized, the widths kept on this device only.',
     props:
-      'words: RecordWords · columns: Column[] · personControl?: ReactNode · items: RecordItem[] · note?: string[] · compact?: boolean',
+      'words: RecordWords · columns: Column[] · personControl?: ReactNode · storeAs?: string · items: RecordItem[] · note?: string[] · compact?: boolean',
     useWhen: [
       'A list of people or records acts from its rows: a switch, quick acts, a menu, and a name that opens a quick view.',
     ],

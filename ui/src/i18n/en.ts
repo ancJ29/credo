@@ -657,6 +657,8 @@ export const en = {
     formulaInvalid: 'This formula is not understood',
     sortedUp: '{{column}} A → Z',
     sortedDown: '{{column}} Z → A',
+    resize: 'Resize column {{name}}',
+    resetWidths: 'Reset column widths',
     chosen: '{{count}} chosen',
   },
   addPerson: {

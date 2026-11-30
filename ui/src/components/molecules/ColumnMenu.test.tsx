@@ -22,8 +22,7 @@ const formula = (more: Partial<ColumnFormula> = {}): ColumnFormula => ({
   ...more,
 });
 const button = (name: string) => screen.getByRole('button', { name });
-const ticked = (name: string) =>
-  (screen.getByRole('checkbox', { name }) as HTMLInputElement).checked;
+const ticked = (name: string) => screen.getByRole<HTMLInputElement>('checkbox', { name }).checked;
 
 describe('ColumnMenu', () => {
   it('8: the button is grey at rest and in the theme colour once set, its name and its icon saying the order or the filter', () => {

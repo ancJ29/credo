@@ -1,4 +1,5 @@
 import { type Language, type PasskeyItem } from '@credo/shared';
+import { columnsKey } from '../../columnsKey';
 import { IconFingerprint, IconTrash } from '@tabler/icons-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -120,6 +121,7 @@ export function PasskeysPage({ api, passkeys, onSignedOut }: Props) {
     >
       {notice && <FormMessage kind="error">{t(NOTICE[notice])}</FormMessage>}
       <RecordList
+        storeAs={columnsKey('passkeys')}
         words={{
           person: t('passkey.colKey'),
           status: '',

@@ -655,6 +655,8 @@ export const vi: Dictionary = {
     formulaInvalid: 'Chưa hiểu công thức này',
     sortedUp: '{{column}} A → Z',
     sortedDown: '{{column}} Z → A',
+    resize: 'Đổi độ rộng cột {{name}}',
+    resetWidths: 'Đặt lại độ rộng cột',
     chosen: '{{count}} đã chọn',
   },
   addPerson: {

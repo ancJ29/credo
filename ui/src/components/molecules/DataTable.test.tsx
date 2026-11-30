@@ -1,9 +1,11 @@
-import { screen, within } from '@testing-library/react';
+import { fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Link, useLocation } from 'react-router';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { draw } from '../../../tests/render';
 import { TOKENS, WEIGHTS } from '../../design-system/tokens';
+import { ColumnMenu } from './ColumnMenu';
+import { leastWidth } from '../atoms/columnWidths';
 import { DataTable } from './DataTable';
 
 const columns = [{ heading: 'Product' }, { heading: 'Quantity', number: true }];
@@ -106,15 +108,118 @@ describe('DataTable', () => {
       'Phone',
     ]);
     // the parts, each on one line, and the control inside the last of them
-    const parts = [...heads[0].querySelectorAll(':scope > span')];
+    const parts = [...heads[0].querySelectorAll<HTMLElement>(':scope > span')];
     expect(parts.map((part) => part.textContent?.trim())).toEqual([
       'Department ·',
       'Positionmenu-1',
     ]);
     for (const part of parts) expect(part.style.whiteSpace).toBe('nowrap');
     expect(parts[1].querySelector('button')).not.toBeNull();
-    expect(heads[1].querySelector('span')!.style.whiteSpace).toBe('nowrap');
+    expect(heads[1].querySelector<HTMLElement>('span')!.style.whiteSpace).toBe('nowrap');
     // a heading with no control is plain words
     expect(heads[2].querySelector('span')).toBeNull();
+  });
+
+  describe('the columns’ widths', () => {
+    const KEY = 'credo.columns.minh-phat.test';
+    const two = [{ heading: 'Product' }, { heading: 'Phone number', id: 'phone' }];
+    const body = [{ key: 'a', cells: ['x', 'y'] }];
+    const grip = (name: string) => screen.getByRole('separator', { name: `Resize column ${name}` });
+    const widthOf = (heading: string) =>
+      screen.getByRole('columnheader', { name: new RegExp(heading) }).style.width;
+
+    beforeEach(() => window.localStorage.clear());
+
+    it('a table with nowhere to keep widths has no grips', () => {
+      draw(<DataTable columns={two} rows={body} />);
+
+      expect(screen.queryByRole('separator')).toBeNull();
+    });
+
+    it('a drag of the grip resizes its column, never under its least, and is kept when it ends and only then', () => {
+      draw(<DataTable columns={two} rows={body} storeAs={KEY} />);
+      const edge = grip('Product');
+
+      fireEvent.pointerDown(edge, { clientX: 100, pointerId: 1 });
+      fireEvent.pointerMove(edge, { clientX: 260, pointerId: 1 });
+      // jsdom lays nothing out, so the drag starts from the least width
+      const start = leastWidth('Product', false);
+      expect(widthOf('Product')).toBe(`${start + 160}px`);
+      expect(window.localStorage.getItem(KEY)).toBeNull();
+      fireEvent.pointerUp(edge, { pointerId: 1 });
+      expect(JSON.parse(window.localStorage.getItem(KEY)!)).toEqual({ Product: start + 160 });
+
+      fireEvent.pointerDown(edge, { clientX: 260, pointerId: 1 });
+      fireEvent.pointerMove(edge, { clientX: 0, pointerId: 1 });
+      fireEvent.pointerUp(edge, { pointerId: 1 });
+      expect(
+        (JSON.parse(window.localStorage.getItem(KEY)!) as Record<string, number>).Product,
+      ).toBe(leastWidth('Product', false));
+      // a move with no press does nothing
+      fireEvent.pointerMove(grip('Phone number'), { clientX: 900, pointerId: 1 });
+      expect(widthOf('Phone number')).toBe('');
+    });
+
+    it('the arrow keys resize by a step, kept at once, Home and a double-click put the column back', () => {
+      draw(<DataTable columns={two} rows={body} storeAs={KEY} />);
+      const edge = grip('Product');
+
+      fireEvent.keyDown(edge, { key: 'ArrowRight' });
+      fireEvent.keyDown(edge, { key: 'ArrowRight' });
+      const wide = leastWidth('Product', false) + 32;
+      expect(widthOf('Product')).toBe(`${wide}px`);
+      expect(JSON.parse(window.localStorage.getItem(KEY)!)).toEqual({ Product: wide });
+      fireEvent.keyDown(edge, { key: 'ArrowLeft' });
+      expect(widthOf('Product')).toBe(`${wide - 16}px`);
+      fireEvent.keyDown(edge, { key: 'Home' });
+      expect(widthOf('Product')).toBe('');
+      expect(window.localStorage.getItem(KEY)).toBeNull();
+
+      fireEvent.keyDown(edge, { key: 'ArrowRight' });
+      fireEvent.doubleClick(edge);
+      expect(widthOf('Product')).toBe('');
+    });
+
+    it('widths are read on load by the column’s id, one for a column that is gone is ignored, and a broken or full storage gives the defaults', () => {
+      window.localStorage.setItem(KEY, JSON.stringify({ phone: 200, gone: 300, Product: 'wide' }));
+      const { unmount } = draw(<DataTable columns={two} rows={body} storeAs={KEY} />);
+      expect(widthOf('Phone number')).toBe('200px');
+      expect(widthOf('Product')).toBe('');
+      unmount();
+
+      window.localStorage.setItem(KEY, '{not json');
+      draw(<DataTable columns={two} rows={body} storeAs={KEY} />);
+      expect(widthOf('Phone number')).toBe('');
+      const refuse = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+        throw new Error('full');
+      });
+      fireEvent.keyDown(grip('Product'), { key: 'ArrowRight' });
+      expect(widthOf('Product')).not.toBe('');
+      refuse.mockRestore();
+    });
+
+    it('a column menu in the table has the one entry that puts every width back, off while none is set', async () => {
+      draw(
+        <DataTable
+          columns={[
+            { heading: 'Product', control: <ColumnMenu column="Product" sort={null} /> },
+            { heading: 'Qty' },
+          ]}
+          rows={body}
+          storeAs={KEY}
+        />,
+      );
+      await userEvent.click(screen.getByRole('button', { name: 'Sort by Product' }));
+      expect(
+        screen.getByRole('menuitem', { name: 'Reset column widths' }).getAttribute('data-disabled'),
+      ).toBe('true');
+      await userEvent.keyboard('{Escape}');
+
+      fireEvent.keyDown(grip('Qty'), { key: 'ArrowRight' });
+      await userEvent.click(screen.getByRole('button', { name: 'Sort by Product' }));
+      await userEvent.click(screen.getByRole('menuitem', { name: 'Reset column widths' }));
+      expect(window.localStorage.getItem(KEY)).toBeNull();
+      expect(widthOf('Qty')).toBe('');
+    });
   });
 });

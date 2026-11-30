@@ -246,6 +246,9 @@ const PROOF: Record<string, (w: (typeof DICTIONARIES)['en']) => string> = {
       .replace('{{code}}', 'EMP-0002')
       .replace('{{email}}', 'hung@minh-phat.example')}`,
   'admin-staff:staff-41-email-failed': (w) => `alert: ${w.person.emailFailed}`,
+  'admin-staff:staff-42-sorted': (w) =>
+    `button: ${w.staff.filterRemove.replace('{{name}}', w.column.sortedDown.replace('{{column}}', w.staff.colPerson))}`,
+  'admin-staff:staff-43-filtered': (w) => `button: ${w.staff.filters} (2)`,
   'admin-staff:staff-18-qr': (w) => `img: ${w.person.qrImage}`,
   'office-staff:office-6-password': (w) => `status: ${w.ownPassword.changed}`,
   'office-staff:office-7-password-wrong': (w) => `alert: ${w.ownPassword.wrong}`,
