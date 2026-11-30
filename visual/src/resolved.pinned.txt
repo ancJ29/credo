@@ -95,7 +95,7 @@ admin-staff/staff-34-history steel d46f880b5cd4
 admin-staff/staff-35-no-personal steel e4f72baeeaf2
 admin-staff/staff-36-code-taken steel 246eb99e1ce3
 admin-staff/staff-37-editing steel 10e766ad18f7
-admin-staff/staff-38-quick-view steel 6cc86e8dba1d
+admin-staff/staff-38-quick-view steel 119065b15ff2
 admin-staff/staff-39-row-menu steel 50a57dc15e4e
 admin-staff/staff-40-switch-asks steel b8931822ea5d
 admin-staff/staff-41-email-failed steel 2af637a2697c
@@ -277,7 +277,7 @@ admin-staff/staff-34-history emerald ca47f4dbbb90
 admin-staff/staff-35-no-personal emerald c739f1023d4d
 admin-staff/staff-36-code-taken emerald 0bec41ab3c3f
 admin-staff/staff-37-editing emerald 0cc7d47736c8
-admin-staff/staff-38-quick-view emerald 1805f032604e
+admin-staff/staff-38-quick-view emerald d20e21d73edb
 admin-staff/staff-39-row-menu emerald 3f235bb1d776
 admin-staff/staff-40-switch-asks emerald 0ffa838345c6
 admin-staff/staff-41-email-failed emerald 3f3f45a49caf
@@ -459,7 +459,7 @@ admin-staff/staff-34-history brick 89ab75f1e6d2
 admin-staff/staff-35-no-personal brick 62cf1d42d46f
 admin-staff/staff-36-code-taken brick 6c631c6042a5
 admin-staff/staff-37-editing brick 32cfbb854b23
-admin-staff/staff-38-quick-view brick 241ef114bcf3
+admin-staff/staff-38-quick-view brick b11e4804fa97
 admin-staff/staff-39-row-menu brick eff4b1303d79
 admin-staff/staff-40-switch-asks brick 425021d372f0
 admin-staff/staff-41-email-failed brick c4a0ceb96aad
@@ -641,7 +641,7 @@ admin-staff/staff-34-history bronze 9389166d727d
 admin-staff/staff-35-no-personal bronze 98449cf90c6d
 admin-staff/staff-36-code-taken bronze 7ad1747fc866
 admin-staff/staff-37-editing bronze 2b878e2fce5a
-admin-staff/staff-38-quick-view bronze d47c4992b5a5
+admin-staff/staff-38-quick-view bronze 2ee49beefa30
 admin-staff/staff-39-row-menu bronze f6b7f3bf9dec
 admin-staff/staff-40-switch-asks bronze d861e4e7f112
 admin-staff/staff-41-email-failed bronze 586aa087bb4e
@@ -823,7 +823,7 @@ admin-staff/staff-34-history plum b2a90302feb9
 admin-staff/staff-35-no-personal plum dea9a7ed8dcb
 admin-staff/staff-36-code-taken plum f1bf3d7731f2
 admin-staff/staff-37-editing plum 0c3bc2383cec
-admin-staff/staff-38-quick-view plum 1d502b7e29e4
+admin-staff/staff-38-quick-view plum 3cd85f3a7000
 admin-staff/staff-39-row-menu plum f6f3787c2c15
 admin-staff/staff-40-switch-asks plum 003f2e4d074e
 admin-staff/staff-41-email-failed plum 5bd92fdde910
@@ -1005,7 +1005,7 @@ admin-staff/staff-34-history indigo cd1f15fab083
 admin-staff/staff-35-no-personal indigo 60be4afe1a9d
 admin-staff/staff-36-code-taken indigo 3aa69e839fbc
 admin-staff/staff-37-editing indigo ea432150ea00
-admin-staff/staff-38-quick-view indigo 74f4f40e45a8
+admin-staff/staff-38-quick-view indigo d7221effa4cb
 admin-staff/staff-39-row-menu indigo ed87dcf6e3b3
 admin-staff/staff-40-switch-asks indigo 676d4a3e4d20
 admin-staff/staff-41-email-failed indigo 8f65576c613a
@@ -1187,7 +1187,7 @@ admin-staff/staff-34-history company 8955cb1da2f4
 admin-staff/staff-35-no-personal company 140c7dc1fa43
 admin-staff/staff-36-code-taken company f07a2b119cc7
 admin-staff/staff-37-editing company 12901b58a0eb
-admin-staff/staff-38-quick-view company 71be33fd1f55
+admin-staff/staff-38-quick-view company 229440f1930c
 admin-staff/staff-39-row-menu company f8acea6e7ccf
 admin-staff/staff-40-switch-asks company 5f179e0fc923
 admin-staff/staff-41-email-failed company 8d54c1bb83e9
@@ -1369,7 +1369,7 @@ admin-staff/staff-34-history terracotta 5b5990b89352
 admin-staff/staff-35-no-personal terracotta 12b14a8d10cb
 admin-staff/staff-36-code-taken terracotta c568ce4c9b19
 admin-staff/staff-37-editing terracotta dafb6e7d6bfc
-admin-staff/staff-38-quick-view terracotta d9706ff5cc9f
+admin-staff/staff-38-quick-view terracotta 6a7c024d81b0
 admin-staff/staff-39-row-menu terracotta eb9463cb04e5
 admin-staff/staff-40-switch-asks terracotta 05c24894e0bb
 admin-staff/staff-41-email-failed terracotta 3e7594082b73
@@ -1551,7 +1551,7 @@ admin-staff/staff-34-history red 56781aa114c2
 admin-staff/staff-35-no-personal red adcb242f0889
 admin-staff/staff-36-code-taken red 9b187996f561
 admin-staff/staff-37-editing red e5dd2479d898
-admin-staff/staff-38-quick-view red 936a86110270
+admin-staff/staff-38-quick-view red b1c69f4b0f4f
 admin-staff/staff-39-row-menu red 930b451b6515
 admin-staff/staff-40-switch-asks red 8ed72da474e3
 admin-staff/staff-41-email-failed red 6a1a6d9b66fc
@@ -1733,7 +1733,7 @@ admin-staff/staff-34-history amber 4eaed218fb53
 admin-staff/staff-35-no-personal amber baf642260a61
 admin-staff/staff-36-code-taken amber 51fa1ffbf6da
 admin-staff/staff-37-editing amber 540161c2a1c0
-admin-staff/staff-38-quick-view amber f9b1fbd035a1
+admin-staff/staff-38-quick-view amber 88cb24051caa
 admin-staff/staff-39-row-menu amber c2d0ac1d7462
 admin-staff/staff-40-switch-asks amber 7e468b52a702
 admin-staff/staff-41-email-failed amber fa0c7ec52a1d
