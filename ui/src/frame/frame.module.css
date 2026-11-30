@@ -151,7 +151,7 @@
 .barWord {
   max-width: 100%;
   overflow: hidden;
-  font-size: 11px;
+  font-size: var(--credo-chip-size);
   line-height: 1.1;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -159,7 +159,7 @@
 
 .barLink[aria-current='page'] .barWord {
   color: var(--credo-brand-text);
-  font-weight: 600;
+  font-weight: var(--credo-weight-emphasis);
 }
 
 /* The open page on the brand's shade 1. */
