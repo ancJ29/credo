@@ -409,7 +409,7 @@ describe('Gallery', () => {
   it('231 case 7: Panel draws a titled panel and an untitled one, in the picked language', () => {
     open(`${BASE}/organisms/panel`);
 
-    expect(stateNames()).toEqual(['With a title', 'No title']);
+    expect(stateNames()).toEqual(['With a title', 'No title', 'Named']);
     const { vi } = DICTIONARIES;
     const titled = within(part().getByRole('figure', { name: 'With a title' }));
     expect(titled.getByRole('heading', { level: 3, name: vi.settings.basics })).toBeDefined();
@@ -417,6 +417,9 @@ describe('Gallery', () => {
     const plain = within(part().getByRole('figure', { name: 'No title' }));
     expect(plain.queryByRole('heading')).toBeNull();
     expect(plain.getByText(SAMPLES.vi.changesKept)).toBeDefined();
+    const named = within(part().getByRole('figure', { name: 'Named' }));
+    expect(named.getByLabelText(vi.services.storage)).toBeDefined();
+    expect(plain.queryByLabelText(vi.services.storage)).toBeNull();
   });
 
   it('231 case 8: Choices draws the tick boxes, the switches, the one-of-many list and the segmented pick, each in the settings page’s and the permission editor’s words', () => {

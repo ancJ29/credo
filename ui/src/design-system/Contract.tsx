@@ -290,7 +290,7 @@ function PanelSample({ state: { name } }: { state: PartState }) {
           <DetailField label={t('staff.colName')} value={words.shop} />
         </Panel>
       ) : (
-        <Panel>
+        <Panel label={name === 'Named' ? t('services.storage') : undefined}>
           <Text>{words.changesKept}</Text>
         </Panel>
       )}
@@ -298,7 +298,7 @@ function PanelSample({ state: { name } }: { state: PartState }) {
   );
 }
 
-/** A panel with a title, and one with none. */
+/** A panel with a title, one with none, and one named by its label. */
 export const PanelStates = platesOf('Panel', (state) => <PanelSample state={state} />);
 
 /** A menu row at each of its states, drawn by the part itself: a way on to an address, and an act with no icon or arrow. */

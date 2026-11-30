@@ -240,6 +240,9 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
   const typed = (label: string, text: string) =>
     page.getByRole('textbox', { name: exactly(label) }).fill(text);
   const press = (name: string) => page.getByRole('button', { name, exact: true }).click();
+  /** A button of the open dialog: the page behind it may hold an act of the same name (the header's, in Vietnamese). */
+  const pressInDialog = (name: string) =>
+    page.getByRole('dialog').getByRole('button', { name, exact: true }).click();
   /** The save bar's button as a person sees it at this width: "Save" on a phone, "Save changes" from a tablet up. */
   const pressSave = () =>
     press(width >= WIDTHS.tablet ? words.settings.save : words.settings.saveShort);
@@ -373,7 +376,7 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
       await press(words.person.moreActs);
       await page.getByRole('menuitem', { name: words.person.openPassword, exact: true }).click();
     }
-    await press(words.person.passwordSet);
+    await pressInDialog(words.person.passwordSet);
     await expect(page.getByLabel(words.person.passwordShown)).toBeVisible();
     await at('staff-6-password', [page.getByLabel(words.person.passwordShown)]);
 
@@ -382,7 +385,9 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
     await personNamed(page, 'Đặng Hoài Nam', language);
     await fromMenu(words.person.switchOff);
     await expect(
-      page.getByRole('button', { name: words.person.switchOffConfirm, exact: true }),
+      page
+        .getByRole('dialog')
+        .getByRole('button', { name: words.person.switchOffConfirm, exact: true }),
     ).toBeVisible();
     await at('staff-7-archive');
 
@@ -576,7 +581,7 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
     await open(page, language, { path: '/staff?status=inactive' });
     await personNamed(page, 'Hoàng Gia Huy', language);
     await press(words.person.switchOn);
-    await press(words.person.switchOnConfirm);
+    await pressInDialog(words.person.switchOnConfirm);
     await expect(
       page.getByRole('button', {
         name: width >= WIDTHS.tablet ? words.person.openPassword : words.person.moreActs,
@@ -859,7 +864,9 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
   });
   await switchOf.click();
   await expect(
-    page.getByRole('button', { name: words.person.switchOffConfirm, exact: true }),
+    page
+      .getByRole('dialog')
+      .getByRole('button', { name: words.person.switchOffConfirm, exact: true }),
   ).toBeVisible();
   await expect(switchOf).toBeChecked();
   await at('staff-40-switch-asks');
