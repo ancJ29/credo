@@ -350,7 +350,7 @@ export const vi: Dictionary = {
   },
   team: {
     intro:
-      'Danh sách quản trị viên hệ thống. Mời quản trị viên mới theo tên bằng đường dẫn dùng một lần và khóa truy cập riêng.',
+      'Danh sách quản trị viên. Mời quản trị viên mới theo tên bằng đường dẫn dùng một lần và khóa truy cập riêng.',
     add: 'Thêm quản trị viên',
     colName: 'Họ và tên',
     colState: 'Trạng thái',
@@ -360,7 +360,7 @@ export const vi: Dictionary = {
     addedLine: 'Thêm bởi {{by}} · {{day}}',
     invited: 'Đang chờ nhận lời mời',
     active: 'Đang hoạt động',
-    terminal: 'Dòng lệnh (CLI)',
+    terminal: 'Dòng lệnh',
     newTitle: 'Thêm quản trị viên',
     newIntro: 'Nhập tên đồng nghiệp để tạo đường dẫn tham gia một lần kèm thiết lập khóa truy cập.',
     nameLabel: 'Tên quản trị viên',
@@ -444,10 +444,10 @@ export const vi: Dictionary = {
     checkNow: 'Làm mới trạng thái',
     app: 'Ứng dụng web',
     appNote: 'Giao diện web đang tải hiện tại.',
-    bff: 'Dịch vụ BFF API',
-    bffNote: 'Cổng kết nối xử lý của ứng dụng.',
-    storage: 'Cơ sở dữ liệu c-storage',
-    storageNote: 'Kho lưu trữ dữ liệu trung tâm.',
+    bff: 'Máy chủ trung gian',
+    bffNote: 'BFF API: cổng kết nối xử lý của ứng dụng.',
+    storage: 'Kho dữ liệu',
+    storageNote: 'c-storage: kho lưu trữ dữ liệu trung tâm.',
     answers: 'Hoạt động bình thường',
     silent: 'Không phản hồi',
     unseen: 'Không thể kết nối',
@@ -458,17 +458,17 @@ export const vi: Dictionary = {
     oneBuild: 'Tất cả dịch vụ đều hoạt động bình thường trên cùng một phiên bản.',
     twoBuilds: 'Tất cả dịch vụ đang phản hồi nhưng phiên bản khác nhau do đang cập nhật hệ thống.',
     storageDown:
-      'Ứng dụng phản hồi nhưng BFF không thể kết nối kho dữ liệu. Không thể đăng nhập hoặc chỉnh sửa dữ liệu.',
+      'Ứng dụng phản hồi nhưng máy chủ trung gian không thể kết nối kho dữ liệu. Không thể đăng nhập hoặc chỉnh sửa dữ liệu.',
     bffDown:
-      'Ứng dụng trực tuyến nhưng BFF API không phản hồi. Không thể kiểm tra trạng thái kho dữ liệu.',
+      'Ứng dụng trực tuyến nhưng máy chủ trung gian không phản hồi. Không thể kiểm tra trạng thái kho dữ liệu.',
   },
   forbidden: {
     title: 'Không có quyền truy cập',
-    text: 'Quyền truy cập của bạn do quản trị viên công ty quản lý. Vui lòng liên hệ người quản lý nhân sự để được cấp quyền.',
+    text: 'Quyền truy cập của bạn do tài khoản chủ của công ty quản lý. Vui lòng liên hệ người quản lý nhân sự để được cấp quyền.',
   },
   nothing: {
     title: 'Chưa có trang khả dụng',
-    text: 'Bạn đã đăng nhập nhưng tài khoản chưa được cấp quyền nào. Vui lòng liên hệ quản trị viên.',
+    text: 'Bạn đã đăng nhập nhưng tài khoản chưa được cấp quyền nào. Vui lòng liên hệ tài khoản chủ.',
   },
   permissions: {
     heading: 'Quyền hạn được cấp',
@@ -686,7 +686,7 @@ export const vi: Dictionary = {
     conflict: 'Hồ sơ đã được cập nhật từ phiên khác. Thay đổi của bạn chưa được lưu.',
     conflictReload: 'Tải thông tin mới nhất',
     signInReady: 'Đăng nhập bằng mã {{code}} và mật khẩu.',
-    signInNotYet: 'Chưa thể đăng nhập: quản trị viên chưa thiết lập mật khẩu khởi tạo.',
+    signInNotYet: 'Chưa thể đăng nhập: tài khoản chủ chưa thiết lập mật khẩu khởi tạo.',
     permissions: 'Quyền hạn riêng của tài khoản',
     permissionsIntro:
       'Quyền đặt riêng cho nhân viên này (thẻ Tùy chỉnh) sẽ ghi đè quyền của chức vụ và phòng ban.',

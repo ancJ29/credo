@@ -39,7 +39,17 @@ export const TERMS: Term[] = [
     use: 'quản trị viên',
     variants: [/người vận hành/i, /quản trị viên (hệ thống|console)/i],
   },
-  { thing: 'a web address', use: 'đường dẫn', variants: [/liên kết/i] },
+  {
+    thing: 'a web address',
+    use: 'đường dẫn',
+    variants: [/liên kết/i],
+    kept: [
+      {
+        at: 'auth.passkeyRefused',
+        why: '"liên kết" as linked to an account, not a web address',
+      },
+    ],
+  },
   {
     thing: 'a person switched off',
     use: 'nghỉ việc',
