@@ -1,4 +1,4 @@
-import { fireEvent, screen, within } from '@testing-library/react';
+import { act, fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { draw } from '../../../tests/render';
@@ -197,15 +197,16 @@ describe('RecordList', () => {
 
   it('keeps a row’s menu open when the width changes and the list is drawn in another form', async () => {
     atWidth('wide');
-    const { rerender } = list([item('a'), item('b')]);
+    list([item('a'), item('b')]);
     await userEvent.click(
       within(screen.getAllByRole('row')[2]).getByRole('button', { name: 'More' }),
     );
     expect(screen.getByRole('menuitem', { name: 'Quick view' })).toBeDefined();
 
-    atWidth('rows');
-    rerender(<RecordList words={words} columns={columns} items={[item('a'), item('b')]} />);
+    // the width turns under the list already drawn, as a tablet turns: the table gives way to the rows
+    act(() => atWidth('rows'));
 
+    expect(screen.queryByRole('table')).toBeNull();
     expect(screen.getAllByRole('menuitem', { name: 'Quick view' })).toHaveLength(1);
   });
 });

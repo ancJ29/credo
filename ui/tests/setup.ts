@@ -1,6 +1,6 @@
 import { cleanup } from '@testing-library/react';
 import { afterEach } from 'vitest';
-import { backToWide, matchesNow } from './width';
+import { backToWide, matchesNow, onWidthChange } from './width';
 
 // A test file that sets `@vitest-environment node` (the demo file made as the walk spec makes it)
 // has no window to prepare.
@@ -9,16 +9,30 @@ if (typeof window !== 'undefined') {
   // watch sizes and scroll options into view.
   Object.defineProperty(window, 'matchMedia', {
     writable: true,
-    value: (query: string) => ({
-      matches: matchesNow(query),
-      media: query,
-      onchange: null,
-      addEventListener: () => {},
-      removeEventListener: () => {},
-      addListener: () => {},
-      removeListener: () => {},
-      dispatchEvent: () => false,
-    }),
+    value: (query: string) => {
+      const stops = new Map<EventListenerOrEventListenerObject, () => void>();
+      return {
+        // read at each ask, as a real list is, so a width a test changes after the draw shows
+        get matches() {
+          return matchesNow(query);
+        },
+        media: query,
+        onchange: null,
+        addEventListener: (type: string, fn: EventListenerOrEventListenerObject) => {
+          if (type !== 'change' || stops.has(fn)) return;
+          const call = () =>
+            (typeof fn === 'function' ? fn : fn.handleEvent.bind(fn))(new Event('change'));
+          stops.set(fn, onWidthChange(call));
+        },
+        removeEventListener: (_type: string, fn: EventListenerOrEventListenerObject) => {
+          stops.get(fn)?.();
+          stops.delete(fn);
+        },
+        addListener: () => {},
+        removeListener: () => {},
+        dispatchEvent: () => false,
+      };
+    },
   });
   window.ResizeObserver ??= class {
     observe() {}
