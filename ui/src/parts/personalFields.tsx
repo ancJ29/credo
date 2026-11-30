@@ -86,6 +86,12 @@ export const refusedPersonal = (
  * has one typed now, trimmed. An item drawn with a value and emptied is sent `null`, which empties it;
  * one drawn empty and left empty is left out, so the stored value stays (the page may have been drawn
  * before the item was switched on or shown to this viewer). `was` is what the form was drawn with. */
+export function personalToSend(fields: Required<StaffFields>, texts: PersonalTexts): Personal;
+export function personalToSend(
+  fields: Required<StaffFields>,
+  texts: PersonalTexts,
+  was: PersonalTexts,
+): SavedPersonal;
 export function personalToSend(
   fields: Required<StaffFields>,
   texts: PersonalTexts,

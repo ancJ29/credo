@@ -1615,7 +1615,7 @@ describe('the personal card: the ID card, the licence, the two dates and the add
     expect(shown.api.saveEmployee).not.toHaveBeenCalled();
   });
 
-  it('A person’s page saves the items typed in `personal`, an emptied one is left out, and a value stored while a switch was on survives a save made while it is off', async () => {
+  it('A person’s page saves the items typed in `personal`, an emptied one is sent null, and a value stored while a switch was on survives a save made while it is off', async () => {
     const { api } = openApp(TUNG_BOXES);
     fireEvent.change(await screen.findByLabelText(words.fields.startDate), {
       target: { value: '2024-01-02' },
@@ -1625,7 +1625,7 @@ describe('the personal card: the ID card, the licence, the two dates and the add
     await screen.findByText(words.person.saved);
     const personal = api.saveEmployee.mock.calls[0]?.[1].personal;
     expect(personal).toMatchObject({ startDate: '2024-01-02', birthDate: '1985-01-30' });
-    expect(Object.keys(personal ?? {})).not.toContain('address');
+    expect(personal?.address).toBeNull();
 
     // the switches off: no card, nothing sent, and the stored values stay on the server
     const off = openApp(TUNG_BOXES, { override: switched(OFF) });
