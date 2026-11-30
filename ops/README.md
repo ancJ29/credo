@@ -796,7 +796,7 @@ The walk is one plain word (`[a-z0-9-]`, at most 40, not starting with a dash) t
 4. The verdict is `<credo root>/.check-queue/done/<id>.verdict`, about ten lines: `exit` is `logged.sh`'s, never a line of the output; `verdict` is `green`, `red`, `refused` (nothing ran, `why:` says why), `stopped` (limit, cancel, Ctrl-C) or `void` (it ran, but the tree moved under it); `read:` names the red step's lines in the log and `seen:` at most ten matching lines, an aid to reading, never the verdict. A request the runner cannot take still gets its verdict file, so `--wait` always ends.
 5. The trust, in three lines: the code that runs is the code you run today from the commands page, unread, with your rights; what goes is your presence at each start, so every run is a named commit on a clean `exp-` worktree (never `exp-orch`, never your own), checked again at the end; a request is data (`key=value` lines read with `read -r`, never sourced, never `eval`ed), every command an array of checked values, git run with hooks and fsmonitor off.
 
-`ops/check-queue-test.sh` holds its cases on a stand-in credo root (about 85 seconds); `ops/test.sh` runs them as one section. `QUEUE_DIR`, `QUEUE_SHARED_LOCK`, `QUEUE_TICK`, `QUEUE_POLL`, `QUEUE_LIFE_S`, `QUEUE_IDLE_S`, `QUEUE_LIMIT_S`, `QUEUE_WAIT_S` and `QUEUE_STALE_S` are for the tests only.
+`ops/check-queue-test.sh` holds its cases on a stand-in credo root (about 75 seconds); `ops/test.sh` runs them as one section. `QUEUE_DIR`, `QUEUE_SHARED_LOCK`, `QUEUE_TICK`, `QUEUE_POLL`, `QUEUE_LIFE_S`, `QUEUE_IDLE_S`, `QUEUE_LIMIT_S`, `QUEUE_WAIT_S` and `QUEUE_STALE_S` are for the tests only.
 
 ## The check
 

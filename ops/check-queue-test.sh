@@ -7,7 +7,7 @@
 # /tmp/claude-<uid>/test-run.lock and logs/ are never read or written. The ticks are one second (QUEUE_TICK, QUEUE_POLL).
 # Every process it starts ends inside it: each runner is stopped or ends by itself, the stand-in gates' sleeps end with
 # their group, and the end checks that none is left. ops/test.sh runs it as one section; it also runs alone.
-# Expected length: about 85 seconds on a loaded Mac (measured 2026-12-01: 84), 154 checks.
+# Expected length: about 75 seconds (measured 2026-12-01: 71, also with a 194-character TMPDIR), 155 checks.
 # shellcheck disable=SC2012,SC2030,SC2031,SC2059 # file names the test itself made; the subshells set their own queue folder; put's format is the test's own
 set -uo pipefail
 OPS_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -216,19 +216,22 @@ stop_runner() { # asks the runner to stop, waits for its end; RRC
   RRC=0
   wait "$RPID" 2>/dev/null || RRC=$?
 }
-askx() { # <worktree> <item> [--key value ...]: queues a request of any item for the worktree's tip; ID, REQRC
-  local wt=$1 item=$2
+askx() { # <worktree> <item> [--key value ...]: queues a request of any item for the worktree's tip; ID, REQRC; a refusal is a FAIL in the writer's words
+  local wt=$1 item=$2 out
   shift 2
   N_ID=$((N_ID + 1))
   ID=$(printf 'cmd-%06x' $((0xaa0000 + N_ID)))
   REQRC=0
-  bash "$CQ" --request --id "$ID" --check "$item" "$@" --worktree "$wt" --commit "$(git -C "$wt" rev-parse HEAD)" --by test >/dev/null 2>&1 || REQRC=$?
+  out=$(bash "$CQ" --request --id "$ID" --check "$item" "$@" --worktree "$wt" --commit "$(git -C "$wt" rev-parse HEAD)" --by test 2>&1) || REQRC=$?
+  if [ "$REQRC" != 0 ]; then echo "  FAIL askx $item: the writer refused a request the case expected queued (exit $REQRC): $(printf '%s' "$out" | head -n 2 | cut -c1-300)"; fail=1; fi
 }
-ask() { # <worktree> <pkg> [<commit>]: queues a request; ID, REQRC
+ask() { # <worktree> <pkg> [<commit>]: queues a request; ID, REQRC; a refusal is a FAIL in the writer's words
+  local out
   N_ID=$((N_ID + 1))
   ID=$(printf 'cmd-%06x' $((0xaa0000 + N_ID)))
   REQRC=0
-  bash "$CQ" --request --id "$ID" --check gate --pkg "$2" --worktree "$1" --commit "${3:-$(git -C "$1" rev-parse HEAD)}" --by test >/dev/null 2>&1 || REQRC=$?
+  out=$(bash "$CQ" --request --id "$ID" --check gate --pkg "$2" --worktree "$1" --commit "${3:-$(git -C "$1" rev-parse HEAD)}" --by test 2>&1) || REQRC=$?
+  if [ "$REQRC" != 0 ]; then echo "  FAIL ask gate $2: the writer refused a request the case expected queued (exit $REQRC): $(printf '%s' "$out" | head -n 2 | cut -c1-300)"; fail=1; fi
 }
 vf() { echo "$Q/done/$1.verdict"; }
 await_verdict() { await "${2:-30}" test -f "$(vf "$1")"; }
@@ -692,7 +695,7 @@ check "  a walk with a command, a tab, a pass off the list" "1 1 1" "$(dv 1 | gr
 check "  a path as the service, keys the item does not use, keys it lacks" "1 1 1 1" "$(dv 4 | grep -c 'is not one of c-storage') $(dv 5 | grep -c 'does not use (pkg)') $(dv 6 | grep -c 'does not use (title)') $(dv 7 | grep -c 'needs pass')"
 check "  a title of 201 bytes, an item off the menu, an empty title, a repeated key, a dash first" "1 1 1 1 1" "$(dv 8 | grep -c 'more than 200') $(dv 9 | grep -c 'not on the menu') $(dv 10 | grep -c 'title is empty') $(dv 11 | grep -c 'is repeated') $(dv 12 | grep -c 'starts with a dash')"
 check "  nothing ran: no call of any stand-in, nothing written, the worktree clean" "0 0 0 0 0 0" \
-  "$(ls "$R"/walk-calls "$R"/make-calls "$R"/pins-calls "$R"/optest-calls 2>/dev/null | wc -l | tr -d ' ') $(ls "$T"/pwnd-* 2>/dev/null | wc -l | tr -d ' ') $(git -C "$WX" status --porcelain | wc -l | tr -d ' ') $(ls "$Q"/requests | wc -l | tr -d ' ') $(ls "$Q"/running | wc -l | tr -d ' ') $(locks_free | grep -c held)"
+  "$(ls "$R"/walk-calls "$R"/make-calls "$R"/pins-calls "$R"/optest-calls 2>/dev/null | wc -l | tr -d ' ') $(find "$T" "$PWD" "$OPS_DIR" -maxdepth 2 -name 'pwnd-*' 2>/dev/null | wc -l | tr -d ' ') $(git -C "$WX" status --porcelain | wc -l | tr -d ' ') $(ls "$Q"/requests | wc -l | tr -d ' ') $(ls "$Q"/running | wc -l | tr -d ' ') $(locks_free | grep -c held)"
 
 gate_mode green
 askx "$WX" whole
@@ -752,7 +755,9 @@ check "  a failing one: red, exit 2, seen: the failing test, the package line, t
   "$(field "$ID" verdict) $(field "$ID" exit) $(grep -c -- '--- FAIL: TestX' <<<"$SEEN") $(grep -c 'FAIL.example/pkg' <<<"$SEEN") $(grep -c 'coverage: these lines' <<<"$SEEN") $(grep -c 'internal/a.go:12-14' <<<"$SEEN")"
 rm -f "$R/make-mode"
 
-TITLE="it's \"q\" \$(touch $T/pwnd-a) \`touch $T/pwnd-b\`; touch $T/pwnd-c & x=y  a  b"
+# the would-be files have short relative names, so the title's length never depends on the temp folder's path (a terminal's is long)
+TITLE="it's \"q\" \$(touch pwnd-a) \`touch pwnd-b\`; touch pwnd-c & x=y  a  b"
+nopwnd() { find "$WX" "$R" "$T" "$PWD" "$OPS_DIR" -maxdepth 2 -name 'pwnd-*' 2>/dev/null | wc -l | tr -d ' '; }
 askx "$WX" walk-only --walk services --pass fake --title "$TITLE"
 await_verdict "$ID" || true
 check "walk-only on the fake: green, the walk's own line beside exit 0, its limit 15 minutes" "green 0 1" \
@@ -760,11 +765,15 @@ check "walk-only on the fake: green, the walk's own line beside exit 0, its limi
 check "  the walk got four arguments, --fake-look among them, the hostile title as the one last" "1 1 1 1 1 0" \
   "$(grep -c "^call n=4 cwd=$WX holder=$RPID " "$R/walk-calls") $(grep -c '^arg1=services$' "$R/walk-calls") $(grep -c '^arg2=--fake-look$' "$R/walk-calls") $(grep -c '^arg3=--only$' "$R/walk-calls") $(grep -cxF "arg4=$TITLE" "$R/walk-calls") $(grep -c '^arg5=' "$R/walk-calls")"
 check "  nothing the title named ran or was written, the tree is clean, the verdict names the title" "0 0 1" \
-  "$(ls "$T"/pwnd-* 2>/dev/null | wc -l | tr -d ' ') $(git -C "$WX" status --porcelain | wc -l | tr -d ' ') $(grep -c '^title: it.s ' "$(vf "$ID")")"
+  "$(nopwnd) $(git -C "$WX" status --porcelain | wc -l | tr -d ' ') $(grep -c '^title: it.s ' "$(vf "$ID")")"
 askx "$WX" walk-only --walk services --pass stack --title "services status"
 await_verdict "$ID" || true
 check "on the stack: no --fake-look, three arguments" "green 1 1" \
   "$(field "$ID" verdict) $(grep -c '^call n=3 cwd=' "$R/walk-calls") $(grep -c '^arg2=--only$' "$R/walk-calls")"
+T200=$(printf 'a%.0s' $(seq 1 200))
+askx "$WX" walk-only --walk services --pass stack --title "$T200"
+await_verdict "$ID" || true
+check "  a title of exactly 200 bytes is taken whole" "green 1" "$(field "$ID" verdict) $(grep -c "^arg3=$T200\$" "$R/walk-calls")"
 echo refused >"$R/walk-mode"
 askx "$WX" walk-only --walk services --pass fake --title t
 await_verdict "$ID" || true
