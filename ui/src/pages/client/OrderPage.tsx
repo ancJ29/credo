@@ -24,7 +24,8 @@ import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from 'react-router';
 import type { OrderResult } from '../../api';
-import { DetailCard, DetailColumns } from '../../parts/DetailCards';
+import { DetailColumns } from '../../parts/DetailCards';
+
 import { shownDay } from '../../day';
 import { numberOf, priceOf } from '../../number';
 import { Loaded } from '../../frame/Loaded';
@@ -43,6 +44,7 @@ import { ActionButton } from '../../components/atoms/ActionButton';
 import { PageShell } from '../../parts/PageShell';
 import { FormMessage } from '../../components/molecules/FormMessage';
 import { PageHeader } from '../../components/organisms/PageHeader';
+import { SectionCard } from '../../components/organisms/SectionCard';
 
 /** What the page tells after a step that went through. */
 type Done = 'saved' | 'confirmed' | 'sent' | 'cancelled';
@@ -154,7 +156,7 @@ function FormFields({
         // Only a save of an order already made can meet a newer one.
         onTheirs={(current) => existing!.onTheirs(current)}
       />
-      <DetailCard icon={<IconListDetails size={14} />} title={t('orders.details')}>
+      <SectionCard icon={<IconListDetails size={14} />} title={t('orders.details')}>
         <TextInput label={t('orders.day')} readOnly value={shownDay(day, language)} maw={240} />
         <NativeSelect
           label={t('orders.customer')}
@@ -166,8 +168,8 @@ function FormFields({
             ...customers.map((one) => ({ value: one.id, label: `${one.code} · ${one.name}` })),
           ]}
         />
-      </DetailCard>
-      <DetailCard icon={<IconPackage size={14} />} title={t('orders.lines')}>
+      </SectionCard>
+      <SectionCard icon={<IconPackage size={14} />} title={t('orders.lines')}>
         <Group align="flex-end" wrap="wrap">
           <NativeSelect
             label={t('orders.product')}
@@ -254,7 +256,7 @@ function FormFields({
             </Table>
           </TableScroll>
         )}
-      </DetailCard>
+      </SectionCard>
       <ActionRow>
         <ActionButton
           meaning="main"
@@ -375,18 +377,18 @@ function OrderView({ doc, steps }: { doc: OrderDoc; steps: ReactNode }) {
     <DetailColumns
       main={
         <Stack gap="lg">
-          <DetailCard icon={<IconListDetails size={14} />} title={t('orders.details')}>
+          <SectionCard icon={<IconListDetails size={14} />} title={t('orders.details')}>
             <Text>{t('orders.onDay', { day: shownDay(order.day, language) })}</Text>
             <CustomerBlock customer={order.customer} />
-          </DetailCard>
-          <DetailCard icon={<IconPackage size={14} />} title={t('orders.lines')}>
+          </SectionCard>
+          <SectionCard icon={<IconPackage size={14} />} title={t('orders.lines')}>
             <LinesTable lines={order.lines} total={order.total} />
-          </DetailCard>
+          </SectionCard>
         </Stack>
       }
       side={
         <Stack gap="lg">
-          <DetailCard icon={<IconTruck size={14} />} title={t('orders.sentTitle')}>
+          <SectionCard icon={<IconTruck size={14} />} title={t('orders.sentTitle')}>
             {order.request ? (
               <Text>
                 <Anchor
@@ -405,7 +407,7 @@ function OrderView({ doc, steps }: { doc: OrderDoc; steps: ReactNode }) {
                 {t(order.state === 'confirmed' ? 'orders.notSent' : 'orders.noRequest')}
               </Text>
             )}
-          </DetailCard>
+          </SectionCard>
           {steps}
         </Stack>
       }

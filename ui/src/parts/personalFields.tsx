@@ -12,7 +12,8 @@ import {
 import { NativeSelect, TextInput } from '@mantine/core';
 import { IconId } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
-import { DetailCard, FieldPair } from './DetailCards';
+import { FieldPair } from './DetailCards';
+import { SectionCard } from '../components/organisms/SectionCard';
 
 /** What a form holds of the personal items, as typed: the ID card, the licence's three parts, the
  * two dates and the address. */
@@ -132,7 +133,7 @@ export function PersonalCard({ fields, texts, refused, readOnly, newer = {}, onC
     />
   );
   return (
-    <DetailCard icon={<IconId size={14} />} title={t('fields.personalCard')}>
+    <SectionCard icon={<IconId size={14} />} title={t('fields.personalCard')}>
       {fields.idCard && input('idCard', 'fields.invalidIdCard')}
       {fields.licence && (
         <FieldPair>
@@ -158,6 +159,6 @@ export function PersonalCard({ fields, texts, refused, readOnly, newer = {}, onC
         </FieldPair>
       )}
       {fields.address && input('address', 'fields.invalidText')}
-    </DetailCard>
+    </SectionCard>
   );
 }

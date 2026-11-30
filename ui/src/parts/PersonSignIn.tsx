@@ -5,8 +5,9 @@ import { useTranslation } from 'react-i18next';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { DetailField } from '../components/molecules/DetailField';
 import type { PageProps } from '../page';
-import { DetailCard } from './DetailCards';
+
 import { PasskeysPanel } from './SignInPanels';
+import { SectionCard } from '../components/organisms/SectionCard';
 
 /** The Sign-in tab of a person's page: the name they sign in with, whether they can yet and the email, for whoever may see the person; for the root, the way to the email's dialog and the passkeys held, removed behind a confirm. */
 export function PersonSignIn({
@@ -32,7 +33,7 @@ export function PersonSignIn({
   const panel = page.user.root && !employee.archived && fields.email;
   return (
     <Stack gap="lg">
-      <DetailCard icon={<IconLogin size={14} />} title={t('person.tab.signIn')}>
+      <SectionCard icon={<IconLogin size={14} />} title={t('person.tab.signIn')}>
         <DetailField label={t('person.signInName')} value={employee.code} />
         {fields.email && (
           <DetailField
@@ -52,7 +53,7 @@ export function PersonSignIn({
               ? t('person.signInReadyEmail', { code: employee.code, email: employee.email })
               : t('person.signInReady', { code: employee.code })}
         </Text>
-      </DetailCard>
+      </SectionCard>
       {passkeys !== null && (
         <PasskeysPanel
           page={page}

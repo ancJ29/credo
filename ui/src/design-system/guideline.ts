@@ -2249,6 +2249,63 @@ export const GUIDELINE: {
       followed: 'yes',
     },
     {
+      part: 'QrCode',
+      takes: [
+        { prop: 'value', is: 'content', line: 'What a phone reads: the sign-in link.' },
+        {
+          prop: 'label',
+          is: 'content',
+          line: 'What a reader of the screen hears for the picture.',
+        },
+      ],
+      decides: [],
+      fixes: [
+        'Its drawing: modules of one dark colour on a light ground, 176 px wide, a margin of two modules and the medium error correction.',
+        'Its role: an image named by its label, which is also its tip.',
+        'It is drawn only by the page that shows a sign-in link, so no other page loads the code’s library.',
+      ],
+      states: [
+        {
+          name: 'A sign-in link',
+          line: 'A link drawn as a code, named for a reader of the screen.',
+        },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/components/atoms/QrCode.test.tsx' },
+      followed: 'yes',
+    },
+    {
+      part: 'SettingsSection',
+      takes: [
+        { prop: 'title', is: 'content', line: 'The section’s name.' },
+        {
+          prop: 'line',
+          is: 'content',
+          line: 'A line under the name that says what the section holds.',
+        },
+        {
+          prop: 'beside',
+          is: 'meaning',
+          line: 'That the line sits beside the title where the width allows, not under it.',
+        },
+        { prop: 'children', is: 'content', line: 'What is inside: the section’s fields.' },
+      ],
+      decides: [{ what: 'The title’s weight.', from: [{ table: 'WEIGHTS', key: 'title' }] }],
+      fixes: [
+        'Its title: a level-3 heading at 16 px; its line dimmed and small.',
+        'No border or card around it: the page puts a hairline between sections.',
+        'Its line beside the title from a tablet’s width, under it on a phone.',
+      ],
+      states: [
+        { name: 'Title only', line: 'The name over what the section holds.' },
+        { name: 'With a line', line: 'The name with its line under it.' },
+        { name: 'With a line beside', line: 'The line beside the name where the width allows.' },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/components/atoms/SettingsSection.test.tsx' },
+      followed: 'yes',
+    },
+    {
       part: 'DetailField',
       takes: [
         { prop: 'label', is: 'content', line: 'The name of the fact.' },

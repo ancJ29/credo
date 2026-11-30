@@ -46,7 +46,7 @@ import { HistoryView } from '../../parts/PersonHistory';
 import { PersonProfile } from '../../parts/PersonProfile';
 import { PersonSignIn } from '../../parts/PersonSignIn';
 import { PhotoDialog } from '../../parts/PhotoDialog';
-import { type Draft, draftOf, flatOf } from '../../parts/profileDraft';
+import { type Draft, draftOf, flatOf } from '../../profileDraft';
 import { keepsPersonal, personalToSend, refusedPersonal } from '../../parts/personalFields';
 import { QrDialog } from '../../parts/QrDialog';
 import { SwitchOffDialog } from '../../parts/SwitchOffDialog';

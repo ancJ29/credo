@@ -845,7 +845,7 @@ describe('the customers and the products', () => {
     expect(grid.querySelector(':scope > style')?.textContent).not.toContain('@media');
   });
 
-  it('The product’s cards are still the shared DetailCard, none a bordered paper of its own', () => {
+  it('The product’s cards are still the shared SectionCard, none a bordered paper of its own', () => {
     // The markup spans the product's form and the record page both kinds share.
     for (const file of ['../../parts/ProductForm.tsx', 'RecordPage.tsx']) {
       const source = readFileSync(join(import.meta.dirname, file), 'utf8');

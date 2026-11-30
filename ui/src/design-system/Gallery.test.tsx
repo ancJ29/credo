@@ -45,6 +45,13 @@ const found = FILES.map((path) => path.split('/').slice(-2)).map(([level, file])
   name: file.replace('.tsx', ''),
 }));
 
+// The files of `parts/` read as text: the entries outside the three levels name exports of them.
+const PARTS = import.meta.glob(['../parts/*.tsx', '!../parts/*.test.tsx'], {
+  query: '?raw',
+  import: 'default',
+  eager: true,
+});
+
 // The same files read as text: each one's doc comment and props.
 const SOURCES = import.meta.glob(['../components/*/*.tsx', '!../components/*/*.test.tsx'], {
   query: '?raw',
@@ -1958,8 +1965,49 @@ describe('Gallery', () => {
     expect(screen.queryByRole('complementary', { name: 'About this part' })).toBeNull();
   });
 
+  it('505: an entry outside the three levels that names a part names a file of `parts/` that exports it, and the files with an entry are the page base’s and the branding’s', () => {
+    /** The file of `parts/` that exports `name`, if any, among the sources given. */
+    const fileOf = (name: string, sources: Record<string, unknown>) =>
+      Object.keys(sources).find((path) =>
+        new RegExp(`export function ${name}\\b`).test(String(sources[path])),
+      );
+    expect(fileOf('X', { a: 'export function X() {}' })).toBe('a');
+    expect(fileOf('X', { a: 'export function XY() {}' })).toBeUndefined();
+
+    // A page of the Pages group named in one word is a part; a kind of page has words and a space.
+    const named = ENTRIES.filter(
+      ({ group, name }) => group === 'Pages' && /^[A-Z][A-Za-z]+$/.test(name),
+    );
+    expect(named.length).toBeGreaterThan(0);
+    for (const { name } of named) expect(fileOf(name, PARTS), name).toBeDefined();
+
+    const files = [
+      ...new Set(named.map(({ name }) => fileOf(name, PARTS)!.split('/').pop())),
+    ].sort();
+    // the page base's four (PageShell, DetailColumns, FieldPair, ListTable) and the branding four
+    expect(files).toEqual([
+      'BrandPreview.tsx',
+      'DetailCards.tsx',
+      'IconPreview.tsx',
+      'IdentityFields.tsx',
+      'ListTable.tsx',
+      'PageShell.tsx',
+      'PictureField.tsx',
+    ]);
+    expect(named.map(({ name }) => name).sort()).toEqual([
+      'BrandPreview',
+      'DetailColumns',
+      'FieldPair',
+      'IconPreview',
+      'IdentityFields',
+      'ListTable',
+      'PageShell',
+      'PictureField',
+    ]);
+  });
+
   it('213 case 1: every entry carries one to three use lines and one to three don’t-use lines', () => {
-    expect(ENTRIES).toHaveLength(68);
+    expect(ENTRIES).toHaveLength(70);
     for (const entry of ENTRIES) {
       for (const lines of [entry.useWhen, entry.dontUseWhen]) {
         expect(lines.length, entry.name).toBeGreaterThanOrEqual(1);
@@ -2332,7 +2380,7 @@ describe('Gallery', () => {
 
   it('213 case 17: the parts are the contracts’ parts, none missing and none more', () => {
     // A set that found nothing would quiet the loop below.
-    expect(contractParts.length).toBe(49);
+    expect(contractParts.length).toBe(51);
     expect(GUIDELINE.contracts.map((contract) => contract.part).sort()).toEqual(
       contractParts.map((entry) => entry.name).sort(),
     );

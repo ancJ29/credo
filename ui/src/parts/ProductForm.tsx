@@ -20,8 +20,10 @@ import { type SubmitEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { textIn } from '../listSheet';
 import { marksOf } from '../number';
-import { DetailCard, DetailColumns, FieldPair } from './DetailCards';
+import { DetailColumns, FieldPair } from './DetailCards';
+
 import { mergeExtra } from './ownFields';
+import { SectionCard } from '../components/organisms/SectionCard';
 
 /**
  * The product's form. An add is this form with the code box open, as the add pages draw it:
@@ -101,7 +103,7 @@ export function ProductForm({
         <DetailColumns
           main={
             <Stack gap="lg">
-              <DetailCard icon={<IconPackage size={14} />} title={t('lists.products.basic')}>
+              <SectionCard icon={<IconPackage size={14} />} title={t('lists.products.basic')}>
                 <FieldPair>
                   <TextInput
                     label={t('lists.columns.code')}
@@ -121,8 +123,8 @@ export function ProductForm({
                     onChange={(event) => setName(event.currentTarget.value)}
                   />
                 </FieldPair>
-              </DetailCard>
-              <DetailCard
+              </SectionCard>
+              <SectionCard
                 icon={<IconAdjustmentsHorizontal size={14} />}
                 title={t('lists.products.unitPrice')}
               >
@@ -155,8 +157,8 @@ export function ProductForm({
                     onChange={setPrice}
                   />
                 </FieldPair>
-              </DetailCard>
-              <DetailCard
+              </SectionCard>
+              <SectionCard
                 icon={<IconBuildingWarehouse size={14} />}
                 title={t('lists.products.stock')}
               >
@@ -166,12 +168,12 @@ export function ProductForm({
                   checked={stocked}
                   onChange={(event) => setStocked(event.currentTarget.checked)}
                 />
-              </DetailCard>
+              </SectionCard>
             </Stack>
           }
           side={
             editable || stored ? (
-              <DetailCard icon={<IconNote size={14} />} title={t('lists.products.note')}>
+              <SectionCard icon={<IconNote size={14} />} title={t('lists.products.note')}>
                 <Textarea
                   aria-label={t('lists.products.note')}
                   rows={4}
@@ -180,7 +182,7 @@ export function ProductForm({
                   error={tried && !extraValue.success ? t('lists.products.noteTooLong') : undefined}
                   onChange={(event) => setNote(event.currentTarget.value)}
                 />
-              </DetailCard>
+              </SectionCard>
             ) : undefined
           }
         />

@@ -1,0 +1,14 @@
+/* A section's title with its line: beside it where the width allows, under it on a phone. */
+.sectionHead {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+@media (min-width: 48em) {
+  .sectionHead[data-beside='true'] {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: baseline;
+  }
+}

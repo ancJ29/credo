@@ -5,8 +5,10 @@ import { IconAddressBook, IconInfoCircle, IconMapPin, IconNote } from '@tabler/i
 import { type SubmitEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { textIn } from '../listSheet';
-import { DetailCard, DetailColumns, FieldPair } from './DetailCards';
+import { DetailColumns, FieldPair } from './DetailCards';
+
 import { mergeExtra } from './ownFields';
+import { SectionCard } from '../components/organisms/SectionCard';
 
 /**
  * The customer's form. An add is this form with the code box open, as the add pages draw it:
@@ -66,7 +68,7 @@ export function CustomerForm({
         <DetailColumns
           main={
             <Stack gap="lg">
-              <DetailCard icon={<IconInfoCircle size={14} />} title={t('lists.customers.basic')}>
+              <SectionCard icon={<IconInfoCircle size={14} />} title={t('lists.customers.basic')}>
                 <FieldPair>
                   <TextInput
                     label={t('lists.columns.code')}
@@ -86,8 +88,8 @@ export function CustomerForm({
                     onChange={(event) => setName(event.currentTarget.value)}
                   />
                 </FieldPair>
-              </DetailCard>
-              <DetailCard
+              </SectionCard>
+              <SectionCard
                 icon={<IconAddressBook size={14} />}
                 title={t('lists.customers.contacts')}
               >
@@ -98,20 +100,20 @@ export function CustomerForm({
                   value={phone}
                   onChange={(event) => setPhone(event.currentTarget.value)}
                 />
-              </DetailCard>
-              <DetailCard icon={<IconMapPin size={14} />} title={t('lists.customers.address')}>
+              </SectionCard>
+              <SectionCard icon={<IconMapPin size={14} />} title={t('lists.customers.address')}>
                 <TextInput
                   aria-label={t('lists.columns.address')}
                   readOnly={!editable}
                   value={address}
                   onChange={(event) => setAddress(event.currentTarget.value)}
                 />
-              </DetailCard>
+              </SectionCard>
             </Stack>
           }
           side={
             editable || stored ? (
-              <DetailCard icon={<IconNote size={14} />} title={t('lists.customers.note')}>
+              <SectionCard icon={<IconNote size={14} />} title={t('lists.customers.note')}>
                 <Textarea
                   aria-label={t('lists.customers.note')}
                   rows={4}
@@ -119,7 +121,7 @@ export function CustomerForm({
                   value={note}
                   onChange={(event) => setNote(event.currentTarget.value)}
                 />
-              </DetailCard>
+              </SectionCard>
             ) : undefined
           }
         />

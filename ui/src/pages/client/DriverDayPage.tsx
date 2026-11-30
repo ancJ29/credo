@@ -17,7 +17,7 @@ import { shownDay } from '../../day';
 import { Loaded } from '../../frame/Loaded';
 import { useMoney } from '../../parts/OrderParts';
 import { type PageProps, refusal, useLoad } from '../../page';
-import { useGapText } from '../../parts/ReconcileParts';
+import { useGapText } from '../../ReconcileParts';
 import { TYPE } from '../../design-system/tokens';
 import { ActionButton } from '../../components/atoms/ActionButton';
 import { PageShell } from '../../parts/PageShell';

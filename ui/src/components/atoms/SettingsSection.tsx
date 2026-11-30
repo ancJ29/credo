@@ -1,7 +1,7 @@
 import { Stack, Text, Title } from '@mantine/core';
 import type { ReactNode } from 'react';
-import { WEIGHTS } from '../design-system/tokens';
-import classes from './settings.module.css';
+import { WEIGHTS } from '../../design-system/tokens';
+import classes from './SettingsSection.module.css';
 
 /** One section of a group's page: its title (16 px, at the title weight), an optional line under it (beside it, at a tablet's width and wider, where `beside` says so), and what it holds. The page puts a hairline between sections, never a card around one. */
 export function SettingsSection({
