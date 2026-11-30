@@ -215,9 +215,12 @@ const personNamed = async (page: Page, name: string, language: Language) => {
   // page's main (a table or cards, by width): a person signed in as this one has the same name on
   // the header's menu, outside main, and that button is there before the list has drawn its rows.
   await page.getByRole('main').getByRole('button', { name, exact: true }).click();
-  await page
-    .getByRole('button', { name: DICTIONARIES[language].staff.openFull, exact: true })
-    .click();
+  // On a phone the card goes to the person's page itself; from a tablet up the quick view opens and its foot opens the page.
+  if ((page.viewportSize()?.width ?? 0) >= WIDTHS.tablet) {
+    await page
+      .getByRole('button', { name: DICTIONARIES[language].staff.openFull, exact: true })
+      .click();
+  }
   await expect(page.getByRole('heading', { level: 2, name })).toBeVisible();
 };
 
@@ -757,11 +760,17 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
   await unfocus();
   await at('staff-37-editing');
 
-  // 38. A person's quick view: the name pressed in the list, the drawer over it.
-  await open(page, language, { path: '/staff' });
-  await page.getByRole('main').getByRole('button', { name: 'Trần Văn Hùng', exact: true }).click();
-  await expect(page.getByRole('dialog', { name: 'Trần Văn Hùng' })).toBeVisible();
-  await at('staff-38-quick-view');
+  // 38. A person's quick view: the name pressed in the list, the drawer from the right over it, full height. On a phone the card
+  // goes to the person's page instead (staff-4 shows it), so the quick view is taken from a tablet up.
+  if (width >= WIDTHS.tablet) {
+    await open(page, language, { path: '/staff' });
+    await page
+      .getByRole('main')
+      .getByRole('button', { name: 'Trần Văn Hùng', exact: true })
+      .click();
+    await expect(page.getByRole('dialog', { name: 'Trần Văn Hùng' })).toBeVisible();
+    await at('staff-38-quick-view');
+  }
 
   // 39 and 40 are the row's own acts, which a phone's card does not have (its one press opens the quick view, and
   // screen 7 shows the switch's confirm on a phone from the person's page): from a tablet up only.
