@@ -1,22 +1,48 @@
-import { type CustomField, type Employee, type Language, type StaffSetup } from '@credo/shared';
+import {
+  type CustomField,
+  type Employee,
+  fieldValueToText,
+  folded,
+  type Language,
+  type StaffSetup,
+} from '@credo/shared';
+import { formulaHolds, parseFormula } from './formula';
 import { ownValueShown } from './ownValue';
 import { phoneOf, unitName } from './staffNames';
 
 /** Who the list holds: people still working (the default), people who left, or everyone. */
 export type Status = 'active' | 'inactive' | 'all';
 
-/** What narrows the staff list: typed words, a department, a position, a status, and a choice for
- * each of the company's choice fields shown in the list. */
+/** The column a sort orders by: the person's name, or the department then the position. */
+export type SortBy = 'name' | 'unit';
+export type Sort = { by: SortBy; down: boolean };
+
+/** What narrows and orders the staff list: typed words, a department, a position, a status, the
+ * values chosen for each of the company's choice and text fields shown in the list, a formula
+ * for each of its date and number fields, and one column's order. */
 export type Criteria = {
   q: string;
   department: string;
   position: string;
   status: Status;
-  /** The chosen option's key, by the field's key. */
-  choices: Record<string, string>;
+  /** The values chosen (an option's key, or a text as kept; `BLANK` for an empty cell), by the field's key. */
+  values: Record<string, string[]>;
+  /** The formula as typed, by the field's key. */
+  formulas: Record<string, string>;
+  sort: Sort | null;
 };
 
-const CHOICE = 'f.';
+/** The empty cell among the values chosen. No option's value can be it: they are letters, digits, `_` and `-`. */
+export const BLANK = '~';
+
+const VALUE = 'f.';
+const FORMULA = 'c.';
+const SORTS: Record<string, Sort> = {
+  name: { by: 'name', down: false },
+  '-name': { by: 'name', down: true },
+  unit: { by: 'unit', down: false },
+  '-unit': { by: 'unit', down: true },
+};
 
 /** The status an address names; an old link's `left=1` meant everyone, so it is All; anything else
  * is Active. */
@@ -42,12 +68,26 @@ export function criteriaOf(params: URLSearchParams): Criteria {
     department: params.get('department') ?? '',
     position: params.get('position') ?? '',
     status: statusOf(params.get('status'), params.get('left')),
-    choices: Object.fromEntries(
+    values: valuesOf(params),
+    formulas: Object.fromEntries(
       [...params].flatMap(([key, value]) =>
-        key.startsWith(CHOICE) && value ? [[key.slice(CHOICE.length), value]] : [],
+        key.startsWith(FORMULA) && value ? [[key.slice(FORMULA.length), value]] : [],
       ),
     ),
+    sort: SORTS[params.get('sort') ?? ''] ?? null,
   };
+}
+
+/** The values the address names for each field, each once, in the order written. */
+function valuesOf(params: URLSearchParams) {
+  const values: Record<string, string[]> = {};
+  for (const [key, value] of params) {
+    if (!key.startsWith(VALUE) || !value) continue;
+    const field = key.slice(VALUE.length);
+    const have = (values[field] ??= []);
+    if (!have.includes(value)) have.push(value);
+  }
+  return values;
 }
 
 /** The address for criteria: a value is written only when it is set, so a list with nothing
@@ -58,16 +98,15 @@ export function paramsOf(criteria: Criteria) {
   if (criteria.department) params.set('department', criteria.department);
   if (criteria.position) params.set('position', criteria.position);
   if (criteria.status !== 'active') params.set('status', criteria.status);
-  for (const [key, value] of Object.entries(criteria.choices)) {
-    if (value) params.set(`${CHOICE}${key}`, value);
+  for (const [key, chosen] of Object.entries(criteria.values)) {
+    for (const value of chosen) if (value) params.append(`${VALUE}${key}`, value);
   }
+  for (const [key, formula] of Object.entries(criteria.formulas)) {
+    if (formula.trim()) params.set(`${FORMULA}${key}`, formula);
+  }
+  if (criteria.sort) params.set('sort', `${criteria.sort.down ? '-' : ''}${criteria.sort.by}`);
   return params;
 }
-
-/** Text as it is searched: no case, no accents, `đ` as `d`, so Vietnamese is found as it is typed
- * with or without its marks. */
-export const folded = (text: string) =>
-  text.normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
 
 type Shown = {
   setup: StaffSetup;
@@ -98,12 +137,108 @@ export function matches(person: Employee, criteria: Criteria, shown: Shown) {
   if (criteria.status === 'inactive' && !person.archived) return false;
   if (criteria.department && person.department?.id !== criteria.department) return false;
   if (criteria.position && person.position?.id !== criteria.position) return false;
-  for (const [key, value] of Object.entries(criteria.choices)) {
-    if (person.extra[key] !== value) return false;
+  for (const [key, chosen] of Object.entries(criteria.values)) {
+    if (chosen.length === 0) continue;
+    const kept = fieldValueToText(person.extra[key]).trim();
+    if (!chosen.includes(kept === '' ? BLANK : kept)) return false;
+  }
+  for (const [key, typed] of Object.entries(criteria.formulas)) {
+    const field = shown.columns.find((one) => one.key === key);
+    if (!field) continue;
+    const read = parseFormula(typed, field);
+    if (read.ok && read.formula && !formulaHolds(read.formula, field, person.extra[key])) {
+      return false;
+    }
   }
   const text = folded(wordsShown(person, shown).join(' '));
   return folded(criteria.q)
     .split(/\s+/)
     .filter(Boolean)
     .every((word) => text.includes(word));
+}
+
+/** Whether a field takes a list of values (a choice or a text) or a formula (a date or a number). */
+export const takesValues = (field: CustomField) => field.kind === 'choice' || field.kind === 'text';
+
+/** The criteria less any the page cannot show: a department or position since removed, a value
+ * or formula of a field that is not shown or not of that kind, an option the field lacks, a formula
+ * that is not understood. */
+export function known(
+  criteria: Criteria,
+  setup: StaffSetup,
+  columns: readonly CustomField[],
+): Criteria {
+  const has = (units: StaffSetup['departments'], id: string) =>
+    units.some((unit) => unit.id === id);
+  const fieldOf = (key: string) => columns.find((field) => field.key === key);
+  return {
+    ...criteria,
+    department: has(setup.departments, criteria.department) ? criteria.department : '',
+    position: has(setup.positions, criteria.position) ? criteria.position : '',
+    values: Object.fromEntries(
+      Object.entries(criteria.values).flatMap(([key, chosen]) => {
+        const field = fieldOf(key);
+        if (!field || !takesValues(field)) return [];
+        const kept = chosen.filter(
+          (value) =>
+            value === BLANK ||
+            field.kind === 'text' ||
+            field.options.some((option) => option.value === value),
+        );
+        return kept.length > 0 ? [[key, kept]] : [];
+      }),
+    ),
+    formulas: Object.fromEntries(
+      Object.entries(criteria.formulas).filter(([key, typed]) => {
+        const field = fieldOf(key);
+        return field !== undefined && !takesValues(field) && parseFormula(typed, field).ok;
+      }),
+    ),
+  };
+}
+
+/** Two words in Vietnamese order, whatever the screen's language: "Dương" before "Đặng", numbers by their value. */
+const inOrder = (a: string, b: string) => a.localeCompare(b, 'vi', { numeric: true });
+
+/** The people in the order asked: by the column's sort, ties and the unsorted in the order given
+ * (the BFF's code order); a person with nothing to sort by (no department, no position in the
+ * department) comes last both ways; under "all" the people who left stay last, each group in the
+ * order asked. The name sorts as written, family name first, as Excel orders a column; to sort by
+ * the given name, `nameKey` is the one line to change. */
+export function ordered(people: readonly Employee[], criteria: Criteria, { setup }: Shown) {
+  const { sort } = criteria;
+  const nameKey = (person: Employee): string | null => person.name;
+  const unitKeys = (person: Employee) => [
+    unitName(person.department, setup.departments),
+    unitName(person.position, setup.positions),
+  ];
+  const keys = (person: Employee) => (sort?.by === 'unit' ? unitKeys(person) : [nameKey(person)]);
+  const byKeys = (a: Employee, b: Employee) => {
+    const [as, bs] = [keys(a), keys(b)];
+    for (let at = 0; at < as.length; at += 1) {
+      if (as[at] === null || bs[at] === null) {
+        if (as[at] !== bs[at]) return as[at] === null ? 1 : -1;
+        continue;
+      }
+      const order = inOrder(as[at]!, bs[at]!);
+      if (order !== 0) return sort!.down ? -order : order;
+    }
+    return 0;
+  };
+  const left = (person: Employee) => (criteria.status === 'all' ? Number(person.archived) : 0);
+  return [...people].sort((a, b) => left(a) - left(b) || (sort ? byKeys(a, b) : 0));
+}
+
+/** The values a column's list offers: a choice's options in the setup's order, a text's distinct values (trimmed) in Vietnamese order; and whether anyone's cell is empty, which the list then offers last. */
+export function valueOptions(
+  field: CustomField,
+  people: readonly Employee[],
+  language: Language,
+): { options: { value: string; label: string }[]; blank: boolean } {
+  const kept = people.map((person) => fieldValueToText(person.extra[field.key]).trim());
+  const options =
+    field.kind === 'choice'
+      ? field.options.map(({ value, label }) => ({ value, label: label[language] }))
+      : [...new Set(kept.filter(Boolean))].sort(inOrder).map((value) => ({ value, label: value }));
+  return { options, blank: kept.includes('') };
 }

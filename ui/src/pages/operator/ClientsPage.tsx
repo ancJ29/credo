@@ -1,4 +1,5 @@
 import { clientAddress, HOME_BOX, type Language, type WaitingSignUp } from '@credo/shared';
+import { columnsKey } from '../../columnsKey';
 import { Stack, Title } from '@mantine/core';
 import { IconCheck, IconCopy, IconSettings, IconTrash, IconX } from '@tabler/icons-react';
 import { useEffect, useState } from 'react';
@@ -185,6 +186,7 @@ export function ClientsPage({ api, onSignedOut }: Props) {
         <Stack gap="sm">
           <Title order={3}>{t('operator.waitingTitle')}</Title>
           <RecordList
+            storeAs={columnsKey('clients')}
             words={words}
             columns={[
               { heading: t('operator.colContact') },
@@ -223,6 +225,7 @@ export function ClientsPage({ api, onSignedOut }: Props) {
           <Stack gap="sm">
             {waiting.length > 0 && <Title order={3}>{t('operator.activeTitle')}</Title>}
             <RecordList
+              storeAs={columnsKey('clientsOther')}
               words={words}
               columns={[
                 { heading: t('operator.colBox') },

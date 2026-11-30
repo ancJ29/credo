@@ -1166,7 +1166,7 @@ export const GUIDELINE: {
         {
           prop: 'columns',
           is: 'meaning',
-          line: 'Each column: its heading, whether it holds a number, and whether its cells stay on one line.',
+          line: 'Each column: its heading, whether it holds a number, whether its cells stay on one line, and the control that follows its heading (a column menu).',
         },
         {
           prop: 'rows',
@@ -1177,6 +1177,11 @@ export const GUIDELINE: {
           prop: 'total',
           is: 'content',
           line: 'The cells of a total line, one for each column; none draws no line.',
+        },
+        {
+          prop: 'storeAs',
+          is: 'content',
+          line: 'Where this device keeps the columns’ widths; none leaves the columns unresizable.',
         },
       ],
       decides: [
@@ -1192,6 +1197,8 @@ export const GUIDELINE: {
       fixes: [
         'A number’s side: a column that holds a number has its heading, cells and total at the right.',
         'A one-line column (a phone number, a status) never wraps its heading or cells; the table’s scroll takes what the width cannot.',
+        'Given `storeAs`, each heading has a grip on its right edge (drag, double-click to reset, arrow keys, Home to reset) and the widths are kept in this device’s storage only, never sent; no column is narrower than its longest heading word.',
+        'A column with a control keeps each part of its heading, between “ · ”, whole on one line, and the control follows the last word.',
         'Its rows under the pointer: every row lit, at the theme’s colour.',
         'Its table sits in `TableScroll`, which writes the least width; no screen writes one.',
       ],
@@ -1205,6 +1212,73 @@ export const GUIDELINE: {
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/components/molecules/DataTable.test.tsx' },
       followed: { item: 651 },
+    },
+    {
+      part: 'ColumnMenu',
+      takes: [
+        {
+          prop: 'column',
+          is: 'content',
+          line: 'The column’s heading, which names the button and its dropdown.',
+        },
+        {
+          prop: 'sort',
+          is: 'meaning',
+          line: 'The order the column is in (A to Z, Z to A or none); leaving it out gives the column no sort.',
+        },
+        {
+          prop: 'onSort',
+          is: 'content',
+          line: 'What the screen does when another order is picked, or none.',
+        },
+        {
+          prop: 'values',
+          is: 'content',
+          line: 'The values to pick from and the keys chosen now; leaving it out gives the column no value list.',
+        },
+        {
+          prop: 'onValues',
+          is: 'content',
+          line: 'What the screen does with a new choice; none chosen clears the filter.',
+        },
+        {
+          prop: 'formula',
+          is: 'meaning',
+          line: 'The formula as typed now, whether it is for a date or a number, and whether a text is understood; leaving it out gives the column no formula.',
+        },
+        {
+          prop: 'onFormula',
+          is: 'content',
+          line: 'What the screen does with a formula it understands; an empty one clears the filter.',
+        },
+      ],
+      decides: [
+        { what: 'The button’s size.', from: [{ table: 'ICON_SIZES', key: 'button' }] },
+        {
+          what: 'The button’s colour once something is set.',
+          from: [{ table: 'ROLES', key: 'brand-text' }],
+        },
+        { what: 'The button’s colour at rest.', from: [{ table: 'ROLES', key: 'text-muted' }] },
+      ],
+      fixes: [
+        'Its button: a small icon after the heading, grey at rest and in the theme’s colour while the column is sorted or filtered; its name says so (“Sort by Staff (A → Z)”, “Filter by Contract type (filtered)”).',
+        'Its dropdown: 280 px wide, drawn where it stands and placed against the window, never in a portal; each line reads whole.',
+        'A sort is picked in the dropdown, which closes; “Clear sort” is in the same dropdown.',
+        'A value filter is Excel’s: a search (a part of a value, no case, no accents), “Select all”, the values and the empty cell last; the ticks are a draft kept by “Apply” or Enter (not while a syllable is being typed), and the draft is dropped when the dropdown closes; with nothing ticked “Apply” is off, and everything ticked with no search is no filter.',
+        'A formula filter is one box with its three hint lines under it; a formula not understood keeps the dropdown open with its message in the danger tone and changes nothing; an empty one clears the filter.',
+      ],
+      states: [
+        { name: 'Sort', line: 'The two orders and, once one is set, the line that clears it.' },
+        { name: 'Values', line: 'A search, “Select all” and the values, each ticked or not.' },
+        {
+          name: 'Formula',
+          line: 'The formula box with its hints, and its message where it is not understood.',
+        },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/components/molecules/ColumnMenu.test.tsx' },
+      followed: { item: 651 },
+      used: true,
     },
     {
       part: 'Panel',
@@ -2063,7 +2137,17 @@ export const GUIDELINE: {
         {
           prop: 'columns',
           is: 'meaning',
-          line: 'The table’s other columns: each its heading and whether its cells stay on one line.',
+          line: 'The table’s other columns: each its heading, whether its cells stay on one line and the control that follows its heading.',
+        },
+        {
+          prop: 'personControl',
+          is: 'content',
+          line: 'The control after the person heading (a column menu); none draws none.',
+        },
+        {
+          prop: 'storeAs',
+          is: 'content',
+          line: 'Where this device keeps the columns’ widths; none leaves the columns unresizable.',
         },
         {
           prop: 'items',

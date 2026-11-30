@@ -9,7 +9,9 @@ import {
   staffConfig,
 } from '@credo/shared';
 import { Group, NativeSelect, Pill, Stack, Text, TextInput } from '@mantine/core';
+import { useWide } from '../../useWide';
 import { usePhone } from '../../usePhone';
+import { ColumnMenu } from '../../components/molecules/ColumnMenu';
 import { ActionRow } from '../../components/atoms/ActionRow';
 import { FormMessage } from '../../components/molecules/FormMessage';
 import { PageState } from '../../components/organisms/PageState';
@@ -48,13 +50,20 @@ import { saveStaffTemplate } from '../../staffTemplate';
 import { ownValueShown } from '../../ownValue';
 import { phoneOf, phoneShown, shortNameShown, unitName } from '../../staffNames';
 import {
+  BLANK,
   type Criteria,
   criteriaOf,
+  known,
   lowerFirst,
   matches,
+  ordered,
   paramsOf,
   type Status,
+  takesValues,
+  valueOptions,
 } from '../../staffFilter';
+import { parseFormula } from '../../formula';
+import { columnsKey } from '../../columnsKey';
 import { ICON_SIZES, TYPE } from '../../design-system/tokens';
 import { ActionButton } from '../../components/atoms/ActionButton';
 import { PersonAvatar } from '../../components/atoms/PersonAvatar';
@@ -69,29 +78,21 @@ const named = (label: string) => ({
   labelProps: { hiddenFrom: 'sm' },
 });
 
+/** The select's value for a set it cannot name: two or more values chosen. */
+const MANY = '\u0000many';
+
+/** A chip: what it says and the criteria that take it away. */
+type Chip = { key: string; text: string; patch: Partial<Criteria> };
+
+/** A record's entry less a key. */
+const without = <T,>(record: Record<string, T>, key: string) =>
+  Object.fromEntries(Object.entries(record).filter(([each]) => each !== key));
+
 /** What the table draws while nothing is read yet. */
 const NOTHING_YET: { setup: StaffSetup; people: EmployeeDoc[] } = {
   setup: { departments: [], positions: [], extra: {} },
   people: [],
 };
-
-/** The criteria less any the page cannot show. */
-function known(criteria: Criteria, setup: StaffSetup, choices: readonly CustomField[]): Criteria {
-  const has = (units: StaffSetup['departments'], id: string) =>
-    units.some((unit) => unit.id === id);
-  return {
-    ...criteria,
-    department: has(setup.departments, criteria.department) ? criteria.department : '',
-    position: has(setup.positions, criteria.position) ? criteria.position : '',
-    choices: Object.fromEntries(
-      Object.entries(criteria.choices).filter(([key, value]) =>
-        choices.some(
-          (field) => field.key === key && field.options.some((option) => option.value === value),
-        ),
-      ),
-    ),
-  };
-}
 
 /** The staff, as the BFF lists them, in code order, narrowed by what the address holds: typed words,
  * a department, a position, a status, and the company's choice fields. Names
@@ -112,8 +113,9 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
   const columns = customFields.filter((field) => field.inList);
   const choices = columns.filter((field) => field.kind === 'choice');
   // A criterion the page cannot show (a department or a field since removed, an option the field
-  // lacks) narrows nothing and is dropped at the next write; before the setup is read, all stand.
-  const criteria = loaded.data ? known(criteriaOf(params), setup, choices) : criteriaOf(params);
+  // lacks, a formula not understood) narrows nothing and is dropped at the next write; before the
+  // setup is read, all stand.
+  const criteria = loaded.data ? known(criteriaOf(params), setup, columns) : criteriaOf(params);
   // What is typed is kept here, and the address is written once a syllable is whole: a Vietnamese
   // letter is composed from several keystrokes, and rewriting the field mid-way would break it.
   const [typed, setTyped] = useState(criteria.q);
@@ -138,15 +140,11 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
     written.current.push({ address: address.toString(), criteria: made });
     setParams(address, { replace: true });
   };
-  // In the order the BFF answers, which is code order; under "all" the people who left come last, the
-  // sort being stable so each group keeps its code order.
-  const found = everyone.filter((person) =>
-    matches(person, criteria, { setup, language, columns }),
-  );
-  const people =
-    criteria.status === 'all'
-      ? [...found].sort((a, b) => Number(a.archived) - Number(b.archived))
-      : found;
+  // In the order the BFF answers, which is code order, or the column sorted; under "all" the people
+  // who left come last, each group in that order.
+  const shownBy = { setup, language, columns };
+  const found = everyone.filter((person) => matches(person, criteria, shownBy));
+  const people = ordered(found, criteria, shownBy);
   const working = everyone.filter((person) => !person.archived).length;
   const docOf = (id: string) => docs.find((doc) => doc.employee.id === id)!;
 
@@ -294,6 +292,62 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
     />
   );
 
+  // A column's sort, in the heading's button: one column at a time.
+  // An own field's filter, in the heading's button, by its kind: a choice or a text gets the list of
+  // values, a date or a number the formula.
+  const filterMenu = (field: CustomField) => {
+    const column = field.label[language];
+    if (takesValues(field)) {
+      const { options, blank } = valueOptions(field, everyone, language);
+      return (
+        <ColumnMenu
+          column={column}
+          values={{
+            options: [...options, ...(blank ? [{ value: BLANK, label: t('column.blank') }] : [])],
+            chosen: criteria.values[field.key] ?? [],
+          }}
+          onValues={(chosen) =>
+            narrow({
+              values:
+                chosen.length === 0
+                  ? without(criteria.values, field.key)
+                  : { ...criteria.values, [field.key]: chosen },
+            })
+          }
+        />
+      );
+    }
+    return (
+      <ColumnMenu
+        column={column}
+        formula={{
+          typed: criteria.formulas[field.key] ?? '',
+          kind: field.kind === 'number' ? 'number' : 'date',
+          understood: (text) => parseFormula(text, field).ok,
+        }}
+        onFormula={(typed) =>
+          narrow({
+            formulas:
+              typed === ''
+                ? without(criteria.formulas, field.key)
+                : { ...criteria.formulas, [field.key]: typed },
+          })
+        }
+      />
+    );
+  };
+  // The values chosen for a field in words: a choice's option names, a text as kept, "(Trống)" for the empty cell.
+  const valueWords = (field: CustomField, chosen: string[]) =>
+    chosen
+      .map((value) =>
+        value === BLANK
+          ? t('column.blank')
+          : field.kind === 'choice'
+            ? (field.options.find((option) => option.value === value)?.label[language] ?? value)
+            : value,
+      )
+      .join(', ');
+
   // Nobody yet: the list's heading and filters give way to the empty state, which carries the acts.
   const nobody = loaded.data !== null && everyone.length === 0;
   // On a phone the selects fold under one row that says how many are set, so the first person shows on the first screen.
@@ -301,10 +355,25 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
     Number(criteria.status !== 'active') +
     Number(criteria.department !== '') +
     Number(criteria.position !== '') +
-    Object.values(criteria.choices).filter(Boolean).length;
+    Object.values(criteria.values).filter((chosen) => chosen.length > 0).length +
+    Object.keys(criteria.formulas).length;
   const [filtersOpen, setFiltersOpen] = useState(false);
+  // From 1200 the table's headings hold the sort and the filters of the company's own fields.
+  const wide = useWide();
+  // Every filter, the headings' too; the sort stays.
   const clearFilters = () =>
-    narrow({ status: 'active', department: '', position: '', choices: {} });
+    narrow({ status: 'active', department: '', position: '', values: {}, formulas: {} });
+  const clearAll = () => {
+    setTyped('');
+    narrow({
+      q: '',
+      status: 'active',
+      department: '',
+      position: '',
+      values: {},
+      formulas: {},
+    });
+  };
   const add = can(user, 'staff.canCreate') && (
     <ActionButton
       meaning="main"
@@ -342,6 +411,39 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
       }}
     />
   );
+  // A choice's select, where the headings have no room (below 1200): its "all", its options, the empty
+  // cell where someone has one; where two or more were chosen on a PC it shows a greyed "n chosen",
+  // and picking an option replaces the set.
+  const choiceSelect = (field: CustomField) => {
+    const chosen = criteria.values[field.key] ?? [];
+    const { blank } = valueOptions(field, everyone, language);
+    return (
+      <NativeSelect
+        key={field.key}
+        {...named(field.label[language])}
+        value={chosen.length === 0 ? '' : chosen.length === 1 ? chosen[0] : MANY}
+        onChange={(event) => {
+          const { [field.key]: _gone, ...rest } = criteria.values;
+          const value = event.currentTarget.value;
+          narrow({ values: value === '' ? rest : { ...rest, [field.key]: [value] } });
+        }}
+        data={[
+          {
+            value: '',
+            label: t('staff.filterAllOf', { field: lowerFirst(field.label[language], language) }),
+          },
+          ...field.options.map((option) => ({
+            value: option.value,
+            label: option.label[language],
+          })),
+          ...(blank ? [{ value: BLANK, label: t('column.blank') }] : []),
+          ...(chosen.length > 1
+            ? [{ value: MANY, label: t('column.chosen', { count: chosen.length }), disabled: true }]
+            : []),
+        ]}
+      />
+    );
+  };
   const selects = (
     <>
       <NativeSelect
@@ -366,33 +468,12 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
         'position',
         setup.positions,
       )}
-      {choices.map((field) => (
-        <NativeSelect
-          key={field.key}
-          {...named(field.label[language])}
-          value={criteria.choices[field.key] ?? ''}
-          onChange={(event) =>
-            narrow({ choices: { ...criteria.choices, [field.key]: event.currentTarget.value } })
-          }
-          data={[
-            {
-              value: '',
-              label: t('staff.filterAllOf', {
-                field: lowerFirst(field.label[language], language),
-              }),
-            },
-            ...field.options.map((option) => ({
-              value: option.value,
-              label: option.label[language],
-            })),
-          ]}
-        />
-      ))}
+      {!wide && choices.map(choiceSelect)}
     </>
   );
 
   // The filters set, as removable chips under the search on a phone.
-  const chips = loaded.data
+  const chips: Chip[] = loaded.data
     ? [
         ...(criteria.status === 'active'
           ? []
@@ -421,20 +502,83 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
                 patch: { position: '' },
               },
             ]),
+        // A choice with one value is in its select, so on a phone it is a chip as before.
         ...choices.flatMap((field) => {
-          const value = criteria.choices[field.key];
-          return value
+          const chosen = criteria.values[field.key] ?? [];
+          return chosen.length === 1
             ? [
                 {
                   key: field.key,
-                  text: field.options.find((option) => option.value === value)!.label[language],
-                  patch: { choices: { ...criteria.choices, [field.key]: '' } },
+                  text: valueWords(field, chosen),
+                  patch: { values: without(criteria.values, field.key) },
                 },
               ]
             : [];
         }),
       ]
     : [];
+  // What a select cannot show, a chip at every width below 1200: more than one value, a text's values, a
+  // formula, the sort.
+  const extraChips: Chip[] = loaded.data
+    ? [
+        ...columns.flatMap((field) => {
+          const chosen = criteria.values[field.key] ?? [];
+          const alone = field.kind === 'choice' && chosen.length === 1;
+          return chosen.length > 0 && !alone
+            ? [
+                {
+                  key: `values-${field.key}`,
+                  text: valueWords(field, chosen),
+                  patch: { values: without(criteria.values, field.key) },
+                },
+              ]
+            : [];
+        }),
+        ...columns.flatMap((field) => {
+          const typed = criteria.formulas[field.key];
+          return typed
+            ? [
+                {
+                  key: `formula-${field.key}`,
+                  text: `${field.label[language]} ${typed}`,
+                  patch: { formulas: without(criteria.formulas, field.key) },
+                },
+              ]
+            : [];
+        }),
+        ...(criteria.sort
+          ? [
+              {
+                key: 'sort',
+                text: t(criteria.sort.down ? 'column.sortedDown' : 'column.sortedUp', {
+                  column: t(
+                    criteria.sort.by === 'name' ? 'staff.colPerson' : 'staff.colDepartmentPosition',
+                  ),
+                }),
+                patch: { sort: null },
+              },
+            ]
+          : []),
+      ]
+    : [];
+  const pillsOf = (list: Chip[]) => (
+    <Pill.Group>
+      {list.map(({ key, text, patch }) => (
+        <Pill
+          key={key}
+          withRemoveButton
+          onRemove={() => narrow(patch)}
+          removeButtonProps={{
+            'aria-label': t('staff.filterRemove', { name: text }),
+            'aria-hidden': false,
+            tabIndex: 0,
+          }}
+        >
+          {text}
+        </Pill>
+      ))}
+    </Pill.Group>
+  );
   const copyAge = loaded.checkedAt !== null && (
     <CopyAge
       checkedAt={loaded.checkedAt}
@@ -483,24 +627,7 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
                 {filtersSet === 0 ? t('staff.filters') : `${t('staff.filters')} (${filtersSet})`}
               </ActionButton>
             </Group>
-            {chips.length > 0 && (
-              <Pill.Group>
-                {chips.map(({ key, text, patch }) => (
-                  <Pill
-                    key={key}
-                    withRemoveButton
-                    onRemove={() => narrow(patch)}
-                    removeButtonProps={{
-                      'aria-label': t('staff.filterRemove', { name: text }),
-                      'aria-hidden': false,
-                      tabIndex: 0,
-                    }}
-                  >
-                    {text}
-                  </Pill>
-                ))}
-              </Pill.Group>
-            )}
+            {chips.length + extraChips.length > 0 && pillsOf([...chips, ...extraChips])}
             <Group justify="space-between" wrap="nowrap" gap="xs">
               <Text {...TYPE.caption}>
                 {loaded.data
@@ -521,10 +648,13 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
             </FilterSheet>
           </Stack>
         ) : (
-          <div className={classes.filters}>
-            {searchBox}
-            {selects}
-          </div>
+          <Stack gap="xs">
+            <div className={classes.filters}>
+              {searchBox}
+              {selects}
+            </div>
+            {!wide && extraChips.length > 0 && pillsOf(extraChips)}
+          </Stack>
         ))}
       {nobody ? (
         <PageState
@@ -557,9 +687,19 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
           {t('staff.empty')}
         </PageState>
       ) : people.length === 0 ? (
-        <PageState state="empty">{t('staff.noMatch')}</PageState>
+        <PageState
+          state="empty"
+          add={
+            <ActionButton meaning="other" onClick={clearAll}>
+              {t('staff.filtersClear')}
+            </ActionButton>
+          }
+        >
+          {t('staff.noMatch')}
+        </PageState>
       ) : (
         <RecordList
+          storeAs={columnsKey('staff')}
           words={{
             person: t('staff.colPerson'),
             status: t('staff.colStatus'),
@@ -567,10 +707,33 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
             menu: t('person.moreActs'),
             call: t('staff.call'),
           }}
+          personControl={
+            <ColumnMenu
+              column={t('staff.colPerson')}
+              sort={criteria.sort?.by === 'name' ? (criteria.sort.down ? 'down' : 'up') : null}
+              onSort={(next) =>
+                narrow({ sort: next === null ? null : { by: 'name', down: next === 'down' } })
+              }
+            />
+          }
           columns={[
-            { heading: t('staff.colDepartmentPosition') },
+            {
+              heading: t('staff.colDepartmentPosition'),
+              control: (
+                <ColumnMenu
+                  column={t('staff.colDepartmentPosition')}
+                  sort={criteria.sort?.by === 'unit' ? (criteria.sort.down ? 'down' : 'up') : null}
+                  onSort={(next) =>
+                    narrow({ sort: next === null ? null : { by: 'unit', down: next === 'down' } })
+                  }
+                />
+              ),
+            },
             { heading: t('staff.colPhone'), oneLine: true },
-            ...columns.map((field) => ({ heading: field.label[language] })),
+            ...columns.map((field) => ({
+              heading: field.label[language],
+              control: filterMenu(field),
+            })),
           ]}
           items={people.map(itemOf)}
           compact

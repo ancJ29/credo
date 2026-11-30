@@ -106,6 +106,7 @@ import {
   IconActionStates,
   FilterSheetStates,
   RecordListStates,
+  ColumnMenuStates,
   SheetStates,
   StatusSwitchStates,
 } from './StaffRecords';
@@ -1509,8 +1510,8 @@ export const ENTRIES: Entry[] = [
     name: 'DataTable',
     kind: 'Lists',
     description:
-      'A table of rows under headings, in a scrolling frame: numbers at the right, a one-line column (a phone number, a status) kept on one line, an optional total line in bold, every row lit under the pointer. It takes its words as props.',
-    props: 'columns: Column[] · rows: Row[] · total?: ReactNode[]',
+      'A table of rows under headings, in a scrolling frame: numbers at the right, a one-line column (a phone number, a status) kept on one line, an optional total line in bold, every row lit under the pointer; a column may carry a control after its heading, its parts kept whole; given a place to keep them (`storeAs`), each heading has a grip on its right edge that resizes the column, the widths kept on this device only. It takes its words as props.',
+    props: 'columns: Column[] · rows: Row[] · total?: ReactNode[] · storeAs?: string',
     useWhen: [
       'A page draws a table of its own: an order’s lines with their total, or a list whose name opens a page.',
     ],
@@ -1520,6 +1521,24 @@ export const ENTRIES: Entry[] = [
     ],
     instead: 'ListTable',
     states: DataTableStates,
+  },
+  {
+    group: 'Molecules',
+    name: 'ColumnMenu',
+    kind: 'Lists',
+    description:
+      'The small button after a column’s heading and the dropdown it opens, as Excel’s: a sort (A to Z, Z to A, none), or a filter by values (a search and a ticked list) or by a formula such as >=01/01/2025. The button is grey at rest and takes the theme’s colour, its name saying so, while something is set; the ticks are a draft that Apply keeps.',
+    props:
+      'column: string · sort?: SortState · onSort?: (next: SortState) => void · values?: ColumnValues · onValues?: (chosen: string[]) => void · formula?: ColumnFormula · onFormula?: (typed: string) => void',
+    useWhen: [
+      'A table’s heading lets a manager order or narrow the rows by that column, as in a spreadsheet.',
+    ],
+    dontUseWhen: [
+      'A filter of the whole list, above it: that is a select or the search box.',
+      'A list of acts behind three dots: that is ActionMenu’s.',
+    ],
+    instead: 'ActionMenu',
+    states: ColumnMenuStates,
   },
   {
     group: 'Molecules',
@@ -1817,9 +1836,9 @@ export const ENTRIES: Entry[] = [
     name: 'RecordList',
     kind: 'Lists',
     description:
-      'The records of a list at every width: from 1200 a table (the person, the columns it is given, the status and the quick acts as icons), from 768 one row a record, below 768 one card a record. A row keeps the first quick act and the card words it; the others join the top of the menu. A list that is `compact` draws its phone card as one press: the name, one dimmed line (the record’s `card`) and one act or chip at the right, the whole card opening the record; the menu, the status and the bottom row stay on the wider forms. Each record gives its parts and the list places them, in the same order at every width; a note under the list says what is shown.',
+      'The records of a list at every width: from 1200 a table (the person, the columns it is given, the status and the quick acts as icons), from 768 one row a record, below 768 one card a record. A row keeps the first quick act and the card words it; the others join the top of the menu. A list that is `compact` draws its phone card as one press: the name, one dimmed line (the record’s `card`) and one act or chip at the right, the whole card opening the record; the menu, the status and the bottom row stay on the wider forms. Each record gives its parts and the list places them, in the same order at every width; a note under the list says what is shown. In the table a column may carry a control after its heading (a column menu), the person’s being `personControl`, and a list given `storeAs` lets each column be resized, the widths kept on this device only.',
     props:
-      'words: RecordWords · columns: Column[] · items: RecordItem[] · note?: string[] · compact?: boolean',
+      'words: RecordWords · columns: Column[] · personControl?: ReactNode · storeAs?: string · items: RecordItem[] · note?: string[] · compact?: boolean',
     useWhen: [
       'A list of people or records acts from its rows: a switch, quick acts, a menu, and a name that opens a quick view.',
     ],

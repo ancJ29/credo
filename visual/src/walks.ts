@@ -1845,6 +1845,32 @@ export const WALKS: Walk[] = [
         question: 'Would the admin know the email was not saved, and that it can be tried again?',
       },
       {
+        id: 'staff-42-sorted',
+        number: 42,
+        path: 'main',
+        scene: { path: '/staff?sort=-name' },
+        sentence: {
+          en: 'The staff list sorted by name from Z to A: the heading’s button shows the order',
+          vi: 'Danh sách nhân viên xếp theo tên từ Z đến A: nút ở tiêu đề cho biết thứ tự',
+        },
+        question:
+          'Does the staff list sort by name from Z to A, and does the heading’s button say so?',
+      },
+      {
+        id: 'staff-43-filtered',
+        number: 43,
+        path: 'main',
+        scene: {
+          path: '/staff?f.contract=probation&f.contract=~&c.started=%3E%3D01%2F01%2F2024',
+        },
+        sentence: {
+          en: 'The staff list narrowed from its headings: some contract types, and contracts signed from 1 January 2024',
+          vi: 'Danh sách nhân viên được thu hẹp từ tiêu đề cột: vài loại hợp đồng, và hợp đồng ký từ 01/01/2024',
+        },
+        question:
+          'Does the list narrow by contract type and by a contract date formula, and do the headings’ buttons show it?',
+      },
+      {
         id: 'staff-44-delete',
         number: 44,
         path: 'main',

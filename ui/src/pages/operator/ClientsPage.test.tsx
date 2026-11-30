@@ -46,8 +46,12 @@ describe('ClientsPage', () => {
       ['Bình Anbinh-an', 'home', '21 Oct 2026', ''],
       ['Old Oneold-one', 'home', '—', ''],
     ]);
-    expect(screen.getByRole('columnheader', { name: words.operator.colName })).toBeTruthy();
-    expect(screen.getByRole('columnheader', { name: words.operator.colBox })).toBeTruthy();
+    expect(
+      screen.getByRole('columnheader', { name: new RegExp(`^${words.operator.colName}`) }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole('columnheader', { name: new RegExp(`^${words.operator.colBox}`) }),
+    ).toBeTruthy();
     expect(screen.getByRole('link', { name: words.operator.add }).getAttribute('href')).toBe(
       '/operator/clients/new',
     );
@@ -104,7 +108,9 @@ describe('ClientsPage', () => {
     draw(<ClientsPage api={list(SOME) as unknown as Api} onSignedOut={vi.fn()} />, 'vi');
 
     expect(await screen.findByText('21/10/2026')).toBeTruthy();
-    expect(screen.getByRole('columnheader', { name: wordsVi.operator.colMade })).toBeTruthy();
+    expect(
+      screen.getByRole('columnheader', { name: new RegExp(`^${wordsVi.operator.colMade}`) }),
+    ).toBeTruthy();
   });
 
   let user = userEvent.setup();

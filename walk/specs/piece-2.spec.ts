@@ -335,6 +335,14 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
     await expect(
       page.getByRole('main').getByRole('button', { name: 'Trần Văn Hùng', exact: true }),
     ).toBeVisible();
+    // From 1200 the table fits its frame: no sideways scroll, the headings' buttons included.
+    if (width >= 1200) {
+      const sideways = await page.getByRole('table').evaluate((table) => {
+        const frame = table.closest('.mantine-ScrollArea-viewport') ?? table.parentElement!;
+        return frame.scrollWidth - frame.clientWidth;
+      });
+      expect(sideways).toBeLessThanOrEqual(0);
+    }
     await at('staff-1-list');
 
     // 2. Adding a person: the dialog over the list, filled.
@@ -921,6 +929,20 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
   );
   await at('staff-41-email-failed');
   if (FULL()) await page.unroute(EMAIL_SAVE);
+
+  // 42. The list sorted by name from Z to A, from its address: at every width, since a press on a
+  // heading cannot happen below 1200.
+  await open(page, language, { path: '/staff?sort=-name' });
+  await expect(title(words.staff.title)).toBeVisible();
+  await at('staff-42-sorted');
+
+  // 43. The list narrowed from its headings' settings: two contract values (one the blank) and a
+  // formula on the contract date.
+  await open(page, language, {
+    path: '/staff?f.contract=probation&f.contract=~&c.started=%3E%3D01%2F01%2F2024',
+  });
+  await expect(title(words.staff.title)).toBeVisible();
+  await at('staff-43-filtered');
 
   // 44. Deleting a person, after a question that says what goes and what stays: the red button waits for the staff
   // code. A person of the data set that no later step reads. The picture is the question with the code typed; then

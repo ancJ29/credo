@@ -14,6 +14,7 @@ export * from './permissions';
 export * from './photo';
 export * from './reconciliations';
 export * from './records';
+export * from './search';
 export * from './sign-in-methods';
 export * from './signins';
 export * from './signups';

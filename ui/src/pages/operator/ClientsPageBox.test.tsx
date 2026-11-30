@@ -19,7 +19,9 @@ describe('the clients list names the box each company is on', () => {
     draw(<ClientsPage api={{ listClients } as unknown as Api} onSignedOut={vi.fn()} />);
 
     expect(
-      await screen.findByRole('columnheader', { name: DICTIONARIES.en.operator.colBox }),
+      await screen.findByRole('columnheader', {
+        name: new RegExp(`^${DICTIONARIES.en.operator.colBox}`),
+      }),
     ).toBeTruthy();
     const boxOf = (code: string) =>
       within(screen.getByRole('row', { name: new RegExp(code) })).getAllByRole('cell')[1]

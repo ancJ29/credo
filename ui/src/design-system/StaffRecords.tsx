@@ -1,4 +1,5 @@
 import { avatarLetters } from '@credo/shared';
+import { DEMO_CUSTOM_FIELDS } from '@credo/shared/demo';
 import {
   IconCheck,
   IconEye,
@@ -8,7 +9,7 @@ import {
   IconPhone,
   IconQrcode,
 } from '@tabler/icons-react';
-import { NativeSelect } from '@mantine/core';
+import { Group, NativeSelect, Stack, Text } from '@mantine/core';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActionButton } from '../components/atoms/ActionButton';
@@ -17,11 +18,12 @@ import { PersonAvatar } from '../components/atoms/PersonAvatar';
 import { StatusBadge } from '../components/atoms/StatusBadge';
 import { StatusSwitch } from '../components/atoms/StatusSwitch';
 import { RecordList, type RecordItem } from '../components/organisms/RecordList';
+import { ColumnMenu } from '../components/molecules/ColumnMenu';
 import { FilterSheet } from '../components/organisms/FilterSheet';
 import { Sheet } from '../components/organisms/Sheet';
 import { contractOf } from './Contract';
 import { SAMPLES, useLanguage } from './samples';
-import { ICON_SIZES } from './tokens';
+import { ICON_SIZES, WEIGHTS } from './tokens';
 
 /** The people the staff list's samples hold, as the list gives them to `RecordList`: their avatar letters, name with a short name for the first, code, department and position, phone, a switch (the last has left, so shows the chip), the QR code and password as quick acts and a menu. Every act does nothing. */
 function useSampleRecords(plain?: boolean): RecordItem[] {
@@ -291,4 +293,57 @@ export const StatusSwitchStates: State[] = contractOf('StatusSwitch')!.states.ma
 export const IconActionStates: State[] = contractOf('IconAction')!.states.map(({ name }) => ({
   name,
   node: <IconActionSample name={name} />,
+}));
+
+/** The column menu at each state its contract names, drawn by the part itself and opened by a press: a sort, a value list, a formula. */
+function ColumnMenuSample({ name }: { name: string }) {
+  const { t } = useTranslation();
+  const language = useLanguage();
+  const [contract, started] = DEMO_CUSTOM_FIELDS;
+  const [order, setOrder] = useState<'up' | 'down' | null>(null);
+  const [chosen, setChosen] = useState<string[]>([]);
+  const [typed, setTyped] = useState('');
+  const column =
+    name === 'Sort'
+      ? t('staff.colPerson')
+      : (name === 'Values' ? contract : started).label[language];
+  return (
+    <Stack mih={name === 'Sort' ? 140 : 340} w={394} maw="100%">
+      <Group gap={4} wrap="nowrap">
+        <Text fw={WEIGHTS.emphasis}>{column}</Text>
+        {name === 'Sort' ? (
+          <ColumnMenu column={column} sort={order} onSort={setOrder} />
+        ) : name === 'Values' ? (
+          <ColumnMenu
+            column={column}
+            values={{
+              options: contract.options.map(({ value, label }) => ({
+                value,
+                label: label[language],
+              })),
+              chosen,
+            }}
+            onValues={setChosen}
+          />
+        ) : (
+          <ColumnMenu
+            column={column}
+            formula={{
+              typed,
+              kind: 'date',
+              understood: (text) => /^\s*(>=|<=|<>|=|>|<)/.test(text),
+            }}
+            onFormula={setTyped}
+          />
+        )}
+      </Group>
+    </Stack>
+  );
+}
+
+/** The column menu with a sort, a value list and a formula, each closed until its button is pressed. */
+export const ColumnMenuStates: State[] = contractOf('ColumnMenu')!.states.map(({ name }) => ({
+  name,
+  node: <ColumnMenuSample name={name} />,
+  pc: true as const,
 }));

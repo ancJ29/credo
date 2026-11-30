@@ -30,6 +30,8 @@ describe('the Vietnamese dictionary', () => {
 
     expect(same.sort()).toEqual([
       'app.name',
+      'column.sortedDown',
+      'column.sortedUp',
       'nav.menu',
       'operator.companyTitle',
       'settings.logo',

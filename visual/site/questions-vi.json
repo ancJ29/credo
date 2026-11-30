@@ -165,6 +165,8 @@
   "Does the quick view say enough about a person without opening their page?": "Phần xem nhanh có nói đủ về một người mà không cần mở trang của họ không?",
   "Are these the acts the admin wants from a row?": "Đây có phải là những thao tác quản trị muốn có ở mỗi dòng không?",
   "Does the switch always ask first, and is the question clear?": "Việc chuyển có luôn hỏi trước, và câu hỏi có rõ ràng không?",
+  "Does the staff list sort by name from Z to A, and does the heading’s button say so?": "Danh sách nhân viên có xếp theo tên từ Z đến A không, và nút ở tiêu đề có cho biết như vậy không?",
+  "Does the list narrow by contract type and by a contract date formula, and do the headings’ buttons show it?": "Danh sách có thu hẹp theo loại hợp đồng và theo công thức ngày ký hợp đồng không, và các nút ở tiêu đề có cho thấy điều đó không?",
   "Would the admin know the email was not saved, and that it can be tried again?": "Quản trị viên có biết email chưa được lưu, và có thể thử lại không?",
   "Would you know what each tick lets the company’s people do at their sign-in?": "Bạn có biết mỗi ô tích cho phép nhân viên của công ty làm gì khi đăng nhập không?",
   "Does it say plainly that the change is saved and when it applies?": "Trang có nói rõ thay đổi đã được lưu và áp dụng khi nào không?",

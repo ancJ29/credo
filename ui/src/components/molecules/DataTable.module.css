@@ -1,0 +1,27 @@
+/* The grip on a heading's right edge: a wide target, a thin line that shows under the pointer, on focus and while dragged. */
+.grip {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 10px;
+  cursor: col-resize;
+  touch-action: none;
+  user-select: none;
+}
+
+.grip::after {
+  content: '';
+  position: absolute;
+  top: 20%;
+  right: 4px;
+  bottom: 20%;
+  width: 2px;
+  background: transparent;
+}
+
+.grip:hover::after,
+.grip:focus-visible::after,
+.grip[data-dragging]::after {
+  background: var(--credo-border-strong);
+}

@@ -1,61 +1,184 @@
 import { Table } from '@mantine/core';
-import type { ReactNode } from 'react';
+import {
+  Fragment,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type PointerEvent,
+  type ReactNode,
+} from 'react';
+import { useTranslation } from 'react-i18next';
 import { WEIGHTS } from '../../design-system/tokens';
 import { TableScroll } from '../atoms/TableScroll';
+import { ColumnWidths, leastWidth, readWidths, writeWidths } from '../atoms/columnWidths';
+import classes from './DataTable.module.css';
 
-/** A table of rows under headings, in a scrolling frame: numbers at the right, a one-line column (a phone number, a status) kept on one line, an optional total line in bold, every row lit under the pointer. It takes its words as props. */
+// What an arrow key moves a column's edge by.
+const STEP = 16;
+
+/** A table of rows under headings, in a scrolling frame: numbers at the right, a one-line column (a phone number, a status) kept on one line, an optional total line in bold, every row lit under the pointer; a column may carry a control after its heading, its parts kept whole; given a place to keep them (`storeAs`), each heading has a grip on its right edge that resizes the column, the widths kept on this device only. It takes its words as props. */
 export function DataTable({
   columns,
   rows,
   total,
+  storeAs,
 }: {
   columns: Column[];
   rows: Row[];
   total?: ReactNode[];
+  storeAs?: string;
 }) {
+  const { t } = useTranslation();
+  const ids = columns.map(({ id, heading }) => id ?? heading);
+  const [widths, setWidths] = useState(() => (storeAs ? readWidths(storeAs, ids) : {}));
+  // The drag in hand: the column, where the pointer started and the width then; and the widths as the drag ends.
+  const drag = useRef<{ id: string; x: number; from: number } | null>(null);
+  const latest = useRef(widths);
+  const [dragging, setDragging] = useState<string | null>(null);
+  const set = (next: Record<string, number>, keep: boolean) => {
+    latest.current = next;
+    setWidths(next);
+    if (keep && storeAs) writeWidths(storeAs, next);
+  };
+  const reset = () => set({}, true);
+  const least = (at: number) => leastWidth(columns[at].heading, columns[at].control !== undefined);
+  const resize = (at: number, width: number, keep: boolean) =>
+    set({ ...latest.current, [ids[at]]: Math.max(least(at), Math.round(width)) }, keep);
+  const widthOf = (at: number, th: HTMLElement) =>
+    latest.current[ids[at]] ?? (th.offsetWidth || least(at));
+  const grip = (at: number) => {
+    const name = columns[at].heading;
+    return (
+      <div
+        role="separator"
+        aria-orientation="vertical"
+        tabIndex={0}
+        aria-label={t('column.resize', { name })}
+        aria-valuenow={widths[ids[at]]}
+        aria-valuemin={least(at)}
+        className={classes.grip}
+        data-dragging={dragging === ids[at] ? '' : undefined}
+        onPointerDown={(event: PointerEvent<HTMLDivElement>) => {
+          event.preventDefault();
+          event.currentTarget.setPointerCapture?.(event.pointerId);
+          const th = event.currentTarget.parentElement!;
+          drag.current = { id: ids[at], x: event.clientX, from: widthOf(at, th) };
+          setDragging(ids[at]);
+        }}
+        onPointerMove={(event: PointerEvent<HTMLDivElement>) => {
+          if (drag.current?.id === ids[at])
+            resize(at, drag.current.from + event.clientX - drag.current.x, false);
+        }}
+        onPointerUp={() => {
+          if (drag.current?.id !== ids[at]) return;
+          drag.current = null;
+          setDragging(null);
+          if (storeAs) writeWidths(storeAs, latest.current);
+        }}
+        onDoubleClick={() => {
+          const { [ids[at]]: _gone, ...rest } = latest.current;
+          set(rest, true);
+        }}
+        onKeyDown={(event: KeyboardEvent<HTMLDivElement>) => {
+          const th = event.currentTarget.parentElement!;
+          if (event.key === 'ArrowRight') resize(at, widthOf(at, th) + STEP, true);
+          else if (event.key === 'ArrowLeft') resize(at, widthOf(at, th) - STEP, true);
+          else if (event.key === 'Home') {
+            const { [ids[at]]: _gone, ...rest } = latest.current;
+            set(rest, true);
+          } else return;
+          event.preventDefault();
+        }}
+      />
+    );
+  };
   const side = (index: number) => (columns[index].number ? 'right' : undefined);
   const line = (index: number) => lineOf(columns[index].oneLine);
   return (
     <TableScroll>
-      <Table highlightOnHover>
-        <Table.Thead>
-          <Table.Tr>
-            {columns.map(({ heading, number, oneLine }) => (
-              <Table.Th key={heading} ta={number ? 'right' : undefined} style={lineOf(oneLine)}>
-                {heading}
-              </Table.Th>
+      <ColumnWidths.Provider
+        value={storeAs ? { custom: Object.keys(widths).length > 0, reset } : null}
+      >
+        <Table highlightOnHover>
+          <Table.Thead>
+            <Table.Tr>
+              {columns.map(({ heading, number, oneLine, control }, at) => (
+                <Table.Th
+                  key={heading}
+                  ta={number ? 'right' : undefined}
+                  style={{
+                    ...lineOf(oneLine),
+                    ...(storeAs
+                      ? {
+                          position: 'relative',
+                          ...(widths[ids[at]] !== undefined
+                            ? { width: widths[ids[at]], minWidth: widths[ids[at]] }
+                            : {}),
+                        }
+                      : {}),
+                  }}
+                >
+                  {control ? <Heading words={heading} control={control} /> : heading}
+                  {storeAs && grip(at)}
+                </Table.Th>
+              ))}
+            </Table.Tr>
+          </Table.Thead>
+          <Table.Tbody>
+            {rows.map(({ key, cells }) => (
+              <Table.Tr key={key}>
+                {cells.map((cell, index) => (
+                  <Table.Td key={columns[index].heading} ta={side(index)} style={line(index)}>
+                    {cell}
+                  </Table.Td>
+                ))}
+              </Table.Tr>
             ))}
-          </Table.Tr>
-        </Table.Thead>
-        <Table.Tbody>
-          {rows.map(({ key, cells }) => (
-            <Table.Tr key={key}>
-              {cells.map((cell, index) => (
-                <Table.Td key={columns[index].heading} ta={side(index)} style={line(index)}>
-                  {cell}
-                </Table.Td>
-              ))}
-            </Table.Tr>
-          ))}
-        </Table.Tbody>
-        {total && (
-          <Table.Tfoot>
-            <Table.Tr fw={WEIGHTS.emphasis}>
-              {total.map((cell, index) => (
-                <Table.Td key={columns[index].heading} ta={side(index)}>
-                  {cell}
-                </Table.Td>
-              ))}
-            </Table.Tr>
-          </Table.Tfoot>
-        )}
-      </Table>
+          </Table.Tbody>
+          {total && (
+            <Table.Tfoot>
+              <Table.Tr fw={WEIGHTS.emphasis}>
+                {total.map((cell, index) => (
+                  <Table.Td key={columns[index].heading} ta={side(index)}>
+                    {cell}
+                  </Table.Td>
+                ))}
+              </Table.Tr>
+            </Table.Tfoot>
+          )}
+        </Table>
+      </ColumnWidths.Provider>
     </TableScroll>
   );
 }
 
-/** A column: its heading, whether it holds a number, which the part sets at the right, and whether its cells stay on one line. */
-export type Column = { heading: string; number?: boolean; oneLine?: boolean };
+/** A column: its heading, whether it holds a number, which the part sets at the right, whether its cells stay on one line, and the control that follows its heading (a column menu). */
+export type Column = {
+  heading: string;
+  /** What the column's width is kept by; its heading where none is given. */
+  id?: string;
+  number?: boolean;
+  oneLine?: boolean;
+  control?: ReactNode;
+};
+
+/** A heading with a control: each part between “ · ” stays whole on one line, the separator ending the part before it, and the control follows the last word, so it never starts a line of its own. */
+function Heading({ words, control }: { words: string; control: ReactNode }) {
+  const parts = words.split(' · ');
+  return (
+    <>
+      {parts.map((part, at) => (
+        <Fragment key={part}>
+          {at > 0 && ' '}
+          <span style={{ whiteSpace: 'nowrap' }}>
+            {at < parts.length - 1 ? `${part} ·` : part}
+            {at === parts.length - 1 && <span style={{ marginInlineStart: 4 }}>{control}</span>}
+          </span>
+        </Fragment>
+      ))}
+    </>
+  );
+}
 
 /** The style of a one-line column's cells: no wrapping, the table's scroll taking what the width cannot. */
 const lineOf = (oneLine?: boolean) => (oneLine ? { whiteSpace: 'nowrap' as const } : undefined);

@@ -113,9 +113,10 @@ describe('the staff list', () => {
     expect(all.at(-1)).toBe('EMP-0008');
   });
 
-  it('From 768 the search and every select sit on one line above the table, the search growing and each select compact with its name only for assistive tools; under 768 the names show above them', async () => {
+  it('From 768 to 1199 the search and every select sit on one line above the rows, the search growing and each select compact with its name only for assistive tools; under 768 the names show above them', async () => {
+    atWidth('rows');
     openApp('/staff');
-    await rowOf('Nguyễn Thị Lan');
+    await screen.findAllByText('Nguyễn Thị Lan');
 
     const controls = [
       words.staff.search,
