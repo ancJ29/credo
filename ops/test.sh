@@ -15,7 +15,7 @@
 # name its own commit, the box above its floor, no key, address or password in its log) and the seed
 # workflow's guards.
 # Expected length: 7 to 12.5 minutes, as measured on 2026-11-27 (run it through ops/logged.sh with --expect 13);
-# ops/logged-test.sh (the runner's and the watcher's own tests) is about 30 seconds of it, ops/lock-test.sh (the one-off lock's) about 40.
+# ops/logged-test.sh (the runner's and the watcher's own tests) is about 30 seconds of it, ops/lock-test.sh (the one-off lock's) about 40, ops/check-queue-test.sh (the check queue's) about 50.
 set -euo pipefail
 # The tests' own marker: lib.sh's real_ok refuses the tests' two switches on an environment that may hold
 # real data unless this is set beside them.
@@ -1822,6 +1822,12 @@ rc=0
 LK_OUT=$(bash "$OPS_DIR/lock-test.sh" 2>&1) || rc=$?
 [ "$rc" = 0 ] || printf '%s\n' "$LK_OUT" | grep -E 'FAIL' | sed 's/^/  | /' || true
 check "the one-off lock's own tests pass" 0 "$rc"
+
+echo "== the check queue (ops/check-queue.sh: the request's rules, the runner's frozen copy, the locks, the verdict, --wait; its own file, which also runs alone)"
+rc=0
+CQ_OUT=$(bash "$OPS_DIR/check-queue-test.sh" 2>&1) || rc=$?
+[ "$rc" = 0 ] || printf '%s\n' "$CQ_OUT" | grep -E 'FAIL' | sed 's/^/  | /' || true
+check "the check queue's own tests pass" 0 "$rc"
 
 echo "== the workflow's deploy job (a push to main or a press of ci on main only, never under act, one at a time, the account id masked; the app's gate and ship: rows 28 and 34)"
 WORKFLOW=$REPO_DIR/.github/workflows/ci.yml

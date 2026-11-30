@@ -283,7 +283,7 @@ mode_wait() {
   limit=${QUEUE_WAIT_S:-$((bound_min * 60))}
   start=$(date +%s)
   until=$(clock $((start + limit)))
-  echo "== waiting for $id's verdict: at most $(span_words "$limit"), until $until"
+  echo "== waiting for $id's verdict: at most $(span_min "$limit"), until $until"
   while :; do
     v="$Q/done/$id.verdict"
     if [ -f "$v" ]; then
@@ -300,14 +300,20 @@ mode_wait() {
       exit 3
     fi
     if [ $(($(date +%s) - start)) -ge "$limit" ]; then
-      echo "== waited $(span_words "$limit") for $id's verdict; it is $(wait_where "$id"); the runner is beating: arm the wait again"
+      echo "== waited $(span_min "$limit") for $id's verdict; it is $(wait_where "$id"); the runner is beating: arm the wait again"
       exit 4
     fi
     nap "$POLL"
   done
 }
+# span_min <seconds>: "N minutes" when whole, else "Ns"
+span_min() { if [ $(($1 % 60)) -eq 0 ]; then echo "$(($1 / 60)) minutes"; else echo "${1}s"; fi; }
 # span_words <seconds>: "N minutes" when whole, else "Ns"
-span_words() { if [ $(($1 % 60)) -eq 0 ]; then echo "$(($1 / 60)) minutes"; else echo "${1}s"; fi; }
+span_words() {
+  if [ "$1" -ge 3600 ] && [ $(($1 % 3600)) -eq 0 ]; then echo "$(($1 / 3600)) hours"
+  elif [ "$1" -ge 60 ] && [ $(($1 % 60)) -eq 0 ]; then echo "$(($1 / 60)) minutes"
+  else echo "${1}s"; fi
+}
 # wait_where <id>: queued, running or done; empty when the queue has never heard of it
 wait_where() {
   if [ -f "$Q/done/$1.verdict" ]; then echo "done"
@@ -365,7 +371,13 @@ mode_stop() {
 }
 
 # ---------------------------------------------------------------- the runner
-copy_sums() { printf '%s %s %s' "$(sha_of "$COPY_DIR/ops/check-queue.sh")" "$(sha_of "$COPY_DIR/ops/lib.sh")" "$(sha_of "$COPY_DIR/ops/logged.sh")"; }
+# the copy's files: the three scripts, and the two unit files lib.sh reads when it is sourced (a missing one stops logged.sh)
+COPY_FILES='check-queue.sh lib.sh logged.sh c-storage.service audit-backbone.service'
+copy_sums() {
+  local f out=''
+  for f in $COPY_FILES; do out="$out${out:+ }$(sha_of "$COPY_DIR/ops/$f")"; done
+  printf '%s' "$out"
+}
 
 # start_original: the refusals, the frozen copy, then exec of the copy (never returns)
 start_original() {
@@ -389,14 +401,14 @@ start_original() {
   done
   copy="$Q/runner-$short"
   mkdir -p "$copy" || refuse "cannot make $copy"
-  git_safe -C "$REPO_DIR" archive --format=tar HEAD ops/check-queue.sh ops/lib.sh ops/logged.sh | tar -x -C "$copy" || refuse "git archive of the runner's code failed"
-  for d in check-queue.sh lib.sh logged.sh; do
+  git_safe -C "$REPO_DIR" archive --format=tar HEAD ops/check-queue.sh ops/lib.sh ops/logged.sh ops/c-storage.service ops/audit-backbone.service | tar -x -C "$copy" || refuse "git archive of the runner's code failed"
+  for d in $COPY_FILES; do
     [ -f "$copy/ops/$d" ] || refuse "ops/$d is not in the tip of $REPO_DIR"
   done
   COPY_DIR=$copy
   sums=$(copy_sums)
-  printf '%s  ops/check-queue.sh ops/lib.sh ops/logged.sh (a record only, never read back)\n' "$sums" >"$copy/SUMS"
-  chmod a-w "$copy"/ops/*.sh
+  printf '%s  %s (a record only, never read back)\n' "$sums" "$COPY_FILES" >"$copy/SUMS"
+  chmod a-w "$copy"/ops/*
   exec env CQ_SUMS="$sums" CQ_COMMIT="$commit" bash "$copy/ops/check-queue.sh"
 }
 
@@ -682,7 +694,7 @@ run_check() {
   fi
   cmd+=(bash "$R_WORKTREE/ops/gate.sh" "$R_PKG")
   start=$(date +%s)
-  echo "== check $id starts at $(date '+%H:%M:%S'): ${cmd[*]}; it ends at its limit of $((lim / 60)) minutes (about $(clock $((start + lim))))"
+  echo "== check $id starts at $(date '+%H:%M:%S'): ${cmd[*]}; it ends at its limit of $(span_words "$lim") (about $(clock $((start + lim))))"
   C_STARTED=$start
   "${cmd[@]}" &
   LOGGED_PID=$!
@@ -690,7 +702,7 @@ run_check() {
     nap "$POLL"
     drop_cancelled
     if [ -e "$Q/cancel/$id" ]; then reason="cancelled by a request in $Q/cancel"; break; fi
-    if [ $(($(date +%s) - start)) -ge "$lim" ]; then reason="past its limit of $((lim / 60)) minutes"; break; fi
+    if [ $(($(date +%s) - start)) -ge "$lim" ]; then reason="past its limit of $(span_words "$lim")"; break; fi
   done
   if [ -n "$reason" ]; then
     echo "== stopping $id: $reason"
@@ -747,6 +759,7 @@ beater() {
 # cleanup_extra: lib.sh's on_exit calls it on every way out
 # shellcheck disable=SC2329 # lib.sh's on_exit calls it
 cleanup_extra() {
+  EXIT_NOTE="after $(elapsed)"
   if [ -n "$NAP_PID" ]; then kill "$NAP_PID" 2>/dev/null || true; fi
   if [ -n "$LOGGED_PID" ]; then
     stop_logged
