@@ -556,15 +556,14 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
       await expect(title(words.import.title)).toBeVisible();
       await expect(page.getByText(words.import.pcOnly)).toBeVisible();
       await expect(page.getByRole('link', { name: words.staff.back })).toBeVisible();
-      await at('staff-19-import');
     } else {
       await expect(title(words.import.title)).toBeVisible();
       const template = page.waitForEvent('download');
       await press(words.import.template);
       expect((await template).suggestedFilename()).toBe(`staff-${language}.xlsx`);
       await chooseFile(page, language, 'import');
-      await at('staff-19-import');
     }
+    await at('staff-19-import');
 
     // 20 to 22. The import itself (the rows read, the people added, a file without the name column) is a PC's: below 1200 px it has no screen.
     if (width >= WIDTHS.pc) {
