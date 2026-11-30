@@ -1,20 +1,19 @@
-import { Box, Button, PasswordInput, Stack, Text, TextInput, Title } from '@mantine/core';
-import { IconLock, IconPhone, IconUser } from '@tabler/icons-react';
+import { Box, Button, PasswordInput, Stack, TextInput, Title } from '@mantine/core';
+import { IconCheck, IconLock, IconPhone, IconUser, IconX } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { DoorHeading } from '../components/atoms/DoorHeading';
-import { ActionRow } from '../components/atoms/ActionRow';
-import { DataTable } from '../components/molecules/DataTable';
 import { FormMessage } from '../components/molecules/FormMessage';
 import { DoorCard } from '../components/organisms/DoorCard';
 import { PageShell } from '../parts/PageShell';
 import { UnknownClient } from '../pages/client/UnknownClient';
 import { WaitingClient } from '../pages/client/WaitingClient';
-import { Panel } from '../components/organisms/Panel';
+import { Dialog } from '../components/organisms/Dialog';
+import { RecordList } from '../components/organisms/RecordList';
 import { CREDO_BRAND } from '../brand';
 import { dayOf } from '../day';
 import { SAMPLES, useLanguage } from './samples';
-import { WEIGHTS } from './tokens';
+import { ICON_SIZES } from './tokens';
 
 /** The company the sign-up samples name, and the address it asked for: invented, no client's. */
 const COMPANY = 'Gạch Men Phú Quý';
@@ -81,11 +80,13 @@ export function UnknownAddressSample({ waiting }: { waiting?: boolean }) {
   );
 }
 
-/** The console's Clients page with one company waiting above the list: its name, address, contact and the day asked, with Approve and Refuse; `asked` puts the refusal's question under the row. */
+/** The console's Clients page with one company waiting above the list, drawn as the list draws a record: its name and code, contact and the day asked, "Approve" the main act and refusing in the menu; `asked` opens the refusal's dialog over it. */
 export function WaitingRows({ asked }: { asked?: boolean }) {
   const { t } = useTranslation();
   const language = useLanguage();
   const words = SAMPLES[language];
+  const nothing = () => undefined;
+  const day = dayOf(ASKED, language);
   return (
     <Stack p="md">
       <PageShell
@@ -99,44 +100,61 @@ export function WaitingRows({ asked }: { asked?: boolean }) {
       >
         <Stack gap="sm">
           <Title order={3}>{t('operator.waitingTitle')}</Title>
-          <DataTable
+          <RecordList
+            words={{
+              person: t('operator.colName'),
+              status: '',
+              acts: t('operator.colActs'),
+              menu: t('person.moreActs'),
+              call: t('staff.call'),
+            }}
             columns={[
-              { heading: t('operator.colName') },
-              { heading: t('operator.colCode') },
               { heading: t('operator.colContact') },
-              { heading: t('operator.colAsked') },
-              { heading: '' },
+              { heading: t('operator.colAsked'), oneLine: true },
             ]}
-            rows={[
+            items={[
               {
                 key: CODE,
-                cells: [
-                  <Text fw={WEIGHTS.label}>{COMPANY}</Text>,
-                  CODE,
-                  `${words.person} · ${words.phone}`,
-                  dayOf(ASKED, language),
-                  <ActionRow>
-                    <ActionButton meaning="other" label={`${t('operator.approve')}: ${COMPANY}`}>
-                      {t('operator.approve')}
-                    </ActionButton>
-                    <ActionButton meaning="quiet" label={`${t('operator.refuse')}: ${COMPANY}`}>
-                      {t('operator.refuse')}
-                    </ActionButton>
-                  </ActionRow>,
+                title: COMPANY,
+                subtitle: CODE,
+                lines: [`${CODE} · ${words.person} · ${words.phone}`, day],
+                cells: [[words.person, words.phone], day],
+                quick: [
+                  {
+                    label: t('operator.approve'),
+                    icon: <IconCheck size={ICON_SIZES.button} />,
+                    onClick: nothing,
+                    main: true,
+                  },
+                ],
+                menu: [
+                  {
+                    label: t('operator.refuse'),
+                    icon: <IconX size={ICON_SIZES.field} />,
+                    onClick: nothing,
+                    danger: true,
+                  },
                 ],
               },
             ]}
           />
           {asked && (
-            <Panel>
-              <Stack gap="sm">
-                <Text>{t('operator.refuseAsk', { name: COMPANY })}</Text>
-                <ActionRow>
-                  <ActionButton meaning="other">{t('operator.refuseConfirm')}</ActionButton>
-                  <ActionButton meaning="quiet">{t('operator.refuseCancel')}</ActionButton>
-                </ActionRow>
-              </Stack>
-            </Panel>
+            <Dialog
+              opened
+              onClose={nothing}
+              title={t('operator.refuseTitle', { name: COMPANY })}
+              subject={CODE}
+              acts={{
+                main: { label: t('operator.refuseConfirm'), onClick: nothing },
+                others: [{ label: t('operator.refuseCancel'), onClick: nothing }],
+                danger: true,
+              }}
+              confirm={{
+                tone: 'danger',
+                icon: <IconX size={ICON_SIZES.mark} />,
+                lines: [t('operator.refuseAsk', { code: CODE })],
+              }}
+            />
           )}
         </Stack>
       </PageShell>

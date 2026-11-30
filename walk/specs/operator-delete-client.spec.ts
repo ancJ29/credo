@@ -116,8 +116,8 @@ async function walk(page: Page, language: Language, width: number) {
   await code().fill(CODE);
   await press(words.operator.deleteClientMake);
   await expect(title(words.nav.clients)).toBeVisible();
-  await expect(page.getByRole('cell', { name: 'Bình An', exact: true })).toBeVisible();
-  await expect(page.getByRole('cell', { name: company, exact: true })).toHaveCount(0);
+  await expect(page.getByText('Bình An', { exact: true })).toBeVisible();
+  await expect(page.getByText(company, { exact: true })).toHaveCount(0);
   await at('dc-4-gone');
 }
 

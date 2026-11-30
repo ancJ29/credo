@@ -126,6 +126,22 @@ describe('RecordList', () => {
     ]);
   });
 
+  it('a main quick act is drawn filled, as an icon in the table and in words on a card', () => {
+    const main = [{ label: 'Approve', icon: <svg />, onClick: vi.fn(), main: true }];
+    atWidth('wide');
+    const wide = list([item('a', { quick: main })]);
+    expect(screen.getByRole('button', { name: 'Approve' }).getAttribute('data-variant')).toBe(
+      'filled',
+    );
+    wide.unmount();
+
+    atWidth('phone');
+    list([item('a', { quick: main })]);
+    const card = screen.getByRole('button', { name: 'Approve' });
+    expect(card.textContent).toBe('Approve');
+    expect(card.getAttribute('data-variant')).toBe('filled');
+  });
+
   it('draws no quick act, no call and no phone line for a record that has none', () => {
     atWidth('phone');
     list([item('a', { quick: [], call: undefined, lines: ['CODE-a'] })]);

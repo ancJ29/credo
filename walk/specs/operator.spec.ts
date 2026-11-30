@@ -81,6 +81,9 @@ async function walk(page: Page, language: Language, width: number) {
   const field = (label: string) => page.getByRole('textbox', { name: exactly(label) });
   const typed = (label: string, text: string) => field(label).fill(text);
   const press = (name: string) => page.getByRole('button', { name, exact: true }).click();
+  /** A waiting company's record, whatever the width draws it as (a table row, a row, a card). */
+  const waitingRecord = () =>
+    page.locator('tr, [data-testid="record"]').filter({ hasText: 'Sơn Hà Vật Liệu' });
   /** A form's heading is clicked, so no field is left focused for the picture. */
   const unfocus = () => page.getByRole('heading', { level: 2 }).click();
   /** The add form's list of boxes, which the stack gives two of: each line holds the box's free disk and
@@ -107,7 +110,7 @@ async function walk(page: Page, language: Language, width: number) {
   // 5. The dashboard: the five sections, who is signed in, the clients newest first.
   await open(page, language, { path: '/operator/clients', operator: true });
   await expect(title(words.nav.clients)).toBeVisible();
-  await expect(page.getByRole('cell', { name: 'Bình An', exact: true })).toBeVisible();
+  await expect(page.getByText('Bình An', { exact: true })).toBeVisible();
   await expect(page.getByRole('navigation', { name: words.nav.menu })).toBeVisible();
   await at('op-5-dashboard');
 
@@ -136,15 +139,18 @@ async function walk(page: Page, language: Language, width: number) {
 
   // 12. Refusing it asks first.
   await open(page, language, { path: '/operator/clients', operator: true });
-  await press(`${words.operator.refuse}: Sơn Hà Vật Liệu`);
+  await waitingRecord().getByRole('button', { name: words.person.moreActs }).click();
+  await waitingRecord().getByRole('menuitem', { name: words.operator.refuse }).click();
   await expect(
-    page.getByText(words.operator.refuseAsk.replace('{{name}}', 'Sơn Hà Vật Liệu')),
+    page
+      .getByRole('dialog')
+      .getByText(words.operator.refuseTitle.replace('{{name}}', 'Sơn Hà Vật Liệu')),
   ).toBeVisible();
   await at('op-12-refuse-asked');
 
   // 13. Approved: the company is made, and open at its address.
   await open(page, language, { path: '/operator/clients', operator: true });
-  await press(`${words.operator.approve}: Sơn Hà Vật Liệu`);
+  await waitingRecord().getByRole('button', { name: words.operator.approve }).click();
   await expect(
     page.getByText(words.operator.approved.replace('{{name}}', 'Sơn Hà Vật Liệu')),
   ).toBeVisible();

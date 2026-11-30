@@ -18,12 +18,14 @@ describe.each(['en', 'vi'] as const)('the operator’s screens 5 to 7, in %s', (
     open('/operator/clients');
 
     expect(await screen.findByRole('heading', { level: 2, name: words.nav.clients })).toBeTruthy();
-    expect(await screen.findByRole('cell', { name: 'Bình An' })).toBeTruthy();
+    expect(await screen.findByText('Bình An')).toBeTruthy();
     const menus = screen.getAllByRole('navigation', { name: words.nav.menu });
     expect(within(menus[0]).getAllByRole('link')).toHaveLength(5);
     expect(screen.queryByText('minh-phat')).toBeNull();
-    // the waiting company's table (a heading row and its one row) above the clients' (a heading row and three)
+    // the waiting company's table (a heading row and its one row) above the clients' (a heading row and three),
+    // each under its own heading
     expect(await screen.findByRole('heading', { name: words.operator.waitingTitle })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: words.operator.activeTitle })).toBeTruthy();
     expect(screen.getAllByRole('row')).toHaveLength(1 + 1 + 1 + 3);
   });
 
@@ -43,26 +45,31 @@ describe.each(['en', 'vi'] as const)('the operator’s screens 5 to 7, in %s', (
   it('Screens 11 to 13 show the waiting company, ask before refusing it, and approve it into the list', async () => {
     const first = open('/operator/clients');
     expect(await screen.findByRole('heading', { name: words.operator.waitingTitle })).toBeTruthy();
-    expect(await screen.findByRole('cell', { name: 'Sơn Hà Vật Liệu' })).toBeTruthy();
+    expect(await screen.findByText('Sơn Hà Vật Liệu')).toBeTruthy();
     first.unmount();
 
     const second = open('/operator/clients');
+    const waitingRow = async () =>
+      within(await screen.findByRole('row', { name: /Sơn Hà Vật Liệu/ }));
     await userEvent.click(
-      await screen.findByRole('button', { name: `${words.operator.refuse}: Sơn Hà Vật Liệu` }),
+      (await waitingRow()).getByRole('button', { name: words.person.moreActs }),
+    );
+    await userEvent.click(
+      (await waitingRow()).getByRole('menuitem', { name: words.operator.refuse }),
     );
     expect(
-      screen.getByText(words.operator.refuseAsk.replace('{{name}}', 'Sơn Hà Vật Liệu')),
+      screen.getByText(words.operator.refuseTitle.replace('{{name}}', 'Sơn Hà Vật Liệu')),
     ).toBeTruthy();
     second.unmount();
 
     open('/operator/clients');
     await userEvent.click(
-      await screen.findByRole('button', { name: `${words.operator.approve}: Sơn Hà Vật Liệu` }),
+      (await waitingRow()).getByRole('button', { name: words.operator.approve }),
     );
     expect(
       await screen.findByText(words.operator.approved.replace('{{name}}', 'Sơn Hà Vật Liệu')),
     ).toBeTruthy();
-    expect(await screen.findByRole('cell', { name: 'Sơn Hà Vật Liệu' })).toBeTruthy();
+    expect(await screen.findByText('Sơn Hà Vật Liệu', { selector: 'p' })).toBeTruthy();
   });
 
   it('The join by the link, which the full run does first, ends on the dashboard with the handle kept on the device', async () => {

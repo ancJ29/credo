@@ -1365,9 +1365,9 @@ export const ENTRIES: Entry[] = [
     name: 'IconAction',
     kind: 'Buttons',
     description:
-      'An act drawn as its icon alone, named by its words for a reader of the screen and as a tip under the pointer: pressed, or followed to an address outside the app (a phone call’s `tel:`). Framed in the default look where it stands among buttons, bare in a table’s row.',
+      'An act drawn as its icon alone, named by its words for a reader of the screen and as a tip under the pointer: pressed, or followed to an address outside the app (a phone call’s `tel:`). Framed in the default look where it stands among buttons, bare in a table’s row, and filled where it is a record’s main act.',
     props:
-      'label: string · icon: ReactNode · onClick?: () => void · href?: string · framed?: boolean',
+      'label: string · icon: ReactNode · onClick?: () => void · href?: string · framed?: boolean · main?: boolean',
     useWhen: [
       'A row’s quick act, where the icon says it and the table has no room for words: the QR code, the password, a call.',
     ],

@@ -1,8 +1,10 @@
 import { DEMO_CLIENTS } from '@credo/shared/demo';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useLocation } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 import { draw } from '../../../tests/render';
+import { atWidth } from '../../../tests/width';
 import { type Api, ApiError } from '../../api';
 import { ClientsPage } from './ClientsPage';
 
@@ -19,13 +21,17 @@ const item = (code: string, name: string, madeAt: number | null) => ({
   madeAt,
   link: `/login?client-code=${code}`,
 });
+/** Where the router stands, for a press that opens a page. */
+function Where() {
+  return <p data-testid="at">{useLocation().pathname}</p>;
+}
 const SOME = [
   item('binh-an', 'Bình An', Date.UTC(2026, 9, 21, 12)),
   item('old-one', 'Old One', null),
 ];
 
 describe('ClientsPage', () => {
-  it('lists each client’s name as made, code and made-on day, newest as the BFF answers, with a dash for none', async () => {
+  it('lists each client’s name with its code, the box and the made-on day, newest as the BFF answers, with a dash for none', async () => {
     draw(<ClientsPage api={list(SOME) as unknown as Api} onSignedOut={vi.fn()} />);
 
     const rows = await screen.findAllByRole('row');
@@ -37,52 +43,61 @@ describe('ClientsPage', () => {
       ),
     ).toEqual([
       [],
-      [
-        'Bình An',
-        'binh-an',
-        'home',
-        '21 Oct 2026',
-        words.operator.copyLink,
-        `${words.operator.rootPassword}${words.operator.staffSwitches}${words.operator.methodsButton}${words.operator.deleteClient}`,
-      ],
-      [
-        'Old One',
-        'old-one',
-        'home',
-        '—',
-        words.operator.copyLink,
-        `${words.operator.rootPassword}${words.operator.staffSwitches}${words.operator.methodsButton}${words.operator.deleteClient}`,
-      ],
+      ['Bình Anbinh-an', 'home', '21 Oct 2026', ''],
+      ['Old Oneold-one', 'home', '—', ''],
     ]);
-    // each row offers the staff details, to the page that sets them
-    expect(
-      screen
-        .getByRole('link', { name: `${words.operator.staffSwitches}: binh-an` })
-        .getAttribute('href'),
-    ).toBe('/operator/clients/binh-an/staff');
-    // and each company's sign-in methods, to the page that sets them
-    expect(
-      screen
-        .getByRole('link', { name: `${words.operator.methodsButton}: binh-an` })
-        .getAttribute('href'),
-    ).toBe('/operator/clients/binh-an/sign-in-methods');
     expect(screen.getByRole('columnheader', { name: words.operator.colName })).toBeTruthy();
+    expect(screen.getByRole('columnheader', { name: words.operator.colBox })).toBeTruthy();
     expect(screen.getByRole('link', { name: words.operator.add }).getAttribute('href')).toBe(
       '/operator/clients/new',
     );
+    // the one act left in view is the link; the rest are in the menu
+    for (const row of rows.slice(1)) {
+      expect(
+        within(row)
+          .getAllByRole('button')
+          .map((one) => one.getAttribute('aria-label')),
+      ).toEqual([words.operator.copyLink, words.person.moreActs]);
+    }
+    // with no company waiting, the list has no heading of its own
+    expect(screen.queryByRole('heading', { name: words.operator.activeTitle })).toBeNull();
   });
 
-  it('draws a Delete button on every row, naming its code, to the delete page', async () => {
-    draw(<ClientsPage api={list(SOME) as unknown as Api} onSignedOut={vi.fn()} />);
+  const menuOf = async (code: string) => {
+    const row = screen.getByRole('row', { name: new RegExp(code) });
+    await userEvent.click(within(row).getByRole('button', { name: words.person.moreActs }));
+    return within(row).getAllByRole('menuitem');
+  };
 
-    expect(
-      (
-        await screen.findByRole('link', { name: `${words.operator.deleteClient}: binh-an` })
-      ).getAttribute('href'),
-    ).toBe('/operator/clients/binh-an/delete');
-    expect(
-      screen.getByRole('link', { name: `${words.operator.deleteClient}: old-one` }),
-    ).toBeTruthy();
+  it('puts the client’s pages in the row’s menu, the delete last, and each opens its page', async () => {
+    draw(
+      <>
+        <ClientsPage api={list(SOME) as unknown as Api} onSignedOut={vi.fn()} />
+        <Where />
+      </>,
+    );
+    await screen.findAllByRole('row');
+
+    const items = await menuOf('binh-an');
+
+    expect(items.map((one) => one.textContent)).toEqual([
+      words.operator.rootPassword,
+      words.operator.staffSwitches,
+      words.operator.methodsButton,
+      words.operator.deleteClient,
+    ]);
+    const at = () => screen.getByTestId('at').textContent;
+    await userEvent.click(items[1]);
+    expect(at()).toBe('/operator/clients/binh-an/staff');
+    for (const [index, path] of [
+      [0, 'root-password'],
+      [2, 'sign-in-methods'],
+      [3, 'delete'],
+    ] as const) {
+      const again = await menuOf('binh-an');
+      await userEvent.click(again[index]);
+      expect(at()).toBe(`/operator/clients/binh-an/${path}`);
+    }
   });
 
   it('shows the day in the language shown', async () => {
@@ -92,37 +107,70 @@ describe('ClientsPage', () => {
     expect(screen.getByRole('columnheader', { name: wordsVi.operator.colMade })).toBeTruthy();
   });
 
-  it('copies a client’s sign-in link, this address and the link path', async () => {
-    draw(<ClientsPage api={list(SOME) as unknown as Api} onSignedOut={vi.fn()} />);
-    const user = userEvent.setup();
-    const copied = vi.spyOn(navigator.clipboard, 'writeText');
-
-    await user.click(
-      await screen.findByRole('button', { name: `${words.operator.copyLink}: binh-an` }),
+  let user = userEvent.setup();
+  const copyOf = async (name: string) =>
+    user.click(
+      within(screen.getByRole('row', { name: new RegExp(name) })).getByRole('button', {
+        name: words.operator.copyLink,
+      }),
     );
+
+  it('copies a client’s sign-in link, this address and the link path, and says whose link it copied', async () => {
+    draw(<ClientsPage api={list(SOME) as unknown as Api} onSignedOut={vi.fn()} />);
+    user = userEvent.setup();
+    const copied = vi.spyOn(navigator.clipboard, 'writeText');
+    await screen.findAllByRole('row');
+
+    await copyOf('binh-an');
 
     expect(copied).toHaveBeenCalledExactlyOnceWith(
       `${window.location.origin}/login?client-code=binh-an`,
     );
-    expect(
-      await screen.findByRole('button', { name: `${words.operator.copied}: binh-an` }),
-    ).toBeTruthy();
+    expect((await screen.findByRole('status')).textContent).toBe(
+      words.operator.linkCopied.replace('{{name}}', 'Bình An'),
+    );
+  });
+
+  it('says so when the link cannot be copied', async () => {
+    draw(<ClientsPage api={list(SOME) as unknown as Api} onSignedOut={vi.fn()} />);
+    user = userEvent.setup();
+    vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValue(new Error('denied'));
+    await screen.findAllByRole('row');
+
+    await copyOf('binh-an');
+
+    expect((await screen.findByRole('alert')).textContent).toBe(words.common.unavailable);
   });
 
   it('From the operator’s address a client’s copied link is the company’s own address', async () => {
     vi.stubGlobal('location', new URL('https://operator.ridge.example.test/operator'));
     try {
       draw(<ClientsPage api={list(SOME) as unknown as Api} onSignedOut={vi.fn()} />);
-      const user = userEvent.setup();
+      user = userEvent.setup();
       const copied = vi.spyOn(navigator.clipboard, 'writeText');
+      await screen.findAllByRole('row');
 
-      await user.click(
-        await screen.findByRole('button', { name: `${words.operator.copyLink}: binh-an` }),
-      );
+      await copyOf('binh-an');
 
       expect(copied).toHaveBeenCalledExactlyOnceWith('https://binh-an.ridge.example.test/login');
     } finally {
       vi.unstubAllGlobals();
+    }
+  });
+
+  it('on a tablet and a phone each client is a row or a card, its link and menu in view and no table', async () => {
+    for (const width of ['rows', 'phone'] as const) {
+      atWidth(width);
+      const { unmount } = draw(
+        <ClientsPage api={list(SOME) as unknown as Api} onSignedOut={vi.fn()} />,
+      );
+      expect(await screen.findAllByTestId('record')).toHaveLength(2);
+      expect(screen.queryByRole('table')).toBeNull();
+      const first = within(screen.getAllByTestId('record')[0]);
+      expect(first.getByText('Bình An')).toBeTruthy();
+      expect(first.getByRole('button', { name: words.operator.copyLink })).toBeTruthy();
+      expect(first.getByRole('button', { name: words.person.moreActs })).toBeTruthy();
+      unmount();
     }
   });
 
@@ -181,39 +229,46 @@ describe('17: the waiting companies above the list', () => {
     draw(<ClientsPage api={api as unknown as Api} onSignedOut={vi.fn()} />);
     return api;
   };
+  const waitingRow = () => screen.getByRole('row', { name: new RegExp(waiting.code) });
   const approve = () =>
-    userEvent.click(
-      screen.getByRole('button', { name: `${words.operator.approve}: ${waiting.name}` }),
+    userEvent.click(within(waitingRow()).getByRole('button', { name: words.operator.approve }));
+  const refuse = async () => {
+    await userEvent.click(
+      within(waitingRow()).getByRole('button', { name: words.person.moreActs }),
     );
-  const refuse = () =>
-    userEvent.click(
-      screen.getByRole('button', { name: `${words.operator.refuse}: ${waiting.name}` }),
+    await userEvent.click(
+      within(waitingRow()).getByRole('menuitem', { name: words.operator.refuse }),
     );
+  };
 
-  it('lists each waiting company’s name, address, contact and day asked, with Approve and Refuse, above the companies', async () => {
+  it('lists each waiting company’s name, address, contact and day asked, Approve its main act, above the companies, each list under its heading', async () => {
     apiOf();
 
     const heading = await screen.findByRole('heading', {
       level: 3,
       name: words.operator.waitingTitle,
     });
-    const rows = screen.getAllByRole('row');
-    const waitingRow = rows.find((row) => within(row).queryByText(waiting.name) !== null)!;
+    const active = screen.getByRole('heading', { level: 3, name: words.operator.activeTitle });
     expect(
-      within(waitingRow)
+      within(waitingRow())
         .getAllByRole('cell')
         .map((cell) => cell.textContent),
     ).toEqual([
-      waiting.name,
-      waiting.code,
-      `${waiting.contactName} · ${waiting.contactPhone}`,
+      `${waiting.name}${waiting.code}`,
+      `${waiting.contactName}${waiting.contactPhone}`,
       '3 Nov 2026',
-      `${words.operator.approve}${words.operator.refuse}`,
+      '',
     ]);
-    // above the companies: the waiting block's heading comes before the first company's row
-    const firstCompany = rows.find((row) => within(row).queryByText('Bình An') !== null)!;
     expect(
-      heading.compareDocumentPosition(firstCompany) & Node.DOCUMENT_POSITION_FOLLOWING,
+      within(waitingRow())
+        .getByRole('button', { name: words.operator.approve })
+        .getAttribute('data-variant'),
+    ).toBe('filled');
+    // above the companies: the waiting block's heading, the companies' heading, then the first company
+    const firstCompany = screen.getByRole('row', { name: /binh-an/ });
+    expect(heading.compareDocumentPosition(active) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(
+      active.compareDocumentPosition(firstCompany) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
   });
 
@@ -221,6 +276,7 @@ describe('17: the waiting companies above the list', () => {
     apiOf({ listSignUps: vi.fn(() => Promise.resolve([])) });
     await screen.findByRole('table');
     expect(screen.queryByRole('heading', { name: words.operator.waitingTitle })).toBeNull();
+    expect(screen.queryByRole('heading', { name: words.operator.activeTitle })).toBeNull();
   });
 
   it('shows no block while the companies’ list is not read, so a failed page says the one thing', async () => {
@@ -248,9 +304,7 @@ describe('17: the waiting companies above the list', () => {
       words.operator.approved.replace('{{name}}', waiting.name),
     );
     expect(api.approveSignUp).toHaveBeenCalledExactlyOnceWith('son-ha');
-    expect(
-      screen.queryByRole('button', { name: `${words.operator.approve}: ${waiting.name}` }),
-    ).toBeNull();
+    expect(screen.queryByRole('button', { name: words.operator.approve })).toBeNull();
     expect(api.listClients).toHaveBeenCalledTimes(2);
   });
 
@@ -269,31 +323,55 @@ describe('17: the waiting companies above the list', () => {
     await screen.findByText(words.operator.approveFailed);
 
     expect(api.approveSignUp).toHaveBeenCalledTimes(2);
-    expect(
-      screen.getByRole('button', { name: `${words.operator.approve}: ${waiting.name}` }),
-    ).toBeTruthy();
+    expect(screen.getByRole('button', { name: words.operator.approve })).toBeTruthy();
   });
 
-  it('asks before a refusal: Keep it waiting keeps the request and sends nothing, the confirm removes it', async () => {
+  it('asks before a refusal in a dialog: Keep it waiting keeps the request and sends nothing, the red confirm removes it', async () => {
     const api = apiOf();
     await screen.findByText(waiting.name);
 
     await refuse();
+    const dialog = screen.getByRole('dialog');
     expect(
-      screen.getByText(words.operator.refuseAsk.replace('{{name}}', waiting.name)),
+      within(dialog).getByText(words.operator.refuseTitle.replace('{{name}}', waiting.name)),
     ).toBeTruthy();
-    expect(api.refuseSignUp).not.toHaveBeenCalled();
-    await userEvent.click(screen.getByRole('button', { name: words.operator.refuseCancel }));
     expect(
-      screen.queryByText(words.operator.refuseAsk.replace('{{name}}', waiting.name)),
-    ).toBeNull();
+      within(dialog).getByText(words.operator.refuseAsk.replace('{{code}}', waiting.code)),
+    ).toBeTruthy();
+    expect(
+      within(dialog)
+        .getByRole('button', { name: words.operator.refuseConfirm })
+        .getAttribute('data-variant'),
+    ).toBe('filled');
+    expect(api.refuseSignUp).not.toHaveBeenCalled();
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: words.operator.refuseCancel }),
+    );
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(api.refuseSignUp).not.toHaveBeenCalled();
 
     await refuse();
-    await userEvent.click(screen.getByRole('button', { name: words.operator.refuseConfirm }));
+    await userEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', {
+        name: words.operator.refuseConfirm,
+      }),
+    );
 
     await waitFor(() => expect(screen.queryByText(waiting.name)).toBeNull());
     expect(api.refuseSignUp).toHaveBeenCalledExactlyOnceWith('son-ha');
+  });
+
+  it('the dialog’s close button, like Keep it waiting, sends nothing', async () => {
+    const api = apiOf();
+    await screen.findByText(waiting.name);
+
+    await refuse();
+    await userEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: words.parts.close }),
+    );
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(api.refuseSignUp).not.toHaveBeenCalled();
   });
 
   it('says a refusal that failed, and keeps the request', async () => {
@@ -301,7 +379,11 @@ describe('17: the waiting companies above the list', () => {
     await screen.findByText(waiting.name);
 
     await refuse();
-    await userEvent.click(screen.getByRole('button', { name: words.operator.refuseConfirm }));
+    await userEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', {
+        name: words.operator.refuseConfirm,
+      }),
+    );
 
     expect((await screen.findByRole('alert')).textContent).toBe(words.common.unavailable);
     expect(screen.getByText(waiting.name)).toBeTruthy();

@@ -343,9 +343,9 @@ describe('the operator’s page', () => {
     await userEvent.click(await screen.findByRole('link', { name: words.operator.back }));
 
     const cells = await screen.findAllByRole('cell');
-    expect(cells[0]?.textContent).toBe('Minh Phát');
-    expect(cells[2]?.textContent).toBe('home');
-    expect(cells[3]?.textContent).toBe('29 Oct 2026');
+    expect(cells[0]?.textContent).toBe('Minh Phátminh-phat');
+    expect(cells[1]?.textContent).toBe('home');
+    expect(cells[2]?.textContent).toBe('29 Oct 2026');
     expect(document.body.innerHTML).not.toContain(made.password);
   });
 

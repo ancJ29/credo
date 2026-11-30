@@ -763,8 +763,8 @@ export const WALKS: Walk[] = [
         navigation: true,
         scene: { path: '/operator/clients', operator: true },
         sentence: {
-          en: 'The dashboard: the five sections, who is signed in, the clients newest first with the day each was made and a New root password button on each',
-          vi: 'Bảng điều khiển: năm mục, người đang đăng nhập, khách hàng mới nhất trước kèm ngày tạo và nút Mật khẩu root mới ở mỗi dòng',
+          en: 'The dashboard: the five sections, who is signed in, the clients newest first with the box and the day each was made, one button that copies the sign-in link and the other acts in a menu',
+          vi: 'Bảng điều khiển: năm mục, người đang đăng nhập, khách hàng mới nhất trước kèm máy chủ, ngày tạo, một nút sao chép đường dẫn đăng nhập và các thao tác khác trong menu',
         },
         question:
           'Is this what you need to see of your clients, and are these the sections you expect?',
@@ -867,7 +867,7 @@ export const WALKS: Walk[] = [
         scene: {
           path: '/operator/clients',
           operator: true,
-          steps: [{ press: 'operator.refuse', after: ': Sơn Hà Vật Liệu' }],
+          steps: [{ press: 'person.moreActs' }, { press: 'operator.refuse' }],
         },
         sentence: {
           en: 'Refusing a waiting company asks first',
@@ -883,8 +883,8 @@ export const WALKS: Walk[] = [
           path: '/operator/clients',
           operator: true,
           steps: [
-            { press: 'operator.approve', after: ': Sơn Hà Vật Liệu' },
-            { see: 'Sơn Hà Vật Liệu', text: true },
+            { press: 'operator.approve' },
+            { see: 'operator.approved', with: { name: 'Sơn Hà Vật Liệu' } },
           ],
         },
         sentence: {
@@ -3024,12 +3024,7 @@ export const WALKS: Walk[] = [
         scene: {
           path: DELETE_CLIENT_PATH,
           operator: true,
-          steps: [
-            DELETE_CODE,
-            { press: 'operator.deleteClientMake' },
-            { see: 'nav.clients' },
-            { see: 'Bình An', text: true },
-          ],
+          steps: [DELETE_CODE, { press: 'operator.deleteClientMake' }, { see: 'nav.clients' }],
         },
         sentence: {
           en: 'Deleted: the clients list comes back without the client',

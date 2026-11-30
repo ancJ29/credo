@@ -822,11 +822,19 @@ describe('Gallery', () => {
       expect.arrayContaining([dict.operator.colContact, dict.operator.colAsked]),
     );
     expect(rows.getByText(NAME)).toBeDefined();
-    expect(rows.getByRole('button', { name: `${dict.operator.approve}: ${NAME}` })).toBeDefined();
-    expect(rows.getByRole('button', { name: `${dict.operator.refuse}: ${NAME}` })).toBeDefined();
-    expect(rows.queryByText(fill(dict.operator.refuseAsk, { name: NAME }))).toBeNull();
+    expect(
+      rows.getByRole('button', { name: dict.operator.approve }).getAttribute('data-variant'),
+    ).toBe('filled');
+    expect(rows.getByRole('button', { name: dict.person.moreActs })).toBeDefined();
+    expect(rows.queryByRole('dialog')).toBeNull();
+    fireEvent.click(rows.getByRole('button', { name: dict.operator.approve }));
     const asked = card('A refusal asked');
-    expect(asked.getByText(fill(dict.operator.refuseAsk, { name: NAME }))).toBeDefined();
+    expect(
+      asked.getByRole('dialog', {
+        name: new RegExp(fill(dict.operator.refuseTitle, { name: NAME })),
+      }),
+    ).toBeDefined();
+    expect(asked.getByText(fill(dict.operator.refuseAsk, { code: 'phu-quy' }))).toBeDefined();
     expect(asked.getByRole('button', { name: dict.operator.refuseConfirm })).toBeDefined();
     expect(asked.getByRole('button', { name: dict.operator.refuseCancel })).toBeDefined();
     // 4. The words: Vietnamese beside English.
@@ -1207,7 +1215,7 @@ describe('Gallery', () => {
     cleanup();
 
     open(`${BASE}/atoms/icon-action`);
-    expect(stateNames()).toEqual(['An act', 'A call']);
+    expect(stateNames()).toEqual(['An act', 'A call', 'A main act']);
     fireEvent.click(
       within(part().getByRole('figure', { name: 'An act' })).getByRole('button', {
         name: words.person.openQr,
@@ -1218,6 +1226,11 @@ describe('Gallery', () => {
         .getByRole('link', { name: words.staff.call })
         .getAttribute('href'),
     ).toBe('tel:0901234567');
+    const main = within(part().getByRole('figure', { name: 'A main act' })).getByRole('button', {
+      name: words.operator.approve,
+    });
+    expect(main.getAttribute('data-variant')).toBe('filled');
+    fireEvent.click(main);
   });
 
   it('the record page is a kind of page whose four states read first, edit in place with the bar, show the newer values after a lost save, and fit a phone', async () => {
