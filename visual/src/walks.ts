@@ -124,8 +124,8 @@ export type Walk = {
 
 /** The map's people, down, each on their device. */
 export const PEOPLE: Person[] = [
-  { id: 'operator', name: { en: 'The operator', vi: 'Người vận hành' }, device: 'pc' },
-  { id: 'admin', name: { en: 'The client’s admin', vi: 'Quản trị của khách hàng' }, device: 'pc' },
+  { id: 'operator', name: { en: 'The operator', vi: 'Quản trị viên' }, device: 'pc' },
+  { id: 'admin', name: { en: 'The client’s admin', vi: 'Quản trị của công ty' }, device: 'pc' },
   { id: 'office', name: { en: 'Office staff', vi: 'Nhân viên văn phòng' }, device: 'pc' },
   { id: 'driver', name: { en: 'The driver', vi: 'Tài xế' }, device: 'phone' },
 ];
@@ -686,7 +686,7 @@ export const WALKS: Walk[] = [
         },
         sentence: {
           en: 'Settings › Staff: credo’s choices in one line, each department with its people, and a department that still has people refused its removal',
-          vi: 'Cài đặt › Nhân viên: lựa chọn của credo trong một dòng, mỗi phòng ban kèm số người, phòng ban còn người thì không được xoá',
+          vi: 'Cài đặt › Nhân viên: lựa chọn của credo trong một dòng, mỗi phòng ban kèm số người, phòng ban còn người thì không được xóa',
         },
         question:
           'Does it read right that departments, positions and own fields are the company’s to set here, with credo’s choice in one line?',
@@ -699,7 +699,7 @@ export const WALKS: Walk[] = [
     part: 'setup',
     title: {
       en: 'Make a client and send it its link',
-      vi: 'Tạo khách hàng và gửi đường dẫn cho họ',
+      vi: 'Tạo công ty và gửi đường dẫn cho họ',
     },
     screens: [
       {
@@ -709,7 +709,7 @@ export const WALKS: Walk[] = [
         scene: { path: '/operator' },
         sentence: {
           en: 'Sign in at the operator’s page',
-          vi: 'Đăng nhập tại trang người vận hành',
+          vi: 'Đăng nhập tại trang quản trị viên',
         },
         question: SIGN_IN_LOOK,
       },
@@ -720,7 +720,7 @@ export const WALKS: Walk[] = [
         scene: { path: '/operator/clients/new', operator: true, steps: FILLED_CLIENT },
         sentence: {
           en: 'A new client: its code and the company’s name, in the frame',
-          vi: 'Khách hàng mới: mã và tên công ty, trong khung',
+          vi: 'Công ty mới: mã và tên công ty, trong khung',
         },
         question: 'Is this all you need to start a client?',
       },
@@ -735,7 +735,7 @@ export const WALKS: Walk[] = [
         },
         sentence: {
           en: 'Made: the link, the root’s name and its first password, once, to copy',
-          vi: 'Đã tạo: đường dẫn, tên tài khoản root và mật khẩu đầu tiên, chỉ một lần, để sao chép',
+          vi: 'Đã tạo: đường dẫn, tên đăng nhập của tài khoản chủ và mật khẩu đầu tiên, chỉ một lần, để sao chép',
         },
         question:
           'Would you know what to send the client, and that the password is not shown again?',
@@ -764,7 +764,7 @@ export const WALKS: Walk[] = [
         scene: { path: '/operator/clients', operator: true },
         sentence: {
           en: 'The dashboard: the five sections, who is signed in, the clients newest first with the box and the day each was made, one button that copies the sign-in link and the other acts in a menu',
-          vi: 'Bảng điều khiển: năm mục, người đang đăng nhập, khách hàng mới nhất trước kèm máy chủ, ngày tạo, một nút sao chép đường dẫn đăng nhập và các thao tác khác trong menu',
+          vi: 'Bảng điều khiển: năm mục, người đang đăng nhập, công ty mới nhất trước kèm máy chủ, ngày tạo, một nút sao chép đường dẫn đăng nhập và các thao tác khác trong menu',
         },
         question:
           'Is this what you need to see of your clients, and are these the sections you expect?',
@@ -819,7 +819,7 @@ export const WALKS: Walk[] = [
         },
         sentence: {
           en: 'The client was not made, what was typed kept',
-          vi: 'Chưa tạo được khách hàng, những gì đã nhập vẫn còn',
+          vi: 'Chưa tạo được công ty, những gì đã nhập vẫn còn',
         },
         question: 'Would you know the client was not made, and that nothing typed is lost?',
       },
@@ -840,7 +840,7 @@ export const WALKS: Walk[] = [
         },
         sentence: {
           en: 'The add form’s list of boxes, each with its free disk and its companies, the second one chosen',
-          vi: 'Danh sách máy chủ trong biểu mẫu tạo khách hàng, mỗi máy kèm chỗ trống và số công ty, máy thứ hai được chọn',
+          vi: 'Danh sách máy chủ trong biểu mẫu tạo công ty, mỗi máy kèm chỗ trống và số công ty, máy thứ hai được chọn',
         },
         question:
           'Would you know which box the company will live on, and how much room each box has left?',
@@ -856,7 +856,7 @@ export const WALKS: Walk[] = [
         },
         sentence: {
           en: 'The clients’ page with the company waiting for approval above the list: who asked, the phone, the day',
-          vi: 'Trang khách hàng, công ty đang chờ duyệt nằm trên danh sách: ai xin, số điện thoại, ngày xin',
+          vi: 'Danh sách công ty: công ty đang chờ duyệt nằm trên đầu: ai xin, số điện thoại, ngày xin',
         },
         question: 'Would you see who is waiting, who to call and since when?',
       },
@@ -904,7 +904,7 @@ export const WALKS: Walk[] = [
         },
         sentence: {
           en: 'A company’s staff details: the photo, the second phone and the personal items, each a tick the operator sets',
-          vi: 'Thông tin nhân viên của một công ty: ảnh đại diện, số điện thoại phụ và các mục cá nhân, mỗi mục một ô tích do người vận hành chọn',
+          vi: 'Thông tin nhân viên của một công ty: ảnh đại diện, số điện thoại phụ và các mục cá nhân, mỗi mục một ô tích do quản trị viên chọn',
         },
         question: 'Would you know what each tick turns on for the company’s people?',
       },
@@ -939,7 +939,7 @@ export const WALKS: Walk[] = [
         },
         sentence: {
           en: 'A company’s sign-in methods: four ticks, each a way its people may sign in, which the operator sets',
-          vi: 'Phương thức đăng nhập của một công ty: bốn ô tích, mỗi ô một cách nhân viên được đăng nhập, do người vận hành chọn',
+          vi: 'Phương thức đăng nhập của một công ty: bốn ô tích, mỗi ô một cách nhân viên được đăng nhập, do quản trị viên chọn',
         },
         question: 'Would you know what each tick lets the company’s people do at their sign-in?',
       },
@@ -1149,7 +1149,7 @@ export const WALKS: Walk[] = [
         scene: { path: '/operator/services', operator: true, cue: 'operatorServices:503' },
         sentence: {
           en: 'c-storage does not answer',
-          vi: 'c-storage không trả lời',
+          vi: 'Kho dữ liệu không trả lời',
         },
         question: 'Would you know what is down and what it stops?',
       },
@@ -1160,7 +1160,7 @@ export const WALKS: Walk[] = [
         scene: { path: '/operator/services', operator: true, cue: 'operatorServices:silent' },
         sentence: {
           en: 'The BFF does not answer',
-          vi: 'BFF không trả lời',
+          vi: 'Máy chủ trung gian không trả lời',
         },
         question: 'Would you know what is down, and what cannot be seen?',
       },
@@ -1313,7 +1313,7 @@ export const WALKS: Walk[] = [
         },
         sentence: {
           en: 'Mark as left, after a check: their sign-in stops at once, their record is kept',
-          vi: 'Cho nghỉ, sau khi hỏi lại: đăng nhập dừng ngay, hồ sơ vẫn được giữ',
+          vi: 'Cho nghỉ việc, sau khi hỏi lại: đăng nhập dừng ngay, hồ sơ vẫn được giữ',
         },
         question: 'Is “Mark as left” the word for someone who left, and is the check clear?',
       },
@@ -1324,7 +1324,7 @@ export const WALKS: Walk[] = [
         scene: { path: '/staff?status=inactive' },
         sentence: {
           en: 'Left: people who left, by the status choice',
-          vi: 'Đã nghỉ: người đã nghỉ việc, theo lựa chọn trạng thái',
+          vi: 'Đã nghỉ việc: người đã nghỉ việc, theo lựa chọn trạng thái',
         },
         question: 'Should the admin find people who left this way?',
       },
@@ -1534,7 +1534,7 @@ export const WALKS: Walk[] = [
         },
         sentence: {
           en: 'Someone who left, brought back: the record as it was, and they sign in as before',
-          vi: 'Người đã nghỉ, được cho làm lại: hồ sơ như cũ, và họ đăng nhập như trước',
+          vi: 'Người đã nghỉ việc, được cho làm lại: hồ sơ như cũ, và họ đăng nhập như trước',
         },
         question: 'Is anything lost from the record of someone brought back?',
       },
@@ -1557,7 +1557,7 @@ export const WALKS: Walk[] = [
         },
         sentence: {
           en: 'A person the root gave an email signs in by it, in the box where others type their code',
-          vi: 'Người được root cấp email đăng nhập bằng email đó, ở ô mà người khác gõ mã của họ',
+          vi: 'Người được tài khoản chủ cấp email đăng nhập bằng email đó, ở ô mà người khác gõ mã của họ',
         },
         question:
           'Would a person whose root gave them an email sign in by it here, in the box where others type their code?',
@@ -1663,7 +1663,7 @@ export const WALKS: Walk[] = [
         },
         sentence: {
           en: 'The root on a person’s page: the passkeys they hold, and the way to remove them all',
-          vi: 'Root xem trang của một người: số khóa truy cập họ có, và cách gỡ hết',
+          vi: 'Tài khoản chủ xem trang của một người: số khóa truy cập họ có, và cách gỡ hết',
         },
         question:
           'Would the root see that this person holds passkeys, and how to remove them for a lost phone?',
@@ -1788,7 +1788,7 @@ export const WALKS: Walk[] = [
         scene: { path: '/staff', steps: [{ press: 'person.moreActs' }] },
         sentence: {
           en: 'A row’s menu: the quick view, the page, editing, a new code, and marking as left last',
-          vi: 'Menu của một dòng: xem nhanh, mở hồ sơ, sửa, đổi mã, và cho nghỉ ở cuối',
+          vi: 'Menu của một dòng: xem nhanh, mở hồ sơ, sửa, đổi mã, và cho nghỉ việc ở cuối',
         },
         question: 'Are these the acts the admin wants from a row, with leaving last?',
       },
@@ -1865,7 +1865,7 @@ export const WALKS: Walk[] = [
         },
         sentence: {
           en: 'Adding a person without a sign-in, which the root gives',
-          vi: 'Thêm một người chưa có đăng nhập, do root cấp',
+          vi: 'Thêm một người chưa có đăng nhập, do tài khoản chủ cấp',
         },
         question: 'Is it clear who gives the sign-in?',
       },
@@ -2786,7 +2786,7 @@ export const WALKS: Walk[] = [
     part: 'setup',
     title: {
       en: 'Set a client’s root password anew',
-      vi: 'Đặt lại mật khẩu root của khách hàng',
+      vi: 'Đặt lại mật khẩu tài khoản chủ của công ty',
     },
     screens: [
       {
@@ -2871,7 +2871,7 @@ export const WALKS: Walk[] = [
         scene: { path: '/operator/operators', operator: true },
         sentence: {
           en: 'The operators: name with who added them (“—” once that one is deleted) and when, passkeys, last sign-in, state as a tag; you tagged; an invited one offers New link, every other row but yours a Delete in its ⋯ menu',
-          vi: 'Các người vận hành: tên kèm ai thêm (“—” khi người đó đã bị xóa) và khi nào, khóa truy cập, lần đăng nhập gần nhất, trạng thái dạng nhãn; bạn được gắn nhãn; người đang được mời có Tạo liên kết mới, mỗi dòng còn lại trừ dòng của bạn có Xóa trong menu ⋯',
+          vi: 'Các quản trị viên: tên kèm ai thêm (“—” khi người đó đã bị xóa) và khi nào, khóa truy cập, lần đăng nhập gần nhất, trạng thái dạng nhãn; bạn được gắn nhãn; người đang được mời có Tạo đường dẫn mới, mỗi dòng còn lại trừ dòng của bạn có Xóa trong menu ⋯',
         },
         question:
           'Is this who you expect may sign in, and would you find the delete of a row in its menu?',
@@ -2887,7 +2887,7 @@ export const WALKS: Walk[] = [
         },
         sentence: {
           en: 'Creating an operator: a name',
-          vi: 'Tạo người vận hành: một cái tên',
+          vi: 'Thêm quản trị viên: một cái tên',
         },
         question: 'Would you know that a name is all you give, and that your passkey is asked?',
       },
@@ -2962,7 +2962,7 @@ export const WALKS: Walk[] = [
     part: 'setup',
     title: {
       en: 'Delete a client and everything it owns',
-      vi: 'Xóa một khách hàng và mọi thứ của họ',
+      vi: 'Xóa một công ty và mọi thứ của họ',
     },
     screens: [
       {
@@ -3012,7 +3012,7 @@ export const WALKS: Walk[] = [
         },
         sentence: {
           en: 'The service failed: the client may not be fully deleted, look at the list and press again',
-          vi: 'Dịch vụ lỗi: khách hàng có thể chưa bị xóa hết, hãy xem danh sách và bấm lại',
+          vi: 'Dịch vụ lỗi: công ty có thể chưa bị xóa hết, hãy xem danh sách và bấm lại',
         },
         question:
           'Would you know the client may be only partly deleted, and that pressing again picks up where it stopped?',
@@ -3028,7 +3028,7 @@ export const WALKS: Walk[] = [
         },
         sentence: {
           en: 'Deleted: the clients list comes back without the client',
-          vi: 'Đã xóa: danh sách khách hàng hiện lại, không còn khách hàng đó',
+          vi: 'Đã xóa: danh sách công ty hiện lại, không còn công ty đó',
         },
         question: 'Does the list read as finished: is the client gone from it?',
       },

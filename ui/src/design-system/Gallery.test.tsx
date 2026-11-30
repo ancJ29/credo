@@ -594,7 +594,7 @@ describe('Gallery', () => {
     expect(signIn().getByText(words.auth.or)).toBeDefined();
     const press = signIn().getByRole('button', { name: words.auth.passkey });
     expect(press.getAttribute('data-variant')).toBe('default');
-    expect(signIn().queryByRole('button', { name: 'Dùng liên kết đăng nhập' })).toBeNull();
+    expect(signIn().queryByRole('button', { name: 'Dùng đường dẫn đăng nhập' })).toBeNull();
     card.unmount();
     // 2. The menu: "Add a passkey" after "Change password", before sign-out, on the person menu.
     open(`${BASE}/foundations/menus`);
@@ -2946,7 +2946,6 @@ describe('Gallery', () => {
     expect(landing.getAllByText(settings.unsaved)).toHaveLength(1);
     const coming = figure('A group still to come');
     expect(coming.getByRole('heading', { level: 2 }).textContent).toContain('Settings › ');
-    expect(coming.queryByRole('link', { name: settings.comingBack })).toBeNull();
     // a colour of the company's own: none of the six checked, its tag beside the heading
     const own = figure('A colour of its own');
     expect(
