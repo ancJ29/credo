@@ -202,13 +202,19 @@ function PersonForm({
       name: draft.name,
       extra: mergeExtra(drawn.employee.extra, {
         phone: draft.phone.trim() || undefined,
-        ...(fields.personalPhone ? { personalPhone: draft.personalPhone.trim() || undefined } : {}),
+        // a second phone the form drew and the person emptied is sent null, which empties it; one
+        // it never drew is left out, so the stored one stays
+        ...(fields.personalPhone
+          ? {
+              personalPhone: draft.personalPhone.trim() || (first.personalPhone ? null : undefined),
+            }
+          : {}),
         note: draft.note.trim() || undefined,
         ...ownStored(customFields, draft.own, { was: first.own, extra: drawn.employee.extra }),
       }),
       // an emptied short name is sent empty; personal items only from who sees them
       ...(fields.shortName ? { shortName: draft.shortName.trim() || null } : {}),
-      ...(seesPersonal ? { personal: personalToSend(fields, draft.personal) } : {}),
+      ...(seesPersonal ? { personal: personalToSend(fields, draft.personal, first.personal) } : {}),
       ...(user.root
         ? {
             departmentId: draft.department || null,

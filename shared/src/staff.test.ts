@@ -649,6 +649,11 @@ describe('a person’s short name and personal information', () => {
     expect(
       saveEmployeeRequestSchema.safeParse({ ...save, personal: { idCard: '1' } }).success,
     ).toBe(false);
+    // an item a save empties is sent null
+    expect(
+      saveEmployeeRequestSchema.safeParse({ ...save, personal: { idCard: null, licence: null } })
+        .success,
+    ).toBe(true);
     // both are optional: an older caller sends neither
     const { shortName: _s, personal: _p, ...older } = save;
     expect(saveEmployeeRequestSchema.safeParse(older).success).toBe(true);
@@ -750,22 +755,39 @@ describe('a person’s short name and personal information', () => {
         setup: setupWith({ personalPhone: true }),
       }).extra,
     ).toEqual({ personalPhone: '7' });
-    // an item left out of `personal` is emptied, and one sent is written
+    // an item left out of `personal` is kept, one sent is written and a null one is emptied
     const sent = keptPerson(
       { ...saver, shortName: 'Lan T', personal: { idCard: '000123456780', address: 'Mới' } },
       stored,
       all,
     );
-    expect(sent.personal).toEqual({ idCard: '000123456780', address: 'Mới' });
+    expect(sent.personal).toEqual({ ...full.personal, idCard: '000123456780', address: 'Mới' });
     expect(sent.shortName).toBe('Lan T');
+    const NONE = { idCard: null, licence: null, birthDate: null, startDate: null, address: null };
+    expect(keptPerson({ ...saver, personal: { address: null } }, stored, all).personal).toEqual({
+      ...full.personal,
+      address: undefined,
+    });
     // `shortName: null` empties it, and everything emptied leaves no `personal` at all
-    const emptied = keptPerson({ ...saver, shortName: null, personal: {} }, stored, all);
+    const emptied = keptPerson({ ...saver, shortName: null, personal: NONE }, stored, all);
     expect(emptied).not.toHaveProperty('shortName');
     expect(emptied).not.toHaveProperty('personal');
     // an empty licence is no licence
-    expect(keptPerson({ ...saver, personal: { licence: {} } }, stored, all)).not.toHaveProperty(
-      'personal',
-    );
+    expect(
+      keptPerson({ ...saver, personal: { ...NONE, licence: {} } }, stored, all),
+    ).not.toHaveProperty('personal');
+    // a save from a page that drew no item (switched on since, or a viewer just given the right)
+    // empties nothing
+    expect(keptPerson({ ...saver, personal: {} }, stored, all).personal).toEqual(full.personal);
+    // the second phone: left out keeps it, null empties it, a value writes it, and an add has none
+    const phoneOn = { ...all, setup: setupWith({ ...ALL, personalPhone: true }) };
+    expect(keptPerson(saver, stored, phoneOn).extra).toEqual({ phone: '9', personalPhone: '2' });
+    expect(
+      keptPerson({ extra: { phone: '9', personalPhone: null } }, stored, phoneOn).extra,
+    ).toEqual({ phone: '9' });
+    expect(
+      keptPerson({ extra: { phone: '9', personalPhone: null } }, { extra: {} }, phoneOn).extra,
+    ).toEqual({ phone: '9' });
     // who does not see keeps every stored item, whatever was sent
     const blind = keptPerson({ ...saver, personal: { idCard: '000999999999' } }, stored, {
       setup: setupWith(ALL),
