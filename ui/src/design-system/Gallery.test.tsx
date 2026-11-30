@@ -1236,6 +1236,26 @@ describe('Gallery', () => {
     fireEvent.click(main);
   });
 
+  it('the filter sheet is drawn at its state, closed until a press opens it, and “Clear filters” and “Done” both close it', async () => {
+    const { vi: words } = DICTIONARIES;
+    open(`${BASE}/organisms/filter-sheet`);
+    expect(stateNames()).toEqual(['Bottom sheet']);
+    const frame = part().getByTitle<HTMLIFrameElement>('Bottom sheet, at the phone’s width');
+    atWidth('phone');
+    act(() => {
+      fireEvent.load(frame);
+    });
+    const inside = within(frame.contentDocument!.body);
+    expect(inside.queryByRole('dialog')).toBeNull();
+    for (const closing of [words.staff.filtersClear, words.parts.done]) {
+      fireEvent.click(inside.getByRole('button', { name: words.staff.filters }));
+      const sheet = within(inside.getByRole('dialog', { name: words.staff.filters }));
+      expect(sheet.getByRole('combobox', { name: words.staff.status })).toBeDefined();
+      fireEvent.click(sheet.getByRole('button', { name: closing }));
+      await waitFor(() => expect(inside.queryByRole('dialog')).toBeNull());
+    }
+  });
+
   it('the record page is a kind of page whose four states read first, edit in place with the bar, show the newer values after a lost save, and fit a phone', async () => {
     const { en } = DICTIONARIES;
     const entry = ENTRIES.find((each) => each.name === 'The record page')!;

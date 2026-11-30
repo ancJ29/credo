@@ -195,7 +195,7 @@ export function SheetSample({ openAtStart }: { openAtStart?: boolean }): ReactNo
 }
 
 /** The phone's filter sheet over a sample list: closed until a press opens it, with the staff list's status and department filters in it. */
-export function FilterSheetSample(): ReactNode {
+function FilterSheetSample(): ReactNode {
   const { t } = useTranslation();
   const [opened, setOpened] = useState(false);
   const close = () => setOpened(false);

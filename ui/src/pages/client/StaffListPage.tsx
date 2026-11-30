@@ -410,7 +410,7 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
               {
                 key: 'status',
                 text: t(criteria.status === 'all' ? 'staff.statusAll' : 'staff.statusInactive'),
-                clear: () => narrow({ status: 'active' }),
+                patch: { status: 'active' as const },
               },
             ]),
         ...(criteria.department === ''
@@ -419,7 +419,7 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
               {
                 key: 'department',
                 text: setup.departments.find((unit) => unit.id === criteria.department)!.name,
-                clear: () => narrow({ department: '' }),
+                patch: { department: '' },
               },
             ]),
         ...(criteria.position === ''
@@ -428,7 +428,7 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
               {
                 key: 'position',
                 text: setup.positions.find((unit) => unit.id === criteria.position)!.name,
-                clear: () => narrow({ position: '' }),
+                patch: { position: '' },
               },
             ]),
         ...choices.flatMap((field) => {
@@ -438,7 +438,7 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
                 {
                   key: field.key,
                   text: field.options.find((option) => option.value === value)!.label[language],
-                  clear: () => narrow({ choices: { ...criteria.choices, [field.key]: '' } }),
+                  patch: { choices: { ...criteria.choices, [field.key]: '' } },
                 },
               ]
             : [];
@@ -492,11 +492,11 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
             </Group>
             {chips.length > 0 && (
               <Pill.Group>
-                {chips.map(({ key, text, clear }) => (
+                {chips.map(({ key, text, patch }) => (
                   <Pill
                     key={key}
                     withRemoveButton
-                    onRemove={clear}
+                    onRemove={() => narrow(patch)}
                     removeButtonProps={{
                       'aria-label': t('staff.filterRemove', { name: text }),
                       'aria-hidden': false,

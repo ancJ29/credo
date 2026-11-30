@@ -256,6 +256,29 @@ describe('the staff list', () => {
     expect(screen.queryByText(/press a name/)).toBeNull();
   });
 
+  it('On a phone each filter set from the address is a chip (status, department, position and a company’s choice), and pressing its remove takes only it away', async () => {
+    atWidth('phone');
+    const warehouse = DEMO_STAFF_SETUP.departments[0];
+    openApp(`/staff?status=all&department=${warehouse.id}&f.contract=permanent`);
+    await screen.findByRole('button', { name: words.staff.filters });
+
+    const remove = (name: string) =>
+      screen.getByRole('button', { name: words.staff.filterRemove.replace('{{name}}', name) });
+    expect(screen.getByRole('button', { name: words.staff.filters }).textContent).toBe(
+      `${words.staff.filters} (3)`,
+    );
+    await user.click(remove(warehouse.name));
+    expect(screen.queryByText(warehouse.name, { selector: '.mantine-Pill-label' })).toBeNull();
+    await user.click(remove('Permanent'));
+    expect(screen.getByRole('button', { name: words.staff.filters }).textContent).toBe(
+      `${words.staff.filters} (1)`,
+    );
+    await user.click(remove(words.staff.statusAll));
+    expect(screen.getByRole('button', { name: words.staff.filters }).textContent).toBe(
+      words.staff.filters,
+    );
+  });
+
   it('Under 768 one card a person is one press: the name over a line of department and position, no code and no phone, and the QR code as its one act for the root; the people who left show a chip in its place', async () => {
     atWidth('phone');
     openApp('/staff?status=all');
