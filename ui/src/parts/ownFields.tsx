@@ -40,10 +40,10 @@ export const refusedFields = (
 
 /** `extra` with what the form shows put in its place: every key the form shows is first taken
  * out, then kept when filled, so an emptied field removes its key and a key the form does not
- * show survives. */
+ * show survives. A `null` is kept as sent: it tells the server to empty what it holds. */
 export function mergeExtra(
   extra: Record<string, unknown>,
-  shown: Record<string, string | number | undefined>,
+  shown: Record<string, string | number | null | undefined>,
 ) {
   const kept = Object.entries(extra).filter(([key]) => !(key in shown));
   const filled = Object.entries(shown).filter(([, value]) => value !== undefined);

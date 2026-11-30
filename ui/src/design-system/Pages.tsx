@@ -60,7 +60,8 @@ import { BrandPreview } from '../parts/BrandPreview';
 import { IconPreview } from '../parts/IconPreview';
 import { IdentityFields } from '../parts/IdentityFields';
 import { PictureField } from '../parts/PictureField';
-import { DetailCard, DetailColumns, FieldPair } from '../parts/DetailCards';
+import { DetailColumns, FieldPair } from '../parts/DetailCards';
+
 import { PageShell } from '../parts/PageShell';
 import { SettingsLanding } from '../parts/SettingsLanding';
 import { BackLink } from '../components/atoms/BackLink';
@@ -1032,7 +1033,7 @@ function PersonPasskeys({ asked }: { asked: boolean }) {
   const close = () => setOpened(false);
   return (
     <Stack p="md" gap="lg">
-      <DetailCard icon={<IconFingerprint size={14} />} title={t('person.passkeysTitle')}>
+      <SectionCard icon={<IconFingerprint size={14} />} title={t('person.passkeysTitle')}>
         <Stack gap="sm" align="flex-start">
           <DetailField
             label={t('person.passkeysTitle')}
@@ -1043,7 +1044,7 @@ function PersonPasskeys({ asked }: { asked: boolean }) {
             {asked ? t('person.passkeysAsk', { name }) : t('person.passkeysRemoveAll')}
           </ActionButton>
         </Stack>
-      </DetailCard>
+      </SectionCard>
       <Dialog
         opened={opened}
         onClose={close}
@@ -1108,17 +1109,17 @@ function RecordPage({ state }: { state: 'read' | 'editing' | 'lost' | 'phone' })
           {t('person.conflict')}
         </FormMessage>
       )}
-      <DetailCard icon={<IconUser size={14} />} title={t('person.basic')}>
+      <SectionCard icon={<IconUser size={14} />} title={t('person.basic')}>
         <FieldPair>
           {field(t('person.name'), words.person, 'name')}
           {field(t('person.shortName'), words.shortName, 'shortName')}
           {field(t('person.signInName'), words.codeValue, 'code')}
           {field(t('person.department'), words.departmentValue, 'department')}
         </FieldPair>
-      </DetailCard>
-      <DetailCard icon={<IconPhone size={14} />} title={t('person.contacts')}>
+      </SectionCard>
+      <SectionCard icon={<IconPhone size={14} />} title={t('person.contacts')}>
         {field(t('person.phone'), phone, 'phone', lost ? '0903 111 999' : undefined)}
-      </DetailCard>
+      </SectionCard>
       {editing && changed && (
         <SaveBar
           subject={words.person}

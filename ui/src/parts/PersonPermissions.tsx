@@ -5,8 +5,9 @@ import type { SubmitEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { SaveBar } from '../components/organisms/SaveBar';
 import { TYPE } from '../design-system/tokens';
-import { DetailCard } from './DetailCards';
+
 import { PermissionEditor, type Source } from './PermissionEditor';
+import { SectionCard } from '../components/organisms/SectionCard';
 
 /** The Permissions tab of a person's page, the root's: each permission under its area, saying where its value comes from, and a bar of its own that saves them. */
 export function PersonPermissions({
@@ -38,7 +39,7 @@ export function PersonPermissions({
   return (
     <form onSubmit={submit}>
       <Stack gap="lg">
-        <DetailCard icon={<IconShieldCheck size={14} />} title={t('person.permissions')}>
+        <SectionCard icon={<IconShieldCheck size={14} />} title={t('person.permissions')}>
           <Text {...TYPE.caption}>{t('person.permissionsIntro')}</Text>
           <PermissionEditor
             mode="each"
@@ -49,7 +50,7 @@ export function PersonPermissions({
             grouped
             onChange={onChange}
           />
-        </DetailCard>
+        </SectionCard>
         {changed && (
           <SaveBar
             subject={subject}

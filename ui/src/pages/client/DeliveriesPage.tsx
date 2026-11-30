@@ -7,7 +7,7 @@ import { Loaded } from '../../frame/Loaded';
 import { useMoney } from '../../parts/OrderParts';
 import { StatusBadge } from '../../components/atoms/StatusBadge';
 import { type PageProps, useLoad } from '../../page';
-import { useGapText } from '../../parts/ReconcileParts';
+import { useGapText } from '../../ReconcileParts';
 import { ActionButton } from '../../components/atoms/ActionButton';
 import { PageHeader } from '../../components/organisms/PageHeader';
 

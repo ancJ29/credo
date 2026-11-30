@@ -974,12 +974,47 @@ describe('the person’s page keeps what the person did', () => {
     expect(screen.getByRole<HTMLInputElement>('textbox', { name: words.person.phone }).value).toBe(
       '0903 999 000',
     );
-    // the save after it goes over the version the code change made
+    // the code change alone made the newer version, so the save goes over it with no false conflict
     await user.click(screen.getByRole('button', { name: words.person.save }));
     await screen.findByText(words.person.saved);
     expect(api.saveEmployee).toHaveBeenCalledWith(
       person('EMP-0004').id,
       expect.objectContaining({ version: 'e2' }),
+    );
+  });
+
+  it('A code change whose reply also carries someone else’s newer save keeps the version the form was drawn at, so the next save meets its conflict', async () => {
+    const { api } = openApp(at('EMP-0004'), {
+      override: (spied, original) =>
+        spied.changeCode.mockImplementation(async (id, request) => {
+          const result = await original.changeCode(id, request);
+          return result.kind === 'changed'
+            ? {
+                kind: 'changed',
+                doc: {
+                  ...result.doc,
+                  version: 'e9',
+                  employee: {
+                    ...result.doc.employee,
+                    extra: { ...result.doc.employee.extra, phone: '0911 000 111' },
+                  },
+                },
+              }
+            : result;
+        }),
+    });
+    await typePhone('0903 999 000');
+    await user.click(screen.getByRole('button', { name: words.person.openCode }));
+    await user.type(codeBox(), 'nv-12');
+    await changeCode();
+    await screen.findByText(words.person.codeChanged.replace('{{code}}', 'NV-12'));
+
+    await user.click(screen.getByRole('button', { name: words.person.save }));
+
+    await waitFor(() => expect(api.saveEmployee).toHaveBeenCalled());
+    expect(api.saveEmployee).toHaveBeenCalledWith(
+      person('EMP-0004').id,
+      expect.objectContaining({ version: 'e1' }),
     );
   });
 
@@ -1343,10 +1378,45 @@ describe('a person’s short name and personal information', () => {
       idCard: TUNG,
       licence: { number: 'C0054321', class: 'B', expires: '2029-08-21' },
       startDate: '2023-08-21',
+      birthDate: null,
+      address: null,
     });
     // the bag no longer holds the personal keys
     expect(request?.extra).not.toHaveProperty('birthDate');
     expect(request?.extra).not.toHaveProperty('address');
+  });
+
+  it('a save from a copy that drew none of the person’s personal items empties none of them, and one that never drew the second phone keeps it', async () => {
+    const { api } = openApp(at('EMP-0005'), {
+      override: (spied, original) =>
+        changePeople(spied, original, (employee) => {
+          const { personal: _personal, ...rest } = employee;
+          return { ...rest, extra: { ...employee.extra, personalPhone: undefined } };
+        }),
+    });
+    await screen.findByLabelText(starting(words.person.name));
+    await enter(screen.getByLabelText(words.person.phone, { exact: true }), '0903 999 000');
+    await user.click(screen.getByRole('button', { name: words.person.save }));
+    await screen.findByText(words.person.saved);
+
+    const request = api.saveEmployee.mock.calls[0]?.[1];
+    expect(request?.personal ?? {}).toEqual({});
+    expect(request?.extra).not.toHaveProperty('personalPhone');
+    const stored = (await api.getEmployee(person('EMP-0005').id)).employee;
+    expect(stored.personal?.idCard).toBe(TUNG);
+  });
+
+  it('an emptied second phone is sent null, which empties it, and one never drawn is left out, which keeps it', async () => {
+    const { api } = openApp(at('EMP-0004'));
+    const box = await screen.findByLabelText<HTMLInputElement>(words.person.personalPhone);
+    await user.clear(box);
+    await user.click(screen.getByRole('button', { name: words.person.save }));
+    await screen.findByText(words.person.saved);
+
+    expect(api.saveEmployee.mock.calls[0]?.[1].extra).toHaveProperty('personalPhone', null);
+    expect((await api.getEmployee(person('EMP-0004').id)).employee.extra).not.toHaveProperty(
+      'personalPhone',
+    );
   });
 
   it('draws nothing of the card while the company keeps none of its items', async () => {

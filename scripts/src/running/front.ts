@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { extname, resolve, sep } from 'node:path';
 import { SoftwareAuthenticator } from '@credo/bff/tests/authenticator';
 import {
@@ -157,7 +158,15 @@ export function createFront({
     }
   }
 
-  return createServer((request, response) => {
+  /** The name a call is addressed by is the front's own, `localhost` or `127.0.0.1` on its port: a
+   * page that rebinds its own name to this machine names another Host, and neither the passkey's
+   * answer nor the `/api` proxy is for it. */
+  const mine = (host: string | undefined) => {
+    const { port } = server.address() as AddressInfo;
+    return host === `localhost:${port}` || host === `127.0.0.1:${port}`;
+  };
+
+  const server = createServer((request, response) => {
     let url: URL;
     try {
       url = new URL(request.url as string, 'http://front');
@@ -165,12 +174,17 @@ export function createFront({
       // a request line that names no path, such as `GET // HTTP/1.1`
       return sendError(response, 400, 'Bad request');
     }
-    if (localPasskey !== null && request.method === 'POST' && url.pathname === LOCAL_PASSKEY_PATH) {
+    const passkey =
+      localPasskey !== null && request.method === 'POST' && url.pathname === LOCAL_PASSKEY_PATH;
+    const proxied = url.pathname.startsWith('/api/');
+    if ((passkey || proxied) && !mine(request.headers.host)) {
+      return sendError(response, 403, 'Forbidden');
+    }
+    if (passkey) {
       void answerPasskey(request, response);
       return;
     }
-    void (url.pathname.startsWith('/api/')
-      ? api(request, response, url)
-      : page(response, url.pathname));
+    void (proxied ? api(request, response, url) : page(response, url.pathname));
   });
+  return server;
 }

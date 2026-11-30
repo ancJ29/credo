@@ -5,6 +5,7 @@ import {
   LICENCE_CLASSES,
   licenceSchema,
   type Personal,
+  type SavedPersonal,
   personalOf,
   personalSchema,
   type StaffFields,
@@ -12,7 +13,8 @@ import {
 import { NativeSelect, TextInput } from '@mantine/core';
 import { IconId } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
-import { DetailCard, FieldPair } from './DetailCards';
+import { FieldPair } from './DetailCards';
+import { SectionCard } from '../components/organisms/SectionCard';
 
 /** What a form holds of the personal items, as typed: the ID card, the licence's three parts, the
  * two dates and the address. */
@@ -80,21 +82,45 @@ export const refusedPersonal = (
     return kept && texts[key] !== was[key] && typed !== '' && !FITS[key](typed);
   });
 
-/** What a save sends as `personal`: the typed items the company keeps, trimmed. An empty item is
- * left out, which empties it. */
-export function personalToSend(fields: Required<StaffFields>, texts: PersonalTexts): Personal {
+/** What a save sends as `personal`: every item the company keeps that the form drew with a value or
+ * has one typed now, trimmed. An item drawn with a value and emptied is sent `null`, which empties it;
+ * one drawn empty and left empty is left out, so the stored value stays (the page may have been drawn
+ * before the item was switched on or shown to this viewer). `was` is what the form was drawn with. */
+export function personalToSend(fields: Required<StaffFields>, texts: PersonalTexts): Personal;
+export function personalToSend(
+  fields: Required<StaffFields>,
+  texts: PersonalTexts,
+  was: PersonalTexts,
+): SavedPersonal;
+export function personalToSend(
+  fields: Required<StaffFields>,
+  texts: PersonalTexts,
+  was: PersonalTexts = NO_PERSONAL,
+): SavedPersonal {
   const typed = (key: Key) => texts[key].trim();
+  const drew = (key: Key) => was[key].trim() !== '';
   const licence = {
     ...(typed('licenceNumber') ? { number: typed('licenceNumber') } : {}),
     ...(typed('licenceClass') ? { class: typed('licenceClass') as LicenceClass } : {}),
     ...(typed('licenceExpires') ? { expires: typed('licenceExpires') } : {}),
   };
+  const drewLicence = drew('licenceNumber') || drew('licenceClass') || drew('licenceExpires');
+  const item = <V,>(on: boolean, key: Key, value: V) =>
+    on && typed(key) ? { value } : on && drew(key) ? { value: null } : undefined;
+  const idCard = item(fields.idCard, 'idCard', typed('idCard'));
+  const birthDate = item(fields.birthDate, 'birthDate', typed('birthDate'));
+  const startDate = item(fields.startDate, 'startDate', typed('startDate'));
+  const address = item(fields.address, 'address', typed('address'));
   return {
-    ...(fields.idCard && typed('idCard') ? { idCard: typed('idCard') } : {}),
-    ...(fields.licence && Object.keys(licence).length > 0 ? { licence } : {}),
-    ...(fields.birthDate && typed('birthDate') ? { birthDate: typed('birthDate') } : {}),
-    ...(fields.startDate && typed('startDate') ? { startDate: typed('startDate') } : {}),
-    ...(fields.address && typed('address') ? { address: typed('address') } : {}),
+    ...(idCard ? { idCard: idCard.value } : {}),
+    ...(fields.licence && Object.keys(licence).length > 0
+      ? { licence }
+      : fields.licence && drewLicence
+        ? { licence: null }
+        : {}),
+    ...(birthDate ? { birthDate: birthDate.value } : {}),
+    ...(startDate ? { startDate: startDate.value } : {}),
+    ...(address ? { address: address.value } : {}),
   };
 }
 
@@ -132,7 +158,7 @@ export function PersonalCard({ fields, texts, refused, readOnly, newer = {}, onC
     />
   );
   return (
-    <DetailCard icon={<IconId size={14} />} title={t('fields.personalCard')}>
+    <SectionCard icon={<IconId size={14} />} title={t('fields.personalCard')}>
       {fields.idCard && input('idCard', 'fields.invalidIdCard')}
       {fields.licence && (
         <FieldPair>
@@ -158,6 +184,6 @@ export function PersonalCard({ fields, texts, refused, readOnly, newer = {}, onC
         </FieldPair>
       )}
       {fields.address && input('address', 'fields.invalidText')}
-    </DetailCard>
+    </SectionCard>
   );
 }

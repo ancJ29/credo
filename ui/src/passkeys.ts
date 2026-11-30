@@ -27,4 +27,7 @@ export type Passkeys = {
   register: (options: CeremonyOptions) => Promise<RegistrationResponse>;
   /** Signs with a passkey the device holds for this address, from the options a sign-in gave. */
   authenticate: (options: CeremonyOptions) => Promise<AuthenticationResponse>;
+  /** Set only on `pnpm local`'s door, which answers the operator's passkey from the local front: the
+   * device's own door, which a company's door uses, since the front's answer is the operator's alone. */
+  device?: Passkeys;
 };

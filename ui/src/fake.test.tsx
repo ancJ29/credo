@@ -2302,8 +2302,24 @@ describe('the fake’s short name and personal information', () => {
     });
     const doc = kept.kind === 'saved' ? kept.doc : null;
     expect(doc?.employee).not.toHaveProperty('shortName');
-    expect(doc?.employee.personal).toEqual({ startDate: '2024-03-04' });
+    // an item left out is kept (the ID card), one sent is written
+    expect(doc?.employee.personal).toEqual({
+      idCard: '000100000003',
+      birthDate: '1991-11-23',
+      startDate: '2024-03-04',
+    });
     expect(doc?.employee.extra).not.toHaveProperty('address');
+    // a null item is emptied
+    const again = await api.saveEmployee(chau?.id ?? '', {
+      version: doc?.version ?? '',
+      name: found.employee.name,
+      extra: {},
+      personal: { idCard: null },
+    });
+    expect(again.kind === 'saved' && again.doc.employee.personal).toEqual({
+      birthDate: '1991-11-23',
+      startDate: '2024-03-04',
+    });
     // the add carries both, and is sent them back
     const added = await api.addEmployee({
       name: 'Mai',

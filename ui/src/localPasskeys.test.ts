@@ -85,6 +85,12 @@ describe('the local passkey door', () => {
     expect(device.authenticate).not.toHaveBeenCalled();
   });
 
+  it('keeps the device’s own door beside it, for a company’s door, which the front never answers', () => {
+    const { device, send } = setup();
+
+    expect(withLocalPasskey(pageWith(ID), LOCAL, device, send).device).toBe(device);
+  });
+
   it('sends a touch naming only other passkeys, a list that does not parse, and every register to the device', async () => {
     const { device, send, sent } = setup();
     const door = withLocalPasskey(pageWith(ID), LOCAL, device, send);

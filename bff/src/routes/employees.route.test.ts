@@ -1523,7 +1523,7 @@ describe('A person’s short name and personal information reach only who may se
     // a save that sends what it was sent, and a short name, writes the three on and keeps the rest
     const saved = await save(t.rootCall, id, reply.employee.version, {
       shortName: 'Khác',
-      personal: { idCard: '000999999999', birthDate: PERSONAL.birthDate },
+      personal: { idCard: '000999999999', birthDate: PERSONAL.birthDate, startDate: null },
     });
     expect(saved.statusCode).toBe(200);
     expect(await stored(t, id)).toMatchObject({
@@ -1538,7 +1538,7 @@ describe('A person’s short name and personal information reach only who may se
     expect((await stored(t, id)).personal).not.toHaveProperty('startDate');
   });
 
-  it('keeps everything when a save sends no `personal` or no short name, and empties what it names empty', async () => {
+  it('keeps everything when a save sends no `personal` or no short name, and empties what it names null', async () => {
     const t = await staffTenant(cs);
     await t.switches(ALL);
     const reply = await added(t.rootCall, { shortName: 'Lan', personal: PERSONAL });
@@ -1550,7 +1550,7 @@ describe('A person’s short name and personal information reach only who may se
 
     const emptied = await save(t.rootCall, id, employeeDocSchema.parse(kept.json()).version, {
       shortName: null,
-      personal: { address: 'Mới' },
+      personal: { idCard: null, licence: null, birthDate: null, startDate: null, address: 'Mới' },
     });
     expect(emptied.statusCode).toBe(200);
     const now = await stored(t, id);

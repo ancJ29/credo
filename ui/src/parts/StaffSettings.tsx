@@ -20,7 +20,7 @@ import { Loaded } from '../frame/Loaded';
 import { type PageProps, refusal, useLoad } from '../page';
 import { PermissionEditor } from './PermissionEditor';
 import { SaveBar } from '../components/organisms/SaveBar';
-import { SettingsSection } from './SettingsSection';
+import { SettingsSection } from '../components/atoms/SettingsSection';
 import classes from './settings.module.css';
 import {
   draftOf as fieldsDraftOf,

@@ -110,21 +110,6 @@
   max-width: 600px;
 }
 
-/* A section's title with its line: beside it where the width allows, under it on a phone. */
-.sectionHead {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-@media (min-width: 48em) {
-  .sectionHead[data-beside='true'] {
-    flex-direction: row;
-    justify-content: space-between;
-    align-items: baseline;
-  }
-}
-
 /* The pictures: a 2 by 2 grid of tiles, and on a phone one list of rows. */
 .tiles {
   display: grid;

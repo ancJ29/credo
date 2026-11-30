@@ -1,7 +1,7 @@
 import type { CustomField, EmployeeDoc } from '@credo/shared';
-import { phoneOf, noteOf, personalPhoneOf } from '../staffNames';
-import { type OwnTexts, ownTextsOf } from './ownFields';
-import { type PersonalTexts, personalTextsOf } from './personalFields';
+import { phoneOf, noteOf, personalPhoneOf } from './staffNames';
+import { type OwnTexts, ownTextsOf } from './parts/ownFields';
+import { type PersonalTexts, personalTextsOf } from './parts/personalFields';
 
 /** What the profile's boxes hold, as typed: one text for each box. */
 export type Draft = {

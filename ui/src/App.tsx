@@ -82,5 +82,10 @@ export function App(props: Props) {
       </Providers>
     );
   }
-  return isOperatorPath(pathname) ? <OperatorApp {...props} /> : <ClientApp {...props} />;
+  // The local front's passkey answer is the operator's alone: a company's door asks the device.
+  return isOperatorPath(pathname) ? (
+    <OperatorApp {...props} />
+  ) : (
+    <ClientApp {...props} passkeys={props.passkeys.device ?? props.passkeys} />
+  );
 }

@@ -9,9 +9,9 @@ import { BrandingPreview } from './BrandingPreview';
 import { ChangedField } from './ChangedField';
 import { ColourButtons } from './ColourButtons';
 import { IdentityFields } from './IdentityFields';
-import { markLetter } from './markLetter';
+import { markLetter } from '../markLetter';
 import { PictureField } from './PictureField';
-import { SettingsSection } from './SettingsSection';
+import { SettingsSection } from '../components/atoms/SettingsSection';
 import classes from './settings.module.css';
 
 /** Branding's page: its three sections and the preview, each field that changed marked. */

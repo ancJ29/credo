@@ -14,10 +14,12 @@ import { ActionButton } from '../components/atoms/ActionButton';
 import { DetailField } from '../components/molecules/DetailField';
 import { shownDay } from '../day';
 import { idShown, licenceMark, phoneShown, unitName } from '../staffNames';
-import { DetailCard, DetailColumns, FieldPair } from './DetailCards';
-import type { Draft } from './profileDraft';
+import { DetailColumns, FieldPair } from './DetailCards';
+
+import type { Draft } from '../profileDraft';
 import { OwnFieldInput } from './ownFields';
 import { PersonalCard, type PersonalKey, type PersonalTexts } from './personalFields';
+import { SectionCard } from '../components/organisms/SectionCard';
 
 const READ_ONLY = { input: { fontFamily: 'ui-monospace, monospace' } };
 
@@ -95,7 +97,7 @@ export function PersonProfile({
   const day = (value: string) => (dayIsValid(value) ? shownDay(value, language) : value);
 
   const basic = (
-    <DetailCard icon={<IconUser size={14} />} title={t('person.basic')}>
+    <SectionCard icon={<IconUser size={14} />} title={t('person.basic')}>
       {editing ? (
         <FieldPair>
           <TextInput
@@ -140,11 +142,11 @@ export function PersonProfile({
           />
         </FieldPair>
       )}
-    </DetailCard>
+    </SectionCard>
   );
 
   const contact = (
-    <DetailCard icon={<IconPhone size={14} />} title={t('person.contacts')}>
+    <SectionCard icon={<IconPhone size={14} />} title={t('person.contacts')}>
       {editing ? (
         <FieldPair>
           {text('phone', t('person.phone'), { type: 'tel' })}
@@ -162,11 +164,11 @@ export function PersonProfile({
           )}
         </FieldPair>
       )}
-    </DetailCard>
+    </SectionCard>
   );
 
   const note = (
-    <DetailCard icon={<IconNote size={14} />} title={t('person.note')}>
+    <SectionCard icon={<IconNote size={14} />} title={t('person.note')}>
       {editing ? (
         <Textarea
           label={t('person.note')}
@@ -177,7 +179,7 @@ export function PersonProfile({
       ) : (
         <DetailField label={t('person.note')} value={draft.note} />
       )}
-    </DetailCard>
+    </SectionCard>
   );
 
   const personalNewer = Object.fromEntries(
@@ -194,7 +196,7 @@ export function PersonProfile({
       ? t('person.licenceShown', { number: personal.licenceNumber, class: personal.licenceClass })
       : personal.licenceNumber || personal.licenceClass;
   const personalRead = (
-    <DetailCard icon={<IconId size={14} />} title={t('fields.personalCard')}>
+    <SectionCard icon={<IconId size={14} />} title={t('fields.personalCard')}>
       <Stack gap="md">
         {fields.idCard && (
           <DetailField label={t('fields.idCard')} value={idShown(personal.idCard)} />
@@ -227,11 +229,11 @@ export function PersonProfile({
         )}
         {fields.address && <DetailField label={t('fields.address')} value={personal.address} />}
       </Stack>
-    </DetailCard>
+    </SectionCard>
   );
 
   const own = customFields.length > 0 && (
-    <DetailCard icon={<IconBuilding size={14} />} title={t('person.ownFields')}>
+    <SectionCard icon={<IconBuilding size={14} />} title={t('person.ownFields')}>
       {editing ? (
         customFields.map((field) => (
           <OwnFieldInput
@@ -259,7 +261,7 @@ export function PersonProfile({
           ))}
         </FieldPair>
       )}
-    </DetailCard>
+    </SectionCard>
   );
 
   return (

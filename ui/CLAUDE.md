@@ -39,7 +39,7 @@ a directory of your own making is not on this list and is not a directory (vites
   state (`ui/src/frame/Shell.tsx`'s `Shell`, `ui/src/frame/Loaded.tsx`'s `Loaded`).
 - **`parts/`**: a piece a screen is built from that knows a record, a server call or a screen's own
   words, and that no route mounts (`ui/src/parts/PageShell.tsx`'s `PageShell`; `ui/src/parts/DetailCards.tsx`'s
-  `DetailCard`); it never imports `pages/`. A piece that only draws a look is a component, and a module
+  `DetailColumns`); it never imports `pages/`. A piece that only draws a look is a component, and a module
   with no screen goes to the top level.
 - **`design-system/`**: the look in one place: a token, the app's own theme and the six palettes
   (`ui/src/design-system/appTheme.ts`'s `themeOf`, `ui/src/design-system/palettes.ts`'s `PALETTES`,

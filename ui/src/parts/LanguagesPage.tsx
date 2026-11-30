@@ -3,7 +3,7 @@ import { Checkbox, NativeSelect, Stack } from '@mantine/core';
 import { useTranslation } from 'react-i18next';
 import type { GroupPageProps } from '../groupPage';
 import { LANGUAGE_NAMES } from '../i18n';
-import { SettingsSection } from './SettingsSection';
+import { SettingsSection } from '../components/atoms/SettingsSection';
 import classes from './settings.module.css';
 
 /** The languages in use, each with its line (the default one cannot be turned off, and says why), and the default among those in use. */

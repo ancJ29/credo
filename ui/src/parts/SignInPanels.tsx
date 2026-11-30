@@ -3,11 +3,12 @@ import { ActionButton } from '../components/atoms/ActionButton';
 import { IconFingerprint } from '@tabler/icons-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { DetailCard } from './DetailCards';
+
 import { type PageProps, refusal } from '../page';
 import { Dialog } from '../components/organisms/Dialog';
 import { DetailField } from '../components/molecules/DetailField';
 import { FormMessage } from '../components/molecules/FormMessage';
+import { SectionCard } from '../components/organisms/SectionCard';
 
 /** A person's passkeys, the root's alone: how many they hold, and one press that opens a confirm, in a dialog, which removes them all, signing the person out everywhere, for a lost phone. It shows while one is held, and after a removal says so, by name. */
 export function PasskeysPanel({
@@ -46,7 +47,7 @@ export function PasskeysPanel({
 
   if (held === 0 && outcome !== 'removed') return null;
   return (
-    <DetailCard icon={<IconFingerprint size={14} />} title={t('person.passkeysTitle')}>
+    <SectionCard icon={<IconFingerprint size={14} />} title={t('person.passkeysTitle')}>
       <Stack gap="sm" align="flex-start">
         {outcome === 'removed' ? (
           <FormMessage kind="success">{t('person.passkeysRemoved', { name })}</FormMessage>
@@ -93,6 +94,6 @@ export function PasskeysPanel({
           <Text>{t('person.passkeysText', { name })}</Text>
         </Dialog>
       )}
-    </DetailCard>
+    </SectionCard>
   );
 }

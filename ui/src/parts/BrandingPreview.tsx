@@ -6,7 +6,7 @@ import { inkOn } from '../design-system/onBrand';
 import { TYPE, WEIGHTS } from '../design-system/tokens';
 import { BrandPreview } from './BrandPreview';
 import { IconPreview } from './IconPreview';
-import { markLetter } from './markLetter';
+import { markLetter } from '../markLetter';
 import classes from './settings.module.css';
 import { usePhone } from '../usePhone';
 

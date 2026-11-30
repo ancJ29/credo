@@ -341,9 +341,10 @@ function choiceValue(field: CustomField, typed: string) {
   return found?.value ?? typed;
 }
 
-/** A cell that holds a number gives back the digits it lost: a sheet drops the leading zeros of an
- * ID card or a licence number it reads as a number. Anything else is as typed. */
-const digitsOf = (raw: Cell | undefined) =>
+/** An ID card cell that holds a number gives back the digits it lost: a sheet drops the leading
+ * zeros of a 12-digit number it reads as a number. Anything else is as typed. A licence number is
+ * never padded: its rule is 1 to 20 letters and digits, so no length is the one it lost. */
+const idCardOf = (raw: Cell | undefined) =>
   typeof raw === 'number' && Number.isInteger(raw) && raw >= 0
     ? String(raw).padStart(12, '0')
     : textOf(raw);
@@ -378,9 +379,9 @@ function readPersonal(
   };
   const shortName = cell('shortName');
   if (shortName !== '' && !shortNameSchema.safeParse(shortName).success) refuse('shortName');
-  const idCard = digitsOf(raw('idCard'));
+  const idCard = idCardOf(raw('idCard'));
   if (idCard !== '' && !/^\d{12}$/.test(idCard)) refuse('idCard');
-  const number = digitsOf(raw('licenceNumber'));
+  const number = textOf(raw('licenceNumber'));
   if (number !== '' && !/^[A-Za-z0-9]{1,20}$/.test(number)) refuse('licenceNumber');
   const typedClass = cell('licenceClass');
   const licenceClass = typedClass === '' ? undefined : classOf(typedClass);

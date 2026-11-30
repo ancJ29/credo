@@ -89,6 +89,8 @@ import {
   PersonAvatarStates,
   PhotoPreviewStates,
   FoldStates,
+  QrCodeStates,
+  SettingsSectionStates,
   SideSwitchStates,
   CheckListStates,
   CountdownStates,
@@ -1181,6 +1183,36 @@ export const ENTRIES: Entry[] = [
     ],
     instead: 'LogoTile',
     states: PersonAvatarStates,
+  },
+  {
+    group: 'Atoms',
+    name: 'QrCode',
+    kind: 'Marks',
+    description:
+      'A QR code drawn as SVG in the browser: `value` is what a phone reads, `label` what a screen reader says. Only the page that shows a sign-in link imports this, so no other page loads it.',
+    props: 'value: string · label: string',
+    useWhen: ['A sign-in link is shown as a code a phone reads.'],
+    dontUseWhen: [
+      'A link to copy or follow as words: that is CopyText’s.',
+      'A person’s picture or a company’s mark: that is PersonAvatar’s or LogoTile’s.',
+    ],
+    instead: 'CopyText',
+    states: QrCodeStates,
+  },
+  {
+    group: 'Atoms',
+    name: 'SettingsSection',
+    kind: 'Headings',
+    description:
+      "One section of a group's page: its title (16 px, at the title weight), an optional line under it (beside it, at a tablet's width and wider, where `beside` says so), and what it holds. The page puts a hairline between sections, never a card around one.",
+    props: 'title: string · line?: string · beside?: boolean · children: ReactNode',
+    useWhen: ['A settings group’s page is divided into sections, each a title over its fields.'],
+    dontUseWhen: [
+      'A block of a detail page, with its icon and a border: that is SectionCard’s.',
+      'The title of a whole page: that is PageHeader’s.',
+    ],
+    instead: 'SectionCard',
+    states: SettingsSectionStates,
   },
   {
     group: 'Atoms',

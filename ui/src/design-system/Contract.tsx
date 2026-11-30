@@ -13,6 +13,8 @@ import { CheckList } from '../components/atoms/CheckList';
 import { Countdown } from '../components/atoms/Countdown';
 import { MenuRow } from '../components/atoms/MenuRow';
 import { Fold } from '../components/atoms/Fold';
+import { QrCode } from '../components/atoms/QrCode';
+import { SettingsSection } from '../components/atoms/SettingsSection';
 import { PersonAvatar } from '../components/atoms/PersonAvatar';
 import { SideSwitch } from '../components/atoms/SideSwitch';
 import { Tag } from '../components/atoms/Tag';
@@ -31,6 +33,7 @@ import { PageTabs } from '../components/organisms/PageTabs';
 import { SaveBar } from '../components/organisms/SaveBar';
 import { Panel } from '../components/organisms/Panel';
 import { priceOf } from '../number';
+import { SIGN_IN_LINK } from './Photos';
 import { SAMPLES, useLanguage } from './samples';
 import { ICON_SIZES } from './tokens';
 
@@ -536,6 +539,35 @@ function FoldSample() {
 }
 
 export const FoldStates = platesOf('Fold', () => <FoldSample />);
+
+/** The code, drawn by the part itself, for a sample sign-in link. */
+function QrCodeSample() {
+  const { t } = useTranslation();
+  return <QrCode value={SIGN_IN_LINK} label={t('person.qrImage')} />;
+}
+
+export const QrCodeStates = platesOf('QrCode', () => <QrCodeSample />);
+
+/** A section of a settings page, drawn by the part itself: its title over a field, with its line under the title or beside it. */
+function SettingsSectionSample({ name }: { name: string }) {
+  const { t } = useTranslation();
+  const words = SAMPLES[useLanguage()];
+  return (
+    <Stack w={600} maw="100%">
+      <SettingsSection
+        title={t('settings.identity')}
+        line={name === 'Title only' ? undefined : t('settings.picturesNote')}
+        beside={name === 'With a line beside'}
+      >
+        <TextInput label={t('addPerson.shortName')} defaultValue={words.shortName} />
+      </SettingsSection>
+    </Stack>
+  );
+}
+
+export const SettingsSectionStates = platesOf('SettingsSection', ({ name }) => (
+  <SettingsSectionSample name={name} />
+));
 
 /** A switch at each of its states, drawn by the part itself: the first side chosen, the second; a side pressed is drawn chosen. */
 function SideSwitchSample({ name }: { name: string }) {

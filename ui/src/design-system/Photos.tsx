@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { PhotoPreview } from '../components/molecules/PhotoPreview';
-import { QrCode } from '../parts/QrCode';
+import { QrCode } from '../components/atoms/QrCode';
 import { SAMPLES, useLanguage } from './samples';
 import { SPACING } from './tokens';
 
@@ -17,7 +17,7 @@ export const PICTURE_ON_COLOUR =
   "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 3 21 20H3z' fill='white'/%3E%3Cpath d='M12 11l3 6H9z' fill='lightgray'/%3E%3C/svg%3E";
 
 /** What the sign-in QR code carries in the sample: a link, never a real one. */
-const SIGN_IN_LINK = 'https://an-phat.example/login?qr=a.b';
+export const SIGN_IN_LINK = 'https://an-phat.example/login?qr=a.b';
 
 /** The photos and the QR code as the screens draw them, worded by the dictionary where a screen says it. */
 export const PhotoStates: { name: string; node: ReactNode }[] = [

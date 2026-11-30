@@ -46,7 +46,7 @@ import { HistoryView } from '../../parts/PersonHistory';
 import { PersonProfile } from '../../parts/PersonProfile';
 import { PersonSignIn } from '../../parts/PersonSignIn';
 import { PhotoDialog } from '../../parts/PhotoDialog';
-import { type Draft, draftOf, flatOf } from '../../parts/profileDraft';
+import { type Draft, draftOf, flatOf } from '../../profileDraft';
 import { keepsPersonal, personalToSend, refusedPersonal } from '../../parts/personalFields';
 import { QrDialog } from '../../parts/QrDialog';
 import { SwitchOffDialog } from '../../parts/SwitchOffDialog';
@@ -202,13 +202,19 @@ function PersonForm({
       name: draft.name,
       extra: mergeExtra(drawn.employee.extra, {
         phone: draft.phone.trim() || undefined,
-        ...(fields.personalPhone ? { personalPhone: draft.personalPhone.trim() || undefined } : {}),
+        // a second phone the form drew and the person emptied is sent null, which empties it; one
+        // it never drew is left out, so the stored one stays
+        ...(fields.personalPhone
+          ? {
+              personalPhone: draft.personalPhone.trim() || (first.personalPhone ? null : undefined),
+            }
+          : {}),
         note: draft.note.trim() || undefined,
         ...ownStored(customFields, draft.own, { was: first.own, extra: drawn.employee.extra }),
       }),
       // an emptied short name is sent empty; personal items only from who sees them
       ...(fields.shortName ? { shortName: draft.shortName.trim() || null } : {}),
-      ...(seesPersonal ? { personal: personalToSend(fields, draft.personal) } : {}),
+      ...(seesPersonal ? { personal: personalToSend(fields, draft.personal, first.personal) } : {}),
       ...(user.root
         ? {
             departmentId: draft.department || null,
@@ -507,13 +513,25 @@ function PersonForm({
   );
 }
 
-/** The person as the form was drawn, taking only what a change of their own (a code, an email) made: its version and the field it changed, so what someone else saved meanwhile still shows as newer. */
-const ownChange = (was: EmployeeDoc, next: EmployeeDoc): EmployeeDoc => ({
-  ...was,
-  version: next.version,
-  employee: { ...was.employee, code: next.employee.code, email: next.employee.email },
-  signIn: next.signIn,
-});
+/** A value's text with its keys in order, so two persons read alike whatever order their keys came in. */
+const settled = (value: unknown): string =>
+  JSON.stringify(value, (_, held: unknown) =>
+    held && typeof held === 'object' && !Array.isArray(held)
+      ? Object.fromEntries(Object.entries(held).sort(([a], [b]) => (a < b ? -1 : 1)))
+      : held,
+  );
+
+/** The person as the form was drawn, taking what a change of their own (a code, an email) made: the
+ * field it changed and how they sign in. Its version too, but only while the reply differs from what
+ * the form drew in nothing else; where someone else saved meanwhile, the drawn version stays, so the
+ * next save meets its conflict and shows what is newer. */
+const ownChange = (was: EmployeeDoc, next: EmployeeDoc): EmployeeDoc => {
+  const employee = { ...was.employee, code: next.employee.code, email: next.employee.email };
+  const alone =
+    settled({ ...next.employee, code: 0, email: 0 }) ===
+    settled({ ...employee, code: 0, email: 0 });
+  return { ...was, version: alone ? next.version : was.version, employee, signIn: next.signIn };
+};
 
 /** One person: their details, how they sign in and, for whoever may, changes. The person and the
  * setup come from the staff copy, drawn at once; the photo and the passkeys are one read each, run

@@ -417,11 +417,11 @@ describe('the staff file, read', () => {
       });
     });
 
-    it('gives an ID card or a licence number a sheet read as a number its leading zeros back, to 12 digits', () => {
+    it('gives an ID card a sheet read as a number its leading zeros back, to 12 digits, and keeps a licence number as read', () => {
       const row = one('', 123456789, 12345);
       expect(row.request?.personal).toEqual({
         idCard: '000123456789',
-        licence: { number: '000000012345' },
+        licence: { number: '12345' },
       });
       // a text cell is as typed, and a number that is too long stays so, and is refused
       expect(one('', '000123456789').request?.personal?.idCard).toBe('000123456789');

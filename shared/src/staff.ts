@@ -115,6 +115,17 @@ export const personalSchema = z.strictObject({
 });
 export type Personal = z.infer<typeof personalSchema>;
 
+/** The personal items a save sends: an item left out is kept as stored, and `null` empties it. A page
+ * sends `null` only for an item it drew with a value and the person emptied. */
+export const savedPersonalSchema = z.strictObject({
+  idCard: personalSchema.shape.idCard.nullable(),
+  licence: personalSchema.shape.licence.nullable(),
+  birthDate: personalSchema.shape.birthDate.nullable(),
+  startDate: personalSchema.shape.startDate.nullable(),
+  address: personalSchema.shape.address.nullable(),
+});
+export type SavedPersonal = z.infer<typeof savedPersonalSchema>;
+
 /** A person: what the BFF reasons about is typed; the phone, the note and a company's own fields
  * are in `extra`, and the short name and the personal items are typed apart. */
 export const employeeSchema = z.strictObject({
@@ -177,9 +188,9 @@ export const saveEmployeeRequestSchema = z.strictObject({
   extra: extraInputSchema,
   /** Absent keeps the short name, null empties it. */
   shortName: shortNameSchema.nullable().optional(),
-  /** Absent keeps every item; present, an item left out is emptied. Only for who sees personal
-   * information. */
-  personal: personalSchema.optional(),
+  /** Absent keeps every item; present, an item left out is kept and a `null` one emptied. Only for
+   * who sees personal information. */
+  personal: savedPersonalSchema.optional(),
   departmentId: z.uuid().nullable().optional(),
   positionId: z.uuid().nullable().optional(),
   permissions: permissionLayerSchema.optional(),
@@ -420,39 +431,47 @@ export function personFor(employee: Employee, { setup, sees }: PersonViewer): Em
 
 /** What a save keeps, the one home for the BFF and the fake: what the saver was not sent comes from
  * the stored record. A short name or an item switched off, or `personal` from who does not see it, is
- * the stored one; `shortName: null` empties it, and within `personal` an item left out is emptied. The
- * old personal keys leave `extra` for `personal`, and the second phone stays while it is off. */
+ * the stored one; `shortName: null` empties it, and within `personal` an item left out is kept and a
+ * `null` one emptied. The second phone is the same: `personalPhone: null` in `extra` empties it, a
+ * save without it keeps it, and it stays while it is off. The old personal keys leave `extra` for
+ * `personal`. */
 export function keptPerson(
-  sent: { extra: Record<string, unknown>; shortName?: string | null; personal?: Personal },
+  sent: { extra: Record<string, unknown>; shortName?: string | null; personal?: SavedPersonal },
   stored: Pick<Employee, 'shortName' | 'personal' | 'extra'>,
   { setup, sees }: PersonViewer,
 ): Pick<Employee, 'extra' | 'shortName' | 'personal'> {
   const { fields } = staffConfig(setup);
   const was = personalOf(stored);
   const given = sees ? sent.personal : undefined;
+  /** An item the saver did not send is the stored one, a `null` one is emptied, while it is on. */
+  const item = <K extends keyof Personal>(key: K, on: boolean): Personal[K] => {
+    const value = given?.[key];
+    return on && value !== undefined ? ((value ?? undefined) as Personal[K]) : was[key];
+  };
   const personal = tidyPersonal(
     given === undefined
       ? was
       : {
-          idCard: fields.idCard ? given.idCard : was.idCard,
-          licence: fields.licence ? given.licence : was.licence,
-          birthDate: fields.birthDate ? given.birthDate : was.birthDate,
-          startDate: fields.startDate ? given.startDate : was.startDate,
-          address: fields.address ? given.address : was.address,
+          idCard: item('idCard', fields.idCard),
+          licence: item('licence', fields.licence),
+          birthDate: item('birthDate', fields.birthDate),
+          startDate: item('startDate', fields.startDate),
+          address: item('address', fields.address),
         },
   );
   const shortName =
     fields.shortName && sent.shortName !== undefined
       ? (sent.shortName ?? undefined)
       : stored.shortName;
-  const phone = stored.extra.personalPhone;
+  const sentPhone = sent.extra.personalPhone;
+  const phone =
+    fields.personalPhone && sentPhone !== undefined
+      ? (sentPhone ?? undefined)
+      : stored.extra.personalPhone;
   return {
     extra: {
-      ...without(sent.extra, [
-        ...OLD_PERSONAL_KEYS,
-        ...(fields.personalPhone ? [] : ['personalPhone']),
-      ]),
-      ...(!fields.personalPhone && phone !== undefined ? { personalPhone: phone } : {}),
+      ...without(sent.extra, [...OLD_PERSONAL_KEYS, 'personalPhone']),
+      ...(phone !== undefined ? { personalPhone: phone } : {}),
     },
     ...(shortName !== undefined ? { shortName } : {}),
     ...(personal ? { personal } : {}),

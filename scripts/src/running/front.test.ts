@@ -1,7 +1,7 @@
 import { generateKeyPairSync } from 'node:crypto';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { connect } from 'node:net';
-import { createServer, type IncomingMessage, type Server } from 'node:http';
+import { createServer, request as httpRequest, type IncomingMessage, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -223,6 +223,77 @@ describe('the local front', () => {
 
     expect((await put('x'.repeat(room + 1))).status).toBe(413);
     expect((await put('x'.repeat(room))).status).toBe(200);
+  });
+});
+
+/** A call with a Host of the caller's choosing, which `fetch` does not allow. */
+const withHost = (address: string, host: string, method: string, path: string, body = '{}') =>
+  new Promise<number>((resolve, reject) => {
+    const { port } = new URL(address);
+    const call = httpRequest(
+      {
+        host: '127.0.0.1',
+        port,
+        method,
+        path,
+        headers: { host, 'content-type': 'application/json' },
+      },
+      (answer) => {
+        answer.resume();
+        resolve(answer.statusCode ?? 0);
+      },
+    );
+    call.on('error', reject);
+    call.end(method === 'POST' ? body : undefined);
+  });
+
+describe('the local front, as to the name a call is addressed by', () => {
+  it('answers the `/api` proxy and the local passkey only to localhost or 127.0.0.1 on its own port, and refuses any other Host', async () => {
+    const folder = await mkdtemp(join(tmpdir(), 'credo-front-host-'));
+    await writeFile(join(folder, 'index.html'), '<html><head></head><body></body></html>');
+    const held = {
+      id: 'aWQ',
+      privateKey: generateKeyPairSync('ec', { namedCurve: 'P-256' })
+        .privateKey.export({ format: 'der', type: 'pkcs8' })
+        .toString('base64'),
+      userHandle: 'aGFuZGxl',
+    };
+    const server = createFront({
+      staticDir: folder,
+      bffUrl: null,
+      localPasskey: { held, origin: () => 'http://localhost:3180' },
+    });
+    const address = await listen(server);
+    const { port } = new URL(address);
+    try {
+      for (const host of [`localhost:${port}`, `127.0.0.1:${port}`]) {
+        expect(await withHost(address, host, 'GET', '/api/x'), host).toBe(404);
+        expect(
+          await withHost(
+            address,
+            host,
+            'POST',
+            LOCAL_PASSKEY_PATH,
+            '{"challenge":"Y2hhbGw","rpId":"x"}',
+          ),
+          host,
+        ).toBe(200);
+      }
+      for (const host of [
+        'evil.example',
+        `evil.example:${port}`,
+        'localhost',
+        `localhost:${+port + 1}`,
+      ]) {
+        expect(await withHost(address, host, 'GET', '/api/x'), host).toBe(403);
+        expect(await withHost(address, host, 'POST', LOCAL_PASSKEY_PATH), host).toBe(403);
+      }
+      // the page itself is served to any name
+      expect(await withHost(address, 'evil.example', 'GET', '/')).toBe(200);
+    } finally {
+      await close(server);
+      await rm(folder, { recursive: true, force: true });
+    }
   });
 });
 

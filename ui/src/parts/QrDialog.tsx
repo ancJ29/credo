@@ -8,7 +8,7 @@ import { Dialog } from '../components/organisms/Dialog';
 import { PageState } from '../components/organisms/PageState';
 import { type PageProps, useLoad } from '../page';
 import { spokenName } from '../staffNames';
-import { QrCode } from './QrCode';
+import { QrCode } from '../components/atoms/QrCode';
 
 const MINUTE = 60_000;
 

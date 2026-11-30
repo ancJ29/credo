@@ -7,7 +7,7 @@ import { Countdown } from '../components/atoms/Countdown';
 import { Fold } from '../components/atoms/Fold';
 import { CopyText } from '../components/molecules/CopyText';
 import { Dialog } from '../components/organisms/Dialog';
-import { QrCode } from '../parts/QrCode';
+import { QrCode } from '../components/atoms/QrCode';
 import { contractOf } from './Contract';
 import { SAMPLES, useLanguage } from './samples';
 import { ICON_SIZES } from './tokens';

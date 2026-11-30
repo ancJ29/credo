@@ -28,6 +28,8 @@ function allowedIds(options: CeremonyOptions) {
  * front's process). The page asks the front, and the BFF still checks a real passkey answer, in two
  * cases: a sign-in (the options name no credential) and a touch that names the meta's id. Any
  * other call goes to the device: a touch for another operator's passkey, and every `register`.
+ * The answer is the operator's door alone: the door keeps the device's own as `device`, which
+ * a company's door signs in with, so a company's passkey is asked of the device, never of the front.
  *
  * The meta is believed only at `http://localhost`, the one address `pnpm local` serves: ridge and
  * production are `https` on their own names, so a page there never answers for itself, whatever its
@@ -47,6 +49,7 @@ export function withLocalPasskey(
   };
   return {
     register: device.register,
+    device,
     authenticate: async (options) => {
       if (!ours(options)) return await device.authenticate(options);
       const answer = await send(LOCAL_PASSKEY_PATH, {
