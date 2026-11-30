@@ -50,9 +50,12 @@ describe('a client’s root password set anew', () => {
     open();
     await screen.findByLabelText(labelled(words.operator.rootCodeLabel));
 
-    expect(screen.getByRole('link', { name: words.nav.clients }).getAttribute('href')).toBe(
-      '/operator/clients',
-    );
+    expect(
+      screen
+        .getAllByRole('link', { name: words.nav.clients })
+        .filter((one) => !one.hasAttribute('aria-current'))[0]
+        ?.getAttribute('href'),
+    ).toBe('/operator/clients');
     expect(screen.getByRole('link', { name: words.parts.cancel })).toBeTruthy();
   });
 

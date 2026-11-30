@@ -360,6 +360,8 @@ const PAPER_FILES = [
   'pages/client/DriverDayPage.tsx',
   'pages/client/ListImportPage.tsx',
   'pages/client/DeliveryPage.tsx',
+  'pages/client/DeliveriesPage.tsx',
+  'pages/operator/ServicesPage.tsx',
   'pages/client/MyDeliveriesPage.tsx',
   'pages/client/ImportPage.tsx',
   'pages/client/OwnPasswordPage.tsx',
@@ -397,7 +399,9 @@ describe('The screens’ page base', () => {
     expect(drawnRaw('<Paper withBorder p="md">', 'pages/operator/X.tsx')).toEqual([
       'a bordered Paper',
     ]);
-    expect(drawnRaw('<Paper\n  p="md"\n  withBorder\n>', 'pages/x.tsx')).toEqual(['a bordered Paper']);
+    expect(drawnRaw('<Paper\n  p="md"\n  withBorder\n>', 'pages/x.tsx')).toEqual([
+      'a bordered Paper',
+    ]);
     expect(drawnRaw('<Paper withBorder p="md">', PAPER_FILES[0])).toEqual([]);
     expect(drawnRaw('<Paper p="md"><Panel>x</Panel>', 'pages/x.tsx')).toEqual([]);
     expect(drawnRaw('<Accordion><Accordion.Item value="a" /></Accordion>')).toEqual([

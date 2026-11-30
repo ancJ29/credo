@@ -60,7 +60,7 @@ describe('TicksPage', () => {
     expect(screen.getByRole('alert').textContent).toBe('Not saved.');
   });
 
-  it('sends the form on the save, and shows the wait on it', async () => {
+  it('shows the wait on the save', () => {
     page({ busy: true });
     expect(screen.getByRole('button', { name: 'Save' }).hasAttribute('data-loading')).toBe(true);
   });

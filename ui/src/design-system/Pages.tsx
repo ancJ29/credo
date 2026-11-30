@@ -845,41 +845,41 @@ function Confirm({ erase }: { erase: boolean }) {
         back={{ href: '#', children: t('nav.clients') }}
         status="ready"
       >
-      {erase && (
-        <FormMessage kind="error" standing title={t('operator.undoneTitle')}>
-          {t('operator.deleteClientIntro', { name: shop })}
-        </FormMessage>
-      )}
-      <Panel>
-        <Stack gap="lg">
-          <TextInput
-            label={t(erase ? 'operator.deleteClientCodeLabel' : 'operator.rootCodeLabel')}
-            description={t(erase ? 'operator.deleteClientCodeHint' : 'operator.rootCodeHint', {
-              code: CLIENT_CODE,
-            })}
-            autoCapitalize="none"
-            autoComplete="off"
-            required
-            value={typed}
-            onChange={(event) => setTyped(event.currentTarget.value)}
-          />
-          <Text {...TYPE.caption}>
-            {t(erase ? 'operator.deleteClientTouch' : 'operator.rootTouch')}
-          </Text>
-          <ActionRow>
-            <ActionButton
-              meaning={erase ? 'danger' : 'main'}
-              submit
-              disabled={erase && typed !== CLIENT_CODE}
-            >
-              {t(erase ? 'operator.deleteClientMake' : 'operator.rootSet')}
-            </ActionButton>
-            <ActionButton meaning="other" to="/operator/clients">
-              {t('parts.cancel')}
-            </ActionButton>
-          </ActionRow>
-        </Stack>
-      </Panel>
+        {erase && (
+          <FormMessage kind="error" standing title={t('operator.undoneTitle')}>
+            {t('operator.deleteClientIntro', { name: shop })}
+          </FormMessage>
+        )}
+        <Panel>
+          <Stack gap="lg">
+            <TextInput
+              label={t(erase ? 'operator.deleteClientCodeLabel' : 'operator.rootCodeLabel')}
+              description={t(erase ? 'operator.deleteClientCodeHint' : 'operator.rootCodeHint', {
+                code: CLIENT_CODE,
+              })}
+              autoCapitalize="none"
+              autoComplete="off"
+              required
+              value={typed}
+              onChange={(event) => setTyped(event.currentTarget.value)}
+            />
+            <Text {...TYPE.caption}>
+              {t(erase ? 'operator.deleteClientTouch' : 'operator.rootTouch')}
+            </Text>
+            <ActionRow>
+              <ActionButton
+                meaning={erase ? 'danger' : 'main'}
+                submit
+                disabled={erase && typed !== CLIENT_CODE}
+              >
+                {t(erase ? 'operator.deleteClientMake' : 'operator.rootSet')}
+              </ActionButton>
+              <ActionButton meaning="other" to="/operator/clients">
+                {t('parts.cancel')}
+              </ActionButton>
+            </ActionRow>
+          </Stack>
+        </Panel>
       </PageShell>
     </Stack>
   );

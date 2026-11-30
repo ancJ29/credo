@@ -1460,7 +1460,7 @@ export const ENTRIES: Entry[] = [
     name: 'CopyText',
     kind: 'Buttons',
     description:
-      'A button that copies a value and says the copied word for a moment after; given a field, it sits at the right of a read-only field that shows the value in the code face.',
+      'A button that copies a value and says the copied word for a moment after; given a field, it sits at the right of a read-only field that shows the value in the code face, and takes its own whole width, so its word is never cut.',
     props: 'value: string · label: string · about: string · field?: string',
     useWhen: [
       'A page shows a link or a password once, to be sent on: give the button the value and the field’s label.',

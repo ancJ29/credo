@@ -73,7 +73,11 @@ function SwitchesForm({ api, client, first, onSignedOut }: FormProps) {
       title={t('operator.switchesTitle', { name: client.name })}
       intro={t('operator.switchesIntro', { name: client.name })}
       back={{ href: '/operator/clients', children: t('nav.clients') }}
-      message={outcome === null ? undefined : { kind: OUTCOME[outcome].kind, text: t(OUTCOME[outcome].word) }}
+      message={
+        outcome === null
+          ? undefined
+          : { kind: OUTCOME[outcome].kind, text: t(OUTCOME[outcome].word) }
+      }
       saveLabel={t('operator.switchesSave')}
       busy={busy}
       onSubmit={(event) => void save(event)}

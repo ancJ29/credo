@@ -154,12 +154,7 @@ export function DeleteClientPage({ api, passkeys, onSignedOut }: Props) {
                 />
                 <Text {...TYPE.caption}>{t('operator.deleteClientTouch')}</Text>
                 <ActionRow>
-                  <ActionButton
-                    meaning="danger"
-                    submit
-                    busy={busy}
-                    disabled={!codeTyped}
-                  >
+                  <ActionButton meaning="danger" submit busy={busy} disabled={!codeTyped}>
                     {t('operator.deleteClientMake')}
                   </ActionButton>
                   <ActionButton meaning="other" to="/operator/clients">

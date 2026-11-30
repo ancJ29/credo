@@ -81,7 +81,11 @@ function MethodsForm({ api, client, first, onSignedOut }: FormProps) {
       title={t('operator.methodsTitle', { name: client.name })}
       intro={t('operator.methodsIntro', { name: client.name })}
       back={{ href: '/operator/clients', children: t('nav.clients') }}
-      message={outcome === null ? undefined : { kind: OUTCOME[outcome].kind, text: t(OUTCOME[outcome].word) }}
+      message={
+        outcome === null
+          ? undefined
+          : { kind: OUTCOME[outcome].kind, text: t(OUTCOME[outcome].word) }
+      }
       saveLabel={t('operator.methodsSave')}
       busy={busy}
       onSubmit={(event) => void save(event)}

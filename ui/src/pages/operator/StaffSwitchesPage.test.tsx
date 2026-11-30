@@ -39,12 +39,15 @@ describe('what credo switches on for a company’s people', () => {
     await photo();
 
     expect(words.operator.staffSwitches).toBe('Staff record fields');
-    expect(screen.getByRole('link', { name: words.nav.clients }).getAttribute('href')).toBe(
+    expect(
+      screen
+        .getAllByRole('link', { name: words.nav.clients })
+        .filter((one) => !one.hasAttribute('aria-current'))[0]
+        ?.getAttribute('href'),
+    ).toBe('/operator/clients');
+    expect(screen.getByRole('link', { name: words.parts.cancel }).getAttribute('href')).toBe(
       '/operator/clients',
     );
-    expect(
-      screen.getByRole('link', { name: words.parts.cancel }).getAttribute('href'),
-    ).toBe('/operator/clients');
   });
 
   it('The clients list offers Staff details on each row, to a page naming the company', async () => {
