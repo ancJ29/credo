@@ -4123,7 +4123,8 @@ echo "== ops/root-password.sh run whole (rows 1, 2, 3, 6, 8, 15, 16, 17: ridge's
 # can), the typing sent once each prompt shows, so nothing is echoed; elsewhere the typing is a file on
 # the script's input and the script is told so for this test (OPS_TEST_NO_TTY).
 cat >"$WORK/rp-driver.py" <<'DRIVER'
-import os, pty, select, sys, termios, time
+import os, pty, select, signal, sys, termios, time
+limit = float(os.environ.get("RP_ECHO_WAIT", "50"))
 answers = open(sys.argv[1]).read().split("\n")
 if answers and answers[-1] == "":
     answers.pop()
@@ -4149,13 +4150,20 @@ while True:
         if at >= 0:
             consumed = at + len(prompts[said])
             # Typed only once the script has switched echo off (its read -s follows the prompt): a typing sent
-            # in the gap would be echoed into the transcript. Bounded at 50 s, under the reap's 60 s; then it types anyway and says so.
+            # in the gap would be echoed into the transcript. Bounded at 50 s, under the reap's 60 s; then it
+            # types nothing, says so on a line of its own (the prompt has no newline after it) and ends the
+            # script: a typing never goes in with echo on, however loaded the Mac is.
             waited = 0.0
-            while termios.tcgetattr(fd)[3] & termios.ECHO and waited < 50.0:
+            while termios.tcgetattr(fd)[3] & termios.ECHO and waited < limit:
                 time.sleep(0.02)
                 waited += 0.02
             if termios.tcgetattr(fd)[3] & termios.ECHO:
-                sys.stderr.write("rp-driver: echo still on after 50 s at prompt %d; typing anyway\n" % (said + 1))
+                sys.stdout.flush()
+                sys.stderr.write("\nrp-driver: echo still on after %g s at prompt %d; nothing typed\n" % (limit, said + 1))
+                sys.stderr.flush()
+                os.kill(pid, signal.SIGKILL)
+                os.waitpid(pid, 0)
+                sys.exit(3)
             time.sleep(0.05)
             os.write(fd, b"\x04" if answers[said] == "^D" else answers[said].encode() + b"\n")
             said += 1
@@ -4286,6 +4294,24 @@ for weak in 'weak' 'ALLUPPERCASE1!' 'NoDigits!!' 'NoSymbol123a' 'Short1!'; do
   check "  the log names the rule and not the password" "1 0" "$(rp_lines 'the password breaks the rule') $(rp_seen "$weak")"
   check "  and the driver never typed before echo was off" 0 "$(grep -c '^rp-driver: echo still on' "$S/out" || true)"
 done
+if [ "$have_pty" = 1 ]; then
+  # The driver's own bound, proved: a script that keeps echo on past the bound gets no typing at all (before this,
+  # the driver typed anyway after the bound and the password was echoed into the transcript).
+  cat >"$WORK/rp-slow.sh" <<'SLOW'
+printf 'New password (not shown): '
+sleep 4
+IFS= read -rs pw
+printf '\nAgain: '
+IFS= read -rs again
+printf '\n'
+SLOW
+  printf '%s\n%s\n' "$NEWPW" "$NEWPW" >"$S/typed"
+  (cd "$E2E/repo" && RP_ECHO_WAIT=1 exec python3 -I "$WORK/rp-driver.py" "$S/typed" bash "$WORK/rp-slow.sh") >"$S/out" 2>&1 </dev/null &
+  LPID=$!
+  e2e_reap 30
+  check "a driver that finds echo still on past its bound types nothing and says so" "3 1 0" \
+    "$RC $(grep -c '^rp-driver: echo still on after 1 s at prompt 1; nothing typed' "$S/out" || true) $(grep -cF -e "$NEWPW" "$S/out" || true)"
+fi
 export OPS_LOG_DIR=$E2E/logs-rp-foreign
 rp_run "$NEWPW"$'\n'"$NEWPW" ridge "$c1" some-real-client
 refused_untouched "a code outside the six demo copies is refused before the box is opened, nothing changed" "the password or a code is refused"
