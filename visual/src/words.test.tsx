@@ -437,8 +437,8 @@ describe('the root password walk, drawn', () => {
 const TEAM_PROOF: Record<string, (w: (typeof DICTIONARIES)['en']) => string[]> = {
   'operator-team:tm-1-list': (w) => [
     `heading: ${w.nav.operators}`,
-    `columnheader: ${w.team.colAddedBy}`,
-    `cell: ${DEMO_INVITED_NAME}`,
+    `columnheader: ${w.team.colPasskeys}`,
+    `cell: ${w.team.invited}`,
   ],
   'operator-team:tm-2-name': (w) => [
     `heading: ${w.team.newTitle}`,
