@@ -6,9 +6,9 @@ import { useTranslation } from 'react-i18next';
 
 import { type PageProps, refusal } from '../page';
 import { Dialog } from '../components/organisms/Dialog';
-import { DetailField } from '../components/molecules/DetailField';
 import { FormMessage } from '../components/molecules/FormMessage';
 import { SectionCard } from '../components/organisms/SectionCard';
+import { ICON_SIZES, TYPE } from '../design-system/tokens';
 
 /** A person's passkeys, the root's alone: how many they hold, and one press that opens a confirm, in a dialog, which removes them all, signing the person out everywhere, for a lost phone. It shows while one is held, and after a removal says so, by name. */
 export function PasskeysPanel({
@@ -53,11 +53,9 @@ export function PasskeysPanel({
           <FormMessage kind="success">{t('person.passkeysRemoved', { name })}</FormMessage>
         ) : (
           <>
-            <DetailField
-              label={t('person.passkeysTitle')}
-              value={t('person.passkeysHeld', { count: held })}
-            />
-            <Text c="dimmed">{t('person.passkeysText', { name })}</Text>
+            <Text>{t('person.passkeysHeld', { name, count: held })}</Text>
+            <Text {...TYPE.caption}>{t('person.passkeysWhat')}</Text>
+            <Text {...TYPE.caption}>{t('person.passkeysText', { name })}</Text>
             <ActionButton meaning="other" onClick={() => setAsking(true)}>
               {t('person.passkeysRemoveAll')}
             </ActionButton>
@@ -90,9 +88,16 @@ export function PasskeysPanel({
             ],
             danger: true,
           }}
-        >
-          <Text>{t('person.passkeysText', { name })}</Text>
-        </Dialog>
+          confirm={{
+            tone: 'danger',
+            icon: <IconFingerprint size={ICON_SIZES.mark} />,
+            lines: [
+              t('person.passkeysSignOut', { name }),
+              t('person.passkeysAgain', { name }),
+              t('person.passkeysGone'),
+            ],
+          }}
+        />
       )}
     </SectionCard>
   );

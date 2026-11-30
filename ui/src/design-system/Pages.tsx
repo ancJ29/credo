@@ -74,7 +74,7 @@ import { WaitingRows } from './SignUpStates';
 import { PALETTES } from './palettes';
 import { PICTURE, PICTURE_ON_COLOUR } from './Photos';
 import { SAMPLES, useLanguage } from './samples';
-import { TONES, TYPE, WEIGHTS } from './tokens';
+import { ICON_SIZES, TONES, TYPE, WEIGHTS } from './tokens';
 
 /** The day, the request and the photo the phone page's samples hold: no real person's. */
 const DAY = '2026-11-23';
@@ -836,43 +836,51 @@ const MADE_PASSWORD = 'k7Tq-92xv-Lm4d';
 function Confirm({ erase }: { erase: boolean }) {
   const { t } = useTranslation();
   const { shop } = SAMPLES[useLanguage()];
+  const [typed, setTyped] = useState('');
   return (
     <Stack p="md" gap="lg">
-      <div>
-        <PageHeader
-          title={t(erase ? 'operator.deleteClientTitle' : 'operator.rootTitle', { name: shop })}
-        />
-        {!erase && <Text c="dimmed">{t('operator.rootIntro', { name: shop })}</Text>}
-      </div>
-      {erase && (
-        <FormMessage kind="warning" standing title={CLIENT_CODE}>
-          {t('operator.deleteClientIntro', { name: shop })}
-        </FormMessage>
-      )}
-      <Panel>
-        <Stack gap="lg">
-          <TextInput
-            label={t(erase ? 'operator.deleteClientCodeLabel' : 'operator.rootCodeLabel')}
-            description={t(erase ? 'operator.deleteClientCodeHint' : 'operator.rootCodeHint', {
-              code: CLIENT_CODE,
-            })}
-            autoCapitalize="none"
-            autoComplete="off"
-            required
-          />
-          <Text {...TYPE.caption}>
-            {t(erase ? 'operator.deleteClientTouch' : 'operator.rootTouch')}
-          </Text>
-          <ActionRow>
-            <ActionButton meaning={erase ? 'danger' : 'main'} submit>
-              {t(erase ? 'operator.deleteClientMake' : 'operator.rootSet')}
-            </ActionButton>
-            <ActionButton meaning="other" to="/operator/clients">
-              {t('operator.back')}
-            </ActionButton>
-          </ActionRow>
-        </Stack>
-      </Panel>
+      <PageShell
+        title={t(erase ? 'operator.deleteClientTitle' : 'operator.rootTitle', { name: shop })}
+        subtitle={erase ? undefined : t('operator.rootIntro', { name: shop })}
+        back={{ href: '#', children: t('nav.clients') }}
+        status="ready"
+      >
+        {erase && (
+          <FormMessage kind="error" standing title={t('operator.undoneTitle')}>
+            {t('operator.deleteClientIntro', { name: shop })}
+          </FormMessage>
+        )}
+        <Panel>
+          <Stack gap="lg">
+            <TextInput
+              label={t(erase ? 'operator.deleteClientCodeLabel' : 'operator.rootCodeLabel')}
+              description={t(erase ? 'operator.deleteClientCodeHint' : 'operator.rootCodeHint', {
+                code: CLIENT_CODE,
+              })}
+              autoCapitalize="none"
+              autoComplete="off"
+              required
+              value={typed}
+              onChange={(event) => setTyped(event.currentTarget.value)}
+            />
+            <Text {...TYPE.caption}>
+              {t(erase ? 'operator.deleteClientTouch' : 'operator.rootTouch')}
+            </Text>
+            <ActionRow>
+              <ActionButton
+                meaning={erase ? 'danger' : 'main'}
+                submit
+                disabled={erase && typed !== CLIENT_CODE}
+              >
+                {t(erase ? 'operator.deleteClientMake' : 'operator.rootSet')}
+              </ActionButton>
+              <ActionButton meaning="other" to="/operator/clients">
+                {t('parts.cancel')}
+              </ActionButton>
+            </ActionRow>
+          </Stack>
+        </Panel>
+      </PageShell>
     </Stack>
   );
 }
@@ -882,21 +890,26 @@ function ConfirmMade() {
   const { t } = useTranslation();
   return (
     <Stack p="md" gap="lg">
-      <PageHeader title={t('operator.rootMadeTitle')} />
-      <FormMessage kind="success">{t('operator.rootMadeIntro')}</FormMessage>
-      <Panel>
-        <CopyText
-          value={MADE_PASSWORD}
-          label={t('operator.copy')}
-          about={t('operator.rootMadePassword')}
-          field={t('operator.rootMadePassword')}
-        />
-      </Panel>
-      <ActionRow>
-        <ActionButton meaning="main" to="/operator/clients">
-          {t('operator.back')}
-        </ActionButton>
-      </ActionRow>
+      <PageShell
+        title={t('operator.rootMadeTitle')}
+        back={{ href: '#', children: t('nav.clients') }}
+        status="ready"
+      >
+        <FormMessage kind="success">{t('operator.rootMadeIntro')}</FormMessage>
+        <Panel>
+          <CopyText
+            value={MADE_PASSWORD}
+            label={t('operator.copy')}
+            about={t('operator.rootMadePassword')}
+            field={t('operator.rootMadePassword')}
+          />
+        </Panel>
+        <ActionRow>
+          <ActionButton meaning="main" to="/operator/clients">
+            {t('operator.back')}
+          </ActionButton>
+        </ActionRow>
+      </PageShell>
     </Stack>
   );
 }
@@ -1035,11 +1048,9 @@ function PersonPasskeys({ asked }: { asked: boolean }) {
     <Stack p="md" gap="lg">
       <SectionCard icon={<IconFingerprint size={14} />} title={t('person.passkeysTitle')}>
         <Stack gap="sm" align="flex-start">
-          <DetailField
-            label={t('person.passkeysTitle')}
-            value={t('person.passkeysHeld', { count: 2 })}
-          />
-          <Text c="dimmed">{t('person.passkeysText', { name })}</Text>
+          <Text>{t('person.passkeysHeld', { name, count: 2 })}</Text>
+          <Text {...TYPE.caption}>{t('person.passkeysWhat')}</Text>
+          <Text {...TYPE.caption}>{t('person.passkeysText', { name })}</Text>
           <ActionButton meaning="other" onClick={() => setOpened(true)}>
             {asked ? t('person.passkeysAsk', { name }) : t('person.passkeysRemoveAll')}
           </ActionButton>
@@ -1054,9 +1065,16 @@ function PersonPasskeys({ asked }: { asked: boolean }) {
           others: [{ label: t('person.passkeysCancel'), onClick: close }],
           danger: true,
         }}
-      >
-        <Text>{t('person.passkeysText', { name })}</Text>
-      </Dialog>
+        confirm={{
+          tone: 'danger',
+          icon: <IconFingerprint size={ICON_SIZES.mark} />,
+          lines: [
+            t('person.passkeysSignOut', { name }),
+            t('person.passkeysAgain', { name }),
+            t('person.passkeysGone'),
+          ],
+        }}
+      />
     </Stack>
   );
 }

@@ -23,11 +23,11 @@ import { SAMPLES, useLanguage } from './samples';
 import { ICON_SIZES } from './tokens';
 
 /** The people the staff list's samples hold, as the list gives them to `RecordList`: their avatar letters, name with a short name for the first, code, department and position, phone, a switch (the last has left, so shows the chip), the QR code and password as quick acts and a menu. Every act does nothing. */
-function useSampleRecords(): RecordItem[] {
+function useSampleRecords(plain?: boolean): RecordItem[] {
   const { t } = useTranslation();
   const words = SAMPLES[useLanguage()];
   const nothing = () => undefined;
-  return words.people.map((person, at) => {
+  const records = words.people.map((person, at) => {
     const code = `NV-00${at + 1}`;
     const left = at === words.people.length - 1;
     const short = at === 0 ? words.shortName : undefined;
@@ -85,12 +85,16 @@ function useSampleRecords(): RecordItem[] {
       ],
     };
   });
+  // Plain titles: no press on a title and no status, as a list that only reads draws its records.
+  return plain
+    ? records.map(({ onOpen: _press, status: _status, ...rest }) => ({ ...rest }))
+    : records;
 }
 
 /** The staff list's records at the width the window gives, as the staff list draws them, with the note under them. */
-export function StaffRecords() {
+export function StaffRecords({ plain }: { plain?: boolean }) {
   const { t } = useTranslation();
-  const items = useSampleRecords();
+  const items = useSampleRecords(plain);
   return (
     <RecordList
       words={{
@@ -215,10 +219,10 @@ type State = { name: string; node: ReactNode; phone?: true; tablet?: true; pc?: 
 /** The records at each state its contract names: the table in a frame as wide as a PC, the rows as a tablet and the cards as a phone. */
 export const RecordListStates: State[] = contractOf('RecordList')!.states.map(({ name }) => ({
   name,
-  node: <StaffRecords />,
+  node: <StaffRecords plain={name === 'Plain titles'} />,
   ...(name === 'A table'
     ? { pc: true as const }
-    : name === 'Rows'
+    : name === 'Rows' || name === 'Plain titles'
       ? { tablet: true as const }
       : { phone: true as const }),
 }));

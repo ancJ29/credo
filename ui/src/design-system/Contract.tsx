@@ -16,6 +16,7 @@ import { Fold } from '../components/atoms/Fold';
 import { QrCode } from '../components/atoms/QrCode';
 import { SettingsSection } from '../components/atoms/SettingsSection';
 import { PersonAvatar } from '../components/atoms/PersonAvatar';
+import { PermissionChoice, type Decision } from '../components/atoms/PermissionChoice';
 import { SideSwitch } from '../components/atoms/SideSwitch';
 import { Tag } from '../components/atoms/Tag';
 import { OpenableRow } from '../components/molecules/OpenableRow';
@@ -590,6 +591,32 @@ function SideSwitchSample({ name }: { name: string }) {
 
 export const SideSwitchStates = platesOf('SideSwitch', ({ name }) => (
   <SideSwitchSample name={name} />
+));
+
+/** The choice of one permission at each of its states, drawn by the part itself: following the units above, allowed, refused; a press is drawn chosen. */
+function PermissionChoiceSample({ name }: { name: string }) {
+  const { t } = useTranslation();
+  const [value, setValue] = useState<Decision>(
+    { Follows: 'follow', Allowed: 'allow', Refused: 'refuse' }[name as 'Follows'] as Decision,
+  );
+  return (
+    <Stack w={394} maw="100%">
+      <PermissionChoice
+        label={t('permissions.staff_canView')}
+        value={value}
+        words={{
+          follow: t('permissions.follow'),
+          allow: t('permissions.allow'),
+          refuse: t('permissions.refuse'),
+        }}
+        onChange={setValue}
+      />
+    </Stack>
+  );
+}
+
+export const PermissionChoiceStates = platesOf('PermissionChoice', ({ name }) => (
+  <PermissionChoiceSample name={name} />
 ));
 
 /** The password's five rules at each of its states, drawn by the part itself: none met, the first three met, all met. */

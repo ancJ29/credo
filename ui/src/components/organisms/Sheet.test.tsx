@@ -142,4 +142,15 @@ describe('Sheet', () => {
 
     expect(close).toHaveBeenCalledOnce();
   });
+
+  it('is pinned to the screen’s edge and never wider than the screen, so at 768 it does not hang off', () => {
+    draw(<Sheet {...base} />);
+
+    expect(document.querySelector('.mantine-Drawer-inner')!.getAttribute('style') ?? '').toContain(
+      'inset-inline-start: 0',
+    );
+    expect(document.querySelector('.mantine-Drawer-root')!.getAttribute('style') ?? '').toContain(
+      'min(480px, 100%)',
+    );
+  });
 });

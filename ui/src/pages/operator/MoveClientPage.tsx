@@ -1,5 +1,5 @@
 import { HOME_BOX, type MoveClientReply, type MoveClientRequest } from '@credo/shared';
-import { Paper, Stack, Text } from '@mantine/core';
+import { Stack, Text } from '@mantine/core';
 import { ActionRow } from '../../components/atoms/ActionRow';
 import { type SubmitEvent, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -14,7 +14,8 @@ import { TYPE } from '../../design-system/tokens';
 import { FormMessage } from '../../components/molecules/FormMessage';
 import { PageState } from '../../components/organisms/PageState';
 import { ActionButton } from '../../components/atoms/ActionButton';
-import { PageHeader } from '../../components/organisms/PageHeader';
+import { Panel } from '../../components/organisms/Panel';
+import { PageShell } from '../../parts/PageShell';
 
 type Props = {
   api: Api;
@@ -154,11 +155,12 @@ export function MoveClientPage({ api, passkeys, onSignedOut, wait = sleep }: Pro
           {back}
         </Stack>
       ) : (
-        <Stack gap="lg">
-          <div>
-            <PageHeader title={t('operator.moveTitle', { name: client.name })} />
-            <Text c="dimmed">{t('operator.moveHere', { name: client.name, box: here })}</Text>
-          </div>
+        <PageShell
+          title={t('operator.moveTitle', { name: client.name })}
+          subtitle={t('operator.moveHere', { name: client.name, box: here })}
+          back={{ href: '/operator/clients', children: t('nav.clients') }}
+          status="ready"
+        >
           <FormMessage kind="warning" standing title={client.code}>
             {t('operator.moveIntro')}
           </FormMessage>
@@ -207,7 +209,7 @@ export function MoveClientPage({ api, passkeys, onSignedOut, wait = sleep }: Pro
             </Stack>
           ) : (
             <form onSubmit={submit}>
-              <Paper withBorder p="md">
+              <Panel>
                 <Stack gap="lg">
                   <BoxChoice
                     label={t('operator.moveBox')}
@@ -221,13 +223,15 @@ export function MoveClientPage({ api, passkeys, onSignedOut, wait = sleep }: Pro
                     <ActionButton meaning="main" submit busy={busy} disabled={picked === ''}>
                       {t('operator.moveMake')}
                     </ActionButton>
-                    {back}
+                    <ActionButton meaning="other" to="/operator/clients">
+                      {t('parts.cancel')}
+                    </ActionButton>
                   </ActionRow>
                 </Stack>
-              </Paper>
+              </Panel>
             </form>
           )}
-        </Stack>
+        </PageShell>
       )}
     </Loaded>
   );

@@ -1,4 +1,4 @@
-import { Paper, Stack, Text } from '@mantine/core';
+import { Stack, Text } from '@mantine/core';
 import { ActionRow } from '../../components/atoms/ActionRow';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -12,7 +12,8 @@ import { TYPE } from '../../design-system/tokens';
 import { FormMessage } from '../../components/molecules/FormMessage';
 import { PageState } from '../../components/organisms/PageState';
 import { ActionButton } from '../../components/atoms/ActionButton';
-import { PageHeader } from '../../components/organisms/PageHeader';
+import { Panel } from '../../components/organisms/Panel';
+import { PageShell } from '../../parts/PageShell';
 
 type Props = { api: Api; passkeys: Passkeys; onSignedOut: () => void };
 
@@ -68,13 +69,16 @@ export function DeleteOperatorPage({ api, passkeys, onSignedOut }: Props) {
           {back}
         </Stack>
       ) : (
-        <Stack gap="lg">
-          <div>
-            <PageHeader title={t('team.deleteTitle', { name: colleague.name })} />
-            <Text c="dimmed">{t('team.deleteIntro', { name: colleague.name })}</Text>
-          </div>
+        <PageShell
+          title={t('team.deleteTitle', { name: colleague.name })}
+          back={{ href: '/operator/operators', children: t('nav.operators') }}
+          status="ready"
+        >
+          <FormMessage kind="error" standing title={t('team.undoneTitle')}>
+            {t('team.deleteIntro', { name: colleague.name })}
+          </FormMessage>
           {problem !== null && <FormMessage kind="error">{t(PROBLEM[problem])}</FormMessage>}
-          <Paper withBorder p="md">
+          <Panel>
             <Stack gap="lg">
               <Text {...TYPE.caption}>{t('team.deleteTouch')}</Text>
               <ActionRow>
@@ -84,8 +88,8 @@ export function DeleteOperatorPage({ api, passkeys, onSignedOut }: Props) {
                 {back}
               </ActionRow>
             </Stack>
-          </Paper>
-        </Stack>
+          </Panel>
+        </PageShell>
       )}
     </Loaded>
   );

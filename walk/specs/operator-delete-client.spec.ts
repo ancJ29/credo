@@ -89,12 +89,14 @@ async function walk(page: Page, language: Language, width: number) {
   await expect(page.getByRole('button', { name: words.operator.deleteClientMake })).toBeVisible();
   await at('dc-1-page');
 
-  // 2. The wrong code typed: refused on the page, nothing sent.
+  // 2. The wrong code typed: the red button stays shut, nothing can be sent.
   await open(page, language);
   await expect(form).toBeVisible();
   await code().fill('binh-an');
-  await press(words.operator.deleteClientMake);
-  await expect(page.getByRole('alert')).toHaveText(words.operator.rootCodeWrong);
+  await expect(
+    page.getByRole('button', { name: words.operator.deleteClientMake, exact: true }),
+  ).toBeDisabled();
+  await expect(page.getByRole('alert')).toHaveCount(0);
   await unfocus();
   await at('dc-2-code');
 

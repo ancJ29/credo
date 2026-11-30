@@ -1,5 +1,5 @@
 import { normaliseClientCode } from '@credo/shared';
-import { Paper, Stack, Text, TextInput } from '@mantine/core';
+import { Stack, Text, TextInput } from '@mantine/core';
 import { ActionRow } from '../../components/atoms/ActionRow';
 import { type SubmitEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -12,14 +12,14 @@ import { touch } from '../../touch';
 import { TYPE } from '../../design-system/tokens';
 import { FormMessage } from '../../components/molecules/FormMessage';
 import { ActionButton } from '../../components/atoms/ActionButton';
-import { PageHeader } from '../../components/organisms/PageHeader';
+import { Panel } from '../../components/organisms/Panel';
+import { PageShell } from '../../parts/PageShell';
 
 type Props = { api: Api; passkeys: Passkeys; onSignedOut: () => void };
 
-type Problem = 'code' | 'notGiven' | 'failed';
+type Problem = 'notGiven' | 'failed';
 
 const PROBLEM = {
-  code: 'operator.rootCodeWrong',
   notGiven: 'passkey.notGiven',
   failed: 'operator.deleteClientFailed',
 } as const;
@@ -39,6 +39,8 @@ export function DeleteClientPage({ api, passkeys, onSignedOut }: Props) {
   const loaded = useLoad(['clients'], () => api.listClients(), { onSignedOut });
   const client = loaded.data?.find((item) => item.code === code);
   const [typed, setTyped] = useState('');
+  /** The red press stays shut until the client's code is typed, so no wrong code is ever sent. */
+  const codeTyped = normaliseClientCode(typed) === code;
   const [problem, setProblem] = useState<Problem | null>(null);
   const [busy, setBusy] = useState(false);
   /** The records the last press left, while the page presses on. */
@@ -92,7 +94,6 @@ export function DeleteClientPage({ api, passkeys, onSignedOut }: Props) {
   const submit = (event: SubmitEvent) => {
     event.preventDefault();
     setProblem(null);
-    if (normaliseClientCode(typed) !== code) return setProblem('code');
     void give();
   };
 
@@ -127,11 +128,12 @@ export function DeleteClientPage({ api, passkeys, onSignedOut }: Props) {
           {back}
         </Stack>
       ) : (
-        <Stack gap="lg">
-          <div>
-            <PageHeader title={t('operator.deleteClientTitle', { name: client.name })} />
-          </div>
-          <FormMessage kind="warning" standing title={client.code}>
+        <PageShell
+          title={t('operator.deleteClientTitle', { name: client.name })}
+          back={{ href: '/operator/clients', children: t('nav.clients') }}
+          status="ready"
+        >
+          <FormMessage kind="error" standing title={t('operator.undoneTitle')}>
             {t('operator.deleteClientIntro', { name: client.name })}
           </FormMessage>
           {problem !== null && <FormMessage kind="error">{t(PROBLEM[problem])}</FormMessage>}
@@ -139,7 +141,7 @@ export function DeleteClientPage({ api, passkeys, onSignedOut }: Props) {
             <FormMessage kind="info">{t('operator.deleteClientLeft', { count: left })}</FormMessage>
           )}
           <form onSubmit={submit}>
-            <Paper withBorder p="md">
+            <Panel>
               <Stack gap="lg">
                 <TextInput
                   label={t('operator.deleteClientCodeLabel')}
@@ -152,15 +154,17 @@ export function DeleteClientPage({ api, passkeys, onSignedOut }: Props) {
                 />
                 <Text {...TYPE.caption}>{t('operator.deleteClientTouch')}</Text>
                 <ActionRow>
-                  <ActionButton meaning="danger" submit busy={busy}>
+                  <ActionButton meaning="danger" submit busy={busy} disabled={!codeTyped}>
                     {t('operator.deleteClientMake')}
                   </ActionButton>
-                  {back}
+                  <ActionButton meaning="other" to="/operator/clients">
+                    {t('parts.cancel')}
+                  </ActionButton>
                 </ActionRow>
               </Stack>
-            </Paper>
+            </Panel>
           </form>
-        </Stack>
+        </PageShell>
       )}
     </Loaded>
   );

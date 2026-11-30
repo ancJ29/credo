@@ -16,6 +16,14 @@ describe('OperatorSignIn', () => {
     expect(screen.getByRole('heading', { level: 2 }).textContent).toBe(words.operator.signIn);
   });
 
+  it('lets the button’s words wrap on a narrow phone, never cut: it grows taller instead', () => {
+    draw(<OperatorSignIn status="idle" onSubmit={vi.fn()} />, 'vi');
+
+    const button = screen.getByRole('button');
+    expect(button.style.height).toBe('auto');
+    expect(button.querySelector<HTMLElement>('[class*="label"]')?.style.whiteSpace).toBe('normal');
+  });
+
   it('says it in Vietnamese too', () => {
     draw(<OperatorSignIn status="idle" onSubmit={vi.fn()} />, 'vi');
 

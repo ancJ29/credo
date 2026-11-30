@@ -196,7 +196,13 @@ describe('a person’s passkeys', () => {
     await user.keyboard('{Escape}');
 
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(screen.getByText(words.person.passkeysHeld.replace('{{count}}', '2'))).toBeTruthy();
+    expect(
+      screen.getByText(
+        words.person.passkeysHeld
+          .replace('{{name}}', person('EMP-0001').name)
+          .replace('{{count}}', '2'),
+      ),
+    ).toBeTruthy();
     expect(api.removePersonPasskeys).not.toHaveBeenCalled();
   });
 });

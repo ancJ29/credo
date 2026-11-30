@@ -4,18 +4,19 @@ import {
   avatarLetters,
   type Employee,
   type EmployeeDoc,
-  fieldValueShown,
   type Language,
   type StaffSetup,
   staffConfig,
 } from '@credo/shared';
-import { Group, NativeSelect, TextInput } from '@mantine/core';
+import { Group, NativeSelect, Stack, TextInput } from '@mantine/core';
+import { Fold } from '../../components/atoms/Fold';
+import { usePhone } from '../../usePhone';
 import { ActionRow } from '../../components/atoms/ActionRow';
 import { PageState } from '../../components/organisms/PageState';
 import { RecordList, type RecordItem } from '../../components/organisms/RecordList';
 import {
   IconEye,
-  IconKey,
+  IconId,
   IconLock,
   IconMail,
   IconPencil,
@@ -43,6 +44,7 @@ import { QuickView } from '../../parts/QuickView';
 import { SwitchOffDialog } from '../../parts/SwitchOffDialog';
 import { actsOf } from '../../staffActs';
 import { saveStaffTemplate } from '../../staffTemplate';
+import { ownValueShown } from '../../ownValue';
 import { phoneOf, phoneShown, unitName } from '../../staffNames';
 import {
   type Criteria,
@@ -186,7 +188,7 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
       cells: [
         [department, position].filter((unit) => unit !== null),
         phoneShown(phone),
-        ...columns.map((field) => fieldValueShown(field, person.extra[field.key], language)),
+        ...columns.map((field) => ownValueShown(field, person.extra[field.key], language) || '—'),
       ],
       status: may.switch ? (
         <StatusSwitch name={person.name} on={!person.archived} onPress={act('switch')} />
@@ -238,7 +240,7 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
           ? [
               {
                 label: t('person.openCode'),
-                icon: <IconKey size={ICON_SIZES.field} />,
+                icon: <IconId size={ICON_SIZES.field} />,
                 onClick: act('code'),
               },
             ]
@@ -289,6 +291,13 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
 
   // Nobody yet: the list's heading and filters give way to the empty state, which carries the acts.
   const nobody = loaded.data !== null && everyone.length === 0;
+  // On a phone the selects fold under one row that says how many are set, so the first person shows on the first screen.
+  const onPhone = usePhone();
+  const filtersSet =
+    Number(criteria.status !== 'active') +
+    Number(criteria.department !== '') +
+    Number(criteria.position !== '') +
+    Object.values(criteria.choices).filter(Boolean).length;
   const add = can(user, 'staff.canCreate') && (
     <ActionButton meaning="main" to={`/staff/new${search}`}>
       {t('staff.add')}
@@ -299,6 +308,75 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
     <ActionButton meaning="other" to="/staff/import">
       {t('staff.import')}
     </ActionButton>
+  );
+
+  const searchBox = (
+    <TextInput
+      {...named(t('staff.search'))}
+      className={classes.search}
+      leftSection={<IconSearch size={16} />}
+      placeholder={t('staff.searchPlaceholder')}
+      value={typed}
+      onChange={(event) => {
+        setTyped(event.currentTarget.value);
+        if (!composing.current) narrow({ q: event.currentTarget.value });
+      }}
+      onCompositionStart={() => {
+        composing.current = true;
+      }}
+      onCompositionEnd={(event) => {
+        composing.current = false;
+        narrow({ q: event.currentTarget.value });
+      }}
+    />
+  );
+  const selects = (
+    <>
+      <NativeSelect
+        {...named(t('staff.status'))}
+        value={criteria.status}
+        onChange={(event) => narrow({ status: event.currentTarget.value as Status })}
+        data={[
+          { value: 'active', label: t('staff.statusActive') },
+          { value: 'inactive', label: t('staff.statusInactive') },
+          { value: 'all', label: t('staff.statusAll') },
+        ]}
+      />
+      {unitFilter(
+        t('staff.filterDepartment'),
+        t('staff.filterAllDepartments'),
+        'department',
+        setup.departments,
+      )}
+      {unitFilter(
+        t('staff.filterPosition'),
+        t('staff.filterAllPositions'),
+        'position',
+        setup.positions,
+      )}
+      {choices.map((field) => (
+        <NativeSelect
+          key={field.key}
+          {...named(field.label[language])}
+          value={criteria.choices[field.key] ?? ''}
+          onChange={(event) =>
+            narrow({ choices: { ...criteria.choices, [field.key]: event.currentTarget.value } })
+          }
+          data={[
+            {
+              value: '',
+              label: t('staff.filterAllOf', {
+                field: lowerFirst(field.label[language], language),
+              }),
+            },
+            ...field.options.map((option) => ({
+              value: option.value,
+              label: option.label[language],
+            })),
+          ]}
+        />
+      ))}
+    </>
   );
 
   return (
@@ -326,72 +404,27 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
         </ActionRow>
       }
     >
-      {!nobody && (
-        <div className={classes.filters}>
-          <TextInput
-            {...named(t('staff.search'))}
-            className={classes.search}
-            leftSection={<IconSearch size={16} />}
-            placeholder={t('staff.searchPlaceholder')}
-            value={typed}
-            onChange={(event) => {
-              setTyped(event.currentTarget.value);
-              if (!composing.current) narrow({ q: event.currentTarget.value });
-            }}
-            onCompositionStart={() => {
-              composing.current = true;
-            }}
-            onCompositionEnd={(event) => {
-              composing.current = false;
-              narrow({ q: event.currentTarget.value });
-            }}
-          />
-          <NativeSelect
-            {...named(t('staff.status'))}
-            value={criteria.status}
-            onChange={(event) => narrow({ status: event.currentTarget.value as Status })}
-            data={[
-              { value: 'active', label: t('staff.statusActive') },
-              { value: 'inactive', label: t('staff.statusInactive') },
-              { value: 'all', label: t('staff.statusAll') },
-            ]}
-          />
-          {unitFilter(
-            t('staff.filterDepartment'),
-            t('staff.filterAllDepartments'),
-            'department',
-            setup.departments,
-          )}
-          {unitFilter(
-            t('staff.filterPosition'),
-            t('staff.filterAllPositions'),
-            'position',
-            setup.positions,
-          )}
-          {choices.map((field) => (
-            <NativeSelect
-              key={field.key}
-              {...named(field.label[language])}
-              value={criteria.choices[field.key] ?? ''}
-              onChange={(event) =>
-                narrow({ choices: { ...criteria.choices, [field.key]: event.currentTarget.value } })
+      {!nobody &&
+        (onPhone ? (
+          <Stack gap="xs">
+            {searchBox}
+            <Fold
+              title={t('staff.filters')}
+              line={
+                filtersSet === 0
+                  ? t('staff.filtersNone')
+                  : t('staff.filtersSet', { count: filtersSet })
               }
-              data={[
-                {
-                  value: '',
-                  label: t('staff.filterAllOf', {
-                    field: lowerFirst(field.label[language], language),
-                  }),
-                },
-                ...field.options.map((option) => ({
-                  value: option.value,
-                  label: option.label[language],
-                })),
-              ]}
-            />
-          ))}
-        </div>
-      )}
+            >
+              <Stack>{selects}</Stack>
+            </Fold>
+          </Stack>
+        ) : (
+          <div className={classes.filters}>
+            {searchBox}
+            {selects}
+          </div>
+        ))}
       {nobody ? (
         <PageState
           state="empty"

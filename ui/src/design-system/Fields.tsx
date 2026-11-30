@@ -12,6 +12,7 @@ import {
 import { IconSearch } from '@tabler/icons-react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Fold } from '../components/atoms/Fold';
 import { PALETTES } from './palettes';
 import { SAMPLES, useLanguage } from './samples';
 
@@ -40,6 +41,7 @@ export const FieldStates: { name: string; node: ReactNode }[] = [
   { name: 'File', node: <FileField /> },
   { name: 'Colour', node: <ColourField /> },
   { name: 'Filter bar', node: <FilterBar /> },
+  { name: 'Filters folded', node: <FilterFold /> },
 ];
 
 /** A text field: the staff code, its rule as the hint and its refusal as the error. */
@@ -168,5 +170,29 @@ export function FilterBar() {
         w={155}
       />
     </Group>
+  );
+}
+
+/** The staff list's filters on a phone: the search, and under it one folded row, "Filters", that says how many are set and opens the selects. */
+export function FilterFold() {
+  const { t } = useTranslation();
+  return (
+    <Stack gap="xs" w={394} maw="100%">
+      <TextInput
+        aria-label={t('staff.search')}
+        leftSection={<IconSearch size={16} />}
+        placeholder={t('staff.searchPlaceholder')}
+      />
+      <Fold title={t('staff.filters')} line={t('staff.filtersSet', { count: 2 })}>
+        <Stack>
+          <NativeSelect label={t('staff.status')} data={[t('staff.statusActive')]} />
+          <NativeSelect
+            label={t('staff.filterDepartment')}
+            data={[t('staff.filterAllDepartments')]}
+          />
+          <NativeSelect label={t('staff.filterPosition')} data={[t('staff.filterAllPositions')]} />
+        </Stack>
+      </Fold>
+    </Stack>
   );
 }

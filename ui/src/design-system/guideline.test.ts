@@ -353,9 +353,29 @@ const RAW_FILES: Record<string, string> = {
   'parts/IdentityFields.tsx': 'an Accordion',
 };
 
+/** The files that still draw a bordered `Paper` of their own, where `Panel` is the framed block: the deliveries' and orders' pages, the import's, the own-password page, the team's two forms and `MorePage`, moved to `Panel` when next touched. */
+const PAPER_FILES = [
+  'pages/MorePage.tsx',
+  'pages/client/MyDeliveryPage.tsx',
+  'pages/client/DriverDayPage.tsx',
+  'pages/client/ListImportPage.tsx',
+  'pages/client/DeliveryPage.tsx',
+  'pages/client/DeliveriesPage.tsx',
+  'pages/operator/ServicesPage.tsx',
+  'pages/client/MyDeliveriesPage.tsx',
+  'pages/client/ImportPage.tsx',
+  'pages/client/OwnPasswordPage.tsx',
+  'pages/operator/AddOperatorPage.tsx',
+  'pages/operator/OperatorLinkPage.tsx',
+  'parts/OrderParts.tsx',
+  'parts/IconPreview.tsx',
+];
+
 /** What a source draws itself that a part decides: a page title, a table's least width, a `Button`, a Modal, Drawer, Tabs, Menu, Avatar or Accordion. */
-function drawnRaw(source: string) {
+function drawnRaw(source: string, path = '') {
   const found: string[] = [];
+  if (/<Paper\b[^>]*\bwithBorder\b/.test(source) && !PAPER_FILES.includes(path))
+    found.push('a bordered Paper');
   if (/<Title \{\.\.\.TYPE\.pageTitle\}/.test(source)) found.push('a page title');
   if (/minWidth=\{/.test(source)) found.push('a least width');
   if (/<Button\b/.test(source)) found.push('a Button');
@@ -367,7 +387,7 @@ function drawnRaw(source: string) {
 }
 
 describe('The screens’ page base', () => {
-  it('222 case 15: no screen draws a page title, a least width, a Button, a Modal, a Drawer, Tabs, a Menu, an Avatar or an Accordion, but the four door files, whose Buttons stay, and the four files named in RAW_FILES', () => {
+  it('222 case 15: no screen draws a page title, a least width, a Button, a Modal, a Drawer, Tabs, a Menu, an Avatar, an Accordion or a bordered Paper, but the four door files, whose Buttons stay, and the four files named in RAW_FILES', () => {
     expect(drawnRaw('<Title {...TYPE.pageTitle}>x</Title>')).toEqual(['a page title']);
     expect(drawnRaw('<Table.ScrollContainer minWidth={640}>')).toEqual(['a least width']);
     expect(drawnRaw('<Button>x</Button>')).toEqual(['a Button']);
@@ -376,6 +396,14 @@ describe('The screens’ page base', () => {
     expect(drawnRaw('<Tabs value="a"><Tabs.Tab value="a" /></Tabs>')).toEqual(['a Tabs']);
     expect(drawnRaw('<Menu><Menu.Item>x</Menu.Item></Menu>')).toEqual(['a Menu']);
     expect(drawnRaw('<Avatar src="x" />')).toEqual(['an Avatar']);
+    expect(drawnRaw('<Paper withBorder p="md">', 'pages/operator/X.tsx')).toEqual([
+      'a bordered Paper',
+    ]);
+    expect(drawnRaw('<Paper\n  p="md"\n  withBorder\n>', 'pages/x.tsx')).toEqual([
+      'a bordered Paper',
+    ]);
+    expect(drawnRaw('<Paper withBorder p="md">', PAPER_FILES[0])).toEqual([]);
+    expect(drawnRaw('<Paper p="md"><Panel>x</Panel>', 'pages/x.tsx')).toEqual([]);
     expect(drawnRaw('<Accordion><Accordion.Item value="a" /></Accordion>')).toEqual([
       'an Accordion',
     ]);
@@ -394,7 +422,7 @@ describe('The screens’ page base', () => {
     );
     const found = screens
       .filter(([path]) => !DOOR_FILES.includes(path) && !(path in RAW_FILES))
-      .flatMap(([path, source]) => drawnRaw(source).map((what) => `${path} draws ${what}`));
+      .flatMap(([path, source]) => drawnRaw(source, path).map((what) => `${path} draws ${what}`));
     expect(found).toEqual([]);
     const doors = screens
       .filter(([path]) => DOOR_FILES.includes(path))

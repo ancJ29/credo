@@ -1,17 +1,15 @@
 import type { ClientListItem, StaffSwitches, StaffSwitchesReply } from '@credo/shared';
-import { Checkbox, Paper, Stack, Text } from '@mantine/core';
+import { Checkbox, Stack } from '@mantine/core';
 import { type SubmitEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router';
 import type { Api } from '../../api';
 import { ActionButton } from '../../components/atoms/ActionButton';
-import { ActionRow } from '../../components/atoms/ActionRow';
-import { FormMessage } from '../../components/molecules/FormMessage';
 import { TickGroup } from '../../components/molecules/TickGroup';
-import { PageHeader } from '../../components/organisms/PageHeader';
 import { PageState } from '../../components/organisms/PageState';
 import { Loaded } from '../../frame/Loaded';
 import { refusal, useLoad } from '../../page';
+import { TicksPage } from '../../parts/TicksPage';
 
 type Props = { api: Api; onSignedOut: () => void };
 
@@ -71,54 +69,47 @@ function SwitchesForm({ api, client, first, onSignedOut }: FormProps) {
   }
 
   return (
-    <Stack gap="lg">
-      <div>
-        <PageHeader title={t('operator.switchesTitle', { name: client.name })} />
-        <Text c="dimmed">{t('operator.switchesIntro', { name: client.name })}</Text>
-      </div>
-      {outcome !== null && (
-        <FormMessage kind={OUTCOME[outcome].kind}>{t(OUTCOME[outcome].word)}</FormMessage>
-      )}
-      <form onSubmit={(event) => void save(event)}>
-        <Paper withBorder p="md">
-          <Stack gap="lg">
-            <Checkbox
-              label={t('setup.fieldShortName')}
-              description={t('operator.switchesShortNameLine')}
-              checked={ticks.shortName}
-              onChange={(event) => tick('shortName', event.currentTarget.checked)}
-            />
-            <Checkbox
-              label={t('setup.fieldPhoto')}
-              description={t('operator.switchesPhotoLine')}
-              checked={ticks.avatar}
-              onChange={(event) => tick('avatar', event.currentTarget.checked)}
-            />
-            <Checkbox
-              label={t('setup.fieldPersonalPhone')}
-              description={t('operator.switchesPhoneLine')}
-              checked={ticks.personalPhone}
-              onChange={(event) => tick('personalPhone', event.currentTarget.checked)}
-            />
-            <TickGroup
-              label={t('setup.fieldPersonal')}
-              line={t('setup.fieldPersonalLine')}
-              note={t('setup.fieldPersonalNote')}
-              items={PERSONAL.map(([key, word]) => ({ key, label: t(word), ticked: ticks[key] }))}
-              onChange={(key, ticked) => tick(key as keyof StaffSwitches, ticked)}
-            />
-            <ActionRow>
-              <ActionButton meaning="main" submit busy={busy}>
-                {t('operator.switchesSave')}
-              </ActionButton>
-              <ActionButton meaning="other" to="/operator/clients">
-                {t('operator.back')}
-              </ActionButton>
-            </ActionRow>
-          </Stack>
-        </Paper>
-      </form>
-    </Stack>
+    <TicksPage
+      title={t('operator.switchesTitle', { name: client.name })}
+      intro={t('operator.switchesIntro', { name: client.name })}
+      back={{ href: '/operator/clients', children: t('nav.clients') }}
+      message={
+        outcome === null
+          ? undefined
+          : { kind: OUTCOME[outcome].kind, text: t(OUTCOME[outcome].word) }
+      }
+      saveLabel={t('operator.switchesSave')}
+      busy={busy}
+      onSubmit={(event) => void save(event)}
+    >
+      <Stack gap="lg">
+        <Checkbox
+          label={t('setup.fieldShortName')}
+          description={t('operator.switchesShortNameLine')}
+          checked={ticks.shortName}
+          onChange={(event) => tick('shortName', event.currentTarget.checked)}
+        />
+        <Checkbox
+          label={t('setup.fieldPhoto')}
+          description={t('operator.switchesPhotoLine')}
+          checked={ticks.avatar}
+          onChange={(event) => tick('avatar', event.currentTarget.checked)}
+        />
+        <Checkbox
+          label={t('setup.fieldPersonalPhone')}
+          description={t('operator.switchesPhoneLine')}
+          checked={ticks.personalPhone}
+          onChange={(event) => tick('personalPhone', event.currentTarget.checked)}
+        />
+        <TickGroup
+          label={t('setup.fieldPersonal')}
+          line={t('setup.fieldPersonalLine')}
+          note={t('setup.fieldPersonalNote')}
+          items={PERSONAL.map(([key, word]) => ({ key, label: t(word), ticked: ticks[key] }))}
+          onChange={(key, ticked) => tick(key as keyof StaffSwitches, ticked)}
+        />
+      </Stack>
+    </TicksPage>
   );
 }
 

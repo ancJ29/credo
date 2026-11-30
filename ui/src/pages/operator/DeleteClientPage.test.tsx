@@ -28,7 +28,18 @@ describe('a client deleted whole', () => {
     expect(
       screen.getByText(words.operator.deleteClientIntro.replace('{{name}}', 'Hoa Sen')),
     ).toBeTruthy();
+    // The warning is titled by the danger, in red, not by the client's code; a way back stands above the title.
+    expect(screen.getByRole('note').textContent).toContain(words.operator.undoneTitle);
+    expect(
+      screen
+        .getAllByRole('link', { name: words.nav.clients })
+        .filter((one) => !one.hasAttribute('aria-current'))[0]
+        ?.getAttribute('href'),
+    ).toBe('/operator/clients');
+    // The red press stays shut until the code is typed.
+    expect((await deleteButton()).hasAttribute('disabled')).toBe(true);
     await userEvent.type(await codeBox(), 'hoa-sen');
+    expect((await deleteButton()).hasAttribute('disabled')).toBe(false);
     await userEvent.click(await deleteButton());
 
     expect(await screen.findByRole('heading', { level: 2, name: words.nav.clients })).toBeTruthy();
@@ -40,12 +51,12 @@ describe('a client deleted whole', () => {
     expect(screen.queryByRole('cell', { name: 'hoa-sen' })).toBeNull();
   });
 
-  it('the code typed wrong makes no touch and no call', async () => {
+  it('the code typed wrong leaves the red press shut, even on Enter: no touch and no call', async () => {
     const { api } = open();
-    await userEvent.type(await codeBox(), 'binh-an');
-    await userEvent.click(await deleteButton());
+    await userEvent.type(await codeBox(), 'binh-an{Enter}');
 
-    expect((await screen.findByRole('alert')).textContent).toBe(words.operator.rootCodeWrong);
+    expect((await deleteButton()).hasAttribute('disabled')).toBe(true);
+    expect(screen.queryByRole('alert')).toBeNull();
     expect(api.operatorPasskeyConfirmOptions).not.toHaveBeenCalled();
     expect(api.deleteClient).not.toHaveBeenCalled();
   });
