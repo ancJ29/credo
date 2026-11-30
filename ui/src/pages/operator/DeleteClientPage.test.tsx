@@ -32,10 +32,13 @@ describe('a client deleted whole', () => {
     expect(screen.getByRole('note').textContent).toContain(words.operator.undoneTitle);
     expect(
       screen
-        .getAllByRole('link', { name: words.nav.clients })
-        .filter((one) => !one.hasAttribute('aria-current'))[0]
-        ?.getAttribute('href'),
-    ).toBe('/operator/clients');
+        .getAllByRole('link', { name: 'Hoa Sen' })
+        .filter((one) => !one.hasAttribute('aria-current'))
+        .map((one) => one.getAttribute('href')),
+    ).toEqual(['/operator/clients/hoa-sen']);
+    expect(screen.getByRole('link', { name: words.parts.cancel }).getAttribute('href')).toBe(
+      '/operator/clients/hoa-sen',
+    );
     // The red press stays shut until the code is typed.
     expect((await deleteButton()).hasAttribute('disabled')).toBe(true);
     await userEvent.type(await codeBox(), 'hoa-sen');

@@ -43,17 +43,19 @@ describe('a client’s root password set anew', () => {
     expect(screen.getByText(words.operator.rootEmptyHint, { exact: false })).toBeTruthy();
   });
 
-  it('Has a way back above the title and a Cancel at the foot of the form', async () => {
+  it('Has one way back above the title and a Cancel at the foot of the form, both to the company’s page', async () => {
     open();
     await screen.findByLabelText(labelled(words.operator.rootCodeLabel));
 
     expect(
       screen
-        .getAllByRole('link', { name: words.nav.clients })
-        .filter((one) => !one.hasAttribute('aria-current'))[0]
-        ?.getAttribute('href'),
-    ).toBe('/operator/clients');
-    expect(screen.getByRole('link', { name: words.parts.cancel })).toBeTruthy();
+        .getAllByRole('link', { name: 'Hoa Sen' })
+        .filter((one) => !one.hasAttribute('aria-current'))
+        .map((one) => one.getAttribute('href')),
+    ).toEqual(['/operator/clients/hoa-sen']);
+    expect(screen.getByRole('link', { name: words.parts.cancel }).getAttribute('href')).toBe(
+      '/operator/clients/hoa-sen',
+    );
   });
 
   it('Nothing is sent until the code is typed: another code is refused on the form and the touch is not asked', async () => {
@@ -125,8 +127,17 @@ describe('a client’s root password set anew', () => {
       screen.getByRole('button', { name: `Copy: ${words.operator.rootMadePassword}` }),
     ).toBeTruthy();
 
-    await userEvent.click(screen.getByRole('link', { name: words.operator.back }));
-    await screen.findAllByRole('row');
+    // the one way back stands above the title; the bottom one is gone
+    expect(screen.queryByRole('link', { name: words.operator.back })).toBeNull();
+    await userEvent.click(screen.getByRole('link', { name: 'Hoa Sen' }));
+    expect(
+      await screen.findByRole('heading', {
+        level: 2,
+        name: words.operator.companyTitle
+          .replace('{{name}}', 'Hoa Sen')
+          .replace('{{code}}', 'hoa-sen'),
+      }),
+    ).toBeTruthy();
     expect(document.body.innerHTML).not.toContain(MADE);
   });
 
