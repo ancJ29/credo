@@ -1237,8 +1237,8 @@ export const ENTRIES: Entry[] = [
     name: 'QrCode',
     kind: 'Marks',
     description:
-      'A QR code drawn as SVG in the browser: `value` is what a phone reads, `label` what a screen reader says. Only the page that shows a sign-in link imports this, so no other page loads it.',
-    props: 'value: string · label: string',
+      'A QR code drawn as SVG in the browser: `value` is what a phone reads, `label` what a screen reader says. Given `mark`, a scan mark sits in its middle, over the modules it clears, and the error correction rises from M to H (30 % of the code may be lost) so a phone still reads it. Only the page that shows a sign-in link imports this, so no other page loads it.',
+    props: 'value: string · label: string · mark?: boolean',
     useWhen: ['A sign-in link is shown as a code a phone reads.'],
     dontUseWhen: [
       'A link to copy or follow as words: that is CopyText’s.',
@@ -1757,9 +1757,9 @@ export const ENTRIES: Entry[] = [
     name: 'Dialog',
     kind: 'Overlays',
     description:
-      'The dialog an act on one record opens over its page: a title and the subject under it, what it holds, an optional problem and a foot of acts, the main last and a danger set at the start; a confirm adds a tile and the lines of what will happen. It is centred from 768 and fills the screen on a phone, its buttons at full width with the main on top; given `sheet` it is instead, on a phone, a bottom sheet as tall as what it holds (never over nine tenths of the screen), the page dimmed behind it.',
+      'The dialog an act on one record opens over its page: a title and the subject under it, what it holds, an optional problem and a foot of acts, or none when it is given none and its content holds its own buttons, the main last and a danger set at the start; a confirm adds a tile and the lines of what will happen. It is centred from 768 and fills the screen on a phone, its buttons at full width with the main on top; given `sheet` it is instead, on a phone, a bottom sheet as tall as what it holds (never over nine tenths of the screen), the page dimmed behind it.',
     props:
-      'opened: boolean · onClose: () => void · title: string · subject?: string · acts: DialogActs · problem?: string · confirm?: DialogConfirm · sheet?: boolean · children?: ReactNode',
+      'opened: boolean · onClose: () => void · title: string · subject?: string · acts?: DialogActs · problem?: string · confirm?: DialogConfirm · sheet?: boolean · children?: ReactNode',
     useWhen: [
       'An act on one record asks for words or a check over the page it came from: a password, a code, switching a person off.',
       'A made value is handed back once, with its copy button.',

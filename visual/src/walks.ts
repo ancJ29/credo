@@ -1484,10 +1484,10 @@ export const WALKS: Walk[] = [
         path: 'main',
         scene: { path: personAt('EMP-0004'), signIns: true, steps: [{ press: 'person.openQr' }] },
         sentence: {
-          en: 'A QR code and its link, for one sign-in within 15 minutes',
-          vi: 'Mã QR và đường dẫn của nó, để đăng nhập một lần trong 15 phút',
+          en: 'A QR code to copy as a picture and its address to copy, for one sign-in within 15 minutes',
+          vi: 'Mã QR để sao chép thành ảnh và đường dẫn để sao chép, đăng nhập một lần trong 15 phút',
         },
-        question: 'Would the admin know to show it, and that it works once?',
+        question: 'Would the admin know to show or send it, and that it works once?',
       },
       {
         id: 'staff-19-import',

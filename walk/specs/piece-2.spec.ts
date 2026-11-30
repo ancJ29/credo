@@ -542,15 +542,15 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
     ).toBeVisible();
     await at('staff-17-email');
 
-    // 18. A QR code and its link in a dialog, for one sign-in within 15 minutes; both are minted, so both are
-    // masked (QA rule 7); the time left reads whole minutes ("15 minutes") for the first minute, so it needs none. Held by bff/src/sign-ins.route.test.ts: "C: A QR code is 32 random bytes kept
+    // 18. A QR code in a dialog, for one sign-in within 15 minutes, with its two copy buttons and the line of how long it holds; the code
+    // is minted, so it is masked (QA rule 7). Held by bff/src/sign-ins.route.test.ts: "C: A QR code is 32 random bytes kept
     // as their hash, in one record per person, and the secret is in the link alone".
     await open(page, language, { path: '/staff', signIns: true });
     await personNamed(page, 'Phạm Quốc Bảo', language);
     await press(words.person.openQr);
     const code = page.getByRole('img', { name: words.person.qrImage });
     await expect(code).toBeVisible();
-    await at('staff-18-qr', [code, page.getByLabel(words.person.qrLink)]);
+    await at('staff-18-qr', [code]);
 
     // 19. Import: from a PC the template is handed over and the file chosen; below a PC's width (1200 px) the page says the import
     // is done on a computer, in the page's own frame, with the way back to the staff list.

@@ -1574,7 +1574,7 @@ export const GUIDELINE: {
         {
           prop: 'acts',
           is: 'content',
-          line: 'The foot’s acts: the one main, the others before it, and whether the main is a danger, which is set at the start.',
+          line: 'The foot’s acts: the one main, the others before it, and whether the main is a danger, which is set at the start; given none, it has no foot.',
         },
         {
           prop: 'problem',
@@ -2391,10 +2391,15 @@ export const GUIDELINE: {
           is: 'content',
           line: 'What a reader of the screen hears for the picture.',
         },
+        {
+          prop: 'mark',
+          is: 'content',
+          line: 'Whether a scan mark sits in the middle, which raises the error correction to the highest level.',
+        },
       ],
       decides: [],
       fixes: [
-        'Its drawing: modules of one dark colour on a light ground, 176 px wide, a margin of two modules and the medium error correction.',
+        'Its drawing: modules of one dark colour on a light ground, 176 px wide, a margin of two modules and the medium error correction (the highest with a scan mark).',
         'Its role: an image named by its label, which is also its tip.',
         'It is drawn only by the page that shows a sign-in link, so no other page loads the code’s library.',
       ],

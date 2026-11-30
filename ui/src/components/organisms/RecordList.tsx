@@ -99,6 +99,7 @@ export function RecordList({
         <Anchor
           component="button"
           type="button"
+          underline="never"
           fw={WEIGHTS.emphasis}
           ta="start"
           c={dimmed ? 'dimmed' : undefined}

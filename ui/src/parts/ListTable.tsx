@@ -13,7 +13,7 @@ function ListRow({ kind, shown, row }: { kind: ListKind; shown: Columns; row: Sh
       {shown.map((key) => (
         <Table.Td key={key} ta={key === 'price' ? 'right' : undefined}>
           {key === 'name' ? (
-            <Anchor component={Link} to={`/${kind}/${row.id}`}>
+            <Anchor component={Link} to={`/${kind}/${row.id}`} underline="never">
               {row.name}
             </Anchor>
           ) : (

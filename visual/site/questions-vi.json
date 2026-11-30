@@ -58,7 +58,7 @@
   "Would the admin find a person this way?": "Quản trị có tìm được một người theo cách này không?",
   "Is it clear the old code no longer signs in?": "Có rõ là mã cũ không còn đăng nhập được không?",
   "Is it clear the email is a second way to sign in, and that no mail is sent?": "Có rõ là email là cách đăng nhập thứ hai, và không có thư nào được gửi không?",
-  "Would the admin know to show it, and that it works once?": "Quản trị có biết cần đưa mã này ra, và nó chỉ dùng được một lần không?",
+  "Would the admin know to show or send it, and that it works once?": "Quản trị có biết cần đưa hoặc gửi mã này, và nó chỉ dùng được một lần không?",
   "Would the admin know to fill the template and choose it?": "Quản trị có biết cần điền vào mẫu rồi chọn nó không?",
   "Would the admin know which rows will be added and why others are not?": "Quản trị có biết dòng nào sẽ được thêm và vì sao các dòng khác thì không không?",
   "Would the admin know each still needs a sign-in?": "Quản trị có biết mỗi người vẫn cần một tài khoản đăng nhập không?",

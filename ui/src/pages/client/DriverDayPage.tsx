@@ -84,7 +84,11 @@ export function DriverDayPage(page: PageProps) {
           {rows.map((request) => (
             <Table.Tr key={request.id}>
               <Table.Td>
-                <Anchor component={Link} to={`/deliveries/${request.day}/${request.id}`}>
+                <Anchor
+                  component={Link}
+                  to={`/deliveries/${request.day}/${request.id}`}
+                  underline="never"
+                >
                   {request.number}
                 </Anchor>
               </Table.Td>

@@ -108,6 +108,7 @@ export function DeliveriesPage(page: PageProps) {
                               <Anchor
                                 component={Link}
                                 to={`/deliveries/${request.day}/${request.id}`}
+                                underline="never"
                               >
                                 {request.number}
                               </Anchor>
