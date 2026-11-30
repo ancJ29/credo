@@ -62,13 +62,13 @@ export const COMPANY_SECTIONS = [
 export const companyAddress = (code: string, id?: CompanyGroupId): string =>
   id ? `/operator/clients/${code}/${id}` : `/operator/clients/${code}`;
 
-/** The four sign-in methods, each with the word that names it, in the order the page draws them. */
+/** The four sign-in methods, each with the word that names it and the line under it, in the order the page draws them. */
 export const METHOD_WORDS = [
-  ['code', 'operator.methodCode'],
-  ['email', 'operator.methodEmail'],
-  ['qr', 'operator.methodQr'],
-  ['passkey', 'operator.methodPasskey'],
-] as const satisfies readonly (readonly [keyof SignInMethods, string])[];
+  ['code', 'operator.methodCode', 'operator.methodCodeLine'],
+  ['email', 'operator.methodEmail', 'operator.methodEmailLine'],
+  ['qr', 'operator.methodQr', 'operator.methodQrLine'],
+  ['passkey', 'operator.methodPasskey', 'operator.methodPasskeyLine'],
+] as const satisfies readonly (readonly [keyof SignInMethods, string, string])[];
 
 /** The staff record's items, each with the word that names it, in the order the page draws them. */
 export const SWITCH_WORDS = [

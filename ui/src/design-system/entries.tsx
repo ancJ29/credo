@@ -910,8 +910,8 @@ export const ENTRIES: Entry[] = [
     kind: KIND_OF_PAGE,
     name: 'The ticks page',
     description:
-      'A page of ticks saved on one button, drawn from parts only: the way back above the title, the intro as the title’s subtitle, what the last save said, the ticks in one panel over the save and a cancel. The operator’s staff record items and a company’s sign-in methods are drawn from it.',
-    props: 'PageShell · Panel · Checkbox · TickGroup · FormMessage · ActionRow · ActionButton',
+      'A page of ticks saved as the settings are, drawn from parts only: the way back above the title, the intro as the title’s subtitle, the “Saved” mark by the title for a few seconds after a save, what the last save said, the ticks in the settings’ column, and the save bar at the foot while a tick differs from what is saved. The operator’s staff record items and a company’s sign-in methods are drawn from it.',
+    props: 'BackLink · PageHeader · Checkbox · TickGroup · FormMessage · SaveBar',
     useWhen: [
       'You are about to build a page whose whole job is to switch a few things on and off for one record, saved together.',
       'You need a page that keeps what was ticked when a save fails.',
@@ -923,9 +923,9 @@ export const ENTRIES: Entry[] = [
     instead: 'The settings page',
     mustHave: [
       'The way back above the title, the intro as its subtitle.',
-      'The ticks in one panel, each with the line saying what it does.',
-      'One main save and a cancel at the foot of the panel.',
-      'What the save said above the panel; a failure keeps the ticks.',
+      'The ticks in the settings’ column, each with the line saying what it does.',
+      'The save bar at the foot while a tick differs from what is saved: the changes counted by name, Undo and one main save.',
+      'The “Saved” mark by the title after a save; what the save said above the ticks, and a failure keeps the ticks.',
     ],
     states: TicksPageStates,
   },

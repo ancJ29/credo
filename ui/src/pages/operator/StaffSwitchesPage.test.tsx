@@ -1,11 +1,12 @@
 import { DEMO_CODE } from '@credo/shared/demo';
-import { screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { pressCompanyCard } from '../../../tests/clientMenu';
 import { openApp } from '../../../tests/open';
 import { ApiError } from '../../api';
 import { DICTIONARIES } from '../../i18n';
+import { SAVED_SHOWN_MS } from '../../settingsGroups';
 
 const words = DICTIONARIES.en;
 const PATH = `/operator/clients/${DEMO_CODE}/staff`;
@@ -17,7 +18,8 @@ const box = async (name: string | RegExp) =>
 const photo = () => box(new RegExp(`^${words.setup.fieldPhoto}`));
 const personal = () => box(new RegExp(`^${words.setup.fieldPersonal}`));
 const address = () => box(words.setup.fieldAddress);
-const save = () => screen.getByRole('button', { name: words.operator.switchesSave });
+const save = () => screen.getByRole('button', { name: words.settings.save });
+const bar = () => screen.queryByTestId('save-bar');
 
 const NOW = (over: object, version: string | null = null) => ({
   switches: {
@@ -35,20 +37,52 @@ const NOW = (over: object, version: string | null = null) => ({
 });
 
 describe('what credo switches on for a company’s people', () => {
-  it('names its fields, not "information", with a way back above the title and a Cancel at the foot', async () => {
+  afterEach(() => vi.useRealTimers());
+
+  it('names its fields, not "information", with one way back above the title to the company’s page and the line on how it saves', async () => {
     open();
     await photo();
 
     expect(words.operator.staffSwitches).toBe('Staff record fields');
     expect(
       screen
-        .getAllByRole('link', { name: words.nav.clients })
-        .filter((one) => !one.hasAttribute('aria-current'))[0]
-        ?.getAttribute('href'),
-    ).toBe('/operator/clients');
-    expect(screen.getByRole('link', { name: words.parts.cancel }).getAttribute('href')).toBe(
-      '/operator/clients',
-    );
+        .getAllByRole('link', { name: 'Minh Phát' })
+        .filter((one) => !one.hasAttribute('aria-current'))
+        .map((one) => one.getAttribute('href')),
+    ).toEqual([`/operator/clients/${DEMO_CODE}`]);
+    expect(
+      screen.getByText(
+        `${words.operator.switchesIntro.replace('{{name}}', 'Minh Phát')} ${words.settings.savesWithBar}`,
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByRole('link', { name: words.parts.cancel })).toBeNull();
+    expect(bar()).toBeNull();
+  });
+
+  it('shows the root’s save bar naming each tick that differs, Undo takes it away, and the mark stays four seconds after a save', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    open();
+    await userEvent.click(await photo());
+    await userEvent.click(await address());
+
+    expect(
+      within(bar()!).getByText(
+        words.settings.dirtyMany
+          .replace('{{count}}', '2')
+          .replace('{{group}}', words.operator.staffSwitches)
+          .replace('{{fields}}', `${words.setup.fieldPhoto}, ${words.setup.fieldAddress}`),
+      ),
+    ).toBeTruthy();
+    await userEvent.click(within(bar()!).getByRole('button', { name: words.settings.undo }));
+    expect(bar()).toBeNull();
+    expect((await photo()).checked).toBe(true);
+
+    await userEvent.click(await photo());
+    await userEvent.click(save());
+    expect((await screen.findByRole('status')).textContent).toBe(words.settings.savedMark);
+    expect(bar()).toBeNull();
+    act(() => void vi.advanceTimersByTime(SAVED_SHOWN_MS + 100));
+    await waitFor(() => expect(screen.queryByRole('status')).toBeNull());
   });
 
   it('The clients list offers Staff details in each row’s menu, to a page naming the company', async () => {
@@ -92,7 +126,7 @@ describe('what credo switches on for a company’s people', () => {
     await userEvent.click(await address());
     await userEvent.click(save());
 
-    expect(await screen.findByText(words.operator.switchesSaved)).toBeTruthy();
+    expect(await screen.findByText(words.settings.savedMark)).toBeTruthy();
     expect(api.setStaffSwitches).toHaveBeenCalledWith(DEMO_CODE, {
       switches: {
         avatar: false,
@@ -112,7 +146,7 @@ describe('what credo switches on for a company’s people', () => {
     await userEvent.click(save());
     await waitFor(() => expect(api.setStaffSwitches).toHaveBeenCalledTimes(2));
     expect(api.setStaffSwitches.mock.calls[1]?.[1].version).toMatch(/^[0-9a-f]{64}$/);
-    expect(await screen.findByText(words.operator.switchesSaved)).toBeTruthy();
+    expect(await screen.findByText(words.settings.savedMark)).toBeTruthy();
   });
 
   it('draws the short name first, then the photo and the second phone, the personal items in the mock’s order with the note of who sees them, and saves each tick', async () => {
@@ -137,7 +171,7 @@ describe('what credo switches on for a company’s people', () => {
     }
     await userEvent.click(save());
 
-    expect(await screen.findByText(words.operator.switchesSaved)).toBeTruthy();
+    expect(await screen.findByText(words.settings.savedMark)).toBeTruthy();
     expect(api.setStaffSwitches.mock.calls[0]?.[1].switches).toMatchObject({
       shortName: true,
       idCard: true,

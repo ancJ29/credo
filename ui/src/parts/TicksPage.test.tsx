@@ -7,69 +7,74 @@ import { DICTIONARIES } from '../i18n';
 import { TicksPage } from './TicksPage';
 
 const words = DICTIONARIES.en;
-const BACK = { href: '/operator/clients', children: 'Clients' };
+const BACK = { href: '/operator/clients/demo', children: 'Minh Phát' };
 
+const props = (over: Partial<Parameters<typeof TicksPage>[0]> = {}) => ({
+  title: 'Fields',
+  intro: 'Choose what is recorded.',
+  back: BACK,
+  saved: false,
+  subject: 'Staff record fields',
+  changed: [],
+  busy: false,
+  onUndo: vi.fn(),
+  onSubmit: vi.fn(),
+  children: <Checkbox label="Photo" />,
+  ...over,
+});
 const page = (over: Partial<Parameters<typeof TicksPage>[0]> = {}) =>
-  draw(
-    <TicksPage
-      title="Fields"
-      intro="Choose what is recorded."
-      back={BACK}
-      saveLabel="Save"
-      busy={false}
-      onSubmit={vi.fn()}
-      {...over}
-    >
-      <Checkbox label="Photo" />
-    </TicksPage>,
-  );
+  draw(<TicksPage {...props(over)} />);
 
 describe('TicksPage', () => {
-  it('draws the way back above the title, the intro under it, the ticks, a save and a cancel back', () => {
+  it('draws the way back above the title, the intro under it and the ticks, and no bar, mark or message while nothing changed', () => {
     page();
 
-    expect(screen.getByRole('link', { name: 'Clients' }).getAttribute('href')).toBe(BACK.href);
+    expect(screen.getByRole('link', { name: 'Minh Phát' }).getAttribute('href')).toBe(BACK.href);
     expect(screen.getByRole('heading', { level: 2, name: 'Fields' })).toBeTruthy();
     expect(screen.getByText('Choose what is recorded.')).toBeTruthy();
     expect(screen.getByRole('checkbox', { name: 'Photo' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Save' })).toBeTruthy();
-    expect(screen.getByRole('link', { name: words.parts.cancel }).getAttribute('href')).toBe(
-      BACK.href,
-    );
+    expect(screen.queryByTestId('save-bar')).toBeNull();
+    expect(screen.queryByRole('button')).toBeNull();
     expect(screen.queryByRole('alert')).toBeNull();
     expect(screen.queryByRole('status')).toBeNull();
+  });
+
+  it('draws the save bar while a tick differs, naming the group and each change, with Undo and Save', async () => {
+    const onUndo = vi.fn();
+    const onSubmit = vi.fn((event: { preventDefault: () => void }) => event.preventDefault());
+    page({ changed: ['Photo', 'Address'], onUndo, onSubmit });
+
+    expect(
+      screen.getByText(
+        words.settings.dirtyMany
+          .replace('{{count}}', '2')
+          .replace('{{group}}', 'Staff record fields')
+          .replace('{{fields}}', 'Photo, Address'),
+      ),
+    ).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: words.settings.undo }));
+    expect(onUndo).toHaveBeenCalledOnce();
+    await userEvent.click(screen.getByRole('button', { name: words.settings.save }));
+    expect(onSubmit).toHaveBeenCalledOnce();
+  });
+
+  it('shows the wait on the save', () => {
+    page({ changed: ['Photo'], busy: true });
+    expect(
+      screen.getByRole('button', { name: words.settings.save }).hasAttribute('data-loading'),
+    ).toBe(true);
+  });
+
+  it('draws the “Saved” mark by the title once saved', () => {
+    page({ saved: true });
+    expect(screen.getByRole('status').textContent).toBe(words.settings.savedMark);
   });
 
   it('says what the last save said above the ticks, each kind as its message', () => {
     const { rerender } = page({ message: { kind: 'success', text: 'Saved.' } });
     expect(screen.getByRole('status').textContent).toBe('Saved.');
 
-    rerender(
-      <TicksPage
-        title="Fields"
-        intro="x"
-        back={BACK}
-        saveLabel="Save"
-        busy={false}
-        onSubmit={vi.fn()}
-        message={{ kind: 'error', text: 'Not saved.' }}
-      >
-        <Checkbox label="Photo" />
-      </TicksPage>,
-    );
+    rerender(<TicksPage {...props({ message: { kind: 'error', text: 'Not saved.' } })} />);
     expect(screen.getByRole('alert').textContent).toBe('Not saved.');
-  });
-
-  it('shows the wait on the save', () => {
-    page({ busy: true });
-    expect(screen.getByRole('button', { name: 'Save' }).hasAttribute('data-loading')).toBe(true);
-  });
-
-  it('sends the form when it is pressed', async () => {
-    const onSubmit = vi.fn((event: { preventDefault: () => void }) => event.preventDefault());
-    page({ onSubmit });
-    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
-
-    expect(onSubmit).toHaveBeenCalledOnce();
   });
 });

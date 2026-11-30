@@ -11,28 +11,20 @@ import { useParams } from 'react-router';
 import { ApiError, type Api } from '../../api';
 import { ActionButton } from '../../components/atoms/ActionButton';
 import { PageState } from '../../components/organisms/PageState';
+import { companyAddress, METHOD_WORDS } from '../../companyGroups';
 import { Loaded } from '../../frame/Loaded';
 import { refusal, useLoad } from '../../page';
-import { TicksPage } from '../../parts/TicksPage';
+import { TicksPage, useSavedFades } from '../../parts/TicksPage';
 
 type Props = { api: Api; onSignedOut: () => void };
 
 type Outcome = 'saved' | 'failed' | 'conflict' | 'noWayIn' | null;
 
 const OUTCOME = {
-  saved: { kind: 'success', word: 'operator.methodsSaved' },
   failed: { kind: 'error', word: 'operator.methodsFailed' },
   conflict: { kind: 'warning', word: 'operator.methodsConflict' },
   noWayIn: { kind: 'error', word: 'operator.methodsNoWayIn' },
 } as const;
-
-/** The four methods in the order the mock draws them, each with its label and its line. */
-const METHODS = [
-  ['code', 'operator.methodCode', 'operator.methodCodeLine'],
-  ['email', 'operator.methodEmail', 'operator.methodEmailLine'],
-  ['qr', 'operator.methodQr', 'operator.methodQrLine'],
-  ['passkey', 'operator.methodPasskey', 'operator.methodPasskeyLine'],
-] as const;
 
 type FormProps = {
   api: Api;
@@ -50,7 +42,11 @@ function MethodsForm({ api, client, first, onSignedOut }: FormProps) {
   const [draft, setDraft] = useState<SignInMethods | null>(null);
   const [outcome, setOutcome] = useState<Outcome>(null);
   const [busy, setBusy] = useState(false);
+  useSavedFades(outcome, setOutcome);
   const ticks = draft ?? doc.methods;
+  const changed = METHOD_WORDS.filter(([key]) => ticks[key] !== doc.methods[key]).map(([, word]) =>
+    t(word),
+  );
   const tick = (key: keyof SignInMethods, ticked: boolean) =>
     setDraft((was) => ({ ...(was ?? doc.methods), [key]: ticked }));
 
@@ -79,19 +75,22 @@ function MethodsForm({ api, client, first, onSignedOut }: FormProps) {
   return (
     <TicksPage
       title={t('operator.methodsTitle', { name: client.name })}
-      intro={t('operator.methodsIntro', { name: client.name })}
-      back={{ href: '/operator/clients', children: t('nav.clients') }}
+      intro={`${t('operator.methodsIntro', { name: client.name })} ${t('settings.savesWithBar')}`}
+      back={{ href: companyAddress(client.code), children: client.name }}
+      saved={outcome === 'saved'}
       message={
-        outcome === null
+        outcome === null || outcome === 'saved'
           ? undefined
           : { kind: OUTCOME[outcome].kind, text: t(OUTCOME[outcome].word) }
       }
-      saveLabel={t('operator.methodsSave')}
+      subject={t('operator.methodsButton')}
+      changed={changed}
       busy={busy}
+      onUndo={() => setDraft(null)}
       onSubmit={(event) => void save(event)}
     >
       <Stack gap="lg">
-        {METHODS.map(([key, label, line]) => (
+        {METHOD_WORDS.map(([key, label, line]) => (
           <Checkbox
             key={key}
             label={t(label)}
@@ -108,7 +107,8 @@ function MethodsForm({ api, client, first, onSignedOut }: FormProps) {
 /**
  * How a company's people may sign in, as credo's operator sets it, at
  * `/operator/clients/:code/sign-in-methods`: four ticks (code + password, email + password, QR,
- * passkey), saved on one button over the tag read. A save with none ticked is said in one line and
+ * passkey), saved as the root's settings are: the save bar while a tick differs from what is saved,
+ * "Saved" by the title for a few seconds after. A save with none ticked is said in one line and
  * not sent. A save over a newer one shows the ticks as they are now; a failure keeps what was
  * ticked.
  */
