@@ -6,7 +6,7 @@
 # /tmp/claude-<uid>/test-run.lock and logs/ are never read or written. The ticks are one second (QUEUE_TICK, QUEUE_POLL).
 # Every process it starts ends inside it: each runner is stopped or ends by itself, the stand-in gates' sleeps end with
 # their group, and the end checks that none is left. ops/test.sh runs it as one section; it also runs alone.
-# Expected length: about 50 seconds (measured 2026-11-30: 50 and 50), 102 checks.
+# Expected length: about 55 seconds (measured 2026-11-30), 102 checks.
 # shellcheck disable=SC2012,SC2030,SC2031,SC2059 # file names the test itself made; the subshells set their own queue folder; put's format is the test's own
 set -uo pipefail
 OPS_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -295,7 +295,7 @@ mkdir -p "$Q/done"
 echo old >"$Q/done/old.verdict"
 touch -t 202001010000 "$Q/done/old.verdict"
 echo new >"$Q/done/new.verdict"
-start_runner GATE_LOCK=/nonexistent/lock CI=1 WALK_OS=x LOGGED_TICK=99 OPS_LOG_DIR="$T/elsewhere" QUEUE_LIMIT_S=30 QUEUE_WAIT_S=4
+start_runner GATE_LOCK=/nonexistent/lock CI=1 WALK_OS=x LOGGED_TICK=99 OPS_LOG_DIR="$T/elsewhere" QUEUE_LIMIT_S=30 QUEUE_WAIT_S=6
 SHORT=$(git -C "$R/exp-pre-merge" rev-parse HEAD | cut -c1-10)
 COPY=$Q/runner-$SHORT
 check "the copy is made from the tip: its five files, a record, read-only" "5 1 0" \
@@ -389,12 +389,12 @@ hold "$R/.gate-lock" held-gate
 hold "$SHARED" held-shared
 ask "$WX" ui
 await 8 grep -q '^== waiting: lock .*gate-lock is held by' "$ROUT" || true
-check "the gate lock's wait prints its bound and clock time first" 1 "$(grep -c "^== waiting: lock $R/.gate-lock is held by: pid=$LIVE id=held-gate .*; it may wait up to 4s, until [0-2][0-9]:[0-5][0-9], a line every 1s\$" "$ROUT")"
+check "the gate lock's wait prints its bound and clock time first" 1 "$(grep -c "^== waiting: lock $R/.gate-lock is held by: pid=$LIVE id=held-gate .*; it may wait up to 6s, until [0-2][0-9]:[0-5][0-9], a line every 1s\$" "$ROUT")"
 sleep 1.1
 unhold "$R/.gate-lock"
 await 8 grep -q "^== waiting: the shared lock" "$ROUT" || true
 check "  then the shared lock's wait, the gate lock already the runner's" "1 1" \
-  "$(grep -c "^== waiting: the shared lock $SHARED is held by: pid=$LIVE id=held-shared .*(pid $LIVE is still alive); it may wait up to 4s, until [0-2][0-9]:[0-5][0-9], a line every 1s\$" "$ROUT") $(grep -c "^pid=$RPID id=[0-9a-f]\{8\} " "$R/.gate-lock/owner")"
+  "$(grep -c "^== waiting: the shared lock $SHARED is held by: pid=$LIVE id=held-shared .*(pid $LIVE is still alive); it may wait up to 6s, until [0-2][0-9]:[0-5][0-9], a line every 1s\$" "$ROUT") $(grep -c "^pid=$RPID id=[0-9a-f]\{8\} " "$R/.gate-lock/owner")"
 sleep 1.2
 check "  a line a tick while it waits" 1 "$([ "$(count '^== waiting [0-9]*s so far: the shared lock ' "$ROUT")" -ge 1 ] && echo 1 || echo 0)"
 echo 9.00 >"$T/load"

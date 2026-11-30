@@ -15,7 +15,7 @@
 # name its own commit, the box above its floor, no key, address or password in its log) and the seed
 # workflow's guards.
 # Expected length: 7 to 12.5 minutes, as measured on 2026-11-27 (run it through ops/logged.sh with --expect 13);
-# ops/logged-test.sh (the runner's and the watcher's own tests) is about 30 seconds of it, ops/lock-test.sh (the one-off lock's) about 40, ops/check-queue-test.sh (the check queue's) about 50.
+# ops/logged-test.sh (the runner's and the watcher's own tests) is about 30 seconds of it, ops/lock-test.sh (the one-off lock's) about 40, ops/check-queue-test.sh (the check queue's) about 55.
 set -euo pipefail
 # The tests' own marker: lib.sh's real_ok refuses the tests' two switches on an environment that may hold
 # real data unless this is set beside them.
