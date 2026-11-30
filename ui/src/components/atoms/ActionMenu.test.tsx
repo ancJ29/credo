@@ -33,6 +33,20 @@ describe('ActionMenu', () => {
     expect(change).toHaveBeenCalledOnce();
   });
 
+  it('is drawn where it stands, never in a portal, and placed against the window so a list’s frame cannot cut it', async () => {
+    draw(
+      <div data-testid="frame">
+        <ActionMenu label="More" acts={[{ label: 'Change code', onClick: vi.fn() }]} />
+      </div>,
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'More' }));
+
+    const menu = screen.getByRole('menu');
+    expect(screen.getByTestId('frame').contains(menu)).toBe(true);
+    // Mantine marks a menu placed against the window, and its stylesheet makes that `position: fixed`
+    expect(menu.getAttribute('data-fixed')).toBe('true');
+  });
+
   it('puts the dangers last after a line, in the danger tone, whatever order they were given in', async () => {
     await open([
       { label: 'Mark as left', onClick: vi.fn(), danger: true },
