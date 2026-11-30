@@ -50,9 +50,6 @@ WAIT_MAX=${GATE_WAIT_MAX:-1800}
 POLL=${GATE_POLL:-10}
 HELD=no
 
-# load_now: the one-minute load, from uptime (macOS "load averages: 1.88 ...", Ubuntu "load average: 1.88, ...")
-load_now() { uptime | sed -n 's/.*load averages*: *\([0-9][0-9.,]*\).*/\1/p' | tr ',' '.'; }
-
 # cleanup_extra: lib.sh's on_exit calls it on every way out. Removes the lock only if this run made it.
 cleanup_extra() {
   if [ "$HELD" = yes ]; then
