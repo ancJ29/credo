@@ -33,4 +33,13 @@ describe('Tag', () => {
     ])
       expect(style(name).getAttribute('style'), name).toContain(`--mantine-color-${tone}-`);
   });
+
+  it('keeps its words whole: no ellipsis, no squeezing by the row it stands in', () => {
+    draw(<Tag>HÙNG</Tag>);
+
+    const badge = screen.getByText('HÙNG').closest('.mantine-Badge-root')!;
+    expect(badge.getAttribute('style')).toContain('flex: none');
+    expect(badge.getAttribute('style')).toContain('overflow: visible');
+    expect(screen.getByText('HÙNG').getAttribute('style')).toContain('text-overflow: clip');
+  });
 });

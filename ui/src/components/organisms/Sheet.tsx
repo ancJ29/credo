@@ -55,7 +55,10 @@ export function Sheet({
         onClose={onClose}
         withinPortal={false}
         position={phone ? 'bottom' : 'right'}
-        size={phone ? '90%' : WIDTHS.sheet}
+        size={phone ? '90%' : `min(${WIDTHS.sheet}px, 100%)`}
+        // Drawn in the page, Mantine's fixed `inner` has no left edge, so it starts where the page's text does and the
+        // drawer hangs off the screen at 768 (`Dialog` has the same fix). Pinned to the screen's edge.
+        styles={{ inner: { insetInlineStart: 0 } }}
       >
         <Drawer.Overlay />
         <Drawer.Content className={classes.content}>

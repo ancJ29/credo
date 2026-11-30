@@ -1152,7 +1152,7 @@ export const ENTRIES: Entry[] = [
     name: 'Tag',
     kind: 'Marks',
     description:
-      'A word beside a name or in a row, drawn light at the chip’s size: in the brand’s tone, or in the tone of its meaning (danger, success, warning or info).',
+      'A word beside a name or in a row, drawn light at the chip’s size: in the brand’s tone, or in the tone of its meaning (danger, success, warning or info). Its words stay whole: a row too tight wraps it, never cuts it.',
     props: "meaning?: 'brand' | 'danger' | 'success' | 'warning' | 'info' · children: string",
     useWhen: [
       'A word marks a person or a setting, as a colleague’s “you” or a permission that is custom.',
@@ -1282,8 +1282,9 @@ export const ENTRIES: Entry[] = [
     name: 'ActionMenu',
     kind: 'Buttons',
     description:
-      'The button of three dots and the menu of acts it opens, each with its words and icon: the dangers come last, after a line, in the danger tone, so what opens a confirm is never read as a plain act.',
-    props: 'label: string · acts: MenuAct[]',
+      'The button of three dots and the menu of acts it opens, each with its words and icon: the dangers come last, after a line, in the danger tone, so what opens a confirm is never read as a plain act. Held open by its parent (`opened`, `onChange`) where the parent draws it in more than one form.',
+    props:
+      'label: string · acts: MenuAct[] · opened?: boolean · onChange?: (opened: boolean) => void',
     useWhen: [
       'A record’s page or row has acts beside its main ones, and one of them may switch it off.',
     ],
@@ -1708,7 +1709,7 @@ export const ENTRIES: Entry[] = [
     name: 'RecordList',
     kind: 'Lists',
     description:
-      'The records of a list at every width: from 1200 a table (the person, the columns it is given, the status and the quick acts as icons), from 768 one row a record, below 768 one card a record. A row keeps the first quick act and the card words it; the others join the top of the menu. Each record gives its parts and the list places them, in the same order at every width; a note under the list says what is shown.',
+      'The records of a list at every width: from 1200 a table (the person, the columns it is given, the status and the quick acts as icons), from 768 one row a record, below 768 one card a record. A row keeps the first quick act and the card words it; the others join the top of the menu. Each record gives its parts and the list places them, in the same order at every width; a note under the list says what is shown. A name starts at the left and its tags wrap under it; a menu open stays open when the width changes.',
     props: 'words: RecordWords · columns: Column[] · items: RecordItem[] · note?: string[]',
     useWhen: [
       'A list of people or records acts from its rows: a switch, quick acts, a menu, and a name that opens a quick view.',
@@ -1725,7 +1726,7 @@ export const ENTRIES: Entry[] = [
     name: 'Sheet',
     kind: 'Overlays',
     description:
-      'A record’s quick view over its list: a drawer from the right from 768 and a bottom sheet on a phone, drawn where it stands, never in a portal. Its head is a lead (the avatar), the title, tags and the line under them; a row of acts, the sections of fields (two to a row, one on a phone) and a foot that stays in view, an act at the start that opens a confirm, in the danger tone where it is a danger and never filled, the main at the end.',
+      'A record’s quick view over its list: a drawer from the right edge of the screen from 768, never wider than the screen, and a bottom sheet on a phone, drawn where it stands, never in a portal. Its head is a lead (the avatar), the title, tags and the line under them; a row of acts, the sections of fields (two to a row, one on a phone) and a foot that stays in view, an act at the start that opens a confirm, in the danger tone where it is a danger and never filled, the main at the end.',
     props:
       'opened: boolean · onClose: () => void · lead?: ReactNode · title: string · tags?: ReactNode · line?: string · acts: SheetAct[] · sections: SheetSection[] · foot: SheetFoot',
     useWhen: [

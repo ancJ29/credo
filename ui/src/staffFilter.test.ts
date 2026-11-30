@@ -69,7 +69,7 @@ describe('the staff list’s search and filters', () => {
       'Nhân viên',
       '0903 111 005',
       'Permanent',
-      '2023-08-21',
+      '21 Aug 2023',
     ]);
     const finds = (q: string) => matches(driver, { ...none, q }, shown);
     expect(finds('')).toBe(true);
@@ -78,6 +78,9 @@ describe('the staff list’s search and filters', () => {
     expect(finds('tung xe')).toBe(false);
     // the vehicle plate is in the record and not in the list
     expect(finds('51c')).toBe(false);
+    // a date is found as the row writes it, not as it is stored
+    expect(finds('21 aug 2023')).toBe(true);
+    expect(finds('2023-08-21')).toBe(false);
     // the short name is found, with its marks off; a person without one has none to find
     const nicknamed = { ...driver, shortName: 'Biệt Danh' };
     expect(matches(nicknamed, { ...none, q: 'biet danh' }, shown)).toBe(true);

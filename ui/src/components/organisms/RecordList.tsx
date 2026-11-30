@@ -22,17 +22,17 @@ export type RecordAct = { label: string; icon: ReactNode; onClick: () => void };
 // A cell of the table: one line of words, or several (the first plain, the others dimmed).
 export type Cell = string | string[];
 
-// One record of the list: its key; the lead (the avatar), the title with what pressing it does (open the quick view), tags and the subtitle (a code) that name it; the lines a row or card says under the title; the table’s other cells; its status; its quick acts; the address that calls it (`tel:` and the number); and the acts of its menu.
+// One record of the list: its key; the lead (the avatar), the title with what pressing it does (open the quick view; none leaves the title plain words), tags and the subtitle (a code) that name it; the lines a row or card says under the title; the table’s other cells; its status (none in any record leaves the table no status column); its quick acts; the address that calls it (`tel:` and the number); and the acts of its menu.
 export type RecordItem = {
   key: string;
   lead?: ReactNode;
   title: string;
-  onOpen: () => void;
+  onOpen?: () => void;
   tags?: ReactNode;
   subtitle: string;
   lines: string[];
   cells: Cell[];
-  status: ReactNode;
+  status?: ReactNode;
   quick: RecordAct[];
   call?: string;
   menu: MenuAct[];
@@ -62,60 +62,78 @@ export function RecordList({
   const [node, watch] = useState<HTMLDivElement | null>(null);
   const phone = useMatches(node, PHONE_QUERY);
   const wide = useMatches(node, WIDE_QUERY);
+  // The record whose menu is open, held here so that a tablet turning, which draws the list in another form, keeps it open.
+  const [menuOpen, setMenuOpen] = useState<string | null>(null);
   const menuOf = ({ quick, menu }: RecordItem, standing: number): MenuAct[] => [
     ...quick.slice(standing),
     ...menu,
   ];
-  const name = (item: RecordItem) => (
-    <Group gap="xs" wrap="nowrap">
-      <Anchor component="button" type="button" fw={WEIGHTS.emphasis} onClick={item.onOpen}>
-        {item.title}
-      </Anchor>
-      {item.tags}
+  const menuFor = (item: RecordItem, standing: number) => (
+    <ActionMenu
+      label={words.menu}
+      acts={menuOf(item, standing)}
+      opened={menuOpen === item.key}
+      onChange={(opened) => setMenuOpen(opened ? item.key : null)}
+    />
+  );
+  // The name starts at the left and stays whole; its tags follow it and wrap under it where there is no room.
+  const name = ({ onOpen, title, tags }: RecordItem) => (
+    <Group gap={4} wrap="wrap" justify="flex-start" align="center">
+      {onOpen ? (
+        <Anchor component="button" type="button" fw={WEIGHTS.emphasis} ta="start" onClick={onOpen}>
+          {title}
+        </Anchor>
+      ) : (
+        <Text fw={WEIGHTS.emphasis}>{title}</Text>
+      )}
+      {tags}
     </Group>
   );
+  const withStatus = items.some(({ status }) => status !== undefined);
   const icon = ({ label, icon: mark, onClick }: RecordAct) => (
     <IconAction key={label} label={label} icon={mark} onClick={onClick} />
   );
   const table = (
-    <DataTable
-      columns={[
-        { heading: words.person },
-        ...columns,
-        { heading: words.status, oneLine: true },
-        { heading: words.acts },
-      ]}
-      rows={items.map((item) => ({
-        key: item.key,
-        cells: [
-          <Group key="person" gap="sm" wrap="nowrap">
-            {item.lead}
-            <Stack gap={0}>
-              {name(item)}
-              <Text {...TYPE.caption}>{item.subtitle}</Text>
-            </Stack>
-          </Group>,
-          ...item.cells.map((cell, at) =>
-            typeof cell === 'string' ? (
-              cell
-            ) : (
-              <Stack key={at} gap={0}>
-                {cell.map((line, row) => (
-                  <Text key={row} size="sm" c={row === 0 ? undefined : 'dimmed'}>
-                    {line}
-                  </Text>
-                ))}
+    <Paper withBorder style={{ borderColor: ROLES.border }}>
+      <DataTable
+        columns={[
+          { heading: words.person },
+          ...columns,
+          ...(withStatus ? [{ heading: words.status, oneLine: true }] : []),
+          { heading: words.acts },
+        ]}
+        rows={items.map((item) => ({
+          key: item.key,
+          cells: [
+            <Group key="person" gap="sm" wrap="nowrap">
+              {item.lead}
+              <Stack gap={0}>
+                {name(item)}
+                <Text {...TYPE.caption}>{item.subtitle}</Text>
               </Stack>
+            </Group>,
+            ...item.cells.map((cell, at) =>
+              typeof cell === 'string' ? (
+                cell
+              ) : (
+                <Stack key={at} gap={0}>
+                  {cell.map((line, row) => (
+                    <Text key={row} size="sm" c={row === 0 ? undefined : 'dimmed'}>
+                      {line}
+                    </Text>
+                  ))}
+                </Stack>
+              ),
             ),
-          ),
-          item.status,
-          <Group key="acts" gap="xs" wrap="nowrap">
-            {item.quick.map(icon)}
-            <ActionMenu label={words.menu} acts={menuOf(item, item.quick.length)} />
-          </Group>,
-        ],
-      }))}
-    />
+            ...(withStatus ? [item.status] : []),
+            <Group key="acts" gap="xs" wrap="nowrap">
+              {item.quick.map(icon)}
+              {menuFor(item, item.quick.length)}
+            </Group>,
+          ],
+        }))}
+      />
+    </Paper>
   );
   const rows = (
     <Paper withBorder style={{ borderColor: ROLES.border }}>
@@ -133,7 +151,7 @@ export function RecordList({
             <Group gap="xs" wrap="nowrap">
               {item.status}
               {item.quick.slice(0, 1).map(icon)}
-              <ActionMenu label={words.menu} acts={menuOf(item, 1)} />
+              {menuFor(item, 1)}
             </Group>
           </Group>
         </div>
@@ -163,7 +181,7 @@ export function RecordList({
                   ))}
                 </Stack>
               </Group>
-              <ActionMenu label={words.menu} acts={menuOf(item, 1)} />
+              {menuFor(item, 1)}
             </Group>
             <Divider />
             <Group gap="xs" wrap="nowrap" justify="space-between">

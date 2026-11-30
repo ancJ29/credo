@@ -1,8 +1,6 @@
-/* The staff list's filters: one column on a phone, each with its name above; from 768 (`sm`) one line,
-   the search growing and every select a fixed compact width, wrapping only when they cannot fit. At 1280
-   the content is 1280 - 250 (menu) - 32 (padding) = 998 wide: 4 selects of 155 = 620, 4 gaps of 16 = 64
-   and the search's 200 minimum come to 884, so all five fit on one line down to about 884 + 282 = 1166;
-   narrower, the last select wraps. */
+/* The staff list's filters: on a phone the search and the fold of selects (the page draws the fold, each select
+   with its name above); from 768 (`sm`) one line, the search growing from its 320 minimum so its hint reads whole,
+   every select as wide as its longest option, wrapping only when they cannot fit. */
 .filters {
   display: flex;
   flex-direction: column;
@@ -20,13 +18,16 @@
     align-items: flex-end;
   }
 
+  /* A select is as wide as its longest option (never cut, "Tất cả loại hợp đồng" whole) and no narrower than 155. */
   .filters > * {
-    width: 155px;
+    flex: 0 0 auto;
+    min-width: 155px;
+    width: auto;
   }
 
+  /* The search takes what is left and is never narrower than its hint, which then reads whole. */
   .filters > .search {
-    flex: 1;
-    min-width: 200px;
-    width: auto;
+    flex: 1 1 320px;
+    min-width: 320px;
   }
 }

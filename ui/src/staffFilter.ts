@@ -1,10 +1,10 @@
 import {
   type CustomField,
   type Employee,
-  fieldValueShown,
   type Language,
   type StaffSetup,
 } from '@credo/shared';
+import { ownValueShown } from './ownValue';
 import { phoneOf, unitName } from './staffNames';
 
 /** Who the list holds: people still working (the default), people who left, or everyone. */
@@ -92,7 +92,7 @@ export function wordsShown(person: Employee, { setup, language, columns }: Shown
     unitName(person.department, setup.departments) ?? '',
     unitName(person.position, setup.positions) ?? '',
     phoneOf(person),
-    ...columns.map((field) => fieldValueShown(field, person.extra[field.key], language)),
+    ...columns.map((field) => ownValueShown(field, person.extra[field.key], language)),
   ];
 }
 
