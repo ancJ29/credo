@@ -57,7 +57,7 @@ describe('PermissionEditor', () => {
     const edit = screen.getByRole('radiogroup', {
       name: `Person: ${words.permissions.staff_canEdit}`,
     });
-    await userEvent.click(within(edit).getByText(words.permissions.inherit));
+    await userEvent.click(within(edit).getByText(words.permissions.follow));
     expect(onChange).toHaveBeenLastCalledWith({});
     const view = screen.getByRole('radiogroup', {
       name: `Person: ${words.permissions.staff_canView}`,
@@ -67,6 +67,18 @@ describe('PermissionEditor', () => {
     await userEvent.click(within(view).getByText(words.permissions.allow));
     expect(onChange).toHaveBeenLastCalledWith({ 'staff.canEdit': false, 'staff.canView': true });
     expect(screen.getAllByText(words.permissions.custom)).toHaveLength(1);
+  });
+
+  it('with the sources known, tells each permission’s result in a tag, the person’s own marked Custom', () => {
+    each({
+      layer: { 'staff.canView': true, 'staff.canEdit': false },
+      from: { department: null, position: null },
+    });
+
+    expect(screen.getAllByText(words.permissions.allowed)).toHaveLength(1);
+    expect(screen.getAllByText(words.permissions.notAllowed)).toHaveLength(9);
+    expect(screen.getAllByText(words.permissions.custom)).toHaveLength(2);
+    expect(screen.queryByText(words.permissions.inherit, { exact: false })).toBeNull();
   });
 
   it('says that a permission granted while the one it needs is refused needs it, in both modes', () => {
@@ -93,26 +105,24 @@ describe('PermissionEditor', () => {
     const line = (id: string) =>
       screen.getByRole('radiogroup', { name: `Person: ${id}` }).closest('div[class*="Group-root"]')!
         .parentElement!.textContent;
+    expect(line(words.permissions.staff_canView)).toContain(words.permissions.allowed);
     expect(line(words.permissions.staff_canView)).toContain(
-      `${words.permissions.allowed} · ${words.permissions.fromDepartment.replace('{{name}}', 'Office')}`,
+      words.permissions.fromDepartment.replace('{{name}}', 'Office'),
     );
     expect(line(words.permissions.staff_canCreate)).toContain(
       words.permissions.fromPosition.replace('{{name}}', 'Manager'),
     );
-    expect(line(words.permissions.orders_canEdit)).toContain(
-      `${words.permissions.allowed} · ${words.permissions.fromPerson}`,
-    );
+    expect(line(words.permissions.orders_canEdit)).toContain(words.permissions.fromPerson);
     expect(line(words.permissions.staff_canEdit)).toContain(
-      `${words.permissions.refused} · ${words.permissions.fromNone}`,
+      `${words.permissions.notAllowed}${words.permissions.fromNone}`,
     );
   });
 
   it('with no department and no position, a value no layer gives comes from no one', () => {
     each({ from: { department: null, position: null } });
 
-    expect(
-      screen.getAllByText(`${words.permissions.refused} · ${words.permissions.fromNone}`).length,
-    ).toBeGreaterThan(0);
+    expect(screen.getAllByText(words.permissions.fromNone).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(words.permissions.notAllowed).length).toBeGreaterThan(0);
   });
 
   it('draws a heading over each area, the permissions under the area of their prefix', () => {

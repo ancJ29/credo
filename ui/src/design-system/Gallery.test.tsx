@@ -721,7 +721,9 @@ describe('Gallery', () => {
     const name = SAMPLES.en.person;
     const panel = bodyOf('A person’s passkeys', false);
     expect(panel.getByRole('heading', { name: en.person.passkeysTitle })).toBeDefined();
-    expect(panel.getByText(en.person.passkeysHeld.replace('{{count}}', '2'))).toBeDefined();
+    expect(
+      panel.getByText(en.person.passkeysHeld.replace('{{name}}', name).replace('{{count}}', '2')),
+    ).toBeDefined();
     expect(panel.getByText(en.person.passkeysText.replace('{{name}}', name))).toBeDefined();
     expect(panel.getByRole('button', { name: en.person.passkeysRemoveAll })).toBeDefined();
     expect(panel.queryByRole('button', { name: en.person.passkeysCancel })).toBeNull();
@@ -738,7 +740,7 @@ describe('Gallery', () => {
     expect(theirs.queryByRole('button', { name: en.person.passkeysCancel })).toBeNull();
     // 6. The words: Vietnamese beside English, and the removal's question names the other devices.
     expect(words.ownPasskeys.title).toBe('Khóa truy cập của bạn');
-    expect(words.person.passkeysCancel).toBe('Giữ lại');
+    expect(words.person.passkeysCancel).toBe('Hủy');
     expect(en.ownPasskeys.removeAsk).toContain('other devices will be signed out');
     expect(en.person.passkeysFailed).toContain('could not be removed');
   });

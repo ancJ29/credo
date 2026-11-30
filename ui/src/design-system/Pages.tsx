@@ -74,7 +74,7 @@ import { WaitingRows } from './SignUpStates';
 import { PALETTES } from './palettes';
 import { PICTURE, PICTURE_ON_COLOUR } from './Photos';
 import { SAMPLES, useLanguage } from './samples';
-import { TONES, TYPE, WEIGHTS } from './tokens';
+import { ICON_SIZES, TONES, TYPE, WEIGHTS } from './tokens';
 
 /** The day, the request and the photo the phone page's samples hold: no real person's. */
 const DAY = '2026-11-23';
@@ -1035,11 +1035,9 @@ function PersonPasskeys({ asked }: { asked: boolean }) {
     <Stack p="md" gap="lg">
       <SectionCard icon={<IconFingerprint size={14} />} title={t('person.passkeysTitle')}>
         <Stack gap="sm" align="flex-start">
-          <DetailField
-            label={t('person.passkeysTitle')}
-            value={t('person.passkeysHeld', { count: 2 })}
-          />
-          <Text c="dimmed">{t('person.passkeysText', { name })}</Text>
+          <Text>{t('person.passkeysHeld', { name, count: 2 })}</Text>
+          <Text {...TYPE.caption}>{t('person.passkeysWhat')}</Text>
+          <Text {...TYPE.caption}>{t('person.passkeysText', { name })}</Text>
           <ActionButton meaning="other" onClick={() => setOpened(true)}>
             {asked ? t('person.passkeysAsk', { name }) : t('person.passkeysRemoveAll')}
           </ActionButton>
@@ -1054,9 +1052,16 @@ function PersonPasskeys({ asked }: { asked: boolean }) {
           others: [{ label: t('person.passkeysCancel'), onClick: close }],
           danger: true,
         }}
-      >
-        <Text>{t('person.passkeysText', { name })}</Text>
-      </Dialog>
+        confirm={{
+          tone: 'danger',
+          icon: <IconFingerprint size={ICON_SIZES.mark} />,
+          lines: [
+            t('person.passkeysSignOut', { name }),
+            t('person.passkeysAgain', { name }),
+            t('person.passkeysGone'),
+          ],
+        }}
+      />
     </Stack>
   );
 }
