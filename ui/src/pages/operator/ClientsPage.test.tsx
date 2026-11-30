@@ -51,13 +51,16 @@ describe('ClientsPage', () => {
     expect(screen.getByRole('link', { name: words.operator.add }).getAttribute('href')).toBe(
       '/operator/clients/new',
     );
-    // the one act left in view is the link; the rest are in the menu
-    for (const row of rows.slice(1)) {
+    // the name is a press that opens the company's page; the one act left in view is the link; the rest are in the menu
+    for (const [row, name] of [
+      [rows[1], 'Bình An'],
+      [rows[2], 'Old One'],
+    ] as const) {
       expect(
         within(row)
           .getAllByRole('button')
-          .map((one) => one.getAttribute('aria-label')),
-      ).toEqual([words.operator.copyLink, words.person.moreActs]);
+          .map((one) => one.getAttribute('aria-label') ?? one.textContent),
+      ).toEqual([name, words.operator.copyLink, words.person.moreActs]);
     }
     // with no company waiting, the list has no heading of its own
     expect(screen.queryByRole('heading', { name: words.operator.activeTitle })).toBeNull();
@@ -69,7 +72,7 @@ describe('ClientsPage', () => {
     return within(row).getAllByRole('menuitem');
   };
 
-  it('puts the client’s pages in the row’s menu, the delete last, and each opens its page', async () => {
+  it('opens the company’s page by its name and from the row’s menu, the delete last', async () => {
     draw(
       <>
         <ClientsPage api={list(SOME) as unknown as Api} onSignedOut={vi.fn()} />
@@ -77,27 +80,24 @@ describe('ClientsPage', () => {
       </>,
     );
     await screen.findAllByRole('row');
+    const at = () => screen.getByTestId('at').textContent;
 
     const items = await menuOf('binh-an');
 
     expect(items.map((one) => one.textContent)).toEqual([
-      words.operator.rootPassword,
-      words.operator.staffSwitches,
-      words.operator.methodsButton,
+      words.operator.companySettings,
       words.operator.deleteClient,
     ]);
-    const at = () => screen.getByTestId('at').textContent;
-    await userEvent.click(items[1]);
-    expect(at()).toBe('/operator/clients/binh-an/staff');
-    for (const [index, path] of [
-      [0, 'root-password'],
-      [2, 'sign-in-methods'],
-      [3, 'delete'],
-    ] as const) {
-      const again = await menuOf('binh-an');
-      await userEvent.click(again[index]);
-      expect(at()).toBe(`/operator/clients/binh-an/${path}`);
-    }
+    await userEvent.click(items[0]);
+    expect(at()).toBe('/operator/clients/binh-an');
+    await userEvent.click((await menuOf('binh-an'))[1]);
+    expect(at()).toBe('/operator/clients/binh-an/delete');
+    await userEvent.click(
+      within(screen.getByRole('row', { name: /old-one/ })).getByRole('button', {
+        name: 'Old One',
+      }),
+    );
+    expect(at()).toBe('/operator/clients/old-one');
   });
 
   it('shows the day in the language shown', async () => {

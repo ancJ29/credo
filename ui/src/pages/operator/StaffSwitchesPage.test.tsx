@@ -2,7 +2,7 @@ import { DEMO_CODE } from '@credo/shared/demo';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { pressClientAct } from '../../../tests/clientMenu';
+import { pressCompanyCard } from '../../../tests/clientMenu';
 import { openApp } from '../../../tests/open';
 import { ApiError } from '../../api';
 import { DICTIONARIES } from '../../i18n';
@@ -53,7 +53,7 @@ describe('what credo switches on for a company’s people', () => {
 
   it('The clients list offers Staff details in each row’s menu, to a page naming the company', async () => {
     openApp('/operator/clients', { operator: true });
-    await pressClientAct(DEMO_CODE, words.operator.staffSwitches);
+    await pressCompanyCard(DEMO_CODE, words.operator.staffSwitches);
 
     expect(
       await screen.findByRole('heading', {

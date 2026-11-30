@@ -2,7 +2,7 @@ import { DEMO_CODE } from '@credo/shared/demo';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { pressClientAct } from '../../../tests/clientMenu';
+import { pressCompanyCard } from '../../../tests/clientMenu';
 import { openApp } from '../../../tests/open';
 import { ApiError } from '../../api';
 import { DICTIONARIES } from '../../i18n';
@@ -44,7 +44,7 @@ describe('what credo’s operator sets as a company’s sign-in methods', () => 
 
   it('The company’s page opens from its row and names the company', async () => {
     openApp('/operator/clients', { operator: true });
-    await pressClientAct(DEMO_CODE, words.operator.methodsButton);
+    await pressCompanyCard(DEMO_CODE, words.operator.methodsButton);
 
     expect(
       await screen.findByRole('heading', {

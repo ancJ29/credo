@@ -1,7 +1,7 @@
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { pressClientAct } from '../../../tests/clientMenu';
+import { pressCompanyCard } from '../../../tests/clientMenu';
 import { openApp } from '../../../tests/open';
 import { ApiError } from '../../api';
 import { DICTIONARIES } from '../../i18n';
@@ -27,7 +27,7 @@ async function fill({ code = 'hoa-sen', first = '', again = '' } = {}) {
 describe('a client’s root password set anew', () => {
   it('The clients list offers New root password in each row’s menu, to a page naming the company, its code and what it ends', async () => {
     openApp('/operator/clients', { operator: true });
-    await pressClientAct('hoa-sen', words.operator.rootPassword);
+    await pressCompanyCard('hoa-sen', words.operator.rootPassword);
 
     expect(
       await screen.findByRole('heading', {
