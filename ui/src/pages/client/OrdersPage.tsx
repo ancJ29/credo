@@ -1,6 +1,6 @@
 import { addDays, can, type Language, ORDER_LIST_DAYS, type Order } from '@credo/shared';
 import { Anchor, Stack, Table, Text } from '@mantine/core';
-import { ActionRow } from '../../components/molecules/ActionRow';
+import { ActionRow } from '../../components/atoms/ActionRow';
 import { TableScroll } from '../../components/atoms/TableScroll';
 import { PageState } from '../../components/organisms/PageState';
 import { useState } from 'react';

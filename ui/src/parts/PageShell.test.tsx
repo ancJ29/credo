@@ -36,7 +36,7 @@ describe('PageShell', () => {
       </PageShell>,
     );
     const title = screen.getByRole('heading', { name: 'Staff member' });
-    expect(screen.getByText('NV-001').parentElement).toBe(title.closest('div')!.parentElement);
+    expect(screen.getByText('NV-001').parentElement).toBe(title.parentElement);
   });
 
   it('222 case 12: given neither, it draws neither', () => {

@@ -11,7 +11,7 @@ import {
 import { Group, NativeSelect, Stack, TextInput } from '@mantine/core';
 import { Fold } from '../../components/atoms/Fold';
 import { usePhone } from '../../usePhone';
-import { ActionRow } from '../../components/molecules/ActionRow';
+import { ActionRow } from '../../components/atoms/ActionRow';
 import { PageState } from '../../components/organisms/PageState';
 import { RecordList, type RecordItem } from '../../components/organisms/RecordList';
 import {

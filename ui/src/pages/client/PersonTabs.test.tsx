@@ -11,6 +11,7 @@ import {
   startEditing,
 } from '../../../tests/open';
 import { DICTIONARIES } from '../../i18n';
+import { atWidth } from '../../../tests/width';
 
 const words = DICTIONARIES.en;
 const user = userEvent.setup({ delay: null });
@@ -264,5 +265,20 @@ describe('a person’s page where the company or the person lacks something', ()
     expect(
       screen.getByRole('tab', { name: words.person.tab.profile }).getAttribute('aria-selected'),
     ).toBe('true');
+  });
+
+  it('on a phone the header keeps the main acts in one row and the password act is the first of the “…” menu', async () => {
+    atWidth('phone');
+    openApp(at('EMP-0002'));
+    await screen.findByRole('heading', { level: 2, name: person('EMP-0002').name });
+
+    expect(screen.queryByRole('button', { name: words.person.openPassword })).toBeNull();
+    expect(screen.getByRole('button', { name: words.person.openQr })).toBeTruthy();
+    expect(screen.getByRole('button', { name: words.person.edit })).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: words.person.moreActs }));
+    const items = (await screen.findAllByRole('menuitem')).map((item) => item.textContent);
+    expect(items[0]).toBe(words.person.openPassword);
+    await user.click(screen.getByRole('menuitem', { name: words.person.openPassword }));
+    expect(await screen.findByRole('dialog')).toBeTruthy();
   });
 });

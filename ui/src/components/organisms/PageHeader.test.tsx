@@ -48,7 +48,24 @@ describe('PageHeader', () => {
     const title = screen.getByRole('heading', { name: 'Staff member', level: 2 });
     const line = screen.getByText('NV-001');
     expect(title.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(line.parentElement).toBe(title.closest('div')!.parentElement);
+    expect(line.parentElement).toBe(title.parentElement);
+  });
+
+  it('the title block and the acts are two units: a wrap puts the acts under the whole block, the line with its title', () => {
+    render(
+      <MantineProvider env="test">
+        <PageHeader title="Staff member" subtitle="NV-001" actions={<button>Edit</button>} />
+      </MantineProvider>,
+    );
+
+    const title = screen.getByRole('heading', { name: 'Staff member' });
+    const edit = screen.getByRole('button', { name: 'Edit' });
+    const block = title.parentElement!;
+    expect(block.contains(screen.getByText('NV-001'))).toBe(true);
+    expect(block.contains(edit)).toBe(false);
+    // The two are siblings in one wrapping row: the block, then the acts.
+    expect(block.nextElementSibling?.contains(edit)).toBe(true);
+    expect(block.parentElement).toBe(block.nextElementSibling?.parentElement);
   });
 
   it('a lead stands before the title and the tags after it, before the status chip; the acts stay beside the title', () => {
@@ -74,7 +91,7 @@ describe('PageHeader', () => {
       follows(screen.getByTestId('tag'), document.querySelector('[data-status="active"]')!),
     ).toBe(true);
     expect(follows(title, screen.getByRole('button', { name: 'Edit' }))).toBe(true);
-    expect(follows(screen.getByRole('button', { name: 'Edit' }), screen.getByText('NV-001'))).toBe(
+    expect(follows(screen.getByText('NV-001'), screen.getByRole('button', { name: 'Edit' }))).toBe(
       true,
     );
   });

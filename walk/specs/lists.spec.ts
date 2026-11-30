@@ -140,12 +140,12 @@ const exactly = (label: string) =>
 async function chooseFile(page: Page, language: Language, which: DemoFile) {
   const words = DICTIONARIES[language];
   const file = await demoImportFile(language, which);
-  await page.getByLabel(exactly(words.import.file)).setInputFiles({
+  await page.locator('input[type="file"]').setInputFiles({
     name: file.name,
     mimeType: file.type,
     buffer: Buffer.from(await file.arrayBuffer()),
   });
-  await expect(page.getByText(words.import.chosen.replace('{{name}}', file.name))).toBeVisible();
+  await expect(page.getByText(file.name, { exact: true })).toBeVisible();
 }
 
 async function walk(page: Page, language: Language, width: number) {

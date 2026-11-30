@@ -1,6 +1,6 @@
 import { can, type Language } from '@credo/shared';
 import {} from '@mantine/core';
-import { ActionRow } from '../../components/molecules/ActionRow';
+import { ActionRow } from '../../components/atoms/ActionRow';
 import { PageState } from '../../components/organisms/PageState';
 import { useTranslation } from 'react-i18next';
 import { cellsOf, LISTS, type ListKind } from '../../listSheet';

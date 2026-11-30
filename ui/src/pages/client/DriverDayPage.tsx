@@ -8,7 +8,7 @@ import {
   TOTAL_MAX,
 } from '@credo/shared';
 import { Anchor, NumberInput, Paper, Stack, Table, Text, Title } from '@mantine/core';
-import { ActionRow } from '../../components/molecules/ActionRow';
+import { ActionRow } from '../../components/atoms/ActionRow';
 import { TableScroll } from '../../components/atoms/TableScroll';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';

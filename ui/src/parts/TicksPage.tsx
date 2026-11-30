@@ -1,7 +1,7 @@
 import type { ReactNode, SubmitEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActionButton } from '../components/atoms/ActionButton';
-import { ActionRow } from '../components/molecules/ActionRow';
+import { ActionRow } from '../components/atoms/ActionRow';
 import { FormMessage } from '../components/molecules/FormMessage';
 import { Panel } from '../components/organisms/Panel';
 import { PageShell } from './PageShell';
