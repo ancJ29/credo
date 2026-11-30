@@ -33,7 +33,9 @@ describe('CopyText', () => {
     expect(input.readOnly).toBe(true);
     expect(input.style.fontFamily).toBe(TOKENS.codeFace.fontFamily);
     const button = screen.getByRole('button', { name: `${words.copy}: Sign-in link` });
-    expect(input.parentElement?.contains(button)).toBe(true);
+    // Beside the field, in a row of its own, never inside the field's frame, where a fixed width cut its word.
+    expect(input.parentElement?.contains(button)).toBe(false);
+    expect(button.closest('div')?.parentElement?.contains(input)).toBe(true);
 
     await user.click(button);
     expect(copied).toHaveBeenLastCalledWith(VALUE);

@@ -34,6 +34,19 @@ const NOW = (over: object, version: string | null = null) => ({
 });
 
 describe('what credo switches on for a company’s people', () => {
+  it('names its fields, not "information", with a way back above the title and a Cancel at the foot', async () => {
+    open();
+    await photo();
+
+    expect(words.operator.staffSwitches).toBe('Staff record fields');
+    expect(screen.getByRole('link', { name: words.nav.clients }).getAttribute('href')).toBe(
+      '/operator/clients',
+    );
+    expect(
+      screen.getByRole('link', { name: words.parts.cancel }).getAttribute('href'),
+    ).toBe('/operator/clients');
+  });
+
   it('The clients list offers Staff details on each row, to a page naming the company', async () => {
     openApp('/operator/clients', { operator: true });
     const link = await screen.findByRole('link', {

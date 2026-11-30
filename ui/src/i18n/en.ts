@@ -229,8 +229,8 @@ export const en = {
     rootDoneIntro:
       'The updated password is no longer displayed. Send it securely to the client. Active sessions have been signed out.',
     rootUnknown: 'Client not found in directory.',
-    staffSwitches: 'Staff details',
-    switchesTitle: 'Staff details for {{name}}',
+    staffSwitches: 'Staff record fields',
+    switchesTitle: 'Staff record fields for {{name}}',
     switchesIntro:
       'Choose what {{name}} records about each person. Turning an item off hides it; what was already entered stays.',
     switchesPhotoLine: 'A square picture. Without one, a letter is shown.',
@@ -264,10 +264,11 @@ export const en = {
     deleteClient: 'Delete',
     deleteClientTitle: 'Delete {{name}}',
     deleteClientIntro:
-      'Permanently delete {{name}} and all associated records (users, orders, deliveries, photos, and settings). This action cannot be undone.',
+      'Permanently delete {{name}} and all associated records (users, orders, deliveries, photos, and settings).',
     deleteClientCodeLabel: 'Type client code to confirm deletion',
     deleteClientCodeHint: 'Client code: {{code}}',
     deleteClientTouch: 'Passkey required to confirm deletion.',
+    undoneTitle: 'This cannot be undone',
     deleteClientMake: 'Delete client and all data',
     deleteClientLeft: 'Deleting… {{count}} records remaining. Please keep this page open.',
     deleteClientFailed:
@@ -367,6 +368,7 @@ export const en = {
       'Permanently remove {{name}}, revoking all passkeys, pending invites, and active sessions. Operators added by this user will remain.',
     deleteTouch: 'Passkey required to confirm removal.',
     deleteMake: 'Confirm operator removal',
+    undoneTitle: 'This cannot be undone',
     deleteFailed: 'Operator could not be removed. Please check directory and try again.',
   },
   passkey: {

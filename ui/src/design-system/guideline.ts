@@ -735,7 +735,7 @@ export const GUIDELINE: {
         'The heading: drawn by `PageHeader` on every page, the title first, what acts on the page beside it; the shell writes no title of its own.',
         'Where the way back sits: above the title, drawn by `BackLink`; the record’s status: beside the title, and the subtitle: under it, close, both drawn by `PageHeader`.',
         'Where a failed or loading state sits: in the place of the body, under the header row.',
-        'Given no `back` and no `recordStatus`, it draws neither; five pages pass a `back` (the person, the record, the new record, the driver’s day and the driver’s delivery), and the operator’s and the import’s nine ways back stay `ActionButton`s until open item 651 moves them.',
+        'Given no `back` and no `recordStatus`, it draws neither; thirteen pages pass a `back` (the person, the record, the new record, the driver’s day and the driver’s delivery, and the operator’s eight: the staff record items, the sign-in methods, the root password, the client’s move and delete, the new client and its made page, the colleague’s delete), and the rest of the operator’s and the import’s ways back stay `ActionButton`s until open item 651 moves them.',
       ],
       states: [
         { name: 'Ready', line: 'The data is here: the heading row, then the body.' },
@@ -1079,7 +1079,7 @@ export const GUIDELINE: {
       fixes: [
         'Its arrow, before the words, and the small gap between them.',
         'Its text size: Mantine’s small.',
-        'Drawn by `PageShell` for each page’s way back (five pages) and by the record page’s not-found line; not yet: the operator’s and the import’s nine ways back are `ActionButton`s, which open item 651 moves to this one.',
+        'Drawn by `PageShell` for each page’s way back (thirteen pages) and by the record page’s not-found line; not yet: the operator’s and the import’s nine ways back are `ActionButton`s, which open item 651 moves to this one.',
       ],
       states: [{ name: 'Default', line: 'An arrow, then its words.' }],
       serves: 'A screen picks parts, never a style',
@@ -1248,7 +1248,7 @@ export const GUIDELINE: {
       ],
       fixes: [
         'Its button, an `ActionButton` of the other meaning, saying the copied word for a moment after a press.',
-        'Its field’s room for the button, at the right of the value.',
+        'Its field’s room for the button: the button’s own whole width at the right of the value, so “Copy” and “Copied” are never cut.',
       ],
       states: [
         { name: 'Alone in a row', line: 'The button alone, as a table row draws it.' },

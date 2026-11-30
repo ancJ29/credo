@@ -23,6 +23,11 @@ describe('deleting a colleague', () => {
       }),
     ).toBeTruthy();
     expect(screen.getByText(words.team.deleteIntro.replace('{{name}}', 'Minh Quân'))).toBeTruthy();
+    // The same red warning as the client's, titled by the danger, and a way back above the title.
+    expect(screen.getByRole('note').textContent).toContain(words.team.undoneTitle);
+    expect(screen.getByRole('link', { name: words.nav.operators }).getAttribute('href')).toBe(
+      '/operator/operators',
+    );
     expect(api.deleteOperator).not.toHaveBeenCalled();
     await userEvent.click(await deleteButton());
 

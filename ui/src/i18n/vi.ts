@@ -229,8 +229,8 @@ export const vi: Dictionary = {
     rootDoneIntro:
       'Mật khẩu vừa đổi không hiển thị lại. Hãy gửi qua kênh bảo mật cho khách hàng. Tất cả thiết bị đã được đăng xuất.',
     rootUnknown: 'Không tìm thấy khách hàng này trong danh sách.',
-    staffSwitches: 'Thông tin nhân viên',
-    switchesTitle: 'Thông tin nhân viên của {{name}}',
+    staffSwitches: 'Mục hồ sơ nhân viên',
+    switchesTitle: 'Mục hồ sơ nhân viên của {{name}}',
     switchesIntro:
       'Chọn những gì {{name}} ghi về mỗi người. Tắt một mục thì mục đó bị ẩn; dữ liệu đã nhập vẫn còn.',
     switchesPhotoLine: 'Ảnh vuông. Không có ảnh thì dùng chữ cái.',
@@ -264,10 +264,11 @@ export const vi: Dictionary = {
     deleteClient: 'Xóa',
     deleteClientTitle: 'Xóa khách hàng {{name}}',
     deleteClientIntro:
-      'Xóa vĩnh viễn khách hàng {{name}} cùng toàn bộ dữ liệu (nhân viên, đơn hàng, giao hàng, hình ảnh và cài đặt). Thao tác này không thể hoàn tác.',
+      'Xóa vĩnh viễn khách hàng {{name}} cùng toàn bộ dữ liệu (nhân viên, đơn hàng, giao hàng, hình ảnh và cài đặt).',
     deleteClientCodeLabel: 'Nhập mã khách hàng để xác nhận xóa',
     deleteClientCodeHint: 'Mã của khách hàng: {{code}}',
     deleteClientTouch: 'Yêu cầu xác thực khóa truy cập để xóa.',
+    undoneTitle: 'Không thể hoàn tác',
     deleteClientMake: 'Xóa vĩnh viễn khách hàng và toàn bộ dữ liệu',
     deleteClientLeft: 'Đang xóa… còn {{count}} bản ghi. Vui lòng giữ trang này mở.',
     deleteClientFailed:
@@ -369,6 +370,7 @@ export const vi: Dictionary = {
       'Xóa vĩnh viễn {{name}}, thu hồi mọi khóa truy cập, liên kết mời và phiên đăng nhập. Người do quản trị viên này thêm vẫn giữ nguyên.',
     deleteTouch: 'Yêu cầu xác thực khóa truy cập để xóa.',
     deleteMake: 'Xác nhận xóa quản trị viên',
+    undoneTitle: 'Không thể hoàn tác',
     deleteFailed: 'Chưa thể xóa người vận hành. Vui lòng kiểm tra danh sách và thử lại.',
   },
   passkey: {

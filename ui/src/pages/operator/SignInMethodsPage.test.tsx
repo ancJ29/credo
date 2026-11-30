@@ -25,6 +25,19 @@ const NOW = (over: object, version: string | null = null) => ({
 });
 
 describe('what credo’s operator sets as a company’s sign-in methods', () => {
+  it('has a way back above the title, the intro under it and a Cancel at the foot', async () => {
+    open();
+    await code();
+
+    expect(screen.getByRole('link', { name: words.nav.clients }).getAttribute('href')).toBe(
+      '/operator/clients',
+    );
+    expect(
+      screen.getByText(words.operator.methodsIntro.replace('{{name}}', 'Minh Phát')),
+    ).toBeTruthy();
+    expect(screen.getByRole('link', { name: words.parts.cancel })).toBeTruthy();
+  });
+
   it('The company’s page opens from its row and names the company', async () => {
     openApp('/operator/clients', { operator: true });
     const link = await screen.findByRole('link', {

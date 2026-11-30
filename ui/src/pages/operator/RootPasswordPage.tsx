@@ -1,5 +1,5 @@
 import { normaliseClientCode, passwordIsValid } from '@credo/shared';
-import { Paper, PasswordInput, Stack, Text, TextInput } from '@mantine/core';
+import { PasswordInput, Stack, Text, TextInput } from '@mantine/core';
 import { ActionRow } from '../../components/molecules/ActionRow';
 import { type SubmitEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -14,7 +14,8 @@ import { TYPE } from '../../design-system/tokens';
 import { FormMessage } from '../../components/molecules/FormMessage';
 import { PageState } from '../../components/organisms/PageState';
 import { ActionButton } from '../../components/atoms/ActionButton';
-import { PageHeader } from '../../components/organisms/PageHeader';
+import { Panel } from '../../components/organisms/Panel';
+import { PageShell } from '../../parts/PageShell';
 
 type Props = { api: Api; passkeys: Passkeys; onSignedOut: () => void };
 
@@ -27,8 +28,6 @@ const PROBLEM = {
   notGiven: 'passkey.notGiven',
   failed: 'operator.rootFailed',
 } as const;
-
-const READ_ONLY = { input: { fontFamily: 'ui-monospace, monospace' } };
 
 /**
  * A client's root password set anew, at `/operator/clients/:code/root-password`: the page names the
@@ -76,6 +75,12 @@ export function RootPasswordPage({ api, passkeys, onSignedOut }: Props) {
       {t('operator.back')}
     </ActionButton>
   );
+  const cancel = (
+    <ActionButton meaning="other" to="/operator/clients">
+      {t('parts.cancel')}
+    </ActionButton>
+  );
+  const backLink = { href: '/operator/clients', children: t('nav.clients') };
 
   return (
     <Loaded status={loaded.status} onRetry={loaded.reload}>
@@ -85,42 +90,36 @@ export function RootPasswordPage({ api, passkeys, onSignedOut }: Props) {
           {back}
         </Stack>
       ) : done ? (
-        <Stack gap="lg">
-          <PageHeader
-            title={t(done.made === null ? 'operator.rootDoneTitle' : 'operator.rootMadeTitle')}
-          />
+        <PageShell
+          title={t(done.made === null ? 'operator.rootDoneTitle' : 'operator.rootMadeTitle')}
+          back={backLink}
+          status="ready"
+        >
           <FormMessage kind="success">
             {t(done.made === null ? 'operator.rootDoneIntro' : 'operator.rootMadeIntro')}
           </FormMessage>
           {done.made !== null && (
-            <Paper withBorder p="md">
-              <TextInput
-                label={t('operator.rootMadePassword')}
+            <Panel>
+              <CopyText
                 value={done.made}
-                readOnly
-                styles={READ_ONLY}
-                rightSectionWidth={96}
-                rightSection={
-                  <CopyText
-                    value={done.made}
-                    label={t('operator.copy')}
-                    about={t('operator.rootMadePassword')}
-                  />
-                }
+                label={t('operator.copy')}
+                about={t('operator.rootMadePassword')}
+                field={t('operator.rootMadePassword')}
               />
-            </Paper>
+            </Panel>
           )}
           <ActionRow>{back}</ActionRow>
-        </Stack>
+        </PageShell>
       ) : (
-        <Stack gap="lg">
-          <div>
-            <PageHeader title={t('operator.rootTitle', { name: client.name })} />
-            <Text c="dimmed">{t('operator.rootIntro', { name: client.name })}</Text>
-          </div>
+        <PageShell
+          title={t('operator.rootTitle', { name: client.name })}
+          subtitle={t('operator.rootIntro', { name: client.name })}
+          back={backLink}
+          status="ready"
+        >
           {problem !== null && <FormMessage kind="error">{t(PROBLEM[problem])}</FormMessage>}
           <form onSubmit={submit}>
-            <Paper withBorder p="md">
+            <Panel>
               <Stack gap="lg">
                 <TextInput
                   label={t('operator.rootCodeLabel')}
@@ -151,12 +150,12 @@ export function RootPasswordPage({ api, passkeys, onSignedOut }: Props) {
                   <ActionButton meaning="main" submit busy={busy}>
                     {t('operator.rootSet')}
                   </ActionButton>
-                  {back}
+                  {cancel}
                 </ActionRow>
               </Stack>
-            </Paper>
+            </Panel>
           </form>
-        </Stack>
+        </PageShell>
       )}
     </Loaded>
   );

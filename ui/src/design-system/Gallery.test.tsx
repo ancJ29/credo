@@ -2266,6 +2266,7 @@ describe('Gallery', () => {
       'The import page',
       'The menu page',
       'The confirm page',
+      'The ticks page',
       'The record page',
       'The settings page',
       'BrandPreview',
@@ -2826,13 +2827,18 @@ describe('Gallery', () => {
     // 1. A delete: the standing warning before the code field, the red press last but for the way back.
     const erase = figure('A delete');
     const warning = erase.getByRole('note');
-    expect(warning.textContent).toContain('This action cannot be undone');
+    expect(warning.textContent).toContain('This cannot be undone');
     const typed = erase.getByRole('textbox', { name: /Type client code to confirm deletion/ });
     expect(warning.compareDocumentPosition(typed) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     const press = erase.getByRole('button', { name: 'Delete client and all data' });
     expect(press.getAttribute('data-variant')).toBe('filled');
+    // The red press stays shut until the code is typed.
+    expect(press.hasAttribute('disabled')).toBe(true);
+    fireEvent.change(typed, { target: { value: 'sample-shop' } });
+    expect(press.hasAttribute('disabled')).toBe(false);
     expect(press.getAttribute('style') ?? '').toContain(`--mantine-color-${TONES.danger}-`);
-    expect(erase.getByRole('link', { name: 'Back to clients' })).toBeDefined();
+    expect(erase.getByRole('link', { name: 'Clients' })).toBeDefined();
+    expect(erase.getByRole('link', { name: 'Cancel' })).toBeDefined();
     // 2. A change: what will happen first, the code to type, a main press that is not red.
     const change = figure('A change');
     expect(change.queryByRole('note')).toBeNull();
