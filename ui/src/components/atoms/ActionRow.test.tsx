@@ -3,7 +3,7 @@ import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { draw } from '../../../tests/render';
 import { SPACING } from '../../design-system/tokens';
-import { ActionButton } from '../atoms/ActionButton';
+import { ActionButton } from './ActionButton';
 import { ActionRow } from './ActionRow';
 
 describe('ActionRow', () => {
@@ -55,5 +55,18 @@ describe('ActionRow', () => {
     const row = screen.getByRole('button', { name: 'Save' }).parentElement!;
     // A flex-end row with no width of its own is only as wide as its buttons there, so it must stretch itself.
     expect(row.getAttribute('style')).toContain('align-self: stretch');
+  });
+
+  it('on a phone its buttons stand one under another at full width, the main one first, by its stylesheet', () => {
+    draw(
+      <ActionRow>
+        <ActionButton meaning="other">Cancel</ActionButton>
+        <ActionButton meaning="main">Send</ActionButton>
+      </ActionRow>,
+    );
+    const row = screen.getByRole('button', { name: 'Send' }).parentElement!;
+    // The phone's rules live in the part's own stylesheet, under its class; the DOM order stays the order read.
+    expect(row.className).toContain('row');
+    expect([...row.children].map((button) => button.textContent)).toEqual(['Cancel', 'Send']);
   });
 });

@@ -1,4 +1,4 @@
-import { ActionRow } from '../components/molecules/ActionRow';
+import { ActionRow } from '../components/atoms/ActionRow';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { useTranslation } from 'react-i18next';
 import { CopyText } from '../components/molecules/CopyText';

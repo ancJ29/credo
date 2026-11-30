@@ -260,7 +260,7 @@ export const GUIDELINE: {
         followed: 'yes',
       },
       {
-        says: 'A molecule holds at least one atom of ours; today’s four that hold none (`ActionRow`, `FormMessage`, `SectionTitle`, `TickGroup`) are named in the check and move to atoms when next touched.',
+        says: 'A molecule holds at least one atom of ours; today’s three that hold none (`FormMessage`, `SectionTitle`, `TickGroup`) are named in the check and move to atoms when next touched.',
         why: 'The level test is only a rule if a check can read it, and a molecule with no atom is an atom filed higher.',
         heldBy: { check: 'ui/src/design-system/Gallery.test.tsx' },
         followed: 'yes',
@@ -784,7 +784,8 @@ export const GUIDELINE: {
         },
       ],
       fixes: [
-        'Its alignment: the title at the start, the actions at the end, on one line.',
+        'Its alignment: the title block at the start, the actions at the end, on one line where they fit.',
+        'The title block (title, tags, chip and line) is one unit, and the actions a second which wraps under the whole block, so a wrap never splits a title from its line; on a phone the actions are one row below the block, and a record’s picture stands above its words, centred.',
         'The chip beside the title, drawn by `StatusBadge`, and the subtitle under it, dimmed: one way on every page.',
       ],
       states: [
@@ -797,6 +798,14 @@ export const GUIDELINE: {
         {
           name: 'A person',
           line: 'The avatar, the name, its tag and chip, the line under them and the acts beside.',
+        },
+        {
+          name: 'On a phone',
+          line: 'The title and its line together, the acts in one row below them.',
+        },
+        {
+          name: 'A person on a phone',
+          line: 'The avatar over the name, its tag, chip and line, centred, then one row of acts.',
         },
       ],
       serves: 'A screen picks parts, never a style',
@@ -1635,13 +1644,17 @@ export const GUIDELINE: {
       decides: [{ what: 'The gap between its buttons.', from: [{ table: 'SPACING', key: 'sm' }] }],
       fixes: [
         'Their side: the end of the block, the right on a page read from the left.',
-        'Their order: as given, the first at the start of the row.',
+        'Their order: as given, the first at the start of the row; on a phone the last given first, one under another, each at the block’s full width.',
         'Its width: the whole block, whatever the stack around it keeps its children at, so the side holds in every block.',
         'Drawn by the screens’ 26 button rows; the two `Group`s left in a table’s line (the clients list and the colleagues list) keep their own tighter gap and no wrap, since a table cell needs both.',
       ],
       states: [
         { name: 'Two or more', line: 'The buttons in a row, in order, at the end of the block.' },
         { name: 'One', line: 'A single button, at the end of the block.' },
+        {
+          name: 'On a phone',
+          line: 'The buttons one under another at full width, the main one first.',
+        },
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/design-system/guideline.test.ts' },

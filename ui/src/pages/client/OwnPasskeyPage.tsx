@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import type { OptionsReply } from '@credo/shared';
 import { ApiError } from '../../api';
 import { ActionButton } from '../../components/atoms/ActionButton';
-import { ActionRow } from '../../components/molecules/ActionRow';
+import { ActionRow } from '../../components/atoms/ActionRow';
 import { FormMessage } from '../../components/molecules/FormMessage';
 import { PageHeader } from '../../components/organisms/PageHeader';
 import { Loaded } from '../../frame/Loaded';

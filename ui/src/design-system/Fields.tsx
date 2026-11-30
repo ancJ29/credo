@@ -1,5 +1,6 @@
 import {
   ColorInput,
+  FileInput,
   Group,
   NativeSelect,
   NumberInput,
@@ -108,7 +109,16 @@ function DropDownField() {
 function FileField() {
   const { t } = useTranslation();
   return threeWays(
-    (extra) => <TextInput type="file" accept=".xlsx,.csv" label={t('import.file')} {...extra} />,
+    // Mantine's file field has no read-only look of its own: a field nobody may change is its disabled one.
+    ({ readOnly, ...extra }) => (
+      <FileInput
+        accept=".xlsx,.csv"
+        label={t('import.file')}
+        placeholder={t('import.pickFile')}
+        disabled={readOnly === true}
+        {...extra}
+      />
+    ),
     t('import.fileHint'),
     t('import.unreadable'),
   );

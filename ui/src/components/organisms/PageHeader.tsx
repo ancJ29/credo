@@ -1,9 +1,10 @@
-import { Box, Group, Stack, Text, Title } from '@mantine/core';
+import { Group, Stack, Text, Title } from '@mantine/core';
 import type { ReactNode } from 'react';
 import { StatusBadge, type Status } from '../atoms/StatusBadge';
 import { TYPE } from '../../design-system/tokens';
+import classes from './PageHeader.module.css';
 
-/** A page's heading, with what acts on the page beside it. A record's status is a chip beside the title, and a subtitle the line under it, dimmed and close to it; a record's picture (`lead`) stands before the title and its tags (`tags`) after it, before the chip. The acts wrap under the heading where the width runs out. No phone variant. */
+/** A page's heading, with what acts on the page beside it. A record's status is a chip beside the title, and a subtitle the line under it, dimmed and close to it; a record's picture (`lead`) stands before the title and its tags (`tags`) after it, before the chip. The title, its tags, its chip and its line are one block and the acts another, which wraps under the whole block where the width runs out, so a wrap never splits the title from its line. On a phone the acts are one row below the block, and a record's picture stands above its words, centred. */
 export function PageHeader({
   title,
   actions,
@@ -29,27 +30,25 @@ export function PageHeader({
     ) : (
       <Title {...TYPE.pageTitle}>{title}</Title>
     );
-  const row = (
-    <Group justify="space-between" align="center">
+  const text = (
+    <Stack gap="xs" className={classes.text}>
       {heading}
-      {actions}
-    </Group>
-  );
-  const block = subtitle ? (
-    <Stack gap="xs">
-      {row}
-      <Text c="dimmed">{subtitle}</Text>
+      {subtitle && <Text c="dimmed">{subtitle}</Text>}
     </Stack>
+  );
+  const block = actions ? (
+    <div className={classes.row}>
+      {text}
+      <div className={classes.acts}>{actions}</div>
+    </div>
   ) : (
-    row
+    text
   );
   if (!lead) return block;
   return (
-    <Group gap="md" align="center" wrap="nowrap">
+    <div className={classes.lead}>
       {lead}
-      <Box flex={1} miw={0}>
-        {block}
-      </Box>
-    </Group>
+      <div className={classes.leadText}>{block}</div>
+    </div>
   );
 }

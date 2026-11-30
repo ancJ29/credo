@@ -70,7 +70,10 @@ export function PageFrame() {
         </Paper>
       </Group>
       <Paper withBorder p="sm" radius={0}>
-        <Slot name="Phone bar" line="Below the small width the menu moves here, under the page." />
+        <Slot
+          name="Phone bar"
+          line="Below the small width the menu moves here, under the page: each page an icon with its short word under it, the last page “Khác” (More)."
+        />
       </Paper>
     </Stack>
   );

@@ -3,7 +3,7 @@ import { IconLock, IconPhone, IconUser } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { DoorHeading } from '../components/atoms/DoorHeading';
-import { ActionRow } from '../components/molecules/ActionRow';
+import { ActionRow } from '../components/atoms/ActionRow';
 import { DataTable } from '../components/molecules/DataTable';
 import { FormMessage } from '../components/molecules/FormMessage';
 import { DoorCard } from '../components/organisms/DoorCard';

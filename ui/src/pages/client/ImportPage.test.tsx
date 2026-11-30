@@ -25,10 +25,13 @@ const summary = (held: number, total: number, refused: number) =>
     .replace('{{held}}', String(held))
     .replace('{{total}}', String(total))
     .replace('{{refused}}', String(refused));
-const chosen = (name: string) => words.import.chosen.replace('{{name}}', name);
 
 /** The file field's input. */
-const field = () => screen.getByLabelText<HTMLInputElement>(starting(words.import.file));
+const field = () => {
+  const input = document.querySelector<HTMLInputElement>('input[type="file"]');
+  if (!input) throw new Error('no file field');
+  return input;
+};
 
 /** A file of staff in English: the company's headings, then these rows by column key. */
 async function staffFile(rows: Record<string, string>[], name = 'staff.xlsx') {
@@ -159,14 +162,39 @@ describe('the import page', () => {
     ).toBe(true);
   });
 
+  it('a way back to the staff list stands above the title while a file is to be chosen, and goes with the preview', async () => {
+    openApp('/staff/import');
+    const back = await screen.findByRole('link', { name: words.staff.back });
+    expect(back.getAttribute('href')).toBe('/staff');
+
+    await chooseAndRead(await demoImportFile('en', 'import'));
+    await screen.findByRole('heading', { level: 2, name: words.import.previewTitle });
+    expect(screen.queryByRole('link', { name: words.staff.back })).toBeNull();
+  });
+
+  it('the preview’s verdict leads each row, a valid one as a tag, and the buttons read Choose another file, then the add', async () => {
+    openApp('/staff/import');
+    await chooseAndRead(await demoImportFile('en', 'import'));
+    await screen.findByRole('heading', { level: 2, name: words.import.previewTitle });
+
+    const heads = screen.getAllByRole('columnheader').map((head) => head.textContent);
+    expect(heads[0]).toBe(words.import.colResult);
+    const tag = screen.getAllByText(words.import.willAdd)[0];
+    expect(tag.closest('td')?.previousElementSibling).toBeNull();
+    const buttons = screen.getAllByRole('button').map((button) => button.textContent);
+    expect(buttons.indexOf(words.import.another)).toBeLessThan(
+      buttons.findIndex((name) => name?.startsWith(words.import.add.split('{{')[0].trim())),
+    );
+  });
+
   it('A file taken back out of the field leaves nothing chosen', async () => {
     openApp('/staff/import');
     await userEvent.upload(await waitFor(field), await demoImportFile('en', 'import'));
-    expect(screen.getByText(chosen('import.xlsx'))).toBeTruthy();
+    expect(screen.getByText('import.xlsx')).toBeTruthy();
 
     await userEvent.upload(field(), []);
 
-    expect(screen.queryByText(starting(chosen('')))).toBeNull();
+    expect(screen.getByText(words.import.pickFile)).toBeTruthy();
     expect(screen.getByRole('button', { name: words.import.read }).hasAttribute('disabled')).toBe(
       true,
     );
@@ -474,7 +502,7 @@ describe('the import page', () => {
     expect(screen.getByRole('button', { name: words.import.read }).hasAttribute('disabled')).toBe(
       true,
     );
-    expect(screen.queryByText(starting(chosen('')))).toBeNull();
+    expect(screen.getByText(words.import.pickFile)).toBeTruthy();
   });
 
   it('A CSV file previews like its Excel twin, and one that is not UTF-8 says to save it as CSV UTF-8', async () => {
@@ -552,7 +580,6 @@ describe('the walk spec’s steps for the import, replayed on the real router', 
       const words = DICTIONARIES[language];
       const whole = (text: string) =>
         new RegExp(`^${text.replace(/[(){}.*+?^$|[\]\\]/g, '\\$&')}$`);
-      const chosenText = (name: string) => words.import.chosen.replace('{{name}}', name);
 
       // 19. the template handed over, the file chosen
       const first = openApp('/staff/import', { language });
@@ -563,8 +590,8 @@ describe('the walk spec’s steps for the import, replayed on the real router', 
       // The template is made after its two libraries load, so it is handed over a moment later.
       await waitFor(() => expect(saved.at(-1)?.name).toBe(`staff-${language}.xlsx`));
       const picked = await demoImportFile(language, 'import');
-      await userEvent.upload(screen.getByLabelText(whole(words.import.file)), picked);
-      expect(await screen.findByText(chosenText(picked.name))).toBeTruthy();
+      await userEvent.upload(field(), picked);
+      expect(await screen.findByText(picked.name)).toBeTruthy();
 
       // 20. the rows read
       await userEvent.click(screen.getByRole('button', { name: whole(words.import.read) }));
@@ -582,7 +609,7 @@ describe('the walk spec’s steps for the import, replayed on the real router', 
       // 22. the file without the name column
       const second = openApp('/staff/import', { language });
       const lacking = await demoImportFile(language, 'import-no-name');
-      await userEvent.upload(await screen.findByLabelText(whole(words.import.file)), lacking);
+      await userEvent.upload(await waitFor(field), lacking);
       await userEvent.click(screen.getByRole('button', { name: whole(words.import.read) }));
       expect((await screen.findByRole('alert')).textContent).toBe(
         words.import.noName.replaceAll('{{name}}', words.addPerson.name),

@@ -226,12 +226,12 @@ const personNamed = async (page: Page, name: string, language: Language) => {
 async function chooseFile(page: Page, language: Language, which: 'import' | 'import-no-name') {
   const words = DICTIONARIES[language];
   const file = await demoImportFile(language, which);
-  await page.getByLabel(exactly(words.import.file)).setInputFiles({
+  await page.locator('input[type="file"]').setInputFiles({
     name: file.name,
     mimeType: file.type,
     buffer: Buffer.from(await file.arrayBuffer()),
   });
-  await expect(page.getByText(words.import.chosen.replace('{{name}}', file.name))).toBeVisible();
+  await expect(page.getByText(file.name, { exact: true })).toBeVisible();
 }
 
 async function walk(page: Page, language: Language, width: number, half: Half) {
@@ -367,7 +367,13 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
     // the new password is a 401", and bff/src/calling/password.test.ts as for screen 3.
     await open(page, language, { path: '/staff' });
     await personNamed(page, 'Bùi Ngọc Anh', language);
-    await press(words.person.openPassword);
+    // On a phone the password act is the first of the "…" menu, the header holding the three main acts.
+    if (width >= WIDTHS.tablet) {
+      await press(words.person.openPassword);
+    } else {
+      await press(words.person.moreActs);
+      await page.getByRole('menuitem', { name: words.person.openPassword, exact: true }).click();
+    }
     await press(words.person.passwordSet);
     await expect(page.getByLabel(words.person.passwordShown)).toBeVisible();
     await at('staff-6-password', [page.getByLabel(words.person.passwordShown)]);
@@ -573,7 +579,10 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
     await press(words.person.switchOn);
     await press(words.person.switchOnConfirm);
     await expect(
-      page.getByRole('button', { name: words.person.openPassword, exact: true }),
+      page.getByRole('button', {
+        name: width >= WIDTHS.tablet ? words.person.openPassword : words.person.moreActs,
+        exact: true,
+      }),
     ).toBeVisible();
     await at('staff-23-back-on');
 

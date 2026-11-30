@@ -158,9 +158,9 @@ describe('Gallery', () => {
     }
   });
 
-  it('atomic levels: each molecule imports an atom of ours, but the four named here, which hold none and move when next touched', () => {
+  it('atomic levels: each molecule imports an atom of ours, but the three named here, which hold none and move when next touched', () => {
     // The level test (`guideline.ts`): an atom holds no part of ours, a molecule at least one atom.
-    const NO_ATOM = ['ActionRow', 'FormMessage', 'SectionTitle', 'TickGroup'];
+    const NO_ATOM = ['FormMessage', 'SectionTitle', 'TickGroup'];
     const holdsAtom = (source: string) => /from '\.\.\/atoms\//.test(source);
     expect(holdsAtom("import { Tag } from '../atoms/Tag';")).toBe(true);
     expect(holdsAtom("import { Table } from '@mantine/core';")).toBe(false);
@@ -295,6 +295,8 @@ describe('Gallery', () => {
       'Title only',
       'With status and subtitle',
       'A person',
+      'On a phone',
+      'A person on a phone',
     ]);
 
     await user.click(list().getByRole('link', { name: 'FieldLabel' }));
@@ -370,7 +372,9 @@ describe('Gallery', () => {
       expect(plate.getByText(hint), name).toBeDefined();
       expect(plate.getByText(error), name).toBeDefined();
       const figure = part().getByRole('figure', { name });
-      expect(figure.querySelectorAll('[readonly]'), name).toHaveLength(1);
+      // A file field is read-only as Mantine draws it: its button is disabled.
+      const readOnly = name === 'File' ? 'button[disabled]' : '[readonly]';
+      expect(figure.querySelectorAll(readOnly), name).toHaveLength(1);
       expect(figure.querySelectorAll('[data-error]').length, name).toBeGreaterThan(0);
     }
     const bar = within(part().getByRole('figure', { name: 'Filter bar' }));
@@ -1862,6 +1866,8 @@ describe('Gallery', () => {
           'Title only',
           'With status and subtitle',
           'A person',
+          'On a phone',
+          'A person on a phone',
         ]);
         expect(
           part().getAllByRole('heading', { level: 2, name: DICTIONARIES[language].nav.staff }),
@@ -2013,7 +2019,7 @@ describe('Gallery', () => {
   });
 
   it('213 case 1: every entry carries one to three use lines and one to three don’t-use lines', () => {
-    expect(ENTRIES).toHaveLength(71);
+    expect(ENTRIES).toHaveLength(72);
     for (const entry of ENTRIES) {
       for (const lines of [entry.useWhen, entry.dontUseWhen]) {
         expect(lines.length, entry.name).toBeGreaterThanOrEqual(1);
@@ -2357,8 +2363,8 @@ describe('Gallery', () => {
       expect.objectContaining({ prop: 'back', is: 'content' }),
       expect.objectContaining({ prop: 'recordStatus', is: 'meaning' }),
     ]);
-    open(`${BASE}/molecules/action-row`);
-    expect(stateNames()).toEqual(['Two or more', 'One']);
+    open(`${BASE}/atoms/action-row`);
+    expect(stateNames()).toEqual(['Two or more', 'One', 'On a phone']);
     expect(
       within(part().getByRole('figure', { name: 'Two or more' }))
         .getAllByRole('button')
@@ -3065,13 +3071,13 @@ describe('Gallery', () => {
   });
 
   it('236 case 13: Fields draws a file field, with its hint, its error and read-only', () => {
-    expect(ENTRIES.find((entry) => entry.name === 'Fields')!.props).toContain('type="file"');
+    expect(ENTRIES.find((entry) => entry.name === 'Fields')!.props).toContain('FileInput');
     open(`${BASE}/foundations/fields`);
 
     const file = part().getByRole('figure', { name: 'File' });
     const inputs = file.querySelectorAll('input[type="file"]');
     expect(inputs).toHaveLength(3);
-    expect(file.querySelectorAll('[readonly]')).toHaveLength(1);
+    expect(file.querySelectorAll('button[disabled]')).toHaveLength(1);
     expect(file.querySelectorAll('[data-error]').length).toBeGreaterThan(0);
   });
 

@@ -23,7 +23,7 @@ import { OpenableRow } from '../components/molecules/OpenableRow';
 import { PhotoPreview } from '../components/molecules/PhotoPreview';
 import { TickGroup } from '../components/molecules/TickGroup';
 import { RowList } from '../components/organisms/RowList';
-import { ActionRow } from '../components/molecules/ActionRow';
+import { ActionRow } from '../components/atoms/ActionRow';
 import { CopyText } from '../components/molecules/CopyText';
 import { DataTable } from '../components/molecules/DataTable';
 import { DetailField } from '../components/molecules/DetailField';
