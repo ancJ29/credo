@@ -27,36 +27,45 @@ import { ActionButton } from '../atoms/ActionButton';
 export function ColumnMenu({
   column,
   sort,
+  onSort,
   values,
+  onValues,
   formula,
+  onFormula,
 }: {
   column: string;
-  sort?: ColumnSort;
+  sort?: SortState;
+  onSort?: (next: SortState) => void;
   values?: ColumnValues;
+  onValues?: (chosen: string[]) => void;
   formula?: ColumnFormula;
+  onFormula?: (typed: string) => void;
 }) {
   const { t } = useTranslation();
   const [opened, setOpened] = useState(false);
-  const set = sort ? sort.current !== null : (values?.chosen.length ?? 0) > 0 || !!formula?.typed;
-  const name = sort
-    ? t(
-        sort.current === 'up'
-          ? 'column.sortByUp'
-          : sort.current === 'down'
-            ? 'column.sortByDown'
-            : 'column.sortBy',
-        { column },
-      )
-    : t(set ? 'column.filterByOn' : 'column.filterBy', { column });
-  const mark = sort
-    ? sort.current === 'up'
-      ? IconSortAscendingLetters
-      : sort.current === 'down'
-        ? IconSortDescendingLetters
-        : IconArrowsSort
-    : set
-      ? IconFilterFilled
-      : IconFilter;
+  const set =
+    sort !== undefined ? sort !== null : (values?.chosen.length ?? 0) > 0 || !!formula?.typed;
+  const name =
+    sort !== undefined
+      ? t(
+          sort === 'up'
+            ? 'column.sortByUp'
+            : sort === 'down'
+              ? 'column.sortByDown'
+              : 'column.sortBy',
+          { column },
+        )
+      : t(set ? 'column.filterByOn' : 'column.filterBy', { column });
+  const mark =
+    sort !== undefined
+      ? sort === 'up'
+        ? IconSortAscendingLetters
+        : sort === 'down'
+          ? IconSortDescendingLetters
+          : IconArrowsSort
+      : set
+        ? IconFilterFilled
+        : IconFilter;
   const Mark = mark;
   const button = (
     <ActionIcon
@@ -68,11 +77,11 @@ export function ColumnMenu({
       <Mark size={ICON_SIZES.inline} />
     </ActionIcon>
   );
-  if (sort) {
+  if (sort !== undefined) {
     const pick = (next: SortState, words: string, shown: SortState) => (
       <Menu.Item
-        leftSection={sort.current === shown ? <IconCheck size={ICON_SIZES.field} /> : undefined}
-        onClick={() => sort.onChange(next)}
+        leftSection={sort === shown ? <IconCheck size={ICON_SIZES.field} /> : undefined}
+        onClick={() => onSort?.(next)}
       >
         {words}
       </Menu.Item>
@@ -88,7 +97,7 @@ export function ColumnMenu({
         <Menu.Dropdown style={DROPDOWN_TEXT}>
           {pick('up', t('column.sortUp'), 'up')}
           {pick('down', t('column.sortDown'), 'down')}
-          {sort.current !== null && (
+          {sort !== null && (
             <>
               <Menu.Divider />
               {pick(null, t('column.sortOff'), null)}
@@ -116,8 +125,8 @@ export function ColumnMenu({
         </span>
       </Popover.Target>
       <Popover.Dropdown style={DROPDOWN_TEXT}>
-        {values && <ValuesForm {...values} onDone={close} />}
-        {formula && <FormulaForm {...formula} onDone={close} />}
+        {values && <ValuesForm {...values} onApply={onValues} onDone={close} />}
+        {formula && <FormulaForm {...formula} onApply={onFormula} onDone={close} />}
       </Popover.Dropdown>
     </Popover>
   );
@@ -129,22 +138,14 @@ const MENU_WIDTH = 280;
 /** The order a column is sorted in, none where it is not. */
 export type SortState = 'up' | 'down' | null;
 
-/** A column's sort: the order it is in, and what the screen does when a person picks another or none. */
-export type ColumnSort = { current: SortState; onChange: (next: SortState) => void };
+/** A column's value filter: the values to pick from (an option's key and its words; the empty cell, where someone has one, is the last, as the screen words it) and the keys chosen now (none: no filter). */
+export type ColumnValues = { options: { value: string; label: string }[]; chosen: string[] };
 
-/** A column's value filter: the values to pick from (an option's key and its words; the empty cell, where someone has one, is the last, as the screen words it), the keys chosen now (none: no filter), and what the screen does with the new choice (none chosen clears it). */
-export type ColumnValues = {
-  options: { value: string; label: string }[];
-  chosen: string[];
-  onApply: (chosen: string[]) => void;
-};
-
-/** A column's formula filter: the formula as typed now (empty: no filter), whether it is for a date or a number (which sets the example), whether a text is understood, and what the screen does with a formula it understands (an empty one clears it). */
+/** A column's formula filter: the formula as typed now (empty: no filter), whether it is for a date or a number (which sets the example), and whether a text is understood. */
 export type ColumnFormula = {
   typed: string;
   kind: 'date' | 'number';
   understood: (text: string) => boolean;
-  onApply: (typed: string) => void;
 };
 
 /** The dropdown reads as plain text, not as the heading it hangs from. */
@@ -201,7 +202,12 @@ function useEnter(apply: () => void) {
 }
 
 /** The value list, Excel's: a search, "select all", each value ticked or not, kept as a draft until Apply; nothing set starts with everything ticked, and everything ticked with no search clears the filter. */
-function ValuesForm({ options, chosen, onApply, onDone }: ColumnValues & { onDone: () => void }) {
+function ValuesForm({
+  options,
+  chosen,
+  onApply,
+  onDone,
+}: ColumnValues & { onApply?: (chosen: string[]) => void; onDone: () => void }) {
   const { t } = useTranslation();
   const every = options.map(({ value }) => value);
   const [draft, setDraft] = useState(chosen.length > 0 ? chosen : every);
@@ -221,7 +227,7 @@ function ValuesForm({ options, chosen, onApply, onDone }: ColumnValues & { onDon
   const apply = () => {
     if (ticked.length === 0) return;
     // The search narrows what is kept: the ticked among those shown. Every value ticked with no search is no filter.
-    onApply(
+    onApply?.(
       needle === '' && ticked.length === options.length ? [] : ticked.map(({ value }) => value),
     );
     onDone();
@@ -266,7 +272,7 @@ function ValuesForm({ options, chosen, onApply, onDone }: ColumnValues & { onDon
         set={chosen.length > 0}
         canApply={ticked.length > 0}
         onClear={() => {
-          onApply([]);
+          onApply?.([]);
           onDone();
         }}
         onApply={apply}
@@ -282,7 +288,7 @@ function FormulaForm({
   understood,
   onApply,
   onDone,
-}: ColumnFormula & { onDone: () => void }) {
+}: ColumnFormula & { onApply?: (typed: string) => void; onDone: () => void }) {
   const { t } = useTranslation();
   const [text, setText] = useState(typed);
   const [wrong, setWrong] = useState(false);
@@ -291,7 +297,7 @@ function FormulaForm({
       setWrong(true);
       return;
     }
-    onApply(text.trim());
+    onApply?.(text.trim());
     onDone();
   };
   const enter = useEnter(apply);
@@ -324,7 +330,7 @@ function FormulaForm({
         set={typed.trim() !== ''}
         canApply
         onClear={() => {
-          onApply('');
+          onApply?.('');
           onDone();
         }}
         onApply={apply}

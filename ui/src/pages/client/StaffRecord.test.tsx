@@ -844,14 +844,25 @@ describe('search and filters', () => {
     );
     await user.selectOptions(screen.getByLabelText(words.staff.status), words.staff.statusActive);
     // a choice field shown in the list
-    await user.selectOptions(screen.getByLabelText('Contract type'), 'Probation');
-    expect(names()).toEqual(['Đặng Hoài Nam']);
-    await user.selectOptions(
-      screen.getByLabelText('Contract type'),
-      words.staff.filterAllOf.replace('{{field}}', 'contract type'),
+    // from 1200 it is in its heading: a list of values, every one ticked until picked
+    await user.click(
+      screen.getByRole('button', {
+        name: words.column.filterBy.replace('{{column}}', 'Contract type'),
+      }),
     );
+    await user.click(screen.getByRole('checkbox', { name: words.column.all }));
+    await user.click(screen.getByRole('checkbox', { name: 'Probation' }));
+    await user.click(screen.getByRole('button', { name: words.column.apply }));
+    expect(names()).toEqual(['Đặng Hoài Nam']);
+    await user.click(
+      screen.getByRole('button', {
+        name: words.column.filterByOn.replace('{{column}}', 'Contract type'),
+      }),
+    );
+    await user.click(screen.getByRole('button', { name: words.column.clear }));
     expect(names()).toHaveLength(7);
-    // a field that is not a choice, or not shown in the list, has no filter
+    // no select of it in the bar from 1200, and a field not shown in the list has no filter
+    expect(screen.queryByLabelText('Contract type')).toBeNull();
     expect(screen.queryByLabelText('Vehicle plate')).toBeNull();
     expect(screen.queryByLabelText('Contract date')).toBeNull();
   });
@@ -864,7 +875,11 @@ describe('search and filters', () => {
     expect(names()).toEqual(['Phạm Quốc Bảo']);
     expect(screen.getByLabelText<HTMLSelectElement>(words.staff.filterDepartment).value).toBe(kho);
     expect(screen.getByLabelText<HTMLSelectElement>(words.staff.status).value).toBe('all');
-    expect(screen.getByLabelText<HTMLSelectElement>('Contract type').value).toBe('');
+    expect(
+      screen.getByRole('button', {
+        name: words.column.filterBy.replace('{{column}}', 'Contract type'),
+      }),
+    ).toBeTruthy();
   });
 });
 
@@ -1236,7 +1251,11 @@ describe('the list and its address', () => {
     await screen.findAllByText('Nguyễn Thị Lan');
 
     expect(screen.getByLabelText<HTMLSelectElement>(words.staff.filterDepartment).value).toBe('');
-    expect(screen.getByLabelText<HTMLSelectElement>('Contract type').value).toBe('');
+    expect(
+      screen.getByRole('button', {
+        name: words.column.filterBy.replace('{{column}}', 'Contract type'),
+      }),
+    ).toBeTruthy();
     expect(screen.queryByText(words.staff.noMatch)).toBeNull();
     // the next narrowing drops them from the address
     await user.type(screen.getByLabelText(words.staff.search), 'lan');
@@ -1255,7 +1274,7 @@ describe('the list and its address', () => {
     });
     await screen.findAllByText('Nguyễn Thị Lan');
 
-    expect(screen.queryByLabelText('Contract type')).toBeNull();
+    expect(screen.queryByRole('button', { name: /Contract type/ })).toBeNull();
   });
 
   it('The page’s own Back returns to the list as it was narrowed, and to the bare list when the person was opened by address', async () => {

@@ -228,3 +228,17 @@ export function ordered(people: readonly Employee[], criteria: Criteria, { setup
   const left = (person: Employee) => (criteria.status === 'all' ? Number(person.archived) : 0);
   return [...people].sort((a, b) => left(a) - left(b) || (sort ? byKeys(a, b) : 0));
 }
+
+/** The values a column's list offers: a choice's options in the setup's order, a text's distinct values (trimmed) in Vietnamese order; and whether anyone's cell is empty, which the list then offers last. */
+export function valueOptions(
+  field: CustomField,
+  people: readonly Employee[],
+  language: Language,
+): { options: { value: string; label: string }[]; blank: boolean } {
+  const kept = people.map((person) => fieldValueToText(person.extra[field.key]).trim());
+  const options =
+    field.kind === 'choice'
+      ? field.options.map(({ value, label }) => ({ value, label: label[language] }))
+      : [...new Set(kept.filter(Boolean))].sort(inOrder).map((value) => ({ value, label: value }));
+  return { options, blank: kept.includes('') };
+}

@@ -9,6 +9,7 @@ import {
   matches,
   ordered,
   paramsOf,
+  valueOptions,
   wordsShown,
 } from './staffFilter';
 
@@ -210,6 +211,26 @@ describe('the staff list’s order, values and formulas', () => {
     expect(test(driver, [BLANK])).toBe(false);
     expect(test(none$, [BLANK])).toBe(true);
     expect(test(none$, ['permanent'])).toBe(false);
+  });
+
+  it('A column’s value list: a choice’s options in the setup’s order, a text’s distinct values in Vietnamese order, and whether anyone’s cell is empty', () => {
+    const [contract, , plate] = DEMO_STAFF_SETUP.customFields ?? [];
+    expect(valueOptions(contract, DEMO_EMPLOYEES, 'en')).toEqual({
+      options: [
+        { value: 'probation', label: 'Probation' },
+        { value: 'permanent', label: 'Permanent' },
+      ],
+      blank: true,
+    });
+    const texts = ['Đ1', 'D2', ' D2 ', 'A3', ''].map((value) => ({
+      ...DEMO_EMPLOYEES[0],
+      extra: { plate: value },
+    }));
+    expect(valueOptions(plate, texts, 'en')).toEqual({
+      options: ['A3', 'D2', 'Đ1'].map((value) => ({ value, label: value })),
+      blank: true,
+    });
+    expect(valueOptions(plate, texts.slice(0, 2), 'en').blank).toBe(false);
   });
 
   it('A formula filter keeps the rows whose date passes, and an empty or unreal date counts as empty', () => {

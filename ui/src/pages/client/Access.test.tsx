@@ -166,11 +166,20 @@ describe('the list’s address', () => {
     const search = await screen.findByLabelText(words.staff.search);
 
     expect(address()).toBe('');
+    // the contract's filter is in its heading from 1200: a list of values, every one ticked until picked
+    await userEvent.click(
+      await screen.findByRole('button', {
+        name: words.column.filterBy.replace('{{column}}', 'Contract type'),
+      }),
+    );
+    await userEvent.click(screen.getByRole('checkbox', { name: words.column.all }));
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Permanent' }));
+    await userEvent.click(screen.getByRole('button', { name: words.column.apply }));
+    expect(address()).toBe('?f.contract=permanent');
     await userEvent.type(search, 'lan');
-    expect(address()).toBe('?q=lan');
+    expect(address()).toBe('?q=lan&f.contract=permanent');
     await userEvent.selectOptions(screen.getByLabelText(words.staff.filterDepartment), 'Kho');
     await userEvent.selectOptions(screen.getByLabelText(words.staff.status), words.staff.statusAll);
-    await userEvent.selectOptions(screen.getByLabelText('Contract type'), 'Permanent');
     expect(address()).toBe(
       `?q=lan&department=${DEMO_STAFF_SETUP.departments[0]?.id}&status=all&f.contract=permanent`,
     );
@@ -183,10 +192,12 @@ describe('the list’s address', () => {
       screen.getByLabelText(words.staff.status),
       words.staff.statusActive,
     );
-    await userEvent.selectOptions(
-      screen.getByLabelText('Contract type'),
-      words.staff.filterAllOf.replace('{{field}}', 'contract type'),
+    await userEvent.click(
+      screen.getByRole('button', {
+        name: words.column.filterByOn.replace('{{column}}', 'Contract type'),
+      }),
     );
+    await userEvent.click(screen.getByRole('button', { name: words.column.clear }));
     expect(address()).toBe('');
   });
 

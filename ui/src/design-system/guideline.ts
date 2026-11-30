@@ -1178,17 +1178,32 @@ export const GUIDELINE: {
         {
           prop: 'sort',
           is: 'meaning',
-          line: 'The order the column is in (A to Z, Z to A or none) and what the screen does when another is picked; none gives the column no sort.',
+          line: 'The order the column is in (A to Z, Z to A or none); leaving it out gives the column no sort.',
+        },
+        {
+          prop: 'onSort',
+          is: 'content',
+          line: 'What the screen does when another order is picked, or none.',
         },
         {
           prop: 'values',
           is: 'content',
-          line: 'The values to pick from, the keys chosen now and what the screen does with a new choice; none gives the column no value list.',
+          line: 'The values to pick from and the keys chosen now; leaving it out gives the column no value list.',
+        },
+        {
+          prop: 'onValues',
+          is: 'content',
+          line: 'What the screen does with a new choice; none chosen clears the filter.',
         },
         {
           prop: 'formula',
           is: 'meaning',
-          line: 'The formula as typed now, whether it is for a date or a number, whether a text is understood, and what the screen does with one that is; none gives the column no formula.',
+          line: 'The formula as typed now, whether it is for a date or a number, and whether a text is understood; leaving it out gives the column no formula.',
+        },
+        {
+          prop: 'onFormula',
+          is: 'content',
+          line: 'What the screen does with a formula it understands; an empty one clears the filter.',
         },
       ],
       decides: [

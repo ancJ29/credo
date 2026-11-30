@@ -1506,7 +1506,8 @@ export const ENTRIES: Entry[] = [
     kind: 'Lists',
     description:
       'The small button after a column’s heading and the dropdown it opens, as Excel’s: a sort (A to Z, Z to A, none), or a filter by values (a search and a ticked list) or by a formula such as >=01/01/2025. The button is grey at rest and takes the theme’s colour, its name saying so, while something is set; the ticks are a draft that Apply keeps.',
-    props: 'column: string · sort?: ColumnSort · values?: ColumnValues · formula?: ColumnFormula',
+    props:
+      'column: string · sort?: SortState · onSort?: (next: SortState) => void · values?: ColumnValues · onValues?: (chosen: string[]) => void · formula?: ColumnFormula · onFormula?: (typed: string) => void',
     useWhen: [
       'A table’s heading lets a manager order or narrow the rows by that column, as in a spreadsheet.',
     ],

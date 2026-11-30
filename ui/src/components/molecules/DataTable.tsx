@@ -67,7 +67,7 @@ function Heading({ words, control }: { words: string; control: ReactNode }) {
           {at > 0 && ' '}
           <span style={{ whiteSpace: 'nowrap' }}>
             {at < parts.length - 1 ? `${part} ·` : part}
-            {at === parts.length - 1 && <> {control}</>}
+            {at === parts.length - 1 && <span style={{ marginInlineStart: 4 }}>{control}</span>}
           </span>
         </Fragment>
       ))}

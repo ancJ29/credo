@@ -101,15 +101,15 @@ describe('DataTable', () => {
 
     const heads = screen.getAllByRole('columnheader');
     expect(heads.map((head) => head.textContent?.trim())).toEqual([
-      'Department · Position menu-1',
-      'Contract menu-2',
+      'Department · Positionmenu-1',
+      'Contractmenu-2',
       'Phone',
     ]);
     // the parts, each on one line, and the control inside the last of them
-    const parts = [...heads[0].querySelectorAll('span')];
+    const parts = [...heads[0].querySelectorAll(':scope > span')];
     expect(parts.map((part) => part.textContent?.trim())).toEqual([
       'Department ·',
-      'Position menu-1',
+      'Positionmenu-1',
     ]);
     for (const part of parts) expect(part.style.whiteSpace).toBe('nowrap');
     expect(parts[1].querySelector('button')).not.toBeNull();

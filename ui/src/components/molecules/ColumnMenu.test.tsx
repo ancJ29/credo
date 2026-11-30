@@ -13,14 +13,12 @@ const options = [
 const values = (more: Partial<ColumnValues> = {}): ColumnValues => ({
   options,
   chosen: [],
-  onApply: vi.fn(),
   ...more,
 });
 const formula = (more: Partial<ColumnFormula> = {}): ColumnFormula => ({
   typed: '',
   kind: 'date',
   understood: (text) => text.startsWith('>'),
-  onApply: vi.fn(),
   ...more,
 });
 const button = (name: string) => screen.getByRole('button', { name });
@@ -29,19 +27,17 @@ const ticked = (name: string) =>
 
 describe('ColumnMenu', () => {
   it('8: the button is grey at rest and in the theme colour once set, its name and its icon saying the order or the filter', () => {
-    const { rerender } = draw(
-      <ColumnMenu column="Staff" sort={{ current: null, onChange: vi.fn() }} />,
-    );
+    const { rerender } = draw(<ColumnMenu column="Staff" sort={null} onSort={vi.fn()} />);
     expect(button('Sort by Staff').style.color).toContain(ROLES['text-muted']);
     const icon = () => button('Sort by Staff').querySelector('svg')!.getAttribute('class');
     const rest = icon();
 
-    rerender(<ColumnMenu column="Staff" sort={{ current: 'up', onChange: vi.fn() }} />);
+    rerender(<ColumnMenu column="Staff" sort="up" onSort={vi.fn()} />);
     expect(button('Sort by Staff (A → Z)').style.color).toContain(ROLES['brand-text']);
     expect(button('Sort by Staff (A → Z)').querySelector('svg')!.getAttribute('class')).not.toBe(
       rest,
     );
-    rerender(<ColumnMenu column="Staff" sort={{ current: 'down', onChange: vi.fn() }} />);
+    rerender(<ColumnMenu column="Staff" sort="down" onSort={vi.fn()} />);
     expect(button('Sort by Staff (Z → A)')).toBeTruthy();
 
     rerender(<ColumnMenu column="Contract" values={values()} />);
@@ -54,9 +50,7 @@ describe('ColumnMenu', () => {
 
   it('8: a sort is picked in the dropdown, which closes, and cleared from the same dropdown', async () => {
     const change = vi.fn();
-    const { rerender } = draw(
-      <ColumnMenu column="Staff" sort={{ current: null, onChange: change }} />,
-    );
+    const { rerender } = draw(<ColumnMenu column="Staff" sort={null} onSort={change} />);
     await userEvent.click(button('Sort by Staff'));
     expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
       'Sort A → Z',
@@ -66,7 +60,7 @@ describe('ColumnMenu', () => {
     expect(change).toHaveBeenCalledWith('down');
     await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
 
-    rerender(<ColumnMenu column="Staff" sort={{ current: 'down', onChange: change }} />);
+    rerender(<ColumnMenu column="Staff" sort="down" onSort={change} />);
     await userEvent.click(button('Sort by Staff (Z → A)'));
     expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
       'Sort A → Z',
@@ -79,7 +73,7 @@ describe('ColumnMenu', () => {
 
   it('8: the value list starts with everything ticked, the ticks are a draft Apply keeps, and everything ticked clears the filter', async () => {
     const apply = vi.fn();
-    draw(<ColumnMenu column="Contract" values={values({ onApply: apply })} />);
+    draw(<ColumnMenu column="Contract" values={values()} onValues={apply} />);
     await userEvent.click(button('Filter by Contract'));
     expect(ticked('(Select all)')).toBe(true);
     await userEvent.click(screen.getByRole('checkbox', { name: 'Permanent' }));
@@ -97,7 +91,7 @@ describe('ColumnMenu', () => {
 
   it('8: with nothing ticked Apply is off; select all ticks and unticks; a search finds a part of a value, with no accents or case, and Apply keeps the ticked among those shown', async () => {
     const apply = vi.fn();
-    draw(<ColumnMenu column="Contract" values={values({ onApply: apply })} />);
+    draw(<ColumnMenu column="Contract" values={values()} onValues={apply} />);
     await userEvent.click(button('Filter by Contract'));
     await userEvent.click(screen.getByRole('checkbox', { name: '(Select all)' }));
     expect(button('Apply').hasAttribute('disabled')).toBe(true);
@@ -114,7 +108,7 @@ describe('ColumnMenu', () => {
   it('8: a search that finds nothing says so; Enter applies, but not while a syllable is being typed', async () => {
     const apply = vi.fn();
     draw(
-      <ColumnMenu column="Contract" values={values({ onApply: apply, chosen: ['probation'] })} />,
+      <ColumnMenu column="Contract" values={values({ chosen: ['probation'] })} onValues={apply} />,
     );
     await userEvent.click(button('Filter by Contract (filtered)'));
     const box = screen.getByRole('textbox', { name: 'Search values' });
@@ -133,7 +127,7 @@ describe('ColumnMenu', () => {
   it('8: Clear filter is there where a filter is set, and clears it', async () => {
     const apply = vi.fn();
     draw(
-      <ColumnMenu column="Contract" values={values({ chosen: ['probation'], onApply: apply })} />,
+      <ColumnMenu column="Contract" values={values({ chosen: ['probation'] })} onValues={apply} />,
     );
     await userEvent.click(button('Filter by Contract (filtered)'));
     await userEvent.click(button('Clear filter'));
@@ -142,7 +136,9 @@ describe('ColumnMenu', () => {
 
   it('8: a formula is applied with Apply or Enter; one not understood keeps the dropdown open with its message and changes nothing; an empty one clears', async () => {
     const apply = vi.fn();
-    draw(<ColumnMenu column="Day" formula={formula({ onApply: apply, typed: '>=01/01/2025' })} />);
+    draw(
+      <ColumnMenu column="Day" formula={formula({ typed: '>=01/01/2025' })} onFormula={apply} />,
+    );
     await userEvent.click(button('Filter by Day (filtered)'));
     for (const line of [
       'Signs: =  <>  >  <  >=  <=',

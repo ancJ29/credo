@@ -320,7 +320,7 @@ function ColumnMenuSample({ name }: { name: string }) {
       <Group gap={4} wrap="nowrap">
         <Text fw={WEIGHTS.emphasis}>{column}</Text>
         {name === 'Sort' ? (
-          <ColumnMenu column={column} sort={{ current: order, onChange: setOrder }} />
+          <ColumnMenu column={column} sort={order} onSort={setOrder} />
         ) : name === 'Values' ? (
           <ColumnMenu
             column={column}
@@ -330,8 +330,8 @@ function ColumnMenuSample({ name }: { name: string }) {
                 label: label[language],
               })),
               chosen,
-              onApply: setChosen,
             }}
+            onValues={setChosen}
           />
         ) : (
           <ColumnMenu
@@ -340,8 +340,8 @@ function ColumnMenuSample({ name }: { name: string }) {
               typed,
               kind: 'date',
               understood: (text) => /^\s*(>=|<=|<>|=|>|<)/.test(text),
-              onApply: setTyped,
             }}
+            onFormula={setTyped}
           />
         )}
       </Group>
