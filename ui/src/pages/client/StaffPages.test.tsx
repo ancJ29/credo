@@ -549,6 +549,24 @@ describe('the staff list', () => {
     expect(menu().queryAllByRole('link')).toEqual([]);
   });
 
+  it('The import button is for a PC alone: the root sees it from 1200, and on a tablet or a phone the heading shows the add button and no import, here and in the empty list', async () => {
+    for (const width of ['rows', 'phone'] as const) {
+      atWidth(width);
+      const list = openApp('/staff');
+      expect(await screen.findByRole('link', { name: words.staff.add })).toBeTruthy();
+      expect(screen.queryByRole('link', { name: words.staff.import })).toBeNull();
+      list.unmount();
+
+      const empty = openApp('/staff', { noStaff: true });
+      expect(await screen.findByRole('heading', { name: words.staff.emptyTitle })).toBeTruthy();
+      expect(screen.queryByRole('link', { name: words.staff.import })).toBeNull();
+      empty.unmount();
+    }
+    atWidth('wide');
+    openApp('/staff');
+    expect(await screen.findByRole('link', { name: words.staff.import })).toBeTruthy();
+  });
+
   it('Only the root imports staff: the list shows it the button to the import page, and shows it to no one else, whatever staff rights they hold', async () => {
     // the root: the button leads to the import page
     const root = openApp('/staff');
