@@ -823,6 +823,7 @@ run_check() {
   if [ "$id_ok" = no ]; then finish_check refused "$BAD"; return 0; fi
   if [ "$R_ID" != "$id" ]; then finish_check refused "the request's id '$(show "$R_ID")' is not its file's $id"; return 0; fi
   validate_values || { finish_check refused "$BAD"; return 0; }
+  command -v perl >/dev/null 2>&1 || { finish_check refused "perl is not here: the check cannot start with Ctrl-C's signal at its default"; return 0; }
   verify_copy || { STOP_WHY="the runner's own copy changed under it"; END_RC=1; finish_check stopped "$STOP_WHY: restart the runner"; return 0; }
   item_plan
   [ -f "$R_WORKTREE/$P_NEEDS" ] || { finish_check refused "$R_WORKTREE/$P_NEEDS is not there"; return 0; }
@@ -854,7 +855,10 @@ run_check() {
   start=$(date +%s)
   echo "== check $id starts at $(date '+%H:%M:%S'): ${cmd[*]}; it ends at its limit of $(span_words "$lim") (about $(clock $((start + lim))))"
   C_STARTED=$start
-  "${cmd[@]}" &
+  # a background job of a script has INT and QUIT ignored, and an exec keeps that: perl puts both back at their defaults
+  # (as in a terminal), then execs the array as it is; stdin is /dev/null (a check never reads the human's terminal); the
+  # process group stays the runner's, so stop_logged and logged.sh's group end work as before
+  perl -e '$SIG{INT} = $SIG{QUIT} = "DEFAULT"; exec { $ARGV[0] } @ARGV or do { print STDERR "== could not exec $ARGV[0]: $!\n"; exit 127 }' -- "${cmd[@]}" </dev/null &
   LOGGED_PID=$!
   while kill -0 "$LOGGED_PID" 2>/dev/null; do
     nap "$POLL"
