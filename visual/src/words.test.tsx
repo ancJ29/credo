@@ -106,7 +106,9 @@ describe('the app’s own screens, drawn', () => {
 
     expect(en).toContain(`alert: ${DICTIONARIES.en.settings.saveFailed}`);
     expect(en).toContain('textbox "Company name" = "Minh Phát Sài Gòn"');
-    expect(vi).toContain(`heading: ${DICTIONARIES.vi.settings.group.branding.name}`);
+    expect(vi).toContain(
+      `heading: ${DICTIONARIES.vi.settings.titleIn.replace('{{group}}', DICTIONARIES.vi.settings.group.branding.name)}`,
+    );
     expect(vi).not.toEqual(en);
     expect([...vi, ...en].filter(showsKey)).toEqual([]);
   });
@@ -183,7 +185,7 @@ const moneyIn = (w: (typeof DICTIONARIES)['en'], amount: number) =>
 /** A line only a scene whose steps ran can hold, for each piece-2 screen, in a language's words. */
 const PROOF: Record<string, (w: (typeof DICTIONARIES)['en']) => string> = {
   'admin-staff-setup:setup-1-departments-positions': (w) =>
-    `heading: ${w.settings.group.staff.name}`,
+    `heading: ${w.settings.titleIn.replace('{{group}}', w.settings.group.staff.name)}`,
   // the field just added has no key yet; the saved ones show theirs
   'admin-staff-setup:setup-2-fields': (w) => `textbox "${w.setup.ownKey}"`,
   'admin-staff:staff-1-list': (w) => `heading: ${w.staff.title}`,
@@ -205,8 +207,7 @@ const PROOF: Record<string, (w: (typeof DICTIONARIES)['en']) => string> = {
   'admin-staff:staff-15-code-changed': (w) =>
     `status: ${w.person.codeChanged.replace('{{code}}', 'NV-12')}`,
   'admin-staff:staff-16-field-refused': (w) => `region: ${w.fields.invalidNumber}`,
-  'admin-staff:staff-19-import': (w) =>
-    `main: ${w.import.chosen.replace('{{name}}', 'import.xlsx')}`,
+  'admin-staff:staff-19-import': () => 'button: import.xlsx',
   'admin-staff:staff-20-preview': (w) => `heading: ${w.import.previewTitle}`,
   'admin-staff:staff-21-imported': (w) => `heading: ${w.import.doneTitle}`,
   'admin-staff:staff-22-no-name': (w) =>
@@ -258,8 +259,7 @@ const PROOF: Record<string, (w: (typeof DICTIONARIES)['en']) => string> = {
   'phone-sign-in:phone-5-scan-code-used': (w) => `alert: ${w.qrSignIn.refusedText}`,
   'phone-sign-in:phone-6-no-camera': (w) => `alert: ${w.qrScan.noCamera}`,
   'admin-lists:lists-1-customers': (w) => `heading: ${w.nav.customers}`,
-  'admin-lists:lists-2-customers-import': (w) =>
-    `main: ${w.import.chosen.replace('{{name}}', 'customers.xlsx')}`,
+  'admin-lists:lists-2-customers-import': () => 'button: customers.xlsx',
   'admin-lists:lists-3-customers-preview': (w) => `heading: ${w.import.previewTitle}`,
   'admin-lists:lists-4-customers-added': (w) => `heading: ${w.lists.customers.doneTitle}`,
   'admin-lists:lists-5-no-code': (w) =>
@@ -459,7 +459,7 @@ const DELETE_PROOF: Record<string, (w: (typeof DICTIONARIES)['en']) => string[]>
     `heading: ${w.operator.deleteClientTitle.replace('{{name}}', 'Hoa Sen')}`,
     `button: ${w.operator.deleteClientMake}`,
   ],
-  'operator-delete-client:dc-2-code': (w) => [`alert: ${w.operator.rootCodeWrong}`],
+  'operator-delete-client:dc-2-code': (w) => [`button: ${w.operator.deleteClientMake}`],
   'operator-delete-client:dc-3-failed': (w) => [`alert: ${w.operator.deleteClientFailed}`],
   'operator-delete-client:dc-4-gone': (w) => [`heading: ${w.nav.clients}`, `cell: Bình An`],
 };

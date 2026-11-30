@@ -34,6 +34,7 @@ function wordsFor(
 
 const PRESSED = 'button, a[href], input[type=radio], input[type=checkbox]';
 const SEEN = 'h1, h2, h3, h4, h5, h6, [role=heading], [role=alert], [role=status], td, [role=cell]';
+const FILE = 'input[type=file]';
 const TYPED = 'input:not([type=radio]):not([type=checkbox]):not([type=hidden]), textarea';
 
 /** What a step acts on, and what it is called when none is found. */
@@ -68,7 +69,7 @@ function target(
   }
   if ('attach' in step) {
     return {
-      selector: 'input[type=file]',
+      selector: FILE,
       name: wordsFor(dictionary, step.attach),
       within: undefined,
       kind: 'file field',
@@ -92,13 +93,14 @@ function find(body: HTMLElement, { selector, name, within }: ReturnType<typeof t
       : [...body.querySelectorAll<HTMLElement>('[role=radiogroup], [role=group]')].filter((group) =>
           nameOf(group).includes(within),
         );
-  return (
-    scopes
-      .flatMap((scope) => [...scope.querySelectorAll<HTMLElement>(selector)])
-      .find(
-        (element) => (selector === SEEN ? squash(element.textContent) : nameOf(element)) === name,
-      ) ?? null
+  const inScopes = scopes.flatMap((scope) => [...scope.querySelectorAll<HTMLElement>(selector)]);
+  const named = inScopes.find(
+    (element) => (selector === SEEN ? squash(element.textContent) : nameOf(element)) === name,
   );
+  if (named) return named;
+  // A file field drawn as a box with a button has no label of its own: the page's one file field is it.
+  const files = selector === FILE ? inScopes.filter((element) => nameOf(element) === '') : [];
+  return files.length === 1 ? files[0] : null;
 }
 
 /** Sets what a field holds as a person's typing does, so the page's own handler sees it. */
@@ -161,6 +163,14 @@ export async function runSteps(
       aim = target(step, dictionary);
     } catch (error) {
       throw fail((error as Error).message);
+    }
+    // A control that moved into a menu on this screen is let come by its press first.
+    if ('via' in step && step.via !== undefined && !find(body, aim)) {
+      const opener = find(body, target({ press: step.via }, dictionary));
+      if (opener) {
+        opener.click();
+        await stillPage(body, limits);
+      }
     }
     const began = Date.now();
     let element = find(body, aim);

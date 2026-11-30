@@ -181,6 +181,56 @@ describe('a scene’s steps', () => {
     ).rejects.toThrow('no file to attach');
   });
 
+  it('find the page’s one file field when a box and a button draw it, with no label of its own', async () => {
+    host = document.body.appendChild(document.createElement('div'));
+    const root = createRoot(host);
+    act(() =>
+      root.render(
+        <div>
+          <input
+            type="file"
+            onChange={(e) => (host.dataset.chosen = e.currentTarget.files?.[0]?.name ?? '')}
+          />
+        </div>,
+      ),
+    );
+    (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = false;
+
+    await runSteps(
+      document.body,
+      [{ attach: 'form.file', file: 'import' }],
+      WORDS,
+      QUICK,
+      (which) => Promise.resolve(new File(['x'], `${which}.xlsx`)),
+    );
+    expect(host.dataset.chosen).toBe('import.xlsx');
+  });
+
+  it('press the step’s `via` first when the control is not on the page, and not when it is', async () => {
+    host = document.body.appendChild(document.createElement('div'));
+    const root = createRoot(host);
+    function Menu() {
+      const [open, setOpen] = useState(false);
+      const [done, setDone] = useState('');
+      return (
+        <div>
+          <button onClick={() => setOpen(true)}>Archive</button>
+          {open && <button onClick={() => setDone('menu')}>Allow</button>}
+          <button onClick={() => setDone('direct')}>Save</button>
+          <p data-testid="done">{done}</p>
+        </div>
+      );
+    }
+    act(() => root.render(<Menu />));
+    (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = false;
+
+    await runSteps(document.body, [{ press: 'perm.allow', via: 'archive.plain' }], WORDS, QUICK);
+    expect(out('done')).toBe('menu');
+
+    await runSteps(document.body, [{ press: 'form.save', via: 'archive.plain' }], WORDS, QUICK);
+    expect(out('done')).toBe('direct');
+  });
+
   it('read a word’s {{name}} from the step, so a button named by a person is found', async () => {
     draw();
 
