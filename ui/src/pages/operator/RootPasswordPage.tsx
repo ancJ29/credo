@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router';
 import type { Api } from '../../api';
 import { CopyText } from '../../components/molecules/CopyText';
+import { companyAddress } from '../../companyGroups';
 import { Loaded } from '../../frame/Loaded';
 import { refusal, useLoad } from '../../page';
 import { PasskeyNotGiven, type Passkeys } from '../../passkeys';
@@ -75,12 +76,7 @@ export function RootPasswordPage({ api, passkeys, onSignedOut }: Props) {
       {t('operator.back')}
     </ActionButton>
   );
-  const cancel = (
-    <ActionButton meaning="other" to="/operator/clients">
-      {t('parts.cancel')}
-    </ActionButton>
-  );
-  const backLink = { href: '/operator/clients', children: t('nav.clients') };
+  const backLink = client && { href: companyAddress(code), children: client.name };
 
   return (
     <Loaded status={loaded.status} onRetry={loaded.reload}>
@@ -108,7 +104,6 @@ export function RootPasswordPage({ api, passkeys, onSignedOut }: Props) {
               />
             </Panel>
           )}
-          <ActionRow>{back}</ActionRow>
         </PageShell>
       ) : (
         <PageShell
@@ -150,7 +145,9 @@ export function RootPasswordPage({ api, passkeys, onSignedOut }: Props) {
                   <ActionButton meaning="main" submit busy={busy}>
                     {t('operator.rootSet')}
                   </ActionButton>
-                  {cancel}
+                  <ActionButton meaning="other" to={companyAddress(code)}>
+                    {t('parts.cancel')}
+                  </ActionButton>
                 </ActionRow>
               </Stack>
             </Panel>

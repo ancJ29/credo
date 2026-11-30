@@ -466,6 +466,7 @@ describe('The operator never reads or changes a client, never sees a root’s pa
         '│   └── /:id (GET, HEAD, PUT)',
         '│       ├── /archive (POST)',
         '│       ├── /restore (POST)',
+        '│       ├── /delete (POST)',
         '│       ├── /password (PUT)',
         '│       ├── /passkeys (GET, HEAD, DELETE)',
         '│       ├── /photo (GET, HEAD, PUT)',

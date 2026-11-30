@@ -51,6 +51,18 @@ describe('PageHeader', () => {
     expect(line.parentElement).toBe(title.parentElement);
   });
 
+  it('with its acts beside, the acts keep the title’s line on a phone (a class of their own says so)', () => {
+    render(
+      <MantineProvider env="test">
+        <PageHeader title="Staff" actions={<button>Add</button>} actsBeside />
+      </MantineProvider>,
+    );
+
+    expect(screen.getByRole('button', { name: 'Add' }).parentElement!.className).toContain(
+      'beside',
+    );
+  });
+
   it('the title block and the acts are two units: a wrap puts the acts under the whole block, the line with its title', () => {
     render(
       <MantineProvider env="test">

@@ -2,6 +2,7 @@ import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { draw } from '../../tests/render';
 import { themeOf } from '../design-system/appTheme';
+import { DICTIONARIES } from '../i18n';
 import { BrandPreview } from './BrandPreview';
 
 const BRICK = '#b5472a';
@@ -82,6 +83,6 @@ describe('the preview of the header and the sign-in card', () => {
     expect(screen.queryByRole('alert')).toBeNull();
     expect(screen.queryByRole('status')).toBeNull();
     expect(container.querySelector('header')).toBeNull();
-    expect(screen.getByText("The header, as the company's people see it")).toBeDefined();
+    expect(screen.getByText(DICTIONARIES.en.settings.previewHeader)).toBeDefined();
   });
 });

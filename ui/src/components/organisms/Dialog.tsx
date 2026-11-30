@@ -1,11 +1,12 @@
-import { List, Modal, Stack, Text, ThemeIcon } from '@mantine/core';
+import { Drawer, List, Modal, Stack, Text, ThemeIcon } from '@mantine/core';
 import { useMediaQuery } from '@mantine/hooks';
 import type { ReactNode, SubmitEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { PHONE_QUERY, TONES, TYPE } from '../../design-system/tokens';
+import { PHONE_QUERY, TONES, TYPE, WEIGHTS } from '../../design-system/tokens';
 import { ActionButton } from '../atoms/ActionButton';
 import { ActionRow } from '../atoms/ActionRow';
 import { FormMessage } from '../molecules/FormMessage';
+import classes from './Dialog.module.css';
 
 // One act of the foot: its words and what it does, and whether it waits or is under way.
 export type DialogAct = { label: string; onClick: () => void; busy?: boolean; disabled?: boolean };
@@ -16,7 +17,7 @@ export type DialogActs = { main: DialogAct; others?: DialogAct[]; danger?: boole
 // What a confirm says about what will happen: a tile in a tone with its icon, and the lines.
 export type DialogConfirm = { tone: keyof typeof TONES; icon: ReactNode; lines: string[] };
 
-/** The dialog an act on one record opens over its page: a title and the subject under it, what it holds, an optional problem and a foot of acts, the main last and a danger set at the start; a confirm adds a tile and the lines of what will happen. It is centred from 768 and fills the screen on a phone, its buttons at full width with the main on top. */
+/** The dialog an act on one record opens over its page: a title and the subject under it, what it holds, an optional problem and a foot of acts, or none when it is given none and its content holds its own buttons, the main last and a danger set at the start; a confirm adds a tile and the lines of what will happen. It is centred from 768 and fills the screen on a phone, its buttons at full width with the main on top; given `sheet` it is instead, on a phone, a bottom sheet as tall as what it holds (never over nine tenths of the screen), the page dimmed behind it. */
 export function Dialog({
   opened,
   onClose,
@@ -25,48 +26,115 @@ export function Dialog({
   acts,
   problem,
   confirm,
+  sheet,
   children,
 }: {
   opened: boolean;
   onClose: () => void;
   title: string;
   subject?: string;
-  acts: DialogActs;
+  acts?: DialogActs;
   problem?: string;
   confirm?: DialogConfirm;
+  sheet?: boolean;
   children?: ReactNode;
 }) {
   const { t } = useTranslation();
   const phone = useMediaQuery(PHONE_QUERY);
-  const { main, others = [], danger } = acts;
+  const { main, others = [], danger } = acts ?? {};
   const submit = (event: SubmitEvent) => {
     event.preventDefault();
-    main.onClick();
+    main?.onClick();
   };
-  const foot = [
-    ...others.map((act) => (
-      <ActionButton
-        key={act.label}
-        meaning="other"
-        wide={phone}
-        onClick={act.onClick}
-        busy={act.busy}
-        disabled={act.disabled}
+  const foot =
+    main === undefined
+      ? []
+      : [
+          ...others.map((act) => (
+            <ActionButton
+              key={act.label}
+              meaning="other"
+              wide={phone}
+              onClick={act.onClick}
+              busy={act.busy}
+              disabled={act.disabled}
+            >
+              {act.label}
+            </ActionButton>
+          )),
+          <ActionButton
+            key={main.label}
+            meaning={danger ? 'danger' : 'main'}
+            submit
+            wide={phone}
+            busy={main.busy}
+            disabled={main.disabled}
+          >
+            {main.label}
+          </ActionButton>,
+        ];
+  const heading = (
+    <>
+      {title}
+      {subject !== undefined && (
+        <Text span display="block" {...TYPE.caption}>
+          {subject}
+        </Text>
+      )}
+    </>
+  );
+  const asSheet = phone && sheet;
+  const form = (
+    <form onSubmit={submit}>
+      <Stack justify="space-between" mih={phone && !sheet ? 'calc(100dvh - 96px)' : undefined}>
+        <Stack>
+          {confirm && (
+            <>
+              <ThemeIcon size="xl" radius="xl" variant="light" color={TONES[confirm.tone]}>
+                {confirm.icon}
+              </ThemeIcon>
+              <List spacing="xs">
+                {confirm.lines.map((line) => (
+                  <List.Item key={line}>{line}</List.Item>
+                ))}
+              </List>
+            </>
+          )}
+          {children}
+          {problem !== undefined && <FormMessage kind="error">{problem}</FormMessage>}
+        </Stack>
+        {foot.length === 0 ? null : phone ? (
+          <Stack gap="xs">{foot.reverse()}</Stack>
+        ) : (
+          <ActionRow>{foot}</ActionRow>
+        )}
+      </Stack>
+    </form>
+  );
+  if (asSheet)
+    return (
+      <Drawer.Root
+        opened={opened}
+        onClose={onClose}
+        withinPortal={false}
+        position="bottom"
+        size="auto"
+        // Pinned to the screen's left edge and foot, as `FilterSheet` is.
+        styles={{
+          inner: { insetInlineStart: 0 },
+          content: { position: 'fixed', insetInline: 0, bottom: 0 },
+        }}
       >
-        {act.label}
-      </ActionButton>
-    )),
-    <ActionButton
-      key={main.label}
-      meaning={danger ? 'danger' : 'main'}
-      submit
-      wide={phone}
-      busy={main.busy}
-      disabled={main.disabled}
-    >
-      {main.label}
-    </ActionButton>,
-  ];
+        <Drawer.Overlay />
+        <Drawer.Content className={classes.sheet}>
+          <Drawer.Header>
+            <Drawer.Title fw={WEIGHTS.emphasis}>{heading}</Drawer.Title>
+            <Drawer.CloseButton aria-label={t('parts.close')} />
+          </Drawer.Header>
+          <Drawer.Body className={classes.body}>{form}</Drawer.Body>
+        </Drawer.Content>
+      </Drawer.Root>
+    );
   return (
     <Modal
       opened={opened}
@@ -77,38 +145,9 @@ export function Dialog({
       styles={{ inner: { insetInlineStart: 0 } }}
       fullScreen={phone}
       closeButtonProps={{ 'aria-label': t('parts.close') }}
-      title={
-        <>
-          {title}
-          {subject !== undefined && (
-            <Text span display="block" {...TYPE.caption}>
-              {subject}
-            </Text>
-          )}
-        </>
-      }
+      title={heading}
     >
-      <form onSubmit={submit}>
-        <Stack justify="space-between" mih={phone ? 'calc(100dvh - 96px)' : undefined}>
-          <Stack>
-            {confirm && (
-              <>
-                <ThemeIcon size="xl" radius="xl" variant="light" color={TONES[confirm.tone]}>
-                  {confirm.icon}
-                </ThemeIcon>
-                <List spacing="xs">
-                  {confirm.lines.map((line) => (
-                    <List.Item key={line}>{line}</List.Item>
-                  ))}
-                </List>
-              </>
-            )}
-            {children}
-            {problem !== undefined && <FormMessage kind="error">{problem}</FormMessage>}
-          </Stack>
-          {phone ? <Stack gap="xs">{foot.reverse()}</Stack> : <ActionRow>{foot}</ActionRow>}
-        </Stack>
-      </form>
+      {form}
     </Modal>
   );
 }

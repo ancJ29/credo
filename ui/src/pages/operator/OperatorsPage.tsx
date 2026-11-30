@@ -1,4 +1,5 @@
 import type { Language, OperatorItem } from '@credo/shared';
+import { columnsKey } from '../../columnsKey';
 import { IconFingerprint, IconLink, IconTrash } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
@@ -89,6 +90,7 @@ export function OperatorsPage({ api, onSignedOut }: Props) {
       onRetry={loaded.reload}
     >
       <RecordList
+        storeAs={columnsKey('operators')}
         words={{
           person: t('team.colName'),
           status: t('team.colState'),

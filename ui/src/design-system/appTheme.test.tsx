@@ -113,6 +113,18 @@ describe('11: the app’s theme is the design system’s, for every company’s 
   );
 });
 
+describe('every Tabs of the app', () => {
+  it('draws a tab’s label through the theme’s class: semibold, the open one in the brand’s text colour', () => {
+    const css = readFileSync(`${import.meta.dirname}/theme.module.css`, 'utf8');
+
+    const classNames = themeOf('#2f7d6d').components?.Tabs?.classNames as { tab: string };
+
+    expect(typeof classNames.tab).toBe('string');
+    expect(css).toMatch(/\.tab \{\s*font-weight: var\(--credo-weight-emphasis\);/);
+    expect(css).toMatch(/\.tab\[data-active\] \{\s*color: var\(--mantine-color-brand-text\);/);
+  });
+});
+
 describe('11: the theme’s heading, page-title and field-label weights read WEIGHTS', () => {
   it('draws every heading at emphasis, the page title at title, a field’s label at label', () => {
     const { headings, components } = themeOf('#2f7d6d');

@@ -39,11 +39,21 @@ export const TERMS: Term[] = [
     use: 'quản trị viên',
     variants: [/người vận hành/i, /quản trị viên (hệ thống|console)/i],
   },
-  { thing: 'a web address', use: 'đường dẫn', variants: [/liên kết/i] },
   {
-    thing: 'a person switched off',
-    use: 'nghỉ việc',
-    variants: [/nghỉ(?! việc)/i],
+    thing: 'a web address',
+    use: 'đường dẫn',
+    variants: [/liên kết/i],
+    kept: [
+      {
+        at: 'auth.passkeyRefused',
+        why: '"liên kết" as linked to an account, not a web address',
+      },
+    ],
+  },
+  {
+    thing: 'a person whose account is locked',
+    use: 'khóa tài khoản, đã khóa',
+    variants: [/nghỉ/i, /cho làm lại/i],
   },
   {
     thing: "a company's owner account",
@@ -74,6 +84,8 @@ export const TERMS: Term[] = [
   },
   { thing: 'a file', use: 'tệp', variants: [/\bfile\b/i] },
   { thing: 'delete', use: 'xóa', variants: [/xoá/i] },
+  { thing: 'lock', use: 'khóa', variants: [/khoá/i] },
+  { thing: 'cancel', use: 'hủy', variants: [/huỷ/i] },
   {
     thing: 'a button that opens a dialog',
     use: 'its words with no trailing "…" (real truncation ends in one)',

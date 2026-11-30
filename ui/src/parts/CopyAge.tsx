@@ -17,12 +17,15 @@ export function CopyAge({
   failed,
   checking,
   onRefresh,
+  quiet,
 }: {
   /** The time of the last check, in milliseconds. */
   checkedAt: number;
   failed: boolean;
   checking: boolean;
   onRefresh: () => void;
+  /** Where the room is short (a phone): the words show only when they tell something, a copy a minute old or more or a check that failed; the icon always stands. */
+  quiet?: boolean;
 }) {
   const { t } = useTranslation();
   const [now, setNow] = useState(() => Date.now());
@@ -41,9 +44,11 @@ export function CopyAge({
           : t('common.copyDays', { count: Math.floor(age / DAY) });
   return (
     <Group gap={4} wrap="nowrap" data-testid="copy-age">
-      <Text {...TYPE.caption} c={failed ? TONES.danger : 'dimmed'}>
-        {failed ? `${words}. ${t('common.copyFailed')}` : words}
-      </Text>
+      {(!quiet || failed || age >= MINUTE) && (
+        <Text {...TYPE.caption} c={failed ? TONES.danger : 'dimmed'}>
+          {failed ? `${words}. ${t('common.copyFailed')}` : words}
+        </Text>
+      )}
       <ActionIcon
         variant="subtle"
         color={TONES.info}

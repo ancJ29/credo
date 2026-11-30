@@ -35,12 +35,19 @@ const show = (
 };
 
 describe('QuickView', () => {
-  it('names the person with their avatar letters, short name, status and code line, and offers the root every act, then the sections from the copy: contact, personal information, own fields and sign-in', () => {
+  it('leads the line under the name with a short name that says more than the given name, in normal case and not as a chip', () => {
+    const { sheet } = show(docOf(personOf('EMP-0002')));
+
+    expect(sheet.getByText(/^Hùng T\. · EMP-0002 · /)).toBeDefined();
+  });
+
+  it('names the person with their avatar letters, status and code line, and offers the root every act, then the sections from the copy: contact, personal information, own fields and sign-in', () => {
     const { sheet } = show(docOf(personOf('EMP-0005')));
 
     expect(screen.getByRole('dialog', { name: 'Võ Thanh Tùng' })).toBeDefined();
     expect(sheet.getByText('T')).toBeDefined();
-    expect(sheet.getByText('Tùng')).toBeDefined();
+    // the short name "Tùng" is the given name again, so it is not drawn
+    expect(sheet.queryByText(/Tùng/, { selector: 'span' })).toBeNull();
     expect(sheet.getByText(en.staff.chipActive)).toBeDefined();
     expect(sheet.getByText('EMP-0005 · Giao hàng · Nhân viên')).toBeDefined();
     expect(
@@ -90,28 +97,23 @@ describe('QuickView', () => {
     expect(sheet.getByText(en.person.licenceExpired)).toBeDefined();
   });
 
-  it('presses an act to hand it to the list, which closes the view first: edit, password, QR code, switching off and the full page', () => {
+  it('presses an act to hand it to the list, which closes the view first: edit, password, QR code and the full page', () => {
     const { sheet, onAct } = show(docOf(personOf('EMP-0005')));
 
     fireEvent.click(sheet.getByRole('button', { name: en.person.edit }));
     fireEvent.click(sheet.getByRole('button', { name: en.person.openPassword }));
     fireEvent.click(sheet.getByRole('button', { name: en.person.openQr }));
-    fireEvent.click(sheet.getByRole('button', { name: en.person.switchOff }));
+    // the lock is the person's page's, never the foot's
+    expect(sheet.queryByRole('button', { name: en.person.switchOff })).toBeNull();
     fireEvent.click(sheet.getByRole('button', { name: en.staff.openFull }));
 
-    expect(onAct.mock.calls.map(([what]) => what)).toEqual([
-      'edit',
-      'password',
-      'qr',
-      'switch',
-      'open',
-    ]);
+    expect(onAct.mock.calls.map(([what]) => what)).toEqual(['edit', 'password', 'qr', 'open']);
   });
 
-  it('puts “Mark as left” at the foot in the danger tone for a person working, and “Bring back” plain for one who left, and calls nobody without a phone', () => {
+  it('keeps the lock and the unlock out of the foot, for a person working or locked, and calls nobody without a phone', () => {
     const left = show(docOf(personOf('EMP-0005', { archived: true, extra: {} })));
 
-    expect(left.sheet.getByRole('button', { name: en.person.switchOn })).toBeDefined();
+    expect(left.sheet.queryByRole('button', { name: en.person.switchOn })).toBeNull();
     expect(left.sheet.queryByRole('button', { name: en.person.switchOff })).toBeNull();
     expect(left.sheet.queryByRole('link', { name: en.staff.call })).toBeNull();
     // a person who left takes no edit, password or QR code

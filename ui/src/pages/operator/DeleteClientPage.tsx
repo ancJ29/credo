@@ -5,6 +5,7 @@ import { type SubmitEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router';
 import { ApiError, type Api } from '../../api';
+import { companyAddress } from '../../companyGroups';
 import { Loaded } from '../../frame/Loaded';
 import { refusal, useLoad } from '../../page';
 import { PasskeyNotGiven, type Passkeys } from '../../passkeys';
@@ -130,7 +131,7 @@ export function DeleteClientPage({ api, passkeys, onSignedOut }: Props) {
       ) : (
         <PageShell
           title={t('operator.deleteClientTitle', { name: client.name })}
-          back={{ href: '/operator/clients', children: t('nav.clients') }}
+          back={{ href: companyAddress(code), children: client.name }}
           status="ready"
         >
           <FormMessage kind="error" standing title={t('operator.undoneTitle')}>
@@ -157,7 +158,7 @@ export function DeleteClientPage({ api, passkeys, onSignedOut }: Props) {
                   <ActionButton meaning="danger" submit busy={busy} disabled={!codeTyped}>
                     {t('operator.deleteClientMake')}
                   </ActionButton>
-                  <ActionButton meaning="other" to="/operator/clients">
+                  <ActionButton meaning="other" to={companyAddress(code)}>
                     {t('parts.cancel')}
                   </ActionButton>
                 </ActionRow>

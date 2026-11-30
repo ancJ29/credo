@@ -5,7 +5,7 @@ import { createCStorageClient } from '@credo/shared';
 import { runLocal, LOCAL_AUDIT_PORTS, LOCAL_PORTS, localPaths } from './local';
 import { parseProcessList } from './running/strays';
 import { startProcess } from './running/processes';
-import { buildArtifacts, startStack } from './stack';
+import { buildArtifacts, startStack, watchUi } from './stack';
 
 const [verb = '', root] = process.argv.slice(2);
 // The credo root is the folder that holds .bare: the parent of the repository's common git folder.
@@ -26,6 +26,13 @@ const stopped = new Promise<void>((resolve) => {
   for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) process.once(signal, resolve);
 });
 
+// `up --watch` takes them only once it waits, so a Ctrl-C during the build still ends the command;
+// the keeper is detached, so the stack outlives it.
+const interrupted = () =>
+  new Promise<void>((resolve) => {
+    for (const signal of ['SIGINT', 'SIGTERM'] as const) process.once(signal, resolve);
+  });
+
 process.exitCode = await runLocal(process.argv.slice(2), {
   out: console.log,
   err: console.error,
@@ -33,6 +40,8 @@ process.exitCode = await runLocal(process.argv.slice(2), {
   ports: LOCAL_PORTS,
   auditPorts: LOCAL_AUDIT_PORTS,
   build: buildArtifacts,
+  watchUi,
+  interrupted,
   keeper: () =>
     startProcess(
       process.execPath,

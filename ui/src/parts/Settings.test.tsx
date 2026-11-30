@@ -105,7 +105,11 @@ describe('Settings', () => {
 
     rerender(<Settings {...props({ group: 'orders', outcome: 'saved' })} />);
 
-    expect(screen.getByText(new RegExp(words.comingText.slice(0, 20)))).toBeTruthy();
+    expect(
+      screen.getByText(
+        words.comingText.replace('{{group}}', words.group.orders.name.toLowerCase()),
+      ),
+    ).toBeTruthy();
   });
 
   it('sends the stored settings with the group’s change', async () => {
@@ -672,7 +676,8 @@ describe('Settings, the identity fields', () => {
     expect(screen.getByRole('textbox', { name: labelled(words.name) })).toBeDefined();
     expect(screen.getByRole('textbox', { name: words.formattedName })).toBeDefined();
     expect(screen.getByText(words.formattedNameHint)).toBeDefined();
-    expect(screen.getByText(words.formattedNamePreview)).toBeDefined();
+    // the block's caption and the page's own preview heading are the same word
+    expect(screen.getAllByText(words.formattedNamePreview).length).toBeGreaterThan(0);
     expect(screen.getByRole('textbox', { name: words.description })).toBeDefined();
   });
 

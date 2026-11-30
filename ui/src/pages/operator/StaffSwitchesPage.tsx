@@ -7,28 +7,22 @@ import type { Api } from '../../api';
 import { ActionButton } from '../../components/atoms/ActionButton';
 import { TickGroup } from '../../components/molecules/TickGroup';
 import { PageState } from '../../components/organisms/PageState';
+import { companyAddress, SWITCH_WORDS } from '../../companyGroups';
 import { Loaded } from '../../frame/Loaded';
 import { refusal, useLoad } from '../../page';
-import { TicksPage } from '../../parts/TicksPage';
+import { TicksPage, useSavedFades } from '../../parts/TicksPage';
 
 type Props = { api: Api; onSignedOut: () => void };
 
 type Outcome = 'saved' | 'failed' | 'conflict' | null;
 
 const OUTCOME = {
-  saved: { kind: 'success', word: 'operator.switchesSaved' },
   failed: { kind: 'error', word: 'operator.switchesFailed' },
   conflict: { kind: 'warning', word: 'operator.switchesConflict' },
 } as const;
 
-/** The items under "personal information", in the order the mock draws them. */
-const PERSONAL = [
-  ['idCard', 'setup.fieldIdCard'],
-  ['licence', 'setup.fieldLicence'],
-  ['birthDate', 'setup.fieldBirthDate'],
-  ['startDate', 'setup.fieldStartDate'],
-  ['address', 'setup.fieldAddress'],
-] as const;
+/** The items under "personal information", after the three above them. */
+const PERSONAL = SWITCH_WORDS.slice(3);
 
 type FormProps = {
   api: Api;
@@ -46,7 +40,11 @@ function SwitchesForm({ api, client, first, onSignedOut }: FormProps) {
   const [draft, setDraft] = useState<StaffSwitches | null>(null);
   const [outcome, setOutcome] = useState<Outcome>(null);
   const [busy, setBusy] = useState(false);
+  useSavedFades(outcome, setOutcome);
   const ticks = draft ?? doc.switches;
+  const changed = SWITCH_WORDS.filter(([key]) => ticks[key] !== doc.switches[key]).map(([, word]) =>
+    t(word),
+  );
   const tick = (key: keyof StaffSwitches, ticked: boolean) =>
     setDraft((was) => ({ ...(was ?? doc.switches), [key]: ticked }));
 
@@ -71,15 +69,18 @@ function SwitchesForm({ api, client, first, onSignedOut }: FormProps) {
   return (
     <TicksPage
       title={t('operator.switchesTitle', { name: client.name })}
-      intro={t('operator.switchesIntro', { name: client.name })}
-      back={{ href: '/operator/clients', children: t('nav.clients') }}
+      intro={`${t('operator.switchesIntro', { name: client.name })} ${t('settings.savesWithBar')}`}
+      back={{ href: companyAddress(client.code), children: client.name }}
+      saved={outcome === 'saved'}
       message={
-        outcome === null
+        outcome === null || outcome === 'saved'
           ? undefined
           : { kind: OUTCOME[outcome].kind, text: t(OUTCOME[outcome].word) }
       }
-      saveLabel={t('operator.switchesSave')}
+      subject={t('operator.staffSwitches')}
+      changed={changed}
       busy={busy}
+      onUndo={() => setDraft(null)}
       onSubmit={(event) => void save(event)}
     >
       <Stack gap="lg">
@@ -115,7 +116,7 @@ function SwitchesForm({ api, client, first, onSignedOut }: FormProps) {
 
 /**
  * What credo's operator switches on for a company's people, at `/operator/clients/:code/staff`: the
- * short name, the photo, the second phone and the personal items, each a tick, saved on one button over the tag read.
+ * short name, the photo, the second phone and the personal items, each a tick, saved as the root's settings are, over the tag read: the save bar while a tick differs from what is saved, "Saved" by the title for a few seconds after.
  * A save over a newer one shows the ticks as they are now; a failure keeps what was ticked. The
  * company's root sees the result and cannot change it.
  */

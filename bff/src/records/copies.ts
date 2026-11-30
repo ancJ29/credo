@@ -2,6 +2,7 @@ import {
   byCode,
   type EmployeeDoc,
   employeeSchema,
+  isDeleted,
   normaliseSignInName,
   type PermissionId,
   type PersonViewer,
@@ -76,7 +77,7 @@ export async function listVersionOf(
 }
 
 /**
- * Every person, those who left too, in code order, each with whether they can sign in: ready once a
+ * Every person but a deleted one, those who left too, in code order, each with whether they can sign in: ready once a
  * sign-in record holding a password names them back. The sign-ins are listed once, not read one
  * person at a time. A person's record that does not parse is a fault; a sign-in that does not parse
  * is no sign-in, as `readSignIn` reads it. Each person goes through `personFor`, so the copy holds
@@ -99,6 +100,7 @@ export async function staffPeople(
     }
   }
   return people
+    .filter(({ record }) => !isDeleted(record))
     .map(({ record, tag }) => {
       const held = signIns.get(normaliseSignInName(record.code));
       return {

@@ -31,6 +31,9 @@ export const FIELD_WORDS = {
   defaultLanguage: 'settings.defaultLanguage',
 } as const satisfies Partial<Record<keyof TenantConfig, string>>;
 
+/** How long the "Saved" mark stays by a page's title after a save. */
+export const SAVED_SHOWN_MS = 4000;
+
 type Field = keyof typeof FIELD_WORDS;
 
 type Common = {

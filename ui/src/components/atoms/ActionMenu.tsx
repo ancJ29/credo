@@ -33,7 +33,13 @@ export function ActionMenu({
     </Menu.Item>
   );
   return (
-    <Menu position="bottom-end" withinPortal={false} opened={opened} onChange={onChange}>
+    <Menu
+      position="bottom-end"
+      withinPortal={false}
+      floatingStrategy="fixed"
+      opened={opened}
+      onChange={onChange}
+    >
       <Menu.Target>
         <ActionIcon
           variant="default"

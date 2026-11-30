@@ -341,6 +341,8 @@ export const GUIDELINE: {
       avatarRow: 'A person’s avatar in a list’s row, beside their name. 28 px.',
       avatarPage:
         'A person’s avatar on their own page, where it is the picture shown large. 96 px.',
+      avatarPagePhone:
+        'A person’s avatar on their own page on a phone, at the left of their name. 64 px.',
     },
     tones: {
       danger: 'Something failed or will destroy: an error, a delete’s last step.',
@@ -785,7 +787,7 @@ export const GUIDELINE: {
       ],
       fixes: [
         'Its alignment: the title block at the start, the actions at the end, on one line where they fit.',
-        'The title block (title, tags, chip and line) is one unit, and the actions a second which wraps under the whole block, so a wrap never splits a title from its line; on a phone the actions are one row below the block, and a record’s picture stands above its words, centred.',
+        'The title block (title, tags, chip and line) is one unit, and the actions a second which wraps under the whole block, so a wrap never splits a title from its line; on a phone the actions are one row below the block, and a record’s picture stands at the left of its words, small.',
         'The chip beside the title, drawn by `StatusBadge`, and the subtitle under it, dimmed: one way on every page.',
       ],
       states: [
@@ -805,7 +807,7 @@ export const GUIDELINE: {
         },
         {
           name: 'A person on a phone',
-          line: 'The avatar over the name, its tag, chip and line, centred, then one row of acts.',
+          line: 'The avatar at the left of the name, its tag, chip and line, then one row of acts.',
         },
       ],
       serves: 'A screen picks parts, never a style',
@@ -842,6 +844,44 @@ export const GUIDELINE: {
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/design-system/guideline.test.ts' },
       followed: { item: 651 },
+      used: true,
+    },
+    {
+      part: 'DangerZone',
+      takes: [
+        {
+          prop: 'rows',
+          is: 'content',
+          line: 'The record’s dangerous acts: for each, its title, the line that says what it does, the icon of its button and what the button does.',
+        },
+      ],
+      decides: [
+        { what: 'Its padding.', from: [{ table: 'TOKENS', key: 'cardPadding' }] },
+        {
+          what: 'The gap between its title and its rows.',
+          from: [{ table: 'SPACING', key: 'md' }],
+        },
+        {
+          what: 'Its tint, its edge and its title’s colour: the danger tone’s.',
+          from: [{ table: 'TONES', key: 'danger' }],
+        },
+        { what: 'Its title’s style.', from: [{ table: 'TYPE', key: 'sectionLabel' }] },
+        { what: 'A row’s line under its title.', from: [{ table: 'TYPE', key: 'caption' }] },
+        { what: 'A row’s title.', from: [{ table: 'WEIGHTS', key: 'emphasis' }] },
+        { what: 'The warning triangle’s size.', from: [{ table: 'ICON_SIZES', key: 'inline' }] },
+      ],
+      fixes: [
+        'Its title: “Vùng nguy hiểm”, in capitals beside a warning triangle; a screen does not word it.',
+        'Its buttons: framed icon buttons named by the row’s title, never red, since red is a delete’s last step, in its dialog.',
+        'Its rows: parted by a dashed line.',
+      ],
+      states: [
+        { name: 'Two rows', tone: 'danger', line: 'Lock the account and delete the person.' },
+        { name: 'One row', tone: 'danger', line: 'A locked person: the delete alone.' },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/components/organisms/DangerZone.test.tsx' },
+      followed: 'yes',
       used: true,
     },
     {
@@ -1126,7 +1166,7 @@ export const GUIDELINE: {
         {
           prop: 'columns',
           is: 'meaning',
-          line: 'Each column: its heading, whether it holds a number, and whether its cells stay on one line.',
+          line: 'Each column: its heading, whether it holds a number, whether its cells stay on one line, and the control that follows its heading (a column menu).',
         },
         {
           prop: 'rows',
@@ -1137,6 +1177,11 @@ export const GUIDELINE: {
           prop: 'total',
           is: 'content',
           line: 'The cells of a total line, one for each column; none draws no line.',
+        },
+        {
+          prop: 'storeAs',
+          is: 'content',
+          line: 'Where this device keeps the columns’ widths; none leaves the columns unresizable.',
         },
       ],
       decides: [
@@ -1152,6 +1197,8 @@ export const GUIDELINE: {
       fixes: [
         'A number’s side: a column that holds a number has its heading, cells and total at the right.',
         'A one-line column (a phone number, a status) never wraps its heading or cells; the table’s scroll takes what the width cannot.',
+        'Given `storeAs`, each heading has a grip on its right edge (drag, double-click to reset, arrow keys, Home to reset) and the widths are kept in this device’s storage only, never sent; no column is narrower than its longest heading word.',
+        'A column with a control keeps each part of its heading, between “ · ”, whole on one line, and the control follows the last word.',
         'Its rows under the pointer: every row lit, at the theme’s colour.',
         'Its table sits in `TableScroll`, which writes the least width; no screen writes one.',
       ],
@@ -1165,6 +1212,73 @@ export const GUIDELINE: {
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/components/molecules/DataTable.test.tsx' },
       followed: { item: 651 },
+    },
+    {
+      part: 'ColumnMenu',
+      takes: [
+        {
+          prop: 'column',
+          is: 'content',
+          line: 'The column’s heading, which names the button and its dropdown.',
+        },
+        {
+          prop: 'sort',
+          is: 'meaning',
+          line: 'The order the column is in (A to Z, Z to A or none); leaving it out gives the column no sort.',
+        },
+        {
+          prop: 'onSort',
+          is: 'content',
+          line: 'What the screen does when another order is picked, or none.',
+        },
+        {
+          prop: 'values',
+          is: 'content',
+          line: 'The values to pick from and the keys chosen now; leaving it out gives the column no value list.',
+        },
+        {
+          prop: 'onValues',
+          is: 'content',
+          line: 'What the screen does with a new choice; none chosen clears the filter.',
+        },
+        {
+          prop: 'formula',
+          is: 'meaning',
+          line: 'The formula as typed now, whether it is for a date or a number, and whether a text is understood; leaving it out gives the column no formula.',
+        },
+        {
+          prop: 'onFormula',
+          is: 'content',
+          line: 'What the screen does with a formula it understands; an empty one clears the filter.',
+        },
+      ],
+      decides: [
+        { what: 'The button’s size.', from: [{ table: 'ICON_SIZES', key: 'button' }] },
+        {
+          what: 'The button’s colour once something is set.',
+          from: [{ table: 'ROLES', key: 'brand-text' }],
+        },
+        { what: 'The button’s colour at rest.', from: [{ table: 'ROLES', key: 'text-muted' }] },
+      ],
+      fixes: [
+        'Its button: a small icon after the heading, grey at rest and in the theme’s colour while the column is sorted or filtered; its name says so (“Sort by Staff (A → Z)”, “Filter by Contract type (filtered)”).',
+        'Its dropdown: 280 px wide, drawn where it stands and placed against the window, never in a portal; each line reads whole.',
+        'A sort is picked in the dropdown, which closes; “Clear sort” is in the same dropdown.',
+        'A value filter is Excel’s: a search (a part of a value, no case, no accents), “Select all”, the values and the empty cell last; the ticks are a draft kept by “Apply” or Enter (not while a syllable is being typed), and the draft is dropped when the dropdown closes; with nothing ticked “Apply” is off, and everything ticked with no search is no filter.',
+        'A formula filter is one box with its three hint lines under it; a formula not understood keeps the dropdown open with its message in the danger tone and changes nothing; an empty one clears the filter.',
+      ],
+      states: [
+        { name: 'Sort', line: 'The two orders and, once one is set, the line that clears it.' },
+        { name: 'Values', line: 'A search, “Select all” and the values, each ticked or not.' },
+        {
+          name: 'Formula',
+          line: 'The formula box with its hints, and its message where it is not understood.',
+        },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/components/molecules/ColumnMenu.test.tsx' },
+      followed: { item: 651 },
+      used: true,
     },
     {
       part: 'Panel',
@@ -1502,7 +1616,7 @@ export const GUIDELINE: {
         },
       ],
       fixes: [
-        'Its line: the names at the start over a rule, the open one marked in the brand’s tone.',
+        'Its line: the names at the start over a rule, in semibold, the open one marked by an underline and its name in the brand’s text colour (the theme’s, for every Tabs).',
         'Its panels: only the open one is drawn, so what a panel reads, it reads when its tab opens.',
         'Its phone: the names scroll sideways and never wrap.',
       ],
@@ -1574,7 +1688,7 @@ export const GUIDELINE: {
         {
           prop: 'acts',
           is: 'content',
-          line: 'The foot’s acts: the one main, the others before it, and whether the main is a danger, which is set at the start.',
+          line: 'The foot’s acts: the one main, the others before it, and whether the main is a danger, which is set at the start; given none, it has no foot.',
         },
         {
           prop: 'problem',
@@ -1585,6 +1699,11 @@ export const GUIDELINE: {
           prop: 'confirm',
           is: 'content',
           line: 'For a confirm: the tone and icon of its tile and the lines of what will happen.',
+        },
+        {
+          prop: 'sheet',
+          is: 'meaning',
+          line: 'Whether, on a phone, it is a bottom sheet as tall as what it holds rather than the whole screen.',
         },
         {
           prop: 'children',
@@ -1609,11 +1728,12 @@ export const GUIDELINE: {
         { what: 'The gap between its foot’s buttons.', from: [{ table: 'SPACING', key: 'xs' }] },
       ],
       fixes: [
-        'Its place: centred from 768, and the whole screen below it (`PHONE_QUERY`), with the foot at the bottom.',
+        'Its place: centred from 768, and the whole screen below it (`PHONE_QUERY`), with the foot at the bottom, or a bottom sheet where it is given `sheet`.',
         'Its foot: the others before the main on a computer, the main last; on a phone each button at full width with the main on top.',
         'Its main is pressed by Enter in a field, and a danger main is the one red button.',
         'Its markup: drawn where it stands, never in a portal, so a screen’s markup holds it; it sits outside any form of its page, since it is a form itself.',
         'Its close button: named in the language shown.',
+        'Given `sheet`, on a phone it is a bottom sheet as tall as what it holds (never over nine tenths of the screen) in place of the whole screen.',
       ],
       states: [
         { name: 'A form', line: 'A subject, fields and a foot of a cancel and a main.' },
@@ -1626,6 +1746,10 @@ export const GUIDELINE: {
           line: 'The value with its copy button, and “Done” as the one act.',
         },
         { name: 'A countdown', line: 'A code with the time left over a bar, and the code’s link.' },
+        {
+          name: 'As a bottom sheet',
+          line: 'On a phone, where the dialog is given `sheet`: rising from the bottom as tall as what it holds, the page dimmed behind it, the buttons at full width.',
+        },
         {
           name: 'A confirm',
           tone: 'danger',
@@ -1839,6 +1963,7 @@ export const GUIDELINE: {
           from: [
             { table: 'SIZES', key: 'avatarRow' },
             { table: 'SIZES', key: 'avatarPage' },
+            { table: 'SIZES', key: 'avatarPagePhone' },
           ],
         },
         { what: 'The size of the camera’s icon.', from: [{ table: 'ICON_SIZES', key: 'inline' }] },
@@ -2012,7 +2137,17 @@ export const GUIDELINE: {
         {
           prop: 'columns',
           is: 'meaning',
-          line: 'The table’s other columns: each its heading and whether its cells stay on one line.',
+          line: 'The table’s other columns: each its heading, whether its cells stay on one line and the control that follows its heading.',
+        },
+        {
+          prop: 'personControl',
+          is: 'content',
+          line: 'The control after the person heading (a column menu); none draws none.',
+        },
+        {
+          prop: 'storeAs',
+          is: 'content',
+          line: 'Where this device keeps the columns’ widths; none leaves the columns unresizable.',
         },
         {
           prop: 'items',
@@ -2023,6 +2158,11 @@ export const GUIDELINE: {
           prop: 'note',
           is: 'content',
           line: 'The lines under the list that say what is shown; none draws none.',
+        },
+        {
+          prop: 'compact',
+          is: 'meaning',
+          line: 'Whether the phone’s card is one press: the name over one dimmed line (each record’s `card`) and one act or chip at the right, and nothing else.',
         },
       ],
       decides: [
@@ -2047,6 +2187,10 @@ export const GUIDELINE: {
         {
           name: 'Cards',
           line: 'On a phone: one card a record, with the status, the act in words and the call.',
+        },
+        {
+          name: 'One-press cards',
+          line: 'On a phone, where the list is compact: the whole card opens the record, with its one act at the right (the QR code, else the call) or, for a person who left, a chip in its place and the card dimmed.',
         },
         {
           name: 'Plain titles',
@@ -2119,6 +2263,45 @@ export const GUIDELINE: {
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/components/organisms/Sheet.test.tsx' },
+      followed: { item: 651 },
+      used: true,
+    },
+    {
+      part: 'FilterSheet',
+      takes: [
+        { prop: 'opened', is: 'meaning', line: 'Whether it is open over its list.' },
+        {
+          prop: 'onClose',
+          is: 'content',
+          line: 'What it does when it is closed ("Done" and the close button both).',
+        },
+        { prop: 'title', is: 'content', line: 'Its name, which names the dialog.' },
+        {
+          prop: 'clear',
+          is: 'content',
+          line: 'The quiet act at the foot’s start that clears the filters: its words and what it does.',
+        },
+        {
+          prop: 'children',
+          is: 'content',
+          line: 'The filters, one under another; each names itself and narrows the list at once.',
+        },
+      ],
+      decides: [{ what: 'Its title’s weight.', from: [{ table: 'WEIGHTS', key: 'emphasis' }] }],
+      fixes: [
+        'Its place: from the bottom of the screen, as tall as its filters and never over nine tenths of it, drawn where it stands, never in a portal.',
+        'Its foot stays in view while the filters scroll: the clearing act at the start, “Done” (filled) at the end.',
+        'Its close button: named in the language shown.',
+        'It keeps no filter’s state: the screen holds the choices.',
+      ],
+      states: [
+        {
+          name: 'Bottom sheet',
+          line: 'On a phone: the filters under a title, the clearing act and “Done” at the foot.',
+        },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/components/organisms/FilterSheet.test.tsx' },
       followed: { item: 651 },
       used: true,
     },
@@ -2333,10 +2516,15 @@ export const GUIDELINE: {
           is: 'content',
           line: 'What a reader of the screen hears for the picture.',
         },
+        {
+          prop: 'mark',
+          is: 'content',
+          line: 'Whether a scan mark sits in the middle, which raises the error correction to the highest level.',
+        },
       ],
       decides: [],
       fixes: [
-        'Its drawing: modules of one dark colour on a light ground, 176 px wide, a margin of two modules and the medium error correction.',
+        'Its drawing: modules of one dark colour on a light ground, 176 px wide, a margin of two modules and the medium error correction (the highest with a scan mark).',
         'Its role: an image named by its label, which is also its tip.',
         'It is drawn only by the page that shows a sign-in link, so no other page loads the code’s library.',
       ],

@@ -51,7 +51,7 @@ describe('the staff list', () => {
         .getAllByRole('cell')
         .map((cell) => cell.textContent),
     ).toEqual([
-      'LNguyễn Thị LanLanEMP-0001',
+      'LNguyễn Thị LanEMP-0001',
       'Văn phòngQuản lý',
       '0903 111 001',
       '—',
@@ -113,9 +113,10 @@ describe('the staff list', () => {
     expect(all.at(-1)).toBe('EMP-0008');
   });
 
-  it('From 768 the search and every select sit on one line above the table, the search growing and each select compact with its name only for assistive tools; under 768 the names show above them', async () => {
+  it('From 768 to 1199 the search and every select sit on one line above the rows, the search growing and each select compact with its name only for assistive tools; under 768 the names show above them', async () => {
+    atWidth('rows');
     openApp('/staff');
-    await rowOf('Nguyễn Thị Lan');
+    await screen.findAllByText('Nguyễn Thị Lan');
 
     const controls = [
       words.staff.search,
@@ -182,28 +183,104 @@ describe('the staff list', () => {
     expect(screen.queryByRole('table')).toBeNull();
   });
 
-  it('On a phone the search stays and the selects fold under one “Filters” row that says how many are set; opened, the selects name themselves and narrow the list', async () => {
+  it('On a phone the search and a “Filters” button stand on one line, the selects are in a sheet that names each of them and narrows the list at once, and every filter set is a chip that takes it away', async () => {
     atWidth('phone');
     openApp('/staff');
     await screen.findAllByTestId('record');
 
     expect(screen.getByRole('textbox', { name: words.staff.search })).toBeTruthy();
-    const fold = screen.getByRole('button', { name: words.staff.filters });
-    expect(fold.textContent).toContain(words.staff.filtersNone);
+    expect(screen.getByPlaceholderText(words.staff.searchShort)).toBeTruthy();
+    expect(screen.queryByText(words.staff.search)).toBeNull();
+    const filters = screen.getByRole('button', { name: words.staff.filters });
+    expect(filters.textContent).toBe(words.staff.filters);
     expect(screen.queryByRole('combobox', { name: words.staff.status })).toBeNull();
 
-    await user.click(fold);
+    await user.click(filters);
+    const sheet = within(await screen.findByRole('dialog', { name: words.staff.filters }));
     await user.selectOptions(
-      await screen.findByRole('combobox', { name: words.staff.status }),
+      sheet.getByRole('combobox', { name: words.staff.status }),
       words.staff.statusAll,
     );
+    await user.selectOptions(
+      sheet.getByRole('combobox', { name: words.staff.filterPosition }),
+      'Quản lý',
+    );
 
-    expect(screen.getByRole('button', { name: words.staff.filters }).textContent).toContain(
-      words.staff.filtersSet.replace('{{count}}', '1'),
+    expect(screen.getByRole('button', { name: words.staff.filters }).textContent).toBe(
+      `${words.staff.filters} (2)`,
+    );
+    // the list narrowed at once, and the count says so
+    expect(screen.getAllByTestId('record').length).toBeLessThan(8);
+    await user.click(sheet.getByRole('button', { name: words.parts.done }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByText('Quản lý')).toBeTruthy();
+    expect(screen.getByText(words.staff.statusAll)).toBeTruthy();
+    await user.click(
+      screen.getByRole('button', { name: words.staff.filterRemove.replace('{{name}}', 'Quản lý') }),
+    );
+    expect(screen.queryByText('Quản lý')).toBeNull();
+    // "Clear filters" takes the rest away
+    expect(screen.getByRole('button', { name: words.staff.filters }).textContent).toBe(
+      `${words.staff.filters} (1)`,
+    );
+    await user.click(screen.getByRole('button', { name: words.staff.filters }));
+    await user.click(
+      within(await screen.findByRole('dialog')).getByRole('button', {
+        name: words.staff.filtersClear,
+      }),
+    );
+    expect(
+      screen.queryByRole('button', {
+        name: words.staff.filterRemove.replace('{{name}}', words.staff.statusAll),
+      }),
+    ).toBeNull();
+    expect(screen.getAllByTestId('record')).toHaveLength(7);
+  });
+
+  it('On a phone the title’s line holds the add button with its icon, the count stands above the cards and reads “shown of all” once the list is narrowed, and the age of the copy says nothing while it is new', async () => {
+    atWidth('phone');
+    openApp('/staff');
+    await screen.findAllByTestId('record');
+
+    const title = screen.getByRole('heading', { level: 2, name: words.staff.title });
+    const add = screen.getByRole('link', { name: words.staff.add });
+    expect(title.closest('div')!.parentElement!.contains(add)).toBe(true);
+    expect(add.querySelector('svg')).toBeTruthy();
+    expect(
+      screen.getByText(words.staff.summary.replace('{{working}}', '7').replace('{{left}}', '1')),
+    ).toBeTruthy();
+    expect(screen.getByTestId('copy-age').textContent).toBe('');
+
+    await user.type(screen.getByRole('textbox', { name: words.staff.search }), 'phong');
+    expect(await screen.findByText(/^\d+ of 8 people$/)).toBeTruthy();
+    // the foot note's “press a name” is not said on a phone
+    expect(screen.queryByText(/press a name/)).toBeNull();
+  });
+
+  it('On a phone each filter set from the address is a chip (status, department, position and a company’s choice), and pressing its remove takes only it away', async () => {
+    atWidth('phone');
+    const warehouse = DEMO_STAFF_SETUP.departments[0];
+    openApp(`/staff?status=all&department=${warehouse.id}&f.contract=permanent`);
+    await screen.findByRole('button', { name: words.staff.filters });
+
+    const remove = (name: string) =>
+      screen.getByRole('button', { name: words.staff.filterRemove.replace('{{name}}', name) });
+    expect(screen.getByRole('button', { name: words.staff.filters }).textContent).toBe(
+      `${words.staff.filters} (3)`,
+    );
+    await user.click(remove(warehouse.name));
+    expect(screen.queryByText(warehouse.name, { selector: '.mantine-Pill-label' })).toBeNull();
+    await user.click(remove('Permanent'));
+    expect(screen.getByRole('button', { name: words.staff.filters }).textContent).toBe(
+      `${words.staff.filters} (1)`,
+    );
+    await user.click(remove(words.staff.statusAll));
+    expect(screen.getByRole('button', { name: words.staff.filters }).textContent).toBe(
+      words.staff.filters,
     );
   });
 
-  it('Under 768 one card a person shows the name as a press, code, department, position, phone, status and acts, and from 768 the table or one row a person', async () => {
+  it('Under 768 one card a person is one press: the name over a line of department and position, no code and no phone, and the QR code as its one act for the root; the people who left show a chip in its place', async () => {
     atWidth('phone');
     openApp('/staff?status=all');
     await screen.findAllByTestId('record');
@@ -213,14 +290,33 @@ describe('the staff list', () => {
     expect(all).toHaveLength(8);
     const lan = within(all[0]);
     expect(lan.getByRole('button', { name: 'Nguyễn Thị Lan' })).toBeTruthy();
-    expect(all[0].textContent).toContain('EMP-0001 · Văn phòng · Quản lý');
-    expect(all[0].textContent).toContain('0903 111 001');
+    expect(all[0].textContent).toContain('Văn phòng · Quản lý');
+    expect(all[0].textContent).not.toContain('EMP-0001');
+    expect(all[0].textContent).not.toContain('0903 111 001');
     expect(lan.getByRole('button', { name: words.person.openQr })).toBeTruthy();
+    expect(lan.queryByRole('switch')).toBeNull();
+    expect(lan.queryByRole('button', { name: words.person.moreActs })).toBeNull();
+    // “Hùng T.” says more than “Hùng”: it leads the line, in normal case; “Lan” says no more than “Lan” and is hidden
+    expect(within(all[1]).getByText('Hùng T. · Văn phòng · Nhân viên')).toBeTruthy();
+    // Huy left: the chip stands where the act does
+    expect(within(all[7]).getByText(words.staff.chipInactive)).toBeTruthy();
+    expect(within(all[7]).queryByRole('button', { name: words.person.openQr })).toBeNull();
+    // a press on the card goes to the person's page, not the quick view
+    await user.click(lan.getByRole('button', { name: 'Nguyễn Thị Lan' }));
+    expect(await screen.findByRole('heading', { level: 2, name: 'Nguyễn Thị Lan' })).toBeTruthy();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('On a phone, a person who may not show a QR code sees the call in its place where a number is on file', async () => {
+    atWidth('phone');
+    openApp('/staff', { as: 'EMP-0004' });
+    await screen.findAllByTestId('record');
+
+    const lan = within(screen.getAllByTestId('record')[0]);
     expect(lan.getByRole('link', { name: words.staff.call }).getAttribute('href')).toBe(
       'tel:0903111001',
     );
-    // Huy left: the last card, with his switch off
-    expect(all[7].textContent).toContain(words.staff.chipInactive);
+    expect(lan.queryByRole('button', { name: words.person.openQr })).toBeNull();
   });
 
   it('From 768 to 1200 one row a person, the first quick act on the row and the password in the menu', async () => {
@@ -317,7 +413,7 @@ describe('the staff list', () => {
     expect(
       await screen.findByRole('dialog', { name: new RegExp(words.person.qrTitle) }),
     ).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: words.parts.done }));
+    await user.click(screen.getByRole('button', { name: words.parts.close }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 
     await user.click(within(lan).getByRole('button', { name: words.person.openPassword }));
@@ -355,7 +451,7 @@ describe('the staff list', () => {
     expect(await screen.findByLabelText(starting(words.person.name))).toBeTruthy();
   });
 
-  it('A name opens the quick view, which reads the copy; its Edit, password, QR code and switch close it and open the act, and its foot opens the page', async () => {
+  it('A name opens the quick view, which reads the copy; its Edit, password and QR code close it and open the act, and its foot opens the page, with no lock in it', async () => {
     const { api } = openApp('/staff');
     const calls = vi.mocked(api.getEmployee).mock.calls.length;
     await user.click(await screen.findByRole('button', { name: 'Trần Văn Hùng' }));
@@ -372,17 +468,12 @@ describe('the staff list', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 
     await user.click(screen.getByRole('button', { name: 'Trần Văn Hùng' }));
-    await user.click(
-      within(await screen.findByRole('dialog', { name: 'Trần Văn Hùng' })).getByRole('button', {
+    expect(
+      within(await screen.findByRole('dialog', { name: 'Trần Văn Hùng' })).queryByRole('button', {
         name: words.person.switchOff,
       }),
-    );
-    expect(
-      await screen.findByRole('dialog', {
-        name: words.person.switchOffTitle.replace('{{name}}', 'Trần Văn Hùng'),
-      }),
-    ).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: words.parts.cancel }));
+    ).toBeNull();
+    await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 
     await user.click(screen.getByRole('button', { name: 'Trần Văn Hùng' }));
@@ -549,11 +640,31 @@ describe('the staff list', () => {
     expect(menu().queryAllByRole('link')).toEqual([]);
   });
 
+  it('The import button is for a PC alone: the stylesheet draws it from 1200 (`lg`), in the heading and in the empty list, so a phone and a tablet never show it and a PC never sees it appear', async () => {
+    const list = openApp('/staff');
+    const link = await screen.findByRole('link', { name: words.staff.import });
+    expect(link.className).toContain('mantine-visible-from-lg');
+    // the add button stays at every width
+    expect(screen.getByRole('link', { name: words.staff.add }).className).not.toContain(
+      'mantine-visible-from',
+    );
+    list.unmount();
+
+    openApp('/staff', { noStaff: true });
+    expect(await screen.findByRole('heading', { name: words.staff.emptyTitle })).toBeTruthy();
+    expect(screen.getByRole('link', { name: words.staff.import }).className).toContain(
+      'mantine-visible-from-lg',
+    );
+  });
+
   it('Only the root imports staff: the list shows it the button to the import page, and shows it to no one else, whatever staff rights they hold', async () => {
     // the root: the button leads to the import page
     const root = openApp('/staff');
     await user.click(await screen.findByRole('link', { name: words.staff.import }));
-    expect((await screen.findByRole('heading', { level: 2 })).textContent).toBe(words.import.title);
+    expect(
+      (await within(await screen.findByTestId('pc-only-page')).findByRole('heading', { level: 2 }))
+        .textContent,
+    ).toBe(words.import.title);
     root.unmount();
 
     // an office manager who may see and add people: the add button, and no import
@@ -1203,10 +1314,9 @@ describe('a person’s page', () => {
     );
   });
 
-  /** The ⋯ menu's item, pressed. */
-  const fromMenu = async (name: string) => {
-    await user.click(screen.getByRole('button', { name: words.person.moreActs }));
-    await user.click(screen.getByRole('menuitem', { name }));
+  /** The danger zone's row, pressed. */
+  const fromZone = async (name: string) => {
+    await user.click(screen.getByRole('button', { name }));
   };
   const inDialog = () => within(screen.getByRole('dialog'));
 
@@ -1257,7 +1367,7 @@ describe('a person’s page', () => {
     expect((await inDialog().findByRole('alert')).textContent).toBe(words.person.passwordFailed);
   });
 
-  it('The root’s header offers the QR code and the password, and the code and switching off in the ⋯ menu, under the working status', async () => {
+  it('The root’s header offers the QR code and the password, and the code and the email in the ⋯ menu, under the working status, and the lock in the danger zone', async () => {
     open('EMP-0006');
     await screen.findByRole('heading', { level: 2, name: 'Đặng Hoài Nam' });
 
@@ -1268,8 +1378,9 @@ describe('a person’s page', () => {
     expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
       words.person.openCode,
       words.person.emailOpen,
-      words.person.switchOff,
     ]);
+    // the lock is the danger zone's, on the profile tab, never the menu's
+    expect(screen.getByRole('button', { name: words.person.switchOff })).toBeTruthy();
   });
 
   it('A company with QR sign-in off has no QR code in the header, and the password is still offered', async () => {
@@ -1286,19 +1397,17 @@ describe('a person’s page', () => {
     expect(screen.getByRole('button', { name: words.person.openPassword })).toBeTruthy();
   });
 
-  it('Someone allowed to switch people off but not the root has only that, in the ⋯ menu', async () => {
+  it('Someone allowed to switch people off but not the root has only that, in the danger zone, and no ⋯ menu', async () => {
     open('EMP-0006', { as: 'EMP-0001' });
     await screen.findByRole('heading', { level: 2, name: 'Đặng Hoài Nam' });
 
     expect(screen.queryByRole('button', { name: words.person.openPassword })).toBeNull();
     expect(screen.queryByRole('button', { name: words.person.openQr })).toBeNull();
-    await user.click(screen.getByRole('button', { name: words.person.moreActs }));
-    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
-      words.person.switchOff,
-    ]);
+    expect(screen.queryByRole('button', { name: words.person.moreActs })).toBeNull();
+    expect(screen.getByRole('button', { name: words.person.switchOff })).toBeTruthy();
   });
 
-  it('The QR code opens in a dialog that issues one, and “Done” closes it', async () => {
+  it('The QR code opens in a dialog that issues one, and its ✕ closes it', async () => {
     const { api } = open('EMP-0006');
     await screen.findByRole('heading', { level: 2, name: 'Đặng Hoài Nam' });
 
@@ -1306,7 +1415,7 @@ describe('a person’s page', () => {
 
     expect(await inDialog().findByRole('img', { name: words.person.qrImage })).toBeTruthy();
     expect(api.issueQr).toHaveBeenCalledExactlyOnceWith(person('EMP-0006').id);
-    await user.click(inDialog().getByRole('button', { name: words.parts.done }));
+    await user.click(inDialog().getByRole('button', { name: words.parts.close }));
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
@@ -1315,7 +1424,7 @@ describe('a person’s page', () => {
     await screen.findByRole('heading', { level: 2, name: 'Đặng Hoài Nam' });
 
     // the check first: nothing is switched off until it is answered
-    await fromMenu(words.person.switchOff);
+    await fromZone(words.person.switchOff);
     expect(
       screen.getByRole('dialog', {
         name: words.person.switchOffTitle.replace('{{name}}', 'Đặng Hoài Nam'),
@@ -1324,7 +1433,7 @@ describe('a person’s page', () => {
     expect(api.archiveEmployee).not.toHaveBeenCalled();
     await user.click(inDialog().getByRole('button', { name: words.parts.cancel }));
     expect(screen.queryByRole('dialog')).toBeNull();
-    await fromMenu(words.person.switchOff);
+    await fromZone(words.person.switchOff);
     await user.click(inDialog().getByRole('button', { name: words.person.switchOffConfirm }));
 
     expect(await screen.findByText(words.person.archived)).toBeTruthy();
@@ -1349,14 +1458,14 @@ describe('a person’s page', () => {
   it('A switching off that fails says so inside the dialog, and one over a newer record says another change came first and checks the copy', async () => {
     const failing = open('EMP-0006', { cue: 'archiveEmployee:503' });
     await screen.findByRole('heading', { level: 2, name: 'Đặng Hoài Nam' });
-    await fromMenu(words.person.switchOff);
+    await fromZone(words.person.switchOff);
     await user.click(inDialog().getByRole('button', { name: words.person.switchOffConfirm }));
     expect((await inDialog().findByRole('alert')).textContent).toBe(words.person.archiveFailed);
     failing.unmount();
 
     const stale = open('EMP-0006', { cue: 'archiveEmployee:409' });
     await screen.findByRole('heading', { level: 2, name: 'Đặng Hoài Nam' });
-    await fromMenu(words.person.switchOff);
+    await fromZone(words.person.switchOff);
     await user.click(inDialog().getByRole('button', { name: words.person.switchOffConfirm }));
     expect((await inDialog().findByRole('alert')).textContent).toBe(words.person.dialogConflict);
     // the copy was checked, and the dialog stays for the next press
@@ -1382,7 +1491,7 @@ describe('a person’s page', () => {
     await user.click(screen.getByRole('button', { name: words.person.switchOn }));
     await user.click(inDialog().getByRole('button', { name: words.person.switchOnConfirm }));
 
-    expect(await screen.findByRole('button', { name: words.person.moreActs })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: words.person.switchOff })).toBeTruthy();
     expect(api.restoreEmployee).toHaveBeenCalledOnce();
     expect(screen.queryByText(words.staff.chipInactive)).toBeNull();
     expect(screen.getByText(words.staff.chipActive)).toBeTruthy();
@@ -1398,7 +1507,7 @@ describe('a person’s page', () => {
   it('Bringing back is offered only on a person who left, and only to someone allowed to switch people off', async () => {
     const working = open('EMP-0006', { as: 'EMP-0001' });
     await screen.findByRole('heading', { level: 2, name: 'Đặng Hoài Nam' });
-    expect(screen.getByRole('button', { name: words.person.moreActs })).toBeTruthy();
+    expect(screen.getByRole('button', { name: words.person.switchOff })).toBeTruthy();
     expect(screen.queryByRole('button', { name: words.person.switchOn })).toBeNull();
     working.unmount();
 
@@ -1444,15 +1553,17 @@ describe('a person’s page', () => {
 
     open('EMP-0006', { language: 'vi' });
     await screen.findByRole('heading', { level: 2, name: 'Đặng Hoài Nam' });
-    await user.click(screen.getByRole('button', { name: wordsVi.person.moreActs }));
-    await user.click(screen.getByRole('menuitem', { name: wordsVi.person.switchOff }));
+    await user.click(screen.getByRole('button', { name: wordsVi.person.switchOff }));
     expect(inDialog().getByRole('button', { name: wordsVi.person.switchOffConfirm })).toBeTruthy();
   });
 
-  it('A person who is not there says the page could not be loaded', async () => {
+  it('A person who is not there says so, with the way back to the list', async () => {
     openApp('/staff/00000000-0000-4000-8000-00000000ffff');
 
-    expect((await screen.findByRole('alert')).textContent).toContain(words.common.loadFailed);
+    expect((await screen.findByRole('status')).textContent).toContain(words.person.notThere);
+    expect(screen.getByRole('link', { name: words.staff.back }).getAttribute('href')).toBe(
+      '/staff',
+    );
   });
 });
 

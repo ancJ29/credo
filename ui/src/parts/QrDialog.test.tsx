@@ -1,11 +1,10 @@
 import type { UserView } from '@credo/shared';
 import { QR_MINUTES } from '@credo/shared';
-import { screen } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { draw } from '../../tests/render';
 import { ApiError } from '../api';
-import { TONES } from '../design-system/tokens';
 import { DICTIONARIES } from '../i18n';
 import type { PageProps } from '../page';
 import { QrDialog } from './QrDialog';
@@ -36,26 +35,166 @@ const setup = (issueQr: ReturnType<typeof vi.fn>) => {
   return { page, onClose };
 };
 const press = (name: string) => user.click(screen.getByRole('button', { name }));
-const linkField = async () => (await screen.findByLabelText<HTMLInputElement>(words.qrLink)).value;
+const linkButton = () => screen.findByRole('button', { name: new RegExp(en.operator.copyLink) });
+
+/** The browser's picture copy, which jsdom lacks: a ClipboardItem that holds the promise it is given, a clipboard whose write waits for that promise, and an Image and a canvas that draw at once. `blob` is what the canvas gives back, `loads` whether the Image loads. */
+const pictureBrowser = ({ blob = new Blob(['png']), loads = true, context = true } = {}) => {
+  const write = vi.fn(async (items: { picture: Promise<Blob> }[]) => {
+    await items[0].picture;
+  });
+  vi.stubGlobal(
+    'ClipboardItem',
+    class {
+      picture: Promise<Blob>;
+      constructor(parts: Record<string, Promise<Blob>>) {
+        this.picture = parts['image/png'];
+      }
+    },
+  );
+  vi.spyOn(navigator.clipboard, 'write').mockImplementation(write as never);
+  URL.createObjectURL = vi.fn(() => 'blob:code');
+  URL.revokeObjectURL = vi.fn();
+  vi.stubGlobal(
+    'Image',
+    class {
+      onload: () => void = () => {};
+      onerror: () => void = () => {};
+      set src(_: string) {
+        queueMicrotask(() => (loads ? this.onload() : this.onerror()));
+      }
+    },
+  );
+  const drawImage = vi.fn();
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation((() =>
+    context ? { drawImage } : null) as never);
+  vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation((done) => done(blob));
+  return { write, drawImage };
+};
 
 describe('QrDialog', () => {
-  it('issues a code when it opens: the code, its link to copy, the time left in minutes and the two steps, by the person’s short name', async () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it('issues a code when it opens and shows, in order, the title, the line for the person, the code, the picture copy, how long it holds, the address copy and the new code; no steps, no address field, no countdown, no Done', async () => {
     const issueQr = vi.fn().mockResolvedValue(reply('/qr/one'));
     const { onClose } = setup(issueQr);
 
     expect(await screen.findByRole('img', { name: words.qrImage })).toBeDefined();
     expect(issueQr).toHaveBeenCalledExactlyOnceWith('p1');
-    expect(await linkField()).toBe(`${window.location.origin}/qr/one`);
-    expect(screen.getByRole('dialog', { name: /Nguyễn Thị Lan · EMP-0001/ })).toBeDefined();
-    expect(screen.getByText(en.parts.countdownMinutes.replace('{{count}}', '15'))).toBeDefined();
-    const steps = screen.getAllByRole('listitem').map((item) => item.textContent);
-    expect(steps).toEqual([
-      words.qrStepOpen.replace('{{name}}', 'Lan').replace('{{button}}', en.qrScan.button),
-      words.qrStepScan.replace('{{minutes}}', String(QR_MINUTES)),
-    ]);
-    expect(screen.getByRole('button', { name: new RegExp(en.operator.copyLink) })).toBeDefined();
-    await press(en.parts.done);
+    expect(screen.getByRole('dialog', { name: words.qrTitle })).toBeDefined();
+    expect(screen.getByText(words.qrFor.replace('{{name}}', lan.name))).toBeDefined();
+    expect(screen.getByText(words.qrOnce.replace('{{minutes}}', String(QR_MINUTES)))).toBeDefined();
+    const order = [
+      screen.getByRole('img', { name: words.qrImage }),
+      screen.getByRole('button', { name: words.qrCopyImage }),
+      screen.getByText(words.qrOnce.replace('{{minutes}}', String(QR_MINUTES))),
+      await linkButton(),
+      screen.getByRole('button', { name: words.qrNewConfirm }),
+    ];
+    order.slice(1).forEach((node, at) => {
+      expect(
+        order[at].compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    });
+    expect(screen.queryByRole('listitem')).toBeNull();
+    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(screen.queryByRole('progressbar')).toBeNull();
+    expect(screen.queryByRole('button', { name: en.parts.done })).toBeNull();
+    await user.click(screen.getByRole('button', { name: en.parts.close }));
     expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it('copies the address and says it is copied', async () => {
+    const written = vi.fn().mockResolvedValue(undefined);
+    const user2 = userEvent.setup({ delay: null });
+    setup(vi.fn().mockResolvedValue(reply('/qr/one')));
+    vi.spyOn(navigator.clipboard, 'writeText').mockImplementation(written);
+
+    await user2.click(await linkButton());
+
+    expect(written).toHaveBeenCalledWith(`${window.location.origin}/qr/one`);
+    expect(await screen.findByText(en.operator.copied)).toBeDefined();
+  });
+
+  it('says the browser cannot copy a picture, where it has no ClipboardItem', async () => {
+    vi.stubGlobal('ClipboardItem', undefined);
+    setup(vi.fn().mockResolvedValue(reply('/qr/one')));
+    await screen.findByRole('img', { name: words.qrImage });
+
+    await press(words.qrCopyImage);
+
+    expect((await screen.findByRole('alert')).textContent).toBe(words.qrCopyRefused);
+    vi.unstubAllGlobals();
+  });
+
+  it('copies the code as a picture, says it is copied for a moment, then the button is as it was', async () => {
+    const { write, drawImage } = pictureBrowser();
+    setup(vi.fn().mockResolvedValue(reply('/qr/one')));
+    await screen.findByRole('img', { name: words.qrImage });
+
+    await press(words.qrCopyImage);
+
+    expect(await screen.findByRole('button', { name: en.operator.copied })).toBeDefined();
+    expect(write).toHaveBeenCalledOnce();
+    expect(drawImage).toHaveBeenCalledOnce();
+    expect(screen.queryByRole('alert')).toBeNull();
+    await waitFor(
+      () => expect(screen.getByRole('button', { name: words.qrCopyImage })).toBeDefined(),
+      {
+        timeout: 4000,
+      },
+    );
+  });
+
+  it('copies the picture also where the canvas gives no drawing surface', async () => {
+    const { write, drawImage } = pictureBrowser({ context: false });
+    setup(vi.fn().mockResolvedValue(reply('/qr/one')));
+    await screen.findByRole('img', { name: words.qrImage });
+
+    await press(words.qrCopyImage);
+
+    expect(await screen.findByRole('button', { name: en.operator.copied })).toBeDefined();
+    expect(write).toHaveBeenCalledOnce();
+    expect(drawImage).not.toHaveBeenCalled();
+  });
+
+  it('says the browser refused the picture when the canvas gives no picture, or the code cannot be loaded as one, or the clipboard says no; a new try clears the words', async () => {
+    for (const lack of [{ blob: null as never }, { loads: false }]) {
+      pictureBrowser(lack);
+      const { unmount } = draw(
+        <QrDialog
+          page={
+            {
+              api: { issueQr: vi.fn().mockResolvedValue(reply('/qr/one')) },
+              user: { name: 'root', root: true, permissions: {} },
+              onSignedOut: vi.fn(),
+              onForbidden: vi.fn(),
+              today: () => '2026-11-29',
+              shrink: vi.fn(),
+            } as unknown as PageProps
+          }
+          person={lan}
+          onClose={vi.fn()}
+        />,
+      );
+      await screen.findByRole('img', { name: words.qrImage });
+      await press(words.qrCopyImage);
+      expect((await screen.findByRole('alert')).textContent).toBe(words.qrCopyRefused);
+      unmount();
+      vi.restoreAllMocks();
+    }
+    const { write } = pictureBrowser();
+    write.mockRejectedValueOnce(new Error('denied'));
+    setup(vi.fn().mockResolvedValue(reply('/qr/one')));
+    await screen.findByRole('img', { name: words.qrImage });
+    await press(words.qrCopyImage);
+    expect((await screen.findByRole('alert')).textContent).toBe(words.qrCopyRefused);
+
+    await press(words.qrCopyImage);
+    expect(await screen.findByRole('button', { name: en.operator.copied })).toBeDefined();
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('waits, drawing a loader, while the code is on its way', async () => {
@@ -72,33 +211,24 @@ describe('QrDialog', () => {
       .mockResolvedValueOnce(reply('/qr/one'))
       .mockResolvedValueOnce(reply('/qr/two'));
     setup(issueQr);
-    await linkField();
+    await linkButton();
 
     await press(words.qrNewConfirm);
 
     expect(screen.getByText(words.qrNewAsk)).toBeDefined();
     expect(issueQr).toHaveBeenCalledOnce();
-    // the ask has its own two acts, and “Done” is not among them
-    expect(screen.queryByRole('button', { name: en.parts.done })).toBeNull();
+    // the ask has its own two acts: the one new-code button is the ask's yes
+    expect(screen.getAllByRole('button', { name: words.qrNewConfirm })).toHaveLength(1);
     await press(words.qrNewCancel);
     expect(screen.queryByText(words.qrNewAsk)).toBeNull();
-    expect(await linkField()).toBe(`${window.location.origin}/qr/one`);
+    await linkButton();
     expect(issueQr).toHaveBeenCalledOnce();
 
     await press(words.qrNewConfirm);
     await press(words.qrNewConfirm);
 
-    expect(await screen.findByDisplayValue(`${window.location.origin}/qr/two`)).toBeDefined();
-    expect(issueQr).toHaveBeenCalledTimes(2);
+    await vi.waitFor(() => expect(issueQr).toHaveBeenCalledTimes(2));
     expect(screen.queryByText(words.qrNewAsk)).toBeNull();
-  });
-
-  it('reads by the second and in the warning tone in the last two minutes', async () => {
-    setup(vi.fn().mockResolvedValue(reply('/qr/one', 90_000)));
-
-    const left = await screen.findByText(/^\d\d:\d\d left$/);
-
-    expect(left.getAttribute('style') ?? '').toContain(`--mantine-color-${TONES.warning}-`);
   });
 
   it('draws a code whose time is up faded, with the ended words, and a new one is made at once, with no ask', async () => {
@@ -108,7 +238,7 @@ describe('QrDialog', () => {
       .mockResolvedValueOnce(reply('/qr/two'));
     setup(issueQr);
 
-    expect(await screen.findByText(words.qrEnded)).toBeDefined();
+    expect(await screen.findByText(words.qrExpired)).toBeDefined();
     const faded = await vi.waitFor(() => {
       const image = screen.getByRole('img', { name: words.qrImage });
       const box = image.parentElement!;
@@ -120,10 +250,9 @@ describe('QrDialog', () => {
     await press(words.qrNewConfirm);
 
     expect(screen.queryByText(words.qrNewAsk)).toBeNull();
-    expect(await screen.findByDisplayValue(`${window.location.origin}/qr/two`)).toBeDefined();
-    expect(issueQr).toHaveBeenCalledTimes(2);
+    await vi.waitFor(() => expect(issueQr).toHaveBeenCalledTimes(2));
     // the new code is drawn live
-    expect(screen.queryByText(words.qrEnded)).toBeNull();
+    await vi.waitFor(() => expect(screen.queryByText(words.qrExpired)).toBeNull());
     expect(
       screen.getByRole('img', { name: words.qrImage }).parentElement!.getAttribute('style') ?? '',
     ).toContain('opacity: 1');

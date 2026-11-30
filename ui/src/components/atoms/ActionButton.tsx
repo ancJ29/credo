@@ -25,6 +25,7 @@ export function ActionButton({
   label,
   wide,
   describedBy,
+  visibleFrom,
 }: {
   meaning: 'main' | 'other' | 'quiet' | 'danger';
   children: string;
@@ -38,7 +39,9 @@ export function ActionButton({
   label?: string;
   wide?: boolean;
   describedBy?: string;
+  visibleFrom?: 'sm' | 'lg';
 }) {
+  // `visibleFrom`: the width from which it is drawn, decided by the stylesheet (Mantine's break), so a narrower screen never shows it.
   const shared = {
     ...LOOKS[meaning],
     size: 'sm',
@@ -50,6 +53,7 @@ export function ActionButton({
     'aria-label': label,
     'data-meaning': meaning,
     'aria-describedby': describedBy,
+    visibleFrom,
   } as const;
   if (to !== undefined)
     return (

@@ -2,6 +2,7 @@ import type { EmployeeDoc, UserView } from '@credo/shared';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
+import { atWidth } from '../../tests/width';
 import { draw } from '../../tests/render';
 import { ApiError } from '../api';
 import { TONES } from '../design-system/tokens';
@@ -38,6 +39,13 @@ const confirm = (back: boolean) =>
   );
 
 describe('SwitchOffDialog', () => {
+  it('on a phone it is a bottom sheet over the page, not the whole screen', () => {
+    atWidth('phone');
+    setup(false);
+
+    expect(screen.getByRole('dialog').closest('.mantine-Drawer-content')).not.toBeNull();
+  });
+
   it('asks first, naming the person, with the three things that will happen, and the last press is the danger', () => {
     const { archiveEmployee } = setup(false);
 

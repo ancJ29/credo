@@ -1,0 +1,21 @@
+/* A one-press card (the phone's form of a list whose card is the press): the name's button is stretched over the whole card, and the card's one act stands above it, so a press anywhere else opens the record and a press on the act does its own. */
+.card {
+  position: relative;
+}
+
+.press::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+.act {
+  position: relative;
+  z-index: 1;
+  flex: none;
+}
+
+/* A person who left: the picture and the name are dimmed. */
+.left {
+  opacity: 0.6;
+}

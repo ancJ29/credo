@@ -623,6 +623,7 @@ describe('the fake Api', () => {
         'savePicture',
         'archiveEmployee',
         'restoreEmployee',
+        'deleteEmployee',
         'saveConfig',
         'makeClient',
         'setRootPassword',
@@ -1763,6 +1764,31 @@ describe('the fake Api’s staff', () => {
     expect(await api.restoreEmployee(left.id, read.version)).toEqual({ kind: 'conflict' });
   });
 
+  it('A person is deleted by the root over the version read: gone from the list, the copy, the drivers and every act, their history and code kept', async () => {
+    const api = fake('', { client: 'fake.session' });
+    const target = DEMO_EMPLOYEES.find((person) => person.code === 'EMP-0006')!;
+    const read = await api.getEmployee(target.id);
+
+    expect(await api.deleteEmployee(target.id, 'e99')).toEqual({ kind: 'conflict' });
+    expect(await api.deleteEmployee(target.id, read.version)).toEqual({ kind: 'deleted' });
+
+    expect((await api.listEmployees()).map((one) => one.id)).not.toContain(target.id);
+    const copy = await api.staffCopy('');
+    expect(copy.changed && copy.data.people.map((one) => one.employee.id)).not.toContain(target.id);
+    expect(await api.getEmployee(target.id).catch((error: unknown) => error)).toMatchObject({
+      status: 404,
+    });
+    expect(
+      await api.deleteEmployee(target.id, read.version).catch((error: unknown) => error),
+    ).toMatchObject({ status: 404 });
+    const lines = await api.personHistory(target.id);
+    expect(lines.lines[0]?.action).toBe('employee.delete');
+    // the code stays taken
+    expect(await api.addEmployee({ name: 'Again', code: target.code, extra: {} })).toEqual({
+      kind: 'taken',
+    });
+  });
+
   it('A customer is read with a version, saved over it, and a save over an older one is a conflict; one not there is null, and saving it is a 404', async () => {
     const api = fake();
     const one = (await api.listCustomers())[0];
@@ -2753,6 +2779,7 @@ describe('the cue', () => {
       'saveProduct',
       'archiveEmployee',
       'restoreEmployee',
+      'deleteEmployee',
     ]) {
       const cued = fake(`${call}:409`) as unknown as Record<
         string,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { idShown, licenceMark, movedFields, phoneShown } from './staffNames';
+import { idShown, licenceMark, movedFields, phoneShown, shortNameShown } from './staffNames';
 
 describe('phoneShown', () => {
   it('groups ten digits from 0 as 4, 3 and 3, however they were typed', () => {
@@ -12,6 +12,16 @@ describe('phoneShown', () => {
     expect(phoneShown('+84 903 111 001')).toBe('+84 903 111 001');
     expect(phoneShown('090311100')).toBe('090311100');
     expect(phoneShown('')).toBe('');
+  });
+});
+
+describe('shortNameShown', () => {
+  it('shows a short name only where it says more than the given name, the full name’s last word', () => {
+    expect(shortNameShown({ name: 'Trần Văn Hùng', shortName: 'Hùng T.' })).toBe('Hùng T.');
+    expect(shortNameShown({ name: 'Nguyễn Thị Lan', shortName: 'Lan' })).toBe('');
+    expect(shortNameShown({ name: 'Nguyễn Thị Lan', shortName: ' lan ' })).toBe('');
+    expect(shortNameShown({ name: 'Phạm Quốc Bảo', shortName: undefined })).toBe('');
+    expect(shortNameShown({ name: 'Phạm Quốc Bảo', shortName: 'Bảo Phạm' })).toBe('Bảo Phạm');
   });
 });
 

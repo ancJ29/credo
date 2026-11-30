@@ -23,6 +23,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router';
 import { AddRecordPage } from './pages/client/AddRecordPage';
 import { type Api, ApiError } from './api';
@@ -37,6 +38,7 @@ import { DriverDayPage } from './pages/client/DriverDayPage';
 import { DeliveryPage } from './pages/client/DeliveryPage';
 import { MyDeliveriesPage } from './pages/client/MyDeliveriesPage';
 import { MyDeliveryPage } from './pages/client/MyDeliveryPage';
+import { PCViewOnly } from './parts/PCViewOnly';
 import { ImportPage } from './pages/client/ImportPage';
 import { ListImportPage } from './pages/client/ListImportPage';
 import { ListPage } from './pages/client/ListPage';
@@ -84,6 +86,18 @@ type Props = {
    * none, as the fake, the walks page and every test draw the app, the copy stays in memory. */
   copyStore?: KeyValue;
 };
+
+/** The staff import's place in the PC-only layout: below a PC's width its title, its note and the way back to the staff list. */
+function ImportPcOnly() {
+  const { t } = useTranslation();
+  return (
+    <PCViewOnly
+      title={t('import.title')}
+      note={t('import.pcOnly')}
+      back={{ href: '/staff', children: t('staff.back') }}
+    />
+  );
+}
 
 /** Every list kind there is: a kind added to `LISTS` gets its list, add and import routes here. */
 const KINDS = Object.keys(LISTS) as ListKind[];
@@ -551,13 +565,15 @@ function ClientAppBody({
                   )
                 }
               />
-              <Route
-                path="/staff/import"
-                element={
-                  // Only the root imports staff (case-table row 4): no permission allows it.
-                  user.root ? <ImportPage {...pageFor(user)} /> : <Notice kind="forbidden" />
-                }
-              />
+              <Route element={<ImportPcOnly />}>
+                <Route
+                  path="/staff/import"
+                  element={
+                    // Only the root imports staff (case-table row 4): no permission allows it.
+                    user.root ? <ImportPage {...pageFor(user)} /> : <Notice kind="forbidden" />
+                  }
+                />
+              </Route>
               <Route
                 path="/staff/:id"
                 element={guarded(user, 'staff', <PersonPage {...pageFor(user)} />)}

@@ -14,6 +14,7 @@ import {
   startEditing,
 } from '../../../tests/open';
 import { draw } from '../../../tests/render';
+import { atWidth } from '../../../tests/width';
 import { App } from '../../App';
 import { sceneParts } from '../../scene';
 import { StaffListPage } from './StaffListPage';
@@ -651,8 +652,8 @@ describe('a code changed', () => {
   it('Only the root changes a code: no one else is offered it, nor is a person who left', async () => {
     const office = openApp(readAt('EMP-0002'), { as: 'EMP-0001' });
     await screen.findByRole('heading', { level: 2, name: 'Trần Văn Hùng' });
-    await user.click(screen.getByRole('button', { name: words.person.moreActs }));
-    expect(screen.queryByRole('menuitem', { name: words.person.openCode })).toBeNull();
+    // no menu at all: the lock is the danger zone's, and the code is the root's
+    expect(screen.queryByRole('button', { name: words.person.moreActs })).toBeNull();
     office.unmount();
 
     openApp(readAt('EMP-0008'));
@@ -844,14 +845,25 @@ describe('search and filters', () => {
     );
     await user.selectOptions(screen.getByLabelText(words.staff.status), words.staff.statusActive);
     // a choice field shown in the list
-    await user.selectOptions(screen.getByLabelText('Contract type'), 'Probation');
-    expect(names()).toEqual(['Đặng Hoài Nam']);
-    await user.selectOptions(
-      screen.getByLabelText('Contract type'),
-      words.staff.filterAllOf.replace('{{field}}', 'contract type'),
+    // from 1200 it is in its heading: a list of values, every one ticked until picked
+    await user.click(
+      screen.getByRole('button', {
+        name: words.column.filterBy.replace('{{column}}', 'Contract type'),
+      }),
     );
+    await user.click(screen.getByRole('checkbox', { name: words.column.all }));
+    await user.click(screen.getByRole('checkbox', { name: 'Probation' }));
+    await user.click(screen.getByRole('button', { name: words.column.apply }));
+    expect(names()).toEqual(['Đặng Hoài Nam']);
+    await user.click(
+      screen.getByRole('button', {
+        name: words.column.filterByOn.replace('{{column}}', 'Contract type'),
+      }),
+    );
+    await user.click(screen.getByRole('button', { name: words.column.clear }));
     expect(names()).toHaveLength(7);
-    // a field that is not a choice, or not shown in the list, has no filter
+    // no select of it in the bar from 1200, and a field not shown in the list has no filter
+    expect(screen.queryByLabelText('Contract type')).toBeNull();
     expect(screen.queryByLabelText('Vehicle plate')).toBeNull();
     expect(screen.queryByLabelText('Contract date')).toBeNull();
   });
@@ -864,7 +876,11 @@ describe('search and filters', () => {
     expect(names()).toEqual(['Phạm Quốc Bảo']);
     expect(screen.getByLabelText<HTMLSelectElement>(words.staff.filterDepartment).value).toBe(kho);
     expect(screen.getByLabelText<HTMLSelectElement>(words.staff.status).value).toBe('all');
-    expect(screen.getByLabelText<HTMLSelectElement>('Contract type').value).toBe('');
+    expect(
+      screen.getByRole('button', {
+        name: words.column.filterBy.replace('{{column}}', 'Contract type'),
+      }),
+    ).toBeTruthy();
   });
 });
 
@@ -1236,11 +1252,199 @@ describe('the list and its address', () => {
     await screen.findAllByText('Nguyễn Thị Lan');
 
     expect(screen.getByLabelText<HTMLSelectElement>(words.staff.filterDepartment).value).toBe('');
-    expect(screen.getByLabelText<HTMLSelectElement>('Contract type').value).toBe('');
+    expect(
+      screen.getByRole('button', {
+        name: words.column.filterBy.replace('{{column}}', 'Contract type'),
+      }),
+    ).toBeTruthy();
     expect(screen.queryByText(words.staff.noMatch)).toBeNull();
     // the next narrowing drops them from the address
     await user.type(screen.getByLabelText(words.staff.search), 'lan');
     await waitFor(() => expect(address()).toBe('/staff?q=lan'));
+  });
+
+  /** The names the list shows, a row or a card each, in order. */
+  const shownNames = () =>
+    screen
+      .getAllByRole('row')
+      .slice(1)
+      .map((row) => within(row).getAllByRole('button')[0]?.textContent);
+  const column = (
+    key: 'filterBy' | 'filterByOn' | 'sortBy' | 'sortByUp' | 'sortByDown',
+    name: string,
+  ) => words.column[key].replace('{{column}}', name);
+
+  it('11: on a PC the person’s heading sorts the names, the order is written to the address, and a link opens the same table', async () => {
+    appAt('/staff');
+    await screen.findAllByText('Nguyễn Thị Lan');
+    expect(shownNames()[0]).toBe('Nguyễn Thị Lan');
+
+    await user.click(screen.getByRole('button', { name: column('sortBy', 'Staff') }));
+    await user.click(screen.getByRole('menuitem', { name: words.column.sortDown }));
+    expect(shownNames()).toEqual([
+      'Võ Thanh Tùng',
+      'Trần Văn Hùng',
+      'Phạm Quốc Bảo',
+      'Nguyễn Thị Lan',
+      'Lê Minh Châu',
+      'Đặng Hoài Nam',
+      'Bùi Ngọc Anh',
+    ]);
+    await waitFor(() => expect(address()).toBe('/staff?sort=-name'));
+    expect(screen.getByRole('button', { name: column('sortByDown', 'Staff') })).toBeTruthy();
+
+    // the person's own menu puts the order back
+    await user.click(screen.getByRole('button', { name: column('sortByDown', 'Staff') }));
+    await user.click(screen.getByRole('menuitem', { name: words.column.sortOff }));
+    await waitFor(() => expect(address()).toBe('/staff'));
+    expect(shownNames()[0]).toBe('Nguyễn Thị Lan');
+
+    // department and position sort too, one column at a time; a person in no department comes last
+    await user.click(
+      screen.getByRole('button', { name: column('sortBy', 'Department · Position') }),
+    );
+    await user.click(screen.getByRole('menuitem', { name: words.column.sortUp }));
+    await waitFor(() => expect(address()).toBe('/staff?sort=unit'));
+    expect(screen.getByRole('button', { name: column('sortBy', 'Staff') })).toBeTruthy();
+    expect(shownNames().at(-1)).toBe('Bùi Ngọc Anh');
+    await user.click(
+      screen.getByRole('button', { name: column('sortByUp', 'Department · Position') }),
+    );
+    await user.click(screen.getByRole('menuitem', { name: words.column.sortOff }));
+    await waitFor(() => expect(address()).toBe('/staff'));
+    expect(shownNames()[0]).toBe('Nguyễn Thị Lan');
+  });
+
+  it('11: a link with a sort, values and a formula opens the same table; the value list and the formula narrow it from the headings, the address keeps each, and “Clear filters” returns when nothing matches', async () => {
+    appAt('/staff?sort=-name&f.contract=probation&f.contract=%7E&c.started=%3E%3D01%2F01%2F2024');
+    await screen.findByText('Đặng Hoài Nam');
+    // probation or no contract, started from 2024: the empty date never passes a comparison
+    expect(shownNames()).toEqual(['Lê Minh Châu', 'Đặng Hoài Nam']);
+    expect(
+      screen.getByRole('button', { name: column('filterByOn', 'Contract type') }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: column('filterByOn', 'Contract date') }),
+    ).toBeTruthy();
+    expect(screen.queryByLabelText('Contract type')).toBeNull();
+
+    // the formula: a bad one keeps the dropdown open with its message and changes nothing
+    await user.click(screen.getByRole('button', { name: column('filterByOn', 'Contract date') }));
+    const box = screen.getByRole('textbox', { name: words.column.formula });
+    await user.clear(box);
+    await user.type(box, '>>2025');
+    await user.click(screen.getByRole('button', { name: words.column.apply }));
+    expect(screen.getByText(words.column.formulaInvalid)).toBeTruthy();
+    expect(address()).toContain('c.started=%3E%3D01%2F01%2F2024');
+    await user.clear(box);
+    await user.type(box, '>=01/01/2026');
+    await user.click(screen.getByRole('button', { name: words.column.apply }));
+    await waitFor(() => expect(shownNames()).toEqual(['Đặng Hoài Nam']));
+    expect(address()).toBe(
+      '/staff?f.contract=probation&f.contract=%7E&c.started=%3E%3D01%2F01%2F2026&sort=-name',
+    );
+
+    // nothing matches: the table is gone, and the clear in its place clears every filter, the sort kept
+    await user.click(screen.getByRole('button', { name: column('filterByOn', 'Contract date') }));
+    await user.clear(screen.getByRole('textbox', { name: words.column.formula }));
+    await user.type(screen.getByRole('textbox', { name: words.column.formula }), '>31/12/2030');
+    await user.click(screen.getByRole('button', { name: words.column.apply }));
+    expect(await screen.findByText(words.staff.noMatch)).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: words.staff.filtersClear }));
+    await screen.findAllByText('Nguyễn Thị Lan');
+    expect(address()).toBe('/staff?sort=-name');
+    expect(shownNames()[0]).toBe('Võ Thanh Tùng');
+  });
+
+  it('11: a value list offers “(Blanks)” only where a cell is empty, and the formula box, emptied and applied, takes its filter away', async () => {
+    openApp('/staff', {
+      override: (spied, original) =>
+        changePeople(spied, original, (employee) => ({
+          ...employee,
+          extra: { ...employee.extra, contract: 'permanent' },
+        })),
+    });
+    await screen.findAllByText('Nguyễn Thị Lan');
+    await user.click(screen.getByRole('button', { name: column('filterBy', 'Contract type') }));
+    expect(screen.getByRole('checkbox', { name: 'Permanent' })).toBeTruthy();
+    expect(screen.queryByRole('checkbox', { name: words.column.blank })).toBeNull();
+    await user.keyboard('{Escape}');
+
+    appAt('/staff?c.started=%3E%3D01%2F01%2F2024');
+    await user.click(
+      await screen.findByRole('button', { name: column('filterByOn', 'Contract date') }),
+    );
+    await user.clear(screen.getByRole('textbox', { name: words.column.formula }));
+    await user.click(screen.getByRole('button', { name: words.column.apply }));
+    await waitFor(() => expect(address()).toBe('/staff'));
+  });
+
+  it('12: below 1200 the contract’s select returns with “(Blanks)”, a set of two values is a greyed “2 chosen” and a chip, a formula and a sort are chips, and removing a chip takes only it away', async () => {
+    atWidth('rows');
+    appAt('/staff?sort=-unit&f.contract=probation&f.contract=%7E&c.started=%3E%3D01%2F01%2F2024');
+    await screen.findAllByText('Đặng Hoài Nam');
+
+    const select = screen.getByLabelText<HTMLSelectElement>('Contract type');
+    expect([...select.options].map((option) => option.text)).toEqual([
+      words.staff.filterAllOf.replace('{{field}}', 'contract type'),
+      'Probation',
+      'Permanent',
+      words.column.blank,
+      words.column.chosen.replace('{{count}}', '2'),
+    ]);
+    expect(select.selectedOptions[0]?.disabled).toBe(true);
+    expect(screen.queryByRole('button', { name: /Sort by|Filter by/ })).toBeNull();
+    const chip = (name: string) =>
+      screen.getByRole('button', { name: words.staff.filterRemove.replace('{{name}}', name) });
+    expect(chip('Probation, (Blanks)')).toBeTruthy();
+    expect(chip('Contract date >=01/01/2024')).toBeTruthy();
+    await user.click(chip('Department · Position Z → A'));
+    await waitFor(() => expect(address()).not.toContain('sort='));
+    await user.click(chip('Contract date >=01/01/2024'));
+    await waitFor(() => expect(address()).not.toContain('c.started'));
+    // picking an option replaces the set
+    await user.selectOptions(select, 'Permanent');
+    await waitFor(() => expect(address()).toBe('/staff?f.contract=permanent'));
+    // and “all” in the select takes the filter away
+    await user.selectOptions(select, words.staff.filterAllOf.replace('{{field}}', 'contract type'));
+    await waitFor(() => expect(address()).toBe('/staff'));
+  });
+
+  it('12: a text column’s values are a chip of the words typed, kept as they are', async () => {
+    atWidth('rows');
+    openApp('/staff?f.plate=51C-123.45', {
+      override: (spied, original) =>
+        changeSetup(spied, original, (setup) => ({
+          ...setup,
+          customFields: setup.customFields!.map((field) =>
+            field.key === 'plate' ? { ...field, inList: true } : field,
+          ),
+        })),
+    });
+    expect(
+      await screen.findByRole('button', {
+        name: words.staff.filterRemove.replace('{{name}}', '51C-123.45'),
+      }),
+    ).toBeTruthy();
+  });
+
+  it('12: on a phone a sort, a formula and values are chips in the chip row, and “Clear filters” in the sheet takes the filters and keeps the sort', async () => {
+    atWidth('phone');
+    appAt('/staff?sort=name&f.contract=probation&f.contract=%7E&c.started=%3E%3D01%2F01%2F2024');
+    const filters = await screen.findByRole('button', { name: words.staff.filters });
+    expect(filters.textContent).toBe(`${words.staff.filters} (2)`);
+    for (const name of ['Staff A → Z', 'Probation, (Blanks)', 'Contract date >=01/01/2024'])
+      expect(
+        screen.getByRole('button', { name: words.staff.filterRemove.replace('{{name}}', name) }),
+      ).toBeTruthy();
+
+    await user.click(filters);
+    await user.click(
+      within(await screen.findByRole('dialog', { name: words.staff.filters })).getByRole('button', {
+        name: words.staff.filtersClear,
+      }),
+    );
+    await waitFor(() => expect(address()).toBe('/staff?sort=name'));
   });
 
   it('A choice field the list does not show has no filter', async () => {
@@ -1255,7 +1459,7 @@ describe('the list and its address', () => {
     });
     await screen.findAllByText('Nguyễn Thị Lan');
 
-    expect(screen.queryByLabelText('Contract type')).toBeNull();
+    expect(screen.queryByRole('button', { name: /Contract type/ })).toBeNull();
   });
 
   it('The page’s own Back returns to the list as it was narrowed, and to the bare list when the person was opened by address', async () => {
@@ -1267,6 +1471,25 @@ describe('the list and its address', () => {
 
     expect((await screen.findByLabelText<HTMLInputElement>(words.staff.search)).value).toBe('lan');
     expect(address()).toBe('/staff?q=lan');
+  });
+
+  it('A person deleted from their page leaves for the list as it was narrowed', async () => {
+    appAt('/staff?q=lan');
+    await openFromList('Nguyễn Thị Lan');
+    await screen.findByRole('heading', { level: 2, name: 'Nguyễn Thị Lan' });
+    const zone = (
+      await screen.findByRole('heading', { level: 3, name: words.parts.dangerZone })
+    ).closest('section')!;
+
+    await user.click(within(zone).getByRole('button', { name: words.person.delete }));
+    const dialog = within(screen.getByRole('dialog'));
+    await user.type(dialog.getByLabelText(words.person.deleteCodeLabel), 'EMP-0001');
+    await user.click(dialog.getByRole('button', { name: words.person.delete }));
+
+    await waitFor(() => expect(address()).toBe('/staff?q=lan'));
+    expect(
+      await screen.findByText(words.staff.deleted.replace('{{name}}', 'Nguyễn Thị Lan')),
+    ).toBeTruthy();
   });
 
   it('The row menu’s “Open profile” leads Back to the list as it was narrowed, as the quick view’s foot does', async () => {
@@ -1489,15 +1712,16 @@ describe('a person’s short name and personal information', () => {
     expect(clerk.api.addEmployee.mock.calls[0]?.[0]).not.toHaveProperty('personal');
   });
 
-  it('shows each person in the list with the avatar’s letters and the short name beside the name', async () => {
+  it('shows each person in the list with the avatar’s letters and, where it says more than the given name, the short name leading the line under the name', async () => {
     openApp('/staff');
     const lan = (await screen.findAllByText('Nguyễn Thị Lan')).at(-1)?.closest('tr') as HTMLElement;
     expect(within(lan).getByText('L')).toBeTruthy();
-    expect(within(lan).getByText('Lan')).toBeTruthy();
+    // "Lan" is Nguyễn Thị Lan's given name again, so it is not drawn
+    expect(within(lan).queryByText(/^Lan\b/)).toBeNull();
     const hung = screen.getAllByText('Trần Văn Hùng').at(-1)?.closest('tr') as HTMLElement;
     expect(within(hung).getByText('HT')).toBeTruthy();
-    expect(within(hung).getByText('Hùng T.')).toBeTruthy();
-    // a person with no short name: the last word's letter, and no tag
+    expect(within(hung).getByText('Hùng T. · EMP-0002')).toBeTruthy();
+    // a person with no short name: the last word's letter, and none shown
     const bao = screen.getAllByText('Phạm Quốc Bảo').at(-1)?.closest('tr') as HTMLElement;
     expect(within(bao).getByText('B')).toBeTruthy();
   });

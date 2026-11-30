@@ -753,7 +753,7 @@ describe('Gallery', () => {
     expect(words.ownPasskeys.title).toBe('Khóa truy cập của bạn');
     expect(words.person.passkeysCancel).toBe('Hủy');
     expect(en.ownPasskeys.removeAsk).toContain('other devices will be signed out');
-    expect(en.person.passkeysFailed).toContain('could not be removed');
+    expect(en.person.passkeysFailed).toContain("Couldn't remove");
   });
 
   it('241.5 case 19: the gallery draws the sign-up’s three states, the unknown and waiting screens and the console’s waiting rows in the dictionary’s words', () => {
@@ -998,6 +998,7 @@ describe('Gallery', () => {
       'A form with a fold',
       'A made value shown once',
       'A countdown',
+      'As a bottom sheet',
       'A confirm',
       'A refusal',
       'On a phone',
@@ -1054,9 +1055,20 @@ describe('Gallery', () => {
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(state('A refusal').queryByRole('dialog')).toBeNull());
 
-    // the phone's plate is drawn in a frame as wide as a phone
+    // the phone's plates are drawn in a frame as wide as a phone
     expect(part().getByTitle('On a phone, at the phone’s width')).toBeDefined();
+    expect(part().getByTitle('As a bottom sheet, at the phone’s width')).toBeDefined();
     expect(about().getByText(/Built and in use; .* open item 651 moves them\./)).toBeDefined();
+  });
+
+  it('the danger zone’s samples press with no effect', async () => {
+    const { vi: words } = DICTIONARIES;
+    open(`${BASE}/organisms/danger-zone`);
+    for (const name of ['Two rows', 'One row']) {
+      const zone = within(part().getByRole('figure', { name }));
+      for (const button of zone.getAllByRole('button')) await userEvent.click(button);
+      expect(zone.getByRole('button', { name: words.person.delete })).toBeDefined();
+    }
   });
 
   it('the check list, the countdown and the act menu are drawn at each state their contracts name, in the picked language', async () => {
@@ -1166,7 +1178,7 @@ describe('Gallery', () => {
       return within(frame.contentDocument!.body);
     };
     open(`${BASE}/organisms/record-list`);
-    expect(stateNames()).toEqual(['A table', 'Rows', 'Cards', 'Plain titles']);
+    expect(stateNames()).toEqual(['A table', 'Rows', 'Cards', 'One-press cards', 'Plain titles']);
     const table = framed('A table, at the PC’s width', 'wide');
     expect(table.getAllByRole('columnheader')).toHaveLength(5);
     fireEvent.click(table.getAllByRole('button', { name: SAMPLES.vi.person })[0]);
@@ -1194,9 +1206,6 @@ describe('Gallery', () => {
     await waitFor(() => expect(right.queryByRole('dialog')).toBeNull());
     fireEvent.click(right.getByRole('button', { name: words.staff.viewQuick }));
     fireEvent.click(right.getByRole('button', { name: words.staff.openFull }));
-    await waitFor(() => expect(right.queryByRole('dialog')).toBeNull());
-    fireEvent.click(right.getByRole('button', { name: words.staff.viewQuick }));
-    fireEvent.click(right.getByRole('button', { name: words.person.switchOff }));
     await waitFor(() => expect(right.queryByRole('dialog')).toBeNull());
     fireEvent.click(right.getByRole('button', { name: words.staff.viewQuick }));
     fireEvent.click(right.getByRole('button', { name: words.person.openQr }));
@@ -1234,6 +1243,46 @@ describe('Gallery', () => {
     });
     expect(main.getAttribute('data-variant')).toBe('filled');
     fireEvent.click(main);
+    cleanup();
+
+    open(`${BASE}/molecules/column-menu`);
+    expect(stateNames()).toEqual(['Sort', 'Values', 'Formula']);
+    const menu = framed('Formula, at the PC’s width', 'wide');
+    const column = 'Ngày ký hợp đồng';
+    await userEvent.click(
+      menu.getByRole('button', { name: words.column.filterBy.replace('{{column}}', column) }),
+    );
+    await userEvent.type(menu.getByRole('textbox', { name: words.column.formula }), 'soon');
+    await userEvent.click(menu.getByRole('button', { name: words.column.apply }));
+    expect(menu.getByText(words.column.formulaInvalid)).toBeDefined();
+    await userEvent.clear(menu.getByRole('textbox', { name: words.column.formula }));
+    await userEvent.type(menu.getByRole('textbox', { name: words.column.formula }), '>=01/01/2025');
+    await userEvent.click(menu.getByRole('button', { name: words.column.apply }));
+    expect(
+      await menu.findByRole('button', {
+        name: words.column.filterByOn.replace('{{column}}', column),
+      }),
+    ).toBeDefined();
+  });
+
+  it('the filter sheet is drawn at its state, closed until a press opens it, and “Clear filters” and “Done” both close it', async () => {
+    const { vi: words } = DICTIONARIES;
+    open(`${BASE}/organisms/filter-sheet`);
+    expect(stateNames()).toEqual(['Bottom sheet']);
+    const frame = part().getByTitle<HTMLIFrameElement>('Bottom sheet, at the phone’s width');
+    atWidth('phone');
+    act(() => {
+      fireEvent.load(frame);
+    });
+    const inside = within(frame.contentDocument!.body);
+    expect(inside.queryByRole('dialog')).toBeNull();
+    for (const closing of [words.staff.filtersClear, words.parts.done]) {
+      fireEvent.click(inside.getByRole('button', { name: words.staff.filters }));
+      const sheet = within(inside.getByRole('dialog', { name: words.staff.filters }));
+      expect(sheet.getByRole('combobox', { name: words.staff.status })).toBeDefined();
+      fireEvent.click(sheet.getByRole('button', { name: closing }));
+      await waitFor(() => expect(inside.queryByRole('dialog')).toBeNull());
+    }
   });
 
   it('the record page is a kind of page whose four states read first, edit in place with the bar, show the newer values after a lost save, and fit a phone', async () => {
@@ -2035,7 +2084,7 @@ describe('Gallery', () => {
   });
 
   it('213 case 1: every entry carries one to three use lines and one to three don’t-use lines', () => {
-    expect(ENTRIES).toHaveLength(72);
+    expect(ENTRIES).toHaveLength(75);
     for (const entry of ENTRIES) {
       for (const lines of [entry.useWhen, entry.dontUseWhen]) {
         expect(lines.length, entry.name).toBeGreaterThanOrEqual(1);
@@ -2409,7 +2458,7 @@ describe('Gallery', () => {
 
   it('213 case 17: the parts are the contracts’ parts, none missing and none more', () => {
     // A set that found nothing would quiet the loop below.
-    expect(contractParts.length).toBe(52);
+    expect(contractParts.length).toBe(55);
     expect(GUIDELINE.contracts.map((contract) => contract.part).sort()).toEqual(
       contractParts.map((entry) => entry.name).sort(),
     );
@@ -2569,11 +2618,11 @@ describe('Gallery', () => {
     expect(at(3).getByRole('img', { name: 'Delivery verification photo' })).toBeDefined();
     expect(pressesOf(3)).toHaveLength(0);
     // 5. A send that failed: the message, the photo kept, Submit again.
-    expect(at(4).getByRole('alert').textContent).toContain('Failed to submit photo');
+    expect(at(4).getByRole('alert').textContent).toContain("Couldn't submit photo");
     expect(at(4).getByRole('img', { name: 'Captured delivery photo' })).toBeDefined();
     expect(pressesOf(4).map((press) => press.textContent)).toEqual(['Submit', 'Retake photo']);
     // 6. Cancelled by the office: told so, nothing to press.
-    expect(at(5).getByRole('alert').textContent).toContain('cancelled by the dispatch office');
+    expect(at(5).getByRole('alert').textContent).toContain('cancelled by dispatch');
     expect(pressesOf(5)).toHaveLength(0);
     // Every press is ActionButton's, at the one size that stands at least 36 px.
     for (let index = 0; index < 6; index += 1) {
@@ -2659,10 +2708,9 @@ describe('Gallery', () => {
     const all = cards.getAllByTestId('record');
     expect(all).toHaveLength(3);
     expect(all[0].textContent).toContain('An Nguyen');
-    expect(all[0].textContent).toContain('0901 234 567');
-    expect(within(all[0]).getByRole('link', { name: en.staff.call }).getAttribute('href')).toBe(
-      'tel:0901234567',
-    );
+    // one press a person: no phone on the card, the QR code its one act, and a chip for the person who left
+    expect(all[0].textContent).not.toContain('0901 234 567');
+    expect(within(all[0]).getByRole('button', { name: en.person.openQr })).toBeDefined();
     expect(within(all[2]).getByText(en.staff.chipInactive)).toBeDefined();
   });
 
@@ -2690,7 +2738,7 @@ describe('Gallery', () => {
     // 2. Refused: the whole form's message above the blocks, the code's refusal on its field.
     const refused = figure('Refused');
     const message = refused.getByRole('alert');
-    expect(message.textContent).toContain('Failed to add employee');
+    expect(message.textContent).toContain("Couldn't add employee");
     const first = refused.getAllByRole('heading', { level: 3 })[0];
     expect(message.compareDocumentPosition(first) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(refused.getByRole('textbox', { name: /Staff code/ }).hasAttribute('data-error')).toBe(
@@ -2766,24 +2814,24 @@ describe('Gallery', () => {
       );
     // 1. Choose: the file field and its hint, the template, one main to read the file.
     const choose = figure('Choose');
-    expect(choose.getByLabelText('Excel spreadsheet').getAttribute('type')).toBe('file');
+    expect(choose.getByLabelText('Excel file').getAttribute('type')).toBe('file');
     expect(
       choose.getByText('.xlsx or .csv (UTF-8) format, up to 2 MB and 500 rows.'),
     ).toBeDefined();
     expect(choose.getByRole('button', { name: 'Download template' })).toBeDefined();
-    expect(mains('Choose')).toEqual(['Parse file']);
+    expect(mains('Choose')).toEqual(['Read file']);
     expect(choose.queryByRole('table')).toBeNull();
     // 2. The preview: the count of what will be added, each row's result in its meaning's tone.
     const preview = figure('The preview');
-    expect(preview.getByText('2 of 3 rows ready to import. 1 rows contain errors.')).toBeDefined();
+    expect(preview.getByText('2 of 3 rows ready to import. 1 rows have errors.')).toBeDefined();
     const ready = preview.getAllByText('Ready to import');
     expect(ready).toHaveLength(2);
     for (const one of ready)
       expect(one.getAttribute('style') ?? '').toContain(`--mantine-color-${TONES.success}-`);
-    const refused = preview.getByText('Department “Sales” does not exist.');
+    const refused = preview.getByText("Department “Sales” doesn't exist.");
     expect(refused.getAttribute('style') ?? '').toContain(`--mantine-color-${TONES.danger}-`);
     expect(mains('The preview')).toEqual(['Import 2 people']);
-    expect(preview.queryByLabelText('Excel spreadsheet')).toBeNull();
+    expect(preview.queryByLabelText('Excel file')).toBeNull();
     // 3. Done: what was added and skipped, one main back to the list.
     const done = figure('Done');
     expect(done.getByText('Successfully imported 2 people.')).toBeDefined();
@@ -2885,21 +2933,20 @@ describe('Gallery', () => {
     expect(made.getByRole('status').textContent).toContain('Share this password');
   });
 
-  it('the ticks page draws the way back, the ticks in one panel and a save; a tick changes, a failed save is said', () => {
+  it('the ticks page draws the way back, the ticks and the save bar; a tick changes, the mark and a failed save are said', () => {
     const entry = ENTRIES.find((each) => each.name === 'The ticks page')!;
     expect(entry.kind).toBe(KIND_OF_PAGE);
     expect(entry.states.map((state) => state.name)).toEqual([
-      'Ticks to save',
+      'Ticks changed',
       'Saved',
       'A save that failed',
     ]);
     drawn(entry);
     const figure = (name: string) => within(part().getByRole('figure', { name }));
-    const first = figure('Ticks to save');
+    const first = figure('Ticks changed');
     expect(first.getByRole('link', { name: 'Clients' })).toBeDefined();
-    expect(
-      first.getByRole('button', { name: DICTIONARIES.en.operator.switchesSave }),
-    ).toBeDefined();
+    expect(first.getByTestId('save-bar')).toBeDefined();
+    expect(first.getByRole('button', { name: DICTIONARIES.en.settings.save })).toBeDefined();
     for (const name of [
       DICTIONARIES.en.setup.fieldShortName,
       DICTIONARIES.en.setup.fieldPhoto,
@@ -2911,8 +2958,9 @@ describe('Gallery', () => {
       fireEvent.click(box);
       expect(box.checked).toBe(!was);
     }
-    // The save is a sample's: it sends nothing and leaves the page where it is.
-    fireEvent.click(first.getByRole('button', { name: DICTIONARIES.en.operator.switchesSave }));
+    // The save and Undo are a sample's: they send nothing and leave the page where it is.
+    fireEvent.click(first.getByRole('button', { name: DICTIONARIES.en.settings.save }));
+    fireEvent.click(first.getByRole('button', { name: DICTIONARIES.en.settings.undo }));
     // The id card was ticked: unticking it takes it out of the group.
     const card = first.getByRole<HTMLInputElement>('checkbox', {
       name: DICTIONARIES.en.setup.fieldIdCard,
@@ -2920,12 +2968,12 @@ describe('Gallery', () => {
     expect(card.checked).toBe(true);
     fireEvent.click(card);
     expect(card.checked).toBe(false);
-    expect(figure('Saved').getByRole('status').textContent).toBe(
-      DICTIONARIES.en.operator.switchesSaved,
-    );
-    expect(figure('A save that failed').getByRole('alert').textContent).toBe(
-      DICTIONARIES.en.operator.switchesFailed,
-    );
+    const saved = figure('Saved');
+    expect(saved.getByRole('status').textContent).toBe(DICTIONARIES.en.settings.savedMark);
+    expect(saved.queryByTestId('save-bar')).toBeNull();
+    const failed = figure('A save that failed');
+    expect(failed.getByRole('alert').textContent).toBe(DICTIONARIES.en.operator.switchesFailed);
+    expect(failed.getByTestId('save-bar')).toBeDefined();
   });
 
   it('236 case 12: the settings page draws its fields and choices in four titled blocks beside a preview, saved, and a refusal as a message', async () => {
@@ -2954,16 +3002,16 @@ describe('Gallery', () => {
     expect(
       own.getAllByRole('radio').filter((radio) => (radio as HTMLInputElement).checked),
     ).toHaveLength(0);
-    expect(own.getByText('Own color #2f7d6d')).toBeDefined();
+    expect(own.getByText('Custom color #2f7d6d')).toBeDefined();
     // pressing a palette picks it: the tag goes and that palette is checked
     await userEvent.click(own.getAllByRole('radio')[0]);
-    expect(own.queryByText('Own color #2f7d6d')).toBeNull();
+    expect(own.queryByText('Custom color #2f7d6d')).toBeNull();
     expect((own.getAllByRole('radio')[0] as HTMLInputElement).checked).toBe(true);
     // 1. The basics: four titled blocks in order and a preview, one main, no message.
     const basics = figure('The basics');
     expect(
       basics.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent),
-    ).toEqual(['Name and description', 'Pictures', 'Color and frame', 'Languages', 'Preview']);
+    ).toEqual(['Name and description', 'Images', 'Color and layout', 'Languages', 'Preview']);
     expect(basics.getByRole('textbox', { name: new RegExp(settings.name) })).toBeDefined();
     expect(basics.getByRole('textbox', { name: settings.colour })).toBeDefined();
     expect(basics.getAllByRole('radio')).toHaveLength(6);
@@ -2989,10 +3037,10 @@ describe('Gallery', () => {
     const refused = figure('Refused');
     const alerts = refused.getAllByRole('alert');
     expect(alerts.map((one) => one.textContent)).toEqual([
-      'Settings could not be validated. Please check the logo, name, and color.',
-      'File exceeds 200 KB and was not uploaded.',
+      "Settings couldn't be validated. Please check the logo, name, and color.",
+      "File exceeds 200 KB and wasn't uploaded.",
     ]);
-    const block = refused.getByRole('heading', { level: 3, name: 'Pictures' });
+    const block = refused.getByRole('heading', { level: 3, name: 'Images' });
     expect(
       alerts[0].compareDocumentPosition(block) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
@@ -3063,7 +3111,7 @@ describe('Gallery', () => {
     const picture = new File(['x'], 'icon.png', { type: 'image/png' });
     for (const [at, remove] of [
       [2, 'Remove tab icon'],
-      [3, 'Remove phone app icon'],
+      [3, 'Remove phone icon'],
     ] as const) {
       await userEvent.click(basics.getByRole('button', { name: remove }));
       expect(basics.queryByRole('button', { name: remove })).toBeNull();

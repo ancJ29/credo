@@ -21,6 +21,7 @@ import {
   IconKey,
   IconKeyboard,
   IconLock,
+  IconTrash,
   IconQrcode,
   IconUser,
 } from '@tabler/icons-react';
@@ -39,6 +40,7 @@ import { SectionTitle } from '../components/molecules/SectionTitle';
 import { DoorCard } from '../components/organisms/DoorCard';
 import { DoorPage } from '../components/organisms/DoorPage';
 import { PageHeader } from '../components/organisms/PageHeader';
+import { DangerZone } from '../components/organisms/DangerZone';
 import { SectionCard } from '../components/organisms/SectionCard';
 import { CREDO_BRAND } from '../brand';
 import { headerLook } from '../frame/Shell';
@@ -48,7 +50,7 @@ import { ScanCard } from './ScanStates';
 import { SignUpCard, UnknownAddressSample } from './SignUpStates';
 import { ColourScope } from './ColourScope';
 import { PALETTES } from './palettes';
-import { WEIGHTS } from './tokens';
+import { ICON_SIZES, WEIGHTS } from './tokens';
 import { ChoiceStates } from './Choices';
 import { MenuStates } from './Menus';
 import { PhotoStates, PICTURE_ON_COLOUR } from './Photos';
@@ -102,7 +104,9 @@ import {
 } from './Contract';
 import {
   IconActionStates,
+  FilterSheetStates,
   RecordListStates,
+  ColumnMenuStates,
   SheetStates,
   StatusSwitchStates,
 } from './StaffRecords';
@@ -357,6 +361,26 @@ function DetailFieldMarkSample() {
 function SectionTitleSample() {
   const { t } = useTranslation();
   return <SectionTitle icon={<IconBuilding size={14} />} label={t('settings.basics')} />;
+}
+
+/** The danger zone, with the person page's two rows. */
+function DangerZoneSample({ one }: { one?: boolean }) {
+  const { t } = useTranslation();
+  const rows = [
+    {
+      title: t('person.switchOff'),
+      line: t('person.lockLine'),
+      icon: <IconLock size={ICON_SIZES.field} />,
+      onAct: () => undefined,
+    },
+  ];
+  const remove = {
+    title: t('person.delete'),
+    line: t('person.deleteLine'),
+    icon: <IconTrash size={ICON_SIZES.field} />,
+    onAct: () => undefined,
+  };
+  return <DangerZone rows={one ? [remove] : [...rows, remove]} />;
 }
 
 /** The section card, with a field in it. */
@@ -910,8 +934,8 @@ export const ENTRIES: Entry[] = [
     kind: KIND_OF_PAGE,
     name: 'The ticks page',
     description:
-      'A page of ticks saved on one button, drawn from parts only: the way back above the title, the intro as the title’s subtitle, what the last save said, the ticks in one panel over the save and a cancel. The operator’s staff record items and a company’s sign-in methods are drawn from it.',
-    props: 'PageShell · Panel · Checkbox · TickGroup · FormMessage · ActionRow · ActionButton',
+      'A page of ticks saved as the settings are, drawn from parts only: the way back above the title, the intro as the title’s subtitle, the “Saved” mark by the title for a few seconds after a save, what the last save said, the ticks in the settings’ column, and the save bar at the foot while a tick differs from what is saved. The operator’s staff record items and a company’s sign-in methods are drawn from it.',
+    props: 'BackLink · PageHeader · Checkbox · TickGroup · FormMessage · SaveBar',
     useWhen: [
       'You are about to build a page whose whole job is to switch a few things on and off for one record, saved together.',
       'You need a page that keeps what was ticked when a save fails.',
@@ -923,9 +947,9 @@ export const ENTRIES: Entry[] = [
     instead: 'The settings page',
     mustHave: [
       'The way back above the title, the intro as its subtitle.',
-      'The ticks in one panel, each with the line saying what it does.',
-      'One main save and a cancel at the foot of the panel.',
-      'What the save said above the panel; a failure keeps the ticks.',
+      'The ticks in the settings’ column, each with the line saying what it does.',
+      'The save bar at the foot while a tick differs from what is saved: the changes counted by name, Undo and one main save.',
+      'The “Saved” mark by the title after a save; what the save said above the ticks, and a failure keeps the ticks.',
     ],
     states: TicksPageStates,
   },
@@ -1217,7 +1241,7 @@ export const ENTRIES: Entry[] = [
     name: 'PersonAvatar',
     kind: 'Marks',
     description:
-      'A person’s picture: their photo, or their letters on a tone made from their name. It is drawn small in a list’s row and large on the person’s page; its letters are a mark beside the name, so a reader of the screen skips them, and its photo is named by the person. Given an act to change the photo, it draws a camera at its corner, named for what it does.',
+      'A person’s picture: their photo, or their letters on a tone made from their name. It is drawn small in a list’s row and large on the person’s page (smaller on a phone); its letters are a mark beside the name, so a reader of the screen skips them, and its photo is named by the person. Given an act to change the photo, it draws a camera at its corner, named for what it does.',
     props:
       "name: string · letters: string · photo?: string | null · place: 'row' | 'page' · onChange?: () => void",
     useWhen: [
@@ -1236,8 +1260,8 @@ export const ENTRIES: Entry[] = [
     name: 'QrCode',
     kind: 'Marks',
     description:
-      'A QR code drawn as SVG in the browser: `value` is what a phone reads, `label` what a screen reader says. Only the page that shows a sign-in link imports this, so no other page loads it.',
-    props: 'value: string · label: string',
+      'A QR code drawn as SVG in the browser: `value` is what a phone reads, `label` what a screen reader says. Given `mark`, a scan mark sits in its middle, over the modules it clears, and the error correction rises from M to H (30 % of the code may be lost) so a phone still reads it. Only the page that shows a sign-in link imports this, so no other page loads it.',
+    props: 'value: string · label: string · mark?: boolean',
     useWhen: ['A sign-in link is shown as a code a phone reads.'],
     dontUseWhen: [
       'A link to copy or follow as words: that is CopyText’s.',
@@ -1402,7 +1426,7 @@ export const ENTRIES: Entry[] = [
     description:
       'The button a page offers an act with: its meaning (the main action, another, a quiet one or a danger) decides its look, at one size and the width of its words, or the width of its block when it is wide; an address makes it a link (one outside the app, as a phone call’s `tel:`, is `href`), busy shows the loader and takes no second press.',
     props:
-      "meaning: 'main' | 'other' | 'quiet' | 'danger' · children: string · onClick?: () => void · to?: string · href?: string · submit?: boolean · busy?: boolean · disabled?: boolean · icon?: ReactNode · label?: string · wide?: boolean · describedBy?: string",
+      "meaning: 'main' | 'other' | 'quiet' | 'danger' · children: string · onClick?: () => void · to?: string · href?: string · submit?: boolean · busy?: boolean · disabled?: boolean · icon?: ReactNode · label?: string · wide?: boolean · describedBy?: string · visibleFrom?: 'sm' | 'lg'",
     useWhen: [
       'A page offers an act: one main action a page, the others as other or quiet.',
       'A delete’s last step, on the page that confirms it, is a danger.',
@@ -1486,8 +1510,8 @@ export const ENTRIES: Entry[] = [
     name: 'DataTable',
     kind: 'Lists',
     description:
-      'A table of rows under headings, in a scrolling frame: numbers at the right, a one-line column (a phone number, a status) kept on one line, an optional total line in bold, every row lit under the pointer. It takes its words as props.',
-    props: 'columns: Column[] · rows: Row[] · total?: ReactNode[]',
+      'A table of rows under headings, in a scrolling frame: numbers at the right, a one-line column (a phone number, a status) kept on one line, an optional total line in bold, every row lit under the pointer; a column may carry a control after its heading, its parts kept whole; given a place to keep them (`storeAs`), each heading has a grip on its right edge that resizes the column, the widths kept on this device only. It takes its words as props.',
+    props: 'columns: Column[] · rows: Row[] · total?: ReactNode[] · storeAs?: string',
     useWhen: [
       'A page draws a table of its own: an order’s lines with their total, or a list whose name opens a page.',
     ],
@@ -1497,6 +1521,24 @@ export const ENTRIES: Entry[] = [
     ],
     instead: 'ListTable',
     states: DataTableStates,
+  },
+  {
+    group: 'Molecules',
+    name: 'ColumnMenu',
+    kind: 'Lists',
+    description:
+      'The small button after a column’s heading and the dropdown it opens, as Excel’s: a sort (A to Z, Z to A, none), or a filter by values (a search and a ticked list) or by a formula such as >=01/01/2025. The button is grey at rest and takes the theme’s colour, its name saying so, while something is set; the ticks are a draft that Apply keeps.',
+    props:
+      'column: string · sort?: SortState · onSort?: (next: SortState) => void · values?: ColumnValues · onValues?: (chosen: string[]) => void · formula?: ColumnFormula · onFormula?: (typed: string) => void',
+    useWhen: [
+      'A table’s heading lets a manager order or narrow the rows by that column, as in a spreadsheet.',
+    ],
+    dontUseWhen: [
+      'A filter of the whole list, above it: that is a select or the search box.',
+      'A list of acts behind three dots: that is ActionMenu’s.',
+    ],
+    instead: 'ActionMenu',
+    states: ColumnMenuStates,
   },
   {
     group: 'Molecules',
@@ -1721,6 +1763,24 @@ export const ENTRIES: Entry[] = [
   },
   {
     group: 'Organisms',
+    name: 'DangerZone',
+    kind: 'Cards',
+    description:
+      "The card of a record's dangerous acts: a card in the danger tone's light tint with a danger border, its title in capitals beside a warning triangle, and each act a bold title over a caption line with a framed icon button at the right, named by the title; the rows are parted by a dashed line. The buttons are not red: red is a delete's last step.",
+    props: 'rows: DangerRow[]',
+    useWhen: ['A record’s page gathers the acts that lock it out or remove it, in one place.'],
+    dontUseWhen: [
+      'An act that is not dangerous: that is a header’s ActionButton.',
+      'A block of details: that is SectionCard’s.',
+    ],
+    instead: 'SectionCard',
+    states: [
+      { name: 'Two rows', node: <DangerZoneSample /> },
+      { name: 'One row', node: <DangerZoneSample one /> },
+    ],
+  },
+  {
+    group: 'Organisms',
     name: 'RowList',
     kind: 'Lists',
     description:
@@ -1756,9 +1816,9 @@ export const ENTRIES: Entry[] = [
     name: 'Dialog',
     kind: 'Overlays',
     description:
-      'The dialog an act on one record opens over its page: a title and the subject under it, what it holds, an optional problem and a foot of acts, the main last and a danger set at the start; a confirm adds a tile and the lines of what will happen. It is centred from 768 and fills the screen on a phone, its buttons at full width with the main on top.',
+      'The dialog an act on one record opens over its page: a title and the subject under it, what it holds, an optional problem and a foot of acts, or none when it is given none and its content holds its own buttons, the main last and a danger set at the start; a confirm adds a tile and the lines of what will happen. It is centred from 768 and fills the screen on a phone, its buttons at full width with the main on top; given `sheet` it is instead, on a phone, a bottom sheet as tall as what it holds (never over nine tenths of the screen), the page dimmed behind it.',
     props:
-      'opened: boolean · onClose: () => void · title: string · subject?: string · acts: DialogActs · problem?: string · confirm?: DialogConfirm · children?: ReactNode',
+      'opened: boolean · onClose: () => void · title: string · subject?: string · acts?: DialogActs · problem?: string · confirm?: DialogConfirm · sheet?: boolean · children?: ReactNode',
     useWhen: [
       'An act on one record asks for words or a check over the page it came from: a password, a code, switching a person off.',
       'A made value is handed back once, with its copy button.',
@@ -1776,8 +1836,9 @@ export const ENTRIES: Entry[] = [
     name: 'RecordList',
     kind: 'Lists',
     description:
-      'The records of a list at every width: from 1200 a table (the person, the columns it is given, the status and the quick acts as icons), from 768 one row a record, below 768 one card a record. A row keeps the first quick act and the card words it; the others join the top of the menu. Each record gives its parts and the list places them, in the same order at every width; a note under the list says what is shown.',
-    props: 'words: RecordWords · columns: Column[] · items: RecordItem[] · note?: string[]',
+      'The records of a list at every width: from 1200 a table (the person, the columns it is given, the status and the quick acts as icons), from 768 one row a record, below 768 one card a record. A row keeps the first quick act and the card words it; the others join the top of the menu. A list that is `compact` draws its phone card as one press: the name, one dimmed line (the record’s `card`) and one act or chip at the right, the whole card opening the record; the menu, the status and the bottom row stay on the wider forms. Each record gives its parts and the list places them, in the same order at every width; a note under the list says what is shown. In the table a column may carry a control after its heading (a column menu), the person’s being `personControl`, and a list given `storeAs` lets each column be resized, the widths kept on this device only.',
+    props:
+      'words: RecordWords · columns: Column[] · personControl?: ReactNode · storeAs?: string · items: RecordItem[] · note?: string[] · compact?: boolean',
     useWhen: [
       'A list of people or records acts from its rows: a switch, quick acts, a menu, and a name that opens a quick view.',
     ],
@@ -1793,7 +1854,7 @@ export const ENTRIES: Entry[] = [
     name: 'Sheet',
     kind: 'Overlays',
     description:
-      'A record’s quick view over its list: a drawer from the right edge of the screen from 768, never wider than the screen, and a bottom sheet on a phone, drawn where it stands, never in a portal. Its head is a lead (the avatar), the title, tags and the line under them; a row of acts, the sections of fields (two to a row, one on a phone) and a foot that stays in view, an act at the start that opens a confirm, in the danger tone where it is a danger and never filled, the main at the end.',
+      'A record’s quick view over its list: a drawer from the right edge of the screen from 768, the full height of the screen and never wider than the screen, and a bottom sheet on a phone, drawn where it stands, never in a portal. Its head is a lead (the avatar), the title, tags and the line under them; a row of acts (two to a row on a phone), the sections of fields (two to a row, one on a phone) and a foot that stays in view, an act at the start that opens a confirm, in the danger tone where it is a danger and never filled, the main at the end.',
     props:
       'opened: boolean · onClose: () => void · lead?: ReactNode · title: string · tags?: ReactNode · line?: string · acts: SheetAct[] · sections: SheetSection[] · foot: SheetFoot',
     useWhen: [
@@ -1805,6 +1866,24 @@ export const ENTRIES: Entry[] = [
     ],
     instead: 'Dialog',
     states: SheetStates,
+  },
+  {
+    group: 'Organisms',
+    name: 'FilterSheet',
+    kind: 'Overlays',
+    description:
+      'A list’s filters on a phone: a bottom sheet drawn where it stands, never in a portal, as `Sheet` is, as tall as its filters (never over nine tenths of the screen). Its title names it, the filters it is given stand one under another (each names itself), and its foot, which stays in view, holds the quiet act that clears them at the start and "Done" at the end. It holds no filter’s state: a choice narrows the list at once, on the screen’s own.',
+    props:
+      'opened: boolean · onClose: () => void · title: string · clear: FilterClear · children: ReactNode',
+    useWhen: [
+      'A phone’s list has several filters that would take the first screen if drawn above it.',
+    ],
+    dontUseWhen: [
+      'A record’s quick view: that is Sheet’s.',
+      'One filter of a list with room for it: that is the select or search itself, in the page.',
+    ],
+    instead: 'Sheet',
+    states: FilterSheetStates,
   },
   {
     group: 'Organisms',
@@ -1844,9 +1923,9 @@ export const ENTRIES: Entry[] = [
     name: 'PageHeader',
     kind: 'Headers',
     description:
-      "A page's heading, with what acts on the page beside it. A record's status is a chip beside the title, and a subtitle the line under it, dimmed and close to it; a record's picture (`lead`) stands before the title and its tags (`tags`) after it, before the chip. The title, its tags, its chip and its line are one block and the acts another, which wraps under the whole block where the width runs out, so a wrap never splits the title from its line. On a phone the acts are one row below the block, and a record's picture stands above its words, centred.",
+      "A page's heading, with what acts on the page beside it. A record's status is a chip beside the title, and a subtitle the line under it, dimmed and close to it; a record's picture (`lead`) stands before the title and its tags (`tags`) after it, before the chip. The title, its tags, its chip and its line are one block and the acts another, which wraps under the whole block where the width runs out, so a wrap never splits the title from its line. On a phone the acts are one row below the block (or, given `actsBeside`, beside the title where the words fit whole, and under it only where they do not), and a record's picture stays at the left of its words.",
     props:
-      'title: string · actions?: ReactNode · status?: Status · subtitle?: string · lead?: ReactNode · tags?: ReactNode',
+      'title: string · actions?: ReactNode · status?: Status · subtitle?: string · lead?: ReactNode · tags?: ReactNode · actsBeside?: boolean',
     useWhen: ['A page opens with its title, and the actions that act on the whole page beside it.'],
     dontUseWhen: [
       "A section inside the page: that is SectionTitle's.",

@@ -1,15 +1,7 @@
 import { clientAddress, HOME_BOX, type Language, type WaitingSignUp } from '@credo/shared';
+import { columnsKey } from '../../columnsKey';
 import { Stack, Title } from '@mantine/core';
-import {
-  IconArrowsExchange,
-  IconCheck,
-  IconCopy,
-  IconKey,
-  IconLock,
-  IconTrash,
-  IconUsers,
-  IconX,
-} from '@tabler/icons-react';
+import { IconCheck, IconCopy, IconSettings, IconTrash, IconX } from '@tabler/icons-react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
@@ -20,6 +12,7 @@ import { Dialog } from '../../components/organisms/Dialog';
 import { PageHeader } from '../../components/organisms/PageHeader';
 import { PageState } from '../../components/organisms/PageState';
 import { RecordList, type RecordItem } from '../../components/organisms/RecordList';
+import { companyAddress } from '../../companyGroups';
 import { dayOf } from '../../day';
 import { ICON_SIZES } from '../../design-system/tokens';
 import { Loaded } from '../../frame/Loaded';
@@ -27,14 +20,13 @@ import { refusal, useLoad } from '../../page';
 
 type Props = { api: Api; onSignedOut: () => void };
 
-/** The clients on this stack, newest first as the BFF answers, as the records of a list at every width: the name with its code, the box and the day, one press that copies the client's sign-in link and the client's other pages, the move and the delete (last, in the danger tone) in a menu. Above them, the sign-ups waiting for approval, drawn the same: "Approve" the main act and refusing in the menu, asked in a dialog. */
+/** The clients on this stack, newest first as the BFF answers, as the records of a list at every width: the name with its code, the box and the day, one press that copies the client's sign-in link and the company's page (its name opens it too) and the delete (last, in the danger tone) in a menu. Above them, the sign-ups waiting for approval, drawn the same: "Approve" the main act and refusing in the menu, asked in a dialog. */
 export function ClientsPage({ api, onSignedOut }: Props) {
   const { t, i18n } = useTranslation();
   const language = i18n.language as Language;
   const navigate = useNavigate();
   const loaded = useLoad(['clients'], () => api.listClients(), { onSignedOut });
   const clients = loaded.data ?? [];
-  const [boxes, setBoxes] = useState(0);
   const [waiting, setWaiting] = useState<WaitingSignUp[]>([]);
   /** The waiting company a refusal is asked of, whether it is under way, and what the last act said. */
   const [asking, setAsking] = useState<string | null>(null);
@@ -97,18 +89,6 @@ export function ClientsPage({ api, onSignedOut }: Props) {
     }
   }
 
-  /** A move is offered only where the back end holds more than one box. A list that does not come
-   * offers none. */
-  useEffect(() => {
-    void (async () => {
-      try {
-        setBoxes((await api.operatorBoxes()).length);
-      } catch {
-        // no list, no move
-      }
-    })();
-  }, [api]);
-
   const words = {
     person: t('operator.colName'),
     status: '',
@@ -145,10 +125,10 @@ export function ClientsPage({ api, onSignedOut }: Props) {
   const clientItem = (client: (typeof clients)[number]): RecordItem => {
     const box = client.box ?? HOME_BOX;
     const made = dayOf(client.madeAt, language);
-    const page = (path: string) => () => void navigate(`/operator/clients/${client.code}/${path}`);
     return {
       key: client.code,
       title: client.name,
+      onOpen: () => void navigate(companyAddress(client.code)),
       subtitle: client.code,
       lines: [`${client.code} · ${box} · ${made}`],
       cells: [box, made],
@@ -161,33 +141,14 @@ export function ClientsPage({ api, onSignedOut }: Props) {
       ],
       menu: [
         {
-          label: t('operator.rootPassword'),
-          icon: <IconKey size={ICON_SIZES.field} />,
-          onClick: page('root-password'),
+          label: t('operator.companySettings'),
+          icon: <IconSettings size={ICON_SIZES.field} />,
+          onClick: () => void navigate(companyAddress(client.code)),
         },
-        {
-          label: t('operator.staffSwitches'),
-          icon: <IconUsers size={ICON_SIZES.field} />,
-          onClick: page('staff'),
-        },
-        {
-          label: t('operator.methodsButton'),
-          icon: <IconLock size={ICON_SIZES.field} />,
-          onClick: page('sign-in-methods'),
-        },
-        ...(boxes > 1
-          ? [
-              {
-                label: t('operator.moveClient'),
-                icon: <IconArrowsExchange size={ICON_SIZES.field} />,
-                onClick: page('move'),
-              },
-            ]
-          : []),
         {
           label: t('operator.deleteClient'),
           icon: <IconTrash size={ICON_SIZES.field} />,
-          onClick: page('delete'),
+          onClick: () => void navigate(companyAddress(client.code, 'delete')),
           danger: true,
         },
       ],
@@ -225,6 +186,7 @@ export function ClientsPage({ api, onSignedOut }: Props) {
         <Stack gap="sm">
           <Title order={3}>{t('operator.waitingTitle')}</Title>
           <RecordList
+            storeAs={columnsKey('clients')}
             words={words}
             columns={[
               { heading: t('operator.colContact') },
@@ -263,6 +225,7 @@ export function ClientsPage({ api, onSignedOut }: Props) {
           <Stack gap="sm">
             {waiting.length > 0 && <Title order={3}>{t('operator.activeTitle')}</Title>}
             <RecordList
+              storeAs={columnsKey('clientsOther')}
               words={words}
               columns={[
                 { heading: t('operator.colBox') },

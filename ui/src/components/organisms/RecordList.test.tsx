@@ -126,6 +126,76 @@ describe('RecordList', () => {
     ]);
   });
 
+  it('compact, on a phone, draws one press a record: the name over one dimmed line and one act, with no menu, no status, no divider and no second line; the act does its own and the name is the press', async () => {
+    atWidth('phone');
+    const first = item('a', {
+      card: {
+        line: 'Office · Manager',
+        act: { label: 'QR code', icon: <svg data-icon="qr" />, onClick: vi.fn() },
+      },
+    });
+    draw(<RecordList words={words} columns={columns} items={[first]} compact />);
+
+    const card = within(screen.getByTestId('record'));
+    expect(card.getByText('Office · Manager')).toBeDefined();
+    expect(card.queryByText(/CODE-a/)).toBeNull();
+    expect(card.queryByText('0903 111 001')).toBeNull();
+    expect(card.queryByText('switch a')).toBeNull();
+    expect(card.queryByRole('button', { name: 'More' })).toBeNull();
+    expect(card.getByRole('button', { name: 'Name a' }).className).toContain('press');
+    await userEvent.click(card.getByRole('button', { name: 'Name a' }));
+    expect(first.onOpen).toHaveBeenCalledOnce();
+    const qr = card.getByRole('button', { name: 'QR code' });
+    expect(qr.textContent).toBe('');
+    await userEvent.click(qr);
+    expect(first.card?.act?.onClick).toHaveBeenCalledOnce();
+  });
+
+  it('compact, the act is the call where the record has no act of its own and a number, and nothing where it has neither; a flag stands in the act’s place and dims the card', () => {
+    atWidth('phone');
+    draw(
+      <RecordList
+        words={words}
+        columns={columns}
+        compact
+        items={[
+          item('call', { card: { line: 'one', call: 'tel:0903111001' } }),
+          item('none', { card: { line: 'two' } }),
+          item('left', {
+            card: {
+              line: 'three',
+              act: { label: 'QR code', icon: <svg />, onClick: vi.fn() },
+              flag: <span>LEFT</span>,
+            },
+          }),
+          item('plain', { onOpen: undefined, card: undefined }),
+        ]}
+      />,
+    );
+
+    const [call, none, left, plain] = screen.getAllByTestId('record').map((one) => within(one));
+    expect(call.getByRole('link', { name: 'Call' }).getAttribute('href')).toBe('tel:0903111001');
+    expect(none.queryByRole('link')).toBeNull();
+    expect(none.queryByRole('button', { name: 'QR code' })).toBeNull();
+    expect(left.getByText('LEFT')).toBeDefined();
+    expect(left.queryByRole('button', { name: 'QR code' })).toBeNull();
+    expect(left.getByTestId('lead-left').parentElement!.className).toContain('left');
+    expect(call.getByTestId('lead-call').parentElement!.className).not.toContain('left');
+    // a record with no card of its own says its first line
+    expect(plain.getByText('CODE-plain · Office · Manager')).toBeDefined();
+  });
+
+  it('compact changes only the phone: a PC and a tablet keep the table and the rows', () => {
+    atWidth('wide');
+    const wide = draw(<RecordList words={words} columns={columns} items={itemsOf('a')} compact />);
+    expect(screen.getByRole('table')).toBeDefined();
+    expect(screen.getByRole('button', { name: 'Name a' }).className).not.toContain('press');
+    wide.unmount();
+    atWidth('rows');
+    draw(<RecordList words={words} columns={columns} items={itemsOf('a')} compact />);
+    expect(screen.getByRole('button', { name: 'More' })).toBeDefined();
+  });
+
   it('a main quick act is drawn filled, as an icon in the table and in words on a card', () => {
     const main = [{ label: 'Approve', icon: <svg />, onClick: vi.fn(), main: true }];
     atWidth('wide');
@@ -233,4 +303,33 @@ describe('RecordList', () => {
       });
     },
   );
+
+  it('10: the person heading takes its control, after its last word, and the quick-acts heading stays on one line; a narrower width draws no heading, so no control', () => {
+    atWidth('wide');
+    const { unmount } = draw(
+      <RecordList
+        words={words}
+        columns={[{ heading: 'Contract', control: <button>menu-c</button> }, { heading: 'Phone' }]}
+        personControl={<button>menu-p</button>}
+        items={itemsOf('a')}
+      />,
+    );
+    const heads = screen.getAllByRole('columnheader');
+    expect(within(heads[0]).getByRole('button', { name: 'menu-p' })).toBeDefined();
+    expect(within(heads[1]).getByRole('button', { name: 'menu-c' })).toBeDefined();
+    expect(heads.at(-1)!.style.whiteSpace).toBe('nowrap');
+    unmount();
+
+    atWidth('rows');
+    draw(
+      <RecordList
+        words={words}
+        columns={[{ heading: 'Contract', control: <button>menu-c</button> }, { heading: 'Phone' }]}
+        personControl={<button>menu-p</button>}
+        items={itemsOf('a')}
+      />,
+    );
+    expect(screen.queryByRole('button', { name: 'menu-p' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'menu-c' })).toBeNull();
+  });
 });

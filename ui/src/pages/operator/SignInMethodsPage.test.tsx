@@ -1,11 +1,12 @@
 import { DEMO_CODE } from '@credo/shared/demo';
-import { screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
-import { pressClientAct } from '../../../tests/clientMenu';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { pressCompanyCard } from '../../../tests/clientMenu';
 import { openApp } from '../../../tests/open';
 import { ApiError } from '../../api';
 import { DICTIONARIES } from '../../i18n';
+import { SAVED_SHOWN_MS } from '../../settingsGroups';
 
 const words = DICTIONARIES.en;
 const PATH = `/operator/clients/${DEMO_CODE}/sign-in-methods`;
@@ -18,7 +19,8 @@ const code = () => box(words.operator.methodCode);
 const email = () => box(words.operator.methodEmail);
 const qr = () => box(words.operator.methodQr);
 const passkey = () => box(words.operator.methodPasskey);
-const save = () => screen.getByRole('button', { name: words.operator.methodsSave });
+const save = () => screen.getByRole('button', { name: words.settings.save });
+const bar = () => screen.queryByTestId('save-bar');
 
 const NOW = (over: object, version: string | null = null) => ({
   methods: { code: false, email: false, qr: false, passkey: false, ...over },
@@ -26,25 +28,30 @@ const NOW = (over: object, version: string | null = null) => ({
 });
 
 describe('what credo’s operator sets as a company’s sign-in methods', () => {
-  it('has a way back above the title, the intro under it and a Cancel at the foot', async () => {
+  afterEach(() => vi.useRealTimers());
+
+  it('has one way back above the title, to the company’s page, and the intro with the line on how it saves', async () => {
     open();
     await code();
 
+    const links = screen
+      .getAllByRole('link', { name: 'Minh Phát' })
+      .filter((one) => !one.hasAttribute('aria-current'));
+    expect(links.map((one) => one.getAttribute('href'))).toEqual([
+      `/operator/clients/${DEMO_CODE}`,
+    ]);
     expect(
-      screen
-        .getAllByRole('link', { name: words.nav.clients })
-        .filter((one) => !one.hasAttribute('aria-current'))[0]
-        ?.getAttribute('href'),
-    ).toBe('/operator/clients');
-    expect(
-      screen.getByText(words.operator.methodsIntro.replace('{{name}}', 'Minh Phát')),
+      screen.getByText(
+        `${words.operator.methodsIntro.replace('{{name}}', 'Minh Phát')} ${words.settings.savesWithBar}`,
+      ),
     ).toBeTruthy();
-    expect(screen.getByRole('link', { name: words.parts.cancel })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: words.parts.cancel })).toBeNull();
+    expect(bar()).toBeNull();
   });
 
   it('The company’s page opens from its row and names the company', async () => {
     openApp('/operator/clients', { operator: true });
-    await pressClientAct(DEMO_CODE, words.operator.methodsButton);
+    await pressCompanyCard(DEMO_CODE, words.operator.methodsButton);
 
     expect(
       await screen.findByRole('heading', {
@@ -77,7 +84,7 @@ describe('what credo’s operator sets as a company’s sign-in methods', () => 
     await userEvent.click(await qr());
     await userEvent.click(save());
 
-    expect(await screen.findByText(words.operator.methodsSaved)).toBeTruthy();
+    expect(await screen.findByText(words.settings.savedMark)).toBeTruthy();
     expect(first.api.setClientSignInMethods).toHaveBeenCalledWith(DEMO_CODE, {
       methods: { code: true, email: true, qr: false, passkey: true },
       version: null,
@@ -93,6 +100,51 @@ describe('what credo’s operator sets as a company’s sign-in methods', () => 
     // the same tab, opened again: the first save's ticks were then replaced by the second's
     open();
     expect((await qr()).checked).toBe(true);
+  });
+
+  it('shows the root’s save bar while a tick differs from what is saved, naming it, and Undo takes it away', async () => {
+    open();
+    await userEvent.click(await qr());
+
+    const group = words.operator.methodsButton;
+    expect(
+      within(bar()!).getByText(
+        words.settings.dirty
+          .replace('{{count}}', '1')
+          .replace('{{group}}', group)
+          .replace('{{fields}}', words.operator.methodQr),
+      ),
+    ).toBeTruthy();
+    await userEvent.click(await passkey());
+    expect(
+      within(bar()!).getByText(
+        words.settings.dirtyMany
+          .replace('{{count}}', '2')
+          .replace('{{group}}', group)
+          .replace('{{fields}}', `${words.operator.methodQr}, ${words.operator.methodPasskey}`),
+      ),
+    ).toBeTruthy();
+
+    await userEvent.click(within(bar()!).getByRole('button', { name: words.settings.undo }));
+    expect(bar()).toBeNull();
+    expect((await qr()).checked).toBe(true);
+    // a tick put back as it was needs no save either
+    await userEvent.click(await qr());
+    await userEvent.click(await qr());
+    expect(bar()).toBeNull();
+  });
+
+  it('keeps the “Saved” mark by the title for four seconds, then takes it away', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    open();
+    await userEvent.click(await qr());
+    await userEvent.click(save());
+
+    const mark = await screen.findByRole('status');
+    expect(mark.textContent).toBe(words.settings.savedMark);
+    expect(bar()).toBeNull();
+    act(() => void vi.advanceTimersByTime(SAVED_SHOWN_MS + 100));
+    await waitFor(() => expect(screen.queryByRole('status')).toBeNull());
   });
 
   it('A save with none ticked says so in one line, and sends nothing', async () => {

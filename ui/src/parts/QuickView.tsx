@@ -11,7 +11,6 @@ import { IconLock, IconPencil, IconPhone, IconQrcode } from '@tabler/icons-react
 import { useTranslation } from 'react-i18next';
 import { PersonAvatar } from '../components/atoms/PersonAvatar';
 import { StatusBadge } from '../components/atoms/StatusBadge';
-import { Tag } from '../components/atoms/Tag';
 import { Sheet, type SheetAct, type SheetSection } from '../components/organisms/Sheet';
 import { ICON_SIZES } from '../design-system/tokens';
 import { shownDay } from '../day';
@@ -24,14 +23,15 @@ import {
   phoneOf,
   phoneShown,
   personalPhoneOf,
+  shortNameShown,
   unitName,
 } from '../staffNames';
 import { keepsPersonal, personalTextsOf } from './personalFields';
 
 /** What a quick view's acts ask of the list: the dialog an act opens (the quick view closes first), or the person's page. */
-export type QuickAct = 'edit' | 'password' | 'qr' | 'switch' | 'open';
+export type QuickAct = 'edit' | 'password' | 'qr' | 'open';
 
-/** A person's quick view over the staff list, from the staff copy and with no call of its own: their avatar, name, short name, status and code, the acts that may be done (edit, password, QR code, call), their contact, personal information, own fields and sign-in, and at its foot switching off or back on and the full page. */
+/** A person's quick view over the staff list, from the staff copy and with no call of its own: their avatar, name, status, the short name (where it says more than the given name) and code, the acts that may be done (edit, password, QR code, call), their contact, personal information, own fields and sign-in, and at its foot the full page. */
 export function QuickView({
   page,
   doc,
@@ -148,13 +148,9 @@ export function QuickView({
         ) : undefined
       }
       title={employee.name}
-      tags={
-        <>
-          {employee.shortName && <Tag>{employee.shortName}</Tag>}
-          <StatusBadge status={employee.archived ? 'inactive' : 'active'} />
-        </>
-      }
+      tags={<StatusBadge status={employee.archived ? 'inactive' : 'active'} />}
       line={[
+        shortNameShown(employee),
         employee.code,
         unitName(employee.department, setup.departments),
         unitName(employee.position, setup.positions),
@@ -182,13 +178,6 @@ export function QuickView({
       sections={sections}
       foot={{
         main: { label: t('staff.openFull'), onClick: () => onAct('open') },
-        start: may.switch
-          ? {
-              label: t(employee.archived ? 'person.switchOn' : 'person.switchOff'),
-              onClick: () => onAct('switch'),
-              danger: !employee.archived,
-            }
-          : undefined,
       }}
     />
   );

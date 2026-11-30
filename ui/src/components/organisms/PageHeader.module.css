@@ -27,27 +27,18 @@
   min-width: 0;
 }
 
-/* On a phone the acts stand in one row below the block, whole width, and a record's picture stands above its words, centred. */
+/* On a phone the acts stand in one row below the block, whole width, and a record's picture stays at the left of its words. */
 @media (max-width: 47.99em) {
   .acts {
     flex: 1 1 100%;
   }
 
-  .lead {
-    flex-direction: column;
-    text-align: center;
+  /* The acts stay on the title's line, at the end; they drop under it only where the title and they do not fit whole. */
+  .acts.beside {
+    flex: 0 0 auto;
   }
 
-  .leadText {
+  .lead > :first-child {
     flex: none;
-    width: 100%;
-  }
-
-  .lead .text > :first-child {
-    justify-content: center;
-  }
-
-  .lead .acts > * {
-    justify-content: center;
   }
 }

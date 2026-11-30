@@ -230,8 +230,7 @@ points here for this and does not word it again.
   handed no box (the terminal's callers), refuses a line or a deletion record naming another, and,
   whatever store it is handed, a line that `isMoving`.
 - **Moving a company between boxes.** Built; whether it has run on ridge is in [`products.md`](products.md). The
-  operator starts it from the clients list (`ui/src/pages/operator/ClientsPage.tsx`, shown when
-  `api.operatorBoxes` answers more than one box), the page is
+  operator starts it from the company's page (`ui/src/pages/operator/CompanyPage.tsx`, its storage card), the page is
   `ui/src/pages/operator/MoveClientPage.tsx`, and the route is one `POST` on the company's path
   plus `/move` (`shared/src/wire.ts`'s `moveClientRoute`, served by `registerMoveClientRoutes` in
   `bff/src/routes/client-move.ts`). The body is `{ to, confirm }` to begin, with a fresh touch

@@ -69,7 +69,11 @@ export function OrdersPage(page: PageProps) {
                 {rows.map((order) => (
                   <Table.Tr key={order.id}>
                     <Table.Td>
-                      <Anchor component={Link} to={`/orders/${order.day}/${order.id}`}>
+                      <Anchor
+                        component={Link}
+                        to={`/orders/${order.day}/${order.id}`}
+                        underline="never"
+                      >
                         {order.number}
                       </Anchor>
                     </Table.Td>

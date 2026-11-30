@@ -101,12 +101,12 @@ describe('the walks', () => {
     ]);
   });
 
-  it('puts the operator’s walk after piece 1’s: twenty screens, numbered 1 to 20, each a scene and none from the mock, the failures on the wrong path', () => {
+  it('puts the operator’s walk after piece 1’s: twenty-one screens, numbered 1 to 21, each a scene and none from the mock, the failures on the wrong path', () => {
     const walk = WALKS[1];
 
     expect(walk.id).toBe('operator-setup');
     expect(walk.screens.map((screen) => screen.number)).toEqual([
-      1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20,
+      1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21,
     ]);
     expect(walk.screens.filter((s) => s.path === 'wrong').map((s) => s.id)).toEqual([
       'op-4-code-taken',
@@ -139,6 +139,7 @@ describe('the walks', () => {
       'op-11-waiting',
       'op-12-refuse-asked',
       'op-13-approved',
+      'op-21-company',
       'op-14-staff-switches',
       'op-15-staff-switches-saved',
       'op-16-sign-in-methods',
@@ -505,25 +506,25 @@ describe('the walks', () => {
     expect(spec).toContain('status: 503');
   });
 
-  it('puts piece 2’s groups A, B, C and D in four walks, sixty screens in all, each a scene and none from the mock', () => {
+  it('puts piece 2’s groups A, B, C and D in four walks, sixty-three screens in all, each a scene and none from the mock', () => {
     const piece2 = piece2Walks();
 
     expect(piece2.map((walk) => [walk.id, walk.person, walk.part, walk.screens.length])).toEqual([
       ['admin-staff-setup', 'admin', 'setup', 2],
-      ['admin-staff', 'admin', 'staff', 41],
+      ['admin-staff', 'admin', 'staff', 44],
       ['office-staff', 'office', 'staff', 11],
       ['phone-sign-in', 'driver', 'staff', 6],
     ]);
     const screens = piece2.flatMap((walk) => walk.screens);
-    expect(screens).toHaveLength(60);
+    expect(screens).toHaveLength(63);
     expect(screens.filter((screen) => screen.mock !== undefined)).toEqual([]);
     expect(screens.filter((screen) => screen.scene === undefined)).toEqual([]);
-    expect(new Set(screens.map((screen) => screen.id)).size).toBe(60);
+    expect(new Set(screens.map((screen) => screen.id)).size).toBe(63);
     expect(piece2.map((walk) => walk.screens.map((screen) => screen.number))).toEqual([
       [1, 2],
       [
         1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25,
-        26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41,
+        26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44,
       ],
       // the person's own acts, screen 11, is shot right after the add, in its tab
       [1, 2, 11, 3, 4, 5, 6, 7, 8, 9, 10],
@@ -616,6 +617,9 @@ describe('the walks', () => {
       ['staff-39-row-menu', 39, 'main'],
       ['staff-40-switch-asks', 40, 'main'],
       ['staff-41-email-failed', 41, 'wrong'],
+      ['staff-42-sorted', 42, 'main'],
+      ['staff-43-filtered', 43, 'main'],
+      ['staff-44-delete', 44, 'main'],
     ]);
     expect(staff[21].scene!.steps).toEqual([
       { attach: 'import.file', file: 'import-no-name' },

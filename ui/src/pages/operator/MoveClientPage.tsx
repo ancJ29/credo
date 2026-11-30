@@ -5,6 +5,7 @@ import { type SubmitEvent, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router';
 import { type Api } from '../../api';
+import { companyAddress } from '../../companyGroups';
 import { Loaded } from '../../frame/Loaded';
 import { refusal, useLoad } from '../../page';
 import { PasskeyNotGiven, type Passkeys } from '../../passkeys';
@@ -79,7 +80,7 @@ export function MoveClientPage({ api, passkeys, onSignedOut, wait = sleep }: Pro
         const answer = await api.moveClient(code, request);
         began = false;
         if (answer.phase === 'done') {
-          void navigate('/operator/clients');
+          void navigate(companyAddress(code));
           return;
         }
         setReply(answer);
@@ -134,6 +135,10 @@ export function MoveClientPage({ api, passkeys, onSignedOut, wait = sleep }: Pro
     </ActionButton>
   );
 
+  /** No other server to move to, and no move under way or begun: the page has nothing to warn of. */
+  const noServer =
+    client?.move === undefined && reply === null && ended === null && others.length === 0;
+
   const progress =
     reply === null
       ? null
@@ -158,12 +163,14 @@ export function MoveClientPage({ api, passkeys, onSignedOut, wait = sleep }: Pro
         <PageShell
           title={t('operator.moveTitle', { name: client.name })}
           subtitle={t('operator.moveHere', { name: client.name, box: here })}
-          back={{ href: '/operator/clients', children: t('nav.clients') }}
+          back={{ href: companyAddress(code), children: client.name }}
           status="ready"
         >
-          <FormMessage kind="warning" standing title={client.code}>
-            {t('operator.moveIntro')}
-          </FormMessage>
+          {!noServer && (
+            <FormMessage kind="warning" standing title={client.code}>
+              {t('operator.moveIntro')}
+            </FormMessage>
+          )}
           {problem !== null && (
             <FormMessage kind="error">
               {problem === 'notGiven'
@@ -186,7 +193,6 @@ export function MoveClientPage({ api, passkeys, onSignedOut, wait = sleep }: Pro
                 <ActionButton meaning="other" disabled={busy} onClick={() => go({ stop: true })}>
                   {t('operator.moveStop')}
                 </ActionButton>
-                {back}
               </ActionRow>
             </Stack>
           ) : reply !== null || sweepOn ? (
@@ -203,10 +209,7 @@ export function MoveClientPage({ api, passkeys, onSignedOut, wait = sleep }: Pro
               </ActionRow>
             )
           ) : others.length === 0 ? (
-            <Stack align="flex-start">
-              <Text c="dimmed">{t('operator.moveNoBox')}</Text>
-              {back}
-            </Stack>
+            <Text c="dimmed">{t('operator.moveNoBox')}</Text>
           ) : (
             <form onSubmit={submit}>
               <Panel>
@@ -223,7 +226,7 @@ export function MoveClientPage({ api, passkeys, onSignedOut, wait = sleep }: Pro
                     <ActionButton meaning="main" submit busy={busy} disabled={picked === ''}>
                       {t('operator.moveMake')}
                     </ActionButton>
-                    <ActionButton meaning="other" to="/operator/clients">
+                    <ActionButton meaning="other" to={companyAddress(code)}>
                       {t('parts.cancel')}
                     </ActionButton>
                   </ActionRow>

@@ -187,6 +187,39 @@ describe('Dialog', () => {
     );
   });
 
+  it('given `sheet`, on a phone it is a bottom sheet in place of the whole screen: the title and subject, what it holds, the buttons at full width with the main on top, and a close that closes it; from 768 it stays a centred dialog', async () => {
+    const onClose = vi.fn();
+    onAPhone();
+    const phone = draw(
+      <Dialog
+        {...base}
+        sheet
+        onClose={onClose}
+        subject="Lan · EMP-0001"
+        acts={{ ...base.acts, others: [{ label: 'Cancel', onClick: vi.fn() }] }}
+      >
+        <p>Held</p>
+      </Dialog>,
+    );
+
+    const dialog = screen.getByRole('dialog', { name: /Set password/ });
+    expect(dialog.closest('.mantine-Drawer-content')).not.toBeNull();
+    expect(document.querySelector('.mantine-Modal-content')).toBeNull();
+    expect(within(dialog).getByText('Lan · EMP-0001')).toBeDefined();
+    expect(within(dialog).getByText('Held')).toBeDefined();
+    const buttons = within(dialog)
+      .getAllByRole('button')
+      .filter((button) => button.textContent !== '');
+    expect(buttons.map((button) => button.textContent)).toEqual(['Set', 'Cancel']);
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
+    expect(onClose).toHaveBeenCalled();
+    phone.unmount();
+
+    window.matchMedia = realMatchMedia;
+    draw(<Dialog {...base} sheet />);
+    expect(screen.getByRole('dialog').closest('.mantine-Modal-content')).not.toBeNull();
+  });
+
   it('fills the screen on a phone, its buttons at full width with the main on top', () => {
     onAPhone();
     draw(

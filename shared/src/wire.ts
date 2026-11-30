@@ -46,6 +46,7 @@ export const employeeRoutes = {
   one: (id: string) => `${ROUTES.employees}/${id}`,
   archive: (id: string) => `${ROUTES.employees}/${id}/archive`,
   restore: (id: string) => `${ROUTES.employees}/${id}/restore`,
+  delete: (id: string) => `${ROUTES.employees}/${id}/delete`,
   password: (id: string) => `${ROUTES.employees}/${id}/password`,
   code: (id: string) => `${ROUTES.employees}/${id}/code`,
   photo: (id: string) => `${ROUTES.employees}/${id}/photo`,

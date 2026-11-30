@@ -136,6 +136,7 @@
   min-width: 0;
   min-height: 56px;
   color: var(--mantine-color-dimmed);
+  text-decoration: none;
 }
 
 .barIcon {

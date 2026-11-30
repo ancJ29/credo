@@ -246,6 +246,12 @@ const PROOF: Record<string, (w: (typeof DICTIONARIES)['en']) => string> = {
       .replace('{{code}}', 'EMP-0002')
       .replace('{{email}}', 'hung@minh-phat.example')}`,
   'admin-staff:staff-41-email-failed': (w) => `alert: ${w.person.emailFailed}`,
+  'admin-staff:staff-42-sorted': (w) =>
+    `button: ${w.staff.filterRemove.replace('{{name}}', w.column.sortedDown.replace('{{column}}', w.staff.colPerson))}`,
+  // below 1200 a formula is a chip, named by the field's own name (the data's, in each language) and the formula
+  'admin-staff:staff-43-filtered': (w) =>
+    `button: ${w.staff.filterRemove.replace('{{name}}', `${w === DICTIONARIES.vi ? 'Ngày ký hợp đồng' : 'Contract date'} >=01/01/2024`)}`,
+  'admin-staff:staff-44-delete': (w) => `textbox "${w.person.deleteCodeLabel}" = "EMP-0007"`,
   'admin-staff:staff-18-qr': (w) => `img: ${w.person.qrImage}`,
   'office-staff:office-6-password': (w) => `status: ${w.ownPassword.changed}`,
   'office-staff:office-7-password-wrong': (w) => `alert: ${w.ownPassword.wrong}`,
@@ -457,7 +463,7 @@ const DELETE_PROOF: Record<string, (w: (typeof DICTIONARIES)['en']) => string[]>
   ],
   'operator-delete-client:dc-2-code': (w) => [`button: ${w.operator.deleteClientMake}`],
   'operator-delete-client:dc-3-failed': (w) => [`alert: ${w.operator.deleteClientFailed}`],
-  'operator-delete-client:dc-4-gone': (w) => [`heading: ${w.nav.clients}`, `main: Bình An`],
+  'operator-delete-client:dc-4-gone': (w) => [`heading: ${w.nav.clients}`, `button: Bình An`],
 };
 
 describe('the client delete walk, drawn', () => {

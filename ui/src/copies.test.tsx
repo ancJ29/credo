@@ -13,6 +13,7 @@ import {
   CHECK_EVERY_MS,
   type KeyValue,
   persistCopies,
+  dropDoc,
   putDoc,
   scrambledStore,
   COPIES,
@@ -201,6 +202,21 @@ describe('a write the page made, put into the copy', () => {
       ['EMP-2', 'e2'],
       ['EMP-3', 'e4'],
     ]);
+    expect(held(client)?.version).toBe(VERSION);
+    expect(client.getQueryState(COPIES.staff.key)?.dataUpdatedAt).toBe(checked);
+  });
+
+  it('Drops a person the page deleted, keeping the version and the time of the check, and has nothing to drop from when no copy is held', async () => {
+    const { open, client } = setup(() => Promise.resolve(whole(VERSION, doc(1), doc(2))));
+    dropDoc(client, 'staff', doc(1).employee.id);
+    expect(held(client)).toBeUndefined();
+    const { result } = open();
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+    const checked = result.current.checkedAt;
+
+    act(() => dropDoc(client, 'staff', doc(1).employee.id));
+
+    expect(held(client)?.people.map((one) => one.employee.code)).toEqual(['EMP-2']);
     expect(held(client)?.version).toBe(VERSION);
     expect(client.getQueryState(COPIES.staff.key)?.dataUpdatedAt).toBe(checked);
   });

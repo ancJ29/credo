@@ -6,3 +6,12 @@
   --psi-icon-size-lg: 19px;
   --psi-icon-size-xl: 21px;
 }
+
+/* A tab's label: semibold at rest; the open one in the brand's text colour, the one that reads on white (shade 6 or darker, as a link), its underline as Mantine draws it. */
+.tab {
+  font-weight: var(--credo-weight-emphasis);
+}
+
+.tab[data-active] {
+  color: var(--mantine-color-brand-text);
+}

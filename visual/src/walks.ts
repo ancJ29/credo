@@ -918,15 +918,15 @@ export const WALKS: Walk[] = [
           steps: [
             { press: 'setup.fieldPhoto' },
             { press: 'setup.fieldAddress' },
-            { press: 'operator.switchesSave' },
-            { see: 'operator.switchesSaved' },
+            { press: 'settings.save' },
+            { see: 'settings.savedMark' },
           ],
         },
         sentence: {
-          en: 'The photo and the address unticked and saved: the page says the company now follows the ticks',
-          vi: 'Bỏ tích ảnh đại diện và địa chỉ rồi lưu: trang nói công ty giờ theo các mục đã chọn',
+          en: 'The photo and the address unticked and saved: the save bar is gone and “Saved” stands by the title',
+          vi: 'Bỏ tích ảnh đại diện và địa chỉ rồi lưu: thanh lưu biến mất và dấu “Đã lưu” hiện cạnh tiêu đề',
         },
-        question: 'Does it say plainly that the change is saved and the company follows it?',
+        question: 'Does the mark by the title say plainly that the change is saved?',
       },
       {
         id: 'op-16-sign-in-methods',
@@ -952,15 +952,15 @@ export const WALKS: Walk[] = [
           operator: true,
           steps: [
             { press: 'operator.methodQr' },
-            { press: 'operator.methodsSave' },
-            { see: 'operator.methodsSaved' },
+            { press: 'settings.save' },
+            { see: 'settings.savedMark' },
           ],
         },
         sentence: {
-          en: 'The QR code unticked and saved: the page says the company’s people sign in this way from their next sign-in',
-          vi: 'Bỏ tích mã QR rồi lưu: trang nói nhân viên của công ty đăng nhập theo cách này từ lần đăng nhập tiếp theo',
+          en: 'The QR code unticked and saved: the save bar is gone and “Saved” stands by the title',
+          vi: 'Bỏ tích mã QR rồi lưu: thanh lưu biến mất và dấu “Đã lưu” hiện cạnh tiêu đề',
         },
-        question: 'Does it say plainly that the change is saved and when it applies?',
+        question: 'Does the mark by the title say plainly that the change is saved?',
       },
       {
         id: 'op-18-door-without-qr',
@@ -990,7 +990,7 @@ export const WALKS: Walk[] = [
             { press: 'operator.methodEmail' },
             { press: 'operator.methodQr' },
             { press: 'operator.methodPasskey' },
-            { press: 'operator.methodsSave' },
+            { press: 'settings.save' },
             { see: 'operator.methodsNoWayIn' },
           ],
         },
@@ -1010,7 +1010,7 @@ export const WALKS: Walk[] = [
           cue: 'setClientSignInMethods:503',
           steps: [
             { press: 'operator.methodQr' },
-            { press: 'operator.methodsSave' },
+            { press: 'settings.save' },
             { see: 'operator.methodsFailed' },
           ],
         },
@@ -1019,6 +1019,22 @@ export const WALKS: Walk[] = [
           vi: 'Lưu không được: trang nói chưa lưu và giữ nguyên các ô đã chọn',
         },
         question: 'Does it say the change is not saved and that it can be tried again?',
+      },
+      {
+        id: 'op-21-company',
+        number: 21,
+        path: 'main',
+        scene: {
+          path: '/operator/clients/demo',
+          operator: true,
+          steps: [{ see: 'operator.companyTitle', with: { name: 'Minh Phát', code: 'demo' } }],
+        },
+        sentence: {
+          en: 'A company’s page: what credo sets for it in five cards under four headings, each saying what is set now, and the delete last in red',
+          vi: 'Trang của một công ty: những gì credo đặt cho công ty trong năm thẻ dưới bốn đề mục, mỗi thẻ nói đang đặt gì, thẻ xóa ở cuối màu đỏ',
+        },
+        question:
+          'Does it read as credo’s settings of that one company, with the delete last and in red?',
       },
     ],
   },
@@ -1264,8 +1280,8 @@ export const WALKS: Walk[] = [
         path: 'main',
         scene: { path: personAt('EMP-0002') },
         sentence: {
-          en: 'A person’s page: details, note, how they sign in',
-          vi: 'Trang của một người: thông tin, ghi chú, cách đăng nhập',
+          en: 'A person’s page: details, note, how they sign in, and the danger zone at its foot',
+          vi: 'Trang của một người: thông tin, ghi chú, cách đăng nhập, và vùng nguy hiểm ở cuối',
         },
         question: 'Is anything missing from a person’s page?',
       },
@@ -1309,13 +1325,14 @@ export const WALKS: Walk[] = [
         path: 'main',
         scene: {
           path: personAt('EMP-0006'),
-          steps: [{ press: 'person.moreActs' }, { press: 'person.switchOff' }],
+          steps: [{ press: 'person.switchOff' }],
         },
         sentence: {
-          en: 'Mark as left, after a check: their sign-in stops at once, their record is kept',
-          vi: 'Cho nghỉ việc, sau khi hỏi lại: đăng nhập dừng ngay, hồ sơ vẫn được giữ',
+          en: 'Lock the staff account from the danger zone, after a check: their sign-in stops at once, their record is kept',
+          vi: 'Khóa tài khoản nhân viên từ vùng nguy hiểm, sau khi hỏi lại: đăng nhập dừng ngay, hồ sơ vẫn được giữ',
         },
-        question: 'Is “Mark as left” the word for someone who left, and is the check clear?',
+        question:
+          'Is “Lock staff account” the word for stopping someone’s access, and is the check clear?',
       },
       {
         id: 'staff-8-left',
@@ -1323,10 +1340,10 @@ export const WALKS: Walk[] = [
         path: 'main',
         scene: { path: '/staff?status=inactive' },
         sentence: {
-          en: 'Left: people who left, by the status choice',
-          vi: 'Đã nghỉ việc: người đã nghỉ việc, theo lựa chọn trạng thái',
+          en: 'Locked: locked accounts, by the status choice',
+          vi: 'Đã khóa: tài khoản đã khóa, theo lựa chọn trạng thái',
         },
-        question: 'Should the admin find people who left this way?',
+        question: 'Should the admin find locked accounts this way?',
       },
       {
         id: 'staff-9-code-taken',
@@ -1468,10 +1485,10 @@ export const WALKS: Walk[] = [
         path: 'main',
         scene: { path: personAt('EMP-0004'), signIns: true, steps: [{ press: 'person.openQr' }] },
         sentence: {
-          en: 'A QR code and its link, for one sign-in within 15 minutes',
-          vi: 'Mã QR và đường dẫn của nó, để đăng nhập một lần trong 15 phút',
+          en: 'A QR code to copy as a picture and its address to copy, for one sign-in within 15 minutes',
+          vi: 'Mã QR để sao chép thành ảnh và đường dẫn để sao chép, đăng nhập một lần trong 15 phút',
         },
-        question: 'Would the admin know to show it, and that it works once?',
+        question: 'Would the admin know to show or send it, and that it works once?',
       },
       {
         id: 'staff-19-import',
@@ -1533,10 +1550,10 @@ export const WALKS: Walk[] = [
           steps: [{ press: 'person.switchOn' }, { press: 'person.switchOnConfirm' }],
         },
         sentence: {
-          en: 'Someone who left, brought back: the record as it was, and they sign in as before',
-          vi: 'Người đã nghỉ việc, được cho làm lại: hồ sơ như cũ, và họ đăng nhập như trước',
+          en: 'A locked account, unlocked: the record as it was, and they sign in as before',
+          vi: 'Tài khoản đã khóa, được mở khóa: hồ sơ như cũ, và họ đăng nhập như trước',
         },
-        question: 'Is anything lost from the record of someone brought back?',
+        question: 'Is anything lost from the record of someone unlocked?',
       },
       {
         id: 'staff-24-email-sign-in',
@@ -1787,10 +1804,10 @@ export const WALKS: Walk[] = [
         path: 'main',
         scene: { path: '/staff', steps: [{ press: 'person.moreActs' }] },
         sentence: {
-          en: 'A row’s menu: the quick view, the page, editing, a new code, and marking as left last',
-          vi: 'Menu của một dòng: xem nhanh, mở hồ sơ, sửa, đổi mã, và cho nghỉ việc ở cuối',
+          en: 'A row’s menu: the quick view, the page, editing and a new code',
+          vi: 'Menu của một dòng: xem nhanh, mở hồ sơ, sửa và đổi mã',
         },
-        question: 'Are these the acts the admin wants from a row, with leaving last?',
+        question: 'Are these the acts the admin wants from a row?',
       },
       {
         id: 'staff-40-switch-asks',
@@ -1826,6 +1843,46 @@ export const WALKS: Walk[] = [
           vi: 'Lưu email đăng nhập không thành công: báo ngay trong hộp thoại, nội dung đã nhập vẫn còn',
         },
         question: 'Would the admin know the email was not saved, and that it can be tried again?',
+      },
+      {
+        id: 'staff-42-sorted',
+        number: 42,
+        path: 'main',
+        scene: { path: '/staff?sort=-name' },
+        sentence: {
+          en: 'The staff list sorted by name from Z to A: the heading’s button shows the order',
+          vi: 'Danh sách nhân viên xếp theo tên từ Z đến A: nút ở tiêu đề cho biết thứ tự',
+        },
+        question:
+          'Does the staff list sort by name from Z to A, and does the heading’s button say so?',
+      },
+      {
+        id: 'staff-43-filtered',
+        number: 43,
+        path: 'main',
+        scene: {
+          path: '/staff?f.contract=probation&f.contract=~&c.started=%3E%3D01%2F01%2F2024',
+        },
+        sentence: {
+          en: 'The staff list narrowed from its headings: some contract types, and contracts signed from 1 January 2024',
+          vi: 'Danh sách nhân viên được thu hẹp từ tiêu đề cột: vài loại hợp đồng, và hợp đồng ký từ 01/01/2024',
+        },
+        question:
+          'Does the list narrow by contract type and by a contract date formula, and do the headings’ buttons show it?',
+      },
+      {
+        id: 'staff-44-delete',
+        number: 44,
+        path: 'main',
+        scene: {
+          path: personAt('EMP-0007'),
+          steps: [{ press: 'person.delete' }, { fill: 'person.deleteCodeLabel', text: 'EMP-0007' }],
+        },
+        sentence: {
+          en: 'Deleting a person: the question says what goes and what stays, and the red button waits for the staff code',
+          vi: 'Xóa một nhân viên: câu hỏi nói rõ cái gì mất và cái gì còn, và nút đỏ chờ mã nhân viên',
+        },
+        question: 'Is deleting a person guarded enough, and does it say what stays?',
       },
     ],
   },
