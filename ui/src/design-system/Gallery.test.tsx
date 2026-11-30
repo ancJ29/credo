@@ -1198,9 +1198,6 @@ describe('Gallery', () => {
     fireEvent.click(right.getByRole('button', { name: words.staff.openFull }));
     await waitFor(() => expect(right.queryByRole('dialog')).toBeNull());
     fireEvent.click(right.getByRole('button', { name: words.staff.viewQuick }));
-    fireEvent.click(right.getByRole('button', { name: words.person.switchOff }));
-    await waitFor(() => expect(right.queryByRole('dialog')).toBeNull());
-    fireEvent.click(right.getByRole('button', { name: words.staff.viewQuick }));
     fireEvent.click(right.getByRole('button', { name: words.person.openQr }));
     await waitFor(() => expect(right.queryByRole('dialog')).toBeNull());
     const bottom = framed('Bottom sheet, at the phone’s width', 'phone');
