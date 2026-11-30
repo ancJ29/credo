@@ -38,7 +38,7 @@ import { PersonAvatar } from '../components/atoms/PersonAvatar';
 import { Tag } from '../components/atoms/Tag';
 import { MenuRow } from '../components/atoms/MenuRow';
 import { StatusBadge, type Status } from '../components/atoms/StatusBadge';
-import { ActionRow } from '../components/molecules/ActionRow';
+import { ActionRow } from '../components/atoms/ActionRow';
 import { CopyText } from '../components/molecules/CopyText';
 import { DataTable } from '../components/molecules/DataTable';
 import { DetailField } from '../components/molecules/DetailField';

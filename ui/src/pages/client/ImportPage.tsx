@@ -6,8 +6,8 @@ import {
   normaliseEmployeeCode,
   type StaffSetup,
 } from '@credo/shared';
-import { Paper, Stack, Table, Text, TextInput } from '@mantine/core';
-import { ActionRow } from '../../components/molecules/ActionRow';
+import { FileInput, Stack, Table, Text } from '@mantine/core';
+import { ActionRow } from '../../components/atoms/ActionRow';
 import { TableScroll } from '../../components/atoms/TableScroll';
 import { type TFunction } from 'i18next';
 import { useState } from 'react';
@@ -21,6 +21,9 @@ import { TONES, TYPE } from '../../design-system/tokens';
 import { ActionButton } from '../../components/atoms/ActionButton';
 import { PageShell } from '../../parts/PageShell';
 import { FormMessage } from '../../components/molecules/FormMessage';
+import { BackLink } from '../../components/atoms/BackLink';
+import { Tag } from '../../components/atoms/Tag';
+import { Panel } from '../../components/organisms/Panel';
 import { PageHeader } from '../../components/organisms/PageHeader';
 
 /** Why a file was not read, or read to nothing. */
@@ -226,6 +229,7 @@ function ImportForm({
 
   return (
     <Stack gap="lg">
+      {!rows && <BackLink href="/staff">{t('staff.back')}</BackLink>}
       <div>
         <PageHeader title={t(rows ? 'import.previewTitle' : 'import.title')} />
         {!rows && <Text c="dimmed">{t('import.intro')}</Text>}
@@ -244,25 +248,20 @@ function ImportForm({
             <Table>
               <Table.Thead>
                 <Table.Tr>
+                  <Table.Th>{t('import.colResult')}</Table.Th>
                   <Table.Th>{t('import.colRow')}</Table.Th>
                   <Table.Th>{t('staff.colName')}</Table.Th>
                   <Table.Th>{t('staff.colCode')}</Table.Th>
                   <Table.Th>{t('staff.colDepartment')}</Table.Th>
                   <Table.Th>{t('staff.colPosition')}</Table.Th>
-                  <Table.Th>{t('import.colResult')}</Table.Th>
                 </Table.Tr>
               </Table.Thead>
               <Table.Tbody>
                 {rows.map((row) => (
                   <Table.Tr key={row.line}>
-                    <Table.Td>{row.line}</Table.Td>
-                    <Table.Td>{row.name}</Table.Td>
-                    <Table.Td>{row.code || (row.request ? t('import.numbered') : '')}</Table.Td>
-                    <Table.Td>{row.department}</Table.Td>
-                    <Table.Td>{row.position}</Table.Td>
                     <Table.Td>
                       {row.request ? (
-                        <Text c={TONES.success}>{t('import.willAdd')}</Text>
+                        <Tag meaning="success">{t('import.willAdd')}</Tag>
                       ) : (
                         row.problems.map((found) => (
                           <Text key={reasonOf(found, t, language)} c={TONES.danger}>
@@ -271,12 +270,20 @@ function ImportForm({
                         ))
                       )}
                     </Table.Td>
+                    <Table.Td>{row.line}</Table.Td>
+                    <Table.Td>{row.name}</Table.Td>
+                    <Table.Td>{row.code || (row.request ? t('import.numbered') : '')}</Table.Td>
+                    <Table.Td>{row.department}</Table.Td>
+                    <Table.Td>{row.position}</Table.Td>
                   </Table.Tr>
                 ))}
               </Table.Tbody>
             </Table>
           </TableScroll>
           <ActionRow>
+            <ActionButton meaning="other" disabled={status === 'busy'} onClick={chooseAgain}>
+              {t('import.another')}
+            </ActionButton>
             <ActionButton
               meaning="main"
               disabled={held.length === 0}
@@ -285,13 +292,10 @@ function ImportForm({
             >
               {t('import.add', { count: held.length })}
             </ActionButton>
-            <ActionButton meaning="other" disabled={status === 'busy'} onClick={chooseAgain}>
-              {t('import.another')}
-            </ActionButton>
           </ActionRow>
         </Stack>
       ) : (
-        <Paper withBorder p="md">
+        <Panel>
           <Stack gap="lg">
             <Stack gap="xs" align="flex-start">
               <ActionButton meaning="other" onClick={() => void saveStaffTemplate(setup, language)}>
@@ -299,17 +303,17 @@ function ImportForm({
               </ActionButton>
               <Text {...TYPE.caption}>{t('import.templateHint')}</Text>
             </Stack>
-            <TextInput
-              type="file"
+            <FileInput
               accept=".xlsx,.csv"
               label={t('import.file')}
               description={t('import.fileHint')}
-              onChange={(event) => {
-                setFile(event.currentTarget.files?.[0] ?? null);
+              placeholder={t('import.pickFile')}
+              value={file}
+              onChange={(chosen) => {
+                setFile(chosen);
                 setProblem(null);
               }}
             />
-            {file && <Text>{t('import.chosen', { name: file.name })}</Text>}
             {problem && (
               <FormMessage kind="error">
                 {t(FILE_WORDS[problem], {
@@ -326,7 +330,7 @@ function ImportForm({
               {t('import.read')}
             </ActionButton>
           </Stack>
-        </Paper>
+        </Panel>
       )}
     </Stack>
   );

@@ -10,7 +10,7 @@ import {
   staffConfig,
 } from '@credo/shared';
 import { Group, NativeSelect, TextInput } from '@mantine/core';
-import { ActionRow } from '../../components/molecules/ActionRow';
+import { ActionRow } from '../../components/atoms/ActionRow';
 import { PageState } from '../../components/organisms/PageState';
 import { RecordList, type RecordItem } from '../../components/organisms/RecordList';
 import {

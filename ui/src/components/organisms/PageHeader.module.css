@@ -1,0 +1,53 @@
+/* A page's heading: the title block (title, tags, chip, line) is one unit and the acts a second, which wraps under the whole block, so a wrap never splits the title from its line. */
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mantine-spacing-xs) var(--mantine-spacing-md);
+}
+
+.text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.acts {
+  flex: 0 1 auto;
+}
+
+.lead {
+  display: flex;
+  align-items: center;
+  gap: var(--mantine-spacing-md);
+}
+
+.leadText {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+/* On a phone the acts stand in one row below the block, whole width, and a record's picture stands above its words, centred. */
+@media (max-width: 47.99em) {
+  .acts {
+    flex: 1 1 100%;
+  }
+
+  .lead {
+    flex-direction: column;
+    text-align: center;
+  }
+
+  .leadText {
+    flex: none;
+    width: 100%;
+  }
+
+  .lead .text > :first-child {
+    justify-content: center;
+  }
+
+  .lead .acts > * {
+    justify-content: center;
+  }
+}

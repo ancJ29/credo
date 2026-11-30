@@ -10,7 +10,7 @@ import { dayOf } from '../../day';
 import { Loaded } from '../../frame/Loaded';
 import { refusal, useLoad } from '../../page';
 import { DataTable } from '../../components/molecules/DataTable';
-import { ActionRow } from '../../components/molecules/ActionRow';
+import { ActionRow } from '../../components/atoms/ActionRow';
 import { FormMessage } from '../../components/molecules/FormMessage';
 import { Panel } from '../../components/organisms/Panel';
 import { ActionButton } from '../../components/atoms/ActionButton';

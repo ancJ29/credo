@@ -4,7 +4,7 @@ import type { ReactNode, SubmitEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { PHONE_QUERY, TONES, TYPE } from '../../design-system/tokens';
 import { ActionButton } from '../atoms/ActionButton';
-import { ActionRow } from '../molecules/ActionRow';
+import { ActionRow } from '../atoms/ActionRow';
 import { FormMessage } from '../molecules/FormMessage';
 
 // One act of the foot: its words and what it does, and whether it waits or is under way.

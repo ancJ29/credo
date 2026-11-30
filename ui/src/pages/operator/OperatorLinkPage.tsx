@@ -1,5 +1,5 @@
 import { Paper, Stack, Text, TextInput } from '@mantine/core';
-import { ActionRow } from '../../components/molecules/ActionRow';
+import { ActionRow } from '../../components/atoms/ActionRow';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router';

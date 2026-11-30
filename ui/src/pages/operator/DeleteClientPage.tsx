@@ -1,6 +1,6 @@
 import { normaliseClientCode } from '@credo/shared';
 import { Paper, Stack, Text, TextInput } from '@mantine/core';
-import { ActionRow } from '../../components/molecules/ActionRow';
+import { ActionRow } from '../../components/atoms/ActionRow';
 import { type SubmitEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router';

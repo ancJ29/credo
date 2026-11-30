@@ -1,5 +1,6 @@
 import {
   ColorInput,
+  FileInput,
   Group,
   NativeSelect,
   NumberInput,
@@ -106,7 +107,14 @@ function DropDownField() {
 function FileField() {
   const { t } = useTranslation();
   return threeWays(
-    (extra) => <TextInput type="file" accept=".xlsx,.csv" label={t('import.file')} {...extra} />,
+    (extra) => (
+      <FileInput
+        accept=".xlsx,.csv"
+        label={t('import.file')}
+        placeholder={t('import.pickFile')}
+        {...extra}
+      />
+    ),
     t('import.fileHint'),
     t('import.unreadable'),
   );

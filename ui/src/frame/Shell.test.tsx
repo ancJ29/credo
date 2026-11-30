@@ -276,6 +276,19 @@ describe('Shell', () => {
     expect(screen.getAllByRole('navigation', { name: words.nav.menu })).toHaveLength(1);
   });
 
+  it('the bar says a short word under each icon, the last page “More”', () => {
+    shell(['en']);
+
+    const links = within(bar()).getAllByRole('link');
+    expect(links.map((link) => link.textContent)).toEqual([
+      words.nav.short.myDeliveries,
+      words.nav.short.orders,
+      words.nav.short.deliveries,
+      words.nav.short.staff,
+      words.nav.more,
+    ]);
+  });
+
   it('3: The bar holds the first four pages in the menu’s order and More, each named, the open page marked', () => {
     shell(['en']);
 

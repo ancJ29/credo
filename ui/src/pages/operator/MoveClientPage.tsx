@@ -1,6 +1,6 @@
 import { HOME_BOX, type MoveClientReply, type MoveClientRequest } from '@credo/shared';
 import { Paper, Stack, Text } from '@mantine/core';
-import { ActionRow } from '../../components/molecules/ActionRow';
+import { ActionRow } from '../../components/atoms/ActionRow';
 import { type SubmitEvent, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router';

@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router';
 import type { Api } from '../../api';
 import { ActionButton } from '../../components/atoms/ActionButton';
-import { ActionRow } from '../../components/molecules/ActionRow';
+import { ActionRow } from '../../components/atoms/ActionRow';
 import { FormMessage } from '../../components/molecules/FormMessage';
 import { TickGroup } from '../../components/molecules/TickGroup';
 import { PageHeader } from '../../components/organisms/PageHeader';

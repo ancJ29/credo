@@ -319,6 +319,7 @@ export function Shell({
               <span className={classes.barIcon}>
                 <Icon size={22} stroke={1.8} />
               </span>
+              <span className={classes.barWord}>{t(`nav.short.${label.slice(4)}`)}</span>
             </Link>
           ))}
           <Link
@@ -330,6 +331,7 @@ export function Shell({
             <span className={classes.barIcon}>
               <IconDots size={22} stroke={1.8} />
             </span>
+            <span className={classes.barWord}>{t('nav.more')}</span>
           </Link>
         </nav>
       </AppShell.Footer>

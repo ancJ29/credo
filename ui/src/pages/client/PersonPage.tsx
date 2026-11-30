@@ -40,6 +40,7 @@ import { CodeDialog } from '../../parts/CodeDialog';
 import { EmailDialog } from '../../parts/EmailDialog';
 import { mergeExtra, ownStored, refusedFields } from '../../parts/ownFields';
 import { PageShell } from '../../parts/PageShell';
+import { usePhone } from '../../usePhone';
 import { PasswordDialog } from '../../parts/PasswordDialog';
 import { PersonPermissions, sourcesOf } from '../../parts/PersonPermissions';
 import { HistoryView } from '../../parts/PersonHistory';
@@ -243,7 +244,18 @@ function PersonForm({
 
   // Each act of the header is shown to whom the server lets do it, as the person stands.
   const canSwitch = can(user, 'staff.canDelete');
+  const phone = usePhone();
   const more: MenuAct[] = [
+    // On a phone the password act is the first of the menu, so the header is one row of the three main acts.
+    ...(phone && user.root && working && !editing
+      ? [
+          {
+            label: t('person.openPassword'),
+            icon: <IconLock size={ICON_SIZES.field} />,
+            onClick: () => setDialog('password'),
+          },
+        ]
+      : []),
     ...(user.root && working && !editing
       ? [
           {
@@ -274,7 +286,7 @@ function PersonForm({
       : []),
   ];
   const header = (
-    <Group gap="xs">
+    <Group gap="xs" wrap={phone ? 'nowrap' : 'wrap'}>
       {user.root && working && fields.qr && !editing && (
         <ActionButton
           meaning="other"
@@ -284,7 +296,7 @@ function PersonForm({
           {t('person.openQr')}
         </ActionButton>
       )}
-      {user.root && working && !editing && (
+      {!phone && user.root && working && !editing && (
         <ActionButton
           meaning="other"
           icon={<IconLock size={ICON_SIZES.button} />}

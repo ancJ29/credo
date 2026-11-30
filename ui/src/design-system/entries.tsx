@@ -378,7 +378,19 @@ function PageHeaderSample({ state }: { state: string }) {
         <PageHeader title={t('nav.staff')} actions={<Button>{t('staff.add')}</Button>} />
       ) : state === 'Title only' ? (
         <PageHeader title={t('nav.staff')} />
-      ) : state === 'A person' ? (
+      ) : state === 'On a phone' ? (
+        <PageHeader
+          title={words.person}
+          status="active"
+          subtitle="EMP-0001 · 0903 111 001"
+          actions={
+            <Group gap="xs">
+              <Button>{t('person.edit')}</Button>
+              <Button variant="default">{t('person.openQr')}</Button>
+            </Group>
+          }
+        />
+      ) : state === 'A person' || state === 'A person on a phone' ? (
         <PageHeader
           title={words.person}
           lead={
@@ -391,7 +403,16 @@ function PageHeaderSample({ state }: { state: string }) {
           tags={<Tag>{words.shortName}</Tag>}
           status="active"
           subtitle="EMP-0001 · 0903 111 001"
-          actions={<Button>{t('person.edit')}</Button>}
+          actions={
+            state === 'A person' ? (
+              <Button>{t('person.edit')}</Button>
+            ) : (
+              <Group gap="xs" wrap="nowrap">
+                <Button>{t('person.edit')}</Button>
+                <Button variant="default">{t('person.openQr')}</Button>
+              </Group>
+            )
+          }
         />
       ) : (
         <PageHeader title={words.person} status="inactive" subtitle="NV-001" />
@@ -548,7 +569,7 @@ export const ENTRIES: Entry[] = [
     description:
       'Mantine’s own fields as the theme dresses them: text, password, number, long text, drop-down, file and colour, each with a label and a hint, with an error and read-only, and the staff list’s filter bar of a search and three drop-downs.',
     props:
-      'TextInput · PasswordInput · NumberInput · Textarea · NativeSelect · type="file" · ColorInput · label · description · error · readOnly',
+      'TextInput · PasswordInput · NumberInput · Textarea · NativeSelect · FileInput · ColorInput · label · description · error · readOnly',
     useWhen: [
       'A person types or picks one value: a name, a password, an amount, a note or one of a list.',
       'A list narrows by a search and drop-downs: the filter bar.',
@@ -1350,11 +1371,11 @@ export const ENTRIES: Entry[] = [
     states: ActionButtonStates,
   },
   {
-    group: 'Molecules',
+    group: 'Atoms',
     name: 'ActionRow',
     kind: 'Buttons',
     description:
-      'The buttons of a block in one row, in the order they are read, at the end of the block, with one gap between them. Mantine Group, at the values it decides.',
+      'The buttons of a block in one row, in the order they are read, at the end of the block, with one gap between them; on a phone one under another at the block’s full width, the last given (the main one) first. Mantine Group, at the values it decides.',
     props: 'children: ReactNode',
     useWhen: ['A block of a page ends in two or more buttons, or in one: give them to the row.'],
     dontUseWhen: [
@@ -1362,7 +1383,9 @@ export const ENTRIES: Entry[] = [
       'A button under a message: that is FormMessage’s act.',
     ],
     instead: 'PageHeader',
-    states: ActionRowStates,
+    states: ActionRowStates.map((plate) =>
+      plate.name === 'On a phone' ? { ...plate, phone: true as const } : plate,
+    ),
   },
   {
     group: 'Molecules',
@@ -1776,7 +1799,7 @@ export const ENTRIES: Entry[] = [
     name: 'PageHeader',
     kind: 'Headers',
     description:
-      "A page's heading, with what acts on the page beside it. A record's status is a chip beside the title, and a subtitle the line under it, dimmed and close to it; a record's picture (`lead`) stands before the title and its tags (`tags`) after it, before the chip. The acts wrap under the heading where the width runs out. No phone variant.",
+      "A page's heading, with what acts on the page beside it. A record's status is a chip beside the title, and a subtitle the line under it, dimmed and close to it; a record's picture (`lead`) stands before the title and its tags (`tags`) after it, before the chip. The title, its tags, its chip and its line are one block and the acts another, which wraps under the whole block where the width runs out, so a wrap never splits the title from its line. On a phone the acts are one row below the block, and a record’s picture stands above its words, centred.",
     props:
       'title: string · actions?: ReactNode · status?: Status · subtitle?: string · lead?: ReactNode · tags?: ReactNode',
     useWhen: ['A page opens with its title, and the actions that act on the whole page beside it.'],
@@ -1799,6 +1822,16 @@ export const ENTRIES: Entry[] = [
         node: <PageHeaderSample state="With status and subtitle" />,
       },
       { name: 'A person', node: <PageHeaderSample state="A person" /> },
+      {
+        name: 'On a phone',
+        node: <PageHeaderSample state="On a phone" />,
+        phone: true as const,
+      },
+      {
+        name: 'A person on a phone',
+        node: <PageHeaderSample state="A person on a phone" />,
+        phone: true as const,
+      },
     ],
   },
   {
