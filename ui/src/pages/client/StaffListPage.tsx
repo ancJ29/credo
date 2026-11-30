@@ -10,7 +10,7 @@ import {
 } from '@credo/shared';
 import { Group, NativeSelect, Stack, TextInput } from '@mantine/core';
 import { Fold } from '../../components/atoms/Fold';
-import { usePhone, useWide } from '../../usePhone';
+import { usePhone } from '../../usePhone';
 import { ActionRow } from '../../components/atoms/ActionRow';
 import { PageState } from '../../components/organisms/PageState';
 import { RecordList, type RecordItem } from '../../components/organisms/RecordList';
@@ -293,7 +293,6 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
   const nobody = loaded.data !== null && everyone.length === 0;
   // On a phone the selects fold under one row that says how many are set, so the first person shows on the first screen.
   const onPhone = usePhone();
-  const onPc = useWide();
   const filtersSet =
     Number(criteria.status !== 'active') +
     Number(criteria.department !== '') +
@@ -304,9 +303,9 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
       {t('staff.add')}
     </ActionButton>
   );
-  // The root alone imports staff, as the import page's route checks (case-table row 4), and only at a PC's width: no one imports a file from a phone or a tablet (the page stays reachable by its address).
-  const importFile = user.root && onPc && (
-    <ActionButton meaning="other" to="/staff/import">
+  // The root alone imports staff, as the import page's route checks (case-table row 4), and the button is drawn from a PC's width (`lg`, 75em) by the stylesheet, so no phone or tablet shows it and a PC never sees it appear (no one imports a file from a phone or a tablet; the page itself says so at its address).
+  const importFile = user.root && (
+    <ActionButton meaning="other" to="/staff/import" visibleFrom="lg">
       {t('staff.import')}
     </ActionButton>
   );

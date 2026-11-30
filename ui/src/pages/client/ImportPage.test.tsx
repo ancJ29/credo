@@ -164,12 +164,14 @@ describe('the import page', () => {
 
   it('a way back to the staff list stands above the title while a file is to be chosen, and goes with the preview', async () => {
     openApp('/staff/import');
-    const back = await screen.findByRole('link', { name: words.staff.back });
+    // below a PC's width the stylesheet shows the note instead; the page itself is what is read here
+    const onPage = within(await screen.findByTestId('pc-only-page'));
+    const back = await onPage.findByRole('link', { name: words.staff.back });
     expect(back.getAttribute('href')).toBe('/staff');
 
     await chooseAndRead(await demoImportFile('en', 'import'));
     await screen.findByRole('heading', { level: 2, name: words.import.previewTitle });
-    expect(screen.queryByRole('link', { name: words.staff.back })).toBeNull();
+    expect(onPage.queryByRole('link', { name: words.staff.back })).toBeNull();
   });
 
   it('the preview’s verdict leads each row, a valid one as a tag, and the buttons read Choose another file, then the add', async () => {
@@ -498,7 +500,12 @@ describe('the import page', () => {
     await chooseAndRead(await demoImportFile('en', 'import'));
     await userEvent.click(await screen.findByRole('button', { name: words.import.another }));
 
-    expect(await screen.findByRole('heading', { level: 2, name: words.import.title })).toBeTruthy();
+    expect(
+      await within(await screen.findByTestId('pc-only-page')).findByRole('heading', {
+        level: 2,
+        name: words.import.title,
+      }),
+    ).toBeTruthy();
     expect(screen.getByRole('button', { name: words.import.read }).hasAttribute('disabled')).toBe(
       true,
     );
@@ -570,7 +577,7 @@ describe('the import page', () => {
       await screen.findByRole('heading', { level: 2, name: words.forbidden.title }),
     ).toBeTruthy();
     expect(api.getStaffSetup).not.toHaveBeenCalled();
-    expect(within(document.body).queryByText(words.import.title)).toBeNull();
+    expect(within(screen.getByTestId('pc-only-page')).queryByText(words.import.title)).toBeNull();
   });
 });
 
@@ -683,3 +690,24 @@ function employee(name: string) {
 function hash(text: string) {
   return [...text].reduce((sum, char) => (sum * 31 + char.charCodeAt(0)) % 1_000_000, 7);
 }
+
+describe('the import page below a PC’s width', () => {
+  it('stands under a note in the page’s frame, which the stylesheet shows below 1200 px: the page’s title, the words that the import is done on a computer, and the way back to the staff list; the page stays mounted', async () => {
+    openApp('/staff/import');
+    const note = within(await screen.findByTestId('pc-only-note'));
+    expect(note.getByRole('heading', { level: 2, name: words.import.title })).toBeTruthy();
+    expect(note.getByText(words.import.pcOnly)).toBeTruthy();
+    expect(note.getByRole('link', { name: words.staff.back }).getAttribute('href')).toBe('/staff');
+    expect(screen.getByTestId('pc-only-note').className).toContain('mantine-hidden-from-lg');
+    // the page is not replaced: its file field is in the page, waiting under the note
+    await waitFor(() => expect(field()).toBeTruthy());
+    expect(screen.getByTestId('pc-only-page').contains(field())).toBe(true);
+  });
+
+  it('speaks the note in Vietnamese too', async () => {
+    openApp('/staff/import', { language: 'vi' });
+    expect(
+      within(await screen.findByTestId('pc-only-note')).getByText(wordsVi.import.pcOnly),
+    ).toBeTruthy();
+  });
+});

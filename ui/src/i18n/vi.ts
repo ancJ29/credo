@@ -933,6 +933,8 @@ export const vi: Dictionary = {
   },
   import: {
     title: 'Nhập danh sách nhân viên từ Excel',
+    pcOnly:
+      'Nhập từ Excel chỉ làm trên máy tính. Hãy mở trang này trên máy tính, hoặc kéo rộng cửa sổ trình duyệt.',
     intro:
       'Tải tệp mẫu, điền dữ liệu, chọn tệp và kiểm tra kỹ từng dòng. Dữ liệu chỉ được lưu khi bạn bấm xác nhận thêm nhân viên.',
     template: 'Tải tệp mẫu Excel',

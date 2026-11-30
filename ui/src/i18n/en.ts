@@ -936,6 +936,8 @@ export const en = {
   },
   import: {
     title: 'Import staff from Excel',
+    pcOnly:
+      'Importing from Excel is done on a computer. Open this page on a computer, or widen the browser window.',
     intro:
       'Download template, fill in your data, and upload the file to review before importing. File is parsed locally in your browser.',
     template: 'Download template',

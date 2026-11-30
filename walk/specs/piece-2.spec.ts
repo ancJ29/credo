@@ -544,38 +544,49 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
     await expect(code).toBeVisible();
     await at('staff-18-qr', [code, page.getByLabel(words.person.qrLink)]);
 
-    // 19. Import: the template is handed over, and the file chosen.
+    // 19. Import: from a PC the template is handed over and the file chosen; below a PC's width (1200 px) the page says the import
+    // is done on a computer, in the page's own frame, with the way back to the staff list.
     await open(page, language, { path: '/staff/import' });
-    await expect(title(words.import.title)).toBeVisible();
-    const template = page.waitForEvent('download');
-    await press(words.import.template);
-    expect((await template).suggestedFilename()).toBe(`staff-${language}.xlsx`);
-    await chooseFile(page, language, 'import');
-    await at('staff-19-import');
+    if (width < WIDTHS.pc) {
+      await expect(title(words.import.title)).toBeVisible();
+      await expect(page.getByText(words.import.pcOnly)).toBeVisible();
+      await expect(page.getByRole('link', { name: words.staff.back })).toBeVisible();
+      await at('staff-19-import');
+    } else {
+      await expect(title(words.import.title)).toBeVisible();
+      const template = page.waitForEvent('download');
+      await press(words.import.template);
+      expect((await template).suggestedFilename()).toBe(`staff-${language}.xlsx`);
+      await chooseFile(page, language, 'import');
+      await at('staff-19-import');
+    }
 
-    // 20. Before saving: each row read, with the reasons for the refused.
-    await open(page, language, { path: '/staff/import' });
-    await chooseFile(page, language, 'import');
-    // By the keyboard: the pointer stays parked, so the hover scrollbar of the table never shows.
-    await page.getByRole('button', { name: words.import.read, exact: true }).press('Enter');
-    await expect(title(words.import.previewTitle)).toBeVisible();
-    await expect(page.getByText(words.import.willAdd, { exact: true })).toHaveCount(3);
-    await at('staff-20-preview');
+    // 20 to 22. The import itself (the rows read, the people added, a file without the name column) is a PC's: below 1200 px it has no screen.
+    if (width >= WIDTHS.pc) {
+      // 20. Before saving: each row read, with the reasons for the refused.
+      await open(page, language, { path: '/staff/import' });
+      await chooseFile(page, language, 'import');
+      // By the keyboard: the pointer stays parked, so the hover scrollbar of the table never shows.
+      await page.getByRole('button', { name: words.import.read, exact: true }).press('Enter');
+      await expect(title(words.import.previewTitle)).toBeVisible();
+      await expect(page.getByText(words.import.willAdd, { exact: true })).toHaveCount(3);
+      await at('staff-20-preview');
 
-    // 21. Imported: the people added, without sign-ins.
-    await press(words.import.add.replace('{{count}}', '3'));
-    await expect(title(words.import.doneTitle)).toBeVisible();
-    await expect(page.getByText(words.import.doneAdded.replace('{{count}}', '3'))).toBeVisible();
-    await at('staff-21-imported');
+      // 21. Imported: the people added, without sign-ins.
+      await press(words.import.add.replace('{{count}}', '3'));
+      await expect(title(words.import.doneTitle)).toBeVisible();
+      await expect(page.getByText(words.import.doneAdded.replace('{{count}}', '3'))).toBeVisible();
+      await at('staff-21-imported');
 
-    // 22. A file without the name column.
-    await open(page, language, { path: '/staff/import' });
-    await chooseFile(page, language, 'import-no-name');
-    await press(words.import.read);
-    await expect(page.getByRole('alert')).toHaveText(
-      words.import.noName.replaceAll('{{name}}', words.addPerson.name),
-    );
-    await at('staff-22-no-name');
+      // 22. A file without the name column.
+      await open(page, language, { path: '/staff/import' });
+      await chooseFile(page, language, 'import-no-name');
+      await press(words.import.read);
+      await expect(page.getByRole('alert')).toHaveText(
+        words.import.noName.replaceAll('{{name}}', words.addPerson.name),
+      );
+      await at('staff-22-no-name');
+    }
 
     // 23. A person who left, brought back: the data set's EMP-0008, "bring back" pressed and confirmed.
     await open(page, language, { path: '/staff?status=inactive' });
