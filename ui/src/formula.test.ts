@@ -85,6 +85,9 @@ describe('the formula of a column', () => {
     bad('>', date);
     bad('>01/01/2025và<01/01/2026');
     bad('>abc', number);
+    bad('=4 Foo 2026');
+    bad('>01/01/2025 và >abc');
+    bad('>abc và >01/01/2025');
     bad('>01/01/2025', number);
   });
 });

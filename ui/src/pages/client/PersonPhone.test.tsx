@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { staffConfig } from '@credo/shared';
@@ -35,6 +35,9 @@ describe('a person’s page on a phone', () => {
     expect(screen.getByRole('link', { name: words.staff.call }).getAttribute('href')).toBe(
       'tel:0903111002',
     );
+
+    await user.click(screen.getByRole('button', { name: words.person.openQr }));
+    expect(await screen.findByRole('dialog', { name: words.person.qrTitle })).toBeTruthy();
   });
 
   it('the header line keeps the code, the department and the position, not the number the call act carries', async () => {
@@ -103,6 +106,14 @@ describe('a person’s page on a phone', () => {
     expect(await acts('EMP-0008')).toEqual([words.person.switchOn, words.staff.call]);
     const unlock = screen.getByRole('button', { name: words.person.switchOn });
     expect(unlock.parentElement!.getAttribute('style') ?? '').toContain('grid-column');
+
+    await user.click(unlock);
+    const dialog = await screen.findByRole('dialog');
+    expect(
+      within(dialog).getByText(
+        words.person.switchOnTitle.replace('{{name}}', person('EMP-0008').name),
+      ),
+    ).toBeTruthy();
   });
 
   it('while reading, the basic card is not drawn; while editing, the acts are one row to stop and the basic card comes first as boxes', async () => {

@@ -167,9 +167,17 @@ describe('the staff list’s order, values and formulas', () => {
       at('c', office, staff),
       at('b', warehouse, null),
       at('a', warehouse, manager),
+      at('e', null, null),
     ];
-    expect(sorted({ sort: { by: 'unit', down: false } }, people)).toEqual(['a', 'b', 'c', 'd']);
-    expect(sorted({ sort: { by: 'unit', down: true } }, people)).toEqual(['c', 'a', 'b', 'd']);
+    // two people with nothing to sort by stay in the order given
+    expect(sorted({ sort: { by: 'unit', down: false } }, people)).toEqual([
+      'a',
+      'b',
+      'c',
+      'd',
+      'e',
+    ]);
+    expect(sorted({ sort: { by: 'unit', down: true } }, people)).toEqual(['c', 'a', 'b', 'd', 'e']);
   });
 
   it('The address keeps the sort, each chosen value, the blank and the formula, reads an old one-value link, and drops what the page cannot show', () => {
@@ -211,6 +219,23 @@ describe('the staff list’s order, values and formulas', () => {
     expect(test(driver, [BLANK])).toBe(false);
     expect(test(none$, [BLANK])).toBe(true);
     expect(test(none$, ['permanent'])).toBe(false);
+  });
+
+  it('The address skips an empty chosen value and a blank formula, reads a repeated value once, and a filter with nothing chosen or for a column not shown narrows nothing', () => {
+    const set: Criteria = {
+      ...none,
+      values: { contract: ['', 'probation'] },
+      formulas: { started: '  ', contract: '>1' },
+    };
+    expect(paramsOf(set).toString()).toBe('f.contract=probation&c.contract=%3E1');
+    expect(
+      criteriaOf(new URLSearchParams('f.contract=probation&f.contract=probation')).values,
+    ).toEqual({
+      contract: ['probation'],
+    });
+    const driver = named('Võ Thanh Tùng');
+    expect(matches(driver, { ...none, values: { contract: [] } }, shown)).toBe(true);
+    expect(matches(driver, { ...none, formulas: { nothere: '>1' } }, shown)).toBe(true);
   });
 
   it('A column’s value list: a choice’s options in the setup’s order, a text’s distinct values in Vietnamese order, and whether anyone’s cell is empty', () => {

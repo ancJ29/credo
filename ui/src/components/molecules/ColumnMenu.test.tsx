@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { draw } from '../../../tests/render';
 import { ROLES } from '../../design-system/tokens';
+import { DataTable } from './DataTable';
 import { ColumnMenu, type ColumnFormula, type ColumnValues } from './ColumnMenu';
 
 const options = [
@@ -123,6 +124,17 @@ describe('ColumnMenu', () => {
     expect(apply).toHaveBeenCalledWith(['probation']);
   });
 
+  it('8: Enter with nothing ticked applies nothing and keeps the dropdown', async () => {
+    const apply = vi.fn();
+    draw(<ColumnMenu column="Contract" values={values()} onValues={apply} />);
+    await userEvent.click(button('Filter by Contract'));
+    await userEvent.click(screen.getByRole('checkbox', { name: '(Select all)' }));
+    expect(ticked('Probation')).toBe(false);
+    fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Enter' });
+    expect(apply).not.toHaveBeenCalled();
+    expect(button('Apply').hasAttribute('disabled')).toBe(true);
+  });
+
   it('8: Clear filter is there where a filter is set, and clears it', async () => {
     const apply = vi.fn();
     draw(
@@ -163,6 +175,49 @@ describe('ColumnMenu', () => {
     await userEvent.clear(screen.getByRole('textbox', { name: 'Formula' }));
     await userEvent.click(button('Apply'));
     expect(apply).toHaveBeenLastCalledWith('');
+  });
+
+  it('8: Clear filter is there where a formula is set, and clears it', async () => {
+    const apply = vi.fn();
+    draw(
+      <ColumnMenu column="Day" formula={formula({ typed: '>=01/01/2025' })} onFormula={apply} />,
+    );
+    await userEvent.click(button('Filter by Day (filtered)'));
+    await userEvent.click(button('Clear filter'));
+    expect(apply).toHaveBeenCalledWith('');
+    await waitFor(() => expect(screen.queryByRole('textbox', { name: 'Formula' })).toBeNull());
+  });
+
+  it('8: a filter dropdown in a table with widths has the button that puts every width back, off while none is set, and it closes the dropdown', async () => {
+    const KEY = 'credo.columns.minh-phat.filter-menu';
+    window.localStorage.clear();
+    draw(
+      <DataTable
+        columns={[
+          {
+            heading: 'Product',
+            control: <ColumnMenu column="Product" values={values()} onValues={vi.fn()} />,
+          },
+          { heading: 'Qty' },
+        ]}
+        rows={[{ key: 'a', cells: ['x', 'y'] }]}
+        storeAs={KEY}
+      />,
+    );
+    await userEvent.click(button('Filter by Product'));
+    expect(button('Reset column widths').hasAttribute('disabled')).toBe(true);
+    await userEvent.keyboard('{Escape}');
+
+    fireEvent.keyDown(screen.getByRole('separator', { name: 'Resize column Qty' }), {
+      key: 'ArrowRight',
+    });
+    expect(window.localStorage.getItem(KEY)).not.toBeNull();
+    await userEvent.click(button('Filter by Product'));
+    await userEvent.click(button('Reset column widths'));
+    expect(window.localStorage.getItem(KEY)).toBeNull();
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'Reset column widths' })).toBeNull(),
+    );
   });
 
   it('8: a number column’s example is the number one', async () => {

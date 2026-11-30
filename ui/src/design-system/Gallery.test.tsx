@@ -1061,6 +1061,16 @@ describe('Gallery', () => {
     expect(about().getByText(/Built and in use; .* open item 651 moves them\./)).toBeDefined();
   });
 
+  it('the danger zone’s samples press with no effect', async () => {
+    const { vi: words } = DICTIONARIES;
+    open(`${BASE}/organisms/danger-zone`);
+    for (const name of ['Two rows', 'One row']) {
+      const zone = within(part().getByRole('figure', { name }));
+      for (const button of zone.getAllByRole('button')) await userEvent.click(button);
+      expect(zone.getByRole('button', { name: words.person.delete })).toBeDefined();
+    }
+  });
+
   it('the check list, the countdown and the act menu are drawn at each state their contracts name, in the picked language', async () => {
     const { vi: words } = DICTIONARIES;
     open(`${BASE}/atoms/check-list`);
@@ -1233,6 +1243,26 @@ describe('Gallery', () => {
     });
     expect(main.getAttribute('data-variant')).toBe('filled');
     fireEvent.click(main);
+    cleanup();
+
+    open(`${BASE}/molecules/column-menu`);
+    expect(stateNames()).toEqual(['Sort', 'Values', 'Formula']);
+    const menu = framed('Formula, at the PC’s width', 'wide');
+    const column = 'Ngày ký hợp đồng';
+    await userEvent.click(
+      menu.getByRole('button', { name: words.column.filterBy.replace('{{column}}', column) }),
+    );
+    await userEvent.type(menu.getByRole('textbox', { name: words.column.formula }), 'soon');
+    await userEvent.click(menu.getByRole('button', { name: words.column.apply }));
+    expect(menu.getByText(words.column.formulaInvalid)).toBeDefined();
+    await userEvent.clear(menu.getByRole('textbox', { name: words.column.formula }));
+    await userEvent.type(menu.getByRole('textbox', { name: words.column.formula }), '>=01/01/2025');
+    await userEvent.click(menu.getByRole('button', { name: words.column.apply }));
+    expect(
+      await menu.findByRole('button', {
+        name: words.column.filterByOn.replace('{{column}}', column),
+      }),
+    ).toBeDefined();
   });
 
   it('the filter sheet is drawn at its state, closed until a press opens it, and “Clear filters” and “Done” both close it', async () => {

@@ -1,8 +1,8 @@
 import type { UserView } from '@credo/shared';
 import { QR_MINUTES } from '@credo/shared';
-import { screen } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { draw } from '../../tests/render';
 import { ApiError } from '../api';
 import { DICTIONARIES } from '../i18n';
@@ -37,7 +37,46 @@ const setup = (issueQr: ReturnType<typeof vi.fn>) => {
 const press = (name: string) => user.click(screen.getByRole('button', { name }));
 const linkButton = () => screen.findByRole('button', { name: new RegExp(en.operator.copyLink) });
 
+/** The browser's picture copy, which jsdom lacks: a ClipboardItem that holds the promise it is given, a clipboard whose write waits for that promise, and an Image and a canvas that draw at once. `blob` is what the canvas gives back, `loads` whether the Image loads. */
+const pictureBrowser = ({ blob = new Blob(['png']), loads = true, context = true } = {}) => {
+  const write = vi.fn(async (items: { picture: Promise<Blob> }[]) => {
+    await items[0].picture;
+  });
+  vi.stubGlobal(
+    'ClipboardItem',
+    class {
+      picture: Promise<Blob>;
+      constructor(parts: Record<string, Promise<Blob>>) {
+        this.picture = parts['image/png'];
+      }
+    },
+  );
+  vi.spyOn(navigator.clipboard, 'write').mockImplementation(write as never);
+  URL.createObjectURL = vi.fn(() => 'blob:code');
+  URL.revokeObjectURL = vi.fn();
+  vi.stubGlobal(
+    'Image',
+    class {
+      onload: () => void = () => {};
+      onerror: () => void = () => {};
+      set src(_: string) {
+        queueMicrotask(() => (loads ? this.onload() : this.onerror()));
+      }
+    },
+  );
+  const drawImage = vi.fn();
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation((() =>
+    context ? { drawImage } : null) as never);
+  vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation((done) => done(blob));
+  return { write, drawImage };
+};
+
 describe('QrDialog', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
   it('issues a code when it opens and shows, in order, the title, the line for the person, the code, the picture copy, how long it holds, the address copy and the new code; no steps, no address field, no countdown, no Done', async () => {
     const issueQr = vi.fn().mockResolvedValue(reply('/qr/one'));
     const { onClose } = setup(issueQr);
@@ -88,6 +127,74 @@ describe('QrDialog', () => {
 
     expect((await screen.findByRole('alert')).textContent).toBe(words.qrCopyRefused);
     vi.unstubAllGlobals();
+  });
+
+  it('copies the code as a picture, says it is copied for a moment, then the button is as it was', async () => {
+    const { write, drawImage } = pictureBrowser();
+    setup(vi.fn().mockResolvedValue(reply('/qr/one')));
+    await screen.findByRole('img', { name: words.qrImage });
+
+    await press(words.qrCopyImage);
+
+    expect(await screen.findByRole('button', { name: en.operator.copied })).toBeDefined();
+    expect(write).toHaveBeenCalledOnce();
+    expect(drawImage).toHaveBeenCalledOnce();
+    expect(screen.queryByRole('alert')).toBeNull();
+    await waitFor(
+      () => expect(screen.getByRole('button', { name: words.qrCopyImage })).toBeDefined(),
+      {
+        timeout: 4000,
+      },
+    );
+  });
+
+  it('copies the picture also where the canvas gives no drawing surface', async () => {
+    const { write, drawImage } = pictureBrowser({ context: false });
+    setup(vi.fn().mockResolvedValue(reply('/qr/one')));
+    await screen.findByRole('img', { name: words.qrImage });
+
+    await press(words.qrCopyImage);
+
+    expect(await screen.findByRole('button', { name: en.operator.copied })).toBeDefined();
+    expect(write).toHaveBeenCalledOnce();
+    expect(drawImage).not.toHaveBeenCalled();
+  });
+
+  it('says the browser refused the picture when the canvas gives no picture, or the code cannot be loaded as one, or the clipboard says no; a new try clears the words', async () => {
+    for (const lack of [{ blob: null as never }, { loads: false }]) {
+      pictureBrowser(lack);
+      const { unmount } = draw(
+        <QrDialog
+          page={
+            {
+              api: { issueQr: vi.fn().mockResolvedValue(reply('/qr/one')) },
+              user: { name: 'root', root: true, permissions: {} },
+              onSignedOut: vi.fn(),
+              onForbidden: vi.fn(),
+              today: () => '2026-11-29',
+              shrink: vi.fn(),
+            } as unknown as PageProps
+          }
+          person={lan}
+          onClose={vi.fn()}
+        />,
+      );
+      await screen.findByRole('img', { name: words.qrImage });
+      await press(words.qrCopyImage);
+      expect((await screen.findByRole('alert')).textContent).toBe(words.qrCopyRefused);
+      unmount();
+      vi.restoreAllMocks();
+    }
+    const { write } = pictureBrowser();
+    write.mockRejectedValueOnce(new Error('denied'));
+    setup(vi.fn().mockResolvedValue(reply('/qr/one')));
+    await screen.findByRole('img', { name: words.qrImage });
+    await press(words.qrCopyImage);
+    expect((await screen.findByRole('alert')).textContent).toBe(words.qrCopyRefused);
+
+    await press(words.qrCopyImage);
+    expect(await screen.findByRole('button', { name: en.operator.copied })).toBeDefined();
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('waits, drawing a loader, while the code is on its way', async () => {

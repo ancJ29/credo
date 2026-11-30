@@ -1293,6 +1293,12 @@ describe('the list and its address', () => {
     await waitFor(() => expect(address()).toBe('/staff?sort=-name'));
     expect(screen.getByRole('button', { name: column('sortByDown', 'Staff') })).toBeTruthy();
 
+    // the person's own menu puts the order back
+    await user.click(screen.getByRole('button', { name: column('sortByDown', 'Staff') }));
+    await user.click(screen.getByRole('menuitem', { name: words.column.sortOff }));
+    await waitFor(() => expect(address()).toBe('/staff'));
+    expect(shownNames()[0]).toBe('Nguyễn Thị Lan');
+
     // department and position sort too, one column at a time; a person in no department comes last
     await user.click(
       screen.getByRole('button', { name: column('sortBy', 'Department · Position') }),
@@ -1350,6 +1356,29 @@ describe('the list and its address', () => {
     expect(shownNames()[0]).toBe('Võ Thanh Tùng');
   });
 
+  it('11: a value list offers “(Blanks)” only where a cell is empty, and the formula box, emptied and applied, takes its filter away', async () => {
+    openApp('/staff', {
+      override: (spied, original) =>
+        changePeople(spied, original, (employee) => ({
+          ...employee,
+          extra: { ...employee.extra, contract: 'permanent' },
+        })),
+    });
+    await screen.findAllByText('Nguyễn Thị Lan');
+    await user.click(screen.getByRole('button', { name: column('filterBy', 'Contract type') }));
+    expect(screen.getByRole('checkbox', { name: 'Permanent' })).toBeTruthy();
+    expect(screen.queryByRole('checkbox', { name: words.column.blank })).toBeNull();
+    await user.keyboard('{Escape}');
+
+    appAt('/staff?c.started=%3E%3D01%2F01%2F2024');
+    await user.click(
+      await screen.findByRole('button', { name: column('filterByOn', 'Contract date') }),
+    );
+    await user.clear(screen.getByRole('textbox', { name: words.column.formula }));
+    await user.click(screen.getByRole('button', { name: words.column.apply }));
+    await waitFor(() => expect(address()).toBe('/staff'));
+  });
+
   it('12: below 1200 the contract’s select returns with “(Blanks)”, a set of two values is a greyed “2 chosen” and a chip, a formula and a sort are chips, and removing a chip takes only it away', async () => {
     atWidth('rows');
     appAt('/staff?sort=-unit&f.contract=probation&f.contract=%7E&c.started=%3E%3D01%2F01%2F2024');
@@ -1376,6 +1405,27 @@ describe('the list and its address', () => {
     // picking an option replaces the set
     await user.selectOptions(select, 'Permanent');
     await waitFor(() => expect(address()).toBe('/staff?f.contract=permanent'));
+    // and “all” in the select takes the filter away
+    await user.selectOptions(select, words.staff.filterAllOf.replace('{{field}}', 'contract type'));
+    await waitFor(() => expect(address()).toBe('/staff'));
+  });
+
+  it('12: a text column’s values are a chip of the words typed, kept as they are', async () => {
+    atWidth('rows');
+    openApp('/staff?f.plate=51C-123.45', {
+      override: (spied, original) =>
+        changeSetup(spied, original, (setup) => ({
+          ...setup,
+          customFields: setup.customFields!.map((field) =>
+            field.key === 'plate' ? { ...field, inList: true } : field,
+          ),
+        })),
+    });
+    expect(
+      await screen.findByRole('button', {
+        name: words.staff.filterRemove.replace('{{name}}', '51C-123.45'),
+      }),
+    ).toBeTruthy();
   });
 
   it('12: on a phone a sort, a formula and values are chips in the chip row, and “Clear filters” in the sheet takes the filters and keeps the sort', async () => {
@@ -1421,6 +1471,25 @@ describe('the list and its address', () => {
 
     expect((await screen.findByLabelText<HTMLInputElement>(words.staff.search)).value).toBe('lan');
     expect(address()).toBe('/staff?q=lan');
+  });
+
+  it('A person deleted from their page leaves for the list as it was narrowed', async () => {
+    appAt('/staff?q=lan');
+    await openFromList('Nguyễn Thị Lan');
+    await screen.findByRole('heading', { level: 2, name: 'Nguyễn Thị Lan' });
+    const zone = (
+      await screen.findByRole('heading', { level: 3, name: words.parts.dangerZone })
+    ).closest('section')!;
+
+    await user.click(within(zone).getByRole('button', { name: words.person.delete }));
+    const dialog = within(screen.getByRole('dialog'));
+    await user.type(dialog.getByLabelText(words.person.deleteCodeLabel), 'EMP-0001');
+    await user.click(dialog.getByRole('button', { name: words.person.delete }));
+
+    await waitFor(() => expect(address()).toBe('/staff?q=lan'));
+    expect(
+      await screen.findByText(words.staff.deleted.replace('{{name}}', 'Nguyễn Thị Lan')),
+    ).toBeTruthy();
   });
 
   it('The row menu’s “Open profile” leads Back to the list as it was narrowed, as the quick view’s foot does', async () => {

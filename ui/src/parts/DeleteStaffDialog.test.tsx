@@ -1,5 +1,5 @@
 import type { UserView } from '@credo/shared';
-import { screen, within } from '@testing-library/react';
+import { fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { draw } from '../../tests/render';
@@ -103,6 +103,9 @@ describe('DeleteStaffDialog', () => {
     const { call, onClose } = setup();
 
     await type('EMP-{Enter}');
+    expect(call).not.toHaveBeenCalled();
+    // a submit that gets past the off button (the browser's own Enter does not) is refused too
+    fireEvent.submit(screen.getByLabelText(words.deleteCodeLabel).closest('form')!);
     expect(call).not.toHaveBeenCalled();
     await user.click(screen.getByRole('button', { name: DICTIONARIES.en.parts.cancel }));
     expect(onClose).toHaveBeenCalledOnce();

@@ -155,6 +155,10 @@ describe('DataTable', () => {
       expect(
         (JSON.parse(window.localStorage.getItem(KEY)!) as Record<string, number>).Product,
       ).toBe(leastWidth('Product', false));
+      // a release with no press keeps nothing
+      window.localStorage.removeItem(KEY);
+      fireEvent.pointerUp(grip('Phone number'), { pointerId: 1 });
+      expect(window.localStorage.getItem(KEY)).toBeNull();
       // a move with no press does nothing
       fireEvent.pointerMove(grip('Phone number'), { clientX: 900, pointerId: 1 });
       expect(widthOf('Phone number')).toBe('');
@@ -178,6 +182,12 @@ describe('DataTable', () => {
       fireEvent.keyDown(edge, { key: 'ArrowRight' });
       fireEvent.doubleClick(edge);
       expect(widthOf('Product')).toBe('');
+
+      // any other key is left to the browser: nothing changes and it is not stopped
+      fireEvent.keyDown(edge, { key: 'ArrowRight' });
+      const before = widthOf('Product');
+      expect(fireEvent.keyDown(edge, { key: 'Tab' })).toBe(true);
+      expect(widthOf('Product')).toBe(before);
     });
 
     it('widths are read on load by the column’s id, one for a column that is gone is ignored, and a broken or full storage gives the defaults', () => {
@@ -188,8 +198,16 @@ describe('DataTable', () => {
       unmount();
 
       window.localStorage.setItem(KEY, '{not json');
-      draw(<DataTable columns={two} rows={body} storeAs={KEY} />);
+      const second = draw(<DataTable columns={two} rows={body} storeAs={KEY} />);
       expect(widthOf('Phone number')).toBe('');
+      second.unmount();
+      for (const stored of ['null', '5']) {
+        window.localStorage.setItem(KEY, stored);
+        const again = draw(<DataTable columns={two} rows={body} storeAs={KEY} />);
+        expect(widthOf('Phone number')).toBe('');
+        again.unmount();
+      }
+      draw(<DataTable columns={two} rows={body} storeAs={KEY} />);
       const refuse = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
         throw new Error('full');
       });

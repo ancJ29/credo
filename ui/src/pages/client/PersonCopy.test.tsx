@@ -1,6 +1,6 @@
 import { DEMO_EMPLOYEES } from '@credo/shared/demo';
 import { QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
@@ -25,6 +25,7 @@ async function opened(
     age = 30_000,
     cue = undefined as string | undefined,
     seed = true,
+    state = undefined as { list: string } | undefined,
   } = {},
 ) {
   const parts = sceneParts({ language: 'en', cue });
@@ -45,7 +46,7 @@ async function opened(
   render(
     <Providers colour="#2f7d6d" language="en" test>
       <QueryClientProvider client={client}>
-        <MemoryRouter initialEntries={[`/staff/${id}`]}>
+        <MemoryRouter initialEntries={[{ pathname: `/staff/${id}`, state }]}>
           <Routes>
             <Route
               path="/staff/:id"
@@ -107,6 +108,47 @@ describe('a person’s page over the staff copy', () => {
     expect((await screen.findByRole('status')).textContent).toContain(words.person.notThere);
 
     expect(api.staffCopy).toHaveBeenCalledOnce();
+  });
+
+  it('A person not there has a link back to the list as it was narrowed, and to the bare list when the page was opened by address', async () => {
+    const first = await opened('3f2a91bc-0000-4000-8000-0000000000aa', {
+      state: { list: '?q=lan' },
+    });
+    expect((await screen.findByRole('status')).textContent).toContain(words.person.notThere);
+    expect(screen.getByRole('link', { name: words.staff.back }).getAttribute('href')).toBe(
+      '/staff?q=lan',
+    );
+    expect(first.api.staffCopy).toHaveBeenCalledOnce();
+  });
+
+  it('A tab open that the person no longer has falls back to the profile when the copy says they were switched off', async () => {
+    const { client } = await opened(lan.id);
+    await userEvent.click(await screen.findByRole('tab', { name: words.person.tab.permissions }));
+    expect(
+      screen.getByRole('tab', { name: words.person.tab.permissions }).getAttribute('aria-selected'),
+    ).toBe('true');
+
+    const held = client.getQueryData<CopyData['staff']>(COPIES.staff.key)!;
+    act(() => {
+      client.setQueryData(COPIES.staff.key, {
+        ...held,
+        people: held.people.map((doc) =>
+          doc.employee.id === lan.id
+            ? { ...doc, employee: { ...doc.employee, archived: true } }
+            : doc,
+        ),
+      });
+    });
+
+    await waitFor(() =>
+      expect(screen.queryByRole('tab', { name: words.person.tab.permissions })).toBeNull(),
+    );
+    expect(
+      (await screen.findByRole('tab', { name: words.person.tab.profile })).getAttribute(
+        'aria-selected',
+      ),
+    ).toBe('true');
+    expect(screen.getByText(words.person.archived)).toBeTruthy();
   });
 
   it('A save puts the answered doc into the copy, with its version kept, and reads nothing more', async () => {
