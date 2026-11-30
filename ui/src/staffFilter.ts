@@ -14,8 +14,8 @@ import { phoneOf, unitName } from './staffNames';
 export type Status = 'active' | 'inactive' | 'all';
 
 /** The column a sort orders by: the person's name, or the department then the position. */
-export type SortBy = 'name' | 'unit';
-export type Sort = { by: SortBy; down: boolean };
+type SortBy = 'name' | 'unit';
+type Sort = { by: SortBy; down: boolean };
 
 /** What narrows and orders the staff list: typed words, a department, a position, a status, the
  * values chosen for each of the company's choice and text fields shown in the list, a formula
