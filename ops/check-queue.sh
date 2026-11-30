@@ -1,18 +1,35 @@
 #!/usr/bin/env bash
-# ops/check-queue.sh (no mode: serve) | --request --id <cmd-id> --check gate --pkg <pkg> --worktree <path> --commit <sha> [--by <who>] | --wait <id> [--bound <minutes>] | --status | --cancel <id> | --stop
-# The check queue: the human starts the runner once in a terminal of their own; a session then queues one package's gate
-# on a named commit and reads its verdict from one Monitor, so no command is handed for it.
+# ops/check-queue.sh (no mode: serve) | --request --id <cmd-id> --check <item> [--pkg <pkg>|--service <svc>|--walk <walk> --pass <fake|stack> --title <title>] --worktree <path> --commit <sha> [--by <who>] | --wait <id> [--bound <minutes>] | --status | --cancel <id> | --stop
+# The check queue: the human starts the runner once in a terminal of their own; a session then queues a check from the menu
+# below on a named commit and reads its verdict from one Monitor, so no command is handed for it.
+# THE MENU (one table, below it in `item_plan`; each item's command is an array built from checked values, run in the named
+# worktree at its tip, under the gate lock, the shared test lock and the load; its limit is twice its expected minutes, at least 15):
+#   gate --pkg <bff|scripts|shared|site|ui|visual|walk>   bash ops/gate.sh <pkg>                      expect 1 to 8 by package
+#   whole                                                 bash ops/gate.sh                             expect 12
+#   pins                                                  RESOLVED_WRITE=1 (this item alone) pnpm --filter @credo/visual exec vitest run src/resolved.test.ts
+#                                                         expect 3; the tree may change only in visual/src/resolved.pinned.txt (any other change: void);
+#                                                         the verdict's `pins:` line counts the lines added and removed, the session reads the diff and commits it
+#   ops-test                                              bash ops/test.sh                             expect 13; exit 0 without the line
+#                                                         `ops/test.sh: all checks passed` is red, "ended early"
+#   go --service <c-storage|audit-backbone>               make check in services/<service>             expect 4
+#   walk-only --walk <word> --pass <fake|stack> --title <t>  bash walk/run.sh <walk> [--fake-look] --only <title>   expect 2 on the fake, 5 on the stack;
+#                                                         green needs exit 0 and the walk's `== only: n of m tests green` line; the walk's own refusal
+#                                                         (exit 2, a `== refused:` line) reads `refused` with that line; the walk is one plain word
+#                                                         ([a-z0-9-], at most 40), the title one argument of at most 200 bytes, no control character,
+#                                                         none first dash: quotes, $(…), backticks, ; and spaces are text
+# A key an item does not use, or one it needs and lacks, is a refusal.
 #   serve    (no mode) the runner, started from <credo root>/exp-pre-merge on branch exp-pre-merge with ops/ clean. It copies
 #            ops/check-queue.sh, ops/lib.sh and ops/logged.sh out of git at that tip into <queue>/runner-<commit>/ and runs
 #            from the copy (exec; no lock is held yet); the copy's checksums are held in the runner's memory and checked
 #            before each check, the file beside the copy is only a record and is never read back. It takes one request at a
 #            time, oldest first: re-checks every value, the copy, the tip and a clean tree, takes the gate lock
 #            (<credo root>/.gate-lock) and then the machine's shared test lock (/tmp/claude-<uid>/test-run.lock) with the
-#            one-minute load under 8, runs `caffeinate -i bash <worktree>/ops/gate.sh <pkg>` through ops/logged.sh, and writes
+#            one-minute load under 8, runs `caffeinate -i <the item's command>` through ops/logged.sh, and writes
 #            <queue>/done/<id>.verdict. Each check ends at twice its expected minutes (at least 15), at cancel/<id> or at
 #            Ctrl-C. The runner ends by itself after 16 hours, after 4 hours with no request, at <queue>/stop or at Ctrl-C,
-#            every lock released. The menu holds the gate of bff, scripts, shared, site, ui, visual and walk.
+#            every lock released. A request's format stays 1: a runner of piece 1 refuses an item it does not know as "not on the menu".
 #   --request  checks every value as the runner will, writes requests/<stamp>-<id>.req, prints one line. Exit 0 queued, 2 refused.
+#              The values are --id --check --worktree --commit [--by] and the keys the item uses (--pkg, --service, or --walk --pass --title).
 #   --wait     reads files only: prints how long it may wait and until what clock time, then the verdict whole (exit 0), or
 #              exit 3 when the runner has not beaten for 90 seconds, exit 4 at its bound (60 minutes), exit 2 for an unknown id.
 #   --status   the runner's beat and commit, the check in hand, the queue, the last five verdicts.
@@ -35,7 +52,7 @@ export LC_ALL GIT_OPTIONAL_LOCKS=0
 # shellcheck source=lib.sh
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
-USAGE='usage: ops/check-queue.sh | --request --id <cmd-id> --check gate --pkg <pkg> --worktree <path> --commit <sha> [--by <who>] | --wait <id> [--bound <minutes>] | --status | --cancel <id> | --stop'
+USAGE='usage: ops/check-queue.sh | --request --id <cmd-id> --check <gate|whole|pins|ops-test|go|walk-only> [--pkg <pkg>|--service <svc>|--walk <walk> --pass <fake|stack> --title <title>] --worktree <path> --commit <sha> [--by <who>] | --wait <id> [--bound <minutes>] | --status | --cancel <id> | --stop'
 ROOT=$(dirname "$(git -C "$REPO_DIR" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)")
 Q=${QUEUE_DIR:-$ROOT/.check-queue}
 TICK=${QUEUE_TICK:-30}
@@ -43,13 +60,17 @@ POLL=${QUEUE_POLL:-2}
 STALE_S=${QUEUE_STALE_S:-90}
 LOAD_MAX=8
 LOGGED=$OPS_DIR/logged.sh
-SEEN_PATTERN='^RED |^ *(FAIL|×) |ERROR: Coverage|^ *[^|]+\|( *[0-9.]+ *\|){4} *[0-9]|^\[warn\] |^✖ [0-9]+ problems?|^/[^ ]+\.(ts|tsx|js|jsx|mjs|cjs)$|^Unused |^Unlisted '
+SEEN_PATTERN='^RED |^ *(FAIL|×) |^--- FAIL:|^FAIL[[:space:]]|^coverage: these lines|^ +[^ ]+\.go:([0-9]+(-[0-9]+)?| no test loads it)$|^== (only|look|refused): |ERROR: Coverage|^ *[^|]+\|( *[0-9.]+ *\|){4} *[0-9]|^\[warn\] |^✖ [0-9]+ problems?|^/[^ ]+\.(ts|tsx|js|jsx|mjs|cjs)$|^Unused |^Unlisted '
 # the keys a request may hold, and the values the state below keeps
-R_ID='' R_CHECK='' R_PKG='' R_WORKTREE='' R_COMMIT='' R_BY='' R_ASKED='' R_EXTRA='' BAD=''
+R_ID='' R_CHECK='' R_PKG='' R_SERVICE='' R_WALK='' R_PASS='' R_TITLE='' R_SEEN=' ' R_WORKTREE='' R_COMMIT='' R_BY='' R_ASKED='' BAD=''
 # the runner's own state, read by its cleanup
 SHARED_LOCK='' SHARED_HELD=no SHARED_ID='' RUNNER_HELD=no RUNNER_ID='' LOGGED_PID='' NAP_PID='' BEAT_PID=''
 CUR_ID='' C_TAKEN=0 C_STARTED=0 C_ENDED=0 C_EXIT='' C_BRANCH='' SUMS_HELD='' COPY_DIR='' STOP_WHY='' END_RC=0
 LIMIT_S='' WAIT_S='' COMMIT_RUN=''
+# the item in hand, from item_plan
+P_EXPECT='' P_NAME='' P_DIR='' P_NEEDS='' P_ALLOW='' C_NAME='' PINS_LINE='' LOG_HIT=''
+P_CMD=()
+PIN_FILE=visual/src/resolved.pinned.txt
 
 refuse() {
   echo "== refused: $*"
@@ -114,20 +135,56 @@ worktree_branch() {
   git_safe -C "$ROOT" worktree list --porcelain 2>/dev/null |
     awk -v p="$1" '$1 == "worktree" { cur = substr($0, 10) } cur == p && $1 == "branch" { sub("^refs/heads/", "", $2); print $2 }'
 }
-# validate_values: R_ID R_CHECK R_PKG R_WORKTREE R_COMMIT R_BY R_EXTRA; sets BAD and returns 1 on the first fault
+# item_uses <item>: the keys the item takes beside the common ones; fails for an item that is not on the menu
+item_uses() {
+  case $1 in
+    gate) echo ' pkg ' ;;
+    whole | pins | ops-test) echo ' ' ;;
+    go) echo ' service ' ;;
+    walk-only) echo ' walk pass title ' ;;
+    *) return 1 ;;
+  esac
+}
+# validate_values: the R_* values; sets BAD and returns 1 on the first fault
 validate_values() {
-  local slug want b
+  local slug want b uses key used given
   BAD=''
   valid_id "$R_ID" || { BAD="the id '$(show "$R_ID")' is not cmd- and six hex characters"; return 1; }
+  uses=$(item_uses "$R_CHECK") || { BAD="the check '$(show "$R_CHECK")' is not on the menu (gate whole pins ops-test go walk-only)"; return 1; }
+  for key in pkg service walk pass title; do
+    case "$uses" in *" $key "*) used=yes ;; *) used=no ;; esac
+    case "$R_SEEN" in *" $key "*) given=yes ;; *) given=no ;; esac
+    if [ $used = no ] && [ $given = yes ]; then BAD="a key the $R_CHECK check does not use ($key) is set"; return 1; fi
+    if [ $used = yes ] && [ $given = no ]; then BAD="the $R_CHECK check needs $key"; return 1; fi
+  done
   case $R_CHECK in
-    gate) ;;
-    *) BAD="the check '$(show "$R_CHECK")' is not on the menu (only gate is)"; return 1 ;;
+    gate)
+      case $R_PKG in
+        bff | scripts | shared | site | ui | visual | walk) ;;
+        *) BAD="the package '$(show "$R_PKG")' is not one of bff scripts shared site ui visual walk"; return 1 ;;
+      esac
+      ;;
+    go)
+      case $R_SERVICE in
+        c-storage | audit-backbone) ;;
+        *) BAD="the service '$(show "$R_SERVICE")' is not one of c-storage audit-backbone"; return 1 ;;
+      esac
+      ;;
+    walk-only)
+      case $R_WALK in
+        '' | -* | *[!a-z0-9-]*) BAD="the walk '$(show "$R_WALK")' is not a plain word of lowercase letters, digits and dashes"; return 1 ;;
+      esac
+      [ "${#R_WALK}" -le 40 ] || { BAD="the walk's name is longer than 40 characters"; return 1; }
+      case $R_PASS in
+        fake | stack) ;;
+        *) BAD="the pass '$(show "$R_PASS")' is not fake or stack"; return 1 ;;
+      esac
+      [ -n "$R_TITLE" ] || { BAD="the title is empty"; return 1; }
+      if has_ctl "$R_TITLE"; then BAD="the title holds a control character"; return 1; fi
+      [ "${#R_TITLE}" -le 200 ] || { BAD="the title is ${#R_TITLE} bytes, more than 200"; return 1; }
+      case $R_TITLE in -*) BAD="the title starts with a dash"; return 1 ;; esac
+      ;;
   esac
-  case $R_PKG in
-    bff | scripts | shared | site | ui | visual | walk) ;;
-    *) BAD="the package '$(show "$R_PKG")' is not one of bff scripts shared site ui visual walk"; return 1 ;;
-  esac
-  [ -z "$R_EXTRA" ] || { BAD="a key the gate check does not use (service, walk, pass or title) is set"; return 1; }
   case $R_COMMIT in
     '' | *[!0-9a-f]*) BAD="the commit '$(show "$R_COMMIT")' is not 7 to 40 lowercase hex characters"; return 1 ;;
   esac
@@ -167,7 +224,7 @@ validate_values() {
 # parse_request <file>: the file's keys into R_*; sets BAD and returns 1 on a fault. The file is data: read -r, never sourced.
 parse_request() {
   local f=$1 line key val seen=' ' n=0 size fmt
-  R_ID='' R_CHECK='' R_PKG='' R_WORKTREE='' R_COMMIT='' R_BY='' R_ASKED='' R_EXTRA=''
+  R_ID='' R_CHECK='' R_PKG='' R_SERVICE='' R_WALK='' R_PASS='' R_TITLE='' R_SEEN=' ' R_WORKTREE='' R_COMMIT='' R_BY='' R_ASKED=''
   BAD=''
   size=$(wc -c <"$f" | tr -d ' ')
   [ "$size" -le 4096 ] || { BAD="the request is $size bytes, more than 4096"; return 1; }
@@ -194,52 +251,122 @@ parse_request() {
       commit) R_COMMIT=$val ;;
       by) R_BY=$val ;;
       asked) R_ASKED=$val ;;
-      service | walk | pass | title) R_EXTRA="$R_EXTRA$val" ;;
+      service) R_SERVICE=$val ;;
+      walk) R_WALK=$val ;;
+      pass) R_PASS=$val ;;
+      title) R_TITLE=$val ;;
     esac
   done <"$f"
+  R_SEEN=$seen
   case $R_ASKED in
     [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]" "[0-9][0-9]:[0-9][0-9]:[0-9][0-9]) ;;
     *) BAD="asked '$(show "$R_ASKED")' is not a date and a time"; return 1 ;;
   esac
   return 0
 }
-expect_minutes() {
+# gate_minutes <pkg>: a package's gate, its expected minutes
+gate_minutes() {
   case $1 in
     shared | walk) echo 1 ;;
     ui | bff | site) echo 3 ;;
     visual) echo 5 ;;
-    scripts) echo 8 ;;
     *) echo 8 ;;
   esac
 }
-# limit_s <pkg>: twice the expected minutes, at least 15, in seconds
+# limit_s <expected minutes>: twice them, at least 15, in seconds; the one rule for every item
 limit_s() {
-  local m l
-  m=$(expect_minutes "$1")
-  l=$((m * 2))
+  local l=$(($1 * 2))
   [ "$l" -ge 15 ] || l=15
   echo $((l * 60))
+}
+# item_plan: the menu's one table. From the checked R_* values: P_EXPECT (minutes), P_NAME (the log's stem), P_DIR (where it runs),
+# P_NEEDS (a file of the worktree it needs), P_ALLOW (the one path the tree may differ in at the end) and P_CMD, an array.
+item_plan() {
+  P_DIR=$R_WORKTREE P_ALLOW='' P_CMD=()
+  case $R_CHECK in
+    gate)
+      P_EXPECT=$(gate_minutes "$R_PKG") P_NAME="$R_ID-gate-$R_PKG" P_NEEDS=ops/gate.sh
+      P_CMD=(bash "$R_WORKTREE/ops/gate.sh" "$R_PKG")
+      ;;
+    whole)
+      P_EXPECT=12 P_NAME="$R_ID-whole" P_NEEDS=ops/gate.sh
+      P_CMD=(bash "$R_WORKTREE/ops/gate.sh")
+      ;;
+    pins)
+      # RESOLVED_WRITE is this item's own variable; the runner unsets it for every other
+      P_EXPECT=3 P_NAME="$R_ID-pins" P_NEEDS=visual/src/resolved.test.ts P_ALLOW=$PIN_FILE
+      P_CMD=(env RESOLVED_WRITE=1 pnpm --filter @credo/visual exec vitest run src/resolved.test.ts)
+      ;;
+    ops-test)
+      P_EXPECT=13 P_NAME="$R_ID-ops-test" P_NEEDS=ops/test.sh
+      P_CMD=(bash "$R_WORKTREE/ops/test.sh")
+      ;;
+    go)
+      P_EXPECT=4 P_NAME="$R_ID-go-$R_SERVICE" P_NEEDS=services/$R_SERVICE/Makefile P_DIR=$R_WORKTREE/services/$R_SERVICE
+      P_CMD=(make check)
+      ;;
+    walk-only)
+      P_NAME="$R_ID-walk-$R_WALK" P_NEEDS=walk/run.sh
+      P_CMD=(bash "$R_WORKTREE/walk/run.sh" "$R_WALK")
+      if [ "$R_PASS" = fake ]; then P_EXPECT=2 P_CMD+=(--fake-look); else P_EXPECT=5; fi
+      P_CMD+=(--only "$R_TITLE")
+      ;;
+  esac
+}
+# item_label: what the verdict and the lines call the item, from the R_* values (shown safely)
+item_label() {
+  case $R_CHECK in
+    gate) echo "gate $(show "${R_PKG:-?}")" ;;
+    go) echo "go $(show "${R_SERVICE:-?}")" ;;
+    walk-only) echo "walk-only $(show "${R_WALK:-?}") $(show "${R_PASS:-?}")" ;;
+    whole | pins | ops-test) echo "$R_CHECK" ;;
+    *) echo "$(show "${R_CHECK:-?}") $(show "${R_PKG:-?}")" ;;
+  esac
+}
+# req_label <file>: the same, from a request file as it lies in the queue
+req_label() {
+  local c
+  c=$(req_field "$1" check)
+  case $c in
+    gate) echo "gate $(req_field "$1" pkg)" ;;
+    go) echo "go $(req_field "$1" service)" ;;
+    walk-only) echo "walk-only $(req_field "$1" walk) $(req_field "$1" pass)" ;;
+    *) echo "$c" ;;
+  esac
 }
 
 # ---------------------------------------------------------------- the modes that only read or write a file
 mode_request() {
-  local want_id='' check='' pkg='' wt='' commit='' by='' n_ahead stamp asked tmp f
-  local seen_id=no seen_check=no seen_pkg=no seen_wt=no seen_commit=no seen_by=no
+  local want_id='' check='' wt='' commit='' by='' pkg='' svc='' walk='' pass='' title='' n_ahead stamp asked tmp f key k given=' '
   while [ $# -gt 0 ]; do
     [ $# -ge 2 ] || usage_refuse "$1 needs a value"
     case $1 in
-      --id) [ $seen_id = no ] || usage_refuse "--id is given twice"; seen_id=yes; want_id=$2 ;;
-      --check) [ $seen_check = no ] || usage_refuse "--check is given twice"; seen_check=yes; check=$2 ;;
-      --pkg) [ $seen_pkg = no ] || usage_refuse "--pkg is given twice"; seen_pkg=yes; pkg=$2 ;;
-      --worktree) [ $seen_wt = no ] || usage_refuse "--worktree is given twice"; seen_wt=yes; wt=$2 ;;
-      --commit) [ $seen_commit = no ] || usage_refuse "--commit is given twice"; seen_commit=yes; commit=$2 ;;
-      --by) [ $seen_by = no ] || usage_refuse "--by is given twice"; seen_by=yes; by=$2 ;;
+      --id | --check | --pkg | --service | --walk | --pass | --title | --worktree | --commit | --by)
+        key=${1#--}
+        case "$given" in *" $key "*) usage_refuse "$1 is given twice" ;; esac
+        given="$given$key "
+        case $key in
+          id) want_id=$2 ;;
+          check) check=$2 ;;
+          pkg) pkg=$2 ;;
+          service) svc=$2 ;;
+          walk) walk=$2 ;;
+          pass) pass=$2 ;;
+          title) title=$2 ;;
+          worktree) wt=$2 ;;
+          commit) commit=$2 ;;
+          by) by=$2 ;;
+        esac
+        ;;
       *) usage_refuse "unknown parameter: $(show "$1")" ;;
     esac
     shift 2
   done
-  [ "$seen_id$seen_check$seen_pkg$seen_wt$seen_commit" = yesyesyesyesyes ] || usage_refuse "--id, --check, --pkg, --worktree and --commit are all required"
-  R_ID=$want_id R_CHECK=$check R_PKG=$pkg R_WORKTREE=$wt R_COMMIT=$commit R_BY=$by R_EXTRA=''
+  for k in id check worktree commit; do
+    case "$given" in *" $k "*) ;; *) usage_refuse "--id, --check, --worktree and --commit are all required" ;; esac
+  done
+  R_ID=$want_id R_CHECK=$check R_PKG=$pkg R_SERVICE=$svc R_WALK=$walk R_PASS=$pass R_TITLE=$title R_SEEN=$given
+  R_WORKTREE=$wt R_COMMIT=$commit R_BY=$by
   validate_values || refuse "$BAD"
   if [ -n "$(ls "$Q"/requests/*-"$R_ID".req "$Q/running/$R_ID.req" "$Q/done/$R_ID.req" "$Q/done/$R_ID.verdict" 2>/dev/null)" ]; then
     refuse "the id $R_ID is already in the queue or done"
@@ -248,14 +375,21 @@ mode_request() {
   stamp=$(date +%Y%m%d-%H%M%S)
   asked=$(date '+%Y-%m-%d %H:%M:%S')
   tmp="$Q/requests/.tmp-$R_ID.$$"
-  printf 'format=1\nid=%s\ncheck=%s\npkg=%s\nworktree=%s\ncommit=%s\nby=%s\nasked=%s\n' \
-    "$R_ID" "$R_CHECK" "$R_PKG" "$R_WORKTREE" "$R_COMMIT" "${R_BY:-unknown}" "$asked" >"$tmp" || refuse "cannot write $tmp"
+  {
+    printf 'format=1\nid=%s\ncheck=%s\n' "$R_ID" "$R_CHECK"
+    case "$R_SEEN" in *" pkg "*) printf 'pkg=%s\n' "$R_PKG" ;; esac
+    case "$R_SEEN" in *" service "*) printf 'service=%s\n' "$R_SERVICE" ;; esac
+    case "$R_SEEN" in *" walk "*) printf 'walk=%s\n' "$R_WALK" ;; esac
+    case "$R_SEEN" in *" pass "*) printf 'pass=%s\n' "$R_PASS" ;; esac
+    case "$R_SEEN" in *" title "*) printf 'title=%s\n' "$R_TITLE" ;; esac
+    printf 'worktree=%s\ncommit=%s\nby=%s\nasked=%s\n' "$R_WORKTREE" "$R_COMMIT" "${R_BY:-unknown}" "$asked"
+  } >"$tmp" || refuse "cannot write $tmp"
   mv "$tmp" "$Q/requests/$stamp-$R_ID.req" || { rm -f "$tmp"; refuse "cannot move the request into $Q/requests"; }
   n_ahead=$(($(queue_count) - 1))
   for f in "$Q"/running/*.req; do
     [ -f "$f" ] && n_ahead=$((n_ahead + 1))
   done
-  echo "== queued $R_ID: gate $R_PKG on $(basename "$R_WORKTREE") at ${R_COMMIT}, $n_ahead ahead; $(beat_words); the verdict will be $Q/done/$R_ID.verdict"
+  echo "== queued $R_ID: $(item_label) on $(basename "$R_WORKTREE") at ${R_COMMIT}, $n_ahead ahead; $(beat_words); the verdict will be $Q/done/$R_ID.verdict"
   if [ "$(beat_age)" = none ] || [ "$(beat_age)" -gt "$STALE_S" ]; then
     echo "== the runner is not up: this stays queued until the human starts it (cd $ROOT/exp-pre-merge && bash $ROOT/exp-pre-merge/ops/check-queue.sh)"
   fi
@@ -329,11 +463,11 @@ mode_status() {
   echo "== $(beat_words)$(sed -n 's/^commit=/; it runs commit /p;s/^until=/, until /p' "$Q/runner.info" 2>/dev/null | tr -d '\n')"
   for f in "$Q"/running/*.req; do
     [ -f "$f" ] || continue
-    echo "== running: $(basename "$f" .req): $(sed -n 's/^check=//p' "$f" | head -n 1) $(sed -n 's/^pkg=//p' "$f" | head -n 1) on $(basename "$(sed -n 's/^worktree=//p' "$f" | head -n 1)")"
+    echo "== running: $(basename "$f" .req): $(req_label "$f") on $(basename "$(sed -n 's/^worktree=//p' "$f" | head -n 1)")"
   done
   for f in $(queue_files); do
     n=$((n + 1))
-    echo "== queued $n: $(id_of_file "$f"): $(sed -n 's/^check=//p' "$f" | head -n 1) $(sed -n 's/^pkg=//p' "$f" | head -n 1) on $(basename "$(sed -n 's/^worktree=//p' "$f" | head -n 1)")"
+    echo "== queued $n: $(id_of_file "$f"): $(req_label "$f") on $(basename "$(sed -n 's/^worktree=//p' "$f" | head -n 1)")"
   done
   [ "$n" -gt 0 ] || echo "== queued: none"
   n=0
@@ -509,7 +643,8 @@ take_shared() {
   done
 }
 
-# tree_problem <worktree> <commit>: empty when the tip is the asked commit and the tree is clean; else what is wrong
+# tree_problem <worktree> <commit> [<path>]: empty when the tip is the asked commit and the tree is clean (but for <path>,
+# when given: the one file an item may write); else what is wrong
 tree_problem() {
   local head dirty
   head=$(git_safe -C "$1" rev-parse HEAD 2>/dev/null)
@@ -518,7 +653,7 @@ tree_problem() {
     "$2"*) ;;
     *) echo "the tip of $1 is $(printf '%s' "$head" | cut -c1-10), not the asked $2: ask again with the new commit"; return 0 ;;
   esac
-  dirty=$(git_safe -C "$1" status --porcelain 2>/dev/null | head -n 5 | cut -c4- | tr '\n' ' ')
+  dirty=$(git_safe -C "$1" status --porcelain 2>/dev/null | cut -c4- | { if [ -n "${3:-}" ]; then grep -vxF -- "$3" || true; else cat; fi; } | head -n 5 | tr '\n' ' ')
   [ -z "$dirty" ] || echo "the tree of $1 is not clean (first paths: $dirty): commit or discard, then ask again"
   return 0
 }
@@ -533,7 +668,7 @@ verdict_write() {
   taken_t=$(hms "$C_TAKEN")
   {
     echo "id: $CUR_ID"
-    echo "check: ${R_CHECK:-?} ${R_PKG:-?}"
+    echo "check: $(item_label)"
     echo "worktree: $(printf '%s' "${R_WORKTREE:-?}" | tr -c '[:print:]' '?') (${C_BRANCH:-unknown})"
     line="times: asked ${asked_t:-?}, taken $taken_t"
     if [ "$C_STARTED" -gt 0 ]; then
@@ -549,8 +684,9 @@ verdict_write() {
       echo "exit: ${C_EXIT:-none}"
       echo "verdict: $verdict"
       [ -z "$why" ] || echo "why: $why"
-      # shellcheck disable=SC2012 # the names are <stamp>-<id>-gate-<pkg>-logged.log, newest first
-      logf=$(ls -t "$ROOT"/logs/*-"$CUR_ID-gate-$R_PKG"-logged.log 2>/dev/null | head -n 1)
+      logf=$(check_log)
+      [ "$R_CHECK" != pins ] || echo "pins: ${PINS_LINE:-not read}"
+      [ "$R_CHECK" != walk-only ] || echo "title: $(printf '%s' "$R_TITLE" | tr -c '[:print:]' '?' | cut -c1-200)"
       read_log "$logf"
       echo "steps: $STEPS_LINE"
       echo "read: $READ_LINE"
@@ -565,6 +701,28 @@ verdict_write() {
   mv "$tmp" "$Q/done/$CUR_ID.verdict"
 }
 STEPS_LINE='' READ_LINE='' SEEN_LINE='' COMMIT_NOTE=''
+# check_log: the check's own log, by its stem (a stem is <id>-<item>…)
+check_log() {
+  # shellcheck disable=SC2012 # the names are <stamp>-<stem>-logged.log, newest first
+  [ -z "$C_NAME" ] || ls -t "$ROOT"/logs/*-"$C_NAME"-logged.log 2>/dev/null | head -n 1
+}
+# log_find <log> <regex>: sets LOG_HIT to the first matching line of the cleaned log (shown safely); fails when none
+log_find() {
+  local clean esc
+  LOG_HIT=''
+  [ -f "$1" ] || return 1
+  clean="$WORK/log.find"
+  esc=$(printf '\033')
+  sed "s/${esc}\[[0-9;?]*[A-Za-z]//g" "$1" | tr -d '\r' >"$clean"
+  LOG_HIT=$(grep -E -- "$2" "$clean" | head -n 1 | tr -c '[:print:]\n' '?' | cut -c1-200 || true)
+  [ -n "$LOG_HIT" ]
+}
+# pins_line: how many lines the pins changed in the pin file
+pins_line() {
+  local n
+  n=$(git_safe -C "$R_WORKTREE" diff --numstat -- "$PIN_FILE" 2>/dev/null | head -n 1)
+  if [ -z "$n" ]; then echo "the pin file is unchanged"; else printf '%s' "$n" | awk -F'\t' '{ printf "%s lines added, %s removed in %s", $1, $2, $3 }'; fi
+}
 # read_log <log>: STEPS_LINE, READ_LINE and SEEN_LINE from the check's own log: an aid to reading, never the verdict
 read_log() {
   local log=$1 clean esc names code name redstep='' first last a b region
@@ -635,7 +793,7 @@ drop_cancelled() {
       asked=$(req_field "$n" asked)
       {
         echo "id: $id"
-        echo "check: $(req_field "$n" check) $(req_field "$n" pkg)"
+        echo "check: $(req_label "$n")"
         echo "worktree: $(req_field "$n" worktree)"
         echo "times: asked $(printf '%s' "$asked" | cut -c12-19), ended $(date '+%H:%M:%S') (never started)"
         echo "commit: $(req_field "$n" commit)"
@@ -652,22 +810,22 @@ drop_cancelled() {
 
 # run_check <request file>: one check, whole
 run_check() {
-  local f=$1 id id_ok problem start rc reason='' lim expect_m
+  local f=$1 id id_ok problem start rc reason='' lim logf
   local -a cmd
   id=$(id_of_file "$f")
   valid_id "$id" || return 0
   mkdir -p "$Q/running" "$Q/done" "$Q/cancel"
   mv "$f" "$Q/running/$id.req" || return 0
-  CUR_ID=$id C_TAKEN=$(date +%s) C_STARTED=0 C_ENDED=0 C_EXIT='' C_BRANCH='' COMMIT_NOTE=''
-  R_ID='' R_CHECK='' R_PKG='' R_WORKTREE='' R_COMMIT='' R_ASKED=''
+  CUR_ID=$id C_TAKEN=$(date +%s) C_STARTED=0 C_ENDED=0 C_EXIT='' C_BRANCH='' COMMIT_NOTE='' C_NAME='' PINS_LINE=''
   if parse_request "$Q/running/$id.req"; then id_ok=yes; else id_ok=no; fi
-  echo "== check $id taken at $(date '+%H:%M:%S'): ${R_CHECK:-?} ${R_PKG:-?} on $(show "${R_WORKTREE:-?}")"
+  echo "== check $id taken at $(date '+%H:%M:%S'): $(item_label) on $(show "${R_WORKTREE:-?}")"
   if [ -e "$Q/cancel/$id" ]; then finish_check stopped "cancelled before it started"; return 0; fi
   if [ "$id_ok" = no ]; then finish_check refused "$BAD"; return 0; fi
   if [ "$R_ID" != "$id" ]; then finish_check refused "the request's id '$(show "$R_ID")' is not its file's $id"; return 0; fi
   validate_values || { finish_check refused "$BAD"; return 0; }
   verify_copy || { STOP_WHY="the runner's own copy changed under it"; END_RC=1; finish_check stopped "$STOP_WHY: restart the runner"; return 0; }
-  [ -f "$R_WORKTREE/ops/gate.sh" ] || { finish_check refused "$R_WORKTREE/ops/gate.sh is not there"; return 0; }
+  item_plan
+  [ -f "$R_WORKTREE/$P_NEEDS" ] || { finish_check refused "$R_WORKTREE/$P_NEEDS is not there"; return 0; }
   problem=$(tree_problem "$R_WORKTREE" "$R_COMMIT")
   if [ -n "$problem" ]; then finish_check refused "$problem"; return 0; fi
   # the gate lock first (it stops the coders' new runs, so the load falls), then the shared lock and the load
@@ -684,15 +842,15 @@ run_check() {
   if [ -e "$Q/cancel/$id" ]; then locks_release; finish_check stopped "cancelled before it started"; return 0; fi
   problem=$(tree_problem "$R_WORKTREE" "$R_COMMIT")
   if [ -n "$problem" ]; then locks_release; finish_check refused "$problem (moved while the locks were waited for)"; return 0; fi
-  expect_m=$(expect_minutes "$R_PKG")
-  lim=${LIMIT_S:-$(limit_s "$R_PKG")}
-  cmd=(bash "$LOGGED" --name "$id-gate-$R_PKG" --expect "$expect_m" --dir "$R_WORKTREE" --)
+  lim=${LIMIT_S:-$(limit_s "$P_EXPECT")}
+  C_NAME=$P_NAME
+  cmd=(bash "$LOGGED" --name "$P_NAME" --expect "$P_EXPECT" --dir "$P_DIR" --)
   if command -v caffeinate >/dev/null 2>&1; then
     cmd+=(caffeinate -i)
   else
     echo "== caffeinate is not here: the check runs plain (the Mac may sleep)"
   fi
-  cmd+=(bash "$R_WORKTREE/ops/gate.sh" "$R_PKG")
+  cmd+=("${P_CMD[@]}")
   start=$(date +%s)
   echo "== check $id starts at $(date '+%H:%M:%S'): ${cmd[*]}; it ends at its limit of $(span_words "$lim") (about $(clock $((start + lim))))"
   C_STARTED=$start
@@ -718,14 +876,32 @@ run_check() {
     finish_check stopped "$reason"
     return 0
   fi
-  problem=$(tree_problem "$R_WORKTREE" "$R_COMMIT")
+  [ "$R_CHECK" != pins ] || PINS_LINE=$(pins_line)
+  problem=$(tree_problem "$R_WORKTREE" "$R_COMMIT" "$P_ALLOW")
   if [ -n "$problem" ]; then
     COMMIT_NOTE="the tree moved under the check"
     finish_check void "the check ran, but $problem; its exit code is not a verdict on the asked commit"
     return 0
   fi
   COMMIT_NOTE="as asked; the tree clean at the start and at the end"
-  if [ "$rc" = 0 ]; then finish_check green ''; else finish_check red ''; fi
+  [ -z "$P_ALLOW" ] || COMMIT_NOTE="as asked; the tree clean at the start, at the end only $P_ALLOW differs"
+  logf=$(check_log)
+  if [ "$rc" = 0 ]; then
+    # each item's own green rule: exit 0 and, for two items, the line that says the run reached its end
+    case $R_CHECK in
+      ops-test)
+        log_find "$logf" '^ops/test\.sh: all checks passed$' || { finish_check red "ended early: exit 0 without the line 'ops/test.sh: all checks passed'"; return 0; }
+        ;;
+      walk-only)
+        log_find "$logf" '^== only: [0-9]+ of [0-9]+ tests green' || { finish_check red "ended early: exit 0 without the walk's '== only: n of m tests green' line"; return 0; }
+        ;;
+    esac
+    finish_check green ''
+  elif [ "$R_CHECK" = walk-only ] && [ "$rc" = 2 ] && log_find "$logf" '^== refused: '; then
+    finish_check refused "the walk refused: $LOG_HIT"
+  else
+    finish_check red ''
+  fi
   return 0
 }
 

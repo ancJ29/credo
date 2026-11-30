@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
 # ops/check-queue-test.sh: ops/check-queue.sh, each mode and the runner run whole on a stand-in credo root under the
 # test's own temp folder (a bare repo with exp-pre-merge, exp-wip-x, exp-wip-y, exp-orch and a non-exp worktree, a stand-in
-# ops/gate.sh in each that prints the gate's [n/5] lines and ends as the file <root>/gate-mode says; stand-ins for uptime
+# ops/gate.sh in each that prints the gate's [n/5] lines and ends as the file <root>/gate-mode says, and stand-ins for ops/test.sh,
+# walk/run.sh, pnpm and make for the other menu items, each ending as its own mode file says; stand-ins for uptime
 # and caffeinate first on PATH; its own queue, gate lock and shared lock): the real <credo root>/.check-queue, .gate-lock,
 # /tmp/claude-<uid>/test-run.lock and logs/ are never read or written. The ticks are one second (QUEUE_TICK, QUEUE_POLL).
 # Every process it starts ends inside it: each runner is stopped or ends by itself, the stand-in gates' sleeps end with
 # their group, and the end checks that none is left. ops/test.sh runs it as one section; it also runs alone.
-# Expected length: about 55 seconds (measured 2026-11-30), 102 checks.
+# Expected length: about 85 seconds on a loaded Mac (measured 2026-12-01: 84), 154 checks.
 # shellcheck disable=SC2012,SC2030,SC2031,SC2059 # file names the test itself made; the subshells set their own queue folder; put's format is the test's own
 set -uo pipefail
 OPS_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -34,7 +35,7 @@ set -m
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t
 unset ONE_OFF_ID GATE_HOLDER GATE_LOCK GATE_RUN_LOCK OPS_LOG_DIR CI WALK_OS QUEUE_DIR
 SHARED=$T/shared/test-run.lock
-export QUEUE_SHARED_LOCK=$SHARED QUEUE_TICK=1 QUEUE_POLL=0.3
+export QUEUE_SHARED_LOCK=$SHARED QUEUE_TICK=1 QUEUE_POLL=0.15
 
 # ---- the stand-in credo root
 R=$T/credo
@@ -53,7 +54,7 @@ mode=$(cat "$root/gate-mode" 2>/dev/null || echo green)
   echo "call pkg=${1:-} cwd=$PWD holder=${GATE_HOLDER:-unset} mode=$mode"
   echo "gate-owner $(cat "$root/.gate-lock/owner" 2>/dev/null || echo none)"
   echo "shared $([ -d '@SHARED@' ] && echo held || echo free) $(cat '@SHARED@/owner' 2>/dev/null)"
-  echo "env GATE_LOCK=${GATE_LOCK:-unset} CI=${CI:-unset} WALK_OS=${WALK_OS:-unset} QUEUE_TICK=${QUEUE_TICK:-unset} LOGGED_TICK=${LOGGED_TICK:-unset} OPS_LOG_DIR=${OPS_LOG_DIR:-unset}"
+  echo "env GATE_LOCK=${GATE_LOCK:-unset} CI=${CI:-unset} WALK_OS=${WALK_OS:-unset} QUEUE_TICK=${QUEUE_TICK:-unset} LOGGED_TICK=${LOGGED_TICK:-unset} OPS_LOG_DIR=${OPS_LOG_DIR:-unset} RESOLVED_WRITE=${RESOLVED_WRITE:-unset}"
 } >>"$root/gate-calls"
 s() { printf '[%s/5] %s (0m0%ss)\n' "$1" "$2" "$1"; }
 case $mode in
@@ -99,6 +100,42 @@ case $mode in
 esac
 GATE
 sed -i.bak "s|@SHARED@|$SHARED|g" "$T/seed/ops/gate.sh" && rm -f "$T/seed/ops/gate.sh.bak"
+# the stand-in ops/test.sh, walk/run.sh and the pin file, services and visual test of the menu's other items; each ends as a file in
+# <credo root> says (optest-mode, walk-mode), and records how it was called
+mkdir -p "$T/seed/walk" "$T/seed/visual/src" "$T/seed/services/c-storage" "$T/seed/services/audit-backbone"
+cat >"$T/seed/ops/test.sh" <<'OPTEST'
+#!/usr/bin/env bash
+root=$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")
+mode=$(cat "$root/optest-mode" 2>/dev/null || echo ok)
+echo "call cwd=$PWD mode=$mode args=$#" >>"$root/optest-calls"
+echo "== section one"
+case $mode in
+  ok) echo "ops/test.sh: all checks passed"; exit 0 ;;
+  early) echo "syntax error near line 9"; exit 0 ;;
+  fail) echo "  FAIL case 3: wanted 'a', got 'b'"; echo "ops/test.sh: FAILURES"; exit 1 ;;
+esac
+OPTEST
+cat >"$T/seed/walk/run.sh" <<'WALK'
+#!/usr/bin/env bash
+root=$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")
+mode=$(cat "$root/walk-mode" 2>/dev/null || echo green)
+{
+  echo "call n=$# cwd=$PWD holder=${GATE_HOLDER:-unset} mode=$mode"
+  i=0
+  for a in "$@"; do i=$((i + 1)); printf 'arg%s=%s\n' "$i" "$a"; done
+} >>"$root/walk-calls"
+case $mode in
+  green) echo "[1/1] services"; echo "== only: 1 of 1 tests green, 0 screens moved, 0 new; a part of $1, not the verdict"; echo "== done"; exit 0 ;;
+  refused) echo "== refused: another walk, stack or fake of credo's is running"; exit 2 ;;
+  noline) echo "[1/1] services"; echo "== done"; exit 0 ;;
+  red) echo "== only: red: 0 of 1 tests green"; exit 1 ;;
+  twonoline) echo "something broke"; exit 2 ;;
+esac
+WALK
+echo "pinned a" >"$T/seed/visual/src/resolved.pinned.txt"
+echo "// test" >"$T/seed/visual/src/resolved.test.ts"
+echo "check:" >"$T/seed/services/c-storage/Makefile"
+echo "check:" >"$T/seed/services/audit-backbone/Makefile"
 git -C "$T/seed" init -q -b exp-pre-merge
 git -C "$T/seed" add -A
 git -C "$T/seed" -c commit.gpgsign=false commit -q -m "stand-in ops"
@@ -120,7 +157,34 @@ echo "caffeinate \$*" >>"$T/caffeinate.calls"
 shift
 exec "\$@"
 CAF
-chmod +x "$T/bin/uptime" "$T/bin/caffeinate"
+# pnpm: the pins' stand-in, called in the worktree; its mode is <root>/pins-mode (same, write, other, red)
+cat >"$T/bin/pnpm" <<'PNPM'
+#!/bin/sh
+[ "$1" = --version ] && { echo 9.9.9; exit 0; }
+root=$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")
+mode=$(cat "$root/pins-mode" 2>/dev/null || echo same)
+echo "call cwd=$PWD RESOLVED_WRITE=${RESOLVED_WRITE:-unset} mode=$mode args=$*" >>"$root/pins-calls"
+case $mode in
+  same) ;;
+  write) printf 'pinned b\npinned c\n' >visual/src/resolved.pinned.txt ;;
+  other) printf 'pinned b\n' >visual/src/resolved.pinned.txt; echo x >stray-from-pins.txt ;;
+  red) printf 'pinned b\n' >visual/src/resolved.pinned.txt; exit 1 ;;
+esac
+exit 0
+PNPM
+# make: the Go services' stand-in, records where it ran
+cat >"$T/bin/make" <<'MAKE'
+#!/bin/sh
+root=$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")
+echo "call cwd=$PWD args=$*" >>"$root/make-calls"
+if [ "$(cat "$root/make-mode" 2>/dev/null)" = fail ]; then
+  printf -- '--- FAIL: TestX (0.00s)\nFAIL\texample/pkg\t0.2s\ncoverage: these lines run in production and no test runs them -\n  internal/a.go:12-14\n'
+  exit 2
+fi
+echo "coverage: 100 % of statements outside cmd/server"
+exit 0
+MAKE
+chmod +x "$T/bin/uptime" "$T/bin/caffeinate" "$T/bin/pnpm" "$T/bin/make"
 export PATH=$T/bin:$PATH
 sleep 120 &
 LIVE=$!
@@ -151,6 +215,14 @@ stop_runner() { # asks the runner to stop, waits for its end; RRC
   await 15 ended "$RPID"
   RRC=0
   wait "$RPID" 2>/dev/null || RRC=$?
+}
+askx() { # <worktree> <item> [--key value ...]: queues a request of any item for the worktree's tip; ID, REQRC
+  local wt=$1 item=$2
+  shift 2
+  N_ID=$((N_ID + 1))
+  ID=$(printf 'cmd-%06x' $((0xaa0000 + N_ID)))
+  REQRC=0
+  bash "$CQ" --request --id "$ID" --check "$item" "$@" --worktree "$wt" --commit "$(git -C "$wt" rev-parse HEAD)" --by test >/dev/null 2>&1 || REQRC=$?
 }
 ask() { # <worktree> <pkg> [<commit>]: queues a request; ID, REQRC
   N_ID=$((N_ID + 1))
@@ -205,6 +277,36 @@ refused "backticks in the commit" "is not 7 to 40 lowercase hex" --id cmd-a00001
 refused "a newline in the worktree" "holds a character outside" --id cmd-a00001 --check gate --pkg ui --worktree "$(printf '%s\ntouch %s' "$WX" "$T/pwned4")" --commit "$SHA"
 refused "a command in the id" "is not cmd- and six hex" --id "cmd-aaaaaa;touch $T/pwned5" --check gate --pkg ui --worktree "$WX" --commit "$SHA"
 check "  nothing the values named ran" 0 "$(ls "$T"/pwned* 2>/dev/null | wc -l | tr -d ' ')"
+
+echo "== the menu's values: an item takes its own keys and values from a fixed list or shape, or the writer refuses, nothing written"
+T201=$(printf 'a%.0s' $(seq 1 201))
+T41=$(printf 'a%.0s' $(seq 1 41))
+refused "an item off the menu (a push)" "not on the menu" --id cmd-a00001 --check push --worktree "$WX" --commit "$SHA"
+refused "whole with a package" "a key the whole check does not use (pkg)" --id cmd-a00001 --check whole --pkg ui --worktree "$WX" --commit "$SHA"
+refused "pins with a title" "a key the pins check does not use (title)" --id cmd-a00001 --check pins --title x --worktree "$WX" --commit "$SHA"
+refused "ops-test with a service" "a key the ops-test check does not use (service)" --id cmd-a00001 --check ops-test --service c-storage --worktree "$WX" --commit "$SHA"
+refused "a gate with a service" "a key the gate check does not use (service)" --id cmd-a00001 --check gate --pkg ui --service c-storage --worktree "$WX" --commit "$SHA"
+refused "a gate without its package" "the gate check needs pkg" --id cmd-a00001 --check gate --worktree "$WX" --commit "$SHA"
+refused "go with a package" "a key the go check does not use (pkg)" --id cmd-a00001 --check go --pkg ui --worktree "$WX" --commit "$SHA"
+refused "go without its service" "the go check needs service" --id cmd-a00001 --check go --worktree "$WX" --commit "$SHA"
+refused "a service off the list" "is not one of c-storage audit-backbone" --id cmd-a00001 --check go --service bff --worktree "$WX" --commit "$SHA"
+refused "a path as the service" "is not one of c-storage audit-backbone" --id cmd-a00001 --check go --service ../c-storage --worktree "$WX" --commit "$SHA"
+refused "a command as the service" "is not one of c-storage audit-backbone" --id cmd-a00001 --check go --service "c-storage;touch $T/pwned11" --worktree "$WX" --commit "$SHA"
+refused "walk-only with a package" "a key the walk-only check does not use (pkg)" --id cmd-a00001 --check walk-only --pkg ui --walk services --pass fake --title t --worktree "$WX" --commit "$SHA"
+refused "walk-only without a title" "the walk-only check needs title" --id cmd-a00001 --check walk-only --walk services --pass fake --worktree "$WX" --commit "$SHA"
+refused "walk-only without a pass" "the walk-only check needs pass" --id cmd-a00001 --check walk-only --walk services --title t --worktree "$WX" --commit "$SHA"
+refused "a pass off the list" "is not fake or stack" --id cmd-a00001 --check walk-only --walk services --pass real --title t --worktree "$WX" --commit "$SHA"
+refused "a walk with a command" "is not a plain word" --id cmd-a00001 --check walk-only --walk "services;touch $T/pwned12" --pass fake --title t --worktree "$WX" --commit "$SHA"
+refused "a walk in capitals" "is not a plain word" --id cmd-a00001 --check walk-only --walk Services --pass fake --title t --worktree "$WX" --commit "$SHA"
+refused "a walk starting with a dash" "is not a plain word" --id cmd-a00001 --check walk-only --walk --serial --pass fake --title t --worktree "$WX" --commit "$SHA"
+refused "a walk of 41 characters" "longer than 40" --id cmd-a00001 --check walk-only --walk "$T41" --pass fake --title t --worktree "$WX" --commit "$SHA"
+refused "an empty title" "the title is empty" --id cmd-a00001 --check walk-only --walk services --pass fake --title "" --worktree "$WX" --commit "$SHA"
+refused "a tab in the title" "the title holds a control character" --id cmd-a00001 --check walk-only --walk services --pass fake --title "$(printf 'a\tb')" --worktree "$WX" --commit "$SHA"
+refused "a newline in the title" "the title holds a control character" --id cmd-a00001 --check walk-only --walk services --pass fake --title "$(printf 'a\nb')" --worktree "$WX" --commit "$SHA"
+refused "a title of 201 bytes" "more than 200" --id cmd-a00001 --check walk-only --walk services --pass fake --title "$T201" --worktree "$WX" --commit "$SHA"
+refused "a title that starts with a dash" "starts with a dash" --id cmd-a00001 --check walk-only --walk services --pass fake --title "--grep x" --worktree "$WX" --commit "$SHA"
+refused "a key given twice" "--title is given twice" --id cmd-a00001 --check walk-only --walk services --pass fake --title a --title b --worktree "$WX" --commit "$SHA"
+check "  nothing the values named ran" 0 "$(ls "$T"/pwned1[12] 2>/dev/null | wc -l | tr -d ' ')"
 
 echo "== --request: a good one is written whole and named in one line; a second of the same id is refused"
 RC=0
@@ -295,7 +397,7 @@ mkdir -p "$Q/done"
 echo old >"$Q/done/old.verdict"
 touch -t 202001010000 "$Q/done/old.verdict"
 echo new >"$Q/done/new.verdict"
-start_runner GATE_LOCK=/nonexistent/lock CI=1 WALK_OS=x LOGGED_TICK=99 OPS_LOG_DIR="$T/elsewhere" QUEUE_LIMIT_S=30 QUEUE_WAIT_S=6
+start_runner RESOLVED_WRITE=1 GATE_LOCK=/nonexistent/lock CI=1 WALK_OS=x LOGGED_TICK=99 OPS_LOG_DIR="$T/elsewhere" QUEUE_LIMIT_S=30 QUEUE_WAIT_S=6
 SHORT=$(git -C "$R/exp-pre-merge" rev-parse HEAD | cut -c1-10)
 COPY=$Q/runner-$SHORT
 check "the copy is made from the tip: its five files, a record, read-only" "5 1 0" \
@@ -328,7 +430,7 @@ check "the verdict is green, exit 0" "green 0" "$(field "$ID" verdict) $(field "
 check "  the gate ran in the worktree, called by the runner (GATE_HOLDER is the runner's pid)" "1 1 1" \
   "$(grep -c "^call pkg=ui cwd=$WX holder=$RPID mode=green" "$R/gate-calls") $(grep -c "^gate-owner pid=$RPID id=[0-9a-f]\{8\} .* log=.*check-queue-runner.log\$" "$R/gate-calls") $(grep -c "^shared held pid=$RPID id=queue-[0-9a-f]\{8\} " "$R/gate-calls")"
 check "  caffeinate -i ran it, and no switch of the shell reached it" "1 1" \
-  "$(grep -c '^caffeinate -i bash ' "$T/caffeinate.calls") $(grep -c '^env GATE_LOCK=unset CI=unset WALK_OS=unset QUEUE_TICK=unset LOGGED_TICK=unset OPS_LOG_DIR=unset$' "$R/gate-calls")"
+  "$(grep -c '^caffeinate -i bash ' "$T/caffeinate.calls") $(grep -c '^env GATE_LOCK=unset CI=unset WALK_OS=unset QUEUE_TICK=unset LOGGED_TICK=unset OPS_LOG_DIR=unset RESOLVED_WRITE=unset$' "$R/gate-calls")"
 check "  the gate's own log is in <root>/logs, not where OPS_LOG_DIR pointed" "1 0" \
   "$(ls "$R"/logs/*-"$ID-gate-ui"-logged.log | wc -l | tr -d ' ') $([ -e "$T/elsewhere" ] && echo 1 || echo 0)"
 check "  both locks are free at the end" free "$(await 5 test ! -d "$R/.gate-lock"; locks_free)"
@@ -560,6 +662,124 @@ check "the request is stopped, nothing run, the runner ends by itself, exit 1" "
   "$(field "$ID" verdict) $(field "$ID" why | grep -c "the runner's own copy changed under it: restart the runner") $(calls) $RRC"
 check "  the runner says so in one line, and holds no lock" "1 gone free" \
   "$(grep -c "^== verdict: the runner ended: the runner's own copy changed under it;" "$ROUT") $([ -d "$Q/runner.lock" ] && echo there || echo gone) $(locks_free)"
+
+echo "== the rest of the menu on one runner (the real limits): hand-written requests refused first, then whole, ops-test, pins, go, walk-only"
+rm -rf "$Q"
+mkdir -p "$Q/requests"
+SEQ=0
+FOOT=$(printf 'worktree=%s\ncommit=%s\nby=t\nasked=2026-11-30 12:00:00\n' "$WX" "$SHA")
+hand() { # <id> <the request's key lines, printf string>: a request written by hand, whole, before the runner starts
+  SEQ=$((SEQ + 1))
+  { printf 'format=1\nid=%s\n' "$1"; printf "$2" "${@:3}"; echo "$FOOT"; } >"$Q/requests/$(printf '20261130-13%04d' "$SEQ")-$1.req"
+}
+hand cmd-d00001 'check=walk-only\nwalk=services;touch x\npass=fake\ntitle=t\n'
+hand cmd-d00002 'check=walk-only\nwalk=services\npass=fake\ntitle=a\tb\n'
+hand cmd-d00003 'check=walk-only\nwalk=services\npass=real\ntitle=t\n'
+hand cmd-d00004 'check=go\nservice=../x\n'
+hand cmd-d00005 'check=pins\npkg=ui\n'
+hand cmd-d00006 'check=whole\ntitle=x\n'
+hand cmd-d00007 'check=walk-only\nwalk=services\ntitle=t\n'
+hand cmd-d00008 'check=walk-only\nwalk=services\npass=fake\ntitle=%s\n' "$T201"
+hand cmd-d00009 'check=push\n'
+hand cmd-d00010 'check=walk-only\nwalk=services\npass=fake\ntitle=\n'
+hand cmd-d00011 'check=walk-only\nwalk=services\npass=fake\ntitle=a\ntitle=b\n'
+hand cmd-d00012 'check=walk-only\nwalk=services\npass=fake\ntitle=--grep x\n'
+start_runner RESOLVED_WRITE=1 QUEUE_WAIT_S=4
+for i in $(seq 1 12); do await_verdict "$(printf 'cmd-d%05d' "$i")" 20 || true; done
+dv() { field "$(printf 'cmd-d%05d' "$1")" why; }
+check "every hand-written one has its verdict, refused" 12 "$(grep -l '^verdict: refused$' "$Q"/done/cmd-d*.verdict 2>/dev/null | wc -l | tr -d ' ')"
+check "  a walk with a command, a tab, a pass off the list" "1 1 1" "$(dv 1 | grep -c 'is not a plain word') $(dv 2 | grep -c 'control character') $(dv 3 | grep -c 'is not fake or stack')"
+check "  a path as the service, keys the item does not use, keys it lacks" "1 1 1 1" "$(dv 4 | grep -c 'is not one of c-storage') $(dv 5 | grep -c 'does not use (pkg)') $(dv 6 | grep -c 'does not use (title)') $(dv 7 | grep -c 'needs pass')"
+check "  a title of 201 bytes, an item off the menu, an empty title, a repeated key, a dash first" "1 1 1 1 1" "$(dv 8 | grep -c 'more than 200') $(dv 9 | grep -c 'not on the menu') $(dv 10 | grep -c 'title is empty') $(dv 11 | grep -c 'is repeated') $(dv 12 | grep -c 'starts with a dash')"
+check "  nothing ran: no call of any stand-in, nothing written, the worktree clean" "0 0 0 0 0 0" \
+  "$(ls "$R"/walk-calls "$R"/make-calls "$R"/pins-calls "$R"/optest-calls 2>/dev/null | wc -l | tr -d ' ') $(ls "$T"/pwnd-* 2>/dev/null | wc -l | tr -d ' ') $(git -C "$WX" status --porcelain | wc -l | tr -d ' ') $(ls "$Q"/requests | wc -l | tr -d ' ') $(ls "$Q"/running | wc -l | tr -d ' ') $(locks_free | grep -c held)"
+
+gate_mode green
+askx "$WX" whole
+await_verdict "$ID" || true
+check "whole: green, exit 0, the gate called with no package, its limit twice 12 minutes" "green 0 whole 1 1" \
+  "$(field "$ID" verdict) $(field "$ID" exit) $(field "$ID" check) $(grep -c "^call pkg= cwd=$WX holder=$RPID mode=green" "$R/gate-calls") $(grep -c "^== check $ID starts at .* it ends at its limit of 24 minutes" "$ROUT")"
+check "  its steps are read, its log is named for the item" "1 1" "$(field "$ID" steps | grep -c '^typecheck 0 eslint 0 prettier 0 test 0 knip 0$') $(field "$ID" log | grep -c -- "-$ID-whole-logged.log\$")"
+
+echo ok >"$R/optest-mode"
+askx "$WX" ops-test
+await_verdict "$ID" || true
+check "ops-test: green with its last line, exit 0, run in the worktree, its limit twice 13 minutes" "green 0 ops-test 1 1" \
+  "$(field "$ID" verdict) $(field "$ID" exit) $(field "$ID" check) $(grep -c "^call cwd=$WX mode=ok args=0" "$R/optest-calls") $(grep -c "^== check $ID starts at .* it ends at its limit of 26 minutes" "$ROUT")"
+echo early >"$R/optest-mode"
+askx "$WX" ops-test
+await_verdict "$ID" || true
+check "  exit 0 without its last line: red, ended early, the exit 0 still shown" "red 0 1" "$(field "$ID" verdict) $(field "$ID" exit) $(field "$ID" why | grep -c "^ended early: exit 0 without the line 'ops/test.sh: all checks passed'")"
+echo fail >"$R/optest-mode"
+askx "$WX" ops-test
+await_verdict "$ID" || true
+check "  a failing one: red, exit 1, seen: the FAIL line" "red 1 1" "$(field "$ID" verdict) $(field "$ID" exit) $(field "$ID" seen | grep -c 'FAIL case 3')"
+
+echo same >"$R/pins-mode"
+askx "$WX" pins
+await_verdict "$ID" || true
+check "pins: green, the pin file unchanged, RESOLVED_WRITE=1 for the item, run in the worktree, limit 15 minutes" "green 0 pins 1 1" \
+  "$(field "$ID" verdict) $(field "$ID" exit) $(field "$ID" check) $(grep -c "^call cwd=$WX RESOLVED_WRITE=1 mode=same args=--filter @credo/visual exec vitest run src/resolved.test.ts\$" "$R/pins-calls") $(grep -c "^== check $ID starts at .* it ends at its limit of 15 minutes" "$ROUT")"
+check "  the verdict says the pin file is unchanged" 1 "$(field "$ID" pins | grep -c '^the pin file is unchanged$')"
+echo write >"$R/pins-mode"
+askx "$WX" pins
+await_verdict "$ID" || true
+check "  a stand-in that writes the pin file: green, its lines counted, the file changed for the session to read" "green 0 1 M" \
+  "$(field "$ID" verdict) $(field "$ID" exit) $(field "$ID" pins | grep -c '^2 lines added, 1 removed in visual/src/resolved.pinned.txt$') $(git -C "$WX" status --porcelain | cut -c1-2 | tr -d ' ')"
+askx "$WX" gate --pkg ui
+await_verdict "$ID" 10 || true
+check "  while the pin file is changed, the next request is refused (the tree is not clean)" "refused 1" "$(field "$ID" verdict) $(field "$ID" why | grep -c 'is not clean (first paths: visual/src/resolved.pinned.txt')"
+git -C "$WX" checkout -q -- visual/src/resolved.pinned.txt
+echo other >"$R/pins-mode"
+askx "$WX" pins
+await_verdict "$ID" || true
+check "  one that also writes another file: void, its exit 0 shown, the other file named" "void 0 1" "$(field "$ID" verdict) $(field "$ID" exit) $(field "$ID" why | grep -c 'stray-from-pins.txt')"
+rm -f "$WX/stray-from-pins.txt"
+git -C "$WX" checkout -q -- visual/src/resolved.pinned.txt
+askx "$WX" gate --pkg ui
+await_verdict "$ID" || true
+check "a gate after the pins: RESOLVED_WRITE is not in its environment (the runner's start unset it too)" "green 1" "$(field "$ID" verdict) $(tail -n 1 "$R/gate-calls" | grep -c ' RESOLVED_WRITE=unset$')"
+
+askx "$WX" go --service c-storage
+await_verdict "$ID" || true
+check "go: green, make check run in the service's folder, limit 15 minutes" "green 0 go c-storage 1 1" \
+  "$(field "$ID" verdict) $(field "$ID" exit) $(field "$ID" check) $(grep -c "^call cwd=$WX/services/c-storage args=check\$" "$R/make-calls") $(grep -c "^== check $ID starts at .* it ends at its limit of 15 minutes" "$ROUT")"
+echo fail >"$R/make-mode"
+askx "$WX" go --service c-storage
+await_verdict "$ID" || true
+SEEN=$(field "$ID" seen)
+check "  a failing one: red, exit 2, seen: the failing test, the package line, the coverage line and the uncovered lines" "red 2 1 1 1 1" \
+  "$(field "$ID" verdict) $(field "$ID" exit) $(grep -c -- '--- FAIL: TestX' <<<"$SEEN") $(grep -c 'FAIL.example/pkg' <<<"$SEEN") $(grep -c 'coverage: these lines' <<<"$SEEN") $(grep -c 'internal/a.go:12-14' <<<"$SEEN")"
+rm -f "$R/make-mode"
+
+TITLE="it's \"q\" \$(touch $T/pwnd-a) \`touch $T/pwnd-b\`; touch $T/pwnd-c & x=y  a  b"
+askx "$WX" walk-only --walk services --pass fake --title "$TITLE"
+await_verdict "$ID" || true
+check "walk-only on the fake: green, the walk's own line beside exit 0, its limit 15 minutes" "green 0 1" \
+  "$(field "$ID" verdict) $(field "$ID" exit) $(grep -c "^== check $ID starts at .* it ends at its limit of 15 minutes" "$ROUT")"
+check "  the walk got four arguments, --fake-look among them, the hostile title as the one last" "1 1 1 1 1 0" \
+  "$(grep -c "^call n=4 cwd=$WX holder=$RPID " "$R/walk-calls") $(grep -c '^arg1=services$' "$R/walk-calls") $(grep -c '^arg2=--fake-look$' "$R/walk-calls") $(grep -c '^arg3=--only$' "$R/walk-calls") $(grep -cxF "arg4=$TITLE" "$R/walk-calls") $(grep -c '^arg5=' "$R/walk-calls")"
+check "  nothing the title named ran or was written, the tree is clean, the verdict names the title" "0 0 1" \
+  "$(ls "$T"/pwnd-* 2>/dev/null | wc -l | tr -d ' ') $(git -C "$WX" status --porcelain | wc -l | tr -d ' ') $(grep -c '^title: it.s ' "$(vf "$ID")")"
+askx "$WX" walk-only --walk services --pass stack --title "services status"
+await_verdict "$ID" || true
+check "on the stack: no --fake-look, three arguments" "green 1 1" \
+  "$(field "$ID" verdict) $(grep -c '^call n=3 cwd=' "$R/walk-calls") $(grep -c '^arg2=--only$' "$R/walk-calls")"
+echo refused >"$R/walk-mode"
+askx "$WX" walk-only --walk services --pass fake --title t
+await_verdict "$ID" || true
+check "the walk's own refusal (exit 2): refused, with the walk's line" "refused 2 1" \
+  "$(field "$ID" verdict) $(field "$ID" exit) $(field "$ID" why | grep -c "^the walk refused: == refused: another walk, stack or fake of credo's is running\$")"
+echo noline >"$R/walk-mode"
+askx "$WX" walk-only --walk services --pass fake --title t
+await_verdict "$ID" || true
+check "exit 0 without the walk's '== only:' line: red, ended early" "red 0 1" "$(field "$ID" verdict) $(field "$ID" exit) $(field "$ID" why | grep -c '^ended early')"
+echo red >"$R/walk-mode"
+askx "$WX" walk-only --walk services --pass fake --title t
+await_verdict "$ID" || true
+check "a red walk: red, exit 1, seen: its '== only: red:' line" "red 1 1" "$(field "$ID" verdict) $(field "$ID" exit) $(field "$ID" seen | grep -c '== only: red:')"
+stop_runner
+check "the runner ends on its stop, both locks free" "0 free" "$RRC $(locks_free)"
 
 echo "== nothing of the test reached the real thing, and no process is left"
 LEFT=0
