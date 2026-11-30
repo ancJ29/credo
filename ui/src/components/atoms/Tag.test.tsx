@@ -2,6 +2,7 @@ import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { draw } from '../../../tests/render';
 import { SIZES, TONES } from '../../design-system/tokens';
+import classes from './Tag.module.css';
 import { Tag } from './Tag';
 
 describe('Tag', () => {
@@ -38,8 +39,7 @@ describe('Tag', () => {
     draw(<Tag>HÙNG</Tag>);
 
     const badge = screen.getByText('HÙNG').closest('.mantine-Badge-root')!;
-    expect(badge.getAttribute('style')).toContain('flex: none');
-    expect(badge.getAttribute('style')).toContain('overflow: visible');
-    expect(screen.getByText('HÙNG').getAttribute('style')).toContain('text-overflow: clip');
+    expect(badge.className).toContain(classes.root);
+    expect(screen.getByText('HÙNG').className).toContain(classes.label);
   });
 });

@@ -1149,7 +1149,7 @@ describe('Gallery', () => {
       return within(frame.contentDocument!.body);
     };
     open(`${BASE}/organisms/record-list`);
-    expect(stateNames()).toEqual(['A table', 'Rows', 'Cards']);
+    expect(stateNames()).toEqual(['A table', 'Rows', 'Cards', 'Plain titles']);
     const table = framed('A table, at the PC’s width', 'wide');
     expect(table.getAllByRole('columnheader')).toHaveLength(5);
     fireEvent.click(table.getAllByRole('button', { name: SAMPLES.vi.person })[0]);

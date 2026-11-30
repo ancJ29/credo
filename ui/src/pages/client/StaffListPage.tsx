@@ -188,9 +188,7 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
       cells: [
         [department, position].filter((unit) => unit !== null),
         phoneShown(phone),
-        ...columns.map(
-          (field) => ownValueShown(field, person.extra[field.key], language) || t('staff.noValue'),
-        ),
+        ...columns.map((field) => ownValueShown(field, person.extra[field.key], language) || '—'),
       ],
       status: may.switch ? (
         <StatusSwitch name={person.name} on={!person.archived} onPress={act('switch')} />

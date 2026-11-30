@@ -22,7 +22,7 @@ export type SheetFoot = {
   start?: { label: string; onClick: () => void; danger?: boolean };
 };
 
-/** A record’s quick view over its list: a drawer from the right from 768 and a bottom sheet on a phone, drawn where it stands, never in a portal. Its head is a lead (the avatar), the title, tags and the line under them; a row of acts, the sections of fields (two to a row, one on a phone) and a foot that stays in view, an act at the start that opens a confirm, in the danger tone where it is a danger and never filled, the main at the end. */
+/** A record’s quick view over its list: a drawer from the right edge of the screen from 768, never wider than the screen, and a bottom sheet on a phone, drawn where it stands, never in a portal. Its head is a lead (the avatar), the title, tags and the line under them; a row of acts, the sections of fields (two to a row, one on a phone) and a foot that stays in view, an act at the start that opens a confirm, in the danger tone where it is a danger and never filled, the main at the end. */
 export function Sheet({
   opened,
   onClose,

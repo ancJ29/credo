@@ -559,7 +559,6 @@ export const en = {
     filters: 'Filters',
     filtersNone: 'No filter set',
     filtersSet: '{{count}} filters set',
-    noValue: '—',
     viewQuick: 'Quick view',
     openProfile: 'Open profile',
     editInfo: 'Edit details',

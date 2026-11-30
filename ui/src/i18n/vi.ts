@@ -561,7 +561,6 @@ export const vi: Dictionary = {
     filters: 'Bộ lọc',
     filtersNone: 'Chưa chọn bộ lọc nào',
     filtersSet: '{{count}} bộ lọc đang chọn',
-    noValue: '—',
     viewQuick: 'Xem nhanh',
     openProfile: 'Mở hồ sơ',
     editInfo: 'Sửa thông tin',

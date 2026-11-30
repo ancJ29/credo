@@ -54,8 +54,8 @@ describe('the staff list', () => {
       'LNguyễn Thị LanLanEMP-0001',
       'Văn phòngQuản lý',
       '0903 111 001',
-      '',
-      '',
+      '—',
+      '—',
       words.staff.chipActive,
       '',
     ]);

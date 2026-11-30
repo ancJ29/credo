@@ -31,7 +31,7 @@ function threeWays(
 }
 
 /** The seven kinds of field, worded by the dictionary where a screen says it, and the staff list's filter bar. */
-export const FieldStates: { name: string; node: ReactNode; phone?: true }[] = [
+export const FieldStates: { name: string; node: ReactNode }[] = [
   { name: 'Text', node: <TextField /> },
   { name: 'Password', node: <PasswordField /> },
   { name: 'Number', node: <NumberField /> },
@@ -40,7 +40,7 @@ export const FieldStates: { name: string; node: ReactNode; phone?: true }[] = [
   { name: 'File', node: <FileField /> },
   { name: 'Colour', node: <ColourField /> },
   { name: 'Filter bar', node: <FilterBar /> },
-  { name: 'Filters folded', node: <FilterFold />, phone: true as const },
+  { name: 'Filters folded', node: <FilterFold /> },
 ];
 
 /** A text field: the staff code, its rule as the hint and its refusal as the error. */
