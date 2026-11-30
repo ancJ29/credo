@@ -1343,7 +1343,7 @@ export const GUIDELINE: {
       ],
       fixes: [
         'Its frame: Mantine’s bordered paper, a line a row.',
-        'A met line ticked, one not met marked and dimmed; each is said to a reader of the screen as met or not met, in their language.',
+        'A met line ticked, one not met marked and dimmed in a square dashed box, never a round one; each is said to a reader of the screen as met or not met, in their language.',
         'Its order: the lines as given.',
       ],
       states: [
@@ -1641,6 +1641,7 @@ export const GUIDELINE: {
       fixes: [
         'The group’s tick: ticked when every item is, a dash when some are, empty when none; pressed, it ticks all, or clears all when all were ticked.',
         'Its items: in the order given, each its own tick, under the group’s.',
+        'Its ticks are square boxes, never round: a round control means one of several, a square one means any number.',
       ],
       states: [
         { name: 'All ticked', line: 'The group’s tick is ticked, every item ticked.' },

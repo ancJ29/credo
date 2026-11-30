@@ -54,6 +54,10 @@ export const vi: Dictionary = {
   },
   settings: {
     title: 'Cài đặt',
+    titleIn: 'Cài đặt › {{group}}',
+    savesWithBar: 'Thay đổi chỉ được lưu khi bạn bấm Lưu; nút Lưu hiện ra khi bạn sửa.',
+    savesWithPictures:
+      'Ảnh được lưu ngay khi chọn; phần còn lại lưu bằng nút Lưu, hiện ra khi bạn sửa.',
     basics: 'Thông tin cơ bản',
     intro: 'Thiết lập chung của công ty. Mỗi nhóm lưu riêng.',
     name: 'Tên công ty',
@@ -68,7 +72,14 @@ export const vi: Dictionary = {
     logoOnColourRemove: 'Xóa logo cho thanh tiêu đề màu',
     logoTooLarge: 'Tệp lớn hơn {{max}} KB nên chưa được tải lên.',
     logoNotImage: 'Tệp không đúng định dạng hình ảnh. Vui lòng thử lại.',
-    colour: 'Hoặc mã màu',
+    colour: 'Hoặc nhập mã màu',
+    colourOwn: 'Màu riêng {{colour}}',
+    whiteHeaderHint:
+      'Bật thì thanh tiêu đề trắng, chữ và logo có màu; tắt thì thanh mang màu thương hiệu.',
+    whiteMenuHint: 'Bật thì menu bên trắng; tắt thì menu mang màu thương hiệu.',
+    menuIconsHint: 'Bật thì menu thu gọn vẫn hiện biểu tượng; tắt thì chỉ hiện khi mở rộng.',
+    stateOn: 'Đang bật',
+    stateOff: 'Đang tắt',
     whiteHeader: 'Thanh tiêu đề màu trắng',
     whiteMenu: 'Menu bên màu trắng',
     menuIcons: 'Hiển thị biểu tượng khi thu gọn menu',
@@ -488,8 +499,12 @@ export const vi: Dictionary = {
     extraLine: 'Những mục credo đã bật cho công ty.',
     switchesOn: 'Credo đã bật cho công ty: {{items}}. Muốn đổi, hãy liên hệ credo.',
     switchesNone: 'Credo chưa bật mục nào cho công ty.',
-    departmentsLine: 'Phòng ban còn người thì không xoá được.',
-    positionsLine: 'Quyền có thể đặt theo chức vụ, trong trang Quyền.',
+    departmentsLine:
+      'Tick quyền ngay trong từng phòng ban. Quyền riêng của người thắng quyền chức vụ, quyền chức vụ thắng quyền phòng ban. Phòng ban còn người thì không xóa được.',
+    positionsLine:
+      'Quyền của chức vụ đặt ngay tại đây: mở một chức vụ để chọn. Quyền riêng của một người đặt ở thẻ Quyền trong hồ sơ của họ.',
+    permsDepartment: 'Quyền của phòng ban',
+    permsPosition: 'Quyền của chức vụ',
     ownLine: 'Thông tin công ty muốn ghi thêm ngoài các mục cố định.',
     numberingLine: 'Cách đặt mã khi để trống.',
     fieldStartDate: 'Ngày bắt đầu làm việc',

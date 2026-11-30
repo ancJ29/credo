@@ -159,6 +159,7 @@ export function BrandingPage({
                 <ChangedField key={field} changed={was(field)} row>
                   <Switch
                     label={t(`settings.${field}`)}
+                    description={`${t(draft[field] ? 'settings.stateOn' : 'settings.stateOff')}. ${t(`settings.${field}Hint`)}`}
                     labelPosition="left"
                     classNames={{ body: classes.switchBody }}
                     checked={draft[field]}

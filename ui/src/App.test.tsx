@@ -1210,7 +1210,10 @@ describe('the tab and the page’s language', () => {
     await userEvent.type(screen.getByLabelText(labelled(words.auth.password)), 'pw');
     await userEvent.click(screen.getByRole('button', { name: words.auth.submit }));
     expect(
-      await screen.findByRole('heading', { level: 2, name: words.settings.group.branding.name }),
+      await screen.findByRole('heading', {
+        level: 2,
+        name: words.settings.titleIn.replace('{{group}}', words.settings.group.branding.name),
+      }),
     ).toBeTruthy();
   });
 });

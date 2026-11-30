@@ -239,8 +239,14 @@ function SettingsForm({
     <Stack gap="lg">
       <BackLink href={settingsAddress()}>{t('settings.title')}</BackLink>
       <PageHeader
-        title={name}
-        subtitle={isSaved(found) ? t(`settings.group.${found.id}.line`) : undefined}
+        title={t('settings.titleIn', { group: name })}
+        subtitle={
+          isSaved(found)
+            ? `${t(`settings.group.${found.id}.line`)} ${t(
+                found.id === 'branding' ? 'settings.savesWithPictures' : 'settings.savesWithBar',
+              )}`
+            : undefined
+        }
         actions={
           outcome === 'saved' && (
             <Text role="status" fw={WEIGHTS.label} c={TONES.success}>
@@ -252,15 +258,7 @@ function SettingsForm({
       {isSaved(found) ? (
         savedPage(found)
       ) : (
-        <PageState
-          state="empty"
-          title={t('settings.comingTitle')}
-          add={
-            <ActionButton meaning="other" to={settingsAddress()}>
-              {t('settings.comingBack')}
-            </ActionButton>
-          }
-        >
+        <PageState state="empty">
           {t('settings.comingText', { group: name.toLocaleLowerCase() })}
         </PageState>
       )}

@@ -167,7 +167,10 @@ describe('the company’s optional fields', () => {
 
   it('The staff page keeps the fields and the numbering through a save of the departments, and credo’s switches as they were', async () => {
     const { api } = openApp('/settings/staff');
-    await screen.findByRole('heading', { level: 2, name: words.settings.group.staff.name });
+    await screen.findByRole('heading', {
+      level: 2,
+      name: words.settings.titleIn.replace('{{group}}', words.settings.group.staff.name),
+    });
     const row = await screen.findByRole('button', {
       name: words.setup.edit.replace('{{name}}', 'Kho'),
     });
@@ -219,7 +222,10 @@ describe('the company’s own fields', () => {
     SLOW,
     async () => {
       const { api } = openApp('/settings/staff');
-      await screen.findByRole('heading', { level: 2, name: words.settings.group.staff.name });
+      await screen.findByRole('heading', {
+        level: 2,
+        name: words.settings.titleIn.replace('{{group}}', words.settings.group.staff.name),
+      });
 
       await user.click(screen.getByRole('button', { name: words.setup.ownAdd }));
       await enter(lastOf(starting(words.setup.ownKey)), 'shoe');
@@ -356,7 +362,10 @@ describe('the company’s own fields', () => {
      * the whole page's accessibility tree. */
     const openSetup = async () => {
       const { api } = openApp('/settings/staff');
-      await screen.findByRole('heading', { level: 2, name: words.settings.group.staff.name });
+      await screen.findByRole('heading', {
+        level: 2,
+        name: words.settings.titleIn.replace('{{group}}', words.settings.group.staff.name),
+      });
       return {
         api,
         save: () => user.click(screen.getByRole('button', { name: words.settings.save })),
@@ -434,7 +443,10 @@ describe('the company’s own fields', () => {
 
   it('An option is renamed in the language shown, and a company with no field of its own says so', async () => {
     const { api } = openApp('/settings/staff');
-    await screen.findByRole('heading', { level: 2, name: words.settings.group.staff.name });
+    await screen.findByRole('heading', {
+      level: 2,
+      name: words.settings.titleIn.replace('{{group}}', words.settings.group.staff.name),
+    });
 
     await user.click(await screen.findByRole('button', { name: edit('Loại hợp đồng') }));
     await user.clear(screen.getAllByLabelText(words.setup.ownOptionEn)[0]);
@@ -461,7 +473,10 @@ describe('the company’s own fields', () => {
 
   it('A field’s key is fixed once it is saved', async () => {
     openApp('/settings/staff');
-    await screen.findByRole('heading', { level: 2, name: words.settings.group.staff.name });
+    await screen.findByRole('heading', {
+      level: 2,
+      name: words.settings.titleIn.replace('{{group}}', words.settings.group.staff.name),
+    });
 
     await user.click(await screen.findByRole('button', { name: edit('Loại hợp đồng') }));
     expect(screen.getByDisplayValue('contract').hasAttribute('readonly')).toBe(true);
@@ -494,7 +509,10 @@ describe('the numbering', () => {
 
   it('The root sets the prefix and the digits, sees the first code they give, and a numbering the BFF would refuse is said and not sent', async () => {
     const { api } = openApp('/settings/staff');
-    await screen.findByRole('heading', { level: 2, name: words.settings.group.staff.name });
+    await screen.findByRole('heading', {
+      level: 2,
+      name: words.settings.titleIn.replace('{{group}}', words.settings.group.staff.name),
+    });
     expect(
       screen.getByText(words.setup.numberingExample.replace('{{code}}', 'EMP-0001')),
     ).toBeTruthy();

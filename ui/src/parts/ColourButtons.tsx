@@ -1,12 +1,13 @@
-import { Text } from '@mantine/core';
+import { Group, Text } from '@mantine/core';
 import { IconCheck } from '@tabler/icons-react';
 import { type CSSProperties, useId } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Tag } from '../components/atoms/Tag';
 import { PALETTES, paletteOfColour } from '../design-system/palettes';
 import { ICON_SIZES, WEIGHTS } from '../design-system/tokens';
 import classes from './settings.module.css';
 
-/** The six stock palettes as one group of buttons, each a swatch and its name; the one whose shade 7 is the colour is checked (the brand's border and tint, and a check on its swatch), none for any other colour. A press tells the screen the palette's shade 7. Each button is a radio, so the arrow keys move among them. */
+/** The six stock palettes as one group of buttons, each a swatch and its name; the one whose shade 7 is the colour is checked (the brand's border and tint, and a check on its swatch), none for any other colour, which a tag beside the heading then names as the company's own. A press tells the screen the palette's shade 7. Each button is a radio, so the arrow keys move among them. */
 export function ColourButtons({
   colour,
   onPick,
@@ -20,9 +21,12 @@ export function ColourButtons({
   const picked = paletteOfColour(colour)?.name;
   return (
     <div>
-      <Text id={labelId} size="sm" fw={WEIGHTS.label} mb="xs">
-        {t('settings.palette')}
-      </Text>
+      <Group gap="xs" mb="xs">
+        <Text id={labelId} size="sm" fw={WEIGHTS.label}>
+          {t('settings.palette')}
+        </Text>
+        {picked === undefined && <Tag meaning="info">{t('settings.colourOwn', { colour })}</Tag>}
+      </Group>
       <div role="radiogroup" aria-labelledby={labelId} className={classes.palette}>
         {PALETTES.map((palette) => (
           <label

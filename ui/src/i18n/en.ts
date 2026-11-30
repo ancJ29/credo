@@ -53,6 +53,11 @@ export const en = {
   },
   settings: {
     title: 'Settings',
+    titleIn: 'Settings › {{group}}',
+    savesWithBar:
+      'Changes are saved only when you press Save; the Save button appears when you edit.',
+    savesWithPictures:
+      'Pictures are saved as soon as you choose them; the rest is saved with the Save button, which appears when you edit.',
     basics: 'Basic information',
     intro: "The company's settings. Each group saves on its own.",
     name: 'Company name',
@@ -67,7 +72,15 @@ export const en = {
     logoOnColourRemove: 'Remove logo for the colored header',
     logoTooLarge: 'File exceeds {{max}} KB and was not uploaded.',
     logoNotImage: 'Invalid file format. Please upload an image.',
-    colour: 'Or a color code',
+    colour: 'Or enter a color code',
+    colourOwn: 'Own color {{colour}}',
+    whiteHeaderHint:
+      'On: the header is white, with colored text and logo. Off: it takes the brand color.',
+    whiteMenuHint: 'On: the side menu is white. Off: it takes the brand color.',
+    menuIconsHint:
+      'On: the collapsed menu still shows its icons. Off: they show only when it is open.',
+    stateOn: 'On now',
+    stateOff: 'Off now',
     whiteHeader: 'White header',
     whiteMenu: 'White menu',
     menuIcons: 'Show icons when menu is collapsed',
@@ -485,8 +498,12 @@ export const en = {
     extraLine: 'What credo has turned on for your company.',
     switchesOn: 'Credo has turned on for your company: {{items}}. To change this, contact credo.',
     switchesNone: 'Credo has not turned on any item for your company.',
-    departmentsLine: 'A department that still has people cannot be removed.',
-    positionsLine: 'Permissions can be set by position, on the permissions page.',
+    departmentsLine:
+      "Tick permissions right in each department. A person's own permission beats the position's, and the position's beats the department's. A department that still has people cannot be removed.",
+    positionsLine:
+      "A position's permissions are set right here: open a position to choose. A person's own permissions are set on the Permissions tab of their record.",
+    permsDepartment: "The department's permissions",
+    permsPosition: "The position's permissions",
     ownLine: 'What the company wants recorded beyond the fixed items.',
     numberingLine: 'How a code is made when it is left empty.',
     fieldStartDate: 'Start date',
