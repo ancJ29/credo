@@ -2883,6 +2883,8 @@ describe('Gallery', () => {
       fireEvent.click(box);
       expect(box.checked).toBe(!was);
     }
+    // The save is a sample's: it sends nothing and leaves the page where it is.
+    fireEvent.click(first.getByRole('button', { name: DICTIONARIES.en.operator.switchesSave }));
     // The id card was ticked: unticking it takes it out of the group.
     const card = first.getByRole<HTMLInputElement>('checkbox', {
       name: DICTIONARIES.en.setup.fieldIdCard,
