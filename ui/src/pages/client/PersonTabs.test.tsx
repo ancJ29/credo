@@ -257,8 +257,8 @@ describe('a person’s page where the company or the person lacks something', ()
   it('falls back to the profile when the tab open goes: a person switched off has no permissions tab', async () => {
     openApp(at('EMP-0006'));
     await toTab(words.person.tab.permissions);
-    await user.click(await screen.findByRole('button', { name: words.person.moreActs }));
-    await user.click(screen.getByRole('menuitem', { name: words.person.switchOff }));
+    await toTab(words.person.tab.profile);
+    await user.click(await screen.findByRole('button', { name: words.person.switchOff }));
     await user.click(
       within(screen.getByRole('dialog')).getByRole('button', {
         name: words.person.switchOffConfirm,

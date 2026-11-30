@@ -14,11 +14,10 @@ import { Group, Stack } from '@mantine/core';
 import {
   IconKey,
   IconLock,
+  IconLockOpen,
   IconMail,
   IconPencil,
-  IconPower,
   IconQrcode,
-  IconUserCheck,
 } from '@tabler/icons-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { type SubmitEvent, useEffect, useRef, useState } from 'react';
@@ -28,6 +27,7 @@ import { ActionButton } from '../../components/atoms/ActionButton';
 import { ActionMenu, type MenuAct } from '../../components/atoms/ActionMenu';
 import { PersonAvatar } from '../../components/atoms/PersonAvatar';
 import { FormMessage } from '../../components/molecules/FormMessage';
+import { DangerZone, type DangerRow } from '../../components/organisms/DangerZone';
 import { PageTabs } from '../../components/organisms/PageTabs';
 import { SaveBar } from '../../components/organisms/SaveBar';
 import { Loaded } from '../../frame/Loaded';
@@ -273,13 +273,16 @@ function PersonForm({
           },
         ]
       : []),
-    ...(canSwitch && working && !editing
+  ];
+  // The dangerous acts are the zone's alone, on the profile tab, and not while the details are boxes.
+  const dangerRows: DangerRow[] = [
+    ...(canSwitch && working
       ? [
           {
-            label: t('person.switchOff'),
-            icon: <IconPower size={ICON_SIZES.field} />,
-            onClick: () => setDialog('switch'),
-            danger: true,
+            title: t('person.switchOff'),
+            line: t('person.lockLine'),
+            icon: <IconLock size={ICON_SIZES.field} />,
+            onAct: () => setDialog('switch'),
           },
         ]
       : []),
@@ -307,7 +310,7 @@ function PersonForm({
       {canSwitch && !working && (
         <ActionButton
           meaning="other"
-          icon={<IconUserCheck size={ICON_SIZES.button} />}
+          icon={<IconLockOpen size={ICON_SIZES.button} />}
           onClick={() => setDialog('switch')}
         >
           {t('person.switchOn')}
@@ -343,6 +346,7 @@ function PersonForm({
           newer={editing ? newer : {}}
           today={page.today()}
           onOpenCode={() => setDialog('code')}
+          danger={!editing && dangerRows.length > 0 ? <DangerZone rows={dangerRows} /> : undefined}
         />
         {editing && changed.length > 0 && (
           <SaveBar

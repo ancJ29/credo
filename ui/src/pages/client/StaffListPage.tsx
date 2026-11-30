@@ -22,10 +22,8 @@ import {
   IconMail,
   IconPencil,
   IconPlus,
-  IconPower,
   IconQrcode,
   IconSearch,
-  IconUserCheck,
   IconExternalLink,
 } from '@tabler/icons-react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -268,20 +266,6 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
                 label: t('person.emailOpen'),
                 icon: <IconMail size={ICON_SIZES.field} />,
                 onClick: act('email'),
-              },
-            ]
-          : []),
-        ...(may.switch
-          ? [
-              {
-                label: t(person.archived ? 'person.switchOn' : 'person.switchOff'),
-                icon: person.archived ? (
-                  <IconUserCheck size={ICON_SIZES.field} />
-                ) : (
-                  <IconPower size={ICON_SIZES.field} />
-                ),
-                onClick: act('switch'),
-                danger: !person.archived,
               },
             ]
           : []),

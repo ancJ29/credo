@@ -383,10 +383,10 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
     await expect(page.getByLabel(words.person.passwordShown)).toBeVisible();
     await at('staff-6-password', [page.getByLabel(words.person.passwordShown)]);
 
-    // 7. Switching off, after a check in a dialog.
+    // 7. Locking the account from the person's danger zone, after a check in a dialog.
     await open(page, language, { path: '/staff' });
     await personNamed(page, 'Đặng Hoài Nam', language);
-    await fromMenu(words.person.switchOff);
+    await press(words.person.switchOff);
     await expect(
       page
         .getByRole('dialog')

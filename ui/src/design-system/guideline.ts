@@ -845,6 +845,44 @@ export const GUIDELINE: {
       used: true,
     },
     {
+      part: 'DangerZone',
+      takes: [
+        {
+          prop: 'rows',
+          is: 'content',
+          line: 'The record’s dangerous acts: for each, its title, the line that says what it does, the icon of its button and what the button does.',
+        },
+      ],
+      decides: [
+        { what: 'Its padding.', from: [{ table: 'TOKENS', key: 'cardPadding' }] },
+        {
+          what: 'The gap between its title and its rows.',
+          from: [{ table: 'SPACING', key: 'md' }],
+        },
+        {
+          what: 'Its tint, its edge and its title’s colour: the danger tone’s.',
+          from: [{ table: 'TONES', key: 'danger' }],
+        },
+        { what: 'Its title’s style.', from: [{ table: 'TYPE', key: 'sectionLabel' }] },
+        { what: 'A row’s line under its title.', from: [{ table: 'TYPE', key: 'caption' }] },
+        { what: 'A row’s title.', from: [{ table: 'WEIGHTS', key: 'emphasis' }] },
+        { what: 'The warning triangle’s size.', from: [{ table: 'ICON_SIZES', key: 'inline' }] },
+      ],
+      fixes: [
+        'Its title: “Vùng nguy hiểm”, in capitals beside a warning triangle; a screen does not word it.',
+        'Its buttons: framed icon buttons named by the row’s title, never red, since red is a delete’s last step, in its dialog.',
+        'Its rows: parted by a dashed line.',
+      ],
+      states: [
+        { name: 'Two rows', tone: 'danger', line: 'Lock the account and delete the person.' },
+        { name: 'One row', tone: 'danger', line: 'A locked person: the delete alone.' },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/components/organisms/DangerZone.test.tsx' },
+      followed: 'yes',
+      used: true,
+    },
+    {
       part: 'DetailColumns',
       takes: [
         { prop: 'main', is: 'content', line: 'The blocks that identify the record.' },
