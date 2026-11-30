@@ -106,8 +106,6 @@ export function DataTable({
                 <Table.Th
                   key={heading}
                   ta={number ? 'right' : undefined}
-                  // The grip inside has its own name; the heading's is its words.
-                  aria-label={storeAs ? heading : undefined}
                   style={{
                     ...lineOf(oneLine),
                     ...(storeAs
