@@ -90,7 +90,7 @@ async function walk(page: Page, language: Language, width: number) {
   // 2. One's own passkeys: when each was added and last used.
   await open(page, language, { path: '/operator/passkeys', operator: true });
   await expect(title(words.passkey.title)).toBeVisible();
-  await expect(page.getByRole('cell', { name: words.passkey.never, exact: true })).toBeVisible();
+  await expect(page.getByText(words.passkey.never, { exact: true }).first()).toBeVisible();
   await expect(page.getByRole('button', { name: words.passkey.add, exact: true })).toBeVisible();
   await at('pk-2-passkeys');
 
@@ -156,6 +156,8 @@ async function walkFull(page: Page, language: Language, width: number) {
     shot(page, screen, language, width, mask);
   const words = DICTIONARIES[language];
   const link = required(STACK_ENV.CREDO_OPERATOR_LINK);
+  /** One match for each passkey listed, at any width: the table, the rows and the cards each title a key by the day it was added. */
+  const keys = () => page.getByText(words.passkey.keyOf.split('{{day}}')[0] ?? '');
   const title = (heading: string) => page.getByRole('heading', { level: 2, name: heading });
   const field = (label: string) => page.getByRole('textbox', { name: exactly(label) });
   const press = (name: string) => page.getByRole('button', { name, exact: true }).click();
@@ -223,7 +225,7 @@ async function walkFull(page: Page, language: Language, width: number) {
   expect(hers, 'the sign-in keeps the operator’s handle on the device').toBeTruthy();
   await openFull(page, language, hers, '/operator/passkeys');
   await expect(title(words.passkey.title)).toBeVisible();
-  await expect(page.getByRole('row')).toHaveCount(1 + 1);
+  await expect(keys()).toHaveCount(1);
   const addOptions = '**/api/operator/passkeys/options';
   await page.route(addOptions, async (route) => {
     const reply = await route.fetch();
@@ -232,14 +234,14 @@ async function walkFull(page: Page, language: Language, width: number) {
     await route.fulfill({ response: reply, json: body });
   });
   await press(words.passkey.add);
-  await expect(page.getByRole('row')).toHaveCount(1 + 2);
+  await expect(keys()).toHaveCount(2);
   await page.unroute(addOptions);
 
   // 2. One's own passkeys: the data set's two, at their fixed days, as the stack gave them.
   await openFull(page, language, handle, '/operator/passkeys');
   await expect(title(words.passkey.title)).toBeVisible();
-  await expect(page.getByRole('row')).toHaveCount(1 + DEMO_PASSKEYS.length);
-  await expect(page.getByRole('cell', { name: words.passkey.never, exact: true })).toBeVisible();
+  await expect(keys()).toHaveCount(DEMO_PASSKEYS.length);
+  await expect(page.getByText(words.passkey.never, { exact: true }).first()).toBeVisible();
   await expect(page.getByRole('button', { name: words.passkey.add, exact: true })).toBeVisible();
   await picture('pk-2-passkeys');
 

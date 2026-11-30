@@ -1,15 +1,13 @@
-import { Stack, Text } from '@mantine/core';
 import type { ParseKeys } from 'i18next';
 import { useTranslation } from 'react-i18next';
-import { PageHeader } from '../../components/organisms/PageHeader';
+import { PageShell } from '../../parts/PageShell';
 
-/** A section nothing is built for yet: its name, and that it is coming. */
+/** A section nothing is built for yet: its name, and that it is coming, as the subtitle. */
 export function SoonPage({ label }: { label: ParseKeys }) {
   const { t } = useTranslation();
   return (
-    <Stack gap="xs">
-      <PageHeader title={t(label)} />
-      <Text c="dimmed">{t('operator.soon')}</Text>
-    </Stack>
+    <PageShell title={t(label)} subtitle={t('operator.soon')} status="ready">
+      {null}
+    </PageShell>
   );
 }

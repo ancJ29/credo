@@ -1,18 +1,18 @@
 import { type Language, type PasskeyItem } from '@credo/shared';
-import { Stack, Table, Text } from '@mantine/core';
-import { TableScroll } from '../../components/atoms/TableScroll';
-import { IconFingerprint } from '@tabler/icons-react';
+import { IconFingerprint, IconTrash } from '@tabler/icons-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { type Api } from '../../api';
 import { dayOf } from '../../day';
-import { Loaded } from '../../frame/Loaded';
 import { PasskeyAlreadyHere, PasskeyNotGiven, type Passkeys } from '../../passkeys';
 import { refusal, useLoad } from '../../page';
 import { touch } from '../../touch';
 import { FormMessage } from '../../components/molecules/FormMessage';
 import { ActionButton } from '../../components/atoms/ActionButton';
-import { PageHeader } from '../../components/organisms/PageHeader';
+import { RecordList, type RecordItem } from '../../components/organisms/RecordList';
+import { ICON_SIZES } from '../../design-system/tokens';
+import { PageShell } from '../../parts/PageShell';
+import { RemovePasskeyDialog } from '../../parts/RemovePasskeyDialog';
 
 type Props = { api: Api; passkeys: Passkeys; onSignedOut: () => void };
 
@@ -26,9 +26,9 @@ const NOTICE = {
   lastOne: 'passkey.lastOne',
 } as const;
 
-/** The signed-in operator's own passkeys: when each was added and last used, one more made on
- * this device, and each removable but the last. No secret is shown, and none is named: the days
- * tell them apart. */
+/** The signed-in operator's own passkeys, on `RecordList`: when each was added and last used, one
+ * more made on this device, and each removable but the last, behind a dialog that names it and asks.
+ * No secret is shown, and none is named: the days tell them apart. */
 export function PasskeysPage({ api, passkeys, onSignedOut }: Props) {
   const { t, i18n } = useTranslation();
   const language = i18n.language as Language;
@@ -37,6 +37,8 @@ export function PasskeysPage({ api, passkeys, onSignedOut }: Props) {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<Notice>(null);
   const list = changed ?? loaded.data ?? [];
+  /** The passkey whose removal the dialog asks about. */
+  const [asking, setAsking] = useState<PasskeyItem | null>(null);
 
   async function add() {
     setBusy(true);
@@ -69,58 +71,73 @@ export function PasskeysPage({ api, passkeys, onSignedOut }: Props) {
     setBusy(false);
   }
 
+  async function confirmRemove(passkey: PasskeyItem) {
+    await remove(passkey.id);
+    setAsking(null);
+  }
+
+  const itemOf = (passkey: PasskeyItem): RecordItem => {
+    const used =
+      passkey.lastUsedAt === null
+        ? t('passkey.never')
+        : t('passkey.usedLine', { day: dayOf(passkey.lastUsedAt, language) });
+    return {
+      key: passkey.id,
+      title: t('passkey.keyOf', { day: dayOf(passkey.addedAt, language) }),
+      subtitle: used,
+      lines: [used],
+      cells: [
+        passkey.lastUsedAt === null ? t('passkey.never') : dayOf(passkey.lastUsedAt, language),
+      ],
+      quick: [],
+      menu: [
+        {
+          label: t('passkey.remove'),
+          icon: <IconTrash size={ICON_SIZES.field} />,
+          onClick: () => setAsking(passkey),
+          danger: true,
+        },
+      ],
+    };
+  };
+
   return (
-    <Stack gap="lg">
-      <PageHeader
-        title={t('passkey.title')}
-        actions={
-          <ActionButton
-            meaning="main"
-            busy={busy}
-            icon={<IconFingerprint size={18} />}
-            onClick={() => void add()}
-          >
-            {t('passkey.add')}
-          </ActionButton>
-        }
-      />
-      <Text c="dimmed">{t('passkey.intro')}</Text>
+    <PageShell
+      title={t('passkey.title')}
+      subtitle={t('passkey.intro')}
+      actions={
+        <ActionButton
+          meaning="main"
+          busy={busy}
+          icon={<IconFingerprint size={ICON_SIZES.button} />}
+          onClick={() => void add()}
+        >
+          {t('passkey.add')}
+        </ActionButton>
+      }
+      status={loaded.status}
+      onRetry={loaded.reload}
+    >
       {notice && <FormMessage kind="error">{t(NOTICE[notice])}</FormMessage>}
-      <Loaded status={loaded.status} onRetry={loaded.reload}>
-        <TableScroll>
-          <Table>
-            <Table.Thead>
-              <Table.Tr>
-                <Table.Th>{t('passkey.colAdded')}</Table.Th>
-                <Table.Th>{t('passkey.colLastUsed')}</Table.Th>
-                <Table.Th />
-              </Table.Tr>
-            </Table.Thead>
-            <Table.Tbody>
-              {list.map((passkey) => (
-                <Table.Tr key={passkey.id}>
-                  <Table.Td>{dayOf(passkey.addedAt, language)}</Table.Td>
-                  <Table.Td>
-                    {passkey.lastUsedAt === null
-                      ? t('passkey.never')
-                      : dayOf(passkey.lastUsedAt, language)}
-                  </Table.Td>
-                  <Table.Td ta="right">
-                    <ActionButton
-                      meaning="other"
-                      disabled={busy}
-                      label={`${t('passkey.remove')}: ${dayOf(passkey.addedAt, language)}`}
-                      onClick={() => void remove(passkey.id)}
-                    >
-                      {t('passkey.remove')}
-                    </ActionButton>
-                  </Table.Td>
-                </Table.Tr>
-              ))}
-            </Table.Tbody>
-          </Table>
-        </TableScroll>
-      </Loaded>
-    </Stack>
+      <RecordList
+        words={{
+          person: t('passkey.colKey'),
+          status: '',
+          acts: t('staff.colActs'),
+          menu: t('person.moreActs'),
+          call: '',
+        }}
+        columns={[{ heading: t('passkey.colLastUsed') }]}
+        items={list.map(itemOf)}
+      />
+      {asking && (
+        <RemovePasskeyDialog
+          day={dayOf(asking.addedAt, language)}
+          busy={busy}
+          onConfirm={() => void confirmRemove(asking)}
+          onClose={() => setAsking(null)}
+        />
+      )}
+    </PageShell>
   );
 }

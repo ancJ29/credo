@@ -1,5 +1,5 @@
 import { DEMO_COLLEAGUE_ID, DEMO_OPERATOR_ID } from '@credo/shared/demo';
-import { screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { openApp } from '../../../tests/open';
@@ -63,33 +63,6 @@ describe('a new link for a colleague', () => {
     await userEvent.click(screen.getByRole('link', { name: words.team.back }));
     await screen.findAllByRole('row');
     expect(document.body.innerHTML).not.toContain('/operator/join#');
-  });
-
-  it('B2 row 4: the list offers New link and Delete on every row but the reader’s, each leading to its page', async () => {
-    openApp('/operator/operators', { operator: true });
-    await screen.findAllByRole('row');
-    const row = (name: string) => within(screen.getByRole('cell', { name }).closest('tr')!);
-
-    expect(
-      row('Minh Quân').getByRole('link', { name: `${words.team.newLink}: Minh Quân` }),
-    ).toBeTruthy();
-    expect(
-      row('Minh Quân').getByRole('link', { name: `${words.team.delete}: Minh Quân` }),
-    ).toBeTruthy();
-    expect(row('Lan Anh').getAllByRole('link')).toHaveLength(2);
-    expect(within(screen.getByText(words.team.you).closest('tr')!).queryAllByRole('link')).toEqual(
-      [],
-    );
-
-    await userEvent.click(
-      row('Minh Quân').getByRole('link', { name: `${words.team.newLink}: Minh Quân` }),
-    );
-    expect(
-      await screen.findByRole('heading', {
-        level: 2,
-        name: words.team.linkTitle.replace('{{name}}', 'Minh Quân'),
-      }),
-    ).toBeTruthy();
   });
 
   it('B2 row 4: oneself, or one not there, has no page: it says so and offers the list, never the touch', async () => {

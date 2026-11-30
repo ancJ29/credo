@@ -12,7 +12,7 @@ const words = DICTIONARIES.en;
 const open = (options: Parameters<typeof openApp>[1] = {}) =>
   openApp('/operator/passkeys', { operator: true, ...options });
 
-/** The rows of the list, as their texts: the day added, the day last used. */
+/** The rows of the list, as their texts: what the key's cell says, and the day last used. */
 const rows = () =>
   screen
     .getAllByRole('row')
@@ -23,6 +23,24 @@ const rows = () =>
         .slice(0, 2)
         .map((cell) => cell.textContent),
     );
+const moreActs = words.person.moreActs;
+const keyOf = (day: string, language: 'en' | 'vi' = 'en') =>
+  DICTIONARIES[language].passkey.keyOf.replace('{{day}}', day);
+const usedLine = (day: string) => words.passkey.usedLine.replace('{{day}}', day);
+
+/** Asks to remove the key added on a day: its menu, then its Delete. */
+async function askToRemove(day: string) {
+  const row = screen.getAllByRole('row').find((one) => within(one).queryByText(keyOf(day)))!;
+  await userEvent.click(within(row).getByRole('button', { name: moreActs }));
+  await userEvent.click(await screen.findByRole('menuitem', { name: words.passkey.remove }));
+}
+/** The dialog's own press, which does the removing. */
+const confirmRemoval = async () =>
+  userEvent.click(
+    within(await screen.findByRole('dialog')).getByRole('button', {
+      name: words.passkey.removeConfirm,
+    }),
+  );
 
 describe('the operator’s own passkeys', () => {
   it('lists each passkey by when it was added and when last used, and says so for one never used; no secret and no name', async () => {
@@ -33,12 +51,13 @@ describe('the operator’s own passkeys', () => {
     ).toBeTruthy();
     await screen.findAllByRole('row');
     expect(rows()).toEqual([
-      ['5 Oct 2026', '28 Oct 2026'],
-      ['25 Oct 2026', words.passkey.never],
+      [keyOf('5 Oct 2026') + usedLine('28 Oct 2026'), '28 Oct 2026'],
+      [keyOf('25 Oct 2026') + words.passkey.never, words.passkey.never],
     ]);
-    expect(
-      screen.getAllByRole('button', { name: new RegExp(`^${words.passkey.remove}: `) }),
-    ).toHaveLength(2);
+    // The intro is the title's subtitle; each key's delete waits in its menu, never bare on the row.
+    expect(screen.getByText(words.passkey.intro)).toBeTruthy();
+    expect(screen.getAllByRole('button', { name: moreActs })).toHaveLength(2);
+    expect(screen.queryByRole('button', { name: words.passkey.remove })).toBeNull();
     expect(screen.getByRole('button', { name: words.passkey.add })).toBeTruthy();
   });
 
@@ -49,7 +68,10 @@ describe('the operator’s own passkeys', () => {
       await screen.findByRole('heading', { level: 2, name: wordsVi.passkey.title }),
     ).toBeTruthy();
     await screen.findAllByRole('row');
-    expect(rows()[1]).toEqual(['25/10/2026', wordsVi.passkey.never]);
+    expect(rows()[1]).toEqual([
+      keyOf('25/10/2026', 'vi') + wordsVi.passkey.never,
+      wordsVi.passkey.never,
+    ]);
   });
 
   it('Adding one makes a passkey on this device and lists it beside the others, never used', async () => {
@@ -79,9 +101,8 @@ describe('the operator’s own passkeys', () => {
   it('The touch is asked before an add and before a remove, and a touch not given sends neither', async () => {
     const { api } = open({ cue: 'passkey:notGiven' });
     await screen.findAllByRole('row');
-    await userEvent.click(
-      screen.getByRole('button', { name: `${words.passkey.remove}: 5 Oct 2026` }),
-    );
+    await askToRemove('5 Oct 2026');
+    await confirmRemoval();
 
     expect((await screen.findByRole('alert')).textContent).toBe(words.passkey.notGiven);
     expect(api.operatorPasskeyConfirmOptions).toHaveBeenCalledExactlyOnceWith('remove');
@@ -104,20 +125,26 @@ describe('the operator’s own passkeys', () => {
   it('Removing one takes it off the list; removing the last says it cannot be removed, and it stays', async () => {
     const { api } = open();
     await screen.findAllByRole('row');
-    await userEvent.click(
-      screen.getByRole('button', { name: `${words.passkey.remove}: 5 Oct 2026` }),
-    );
+    await askToRemove('5 Oct 2026');
+    // Asked first: nothing is sent until the dialog's own press.
+    expect(
+      within(screen.getByRole('dialog'))
+        .getAllByRole('listitem')
+        .map((line) => line.textContent),
+    ).toEqual([words.passkey.removeGone, words.passkey.removeKept, words.team.undoneTitle]);
+    expect(api.operatorPasskeyRemove).not.toHaveBeenCalled();
+    await confirmRemoval();
 
     await waitFor(() => expect(screen.getAllByRole('row')).toHaveLength(1 + 1));
+    expect(screen.queryByRole('dialog')).toBeNull();
     expect(api.operatorPasskeyConfirmOptions).toHaveBeenCalledWith('remove');
     expect(api.operatorPasskeyRemove).toHaveBeenCalledExactlyOnceWith(
       DEMO_PASSKEYS[0]?.id,
       expect.objectContaining({ token: 'fake.token' }),
     );
 
-    await userEvent.click(
-      screen.getByRole('button', { name: `${words.passkey.remove}: 25 Oct 2026` }),
-    );
+    await askToRemove('25 Oct 2026');
+    await confirmRemoval();
     expect((await screen.findByRole('alert')).textContent).toBe(words.passkey.lastOne);
     expect(screen.getAllByRole('row')).toHaveLength(1 + 1);
   });
@@ -125,9 +152,8 @@ describe('the operator’s own passkeys', () => {
   it('A removal the service fails says it was not removed', async () => {
     open({ cue: 'operatorPasskeyRemove:503' });
     await screen.findAllByRole('row');
-    await userEvent.click(
-      screen.getByRole('button', { name: `${words.passkey.remove}: 5 Oct 2026` }),
-    );
+    await askToRemove('5 Oct 2026');
+    await confirmRemoval();
 
     expect((await screen.findByRole('alert')).textContent).toBe(words.passkey.removeFailed);
     expect(screen.getAllByRole('row')).toHaveLength(1 + 2);
@@ -160,11 +186,24 @@ describe('the operator’s own passkeys', () => {
     const { api } = open();
     await screen.findAllByRole('row');
     api.operatorPasskeyRemove.mockRejectedValueOnce(new ApiError(401));
-    await userEvent.click(
-      screen.getByRole('button', { name: `${words.passkey.remove}: 5 Oct 2026` }),
-    );
+    await askToRemove('5 Oct 2026');
+    await confirmRemoval();
 
     expect(await screen.findByRole('dialog', { name: words.passkey.endedTitle })).toBeTruthy();
+    expect(screen.getAllByRole('row')).toHaveLength(1 + 2);
+  });
+
+  it('Cancelling the dialog removes nothing, and asks for no touch', async () => {
+    const { api } = open();
+    await screen.findAllByRole('row');
+    await askToRemove('5 Oct 2026');
+    await userEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: words.parts.cancel }),
+    );
+
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(api.operatorPasskeyConfirmOptions).not.toHaveBeenCalled();
+    expect(api.operatorPasskeyRemove).not.toHaveBeenCalled();
     expect(screen.getAllByRole('row')).toHaveLength(1 + 2);
   });
 });

@@ -55,18 +55,14 @@ export function DeleteOperatorPage({ api, passkeys, onSignedOut }: Props) {
     setBusy(false);
   }
 
-  const back = (
-    <ActionButton meaning="other" to="/operator/operators">
-      {t('team.back')}
-    </ActionButton>
-  );
-
   return (
     <Loaded status={loaded.status} onRetry={loaded.reload}>
       {!colleague ? (
         <Stack align="flex-start" gap="lg">
           <PageState state="notFound">{t('team.unknown')}</PageState>
-          {back}
+          <ActionButton meaning="other" to="/operator/operators">
+            {t('team.back')}
+          </ActionButton>
         </Stack>
       ) : (
         <PageShell
@@ -85,7 +81,9 @@ export function DeleteOperatorPage({ api, passkeys, onSignedOut }: Props) {
                 <ActionButton meaning="danger" busy={busy} onClick={() => void give()}>
                   {t('team.deleteMake')}
                 </ActionButton>
-                {back}
+                <ActionButton meaning="other" to="/operator/operators">
+                  {t('parts.cancel')}
+                </ActionButton>
               </ActionRow>
             </Stack>
           </Panel>

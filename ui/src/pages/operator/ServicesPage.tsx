@@ -1,6 +1,5 @@
 import { type Language } from '@credo/shared';
-import { Badge, Group, Paper, Stack, Text } from '@mantine/core';
-import { PageState } from '../../components/organisms/PageState';
+import { Badge, Group, Stack, Text } from '@mantine/core';
 import { IconRefresh } from '@tabler/icons-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -10,7 +9,8 @@ import { refusal } from '../../page';
 import { TONES, TYPE } from '../../design-system/tokens';
 import { FormMessage } from '../../components/molecules/FormMessage';
 import { ActionButton } from '../../components/atoms/ActionButton';
-import { PageHeader } from '../../components/organisms/PageHeader';
+import { Panel } from '../../components/organisms/Panel';
+import { PageShell } from '../../parts/PageShell';
 
 type Props = {
   api: Api;
@@ -99,27 +99,23 @@ export function ServicesPage({ api, build, onSignedOut }: Props) {
   }, [check]);
 
   return (
-    <Stack gap="lg">
-      <PageHeader
-        title={t('nav.services')}
-        actions={
-          <ActionButton
-            meaning="other"
-            busy={busy}
-            icon={<IconRefresh size={18} />}
-            onClick={() => void check()}
-          >
-            {t('services.checkNow')}
-          </ActionButton>
-        }
-      />
-      <Text c="dimmed">{t('services.intro')}</Text>
-      {found === null ? (
-        <PageState state="loading" />
-      ) : (
-        <Report found={found} build={build} language={language} />
-      )}
-    </Stack>
+    <PageShell
+      title={t('nav.services')}
+      subtitle={t('services.intro')}
+      actions={
+        <ActionButton
+          meaning="other"
+          busy={busy}
+          icon={<IconRefresh size={18} />}
+          onClick={() => void check()}
+        >
+          {t('services.checkNow')}
+        </ActionButton>
+      }
+      status={found === null ? 'loading' : 'ready'}
+    >
+      {found !== null && <Report found={found} build={build} language={language} />}
+    </PageShell>
   );
 }
 
@@ -171,7 +167,7 @@ function Report({
       )}
       <Stack gap="sm">
         {rows.map((row) => (
-          <Paper key={row.id} withBorder p="md" radius="md" aria-label={t(NAME[row.id][0])}>
+          <Panel key={row.id}>
             <Group justify="space-between" align="flex-start" wrap="nowrap">
               <Stack gap={2}>
                 <Text {...TYPE.bodyStrong}>{t(NAME[row.id][0])}</Text>
@@ -181,7 +177,7 @@ function Report({
                 {t(STATE[row.state])}
               </Badge>
             </Group>
-            <Group gap="md" mt="sm">
+            <Group gap="md">
               <Text size="sm">
                 {t('services.build')}: <code>{shortBuild(row.build)}</code>
               </Text>
@@ -192,7 +188,7 @@ function Report({
               )}
               {row.ms !== null && <Text size="sm">{t('services.time', { ms: row.ms })}</Text>}
             </Group>
-          </Paper>
+          </Panel>
         ))}
       </Stack>
       {ok && (

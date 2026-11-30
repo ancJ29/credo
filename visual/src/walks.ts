@@ -1049,8 +1049,8 @@ export const WALKS: Walk[] = [
         path: 'main',
         scene: { path: '/operator/passkeys', operator: true },
         sentence: {
-          en: 'One’s own passkeys: when each was added and last used, add one, remove one',
-          vi: 'Khóa truy cập của mình: ngày thêm và dùng lần cuối, thêm, xóa',
+          en: 'One’s own passkeys: when each was added and last used, add one, remove one from its ⋯ menu after a confirm',
+          vi: 'Khóa truy cập của mình: ngày thêm và dùng lần cuối, thêm, xóa trong menu ⋯ sau khi xác nhận',
         },
         question: 'Would you keep a second passkey here, and tell them apart?',
       },
@@ -2870,11 +2870,11 @@ export const WALKS: Walk[] = [
         path: 'main',
         scene: { path: '/operator/operators', operator: true },
         sentence: {
-          en: 'The operators: name, state, added by whom (“—” once that one is deleted) and when, passkeys, last sign-in; you marked; every other row offers New link and Delete',
-          vi: 'Các người vận hành: tên, trạng thái, ai thêm (“—” khi người đó đã bị xóa) và khi nào, khóa truy cập, lần đăng nhập gần nhất; bạn được đánh dấu; mỗi dòng còn lại có Đường dẫn mới và Xóa',
+          en: 'The operators: name with who added them (“—” once that one is deleted) and when, passkeys, last sign-in, state as a tag; you tagged; an invited one offers New link, every other row but yours a Delete in its ⋯ menu',
+          vi: 'Các người vận hành: tên kèm ai thêm (“—” khi người đó đã bị xóa) và khi nào, khóa truy cập, lần đăng nhập gần nhất, trạng thái dạng nhãn; bạn được gắn nhãn; người đang được mời có Tạo liên kết mới, mỗi dòng còn lại trừ dòng của bạn có Xóa trong menu ⋯',
         },
         question:
-          'Is this who you expect may sign in, and does every row but yours offer a new link and a delete?',
+          'Is this who you expect may sign in, and would you find the delete of a row in its menu?',
       },
       {
         id: 'tm-2-name',

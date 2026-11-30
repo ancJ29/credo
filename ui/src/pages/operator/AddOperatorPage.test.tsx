@@ -52,7 +52,7 @@ describe('adding an operator', () => {
 
     await userEvent.click(screen.getByRole('link', { name: words.team.back }));
     await screen.findAllByRole('row');
-    const row = (await screen.findByRole('cell', { name: 'Thu Hà' })).closest('tr')!;
+    const row = (await screen.findByText('Thu Hà')).closest('tr')!;
     expect(row.textContent).toContain(words.team.invited);
     expect(row.textContent).toContain('operator');
     expect(document.body.innerHTML).not.toContain('fake-join-link');
@@ -76,7 +76,7 @@ describe('adding an operator', () => {
     expect((await nameBox()).value).toBe(' LAN anh ');
     expect(screen.queryByRole('heading', { name: words.team.addedTitle })).toBeNull();
     expect(api.addOperator).toHaveBeenCalledOnce();
-    await userEvent.click(screen.getByRole('link', { name: words.team.back }));
+    await userEvent.click(screen.getByRole('link', { name: words.parts.cancel }));
     await screen.findAllByRole('row');
     expect(screen.getAllByRole('row')).toHaveLength(1 + 3);
   });
