@@ -651,8 +651,8 @@ describe('a code changed', () => {
   it('Only the root changes a code: no one else is offered it, nor is a person who left', async () => {
     const office = openApp(readAt('EMP-0002'), { as: 'EMP-0001' });
     await screen.findByRole('heading', { level: 2, name: 'Trần Văn Hùng' });
-    await user.click(screen.getByRole('button', { name: words.person.moreActs }));
-    expect(screen.queryByRole('menuitem', { name: words.person.openCode })).toBeNull();
+    // no menu at all: the lock is the danger zone's, and the code is the root's
+    expect(screen.queryByRole('button', { name: words.person.moreActs })).toBeNull();
     office.unmount();
 
     openApp(readAt('EMP-0008'));

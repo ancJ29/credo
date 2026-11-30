@@ -1,0 +1,51 @@
+import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
+import { draw } from '../../../tests/render';
+import { TONES } from '../../design-system/tokens';
+import { DangerZone } from './DangerZone';
+
+const rows = (lock: () => void, remove: () => void) => [
+  { title: 'Lock the account', line: 'Disable the sign-in', icon: <svg />, onAct: lock },
+  { title: 'Delete', line: 'Remove for good', icon: <svg />, onAct: remove },
+];
+
+describe('DangerZone', () => {
+  it('draws its title in capitals in the danger tone, in a card of the danger tone’s tint and edge', () => {
+    draw(<DangerZone rows={rows(vi.fn(), vi.fn())} />);
+
+    const title = screen.getByRole('heading', { name: 'Danger zone', level: 3 });
+    expect(title.getAttribute('style')).toContain('text-transform: uppercase');
+    expect(title.getAttribute('style')).toContain(`--mantine-color-${TONES.danger}`);
+    const card = title.closest('section')!;
+    expect(card.getAttribute('data-with-border')).toBe('true');
+    expect(card.getAttribute('style')).toContain(`--mantine-color-${TONES.danger}-light`);
+    expect(card.getAttribute('style')).toContain(`--mantine-color-${TONES.danger}-outline`);
+  });
+
+  it('draws each row as a title over its line, parted by a dashed line, with a framed button named by the title', async () => {
+    const lock = vi.fn();
+    const remove = vi.fn();
+    const { container } = draw(<DangerZone rows={rows(lock, remove)} />);
+
+    const card = screen.getByRole('heading', { name: 'Danger zone' }).closest('section')!;
+    expect(within(card).getByText('Disable the sign-in')).toBeTruthy();
+    expect(within(card).getByText('Remove for good')).toBeTruthy();
+    expect(container.querySelectorAll('[data-variant="dashed"]')).toHaveLength(1);
+    const first = screen.getByRole('button', { name: 'Lock the account' });
+    expect(first.getAttribute('data-variant')).toBe('default');
+    await userEvent.click(first);
+    expect(lock).toHaveBeenCalledOnce();
+    expect(remove).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    expect(remove).toHaveBeenCalledOnce();
+  });
+
+  it('with one row it draws no dividing line, and its buttons are not red', () => {
+    const { container } = draw(<DangerZone rows={rows(vi.fn(), vi.fn()).slice(1)} />);
+
+    expect(container.querySelectorAll('[data-variant="dashed"]')).toHaveLength(0);
+    const button = screen.getByRole('button', { name: 'Delete' });
+    expect(button.getAttribute('style') ?? '').not.toContain(TONES.danger);
+  });
+});

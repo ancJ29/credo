@@ -53,6 +53,8 @@ import {
   ORDER_LIST_DAYS,
   ORDER_PREFIX,
   orderSchema,
+  DELETED_KEY,
+  isDeleted,
   keptPerson,
   ownLineOf,
   personActorId,
@@ -801,9 +803,12 @@ export function createFakeApi({
 
   const person = (id: string) => {
     const found = people.get(id);
-    if (!found) throw notFound();
+    // A deleted person is gone to every caller, though the fake keeps them for their code and history.
+    if (!found || isDeleted(found)) throw notFound();
     return found;
   };
+  /** The people the lists, the copy and the pickers hold: everyone but the deleted. */
+  const kept = () => [...people.values()].filter((one) => !isDeleted(one));
   /** Whether the signed-in person sees personal information: the root, or a holder of the right. */
   const sees = () => isRoot() || can(signedInUser(device.authId()!), 'staff.canSeePersonal');
   /** What the viewer is sent of a person: `personFor`, the BFF's one home of it. */
@@ -860,7 +865,8 @@ export function createFakeApi({
   ) => {
     if (!device.authId()) throw signedOut();
     mayOnly('staff.canView');
-    person(id);
+    // A deleted person's history is still read.
+    if (!people.has(id)) throw notFound();
     const mine = logged.filter(belongs).reverse();
     const from = after === undefined ? 0 : mine.findIndex((entry) => entry.id === after) + 1;
     if (after !== undefined && from === 0) throw new ApiError(400);
@@ -1305,7 +1311,7 @@ export function createFakeApi({
       call('staffCopy', async () => {
         const data = {
           setup: servedSetup(),
-          people: [...people.values()].sort(byCode).map(docOf),
+          people: kept().sort(byCode).map(docOf),
         };
         const version = await sha256Hex(JSON.stringify([data, isRoot(), sees()]));
         return held === version
@@ -1313,7 +1319,7 @@ export function createFakeApi({
           : { changed: true as const, version, data };
       }),
 
-    listEmployees: () => call('listEmployees', () => [...people.values()].map(sentTo).sort(byCode)),
+    listEmployees: () => call('listEmployees', () => kept().map(sentTo).sort(byCode)),
 
     getEmployee: (id) => call('getEmployee', () => docOf(person(id))),
 
@@ -1964,6 +1970,27 @@ export function createFakeApi({
           enter('employee.restore', id, found, { ...found, archived: false });
           found.archived = false;
           return { kind: 'restored' as const, doc: moved(found) };
+        },
+        () => ({ kind: 'conflict' as const }),
+      ),
+
+    deleteEmployee: (id, readAt) =>
+      call(
+        'deleteEmployee',
+        () => {
+          rootOnly();
+          const found = person(id);
+          if (readAt !== `e${versions.get(id)}`) return { kind: 'conflict' as const };
+          const after = {
+            ...found,
+            archived: true,
+            extra: { ...found.extra, [DELETED_KEY]: true },
+          };
+          enter('employee.delete', id, found, after);
+          found.archived = true;
+          found.extra = after.extra;
+          moved(found);
+          return { kind: 'deleted' as const };
         },
         () => ({ kind: 'conflict' as const }),
       ),

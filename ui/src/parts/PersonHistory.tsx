@@ -23,6 +23,7 @@ const DID = {
   'employee.save': 'history.did.save',
   'employee.archive': 'history.did.archive',
   'employee.restore': 'history.did.restore',
+  'employee.delete': 'history.did.delete',
   'employee.password': 'history.did.password',
   'employee.code': 'history.did.code',
   'employee.photo': 'history.did.photo',

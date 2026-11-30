@@ -923,6 +923,22 @@ describe('the API client', () => {
       expect(calls[0]?.path).toBe(`/api/employees/${id}/restore`);
     });
 
+    it('deletes a person over the version read: a 204 and a 404 are both the end, a moved record is a conflict', async () => {
+      const { calls, api } = fake(
+        new Response(null, { status: 204 }),
+        json({}, 404),
+        json({}, 409),
+        json({}, 500),
+      );
+
+      expect(await api.deleteEmployee(id, 'e1')).toEqual({ kind: 'deleted' });
+      expect(await api.deleteEmployee(id, 'e1')).toEqual({ kind: 'deleted' });
+      expect(await api.deleteEmployee(id, 'e0')).toEqual({ kind: 'conflict' });
+      await expect(api.deleteEmployee(id, 'e1')).rejects.toMatchObject({ status: 500 });
+      expect(calls[0]?.init).toMatchObject({ method: 'POST', body: '{"version":"e1"}' });
+      expect(calls[0]?.path).toBe(`/api/employees/${id}/delete`);
+    });
+
     it('changes a person’s code over the version read, a 409 with the newer person being a moved version and any other 409 a code taken', async () => {
       const { calls, api } = fake(
         json(personDoc),

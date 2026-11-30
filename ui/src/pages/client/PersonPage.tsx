@@ -14,28 +14,32 @@ import { Group, Stack } from '@mantine/core';
 import {
   IconKey,
   IconLock,
+  IconLockOpen,
   IconMail,
   IconPencil,
-  IconPower,
   IconQrcode,
-  IconUserCheck,
+  IconTrash,
 } from '@tabler/icons-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { type SubmitEvent, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useLocation, useParams } from 'react-router';
+import { useLocation, useNavigate, useParams } from 'react-router';
 import { ActionButton } from '../../components/atoms/ActionButton';
+import { BackLink } from '../../components/atoms/BackLink';
 import { ActionMenu, type MenuAct } from '../../components/atoms/ActionMenu';
 import { PersonAvatar } from '../../components/atoms/PersonAvatar';
 import { FormMessage } from '../../components/molecules/FormMessage';
+import { DangerZone, type DangerRow } from '../../components/organisms/DangerZone';
 import { PageTabs } from '../../components/organisms/PageTabs';
 import { SaveBar } from '../../components/organisms/SaveBar';
+import { PageState } from '../../components/organisms/PageState';
 import { Loaded } from '../../frame/Loaded';
 import { ICON_SIZES } from '../../design-system/tokens';
 import { shownDay } from '../../day';
 import { type PageProps, refusal, useLoad } from '../../page';
-import { putDoc, useCopy } from '../../copies';
+import { dropDoc, putDoc, useCopy } from '../../copies';
 import { CodeDialog } from '../../parts/CodeDialog';
+import { DeleteStaffDialog } from '../../parts/DeleteStaffDialog';
 import { EmailDialog } from '../../parts/EmailDialog';
 import { mergeExtra, ownStored, refusedFields } from '../../parts/ownFields';
 import { PageShell } from '../../parts/PageShell';
@@ -104,6 +108,8 @@ type FormProps = {
   onReload: () => void;
   /** A person switched off or back on: the doc the service answered with. */
   onSwitched: (doc: EmployeeDoc) => void;
+  /** The root deleted the person: the page leaves for the list. */
+  onDeleted: () => void;
   /** A dialog met a newer record: the staff copy is checked, so the next press goes over it. */
   onDialogConflict: () => void;
   onPasswordGiven: () => void;
@@ -147,7 +153,7 @@ function PersonForm({
   const [own, setOwn] = useState(drawn.employee.permissions);
   // The dialog a header act opened over the page, if one is.
   const [dialog, setDialog] = useState<
-    'password' | 'qr' | 'code' | 'email' | 'photo' | 'switch' | null
+    'password' | 'qr' | 'code' | 'email' | 'photo' | 'switch' | 'delete' | null
   >(null);
 
   // A value refused after a try is said at its field until it fits.
@@ -273,13 +279,27 @@ function PersonForm({
           },
         ]
       : []),
-    ...(canSwitch && working && !editing
+  ];
+  // The dangerous acts are the zone's alone, on the profile tab, and not while the details are boxes:
+  // the lock for whoever may, the delete for the root, locked person or not.
+  const dangerRows: DangerRow[] = [
+    ...(canSwitch && working
       ? [
           {
-            label: t('person.switchOff'),
-            icon: <IconPower size={ICON_SIZES.field} />,
-            onClick: () => setDialog('switch'),
-            danger: true,
+            title: t('person.switchOff'),
+            line: t('person.lockLine'),
+            icon: <IconLock size={ICON_SIZES.field} />,
+            onAct: () => setDialog('switch'),
+          },
+        ]
+      : []),
+    ...(user.root
+      ? [
+          {
+            title: t('person.delete'),
+            line: t('person.deleteLine'),
+            icon: <IconTrash size={ICON_SIZES.field} />,
+            onAct: () => setDialog('delete'),
           },
         ]
       : []),
@@ -307,7 +327,7 @@ function PersonForm({
       {canSwitch && !working && (
         <ActionButton
           meaning="other"
-          icon={<IconUserCheck size={ICON_SIZES.button} />}
+          icon={<IconLockOpen size={ICON_SIZES.button} />}
           onClick={() => setDialog('switch')}
         >
           {t('person.switchOn')}
@@ -343,6 +363,7 @@ function PersonForm({
           newer={editing ? newer : {}}
           today={page.today()}
           onOpenCode={() => setDialog('code')}
+          danger={!editing && dangerRows.length > 0 ? <DangerZone rows={dangerRows} /> : undefined}
         />
         {editing && changed.length > 0 && (
           <SaveBar
@@ -509,6 +530,16 @@ function PersonForm({
           onConflict={actions.onDialogConflict}
         />
       )}
+      {dialog === 'delete' && (
+        <DeleteStaffDialog
+          page={page}
+          person={employee}
+          version={doc.version}
+          onClose={close}
+          onDeleted={actions.onDeleted}
+          onConflict={actions.onDialogConflict}
+        />
+      )}
       {dialog === 'switch' && (
         <SwitchOffDialog
           page={page}
@@ -550,9 +581,11 @@ const ownChange = (was: EmployeeDoc, next: EmployeeDoc): EmployeeDoc => {
  * was typed. */
 export function PersonPage(page: PageProps) {
   const { api } = page;
+  const { t } = useTranslation();
   const { id = '' } = useParams();
-  const routed = useLocation().state as { edit?: unknown } | null;
+  const routed = useLocation().state as { edit?: unknown; list?: unknown } | null;
   const client = useQueryClient();
+  const navigate = useNavigate();
   const copy = useCopy('staff', page);
   const [opened] = useState(() => Date.now());
   const doc = copy.data?.people.find((one) => one.employee.id === id) ?? null;
@@ -609,13 +642,13 @@ export function PersonPage(page: PageProps) {
   const [editing, setEditing] = useState(() => routed?.edit === true);
   const [tab, setTab] = useState('profile');
 
+  // A person still missing after a check made since the page opened is not there: deleted, or no such address.
+  const notThere = missing && checkedSince && !copy.checking && copy.status !== 'failed';
   const status =
     copy.status === 'failed' || photoRead.status === 'failed' || passkeysRead.status === 'failed'
       ? 'failed'
       : missing
-        ? checkedSince && !copy.checking
-          ? 'failed'
-          : 'loading'
+        ? 'loading'
         : doc === null || photoRead.status === 'loading' || passkeysRead.status === 'loading'
           ? 'loading'
           : 'ready';
@@ -656,6 +689,19 @@ export function PersonPage(page: PageProps) {
       (kind) => setOutcome(kind === 'forbidden' ? 'forbidden' : 'failed'),
     );
     setSaving(false);
+  }
+
+  if (notThere) {
+    const back = {
+      href: `/staff${typeof routed?.list === 'string' ? routed.list : ''}`,
+      children: t('staff.back'),
+    };
+    return (
+      <Stack gap="lg">
+        <BackLink {...back} />
+        <PageState state="notFound">{t('person.notThere')}</PageState>
+      </Stack>
+    );
   }
 
   return (
@@ -718,6 +764,14 @@ export function PersonPage(page: PageProps) {
           onSwitched={(next) => {
             took(next);
             setEditing(false);
+          }}
+          onDeleted={() => {
+            // The list as it was left, and the line that says who went; the copy then drops them, so
+            // the page never draws itself without them.
+            void navigate(`/staff${typeof routed?.list === 'string' ? routed.list : ''}`, {
+              state: { deleted: doc.employee.name },
+            });
+            dropDoc(client, 'staff', id);
           }}
           onDialogConflict={() => void copy.check()}
           onPasswordGiven={() => setGavePassword(true)}

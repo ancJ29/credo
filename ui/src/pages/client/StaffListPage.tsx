@@ -11,6 +11,7 @@ import {
 import { Group, NativeSelect, Pill, Stack, Text, TextInput } from '@mantine/core';
 import { usePhone } from '../../usePhone';
 import { ActionRow } from '../../components/atoms/ActionRow';
+import { FormMessage } from '../../components/molecules/FormMessage';
 import { PageState } from '../../components/organisms/PageState';
 import { FilterSheet } from '../../components/organisms/FilterSheet';
 import { RecordList, type RecordItem } from '../../components/organisms/RecordList';
@@ -22,10 +23,8 @@ import {
   IconMail,
   IconPencil,
   IconPlus,
-  IconPower,
   IconQrcode,
   IconSearch,
-  IconUserCheck,
   IconExternalLink,
 } from '@tabler/icons-react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -103,7 +102,10 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
   const language = i18n.language as Language;
   const loaded = useCopy('staff', page);
   const [params, setParams] = useSearchParams();
-  const { search } = useLocation();
+  const location = useLocation();
+  const { search } = location;
+  // A person just deleted from their page: said once above the list.
+  const deleted = (location.state as { deleted?: unknown } | null)?.deleted;
   const { setup, people: docs } = loaded.data ?? NOTHING_YET;
   const everyone = docs.map((doc) => doc.employee);
   const { fields, customFields } = staffConfig(setup);
@@ -268,20 +270,6 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
                 label: t('person.emailOpen'),
                 icon: <IconMail size={ICON_SIZES.field} />,
                 onClick: act('email'),
-              },
-            ]
-          : []),
-        ...(may.switch
-          ? [
-              {
-                label: t(person.archived ? 'person.switchOn' : 'person.switchOff'),
-                icon: person.archived ? (
-                  <IconUserCheck size={ICON_SIZES.field} />
-                ) : (
-                  <IconPower size={ICON_SIZES.field} />
-                ),
-                onClick: act('switch'),
-                danger: !person.archived,
               },
             ]
           : []),
@@ -478,6 +466,9 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
         )
       }
     >
+      {typeof deleted === 'string' && (
+        <FormMessage kind="saved">{t('staff.deleted', { name: deleted })}</FormMessage>
+      )}
       {!nobody &&
         (onPhone ? (
           <Stack gap="xs">

@@ -471,3 +471,16 @@ describe('A person’s own acts are what they did, newest first, each with what 
     expect((await historyBy(t.rootCall, person.id, '?after=!!')).statusCode).toBe(400);
   });
 });
+
+describe('A deleted person’s history is still read, with the delete as its newest line', () => {
+  it('answers 200 for the root after the delete, the person gone from every other read', async () => {
+    const { t, person, version } = await setup();
+
+    const done = await t.rootCall.send('POST', employeeRoutes.delete(person.id), { version });
+
+    expect(done.statusCode).toBe(204);
+    expect((await t.rootCall.get(employeeRoutes.one(person.id))).statusCode).toBe(404);
+    const page = await lines(t.rootCall, person.id);
+    expect(page.lines.map((line) => line.action)).toEqual(['employee.delete', 'employee.create']);
+  });
+});

@@ -429,6 +429,13 @@ export function personFor(employee: Employee, { setup, sees }: PersonViewer): Em
   };
 }
 
+/** The one key of a person's `extra` the BFF owns: set by the delete alone, never taken from a request, kept by every save. */
+export const DELETED_KEY = 'isDeleted';
+
+/** Whether a person was deleted: their record stays (and their code and email stay taken), but they are gone from every list, search and picker, and every act on them answers not found. */
+export const isDeleted = (person: Pick<Employee, 'extra'>): boolean =>
+  person.extra[DELETED_KEY] === true;
+
 /** What a save keeps, the one home for the BFF and the fake: what the saver was not sent comes from
  * the stored record. A short name or an item switched off, or `personal` from who does not see it, is
  * the stored one; `shortName: null` empties it, and within `personal` an item left out is kept and a
@@ -464,14 +471,16 @@ export function keptPerson(
       ? (sent.shortName ?? undefined)
       : stored.shortName;
   const sentPhone = sent.extra.personalPhone;
+  const deleted = stored.extra[DELETED_KEY];
   const phone =
     fields.personalPhone && sentPhone !== undefined
       ? (sentPhone ?? undefined)
       : stored.extra.personalPhone;
   return {
     extra: {
-      ...without(sent.extra, [...OLD_PERSONAL_KEYS, 'personalPhone']),
+      ...without(sent.extra, [...OLD_PERSONAL_KEYS, 'personalPhone', DELETED_KEY]),
       ...(phone !== undefined ? { personalPhone: phone } : {}),
+      ...(deleted === true ? { [DELETED_KEY]: true } : {}),
     },
     ...(shortName !== undefined ? { shortName } : {}),
     ...(personal ? { personal } : {}),

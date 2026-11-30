@@ -162,6 +162,30 @@ export function putDoc<K extends CopyKind>(client: QueryClient, kind: K, doc: Do
   void persisters.get(client)?.get(kind)?.persist(client);
 }
 
+/** The copy's doc of a record the page deleted, taken out of the copy with the time of the last
+ * check left as it was, so no page draws itself with them. */
+export function dropDoc<K extends CopyKind>(client: QueryClient, kind: K, id: string) {
+  const { key, list, recordOf } = COPIES[kind] as unknown as {
+    key: readonly string[];
+    list: string;
+    recordOf: (doc: Doc[K]) => { id: string; code: string };
+  };
+  const checked = client.getQueryState(key)?.dataUpdatedAt;
+  writes.set(client, { ...writes.get(client), [kind]: writesOf(client, kind) + 1 });
+  client.setQueryData<CopyData[K]>(
+    key,
+    (held) =>
+      held && {
+        ...held,
+        [list]: (held as unknown as Record<string, Doc[K][]>)[list].filter(
+          (one) => recordOf(one).id !== id,
+        ),
+      },
+    checked === undefined ? undefined : { updatedAt: checked },
+  );
+  void persisters.get(client)?.get(kind)?.persist(client);
+}
+
 /** What the browser keeps copies in: IndexedDB's `idb-keyval` in the real build, a map in a test. */
 export type KeyValue = {
   get: (key: string) => Promise<string | undefined>;

@@ -51,9 +51,9 @@ export const TERMS: Term[] = [
     ],
   },
   {
-    thing: 'a person switched off',
-    use: 'nghỉ việc',
-    variants: [/nghỉ(?! việc)/i],
+    thing: 'a person whose account is locked',
+    use: 'khóa tài khoản, đã khóa',
+    variants: [/nghỉ/i, /cho làm lại/i],
   },
   {
     thing: "a company's owner account",
@@ -84,6 +84,7 @@ export const TERMS: Term[] = [
   },
   { thing: 'a file', use: 'tệp', variants: [/\bfile\b/i] },
   { thing: 'delete', use: 'xóa', variants: [/xoá/i] },
+  { thing: 'lock', use: 'khóa', variants: [/khoá/i] },
   {
     thing: 'a button that opens a dialog',
     use: 'its words with no trailing "…" (real truncation ends in one)',

@@ -101,10 +101,10 @@ describe('a person’s page over the staff copy', () => {
     expect(api.staffCopy).toHaveBeenCalledOnce();
   });
 
-  it('A person still missing after that check is not there: the page shows its failed state, and asks once', async () => {
+  it('A person still missing after that check is not there: the page says so, and asks once', async () => {
     const { api } = await opened('3f2a91bc-0000-4000-8000-0000000000aa');
 
-    expect((await screen.findByRole('alert')).textContent).toContain(words.common.loadFailed);
+    expect((await screen.findByRole('status')).textContent).toContain(words.person.notThere);
 
     expect(api.staffCopy).toHaveBeenCalledOnce();
   });

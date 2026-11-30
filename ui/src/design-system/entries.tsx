@@ -21,6 +21,7 @@ import {
   IconKey,
   IconKeyboard,
   IconLock,
+  IconTrash,
   IconQrcode,
   IconUser,
 } from '@tabler/icons-react';
@@ -39,6 +40,7 @@ import { SectionTitle } from '../components/molecules/SectionTitle';
 import { DoorCard } from '../components/organisms/DoorCard';
 import { DoorPage } from '../components/organisms/DoorPage';
 import { PageHeader } from '../components/organisms/PageHeader';
+import { DangerZone } from '../components/organisms/DangerZone';
 import { SectionCard } from '../components/organisms/SectionCard';
 import { CREDO_BRAND } from '../brand';
 import { headerLook } from '../frame/Shell';
@@ -48,7 +50,7 @@ import { ScanCard } from './ScanStates';
 import { SignUpCard, UnknownAddressSample } from './SignUpStates';
 import { ColourScope } from './ColourScope';
 import { PALETTES } from './palettes';
-import { WEIGHTS } from './tokens';
+import { ICON_SIZES, WEIGHTS } from './tokens';
 import { ChoiceStates } from './Choices';
 import { MenuStates } from './Menus';
 import { PhotoStates, PICTURE_ON_COLOUR } from './Photos';
@@ -358,6 +360,26 @@ function DetailFieldMarkSample() {
 function SectionTitleSample() {
   const { t } = useTranslation();
   return <SectionTitle icon={<IconBuilding size={14} />} label={t('settings.basics')} />;
+}
+
+/** The danger zone, with the person page's two rows. */
+function DangerZoneSample({ one }: { one?: boolean }) {
+  const { t } = useTranslation();
+  const rows = [
+    {
+      title: t('person.switchOff'),
+      line: t('person.lockLine'),
+      icon: <IconLock size={ICON_SIZES.field} />,
+      onAct: () => undefined,
+    },
+  ];
+  const remove = {
+    title: t('person.delete'),
+    line: t('person.deleteLine'),
+    icon: <IconTrash size={ICON_SIZES.field} />,
+    onAct: () => undefined,
+  };
+  return <DangerZone rows={one ? [remove] : [...rows, remove]} />;
 }
 
 /** The section card, with a field in it. */
@@ -1718,6 +1740,24 @@ export const ENTRIES: Entry[] = [
         name: 'Default',
         node: <SectionCardSample />,
       },
+    ],
+  },
+  {
+    group: 'Organisms',
+    name: 'DangerZone',
+    kind: 'Cards',
+    description:
+      "The card of a record's dangerous acts: a card in the danger tone's light tint with a danger border, its title in capitals beside a warning triangle, and each act a bold title over a caption line with a framed icon button at the right, named by the title; the rows are parted by a dashed line. The buttons are not red: red is a delete's last step.",
+    props: 'rows: DangerRow[]',
+    useWhen: ['A record’s page gathers the acts that lock it out or remove it, in one place.'],
+    dontUseWhen: [
+      'An act that is not dangerous: that is a header’s ActionButton.',
+      'A block of details: that is SectionCard’s.',
+    ],
+    instead: 'SectionCard',
+    states: [
+      { name: 'Two rows', node: <DangerZoneSample /> },
+      { name: 'One row', node: <DangerZoneSample one /> },
     ],
   },
   {
