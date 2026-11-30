@@ -214,9 +214,9 @@ export const vi: Dictionary = {
     taken: 'Mã này đã được công ty khác sử dụng. Vui lòng chọn mã khác.',
     madeTitle: 'Đã tạo công ty thành công',
     madeIntro:
-      'Gửi đường dẫn đăng nhập và mật khẩu khởi tạo của tài khoản chủ cho công ty. Mật khẩu chỉ hiển thị một lần duy nhất.',
+      'Gửi đường dẫn đăng nhập và mật khẩu khởi tạo của tài khoản root cho công ty. Mật khẩu chỉ hiển thị một lần duy nhất.',
     link: 'Đường dẫn đăng nhập',
-    rootName: 'Tên đăng nhập tài khoản chủ',
+    rootName: 'Tên đăng nhập tài khoản root',
     firstPassword: 'Mật khẩu khởi tạo',
     another: 'Thêm công ty khác',
     add: 'Thêm công ty',
@@ -233,22 +233,22 @@ export const vi: Dictionary = {
     codeInvalid:
       'Mã gồm 3 đến 32 ký tự chữ thường, số và dấu gạch ngang (bắt đầu bằng chữ cái, kết thúc bằng chữ cái hoặc số).',
     nameInvalid: 'Vui lòng nhập tên công ty.',
-    rootPassword: 'Mật khẩu mới cho tài khoản chủ',
-    rootTitle: '{{name}} › Mật khẩu mới cho tài khoản chủ',
+    rootPassword: 'Mật khẩu mới cho tài khoản root',
+    rootTitle: '{{name}} › Mật khẩu mới cho tài khoản root',
     rootIntro:
-      'Thao tác này đặt mật khẩu mới cho tài khoản chủ của {{name}}. Mọi phiên đăng nhập hiện tại sẽ kết thúc ngay lập tức. Hãy gửi thông tin qua kênh bảo mật.',
+      'Thao tác này đặt mật khẩu mới cho tài khoản root của {{name}}. Mọi phiên đăng nhập hiện tại sẽ kết thúc ngay lập tức. Hãy gửi thông tin qua kênh bảo mật.',
     rootCodeLabel: 'Nhập mã công ty để xác nhận',
     rootCodeHint: 'Mã công ty: {{code}}',
     rootCodeWrong: 'Mã công ty không chính xác.',
     rootEmptyHint: 'Để trống để hệ thống tự tạo mật khẩu ngẫu nhiên dùng một lần.',
     rootTouch: 'Cần xác thực khóa truy cập để đổi mật khẩu.',
-    rootSet: 'Cập nhật mật khẩu tài khoản chủ',
+    rootSet: 'Cập nhật mật khẩu tài khoản root',
     rootFailed: 'Chưa cập nhật được mật khẩu. Mật khẩu cũ vẫn còn hiệu lực; vui lòng thử lại.',
-    rootMadeTitle: 'Đã tạo mật khẩu mới cho tài khoản chủ',
+    rootMadeTitle: 'Đã tạo mật khẩu mới cho tài khoản root',
     rootMadeIntro:
       'Gửi mật khẩu này cho chủ tài khoản qua kênh bảo mật. Mật khẩu chỉ hiển thị một lần và mọi phiên đăng nhập hiện tại đã bị đăng xuất.',
     rootMadePassword: 'Mật khẩu mới',
-    rootDoneTitle: 'Đã cập nhật mật khẩu tài khoản chủ',
+    rootDoneTitle: 'Đã cập nhật mật khẩu tài khoản root',
     rootDoneIntro:
       'Mật khẩu mới không còn hiển thị. Hãy gửi qua kênh bảo mật cho công ty. Mọi phiên đang hoạt động đã bị đăng xuất.',
     rootUnknown: 'Không tìm thấy công ty trong danh sách.',
@@ -267,15 +267,15 @@ export const vi: Dictionary = {
     methodsIntro:
       'Chọn cách nhân viên của {{name}} đăng nhập. Thay đổi áp dụng từ lần đăng nhập tiếp theo; không ai bị đăng xuất ngay.',
     methodCode: 'Mã nhân viên và mật khẩu',
-    methodCodeLine: 'Mã nhân viên (hoặc “root” cho tài khoản chủ) cùng mật khẩu.',
+    methodCodeLine: 'Mã nhân viên (hoặc “root” cho tài khoản root) cùng mật khẩu.',
     methodEmail: 'Email và mật khẩu',
-    methodEmailLine: 'Email do tài khoản chủ cấp cho nhân viên, dùng làm tên đăng nhập phụ.',
+    methodEmailLine: 'Email do tài khoản root cấp cho nhân viên, dùng làm tên đăng nhập phụ.',
     methodQr: 'Mã QR',
     methodQrLine: 'Đăng nhập trên điện thoại; hiệu lực 15 phút, dùng 1 lần.',
     methodPasskey: 'Khóa truy cập',
     methodPasskeyLine: 'Khuôn mặt, vân tay hoặc mã PIN thiết bị.',
     methodsNoWayIn:
-      'Hãy bật ít nhất một phương thức: nếu tắt hết, không ai trong công ty—kể cả tài khoản chủ—có thể đăng nhập.',
+      'Hãy bật ít nhất một phương thức: nếu tắt hết, không ai trong công ty—kể cả tài khoản root—có thể đăng nhập.',
     methodsConflict:
       'Người khác đã lưu trước. Các tùy chọn hiện tại là bản đã lưu; thay đổi của bạn chưa được lưu.',
     methodsFailed: 'Không thể lưu. Các tùy chọn đã được giữ lại; vui lòng thử lại.',
@@ -326,13 +326,13 @@ export const vi: Dictionary = {
     companySettings: 'Cài đặt công ty',
     companyTitle: '{{name}} · {{code}}',
     companyIntro:
-      'Những gì credo đặt cho công ty này; mỗi nhóm lưu riêng. Thương hiệu, ngôn ngữ, phòng ban và chức vụ do tài khoản chủ của công ty tự đặt.',
+      'Những gì credo đặt cho công ty này; mỗi nhóm lưu riêng. Thương hiệu, ngôn ngữ, phòng ban và chức vụ do tài khoản root của công ty tự đặt.',
     sectionSignIn: 'Đăng nhập',
     sectionStaff: 'Nhân viên',
     sectionStorage: 'Lưu trữ',
     sectionDanger: 'Vùng nguy hiểm',
     methodsPurpose: 'Cách nhân viên của công ty đăng nhập',
-    rootPurpose: 'Khi tài khoản chủ quên mật khẩu',
+    rootPurpose: 'Khi tài khoản root quên mật khẩu',
     switchesPurpose: 'Những gì công ty ghi về mỗi người',
     switchesNone: 'Chưa bật mục nào',
     boxPurpose: 'Nơi lưu dữ liệu của công ty',
@@ -475,11 +475,11 @@ export const vi: Dictionary = {
   },
   forbidden: {
     title: 'Không có quyền truy cập',
-    text: 'Quyền truy cập của bạn do tài khoản chủ của công ty quản lý. Vui lòng liên hệ người quản lý nhân sự để được cấp quyền.',
+    text: 'Quyền truy cập của bạn do tài khoản root của công ty quản lý. Vui lòng liên hệ người quản lý nhân sự để được cấp quyền.',
   },
   nothing: {
     title: 'Chưa có trang khả dụng',
-    text: 'Bạn đã đăng nhập nhưng tài khoản chưa được cấp quyền nào. Vui lòng liên hệ tài khoản chủ.',
+    text: 'Bạn đã đăng nhập nhưng tài khoản chưa được cấp quyền nào. Vui lòng liên hệ tài khoản root.',
   },
   permissions: {
     heading: 'Quyền hạn được cấp',
@@ -736,7 +736,7 @@ export const vi: Dictionary = {
     conflict: 'Hồ sơ đã được cập nhật từ phiên khác. Thay đổi của bạn chưa được lưu.',
     conflictReload: 'Tải thông tin mới nhất',
     signInReady: 'Đăng nhập bằng mã {{code}} và mật khẩu.',
-    signInNotYet: 'Chưa thể đăng nhập: tài khoản chủ chưa thiết lập mật khẩu khởi tạo.',
+    signInNotYet: 'Chưa thể đăng nhập: tài khoản root chưa thiết lập mật khẩu khởi tạo.',
     permissions: 'Quyền hạn riêng của tài khoản',
     permissionsIntro:
       'Quyền đặt riêng cho nhân viên này (thẻ Tùy chỉnh) sẽ ghi đè quyền của chức vụ và phòng ban.',
@@ -963,7 +963,7 @@ export const vi: Dictionary = {
     busyText: 'Vui lòng chờ giây lát.',
     refusedTitle: 'Mã QR không hợp lệ hoặc đã hết hạn',
     refusedText:
-      'Mã QR này đã qua 15 phút hoặc đã được sử dụng. Vui lòng nhờ tài khoản chủ tạo mã mới.',
+      'Mã QR này đã qua 15 phút hoặc đã được sử dụng. Vui lòng nhờ tài khoản root tạo mã mới.',
     password: 'Đăng nhập bằng mật khẩu',
   },
   qrScan: {
@@ -1358,7 +1358,7 @@ export const vi: Dictionary = {
     refused: 'Một số thông tin bị từ chối. Hãy kiểm tra từng ô rồi thử lại.',
     sentTitle: 'Đã gửi để duyệt',
     sentText:
-      'Nhân viên credo sẽ kiểm tra {{name}} và gọi cho bạn. Khi được duyệt, hãy mở {{address}} và đăng nhập bằng tên đăng nhập “root” (tài khoản chủ) với mật khẩu của bạn.',
+      'Nhân viên credo sẽ kiểm tra {{name}} và gọi cho bạn. Khi được duyệt, hãy mở {{address}} và đăng nhập bằng tên đăng nhập “root” (tài khoản root) với mật khẩu của bạn.',
     waitingTitle: 'Đang chờ duyệt',
     waitingText: 'Công ty này đã đăng ký và sẽ mở khi nhân viên credo duyệt.',
   },
