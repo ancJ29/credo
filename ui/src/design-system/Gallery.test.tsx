@@ -594,7 +594,7 @@ describe('Gallery', () => {
     expect(signIn().getByText(words.auth.or)).toBeDefined();
     const press = signIn().getByRole('button', { name: words.auth.passkey });
     expect(press.getAttribute('data-variant')).toBe('default');
-    expect(signIn().queryByRole('button', { name: 'Dùng liên kết đăng nhập' })).toBeNull();
+    expect(signIn().queryByRole('button', { name: 'Dùng đường dẫn đăng nhập' })).toBeNull();
     card.unmount();
     // 2. The menu: "Add a passkey" after "Change password", before sign-out, on the person menu.
     open(`${BASE}/foundations/menus`);

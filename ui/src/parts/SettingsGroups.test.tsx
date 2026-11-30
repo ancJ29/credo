@@ -300,7 +300,6 @@ describe('a group’s page', () => {
         words.comingText.replace('{{group}}', words.group.orders.name.toLowerCase()),
       ),
     ).toBeTruthy();
-    expect(screen.queryByRole('link', { name: words.comingBack })).toBeNull();
     expect(screen.getAllByRole('link', { name: words.title })).toHaveLength(1);
     expect(screen.queryByTestId('save-bar')).toBeNull();
     unmount();

@@ -150,10 +150,8 @@ export const en = {
     groupsCompany: 'Company',
     groupsOperations: 'Operations',
     coming: 'Coming',
-    comingTitle: 'This group has no settings yet',
     comingText:
       'When the settings for {{group}} are ready, they will show here. There is nothing you need to do now.',
-    comingBack: 'Back to all settings',
     comingLine: 'No settings yet',
     unsaved: '● unsaved',
     summaryBranding: '{{name}} · {{colour}}',
