@@ -318,6 +318,12 @@ describe('the import page for the customers', () => {
     expect(screen.getByText(words.import.pickFile)).toBeTruthy();
   });
 
+  it('a way back to the list stands above the title while a file is to be chosen', async () => {
+    openApp('/customers/import');
+    const back = await screen.findByRole('link', { name: words.lists.customers.back });
+    expect(back.getAttribute('href')).toBe('/customers');
+  });
+
   it('A file taken back out of the field leaves nothing chosen', async () => {
     openApp('/customers/import');
     await userEvent.upload(await waitFor(field), await demoImportFile('en', 'customers'));

@@ -1375,7 +1375,7 @@ export const ENTRIES: Entry[] = [
     name: 'ActionRow',
     kind: 'Buttons',
     description:
-      'The buttons of a block in one row, in the order they are read, at the end of the block, with one gap between them; on a phone one under another at the block’s full width, the last given (the main one) first. Mantine Group, at the values it decides.',
+      "The buttons of a block in one row, in the order they are read, at the end of the block, with one gap between them. On a phone they stand one under another at the block's full width, the last given (the main one) first. Mantine Group, at the values it decides.",
     props: 'children: ReactNode',
     useWhen: ['A block of a page ends in two or more buttons, or in one: give them to the row.'],
     dontUseWhen: [
@@ -1799,7 +1799,7 @@ export const ENTRIES: Entry[] = [
     name: 'PageHeader',
     kind: 'Headers',
     description:
-      "A page's heading, with what acts on the page beside it. A record's status is a chip beside the title, and a subtitle the line under it, dimmed and close to it; a record's picture (`lead`) stands before the title and its tags (`tags`) after it, before the chip. The title, its tags, its chip and its line are one block and the acts another, which wraps under the whole block where the width runs out, so a wrap never splits the title from its line. On a phone the acts are one row below the block, and a record’s picture stands above its words, centred.",
+      "A page's heading, with what acts on the page beside it. A record's status is a chip beside the title, and a subtitle the line under it, dimmed and close to it; a record's picture (`lead`) stands before the title and its tags (`tags`) after it, before the chip. The title, its tags, its chip and its line are one block and the acts another, which wraps under the whole block where the width runs out, so a wrap never splits the title from its line. On a phone the acts are one row below the block, and a record's picture stands above its words, centred.",
     props:
       'title: string · actions?: ReactNode · status?: Status · subtitle?: string · lead?: ReactNode · tags?: ReactNode',
     useWhen: ['A page opens with its title, and the actions that act on the whole page beside it.'],

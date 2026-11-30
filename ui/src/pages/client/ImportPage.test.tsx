@@ -162,6 +162,31 @@ describe('the import page', () => {
     ).toBe(true);
   });
 
+  it('a way back to the staff list stands above the title while a file is to be chosen, and goes with the preview', async () => {
+    openApp('/staff/import');
+    const back = await screen.findByRole('link', { name: words.staff.back });
+    expect(back.getAttribute('href')).toBe('/staff');
+
+    await chooseAndRead(await demoImportFile('en', 'import'));
+    await screen.findByRole('heading', { level: 2, name: words.import.previewTitle });
+    expect(screen.queryByRole('link', { name: words.staff.back })).toBeNull();
+  });
+
+  it('the preview’s verdict leads each row, a valid one as a tag, and the buttons read Choose another file, then the add', async () => {
+    openApp('/staff/import');
+    await chooseAndRead(await demoImportFile('en', 'import'));
+    await screen.findByRole('heading', { level: 2, name: words.import.previewTitle });
+
+    const heads = screen.getAllByRole('columnheader').map((head) => head.textContent);
+    expect(heads[0]).toBe(words.import.colResult);
+    const tag = screen.getAllByText(words.import.willAdd)[0]!;
+    expect(tag.closest('td')?.previousElementSibling).toBeNull();
+    const buttons = screen.getAllByRole('button').map((button) => button.textContent);
+    expect(buttons.indexOf(words.import.another)).toBeLessThan(
+      buttons.findIndex((name) => name?.startsWith(words.import.add.split('{{')[0]!.trim())),
+    );
+  });
+
   it('A file taken back out of the field leaves nothing chosen', async () => {
     openApp('/staff/import');
     await userEvent.upload(await waitFor(field), await demoImportFile('en', 'import'));

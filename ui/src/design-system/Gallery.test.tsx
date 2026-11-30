@@ -295,6 +295,8 @@ describe('Gallery', () => {
       'Title only',
       'With status and subtitle',
       'A person',
+      'On a phone',
+      'A person on a phone',
     ]);
 
     await user.click(list().getByRole('link', { name: 'FieldLabel' }));
@@ -369,7 +371,9 @@ describe('Gallery', () => {
       expect(plate.getByText(hint), name).toBeDefined();
       expect(plate.getByText(error), name).toBeDefined();
       const figure = part().getByRole('figure', { name });
-      expect(figure.querySelectorAll('[readonly]'), name).toHaveLength(1);
+      // A file field is read-only as Mantine draws it: its button is disabled.
+      const readOnly = name === 'File' ? 'button[disabled]' : '[readonly]';
+      expect(figure.querySelectorAll(readOnly), name).toHaveLength(1);
       expect(figure.querySelectorAll('[data-error]').length, name).toBeGreaterThan(0);
     }
     const bar = within(part().getByRole('figure', { name: 'Filter bar' }));
@@ -1856,6 +1860,8 @@ describe('Gallery', () => {
           'Title only',
           'With status and subtitle',
           'A person',
+          'On a phone',
+          'A person on a phone',
         ]);
         expect(
           part().getAllByRole('heading', { level: 2, name: DICTIONARIES[language].nav.staff }),
@@ -2350,8 +2356,8 @@ describe('Gallery', () => {
       expect.objectContaining({ prop: 'back', is: 'content' }),
       expect.objectContaining({ prop: 'recordStatus', is: 'meaning' }),
     ]);
-    open(`${BASE}/molecules/action-row`);
-    expect(stateNames()).toEqual(['Two or more', 'One']);
+    open(`${BASE}/atoms/action-row`);
+    expect(stateNames()).toEqual(['Two or more', 'One', 'On a phone']);
     expect(
       within(part().getByRole('figure', { name: 'Two or more' }))
         .getAllByRole('button')
@@ -3016,7 +3022,7 @@ describe('Gallery', () => {
     const file = part().getByRole('figure', { name: 'File' });
     const inputs = file.querySelectorAll('input[type="file"]');
     expect(inputs).toHaveLength(3);
-    expect(file.querySelectorAll('[readonly]')).toHaveLength(1);
+    expect(file.querySelectorAll('button[disabled]')).toHaveLength(1);
     expect(file.querySelectorAll('[data-error]').length).toBeGreaterThan(0);
   });
 
