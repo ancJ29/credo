@@ -457,7 +457,7 @@ const DELETE_PROOF: Record<string, (w: (typeof DICTIONARIES)['en']) => string[]>
   ],
   'operator-delete-client:dc-2-code': (w) => [`button: ${w.operator.deleteClientMake}`],
   'operator-delete-client:dc-3-failed': (w) => [`alert: ${w.operator.deleteClientFailed}`],
-  'operator-delete-client:dc-4-gone': (w) => [`heading: ${w.nav.clients}`, `main: Bình An`],
+  'operator-delete-client:dc-4-gone': (w) => [`heading: ${w.nav.clients}`, `button: Bình An`],
 };
 
 describe('the client delete walk, drawn', () => {

@@ -4,8 +4,8 @@ import { expect, type Locator, type Page, test } from '@playwright/test';
 import { boxFigures, required, shot, WIDTHS } from '../support';
 
 /**
- * The operator's walk: twenty screens, each in Vietnamese and in English at the three widths
- * (20 × 2 × 3 = 120). The `operator-fake` project runs it on `pnpm fake -- …`, the UI alone over the
+ * The operator's walk: twenty-one screens, each in Vietnamese and in English at the three widths
+ * (21 × 2 × 3 = 126). The `operator-fake` project runs it on `pnpm fake -- …`, the UI alone over the
  * data set, and keeps the pictures as the full run's reference; the `operator-full` project runs it
  * on a stack (`pnpm stack -- …`) and compares them with the bases, or with the fake run's pictures.
  * Each screen opens at an address of its own, so a screen never meets what an earlier one made. The
@@ -81,6 +81,8 @@ async function walk(page: Page, language: Language, width: number) {
   const field = (label: string) => page.getByRole('textbox', { name: exactly(label) });
   const typed = (label: string, text: string) => field(label).fill(text);
   const press = (name: string) => page.getByRole('button', { name, exact: true }).click();
+  /** The save bar's one Save as a person sees it at this width: "Save" on a phone, "Save changes" elsewhere. */
+  const save = () => press(width >= WIDTHS.tablet ? words.settings.save : words.settings.saveShort);
   /** A waiting company's record, whatever the width draws it as (a table row, a row, a card). */
   const waitingRecord = () =>
     page.locator('tr, [data-testid="record"]').filter({ hasText: 'Sơn Hà Vật Liệu' });
@@ -156,6 +158,14 @@ async function walk(page: Page, language: Language, width: number) {
   ).toBeVisible();
   await at('op-13-approved');
 
+  // 21. A company's page: what credo sets for Minh Phát, a card for each group with what is set now. It is
+  // shot before screen 14 saves, so its lines show the data set's ticks on the fake and on the stack.
+  await open(page, language, { path: '/operator/clients/demo', operator: true });
+  await expect(
+    title(words.operator.companyTitle.replace('{{name}}', 'Minh Phát').replace('{{code}}', 'demo')),
+  ).toBeVisible();
+  await at('op-21-company');
+
   // 14. A company's staff details: what the operator has switched on for Minh Phát's people.
   await open(page, language, { path: '/operator/clients/demo/staff', operator: true });
   await expect(page.getByRole('checkbox', { name: words.setup.fieldPhoto })).toBeChecked();
@@ -165,8 +175,8 @@ async function walk(page: Page, language: Language, width: number) {
   await open(page, language, { path: '/operator/clients/demo/staff', operator: true });
   await page.getByRole('checkbox', { name: words.setup.fieldPhoto }).uncheck();
   await page.getByRole('checkbox', { name: words.setup.fieldAddress, exact: true }).uncheck();
-  await press(words.operator.switchesSave);
-  await expect(page.getByText(words.operator.switchesSaved)).toBeVisible();
+  await save();
+  await expect(page.getByText(words.settings.savedMark)).toBeVisible();
   await at('op-15-staff-switches-saved');
 
   // 16. The company's sign-in methods, as the page opens: its four ticks and the one way to save.
@@ -183,8 +193,8 @@ async function walk(page: Page, language: Language, width: number) {
     operator: true,
   });
   await page.getByRole('checkbox', { name: words.operator.methodQr }).uncheck();
-  await press(words.operator.methodsSave);
-  await expect(page.getByText(words.operator.methodsSaved)).toBeVisible();
+  await save();
+  await expect(page.getByText(words.settings.savedMark)).toBeVisible();
   await at('op-17-sign-in-methods-saved');
 
   // 18. The company's link (`clientLinkPath('demo')`), the company's sign-in screen after that save, signed out, in the same tab: it keeps the save
@@ -207,7 +217,7 @@ async function walk(page: Page, language: Language, width: number) {
   ]) {
     await page.getByRole('checkbox', { name: method }).uncheck();
   }
-  await press(words.operator.methodsSave);
+  await save();
   await expect(page.getByRole('alert')).toHaveText(words.operator.methodsNoWayIn);
   await at('op-19-methods-no-way-in');
 
@@ -218,7 +228,7 @@ async function walk(page: Page, language: Language, width: number) {
     cue: 'setClientSignInMethods:503',
   });
   await page.getByRole('checkbox', { name: words.operator.methodQr }).uncheck();
-  await press(words.operator.methodsSave);
+  await save();
   await expect(page.getByRole('alert')).toHaveText(words.operator.methodsFailed);
   await at('op-20-methods-failed');
 
@@ -297,7 +307,7 @@ for (const [device, width] of Object.entries(WIDTHS)) {
       ['vi', 'Vietnamese'],
       ['en', 'English'],
     ] as const) {
-      test(`walks all twenty screens in ${name}`, async ({ page }) => {
+      test(`walks all twenty-one screens in ${name}`, async ({ page }) => {
         await walk(page, language, width);
       });
     }

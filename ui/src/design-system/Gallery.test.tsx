@@ -2884,21 +2884,20 @@ describe('Gallery', () => {
     expect(made.getByRole('status').textContent).toContain('Share this password');
   });
 
-  it('the ticks page draws the way back, the ticks in one panel and a save; a tick changes, a failed save is said', () => {
+  it('the ticks page draws the way back, the ticks and the save bar; a tick changes, the mark and a failed save are said', () => {
     const entry = ENTRIES.find((each) => each.name === 'The ticks page')!;
     expect(entry.kind).toBe(KIND_OF_PAGE);
     expect(entry.states.map((state) => state.name)).toEqual([
-      'Ticks to save',
+      'Ticks changed',
       'Saved',
       'A save that failed',
     ]);
     drawn(entry);
     const figure = (name: string) => within(part().getByRole('figure', { name }));
-    const first = figure('Ticks to save');
+    const first = figure('Ticks changed');
     expect(first.getByRole('link', { name: 'Clients' })).toBeDefined();
-    expect(
-      first.getByRole('button', { name: DICTIONARIES.en.operator.switchesSave }),
-    ).toBeDefined();
+    expect(first.getByTestId('save-bar')).toBeDefined();
+    expect(first.getByRole('button', { name: DICTIONARIES.en.settings.save })).toBeDefined();
     for (const name of [
       DICTIONARIES.en.setup.fieldShortName,
       DICTIONARIES.en.setup.fieldPhoto,
@@ -2910,8 +2909,9 @@ describe('Gallery', () => {
       fireEvent.click(box);
       expect(box.checked).toBe(!was);
     }
-    // The save is a sample's: it sends nothing and leaves the page where it is.
-    fireEvent.click(first.getByRole('button', { name: DICTIONARIES.en.operator.switchesSave }));
+    // The save and Undo are a sample's: they send nothing and leave the page where it is.
+    fireEvent.click(first.getByRole('button', { name: DICTIONARIES.en.settings.save }));
+    fireEvent.click(first.getByRole('button', { name: DICTIONARIES.en.settings.undo }));
     // The id card was ticked: unticking it takes it out of the group.
     const card = first.getByRole<HTMLInputElement>('checkbox', {
       name: DICTIONARIES.en.setup.fieldIdCard,
@@ -2919,12 +2919,12 @@ describe('Gallery', () => {
     expect(card.checked).toBe(true);
     fireEvent.click(card);
     expect(card.checked).toBe(false);
-    expect(figure('Saved').getByRole('status').textContent).toBe(
-      DICTIONARIES.en.operator.switchesSaved,
-    );
-    expect(figure('A save that failed').getByRole('alert').textContent).toBe(
-      DICTIONARIES.en.operator.switchesFailed,
-    );
+    const saved = figure('Saved');
+    expect(saved.getByRole('status').textContent).toBe(DICTIONARIES.en.settings.savedMark);
+    expect(saved.queryByTestId('save-bar')).toBeNull();
+    const failed = figure('A save that failed');
+    expect(failed.getByRole('alert').textContent).toBe(DICTIONARIES.en.operator.switchesFailed);
+    expect(failed.getByTestId('save-bar')).toBeDefined();
   });
 
   it('236 case 12: the settings page draws its fields and choices in four titled blocks beside a preview, saved, and a refusal as a message', async () => {

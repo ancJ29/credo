@@ -234,7 +234,7 @@ export const vi: Dictionary = {
       'Mã gồm 3 đến 32 ký tự chữ thường, số và dấu gạch ngang (bắt đầu bằng chữ cái, kết thúc bằng chữ cái hoặc số).',
     nameInvalid: 'Vui lòng nhập tên công ty.',
     rootPassword: 'Mật khẩu mới cho tài khoản chủ',
-    rootTitle: 'Mật khẩu mới cho tài khoản chủ của {{name}}',
+    rootTitle: '{{name}} › Mật khẩu mới cho tài khoản chủ',
     rootIntro:
       'Thao tác này đặt mật khẩu mới cho tài khoản chủ của {{name}}. Mọi phiên đăng nhập hiện tại sẽ kết thúc ngay lập tức. Hãy gửi thông tin qua kênh bảo mật.',
     rootCodeLabel: 'Nhập mã công ty để xác nhận',
@@ -253,19 +253,17 @@ export const vi: Dictionary = {
       'Mật khẩu mới không còn hiển thị. Hãy gửi qua kênh bảo mật cho công ty. Mọi phiên đang hoạt động đã bị đăng xuất.',
     rootUnknown: 'Không tìm thấy công ty trong danh sách.',
     staffSwitches: 'Trường hồ sơ nhân viên',
-    switchesTitle: 'Trường hồ sơ nhân viên của {{name}}',
+    switchesTitle: '{{name}} › Trường hồ sơ nhân viên',
     switchesIntro:
       'Chọn thông tin {{name}} lưu cho mỗi nhân viên. Tắt một mục sẽ ẩn mục đó nhưng vẫn giữ nguyên dữ liệu đã nhập.',
     switchesPhotoLine: 'Ảnh vuông. Nếu không tải lên, hệ thống hiển thị chữ cái đầu.',
     switchesPhoneLine: 'Số điện thoại phụ ngoài số chính.',
     switchesShortNameLine: 'Ví dụ: “Lan”, “Hùng K.”. Hiển thị cạnh họ tên và trên ảnh đại diện.',
-    switchesSave: 'Lưu chi tiết',
-    switchesSaved: 'Đã lưu. Công ty hiện áp dụng các tùy chọn này.',
     switchesFailed: 'Không thể lưu. Các tùy chọn đã được giữ lại; vui lòng thử lại.',
     switchesConflict:
       'Người khác đã lưu trước. Các tùy chọn hiện tại là bản đã lưu; thay đổi của bạn chưa được lưu.',
     methodsButton: 'Phương thức đăng nhập',
-    methodsTitle: 'Phương thức đăng nhập của {{name}}',
+    methodsTitle: '{{name}} › Phương thức đăng nhập',
     methodsIntro:
       'Chọn cách nhân viên của {{name}} đăng nhập. Thay đổi áp dụng từ lần đăng nhập tiếp theo; không ai bị đăng xuất ngay.',
     methodCode: 'Mã nhân viên và mật khẩu',
@@ -276,16 +274,13 @@ export const vi: Dictionary = {
     methodQrLine: 'Đăng nhập trên điện thoại; hiệu lực 15 phút, dùng 1 lần.',
     methodPasskey: 'Khóa truy cập',
     methodPasskeyLine: 'Khuôn mặt, vân tay hoặc mã PIN thiết bị.',
-    methodsSave: 'Lưu phương thức',
-    methodsSaved:
-      'Đã lưu. Nhân viên sẽ đăng nhập bằng các phương thức này từ lần đăng nhập tiếp theo.',
     methodsNoWayIn:
       'Hãy bật ít nhất một phương thức: nếu tắt hết, không ai trong công ty—kể cả tài khoản chủ—có thể đăng nhập.',
     methodsConflict:
       'Người khác đã lưu trước. Các tùy chọn hiện tại là bản đã lưu; thay đổi của bạn chưa được lưu.',
     methodsFailed: 'Không thể lưu. Các tùy chọn đã được giữ lại; vui lòng thử lại.',
     deleteClient: 'Xóa',
-    deleteClientTitle: 'Xóa {{name}}',
+    deleteClientTitle: '{{name}} › Xóa công ty',
     deleteClientIntro:
       'Xóa vĩnh viễn {{name}} cùng toàn bộ dữ liệu liên quan (nhân viên, đơn hàng, giao hàng, hình ảnh và cài đặt).',
     deleteClientCodeLabel: 'Nhập mã công ty để xác nhận xóa',
@@ -300,8 +295,7 @@ export const vi: Dictionary = {
       'Không tìm thấy công ty trong danh sách. Nếu quá trình xóa bị gián đoạn, dữ liệu thừa có thể vẫn còn. Bấm Tiếp tục xóa để hoàn tất dọn dẹp.',
     deleteClientResume: 'Tiếp tục xóa',
     deleteClientFinished: 'Đã xóa vĩnh viễn công ty và toàn bộ dữ liệu.',
-    moveClient: 'Chuyển sang máy chủ khác',
-    moveTitle: 'Chuyển {{name}} sang máy chủ khác',
+    moveTitle: '{{name}} › Máy chủ lưu trữ',
     moveHere: '{{name}} hiện đang lưu trữ trên máy chủ {{box}}.',
     moveIntro:
       'Không gian làm việc của công ty sẽ tạm ngưng trong lúc chuyển đổi. Toàn bộ dữ liệu được giữ nguyên sau khi hoàn tất.',
@@ -329,6 +323,23 @@ export const vi: Dictionary = {
     moveUnder:
       'Công ty đang được chuyển sang {{box}}. Tiếp tục quá trình chuyển hoặc hủy để giữ nguyên trên máy chủ hiện tại.',
     back: 'Quay lại danh sách công ty',
+    companySettings: 'Cài đặt công ty',
+    companyTitle: '{{name}} · {{code}}',
+    companyIntro:
+      'Những gì credo đặt cho công ty này; mỗi nhóm lưu riêng. Thương hiệu, ngôn ngữ, phòng ban và chức vụ do tài khoản chủ của công ty tự đặt.',
+    sectionSignIn: 'Đăng nhập',
+    sectionStaff: 'Nhân viên',
+    sectionStorage: 'Lưu trữ',
+    sectionDanger: 'Vùng nguy hiểm',
+    methodsPurpose: 'Cách nhân viên của công ty đăng nhập',
+    rootPurpose: 'Khi tài khoản chủ quên mật khẩu',
+    switchesPurpose: 'Những gì công ty ghi về mỗi người',
+    switchesNone: 'Chưa bật mục nào',
+    boxPurpose: 'Nơi lưu dữ liệu của công ty',
+    boxCopying: '{{box}} · đang chuyển sang {{to}}',
+    boxSweeping: '{{box}} · đang dọn dẹp {{from}}',
+    deleteCompany: 'Xóa công ty',
+    deletePurpose: 'Xóa vĩnh viễn công ty và toàn bộ dữ liệu; không thể hoàn tác',
     unavailableStorage:
       'Ứng dụng web đang chạy nhưng API không thể kết nối kho dữ liệu. Tạm thời không thể đăng nhập hoặc chỉnh sửa.',
     unavailableBff:

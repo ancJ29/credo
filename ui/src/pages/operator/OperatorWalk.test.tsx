@@ -69,7 +69,8 @@ describe.each(['en', 'vi'] as const)('the operator’s screens 5 to 7, in %s', (
     expect(
       await screen.findByText(words.operator.approved.replace('{{name}}', 'Sơn Hà Vật Liệu')),
     ).toBeTruthy();
-    expect(await screen.findByText('Sơn Hà Vật Liệu', { selector: 'p' })).toBeTruthy();
+    // the approved company is in the list now, its name a press
+    expect(await screen.findByRole('button', { name: 'Sơn Hà Vật Liệu' })).toBeTruthy();
   });
 
   it('The join by the link, which the full run does first, ends on the dashboard with the handle kept on the device', async () => {

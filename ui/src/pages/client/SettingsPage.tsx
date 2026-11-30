@@ -4,10 +4,7 @@ import { Navigate, useLocation } from 'react-router';
 import { type Api, ApiError } from '../../api';
 import { type PageProps, refusal } from '../../page';
 import { Settings } from '../../parts/Settings';
-import { type GroupId, groupAt, settingsAddress } from '../../settingsGroups';
-
-/** How long the "Saved" mark stays by the page's title. */
-const SAVED_SHOWN_MS = 4000;
+import { type GroupId, groupAt, SAVED_SHOWN_MS, settingsAddress } from '../../settingsGroups';
 
 type Props = {
   api: Api;

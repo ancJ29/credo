@@ -44,7 +44,7 @@ function page({ cue, code = 'hoa-sen', before }: Options = {}) {
                 />
               }
             />
-            <Route path="/operator/clients" element={<h2>The list came back</h2>} />
+            <Route path="/operator/clients/:code" element={<h2>The company came back</h2>} />
           </Routes>
         </MemoryRouter>
       </QueryClientProvider>
@@ -53,7 +53,7 @@ function page({ cue, code = 'hoa-sen', before }: Options = {}) {
   return { api, wait, original };
 }
 
-const back = () => screen.findByRole('heading', { level: 2, name: 'The list came back' });
+const back = () => screen.findByRole('heading', { level: 2, name: 'The company came back' });
 const choose = async () => {
   await userEvent.click(await screen.findByRole('radio', { name: /^b2/ }));
   await userEvent.click(screen.getByRole('button', { name: words.moveMake }));
@@ -78,14 +78,18 @@ const carrying = (form: 'copying' | 'sweeping', box: string) => (api: Spied) =>
   ] satisfies ClientListItem[]);
 
 describe('the page that moves a company to another box', () => {
-  it('Has a way back above the title and a Cancel at the foot of the form', async () => {
+  it('Has one way back above the title and a Cancel at the foot of the form, both to the company’s page, and warns of the move', async () => {
     page();
     await screen.findByRole('radio', { name: 'b2: 112 GB free, 0 companies' });
 
+    expect(screen.getByRole('link', { name: 'Hoa Sen' }).getAttribute('href')).toBe(
+      '/operator/clients/hoa-sen',
+    );
     expect(
-      screen.getByRole('link', { name: DICTIONARIES.en.nav.clients }).getAttribute('href'),
-    ).toBe('/operator/clients');
-    expect(screen.getByRole('link', { name: DICTIONARIES.en.parts.cancel })).toBeTruthy();
+      screen.getByRole('link', { name: DICTIONARIES.en.parts.cancel }).getAttribute('href'),
+    ).toBe('/operator/clients/hoa-sen');
+    expect(screen.queryByRole('link', { name: words.back })).toBeNull();
+    expect(screen.getByText(words.moveIntro)).toBeTruthy();
   });
 
   it('C14: It names the company and its box, lists only the other boxes with free disk and companies, and moves nothing until a box is picked', async () => {
@@ -107,7 +111,7 @@ describe('the page that moves a company to another box', () => {
     );
   });
 
-  it('C14: With a touch it presses on through the waits, the copy and the sweep, saying what is left each time, and comes back to the list', async () => {
+  it('C14: With a touch it presses on through the waits, the copy and the sweep, saying what is left each time, and comes back to the company’s page', async () => {
     const { api, wait, original } = page();
     const held: (() => void)[] = [];
     let calls = 0;
@@ -278,6 +282,12 @@ describe('the page that moves a company to another box', () => {
 
     expect(await screen.findByText(words.moveNoBox)).toBeTruthy();
     expect(screen.queryByRole('radio')).toBeNull();
+    // nothing can be moved, so no warning and no second way back: the one above the title leads
+    expect(screen.queryByText(words.moveIntro)).toBeNull();
+    expect(screen.queryByRole('link', { name: words.back })).toBeNull();
+    expect(screen.getByRole('link', { name: 'Hoa Sen' }).getAttribute('href')).toBe(
+      '/operator/clients/hoa-sen',
+    );
   });
 
   it('C15: A page opened mid-copy offers to go on or to stop, and does nothing until one is pressed', async () => {
@@ -358,7 +368,10 @@ describe('the page that moves a company to another box', () => {
     expect(
       await screen.findByRole(
         'heading',
-        { level: 2, name: DICTIONARIES.en.nav.clients },
+        {
+          level: 2,
+          name: words.companyTitle.replace('{{name}}', 'Hoa Sen').replace('{{code}}', 'hoa-sen'),
+        },
         { timeout: 4000 },
       ),
     ).toBeTruthy();
