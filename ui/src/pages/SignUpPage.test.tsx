@@ -145,6 +145,11 @@ describe('14: the sign-up page sends the form and says what came of it', () => {
     expect(screen.queryByRole('textbox')).toBeNull();
   });
 
+  it('tells the company, in Vietnamese as in English, that its sign-in name is root, as it is typed on the door', () => {
+    expect(DICTIONARIES.vi.signUp.sentText).toContain('“root”');
+    expect(DICTIONARIES.en.signUp.sentText).toContain('root');
+  });
+
   it('says an address taken on its field, and keeps what was typed', async () => {
     openApp('/sign-up', { out: true });
     await fill('hoa-sen');

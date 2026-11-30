@@ -1287,7 +1287,7 @@ export const vi: Dictionary = {
     refused: 'Một số thông tin bị từ chối. Hãy kiểm tra từng ô rồi thử lại.',
     sentTitle: 'Đã gửi để duyệt',
     sentText:
-      'Nhân viên credo sẽ kiểm tra {{name}} và gọi cho bạn. Khi được duyệt, hãy mở {{address}} và đăng nhập bằng tài khoản chủ với mật khẩu của bạn.',
+      'Nhân viên credo sẽ kiểm tra {{name}} và gọi cho bạn. Khi được duyệt, hãy mở {{address}} và đăng nhập bằng tên đăng nhập “root” (tài khoản chủ) với mật khẩu của bạn.',
     waitingTitle: 'Đang chờ duyệt',
     waitingText: 'Công ty này đã đăng ký và sẽ mở khi nhân viên credo duyệt.',
   },
