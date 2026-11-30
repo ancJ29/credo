@@ -1385,9 +1385,10 @@ function SettingsLandingSample() {
 
 /** The palette's buttons for a colour that is none of the six: none checked, a tag beside the heading naming the company's own. */
 function OwnColourSample() {
+  const [colour, setColour] = useState('#2f7d6d');
   return (
     <Stack p="md" maw={600}>
-      <ColourButtons colour="#2f7d6d" onPick={() => undefined} />
+      <ColourButtons colour={colour} onPick={setColour} />
     </Stack>
   );
 }

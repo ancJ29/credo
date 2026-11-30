@@ -2851,7 +2851,7 @@ describe('Gallery', () => {
     expect(made.getByRole('status').textContent).toContain('Share this password');
   });
 
-  it('236 case 12: the settings page draws its fields and choices in four titled blocks beside a preview, saved, and a refusal as a message', () => {
+  it('236 case 12: the settings page draws its fields and choices in four titled blocks beside a preview, saved, and a refusal as a message', async () => {
     const settings = DICTIONARIES.en.settings;
     const entry = ENTRIES.find((each) => each.name === 'The settings page')!;
     expect(entry.kind).toBe(KIND_OF_PAGE);
@@ -2879,6 +2879,10 @@ describe('Gallery', () => {
       own.getAllByRole('radio').filter((radio) => (radio as HTMLInputElement).checked),
     ).toHaveLength(0);
     expect(own.getByText('Own color #2f7d6d')).toBeDefined();
+    // pressing a palette picks it: the tag goes and that palette is checked
+    await userEvent.click(own.getAllByRole('radio')[0]);
+    expect(own.queryByText('Own color #2f7d6d')).toBeNull();
+    expect((own.getAllByRole('radio')[0] as HTMLInputElement).checked).toBe(true);
     // 1. The basics: four titled blocks in order and a preview, one main, no message.
     const basics = figure('The basics');
     expect(
