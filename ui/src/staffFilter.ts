@@ -1,9 +1,4 @@
-import {
-  type CustomField,
-  type Employee,
-  type Language,
-  type StaffSetup,
-} from '@credo/shared';
+import { type CustomField, type Employee, type Language, type StaffSetup } from '@credo/shared';
 import { ownValueShown } from './ownValue';
 import { phoneOf, unitName } from './staffNames';
 
