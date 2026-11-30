@@ -24,10 +24,14 @@ export const TERMS: Term[] = [
       { at: 'nav.customers', why: "a company's own customers, in the menu" },
       { at: 'nav.short.customers', why: "a company's own customers, in the tab bar" },
       { at: 'settings.group.customers', why: "a company's own customers, a settings group" },
-      { at: 'permissions.group', why: "a company's own customers, in a permission's line" },
+      {
+        at: 'permissions.orders_canView',
+        why: "a company's own customers, in a permission's line",
+      },
       { at: 'history.by.customer', why: "a company's own customers, in the history" },
       { at: 'lists.customers', why: "a company's own customers, their list and import" },
-      { at: 'orders.state', why: "an order's customer" },
+      { at: 'orders.customer', why: "an order's customer, its column" },
+      { at: 'orders.chooseCustomer', why: "an order's customer, the choice" },
     ],
   },
   {

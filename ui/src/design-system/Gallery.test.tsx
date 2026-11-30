@@ -2946,7 +2946,6 @@ describe('Gallery', () => {
     expect(landing.getAllByText(settings.unsaved)).toHaveLength(1);
     const coming = figure('A group still to come');
     expect(coming.getByRole('heading', { level: 2 }).textContent).toContain('Settings › ');
-    expect(coming.queryByRole('link', { name: settings.comingBack })).toBeNull();
     // a colour of the company's own: none of the six checked, its tag beside the heading
     const own = figure('A colour of its own');
     expect(

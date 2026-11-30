@@ -640,7 +640,8 @@ export const vi: Dictionary = {
     position: 'Chức vụ',
     noneChosen: 'Chưa chọn',
     more: 'Thông tin thêm',
-    passwordNote: 'Hệ thống tự tạo mật khẩu đầu tiên. Mật khẩu chỉ hiện một lần sau khi thêm, hãy ghi lại.',
+    passwordNote:
+      'Hệ thống tự tạo mật khẩu đầu tiên. Mật khẩu chỉ hiện một lần sau khi thêm, hãy ghi lại.',
     submit: 'Thêm nhân viên',
     failed: 'Không thể thêm nhân viên. Dữ liệu đã nhập được giữ nguyên; vui lòng thử lại.',
     taken: 'Mã nhân viên này đã tồn tại trong hệ thống. Vui lòng chọn mã khác.',
