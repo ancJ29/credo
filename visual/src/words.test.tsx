@@ -207,7 +207,7 @@ const PROOF: Record<string, (w: (typeof DICTIONARIES)['en']) => string> = {
   'admin-staff:staff-15-code-changed': (w) =>
     `status: ${w.person.codeChanged.replace('{{code}}', 'NV-12')}`,
   'admin-staff:staff-16-field-refused': (w) => `region: ${w.fields.invalidNumber}`,
-  'admin-staff:staff-19-import': (w) => `button: import.xlsx`,
+  'admin-staff:staff-19-import': () => 'button: import.xlsx',
   'admin-staff:staff-20-preview': (w) => `heading: ${w.import.previewTitle}`,
   'admin-staff:staff-21-imported': (w) => `heading: ${w.import.doneTitle}`,
   'admin-staff:staff-22-no-name': (w) =>
@@ -259,7 +259,7 @@ const PROOF: Record<string, (w: (typeof DICTIONARIES)['en']) => string> = {
   'phone-sign-in:phone-5-scan-code-used': (w) => `alert: ${w.qrSignIn.refusedText}`,
   'phone-sign-in:phone-6-no-camera': (w) => `alert: ${w.qrScan.noCamera}`,
   'admin-lists:lists-1-customers': (w) => `heading: ${w.nav.customers}`,
-  'admin-lists:lists-2-customers-import': (w) => `button: customers.xlsx`,
+  'admin-lists:lists-2-customers-import': () => 'button: customers.xlsx',
   'admin-lists:lists-3-customers-preview': (w) => `heading: ${w.import.previewTitle}`,
   'admin-lists:lists-4-customers-added': (w) => `heading: ${w.lists.customers.doneTitle}`,
   'admin-lists:lists-5-no-code': (w) =>
