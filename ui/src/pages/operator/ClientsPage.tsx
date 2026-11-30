@@ -144,7 +144,7 @@ export function ClientsPage({ api, onSignedOut }: Props) {
   const clientItem = (client: (typeof clients)[number]): RecordItem => {
     const box = client.box ?? HOME_BOX;
     const made = dayOf(client.madeAt, language);
-    const page = (path: string) => () => navigate(`/operator/clients/${client.code}/${path}`);
+    const page = (path: string) => () => void navigate(`/operator/clients/${client.code}/${path}`);
     return {
       key: client.code,
       title: client.name,

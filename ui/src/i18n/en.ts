@@ -215,7 +215,6 @@ export const en = {
     colCode: 'Code',
     colBox: 'Server host',
     colMade: 'Created on',
-    colLink: 'Sign-in link',
     copyLink: 'Copy link',
     copy: 'Copy',
     copied: 'Copied!',

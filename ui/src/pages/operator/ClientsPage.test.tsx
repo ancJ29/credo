@@ -107,8 +107,9 @@ describe('ClientsPage', () => {
     expect(screen.getByRole('columnheader', { name: wordsVi.operator.colMade })).toBeTruthy();
   });
 
+  let user = userEvent.setup();
   const copyOf = async (name: string) =>
-    userEvent.click(
+    user.click(
       within(screen.getByRole('row', { name: new RegExp(name) })).getByRole('button', {
         name: words.operator.copyLink,
       }),
@@ -116,6 +117,7 @@ describe('ClientsPage', () => {
 
   it('copies a client’s sign-in link, this address and the link path, and says whose link it copied', async () => {
     draw(<ClientsPage api={list(SOME) as unknown as Api} onSignedOut={vi.fn()} />);
+    user = userEvent.setup();
     const copied = vi.spyOn(navigator.clipboard, 'writeText');
     await screen.findAllByRole('row');
 
@@ -131,6 +133,7 @@ describe('ClientsPage', () => {
 
   it('says so when the link cannot be copied', async () => {
     draw(<ClientsPage api={list(SOME) as unknown as Api} onSignedOut={vi.fn()} />);
+    user = userEvent.setup();
     vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValue(new Error('denied'));
     await screen.findAllByRole('row');
 
@@ -143,6 +146,7 @@ describe('ClientsPage', () => {
     vi.stubGlobal('location', new URL('https://operator.ridge.example.test/operator'));
     try {
       draw(<ClientsPage api={list(SOME) as unknown as Api} onSignedOut={vi.fn()} />);
+      user = userEvent.setup();
       const copied = vi.spyOn(navigator.clipboard, 'writeText');
       await screen.findAllByRole('row');
 

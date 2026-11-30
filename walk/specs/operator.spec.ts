@@ -142,7 +142,9 @@ async function walk(page: Page, language: Language, width: number) {
   await waitingRecord().getByRole('button', { name: words.person.moreActs }).click();
   await waitingRecord().getByRole('menuitem', { name: words.operator.refuse }).click();
   await expect(
-    page.getByRole('dialog').getByText(words.operator.refuseTitle.replace('{{name}}', 'Sơn Hà Vật Liệu')),
+    page
+      .getByRole('dialog')
+      .getByText(words.operator.refuseTitle.replace('{{name}}', 'Sơn Hà Vật Liệu')),
   ).toBeVisible();
   await at('op-12-refuse-asked');
 
