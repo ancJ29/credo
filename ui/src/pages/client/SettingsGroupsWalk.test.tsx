@@ -21,7 +21,10 @@ describe('the walk’s settings steps, replayed on the real router and the fake'
     await screen.findByRole('heading', { level: 2, name: words.title });
 
     await userEvent.click(await card(words.group.branding.name));
-    await screen.findByRole('heading', { level: 2, name: words.group.branding.name });
+    await screen.findByRole('heading', {
+      level: 2,
+      name: words.titleIn.replace('{{group}}', words.group.branding.name),
+    });
     await userEvent.type(screen.getByLabelText(words.description), 'Vật liệu xây dựng');
     expect(
       screen.getByText(
@@ -36,8 +39,11 @@ describe('the walk’s settings steps, replayed on the real router and the fake'
 
     await toLanding();
     await userEvent.click(await card(words.group.orders.name));
-    await screen.findByRole('heading', { level: 2, name: words.group.orders.name });
-    expect(screen.getByText(words.comingTitle)).toBeTruthy();
+    await screen.findByRole('heading', {
+      level: 2,
+      name: words.titleIn.replace('{{group}}', words.group.orders.name),
+    });
+    expect(screen.getByText(new RegExp(words.comingText.slice(0, 20)))).toBeTruthy();
   });
 
   it('a group saved from the bar says Saved by its title, and the bar goes', async () => {

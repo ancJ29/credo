@@ -60,8 +60,14 @@ describe('a route guard', () => {
     for (const [path, heading] of [
       ['/settings', words.settings.title],
       ['/staff', words.staff.title],
-      ['/staff-setup', words.settings.group.staff.name],
-      ['/settings/staff', words.settings.group.staff.name],
+      [
+        '/staff-setup',
+        words.settings.titleIn.replace('{{group}}', words.settings.group.staff.name),
+      ],
+      [
+        '/settings/staff',
+        words.settings.titleIn.replace('{{group}}', words.settings.group.staff.name),
+      ],
       ['/staff/new', words.staff.title],
     ] as const) {
       const root = openApp(path);

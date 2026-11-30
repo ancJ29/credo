@@ -71,6 +71,7 @@ import { drawIcon, MAX_LOGO_BYTES, pngOf, storedDeflate } from '@credo/shared';
 import { FilterBar } from './Fields';
 import { SheetSample, StaffRecords } from './StaffRecords';
 import { WaitingRows } from './SignUpStates';
+import { ColourButtons } from '../parts/ColourButtons';
 import { PALETTES } from './palettes';
 import { PICTURE, PICTURE_ON_COLOUR } from './Photos';
 import { SAMPLES, useLanguage } from './samples';
@@ -1224,8 +1225,8 @@ function SettingsPage({ state }: { state: 'basics' | 'saved' | 'refused' | 'form
     <Stack p="md" gap="lg">
       <BackLink href={settingsAddress()}>{t('settings.title')}</BackLink>
       <PageHeader
-        title={t('settings.group.branding.name')}
-        subtitle={t('settings.group.branding.line')}
+        title={t('settings.titleIn', { group: t('settings.group.branding.name') })}
+        subtitle={`${t('settings.group.branding.line')} ${t('settings.savesWithPictures')}`}
         actions={state === 'saved' && <Text role="status">{t('settings.savedMark')}</Text>}
       />
       {state === 'refused' && <FormMessage kind="error">{t('settings.saveRefused')}</FormMessage>}
@@ -1369,16 +1370,8 @@ function SettingsComing() {
   return (
     <Stack p="md" gap="lg">
       <BackLink href={settingsAddress()}>{t('settings.title')}</BackLink>
-      <PageHeader title={t('settings.group.staff.name')} />
-      <PageState
-        state="empty"
-        title={t('settings.comingTitle')}
-        add={
-          <ActionButton meaning="other" to={settingsAddress()}>
-            {t('settings.comingBack')}
-          </ActionButton>
-        }
-      >
+      <PageHeader title={t('settings.titleIn', { group: t('settings.group.staff.name') })} />
+      <PageState state="empty">
         {t('settings.comingText', { group: t('settings.group.staff.name').toLocaleLowerCase() })}
       </PageState>
     </Stack>
@@ -1408,7 +1401,17 @@ function SettingsLandingSample() {
   );
 }
 
-/** The settings page's states: the landing, a group still to come, and a group as the basics, saved, refused, and a formatted name with its description. */
+/** The palette's buttons for a colour that is none of the six: none checked, a tag beside the heading naming the company's own. */
+function OwnColourSample() {
+  const [colour, setColour] = useState('#2f7d6d');
+  return (
+    <Stack p="md" maw={600}>
+      <ColourButtons colour={colour} onPick={setColour} />
+    </Stack>
+  );
+}
+
+/** The settings page's states: the landing, a group still to come, a group as the basics, saved, refused, and a formatted name with its description, and a colour of the company's own. */
 export const SettingsPageStates = [
   { name: 'The landing', node: <SettingsLandingSample /> },
   {
@@ -1419,6 +1422,7 @@ export const SettingsPageStates = [
   { name: 'Saved', node: <SettingsPage state="saved" /> },
   { name: 'Refused', node: <SettingsPage state="refused" /> },
   { name: 'A formatted name', node: <SettingsPage state="formatted" /> },
+  { name: 'A colour of its own', node: <OwnColourSample /> },
 ];
 
 /** The preview of the header and the sign-in card, in a brick colour with a logo, with the white header, with no logo, with a formatted name, and with the logo for the coloured header. */

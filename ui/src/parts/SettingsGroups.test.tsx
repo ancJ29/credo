@@ -15,6 +15,7 @@ import {
   withGroup,
 } from '../settingsGroups';
 import type { PageProps } from '../page';
+import { PALETTES } from '../design-system/palettes';
 import { Settings } from './Settings';
 
 const config: TenantConfig = {
@@ -249,28 +250,58 @@ describe('a group’s page', () => {
 
     expect(screen.getByRole('link', { name: words.title }).getAttribute('href')).toBe('/settings');
     expect(
-      screen.getByRole('heading', { level: 2, name: words.group.languages.name }),
+      screen.getByRole('heading', {
+        level: 2,
+        name: words.titleIn.replace('{{group}}', words.group.languages.name),
+      }),
     ).toBeTruthy();
-    expect(screen.getByText(words.group.languages.line)).toBeTruthy();
+    expect(screen.getByText(new RegExp(`^${words.group.languages.line}`))).toBeTruthy();
+  });
+
+  it('says at rest how its changes are saved: the bar for a group, the pictures at once for Branding', () => {
+    const { unmount } = page({ group: 'languages' });
+    expect(screen.getByText(new RegExp(words.savesWithBar.slice(0, 20)))).toBeTruthy();
+    expect(screen.queryByTestId('save-bar')).toBeNull();
+    unmount();
+    page({ group: 'branding' }, 'vi');
+    expect(screen.getByText(new RegExp(wordsVi.savesWithPictures.slice(0, 20)))).toBeTruthy();
+  });
+
+  it('names the company’s own colour by a tag where it is none of the six, and none where it is one', () => {
+    const { unmount } = page({ group: 'branding' });
+    expect(screen.getByText(said(words.colourOwn, { colour: '#2f7d6d' }))).toBeTruthy();
+    unmount();
+    page({ group: 'branding', config: { ...config, colour: PALETTES[0].shades[7] } });
+    expect(screen.queryByText(/^Own color/)).toBeNull();
+  });
+
+  it('gives each switch its state and what it does, in both languages', () => {
+    const { unmount } = page({ group: 'branding', config: { ...config, whiteMenu: true } });
+    const menu = screen.getByRole('switch', { name: words.whiteMenu });
+    expect(menu.getAttribute('aria-describedby')).toBeTruthy();
+    expect(screen.getByText(`${words.stateOn}. ${words.whiteMenuHint}`)).toBeTruthy();
+    expect(screen.getByText(`${words.stateOff}. ${words.whiteHeaderHint}`)).toBeTruthy();
+    unmount();
+    page({ group: 'branding' }, 'vi');
+    expect(screen.getByText(`${wordsVi.stateOff}. ${wordsVi.menuIconsHint}`)).toBeTruthy();
   });
 
   it('a group still to come says so with its name, an empty state and a way back, in both languages', () => {
     const { unmount } = page({ group: 'orders' });
 
-    expect(screen.getByRole('heading', { level: 2, name: words.group.orders.name })).toBeTruthy();
     expect(
-      statuses()
-        .map((status) => status.textContent)
-        .join(),
-    ).toContain(words.comingTitle);
+      screen.getByRole('heading', {
+        level: 2,
+        name: words.titleIn.replace('{{group}}', words.group.orders.name),
+      }),
+    ).toBeTruthy();
     expect(
       screen.getByText(
         words.comingText.replace('{{group}}', words.group.orders.name.toLowerCase()),
       ),
     ).toBeTruthy();
-    expect(screen.getByRole('link', { name: words.comingBack }).getAttribute('href')).toBe(
-      '/settings',
-    );
+    expect(screen.queryByRole('link', { name: words.comingBack })).toBeNull();
+    expect(screen.getAllByRole('link', { name: words.title })).toHaveLength(1);
     expect(screen.queryByTestId('save-bar')).toBeNull();
     unmount();
 

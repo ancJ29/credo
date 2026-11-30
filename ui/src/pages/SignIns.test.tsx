@@ -248,7 +248,10 @@ describe('an email on a person', () => {
           version: null,
         }),
     });
-    await screen.findByRole('heading', { level: 2, name: words.settings.group.staff.name });
+    await screen.findByRole('heading', {
+      level: 2,
+      name: words.settings.titleIn.replace('{{group}}', words.settings.group.staff.name),
+    });
 
     await userEvent.click(menu().getByRole('link', { name: words.nav.staff }));
     await openFromList('Trần Văn Hùng');

@@ -24,7 +24,10 @@ const SLOW = { timeout: 20_000 };
 const edit = (name: string) => words.setup.edit.replace('{{name}}', name);
 const save = () => screen.getByRole('button', { name: words.settings.save });
 const title = () =>
-  screen.findByRole('heading', { level: 2, name: words.settings.group.staff.name });
+  screen.findByRole('heading', {
+    level: 2,
+    name: words.settings.titleIn.replace('{{group}}', words.settings.group.staff.name),
+  });
 /** A row opened by its pencil: what is under it. */
 async function opened(name: string) {
   await user.click(await screen.findByRole('button', { name: edit(name) }));
@@ -142,6 +145,22 @@ describe('Settings › Staff', () => {
         0,
       );
     }
+  });
+
+  it('Each open unit heads its ticks with whose they are, and the sections say which permission beats which and where a position’s are set', async () => {
+    openApp(PATH);
+    await title();
+    expect(screen.getByText(words.setup.positionsLine)).toBeTruthy();
+    expect(screen.getByText(words.setup.departmentsLine)).toBeTruthy();
+    expect(screen.getByText(new RegExp(words.settings.savesWithBar.slice(0, 20)))).toBeTruthy();
+    const department = await opened('Kho');
+    expect(department.getByText(words.setup.permsDepartment)).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: edit('Nhân viên') }));
+    expect(
+      within(screen.getByRole('group', { name: edit('Nhân viên') })).getByText(
+        words.setup.permsPosition,
+      ),
+    ).toBeTruthy();
   });
 
   it('The first line names what credo turned on, or that it turned on none, in each language', async () => {

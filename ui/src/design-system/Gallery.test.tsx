@@ -2912,7 +2912,7 @@ describe('Gallery', () => {
     );
   });
 
-  it('236 case 12: the settings page draws its fields and choices in four titled blocks beside a preview, saved, and a refusal as a message', () => {
+  it('236 case 12: the settings page draws its fields and choices in four titled blocks beside a preview, saved, and a refusal as a message', async () => {
     const settings = DICTIONARIES.en.settings;
     const entry = ENTRIES.find((each) => each.name === 'The settings page')!;
     expect(entry.kind).toBe(KIND_OF_PAGE);
@@ -2923,6 +2923,7 @@ describe('Gallery', () => {
       'Saved',
       'Refused',
       'A formatted name',
+      'A colour of its own',
     ]);
     drawn(entry);
     const figure = (name: string) => within(part().getByRole('figure', { name }));
@@ -2931,8 +2932,18 @@ describe('Gallery', () => {
     expect(landing.getAllByRole('link')).toHaveLength(6);
     expect(landing.getAllByText(settings.unsaved)).toHaveLength(1);
     const coming = figure('A group still to come');
-    expect(coming.getByRole('status').textContent).toContain(settings.comingTitle);
-    expect(coming.getByRole('link', { name: settings.comingBack })).toBeDefined();
+    expect(coming.getByRole('heading', { level: 2 }).textContent).toContain('Settings › ');
+    expect(coming.queryByRole('link', { name: settings.comingBack })).toBeNull();
+    // a colour of the company's own: none of the six checked, its tag beside the heading
+    const own = figure('A colour of its own');
+    expect(
+      own.getAllByRole('radio').filter((radio) => (radio as HTMLInputElement).checked),
+    ).toHaveLength(0);
+    expect(own.getByText('Own color #2f7d6d')).toBeDefined();
+    // pressing a palette picks it: the tag goes and that palette is checked
+    await userEvent.click(own.getAllByRole('radio')[0]);
+    expect(own.queryByText('Own color #2f7d6d')).toBeNull();
+    expect((own.getAllByRole('radio')[0] as HTMLInputElement).checked).toBe(true);
     // 1. The basics: four titled blocks in order and a preview, one main, no message.
     const basics = figure('The basics');
     expect(
@@ -3151,6 +3162,7 @@ describe('Gallery', () => {
       'Saved',
       'Refused',
       'A formatted name',
+      'A colour of its own',
     ]);
     const page = part().getByRole('figure', { name: 'A formatted name' });
     // the formatted name sits under the advanced fold

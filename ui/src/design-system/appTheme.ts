@@ -162,11 +162,12 @@ export const themeOf = (colour: string) => {
     },
     cursorType: 'pointer',
     components: {
-      // Mantine's Checkbox sets its own `sm`, past the theme's default radius.
+      // A tick box is square, so it reads as one of several choices; the round control is a radio's.
+      // Mantine's Checkbox sets its own radius, past the theme's default one.
       // The mark follows the filled parts' text; their ground follows by the variables (`credoVariables`).
       Checkbox: Checkbox.extend({
         defaultProps: {
-          radius: 'md',
+          radius: 'xs',
           iconColor: filled.ink === 'dark' ? filled.colour : undefined,
         },
       }),

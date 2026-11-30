@@ -191,7 +191,11 @@ async function openGroup(
   await openSettings(page, words, width);
   await page.locator(`a[href="/settings/${id}"]`).click();
   await expect(
-    page.getByRole('heading', { level: 2, name: words.settings.group[id].name, exact: true }),
+    page.getByRole('heading', {
+      level: 2,
+      name: words.settings.titleIn.replace('{{group}}', words.settings.group[id].name),
+      exact: true,
+    }),
   ).toBeVisible();
 }
 
@@ -272,7 +276,10 @@ async function walk(page: Page, language: Language, width: number) {
   // Branding for the screens after.
   await openGroup(page, words, width, 'staff');
   await expect(
-    page.getByRole('heading', { level: 2, name: words.settings.group.staff.name }),
+    page.getByRole('heading', {
+      level: 2,
+      name: words.settings.titleIn.replace('{{group}}', words.settings.group.staff.name),
+    }),
   ).toBeVisible();
   await page.getByRole('button', { name: words.setup.edit.replace('{{name}}', 'Kho') }).click();
   await page.getByRole('button', { name: `${words.setup.remove} Kho` }).click();
@@ -420,7 +427,10 @@ async function walk(page: Page, language: Language, width: number) {
   await page.getByRole('button', { name: words.auth.submit, exact: true }).click();
   // Signing in again returns to the address the page was left at, the Branding group's.
   await expect(
-    page.getByRole('heading', { level: 2, name: words.settings.group.branding.name }),
+    page.getByRole('heading', {
+      level: 2,
+      name: words.settings.titleIn.replace('{{group}}', words.settings.group.branding.name),
+    }),
   ).toBeVisible();
 
   // 5. The language switched, from the header's button: its picture is taken here, while every
@@ -464,7 +474,13 @@ async function walk(page: Page, language: Language, width: number) {
   await page.getByRole('button', { name: words.user.language, exact: true }).click();
   await page.getByRole('menuitem', { name: LANGUAGE_NAMES[other] }).click();
   await expect(
-    page.getByRole('heading', { level: 2, name: DICTIONARIES[other].settings.group.branding.name }),
+    page.getByRole('heading', {
+      level: 2,
+      name: DICTIONARIES[other].settings.titleIn.replace(
+        '{{group}}',
+        DICTIONARIES[other].settings.group.branding.name,
+      ),
+    }),
   ).toBeVisible();
 
   // 6. The service down at start.

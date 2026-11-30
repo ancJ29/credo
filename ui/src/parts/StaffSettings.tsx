@@ -13,6 +13,7 @@ import { ApiError } from '../api';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { FormMessage } from '../components/molecules/FormMessage';
 import { OpenableRow } from '../components/molecules/OpenableRow';
+import { TYPE } from '../design-system/tokens';
 import { PageHeader } from '../components/organisms/PageHeader';
 import { RowList } from '../components/organisms/RowList';
 import { useCopy } from '../copies';
@@ -123,6 +124,9 @@ function UnitList({ kind, drafts, onChange, nextKey, people, open, onOpen }: Lis
             value={draft.name}
             onChange={(event) => change(draft.key, { name: event.currentTarget.value })}
           />
+          <Text {...TYPE.bodyStrong}>
+            {t(kind === 'departments' ? 'setup.permsDepartment' : 'setup.permsPosition')}
+          </Text>
           <PermissionEditor
             mode={kind === 'departments' ? 'allow' : 'each'}
             label={draft.name || t('setup.name')}
@@ -231,8 +235,8 @@ function StaffForm({ setup, people, saving, outcome, onSave, onRefused, onReload
     <form onSubmit={submit} noValidate>
       <Stack gap="lg">
         <PageHeader
-          title={t('settings.group.staff.name')}
-          subtitle={t('settings.group.staff.line')}
+          title={t('settings.titleIn', { group: t('settings.group.staff.name') })}
+          subtitle={`${t('settings.group.staff.line')} ${t('settings.savesWithBar')}`}
         />
         {outcome === 'saved' && <FormMessage kind="saved">{t('setup.saved')}</FormMessage>}
         {outcome === 'failed' && <FormMessage kind="error">{t('setup.saveFailed')}</FormMessage>}
@@ -254,7 +258,7 @@ function StaffForm({ setup, people, saving, outcome, onSave, onRefused, onReload
             {t('setup.conflict')}
           </FormMessage>
         )}
-        <Stack gap="lg" className={classes.sections}>
+        <Stack gap="lg" className={`${classes.sections} ${classes.page}`}>
           <SettingsSection title={t('setup.extraTitle')} line={t('setup.extraLine')} beside>
             <FormMessage kind="info" standing>
               {on.length > 0

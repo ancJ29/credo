@@ -105,7 +105,7 @@ describe('Settings', () => {
 
     rerender(<Settings {...props({ group: 'orders', outcome: 'saved' })} />);
 
-    expect(screen.getByText(words.comingTitle)).toBeTruthy();
+    expect(screen.getByText(new RegExp(words.comingText.slice(0, 20)))).toBeTruthy();
   });
 
   it('sends the stored settings with the group’s change', async () => {
@@ -509,7 +509,7 @@ describe('Settings', () => {
 
     const names = [words.whiteHeader, words.whiteMenu, words.menuIcons];
     const switches = screen.getAllByRole<HTMLInputElement>('switch');
-    expect(switches.map((one) => one.labels?.[0]?.textContent)).toEqual(names);
+    expect(switches.map((one) => one.getAttribute('aria-label'))).toEqual(names);
     expect(switches.map((one) => one.checked)).toEqual([false, false, false]);
     const colour = screen.getByLabelText(words.colour);
     expect(
@@ -519,7 +519,7 @@ describe('Settings', () => {
 
     draw(<Settings {...props()} />, 'vi');
     expect(
-      screen.getAllByRole<HTMLInputElement>('switch').map((one) => one.labels?.[0]?.textContent),
+      screen.getAllByRole<HTMLInputElement>('switch').map((one) => one.getAttribute('aria-label')),
     ).toEqual([wordsVi.whiteHeader, wordsVi.whiteMenu, wordsVi.menuIcons]);
   });
 
@@ -637,7 +637,7 @@ describe('Settings in three blocks beside a preview', () => {
     draw(<Settings {...props()} />);
 
     expect(screen.getAllByRole('heading').map((heading) => heading.textContent)).toEqual([
-      words.group.branding.name,
+      words.titleIn.replace('{{group}}', words.group.branding.name),
       words.identity,
       words.pictures,
       words.frame,
