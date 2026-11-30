@@ -4220,6 +4220,15 @@ rp_exits() { grep -c -e '-O exit' "$S/ssh.calls" || true; }
 rp_seen() { # <text>: how many times the text is in this run's log, terminal and the stand-ins' calls
   cat "$OPS_LOG_DIR"/*.log "$S/out" "$S/aws.calls" "$S/ssh.calls" | grep -cF -e "$1" || true
 }
+rp_show_transcript() { # <the sample password>: a failed case's terminal transcript, 60 lines at most, the password replaced (in the shell, never on a command line)
+  local pw=$1 line n=0
+  echo "  -- the transcript of the failed case:"
+  while IFS= read -r line || [ -n "$line" ]; do
+    n=$((n + 1))
+    if [ "$n" -gt 60 ]; then echo "     ... (cut at 60 lines)"; break; fi
+    printf '     | %s\n' "${line//"$pw"/<the sample password>}"
+  done <"$S/out"
+}
 rport_default=$(free_port)
 export ROOT_PASSWORD_LOCAL_PORT=$rport_default
 NEWPW='Invented-New1!'
@@ -4291,8 +4300,11 @@ for weak in 'weak' 'ALLUPPERCASE1!' 'NoDigits!!' 'NoSymbol123a' 'Short1!'; do
   rm -rf "${OPS_LOG_DIR:?}"
   rp_run "$weak"$'\n'"$weak" ridge "$c1"
   refused_untouched "a password that breaks piece 2's rule ($weak) is refused before the box is opened" "the password or a code is refused"
-  check "  the log names the rule and not the password" "1 0" "$(rp_lines 'the password breaks the rule') $(rp_seen "$weak")"
-  check "  and the driver never typed before echo was off" 0 "$(grep -c '^rp-driver: echo still on' "$S/out" || true)"
+  seen_weak=$(rp_seen "$weak")
+  echo_on=$(grep -c '^rp-driver: echo still on' "$S/out" || true)
+  check "  the log names the rule and not the password" "1 0" "$(rp_lines 'the password breaks the rule') $seen_weak"
+  check "  and the driver never typed before echo was off" 0 "$echo_on"
+  if [ "$seen_weak" != 0 ] || [ "$echo_on" != 0 ]; then rp_show_transcript "$weak"; fi
 done
 if [ "$have_pty" = 1 ]; then
   # The driver's own bound, proved: a script that keeps echo on past the bound gets no typing at all (before this,
