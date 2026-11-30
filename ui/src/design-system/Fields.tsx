@@ -174,7 +174,7 @@ export function FilterBar() {
 }
 
 /** The staff list's filters on a phone: the search, and under it one folded row, "Filters", that says how many are set and opens the selects. */
-export function FilterFold() {
+function FilterFold() {
   const { t } = useTranslation();
   return (
     <Stack gap="xs" w={394} maw="100%">
