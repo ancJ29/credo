@@ -2,6 +2,7 @@ import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { draw } from '../../../tests/render';
 import { SIZES, TONES } from '../../design-system/tokens';
+import classes from './Tag.module.css';
 import { Tag } from './Tag';
 
 describe('Tag', () => {
@@ -32,5 +33,13 @@ describe('Tag', () => {
       ['Info', TONES.info],
     ])
       expect(style(name).getAttribute('style'), name).toContain(`--mantine-color-${tone}-`);
+  });
+
+  it('keeps its words whole: no ellipsis, no squeezing by the row it stands in', () => {
+    draw(<Tag>HÙNG</Tag>);
+
+    const badge = screen.getByText('HÙNG').closest('.mantine-Badge-root')!;
+    expect(badge.className).toContain(classes.root);
+    expect(screen.getByText('HÙNG').className).toContain(classes.label);
   });
 });

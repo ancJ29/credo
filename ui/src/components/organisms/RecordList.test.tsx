@@ -156,4 +156,40 @@ describe('RecordList', () => {
     list(itemsOf('a'), []);
     expect(screen.queryByText('8 of 26 people')).toBeNull();
   });
+
+  it('draws a title as plain words where it has no press, and no status column where no record has a status', () => {
+    atWidth('wide');
+    const { onOpen: _press, status: _status, ...plain } = item('a');
+    list([plain]);
+
+    expect(screen.queryByRole('button', { name: 'Name a' })).toBeNull();
+    expect(screen.getByText('Name a')).toBeDefined();
+    expect(screen.getAllByRole('columnheader').map((heading) => heading.textContent)).toEqual([
+      'Staff',
+      'Department · Position',
+      'Phone',
+      'Quick actions',
+    ]);
+  });
+
+  it('frames the table as the rows and the cards are framed', () => {
+    atWidth('wide');
+    list([item('a')]);
+
+    expect(screen.getByRole('table').closest('.mantine-Paper-root')).not.toBeNull();
+  });
+
+  it('keeps a row’s menu open when the width changes and the list is drawn in another form', async () => {
+    atWidth('wide');
+    const { rerender } = list([item('a'), item('b')]);
+    await userEvent.click(
+      within(screen.getAllByRole('row')[2]).getByRole('button', { name: 'More' }),
+    );
+    expect(screen.getByRole('menuitem', { name: 'Quick view' })).toBeDefined();
+
+    atWidth('rows');
+    rerender(<RecordList words={words} columns={columns} items={[item('a'), item('b')]} />);
+
+    expect(screen.getAllByRole('menuitem', { name: 'Quick view' })).toHaveLength(1);
+  });
 });

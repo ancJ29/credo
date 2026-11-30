@@ -46,6 +46,19 @@ describe('a client’s root password set anew', () => {
     expect(screen.getByText(words.operator.rootEmptyHint, { exact: false })).toBeTruthy();
   });
 
+  it('Has a way back above the title and a Cancel at the foot of the form', async () => {
+    open();
+    await screen.findByLabelText(labelled(words.operator.rootCodeLabel));
+
+    expect(
+      screen
+        .getAllByRole('link', { name: words.nav.clients })
+        .filter((one) => !one.hasAttribute('aria-current'))[0]
+        ?.getAttribute('href'),
+    ).toBe('/operator/clients');
+    expect(screen.getByRole('link', { name: words.parts.cancel })).toBeTruthy();
+  });
+
   it('Nothing is sent until the code is typed: another code is refused on the form and the touch is not asked', async () => {
     const { api } = open();
     await fill({ code: 'binh-an', first: GOOD, again: GOOD });

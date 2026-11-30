@@ -735,7 +735,7 @@ export const GUIDELINE: {
         'The heading: drawn by `PageHeader` on every page, the title first, what acts on the page beside it; the shell writes no title of its own.',
         'Where the way back sits: above the title, drawn by `BackLink`; the record’s status: beside the title, and the subtitle: under it, close, both drawn by `PageHeader`.',
         'Where a failed or loading state sits: in the place of the body, under the header row.',
-        'Given no `back` and no `recordStatus`, it draws neither; five pages pass a `back` (the person, the record, the new record, the driver’s day and the driver’s delivery), and the operator’s and the import’s nine ways back stay `ActionButton`s until open item 651 moves them.',
+        'Given no `back` and no `recordStatus`, it draws neither; thirteen pages pass a `back` (the person, the record, the new record, the driver’s day and the driver’s delivery, and the operator’s eight: the staff record items, the sign-in methods, the root password, the client’s move and delete, the new client and its made page, the colleague’s delete), and the rest of the operator’s and the import’s ways back stay `ActionButton`s until open item 651 moves them.',
       ],
       states: [
         { name: 'Ready', line: 'The data is here: the heading row, then the body.' },
@@ -1079,7 +1079,7 @@ export const GUIDELINE: {
       fixes: [
         'Its arrow, before the words, and the small gap between them.',
         'Its text size: Mantine’s small.',
-        'Drawn by `PageShell` for each page’s way back (five pages) and by the record page’s not-found line; not yet: the operator’s and the import’s nine ways back are `ActionButton`s, which open item 651 moves to this one.',
+        'Drawn by `PageShell` for each page’s way back (thirteen pages) and by the record page’s not-found line; not yet: the operator’s and the import’s nine ways back are `ActionButton`s, which open item 651 moves to this one.',
       ],
       states: [{ name: 'Default', line: 'An arrow, then its words.' }],
       serves: 'A screen picks parts, never a style',
@@ -1248,7 +1248,7 @@ export const GUIDELINE: {
       ],
       fixes: [
         'Its button, an `ActionButton` of the other meaning, saying the copied word for a moment after a press.',
-        'Its field’s room for the button, at the right of the value.',
+        'Its field’s room for the button: the button’s own whole width at the right of the value, so “Copy” and “Copied” are never cut.',
       ],
       states: [
         { name: 'Alone in a row', line: 'The button alone, as a table row draws it.' },
@@ -1286,6 +1286,7 @@ export const GUIDELINE: {
       ],
       fixes: [
         'Its look: Mantine’s light badge, in the client’s colour where it has no meaning.',
+        'Its words: whole, never cut with an ellipsis and never squeezed by its row; a row too tight wraps it under what it follows.',
         'Not yet drawn by a screen: four screens draw a light badge of their own until open item 651 moves them to this one.',
       ],
       states: [
@@ -1322,6 +1323,38 @@ export const GUIDELINE: {
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/components/atoms/SideSwitch.test.tsx' },
+      followed: { item: 651 },
+      used: true,
+    },
+    {
+      part: 'PermissionChoice',
+      takes: [
+        {
+          prop: 'label',
+          is: 'content',
+          line: 'The choice’s name, the permission it decides, for a reader of the screen.',
+        },
+        { prop: 'words', is: 'content', line: 'The words of the three choices.' },
+        { prop: 'value', is: 'content', line: 'The choice held now: follow, allow or refuse.' },
+        {
+          prop: 'onChange',
+          is: 'content',
+          line: 'What it does when another choice is pressed, by its key.',
+        },
+      ],
+      decides: [],
+      fixes: [
+        'Its look: Mantine’s segmented control, small, the chosen choice filled, in the success tone for allow and grey for the others.',
+        'Its order: follow, allow, refuse.',
+        'Its height: 44 px a segment on a phone, across the whole width of its row.',
+      ],
+      states: [
+        { name: 'Follows', line: 'The units above decide; the first choice is filled grey.' },
+        { name: 'Allowed', line: 'Allow is filled green.' },
+        { name: 'Refused', line: 'Refuse is filled grey.' },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/components/atoms/PermissionChoice.test.tsx' },
       followed: { item: 651 },
       used: true,
     },
@@ -1401,6 +1434,16 @@ export const GUIDELINE: {
           prop: 'acts',
           is: 'content',
           line: 'The acts: each its words, its icon, what it does and whether it is a danger.',
+        },
+        {
+          prop: 'opened',
+          is: 'meaning',
+          line: 'Whether the menu is open, where the parent holds it (so it stays open when the parent draws another form); none lets the menu hold itself.',
+        },
+        {
+          prop: 'onChange',
+          is: 'content',
+          line: 'What the parent does when the menu opens or closes.',
         },
       ],
       decides: [
@@ -1948,7 +1991,7 @@ export const GUIDELINE: {
         {
           prop: 'items',
           is: 'content',
-          line: 'The records: each its lead, title (and what pressing it does), tags, code, lines, table cells, status, quick acts, call address and menu.',
+          line: 'The records: each its lead, title (and what pressing it does, none leaving the title plain words), tags, code, lines, table cells, status (none in any record leaves the table no status column), quick acts, call address and menu.',
         },
         {
           prop: 'note',
@@ -1964,7 +2007,9 @@ export const GUIDELINE: {
         'Its three forms, by `WIDE_QUERY` (75em) and `PHONE_QUERY` (below 48em): from 1200 a table (every quick act an icon), from 768 one row a record, below 768 one card a record.',
         'A row keeps the first quick act and a card words it; the other quick acts join the top of the menu.',
         'Its order in a row and a card: the lead, the name with its tags, the lines, the status, the acts.',
-        'A name is a press, never a link; the menu’s dangers come last after a line (ActionMenu’s).',
+        'A name is a press, never a link, and starts at the left on one line; its tags follow it and wrap under it where there is no room. A record with no press has its title as plain words.',
+        'Its table is framed as the rows and the cards are.',
+        'A menu open stays open when the width changes and the list is drawn in another form; the menu’s dangers come last after a line (ActionMenu’s).',
         'Its note sits under the list, dimmed, at every width.',
       ],
       states: [
@@ -1976,6 +2021,10 @@ export const GUIDELINE: {
         {
           name: 'Cards',
           line: 'On a phone: one card a record, with the status, the act in words and the call.',
+        },
+        {
+          name: 'Plain titles',
+          line: 'Records with no press and no status: the titles are plain words and the table has no status column.',
         },
       ],
       serves: 'A screen picks parts, never a style',
@@ -2027,7 +2076,7 @@ export const GUIDELINE: {
         { what: 'The gap between its sections.', from: [{ table: 'SPACING', key: 'sm' }] },
       ],
       fixes: [
-        'Its place: from the right from 768, from the bottom on a phone (`PHONE_QUERY`), drawn where it stands, never in a portal.',
+        'Its place: from the right edge of the screen from 768 and never wider than the screen, from the bottom on a phone (`PHONE_QUERY`), drawn where it stands, never in a portal.',
         'Its sections: two fields a row from 768, one on a phone.',
         'Its foot stays in view while the sections scroll; a danger’s opener is in the danger tone and never filled, the main at the end.',
         'Its close button: named in the language shown.',

@@ -466,9 +466,10 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
     // 14. The list searched and filtered.
     await open(page, language, { path: '/staff' });
     await typed(words.staff.search, 'phong');
-    await page
-      .getByLabel(words.staff.filterPosition, { exact: true })
-      .selectOption({ label: 'Quản lý' });
+    // On a phone the selects sit folded under "Filters": the press opens them first.
+    const position = page.getByLabel(words.staff.filterPosition, { exact: true });
+    if (!(await position.isVisible())) await press(words.staff.filters);
+    await position.selectOption({ label: 'Quản lý' });
     await expect(
       page.getByRole('main').getByRole('button', { name: 'Nguyễn Thị Lan', exact: true }),
     ).toBeVisible();
@@ -653,7 +654,11 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
   await open(page, language, { path: '/staff' });
   await personNamed(page, 'Nguyễn Thị Lan', language);
   await tab(words.person.tab.signIn);
-  await expect(page.getByText(words.person.passkeysHeld.replace('{{count}}', '2'))).toBeVisible();
+  await expect(
+    page.getByText(
+      words.person.passkeysHeld.replace('{{name}}', 'Nguyễn Thị Lan').replace('{{count}}', '2'),
+    ),
+  ).toBeVisible();
   await at('staff-31-person-passkeys');
 
   // 32. The press to remove them all asks first.

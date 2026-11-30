@@ -357,7 +357,11 @@ describe('the walk spec’s own-passkey and person-passkey scenes, replayed on t
   it('WK6: The root sees the manager hold two passkeys, is asked, and removes them with the person signed out said by name', async () => {
     openApp(`/staff/${person('EMP-0001').id}`);
     await toSignIn();
-    expect(await screen.findByText(filled(words.person.passkeysHeld, { count: '2' }))).toBeTruthy();
+    expect(
+      await screen.findByText(
+        filled(words.person.passkeysHeld, { name: person('EMP-0001').name, count: '2' }),
+      ),
+    ).toBeTruthy();
     const name = person('EMP-0001').name;
     await userEvent.click(screen.getByRole('button', { name: words.person.passkeysRemoveAll }));
     await userEvent.click(
@@ -378,7 +382,8 @@ const passkeysOff = (spied: Spied, original: Api) =>
 
 describe('16: the passkeys panel on a person’s page', () => {
   const lan = person('EMP-0001');
-  const heldWords = (count: number) => filled(words.person.passkeysHeld, { count: String(count) });
+  const heldWords = (count: number) =>
+    filled(words.person.passkeysHeld, { name: lan.name, count: String(count) });
 
   it('shows the root how many passkeys a person holds and why to remove them all, and a press asks first', async () => {
     const { api } = openApp(at('EMP-0001'));

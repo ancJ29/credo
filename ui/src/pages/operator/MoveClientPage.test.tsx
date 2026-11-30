@@ -78,6 +78,16 @@ const carrying = (form: 'copying' | 'sweeping', box: string) => (api: Spied) =>
   ] satisfies ClientListItem[]);
 
 describe('the page that moves a company to another box', () => {
+  it('Has a way back above the title and a Cancel at the foot of the form', async () => {
+    page();
+    await screen.findByRole('radio', { name: 'b2: 112 GB free, 0 companies' });
+
+    expect(
+      screen.getByRole('link', { name: DICTIONARIES.en.nav.clients }).getAttribute('href'),
+    ).toBe('/operator/clients');
+    expect(screen.getByRole('link', { name: DICTIONARIES.en.parts.cancel })).toBeTruthy();
+  });
+
   it('C14: It names the company and its box, lists only the other boxes with free disk and companies, and moves nothing until a box is picked', async () => {
     page();
 

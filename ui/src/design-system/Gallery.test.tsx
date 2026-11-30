@@ -352,6 +352,7 @@ describe('Gallery', () => {
       'File',
       'Colour',
       'Filter bar',
+      'Filters folded',
     ]);
     const { vi } = DICTIONARIES;
     const kinds = [
@@ -377,6 +378,9 @@ describe('Gallery', () => {
     for (const name of [vi.staff.status, vi.staff.filterDepartment, vi.staff.filterPosition]) {
       expect(bar.getByRole('combobox', { name }), name).toBeDefined();
     }
+    const folded = within(part().getByRole('figure', { name: 'Filters folded' }));
+    expect(folded.getByRole('textbox', { name: vi.staff.search })).toBeDefined();
+    expect(folded.getByRole('button', { name: vi.staff.filters })).toBeDefined();
   });
 
   it('231 case 6: DataTable draws an order’s lines under a bold total and a list whose names are links, in the picked language', () => {
@@ -721,7 +725,9 @@ describe('Gallery', () => {
     const name = SAMPLES.en.person;
     const panel = bodyOf('A person’s passkeys', false);
     expect(panel.getByRole('heading', { name: en.person.passkeysTitle })).toBeDefined();
-    expect(panel.getByText(en.person.passkeysHeld.replace('{{count}}', '2'))).toBeDefined();
+    expect(
+      panel.getByText(en.person.passkeysHeld.replace('{{name}}', name).replace('{{count}}', '2')),
+    ).toBeDefined();
     expect(panel.getByText(en.person.passkeysText.replace('{{name}}', name))).toBeDefined();
     expect(panel.getByRole('button', { name: en.person.passkeysRemoveAll })).toBeDefined();
     expect(panel.queryByRole('button', { name: en.person.passkeysCancel })).toBeNull();
@@ -738,7 +744,7 @@ describe('Gallery', () => {
     expect(theirs.queryByRole('button', { name: en.person.passkeysCancel })).toBeNull();
     // 6. The words: Vietnamese beside English, and the removal's question names the other devices.
     expect(words.ownPasskeys.title).toBe('Khóa truy cập của bạn');
-    expect(words.person.passkeysCancel).toBe('Giữ lại');
+    expect(words.person.passkeysCancel).toBe('Hủy');
     expect(en.ownPasskeys.removeAsk).toContain('other devices will be signed out');
     expect(en.person.passkeysFailed).toContain('could not be removed');
   });
@@ -1145,7 +1151,7 @@ describe('Gallery', () => {
       return within(frame.contentDocument!.body);
     };
     open(`${BASE}/organisms/record-list`);
-    expect(stateNames()).toEqual(['A table', 'Rows', 'Cards']);
+    expect(stateNames()).toEqual(['A table', 'Rows', 'Cards', 'Plain titles']);
     const table = framed('A table, at the PC’s width', 'wide');
     expect(table.getAllByRole('columnheader')).toHaveLength(5);
     fireEvent.click(table.getAllByRole('button', { name: SAMPLES.vi.person })[0]);
@@ -2007,7 +2013,7 @@ describe('Gallery', () => {
   });
 
   it('213 case 1: every entry carries one to three use lines and one to three don’t-use lines', () => {
-    expect(ENTRIES).toHaveLength(70);
+    expect(ENTRIES).toHaveLength(71);
     for (const entry of ENTRIES) {
       for (const lines of [entry.useWhen, entry.dontUseWhen]) {
         expect(lines.length, entry.name).toBeGreaterThanOrEqual(1);
@@ -2266,6 +2272,7 @@ describe('Gallery', () => {
       'The import page',
       'The menu page',
       'The confirm page',
+      'The ticks page',
       'The record page',
       'The settings page',
       'BrandPreview',
@@ -2380,7 +2387,7 @@ describe('Gallery', () => {
 
   it('213 case 17: the parts are the contracts’ parts, none missing and none more', () => {
     // A set that found nothing would quiet the loop below.
-    expect(contractParts.length).toBe(51);
+    expect(contractParts.length).toBe(52);
     expect(GUIDELINE.contracts.map((contract) => contract.part).sort()).toEqual(
       contractParts.map((entry) => entry.name).sort(),
     );
@@ -2826,13 +2833,18 @@ describe('Gallery', () => {
     // 1. A delete: the standing warning before the code field, the red press last but for the way back.
     const erase = figure('A delete');
     const warning = erase.getByRole('note');
-    expect(warning.textContent).toContain('This action cannot be undone');
+    expect(warning.textContent).toContain('This cannot be undone');
     const typed = erase.getByRole('textbox', { name: /Type client code to confirm deletion/ });
     expect(warning.compareDocumentPosition(typed) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     const press = erase.getByRole('button', { name: 'Delete client and all data' });
     expect(press.getAttribute('data-variant')).toBe('filled');
+    // The red press stays shut until the code is typed.
+    expect(press.hasAttribute('disabled')).toBe(true);
+    fireEvent.change(typed, { target: { value: 'sample-shop' } });
+    expect(press.hasAttribute('disabled')).toBe(false);
     expect(press.getAttribute('style') ?? '').toContain(`--mantine-color-${TONES.danger}-`);
-    expect(erase.getByRole('link', { name: 'Back to clients' })).toBeDefined();
+    expect(erase.getByRole('link', { name: 'Clients' })).toBeDefined();
+    expect(erase.getByRole('link', { name: 'Cancel' })).toBeDefined();
     // 2. A change: what will happen first, the code to type, a main press that is not red.
     const change = figure('A change');
     expect(change.queryByRole('note')).toBeNull();
@@ -2849,6 +2861,49 @@ describe('Gallery', () => {
     expect(made.getByRole('button', { name: 'Copy: New password' })).toBeDefined();
     expect(made.queryByRole('textbox', { name: /Type client code/ })).toBeNull();
     expect(made.getByRole('status').textContent).toContain('Share this password');
+  });
+
+  it('the ticks page draws the way back, the ticks in one panel and a save; a tick changes, a failed save is said', () => {
+    const entry = ENTRIES.find((each) => each.name === 'The ticks page')!;
+    expect(entry.kind).toBe(KIND_OF_PAGE);
+    expect(entry.states.map((state) => state.name)).toEqual([
+      'Ticks to save',
+      'Saved',
+      'A save that failed',
+    ]);
+    drawn(entry);
+    const figure = (name: string) => within(part().getByRole('figure', { name }));
+    const first = figure('Ticks to save');
+    expect(first.getByRole('link', { name: 'Clients' })).toBeDefined();
+    expect(
+      first.getByRole('button', { name: DICTIONARIES.en.operator.switchesSave }),
+    ).toBeDefined();
+    for (const name of [
+      DICTIONARIES.en.setup.fieldShortName,
+      DICTIONARIES.en.setup.fieldPhoto,
+      DICTIONARIES.en.setup.fieldPersonalPhone,
+      DICTIONARIES.en.setup.fieldLicence,
+    ]) {
+      const box = first.getByRole<HTMLInputElement>('checkbox', { name: new RegExp(`^${name}`) });
+      const was = box.checked;
+      fireEvent.click(box);
+      expect(box.checked).toBe(!was);
+    }
+    // The save is a sample's: it sends nothing and leaves the page where it is.
+    fireEvent.click(first.getByRole('button', { name: DICTIONARIES.en.operator.switchesSave }));
+    // The id card was ticked: unticking it takes it out of the group.
+    const card = first.getByRole<HTMLInputElement>('checkbox', {
+      name: DICTIONARIES.en.setup.fieldIdCard,
+    });
+    expect(card.checked).toBe(true);
+    fireEvent.click(card);
+    expect(card.checked).toBe(false);
+    expect(figure('Saved').getByRole('status').textContent).toBe(
+      DICTIONARIES.en.operator.switchesSaved,
+    );
+    expect(figure('A save that failed').getByRole('alert').textContent).toBe(
+      DICTIONARIES.en.operator.switchesFailed,
+    );
   });
 
   it('236 case 12: the settings page draws its fields and choices in four titled blocks beside a preview, saved, and a refusal as a message', async () => {

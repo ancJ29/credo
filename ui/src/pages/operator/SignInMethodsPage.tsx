@@ -4,18 +4,16 @@ import {
   type SignInMethods,
   signInMethodsIsValid,
 } from '@credo/shared';
-import { Checkbox, Paper, Stack, Text } from '@mantine/core';
+import { Checkbox, Stack } from '@mantine/core';
 import { type SubmitEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router';
 import { ApiError, type Api } from '../../api';
 import { ActionButton } from '../../components/atoms/ActionButton';
-import { ActionRow } from '../../components/molecules/ActionRow';
-import { FormMessage } from '../../components/molecules/FormMessage';
-import { PageHeader } from '../../components/organisms/PageHeader';
 import { PageState } from '../../components/organisms/PageState';
 import { Loaded } from '../../frame/Loaded';
 import { refusal, useLoad } from '../../page';
+import { TicksPage } from '../../parts/TicksPage';
 
 type Props = { api: Api; onSignedOut: () => void };
 
@@ -79,38 +77,31 @@ function MethodsForm({ api, client, first, onSignedOut }: FormProps) {
   }
 
   return (
-    <Stack gap="lg">
-      <div>
-        <PageHeader title={t('operator.methodsTitle', { name: client.name })} />
-        <Text c="dimmed">{t('operator.methodsIntro', { name: client.name })}</Text>
-      </div>
-      {outcome !== null && (
-        <FormMessage kind={OUTCOME[outcome].kind}>{t(OUTCOME[outcome].word)}</FormMessage>
-      )}
-      <form onSubmit={(event) => void save(event)}>
-        <Paper withBorder p="md">
-          <Stack gap="lg">
-            {METHODS.map(([key, label, line]) => (
-              <Checkbox
-                key={key}
-                label={t(label)}
-                description={t(line)}
-                checked={ticks[key]}
-                onChange={(event) => tick(key, event.currentTarget.checked)}
-              />
-            ))}
-            <ActionRow>
-              <ActionButton meaning="main" submit busy={busy}>
-                {t('operator.methodsSave')}
-              </ActionButton>
-              <ActionButton meaning="other" to="/operator/clients">
-                {t('operator.back')}
-              </ActionButton>
-            </ActionRow>
-          </Stack>
-        </Paper>
-      </form>
-    </Stack>
+    <TicksPage
+      title={t('operator.methodsTitle', { name: client.name })}
+      intro={t('operator.methodsIntro', { name: client.name })}
+      back={{ href: '/operator/clients', children: t('nav.clients') }}
+      message={
+        outcome === null
+          ? undefined
+          : { kind: OUTCOME[outcome].kind, text: t(OUTCOME[outcome].word) }
+      }
+      saveLabel={t('operator.methodsSave')}
+      busy={busy}
+      onSubmit={(event) => void save(event)}
+    >
+      <Stack gap="lg">
+        {METHODS.map(([key, label, line]) => (
+          <Checkbox
+            key={key}
+            label={t(label)}
+            description={t(line)}
+            checked={ticks[key]}
+            onChange={(event) => tick(key, event.currentTarget.checked)}
+          />
+        ))}
+      </Stack>
+    </TicksPage>
   );
 }
 

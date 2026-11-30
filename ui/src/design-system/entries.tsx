@@ -72,6 +72,7 @@ import {
   MenuPageStates,
   PhonePageStates,
 } from './Pages';
+import { TicksPageStates } from './TicksPageStates';
 import {
   ActionButtonStates,
   ActionRowStates,
@@ -92,6 +93,7 @@ import {
   QrCodeStates,
   SettingsSectionStates,
   SideSwitchStates,
+  PermissionChoiceStates,
   CheckListStates,
   CountdownStates,
   ActionMenuStates,
@@ -885,6 +887,30 @@ export const ENTRIES: Entry[] = [
   {
     group: 'Pages',
     kind: KIND_OF_PAGE,
+    name: 'The ticks page',
+    description:
+      'A page of ticks saved on one button, drawn from parts only: the way back above the title, the intro as the title’s subtitle, what the last save said, the ticks in one panel over the save and a cancel. The operator’s staff record items and a company’s sign-in methods are drawn from it.',
+    props: 'PageShell · Panel · Checkbox · TickGroup · FormMessage · ActionRow · ActionButton',
+    useWhen: [
+      'You are about to build a page whose whole job is to switch a few things on and off for one record, saved together.',
+      'You need a page that keeps what was ticked when a save fails.',
+    ],
+    dontUseWhen: [
+      'Fields to type into: that is the form page’s or the settings page’s.',
+      'A page that asks before an act that cannot be undone: that is the confirm page’s.',
+    ],
+    instead: 'The settings page',
+    mustHave: [
+      'The way back above the title, the intro as its subtitle.',
+      'The ticks in one panel, each with the line saying what it does.',
+      'One main save and a cancel at the foot of the panel.',
+      'What the save said above the panel; a failure keeps the ticks.',
+    ],
+    states: TicksPageStates,
+  },
+  {
+    group: 'Pages',
+    kind: KIND_OF_PAGE,
     name: 'The record page',
     description:
       'One record read first, as a staff member’s page: a header with the picture, the name, its tag and chip and one line of who it is, the record’s acts beside it, one main, and tabs for what is not the profile. The main act turns the profile’s values into boxes in place, and a bar at the foot counts the changes; a save that lost shows what the others saved, under each field. Drawn from parts only.',
@@ -1152,7 +1178,7 @@ export const ENTRIES: Entry[] = [
     name: 'Tag',
     kind: 'Marks',
     description:
-      'A word beside a name or in a row, drawn light at the chip’s size: in the brand’s tone, or in the tone of its meaning (danger, success, warning or info).',
+      'A word beside a name or in a row, drawn light at the chip’s size: in the brand’s tone, or in the tone of its meaning (danger, success, warning or info). It is never cut: its word stays whole and a row that is too tight wraps it.',
     props: "meaning?: 'brand' | 'danger' | 'success' | 'warning' | 'info' · children: string",
     useWhen: [
       'A word marks a person or a setting, as a colleague’s “you” or a permission that is custom.',
@@ -1249,6 +1275,24 @@ export const ENTRIES: Entry[] = [
   },
   {
     group: 'Atoms',
+    name: 'PermissionChoice',
+    kind: 'Forms',
+    description:
+      'The three choices of one permission: follow the units above, allow, refuse. The chosen one is filled (green for allow, grey otherwise) and every segment is 44 px tall on a phone, the whole width of its row there. It holds nothing: the screen says which is chosen.',
+    props:
+      'label: string · value: Decision · words: Record<Decision, string> · onChange: (value: Decision) => void',
+    useWhen: [
+      'A permission of one person or position may follow the units above or be set on its own: the person’s permissions tab.',
+    ],
+    dontUseWhen: [
+      'A permission a department allows or not: that is a tick.',
+      'A choice among settings to save: that is a radio group in a form.',
+    ],
+    instead: 'SideSwitch',
+    states: PermissionChoiceStates,
+  },
+  {
+    group: 'Atoms',
     name: 'CheckList',
     kind: 'Forms',
     description:
@@ -1282,8 +1326,9 @@ export const ENTRIES: Entry[] = [
     name: 'ActionMenu',
     kind: 'Buttons',
     description:
-      'The button of three dots and the menu of acts it opens, each with its words and icon: the dangers come last, after a line, in the danger tone, so what opens a confirm is never read as a plain act.',
-    props: 'label: string · acts: MenuAct[]',
+      'The button of three dots and the menu of acts it opens (open by itself, or held open by `opened` and `onChange` where its parent draws it in more than one form), each with its words and icon: the dangers come last, after a line, in the danger tone, so what opens a confirm is never read as a plain act.',
+    props:
+      'label: string · acts: MenuAct[] · opened?: boolean · onChange?: (opened: boolean) => void',
     useWhen: [
       'A record’s page or row has acts beside its main ones, and one of them may switch it off.',
     ],
@@ -1435,7 +1480,7 @@ export const ENTRIES: Entry[] = [
     name: 'CopyText',
     kind: 'Buttons',
     description:
-      'A button that copies a value and says the copied word for a moment after; given a field, it sits at the right of a read-only field that shows the value in the code face.',
+      'A button that copies a value and says the copied word for a moment after; given a field, it sits at the right of a read-only field that shows the value in the code face, and takes its own whole width, so its word is never cut.',
     props: 'value: string · label: string · about: string · field?: string',
     useWhen: [
       'A page shows a link or a password once, to be sent on: give the button the value and the field’s label.',
@@ -1725,7 +1770,7 @@ export const ENTRIES: Entry[] = [
     name: 'Sheet',
     kind: 'Overlays',
     description:
-      'A record’s quick view over its list: a drawer from the right from 768 and a bottom sheet on a phone, drawn where it stands, never in a portal. Its head is a lead (the avatar), the title, tags and the line under them; a row of acts, the sections of fields (two to a row, one on a phone) and a foot that stays in view, an act at the start that opens a confirm, in the danger tone where it is a danger and never filled, the main at the end.',
+      'A record’s quick view over its list: a drawer from the right edge of the screen from 768, never wider than the screen, and a bottom sheet on a phone, drawn where it stands, never in a portal. Its head is a lead (the avatar), the title, tags and the line under them; a row of acts, the sections of fields (two to a row, one on a phone) and a foot that stays in view, an act at the start that opens a confirm, in the danger tone where it is a danger and never filled, the main at the end.',
     props:
       'opened: boolean · onClose: () => void · lead?: ReactNode · title: string · tags?: ReactNode · line?: string · acts: SheetAct[] · sections: SheetSection[] · foot: SheetFoot',
     useWhen: [

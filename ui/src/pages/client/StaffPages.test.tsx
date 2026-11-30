@@ -54,8 +54,8 @@ describe('the staff list', () => {
       'LNguyễn Thị LanLanEMP-0001',
       'Văn phòngQuản lý',
       '0903 111 001',
-      '',
-      '',
+      '—',
+      '—',
       words.staff.chipActive,
       '',
     ]);
@@ -180,6 +180,27 @@ describe('the staff list', () => {
 
     expect(await screen.findByText(words.staff.noMatch)).toBeTruthy();
     expect(screen.queryByRole('table')).toBeNull();
+  });
+
+  it('On a phone the search stays and the selects fold under one “Filters” row that says how many are set; opened, the selects name themselves and narrow the list', async () => {
+    atWidth('phone');
+    openApp('/staff');
+    await screen.findAllByTestId('record');
+
+    expect(screen.getByRole('textbox', { name: words.staff.search })).toBeTruthy();
+    const fold = screen.getByRole('button', { name: words.staff.filters });
+    expect(fold.textContent).toContain(words.staff.filtersNone);
+    expect(screen.queryByRole('combobox', { name: words.staff.status })).toBeNull();
+
+    await user.click(fold);
+    await user.selectOptions(
+      await screen.findByRole('combobox', { name: words.staff.status }),
+      words.staff.statusAll,
+    );
+
+    expect(screen.getByRole('button', { name: words.staff.filters }).textContent).toContain(
+      words.staff.filtersSet.replace('{{count}}', '1'),
+    );
   });
 
   it('Under 768 one card a person shows the name as a press, code, department, position, phone, status and acts, and from 768 the table or one row a person', async () => {
@@ -1026,7 +1047,7 @@ describe('a person’s page', () => {
     );
     expect(needs()).toHaveLength(1);
     await user.click(
-      within(group(words.permissions.staff_canCreate)).getByText(words.permissions.inherit),
+      within(group(words.permissions.staff_canCreate)).getByText(words.permissions.follow),
     );
     expect(needs()).toHaveLength(0);
     await user.click(
@@ -1034,7 +1055,7 @@ describe('a person’s page', () => {
     );
     expect(needs()).toHaveLength(1);
     await user.click(
-      within(group(words.permissions.staff_canView)).getByText(words.permissions.inherit),
+      within(group(words.permissions.staff_canView)).getByText(words.permissions.follow),
     );
     expect(needs()).toHaveLength(0);
   });
@@ -1078,16 +1099,14 @@ describe('a person’s page', () => {
     // the warehouse allows seeing: shown as the level above, and not custom
     expect(
       within(group(words.permissions.staff_canView)).getByRole('radio', {
-        name: words.permissions.inherit,
+        name: words.permissions.follow,
       }),
     ).toBeTruthy();
-    expect(screen.getAllByText(starting(`${words.permissions.allowed} · `))).toHaveLength(1);
+    expect(screen.getAllByText(words.permissions.allowed)).toHaveLength(1);
     expect(
-      screen.getByText(
-        `${words.permissions.allowed} · ${words.permissions.fromDepartment.replace('{{name}}', 'Kho')}`,
-      ),
+      screen.getByText(words.permissions.fromDepartment.replace('{{name}}', 'Kho')),
     ).toBeTruthy();
-    expect(screen.getAllByText(starting(`${words.permissions.refused} · `))).toHaveLength(8);
+    expect(screen.getAllByText(words.permissions.notAllowed)).toHaveLength(8);
 
     // the person's own: allow archiving, which nothing above allows; allow seeing, which the department already does
     await user.click(
@@ -1122,11 +1141,9 @@ describe('a person’s page', () => {
     const label = words.permissions.staff_canEdit;
     const row = screen.getByText(label).parentElement as HTMLElement;
     expect(
-      within(row).getByText(
-        `${words.permissions.refused} · ${words.permissions.fromPosition.replace('{{name}}', 'Thực tập')}`,
-      ),
+      within(row).getByText(words.permissions.fromPosition.replace('{{name}}', 'Thực tập')),
     ).toBeTruthy();
-    expect(screen.getAllByText(starting(`${words.permissions.allowed} · `))).toHaveLength(5);
+    expect(screen.getAllByText(words.permissions.allowed)).toHaveLength(5);
     await user.click(
       within(
         screen.getByRole('radiogroup', { name: `${words.person.permissions}: ${label}` }),

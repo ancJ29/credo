@@ -42,6 +42,11 @@ export function OperatorSignIn({ status, onSubmit, languages, onLanguage }: Prop
           loading={status === 'busy'}
           leftSection={<IconFingerprint size={20} />}
           style={{ background: BRAND_GRADIENT, color: 'var(--credo-on-header)' }}
+          // The words wrap on a narrow phone, never cut: the button grows taller instead.
+          styles={{
+            root: { height: 'auto', minHeight: 'var(--button-height)', paddingBlock: 8 },
+            label: { whiteSpace: 'normal', textAlign: 'center' },
+          }}
           onClick={onSubmit}
         >
           {t('passkey.signInButton')}

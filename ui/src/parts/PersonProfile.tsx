@@ -1,7 +1,6 @@
 import {
   dayIsValid,
   type Employee,
-  fieldValueShown,
   type Language,
   SHORT_NAME_MAX,
   type StaffSetup,
@@ -13,6 +12,7 @@ import { useTranslation } from 'react-i18next';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { DetailField } from '../components/molecules/DetailField';
 import { shownDay } from '../day';
+import { ownValueShown } from '../ownValue';
 import { idShown, licenceMark, phoneShown, unitName } from '../staffNames';
 import { DetailColumns, FieldPair } from './DetailCards';
 
@@ -252,11 +252,7 @@ export function PersonProfile({
             <DetailField
               key={field.key}
               label={field.label[language]}
-              value={
-                field.kind === 'date' && draft.own[field.key]
-                  ? day(draft.own[field.key])
-                  : fieldValueShown(field, draft.own[field.key], language)
-              }
+              value={ownValueShown(field, draft.own[field.key], language)}
             />
           ))}
         </FieldPair>

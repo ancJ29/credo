@@ -3,7 +3,6 @@ import {
   can,
   dayIsValid,
   type EmployeeDoc,
-  fieldValueShown,
   type Language,
   type StaffSetup,
   staffConfig,
@@ -16,6 +15,7 @@ import { Tag } from '../components/atoms/Tag';
 import { Sheet, type SheetAct, type SheetSection } from '../components/organisms/Sheet';
 import { ICON_SIZES } from '../design-system/tokens';
 import { shownDay } from '../day';
+import { ownValueShown } from '../ownValue';
 import type { PageProps } from '../page';
 import { actsOf } from '../staffActs';
 import {
@@ -118,10 +118,7 @@ export function QuickView({
             title: t('staff.sectionOwn'),
             fields: customFields.map((field) => ({
               label: field.label[language],
-              value:
-                field.kind === 'date' && employee.extra[field.key]
-                  ? day(String(employee.extra[field.key]))
-                  : fieldValueShown(field, employee.extra[field.key], language),
+              value: ownValueShown(field, employee.extra[field.key], language),
             })),
           },
         ]

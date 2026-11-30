@@ -797,7 +797,8 @@ describe('search and filters', () => {
       ['probation', 'Đặng Hoài Nam'],
       // the short name, with the marks off
       ['hung t', 'Trần Văn Hùng'],
-      ['2023-08-21', 'Võ Thanh Tùng'],
+      // a date as the row writes it
+      ['21 aug 2023', 'Võ Thanh Tùng'],
     ] as const) {
       await user.clear(search);
       await enter(search, typed);

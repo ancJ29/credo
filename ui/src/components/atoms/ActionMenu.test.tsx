@@ -71,4 +71,29 @@ describe('ActionMenu', () => {
 
     expect(container.contains(screen.getByRole('menu'))).toBe(true);
   });
+
+  it('is held open by its parent where it is given `opened`, and reports each opening and closing', async () => {
+    const change = vi.fn();
+    const { rerender } = draw(
+      <ActionMenu
+        label="More"
+        acts={[{ label: 'Rename', onClick: vi.fn() }]}
+        opened={false}
+        onChange={change}
+      />,
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'More' }));
+    expect(change).toHaveBeenLastCalledWith(true);
+    expect(screen.queryByRole('menuitem')).toBeNull();
+
+    rerender(
+      <ActionMenu
+        label="More"
+        acts={[{ label: 'Rename', onClick: vi.fn() }]}
+        opened
+        onChange={change}
+      />,
+    );
+    expect(screen.getByRole('menuitem', { name: 'Rename' })).toBeDefined();
+  });
 });
