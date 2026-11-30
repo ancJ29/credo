@@ -72,6 +72,7 @@ import {
   MenuPageStates,
   PhonePageStates,
 } from './Pages';
+import { TicksPageStates } from './TicksPageStates';
 import {
   ActionButtonStates,
   ActionRowStates,
@@ -885,6 +886,30 @@ export const ENTRIES: Entry[] = [
   {
     group: 'Pages',
     kind: KIND_OF_PAGE,
+    name: 'The ticks page',
+    description:
+      'A page of ticks saved on one button, drawn from parts only: the way back above the title, the intro as the title’s subtitle, what the last save said, the ticks in one panel over the save and a cancel. The operator’s staff record items and a company’s sign-in methods are drawn from it.',
+    props: 'PageShell · Panel · Checkbox · TickGroup · FormMessage · ActionRow · ActionButton',
+    useWhen: [
+      'You are about to build a page whose whole job is to switch a few things on and off for one record, saved together.',
+      'You need a page that keeps what was ticked when a save fails.',
+    ],
+    dontUseWhen: [
+      'Fields to type into: that is the form page’s or the settings page’s.',
+      'A page that asks before an act that cannot be undone: that is the confirm page’s.',
+    ],
+    instead: 'The settings page',
+    mustHave: [
+      'The way back above the title, the intro as its subtitle.',
+      'The ticks in one panel, each with the line saying what it does.',
+      'One main save and a cancel at the foot of the panel.',
+      'What the save said above the panel; a failure keeps the ticks.',
+    ],
+    states: TicksPageStates,
+  },
+  {
+    group: 'Pages',
+    kind: KIND_OF_PAGE,
     name: 'The record page',
     description:
       'One record read first, as a staff member’s page: a header with the picture, the name, its tag and chip and one line of who it is, the record’s acts beside it, one main, and tabs for what is not the profile. The main act turns the profile’s values into boxes in place, and a bar at the foot counts the changes; a save that lost shows what the others saved, under each field. Drawn from parts only.',
@@ -1436,7 +1461,7 @@ export const ENTRIES: Entry[] = [
     name: 'CopyText',
     kind: 'Buttons',
     description:
-      'A button that copies a value and says the copied word for a moment after; given a field, it sits at the right of a read-only field that shows the value in the code face.',
+      'A button that copies a value and says the copied word for a moment after; given a field, it sits at the right of a read-only field that shows the value in the code face, and takes its own whole width, so its word is never cut.',
     props: 'value: string · label: string · about: string · field?: string',
     useWhen: [
       'A page shows a link or a password once, to be sent on: give the button the value and the field’s label.',

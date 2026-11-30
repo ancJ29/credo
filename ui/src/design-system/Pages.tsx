@@ -836,43 +836,51 @@ const MADE_PASSWORD = 'k7Tq-92xv-Lm4d';
 function Confirm({ erase }: { erase: boolean }) {
   const { t } = useTranslation();
   const { shop } = SAMPLES[useLanguage()];
+  const [typed, setTyped] = useState('');
   return (
     <Stack p="md" gap="lg">
-      <div>
-        <PageHeader
-          title={t(erase ? 'operator.deleteClientTitle' : 'operator.rootTitle', { name: shop })}
-        />
-        {!erase && <Text c="dimmed">{t('operator.rootIntro', { name: shop })}</Text>}
-      </div>
-      {erase && (
-        <FormMessage kind="warning" standing title={CLIENT_CODE}>
-          {t('operator.deleteClientIntro', { name: shop })}
-        </FormMessage>
-      )}
-      <Panel>
-        <Stack gap="lg">
-          <TextInput
-            label={t(erase ? 'operator.deleteClientCodeLabel' : 'operator.rootCodeLabel')}
-            description={t(erase ? 'operator.deleteClientCodeHint' : 'operator.rootCodeHint', {
-              code: CLIENT_CODE,
-            })}
-            autoCapitalize="none"
-            autoComplete="off"
-            required
-          />
-          <Text {...TYPE.caption}>
-            {t(erase ? 'operator.deleteClientTouch' : 'operator.rootTouch')}
-          </Text>
-          <ActionRow>
-            <ActionButton meaning={erase ? 'danger' : 'main'} submit>
-              {t(erase ? 'operator.deleteClientMake' : 'operator.rootSet')}
-            </ActionButton>
-            <ActionButton meaning="other" to="/operator/clients">
-              {t('operator.back')}
-            </ActionButton>
-          </ActionRow>
-        </Stack>
-      </Panel>
+      <PageShell
+        title={t(erase ? 'operator.deleteClientTitle' : 'operator.rootTitle', { name: shop })}
+        subtitle={erase ? undefined : t('operator.rootIntro', { name: shop })}
+        back={{ href: '#', children: t('nav.clients') }}
+        status="ready"
+      >
+        {erase && (
+          <FormMessage kind="error" standing title={t('operator.undoneTitle')}>
+            {t('operator.deleteClientIntro', { name: shop })}
+          </FormMessage>
+        )}
+        <Panel>
+          <Stack gap="lg">
+            <TextInput
+              label={t(erase ? 'operator.deleteClientCodeLabel' : 'operator.rootCodeLabel')}
+              description={t(erase ? 'operator.deleteClientCodeHint' : 'operator.rootCodeHint', {
+                code: CLIENT_CODE,
+              })}
+              autoCapitalize="none"
+              autoComplete="off"
+              required
+              value={typed}
+              onChange={(event) => setTyped(event.currentTarget.value)}
+            />
+            <Text {...TYPE.caption}>
+              {t(erase ? 'operator.deleteClientTouch' : 'operator.rootTouch')}
+            </Text>
+            <ActionRow>
+              <ActionButton
+                meaning={erase ? 'danger' : 'main'}
+                submit
+                disabled={erase && typed !== CLIENT_CODE}
+              >
+                {t(erase ? 'operator.deleteClientMake' : 'operator.rootSet')}
+              </ActionButton>
+              <ActionButton meaning="other" to="/operator/clients">
+                {t('parts.cancel')}
+              </ActionButton>
+            </ActionRow>
+          </Stack>
+        </Panel>
+      </PageShell>
     </Stack>
   );
 }
@@ -882,21 +890,26 @@ function ConfirmMade() {
   const { t } = useTranslation();
   return (
     <Stack p="md" gap="lg">
-      <PageHeader title={t('operator.rootMadeTitle')} />
-      <FormMessage kind="success">{t('operator.rootMadeIntro')}</FormMessage>
-      <Panel>
-        <CopyText
-          value={MADE_PASSWORD}
-          label={t('operator.copy')}
-          about={t('operator.rootMadePassword')}
-          field={t('operator.rootMadePassword')}
-        />
-      </Panel>
-      <ActionRow>
-        <ActionButton meaning="main" to="/operator/clients">
-          {t('operator.back')}
-        </ActionButton>
-      </ActionRow>
+      <PageShell
+        title={t('operator.rootMadeTitle')}
+        back={{ href: '#', children: t('nav.clients') }}
+        status="ready"
+      >
+        <FormMessage kind="success">{t('operator.rootMadeIntro')}</FormMessage>
+        <Panel>
+          <CopyText
+            value={MADE_PASSWORD}
+            label={t('operator.copy')}
+            about={t('operator.rootMadePassword')}
+            field={t('operator.rootMadePassword')}
+          />
+        </Panel>
+        <ActionRow>
+          <ActionButton meaning="main" to="/operator/clients">
+            {t('operator.back')}
+          </ActionButton>
+        </ActionRow>
+      </PageShell>
     </Stack>
   );
 }

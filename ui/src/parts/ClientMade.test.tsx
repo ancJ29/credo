@@ -16,6 +16,14 @@ const MADE = {
 };
 
 describe('ClientMade', () => {
+  it('has a short way back above its title, besides the foot button', () => {
+    draw(<ClientMade {...MADE} onAnother={vi.fn()} />);
+
+    expect(
+      screen.getByRole('link', { name: DICTIONARIES.en.nav.clients }).getAttribute('href'),
+    ).toBe('/operator/clients');
+  });
+
   it('shows the link, the root’s name and its first password, to select and send', () => {
     draw(<ClientMade {...MADE} onAnother={vi.fn()} />);
 
