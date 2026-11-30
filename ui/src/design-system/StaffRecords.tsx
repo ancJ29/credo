@@ -1,5 +1,4 @@
 import { avatarLetters } from '@credo/shared';
-import { DEMO_CUSTOM_FIELDS } from '@credo/shared/demo';
 import {
   IconCheck,
   IconEye,
@@ -295,11 +294,21 @@ export const IconActionStates: State[] = contractOf('IconAction')!.states.map(({
   node: <IconActionSample name={name} />,
 }));
 
+/** The two columns the column menu's samples name: nothing of the data set is imported here, the app's bundle holds this file in the gallery's chunk. */
+const CONTRACT_COLUMN = {
+  label: { vi: 'Loại hợp đồng', en: 'Contract type' },
+  options: [
+    { value: 'probation', label: { vi: 'Thử việc', en: 'Probation' } },
+    { value: 'permanent', label: { vi: 'Chính thức', en: 'Permanent' } },
+  ],
+};
+const STARTED_COLUMN = { label: { vi: 'Ngày ký hợp đồng', en: 'Contract date' }, options: [] };
+
 /** The column menu at each state its contract names, drawn by the part itself and opened by a press: a sort, a value list, a formula. */
 function ColumnMenuSample({ name }: { name: string }) {
   const { t } = useTranslation();
   const language = useLanguage();
-  const [contract, started] = DEMO_CUSTOM_FIELDS;
+  const [contract, started] = [CONTRACT_COLUMN, STARTED_COLUMN] as const;
   const [order, setOrder] = useState<'up' | 'down' | null>(null);
   const [chosen, setChosen] = useState<string[]>([]);
   const [typed, setTyped] = useState('');
