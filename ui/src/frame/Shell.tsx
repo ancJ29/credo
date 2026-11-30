@@ -120,6 +120,22 @@ const initialsOf = (name: string) =>
     .join('')
     .toUpperCase();
 
+// The word under a page's icon in the phone's bar: a short one, since the page's own name may not fit under it.
+const SHORT = {
+  'nav.myDeliveries': 'nav.short.myDeliveries',
+  'nav.orders': 'nav.short.orders',
+  'nav.deliveries': 'nav.short.deliveries',
+  'nav.staff': 'nav.short.staff',
+  'nav.customers': 'nav.short.customers',
+  'nav.products': 'nav.short.products',
+  'nav.settings': 'nav.short.settings',
+  'nav.clients': 'nav.short.clients',
+  'nav.operators': 'nav.short.operators',
+  'nav.services': 'nav.short.services',
+  'nav.usage': 'nav.short.usage',
+  'nav.activity': 'nav.short.activity',
+} as const;
+
 /** The signed-in frame, in the old app's layout: the coloured header (the company's name beside a
  * stand-in logo, the language, the user) over a coloured side menu on a PC that a button hides, and
  * a bar of the first four pages and More on a phone; and a page. */
@@ -319,7 +335,7 @@ export function Shell({
               <span className={classes.barIcon}>
                 <Icon size={22} stroke={1.8} />
               </span>
-              <span className={classes.barWord}>{t(`nav.short.${label.slice(4)}`)}</span>
+              <span className={classes.barWord}>{t(SHORT[label as keyof typeof SHORT])}</span>
             </Link>
           ))}
           <Link
