@@ -22,7 +22,7 @@ describe('the clients list names the box each company is on', () => {
       await screen.findByRole('columnheader', { name: DICTIONARIES.en.operator.colBox }),
     ).toBeTruthy();
     const boxOf = (code: string) =>
-      within(screen.getByRole('row', { name: new RegExp(code) })).getAllByRole('cell')[2]
+      within(screen.getByRole('row', { name: new RegExp(code) })).getAllByRole('cell')[1]
         ?.textContent;
     expect([boxOf('on-b2'), boxOf('on-home'), boxOf('unnamed')]).toEqual(['b2', 'home', 'home']);
   });

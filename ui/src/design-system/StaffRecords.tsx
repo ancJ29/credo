@@ -1,5 +1,6 @@
 import { avatarLetters } from '@credo/shared';
 import {
+  IconCheck,
   IconEye,
   IconKey,
   IconLock,
@@ -202,6 +203,13 @@ function IconActionSample({ name }: { name: string }) {
     <IconAction
       label={t('person.openQr')}
       icon={<IconQrcode size={ICON_SIZES.button} />}
+      onClick={() => undefined}
+    />
+  ) : name === 'A main act' ? (
+    <IconAction
+      main
+      label={t('operator.approve')}
+      icon={<IconCheck size={ICON_SIZES.button} />}
       onClick={() => undefined}
     />
   ) : (

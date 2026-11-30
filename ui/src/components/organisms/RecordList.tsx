@@ -16,8 +16,8 @@ import { IconAction } from '../atoms/IconAction';
 import { useMatches } from '../atoms/useMatches';
 import { DataTable, type Column } from '../molecules/DataTable';
 
-// A quick act of a record: its words and icon, and what it does.
-export type RecordAct = { label: string; icon: ReactNode; onClick: () => void };
+// A quick act of a record: its words and icon, what it does, and whether it is the record’s main act (the filled one).
+export type RecordAct = { label: string; icon: ReactNode; onClick: () => void; main?: boolean };
 
 // A cell of the table: one line of words, or several (the first plain, the others dimmed).
 export type Cell = string | string[];
@@ -90,8 +90,8 @@ export function RecordList({
     </Group>
   );
   const withStatus = items.some(({ status }) => status !== undefined);
-  const icon = ({ label, icon: mark, onClick }: RecordAct) => (
-    <IconAction key={label} label={label} icon={mark} onClick={onClick} />
+  const icon = ({ label, icon: mark, onClick, main }: RecordAct) => (
+    <IconAction key={label} label={label} icon={mark} onClick={onClick} main={main} />
   );
   const table = (
     <Paper withBorder style={{ borderColor: ROLES.border }}>
@@ -187,8 +187,13 @@ export function RecordList({
             <Group gap="xs" wrap="nowrap" justify="space-between">
               {item.status}
               <Group gap="xs" wrap="nowrap">
-                {item.quick.slice(0, 1).map(({ label, icon: mark, onClick }) => (
-                  <ActionButton key={label} meaning="other" icon={mark} onClick={onClick}>
+                {item.quick.slice(0, 1).map(({ label, icon: mark, onClick, main }) => (
+                  <ActionButton
+                    key={label}
+                    meaning={main ? 'main' : 'other'}
+                    icon={mark}
+                    onClick={onClick}
+                  >
                     {label}
                   </ActionButton>
                 ))}

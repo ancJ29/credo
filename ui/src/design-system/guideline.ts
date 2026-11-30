@@ -1942,6 +1942,11 @@ export const GUIDELINE: {
           is: 'meaning',
           line: 'That it stands among buttons and wears the default look, not the bare one of a table’s row.',
         },
+        {
+          prop: 'main',
+          is: 'meaning',
+          line: 'That it is a record’s main act (approving a waiting company) and is drawn filled, the one filled act of its row.',
+        },
       ],
       decides: [],
       fixes: [
@@ -1951,6 +1956,7 @@ export const GUIDELINE: {
       states: [
         { name: 'An act', line: 'An icon pressed, named by its words.' },
         { name: 'A call', line: 'A framed icon that follows a `tel:` address.' },
+        { name: 'A main act', line: 'A filled icon: the record’s main act.' },
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/components/atoms/IconAction.test.tsx' },
@@ -2003,7 +2009,7 @@ export const GUIDELINE: {
         {
           prop: 'items',
           is: 'content',
-          line: 'The records: each its lead, title (and what pressing it does, none leaving the title plain words), tags, code, lines, table cells, status (none in any record leaves the table no status column), quick acts, call address and menu.',
+          line: 'The records: each its lead, title (and what pressing it does, none leaving the title plain words), tags, code, lines, table cells, status (none in any record leaves the table no status column), quick acts (one may be the main act, drawn filled), call address and menu.',
         },
         {
           prop: 'note',

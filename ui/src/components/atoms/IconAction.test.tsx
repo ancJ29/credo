@@ -34,4 +34,12 @@ describe('IconAction', () => {
     expect(link.getAttribute('href')).toBe('tel:0903111001');
     expect(link.getAttribute('data-variant')).toBe('default');
   });
+
+  it('as a record’s main act it is filled, even framed', () => {
+    draw(<IconAction main framed label="Approve" icon={<svg />} onClick={vi.fn()} />);
+
+    expect(screen.getByRole('button', { name: 'Approve' }).getAttribute('data-variant')).toBe(
+      'filled',
+    );
+  });
 });

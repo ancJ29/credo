@@ -1,35 +1,48 @@
 import { clientAddress, HOME_BOX, type Language, type WaitingSignUp } from '@credo/shared';
-import { Group, Stack, Table, Text, Title } from '@mantine/core';
-import { TableScroll } from '../../components/atoms/TableScroll';
-import { PageState } from '../../components/organisms/PageState';
+import { Stack, Title } from '@mantine/core';
+import {
+  IconArrowsExchange,
+  IconCheck,
+  IconCopy,
+  IconKey,
+  IconLock,
+  IconTrash,
+  IconUsers,
+  IconX,
+} from '@tabler/icons-react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useNavigate } from 'react-router';
 import type { Api } from '../../api';
-import { CopyText } from '../../components/molecules/CopyText';
+import { ActionButton } from '../../components/atoms/ActionButton';
+import { FormMessage } from '../../components/molecules/FormMessage';
+import { Dialog } from '../../components/organisms/Dialog';
+import { PageHeader } from '../../components/organisms/PageHeader';
+import { PageState } from '../../components/organisms/PageState';
+import { RecordList, type RecordItem } from '../../components/organisms/RecordList';
 import { dayOf } from '../../day';
+import { ICON_SIZES } from '../../design-system/tokens';
 import { Loaded } from '../../frame/Loaded';
 import { refusal, useLoad } from '../../page';
-import { DataTable } from '../../components/molecules/DataTable';
-import { ActionRow } from '../../components/atoms/ActionRow';
-import { FormMessage } from '../../components/molecules/FormMessage';
-import { Panel } from '../../components/organisms/Panel';
-import { ActionButton } from '../../components/atoms/ActionButton';
-import { PageHeader } from '../../components/organisms/PageHeader';
 
 type Props = { api: Api; onSignedOut: () => void };
 
-/** The clients on this stack, newest first as the BFF answers: the name as the operator gave it,
- * the code, the day it was made and a button that copies the client's sign-in link. */
+/** The clients on this stack, newest first as the BFF answers, as the records of a list at every width: the name with its code, the box and the day, one press that copies the client's sign-in link and the client's other pages, the move and the delete (last, in the danger tone) in a menu. Above them, the sign-ups waiting for approval, drawn the same: "Approve" the main act and refusing in the menu, asked in a dialog. */
 export function ClientsPage({ api, onSignedOut }: Props) {
   const { t, i18n } = useTranslation();
+  const language = i18n.language as Language;
+  const navigate = useNavigate();
   const loaded = useLoad(['clients'], () => api.listClients(), { onSignedOut });
   const clients = loaded.data ?? [];
   const [boxes, setBoxes] = useState(0);
   const [waiting, setWaiting] = useState<WaitingSignUp[]>([]);
-  /** The waiting company a refusal is asked of, and what the last act said. */
+  /** The waiting company a refusal is asked of, whether it is under way, and what the last act said. */
   const [asking, setAsking] = useState<string | null>(null);
+  const [refusing, setRefusing] = useState(false);
   const [said, setSaid] = useState<
-    { kind: 'approved'; name: string } | { kind: 'taken' | 'failed' | 'unavailable' } | null
+    | { kind: 'approved' | 'copied'; name: string }
+    | { kind: 'taken' | 'failed' | 'unavailable' }
+    | null
   >(null);
 
   /** The companies waiting for approval, above the list. A list that does not come shows none, and
@@ -61,6 +74,7 @@ export function ClientsPage({ api, onSignedOut }: Props) {
 
   async function refuse(one: WaitingSignUp) {
     setSaid(null);
+    setRefusing(true);
     try {
       await api.refuseSignUp(one.code);
       setWaiting((was) => was.filter((other) => other.code !== one.code));
@@ -68,7 +82,18 @@ export function ClientsPage({ api, onSignedOut }: Props) {
       refusal(error, { onSignedOut });
       setSaid({ kind: 'unavailable' });
     }
+    setRefusing(false);
     setAsking(null);
+  }
+
+  async function copy(name: string, code: string) {
+    setSaid(null);
+    try {
+      await navigator.clipboard.writeText(clientAddress(window.location.origin, code));
+      setSaid({ kind: 'copied', name });
+    } catch {
+      setSaid({ kind: 'unavailable' });
+    }
   }
 
   /** A move is offered only where the back end holds more than one box. A list that does not come
@@ -83,6 +108,92 @@ export function ClientsPage({ api, onSignedOut }: Props) {
     })();
   }, [api]);
 
+  const words = {
+    person: t('operator.colName'),
+    status: '',
+    acts: t('operator.colActs'),
+    menu: t('person.moreActs'),
+    call: t('staff.call'),
+  };
+  const waitingItem = (one: WaitingSignUp): RecordItem => {
+    const asked = dayOf(one.sentAt, language);
+    return {
+      key: one.code,
+      title: one.name,
+      subtitle: one.code,
+      lines: [`${one.code} · ${one.contactName} · ${one.contactPhone}`, asked],
+      cells: [[one.contactName, one.contactPhone], asked],
+      quick: [
+        {
+          label: t('operator.approve'),
+          icon: <IconCheck size={ICON_SIZES.button} />,
+          onClick: () => void approve(one),
+          main: true,
+        },
+      ],
+      menu: [
+        {
+          label: t('operator.refuse'),
+          icon: <IconX size={ICON_SIZES.field} />,
+          onClick: () => setAsking(one.code),
+          danger: true,
+        },
+      ],
+    };
+  };
+  const clientItem = (client: (typeof clients)[number]): RecordItem => {
+    const box = client.box ?? HOME_BOX;
+    const made = dayOf(client.madeAt, language);
+    const page = (path: string) => () => navigate(`/operator/clients/${client.code}/${path}`);
+    return {
+      key: client.code,
+      title: client.name,
+      subtitle: client.code,
+      lines: [`${client.code} · ${box} · ${made}`],
+      cells: [box, made],
+      quick: [
+        {
+          label: t('operator.copyLink'),
+          icon: <IconCopy size={ICON_SIZES.button} />,
+          onClick: () => void copy(client.name, client.code),
+        },
+      ],
+      menu: [
+        {
+          label: t('operator.rootPassword'),
+          icon: <IconKey size={ICON_SIZES.field} />,
+          onClick: page('root-password'),
+        },
+        {
+          label: t('operator.staffSwitches'),
+          icon: <IconUsers size={ICON_SIZES.field} />,
+          onClick: page('staff'),
+        },
+        {
+          label: t('operator.methodsButton'),
+          icon: <IconLock size={ICON_SIZES.field} />,
+          onClick: page('sign-in-methods'),
+        },
+        ...(boxes > 1
+          ? [
+              {
+                label: t('operator.moveClient'),
+                icon: <IconArrowsExchange size={ICON_SIZES.field} />,
+                onClick: page('move'),
+              },
+            ]
+          : []),
+        {
+          label: t('operator.deleteClient'),
+          icon: <IconTrash size={ICON_SIZES.field} />,
+          onClick: page('delete'),
+          danger: true,
+        },
+      ],
+    };
+  };
+  const refused = waiting.find((one) => one.code === asking);
+
   return (
     <Stack gap="lg">
       <PageHeader
@@ -96,6 +207,9 @@ export function ClientsPage({ api, onSignedOut }: Props) {
       {said?.kind === 'approved' && (
         <FormMessage kind="success">{t('operator.approved', { name: said.name })}</FormMessage>
       )}
+      {said?.kind === 'copied' && (
+        <FormMessage kind="success">{t('operator.linkCopied', { name: said.name })}</FormMessage>
+      )}
       {said?.kind === 'taken' && <FormMessage kind="error">{t('operator.taken')}</FormMessage>}
       {said?.kind === 'failed' && (
         <FormMessage kind="error">{t('operator.approveFailed')}</FormMessage>
@@ -106,135 +220,53 @@ export function ClientsPage({ api, onSignedOut }: Props) {
       {loaded.status === 'ready' && waiting.length > 0 && (
         <Stack gap="sm">
           <Title order={3}>{t('operator.waitingTitle')}</Title>
-          <DataTable
+          <RecordList
+            words={words}
             columns={[
-              { heading: t('operator.colName') },
-              { heading: t('operator.colCode') },
               { heading: t('operator.colContact') },
-              { heading: t('operator.colAsked') },
-              { heading: '' },
+              { heading: t('operator.colAsked'), oneLine: true },
             ]}
-            rows={waiting.map((one) => ({
-              key: one.code,
-              cells: [
-                one.name,
-                one.code,
-                `${one.contactName} · ${one.contactPhone}`,
-                dayOf(one.sentAt, i18n.language as Language),
-                <ActionRow>
-                  <ActionButton
-                    meaning="other"
-                    label={`${t('operator.approve')}: ${one.name}`}
-                    onClick={() => void approve(one)}
-                  >
-                    {t('operator.approve')}
-                  </ActionButton>
-                  <ActionButton
-                    meaning="quiet"
-                    label={`${t('operator.refuse')}: ${one.name}`}
-                    onClick={() => setAsking(one.code)}
-                  >
-                    {t('operator.refuse')}
-                  </ActionButton>
-                </ActionRow>,
-              ],
-            }))}
+            items={waiting.map(waitingItem)}
           />
-          {waiting
-            .filter((one) => one.code === asking)
-            .map((one) => (
-              <Panel key={one.code}>
-                <Stack gap="sm">
-                  <Text>{t('operator.refuseAsk', { name: one.name })}</Text>
-                  <ActionRow>
-                    <ActionButton meaning="other" onClick={() => void refuse(one)}>
-                      {t('operator.refuseConfirm')}
-                    </ActionButton>
-                    <ActionButton meaning="quiet" onClick={() => setAsking(null)}>
-                      {t('operator.refuseCancel')}
-                    </ActionButton>
-                  </ActionRow>
-                </Stack>
-              </Panel>
-            ))}
         </Stack>
+      )}
+      {refused && (
+        <Dialog
+          opened
+          onClose={() => setAsking(null)}
+          title={t('operator.refuseTitle', { name: refused.name })}
+          subject={refused.code}
+          acts={{
+            main: {
+              label: t('operator.refuseConfirm'),
+              onClick: () => void refuse(refused),
+              busy: refusing,
+            },
+            others: [{ label: t('operator.refuseCancel'), onClick: () => setAsking(null) }],
+            danger: true,
+          }}
+          confirm={{
+            tone: 'danger',
+            icon: <IconX size={ICON_SIZES.mark} />,
+            lines: [t('operator.refuseAsk', { code: refused.code })],
+          }}
+        />
       )}
       <Loaded status={loaded.status} onRetry={loaded.reload}>
         {clients.length === 0 ? (
           <PageState state="empty">{t('operator.empty')}</PageState>
         ) : (
-          <TableScroll>
-            <Table highlightOnHover>
-              <Table.Thead>
-                <Table.Tr>
-                  <Table.Th>{t('operator.colName')}</Table.Th>
-                  <Table.Th>{t('operator.colCode')}</Table.Th>
-                  <Table.Th>{t('operator.colBox')}</Table.Th>
-                  <Table.Th>{t('operator.colMade')}</Table.Th>
-                  <Table.Th>{t('operator.colLink')}</Table.Th>
-                  <Table.Th />
-                </Table.Tr>
-              </Table.Thead>
-              <Table.Tbody>
-                {clients.map((client) => (
-                  <Table.Tr key={client.code}>
-                    <Table.Td>{client.name}</Table.Td>
-                    <Table.Td>{client.code}</Table.Td>
-                    <Table.Td>{client.box ?? HOME_BOX}</Table.Td>
-                    <Table.Td>{dayOf(client.madeAt, i18n.language as Language)}</Table.Td>
-                    <Table.Td>
-                      <CopyText
-                        value={clientAddress(window.location.origin, client.code)}
-                        label={t('operator.copyLink')}
-                        about={client.code}
-                      />
-                    </Table.Td>
-                    <Table.Td ta="right">
-                      <Group gap="xs" justify="flex-end" wrap="nowrap">
-                        <ActionButton
-                          meaning="other"
-                          to={`/operator/clients/${client.code}/root-password`}
-                          label={`${t('operator.rootPassword')}: ${client.code}`}
-                        >
-                          {t('operator.rootPassword')}
-                        </ActionButton>
-                        <ActionButton
-                          meaning="other"
-                          to={`/operator/clients/${client.code}/staff`}
-                          label={`${t('operator.staffSwitches')}: ${client.code}`}
-                        >
-                          {t('operator.staffSwitches')}
-                        </ActionButton>
-                        <ActionButton
-                          meaning="other"
-                          to={`/operator/clients/${client.code}/sign-in-methods`}
-                          label={`${t('operator.methodsButton')}: ${client.code}`}
-                        >
-                          {t('operator.methodsButton')}
-                        </ActionButton>
-                        {boxes > 1 && (
-                          <ActionButton
-                            meaning="other"
-                            to={`/operator/clients/${client.code}/move`}
-                            label={`${t('operator.moveClient')}: ${client.code}`}
-                          >
-                            {t('operator.moveClient')}
-                          </ActionButton>
-                        )}
-                        <ActionButton
-                          meaning="other"
-                          to={`/operator/clients/${client.code}/delete`}
-                          label={`${t('operator.deleteClient')}: ${client.code}`}
-                        >
-                          {t('operator.deleteClient')}
-                        </ActionButton>
-                      </Group>
-                    </Table.Td>
-                  </Table.Tr>
-                ))}
-              </Table.Tbody>
-            </Table>
-          </TableScroll>
+          <Stack gap="sm">
+            {waiting.length > 0 && <Title order={3}>{t('operator.activeTitle')}</Title>}
+            <RecordList
+              words={words}
+              columns={[
+                { heading: t('operator.colBox') },
+                { heading: t('operator.colMade'), oneLine: true },
+              ]}
+              items={clients.map(clientItem)}
+            />
+          </Stack>
         )}
       </Loaded>
     </Stack>
