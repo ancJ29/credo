@@ -272,5 +272,7 @@ describe('a person’s page where the company or the person lacks something', ()
     await user.click(screen.getByRole('button', { name: words.person.moreActs }));
     const items = (await screen.findAllByRole('menuitem')).map((item) => item.textContent);
     expect(items[0]).toBe(words.person.openPassword);
+    await user.click(screen.getByRole('menuitem', { name: words.person.openPassword }));
+    expect(await screen.findByRole('dialog')).toBeTruthy();
   });
 });
