@@ -13,7 +13,7 @@ import { TableScroll } from '../atoms/TableScroll';
 import { ColumnWidths, leastWidth, readWidths, writeWidths } from '../atoms/columnWidths';
 import classes from './DataTable.module.css';
 
-/** What an arrow key moves a column's edge by. */
+// What an arrow key moves a column's edge by.
 const STEP = 16;
 
 /** A table of rows under headings, in a scrolling frame: numbers at the right, a one-line column (a phone number, a status) kept on one line, an optional total line in bold, every row lit under the pointer; a column may carry a control after its heading, its parts kept whole; given a place to keep them (`storeAs`), each heading has a grip on its right edge that resizes the column, the widths kept on this device only. It takes its words as props. */
@@ -106,6 +106,8 @@ export function DataTable({
                 <Table.Th
                   key={heading}
                   ta={number ? 'right' : undefined}
+                  // The grip inside has its own name; the heading's is its words.
+                  aria-label={storeAs ? heading : undefined}
                   style={{
                     ...lineOf(oneLine),
                     ...(storeAs
