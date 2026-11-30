@@ -2,22 +2,27 @@ import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { draw } from '../../../tests/render';
+import { DICTIONARIES } from '../../i18n';
 import { vi as vietnamese } from '../../i18n/vi';
 import { StatusSwitch } from './StatusSwitch';
 
 describe('StatusSwitch', () => {
   it('is on with “Working” beside it for a person working and off with “Left” for one who left, named for the person', () => {
     const { unmount } = draw(<StatusSwitch name="Lan" on onPress={vi.fn()} />);
-    const on = screen.getByRole<HTMLInputElement>('switch', { name: 'Working status of Lan' });
+    const on = screen.getByRole<HTMLInputElement>('switch', {
+      name: DICTIONARIES.en.staff.switchFor.replace('{{name}}', 'Lan'),
+    });
     expect(on.checked).toBe(true);
-    expect(screen.getByText('Working')).toBeDefined();
+    expect(screen.getByText(DICTIONARIES.en.staff.chipActive)).toBeDefined();
     unmount();
 
     draw(<StatusSwitch name="Lan" on={false} onPress={vi.fn()} />);
     expect(
-      screen.getByRole<HTMLInputElement>('switch', { name: 'Working status of Lan' }).checked,
+      screen.getByRole<HTMLInputElement>('switch', {
+        name: DICTIONARIES.en.staff.switchFor.replace('{{name}}', 'Lan'),
+      }).checked,
     ).toBe(false);
-    expect(screen.getByText('Left')).toBeDefined();
+    expect(screen.getByText(DICTIONARIES.en.staff.chipInactive)).toBeDefined();
   });
 
   it('never flips by itself: a press asks the screen, and the switch keeps the state it was given', async () => {

@@ -1,6 +1,7 @@
 import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { draw } from '../../tests/render';
+import { DICTIONARIES } from '../i18n';
 import { IconPreview } from './IconPreview';
 
 const picture = (container: HTMLElement, which: 'tab' | 'home') =>
@@ -17,8 +18,8 @@ describe('the preview of the tab icon and the phone-app icon', () => {
     expect(tab.textContent).toBe('An Phat');
     expect(home.querySelector('img')?.getAttribute('src')).toBe('/app.png');
     expect(home.textContent).toBe('An Phat');
-    expect(screen.getByText("In the browser's tab")).toBeDefined();
-    expect(screen.getByText("On a phone's home screen")).toBeDefined();
+    expect(screen.getByText(DICTIONARIES.en.settings.iconPreviewTab)).toBeDefined();
+    expect(screen.getByText(DICTIONARIES.en.settings.iconPreviewHome)).toBeDefined();
   });
 
   it('hides both pictures from a reader and takes no focus: only the two captions are read', () => {
