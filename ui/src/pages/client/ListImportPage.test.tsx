@@ -11,9 +11,7 @@ import { type Cells, headingOf, type ListKind, LISTS } from '../../listSheet';
 
 const words = DICTIONARIES.en;
 const wordsVi = DICTIONARIES.vi;
-/** A word at the start of a label, the star of a required field allowed after it. */
 const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-const starting = (word: string) => new RegExp(`^${escaped(word)}`);
 /** A word with a count in it, the count any number. */
 const withCount = (word: string) =>
   new RegExp(`^${escaped(word).replace('\\{\\{count\\}\\}', '\\d+')}$`);

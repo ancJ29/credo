@@ -179,11 +179,11 @@ describe('the import page', () => {
 
     const heads = screen.getAllByRole('columnheader').map((head) => head.textContent);
     expect(heads[0]).toBe(words.import.colResult);
-    const tag = screen.getAllByText(words.import.willAdd)[0]!;
+    const tag = screen.getAllByText(words.import.willAdd)[0];
     expect(tag.closest('td')?.previousElementSibling).toBeNull();
     const buttons = screen.getAllByRole('button').map((button) => button.textContent);
     expect(buttons.indexOf(words.import.another)).toBeLessThan(
-      buttons.findIndex((name) => name?.startsWith(words.import.add.split('{{')[0]!.trim())),
+      buttons.findIndex((name) => name?.startsWith(words.import.add.split('{{')[0].trim())),
     );
   });
 
