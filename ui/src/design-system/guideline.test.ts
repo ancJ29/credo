@@ -87,6 +87,8 @@ const MAIN_MORE_THAN_ONCE: Record<string, number> = {
   'pages/client/MyDeliveryPage.tsx': 2,
   // The scan's start and the paste's read: two views of one sign-in page, one drawn at a time.
   'pages/client/QrScanPage.tsx': 2,
+  // The new operator's list button once it is added, and the form's own press: two views of one page, one drawn at a time.
+  'pages/operator/AddOperatorPage.tsx': 2,
   // The move's go-on after a stop and after a failure, and its send: three steps of one move, one drawn at a time.
   'pages/operator/MoveClientPage.tsx': 3,
 };
@@ -353,7 +355,7 @@ const RAW_FILES: Record<string, string> = {
   'parts/IdentityFields.tsx': 'an Accordion',
 };
 
-/** The files that still draw a bordered `Paper` of their own, where `Panel` is the framed block: the deliveries' and orders' pages, the import's, the own-password page, the team's two forms and `MorePage`, moved to `Panel` when next touched. */
+/** The files that still draw a bordered `Paper` of their own, where `Panel` is the framed block: the deliveries' and orders' pages, the import's, the own-password page and `MorePage`, moved to `Panel` when next touched. */
 const PAPER_FILES = [
   'pages/MorePage.tsx',
   'pages/client/MyDeliveryPage.tsx',
@@ -361,12 +363,9 @@ const PAPER_FILES = [
   'pages/client/ListImportPage.tsx',
   'pages/client/DeliveryPage.tsx',
   'pages/client/DeliveriesPage.tsx',
-  'pages/operator/ServicesPage.tsx',
   'pages/client/MyDeliveriesPage.tsx',
   'pages/client/ImportPage.tsx',
   'pages/client/OwnPasswordPage.tsx',
-  'pages/operator/AddOperatorPage.tsx',
-  'pages/operator/OperatorLinkPage.tsx',
   'parts/OrderParts.tsx',
   'parts/IconPreview.tsx',
 ];

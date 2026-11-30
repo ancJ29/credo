@@ -16,7 +16,9 @@ const open = (options: Parameters<typeof openApp>[1] = {}) =>
   openApp('/operator/services', { operator: true, ...options });
 
 /** One service's card, by its name. */
-const card = async (name: string) => within(await screen.findByLabelText(name));
+/** The framed block of one service, found by its name. */
+const card = async (name: string) =>
+  within((await screen.findByText(name)).closest<HTMLElement>('.mantine-Paper-root')!);
 
 /** Tells the page whether the tab is in view, as the browser does. */
 function inView(visible: boolean) {

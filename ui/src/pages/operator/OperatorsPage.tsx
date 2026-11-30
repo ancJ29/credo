@@ -1,95 +1,94 @@
-import type { Language } from '@credo/shared';
-import { Badge, Group, Stack, Table, Text } from '@mantine/core';
-import { TableScroll } from '../../components/atoms/TableScroll';
+import type { Language, OperatorItem } from '@credo/shared';
+import { IconFingerprint, IconLink, IconTrash } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
+import { useNavigate } from 'react-router';
 import type { Api } from '../../api';
-import { dayOf } from '../../day';
-import { Loaded } from '../../frame/Loaded';
-import { useLoad } from '../../page';
 import { ActionButton } from '../../components/atoms/ActionButton';
-import { PageHeader } from '../../components/organisms/PageHeader';
+import { Tag } from '../../components/atoms/Tag';
+import { RecordList, type RecordItem } from '../../components/organisms/RecordList';
+import { ICON_SIZES } from '../../design-system/tokens';
+import { dayOf } from '../../day';
+import { useLoad } from '../../page';
+import { PageShell } from '../../parts/PageShell';
 
 type Props = { api: Api; onSignedOut: () => void };
 
-/** Everyone who may sign in to the console, the one added last first: their name (the reader marked
- * "you"), whether they are invited or active, who added them and when ("—" once that operator is
- * deleted), how many passkeys they hold and when they last signed in. Each row but the reader's
- * offers a new link and a delete, each its own page. No secret is shown. */
+/** Everyone who may sign in to the console, the one added last first, on `RecordList`: their name (the reader's tagged "you"), who added them and when ("—" once that operator is deleted), whether they are invited or active as a tag, how many passkeys they hold and when they last signed in. An invited one offers a new link; each one but the reader's has a delete, in the menu, each its own page; the reader's menu leads to their own passkeys. No secret is shown. */
 export function OperatorsPage({ api, onSignedOut }: Props) {
   const { t, i18n } = useTranslation();
   const language = i18n.language as Language;
+  const navigate = useNavigate();
   const loaded = useLoad(['operators'], () => api.listOperators(), { onSignedOut });
   const operators = loaded.data ?? [];
 
+  const itemOf = (one: OperatorItem): RecordItem => {
+    const by = one.addedBy ?? (one.addedByTerminal ? t('team.terminal') : '—');
+    const added = t('team.addedLine', { by, day: dayOf(one.addedAt, language) });
+    const signedIn = dayOf(one.signedInAt, language);
+    return {
+      key: one.id,
+      title: one.name,
+      tags: one.you ? <Tag>{t('team.you')}</Tag> : undefined,
+      subtitle: added,
+      lines: [added, `${t('team.colPasskeys')}: ${one.passkeys} · ${signedIn}`],
+      cells: [String(one.passkeys), signedIn],
+      status: (
+        <Tag meaning={one.state === 'active' ? 'success' : 'info'}>
+          {t(one.state === 'active' ? 'team.active' : 'team.invited')}
+        </Tag>
+      ),
+      quick:
+        one.state === 'invited' && !one.you
+          ? [
+              {
+                label: t('team.newLink'),
+                icon: <IconLink size={ICON_SIZES.button} />,
+                onClick: () => void navigate(`/operator/operators/${one.id}/link`),
+              },
+            ]
+          : [],
+      menu: one.you
+        ? [
+            {
+              label: t('passkey.menu'),
+              icon: <IconFingerprint size={ICON_SIZES.field} />,
+              onClick: () => void navigate('/operator/passkeys'),
+            },
+          ]
+        : [
+            {
+              label: t('team.delete'),
+              icon: <IconTrash size={ICON_SIZES.field} />,
+              onClick: () => void navigate(`/operator/operators/${one.id}/delete`),
+              danger: true,
+            },
+          ],
+    };
+  };
+
   return (
-    <Stack gap="lg">
-      <PageHeader
-        title={t('nav.operators')}
-        actions={
-          <ActionButton meaning="main" to="/operator/operators/new">
-            {t('team.add')}
-          </ActionButton>
-        }
+    <PageShell
+      title={t('nav.operators')}
+      subtitle={t('team.intro')}
+      actions={
+        <ActionButton meaning="main" to="/operator/operators/new">
+          {t('team.add')}
+        </ActionButton>
+      }
+      status={loaded.status}
+      onRetry={loaded.reload}
+    >
+      <RecordList
+        words={{
+          person: t('team.colName'),
+          status: t('team.colState'),
+          acts: t('staff.colActs'),
+          menu: t('person.moreActs'),
+          call: '',
+        }}
+        columns={[{ heading: t('team.colPasskeys') }, { heading: t('team.colSignedIn') }]}
+        items={operators.map(itemOf)}
       />
-      <Text c="dimmed">{t('team.intro')}</Text>
-      <Loaded status={loaded.status} onRetry={loaded.reload}>
-        <TableScroll>
-          <Table highlightOnHover>
-            <Table.Thead>
-              <Table.Tr>
-                <Table.Th>{t('team.colName')}</Table.Th>
-                <Table.Th>{t('team.colState')}</Table.Th>
-                <Table.Th>{t('team.colAddedBy')}</Table.Th>
-                <Table.Th>{t('team.colAddedOn')}</Table.Th>
-                <Table.Th>{t('team.colPasskeys')}</Table.Th>
-                <Table.Th>{t('team.colSignedIn')}</Table.Th>
-                <Table.Th />
-              </Table.Tr>
-            </Table.Thead>
-            <Table.Tbody>
-              {operators.map((one) => (
-                <Table.Tr key={one.id}>
-                  <Table.Td>
-                    {one.name}
-                    {one.you && (
-                      <Badge ml="xs" variant="light">
-                        {t('team.you')}
-                      </Badge>
-                    )}
-                  </Table.Td>
-                  <Table.Td>{t(one.state === 'active' ? 'team.active' : 'team.invited')}</Table.Td>
-                  <Table.Td>
-                    {one.addedBy ?? (one.addedByTerminal ? t('team.terminal') : '—')}
-                  </Table.Td>
-                  <Table.Td>{dayOf(one.addedAt, language)}</Table.Td>
-                  <Table.Td>{one.passkeys}</Table.Td>
-                  <Table.Td>{dayOf(one.signedInAt, language)}</Table.Td>
-                  <Table.Td ta="right">
-                    {!one.you && (
-                      <Group gap="xs" justify="flex-end" wrap="nowrap">
-                        <ActionButton
-                          meaning="other"
-                          to={`/operator/operators/${one.id}/link`}
-                          label={`${t('team.newLink')}: ${one.name}`}
-                        >
-                          {t('team.newLink')}
-                        </ActionButton>
-                        <ActionButton
-                          meaning="other"
-                          to={`/operator/operators/${one.id}/delete`}
-                          label={`${t('team.delete')}: ${one.name}`}
-                        >
-                          {t('team.delete')}
-                        </ActionButton>
-                      </Group>
-                    )}
-                  </Table.Td>
-                </Table.Tr>
-              ))}
-            </Table.Tbody>
-          </Table>
-        </TableScroll>
-      </Loaded>
-    </Stack>
+    </PageShell>
   );
 }

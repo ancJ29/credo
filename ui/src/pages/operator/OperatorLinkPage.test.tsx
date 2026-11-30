@@ -65,33 +65,6 @@ describe('a new link for a colleague', () => {
     expect(document.body.innerHTML).not.toContain('/operator/join#');
   });
 
-  it('B2 row 4: the list offers New link and Delete on every row but the reader’s, each leading to its page', async () => {
-    openApp('/operator/operators', { operator: true });
-    await screen.findAllByRole('row');
-    const row = (name: string) => within(screen.getByRole('cell', { name }).closest('tr')!);
-
-    expect(
-      row('Minh Quân').getByRole('link', { name: `${words.team.newLink}: Minh Quân` }),
-    ).toBeTruthy();
-    expect(
-      row('Minh Quân').getByRole('link', { name: `${words.team.delete}: Minh Quân` }),
-    ).toBeTruthy();
-    expect(row('Lan Anh').getAllByRole('link')).toHaveLength(2);
-    expect(within(screen.getByText(words.team.you).closest('tr')!).queryAllByRole('link')).toEqual(
-      [],
-    );
-
-    await userEvent.click(
-      row('Minh Quân').getByRole('link', { name: `${words.team.newLink}: Minh Quân` }),
-    );
-    expect(
-      await screen.findByRole('heading', {
-        level: 2,
-        name: words.team.linkTitle.replace('{{name}}', 'Minh Quân'),
-      }),
-    ).toBeTruthy();
-  });
-
   it('B2 row 4: oneself, or one not there, has no page: it says so and offers the list, never the touch', async () => {
     for (const id of [DEMO_OPERATOR_ID, '00000000-0000-4000-8000-000000000999']) {
       const { api, unmount } = open(id);

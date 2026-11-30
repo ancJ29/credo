@@ -42,7 +42,7 @@ describe('deleting a colleague', () => {
       confirm: expect.objectContaining({ token: 'fake.token' }) as unknown,
     });
     await screen.findAllByRole('row');
-    expect(screen.queryByRole('cell', { name: 'Minh Quân' })).toBeNull();
+    expect(screen.queryByText('Minh Quân')).toBeNull();
     expect(screen.getAllByRole('row')).toHaveLength(1 + 2);
   });
 

@@ -5,12 +5,17 @@ import { openApp } from '../../../tests/open';
 import { DICTIONARIES } from '../../i18n';
 
 const wordsVi = DICTIONARIES.vi;
+const staffActs = DICTIONARIES.en.staff.colActs;
+const moreActs = DICTIONARIES.en.person.moreActs;
+/** What the name cell says under the name. */
+const added = (by: string, day: string, language: 'en' | 'vi' = 'en') =>
+  DICTIONARIES[language].team.addedLine.replace('{{by}}', by).replace('{{day}}', day);
 
 const words = DICTIONARIES.en;
 const open = (options: Parameters<typeof openApp>[1] = {}) =>
   openApp('/operator/operators', { operator: true, ...options });
 
-/** The rows of the list, as their cells' texts. */
+/** The rows of the list, as their cells' texts (the last cell holds the acts). */
 const rows = () =>
   screen
     .getAllByRole('row')
@@ -20,9 +25,11 @@ const rows = () =>
         .getAllByRole('cell')
         .map((cell) => cell.textContent),
     );
+const rowOf = (name: string) =>
+  screen.getAllByRole('row').find((row) => within(row).queryByText(name) !== null)!;
 
 describe('the operators of the console', () => {
-  it('B1 row 1: lists everyone who may sign in, the last added first: name, state, adder, day added, passkeys, last sign-in; the reader marked “you”', async () => {
+  it('B1 row 1: lists everyone who may sign in, the last added first: name with who added them and when, passkeys, last sign-in, state as a tag; the reader tagged “you”', async () => {
     const { api } = open();
 
     expect(
@@ -31,43 +38,24 @@ describe('the operators of the console', () => {
     await screen.findAllByRole('row');
     expect(screen.getAllByRole('columnheader').map((header) => header.textContent)).toEqual([
       words.team.colName,
-      words.team.colState,
-      words.team.colAddedBy,
-      words.team.colAddedOn,
       words.team.colPasskeys,
       words.team.colSignedIn,
-      '',
+      words.team.colState,
+      staffActs,
     ]);
-    expect(rows()).toEqual([
+    expect(rows().map((cells) => cells.slice(0, 4))).toEqual([
+      ['Lan Anh' + added('operator', '29 Oct 2026'), '0', '—', words.team.invited],
+      ['Minh Quân' + added('—', '12 Oct 2026'), '1', '27 Oct 2026', words.team.active],
       [
-        'Lan Anh',
-        words.team.invited,
-        'operator',
-        '29 Oct 2026',
-        '0',
-        '—',
-        `${words.team.newLink}${words.team.delete}`,
-      ],
-      [
-        'Minh Quân',
-        words.team.active,
-        '—',
-        '12 Oct 2026',
-        '1',
-        '27 Oct 2026',
-        `${words.team.newLink}${words.team.delete}`,
-      ],
-      [
-        `operator${words.team.you}`,
-        words.team.active,
-        words.team.terminal,
-        '5 Oct 2026',
+        `operator${words.team.you}` + added(words.team.terminal, '5 Oct 2026'),
         '2',
         '30 Oct 2026',
-        '',
+        words.team.active,
       ],
     ]);
+    // “You” and the states are tags, no brackets; the subtitle under the title says the intro.
     expect(screen.getAllByText(words.team.you)).toHaveLength(1);
+    expect(screen.getByText(words.team.intro)).toBeTruthy();
     expect(api.listOperators).toHaveBeenCalledOnce();
     // no client’s data is read for this page
     expect(api.listClients).not.toHaveBeenCalled();
@@ -80,16 +68,62 @@ describe('the operators of the console', () => {
       await screen.findByRole('heading', { level: 2, name: wordsVi.nav.operators }),
     ).toBeTruthy();
     await screen.findAllByRole('row');
-    expect(rows()[0]?.slice(0, 6)).toEqual([
-      'Lan Anh',
-      wordsVi.team.invited,
-      'operator',
-      '29/10/2026',
+    expect(rows()[0]?.slice(0, 4)).toEqual([
+      'Lan Anh' + added('operator', '29/10/2026', 'vi'),
       '0',
       '—',
+      wordsVi.team.invited,
     ]);
-    expect(rows()[2]?.[0]).toBe(`operator${wordsVi.team.you}`);
-    expect(rows()[2]?.[2]).toBe(wordsVi.team.terminal);
+    expect(rows()[2]?.[0]).toBe(
+      `operator${wordsVi.team.you}` + added(wordsVi.team.terminal, '05/10/2026', 'vi'),
+    );
+  });
+
+  it('B1 row 1: a new link is offered to one invited, never to one who has joined or to the reader; each one’s delete waits in the menu, in the danger tone, the reader’s menu leading to their passkeys', async () => {
+    open();
+    await screen.findAllByRole('row');
+
+    expect(within(rowOf('Lan Anh')).getByRole('button', { name: words.team.newLink })).toBeTruthy();
+    expect(
+      within(rowOf('Minh Quân')).queryByRole('button', { name: words.team.newLink }),
+    ).toBeNull();
+    expect(
+      within(rowOf(`operator`)).queryByRole('button', { name: words.team.newLink }),
+    ).toBeNull();
+    expect(screen.queryByRole('button', { name: words.team.delete })).toBeNull();
+
+    await userEvent.click(within(rowOf('Minh Quân')).getByRole('button', { name: moreActs }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: words.team.delete }));
+    expect(
+      await screen.findByRole('heading', {
+        level: 2,
+        name: words.team.deleteTitle.replace('{{name}}', 'Minh Quân'),
+      }),
+    ).toBeTruthy();
+  });
+
+  it('B1 row 1: the new link of one invited leads to its page, and the reader’s menu to their passkeys', async () => {
+    open();
+    await screen.findAllByRole('row');
+    await userEvent.click(
+      within(rowOf('Lan Anh')).getByRole('button', { name: words.team.newLink }),
+    );
+    expect(
+      await screen.findByRole('heading', {
+        level: 2,
+        name: words.team.linkTitle.replace('{{name}}', 'Lan Anh'),
+      }),
+    ).toBeTruthy();
+  });
+
+  it('B1 row 1: the reader’s own menu leads to their passkeys', async () => {
+    open();
+    await screen.findAllByRole('row');
+    await userEvent.click(within(rowOf('operator')).getByRole('button', { name: moreActs }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: words.passkey.menu }));
+    expect(
+      await screen.findByRole('heading', { level: 2, name: words.passkey.title }),
+    ).toBeTruthy();
   });
 
   it('B1 row 1: the menu’s Operators opens it, and Add an operator leads to the create page', async () => {
@@ -103,7 +137,7 @@ describe('the operators of the console', () => {
       ),
     );
 
-    expect(await screen.findByRole('cell', { name: 'Minh Quân' })).toBeTruthy();
+    expect(await screen.findByText('Minh Quân')).toBeTruthy();
     await userEvent.click(screen.getByRole('link', { name: words.team.add }));
     expect(
       await screen.findByRole('heading', { level: 2, name: words.team.newTitle }),
@@ -116,7 +150,7 @@ describe('the operators of the console', () => {
     expect((await screen.findByRole('alert')).textContent).toBe(words.common.loadFailed);
     await userEvent.click(screen.getByRole('button', { name: words.common.retry }));
     await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
-    expect(await screen.findByRole('cell', { name: 'Minh Quân' })).toBeTruthy();
+    expect(await screen.findByText('Minh Quân')).toBeTruthy();
   });
 
   it('B1: a 401 on the list opens the sign-in prompt over the page', async () => {

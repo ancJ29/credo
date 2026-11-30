@@ -1,4 +1,4 @@
-import { Paper, Stack, Text, TextInput } from '@mantine/core';
+import { Stack, Text, TextInput } from '@mantine/core';
 import { ActionRow } from '../../components/atoms/ActionRow';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -13,7 +13,8 @@ import { TYPE } from '../../design-system/tokens';
 import { FormMessage } from '../../components/molecules/FormMessage';
 import { PageState } from '../../components/organisms/PageState';
 import { ActionButton } from '../../components/atoms/ActionButton';
-import { PageHeader } from '../../components/organisms/PageHeader';
+import { Panel } from '../../components/organisms/Panel';
+import { PageShell } from '../../parts/PageShell';
 
 type Props = { api: Api; passkeys: Passkeys; onSignedOut: () => void };
 
@@ -59,9 +60,10 @@ export function OperatorLinkPage({ api, passkeys, onSignedOut }: Props) {
     setBusy(false);
   }
 
+  const list = { href: '/operator/operators', children: t('nav.operators') };
   const back = (
     <ActionButton meaning={made ? 'main' : 'other'} to="/operator/operators">
-      {t('team.back')}
+      {made ? t('team.back') : t('parts.cancel')}
     </ActionButton>
   );
 
@@ -70,15 +72,16 @@ export function OperatorLinkPage({ api, passkeys, onSignedOut }: Props) {
       {!colleague || problem === 'gone' ? (
         <Stack align="flex-start" gap="lg">
           <PageState state="notFound">{t('team.unknown')}</PageState>
-          {back}
+          <ActionButton meaning="other" to="/operator/operators">
+            {t('team.back')}
+          </ActionButton>
         </Stack>
       ) : made ? (
-        <Stack gap="lg">
-          <PageHeader title={t('team.linkMadeTitle')} />
+        <PageShell title={t('team.linkMadeTitle')} back={list} status="ready">
           <FormMessage kind="success">
             {t('team.linkMadeIntro', { name: colleague.name })}
           </FormMessage>
-          <Paper withBorder p="md">
+          <Panel>
             <TextInput
               label={t('team.link')}
               value={made}
@@ -89,21 +92,21 @@ export function OperatorLinkPage({ api, passkeys, onSignedOut }: Props) {
                 <CopyText value={made} label={t('operator.copy')} about={t('team.link')} />
               }
             />
-          </Paper>
+          </Panel>
           <ActionRow>{back}</ActionRow>
-        </Stack>
+        </PageShell>
       ) : (
-        <Stack gap="lg">
-          <div>
-            <PageHeader title={t('team.linkTitle', { name: colleague.name })} />
-            <Text c="dimmed">
-              {t(colleague.state === 'active' ? 'team.linkIntroActive' : 'team.linkIntroInvited', {
-                name: colleague.name,
-              })}
-            </Text>
-          </div>
+        <PageShell
+          title={t('team.linkTitle', { name: colleague.name })}
+          subtitle={t(
+            colleague.state === 'active' ? 'team.linkIntroActive' : 'team.linkIntroInvited',
+            { name: colleague.name },
+          )}
+          back={list}
+          status="ready"
+        >
           {problem !== null && <FormMessage kind="error">{t(PROBLEM[problem])}</FormMessage>}
-          <Paper withBorder p="md">
+          <Panel>
             <Stack gap="lg">
               <Text {...TYPE.caption}>{t('team.linkTouch')}</Text>
               <ActionRow>
@@ -113,8 +116,8 @@ export function OperatorLinkPage({ api, passkeys, onSignedOut }: Props) {
                 {back}
               </ActionRow>
             </Stack>
-          </Paper>
-        </Stack>
+          </Panel>
+        </PageShell>
       )}
     </Loaded>
   );

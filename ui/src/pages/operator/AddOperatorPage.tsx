@@ -1,5 +1,5 @@
 import { operatorNameSchema } from '@credo/shared';
-import { Paper, Stack, Text, TextInput } from '@mantine/core';
+import { Stack, Text, TextInput } from '@mantine/core';
 import { ActionRow } from '../../components/atoms/ActionRow';
 import { type SubmitEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -11,7 +11,8 @@ import { touch } from '../../touch';
 import { TYPE } from '../../design-system/tokens';
 import { FormMessage } from '../../components/molecules/FormMessage';
 import { ActionButton } from '../../components/atoms/ActionButton';
-import { PageHeader } from '../../components/organisms/PageHeader';
+import { Panel } from '../../components/organisms/Panel';
+import { PageShell } from '../../parts/PageShell';
 
 type Props = { api: Api; passkeys: Passkeys; onSignedOut: () => void };
 
@@ -64,17 +65,12 @@ export function AddOperatorPage({ api, passkeys, onSignedOut }: Props) {
     void give(checked.data);
   };
 
-  const back = (
-    <ActionButton meaning={made ? 'main' : 'other'} to="/operator/operators">
-      {t('team.back')}
-    </ActionButton>
-  );
+  const list = { href: '/operator/operators', children: t('nav.operators') };
 
   return made ? (
-    <Stack gap="lg">
-      <PageHeader title={t('team.addedTitle')} />
+    <PageShell title={t('team.addedTitle')} back={list} status="ready">
       <FormMessage kind="success">{t('team.addedIntro', { name: made.name })}</FormMessage>
-      <Paper withBorder p="md">
+      <Panel>
         <TextInput
           label={t('team.link')}
           value={made.link}
@@ -85,27 +81,25 @@ export function AddOperatorPage({ api, passkeys, onSignedOut }: Props) {
             <CopyText value={made.link} label={t('operator.copy')} about={t('team.link')} />
           }
         />
-      </Paper>
+      </Panel>
       <ActionRow>
-        {back}
+        <ActionButton meaning="main" to="/operator/operators">
+          {t('team.back')}
+        </ActionButton>
         <ActionButton meaning="other" onClick={() => setMade(null)}>
           {t('team.another')}
         </ActionButton>
       </ActionRow>
-    </Stack>
+    </PageShell>
   ) : (
-    <Stack gap="lg">
-      <div>
-        <PageHeader title={t('team.newTitle')} />
-        <Text c="dimmed">{t('team.newIntro')}</Text>
-      </div>
+    <PageShell title={t('team.newTitle')} subtitle={t('team.newIntro')} back={list} status="ready">
       {problem !== null && (
         <FormMessage kind={problem === 'taken' ? 'warning' : 'error'}>
           {t(PROBLEM[problem])}
         </FormMessage>
       )}
       <form onSubmit={submit}>
-        <Paper withBorder p="md">
+        <Panel>
           <Stack gap="lg">
             <TextInput
               label={t('team.nameLabel')}
@@ -121,11 +115,13 @@ export function AddOperatorPage({ api, passkeys, onSignedOut }: Props) {
               <ActionButton meaning="main" submit busy={busy}>
                 {t('team.make')}
               </ActionButton>
-              {back}
+              <ActionButton meaning="other" to="/operator/operators">
+                {t('parts.cancel')}
+              </ActionButton>
             </ActionRow>
           </Stack>
-        </Paper>
+        </Panel>
       </form>
-    </Stack>
+    </PageShell>
   );
 }
