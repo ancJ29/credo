@@ -1240,7 +1240,7 @@ export const ENTRIES: Entry[] = [
     name: 'PersonAvatar',
     kind: 'Marks',
     description:
-      'A person’s picture: their photo, or their letters on a tone made from their name. It is drawn small in a list’s row and large on the person’s page; its letters are a mark beside the name, so a reader of the screen skips them, and its photo is named by the person. Given an act to change the photo, it draws a camera at its corner, named for what it does.',
+      'A person’s picture: their photo, or their letters on a tone made from their name. It is drawn small in a list’s row and large on the person’s page (smaller on a phone); its letters are a mark beside the name, so a reader of the screen skips them, and its photo is named by the person. Given an act to change the photo, it draws a camera at its corner, named for what it does.',
     props:
       "name: string · letters: string · photo?: string | null · place: 'row' | 'page' · onChange?: () => void",
     useWhen: [
@@ -1904,7 +1904,7 @@ export const ENTRIES: Entry[] = [
     name: 'PageHeader',
     kind: 'Headers',
     description:
-      "A page's heading, with what acts on the page beside it. A record's status is a chip beside the title, and a subtitle the line under it, dimmed and close to it; a record's picture (`lead`) stands before the title and its tags (`tags`) after it, before the chip. The title, its tags, its chip and its line are one block and the acts another, which wraps under the whole block where the width runs out, so a wrap never splits the title from its line. On a phone the acts are one row below the block (or, given `actsBeside`, beside the title where the words fit whole, and under it only where they do not), and a record's picture stands above its words, centred.",
+      "A page's heading, with what acts on the page beside it. A record's status is a chip beside the title, and a subtitle the line under it, dimmed and close to it; a record's picture (`lead`) stands before the title and its tags (`tags`) after it, before the chip. The title, its tags, its chip and its line are one block and the acts another, which wraps under the whole block where the width runs out, so a wrap never splits the title from its line. On a phone the acts are one row below the block (or, given `actsBeside`, beside the title where the words fit whole, and under it only where they do not), and a record's picture stays at the left of its words.",
     props:
       'title: string · actions?: ReactNode · status?: Status · subtitle?: string · lead?: ReactNode · tags?: ReactNode · actsBeside?: boolean',
     useWhen: ['A page opens with its title, and the actions that act on the whole page beside it.'],

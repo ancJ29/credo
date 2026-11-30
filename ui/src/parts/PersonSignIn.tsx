@@ -18,6 +18,7 @@ export function PersonSignIn({
   passkeys,
   onPasskeysRemoved,
   onOpenEmail,
+  onOpenCode,
 }: {
   page: PageProps;
   doc: EmployeeDoc;
@@ -26,6 +27,8 @@ export function PersonSignIn({
   passkeys: number | null;
   onPasskeysRemoved: () => void;
   onOpenEmail: () => void;
+  /** The root's way to the code's dialog, under the name they sign in with: given where the page has no menu for it (a phone). */
+  onOpenCode?: () => void;
 }) {
   const { t } = useTranslation();
   const { employee } = doc;
@@ -35,6 +38,11 @@ export function PersonSignIn({
     <Stack gap="lg">
       <SectionCard icon={<IconLogin size={14} />} title={t('person.tab.signIn')}>
         <DetailField label={t('person.signInName')} value={employee.code} />
+        {onOpenCode && (
+          <ActionButton meaning="other" onClick={onOpenCode}>
+            {t('person.openCode')}
+          </ActionButton>
+        )}
         {fields.email && (
           <DetailField
             label={t('person.emailTitle')}

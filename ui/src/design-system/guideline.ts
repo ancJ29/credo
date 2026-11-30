@@ -341,6 +341,8 @@ export const GUIDELINE: {
       avatarRow: 'A person’s avatar in a list’s row, beside their name. 28 px.',
       avatarPage:
         'A person’s avatar on their own page, where it is the picture shown large. 96 px.',
+      avatarPagePhone:
+        'A person’s avatar on their own page on a phone, at the left of their name. 64 px.',
     },
     tones: {
       danger: 'Something failed or will destroy: an error, a delete’s last step.',
@@ -785,7 +787,7 @@ export const GUIDELINE: {
       ],
       fixes: [
         'Its alignment: the title block at the start, the actions at the end, on one line where they fit.',
-        'The title block (title, tags, chip and line) is one unit, and the actions a second which wraps under the whole block, so a wrap never splits a title from its line; on a phone the actions are one row below the block, and a record’s picture stands above its words, centred.',
+        'The title block (title, tags, chip and line) is one unit, and the actions a second which wraps under the whole block, so a wrap never splits a title from its line; on a phone the actions are one row below the block, and a record’s picture stands at the left of its words, small.',
         'The chip beside the title, drawn by `StatusBadge`, and the subtitle under it, dimmed: one way on every page.',
       ],
       states: [
@@ -805,7 +807,7 @@ export const GUIDELINE: {
         },
         {
           name: 'A person on a phone',
-          line: 'The avatar over the name, its tag, chip and line, centred, then one row of acts.',
+          line: 'The avatar at the left of the name, its tag, chip and line, then one row of acts.',
         },
       ],
       serves: 'A screen picks parts, never a style',
@@ -1887,6 +1889,7 @@ export const GUIDELINE: {
           from: [
             { table: 'SIZES', key: 'avatarRow' },
             { table: 'SIZES', key: 'avatarPage' },
+            { table: 'SIZES', key: 'avatarPagePhone' },
           ],
         },
         { what: 'The size of the camera’s icon.', from: [{ table: 'ICON_SIZES', key: 'inline' }] },

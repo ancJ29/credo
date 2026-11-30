@@ -65,6 +65,7 @@ export function PasskeysPanel({
       {asking && (
         <Dialog
           opened
+          sheet
           onClose={() => {
             setAsking(false);
             setOutcome(null);

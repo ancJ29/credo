@@ -10,18 +10,19 @@ import {
   type StaffSetup,
   staffConfig,
 } from '@credo/shared';
-import { Group, Stack } from '@mantine/core';
+import { Group, SimpleGrid, Stack } from '@mantine/core';
 import {
   IconKey,
   IconLock,
   IconLockOpen,
   IconMail,
   IconPencil,
+  IconPhone,
   IconQrcode,
   IconTrash,
 } from '@tabler/icons-react';
 import { useQueryClient } from '@tanstack/react-query';
-import { type SubmitEvent, useEffect, useRef, useState } from 'react';
+import { type ReactNode, type SubmitEvent, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate, useParams } from 'react-router';
 import { ActionButton } from '../../components/atoms/ActionButton';
@@ -250,36 +251,29 @@ function PersonForm({
   // Each act of the header is shown to whom the server lets do it, as the person stands.
   const canSwitch = can(user, 'staff.canDelete');
   const phone = usePhone();
-  const more: MenuAct[] = [
-    // On a phone the password act is the first of the menu, so the header is one row of the three main acts.
-    ...(phone && user.root && working && !editing
-      ? [
-          {
-            label: t('person.openPassword'),
-            icon: <IconLock size={ICON_SIZES.field} />,
-            onClick: () => setDialog('password'),
-          },
-        ]
-      : []),
-    ...(user.root && working && !editing
-      ? [
-          {
-            label: t('person.openCode'),
-            icon: <IconKey size={ICON_SIZES.field} />,
-            onClick: () => setDialog('code'),
-          },
-        ]
-      : []),
-    ...(user.root && working && !editing && fields.email
-      ? [
-          {
-            label: t('person.emailOpen'),
-            icon: <IconMail size={ICON_SIZES.field} />,
-            onClick: () => setDialog('email'),
-          },
-        ]
-      : []),
-  ];
+  // A phone has no menu: its acts are the grid's, and the code's change is in the sign-in tab.
+  const more: MenuAct[] = phone
+    ? []
+    : [
+        ...(user.root && working && !editing
+          ? [
+              {
+                label: t('person.openCode'),
+                icon: <IconKey size={ICON_SIZES.field} />,
+                onClick: () => setDialog('code'),
+              },
+            ]
+          : []),
+        ...(user.root && working && !editing && fields.email
+          ? [
+              {
+                label: t('person.emailOpen'),
+                icon: <IconMail size={ICON_SIZES.field} />,
+                onClick: () => setDialog('email'),
+              },
+            ]
+          : []),
+      ];
   // The dangerous acts are the zone's alone, on the profile tab, and not while the details are boxes:
   // the lock for whoever may, the delete for the root, locked person or not.
   const dangerRows: DangerRow[] = [
@@ -305,7 +299,7 @@ function PersonForm({
       : []),
   ];
   const header = (
-    <Group gap="xs" wrap={phone ? 'nowrap' : 'wrap'}>
+    <Group gap="xs">
       {user.root && working && fields.qr && !editing && (
         <ActionButton
           meaning="other"
@@ -315,7 +309,7 @@ function PersonForm({
           {t('person.openQr')}
         </ActionButton>
       )}
-      {!phone && user.root && working && !editing && (
+      {user.root && working && !editing && (
         <ActionButton
           meaning="other"
           icon={<IconLock size={ICON_SIZES.button} />}
@@ -345,6 +339,121 @@ function PersonForm({
       {more.length > 0 && <ActionMenu label={t('person.moreActs')} acts={more} />}
     </Group>
   );
+  // On a phone the acts are one block under the header, two to a row, each with its words whole: the sign-in
+  // acts first, the call, and the page's one main act last; a locked person's unlock and the editing's one
+  // quiet row take the whole row, since their words do not fit half of it.
+  const number = draftOf(doc, customFields).phone;
+  const callable = number.replace(/[\s.-]/g, '');
+  const phoneActs: { key: string; whole?: boolean; button: ReactNode }[] = editing
+    ? [
+        {
+          key: 'stop',
+          whole: true,
+          button: (
+            <ActionButton wide meaning="quiet" onClick={() => onEditing(false)}>
+              {t('person.stopEdit')}
+            </ActionButton>
+          ),
+        },
+      ]
+    : [
+        ...(user.root && working && fields.qr
+          ? [
+              {
+                key: 'qr',
+                button: (
+                  <ActionButton
+                    wide
+                    meaning="other"
+                    icon={<IconQrcode size={ICON_SIZES.button} />}
+                    onClick={() => setDialog('qr')}
+                  >
+                    {t('person.openQr')}
+                  </ActionButton>
+                ),
+              },
+            ]
+          : []),
+        ...(user.root && working
+          ? [
+              {
+                key: 'password',
+                button: (
+                  <ActionButton
+                    wide
+                    meaning="other"
+                    icon={<IconLock size={ICON_SIZES.button} />}
+                    onClick={() => setDialog('password')}
+                  >
+                    {t('person.openPassword')}
+                  </ActionButton>
+                ),
+              },
+            ]
+          : []),
+        ...(canSwitch && !working
+          ? [
+              {
+                key: 'unlock',
+                whole: true,
+                button: (
+                  <ActionButton
+                    wide
+                    meaning="other"
+                    icon={<IconLockOpen size={ICON_SIZES.button} />}
+                    onClick={() => setDialog('switch')}
+                  >
+                    {t('person.switchOn')}
+                  </ActionButton>
+                ),
+              },
+            ]
+          : []),
+        ...(callable
+          ? [
+              {
+                key: 'call',
+                button: (
+                  <ActionButton
+                    wide
+                    meaning="other"
+                    icon={<IconPhone size={ICON_SIZES.button} />}
+                    href={`tel:${callable}`}
+                  >
+                    {t('staff.call')}
+                  </ActionButton>
+                ),
+              },
+            ]
+          : []),
+        ...(editable
+          ? [
+              {
+                key: 'edit',
+                button: (
+                  <ActionButton
+                    wide
+                    meaning="main"
+                    icon={<IconPencil size={ICON_SIZES.button} />}
+                    onClick={() => onEditing(true)}
+                  >
+                    {t('person.edit')}
+                  </ActionButton>
+                ),
+              },
+            ]
+          : []),
+      ];
+  const acts =
+    phone && phoneActs.length > 0 ? (
+      <SimpleGrid cols={2} spacing="xs">
+        {phoneActs.map(({ key, whole, button }) => (
+          <div key={key} style={whole ? { gridColumn: '1 / -1' } : undefined}>
+            {button}
+          </div>
+        ))}
+      </SimpleGrid>
+    ) : null;
   const close = () => setDialog(null);
 
   const profile = (
@@ -363,6 +472,7 @@ function PersonForm({
           newer={editing ? newer : {}}
           today={page.today()}
           onOpenCode={() => setDialog('code')}
+          withoutBasic={phone && !editing}
           danger={!editing && dangerRows.length > 0 ? <DangerZone rows={dangerRows} /> : undefined}
         />
         {editing && changed.length > 0 && (
@@ -392,6 +502,9 @@ function PersonForm({
           passkeys={passkeys}
           onPasskeysRemoved={onPasskeysRemoved}
           onOpenEmail={() => setDialog('email')}
+          onOpenCode={
+            phone && user.root && working && !editing ? () => setDialog('code') : undefined
+          }
         />
       ),
     },
@@ -448,7 +561,8 @@ function PersonForm({
     employee.code,
     unitName(employee.department, setup.departments),
     unitName(employee.position, setup.positions),
-    phoneShown(draftOf(doc, customFields).phone),
+    // the call act carries the number on a phone
+    phone ? '' : phoneShown(number),
   ]
     .filter((part) => part)
     .join(' · ');
@@ -456,7 +570,7 @@ function PersonForm({
   return (
     <PageShell
       title={employee.name}
-      actions={header}
+      actions={phone ? undefined : header}
       back={{
         href: `/staff${typeof listed === 'string' ? listed : ''}`,
         children: t('staff.back'),
@@ -466,6 +580,7 @@ function PersonForm({
       lead={lead}
       status="ready"
     >
+      {acts}
       {employee.archived && (
         <FormMessage kind="info" standing>
           {t('person.archived')}

@@ -827,7 +827,7 @@ export const vi: Dictionary = {
     tabs: 'Các mục của hồ sơ',
     tab: { profile: 'Hồ sơ', signIn: 'Đăng nhập', permissions: 'Quyền', history: 'Lịch sử' },
     edit: 'Sửa',
-    stopEdit: 'Huỷ sửa',
+    stopEdit: 'Hủy sửa',
     latest: 'Mới nhất: {{value}}',
     licenceLeft: 'Còn {{count}} ngày',
     licenceExpired: 'Đã hết hạn',

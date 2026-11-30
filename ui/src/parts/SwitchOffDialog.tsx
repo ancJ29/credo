@@ -57,6 +57,7 @@ export function SwitchOffDialog({
     <Dialog
       opened
       onClose={onClose}
+      sheet
       title={t(back ? 'person.switchOnTitle' : 'person.switchOffTitle', { name: person.name })}
       problem={problem ?? undefined}
       acts={{
