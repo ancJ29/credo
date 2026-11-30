@@ -66,4 +66,28 @@ describe('Panel', () => {
 
     expect(screen.queryByRole('link')).toBeNull();
   });
+
+  it('a label names the block, with an address or without; with none the block has no name', () => {
+    const { rerender } = draw(
+      <Panel label="Storage">
+        <p>Inside</p>
+      </Panel>,
+    );
+    expect(screen.getByLabelText('Storage').textContent).toBe('Inside');
+
+    rerender(
+      <Panel label="Storage" to="/somewhere">
+        <p>Inside</p>
+      </Panel>,
+    );
+    expect(screen.getByRole('link', { name: 'Storage' }).getAttribute('href')).toBe('/somewhere');
+
+    rerender(
+      <Panel>
+        <p>Inside</p>
+      </Panel>,
+    );
+    expect(screen.queryByLabelText('Storage')).toBeNull();
+    expect(screen.getByText('Inside').closest('[aria-label]')).toBeNull();
+  });
 });

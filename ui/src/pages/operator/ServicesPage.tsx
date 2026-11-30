@@ -167,7 +167,7 @@ function Report({
       )}
       <Stack gap="sm">
         {rows.map((row) => (
-          <Panel key={row.id}>
+          <Panel key={row.id} label={t(NAME[row.id][0])}>
             <Group justify="space-between" align="flex-start" wrap="nowrap">
               <Stack gap={2}>
                 <Text {...TYPE.bodyStrong}>{t(NAME[row.id][0])}</Text>

@@ -1741,8 +1741,8 @@ export const ENTRIES: Entry[] = [
     name: 'Panel',
     kind: 'Cards',
     description:
-      'A framed block: an optional level-3 title over what it holds, at the edge, padding and gap the design system decides; given an address, the whole block is one link to it, its words in their own colour.',
-    props: 'title?: string · to?: string · children: ReactNode',
+      'A framed block: an optional level-3 title over what it holds, at the edge, padding and gap the design system decides; given a label, the block carries it as its name; given an address, the whole block is one link to it, its words in their own colour.',
+    props: 'title?: string · to?: string · label?: string · children: ReactNode',
     useWhen: ['A page frames a few lines or fields: with a title over them, or with none.'],
     dontUseWhen: [
       'A block with a section title and its icon: that is SectionCard’s.',

@@ -42,9 +42,7 @@ async function walk(page: Page, language: Language, width: number) {
   const at = (screen: string, mask: Locator[] = []) => shot(page, screen, language, width, mask);
   const words = DICTIONARIES[language];
   const title = (heading: string) => page.getByRole('heading', { level: 2, name: heading });
-  /** A service's panel: the framed block that holds its name (the panel carries no label of its own). */
-  const service = (name: string) =>
-    page.locator('.mantine-Paper-root').filter({ has: page.getByText(name, { exact: true }) });
+  const service = (name: string) => page.getByLabel(name, { exact: true });
   const press = (name: string) => page.getByRole('button', { name, exact: true }).click();
   // The "Check now" button's loader fades out in Mantine's 150 ms transition: the picture waits for it.
   const loaderGone = () => expect(page.locator('.mantine-Button-loader')).toHaveCount(0);
@@ -116,9 +114,7 @@ async function walkFull(page: Page, language: Language, width: number) {
   const words = DICTIONARIES[language];
   const handle = required(STACK_ENV.CREDO_OPERATOR_HANDLE);
   const title = (heading: string) => page.getByRole('heading', { level: 2, name: heading });
-  /** A service's panel: the framed block that holds its name (the panel carries no label of its own). */
-  const service = (name: string) =>
-    page.locator('.mantine-Paper-root').filter({ has: page.getByText(name, { exact: true }) });
+  const service = (name: string) => page.getByLabel(name, { exact: true });
   const press = (name: string) => page.getByRole('button', { name, exact: true }).click();
   // The clock is paused, so Mantine's 150 ms loader transition on "Check now" never finishes by
   // itself: the clock runs on, and the picture waits for the loader to be gone.

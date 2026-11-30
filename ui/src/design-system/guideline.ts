@@ -1175,6 +1175,11 @@ export const GUIDELINE: {
           is: 'content',
           line: 'The address the block opens: the whole block is then one link, its words in their own colour.',
         },
+        {
+          prop: 'label',
+          is: 'content',
+          line: 'The name the block carries for a screen reader and for a walk; none leaves it unnamed.',
+        },
         { prop: 'children', is: 'content', line: 'What the panel holds.' },
       ],
       decides: [
@@ -1188,10 +1193,12 @@ export const GUIDELINE: {
       fixes: [
         'Its title: a level-3 heading, drawn only where a title is given.',
         'Its link: given an address, the block is one link over all of it, with no underline.',
+        'Its name: given a label, the block is named by it, with or without an address.',
       ],
       states: [
         { name: 'With a title', line: 'A level-3 title over what the panel holds.' },
         { name: 'No title', line: 'What the panel holds, with no heading.' },
+        { name: 'Named', line: 'A block with no title that carries a name of its own.' },
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/components/organisms/Panel.test.tsx' },
