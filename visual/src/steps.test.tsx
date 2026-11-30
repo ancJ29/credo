@@ -231,6 +231,15 @@ describe('a scene’s steps', () => {
     expect(out('done')).toBe('direct');
   });
 
+  it('fail as a missing control does, naming it, when the control and its `via` are both missing', async () => {
+    draw();
+
+    await expect(
+      runSteps(document.body, [{ press: 'perm.group', via: 'perm.archive' }], WORDS, QUICK),
+    ).rejects.toThrow(/found no button, link or choice named “Their own permissions”/);
+    expect(out()).toBe('');
+  });
+
   it('read a word’s {{name}} from the step, so a button named by a person is found', async () => {
     draw();
 
