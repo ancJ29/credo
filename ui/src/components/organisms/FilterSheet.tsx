@@ -30,6 +30,12 @@ export function FilterSheet({
       withinPortal={false}
       position="bottom"
       size="auto"
+      // Drawn in the page, Mantine's fixed `inner` has no left edge: pinned to the screen's, as `Sheet` and `Dialog` are, and
+      // the sheet itself is placed against the screen's foot.
+      styles={{
+        inner: { insetInlineStart: 0 },
+        content: { position: 'fixed', insetInline: 0, bottom: 0 },
+      }}
     >
       <Drawer.Overlay />
       <Drawer.Content className={classes.content}>

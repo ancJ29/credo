@@ -67,10 +67,11 @@ function DialogSample({ name }: { name: string }) {
         </Stack>
       </Dialog>
     );
-  else if (name === 'A countdown')
+  else if (name === 'A countdown' || name === 'As a bottom sheet')
     draw = (
       <Dialog
         {...shared}
+        sheet={name === 'As a bottom sheet'}
         title={t('person.qrTitle')}
         acts={{
           main: { label: t('parts.done'), onClick: close },
@@ -143,5 +144,5 @@ export const DialogStates: { name: string; node: ReactNode; phone?: true }[] = c
 )!.states.map(({ name }) => ({
   name,
   node: <DialogSample name={name} />,
-  ...(name === 'On a phone' ? { phone: true as const } : {}),
+  ...(name === 'On a phone' || name === 'As a bottom sheet' ? { phone: true as const } : {}),
 }));

@@ -1587,6 +1587,11 @@ export const GUIDELINE: {
           line: 'For a confirm: the tone and icon of its tile and the lines of what will happen.',
         },
         {
+          prop: 'sheet',
+          is: 'meaning',
+          line: 'Whether, on a phone, it is a bottom sheet as tall as what it holds rather than the whole screen.',
+        },
+        {
           prop: 'children',
           is: 'content',
           line: 'What it holds: the fields and words of its act.',
@@ -1609,11 +1614,12 @@ export const GUIDELINE: {
         { what: 'The gap between its foot’s buttons.', from: [{ table: 'SPACING', key: 'xs' }] },
       ],
       fixes: [
-        'Its place: centred from 768, and the whole screen below it (`PHONE_QUERY`), with the foot at the bottom.',
+        'Its place: centred from 768, and the whole screen below it (`PHONE_QUERY`), with the foot at the bottom, or a bottom sheet where it is given `sheet`.',
         'Its foot: the others before the main on a computer, the main last; on a phone each button at full width with the main on top.',
         'Its main is pressed by Enter in a field, and a danger main is the one red button.',
         'Its markup: drawn where it stands, never in a portal, so a screen’s markup holds it; it sits outside any form of its page, since it is a form itself.',
         'Its close button: named in the language shown.',
+        'Given `sheet`, on a phone it is a bottom sheet as tall as what it holds (never over nine tenths of the screen) in place of the whole screen.',
       ],
       states: [
         { name: 'A form', line: 'A subject, fields and a foot of a cancel and a main.' },
@@ -1626,6 +1632,10 @@ export const GUIDELINE: {
           line: 'The value with its copy button, and “Done” as the one act.',
         },
         { name: 'A countdown', line: 'A code with the time left over a bar, and the code’s link.' },
+        {
+          name: 'As a bottom sheet',
+          line: 'On a phone, where the dialog is given `sheet`: rising from the bottom as tall as what it holds, the page dimmed behind it, the buttons at full width.',
+        },
         {
           name: 'A confirm',
           tone: 'danger',

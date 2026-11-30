@@ -1757,9 +1757,9 @@ export const ENTRIES: Entry[] = [
     name: 'Dialog',
     kind: 'Overlays',
     description:
-      'The dialog an act on one record opens over its page: a title and the subject under it, what it holds, an optional problem and a foot of acts, the main last and a danger set at the start; a confirm adds a tile and the lines of what will happen. It is centred from 768 and fills the screen on a phone, its buttons at full width with the main on top.',
+      'The dialog an act on one record opens over its page: a title and the subject under it, what it holds, an optional problem and a foot of acts, the main last and a danger set at the start; a confirm adds a tile and the lines of what will happen. It is centred from 768 and fills the screen on a phone, its buttons at full width with the main on top; given `sheet` it is instead, on a phone, a bottom sheet as tall as what it holds (never over nine tenths of the screen), the page dimmed behind it.',
     props:
-      'opened: boolean · onClose: () => void · title: string · subject?: string · acts: DialogActs · problem?: string · confirm?: DialogConfirm · children?: ReactNode',
+      'opened: boolean · onClose: () => void · title: string · subject?: string · acts: DialogActs · problem?: string · confirm?: DialogConfirm · sheet?: boolean · children?: ReactNode',
     useWhen: [
       'An act on one record asks for words or a check over the page it came from: a password, a code, switching a person off.',
       'A made value is handed back once, with its copy button.',
@@ -1795,7 +1795,7 @@ export const ENTRIES: Entry[] = [
     name: 'Sheet',
     kind: 'Overlays',
     description:
-      'A record’s quick view over its list: a drawer from the right edge of the screen from 768, never wider than the screen, and a bottom sheet on a phone, drawn where it stands, never in a portal. Its head is a lead (the avatar), the title, tags and the line under them; a row of acts (two to a row on a phone), the sections of fields (two to a row, one on a phone) and a foot that stays in view, an act at the start that opens a confirm, in the danger tone where it is a danger and never filled, the main at the end.',
+      'A record’s quick view over its list: a drawer from the right edge of the screen from 768, the full height of the screen and never wider than the screen, and a bottom sheet on a phone, drawn where it stands, never in a portal. Its head is a lead (the avatar), the title, tags and the line under them; a row of acts (two to a row on a phone), the sections of fields (two to a row, one on a phone) and a foot that stays in view, an act at the start that opens a confirm, in the danger tone where it is a danger and never filled, the main at the end.',
     props:
       'opened: boolean · onClose: () => void · lead?: ReactNode · title: string · tags?: ReactNode · line?: string · acts: SheetAct[] · sections: SheetSection[] · foot: SheetFoot',
     useWhen: [

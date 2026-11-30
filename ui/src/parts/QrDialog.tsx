@@ -55,6 +55,7 @@ export function QrDialog({
     <Dialog
       opened
       onClose={onClose}
+      sheet
       title={t('person.qrTitle')}
       subject={`${person.name} · ${person.code}`}
       problem={qr.status === 'failed' ? t('person.qrFailed') : undefined}

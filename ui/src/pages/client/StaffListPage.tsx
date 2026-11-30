@@ -148,6 +148,8 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
   const working = everyone.filter((person) => !person.archived).length;
   const docOf = (id: string) => docs.find((doc) => doc.employee.id === id)!;
 
+  // On a phone the selects sit in a sheet and a card goes to the person's page.
+  const onPhone = usePhone();
   const client = useQueryClient();
   const navigate = useNavigate();
   // The quick view open (a person's id) and the dialog an act opened over the list: which act, on whom.
@@ -180,7 +182,8 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
         />
       ) : undefined,
       title: person.name,
-      onOpen: () => setQuick(person.id),
+      // On a phone the card goes to the person's page; from a tablet up the name opens the quick view, a drawer from the right.
+      onOpen: onPhone ? () => openPage(person.id) : () => setQuick(person.id),
       subtitle: [short, person.code].filter(Boolean).join(' · '),
       lines: [
         [short, person.code, department, position].filter(Boolean).join(' · '),
@@ -306,7 +309,6 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
   // Nobody yet: the list's heading and filters give way to the empty state, which carries the acts.
   const nobody = loaded.data !== null && everyone.length === 0;
   // On a phone the selects fold under one row that says how many are set, so the first person shows on the first screen.
-  const onPhone = usePhone();
   const filtersSet =
     Number(criteria.status !== 'active') +
     Number(criteria.department !== '') +

@@ -300,9 +300,10 @@ describe('the staff list', () => {
     // Huy left: the chip stands where the act does
     expect(within(all[7]).getByText(words.staff.chipInactive)).toBeTruthy();
     expect(within(all[7]).queryByRole('button', { name: words.person.openQr })).toBeNull();
-    // a press on the name opens the quick view
+    // a press on the card goes to the person's page, not the quick view
     await user.click(lan.getByRole('button', { name: 'Nguyễn Thị Lan' }));
-    expect(await screen.findByRole('dialog', { name: 'Nguyễn Thị Lan' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { level: 2, name: 'Nguyễn Thị Lan' })).toBeTruthy();
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it('On a phone, a person who may not show a QR code sees the call in its place where a number is on file', async () => {

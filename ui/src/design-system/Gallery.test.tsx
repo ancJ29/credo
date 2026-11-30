@@ -998,6 +998,7 @@ describe('Gallery', () => {
       'A form with a fold',
       'A made value shown once',
       'A countdown',
+      'As a bottom sheet',
       'A confirm',
       'A refusal',
       'On a phone',
@@ -1054,8 +1055,9 @@ describe('Gallery', () => {
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(state('A refusal').queryByRole('dialog')).toBeNull());
 
-    // the phone's plate is drawn in a frame as wide as a phone
+    // the phone's plates are drawn in a frame as wide as a phone
     expect(part().getByTitle('On a phone, at the phone’s width')).toBeDefined();
+    expect(part().getByTitle('As a bottom sheet, at the phone’s width')).toBeDefined();
     expect(about().getByText(/Built and in use; .* open item 651 moves them\./)).toBeDefined();
   });
 
