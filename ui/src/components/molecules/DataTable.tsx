@@ -73,7 +73,8 @@ export function DataTable({
           if (drag.current?.id !== ids[at]) return;
           drag.current = null;
           setDragging(null);
-          if (storeAs) writeWidths(storeAs, latest.current);
+          // a grip is drawn only where there is a place to keep the widths
+          writeWidths(storeAs!, latest.current);
         }}
         onDoubleClick={() => {
           const { [ids[at]]: _gone, ...rest } = latest.current;

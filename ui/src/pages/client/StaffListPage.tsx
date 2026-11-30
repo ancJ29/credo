@@ -343,7 +343,7 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
         value === BLANK
           ? t('column.blank')
           : field.kind === 'choice'
-            ? (field.options.find((option) => option.value === value)?.label[language] ?? value)
+            ? field.options.find((option) => option.value === value)!.label[language]
             : value,
       )
       .join(', ');
