@@ -7,7 +7,7 @@
 # /tmp/claude-<uid>/test-run.lock and logs/ are never read or written. The ticks are one second (QUEUE_TICK, QUEUE_POLL).
 # Every process it starts ends inside it: each runner is stopped or ends by itself, the stand-in gates' sleeps end with
 # their group, and the end checks that none is left. ops/test.sh runs it as one section; it also runs alone.
-# Expected length: about 75 seconds (measured 2026-12-01: 71, also with a 194-character TMPDIR), 155 checks.
+# Expected length: about 80 seconds (measured 2026-12-01: 80, 78 with a 289-character TMPDIR), 159 checks.
 # shellcheck disable=SC2012,SC2030,SC2031,SC2059 # file names the test itself made; the subshells set their own queue folder; put's format is the test's own
 set -uo pipefail
 OPS_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -90,6 +90,18 @@ case $mode in
     s 1 typecheck
     sleep 60 &
     echo $! >"$root/slow.pid"
+    wait ;;
+  sigs)
+    s 1 typecheck
+    perl -e 'print "sigs INT=", $SIG{INT} // "default", " QUIT=", $SIG{QUIT} // "default", "\n"'
+    echo "stdin $([ -t 0 ] && echo terminal || echo not-a-terminal) bytes=$(wc -c | tr -d ' ')"
+    echo "== steps: typecheck 0 eslint 0 prettier 0 test 0 knip 0"; echo "== green"; exit 0 ;;
+  selfint)
+    s 1 typecheck
+    trap 'echo got-int; exit 7' INT
+    sleep 60 &
+    echo $! >"$root/slow.pid"
+    kill -INT $$
     wait ;;
   intr)
     s 1 typecheck
@@ -647,6 +659,25 @@ check "the runner exits 130, its log ends on it" "130 1" "$RRC $(tail -n 1 "$ROU
 check "  the check in hand got a stopped verdict, its group is gone, the locks are free" "stopped gone free" \
   "$(field "$RUN3" verdict) $(sleep 0.5; kill -0 "$SLOWPID" 2>/dev/null && echo alive || echo gone) $(locks_free)"
 check "  the runner lock and the beat are gone" "gone gone" "$([ -d "$Q/runner.lock" ] && echo there || echo gone) $([ -e "$Q/alive" ] && echo there || echo gone)"
+gate_mode green
+
+echo "== a check starts with INT and QUIT at their defaults, its stdin empty and not a terminal; one that sends itself an INT ends"
+gate_mode sigs
+rm -f "$R/slow.pid"
+start_runner
+ask "$WX" ui
+await_verdict "$ID" 15 || true
+SIGLOG=$(ls "$R"/logs/*-"$ID-gate-ui"-logged.log 2>/dev/null | head -n 1)
+check "through the runner: green, both signals read default" "green 1" "$(field "$ID" verdict) $(grep -c '^sigs INT=default QUIT=default$' "$SIGLOG")"
+check "  its stdin is not a terminal and reads nothing" "1" "$(grep -c '^stdin not-a-terminal bytes=0$' "$SIGLOG")"
+gate_mode selfint
+ask "$WX" ui
+await_verdict "$ID" 15 || true
+SIGLOG=$(ls "$R"/logs/*-"$ID-gate-ui"-logged.log 2>/dev/null | head -n 1)
+SLOWPID=$(cat "$R/slow.pid" 2>/dev/null || echo 0)
+check "a check that sends itself an INT takes it: red, its own exit 7, its trap ran (it did not hang)" "red 7 1" "$(field "$ID" verdict) $(field "$ID" exit) $(grep -c '^got-int$' "$SIGLOG")"
+check "  its sleep is gone with its group, both locks are free" "gone free" "$(sleep 0.5; kill -0 "$SLOWPID" 2>/dev/null && echo alive || echo gone) $(await 5 test ! -d "$R/.gate-lock"; locks_free)"
+stop_runner
 gate_mode green
 
 echo "== a copy changed under the runner stops it before the next check, though its record file is rewritten to match"
