@@ -71,9 +71,8 @@ export function PasskeysPage({ api, passkeys, onSignedOut }: Props) {
     setBusy(false);
   }
 
-  async function confirmRemove() {
-    if (asking === null) return;
-    await remove(asking.id);
+  async function confirmRemove(passkey: PasskeyItem) {
+    await remove(passkey.id);
     setAsking(null);
   }
 
@@ -135,7 +134,7 @@ export function PasskeysPage({ api, passkeys, onSignedOut }: Props) {
         <RemovePasskeyDialog
           day={dayOf(asking.addedAt, language)}
           busy={busy}
-          onConfirm={() => void confirmRemove()}
+          onConfirm={() => void confirmRemove(asking)}
           onClose={() => setAsking(null)}
         />
       )}

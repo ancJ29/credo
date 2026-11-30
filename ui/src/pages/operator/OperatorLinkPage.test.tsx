@@ -1,5 +1,5 @@
 import { DEMO_COLLEAGUE_ID, DEMO_OPERATOR_ID } from '@credo/shared/demo';
-import { screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { openApp } from '../../../tests/open';
