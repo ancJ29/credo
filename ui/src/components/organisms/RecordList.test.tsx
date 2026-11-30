@@ -303,4 +303,33 @@ describe('RecordList', () => {
       });
     },
   );
+
+  it('10: the person heading takes its control, after its last word, and the quick-acts heading stays on one line; a narrower width draws no heading, so no control', () => {
+    atWidth('wide');
+    const { unmount } = draw(
+      <RecordList
+        words={words}
+        columns={[{ heading: 'Contract', control: <button>menu-c</button> }]}
+        personControl={<button>menu-p</button>}
+        items={itemsOf('a')}
+      />,
+    );
+    const heads = screen.getAllByRole('columnheader');
+    expect(within(heads[0]).getByRole('button', { name: 'menu-p' })).toBeDefined();
+    expect(within(heads[1]).getByRole('button', { name: 'menu-c' })).toBeDefined();
+    expect(heads.at(-1)!.style.whiteSpace).toBe('nowrap');
+    unmount();
+
+    atWidth('tablet');
+    draw(
+      <RecordList
+        words={words}
+        columns={[{ heading: 'Contract', control: <button>menu-c</button> }]}
+        personControl={<button>menu-p</button>}
+        items={itemsOf('a')}
+      />,
+    );
+    expect(screen.queryByRole('button', { name: 'menu-p' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'menu-c' })).toBeNull();
+  });
 });

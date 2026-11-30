@@ -57,16 +57,18 @@ export type RecordWords = {
   call: string;
 };
 
-/** The records of a list at every width: from 1200 a table (the person, the columns it is given, the status and the quick acts as icons), from 768 one row a record, below 768 one card a record. A row keeps the first quick act and the card words it; the others join the top of the menu. A list that is `compact` draws its phone card as one press: the name, one dimmed line (the record’s `card`) and one act or chip at the right, the whole card opening the record; the menu, the status and the bottom row stay on the wider forms. Each record gives its parts and the list places them, in the same order at every width; a note under the list says what is shown. */
+/** The records of a list at every width: from 1200 a table (the person, the columns it is given, the status and the quick acts as icons), from 768 one row a record, below 768 one card a record. A row keeps the first quick act and the card words it; the others join the top of the menu. A list that is `compact` draws its phone card as one press: the name, one dimmed line (the record’s `card`) and one act or chip at the right, the whole card opening the record; the menu, the status and the bottom row stay on the wider forms. Each record gives its parts and the list places them, in the same order at every width; a note under the list says what is shown. In the table a column may carry a control after its heading (a column menu); the person’s is `personControl`. */
 export function RecordList({
   words,
   columns,
+  personControl,
   items,
   note,
   compact,
 }: {
   words: RecordWords;
   columns: Column[];
+  personControl?: ReactNode;
   items: RecordItem[];
   note?: string[];
   compact?: boolean;
@@ -132,10 +134,10 @@ export function RecordList({
     <Paper withBorder style={{ borderColor: ROLES.border }}>
       <DataTable
         columns={[
-          { heading: words.person },
+          { heading: words.person, control: personControl },
           ...columns,
           ...(withStatus ? [{ heading: words.status, oneLine: true }] : []),
-          { heading: words.acts },
+          { heading: words.acts, oneLine: true },
         ]}
         rows={items.map((item) => ({
           key: item.key,

@@ -197,7 +197,8 @@ export function known(
   };
 }
 
-const collator = new Intl.Collator('vi', { numeric: true });
+/** Two words in Vietnamese order, whatever the screen's language: "Dương" before "Đặng", numbers by their value. */
+const inOrder = (a: string, b: string) => a.localeCompare(b, 'vi', { numeric: true });
 
 /** The people in the order asked: by the column's sort, ties and the unsorted in the order given
  * (the BFF's code order); a person with nothing to sort by (no department, no position in the
@@ -219,7 +220,7 @@ export function ordered(people: readonly Employee[], criteria: Criteria, { setup
         if (as[at] !== bs[at]) return as[at] === null ? 1 : -1;
         continue;
       }
-      const order = collator.compare(as[at]!, bs[at]!);
+      const order = inOrder(as[at]!, bs[at]!);
       if (order !== 0) return sort!.down ? -order : order;
     }
     return 0;

@@ -86,4 +86,35 @@ describe('DataTable', () => {
     await userEvent.setup().click(screen.getByRole('link', { name: 'An Nguyen' }));
     expect(screen.getByTestId('here').textContent).toBe('/customers/1');
   });
+
+  it('9: a column’s control follows the last word of its heading, and each part of the heading between “ · ” stays whole on one line', () => {
+    draw(
+      <DataTable
+        columns={[
+          { heading: 'Department · Position', control: <button>menu-1</button> },
+          { heading: 'Contract', control: <button>menu-2</button> },
+          { heading: 'Phone' },
+        ]}
+        rows={[{ key: 'a', cells: ['x', 'y', 'z'] }]}
+      />,
+    );
+
+    const heads = screen.getAllByRole('columnheader');
+    expect(heads.map((head) => head.textContent?.trim())).toEqual([
+      'Department · Positionmenu-1',
+      'Contractmenu-2',
+      'Phone',
+    ]);
+    // the parts, each on one line, and the control inside the last of them
+    const parts = [...heads[0].querySelectorAll('span')];
+    expect(parts.map((part) => part.textContent?.trim())).toEqual([
+      'Department ·',
+      'Position menu-1',
+    ]);
+    for (const part of parts) expect(part.style.whiteSpace).toBe('nowrap');
+    expect(parts[1].querySelector('button')).not.toBeNull();
+    expect(heads[1].querySelector('span')!.style.whiteSpace).toBe('nowrap');
+    // a heading with no control is plain words
+    expect(heads[2].querySelector('span')).toBeNull();
+  });
 });
