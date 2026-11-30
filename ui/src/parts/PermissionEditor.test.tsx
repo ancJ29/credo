@@ -76,7 +76,7 @@ describe('PermissionEditor', () => {
     });
 
     expect(screen.getAllByText(words.permissions.allowed)).toHaveLength(1);
-    expect(screen.getAllByText(words.permissions.notAllowed)).toHaveLength(9);
+    expect(screen.getAllByText(words.permissions.notAllowed)).toHaveLength(8);
     expect(screen.getAllByText(words.permissions.custom)).toHaveLength(2);
     expect(screen.queryByText(words.permissions.inherit, { exact: false })).toBeNull();
   });

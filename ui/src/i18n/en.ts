@@ -739,7 +739,7 @@ export const en = {
     passkeysWhat:
       'A passkey signs in with a fingerprint, a face or the screen lock, with no password to type.',
     passkeysText:
-      'Remove them all when {{name}} loses a phone: {{name}} is signed out everywhere, signs in again with the code and password, then makes a new passkey.',
+      'Remove them all when {{name}} loses a phone: they are signed out everywhere, signs in again with the code and password, then makes a new passkey.',
     passkeysSignOut: '{{name}} is signed out on every device.',
     passkeysAgain: '{{name}} signs in again with the code and password, then makes a new passkey.',
     passkeysGone: 'The passkeys held now are deleted and cannot be restored.',

@@ -1026,7 +1026,7 @@ describe('a person’s page', () => {
     );
     expect(needs()).toHaveLength(1);
     await user.click(
-      within(group(words.permissions.staff_canCreate)).getByText(words.permissions.inherit),
+      within(group(words.permissions.staff_canCreate)).getByText(words.permissions.follow),
     );
     expect(needs()).toHaveLength(0);
     await user.click(
@@ -1034,7 +1034,7 @@ describe('a person’s page', () => {
     );
     expect(needs()).toHaveLength(1);
     await user.click(
-      within(group(words.permissions.staff_canView)).getByText(words.permissions.inherit),
+      within(group(words.permissions.staff_canView)).getByText(words.permissions.follow),
     );
     expect(needs()).toHaveLength(0);
   });
@@ -1078,16 +1078,14 @@ describe('a person’s page', () => {
     // the warehouse allows seeing: shown as the level above, and not custom
     expect(
       within(group(words.permissions.staff_canView)).getByRole('radio', {
-        name: words.permissions.inherit,
+        name: words.permissions.follow,
       }),
     ).toBeTruthy();
-    expect(screen.getAllByText(starting(`${words.permissions.allowed} · `))).toHaveLength(1);
+    expect(screen.getAllByText(words.permissions.allowed)).toHaveLength(1);
     expect(
-      screen.getByText(
-        `${words.permissions.allowed} · ${words.permissions.fromDepartment.replace('{{name}}', 'Kho')}`,
-      ),
+      screen.getByText(words.permissions.fromDepartment.replace('{{name}}', 'Kho')),
     ).toBeTruthy();
-    expect(screen.getAllByText(starting(`${words.permissions.refused} · `))).toHaveLength(8);
+    expect(screen.getAllByText(words.permissions.notAllowed)).toHaveLength(8);
 
     // the person's own: allow archiving, which nothing above allows; allow seeing, which the department already does
     await user.click(
@@ -1122,11 +1120,9 @@ describe('a person’s page', () => {
     const label = words.permissions.staff_canEdit;
     const row = screen.getByText(label).parentElement as HTMLElement;
     expect(
-      within(row).getByText(
-        `${words.permissions.refused} · ${words.permissions.fromPosition.replace('{{name}}', 'Thực tập')}`,
-      ),
+      within(row).getByText(words.permissions.fromPosition.replace('{{name}}', 'Thực tập')),
     ).toBeTruthy();
-    expect(screen.getAllByText(starting(`${words.permissions.allowed} · `))).toHaveLength(5);
+    expect(screen.getAllByText(words.permissions.allowed)).toHaveLength(5);
     await user.click(
       within(
         screen.getByRole('radiogroup', { name: `${words.person.permissions}: ${label}` }),
