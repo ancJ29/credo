@@ -918,15 +918,15 @@ export const WALKS: Walk[] = [
           steps: [
             { press: 'setup.fieldPhoto' },
             { press: 'setup.fieldAddress' },
-            { press: 'operator.switchesSave' },
-            { see: 'operator.switchesSaved' },
+            { press: 'settings.save' },
+            { see: 'settings.savedMark' },
           ],
         },
         sentence: {
-          en: 'The photo and the address unticked and saved: the page says the company now follows the ticks',
-          vi: 'Bỏ tích ảnh đại diện và địa chỉ rồi lưu: trang nói công ty giờ theo các mục đã chọn',
+          en: 'The photo and the address unticked and saved: the save bar is gone and “Saved” stands by the title',
+          vi: 'Bỏ tích ảnh đại diện và địa chỉ rồi lưu: thanh lưu biến mất và dấu “Đã lưu” hiện cạnh tiêu đề',
         },
-        question: 'Does it say plainly that the change is saved and the company follows it?',
+        question: 'Does the mark by the title say plainly that the change is saved?',
       },
       {
         id: 'op-16-sign-in-methods',
@@ -952,15 +952,15 @@ export const WALKS: Walk[] = [
           operator: true,
           steps: [
             { press: 'operator.methodQr' },
-            { press: 'operator.methodsSave' },
-            { see: 'operator.methodsSaved' },
+            { press: 'settings.save' },
+            { see: 'settings.savedMark' },
           ],
         },
         sentence: {
-          en: 'The QR code unticked and saved: the page says the company’s people sign in this way from their next sign-in',
-          vi: 'Bỏ tích mã QR rồi lưu: trang nói nhân viên của công ty đăng nhập theo cách này từ lần đăng nhập tiếp theo',
+          en: 'The QR code unticked and saved: the save bar is gone and “Saved” stands by the title',
+          vi: 'Bỏ tích mã QR rồi lưu: thanh lưu biến mất và dấu “Đã lưu” hiện cạnh tiêu đề',
         },
-        question: 'Does it say plainly that the change is saved and when it applies?',
+        question: 'Does the mark by the title say plainly that the change is saved?',
       },
       {
         id: 'op-18-door-without-qr',
@@ -990,7 +990,7 @@ export const WALKS: Walk[] = [
             { press: 'operator.methodEmail' },
             { press: 'operator.methodQr' },
             { press: 'operator.methodPasskey' },
-            { press: 'operator.methodsSave' },
+            { press: 'settings.save' },
             { see: 'operator.methodsNoWayIn' },
           ],
         },
@@ -1010,7 +1010,7 @@ export const WALKS: Walk[] = [
           cue: 'setClientSignInMethods:503',
           steps: [
             { press: 'operator.methodQr' },
-            { press: 'operator.methodsSave' },
+            { press: 'settings.save' },
             { see: 'operator.methodsFailed' },
           ],
         },
@@ -1019,6 +1019,22 @@ export const WALKS: Walk[] = [
           vi: 'Lưu không được: trang nói chưa lưu và giữ nguyên các ô đã chọn',
         },
         question: 'Does it say the change is not saved and that it can be tried again?',
+      },
+      {
+        id: 'op-21-company',
+        number: 21,
+        path: 'main',
+        scene: {
+          path: '/operator/clients/demo',
+          operator: true,
+          steps: [{ see: 'operator.companyTitle', with: { name: 'Minh Phát', code: 'demo' } }],
+        },
+        sentence: {
+          en: 'A company’s page: what credo sets for it in five cards under four headings, each saying what is set now, and the delete last in red',
+          vi: 'Trang của một công ty: những gì credo đặt cho công ty trong năm thẻ dưới bốn đề mục, mỗi thẻ nói đang đặt gì, thẻ xóa ở cuối màu đỏ',
+        },
+        question:
+          'Does it read as credo’s settings of that one company, with the delete last and in red?',
       },
     ],
   },
