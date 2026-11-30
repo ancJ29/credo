@@ -236,7 +236,7 @@ export const en = {
       'Code must be 3–32 characters using lowercase letters, numbers, and hyphens (starting with a letter and ending with a letter or digit).',
     nameInvalid: 'Please enter the company name.',
     rootPassword: 'New root password',
-    rootTitle: 'New root password for {{name}}',
+    rootTitle: '{{name}} › New root password',
     rootIntro:
       "This sets a new password for {{name}}'s root account. Active sessions will be signed out immediately. Share the new credentials through a secure channel.",
     rootCodeLabel: 'Type client code to confirm',
@@ -255,20 +255,18 @@ export const en = {
       'The updated password is no longer displayed. Share it securely with the client. All active sessions have been signed out.',
     rootUnknown: 'Client not found in directory.',
     staffSwitches: 'Staff record fields',
-    switchesTitle: 'Staff record fields for {{name}}',
+    switchesTitle: '{{name}} › Staff record fields',
     switchesIntro:
       'Choose what {{name}} records for each employee. Turning an item off hides it while preserving existing data.',
     switchesPhotoLine: 'A square photo. If none is uploaded, an initial is shown.',
     switchesPhoneLine: 'A secondary phone number in addition to the main one.',
     switchesShortNameLine:
       'For example, “Lan” or “Hung K.”. Shown beside the full name and on the avatar.',
-    switchesSave: 'Save details',
-    switchesSaved: 'Saved. The company now uses these selections.',
     switchesFailed: "Couldn't save. Your selections have been kept; please try again.",
     switchesConflict:
       "These settings were saved by someone else first. The current saved selections are shown; your changes weren't saved.",
     methodsButton: 'Sign-in methods',
-    methodsTitle: 'Sign-in methods for {{name}}',
+    methodsTitle: '{{name}} › Sign-in methods',
     methodsIntro:
       "Choose how {{name}}'s staff sign in. Changes take effect on their next sign-in; no one is signed out now.",
     methodCode: 'Staff code and password',
@@ -279,15 +277,13 @@ export const en = {
     methodQrLine: 'Sign in on a phone; valid for 15 minutes, single use.',
     methodPasskey: 'Passkey',
     methodPasskeyLine: 'Face, fingerprint, or device PIN.',
-    methodsSave: 'Save methods',
-    methodsSaved: 'Saved. Staff will sign in with these methods starting from their next sign-in.',
     methodsNoWayIn:
       'Keep at least one method enabled: if all are turned off, no one in the company—including the root user—can sign in.',
     methodsConflict:
       "These settings were saved by someone else first. The current saved selections are shown; your changes weren't saved.",
     methodsFailed: "Couldn't save. Your selections have been kept; please try again.",
     deleteClient: 'Delete',
-    deleteClientTitle: 'Delete {{name}}',
+    deleteClientTitle: '{{name}} › Delete company',
     deleteClientIntro:
       'Permanently delete {{name}} and all associated records (users, orders, deliveries, photos, and settings).',
     deleteClientCodeLabel: 'Type client code to confirm deletion',
@@ -302,8 +298,7 @@ export const en = {
       'Client not found in directory. If deletion was interrupted, residual records may remain. Click Resume to finish cleanup.',
     deleteClientResume: 'Resume deletion',
     deleteClientFinished: 'Client and all data have been permanently removed.',
-    moveClient: 'Migrate to another server',
-    moveTitle: 'Migrate {{name}} to another server',
+    moveTitle: '{{name}} › Server host',
     moveHere: '{{name}} is hosted on {{box}}.',
     moveIntro:
       'The client workspace will be temporarily unavailable during migration. All records will be preserved once migration completes.',
@@ -330,6 +325,23 @@ export const en = {
     moveUnder:
       'This client is being migrated to {{box}}. Continue the migration or abort to keep it on the current server.',
     back: 'Back to clients',
+    companySettings: 'Company settings',
+    companyTitle: '{{name}} · {{code}}',
+    companyIntro:
+      'What credo sets for this company; each group is saved on its own. Its brand, languages, departments and positions are set by its root.',
+    sectionSignIn: 'Sign-in',
+    sectionStaff: 'Staff',
+    sectionStorage: 'Storage',
+    sectionDanger: 'Danger zone',
+    methodsPurpose: "How the company's staff sign in",
+    rootPurpose: 'When the root forgets the password',
+    switchesPurpose: 'What the company records about each person',
+    switchesNone: 'No item turned on',
+    boxPurpose: "Where the company's data is stored",
+    boxCopying: '{{box}} · moving to {{to}}',
+    boxSweeping: '{{box}} · cleaning up {{from}}',
+    deleteCompany: 'Delete company',
+    deletePurpose: 'Permanently delete the company and all its data; cannot be undone',
     unavailableStorage:
       'Web application is running, but the API cannot reach storage. Sign-in and edits are temporarily disabled.',
     unavailableBff:

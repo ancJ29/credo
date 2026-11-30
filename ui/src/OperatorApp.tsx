@@ -7,6 +7,7 @@ import { type Api, ApiError, type Hop, hopOf } from './api';
 import { Boot } from './frame/Boot';
 import { BEFORE_CONFIG } from './brand';
 import { ClientsPage } from './pages/operator/ClientsPage';
+import { CompanyPage } from './pages/operator/CompanyPage';
 import { DeleteClientPage } from './pages/operator/DeleteClientPage';
 import { MoveClientPage } from './pages/operator/MoveClientPage';
 import { DeleteOperatorPage } from './pages/operator/DeleteOperatorPage';
@@ -212,6 +213,10 @@ function ConsoleBody({ api, device, passkeys, build, test }: Props) {
             <Route
               path="/operator/clients/new"
               element={<AddClientPage api={pageApi} onSignedOut={refused} />}
+            />
+            <Route
+              path="/operator/clients/:code"
+              element={<CompanyPage api={pageApi} onSignedOut={refused} />}
             />
             <Route
               path="/operator/clients/:code/root-password"

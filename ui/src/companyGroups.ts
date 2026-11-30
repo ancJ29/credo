@@ -1,0 +1,111 @@
+import {
+  type ClientListItem,
+  HOME_BOX,
+  type SignInMethods,
+  type StaffSwitches,
+} from '@credo/shared';
+import { IconKey, IconLock, IconServer, IconTrash, IconUsers } from '@tabler/icons-react';
+import type { TFunction } from 'i18next';
+
+/** The groups of what credo sets for one company, in the order its page draws them: the one list the page, the list's menu and the back links read. `id` is the last part of the group's address; `danger` is the delete. */
+export const COMPANY_GROUPS = [
+  {
+    id: 'sign-in-methods',
+    section: 'signIn',
+    icon: IconLock,
+    name: 'operator.methodsButton',
+    purpose: 'operator.methodsPurpose',
+  },
+  {
+    id: 'root-password',
+    section: 'signIn',
+    icon: IconKey,
+    name: 'operator.rootPassword',
+    purpose: 'operator.rootPurpose',
+  },
+  {
+    id: 'staff',
+    section: 'staff',
+    icon: IconUsers,
+    name: 'operator.staffSwitches',
+    purpose: 'operator.switchesPurpose',
+  },
+  {
+    id: 'move',
+    section: 'storage',
+    icon: IconServer,
+    name: 'operator.box',
+    purpose: 'operator.boxPurpose',
+  },
+  {
+    id: 'delete',
+    section: 'danger',
+    icon: IconTrash,
+    name: 'operator.deleteCompany',
+    purpose: 'operator.deletePurpose',
+    danger: true,
+  },
+] as const;
+
+export type CompanyGroup = (typeof COMPANY_GROUPS)[number];
+export type CompanyGroupId = CompanyGroup['id'];
+
+/** The four headings of a company's page, in order, with the word of each. */
+export const COMPANY_SECTIONS = [
+  { section: 'signIn', word: 'operator.sectionSignIn' },
+  { section: 'staff', word: 'operator.sectionStaff' },
+  { section: 'storage', word: 'operator.sectionStorage' },
+  { section: 'danger', word: 'operator.sectionDanger' },
+] as const;
+
+/** The address of a company's page, or of one group of it: the one place it is made. */
+export const companyAddress = (code: string, id?: CompanyGroupId): string =>
+  id ? `/operator/clients/${code}/${id}` : `/operator/clients/${code}`;
+
+/** The four sign-in methods, each with the word that names it, in the order the page draws them. */
+export const METHOD_WORDS = [
+  ['code', 'operator.methodCode'],
+  ['email', 'operator.methodEmail'],
+  ['qr', 'operator.methodQr'],
+  ['passkey', 'operator.methodPasskey'],
+] as const satisfies readonly (readonly [keyof SignInMethods, string])[];
+
+/** The staff record's items, each with the word that names it, in the order the page draws them. */
+export const SWITCH_WORDS = [
+  ['shortName', 'setup.fieldShortName'],
+  ['avatar', 'setup.fieldPhoto'],
+  ['personalPhone', 'setup.fieldPersonalPhone'],
+  ['idCard', 'setup.fieldIdCard'],
+  ['licence', 'setup.fieldLicence'],
+  ['birthDate', 'setup.fieldBirthDate'],
+  ['startDate', 'setup.fieldStartDate'],
+  ['address', 'setup.fieldAddress'],
+] as const satisfies readonly (readonly [keyof StaffSwitches, string])[];
+
+/** A name that is never broken across lines: its spaces are no-break spaces. */
+const whole = (name: string): string => name.replaceAll(' ', ' ');
+
+/** The ones that are on, each name whole, a comma and a space between them: a line breaks only there. */
+const namesOn = (names: readonly string[]): string => names.map(whole).join(', ');
+
+/** The sign-in methods that are on, named. */
+export const methodsLine = (methods: SignInMethods, t: TFunction): string =>
+  namesOn(METHOD_WORDS.filter(([key]) => methods[key]).map(([, word]) => t(word)));
+
+/** The staff record's items that are on, named, or the word that none is. */
+export const switchesLine = (switches: StaffSwitches, t: TFunction): string => {
+  const on = SWITCH_WORDS.filter(([key]) => switches[key]).map(([, word]) => t(word));
+  return on.length === 0 ? t('operator.switchesNone') : namesOn(on);
+};
+
+/** The company's server, and the move under way if there is one. */
+export const storageLine = (client: ClientListItem, t: TFunction): string => {
+  const box = client.box ?? HOME_BOX;
+  if (client.move?.form === 'copying') {
+    return t('operator.boxCopying', { box, to: client.move.box });
+  }
+  if (client.move?.form === 'sweeping') {
+    return t('operator.boxSweeping', { box, from: client.move.box });
+  }
+  return box;
+};
