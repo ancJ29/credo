@@ -33,6 +33,11 @@
     flex: 1 1 100%;
   }
 
+  /* The acts stay on the title's line, at the end; they drop under it only where the title and they do not fit whole. */
+  .acts.beside {
+    flex: 0 0 auto;
+  }
+
   .lead {
     flex-direction: column;
     text-align: center;

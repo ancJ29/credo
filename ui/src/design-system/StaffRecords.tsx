@@ -9,6 +9,7 @@ import {
   IconPower,
   IconQrcode,
 } from '@tabler/icons-react';
+import { NativeSelect } from '@mantine/core';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActionButton } from '../components/atoms/ActionButton';
@@ -16,8 +17,8 @@ import { IconAction } from '../components/atoms/IconAction';
 import { PersonAvatar } from '../components/atoms/PersonAvatar';
 import { StatusBadge } from '../components/atoms/StatusBadge';
 import { StatusSwitch } from '../components/atoms/StatusSwitch';
-import { Tag } from '../components/atoms/Tag';
 import { RecordList, type RecordItem } from '../components/organisms/RecordList';
+import { FilterSheet } from '../components/organisms/FilterSheet';
 import { Sheet } from '../components/organisms/Sheet';
 import { contractOf } from './Contract';
 import { SAMPLES, useLanguage } from './samples';
@@ -31,7 +32,20 @@ function useSampleRecords(plain?: boolean): RecordItem[] {
   const records = words.people.map((person, at) => {
     const code = `NV-00${at + 1}`;
     const left = at === words.people.length - 1;
-    const short = at === 0 ? words.shortName : undefined;
+    // The short name leads the dimmed line (as the staff list draws it, where it says more than the given name).
+    const short = at === 0 ? words.shortNameTwo : undefined;
+    const quick = [
+      {
+        label: t('person.openQr'),
+        icon: <IconQrcode size={ICON_SIZES.button} />,
+        onClick: nothing,
+      },
+      {
+        label: t('person.openPassword'),
+        icon: <IconLock size={ICON_SIZES.button} />,
+        onClick: nothing,
+      },
+    ];
     return {
       key: code,
       lead: (
@@ -39,27 +53,23 @@ function useSampleRecords(plain?: boolean): RecordItem[] {
       ),
       title: person.name,
       onOpen: nothing,
-      tags: short ? <Tag>{short}</Tag> : undefined,
-      subtitle: code,
-      lines: [`${code} · ${words.departmentValue} · ${words.staffMember}`, person.phone],
+      subtitle: [short, code].filter(Boolean).join(' · '),
+      lines: [
+        [short, code, words.departmentValue, words.staffMember].filter(Boolean).join(' · '),
+        person.phone,
+      ],
+      card: {
+        line: [short, words.departmentValue, words.staffMember].filter(Boolean).join(' · '),
+        act: left ? undefined : quick[0],
+        flag: left ? <StatusBadge status="inactive" /> : undefined,
+      },
       cells: [[words.departmentValue, words.staffMember], person.phone],
       status: left ? (
         <StatusBadge status="inactive" />
       ) : (
         <StatusSwitch name={person.name} on onPress={nothing} />
       ),
-      quick: [
-        {
-          label: t('person.openQr'),
-          icon: <IconQrcode size={ICON_SIZES.button} />,
-          onClick: nothing,
-        },
-        {
-          label: t('person.openPassword'),
-          icon: <IconLock size={ICON_SIZES.button} />,
-          onClick: nothing,
-        },
-      ],
+      quick,
       call: `tel:${person.phone.replace(/\s/g, '')}`,
       menu: [
         {
@@ -92,8 +102,8 @@ function useSampleRecords(plain?: boolean): RecordItem[] {
     : records;
 }
 
-/** The staff list's records at the width the window gives, as the staff list draws them, with the note under them. */
-export function StaffRecords({ plain }: { plain?: boolean }) {
+/** The staff list's records at the width the window gives, as the staff list draws them, with the note under them; `compact` draws the phone's card as one press, as the staff list does. */
+export function StaffRecords({ plain, compact }: { plain?: boolean; compact?: boolean }) {
   const { t } = useTranslation();
   const items = useSampleRecords(plain);
   return (
@@ -110,6 +120,7 @@ export function StaffRecords({ plain }: { plain?: boolean }) {
         { heading: t('staff.colPhone'), oneLine: true },
       ]}
       items={items}
+      compact={compact}
       note={[t('staff.noteShown', { shown: items.length, total: 26 }), t('staff.noteLeftLast')]}
     />
   );
@@ -134,18 +145,13 @@ export function SheetSample({ openAtStart }: { openAtStart?: boolean }): ReactNo
         lead={
           <PersonAvatar
             name={words.person}
-            letters={avatarLetters(words.person, words.shortName)}
+            letters={avatarLetters(words.person, words.shortNameTwo)}
             place="page"
           />
         }
         title={words.person}
-        tags={
-          <>
-            <Tag>{words.shortName}</Tag>
-            <StatusBadge status="active" />
-          </>
-        }
-        line={`NV-001 · ${words.departmentValue} · ${words.staffMember}`}
+        tags={<StatusBadge status="active" />}
+        line={`${words.shortNameTwo} · NV-001 · ${words.departmentValue} · ${words.staffMember}`}
         acts={[
           {
             label: t('person.edit'),
@@ -184,6 +190,40 @@ export function SheetSample({ openAtStart }: { openAtStart?: boolean }): ReactNo
           start: { label: t('person.switchOff'), onClick: close, danger: true },
         }}
       />
+    </>
+  );
+}
+
+/** The phone's filter sheet over a sample list: closed until a press opens it, with the staff list's status and department filters in it. */
+export function FilterSheetSample(): ReactNode {
+  const { t } = useTranslation();
+  const [opened, setOpened] = useState(false);
+  const close = () => setOpened(false);
+  return (
+    <>
+      <ActionButton meaning="other" onClick={() => setOpened(true)}>
+        {t('staff.filters')}
+      </ActionButton>
+      <FilterSheet
+        opened={opened}
+        onClose={close}
+        title={t('staff.filters')}
+        clear={{ label: t('staff.filtersClear'), onClick: close }}
+      >
+        <NativeSelect
+          label={t('staff.status')}
+          defaultValue="active"
+          data={[
+            { value: 'active', label: t('staff.statusActive') },
+            { value: 'inactive', label: t('staff.statusInactive') },
+            { value: 'all', label: t('staff.statusAll') },
+          ]}
+        />
+        <NativeSelect
+          label={t('staff.filterDepartment')}
+          data={[{ value: '', label: t('staff.filterAllDepartments') }]}
+        />
+      </FilterSheet>
     </>
   );
 }
@@ -227,7 +267,7 @@ type State = { name: string; node: ReactNode; phone?: true; tablet?: true; pc?: 
 /** The records at each state its contract names: the table in a frame as wide as a PC, the rows as a tablet and the cards as a phone. */
 export const RecordListStates: State[] = contractOf('RecordList')!.states.map(({ name }) => ({
   name,
-  node: <StaffRecords plain={name === 'Plain titles'} />,
+  node: <StaffRecords plain={name === 'Plain titles'} compact={name === 'One-press cards'} />,
   ...(name === 'A table'
     ? { pc: true as const }
     : name === 'Rows' || name === 'Plain titles'
@@ -240,6 +280,13 @@ export const SheetStates: State[] = contractOf('Sheet')!.states.map(({ name }) =
   name,
   node: <SheetSample />,
   ...(name === 'From the right' ? { pc: true as const } : { phone: true as const }),
+}));
+
+/** The filter sheet at its one state, closed until a press opens it, in a phone's frame. */
+export const FilterSheetStates: State[] = contractOf('FilterSheet')!.states.map(({ name }) => ({
+  name,
+  node: <FilterSheetSample />,
+  phone: true as const,
 }));
 
 /** The switch on and off. */

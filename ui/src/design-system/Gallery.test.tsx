@@ -753,7 +753,7 @@ describe('Gallery', () => {
     expect(words.ownPasskeys.title).toBe('Khóa truy cập của bạn');
     expect(words.person.passkeysCancel).toBe('Hủy');
     expect(en.ownPasskeys.removeAsk).toContain('other devices will be signed out');
-    expect(en.person.passkeysFailed).toContain('could not be removed');
+    expect(en.person.passkeysFailed).toContain("Couldn't remove");
   });
 
   it('241.5 case 19: the gallery draws the sign-up’s three states, the unknown and waiting screens and the console’s waiting rows in the dictionary’s words', () => {
@@ -1166,7 +1166,7 @@ describe('Gallery', () => {
       return within(frame.contentDocument!.body);
     };
     open(`${BASE}/organisms/record-list`);
-    expect(stateNames()).toEqual(['A table', 'Rows', 'Cards', 'Plain titles']);
+    expect(stateNames()).toEqual(['A table', 'Rows', 'Cards', 'One-press cards', 'Plain titles']);
     const table = framed('A table, at the PC’s width', 'wide');
     expect(table.getAllByRole('columnheader')).toHaveLength(5);
     fireEvent.click(table.getAllByRole('button', { name: SAMPLES.vi.person })[0]);
@@ -2035,7 +2035,7 @@ describe('Gallery', () => {
   });
 
   it('213 case 1: every entry carries one to three use lines and one to three don’t-use lines', () => {
-    expect(ENTRIES).toHaveLength(72);
+    expect(ENTRIES).toHaveLength(73);
     for (const entry of ENTRIES) {
       for (const lines of [entry.useWhen, entry.dontUseWhen]) {
         expect(lines.length, entry.name).toBeGreaterThanOrEqual(1);
@@ -2409,7 +2409,7 @@ describe('Gallery', () => {
 
   it('213 case 17: the parts are the contracts’ parts, none missing and none more', () => {
     // A set that found nothing would quiet the loop below.
-    expect(contractParts.length).toBe(52);
+    expect(contractParts.length).toBe(53);
     expect(GUIDELINE.contracts.map((contract) => contract.part).sort()).toEqual(
       contractParts.map((entry) => entry.name).sort(),
     );
@@ -2569,11 +2569,11 @@ describe('Gallery', () => {
     expect(at(3).getByRole('img', { name: 'Delivery verification photo' })).toBeDefined();
     expect(pressesOf(3)).toHaveLength(0);
     // 5. A send that failed: the message, the photo kept, Submit again.
-    expect(at(4).getByRole('alert').textContent).toContain('Failed to submit photo');
+    expect(at(4).getByRole('alert').textContent).toContain("Couldn't submit photo");
     expect(at(4).getByRole('img', { name: 'Captured delivery photo' })).toBeDefined();
     expect(pressesOf(4).map((press) => press.textContent)).toEqual(['Submit', 'Retake photo']);
     // 6. Cancelled by the office: told so, nothing to press.
-    expect(at(5).getByRole('alert').textContent).toContain('cancelled by the dispatch office');
+    expect(at(5).getByRole('alert').textContent).toContain('cancelled by dispatch');
     expect(pressesOf(5)).toHaveLength(0);
     // Every press is ActionButton's, at the one size that stands at least 36 px.
     for (let index = 0; index < 6; index += 1) {
@@ -2659,10 +2659,9 @@ describe('Gallery', () => {
     const all = cards.getAllByTestId('record');
     expect(all).toHaveLength(3);
     expect(all[0].textContent).toContain('An Nguyen');
-    expect(all[0].textContent).toContain('0901 234 567');
-    expect(within(all[0]).getByRole('link', { name: en.staff.call }).getAttribute('href')).toBe(
-      'tel:0901234567',
-    );
+    // one press a person: no phone on the card, the QR code its one act, and a chip for the person who left
+    expect(all[0].textContent).not.toContain('0901 234 567');
+    expect(within(all[0]).getByRole('button', { name: en.person.openQr })).toBeDefined();
     expect(within(all[2]).getByText(en.staff.chipInactive)).toBeDefined();
   });
 
@@ -2690,7 +2689,7 @@ describe('Gallery', () => {
     // 2. Refused: the whole form's message above the blocks, the code's refusal on its field.
     const refused = figure('Refused');
     const message = refused.getByRole('alert');
-    expect(message.textContent).toContain('Failed to add employee');
+    expect(message.textContent).toContain("Couldn't add employee");
     const first = refused.getAllByRole('heading', { level: 3 })[0];
     expect(message.compareDocumentPosition(first) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(refused.getByRole('textbox', { name: /Staff code/ }).hasAttribute('data-error')).toBe(
@@ -2766,24 +2765,24 @@ describe('Gallery', () => {
       );
     // 1. Choose: the file field and its hint, the template, one main to read the file.
     const choose = figure('Choose');
-    expect(choose.getByLabelText('Excel spreadsheet').getAttribute('type')).toBe('file');
+    expect(choose.getByLabelText('Excel file').getAttribute('type')).toBe('file');
     expect(
       choose.getByText('.xlsx or .csv (UTF-8) format, up to 2 MB and 500 rows.'),
     ).toBeDefined();
     expect(choose.getByRole('button', { name: 'Download template' })).toBeDefined();
-    expect(mains('Choose')).toEqual(['Parse file']);
+    expect(mains('Choose')).toEqual(['Read file']);
     expect(choose.queryByRole('table')).toBeNull();
     // 2. The preview: the count of what will be added, each row's result in its meaning's tone.
     const preview = figure('The preview');
-    expect(preview.getByText('2 of 3 rows ready to import. 1 rows contain errors.')).toBeDefined();
+    expect(preview.getByText('2 of 3 rows ready to import. 1 rows have errors.')).toBeDefined();
     const ready = preview.getAllByText('Ready to import');
     expect(ready).toHaveLength(2);
     for (const one of ready)
       expect(one.getAttribute('style') ?? '').toContain(`--mantine-color-${TONES.success}-`);
-    const refused = preview.getByText('Department “Sales” does not exist.');
+    const refused = preview.getByText("Department “Sales” doesn't exist.");
     expect(refused.getAttribute('style') ?? '').toContain(`--mantine-color-${TONES.danger}-`);
     expect(mains('The preview')).toEqual(['Import 2 people']);
-    expect(preview.queryByLabelText('Excel spreadsheet')).toBeNull();
+    expect(preview.queryByLabelText('Excel file')).toBeNull();
     // 3. Done: what was added and skipped, one main back to the list.
     const done = figure('Done');
     expect(done.getByText('Successfully imported 2 people.')).toBeDefined();
@@ -2954,16 +2953,16 @@ describe('Gallery', () => {
     expect(
       own.getAllByRole('radio').filter((radio) => (radio as HTMLInputElement).checked),
     ).toHaveLength(0);
-    expect(own.getByText('Own color #2f7d6d')).toBeDefined();
+    expect(own.getByText('Custom color #2f7d6d')).toBeDefined();
     // pressing a palette picks it: the tag goes and that palette is checked
     await userEvent.click(own.getAllByRole('radio')[0]);
-    expect(own.queryByText('Own color #2f7d6d')).toBeNull();
+    expect(own.queryByText('Custom color #2f7d6d')).toBeNull();
     expect((own.getAllByRole('radio')[0] as HTMLInputElement).checked).toBe(true);
     // 1. The basics: four titled blocks in order and a preview, one main, no message.
     const basics = figure('The basics');
     expect(
       basics.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent),
-    ).toEqual(['Name and description', 'Pictures', 'Color and frame', 'Languages', 'Preview']);
+    ).toEqual(['Name and description', 'Images', 'Color and layout', 'Languages', 'Preview']);
     expect(basics.getByRole('textbox', { name: new RegExp(settings.name) })).toBeDefined();
     expect(basics.getByRole('textbox', { name: settings.colour })).toBeDefined();
     expect(basics.getAllByRole('radio')).toHaveLength(6);
@@ -2989,10 +2988,10 @@ describe('Gallery', () => {
     const refused = figure('Refused');
     const alerts = refused.getAllByRole('alert');
     expect(alerts.map((one) => one.textContent)).toEqual([
-      'Settings could not be validated. Please check the logo, name, and color.',
-      'File exceeds 200 KB and was not uploaded.',
+      "Settings couldn't be validated. Please check the logo, name, and color.",
+      "File exceeds 200 KB and wasn't uploaded.",
     ]);
-    const block = refused.getByRole('heading', { level: 3, name: 'Pictures' });
+    const block = refused.getByRole('heading', { level: 3, name: 'Images' });
     expect(
       alerts[0].compareDocumentPosition(block) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
@@ -3063,7 +3062,7 @@ describe('Gallery', () => {
     const picture = new File(['x'], 'icon.png', { type: 'image/png' });
     for (const [at, remove] of [
       [2, 'Remove tab icon'],
-      [3, 'Remove phone app icon'],
+      [3, 'Remove phone icon'],
     ] as const) {
       await userEvent.click(basics.getByRole('button', { name: remove }));
       expect(basics.queryByRole('button', { name: remove })).toBeNull();

@@ -22,7 +22,7 @@ const cardOf = async (title: string) =>
   (await screen.findByRole('heading', { level: 3, name: title })).closest('section') as HTMLElement;
 
 describe('a person’s page, read first', () => {
-  it('shows the avatar’s letters, the name, the short name, the status and one line of who they are, and four tabs for the root', async () => {
+  it('shows the avatar’s letters, the name, the status and one line of who they are, the short name first, and four tabs for the root', async () => {
     const hung = person('EMP-0002');
     openApp(at('EMP-0002'));
 
@@ -31,11 +31,16 @@ describe('a person’s page, read first', () => {
     const header =
       title.closest('div')!.parentElement!.parentElement!.parentElement!.parentElement!;
     expect(within(header).getByText('HT')).toBeTruthy();
-    expect(within(header).getByText(hung.shortName!)).toBeTruthy();
     expect(within(header).getByText(words.staff.chipActive)).toBeTruthy();
     expect(
       within(header).getByText(
-        [hung.code, hung.department?.name, hung.position?.name, '0903 111 002'].join(' · '),
+        [
+          hung.shortName,
+          hung.code,
+          hung.department?.name,
+          hung.position?.name,
+          '0903 111 002',
+        ].join(' · '),
       ),
     ).toBeTruthy();
     expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([

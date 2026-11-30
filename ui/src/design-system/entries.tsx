@@ -102,6 +102,7 @@ import {
 } from './Contract';
 import {
   IconActionStates,
+  FilterSheetStates,
   RecordListStates,
   SheetStates,
   StatusSwitchStates,
@@ -1776,8 +1777,9 @@ export const ENTRIES: Entry[] = [
     name: 'RecordList',
     kind: 'Lists',
     description:
-      'The records of a list at every width: from 1200 a table (the person, the columns it is given, the status and the quick acts as icons), from 768 one row a record, below 768 one card a record. A row keeps the first quick act and the card words it; the others join the top of the menu. Each record gives its parts and the list places them, in the same order at every width; a note under the list says what is shown.',
-    props: 'words: RecordWords · columns: Column[] · items: RecordItem[] · note?: string[]',
+      'The records of a list at every width: from 1200 a table (the person, the columns it is given, the status and the quick acts as icons), from 768 one row a record, below 768 one card a record. A row keeps the first quick act and the card words it; the others join the top of the menu. A list that is `compact` draws its phone card as one press: the name, one dimmed line (the record’s `card`) and one act or chip at the right, the whole card opening the record; the menu, the status and the bottom row stay on the wider forms. Each record gives its parts and the list places them, in the same order at every width; a note under the list says what is shown.',
+    props:
+      'words: RecordWords · columns: Column[] · items: RecordItem[] · note?: string[] · compact?: boolean',
     useWhen: [
       'A list of people or records acts from its rows: a switch, quick acts, a menu, and a name that opens a quick view.',
     ],
@@ -1793,7 +1795,7 @@ export const ENTRIES: Entry[] = [
     name: 'Sheet',
     kind: 'Overlays',
     description:
-      'A record’s quick view over its list: a drawer from the right edge of the screen from 768, never wider than the screen, and a bottom sheet on a phone, drawn where it stands, never in a portal. Its head is a lead (the avatar), the title, tags and the line under them; a row of acts, the sections of fields (two to a row, one on a phone) and a foot that stays in view, an act at the start that opens a confirm, in the danger tone where it is a danger and never filled, the main at the end.',
+      'A record’s quick view over its list: a drawer from the right edge of the screen from 768, never wider than the screen, and a bottom sheet on a phone, drawn where it stands, never in a portal. Its head is a lead (the avatar), the title, tags and the line under them; a row of acts (two to a row on a phone), the sections of fields (two to a row, one on a phone) and a foot that stays in view, an act at the start that opens a confirm, in the danger tone where it is a danger and never filled, the main at the end.',
     props:
       'opened: boolean · onClose: () => void · lead?: ReactNode · title: string · tags?: ReactNode · line?: string · acts: SheetAct[] · sections: SheetSection[] · foot: SheetFoot',
     useWhen: [
@@ -1805,6 +1807,24 @@ export const ENTRIES: Entry[] = [
     ],
     instead: 'Dialog',
     states: SheetStates,
+  },
+  {
+    group: 'Organisms',
+    name: 'FilterSheet',
+    kind: 'Overlays',
+    description:
+      'A list’s filters on a phone: a bottom sheet drawn where it stands, never in a portal, as `Sheet` is, as tall as its filters (never over nine tenths of the screen). Its title names it, the filters it is given stand one under another (each names itself), and its foot, which stays in view, holds the quiet act that clears them at the start and "Done" at the end. It holds no filter’s state: a choice narrows the list at once, on the screen’s own.',
+    props:
+      'opened: boolean · onClose: () => void · title: string · clear: FilterClear · children: ReactNode',
+    useWhen: [
+      'A phone’s list has several filters that would take the first screen if drawn above it.',
+    ],
+    dontUseWhen: [
+      'A record’s quick view: that is Sheet’s.',
+      'One filter of a list with room for it: that is the select or search itself, in the page.',
+    ],
+    instead: 'Sheet',
+    states: FilterSheetStates,
   },
   {
     group: 'Organisms',
@@ -1844,9 +1864,9 @@ export const ENTRIES: Entry[] = [
     name: 'PageHeader',
     kind: 'Headers',
     description:
-      "A page's heading, with what acts on the page beside it. A record's status is a chip beside the title, and a subtitle the line under it, dimmed and close to it; a record's picture (`lead`) stands before the title and its tags (`tags`) after it, before the chip. The title, its tags, its chip and its line are one block and the acts another, which wraps under the whole block where the width runs out, so a wrap never splits the title from its line. On a phone the acts are one row below the block, and a record's picture stands above its words, centred.",
+      "A page's heading, with what acts on the page beside it. A record's status is a chip beside the title, and a subtitle the line under it, dimmed and close to it; a record's picture (`lead`) stands before the title and its tags (`tags`) after it, before the chip. The title, its tags, its chip and its line are one block and the acts another, which wraps under the whole block where the width runs out, so a wrap never splits the title from its line. On a phone the acts are one row below the block (or, given `actsBeside`, beside the title where the words fit whole, and under it only where they do not), and a record's picture stands above its words, centred.",
     props:
-      'title: string · actions?: ReactNode · status?: Status · subtitle?: string · lead?: ReactNode · tags?: ReactNode',
+      'title: string · actions?: ReactNode · status?: Status · subtitle?: string · lead?: ReactNode · tags?: ReactNode · actsBeside?: boolean',
     useWhen: ['A page opens with its title, and the actions that act on the whole page beside it.'],
     dontUseWhen: [
       "A section inside the page: that is SectionTitle's.",

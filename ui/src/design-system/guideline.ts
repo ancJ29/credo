@@ -2024,6 +2024,11 @@ export const GUIDELINE: {
           is: 'content',
           line: 'The lines under the list that say what is shown; none draws none.',
         },
+        {
+          prop: 'compact',
+          is: 'meaning',
+          line: 'Whether the phone’s card is one press: the name over one dimmed line (each record’s `card`) and one act or chip at the right, and nothing else.',
+        },
       ],
       decides: [
         { what: 'The gap between a card’s parts.', from: [{ table: 'SPACING', key: 'md' }] },
@@ -2047,6 +2052,10 @@ export const GUIDELINE: {
         {
           name: 'Cards',
           line: 'On a phone: one card a record, with the status, the act in words and the call.',
+        },
+        {
+          name: 'One-press cards',
+          line: 'On a phone, where the list is compact: the whole card opens the record, with its one act at the right (the QR code, else the call) or, for a person who left, a chip in its place and the card dimmed.',
         },
         {
           name: 'Plain titles',
@@ -2119,6 +2128,45 @@ export const GUIDELINE: {
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/components/organisms/Sheet.test.tsx' },
+      followed: { item: 651 },
+      used: true,
+    },
+    {
+      part: 'FilterSheet',
+      takes: [
+        { prop: 'opened', is: 'meaning', line: 'Whether it is open over its list.' },
+        {
+          prop: 'onClose',
+          is: 'content',
+          line: 'What it does when it is closed ("Done" and the close button both).',
+        },
+        { prop: 'title', is: 'content', line: 'Its name, which names the dialog.' },
+        {
+          prop: 'clear',
+          is: 'content',
+          line: 'The quiet act at the foot’s start that clears the filters: its words and what it does.',
+        },
+        {
+          prop: 'children',
+          is: 'content',
+          line: 'The filters, one under another; each names itself and narrows the list at once.',
+        },
+      ],
+      decides: [{ what: 'Its title’s weight.', from: [{ table: 'WEIGHTS', key: 'emphasis' }] }],
+      fixes: [
+        'Its place: from the bottom of the screen, as tall as its filters and never over nine tenths of it, drawn where it stands, never in a portal.',
+        'Its foot stays in view while the filters scroll: the clearing act at the start, “Done” (filled) at the end.',
+        'Its close button: named in the language shown.',
+        'It keeps no filter’s state: the screen holds the choices.',
+      ],
+      states: [
+        {
+          name: 'Bottom sheet',
+          line: 'On a phone: the filters under a title, the clearing act and “Done” at the foot.',
+        },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/components/organisms/FilterSheet.test.tsx' },
       followed: { item: 651 },
       used: true,
     },

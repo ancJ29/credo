@@ -15,12 +15,21 @@ import { ActionMenu, type MenuAct } from '../atoms/ActionMenu';
 import { IconAction } from '../atoms/IconAction';
 import { useMatches } from '../atoms/useMatches';
 import { DataTable, type Column } from '../molecules/DataTable';
+import classes from './RecordList.module.css';
 
 // A quick act of a record: its words and icon, what it does, and whether it is the record’s main act (the filled one).
 export type RecordAct = { label: string; icon: ReactNode; onClick: () => void; main?: boolean };
 
 // A cell of the table: one line of words, or several (the first plain, the others dimmed).
 export type Cell = string | string[];
+
+// What a one-press card says of a record: its one dimmed line, its one act (the icon at the right), the address that calls it where it has no such act, and a chip that stands in the act's place (a person who left) and dims the card.
+export type RecordCard = {
+  line: string;
+  act?: RecordAct;
+  call?: string;
+  flag?: ReactNode;
+};
 
 // One record of the list: its key; the lead (the avatar), the title with what pressing it does (open the quick view; none leaves the title plain words), tags and the subtitle (a code) that name it; the lines a row or card says under the title; the table’s other cells; its status (none in any record leaves the table no status column); its quick acts; the address that calls it (`tel:` and the number); and the acts of its menu.
 export type RecordItem = {
@@ -36,6 +45,7 @@ export type RecordItem = {
   quick: RecordAct[];
   call?: string;
   menu: MenuAct[];
+  card?: RecordCard;
 };
 
 // The words the list says for itself: the table’s three own headings, and the names of the menu button and the call.
@@ -47,17 +57,19 @@ export type RecordWords = {
   call: string;
 };
 
-/** The records of a list at every width: from 1200 a table (the person, the columns it is given, the status and the quick acts as icons), from 768 one row a record, below 768 one card a record. A row keeps the first quick act and the card words it; the others join the top of the menu. Each record gives its parts and the list places them, in the same order at every width; a note under the list says what is shown. */
+/** The records of a list at every width: from 1200 a table (the person, the columns it is given, the status and the quick acts as icons), from 768 one row a record, below 768 one card a record. A row keeps the first quick act and the card words it; the others join the top of the menu. A list that is `compact` draws its phone card as one press: the name, one dimmed line (the record’s `card`) and one act or chip at the right, the whole card opening the record; the menu, the status and the bottom row stay on the wider forms. Each record gives its parts and the list places them, in the same order at every width; a note under the list says what is shown. */
 export function RecordList({
   words,
   columns,
   items,
   note,
+  compact,
 }: {
   words: RecordWords;
   columns: Column[];
   items: RecordItem[];
   note?: string[];
+  compact?: boolean;
 }) {
   const [node, watch] = useState<HTMLDivElement | null>(null);
   const phone = useMatches(node, PHONE_QUERY);
@@ -81,10 +93,19 @@ export function RecordList({
     />
   );
   // The name starts at the left and stays whole; its tags follow it and wrap under it where there is no room.
-  const name = ({ key, onOpen, title, tags }: RecordItem) => (
+  const name = ({ key, onOpen, title, tags }: RecordItem, dimmed?: boolean) => (
     <Group id={nameId(key)} gap={4} wrap="wrap" justify="flex-start" align="center">
       {onOpen ? (
-        <Anchor component="button" type="button" fw={WEIGHTS.emphasis} ta="start" onClick={onOpen}>
+        <Anchor
+          component="button"
+          type="button"
+          fw={WEIGHTS.emphasis}
+          ta="start"
+          c={dimmed ? 'dimmed' : undefined}
+          // Where the card is one press, this button is stretched over the card.
+          className={phone && compact ? classes.press : undefined}
+          onClick={onOpen}
+        >
           {title}
         </Anchor>
       ) : (
@@ -226,9 +247,55 @@ export function RecordList({
       ))}
     </Stack>
   );
+  const pressCards = (
+    <Stack gap="xs">
+      {items.map((item) => {
+        const { line, act, call, flag } = item.card ?? { line: item.lines[0] };
+        return (
+          <Paper
+            key={item.key}
+            data-testid="record"
+            withBorder
+            p={SPACING.sm}
+            className={classes.card}
+            style={{ borderColor: ROLES.border }}
+          >
+            <Group gap="sm" wrap="nowrap" justify="space-between">
+              <Group gap="sm" wrap="nowrap" miw={0} flex={1}>
+                {flag ? <div className={classes.left}>{item.lead}</div> : item.lead}
+                <Stack gap={2}>
+                  {name(item, flag !== undefined)}
+                  <Text {...TYPE.caption}>{line}</Text>
+                </Stack>
+              </Group>
+              <div className={classes.act}>
+                {flag ??
+                  (act ? (
+                    <IconAction
+                      label={act.label}
+                      icon={act.icon}
+                      onClick={act.onClick}
+                      describedBy={nameId(item.key)}
+                    />
+                  ) : call !== undefined ? (
+                    <IconAction
+                      framed
+                      label={words.call}
+                      icon={<IconPhone size={ICON_SIZES.button} />}
+                      href={call}
+                      describedBy={nameId(item.key)}
+                    />
+                  ) : undefined)}
+              </div>
+            </Group>
+          </Paper>
+        );
+      })}
+    </Stack>
+  );
   return (
     <Stack ref={watch} gap="xs">
-      {phone ? cards : wide ? table : rows}
+      {phone ? (compact ? pressCards : cards) : wide ? table : rows}
       {note && note.length > 0 && (
         <Group justify="space-between" gap="xs">
           {note.map((line) => (

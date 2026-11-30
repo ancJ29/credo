@@ -1489,15 +1489,16 @@ describe('a person’s short name and personal information', () => {
     expect(clerk.api.addEmployee.mock.calls[0]?.[0]).not.toHaveProperty('personal');
   });
 
-  it('shows each person in the list with the avatar’s letters and the short name beside the name', async () => {
+  it('shows each person in the list with the avatar’s letters and, where it says more than the given name, the short name leading the line under the name', async () => {
     openApp('/staff');
     const lan = (await screen.findAllByText('Nguyễn Thị Lan')).at(-1)?.closest('tr') as HTMLElement;
     expect(within(lan).getByText('L')).toBeTruthy();
-    expect(within(lan).getByText('Lan')).toBeTruthy();
+    // "Lan" is Nguyễn Thị Lan's given name again, so it is not drawn
+    expect(within(lan).queryByText(/^Lan\b/)).toBeNull();
     const hung = screen.getAllByText('Trần Văn Hùng').at(-1)?.closest('tr') as HTMLElement;
     expect(within(hung).getByText('HT')).toBeTruthy();
-    expect(within(hung).getByText('Hùng T.')).toBeTruthy();
-    // a person with no short name: the last word's letter, and no tag
+    expect(within(hung).getByText('Hùng T. · EMP-0002')).toBeTruthy();
+    // a person with no short name: the last word's letter, and none shown
     const bao = screen.getAllByText('Phạm Quốc Bảo').at(-1)?.closest('tr') as HTMLElement;
     expect(within(bao).getByText('B')).toBeTruthy();
   });

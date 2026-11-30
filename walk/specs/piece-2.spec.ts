@@ -476,10 +476,15 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
     // 14. The list searched and filtered.
     await open(page, language, { path: '/staff' });
     await typed(words.staff.search, 'phong');
-    // On a phone the selects sit folded under "Filters": the press opens them first.
+    // On a phone the selects sit in the filters' sheet: the press opens it first.
     const position = page.getByLabel(words.staff.filterPosition, { exact: true });
     if (!(await position.isVisible())) await press(words.staff.filters);
     await position.selectOption({ label: 'Quản lý' });
+    // On a phone the sheet is closed with "Done" before the picture, so the list shows.
+    if (width < WIDTHS.tablet) {
+      await pressInDialog(words.parts.done);
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+    }
     await expect(
       page.getByRole('main').getByRole('button', { name: 'Nguyễn Thị Lan', exact: true }),
     ).toBeVisible();
@@ -759,128 +764,133 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
   await expect(page.getByRole('dialog', { name: 'Trần Văn Hùng' })).toBeVisible();
   await at('staff-38-quick-view');
 
-  // 39. A row's menu, opened on the first person's row.
-  await open(page, language, { path: '/staff' });
-  // The list is drawn and its check has ended (the age line reads "just now", its icon spins no more) before the press.
-  await expect(page.getByTestId('copy-age')).toContainText(words.common.copyNow);
-  await expect(page.locator('.mantine-ActionIcon-loader')).toHaveCount(0);
-  // Diagnostic: what happens to the page from the press to the picture, in order with the time since the press, so a
-  // menu that closes names what came before it (an outside press or key, a resize, a media query flipping, the
-  // button's state, the row's own element leaving the page, focus).
-  await page.evaluate(`(() => {
-    const log = [];
-    const t0 = performance.now();
-    const note = (what) => log.push(Math.round(performance.now() - t0) + 'ms ' + what);
-    window.__menuLog = log;
-    const where = (e) => (e && e.tagName ? e.tagName + (e.getAttribute('aria-label') ? '[' + e.getAttribute('aria-label') + ']' : '') : String(e));
-    for (const type of ['mousedown', 'mouseup', 'click', 'touchstart', 'keydown', 'focusin', 'focusout', 'visibilitychange', 'scroll'])
-      document.addEventListener(type, (e) => note(type + ' on ' + where(e.target) + ' trusted=' + e.isTrusted), true);
-    for (const type of ['resize', 'blur', 'focus'])
-      window.addEventListener(type, () => note('window ' + type + ' ' + window.innerWidth + 'x' + window.innerHeight), true);
-    for (const query of ['(max-width: 47.99em)', '(min-width: 75em)'])
-      window.matchMedia(query).addEventListener('change', (e) => note('media ' + query + ' now ' + e.matches));
-    const button = () => document.querySelector('main [aria-haspopup="menu"]');
-    new MutationObserver((records) => {
-      for (const r of records) {
-        if (r.type === 'attributes') note('attribute ' + r.attributeName + ' of ' + where(r.target) + ' now ' + r.target.getAttribute(r.attributeName));
-        else for (const n of r.removedNodes) if (n.nodeType === 1 && (n.matches('[data-menu-dropdown],table,tr,[data-testid=record]') || n.querySelector('[data-menu-dropdown]'))) note('removed ' + n.tagName + ' ' + (n.getAttribute('data-testid') || n.className || ''));
-      }
-    }).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['aria-expanded', 'data-expanded'] });
-    note('installed, the first menu button ' + (button() ? 'found' : 'missing'));
-  })()`);
-  // The page is at its top before the press, so the press scrolls nothing and the menu is placed once, for the page the
-  // picture shows (a click that scrolled the button into view placed it for that scroll, and the picture's own scroll to the
-  // top then flipped it, upward or downward by the moment, differing between the fake and the stack).
-  await page.evaluate('window.scrollTo(0, 0)');
-  // The window is made as tall as the page for this screen: a full-page capture of a taller page lays it out taller than
-  // the window for the capture, and floating-ui, measuring room below then, re-places the menu (downward, past the
-  // window and under the bar) between the shots. A page that already fits its window is captured as it stands, so the menu
-  // is placed once. The picture's fixed bottom bar sits at the page's foot for this screen alone. The width is unchanged,
-  // so no layout query flips; the window is put back after.
-  const windowBefore = page.viewportSize();
-  if (!windowBefore) throw new Error('staff-39: the page has no viewport to restore');
-  try {
-    await page.setViewportSize({
-      width: windowBefore.width,
-      height: await page.evaluate<number>('document.documentElement.scrollHeight'),
-    });
-    await page.evaluate(
-      'new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))',
-    );
-    const moreActs = page.getByRole('button', { name: words.person.moreActs }).first();
-    await expect(moreActs).toBeInViewport({ ratio: 1 });
-    await moreActs.click();
-    // The pointer is parked and the page scrolled to the top as the picture will do, and the menu must
-    // still stand after it: a menu closed by then fails here, rather than moving a picture.
-    await page.mouse.move(0, 0);
-    await page.evaluate('window.scrollTo(0, 0)');
-    await expect(page.getByRole('menuitem', { name: words.staff.viewQuick })).toBeVisible();
-    // The dropdown's place holds still across three frames (its side and its rect), so floating-ui's last re-place is done
-    // before the picture, whatever the scroll or a resize did to it.
-    await page.locator('.mantine-Menu-dropdown').evaluate(async (dropdown) => {
-      const frame = () => new Promise((done) => requestAnimationFrame(done));
-      const place = () => {
-        const r = dropdown.getBoundingClientRect();
-        return `${dropdown.getAttribute('data-position')}/${[r.x, r.y, r.width, r.height].map(Math.round).join(',')}`;
-      };
-      let held = 0;
-      let last = '';
-      for (let frames = 0; held < 3; frames++) {
-        if (frames > 120) throw new Error(`the menu did not hold its place in 120 frames: ${last}`);
-        await frame();
-        const now = place();
-        held = now === last ? held + 1 : 0;
-        last = now;
-      }
-    });
-    // Diagnostic: the menu's state read in the page, before the picture and again if the item is gone after it.
-    const menuDump = (): Promise<string> =>
-      page.evaluate(`(() => {
-      const d = document.querySelector('.mantine-Menu-dropdown');
-      const b = document.querySelector('[aria-haspopup="menu"][aria-expanded="true"]') || document.querySelector('[aria-haspopup="menu"]');
-      const rect = (e) => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(Math.round).join(','); };
-      let a = b ? b.parentElement : null;
-      while (a && getComputedStyle(a).overflow === 'visible' && getComputedStyle(a).overflowX === 'visible' && getComputedStyle(a).overflowY === 'visible') a = a.parentElement;
-      const cs = d ? getComputedStyle(d) : null;
-      const data = d ? Array.from(d.attributes).filter((x) => x.name.startsWith('data-')).map((x) => x.name + '=' + x.value).join(' ') : '';
-      return [
-        'dropdown=' + (d ? 'yes' : 'no') + (cs ? ' display=' + cs.display + ' visibility=' + cs.visibility + ' opacity=' + cs.opacity : ''),
-        d ? 'style="' + (d.getAttribute('style') || '') + '" data: ' + data : '',
-        'button aria-expanded=' + (b ? b.getAttribute('aria-expanded') : 'none') + ' rect=' + (b ? rect(b) : 'none'),
-        'clipping ancestor=' + (a ? a.tagName + '.' + a.className + ' rect=' + rect(a) : 'none'),
-        'window=' + window.innerWidth + 'x' + window.innerHeight + ' scrollHeight=' + document.documentElement.scrollHeight,
-      ].filter(Boolean).join('\\n');
+  // 39 and 40 are the row's own acts, which a phone's card does not have (its one press opens the quick view, and
+  // screen 7 shows the switch's confirm on a phone from the person's page): from a tablet up only.
+  if (width >= WIDTHS.tablet) {
+    // 39. A row's menu, opened on the first person's row.
+    await open(page, language, { path: '/staff' });
+    // The list is drawn and its check has ended (the age line reads "just now", its icon spins no more) before the press.
+    await expect(page.getByTestId('copy-age')).toContainText(words.common.copyNow);
+    await expect(page.locator('.mantine-ActionIcon-loader')).toHaveCount(0);
+    // Diagnostic: what happens to the page from the press to the picture, in order with the time since the press, so a
+    // menu that closes names what came before it (an outside press or key, a resize, a media query flipping, the
+    // button's state, the row's own element leaving the page, focus).
+    await page.evaluate(`(() => {
+      const log = [];
+      const t0 = performance.now();
+      const note = (what) => log.push(Math.round(performance.now() - t0) + 'ms ' + what);
+      window.__menuLog = log;
+      const where = (e) => (e && e.tagName ? e.tagName + (e.getAttribute('aria-label') ? '[' + e.getAttribute('aria-label') + ']' : '') : String(e));
+      for (const type of ['mousedown', 'mouseup', 'click', 'touchstart', 'keydown', 'focusin', 'focusout', 'visibilitychange', 'scroll'])
+        document.addEventListener(type, (e) => note(type + ' on ' + where(e.target) + ' trusted=' + e.isTrusted), true);
+      for (const type of ['resize', 'blur', 'focus'])
+        window.addEventListener(type, () => note('window ' + type + ' ' + window.innerWidth + 'x' + window.innerHeight), true);
+      for (const query of ['(max-width: 47.99em)', '(min-width: 75em)'])
+        window.matchMedia(query).addEventListener('change', (e) => note('media ' + query + ' now ' + e.matches));
+      const button = () => document.querySelector('main [aria-haspopup="menu"]');
+      new MutationObserver((records) => {
+        for (const r of records) {
+          if (r.type === 'attributes') note('attribute ' + r.attributeName + ' of ' + where(r.target) + ' now ' + r.target.getAttribute(r.attributeName));
+          else for (const n of r.removedNodes) if (n.nodeType === 1 && (n.matches('[data-menu-dropdown],table,tr,[data-testid=record]') || n.querySelector('[data-menu-dropdown]'))) note('removed ' + n.tagName + ' ' + (n.getAttribute('data-testid') || n.className || ''));
+        }
+      }).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['aria-expanded', 'data-expanded'] });
+      note('installed, the first menu button ' + (button() ? 'found' : 'missing'));
     })()`);
-    const dumpBefore = await menuDump();
-    await at('staff-39-row-menu');
-    // `shot` repeats its full-page picture until two are equal, so a menu closed during the shots is saved closed with no red:
-    // it fails on this line instead, not as a moved picture.
+    // The page is at its top before the press, so the press scrolls nothing and the menu is placed once, for the page the
+    // picture shows (a click that scrolled the button into view placed it for that scroll, and the picture's own scroll to the
+    // top then flipped it, upward or downward by the moment, differing between the fake and the stack).
+    await page.evaluate('window.scrollTo(0, 0)');
+    // The window is made as tall as the page for this screen: a full-page capture of a taller page lays it out taller than
+    // the window for the capture, and floating-ui, measuring room below then, re-places the menu (downward, past the
+    // window and under the bar) between the shots. A page that already fits its window is captured as it stands, so the menu
+    // is placed once. The picture's fixed bottom bar sits at the page's foot for this screen alone. The width is unchanged,
+    // so no layout query flips; the window is put back after.
+    const windowBefore = page.viewportSize();
+    if (!windowBefore) throw new Error('staff-39: the page has no viewport to restore');
     try {
-      await expect(page.getByRole('menuitem', { name: words.staff.viewQuick })).toBeVisible({
-        timeout: 5000,
+      await page.setViewportSize({
+        width: windowBefore.width,
+        height: await page.evaluate<number>('document.documentElement.scrollHeight'),
       });
-    } catch {
-      throw new Error(
-        `staff-39: menu gone after the picture\nBEFORE:\n${dumpBefore}\nAFTER:\n${await menuDump()}\nEVENTS:\n${(await page.evaluate<string[]>('window.__menuLog || []')).join('\n')}`,
+      await page.evaluate(
+        'new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))',
       );
+      const moreActs = page.getByRole('button', { name: words.person.moreActs }).first();
+      await expect(moreActs).toBeInViewport({ ratio: 1 });
+      await moreActs.click();
+      // The pointer is parked and the page scrolled to the top as the picture will do, and the menu must
+      // still stand after it: a menu closed by then fails here, rather than moving a picture.
+      await page.mouse.move(0, 0);
+      await page.evaluate('window.scrollTo(0, 0)');
+      await expect(page.getByRole('menuitem', { name: words.staff.viewQuick })).toBeVisible();
+      // The dropdown's place holds still across three frames (its side and its rect), so floating-ui's last re-place is done
+      // before the picture, whatever the scroll or a resize did to it.
+      await page.locator('.mantine-Menu-dropdown').evaluate(async (dropdown) => {
+        const frame = () => new Promise((done) => requestAnimationFrame(done));
+        const place = () => {
+          const r = dropdown.getBoundingClientRect();
+          return `${dropdown.getAttribute('data-position')}/${[r.x, r.y, r.width, r.height].map(Math.round).join(',')}`;
+        };
+        let held = 0;
+        let last = '';
+        for (let frames = 0; held < 3; frames++) {
+          if (frames > 120)
+            throw new Error(`the menu did not hold its place in 120 frames: ${last}`);
+          await frame();
+          const now = place();
+          held = now === last ? held + 1 : 0;
+          last = now;
+        }
+      });
+      // Diagnostic: the menu's state read in the page, before the picture and again if the item is gone after it.
+      const menuDump = (): Promise<string> =>
+        page.evaluate(`(() => {
+        const d = document.querySelector('.mantine-Menu-dropdown');
+        const b = document.querySelector('[aria-haspopup="menu"][aria-expanded="true"]') || document.querySelector('[aria-haspopup="menu"]');
+        const rect = (e) => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(Math.round).join(','); };
+        let a = b ? b.parentElement : null;
+        while (a && getComputedStyle(a).overflow === 'visible' && getComputedStyle(a).overflowX === 'visible' && getComputedStyle(a).overflowY === 'visible') a = a.parentElement;
+        const cs = d ? getComputedStyle(d) : null;
+        const data = d ? Array.from(d.attributes).filter((x) => x.name.startsWith('data-')).map((x) => x.name + '=' + x.value).join(' ') : '';
+        return [
+          'dropdown=' + (d ? 'yes' : 'no') + (cs ? ' display=' + cs.display + ' visibility=' + cs.visibility + ' opacity=' + cs.opacity : ''),
+          d ? 'style="' + (d.getAttribute('style') || '') + '" data: ' + data : '',
+          'button aria-expanded=' + (b ? b.getAttribute('aria-expanded') : 'none') + ' rect=' + (b ? rect(b) : 'none'),
+          'clipping ancestor=' + (a ? a.tagName + '.' + a.className + ' rect=' + rect(a) : 'none'),
+          'window=' + window.innerWidth + 'x' + window.innerHeight + ' scrollHeight=' + document.documentElement.scrollHeight,
+        ].filter(Boolean).join('\\n');
+      })()`);
+      const dumpBefore = await menuDump();
+      await at('staff-39-row-menu');
+      // `shot` repeats its full-page picture until two are equal, so a menu closed during the shots is saved closed with no red:
+      // it fails on this line instead, not as a moved picture.
+      try {
+        await expect(page.getByRole('menuitem', { name: words.staff.viewQuick })).toBeVisible({
+          timeout: 5000,
+        });
+      } catch {
+        throw new Error(
+          `staff-39: menu gone after the picture\nBEFORE:\n${dumpBefore}\nAFTER:\n${await menuDump()}\nEVENTS:\n${(await page.evaluate<string[]>('window.__menuLog || []')).join('\n')}`,
+        );
+      }
+    } finally {
+      await page.setViewportSize(windowBefore);
     }
-  } finally {
-    await page.setViewportSize(windowBefore);
-  }
 
-  // 40. A row's switch pressed: the confirm opens and the switch is still on.
-  await open(page, language, { path: '/staff' });
-  const switchOf = page.getByRole('switch', {
-    name: words.staff.switchFor.replace('{{name}}', 'Đặng Hoài Nam'),
-  });
-  await switchOf.click();
-  await expect(
-    page
-      .getByRole('dialog')
-      .getByRole('button', { name: words.person.switchOffConfirm, exact: true }),
-  ).toBeVisible();
-  await expect(switchOf).toBeChecked();
-  await at('staff-40-switch-asks');
+    // 40. A row's switch pressed: the confirm opens and the switch is still on.
+    await open(page, language, { path: '/staff' });
+    const switchOf = page.getByRole('switch', {
+      name: words.staff.switchFor.replace('{{name}}', 'Đặng Hoài Nam'),
+    });
+    await switchOf.click();
+    await expect(
+      page
+        .getByRole('dialog')
+        .getByRole('button', { name: words.person.switchOffConfirm, exact: true }),
+    ).toBeVisible();
+    await expect(switchOf).toBeChecked();
+    await at('staff-40-switch-asks');
+  }
 
   // 41. The login email's save failed: the fake answers it with a 503 once; on the stack the save is
   // stubbed to a 503, as screen 11's is. The dialog says so itself, and what was typed stays.

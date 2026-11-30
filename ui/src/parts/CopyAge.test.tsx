@@ -41,6 +41,21 @@ describe('the age of the copy', () => {
     }
   });
 
+  it('Quiet, says nothing of a copy under a minute old but still the icon, and says the age once a minute old or a check failed', () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'], now: NOW });
+    const fresh = shown(10_000, { quiet: true });
+    expect(screen.getByTestId('copy-age').textContent).toBe('');
+    expect(screen.getByRole('button', { name: words.copyRefresh })).toBeDefined();
+    fresh.unmount();
+    const old = shown(3 * MINUTE, { quiet: true });
+    expect(screen.getByTestId('copy-age').textContent).toBe(
+      words.copyMinutes.replace('{{count}}', '3'),
+    );
+    old.unmount();
+    shown(10_000, { quiet: true, failed: true });
+    expect(screen.getByTestId('copy-age').textContent).toContain(words.copyFailed);
+  });
+
   it('Reads the clock again as time passes, and the refresh icon says now and asks for a check', async () => {
     vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'], now: NOW });
     const refresh = vi.fn();

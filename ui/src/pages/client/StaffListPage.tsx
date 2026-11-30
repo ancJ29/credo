@@ -8,18 +8,20 @@ import {
   type StaffSetup,
   staffConfig,
 } from '@credo/shared';
-import { Group, NativeSelect, Stack, TextInput } from '@mantine/core';
-import { Fold } from '../../components/atoms/Fold';
+import { Group, NativeSelect, Pill, Stack, Text, TextInput } from '@mantine/core';
 import { usePhone } from '../../usePhone';
 import { ActionRow } from '../../components/atoms/ActionRow';
 import { PageState } from '../../components/organisms/PageState';
+import { FilterSheet } from '../../components/organisms/FilterSheet';
 import { RecordList, type RecordItem } from '../../components/organisms/RecordList';
 import {
+  IconAdjustmentsHorizontal,
   IconEye,
   IconId,
   IconLock,
   IconMail,
   IconPencil,
+  IconPlus,
   IconPower,
   IconQrcode,
   IconSearch,
@@ -45,7 +47,7 @@ import { SwitchOffDialog } from '../../parts/SwitchOffDialog';
 import { actsOf } from '../../staffActs';
 import { saveStaffTemplate } from '../../staffTemplate';
 import { ownValueShown } from '../../ownValue';
-import { phoneOf, phoneShown, unitName } from '../../staffNames';
+import { phoneOf, phoneShown, shortNameShown, unitName } from '../../staffNames';
 import {
   type Criteria,
   criteriaOf,
@@ -54,12 +56,11 @@ import {
   paramsOf,
   type Status,
 } from '../../staffFilter';
-import { ICON_SIZES } from '../../design-system/tokens';
+import { ICON_SIZES, TYPE } from '../../design-system/tokens';
 import { ActionButton } from '../../components/atoms/ActionButton';
 import { PersonAvatar } from '../../components/atoms/PersonAvatar';
 import { StatusBadge } from '../../components/atoms/StatusBadge';
 import { StatusSwitch } from '../../components/atoms/StatusSwitch';
-import { Tag } from '../../components/atoms/Tag';
 
 /** A filter's name: shown above it on a phone, and from `sm` up only the accessible name, as the old
  * app's one-line filters show the value alone. */
@@ -166,6 +167,7 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
     const department = unitName(person.department, setup.departments);
     const position = unitName(person.position, setup.positions);
     const phone = phoneOf(person);
+    const short = shortNameShown(person);
     const act = (what: 'password' | 'qr' | 'code' | 'email' | 'switch') => () =>
       setDialog({ act: what, id: person.id });
     return {
@@ -179,12 +181,24 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
       ) : undefined,
       title: person.name,
       onOpen: () => setQuick(person.id),
-      tags: person.shortName ? <Tag>{person.shortName}</Tag> : undefined,
-      subtitle: person.code,
+      subtitle: [short, person.code].filter(Boolean).join(' · '),
       lines: [
-        [person.code, department, position].filter(Boolean).join(' · '),
+        [short, person.code, department, position].filter(Boolean).join(' · '),
         ...(phone ? [phoneShown(phone)] : []),
       ],
+      // The phone's card: no code, one act (the QR code for whom may show it, else the call where a number is on file), and for a person who left the chip in its place.
+      card: {
+        line: [short, department, position].filter(Boolean).join(' · '),
+        act: may.qr
+          ? {
+              label: t('person.openQr'),
+              icon: <IconQrcode size={ICON_SIZES.button} />,
+              onClick: act('qr'),
+            }
+          : undefined,
+        call: phone ? `tel:${phone.replace(/[\s.-]/g, '')}` : undefined,
+        flag: person.archived ? <StatusBadge status="inactive" /> : undefined,
+      },
       cells: [
         [department, position].filter((unit) => unit !== null),
         phoneShown(phone),
@@ -298,8 +312,15 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
     Number(criteria.department !== '') +
     Number(criteria.position !== '') +
     Object.values(criteria.choices).filter(Boolean).length;
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const clearFilters = () =>
+    narrow({ status: 'active', department: '', position: '', choices: {} });
   const add = can(user, 'staff.canCreate') && (
-    <ActionButton meaning="main" to={`/staff/new${search}`}>
+    <ActionButton
+      meaning="main"
+      to={`/staff/new${search}`}
+      icon={onPhone ? <IconPlus size={ICON_SIZES.button} /> : undefined}
+    >
       {t('staff.add')}
     </ActionButton>
   );
@@ -310,12 +331,13 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
     </ActionButton>
   );
 
+  // On a phone the box keeps its name for a reader of the screen and shows no label; its hint is the short one, so it reads whole.
   const searchBox = (
     <TextInput
-      {...named(t('staff.search'))}
+      {...(onPhone ? { 'aria-label': t('staff.search') } : named(t('staff.search')))}
       className={classes.search}
       leftSection={<IconSearch size={16} />}
-      placeholder={t('staff.searchPlaceholder')}
+      placeholder={t(onPhone ? 'staff.searchShort' : 'staff.searchPlaceholder')}
       value={typed}
       onChange={(event) => {
         setTyped(event.currentTarget.value);
@@ -379,45 +401,131 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
     </>
   );
 
+  // The filters set, as removable chips under the search on a phone.
+  const chips = loaded.data
+    ? [
+        ...(criteria.status === 'active'
+          ? []
+          : [
+              {
+                key: 'status',
+                text: t(criteria.status === 'all' ? 'staff.statusAll' : 'staff.statusInactive'),
+                clear: () => narrow({ status: 'active' }),
+              },
+            ]),
+        ...(criteria.department === ''
+          ? []
+          : [
+              {
+                key: 'department',
+                text: setup.departments.find((unit) => unit.id === criteria.department)!.name,
+                clear: () => narrow({ department: '' }),
+              },
+            ]),
+        ...(criteria.position === ''
+          ? []
+          : [
+              {
+                key: 'position',
+                text: setup.positions.find((unit) => unit.id === criteria.position)!.name,
+                clear: () => narrow({ position: '' }),
+              },
+            ]),
+        ...choices.flatMap((field) => {
+          const value = criteria.choices[field.key];
+          return value
+            ? [
+                {
+                  key: field.key,
+                  text: field.options.find((option) => option.value === value)!.label[language],
+                  clear: () => narrow({ choices: { ...criteria.choices, [field.key]: '' } }),
+                },
+              ]
+            : [];
+        }),
+      ]
+    : [];
+  const copyAge = loaded.checkedAt !== null && (
+    <CopyAge
+      checkedAt={loaded.checkedAt}
+      failed={loaded.checkFailed}
+      checking={loaded.checking}
+      onRefresh={loaded.refresh}
+      quiet={onPhone}
+    />
+  );
+  const summary = t('staff.summary', { working, left: everyone.length - working });
+  const narrowed = filtersSet > 0 || criteria.q.trim() !== '';
+
   return (
     <PageShell
       title={t('staff.title')}
-      subtitle={
-        loaded.data && !nobody
-          ? t('staff.summary', { working, left: everyone.length - working })
-          : undefined
-      }
+      subtitle={loaded.data && !nobody && !onPhone ? summary : undefined}
       status={loaded.status}
       onRetry={loaded.reload}
+      actsBeside={onPhone && !nobody}
       actions={
-        <ActionRow>
-          {loaded.checkedAt !== null && (
-            <CopyAge
-              checkedAt={loaded.checkedAt}
-              failed={loaded.checkFailed}
-              checking={loaded.checking}
-              onRefresh={loaded.refresh}
-            />
-          )}
-          {!nobody && importFile}
-          {!nobody && add}
-        </ActionRow>
+        onPhone && !nobody ? (
+          add
+        ) : (
+          <ActionRow>
+            {copyAge}
+            {!nobody && importFile}
+            {!nobody && add}
+          </ActionRow>
+        )
       }
     >
       {!nobody &&
         (onPhone ? (
           <Stack gap="xs">
-            {searchBox}
-            <Fold
+            <Group gap="xs" wrap="nowrap" align="flex-start">
+              <div style={{ flex: 1, minWidth: 0 }}>{searchBox}</div>
+              <ActionButton
+                meaning="other"
+                icon={<IconAdjustmentsHorizontal size={ICON_SIZES.button} />}
+                label={t('staff.filters')}
+                onClick={() => setFiltersOpen(true)}
+              >
+                {filtersSet === 0 ? t('staff.filters') : `${t('staff.filters')} (${filtersSet})`}
+              </ActionButton>
+            </Group>
+            {chips.length > 0 && (
+              <Pill.Group>
+                {chips.map(({ key, text, clear }) => (
+                  <Pill
+                    key={key}
+                    withRemoveButton
+                    onRemove={clear}
+                    removeButtonProps={{
+                      'aria-label': t('staff.filterRemove', { name: text }),
+                      'aria-hidden': false,
+                      tabIndex: 0,
+                    }}
+                  >
+                    {text}
+                  </Pill>
+                ))}
+              </Pill.Group>
+            )}
+            <Group justify="space-between" wrap="nowrap" gap="xs">
+              <Text {...TYPE.caption}>
+                {loaded.data
+                  ? narrowed
+                    ? t('staff.countShown', { shown: people.length, total: everyone.length })
+                    : summary
+                  : ''}
+              </Text>
+              {copyAge}
+            </Group>
+            <FilterSheet
+              opened={filtersOpen}
+              onClose={() => setFiltersOpen(false)}
               title={t('staff.filters')}
-              line={
-                filtersSet === 0
-                  ? t('staff.filtersNone')
-                  : t('staff.filtersSet', { count: filtersSet })
-              }
+              clear={{ label: t('staff.filtersClear'), onClick: clearFilters }}
             >
-              <Stack>{selects}</Stack>
-            </Fold>
+              {selects}
+            </FilterSheet>
           </Stack>
         ) : (
           <div className={classes.filters}>
@@ -472,8 +580,12 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
             ...columns.map((field) => ({ heading: field.label[language] })),
           ]}
           items={people.map(itemOf)}
+          compact
+          // On a phone the count stands above the list, so the note keeps only what the order says.
           note={[
-            t('staff.noteShown', { shown: people.length, total: everyone.length }),
+            ...(onPhone
+              ? []
+              : [t('staff.noteShown', { shown: people.length, total: everyone.length })]),
             ...(criteria.status === 'all' ? [t('staff.noteLeftLast')] : []),
           ]}
         />

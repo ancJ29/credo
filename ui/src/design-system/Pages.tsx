@@ -35,7 +35,6 @@ import { avatarLetters } from '@credo/shared';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { ActionMenu } from '../components/atoms/ActionMenu';
 import { PersonAvatar } from '../components/atoms/PersonAvatar';
-import { Tag } from '../components/atoms/Tag';
 import { MenuRow } from '../components/atoms/MenuRow';
 import { StatusBadge, type Status } from '../components/atoms/StatusBadge';
 import { ActionRow } from '../components/atoms/ActionRow';
@@ -354,7 +353,7 @@ function StaffList({ quickView }: { quickView?: boolean }) {
         }
       >
         <FilterBar />
-        <StaffRecords />
+        <StaffRecords compact />
         {quickView && <SheetSample openAtStart />}
       </PageShell>
     </Stack>
@@ -1169,9 +1168,8 @@ function RecordPage({ state }: { state: 'read' | 'editing' | 'lost' | 'phone' })
             place="page"
           />
         }
-        tags={<Tag>{words.shortName}</Tag>}
         status="active"
-        subtitle={`${words.codeValue} · ${words.departmentValue} · ${words.phone}`}
+        subtitle={`${words.shortNameTwo} · ${words.codeValue} · ${words.departmentValue} · ${words.phone}`}
         actions={
           <Group gap="xs">
             <ActionButton

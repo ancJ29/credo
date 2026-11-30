@@ -51,7 +51,7 @@ describe('the staff list', () => {
         .getAllByRole('cell')
         .map((cell) => cell.textContent),
     ).toEqual([
-      'LNguyễn Thị LanLanEMP-0001',
+      'LNguyễn Thị LanEMP-0001',
       'Văn phòngQuản lý',
       '0903 111 001',
       '—',
@@ -182,28 +182,81 @@ describe('the staff list', () => {
     expect(screen.queryByRole('table')).toBeNull();
   });
 
-  it('On a phone the search stays and the selects fold under one “Filters” row that says how many are set; opened, the selects name themselves and narrow the list', async () => {
+  it('On a phone the search and a “Filters” button stand on one line, the selects are in a sheet that names each of them and narrows the list at once, and every filter set is a chip that takes it away', async () => {
     atWidth('phone');
     openApp('/staff');
     await screen.findAllByTestId('record');
 
     expect(screen.getByRole('textbox', { name: words.staff.search })).toBeTruthy();
-    const fold = screen.getByRole('button', { name: words.staff.filters });
-    expect(fold.textContent).toContain(words.staff.filtersNone);
+    expect(screen.getByPlaceholderText(words.staff.searchShort)).toBeTruthy();
+    expect(screen.queryByText(words.staff.search)).toBeNull();
+    const filters = screen.getByRole('button', { name: words.staff.filters });
+    expect(filters.textContent).toBe(words.staff.filters);
     expect(screen.queryByRole('combobox', { name: words.staff.status })).toBeNull();
 
-    await user.click(fold);
+    await user.click(filters);
+    const sheet = within(await screen.findByRole('dialog', { name: words.staff.filters }));
     await user.selectOptions(
-      await screen.findByRole('combobox', { name: words.staff.status }),
+      sheet.getByRole('combobox', { name: words.staff.status }),
       words.staff.statusAll,
     );
-
-    expect(screen.getByRole('button', { name: words.staff.filters }).textContent).toContain(
-      words.staff.filtersSet.replace('{{count}}', '1'),
+    await user.selectOptions(
+      sheet.getByRole('combobox', { name: words.staff.filterPosition }),
+      'Quản lý',
     );
+
+    expect(screen.getByRole('button', { name: words.staff.filters }).textContent).toBe(
+      `${words.staff.filters} (2)`,
+    );
+    // the list narrowed at once, and the count says so
+    expect(screen.getAllByTestId('record').length).toBeLessThan(8);
+    await user.click(sheet.getByRole('button', { name: words.parts.done }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByText('Quản lý')).toBeTruthy();
+    expect(screen.getByText(words.staff.statusAll)).toBeTruthy();
+    await user.click(
+      screen.getByRole('button', { name: words.staff.filterRemove.replace('{{name}}', 'Quản lý') }),
+    );
+    expect(screen.queryByText('Quản lý')).toBeNull();
+    // "Clear filters" takes the rest away
+    expect(screen.getByRole('button', { name: words.staff.filters }).textContent).toBe(
+      `${words.staff.filters} (1)`,
+    );
+    await user.click(screen.getByRole('button', { name: words.staff.filters }));
+    await user.click(
+      within(await screen.findByRole('dialog')).getByRole('button', {
+        name: words.staff.filtersClear,
+      }),
+    );
+    expect(
+      screen.queryByRole('button', {
+        name: words.staff.filterRemove.replace('{{name}}', words.staff.statusAll),
+      }),
+    ).toBeNull();
+    expect(screen.getAllByTestId('record')).toHaveLength(7);
   });
 
-  it('Under 768 one card a person shows the name as a press, code, department, position, phone, status and acts, and from 768 the table or one row a person', async () => {
+  it('On a phone the title’s line holds the add button with its icon, the count stands above the cards and reads “shown of all” once the list is narrowed, and the age of the copy says nothing while it is new', async () => {
+    atWidth('phone');
+    openApp('/staff');
+    await screen.findAllByTestId('record');
+
+    const title = screen.getByRole('heading', { level: 2, name: words.staff.title });
+    const add = screen.getByRole('link', { name: words.staff.add });
+    expect(title.closest('div')!.parentElement!.contains(add)).toBe(true);
+    expect(add.querySelector('svg')).toBeTruthy();
+    expect(
+      screen.getByText(words.staff.summary.replace('{{working}}', '7').replace('{{left}}', '1')),
+    ).toBeTruthy();
+    expect(screen.getByTestId('copy-age').textContent).toBe('');
+
+    await user.type(screen.getByRole('textbox', { name: words.staff.search }), 'phong');
+    expect(await screen.findByText(/^\d+ of 8 people$/)).toBeTruthy();
+    // the foot note's “press a name” is not said on a phone
+    expect(screen.queryByText(/press a name/)).toBeNull();
+  });
+
+  it('Under 768 one card a person is one press: the name over a line of department and position, no code and no phone, and the QR code as its one act for the root; the people who left show a chip in its place', async () => {
     atWidth('phone');
     openApp('/staff?status=all');
     await screen.findAllByTestId('record');
@@ -213,14 +266,32 @@ describe('the staff list', () => {
     expect(all).toHaveLength(8);
     const lan = within(all[0]);
     expect(lan.getByRole('button', { name: 'Nguyễn Thị Lan' })).toBeTruthy();
-    expect(all[0].textContent).toContain('EMP-0001 · Văn phòng · Quản lý');
-    expect(all[0].textContent).toContain('0903 111 001');
+    expect(all[0].textContent).toContain('Văn phòng · Quản lý');
+    expect(all[0].textContent).not.toContain('EMP-0001');
+    expect(all[0].textContent).not.toContain('0903 111 001');
     expect(lan.getByRole('button', { name: words.person.openQr })).toBeTruthy();
+    expect(lan.queryByRole('switch')).toBeNull();
+    expect(lan.queryByRole('button', { name: words.person.moreActs })).toBeNull();
+    // “Hùng T.” says more than “Hùng”: it leads the line, in normal case; “Lan” says no more than “Lan” and is hidden
+    expect(within(all[1]).getByText('Hùng T. · Văn phòng · Nhân viên')).toBeTruthy();
+    // Huy left: the chip stands where the act does
+    expect(within(all[7]).getByText(words.staff.chipInactive)).toBeTruthy();
+    expect(within(all[7]).queryByRole('button', { name: words.person.openQr })).toBeNull();
+    // a press on the name opens the quick view
+    await user.click(lan.getByRole('button', { name: 'Nguyễn Thị Lan' }));
+    expect(await screen.findByRole('dialog', { name: 'Nguyễn Thị Lan' })).toBeTruthy();
+  });
+
+  it('On a phone, a person who may not show a QR code sees the call in its place where a number is on file', async () => {
+    atWidth('phone');
+    openApp('/staff', { as: 'EMP-0004' });
+    await screen.findAllByTestId('record');
+
+    const lan = within(screen.getAllByTestId('record')[0]);
     expect(lan.getByRole('link', { name: words.staff.call }).getAttribute('href')).toBe(
       'tel:0903111001',
     );
-    // Huy left: the last card, with his switch off
-    expect(all[7].textContent).toContain(words.staff.chipInactive);
+    expect(lan.queryByRole('button', { name: words.person.openQr })).toBeNull();
   });
 
   it('From 768 to 1200 one row a person, the first quick act on the row and the password in the menu', async () => {

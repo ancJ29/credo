@@ -27,7 +27,6 @@ import { useLocation, useParams } from 'react-router';
 import { ActionButton } from '../../components/atoms/ActionButton';
 import { ActionMenu, type MenuAct } from '../../components/atoms/ActionMenu';
 import { PersonAvatar } from '../../components/atoms/PersonAvatar';
-import { Tag } from '../../components/atoms/Tag';
 import { FormMessage } from '../../components/molecules/FormMessage';
 import { PageTabs } from '../../components/organisms/PageTabs';
 import { SaveBar } from '../../components/organisms/SaveBar';
@@ -51,7 +50,7 @@ import { type Draft, draftOf, flatOf } from '../../profileDraft';
 import { keepsPersonal, personalToSend, refusedPersonal } from '../../parts/personalFields';
 import { QrDialog } from '../../parts/QrDialog';
 import { SwitchOffDialog } from '../../parts/SwitchOffDialog';
-import { movedFields, phoneShown, unitName } from '../../staffNames';
+import { movedFields, phoneShown, shortNameShown, unitName } from '../../staffNames';
 
 type SaveOutcome = 'saved' | 'failed' | 'forbidden' | 'conflict' | null;
 
@@ -424,6 +423,7 @@ function PersonForm({
     />
   ) : undefined;
   const line = [
+    fields.shortName ? shortNameShown(employee) : '',
     employee.code,
     unitName(employee.department, setup.departments),
     unitName(employee.position, setup.positions),
@@ -443,7 +443,6 @@ function PersonForm({
       recordStatus={employee.archived ? 'inactive' : 'active'}
       subtitle={line}
       lead={lead}
-      tags={fields.shortName && employee.shortName ? <Tag>{employee.shortName}</Tag> : undefined}
       status="ready"
     >
       {employee.archived && (

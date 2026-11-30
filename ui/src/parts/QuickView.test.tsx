@@ -35,12 +35,19 @@ const show = (
 };
 
 describe('QuickView', () => {
-  it('names the person with their avatar letters, short name, status and code line, and offers the root every act, then the sections from the copy: contact, personal information, own fields and sign-in', () => {
+  it('leads the line under the name with a short name that says more than the given name, in normal case and not as a chip', () => {
+    const { sheet } = show(docOf(personOf('EMP-0002')));
+
+    expect(sheet.getByText(/^Hùng T\. · EMP-0002 · /)).toBeDefined();
+  });
+
+  it('names the person with their avatar letters, status and code line, and offers the root every act, then the sections from the copy: contact, personal information, own fields and sign-in', () => {
     const { sheet } = show(docOf(personOf('EMP-0005')));
 
     expect(screen.getByRole('dialog', { name: 'Võ Thanh Tùng' })).toBeDefined();
     expect(sheet.getByText('T')).toBeDefined();
-    expect(sheet.getByText('Tùng')).toBeDefined();
+    // the short name "Tùng" is the given name again, so it is not drawn
+    expect(sheet.queryByText(/Tùng/, { selector: 'span' })).toBeNull();
     expect(sheet.getByText(en.staff.chipActive)).toBeDefined();
     expect(sheet.getByText('EMP-0005 · Giao hàng · Nhân viên')).toBeDefined();
     expect(

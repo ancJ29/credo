@@ -19,6 +19,13 @@ export const personalPhoneOf = (person: Pick<Employee, 'extra'>) =>
 export const spokenName = (person: Pick<Employee, 'name' | 'shortName'>) =>
   person.shortName || person.name.split(' ').pop()!;
 
+/** The short name a list, a quick view or a person's page shows: only where it says more than the given name (the last word of the full name), else nothing. "Lan" beside "Nguyễn Thị Lan" is the given name again and stays hidden; "Hùng T." beside "Trần Văn Hùng" is shown. Letters and sentences use `spokenName` and are not this. */
+export const shortNameShown = (person: Pick<Employee, 'name' | 'shortName'>) => {
+  const short = person.shortName?.trim() ?? '';
+  const given = person.name.trim().split(/\s+/).pop()!;
+  return short.toLocaleLowerCase() === given.toLocaleLowerCase() ? '' : short;
+};
+
 /** A phone as the page shows it: ten digits from 0 in groups of 4, 3 and 3, anything else as typed. */
 export function phoneShown(phone: string) {
   const digits = phone.replace(/[\s.-]/g, '');
