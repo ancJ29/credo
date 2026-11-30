@@ -277,7 +277,7 @@ describe('Staff: a second company cannot reach the first one’s', () => {
     ).toBe(w.personId);
   });
 
-  it('answers 404 to company beta saving over, archiving or setting the password of company alpha’s person, and writes nothing', async () => {
+  it('answers 404 to company beta saving over, archiving, deleting or setting the password of company alpha’s person, and writes nothing', async () => {
     const w = await twoCompanies();
 
     const save = await w.beta.send('PUT', employeeRoutes.one(w.personId), {
@@ -292,7 +292,13 @@ describe('Staff: a second company cannot reach the first one’s', () => {
       password: null,
     });
 
-    expect([save.statusCode, archive.statusCode, password.statusCode]).toEqual([404, 404, 404]);
+    const remove = await w.beta.send('POST', employeeRoutes.delete(w.personId), {
+      version: w.personVersion,
+    });
+
+    expect([save.statusCode, archive.statusCode, password.statusCode, remove.statusCode]).toEqual([
+      404, 404, 404, 404,
+    ]);
     expect(password.body).not.toContain('"password"');
     expect(w.writes).toEqual([]);
     const after = employeeDocSchema.parse(
