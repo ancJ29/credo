@@ -412,7 +412,7 @@ describe('the staff list', () => {
     expect(
       await screen.findByRole('dialog', { name: new RegExp(words.person.qrTitle) }),
     ).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: words.parts.done }));
+    await user.click(screen.getByRole('button', { name: words.parts.close }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 
     await user.click(within(lan).getByRole('button', { name: words.person.openPassword }));
@@ -1413,7 +1413,7 @@ describe('a person’s page', () => {
     ]);
   });
 
-  it('The QR code opens in a dialog that issues one, and “Done” closes it', async () => {
+  it('The QR code opens in a dialog that issues one, and its ✕ closes it', async () => {
     const { api } = open('EMP-0006');
     await screen.findByRole('heading', { level: 2, name: 'Đặng Hoài Nam' });
 
@@ -1421,7 +1421,7 @@ describe('a person’s page', () => {
 
     expect(await inDialog().findByRole('img', { name: words.person.qrImage })).toBeTruthy();
     expect(api.issueQr).toHaveBeenCalledExactlyOnceWith(person('EMP-0006').id);
-    await user.click(inDialog().getByRole('button', { name: words.parts.done }));
+    await user.click(inDialog().getByRole('button', { name: words.parts.close }));
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 

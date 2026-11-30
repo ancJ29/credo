@@ -496,42 +496,39 @@ describe('a QR code for a person', () => {
     const { api } = openApp(at('EMP-0004'), { signIns: true });
     await user.click(await screen.findByRole('button', { name: words.person.openQr }));
 
-    const link = await screen.findByLabelText<HTMLInputElement>(words.person.qrLink);
-    expect(link.readOnly).toBe(true);
-    expect(link.value).toMatch(
-      new RegExp(
-        `^https?://[^/]+/login\\?client-code=demo&qr=${person('EMP-0004').id}\\.fake-qr-minted-1$`,
-      ),
-    );
-    expect(screen.getByRole('img', { name: words.person.qrImage })).toBeTruthy();
-    expect(screen.getByText(words.parts.countdownMinutes.replace('{{count}}', '15'))).toBeTruthy();
+    await screen.findByRole('img', { name: words.person.qrImage });
+    expect(screen.getByText(words.person.qrOnce.replace('{{minutes}}', '15'))).toBeTruthy();
     expect(api.issueQr).toHaveBeenCalledExactlyOnceWith(person('EMP-0004').id);
 
     // the link is copied by its button
     await user.click(
       screen.getByRole('button', { name: new RegExp(`^${words.operator.copyLink}`) }),
     );
-    expect(await navigator.clipboard.readText()).toBe(link.value);
+    const first = await navigator.clipboard.readText();
+    expect(first).toMatch(
+      new RegExp(
+        `^https?://[^/]+/login\\?client-code=demo&qr=${person('EMP-0004').id}\\.fake-qr-minted-1$`,
+      ),
+    );
 
     // a new code asks first: keeping the one shown asks the BFF for nothing
-    const first = link.value;
     await user.click(screen.getByRole('button', { name: words.person.qrNewConfirm }));
     expect(screen.getByText(words.person.qrNewAsk)).toBeTruthy();
     await user.click(screen.getByRole('button', { name: words.person.qrNewCancel }));
     expect(screen.queryByText(words.person.qrNewAsk)).toBeNull();
-    expect(link.value).toBe(first);
     expect(api.issueQr).toHaveBeenCalledTimes(1);
 
     await user.click(screen.getByRole('button', { name: words.person.qrNewConfirm }));
     await user.click(screen.getByRole('button', { name: words.person.qrNewConfirm }));
-    await waitFor(() =>
-      expect(screen.getByLabelText<HTMLInputElement>(words.person.qrLink).value).not.toBe(first),
+    await waitFor(() => expect(api.issueQr).toHaveBeenCalledTimes(2));
+    await user.click(
+      await screen.findByRole('button', { name: new RegExp(`^${words.operator.copyLink}`) }),
     );
-    expect(api.issueQr).toHaveBeenCalledTimes(2);
+    expect(await navigator.clipboard.readText()).not.toBe(first);
     expect(screen.queryByText(words.person.qrNewAsk)).toBeNull();
   });
 
-  it('C: A QR code that could not be made says so in the dialog, and “Make a new code” asks again; opened again after “Done”, it asks the service for a new one', async () => {
+  it('C: A QR code that could not be made says so in the dialog, and “Make a new code” asks again; opened again after its ✕, it asks the service for a new one', async () => {
     const user = userEvent.setup();
     const { api } = openApp(at('EMP-0004'), { signIns: true, cue: 'issueQr:503' });
     await user.click(await screen.findByRole('button', { name: words.person.openQr }));
@@ -542,7 +539,7 @@ describe('a QR code for a person', () => {
     expect(await screen.findByRole('img', { name: words.person.qrImage })).toBeTruthy();
     expect(screen.queryByRole('alert')).toBeNull();
 
-    await user.click(screen.getByRole('button', { name: words.parts.done }));
+    await user.click(screen.getByRole('button', { name: words.parts.close }));
     expect(screen.queryByRole('dialog')).toBeNull();
     await user.click(screen.getByRole('button', { name: words.person.openQr }));
     expect(await screen.findByRole('img', { name: words.person.qrImage })).toBeTruthy();
@@ -653,7 +650,8 @@ describe('the phone that opens a QR code', () => {
     expect(api.signInQr).toHaveBeenCalledOnce();
     expect(api.signInQr).toHaveBeenCalledWith(person('EMP-0004').id, DEMO_QR_SECRET);
     expect(device.authId()).toBe(`fake.session.${person('EMP-0004').id}`);
-    expect(screen.getByRole('button', { name: 'Phạm Quốc Bảo' })).toBeTruthy();
+    // the name is on the account menu, and on the person's row once the list has come
+    expect(screen.getAllByRole('button', { name: 'Phạm Quốc Bảo' }).length).toBeGreaterThan(0);
     expect(screen.queryByRole('heading', { name: words.qrSignIn.busyTitle })).toBeNull();
   });
 

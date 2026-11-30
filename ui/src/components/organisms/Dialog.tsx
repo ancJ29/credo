@@ -17,7 +17,7 @@ export type DialogActs = { main: DialogAct; others?: DialogAct[]; danger?: boole
 // What a confirm says about what will happen: a tile in a tone with its icon, and the lines.
 export type DialogConfirm = { tone: keyof typeof TONES; icon: ReactNode; lines: string[] };
 
-/** The dialog an act on one record opens over its page: a title and the subject under it, what it holds, an optional problem and a foot of acts, the main last and a danger set at the start; a confirm adds a tile and the lines of what will happen. It is centred from 768 and fills the screen on a phone, its buttons at full width with the main on top; given `sheet` it is instead, on a phone, a bottom sheet as tall as what it holds (never over nine tenths of the screen), the page dimmed behind it. */
+/** The dialog an act on one record opens over its page: a title and the subject under it, what it holds, an optional problem and a foot of acts, or none when it is given none and its content holds its own buttons, the main last and a danger set at the start; a confirm adds a tile and the lines of what will happen. It is centred from 768 and fills the screen on a phone, its buttons at full width with the main on top; given `sheet` it is instead, on a phone, a bottom sheet as tall as what it holds (never over nine tenths of the screen), the page dimmed behind it. */
 export function Dialog({
   opened,
   onClose,
@@ -33,7 +33,7 @@ export function Dialog({
   onClose: () => void;
   title: string;
   subject?: string;
-  acts: DialogActs;
+  acts?: DialogActs;
   problem?: string;
   confirm?: DialogConfirm;
   sheet?: boolean;
@@ -41,35 +41,38 @@ export function Dialog({
 }) {
   const { t } = useTranslation();
   const phone = useMediaQuery(PHONE_QUERY);
-  const { main, others = [], danger } = acts;
+  const { main, others = [], danger } = acts ?? {};
   const submit = (event: SubmitEvent) => {
     event.preventDefault();
-    main.onClick();
+    main?.onClick();
   };
-  const foot = [
-    ...others.map((act) => (
-      <ActionButton
-        key={act.label}
-        meaning="other"
-        wide={phone}
-        onClick={act.onClick}
-        busy={act.busy}
-        disabled={act.disabled}
-      >
-        {act.label}
-      </ActionButton>
-    )),
-    <ActionButton
-      key={main.label}
-      meaning={danger ? 'danger' : 'main'}
-      submit
-      wide={phone}
-      busy={main.busy}
-      disabled={main.disabled}
-    >
-      {main.label}
-    </ActionButton>,
-  ];
+  const foot =
+    main === undefined
+      ? []
+      : [
+          ...others.map((act) => (
+            <ActionButton
+              key={act.label}
+              meaning="other"
+              wide={phone}
+              onClick={act.onClick}
+              busy={act.busy}
+              disabled={act.disabled}
+            >
+              {act.label}
+            </ActionButton>
+          )),
+          <ActionButton
+            key={main.label}
+            meaning={danger ? 'danger' : 'main'}
+            submit
+            wide={phone}
+            busy={main.busy}
+            disabled={main.disabled}
+          >
+            {main.label}
+          </ActionButton>,
+        ];
   const heading = (
     <>
       {title}
@@ -100,7 +103,11 @@ export function Dialog({
           {children}
           {problem !== undefined && <FormMessage kind="error">{problem}</FormMessage>}
         </Stack>
-        {phone ? <Stack gap="xs">{foot.reverse()}</Stack> : <ActionRow>{foot}</ActionRow>}
+        {foot.length === 0 ? null : phone ? (
+          <Stack gap="xs">{foot.reverse()}</Stack>
+        ) : (
+          <ActionRow>{foot}</ActionRow>
+        )}
       </Stack>
     </form>
   );
