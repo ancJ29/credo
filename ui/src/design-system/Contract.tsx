@@ -264,7 +264,7 @@ function DataTableSample({ state: { name } }: { state: PartState }) {
           rows={words.people.map((person, index) => ({
             key: person.name,
             cells: [
-              <Anchor key="name" component={Link} to={`/customers/${index + 1}`}>
+              <Anchor key="name" component={Link} to={`/customers/${index + 1}`} underline="never">
                 {person.name}
               </Anchor>,
               person.phone,
