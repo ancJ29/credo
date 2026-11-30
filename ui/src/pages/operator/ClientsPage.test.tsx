@@ -139,7 +139,7 @@ describe('ClientsPage', () => {
 
     await copyOf('binh-an');
 
-    expect((await screen.findByRole('alert')).textContent).toBe(words.common.unavailable);
+    expect((await screen.findByRole('alert')).textContent).toBe(words.operator.copyRefused);
   });
 
   it('From the operator’s address a client’s copied link is the company’s own address', async () => {

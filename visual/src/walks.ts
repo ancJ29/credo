@@ -2870,8 +2870,8 @@ export const WALKS: Walk[] = [
         path: 'main',
         scene: { path: '/operator/operators', operator: true },
         sentence: {
-          en: 'The operators: name with who added them (“—” once that one is deleted) and when, passkeys, last sign-in, state as a tag; you tagged; an invited one offers New link, every other row but yours a Delete in its ⋯ menu',
-          vi: 'Các quản trị viên: tên kèm ai thêm (“—” khi người đó đã bị xóa) và khi nào, khóa truy cập, lần đăng nhập gần nhất, trạng thái dạng nhãn; bạn được gắn nhãn; người đang được mời có Tạo đường dẫn mới, mỗi dòng còn lại trừ dòng của bạn có Xóa trong menu ⋯',
+          en: 'The operators: name with who added them (“—” once that one is deleted) and when, passkeys, last sign-in, state as a tag; you tagged; an invited one offers New link, every other row but yours a Replacement link (for a lost passkey) and a Delete in its ⋯ menu',
+          vi: 'Các quản trị viên: tên kèm ai thêm (“—” khi người đó đã bị xóa) và khi nào, khóa truy cập, lần đăng nhập gần nhất, trạng thái dạng nhãn; bạn được gắn nhãn; người đang được mời có Tạo đường dẫn mới, mỗi dòng còn lại trừ dòng của bạn có Đường dẫn thay khóa và Xóa trong menu ⋯',
         },
         question:
           'Is this who you expect may sign in, and would you find the delete of a row in its menu?',

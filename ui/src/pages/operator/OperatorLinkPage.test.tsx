@@ -42,6 +42,10 @@ describe('a new link for a colleague', () => {
     const link = screen.getByLabelText<HTMLInputElement>(words.team.link).value;
     expect(link).toMatch(new RegExp(`^${window.location.origin}/operator/join#.{43}$`));
     expect(screen.getByRole('button', { name: `Copy: ${words.team.link}` })).toBeTruthy();
+    // the copy button stands beside the field with its whole word, never inside the field's small right section
+    expect(
+      screen.getByRole('button', { name: `Copy: ${words.team.link}` }).closest('[data-position]'),
+    ).toBeNull();
   });
 
   it('B2 row 5: for an invited colleague it says the old link stops, and the link is made the same way', async () => {

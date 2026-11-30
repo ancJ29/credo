@@ -12,11 +12,13 @@ export function ActionMenu({
   acts,
   opened,
   onChange,
+  describedBy,
 }: {
   label: string;
   acts: MenuAct[];
   opened?: boolean;
   onChange?: (opened: boolean) => void;
+  describedBy?: string;
 }) {
   const plain = acts.filter(({ danger }) => !danger);
   const dangers = acts.filter(({ danger }) => danger);
@@ -33,7 +35,12 @@ export function ActionMenu({
   return (
     <Menu position="bottom-end" withinPortal={false} opened={opened} onChange={onChange}>
       <Menu.Target>
-        <ActionIcon variant="default" size="input-sm" aria-label={label}>
+        <ActionIcon
+          variant="default"
+          size="input-sm"
+          aria-label={label}
+          aria-describedby={describedBy}
+        >
           <IconDots size={ICON_SIZES.button} />
         </ActionIcon>
       </Menu.Target>

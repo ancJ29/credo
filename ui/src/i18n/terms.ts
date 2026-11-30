@@ -54,6 +54,10 @@ export const TERMS: Term[] = [
         at: 'operator.methodCodeLine',
         why: 'the sign-in name "root" itself, typed as it is',
       },
+      {
+        at: 'signUp.sentText',
+        why: 'the sign-in name "root" itself, which a company that signed up by itself types at the door and is told nowhere else',
+      },
     ],
   },
   { thing: 'the console', use: 'bảng điều khiển', variants: [/\bconsole\b/i] },

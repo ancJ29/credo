@@ -1349,7 +1349,7 @@ export const ENTRIES: Entry[] = [
     description:
       'The button of three dots and the menu of acts it opens (open by itself, or held open by `opened` and `onChange` where its parent draws it in more than one form), each with its words and icon: the dangers come last, after a line, in the danger tone, so what opens a confirm is never read as a plain act.',
     props:
-      'label: string · acts: MenuAct[] · opened?: boolean · onChange?: (opened: boolean) => void',
+      'label: string · acts: MenuAct[] · opened?: boolean · onChange?: (opened: boolean) => void · describedBy?: string',
     useWhen: [
       'A record’s page or row has acts beside its main ones, and one of them may switch it off.',
     ],
@@ -1367,7 +1367,7 @@ export const ENTRIES: Entry[] = [
     description:
       'An act drawn as its icon alone, named by its words for a reader of the screen and as a tip under the pointer: pressed, or followed to an address outside the app (a phone call’s `tel:`). Framed in the default look where it stands among buttons, bare in a table’s row, and filled where it is a record’s main act.',
     props:
-      'label: string · icon: ReactNode · onClick?: () => void · href?: string · framed?: boolean · main?: boolean',
+      'label: string · icon: ReactNode · onClick?: () => void · href?: string · framed?: boolean · main?: boolean · describedBy?: string',
     useWhen: [
       'A row’s quick act, where the icon says it and the table has no room for words: the QR code, the password, a call.',
     ],
@@ -1402,7 +1402,7 @@ export const ENTRIES: Entry[] = [
     description:
       'The button a page offers an act with: its meaning (the main action, another, a quiet one or a danger) decides its look, at one size and the width of its words, or the width of its block when it is wide; an address makes it a link (one outside the app, as a phone call’s `tel:`, is `href`), busy shows the loader and takes no second press.',
     props:
-      "meaning: 'main' | 'other' | 'quiet' | 'danger' · children: string · onClick?: () => void · to?: string · href?: string · submit?: boolean · busy?: boolean · disabled?: boolean · icon?: ReactNode · label?: string · wide?: boolean",
+      "meaning: 'main' | 'other' | 'quiet' | 'danger' · children: string · onClick?: () => void · to?: string · href?: string · submit?: boolean · busy?: boolean · disabled?: boolean · icon?: ReactNode · label?: string · wide?: boolean · describedBy?: string",
     useWhen: [
       'A page offers an act: one main action a page, the others as other or quiet.',
       'A delete’s last step, on the page that confirms it, is a danger.',
@@ -1420,7 +1420,7 @@ export const ENTRIES: Entry[] = [
     name: 'ActionRow',
     kind: 'Buttons',
     description:
-      "The buttons of a block in one row, in the order they are read, at the end of the block, with one gap between them. On a phone they stand one under another at the block's full width, the last given (the main one) first. Mantine Group, at the values it decides.",
+      "The buttons of a block in one row, in the order they are read, at the end of the block, with one gap between them. On a phone they stand one under another at the block's full width, the main one first whatever the order they are given, the others as given. Mantine Group, at the values it decides.",
     props: 'children: ReactNode',
     useWhen: ['A block of a page ends in two or more buttons, or in one: give them to the row.'],
     dontUseWhen: [

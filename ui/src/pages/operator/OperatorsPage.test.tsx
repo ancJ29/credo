@@ -79,7 +79,7 @@ describe('the operators of the console', () => {
     );
   });
 
-  it('B1 row 1: a new link is offered to one invited, never to one who has joined or to the reader; each one’s delete waits in the menu, in the danger tone, the reader’s menu leading to their passkeys', async () => {
+  it('B1 row 1: a new link is offered to one invited as the row’s quick act, to one who has joined (a lost passkey) in the menu above the delete, never to the reader; each one’s delete waits in the menu, in the danger tone, the reader’s menu leading to their passkeys', async () => {
     open();
     await screen.findAllByRole('row');
 
@@ -93,6 +93,8 @@ describe('the operators of the console', () => {
     expect(screen.queryByRole('button', { name: words.team.delete })).toBeNull();
 
     await userEvent.click(within(rowOf('Minh Quân')).getByRole('button', { name: moreActs }));
+    const items = (await screen.findAllByRole('menuitem')).map((one) => one.textContent);
+    expect(items).toEqual([words.team.replaceLink, words.team.delete]);
     await userEvent.click(await screen.findByRole('menuitem', { name: words.team.delete }));
     expect(
       await screen.findByRole('heading', {
@@ -112,6 +114,19 @@ describe('the operators of the console', () => {
       await screen.findByRole('heading', {
         level: 2,
         name: words.team.linkTitle.replace('{{name}}', 'Lan Anh'),
+      }),
+    ).toBeTruthy();
+  });
+
+  it('B1 row 1: the new link of one who has joined, from the menu, leads to its page for a lost passkey', async () => {
+    open();
+    await screen.findAllByRole('row');
+    await userEvent.click(within(rowOf('Minh Quân')).getByRole('button', { name: moreActs }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: words.team.replaceLink }));
+    expect(
+      await screen.findByRole('heading', {
+        level: 2,
+        name: words.team.linkTitle.replace('{{name}}', 'Minh Quân'),
       }),
     ).toBeTruthy();
   });

@@ -229,6 +229,7 @@ export const en = {
     copyLink: 'Copy link',
     copy: 'Copy',
     copied: 'Copied!',
+    copyRefused: 'The browser did not allow copying. Select the address and copy it by hand.',
     empty: 'No clients yet.',
     soon: 'Coming soon',
     codeInvalid:
@@ -377,6 +378,7 @@ export const en = {
     another: 'Add another operator',
     back: 'Back to operators',
     newLink: 'Generate new link',
+    replaceLink: 'Replacement link',
     delete: 'Remove',
     unknown: 'Operator not found or you cannot remove your own active account.',
     linkTitle: 'New invite link for {{name}}',
@@ -782,9 +784,10 @@ export const en = {
     passkeysWhat:
       'A passkey signs in with a fingerprint, a face or the screen lock, with no password to type.',
     passkeysText:
-      'Remove them all when {{name}} loses a phone: they are signed out everywhere, signs in again with the code and password, then makes a new passkey.',
+      'Remove them all when {{name}} loses a phone: they are signed out everywhere, signs in again by a way the company still has on (code and password, email or a QR code), then makes a new passkey.',
     passkeysSignOut: '{{name}} is signed out on every device.',
-    passkeysAgain: '{{name}} signs in again with the code and password, then makes a new passkey.',
+    passkeysAgain:
+      '{{name}} signs in again by a way the company still has on, then makes a new passkey.',
     passkeysGone: 'The passkeys held now are deleted and cannot be restored.',
     passkeysRemove: 'Remove all passkeys',
     passkeysConfirm: 'Remove {{name}}’s passkeys',

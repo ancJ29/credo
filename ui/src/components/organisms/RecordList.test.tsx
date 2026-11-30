@@ -1,4 +1,4 @@
-import { fireEvent, screen, within } from '@testing-library/react';
+import { act, fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { draw } from '../../../tests/render';
@@ -197,15 +197,40 @@ describe('RecordList', () => {
 
   it('keeps a row’s menu open when the width changes and the list is drawn in another form', async () => {
     atWidth('wide');
-    const { rerender } = list([item('a'), item('b')]);
+    list([item('a'), item('b')]);
     await userEvent.click(
       within(screen.getAllByRole('row')[2]).getByRole('button', { name: 'More' }),
     );
     expect(screen.getByRole('menuitem', { name: 'Quick view' })).toBeDefined();
 
-    atWidth('rows');
-    rerender(<RecordList words={words} columns={columns} items={[item('a'), item('b')]} />);
+    // the width turns under the list already drawn, as a tablet turns: the table gives way to the rows
+    act(() => atWidth('rows'));
 
+    expect(screen.queryByRole('table')).toBeNull();
     expect(screen.getAllByRole('menuitem', { name: 'Quick view' })).toHaveLength(1);
   });
+
+  it.each(['wide', 'rows', 'phone'] as const)(
+    'at %s the row’s quick act and its menu are described by the record’s name, so a reader of the screen hears whose row they stand in',
+    (width) => {
+      atWidth(width);
+      list([item('a'), item('b')]);
+
+      const described = (button: HTMLElement) =>
+        (button.getAttribute('aria-describedby') ?? '')
+          .split(' ')
+          .map((id) => document.getElementById(id)?.textContent)
+          .join('');
+      const rowsOf =
+        width === 'wide' ? screen.getAllByRole('row').slice(1) : screen.getAllByTestId('record');
+      expect(rowsOf).toHaveLength(2);
+      ['a', 'b'].forEach((key, at) => {
+        const row = within(rowsOf[at]);
+        const quick = row.getByRole('button', { name: 'QR code' });
+        const menu = row.getByRole('button', { name: 'More' });
+        expect(described(quick)).toContain(`Name ${key}`);
+        expect(described(menu)).toContain(`Name ${key}`);
+      });
+    },
+  );
 });
