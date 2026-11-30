@@ -47,11 +47,14 @@ export type Step =
       text?: true;
       after?: string;
       link?: true;
+      /** The press that brings this control to the page where it is not there yet (a menu's "…"
+       * on a phone, where an act moved into it): pressed first, only when the control is missing. */
+      via?: string;
     }
   /** Replaces what is typed in the field with these words by `text`. */
   | { fill: string; text: string }
   /** Chooses, in the list with these words, the option that reads `option`. */
-  | { choose: string; option: string }
+  | { choose: string; option: string; via?: string }
   /** Puts one of the data set's files (the staff's, the customers' or the products') in the file
    * field with these words, as a person's choosing it does. */
   | { attach: string; file: DemoFile }
@@ -1289,7 +1292,10 @@ export const WALKS: Walk[] = [
         path: 'main',
         scene: {
           path: personAt('EMP-0007'),
-          steps: [{ press: 'person.openPassword' }, { press: 'person.passwordSet' }],
+          steps: [
+            { press: 'person.openPassword', via: 'person.moreActs' },
+            { press: 'person.passwordSet' },
+          ],
         },
         sentence: {
           en: 'A password typed or made, shown once',
@@ -1389,7 +1395,7 @@ export const WALKS: Walk[] = [
           path: '/staff',
           steps: [
             { fill: 'staff.search', text: 'phong' },
-            { choose: 'staff.filterPosition', option: 'Quản lý' },
+            { choose: 'staff.filterPosition', option: 'Quản lý', via: 'staff.filters' },
           ],
         },
         sentence: {
@@ -2982,15 +2988,11 @@ export const WALKS: Walk[] = [
         scene: {
           path: DELETE_CLIENT_PATH,
           operator: true,
-          steps: [
-            { fill: 'operator.deleteClientCodeLabel', text: 'binh-an' },
-            { press: 'operator.deleteClientMake' },
-            { see: 'operator.rootCodeWrong' },
-          ],
+          steps: [{ fill: 'operator.deleteClientCodeLabel', text: 'binh-an' }],
         },
         sentence: {
-          en: 'The wrong code typed: refused on the page, nothing sent',
-          vi: 'Nhập sai mã: bị từ chối ngay trên trang, không gửi gì cả',
+          en: 'The wrong code typed: the red button stays shut, nothing can be sent',
+          vi: 'Nhập sai mã: nút đỏ vẫn khóa, không thể gửi gì cả',
         },
         question: 'Would you know the client was not deleted, and to type the right code?',
       },
