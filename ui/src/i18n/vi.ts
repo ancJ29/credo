@@ -377,6 +377,7 @@ export const vi: Dictionary = {
     another: 'Thêm quản trị viên khác',
     back: 'Quay lại danh sách quản trị viên',
     newLink: 'Tạo đường dẫn mới',
+    replaceLink: 'Đường dẫn thay khóa',
     delete: 'Xóa',
     unknown: 'Không tìm thấy quản trị viên này hoặc bạn không thể tự thao tác trên chính mình.',
     linkTitle: 'Đường dẫn mới cho {{name}}',

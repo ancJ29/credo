@@ -377,6 +377,7 @@ export const en = {
     another: 'Add another operator',
     back: 'Back to operators',
     newLink: 'Generate new link',
+    replaceLink: 'Replacement link',
     delete: 'Remove',
     unknown: 'Operator not found or you cannot remove your own active account.',
     linkTitle: 'New invite link for {{name}}',
