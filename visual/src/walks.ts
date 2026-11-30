@@ -1844,6 +1844,20 @@ export const WALKS: Walk[] = [
         },
         question: 'Would the admin know the email was not saved, and that it can be tried again?',
       },
+      {
+        id: 'staff-44-delete',
+        number: 44,
+        path: 'main',
+        scene: {
+          path: personAt('EMP-0007'),
+          steps: [{ press: 'person.delete' }, { fill: 'person.deleteCodeLabel', text: 'EMP-0007' }],
+        },
+        sentence: {
+          en: 'Deleting a person: the question says what goes and what stays, and the red button waits for the staff code',
+          vi: 'Xóa một nhân viên: câu hỏi nói rõ cái gì mất và cái gì còn, và nút đỏ chờ mã nhân viên',
+        },
+        question: 'Is deleting a person guarded enough, and does it say what stays?',
+      },
     ],
   },
   {

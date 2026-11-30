@@ -922,6 +922,25 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
   await at('staff-41-email-failed');
   if (FULL()) await page.unroute(EMAIL_SAVE);
 
+  // 44. Deleting a person, after a question that says what goes and what stays: the red button waits for the staff
+  // code. A person of the data set that no later step reads. The picture is the question with the code typed; then
+  // the red button is pressed, and with no picture the list's line is seen and the person is not in the list.
+  await open(page, language, { path: '/staff' });
+  await personNamed(page, 'Bùi Ngọc Anh', language);
+  await press(words.person.delete);
+  await typed(words.person.deleteCodeLabel, 'EMP-0007');
+  await expect(
+    page.getByRole('dialog').getByRole('button', { name: words.person.delete, exact: true }),
+  ).toBeEnabled();
+  await at('staff-44-delete');
+  await pressInDialog(words.person.delete);
+  await expect(
+    page.getByText(words.staff.deleted.replace('{{name}}', 'Bùi Ngọc Anh')),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('main').getByRole('button', { name: 'Bùi Ngọc Anh', exact: true }),
+  ).toHaveCount(0);
+
   // The office's walk: people signed in by their code, as their permissions allow.
   await open(page, language, { path: '/staff', as: 'EMP-0001' });
   await expect(title(words.staff.title)).toBeVisible();

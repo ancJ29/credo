@@ -61,12 +61,21 @@ describe('the danger zone on a person’s page', () => {
     expect(sections.at(-1)).toBe(card);
   });
 
-  it('a locked person has no lock row and no card, and the header offers to unlock', async () => {
+  it('a locked person has no lock row and the header offers to unlock; the root’s card holds the delete row alone', async () => {
+    open('EMP-0008');
+    await screen.findByRole('heading', { level: 2, name: 'Hoàng Gia Huy' });
+
+    const card = within(await zone());
+    expect(card.queryByRole('button', { name: words.person.switchOff })).toBeNull();
+    expect(card.getByRole('button', { name: words.person.delete })).toBeTruthy();
+    expect(screen.getByRole('button', { name: words.person.switchOn })).toBeTruthy();
+  });
+
+  it('a person allowed to lock, viewing a locked person, has no card and the header offers to unlock', async () => {
     open('EMP-0008', { as: 'EMP-0001' });
     await screen.findByRole('heading', { level: 2, name: 'Hoàng Gia Huy' });
 
     expect(screen.queryByRole('heading', { name: words.parts.dangerZone })).toBeNull();
-    expect(screen.queryByRole('button', { name: words.person.switchOff })).toBeNull();
     expect(screen.getByRole('button', { name: words.person.switchOn })).toBeTruthy();
   });
 

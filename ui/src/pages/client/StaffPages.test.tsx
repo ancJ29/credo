@@ -1313,11 +1313,6 @@ describe('a person’s page', () => {
     );
   });
 
-  /** The ⋯ menu's item, pressed. */
-  const fromMenu = async (name: string) => {
-    await user.click(screen.getByRole('button', { name: words.person.moreActs }));
-    await user.click(screen.getByRole('menuitem', { name }));
-  };
   /** The danger zone's row, pressed. */
   const fromZone = async (name: string) => {
     await user.click(screen.getByRole('button', { name }));
@@ -1561,10 +1556,13 @@ describe('a person’s page', () => {
     expect(inDialog().getByRole('button', { name: wordsVi.person.switchOffConfirm })).toBeTruthy();
   });
 
-  it('A person who is not there says the page could not be loaded', async () => {
+  it('A person who is not there says so, with the way back to the list', async () => {
     openApp('/staff/00000000-0000-4000-8000-00000000ffff');
 
-    expect((await screen.findByRole('alert')).textContent).toContain(words.common.loadFailed);
+    expect((await screen.findByRole('status')).textContent).toContain(words.person.notThere);
+    expect(screen.getByRole('link', { name: words.staff.back }).getAttribute('href')).toBe(
+      '/staff',
+    );
   });
 });
 

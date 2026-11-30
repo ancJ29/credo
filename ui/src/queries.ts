@@ -55,6 +55,7 @@ const STALE_AFTER: Partial<Record<keyof Api, QueryKey[]>> = {
   setEmail: PEOPLE_READS,
   archiveEmployee: PEOPLE_READS,
   restoreEmployee: PEOPLE_READS,
+  deleteEmployee: PEOPLE_READS,
   importEmployees: PEOPLE,
   setPassword: PEOPLE,
   savePhoto: PEOPLE_READS,
