@@ -982,6 +982,25 @@ describe('the app', () => {
       expect(screen.queryByRole('button', { name: words.auth.passkey })).toBeNull();
     });
 
+    it('a company’s door signs in with the device’s own door, never the local front’s answer for the operator', async () => {
+      const own = { register: vi.fn(), authenticate: vi.fn(() => Promise.resolve(answer)) };
+      const front = {
+        register: vi.fn(),
+        authenticate: vi.fn(() => Promise.reject(new Error('the front answers the operator'))),
+        device: own,
+      } satisfies Passkeys;
+      const api = {
+        passkeyOptions: vi.fn(() => Promise.resolve(offered)),
+        passkeySignIn: vi.fn(() => Promise.resolve({ authId: 'p.s', expiresAt: 1, user: root })),
+      };
+      setup(api, {}, '/', undefined, memory(), front);
+      await press();
+
+      expect((await screen.findAllByText(words.nav.settings)).length).toBeGreaterThan(0);
+      expect(own.authenticate).toHaveBeenCalledExactlyOnceWith(offered.options);
+      expect(front.authenticate).not.toHaveBeenCalled();
+    });
+
     it('16: a press gives the options to the device, sends its answer, keeps the handle and lands signed in', async () => {
       const tab = memory();
       const { api, passkeys, device, storage } = door({}, tab);
