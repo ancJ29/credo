@@ -688,6 +688,10 @@ box_close() {
 # clock <epoch seconds> → HH:MM local time (GNU date, then BSD's)
 clock() { date -d "@$1" +%H:%M 2>/dev/null || date -r "$1" +%H:%M; }
 
+# load_now: the one-minute load, from uptime (macOS "load averages: 1.88 ...", Ubuntu "load average: 1.88, ..."); the gate
+# and the check queue's runner read it by this one line
+load_now() { uptime | sed -n 's/.*load averages*: *\([0-9][0-9.,]*\).*/\1/p' | tr ',' '.'; }
+
 # ---- The record of a green whole gate (the walk-speed campaign, piece 1). ops/gate.sh with no package appends
 # "<code tree id> <commit> <time>" to <credo root>/logs/gated-trees.txt (OPS_LOG_DIR names another folder);
 # ops/full-run.sh skips the walk and visual package checks when the tree it runs on is there. The code tree is the
