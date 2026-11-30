@@ -334,7 +334,7 @@ describe('Settings › Staff', () => {
     );
     expect(needs(staffRow)).toHaveLength(1);
     await user.click(
-      within(staff(words.permissions.staff_canView)).getByText(words.permissions.inherit),
+      within(staff(words.permissions.staff_canView)).getByText(words.permissions.follow),
     );
     expect(needs(staffRow)).toHaveLength(0);
   });
@@ -398,7 +398,7 @@ describe('Settings › Staff', () => {
     const manager = (await opened('Quản lý')).getByRole('radiogroup', {
       name: `Quản lý: ${words.permissions.staff_canDelete}`,
     });
-    await user.click(within(manager).getByText(words.permissions.inherit));
+    await user.click(within(manager).getByText(words.permissions.follow));
     await user.click(save());
 
     expect(await screen.findByText(words.setup.saved)).toBeTruthy();

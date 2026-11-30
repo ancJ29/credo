@@ -4,8 +4,10 @@ import {
   type PermissionLayer,
   resolvePermissions,
 } from '@credo/shared';
-import { Badge, Checkbox, Group, SegmentedControl, Stack, Text } from '@mantine/core';
+import { Checkbox, Group, Stack, Text } from '@mantine/core';
 import { useTranslation } from 'react-i18next';
+import { PermissionChoice } from '../components/atoms/PermissionChoice';
+import { Tag } from '../components/atoms/Tag';
 import { TONES, TYPE } from '../design-system/tokens';
 import { NEEDS, PERMISSION_LABEL } from '../permissionLabels';
 
@@ -72,13 +74,22 @@ export function PermissionEditor({ layer, onChange, mode, below, label, from, gr
       <Group key={id} justify="space-between" wrap="wrap">
         <div>
           <Text size="sm">{t(PERMISSION_LABEL[id])}</Text>
-          {inherited && (
-            <Text size="xs" c="dimmed">
-              {from
-                ? `${t((layer[id] ?? inherited[id]) ? 'permissions.allowed' : 'permissions.refused')} · ${source(id)}`
-                : `${t('permissions.inherit')}: ${t(inherited[id] ? 'permissions.allowed' : 'permissions.refused')}`}
-            </Text>
-          )}
+          {inherited &&
+            (from ? (
+              <Group gap="xs" mt={4}>
+                <Tag meaning={(layer[id] ?? inherited[id]) ? 'success' : 'info'}>
+                  {t(
+                    (layer[id] ?? inherited[id]) ? 'permissions.allowed' : 'permissions.notAllowed',
+                  )}
+                </Tag>
+                {layer[id] !== undefined && <Tag>{t('permissions.custom')}</Tag>}
+                <Text {...TYPE.caption}>{source(id)}</Text>
+              </Group>
+            ) : (
+              <Text size="xs" c="dimmed">
+                {`${t('permissions.inherit')}: ${t(inherited[id] ? 'permissions.allowed' : 'permissions.refused')}`}
+              </Text>
+            ))}
           {needs(id) !== undefined && (
             <Text size="xs" c={TONES.warning}>
               {needs(id)}
@@ -86,19 +97,18 @@ export function PermissionEditor({ layer, onChange, mode, below, label, from, gr
           )}
         </div>
         <Group gap="xs">
-          {layer[id] !== undefined && <Badge variant="light">{t('permissions.custom')}</Badge>}
-          <SegmentedControl
-            size="xs"
-            aria-label={`${label}: ${t(PERMISSION_LABEL[id])}`}
-            value={layer[id] === undefined ? 'inherit' : layer[id] ? 'allow' : 'refuse'}
+          {!from && layer[id] !== undefined && <Tag>{t('permissions.custom')}</Tag>}
+          <PermissionChoice
+            label={`${label}: ${t(PERMISSION_LABEL[id])}`}
+            value={layer[id] === undefined ? 'follow' : layer[id] ? 'allow' : 'refuse'}
+            words={{
+              follow: t('permissions.follow'),
+              allow: t('permissions.allow'),
+              refuse: t('permissions.refuse'),
+            }}
             onChange={(value) =>
-              onChange(withValue(layer, id, value === 'inherit' ? undefined : value === 'allow'))
+              onChange(withValue(layer, id, value === 'follow' ? undefined : value === 'allow'))
             }
-            data={[
-              { value: 'inherit', label: t('permissions.inherit') },
-              { value: 'allow', label: t('permissions.allow') },
-              { value: 'refuse', label: t('permissions.refuse') },
-            ]}
           />
         </Group>
       </Group>

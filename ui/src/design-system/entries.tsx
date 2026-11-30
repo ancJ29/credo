@@ -93,6 +93,7 @@ import {
   QrCodeStates,
   SettingsSectionStates,
   SideSwitchStates,
+  PermissionChoiceStates,
   CheckListStates,
   CountdownStates,
   ActionMenuStates,
@@ -1271,6 +1272,24 @@ export const ENTRIES: Entry[] = [
       'A choice of one among settings to save: that is a radio group in a form.',
     ],
     states: SideSwitchStates,
+  },
+  {
+    group: 'Atoms',
+    name: 'PermissionChoice',
+    kind: 'Forms',
+    description:
+      'The three choices of one permission: follow the units above, allow, refuse. The chosen one is filled (green for allow, grey otherwise) and every segment is 44 px tall on a phone, the whole width of its row there. It holds nothing: the screen says which is chosen.',
+    props:
+      'label: string · value: Decision · words: Record<Decision, string> · onChange: (value: Decision) => void',
+    useWhen: [
+      'A permission of one person or position may follow the units above or be set on its own: the person’s permissions tab.',
+    ],
+    dontUseWhen: [
+      'A permission a department allows or not: that is a tick.',
+      'A choice among settings to save: that is a radio group in a form.',
+    ],
+    instead: 'SideSwitch',
+    states: PermissionChoiceStates,
   },
   {
     group: 'Atoms',

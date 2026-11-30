@@ -1327,6 +1327,38 @@ export const GUIDELINE: {
       used: true,
     },
     {
+      part: 'PermissionChoice',
+      takes: [
+        {
+          prop: 'label',
+          is: 'content',
+          line: 'The choice’s name, the permission it decides, for a reader of the screen.',
+        },
+        { prop: 'words', is: 'content', line: 'The words of the three choices.' },
+        { prop: 'value', is: 'content', line: 'The choice held now: follow, allow or refuse.' },
+        {
+          prop: 'onChange',
+          is: 'content',
+          line: 'What it does when another choice is pressed, by its key.',
+        },
+      ],
+      decides: [],
+      fixes: [
+        'Its look: Mantine’s segmented control, small, the chosen choice filled, in the success tone for allow and grey for the others.',
+        'Its order: follow, allow, refuse.',
+        'Its height: 44 px a segment on a phone, across the whole width of its row.',
+      ],
+      states: [
+        { name: 'Follows', line: 'The units above decide; the first choice is filled grey.' },
+        { name: 'Allowed', line: 'Allow is filled green.' },
+        { name: 'Refused', line: 'Refuse is filled grey.' },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/components/atoms/PermissionChoice.test.tsx' },
+      followed: { item: 651 },
+      used: true,
+    },
+    {
       part: 'CheckList',
       takes: [
         {

@@ -654,7 +654,11 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
   await open(page, language, { path: '/staff' });
   await personNamed(page, 'Nguyễn Thị Lan', language);
   await tab(words.person.tab.signIn);
-  await expect(page.getByText(words.person.passkeysHeld.replace('{{count}}', '2'))).toBeVisible();
+  await expect(
+    page.getByText(
+      words.person.passkeysHeld.replace('{{name}}', 'Nguyễn Thị Lan').replace('{{count}}', '2'),
+    ),
+  ).toBeVisible();
   await at('staff-31-person-passkeys');
 
   // 32. The press to remove them all asks first.
