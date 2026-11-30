@@ -248,7 +248,9 @@ const PROOF: Record<string, (w: (typeof DICTIONARIES)['en']) => string> = {
   'admin-staff:staff-41-email-failed': (w) => `alert: ${w.person.emailFailed}`,
   'admin-staff:staff-42-sorted': (w) =>
     `button: ${w.staff.filterRemove.replace('{{name}}', w.column.sortedDown.replace('{{column}}', w.staff.colPerson))}`,
-  'admin-staff:staff-43-filtered': (w) => `button: ${w.staff.filters} (2)`,
+  // below 1200 a formula is a chip, named by the field's own name (the data's, in each language) and the formula
+  'admin-staff:staff-43-filtered': (w) =>
+    `button: ${w.staff.filterRemove.replace('{{name}}', `${w === DICTIONARIES.vi ? 'Ngày ký hợp đồng' : 'Contract date'} >=01/01/2024`)}`,
   'admin-staff:staff-18-qr': (w) => `img: ${w.person.qrImage}`,
   'office-staff:office-6-password': (w) => `status: ${w.ownPassword.changed}`,
   'office-staff:office-7-password-wrong': (w) => `alert: ${w.ownPassword.wrong}`,
