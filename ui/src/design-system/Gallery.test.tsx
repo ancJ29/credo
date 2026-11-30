@@ -3097,6 +3097,7 @@ describe('Gallery', () => {
       'Saved',
       'Refused',
       'A formatted name',
+      'A colour of its own',
     ]);
     const page = part().getByRole('figure', { name: 'A formatted name' });
     // the formatted name sits under the advanced fold

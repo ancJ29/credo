@@ -1252,7 +1252,7 @@ export const ENTRIES: Entry[] = [
     name: 'CheckList',
     kind: 'Forms',
     description:
-      "A framed list of rules, each ticked in the success tone when it is met and marked dimmed when it is not, as a password is typed; a reader of the screen hears each one's state.",
+      "A framed list of rules, each ticked in the success tone when it is met and marked dimmed with a square dashed box when it is not, as a password is typed; a reader of the screen hears each one's state.",
     props: 'lines: CheckLine[]',
     useWhen: ['A field has rules that tick as they are met while it is typed: a new password.'],
     dontUseWhen: [

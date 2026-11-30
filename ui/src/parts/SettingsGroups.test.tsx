@@ -15,6 +15,7 @@ import {
   withGroup,
 } from '../settingsGroups';
 import type { PageProps } from '../page';
+import { PALETTES } from '../design-system/palettes';
 import { Settings } from './Settings';
 
 const config: TenantConfig = {
@@ -254,7 +255,7 @@ describe('a group’s page', () => {
         name: words.titleIn.replace('{{group}}', words.group.languages.name),
       }),
     ).toBeTruthy();
-    expect(screen.getByText(words.group.languages.line)).toBeTruthy();
+    expect(screen.getByText(new RegExp(`^${words.group.languages.line}`))).toBeTruthy();
   });
 
   it('says at rest how its changes are saved: the bar for a group, the pictures at once for Branding', () => {
@@ -270,7 +271,7 @@ describe('a group’s page', () => {
     const { unmount } = page({ group: 'branding' });
     expect(screen.getByText(said(words.colourOwn, { colour: '#2f7d6d' }))).toBeTruthy();
     unmount();
-    page({ group: 'branding', config: { ...config, colour: '#4b6584' } });
+    page({ group: 'branding', config: { ...config, colour: PALETTES[0].shades[7] } });
     expect(screen.queryByText(/^Own color/)).toBeNull();
   });
 

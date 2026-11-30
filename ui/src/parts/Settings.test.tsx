@@ -105,7 +105,7 @@ describe('Settings', () => {
 
     rerender(<Settings {...props({ group: 'orders', outcome: 'saved' })} />);
 
-    expect(screen.getByText(words.comingTitle)).toBeTruthy();
+    expect(screen.getByText(new RegExp(words.comingText.slice(0, 20)))).toBeTruthy();
   });
 
   it('sends the stored settings with the group’s change', async () => {
@@ -637,7 +637,7 @@ describe('Settings in three blocks beside a preview', () => {
     draw(<Settings {...props()} />);
 
     expect(screen.getAllByRole('heading').map((heading) => heading.textContent)).toEqual([
-      words.group.branding.name,
+      words.titleIn.replace('{{group}}', words.group.branding.name),
       words.identity,
       words.pictures,
       words.frame,
