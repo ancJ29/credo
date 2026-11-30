@@ -25,8 +25,6 @@ const PROBLEM = {
   failed: 'team.failed',
 } as const;
 
-const READ_ONLY = { input: { fontFamily: 'ui-monospace, monospace' } };
-
 /**
  * Adding an operator, at `/operator/operators/new`: a name, then a fresh touch of the operator's own
  * passkey, then the join link shown once to copy and send. The link is held in this page's state
@@ -71,15 +69,11 @@ export function AddOperatorPage({ api, passkeys, onSignedOut }: Props) {
     <PageShell title={t('team.addedTitle')} back={list} status="ready">
       <FormMessage kind="success">{t('team.addedIntro', { name: made.name })}</FormMessage>
       <Panel>
-        <TextInput
-          label={t('team.link')}
+        <CopyText
           value={made.link}
-          readOnly
-          styles={READ_ONLY}
-          rightSectionWidth={96}
-          rightSection={
-            <CopyText value={made.link} label={t('operator.copy')} about={t('team.link')} />
-          }
+          label={t('operator.copy')}
+          about={t('team.link')}
+          field={t('team.link')}
         />
       </Panel>
       <ActionRow>

@@ -226,6 +226,7 @@ export const vi: Dictionary = {
     copyLink: 'Sao chép đường dẫn',
     copy: 'Sao chép',
     copied: 'Đã sao chép!',
+    copyRefused: 'Trình duyệt không cho sao chép. Hãy chọn đường dẫn rồi sao chép thủ công.',
     empty: 'Chưa có công ty nào.',
     soon: 'Sắp ra mắt',
     codeInvalid:
@@ -464,11 +465,11 @@ export const vi: Dictionary = {
   },
   forbidden: {
     title: 'Không có quyền truy cập',
-    text: 'Quyền truy cập do quản trị viên quy định. Vui lòng liên hệ người quản lý danh sách nhân sự nếu cần cấp quyền.',
+    text: 'Quyền truy cập do tài khoản chủ quy định. Vui lòng liên hệ người quản lý danh sách nhân sự nếu cần cấp quyền.',
   },
   nothing: {
     title: 'Chưa có nội dung khả dụng',
-    text: 'Bạn đã đăng nhập thành công nhưng chưa được phân quyền truy cập. Vui lòng liên hệ quản trị viên.',
+    text: 'Bạn đã đăng nhập thành công nhưng chưa được phân quyền truy cập. Vui lòng liên hệ tài khoản chủ.',
   },
   permissions: {
     heading: 'Quyền hạn được giao',
@@ -684,7 +685,7 @@ export const vi: Dictionary = {
     conflict: 'Hồ sơ đã được cập nhật từ phiên khác. Thay đổi của bạn chưa được lưu.',
     conflictReload: 'Tải thông tin mới nhất',
     signInReady: 'Đăng nhập bằng mã {{code}} và mật khẩu.',
-    signInNotYet: 'Chưa thể đăng nhập: quản trị viên chưa cấp mật khẩu khởi tạo.',
+    signInNotYet: 'Chưa thể đăng nhập: tài khoản chủ chưa cấp mật khẩu khởi tạo.',
     permissions: 'Quyền hạn riêng của tài khoản',
     permissionsIntro:
       'Quyền đặt riêng cho người này (thẻ Tùy chỉnh) thắng quyền của chức vụ, và quyền của chức vụ thắng quyền của phòng ban.',
@@ -781,9 +782,9 @@ export const vi: Dictionary = {
     passkeysWhat:
       'Khóa truy cập cho phép đăng nhập bằng vân tay, khuôn mặt hoặc khóa màn hình, không cần gõ mật khẩu.',
     passkeysText:
-      'Gỡ hết khi {{name}} mất điện thoại: người này bị đăng xuất mọi nơi, đăng nhập lại bằng mã và mật khẩu rồi tạo khóa mới.',
+      'Gỡ hết khi {{name}} mất điện thoại: người này bị đăng xuất mọi nơi, đăng nhập lại bằng cách công ty còn bật (mã và mật khẩu, email hoặc mã QR) rồi tạo khóa mới.',
     passkeysSignOut: '{{name}} bị đăng xuất trên mọi thiết bị.',
-    passkeysAgain: '{{name}} đăng nhập lại bằng mã và mật khẩu, rồi tạo khóa mới.',
+    passkeysAgain: '{{name}} đăng nhập lại bằng cách công ty còn bật, rồi tạo khóa mới.',
     passkeysGone: 'Các khóa hiện có bị xóa và không khôi phục được.',
     passkeysRemove: 'Gỡ tất cả khóa truy cập',
     passkeysConfirm: 'Gỡ khóa truy cập của {{name}}',
@@ -894,7 +895,7 @@ export const vi: Dictionary = {
     busyText: 'Vui lòng chờ giây lát.',
     refusedTitle: 'Mã QR không hợp lệ hoặc đã hết hạn',
     refusedText:
-      'Mã QR này đã qua 15 phút hoặc đã được sử dụng. Vui lòng nhờ quản trị viên tạo mã mới.',
+      'Mã QR này đã qua 15 phút hoặc đã được sử dụng. Vui lòng nhờ tài khoản chủ tạo mã mới.',
     password: 'Đăng nhập bằng mật khẩu',
   },
   qrScan: {

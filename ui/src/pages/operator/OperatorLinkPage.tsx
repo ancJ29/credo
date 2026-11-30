@@ -1,4 +1,4 @@
-import { Stack, Text, TextInput } from '@mantine/core';
+import { Stack, Text } from '@mantine/core';
 import { ActionRow } from '../../components/atoms/ActionRow';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -25,8 +25,6 @@ const PROBLEM = {
   failed: 'team.linkFailed',
   gone: 'team.unknown',
 } as const;
-
-const READ_ONLY = { input: { fontFamily: 'ui-monospace, monospace' } };
 
 /**
  * A colleague's new link, at `/operator/operators/:id/link`: the page names them and says what the
@@ -82,15 +80,11 @@ export function OperatorLinkPage({ api, passkeys, onSignedOut }: Props) {
             {t('team.linkMadeIntro', { name: colleague.name })}
           </FormMessage>
           <Panel>
-            <TextInput
-              label={t('team.link')}
+            <CopyText
               value={made}
-              readOnly
-              styles={READ_ONLY}
-              rightSectionWidth={96}
-              rightSection={
-                <CopyText value={made} label={t('operator.copy')} about={t('team.link')} />
-              }
+              label={t('operator.copy')}
+              about={t('team.link')}
+              field={t('team.link')}
             />
           </Panel>
           <ActionRow>{back}</ActionRow>

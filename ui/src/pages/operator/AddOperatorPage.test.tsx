@@ -42,6 +42,10 @@ describe('adding an operator', () => {
       `${window.location.origin}/operator/join#${'fake-join-link-01'.padEnd(43, '0')}`,
     );
     expect(screen.getByRole('button', { name: `Copy: ${words.team.link}` })).toBeTruthy();
+    // the copy button stands beside the field with its whole word, never inside the field's small right section
+    expect(
+      screen.getByRole('button', { name: `Copy: ${words.team.link}` }).closest('[data-position]'),
+    ).toBeNull();
   });
 
   it('B1 row 2: the new operator is listed, invited, added by the one reading; the link is gone once the page is left', async () => {

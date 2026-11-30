@@ -24,6 +24,7 @@ export function ActionButton({
   icon,
   label,
   wide,
+  describedBy,
 }: {
   meaning: 'main' | 'other' | 'quiet' | 'danger';
   children: string;
@@ -36,6 +37,7 @@ export function ActionButton({
   icon?: ReactNode;
   label?: string;
   wide?: boolean;
+  describedBy?: string;
 }) {
   const shared = {
     ...LOOKS[meaning],
@@ -46,6 +48,8 @@ export function ActionButton({
     disabled,
     leftSection: icon,
     'aria-label': label,
+    'data-meaning': meaning,
+    'aria-describedby': describedBy,
   } as const;
   if (to !== undefined)
     return (

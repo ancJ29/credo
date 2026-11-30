@@ -1,12 +1,16 @@
-/* A block's buttons on a phone: one under another at the block's full width, the last given (the main one) first. */
+/* A block's buttons on a phone: one under another at the block's full width, the main one first whatever the order it is given, the others as given. */
 @media (max-width: 47.99em) {
   div.row {
-    flex-direction: column-reverse;
+    flex-direction: column;
     flex-wrap: nowrap;
     align-items: stretch;
   }
 
   div.row > * {
     width: 100%;
+  }
+
+  div.row > [data-meaning='main'] {
+    order: -1;
   }
 }

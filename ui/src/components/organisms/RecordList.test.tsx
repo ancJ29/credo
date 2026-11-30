@@ -209,4 +209,28 @@ describe('RecordList', () => {
     expect(screen.queryByRole('table')).toBeNull();
     expect(screen.getAllByRole('menuitem', { name: 'Quick view' })).toHaveLength(1);
   });
+
+  it.each(['wide', 'rows', 'phone'] as const)(
+    'at %s the row’s quick act and its menu are described by the record’s name, so a reader of the screen hears whose row they stand in',
+    (width) => {
+      atWidth(width);
+      list([item('a'), item('b')]);
+
+      const described = (button: HTMLElement) =>
+        (button.getAttribute('aria-describedby') ?? '')
+          .split(' ')
+          .map((id) => document.getElementById(id)?.textContent)
+          .join('');
+      const rowsOf =
+        width === 'wide' ? screen.getAllByRole('row').slice(1) : screen.getAllByTestId('record');
+      expect(rowsOf).toHaveLength(2);
+      ['a', 'b'].forEach((key, at) => {
+        const row = within(rowsOf[at]);
+        const quick = row.getByRole('button', { name: 'QR code' });
+        const menu = row.getByRole('button', { name: 'More' });
+        expect(described(quick)).toContain(`Name ${key}`);
+        expect(described(menu)).toContain(`Name ${key}`);
+      });
+    },
+  );
 });

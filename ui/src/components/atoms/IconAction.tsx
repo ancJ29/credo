@@ -9,6 +9,7 @@ export function IconAction({
   href,
   framed,
   main,
+  describedBy,
 }: {
   label: string;
   icon: ReactNode;
@@ -16,16 +17,30 @@ export function IconAction({
   href?: string;
   framed?: boolean;
   main?: boolean;
+  describedBy?: string;
 }) {
   const look = main ? 'filled' : framed ? 'default' : 'subtle';
   return (
     <Tooltip label={label} withinPortal={false}>
       {href === undefined ? (
-        <ActionIcon variant={look} size="input-sm" aria-label={label} onClick={onClick}>
+        <ActionIcon
+          variant={look}
+          size="input-sm"
+          aria-label={label}
+          aria-describedby={describedBy}
+          onClick={onClick}
+        >
           {icon}
         </ActionIcon>
       ) : (
-        <ActionIcon component="a" href={href} variant={look} size="input-sm" aria-label={label}>
+        <ActionIcon
+          component="a"
+          href={href}
+          variant={look}
+          size="input-sm"
+          aria-label={label}
+          aria-describedby={describedBy}
+        >
           {icon}
         </ActionIcon>
       )}

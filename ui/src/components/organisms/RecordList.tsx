@@ -1,6 +1,6 @@
 import { Anchor, Divider, Group, Paper, Stack, Text } from '@mantine/core';
 import { IconPhone } from '@tabler/icons-react';
-import { useState, type ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import {
   ICON_SIZES,
   PHONE_QUERY,
@@ -68,8 +68,12 @@ export function RecordList({
     ...quick.slice(standing),
     ...menu,
   ];
+  // Each record's name has an id, and its acts are described by it: the same words ("Approve") in every row say whose row they are to a reader of the screen.
+  const base = useId();
+  const nameId = (key: string) => `${base}-${key.replace(/\W/g, '_')}`;
   const menuFor = (item: RecordItem, standing: number) => (
     <ActionMenu
+      describedBy={nameId(item.key)}
       label={words.menu}
       acts={menuOf(item, standing)}
       opened={menuOpen === item.key}
@@ -77,8 +81,8 @@ export function RecordList({
     />
   );
   // The name starts at the left and stays whole; its tags follow it and wrap under it where there is no room.
-  const name = ({ onOpen, title, tags }: RecordItem) => (
-    <Group gap={4} wrap="wrap" justify="flex-start" align="center">
+  const name = ({ key, onOpen, title, tags }: RecordItem) => (
+    <Group id={nameId(key)} gap={4} wrap="wrap" justify="flex-start" align="center">
       {onOpen ? (
         <Anchor component="button" type="button" fw={WEIGHTS.emphasis} ta="start" onClick={onOpen}>
           {title}
@@ -90,9 +94,18 @@ export function RecordList({
     </Group>
   );
   const withStatus = items.some(({ status }) => status !== undefined);
-  const icon = ({ label, icon: mark, onClick, main }: RecordAct) => (
-    <IconAction key={label} label={label} icon={mark} onClick={onClick} main={main} />
-  );
+  const icon =
+    (item: RecordItem) =>
+    ({ label, icon: mark, onClick, main }: RecordAct) => (
+      <IconAction
+        key={label}
+        label={label}
+        icon={mark}
+        onClick={onClick}
+        main={main}
+        describedBy={nameId(item.key)}
+      />
+    );
   const table = (
     <Paper withBorder style={{ borderColor: ROLES.border }}>
       <DataTable
@@ -127,7 +140,7 @@ export function RecordList({
             ),
             ...(withStatus ? [item.status] : []),
             <Group key="acts" gap="xs" wrap="nowrap">
-              {item.quick.map(icon)}
+              {item.quick.map(icon(item))}
               {menuFor(item, item.quick.length)}
             </Group>,
           ],
@@ -150,7 +163,7 @@ export function RecordList({
             </Group>
             <Group gap="xs" wrap="nowrap">
               {item.status}
-              {item.quick.slice(0, 1).map(icon)}
+              {item.quick.slice(0, 1).map(icon(item))}
               {menuFor(item, 1)}
             </Group>
           </Group>
@@ -193,6 +206,7 @@ export function RecordList({
                     meaning={main ? 'main' : 'other'}
                     icon={mark}
                     onClick={onClick}
+                    describedBy={nameId(item.key)}
                   >
                     {label}
                   </ActionButton>

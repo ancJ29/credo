@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { Group, Stack } from '@mantine/core';
 import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
@@ -68,5 +70,23 @@ describe('ActionRow', () => {
     // The phone's rules live in the part's own stylesheet, under its class; the DOM order stays the order read.
     expect(row.className).toContain('row');
     expect([...row.children].map((button) => button.textContent)).toEqual(['Cancel', 'Send']);
+  });
+
+  it('on a phone the main button stands first whatever the order it is given: it carries its meaning, and the stylesheet puts that one first and keeps the rest as given', () => {
+    draw(
+      <ActionRow>
+        <ActionButton meaning="main">Send</ActionButton>
+        <ActionButton meaning="other">Cancel</ActionButton>
+        <ActionButton meaning="main">Again</ActionButton>
+      </ActionRow>,
+    );
+    expect(screen.getByRole('button', { name: 'Send' }).getAttribute('data-meaning')).toBe('main');
+    expect(screen.getByRole('button', { name: 'Cancel' }).getAttribute('data-meaning')).toBe(
+      'other',
+    );
+    const css = readFileSync(resolve(__dirname, 'ActionRow.module.css'), 'utf8');
+    expect(css).toMatch(/flex-direction:\s*column;/);
+    expect(css).not.toContain('column-reverse');
+    expect(css).toMatch(/\[data-meaning='main'\]\s*\{\s*order:\s*-1;/);
   });
 });

@@ -41,7 +41,7 @@ export function ClientsPage({ api, onSignedOut }: Props) {
   const [refusing, setRefusing] = useState(false);
   const [said, setSaid] = useState<
     | { kind: 'approved' | 'copied'; name: string }
-    | { kind: 'taken' | 'failed' | 'unavailable' }
+    | { kind: 'taken' | 'failed' | 'unavailable' | 'clipboard' }
     | null
   >(null);
 
@@ -92,7 +92,8 @@ export function ClientsPage({ api, onSignedOut }: Props) {
       await navigator.clipboard.writeText(clientAddress(window.location.origin, code));
       setSaid({ kind: 'copied', name });
     } catch {
-      setSaid({ kind: 'unavailable' });
+      // The browser refused the clipboard (an address without its rights): the service is up, so it is not said to be down.
+      setSaid({ kind: 'clipboard' });
     }
   }
 
@@ -213,6 +214,9 @@ export function ClientsPage({ api, onSignedOut }: Props) {
       {said?.kind === 'taken' && <FormMessage kind="error">{t('operator.taken')}</FormMessage>}
       {said?.kind === 'failed' && (
         <FormMessage kind="error">{t('operator.approveFailed')}</FormMessage>
+      )}
+      {said?.kind === 'clipboard' && (
+        <FormMessage kind="error">{t('operator.copyRefused')}</FormMessage>
       )}
       {said?.kind === 'unavailable' && (
         <FormMessage kind="error">{t('common.unavailable')}</FormMessage>
