@@ -509,7 +509,7 @@ describe('Settings', () => {
 
     const names = [words.whiteHeader, words.whiteMenu, words.menuIcons];
     const switches = screen.getAllByRole<HTMLInputElement>('switch');
-    expect(switches.map((one) => one.labels?.[0]?.textContent)).toEqual(names);
+    expect(switches.map((one) => one.getAttribute('aria-label'))).toEqual(names);
     expect(switches.map((one) => one.checked)).toEqual([false, false, false]);
     const colour = screen.getByLabelText(words.colour);
     expect(
@@ -519,7 +519,7 @@ describe('Settings', () => {
 
     draw(<Settings {...props()} />, 'vi');
     expect(
-      screen.getAllByRole<HTMLInputElement>('switch').map((one) => one.labels?.[0]?.textContent),
+      screen.getAllByRole<HTMLInputElement>('switch').map((one) => one.getAttribute('aria-label')),
     ).toEqual([wordsVi.whiteHeader, wordsVi.whiteMenu, wordsVi.menuIcons]);
   });
 
