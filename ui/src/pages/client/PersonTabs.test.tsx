@@ -257,8 +257,8 @@ describe('a person’s page where the company or the person lacks something', ()
   it('falls back to the profile when the tab open goes: a person switched off has no permissions tab', async () => {
     openApp(at('EMP-0006'));
     await toTab(words.person.tab.permissions);
-    await user.click(await screen.findByRole('button', { name: words.person.moreActs }));
-    await user.click(screen.getByRole('menuitem', { name: words.person.switchOff }));
+    await toTab(words.person.tab.profile);
+    await user.click(await screen.findByRole('button', { name: words.person.switchOff }));
     await user.click(
       within(screen.getByRole('dialog')).getByRole('button', {
         name: words.person.switchOffConfirm,
@@ -272,18 +272,14 @@ describe('a person’s page where the company or the person lacks something', ()
     ).toBe('true');
   });
 
-  it('on a phone the header keeps the main acts in one row and the password act is the first of the “…” menu', async () => {
+  it('on a phone the header holds no acts and no “…” menu: they stand in a block under it, the password among them', async () => {
     atWidth('phone');
     openApp(at('EMP-0002'));
     await screen.findByRole('heading', { level: 2, name: person('EMP-0002').name });
 
-    expect(screen.queryByRole('button', { name: words.person.openPassword })).toBeNull();
-    expect(screen.getByRole('button', { name: words.person.openQr })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: words.person.moreActs })).toBeNull();
     expect(screen.getByRole('button', { name: words.person.edit })).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: words.person.moreActs }));
-    const items = (await screen.findAllByRole('menuitem')).map((item) => item.textContent);
-    expect(items[0]).toBe(words.person.openPassword);
-    await user.click(screen.getByRole('menuitem', { name: words.person.openPassword }));
+    await user.click(screen.getByRole('button', { name: words.person.openPassword }));
     expect(await screen.findByRole('dialog')).toBeTruthy();
   });
 });

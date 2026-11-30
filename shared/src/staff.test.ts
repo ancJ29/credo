@@ -7,6 +7,8 @@ import {
   avatarLetters,
   employeeSchema,
   keptPerson,
+  DELETED_KEY,
+  isDeleted,
   keptSetupParts,
   LICENCE_CLASSES,
   personalOf,
@@ -737,6 +739,26 @@ describe('a person’s short name and personal information', () => {
       address: 'a',
     });
     expect(personFor(old, { setup: setupWith(ALL), sees: false })).not.toHaveProperty('personal');
+  });
+
+  it('never takes the deleted flag from a request, and keeps the stored one', () => {
+    const all = { setup: setupWith(ALL), sees: true };
+    const sent = { extra: { phone: '9', [DELETED_KEY]: true } };
+    // a sent flag is dropped for an add and for a save of a person not deleted
+    expect(keptPerson(sent, { extra: {} }, all).extra).toEqual({ phone: '9' });
+    expect(keptPerson(sent, { extra: { phone: '1' } }, all).extra).toEqual({ phone: '9' });
+    // a stored one is kept, whatever is sent
+    const gone = { extra: { [DELETED_KEY]: true } };
+    expect(keptPerson({ extra: { phone: '9' } }, gone, all).extra).toEqual({
+      phone: '9',
+      [DELETED_KEY]: true,
+    });
+    expect(keptPerson({ extra: { [DELETED_KEY]: false } }, gone, all).extra).toEqual({
+      [DELETED_KEY]: true,
+    });
+    expect(isDeleted(gone)).toBe(true);
+    expect(isDeleted({ extra: { [DELETED_KEY]: 'yes' } })).toBe(false);
+    expect(isDeleted({ extra: {} })).toBe(false);
   });
 
   it('keeps on a save what the saver was not sent: by switch, by right and by what is absent', () => {

@@ -21,6 +21,7 @@ import {
   IconKey,
   IconKeyboard,
   IconLock,
+  IconTrash,
   IconQrcode,
   IconUser,
 } from '@tabler/icons-react';
@@ -39,6 +40,7 @@ import { SectionTitle } from '../components/molecules/SectionTitle';
 import { DoorCard } from '../components/organisms/DoorCard';
 import { DoorPage } from '../components/organisms/DoorPage';
 import { PageHeader } from '../components/organisms/PageHeader';
+import { DangerZone } from '../components/organisms/DangerZone';
 import { SectionCard } from '../components/organisms/SectionCard';
 import { CREDO_BRAND } from '../brand';
 import { headerLook } from '../frame/Shell';
@@ -48,7 +50,7 @@ import { ScanCard } from './ScanStates';
 import { SignUpCard, UnknownAddressSample } from './SignUpStates';
 import { ColourScope } from './ColourScope';
 import { PALETTES } from './palettes';
-import { WEIGHTS } from './tokens';
+import { ICON_SIZES, WEIGHTS } from './tokens';
 import { ChoiceStates } from './Choices';
 import { MenuStates } from './Menus';
 import { PhotoStates, PICTURE_ON_COLOUR } from './Photos';
@@ -359,6 +361,26 @@ function DetailFieldMarkSample() {
 function SectionTitleSample() {
   const { t } = useTranslation();
   return <SectionTitle icon={<IconBuilding size={14} />} label={t('settings.basics')} />;
+}
+
+/** The danger zone, with the person page's two rows. */
+function DangerZoneSample({ one }: { one?: boolean }) {
+  const { t } = useTranslation();
+  const rows = [
+    {
+      title: t('person.switchOff'),
+      line: t('person.lockLine'),
+      icon: <IconLock size={ICON_SIZES.field} />,
+      onAct: () => undefined,
+    },
+  ];
+  const remove = {
+    title: t('person.delete'),
+    line: t('person.deleteLine'),
+    icon: <IconTrash size={ICON_SIZES.field} />,
+    onAct: () => undefined,
+  };
+  return <DangerZone rows={one ? [remove] : [...rows, remove]} />;
 }
 
 /** The section card, with a field in it. */
@@ -1219,7 +1241,7 @@ export const ENTRIES: Entry[] = [
     name: 'PersonAvatar',
     kind: 'Marks',
     description:
-      'A person’s picture: their photo, or their letters on a tone made from their name. It is drawn small in a list’s row and large on the person’s page; its letters are a mark beside the name, so a reader of the screen skips them, and its photo is named by the person. Given an act to change the photo, it draws a camera at its corner, named for what it does.',
+      'A person’s picture: their photo, or their letters on a tone made from their name. It is drawn small in a list’s row and large on the person’s page (smaller on a phone); its letters are a mark beside the name, so a reader of the screen skips them, and its photo is named by the person. Given an act to change the photo, it draws a camera at its corner, named for what it does.',
     props:
       "name: string · letters: string · photo?: string | null · place: 'row' | 'page' · onChange?: () => void",
     useWhen: [
@@ -1741,6 +1763,24 @@ export const ENTRIES: Entry[] = [
   },
   {
     group: 'Organisms',
+    name: 'DangerZone',
+    kind: 'Cards',
+    description:
+      "The card of a record's dangerous acts: a card in the danger tone's light tint with a danger border, its title in capitals beside a warning triangle, and each act a bold title over a caption line with a framed icon button at the right, named by the title; the rows are parted by a dashed line. The buttons are not red: red is a delete's last step.",
+    props: 'rows: DangerRow[]',
+    useWhen: ['A record’s page gathers the acts that lock it out or remove it, in one place.'],
+    dontUseWhen: [
+      'An act that is not dangerous: that is a header’s ActionButton.',
+      'A block of details: that is SectionCard’s.',
+    ],
+    instead: 'SectionCard',
+    states: [
+      { name: 'Two rows', node: <DangerZoneSample /> },
+      { name: 'One row', node: <DangerZoneSample one /> },
+    ],
+  },
+  {
+    group: 'Organisms',
     name: 'RowList',
     kind: 'Lists',
     description:
@@ -1883,7 +1923,7 @@ export const ENTRIES: Entry[] = [
     name: 'PageHeader',
     kind: 'Headers',
     description:
-      "A page's heading, with what acts on the page beside it. A record's status is a chip beside the title, and a subtitle the line under it, dimmed and close to it; a record's picture (`lead`) stands before the title and its tags (`tags`) after it, before the chip. The title, its tags, its chip and its line are one block and the acts another, which wraps under the whole block where the width runs out, so a wrap never splits the title from its line. On a phone the acts are one row below the block (or, given `actsBeside`, beside the title where the words fit whole, and under it only where they do not), and a record's picture stands above its words, centred.",
+      "A page's heading, with what acts on the page beside it. A record's status is a chip beside the title, and a subtitle the line under it, dimmed and close to it; a record's picture (`lead`) stands before the title and its tags (`tags`) after it, before the chip. The title, its tags, its chip and its line are one block and the acts another, which wraps under the whole block where the width runs out, so a wrap never splits the title from its line. On a phone the acts are one row below the block (or, given `actsBeside`, beside the title where the words fit whole, and under it only where they do not), and a record's picture stays at the left of its words.",
     props:
       'title: string · actions?: ReactNode · status?: Status · subtitle?: string · lead?: ReactNode · tags?: ReactNode · actsBeside?: boolean',
     useWhen: ['A page opens with its title, and the actions that act on the whole page beside it.'],

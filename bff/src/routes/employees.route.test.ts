@@ -1701,3 +1701,125 @@ describe('A person’s short name and personal information reach only who may se
     expect(JSON.stringify(after)).toMatch(/000123456789/);
   });
 });
+
+describe('The root deletes a person, after a check: they are gone from every list and act, their record, code and history stay, and no one else may', () => {
+  const COPY = '/api/copies/staff';
+  const deleteUrl = (id: string) => `/api/employees/${id}/delete`;
+  /** A person added, with a session of their own. */
+  const added2 = async (t: Tenant, code: string) => {
+    const reply = await added(t.rootCall, { code });
+    const own = await signIn(t.app, { name: code, password: reply.password as string });
+    return {
+      id: reply.employee.employee.id,
+      version: reply.employee.version,
+      password: reply.password as string,
+      authId: own.body.authId,
+    };
+  };
+
+  it('answers 204 over the version read, writes the flag with archived, and the person leaves the list and the copy', async () => {
+    const t = await staffTenant(cs);
+    await added(t.rootCall, { code: 'EMP-2' });
+    const gone = await added2(t, 'EMP-1');
+
+    const done = await t.rootCall.send('POST', deleteUrl(gone.id), { version: gone.version });
+
+    expect(done.statusCode).toBe(204);
+    expect(await codes(t.rootCall)).toEqual(['EMP-2']);
+    const copy = staffCopySchema.parse((await t.rootCall.get(COPY)).json());
+    if (!copy.changed) throw new Error('a call with no version is answered whole');
+    expect(copy.data.people.map((one) => one.employee.code)).toEqual(['EMP-2']);
+    const stored = await t.client.getRecord(t.keys.employee(gone.id));
+    expect(employeeSchema.parse(stored?.data)).toMatchObject({
+      code: 'EMP-1',
+      archived: true,
+      extra: { isDeleted: true },
+    });
+    expect(await t.client.getRecord(t.keys.user('emp-1'))).not.toBeNull();
+  });
+
+  it('ends their session and refuses their password sign-in', async () => {
+    const t = await staffTenant(cs);
+    const gone = await added2(t, 'EMP-1');
+    expect((await me(t, gone.authId)).statusCode).toBe(200);
+
+    await t.rootCall.send('POST', deleteUrl(gone.id), { version: gone.version });
+
+    expect((await me(t, gone.authId)).statusCode).toBe(401);
+    expect(
+      (await signIn(t.app, { name: 'EMP-1', password: gone.password })).response.statusCode,
+    ).toBe(401);
+  });
+
+  it('answers 404 to a read, a save, an unlock, a password, a code and a second delete of them', async () => {
+    const t = await staffTenant(cs);
+    const gone = await added2(t, 'EMP-1');
+    const done = await t.rootCall.send('POST', deleteUrl(gone.id), { version: gone.version });
+    expect(done.statusCode).toBe(204);
+    const url = `/api/employees/${gone.id}`;
+
+    const replies = await Promise.all([
+      t.rootCall.get(url),
+      t.rootCall.send('PUT', url, { version: gone.version, name: 'Back', extra: {} }),
+      t.rootCall.send('POST', `${url}/restore`, { version: gone.version }),
+      t.rootCall.send('PUT', `${url}/password`, { password: null }),
+      t.rootCall.send('PUT', `${url}/code`, { version: gone.version, code: 'EMP-9' }),
+      t.rootCall.send('POST', deleteUrl(gone.id), { version: gone.version }),
+    ]);
+
+    expect(replies.map((reply) => reply.statusCode)).toEqual([404, 404, 404, 404, 404, 404]);
+  });
+
+  it('refuses a person with staff.canDelete, 403, and writes nothing', async () => {
+    const t = await staffTenant(cs);
+    const keeper = await t.staff('KEEPER', { own: { 'staff.canDelete': true } });
+    const target = await added2(t, 'EMP-1');
+    const before = await t.client.getRecord(t.keys.employee(target.id));
+
+    const refused = await keeper.call.send('POST', deleteUrl(target.id), {
+      version: target.version,
+    });
+
+    expect(refused.statusCode).toBe(403);
+    expect(await t.client.getRecord(t.keys.employee(target.id))).toEqual(before);
+  });
+
+  it('refuses a version that moved with a 409 carrying the person as stored, and writes nothing', async () => {
+    const t = await staffTenant(cs);
+    const target = await added2(t, 'EMP-1');
+    const moved = await t.rootCall.send('PUT', `/api/employees/${target.id}`, {
+      version: target.version,
+      name: 'Renamed',
+      extra: {},
+    });
+    expect(moved.statusCode).toBe(200);
+
+    const stale = await t.rootCall.send('POST', deleteUrl(target.id), { version: target.version });
+
+    expect(stale.statusCode).toBe(409);
+    expect(stale.json<{ current: unknown }>().current).toEqual(moved.json());
+    expect((await doc(t.rootCall, target.id)).employee.archived).toBe(false);
+  });
+
+  it('never takes the flag from an add or a save, and a save keeps the stored one', async () => {
+    const t = await staffTenant(cs);
+    const sent = await added(t.rootCall, { code: 'EMP-1', extra: { isDeleted: true, note: 'a' } });
+    expect(sent.employee.employee.extra).toEqual({ note: 'a' });
+    const saved = await t.rootCall.send('PUT', `/api/employees/${sent.employee.employee.id}`, {
+      version: sent.employee.version,
+      name: 'Mai Linh',
+      extra: { isDeleted: true },
+    });
+    expect(saved.statusCode).toBe(200);
+    expect(employeeDocSchema.parse(saved.json()).employee.extra).toEqual({});
+    expect(await codes(t.rootCall)).toEqual(['EMP-1']);
+  });
+
+  it('keeps their code taken: an add under it is refused 409', async () => {
+    const t = await staffTenant(cs);
+    const gone = await added2(t, 'EMP-1');
+    await t.rootCall.send('POST', deleteUrl(gone.id), { version: gone.version });
+
+    expect((await add(t.rootCall, { code: 'EMP-1' })).statusCode).toBe(409);
+  });
+});

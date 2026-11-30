@@ -1280,8 +1280,8 @@ export const WALKS: Walk[] = [
         path: 'main',
         scene: { path: personAt('EMP-0002') },
         sentence: {
-          en: 'A person’s page: details, note, how they sign in',
-          vi: 'Trang của một người: thông tin, ghi chú, cách đăng nhập',
+          en: 'A person’s page: details, note, how they sign in, and the danger zone at its foot',
+          vi: 'Trang của một người: thông tin, ghi chú, cách đăng nhập, và vùng nguy hiểm ở cuối',
         },
         question: 'Is anything missing from a person’s page?',
       },
@@ -1325,13 +1325,14 @@ export const WALKS: Walk[] = [
         path: 'main',
         scene: {
           path: personAt('EMP-0006'),
-          steps: [{ press: 'person.moreActs' }, { press: 'person.switchOff' }],
+          steps: [{ press: 'person.switchOff' }],
         },
         sentence: {
-          en: 'Mark as left, after a check: their sign-in stops at once, their record is kept',
-          vi: 'Cho nghỉ việc, sau khi hỏi lại: đăng nhập dừng ngay, hồ sơ vẫn được giữ',
+          en: 'Lock the staff account from the danger zone, after a check: their sign-in stops at once, their record is kept',
+          vi: 'Khóa tài khoản nhân viên từ vùng nguy hiểm, sau khi hỏi lại: đăng nhập dừng ngay, hồ sơ vẫn được giữ',
         },
-        question: 'Is “Mark as left” the word for someone who left, and is the check clear?',
+        question:
+          'Is “Lock staff account” the word for stopping someone’s access, and is the check clear?',
       },
       {
         id: 'staff-8-left',
@@ -1339,10 +1340,10 @@ export const WALKS: Walk[] = [
         path: 'main',
         scene: { path: '/staff?status=inactive' },
         sentence: {
-          en: 'Left: people who left, by the status choice',
-          vi: 'Đã nghỉ việc: người đã nghỉ việc, theo lựa chọn trạng thái',
+          en: 'Locked: locked accounts, by the status choice',
+          vi: 'Đã khóa: tài khoản đã khóa, theo lựa chọn trạng thái',
         },
-        question: 'Should the admin find people who left this way?',
+        question: 'Should the admin find locked accounts this way?',
       },
       {
         id: 'staff-9-code-taken',
@@ -1549,10 +1550,10 @@ export const WALKS: Walk[] = [
           steps: [{ press: 'person.switchOn' }, { press: 'person.switchOnConfirm' }],
         },
         sentence: {
-          en: 'Someone who left, brought back: the record as it was, and they sign in as before',
-          vi: 'Người đã nghỉ việc, được cho làm lại: hồ sơ như cũ, và họ đăng nhập như trước',
+          en: 'A locked account, unlocked: the record as it was, and they sign in as before',
+          vi: 'Tài khoản đã khóa, được mở khóa: hồ sơ như cũ, và họ đăng nhập như trước',
         },
-        question: 'Is anything lost from the record of someone brought back?',
+        question: 'Is anything lost from the record of someone unlocked?',
       },
       {
         id: 'staff-24-email-sign-in',
@@ -1803,10 +1804,10 @@ export const WALKS: Walk[] = [
         path: 'main',
         scene: { path: '/staff', steps: [{ press: 'person.moreActs' }] },
         sentence: {
-          en: 'A row’s menu: the quick view, the page, editing, a new code, and marking as left last',
-          vi: 'Menu của một dòng: xem nhanh, mở hồ sơ, sửa, đổi mã, và cho nghỉ việc ở cuối',
+          en: 'A row’s menu: the quick view, the page, editing and a new code',
+          vi: 'Menu của một dòng: xem nhanh, mở hồ sơ, sửa và đổi mã',
         },
-        question: 'Are these the acts the admin wants from a row, with leaving last?',
+        question: 'Are these the acts the admin wants from a row?',
       },
       {
         id: 'staff-40-switch-asks',
@@ -1868,6 +1869,20 @@ export const WALKS: Walk[] = [
         },
         question:
           'Does the list narrow by contract type and by a contract date formula, and do the headings’ buttons show it?',
+      },
+      {
+        id: 'staff-44-delete',
+        number: 44,
+        path: 'main',
+        scene: {
+          path: personAt('EMP-0007'),
+          steps: [{ press: 'person.delete' }, { fill: 'person.deleteCodeLabel', text: 'EMP-0007' }],
+        },
+        sentence: {
+          en: 'Deleting a person: the question says what goes and what stays, and the red button waits for the staff code',
+          vi: 'Xóa một nhân viên: câu hỏi nói rõ cái gì mất và cái gì còn, và nút đỏ chờ mã nhân viên',
+        },
+        question: 'Is deleting a person guarded enough, and does it say what stays?',
       },
     ],
   },

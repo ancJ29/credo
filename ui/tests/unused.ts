@@ -37,6 +37,7 @@ export const staffCalls = {
   savePicture: down,
   archiveEmployee: down,
   restoreEmployee: down,
+  deleteEmployee: down,
   listOrders: down,
   getOrder: down,
   createOrder: down,

@@ -15,6 +15,8 @@ import {
   employeeSchema,
   IMPORT_ROUTE,
   importCallSchema,
+  DELETED_KEY,
+  isDeleted,
   type ImportResult,
   keptPerson,
   keptSetupParts,
@@ -158,7 +160,8 @@ async function docOf(
 
 async function mustFind(storage: TenantStorage, id: string) {
   const found = await readEmployee(storage, storage.tenantId, id);
-  if (!found) throw new HttpError(404, 'Not found');
+  // A deleted person is gone to every caller, though their record stays.
+  if (!found || isDeleted(found.employee)) throw new HttpError(404, 'Not found');
   return found;
 }
 
@@ -245,7 +248,7 @@ async function raiseGiven(storage: TenantStorage, prefix: string, number: number
 /** The person as stored now, for an answer; none if they are gone. */
 async function newest(storage: TenantStorage, id: string, viewer: PersonViewer) {
   const found = await readEmployee(storage, storage.tenantId, id);
-  return found ? await docOf(storage, found, viewer) : null;
+  return found && !isDeleted(found.employee) ? await docOf(storage, found, viewer) : null;
 }
 
 /** A department or a position the save removes is refused while anyone working holds it. A person
@@ -328,7 +331,9 @@ function registerStaffReads(app: FastifyInstance, deps: Deps) {
     const who = await signedIn(request);
     mustCan(who, 'staff.canView');
     const viewer = await viewerOf(request.storage, who);
-    const employees = (await everyone(request.storage)).map((person) => personFor(person, viewer));
+    const employees = (await everyone(request.storage))
+      .filter((person) => !isDeleted(person))
+      .map((person) => personFor(person, viewer));
     employees.sort(byCode);
     return { employees };
   });
@@ -666,6 +671,39 @@ function registerStaffChanges(app: FastifyInstance, deps: Deps) {
         (user) => user.employeeId === found.employee.id,
       );
       return await newest(request.storage, found.employee.id, viewer);
+    },
+  );
+
+  /** A person deleted, the root's alone: the one write over the version read sets the flag off and
+   * `extra.isDeleted`, the sessions are ended as the lock ends them, and the answer is 204. The record,
+   * its history, its code and its email stay; every read and act then answers 404. */
+  app.post(
+    employeeRoutes.delete(':id'),
+    { ...forClient, config: { audit: 'employee.delete' } },
+    async (request, reply) => {
+      const who = await signedIn(request);
+      const entry = declare(request, personOf(who), paramsOf(request).id);
+      mustBeRoot(who);
+      const viewer = await viewerOf(request.storage, who);
+      const found = await mustFind(request.storage, idOf(request));
+      const body = parse(archiveEmployeeRequestSchema, request.body);
+      const deleted: Employee = {
+        ...found.employee,
+        archived: true,
+        extra: { ...found.employee.extra, [DELETED_KEY]: true },
+      };
+      const key = recordKeys.tenant(request.tenantId).employee(found.employee.id);
+      if ((await request.storage.putRecord(key, deleted, body.version)) === 'moved') {
+        throw conflict(await newest(request.storage, found.employee.id, viewer));
+      }
+      entry.saved(found.employee, deleted);
+      await endSessions(
+        request.storage,
+        request.tenantId,
+        normaliseSignInName(found.employee.code),
+        (user) => user.employeeId === found.employee.id,
+      );
+      return reply.status(204).send();
     },
   );
 

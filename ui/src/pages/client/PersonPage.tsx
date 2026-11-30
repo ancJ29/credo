@@ -10,32 +10,37 @@ import {
   type StaffSetup,
   staffConfig,
 } from '@credo/shared';
-import { Group, Stack } from '@mantine/core';
+import { Group, SimpleGrid, Stack } from '@mantine/core';
 import {
   IconKey,
   IconLock,
+  IconLockOpen,
   IconMail,
   IconPencil,
-  IconPower,
+  IconPhone,
   IconQrcode,
-  IconUserCheck,
+  IconTrash,
 } from '@tabler/icons-react';
 import { useQueryClient } from '@tanstack/react-query';
-import { type SubmitEvent, useEffect, useRef, useState } from 'react';
+import { type ReactNode, type SubmitEvent, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useLocation, useParams } from 'react-router';
+import { useLocation, useNavigate, useParams } from 'react-router';
 import { ActionButton } from '../../components/atoms/ActionButton';
+import { BackLink } from '../../components/atoms/BackLink';
 import { ActionMenu, type MenuAct } from '../../components/atoms/ActionMenu';
 import { PersonAvatar } from '../../components/atoms/PersonAvatar';
 import { FormMessage } from '../../components/molecules/FormMessage';
+import { DangerZone, type DangerRow } from '../../components/organisms/DangerZone';
 import { PageTabs } from '../../components/organisms/PageTabs';
 import { SaveBar } from '../../components/organisms/SaveBar';
+import { PageState } from '../../components/organisms/PageState';
 import { Loaded } from '../../frame/Loaded';
 import { ICON_SIZES } from '../../design-system/tokens';
 import { shownDay } from '../../day';
 import { type PageProps, refusal, useLoad } from '../../page';
-import { putDoc, useCopy } from '../../copies';
+import { dropDoc, putDoc, useCopy } from '../../copies';
 import { CodeDialog } from '../../parts/CodeDialog';
+import { DeleteStaffDialog } from '../../parts/DeleteStaffDialog';
 import { EmailDialog } from '../../parts/EmailDialog';
 import { mergeExtra, ownStored, refusedFields } from '../../parts/ownFields';
 import { PageShell } from '../../parts/PageShell';
@@ -104,6 +109,8 @@ type FormProps = {
   onReload: () => void;
   /** A person switched off or back on: the doc the service answered with. */
   onSwitched: (doc: EmployeeDoc) => void;
+  /** The root deleted the person: the page leaves for the list. */
+  onDeleted: () => void;
   /** A dialog met a newer record: the staff copy is checked, so the next press goes over it. */
   onDialogConflict: () => void;
   onPasswordGiven: () => void;
@@ -147,7 +154,7 @@ function PersonForm({
   const [own, setOwn] = useState(drawn.employee.permissions);
   // The dialog a header act opened over the page, if one is.
   const [dialog, setDialog] = useState<
-    'password' | 'qr' | 'code' | 'email' | 'photo' | 'switch' | null
+    'password' | 'qr' | 'code' | 'email' | 'photo' | 'switch' | 'delete' | null
   >(null);
 
   // A value refused after a try is said at its field until it fits.
@@ -244,48 +251,55 @@ function PersonForm({
   // Each act of the header is shown to whom the server lets do it, as the person stands.
   const canSwitch = can(user, 'staff.canDelete');
   const phone = usePhone();
-  const more: MenuAct[] = [
-    // On a phone the password act is the first of the menu, so the header is one row of the three main acts.
-    ...(phone && user.root && working && !editing
+  // A phone has no menu: its acts are the grid's, and the code's change is in the sign-in tab.
+  const more: MenuAct[] = phone
+    ? []
+    : [
+        ...(user.root && working && !editing
+          ? [
+              {
+                label: t('person.openCode'),
+                icon: <IconKey size={ICON_SIZES.field} />,
+                onClick: () => setDialog('code'),
+              },
+            ]
+          : []),
+        ...(user.root && working && !editing && fields.email
+          ? [
+              {
+                label: t('person.emailOpen'),
+                icon: <IconMail size={ICON_SIZES.field} />,
+                onClick: () => setDialog('email'),
+              },
+            ]
+          : []),
+      ];
+  // The dangerous acts are the zone's alone, on the profile tab, and not while the details are boxes:
+  // the lock for whoever may, the delete for the root, locked person or not.
+  const dangerRows: DangerRow[] = [
+    ...(canSwitch && working
       ? [
           {
-            label: t('person.openPassword'),
+            title: t('person.switchOff'),
+            line: t('person.lockLine'),
             icon: <IconLock size={ICON_SIZES.field} />,
-            onClick: () => setDialog('password'),
+            onAct: () => setDialog('switch'),
           },
         ]
       : []),
-    ...(user.root && working && !editing
+    ...(user.root
       ? [
           {
-            label: t('person.openCode'),
-            icon: <IconKey size={ICON_SIZES.field} />,
-            onClick: () => setDialog('code'),
-          },
-        ]
-      : []),
-    ...(user.root && working && !editing && fields.email
-      ? [
-          {
-            label: t('person.emailOpen'),
-            icon: <IconMail size={ICON_SIZES.field} />,
-            onClick: () => setDialog('email'),
-          },
-        ]
-      : []),
-    ...(canSwitch && working && !editing
-      ? [
-          {
-            label: t('person.switchOff'),
-            icon: <IconPower size={ICON_SIZES.field} />,
-            onClick: () => setDialog('switch'),
-            danger: true,
+            title: t('person.delete'),
+            line: t('person.deleteLine'),
+            icon: <IconTrash size={ICON_SIZES.field} />,
+            onAct: () => setDialog('delete'),
           },
         ]
       : []),
   ];
   const header = (
-    <Group gap="xs" wrap={phone ? 'nowrap' : 'wrap'}>
+    <Group gap="xs">
       {user.root && working && fields.qr && !editing && (
         <ActionButton
           meaning="other"
@@ -295,7 +309,7 @@ function PersonForm({
           {t('person.openQr')}
         </ActionButton>
       )}
-      {!phone && user.root && working && !editing && (
+      {user.root && working && !editing && (
         <ActionButton
           meaning="other"
           icon={<IconLock size={ICON_SIZES.button} />}
@@ -307,7 +321,7 @@ function PersonForm({
       {canSwitch && !working && (
         <ActionButton
           meaning="other"
-          icon={<IconUserCheck size={ICON_SIZES.button} />}
+          icon={<IconLockOpen size={ICON_SIZES.button} />}
           onClick={() => setDialog('switch')}
         >
           {t('person.switchOn')}
@@ -325,6 +339,121 @@ function PersonForm({
       {more.length > 0 && <ActionMenu label={t('person.moreActs')} acts={more} />}
     </Group>
   );
+  // On a phone the acts are one block under the header, two to a row, each with its words whole: the sign-in
+  // acts first, the call, and the page's one main act last; a locked person's unlock and the editing's one
+  // quiet row take the whole row, since their words do not fit half of it.
+  const number = draftOf(doc, customFields).phone;
+  const callable = number.replace(/[\s.-]/g, '');
+  const phoneActs: { key: string; whole?: boolean; button: ReactNode }[] = editing
+    ? [
+        {
+          key: 'stop',
+          whole: true,
+          button: (
+            <ActionButton wide meaning="quiet" onClick={() => onEditing(false)}>
+              {t('person.stopEdit')}
+            </ActionButton>
+          ),
+        },
+      ]
+    : [
+        ...(user.root && working && fields.qr
+          ? [
+              {
+                key: 'qr',
+                button: (
+                  <ActionButton
+                    wide
+                    meaning="other"
+                    icon={<IconQrcode size={ICON_SIZES.button} />}
+                    onClick={() => setDialog('qr')}
+                  >
+                    {t('person.openQr')}
+                  </ActionButton>
+                ),
+              },
+            ]
+          : []),
+        ...(user.root && working
+          ? [
+              {
+                key: 'password',
+                button: (
+                  <ActionButton
+                    wide
+                    meaning="other"
+                    icon={<IconLock size={ICON_SIZES.button} />}
+                    onClick={() => setDialog('password')}
+                  >
+                    {t('person.openPassword')}
+                  </ActionButton>
+                ),
+              },
+            ]
+          : []),
+        ...(canSwitch && !working
+          ? [
+              {
+                key: 'unlock',
+                whole: true,
+                button: (
+                  <ActionButton
+                    wide
+                    meaning="other"
+                    icon={<IconLockOpen size={ICON_SIZES.button} />}
+                    onClick={() => setDialog('switch')}
+                  >
+                    {t('person.switchOn')}
+                  </ActionButton>
+                ),
+              },
+            ]
+          : []),
+        ...(callable
+          ? [
+              {
+                key: 'call',
+                button: (
+                  <ActionButton
+                    wide
+                    meaning="other"
+                    icon={<IconPhone size={ICON_SIZES.button} />}
+                    href={`tel:${callable}`}
+                  >
+                    {t('staff.call')}
+                  </ActionButton>
+                ),
+              },
+            ]
+          : []),
+        ...(editable
+          ? [
+              {
+                key: 'edit',
+                button: (
+                  <ActionButton
+                    wide
+                    meaning="main"
+                    icon={<IconPencil size={ICON_SIZES.button} />}
+                    onClick={() => onEditing(true)}
+                  >
+                    {t('person.edit')}
+                  </ActionButton>
+                ),
+              },
+            ]
+          : []),
+      ];
+  const acts =
+    phone && phoneActs.length > 0 ? (
+      <SimpleGrid cols={2} spacing="xs">
+        {phoneActs.map(({ key, whole, button }) => (
+          <div key={key} style={whole ? { gridColumn: '1 / -1' } : undefined}>
+            {button}
+          </div>
+        ))}
+      </SimpleGrid>
+    ) : null;
   const close = () => setDialog(null);
 
   const profile = (
@@ -343,6 +472,8 @@ function PersonForm({
           newer={editing ? newer : {}}
           today={page.today()}
           onOpenCode={() => setDialog('code')}
+          withoutBasic={phone && !editing}
+          danger={!editing && dangerRows.length > 0 ? <DangerZone rows={dangerRows} /> : undefined}
         />
         {editing && changed.length > 0 && (
           <SaveBar
@@ -371,6 +502,9 @@ function PersonForm({
           passkeys={passkeys}
           onPasskeysRemoved={onPasskeysRemoved}
           onOpenEmail={() => setDialog('email')}
+          onOpenCode={
+            phone && user.root && working && !editing ? () => setDialog('code') : undefined
+          }
         />
       ),
     },
@@ -427,7 +561,8 @@ function PersonForm({
     employee.code,
     unitName(employee.department, setup.departments),
     unitName(employee.position, setup.positions),
-    phoneShown(draftOf(doc, customFields).phone),
+    // the call act carries the number on a phone
+    phone ? '' : phoneShown(number),
   ]
     .filter((part) => part)
     .join(' · ');
@@ -435,7 +570,7 @@ function PersonForm({
   return (
     <PageShell
       title={employee.name}
-      actions={header}
+      actions={phone ? undefined : header}
       back={{
         href: `/staff${typeof listed === 'string' ? listed : ''}`,
         children: t('staff.back'),
@@ -445,6 +580,7 @@ function PersonForm({
       lead={lead}
       status="ready"
     >
+      {acts}
       {employee.archived && (
         <FormMessage kind="info" standing>
           {t('person.archived')}
@@ -509,6 +645,16 @@ function PersonForm({
           onConflict={actions.onDialogConflict}
         />
       )}
+      {dialog === 'delete' && (
+        <DeleteStaffDialog
+          page={page}
+          person={employee}
+          version={doc.version}
+          onClose={close}
+          onDeleted={actions.onDeleted}
+          onConflict={actions.onDialogConflict}
+        />
+      )}
       {dialog === 'switch' && (
         <SwitchOffDialog
           page={page}
@@ -550,9 +696,11 @@ const ownChange = (was: EmployeeDoc, next: EmployeeDoc): EmployeeDoc => {
  * was typed. */
 export function PersonPage(page: PageProps) {
   const { api } = page;
+  const { t } = useTranslation();
   const { id = '' } = useParams();
-  const routed = useLocation().state as { edit?: unknown } | null;
+  const routed = useLocation().state as { edit?: unknown; list?: unknown } | null;
   const client = useQueryClient();
+  const navigate = useNavigate();
   const copy = useCopy('staff', page);
   const [opened] = useState(() => Date.now());
   const doc = copy.data?.people.find((one) => one.employee.id === id) ?? null;
@@ -609,13 +757,13 @@ export function PersonPage(page: PageProps) {
   const [editing, setEditing] = useState(() => routed?.edit === true);
   const [tab, setTab] = useState('profile');
 
+  // A person still missing after a check made since the page opened is not there: deleted, or no such address.
+  const notThere = missing && checkedSince && !copy.checking && copy.status !== 'failed';
   const status =
     copy.status === 'failed' || photoRead.status === 'failed' || passkeysRead.status === 'failed'
       ? 'failed'
       : missing
-        ? checkedSince && !copy.checking
-          ? 'failed'
-          : 'loading'
+        ? 'loading'
         : doc === null || photoRead.status === 'loading' || passkeysRead.status === 'loading'
           ? 'loading'
           : 'ready';
@@ -656,6 +804,19 @@ export function PersonPage(page: PageProps) {
       (kind) => setOutcome(kind === 'forbidden' ? 'forbidden' : 'failed'),
     );
     setSaving(false);
+  }
+
+  if (notThere) {
+    const back = {
+      href: `/staff${typeof routed?.list === 'string' ? routed.list : ''}`,
+      children: t('staff.back'),
+    };
+    return (
+      <Stack gap="lg">
+        <BackLink {...back} />
+        <PageState state="notFound">{t('person.notThere')}</PageState>
+      </Stack>
+    );
   }
 
   return (
@@ -718,6 +879,14 @@ export function PersonPage(page: PageProps) {
           onSwitched={(next) => {
             took(next);
             setEditing(false);
+          }}
+          onDeleted={() => {
+            // The list as it was left, and the line that says who went; the copy then drops them, so
+            // the page never draws itself without them.
+            void navigate(`/staff${typeof routed?.list === 'string' ? routed.list : ''}`, {
+              state: { deleted: doc.employee.name },
+            });
+            dropDoc(client, 'staff', id);
           }}
           onDialogConflict={() => void copy.check()}
           onPasswordGiven={() => setGavePassword(true)}

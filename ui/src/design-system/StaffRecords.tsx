@@ -7,7 +7,6 @@ import {
   IconLock,
   IconPencil,
   IconPhone,
-  IconPower,
   IconQrcode,
 } from '@tabler/icons-react';
 import { Group, NativeSelect, Stack, Text } from '@mantine/core';
@@ -88,12 +87,6 @@ function useSampleRecords(plain?: boolean): RecordItem[] {
           label: t('person.openCode'),
           icon: <IconKey size={ICON_SIZES.field} />,
           onClick: nothing,
-        },
-        {
-          label: t('person.switchOff'),
-          icon: <IconPower size={ICON_SIZES.field} />,
-          onClick: nothing,
-          danger: true,
         },
       ],
     };
@@ -189,7 +182,6 @@ export function SheetSample({ openAtStart }: { openAtStart?: boolean }): ReactNo
         ]}
         foot={{
           main: { label: t('staff.openFull'), onClick: close },
-          start: { label: t('person.switchOff'), onClick: close, danger: true },
         }}
       />
     </>

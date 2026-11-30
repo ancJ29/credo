@@ -256,6 +256,15 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
     await press(words.person.moreActs);
     await page.getByRole('menuitem', { name: item, exact: true }).click();
   };
+  /** The code's dialog: the ⋯ menu's act from 768 up; on a phone, which has no menu, the button under the sign-in name in the sign-in tab. */
+  const openCode = async () => {
+    if (width >= WIDTHS.tablet) {
+      await fromMenu(words.person.openCode);
+    } else {
+      await tab(words.person.tab.signIn);
+      await press(words.person.openCode);
+    }
+  };
   /** A form's heading is clicked, so no field is left focused for the picture. */
   const unfocus = () => page.getByRole('heading', { level: 2 }).click();
   /** The same inside a dialog standing over the page: its own heading. */
@@ -380,21 +389,15 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
     // the new password is a 401", and bff/src/calling/password.test.ts as for screen 3.
     await open(page, language, { path: '/staff' });
     await personNamed(page, 'Bùi Ngọc Anh', language);
-    // On a phone the password act is the first of the "…" menu, the header holding the three main acts.
-    if (width >= WIDTHS.tablet) {
-      await press(words.person.openPassword);
-    } else {
-      await press(words.person.moreActs);
-      await page.getByRole('menuitem', { name: words.person.openPassword, exact: true }).click();
-    }
+    await press(words.person.openPassword);
     await pressInDialog(words.person.passwordSet);
     await expect(page.getByLabel(words.person.passwordShown)).toBeVisible();
     await at('staff-6-password', [page.getByLabel(words.person.passwordShown)]);
 
-    // 7. Switching off, after a check in a dialog.
+    // 7. Locking the account from the person's danger zone, after a check in a dialog.
     await open(page, language, { path: '/staff' });
     await personNamed(page, 'Đặng Hoài Nam', language);
-    await fromMenu(words.person.switchOff);
+    await press(words.person.switchOff);
     await expect(
       page
         .getByRole('dialog')
@@ -514,7 +517,7 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
     // 15. A code changed: the page says the person signs in with the new one.
     await open(page, language, { path: '/staff' });
     await personNamed(page, 'Phạm Quốc Bảo', language);
-    await fromMenu(words.person.openCode);
+    await openCode();
     await typed(words.person.codeNew, 'nv-12');
     await press(words.person.codeSet);
     await expect(page.getByRole('status')).toHaveText(
@@ -609,10 +612,7 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
     await press(words.person.switchOn);
     await pressInDialog(words.person.switchOnConfirm);
     await expect(
-      page.getByRole('button', {
-        name: width >= WIDTHS.tablet ? words.person.openPassword : words.person.moreActs,
-        exact: true,
-      }),
+      page.getByRole('button', { name: words.person.openPassword, exact: true }),
     ).toBeVisible();
     await at('staff-23-back-on');
 
@@ -748,7 +748,7 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
   // 36. A new code already taken: the data set's EMP-0003, refused at its field with its holder named.
   await open(page, language, { path: '/staff' });
   await personNamed(page, 'Phạm Quốc Bảo', language);
-  await fromMenu(words.person.openCode);
+  await openCode();
   await typed(words.person.codeNew, 'EMP-0003');
   await press(words.person.codeSet);
   await expect(
@@ -943,6 +943,25 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
   });
   await expect(title(words.staff.title)).toBeVisible();
   await at('staff-43-filtered');
+
+  // 44. Deleting a person, after a question that says what goes and what stays: the red button waits for the staff
+  // code. A person of the data set that no later step reads. The picture is the question with the code typed; then
+  // the red button is pressed, and with no picture the list's line is seen and the person is not in the list.
+  await open(page, language, { path: '/staff' });
+  await personNamed(page, 'Bùi Ngọc Anh', language);
+  await press(words.person.delete);
+  await typed(words.person.deleteCodeLabel, 'EMP-0007');
+  await expect(
+    page.getByRole('dialog').getByRole('button', { name: words.person.delete, exact: true }),
+  ).toBeEnabled();
+  await at('staff-44-delete');
+  await pressInDialog(words.person.delete);
+  await expect(
+    page.getByText(words.staff.deleted.replace('{{name}}', 'Bùi Ngọc Anh')),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('main').getByRole('button', { name: 'Bùi Ngọc Anh', exact: true }),
+  ).toHaveCount(0);
 
   // The office's walk: people signed in by their code, as their permissions allow.
   await open(page, language, { path: '/staff', as: 'EMP-0001' });

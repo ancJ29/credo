@@ -8,6 +8,7 @@ import {
 } from '@credo/shared';
 import { NativeSelect, Stack, Textarea, TextInput } from '@mantine/core';
 import { IconBuilding, IconId, IconNote, IconPhone, IconUser } from '@tabler/icons-react';
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { DetailField } from '../components/molecules/DetailField';
@@ -42,6 +43,10 @@ type Props = {
   today: string;
   /** The root's way to the code's dialog, beside the code in the boxes. */
   onOpenCode?: () => void;
+  /** The card of the person's dangerous acts, drawn last in the side (below 992, last of the tab); none while the person is edited or where no act is the viewer's. */
+  danger?: ReactNode;
+  /** Leaves out the basic card while the person is read, where the page's header already shows each of its values (a phone's). */
+  withoutBasic?: boolean;
 };
 
 /** The Profile tab of a person's page: the basic details, contacts, note, personal information and the company's own fields, read as text, or as boxes while the person is edited in place. */
@@ -58,6 +63,8 @@ export function PersonProfile({
   newer,
   today,
   onOpenCode,
+  danger,
+  withoutBasic,
 }: Props) {
   const { t, i18n } = useTranslation();
   const language = i18n.language as Language;
@@ -264,13 +271,13 @@ export function PersonProfile({
     <DetailColumns
       main={
         <Stack gap="lg">
-          {basic}
+          {!withoutBasic && basic}
           {contact}
           {note}
         </Stack>
       }
       side={
-        seesPersonal || own ? (
+        seesPersonal || own || danger ? (
           <Stack gap="lg">
             {seesPersonal &&
               (editing ? (
@@ -286,6 +293,7 @@ export function PersonProfile({
                 personalRead
               ))}
             {own}
+            {danger}
           </Stack>
         ) : undefined
       }

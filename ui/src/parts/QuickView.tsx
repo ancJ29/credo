@@ -29,9 +29,9 @@ import {
 import { keepsPersonal, personalTextsOf } from './personalFields';
 
 /** What a quick view's acts ask of the list: the dialog an act opens (the quick view closes first), or the person's page. */
-export type QuickAct = 'edit' | 'password' | 'qr' | 'switch' | 'open';
+export type QuickAct = 'edit' | 'password' | 'qr' | 'open';
 
-/** A person's quick view over the staff list, from the staff copy and with no call of its own: their avatar, name, status, the short name (where it says more than the given name) and code, the acts that may be done (edit, password, QR code, call), their contact, personal information, own fields and sign-in, and at its foot switching off or back on and the full page. */
+/** A person's quick view over the staff list, from the staff copy and with no call of its own: their avatar, name, status, the short name (where it says more than the given name) and code, the acts that may be done (edit, password, QR code, call), their contact, personal information, own fields and sign-in, and at its foot the full page. */
 export function QuickView({
   page,
   doc,
@@ -178,13 +178,6 @@ export function QuickView({
       sections={sections}
       foot={{
         main: { label: t('staff.openFull'), onClick: () => onAct('open') },
-        start: may.switch
-          ? {
-              label: t(employee.archived ? 'person.switchOn' : 'person.switchOff'),
-              onClick: () => onAct('switch'),
-              danger: !employee.archived,
-            }
-          : undefined,
       }}
     />
   );

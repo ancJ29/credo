@@ -1,5 +1,5 @@
 import type { Employee, EmployeeDoc } from '@credo/shared';
-import { IconPower, IconUserCheck } from '@tabler/icons-react';
+import { IconLock, IconLockOpen } from '@tabler/icons-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Dialog } from '../components/organisms/Dialog';
@@ -57,6 +57,7 @@ export function SwitchOffDialog({
     <Dialog
       opened
       onClose={onClose}
+      sheet
       title={t(back ? 'person.switchOnTitle' : 'person.switchOffTitle', { name: person.name })}
       problem={problem ?? undefined}
       acts={{
@@ -72,12 +73,12 @@ export function SwitchOffDialog({
         back
           ? {
               tone: 'success',
-              icon: <IconUserCheck size={ICON_SIZES.mark} />,
+              icon: <IconLockOpen size={ICON_SIZES.mark} />,
               lines: [t('person.switchOnSignIn', { name }), t('person.switchOnKept')],
             }
           : {
               tone: 'danger',
-              icon: <IconPower size={ICON_SIZES.mark} />,
+              icon: <IconLock size={ICON_SIZES.mark} />,
               lines: [
                 t('person.switchOffSignOut', { name }),
                 t('person.switchOffKept'),
