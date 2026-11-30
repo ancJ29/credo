@@ -1,16 +1,26 @@
 import { DEMO_EMPLOYEES, DEMO_STAFF_SETUP } from '@credo/shared/demo';
 import { describe, expect, it } from 'vitest';
 import {
+  BLANK,
   type Criteria,
   criteriaOf,
-  folded,
+  known,
   lowerFirst,
   matches,
+  ordered,
   paramsOf,
   wordsShown,
 } from './staffFilter';
 
-const none: Criteria = { q: '', department: '', position: '', status: 'active', choices: {} };
+const none: Criteria = {
+  q: '',
+  department: '',
+  position: '',
+  status: 'active',
+  values: {},
+  formulas: {},
+  sort: null,
+};
 const shown = {
   setup: DEMO_STAFF_SETUP,
   language: 'en' as const,
@@ -26,13 +36,15 @@ describe('the staff list’s search and filters', () => {
       department: 'd1',
       position: 'p1',
       status: 'inactive' as const,
-      choices: { contract: 'permanent', plate: '' },
+      values: { contract: ['permanent'], plate: [] },
+      formulas: {},
+      sort: null,
     };
     const written = paramsOf(set);
     expect(written.toString()).toBe(
       'q=nguyen+lan&department=d1&position=p1&status=inactive&f.contract=permanent',
     );
-    expect(criteriaOf(written)).toEqual({ ...set, choices: { contract: 'permanent' } });
+    expect(criteriaOf(written)).toEqual({ ...set, values: { contract: ['permanent'] } });
     expect(criteriaOf(new URLSearchParams(''))).toEqual(none);
     // a choice with no value, and an address with anything else, are not criteria
     expect(criteriaOf(new URLSearchParams('f.contract=&other=1&left=0'))).toEqual(none);
@@ -48,14 +60,6 @@ describe('the staff list’s search and filters', () => {
     expect(criteriaOf(new URLSearchParams('status=gone')).status).toBe('active');
     expect(criteriaOf(new URLSearchParams('left=1')).status).toBe('all');
     expect(criteriaOf(new URLSearchParams('left=0')).status).toBe('active');
-  });
-
-  it('folds case, accents and đ, so Vietnamese is found as it is typed with or without its marks', () => {
-    expect(folded('Nguyễn Thị Đào')).toBe('nguyen thi dao');
-    expect(folded('đặng')).toBe('dang');
-    expect(folded('ĐẶNG')).toBe('dang');
-    // a letter composed of two code points folds as one of one
-    expect(folded('bảo')).toBe(folded('bảo'));
   });
 
   it('Search finds a person by any word the list shows: every typed word is among them, and a field not shown is not', () => {
@@ -99,8 +103,8 @@ describe('the staff list’s search and filters', () => {
     expect(test(driver, { department: delivery })).toBe(true);
     expect(test(driver, { department: delivery, position: trainee })).toBe(false);
     expect(test(driver, { position: trainee })).toBe(false);
-    expect(test(driver, { choices: { contract: 'permanent' } })).toBe(true);
-    expect(test(driver, { choices: { contract: 'probation' } })).toBe(false);
+    expect(test(driver, { values: { contract: ['permanent'] } })).toBe(true);
+    expect(test(driver, { values: { contract: ['probation'] } })).toBe(false);
     expect(test(left, {})).toBe(false);
     expect(test(left, { status: 'all' })).toBe(true);
     expect(test(left, { status: 'inactive' })).toBe(true);
@@ -108,6 +112,123 @@ describe('the staff list’s search and filters', () => {
     expect(test(driver, { status: 'all' })).toBe(true);
     // a person in no department is in no department's filter
     expect(test(named('Bùi Ngọc Anh'), { department: delivery })).toBe(false);
+  });
+});
+
+describe('the staff list’s order, values and formulas', () => {
+  const sorted = (criteria: Partial<Criteria>, people = DEMO_EMPLOYEES) =>
+    ordered(people, { ...none, status: 'all', ...criteria }, shown).map((person) => person.name);
+  const person = (name: string, extra: Partial<(typeof DEMO_EMPLOYEES)[number]> = {}) => ({
+    ...DEMO_EMPLOYEES[0],
+    id: name,
+    name,
+    archived: false,
+    ...extra,
+  });
+
+  it('Names sort A to Z and Z to A in Vietnamese order, ties keep the code order, and people who left stay last under all', () => {
+    const people = [
+      person('Đặng An'),
+      person('Dương Bình'),
+      person('Lê Chi'),
+      person('Lê Chi', { id: 'second' }),
+      person('Ân Hà', { archived: true }),
+    ];
+    const up = { sort: { by: 'name' as const, down: false } };
+    const down = { sort: { by: 'name' as const, down: true } };
+    expect(sorted(up, people)).toEqual(['Dương Bình', 'Đặng An', 'Lê Chi', 'Lê Chi', 'Ân Hà']);
+    expect(sorted(down, people)).toEqual(['Lê Chi', 'Lê Chi', 'Đặng An', 'Dương Bình', 'Ân Hà']);
+    expect(ordered(people, { ...none, status: 'all', ...up }, shown).map((one) => one.id)).toEqual([
+      'Dương Bình',
+      'Đặng An',
+      'Lê Chi',
+      'second',
+      'Ân Hà',
+    ]);
+    // no sort, no "all": the order given
+    expect(sorted({ status: 'active' }, people)).toEqual(people.map((one) => one.name));
+  });
+
+  it('Department then position, with a blank last both ways', () => {
+    const [warehouse, office] = DEMO_STAFF_SETUP.departments;
+    const [manager, staff] = DEMO_STAFF_SETUP.positions;
+    const at = (
+      name: string,
+      department: typeof warehouse | null,
+      position: typeof manager | null,
+    ) =>
+      person(name, {
+        department: department && { id: department.id, name: department.name },
+        position: position && { id: position.id, name: position.name },
+      });
+    const people = [
+      at('d', null, null),
+      at('c', office, staff),
+      at('b', warehouse, null),
+      at('a', warehouse, manager),
+    ];
+    expect(sorted({ sort: { by: 'unit', down: false } }, people)).toEqual(['a', 'b', 'c', 'd']);
+    expect(sorted({ sort: { by: 'unit', down: true } }, people)).toEqual(['c', 'a', 'b', 'd']);
+  });
+
+  it('The address keeps the sort, each chosen value, the blank and the formula, reads an old one-value link, and drops what the page cannot show', () => {
+    const set: Criteria = {
+      ...none,
+      sort: { by: 'unit', down: true },
+      values: { contract: ['probation', BLANK] },
+      formulas: { started: '>=01/01/2024' },
+    };
+    const written = paramsOf(set).toString();
+    expect(written).toBe(
+      'f.contract=probation&f.contract=%7E&c.started=%3E%3D01%2F01%2F2024&sort=-unit',
+    );
+    expect(criteriaOf(new URLSearchParams(written))).toEqual(set);
+    expect(criteriaOf(new URLSearchParams('f.contract=permanent')).values).toEqual({
+      contract: ['permanent'],
+    });
+    expect(criteriaOf(new URLSearchParams('sort=nonsense')).sort).toBeNull();
+    const kept = known(
+      {
+        ...none,
+        values: { contract: ['gone', 'permanent', BLANK], other: ['x'], plate: ['51C'] },
+        formulas: { started: '>>1', contract: '>1', gone: '>1' },
+      },
+      DEMO_STAFF_SETUP,
+      shown.columns,
+    );
+    expect(kept.values).toEqual({ contract: ['permanent', BLANK] });
+    expect(kept.formulas).toEqual({});
+  });
+
+  it('A value filter keeps the rows whose value is chosen, and the empty ones under the blank', () => {
+    const driver = named('Võ Thanh Tùng');
+    const none$ = { ...driver, extra: { ...driver.extra, contract: undefined } };
+    const test = (one: typeof driver, chosen: string[]) =>
+      matches(one, { ...none, values: { contract: chosen } }, shown);
+    expect(test(driver, ['permanent', 'probation'])).toBe(true);
+    expect(test(driver, ['probation'])).toBe(false);
+    expect(test(driver, [BLANK])).toBe(false);
+    expect(test(none$, [BLANK])).toBe(true);
+    expect(test(none$, ['permanent'])).toBe(false);
+  });
+
+  it('A formula filter keeps the rows whose date passes, and an empty or unreal date counts as empty', () => {
+    const driver = named('Võ Thanh Tùng');
+    const test = (formula: string, started: unknown = '2023-08-21') =>
+      matches(
+        { ...driver, extra: { ...driver.extra, started } },
+        { ...none, formulas: { started: formula } },
+        shown,
+      );
+    expect(test('>=01/01/2023 và <01/01/2024')).toBe(true);
+    expect(test('>=01/01/2024')).toBe(false);
+    expect(test('<>01/01/2024', null)).toBe(true);
+    expect(test('>01/01/2000', null)).toBe(false);
+    expect(test('=', null)).toBe(true);
+    expect(test('<>', null)).toBe(false);
+    expect(test('=', 'garbage')).toBe(true);
+    // a bad formula narrows nothing
+    expect(test('>>>')).toBe(true);
   });
 });
 
