@@ -558,7 +558,7 @@ describe('words in, written', () => {
     );
     expect(moved.err).toBe('nothing written: en.ts did not read back as intended (its keys moved)');
     const dropped = await world.wordsIn(file, world.root, 'y', (source) =>
-      Promise.resolve(source.replace(/^    deliveries: .*\n/m, '')),
+      Promise.resolve(source.replace(/^ {4}deliveries: .*\n/m, '')),
     );
     expect(dropped.err).toContain('nav.deliveries');
   });
