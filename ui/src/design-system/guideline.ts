@@ -1502,7 +1502,7 @@ export const GUIDELINE: {
         },
       ],
       fixes: [
-        'Its line: the names at the start over a rule, the open one marked in the brand’s tone.',
+        'Its line: the names at the start over a rule, in semibold, the open one marked by an underline and its name in the brand’s text colour (the theme’s, for every Tabs).',
         'Its panels: only the open one is drawn, so what a panel reads, it reads when its tab opens.',
         'Its phone: the names scroll sideways and never wrap.',
       ],

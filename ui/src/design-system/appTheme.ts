@@ -12,6 +12,7 @@ import {
   PasswordInput,
   rem,
   Table,
+  Tabs,
   defaultVariantColorsResolver,
   type VariantColorsResolver,
 } from '@mantine/core';
@@ -187,6 +188,8 @@ export const themeOf = (colour: string) => {
         defaultProps: { labelPosition: 'center' },
         styles: { label: TOKENS.dividerLabel },
       }),
+      // Every tab's label is semibold; the open one's reads in the brand's text colour (`theme.module.css`).
+      Tabs: Tabs.extend({ classNames: { tab: classes.tab } }),
       Table: Table.extend({ defaultProps: { highlightOnHoverColor: TOKENS.rowHover } }),
       Modal: Modal.extend({
         defaultProps: { centered: true },
