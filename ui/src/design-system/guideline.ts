@@ -1286,6 +1286,7 @@ export const GUIDELINE: {
       ],
       fixes: [
         'Its look: Mantine’s light badge, in the client’s colour where it has no meaning.',
+        'Its words: whole, never cut with an ellipsis and never squeezed by its row; a row too tight wraps it under what it follows.',
         'Not yet drawn by a screen: four screens draw a light badge of their own until open item 651 moves them to this one.',
       ],
       states: [
@@ -1401,6 +1402,16 @@ export const GUIDELINE: {
           prop: 'acts',
           is: 'content',
           line: 'The acts: each its words, its icon, what it does and whether it is a danger.',
+        },
+        {
+          prop: 'opened',
+          is: 'meaning',
+          line: 'Whether the menu is open, where the parent holds it (so it stays open when the parent draws another form); none lets the menu hold itself.',
+        },
+        {
+          prop: 'onChange',
+          is: 'content',
+          line: 'What the parent does when the menu opens or closes.',
         },
       ],
       decides: [
@@ -1947,7 +1958,7 @@ export const GUIDELINE: {
         {
           prop: 'items',
           is: 'content',
-          line: 'The records: each its lead, title (and what pressing it does), tags, code, lines, table cells, status, quick acts, call address and menu.',
+          line: 'The records: each its lead, title (and what pressing it does, none leaving the title plain words), tags, code, lines, table cells, status (none in any record leaves the table no status column), quick acts, call address and menu.',
         },
         {
           prop: 'note',
@@ -1963,7 +1974,9 @@ export const GUIDELINE: {
         'Its three forms, by `WIDE_QUERY` (75em) and `PHONE_QUERY` (below 48em): from 1200 a table (every quick act an icon), from 768 one row a record, below 768 one card a record.',
         'A row keeps the first quick act and a card words it; the other quick acts join the top of the menu.',
         'Its order in a row and a card: the lead, the name with its tags, the lines, the status, the acts.',
-        'A name is a press, never a link; the menu’s dangers come last after a line (ActionMenu’s).',
+        'A name is a press, never a link, and starts at the left on one line; its tags follow it and wrap under it where there is no room. A record with no press has its title as plain words.',
+        'Its table is framed as the rows and the cards are.',
+        'A menu open stays open when the width changes and the list is drawn in another form; the menu’s dangers come last after a line (ActionMenu’s).',
         'Its note sits under the list, dimmed, at every width.',
       ],
       states: [
@@ -1975,6 +1988,10 @@ export const GUIDELINE: {
         {
           name: 'Cards',
           line: 'On a phone: one card a record, with the status, the act in words and the call.',
+        },
+        {
+          name: 'Plain titles',
+          line: 'Records with no press and no status: the titles are plain words and the table has no status column.',
         },
       ],
       serves: 'A screen picks parts, never a style',
@@ -2026,7 +2043,7 @@ export const GUIDELINE: {
         { what: 'The gap between its sections.', from: [{ table: 'SPACING', key: 'sm' }] },
       ],
       fixes: [
-        'Its place: from the right from 768, from the bottom on a phone (`PHONE_QUERY`), drawn where it stands, never in a portal.',
+        'Its place: from the right edge of the screen from 768 and never wider than the screen, from the bottom on a phone (`PHONE_QUERY`), drawn where it stands, never in a portal.',
         'Its sections: two fields a row from 768, one on a phone.',
         'Its foot stays in view while the sections scroll; a danger’s opener is in the danger tone and never filled, the main at the end.',
         'Its close button: named in the language shown.',

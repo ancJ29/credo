@@ -54,8 +54,8 @@ describe('the staff list', () => {
       'LNguyễn Thị LanLanEMP-0001',
       'Văn phòngQuản lý',
       '0903 111 001',
-      '',
-      '',
+      '—',
+      '—',
       words.staff.chipActive,
       '',
     ]);
@@ -180,6 +180,27 @@ describe('the staff list', () => {
 
     expect(await screen.findByText(words.staff.noMatch)).toBeTruthy();
     expect(screen.queryByRole('table')).toBeNull();
+  });
+
+  it('On a phone the search stays and the selects fold under one “Filters” row that says how many are set; opened, the selects name themselves and narrow the list', async () => {
+    atWidth('phone');
+    openApp('/staff');
+    await screen.findAllByTestId('record');
+
+    expect(screen.getByRole('textbox', { name: words.staff.search })).toBeTruthy();
+    const fold = screen.getByRole('button', { name: words.staff.filters });
+    expect(fold.textContent).toContain(words.staff.filtersNone);
+    expect(screen.queryByRole('combobox', { name: words.staff.status })).toBeNull();
+
+    await user.click(fold);
+    await user.selectOptions(
+      await screen.findByRole('combobox', { name: words.staff.status }),
+      words.staff.statusAll,
+    );
+
+    expect(screen.getByRole('button', { name: words.staff.filters }).textContent).toContain(
+      words.staff.filtersSet.replace('{{count}}', '1'),
+    );
   });
 
   it('Under 768 one card a person shows the name as a press, code, department, position, phone, status and acts, and from 768 the table or one row a person', async () => {
