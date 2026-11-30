@@ -309,7 +309,7 @@ describe('RecordList', () => {
     const { unmount } = draw(
       <RecordList
         words={words}
-        columns={[{ heading: 'Contract', control: <button>menu-c</button> }]}
+        columns={[{ heading: 'Contract', control: <button>menu-c</button> }, { heading: 'Phone' }]}
         personControl={<button>menu-p</button>}
         items={itemsOf('a')}
       />,
@@ -320,11 +320,11 @@ describe('RecordList', () => {
     expect(heads.at(-1)!.style.whiteSpace).toBe('nowrap');
     unmount();
 
-    atWidth('tablet');
+    atWidth('rows');
     draw(
       <RecordList
         words={words}
-        columns={[{ heading: 'Contract', control: <button>menu-c</button> }]}
+        columns={[{ heading: 'Contract', control: <button>menu-c</button> }, { heading: 'Phone' }]}
         personControl={<button>menu-p</button>}
         items={itemsOf('a')}
       />,

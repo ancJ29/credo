@@ -101,8 +101,8 @@ describe('DataTable', () => {
 
     const heads = screen.getAllByRole('columnheader');
     expect(heads.map((head) => head.textContent?.trim())).toEqual([
-      'Department · Positionmenu-1',
-      'Contractmenu-2',
+      'Department · Position menu-1',
+      'Contract menu-2',
       'Phone',
     ]);
     // the parts, each on one line, and the control inside the last of them
