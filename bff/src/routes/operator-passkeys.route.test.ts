@@ -752,6 +752,32 @@ describe('An operator’s passkeys are named, renamed by their owner, and the on
     expect((await me(t, op.authId)).statusCode).toBe(200);
   });
 
+  it('renames only the key it names: the other of two keeps its name', async () => {
+    const t = await bffOn(cs);
+    const op = await joinedOperator(t);
+    const second = new SoftwareAuthenticator(ORIGIN);
+    const options = optionsReplySchema.parse(
+      (await post(t.app, '/api/operator/passkeys/options', undefined, op.authId)).json(),
+    );
+    await post(
+      t.app,
+      '/api/operator/passkeys',
+      {
+        token: options.token,
+        response: second.register(options.options as never),
+        confirm: await touchFor(t, op.authId, op.authenticator, 'add'),
+      },
+      op.authId,
+    );
+
+    const renamed = await renameWith(t, op.authId, second.id, { name: 'Second' });
+
+    expect(passkeyListReplySchema.parse(renamed.json()).passkeys.map((p) => p.name)).toEqual([
+      null,
+      'Second',
+    ]);
+  });
+
   it('refuses an empty name, one of 41 characters and another shape with a 400, and a key not held with a 404', async () => {
     const t = await bffOn(cs);
     const op = await joinedOperator(t);

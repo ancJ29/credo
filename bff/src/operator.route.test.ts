@@ -429,7 +429,7 @@ describe('The operator never reads or changes a client, never sees a root’s pa
         '├── /api/auth/passkey/add (POST)',
         '│   └── -options (POST)',
         '├── /api/auth/passkeys (GET, HEAD)',
-        '│   └── /:id (DELETE)',
+        '│   └── /:id (DELETE, PUT)',
         '├── /api/operator/passkey/options (POST)',
         '├── /api/operator/passkey/sign-in (POST)',
         '├── /api/operator/passkeys (GET, HEAD, POST)',

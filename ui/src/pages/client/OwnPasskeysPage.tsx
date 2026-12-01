@@ -1,10 +1,11 @@
-import { type Language, type OwnPasskeyItem, type SessionReply } from '@credo/shared';
-import { Stack, Table, Text } from '@mantine/core';
+import { type Language, type PasskeyItem, type SessionReply } from '@credo/shared';
+import { Group, Stack, Table, Text } from '@mantine/core';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '../../api';
 import { ActionButton } from '../../components/atoms/ActionButton';
 import { ActionRow } from '../../components/atoms/ActionRow';
+import { Tag } from '../../components/atoms/Tag';
 import { FormMessage } from '../../components/molecules/FormMessage';
 import { TableScroll } from '../../components/atoms/TableScroll';
 import { PageHeader } from '../../components/organisms/PageHeader';
@@ -12,6 +13,7 @@ import { Panel } from '../../components/organisms/Panel';
 import { dayOf } from '../../day';
 import { Loaded } from '../../frame/Loaded';
 import { type PageProps, refusal, useLoad } from '../../page';
+import { RenamePasskeyDialog } from '../../parts/RenamePasskeyDialog';
 
 type Props = PageProps & {
   /** The session that replaces the one held: a removal signs the person's other devices out. */
@@ -19,10 +21,11 @@ type Props = PageProps & {
 };
 
 /** The list read, or null where the company has passkeys switched off (a 404). */
-type Read = OwnPasskeyItem[] | null;
+type Read = PasskeyItem[] | null;
 
-/** One's own passkeys, for anyone signed in: each one's device, day added and day last used, and a
- * Remove that asks first. A removal ends the person's other sessions and answers the one this
+/** One's own passkeys, for anyone signed in: each one's name (the day it was added where it has
+ * none), the tag on the one this session was signed in with, day added and day last used, a Rename
+ * in a dialog and a Remove that asks first. A removal ends the person's other sessions and answers the one this
  * device keeps. With none held the page says so and leads to the add; where the company has
  * passkeys switched off it says that, with no list. */
 export function OwnPasskeysPage(props: Props) {
@@ -41,7 +44,8 @@ export function OwnPasskeysPage(props: Props) {
     },
     props,
   );
-  const [left, setLeft] = useState<OwnPasskeyItem[] | null>(null);
+  const [left, setLeft] = useState<PasskeyItem[] | null>(null);
+  const [renaming, setRenaming] = useState<PasskeyItem | null>(null);
   const [asking, setAsking] = useState<string | null>(null);
   const [outcome, setOutcome] = useState<'removed' | 'failed' | null>(null);
   const [busy, setBusy] = useState(false);
@@ -62,6 +66,19 @@ export function OwnPasskeysPage(props: Props) {
       setOutcome('failed');
     }
     setBusy(false);
+  }
+
+  /** The name a passkey reads by: its own, else the day it was added. */
+  const nameOf = (passkey: PasskeyItem) =>
+    passkey.name ?? t('passkey.keyOf', { day: dayOf(passkey.addedAt, language) });
+
+  async function rename(passkey: PasskeyItem, name: string) {
+    try {
+      setLeft(await api.ownPasskeyRename(passkey.id, name));
+    } catch (error) {
+      refusal(error, props);
+      throw error;
+    }
   }
 
   return (
@@ -86,7 +103,7 @@ export function OwnPasskeysPage(props: Props) {
                 <Table>
                   <Table.Thead>
                     <Table.Tr>
-                      <Table.Th>{t('ownPasskeys.colDevice')}</Table.Th>
+                      <Table.Th>{t('passkey.colKey')}</Table.Th>
                       <Table.Th>{t('passkey.colAdded')}</Table.Th>
                       <Table.Th>{t('passkey.colLastUsed')}</Table.Th>
                       <Table.Th />
@@ -94,10 +111,15 @@ export function OwnPasskeysPage(props: Props) {
                   </Table.Thead>
                   <Table.Tbody>
                     {list.map((passkey) => {
-                      const device = passkey.device ?? t('ownPasskeys.deviceUnknown');
+                      const name = nameOf(passkey);
                       return (
                         <Table.Tr key={passkey.id}>
-                          <Table.Td>{device}</Table.Td>
+                          <Table.Td>
+                            <Group gap="xs">
+                              {name}
+                              {passkey.current && <Tag>{t('passkey.inUse')}</Tag>}
+                            </Group>
+                          </Table.Td>
                           <Table.Td>{dayOf(passkey.addedAt, language)}</Table.Td>
                           <Table.Td>
                             {passkey.lastUsedAt === null
@@ -105,14 +127,24 @@ export function OwnPasskeysPage(props: Props) {
                               : dayOf(passkey.lastUsedAt, language)}
                           </Table.Td>
                           <Table.Td ta="right">
-                            <ActionButton
-                              meaning="other"
-                              disabled={busy}
-                              label={`${t('ownPasskeys.remove')}: ${device}`}
-                              onClick={() => setAsking(passkey.id)}
-                            >
-                              {t('ownPasskeys.remove')}
-                            </ActionButton>
+                            <Group gap="xs" justify="flex-end" wrap="nowrap">
+                              <ActionButton
+                                meaning="other"
+                                disabled={busy}
+                                label={`${t('passkey.rename')}: ${name}`}
+                                onClick={() => setRenaming(passkey)}
+                              >
+                                {t('passkey.rename')}
+                              </ActionButton>
+                              <ActionButton
+                                meaning="other"
+                                disabled={busy}
+                                label={`${t('ownPasskeys.remove')}: ${name}`}
+                                onClick={() => setAsking(passkey.id)}
+                              >
+                                {t('ownPasskeys.remove')}
+                              </ActionButton>
+                            </Group>
                           </Table.Td>
                         </Table.Tr>
                       );
@@ -140,6 +172,14 @@ export function OwnPasskeysPage(props: Props) {
                   </ActionRow>
                 </Stack>
               </Panel>
+            )}
+            {renaming !== null && (
+              <RenamePasskeyDialog
+                name={renaming.name}
+                subject={nameOf(renaming)}
+                save={(name) => rename(renaming, name)}
+                onClose={() => setRenaming(null)}
+              />
             )}
           </>
         )}

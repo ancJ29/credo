@@ -346,6 +346,19 @@ describe('12: the key that signed the session in is marked, and a rename is the 
     expect((await rename(t, person.authId, phone.id, { name: 'x' })).statusCode).toBe(404);
   });
 
+  it('renames the root’s own, the company’s id holding them', async () => {
+    const t = await staffTenant(cs);
+    const authenticator = new SoftwareAuthenticator(ORIGIN);
+    await add(t, t.root, authenticator, WINDOWS);
+
+    const renamed = await rename(t, t.root, authenticator.id, { name: 'Root laptop' });
+
+    expect(renamed.statusCode).toBe(200);
+    expect(ownPasskeyListReplySchema.parse(renamed.json()).passkeys.map((one) => one.name)).toEqual(
+      ['Root laptop'],
+    );
+  });
+
   it('writes one entry, the person’s, naming no key and no name, and a refused rename as refused', async () => {
     const recorded = recordingActivity();
     const t = await staffTenant(cs, { activity: recorded.client });
@@ -529,6 +542,25 @@ describe('The removal meets a rival write to the same record, and a record that 
     expect(removed.statusCode).toBe(503);
     expect(await signInBy(t, phone)).toBe(200);
     expect((await who(t, person.authId)).statusCode).toBe(200);
+  });
+
+  it('reads again and renames the passkey beside the rival’s; 503 when the record moved on every try', async () => {
+    const rival = rivalled();
+    const t = await staffTenant(cs, { wrap: rival.wrap });
+    const { person, phone, pc } = await holding(t);
+    rival.state.times = 1;
+
+    const renamed = await rename(t, person.authId, phone.id, { name: 'Mine' });
+
+    expect(renamed.statusCode).toBe(200);
+    expect((await heldBy(t, person.employee.id))?.passkeys.map((one) => one.name)).toEqual([
+      'Mine',
+      'Windows · Chrome',
+      null,
+    ]);
+    rival.state.times = 3;
+    expect((await rename(t, person.authId, pc.id, { name: 'Other' })).statusCode).toBe(503);
+    expect((await heldBy(t, person.employee.id))?.passkeys[1]?.name).toBe('Windows · Chrome');
   });
 
   it('answers 500 for a record that does not parse, and never overwrites it', async () => {

@@ -102,7 +102,6 @@ import {
   type PasskeyItem,
   passkeyListReplySchema,
   type OwnPasskeyAddRequest,
-  type OwnPasskeyItem,
   ownPasskeyListReplySchema,
   type OwnPasskeyRemovedReply,
   type OwnHistoryReply,
@@ -440,7 +439,7 @@ export function createApi({
     },
 
     /** The signed-in person's own passkeys; a 404 is passkeys switched off, a 401 no session. */
-    async ownPasskeys(): Promise<OwnPasskeyItem[]> {
+    async ownPasskeys(): Promise<PasskeyItem[]> {
       const response = await send('GET', signInRoutes.ownPasskeys);
       if (!response.ok) throw new ApiError(response.status);
       return (await read(response, ownPasskeyListReplySchema)).passkeys;
@@ -453,6 +452,14 @@ export function createApi({
       const response = await send('DELETE', signInRoutes.ownPasskey(id));
       if (!response.ok) throw new ApiError(response.status);
       return await read(response, ownPasskeyRemovedReplySchema);
+    },
+
+    /** Renames one of one's own by its id; the answer is the list after it. A 400 is a name the rule
+     * refuses, a 404 a passkey not theirs, or gone. */
+    async ownPasskeyRename(id: string, name: string): Promise<PasskeyItem[]> {
+      const response = await send('PUT', signInRoutes.ownPasskey(id), { name });
+      if (!response.ok) throw new ApiError(response.status);
+      return (await read(response, ownPasskeyListReplySchema)).passkeys;
     },
 
     /** How many passkeys a person holds, for the root alone; a 404 is passkeys switched off or no
@@ -642,6 +649,19 @@ export function createApi({
     /** Adds a passkey beside the ones held; the answer is the list after it. */
     async operatorPasskeyAdd(request: PasskeyAddRequest): Promise<PasskeyItem[]> {
       const response = await send('POST', ROUTES.operatorPasskeys, request, 'operator');
+      if (!response.ok) throw new ApiError(response.status);
+      return (await read(response, passkeyListReplySchema)).passkeys;
+    },
+
+    /** Renames a passkey by its id, by the session alone; the answer is the list after it. A 400 is a
+     * name the rule refuses, a 404 a passkey not held, or gone. */
+    async operatorPasskeyRename(id: string, name: string): Promise<PasskeyItem[]> {
+      const response = await send(
+        'PUT',
+        passkeyRoutes.one(encodeURIComponent(id)),
+        { name },
+        'operator',
+      );
       if (!response.ok) throw new ApiError(response.status);
       return (await read(response, passkeyListReplySchema)).passkeys;
     },

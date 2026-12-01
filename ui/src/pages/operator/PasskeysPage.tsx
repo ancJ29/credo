@@ -1,6 +1,6 @@
 import { type Language, type PasskeyItem } from '@credo/shared';
 import { columnsKey } from '../../columnsKey';
-import { IconFingerprint, IconTrash } from '@tabler/icons-react';
+import { IconFingerprint, IconPencil, IconTrash } from '@tabler/icons-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { type Api } from '../../api';
@@ -10,10 +10,12 @@ import { refusal, useLoad } from '../../page';
 import { touch } from '../../touch';
 import { FormMessage } from '../../components/molecules/FormMessage';
 import { ActionButton } from '../../components/atoms/ActionButton';
+import { Tag } from '../../components/atoms/Tag';
 import { RecordList, type RecordItem } from '../../components/organisms/RecordList';
 import { ICON_SIZES } from '../../design-system/tokens';
 import { PageShell } from '../../parts/PageShell';
 import { RemovePasskeyDialog } from '../../parts/RemovePasskeyDialog';
+import { RenamePasskeyDialog } from '../../parts/RenamePasskeyDialog';
 
 type Props = { api: Api; passkeys: Passkeys; onSignedOut: () => void };
 
@@ -27,9 +29,10 @@ const NOTICE = {
   lastOne: 'passkey.lastOne',
 } as const;
 
-/** The signed-in operator's own passkeys, on `RecordList`: when each was added and last used, one
- * more made on this device, and each removable but the last, behind a dialog that names it and asks.
- * No secret is shown, and none is named: the days tell them apart. */
+/** The signed-in operator's own passkeys, on `RecordList`: each by its name (the day it was added
+ * where it has none), the tag on the one this session was signed in with, when it was added and last
+ * used, one more made on this device, each renamable from its menu and removable but the last, behind
+ * a dialog that names it and asks. No secret is shown. */
 export function PasskeysPage({ api, passkeys, onSignedOut }: Props) {
   const { t, i18n } = useTranslation();
   const language = i18n.language as Language;
@@ -40,6 +43,21 @@ export function PasskeysPage({ api, passkeys, onSignedOut }: Props) {
   const list = changed ?? loaded.data ?? [];
   /** The passkey whose removal the dialog asks about. */
   const [asking, setAsking] = useState<PasskeyItem | null>(null);
+  /** The passkey whose name the dialog changes. */
+  const [renaming, setRenaming] = useState<PasskeyItem | null>(null);
+
+  /** The name a passkey reads by: its own, else the day it was added. */
+  const nameOf = (passkey: PasskeyItem) =>
+    passkey.name ?? t('passkey.keyOf', { day: dayOf(passkey.addedAt, language) });
+
+  async function rename(passkey: PasskeyItem, name: string) {
+    try {
+      setChanged(await api.operatorPasskeyRename(passkey.id, name));
+    } catch (error) {
+      refusal(error, { onSignedOut });
+      throw error;
+    }
+  }
 
   async function add() {
     setBusy(true);
@@ -84,14 +102,21 @@ export function PasskeysPage({ api, passkeys, onSignedOut }: Props) {
         : t('passkey.usedLine', { day: dayOf(passkey.lastUsedAt, language) });
     return {
       key: passkey.id,
-      title: t('passkey.keyOf', { day: dayOf(passkey.addedAt, language) }),
+      title: nameOf(passkey),
+      tags: passkey.current ? <Tag>{t('passkey.inUse')}</Tag> : undefined,
       subtitle: used,
-      lines: [used],
+      lines: [used, t('passkey.addedLine', { day: dayOf(passkey.addedAt, language) })],
       cells: [
+        dayOf(passkey.addedAt, language),
         passkey.lastUsedAt === null ? t('passkey.never') : dayOf(passkey.lastUsedAt, language),
       ],
       quick: [],
       menu: [
+        {
+          label: t('passkey.rename'),
+          icon: <IconPencil size={ICON_SIZES.field} />,
+          onClick: () => setRenaming(passkey),
+        },
         {
           label: t('passkey.remove'),
           icon: <IconTrash size={ICON_SIZES.field} />,
@@ -129,15 +154,23 @@ export function PasskeysPage({ api, passkeys, onSignedOut }: Props) {
           menu: t('person.moreActs'),
           call: '',
         }}
-        columns={[{ heading: t('passkey.colLastUsed') }]}
+        columns={[{ heading: t('passkey.colAdded') }, { heading: t('passkey.colLastUsed') }]}
         items={list.map(itemOf)}
       />
       {asking && (
         <RemovePasskeyDialog
-          day={dayOf(asking.addedAt, language)}
+          name={nameOf(asking)}
           busy={busy}
           onConfirm={() => void confirmRemove(asking)}
           onClose={() => setAsking(null)}
+        />
+      )}
+      {renaming && (
+        <RenamePasskeyDialog
+          name={renaming.name}
+          subject={nameOf(renaming)}
+          save={(name) => rename(renaming, name)}
+          onClose={() => setRenaming(null)}
         />
       )}
     </PageShell>

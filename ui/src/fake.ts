@@ -11,7 +11,8 @@ import {
   KEPT_CODES,
   SIGN_UP_WAITING,
   SIGN_UPS_WAITING_MAX,
-  type OwnPasskeyItem,
+  type PasskeyItem,
+  passkeyNameSchema,
   type WaitingSignUp,
   type ActionId,
   addedNewestFirst,
@@ -232,6 +233,8 @@ const WEEK = 7 * 24 * 60 * 60 * 1000;
 const HOUR = 60 * 60 * 1000;
 /** The handle of the operator who joined by the data set's link, apart from the data set's own. */
 const JOINED_HANDLE = 'fake.operator.joined';
+/** The key a join makes, which signs the joined operator in. */
+const JOINED_PASSKEY = 'fake-passkey-first';
 const ROOT: UserView = { name: DEMO_ROOT_NAME, root: true, permissions: {} };
 /** The password every fake sign-in hands out, since none is ever checked. */
 const MADE_PASSWORD = 'Fake-password-1!';
@@ -511,8 +514,21 @@ export function createFakeApi({
   /** Whose the fake's one credential is, by session handle, and its id: the last to add one; none
    * until then. A sign-in by it holds only while that person still lists it. */
   let signInCredential: { handle: string; id: string } | null = null;
+  /** The key each session was signed in with, by session handle: a passkey sign-in sets it, a
+   * password or a QR sign-in clears it, and a session of the page's own (`as`) holds none. */
+  const inUse = new Map<string, string>();
+  /** A passkey as the list shows it: the one that signed this session in marked. */
+  type Held = Omit<PasskeyItem, 'current'>;
+  const shown = (held: Held[], current: string | null): PasskeyItem[] =>
+    held.map((one) => ({ ...one, current: one.id === current }));
+  /** The name a rename gives, as the BFF reads it: a name the rule refuses is a 400. */
+  const renamed = (name: string) => {
+    const read = passkeyNameSchema.safeParse(name);
+    if (!read.success) throw new ApiError(400);
+    return read.data;
+  };
   /** Each person's passkeys by session handle, the data set's manager holding hers as it opens. */
-  const ownLists = new Map<string, OwnPasskeyItem[]>();
+  const ownLists = new Map<string, Held[]>();
   const ownList = (handle: string) => {
     let held = ownLists.get(handle);
     if (!held) {
@@ -526,7 +542,10 @@ export function createFakeApi({
     return held;
   };
   /** The operator's own passkeys, and whether the data set's join link has been used. */
-  let passkeys = DEMO_PASSKEYS.map((passkey) => ({ ...passkey }));
+  let passkeys: Held[] = DEMO_PASSKEYS.map((passkey) => ({ ...passkey }));
+  /** The key the operator's session was signed in with: the data set's first, or the one a join made. */
+  const operatorKey = () =>
+    device.operatorAuthId() === JOINED_HANDLE ? JOINED_PASSKEY : DEMO_PASSKEYS[0].id;
   let added = 0;
   let joined = false;
   /** The operators the roster shows: the data set's, then any added since the page loaded. */
@@ -962,6 +981,7 @@ export function createFakeApi({
         const codeOn = methodsOf(DEMO_CODE).methods.code;
         if (codeOn && entered === DEMO_ROOT_NAME) {
           waits.delete(entered);
+          inUse.delete('fake.session');
           return { authId: 'fake.session', expiresAt: Date.now() + WEEK, user: ROOT };
         }
         const staff = [...people.values()].find(
@@ -979,6 +999,7 @@ export function createFakeApi({
           throw seconds > 0 ? new ApiError(429, true, seconds) : signedOut();
         }
         waits.delete(entered);
+        inUse.delete(`${STAFF_HANDLE}${staff.id}`);
         return {
           authId: `${STAFF_HANDLE}${staff.id}`,
           expiresAt: Date.now() + WEEK,
@@ -1044,6 +1065,7 @@ export function createFakeApi({
         ) {
           throw signedOut();
         }
+        inUse.set(held.handle, held.id);
         return {
           authId: held.handle,
           expiresAt: Date.now() + WEEK,
@@ -1067,7 +1089,7 @@ export function createFakeApi({
         if (!held.some((one) => one.id === response.id)) {
           held.push({
             id: response.id,
-            device: deviceNameOf(window.navigator.userAgent),
+            name: deviceNameOf(window.navigator.userAgent),
             addedAt: Date.now(),
             lastUsedAt: null,
           });
@@ -1081,7 +1103,7 @@ export function createFakeApi({
         const handle = device.authId();
         if (!handle) throw signedOut();
         if (!staffConfig(servedSetup()).fields.passkey) throw notFound();
-        return ownList(handle).map((one) => ({ ...one }));
+        return shown(ownList(handle), inUse.get(handle) ?? null);
       }),
 
     ownPasskeyRemove: (id) =>
@@ -1095,9 +1117,23 @@ export function createFakeApi({
         ownLists.set(handle, left);
         ownAct('employee.passkeyRemove');
         return {
-          passkeys: left.map((one) => ({ ...one })),
+          passkeys: shown(left, inUse.get(handle) ?? null),
           session: { authId: handle, expiresAt: Date.now() + WEEK, user: signedInUser(handle) },
         };
+      }),
+
+    ownPasskeyRename: (id, name) =>
+      call('ownPasskeyRename', () => {
+        const handle = device.authId();
+        if (!handle) throw signedOut();
+        if (!staffConfig(servedSetup()).fields.passkey) throw notFound();
+        const held = ownList(handle);
+        const given = renamed(name);
+        if (!held.some((one) => one.id === id)) throw notFound();
+        const next = held.map((one) => (one.id === id ? { ...one, name: given } : one));
+        ownLists.set(handle, next);
+        ownAct('employee.passkeyRename');
+        return shown(next, inUse.get(handle) ?? null);
       }),
 
     personPasskeys: (id) =>
@@ -1142,7 +1178,14 @@ export function createFakeApi({
       call('operatorJoin', () => {
         if (link !== DEMO_JOIN_TOKEN || joined) throw notFound();
         joined = true;
-        passkeys = [{ id: 'fake-passkey-first', addedAt: Date.now(), lastUsedAt: null }];
+        passkeys = [
+          {
+            id: JOINED_PASSKEY,
+            name: deviceNameOf(window.navigator.userAgent),
+            addedAt: Date.now(),
+            lastUsedAt: null,
+          },
+        ];
         team = team.map((one) =>
           one.id === INVITED_OPERATOR.id
             ? { ...one, state: 'active', passkeys: 1, signedInAt: Date.now() }
@@ -1177,7 +1220,7 @@ export function createFakeApi({
     operatorPasskeys: () =>
       call('operatorPasskeys', () => {
         if (!device.operatorAuthId()) throw signedOut();
-        return passkeys.map((passkey) => ({ ...passkey }));
+        return shown(passkeys, operatorKey());
       }),
 
     operatorPasskeyConfirmOptions: () =>
@@ -1205,9 +1248,14 @@ export function createFakeApi({
         added += 1;
         passkeys = [
           ...passkeys,
-          { id: `fake-passkey-${added}`, addedAt: Date.now(), lastUsedAt: null },
+          {
+            id: `fake-passkey-${added}`,
+            name: deviceNameOf(window.navigator.userAgent),
+            addedAt: Date.now(),
+            lastUsedAt: null,
+          },
         ];
-        return passkeys.map((passkey) => ({ ...passkey }));
+        return shown(passkeys, operatorKey());
       }),
 
     operatorPasskeyRemove: (id) =>
@@ -1216,7 +1264,18 @@ export function createFakeApi({
         if (!passkeys.some((passkey) => passkey.id === id)) throw notFound();
         if (passkeys.length === 1) return { kind: 'last' as const };
         passkeys = passkeys.filter((passkey) => passkey.id !== id);
-        return { kind: 'removed' as const, passkeys: passkeys.map((passkey) => ({ ...passkey })) };
+        return { kind: 'removed' as const, passkeys: shown(passkeys, operatorKey()) };
+      }),
+
+    operatorPasskeyRename: (id, name) =>
+      call('operatorPasskeyRename', () => {
+        if (!device.operatorAuthId()) throw signedOut();
+        const given = renamed(name);
+        if (!passkeys.some((passkey) => passkey.id === id)) throw notFound();
+        passkeys = passkeys.map((passkey) =>
+          passkey.id === id ? { ...passkey, name: given } : passkey,
+        );
+        return shown(passkeys, operatorKey());
       }),
 
     getStaffSetup: () =>
@@ -1896,6 +1955,7 @@ export function createFakeApi({
         }
         // Spent: a second opening finds nothing.
         qrs.delete(id);
+        inUse.delete(`${STAFF_HANDLE}${staff.id}`);
         return {
           authId: `${STAFF_HANDLE}${staff.id}`,
           expiresAt: Date.now() + WEEK,

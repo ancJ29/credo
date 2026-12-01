@@ -346,6 +346,10 @@ const PASSKEY_PROOF: Record<string, (w: (typeof DICTIONARIES)['en']) => string[]
     `button: ${w.passkey.add}`,
     `main: ${w.passkey.intro}`,
   ],
+  'operator-passkeys:pk-7-rename': (w) => [
+    `dialog: ${w.passkey.renameTitle}`,
+    `button: ${w.parts.save}`,
+  ],
   'operator-passkeys:pk-3-not-given': (w) => [
     `alert: ${w.passkey.notGiven}`,
     `button: ${w.passkey.signInButton}`,

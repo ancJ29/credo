@@ -12,7 +12,7 @@ const words = DICTIONARIES.en;
 const open = (options: Parameters<typeof openApp>[1] = {}) =>
   openApp('/operator/passkeys', { operator: true, ...options });
 
-/** The rows of the list, as their texts: what the key's cell says, and the day last used. */
+/** The rows of the list, as their texts: what the key's cell says, the day added and the day last used. */
 const rows = () =>
   screen
     .getAllByRole('row')
@@ -20,7 +20,7 @@ const rows = () =>
     .map((row) =>
       within(row)
         .getAllByRole('cell')
-        .slice(0, 2)
+        .slice(0, 3)
         .map((cell) => cell.textContent),
     );
 const moreActs = words.person.moreActs;
@@ -28,12 +28,17 @@ const keyOf = (day: string, language: 'en' | 'vi' = 'en') =>
   DICTIONARIES[language].passkey.keyOf.replace('{{day}}', day);
 const usedLine = (day: string) => words.passkey.usedLine.replace('{{day}}', day);
 
-/** Asks to remove the key added on a day: its menu, then its Delete. */
-async function askToRemove(day: string) {
-  const row = screen.getAllByRole('row').find((one) => within(one).queryByText(keyOf(day)))!;
+const laptop = DEMO_PASSKEYS[0]!.name!;
+const phone = keyOf('25 Oct 2026');
+
+/** Opens the menu of the key that reads as `title`, and presses the line named `act`. */
+async function pressMenu(title: string, act: string) {
+  const row = screen.getAllByRole('row').find((one) => within(one).queryByText(title))!;
   await userEvent.click(within(row).getByRole('button', { name: moreActs }));
-  await userEvent.click(await screen.findByRole('menuitem', { name: words.passkey.remove }));
+  await userEvent.click(await screen.findByRole('menuitem', { name: act }));
 }
+/** Asks to remove the key that reads as `title`: its menu, then its Delete. */
+const askToRemove = (title: string) => pressMenu(title, words.passkey.remove);
 /** The dialog's own press, which does the removing. */
 const confirmRemoval = async () =>
   userEvent.click(
@@ -43,7 +48,7 @@ const confirmRemoval = async () =>
   );
 
 describe('the operator’s own passkeys', () => {
-  it('lists each passkey by when it was added and when last used, and says so for one never used; no secret and no name', async () => {
+  it('lists each passkey by its name, or the day it was added where it has none, with the day added and last used, the one in use tagged; no secret', async () => {
     open();
 
     expect(
@@ -51,9 +56,10 @@ describe('the operator’s own passkeys', () => {
     ).toBeTruthy();
     await screen.findAllByRole('row');
     expect(rows()).toEqual([
-      [keyOf('5 Oct 2026') + usedLine('28 Oct 2026'), '28 Oct 2026'],
-      [keyOf('25 Oct 2026') + words.passkey.never, words.passkey.never],
+      [laptop + words.passkey.inUse + usedLine('28 Oct 2026'), '5 Oct 2026', '28 Oct 2026'],
+      [phone + words.passkey.never, '25 Oct 2026', words.passkey.never],
     ]);
+    expect(screen.getAllByText(words.passkey.inUse)).toHaveLength(1);
     // The intro is the title's subtitle; each key's delete waits in its menu, never bare on the row.
     expect(screen.getByText(words.passkey.intro)).toBeTruthy();
     expect(screen.getAllByRole('button', { name: moreActs })).toHaveLength(2);
@@ -70,8 +76,10 @@ describe('the operator’s own passkeys', () => {
     await screen.findAllByRole('row');
     expect(rows()[1]).toEqual([
       keyOf('25/10/2026', 'vi') + wordsVi.passkey.never,
+      '25/10/2026',
       wordsVi.passkey.never,
     ]);
+    expect(screen.getByText(wordsVi.passkey.inUse)).toBeTruthy();
   });
 
   it('Adding one makes a passkey on this device and lists it beside the others, never used', async () => {
@@ -86,7 +94,7 @@ describe('the operator’s own passkeys', () => {
     const sent = api.operatorPasskeyAdd.mock.calls[0]?.[0];
     expect(sent?.token).toBe('fake.token');
     expect(sent?.confirm.token).toBe('fake.token');
-    expect(rows()[2]?.[1]).toBe(words.passkey.never);
+    expect(rows()[2]?.[2]).toBe(words.passkey.never);
   });
 
   it('A passkey not given says so and lists the same; a failure of the service says it was not added', async () => {
@@ -101,7 +109,7 @@ describe('the operator’s own passkeys', () => {
   it('The touch is asked before an add and before a remove, and a touch not given sends neither', async () => {
     const { api } = open({ cue: 'passkey:notGiven' });
     await screen.findAllByRole('row');
-    await askToRemove('5 Oct 2026');
+    await askToRemove(laptop);
     await confirmRemoval();
 
     expect((await screen.findByRole('alert')).textContent).toBe(words.passkey.notGiven);
@@ -125,8 +133,11 @@ describe('the operator’s own passkeys', () => {
   it('Removing one takes it off the list; removing the last says it cannot be removed, and it stays', async () => {
     const { api } = open();
     await screen.findAllByRole('row');
-    await askToRemove('5 Oct 2026');
-    // Asked first: nothing is sent until the dialog's own press.
+    await askToRemove(laptop);
+    // Asked first, by the key's name: nothing is sent until the dialog's own press.
+    expect(
+      screen.getByRole('dialog', { name: words.passkey.removeTitle.replace('{{name}}', laptop) }),
+    ).toBeTruthy();
     expect(
       within(screen.getByRole('dialog'))
         .getAllByRole('listitem')
@@ -143,7 +154,7 @@ describe('the operator’s own passkeys', () => {
       expect.objectContaining({ token: 'fake.token' }),
     );
 
-    await askToRemove('25 Oct 2026');
+    await askToRemove(phone);
     await confirmRemoval();
     expect((await screen.findByRole('alert')).textContent).toBe(words.passkey.lastOne);
     expect(screen.getAllByRole('row')).toHaveLength(1 + 1);
@@ -152,7 +163,7 @@ describe('the operator’s own passkeys', () => {
   it('A removal the service fails says it was not removed', async () => {
     open({ cue: 'operatorPasskeyRemove:503' });
     await screen.findAllByRole('row');
-    await askToRemove('5 Oct 2026');
+    await askToRemove(laptop);
     await confirmRemoval();
 
     expect((await screen.findByRole('alert')).textContent).toBe(words.passkey.removeFailed);
@@ -186,7 +197,7 @@ describe('the operator’s own passkeys', () => {
     const { api } = open();
     await screen.findAllByRole('row');
     api.operatorPasskeyRemove.mockRejectedValueOnce(new ApiError(401));
-    await askToRemove('5 Oct 2026');
+    await askToRemove(laptop);
     await confirmRemoval();
 
     expect(await screen.findByRole('dialog', { name: words.passkey.endedTitle })).toBeTruthy();
@@ -196,7 +207,7 @@ describe('the operator’s own passkeys', () => {
   it('Cancelling the dialog removes nothing, and asks for no touch', async () => {
     const { api } = open();
     await screen.findAllByRole('row');
-    await askToRemove('5 Oct 2026');
+    await askToRemove(laptop);
     await userEvent.click(
       within(screen.getByRole('dialog')).getByRole('button', { name: words.parts.cancel }),
     );
@@ -205,5 +216,82 @@ describe('the operator’s own passkeys', () => {
     expect(api.operatorPasskeyConfirmOptions).not.toHaveBeenCalled();
     expect(api.operatorPasskeyRemove).not.toHaveBeenCalled();
     expect(screen.getAllByRole('row')).toHaveLength(1 + 2);
+  });
+});
+
+describe('the operator’s passkeys are renamed from the row’s menu', () => {
+  const nameBox = () =>
+    screen.getByRole('textbox', { name: new RegExp(words.passkey.renameLabel) });
+  const save = () => userEvent.click(screen.getByRole('button', { name: words.parts.save }));
+
+  it('puts Rename above Delete in each key’s menu', async () => {
+    open();
+    await screen.findAllByRole('row');
+    const row = screen.getAllByRole('row')[1]!;
+    await userEvent.click(within(row).getByRole('button', { name: moreActs }));
+
+    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
+      words.passkey.rename,
+      words.passkey.remove,
+    ]);
+  });
+
+  it('opens the box on the name held, empty for a key with none, and a new name reads in the row', async () => {
+    const { api } = open();
+    await screen.findAllByRole('row');
+    await pressMenu(laptop, words.passkey.rename);
+    expect((nameBox() as HTMLInputElement).value).toBe(laptop);
+    await userEvent.clear(nameBox());
+    await userEvent.type(nameBox(), 'Work laptop');
+    await save();
+
+    await waitFor(() => expect(rows()[0]?.[0]).toContain('Work laptop'));
+    expect(api.operatorPasskeyRename).toHaveBeenCalledExactlyOnceWith(
+      DEMO_PASSKEYS[0]?.id,
+      'Work laptop',
+    );
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(rows()[0]?.[0]).toContain(words.passkey.inUse);
+
+    await pressMenu(phone, words.passkey.rename);
+    expect((nameBox() as HTMLInputElement).value).toBe('');
+    expect((nameBox() as HTMLInputElement).maxLength).toBe(40);
+    await userEvent.type(nameBox(), 'Spare phone');
+    await save();
+    await waitFor(() => expect(rows()[1]?.[0]).toContain('Spare phone'));
+  });
+
+  it('refuses an empty name at the field and sends nothing; Cancel leaves the list as it was', async () => {
+    const { api } = open();
+    await screen.findAllByRole('row');
+    await pressMenu(phone, words.passkey.rename);
+    await save();
+
+    expect(await screen.findByText(words.passkey.renameEmpty)).toBeTruthy();
+    expect(api.operatorPasskeyRename).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: words.parts.cancel }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(rows()[1]?.[0]).toContain(phone);
+  });
+
+  it('a failure is told inside the box, which stays open on what was typed', async () => {
+    open({ cue: 'operatorPasskeyRename:503' });
+    await screen.findAllByRole('row');
+    await pressMenu(phone, words.passkey.rename);
+    await userEvent.type(nameBox(), 'Spare');
+    await save();
+
+    expect((await screen.findByRole('alert')).textContent).toBe(words.passkey.renameFailed);
+    expect((nameBox() as HTMLInputElement).value).toBe('Spare');
+  });
+
+  it('a rename that meets a 401 opens the prompt', async () => {
+    open({ cue: 'operatorPasskeyRename:401' });
+    await screen.findAllByRole('row');
+    await pressMenu(phone, words.passkey.rename);
+    await userEvent.type(nameBox(), 'Spare');
+    await save();
+
+    expect(await screen.findByRole('dialog', { name: words.passkey.endedTitle })).toBeTruthy();
   });
 });

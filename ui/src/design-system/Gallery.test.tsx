@@ -86,6 +86,7 @@ const NEW_PASSKEY_STATES = [
   'Your passkeys',
   'A removal asked',
   'A passkey removed',
+  'Renaming a passkey',
   'No passkey yet',
   'A person’s passkeys',
   'Their removal asked',
@@ -707,6 +708,7 @@ describe('Gallery', () => {
       true,
       true,
       true,
+      true,
       false,
       false,
     ]);
@@ -719,12 +721,12 @@ describe('Gallery', () => {
       });
       return within(frame.contentDocument!.body);
     };
-    // 1. The list: the heading, what a passkey is, three rows by device, added and last used, each its Remove.
+    // 1. The list: the heading, what a passkey is, three rows by name, added and last used, each its Rename and Remove.
     const list = bodyOf('Your passkeys', true);
     expect(list.getByRole('heading', { level: 2, name: en.ownPasskeys.title })).toBeDefined();
     expect(list.getByText(en.ownPasskeys.text)).toBeDefined();
     expect(list.getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual([
-      en.ownPasskeys.colDevice,
+      en.passkey.colKey,
       en.passkey.colAdded,
       en.passkey.colLastUsed,
       '',
@@ -732,10 +734,23 @@ describe('Gallery', () => {
     expect(list.getAllByRole('row')).toHaveLength(4);
     expect(list.getAllByRole('row')[1].textContent).toContain('iPhone · Safari');
     expect(list.getAllByRole('row')[2].textContent).toContain(en.passkey.never);
-    expect(list.getAllByRole('row')[3].textContent).toContain(en.ownPasskeys.deviceUnknown);
+    // The key in use carries its tag, once; one made before names reads by its day, in Vietnamese beside it.
+    expect(list.getAllByRole('row')[1].textContent).toContain(en.passkey.inUse);
+    expect(list.getAllByText(en.passkey.inUse)).toHaveLength(1);
+    expect(list.getAllByRole('row')[3].textContent).toContain(
+      en.passkey.keyOf.replace('{{day}}', dayOf(Date.UTC(2026, 10, 20, 12), 'en')),
+    );
     expect(
       list.getAllByRole('button', { name: new RegExp(`^${en.ownPasskeys.remove}`) }),
     ).toHaveLength(3);
+    const renames = list.getAllByRole('button', { name: new RegExp(`^${en.passkey.rename}`) });
+    expect(renames).toHaveLength(3);
+    expect(
+      renames[0].compareDocumentPosition(
+        list.getAllByRole('button', { name: new RegExp(`^${en.ownPasskeys.remove}`) })[0],
+      ) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(list.queryByRole('dialog')).toBeNull();
     expect(list.queryByText(en.ownPasskeys.removeAsk)).toBeNull();
     expect(list.queryByRole('status')).toBeNull();
     // 2. The question: what removing does, the press and the way to keep it.
@@ -752,14 +767,22 @@ describe('Gallery', () => {
     expect(removed.getByRole('status').textContent).toContain(en.ownPasskeys.removed);
     expect(removed.getAllByRole('row')).toHaveLength(3);
     expect(removed.queryByText(en.ownPasskeys.removeAsk)).toBeNull();
-    // 4. None yet: the line and the way to add, no table.
+    // 4. Renaming: the box over the page, holding the name, the way to save and to leave.
+    const renaming = bodyOf('Renaming a passkey', true);
+    const box = renaming.getByRole('textbox', { name: en.passkey.renameLabel });
+    expect((box as HTMLInputElement).value).toBe('iPhone · Safari');
+    expect(renaming.getByRole('button', { name: en.parts.save })).toBeDefined();
+    expect(renaming.getByRole('button', { name: en.parts.cancel })).toBeDefined();
+    expect(words.passkey.inUse).toBe('Khóa đang dùng');
+    expect(words.passkey.rename).toBe('Đổi tên');
+    // 5. None yet: the line and the way to add, no table.
     const none = bodyOf('No passkey yet', true);
     expect(none.getByText(en.ownPasskeys.none)).toBeDefined();
     expect(none.queryByRole('table')).toBeNull();
     expect(none.getByRole('link', { name: en.ownPasskey.submit }).getAttribute('href')).toBe(
       '/passkey',
     );
-    // 5. The root's passkeys line on the Sign-in tab, then its confirm, pressed open, at a PC's width.
+    // 6. The root's passkeys line on the Sign-in tab, then its confirm, pressed open, at a PC's width.
     const name = SAMPLES.en.person;
     const panel = bodyOf('A person’s passkeys', false);
     expect(panel.getByRole('heading', { name: en.person.passkeysTitle })).toBeDefined();
@@ -780,7 +803,7 @@ describe('Gallery', () => {
     expect(theirs.getByRole('button', { name: en.person.passkeysCancel })).toBeDefined();
     fireEvent.click(theirs.getByRole('button', { name: en.person.passkeysCancel }));
     expect(theirs.queryByRole('button', { name: en.person.passkeysCancel })).toBeNull();
-    // 6. The words: Vietnamese beside English, and the removal's question names the other devices.
+    // 7. The words: Vietnamese beside English, and the removal's question names the other devices.
     expect(words.ownPasskeys.title).toBe('Khóa truy cập của bạn');
     expect(words.person.passkeysCancel).toBe('Hủy');
     expect(en.ownPasskeys.removeAsk).toContain('other devices will be signed out');
