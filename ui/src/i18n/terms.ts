@@ -60,6 +60,7 @@ export const TERMS: Term[] = [
     use: 'tài khoản root',
     variants: [/tài khoản chủ/i],
   },
+  { thing: 'a position', use: 'vị trí', variants: [/chức vụ/i] },
   { thing: 'the console', use: 'bảng điều khiển', variants: [/\bconsole\b/i] },
   { thing: 'a build', use: 'phiên bản', variants: [/\bbuild\b/i] },
   { thing: 'the command line', use: 'dòng lệnh', variants: [/\bCLI\b/] },
