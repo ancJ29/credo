@@ -60,4 +60,24 @@ describe('FilterChips', () => {
     expect(screen.getByTestId('chips-fade')).toBeDefined();
     vi.unstubAllGlobals();
   });
+
+  it('measures the fade again when a chip’s words change though the count does not', () => {
+    layout({ client: 300, scroll: 300 });
+    const view = draw(<FilterChips label="Filters" chips={chips('One', 'Two')} />, 'en');
+    expect(screen.queryByTestId('chips-fade')).toBeNull();
+
+    // a pick lengthens a chip: the row now runs past its edge
+    layout({ client: 300, scroll: 420 });
+    view.rerender(
+      <FilterChips
+        label="Filters"
+        chips={[
+          { key: 'one', label: 'One', onClick: vi.fn() },
+          { key: 'two', label: 'Two', value: 'A much longer choice', onClick: vi.fn() },
+        ]}
+      />,
+    );
+
+    expect(screen.getByTestId('chips-fade')).toBeDefined();
+  });
 });
