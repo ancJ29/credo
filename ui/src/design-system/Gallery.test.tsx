@@ -504,6 +504,20 @@ describe('Gallery', () => {
       );
   });
 
+  it('LanguageRow draws the row over the picked language, and a choice in its list changes the language', async () => {
+    open(`${BASE}/molecules/language-row`);
+
+    expect(stateNames()).toEqual(['Two languages']);
+    const figure = within(part().getByRole('figure', { name: 'Two languages' }));
+    await userEvent.click(
+      figure.getByRole('button', { name: new RegExp(DICTIONARIES.vi.user.language) }),
+    );
+    await userEvent.click(figure.getByRole('menuitem', { name: LANGUAGE_NAMES.en }));
+    expect(
+      figure.getByRole('button', { name: new RegExp(DICTIONARIES.en.user.language) }).textContent,
+    ).toContain(LANGUAGE_NAMES.en);
+  });
+
   it('231 case 10 and 16: CopyText draws a button alone and the button in its read-only field', async () => {
     open(`${BASE}/molecules/copy-text`);
 
