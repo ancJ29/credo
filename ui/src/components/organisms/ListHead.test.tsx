@@ -11,11 +11,11 @@ const words = { open: 'Search staff', box: 'Search', hint: 'Name, code, phone', 
 function Held({
   start = '',
   onSearch,
-  add = { label: 'Add staff', to: '/staff/new?q=lan' },
+  noAdd,
 }: {
   start?: string;
   onSearch: (text: string) => void;
-  add?: { label: string; to: string };
+  noAdd?: boolean;
 }) {
   const [searching, setSearching] = useState(start !== '');
   const [typed, setTyped] = useState(start);
@@ -28,7 +28,7 @@ function Held({
       onType={setTyped}
       onSearch={onSearch}
       words={words}
-      add={add}
+      add={noAdd ? undefined : { label: 'Add staff', to: '/staff/new?q=lan' }}
     />
   );
 }
@@ -46,7 +46,7 @@ describe('ListHead', () => {
   });
 
   it('draws no add where it is not given one', () => {
-    draw(<Held onSearch={vi.fn()} add={undefined} />, 'en', '/staff');
+    draw(<Held onSearch={vi.fn()} noAdd />, 'en', '/staff');
 
     expect(screen.queryByRole('link')).toBeNull();
   });
@@ -63,7 +63,7 @@ describe('ListHead', () => {
     expect(screen.queryByRole('heading')).toBeNull();
     await userEvent.type(box, 'lan');
     expect(box.value).toBe('lan');
-    expect(onSearch.mock.calls.map(([text]) => text)).toEqual(['l', 'la', 'lan']);
+    expect(onSearch.mock.calls).toEqual([['l'], ['la'], ['lan']]);
   });
 
   it('says a search once a composed syllable is whole, never mid-way', () => {

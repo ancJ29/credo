@@ -2,7 +2,7 @@ import { DEMO_STAFF_SETUP } from '@credo/shared/demo';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { changeCopy, openApp } from '../../../tests/open';
+import { changeCopy, changePeople, openApp } from '../../../tests/open';
 import { pointer } from '../../../tests/pointer';
 import { atWidth } from '../../../tests/width';
 import { DICTIONARIES } from '../../i18n';
@@ -15,7 +15,7 @@ const people = () =>
   screen
     .getAllByRole('button')
     .filter((button) => button.getAttribute('aria-labelledby')?.endsWith('-name'))
-    .map((button) => button.textContent!);
+    .map((button) => button.textContent ?? '');
 const rowOf = (name: string) => screen.getByRole('button', { name });
 const headers = () => screen.getAllByRole('heading', { level: 3 }).map((one) => one.textContent);
 const slideOf = (name: string) => rowOf(name).parentElement!;
@@ -94,7 +94,7 @@ describe('the staff list on a phone', () => {
     expect(working.checked).toBe(true);
     expect(screen.getByRole('radio', { name: `${words.staff.statusInactive} 1` })).toBeTruthy();
     await user.click(screen.getByText(words.staff.statusInactive));
-    await waitFor(() => expect(people()).toEqual(['HGHoàng Gia HuyNhân viên']));
+    await waitFor(() => expect(people()).toEqual(['HHHoàng Gia HuyNhân viên']));
     expect(headers()).toEqual(['Kho · 1']);
   });
 
@@ -153,9 +153,10 @@ describe('the staff list on a phone', () => {
     inside = await sheet();
     expect(inside.getAllByRole('radio').map((radio) => radio.textContent)).toEqual([
       `${words.staff.pickAll}2`,
-      `Quản lý1`,
-      `Nhân viên1`,
-      `Thực tập0`,
+      'Nhân viên1',
+      'Quản lý1',
+      'Thực tập0',
+      `${words.staff.noPosition}0`,
     ]);
     await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
@@ -211,9 +212,9 @@ describe('the staff list on a phone', () => {
       words.staff.pickAll,
       'Contract date >=01/01/2024',
     ]);
-    expect(inside.getAllByRole('radio')[1]!.getAttribute('aria-checked')).toBe('true');
+    expect(inside.getAllByRole('radio')[1].getAttribute('aria-checked')).toBe('true');
     // the one row pressed changes nothing
-    await user.click(inside.getAllByRole('radio')[1]!);
+    await user.click(inside.getAllByRole('radio')[1]);
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(screen.getByRole('button', { name: /^Contract date:/ })).toBeTruthy();
     await user.click(screen.getByRole('button', { name: /^Contract date:/ }));
@@ -285,10 +286,11 @@ describe('the staff list on a phone', () => {
       'Văn phòng · 2',
       `${words.staff.noDepartment} · 1`,
     ]);
+    // "Nam", "Tùng" and "Châu" say no more than the given name, so they are not drawn; "Hùng T." says more
     expect(people()).toEqual([
-      'ĐH' + 'Đặng Hoài NamThực tập · “Nam”',
-      'VT' + 'Võ Thanh TùngNhân viên · “Tùng”',
-      'LC' + 'Lê Minh ChâuQuản lý · “Châu”',
+      'ĐN' + 'Đặng Hoài NamThực tập',
+      'VT' + 'Võ Thanh TùngNhân viên',
+      'LC' + 'Lê Minh ChâuQuản lý',
       'PB' + 'Phạm Quốc BảoNhân viên',
       'NL' + 'Nguyễn Thị LanQuản lý',
       'TH' + 'Trần Văn HùngNhân viên · “Hùng T.”',
@@ -337,12 +339,20 @@ describe('the staff list on a phone', () => {
   });
 
   it('a person who may not show a QR code is offered the call alone, and a person with no number only what they may', async () => {
-    await phone('/staff', { as: 'EMP-0004' });
+    await phone('/staff', {
+      as: 'EMP-0004',
+      override: (api, original) =>
+        changePeople(api, original, (employee) =>
+          employee.name === 'Bùi Ngọc Anh'
+            ? { ...employee, extra: { ...employee.extra, phone: '' } }
+            : employee,
+        ),
+    });
 
     const lan = within(slideOf('Nguyễn Thị Lan').parentElement!);
     expect(lan.getByRole('link', { name: words.staff.call })).toBeTruthy();
     expect(lan.queryByRole('button', { name: words.person.openQr })).toBeNull();
-    // Bùi Ngọc Anh has no phone on file in the data set
+    // Bùi Ngọc Anh has no phone on file here
     const anh = within(slideOf('Bùi Ngọc Anh').parentElement!);
     expect(anh.queryByRole('link', { name: words.staff.call })).toBeNull();
   });

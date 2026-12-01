@@ -18,7 +18,6 @@ import { PageState } from '../../components/organisms/PageState';
 import { GroupedList, type RowGroup } from '../../components/organisms/GroupedList';
 import { ListHead } from '../../components/organisms/ListHead';
 import { PickerSheet, type PickerChoice } from '../../components/organisms/PickerSheet';
-import { FilterChip } from '../../components/atoms/FilterChip';
 import { FilterChips } from '../../components/molecules/FilterChips';
 import { PullMark } from '../../components/atoms/PullMark';
 import { SideSwitch } from '../../components/atoms/SideSwitch';

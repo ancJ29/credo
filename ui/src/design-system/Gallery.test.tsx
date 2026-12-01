@@ -1066,14 +1066,6 @@ describe('Gallery', () => {
     // the phone's plates are drawn in a frame as wide as a phone
     expect(part().getByTitle('On a phone, at the phone’s width')).toBeDefined();
     expect(part().getByTitle('As a bottom sheet, at the phone’s width')).toBeDefined();
-    // the counts follow each side's words
-    const counted = within(part().getByRole('figure', { name: 'With counts' }));
-    expect(
-      counted.getByRole('radio', { name: `${DICTIONARIES.vi.history.side.to} 7` }),
-    ).toBeDefined();
-    expect(
-      counted.getByRole('radio', { name: `${DICTIONARIES.vi.history.side.by} 1` }),
-    ).toBeDefined();
     expect(about().getByText(/Built and in use; .* open item 651 moves them\./)).toBeDefined();
   });
 
@@ -2200,7 +2192,7 @@ describe('Gallery', () => {
   });
 
   it('213 case 1: every entry carries one to three use lines and one to three don’t-use lines', () => {
-    expect(ENTRIES).toHaveLength(77);
+    expect(ENTRIES).toHaveLength(84);
     for (const entry of ENTRIES) {
       for (const lines of [entry.useWhen, entry.dontUseWhen]) {
         expect(lines.length, entry.name).toBeGreaterThanOrEqual(1);
@@ -2535,6 +2527,14 @@ describe('Gallery', () => {
         { name: DICTIONARIES.vi.history.side.by },
       ).checked,
     ).toBe(true);
+    // the counts follow each side's words
+    const counted = within(part().getByRole('figure', { name: 'With counts' }));
+    expect(
+      counted.getByRole('radio', { name: `${DICTIONARIES.vi.history.side.to} 7` }),
+    ).toBeDefined();
+    expect(
+      counted.getByRole('radio', { name: `${DICTIONARIES.vi.history.side.by} 1` }),
+    ).toBeDefined();
     expect(about().getByText(/Built and in use; .* open item 651 moves them\./)).toBeDefined();
   });
 
@@ -3561,7 +3561,7 @@ describe('Gallery', () => {
     open(`${BASE}/molecules/photo-preview`);
     expect(stateNames()).toEqual(['A photo', 'Letters']);
     expect(plate('A photo').getAllByRole('img', { hidden: true })).toHaveLength(2);
-    expect(plate('Letters').getAllByText('A')).toHaveLength(2);
+    expect(plate('Letters').getAllByText('NA')).toHaveLength(2);
     expect(plate('Letters').getByText(DICTIONARIES.vi.person.photoSquare)).toBeDefined();
     cleanup();
 

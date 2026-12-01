@@ -7,7 +7,7 @@ import classes from './PickerSheet.module.css';
 // One choice of the sheet: its key, its words and how many records it would keep.
 export type PickerChoice = { value: string; label: string; count?: number };
 
-/** How far down a pull on the handle, in px, closes the sheet. */
+// How far down a pull on the handle, in px, closes the sheet.
 const PULL_CLOSES = 48;
 
 /** The pick of one value for one filter, as a bottom sheet drawn where it stands, never in a portal: a grab handle, the filter’s name as its title with a close, and one row of 52 px a choice, each a radio with its words and, at its end in muted text, how many records it keeps. The chosen row is on the brand’s tint. A press on a row applies the choice and closes the sheet; the scrim, the close, Escape and a pull down on the handle close it unchanged. It holds no state: the screen says which is chosen and what a pick does. */

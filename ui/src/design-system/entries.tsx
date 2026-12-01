@@ -1291,7 +1291,7 @@ export const ENTRIES: Entry[] = [
     name: 'PersonAvatar',
     kind: 'Marks',
     description:
-      'A person’s picture: their photo, or their letters on a tone made from their name. It is drawn small in a table’s or a tablet row’s, 40 px in a phone list’s row, and large on the person’s page (smaller on a phone); its letters are a mark beside the name, so a reader of the screen skips them, and its photo is named by the person. Given an act to change the photo, it draws a camera at its corner, named for what it does.',
+      'A person’s picture: their photo, or their letters on a tone made from their name. It is drawn small in a table’s row, medium (40 px) in a phone list’s row and large on the person’s page (smaller on a phone); its letters are a mark beside the name, so a reader of the screen skips them, and its photo is named by the person. Given an act to change the photo, it draws a camera at its corner, named for what it does.',
     props:
       "name: string · letters: string · photo?: string | null · place: 'row' | 'list' | 'page' · onChange?: () => void",
     useWhen: [
@@ -1357,7 +1357,7 @@ export const ENTRIES: Entry[] = [
     name: 'SideSwitch',
     kind: 'Forms',
     description:
-      "A switch between the sides of one card: one of a few sides shown at a time, the chosen one marked, each side's words on its own segment across the card's width, and after them its count in muted text where it is given one. It is 44 px tall on a phone. It holds nothing: the screen says which side is chosen.",
+      'A switch between the sides of one card: one of a few sides shown at a time, the chosen one marked, each side’s words on its own segment across the card’s width, and after them its count (what the side holds, in muted text) where it is given one. It is 44 px tall on a phone. It holds nothing: the screen says which side is chosen.',
     props: 'label: string · value: string · sides: Side[] · onChange: (value: string) => void',
     useWhen: [
       'One card shows the same kind of thing from two sides, as what was done to a person and what the person did.',
@@ -1439,7 +1439,7 @@ export const ENTRIES: Entry[] = [
     name: 'IconAction',
     kind: 'Buttons',
     description:
-      'An act drawn as its icon alone, named by its words for a reader of the screen and as a tip under the pointer: pressed, followed to an address in the app (`to`) or to one outside it (a phone call’s `tel:`). Framed in the default look where it stands among buttons, bare in a table’s row, filled where it is a record’s main act, and in the brand’s colour (`accent`) where it is a phone title row’s main act. It is 44 px square on a phone.',
+      'An act drawn as its icon alone, named by its words for a reader of the screen and as a tip under the pointer: pressed, followed to an address in the app (`to`, a router link) or to one outside it (`href`, a phone call’s `tel:`). Framed in the default look where it stands among buttons, bare in a table’s row, filled where it is a record’s main act, and in the brand’s colour (`accent`) where it is a phone title row’s main act. It is 44 px square on a phone and the height of a small input from 768.',
     props:
       'label: string · icon: ReactNode · onClick?: () => void · href?: string · to?: string · framed?: boolean · main?: boolean · accent?: boolean · describedBy?: string',
     useWhen: [
@@ -1919,7 +1919,7 @@ export const ENTRIES: Entry[] = [
     name: 'ListRow',
     kind: 'Lists',
     description:
-      'One record of a phone’s list: 64 px, its picture, its name and under it one muted line (or a placeholder in italic where that is empty), a tag after the line, a divider inset to the words. It is one press that opens the record. The acts it is given wait behind it: a left swipe slides the row over them, and they follow the row in the tab order. It holds no state: the screen says whether it is open.',
+      'One record of a phone’s list: 64 px, its picture (`lead`), its name and under it one muted line (or, where that is empty, a placeholder in italic), a tag after the line, and a divider inset to the words (none above a group’s first row). It is one press that opens the record, named by the name alone, the line its description. The acts it is given wait behind it: a drag to the left, more across than down, slides the row over them (a vertical drag still scrolls the page) and a press on the open row closes it; the acts follow the row in the tab order and the row slides open while one holds the focus, so a keyboard and a reader reach them. It holds no state: the screen says whether it is open (`swiped`) and hears each change.',
     props:
       'lead?: ReactNode · name: string · line?: string · placeholder?: string · tag?: ReactNode · first?: boolean · acts?: RowAct[] · swiped: boolean · onSwiped: (open: boolean) => void · onOpen: () => void',
     useWhen: [
@@ -1937,7 +1937,7 @@ export const ENTRIES: Entry[] = [
     name: 'PullMark',
     kind: 'Marks',
     description:
-      'The spinner a pull from the top draws, above the list it refreshes: as tall as the pull while a finger pulls, fading in as it goes, and a steady 40 px while the copy checks. It draws nothing at rest.',
+      'The spinner a pull from the top draws, above the list it refreshes: as tall as the pull (`offset`, in px) while a finger pulls, fading in as it goes, and a steady 40 px while the copy checks (`checking`), so the list below moves down for it and back after. It draws nothing at rest, and is named for a reader of the screen by `label` while it is there.',
     props: 'offset: number · checking: boolean · label: string',
     useWhen: ['A phone’s list refreshes by a pull from its top, with `usePull`.'],
     dontUseWhen: [
@@ -1952,7 +1952,7 @@ export const ENTRIES: Entry[] = [
     name: 'FilterChips',
     kind: 'Navigation',
     description:
-      'A list’s filter chips in one sideways row, 8 px apart, named as a group for a reader of the screen. Where the chips run past the row’s edge the row scrolls and its end fades, so a chip nobody sees is not hidden; the fade goes once the last chip is in view.',
+      'A list’s filter chips (a `FilterChip` each) in one sideways row, 8 px apart, named as a group for a reader of the screen. Where the chips run past the row’s edge the row scrolls and its end fades, so a chip nobody sees is not hidden; the fade goes once the last chip is in view.',
     props: 'label: string · chips: ChipSpec[]',
     useWhen: ['A phone’s list has one chip a filter: put them all in this row.'],
     dontUseWhen: [
@@ -1968,7 +1968,7 @@ export const ENTRIES: Entry[] = [
     kind: 'Navigation',
     description:
       'A phone page’s one title row, 44 px tall: the way back at its start where the page is a record’s, the title where it is a list’s (a level-2 heading at the list title’s size, kept to one line), and the page’s icon acts at its end, the last of them its main act in the brand’s colour.',
-    props: 'title?: string · back?: { to: string; label: string } · acts?: ReactNode',
+    props: 'title?: string · back?: { to: string · label: string } · acts?: ReactNode',
     useWhen: ['A phone page needs its title and its icon acts on one line.'],
     dontUseWhen: [
       'A page on a tablet or a PC: that is PageHeader’s.',
@@ -1982,9 +1982,9 @@ export const ENTRIES: Entry[] = [
     name: 'ListHead',
     kind: 'Navigation',
     description:
-      'A phone list’s title row: the title, a search behind its icon and the page’s add as the last icon in the brand’s colour. The search icon turns the row into the search box, focused, with a cancel at its end that empties the words and gives the title back. The box says a search only once a syllable is whole.',
+      'A phone list’s title row: the title, a search behind its icon and the page’s add as the last icon in the brand’s colour. The search icon turns the row into the search box, focused, with a "cancel" at its end that empties the words and gives the title back; the screen says whether it is open (`searching`), so words already in the address open it. The box keeps what is typed as the screen holds it (`typed`, `onType` at every change) and says a search only once a syllable is whole (`onSearch`): a Vietnamese letter is composed from several keystrokes, and a search rewritten mid-way would break it.',
     props:
-      'title: string · searching: boolean · onSearching: (searching: boolean) => void · typed: string · onType: (text: string) => void · onSearch: (text: string) => void · words: { open, box, hint, cancel } · add?: { label: string; to: string }',
+      'title: string · searching: boolean · onSearching: (searching: boolean) => void · typed: string · onType: (text: string) => void · onSearch: (text: string) => void · words: { open: string · box: string · hint: string · cancel: string } · add?: { label: string · to: string }',
     useWhen: ['A phone page that lists records with a search and an add.'],
     dontUseWhen: [
       'A record’s page: that is TitleRow with its way back.',
@@ -1998,7 +1998,7 @@ export const ENTRIES: Entry[] = [
     name: 'PickerSheet',
     kind: 'Overlays',
     description:
-      'The pick of one value for one filter, as a bottom sheet drawn where it stands, never in a portal: a grab handle, the filter’s name as its title with a close, and one row of 52 px a choice, each a radio with its words and, at its end, how many records it keeps; the chosen row on the brand’s tint. A press applies the choice and closes the sheet; the scrim, the close, Escape and a pull down on the handle close it unchanged.',
+      'The pick of one value for one filter, as a bottom sheet drawn where it stands, never in a portal: a grab handle, the filter’s name as its title with a close, and one row of 52 px a choice, each a radio with its words and, at its end in muted text, how many records it keeps. The chosen row is on the brand’s tint. A press on a row applies the choice and closes the sheet; the scrim, the close, Escape and a pull down on the handle close it unchanged. It holds no state: the screen says which is chosen and what a pick does.',
     props:
       'opened: boolean · onClose: () => void · title: string · choices: PickerChoice[] · chosen: string · onPick: (value: string) => void',
     useWhen: ['A chip of a phone’s list is pressed: the choices of its filter.'],
@@ -2014,7 +2014,7 @@ export const ENTRIES: Entry[] = [
     name: 'GroupedList',
     kind: 'Lists',
     description:
-      'A phone’s list as plain rows under small grey capitals, one header a group, no divider above a group’s first row, running to the screen’s edges, and a foot the screen gives it. One row is swiped open at a time: a press anywhere else closes it.',
+      'A phone’s list as plain rows under small grey capitals, one header a group, no divider above a group’s first row, running to the screen’s edges (the page’s 16 px given back), and a foot the screen gives it. One row is swiped open at a time: a press anywhere else closes it.',
     props: 'groups: RowGroup[] · foot?: ReactNode',
     useWhen: ['A phone’s list of records that fall into groups (a department, a day).'],
     dontUseWhen: [

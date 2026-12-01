@@ -9,7 +9,9 @@ const PULL_DRAWN_MAX = 96;
 export function usePull(onPull: () => void, on: boolean): number {
   const [offset, setOffset] = useState(0);
   const call = useRef(onPull);
-  call.current = onPull;
+  useEffect(() => {
+    call.current = onPull;
+  });
   useEffect(() => {
     if (!on) return;
     const root = document.documentElement;
@@ -31,21 +33,24 @@ export function usePull(onPull: () => void, on: boolean): number {
       travel = Math.max(0, event.touches[0].clientY - from);
       setOffset(Math.min(travel / 2, PULL_DRAWN_MAX));
     };
-    const end = () => {
-      const pulled = from !== null && travel > PULL_REFRESHES;
+    const cancel = () => {
       from = null;
       setOffset(0);
+    };
+    const end = () => {
+      const pulled = from !== null && travel > PULL_REFRESHES;
+      cancel();
       if (pulled) call.current();
     };
     document.addEventListener('touchstart', start, { passive: true });
     document.addEventListener('touchmove', move, { passive: true });
     document.addEventListener('touchend', end);
-    document.addEventListener('touchcancel', end);
+    document.addEventListener('touchcancel', cancel);
     return () => {
       document.removeEventListener('touchstart', start);
       document.removeEventListener('touchmove', move);
       document.removeEventListener('touchend', end);
-      document.removeEventListener('touchcancel', end);
+      document.removeEventListener('touchcancel', cancel);
       root.style.overscrollBehaviorY = was;
     };
   }, [on]);

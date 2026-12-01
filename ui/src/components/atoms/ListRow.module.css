@@ -15,6 +15,7 @@
 
 .acts {
   position: absolute;
+  z-index: 0;
   inset-block: 0;
   inset-inline-end: 0;
   display: flex;
@@ -49,6 +50,7 @@
 /* The row slides over its acts; a vertical drag still scrolls the page. */
 .slide {
   position: relative;
+  z-index: 1;
   background: var(--credo-surface);
   touch-action: pan-y;
   transition: transform 0.18s ease-out;

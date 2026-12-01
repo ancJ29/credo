@@ -4,9 +4,9 @@ import classes from './ListRow.module.css';
 // One act a swipe shows: its words and icon, and what it does or the address it follows. The first is on the brand’s colour, the others on the sunken grey.
 export type RowAct = { label: string; icon: ReactNode; onClick?: () => void; href?: string };
 
-/** The width of one act, in px: what a swipe opens by, for each act. */
+// The width of one act, in px: what a swipe opens by, for each act.
 const ACT_WIDTH = 80;
-/** How far a drag must go, in px, before it is told from a tap, and what a swipe is: more across than down. */
+// How far a drag must go, in px, before it is told from a tap, and what a swipe is: more across than down.
 const SLOP = 8;
 
 /** One record of a phone’s list: 64 px, its picture (`lead`), its name and under it one muted line (or, where that is empty, a placeholder in italic), a tag after the line, and a divider inset to the words (none above a group’s first row). It is one press that opens the record, named by the name alone, the line its description. The acts it is given wait behind it: a drag to the left, more across than down, slides the row over them (a vertical drag still scrolls the page) and a press on the open row closes it; the acts follow the row in the tab order and the row slides open while one holds the focus, so a keyboard and a reader reach them. It holds no state: the screen says whether it is open (`swiped`) and hears each change. */
@@ -68,41 +68,6 @@ export function ListRow({
   return (
     <div className={classes.root} data-row-open={swiped || undefined}>
       {!first && <div className={classes.divider} aria-hidden />}
-      <div className={classes.acts} style={{ width: reach }}>
-        {acts.map(({ label, icon, onClick, href }, index) => {
-          const look = `${classes.act} ${index === 0 ? classes.main : classes.other}`;
-          const inside = (
-            <>
-              {icon}
-              <span>{label}</span>
-            </>
-          );
-          return href === undefined ? (
-            <button
-              key={label}
-              type="button"
-              className={look}
-              onFocus={() => onSwiped(true)}
-              onClick={() => {
-                onClick?.();
-                onSwiped(false);
-              }}
-            >
-              {inside}
-            </button>
-          ) : (
-            <a
-              key={label}
-              href={href}
-              className={look}
-              onFocus={() => onSwiped(true)}
-              onClick={() => onSwiped(false)}
-            >
-              {inside}
-            </a>
-          );
-        })}
-      </div>
       <div
         className={moved === null ? classes.slide : `${classes.slide} ${classes.dragging}`}
         style={{ transform: `translateX(${shown}px)` }}
@@ -148,6 +113,41 @@ export function ListRow({
             )}
           </span>
         </button>
+      </div>
+      <div className={classes.acts} style={{ width: reach }}>
+        {acts.map(({ label, icon, onClick, href }, index) => {
+          const look = `${classes.act} ${index === 0 ? classes.main : classes.other}`;
+          const inside = (
+            <>
+              {icon}
+              <span>{label}</span>
+            </>
+          );
+          return href === undefined ? (
+            <button
+              key={label}
+              type="button"
+              className={look}
+              onFocus={() => onSwiped(true)}
+              onClick={() => {
+                onClick?.();
+                onSwiped(false);
+              }}
+            >
+              {inside}
+            </button>
+          ) : (
+            <a
+              key={label}
+              href={href}
+              className={look}
+              onFocus={() => onSwiped(true)}
+              onClick={() => onSwiped(false)}
+            >
+              {inside}
+            </a>
+          );
+        })}
       </div>
     </div>
   );

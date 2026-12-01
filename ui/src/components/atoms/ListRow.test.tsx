@@ -88,7 +88,7 @@ describe('ListRow', () => {
     expect(first.container.querySelector('[class*="divider"]')).toBeNull();
   });
 
-  it('draws each act behind the row, the first on the brand’s colour, a call as a link, and the acts follow the row in the tab order', async () => {
+  it('draws each act behind the row, the first on the brand’s colour, a call as a link, and the acts follow the row in the tab order', () => {
     const view = draw(<Held />);
 
     const buttons = view.container.querySelectorAll('button, a');
@@ -204,7 +204,6 @@ describe('ListRow', () => {
     expect(slide().style.transform).toBe('translateX(-160px)');
     await userEvent.click(screen.getByRole('button', { name: 'Plain' }));
     expect(onSwiped).toHaveBeenLastCalledWith(false);
-    await userEvent.tab();
     await userEvent.tab();
     expect(screen.getByRole('link', { name: 'Call' })).toBe(document.activeElement);
     expect(onSwiped).toHaveBeenLastCalledWith(true);

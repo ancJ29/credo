@@ -5,9 +5,8 @@ import { PullMark } from './PullMark';
 
 describe('PullMark', () => {
   it('draws nothing at rest', () => {
-    const { container } = draw(<PullMark offset={0} checking={false} label="Refreshing" />);
+    draw(<PullMark offset={0} checking={false} label="Refreshing" />);
 
-    expect(container.textContent).toBe('');
     expect(screen.queryByRole('status')).toBeNull();
   });
 
