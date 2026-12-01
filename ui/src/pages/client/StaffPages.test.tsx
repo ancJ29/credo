@@ -797,6 +797,42 @@ describe('the staff copy on the list', () => {
     await rowOf('Nguyễn Thị Lan');
   });
 
+  it('A person who leaves the copy while their dialog or quick view is open takes it with them, and the list is still drawn', async () => {
+    for (const via of ['dialog', 'quick view'] as const) {
+      const { api, unmount } = openApp('/staff', {
+        override: (spied, original) => {
+          let asked = 0;
+          spied.staffCopy.mockImplementation(async (version) => {
+            if (asked++ === 0) return original.staffCopy(version);
+            const whole = await original.staffCopy('');
+            if (!whole.changed) return whole;
+            const people = whole.data.people.filter(
+              (held) => held.employee.id !== person('EMP-0006').id,
+            );
+            return { ...whole, version: 'gone', data: { ...whole.data, people } };
+          });
+        },
+      });
+      const nam = await rowOf('Đặng Hoài Nam');
+      if (via === 'dialog') {
+        await user.click(within(nam).getByRole('button', { name: words.person.openQr }));
+        await screen.findByRole('dialog', { name: new RegExp(words.person.qrTitle) });
+      } else {
+        await user.click(await screen.findByRole('button', { name: 'Đặng Hoài Nam' }));
+        await screen.findByRole('dialog', { name: 'Đặng Hoài Nam' });
+      }
+
+      // the dialog holds the page still: the check is pressed through it
+      fireEvent.click(screen.getByRole('button', { name: words.common.copyRefresh, hidden: true }));
+
+      await waitFor(() => expect(api.staffCopy).toHaveBeenCalledTimes(2));
+      await waitFor(() => expect(screen.queryByRole('dialog'), via).toBeNull());
+      expect(screen.queryByText('Đặng Hoài Nam'), via).toBeNull();
+      expect(screen.getAllByText('Nguyễn Thị Lan').length, via).toBeGreaterThan(0);
+      unmount();
+    }
+  });
+
   it('Shows a person the root just added at the next visit of the list, with no new check', async () => {
     const { api } = openApp('/staff');
     await rowOf('Nguyễn Thị Lan');

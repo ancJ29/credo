@@ -5,6 +5,7 @@ import {
   employeeDocSchema,
   employeeListReplySchema,
   employeeSchema,
+  EXTRA_MAX_BYTES,
   passwordIsValid,
   staffCopySchema,
   storedUserSchema,
@@ -1736,6 +1737,22 @@ describe('The root deletes a person, after a check: they are gone from every lis
       extra: { isDeleted: true },
     });
     expect(await t.client.getRecord(t.keys.user('emp-1'))).not.toBeNull();
+  });
+
+  it('refuses the delete of a person whose `extra` is within 17 bytes of its limit, 400, writes nothing, and the list still reads', async () => {
+    const t = await staffTenant(cs);
+    // `{"pad":"…"}` is 10 bytes and the flag adds 17: 8182 pad bytes fill the limit exactly.
+    const big = await seedEmployee(t.client, t.id, {
+      code: 'BIG',
+      extra: { pad: 'x'.repeat(EXTRA_MAX_BYTES - 10) },
+    });
+    const before = await t.client.getRecord(t.keys.employee(big.employee.id));
+    const { version } = await doc(t.rootCall, big.employee.id);
+    const refused = await t.rootCall.send('POST', deleteUrl(big.employee.id), { version });
+
+    expect(refused.statusCode).toBe(400);
+    expect(await t.client.getRecord(t.keys.employee(big.employee.id))).toEqual(before);
+    expect(await codes(t.rootCall)).toEqual(['BIG']);
   });
 
   it('ends their session and refuses their password sign-in', async () => {

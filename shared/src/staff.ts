@@ -5,6 +5,7 @@ import {
   customFieldsSchema,
   customFieldsWriteSchema,
   DEFAULT_NUMBERING,
+  DELETED_KEY,
   dayIsValid,
   type Numbering,
   numberingSchema,
@@ -429,8 +430,7 @@ export function personFor(employee: Employee, { setup, sees }: PersonViewer): Em
   };
 }
 
-/** The one key of a person's `extra` the BFF owns: set by the delete alone, never taken from a request, kept by every save. */
-export const DELETED_KEY = 'isDeleted';
+export { DELETED_KEY };
 
 /** Whether a person was deleted: their record stays (and their code and email stay taken), but they are gone from every list, search and picker, and every act on them answers not found. */
 export const isDeleted = (person: Pick<Employee, 'extra'>): boolean =>
