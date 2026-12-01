@@ -42,7 +42,7 @@ describe('the word list', () => {
     expect(stale).toEqual([]);
   });
 
-  it('The company’s own app calls its owner account “tài khoản chủ”, never the operator’s “quản trị viên”', () => {
+  it('The company’s own app calls its owner account “tài khoản root”, never the operator’s “quản trị viên”', () => {
     const OWN_APP = [
       'forbidden.text',
       'nothing.text',
@@ -53,6 +53,6 @@ describe('the word list', () => {
 
     expect(said.map(([key]) => key)).toEqual(OWN_APP);
     expect(said.filter(([, value]) => /quản trị viên/i.test(value))).toEqual([]);
-    expect(said.every(([, value]) => value.includes('tài khoản chủ'))).toBe(true);
+    expect(said.every(([, value]) => value.includes('tài khoản root'))).toBe(true);
   });
 });

@@ -908,7 +908,7 @@ export const GUIDELINE: {
         { what: 'The warning triangle’s size.', from: [{ table: 'ICON_SIZES', key: 'inline' }] },
       ],
       fixes: [
-        'Its title: “Vùng nguy hiểm”, in capitals beside a warning triangle; a screen does not word it.',
+        'Its title: “Khu vực nguy hiểm”, in capitals beside a warning triangle; a screen does not word it.',
         'Its buttons: framed icon buttons named by the row’s title, never red, since red is a delete’s last step, in its dialog.',
         'Its rows: parted by a dashed line.',
       ],

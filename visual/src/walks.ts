@@ -735,7 +735,7 @@ export const WALKS: Walk[] = [
         },
         sentence: {
           en: 'Made: the link, the root’s name and its first password, once, to copy',
-          vi: 'Đã tạo: đường dẫn, tên đăng nhập của tài khoản chủ và mật khẩu đầu tiên, chỉ một lần, để sao chép',
+          vi: 'Đã tạo: đường dẫn, tên đăng nhập của tài khoản root và mật khẩu đầu tiên, chỉ một lần, để sao chép',
         },
         question:
           'Would you know what to send the client, and that the password is not shown again?',
@@ -1574,7 +1574,7 @@ export const WALKS: Walk[] = [
         },
         sentence: {
           en: 'A person the root gave an email signs in by it, in the box where others type their code',
-          vi: 'Người được tài khoản chủ cấp email đăng nhập bằng email đó, ở ô mà người khác gõ mã của họ',
+          vi: 'Người được tài khoản root cấp email đăng nhập bằng email đó, ở ô mà người khác gõ mã của họ',
         },
         question:
           'Would a person whose root gave them an email sign in by it here, in the box where others type their code?',
@@ -1935,7 +1935,7 @@ export const WALKS: Walk[] = [
         },
         sentence: {
           en: 'Adding a person without a sign-in, which the root gives',
-          vi: 'Thêm một người chưa có đăng nhập, do tài khoản chủ cấp',
+          vi: 'Thêm một người chưa có đăng nhập, do tài khoản root cấp',
         },
         question: 'Is it clear who gives the sign-in?',
       },
@@ -2856,7 +2856,7 @@ export const WALKS: Walk[] = [
     part: 'setup',
     title: {
       en: 'Set a client’s root password anew',
-      vi: 'Đặt lại mật khẩu tài khoản chủ của công ty',
+      vi: 'Đặt lại mật khẩu tài khoản root của công ty',
     },
     screens: [
       {
