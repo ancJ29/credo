@@ -3443,7 +3443,7 @@ edge_case() { # <mode> [sealed] → the reds edge_reads finds, one line each, wi
   FAKE_EDGE_MODE=$1 python3 -I "$WORK/edge.py" "$eport" >/dev/null 2>&1 &
   PID=$!
   for _ in $(seq 1 50); do if port_taken "$eport"; then break; fi; sleep 0.1; done
-  out=$( (REDS=''; if [ "${2:-}" = sealed ]; then EDGE_SEALED=1; fi; edge_reads "http://127.0.0.1:$eport" check-t "$FAKE_EDGE_PASS" "$FAKE_EDGE_NAME" >/dev/null; printf '%s' "$REDS") 2>&1 )
+  out=$( (REDS=''; if [ "${2:-}" = sealed ]; then EDGE_SEALED=1; fi; edge_reads "http://127.0.0.1:$eport" check-t "$FAKE_EDGE_PASS" "$FAKE_EDGE_NAME" >"$WORK/edge-stdout"; printf '%s' "$REDS") 2>&1 )
   rm -f "$FAKE_EDGE_SEALED_FLAG"
   kill "$PID" 2>/dev/null || true
   PID=''
@@ -3473,6 +3473,7 @@ refuses_edge "  the operator's door open without a session is red" operator-open
 refuses_edge "  a sign-in whose relying party is not the app's host is red" rp-from-request "relying party is the app's host"
 refuses_sealed "  sealed: a handle that outlives sign-out is red" no-sign-out "the handle is refused after"
 check "  sealed: the cache reads are moot (every call is the outer POST), so a cached answer cannot turn them red" "" "$(edge_case cached sealed | grep -F 'with no cache in front of /api/*' || true)"
+check "  sealed: and the reads say they were skipped (so the case cannot pass by the reads dying before that point)" 1 "$(grep -cF 'skipped: sealed' "$WORK/edge-stdout")"
 # a plain read of an `on` back end is the BFF's 406 on each call: the very red the sealed reads are made to avoid
 plain_on=$(edge_case '' plain-on)
 check "  a plain read of the stand-in that is on is red on its first read of the app's page's settings (a 406, never the 404 the code asks)" 1 \

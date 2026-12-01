@@ -629,14 +629,14 @@ take_shared() {
       return 0
     else
       owner=$(cat "$SHARED_LOCK/owner" 2>/dev/null || true)
-      # an orphan (a runner killed hard, or any run that died holding it) is cleared as the gate lock's is, by its owner
-      # line's pid, command and age; a live holder is never cleared, however old (the age bound is out of reach)
-      if LOCK_MAX_AGE=999999999 lock_orphan "$SHARED_LOCK"; then
-        echo "== old shared lock cleared: $ORPHAN_WHY; its owner was: ${owner:-no owner file}"
+      # only a dead owner pid clears this lock: other projects take it with a plain mkdir and no owner file, or an owner
+      # line of their own form, so no no-owner, reuse or age rule applies to it (the gate lock's rule is not this one's)
+      pid_state "$(lock_owner_pid "$owner")"
+      if [ "$PID_KIND" = dead ]; then
+        echo "== old shared lock cleared: the owner's $PID_SAY; its owner was: $owner"
         if ! lock_clear "$SHARED_LOCK" "$owner"; then echo "== the old shared lock changed hands while it was being cleared; looking again"; fi
         continue
       fi
-      pid_state "$(lock_owner_pid "$owner")"
       busy="the shared lock $SHARED_LOCK is held by: ${owner:-owner unknown} ($PID_SAY)"
     fi
     now=$(date +%s)
