@@ -435,7 +435,7 @@ describe('The operator never reads or changes a client, never sees a root’s pa
         '├── /api/operator/passkeys (GET, HEAD, POST)',
         '│   ├── /confirm-options (POST)',
         '│   ├── /options (POST)',
-        '│   └── /:id (DELETE)',
+        '│   └── /:id (DELETE, PUT)',
         '├── /api/operator/join (POST)',
         '│   └── /options (POST)',
         '├── /api/operator/sign-out (POST)',

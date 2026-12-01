@@ -750,7 +750,9 @@ describe('Gallery', () => {
         list.getAllByRole('button', { name: new RegExp(`^${en.ownPasskeys.remove}`) })[0],
       ) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
-    expect(list.queryByRole('dialog')).toBeNull();
+    expect(list.queryByRole('textbox', { name: en.passkey.renameLabel })).toBeNull();
+    fireEvent.click(renames[0]);
+    expect(list.getByRole('textbox', { name: en.passkey.renameLabel })).toBeDefined();
     expect(list.queryByText(en.ownPasskeys.removeAsk)).toBeNull();
     expect(list.queryByRole('status')).toBeNull();
     // 2. The question: what removing does, the press and the way to keep it.
