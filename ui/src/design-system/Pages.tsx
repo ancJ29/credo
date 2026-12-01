@@ -1164,7 +1164,7 @@ function RecordPage({ state }: { state: 'read' | 'editing' | 'lost' | 'phone' })
         lead={
           <PersonAvatar
             name={words.person}
-            letters={avatarLetters(words.person, words.shortNameTwo)}
+            letters={avatarLetters(words.person)}
             place="page"
           />
         }

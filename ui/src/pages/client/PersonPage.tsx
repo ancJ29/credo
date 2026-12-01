@@ -550,7 +550,7 @@ function PersonForm({
   const lead = fields.avatar ? (
     <PersonAvatar
       name={employee.name}
-      letters={avatarLetters(employee.name, employee.shortName)}
+      letters={avatarLetters(employee.name)}
       photo={photo?.photo}
       place="page"
       onChange={editable && photo ? () => setDialog('photo') : undefined}

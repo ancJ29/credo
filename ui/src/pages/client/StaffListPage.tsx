@@ -178,7 +178,7 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
       lead: fields.avatar ? (
         <PersonAvatar
           name={person.name}
-          letters={avatarLetters(person.name, person.shortName)}
+          letters={avatarLetters(person.name)}
           place="row"
         />
       ) : undefined,

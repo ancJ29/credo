@@ -142,7 +142,7 @@ export function QuickView({
         fields.avatar ? (
           <PersonAvatar
             name={employee.name}
-            letters={avatarLetters(employee.name, employee.shortName)}
+            letters={avatarLetters(employee.name)}
             place="page"
           />
         ) : undefined

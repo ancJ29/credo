@@ -48,9 +48,7 @@ function useSampleRecords(plain?: boolean): RecordItem[] {
     ];
     return {
       key: code,
-      lead: (
-        <PersonAvatar name={person.name} letters={avatarLetters(person.name, short)} place="row" />
-      ),
+      lead: <PersonAvatar name={person.name} letters={avatarLetters(person.name)} place="row" />,
       title: person.name,
       onOpen: nothing,
       subtitle: [short, code].filter(Boolean).join(' · '),
@@ -137,11 +135,7 @@ export function SheetSample({ openAtStart }: { openAtStart?: boolean }): ReactNo
         opened={opened}
         onClose={close}
         lead={
-          <PersonAvatar
-            name={words.person}
-            letters={avatarLetters(words.person, words.shortNameTwo)}
-            place="page"
-          />
+          <PersonAvatar name={words.person} letters={avatarLetters(words.person)} place="page" />
         }
         title={words.person}
         tags={<StatusBadge status="active" />}

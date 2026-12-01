@@ -480,8 +480,8 @@ function PersonAvatarSample({ name }: { name: string }) {
   const words = SAMPLES[useLanguage()];
   const shown = {
     'A photo': { letters: avatarLetters(words.person), photo: SAMPLE_PHOTO },
-    'Two letters': { letters: avatarLetters(words.person, words.shortNameTwo), photo: null },
-    'One letter': { letters: avatarLetters(words.person), photo: null },
+    'Two letters': { letters: avatarLetters(words.person), photo: null },
+    'One letter': { letters: avatarLetters(words.person.split(' ')[0]!), photo: null },
     'A camera': { letters: avatarLetters(words.person), photo: SAMPLE_PHOTO },
   }[name as 'A photo'];
   const places = name === 'A camera' ? (['page'] as const) : (['row', 'page'] as const);

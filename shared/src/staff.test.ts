@@ -854,16 +854,15 @@ describe('a person’s short name and personal information', () => {
     });
   });
 
-  it('draws the avatar’s letters from the short name’s first two words, else the name’s last word', () => {
-    expect(avatarLetters('Nguyễn Thị Lan')).toBe('L');
-    expect(avatarLetters('Nguyễn Thị Lan', 'Lan')).toBe('L');
-    expect(avatarLetters('Trần Hùng Tuấn', 'Hùng T.')).toBe('HT');
-    expect(avatarLetters('Trần Hùng Tuấn', 'Hùng Tuấn Anh')).toBe('HT');
-    expect(avatarLetters('  Lê Minh Châu  ')).toBe('C');
+  it('draws the avatar’s letters from the first and the last word of the name, one letter for one word', () => {
+    expect(avatarLetters('Nguyễn Thị Lan')).toBe('NL');
+    expect(avatarLetters('Trần Hùng Tuấn')).toBe('TT');
+    expect(avatarLetters('Lê Châu')).toBe('LC');
+    expect(avatarLetters('  Lê Minh Châu  ')).toBe('LC');
+    expect(avatarLetters('Nam')).toBe('N');
     // capitals, a composed letter whole, whether it was typed composed or not
-    expect(avatarLetters('Võ Thanh đạt')).toBe('Đ');
-    expect(avatarLetters('Ngô Ân'.normalize('NFD'))).toBe('Â'.normalize('NFC'));
+    expect(avatarLetters('Võ Thanh đạt')).toBe('VĐ');
+    expect(avatarLetters('Ngô Ân'.normalize('NFD'))).toBe('NÂ'.normalize('NFC'));
     expect(avatarLetters('Ơ'.normalize('NFD'))).toHaveLength(1);
-    expect(avatarLetters('Nam', '  Ơn ')).toBe('Ơ');
   });
 });

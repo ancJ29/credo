@@ -487,12 +487,12 @@ export function keptPerson(
   };
 }
 
-/** The letters of a person's avatar, in capitals: the first letters of the short name's first two
- * words ("Hùng T." gives "HT"), else the first letter of the name's last word ("Nguyễn Thị Lan" gives
- * "L"). A composed letter is kept whole. */
-export function avatarLetters(name: string, shortName?: string) {
+/** The letters of a person's avatar, in capitals: the first letter of the name's first word and of its
+ * last ("Nguyễn Thị Lan" gives "NL"); a name of one word gives its one letter. A composed letter is
+ * kept whole. */
+export function avatarLetters(name: string) {
   const letter = (word: string) => [...word.normalize('NFC')].slice(0, 1).join('');
-  const words = (text: string) => text.trim().split(/\s+/);
-  const picked = shortName ? words(shortName).slice(0, 2) : words(name).slice(-1);
+  const words = name.trim().split(/\s+/);
+  const picked = words.length > 1 ? [words[0], words[words.length - 1]] : words;
   return picked.map(letter).join('').toUpperCase();
 }
