@@ -330,7 +330,7 @@ export const vi: Dictionary = {
     sectionSignIn: 'Đăng nhập',
     sectionStaff: 'Nhân viên',
     sectionStorage: 'Lưu trữ',
-    sectionDanger: 'Vùng nguy hiểm',
+    sectionDanger: 'Khu vực nguy hiểm',
     methodsPurpose: 'Cách nhân viên của công ty đăng nhập',
     rootPurpose: 'Khi tài khoản root quên mật khẩu',
     switchesPurpose: 'Những gì công ty ghi về mỗi người',
@@ -707,7 +707,7 @@ export const vi: Dictionary = {
   },
   parts: {
     close: 'Đóng',
-    dangerZone: 'Vùng nguy hiểm',
+    dangerZone: 'Khu vực nguy hiểm',
     cancel: 'Hủy',
     save: 'Lưu',
     done: 'Xong',
