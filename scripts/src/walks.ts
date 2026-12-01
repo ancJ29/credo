@@ -20,7 +20,7 @@ const screenOf = (name: string) => name.replace(/-(en|vi)-\d+\.png$/, '');
  * pixels differing reads as the same, about 0.1 % of a 1280 x 800 picture (the header jitter seen was 679 to 833 px).
  * It is named in the verdict with its count, shade and box, never silent; above it the picture is red as before.
  * Against the bases (`--bases`) and with `--bytes` nothing is tolerated. */
-export const PASS_TOLERANCE_PIXELS = 1000;
+const PASS_TOLERANCE_PIXELS = 1000;
 const boxOf = ({ x0, y0, x1, y1 }: Box) => `${x0},${y0} to ${x1},${y1}`;
 const pngs = async (dir: string) =>
   (await readdir(dir)).filter((name) => name.endsWith('.png')).sort();
