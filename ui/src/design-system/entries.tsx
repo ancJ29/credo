@@ -2041,7 +2041,7 @@ export const ENTRIES: Entry[] = [
     name: 'PickerSheet',
     kind: 'Overlays',
     description:
-      'The pick of one value for one filter, as a bottom sheet drawn where it stands, never in a portal: a grab handle, the filter’s name as its title with a close, and one row of 52 px a choice, each a radio with its words and, at its end in muted text, how many records it keeps. A choice may carry a mark before its words, which a reader of the screen skips. The chosen row is on the brand’s tint. A press on a row applies the choice and closes the sheet; the scrim, the close, Escape and a pull down on the handle close it unchanged. It holds no state: the screen says which is chosen and what a pick does.',
+      'The pick of one value for one filter, as a bottom sheet as tall as its rows (never over nine tenths of the screen, the rows scrolling past that) drawn where it stands, never in a portal: a grab handle, the filter’s name as its title with a close, and one row of 52 px a choice, each a radio with its words and, at its end in muted text, how many records it keeps. A choice may carry a mark before its words, which a reader of the screen skips. The chosen row is on the brand’s tint. A press on a row applies the choice and closes the sheet; the scrim, the close, Escape and a pull down on the handle close it unchanged. It holds no state: the screen says which is chosen and what a pick does.',
     props:
       'opened: boolean · onClose: () => void · title: string · choices: PickerChoice[] · chosen: string · onPick: (value: string) => void',
     useWhen: ['A chip of a phone’s list is pressed: the choices of its filter.'],

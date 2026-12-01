@@ -205,6 +205,11 @@ describe('Dialog', () => {
     const dialog = screen.getByRole('dialog', { name: /Set password/ });
     expect(dialog.closest('.mantine-Drawer-content')).not.toBeNull();
     expect(document.querySelector('.mantine-Modal-content')).toBeNull();
+    expect(
+      document
+        .querySelector<HTMLElement>('.mantine-Drawer-root')!
+        .style.getPropertyValue('--drawer-height'),
+    ).toBe('auto');
     expect(within(dialog).getByText('Lan · EMP-0001')).toBeDefined();
     expect(within(dialog).getByText('Held')).toBeDefined();
     const buttons = within(dialog)
