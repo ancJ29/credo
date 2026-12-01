@@ -73,7 +73,7 @@ export function PersonProfile({
   const { fields, customFields } = staffConfig(setup);
   // Read on a phone, a field with no value leaves the page: a row of dashes reads as broken, and the edit shows every box.
   const lean = usePhone() && !editing;
-  const kept = (value: string | undefined) => !lean || (value ?? '') !== '';
+  const kept = (value: string) => !lean || value !== '';
   const latest = (key: string) =>
     newer[key] === undefined ? undefined : t('person.latest', { value: newer[key] });
   const text = (

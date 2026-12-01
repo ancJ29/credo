@@ -516,6 +516,14 @@ describe('Gallery', () => {
     expect(
       figure.getByRole('button', { name: new RegExp(DICTIONARIES.en.user.language) }).textContent,
     ).toContain(LANGUAGE_NAMES.en);
+    // the sheet's close leaves the language as it is
+    await userEvent.click(
+      figure.getByRole('button', { name: new RegExp(DICTIONARIES.en.user.language) }),
+    );
+    await userEvent.click(figure.getByRole('button', { name: DICTIONARIES.en.parts.close }));
+    expect(
+      figure.getByRole('button', { name: new RegExp(DICTIONARIES.en.user.language) }).textContent,
+    ).toContain(LANGUAGE_NAMES.en);
   });
 
   it('231 case 10 and 16: CopyText draws a button alone and the button in its read-only field', async () => {
@@ -1465,6 +1473,18 @@ describe('Gallery', () => {
     // Another tab is a placeholder panel.
     fireEvent.click(read.getByRole('tab', { name: en.person.tab.history }));
     expect(read.getByText(en.person.tab.history, { selector: 'p' })).toBeDefined();
+    // On a phone: the title row's way back and pencil, the row of acts, the tabs; the presses do nothing.
+    const frame = part().getByTitle<HTMLIFrameElement>('On a phone, at the phone’s width');
+    atWidth('phone');
+    act(() => {
+      fireEvent.load(frame);
+    });
+    const onPhone = within(frame.contentDocument!.body);
+    expect(onPhone.getByRole('link', { name: en.staff.back }).textContent).toBe(en.staff.title);
+    fireEvent.click(onPhone.getByRole('button', { name: en.person.edit }));
+    fireEvent.click(onPhone.getByRole('button', { name: en.person.openQr }));
+    expect(onPhone.getByRole('link', { name: en.staff.call })).toBeDefined();
+    expect(onPhone.getAllByRole('tab')).toHaveLength(4);
   });
 
   it('11: draws the door card’s sign-in and its scan page’s first view in sentence case', () => {
