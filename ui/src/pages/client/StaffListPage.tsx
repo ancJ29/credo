@@ -86,8 +86,11 @@ const named = (label: string) => ({ 'aria-label': label });
 /** The select's value for a set it cannot name: two or more values chosen. */
 const MANY = '\u0000many';
 
+/** A narrowing: the criteria it sets, or a function of the newest criteria (the last written, not the last drawn) that gives them. */
+type Patch = Partial<Criteria> | ((newest: Criteria) => Partial<Criteria>);
+
 /** A chip of the tablet’s row under the selects: what it says and the criteria that take it away. */
-type Chip = { key: string; text: string; patch: Partial<Criteria> };
+type Chip = { key: string; text: string; patch: Patch };
 
 /** A phone’s filter chip: its filter’s name, its choice’s words once one is set, and the sheet it opens. */
 type PhoneChip = {
@@ -97,11 +100,11 @@ type PhoneChip = {
   choices: PickerChoice[];
   chosen: string;
   /** The criteria a pick sets, or none where it changes nothing. */
-  patch: (value: string) => Partial<Criteria> | null;
+  patch: (value: string) => Patch | null;
 };
 
 /** A record's entry less a key. */
-const without = <T,>(record: Record<string, T>, key: string) =>
+const without = <T,>(record: Record<string, T>, key: string): Record<string, T> =>
   Object.fromEntries(Object.entries(record).filter(([each]) => each !== key));
 
 /** What the table draws while nothing is read yet. */
@@ -151,9 +154,9 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
       setTyped(criteriaOf(new URLSearchParams(address)).q);
     }
   }, [address]);
-  const narrow = (next: Partial<Criteria>) => {
+  const narrow = (next: Patch) => {
     const base = written.current.at(-1)?.criteria ?? criteria;
-    const made = { ...base, ...next };
+    const made = { ...base, ...(typeof next === 'function' ? next(base) : next) };
     const address = paramsOf(made);
     written.current.push({ address: address.toString(), criteria: made });
     setParams(address, { replace: true });
@@ -350,12 +353,12 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
             chosen: criteria.values[field.key] ?? [],
           }}
           onValues={(chosen) =>
-            narrow({
+            narrow((newest) => ({
               values:
                 chosen.length === 0
-                  ? without(criteria.values, field.key)
-                  : { ...criteria.values, [field.key]: chosen },
-            })
+                  ? without(newest.values, field.key)
+                  : { ...newest.values, [field.key]: chosen },
+            }))
           }
         />
       );
@@ -369,12 +372,12 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
           understood: (text) => parseFormula(text, field).ok,
         }}
         onFormula={(typed) =>
-          narrow({
+          narrow((newest) => ({
             formulas:
               typed === ''
-                ? without(criteria.formulas, field.key)
-                : { ...criteria.formulas, [field.key]: typed },
-          })
+                ? without(newest.formulas, field.key)
+                : { ...newest.formulas, [field.key]: typed },
+          }))
         }
       />
     );
@@ -447,9 +450,11 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
         {...named(field.label[language])}
         value={chosen.length === 0 ? '' : chosen.length === 1 ? chosen[0] : MANY}
         onChange={(event) => {
-          const { [field.key]: _gone, ...rest } = criteria.values;
           const value = event.currentTarget.value;
-          narrow({ values: value === '' ? rest : { ...rest, [field.key]: [value] } });
+          narrow((newest) => {
+            const { [field.key]: _gone, ...rest } = newest.values;
+            return { values: value === '' ? rest : { ...rest, [field.key]: [value] } };
+          });
         }}
         data={[
           {
@@ -552,11 +557,11 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
         ],
         // Two or more chosen on a PC check no row; a pick replaces the set.
         chosen: chosen.length === 0 ? '' : chosen.length === 1 ? chosen[0] : MANY,
-        patch: (value) => ({
+        patch: (value) => (newest) => ({
           values:
             value === ''
-              ? without(criteria.values, field.key)
-              : { ...criteria.values, [field.key]: [value] },
+              ? without(newest.values, field.key)
+              : { ...newest.values, [field.key]: [value] },
         }),
       },
     ];
@@ -586,8 +591,8 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
           value !== ''
             ? null
             : chosen.length > 0
-              ? { values: without(criteria.values, field.key) }
-              : { formulas: without(criteria.formulas, field.key) },
+              ? (newest) => ({ values: without(newest.values, field.key) })
+              : (newest) => ({ formulas: without(newest.formulas, field.key) }),
       },
     ];
   };
@@ -636,7 +641,7 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
                 {
                   key: `values-${field.key}`,
                   text: valueWords(field, chosen),
-                  patch: { values: without(criteria.values, field.key) },
+                  patch: (newest: Criteria) => ({ values: without(newest.values, field.key) }),
                 },
               ]
             : [];
@@ -648,7 +653,7 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
                 {
                   key: `formula-${field.key}`,
                   text: `${field.label[language]} ${typed}`,
-                  patch: { formulas: without(criteria.formulas, field.key) },
+                  patch: (newest: Criteria) => ({ formulas: without(newest.formulas, field.key) }),
                 },
               ]
             : [];

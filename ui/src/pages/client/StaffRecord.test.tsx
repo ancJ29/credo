@@ -1428,6 +1428,33 @@ describe('the list and its address', () => {
     ).toBeTruthy();
   });
 
+  it('12: two chips taken away before the router commits the first take away both', async () => {
+    atWidth('rows');
+    openApp('/staff?c.started=%3E%3D01%2F01%2F2024&c.dependants=%3E1', {
+      override: (spied, original) =>
+        changeSetup(spied, original, (setup) => ({
+          ...setup,
+          customFields: setup.customFields!.map((field) =>
+            field.key === 'dependants' ? { ...field, inList: true } : field,
+          ),
+        })),
+    });
+    const chip = async (name: string) =>
+      screen.findByRole('button', { name: words.staff.filterRemove.replace('{{name}}', name) });
+    const first = await chip('Contract date >=01/01/2024');
+    const second = await chip('Dependants >1');
+    // Two discrete presses with no render between, as two actions arriving inside one transition.
+    const global = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean };
+    global.IS_REACT_ACT_ENVIRONMENT = false;
+    first.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    second.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    global.IS_REACT_ACT_ENVIRONMENT = true;
+    await act(async () => {});
+
+    await waitFor(() => expect(screen.queryByRole('button', { name: /^Remove / })).toBeNull());
+  });
+
   it('12: on a phone the values and the formula are chips, the sort set by a PC is not shown, and “Clear filters” takes the chips away and keeps the sort in the address', async () => {
     atWidth('phone');
     appAt('/staff?sort=name&f.contract=probation&f.contract=%7E&c.started=%3E%3D01%2F01%2F2024');
