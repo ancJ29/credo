@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { draw } from '../../tests/render';
 import { MorePage } from './MorePage';
-import { DICTIONARIES } from '../i18n';
+import { DICTIONARIES, LANGUAGE_NAMES } from '../i18n';
 import { PAGES } from '../nav';
 import { Shell } from '../frame/Shell';
 
@@ -64,6 +64,33 @@ describe('MorePage', () => {
         .map((link) => link.textContent),
     ).toEqual([words.user.password]);
     expect(main().getByRole('button', { name: words.user.signOut })).toBeTruthy();
+  });
+
+  it('shows the language as a row first in the account group, below the sm break, and a choice changes it', async () => {
+    const onLanguage = vi.fn();
+    more({ languages: ['vi', 'en'], onLanguage });
+
+    const row = main().getByRole('button', { name: new RegExp(words.user.language) });
+    expect(row.className).toContain('mantine-hidden-from-sm');
+    expect(within(row).getByRole('img', { name: LANGUAGE_NAMES.en })).toBeTruthy();
+    expect(row.textContent).toContain(LANGUAGE_NAMES.en);
+    expect(
+      main()
+        .getAllByRole('button')
+        .map((button) => button.textContent),
+    ).toEqual([`${words.user.language}${LANGUAGE_NAMES.en}`, words.user.signOut]);
+
+    await userEvent.click(row);
+    const items = within(document.querySelector<HTMLElement>('main')!).getAllByRole('menuitem');
+    expect(items.map((item) => item.textContent)).toEqual([LANGUAGE_NAMES.vi, LANGUAGE_NAMES.en]);
+    await userEvent.click(items[0]);
+    expect(onLanguage).toHaveBeenCalledExactlyOnceWith('vi');
+  });
+
+  it('shows no language row for a company that offers one language', () => {
+    more({ languages: ['en'] });
+
+    expect(main().queryByRole('button', { name: new RegExp(words.user.language) })).toBeNull();
   });
 
   it('is drawn only inside the frame', () => {

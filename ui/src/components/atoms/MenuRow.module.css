@@ -23,3 +23,8 @@
   margin-left: auto;
   color: var(--mantine-color-dimmed);
 }
+
+/* A row whose next row is not its next sibling (a menu's dropdown stands between): its own line below. */
+.below {
+  border-bottom: 1px solid var(--mantine-color-default-border);
+}

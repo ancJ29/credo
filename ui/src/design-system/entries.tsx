@@ -30,6 +30,8 @@ import { BrandName } from '../components/atoms/BrandName';
 import { DoorHeading } from '../components/atoms/DoorHeading';
 import { FieldLabel } from '../components/atoms/FieldLabel';
 import { HeaderLogo } from '../components/atoms/HeaderLogo';
+import { LanguageFlag } from '../components/atoms/LanguageFlag';
+import { LanguageRow } from '../components/molecules/LanguageRow';
 import { LogoTile } from '../components/atoms/LogoTile';
 import { PersonAvatar } from '../components/atoms/PersonAvatar';
 import { Tag } from '../components/atoms/Tag';
@@ -319,6 +321,26 @@ function DoorHeadingSample({ withSubtitle }: { withSubtitle: boolean }) {
         <DoorHeading title={t('auth.title')} />
       )}
     </Stack>
+  );
+}
+
+/** The language row, over the picked language, which a choice changes. */
+function LanguageRowSample() {
+  const { t, i18n } = useTranslation();
+  return (
+    <Box w={320}>
+      <Paper withBorder>
+        <LanguageRow
+          label={t('user.language')}
+          languages={[
+            { language: 'vi', name: 'Tiếng Việt' },
+            { language: 'en', name: 'English' },
+          ]}
+          current={i18n.language as Language}
+          onLanguage={(language) => void i18n.changeLanguage(language)}
+        />
+      </Paper>
+    </Box>
   );
 }
 
@@ -1131,6 +1153,29 @@ export const ENTRIES: Entry[] = [
   },
   {
     group: 'Atoms',
+    name: 'LanguageFlag',
+    kind: 'Marks',
+    description:
+      "A language's flag as a small picture, Vietnam's for Vietnamese and the United Kingdom's for English, named by the language's own name for a screen reader.",
+    props: 'language: Language · name: string',
+    useWhen: [
+      'A language is shown as a choice or as the current one: the header button, a menu of languages.',
+    ],
+    dontUseWhen: ['A language written in running text: write its name.'],
+    states: [
+      {
+        name: 'Both flags',
+        node: (
+          <Group gap="md">
+            <LanguageFlag language="vi" name="Tiếng Việt" />
+            <LanguageFlag language="en" name="English" />
+          </Group>
+        ),
+      },
+    ],
+  },
+  {
+    group: 'Atoms',
     name: 'LogoTile',
     kind: 'Marks',
     description:
@@ -1539,6 +1584,24 @@ export const ENTRIES: Entry[] = [
     ],
     instead: 'ActionMenu',
     states: ColumnMenuStates,
+  },
+  {
+    group: 'Molecules',
+    name: 'LanguageRow',
+    kind: 'Lists',
+    description:
+      "A row of a menu page for the language: its label, then the current language's flag and name at the end; a tap opens each offered language as its flag beside its name, and a choice is told to `onLanguage`. Hidden from the `sm` break up, where the header's own button serves.",
+    props:
+      'label: string · languages: readonly Choice[] · current: Language · onLanguage: (language: Language) => void',
+    useWhen: [
+      "A phone's More page lets the person change the language, where the header has no button.",
+    ],
+    dontUseWhen: [
+      'The door pages’ switch of two or more languages in the corner: that is DoorPage’s.',
+      'A row that opens an address: that is MenuRow’s.',
+    ],
+    instead: 'MenuRow',
+    states: [{ name: 'Two languages', node: <LanguageRowSample /> }],
   },
   {
     group: 'Molecules',

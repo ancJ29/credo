@@ -2366,6 +2366,67 @@ export const GUIDELINE: {
       followed: 'yes',
     },
     {
+      part: 'LanguageFlag',
+      takes: [
+        { prop: 'language', is: 'content', line: 'The language whose flag it draws.' },
+        { prop: 'name', is: 'content', line: 'The language’s own name, said for the flag.' },
+      ],
+      decides: [
+        {
+          what: 'Its size, its corners, its edge and each flag’s colours.',
+          from: [{ table: 'TOKENS', key: 'flag' }],
+        },
+      ],
+      fixes: [
+        'Its flags: Vietnam’s for Vietnamese, the United Kingdom’s for English, drawn as small pictures, never as emoji.',
+        'Its edge: a hairline round it so a white flag reads on a white page.',
+        'Drawn by the header’s language button and menu, by `LanguageRow`, and by `DoorPage`’s switch.',
+      ],
+      states: [{ name: 'Both flags', line: 'Vietnam’s and the United Kingdom’s side by side.' }],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/design-system/guideline.test.ts' },
+      followed: 'yes',
+      used: true,
+    },
+    {
+      part: 'LanguageRow',
+      takes: [
+        { prop: 'label', is: 'content', line: 'The row’s words: the name of the choice.' },
+        {
+          prop: 'languages',
+          is: 'content',
+          line: 'The languages the company offers, each with its name.',
+        },
+        {
+          prop: 'current',
+          is: 'meaning',
+          line: 'The language now spoken, shown at the end of the row.',
+        },
+        {
+          prop: 'onLanguage',
+          is: 'content',
+          line: 'What the screen does when another language is chosen.',
+        },
+      ],
+      decides: [
+        {
+          what: 'The picked language’s weight in the list.',
+          from: [{ table: 'WEIGHTS', key: 'emphasis' }],
+        },
+      ],
+      fixes: [
+        'Its row: the same as a menu page’s other rows, the flag and name of the current language at the end.',
+        'Its list: each language as its flag beside its name, the current one marked.',
+        'Its place: hidden from the `sm` break up, where the header’s button serves.',
+        'Drawn by `MorePage`, first in the account group.',
+      ],
+      states: [{ name: 'Two languages', line: 'The row; its list opens on a tap.' }],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/design-system/guideline.test.ts' },
+      followed: 'yes',
+      used: true,
+    },
+    {
       part: 'LogoTile',
       takes: [
         {
@@ -2666,8 +2727,6 @@ export const GUIDELINE: {
       ],
       decides: [
         { what: 'The sweep over the whole screen.', from: [{ table: 'TOKENS', key: 'doorSweep' }] },
-        { what: 'The switch’s size.', from: [{ table: 'SIZES', key: 'chip' }] },
-        { what: 'The switch’s weight.', from: [{ table: 'WEIGHTS', key: 'title' }] },
       ],
       fixes: [
         'Its sweep: at least the screen’s height.',

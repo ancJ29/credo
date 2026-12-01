@@ -9,13 +9,14 @@ import {
   Title,
   UnstyledButton,
 } from '@mantine/core';
-import { IconChevronDown, IconDots, IconLanguage, IconMenu2, IconX } from '@tabler/icons-react';
+import { IconChevronDown, IconDots, IconMenu2, IconX } from '@tabler/icons-react';
 import { createContext, Fragment, type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation } from 'react-router';
 import type { Brand } from '../brand';
 import { BrandName } from '../components/atoms/BrandName';
 import { HeaderLogo } from '../components/atoms/HeaderLogo';
+import { LanguageFlag } from '../components/atoms/LanguageFlag';
 import classes from './frame.module.css';
 import looks from './frameLook.module.css';
 import { LANGUAGE_NAMES } from '../i18n';
@@ -31,6 +32,9 @@ export const BAR_PAGES = 4;
 export type FrameParts = {
   pages: readonly MenuPage[];
   links: readonly { to: string; label: string }[];
+  /** The languages the company offers, and the act of a chosen one: the More page's row. */
+  languages: readonly Language[];
+  onLanguage: (language: Language) => void;
   onSignOut: () => void;
 };
 export const FrameContext = createContext<FrameParts | null>(null);
@@ -159,6 +163,7 @@ export function Shell({
   children,
 }: Props) {
   const { t, i18n } = useTranslation();
+  const current = i18n.language as Language;
   const [shown, setShown] = useState(shownAtFirst);
   const { pathname } = useLocation();
   const open = (path: string) => pathname === path || pathname.startsWith(`${path}/`);
@@ -231,10 +236,11 @@ export function Shell({
                 <Menu.Target>
                   <UnstyledButton
                     className={head(classes.button, 'button')}
+                    visibleFrom="sm"
                     aria-label={t('user.language')}
+                    title={LANGUAGE_NAMES[current]}
                   >
-                    <IconLanguage size={18} />
-                    <span>{i18n.language.toUpperCase()}</span>
+                    <LanguageFlag language={current} name={LANGUAGE_NAMES[current]} />
                   </UnstyledButton>
                 </Menu.Target>
                 <Menu.Dropdown>
@@ -242,8 +248,13 @@ export function Shell({
                   {languages.map((language) => (
                     <Menu.Item
                       key={language}
-                      aria-current={i18n.language === language}
-                      fw={i18n.language === language ? WEIGHTS.emphasis : undefined}
+                      aria-current={current === language}
+                      fw={current === language ? WEIGHTS.emphasis : undefined}
+                      leftSection={
+                        <span aria-hidden style={{ display: 'flex' }}>
+                          <LanguageFlag language={language} name={LANGUAGE_NAMES[language]} />
+                        </span>
+                      }
                       onClick={() => onLanguage(language)}
                     >
                       {LANGUAGE_NAMES[language]}
@@ -317,7 +328,9 @@ export function Shell({
         </AppShell.Navbar>
       )}
       <AppShell.Main>
-        <FrameContext value={{ pages, links, onSignOut }}>{children}</FrameContext>
+        <FrameContext value={{ pages, links, languages, onLanguage, onSignOut }}>
+          {children}
+        </FrameContext>
       </AppShell.Main>
       <AppShell.Footer
         hiddenFrom="sm"
