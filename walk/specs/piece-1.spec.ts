@@ -169,6 +169,12 @@ async function openLanguageMenu(page: Page, words: (typeof DICTIONARIES)[Languag
   await page.getByRole('button', { name: words.user.language }).click();
 }
 
+/** The choice of the other language as the open menu draws it at this width: a menu item on a PC and a tablet; on a phone a radio of the bottom sheet titled "language" (the sheet is a dialog named by its title, each choice a radio named by its words). */
+const languageChoice = (page: Page, name: string, width: number) =>
+  width < WIDTHS.tablet
+    ? page.getByRole('dialog').getByRole('radio', { name, exact: true })
+    : page.getByRole('menuitem', { name });
+
 /** The one Save button of a group as a person sees it at this width: "Save" on a phone, "Save changes" elsewhere. */
 const saveButton = (page: Page, words: (typeof DICTIONARIES)[Language], width: number) =>
   page.getByRole('button', {
@@ -456,11 +462,14 @@ async function walk(page: Page, language: Language, width: number) {
   // after screen 11.
   await openLanguageMenu(page, words, width);
   await expect(
-    page.getByRole('menuitem', { name: LANGUAGE_NAMES[language === 'vi' ? 'en' : 'vi'] }),
+    languageChoice(page, LANGUAGE_NAMES[language === 'vi' ? 'en' : 'vi'], width),
   ).toBeVisible();
   await at('5-language-menu');
   await page.keyboard.press('Escape');
-  await expect(page.getByRole('menuitem')).toHaveCount(0);
+  // The menu, or on a phone the sheet, is closed again with nothing chosen.
+  await expect(
+    width < WIDTHS.tablet ? page.getByRole('dialog') : page.getByRole('menuitem'),
+  ).toHaveCount(0);
   // A phone read the menu on the More page: back to the group it left.
   if (width < WIDTHS.tablet) await page.goBack();
 
@@ -492,7 +501,7 @@ async function walk(page: Page, language: Language, width: number) {
   // 5, finished: the language switched, from the header's button (its picture is taken above).
   const other: Language = language === 'vi' ? 'en' : 'vi';
   await openLanguageMenu(page, words, width);
-  await page.getByRole('menuitem', { name: LANGUAGE_NAMES[other] }).click();
+  await languageChoice(page, LANGUAGE_NAMES[other], width).click();
   if (width < WIDTHS.tablet) await page.goBack();
   await expect(
     page.getByRole('heading', {

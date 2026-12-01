@@ -582,7 +582,13 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
       page.getByRole('main').getByRole('button', { name: 'Lê Minh Châu', exact: true }),
     ).toHaveCount(0);
     await expect(page).toHaveURL(/q=phong/);
-    await unfocus();
+    // On a phone the open search box took the title row, so the page has no heading to press: nothing is focused for the
+    // picture by leaving whichever element holds the focus (the search box, or the chip the sheet gave it back to).
+    if (width < WIDTHS.tablet) {
+      await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    } else {
+      await unfocus();
+    }
     await at('staff-14-search');
 
     // 15. A code changed: the page says the person signs in with the new one.
