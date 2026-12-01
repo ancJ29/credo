@@ -28,7 +28,7 @@
   align-items: center;
   justify-content: center;
   gap: 4px;
-  width: 80px;
+  width: var(--act-width);
   border: 0;
   padding: 0;
   font: inherit;

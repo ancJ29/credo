@@ -1,15 +1,23 @@
-import { type PointerEvent, type ReactNode, useId, useRef, useState } from 'react';
+import {
+  type CSSProperties,
+  type FocusEvent,
+  type PointerEvent,
+  type ReactNode,
+  useId,
+  useRef,
+  useState,
+} from 'react';
 import classes from './ListRow.module.css';
 
 // One act a swipe shows: its words and icon, and what it does or the address it follows. The first is on the brand’s colour, the others on the sunken grey.
 export type RowAct = { label: string; icon: ReactNode; onClick?: () => void; href?: string };
 
-// The width of one act, in px: what a swipe opens by, for each act.
+// The width of one act, in px: what a swipe opens by, for each act. Its one home: the stylesheet reads it as `--act-width` from the row's root.
 const ACT_WIDTH = 80;
 // How far a drag must go, in px, before it is told from a tap, and what a swipe is: more across than down.
 const SLOP = 8;
 
-/** One record of a phone’s list: 64 px, its picture (`lead`), its name and under it one muted line (or, where that is empty, a placeholder in italic), a tag after the line, and a divider inset to the words (none above a group’s first row). It is one press that opens the record, named by the name alone, the line its description. The acts it is given wait behind it: a drag to the left, more across than down, slides the row over them (a vertical drag still scrolls the page) and a press on the open row closes it; the acts follow the row in the tab order and the row slides open while one holds the focus, so a keyboard and a reader reach them. It holds no state: the screen says whether it is open (`swiped`) and hears each change. */
+/** One record of a phone’s list: 64 px, its picture (`lead`), its name and under it one muted line (or, where that is empty, a placeholder in italic), a tag after the line, and a divider inset to the words (none above a group’s first row). It is one press that opens the record, named by the name alone, the line its description. The acts it is given wait behind it: a drag to the left, more across than down, slides the row over them (a vertical drag still scrolls the page) and a press on the open row closes it; the acts follow the row in the tab order and the row slides open while one holds the keyboard’s focus (not a tap’s, nor a focus returned after a dialog closed), so a keyboard and a reader reach them. It holds no state: the screen says whether it is open (`swiped`) and hears each change. */
 export function ListRow({
   lead,
   name,
@@ -65,8 +73,16 @@ export function ListRow({
     }
     setMoved(null);
   };
+  // An act opens its row on the keyboard's focus only: a focus given back by a closed dialog or taken by a tap must not slide it open.
+  const openOnKeyboard = (event: FocusEvent<HTMLElement>) => {
+    if (event.currentTarget.matches(':focus-visible')) onSwiped(true);
+  };
   return (
-    <div className={classes.root} data-row-open={swiped || undefined}>
+    <div
+      className={classes.root}
+      style={{ '--act-width': `${ACT_WIDTH}px` } as CSSProperties}
+      data-row-open={swiped || undefined}
+    >
       {!first && <div className={classes.divider} aria-hidden />}
       <div
         className={moved === null ? classes.slide : `${classes.slide} ${classes.dragging}`}
@@ -128,7 +144,7 @@ export function ListRow({
               key={label}
               type="button"
               className={look}
-              onFocus={() => onSwiped(true)}
+              onFocus={openOnKeyboard}
               onClick={() => {
                 onClick?.();
                 onSwiped(false);
@@ -141,7 +157,7 @@ export function ListRow({
               key={label}
               href={href}
               className={look}
-              onFocus={() => onSwiped(true)}
+              onFocus={openOnKeyboard}
               onClick={() => onSwiped(false)}
             >
               {inside}

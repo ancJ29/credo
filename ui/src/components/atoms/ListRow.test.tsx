@@ -1,4 +1,4 @@
-import { fireEvent, screen } from '@testing-library/react';
+import { act, fireEvent, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
@@ -211,6 +211,18 @@ describe('ListRow', () => {
     expect(qr).toHaveBeenCalledOnce();
     await userEvent.click(screen.getByRole('link', { name: 'Call' }));
     expect(onSwiped).toHaveBeenLastCalledWith(false);
+  });
+
+  it('does not slide the row open where an act is given the focus by a tap or after a dialog, and says the act’s width once, to the stylesheet', () => {
+    const onSwiped = vi.fn();
+    draw(<Held onSwiped={onSwiped} />);
+
+    act(() => screen.getByRole('button', { name: 'QR code' }).focus());
+
+    expect(screen.getByRole('button', { name: 'QR code' })).toBe(document.activeElement);
+    expect(onSwiped).not.toHaveBeenCalled();
+    expect(slideOf().style.transform).toBe('translateX(0px)');
+    expect(slideOf().parentElement!.style.getPropertyValue('--act-width')).toBe('80px');
   });
 
   it('an act without an action only closes the row, and the row slides open while an act holds the focus', async () => {
