@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { logoIsValid, type PictureKind, tenantConfigSchema } from './config';
 import { staffSwitchesSchema } from './fields';
 import { permissionLayerSchema } from './permissions';
-import { boxNameSchema, clientCodeSchema, KEPT_CODES } from './records';
+import { boxNameSchema, clientCodeSchema, KEPT_CODES, passkeyNameSchema } from './records';
 
 export const ROUTES = {
   config: '/api/config',
@@ -545,11 +545,18 @@ export type PasskeyAddRequest = z.infer<typeof passkeyAddRequestSchema>;
 export const passkeyRemoveRequestSchema = z.strictObject({ confirm: confirmationSchema });
 export type PasskeyRemoveRequest = z.infer<typeof passkeyRemoveRequestSchema>;
 
-/** A passkey as its owner is shown it: when it was added and last used, and no secret. */
+/** A passkey renamed by its owner, no touch beside the session. */
+export const passkeyRenameRequestSchema = z.strictObject({ name: passkeyNameSchema });
+export type PasskeyRenameRequest = z.input<typeof passkeyRenameRequestSchema>;
+
+/** A passkey as its owner is shown it, an operator's or a person's alike: its name (null for none),
+ * when it was added and last used, whether it is the one that signed this session in, and no secret. */
 export const passkeyItemSchema = z.strictObject({
   id: z.string(),
+  name: z.string().nullable().default(null),
   addedAt: z.number(),
   lastUsedAt: z.number().nullable(),
+  current: z.boolean().default(false),
 });
 export type PasskeyItem = z.infer<typeof passkeyItemSchema>;
 

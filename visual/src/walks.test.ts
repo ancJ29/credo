@@ -310,15 +310,16 @@ describe('the walks', () => {
     }
   });
 
-  it('puts the passkeys walk after the operator’s: six screens numbered 1 to 6, each a scene, the failures on the wrong path, for the operator on a PC', () => {
+  it('puts the passkeys walk after the operator’s: seven screens numbered 1 to 7, each a scene, the failures on the wrong path, for the operator on a PC', () => {
     const walk = WALKS[2];
 
     expect(walk.id).toBe('operator-passkeys');
     expect(walk.person).toBe('operator');
-    expect(walk.screens.map((screen) => screen.number)).toEqual([1, 2, 3, 4, 5, 6]);
+    expect(walk.screens.map((screen) => screen.number)).toEqual([1, 2, 3, 4, 5, 6, 7]);
     expect(walk.screens.filter((s) => s.path === 'main').map((s) => s.id)).toEqual([
       'pk-1-join',
       'pk-2-passkeys',
+      'pk-7-rename',
     ]);
     expect(walk.screens.filter((s) => s.path === 'wrong').map((s) => s.id)).toEqual([
       'pk-3-not-given',

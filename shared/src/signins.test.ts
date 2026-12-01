@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { passkeyItemSchema } from './wire';
 import {
   changeOwnPasswordRequestSchema,
   issueQrReplySchema,
-  ownPasskeyItemSchema,
   ownPasskeyListReplySchema,
   ownPasskeyRemovedReplySchema,
   ownPasskeyAddRequestSchema,
@@ -135,14 +135,12 @@ describe('the ways to sign in', () => {
     expect(signInRoutes.employeePasskeys(ID)).toBe(`/api/employees/${ID}/passkeys`);
   });
 
-  it('C: A person’s passkey is shown as its id, device, day added and day last used, and nothing of its key', () => {
-    const item = { id: 'a', device: 'iPhone · Safari', addedAt: 1, lastUsedAt: null };
-    expect(ownPasskeyItemSchema.parse(item)).toEqual(item);
-    expect(ownPasskeyItemSchema.parse({ ...item, device: null }).device).toBeNull();
-    expect(ownPasskeyItemSchema.safeParse({ ...item, publicKey: 'k' }).success).toBe(false);
-    expect(ownPasskeyItemSchema.safeParse({ id: 'a', addedAt: 1, lastUsedAt: null }).success).toBe(
-      false,
-    );
+  it('C: A person’s passkey is shown as its id, name, day added, day last used and whether it is the one in use, and nothing of its key', () => {
+    const item = { id: 'a', name: 'iPhone · Safari', addedAt: 1, lastUsedAt: null, current: true };
+    expect(passkeyItemSchema.parse(item)).toEqual(item);
+    expect(passkeyItemSchema.parse({ ...item, name: null }).name).toBeNull();
+    expect(passkeyItemSchema.safeParse({ ...item, publicKey: 'k' }).success).toBe(false);
+    expect(passkeyItemSchema.safeParse({ id: 'a', addedAt: 1 }).success).toBe(false);
     expect(ownPasskeyListReplySchema.safeParse({ passkeys: [item] }).success).toBe(true);
     expect(ownPasskeyListReplySchema.safeParse({ passkeys: [] }).success).toBe(true);
   });
@@ -153,7 +151,7 @@ describe('the ways to sign in', () => {
       expiresAt: 1,
       user: { name: 'x', root: false, permissions: {} },
     };
-    const left = [{ id: 'a', device: null, addedAt: 1, lastUsedAt: null }];
+    const left = [{ id: 'a', name: null, current: false, addedAt: 1, lastUsedAt: null }];
     expect(ownPasskeyRemovedReplySchema.parse({ passkeys: left, session })).toEqual({
       passkeys: left,
       session,

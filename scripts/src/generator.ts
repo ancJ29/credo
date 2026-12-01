@@ -202,14 +202,14 @@ export async function seedClient(
       // public keys are forgotten ones, so nothing signs in with them and the list alone shows them.
       const key = recordKeys.tenant(made.id).passkeys(doc.employee.id);
       const held: StoredOwnPasskeys = {
-        passkeys: DEMO_PERSON_PASSKEYS.map(({ id, device, addedAt, lastUsedAt }) => ({
+        passkeys: DEMO_PERSON_PASSKEYS.map(({ id, name, addedAt, lastUsedAt }) => ({
           id,
+          name,
           publicKey: forgottenPublicKey(),
           counter: 0,
           transports: ['internal'],
           addedAt,
           lastUsedAt,
-          device,
         })),
         spent: [],
       };
@@ -452,8 +452,9 @@ async function seedOperators(storage: CStorageClient, now: number) {
   const [operator, colleague, newest] = DEMO_TEAM;
   const walkPair = mintedKeyPair();
   const account: StoredAccount = {
-    passkeys: DEMO_PASSKEYS.map(({ id, addedAt, lastUsedAt }, index) => ({
+    passkeys: DEMO_PASSKEYS.map(({ id, name, addedAt, lastUsedAt }, index) => ({
       id,
+      name,
       publicKey: index === 0 ? walkPair.publicKey : forgottenPublicKey(),
       counter: 0,
       transports: ['internal'],
@@ -470,6 +471,7 @@ async function seedOperators(storage: CStorageClient, now: number) {
     passkeys: [
       {
         id: 'demo-passkey-colleague',
+        name: null,
         publicKey: forgottenPublicKey(),
         counter: 0,
         transports: ['internal'],
@@ -537,7 +539,7 @@ async function seedOperators(storage: CStorageClient, now: number) {
     now: () => now,
     keyOf: recordKeys.operatorSession,
     sliding: OPERATOR_SESSION,
-  }).issue(OPERATOR_DEVICE, DEMO_OPERATOR_ID, String(account.generation));
+  }).issue(OPERATOR_DEVICE, DEMO_OPERATOR_ID, String(account.generation), DEMO_PASSKEYS[0].id);
   const operatorPasskey: WalkPasskey = {
     id: DEMO_PASSKEYS[0].id,
     privateKey: walkPair.privateKey,

@@ -358,7 +358,7 @@ describe('pnpm stack', () => {
       });
       expect(listed.status).toBe(200);
       expect(((await listed.json()) as { passkeys: unknown[] }).passkeys).toEqual(
-        DEMO_PASSKEYS.map(({ id, addedAt, lastUsedAt }) => ({ id, addedAt, lastUsedAt })),
+        DEMO_PASSKEYS.map((passkey, index) => ({ ...passkey, current: index === 0 })),
       );
     });
   });

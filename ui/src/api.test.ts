@@ -1102,7 +1102,13 @@ describe('the API client', () => {
     });
 
     it('C: lists one’s own passkeys, a 404 being passkeys switched off, and removes one by its id, the answer holding the session that replaces the one held', async () => {
-      const item = { id: 'k', device: 'iPhone · Safari', addedAt: 1, lastUsedAt: null };
+      const item = {
+        id: 'k',
+        name: 'iPhone · Safari',
+        addedAt: 1,
+        lastUsedAt: null,
+        current: true,
+      };
       const session = {
         authId: 'a',
         expiresAt: 2,
@@ -1113,18 +1119,25 @@ describe('the API client', () => {
         json({}, 404),
         json({ passkeys: [], session }),
         json({}, 404),
+        json({ passkeys: [{ ...item, name: 'Mine' }] }),
+        json({}, 400),
       );
 
       expect(await api.ownPasskeys()).toEqual([item]);
       await expect(api.ownPasskeys()).rejects.toMatchObject({ status: 404 });
       expect(await api.ownPasskeyRemove('k')).toEqual({ passkeys: [], session });
       await expect(api.ownPasskeyRemove('k')).rejects.toMatchObject({ status: 404 });
+      expect(await api.ownPasskeyRename('k', 'Mine')).toEqual([{ ...item, name: 'Mine' }]);
+      await expect(api.ownPasskeyRename('k', '')).rejects.toMatchObject({ status: 400 });
       expect(calls.map((call) => [call.init.method, call.path])).toEqual([
         ['GET', '/api/auth/passkeys'],
         ['GET', '/api/auth/passkeys'],
         ['DELETE', '/api/auth/passkeys/k'],
         ['DELETE', '/api/auth/passkeys/k'],
+        ['PUT', '/api/auth/passkeys/k'],
+        ['PUT', '/api/auth/passkeys/k'],
       ]);
+      expect(calls[4]?.init.body).toBe(JSON.stringify({ name: 'Mine' }));
     });
 
     it('C: reads a person’s passkey count and removes all of them, for the root, the answer being the count left', async () => {
@@ -1672,13 +1685,16 @@ describe('the API client’s passkey calls', () => {
   });
 
   it('The operator’s own passkeys are listed, added with a token and removed by id, each with the operator’s handle', async () => {
-    const list = { passkeys: [{ id: 'a', addedAt: 1, lastUsedAt: null }] };
+    const list = {
+      passkeys: [{ id: 'a', name: null, addedAt: 1, lastUsedAt: null, current: false }],
+    };
     const { calls, api } = fake(
       json(list),
       json({ options, token: 't.s' }),
       json({ options, token: 'c.s' }),
       json(list, 201),
       json(list),
+      json({ passkeys: [{ ...list.passkeys[0], name: 'Work laptop' }] }),
     );
 
     expect(await api.operatorPasskeys()).toEqual(list.passkeys);
@@ -1692,13 +1708,19 @@ describe('the API client’s passkey calls', () => {
       passkeys: list.passkeys,
     });
 
+    expect(await api.operatorPasskeyRename('a b', 'Work laptop')).toEqual([
+      { ...list.passkeys[0], name: 'Work laptop' },
+    ]);
+
     expect(calls.map((call) => [call.init.method, call.path])).toEqual([
       ['GET', '/api/operator/passkeys'],
       ['POST', '/api/operator/passkeys/options'],
       ['POST', '/api/operator/passkeys/confirm-options'],
       ['POST', '/api/operator/passkeys'],
       ['DELETE', '/api/operator/passkeys/a%20b'],
+      ['PUT', '/api/operator/passkeys/a%20b'],
     ]);
+    expect(JSON.parse(calls[5]?.init.body as string)).toEqual({ name: 'Work laptop' });
     expect(JSON.parse(calls[2]?.init.body as string)).toEqual({ act: 'add' });
     expect(JSON.parse(calls[3]?.init.body as string)).toMatchObject({ confirm });
     expect(JSON.parse(calls[4]?.init.body as string)).toEqual({ confirm });
@@ -1721,6 +1743,7 @@ describe('the API client’s passkey calls', () => {
       json({}, 503),
       json({}, 503),
       json({}, 401),
+      json({}, 404),
     );
 
     expect(await api.operatorPasskeyRemove('a', confirm)).toEqual({ kind: 'last' });
@@ -1738,6 +1761,7 @@ describe('the API client’s passkey calls', () => {
     await expect(api.operatorPasskeyOptions()).rejects.toMatchObject({ status: 503 });
     await expect(api.operatorPasskeys()).rejects.toMatchObject({ status: 503 });
     await expect(api.operatorPasskeyConfirmOptions('add')).rejects.toMatchObject({ status: 401 });
+    await expect(api.operatorPasskeyRename('a', 'x')).rejects.toMatchObject({ status: 404 });
   });
 
   it('C: A services check is a read marked as no use of the sign-in, with the operator’s handle and no client code; the BFF’s round trip and the moment are timed by the page’s clock, and c-storage’s time is the BFF’s own', async () => {

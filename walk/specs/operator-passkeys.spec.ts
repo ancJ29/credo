@@ -20,8 +20,8 @@ import {
 } from '../support';
 
 /**
- * The operator's passkeys walk: six screens, each in Vietnamese and in English at the three widths
- * (6 × 2 × 3 = 36). The `passkeys-fake` project runs it on `pnpm fake -- …`, the UI alone over the
+ * The operator's passkeys walk: seven screens, each in Vietnamese and in English at the three widths
+ * (7 × 2 × 3 = 42). The `passkeys-fake` project runs it on `pnpm fake -- …`, the UI alone over the
  * data set, with a fake authenticator that answers as a passkey would, so no passkey is ever made
  * on the machine running it, and keeps the pictures as the full run's reference. Each screen opens
  * at an address of its own. The words come from the app's own dictionaries.
@@ -62,6 +62,17 @@ async function open(page: Page, language: Language, { path, operator, cue }: Ope
 const exactly = (label: string) =>
   new RegExp(`^${label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*\\*?$`);
 
+/** The words a key made before names reads by, up to its day. */
+const keyOfPrefix = (words: (typeof DICTIONARIES)[Language]) =>
+  words.passkey.keyOf.split('{{day}}')[0] ?? '';
+
+/** Opens the rename's dialog on the first key listed: its ⋯ menu, then Rename. */
+async function renameDialog(page: Page, words: (typeof DICTIONARIES)[Language]) {
+  await page.getByRole('button', { name: words.person.moreActs, exact: true }).first().click();
+  await page.getByRole('menuitem', { name: words.passkey.rename, exact: true }).click();
+  await expect(page.getByRole('dialog', { name: words.passkey.renameTitle })).toBeVisible();
+}
+
 const FULL = () => test.info().project.name === 'passkeys-full';
 
 async function walk(page: Page, language: Language, width: number) {
@@ -87,9 +98,13 @@ async function walk(page: Page, language: Language, width: number) {
   await expect(page.getByRole('group', { name: words.user.language })).toBeVisible();
   await at('pk-1-join');
 
-  // 2. One's own passkeys: when each was added and last used.
+  // 2. One's own passkeys: each by its name, the one in use tagged, one made before names by its day,
+  // when each was added and last used.
   await open(page, language, { path: '/operator/passkeys', operator: true });
   await expect(title(words.passkey.title)).toBeVisible();
+  await expect(page.getByText(DEMO_PASSKEYS[0].name ?? '', { exact: true }).first()).toBeVisible();
+  await expect(page.getByText(words.passkey.inUse, { exact: true }).first()).toBeVisible();
+  await expect(page.getByText(keyOfPrefix(words)).first()).toBeVisible();
   await expect(page.getByText(words.passkey.never, { exact: true }).first()).toBeVisible();
   await expect(page.getByRole('button', { name: words.passkey.add, exact: true })).toBeVisible();
   await at('pk-2-passkeys');
@@ -133,6 +148,13 @@ async function walk(page: Page, language: Language, width: number) {
   const boxes = page.locator('[role=radiogroup]');
   await expect(boxes).toBeVisible();
   await at('pk-6-sign-in-ended', await boxFigures(boxes));
+
+  // 7. A passkey renamed: the first key's ⋯ menu, Rename, the box holding its name.
+  await open(page, language, { path: '/operator/passkeys', operator: true });
+  await expect(title(words.passkey.title)).toBeVisible();
+  await renameDialog(page, words);
+  await expect(field(words.passkey.renameLabel)).toHaveValue(DEMO_PASSKEYS[0].name ?? '');
+  await at('pk-7-rename');
 }
 
 /** Opens a screen on the stack (the full walk takes its pictures with `picture`, not `at`, which
@@ -156,8 +178,8 @@ async function walkFull(page: Page, language: Language, width: number) {
     shot(page, screen, language, width, mask);
   const words = DICTIONARIES[language];
   const link = required(STACK_ENV.CREDO_OPERATOR_LINK);
-  /** One match for each passkey listed, at any width: the table, the rows and the cards each title a key by the day it was added. */
-  const keys = () => page.getByText(words.passkey.keyOf.split('{{day}}')[0] ?? '');
+  /** One match for each passkey listed, at any width: the table, the rows and the cards each give a key a ⋯ menu. */
+  const keys = () => page.getByRole('button', { name: words.person.moreActs, exact: true });
   const title = (heading: string) => page.getByRole('heading', { level: 2, name: heading });
   const field = (label: string) => page.getByRole('textbox', { name: exactly(label) });
   const press = (name: string) => page.getByRole('button', { name, exact: true }).click();
@@ -241,9 +263,17 @@ async function walkFull(page: Page, language: Language, width: number) {
   await openFull(page, language, handle, '/operator/passkeys');
   await expect(title(words.passkey.title)).toBeVisible();
   await expect(keys()).toHaveCount(DEMO_PASSKEYS.length);
+  await expect(page.getByText(DEMO_PASSKEYS[0].name ?? '', { exact: true }).first()).toBeVisible();
+  await expect(page.getByText(words.passkey.inUse, { exact: true }).first()).toBeVisible();
+  await expect(page.getByText(keyOfPrefix(words)).first()).toBeVisible();
   await expect(page.getByText(words.passkey.never, { exact: true }).first()).toBeVisible();
   await expect(page.getByRole('button', { name: words.passkey.add, exact: true })).toBeVisible();
   await picture('pk-2-passkeys');
+
+  // 7. A passkey renamed: the first key's ⋯ menu, Rename, the box holding the name the stack gave it.
+  await renameDialog(page, words);
+  await expect(field(words.passkey.renameLabel)).toHaveValue(DEMO_PASSKEYS[0].name ?? '');
+  await picture('pk-7-rename');
 
   // 6. The sign-in ended mid-task: the real API's sign-out ends the session under the typed form,
   // and the make is answered with a 401.
@@ -279,7 +309,7 @@ for (const [device, width] of Object.entries(WIDTHS)) {
       ['vi', 'Vietnamese'],
       ['en', 'English'],
     ] as const) {
-      test(`walks all six screens in ${name}`, async ({ page }) => {
+      test(`walks all seven screens in ${name}`, async ({ page }) => {
         await (FULL() ? walkFull : walk)(page, language, width);
       });
     }

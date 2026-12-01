@@ -187,10 +187,18 @@ export type RosterOperator = z.infer<typeof rosterOperatorSchema>;
 export const storedRosterSchema = z.strictObject({ operators: z.array(rosterOperatorSchema) });
 export type StoredRoster = z.infer<typeof storedRosterSchema>;
 
+/** The longest name a passkey is given. */
+export const PASSKEY_NAME_MAX = 40;
+
+/** A passkey's name as typed: trimmed, stored in Unicode form NFC, 1 to 40 characters. */
+export const passkeyNameSchema = z.string().trim().normalize('NFC').min(1).max(PASSKEY_NAME_MAX);
+
 /** One passkey of an operator: the credential's id and public key as base64url, the counter the
- * library checks, and when it was added and last used. */
+ * library checks, its name (null for a key made before names, or on a device the header does not
+ * name), and when it was added and last used. */
 export const storedPasskeySchema = z.strictObject({
   id: z.string(),
+  name: z.string().nullable().default(null),
   publicKey: z.string(),
   counter: z.number(),
   transports: z.array(z.string()),
@@ -215,11 +223,17 @@ export type StoredAccount = z.infer<typeof storedAccountSchema>;
 
 /** A company person's passkey: an operator's, and the device it was added on, named by
  * `deviceNameOf` from the browser's header; null where none was named, and absent where the passkey
- * was stored before devices were named. An operator's passkey takes none. */
+ * was stored before devices were named. It is read as the name of a key stored before names, and
+ * never written again. An operator's passkey takes none. */
 export const storedOwnPasskeySchema = storedPasskeySchema.extend({
   device: z.string().nullable().optional(),
 });
 export type StoredOwnPasskey = z.infer<typeof storedOwnPasskeySchema>;
+
+/** The name a passkey is shown by: its own, else the device a key stored before names carries, else
+ * none (the screen then reads the day it was added). */
+export const passkeyShownName = (passkey: { name: string | null; device?: string | null }) =>
+  passkey.name ?? passkey.device ?? null;
 
 /** A company person's passkeys: those, and the challenges
  * answered in the last five minutes; no link and no generation, the sign-in record holding those. */
@@ -292,5 +306,8 @@ export const storedSessionSchema = z.strictObject({
   /** When the session was issued: an operator's 12-hour cap and a company's ten-minute add of a
    * passkey both count from it; a session stored before it was kept reads 0. */
   issuedAt: z.number().default(0),
+  /** The id of the passkey that signed it in, null for a password, a QR code or an email, and for a
+   * session stored before it was kept. */
+  passkey: z.string().nullable().default(null),
 });
 export type StoredSession = z.infer<typeof storedSessionSchema>;

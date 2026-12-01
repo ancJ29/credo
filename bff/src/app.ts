@@ -317,7 +317,13 @@ export function buildApp({
     if (!session || !found || session.generation !== found.user.generation) throw unauthorized();
     const view = await viewOf(request.storage, session.user, found.user);
     if (!view) throw unauthorized();
-    return { ...view, signInName: session.user, signIn: found, issuedAt: session.issuedAt };
+    return {
+      ...view,
+      signInName: session.user,
+      signIn: found,
+      issuedAt: session.issuedAt,
+      passkey: session.passkey,
+    };
   }
 
   /** The answer for a person's own view: no more than the app shows. */
@@ -425,7 +431,7 @@ export function buildApp({
     entry.saved(null, null);
     const sessions = sessionsOf(request.storage);
     await endKept(request, sessions);
-    const issued = await sessions.issue(device, who.signInName, changed.generation);
+    const issued = await sessions.issue(device, who.signInName, changed.generation, who.passkey);
     return { ...issued, user: userViewOf(who) };
   }
 
@@ -640,7 +646,7 @@ export function buildApp({
     user: userViewOf(await signedIn(request)),
   }));
 
-  /** The session a passkey signs in, as the QR sign-in's is: the root by the company's own id, a
+  /** The session a passkey signs in (named by the key's id when the closure is called), as the QR sign-in's is: the root by the company's own id, a
    * person by their id, each still named by their sign-in record; null otherwise. */
   async function holder(request: FastifyRequest, handle: string) {
     const { tenantId, storage } = request;
@@ -657,10 +663,15 @@ export function buildApp({
     ) {
       return null;
     }
-    return async (): Promise<SessionReplyBody> => {
+    return async (passkey: string): Promise<SessionReplyBody> => {
       const sessions = sessionsOf(storage);
       await endKept(request, sessions);
-      const { authId, expiresAt } = await sessions.issue(device, name, found.user.generation);
+      const { authId, expiresAt } = await sessions.issue(
+        device,
+        name,
+        found.user.generation,
+        passkey,
+      );
       return { authId, expiresAt, user: userViewOf(view) };
     };
   }

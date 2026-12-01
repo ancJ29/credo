@@ -5,6 +5,9 @@ import {
   deviceIdSchema,
   normaliseClientCode,
   normaliseSignInName,
+  PASSKEY_NAME_MAX,
+  passkeyNameSchema,
+  passkeyShownName,
   recordKeys,
   storedClientSchema,
   storedAccountSchema,
@@ -285,5 +288,46 @@ describe('a company person’s stored passkey', () => {
     };
     expect(storedAccountSchema.safeParse(account).success).toBe(false);
     expect(storedAccountSchema.safeParse({ ...account, passkeys: [passkey] }).success).toBe(true);
+  });
+});
+
+describe('a passkey’s name', () => {
+  const stored = {
+    id: 'a',
+    publicKey: 'k',
+    counter: 0,
+    transports: ['internal'],
+    addedAt: 1,
+    lastUsedAt: null,
+  };
+
+  it('is trimmed, in form NFC, 1 to 40 characters', () => {
+    expect(PASSKEY_NAME_MAX).toBe(40);
+    expect(passkeyNameSchema.parse('  Mac · Chrome ')).toBe('Mac · Chrome');
+    expect(passkeyNameSchema.parse('e\u0301')).toBe('\u00e9');
+    expect(passkeyNameSchema.safeParse('x'.repeat(40)).success).toBe(true);
+    expect(passkeyNameSchema.safeParse('x'.repeat(41)).success).toBe(false);
+    expect(passkeyNameSchema.safeParse('   ').success).toBe(false);
+    expect(passkeyNameSchema.safeParse('').success).toBe(false);
+  });
+
+  it('is kept on a stored key, and a key stored before names reads none', () => {
+    const account = (passkeys: unknown[]) =>
+      storedAccountSchema.parse({ passkeys, linkHash: null, generation: 0, spent: [] });
+    expect(account([stored]).passkeys[0].name).toBeNull();
+    expect(account([{ ...stored, name: 'Mac · Chrome' }]).passkeys[0].name).toBe('Mac · Chrome');
+  });
+
+  it('is shown as its own, else the device of a key stored before names, else none', () => {
+    expect(passkeyShownName({ name: 'Mine', device: 'iPhone · Safari' })).toBe('Mine');
+    expect(passkeyShownName({ name: null, device: 'iPhone · Safari' })).toBe('iPhone · Safari');
+    expect(passkeyShownName({ name: null, device: null })).toBeNull();
+    expect(passkeyShownName({ name: null })).toBeNull();
+  });
+
+  it('is kept on a session as the key that signed it in, none for a session stored before', () => {
+    const session = { secretHash: 'h', user: 'u', expiresAt: 1, device: 'd', generation: '' };
+    expect(storedSessionSchema.parse(session).passkey).toBeNull();
+    expect(storedSessionSchema.parse({ ...session, passkey: 'a' }).passkey).toBe('a');
   });
 });

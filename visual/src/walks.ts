@@ -1065,8 +1065,8 @@ export const WALKS: Walk[] = [
         path: 'main',
         scene: { path: '/operator/passkeys', operator: true },
         sentence: {
-          en: 'One’s own passkeys: when each was added and last used, add one, remove one from its ⋯ menu after a confirm',
-          vi: 'Khóa truy cập của mình: ngày thêm và dùng lần cuối, thêm, xóa trong menu ⋯ sau khi xác nhận',
+          en: 'One’s own passkeys: each by its name, the one in use tagged, when each was added and last used, add one, rename or remove one from its ⋯ menu',
+          vi: 'Khóa truy cập của mình: mỗi khóa một tên, khóa đang dùng có nhãn, ngày thêm và dùng lần cuối, thêm khóa, đổi tên hoặc xóa trong menu ⋯',
         },
         question: 'Would you keep a second passkey here, and tell them apart?',
       },
@@ -1123,6 +1123,21 @@ export const WALKS: Walk[] = [
           vi: 'Phiên đăng nhập kết thúc giữa chừng: chạm một lần để tiếp tục, những gì đã nhập vẫn còn',
         },
         question: 'Would you know nothing typed is lost, and to press save again?',
+      },
+      {
+        id: 'pk-7-rename',
+        number: 7,
+        path: 'main',
+        scene: {
+          path: '/operator/passkeys',
+          operator: true,
+          steps: [{ press: 'person.moreActs' }, { press: 'passkey.rename' }],
+        },
+        sentence: {
+          en: 'A passkey renamed from its ⋯ menu: one box holding its name',
+          vi: 'Đổi tên một khóa truy cập từ menu ⋯: một ô chứa tên hiện tại',
+        },
+        question: 'Would you know which key this renames, and what to type?',
       },
     ],
   },

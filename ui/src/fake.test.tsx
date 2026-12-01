@@ -204,6 +204,9 @@ describe('the fake Api', () => {
     );
     const lan = fake('', { client: `fake.session.${DEMO_EMPLOYEES[0]?.id}` });
     parses('ownPasskeys', ownPasskeyListReplySchema, { passkeys: await lan.ownPasskeys() });
+    parses('ownPasskeyRename', ownPasskeyListReplySchema, {
+      passkeys: await lan.ownPasskeyRename(DEMO_PERSON_PASSKEYS[0]?.id ?? '', 'Mine'),
+    });
     parses(
       'ownPasskeyRemove',
       ownPasskeyRemovedReplySchema,
@@ -230,6 +233,9 @@ describe('the fake Api', () => {
       await api.operatorPasskeyConfirmOptions('add'),
     );
     parses('operatorPasskeyAddOptions', optionsReplySchema, await api.operatorPasskeyAddOptions());
+    parses('operatorPasskeyRename', passkeyListReplySchema, {
+      passkeys: await api.operatorPasskeyRename(DEMO_PASSKEYS[1]?.id ?? '', 'Spare'),
+    });
     parses('operatorPasskeyAdd', passkeyListReplySchema, {
       passkeys: await api.operatorPasskeyAdd({
         token: 'fake.token',
@@ -553,6 +559,7 @@ describe('the fake Api', () => {
         'ownPasskeyAdd',
         'ownPasskeys',
         'ownPasskeyRemove',
+        'ownPasskeyRename',
         'personPasskeys',
         'personHistory',
         'personHistoryBy',
@@ -570,6 +577,7 @@ describe('the fake Api', () => {
         'operatorPasskeyAddOptions',
         'operatorPasskeyAdd',
         'operatorPasskeyRemove',
+        'operatorPasskeyRename',
         'operatorServices',
         'operatorBoxes',
         'operatorMe',
@@ -975,12 +983,15 @@ describe('the fake Api', () => {
     expect(await other.ownPasskeys()).toEqual([
       {
         id: CREDENTIAL.id,
-        device: 'Windows · Chrome',
+        name: 'Windows · Chrome',
         addedAt: expect.any(Number) as number,
         lastUsedAt: null,
+        current: false,
       },
     ]);
     expect((await other.passkeySignIn(CONFIRM)).user.root).toBe(false);
+    // the key that signed this session in is the one marked, until a password signs in again
+    expect((await other.ownPasskeys()).map((one) => one.current)).toEqual([true]);
     // the same credential added again is the one passkey
     await other.ownPasskeyAdd({ token: 'fake.token', response: CREDENTIAL });
     expect(await other.ownPasskeys()).toHaveLength(1);
@@ -2982,7 +2993,9 @@ describe('the fake’s passkey calls', () => {
     expect(await status(fake('').operatorPasskeyRemove('x', CONFIRM))).toBe(401);
 
     const api = fake('', held);
-    expect(await api.operatorPasskeys()).toEqual(DEMO_PASSKEYS);
+    expect(await api.operatorPasskeys()).toEqual(
+      DEMO_PASSKEYS.map((passkey, index) => ({ ...passkey, current: index === 0 })),
+    );
     const added = await api.operatorPasskeyAdd({
       token: 't',
       response: CREDENTIAL,
@@ -2990,6 +3003,7 @@ describe('the fake’s passkey calls', () => {
     });
     expect(added).toHaveLength(3);
     expect(added[2]?.lastUsedAt).toBeNull();
+    expect(added.map((passkey) => passkey.current)).toEqual([true, false, false]);
     expect(new Set(added.map((passkey) => passkey.id)).size).toBe(3);
 
     const removed = await api.operatorPasskeyRemove(DEMO_PASSKEYS[0]?.id ?? '', CONFIRM);
@@ -2998,6 +3012,38 @@ describe('the fake’s passkey calls', () => {
       added[2]?.id,
     ]);
     expect(await status(api.operatorPasskeyRemove('missing', CONFIRM))).toBe(404);
+  });
+
+  it('A passkey is renamed by its owner, trimmed, in the operator’s list and a person’s; a name the rule refuses is a 400, a key not held a 404, no handle a 401', async () => {
+    expect(await status(fake('').operatorPasskeyRename('x', 'a'))).toBe(401);
+    const api = fake('', held);
+    const renamed = await api.operatorPasskeyRename(DEMO_PASSKEYS[1]?.id ?? '', '  Spare phone ');
+    expect(renamed.map((passkey) => passkey.name)).toEqual(['Mac · Chrome', 'Spare phone']);
+    expect(renamed.map((passkey) => passkey.current)).toEqual([true, false]);
+    expect(await status(api.operatorPasskeyRename(DEMO_PASSKEYS[1]?.id ?? '', ''))).toBe(400);
+    expect(
+      await status(api.operatorPasskeyRename(DEMO_PASSKEYS[1]?.id ?? '', 'x'.repeat(41))),
+    ).toBe(400);
+    expect(await status(api.operatorPasskeyRename('missing', 'a'))).toBe(404);
+
+    const lanId = DEMO_EMPLOYEES[0]?.id ?? '';
+    const lan = fake('', { client: `fake.session.${lanId}` });
+    const mine = await lan.ownPasskeyRename(DEMO_PERSON_PASSKEYS[1]?.id ?? '', ' Office PC ');
+    expect(mine.map((passkey) => passkey.name)).toEqual(['iPhone · Safari', 'Office PC']);
+    expect(await status(lan.ownPasskeyRename(DEMO_PERSON_PASSKEYS[1]?.id ?? '', ' '))).toBe(400);
+    expect(await status(lan.ownPasskeyRename('someone-elses', 'a'))).toBe(404);
+    expect(await status(fake('').ownPasskeyRename('x', 'a'))).toBe(401);
+    expect(await status(fake('', { client: 'fake.session' }).ownPasskeyRename('x', 'a'))).toBe(404);
+    const off = fake('', BOTH);
+    await operatorSets(off, { passkey: false });
+    expect(await status(off.ownPasskeyRename('x', 'a'))).toBe(404);
+  });
+
+  it('The key in use is the data set’s first for the operator, and the one a join made for the joined operator, named from the browser', async () => {
+    const joined = fake('', { operator: 'fake.operator.joined' });
+    await joined.operatorJoin({ link: DEMO_JOIN_TOKEN, token: 't', response: CREDENTIAL });
+    const [only] = await joined.operatorPasskeys();
+    expect([only?.id, only?.current, only?.name]).toEqual(['fake-passkey-first', true, null]);
   });
 
   it('The last passkey is not removed: the answer is a result and the passkey stays', async () => {

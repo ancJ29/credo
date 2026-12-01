@@ -7,6 +7,7 @@ import {
   DEMO_EMPLOYEES,
   DEMO_INVITED_NAME,
   DEMO_ORDERS,
+  DEMO_PASSKEYS,
   DEMO_PRODUCTS,
   DEMO_TODAY,
   OPERATOR_NAME,
@@ -345,6 +346,11 @@ const PASSKEY_PROOF: Record<string, (w: (typeof DICTIONARIES)['en']) => string[]
     `heading: ${w.passkey.title}`,
     `button: ${w.passkey.add}`,
     `main: ${w.passkey.intro}`,
+  ],
+  'operator-passkeys:pk-7-rename': (w) => [
+    `heading: ${w.passkey.renameTitle}`,
+    `textbox ${JSON.stringify(w.passkey.renameLabel)} = ${JSON.stringify(DEMO_PASSKEYS[0].name)}`,
+    `button: ${w.parts.save}`,
   ],
   'operator-passkeys:pk-3-not-given': (w) => [
     `alert: ${w.passkey.notGiven}`,

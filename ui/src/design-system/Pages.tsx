@@ -42,6 +42,7 @@ import { TitleRow } from '../components/molecules/TitleRow';
 import { PersonAvatar } from '../components/atoms/PersonAvatar';
 import { MenuRow } from '../components/atoms/MenuRow';
 import { StatusBadge, type Status } from '../components/atoms/StatusBadge';
+import { Tag } from '../components/atoms/Tag';
 import { ActionRow } from '../components/atoms/ActionRow';
 import { CopyText } from '../components/molecules/CopyText';
 import { DataTable } from '../components/molecules/DataTable';
@@ -963,17 +964,22 @@ const PASSKEY_DAYS = [
   Date.UTC(2026, 10, 20, 12),
 ];
 
-/** The devices and days of the three passkeys the list's samples hold: one used, one never, one added before devices were named. */
+/** The names and days of the three passkeys the list's samples hold: the one in use, one never used, one made before names that reads by its day. */
 const PASSKEYS = [
-  { device: 'iPhone · Safari', added: PASSKEY_DAYS[0], used: PASSKEY_DAYS[1] },
-  { device: 'Windows · Chrome', added: PASSKEY_DAYS[1], used: null },
-  { device: null, added: PASSKEY_DAYS[2], used: PASSKEY_DAYS[2] },
+  { name: 'iPhone · Safari', added: PASSKEY_DAYS[0], used: PASSKEY_DAYS[1], current: true },
+  { name: 'Windows · Chrome', added: PASSKEY_DAYS[1], used: null, current: false },
+  { name: null, added: PASSKEY_DAYS[2], used: PASSKEY_DAYS[2], current: false },
 ];
 
-/** A person's own passkeys, each with its device, day added and day last used and a Remove; `asked` puts the question under the list, `removed` says so above it and draws one row fewer, `empty` draws no table and the way to add one. */
-function PasskeyList({ state }: { state: 'list' | 'asked' | 'removed' | 'empty' }) {
+/** The name of the key the rename's box is open on: the first, the one in use. */
+const IN_USE = 'iPhone · Safari';
+
+/** A person's own passkeys, each with its name (and the tag on the one in use), day added and day last used, a Rename and a Remove; a key with no name reads by its day. `asked` puts the question under the list, `removed` says so above it and draws one row fewer, `renaming` opens the rename's box over the page, `empty` draws no table and the way to add one. */
+function PasskeyList({ state }: { state: 'list' | 'asked' | 'removed' | 'renaming' | 'empty' }) {
   const { t } = useTranslation();
   const language = useLanguage();
+  const [renaming, setRenaming] = useState(state === 'renaming');
+  const close = () => setRenaming(false);
   const rows = state === 'removed' ? PASSKEYS.slice(0, 2) : PASSKEYS;
   return (
     <Stack p="md" gap="lg">
@@ -994,7 +1000,7 @@ function PasskeyList({ state }: { state: 'list' | 'asked' | 'removed' | 'empty' 
           <Table>
             <Table.Thead>
               <Table.Tr>
-                <Table.Th>{t('ownPasskeys.colDevice')}</Table.Th>
+                <Table.Th>{t('passkey.colKey')}</Table.Th>
                 <Table.Th>{t('passkey.colAdded')}</Table.Th>
                 <Table.Th>{t('passkey.colLastUsed')}</Table.Th>
                 <Table.Th />
@@ -1002,18 +1008,32 @@ function PasskeyList({ state }: { state: 'list' | 'asked' | 'removed' | 'empty' 
             </Table.Thead>
             <Table.Tbody>
               {rows.map((row) => {
-                const device = row.device ?? t('ownPasskeys.deviceUnknown');
+                const name = row.name ?? t('passkey.keyOf', { day: dayOf(row.added, language) });
                 return (
                   <Table.Tr key={row.added}>
-                    <Table.Td>{device}</Table.Td>
+                    <Table.Td>
+                      <Group gap="xs">
+                        {name}
+                        {row.current && <Tag>{t('passkey.inUse')}</Tag>}
+                      </Group>
+                    </Table.Td>
                     <Table.Td>{dayOf(row.added, language)}</Table.Td>
                     <Table.Td>
                       {row.used === null ? t('passkey.never') : dayOf(row.used, language)}
                     </Table.Td>
                     <Table.Td ta="right">
-                      <ActionButton meaning="other" label={`${t('ownPasskeys.remove')}: ${device}`}>
-                        {t('ownPasskeys.remove')}
-                      </ActionButton>
+                      <Group gap="xs" justify="flex-end" wrap="nowrap">
+                        <ActionButton
+                          meaning="other"
+                          label={`${t('passkey.rename')}: ${name}`}
+                          onClick={() => setRenaming(true)}
+                        >
+                          {t('passkey.rename')}
+                        </ActionButton>
+                        <ActionButton meaning="other" label={`${t('ownPasskeys.remove')}: ${name}`}>
+                          {t('ownPasskeys.remove')}
+                        </ActionButton>
+                      </Group>
                     </Table.Td>
                   </Table.Tr>
                 );
@@ -1040,6 +1060,22 @@ function PasskeyList({ state }: { state: 'list' | 'asked' | 'removed' | 'empty' 
           </Stack>
         </Panel>
       )}
+      <Dialog
+        opened={renaming}
+        onClose={close}
+        title={t('passkey.renameTitle')}
+        subject={IN_USE}
+        acts={{
+          main: { label: t('parts.save'), onClick: close },
+          others: [{ label: t('parts.cancel'), onClick: close }],
+        }}
+      >
+        <TextInput
+          label={t('passkey.renameLabel')}
+          description={t('passkey.renameHint')}
+          defaultValue={IN_USE}
+        />
+      </Dialog>
     </Stack>
   );
 }
@@ -1085,7 +1121,7 @@ function PersonPasskeys({ asked }: { asked: boolean }) {
   );
 }
 
-/** The confirm page's eleven states: a delete, a change, and made, then the add-a-passkey page's two and the passkey list's four at the phone's width, then the root's passkeys line on a person's page and its confirm at a PC's. */
+/** The confirm page's twelve states: a delete, a change, and made, then the add-a-passkey page's two and the passkey list's five at the phone's width, then the root's passkeys line on a person's page and its confirm at a PC's. */
 export const ConfirmPageStates = [
   { name: 'A delete', node: <Confirm erase /> },
   { name: 'A change', node: <Confirm erase={false} /> },
@@ -1095,6 +1131,7 @@ export const ConfirmPageStates = [
   { name: 'Your passkeys', node: <PasskeyList state="list" />, phone: true as const },
   { name: 'A removal asked', node: <PasskeyList state="asked" />, phone: true as const },
   { name: 'A passkey removed', node: <PasskeyList state="removed" />, phone: true as const },
+  { name: 'Renaming a passkey', node: <PasskeyList state="renaming" />, phone: true as const },
   { name: 'No passkey yet', node: <PasskeyList state="empty" />, phone: true as const },
   { name: 'A person’s passkeys', node: <PersonPasskeys asked={false} /> },
   { name: 'Their removal asked', node: <PersonPasskeys asked /> },

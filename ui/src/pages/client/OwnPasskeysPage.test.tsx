@@ -9,14 +9,16 @@ import { DICTIONARIES } from '../../i18n';
 const words = DICTIONARIES.en;
 const lan = person('EMP-0001').code;
 const [iphone, pc] = DEMO_PERSON_PASSKEYS;
-const removeOf = (device: string) =>
-  screen.getByRole('button', { name: `${words.ownPasskeys.remove}: ${device}` });
+const removeOf = (name: string) =>
+  screen.getByRole('button', { name: `${words.ownPasskeys.remove}: ${name}` });
+const renameOf = (name: string) =>
+  screen.getByRole('button', { name: `${words.passkey.rename}: ${name}` });
 const rows = () => screen.getAllByRole('row').slice(1);
 
 afterEach(() => vi.restoreAllMocks());
 
 describe('14: the passkey list', () => {
-  it('draws each passkey of the person with its device, day added and day last used or never, and a Remove each', async () => {
+  it('draws each passkey of the person with its name, day added and day last used or never, a Rename and a Remove each', async () => {
     const { api } = openApp('/passkeys', { as: lan });
 
     expect(
@@ -25,35 +27,39 @@ describe('14: the passkey list', () => {
     expect(await screen.findByText(words.ownPasskeys.text)).toBeTruthy();
     expect(api.ownPasskeys).toHaveBeenCalledOnce();
     expect(screen.getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual([
-      words.ownPasskeys.colDevice,
+      words.passkey.colKey,
       words.passkey.colAdded,
       words.passkey.colLastUsed,
       '',
     ]);
     expect(rows().map((row) => row.textContent)).toEqual([
-      `${iphone.device}${dayOf(iphone.addedAt, 'en')}${dayOf(iphone.lastUsedAt, 'en')}${words.ownPasskeys.remove}`,
-      `${pc.device}${dayOf(pc.addedAt, 'en')}${words.passkey.never}${words.ownPasskeys.remove}`,
+      `${iphone.name}${dayOf(iphone.addedAt, 'en')}${dayOf(iphone.lastUsedAt, 'en')}${words.passkey.rename}${words.ownPasskeys.remove}`,
+      `${pc.name}${dayOf(pc.addedAt, 'en')}${words.passkey.never}${words.passkey.rename}${words.ownPasskeys.remove}`,
     ]);
-    expect(removeOf(pc.device)).toBeTruthy();
+    expect(removeOf(pc.name)).toBeTruthy();
     expect(screen.queryByText(words.ownPasskeys.removeAsk)).toBeNull();
     expect(screen.getByRole('link', { name: words.ownPasskey.submit }).getAttribute('href')).toBe(
       '/passkey',
     );
   });
 
-  it('reads "Device not recorded" for a passkey stored before devices were named', async () => {
+  it('reads a passkey with no name by the day it was added, and marks the one in use', async () => {
     openApp('/passkeys', {
       as: lan,
       override: (spied) => {
         spied.ownPasskeys.mockResolvedValue([
-          { id: 'old', device: null, addedAt: iphone.addedAt, lastUsedAt: null },
+          { id: 'old', name: null, addedAt: iphone.addedAt, lastUsedAt: null, current: true },
+          { id: 'new', name: 'Mine', addedAt: pc.addedAt, lastUsedAt: null, current: false },
         ]);
       },
     });
 
-    expect((await screen.findAllByRole('row'))[1]?.textContent).toContain(
-      words.ownPasskeys.deviceUnknown,
+    const first = (await screen.findAllByRole('row'))[1];
+    expect(first?.textContent).toContain(
+      words.passkey.keyOf.replace('{{day}}', dayOf(iphone.addedAt, 'en')),
     );
+    expect(within(first).getByText(words.passkey.inUse)).toBeTruthy();
+    expect(screen.getAllByText(words.passkey.inUse)).toHaveLength(1);
   });
 
   it('a person with none sees the line and the way to add, and no table', async () => {
@@ -84,12 +90,74 @@ describe('14: the passkey list', () => {
   });
 });
 
+describe('16: renaming a passkey', () => {
+  const nameBox = () =>
+    screen.getByRole('textbox', { name: new RegExp(words.passkey.renameLabel) });
+
+  it('opens the box on the name held, and a new name replaces it in the row and the list read', async () => {
+    const { api } = openApp('/passkeys', { as: lan });
+    await screen.findByRole('table');
+
+    await userEvent.click(renameOf(pc.name));
+    expect((nameBox() as HTMLInputElement).value).toBe(pc.name);
+    expect((nameBox() as HTMLInputElement).maxLength).toBe(40);
+    await userEvent.clear(nameBox());
+    await userEvent.type(nameBox(), 'Office PC');
+    await userEvent.click(screen.getByRole('button', { name: words.parts.save }));
+
+    expect(await within(rows()[1]).findByText('Office PC')).toBeTruthy();
+    expect(api.ownPasskeyRename).toHaveBeenCalledExactlyOnceWith(pc.id, 'Office PC');
+    expect(
+      screen.queryByRole('textbox', { name: new RegExp(words.passkey.renameLabel) }),
+    ).toBeNull();
+    expect(rows()).toHaveLength(2);
+  });
+
+  it('refuses an empty name at the field and sends nothing; Cancel leaves the name as it was', async () => {
+    const { api } = openApp('/passkeys', { as: lan });
+    await screen.findByRole('table');
+
+    await userEvent.click(renameOf(iphone.name));
+    await userEvent.clear(nameBox());
+    await userEvent.click(screen.getByRole('button', { name: words.parts.save }));
+    expect(await screen.findByText(words.passkey.renameEmpty)).toBeTruthy();
+    expect(api.ownPasskeyRename).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: words.parts.cancel }));
+
+    expect(screen.queryByText(words.passkey.renameEmpty)).toBeNull();
+    expect(within(rows()[0]).getByText(iphone.name)).toBeTruthy();
+  });
+
+  it('a failure is told inside the box, which stays open on what was typed', async () => {
+    openApp('/passkeys', { as: lan, cue: 'ownPasskeyRename:503' });
+    await screen.findByRole('table');
+
+    await userEvent.click(renameOf(pc.name));
+    await userEvent.type(nameBox(), ' 2');
+    await userEvent.click(screen.getByRole('button', { name: words.parts.save }));
+
+    expect((await screen.findByRole('alert')).textContent).toBe(words.passkey.renameFailed);
+    expect((nameBox() as HTMLInputElement).value).toBe(`${pc.name} 2`);
+  });
+
+  it('a session the service no longer knows signs the person out', async () => {
+    openApp('/passkeys', { as: lan, cue: 'ownPasskeyRename:401' });
+    await screen.findByRole('table');
+
+    await userEvent.click(renameOf(pc.name));
+    await userEvent.type(nameBox(), ' 2');
+    await userEvent.click(screen.getByRole('button', { name: words.parts.save }));
+
+    expect(await screen.findByLabelText(new RegExp(words.auth.username))).toBeTruthy();
+  });
+});
+
 describe('15: removing a passkey', () => {
   it('asks first: Keep it keeps every row, and nothing is sent', async () => {
     const { api } = openApp('/passkeys', { as: lan });
     await screen.findByRole('table');
 
-    await userEvent.click(removeOf(pc.device));
+    await userEvent.click(removeOf(pc.name));
     expect(screen.getByText(words.ownPasskeys.removeAsk)).toBeTruthy();
     expect(api.ownPasskeyRemove).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole('button', { name: words.ownPasskeys.removeCancel }));
@@ -111,13 +179,13 @@ describe('15: removing a passkey', () => {
     });
     await screen.findByRole('table');
 
-    await userEvent.click(removeOf(pc.device));
+    await userEvent.click(removeOf(pc.name));
     await userEvent.click(screen.getByRole('button', { name: words.ownPasskeys.removeConfirm }));
 
     expect((await screen.findByRole('status')).textContent).toContain(words.ownPasskeys.removed);
     expect(api.ownPasskeyRemove).toHaveBeenCalledExactlyOnceWith(pc.id);
     expect(rows()).toHaveLength(1);
-    expect(within(rows()[0]).getByText(iphone.device)).toBeTruthy();
+    expect(within(rows()[0]).getByText(iphone.name)).toBeTruthy();
     expect(screen.queryByText(words.ownPasskeys.removeAsk)).toBeNull();
     expect(device.authId()).toBe('fake.session.renewed');
   });
@@ -126,7 +194,7 @@ describe('15: removing a passkey', () => {
     openApp('/passkeys', { as: lan });
     await screen.findByRole('table');
     for (const one of [pc, iphone]) {
-      await userEvent.click(removeOf(one.device));
+      await userEvent.click(removeOf(one.name));
       await userEvent.click(screen.getByRole('button', { name: words.ownPasskeys.removeConfirm }));
       await screen.findByRole('status');
     }
@@ -139,7 +207,7 @@ describe('15: removing a passkey', () => {
     openApp('/passkeys', { as: lan, cue: 'ownPasskeyRemove:503' });
     await screen.findByRole('table');
 
-    await userEvent.click(removeOf(pc.device));
+    await userEvent.click(removeOf(pc.name));
     await userEvent.click(screen.getByRole('button', { name: words.ownPasskeys.removeConfirm }));
 
     expect((await screen.findByRole('alert')).textContent).toBe(words.passkey.removeFailed);
@@ -150,7 +218,7 @@ describe('15: removing a passkey', () => {
     openApp('/passkeys', { as: lan, cue: 'ownPasskeyRemove:401' });
     await screen.findByRole('table');
 
-    await userEvent.click(removeOf(pc.device));
+    await userEvent.click(removeOf(pc.name));
     await userEvent.click(screen.getByRole('button', { name: words.ownPasskeys.removeConfirm }));
 
     expect(await screen.findByLabelText(new RegExp(words.auth.username))).toBeTruthy();

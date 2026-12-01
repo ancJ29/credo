@@ -50,17 +50,24 @@ export const DEMO_INVITED_NAME = 'Lan Anh';
 /** That link's token, 43 characters in the token's form. */
 export const DEMO_JOIN_TOKEN = 'demo-join-link-for-the-fake-run-00000000000';
 
-/** The operator's own passkeys, a laptop's and a phone's, one never used. Each is made at noon UTC,
- * so its day reads the same in every zone from UTC-11 to UTC+11. */
-export const DEMO_PASSKEYS: { id: string; addedAt: number; lastUsedAt: number | null }[] = [
+/** The operator's own passkeys, a laptop's and a phone's, one never used; the laptop's is named, the
+ * phone's is one made before names, so it reads by its day. Each is made at noon UTC, so its day
+ * reads the same in every zone from UTC-11 to UTC+11. */
+export const DEMO_PASSKEYS: {
+  id: string;
+  name: string | null;
+  addedAt: number;
+  lastUsedAt: number | null;
+}[] = [
   {
     // The id is a credential's, base64url of 'demo-passkey-laptop', so a device that holds it answers
     // with the id the BFF stored (a walk touches this one through the stack's `CREDO_OPERATOR_PASSKEY`).
     id: 'ZGVtby1wYXNza2V5LWxhcHRvcA',
+    name: 'Mac · Chrome',
     addedAt: Date.UTC(2026, 9, 5, 12),
     lastUsedAt: Date.UTC(2026, 9, 28, 12),
   },
-  { id: 'demo-passkey-phone', addedAt: Date.UTC(2026, 9, 25, 12), lastUsedAt: null },
+  { id: 'demo-passkey-phone', name: null, addedAt: Date.UTC(2026, 9, 25, 12), lastUsedAt: null },
 ];
 
 /** The code of the data set's person who holds passkeys, the office's manager. */
@@ -70,19 +77,19 @@ export const DEMO_PERSON_PASSKEYS_CODE = 'EMP-0001';
  * UTC before the data set's today, as the person's own list shows them. */
 export const DEMO_PERSON_PASSKEYS: {
   id: string;
-  device: string;
+  name: string;
   addedAt: number;
   lastUsedAt: number | null;
 }[] = [
   {
     id: 'demo-person-passkey-iphone',
-    device: 'iPhone · Safari',
+    name: 'iPhone · Safari',
     addedAt: Date.UTC(2026, 9, 5, 12),
     lastUsedAt: Date.UTC(2026, 10, 3, 12),
   },
   {
     id: 'demo-person-passkey-pc',
-    device: 'Windows · Chrome',
+    name: 'Windows · Chrome',
     addedAt: Date.UTC(2026, 9, 29, 12),
     lastUsedAt: null,
   },

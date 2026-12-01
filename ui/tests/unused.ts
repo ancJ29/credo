@@ -68,6 +68,7 @@ export const passkeyCalls = {
   ownPasskeyAdd: down,
   ownPasskeys: down,
   ownPasskeyRemove: down,
+  ownPasskeyRename: down,
   personPasskeys: down,
   removePersonPasskeys: down,
   signUp: down,
@@ -83,6 +84,7 @@ export const passkeyCalls = {
   operatorPasskeyAddOptions: down,
   operatorPasskeyAdd: down,
   operatorPasskeyRemove: down,
+  operatorPasskeyRename: down,
 };
 
 /** The device's passkeys, for a test of something else: a ceremony fails as if the device refused. */

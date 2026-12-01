@@ -18,11 +18,21 @@ const headers = (device: string, extra: Record<string, string> = {}) => ({
   ...extra,
 });
 
-export const post = (app: App, url: string, payload?: unknown, authId?: string, device = DEVICE) =>
+export const post = (
+  app: App,
+  url: string,
+  payload?: unknown,
+  authId?: string,
+  device = DEVICE,
+  agent?: string,
+) =>
   app.inject({
     method: 'POST',
     url,
-    headers: headers(device, authId ? withAuth(authId) : {}),
+    headers: headers(device, {
+      ...(authId ? withAuth(authId) : {}),
+      ...(agent ? { 'user-agent': agent } : {}),
+    }),
     payload: payload as object,
   });
 
@@ -46,6 +56,7 @@ export async function joinWith(
   authenticator = new SoftwareAuthenticator(ORIGIN),
   claim: Parameters<SoftwareAuthenticator['register']>[1] = {},
   device = DEVICE,
+  agent?: string,
 ) {
   const opened = await post(t.app, '/api/operator/join/options', { link: token });
   if (opened.statusCode !== 200) return { opened, joined: opened, authenticator };
@@ -60,6 +71,7 @@ export async function joinWith(
     },
     undefined,
     device,
+    agent,
   );
   return { opened, joined, authenticator };
 }
