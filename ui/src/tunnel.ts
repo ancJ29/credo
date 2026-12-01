@@ -31,7 +31,9 @@ function apiPathOf(input: Parameters<typeof fetch>[0], origin: string) {
   const text = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
   try {
     const url = new URL(text, origin);
-    return url.origin === origin && url.pathname.startsWith('/api/') ? url.pathname + url.search : null;
+    return url.origin === origin && url.pathname.startsWith('/api/')
+      ? url.pathname + url.search
+      : null;
   } catch {
     return null;
   }
@@ -50,11 +52,7 @@ function apiPathOf(input: Parameters<typeof fetch>[0], origin: string) {
  * to `/api/` ever leaves plain by accident: a `Request`, or a body that is not JSON text, is refused
  * with a `TypeError` naming the path, since neither can be sealed.
  */
-export function tunnelFetch(
-  inner: typeof fetch,
-  mode: BodyEncoding,
-  origin: string,
-): typeof fetch {
+export function tunnelFetch(inner: typeof fetch, mode: BodyEncoding, origin: string): typeof fetch {
   let sealing = mode === 'on';
   return async (input, init = {}) => {
     const path = apiPathOf(input, origin);

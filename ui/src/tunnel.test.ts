@@ -121,10 +121,14 @@ describe('the page’s fetch behind the tunnel', () => {
 
     const garbled: typeof fetch = () =>
       Promise.resolve(new Response('not sealed', { status: 200 }));
-    await expect(tunnelFetch(garbled, 'on', ORIGIN)('/api/config')).rejects.toThrow('the answer did not open');
+    await expect(tunnelFetch(garbled, 'on', ORIGIN)('/api/config')).rejects.toThrow(
+      'the answer did not open',
+    );
     const wrongShape: typeof fetch = async () =>
       new Response(Buffer.from(await scrambleJson({ status: 'ok' }, nonce)), { status: 200 });
-    await expect(tunnelFetch(wrongShape, 'on', ORIGIN)('/api/config')).rejects.toThrow('the answer did not open');
+    await expect(tunnelFetch(wrongShape, 'on', ORIGIN)('/api/config')).rejects.toThrow(
+      'the answer did not open',
+    );
   });
 
   it('passes a call outside /api/ untouched: the photo’s own PUT, another origin and an address that is no address', async () => {
