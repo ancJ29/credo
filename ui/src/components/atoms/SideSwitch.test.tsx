@@ -2,6 +2,7 @@ import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { draw } from '../../../tests/render';
+import { atWidth } from '../../../tests/width';
 import { SideSwitch } from './SideSwitch';
 
 const sides = [
@@ -26,5 +27,36 @@ describe('SideSwitch', () => {
     expect(onChange).not.toHaveBeenCalled();
     await userEvent.click(screen.getByText('Done by'));
     expect(onChange).toHaveBeenCalledExactlyOnceWith('by');
+  });
+
+  it('draws a side’s count after its words, in muted text, only where it is given one', () => {
+    draw(
+      <SideSwitch
+        label="Status"
+        value="a"
+        sides={[
+          { value: 'a', label: 'Working', count: 7 },
+          { value: 'b', label: 'Locked', count: 0 },
+          { value: 'c', label: 'All' },
+        ]}
+        onChange={vi.fn()}
+      />,
+    );
+
+    const working = screen.getByRole('radio', { name: 'Working 7' });
+    expect(working).toBeDefined();
+    expect(screen.getByText('7').getAttribute('style')).toContain('var(--credo-text-muted)');
+    expect(screen.getByRole('radio', { name: 'Locked 0' })).toBeDefined();
+    expect(screen.getByRole('radio', { name: 'All' })).toBeDefined();
+  });
+
+  it('is 44 px tall on a phone, its segments 36 inside the control’s padding, and keeps its size from 768', () => {
+    const wide = draw(<SideSwitch label="History" value="by" sides={sides} onChange={vi.fn()} />);
+    const label = () => screen.getByText('Done by');
+    expect(label().getAttribute('style') ?? '').not.toContain('min-height');
+    wide.unmount();
+    atWidth('phone');
+    draw(<SideSwitch label="History" value="by" sides={sides} onChange={vi.fn()} />);
+    expect(label().closest('label')?.getAttribute('style') ?? '').toContain('min-height');
   });
 });

@@ -40,7 +40,7 @@ describe('PersonAvatar', () => {
     expect(root(none.container).textContent).toBe('C');
   });
 
-  it('draws small in a list’s row and large on the person’s page, and its letters are a mark the screen reader skips, its photo not', () => {
+  it('draws small in a table’s row, medium in a phone list’s row and large on the person’s page, and its letters are a mark the screen reader skips, its photo not', () => {
     const row = draw(<PersonAvatar name="An" letters="A" place="row" />);
     expect(root(row.container).getAttribute('style')).toContain(rem(SIZES.avatarRow));
     expect(root(row.container).getAttribute('aria-hidden')).toBe('true');
@@ -50,6 +50,9 @@ describe('PersonAvatar', () => {
     );
     expect(root(photo.container).getAttribute('aria-hidden')).toBeNull();
     photo.unmount();
+    const list = draw(<PersonAvatar name="An" letters="A" place="list" />);
+    expect(root(list.container).getAttribute('style')).toContain(rem(SIZES.avatarList));
+    list.unmount();
     const page = draw(<PersonAvatar name="An" letters="A" place="page" />);
     expect(root(page.container).getAttribute('style')).toContain(rem(SIZES.avatarPage));
   });

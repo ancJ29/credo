@@ -4,7 +4,7 @@ import { IconCamera } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 import { ICON_SIZES, PHONE_QUERY, SIZES } from '../../design-system/tokens';
 
-/** A person’s picture: their photo, or their letters on a tone made from their name. It is drawn small in a list’s row and large on the person’s page (smaller on a phone); its letters are a mark beside the name, so a reader of the screen skips them, and its photo is named by the person. Given an act to change the photo, it draws a camera at its corner, named for what it does. */
+/** A person’s picture: their photo, or their letters on a tone made from their name. It is drawn small in a table’s row, medium (40 px) in a phone list’s row and large on the person’s page (smaller on a phone); its letters are a mark beside the name, so a reader of the screen skips them, and its photo is named by the person. Given an act to change the photo, it draws a camera at its corner, named for what it does. */
 export function PersonAvatar({
   name,
   letters,
@@ -15,7 +15,7 @@ export function PersonAvatar({
   name: string;
   letters: string;
   photo?: string | null;
-  place: 'row' | 'page';
+  place: 'row' | 'list' | 'page';
   onChange?: () => void;
 }) {
   const { t } = useTranslation();
@@ -26,8 +26,16 @@ export function PersonAvatar({
       color="initials"
       src={photo ?? undefined}
       alt={name}
-      size={place === 'row' ? SIZES.avatarRow : phone ? SIZES.avatarPagePhone : SIZES.avatarPage}
-      radius={place === 'row' ? undefined : 'md'}
+      size={
+        place === 'row'
+          ? SIZES.avatarRow
+          : place === 'list'
+            ? SIZES.avatarList
+            : phone
+              ? SIZES.avatarPagePhone
+              : SIZES.avatarPage
+      }
+      radius={place === 'page' ? 'md' : undefined}
       aria-hidden={photo ? undefined : true}
     >
       {letters}

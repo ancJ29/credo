@@ -324,6 +324,10 @@ export const GUIDELINE: {
     },
     styles: {
       pageTitle: 'The title of a page, once a page: a level-2 heading.',
+      listTitle:
+        'The title of a list on a phone, in its title row: a level-2 heading at 28 px, bold, so the page keeps one title and a list reads as a top-level screen.',
+      groupLabel:
+        'A group’s header in a phone’s list ("KHO · 2"): 12 px, bold, in capitals, 0.06em apart, in muted text.',
       sectionLabel: 'The title of a block inside a page: small capitals, bold and wide.',
       fieldLabel: 'The name of a field or of a fact: small capitals, spaced, in grey.',
       body: 'Any running text and any value a person reads.',
@@ -338,7 +342,8 @@ export const GUIDELINE: {
     },
     sizes: {
       chip: 'The language chip’s size in the header, which a screen’s prop and the frame’s stylesheet both draw. 12 px.',
-      avatarRow: 'A person’s avatar in a list’s row, beside their name. 28 px.',
+      avatarRow: 'A person’s avatar in a table’s or a tablet row’s, beside their name. 28 px.',
+      avatarList: 'A person’s avatar in a phone list’s row, beside their name. 40 px.',
       avatarPage:
         'A person’s avatar on their own page, where it is the picture shown large. 96 px.',
       avatarPagePhone:

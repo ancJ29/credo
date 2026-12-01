@@ -44,8 +44,14 @@ export const ANGLES = { header: BRAND_SHADES.deg, menu: 180 } as const;
  */
 export const WEIGHTS = { label: 500, emphasis: 600, title: 700 } as const;
 
-/** The sizes in px that a screen's own prop and a frame stylesheet both draw: the language chip's, and a person's avatar in a list's row and on their page. */
-export const SIZES = { chip: 12, avatarRow: 28, avatarPage: 96, avatarPagePhone: 64 } as const;
+/** The sizes in px that a screen's own prop and a frame stylesheet both draw: the language chip's, and a person's avatar in a table's row, a phone's list row and on their page. */
+export const SIZES = {
+  chip: 12,
+  avatarRow: 28,
+  avatarList: 40,
+  avatarPage: 96,
+  avatarPagePhone: 64,
+} as const;
 
 /**
  * The text styles the screens draw, read by name as props: `<Text {...TYPE.caption}>`. A use that
@@ -54,6 +60,16 @@ export const SIZES = { chip: 12, avatarRow: 28, avatarPage: 96, avatarPagePhone:
 export const TYPE = {
   /** A page's title: a level-2 heading, which the theme draws at 22 px, at `WEIGHTS.title`. */
   pageTitle: { order: 2 },
+  /** A phone list's title: a level-2 heading at 28 px (the theme's `h1` size), at `WEIGHTS.title`. */
+  listTitle: { order: 2, size: 'h1' },
+  /** A group's header in a phone's list: 12 px, bold, capitals, 0.06em (0.72 px) apart, muted. */
+  groupLabel: {
+    size: 'xs',
+    fw: WEIGHTS.emphasis,
+    lts: 0.72,
+    tt: 'uppercase',
+    c: 'var(--credo-text-muted)',
+  },
   /** A section's title: small capitals, bold and wide. */
   sectionLabel: { size: 'xs', fw: WEIGHTS.title, lts: 0.5, tt: 'uppercase' },
   /** A field's label: small capitals, bolder than body, spaced, in grey. */

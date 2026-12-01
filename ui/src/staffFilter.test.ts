@@ -1,3 +1,4 @@
+import type { Employee } from '@credo/shared';
 import { DEMO_EMPLOYEES, DEMO_STAFF_SETUP } from '@credo/shared/demo';
 import { describe, expect, it } from 'vitest';
 import {
@@ -293,7 +294,7 @@ describe('a field’s name inside a sentence', () => {
 });
 
 describe('the staff list on a phone: none, counts and groups', () => {
-  const test = (person: (typeof everyone)[number], narrowed: Partial<typeof none>) =>
+  const test = (person: Employee, narrowed: Partial<typeof none>) =>
     matches(person, { ...none, ...narrowed }, shown);
 
   it('A none department or position keeps the people with none and those whose unit was removed from the setup, and the address keeps it', () => {
