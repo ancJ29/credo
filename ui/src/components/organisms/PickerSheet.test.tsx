@@ -1,6 +1,7 @@
-import { fireEvent, screen, within } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
+import { pointer } from '../../../tests/pointer';
 import { draw } from '../../../tests/render';
 import { en } from '../../i18n/en';
 import { PickerSheet } from './PickerSheet';
@@ -22,13 +23,6 @@ const sheet = (over: Partial<Parameters<typeof PickerSheet>[0]> = {}) => (
     {...over}
   />
 );
-
-/** A pointer event at a height: jsdom’s own pointer events carry no position. */
-function pointer(target: Element, type: string, clientY: number) {
-  const event = new Event(type, { bubbles: true });
-  Object.defineProperty(event, 'clientY', { value: clientY });
-  fireEvent(target, event);
-}
 
 describe('PickerSheet', () => {
   it('draws a dialog named by the filter where it stands, with a close and one radio a choice, the chosen one checked, each with its count', () => {
@@ -85,24 +79,24 @@ describe('PickerSheet', () => {
     const handle = screen.getByTestId('picker-handle');
 
     // moving with no press, then a short pull, then a pull up
-    pointer(handle, 'pointermove', 500);
-    pointer(handle, 'pointerdown', 100);
-    pointer(handle, 'pointermove', 140);
-    pointer(handle, 'pointermove', 40);
+    pointer(handle, 'pointermove', { y: 500 });
+    pointer(handle, 'pointerdown', { y: 100 });
+    pointer(handle, 'pointermove', { y: 140 });
+    pointer(handle, 'pointermove', { y: 40 });
     expect(onClose).not.toHaveBeenCalled();
     // let go, and a move after it is no pull
-    pointer(handle, 'pointerup', 140);
-    pointer(handle, 'pointermove', 400);
+    pointer(handle, 'pointerup', { y: 140 });
+    pointer(handle, 'pointermove', { y: 400 });
     expect(onClose).not.toHaveBeenCalled();
     // cancelled the same
-    pointer(handle, 'pointerdown', 100);
-    pointer(handle, 'pointercancel', 100);
-    pointer(handle, 'pointermove', 400);
+    pointer(handle, 'pointerdown', { y: 100 });
+    pointer(handle, 'pointercancel', { y: 100 });
+    pointer(handle, 'pointermove', { y: 400 });
     expect(onClose).not.toHaveBeenCalled();
     // a long pull closes once
-    pointer(handle, 'pointerdown', 100);
-    pointer(handle, 'pointermove', 170);
-    pointer(handle, 'pointermove', 220);
+    pointer(handle, 'pointerdown', { y: 100 });
+    pointer(handle, 'pointermove', { y: 170 });
+    pointer(handle, 'pointermove', { y: 220 });
     expect(onClose).toHaveBeenCalledOnce();
   });
 
