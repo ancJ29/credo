@@ -335,7 +335,8 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
    * browser clamps to: the refused field, its error, Notes and the foot in view. The scroll goes to the
    * end, waits for scrollTop and scrollHeight to hold still across three frames, and fails here, not as
    * a different picture, when the dialog is not at its end (no scroll at all, as at 1280 where it fits,
-   * is also at its end).
+   * is also at its end). The end is then held at a whole pixel, since a fractional one draws the sticky
+   * header's rows differently between passes.
    */
   const dialogToEnd = () =>
     page.getByRole('dialog').evaluate(async (dialog) => {
@@ -355,6 +356,19 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
       }
       if (dialog.scrollTop + dialog.clientHeight < dialog.scrollHeight - 1) {
         throw new Error(`the dialog is not at its end: ${last}, shown ${dialog.clientHeight}`);
+      }
+      // The end the browser clamps to can be a fraction of a pixel (the max-height is a share of the
+      // window, so the box is not a whole number of pixels), and the sticky header's text and its lower
+      // edge then land on a different pixel row from one pass to the next (a line 1 px lower, in
+      // `staff-12-own-fields-en-1280`). The scroll goes to the whole pixel at or above the true end and
+      // is held there for three frames, so every pass draws the same rows.
+      const whole = Math.floor(dialog.scrollHeight - dialog.getBoundingClientRect().height);
+      for (let kept = 0, frames = 0; kept < 3; frames++) {
+        if (frames > 120)
+          throw new Error('the dialog did not keep its whole-pixel end in 120 frames');
+        dialog.scrollTop = Math.max(0, whole);
+        await frame();
+        kept = dialog.scrollTop === Math.max(0, whole) ? kept + 1 : 0;
       }
     });
 
