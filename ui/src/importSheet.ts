@@ -87,6 +87,10 @@ const slot = (column: Column) => (column.field ? `own:${column.key}` : column.ke
 export const headingOf = (column: Column, language: Language) =>
   column.field ? column.field.label[language] : DICTIONARIES[language].addPerson[column.key];
 
+/** Headings an older sheet still carries, read as the column's current heading: the Vietnamese form
+ * called the position "Chức vụ" before it was worded "Vị trí", and a sheet downloaded then must still import. */
+const OLDER_HEADINGS: Partial<Record<string, readonly string[]>> = { position: ['Chức vụ'] };
+
 /** Headings compared as a person types them: without accents, case, spacing or a required star. */
 export const plain = (text: string) =>
   text
@@ -249,10 +253,12 @@ export function readStaff(table: Table, setup: StaffSetup, taken: ReadonlySet<st
   const where = new Map<string, number>();
   headings.forEach((cell, index) => {
     for (const column of columns) {
-      for (const language of Object.keys(DICTIONARIES) as Language[]) {
-        if (plain(headingOf(column, language)) === plain(textOf(cell))) {
-          if (!where.has(slot(column))) where.set(slot(column), index);
-        }
+      const known = (Object.keys(DICTIONARIES) as Language[]).map((language) =>
+        headingOf(column, language),
+      );
+      const older = column.field ? [] : (OLDER_HEADINGS[column.key] ?? []);
+      if ([...known, ...older].some((heading) => plain(heading) === plain(textOf(cell)))) {
+        if (!where.has(slot(column))) where.set(slot(column), index);
       }
     }
   });

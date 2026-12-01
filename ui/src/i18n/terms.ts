@@ -57,18 +57,8 @@ export const TERMS: Term[] = [
   },
   {
     thing: "a company's owner account",
-    use: 'tài khoản chủ',
-    variants: [/\broot\b/i],
-    kept: [
-      {
-        at: 'operator.methodCodeLine',
-        why: 'the sign-in name "root" itself, typed as it is',
-      },
-      {
-        at: 'signUp.sentText',
-        why: 'the sign-in name "root" itself, which a company that signed up by itself types at the door and is told nowhere else',
-      },
-    ],
+    use: 'tài khoản root',
+    variants: [/tài khoản chủ/i],
   },
   { thing: 'the console', use: 'bảng điều khiển', variants: [/\bconsole\b/i] },
   { thing: 'a build', use: 'phiên bản', variants: [/\bbuild\b/i] },
