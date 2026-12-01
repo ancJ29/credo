@@ -22,6 +22,11 @@ const MARK_HEADER = 'x-tunnel-mark';
 const PLAIN_LIMIT = 1_048_576;
 const TUNNEL_LIMIT = PLAIN_LIMIT + TUNNEL_ROOM_BYTES;
 
+/** What the page reads of an answer is its status, type and text, so only JSON and text is carried:
+ * bytes would come back mangled, and a route the page must read as bytes is a plain route. */
+const isCarried = (type: string) =>
+  /^(text\/|application\/(json|[\w.+-]+\+json)\s*(;|$))/i.test(type);
+
 const isPlain = (method: string, url: string | undefined) =>
   PLAIN_ROUTES.some((route) => route.method === method && route.url === url);
 
@@ -88,14 +93,16 @@ export function registerTunnelRoutes(
         },
         ...(body === undefined ? {} : { payload: JSON.stringify(body) }),
       });
-      const answer: TunnelAnswer = {
-        status: inner.statusCode,
-        type:
-          inner.headers['content-type'] === undefined
-            ? null
-            : String(inner.headers['content-type']),
-        text: inner.payload,
-      };
+      const type =
+        inner.headers['content-type'] === undefined ? null : String(inner.headers['content-type']);
+      const answer: TunnelAnswer =
+        type === null || isCarried(type)
+          ? { status: inner.statusCode, type, text: inner.payload }
+          : {
+              status: 500,
+              type: 'application/json; charset=utf-8',
+              text: JSON.stringify({ error: `The tunnel does not carry ${type}` }),
+            };
       return reply
         .code(200)
         .type(TUNNEL_TYPE)

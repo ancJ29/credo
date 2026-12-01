@@ -136,6 +136,23 @@ describe('With the encoding on, a plain call is refused and a tunnelled one is a
     expect(picture.statusCode).toBe(200);
   });
 
+  it('refuses to carry a picture’s bytes: a sealed GET of one is a sealed 500 naming its type, and JSON and text go as before', async () => {
+    const t = await through('on');
+    await seedSettings(t.client, t.id);
+    const picture = await t.get(`${ROUTES.pictures}/${t.code}/app-icon`);
+    expect(picture.status).toBe(500);
+    expect(picture.json).toEqual({ error: 'The tunnel does not carry image/png' });
+    const manifest = await t.get(`${ROUTES.manifest}/${t.code}`);
+    expect(manifest.status).toBe(200);
+    expect((await t.get('/api/auth/me')).status).toBe(200);
+    const text = await tunnelled(t.app, {
+      method: 'GET',
+      path: '/api/auth/me',
+      headers: t.as,
+    });
+    expect(text.answer?.type).toContain('application/json');
+  });
+
   it('writes the audit entry of a tunnelled save, and a call that carries no body goes in as one', async () => {
     const activity = recordingActivity();
     const t = await through('on', activity);
