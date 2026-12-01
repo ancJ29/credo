@@ -9,7 +9,7 @@ import {
 } from '@credo/shared';
 import { Refused } from './root-password';
 
-export const SEAL_USAGE =
+const SEAL_USAGE =
   'usage: seal <method> <path> <base address> <headers out> <body out> [--call <name>=<value>]... [--outer <name>=<value>]... [--outer-file <file of "Name: value" lines>] (the call\'s JSON on the standard input, none when empty)';
 
 /** `name=value` split at the first `=`. */

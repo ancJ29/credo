@@ -3354,7 +3354,7 @@ class H(BaseHTTPRequestHandler):
         call = json.loads(plain)
         out = {}
         def capture(status, body=b'', ctype='application/json', cached=False, extra=None):
-            out.update(status=status, body=body, ctype=ctype)
+            out.update(status=status, body=body, ctype=ctype, cached=cached)
         headers = HTTPMessage()
         for k, v in call['headers'].items(): headers[k] = v
         payload = json.dumps(call['body']).encode() if 'body' in call else b''
@@ -3363,7 +3363,7 @@ class H(BaseHTTPRequestHandler):
         getattr(self, 'do_' + call['method'])()
         del self.reply
         answer = {'status': out['status'], 'type': out['ctype'] if out['body'] else None, 'text': out['body'].decode()}
-        self.reply(200, seal(json.dumps(answer).encode(), os.urandom(16)), 'application/octet-stream', extra={'cache-control': 'no-store'})
+        self.reply(200, seal(json.dumps(answer).encode(), os.urandom(16)), 'application/octet-stream', cached=out['cached'], extra={'cache-control': 'no-store'})
     def log_message(self, *a): pass
     def reply(self, status, body=b'', ctype='application/json', cached=False, extra=None):
         self.send_response(status)
