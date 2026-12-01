@@ -3077,6 +3077,36 @@ export const GUIDELINE: {
       used: true,
     },
     {
+      part: 'Placeholder',
+      takes: [
+        { prop: 'children', is: 'content', line: 'The words that say nothing is there yet.' },
+        {
+          prop: 'inline',
+          is: 'meaning',
+          line: 'Whether it stands inside a line of a row, in the row’s own size, rather than as a line of its own.',
+        },
+        {
+          prop: 'id',
+          is: 'content',
+          line: 'The id a row names it by, for a reader of the screen.',
+        },
+        { prop: 'className', is: 'content', line: 'The screen’s own place for the words.' },
+      ],
+      decides: [],
+      fixes: [
+        'Italic and muted, always: it never looks like a value.',
+        'As a line of its own it is small text; inline it takes the size of the line it stands in.',
+      ],
+      states: [
+        { name: 'A line', line: 'A section’s own line where none of its fields has a value.' },
+        { name: 'In a row', line: 'Inside a list row, where the line has nothing to say.' },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/components/atoms/Placeholder.test.tsx' },
+      followed: 'yes',
+      used: true,
+    },
+    {
       part: 'SearchBox',
       takes: [
         { prop: 'label', is: 'content', line: 'The box’s name for a reader of the screen.' },

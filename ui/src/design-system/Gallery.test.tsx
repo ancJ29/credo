@@ -2235,7 +2235,7 @@ describe('Gallery', () => {
   });
 
   it('213 case 1: every entry carries one to three use lines and one to three don’t-use lines', () => {
-    expect(ENTRIES).toHaveLength(86);
+    expect(ENTRIES).toHaveLength(87);
     for (const entry of ENTRIES) {
       for (const lines of [entry.useWhen, entry.dontUseWhen]) {
         expect(lines.length, entry.name).toBeGreaterThanOrEqual(1);
@@ -2620,7 +2620,7 @@ describe('Gallery', () => {
 
   it('213 case 17: the parts are the contracts’ parts, none missing and none more', () => {
     // A set that found nothing would quiet the loop below.
-    expect(contractParts.length).toBe(66);
+    expect(contractParts.length).toBe(67);
     expect(GUIDELINE.contracts.map((contract) => contract.part).sort()).toEqual(
       contractParts.map((entry) => entry.name).sort(),
     );

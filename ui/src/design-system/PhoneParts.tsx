@@ -16,6 +16,7 @@ import { FilterChip } from '../components/atoms/FilterChip';
 import { IconAction } from '../components/atoms/IconAction';
 import { ListRow } from '../components/atoms/ListRow';
 import { PersonAvatar } from '../components/atoms/PersonAvatar';
+import { Placeholder } from '../components/atoms/Placeholder';
 import { PullMark } from '../components/atoms/PullMark';
 import { QuickActs } from '../components/atoms/QuickActs';
 import { SearchBox } from '../components/atoms/SearchBox';
@@ -342,6 +343,25 @@ function PullSample({ name }: { name: string }) {
 export const PullMarkStates: State[] = contractOf('PullMark')!.states.map(({ name }) => ({
   name,
   node: <PullSample name={name} />,
+}));
+
+/** The placeholder as a section's own line and inside the line of a row. */
+function PlaceholderSample({ name }: { name: string }) {
+  const { t } = useTranslation();
+  return (
+    <Box w={394} maw="100%" px="md">
+      {name === 'In a row' ? (
+        <Placeholder inline>{t('staff.noPosition')}</Placeholder>
+      ) : (
+        <Placeholder>{t('person.nothingYet')}</Placeholder>
+      )}
+    </Box>
+  );
+}
+
+export const PlaceholderStates: State[] = contractOf('Placeholder')!.states.map(({ name }) => ({
+  name,
+  node: <PlaceholderSample name={name} />,
 }));
 
 /** The search box empty and with words typed, as a screen holds it. */

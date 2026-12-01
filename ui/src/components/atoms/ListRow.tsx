@@ -7,6 +7,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { Placeholder } from './Placeholder';
 import classes from './ListRow.module.css';
 
 // One act a swipe shows: its words and icon, and what it does or the address it follows. The first is on the brand’s colour, the others on the sunken grey.
@@ -116,13 +117,16 @@ export function ListRow({
             </span>
             {(line || placeholder || tag) && (
               <span className={classes.line}>
-                {(line || placeholder) && (
-                  <span
-                    id={`${id}-line`}
-                    className={line ? classes.words : `${classes.words} ${classes.placeholder}`}
-                  >
-                    {line || placeholder}
+                {line ? (
+                  <span id={`${id}-line`} className={classes.words}>
+                    {line}
                   </span>
+                ) : (
+                  placeholder && (
+                    <Placeholder inline id={`${id}-line`} className={classes.words}>
+                      {placeholder}
+                    </Placeholder>
+                  )
                 )}
                 {tag}
               </span>

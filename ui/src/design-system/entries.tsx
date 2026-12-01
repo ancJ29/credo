@@ -85,6 +85,7 @@ import {
   ListHeadStates,
   ListRowStates,
   PickerSheetStates,
+  PlaceholderStates,
   PullMarkStates,
   SearchBoxStates,
   QuickActsStates,
@@ -1974,6 +1975,23 @@ export const ENTRIES: Entry[] = [
     ],
     instead: 'PageState',
     states: PullMarkStates,
+  },
+  {
+    group: 'Atoms',
+    name: 'Placeholder',
+    kind: 'Text',
+    description:
+      'The words that stand where a value is missing: italic and muted, so a screen never reads as broken. Drawn as a line of its own (small text) where a section has nothing to show, or `inline` inside a line of a row, taking the row’s own size and `id`/`className`.',
+    props: 'children: ReactNode · inline?: boolean · id?: string · className?: string',
+    useWhen: [
+      'A section of a record’s page, or a row’s line, has no value to show: say so in these words.',
+    ],
+    dontUseWhen: [
+      'A list with no records at all: that is PageState’s empty.',
+      'A field that is empty and editable: that is the field’s own hint.',
+    ],
+    instead: 'PageState',
+    states: PlaceholderStates,
   },
   {
     group: 'Atoms',
