@@ -232,7 +232,7 @@ describe('the staff list on a phone', () => {
               ...held,
               employee: {
                 ...held.employee,
-                department: { id: department!.id, name: department!.name },
+                department: { id: department.id, name: department.name },
               },
             })),
           };
