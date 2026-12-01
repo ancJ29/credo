@@ -62,9 +62,10 @@
 #
 # Walks: piece-1, piece-2, admin-lists, office-orders, driver-deliveries, office-reconcile, operator, passkeys, services, root-password, team, delete-client (the table below). It takes every picture of each walk on the
 # fake UI (where the walk has one), then on the stack, then on fresh stacks again (only when it can matter, below), and counts raw the
-# pixels that moved between the passes and against the committed base images: no threshold, no
-# comparator that skips softened edges. Green means fake = stack = stack again pixel for pixel (the second stack where it ran), and
-# against the bases only the screens named in --moved moved.
+# pixels that moved between the passes and against the committed base images: no comparator that skips softened edges, and one
+# tolerance, between two passes only: a picture with at most 1,000 px differing (PASS_TOLERANCE_PIXELS in scripts/src/walks.ts) reads
+# the same and is named "within the tolerance" with its count, shade and box. Green means fake = stack = stack again pixel for pixel
+# (the second stack where it ran) bar that tolerance, and against the bases only the screens named in --moved moved, with none.
 #   --moved   the screens whose base may move (the pictures' names without language and width), or all
 #   --write   after a green read only: the first stack's pictures replace the walk's bases, new ones
 #             are added and retired ones removed; the machine reads git's diff and commits

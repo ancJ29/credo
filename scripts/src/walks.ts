@@ -16,6 +16,11 @@ const USAGE =
 
 /** A picture's screen: its name without the language and the width. */
 const screenOf = (name: string) => name.replace(/-(en|vi)-\d+\.png$/, '');
+/** The tolerance between two passes of one walk (fake to full-1, full-1 to full-2): a picture with at most this many
+ * pixels differing reads as the same, about 0.1 % of a 1280 x 800 picture (the header jitter seen was 679 to 833 px).
+ * It is named in the verdict with its count, shade and box, never silent; above it the picture is red as before.
+ * Against the bases (`--bases`) and with `--bytes` nothing is tolerated. */
+export const PASS_TOLERANCE_PIXELS = 1000;
 const boxOf = ({ x0, y0, x1, y1 }: Box) => `${x0},${y0} to ${x1},${y1}`;
 const pngs = async (dir: string) =>
   (await readdir(dir)).filter((name) => name.endsWith('.png')).sort();
@@ -62,8 +67,8 @@ function parseOptions(rest: string[], out: Io['out']): Options | undefined {
   return options;
 }
 
-/** Compares the pictures of two folders by name, pixel by pixel. Outside `--bases` any difference is
- * red. Against the bases (the right side), a picture the bases lack is new and listed, a base no
+/** Compares the pictures of two folders by name, pixel by pixel. Outside `--bases` a difference of more
+ * than PASS_TOLERANCE_PIXELS is red, a smaller one is named as within the tolerance and green. Against the bases (the right side), a picture the bases lack is new and listed, a base no
  * picture matches is red, and a moved picture is red unless its screen is named by `--moved`. */
 async function compare(
   label: string,
@@ -77,6 +82,7 @@ async function compare(
   const reds: string[] = [];
   const raw: string[] = [];
   let movedCount = 0;
+  let withinCount = 0;
   const seen = new Set<string>();
   const movedScreens = new Set<string>();
   let movedReds = 0;
@@ -90,6 +96,19 @@ async function compare(
         : comparePngs(await readFile(join(left, name)), await readFile(join(right, name)));
       seen.add(screenOf(name));
       if (difference.kind === 'equal') continue;
+      if (
+        difference.kind === 'moved' &&
+        !options.bases &&
+        difference.pixels <= PASS_TOLERANCE_PIXELS
+      ) {
+        withinCount++;
+        const text = `${difference.pixels} px, shade ${difference.shade}, box ${boxOf(difference.box)}`;
+        raw.push(`${label} ${name}: ${text} (within the tolerance)\n`);
+        lines.push(
+          `  within the tolerance ${name}: ${text} (at most ${PASS_TOLERANCE_PIXELS} px reads the same)`,
+        );
+        continue;
+      }
       movedCount++;
       movedScreens.add(screenOf(name));
       const text =
@@ -138,7 +157,7 @@ async function compare(
   }
   const unreadable = lines.filter((line) => line.startsWith('  unreadable')).length;
   out(
-    `compare ${label}: ${names.length} pictures, ${movedCount} moved, ${newOnes.length} new, ${lacking.length} without a counterpart, ${unreadable} unreadable`,
+    `compare ${label}: ${names.length} pictures, ${movedCount} moved, ${newOnes.length} new, ${lacking.length} without a counterpart, ${unreadable} unreadable${withinCount > 0 ? `, ${withinCount} within the tolerance` : ''}`,
   );
   lines.forEach((line) => out(line));
   out(
