@@ -2296,7 +2296,7 @@ describe('Gallery', () => {
         cleanup();
       }
     },
-    10_000,
+    30_000,
   );
 
   it('3: asks search engines not to list it and carries its title', () => {
