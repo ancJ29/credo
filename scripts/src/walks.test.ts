@@ -34,6 +34,11 @@ const png = (
 const moved = (at: [number, number][]) =>
   png(4, 4, (x, y) => (at.some(([a, b]) => a === x && b === y) ? [10, 9, 9, 255] : [9, 9, 9, 255]));
 
+/** A 40 x 40 picture (1,600 px) whose first `n` pixels, row by row, are one shade off the plain one. */
+const plain40 = () => png(40, 40);
+const off40 = (n: number) =>
+  png(40, 40, (x, y) => (y * 40 + x < n ? [10, 9, 9, 255] : [9, 9, 9, 255]));
+
 let temp: string;
 beforeAll(async () => {
   temp = await mkdtemp(join(tmpdir(), 'credo-walks-test-'));
@@ -79,26 +84,66 @@ describe('the raw count of two folders of pictures', () => {
     ]);
   });
 
-  it('a moved picture is red with its raw pixels, largest shade and box, and written to the raw file', async () => {
-    const d = await folders(
-      {
-        'a-1-en-390.png': moved([
-          [1, 2],
-          [3, 2],
-        ]),
-      },
-      { 'a-1-en-390.png': png(4, 4) },
-    );
+  it('a moved picture above the tolerance is red with its raw pixels, largest shade and box, and written to the raw file', async () => {
+    const d = await folders({ 'a-1-en-390.png': off40(1001) }, { 'a-1-en-390.png': plain40() });
     const raw = join(d.base, 'raw.txt');
 
     const { code, lines } = await run(['compare', 'fake to full-1', d.left, d.right, '--raw', raw]);
 
     expect(code).toBe(1);
-    expect(lines).toContain('  moved a-1-en-390.png: 2 px, shade 1, box 1,2 to 3,2');
+    expect(lines).toContain('  moved a-1-en-390.png: 1001 px, shade 1, box 0,0 to 39,25');
     expect(lines.at(-1)).toBe('result: red: 1 moved');
     expect(await readFile(raw, 'utf8')).toBe(
-      'fake to full-1 a-1-en-390.png: 2 px, shade 1, box 1,2 to 3,2\n',
+      'fake to full-1 a-1-en-390.png: 1001 px, shade 1, box 0,0 to 39,25\n',
     );
+  });
+
+  it('a picture of at most 1,000 px between two passes reads the same and is named within the tolerance, with its count, shade and box', async () => {
+    const d = await folders({ 'a-1-en-390.png': off40(1000) }, { 'a-1-en-390.png': plain40() });
+    const raw = join(d.base, 'raw.txt');
+
+    const { code, lines } = await run([
+      'compare',
+      'full-1 to full-2',
+      d.left,
+      d.right,
+      '--raw',
+      raw,
+    ]);
+
+    expect(code).toBe(0);
+    expect(lines).toEqual([
+      'compare full-1 to full-2: 1 pictures, 0 moved, 0 new, 0 without a counterpart, 0 unreadable, 1 within the tolerance',
+      '  within the tolerance a-1-en-390.png: 1000 px, shade 1, box 0,0 to 39,24 (at most 1000 px reads the same)',
+      'result: green',
+    ]);
+    expect(await readFile(raw, 'utf8')).toBe(
+      'full-1 to full-2 a-1-en-390.png: 1000 px, shade 1, box 0,0 to 39,24 (within the tolerance)\n',
+    );
+  });
+
+  it('one picture within the tolerance and one above it: only the one above makes the comparison red', async () => {
+    const d = await folders(
+      { 'a-1-en-390.png': off40(5), 'b-1-en-390.png': off40(1001) },
+      { 'a-1-en-390.png': plain40(), 'b-1-en-390.png': plain40() },
+    );
+
+    const { code, lines } = await run(['compare', 'x', d.left, d.right]);
+
+    expect(code).toBe(1);
+    expect(lines[0]).toContain('1 moved');
+    expect(lines[0]).toContain('1 within the tolerance');
+    expect(lines.at(-1)).toBe('result: red: 1 moved');
+  });
+
+  it('against the bases nothing is tolerated: a 1 px move is red unless its screen is named', async () => {
+    const d = await folders({ 'a-1-en-390.png': off40(1) }, { 'a-1-en-390.png': plain40() });
+
+    const { code, lines } = await run(['compare', 'x', d.left, d.right, '--bases']);
+
+    expect(code).toBe(1);
+    expect(lines).toContain('  moved a-1-en-390.png: 1 px, shade 1, box 0,0 to 0,0');
+    expect(lines.join('\n')).not.toContain('within the tolerance');
   });
 
   it('two sizes read as moved, both sizes named', async () => {
@@ -259,8 +304,8 @@ describe('the raw count of two folders of pictures', () => {
 
   it('a moved picture is red whether the other side is named by --moved or not, outside --bases', async () => {
     const d = await folders(
-      { 'op-3-made-en-1280.png': moved([[0, 0]]) },
-      { 'op-3-made-en-1280.png': png(4, 4) },
+      { 'op-3-made-en-1280.png': off40(1001) },
+      { 'op-3-made-en-1280.png': plain40() },
     );
 
     const { code } = await run(['compare', 'x', d.left, d.right, '--moved', 'op-3-made']);

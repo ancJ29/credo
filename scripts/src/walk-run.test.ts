@@ -45,13 +45,16 @@ function picture(moved: boolean) {
     return Buffer.concat([head, body, Buffer.alloc(4)]);
   };
   const header = Buffer.alloc(13);
-  header.writeUInt32BE(4, 0);
-  header.writeUInt32BE(4, 4);
+  header.writeUInt32BE(40, 0);
+  header.writeUInt32BE(40, 4);
   header.set([8, 6, 0, 0, 0], 8);
-  const rows = Array.from({ length: 4 }, (_, y) =>
+  // 40 x 40 = 1,600 px; the moved one differs in its first 1,001 pixels, one more than the walk's tolerance between passes
+  const rows = Array.from({ length: 40 }, (_, y) =>
     Buffer.from([
       0,
-      ...Array.from({ length: 16 }, (_, i) => (moved && y === 1 && i === 5 ? 10 : 9)),
+      ...Array.from({ length: 160 }, (_, i) =>
+        moved && y * 40 + Math.floor(i / 4) < 1001 && i % 4 === 0 ? 10 : 9,
+      ),
     ]),
   );
   return Buffer.concat([
@@ -649,7 +652,7 @@ describe('walk/run.sh on stand-ins for the stack, the fake and the browser', () 
     });
 
     expect(out).toMatch(/== verdict: red: .*full-1 to full-2: operator/);
-    expect(out).toContain('moved s2-en-390.png: 1 px, shade 1, box 1,1 to 1,1');
+    expect(out).toContain('moved s2-en-390.png: 1001 px, shade 1, box 0,0 to 39,25');
     expect(out).toContain('not written: the read is red');
     expect(code).toBe(1);
     expect(existsSync(baseOf(l, 's2'))).toBe(false);
