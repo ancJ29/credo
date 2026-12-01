@@ -1054,7 +1054,7 @@ function PersonPasskeys({ asked }: { asked: boolean }) {
     <Stack p="md" gap="lg">
       <SectionCard icon={<IconFingerprint size={14} />} title={t('person.passkeysTitle')}>
         <Stack gap="sm" align="flex-start">
-          <Text>{t('person.passkeysHeld', { name, count: 2 })}</Text>
+          <DetailField label={t('person.passkeysCount')} value="2" />
           <Text {...TYPE.caption}>{t('person.passkeysWhat')}</Text>
           <Text {...TYPE.caption}>{t('person.passkeysText', { name })}</Text>
           <ActionButton meaning="other" onClick={() => setOpened(true)}>
