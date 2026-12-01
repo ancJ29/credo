@@ -13,7 +13,7 @@ import {
   unscramble,
   unscrambleJson,
 } from './tunnel';
-import { ROUTES } from './wire';
+import { manifestAddress, pictureAddress, ROUTES } from './wire';
 
 const nonce = (fill: number) => new Uint8Array(16).fill(fill);
 const text = (value: string) => new TextEncoder().encode(value);
@@ -154,5 +154,20 @@ describe('the tunnel’s envelopes', () => {
       'GET /api/pictures/:code/:kind',
       'GET /api/manifest/:code',
     ]);
+  });
+
+  it('holds each address the browser fetches by itself against a plain route', () => {
+    // An address is a plain call when its path, with the company and the kind put back as the
+    // pattern's names, is a GET of one of PLAIN_ROUTES.
+    const patternOf = (address: string) => {
+      const [path = ''] = address.split('?');
+      const [, , group = '', ...rest] = path.split('/');
+      return `/api/${group}/${rest.map((_part, at) => (at === 0 ? ':code' : ':kind')).join('/')}`;
+    };
+    const plain = new Set(PLAIN_ROUTES.filter((r) => r.method === 'GET').map((r) => r.url));
+    for (const address of [pictureAddress('an-phat', 'logo', 'tag'), manifestAddress('an-phat')]) {
+      expect(plain.has(patternOf(address) as never)).toBe(true);
+    }
+    expect(manifestAddress('an-phat')).toBe('/api/manifest/an-phat');
   });
 });

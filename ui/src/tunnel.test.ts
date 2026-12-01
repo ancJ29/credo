@@ -6,11 +6,14 @@ import {
   type TunnelRequest,
   unscrambleJson,
 } from '@credo/shared';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { encodingOf, tunnelFetch } from './tunnel';
 
 type Seen = { url: string; init: RequestInit };
 const nonce = new Uint8Array(16).fill(3);
+const ORIGIN = 'https://app.test';
 const urlOf = (input: Parameters<typeof fetch>[0]) =>
   typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
 
@@ -25,7 +28,7 @@ function behind(answer: (call: TunnelRequest) => TunnelAnswer | Error) {
     if (given instanceof Error) throw given;
     return new Response(Buffer.from(await scrambleJson(given, nonce)), { status: 200 });
   };
-  return { seen, fetch: tunnelFetch(inner) };
+  return { seen, fetch: tunnelFetch(inner, 'on', ORIGIN) };
 }
 
 const json = (status: number, body: unknown): TunnelAnswer => ({
@@ -112,25 +115,29 @@ describe('the page’s fetch behind the tunnel', () => {
   it('returns an outer answer that is not the tunnel’s as it came, and fails on a body that does not open', async () => {
     const door: typeof fetch = () =>
       Promise.resolve(new Response('{"error":"Forbidden"}', { status: 403 }));
-    const refused = await tunnelFetch(door)('/api/config');
+    const refused = await tunnelFetch(door, 'on', ORIGIN)('/api/config');
     expect(refused.status).toBe(403);
     expect(await refused.json()).toEqual({ error: 'Forbidden' });
 
     const garbled: typeof fetch = () =>
       Promise.resolve(new Response('not sealed', { status: 200 }));
-    await expect(tunnelFetch(garbled)('/api/config')).rejects.toThrow('the answer did not open');
+    await expect(tunnelFetch(garbled, 'on', ORIGIN)('/api/config')).rejects.toThrow(
+      'the answer did not open',
+    );
     const wrongShape: typeof fetch = async () =>
       new Response(Buffer.from(await scrambleJson({ status: 'ok' }, nonce)), { status: 200 });
-    await expect(tunnelFetch(wrongShape)('/api/config')).rejects.toThrow('the answer did not open');
+    await expect(tunnelFetch(wrongShape, 'on', ORIGIN)('/api/config')).rejects.toThrow(
+      'the answer did not open',
+    );
   });
 
-  it('passes a call outside /api/ untouched: the photo’s own PUT, a URL object and a body that is bytes', async () => {
+  it('passes a call outside /api/ untouched: the photo’s own PUT, another origin and an address that is no address', async () => {
     const seen: Seen[] = [];
     const inner: typeof fetch = (input, init = {}) => {
       seen.push({ url: urlOf(input), init });
       return Promise.resolve(new Response('ok'));
     };
-    const call = tunnelFetch(inner);
+    const call = tunnelFetch(inner, 'on', ORIGIN);
     const bytes = new Uint8Array([1, 2, 3]);
     await call('https://photos.test/bucket/key?sig=1', {
       method: 'PUT',
@@ -138,15 +145,100 @@ describe('the page’s fetch behind the tunnel', () => {
       body: bytes,
     });
     await call(new URL('https://photos.test/other'));
-    await call('/api/photos', { method: 'PUT', body: bytes });
+    await call('https://other.test/api/config');
+    await call('//other.test/api/config');
+    await call('/assets/app.js');
+    await call('http://');
+    await call(new Request('https://photos.test/api/config'));
 
     expect(seen.map((one) => one.url)).toEqual([
       'https://photos.test/bucket/key?sig=1',
       'https://photos.test/other',
-      '/api/photos',
+      'https://other.test/api/config',
+      '//other.test/api/config',
+      '/assets/app.js',
+      'http://',
+      'https://photos.test/api/config',
     ]);
     expect(seen[0].init.body).toBe(bytes);
-    expect(seen[2].init.body).toBe(bytes);
+  });
+
+  it('seals a URL and an address on the page’s own origin by its path and query', async () => {
+    const calls: TunnelRequest[] = [];
+    const far = behind((call) => {
+      calls.push(call);
+      return json(200, {});
+    });
+    await far.fetch(new URL('/api/employees?x=1', ORIGIN));
+    await far.fetch(`${ORIGIN}/api/config#top`);
+
+    expect(far.seen.map((one) => one.url)).toEqual(['/api/request', '/api/request']);
+    expect(calls.map((call) => call.path)).toEqual(['/api/employees?x=1', '/api/config']);
+  });
+
+  it('refuses a Blob body, a byte body and a Request to /api/, naming the path, and a body that is no JSON', async () => {
+    const far = behind(() => json(200, {}));
+    await expect(
+      far.fetch('/api/photos', { method: 'PUT', body: new Blob(['x']) }),
+    ).rejects.toThrow(new TypeError('/api/photos: a body that is not JSON text cannot be sealed'));
+    await expect(
+      far.fetch('/api/photos', { method: 'PUT', body: new Uint8Array([1]) }),
+    ).rejects.toThrow('/api/photos');
+    await expect(far.fetch('/api/notes', { method: 'POST', body: 'not json' })).rejects.toThrow(
+      '/api/notes: a body that is not JSON text',
+    );
+    await expect(far.fetch(new Request(`${ORIGIN}/api/config`))).rejects.toThrow(
+      '/api/config: a Request cannot be sealed',
+    );
+    expect(far.seen).toHaveLength(0);
+  });
+
+  describe('a page served plain', () => {
+    /** The network of a plain page: each plain call is answered by `plain`, the tunnel's by `far`. */
+    function plainPage(plain: (url: string) => Response) {
+      const crossed: string[] = [];
+      const inner: typeof fetch = async (input, init = {}) => {
+        const url = urlOf(input);
+        crossed.push(url);
+        if (url !== '/api/request') return plain(url);
+        const opened = tunnelRequestSchema.parse(await unscrambleJson(init.body as Uint8Array));
+        const given = json(200, { path: opened.path, body: opened.body ?? null });
+        return new Response(Buffer.from(await scrambleJson(given, nonce)), { status: 200 });
+      };
+      return { crossed, fetch: tunnelFetch(inner, 'off', ORIGIN) };
+    }
+
+    it('sends each call plain and never seals one that meets no 406', async () => {
+      const page = plainPage(() => Response.json({ ok: true }));
+      const reply = await page.fetch('/api/config', { method: 'GET' });
+      await page.fetch('/api/employees', { method: 'POST', body: '{"a":1}' });
+
+      expect(await reply.json()).toEqual({ ok: true });
+      expect(page.crossed).toEqual(['/api/config', '/api/employees']);
+    });
+
+    it('meets a 406, sends that call again sealed, and seals every later call from the start', async () => {
+      const page = plainPage(() => new Response('{"error":"Not acceptable"}', { status: 406 }));
+      const first = await page.fetch('/api/employees', { method: 'POST', body: '{"a":1}' });
+      expect(first.status).toBe(200);
+      expect(await first.json()).toEqual({ path: '/api/employees', body: { a: 1 } });
+      await page.fetch('/api/config');
+
+      expect(page.crossed).toEqual(['/api/employees', '/api/request', '/api/request']);
+    });
+
+    it('never retries a plain call that answers anything but 406', async () => {
+      const page = plainPage(() => new Response('{}', { status: 403 }));
+      expect((await page.fetch('/api/config')).status).toBe(403);
+      expect(page.crossed).toEqual(['/api/config']);
+    });
+
+    it('returns a 406 on a call already sealed as it came', async () => {
+      const inner: typeof fetch = () => Promise.resolve(new Response('no', { status: 406 }));
+      const reply = await tunnelFetch(inner, 'on', ORIGIN)('/api/config');
+      expect(reply.status).toBe(406);
+      expect(await reply.text()).toBe('no');
+    });
   });
 });
 
@@ -161,5 +253,21 @@ describe('the encoding the page was served with', () => {
     expect(encodingOf(page('<meta name="credo-body-encoding">'))).toBe('off');
     expect(encodingOf(page('<meta name="viewport" content="on">'))).toBe('off');
     expect(encodingOf(page(''))).toBe('off');
+  });
+});
+
+describe('the page’s calls to the BFF', () => {
+  it('are named in api.ts alone: no other file of the page names ROUTES or writes /api/, so PLAIN_ROUTES is the whole list of what the browser fetches by itself', () => {
+    const root = join(process.cwd(), 'src');
+    const files = readdirSync(root, { recursive: true, encoding: 'utf8' }).filter(
+      (file) => /\.tsx?$/.test(file) && !/\.test\.tsx?$/.test(file),
+    );
+    expect(files.length).toBeGreaterThan(50);
+    const naming = files.filter(
+      (file) =>
+        !['api.ts', 'tunnel.ts'].includes(file) &&
+        /\bROUTES\b|\/api\//.test(readFileSync(join(root, file), 'utf8')),
+    );
+    expect(naming).toEqual([]);
   });
 });
