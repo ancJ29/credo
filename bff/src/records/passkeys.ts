@@ -71,6 +71,31 @@ export async function removeOwnPasskey(
   throw new CStorageError(412, 'a person’s passkeys moved on every attempt to remove one');
 }
 
+/** Gives the passkey `passkeyId` the name `name`, over the tag read; a moved tag reads again,
+ * {@link ATTEMPTS} times at most. Returns the passkeys held, or null where the person holds no such
+ * passkey. Nothing else of the record moves. */
+export async function renameOwnPasskey(
+  storage: RecordStore,
+  tenantId: string,
+  handle: string,
+  passkeyId: string,
+  name: string,
+): Promise<StoredOwnPasskey[] | null> {
+  for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
+    const held = await readOwnPasskeys(storage, tenantId, handle);
+    if (!held?.record.passkeys.some((kept) => kept.id === passkeyId)) return null;
+    const next: StoredOwnPasskeys = {
+      ...held.record,
+      passkeys: held.record.passkeys.map((kept) =>
+        kept.id === passkeyId ? { ...kept, name } : kept,
+      ),
+    };
+    const key = recordKeys.tenant(tenantId).passkeys(handle);
+    if ((await storage.putRecord(key, next, held.tag)) === 'saved') return next.passkeys;
+  }
+  throw new CStorageError(412, 'a person’s passkeys moved on every attempt to rename one');
+}
+
 /** Removes every passkey a person holds, over the tag read; a moved tag reads again, {@link ATTEMPTS}
  * times at most. Returns how many were removed (none where there is no record, which is not made). */
 export async function removeAllOwnPasskeys(

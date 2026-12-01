@@ -211,7 +211,7 @@ describe('the demo generator', () => {
       DEMO_TEAM[1].signedInAt,
     ]);
     expect(
-      held.passkeys.map(({ id, addedAt, lastUsedAt }) => ({ id, addedAt, lastUsedAt })),
+      held.passkeys.map(({ id, name, addedAt, lastUsedAt }) => ({ id, name, addedAt, lastUsedAt })),
     ).toEqual(DEMO_PASSKEYS);
     for (const { publicKey } of held.passkeys) {
       const key = Buffer.from(publicKey, 'base64url');
@@ -245,7 +245,7 @@ describe('the demo generator', () => {
 
     expect(me.json()).toEqual({ operator: { id: DEMO_OPERATOR_ID, name: OPERATOR_NAME } });
     expect(listed.json()).toEqual({
-      passkeys: DEMO_PASSKEYS.map(({ id, addedAt, lastUsedAt }) => ({ id, addedAt, lastUsedAt })),
+      passkeys: DEMO_PASSKEYS.map((passkey, index) => ({ ...passkey, current: index === 0 })),
     });
   });
 
@@ -409,18 +409,20 @@ describe('the demo generator', () => {
       const listed = (await call('GET', '/api/auth/passkeys', lan)).json<{
         passkeys: {
           id: string;
-          device: string | null;
+          name: string | null;
           addedAt: number;
           lastUsedAt: number | null;
+          current: boolean;
         }[];
       }>();
 
       expect(listed.passkeys).toEqual(
-        DEMO_PERSON_PASSKEYS.map(({ id, device, addedAt, lastUsedAt }) => ({
+        DEMO_PERSON_PASSKEYS.map(({ id, name, addedAt, lastUsedAt }) => ({
           id,
-          device,
+          name,
           addedAt,
           lastUsedAt,
+          current: false,
         })),
       );
       const others = (await storage.listRecords('tenant.')).records.filter((record) =>

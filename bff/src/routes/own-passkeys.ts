@@ -4,6 +4,8 @@ import {
   clientCodeSchema,
   deviceNameOf,
   ownPasskeyAddRequestSchema,
+  passkeyRenameRequestSchema,
+  passkeyShownName,
   type OwnPasskeyListReply,
   type StoredOwnPasskey,
   type StoredUser,
@@ -32,6 +34,7 @@ import {
   addOwnPasskey,
   readOwnPasskeys,
   removeOwnPasskey,
+  renameOwnPasskey,
   spendOwnPasskey,
 } from '../records/passkeys';
 import { readSetup } from '../records/staff-records';
@@ -51,6 +54,8 @@ type Signed = {
   name: string;
   employeeId: string | null;
   issuedAt: number;
+  /** The id of the passkey that signed the session in, none for any other way. */
+  passkey: string | null;
   signIn: { user: StoredUser };
 };
 
@@ -69,11 +74,12 @@ type Deps<Who extends Signed> = {
   nameOf: (request: FastifyRequest) => Promise<string>;
   /** The session a passkey's handle is to be signed in with, or null where it names no person who
    * may sign in (the root, or a person there, not archived and still named by their sign-in
-   * record); the session is issued as a password's is, when the closure is called. */
+   * record); the session is issued as a password's is, naming the passkey's id, when the closure
+   * is called. */
   holder: (
     request: FastifyRequest,
     handle: string,
-  ) => Promise<(() => Promise<SessionReplyBody>) | null>;
+  ) => Promise<((passkey: string) => Promise<SessionReplyBody>) | null>;
   /** The person's sign-in record written anew, ending their other sessions, and the session that
    * replaces the one this device held: as a password change does. */
   renewed: (
@@ -85,12 +91,14 @@ type Deps<Who extends Signed> = {
   ) => Promise<SessionReplyBody>;
 };
 
-/** A passkey as its owner is shown it: no secret, and no device where none was named. */
-const itemOf = (passkey: StoredOwnPasskey) => ({
+/** A passkey as its owner is shown it: no secret, its name (the device of a key stored before names,
+ * else none) and whether it is the one that signed the session in. */
+const itemOf = (current: string | null) => (passkey: StoredOwnPasskey) => ({
   id: passkey.id,
-  device: passkey.device ?? null,
+  name: passkeyShownName(passkey),
   addedAt: passkey.addedAt,
   lastUsedAt: passkey.lastUsedAt,
+  current: passkey.id === current,
 });
 
 /**
@@ -167,7 +175,7 @@ export function registerOwnPasskeyRoutes<Who extends Signed>(
         (passkey) => verifiedAuthentication(relying, answer, challenge, passkey),
       );
       if (spent === 'refused') throw unauthorized();
-      return await issue();
+      return await issue(answer.id);
     },
   );
 
@@ -206,10 +214,12 @@ export function registerOwnPasskeyRoutes<Who extends Signed>(
       if (!challenge) throw new HttpError(400, 'Bad request');
       const credential = await verifiedRegistration(relyingOf(request), body.response, challenge);
       if (!credential) throw new HttpError(400, 'Bad request');
-      const outcome = await addOwnPasskey(request.storage, request.tenantId, handle, {
-        ...storedPasskey(credential, now()),
-        device: deviceNameOf(request.headers['user-agent']),
-      });
+      const outcome = await addOwnPasskey(
+        request.storage,
+        request.tenantId,
+        handle,
+        storedPasskey(credential, now(), deviceNameOf(request.headers['user-agent'])),
+      );
       if (outcome === 'duplicate') throw new HttpError(400, 'Bad request');
       entry.saved(null, null);
       return reply.status(201).send();
@@ -227,7 +237,7 @@ export function registerOwnPasskeyRoutes<Who extends Signed>(
         request.tenantId,
         who.employeeId ?? request.tenantId,
       );
-      return { passkeys: (held?.record.passkeys ?? []).map(itemOf) };
+      return { passkeys: (held?.record.passkeys ?? []).map(itemOf(who.passkey)) };
     },
   );
 
@@ -259,7 +269,33 @@ export function registerOwnPasskeyRoutes<Who extends Signed>(
         ...who.signIn.user,
         generation: randomUUID(),
       });
-      return { passkeys: left.map(itemOf), session };
+      return { passkeys: left.map(itemOf(who.passkey)), session };
+    },
+  );
+
+  /**
+   * One's own passkey renamed, by the session alone: a rename lets no one in and takes no way in
+   * away. A passkey the person does not hold is a 404, as is a company with passkeys off.
+   */
+  app.put(
+    signInRoutes.ownPasskey(':id'),
+    { ...forClient, config: { audit: 'employee.passkeyRename' } },
+    async (request): Promise<OwnPasskeyListReply> => {
+      const who = await signedIn(request);
+      const entry = declare(request, personOf(who), who.employeeId ?? undefined);
+      await mustBeOn(request);
+      const { id } = parse(z.object({ id: z.string().max(1024) }), request.params);
+      const { name } = parse(passkeyRenameRequestSchema, request.body);
+      const held = await renameOwnPasskey(
+        request.storage,
+        request.tenantId,
+        who.employeeId ?? request.tenantId,
+        id,
+        name,
+      );
+      if (held === null) throw new HttpError(404, 'Not found');
+      entry.saved(null, null);
+      return { passkeys: held.map(itemOf(who.passkey)) };
     },
   );
 }

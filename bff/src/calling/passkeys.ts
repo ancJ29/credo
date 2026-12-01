@@ -75,12 +75,15 @@ export async function verifiedRegistration(
   return null;
 }
 
-/** A credential the library verified, as it is stored: added now and never used. */
+/** A credential the library verified, as it is stored: named `name` (null where the device is not
+ * known), added now and never used. */
 export const storedPasskey = (
   credential: { id: string; publicKey: Uint8Array; counter: number; transports?: string[] },
   now: number,
+  name: string | null,
 ): StoredPasskey => ({
   id: credential.id,
+  name,
   publicKey: Buffer.from(credential.publicKey).toString('base64url'),
   counter: credential.counter,
   transports: credential.transports ?? [],

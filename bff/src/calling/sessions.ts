@@ -70,9 +70,10 @@ export function createSessions({
 
   return {
     /** A new session under a fresh id, which no other session holds: naming a device replaces
-     * nothing. The write names no record, so a record found under the fresh id is a fault of the
+     * nothing. `passkey` is the id of the key that signed it in, none for a password, a QR code or
+     * an email. The write names no record, so a record found under the fresh id is a fault of the
      * store. */
-    async issue(device: string, user: string, generation: string) {
+    async issue(device: string, user: string, generation: string, passkey: string | null = null) {
       const id = randomUUID();
       const issuedAt = now();
       const secret = randomBytes(32).toString('base64url');
@@ -83,6 +84,7 @@ export function createSessions({
         device,
         generation,
         issuedAt,
+        passkey,
       };
       if ((await storage.putRecord(keyOf(id), session, null)) === 'moved') {
         throw new CStorageError(412, 'a record already sat under a fresh session id');

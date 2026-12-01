@@ -62,12 +62,27 @@ async function add(
   return (await post(t, signInRoutes.ownPasskeyAdd, authId, body, agent)).statusCode;
 }
 
-/** The sign-in by a passkey, nothing typed; answers the status. */
-async function signInBy(t: Tenant, authenticator: SoftwareAuthenticator) {
+/** The sign-in by a passkey, nothing typed; answers the reply. */
+async function signInReply(t: Tenant, authenticator: SoftwareAuthenticator) {
   const asked = optionsReplySchema.parse((await post(t, signInRoutes.passkeyOptions, '')).json());
   const body = { token: asked.token, response: authenticator.authenticate(asked.options) };
-  return (await post(t, signInRoutes.passkeySignIn, '', body)).statusCode;
+  return await post(t, signInRoutes.passkeySignIn, '', body);
 }
+
+/** The sign-in by a passkey, nothing typed; answers the status. */
+const signInBy = async (t: Tenant, authenticator: SoftwareAuthenticator) =>
+  (await signInReply(t, authenticator)).statusCode;
+
+const rename = (t: Tenant, authId: string, id: string, payload: unknown) =>
+  t.app.inject({
+    method: 'PUT',
+    url: signInRoutes.ownPasskey(id),
+    headers: headers(authId),
+    payload: payload as object,
+  });
+
+const ownPasskeySession = (reply: { json: () => unknown }) =>
+  (reply.json() as { authId: string }).authId;
 
 const heldBy = async (t: Tenant, handle: string) => {
   const found = await t.client.getRecord(t.keys.passkeys(handle));
@@ -98,15 +113,17 @@ describe('1: a person’s list shows each passkey’s device, day added and day 
     expect(listed).toEqual([
       {
         id: phone.id,
-        device: 'iPhone · Safari',
+        name: 'iPhone · Safari',
         addedAt: expect.any(Number) as number,
         lastUsedAt: t.time.now(),
+        current: false,
       },
       {
         id: pc.id,
-        device: 'Windows · Chrome',
+        name: 'Windows · Chrome',
         addedAt: expect.any(Number) as number,
         lastUsedAt: null,
+        current: false,
       },
     ]);
     expect(reply.body).not.toContain('publicKey');
@@ -131,7 +148,7 @@ describe('1: a person’s list shows each passkey’s device, day added and day 
   });
 });
 
-describe('2: a passkey added is named by the browser that added it; one stored before reads none', () => {
+describe('2: a passkey added is named by the browser that added it; one stored before reads its device, or none', () => {
   it('names the device from the User-Agent, and none where the header names none', async () => {
     const t = await staffTenant(cs);
     const person = await t.staff('EMP-1');
@@ -140,7 +157,8 @@ describe('2: a passkey added is named by the browser that added it; one stored b
 
     const held = await heldBy(t, person.employee.id);
 
-    expect(held?.passkeys.map((one) => one.device)).toEqual([null, 'Windows · Chrome']);
+    expect(held?.passkeys.map((one) => one.name)).toEqual([null, 'Windows · Chrome']);
+    expect(held?.passkeys.map((one) => one.device)).toEqual([undefined, undefined]);
   });
 
   it('reads a passkey stored with no device as "none named"', async () => {
@@ -159,7 +177,36 @@ describe('2: a passkey added is named by the browser that added it; one stored b
 
     const listed = ownPasskeyListReplySchema.parse((await list(t, person.authId)).json());
 
-    expect(listed.passkeys).toEqual([{ id: 'old', device: null, addedAt: 5, lastUsedAt: null }]);
+    expect(listed.passkeys).toEqual([
+      { id: 'old', name: null, addedAt: 5, lastUsedAt: null, current: false },
+    ]);
+  });
+
+  it('reads a passkey stored with a device and no name as that device', async () => {
+    const t = await staffTenant(cs);
+    const person = await t.staff('EMP-1');
+    await t.client.putRecord(
+      t.keys.passkeys(person.employee.id),
+      {
+        passkeys: [
+          {
+            id: 'older',
+            publicKey: 'AA',
+            counter: 0,
+            transports: [],
+            addedAt: 5,
+            lastUsedAt: null,
+            device: 'iPhone · Safari',
+          },
+        ],
+        spent: [],
+      },
+      null,
+    );
+
+    const listed = ownPasskeyListReplySchema.parse((await list(t, person.authId)).json());
+
+    expect(listed.passkeys.map((one) => one.name)).toEqual(['iPhone · Safari']);
   });
 });
 
@@ -207,6 +254,134 @@ describe('3 and 4: a removal ends the passkey’s sign-in and the person’s oth
     expect(answer.passkeys).toEqual([]);
     expect((await who(t, answer.session.authId)).json()).toMatchObject({ user: { root: true } });
     expect((await who(t, t.root)).statusCode).toBe(401);
+  });
+});
+
+describe('12: the key that signed the session in is marked, and a rename is the owner’s, by the session alone', () => {
+  it('marks the key of a passkey sign-in, none after a password, and carries it over a password change', async () => {
+    const t = await staffTenant(cs);
+    const { person, phone, pc } = await holding(t);
+
+    const byPhone = ownPasskeySession(await signInReply(t, phone));
+    const marked = ownPasskeyListReplySchema.parse((await list(t, byPhone)).json());
+    expect(marked.passkeys.map((one) => [one.id, one.current])).toEqual([
+      [phone.id, true],
+      [pc.id, false],
+    ]);
+    expect(
+      ownPasskeyListReplySchema
+        .parse((await list(t, person.authId)).json())
+        .passkeys.some((one) => one.current),
+    ).toBe(false);
+
+    const changed = await t.app.inject({
+      method: 'PUT',
+      url: signInRoutes.password,
+      headers: headers(byPhone),
+      payload: { current: person.password as string, password: 'Another-pass-9!' },
+    });
+    expect(changed.statusCode).toBe(200);
+    const after = (changed.json() as { authId: string }).authId;
+    expect(
+      ownPasskeyListReplySchema
+        .parse((await list(t, after)).json())
+        .passkeys.map((one) => one.current),
+    ).toEqual([true, false]);
+  });
+
+  it('renames one’s own, trimmed, and answers the list with the new name', async () => {
+    const t = await staffTenant(cs);
+    const { person, phone, pc } = await holding(t);
+
+    const renamed = await rename(t, person.authId, pc.id, { name: '  Office PC  ' });
+
+    expect(renamed.statusCode).toBe(200);
+    expect(ownPasskeyListReplySchema.parse(renamed.json()).passkeys.map((one) => one.name)).toEqual(
+      ['iPhone · Safari', 'Office PC'],
+    );
+    const held = await heldBy(t, person.employee.id);
+    expect(held?.passkeys.map((one) => one.name)).toEqual(['iPhone · Safari', 'Office PC']);
+    expect(held?.passkeys.map((one) => one.id)).toEqual([phone.id, pc.id]);
+    expect((await who(t, person.authId)).statusCode).toBe(200);
+  });
+
+  it('refuses an empty name and one of 41 characters with a 400, and a body of another shape', async () => {
+    const t = await staffTenant(cs);
+    const { person, pc } = await holding(t);
+
+    const codes = [
+      { name: '' },
+      { name: '   ' },
+      { name: 'x'.repeat(41) },
+      {},
+      { name: 'a', x: 1 },
+    ];
+    const answers = await Promise.all(codes.map((body) => rename(t, person.authId, pc.id, body)));
+
+    expect(answers.map((one) => one.statusCode)).toEqual([400, 400, 400, 400, 400]);
+    expect((await rename(t, person.authId, pc.id, { name: 'x'.repeat(40) })).statusCode).toBe(200);
+  });
+
+  it('answers 404 to another’s key and to one held by none, 401 with no session, and changes nothing', async () => {
+    const t = await staffTenant(cs);
+    const { person, phone } = await holding(t);
+    const mai = await t.staff('EMP-2');
+
+    const theirs = await rename(t, mai.authId, phone.id, { name: 'Mine now' });
+    const nobody = await rename(t, mai.authId, 'nothing-here', { name: 'x' });
+    const none = await rename(t, '', phone.id, { name: 'x' });
+
+    expect([theirs.statusCode, nobody.statusCode, none.statusCode]).toEqual([404, 404, 401]);
+    expect((await heldBy(t, person.employee.id))?.passkeys.map((one) => one.name)).toEqual([
+      'iPhone · Safari',
+      'Windows · Chrome',
+    ]);
+  });
+
+  it('answers 404 where passkeys are off', async () => {
+    const t = await staffTenant(cs);
+    const { person, phone } = await holding(t);
+    await t.methods({ passkey: false });
+
+    expect((await rename(t, person.authId, phone.id, { name: 'x' })).statusCode).toBe(404);
+  });
+
+  it('writes one entry, the person’s, naming no key and no name, and a refused rename as refused', async () => {
+    const recorded = recordingActivity();
+    const t = await staffTenant(cs, { activity: recorded.client });
+    const { person, pc } = await holding(t);
+    const before = recorded.entries.length;
+
+    await rename(t, person.authId, 'nothing-here', { name: 'x' });
+    const refused = recorded.entries.slice(before);
+    await rename(t, person.authId, pc.id, { name: 'Secret name' });
+    const saved = recorded.entries.slice(before + 1);
+
+    expect(refused[0]).toMatchObject({
+      action: 'employee.passkeyRename',
+      memo: { outcome: 'refused' },
+    });
+    expect(saved).toHaveLength(1);
+    expect(saved[0]).toMatchObject({
+      action: 'employee.passkeyRename',
+      actorId: `employee.${person.employee.id}`,
+      targetId: person.employee.id,
+      clientId: t.id,
+      memo: { outcome: 'saved' },
+    });
+    expect(JSON.stringify(saved[0])).not.toContain('Secret name');
+  });
+
+  it('carries the key in use over one’s own removal of another key', async () => {
+    const t = await staffTenant(cs);
+    const { phone, pc } = await holding(t);
+    const byPhone = ownPasskeySession(await signInReply(t, phone));
+
+    const removed = ownPasskeyRemovedReplySchema.parse((await remove(t, byPhone, pc.id)).json());
+
+    expect(removed.passkeys.map((one) => [one.id, one.current])).toEqual([[phone.id, true]]);
+    const again = ownPasskeyListReplySchema.parse((await list(t, removed.session.authId)).json());
+    expect(again.passkeys.map((one) => one.current)).toEqual([true]);
   });
 });
 

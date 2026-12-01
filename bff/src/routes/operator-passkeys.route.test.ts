@@ -112,6 +112,7 @@ describe('An operator signs in at /operator with a passkey alone', () => {
     expect(known.operator).toEqual({ id: op.id, name: 'operator' });
     const stored = await t.client.getRecord(recordKeys.operatorSession(reply.authId.split('.')[0]));
     expect(storedSessionSchema.parse(stored?.data).user).toBe(op.id);
+    expect(storedSessionSchema.parse(stored?.data).passkey).toBe(op.authenticator.id);
   });
 
   it('offers the options with a token, for any caller, and asks for the device’s user verification', async () => {
@@ -361,7 +362,13 @@ describe('An operator may hold several passkeys, add one and remove one, never t
       ).json(),
     );
     expect(list.passkeys.map((p) => p.id)).toEqual([op.authenticator.id, second.id]);
-    expect(list.passkeys[1]).toEqual({ id: second.id, addedAt: t.time.now(), lastUsedAt: null });
+    expect(list.passkeys[1]).toEqual({
+      id: second.id,
+      name: null,
+      addedAt: t.time.now(),
+      lastUsedAt: null,
+      current: false,
+    });
     expect(JSON.stringify(list)).not.toContain('publicKey');
     await signInWith(t, second);
     const after = await accountOf(t, op.id);
@@ -632,6 +639,169 @@ describe('An operator who lost every passkey uses a new-passkey link, which repl
     expect((await me(t, session(joined).authId)).statusCode).toBe(200);
     expect((await signInWith(t, op.authenticator)).sent.statusCode).toBe(401);
     expect((await signInWith(t, fresh)).sent.statusCode).toBe(200);
+  });
+});
+
+const IPHONE =
+  'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1';
+const WINDOWS =
+  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+
+const listOf = async (t: Awaited<ReturnType<typeof bffOn>>, authId: string) =>
+  passkeyListReplySchema.parse(
+    (
+      await t.app.inject({
+        method: 'GET',
+        url: '/api/operator/passkeys',
+        headers: withAuth(authId),
+      })
+    ).json(),
+  ).passkeys;
+
+const renameWith = (
+  t: Awaited<ReturnType<typeof bffOn>>,
+  authId: string | null,
+  id: string,
+  payload: unknown,
+) =>
+  t.app.inject({
+    method: 'PUT',
+    url: `/api/operator/passkeys/${id}`,
+    headers: authId ? withAuth(authId) : {},
+    payload: payload as object,
+  });
+
+describe('An operator’s passkeys are named, renamed by their owner, and the one in use is marked', () => {
+  it('names the first key from the browser that joined, none for a header that names none, and marks it in use', async () => {
+    const t = await bffOn(cs);
+    const named = await inviteOperator(t, 'named');
+    const { joined } = await joinWith(t, named.token, undefined, {}, DEVICE, IPHONE);
+    expect((await accountOf(t, named.id)).passkeys.map((p) => p.name)).toEqual(['iPhone · Safari']);
+    expect((await listOf(t, session(joined).authId)).map((p) => [p.name, p.current])).toEqual([
+      ['iPhone · Safari', true],
+    ]);
+    const bare = await inviteOperator(t, 'bare');
+    const { joined: unnamed } = await joinWith(t, bare.token, undefined, {}, DEVICE, 'curl/8.4.0');
+    expect((await accountOf(t, bare.id)).passkeys.map((p) => p.name)).toEqual([null]);
+    expect((await listOf(t, session(unnamed).authId)).map((p) => p.name)).toEqual([null]);
+  });
+
+  it('names an added key from its header, and marks the key that signed the session in, not the one added', async () => {
+    const t = await bffOn(cs);
+    const op = await joinedOperator(t);
+    const second = new SoftwareAuthenticator(ORIGIN);
+    const options = optionsReplySchema.parse(
+      (await post(t.app, '/api/operator/passkeys/options', undefined, op.authId)).json(),
+    );
+    const added = await post(
+      t.app,
+      '/api/operator/passkeys',
+      {
+        token: options.token,
+        response: second.register(options.options as never),
+        confirm: await touchFor(t, op.authId, op.authenticator, 'add'),
+      },
+      op.authId,
+      DEVICE,
+      WINDOWS,
+    );
+    expect(added.statusCode).toBe(201);
+    const listed = passkeyListReplySchema.parse(added.json()).passkeys;
+    expect(listed.map((p) => [p.id, p.name, p.current])).toEqual([
+      [op.authenticator.id, null, true],
+      [second.id, 'Windows · Chrome', false],
+    ]);
+    const signed = session((await signInWith(t, second)).sent);
+    expect((await listOf(t, signed.authId)).map((p) => p.current)).toEqual([false, true]);
+    expect((await listOf(t, op.authId)).map((p) => p.current)).toEqual([true, false]);
+  });
+
+  it('carries the mark over a removal of the other key', async () => {
+    const t = await bffOn(cs);
+    const op = await joinedOperator(t);
+    const second = new SoftwareAuthenticator(ORIGIN);
+    const options = optionsReplySchema.parse(
+      (await post(t.app, '/api/operator/passkeys/options', undefined, op.authId)).json(),
+    );
+    await post(
+      t.app,
+      '/api/operator/passkeys',
+      {
+        token: options.token,
+        response: second.register(options.options as never),
+        confirm: await touchFor(t, op.authId, op.authenticator, 'add'),
+      },
+      op.authId,
+    );
+    const removed = await removeWith(t, op.authId, op.authenticator, second.id);
+    expect(
+      passkeyListReplySchema.parse(removed.json()).passkeys.map((p) => [p.id, p.current]),
+    ).toEqual([[op.authenticator.id, true]]);
+  });
+
+  it('renames a key by the session alone, trimmed, and answers the list; the account keeps nothing else changed', async () => {
+    const t = await bffOn(cs);
+    const op = await joinedOperator(t);
+    const before = (await accountOf(t, op.id)).passkeys[0];
+    const renamed = await renameWith(t, op.authId, op.authenticator.id, { name: '  Work laptop ' });
+    expect(renamed.statusCode).toBe(200);
+    expect(
+      passkeyListReplySchema.parse(renamed.json()).passkeys.map((p) => [p.name, p.current]),
+    ).toEqual([['Work laptop', true]]);
+    expect((await accountOf(t, op.id)).passkeys[0]).toEqual({ ...before, name: 'Work laptop' });
+    expect((await me(t, op.authId)).statusCode).toBe(200);
+  });
+
+  it('refuses an empty name, one of 41 characters and another shape with a 400, and a key not held with a 404', async () => {
+    const t = await bffOn(cs);
+    const op = await joinedOperator(t);
+    const id = op.authenticator.id;
+    const bad = [{ name: '' }, { name: '  ' }, { name: 'x'.repeat(41) }, {}, { name: 'a', y: 1 }];
+    const answers = await Promise.all(bad.map((body) => renameWith(t, op.authId, id, body)));
+    expect(answers.map((r) => r.statusCode)).toEqual([400, 400, 400, 400, 400]);
+    expect((await renameWith(t, op.authId, id, { name: 'x'.repeat(40) })).statusCode).toBe(200);
+    expect((await renameWith(t, op.authId, 'unknown', { name: 'ok' })).statusCode).toBe(404);
+  });
+
+  it('reads a key stored before names as none, and a session stored before the key was kept as none in use', async () => {
+    const t = await bffOn(cs);
+    const op = await joinedOperator(t);
+    const key = recordKeys.operatorAccount(op.id);
+    const held = (await t.client.getRecord(key))!;
+    const { name: _dropped, ...older } = (held.data as { passkeys: { name: unknown }[] })
+      .passkeys[0]!;
+    await t.client.putRecord(key, { ...(held.data as object), passkeys: [older] }, held.tag);
+    const sessionKey = recordKeys.operatorSession(op.authId.split('.')[0]!);
+    const kept = (await t.client.getRecord(sessionKey))!;
+    const { passkey: _none, ...oldSession } = kept.data as { passkey: unknown };
+    await t.client.putRecord(sessionKey, oldSession, kept.tag);
+    expect((await listOf(t, op.authId)).map((p) => [p.name, p.current])).toEqual([[null, false]]);
+  });
+
+  it('keeps one operator’s keys from another: 404 for a key of a colleague, 401 with no session', async () => {
+    const t = await bffOn(cs);
+    const op = await joinedOperator(t);
+    const other = await joinedOperator(t, 'colleague');
+    expect(
+      (await renameWith(t, op.authId, other.authenticator.id, { name: 'mine' })).statusCode,
+    ).toBe(404);
+    expect((await accountOf(t, other.id)).passkeys[0]?.name).toBeNull();
+    expect((await renameWith(t, null, op.authenticator.id, { name: 'x' })).statusCode).toBe(401);
+  });
+
+  it('writes again after the account moved under a rename, and keeps both changes', async () => {
+    const race = interrupting('operator.account.');
+    const t = await bffOn(cs, { wrap: race.wrap });
+    const op = await joinedOperator(t);
+    const key = recordKeys.operatorAccount(op.id);
+    race.before(async () => {
+      await t.client.putRecord(key, await nudged(t.client, key, 1));
+    });
+    const renamed = await renameWith(t, op.authId, op.authenticator.id, { name: 'Raced' });
+    expect(renamed.statusCode).toBe(200);
+    const account = await accountOf(t, op.id);
+    expect(account.passkeys[0]?.name).toBe('Raced');
+    expect(account.spent.map((s) => s.hash)).toContain('rival-1');
   });
 });
 

@@ -50,9 +50,9 @@ describe('The route list: every route that changes data writes an entry or says 
     const exempt = changing.filter((one) => one.exempt);
     expect(declared.length + exempt.length).toBe(changing.length);
     expect({ declared: declared.length, exempt: exempt.length, total: changing.length }).toEqual({
-      declared: 40,
-      exempt: 21,
-      total: 61,
+      declared: 41,
+      exempt: 22,
+      total: 63,
     });
   });
 
@@ -92,6 +92,7 @@ describe('The route list: every route that changes data writes an entry or says 
       'POST /api/operator/sign-out',
       'POST /api/request',
       'POST /api/sign-up',
+      'PUT /api/operator/passkeys/:id',
     ]);
   });
 });

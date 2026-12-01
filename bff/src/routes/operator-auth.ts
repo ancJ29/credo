@@ -11,6 +11,7 @@ import {
   confirmOptionsRequestSchema,
   DEVICE_HEADER,
   deviceIdSchema,
+  deviceNameOf,
   joinOptionsRequestSchema,
   joinRequestSchema,
   NO_RENEW_QUERY,
@@ -19,6 +20,7 @@ import {
   passkeyAddRequestSchema,
   type PasskeyListReply,
   passkeyRemoveRequestSchema,
+  passkeyRenameRequestSchema,
   passkeyRoutes,
   passkeySignInRequestSchema,
   recordKeys,
@@ -59,8 +61,15 @@ export type OperatorAuthDeps = {
   serviceKey: string;
 };
 
-const listOf = (account: StoredAccount): PasskeyListReply => ({
-  passkeys: account.passkeys.map(({ id, addedAt, lastUsedAt }) => ({ id, addedAt, lastUsedAt })),
+/** The operator's passkeys as they are shown, the one that signed this session in marked. */
+const listOf = (account: StoredAccount, current: string | null): PasskeyListReply => ({
+  passkeys: account.passkeys.map(({ id, name, addedAt, lastUsedAt }) => ({
+    id,
+    name,
+    addedAt,
+    lastUsedAt,
+    current: id === current,
+  })),
 });
 
 /**
@@ -97,7 +106,7 @@ export function registerOperatorAuth(app: FastifyInstance, deps: OperatorAuthDep
     const held = line ? await readAccount(storage, line.id) : null;
     if (!line || !held || String(held.account.generation) !== session.generation)
       throw unauthorized();
-    return { id: line.id, name: line.name, account: held.account };
+    return { id: line.id, name: line.name, account: held.account, passkey: session.passkey };
   }
 
   /** The operator as the answers show them: the id and the name, never the account. */
@@ -122,10 +131,16 @@ export function registerOperatorAuth(app: FastifyInstance, deps: OperatorAuthDep
     request: FastifyRequest,
     operator: { id: string; name: string },
     generation: number,
+    passkey: string,
   ): Promise<OperatorSessionReplyBody> {
     const device = deviceOf(request);
     await endKept(request);
-    const { authId, expiresAt } = await sessions.issue(device, operator.id, String(generation));
+    const { authId, expiresAt } = await sessions.issue(
+      device,
+      operator.id,
+      String(generation),
+      passkey,
+    );
     return { authId, expiresAt, operator };
   }
 
@@ -158,11 +173,16 @@ export function registerOperatorAuth(app: FastifyInstance, deps: OperatorAuthDep
     return { options, token: challenges.mint(options.challenge, purpose, subject) };
   }
 
-  /** The key a registration made, or a 400: a response the library refuses is the caller's. */
-  async function addedRegistration(response: unknown, expectedChallenge: string) {
+  /** The key a registration made, named from the request's header, or a 400: a response the
+   * library refuses is the caller's. */
+  async function addedRegistration(
+    request: FastifyRequest,
+    response: unknown,
+    expectedChallenge: string,
+  ) {
     const credential = await verifiedRegistration(relying, response, expectedChallenge);
     if (!credential) throw new HttpError(400, 'Bad request');
-    return storedPasskey(credential, now());
+    return storedPasskey(credential, now(), deviceNameOf(request.headers['user-agent']));
   }
 
   /** A passkey's answer to a challenge, checked against the operator's own passkeys, the origin
@@ -246,7 +266,12 @@ export function registerOperatorAuth(app: FastifyInstance, deps: OperatorAuthDep
       );
       if (!challenge || !line) throw unauthorized();
       const account = await spendTouch(line.id, answer, challenge, unauthorized, true);
-      return await session(request, { id: line.id, name: line.name }, account.generation);
+      return await session(
+        request,
+        { id: line.id, name: line.name },
+        account.generation,
+        answer.id,
+      );
     },
   );
 
@@ -280,7 +305,7 @@ export function registerOperatorAuth(app: FastifyInstance, deps: OperatorAuthDep
       if (!live) throw gone();
       const challenge = challenges.open(body.token, 'join', live.hash);
       if (!challenge) throw new HttpError(400, 'Bad request');
-      const passkey = await addedRegistration(body.response, challenge);
+      const passkey = await addedRegistration(request, body.response, challenge);
       // The link goes first, with its tag: of two openings at once, one removes it and the other
       // finds it moved.
       const removed = await storage.removeRecord(recordKeys.operatorLink(live.hash), live.tag);
@@ -301,7 +326,7 @@ export function registerOperatorAuth(app: FastifyInstance, deps: OperatorAuthDep
       });
       const line = await joined(live.link.operatorId);
       if (!line) throw gone();
-      return await session(request, line, generation);
+      return await session(request, line, generation, passkey.id);
     },
   );
 
@@ -336,9 +361,10 @@ export function registerOperatorAuth(app: FastifyInstance, deps: OperatorAuthDep
     operator: await whoIs(request),
   }));
 
-  app.get(ROUTES.operatorPasskeys, async (request) =>
-    listOf((await operatorSignedIn(request)).account),
-  );
+  app.get(ROUTES.operatorPasskeys, async (request) => {
+    const operator = await operatorSignedIn(request);
+    return listOf(operator.account, operator.passkey);
+  });
 
   app.post(
     passkeyRoutes.confirmOptions,
@@ -369,7 +395,7 @@ export function registerOperatorAuth(app: FastifyInstance, deps: OperatorAuthDep
       await confirmed(operator, 'add', body.confirm);
       const challenge = challenges.open(body.token, 'add', operator.id);
       if (!challenge) throw new HttpError(400, 'Bad request');
-      const passkey = await addedRegistration(body.response, challenge);
+      const passkey = await addedRegistration(request, body.response, challenge);
       const outcome = await updateAccount<'duplicate' | PasskeyListReply>(
         operator.id,
         unauthorized(),
@@ -378,7 +404,7 @@ export function registerOperatorAuth(app: FastifyInstance, deps: OperatorAuthDep
             return { account: null, result: 'duplicate' };
           }
           const next = { ...account, passkeys: [...account.passkeys, passkey] };
-          return { account: next, result: listOf(next) };
+          return { account: next, result: listOf(next, operator.passkey) };
         },
       );
       if (outcome === 'duplicate') throw new HttpError(400, 'Bad request');
@@ -404,10 +430,39 @@ export function registerOperatorAuth(app: FastifyInstance, deps: OperatorAuthDep
             ...account,
             passkeys: account.passkeys.filter((passkey) => passkey !== held),
           };
-          return { account: next, result: listOf(next) };
+          return { account: next, result: listOf(next, operator.passkey) };
         },
       );
       if (outcome === 'last') return reply.status(409).send({ error: 'Conflict' });
+      if (outcome === 'none') throw new HttpError(404, 'Not found');
+      return outcome;
+    },
+  );
+
+  /** A passkey of the operator's own renamed, by the session alone: a rename lets no one in and
+   * takes no way in away. A key the operator does not hold is a 404. */
+  app.put<{ Params: { id: string } }>(
+    passkeyRoutes.one(':id'),
+    exempt('the operator’s own account is not a client’s data'),
+    async (request) => {
+      const operator = await operatorSignedIn(request);
+      const { name } = parse(passkeyRenameRequestSchema, request.body);
+      const outcome = await updateAccount<'none' | PasskeyListReply>(
+        operator.id,
+        unauthorized(),
+        (account) => {
+          if (!account.passkeys.some((passkey) => passkey.id === request.params.id)) {
+            return { account: null, result: 'none' };
+          }
+          const next = {
+            ...account,
+            passkeys: account.passkeys.map((passkey) =>
+              passkey.id === request.params.id ? { ...passkey, name } : passkey,
+            ),
+          };
+          return { account: next, result: listOf(next, operator.passkey) };
+        },
+      );
       if (outcome === 'none') throw new HttpError(404, 'Not found');
       return outcome;
     },
