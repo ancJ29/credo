@@ -309,6 +309,24 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
   const ownField = (key: string) =>
     page.getByRole('dialog').getByLabel(exactly(fieldName(key, language)));
   /**
+   * The dialog's scroller at its top, held: where `selectOption` and the note's `fill` scrolled it to reach
+   * their fields varies between passes (the fold is still opening, so the browser clamps the scroll to a
+   * different height), and the picture came out with the body 37 px down at 768 and 390 in one pass. The
+   * scroll is set to 0 until scrollTop has held at 0 for three frames; where the dialog fits (1280) it is
+   * there already.
+   */
+  const dialogToTop = () =>
+    page.getByRole('dialog').evaluate(async (dialog) => {
+      const frame = () => new Promise((done) => requestAnimationFrame(done));
+      let held = 0;
+      for (let frames = 0; held < 3; frames++) {
+        if (frames > 120) throw new Error('the dialog did not stay at its top in 120 frames');
+        dialog.scrollTop = 0;
+        await frame();
+        held = dialog.scrollTop === 0 ? held + 1 : 0;
+      }
+    });
+  /**
    * The dialog's scroller is its own element (Mantine's `.mantine-Modal-content`, role "dialog": the
    * header is sticky and the footer sits inside it), its max-height is in dvh and the fold above the
    * field is still opening when the error appears. Where it stood was therefore wherever the browser had
@@ -390,6 +408,7 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
     await inDialog(words.addPerson.department).selectOption({ label: 'Kho' });
     await inDialog(words.addPerson.position).selectOption({ label: 'Nhân viên' });
     await unfocusDialog();
+    await dialogToTop();
     await at('staff-2-add');
 
     // 3. Added: the sign-in name and a first password, shown once; the password is masked, since the
