@@ -72,6 +72,31 @@ describe('usePull', () => {
     expect(onPull).not.toHaveBeenCalled();
   });
 
+  it('never pulls from a touch that starts inside a dialog, and still pulls from one outside it', () => {
+    const onPull = vi.fn();
+    render(
+      <>
+        <Probe onPull={onPull} />
+        <div role="dialog">
+          <button>inside</button>
+        </div>
+        <button>outside</button>
+      </>,
+    );
+    const inside = screen.getByRole('button', { name: 'inside' });
+    const outside = screen.getByRole('button', { name: 'outside' });
+
+    fireEvent.touchStart(inside, at(100));
+    fireEvent.touchMove(inside, at(400));
+    expect(screen.getByRole('status').textContent).toBe('0');
+    fireEvent.touchEnd(inside);
+    expect(onPull).not.toHaveBeenCalled();
+    fireEvent.touchStart(outside, at(100));
+    fireEvent.touchMove(outside, at(400));
+    fireEvent.touchEnd(outside);
+    expect(onPull).toHaveBeenCalledOnce();
+  });
+
   it('holds the browser’s own pull off the page’s root while it is on, and gives it back after', () => {
     document.documentElement.style.overscrollBehaviorY = 'auto';
     const view = render(<Probe onPull={vi.fn()} />);

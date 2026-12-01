@@ -5,7 +5,7 @@ const PULL_REFRESHES = 64;
 /** The most the mark is drawn pulled, in px; the mark follows half the finger’s travel. */
 const PULL_DRAWN_MAX = 96;
 
-/** A pull from the top of the page that refreshes: a finger that goes down while the page is at its top and is let go more than 64 px lower calls `onPull` once. While it is down the mark’s offset is half the finger’s travel, at most 96. A finger that went down below the top, or a page that scrolled meanwhile, never pulls. While it is on, the page holds `overscroll-behavior-y: contain` on its root, so the browser’s own pull does not reload the whole page over it. Returns the offset to draw. */
+/** A pull from the top of the page that refreshes: a finger that goes down while the page is at its top and is let go more than 64 px lower calls `onPull` once. While it is down the mark’s offset is half the finger’s travel, at most 96. A finger that went down below the top, inside a dialog or a sheet (`[role="dialog"]`), or a page that scrolled meanwhile, never pulls. While it is on, the page holds `overscroll-behavior-y: contain` on its root, so the browser’s own pull does not reload the whole page over it. Returns the offset to draw. */
 export function usePull(onPull: () => void, on: boolean): number {
   const [offset, setOffset] = useState(0);
   const call = useRef(onPull);
@@ -20,7 +20,13 @@ export function usePull(onPull: () => void, on: boolean): number {
     let from: number | null = null;
     let travel = 0;
     const start = (event: TouchEvent) => {
-      from = event.touches.length === 1 && window.scrollY <= 0 ? event.touches[0].clientY : null;
+      // A drag inside a sheet or a dialog scrolls or pulls that, not the list behind it.
+      const inDialog =
+        event.target instanceof Element && event.target.closest('[role="dialog"]') !== null;
+      from =
+        event.touches.length === 1 && window.scrollY <= 0 && !inDialog
+          ? event.touches[0].clientY
+          : null;
       travel = 0;
     };
     const move = (event: TouchEvent) => {
