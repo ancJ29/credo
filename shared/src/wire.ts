@@ -158,6 +158,10 @@ export type Pictures = z.infer<typeof picturesSchema>;
 export const pictureAddress = (code: string, kind: PictureKind, tag: string) =>
   `${ROUTES.pictures}/${code}/${kind}?v=${tag}`;
 
+/** Where a company's phone-app description is served: the browser fetches it by itself, so the
+ * address stays plain (`PLAIN_ROUTES`). */
+export const manifestAddress = (code: string) => `${ROUTES.manifest}/${code}`;
+
 /** No picture of any kind: what a reply that predates the field means. */
 export const NO_PICTURES: Pictures = {
   logo: null,

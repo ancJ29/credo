@@ -42,7 +42,7 @@ const memory = (initial: Record<string, string>) => {
 /** The app on a device linked to a company, calling a BFF that answers its settings: every call
  * it makes is kept as it crossed the network. When `through` is set the app's fetch is the
  * tunnel's, and the BFF behind it opens each call as the real one does. */
-async function opened(through: boolean) {
+async function opened(through: boolean, plainPage = false) {
   const crossed: { url: string; method: string | undefined; body: unknown }[] = [];
   const inside: string[] = [];
   let flying = 0;
@@ -57,6 +57,8 @@ async function opened(through: boolean) {
   const answered: typeof fetch = async (input, init = {}) => {
     const url = input as string;
     crossed.push({ url, method: init.method, body: init.body });
+    // An `on` stand-in answers a plain call to the app with a 406, as the BFF does.
+    if (plainPage && url !== '/api/request') return new Response('{}', { status: 406 });
     if (!through) {
       inside.push(`${init.method} ${url}`);
       return Response.json(doc);
@@ -76,7 +78,11 @@ async function opened(through: boolean) {
     clientCode: device.clientCode,
     authId: device.authId,
     operatorAuthId: device.operatorAuthId,
-    fetch: through ? tunnelFetch(network) : network,
+    fetch: plainPage
+      ? tunnelFetch(network, 'off', location.origin)
+      : through
+        ? tunnelFetch(network, 'on', location.origin)
+        : network,
   });
   drawApp(<App api={api} device={device} passkeys={noPasskeys} build="dev" test />);
   expect(await screen.findByLabelText(new RegExp(DICTIONARIES.en.auth.username))).toBeTruthy();
@@ -112,6 +118,16 @@ describe('the app, over the tunnel or not', () => {
       expect(one.url).toMatch(/^\/api\/(?!request)/);
       expect(one.body).not.toBeInstanceOf(Uint8Array);
     }
+    expect(inside[0]).toBe('GET /api/config');
+  });
+
+  it('a plain page against an `on` stand-in heals: its first call meets a 406, goes again sealed, and the sign-in screen shows', async () => {
+    const { crossed, inside } = await opened(true, true);
+
+    expect(crossed[0]?.url).toBe('/api/config');
+    expect(crossed[1]?.url).toBe('/api/request');
+    for (const one of crossed.slice(1)) expect(one.url).toBe('/api/request');
+    await waitFor(() => expect(inside.length).toBeGreaterThan(0));
     expect(inside[0]).toBe('GET /api/config');
   });
 });
