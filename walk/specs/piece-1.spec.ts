@@ -158,6 +158,17 @@ async function openSettings(page: Page, words: (typeof DICTIONARIES)[Language], 
   }
 }
 
+/** The language menu opened the way a person does at this width: the header's flag on a PC and a tablet; on a phone, which has no button there, the "language" row of the More page. */
+async function openLanguageMenu(page: Page, words: (typeof DICTIONARIES)[Language], width: number) {
+  if (width < WIDTHS.tablet) {
+    await page
+      .getByRole('navigation', { name: words.nav.menu })
+      .getByRole('link', { name: words.nav.more, exact: true })
+      .click();
+  }
+  await page.getByRole('button', { name: words.user.language }).click();
+}
+
 /** The one Save button of a group as a person sees it at this width: "Save" on a phone, "Save changes" elsewhere. */
 const saveButton = (page: Page, words: (typeof DICTIONARIES)[Language], width: number) =>
   page.getByRole('button', {
@@ -443,13 +454,15 @@ async function walk(page: Page, language: Language, width: number) {
   // 5. The language switched, from the header's button: its picture is taken here, while every
   // switch is off, so screens 1 to 9 keep the coloured frame; the menu is closed and the switch made
   // after screen 11.
-  await page.getByRole('button', { name: words.user.language, exact: true }).click();
+  await openLanguageMenu(page, words, width);
   await expect(
     page.getByRole('menuitem', { name: LANGUAGE_NAMES[language === 'vi' ? 'en' : 'vi'] }),
   ).toBeVisible();
   await at('5-language-menu');
   await page.keyboard.press('Escape');
   await expect(page.getByRole('menuitem')).toHaveCount(0);
+  // A phone read the menu on the More page: back to the group it left.
+  if (width < WIDTHS.tablet) await page.goBack();
 
   // 10. Saved: the header and the menu in white.
   await page.getByRole('switch', { name: words.settings.whiteHeader }).check();
@@ -478,8 +491,9 @@ async function walk(page: Page, language: Language, width: number) {
 
   // 5, finished: the language switched, from the header's button (its picture is taken above).
   const other: Language = language === 'vi' ? 'en' : 'vi';
-  await page.getByRole('button', { name: words.user.language, exact: true }).click();
+  await openLanguageMenu(page, words, width);
   await page.getByRole('menuitem', { name: LANGUAGE_NAMES[other] }).click();
+  if (width < WIDTHS.tablet) await page.goBack();
   await expect(
     page.getByRole('heading', {
       level: 2,

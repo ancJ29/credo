@@ -2,7 +2,8 @@ import type { Language } from '@credo/shared';
 import { Box, Flex, Group, UnstyledButton } from '@mantine/core';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { SIZES, TOKENS, WEIGHTS } from '../../design-system/tokens';
+import { LanguageFlag } from '../atoms/LanguageFlag';
+import { TOKENS } from '../../design-system/tokens';
 
 // A language the switch offers, and the name it says for it.
 type Choice = { language: Language; name: string };
@@ -48,15 +49,13 @@ export function DoorPage({
               aria-label={name}
               aria-current={i18n.language === language}
               px={8}
-              py={3}
-              fz={SIZES.chip}
-              fw={WEIGHTS.title}
+              py={5}
               style={{
                 background: i18n.language === language ? 'var(--credo-language-picked)' : undefined,
               }}
               onClick={() => onLanguage(language)}
             >
-              {language.toUpperCase()}
+              <LanguageFlag language={language} name={name} />
             </UnstyledButton>
           ))}
         </Group>

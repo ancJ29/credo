@@ -155,8 +155,8 @@ describe('the join page', () => {
     expect(
       within(group)
         .getAllByRole('button')
-        .map((b) => b.textContent),
-    ).toEqual(['VI', 'EN']);
+        .map((b) => b.querySelector('svg')?.getAttribute('aria-label')),
+    ).toEqual([LANGUAGE_NAMES.vi, LANGUAGE_NAMES.en]);
     expect(
       screen.getByRole('button', { name: LANGUAGE_NAMES.en }).getAttribute('aria-current'),
     ).toBe('true');

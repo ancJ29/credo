@@ -2,18 +2,21 @@ import { Paper, Stack, UnstyledButton } from '@mantine/core';
 import { IconChevronRight } from '@tabler/icons-react';
 import { useContext } from 'react';
 import { useTranslation } from 'react-i18next';
+import type { Language } from '@credo/shared';
 import { Link } from 'react-router';
 import classes from '../frame/frame.module.css';
+import { LANGUAGE_NAMES } from '../i18n';
+import { LanguageRow } from '../components/molecules/LanguageRow';
 import { PageHeader } from '../components/organisms/PageHeader';
 import { BAR_PAGES, FrameContext } from '../frame/Shell';
 
 /** The phone's More: the pages its bar leaves out, then the person's own links and sign-out. Drawn
  * inside the frame, which knows them. */
 export function MorePage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const frame = useContext(FrameContext);
   if (!frame) throw new Error('MorePage is drawn inside the frame');
-  const { pages, links, onSignOut } = frame;
+  const { pages, links, languages, onLanguage, onSignOut } = frame;
   const others = pages.slice(BAR_PAGES);
 
   return (
@@ -31,6 +34,14 @@ export function MorePage() {
         </Paper>
       )}
       <Paper withBorder>
+        {languages.length > 1 && (
+          <LanguageRow
+            label={t('user.language')}
+            languages={languages.map((language) => ({ language, name: LANGUAGE_NAMES[language] }))}
+            current={i18n.language as Language}
+            onLanguage={onLanguage}
+          />
+        )}
         {links.map(({ to, label }) => (
           <UnstyledButton key={to} component={Link} to={to} className={classes.moreRow}>
             <span>{label}</span>

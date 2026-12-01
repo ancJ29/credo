@@ -97,6 +97,15 @@ export const TOKENS = {
   /** The company logo's tile, in px: 44 square, corners of 10 (the legacy's card head). Like the
    * door's padding and body below, a component's own setting, not a theme step. */
   logoTile: { size: 44, radius: 10 },
+  /** A language's flag, in px, and the colours its two pictures are drawn in: Vietnam's red and yellow, the United Kingdom's blue, white and red, and the hairline that edges them. A flag's colours are its country's, not the brand's. */
+  flag: {
+    width: 22,
+    height: 15,
+    corner: 2,
+    edge: 'rgba(0, 0, 0, 0.18)',
+    vietnam: { field: '#da251d', star: '#ffff00' },
+    britain: { field: '#012169', white: '#ffffff', red: '#c8102e' },
+  },
   /** The header's logo, in px: the 36-px square the stand-in icon fills; the one logo alone sits on a
    * white tile of the same square, its picture inset 3 px, corners of 6. */
   headerLogo: { size: 36, inset: 3, radius: 6, tile: 'var(--mantine-color-white)' },

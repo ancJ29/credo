@@ -401,8 +401,17 @@ describe('Shell', () => {
     shell(['vi', 'en'], { onLanguage, onSignOut: vi.fn() });
 
     const button = screen.getByRole('button', { name: words.user.language });
-    expect(button.textContent).toBe('EN');
+    expect(button.textContent).toBe('');
+    expect(within(button).getByRole('img', { name: LANGUAGE_NAMES.en })).toBeTruthy();
+    expect(button.getAttribute('title')).toBe(LANGUAGE_NAMES.en);
+    expect(button.className).toContain('mantine-visible-from-sm');
     await userEvent.click(button);
+    const items = screen.getAllByRole('menuitem');
+    expect(items.map((item) => item.textContent)).toEqual([LANGUAGE_NAMES.vi, LANGUAGE_NAMES.en]);
+    expect(items.map((item) => item.querySelector('svg')?.getAttribute('aria-label'))).toEqual([
+      LANGUAGE_NAMES.vi,
+      LANGUAGE_NAMES.en,
+    ]);
     expect(
       screen.getByRole('menuitem', { name: LANGUAGE_NAMES.en }).getAttribute('aria-current'),
     ).toBe('true');
