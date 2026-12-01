@@ -216,14 +216,15 @@ is_invented() {
 }
 
 # body_encoding_of <env> → on or off: whether the app's calls are one sealed POST each (docs/memo/bff.md, "The tunnel").
-# Production is on and an invented environment (INVENTED_ENVS, ridge) is off, so nothing is remembered at a deploy. An
-# explicit BODY_ENCODING in the caller's own environment wins, to try one ridge deploy on or one production deploy off; a
-# value other than on or off is refused, and an empty one counts as none. The page's meta (app.sh) and the function's
-# BODY_ENCODING (bff_settings_set) both come from this one answer.
+# Every deployed environment is on, ridge as production, so the stage before production runs the sealed path (the
+# hops only AWS has) and the check reads the app as production will be read. Nothing is remembered at a deploy. An
+# explicit BODY_ENCODING in the caller's own environment wins, to try one deploy off (readable calls in devtools) or
+# on; a value other than on or off is refused, and an empty one counts as none. The page's meta (app.sh) and the
+# function's BODY_ENCODING (bff_settings_set) both come from this one answer.
 body_encoding_of() {
   case "${BODY_ENCODING:-}" in
     on | off) printf '%s\n' "$BODY_ENCODING" ;;
-    '') if is_invented "$1"; then echo off; else echo on; fi ;;
+    '') echo on ;;
     *) die "BODY_ENCODING must be on or off, not '$BODY_ENCODING'" ;;
   esac
 }
@@ -1596,6 +1597,8 @@ bff_settings_set() {
     --query LastUpdateStatus --output text >/dev/null
   rm -f "$WORK/bff-env.json"
   lambda_wait "$BFF_NAME" "$BFF_WAIT"
+  # what the function now holds is what edge's calls are read in (keys.sh's last read, the check's)
+  if [ "$encoding" = on ]; then EDGE_SEALED=1; else EDGE_SEALED=0; fi
 }
 
 # new_key → 64 hex characters from 32 random bytes of the kernel, as the release makes the store's keys
@@ -1817,14 +1820,78 @@ EDGE_BASE=''
 EDGE_STATUS=''
 EDGE_BODY=''
 EDGE_HEADERS=''
+# EDGE_SEALED=1: a call to /api/ that is not a plain route (the pictures, the manifest) goes sealed, as a page sends
+# it when the function holds the body encoding on. check.sh sets it from the function's own BODY_ENCODING, keys.sh
+# from what bff_settings_set wrote; unset or 0 is the plain call.
+EDGE_SEALED=${EDGE_SEALED:-0}
+
+# edge_plain_route <method> <path>: succeeds for a call the browser makes by itself and which stays plain whatever
+# the setting (shared's PLAIN_ROUTES): a GET of a picture or of the manifest.
+edge_plain_route() {
+  [ "$1" = GET ] || return 1
+  case "$2" in
+    /api/pictures/* | /api/manifest/*) return 0 ;;
+  esac
+  return 1
+}
+
+# edge_sealed <method> <path> [<curl argument>...]: edge's call sealed, by `ridge_cli seal` on shared's own codec.
+# Of curl's arguments it takes the two edge's callers use: -H 'name: value' (the three call headers go inside the
+# seal, any other, the door's key, stays outer; -H @file is a file of outer headers) and --data-binary (@- is the
+# standard input, which carries a password, never a command line). The status is the call's own, or the outer
+# answer's where that is not the tunnel's 200; the three EDGE_* come out as plain edge leaves them.
+edge_sealed() {
+  local method=$1 path=$2 name value body_from=none body_text='' arg
+  local -a opts=()
+  shift 2
+  while [ $# -gt 0 ]; do
+    arg=$1
+    case "$arg" in
+      -H)
+        value=$2
+        shift 2
+        case "$value" in
+          @*) opts+=(--outer-file "${value#@}") ;;
+          *)
+            name=$(printf '%s' "${value%%:*}" | tr '[:upper:]' '[:lower:]')
+            case "$name" in
+              content-type) ;; # the call's own JSON type is inside the seal; the outer is the tunnel's
+              x-device-id | x-client-code | x-auth-id) opts+=(--call "$name=$(sed -E 's/^[^:]*:[[:space:]]*//' <<<"$value")") ;;
+              *) opts+=(--outer "$name=$(sed -E 's/^[^:]*:[[:space:]]*//' <<<"$value")") ;;
+            esac
+            ;;
+        esac
+        ;;
+      --data-binary)
+        if [ "$2" = '@-' ]; then body_from=stdin; else
+          body_from=text
+          body_text=$2
+        fi
+        shift 2
+        ;;
+      *) die "edge_sealed: no way to seal curl's '$arg'" ;;
+    esac
+  done
+  case "$body_from" in
+    stdin) EDGE_STATUS=$(ridge_cli seal "$method" "$path" "$EDGE_BASE" "$WORK/edge.headers" "$WORK/edge.body" ${opts[@]+"${opts[@]}"}) || EDGE_STATUS=000 ;;
+    text) EDGE_STATUS=$(printf '%s' "$body_text" | ridge_cli seal "$method" "$path" "$EDGE_BASE" "$WORK/edge.headers" "$WORK/edge.body" ${opts[@]+"${opts[@]}"}) || EDGE_STATUS=000 ;;
+    *) EDGE_STATUS=$(ridge_cli seal "$method" "$path" "$EDGE_BASE" "$WORK/edge.headers" "$WORK/edge.body" ${opts[@]+"${opts[@]}"} </dev/null) || EDGE_STATUS=000 ;;
+  esac
+}
+
 # edge <method> <path> [<curl argument>...]: one call through the app's address. The status, the
 # body and the headers are kept in EDGE_*; curl's own words (which name the address) are never printed.
 edge() {
   local method=$1 path=$2
-  shift 2
   mkwork
-  EDGE_STATUS=$(curl -sS -m 30 -X "$method" -D "$WORK/edge.headers" -o "$WORK/edge.body" -w '%{http_code}' \
-    "$@" "$EDGE_BASE$path" 2>/dev/null) || EDGE_STATUS=000
+  rm -f "$WORK/edge.headers" "$WORK/edge.body"
+  if [ "$EDGE_SEALED" = 1 ] && [[ $path == /api/* ]] && ! edge_plain_route "$method" "$path"; then
+    edge_sealed "$@"
+  else
+    shift 2
+    EDGE_STATUS=$(curl -sS -m 30 -X "$method" -D "$WORK/edge.headers" -o "$WORK/edge.body" -w '%{http_code}' \
+      "$@" "$EDGE_BASE$path" 2>/dev/null) || EDGE_STATUS=000
+  fi
   EDGE_BODY=$(cat "$WORK/edge.body" 2>/dev/null || true)
   EDGE_HEADERS=$(tr -d '\r' <"$WORK/edge.headers" 2>/dev/null | tr '[:upper:]' '[:lower:]' || true)
 }

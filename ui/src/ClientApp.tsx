@@ -7,8 +7,8 @@ import {
   normaliseClientCode,
   SIGN_UP_WAITING,
   type OptionsReply,
+  manifestAddress,
   parseQr,
-  ROUTES,
   type SessionReply,
   type UserView,
 } from '@credo/shared';
@@ -226,7 +226,7 @@ function ClientAppBody({
   /** The company the address or the device names, for the head's link to its phone-app description. */
   const named = clientCodeSchema.safeParse(linked ?? device.clientCode());
   const code = named.success ? named.data : null;
-  const manifest = code === null ? null : `${ROUTES.manifest}/${code}`;
+  const manifest = code === null ? null : manifestAddress(code);
   /** The session this device holds; two people of one name hold two. */
   const handle = device.authId();
   /** What the pages read is held in one cache for this company and this session, and is dropped when

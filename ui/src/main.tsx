@@ -13,7 +13,8 @@ import { encodingOf, tunnelFetch } from './tunnel';
 
 /** On a production page every call to the BFF is one sealed `POST`, and the copies kept in the
  * browser are sealed too. The page learns it from its own `index.html`, so one build serves every
- * environment; the fake and every test have no such meta. */
+ * environment; the fake and every test have no such meta. The fetch is always the tunnel's, started
+ * in that mode: a page served plain heals when the setting is switched on under it. */
 const encoded = encodingOf(document) === 'on';
 
 /** `?fake` serves the app over invented data, and only in the fake build (`vite build --mode
@@ -33,7 +34,7 @@ function realParts() {
     clientCode: device.clientCode,
     authId: device.authId,
     operatorAuthId: device.operatorAuthId,
-    ...(encoded ? { fetch: tunnelFetch(fetch) } : {}),
+    fetch: tunnelFetch(fetch, encoded ? 'on' : 'off', location.origin),
   });
   return {
     api,
