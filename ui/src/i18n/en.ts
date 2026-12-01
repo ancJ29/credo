@@ -859,7 +859,7 @@ export const en = {
     qrLink: 'QR sign-in link',
     qrFailed: "Couldn't generate QR code. Please try again.",
     passkeysTitle: 'Passkeys',
-    passkeysHeld: '{{name}} has {{count}} passkeys.',
+    passkeysCount: 'Passkeys held',
     passkeysWhat:
       'A passkey lets you sign in with a fingerprint, face, or screen lock—no password needed.',
     passkeysText:

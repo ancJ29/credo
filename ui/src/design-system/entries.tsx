@@ -48,6 +48,7 @@ import { SectionCard } from '../components/organisms/SectionCard';
 import { CREDO_BRAND } from '../brand';
 import { headerLook } from '../frame/Shell';
 import { LANGUAGE_NAMES } from '../i18n';
+import { languageChoices } from '../languageChoices';
 import { Charter } from './Charter';
 import { ScanCard } from './ScanStates';
 import { SignUpCard, UnknownAddressSample } from './SignUpStates';
@@ -85,7 +86,9 @@ import {
   ListHeadStates,
   ListRowStates,
   PickerSheetStates,
+  PlaceholderStates,
   PullMarkStates,
+  SearchBoxStates,
   QuickActsStates,
   TitleRowStates,
 } from './PhoneParts';
@@ -339,18 +342,14 @@ function DoorHeadingSample({ withSubtitle }: { withSubtitle: boolean }) {
 function LanguageRowSample() {
   const { t, i18n } = useTranslation();
   const [opened, setOpened] = useState(false);
-  const languages = [
-    { language: 'vi' as const, name: 'Tiếng Việt' },
-    { language: 'en' as const, name: 'English' },
-  ];
   const current = i18n.language as Language;
   return (
-    <Box w={320}>
+    <Box w={394} maw="100%" px="md">
       <Paper withBorder>
         <LanguageRow
           label={t('user.language')}
           current={current}
-          name={languages.find((one) => one.language === current)!.name}
+          name={LANGUAGE_NAMES[current]}
           onOpen={() => setOpened(true)}
         />
       </Paper>
@@ -358,11 +357,7 @@ function LanguageRowSample() {
         opened={opened}
         onClose={() => setOpened(false)}
         title={t('user.language')}
-        choices={languages.map(({ language, name }) => ({
-          value: language,
-          label: name,
-          lead: <LanguageFlag language={language} name={name} />,
-        }))}
+        choices={languageChoices(['vi', 'en'])}
         chosen={current}
         onPick={(value) => {
           void i18n.changeLanguage(value);
@@ -1627,7 +1622,7 @@ export const ENTRIES: Entry[] = [
       'A row that opens an address: that is MenuRow’s.',
     ],
     instead: 'MenuRow',
-    states: [{ name: 'Two languages', node: <LanguageRowSample /> }],
+    states: [{ name: 'Two languages', node: <LanguageRowSample />, phone: true }],
   },
   {
     group: 'Molecules',
@@ -1946,9 +1941,9 @@ export const ENTRIES: Entry[] = [
     name: 'ListRow',
     kind: 'Lists',
     description:
-      'One record of a phone’s list: 64 px, its picture (`lead`), its name and under it one muted line (or, where that is empty, a placeholder in italic), a tag after the line, and a divider inset to the words (none above a group’s first row). It is one press that opens the record, named by the name alone, the line its description. The acts it is given wait behind it: a drag to the left, more across than down, slides the row over them (a vertical drag still scrolls the page) and a press on the open row closes it; the acts follow the row in the tab order and the row slides open while one holds the keyboard’s focus (not a tap’s, nor a focus returned after a dialog closed), so a keyboard and a reader reach them. It holds no state: the screen says whether it is open (`swiped`) and hears each change.',
+      'One record of a phone’s list: 64 px, its picture (`lead`), its name and under it one muted line (or, where that is empty, the `placeholder` it is given: a `Placeholder`), a tag after the line, and a divider inset to the words (none above a group’s first row). It is one press that opens the record, named by the name alone, the line its description. The acts it is given wait behind it: a drag to the left, more across than down, slides the row over them (a vertical drag still scrolls the page) and a press on the open row closes it; the acts follow the row in the tab order and the row slides open while one holds the keyboard’s focus (not a tap’s, nor a focus returned after a dialog closed), so a keyboard and a reader reach them. It holds no state: the screen says whether it is open (`swiped`) and hears each change.',
     props:
-      'lead?: ReactNode · name: string · line?: string · placeholder?: string · tag?: ReactNode · first?: boolean · acts?: RowAct[] · swiped: boolean · onSwiped: (open: boolean) => void · onOpen: () => void',
+      'lead?: ReactNode · name: string · line?: string · placeholder?: ReactNode · tag?: ReactNode · first?: boolean · acts?: RowAct[] · swiped: boolean · onSwiped: (open: boolean) => void · onOpen: () => void',
     useWhen: [
       'A phone’s list of people or records, each opening its page and having one or two other acts.',
     ],
@@ -1973,6 +1968,41 @@ export const ENTRIES: Entry[] = [
     ],
     instead: 'PageState',
     states: PullMarkStates,
+  },
+  {
+    group: 'Atoms',
+    name: 'Placeholder',
+    kind: 'Text',
+    description:
+      'The words that stand where a value is missing: italic and muted, so a screen never reads as broken. Drawn as a line of its own (small text) where a section has nothing to show, or `inline` inside a line of a row, taking the line’s own size.',
+    props: 'children: ReactNode · inline?: boolean',
+    useWhen: [
+      'A section of a record’s page, or a row’s line, has no value to show: say so in these words.',
+    ],
+    dontUseWhen: [
+      'A list with no records at all: that is PageState’s empty.',
+      'A field that is empty and editable: that is the field’s own hint.',
+    ],
+    instead: 'PageState',
+    states: PlaceholderStates,
+  },
+  {
+    group: 'Atoms',
+    name: 'SearchBox',
+    kind: 'Fields',
+    description:
+      'A search box: a text field with a magnifier at its start, named for a reader of the screen by `label` and hinting at what it searches by `hint`. It keeps what is typed as the screen holds it (`typed`, `onType` at every change) and says a search only once a syllable is whole (`onSearch`): a Vietnamese letter is composed from several keystrokes, and a search rewritten mid-way would break it. `focused` takes the keyboard where the box opens by a press.',
+    props:
+      'label: string · hint: string · typed: string · onType: (text: string) => void · onSearch: (text: string) => void · focused?: boolean · className?: string · flex?: number',
+    useWhen: [
+      'A list’s search, on a phone behind ListHead’s icon and on a tablet or a PC always shown above the list.',
+    ],
+    dontUseWhen: [
+      'A field that picks one of a few values: that is a NativeSelect.',
+      'A field that is filled in a form: that is a TextInput with its own label.',
+    ],
+    instead: 'ListHead',
+    states: SearchBoxStates,
   },
   {
     group: 'Molecules',
@@ -2072,7 +2102,7 @@ export const ENTRIES: Entry[] = [
     name: 'RecordList',
     kind: 'Lists',
     description:
-      'The records of a list at every width: from 1200 a table (the person, the columns it is given, the status and the quick acts as icons), from 768 one row a record, below 768 one card a record. A row keeps the first quick act and the card words it; the others join the top of the menu. Each record gives its parts and the list places them, in the same order at every width; a note under the list says what is shown. In the table a column may carry a control after its heading (a column menu), the person’s being `personControl`, and a list given `storeAs` lets each column be resized, the widths kept on this device only.',
+      'The records of a list at every width: from 1200 a table (the person, the columns it is given, the status and the quick acts as icons), from 768 one row a record, below 768 one card a record. A row keeps the first quick act and the card words it; the others join the top of the menu. Each record gives its parts and the list places them, in the same order at every width; a note under the list says what is shown. In the table a column may carry a control after its heading (a column menu), the person’s being `personControl`, and a list given `storeAs` lets each column be resized, the widths kept on this device only and by each column’s `id` where it has one, so a language switch keeps them.',
     props:
       'words: RecordWords · columns: Column[] · personControl?: ReactNode · storeAs?: string · items: RecordItem[] · note?: string[]',
     useWhen: [

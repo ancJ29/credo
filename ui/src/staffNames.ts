@@ -1,9 +1,9 @@
 import type { Employee, StaffSetup, UnitLink } from '@credo/shared';
 
 /** A unit's name as the setup holds it now, so a rename follows the person; a unit since removed
- * shows as it was saved on them. */
+ * reads as none (the saved name stays in the record, and the filters and groups read it the same). */
 export const unitName = (link: UnitLink | null, units: StaffSetup['departments']) =>
-  link === null ? null : (units.find((unit) => unit.id === link.id)?.name ?? link.name);
+  link === null ? null : (units.find((unit) => unit.id === link.id)?.name ?? null);
 
 /** The phone a person's `extra` holds, or nothing. */
 export const phoneOf = (person: Pick<Employee, 'extra'>) =>

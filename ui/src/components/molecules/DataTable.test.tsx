@@ -190,6 +190,33 @@ describe('DataTable', () => {
       expect(widthOf('Product')).toBe(before);
     });
 
+    it('a width is the column’s own by its id: a switch of the headings’ language keeps it, and two columns with the same words are two', () => {
+      window.localStorage.setItem(KEY, JSON.stringify({ phone: 200 }));
+      const english = [{ heading: 'Product' }, { heading: 'Phone number', id: 'phone' }];
+      const vietnamese = [{ heading: 'Sản phẩm' }, { heading: 'Số điện thoại', id: 'phone' }];
+      const view = draw(<DataTable columns={english} rows={body} storeAs={KEY} />);
+      expect(widthOf('Phone number')).toBe('200px');
+
+      view.rerender(<DataTable columns={vietnamese} rows={body} storeAs={KEY} />);
+      expect(widthOf('Số điện thoại')).toBe('200px');
+      view.unmount();
+
+      draw(
+        <DataTable
+          columns={[
+            { heading: 'Name', id: 'first' },
+            { heading: 'Name', id: 'second' },
+          ]}
+          rows={[{ key: 'a', cells: ['x', 'y'] }]}
+          storeAs={KEY}
+        />,
+      );
+      fireEvent.keyDown(screen.getAllByRole('separator')[0], { key: 'ArrowRight' });
+      const [first, second] = screen.getAllByRole('columnheader');
+      expect(first.style.width).not.toBe('');
+      expect(second.style.width).toBe('');
+    });
+
     it('widths are read on load by the column’s id, one for a column that is gone is ignored, and a broken or full storage gives the defaults', () => {
       window.localStorage.setItem(KEY, JSON.stringify({ phone: 200, gone: 300, Product: 'wide' }));
       const { unmount } = draw(<DataTable columns={two} rows={body} storeAs={KEY} />);

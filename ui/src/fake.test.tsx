@@ -1789,8 +1789,10 @@ describe('the fake Api’s staff', () => {
     expect(await api.getEmployee(target.id).catch((error: unknown) => error)).toMatchObject({
       status: 404,
     });
+    // a second delete ends as the real client reads the BFF's 404: deleted; one never there is a 404
+    expect(await api.deleteEmployee(target.id, read.version)).toEqual({ kind: 'deleted' });
     expect(
-      await api.deleteEmployee(target.id, read.version).catch((error: unknown) => error),
+      await api.deleteEmployee('no-such-person', read.version).catch((error: unknown) => error),
     ).toMatchObject({ status: 404 });
     const lines = await api.personHistory(target.id);
     expect(lines.lines[0]?.action).toBe('employee.delete');

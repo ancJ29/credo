@@ -510,22 +510,23 @@ describe('Gallery', () => {
     open(`${BASE}/molecules/language-row`);
 
     expect(stateNames()).toEqual(['Two languages']);
-    const figure = within(part().getByRole('figure', { name: 'Two languages' }));
-    await userEvent.click(
-      figure.getByRole('button', { name: new RegExp(DICTIONARIES.vi.user.language) }),
-    );
-    await userEvent.click(figure.getByRole('radio', { name: LANGUAGE_NAMES.en }));
-    expect(
-      figure.getByRole('button', { name: new RegExp(DICTIONARIES.en.user.language) }).textContent,
-    ).toContain(LANGUAGE_NAMES.en);
+    // drawn in a phone-width frame, where the row is shown (it is hidden from the tablet up)
+    const phone = part().getByTitle<HTMLIFrameElement>('Two languages, at the phone’s width');
+    act(() => {
+      fireEvent.load(phone);
+    });
+    const figure = within(phone.contentDocument!.body);
+    const row = (language: 'en' | 'vi') =>
+      figure.getByRole('button', { name: new RegExp(DICTIONARIES[language].user.language) });
+    fireEvent.click(row('vi'));
+    fireEvent.click(figure.getByRole('radio', { name: LANGUAGE_NAMES.en }));
+    await waitFor(() => expect(figure.queryByRole('dialog')).toBeNull());
+    expect(row('en').textContent).toContain(LANGUAGE_NAMES.en);
     // the sheet's close leaves the language as it is
-    await userEvent.click(
-      figure.getByRole('button', { name: new RegExp(DICTIONARIES.en.user.language) }),
-    );
-    await userEvent.click(figure.getByRole('button', { name: DICTIONARIES.en.parts.close }));
-    expect(
-      figure.getByRole('button', { name: new RegExp(DICTIONARIES.en.user.language) }).textContent,
-    ).toContain(LANGUAGE_NAMES.en);
+    fireEvent.click(row('en'));
+    fireEvent.click(figure.getByRole('button', { name: DICTIONARIES.en.parts.close }));
+    await waitFor(() => expect(figure.queryByRole('dialog')).toBeNull());
+    expect(row('en').textContent).toContain(LANGUAGE_NAMES.en);
   });
 
   it('231 case 10 and 16: CopyText draws a button alone and the button in its read-only field', async () => {
@@ -796,9 +797,7 @@ describe('Gallery', () => {
     const name = SAMPLES.en.person;
     const panel = bodyOf('A person’s passkeys', false);
     expect(panel.getByRole('heading', { name: en.person.passkeysTitle })).toBeDefined();
-    expect(
-      panel.getByText(en.person.passkeysHeld.replace('{{name}}', name).replace('{{count}}', '2')),
-    ).toBeDefined();
+    expect(panel.getByText(en.person.passkeysCount).parentElement?.textContent).toContain('2');
     expect(panel.getByText(en.person.passkeysText.replace('{{name}}', name))).toBeDefined();
     expect(panel.getByRole('button', { name: en.person.passkeysRemoveAll })).toBeDefined();
     expect(panel.queryByRole('button', { name: en.person.passkeysCancel })).toBeNull();
@@ -2268,7 +2267,7 @@ describe('Gallery', () => {
   });
 
   it('213 case 1: every entry carries one to three use lines and one to three don’t-use lines', () => {
-    expect(ENTRIES).toHaveLength(85);
+    expect(ENTRIES).toHaveLength(87);
     for (const entry of ENTRIES) {
       for (const lines of [entry.useWhen, entry.dontUseWhen]) {
         expect(lines.length, entry.name).toBeGreaterThanOrEqual(1);
@@ -2653,7 +2652,7 @@ describe('Gallery', () => {
 
   it('213 case 17: the parts are the contracts’ parts, none missing and none more', () => {
     // A set that found nothing would quiet the loop below.
-    expect(contractParts.length).toBe(65);
+    expect(contractParts.length).toBe(67);
     expect(GUIDELINE.contracts.map((contract) => contract.part).sort()).toEqual(
       contractParts.map((entry) => entry.name).sort(),
     );

@@ -1,5 +1,6 @@
 import { Stack, Text } from '@mantine/core';
 import { ActionButton } from '../components/atoms/ActionButton';
+import { DetailField } from '../components/molecules/DetailField';
 import { IconFingerprint } from '@tabler/icons-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -53,7 +54,7 @@ export function PasskeysPanel({
           <FormMessage kind="success">{t('person.passkeysRemoved', { name })}</FormMessage>
         ) : (
           <>
-            <Text>{t('person.passkeysHeld', { name, count: held })}</Text>
+            <DetailField label={t('person.passkeysCount')} value={String(held)} />
             <Text {...TYPE.caption}>{t('person.passkeysWhat')}</Text>
             <Text {...TYPE.caption}>{t('person.passkeysText', { name })}</Text>
             <ActionButton meaning="other" onClick={() => setAsking(true)}>

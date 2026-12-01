@@ -325,6 +325,17 @@ describe('the staff file, read', () => {
     expect(second?.request?.departmentId).toBeNull();
   });
 
+  it('still reads a sheet downloaded when the Vietnamese position heading was “Chức vụ”', () => {
+    const table: Table = [
+      [HEAD.vi.name, 'Chức vụ'],
+      ['Lê Văn', 'nhan vien'],
+    ];
+
+    const [first] = read(table);
+
+    expect(first?.request?.positionId).toBe(DEMO_STAFF_SETUP.positions[1]?.id);
+  });
+
   describe('the short name and the personal items', () => {
     const KEEPS = {
       personalPhone: false,

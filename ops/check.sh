@@ -265,8 +265,6 @@ if [ "$LAYER4" = 0 ]; then
   echo "skipped: $ENVNAME's stack holds no layer four yet"
 elif [ "$READS_ONLY" = 1 ]; then
   echo "skipped: reads only, so no client of the check's own is made or swept, and the reads that need one wait"
-  # The function is not read in this mode: the six reads are made in the mode the deploy writes.
-  if [ "$(body_encoding_of "$ENVNAME")" = on ]; then EDGE_SEALED=1; else EDGE_SEALED=0; fi
   edge_reads_open "$APP_ADDRESS"
 else
   bff_env_read

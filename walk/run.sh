@@ -17,7 +17,7 @@
 # (fake to full-1, full-1 to full-2), skip the compare against the bases, and the look has its tests and no pairs. --checks and
 # --bytes stay. WALK_OS stands in for the machine's platform (`uname -s`, lower case) in the stand-in tests only.
 #
-# THE DAY'S WALK ON GITHUB (the session makes an empty commit on exp-pre-merge's tip as exp-walk; the human pushes it): about 13 minutes
+# THE DAY'S WALK ON GITHUB (the session makes an empty commit on pre-merge's tip as exp-walk; the human pushes it): about 13 minutes
 # on the clock and about 80 runner minutes, estimated from the 11-26 measures (a job's setup 43 to 62 s with its caches restored;
 # piece 2's stack pass 452 to 540 s with its build, its fake 212 to 222 s). Three jobs, which run only on a runner (GITHUB_ACTIONS=true on
 # linux; each checks Node against .node-version, pnpm and Playwright as the Mac does, and reads no strays, load, gate lock or claim):

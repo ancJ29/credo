@@ -6,6 +6,7 @@ import {
   movedFields,
   phoneShown,
   shortNameShown,
+  unitName,
 } from './staffNames';
 
 describe('phoneShown', () => {
@@ -69,5 +70,14 @@ describe('callHref', () => {
     expect(callHref('+84-903-111-001')).toBe('tel:+84903111001');
     expect(callHref(' . - ')).toBeUndefined();
     expect(callHref('')).toBeUndefined();
+  });
+});
+
+describe('unitName', () => {
+  const units = [{ id: 'd1', name: 'Kế toán (mới)' }] as never;
+  it('is the name the setup holds now, nothing for none, and nothing for a unit since removed', () => {
+    expect(unitName({ id: 'd1', name: 'Kế toán' }, units)).toBe('Kế toán (mới)');
+    expect(unitName(null, units)).toBeNull();
+    expect(unitName({ id: 'gone', name: 'Cũ' }, units)).toBeNull();
   });
 });

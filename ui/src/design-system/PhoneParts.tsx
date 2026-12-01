@@ -16,8 +16,10 @@ import { FilterChip } from '../components/atoms/FilterChip';
 import { IconAction } from '../components/atoms/IconAction';
 import { ListRow } from '../components/atoms/ListRow';
 import { PersonAvatar } from '../components/atoms/PersonAvatar';
+import { Placeholder } from '../components/atoms/Placeholder';
 import { PullMark } from '../components/atoms/PullMark';
 import { QuickActs } from '../components/atoms/QuickActs';
+import { SearchBox } from '../components/atoms/SearchBox';
 import { SideSwitch } from '../components/atoms/SideSwitch';
 import { Tag } from '../components/atoms/Tag';
 import { FilterChips } from '../components/molecules/FilterChips';
@@ -341,6 +343,48 @@ function PullSample({ name }: { name: string }) {
 export const PullMarkStates: State[] = contractOf('PullMark')!.states.map(({ name }) => ({
   name,
   node: <PullSample name={name} />,
+}));
+
+/** The placeholder as a section's own line and inside the line of a row. */
+function PlaceholderSample({ name }: { name: string }) {
+  const { t } = useTranslation();
+  return (
+    <Box w={394} maw="100%" px="md">
+      {name === 'In a row' ? (
+        <Placeholder inline>{t('staff.noPosition')}</Placeholder>
+      ) : (
+        <Placeholder>{t('person.nothingYet')}</Placeholder>
+      )}
+    </Box>
+  );
+}
+
+export const PlaceholderStates: State[] = contractOf('Placeholder')!.states.map(({ name }) => ({
+  name,
+  node: <PlaceholderSample name={name} />,
+}));
+
+/** The search box empty and with words typed, as a screen holds it. */
+function SearchBoxSample({ name }: { name: string }) {
+  const { t } = useTranslation();
+  const words = SAMPLES[useLanguage()];
+  const [typed, setTyped] = useState(name === 'Typed' ? words.people[0].name : '');
+  return (
+    <Box w={394} maw="100%" px="md">
+      <SearchBox
+        label={t('staff.search')}
+        hint={t('staff.searchPlaceholder')}
+        typed={typed}
+        onType={setTyped}
+        onSearch={nothing}
+      />
+    </Box>
+  );
+}
+
+export const SearchBoxStates: State[] = contractOf('SearchBox')!.states.map(({ name }) => ({
+  name,
+  node: <SearchBoxSample name={name} />,
 }));
 
 /** The staff list as a phone draws it, from the parts: the title row with its search and add, the status switch with its counts, the chips, the groups. Every value is the gallery's own. */

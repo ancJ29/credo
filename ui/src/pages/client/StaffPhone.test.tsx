@@ -425,7 +425,7 @@ describe('the staff list on a phone', () => {
     ]);
     expect(screen.queryByText(/EMP-0001|0903 111 001/)).toBeNull();
     // a person with no position and no short name reads a placeholder in italic
-    expect(screen.getByText(words.staff.noPosition).className).toContain('placeholder');
+    expect(screen.getByText(words.staff.noPosition).style.fontStyle).toBe('italic');
   });
 
   it('a press on a row opens the person’s page, and the page’s back returns to the list with the address as it was left', async () => {
