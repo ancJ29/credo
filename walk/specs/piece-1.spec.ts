@@ -297,7 +297,7 @@ async function walk(page: Page, language: Language, width: number) {
   await openGroup(page, words, width, 'branding');
 
   // 7. A save that failed, what was typed kept.
-  await page.getByLabel(words.settings.name).fill(NEW_NAME);
+  await page.getByLabel(exactly(words.settings.name)).fill(NEW_NAME);
   await page.getByRole('radio', { name: words.settings.palettes.brick }).check();
   await page.getByRole('heading', { level: 2 }).click();
   // 13. The preview wears the typed name and Brick before any save, the header still the saved one.
@@ -312,7 +312,7 @@ async function walk(page: Page, language: Language, width: number) {
   );
   await saveButton(page, words, width).click();
   await expect(page.getByRole('alert')).toHaveText(words.settings.saveFailed);
-  await expect(page.getByLabel(words.settings.name)).toHaveValue(NEW_NAME);
+  await expect(page.getByLabel(exactly(words.settings.name))).toHaveValue(NEW_NAME);
   await at('7-save-failed');
   await page.unroute(ROUTES.config);
 
@@ -336,8 +336,8 @@ async function walk(page: Page, language: Language, width: number) {
 
   // The newer settings are read, and the walk types its own again over them.
   await page.getByRole('button', { name: words.settings.conflictReload }).click();
-  await expect(page.getByLabel(words.settings.name)).toHaveValue(THEIR_NAME);
-  await page.getByLabel(words.settings.name).fill(NEW_NAME);
+  await expect(page.getByLabel(exactly(words.settings.name))).toHaveValue(THEIR_NAME);
+  await page.getByLabel(exactly(words.settings.name)).fill(NEW_NAME);
   await page.getByRole('radio', { name: words.settings.palettes.brick }).check();
   await page.getByRole('heading', { level: 2 }).click();
 
