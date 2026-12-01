@@ -881,6 +881,7 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
               }
               columns={[
                 {
+                  id: 'unit',
                   heading: t('staff.colDepartmentPosition'),
                   control: (
                     <ColumnMenu
@@ -896,8 +897,9 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
                     />
                   ),
                 },
-                { heading: t('staff.colPhone'), oneLine: true },
+                { id: 'phone', heading: t('staff.colPhone'), oneLine: true },
                 ...columns.map((field) => ({
+                  id: `field-${field.key}`,
                   heading: field.label[language],
                   control: filterMenu(field),
                 })),

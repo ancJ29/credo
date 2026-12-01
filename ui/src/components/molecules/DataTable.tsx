@@ -105,7 +105,7 @@ export function DataTable({
             <Table.Tr>
               {columns.map(({ heading, number, oneLine, control }, at) => (
                 <Table.Th
-                  key={heading}
+                  key={ids[at]}
                   ta={number ? 'right' : undefined}
                   style={{
                     ...lineOf(oneLine),
@@ -129,7 +129,7 @@ export function DataTable({
             {rows.map(({ key, cells }) => (
               <Table.Tr key={key}>
                 {cells.map((cell, index) => (
-                  <Table.Td key={columns[index].heading} ta={side(index)} style={line(index)}>
+                  <Table.Td key={ids[index]} ta={side(index)} style={line(index)}>
                     {cell}
                   </Table.Td>
                 ))}
@@ -140,7 +140,7 @@ export function DataTable({
             <Table.Tfoot>
               <Table.Tr fw={WEIGHTS.emphasis}>
                 {total.map((cell, index) => (
-                  <Table.Td key={columns[index].heading} ta={side(index)}>
+                  <Table.Td key={ids[index]} ta={side(index)}>
                     {cell}
                   </Table.Td>
                 ))}
@@ -156,7 +156,7 @@ export function DataTable({
 /** A column: its heading, whether it holds a number, which the part sets at the right, whether its cells stay on one line, and the control that follows its heading (a column menu). */
 export type Column = {
   heading: string;
-  /** What the column's width is kept by; its heading where none is given. */
+  /** What the column's width and its cells are kept by, whatever language its heading is in; its heading where none is given. */
   id?: string;
   number?: boolean;
   oneLine?: boolean;
