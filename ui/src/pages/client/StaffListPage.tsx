@@ -146,7 +146,6 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
   const found = everyone.filter((person) => matches(person, criteria, shownBy));
   const people = ordered(found, criteria, shownBy);
   const working = everyone.filter((person) => !person.archived).length;
-  const docOf = (id: string) => docs.find((doc) => doc.employee.id === id)!;
 
   // On a phone the selects sit in a sheet and a card goes to the person's page.
   const onPhone = usePhone();
@@ -159,7 +158,9 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
     id: string;
   } | null>(null);
   const shown = docs.find((doc) => doc.employee.id === quick);
-  const asked = dialog === null ? null : { ...dialog, doc: docOf(dialog.id) };
+  const askedDoc = docs.find((doc) => doc.employee.id === dialog?.id);
+  const asked = dialog && askedDoc ? { ...dialog, doc: askedDoc } : null;
+  // A person who leaves the copy (deleted elsewhere) takes their open quick view and dialog with them: neither finds a document to draw.
   const openPage = (id: string, edit?: boolean) =>
     void navigate(`/staff/${id}`, { state: { list: search, ...(edit ? { edit: true } : {}) } });
 

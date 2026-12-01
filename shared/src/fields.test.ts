@@ -33,7 +33,7 @@ const choice = field('choice', {
 });
 
 describe('a company’s own fields', () => {
-  it('A company’s own field’s key is 1 to 64 letters, digits and underscores, a letter first, unique, fixed once made, and never `phone`, `personalPhone` or `note`', () => {
+  it('A company’s own field’s key is 1 to 64 letters, digits and underscores, a letter first, unique, fixed once made, and never `phone`, `personalPhone`, `note` or `isDeleted`', () => {
     for (const good of ['a', 'licence', 'Plate_2', 'a'.repeat(64)]) {
       expect(fieldKeyIsValid(good), good).toBe(true);
     }
@@ -50,6 +50,7 @@ describe('a company’s own fields', () => {
       'address',
       'constructor',
       'prototype',
+      'isDeleted',
     ]) {
       expect(fieldKeyIsValid(reserved), reserved).toBe(false);
     }

@@ -12,13 +12,17 @@ const RESERVED_KEYS = ['phone', 'personalPhone', 'note', 'constructor', 'prototy
 /** The keys of the start date, the birth date and the address. A write refuses them as an own
  * field's key; a setup stored before they existed may hold one, and still reads. */
 const PERSONAL_KEYS = ['startDate', 'birthDate', 'address'];
+/** The one key of a person's `extra` the BFF owns: set by the delete alone, never taken from a request, kept by every save. */
+export const DELETED_KEY = 'isDeleted';
 const FIELD_KEY = /^[A-Za-z][A-Za-z0-9_]{0,63}$/;
 
 const keyIsReadable = (key: string) => FIELD_KEY.test(key) && !RESERVED_KEYS.includes(key);
 
 /** 1 to 64 letters, digits and underscores, a letter first, and not a reserved key: the key a new
- * own field may take. */
-export const fieldKeyIsValid = (key: string) => keyIsReadable(key) && !PERSONAL_KEYS.includes(key);
+ * own field may take. `isDeleted` is refused too (the delete's flag lives in `extra`), yet a stored
+ * setup holding it still reads. */
+export const fieldKeyIsValid = (key: string) =>
+  keyIsReadable(key) && !PERSONAL_KEYS.includes(key) && key !== DELETED_KEY;
 
 const label = z.strictObject({
   vi: z.string().trim().min(1).max(200),

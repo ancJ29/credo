@@ -687,11 +687,13 @@ function registerStaffChanges(app: FastifyInstance, deps: Deps) {
       const viewer = await viewerOf(request.storage, who);
       const found = await mustFind(request.storage, idOf(request));
       const body = parse(archiveEmployeeRequestSchema, request.body);
-      const deleted: Employee = {
+      // Read by the schema every reader uses before the write, as the add does: a record the list
+      // could not read (an `extra` within a few bytes of its limit) is refused, nothing written.
+      const deleted: Employee = parse(employeeSchema, {
         ...found.employee,
         archived: true,
         extra: { ...found.employee.extra, [DELETED_KEY]: true },
-      };
+      });
       const key = recordKeys.tenant(request.tenantId).employee(found.employee.id);
       if ((await request.storage.putRecord(key, deleted, body.version)) === 'moved') {
         throw conflict(await newest(request.storage, found.employee.id, viewer));
