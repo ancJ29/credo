@@ -360,9 +360,9 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
       // The end the browser clamps to can be a fraction of a pixel (the max-height is a share of the
       // window, so the box is not a whole number of pixels), and the sticky header's text and its lower
       // edge then land on a different pixel row from one pass to the next (a line 1 px lower, in
-      // `staff-12-own-fields-en-1280`). The scroll goes to the whole pixel at or above the true end and
-      // is held there for three frames, so every pass draws the same rows.
-      const whole = Math.floor(dialog.scrollHeight - dialog.getBoundingClientRect().height);
+      // `staff-12-own-fields-en-1280`). The scroll goes to the whole pixel at or under where the browser
+      // clamped it (never above the true end, so it reads back exactly) and is held there for three frames, so every pass draws the same rows.
+      const whole = Math.floor(dialog.scrollTop);
       for (let kept = 0, frames = 0; kept < 3; frames++) {
         if (frames > 120)
           throw new Error('the dialog did not keep its whole-pixel end in 120 frames');
