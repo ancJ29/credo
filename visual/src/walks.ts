@@ -1871,6 +1871,19 @@ export const WALKS: Walk[] = [
           'Does the list narrow by contract type and by a contract date formula, and do the headings’ buttons show it?',
       },
       {
+        id: 'staff-45-chip-sheet',
+        number: 45,
+        path: 'main',
+        // a phone's sheet is drawn by the walk's own pictures below 768; this page draws the list a PC and a tablet get
+        scene: { path: '/staff' },
+        sentence: {
+          en: 'On a phone, the department chip pressed: its sheet of one choice a department, each with its count, “all” first and “no department” last',
+          vi: 'Trên điện thoại, bấm chip phòng ban: bảng chọn mỗi phòng ban một dòng kèm số người, “tất cả” đầu tiên và “chưa có phòng ban” cuối cùng',
+        },
+        question:
+          'Does the sheet list every department with its count, and is “no department” easy to find?',
+      },
+      {
         id: 'staff-44-delete',
         number: 44,
         path: 'main',
