@@ -235,10 +235,13 @@ else
     "$(printf '%s' ",$got_names," | grep -qF ',PHOTO_STORE_URL,' && printf '%s' ",$got_names," | grep -qF ',PHOTO_STORE_KEY_ID,' && printf '%s' ",$got_names," | grep -qF ',PHOTO_STORE_KEY_SECRET,' && echo yes || echo no)"
   # STORAGE_BOXES is among them exactly when the stack holds a box beyond the home one (app.sh writes it then and only then)
   expect "the function's variables (names only; never the super-admin key)" "$(function_env_wanted "$(stack_boxes)")" "$got_names"
-  # Production is on and ridge is off, by INVENTED_ENVS (lib.sh's body_encoding_of); a deploy that named BODY_ENCODING for
-  # itself is read here under the same name, so a one-off ridge run on is red until it is put back.
+  # Every deployed environment is on (lib.sh's body_encoding_of); a deploy that named BODY_ENCODING for itself is read
+  # here under the same name, so a one-off run in the other mode is red until it is put back. The reads below are made
+  # in the mode the function holds, as a page would: sealed when it is on.
   want_encoding=$(body_encoding_of "$ENVNAME") || exit 1
-  expect "the function's BODY_ENCODING is $want_encoding, as $ENVNAME's kind asks (ridge off, production on)" "$want_encoding" "$(function_body_encoding "$fn")"
+  held_encoding=$(function_body_encoding "$fn")
+  expect "the function's BODY_ENCODING is $want_encoding, as the deploy writes it (on unless a deploy named BODY_ENCODING=off)" "$want_encoding" "$held_encoding"
+  if [ "$held_encoding" = on ]; then EDGE_SEALED=1; else EDGE_SEALED=0; fi
   expect "the function's APP_ORIGIN is the app's address, which its passkeys are bound to" yes "$(function_origin_verdict "$fn" "$APP_ADDRESS")"
   expect "the function reaches c-storage at the box's private address" yes \
     "$([ "$(function_url "$fn")" = "http://$BOX_LISTEN_ADDR:$BOX_PORT" ] && echo yes || echo no)"
@@ -250,6 +253,10 @@ else
   edge GET /index.html
   index_commit=$(meta_commit "$EDGE_HEADERS")
   expect "/health, the function's description and index.html's metadata name one commit" yes "$(commits_agree "$HEALTH_BUILD" "$fn_commit" "$index_commit")"
+  # The deploy's two halves, read back: the served page carries the body-encoding meta exactly when the function holds on,
+  # so a page that sends plain never meets a function that refuses it, nor a sealing page one that cannot open it.
+  expect "index.html carries the body-encoding meta exactly when the function holds on (the function holds ${held_encoding:-none})" "$([ "$held_encoding" = on ] && echo yes || echo no)" \
+    "$(grep -qE '<meta name="credo-body-encoding" content="on"' <<<"$EDGE_BODY" && echo yes || echo no)"
   door_reads "$APP_ADDRESS" "$API_ADDRESS"
 fi
 
@@ -258,6 +265,8 @@ if [ "$LAYER4" = 0 ]; then
   echo "skipped: $ENVNAME's stack holds no layer four yet"
 elif [ "$READS_ONLY" = 1 ]; then
   echo "skipped: reads only, so no client of the check's own is made or swept, and the reads that need one wait"
+  # The function is not read in this mode: the six reads are made in the mode the deploy writes.
+  if [ "$(body_encoding_of "$ENVNAME")" = on ]; then EDGE_SEALED=1; else EDGE_SEALED=0; fi
   edge_reads_open "$APP_ADDRESS"
 else
   bff_env_read

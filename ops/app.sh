@@ -9,7 +9,7 @@
 #   (APP_ORIGIN is the app's address: a passkey is bound to it); then sends the bundle and compares the
 #   function's CodeSha256 with the one sent; only then sets the function's description to the commit;
 #   sends the UI's files, index.html last, with the commit in its metadata.
-#   The body encoding is on in production and off on ridge (lib.sh's body_encoding_of, by INVENTED_ENVS), unless BODY_ENCODING=on|off
+#   The body encoding is on in every deployed environment, ridge as production (lib.sh's body_encoding_of), unless BODY_ENCODING=on|off
 #   is named in this run's own environment: the function is given it (bff_settings_set) and the index.html sent carries
 #   the page's meta exactly when it is on (the product's `ridge_cli page`), so the function and the page agree.
 #   In the job: APP_BUNDLE (the bundle's index.js) and APP_UI_DIR (the UI's built folder) name what the

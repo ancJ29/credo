@@ -56,6 +56,10 @@ cleanup_extra() {
 log_start keys "$ENVNAME"
 mkwork
 real_ok "$ENVNAME" "it replaces one key and reads the old value back refused, and changes nothing else"
+# The last reads are made in the mode the function holds, as a page would: sealed when it is on. A kind that writes the
+# function's settings sets it again from what it wrote (lib.sh's bff_settings_set).
+encoding=$(body_encoding_of "$ENVNAME") || exit 1
+if [ "$encoding" = on ]; then EDGE_SEALED=1; else EDGE_SEALED=0; fi
 
 step "a person's terminal, and main's code"
 [ "${GITHUB_ACTIONS:-}" != true ] || die "keys.sh is run by a person at a terminal, never by a job: the deploy role holds no right to change a stack or the box's keys"
