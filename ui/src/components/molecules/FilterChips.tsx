@@ -1,8 +1,12 @@
-import { type ReactNode, useCallback, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
+import { FilterChip } from '../atoms/FilterChip';
 import classes from './FilterChips.module.css';
 
-/** A list’s filter chips in one sideways row, 8 px apart, named as a group for a reader of the screen. Where the chips run past the row’s edge the row scrolls and its end fades, so a chip nobody sees is not hidden; the fade goes once the last chip is in view. */
-export function FilterChips({ label, children }: { label: string; children: ReactNode }) {
+// One chip of the row: its key, the filter’s name, the choice’s words once one is set, and what a press does.
+type ChipSpec = { key: string; label: string; value?: string; onClick: () => void };
+
+/** A list’s filter chips (a `FilterChip` each) in one sideways row, 8 px apart, named as a group for a reader of the screen. Where the chips run past the row’s edge the row scrolls and its end fades, so a chip nobody sees is not hidden; the fade goes once the last chip is in view. */
+export function FilterChips({ label, chips }: { label: string; chips: ChipSpec[] }) {
   const row = useRef<HTMLDivElement>(null);
   const [more, setMore] = useState(false);
   const measure = useCallback(() => {
@@ -14,11 +18,13 @@ export function FilterChips({ label, children }: { label: string; children: Reac
     const watch = new ResizeObserver(measure);
     watch.observe(row.current!);
     return () => watch.disconnect();
-  }, [measure, children]);
+  }, [measure, chips.length]);
   return (
     <div className={classes.wrap}>
       <div ref={row} className={classes.row} role="group" aria-label={label} onScroll={measure}>
-        {children}
+        {chips.map(({ key, ...chip }) => (
+          <FilterChip key={key} {...chip} />
+        ))}
       </div>
       {more && <div className={classes.fade} data-testid="chips-fade" aria-hidden />}
     </div>

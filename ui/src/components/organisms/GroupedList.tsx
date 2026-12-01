@@ -5,7 +5,7 @@ import { ListRow, type RowAct } from '../atoms/ListRow';
 import classes from './GroupedList.module.css';
 
 // One record of a group: its key, and what its row says and does.
-export type GroupRow = {
+type GroupRow = {
   key: string;
   lead?: ReactNode;
   name: string;

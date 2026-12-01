@@ -78,6 +78,16 @@ import {
 } from './Pages';
 import { TicksPageStates } from './TicksPageStates';
 import {
+  FilterChipStates,
+  FilterChipsStates,
+  GroupedListStates,
+  ListHeadStates,
+  ListRowStates,
+  PickerSheetStates,
+  PullMarkStates,
+  TitleRowStates,
+} from './PhoneParts';
+import {
   ActionButtonStates,
   ActionRowStates,
   CopyTextStates,
@@ -106,7 +116,6 @@ import {
 } from './Contract';
 import {
   IconActionStates,
-  FilterSheetStates,
   RecordListStates,
   ColumnMenuStates,
   SheetStates,
@@ -442,11 +451,7 @@ function PageHeaderSample({ state }: { state: string }) {
         <PageHeader
           title={words.person}
           lead={
-            <PersonAvatar
-              name={words.person}
-              letters={avatarLetters(words.person)}
-              place="page"
-            />
+            <PersonAvatar name={words.person} letters={avatarLetters(words.person)} place="page" />
           }
           tags={<Tag>{words.shortName}</Tag>}
           status="active"
@@ -785,7 +790,7 @@ export const ENTRIES: Entry[] = [
     kind: KIND_OF_PAGE,
     name: 'The list page',
     description:
-      'A list of records, drawn from parts only: the title with its acts beside it, a kind’s records in a table, the staff list filtered by a status chip, the staff list acting from its rows (a table with quick acts, rows, its quick view open), empty with its add, loading, failed, and at a phone’s width a card each row.',
+      'A list of records, drawn from parts only: the title with its acts beside it, a kind’s records in a table, the staff list filtered by a status chip, the staff list acting from its rows (a table with quick acts, rows, its quick view open), empty with its add, loading, failed, and at a phone’s width the staff list drawn from the phone’s parts.',
     props:
       'PageShell · ActionRow · ActionButton · ListTable · DataTable · StatusBadge · PageState · Panel',
     useWhen: [
@@ -802,7 +807,7 @@ export const ENTRIES: Entry[] = [
       'A kind’s records in ListTable, any other table in DataTable.',
       'A status as a StatusBadge column.',
       'Empty said by PageState with its add.',
-      'At the phone’s width a card a row, the name and its chip first, the other columns as captions.',
+      'At the phone’s width, from the phone’s parts: ListHead (the title, the search behind its icon, the add as the brand’s icon), SideSwitch with live counts for a status that splits the list, one FilterChip a filter in FilterChips, each opening a PickerSheet that applies at once, GroupedList of ListRows with their acts on a left swipe, a pull from the top to refresh, and a foot with “Clear filters” while anything narrows.',
       'A switch that changes a record asks first: a press opens the confirm and the switch stays as it was until it is confirmed.',
     ],
     states: ListPageStates,
@@ -1286,9 +1291,9 @@ export const ENTRIES: Entry[] = [
     name: 'PersonAvatar',
     kind: 'Marks',
     description:
-      'A person’s picture: their photo, or their letters on a tone made from their name. It is drawn small in a list’s row and large on the person’s page (smaller on a phone); its letters are a mark beside the name, so a reader of the screen skips them, and its photo is named by the person. Given an act to change the photo, it draws a camera at its corner, named for what it does.',
+      'A person’s picture: their photo, or their letters on a tone made from their name. It is drawn small in a table’s or a tablet row’s, 40 px in a phone list’s row, and large on the person’s page (smaller on a phone); its letters are a mark beside the name, so a reader of the screen skips them, and its photo is named by the person. Given an act to change the photo, it draws a camera at its corner, named for what it does.',
     props:
-      "name: string · letters: string · photo?: string | null · place: 'row' | 'page' · onChange?: () => void",
+      "name: string · letters: string · photo?: string | null · place: 'row' | 'list' | 'page' · onChange?: () => void",
     useWhen: [
       'A person is shown with a picture beside their name, in a list’s row or on their page, where the company keeps avatars.',
       'The person’s page lets the photo be changed from the avatar itself: give it the act, and its camera is drawn.',
@@ -1352,7 +1357,7 @@ export const ENTRIES: Entry[] = [
     name: 'SideSwitch',
     kind: 'Forms',
     description:
-      "A switch between the sides of one card: one of a few sides shown at a time, the chosen one marked, each side's words on its own segment across the card's width. It holds nothing: the screen says which side is chosen.",
+      "A switch between the sides of one card: one of a few sides shown at a time, the chosen one marked, each side's words on its own segment across the card's width, and after them its count in muted text where it is given one. It is 44 px tall on a phone. It holds nothing: the screen says which side is chosen.",
     props: 'label: string · value: string · sides: Side[] · onChange: (value: string) => void',
     useWhen: [
       'One card shows the same kind of thing from two sides, as what was done to a person and what the person did.',
@@ -1434,9 +1439,9 @@ export const ENTRIES: Entry[] = [
     name: 'IconAction',
     kind: 'Buttons',
     description:
-      'An act drawn as its icon alone, named by its words for a reader of the screen and as a tip under the pointer: pressed, or followed to an address outside the app (a phone call’s `tel:`). Framed in the default look where it stands among buttons, bare in a table’s row, and filled where it is a record’s main act.',
+      'An act drawn as its icon alone, named by its words for a reader of the screen and as a tip under the pointer: pressed, followed to an address in the app (`to`) or to one outside it (a phone call’s `tel:`). Framed in the default look where it stands among buttons, bare in a table’s row, filled where it is a record’s main act, and in the brand’s colour (`accent`) where it is a phone title row’s main act. It is 44 px square on a phone.',
     props:
-      'label: string · icon: ReactNode · onClick?: () => void · href?: string · framed?: boolean · main?: boolean · describedBy?: string',
+      'label: string · icon: ReactNode · onClick?: () => void · href?: string · to?: string · framed?: boolean · main?: boolean · accent?: boolean · describedBy?: string',
     useWhen: [
       'A row’s quick act, where the icon says it and the table has no room for words: the QR code, the password, a call.',
     ],
@@ -1895,13 +1900,138 @@ export const ENTRIES: Entry[] = [
     states: DialogStates,
   },
   {
+    group: 'Atoms',
+    name: 'FilterChip',
+    kind: 'Buttons',
+    description:
+      'One filter of a list as a chip: its name and a chevron while nothing is chosen ("Department ▾"), a check, the choice’s words and the chevron once one is ("✓ Warehouse ▾", in the brand’s tint), so the filter’s state is read without opening it. Pressing it asks the screen to open the filter’s sheet. It is 36 px drawn and 44 px to press, and a reader of the screen hears its name with the choice.',
+    props: 'label: string · value?: string · onClick: () => void',
+    useWhen: ['A phone’s list can be narrowed by a filter that is not its status: one chip each.'],
+    dontUseWhen: [
+      'The list’s status, which splits it in two: that is SideSwitch’s.',
+      'A filter on a tablet or a PC, where the page has room for a select.',
+    ],
+    instead: 'SideSwitch',
+    states: FilterChipStates,
+  },
+  {
+    group: 'Atoms',
+    name: 'ListRow',
+    kind: 'Lists',
+    description:
+      'One record of a phone’s list: 64 px, its picture, its name and under it one muted line (or a placeholder in italic where that is empty), a tag after the line, a divider inset to the words. It is one press that opens the record. The acts it is given wait behind it: a left swipe slides the row over them, and they follow the row in the tab order. It holds no state: the screen says whether it is open.',
+    props:
+      'lead?: ReactNode · name: string · line?: string · placeholder?: string · tag?: ReactNode · first?: boolean · acts?: RowAct[] · swiped: boolean · onSwiped: (open: boolean) => void · onOpen: () => void',
+    useWhen: [
+      'A phone’s list of people or records, each opening its page and having one or two other acts.',
+    ],
+    dontUseWhen: [
+      'A list on a tablet or a PC: that is RecordList’s rows and table.',
+      'A row that only goes on to another page, with an icon and an arrow: that is MenuRow’s.',
+    ],
+    instead: 'RecordList',
+    states: ListRowStates,
+  },
+  {
+    group: 'Atoms',
+    name: 'PullMark',
+    kind: 'Marks',
+    description:
+      'The spinner a pull from the top draws, above the list it refreshes: as tall as the pull while a finger pulls, fading in as it goes, and a steady 40 px while the copy checks. It draws nothing at rest.',
+    props: 'offset: number · checking: boolean · label: string',
+    useWhen: ['A phone’s list refreshes by a pull from its top, with `usePull`.'],
+    dontUseWhen: [
+      'A page that is loading for the first time: that is PageState’s loading.',
+      'A button that is busy: that is ActionButton’s `busy`.',
+    ],
+    instead: 'PageState',
+    states: PullMarkStates,
+  },
+  {
+    group: 'Molecules',
+    name: 'FilterChips',
+    kind: 'Navigation',
+    description:
+      'A list’s filter chips in one sideways row, 8 px apart, named as a group for a reader of the screen. Where the chips run past the row’s edge the row scrolls and its end fades, so a chip nobody sees is not hidden; the fade goes once the last chip is in view.',
+    props: 'label: string · chips: ChipSpec[]',
+    useWhen: ['A phone’s list has one chip a filter: put them all in this row.'],
+    dontUseWhen: [
+      'Tabs that are pages of a screen: that is PageTabs’s.',
+      'Chips that remove a filter: a set chip is FilterChip’s, and its sheet takes it away.',
+    ],
+    instead: 'FilterChip',
+    states: FilterChipsStates,
+  },
+  {
+    group: 'Molecules',
+    name: 'TitleRow',
+    kind: 'Navigation',
+    description:
+      'A phone page’s one title row, 44 px tall: the way back at its start where the page is a record’s, the title where it is a list’s (a level-2 heading at the list title’s size, kept to one line), and the page’s icon acts at its end, the last of them its main act in the brand’s colour.',
+    props: 'title?: string · back?: { to: string; label: string } · acts?: ReactNode',
+    useWhen: ['A phone page needs its title and its icon acts on one line.'],
+    dontUseWhen: [
+      'A page on a tablet or a PC: that is PageHeader’s.',
+      'A list’s title with its search: that is ListHead’s.',
+    ],
+    instead: 'ListHead',
+    states: TitleRowStates,
+  },
+  {
+    group: 'Organisms',
+    name: 'ListHead',
+    kind: 'Navigation',
+    description:
+      'A phone list’s title row: the title, a search behind its icon and the page’s add as the last icon in the brand’s colour. The search icon turns the row into the search box, focused, with a cancel at its end that empties the words and gives the title back. The box says a search only once a syllable is whole.',
+    props:
+      'title: string · searching: boolean · onSearching: (searching: boolean) => void · typed: string · onType: (text: string) => void · onSearch: (text: string) => void · words: { open, box, hint, cancel } · add?: { label: string; to: string }',
+    useWhen: ['A phone page that lists records with a search and an add.'],
+    dontUseWhen: [
+      'A record’s page: that is TitleRow with its way back.',
+      'A list that is always searched, with its box always shown: that is a TextInput in the page.',
+    ],
+    instead: 'TitleRow',
+    states: ListHeadStates,
+  },
+  {
+    group: 'Organisms',
+    name: 'PickerSheet',
+    kind: 'Overlays',
+    description:
+      'The pick of one value for one filter, as a bottom sheet drawn where it stands, never in a portal: a grab handle, the filter’s name as its title with a close, and one row of 52 px a choice, each a radio with its words and, at its end, how many records it keeps; the chosen row on the brand’s tint. A press applies the choice and closes the sheet; the scrim, the close, Escape and a pull down on the handle close it unchanged.',
+    props:
+      'opened: boolean · onClose: () => void · title: string · choices: PickerChoice[] · chosen: string · onPick: (value: string) => void',
+    useWhen: ['A chip of a phone’s list is pressed: the choices of its filter.'],
+    dontUseWhen: [
+      'A record’s quick view: that is Sheet’s.',
+      'Several settings to set together, with a button to apply: a form page.',
+    ],
+    instead: 'Sheet',
+    states: PickerSheetStates,
+  },
+  {
+    group: 'Organisms',
+    name: 'GroupedList',
+    kind: 'Lists',
+    description:
+      'A phone’s list as plain rows under small grey capitals, one header a group, no divider above a group’s first row, running to the screen’s edges, and a foot the screen gives it. One row is swiped open at a time: a press anywhere else closes it.',
+    props: 'groups: RowGroup[] · foot?: ReactNode',
+    useWhen: ['A phone’s list of records that fall into groups (a department, a day).'],
+    dontUseWhen: [
+      'A list on a tablet or a PC: that is RecordList’s.',
+      'Records in no groups, with no swipe: a list of MenuRows in a panel.',
+    ],
+    instead: 'RecordList',
+    states: GroupedListStates,
+  },
+  {
     group: 'Organisms',
     name: 'RecordList',
     kind: 'Lists',
     description:
-      'The records of a list at every width: from 1200 a table (the person, the columns it is given, the status and the quick acts as icons), from 768 one row a record, below 768 one card a record. A row keeps the first quick act and the card words it; the others join the top of the menu. A list that is `compact` draws its phone card as one press: the name, one dimmed line (the record’s `card`) and one act or chip at the right, the whole card opening the record; the menu, the status and the bottom row stay on the wider forms. Each record gives its parts and the list places them, in the same order at every width; a note under the list says what is shown. In the table a column may carry a control after its heading (a column menu), the person’s being `personControl`, and a list given `storeAs` lets each column be resized, the widths kept on this device only.',
+      'The records of a list at every width: from 1200 a table (the person, the columns it is given, the status and the quick acts as icons), from 768 one row a record, below 768 one card a record. A row keeps the first quick act and the card words it; the others join the top of the menu. Each record gives its parts and the list places them, in the same order at every width; a note under the list says what is shown. In the table a column may carry a control after its heading (a column menu), the person’s being `personControl`, and a list given `storeAs` lets each column be resized, the widths kept on this device only.',
     props:
-      'words: RecordWords · columns: Column[] · personControl?: ReactNode · storeAs?: string · items: RecordItem[] · note?: string[] · compact?: boolean',
+      'words: RecordWords · columns: Column[] · personControl?: ReactNode · storeAs?: string · items: RecordItem[] · note?: string[]',
     useWhen: [
       'A list of people or records acts from its rows: a switch, quick acts, a menu, and a name that opens a quick view.',
     ],
@@ -1929,24 +2059,6 @@ export const ENTRIES: Entry[] = [
     ],
     instead: 'Dialog',
     states: SheetStates,
-  },
-  {
-    group: 'Organisms',
-    name: 'FilterSheet',
-    kind: 'Overlays',
-    description:
-      'A list’s filters on a phone: a bottom sheet drawn where it stands, never in a portal, as `Sheet` is, as tall as its filters (never over nine tenths of the screen). Its title names it, the filters it is given stand one under another (each names itself), and its foot, which stays in view, holds the quiet act that clears them at the start and "Done" at the end. It holds no filter’s state: a choice narrows the list at once, on the screen’s own.',
-    props:
-      'opened: boolean · onClose: () => void · title: string · clear: FilterClear · children: ReactNode',
-    useWhen: [
-      'A phone’s list has several filters that would take the first screen if drawn above it.',
-    ],
-    dontUseWhen: [
-      'A record’s quick view: that is Sheet’s.',
-      'One filter of a list with room for it: that is the select or search itself, in the page.',
-    ],
-    instead: 'Sheet',
-    states: FilterSheetStates,
   },
   {
     group: 'Organisms',

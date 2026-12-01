@@ -224,6 +224,12 @@ export const GUIDELINE: {
         followed: 'yes',
       },
       {
+        says: 'On a phone’s title row the page’s one main act is its icon in the brand’s colour (IconAction’s `accent`), never a filled button.',
+        why: 'The row stays one line of 44 px, and the page has one main act, which the brand’s colour marks.',
+        heldBy: { check: 'ui/src/components/atoms/IconAction.test.tsx' },
+        followed: 'yes',
+      },
+      {
         says: 'A kind of page (a list, a detail, a form) is written when its first page is built, from the page base’s slots, and a person looks at it before a second page of that kind is built.',
         why: 'A kind guessed before any page needs it is a second way; one drawn from a real first page, judged once, is the pattern the next pages copy.',
         heldBy: 'review',
@@ -729,13 +735,21 @@ export const GUIDELINE: {
           is: 'content',
           line: 'The words that mark the record, after the title; none draws none.',
         },
+        {
+          prop: 'head',
+          is: 'content',
+          line: 'A phone’s own title row, drawn in place of the way back and the heading (a list’s ListHead); none draws them.',
+        },
         { prop: 'children', is: 'content', line: 'The page’s body, drawn when its data is ready.' },
       ],
       decides: [
         { what: 'The title’s style.', from: [{ table: 'TYPE', key: 'pageTitle' }] },
         {
-          what: 'The gap between the heading row and the body.',
-          from: [{ table: 'SPACING', key: 'lg' }],
+          what: 'The gap between the heading row and the body: the larger, but the smaller under a phone’s own title row.',
+          from: [
+            { table: 'SPACING', key: 'lg' },
+            { table: 'SPACING', key: 'xs' },
+          ],
         },
       ],
       fixes: [
@@ -1439,7 +1453,11 @@ export const GUIDELINE: {
       part: 'SideSwitch',
       takes: [
         { prop: 'label', is: 'content', line: 'The switch’s name, for a reader of the screen.' },
-        { prop: 'sides', is: 'content', line: 'The sides: each its key and its words.' },
+        {
+          prop: 'sides',
+          is: 'content',
+          line: 'The sides: each its key and its words, and its count where it has one.',
+        },
         { prop: 'value', is: 'content', line: 'The key of the side shown now.' },
         {
           prop: 'onChange',
@@ -1451,10 +1469,13 @@ export const GUIDELINE: {
       fixes: [
         'Its look: Mantine’s segmented control, small, across the whole width of its card, the chosen side marked.',
         'Its order: the sides as given, the first at the start.',
+        'A side’s count: after its words, in muted text.',
+        'Its height: 44 px on a phone.',
       ],
       states: [
         { name: 'First side', line: 'The first side is chosen and marked.' },
         { name: 'Second side', line: 'The second side is chosen and marked.' },
+        { name: 'With counts', line: 'Each side’s count after its words.' },
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/components/atoms/SideSwitch.test.tsx' },
@@ -1954,7 +1975,7 @@ export const GUIDELINE: {
         {
           prop: 'place',
           is: 'meaning',
-          line: 'Where it sits: a list’s row, or the person’s page.',
+          line: 'Where it sits: a table’s row, a phone list’s row, or the person’s page.',
         },
         {
           prop: 'onChange',
@@ -1967,6 +1988,7 @@ export const GUIDELINE: {
           what: 'Its size, from where it sits.',
           from: [
             { table: 'SIZES', key: 'avatarRow' },
+            { table: 'SIZES', key: 'avatarList' },
             { table: 'SIZES', key: 'avatarPage' },
             { table: 'SIZES', key: 'avatarPagePhone' },
           ],
@@ -1980,9 +2002,15 @@ export const GUIDELINE: {
         'Its camera: a round button at the bottom corner in the default look, named for what it does in the language shown, drawn only where an act is given.',
       ],
       states: [
-        { name: 'A photo', line: 'The photo, at both places.' },
-        { name: 'Two letters', line: 'Two letters on a tone, at both places.' },
-        { name: 'One letter', line: 'One letter on a tone, at both places.' },
+        { name: 'A photo', line: 'The photo, at each place.' },
+        {
+          name: 'Two letters',
+          line: 'The first letter of the first word and of the last word on a tone, at each place.',
+        },
+        {
+          name: 'One letter',
+          line: 'One letter on a tone, for a name of one word, at each place.',
+        },
         { name: 'A camera', line: 'The photo with the camera at its corner, a press changing it.' },
       ],
       serves: 'A screen picks parts, never a style',
@@ -2081,20 +2109,34 @@ export const GUIDELINE: {
           line: 'That it stands among buttons and wears the default look, not the bare one of a table’s row.',
         },
         {
+          prop: 'to',
+          is: 'content',
+          line: 'An address in the app: it is then a router link.',
+        },
+        {
           prop: 'main',
           is: 'meaning',
           line: 'That it is a record’s main act (approving a waiting company) and is drawn filled, the one filled act of its row.',
         },
+        {
+          prop: 'accent',
+          is: 'meaning',
+          line: 'That it is a phone title row’s main act: the bare icon in the brand’s colour, never filled.',
+        },
       ],
       decides: [],
       fixes: [
-        'Its size: the height of a small input, so it lines up with the menu button beside it.',
+        'Its size: the height of a small input from 768, so it lines up with the menu button beside it, and 44 px square on a phone.',
         'Its tip: drawn where it stands, never in a portal, so a screen’s markup holds it.',
       ],
       states: [
         { name: 'An act', line: 'An icon pressed, named by its words.' },
         { name: 'A call', line: 'A framed icon that follows a `tel:` address.' },
         { name: 'A main act', line: 'A filled icon: the record’s main act.' },
+        {
+          name: 'A title row’s add',
+          line: 'A bare icon in the brand’s colour, following an address in the app.',
+        },
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/components/atoms/IconAction.test.tsx' },
@@ -2164,11 +2206,6 @@ export const GUIDELINE: {
           is: 'content',
           line: 'The lines under the list that say what is shown; none draws none.',
         },
-        {
-          prop: 'compact',
-          is: 'meaning',
-          line: 'Whether the phone’s card is one press: the name over one dimmed line (each record’s `card`) and one act or chip at the right, and nothing else.',
-        },
       ],
       decides: [
         { what: 'The gap between a card’s parts.', from: [{ table: 'SPACING', key: 'md' }] },
@@ -2192,10 +2229,6 @@ export const GUIDELINE: {
         {
           name: 'Cards',
           line: 'On a phone: one card a record, with the status, the act in words and the call.',
-        },
-        {
-          name: 'One-press cards',
-          line: 'On a phone, where the list is compact: the whole card opens the record, with its one act at the right (the QR code, else the call) or, for a person who left, a chip in its place and the card dimmed.',
         },
         {
           name: 'Plain titles',
@@ -2268,45 +2301,6 @@ export const GUIDELINE: {
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/components/organisms/Sheet.test.tsx' },
-      followed: { item: 651 },
-      used: true,
-    },
-    {
-      part: 'FilterSheet',
-      takes: [
-        { prop: 'opened', is: 'meaning', line: 'Whether it is open over its list.' },
-        {
-          prop: 'onClose',
-          is: 'content',
-          line: 'What it does when it is closed ("Done" and the close button both).',
-        },
-        { prop: 'title', is: 'content', line: 'Its name, which names the dialog.' },
-        {
-          prop: 'clear',
-          is: 'content',
-          line: 'The quiet act at the foot’s start that clears the filters: its words and what it does.',
-        },
-        {
-          prop: 'children',
-          is: 'content',
-          line: 'The filters, one under another; each names itself and narrows the list at once.',
-        },
-      ],
-      decides: [{ what: 'Its title’s weight.', from: [{ table: 'WEIGHTS', key: 'emphasis' }] }],
-      fixes: [
-        'Its place: from the bottom of the screen, as tall as its filters and never over nine tenths of it, drawn where it stands, never in a portal.',
-        'Its foot stays in view while the filters scroll: the clearing act at the start, “Done” (filled) at the end.',
-        'Its close button: named in the language shown.',
-        'It keeps no filter’s state: the screen holds the choices.',
-      ],
-      states: [
-        {
-          name: 'Bottom sheet',
-          line: 'On a phone: the filters under a title, the clearing act and “Done” at the foot.',
-        },
-      ],
-      serves: 'A screen picks parts, never a style',
-      heldBy: { check: 'ui/src/components/organisms/FilterSheet.test.tsx' },
       followed: { item: 651 },
       used: true,
     },
@@ -2747,6 +2741,329 @@ export const GUIDELINE: {
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/design-system/guideline.test.ts' },
       followed: { item: 651 },
+      used: true,
+    },
+    {
+      part: 'TitleRow',
+      takes: [
+        {
+          prop: 'title',
+          is: 'content',
+          line: 'The page’s title; none draws no heading (a record’s row starts with its way back).',
+        },
+        {
+          prop: 'back',
+          is: 'content',
+          line: 'The way back at the row’s start: its address and its words; none draws none.',
+        },
+        {
+          prop: 'acts',
+          is: 'content',
+          line: 'The icon acts at the row’s end, the last the page’s main act.',
+        },
+      ],
+      decides: [
+        { what: 'The title’s style.', from: [{ table: 'TYPE', key: 'listTitle' }] },
+        { what: 'The back arrow’s size.', from: [{ table: 'ICON_SIZES', key: 'bar' }] },
+      ],
+      fixes: [
+        'Its height: 44 px, the title on one line (cut short, never wrapped), the acts at the end.',
+        'The title is a level-2 heading, so a page keeps one title the walk finds.',
+      ],
+      states: [
+        { name: 'A list’s title', line: 'The title at the start and its acts at the end.' },
+        { name: 'With a way back', line: 'The way back at the start, and no title.' },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/components/molecules/TitleRow.test.tsx' },
+      followed: 'yes',
+      used: true,
+    },
+    {
+      part: 'ListHead',
+      takes: [
+        { prop: 'title', is: 'content', line: 'The list’s title.' },
+        {
+          prop: 'searching',
+          is: 'meaning',
+          line: 'Whether the search box has taken the row’s place.',
+        },
+        {
+          prop: 'onSearching',
+          is: 'content',
+          line: 'What it does when the search icon or the cancel is pressed.',
+        },
+        { prop: 'typed', is: 'content', line: 'The words in the box, as the screen holds them.' },
+        { prop: 'onType', is: 'content', line: 'What it does at every change of the box’s words.' },
+        {
+          prop: 'onSearch',
+          is: 'content',
+          line: 'What it does when the words to search for change: once a syllable is whole, and with none on cancel.',
+        },
+        {
+          prop: 'words',
+          is: 'content',
+          line: 'The search icon’s name, the box’s name and hint, and the cancel’s word.',
+        },
+        {
+          prop: 'add',
+          is: 'content',
+          line: 'The page’s add: its words and the address it opens; none draws none.',
+        },
+      ],
+      decides: [
+        {
+          what: 'The icons’ size.',
+          from: [
+            { table: 'ICON_SIZES', key: 'bar' },
+            { table: 'ICON_SIZES', key: 'field' },
+          ],
+        },
+      ],
+      fixes: [
+        'Its search: behind an icon; pressed, it takes the whole row, focused, with a quiet cancel at the end that empties the words and gives the title back.',
+        'Its add: the last icon of the title row, in the brand’s colour, never a filled button.',
+        'Its box keeps a Vietnamese syllable whole: a search is said only once the letter is composed.',
+      ],
+      states: [
+        { name: 'Title', line: 'The title, the search icon and the add.' },
+        { name: 'Search open', line: 'The box, focused, with its words and the cancel.' },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/components/organisms/ListHead.test.tsx' },
+      followed: 'yes',
+      used: true,
+    },
+    {
+      part: 'FilterChip',
+      takes: [
+        {
+          prop: 'label',
+          is: 'content',
+          line: 'The filter’s name, which a chip not set shows and a reader of the screen always hears.',
+        },
+        {
+          prop: 'value',
+          is: 'content',
+          line: 'The words of the choice set; none leaves the chip unset.',
+        },
+        {
+          prop: 'onClick',
+          is: 'content',
+          line: 'What it does when pressed: open the filter’s sheet.',
+        },
+      ],
+      decides: [
+        { what: 'Its set look’s text weight.', from: [{ table: 'WEIGHTS', key: 'emphasis' }] },
+        {
+          what: 'The check’s and the chevron’s size.',
+          from: [{ table: 'ICON_SIZES', key: 'inline' }],
+        },
+      ],
+      fixes: [
+        'Unset: the name and a chevron, on the surface, in a strong grey line.',
+        'Set: a check, the choice’s words and a chevron, on the brand’s tint, in the brand’s line.',
+        'Its size: 36 px drawn and 44 px to press (the press reaches 4 px above and below).',
+        'It tells a reader of the screen it opens a dialog, and names the filter with its choice.',
+      ],
+      states: [
+        { name: 'Unset', line: 'The name and the chevron.' },
+        { name: 'Set', line: 'A check, the choice and the chevron, in the brand’s tint.' },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/components/atoms/FilterChip.test.tsx' },
+      followed: 'yes',
+      used: true,
+    },
+    {
+      part: 'FilterChips',
+      takes: [
+        { prop: 'label', is: 'content', line: 'The row’s name for a reader of the screen.' },
+        {
+          prop: 'chips',
+          is: 'content',
+          line: 'The chips, one a filter: each its key, the filter’s name, the choice’s words where one is set, and what a press does.',
+        },
+      ],
+      decides: [{ what: 'The gap between chips.', from: [{ table: 'SPACING', key: 'xs' }] }],
+      fixes: [
+        'One line, scrolling sideways where the chips overflow, its scrollbar hidden.',
+        'Its edge fades where more chips lie past it, and the fade goes once the last chip is in view.',
+      ],
+      states: [
+        {
+          name: 'Overflowing',
+          line: 'More chips than the width holds: the row scrolls and its end fades.',
+        },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/components/molecules/FilterChips.test.tsx' },
+      followed: 'yes',
+      used: true,
+    },
+    {
+      part: 'PickerSheet',
+      takes: [
+        { prop: 'opened', is: 'meaning', line: 'Whether it is open over its list.' },
+        {
+          prop: 'onClose',
+          is: 'content',
+          line: 'What it does when it is closed unchanged (the scrim, the close, Escape, a pull down on the handle).',
+        },
+        { prop: 'title', is: 'content', line: 'The filter’s name: the dialog’s title.' },
+        {
+          prop: 'choices',
+          is: 'content',
+          line: 'The choices: each its key, its words and how many records it keeps.',
+        },
+        { prop: 'chosen', is: 'content', line: 'The key of the choice set now.' },
+        {
+          prop: 'onPick',
+          is: 'content',
+          line: 'What it does when a choice is pressed: the screen applies it and closes the sheet.',
+        },
+      ],
+      decides: [{ what: 'Its title’s style.', from: [{ table: 'TOKENS', key: 'dialogTitle' }] }],
+      fixes: [
+        'Its place: from the bottom of the screen, as tall as its choices and never over nine tenths of it, drawn where it stands, never in a portal; a grab handle on top, a pull down on it closes the sheet.',
+        'Its rows: 52 px, a radio, the words and, at the end in muted text, the count; the chosen row on the brand’s tint.',
+        'A press applies at once: there is no “Done” and no “Apply”.',
+        'The row is named by its words alone, its count its description.',
+      ],
+      states: [
+        {
+          name: 'A choice made',
+          line: 'Closed until the chip is pressed; a row pressed is chosen and closes the sheet.',
+        },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/components/organisms/PickerSheet.test.tsx' },
+      followed: 'yes',
+      used: true,
+    },
+    {
+      part: 'ListRow',
+      takes: [
+        { prop: 'lead', is: 'content', line: 'The row’s picture (the avatar); none draws none.' },
+        {
+          prop: 'name',
+          is: 'content',
+          line: 'The record’s name: what a reader of the screen calls the row.',
+        },
+        {
+          prop: 'line',
+          is: 'content',
+          line: 'The one muted line under the name; empty draws the placeholder.',
+        },
+        {
+          prop: 'placeholder',
+          is: 'content',
+          line: 'What stands in italic where the line is empty.',
+        },
+        { prop: 'tag', is: 'content', line: 'A tag after the line; none draws none.' },
+        {
+          prop: 'first',
+          is: 'meaning',
+          line: 'That it is a group’s first row, which has no divider above it.',
+        },
+        {
+          prop: 'acts',
+          is: 'content',
+          line: 'The acts a left swipe shows: each its words, its icon and what it does or the address it follows.',
+        },
+        { prop: 'swiped', is: 'meaning', line: 'Whether the row is slid open over its acts.' },
+        {
+          prop: 'onSwiped',
+          is: 'content',
+          line: 'What it does when a swipe, a press or a focus on an act opens or closes it.',
+        },
+        { prop: 'onOpen', is: 'content', line: 'What it does when pressed: open the record.' },
+      ],
+      decides: [
+        { what: 'The name’s weight.', from: [{ table: 'WEIGHTS', key: 'emphasis' }] },
+        {
+          what: 'The picture’s size, in a person’s row.',
+          from: [{ table: 'SIZES', key: 'avatarList' }],
+        },
+      ],
+      fixes: [
+        'Its size: 64 px, 16 at the sides and 12 between the parts; its divider is inset to the words.',
+        'It is one press, named by the name alone, the line its description; the name is never drawn as a link.',
+        'Its swipe: a drag to the left, more across than down, slides the row over its acts (80 px each, icon over words, the first on the brand’s colour, the others on the sunken grey); a vertical drag still scrolls the page.',
+        'Its acts follow the row in the tab order, and the row slides open while one holds the focus.',
+      ],
+      states: [
+        { name: 'Plain', line: 'A picture, the name and its line.' },
+        { name: 'Placeholder', line: 'No line: the placeholder in italic.' },
+        { name: 'With a tag', line: 'A tag after the line.' },
+        { name: 'Swiped open', line: 'Slid to the left over its two acts.' },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/components/atoms/ListRow.test.tsx' },
+      followed: 'yes',
+      used: true,
+    },
+    {
+      part: 'PullMark',
+      takes: [
+        {
+          prop: 'offset',
+          is: 'content',
+          line: 'How far a finger has pulled the page, in px; the mark is as tall as the pull.',
+        },
+        {
+          prop: 'checking',
+          is: 'meaning',
+          line: 'Whether the copy is being checked after a pull.',
+        },
+        { prop: 'label', is: 'content', line: 'The mark’s name for a reader of the screen.' },
+      ],
+      decides: [],
+      fixes: [
+        'It draws nothing at rest.',
+        'While a finger pulls it fades in with the pull; while the copy checks it keeps a steady 40 px, so the list moves down for it and back after.',
+      ],
+      states: [
+        { name: 'Pulling', line: 'As tall as the pull, fading in.' },
+        { name: 'Checking', line: 'A steady spinner while the copy is checked.' },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/components/atoms/PullMark.test.tsx' },
+      followed: 'yes',
+      used: true,
+    },
+    {
+      part: 'GroupedList',
+      takes: [
+        {
+          prop: 'groups',
+          is: 'content',
+          line: 'The groups: each its header’s words ("Kho · 2") and its rows, each a ListRow’s own takes.',
+        },
+        {
+          prop: 'foot',
+          is: 'content',
+          line: 'What stands under the last group (the shown count and the clearing act); none draws none.',
+        },
+      ],
+      decides: [
+        { what: 'Each group’s header style.', from: [{ table: 'TYPE', key: 'groupLabel' }] },
+      ],
+      fixes: [
+        'Its rows run to the screen’s edges: the page’s 16 px is given back, so a row’s press and swipe span the width.',
+        'Each group is a section named by its header; a header has 20 px above and 6 below.',
+        'One row is swiped open at a time; a press anywhere else closes it.',
+      ],
+      states: [
+        { name: 'Groups', line: 'Two groups under their headers, the rows plain.' },
+        {
+          name: 'With its foot',
+          line: 'The shown count and the act that clears the filters under the last group.',
+        },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/components/organisms/GroupedList.test.tsx' },
+      followed: 'yes',
       used: true,
     },
   ],

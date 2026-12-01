@@ -772,16 +772,15 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
         onChange={(status) => narrow({ status: status as Status })}
       />
       {phoneChips.length > 0 && (
-        <FilterChips label={t('staff.filters')}>
-          {phoneChips.map(({ key, label, value }) => (
-            <FilterChip
-              key={key}
-              label={label}
-              value={value}
-              onClick={() => setPicking({ key, opened: true })}
-            />
-          ))}
-        </FilterChips>
+        <FilterChips
+          label={t('staff.filters')}
+          chips={phoneChips.map(({ key, label, value }) => ({
+            key,
+            label,
+            value,
+            onClick: () => setPicking({ key, opened: true }),
+          }))}
+        />
       )}
       {people.length === 0 ? (
         noMatch

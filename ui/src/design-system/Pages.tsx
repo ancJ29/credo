@@ -68,6 +68,7 @@ import { settingsAddress } from '../settingsGroups';
 import { SectionCard } from '../components/organisms/SectionCard';
 import { drawIcon, MAX_LOGO_BYTES, pngOf, storedDeflate } from '@credo/shared';
 import { FilterBar } from './Fields';
+import { PhoneStaffList } from './PhoneParts';
 import { SheetSample, StaffRecords } from './StaffRecords';
 import { WaitingRows } from './SignUpStates';
 import { ColourButtons } from '../parts/ColourButtons';
@@ -353,14 +354,14 @@ function StaffList({ quickView }: { quickView?: boolean }) {
         }
       >
         <FilterBar />
-        <StaffRecords compact />
+        <StaffRecords />
         {quickView && <SheetSample openAtStart />}
       </PageShell>
     </Stack>
   );
 }
 
-/** The list page's eleven states: a list, filtered with a status, empty, loading, failed, the staff list as a table with its quick acts, as rows, with its quick view open and as cards on a phone, then the console's list of companies waiting for approval and a refusal asked. */
+/** The list page's eleven states: a list, filtered with a status, empty, loading, failed, the staff list as a table with its quick acts, as rows, with its quick view open and, on a phone, from the phone's parts (the title row, the status switch with its counts, the chips and the grouped rows), then the console's list of companies waiting for approval and a refusal asked. */
 export const ListPageStates = [
   { name: 'A list', node: <ListState state="list" /> },
   { name: 'Filtered, with a status', node: <Filtered /> },
@@ -370,7 +371,7 @@ export const ListPageStates = [
   { name: 'Staff, quick acts', node: <StaffList />, pc: true as const },
   { name: 'Staff, rows', node: <StaffList />, tablet: true as const },
   { name: 'Staff, quick view open', node: <StaffList quickView />, pc: true as const },
-  { name: 'At the phone', node: <StaffList />, phone: true as const },
+  { name: 'At the phone', node: <PhoneStaffList />, phone: true as const },
   { name: 'Waiting for approval', node: <WaitingRows /> },
   { name: 'A refusal asked', node: <WaitingRows asked /> },
 ];
@@ -1162,11 +1163,7 @@ function RecordPage({ state }: { state: 'read' | 'editing' | 'lost' | 'phone' })
       <PageHeader
         title={words.person}
         lead={
-          <PersonAvatar
-            name={words.person}
-            letters={avatarLetters(words.person)}
-            place="page"
-          />
+          <PersonAvatar name={words.person} letters={avatarLetters(words.person)} place="page" />
         }
         status="active"
         subtitle={`${words.shortNameTwo} · ${words.codeValue} · ${words.departmentValue} · ${words.phone}`}

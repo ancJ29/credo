@@ -710,7 +710,7 @@ describe('a photo', () => {
     // the list shows initials, not the picture
     await user.click(menu().getByRole('link', { name: words.nav.staff }));
     const row = (await screen.findAllByText('Trần Văn Hùng')).at(-1)?.closest('tr') as HTMLElement;
-    expect(row.textContent).toContain('HT');
+    expect(row.textContent).toContain('TH');
     expect(within(row).queryByRole('img')).toBeNull();
   });
 
@@ -1428,22 +1428,20 @@ describe('the list and its address', () => {
     ).toBeTruthy();
   });
 
-  it('12: on a phone a sort, a formula and values are chips in the chip row, and “Clear filters” in the sheet takes the filters and keeps the sort', async () => {
+  it('12: on a phone the values and the formula are chips, the sort set by a PC is not shown, and “Clear filters” takes the chips away and keeps the sort in the address', async () => {
     atWidth('phone');
     appAt('/staff?sort=name&f.contract=probation&f.contract=%7E&c.started=%3E%3D01%2F01%2F2024');
-    const filters = await screen.findByRole('button', { name: words.staff.filters });
-    expect(filters.textContent).toBe(`${words.staff.filters} (2)`);
-    for (const name of ['Staff A → Z', 'Probation, (Blanks)', 'Contract date >=01/01/2024'])
-      expect(
-        screen.getByRole('button', { name: words.staff.filterRemove.replace('{{name}}', name) }),
-      ).toBeTruthy();
+    await screen.findByRole('radiogroup', { name: words.staff.status });
 
-    await user.click(filters);
-    await user.click(
-      within(await screen.findByRole('dialog', { name: words.staff.filters })).getByRole('button', {
-        name: words.staff.filtersClear,
-      }),
-    );
+    expect(
+      screen.getByRole('button', { name: /^Contract type: Probation, \(Blanks\)$/ }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: /^Contract date: Contract date >=01\/01\/2024$/ }),
+    ).toBeTruthy();
+    expect(screen.queryByText(/Staff A → Z/)).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: words.staff.filtersClear }));
     await waitFor(() => expect(address()).toBe('/staff?sort=name'));
   });
 
@@ -1712,17 +1710,17 @@ describe('a person’s short name and personal information', () => {
     expect(clerk.api.addEmployee.mock.calls[0]?.[0]).not.toHaveProperty('personal');
   });
 
-  it('shows each person in the list with the avatar’s letters and, where it says more than the given name, the short name leading the line under the name', async () => {
+  it('shows each person in the list with the avatar’s two letters and, where it says more than the given name, the short name leading the line under the name', async () => {
     openApp('/staff');
     const lan = (await screen.findAllByText('Nguyễn Thị Lan')).at(-1)?.closest('tr') as HTMLElement;
-    expect(within(lan).getByText('L')).toBeTruthy();
+    expect(within(lan).getByText('NL')).toBeTruthy();
     // "Lan" is Nguyễn Thị Lan's given name again, so it is not drawn
     expect(within(lan).queryByText(/^Lan\b/)).toBeNull();
     const hung = screen.getAllByText('Trần Văn Hùng').at(-1)?.closest('tr') as HTMLElement;
-    expect(within(hung).getByText('HT')).toBeTruthy();
+    expect(within(hung).getByText('TH')).toBeTruthy();
     expect(within(hung).getByText('Hùng T. · EMP-0002')).toBeTruthy();
-    // a person with no short name: the last word's letter, and none shown
+    // a person with no short name: the first and the last word's letters, and none shown
     const bao = screen.getAllByText('Phạm Quốc Bảo').at(-1)?.closest('tr') as HTMLElement;
-    expect(within(bao).getByText('B')).toBeTruthy();
+    expect(within(bao).getByText('PB')).toBeTruthy();
   });
 });

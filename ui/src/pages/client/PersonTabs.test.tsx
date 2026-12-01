@@ -30,7 +30,7 @@ describe('a person’s page, read first', () => {
     // the heading, its tag and chip, the acts and the avatar's letters stand in one header
     const header =
       title.closest('div')!.parentElement!.parentElement!.parentElement!.parentElement!;
-    expect(within(header).getByText('HT')).toBeTruthy();
+    expect(within(header).getByText('TH')).toBeTruthy();
     expect(within(header).getByText(words.staff.chipActive)).toBeTruthy();
     expect(
       within(header).getByText(

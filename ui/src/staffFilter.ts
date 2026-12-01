@@ -259,7 +259,7 @@ export function valueOptions(
 }
 
 /** What a choice's count is taken over: the department or the position, or a company's own field by its key. */
-export type CountBy = { unit: 'department' | 'position' } | { field: string };
+type CountBy = { unit: 'department' | 'position' } | { field: string };
 
 /** The people each choice of one filter would keep, every other narrowing (the status, the search, the other chips) held and this filter's own set aside: the count of everyone it offers, and of each choice by its value (a unit's id, a field's value, `BLANK` for none). */
 export function countsBy(
@@ -311,7 +311,7 @@ export function countsByStatus(people: readonly Employee[], criteria: Criteria, 
 }
 
 /** A group of the list: its department's id and name, `null` for the people with none. */
-export type Group = { key: string; name: string | null; people: Employee[] };
+type Group = { key: string; name: string | null; people: Employee[] };
 
 /** The people grouped by department in Vietnamese order, the people with no department (or one since removed from the setup) last, each group by name in Vietnamese order. */
 export function groupsOf(people: readonly Employee[], { setup }: Shown): Group[] {

@@ -1,4 +1,4 @@
-import { act, screen } from '@testing-library/react';
+import { act, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { draw } from '../../../tests/render';
 import { FilterChips } from './FilterChips';
@@ -12,28 +12,23 @@ function layout(row: { client: number; scroll: number; left?: number }) {
 
 afterEach(() => vi.restoreAllMocks());
 
+const chips = (...labels: string[]) =>
+  labels.map((label) => ({ key: label, label, onClick: vi.fn() }));
+
 describe('FilterChips', () => {
   it('names its chips as a group and fades the row’s end only where chips lie past it', () => {
     layout({ client: 300, scroll: 500 });
-    draw(
-      <FilterChips label="Filters">
-        <button type="button">One</button>
-        <button type="button">Two</button>
-      </FilterChips>,
-    );
+    draw(<FilterChips label="Filters" chips={chips('One', 'Two')} />);
 
     const group = screen.getByRole('group', { name: 'Filters' });
     expect(group.querySelectorAll('button')).toHaveLength(2);
+    expect(within(group).getByRole('button', { name: 'Two' })).toBeDefined();
     expect(screen.getByTestId('chips-fade').getAttribute('aria-hidden')).toBe('true');
   });
 
   it('draws no fade where the chips fit', () => {
     layout({ client: 300, scroll: 300 });
-    draw(
-      <FilterChips label="Filters">
-        <button type="button">One</button>
-      </FilterChips>,
-    );
+    draw(<FilterChips label="Filters" chips={chips('One')} />);
 
     expect(screen.queryByTestId('chips-fade')).toBeNull();
   });
@@ -51,11 +46,7 @@ describe('FilterChips', () => {
         disconnect() {}
       },
     );
-    draw(
-      <FilterChips label="Filters">
-        <button type="button">One</button>
-      </FilterChips>,
-    );
+    draw(<FilterChips label="Filters" chips={chips('One')} />);
     expect(screen.getByTestId('chips-fade')).toBeDefined();
 
     layout({ client: 300, scroll: 500, left: 200 });

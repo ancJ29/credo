@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 
 /** How far the finger must travel down, in px, for a release to refresh. */
-export const PULL_REFRESHES = 64;
+const PULL_REFRESHES = 64;
 /** The most the mark is drawn pulled, in px; the mark follows half the finger’s travel. */
-export const PULL_DRAWN_MAX = 96;
+const PULL_DRAWN_MAX = 96;
 
 /** A pull from the top of the page that refreshes: a finger that goes down while the page is at its top and is let go more than 64 px lower calls `onPull` once. While it is down the mark’s offset is half the finger’s travel, at most 96. A finger that went down below the top, or a page that scrolled meanwhile, never pulls. While it is on, the page holds `overscroll-behavior-y: contain` on its root, so the browser’s own pull does not reload the whole page over it. Returns the offset to draw. */
 export function usePull(onPull: () => void, on: boolean): number {
