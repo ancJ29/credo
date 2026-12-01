@@ -3284,15 +3284,18 @@ check "  a function with no environment is seen" "" "$(function_env_names '{}')"
 check "the function's BODY_ENCODING is read from the one query, and none reads as empty" "off on none none" \
   "$(function_body_encoding "$fn") $(function_body_encoding "$(jq -c '.BodyEncoding = "on"' <<<"$fn")") $(function_body_encoding "$(jq -c 'del(.BodyEncoding)' <<<"$fn")" | grep . || echo none) $(function_body_encoding '{}' | grep . || echo none)"
 check "  and the query asks for it" 1 "$(printf '%s' "$BFF_FN_QUERY" | grep -c 'BodyEncoding: Environment.Variables.BODY_ENCODING' || true)"
-# body_encoding_of (the body encoding by the environment's kind): ridge off, any other name on, an explicit word wins, nothing else is taken
-check "body encoding: ridge is off and an unlisted name is on, whatever it is called" "off on on" \
+# body_encoding_of (the body encoding of a deployed environment): on for every one, ridge as production, an explicit word wins, nothing else is taken
+check "body encoding: ridge, production and an unlisted name are all on" "on on on" \
   "$(bash -c '. "$1/lib.sh"; unset BODY_ENCODING; body_encoding_of ridge' _ "$OPS_DIR") $(bash -c '. "$1/lib.sh"; unset BODY_ENCODING; body_encoding_of prod' _ "$OPS_DIR") $(bash -c '. "$1/lib.sh"; unset BODY_ENCODING; body_encoding_of ridge-two' _ "$OPS_DIR")"
-check "  an explicit BODY_ENCODING wins, either way: on for ridge, off for production" "on off" \
-  "$(BODY_ENCODING=on bash -c '. "$1/lib.sh"; body_encoding_of ridge' _ "$OPS_DIR") $(BODY_ENCODING=off bash -c '. "$1/lib.sh"; body_encoding_of prod' _ "$OPS_DIR")"
-check "  an empty one counts as none" "off on" \
+check "  an explicit BODY_ENCODING wins, either way: off for ridge, on for production" "off on" \
+  "$(BODY_ENCODING=off bash -c '. "$1/lib.sh"; body_encoding_of ridge' _ "$OPS_DIR") $(BODY_ENCODING=on bash -c '. "$1/lib.sh"; body_encoding_of prod' _ "$OPS_DIR")"
+check "  an empty BODY_ENCODING counts as none: ridge and production are on" "on on" \
   "$(BODY_ENCODING='' bash -c '. "$1/lib.sh"; body_encoding_of ridge' _ "$OPS_DIR") $(BODY_ENCODING='' bash -c '. "$1/lib.sh"; body_encoding_of prod' _ "$OPS_DIR")"
 body_refused=$(BODY_ENCODING=maybe bash -c '. "$1/lib.sh"; body_encoding_of ridge' _ "$OPS_DIR" 2>&1 || true)
 check "  any other word is refused by name, whatever the environment" "error: BODY_ENCODING must be on or off, not 'maybe'" "$body_refused"
+# The whole runs below on stand-ins that answer plain calls (the check's edge, the deploy's page) name BODY_ENCODING=off, which
+# wins over the kind, so their reads stay plain; the cases of the sealed path name it empty (none: on) and use the sealed stand-in.
+export BODY_ENCODING=off
 check "the function's APP_ORIGIN is the app's address, with or without a trailing slash on the address" "yes yes" \
   "$(function_origin_verdict "$fn" https://app.example.test) $(function_origin_verdict "$fn" https://app.example.test/)"
 check "  another address, an origin with a path, and no origin at all are refused" "no no no no" \
@@ -3318,13 +3321,49 @@ check "index.html's commit is read from CloudFront's headers" "$sha1" "$(meta_co
 
 echo "== through the app's address, on a stand-in edge (rows 10, 23, 25: the check's reads, each red when its behaviour breaks)"
 cat >"$WORK/edge.py" <<'PY'
-import json, os, sys
+import hashlib, io, json, os, sys
+from http.client import HTTPMessage
 from http.server import BaseHTTPRequestHandler, HTTPServer
 MODE, PASS, NAME, CODE = os.environ.get('FAKE_EDGE_MODE', ''), os.environ['FAKE_EDGE_PASS'], os.environ['FAKE_EDGE_NAME'], os.environ['FAKE_EDGE_CODE']
 HANDLE = 'handle-' + 'x' * 12
 signed_out = [False]
 PAGE = b'<!doctype html><html><body><div id="root"></div></body></html>'
+PAGE_ON = b'<!doctype html><html><head><meta name="credo-body-encoding" content="on"></head><body><div id="root"></div></body></html>'
+# The product's sealed body (shared/src/tunnel.ts), in a few lines: the nonce, then the bytes and an 8-byte check of them
+# XORed with the SHA-256 of the seed and the nonce. A case holds these lines to the product's own codec, each way.
+SEED = b'credo/body-encoding/1:7c1e4d0a9b52'
+def xor(data, key): return bytes(b ^ key[i % len(key)] for i, b in enumerate(data))
+def seal(plain, nonce):
+    return nonce + xor(plain + hashlib.sha256(plain).digest()[:8], hashlib.sha256(SEED + nonce).digest())
+def unseal(sealed):
+    if len(sealed) < 24: return None
+    opened = xor(sealed[16:], hashlib.sha256(SEED + sealed[:16]).digest())
+    plain, check = opened[:-8], opened[-8:]
+    return plain if hashlib.sha256(plain).digest()[:8] == check else None
+# The stand-in edge is `on` while the flag file exists: its page carries the body-encoding meta, and a plain call to /api/ that is
+# not a plain route is the BFF's 406. The tunnel answers either way, as the BFF does.
+def on(): return os.path.exists(os.environ.get('FAKE_EDGE_SEALED_FLAG', '/nonexistent'))
+def refused(path, tunnelled):
+    return on() and path.startswith('/api/') and not tunnelled and not path.startswith(('/api/pictures/', '/api/manifest/'))
 class H(BaseHTTPRequestHandler):
+    tunnelled = False
+    def tunnel(self):
+        sealed = self.rfile.read(int(self.headers.get('content-length') or 0))
+        plain = unseal(sealed)
+        if plain is None: return self.reply(400, b'{}')
+        call = json.loads(plain)
+        out = {}
+        def capture(status, body=b'', ctype='application/json', cached=False, extra=None):
+            out.update(status=status, body=body, ctype=ctype)
+        headers = HTTPMessage()
+        for k, v in call['headers'].items(): headers[k] = v
+        payload = json.dumps(call['body']).encode() if 'body' in call else b''
+        headers['content-length'] = str(len(payload))
+        self.tunnelled, self.reply, self.headers, self.path, self.rfile = True, capture, headers, call['path'], io.BytesIO(payload)
+        getattr(self, 'do_' + call['method'])()
+        del self.reply
+        answer = {'status': out['status'], 'type': out['ctype'] if out['body'] else None, 'text': out['body'].decode()}
+        self.reply(200, seal(json.dumps(answer).encode(), os.urandom(16)), 'application/octet-stream', extra={'cache-control': 'no-store'})
     def log_message(self, *a): pass
     def reply(self, status, body=b'', ctype='application/json', cached=False, extra=None):
         self.send_response(status)
@@ -3343,8 +3382,9 @@ class H(BaseHTTPRequestHandler):
         return code == CODE or (os.environ.get('FAKE_EDGE_ANYCODE') != None and code.startswith('check-2'))
     def do_GET(self):
         path = self.path.split('?')[0]
+        if refused(path, self.tunnelled): return self.reply(406, b'{"error":"Not acceptable"}')
         if path == '/index.html' and os.environ.get('FAKE_EDGE_COMMIT'):
-            return self.reply(200, PAGE, 'text/html', extra={'x-amz-meta-commit': os.environ['FAKE_EDGE_COMMIT']})
+            return self.reply(200, PAGE_ON if on() else PAGE, 'text/html', extra={'x-amz-meta-commit': os.environ['FAKE_EDGE_COMMIT']})
         if path == '/login': return self.reply(200, PAGE, 'text/html')
         if path == '/health':
             if MODE == 'health-leak': return self.reply(200, b'{"status":"OK","buildVersion":"abc"}')
@@ -3365,6 +3405,8 @@ class H(BaseHTTPRequestHandler):
         self.reply(404, b'{}')
     def do_POST(self):
         path = self.path.split('?')[0]
+        if path == '/api/request': return self.tunnel()
+        if refused(path, self.tunnelled): return self.reply(406, b'{"error":"Not acceptable"}')
         if path == '/api/auth/sign-in':
             b = self.body()
             if self.known() and b.get('name') == 'root' and b.get('password') == PASS:
@@ -3393,18 +3435,30 @@ if os.environ.get('FAKE_EDGE_LIFE'):
 HTTPServer(('127.0.0.1', int(sys.argv[1])), H).serve_forever()
 PY
 export FAKE_EDGE_PASS=pa55word-test FAKE_EDGE_NAME="Check check-t" FAKE_EDGE_CODE=check-t
-edge_case() { # <mode> → the reds edge_reads finds, one line each, with the stand-in edge in that mode
+export FAKE_EDGE_SEALED_FLAG=$WORK/sealed.flag # while the file exists the stand-in edge is `on`: its page carries the meta and it refuses a plain /api/ call with 406
+edge_case() { # <mode> [sealed] → the reds edge_reads finds, one line each, with the stand-in edge in that mode (sealed: `on`, read as a page reads it)
   local eport out
   eport=$(free_port)
+  if [ "${2:-}" = sealed ] || [ "${2:-}" = plain-on ]; then : >"$FAKE_EDGE_SEALED_FLAG"; else rm -f "$FAKE_EDGE_SEALED_FLAG"; fi
   FAKE_EDGE_MODE=$1 python3 -I "$WORK/edge.py" "$eport" >/dev/null 2>&1 &
   PID=$!
   for _ in $(seq 1 50); do if port_taken "$eport"; then break; fi; sleep 0.1; done
-  out=$( (REDS=''; edge_reads "http://127.0.0.1:$eport" check-t "$FAKE_EDGE_PASS" "$FAKE_EDGE_NAME" >/dev/null; printf '%s' "$REDS") 2>&1 )
+  out=$( (REDS=''; if [ "${2:-}" = sealed ]; then EDGE_SEALED=1; fi; edge_reads "http://127.0.0.1:$eport" check-t "$FAKE_EDGE_PASS" "$FAKE_EDGE_NAME" >/dev/null; printf '%s' "$REDS") 2>&1 )
+  rm -f "$FAKE_EDGE_SEALED_FLAG"
   kill "$PID" 2>/dev/null || true
   PID=''
   echo "$out"
 }
 check "a client as a partner reaches it: no red" "" "$(edge_case '')"
+# The sealed path, read as a page reads it: the stand-in is `on` (a plain /api/ call is its 406, its page carries the meta), every
+# read is the one sealed POST by `ridge_cli seal`, the stand-in opens it with its own few lines and seals its answer, which ridge_cli
+# opens: one case each way against the product's codec, and the reads, sign-in (the password on stdin) included, with no red.
+check "sealed: the whole of the reads is green with the stand-in on, so ridge_cli's seal opens in the stand-in and the stand-in's answer opens in ridge_cli" "" "$(edge_case '' sealed)"
+refuses_sealed() { # <name> <mode> <text the red names>
+  local got
+  got=$(edge_case "$2" sealed)
+  if grep -qF -- "$3" <<<"$got"; then echo "  ok   $1"; else echo "  FAIL $1: wanted a red naming '$3', got '$got'"; fail=1; fi
+}
 refuses_edge() { # <name> <mode> <text the red names>
   local got
   got=$(edge_case "$2")
@@ -3417,6 +3471,12 @@ refuses_edge "  an /api/* answer from a cache is red" cached "with no cache in f
 refuses_edge "  a handle that outlives sign-out is red" no-sign-out "the handle is refused after"
 refuses_edge "  the operator's door open without a session is red" operator-open "the operator's door without a session"
 refuses_edge "  a sign-in whose relying party is not the app's host is red" rp-from-request "relying party is the app's host"
+refuses_sealed "  sealed: a handle that outlives sign-out is red" no-sign-out "the handle is refused after"
+refuses_sealed "  sealed: an /api/* answer from a cache is red" cached "with no cache in front of /api/*"
+# a plain read of an `on` back end is the BFF's 406 on each call: the very red the sealed reads are made to avoid
+plain_on=$(edge_case '' plain-on)
+check "  a plain read of the stand-in that is on is red on its first read of the app's page's settings (a 406, never the 404 the code asks)" 1 \
+  "$(grep -cF "a code we do not know is the BFF's 404" <<<"$plain_on")"
 # built like the deploy's run: logged, the app's host masked (the bare host, stricter than app_load's
 # host with its port), then the reads. The host is what the relying party is, so a check that prints
 # it turns a green deploy red (row 37). The log must also hold the check's own line, as a yes.
@@ -3558,6 +3618,7 @@ STANDIN
 cat >"$CHK/bin/node" <<'STANDIN'
 #!/bin/sh
 if [ "${1:-}" = --import ] && [ "${3:-}" = src/ridge-main.ts ]; then
+  if [ "$4" = seal ]; then exec "$CHK_BASE/node" "$@"; fi
   echo "$4" >>"${FAKE_STATE:?}/ridge.calls"
   case $4 in
     tenant) echo pa55word-test ;;
@@ -3570,7 +3631,7 @@ fi
 exec "$CHK_BASE/node" "$@"
 STANDIN
 chmod +x "$CHK/bin/aws" "$CHK/bin/ssh" "$CHK/bin/bru" "$CHK/bin/node"
-FAKE_EDGE_NOADD_FLAG=$WORK/noadd.flag FAKE_EDGE_ANYCODE=1 FAKE_EDGE_COMMIT=$chk_sha FAKE_EDGE_LIFE=170 python3 -I "$WORK/edge.py" "$chk_port" >/dev/null 2>&1 &
+FAKE_EDGE_SEALED_FLAG=$WORK/sealed.flag FAKE_EDGE_NOADD_FLAG=$WORK/noadd.flag FAKE_EDGE_ANYCODE=1 FAKE_EDGE_COMMIT=$chk_sha FAKE_EDGE_LIFE=170 python3 -I "$WORK/edge.py" "$chk_port" >/dev/null 2>&1 &
 chk_edge=$!
 cat >"$WORK/api.py" <<'PY'
 import sys
@@ -3582,6 +3643,9 @@ class H(BaseHTTPRequestHandler):
         self.send_response(STATUS)
         self.send_header('content-length', '0')
         self.end_headers()
+    def do_POST(self):
+        self.rfile.read(int(self.headers.get('content-length') or 0))
+        self.do_GET()
 HTTPServer(('127.0.0.1', int(sys.argv[1])), H).serve_forever()
 PY
 python3 -I "$WORK/api.py" "$chk_api_port" 403 >/dev/null 2>&1 &
@@ -3592,7 +3656,8 @@ chk_run() { # <name> <script args...>: one run on the check's stand-ins, with th
   local name=$1
   shift
   e2e_fresh "chk-$name"
-  CHK_DIR=$CHK CHK_BASE=$E2E/fakebin PATH="$CHK/bin:$PATH" e2e_run "$@"
+  # CHK_BODY names the run's BODY_ENCODING: off unless a case says otherwise, empty for none (on, as a deploy writes it)
+  BODY_ENCODING=${CHK_BODY-off} CHK_DIR=$CHK CHK_BASE=$E2E/fakebin PATH="$CHK/bin:$PATH" e2e_run "$@"
 }
 chk_has() { grep -c -- "$1" "$2" 2>/dev/null || true; }
 six_reads() { # the log of a run → how many of the six reads that need no client are green in it
@@ -3601,10 +3666,13 @@ six_reads() { # the log of a run → how many of the six reads that need no clie
 bruno_files() { find "$E2E/repo/services/c-storage/bruno/environments" -name '*.yml' | wc -l | tr -d ' '; }
 NOCLIENT="the root signs in through the edge"
 
-# An environment not listed is production, whose function is on (lib.sh's body_encoding_of), and the check reads it back
-# against that answer: the stand-in function says on for taiga, and off again for the ridge runs after it.
+# An environment not listed is production, whose function is on (lib.sh's body_encoding_of), and the check reads it back against
+# that answer, in the mode the function holds: the stand-in function says on for taiga, the stand-in edge is on (its page carries
+# the meta, a plain /api/ call is its 406) and the six reads are sealed. The ridge runs after it name BODY_ENCODING=off and are plain.
 jq -c '.BodyEncoding = "on"' "$CHK/fn.json" >"$CHK/fn.body" && mv "$CHK/fn.body" "$CHK/fn.json"
-chk_run real check.sh taiga
+: >"$WORK/sealed.flag"
+CHK_BODY='' chk_run real check.sh taiga
+rm -f "$WORK/sealed.flag"
 jq -c '.BodyEncoding = "off"' "$CHK/fn.json" >"$CHK/fn.body" && mv "$CHK/fn.body" "$CHK/fn.json"
 check "case 7: the check on an environment not listed ends green, saying it is safe there" "0 1 1" \
   "$RC $(chk_has '^== green' "$S/out") $(chk_has '^ok   taiga may hold real data; this script is safe there: it only reads' "$S/out")"
@@ -3614,19 +3682,31 @@ check "  no collection runs and Bruno is not asked for its version" "gone" "$(fi
 check "  no Bruno file is written, and the run says the collection is skipped" "0 1" "$(bruno_files) $(chk_has '^skipped: reads only, so no key is read off the box' "$S/out")"
 check "  and the log holds neither key" 0 "$(keys_seen)"
 check "case 8: the check on an environment not listed makes no client and sweeps none" "gone 0" "$(file_state "$S/ridge.calls") $(chk_has "$NOCLIENT" "$S/out")"
-check "  and still runs the six reads that need no client, each green" 6 "$(six_reads "$S/out")"
+check "  and still runs the six reads that need no client, each green, sealed as the function holds on, with the page's meta and the door's reads read back" "6 1 1" \
+  "$(six_reads "$S/out") $(chk_has '^ok   index.html carries the body-encoding meta exactly when the function holds on (the function holds on): yes' "$S/out") $(chk_has '^ok   the API.s own address refuses a call that did not come through the front door: 403' "$S/out")"
 check "  and layer four's reads and the commit agreement are made" "1 1" \
   "$(chk_has '^ok   /health, the function.s description and index.html.s metadata name one commit: yes' "$S/out") $(chk_has '^ok   the UI.s bucket blocks all public access' "$S/out")"
 
-# the body encoding is read back: a ridge function that holds it on, and a production function that holds it off, are red
+# the body encoding is read back against what the deploy writes: a function that holds it other than that is red, naming it
 jq -c '.BodyEncoding = "on"' "$CHK/fn.json" >"$CHK/fn.body" && mv "$CHK/fn.body" "$CHK/fn.json"
 chk_run encodedridge check.sh ridge --reads-only
-check "the body encoding: a ridge function that holds it on is red, naming what ridge asks" "1 1" \
-  "$RC $(chk_has "^RED .*the function.s BODY_ENCODING is off, as ridge.s kind asks" "$S/out")"
+check "the body encoding: a ridge function that holds it on when the run names off is red, naming what the deploy writes" "1 1" \
+  "$RC $(chk_has "^RED .*the function.s BODY_ENCODING is off, as the deploy writes it" "$S/out")"
 jq -c '.BodyEncoding = "off"' "$CHK/fn.json" >"$CHK/fn.body" && mv "$CHK/fn.body" "$CHK/fn.json"
-chk_run plainprod check.sh taiga
-check "  and a taiga (production) function that holds it off is red" "1 1" \
-  "$RC $(chk_has "^RED .*the function.s BODY_ENCODING is on, as taiga.s kind asks" "$S/out")"
+CHK_BODY='' chk_run plainridge check.sh ridge --reads-only
+check "  and a ridge function that holds it off, which a deploy with none named writes on, is red" "1 1" \
+  "$RC $(chk_has "^RED .*the function.s BODY_ENCODING is on, as the deploy writes it" "$S/out")"
+# the deploy's two halves, read back: the page's meta and the function agree, or the check is red
+jq -c '.BodyEncoding = "on"' "$CHK/fn.json" >"$CHK/fn.body" && mv "$CHK/fn.body" "$CHK/fn.json"
+CHK_BODY='' chk_run nometa check.sh taiga
+check "  a function that holds on while the served index.html carries no meta is red (the six sealed reads still green)" "1 1 6" \
+  "$RC $(chk_has "^RED .*index.html carries the body-encoding meta exactly when the function holds on" "$S/out") $(six_reads "$S/out")"
+jq -c '.BodyEncoding = "off"' "$CHK/fn.json" >"$CHK/fn.body" && mv "$CHK/fn.body" "$CHK/fn.json"
+: >"$WORK/sealed.flag"
+chk_run metaoff check.sh ridge --reads-only
+rm -f "$WORK/sealed.flag"
+check "  and a function that holds off while the page carries the meta is red too" "1 1" \
+  "$RC $(chk_has "^RED .*index.html carries the body-encoding meta exactly when the function holds on" "$S/out")"
 
 # the photo is mandatory: a function holding the eight alone is red, and the red names the box's file
 cp "$CHK/fn.json" "$CHK/fn.eleven"
@@ -3878,7 +3958,7 @@ check "  the environment file was 0600 when aws read it, and is gone" "600 gone"
 check "  and it was gone by the next aws call, not left until the run's end" gone "$(file_state "$S/envfile.kept")"
 check "  it names the nine variables, and the super-admin key is not among them" "APP_ORIGIN,AUDIT_KEY,AUDIT_URL,BODY_ENCODING,C_STORAGE_URL,FRONT_DOOR_KEYS,INTERNAL_ACCESS_KEY,SERVICE_ACCESS_KEY,SERVICE_CODE 0" \
   "$(jq -r '.Variables | keys | join(",")' "$S/envfile.seen") $(grep -c "$FAKE_AKEY" "$S/envfile.seen" || true)"
-check "  body encoding: on ridge the function is told off, and the index.html sent is the built one with no meta" "off yes 1" \
+check "  body encoding: named off for the run, the function is told off, and the index.html sent is the built one with no meta" "off yes 1" \
   "$(jq -r .Variables.BODY_ENCODING "$S/envfile.seen") $(cmp -s "$S/index.sent" "$E2E/ui/index.html" && echo yes || echo no) $(grep -c '^body encoding: off$' "$S/out" || true)"
 check "  and holds the app's address as the origin its passkeys are bound to" "$FAKE_APP" "$(jq -r .Variables.APP_ORIGIN "$S/envfile.seen")"
 check "  and holds the box's private address for c-storage" "http://10.20.30.40:$BOX_PORT" "$(jq -r .Variables.C_STORAGE_URL "$S/envfile.seen")"
@@ -3908,28 +3988,32 @@ GITHUB_ACTIONS='' e2e_run app.sh ridge
 check "a second app.sh finds the service present, and the box's file left as it is" "0 1 1" \
   "$RC $(grep -c '^service present$' "$S/out" || true) $(grep -c '^shipped ' "$S/out" || true)"
 
-# the body encoding (docs/memo/bff.md, "The tunnel"): production on, ridge off, by INVENTED_ENVS; an explicit word in the run's own environment wins
-echo "== ops/app.sh and the body encoding: the environment's kind decides, an explicit word wins, any other word is refused, a page that cannot carry the meta is refused before anything is sent"
+# the body encoding (docs/memo/bff.md, "The tunnel"): every deployed environment on, ridge as production; an explicit word in the run's own environment wins
+echo "== ops/app.sh and the body encoding: on everywhere, an explicit word wins, any other word is refused, a page that cannot carry the meta is refused before anything is sent"
 mkdir -p "$E2E/ui-head/assets"
 cp "$E2E/ui/assets/"* "$E2E/ui-head/assets/"
 printf '<!doctype html><html><head><title>t</title></head><body><div id="root"></div></body></html>\n' >"$E2E/ui-head/index.html"
 body_meta='<meta name="credo-body-encoding" content="on">'
 sent_meta() { grep -cF -- "$body_meta" "$S/index.sent" || true; }
 e2e_fresh app-prod
-APP_UI_DIR=$E2E/ui-head e2e_run app.sh prodtest
+BODY_ENCODING='' APP_UI_DIR=$E2E/ui-head e2e_run app.sh prodtest
 check "a production name: the function is told on, and the index.html sent carries the page's meta, once" "0 on 1 1" \
   "$RC $(jq -r .Variables.BODY_ENCODING "$S/envfile.seen") $(sent_meta) $(grep -c '^body encoding: on$' "$S/out" || true)"
 e2e_fresh app-ridge-on
+BODY_ENCODING='' APP_UI_DIR=$E2E/ui-head e2e_run app.sh ridge
+check "ridge by its kind is on, as production is: the function is told on and the page carries the meta, once" "0 on 1 1" \
+  "$RC $(jq -r .Variables.BODY_ENCODING "$S/envfile.seen") $(sent_meta) $(grep -c '^body encoding: on$' "$S/out" || true)"
+e2e_fresh app-ridge-named-on
 BODY_ENCODING=on APP_UI_DIR=$E2E/ui-head e2e_run app.sh ridge
-check "an explicit BODY_ENCODING=on turns ridge on for the run: the function is told on and the page carries the meta" "0 on 1" \
+check "an explicit BODY_ENCODING=on gives ridge the same: the function is told on and the page carries the meta" "0 on 1" \
   "$RC $(jq -r .Variables.BODY_ENCODING "$S/envfile.seen") $(sent_meta)"
 e2e_fresh app-prod-off
 BODY_ENCODING=off APP_UI_DIR=$E2E/ui-head e2e_run app.sh prodtest
 check "an explicit BODY_ENCODING=off turns production off for the run: the function is told off and the page carries no meta" "0 off 0" \
   "$RC $(jq -r .Variables.BODY_ENCODING "$S/envfile.seen") $(sent_meta)"
 e2e_fresh app-ridge-off
-APP_UI_DIR=$E2E/ui-head e2e_run app.sh ridge
-check "ridge by its kind, given a page with a head, is off and the page is as built" "0 off yes" \
+BODY_ENCODING=off APP_UI_DIR=$E2E/ui-head e2e_run app.sh ridge
+check "an explicit BODY_ENCODING=off turns ridge off for the run (readable calls in devtools): the function is told off and the page is as built" "0 off yes" \
   "$RC $(jq -r .Variables.BODY_ENCODING "$S/envfile.seen") $(cmp -s "$S/index.sent" "$E2E/ui-head/index.html" && echo yes || echo no)"
 # a refused run may make no aws call at all, so its calls file may not exist: that counts as none
 aws_calls() { { cat "$S/aws.calls" 2>/dev/null || true; } | grep -c -- "$1" || true; }
@@ -3938,7 +4022,7 @@ BODY_ENCODING=maybe e2e_run app.sh ridge
 check "a BODY_ENCODING that is neither on nor off is refused by name, before the function or the UI is touched" "1 1 0 gone" \
   "$RC $(grep -c "BODY_ENCODING must be on or off, not 'maybe'" "$S/out" || true) $(aws_calls 'lambda update-function') $(file_state "$S/code.zip")"
 e2e_fresh app-prod-headless
-e2e_run app.sh prodtest
+BODY_ENCODING='' e2e_run app.sh prodtest
 check "a production page with no head, which cannot carry the meta, is refused before the function or the UI is touched" "1 1 0 gone" \
   "$RC $(grep -c 'index.html could not be written for body encoding on' "$S/out" || true) $(aws_calls 'lambda update-function') $(file_state "$S/code.zip")"
 
@@ -5340,7 +5424,7 @@ check "case 14, internal: the run ends green, and says which key it replaced" "0
 check "  the new key is 64 hex characters and not the old; the super-admin key is as it was" "yes $FAKE_AKEY" "$(is_new "$old_i" "$new_i") $(boxkey X_SUPER_ADMIN_KEY keys.env)"
 check "  its order: the keys file on the box, the store restarted, then the function's copy" "write keys.env,restart,settings 1" "$(events)"
 check "  the function holds the new key and the door's key as it was" "$new_i $FAKE_DKEY" "$(function_var INTERNAL_ACCESS_KEY) $(function_var FRONT_DOOR_KEYS)"
-check "  and the body encoding as the deploy wrote it, the key run writing it alike (ridge: off)" "off" "$(function_var BODY_ENCODING)"
+check "  and the body encoding as the deploy wrote it, the key run writing it alike (ridge, named off for the run: off)" "off" "$(function_var BODY_ENCODING)"
 check "  and the log's address and key as they were: a settings call replaces the whole environment" "http://10.20.30.40:$AUDIT_PORT $FAKE_UKEY" "$(function_var AUDIT_URL) $(function_var AUDIT_KEY)"
 check "  the old key is read back refused (401) and the new accepted (200) by the real store" "1 1" \
   "$(grep -c '^ok   the store refuses the old internal key: 401$' "$S/out" || true) $(grep -c '^ok     and accepts the new: 200$' "$S/out" || true)"
