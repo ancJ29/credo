@@ -13,7 +13,7 @@ import { createFront } from './running/front';
 import { createPhotoStore, newPhotoKey, type PhotoSink } from './running/photo-store';
 import { ROOT_NAME, seedClient, seedDemo, setDemoRootPassword } from './generator';
 import { newKey, startStore } from './local-store';
-import { freePort, startProcess, waitUntilUp } from './running/processes';
+import { freePort, freePorts, startProcess, waitUntilUp } from './running/processes';
 import { createSeeding, logToStderr } from './seeding';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
@@ -286,8 +286,10 @@ export async function startStack(
     const { internalAccessKey, superAdminKey, service, storage } = store;
     const cStorageUrl = store.url;
     const auditKey = resume?.auditKey ?? newKey();
-    const auditPort = options.auditPorts?.keyed ?? (await freePort());
-    const auditOpenPort = options.auditPorts?.open ?? (await freePort());
+    // the two ports must differ, so a pair still to be drawn is drawn together
+    const [auditPort, auditOpenPort] = options.auditPorts
+      ? [options.auditPorts.keyed, options.auditPorts.open]
+      : await freePorts(2);
     const auditUrl = `http://127.0.0.1:${auditPort}`;
     const auditProcess = await startProcess(artifacts.audit, [], {
       env: {

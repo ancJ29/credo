@@ -27,7 +27,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { commandOf, runStack } from './cli';
 import { LOCAL_ROOT_PASSWORD } from './local';
 import { BFF_ENV_KEYS } from '@credo/bff/env';
-import { freePort } from './running/processes';
+import { freePort, freePorts } from './running/processes';
 import {
   type Artifacts,
   bffEnvironment,
@@ -816,12 +816,8 @@ const alive = (pid: number) => {
 describe('a stack that is started and stopped on its own', () => {
   it('stands on the folder and ports it is given, and stop() takes the parts down and removes nothing', async () => {
     const dataDir = await mkdtemp(join(tmpdir(), 'credo-stack-start-'));
-    const ports = {
-      cStorage: await freePort(),
-      front: await freePort(),
-      bff: await freePort(),
-      seedDoor: await freePort(),
-    };
+    const [cStorage, front, bff, seedDoor] = await freePorts(4);
+    const ports = { cStorage: cStorage, front: front, bff: bff, seedDoor: seedDoor };
     const stack = await startStack(artifacts, { dataDir, ports });
     try {
       expect(stack.url).toBe(`http://localhost:${ports.front}`);
@@ -889,12 +885,8 @@ describe('a stack that is started and stopped on its own', () => {
 
   it('starts again on the data and keys a stopped stack left, and the root’s password still signs in', async () => {
     const dataDir = await mkdtemp(join(tmpdir(), 'credo-stack-resume-'));
-    const ports = {
-      cStorage: await freePort(),
-      front: await freePort(),
-      bff: await freePort(),
-      seedDoor: await freePort(),
-    };
+    const [cStorage, front, bff, seedDoor] = await freePorts(4);
+    const ports = { cStorage: cStorage, front: front, bff: bff, seedDoor: seedDoor };
     try {
       const first = await startStack(artifacts, { dataDir, ports });
       await first.stop();
