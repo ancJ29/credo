@@ -60,7 +60,7 @@ describe('ListRow', () => {
       <Held over={{ line: '', placeholder: 'No position', tag: <b>Trial</b>, acts: [] }} />,
     );
     const words = screen.getByText('No position');
-    expect(words.className).toContain('placeholder');
+    expect(words.style.fontStyle).toBe('italic');
     expect(
       screen.getByRole('button', { name: 'Nguyễn Thị Lan', description: 'No position' }),
     ).toBeDefined();

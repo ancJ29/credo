@@ -509,22 +509,23 @@ describe('Gallery', () => {
     open(`${BASE}/molecules/language-row`);
 
     expect(stateNames()).toEqual(['Two languages']);
-    const figure = within(part().getByRole('figure', { name: 'Two languages' }));
-    await userEvent.click(
-      figure.getByRole('button', { name: new RegExp(DICTIONARIES.vi.user.language) }),
-    );
-    await userEvent.click(figure.getByRole('radio', { name: LANGUAGE_NAMES.en }));
-    expect(
-      figure.getByRole('button', { name: new RegExp(DICTIONARIES.en.user.language) }).textContent,
-    ).toContain(LANGUAGE_NAMES.en);
+    // drawn in a phone-width frame, where the row is shown (it is hidden from the tablet up)
+    const phone = part().getByTitle<HTMLIFrameElement>('Two languages, at the phone’s width');
+    act(() => {
+      fireEvent.load(phone);
+    });
+    const figure = within(phone.contentDocument!.body);
+    const row = (language: 'en' | 'vi') =>
+      figure.getByRole('button', { name: new RegExp(DICTIONARIES[language].user.language) });
+    fireEvent.click(row('vi'));
+    fireEvent.click(figure.getByRole('radio', { name: LANGUAGE_NAMES.en }));
+    await waitFor(() => expect(figure.queryByRole('dialog')).toBeNull());
+    expect(row('en').textContent).toContain(LANGUAGE_NAMES.en);
     // the sheet's close leaves the language as it is
-    await userEvent.click(
-      figure.getByRole('button', { name: new RegExp(DICTIONARIES.en.user.language) }),
-    );
-    await userEvent.click(figure.getByRole('button', { name: DICTIONARIES.en.parts.close }));
-    expect(
-      figure.getByRole('button', { name: new RegExp(DICTIONARIES.en.user.language) }).textContent,
-    ).toContain(LANGUAGE_NAMES.en);
+    fireEvent.click(row('en'));
+    fireEvent.click(figure.getByRole('button', { name: DICTIONARIES.en.parts.close }));
+    await waitFor(() => expect(figure.queryByRole('dialog')).toBeNull());
+    expect(row('en').textContent).toContain(LANGUAGE_NAMES.en);
   });
 
   it('231 case 10 and 16: CopyText draws a button alone and the button in its read-only field', async () => {

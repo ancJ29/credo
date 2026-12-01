@@ -48,6 +48,7 @@ import { SectionCard } from '../components/organisms/SectionCard';
 import { CREDO_BRAND } from '../brand';
 import { headerLook } from '../frame/Shell';
 import { LANGUAGE_NAMES } from '../i18n';
+import { languageChoices } from '../languageChoices';
 import { Charter } from './Charter';
 import { ScanCard } from './ScanStates';
 import { SignUpCard, UnknownAddressSample } from './SignUpStates';
@@ -341,18 +342,14 @@ function DoorHeadingSample({ withSubtitle }: { withSubtitle: boolean }) {
 function LanguageRowSample() {
   const { t, i18n } = useTranslation();
   const [opened, setOpened] = useState(false);
-  const languages = [
-    { language: 'vi' as const, name: 'Tiếng Việt' },
-    { language: 'en' as const, name: 'English' },
-  ];
   const current = i18n.language as Language;
   return (
-    <Box w={320}>
+    <Box w={394} maw="100%" px="md">
       <Paper withBorder>
         <LanguageRow
           label={t('user.language')}
           current={current}
-          name={languages.find((one) => one.language === current)!.name}
+          name={LANGUAGE_NAMES[current]}
           onOpen={() => setOpened(true)}
         />
       </Paper>
@@ -360,11 +357,7 @@ function LanguageRowSample() {
         opened={opened}
         onClose={() => setOpened(false)}
         title={t('user.language')}
-        choices={languages.map(({ language, name }) => ({
-          value: language,
-          label: name,
-          lead: <LanguageFlag language={language} name={name} />,
-        }))}
+        choices={languageChoices(['vi', 'en'])}
         chosen={current}
         onPick={(value) => {
           void i18n.changeLanguage(value);
@@ -1629,7 +1622,7 @@ export const ENTRIES: Entry[] = [
       'A row that opens an address: that is MenuRow’s.',
     ],
     instead: 'MenuRow',
-    states: [{ name: 'Two languages', node: <LanguageRowSample /> }],
+    states: [{ name: 'Two languages', node: <LanguageRowSample />, phone: true }],
   },
   {
     group: 'Molecules',

@@ -1,0 +1,25 @@
+/* The language row as the phone's More draws it: the same as its other rows, a line below it, as the language sheet stands between it and the next row. */
+.row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 12px 16px;
+  color: inherit;
+  font-size: var(--credo-menu-size);
+  text-align: left;
+  text-decoration: none;
+  border-bottom: 1px solid var(--mantine-color-default-border);
+}
+
+.row:hover {
+  background: var(--mantine-color-default-hover);
+}
+
+.go {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  color: var(--mantine-color-dimmed);
+}
