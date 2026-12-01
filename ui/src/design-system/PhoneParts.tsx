@@ -1,6 +1,14 @@
 import { avatarLetters } from '@credo/shared';
 import { Box, Stack } from '@mantine/core';
-import { IconPencil, IconPhone, IconPlus, IconQrcode, IconSearch } from '@tabler/icons-react';
+import {
+  IconLock,
+  IconLockOpen,
+  IconPencil,
+  IconPhone,
+  IconPlus,
+  IconQrcode,
+  IconSearch,
+} from '@tabler/icons-react';
 import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActionButton } from '../components/atoms/ActionButton';
@@ -9,6 +17,7 @@ import { IconAction } from '../components/atoms/IconAction';
 import { ListRow } from '../components/atoms/ListRow';
 import { PersonAvatar } from '../components/atoms/PersonAvatar';
 import { PullMark } from '../components/atoms/PullMark';
+import { QuickActs } from '../components/atoms/QuickActs';
 import { SideSwitch } from '../components/atoms/SideSwitch';
 import { Tag } from '../components/atoms/Tag';
 import { FilterChips } from '../components/molecules/FilterChips';
@@ -142,7 +151,7 @@ function TitleRowSample({ name }: { name: string }) {
         />
       ) : (
         <TitleRow
-          back={{ to: '/staff', label: t('staff.back') }}
+          back={{ to: '/staff', label: t('staff.back'), words: t('staff.title') }}
           acts={
             <IconAction
               accent
@@ -158,6 +167,54 @@ function TitleRowSample({ name }: { name: string }) {
 }
 
 export const TitleRowStates = phonePlates('TitleRow', (name) => <TitleRowSample name={name} />);
+
+/** A record's acts in one row: the sign-in acts and the call, or a locked person's unlock and the call. */
+function QuickActsSample({ name }: { name: string }) {
+  const { t } = useTranslation();
+  const words = SAMPLES[useLanguage()];
+  const call = {
+    key: 'call',
+    label: t('staff.call'),
+    icon: <IconPhone size={ICON_SIZES.button} />,
+    href: `tel:${words.phone.replace(/\s/g, '')}`,
+  };
+  return (
+    <Box w={394} maw="100%" px="md">
+      <QuickActs
+        label={t('person.acts')}
+        acts={
+          name === 'Two acts'
+            ? [
+                {
+                  key: 'unlock',
+                  label: t('person.switchOn'),
+                  icon: <IconLockOpen size={ICON_SIZES.button} />,
+                  onClick: nothing,
+                },
+                call,
+              ]
+            : [
+                {
+                  key: 'qr',
+                  label: t('person.openQr'),
+                  icon: <IconQrcode size={ICON_SIZES.button} />,
+                  onClick: nothing,
+                },
+                {
+                  key: 'password',
+                  label: t('person.openPassword'),
+                  icon: <IconLock size={ICON_SIZES.button} />,
+                  onClick: nothing,
+                },
+                call,
+              ]
+        }
+      />
+    </Box>
+  );
+}
+
+export const QuickActsStates = phonePlates('QuickActs', (name) => <QuickActsSample name={name} />);
 
 /** The list's head as a screen holds it: the box open from the start or after a press, the words typed kept. */
 function ListHeadSample({ name }: { name: string }) {

@@ -1,0 +1,32 @@
+/* A record's acts in one row: equal columns, each an icon over its words, 64 px tall at the least. */
+.row {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 4px;
+}
+
+.act {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 64px;
+  padding: 6px 4px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--credo-text);
+  font: inherit;
+  font-size: var(--mantine-font-size-sm);
+  line-height: 1.2;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.icon {
+  display: flex;
+  color: var(--credo-brand-text);
+}

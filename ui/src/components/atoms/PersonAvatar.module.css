@@ -1,0 +1,6 @@
+/* The camera at an avatar's corner: drawn 28 px, its press area 44 px (it reaches 8 px past its edge on every side). */
+.camera::before {
+  content: '';
+  position: absolute;
+  inset: -8px;
+}

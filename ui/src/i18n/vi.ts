@@ -859,6 +859,8 @@ export const vi: Dictionary = {
     tab: { profile: 'Hồ sơ', signIn: 'Đăng nhập', permissions: 'Quyền', history: 'Lịch sử' },
     edit: 'Sửa',
     stopEdit: 'Hủy sửa',
+    acts: 'Thao tác với nhân viên',
+    nothingYet: 'Chưa có thông tin',
     latest: 'Mới nhất: {{value}}',
     licenceLeft: 'Còn {{count}} ngày',
     licenceExpired: 'Đã hết hạn',

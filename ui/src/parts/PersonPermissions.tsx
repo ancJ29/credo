@@ -39,7 +39,7 @@ export function PersonPermissions({
   return (
     <form onSubmit={submit}>
       <Stack gap="lg">
-        <SectionCard icon={<IconShieldCheck size={14} />} title={t('person.permissions')}>
+        <SectionCard record icon={<IconShieldCheck size={14} />} title={t('person.permissions')}>
           <Text {...TYPE.caption}>{t('person.permissionsIntro')}</Text>
           <PermissionEditor
             mode="each"

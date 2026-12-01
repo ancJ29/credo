@@ -13,7 +13,7 @@ import {
   TextInput,
   useMantineTheme,
 } from '@mantine/core';
-import type { ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
 import type { Language } from '@credo/shared';
 import { useTranslation } from 'react-i18next';
 import {
@@ -31,6 +31,7 @@ import { DoorHeading } from '../components/atoms/DoorHeading';
 import { FieldLabel } from '../components/atoms/FieldLabel';
 import { HeaderLogo } from '../components/atoms/HeaderLogo';
 import { LanguageFlag } from '../components/atoms/LanguageFlag';
+import { PickerSheet } from '../components/organisms/PickerSheet';
 import { LanguageRow } from '../components/molecules/LanguageRow';
 import { LogoTile } from '../components/atoms/LogoTile';
 import { PersonAvatar } from '../components/atoms/PersonAvatar';
@@ -85,6 +86,7 @@ import {
   ListRowStates,
   PickerSheetStates,
   PullMarkStates,
+  QuickActsStates,
   TitleRowStates,
 } from './PhoneParts';
 import {
@@ -333,22 +335,40 @@ function DoorHeadingSample({ withSubtitle }: { withSubtitle: boolean }) {
   );
 }
 
-/** The language row, over the picked language, which a choice changes. */
+/** The language row, over the picked language, with the sheet of the languages it opens, which a choice changes. */
 function LanguageRowSample() {
   const { t, i18n } = useTranslation();
+  const [opened, setOpened] = useState(false);
+  const languages = [
+    { language: 'vi' as const, name: 'Tiếng Việt' },
+    { language: 'en' as const, name: 'English' },
+  ];
+  const current = i18n.language as Language;
   return (
     <Box w={320}>
       <Paper withBorder>
         <LanguageRow
           label={t('user.language')}
-          languages={[
-            { language: 'vi', name: 'Tiếng Việt' },
-            { language: 'en', name: 'English' },
-          ]}
-          current={i18n.language as Language}
-          onLanguage={(language) => void i18n.changeLanguage(language)}
+          current={current}
+          name={languages.find((one) => one.language === current)!.name}
+          onOpen={() => setOpened(true)}
         />
       </Paper>
+      <PickerSheet
+        opened={opened}
+        onClose={() => setOpened(false)}
+        title={t('user.language')}
+        choices={languages.map(({ language, name }) => ({
+          value: language,
+          label: name,
+          lead: <LanguageFlag language={language} name={name} />,
+        }))}
+        chosen={current}
+        onPick={(value) => {
+          void i18n.changeLanguage(value);
+          setOpened(false);
+        }}
+      />
     </Box>
   );
 }
@@ -415,11 +435,11 @@ function DangerZoneSample({ one }: { one?: boolean }) {
 }
 
 /** The section card, with a field in it. */
-function SectionCardSample() {
+function SectionCardSample({ record }: { record?: boolean }) {
   const { t } = useTranslation();
   const words = SAMPLES[useLanguage()];
   return (
-    <SectionCard icon={<IconBuilding size={14} />} title={t('settings.basics')}>
+    <SectionCard record={record} icon={<IconBuilding size={14} />} title={t('settings.basics')}>
       <DetailField label={t('staff.colName')} value={words.shop} />
     </SectionCard>
   );
@@ -987,7 +1007,7 @@ export const ENTRIES: Entry[] = [
     description:
       'One record read first, as a staff member’s page: a header with the picture, the name, its tag and chip and one line of who it is, the record’s acts beside it, one main, and tabs for what is not the profile. The main act turns the profile’s values into boxes in place, and a bar at the foot counts the changes; a save that lost shows what the others saved, under each field. Drawn from parts only.',
     props:
-      'PageHeader · PageTabs · SectionCard · DetailField · TextInput · SaveBar · FormMessage · ActionButton · ActionMenu',
+      'PageHeader · PageTabs · SectionCard · DetailField · TextInput · SaveBar · FormMessage · ActionButton · ActionMenu · TitleRow · QuickActs',
     useWhen: [
       'You are about to build the page of one record that people read far more than they change.',
       'You need a record whose edit stays on its page, with its changes counted.',
@@ -1002,6 +1022,7 @@ export const ENTRIES: Entry[] = [
       'The record’s acts beside its title, one main.',
       'Tabs for what is not the profile; a tab reads when it opens.',
       'Editing in place with the save bar, which counts the changes.',
+      'On a phone: one title row with the way back and the edit as its pencil, one row of acts, and plain sections under small grey capitals.',
       'A conflict shows the newer values under their fields.',
     ],
     states: RecordPageStates,
@@ -1150,8 +1171,9 @@ export const ENTRIES: Entry[] = [
     name: 'BackLink',
     kind: 'Text',
     description:
-      "A link back to where its caller says: a small arrow before its words, in the brand's shade 7; a caller that gives `onClick` is told the click and may stop the move to ask first.",
-    props: 'href: string · children: string · onClick?: (event: MouseEvent) => void',
+      "A link back to where its caller says: a small arrow before its words, in the brand's shade 7; a caller that gives `onClick` is told the click and may stop the move to ask first. Given `label`, a reader of the screen hears it as the link's name beside the words drawn; given `tall`, the link is a chevron and its words, 44 px to press.",
+    props:
+      'href: string · children: string · onClick?: (event: MouseEvent) => void · label?: string · tall?: boolean',
     useWhen: ['A page leads back to where it came from, as one line under its content.'],
     dontUseWhen: ['A button that does something: use a button.', 'A link inside running text.'],
     states: [{ name: 'Default', node: <BackLinkSample /> }],
@@ -1291,7 +1313,7 @@ export const ENTRIES: Entry[] = [
     name: 'PersonAvatar',
     kind: 'Marks',
     description:
-      'A person’s picture: their photo, or their letters on a tone made from their name. It is drawn small in a table’s row, medium (40 px) in a phone list’s row and large on the person’s page (smaller on a phone); its letters are a mark beside the name, so a reader of the screen skips them, and its photo is named by the person. Given an act to change the photo, it draws a camera at its corner, named for what it does.',
+      'A person’s picture: their photo, or their letters on a tone made from their name. It is drawn small in a table’s row, medium (40 px) in a phone list’s row and large on the person’s page (smaller on a phone); its letters are a mark beside the name, so a reader of the screen skips them, and its photo is named by the person. Given an act to change the photo, it draws a camera at its corner, named for what it does, drawn 28 px and pressed over 44.',
     props:
       "name: string · letters: string · photo?: string | null · place: 'row' | 'list' | 'page' · onChange?: () => void",
     useWhen: [
@@ -1595,9 +1617,8 @@ export const ENTRIES: Entry[] = [
     name: 'LanguageRow',
     kind: 'Lists',
     description:
-      "A row of a menu page for the language: its label, then the current language's flag and name at the end; a tap opens each offered language as its flag beside its name, and a choice is told to `onLanguage`. Hidden from the `sm` break up, where the header's own button serves.",
-    props:
-      'label: string · languages: readonly Choice[] · current: Language · onLanguage: (language: Language) => void',
+      "A row of a menu page for the language: its label, then the current language's flag and name at the end; a tap asks the screen to open the sheet of the languages (`onOpen`): the picker’s bottom sheet titled by the label, one radio row a language as its flag beside its name, the current one checked, where a choice applies at once and closes it and the scrim closes it unchanged. Hidden from the `sm` break up, where the header's own button serves.",
+    props: 'label: string · current: Language · name: string · onOpen: () => void',
     useWhen: [
       "A phone's More page lets the person change the language, where the header has no button.",
     ],
@@ -1814,8 +1835,9 @@ export const ENTRIES: Entry[] = [
     group: 'Organisms',
     name: 'SectionCard',
     kind: 'Cards',
-    description: 'A bordered block: a section title over what it holds. No edit mode.',
-    props: 'icon: ReactNode · title: string · children: ReactNode',
+    description:
+      'A bordered block: a section title over what it holds. No edit mode. Given `record`, the section is one of a record’s page: on a phone it is drawn plain, its title in small grey capitals over what it holds with no border, tile or padding box; from 768 it is the card.',
+    props: 'icon: ReactNode · title: string · children: ReactNode · record?: boolean',
     useWhen: ['A signed-in page groups its fields or details in a block with a title.'],
     dontUseWhen: [
       "A page before sign-in: that is DoorCard's.",
@@ -1826,6 +1848,11 @@ export const ENTRIES: Entry[] = [
       {
         name: 'Default',
         node: <SectionCardSample />,
+      },
+      {
+        name: 'A record’s, on a phone',
+        node: <SectionCardSample record />,
+        phone: true as const,
       },
     ],
   },
@@ -1967,8 +1994,9 @@ export const ENTRIES: Entry[] = [
     name: 'TitleRow',
     kind: 'Navigation',
     description:
-      'A phone page’s one title row, 44 px tall: the way back at its start where the page is a record’s, the title where it is a list’s (a level-2 heading at the list title’s size, kept to one line), and the page’s icon acts at its end, the last of them its main act in the brand’s colour.',
-    props: 'title?: string · back?: { to: string · label: string } · acts?: ReactNode',
+      'A phone page’s one title row, 44 px tall: the way back at its start where the page is a record’s (an arrow alone, or, given its short words, a chevron and the words, the full words its name for a reader), the title where it is a list’s (a level-2 heading at the list title’s size, kept to one line), and the page’s icon acts at its end, the last of them its main act in the brand’s colour.',
+    props:
+      'title?: string · back?: { to: string · label: string · words?: string } · acts?: ReactNode',
     useWhen: ['A phone page needs its title and its icon acts on one line.'],
     dontUseWhen: [
       'A page on a tablet or a PC: that is PageHeader’s.',
@@ -1976,6 +2004,21 @@ export const ENTRIES: Entry[] = [
     ],
     instead: 'ListHead',
     states: TitleRowStates,
+  },
+  {
+    group: 'Atoms',
+    name: 'QuickActs',
+    kind: 'Buttons',
+    description:
+      'A record’s acts in one row: equal columns (up to four), each an icon over its words, 64 px tall, a press or a link to an address outside the app (a phone call’s `tel:`). The words are whole, wrapping to a second line and never cut. The row is named for a reader of the screen by `label`.',
+    props: 'label: string · acts: QuickAct[]',
+    useWhen: ['A record’s page on a phone has three or four acts besides its main one.'],
+    dontUseWhen: [
+      'The page’s main act: that is the title row’s brand icon, IconAction’s.',
+      'A page on a tablet or a PC, where the acts are the header’s ActionButtons.',
+    ],
+    instead: 'IconAction',
+    states: QuickActsStates,
   },
   {
     group: 'Organisms',
@@ -1998,7 +2041,7 @@ export const ENTRIES: Entry[] = [
     name: 'PickerSheet',
     kind: 'Overlays',
     description:
-      'The pick of one value for one filter, as a bottom sheet drawn where it stands, never in a portal: a grab handle, the filter’s name as its title with a close, and one row of 52 px a choice, each a radio with its words and, at its end in muted text, how many records it keeps. The chosen row is on the brand’s tint. A press on a row applies the choice and closes the sheet; the scrim, the close, Escape and a pull down on the handle close it unchanged. It holds no state: the screen says which is chosen and what a pick does.',
+      'The pick of one value for one filter, as a bottom sheet drawn where it stands, never in a portal: a grab handle, the filter’s name as its title with a close, and one row of 52 px a choice, each a radio with its words and, at its end in muted text, how many records it keeps. A choice may carry a mark before its words, which a reader of the screen skips. The chosen row is on the brand’s tint. A press on a row applies the choice and closes the sheet; the scrim, the close, Escape and a pull down on the handle close it unchanged. It holds no state: the screen says which is chosen and what a pick does.',
     props:
       'opened: boolean · onClose: () => void · title: string · choices: PickerChoice[] · chosen: string · onPick: (value: string) => void',
     useWhen: ['A chip of a phone’s list is pressed: the choices of its filter.'],

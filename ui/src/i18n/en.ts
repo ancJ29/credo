@@ -868,6 +868,8 @@ export const en = {
     tab: { profile: 'Profile', signIn: 'Sign-in', permissions: 'Permissions', history: 'History' },
     edit: 'Edit',
     stopEdit: 'Cancel editing',
+    acts: 'The person’s acts',
+    nothingYet: 'Nothing yet',
     latest: 'Latest: {{value}}',
     licenceLeft: '{{count}} days left',
     licenceExpired: 'Expired',

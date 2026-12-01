@@ -6,7 +6,7 @@ import {
   type StaffSetup,
   staffConfig,
 } from '@credo/shared';
-import { NativeSelect, Stack, Textarea, TextInput } from '@mantine/core';
+import { NativeSelect, Stack, Text, Textarea, TextInput } from '@mantine/core';
 import { IconBuilding, IconId, IconNote, IconPhone, IconUser } from '@tabler/icons-react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -16,6 +16,8 @@ import { shownDay } from '../day';
 import { ownValueShown } from '../ownValue';
 import { idShown, licenceMark, phoneShown, unitName } from '../staffNames';
 import { DetailColumns, FieldPair } from './DetailCards';
+import { usePhone } from '../usePhone';
+import { NothingYet } from './NothingYet';
 
 import type { Draft } from '../profileDraft';
 import { OwnFieldInput } from './ownFields';
@@ -69,6 +71,9 @@ export function PersonProfile({
   const { t, i18n } = useTranslation();
   const language = i18n.language as Language;
   const { fields, customFields } = staffConfig(setup);
+  // Read on a phone, a field with no value leaves the page: a row of dashes reads as broken, and the edit shows every box.
+  const lean = usePhone() && !editing;
+  const kept = (value: string | undefined) => !lean || (value ?? '') !== '';
   const latest = (key: string) =>
     newer[key] === undefined ? undefined : t('person.latest', { value: newer[key] });
   const text = (
@@ -104,7 +109,7 @@ export function PersonProfile({
   const day = (value: string) => (dayIsValid(value) ? shownDay(value, language) : value);
 
   const basic = (
-    <SectionCard icon={<IconUser size={14} />} title={t('person.basic')}>
+    <SectionCard record icon={<IconUser size={14} />} title={t('person.basic')}>
       {editing ? (
         <FieldPair>
           <TextInput
@@ -153,7 +158,7 @@ export function PersonProfile({
   );
 
   const contact = (
-    <SectionCard icon={<IconPhone size={14} />} title={t('person.contacts')}>
+    <SectionCard record icon={<IconPhone size={14} />} title={t('person.contacts')}>
       {editing ? (
         <FieldPair>
           {text('phone', t('person.phone'), { type: 'tel' })}
@@ -162,12 +167,17 @@ export function PersonProfile({
         </FieldPair>
       ) : (
         <FieldPair>
-          <DetailField label={t('person.phone')} value={phoneShown(draft.phone)} />
-          {fields.personalPhone && (
+          {kept(draft.phone) && (
+            <DetailField label={t('person.phone')} value={phoneShown(draft.phone)} />
+          )}
+          {fields.personalPhone && kept(draft.personalPhone) && (
             <DetailField
               label={t('person.personalPhone')}
               value={phoneShown(draft.personalPhone)}
             />
+          )}
+          {lean && draft.phone === '' && (!fields.personalPhone || draft.personalPhone === '') && (
+            <NothingYet />
           )}
         </FieldPair>
       )}
@@ -175,7 +185,7 @@ export function PersonProfile({
   );
 
   const note = (
-    <SectionCard icon={<IconNote size={14} />} title={t('person.note')}>
+    <SectionCard record icon={<IconNote size={14} />} title={t('person.note')}>
       {editing ? (
         <Textarea
           label={t('person.note')}
@@ -183,8 +193,11 @@ export function PersonProfile({
           value={draft.note}
           onChange={(event) => onChange({ note: event.currentTarget.value })}
         />
+      ) : draft.note === '' && lean ? (
+        <NothingYet />
       ) : (
-        <DetailField label={t('person.note')} value={draft.note} />
+        // the section's title says it is the note: its text stands under it with no label of its own
+        <Text size="sm">{draft.note === '' ? '—' : draft.note}</Text>
       )}
     </SectionCard>
   );
@@ -202,45 +215,63 @@ export function PersonProfile({
     personal.licenceNumber !== '' && personal.licenceClass !== ''
       ? t('person.licenceShown', { number: personal.licenceNumber, class: personal.licenceClass })
       : personal.licenceNumber || personal.licenceClass;
+  const licenceKept = kept(licenceLine) || kept(personal.licenceExpires);
+  const datesKept = kept(personal.startDate) || kept(personal.birthDate);
+  const personalFilled =
+    (fields.idCard && personal.idCard !== '') ||
+    (fields.licence && (licenceLine !== '' || personal.licenceExpires !== '')) ||
+    (fields.startDate && personal.startDate !== '') ||
+    (fields.birthDate && personal.birthDate !== '') ||
+    (fields.address && personal.address !== '');
   const personalRead = (
-    <SectionCard icon={<IconId size={14} />} title={t('fields.personalCard')}>
+    <SectionCard record icon={<IconId size={14} />} title={t('fields.personalCard')}>
       <Stack gap="md">
-        {fields.idCard && (
+        {fields.idCard && kept(personal.idCard) && (
           <DetailField label={t('fields.idCard')} value={idShown(personal.idCard)} />
         )}
-        {fields.licence && (
+        {fields.licence && licenceKept && (
           <FieldPair>
-            <DetailField label={t('fields.licenceNumber')} value={licenceLine} />
-            <DetailField
-              label={t('fields.licenceExpires')}
-              value={day(personal.licenceExpires)}
-              mark={
-                expires === null
-                  ? undefined
-                  : expires.kind === 'ended'
-                    ? { text: t('person.licenceExpired'), meaning: 'danger' }
-                    : { text: t('person.licenceLeft', { count: expires.days }), meaning: 'warning' }
-              }
-            />
+            {kept(licenceLine) && (
+              <DetailField label={t('fields.licenceNumber')} value={licenceLine} />
+            )}
+            {kept(personal.licenceExpires) && (
+              <DetailField
+                label={t('fields.licenceExpires')}
+                value={day(personal.licenceExpires)}
+                mark={
+                  expires === null
+                    ? undefined
+                    : expires.kind === 'ended'
+                      ? { text: t('person.licenceExpired'), meaning: 'danger' }
+                      : {
+                          text: t('person.licenceLeft', { count: expires.days }),
+                          meaning: 'warning',
+                        }
+                }
+              />
+            )}
           </FieldPair>
         )}
-        {(fields.birthDate || fields.startDate) && (
+        {(fields.birthDate || fields.startDate) && datesKept && (
           <FieldPair>
-            {fields.startDate && (
+            {fields.startDate && kept(personal.startDate) && (
               <DetailField label={t('fields.startDate')} value={day(personal.startDate)} />
             )}
-            {fields.birthDate && (
+            {fields.birthDate && kept(personal.birthDate) && (
               <DetailField label={t('fields.birthDate')} value={day(personal.birthDate)} />
             )}
           </FieldPair>
         )}
-        {fields.address && <DetailField label={t('fields.address')} value={personal.address} />}
+        {fields.address && kept(personal.address) && (
+          <DetailField label={t('fields.address')} value={personal.address} />
+        )}
+        {lean && !personalFilled && <NothingYet />}
       </Stack>
     </SectionCard>
   );
 
   const own = customFields.length > 0 && (
-    <SectionCard icon={<IconBuilding size={14} />} title={t('person.ownFields')}>
+    <SectionCard record icon={<IconBuilding size={14} />} title={t('person.ownFields')}>
       {editing ? (
         customFields.map((field) => (
           <OwnFieldInput
@@ -255,13 +286,19 @@ export function PersonProfile({
         ))
       ) : (
         <FieldPair>
-          {customFields.map((field) => (
-            <DetailField
-              key={field.key}
-              label={field.label[language]}
-              value={ownValueShown(field, draft.own[field.key], language)}
-            />
-          ))}
+          {customFields
+            .map((field) => ({
+              field,
+              value: ownValueShown(field, draft.own[field.key], language),
+            }))
+            .filter(({ value }) => kept(value))
+            .map(({ field, value }) => (
+              <DetailField key={field.key} label={field.label[language]} value={value} />
+            ))}
+          {lean &&
+            customFields.every(
+              (field) => ownValueShown(field, draft.own[field.key], language) === '',
+            ) && <NothingYet />}
         </FieldPair>
       )}
     </SectionCard>
@@ -282,6 +319,7 @@ export function PersonProfile({
             {seesPersonal &&
               (editing ? (
                 <PersonalCard
+                  record
                   fields={fields}
                   texts={personal}
                   refused={refusedPersonal}

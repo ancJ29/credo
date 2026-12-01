@@ -19,4 +19,17 @@ describe('TitleRow', () => {
     expect(screen.getByRole('link', { name: 'Back to staff' }).getAttribute('href')).toBe('/staff');
     expect(screen.queryByRole('heading')).toBeNull();
   });
+
+  it('given short words, the way back is a chevron and those words, named by its full label, 44 px to press', () => {
+    draw(
+      <TitleRow back={{ to: '/staff', label: 'Back to staff', words: 'Staff' }} />,
+      'en',
+      '/staff/1',
+    );
+
+    const link = screen.getByRole('link', { name: 'Back to staff' });
+    expect(link.getAttribute('href')).toBe('/staff');
+    expect(link.textContent).toBe('Staff');
+    expect(link.style.minHeight).toBe('44px');
+  });
 });

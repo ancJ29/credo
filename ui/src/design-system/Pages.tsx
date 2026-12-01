@@ -25,8 +25,10 @@ import {
   IconNote,
   IconPackage,
   IconPalette,
+  IconPencil,
   IconPhone,
   IconPhoto,
+  IconQrcode,
   IconUser,
 } from '@tabler/icons-react';
 import { useMemo, useState } from 'react';
@@ -34,6 +36,9 @@ import { useTranslation } from 'react-i18next';
 import { avatarLetters } from '@credo/shared';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { ActionMenu } from '../components/atoms/ActionMenu';
+import { IconAction } from '../components/atoms/IconAction';
+import { QuickActs } from '../components/atoms/QuickActs';
+import { TitleRow } from '../components/molecules/TitleRow';
 import { PersonAvatar } from '../components/atoms/PersonAvatar';
 import { MenuRow } from '../components/atoms/MenuRow';
 import { StatusBadge, type Status } from '../components/atoms/StatusBadge';
@@ -1128,7 +1133,7 @@ function RecordPage({ state }: { state: 'read' | 'editing' | 'lost' | 'phone' })
           {t('person.conflict')}
         </FormMessage>
       )}
-      <SectionCard icon={<IconUser size={14} />} title={t('person.basic')}>
+      <SectionCard record icon={<IconUser size={14} />} title={t('person.basic')}>
         <FieldPair>
           {field(t('person.name'), words.person, 'name')}
           {field(t('person.shortName'), words.shortName, 'shortName')}
@@ -1136,7 +1141,7 @@ function RecordPage({ state }: { state: 'read' | 'editing' | 'lost' | 'phone' })
           {field(t('person.department'), words.departmentValue, 'department')}
         </FieldPair>
       </SectionCard>
-      <SectionCard icon={<IconPhone size={14} />} title={t('person.contacts')}>
+      <SectionCard record icon={<IconPhone size={14} />} title={t('person.contacts')}>
         {field(t('person.phone'), phone, 'phone', lost ? '0903 111 999' : undefined)}
       </SectionCard>
       {editing && changed && (
@@ -1158,6 +1163,47 @@ function RecordPage({ state }: { state: 'read' | 'editing' | 'lost' | 'phone' })
     label: t(`person.tab.${value}`),
     panel: value === 'profile' ? profile : <Text c="dimmed">{t(`person.tab.${value}`)}</Text>,
   }));
+  const lead = (
+    <PersonAvatar name={words.person} letters={avatarLetters(words.person)} place="page" />
+  );
+  const line = `${words.shortNameTwo} · ${words.codeValue} · ${words.departmentValue} · ${words.phone}`;
+  // On a phone: one title row (the way back, the edit as the brand's pencil), the person under it, one row of acts.
+  if (state === 'phone') {
+    return (
+      <Stack p="md" gap="xs">
+        <TitleRow
+          back={{ to: '#', label: t('staff.back'), words: t('staff.title') }}
+          acts={
+            <IconAction
+              accent
+              label={t('person.edit')}
+              icon={<IconPencil size={ICON_SIZES.bar} />}
+              onClick={() => undefined}
+            />
+          }
+        />
+        <PageHeader title={words.person} lead={lead} subtitle={line} />
+        <QuickActs
+          label={t('person.acts')}
+          acts={[
+            {
+              key: 'qr',
+              label: t('person.openQr'),
+              icon: <IconQrcode size={ICON_SIZES.button} />,
+              onClick: () => undefined,
+            },
+            {
+              key: 'call',
+              label: t('staff.call'),
+              icon: <IconPhone size={ICON_SIZES.button} />,
+              href: `tel:${words.phone.replace(/\s/g, '')}`,
+            },
+          ]}
+        />
+        <PageTabs tabs={tabs} value={tab} onChange={setTab} />
+      </Stack>
+    );
+  }
   return (
     <Stack p="md" gap="lg" maw={960}>
       <PageHeader

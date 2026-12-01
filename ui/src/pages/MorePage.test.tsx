@@ -1,4 +1,4 @@
-import { within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { draw } from '../../tests/render';
@@ -81,10 +81,26 @@ describe('MorePage', () => {
     ).toEqual([`${words.user.language}${LANGUAGE_NAMES.en}`, words.user.signOut]);
 
     await userEvent.click(row);
-    const items = within(document.querySelector<HTMLElement>('main')!).getAllByRole('menuitem');
-    expect(items.map((item) => item.textContent)).toEqual([LANGUAGE_NAMES.vi, LANGUAGE_NAMES.en]);
-    await userEvent.click(items[0]);
+    const sheet = await screen.findByRole('dialog', { name: words.user.language });
+    const radios = within(sheet).getAllByRole('radio');
+    expect(radios.map((radio) => radio.textContent)).toEqual([
+      LANGUAGE_NAMES.vi,
+      LANGUAGE_NAMES.en,
+    ]);
+    expect(radios.map((radio) => radio.getAttribute('aria-checked'))).toEqual(['false', 'true']);
+    await userEvent.click(radios[0]);
     expect(onLanguage).toHaveBeenCalledExactlyOnceWith('vi');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('the sheet’s close closes it and the language stays', async () => {
+    const onLanguage = vi.fn();
+    more({ languages: ['vi', 'en'], onLanguage });
+
+    await userEvent.click(main().getByRole('button', { name: new RegExp(words.user.language) }));
+    await userEvent.click(await screen.findByRole('button', { name: words.parts.close }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(onLanguage).not.toHaveBeenCalled();
   });
 
   it('shows no language row for a company that offers one language', () => {

@@ -139,12 +139,22 @@ type Props = {
   /** What a newer save holds for an item, said under its box. */
   newer?: Partial<Record<Key, string>>;
   onChange: (next: Partial<PersonalTexts>) => void;
+  /** Whether the card is a section of one record's page (drawn plain on a phone); the add form's is not. */
+  record?: boolean;
 };
 
 /** The personal information card of a person's page and of the add form, for whoever may see it:
  * the ID card, the licence's number, class and expiry, the two dates and the address, each only while
  * the company keeps it. */
-export function PersonalCard({ fields, texts, refused, readOnly, newer = {}, onChange }: Props) {
+export function PersonalCard({
+  fields,
+  texts,
+  refused,
+  readOnly,
+  newer = {},
+  onChange,
+  record,
+}: Props) {
   const { t } = useTranslation();
   const input = (key: Key, error: ErrorWord, type?: 'date') => (
     <TextInput
@@ -158,7 +168,7 @@ export function PersonalCard({ fields, texts, refused, readOnly, newer = {}, onC
     />
   );
   return (
-    <SectionCard icon={<IconId size={14} />} title={t('fields.personalCard')}>
+    <SectionCard record={record} icon={<IconId size={14} />} title={t('fields.personalCard')}>
       {fields.idCard && input('idCard', 'fields.invalidIdCard')}
       {fields.licence && (
         <FieldPair>

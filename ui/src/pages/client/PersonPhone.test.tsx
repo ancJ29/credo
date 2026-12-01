@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { staffConfig } from '@credo/shared';
@@ -11,17 +11,16 @@ const user = userEvent.setup({ delay: null });
 const at = (code: string) => `/staff/${person(code).id}`;
 const heading = (code: string) =>
   screen.findByRole('heading', { level: 2, name: person(code).name });
-/** The names of the acts block under the header, in the order they stand. */
+/** The names of the acts row under the header, in the order they stand; none where the row is not drawn. */
 const acts = async (code: string) => {
-  const title = await heading(code);
-  const grid = document.querySelector('.mantine-SimpleGrid-root') as HTMLElement;
-  expect(grid, `the acts' grid, under ${title.textContent}`).not.toBeNull();
-  return [...grid.querySelectorAll('button, a')].map((act) => act.textContent);
+  await heading(code);
+  const row = screen.queryByRole('group', { name: words.person.acts });
+  return row ? [...row.querySelectorAll('button, a')].map((act) => act.textContent) : [];
 };
 const basic = () => screen.queryByRole('heading', { level: 3, name: words.person.basic });
 
 describe('a person’s page on a phone', () => {
-  it('the root, QR sign-in on, number on file: the sign-in acts first, then the call, and the main act last; no “…” menu', async () => {
+  it('the root, QR sign-in on, number on file: the sign-in acts first, then the call, in one row, and the edit as the title row’s pencil; no “…” menu', async () => {
     atWidth('phone');
     openApp(at('EMP-0002'), { signIns: true });
 
@@ -29,8 +28,8 @@ describe('a person’s page on a phone', () => {
       words.person.openQr,
       words.person.openPassword,
       words.staff.call,
-      words.person.edit,
     ]);
+    expect(screen.getByRole('button', { name: words.person.edit })).toBeTruthy();
     expect(screen.queryByRole('button', { name: words.person.moreActs })).toBeNull();
     expect(screen.getByRole('link', { name: words.staff.call }).getAttribute('href')).toBe(
       'tel:0903111002',
@@ -60,11 +59,7 @@ describe('a person’s page on a phone', () => {
         })),
     });
 
-    expect(await acts('EMP-0002')).toEqual([
-      words.person.openPassword,
-      words.staff.call,
-      words.person.edit,
-    ]);
+    expect(await acts('EMP-0002')).toEqual([words.person.openPassword, words.staff.call]);
   });
 
   it('with no number on file there is no call act', async () => {
@@ -77,11 +72,7 @@ describe('a person’s page on a phone', () => {
         })),
     });
 
-    expect(await acts('EMP-0002')).toEqual([
-      words.person.openQr,
-      words.person.openPassword,
-      words.person.edit,
-    ]);
+    expect(await acts('EMP-0002')).toEqual([words.person.openQr, words.person.openPassword]);
     expect(screen.queryByRole('link', { name: words.staff.call })).toBeNull();
   });
 
@@ -89,7 +80,8 @@ describe('a person’s page on a phone', () => {
     atWidth('phone');
     openApp(at('EMP-0006'), { as: 'EMP-0001' });
 
-    expect(await acts('EMP-0006')).toEqual([words.staff.call, words.person.edit]);
+    expect(await acts('EMP-0006')).toEqual([words.staff.call]);
+    expect(screen.getByRole('button', { name: words.person.edit })).toBeTruthy();
   });
 
   it('someone who may only view staff has the call alone', async () => {
@@ -97,15 +89,16 @@ describe('a person’s page on a phone', () => {
     openApp(at('EMP-0006'), { as: 'EMP-0004' });
 
     expect(await acts('EMP-0006')).toEqual([words.staff.call]);
+    expect(screen.queryByRole('button', { name: words.person.edit })).toBeNull();
   });
 
-  it('a locked person, seen by whoever may unlock, has the unlock on a whole row and the call', async () => {
+  it('a locked person, seen by whoever may unlock, has the unlock and the call, and no edit', async () => {
     atWidth('phone');
     openApp(at('EMP-0008'));
 
     expect(await acts('EMP-0008')).toEqual([words.person.switchOn, words.staff.call]);
     const unlock = screen.getByRole('button', { name: words.person.switchOn });
-    expect(unlock.parentElement!.getAttribute('style') ?? '').toContain('grid-column');
+    expect(screen.getByText(words.staff.chipInactive)).toBeTruthy();
 
     await user.click(unlock);
     const dialog = await screen.findByRole('dialog');
@@ -116,7 +109,7 @@ describe('a person’s page on a phone', () => {
     ).toBeTruthy();
   });
 
-  it('while reading, the basic card is not drawn; while editing, the acts are one row to stop and the basic card comes first as boxes', async () => {
+  it('while reading, the basic card is not drawn; while editing, the title row ends in the cancel, no acts row is drawn and the basic section comes first as boxes', async () => {
     atWidth('phone');
     openApp(at('EMP-0002'));
     await heading('EMP-0002');
@@ -127,9 +120,11 @@ describe('a person’s page on a phone', () => {
 
     await user.click(screen.getByRole('button', { name: words.person.edit }));
 
-    expect(await acts('EMP-0002')).toEqual([words.person.stopEdit]);
+    expect(await acts('EMP-0002')).toEqual([]);
+    expect(screen.getByRole('button', { name: words.person.stopEdit })).toBeTruthy();
     const cards = screen.getAllByRole('heading', { level: 3 }).map((one) => one.textContent);
     expect(cards[0]).toBe(words.person.basic);
+    expect(screen.queryByRole('group', { name: words.person.acts })).toBeNull();
     expect(screen.getByLabelText(new RegExp(words.person.name))).toBeTruthy();
     await user.click(screen.getByRole('button', { name: words.person.stopEdit }));
     expect(basic()).toBeNull();
@@ -183,5 +178,76 @@ describe('a person’s page on a phone', () => {
     expect(screen.getByRole('button', { name: words.person.openPassword })).toBeTruthy();
     expect(screen.getByRole('button', { name: words.person.moreActs })).toBeTruthy();
     expect(basic()).not.toBeNull();
+  });
+
+  it('the head is one title row, the short way back and the pencil, over the person; the chip only for a locked person', async () => {
+    atWidth('phone');
+    openApp(at('EMP-0002'));
+    await heading('EMP-0002');
+
+    const back = screen.getByRole('link', { name: words.staff.back });
+    expect(back.textContent).toBe(words.staff.title);
+    expect(back.getAttribute('href')).toBe('/staff');
+    expect(screen.queryByText(words.staff.chipActive)).toBeNull();
+  });
+
+  const pull = (to: number) => {
+    fireEvent.touchStart(document, { touches: [{ clientY: 0 }] });
+    fireEvent.touchMove(document, { touches: [{ clientY: to }] });
+  };
+
+  it('a pull from the top while reading checks the staff copy, with its mark; while editing nothing is pulled', async () => {
+    atWidth('phone');
+    openApp(at('EMP-0002'));
+    await heading('EMP-0002');
+
+    pull(40);
+    expect(screen.getByRole('status', { name: words.common.copyRefresh })).toBeTruthy();
+    fireEvent.touchEnd(document);
+    pull(200);
+    fireEvent.touchEnd(document);
+    await waitFor(() =>
+      expect(screen.queryByRole('status', { name: words.common.copyRefresh })).toBeNull(),
+    );
+
+    await user.click(screen.getByRole('button', { name: words.person.edit }));
+    pull(200);
+    expect(screen.queryByRole('status', { name: words.common.copyRefresh })).toBeNull();
+  });
+
+  it('read on a phone, a field with no value leaves the page and a section with none says so; editing draws every box', async () => {
+    atWidth('phone');
+    openApp(at('EMP-0002'), {
+      override: (api, original) =>
+        changePeople(api, original, (employee) => ({
+          ...employee,
+          extra: {},
+          personal: undefined,
+        })),
+    });
+    await heading('EMP-0002');
+
+    await screen.findByRole('heading', { level: 3, name: words.person.contacts });
+    expect(screen.queryByText('—')).toBeNull();
+    expect(screen.queryByText(words.person.phone)).toBeNull();
+    expect(screen.getAllByText(words.person.nothingYet).length).toBeGreaterThanOrEqual(2);
+
+    await user.click(screen.getByRole('button', { name: words.person.edit }));
+    expect(await screen.findByLabelText(words.person.phone)).toBeTruthy();
+    expect(screen.queryByText(words.person.nothingYet)).toBeNull();
+  });
+
+  it('the note is said once, under its title, without its own label, at every width', async () => {
+    openApp(at('EMP-0002'), {
+      override: (api, original) =>
+        changePeople(api, original, (employee) => ({
+          ...employee,
+          extra: { ...employee.extra, note: 'Prefers mornings' },
+        })),
+    });
+    await heading('EMP-0002');
+
+    expect(await screen.findByText('Prefers mornings')).toBeTruthy();
+    expect(screen.getAllByText(words.person.note)).toHaveLength(1);
   });
 });

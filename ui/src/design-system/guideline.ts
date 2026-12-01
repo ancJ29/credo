@@ -839,11 +839,23 @@ export const GUIDELINE: {
         { prop: 'icon', is: 'content', line: 'The icon of the section, never its size.' },
         { prop: 'title', is: 'content', line: 'The section’s title.' },
         { prop: 'children', is: 'content', line: 'What the section holds.' },
+        {
+          prop: 'record',
+          is: 'meaning',
+          line: 'Whether it is a section of one record’s page: on a phone it is then drawn plain.',
+        },
       ],
       decides: [
         {
           what: 'Its padding.',
           from: [{ table: 'SPACING', key: 'lg' }],
+        },
+        {
+          what: 'On a phone, a record’s section’s title style and the space above it.',
+          from: [
+            { table: 'TYPE', key: 'groupLabel' },
+            { table: 'SPACING', key: 'lg' },
+          ],
         },
         {
           what: 'The gap between its title and what it holds.',
@@ -859,7 +871,13 @@ export const GUIDELINE: {
         'Its tile: a small grey tile behind the icon, and its corner.',
         'Not yet: the screens pass the icon’s size themselves, 14 px, and the edge is Mantine’s own; open item 651 moves them into the part.',
       ],
-      states: [{ name: 'Default', line: 'A title over what the section holds.' }],
+      states: [
+        { name: 'Default', line: 'A title over what the section holds.' },
+        {
+          name: 'A record’s, on a phone',
+          line: 'Plain: the title in small grey capitals over its content, no border, no tile.',
+        },
+      ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/design-system/guideline.test.ts' },
       followed: { item: 651 },
@@ -1139,6 +1157,16 @@ export const GUIDELINE: {
       takes: [
         { prop: 'href', is: 'content', line: 'The address it leads back to.' },
         { prop: 'children', is: 'content', line: 'Its words.' },
+        {
+          prop: 'label',
+          is: 'content',
+          line: 'The full words a reader of the screen hears as its name, where the words drawn are short.',
+        },
+        {
+          prop: 'tall',
+          is: 'meaning',
+          line: 'Whether it is a phone title row’s way back: a chevron, 44 px to press.',
+        },
       ],
       decides: [
         { what: 'Its colour.', from: [{ table: 'ROLES', key: 'brand-text' }] },
@@ -2392,34 +2420,25 @@ export const GUIDELINE: {
       takes: [
         { prop: 'label', is: 'content', line: 'The row’s words: the name of the choice.' },
         {
-          prop: 'languages',
-          is: 'content',
-          line: 'The languages the company offers, each with its name.',
-        },
-        {
           prop: 'current',
           is: 'meaning',
-          line: 'The language now spoken, shown at the end of the row.',
+          line: 'The language now spoken, whose flag the row shows at its end.',
         },
+        { prop: 'name', is: 'content', line: 'The current language’s own name.' },
         {
-          prop: 'onLanguage',
+          prop: 'onOpen',
           is: 'content',
-          line: 'What the screen does when another language is chosen.',
+          line: 'What the screen does when the row is tapped: open the sheet of the languages.',
         },
       ],
-      decides: [
-        {
-          what: 'The picked language’s weight in the list.',
-          from: [{ table: 'WEIGHTS', key: 'emphasis' }],
-        },
-      ],
+      decides: [],
       fixes: [
         'Its row: the same as a menu page’s other rows, the flag and name of the current language at the end.',
-        'Its list: each language as its flag beside its name, the current one marked.',
+        'Its sheet: the picker’s bottom sheet titled by the label, one radio row a language as its flag beside its name, the current one checked, no counts; a press applies at once and closes the sheet, and the scrim closes it unchanged. The screen draws it.',
         'Its place: hidden from the `sm` break up, where the header’s button serves.',
         'Drawn by `MorePage`, first in the account group.',
       ],
-      states: [{ name: 'Two languages', line: 'The row; its list opens on a tap.' }],
+      states: [{ name: 'Two languages', line: 'The row; the sheet opens on a tap.' }],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/design-system/guideline.test.ts' },
       followed: 'yes',
@@ -2754,7 +2773,7 @@ export const GUIDELINE: {
         {
           prop: 'back',
           is: 'content',
-          line: 'The way back at the row’s start: its address and its words; none draws none.',
+          line: 'The way back at the row’s start: its address, its name for a reader and, where it has them, its short words drawn beside a chevron (an arrow alone where it has none); none draws none.',
         },
         {
           prop: 'acts',
@@ -2776,6 +2795,31 @@ export const GUIDELINE: {
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/components/molecules/TitleRow.test.tsx' },
+      followed: 'yes',
+      used: true,
+    },
+    {
+      part: 'QuickActs',
+      takes: [
+        { prop: 'label', is: 'content', line: 'The row’s name for a reader of the screen.' },
+        {
+          prop: 'acts',
+          is: 'content',
+          line: 'The acts, one a column: each its key, its words, its icon and what a press does, or the address it leads to outside the app.',
+        },
+      ],
+      decides: [],
+      fixes: [
+        'One row of equal columns, up to four, each an icon over its words, 64 px tall at the least.',
+        'The words are whole: they wrap to a second line and are never cut.',
+        'The icon is in the brand’s text colour, the words in the text colour, on no card.',
+      ],
+      states: [
+        { name: 'Three acts', line: 'The sign-in acts and the call, in three columns.' },
+        { name: 'Two acts', line: 'A locked person’s unlock and the call, in two columns.' },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/components/atoms/QuickActs.test.tsx' },
       followed: 'yes',
       used: true,
     },

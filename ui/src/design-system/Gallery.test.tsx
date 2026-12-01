@@ -512,7 +512,7 @@ describe('Gallery', () => {
     await userEvent.click(
       figure.getByRole('button', { name: new RegExp(DICTIONARIES.vi.user.language) }),
     );
-    await userEvent.click(figure.getByRole('menuitem', { name: LANGUAGE_NAMES.en }));
+    await userEvent.click(figure.getByRole('radio', { name: LANGUAGE_NAMES.en }));
     expect(
       figure.getByRole('button', { name: new RegExp(DICTIONARIES.en.user.language) }).textContent,
     ).toContain(LANGUAGE_NAMES.en);
@@ -1417,7 +1417,7 @@ describe('Gallery', () => {
     const { en } = DICTIONARIES;
     const entry = ENTRIES.find((each) => each.name === 'The record page')!;
     expect(entry.kind).toBe(KIND_OF_PAGE);
-    expect(entry.mustHave).toHaveLength(5);
+    expect(entry.mustHave).toHaveLength(6);
     expect(entry.states.map((state) => state.name)).toEqual([
       'Read first',
       'Editing with the bar',
@@ -2214,7 +2214,7 @@ describe('Gallery', () => {
   });
 
   it('213 case 1: every entry carries one to three use lines and one to three don’t-use lines', () => {
-    expect(ENTRIES).toHaveLength(84);
+    expect(ENTRIES).toHaveLength(85);
     for (const entry of ENTRIES) {
       for (const lines of [entry.useWhen, entry.dontUseWhen]) {
         expect(lines.length, entry.name).toBeGreaterThanOrEqual(1);
@@ -2596,7 +2596,7 @@ describe('Gallery', () => {
 
   it('213 case 17: the parts are the contracts’ parts, none missing and none more', () => {
     // A set that found nothing would quiet the loop below.
-    expect(contractParts.length).toBe(64);
+    expect(contractParts.length).toBe(65);
     expect(GUIDELINE.contracts.map((contract) => contract.part).sort()).toEqual(
       contractParts.map((entry) => entry.name).sort(),
     );
