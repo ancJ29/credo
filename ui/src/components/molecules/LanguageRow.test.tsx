@@ -1,8 +1,12 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { draw } from '../../../tests/render';
 import { LanguageRow } from './LanguageRow';
+import classes from './LanguageRow.module.css';
+import menuClasses from '../atoms/MenuRow.module.css';
 
 describe('LanguageRow', () => {
   it('says the current language by its name beside its flag, and a tap asks to open the sheet', async () => {
@@ -20,6 +24,14 @@ describe('LanguageRow', () => {
   it('draws its own row and its own look, borrowing no other part’s stylesheet', () => {
     draw(<LanguageRow label="Language" current="en" name="English" onOpen={vi.fn()} />);
 
-    expect(screen.getByRole('button').className).toMatch(/row/);
+    const own = screen.getByRole('button').className.split(' ');
+    expect(own).toContain(classes.row);
+    expect(own).not.toContain(menuClasses.row);
+    // The line below the row, which the language sheet stands under, is its own declaration.
+    const ownStyles = readFileSync(
+      join(process.cwd(), 'src/components/molecules/LanguageRow.module.css'),
+      'utf8',
+    );
+    expect(ownStyles).toMatch(/\.row\s*{[^}]*border-bottom:\s*1px solid/);
   });
 });
