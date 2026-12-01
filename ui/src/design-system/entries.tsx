@@ -1941,9 +1941,9 @@ export const ENTRIES: Entry[] = [
     name: 'ListRow',
     kind: 'Lists',
     description:
-      'One record of a phone’s list: 64 px, its picture (`lead`), its name and under it one muted line (or, where that is empty, a placeholder in italic), a tag after the line, and a divider inset to the words (none above a group’s first row). It is one press that opens the record, named by the name alone, the line its description. The acts it is given wait behind it: a drag to the left, more across than down, slides the row over them (a vertical drag still scrolls the page) and a press on the open row closes it; the acts follow the row in the tab order and the row slides open while one holds the keyboard’s focus (not a tap’s, nor a focus returned after a dialog closed), so a keyboard and a reader reach them. It holds no state: the screen says whether it is open (`swiped`) and hears each change.',
+      'One record of a phone’s list: 64 px, its picture (`lead`), its name and under it one muted line (or, where that is empty, the `placeholder` it is given: a `Placeholder`), a tag after the line, and a divider inset to the words (none above a group’s first row). It is one press that opens the record, named by the name alone, the line its description. The acts it is given wait behind it: a drag to the left, more across than down, slides the row over them (a vertical drag still scrolls the page) and a press on the open row closes it; the acts follow the row in the tab order and the row slides open while one holds the keyboard’s focus (not a tap’s, nor a focus returned after a dialog closed), so a keyboard and a reader reach them. It holds no state: the screen says whether it is open (`swiped`) and hears each change.',
     props:
-      'lead?: ReactNode · name: string · line?: string · placeholder?: string · tag?: ReactNode · first?: boolean · acts?: RowAct[] · swiped: boolean · onSwiped: (open: boolean) => void · onOpen: () => void',
+      'lead?: ReactNode · name: string · line?: string · placeholder?: ReactNode · tag?: ReactNode · first?: boolean · acts?: RowAct[] · swiped: boolean · onSwiped: (open: boolean) => void · onOpen: () => void',
     useWhen: [
       'A phone’s list of people or records, each opening its page and having one or two other acts.',
     ],
@@ -1974,8 +1974,8 @@ export const ENTRIES: Entry[] = [
     name: 'Placeholder',
     kind: 'Text',
     description:
-      'The words that stand where a value is missing: italic and muted, so a screen never reads as broken. Drawn as a line of its own (small text) where a section has nothing to show, or `inline` inside a line of a row, taking the row’s own size and `id`/`className`.',
-    props: 'children: ReactNode · inline?: boolean · id?: string · className?: string',
+      'The words that stand where a value is missing: italic and muted, so a screen never reads as broken. Drawn as a line of its own (small text) where a section has nothing to show, or `inline` inside a line of a row, taking the line’s own size.',
+    props: 'children: ReactNode · inline?: boolean',
     useWhen: [
       'A section of a record’s page, or a row’s line, has no value to show: say so in these words.',
     ],

@@ -3002,7 +3002,7 @@ export const GUIDELINE: {
         {
           prop: 'placeholder',
           is: 'content',
-          line: 'What stands in italic where the line is empty.',
+          line: 'What stands where the line is empty: a Placeholder, drawn inline.',
         },
         { prop: 'tag', is: 'content', line: 'A tag after the line; none draws none.' },
         {
@@ -3085,12 +3085,6 @@ export const GUIDELINE: {
           is: 'meaning',
           line: 'Whether it stands inside a line of a row, in the row’s own size, rather than as a line of its own.',
         },
-        {
-          prop: 'id',
-          is: 'content',
-          line: 'The id a row names it by, for a reader of the screen.',
-        },
-        { prop: 'className', is: 'content', line: 'The screen’s own place for the words.' },
       ],
       decides: [],
       fixes: [

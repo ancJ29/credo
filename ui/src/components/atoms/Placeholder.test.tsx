@@ -13,17 +13,11 @@ describe('Placeholder', () => {
     expect(line.style.color).toBe('var(--credo-text-muted)');
   });
 
-  it('inline, it is a span in the row’s own size, keeping the id and class it is given', () => {
-    draw(
-      <Placeholder inline id="row-line" className="mine">
-        No position
-      </Placeholder>,
-    );
+  it('inline, it is a span in the line’s own size', () => {
+    draw(<Placeholder inline>No position</Placeholder>);
 
     const line = screen.getByText('No position');
     expect(line.tagName).toBe('SPAN');
-    expect(line.id).toBe('row-line');
-    expect(line.className).toContain('mine');
     expect(line.style.fontStyle).toBe('italic');
   });
 });

@@ -2,6 +2,7 @@ import { Text } from '@mantine/core';
 import { type ReactNode, useEffect, useState } from 'react';
 import { TYPE } from '../../design-system/tokens';
 import { ListRow, type RowAct } from '../atoms/ListRow';
+import { Placeholder } from '../atoms/Placeholder';
 import classes from './GroupedList.module.css';
 
 // One record of a group: its key, and what its row says and does.
@@ -42,6 +43,9 @@ export function GroupedList({ groups, foot }: { groups: RowGroup[]; foot?: React
             <ListRow
               key={row}
               {...each}
+              placeholder={
+                each.placeholder ? <Placeholder inline>{each.placeholder}</Placeholder> : undefined
+              }
               first={index === 0}
               swiped={open === row}
               onSwiped={(next) => setOpen(next ? row : null)}
