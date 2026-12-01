@@ -5,16 +5,17 @@ import {
   type PersonAction,
   type PersonLine,
 } from '@credo/shared';
-import { Anchor, Divider, Stack, Text } from '@mantine/core';
+import { Anchor, Stack, Text } from '@mantine/core';
 import { IconHistory } from '@tabler/icons-react';
-import { Fragment, type ReactNode, useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { SideSwitch } from '../components/atoms/SideSwitch';
+import { ActList } from '../components/atoms/ActList';
 import { FormMessage } from '../components/molecules/FormMessage';
 import { SectionCard } from '../components/organisms/SectionCard';
-import { ROLES, TYPE } from '../design-system/tokens';
+import { TYPE } from '../design-system/tokens';
 import { dayOf, timeOf } from '../day';
 import { type PageProps, refusal, useLoad } from '../page';
 
@@ -94,47 +95,34 @@ function When({ at }: { at: string }) {
   );
 }
 
-/** One act: its words, the fields a save changed, and what the side adds under them. */
-function Act({
-  title,
-  changed,
-  children,
-}: {
-  title: string;
-  changed: PersonLine['changed'];
-  children: ReactNode;
-}) {
+/** The sentence of the fields a save changed, none for an act that changed nothing. */
+function useChanged() {
   const { t, i18n } = useTranslation();
   const language = i18n.language as Language;
-  const fields = (changed ?? [])
-    .map((name) => (typeof name === 'string' ? t(FIELD[name]) : name.label[language]))
-    .join(', ');
-  return (
-    <Stack gap={2}>
-      <Text {...TYPE.bodyStrong} role="heading" aria-level={4}>
-        {title}
-      </Text>
-      {fields !== '' && <Text>{t('history.changed', { fields })}</Text>}
-      {children}
-    </Stack>
-  );
+  return (changed: PersonLine['changed']) => {
+    const fields = (changed ?? [])
+      .map((name) => (typeof name === 'string' ? t(FIELD[name]) : name.label[language]))
+      .join(', ');
+    return fields === '' ? undefined : t('history.changed', { fields });
+  };
 }
 
 function Lines({ lines }: { lines: PersonLine[] }) {
   const { t } = useTranslation();
+  const changedOf = useChanged();
   return (
-    <Stack gap="sm">
-      {lines.map((line, at) => (
-        <Fragment key={line.id}>
-          {at > 0 && <Divider color={ROLES.border} />}
-          <Act title={t(DID[line.action])} changed={line.changed}>
-            <Text {...TYPE.caption}>
-              {line.by} · <When at={line.at} />
-            </Text>
-          </Act>
-        </Fragment>
-      ))}
-    </Stack>
+    <ActList
+      acts={lines.map((line) => ({
+        id: line.id,
+        title: t(DID[line.action]),
+        changed: changedOf(line.changed),
+        children: (
+          <Text {...TYPE.caption}>
+            {line.by} · <When at={line.at} />
+          </Text>
+        ),
+      }))}
+    />
   );
 }
 
@@ -142,14 +130,17 @@ function Lines({ lines }: { lines: PersonLine[] }) {
  * copy holds it, and when. */
 function OwnLines({ lines, nameOf }: { lines: OwnLine[]; nameOf: (id: string) => string | null }) {
   const { t } = useTranslation();
+  const changedOf = useChanged();
   return (
-    <Stack gap="sm">
-      {lines.map((line, at) => {
+    <ActList
+      acts={lines.map((line) => {
         const name = line.target === undefined ? null : nameOf(line.target);
-        return (
-          <Fragment key={line.id}>
-            {at > 0 && <Divider color={ROLES.border} />}
-            <Act title={t(OWN[line.action])} changed={line.changed}>
+        return {
+          id: line.id,
+          title: t(OWN[line.action]),
+          changed: changedOf(line.changed),
+          children: (
+            <>
               {name !== null && (
                 <Anchor component={Link} to={`/staff/${line.target}`}>
                   {name}
@@ -158,11 +149,11 @@ function OwnLines({ lines, nameOf }: { lines: OwnLine[]; nameOf: (id: string) =>
               <Text {...TYPE.caption}>
                 <When at={line.at} />
               </Text>
-            </Act>
-          </Fragment>
-        );
+            </>
+          ),
+        };
       })}
-    </Stack>
+    />
   );
 }
 
@@ -259,7 +250,7 @@ export function HistoryView({
     setShown((was) => [...new Set([...was, next as Side])]);
   };
   return (
-    <SectionCard icon={<IconHistory size={14} />} title={t('history.title')}>
+    <SectionCard record icon={<IconHistory size={14} />} title={t('history.title')}>
       <SideSwitch
         label={t('history.title')}
         value={side}

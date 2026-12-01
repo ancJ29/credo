@@ -2649,6 +2649,27 @@ export const GUIDELINE: {
       followed: 'yes',
     },
     {
+      part: 'ActList',
+      takes: [
+        {
+          prop: 'acts',
+          is: 'content',
+          line: 'Each act’s title, the sentence of what it changed, and the lines under them.',
+        },
+      ],
+      decides: [
+        { what: 'The act’s title style.', from: [{ table: 'TYPE', key: 'bodyStrong' }] },
+        { what: 'The line between acts.', from: [{ table: 'ROLES', key: 'border' }] },
+      ],
+      fixes: [
+        'The gap between acts, and a line between one act and the next, none above the first.',
+      ],
+      states: [{ name: 'In a record’s card, on a phone', line: 'Two acts, parted by a line.' }],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/components/atoms/ActList.test.tsx' },
+      followed: 'yes',
+    },
+    {
       part: 'DetailField',
       takes: [
         { prop: 'label', is: 'content', line: 'The name of the fact.' },
