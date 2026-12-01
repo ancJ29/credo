@@ -18,7 +18,7 @@
 #                                                         ([a-z0-9-], at most 40), the title one argument of at most 200 bytes, no control character,
 #                                                         none first dash: quotes, $(…), backticks, ; and spaces are text
 # A key an item does not use, or one it needs and lacks, is a refusal.
-#   serve    (no mode) the runner, started from <credo root>/exp-pre-merge on branch exp-pre-merge with ops/ clean. It copies
+#   serve    (no mode) the runner, started from <credo root>/pre-merge on branch pre-merge with ops/ clean. It copies
 #            ops/check-queue.sh, ops/lib.sh and ops/logged.sh out of git at that tip into <queue>/runner-<commit>/ and runs
 #            from the copy (exec; no lock is held yet); the copy's checksums are held in the runner's memory and checked
 #            before each check, the file beside the copy is only a record and is never read back. It takes one request at a
@@ -202,18 +202,20 @@ validate_values() {
     */../* | */./* | *//*) BAD="the worktree '$R_WORKTREE' has a '.', '..' or empty part"; return 1 ;;
   esac
   case $R_WORKTREE in
-    "$ROOT/exp-pre-merge") want=exp-pre-merge ;;
-    "$ROOT"/exp-wip-*)
-      slug=${R_WORKTREE#"$ROOT"/exp-wip-}
+    "$ROOT/pre-merge") want=pre-merge ;;
+    "$ROOT/exp-pre-merge" | "$ROOT"/exp-wip-*)
+      BAD="the worktree '$R_WORKTREE' is an old place: a check runs on $ROOT/pre-merge or $ROOT/wip-<slug> now"; return 1 ;;
+    "$ROOT"/wip-*)
+      slug=${R_WORKTREE#"$ROOT"/wip-}
       case $slug in
         '' | -* | *[!a-z0-9-]*) BAD="the worktree's slug '$(show "$slug")' is not lowercase letters, digits and dashes"; return 1 ;;
       esac
-      want=exp-$slug
+      want=$slug
       case $want in
-        exp-orch | exp-main | exp-pre-merge) BAD="the worktree '$R_WORKTREE' would be branch $want, which is never run"; return 1 ;;
+        main | pre-merge | orchestrator | experiment) BAD="the worktree '$R_WORKTREE' would be branch $want, which is never run"; return 1 ;;
       esac
       ;;
-    *) BAD="the worktree '$R_WORKTREE' is not <credo root>/exp-pre-merge or <credo root>/exp-wip-<slug> (the credo root is $ROOT)"; return 1 ;;
+    *) BAD="the worktree '$R_WORKTREE' is not <credo root>/pre-merge or <credo root>/wip-<slug> (the credo root is $ROOT)"; return 1 ;;
   esac
   b=$(worktree_branch "$R_WORKTREE")
   [ -n "$b" ] || { BAD="git does not list '$R_WORKTREE' as a worktree"; return 1; }
@@ -391,7 +393,7 @@ mode_request() {
   done
   echo "== queued $R_ID: $(item_label) on $(basename "$R_WORKTREE") at ${R_COMMIT}, $n_ahead ahead; $(beat_words); the verdict will be $Q/done/$R_ID.verdict"
   if [ "$(beat_age)" = none ] || [ "$(beat_age)" -gt "$STALE_S" ]; then
-    echo "== the runner is not up: this stays queued until the human starts it (cd $ROOT/exp-pre-merge && bash $ROOT/exp-pre-merge/ops/check-queue.sh)"
+    echo "== the runner is not up: this stays queued until the human starts it (cd $ROOT/pre-merge && bash $ROOT/pre-merge/ops/check-queue.sh)"
   fi
   echo "== done"
   exit 0
@@ -516,9 +518,12 @@ copy_sums() {
 # start_original: the refusals, the frozen copy, then exec of the copy (never returns)
 start_original() {
   local branch dirty commit short copy d sums
-  [ "$(phys "$REPO_DIR")" = "$(phys "$ROOT/exp-pre-merge")" ] || refuse "the runner starts from $ROOT/exp-pre-merge only; this file is in $REPO_DIR"
+  if [ "$(phys "$REPO_DIR")" != "$(phys "$ROOT/pre-merge")" ]; then
+    if [ "$(phys "$REPO_DIR")" = "$(phys "$ROOT/exp-pre-merge")" ]; then refuse "the runner starts from $ROOT/pre-merge now, not the old $ROOT/exp-pre-merge; this file is in $REPO_DIR"; fi
+    refuse "the runner starts from $ROOT/pre-merge only; this file is in $REPO_DIR"
+  fi
   branch=$(git_safe -C "$REPO_DIR" symbolic-ref --short HEAD 2>/dev/null)
-  [ "$branch" = exp-pre-merge ] || refuse "$REPO_DIR is on '${branch:-no branch}', not exp-pre-merge"
+  [ "$branch" = pre-merge ] || refuse "$REPO_DIR is on '${branch:-no branch}', not pre-merge"
   dirty=$(git_safe -C "$REPO_DIR" status --porcelain -- ops 2>/dev/null | head -n 3 | tr '\n' ' ')
   [ -z "$dirty" ] || refuse "ops/ is not clean in $REPO_DIR (${dirty}): commit it first, the runner runs only committed code"
   if [ -d "$Q/runner.lock" ]; then
@@ -966,7 +971,7 @@ cleanup_extra() {
 start_copy() {
   local life idle now last_work beat_next n tool end_why=''
   COPY_DIR=$REPO_DIR
-  [ -n "${CQ_SUMS:-}" ] && [ -n "${CQ_COMMIT:-}" ] || refuse "this copy starts only from the runner's start in $ROOT/exp-pre-merge"
+  [ -n "${CQ_SUMS:-}" ] && [ -n "${CQ_COMMIT:-}" ] || refuse "this copy starts only from the runner's start in $ROOT/pre-merge"
   SUMS_HELD=$CQ_SUMS
   verify_copy || refuse "the copy's files do not match the checksums taken at the start"
   COMMIT_RUN=$CQ_COMMIT

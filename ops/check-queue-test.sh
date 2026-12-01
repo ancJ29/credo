@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # ops/check-queue-test.sh: ops/check-queue.sh, each mode and the runner run whole on a stand-in credo root under the
-# test's own temp folder (a bare repo with exp-pre-merge, exp-wip-x, exp-wip-y, exp-orch and a non-exp worktree, a stand-in
+# test's own temp folder (a bare repo with pre-merge, wip-x, wip-y, orch and a non-wip worktree, a stand-in
 # ops/gate.sh in each that prints the gate's [n/5] lines and ends as the file <root>/gate-mode says, and stand-ins for ops/test.sh,
 # walk/run.sh, pnpm and make for the other menu items, each ending as its own mode file says; stand-ins for uptime
 # and caffeinate first on PATH; its own queue, gate lock and shared lock): the real <credo root>/.check-queue, .gate-lock,
 # /tmp/claude-<uid>/test-run.lock and logs/ are never read or written. The ticks are one second (QUEUE_TICK, QUEUE_POLL).
 # Every process it starts ends inside it: each runner is stopped or ends by itself, the stand-in gates' sleeps end with
 # their group, and the end checks that none is left. ops/test.sh runs it as one section; it also runs alone.
-# Expected length: about 80 seconds (measured 2026-12-01: 80, 78 with a 289-character TMPDIR), 159 checks.
+# Expected length: about 80 seconds (measured 2026-12-01: 80, 78 with a 289-character TMPDIR), 167 checks.
 # shellcheck disable=SC2012,SC2030,SC2031,SC2059 # file names the test itself made; the subshells set their own queue folder; put's format is the test's own
 set -uo pipefail
 OPS_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -40,7 +40,7 @@ export QUEUE_SHARED_LOCK=$SHARED QUEUE_TICK=1 QUEUE_POLL=0.15
 # ---- the stand-in credo root
 R=$T/credo
 Q=$R/.check-queue
-CQ=$R/exp-pre-merge/ops/check-queue.sh
+CQ=$R/pre-merge/ops/check-queue.sh
 mkdir -p "$R" "$T/seed/ops"
 git init -q --bare "$R/.bare"
 echo 'gitdir: ./.bare' >"$R/.git"
@@ -148,15 +148,15 @@ echo "pinned a" >"$T/seed/visual/src/resolved.pinned.txt"
 echo "// test" >"$T/seed/visual/src/resolved.test.ts"
 echo "check:" >"$T/seed/services/c-storage/Makefile"
 echo "check:" >"$T/seed/services/audit-backbone/Makefile"
-git -C "$T/seed" init -q -b exp-pre-merge
+git -C "$T/seed" init -q -b pre-merge
 git -C "$T/seed" add -A
 git -C "$T/seed" -c commit.gpgsign=false commit -q -m "stand-in ops"
-git -C "$T/seed" push -q "$R/.bare" exp-pre-merge
-git -C "$R" worktree add -q exp-pre-merge exp-pre-merge
-git -C "$R" worktree add -q -b exp-x exp-wip-x exp-pre-merge
-git -C "$R" worktree add -q -b exp-y exp-wip-y exp-pre-merge
-git -C "$R" worktree add -q -b exp-orch exp-orch exp-pre-merge
-git -C "$R" worktree add -q -b main main exp-pre-merge
+git -C "$T/seed" push -q "$R/.bare" pre-merge
+git -C "$R" worktree add -q pre-merge pre-merge
+git -C "$R" worktree add -q -b x wip-x pre-merge
+git -C "$R" worktree add -q -b y wip-y pre-merge
+git -C "$R" worktree add -q -b orchestrator orch pre-merge
+git -C "$R" worktree add -q -b main main pre-merge
 # stand-ins: the load (a file the test writes) and caffeinate (records its call, then runs the command)
 echo 1.50 >"$T/load"
 cat >"$T/bin/uptime" <<UPT
@@ -267,16 +267,21 @@ refused() { # <name> <text> <args...>
   out=$(bash "$CQ" --request "$@" 2>&1) || rc=$?
   check "$name" "2 1 0" "$rc $(grep -c -- "^== refused: .*$text" <<<"$out" || true) $(queue_files_n)"
 }
-WX=$R/exp-wip-x
+WX=$R/wip-x
 SHA=$(git -C "$WX" rev-parse HEAD)
 refused "an unknown check" "not on the menu" --id cmd-a00001 --check walk --pkg ui --worktree "$WX" --commit "$SHA"
 refused "a package off the list" "is not one of" --id cmd-a00001 --check gate --pkg nope --worktree "$WX" --commit "$SHA"
-refused "exp-orch" "is not <credo root>/exp-pre-merge or" --id cmd-a00001 --check gate --pkg ui --worktree "$R/exp-orch" --commit "$SHA"
-refused "a worktree that is not an exp one" "is not <credo root>/exp-pre-merge or" --id cmd-a00001 --check gate --pkg ui --worktree "$R/main" --commit "$SHA"
-refused "a path outside the credo root" "is not <credo root>/exp-pre-merge or" --id cmd-a00001 --check gate --pkg ui --worktree /tmp/elsewhere --commit "$SHA"
-refused "a path with .." "has a '.', '..' or empty part" --id cmd-a00001 --check gate --pkg ui --worktree "$WX/../exp-orch" --commit "$SHA"
-refused "a relative path" "is not an absolute path" --id cmd-a00001 --check gate --pkg ui --worktree exp-wip-x --commit "$SHA"
-refused "a worktree git does not list" "does not list" --id cmd-a00001 --check gate --pkg ui --worktree "$R/exp-wip-none" --commit "$SHA"
+refused "orch" "is not <credo root>/pre-merge or" --id cmd-a00001 --check gate --pkg ui --worktree "$R/orch" --commit "$SHA"
+refused "a worktree that is not a pre-merge or wip one" "is not <credo root>/pre-merge or" --id cmd-a00001 --check gate --pkg ui --worktree "$R/main" --commit "$SHA"
+refused "a path outside the credo root" "is not <credo root>/pre-merge or" --id cmd-a00001 --check gate --pkg ui --worktree /tmp/elsewhere --commit "$SHA"
+refused "a path with .." "has a '.', '..' or empty part" --id cmd-a00001 --check gate --pkg ui --worktree "$WX/../orch" --commit "$SHA"
+refused "a relative path" "is not an absolute path" --id cmd-a00001 --check gate --pkg ui --worktree wip-x --commit "$SHA"
+refused "a worktree git does not list" "does not list" --id cmd-a00001 --check gate --pkg ui --worktree "$R/wip-none" --commit "$SHA"
+refused "the old exp-pre-merge place" "is an old place: a check runs on $R/pre-merge or $R/wip-<slug> now" --id cmd-a00001 --check gate --pkg ui --worktree "$R/exp-pre-merge" --commit "$SHA"
+refused "the old exp-wip-<slug> place" "is an old place: a check runs on $R/pre-merge or $R/wip-<slug> now" --id cmd-a00001 --check gate --pkg ui --worktree "$R/exp-wip-x" --commit "$SHA"
+for rs in main pre-merge orchestrator experiment; do
+  refused "a slug that would make branch $rs" "would be branch $rs, which is never run" --id cmd-a00001 --check gate --pkg ui --worktree "$R/wip-$rs" --commit "$SHA"
+done
 refused "a commit that is not hex" "is not 7 to 40 lowercase hex" --id cmd-a00001 --check gate --pkg ui --worktree "$WX" --commit zzzzzzz
 refused "a commit too short" "is not 7 to 40 hex" --id cmd-a00001 --check gate --pkg ui --worktree "$WX" --commit abc12
 refused "an id that is not cmd- and six hex" "is not cmd- and six hex" --id cmd-xyz --check gate --pkg ui --worktree "$WX" --commit "$SHA"
@@ -329,7 +334,7 @@ OUT=$(bash "$CQ" --request --id cmd-a10001 --check gate --pkg ui --worktree "$WX
 REQ=$(ls "$Q"/requests/*-cmd-a10001.req 2>/dev/null | head -n 1)
 check "exit 0, the queue holds one file" "0 1" "$RC $(queue_files_n)"
 check "  the line names the request, how many are ahead, the beat and the verdict's path" "1 1 1 1" \
-  "$(grep -c '^== queued cmd-a10001: gate ui on exp-wip-x at ' <<<"$OUT") $(grep -c ", 0 ahead; the runner is not beating (no beat file); the verdict will be $Q/done/cmd-a10001.verdict\$" <<<"$OUT") $(grep -c "^== the runner is not up: .*check-queue.sh)\$" <<<"$OUT") $(grep -c '^== done$' <<<"$OUT")"
+  "$(grep -c '^== queued cmd-a10001: gate ui on wip-x at ' <<<"$OUT") $(grep -c ", 0 ahead; the runner is not beating (no beat file); the verdict will be $Q/done/cmd-a10001.verdict\$" <<<"$OUT") $(grep -c "^== the runner is not up: .*check-queue.sh)\$" <<<"$OUT") $(grep -c '^== done$' <<<"$OUT")"
 check "  the file is key=value lines, format=1" "format=1 id=cmd-a10001 check=gate pkg=ui $(printf 'worktree=%s commit=%s by=the test' "$WX" "$SHA")" \
   "$(sed -n '1,6p;7p' "$REQ" | grep -v '^asked=' | tr '\n' ' ' | sed 's/ $//' | sed 's/ by=the test.*/ by=the test/')"
 check "  and an asked line of date and time" 1 "$(grep -c '^asked=[0-9-]* [0-9:]*$' "$REQ")"
@@ -337,22 +342,32 @@ RC=0
 OUT=$(bash "$CQ" --request --id cmd-a10001 --check gate --pkg ui --worktree "$WX" --commit "$SHA" 2>&1) || RC=$?
 check "an id already in the queue: refused, exit 2, still one file" "2 1" "$RC $(queue_files_n)"
 RC=0
+OUT=$(bash "$CQ" --request --id cmd-a10002 --check gate --pkg ui --worktree "$R/pre-merge" --commit "$(git -C "$R/pre-merge" rev-parse HEAD)" 2>&1) || RC=$?
+check "a request on <credo root>/pre-merge (branch pre-merge) is queued" "0 2" "$RC $(queue_files_n)"
+rm -f "$Q"/requests/*-cmd-a10002.req
+RC=0
 OUT=$(bash "$CQ" --status 2>&1) || RC=$?
-check "--status: the queued request and the beat" "0 1 1" "$RC $(grep -c '^== queued 1: cmd-a10001: gate ui on exp-wip-x$' <<<"$OUT") $(grep -c 'the runner is not beating' <<<"$OUT")"
+check "--status: the queued request and the beat" "0 1 1" "$RC $(grep -c '^== queued 1: cmd-a10001: gate ui on wip-x$' <<<"$OUT") $(grep -c 'the runner is not beating' <<<"$OUT")"
 RC=0
 OUT=$(bash "$CQ" --cancel cmd-ffffff 2>&1) || RC=$?
 check "--cancel of an id the queue does not hold: refused, exit 2, nothing written" "2 0" "$RC $(find "$Q/cancel" -type f 2>/dev/null | wc -l | tr -d ' ')"
 rm -rf "$Q"
 
 echo "== the start refuses: ops/ not clean, a start from another worktree, and nothing runs"
-echo '# edited' >>"$R/exp-pre-merge/ops/lib.sh"
+echo '# edited' >>"$R/pre-merge/ops/lib.sh"
 RC=0
 OUT=$(bash "$CQ" 2>&1) || RC=$?
-check "ops/ edited in exp-pre-merge: refused, exit 2, no queue made" "2 1 none" "$RC $(grep -c '^== refused: ops/ is not clean' <<<"$OUT") $([ -e "$Q" ] && echo made || echo none)"
-git -C "$R/exp-pre-merge" checkout -q -- ops/lib.sh
+check "ops/ edited in pre-merge: refused, exit 2, no queue made" "2 1 none" "$RC $(grep -c '^== refused: ops/ is not clean' <<<"$OUT") $([ -e "$Q" ] && echo made || echo none)"
+git -C "$R/pre-merge" checkout -q -- ops/lib.sh
 RC=0
 OUT=$(bash "$WX/ops/check-queue.sh" 2>&1) || RC=$?
-check "started from another worktree: refused, exit 2" "2 1" "$RC $(grep -c '^== refused: the runner starts from .*exp-pre-merge only' <<<"$OUT")"
+check "started from another worktree: refused, exit 2" "2 1" "$RC $(grep -c '^== refused: the runner starts from .*pre-merge only' <<<"$OUT")"
+git -C "$R" worktree add -q -b exp-pre-merge exp-pre-merge pre-merge
+RC=0
+OUT=$(bash "$R/exp-pre-merge/ops/check-queue.sh" 2>&1) || RC=$?
+check "started from the old exp-pre-merge place: refused, exit 2, the line names the new place" "2 1" "$RC $(grep -c "^== refused: the runner starts from $R/pre-merge now, not the old $R/exp-pre-merge" <<<"$OUT")"
+git -C "$R" worktree remove --force exp-pre-merge
+git -C "$R" branch -q -D exp-pre-merge
 mkdir -p "$Q/runner.lock"
 echo "pid=$LIVE id=runner-0 started=T epoch=$(date +%s) script= log=none" >"$Q/runner.lock/owner"
 RC=0
@@ -374,8 +389,8 @@ put cmd-b00001 worktree "$WX\$(touch $T/pwned6)"
 put cmd-b00002 pkg "ui;touch $T/pwned7"
 put cmd-b00003 commit "\`touch $T/pwned8\`"
 put cmd-b00004 by "a\ntouch $T/pwned9"
-put cmd-b00005 worktree "$WX/../exp-orch"
-put cmd-b00006 worktree "$R/exp-orch"
+put cmd-b00005 worktree "$WX/../orch"
+put cmd-b00006 worktree "$R/orch"
 put cmd-b00007 worktree "$R/main"
 put cmd-b00008 worktree "/tmp/elsewhere"
 put cmd-b00009 evil "1"
@@ -394,7 +409,7 @@ check "  a semicolon in the package" 1 "$(v 2 | grep -c 'is not one of')"
 check "  backticks in the commit" 1 "$(v 3 | grep -c 'is not 7 to 40 lowercase hex')"
 check "  a newline in a value is a line with no '='" 1 "$(v 4 | grep -c "has no '='")"
 check "  a .. in the path" 1 "$(v 5 | grep -c "has a '.', '..'")"
-check "  exp-orch, the non-exp worktree and a path outside" "1 1 1" "$(v 6 | grep -c 'is not <credo root>') $(v 7 | grep -c 'is not <credo root>') $(v 8 | grep -c 'is not <credo root>')"
+check "  orch, the non-wip worktree and a path outside" "1 1 1" "$(v 6 | grep -c 'is not <credo root>') $(v 7 | grep -c 'is not <credo root>') $(v 8 | grep -c 'is not <credo root>')"
 check "  an unknown key and a repeated key" "1 1" "$(v 9 | grep -c "unknown key 'evil'") $(v 10 | grep -c "is repeated")"
 check "  a control character" 1 "$(v 11 | grep -c 'control character')"
 check "  a newer format says to restart the runner" 1 "$(v 12 | grep -c 'is not the runner.s (1): restart the runner')"
@@ -413,11 +428,11 @@ echo old >"$Q/done/old.verdict"
 touch -t 202001010000 "$Q/done/old.verdict"
 echo new >"$Q/done/new.verdict"
 start_runner RESOLVED_WRITE=1 GATE_LOCK=/nonexistent/lock CI=1 WALK_OS=x LOGGED_TICK=99 OPS_LOG_DIR="$T/elsewhere" QUEUE_LIMIT_S=30 QUEUE_WAIT_S=6
-SHORT=$(git -C "$R/exp-pre-merge" rev-parse HEAD | cut -c1-10)
+SHORT=$(git -C "$R/pre-merge" rev-parse HEAD | cut -c1-10)
 COPY=$Q/runner-$SHORT
 check "the copy is made from the tip: its five files, a record, read-only" "5 1 0" \
   "$(ls "$COPY"/ops | wc -l | tr -d ' ') $([ -f "$COPY/SUMS" ] && echo 1 || echo 0) $(find "$COPY/ops" -type f -perm -u+w | wc -l | tr -d ' ')"
-check "  the copy equals the committed files" 0 "$(for f in check-queue.sh lib.sh logged.sh c-storage.service audit-backbone.service; do git -C "$R/exp-pre-merge" show "HEAD:ops/$f" | cmp -s - "$COPY/ops/$f" || echo diff; done | wc -l | tr -d ' ')"
+check "  the copy equals the committed files" 0 "$(for f in check-queue.sh lib.sh logged.sh c-storage.service audit-backbone.service; do git -C "$R/pre-merge" show "HEAD:ops/$f" | cmp -s - "$COPY/ops/$f" || echo diff; done | wc -l | tr -d ' ')"
 check "  the record holds five checksums" 1 "$(grep -c '^\([0-9a-f]\{64\} \)\{4\}[0-9a-f]\{64\}  ' "$COPY/SUMS")"
 check "  the start lines: runner and copy, node, pnpm, go, queue, life" "1 1 1 1 1 1" \
   "$(grep -c "^== runner $SHORT, run from the copy $COPY;" "$ROUT") $(grep -c '^== node: ' "$ROUT") $(grep -c '^== pnpm: ' "$ROUT") $(grep -c '^== go: ' "$ROUT") $(grep -c "^== queue: $Q;" "$ROUT") $(grep -c '^== life: ends at [0-2][0-9]:[0-5][0-9] at the latest, after 4 hours with no request' "$ROUT")"
@@ -450,7 +465,7 @@ check "  the gate's own log is in <root>/logs, not where OPS_LOG_DIR pointed" "1
   "$(ls "$R"/logs/*-"$ID-gate-ui"-logged.log | wc -l | tr -d ' ') $([ -e "$T/elsewhere" ] && echo 1 || echo 0)"
 check "  both locks are free at the end" free "$(await 5 test ! -d "$R/.gate-lock"; locks_free)"
 check "  the verdict's lines" "1 1 1 1 1 1 1" \
-  "$(grep -c "^id: $ID\$" "$(vf "$ID")") $(grep -c '^check: gate ui$' "$(vf "$ID")") $(grep -c "^worktree: $WX (exp-x)\$" "$(vf "$ID")") $(grep -c "^commit: $(git -C "$WX" rev-parse HEAD) (as asked; the tree clean at the start and at the end)\$" "$(vf "$ID")") $(grep -c '^times: asked [0-9:]*, taken [0-9:]*, started [0-9:]* after [0-9]*m[0-9]*s (the locks and the load), ended [0-9:]* after [0-9]*m[0-9]*s$' "$(vf "$ID")") $(grep -c '^steps: typecheck 0 eslint 0 prettier 0 test 0 knip 0$' "$(vf "$ID")") $(grep -c "^log: $R/logs/.*-$ID-gate-ui-logged.log\$" "$(vf "$ID")")"
+  "$(grep -c "^id: $ID\$" "$(vf "$ID")") $(grep -c '^check: gate ui$' "$(vf "$ID")") $(grep -c "^worktree: $WX (x)\$" "$(vf "$ID")") $(grep -c "^commit: $(git -C "$WX" rev-parse HEAD) (as asked; the tree clean at the start and at the end)\$" "$(vf "$ID")") $(grep -c '^times: asked [0-9:]*, taken [0-9:]*, started [0-9:]* after [0-9]*m[0-9]*s (the locks and the load), ended [0-9:]* after [0-9]*m[0-9]*s$' "$(vf "$ID")") $(grep -c '^steps: typecheck 0 eslint 0 prettier 0 test 0 knip 0$' "$(vf "$ID")") $(grep -c "^log: $R/logs/.*-$ID-gate-ui-logged.log\$" "$(vf "$ID")")"
 check "  the runner's terminal shows its verdict, exit and log lines; the request is beside the verdict" "1 1 1 1" \
   "$(grep -c '^   verdict: green$' "$ROUT") $(grep -c '^   exit: 0$' "$ROUT") $(grep -c "^   log: $R/logs/" "$ROUT") $([ -f "$Q/done/$ID.req" ] && echo 1 || echo 0)"
 
@@ -481,7 +496,7 @@ check "red, exit 1" "red 1" "$(field "$ID" verdict) $(field "$ID" exit)"
 
 echo "== a tree that moves under the check: void, the exit shown"
 gate_mode commit
-WY=$R/exp-wip-y
+WY=$R/wip-y
 ask "$WY" ui
 await_verdict "$ID" || true
 check "the stand-in committed in the worktree: void, its exit 0 shown, the why names the new tip" "void|0|1" "$(field "$ID" verdict)|$(field "$ID" exit)|$(field "$ID" why | grep -c 'not the asked')"
@@ -682,7 +697,7 @@ gate_mode green
 
 echo "== a copy changed under the runner stops it before the next check, though its record file is rewritten to match"
 start_runner
-COPY=$Q/runner-$(git -C "$R/exp-pre-merge" rev-parse HEAD | cut -c1-10)
+COPY=$Q/runner-$(git -C "$R/pre-merge" rev-parse HEAD | cut -c1-10)
 chmod u+w "$COPY/ops/lib.sh"
 echo '# changed under the runner' >>"$COPY/ops/lib.sh"
 printf '%s %s %s  ops/check-queue.sh ops/lib.sh ops/logged.sh\n' "$(shasum -a 256 "$COPY/ops/check-queue.sh" | cut -d' ' -f1)" "$(shasum -a 256 "$COPY/ops/lib.sh" | cut -d' ' -f1)" "$(shasum -a 256 "$COPY/ops/logged.sh" | cut -d' ' -f1)" >"$COPY/SUMS"
