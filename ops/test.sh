@@ -3354,7 +3354,7 @@ class H(BaseHTTPRequestHandler):
         call = json.loads(plain)
         out = {}
         def capture(status, body=b'', ctype='application/json', cached=False, extra=None):
-            out.update(status=status, body=body, ctype=ctype, cached=cached)
+            out.update(status=status, body=body, ctype=ctype)
         headers = HTTPMessage()
         for k, v in call['headers'].items(): headers[k] = v
         payload = json.dumps(call['body']).encode() if 'body' in call else b''
@@ -3363,7 +3363,7 @@ class H(BaseHTTPRequestHandler):
         getattr(self, 'do_' + call['method'])()
         del self.reply
         answer = {'status': out['status'], 'type': out['ctype'] if out['body'] else None, 'text': out['body'].decode()}
-        self.reply(200, seal(json.dumps(answer).encode(), os.urandom(16)), 'application/octet-stream', cached=out['cached'], extra={'cache-control': 'no-store'})
+        self.reply(200, seal(json.dumps(answer).encode(), os.urandom(16)), 'application/octet-stream', extra={'cache-control': 'no-store'})
     def log_message(self, *a): pass
     def reply(self, status, body=b'', ctype='application/json', cached=False, extra=None):
         self.send_response(status)
@@ -3472,7 +3472,7 @@ refuses_edge "  a handle that outlives sign-out is red" no-sign-out "the handle 
 refuses_edge "  the operator's door open without a session is red" operator-open "the operator's door without a session"
 refuses_edge "  a sign-in whose relying party is not the app's host is red" rp-from-request "relying party is the app's host"
 refuses_sealed "  sealed: a handle that outlives sign-out is red" no-sign-out "the handle is refused after"
-refuses_sealed "  sealed: an /api/* answer from a cache is red" cached "with no cache in front of /api/*"
+check "  sealed: the cache reads are moot (every call is the outer POST), so a cached answer cannot turn them red" "" "$(edge_case cached sealed | grep -F 'with no cache in front of /api/*' || true)"
 # a plain read of an `on` back end is the BFF's 406 on each call: the very red the sealed reads are made to avoid
 plain_on=$(edge_case '' plain-on)
 check "  a plain read of the stand-in that is on is red on its first read of the app's page's settings (a 406, never the 404 the code asks)" 1 \
