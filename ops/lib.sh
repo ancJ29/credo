@@ -1841,7 +1841,7 @@ edge_plain_route() {
 # standard input, which carries a password, never a command line). The status is the call's own, or the outer
 # answer's where that is not the tunnel's 200; the three EDGE_* come out as plain edge leaves them.
 edge_sealed() {
-  local method=$1 path=$2 name value body_from=none body_text='' arg
+  local method=$1 path=$2 name value hvalue body_from=none body_text='' arg
   local -a opts=()
   shift 2
   while [ $# -gt 0 ]; do
@@ -1854,10 +1854,12 @@ edge_sealed() {
           @*) opts+=(--outer-file "${value#@}") ;;
           *)
             name=$(printf '%s' "${value%%:*}" | tr '[:upper:]' '[:lower:]')
+            hvalue=${value#*:}
+            hvalue=${hvalue#"${hvalue%%[![:space:]]*}"}
             case "$name" in
               content-type) ;; # the call's own JSON type is inside the seal; the outer is the tunnel's
-              x-device-id | x-client-code | x-auth-id) opts+=(--call "$name=$(sed -E 's/^[^:]*:[[:space:]]*//' <<<"$value")") ;;
-              *) opts+=(--outer "$name=$(sed -E 's/^[^:]*:[[:space:]]*//' <<<"$value")") ;;
+              x-device-id | x-client-code | x-auth-id) opts+=(--call "$name=$hvalue") ;;
+              *) opts+=(--outer "$name=$hvalue") ;;
             esac
             ;;
         esac
@@ -1931,9 +1933,15 @@ edge_reads_client() {
   expect "the app's page at the client's link" "200 yes" "$EDGE_STATUS $(grep -q '<div id="root">' <<<"$EDGE_BODY" && echo yes || echo no)"
   edge GET /api/config -H "x-client-code: $code"
   expect "/api/config reaches the BFF, which reads c-storage for the client's name" "200 $name" "$EDGE_STATUS $(jq -r '.config.name // empty' <<<"$EDGE_BODY" 2>/dev/null)"
-  expect "  with no cache in front of /api/*" "no" "$(grep -qE '^(age:|x-cache: hit)' <<<"$EDGE_HEADERS" && echo yes || echo no)"
-  edge GET /api/config -H "x-client-code: $code"
-  expect "  a second read, too" "no" "$(grep -qE '^(age:|x-cache: hit)' <<<"$EDGE_HEADERS" && echo yes || echo no)"
+  # Sealed, every call is the one outer POST /api/request, which the edge never caches, so these two reads could not
+  # be red: they are made on a plain call only.
+  if [ "$EDGE_SEALED" = 1 ]; then
+    echo "  skipped: sealed, every call is the outer POST, never cached"
+  else
+    expect "  with no cache in front of /api/*" "no" "$(grep -qE '^(age:|x-cache: hit)' <<<"$EDGE_HEADERS" && echo yes || echo no)"
+    edge GET /api/config -H "x-client-code: $code"
+    expect "  a second read, too" "no" "$(grep -qE '^(age:|x-cache: hit)' <<<"$EDGE_HEADERS" && echo yes || echo no)"
+  fi
   timed=$(date +%s)
   edge POST /api/auth/sign-in -H "x-client-code: $code" -H "x-device-id: $device" -H 'content-type: application/json' --data-binary @- < <(P=$pass jq -nc '{name: "root", password: env.P}')
   expect "the root signs in through the edge" 200 "$EDGE_STATUS"

@@ -547,6 +547,18 @@ check "refused, the holder named, no gate call" "refused 1 $CALLS" "$(field "$ID
 check "  the shared lock is still the holder's, the gate lock is free" "1 gone" "$(grep -c "id=held-shared" "$SHARED/owner") $([ -d "$R/.gate-lock" ] && echo there || echo gone)"
 unhold "$SHARED"
 
+echo "== a shared lock whose owner is dead (a runner killed hard) is cleared, and the check runs"
+sleep 0 &
+DEAD=$!
+wait "$DEAD" 2>/dev/null || true
+mkdir -p "$(dirname "$SHARED")"
+mkdir "$SHARED"
+echo "pid=$DEAD id=dead-shared started=T epoch=$(date +%s) script= log=none" >"$SHARED/owner"
+ask "$WX" ui
+await_verdict "$ID" 15 || true
+check "the verdict is green, the old lock's clearing is said with its owner, and the locks are free" "green 1 free" \
+  "$(field "$ID" verdict) $(grep -c "^== old shared lock cleared: the owner's pid $DEAD is not alive; its owner was: pid=$DEAD id=dead-shared" "$ROUT") $(await 5 test ! -d "$R/.gate-lock"; locks_free)"
+
 echo "== the gate lock held past the bound: refused naming the holder"
 hold "$R/.gate-lock" held-gate
 ask "$WX" ui
@@ -698,12 +710,16 @@ gate_mode green
 echo "== a copy changed under the runner stops it before the next check, though its record file is rewritten to match"
 start_runner
 COPY=$Q/runner-$(git -C "$R/pre-merge" rev-parse HEAD | cut -c1-10)
+CALLS=$(calls)
+# the copy is read just before the exec, after the lock waits: the change is made while the shared lock is waited for
+hold "$SHARED" held-shared
+ask "$WX" ui
+await 8 grep -q "^== waiting: the shared lock" "$ROUT" || true
 chmod u+w "$COPY/ops/lib.sh"
 echo '# changed under the runner' >>"$COPY/ops/lib.sh"
 printf '%s %s %s  ops/check-queue.sh ops/lib.sh ops/logged.sh\n' "$(shasum -a 256 "$COPY/ops/check-queue.sh" | cut -d' ' -f1)" "$(shasum -a 256 "$COPY/ops/lib.sh" | cut -d' ' -f1)" "$(shasum -a 256 "$COPY/ops/logged.sh" | cut -d' ' -f1)" >"$COPY/SUMS"
-CALLS=$(calls)
-ask "$WX" ui
-await_verdict "$ID" 10 || true
+unhold "$SHARED"
+await_verdict "$ID" 15 || true
 await 10 ended "$RPID" || true
 RRC=0
 wait "$RPID" 2>/dev/null || RRC=$?

@@ -629,6 +629,13 @@ take_shared() {
       return 0
     else
       owner=$(cat "$SHARED_LOCK/owner" 2>/dev/null || true)
+      # an orphan (a runner killed hard, or any run that died holding it) is cleared as the gate lock's is, by its owner
+      # line's pid, command and age; a live holder is never cleared, however old (the age bound is out of reach)
+      if LOCK_MAX_AGE=999999999 lock_orphan "$SHARED_LOCK"; then
+        echo "== old shared lock cleared: $ORPHAN_WHY; its owner was: ${owner:-no owner file}"
+        if ! lock_clear "$SHARED_LOCK" "$owner"; then echo "== the old shared lock changed hands while it was being cleared; looking again"; fi
+        continue
+      fi
       pid_state "$(lock_owner_pid "$owner")"
       busy="the shared lock $SHARED_LOCK is held by: ${owner:-owner unknown} ($PID_SAY)"
     fi
@@ -829,7 +836,6 @@ run_check() {
   if [ "$R_ID" != "$id" ]; then finish_check refused "the request's id '$(show "$R_ID")' is not its file's $id"; return 0; fi
   validate_values || { finish_check refused "$BAD"; return 0; }
   command -v perl >/dev/null 2>&1 || { finish_check refused "perl is not here: the check cannot start with Ctrl-C's signal at its default"; return 0; }
-  verify_copy || { STOP_WHY="the runner's own copy changed under it"; END_RC=1; finish_check stopped "$STOP_WHY: restart the runner"; return 0; }
   item_plan
   [ -f "$R_WORKTREE/$P_NEEDS" ] || { finish_check refused "$R_WORKTREE/$P_NEEDS is not there"; return 0; }
   problem=$(tree_problem "$R_WORKTREE" "$R_COMMIT")
@@ -848,6 +854,13 @@ run_check() {
   if [ -e "$Q/cancel/$id" ]; then locks_release; finish_check stopped "cancelled before it started"; return 0; fi
   problem=$(tree_problem "$R_WORKTREE" "$R_COMMIT")
   if [ -n "$problem" ]; then locks_release; finish_check refused "$problem (moved while the locks were waited for)"; return 0; fi
+  # the copy is read last, after the lock waits of up to an hour: logged.sh and lib.sh are read again at the exec below
+  if ! verify_copy; then
+    locks_release
+    STOP_WHY="the runner's own copy changed under it"; END_RC=1
+    finish_check stopped "$STOP_WHY: restart the runner"
+    return 0
+  fi
   lim=${LIMIT_S:-$(limit_s "$P_EXPECT")}
   C_NAME=$P_NAME
   cmd=(bash "$LOGGED" --name "$P_NAME" --expect "$P_EXPECT" --dir "$P_DIR" --)
