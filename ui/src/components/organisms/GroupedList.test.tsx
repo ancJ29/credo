@@ -74,7 +74,7 @@ describe('GroupedList', () => {
     expect(slide('Châu').style.transform).toBe('translateX(0px)');
     expect(slide('Bảo').style.transform).toBe('translateX(-160px)');
     // a press inside the open row (its own acts) keeps it, a press elsewhere shuts it
-    fireEvent.pointerDown(screen.getAllByRole('button', { name: 'QR code' })[1]!);
+    fireEvent.pointerDown(screen.getAllByRole('button', { name: 'QR code' })[1]);
     expect(slide('Bảo').style.transform).toBe('translateX(-160px)');
     fireEvent.pointerDown(screen.getByText('Elsewhere'));
     expect(slide('Bảo').style.transform).toBe('translateX(0px)');

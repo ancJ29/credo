@@ -213,7 +213,7 @@ export function known(
 }
 
 /** Two words in Vietnamese order, whatever the screen's language: "Dương" before "Đặng", numbers by their value. */
-const inOrder = (a: string, b: string) => a.localeCompare(b, 'vi', { numeric: true });
+export const inOrder = (a: string, b: string) => a.localeCompare(b, 'vi', { numeric: true });
 
 /** The people in the order asked: by the column's sort, ties and the unsorted in the order given
  * (the BFF's code order); a person with nothing to sort by (no department, no position in the
@@ -288,6 +288,19 @@ export function countsBy(
   const counts: Record<string, number> = {};
   for (const person of kept) counts[keyOf(person)] = (counts[keyOf(person)] ?? 0) + 1;
   return { all: kept.length, by: counts };
+}
+
+/** Whether anyone has no department (or position), or one since removed from the setup: the choice "none" is then offered. */
+export function lacksUnit(
+  people: readonly Employee[],
+  { setup }: Shown,
+  which: 'department' | 'position',
+) {
+  const units = which === 'department' ? setup.departments : setup.positions;
+  return people.some((person) => {
+    const link = person[which];
+    return !link || !units.some((unit) => unit.id === link.id);
+  });
 }
 
 /** The people each side of the status switch holds, every other narrowing kept. */

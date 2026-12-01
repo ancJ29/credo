@@ -557,15 +557,18 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
 
     // 14. The list searched and filtered.
     await open(page, language, { path: '/staff' });
-    await typed(words.staff.search, 'phong');
-    // On a phone the selects sit in the filters' sheet: the press opens it first.
-    const position = page.getByLabel(words.staff.filterPosition, { exact: true });
-    if (!(await position.isVisible())) await press(words.staff.filters);
-    await position.selectOption({ label: 'Quản lý' });
-    // On a phone the sheet is closed with "Done" before the picture, so the list shows.
     if (width < WIDTHS.tablet) {
-      await pressInDialog(words.parts.done);
+      // On a phone the search is behind its icon, and the position is a chip with a sheet of its own, which applies a choice at once and closes (no "Done").
+      await press(words.staff.searchOpen);
+      await typed(words.staff.search, 'phong');
+      await press(words.staff.filterPosition);
+      await page.getByRole('dialog').getByRole('radio', { name: 'Quản lý' }).click();
       await expect(page.getByRole('dialog')).toHaveCount(0);
+    } else {
+      await typed(words.staff.search, 'phong');
+      await page
+        .getByLabel(words.staff.filterPosition, { exact: true })
+        .selectOption({ label: 'Quản lý' });
     }
     await expect(
       page.getByRole('main').getByRole('button', { name: 'Nguyễn Thị Lan', exact: true }),
@@ -1011,6 +1014,17 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
   });
   await expect(title(words.staff.title)).toBeVisible();
   await at('staff-43-filtered');
+
+  // 45. A phone's department chip pressed: its sheet of one radio a department, each with its count, "all" first and
+  // "no department" last. Below 768 only: from a tablet up the department is a select on the line.
+  if (width < WIDTHS.tablet) {
+    await open(page, language, { path: '/staff' });
+    await press(words.staff.filterDepartment);
+    await expect(
+      page.getByRole('dialog').getByRole('radio', { name: words.staff.noDepartment }),
+    ).toBeVisible();
+    await at('staff-45-chip-sheet');
+  }
 
   // 44. Deleting a person, after a question that says what goes and what stays: the red button waits for the staff
   // code. A person of the data set that no later step reads. The picture is the question with the code typed; then

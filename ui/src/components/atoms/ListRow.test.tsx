@@ -172,7 +172,7 @@ describe('ListRow', () => {
       <Held
         onOpen={onOpen}
         onSwiped={onSwiped}
-        over={{ acts: [{ ...acts[0]!, onClick: qr }, acts[1]!] }}
+        over={{ acts: [{ ...acts[0], onClick: qr }, acts[1]] }}
       />,
     );
     pointer(slide(), 'pointerdown', { x: 300, y: 20 });
@@ -194,7 +194,7 @@ describe('ListRow', () => {
   it('an act without an action only closes the row, and the row slides open while an act holds the focus', async () => {
     const onSwiped = vi.fn();
     draw(
-      <Held onSwiped={onSwiped} over={{ acts: [{ label: 'Plain', icon: <svg /> }, acts[1]!] }} />,
+      <Held onSwiped={onSwiped} over={{ acts: [{ label: 'Plain', icon: <svg /> }, acts[1]] }} />,
     );
 
     await userEvent.tab();

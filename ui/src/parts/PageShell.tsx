@@ -13,7 +13,7 @@ const NO_RETRY = () => undefined;
  * `Loaded` wrapper. A client's own list page takes this rather than writing the shell again. `status`
  * is the data's load state; `recordStatus` is the status of the record the page shows, a chip beside
  * the title, `subtitle` the line under it, `lead` a picture before it and `tags` words after it, and
- * `back` the way back, a link above it, `actsBeside` a phone's acts on the title's line. The heading is `PageHeader`'s, the one way on every page.
+ * `back` the way back, a link above it, `actsBeside` a phone's acts on the title's line, and `head` the phone's own title row, drawn in place of the way back and the heading (a list's `ListHead`). The heading is `PageHeader`'s, the one way on every page.
  */
 export function PageShell({
   title,
@@ -26,6 +26,7 @@ export function PageShell({
   lead,
   tags,
   actsBeside,
+  head,
   children,
 }: {
   title: string;
@@ -38,20 +39,25 @@ export function PageShell({
   lead?: ReactNode;
   tags?: ReactNode;
   actsBeside?: boolean;
+  head?: ReactNode;
   children: ReactNode;
 }) {
   return (
-    <Stack gap="lg">
-      {back && <BackLink {...back} />}
-      <PageHeader
-        title={title}
-        actions={actions}
-        status={recordStatus}
-        subtitle={subtitle}
-        lead={lead}
-        tags={tags}
-        actsBeside={actsBeside}
-      />
+    <Stack gap={head ? 'xs' : 'lg'}>
+      {head ?? (
+        <>
+          {back && <BackLink {...back} />}
+          <PageHeader
+            title={title}
+            actions={actions}
+            status={recordStatus}
+            subtitle={subtitle}
+            lead={lead}
+            tags={tags}
+            actsBeside={actsBeside}
+          />
+        </>
+      )}
       <Loaded status={status} onRetry={onRetry ?? NO_RETRY}>
         {children}
       </Loaded>

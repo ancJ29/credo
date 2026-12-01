@@ -24,7 +24,7 @@ export function CopyAge({
   failed: boolean;
   checking: boolean;
   onRefresh: () => void;
-  /** Where the room is short (a phone): the words show only when they tell something, a copy a minute old or more or a check that failed; the icon always stands. */
+  /** Where the page refreshes by a pull (a phone): the words alone, and only when they tell something (a copy a minute old or more, or a check that failed); no icon. */
   quiet?: boolean;
 }) {
   const { t } = useTranslation();
@@ -42,13 +42,17 @@ export function CopyAge({
         : age < DAY
           ? t('common.copyHours', { count: Math.floor(age / HOUR) })
           : t('common.copyDays', { count: Math.floor(age / DAY) });
+  const said = (
+    <Text {...TYPE.caption} c={failed ? TONES.danger : 'dimmed'}>
+      {failed ? `${words}. ${t('common.copyFailed')}` : words}
+    </Text>
+  );
+  if (quiet) {
+    return failed || age >= MINUTE ? <div data-testid="copy-age">{said}</div> : null;
+  }
   return (
     <Group gap={4} wrap="nowrap" data-testid="copy-age">
-      {(!quiet || failed || age >= MINUTE) && (
-        <Text {...TYPE.caption} c={failed ? TONES.danger : 'dimmed'}>
-          {failed ? `${words}. ${t('common.copyFailed')}` : words}
-        </Text>
-      )}
+      {said}
       <ActionIcon
         variant="subtle"
         color={TONES.info}

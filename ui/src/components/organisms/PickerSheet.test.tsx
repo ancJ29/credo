@@ -42,11 +42,11 @@ describe('PickerSheet', () => {
     expect(
       within(group).getByRole('radio', { name: 'Warehouse' }).getAttribute('aria-describedby'),
     ).not.toBeNull();
-    expect(radios[0]!.textContent).toBe('All7');
-    expect(radios[2]!.getAttribute('aria-describedby')).toBeNull();
-    expect(radios[2]!.textContent).toBe('No department');
-    expect(radios[1]!.className).toContain('chosen');
-    expect(radios[0]!.className).not.toContain('chosen');
+    expect(radios[0].textContent).toBe('All7');
+    expect(radios[2].getAttribute('aria-describedby')).toBeNull();
+    expect(radios[2].textContent).toBe('No department');
+    expect(radios[1].className).toContain('chosen');
+    expect(radios[0].className).not.toContain('chosen');
   });
 
   it('applies the choice pressed, the chosen one again too, and says nothing else', async () => {

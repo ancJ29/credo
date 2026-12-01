@@ -18,7 +18,7 @@ export function usePull(onPull: () => void, on: boolean): number {
     let from: number | null = null;
     let travel = 0;
     const start = (event: TouchEvent) => {
-      from = event.touches.length === 1 && window.scrollY <= 0 ? event.touches[0]!.clientY : null;
+      from = event.touches.length === 1 && window.scrollY <= 0 ? event.touches[0].clientY : null;
       travel = 0;
     };
     const move = (event: TouchEvent) => {
@@ -28,7 +28,7 @@ export function usePull(onPull: () => void, on: boolean): number {
         setOffset(0);
         return;
       }
-      travel = Math.max(0, event.touches[0]!.clientY - from);
+      travel = Math.max(0, event.touches[0].clientY - from);
       setOffset(Math.min(travel / 2, PULL_DRAWN_MAX));
     };
     const end = () => {

@@ -9,6 +9,7 @@ import {
   criteriaOf,
   groupsOf,
   known,
+  lacksUnit,
   lowerFirst,
   matches,
   ordered,
@@ -348,6 +349,18 @@ describe('the staff list on a phone: none, counts and groups', () => {
         unit: 'position',
       }).all,
     ).toBe(contract.by.probation ?? 0);
+  });
+
+  it('"None" is offered where someone has no department or position, or one since removed from the setup', () => {
+    const everyone = DEMO_EMPLOYEES.filter((person) => !person.archived);
+    expect(lacksUnit(everyone, shown, 'department')).toBe(true);
+    expect(lacksUnit(everyone, shown, 'position')).toBe(true);
+    const placed = everyone.filter((person) => person.department && person.position);
+    expect(lacksUnit(placed, shown, 'department')).toBe(false);
+    expect(lacksUnit(placed, shown, 'position')).toBe(false);
+    const removed = { ...placed[0], department: { id: 'gone', name: 'Cũ' } };
+    expect(lacksUnit([removed], shown, 'department')).toBe(true);
+    expect(lacksUnit([removed], shown, 'position')).toBe(false);
   });
 
   it('The status sides count the people every other narrowing keeps, split by locked or not', () => {
