@@ -1219,7 +1219,7 @@ export const WALKS: Walk[] = [
     part: 'setup',
     title: {
       en: 'The staff setup: departments and positions',
-      vi: 'Thiết lập nhân viên: phòng ban và chức vụ',
+      vi: 'Thiết lập nhân viên: phòng ban và vị trí',
     },
     screens: [
       {
@@ -1229,7 +1229,7 @@ export const WALKS: Walk[] = [
         scene: { path: '/settings/staff' },
         sentence: {
           en: 'Departments and positions, each with what its staff may do',
-          vi: 'Phòng ban và chức vụ, mỗi nơi kèm những việc nhân viên được làm',
+          vi: 'Phòng ban và vị trí, mỗi nơi kèm những việc nhân viên được làm',
         },
         question: 'Is this how the admin would say who does what?',
       },
@@ -1262,7 +1262,7 @@ export const WALKS: Walk[] = [
         scene: { path: '/staff' },
         sentence: {
           en: 'The staff list: name, code, department, position, phone, status',
-          vi: 'Danh sách nhân viên: tên, mã, phòng ban, chức vụ, điện thoại, trạng thái',
+          vi: 'Danh sách nhân viên: tên, mã, phòng ban, vị trí, điện thoại, trạng thái',
         },
         question: 'Is this what the admin needs to see about the staff at a glance?',
       },
@@ -1273,7 +1273,7 @@ export const WALKS: Walk[] = [
         scene: { path: '/staff/new', steps: FILLED_ADD },
         sentence: {
           en: 'Adding a person: name, code, phone, department, position, note',
-          vi: 'Thêm một người: tên, mã, điện thoại, phòng ban, chức vụ, ghi chú',
+          vi: 'Thêm một người: tên, mã, điện thoại, phòng ban, vị trí, ghi chú',
         },
         question: 'Are these the details a business takes when it hires?',
       },
@@ -1313,7 +1313,7 @@ export const WALKS: Walk[] = [
         },
         sentence: {
           en: 'A person’s own permissions, over their department’s and position’s',
-          vi: 'Quyền riêng của một người, đè lên quyền của phòng ban và chức vụ',
+          vi: 'Quyền riêng của một người, đè lên quyền của phòng ban và vị trí',
         },
         question: 'Would the admin see what this person may do, and what is theirs alone?',
       },

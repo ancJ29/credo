@@ -438,6 +438,7 @@ export const vi: Dictionary = {
     usedLine: 'Dùng lần cuối: {{day}}',
     addedLine: 'Thêm ngày {{day}}',
     removeTitle: 'Xóa {{name}}?',
+    removeTitleUnnamed: 'Xóa khóa truy cập thêm ngày {{day}}?',
     removeGone: 'Thiết bị dùng khóa này sẽ không thể đăng nhập được nữa.',
     removeKept: 'Bạn vẫn có thể đăng nhập bằng các khóa truy cập khác.',
     removeConfirm: 'Xóa khóa này',

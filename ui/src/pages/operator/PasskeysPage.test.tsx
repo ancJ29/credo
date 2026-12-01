@@ -130,6 +130,17 @@ describe('the operator’s own passkeys', () => {
     expect(screen.getAllByRole('row')).toHaveLength(1 + 3);
   });
 
+  it('Removing a key with no name asks by the day it was added, in a title of its own', async () => {
+    open();
+    await screen.findAllByRole('row');
+    await askToRemove(phone);
+    expect(
+      screen.getByRole('dialog', {
+        name: words.passkey.removeTitleUnnamed.replace('{{day}}', '25 Oct 2026'),
+      }),
+    ).toBeTruthy();
+  });
+
   it('Removing one takes it off the list; removing the last says it cannot be removed, and it stays', async () => {
     const { api } = open();
     await screen.findAllByRole('row');
