@@ -699,7 +699,7 @@ describe('Gallery', () => {
     expect(en.user.passkey).toBe('Passkeys');
   });
 
-  it('241.4 case 18: the gallery draws the passkey list’s states, the removal’s question and the person’s panel in the dictionary’s words', () => {
+  it('241.4 case 18: the gallery draws the passkey list’s states, the removal’s question and the person’s panel in the dictionary’s words', async () => {
     const { en, vi: words } = DICTIONARIES;
     const confirm = ENTRIES.find((each) => each.name === 'The confirm page')!;
     expect(confirm.states.slice(5).map((state) => state.name)).toEqual(NEW_PASSKEY_STATES);
@@ -753,6 +753,10 @@ describe('Gallery', () => {
     expect(list.queryByRole('textbox', { name: en.passkey.renameLabel })).toBeNull();
     fireEvent.click(renames[0]);
     expect(list.getByRole('textbox', { name: en.passkey.renameLabel })).toBeDefined();
+    fireEvent.click(list.getByRole('button', { name: en.parts.cancel }));
+    await waitFor(() =>
+      expect(list.queryByRole('textbox', { name: en.passkey.renameLabel })).toBeNull(),
+    );
     expect(list.queryByText(en.ownPasskeys.removeAsk)).toBeNull();
     expect(list.queryByRole('status')).toBeNull();
     // 2. The question: what removing does, the press and the way to keep it.
@@ -775,6 +779,10 @@ describe('Gallery', () => {
     expect((box as HTMLInputElement).value).toBe('iPhone · Safari');
     expect(renaming.getByRole('button', { name: en.parts.save })).toBeDefined();
     expect(renaming.getByRole('button', { name: en.parts.cancel })).toBeDefined();
+    fireEvent.click(renaming.getByRole('button', { name: en.parts.save }));
+    await waitFor(() =>
+      expect(renaming.queryByRole('textbox', { name: en.passkey.renameLabel })).toBeNull(),
+    );
     expect(words.passkey.inUse).toBe('Khóa đang dùng');
     expect(words.passkey.rename).toBe('Đổi tên');
     // 5. None yet: the line and the way to add, no table.

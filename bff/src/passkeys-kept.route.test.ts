@@ -281,7 +281,7 @@ describe('12: the key that signed the session in is marked, and a rename is the 
       payload: { current: person.password as string, password: 'Another-pass-9!' },
     });
     expect(changed.statusCode).toBe(200);
-    const after = (changed.json() as { authId: string }).authId;
+    const after = changed.json<{ authId: string }>().authId;
     expect(
       ownPasskeyListReplySchema
         .parse((await list(t, after)).json())

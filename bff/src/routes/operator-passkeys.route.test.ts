@@ -795,9 +795,9 @@ describe('An operator’s passkeys are named, renamed by their owner, and the on
     const key = recordKeys.operatorAccount(op.id);
     const held = (await t.client.getRecord(key))!;
     const { name: _dropped, ...older } = (held.data as { passkeys: { name: unknown }[] })
-      .passkeys[0]!;
+      .passkeys[0];
     await t.client.putRecord(key, { ...(held.data as object), passkeys: [older] }, held.tag);
-    const sessionKey = recordKeys.operatorSession(op.authId.split('.')[0]!);
+    const sessionKey = recordKeys.operatorSession(op.authId.split('.')[0]);
     const kept = (await t.client.getRecord(sessionKey))!;
     const { passkey: _none, ...oldSession } = kept.data as { passkey: unknown };
     await t.client.putRecord(sessionKey, oldSession, kept.tag);

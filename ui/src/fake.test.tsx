@@ -3032,6 +3032,9 @@ describe('the fake’s passkey calls', () => {
     expect(await status(lan.ownPasskeyRename('someone-elses', 'a'))).toBe(404);
     expect(await status(fake('').ownPasskeyRename('x', 'a'))).toBe(401);
     expect(await status(fake('', { client: 'fake.session' }).ownPasskeyRename('x', 'a'))).toBe(404);
+    const off = fake('', BOTH);
+    await operatorSets(off, { passkey: false });
+    expect(await status(off.ownPasskeyRename('x', 'a'))).toBe(404);
   });
 
   it('The key in use is the data set’s first for the operator, and the one a join made for the joined operator, named from the browser', async () => {

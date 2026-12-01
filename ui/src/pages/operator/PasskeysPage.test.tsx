@@ -28,7 +28,7 @@ const keyOf = (day: string, language: 'en' | 'vi' = 'en') =>
   DICTIONARIES[language].passkey.keyOf.replace('{{day}}', day);
 const usedLine = (day: string) => words.passkey.usedLine.replace('{{day}}', day);
 
-const laptop = DEMO_PASSKEYS[0]!.name!;
+const laptop = DEMO_PASSKEYS[0].name!;
 const phone = keyOf('25 Oct 2026');
 
 /** Opens the menu of the key that reads as `title`, and presses the line named `act`. */
@@ -227,7 +227,7 @@ describe('the operator’s passkeys are renamed from the row’s menu', () => {
   it('puts Rename above Delete in each key’s menu', async () => {
     open();
     await screen.findAllByRole('row');
-    const row = screen.getAllByRole('row')[1]!;
+    const row = screen.getAllByRole('row')[1];
     await userEvent.click(within(row).getByRole('button', { name: moreActs }));
 
     expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
