@@ -19,6 +19,7 @@ import {
   storedClientSchema,
 } from '@credo/shared';
 import { OPERATOR_NAME } from '@credo/shared/demo';
+import { sealedCall } from './ridge-seal';
 import { pageWithEncoding } from './running/page';
 import { applyAll, applyCopy, MAX_DAYS_PER_RUN } from './demo/apply';
 import { vietnamToday } from './demo/days';
@@ -280,7 +281,7 @@ function demoCopy(code: string) {
 }
 
 const USAGE =
-  'usage: register | rekey (the new key on stdin) | operator [--replace] [<name>] | tenant <code> <name> | tenant-id <code> | untenant <code> | clear-checks | seed | remake [--check | --go-on] | root-password [--check] <code>… | drill-record put|has|remove <code> | copy-company [--check] <code> (the source in FROM_C_STORAGE_URL, FROM_INTERNAL_ACCESS_KEY, FROM_SERVICE_CODE and FROM_SERVICE_ACCESS_KEY) | page <on|off> <index.html in> <index.html out>';
+  'usage: register | rekey (the new key on stdin) | operator [--replace] [<name>] | tenant <code> <name> | tenant-id <code> | untenant <code> | clear-checks | seed | remake [--check | --go-on] | root-password [--check] <code>… | drill-record put|has|remove <code> | copy-company [--check] <code> (the source in FROM_C_STORAGE_URL, FROM_INTERNAL_ACCESS_KEY, FROM_SERVICE_CODE and FROM_SERVICE_ACCESS_KEY) | page <on|off> <index.html in> <index.html out> | seal <method> <path> <base address> <headers out> <body out> [--call n=v]... [--outer n=v]... [--outer-file f] (the JSON on stdin)';
 
 /**
  * What `ops/*.sh` asks of a ridge reached through a tunnel, as the product's own functions do it:
@@ -297,7 +298,7 @@ const USAGE =
  * copy it had to leave (used first, or held by another run) ends it red after the others are done.
  * `root-password` sets the named demo copies' roots to the password on the standard input and
  * prints no password; `--check` needs no connection. `page <on|off> <in> <out>` writes the UI's `index.html`
- * with the body encoding's meta (or none, off) and needs no connection either. `remake` makes and fills the six copies on a
+ * with the body encoding's meta (or none, off) and needs no connection either; `seal <method> <path> <base> <headers out> <body out>` makes one sealed call to an app's address, as a page does (`ridge-seal.ts`). `remake` makes and fills the six copies on a
  * store of this Mac's own ({@link withLocalStore}), kept in REMAKE_STORE_DIR when it names a folder,
  * then carries each to the target whole, one at a time, printing each step's minutes; `--go-on`
  * carries them again from the store a stopped run kept, asking no password. Returns the exit status:
@@ -330,6 +331,7 @@ export async function runRidge(
       io.out(`checked: ${demo} is a demo copy, ${neighbour.code} is its neighbour for the drill`);
       return 0;
     }
+    if (command === 'seal') return await sealedCall(rest, io);
     if (command === 'page') {
       const [mode, from, to, ...extra] = rest;
       const encoding = bodyEncodingSchema.safeParse(mode);
