@@ -160,8 +160,8 @@ describe('the staff list', () => {
           ...data,
           setup: {
             ...data.setup,
-            departments: [{ id: 'd-x', name: 'Kế toán' }],
-            positions: [{ id: 'p-x', name: 'Kế toán' }],
+            departments: [{ ...data.setup.departments[0], id: 'd-x', name: 'Kế toán' }],
+            positions: [{ ...data.setup.positions[0], id: 'p-x', name: 'Kế toán' }],
           },
           people: data.people.map((held) => ({
             ...held,

@@ -8,7 +8,7 @@ import {
   type StaffSetup,
   staffConfig,
 } from '@credo/shared';
-import { Group, NativeSelect, Pill, Stack, TextInput } from '@mantine/core';
+import { Group, NativeSelect, Pill, Stack } from '@mantine/core';
 import { useWide } from '../../useWide';
 import { usePhone } from '../../usePhone';
 import { ColumnMenu } from '../../components/molecules/ColumnMenu';
@@ -20,6 +20,7 @@ import { ListHead } from '../../components/organisms/ListHead';
 import { PickerSheet, type PickerChoice } from '../../components/organisms/PickerSheet';
 import { FilterChips } from '../../components/molecules/FilterChips';
 import { PullMark } from '../../components/atoms/PullMark';
+import { SearchBox } from '../../components/atoms/SearchBox';
 import { SideSwitch } from '../../components/atoms/SideSwitch';
 import { RecordList, type RecordItem } from '../../components/organisms/RecordList';
 import {
@@ -30,7 +31,6 @@ import {
   IconPencil,
   IconPhone,
   IconQrcode,
-  IconSearch,
   IconExternalLink,
 } from '@tabler/icons-react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -138,7 +138,6 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
   // On a phone the search sits behind an icon: words already in the address open it, and it stays open when they are emptied: only "Hủy" or "Bỏ lọc" close it.
   const [searchOpen, setSearchOpen] = useState(criteria.q !== '');
   const searching = searchOpen || typed !== '';
-  const composing = useRef(false);
   // The addresses written and not yet seen back, the last of them the newest criteria: two
   // narrowings before the router commits each build on the one before, not on the address it shows.
   const written = useRef<{ address: string; criteria: Criteria }[]>([]);
@@ -427,23 +426,13 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
 
   // Above a phone the box is always shown: its name is shown above it below 1200 and from there only a reader of the screen has it.
   const searchBox = (
-    <TextInput
-      {...named(t('staff.search'))}
+    <SearchBox
+      label={t('staff.search')}
+      hint={t('staff.searchPlaceholder')}
       className={classes.search}
-      leftSection={<IconSearch size={16} />}
-      placeholder={t('staff.searchPlaceholder')}
-      value={typed}
-      onChange={(event) => {
-        setTyped(event.currentTarget.value);
-        if (!composing.current) narrow({ q: event.currentTarget.value });
-      }}
-      onCompositionStart={() => {
-        composing.current = true;
-      }}
-      onCompositionEnd={(event) => {
-        composing.current = false;
-        narrow({ q: event.currentTarget.value });
-      }}
+      typed={typed}
+      onType={setTyped}
+      onSearch={(q) => narrow({ q })}
     />
   );
   // A choice's select, where the headings have no room (below 1200): its "all", its options, the empty

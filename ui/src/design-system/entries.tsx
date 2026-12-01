@@ -86,6 +86,7 @@ import {
   ListRowStates,
   PickerSheetStates,
   PullMarkStates,
+  SearchBoxStates,
   QuickActsStates,
   TitleRowStates,
 } from './PhoneParts';
@@ -1973,6 +1974,24 @@ export const ENTRIES: Entry[] = [
     ],
     instead: 'PageState',
     states: PullMarkStates,
+  },
+  {
+    group: 'Atoms',
+    name: 'SearchBox',
+    kind: 'Fields',
+    description:
+      'A search box: a text field with a magnifier at its start, named for a reader of the screen by `label` and hinting at what it searches by `hint`. It keeps what is typed as the screen holds it (`typed`, `onType` at every change) and says a search only once a syllable is whole (`onSearch`): a Vietnamese letter is composed from several keystrokes, and a search rewritten mid-way would break it. `focused` takes the keyboard where the box opens by a press.',
+    props:
+      'label: string · hint: string · typed: string · onType: (text: string) => void · onSearch: (text: string) => void · focused?: boolean · className?: string · flex?: number',
+    useWhen: [
+      'A list’s search, on a phone behind ListHead’s icon and on a tablet or a PC always shown above the list.',
+    ],
+    dontUseWhen: [
+      'A field that picks one of a few values: that is a NativeSelect.',
+      'A field that is filled in a form: that is a TextInput with its own label.',
+    ],
+    instead: 'ListHead',
+    states: SearchBoxStates,
   },
   {
     group: 'Molecules',
