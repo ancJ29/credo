@@ -26,6 +26,12 @@ export const shortNameShown = (person: Pick<Employee, 'name' | 'shortName'>) => 
   return short.toLocaleLowerCase() === given.toLocaleLowerCase() ? '' : short;
 };
 
+/** The address a call to this number follows, spaces, dots and dashes left out of it, or nothing where no digit is left: the one place a `tel:` is made for the staff's pages. */
+export const callHref = (phone: string) => {
+  const dialled = phone.replace(/[\s.-]/g, '');
+  return dialled === '' ? undefined : `tel:${dialled}`;
+};
+
 /** A phone as the page shows it: ten digits from 0 in groups of 4, 3 and 3, anything else as typed. */
 export function phoneShown(phone: string) {
   const digits = phone.replace(/[\s.-]/g, '');

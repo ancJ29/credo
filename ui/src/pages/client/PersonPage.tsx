@@ -61,7 +61,7 @@ import { type Draft, draftOf, flatOf } from '../../profileDraft';
 import { keepsPersonal, personalToSend, refusedPersonal } from '../../parts/personalFields';
 import { QrDialog } from '../../parts/QrDialog';
 import { SwitchOffDialog } from '../../parts/SwitchOffDialog';
-import { movedFields, phoneShown, shortNameShown, unitName } from '../../staffNames';
+import { callHref, movedFields, phoneShown, shortNameShown, unitName } from '../../staffNames';
 
 type SaveOutcome = 'saved' | 'failed' | 'forbidden' | 'conflict' | null;
 
@@ -351,7 +351,7 @@ function PersonForm({
   // the call (a locked person's unlock instead of them); the page's main act, the edit, is the title row's
   // pencil, and none of them is drawn while the details are boxes.
   const number = draftOf(doc, customFields).phone;
-  const callable = number.replace(/[\s.-]/g, '');
+  const call = callHref(number);
   const phoneActs: QuickAct[] = editing
     ? []
     : [
@@ -385,13 +385,13 @@ function PersonForm({
               },
             ]
           : []),
-        ...(callable
+        ...(call
           ? [
               {
                 key: 'call',
                 label: t('staff.call'),
                 icon: <IconPhone size={ICON_SIZES.button} />,
-                href: `tel:${callable}`,
+                href: call,
               },
             ]
           : []),

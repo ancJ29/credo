@@ -601,6 +601,8 @@ export const en = {
     filterAllPositions: 'All positions',
     filterAllOf: 'All {{field}}',
     noMatch: 'No matching records found. Adjust your search or filters.',
+    noLocked: 'No locked staff.',
+    noWorking: 'No working staff.',
     emptyTitle: 'No staff yet',
     empty: 'Add employees one by one, or import your entire list from an Excel file.',
     template: 'Download Excel template',

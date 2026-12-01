@@ -599,6 +599,8 @@ export const vi: Dictionary = {
     filterAllPositions: 'Tất cả chức vụ',
     filterAllOf: 'Tất cả {{field}}',
     noMatch: 'Không tìm thấy kết quả phù hợp. Vui lòng điều chỉnh từ khóa hoặc bộ lọc.',
+    noLocked: 'Không có nhân viên bị khóa.',
+    noWorking: 'Không có nhân viên đang làm việc.',
     emptyTitle: 'Chưa có nhân viên nào',
     empty: 'Thêm từng nhân viên, hoặc nhập toàn bộ danh sách từ tệp Excel.',
     template: 'Tải tệp mẫu Excel',

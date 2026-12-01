@@ -53,7 +53,7 @@ import { actsOf } from '../../staffActs';
 import { usePull } from '../../usePull';
 import { saveStaffTemplate } from '../../staffTemplate';
 import { ownValueShown } from '../../ownValue';
-import { phoneOf, phoneShown, shortNameShown, unitName } from '../../staffNames';
+import { callHref, phoneOf, phoneShown, shortNameShown, unitName } from '../../staffNames';
 import {
   BLANK,
   countsBy,
@@ -80,13 +80,8 @@ import { PersonAvatar } from '../../components/atoms/PersonAvatar';
 import { StatusBadge } from '../../components/atoms/StatusBadge';
 import { StatusSwitch } from '../../components/atoms/StatusSwitch';
 
-/** A filter's name: shown above it on a phone, and from `sm` up only the accessible name, as the old
- * app's one-line filters show the value alone. */
-const named = (label: string) => ({
-  label,
-  'aria-label': label,
-  labelProps: { hiddenFrom: 'sm' },
-});
+/** A filter's name: only its accessible name, as the old app's one-line filters show the value alone (a phone draws none of these). */
+const named = (label: string) => ({ 'aria-label': label });
 
 /** The select's value for a set it cannot name: two or more values chosen. */
 const MANY = '\u0000many';
@@ -140,8 +135,8 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
   // What is typed is kept here, and the address is written once a syllable is whole: a Vietnamese
   // letter is composed from several keystrokes, and rewriting the field mid-way would break it.
   const [typed, setTyped] = useState(criteria.q);
-  // On a phone the search sits behind an icon: words already in the address open it.
-  const [searchOpen, setSearchOpen] = useState(false);
+  // On a phone the search sits behind an icon: words already in the address open it, and it stays open when they are emptied: only "Hủy" or "Bỏ lọc" close it.
+  const [searchOpen, setSearchOpen] = useState(criteria.q !== '');
   const searching = searchOpen || typed !== '';
   const composing = useRef(false);
   // The addresses written and not yet seen back, the last of them the newest criteria: two
@@ -243,7 +238,7 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
             ]
           : []),
       ],
-      call: phone ? `tel:${phone.replace(/[\s.-]/g, '')}` : undefined,
+      call: callHref(phone),
       menu: [
         {
           label: t('staff.viewQuick'),
@@ -289,7 +284,7 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
   /** One person as a phone's list draws them: a picture, the name, the position then the short name in quotes, and the acts a left swipe shows, to whom may. */
   const rowOf = (person: Employee) => {
     const may = actsOf(user, person, fields);
-    const phone = phoneOf(person);
+    const call = callHref(phoneOf(person));
     const short = shortNameShown(person);
     return {
       key: person.id,
@@ -311,14 +306,8 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
               },
             ]
           : []),
-        ...(phone
-          ? [
-              {
-                label: t('staff.call'),
-                icon: <IconPhone size={ICON_SIZES.button} />,
-                href: `tel:${phone.replace(/[\s.-]/g, '')}`,
-              },
-            ]
+        ...(call
+          ? [{ label: t('staff.call'), icon: <IconPhone size={ICON_SIZES.button} />, href: call }]
           : []),
       ],
       onOpen: () => openPage(person.id),
@@ -339,8 +328,10 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
       data={[
         { value: '', label: all },
         ...units.map((unit) => ({ value: unit.id, label: unit.name })),
-        // A phone's link reads the same here: someone has none, so "none" is a choice.
-        ...(lacksUnit(everyone, shownBy, key) ? [{ value: BLANK, label: none }] : []),
+        // A phone's link reads the same here: someone has none, so "none" is a choice; while it is the chosen value it stays, so the select says what the list is narrowed to.
+        ...(lacksUnit(everyone, shownBy, key) || criteria[key] === BLANK
+          ? [{ value: BLANK, label: none }]
+          : []),
       ]}
     />
   );
@@ -541,7 +532,7 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
     const chosen = criteria[key];
     return [
       {
-        key,
+        key: `unit-${key}`,
         label,
         value:
           chosen === ''
@@ -560,7 +551,7 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
     const chosen = criteria.values[field.key] ?? [];
     return [
       {
-        key: field.key,
+        key: `field-${field.key}`,
         label: field.label[language],
         value: chosen.length > 0 ? valueWords(field, chosen) : undefined,
         choices: [
@@ -759,6 +750,12 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
       {t('staff.noMatch')}
     </PageState>
   );
+  // A phone's chosen side with no one on it and nothing narrowing: a plain line, no button (there is nothing to clear).
+  const emptySide = (
+    <PageState state="empty">
+      {t(seen.status === 'inactive' ? 'staff.noLocked' : 'staff.noWorking')}
+    </PageState>
+  );
   const phoneBody = (
     <Stack gap="xs">
       <PullMark offset={refreshing} checking={pulled} label={t('common.copyRefresh')} />
@@ -783,7 +780,11 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
         />
       )}
       {people.length === 0 ? (
-        noMatch
+        phoneNarrowed ? (
+          noMatch
+        ) : (
+          emptySide
+        )
       ) : (
         <GroupedList
           groups={groups}

@@ -92,4 +92,26 @@ describe('ListHead', () => {
     expect(screen.queryByRole('textbox')).toBeNull();
     expect(screen.getByRole('heading', { name: 'Staff' })).toBeDefined();
   });
+
+  it('leaves the box unfocused where the address opened it, and focuses it only where the icon did', async () => {
+    const opened = draw(<Held start="lan" onSearch={vi.fn()} />, 'en', '/staff');
+
+    const box = screen.getByRole<HTMLInputElement>('textbox', { name: 'Search' });
+    expect(document.activeElement).not.toBe(box);
+    expect(box.hasAttribute('data-autofocus')).toBe(false);
+    opened.unmount();
+
+    draw(<Held onSearch={vi.fn()} />, 'en', '/staff');
+    await userEvent.click(screen.getByRole('button', { name: 'Search staff' }));
+    expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Search' }));
+  });
+
+  it('gives the focus back to nothing after a cancel: the box opened again by the icon is focused again', async () => {
+    draw(<Held start="lan" onSearch={vi.fn()} />, 'en', '/staff');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Search staff' }));
+
+    expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Search' }));
+  });
 });

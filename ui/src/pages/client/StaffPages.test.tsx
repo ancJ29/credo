@@ -113,7 +113,7 @@ describe('the staff list', () => {
     expect(all.at(-1)).toBe('EMP-0008');
   });
 
-  it('From 768 to 1199 the search and every select sit on one line above the rows, the search growing and each select compact with its name only for assistive tools; under 768 the names show above them', async () => {
+  it('From 768 to 1199 the search and every select sit on one line above the rows, the search growing and each select compact with its name only for assistive tools', async () => {
     atWidth('rows');
     openApp('/staff');
     await screen.findAllByText('Nguyễn Thị Lan');
@@ -144,12 +144,11 @@ describe('the staff list', () => {
       words.staff.filterAllPositions,
       words.staff.filterAllOf.replace('{{field}}', 'contract type'),
     ]);
-    // the visible label shows under 768 only, the accessible name stays
+    // the name is the accessible name alone: no label is drawn (a phone draws none of these controls)
     for (const control of controls) {
       const wrapper = control.closest('.mantine-InputWrapper-root') as HTMLElement;
-      const label = wrapper.querySelector('label') as HTMLElement;
-      expect(label.className).toContain('mantine-hidden-from-sm');
-      expect(control.getAttribute('aria-label')).toBe(label.textContent);
+      expect(wrapper.querySelector('label')).toBeNull();
+      expect(control.getAttribute('aria-label')).toBeTruthy();
     }
   });
 
@@ -208,6 +207,27 @@ describe('the staff list', () => {
     expect([...position.options].at(-1)?.text).toBe(words.staff.noPosition);
     expect(screen.getAllByTestId('record')).toHaveLength(1);
     expect(screen.getByText('Bùi Ngọc Anh')).toBeTruthy();
+  });
+
+  it('keeps “none” in the department select while it is the chosen value, though everyone has a department, so the select does not read “all” over an empty list', async () => {
+    atWidth('rows');
+    openApp('/staff?department=~', {
+      override: (api, original) =>
+        changePeople(api, original, (employee) => ({
+          ...employee,
+          department: employee.department ?? {
+            id: DEMO_STAFF_SETUP.departments[0].id,
+            name: DEMO_STAFF_SETUP.departments[0].name,
+          },
+        })),
+    });
+    const department = await screen.findByLabelText<HTMLSelectElement>(
+      words.staff.filterDepartment,
+    );
+
+    expect(department.value).toBe('~');
+    expect([...department.options].at(-1)?.text).toBe(words.staff.noDepartment);
+    expect(screen.queryAllByTestId('record')).toHaveLength(0);
   });
 
   it('From 768 to 1200 one row a person, the first quick act on the row and the password in the menu', async () => {

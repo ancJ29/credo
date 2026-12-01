@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { idShown, licenceMark, movedFields, phoneShown, shortNameShown } from './staffNames';
+import {
+  callHref,
+  idShown,
+  licenceMark,
+  movedFields,
+  phoneShown,
+  shortNameShown,
+} from './staffNames';
 
 describe('phoneShown', () => {
   it('groups ten digits from 0 as 4, 3 and 3, however they were typed', () => {
@@ -53,5 +60,14 @@ describe('movedFields', () => {
     ]);
     expect(movedFields({ a: '1' }, { a: '1' })).toEqual([]);
     expect(movedFields({ a: '' }, {})).toEqual([]);
+  });
+});
+
+describe('callHref', () => {
+  it('makes a call address of the digits, however the number was typed, and nothing where none is left', () => {
+    expect(callHref('0903 111.001')).toBe('tel:0903111001');
+    expect(callHref('+84-903-111-001')).toBe('tel:+84903111001');
+    expect(callHref(' . - ')).toBeUndefined();
+    expect(callHref('')).toBeUndefined();
   });
 });

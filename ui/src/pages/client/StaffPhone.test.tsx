@@ -85,6 +85,24 @@ describe('the staff list on a phone', () => {
     expect(people()).toHaveLength(1);
   });
 
+  it('keeps a box the address opened open while its words are emptied letter by letter, the focus where it was, and leaves it unfocused when it opens', async () => {
+    await phone('/staff?q=hu');
+    const box = screen.getByRole<HTMLInputElement>('textbox', { name: words.staff.search });
+    expect(document.activeElement).not.toBe(box);
+
+    box.focus();
+    await user.keyboard('{Backspace}');
+    await user.keyboard('{Backspace}');
+
+    const same = screen.getByRole<HTMLInputElement>('textbox', { name: words.staff.search });
+    expect(same).toBe(box);
+    expect(same.value).toBe('');
+    expect(document.activeElement).toBe(same);
+    expect(screen.queryByRole('heading', { level: 2 })).toBeNull();
+    await user.click(screen.getByRole('button', { name: words.parts.cancel }));
+    expect(screen.queryByRole('textbox')).toBeNull();
+  });
+
   it('draws the status as a switch with its live counts, working first; “locked” shows the people who left, and a PC’s “all” in the address reads as working', async () => {
     await phone('/staff');
 
@@ -326,6 +344,64 @@ describe('the staff list on a phone', () => {
 
     await waitFor(() => expect(people()).toHaveLength(7));
     expect(screen.queryByRole('textbox')).toBeNull();
+  });
+
+  it('a company field keyed “department” has a chip of its own: it opens its own sheet, never the department’s', async () => {
+    await phone('/staff', {
+      override: (api, original) =>
+        changeCopy(api, original, (data) => ({
+          ...data,
+          setup: {
+            ...data.setup,
+            customFields: (data.setup.customFields ?? []).map((field) =>
+              field.key === 'contract' ? { ...field, key: 'department' } : field,
+            ),
+          },
+        })),
+    });
+
+    await user.click(chip('Contract type'));
+
+    const inside = await sheet();
+    expect(inside.getByRole('radiogroup', { name: 'Contract type' })).toBeTruthy();
+    expect(inside.queryByRole('radio', { name: new RegExp(words.staff.noDepartment) })).toBeNull();
+    expect(inside.getByRole('radio', { name: /Probation/ })).toBeTruthy();
+  });
+
+  it('an empty locked side says so in a plain line with no button, since nothing narrows it; an empty working side the same', async () => {
+    const everyoneIs = (archived: boolean) => ({
+      override: (
+        api: Parameters<typeof changePeople>[0],
+        original: Parameters<typeof changePeople>[1],
+      ) => changePeople(api, original, (employee) => ({ ...employee, archived })),
+    });
+    const locked = await phone('/staff?status=inactive', everyoneIs(false));
+
+    expect(screen.getByText(words.staff.noLocked)).toBeTruthy();
+    expect(screen.queryByText(words.staff.noMatch)).toBeNull();
+    expect(screen.queryByRole('button', { name: words.staff.filtersClear })).toBeNull();
+    locked.unmount();
+
+    await phone('/staff', everyoneIs(true));
+
+    expect(screen.getByText(words.staff.noWorking)).toBeTruthy();
+    expect(screen.queryByText(words.staff.noMatch)).toBeNull();
+    expect(screen.queryByRole('button', { name: words.staff.filtersClear })).toBeNull();
+  });
+
+  it('an empty side with a chip set still says nothing matches, and its “Clear filters” clears the chip', async () => {
+    await phone('/staff?status=inactive&department=' + DEMO_STAFF_SETUP.departments[1].id);
+
+    expect(screen.getByText(words.staff.noMatch)).toBeTruthy();
+    expect(screen.queryByText(words.staff.noLocked)).toBeNull();
+    await user.click(screen.getByRole('button', { name: words.staff.filtersClear }));
+
+    await waitFor(() => expect(people()).toEqual(['HHHoàng Gia HuyNhân viên']));
+    expect(chip(words.staff.filterDepartment).getAttribute('data-set')).toBe('false');
+    expect(
+      screen.getByRole<HTMLInputElement>('radio', { name: `${words.staff.statusInactive} 1` })
+        .checked,
+    ).toBe(true);
   });
 
   it('groups the people by department in Vietnamese order, none last, each by name; a row says the position then the short name in quotes, or a placeholder; no code, no department, no phone', async () => {

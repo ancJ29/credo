@@ -1,33 +1,22 @@
-/* The staff list's filters: on a phone the search and the fold of selects (the page draws the fold, each select
-   with its name above); from 768 (`sm`) one line, the search growing from its 320 minimum so its hint reads whole,
-   every select as wide as its longest option, wrapping only when they cannot fit. */
+/* The staff list's filters, drawn from 768 (`sm`; a phone has its own chips): one line, the search growing from its 320
+   minimum so its hint reads whole, every select as wide as its longest option, wrapping only when they cannot fit. */
 .filters {
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: flex-end;
   gap: var(--mantine-spacing-md);
 }
 
+/* A select is as wide as its longest option (never cut, "Tất cả loại hợp đồng" whole) and no narrower than 155. */
 .filters > * {
-  width: 100%;
+  flex: 0 0 auto;
+  min-width: 155px;
+  width: auto;
 }
 
-@media (min-width: 48em) {
-  .filters {
-    flex-direction: row;
-    flex-wrap: wrap;
-    align-items: flex-end;
-  }
-
-  /* A select is as wide as its longest option (never cut, "Tất cả loại hợp đồng" whole) and no narrower than 155. */
-  .filters > * {
-    flex: 0 0 auto;
-    min-width: 155px;
-    width: auto;
-  }
-
-  /* The search takes what is left and is never narrower than its hint, which then reads whole. */
-  .filters > .search {
-    flex: 1 1 320px;
-    min-width: 320px;
-  }
+/* The search takes what is left and is never narrower than its hint, which then reads whole. */
+.filters > .search {
+  flex: 1 1 320px;
+  min-width: 320px;
 }
