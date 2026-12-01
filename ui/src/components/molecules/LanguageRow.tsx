@@ -23,7 +23,7 @@ export function LanguageRow({
   return (
     <Menu position="bottom-end" withinPortal={false} width="target">
       <Menu.Target>
-        <UnstyledButton className={classes.row} hiddenFrom="sm">
+        <UnstyledButton className={`${classes.row} ${classes.below}`} hiddenFrom="sm">
           <span>{label}</span>
           <span className={classes.go} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <LanguageFlag language={current} name={currentName} />

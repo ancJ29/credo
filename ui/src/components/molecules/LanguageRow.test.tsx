@@ -24,6 +24,12 @@ describe('LanguageRow', () => {
     expect(screen.getByRole('img', { name: 'English' })).toBeTruthy();
   });
 
+  it('draws its own line below, as the menu’s dropdown stands between it and the next row', () => {
+    draw('en');
+
+    expect(screen.getByRole('button').className).toMatch(/below/);
+  });
+
   it('says the language’s code where the offered list does not name it', () => {
     draw('vi', CHOICES.slice(1));
 
