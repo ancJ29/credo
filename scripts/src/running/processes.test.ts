@@ -5,7 +5,7 @@ import { readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { freePort, startProcess, waitUntilUp } from './processes';
+import { freePort, freePorts, startProcess, waitUntilUp } from './processes';
 
 let dir: string;
 beforeAll(async () => {
@@ -25,6 +25,14 @@ describe('child processes', () => {
 
     server.close();
     expect(port).toBeGreaterThan(0);
+  });
+
+  it('finds several ports at once that are all different', async () => {
+    const ports = await freePorts(32);
+
+    expect(ports).toHaveLength(32);
+    expect(new Set(ports).size).toBe(32);
+    expect(ports.every((port) => port > 0)).toBe(true);
   });
 
   it('stops a running child, and stopping a child that has gone is harmless', async () => {

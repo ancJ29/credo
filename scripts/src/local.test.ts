@@ -25,7 +25,7 @@ import {
   runLocal,
   writeHandle,
 } from './local';
-import { freePort, type Started, startProcess } from './running/processes';
+import { freePort, freePorts, type Started, startProcess } from './running/processes';
 import { seedDemo } from './generator';
 import type { StartedStack } from './stack';
 
@@ -48,13 +48,9 @@ let paths: LocalPaths;
 let ports: LocalIo['ports'];
 let auditPorts: LocalIo['auditPorts'];
 beforeEach(async () => {
-  auditPorts = { keyed: await freePort(), open: await freePort() };
-  ports = {
-    front: await freePort(),
-    cStorage: await freePort(),
-    bff: await freePort(),
-    seedDoor: await freePort(),
-  };
+  const [keyed, open, front, cStorage, bff, seedDoor] = await freePorts(6);
+  auditPorts = { keyed: keyed, open: open };
+  ports = { front: front, cStorage: cStorage, bff: bff, seedDoor: seedDoor };
   root = await mkdtemp(join(tmpdir(), 'credo-local-test-'));
   paths = localPaths(root);
 });

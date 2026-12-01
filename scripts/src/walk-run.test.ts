@@ -228,11 +228,19 @@ function layout() {
 }
 
 type Setup = Record<string, string>;
+/** This process's environment without the runner's own variables (`GITHUB_*`, `RUNNER_*`, `CI`),
+ * so a case behaves the same on a GitHub runner and on the Mac: a case that is on a runner says
+ * so itself (`GH`). */
+function offRunnerEnv() {
+  return Object.fromEntries(
+    Object.entries(process.env).filter(([k]) => !/^(GITHUB_|RUNNER_)/.test(k) && k !== 'CI'),
+  );
+}
 function run(l: ReturnType<typeof layout>, args: string[], env: Setup = {}) {
   const done = spawnSync('/bin/bash', [join(l.tree, 'walk/run.sh'), ...args], {
     encoding: 'utf8',
     env: {
-      ...process.env,
+      ...offRunnerEnv(),
       NVM_DIR: join(temp, 'no-nvm'),
       PATH: `${shims}:/usr/bin:/bin`,
       TMPDIR: process.env['TMPDIR'] ?? tmpdir(),
@@ -1161,7 +1169,7 @@ describe('walk/run.sh on stand-ins for the stack, the fake and the browser', () 
       mkdirSync(join(s.env.SHIM_HOLD_DIR));
       const child = spawn('/bin/bash', [join(l.tree, 'walk/run.sh'), ...walks, '--lanes', '3'], {
         env: {
-          ...process.env,
+          ...offRunnerEnv(),
           NVM_DIR: join(temp, 'no-nvm'),
           PATH: `${shims}:/usr/bin:/bin`,
           SHIM_PS: l.ps,

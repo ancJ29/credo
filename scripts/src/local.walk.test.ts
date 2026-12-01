@@ -22,7 +22,7 @@ import {
   localPaths,
   runLocal,
 } from './local';
-import { freePort } from './running/processes';
+import { freePorts } from './running/processes';
 import { buildArtifacts, startStack } from './stack';
 
 let root: string;
@@ -50,12 +50,8 @@ const exists = (path: string) =>
  */
 describe('the local environment, whole', () => {
   it('comes up, is read, takes a seed, refuses a second, and is cleared', async () => {
-    const ports = {
-      front: await freePort(),
-      cStorage: await freePort(),
-      bff: await freePort(),
-      seedDoor: await freePort(),
-    };
+    const [front, cStorage, bff, seedDoor, keyed, open] = await freePorts(6);
+    const ports = { front: front, cStorage: cStorage, bff: bff, seedDoor: seedDoor };
     const printed: string[] = [];
     const errors: string[] = [];
     let ask!: () => void;
@@ -66,7 +62,7 @@ describe('the local environment, whole', () => {
       err: (line) => errors.push(line),
       paths,
       ports,
-      auditPorts: { keyed: await freePort(), open: await freePort() },
+      auditPorts: { keyed: keyed, open: open },
       build: () => Promise.reject(new Error('built already')),
       keeper: () => Promise.reject(new Error('the keeper runs in this process')),
       clock: () => '00:00',

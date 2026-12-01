@@ -1,6 +1,6 @@
 import { type ChildProcess, spawn } from 'node:child_process';
 import { open, readFile } from 'node:fs/promises';
-import { type AddressInfo, createServer } from 'node:net';
+import { type AddressInfo, createServer, type Server } from 'node:net';
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -15,6 +15,25 @@ export function freePort() {
       probe.close(() => resolve(port));
     });
   });
+}
+
+/** `count` ports nothing listens on now, all different: the probes are held open together and
+ * closed after, so no port is handed twice (`freePort()` called in a row can, on Linux). */
+export async function freePorts(count: number) {
+  const probes = await Promise.all(
+    Array.from(
+      { length: count },
+      () =>
+        new Promise<Server>((resolve, reject) => {
+          const probe = createServer();
+          probe.once('error', reject);
+          probe.listen(0, '127.0.0.1', () => resolve(probe));
+        }),
+    ),
+  );
+  const ports = probes.map((probe) => (probe.address() as AddressInfo).port);
+  await Promise.all(probes.map((probe) => new Promise<void>((done) => probe.close(() => done()))));
+  return ports;
 }
 
 export type Started = { child: ChildProcess; logFile: string; stop: () => Promise<void> };
