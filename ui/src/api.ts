@@ -1199,6 +1199,7 @@ export function createApi({
       return { kind: 'restored', doc: await read(response, employeeDocSchema) };
     },
 
+    // Any 404 reads as deleted: the BFF's delete answers 404 for one thing only, a person already gone.
     async deleteEmployee(id: string, version: string): Promise<DeleteResult> {
       const response = await send('POST', employeeRoutes.delete(id), { version });
       if (response.status === 409) return { kind: 'conflict' };

@@ -65,7 +65,7 @@ export type OperatorAuthDeps = {
 const listOf = (account: StoredAccount, current: string | null): PasskeyListReply => ({
   passkeys: account.passkeys.map(({ id, name, addedAt, lastUsedAt }) => ({
     id,
-    name,
+    name: name ?? null,
     addedAt,
     lastUsedAt,
     current: id === current,
@@ -106,7 +106,12 @@ export function registerOperatorAuth(app: FastifyInstance, deps: OperatorAuthDep
     const held = line ? await readAccount(storage, line.id) : null;
     if (!line || !held || String(held.account.generation) !== session.generation)
       throw unauthorized();
-    return { id: line.id, name: line.name, account: held.account, passkey: session.passkey };
+    return {
+      id: line.id,
+      name: line.name,
+      account: held.account,
+      passkey: session.passkey ?? null,
+    };
   }
 
   /** The operator as the answers show them: the id and the name, never the account. */

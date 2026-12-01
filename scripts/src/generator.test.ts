@@ -211,7 +211,12 @@ describe('the demo generator', () => {
       DEMO_TEAM[1].signedInAt,
     ]);
     expect(
-      held.passkeys.map(({ id, name, addedAt, lastUsedAt }) => ({ id, name, addedAt, lastUsedAt })),
+      held.passkeys.map(({ id, name, addedAt, lastUsedAt }) => ({
+        id,
+        name: name ?? null,
+        addedAt,
+        lastUsedAt,
+      })),
     ).toEqual(DEMO_PASSKEYS);
     for (const { publicKey } of held.passkeys) {
       const key = Buffer.from(publicKey, 'base64url');

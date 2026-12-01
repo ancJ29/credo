@@ -162,7 +162,8 @@ export function PasskeysPage({ api, passkeys, onSignedOut }: Props) {
       />
       {asking && (
         <RemovePasskeyDialog
-          name={nameOf(asking)}
+          name={asking.name}
+          day={dayOf(asking.addedAt, language)}
           busy={busy}
           onConfirm={() => void confirmRemove(asking)}
           onClose={() => setAsking(null)}

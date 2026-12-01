@@ -84,7 +84,7 @@ export function createSessions({
         device,
         generation,
         issuedAt,
-        passkey,
+        ...(passkey !== null && { passkey }),
       };
       if ((await storage.putRecord(keyOf(id), session, null)) === 'moved') {
         throw new CStorageError(412, 'a record already sat under a fresh session id');

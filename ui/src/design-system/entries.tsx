@@ -18,6 +18,7 @@ import type { Language } from '@credo/shared';
 import { useTranslation } from 'react-i18next';
 import {
   IconBuilding,
+  IconHistory,
   IconKey,
   IconKeyboard,
   IconLock,
@@ -38,6 +39,7 @@ import { PersonAvatar } from '../components/atoms/PersonAvatar';
 import { Tag } from '../components/atoms/Tag';
 import { StatusBadge, type Status } from '../components/atoms/StatusBadge';
 import { BrandBand } from '../components/molecules/BrandBand';
+import { ActList } from '../components/atoms/ActList';
 import { DetailField } from '../components/molecules/DetailField';
 import { SectionTitle } from '../components/molecules/SectionTitle';
 import { DoorCard } from '../components/organisms/DoorCard';
@@ -54,7 +56,7 @@ import { ScanCard } from './ScanStates';
 import { SignUpCard, UnknownAddressSample } from './SignUpStates';
 import { ColourScope } from './ColourScope';
 import { PALETTES } from './palettes';
-import { ICON_SIZES, WEIGHTS } from './tokens';
+import { ICON_SIZES, TYPE, WEIGHTS } from './tokens';
 import { ChoiceStates } from './Choices';
 import { MenuStates } from './Menus';
 import { PhotoStates, PICTURE_ON_COLOUR } from './Photos';
@@ -400,6 +402,33 @@ function DetailFieldMarkSample() {
       value="14/02/2027"
       mark={{ text: t('person.licenceLeft', { count: 78 }), meaning: 'warning' }}
     />
+  );
+}
+
+/** A person's history card on a phone: the acts, one under another, parted by a line. */
+function ActListSample() {
+  const { t } = useTranslation();
+  const words = SAMPLES[useLanguage()];
+  return (
+    <SectionCard record icon={<IconHistory size={14} />} title={t('history.title')}>
+      <ActList
+        acts={[
+          {
+            id: 'save',
+            title: t('history.did.save'),
+            changed: t('history.changed', {
+              fields: `${t('person.phone')}, ${t('person.position')}`,
+            }),
+            children: <Text {...TYPE.caption}>{words.person} · 14/02/2027 09:30</Text>,
+          },
+          {
+            id: 'passkey',
+            title: t('history.did.passkey'),
+            children: <Text {...TYPE.caption}>{words.person} · 13/02/2027 16:05</Text>,
+          },
+        ]}
+      />
+    </SectionCard>
   );
 }
 
@@ -1522,6 +1551,23 @@ export const ENTRIES: Entry[] = [
     states: ActionRowStates.map((plate) =>
       plate.name === 'On a phone' ? { ...plate, phone: true as const } : plate,
     ),
+  },
+  {
+    group: 'Atoms',
+    name: 'ActList',
+    kind: 'Lists',
+    description:
+      "A record's acts one under another, newest first as it is given: each a bold title, the sentence of the fields it changed and the lines under them, with a line between one act and the next. It takes its words as props.",
+    props: 'acts: ActLine[]',
+    useWhen: ['A record’s history lists what was done, one act to a block.'],
+    dontUseWhen: [
+      'Rows that open a record: that is RowList’s.',
+      'A table of records: that is DataTable’s.',
+    ],
+    instead: 'RowList',
+    states: [
+      { name: 'In a record’s card, on a phone', node: <ActListSample />, phone: true as const },
+    ],
   },
   {
     group: 'Molecules',

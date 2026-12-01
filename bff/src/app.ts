@@ -322,7 +322,7 @@ export function buildApp({
       signInName: session.user,
       signIn: found,
       issuedAt: session.issuedAt,
-      passkey: session.passkey,
+      passkey: session.passkey ?? null,
     };
   }
 

@@ -440,6 +440,7 @@ export const en = {
     usedLine: 'Last used: {{day}}',
     addedLine: 'Added {{day}}',
     removeTitle: 'Delete {{name}}?',
+    removeTitleUnnamed: 'Delete the passkey added {{day}}?',
     removeGone: 'The device using this passkey will no longer be able to sign in.',
     removeKept: 'You can still sign in with your other passkeys.',
     removeConfirm: 'Delete this passkey',

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { z } from 'zod';
 import { sha256Hex } from './hash';
 import {
   clientCodeSchema,
@@ -13,6 +14,7 @@ import {
   storedAccountSchema,
   storedLinkSchema,
   storedOwnPasskeysSchema,
+  storedPasskeySchema,
   storedRosterSchema,
   storedSessionSchema,
   storedUserSchema,
@@ -314,7 +316,7 @@ describe('a passkey’s name', () => {
   it('is kept on a stored key, and a key stored before names reads none', () => {
     const account = (passkeys: unknown[]) =>
       storedAccountSchema.parse({ passkeys, linkHash: null, generation: 0, spent: [] });
-    expect(account([stored]).passkeys[0].name).toBeNull();
+    expect(account([stored]).passkeys[0].name).toBeUndefined();
     expect(account([{ ...stored, name: 'Mac · Chrome' }]).passkeys[0].name).toBe('Mac · Chrome');
   });
 
@@ -323,11 +325,49 @@ describe('a passkey’s name', () => {
     expect(passkeyShownName({ name: null, device: 'iPhone · Safari' })).toBe('iPhone · Safari');
     expect(passkeyShownName({ name: null, device: null })).toBeNull();
     expect(passkeyShownName({ name: null })).toBeNull();
+    expect(passkeyShownName({})).toBeNull();
   });
 
   it('is kept on a session as the key that signed it in, none for a session stored before', () => {
     const session = { secretHash: 'h', user: 'u', expiresAt: 1, device: 'd', generation: '' };
-    expect(storedSessionSchema.parse(session).passkey).toBeNull();
+    expect(storedSessionSchema.parse(session).passkey).toBeUndefined();
     expect(storedSessionSchema.parse({ ...session, passkey: 'a' }).passkey).toBe('a');
+  });
+});
+
+describe('a rollback to the BFF before names', () => {
+  // The record shapes as they were before a passkey's name and a session's passkey: strict, so a
+  // key the older code does not know is refused.
+  const olderPasskey = z.strictObject({
+    id: z.string(),
+    publicKey: z.string(),
+    counter: z.number(),
+    transports: z.array(z.string()),
+    addedAt: z.number(),
+    lastUsedAt: z.number().nullable(),
+  });
+  const olderSession = z.strictObject({
+    secretHash: z.string(),
+    user: z.string(),
+    expiresAt: z.number(),
+    device: z.string(),
+    generation: z.string(),
+    issuedAt: z.number().default(0),
+  });
+
+  it('reads a key and a session written with no name and no passkey', () => {
+    const key = {
+      id: 'a',
+      publicKey: 'k',
+      counter: 0,
+      transports: [],
+      addedAt: 1,
+      lastUsedAt: null,
+    };
+    const session = { secretHash: 'h', user: 'u', expiresAt: 1, device: 'd', generation: '' };
+    expect(olderPasskey.safeParse(storedPasskeySchema.parse(key)).success).toBe(true);
+    expect(olderSession.safeParse(storedSessionSchema.parse(session)).success).toBe(true);
+    expect(olderPasskey.safeParse({ ...key, name: 'Mine' }).success).toBe(false);
+    expect(olderSession.safeParse({ ...session, passkey: 'a' }).success).toBe(false);
   });
 });
