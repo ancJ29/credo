@@ -227,7 +227,7 @@ async function walk(page: Page, language: Language, width: number) {
     operator: true,
     cue: 'setClientSignInMethods:503',
   });
-  await page.getByRole('checkbox', { name: words.operator.methodQr }).uncheck();
+  await page.getByRole('checkbox', { name: words.operator.methodEmail }).uncheck();
   await save();
   await expect(page.getByRole('alert')).toHaveText(words.operator.methodsFailed);
   await at('op-20-methods-failed');

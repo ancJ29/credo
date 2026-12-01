@@ -268,11 +268,46 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
   /** A form's heading is clicked, so no field is left focused for the picture. */
   const unfocus = () => page.getByRole('heading', { level: 2 }).click();
   /** The same inside a dialog standing over the page: its own heading. */
-  const unfocusDialog = () => page.getByRole('dialog').getByRole('heading').first().click();
+  const unfocusDialog = async () => {
+    await page.getByRole('dialog').getByRole('heading').first().click();
+    await dialogSettled();
+  };
+  /**
+   * The dialog's text has stopped moving: fonts loaded, and the box of every element in it the same for
+   * five frames running. The add dialog's description wrapped its second line differently between
+   * passes (a font arriving, or the fold's scrollbar changing the width a moment after the open), so the
+   * picture came out at two shades; the shot is taken once the lines have settled.
+   */
+  const dialogSettled = () =>
+    page.getByRole('dialog').evaluate(async (dialog) => {
+      await document.fonts.ready;
+      const frame = () => new Promise((done) => requestAnimationFrame(done));
+      const boxes = () =>
+        [dialog, ...dialog.querySelectorAll('*')]
+          .map((element) => {
+            const { x, y, width, height } = element.getBoundingClientRect();
+            return `${x}/${y}/${width}/${height}`;
+          })
+          .join(',');
+      let held = 0;
+      let last = '';
+      for (let frames = 0; held < 5; frames++) {
+        if (frames > 180) throw new Error('the dialog did not hold still in 180 frames');
+        await frame();
+        const now = boxes();
+        held = now === last ? held + 1 : 0;
+        last = now;
+      }
+    });
   /** The add dialog's fold of the rest, opened. */
   const openMore = () => press(words.addPerson.more);
   /** A box of the open dialog: the page behind it has filters of the same names. */
   const inDialog = (label: string) => page.getByRole('dialog').getByLabel(label, { exact: true });
+  /** One of the company's own fields in the open dialog, by its whole name: at 1280 the staff table behind
+   * the dialog has a filter button and a width grip whose labels hold the same name ("Filter by Contract
+   * date"), and a bare `getByLabel` matches those too. */
+  const ownField = (key: string) =>
+    page.getByRole('dialog').getByLabel(exactly(fieldName(key, language)));
   /**
    * The dialog's scroller is its own element (Mantine's `.mantine-Modal-content`, role "dialog": the
    * header is sticky and the footer sits inside it), its max-height is in dvh and the fold above the
@@ -461,9 +496,9 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
     await typed(words.addPerson.phone, '0909 123 456');
     await openMore();
     await typed(words.addPerson.personalPhone, '0909 555 666');
-    await page.getByLabel(fieldName('plate', language)).fill('51C-999.99');
-    await page.getByLabel(fieldName('dependants', language)).fill('1');
-    await page.getByLabel(fieldName('started', language)).fill('2026-10-01');
+    await ownField('plate').fill('51C-999.99');
+    await ownField('dependants').fill('1');
+    await ownField('started').fill('2026-10-01');
     await inDialog(words.addPerson.department).selectOption({ label: 'Kho' });
     await inDialog(words.addPerson.position).selectOption({ label: 'Nhân viên' });
     await unfocusDialog();
@@ -471,7 +506,7 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
     // `dialogToEnd`), and each own field is read to be in view there, at every width, so the picture shows them.
     await dialogToEnd();
     for (const key of ['plate', 'dependants', 'started']) {
-      await expect(page.getByLabel(fieldName(key, language))).toBeInViewport();
+      await expect(ownField(key)).toBeInViewport();
     }
     await at('staff-12-own-fields');
 
@@ -529,7 +564,7 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
     await open(page, language, { path: '/staff/new' });
     await typed(words.addPerson.name, 'Mai Linh');
     await openMore();
-    const dependants = page.getByLabel(fieldName('dependants', language));
+    const dependants = ownField('dependants');
     await dependants.fill('two');
     await press(words.addPerson.submit);
     await expect(page.getByText(words.fields.invalidNumber)).toBeVisible();
