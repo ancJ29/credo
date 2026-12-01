@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { pointer } from '../../../tests/pointer';
 import { draw } from '../../../tests/render';
+import { Placeholder } from './Placeholder';
 import { ListRow, type RowAct } from './ListRow';
 
 const acts: RowAct[] = [
@@ -57,10 +58,17 @@ describe('ListRow', () => {
 
   it('shows a placeholder in italic where its line is empty, a tag after the line, and neither where it has no line, placeholder or tag', () => {
     const view = draw(
-      <Held over={{ line: '', placeholder: 'No position', tag: <b>Trial</b>, acts: [] }} />,
+      <Held
+        over={{
+          line: '',
+          placeholder: <Placeholder inline>No position</Placeholder>,
+          tag: <b>Trial</b>,
+          acts: [],
+        }}
+      />,
     );
     const words = screen.getByText('No position');
-    expect(words.className).toContain('placeholder');
+    expect(words.style.fontStyle).toBe('italic');
     expect(
       screen.getByRole('button', { name: 'Nguyễn Thị Lan', description: 'No position' }),
     ).toBeDefined();

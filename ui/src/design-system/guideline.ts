@@ -3002,7 +3002,7 @@ export const GUIDELINE: {
         {
           prop: 'placeholder',
           is: 'content',
-          line: 'What stands in italic where the line is empty.',
+          line: 'What stands where the line is empty: a Placeholder, drawn inline.',
         },
         { prop: 'tag', is: 'content', line: 'A tag after the line; none draws none.' },
         {
@@ -3073,6 +3073,64 @@ export const GUIDELINE: {
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/components/atoms/PullMark.test.tsx' },
+      followed: 'yes',
+      used: true,
+    },
+    {
+      part: 'Placeholder',
+      takes: [
+        { prop: 'children', is: 'content', line: 'The words that say nothing is there yet.' },
+        {
+          prop: 'inline',
+          is: 'meaning',
+          line: 'Whether it stands inside a line of a row, in the row’s own size, rather than as a line of its own.',
+        },
+      ],
+      decides: [],
+      fixes: [
+        'Italic and muted, always: it never looks like a value.',
+        'As a line of its own it is small text; inline it takes the size of the line it stands in.',
+      ],
+      states: [
+        { name: 'A line', line: 'A section’s own line where none of its fields has a value.' },
+        { name: 'In a row', line: 'Inside a list row, where the line has nothing to say.' },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/components/atoms/Placeholder.test.tsx' },
+      followed: 'yes',
+      used: true,
+    },
+    {
+      part: 'SearchBox',
+      takes: [
+        { prop: 'label', is: 'content', line: 'The box’s name for a reader of the screen.' },
+        { prop: 'hint', is: 'content', line: 'What it searches by, shown while it is empty.' },
+        { prop: 'typed', is: 'content', line: 'The words in the box, as the screen holds them.' },
+        { prop: 'onType', is: 'content', line: 'What it does at every change of the box’s words.' },
+        {
+          prop: 'onSearch',
+          is: 'content',
+          line: 'What it does when the words to search for change: once a syllable is whole.',
+        },
+        {
+          prop: 'focused',
+          is: 'meaning',
+          line: 'Whether the box takes the keyboard as it appears: where a press opened it.',
+        },
+        { prop: 'className', is: 'content', line: 'The screen’s own place for the box.' },
+        { prop: 'flex', is: 'content', line: 'Its share of the row it stands in.' },
+      ],
+      decides: [{ what: 'The magnifier’s size.', from: [{ table: 'ICON_SIZES', key: 'field' }] }],
+      fixes: [
+        'A magnifier at its start, and the hint while it is empty.',
+        'It keeps a Vietnamese syllable whole: a search is said only once the letter is composed.',
+      ],
+      states: [
+        { name: 'Empty', line: 'The hint and the magnifier.' },
+        { name: 'Typed', line: 'The words typed.' },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/components/atoms/SearchBox.test.tsx' },
       followed: 'yes',
       used: true,
     },

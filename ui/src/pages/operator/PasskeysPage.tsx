@@ -129,7 +129,7 @@ export function PasskeysPage({ api, passkeys, onSignedOut }: Props) {
           menu: t('person.moreActs'),
           call: '',
         }}
-        columns={[{ heading: t('passkey.colLastUsed') }]}
+        columns={[{ id: 'lastUsed', heading: t('passkey.colLastUsed') }]}
         items={list.map(itemOf)}
       />
       {asking && (

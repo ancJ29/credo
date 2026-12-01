@@ -98,7 +98,10 @@ export function OperatorsPage({ api, onSignedOut }: Props) {
           menu: t('person.moreActs'),
           call: '',
         }}
-        columns={[{ heading: t('team.colPasskeys') }, { heading: t('team.colSignedIn') }]}
+        columns={[
+          { id: 'passkeys', heading: t('team.colPasskeys') },
+          { id: 'signedIn', heading: t('team.colSignedIn') },
+        ]}
         items={operators.map(itemOf)}
       />
     </PageShell>

@@ -6,7 +6,7 @@ import type { Language } from '@credo/shared';
 import { Link } from 'react-router';
 import classes from '../frame/frame.module.css';
 import { LANGUAGE_NAMES } from '../i18n';
-import { LanguageFlag } from '../components/atoms/LanguageFlag';
+import { languageChoices } from '../languageChoices';
 import { LanguageRow } from '../components/molecules/LanguageRow';
 import { PickerSheet } from '../components/organisms/PickerSheet';
 import { PageHeader } from '../components/organisms/PageHeader';
@@ -59,11 +59,7 @@ export function MorePage() {
         opened={choosing}
         onClose={() => setChoosing(false)}
         title={t('user.language')}
-        choices={languages.map((language) => ({
-          value: language,
-          label: LANGUAGE_NAMES[language],
-          lead: <LanguageFlag language={language} name={LANGUAGE_NAMES[language]} />,
-        }))}
+        choices={languageChoices(languages)}
         chosen={i18n.language}
         onPick={(value) => {
           onLanguage(value as Language);

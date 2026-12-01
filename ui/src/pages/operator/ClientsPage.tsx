@@ -189,8 +189,8 @@ export function ClientsPage({ api, onSignedOut }: Props) {
             storeAs={columnsKey('clients')}
             words={words}
             columns={[
-              { heading: t('operator.colContact') },
-              { heading: t('operator.colAsked'), oneLine: true },
+              { id: 'contact', heading: t('operator.colContact') },
+              { id: 'asked', heading: t('operator.colAsked'), oneLine: true },
             ]}
             items={waiting.map(waitingItem)}
           />
@@ -228,8 +228,8 @@ export function ClientsPage({ api, onSignedOut }: Props) {
               storeAs={columnsKey('clientsOther')}
               words={words}
               columns={[
-                { heading: t('operator.colBox') },
-                { heading: t('operator.colMade'), oneLine: true },
+                { id: 'box', heading: t('operator.colBox') },
+                { id: 'made', heading: t('operator.colMade'), oneLine: true },
               ]}
               items={clients.map(clientItem)}
             />

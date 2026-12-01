@@ -1979,6 +1979,9 @@ export function createFakeApi({
         'deleteEmployee',
         () => {
           rootOnly();
+          // A second delete: the BFF answers 404 and the real client reads it as the same end.
+          const there = people.get(id);
+          if (there && isDeleted(there)) return { kind: 'deleted' as const };
           const found = person(id);
           if (readAt !== `e${versions.get(id)}`) return { kind: 'conflict' as const };
           const after = {

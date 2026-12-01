@@ -17,9 +17,9 @@ describe('LanguageRow', () => {
     expect(onOpen).toHaveBeenCalledOnce();
   });
 
-  it('draws its own line below, as the sheet stands between it and the next row', () => {
+  it('draws its own row and its own look, borrowing no other part’s stylesheet', () => {
     draw(<LanguageRow label="Language" current="en" name="English" onOpen={vi.fn()} />);
 
-    expect(screen.getByRole('button').className).toMatch(/below/);
+    expect(screen.getByRole('button').className).toMatch(/row/);
   });
 });

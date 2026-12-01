@@ -1,0 +1,50 @@
+import { TextInput } from '@mantine/core';
+import { IconSearch } from '@tabler/icons-react';
+import { useRef } from 'react';
+import { ICON_SIZES } from '../../design-system/tokens';
+
+/** A search box: a text field with a magnifier at its start, named for a reader of the screen by `label` and hinting at what it searches by `hint`. It keeps what is typed as the screen holds it (`typed`, `onType` at every change) and says a search only once a syllable is whole (`onSearch`): a Vietnamese letter is composed from several keystrokes, and a search rewritten mid-way would break it. `focused` takes the keyboard where the box opens by a press. */
+export function SearchBox({
+  label,
+  hint,
+  typed,
+  onType,
+  onSearch,
+  focused,
+  className,
+  flex,
+}: {
+  label: string;
+  hint: string;
+  typed: string;
+  onType: (text: string) => void;
+  onSearch: (text: string) => void;
+  focused?: boolean;
+  className?: string;
+  flex?: number;
+}) {
+  const composing = useRef(false);
+  return (
+    <TextInput
+      flex={flex}
+      className={className}
+      data-autofocus={focused || undefined}
+      autoFocus={focused}
+      aria-label={label}
+      placeholder={hint}
+      leftSection={<IconSearch size={ICON_SIZES.field} aria-hidden />}
+      value={typed}
+      onChange={(event) => {
+        onType(event.currentTarget.value);
+        if (!composing.current) onSearch(event.currentTarget.value);
+      }}
+      onCompositionStart={() => {
+        composing.current = true;
+      }}
+      onCompositionEnd={(event) => {
+        composing.current = false;
+        onSearch(event.currentTarget.value);
+      }}
+    />
+  );
+}

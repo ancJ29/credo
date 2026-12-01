@@ -156,10 +156,21 @@ describe('the staff list', () => {
     const warn = vi.spyOn(console, 'error').mockImplementation(() => {});
     openApp('/staff', {
       override: (api, original) =>
-        changePeople(api, original, (employee) => ({
-          ...employee,
-          department: { id: 'gone-d', name: 'Kế toán' },
-          position: { id: 'gone-p', name: 'Kế toán' },
+        changeCopy(api, original, (data) => ({
+          ...data,
+          setup: {
+            ...data.setup,
+            departments: [{ ...data.setup.departments[0], id: 'd-x', name: 'Kế toán' }],
+            positions: [{ ...data.setup.positions[0], id: 'p-x', name: 'Kế toán' }],
+          },
+          people: data.people.map((held) => ({
+            ...held,
+            employee: {
+              ...held.employee,
+              department: { id: 'd-x', name: 'Cũ' },
+              position: { id: 'p-x', name: 'Cũ' },
+            },
+          })),
         })),
     });
     const lan = await rowOf('Nguyễn Thị Lan');
@@ -167,6 +178,21 @@ describe('the staff list', () => {
     expect(within(lan).getAllByRole('cell')[1].textContent).toBe('Kế toánKế toán');
     expect(warn.mock.calls.flat().join(' ')).not.toContain('same key');
     warn.mockRestore();
+  });
+
+  it('A unit removed from the setup reads as none on the row, though the person keeps its saved name', async () => {
+    openApp('/staff', {
+      override: (api, original) =>
+        changePeople(api, original, (employee) => ({
+          ...employee,
+          department: { id: 'gone-d', name: 'Kế toán' },
+          position: { id: 'gone-p', name: 'Giám đốc' },
+        })),
+    });
+    const lan = await rowOf('Nguyễn Thị Lan');
+
+    expect(within(lan).getAllByRole('cell')[1].textContent).not.toContain('Kế toán');
+    expect(within(lan).getAllByRole('cell')[1].textContent).not.toContain('Giám đốc');
   });
 
   it('Inactive with nobody who left says no one matches', async () => {

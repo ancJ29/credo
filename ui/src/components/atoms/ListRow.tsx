@@ -17,7 +17,7 @@ const ACT_WIDTH = 80;
 // How far a drag must go, in px, before it is told from a tap, and what a swipe is: more across than down.
 const SLOP = 8;
 
-/** One record of a phone’s list: 64 px, its picture (`lead`), its name and under it one muted line (or, where that is empty, a placeholder in italic), a tag after the line, and a divider inset to the words (none above a group’s first row). It is one press that opens the record, named by the name alone, the line its description. The acts it is given wait behind it: a drag to the left, more across than down, slides the row over them (a vertical drag still scrolls the page) and a press on the open row closes it; the acts follow the row in the tab order and the row slides open while one holds the keyboard’s focus (not a tap’s, nor a focus returned after a dialog closed), so a keyboard and a reader reach them. It holds no state: the screen says whether it is open (`swiped`) and hears each change. */
+/** One record of a phone’s list: 64 px, its picture (`lead`), its name and under it one muted line (or, where that is empty, the `placeholder` it is given: a `Placeholder`), a tag after the line, and a divider inset to the words (none above a group’s first row). It is one press that opens the record, named by the name alone, the line its description. The acts it is given wait behind it: a drag to the left, more across than down, slides the row over them (a vertical drag still scrolls the page) and a press on the open row closes it; the acts follow the row in the tab order and the row slides open while one holds the keyboard’s focus (not a tap’s, nor a focus returned after a dialog closed), so a keyboard and a reader reach them. It holds no state: the screen says whether it is open (`swiped`) and hears each change. */
 export function ListRow({
   lead,
   name,
@@ -33,7 +33,7 @@ export function ListRow({
   lead?: ReactNode;
   name: string;
   line?: string;
-  placeholder?: string;
+  placeholder?: ReactNode;
   tag?: ReactNode;
   first?: boolean;
   acts?: RowAct[];
@@ -117,10 +117,7 @@ export function ListRow({
             {(line || placeholder || tag) && (
               <span className={classes.line}>
                 {(line || placeholder) && (
-                  <span
-                    id={`${id}-line`}
-                    className={line ? classes.words : `${classes.words} ${classes.placeholder}`}
-                  >
+                  <span id={`${id}-line`} className={classes.words}>
                     {line || placeholder}
                   </span>
                 )}
