@@ -10,7 +10,7 @@ import {
   type StaffSetup,
   staffConfig,
 } from '@credo/shared';
-import { Group, SimpleGrid, Stack } from '@mantine/core';
+import { Group, Stack } from '@mantine/core';
 import {
   IconKey,
   IconLock,
@@ -22,13 +22,18 @@ import {
   IconTrash,
 } from '@tabler/icons-react';
 import { useQueryClient } from '@tanstack/react-query';
-import { type ReactNode, type SubmitEvent, useEffect, useRef, useState } from 'react';
+import { type SubmitEvent, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate, useParams } from 'react-router';
 import { ActionButton } from '../../components/atoms/ActionButton';
 import { BackLink } from '../../components/atoms/BackLink';
 import { ActionMenu, type MenuAct } from '../../components/atoms/ActionMenu';
+import { IconAction } from '../../components/atoms/IconAction';
 import { PersonAvatar } from '../../components/atoms/PersonAvatar';
+import { PullMark } from '../../components/atoms/PullMark';
+import { QuickActs, type QuickAct } from '../../components/atoms/QuickActs';
+import { TitleRow } from '../../components/molecules/TitleRow';
+import { PageHeader } from '../../components/organisms/PageHeader';
 import { FormMessage } from '../../components/molecules/FormMessage';
 import { DangerZone, type DangerRow } from '../../components/organisms/DangerZone';
 import { PageTabs } from '../../components/organisms/PageTabs';
@@ -45,6 +50,7 @@ import { EmailDialog } from '../../parts/EmailDialog';
 import { mergeExtra, ownStored, refusedFields } from '../../parts/ownFields';
 import { PageShell } from '../../parts/PageShell';
 import { usePhone } from '../../usePhone';
+import { usePull } from '../../usePull';
 import { PasswordDialog } from '../../parts/PasswordDialog';
 import { PersonPermissions, sourcesOf } from '../../parts/PersonPermissions';
 import { HistoryView } from '../../parts/PersonHistory';
@@ -55,7 +61,7 @@ import { type Draft, draftOf, flatOf } from '../../profileDraft';
 import { keepsPersonal, personalToSend, refusedPersonal } from '../../parts/personalFields';
 import { QrDialog } from '../../parts/QrDialog';
 import { SwitchOffDialog } from '../../parts/SwitchOffDialog';
-import { movedFields, phoneShown, shortNameShown, unitName } from '../../staffNames';
+import { callHref, movedFields, phoneShown, shortNameShown, unitName } from '../../staffNames';
 
 type SaveOutcome = 'saved' | 'failed' | 'forbidden' | 'conflict' | null;
 
@@ -114,6 +120,8 @@ type FormProps = {
   /** A dialog met a newer record: the staff copy is checked, so the next press goes over it. */
   onDialogConflict: () => void;
   onPasswordGiven: () => void;
+  /** A pull from the page's top: the staff copy is checked; the promise ends with the check. */
+  onRefresh: () => Promise<unknown>;
 };
 
 function PersonForm({
@@ -339,38 +347,21 @@ function PersonForm({
       {more.length > 0 && <ActionMenu label={t('person.moreActs')} acts={more} />}
     </Group>
   );
-  // On a phone the acts are one block under the header, two to a row, each with its words whole: the sign-in
-  // acts first, the call, and the page's one main act last; a locked person's unlock and the editing's one
-  // quiet row take the whole row, since their words do not fit half of it.
+  // On a phone the acts are one row under the header, an icon over its words: the sign-in acts first, then
+  // the call (a locked person's unlock instead of them); the page's main act, the edit, is the title row's
+  // pencil, and none of them is drawn while the details are boxes.
   const number = draftOf(doc, customFields).phone;
-  const callable = number.replace(/[\s.-]/g, '');
-  const phoneActs: { key: string; whole?: boolean; button: ReactNode }[] = editing
-    ? [
-        {
-          key: 'stop',
-          whole: true,
-          button: (
-            <ActionButton wide meaning="quiet" onClick={() => onEditing(false)}>
-              {t('person.stopEdit')}
-            </ActionButton>
-          ),
-        },
-      ]
+  const call = callHref(number);
+  const phoneActs: QuickAct[] = editing
+    ? []
     : [
         ...(user.root && working && fields.qr
           ? [
               {
                 key: 'qr',
-                button: (
-                  <ActionButton
-                    wide
-                    meaning="other"
-                    icon={<IconQrcode size={ICON_SIZES.button} />}
-                    onClick={() => setDialog('qr')}
-                  >
-                    {t('person.openQr')}
-                  </ActionButton>
-                ),
+                label: t('person.openQr'),
+                icon: <IconQrcode size={ICON_SIZES.button} />,
+                onClick: () => setDialog('qr'),
               },
             ]
           : []),
@@ -378,16 +369,9 @@ function PersonForm({
           ? [
               {
                 key: 'password',
-                button: (
-                  <ActionButton
-                    wide
-                    meaning="other"
-                    icon={<IconLock size={ICON_SIZES.button} />}
-                    onClick={() => setDialog('password')}
-                  >
-                    {t('person.openPassword')}
-                  </ActionButton>
-                ),
+                label: t('person.openPassword'),
+                icon: <IconLock size={ICON_SIZES.button} />,
+                onClick: () => setDialog('password'),
               },
             ]
           : []),
@@ -395,65 +379,31 @@ function PersonForm({
           ? [
               {
                 key: 'unlock',
-                whole: true,
-                button: (
-                  <ActionButton
-                    wide
-                    meaning="other"
-                    icon={<IconLockOpen size={ICON_SIZES.button} />}
-                    onClick={() => setDialog('switch')}
-                  >
-                    {t('person.switchOn')}
-                  </ActionButton>
-                ),
+                label: t('person.switchOn'),
+                icon: <IconLockOpen size={ICON_SIZES.button} />,
+                onClick: () => setDialog('switch'),
               },
             ]
           : []),
-        ...(callable
+        ...(call
           ? [
               {
                 key: 'call',
-                button: (
-                  <ActionButton
-                    wide
-                    meaning="other"
-                    icon={<IconPhone size={ICON_SIZES.button} />}
-                    href={`tel:${callable}`}
-                  >
-                    {t('staff.call')}
-                  </ActionButton>
-                ),
-              },
-            ]
-          : []),
-        ...(editable
-          ? [
-              {
-                key: 'edit',
-                button: (
-                  <ActionButton
-                    wide
-                    meaning="main"
-                    icon={<IconPencil size={ICON_SIZES.button} />}
-                    onClick={() => onEditing(true)}
-                  >
-                    {t('person.edit')}
-                  </ActionButton>
-                ),
+                label: t('staff.call'),
+                icon: <IconPhone size={ICON_SIZES.button} />,
+                href: call,
               },
             ]
           : []),
       ];
   const acts =
-    phone && phoneActs.length > 0 ? (
-      <SimpleGrid cols={2} spacing="xs">
-        {phoneActs.map(({ key, whole, button }) => (
-          <div key={key} style={whole ? { gridColumn: '1 / -1' } : undefined}>
-            {button}
-          </div>
-        ))}
-      </SimpleGrid>
-    ) : null;
+    phone && phoneActs.length > 0 ? <QuickActs label={t('person.acts')} acts={phoneActs} /> : null;
+  // A pull from the page's top checks the staff copy while the person is read, never over typed boxes.
+  const [pulled, setPulled] = useState(false);
+  const pulling = usePull(() => {
+    setPulled(true);
+    void actions.onRefresh().finally(() => setPulled(false));
+  }, phone && !editing);
   const close = () => setDialog(null);
 
   const profile = (
@@ -550,7 +500,7 @@ function PersonForm({
   const lead = fields.avatar ? (
     <PersonAvatar
       name={employee.name}
-      letters={avatarLetters(employee.name, employee.shortName)}
+      letters={avatarLetters(employee.name)}
       photo={photo?.photo}
       place="page"
       onChange={editable && photo ? () => setDialog('photo') : undefined}
@@ -567,19 +517,51 @@ function PersonForm({
     .filter((part) => part)
     .join(' · ');
 
+  const backTo = `/staff${typeof listed === 'string' ? listed : ''}`;
+  // On a phone the head is one title row (the way back, the edit's pencil, or its cancel while editing) over the
+  // person's header; the chip is drawn only for a locked person, the list's switch saying who is.
+  const phoneHead = (
+    <>
+      <TitleRow
+        back={{ to: backTo, label: t('staff.back'), words: t('staff.title') }}
+        acts={
+          editable ? (
+            editing ? (
+              <ActionButton meaning="quiet" onClick={() => onEditing(false)}>
+                {t('person.stopEdit')}
+              </ActionButton>
+            ) : (
+              <IconAction
+                accent
+                label={t('person.edit')}
+                icon={<IconPencil size={ICON_SIZES.bar} />}
+                onClick={() => onEditing(true)}
+              />
+            )
+          ) : undefined
+        }
+      />
+      <PageHeader
+        title={employee.name}
+        status={employee.archived ? 'inactive' : undefined}
+        subtitle={line}
+        lead={lead}
+      />
+    </>
+  );
+
   return (
     <PageShell
       title={employee.name}
       actions={phone ? undefined : header}
-      back={{
-        href: `/staff${typeof listed === 'string' ? listed : ''}`,
-        children: t('staff.back'),
-      }}
+      back={{ href: backTo, children: t('staff.back') }}
+      head={phone ? phoneHead : undefined}
       recordStatus={employee.archived ? 'inactive' : 'active'}
       subtitle={line}
       lead={lead}
       status="ready"
     >
+      <PullMark offset={pulling} checking={pulled} label={t('common.copyRefresh')} />
       {acts}
       {employee.archived && (
         <FormMessage kind="info" standing>
@@ -890,6 +872,7 @@ export function PersonPage(page: PageProps) {
           }}
           onDialogConflict={() => void copy.check()}
           onPasswordGiven={() => setGavePassword(true)}
+          onRefresh={() => copy.check()}
         />
       )}
     </Loaded>

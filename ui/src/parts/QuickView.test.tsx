@@ -45,7 +45,7 @@ describe('QuickView', () => {
     const { sheet } = show(docOf(personOf('EMP-0005')));
 
     expect(screen.getByRole('dialog', { name: 'Võ Thanh Tùng' })).toBeDefined();
-    expect(sheet.getByText('T')).toBeDefined();
+    expect(sheet.getByText('VT')).toBeDefined();
     // the short name "Tùng" is the given name again, so it is not drawn
     expect(sheet.queryByText(/Tùng/, { selector: 'span' })).toBeNull();
     expect(sheet.getByText(en.staff.chipActive)).toBeDefined();

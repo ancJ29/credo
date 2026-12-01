@@ -36,7 +36,7 @@ export function PersonSignIn({
   const panel = page.user.root && !employee.archived && fields.email;
   return (
     <Stack gap="lg">
-      <SectionCard icon={<IconLogin size={14} />} title={t('person.tab.signIn')}>
+      <SectionCard record icon={<IconLogin size={14} />} title={t('person.tab.signIn')}>
         <DetailField label={t('person.signInName')} value={employee.code} />
         {onOpenCode && (
           <ActionButton meaning="other" onClick={onOpenCode}>

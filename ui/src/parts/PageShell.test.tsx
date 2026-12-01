@@ -39,6 +39,31 @@ describe('PageShell', () => {
     expect(screen.getByText('NV-001').parentElement).toBe(title.parentElement);
   });
 
+  it('a head takes the place of the way back and the heading, whatever else the page gives', () => {
+    draw(
+      <PageShell
+        title="Staff"
+        status="ready"
+        onRetry={NO_RETRY}
+        back={{ href: '/x', children: 'Back' }}
+        actions={<button type="button">Act</button>}
+        head={<p>Head row</p>}
+      >
+        <p>Body</p>
+      </PageShell>,
+    );
+
+    expect(screen.getByText('Head row')).toBeDefined();
+    // a phone's list sits closer than a page's blocks do
+    expect(screen.getByText('Head row').parentElement!.getAttribute('style')).toContain(
+      '--stack-gap: var(--mantine-spacing-xs)',
+    );
+    expect(screen.queryByRole('heading')).toBeNull();
+    expect(screen.queryByRole('link')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Act' })).toBeNull();
+    expect(screen.getByText('Body')).toBeDefined();
+  });
+
   it('222 case 12: given neither, it draws neither', () => {
     draw(
       <PageShell title="Staff" status="ready" onRetry={NO_RETRY}>

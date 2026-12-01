@@ -1,0 +1,46 @@
+import { screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
+import { draw } from '../../../tests/render';
+import { QuickActs } from './QuickActs';
+
+describe('QuickActs', () => {
+  it('draws each act as its words under an icon, a press or a link, in one group named for a reader', async () => {
+    const onClick = vi.fn();
+    draw(
+      <QuickActs
+        label="Acts"
+        acts={[
+          { key: 'qr', label: 'QR code', icon: <svg data-testid="qr" />, onClick },
+          { key: 'call', label: 'Call', icon: <svg />, href: 'tel:0901' },
+          { key: 'password', label: 'Set a password', icon: <svg />, onClick },
+        ]}
+      />,
+    );
+
+    const group = screen.getByRole('group', { name: 'Acts' });
+    expect(group.children).toHaveLength(3);
+    const press = screen.getByRole('button', { name: 'QR code' });
+    expect(press.textContent).toBe('QR code');
+    expect(screen.getByRole('link', { name: 'Call' }).getAttribute('href')).toBe('tel:0901');
+    expect(screen.getByRole('button', { name: 'Set a password' }).textContent).toBe(
+      'Set a password',
+    );
+    await userEvent.click(press);
+    expect(onClick).toHaveBeenCalledOnce();
+  });
+
+  it('a row of two acts has two columns and no more', () => {
+    draw(
+      <QuickActs
+        label="Acts"
+        acts={[
+          { key: 'unlock', label: 'Unlock', icon: <svg />, onClick: vi.fn() },
+          { key: 'call', label: 'Call', icon: <svg />, href: 'tel:0901' },
+        ]}
+      />,
+    );
+
+    expect(screen.getByRole('group', { name: 'Acts' }).children).toHaveLength(2);
+  });
+});

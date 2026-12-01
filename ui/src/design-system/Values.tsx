@@ -39,7 +39,7 @@ import {
 } from './tokens';
 
 /** What a text style may set: the props `TYPE` spreads. */
-type Style = { order?: number; fz?: string; size?: string; fw?: number; lts?: number };
+type Style = { order?: number; fz?: string; size?: string; fw?: number; lts?: number; c?: string };
 
 /** What a style draws, as words: its size, line height, weight and letter spacing. */
 type TextFacts = { size: string; lineHeight: string; weight: string; spacing: string };
@@ -56,12 +56,14 @@ const px = (size: string) => `${parseFloat(size.replace('calc(', '')) * 16} px`;
 function textFacts(theme: MantineTheme, style: Style, level?: number): TextFacts {
   const heading = level ?? style.order;
   const base = heading
-    ? theme.headings.sizes[`h${heading}` as 'h2']
+    ? theme.headings.sizes[(style.order && style.size ? style.size : `h${heading}`) as 'h2']
     : { fontSize: theme.fontSizes.md, lineHeight: theme.lineHeights.md, fontWeight: '400' };
   const named = (style.size ?? style.fz) as MantineSize;
+  // A heading's `size` names a heading size (`h1`), which `base` already is; other text's names a font size.
+  const sized = !style.order && (style.size ?? style.fz);
   return {
-    size: px((style.size ?? style.fz) ? theme.fontSizes[named] : base.fontSize),
-    lineHeight: style.size ? theme.lineHeights[named] : base.lineHeight,
+    size: px(sized ? theme.fontSizes[named] : base.fontSize),
+    lineHeight: style.size && !style.order ? theme.lineHeights[named] : base.lineHeight,
     weight: String(style.fw ?? base.fontWeight),
     spacing: `${style.lts ?? 0} px`,
   };
@@ -97,7 +99,7 @@ export function Type() {
         return (
           <Stack key={name} gap={2}>
             {style.order ? (
-              <Title {...TYPE.pageTitle}>{SAMPLE}</Title>
+              <Title {...TYPE[name]}>{SAMPLE}</Title>
             ) : LEVEL[name] ? (
               <Title order={3} {...TYPE.sectionLabel}>
                 {SAMPLE}

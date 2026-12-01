@@ -9,3 +9,10 @@
 .tab {
   flex-shrink: 0;
 }
+
+/* On a phone a tab is at least 44 px tall to press. */
+@media (max-width: 47.99em) {
+  .tab {
+    min-height: 44px;
+  }
+}

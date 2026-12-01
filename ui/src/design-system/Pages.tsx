@@ -25,8 +25,10 @@ import {
   IconNote,
   IconPackage,
   IconPalette,
+  IconPencil,
   IconPhone,
   IconPhoto,
+  IconQrcode,
   IconUser,
 } from '@tabler/icons-react';
 import { useMemo, useState } from 'react';
@@ -34,6 +36,9 @@ import { useTranslation } from 'react-i18next';
 import { avatarLetters } from '@credo/shared';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { ActionMenu } from '../components/atoms/ActionMenu';
+import { IconAction } from '../components/atoms/IconAction';
+import { QuickActs } from '../components/atoms/QuickActs';
+import { TitleRow } from '../components/molecules/TitleRow';
 import { PersonAvatar } from '../components/atoms/PersonAvatar';
 import { MenuRow } from '../components/atoms/MenuRow';
 import { StatusBadge, type Status } from '../components/atoms/StatusBadge';
@@ -68,6 +73,7 @@ import { settingsAddress } from '../settingsGroups';
 import { SectionCard } from '../components/organisms/SectionCard';
 import { drawIcon, MAX_LOGO_BYTES, pngOf, storedDeflate } from '@credo/shared';
 import { FilterBar } from './Fields';
+import { PhoneStaffList } from './PhoneParts';
 import { SheetSample, StaffRecords } from './StaffRecords';
 import { WaitingRows } from './SignUpStates';
 import { ColourButtons } from '../parts/ColourButtons';
@@ -353,14 +359,14 @@ function StaffList({ quickView }: { quickView?: boolean }) {
         }
       >
         <FilterBar />
-        <StaffRecords compact />
+        <StaffRecords />
         {quickView && <SheetSample openAtStart />}
       </PageShell>
     </Stack>
   );
 }
 
-/** The list page's eleven states: a list, filtered with a status, empty, loading, failed, the staff list as a table with its quick acts, as rows, with its quick view open and as cards on a phone, then the console's list of companies waiting for approval and a refusal asked. */
+/** The list page's eleven states: a list, filtered with a status, empty, loading, failed, the staff list as a table with its quick acts, as rows, with its quick view open and, on a phone, from the phone's parts (the title row, the status switch with its counts, the chips and the grouped rows), then the console's list of companies waiting for approval and a refusal asked. */
 export const ListPageStates = [
   { name: 'A list', node: <ListState state="list" /> },
   { name: 'Filtered, with a status', node: <Filtered /> },
@@ -370,7 +376,7 @@ export const ListPageStates = [
   { name: 'Staff, quick acts', node: <StaffList />, pc: true as const },
   { name: 'Staff, rows', node: <StaffList />, tablet: true as const },
   { name: 'Staff, quick view open', node: <StaffList quickView />, pc: true as const },
-  { name: 'At the phone', node: <StaffList />, phone: true as const },
+  { name: 'At the phone', node: <PhoneStaffList />, phone: true as const },
   { name: 'Waiting for approval', node: <WaitingRows /> },
   { name: 'A refusal asked', node: <WaitingRows asked /> },
 ];
@@ -1127,7 +1133,7 @@ function RecordPage({ state }: { state: 'read' | 'editing' | 'lost' | 'phone' })
           {t('person.conflict')}
         </FormMessage>
       )}
-      <SectionCard icon={<IconUser size={14} />} title={t('person.basic')}>
+      <SectionCard record icon={<IconUser size={14} />} title={t('person.basic')}>
         <FieldPair>
           {field(t('person.name'), words.person, 'name')}
           {field(t('person.shortName'), words.shortName, 'shortName')}
@@ -1135,7 +1141,7 @@ function RecordPage({ state }: { state: 'read' | 'editing' | 'lost' | 'phone' })
           {field(t('person.department'), words.departmentValue, 'department')}
         </FieldPair>
       </SectionCard>
-      <SectionCard icon={<IconPhone size={14} />} title={t('person.contacts')}>
+      <SectionCard record icon={<IconPhone size={14} />} title={t('person.contacts')}>
         {field(t('person.phone'), phone, 'phone', lost ? '0903 111 999' : undefined)}
       </SectionCard>
       {editing && changed && (
@@ -1157,16 +1163,53 @@ function RecordPage({ state }: { state: 'read' | 'editing' | 'lost' | 'phone' })
     label: t(`person.tab.${value}`),
     panel: value === 'profile' ? profile : <Text c="dimmed">{t(`person.tab.${value}`)}</Text>,
   }));
+  const lead = (
+    <PersonAvatar name={words.person} letters={avatarLetters(words.person)} place="page" />
+  );
+  const line = `${words.shortNameTwo} · ${words.codeValue} · ${words.departmentValue} · ${words.phone}`;
+  // On a phone: one title row (the way back, the edit as the brand's pencil), the person under it, one row of acts.
+  if (state === 'phone') {
+    return (
+      <Stack p="md" gap="xs">
+        <TitleRow
+          back={{ to: '#', label: t('staff.back'), words: t('staff.title') }}
+          acts={
+            <IconAction
+              accent
+              label={t('person.edit')}
+              icon={<IconPencil size={ICON_SIZES.bar} />}
+              onClick={() => undefined}
+            />
+          }
+        />
+        <PageHeader title={words.person} lead={lead} subtitle={line} />
+        <QuickActs
+          label={t('person.acts')}
+          acts={[
+            {
+              key: 'qr',
+              label: t('person.openQr'),
+              icon: <IconQrcode size={ICON_SIZES.button} />,
+              onClick: () => undefined,
+            },
+            {
+              key: 'call',
+              label: t('staff.call'),
+              icon: <IconPhone size={ICON_SIZES.button} />,
+              href: `tel:${words.phone.replace(/\s/g, '')}`,
+            },
+          ]}
+        />
+        <PageTabs tabs={tabs} value={tab} onChange={setTab} />
+      </Stack>
+    );
+  }
   return (
     <Stack p="md" gap="lg" maw={960}>
       <PageHeader
         title={words.person}
         lead={
-          <PersonAvatar
-            name={words.person}
-            letters={avatarLetters(words.person, words.shortNameTwo)}
-            place="page"
-          />
+          <PersonAvatar name={words.person} letters={avatarLetters(words.person)} place="page" />
         }
         status="active"
         subtitle={`${words.shortNameTwo} · ${words.codeValue} · ${words.departmentValue} · ${words.phone}`}

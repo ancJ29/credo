@@ -1,0 +1,78 @@
+/* A picker's sheet is a column as tall as its choices, never over nine tenths of the screen: the handle and the head stay, the choices scroll. */
+.content {
+  display: flex;
+  flex-direction: column;
+  max-height: 90%;
+  border-radius: var(--mantine-radius-lg) var(--mantine-radius-lg) 0 0;
+}
+
+.handle {
+  display: flex;
+  justify-content: center;
+  padding: 8px 0 4px;
+  touch-action: none;
+}
+
+.grip {
+  width: 36px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--credo-border-strong);
+}
+
+.body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 0 0 var(--mantine-spacing-md);
+}
+
+.choice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 52px;
+  padding: 0 16px;
+  border: 0;
+  background: transparent;
+  color: var(--credo-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.chosen {
+  background: var(--credo-brand-tint);
+}
+
+.radio {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border: 2px solid var(--credo-border-strong);
+  border-radius: 50%;
+}
+
+.chosen .radio {
+  border-color: var(--mantine-color-brand-filled);
+}
+
+.chosen .radio::after {
+  content: '';
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--mantine-color-brand-filled);
+}
+
+.words {
+  flex: 1;
+  min-width: 0;
+}
+
+.count {
+  color: var(--credo-text-muted);
+}

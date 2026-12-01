@@ -1,4 +1,5 @@
 import { rem } from '@mantine/core';
+import { readFileSync } from 'node:fs';
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -40,7 +41,7 @@ describe('PersonAvatar', () => {
     expect(root(none.container).textContent).toBe('C');
   });
 
-  it('draws small in a list’s row and large on the person’s page, and its letters are a mark the screen reader skips, its photo not', () => {
+  it('draws small in a table’s row, medium in a phone list’s row and large on the person’s page, and its letters are a mark the screen reader skips, its photo not', () => {
     const row = draw(<PersonAvatar name="An" letters="A" place="row" />);
     expect(root(row.container).getAttribute('style')).toContain(rem(SIZES.avatarRow));
     expect(root(row.container).getAttribute('aria-hidden')).toBe('true');
@@ -50,6 +51,9 @@ describe('PersonAvatar', () => {
     );
     expect(root(photo.container).getAttribute('aria-hidden')).toBeNull();
     photo.unmount();
+    const list = draw(<PersonAvatar name="An" letters="A" place="list" />);
+    expect(root(list.container).getAttribute('style')).toContain(rem(SIZES.avatarList));
+    list.unmount();
     const page = draw(<PersonAvatar name="An" letters="A" place="page" />);
     expect(root(page.container).getAttribute('style')).toContain(rem(SIZES.avatarPage));
   });
@@ -62,5 +66,14 @@ describe('PersonAvatar', () => {
     draw(<PersonAvatar name="An" letters="A" place="page" onChange={onChange} />);
     await userEvent.click(screen.getByRole('button', { name: DICTIONARIES.en.person.photoChange }));
     expect(onChange).toHaveBeenCalledOnce();
+  });
+
+  it('the camera is drawn 28 px and its press reaches 8 px past its edge, 44 px over', () => {
+    draw(<PersonAvatar name="An" letters="A" place="page" onChange={vi.fn()} />);
+
+    const css = readFileSync(`${import.meta.dirname}/PersonAvatar.module.css`, 'utf8');
+    const camera = screen.getByRole('button', { name: DICTIONARIES.en.person.photoChange });
+    expect(camera.className).toContain('camera');
+    expect(css).toMatch(/\.camera::before \{[^}]*inset: -8px;/);
   });
 });

@@ -95,7 +95,7 @@ export function PhotoDialog({
       <Stack align="flex-start">
         <PhotoPreview
           name={person.name}
-          letters={avatarLetters(person.name, person.shortName)}
+          letters={avatarLetters(person.name)}
           photo={picked ?? held.photo}
         />
         <FileButton accept="image/*" onChange={(file) => void choose(file)}>

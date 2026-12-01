@@ -1,0 +1,31 @@
+/* A filter's chip: 36 px drawn, its press 44 px (the press area reaches 4 px above and below). Unset it is a plain line; set, the brand's tint and line. */
+.chip {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--credo-border-strong);
+  border-radius: 18px;
+  background: var(--credo-surface);
+  color: var(--credo-text);
+  font: inherit;
+  font-size: var(--mantine-font-size-sm);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.chip::before {
+  content: '';
+  position: absolute;
+  inset: -4px 0;
+}
+
+.set {
+  border-color: var(--mantine-color-brand-filled);
+  background: var(--credo-brand-tint);
+  color: var(--credo-on-brand-tint);
+  font-weight: var(--credo-weight-emphasis);
+}

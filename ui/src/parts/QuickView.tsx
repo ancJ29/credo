@@ -18,6 +18,7 @@ import { ownValueShown } from '../ownValue';
 import type { PageProps } from '../page';
 import { actsOf } from '../staffActs';
 import {
+  callHref,
   idShown,
   licenceMark,
   phoneOf,
@@ -51,6 +52,7 @@ export function QuickView({
   const { fields, customFields } = staffConfig(setup);
   const may = actsOf(page.user, employee, fields);
   const phone = phoneOf(employee);
+  const call = callHref(phone);
   const day = (value: string) => (dayIsValid(value) ? shownDay(value, language) : value);
   const act = (what: QuickAct, label: string, icon: SheetAct['icon']): SheetAct => ({
     label,
@@ -140,11 +142,7 @@ export function QuickView({
       onClose={onClose}
       lead={
         fields.avatar ? (
-          <PersonAvatar
-            name={employee.name}
-            letters={avatarLetters(employee.name, employee.shortName)}
-            place="page"
-          />
+          <PersonAvatar name={employee.name} letters={avatarLetters(employee.name)} place="page" />
         ) : undefined
       }
       title={employee.name}
@@ -165,14 +163,8 @@ export function QuickView({
           ? [act('password', t('person.openPassword'), <IconLock size={ICON_SIZES.button} />)]
           : []),
         ...(may.qr ? [act('qr', t('person.openQr'), <IconQrcode size={ICON_SIZES.button} />)] : []),
-        ...(phone
-          ? [
-              {
-                label: t('staff.call'),
-                icon: <IconPhone size={ICON_SIZES.button} />,
-                href: `tel:${phone.replace(/[\s.-]/g, '')}`,
-              },
-            ]
+        ...(call
+          ? [{ label: t('staff.call'), icon: <IconPhone size={ICON_SIZES.button} />, href: call }]
           : []),
       ]}
       sections={sections}

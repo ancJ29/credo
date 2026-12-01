@@ -1,12 +1,14 @@
 import { Paper, Stack, UnstyledButton } from '@mantine/core';
 import { IconChevronRight } from '@tabler/icons-react';
-import { useContext } from 'react';
+import { useContext, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Language } from '@credo/shared';
 import { Link } from 'react-router';
 import classes from '../frame/frame.module.css';
 import { LANGUAGE_NAMES } from '../i18n';
+import { LanguageFlag } from '../components/atoms/LanguageFlag';
 import { LanguageRow } from '../components/molecules/LanguageRow';
+import { PickerSheet } from '../components/organisms/PickerSheet';
 import { PageHeader } from '../components/organisms/PageHeader';
 import { BAR_PAGES, FrameContext } from '../frame/Shell';
 
@@ -15,6 +17,7 @@ import { BAR_PAGES, FrameContext } from '../frame/Shell';
 export function MorePage() {
   const { t, i18n } = useTranslation();
   const frame = useContext(FrameContext);
+  const [choosing, setChoosing] = useState(false);
   if (!frame) throw new Error('MorePage is drawn inside the frame');
   const { pages, links, languages, onLanguage, onSignOut } = frame;
   const others = pages.slice(BAR_PAGES);
@@ -37,9 +40,9 @@ export function MorePage() {
         {languages.length > 1 && (
           <LanguageRow
             label={t('user.language')}
-            languages={languages.map((language) => ({ language, name: LANGUAGE_NAMES[language] }))}
             current={i18n.language as Language}
-            onLanguage={onLanguage}
+            name={LANGUAGE_NAMES[i18n.language as Language]}
+            onOpen={() => setChoosing(true)}
           />
         )}
         {links.map(({ to, label }) => (
@@ -52,6 +55,21 @@ export function MorePage() {
           <span>{t('user.signOut')}</span>
         </UnstyledButton>
       </Paper>
+      <PickerSheet
+        opened={choosing}
+        onClose={() => setChoosing(false)}
+        title={t('user.language')}
+        choices={languages.map((language) => ({
+          value: language,
+          label: LANGUAGE_NAMES[language],
+          lead: <LanguageFlag language={language} name={LANGUAGE_NAMES[language]} />,
+        }))}
+        chosen={i18n.language}
+        onPick={(value) => {
+          onLanguage(value as Language);
+          setChoosing(false);
+        }}
+      />
     </Stack>
   );
 }

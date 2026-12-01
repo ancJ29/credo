@@ -475,16 +475,16 @@ export const RowListStates = platesOf('RowList', ({ name }) => <RowListSample na
 const SAMPLE_PHOTO =
   'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><rect width="8" height="8" fill="%23868e96"/></svg>';
 
-/** An avatar at each of its states, drawn by the part itself, in a list's row and on a page: a photo, two letters, one letter. */
+/** An avatar at each of its states, drawn by the part itself, in a list's row and on a page: a photo, two letters, one letter, at each place. */
 function PersonAvatarSample({ name }: { name: string }) {
   const words = SAMPLES[useLanguage()];
   const shown = {
     'A photo': { letters: avatarLetters(words.person), photo: SAMPLE_PHOTO },
-    'Two letters': { letters: avatarLetters(words.person, words.shortNameTwo), photo: null },
-    'One letter': { letters: avatarLetters(words.person), photo: null },
+    'Two letters': { letters: avatarLetters(words.person), photo: null },
+    'One letter': { letters: avatarLetters(words.person.split(' ')[0]), photo: null },
     'A camera': { letters: avatarLetters(words.person), photo: SAMPLE_PHOTO },
   }[name as 'A photo'];
-  const places = name === 'A camera' ? (['page'] as const) : (['row', 'page'] as const);
+  const places = name === 'A camera' ? (['page'] as const) : (['row', 'list', 'page'] as const);
   return (
     <Group>
       {places.map((place) => (
@@ -573,15 +573,16 @@ export const SettingsSectionStates = platesOf('SettingsSection', ({ name }) => (
 /** A switch at each of its states, drawn by the part itself: the first side chosen, the second; a side pressed is drawn chosen. */
 function SideSwitchSample({ name }: { name: string }) {
   const { t } = useTranslation();
-  const [side, setSide] = useState(name === 'First side' ? 'to' : 'by');
+  const [side, setSide] = useState(name === 'Second side' ? 'by' : 'to');
+  const counted = name === 'With counts';
   return (
     <Stack w={394} maw="100%">
       <SideSwitch
         label={t('history.title')}
         value={side}
         sides={[
-          { value: 'to', label: t('history.side.to') },
-          { value: 'by', label: t('history.side.by') },
+          { value: 'to', label: t('history.side.to'), count: counted ? 7 : undefined },
+          { value: 'by', label: t('history.side.by'), count: counted ? 1 : undefined },
         ]}
         onChange={setSide}
       />

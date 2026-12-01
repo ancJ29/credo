@@ -1,7 +1,9 @@
-import { screen } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
+import { Providers } from '../../frame/Providers';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { draw } from '../../../tests/render';
+import { atWidth } from '../../../tests/width';
 import { IconAction } from './IconAction';
 
 describe('IconAction', () => {
@@ -33,6 +35,47 @@ describe('IconAction', () => {
     const link = screen.getByRole('link', { name: 'Call' });
     expect(link.getAttribute('href')).toBe('tel:0903111001');
     expect(link.getAttribute('data-variant')).toBe('default');
+  });
+
+  it('given an address in the app it is a router link, and as the phone title row’s main act (accent) it is bare in the brand’s text colour, never filled', () => {
+    draw(<IconAction accent label="Add" icon={<svg />} to="/staff/new?q=lan" />, 'en', '/staff');
+
+    const link = screen.getByRole('link', { name: 'Add' });
+    expect(link.getAttribute('href')).toBe('/staff/new?q=lan');
+    expect(link.getAttribute('data-variant')).toBe('subtle');
+    expect(link.getAttribute('style')).toContain('var(--credo-brand-text)');
+  });
+
+  it('outside the app’s router an address in the app is a plain link', () => {
+    render(
+      <Providers colour="#2f7d6d" language="en" test>
+        <IconAction label="Add" icon={<svg />} to="/staff/new" />
+      </Providers>,
+    );
+
+    expect(screen.getByRole('link', { name: 'Add' }).getAttribute('href')).toBe('/staff/new');
+  });
+
+  it('without accent it keeps the theme’s colour, and a main act stays filled whatever accent says', () => {
+    const plain = draw(<IconAction label="Plain" icon={<svg />} onClick={vi.fn()} />);
+    expect(screen.getByRole('button', { name: 'Plain' }).getAttribute('style') ?? '').not.toContain(
+      'credo-brand-text',
+    );
+    plain.unmount();
+    draw(<IconAction main accent label="Main" icon={<svg />} onClick={vi.fn()} />);
+    const main = screen.getByRole('button', { name: 'Main' });
+    expect(main.getAttribute('data-variant')).toBe('filled');
+    expect(main.getAttribute('style') ?? '').not.toContain('credo-brand-text');
+  });
+
+  it('is 44 px square on a phone and the height of a small input from 768', () => {
+    const wide = draw(<IconAction label="Act" icon={<svg />} onClick={vi.fn()} />);
+    const size = () => screen.getByRole('button', { name: 'Act' }).getAttribute('style') ?? '';
+    expect(size()).toContain('--ai-size: var(--ai-size-input-sm)');
+    wide.unmount();
+    atWidth('phone');
+    draw(<IconAction label="Act" icon={<svg />} onClick={vi.fn()} />);
+    expect(size()).toContain('--ai-size: calc(2.75rem * var(--mantine-scale))');
   });
 
   it('as a record’s main act it is filled, even framed', () => {

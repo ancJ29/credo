@@ -79,4 +79,18 @@ describe('BackLink', () => {
 
     expect(told).toHaveBeenCalledOnce();
   });
+
+  it('given a label, a reader hears it as the name beside the words; given tall, it is 44 px to press', () => {
+    render(
+      <MantineProvider theme={themeOf('#2f7d6d')} env="test">
+        <BackLink href="/staff" label="Back to the staff list" tall>
+          Staff
+        </BackLink>
+      </MantineProvider>,
+    );
+
+    const link = screen.getByRole('link', { name: 'Back to the staff list' });
+    expect(link.textContent).toBe('Staff');
+    expect(link.style.minHeight).toBe('44px');
+  });
 });

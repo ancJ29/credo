@@ -47,7 +47,7 @@ export function PasskeysPanel({
 
   if (held === 0 && outcome !== 'removed') return null;
   return (
-    <SectionCard icon={<IconFingerprint size={14} />} title={t('person.passkeysTitle')}>
+    <SectionCard record icon={<IconFingerprint size={14} />} title={t('person.passkeysTitle')}>
       <Stack gap="sm" align="flex-start">
         {outcome === 'removed' ? (
           <FormMessage kind="success">{t('person.passkeysRemoved', { name })}</FormMessage>

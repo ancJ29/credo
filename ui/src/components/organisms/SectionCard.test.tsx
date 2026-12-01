@@ -1,6 +1,7 @@
 import { MantineProvider } from '@mantine/core';
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
+import { atWidth } from '../../../tests/width';
 import { SectionCard } from './SectionCard';
 
 describe('SectionCard', () => {
@@ -36,5 +37,40 @@ describe('SectionCard', () => {
     expect(title.getAttribute('style')).toContain('--title-fz: var(--mantine-font-size-xs)');
     expect(title.getAttribute('style')).toContain('font-weight: 700');
     expect(screen.getByText('Inside')).toBeTruthy();
+  });
+
+  it('a record’s section on a phone is plain: its title in small grey capitals over its content, no border, no tile', () => {
+    atWidth('phone');
+    render(
+      <MantineProvider env="test">
+        <SectionCard record icon={<svg />} title="Contact">
+          <p>Inside</p>
+        </SectionCard>
+      </MantineProvider>,
+    );
+
+    const title = screen.getByRole('heading', { name: 'Contact', level: 3 });
+    expect(title.getAttribute('style')).toContain('text-transform: uppercase');
+    expect(title.closest('section')?.getAttribute('data-with-border')).toBeNull();
+    expect(screen.queryByTestId('section-icon')).toBeNull();
+    expect(screen.getByText('Inside')).toBeTruthy();
+  });
+
+  it('a record’s section from 768 is the card as any other', () => {
+    render(
+      <MantineProvider env="test">
+        <SectionCard record icon={<svg />} title="Contact">
+          <p>Inside</p>
+        </SectionCard>
+      </MantineProvider>,
+    );
+
+    expect(
+      screen
+        .getByRole('heading', { name: 'Contact' })
+        .closest('section')
+        ?.getAttribute('data-with-border'),
+    ).toBe('true');
+    expect(screen.getByTestId('section-icon')).toBeTruthy();
   });
 });

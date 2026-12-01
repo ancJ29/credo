@@ -1,0 +1,25 @@
+/* The chips' row: one line, 8 px apart, scrolling sideways where it overflows, its edge fading where more chips lie past it. */
+.wrap {
+  position: relative;
+}
+
+.row {
+  display: flex;
+  gap: var(--mantine-spacing-xs);
+  padding: 4px 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.row::-webkit-scrollbar {
+  display: none;
+}
+
+.fade {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  width: 32px;
+  background: linear-gradient(to right, transparent, var(--mantine-color-body));
+  pointer-events: none;
+}

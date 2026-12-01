@@ -119,7 +119,7 @@ export function Dialog({
         withinPortal={false}
         position="bottom"
         size="auto"
-        // Pinned to the screen's left edge and foot, as `FilterSheet` is.
+        // Pinned to the screen's left edge and foot, so the sheet is the screen's whole width.
         styles={{
           inner: { insetInlineStart: 0 },
           content: { position: 'fixed', insetInline: 0, bottom: 0 },

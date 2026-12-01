@@ -1,12 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { CREDO_COLOUR } from '@credo/shared';
-import { Badge, Button, Checkbox, Divider, MantineProvider } from '@mantine/core';
+import { Badge, Button, Checkbox, Divider, MantineProvider, rem } from '@mantine/core';
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { credoVariables } from './cssVariables';
 import { PALETTES } from './palettes';
 import { BRAND_GRADIENT, shadesOf, themeOf } from './appTheme';
-import { RADII, SPACING, TOKENS, WEIGHTS } from './tokens';
+import { RADII, SPACING, TOKENS, TYPE, WEIGHTS } from './tokens';
 
 describe('shadesOf', () => {
   it('gives ten shades, the lightest first, shade 7 the brand colour itself', () => {
@@ -69,6 +69,13 @@ describe('the page title', () => {
 
     expect(headings?.sizes?.h2).toMatchObject({ fontWeight: '700' });
     expect(headings?.fontWeight).toBe('600');
+  });
+
+  it('a phone list’s title, drawn on the level-2 heading at the theme’s h1 size, is 28 and bold', () => {
+    const { headings } = themeOf('#2f7d6d');
+
+    expect(headings?.sizes?.h1).toMatchObject({ fontSize: rem(28), fontWeight: '700' });
+    expect(TYPE.listTitle).toEqual({ order: 2, size: 'h1' });
   });
 });
 

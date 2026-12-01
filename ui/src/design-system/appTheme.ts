@@ -149,7 +149,10 @@ export const themeOf = (colour: string) => {
     headings: {
       fontFamily: FONT,
       fontWeight: String(WEIGHTS.emphasis),
-      sizes: { h2: { fontSize: rem(22), lineHeight: '1.4', fontWeight: String(WEIGHTS.title) } },
+      sizes: {
+        h1: { fontSize: rem(28), lineHeight: '1.3', fontWeight: String(WEIGHTS.title) },
+        h2: { fontSize: rem(22), lineHeight: '1.4', fontWeight: String(WEIGHTS.title) },
+      },
     },
     defaultRadius: 'md',
     radius: RADII,
