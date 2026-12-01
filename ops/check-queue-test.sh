@@ -559,6 +559,16 @@ await_verdict "$ID" 15 || true
 check "the verdict is green, the old lock's clearing is said with its owner, and the locks are free" "green 1 free" \
   "$(field "$ID" verdict) $(grep -c "^== old shared lock cleared: the owner's pid $DEAD is not alive; its owner was: pid=$DEAD id=dead-shared" "$ROUT") $(await 5 test ! -d "$R/.gate-lock"; locks_free)"
 
+echo "== a shared lock with no owner file, older than 60 s (another project's plain mkdir), is waited for and named, never cleared"
+mkdir -p "$(dirname "$SHARED")"
+mkdir "$SHARED"
+touch -t 202601010000 "$SHARED"
+ask "$WX" ui
+await_verdict "$ID" 15 || true
+check "refused naming the lock with no owner, nothing cleared, the lock folder still there" "refused 1 0 there" \
+  "$(field "$ID" verdict) $(field "$ID" why | grep -c "gave up after [0-9]*s waiting: the shared lock $SHARED is held by: owner unknown") $(grep -c 'the lock folder has no owner file' "$ROUT") $([ -d "$SHARED" ] && echo there || echo gone)"
+unhold "$SHARED"
+
 echo "== the gate lock held past the bound: refused naming the holder"
 hold "$R/.gate-lock" held-gate
 ask "$WX" ui
