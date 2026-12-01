@@ -21,6 +21,9 @@ export const WIDTHS = {
   sheet: 480,
 } as const;
 
+/** The variables of a bottom sheet's drawer: Mantine reads `size="auto"` as no size and falls back to the screen's full height, so the height it reads is given as `auto`, as tall as what the sheet holds. */
+export const SHEET_VARS = () => ({ root: { '--drawer-height': 'auto' } });
+
 /** The phone's width as a media query: below the `sm` break the frame and the stylesheets use. Its one home, read by `usePhone` and by the dialog. */
 export const PHONE_QUERY = '(max-width: 47.99em)';
 

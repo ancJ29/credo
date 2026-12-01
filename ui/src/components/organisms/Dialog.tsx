@@ -2,7 +2,7 @@ import { Drawer, List, Modal, Stack, Text, ThemeIcon } from '@mantine/core';
 import { useMediaQuery } from '@mantine/hooks';
 import type { ReactNode, SubmitEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { PHONE_QUERY, TONES, TYPE, WEIGHTS } from '../../design-system/tokens';
+import { PHONE_QUERY, SHEET_VARS, TONES, TYPE, WEIGHTS } from '../../design-system/tokens';
 import { ActionButton } from '../atoms/ActionButton';
 import { ActionRow } from '../atoms/ActionRow';
 import { FormMessage } from '../molecules/FormMessage';
@@ -119,6 +119,8 @@ export function Dialog({
         withinPortal={false}
         position="bottom"
         size="auto"
+        // Mantine reads `size="auto"` as no size and falls back to the full height; the sheet's height is set as the variable it reads, so it is as tall as what it holds (the content's `max-height` still caps it).
+        vars={SHEET_VARS}
         // Pinned to the screen's left edge and foot, so the sheet is the screen's whole width.
         styles={{
           inner: { insetInlineStart: 0 },

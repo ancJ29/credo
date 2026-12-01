@@ -49,6 +49,13 @@ describe('PickerSheet', () => {
     expect(radios[0].className).not.toContain('chosen');
   });
 
+  it('is as tall as its rows: the drawer is given an auto height, not Mantine’s full-height fallback', () => {
+    draw(sheet());
+
+    const root = document.querySelector<HTMLElement>('.mantine-Drawer-root')!;
+    expect(root.style.getPropertyValue('--drawer-height')).toBe('auto');
+  });
+
   it('applies the choice pressed, the chosen one again too, and says nothing else', async () => {
     const onPick = vi.fn();
     const onClose = vi.fn();
