@@ -239,9 +239,10 @@ describe('Gallery', () => {
     expect(list().queryAllByRole('link', { current: 'page' })).toHaveLength(0);
   });
 
-  // Walks every entry: 15 s, three times its alone time or more (item 671).
-  // One test a level, so each walks a share of the files: alone on the Mac the levels took 3.0 s
-  // (atoms), 1.7 s and 1.3 s (2026-12-01), and the slower Linux runner timed out at 10 s.
+  // Walks every entry: 30 s (item 671). One test a level, so each walks a share of the files.
+  // Alone on the Mac the levels took 3.0 s (atoms), 1.7 s and 1.3 s; atoms took 5.9 s under the
+  // gate's load (cmd-bc9ee9); the runner's whole ui step ran about six times slower than the Mac's
+  // (527 s against 85 s, 2026-12-01), so atoms would take about 18 s there: 30 s keeps the margin.
   it.each([...new Set(Object.keys(SOURCES).map((path) => path.split('/').slice(-2)[0]))])(
     '8: each component’s description and props in the table are its file’s doc comment and props, %s',
     async (level) => {
@@ -273,7 +274,7 @@ describe('Gallery', () => {
         expect(part().getByText(props)).toBeDefined();
       }
     },
-    15_000,
+    30_000,
   );
 
   it('9: on a part of two states or more “One at a time” shows one state and a row to pick another; a part of one state has no switch; another part opens on all states', async () => {
@@ -2244,7 +2245,9 @@ describe('Gallery', () => {
     }
   });
 
-  // Walks every entry: 20 s, four times its alone time or more (item 671; 4.2 s alone on the Mac, 2026-12-01).
+  // Walks every entry: 30 s (item 671). 4.2 s alone on the Mac, 8.6 s under the gate's load
+  // (cmd-bc9ee9); the runner's whole ui step ran about six times slower than the Mac's (527 s
+  // against 85 s, 2026-12-01), so about 25 s there: 30 s keeps the margin.
   it('213 case 2: an entry’s “instead” names an entry that exists, and the panel links to its address', () => {
     const withInstead = ENTRIES.filter((entry) => entry.instead !== undefined);
     expect(withInstead.length).toBeGreaterThan(0);
@@ -2266,10 +2269,11 @@ describe('Gallery', () => {
     cleanup();
     open(`${BASE}/atoms/back-link`);
     expect(about().queryByText(/^Instead:/)).toBeNull();
-  }, 20_000);
+  }, 30_000);
 
-  // Walks every entry: 10 s, three times its alone time or more (item 671).
-  // One test a group, so each walks a share: the slowest took 1.5 s alone on the Mac (2026-12-01).
+  // Walks every entry: 30 s (item 671). One test a group, so each walks a share: the slowest took
+  // 1.5 s alone on the Mac (2026-12-01); six times slower on the runner (527 s against 85 s) is
+  // about 9 s, near the old 10 s, so it is lifted to 30 s too.
   it.each([...new Set(ENTRIES.map((entry) => entry.group))])(
     '213 case 3: the side panel shows the part’s use lines under its description, before its props, %s',
     (group) => {
