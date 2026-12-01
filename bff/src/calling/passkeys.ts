@@ -83,7 +83,7 @@ export const storedPasskey = (
   name: string | null,
 ): StoredPasskey => ({
   id: credential.id,
-  name,
+  ...(name !== null && { name }),
   publicKey: Buffer.from(credential.publicKey).toString('base64url'),
   counter: credential.counter,
   transports: credential.transports ?? [],

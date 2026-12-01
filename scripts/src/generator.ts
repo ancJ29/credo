@@ -454,7 +454,7 @@ async function seedOperators(storage: CStorageClient, now: number) {
   const account: StoredAccount = {
     passkeys: DEMO_PASSKEYS.map(({ id, name, addedAt, lastUsedAt }, index) => ({
       id,
-      name,
+      ...(name !== null && { name }),
       publicKey: index === 0 ? walkPair.publicKey : forgottenPublicKey(),
       counter: 0,
       transports: ['internal'],
@@ -471,7 +471,6 @@ async function seedOperators(storage: CStorageClient, now: number) {
     passkeys: [
       {
         id: 'demo-passkey-colleague',
-        name: null,
         publicKey: forgottenPublicKey(),
         counter: 0,
         transports: ['internal'],

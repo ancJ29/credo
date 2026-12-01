@@ -194,11 +194,11 @@ export const PASSKEY_NAME_MAX = 40;
 export const passkeyNameSchema = z.string().trim().normalize('NFC').min(1).max(PASSKEY_NAME_MAX);
 
 /** One passkey of an operator: the credential's id and public key as base64url, the counter the
- * library checks, its name (null for a key made before names, or on a device the header does not
- * name), and when it was added and last used. */
+ * library checks, its name (absent for a key made before names, or on a device the header does not
+ * name: written only when there is one, so an older BFF's strict schema still reads the key), and when it was added and last used. */
 export const storedPasskeySchema = z.strictObject({
   id: z.string(),
-  name: z.string().nullable().default(null),
+  name: z.string().optional(),
   publicKey: z.string(),
   counter: z.number(),
   transports: z.array(z.string()),
@@ -232,7 +232,7 @@ export type StoredOwnPasskey = z.infer<typeof storedOwnPasskeySchema>;
 
 /** The name a passkey is shown by: its own, else the device a key stored before names carries, else
  * none (the screen then reads the day it was added). */
-export const passkeyShownName = (passkey: { name: string | null; device?: string | null }) =>
+export const passkeyShownName = (passkey: { name?: string | null; device?: string | null }) =>
   passkey.name ?? passkey.device ?? null;
 
 /** A company person's passkeys: those, and the challenges
@@ -306,8 +306,8 @@ export const storedSessionSchema = z.strictObject({
   /** When the session was issued: an operator's 12-hour cap and a company's ten-minute add of a
    * passkey both count from it; a session stored before it was kept reads 0. */
   issuedAt: z.number().default(0),
-  /** The id of the passkey that signed it in, null for a password, a QR code or an email, and for a
-   * session stored before it was kept. */
-  passkey: z.string().nullable().default(null),
+  /** The id of the passkey that signed it in, absent for a password, a QR code or an email, and for a
+   * session stored before it was kept (written only when there is one, for an older BFF). */
+  passkey: z.string().optional(),
 });
 export type StoredSession = z.infer<typeof storedSessionSchema>;

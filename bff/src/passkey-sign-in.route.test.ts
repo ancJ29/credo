@@ -252,7 +252,6 @@ describe('A company’s person adds a passkey, checked against the company’s o
 describe('The add meets a rival write to the same record, and a record that is not one', () => {
   const rivalPasskey: StoredPasskey = {
     id: 'rival-passkey',
-    name: null,
     publicKey: 'AA',
     counter: 0,
     transports: [],

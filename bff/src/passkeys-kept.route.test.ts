@@ -157,7 +157,7 @@ describe('2: a passkey added is named by the browser that added it; one stored b
 
     const held = await heldBy(t, person.employee.id);
 
-    expect(held?.passkeys.map((one) => one.name)).toEqual([null, 'Windows · Chrome']);
+    expect(held?.passkeys.map((one) => one.name)).toEqual([undefined, 'Windows · Chrome']);
     expect(held?.passkeys.map((one) => one.device)).toEqual([undefined, undefined]);
   });
 
@@ -556,7 +556,7 @@ describe('The removal meets a rival write to the same record, and a record that 
     expect((await heldBy(t, person.employee.id))?.passkeys.map((one) => one.name)).toEqual([
       'Mine',
       'Windows · Chrome',
-      null,
+      undefined,
     ]);
     rival.state.times = 3;
     expect((await rename(t, person.authId, pc.id, { name: 'Other' })).statusCode).toBe(503);
