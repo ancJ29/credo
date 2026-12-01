@@ -183,6 +183,17 @@ describe('the staff list', () => {
     expect(screen.queryByRole('table')).toBeNull();
   });
 
+  it('A name sort in the address, ascending, is the person heading’s own order', async () => {
+    openApp('/staff?sort=name');
+
+    await rowOf('Nguyễn Thị Lan');
+    expect(
+      screen.getByRole('button', {
+        name: words.column.sortByUp.replace('{{column}}', words.staff.colPerson),
+      }),
+    ).toBeTruthy();
+  });
+
   it('The department and position selects offer “none” last where someone has none, so a link made on a phone reads the same wider', async () => {
     atWidth('rows');
     openApp('/staff?department=~&position=~');

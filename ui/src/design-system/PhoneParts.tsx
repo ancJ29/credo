@@ -21,6 +21,9 @@ import { contractOf } from './Contract';
 import { SAMPLES, useLanguage } from './samples';
 import { ICON_SIZES } from './tokens';
 
+/** What a sample's press does: nothing. */
+const nothing = () => undefined;
+
 type State = { name: string; node: ReactNode; phone?: true; tablet?: true; pc?: true };
 
 /** The plates of a part's contract, each drawn by `draw` in a phone's frame. */
@@ -31,8 +34,7 @@ const phonePlates = (part: string, draw: (name: string) => ReactNode): State[] =
 function useGroups(tagged?: boolean): RowGroup[] {
   const { t } = useTranslation();
   const words = SAMPLES[useLanguage()];
-  const nothing = () => undefined;
-  const row = (at: number, line: string, acts?: boolean) => {
+  const row = (at: number, line: string) => {
     const person = words.people[at];
     return {
       key: person.name,
@@ -41,20 +43,18 @@ function useGroups(tagged?: boolean): RowGroup[] {
       line,
       placeholder: t('staff.noPosition'),
       tag: tagged && at === 1 ? <Tag>{t('staff.chipInactive')}</Tag> : undefined,
-      acts: acts
-        ? [
-            {
-              label: t('person.openQr'),
-              icon: <IconQrcode size={ICON_SIZES.button} />,
-              onClick: nothing,
-            },
-            {
-              label: t('staff.call'),
-              icon: <IconPhone size={ICON_SIZES.button} />,
-              href: `tel:${person.phone.replace(/\s/g, '')}`,
-            },
-          ]
-        : [],
+      acts: [
+        {
+          label: t('person.openQr'),
+          icon: <IconQrcode size={ICON_SIZES.button} />,
+          onClick: nothing,
+        },
+        {
+          label: t('staff.call'),
+          icon: <IconPhone size={ICON_SIZES.button} />,
+          href: `tel:${person.phone.replace(/\s/g, '')}`,
+        },
+      ],
       onOpen: nothing,
     };
   };
@@ -62,12 +62,9 @@ function useGroups(tagged?: boolean): RowGroup[] {
     {
       key: 'department',
       title: `${words.departmentValue} · 2`,
-      rows: [
-        row(0, `${words.staffMember} · “${words.shortNameTwo}”`, true),
-        row(1, words.staffMember, true),
-      ],
+      rows: [row(0, `${words.staffMember} · “${words.shortNameTwo}”`), row(1, words.staffMember)],
     },
-    { key: 'none', title: `${t('staff.noDepartment')} · 1`, rows: [row(2, '', true)] },
+    { key: 'none', title: `${t('staff.noDepartment')} · 1`, rows: [row(2, '')] },
   ];
 }
 
@@ -104,7 +101,7 @@ function GroupedSample({ name }: { name: string }) {
           name === 'With its foot' ? (
             <>
               <span>{t('staff.shownOf', { shown: 3, total: 7 })}</span>
-              <ActionButton meaning="quiet" onClick={() => undefined}>
+              <ActionButton meaning="quiet" onClick={nothing}>
                 {t('staff.filtersClear')}
               </ActionButton>
             </>
@@ -132,7 +129,7 @@ function TitleRowSample({ name }: { name: string }) {
               <IconAction
                 label={t('staff.searchOpen')}
                 icon={<IconSearch size={ICON_SIZES.bar} />}
-                onClick={() => undefined}
+                onClick={nothing}
               />
               <IconAction
                 accent
@@ -151,7 +148,7 @@ function TitleRowSample({ name }: { name: string }) {
               accent
               label={t('person.edit')}
               icon={<IconPencil size={ICON_SIZES.bar} />}
-              onClick={() => undefined}
+              onClick={nothing}
             />
           }
         />
@@ -175,7 +172,7 @@ function ListHeadSample({ name }: { name: string }) {
         onSearching={setSearching}
         typed={typed}
         onType={setTyped}
-        onSearch={() => undefined}
+        onSearch={nothing}
         words={{
           open: t('staff.searchOpen'),
           box: t('staff.search'),
@@ -198,7 +195,7 @@ function ChipSample({ name }: { name: string }) {
     <FilterChip
       label={t('staff.filterDepartment')}
       value={name === 'Set' ? words.departmentValue : undefined}
-      onClick={() => undefined}
+      onClick={nothing}
     />
   );
 }
@@ -223,7 +220,7 @@ function ChipsSample() {
     <Box w={300} maw="100%">
       <FilterChips
         label={t('staff.filters')}
-        chips={chips.map((chip) => ({ key: chip.label, ...chip, onClick: () => undefined }))}
+        chips={chips.map((chip) => ({ key: chip.label, ...chip, onClick: nothing }))}
       />
     </Box>
   );
@@ -309,7 +306,7 @@ export function PhoneStaffList() {
             onSearching={setSearching}
             typed={typed}
             onType={setTyped}
-            onSearch={() => undefined}
+            onSearch={nothing}
             words={{
               open: t('staff.searchOpen'),
               box: t('staff.search'),
@@ -333,12 +330,12 @@ export function PhoneStaffList() {
           <FilterChips
             label={t('staff.filters')}
             chips={[
-              { key: 'department', label: t('staff.filterDepartment'), onClick: () => undefined },
+              { key: 'department', label: t('staff.filterDepartment'), onClick: nothing },
               {
                 key: 'position',
                 label: t('staff.filterPosition'),
                 value: words.staffMember,
-                onClick: () => undefined,
+                onClick: nothing,
               },
             ]}
           />

@@ -192,6 +192,57 @@ describe('the staff list on a phone', () => {
     expect(chip(words.staff.filterDepartment).textContent).toBe(words.staff.noDepartment);
   });
 
+  it('draws no department or position chip where the company has neither, nor a choice field with nothing to choose', async () => {
+    await phone('/staff', {
+      override: (api, original) =>
+        changeCopy(api, original, (data) => ({
+          ...data,
+          setup: {
+            ...data.setup,
+            departments: [],
+            positions: [],
+            customFields: (data.setup.customFields ?? []).map((field) =>
+              field.key === 'contract' ? { ...field, options: [] } : field,
+            ),
+          },
+          people: data.people.map((held) => ({
+            ...held,
+            employee: {
+              ...held.employee,
+              department: null,
+              position: null,
+              extra: { ...held.employee.extra, contract: 'x' },
+            },
+          })),
+        })),
+    });
+
+    expect(screen.queryByRole('group', { name: words.staff.filters })).toBeNull();
+    expect(headers()).toEqual([`${words.staff.noDepartment} · 7`]);
+  });
+
+  it('keeps “none” as the chip’s words from an address when nobody lacks a department, and says nothing is found', async () => {
+    await phone('/staff?department=~', {
+      override: (api, original) =>
+        changeCopy(api, original, (data) => {
+          const [department] = data.setup.departments;
+          return {
+            ...data,
+            people: data.people.map((held) => ({
+              ...held,
+              employee: {
+                ...held.employee,
+                department: { id: department!.id, name: department!.name },
+              },
+            })),
+          };
+        }),
+    });
+
+    expect(chip(words.staff.filterDepartment).textContent).toBe(words.staff.noDepartment);
+    expect(screen.getByText(words.staff.noMatch)).toBeTruthy();
+  });
+
   it('a narrowing only a PC’s headings can set shows as a set chip with its words, its sheet “all” and that one row checked; “all” takes it away; two contract values read on the contract chip, no row checked', async () => {
     await phone('/staff?f.contract=probation&f.contract=~&c.started=%3E%3D01%2F01%2F2024');
 

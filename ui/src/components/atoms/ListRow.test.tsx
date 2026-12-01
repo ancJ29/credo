@@ -38,7 +38,7 @@ function Held({
   );
 }
 
-const slide = () => screen.getByRole('button', { name: 'Nguyễn Thị Lan' }).parentElement!;
+const slideOf = () => screen.getByRole('button', { name: 'Nguyễn Thị Lan' }).parentElement!;
 
 describe('ListRow', () => {
   it('is one button named by the name alone, its line the description, and a press opens the record', async () => {
@@ -107,32 +107,54 @@ describe('ListRow', () => {
     const onSwiped = vi.fn();
     draw(<Held onOpen={onOpen} onSwiped={onSwiped} />);
 
-    pointer(slide(), 'pointerdown', { x: 300, y: 20 });
-    pointer(slide(), 'pointermove', { x: 280, y: 22 });
-    expect(slide().style.transform).toBe('translateX(-20px)');
-    pointer(slide(), 'pointermove', { x: 100, y: 22 });
+    pointer(slideOf(), 'pointerdown', { x: 300, y: 20 });
+    pointer(slideOf(), 'pointermove', { x: 280, y: 22 });
+    expect(slideOf().style.transform).toBe('translateX(-20px)');
+    pointer(slideOf(), 'pointermove', { x: 100, y: 22 });
     // never past the acts’ own width
-    expect(slide().style.transform).toBe('translateX(-160px)');
-    pointer(slide(), 'pointerup', { x: 100, y: 22 });
+    expect(slideOf().style.transform).toBe('translateX(-160px)');
+    pointer(slideOf(), 'pointerup', { x: 100, y: 22 });
     expect(onSwiped).toHaveBeenCalledExactlyOnceWith(true);
-    expect(slide().style.transform).toBe('translateX(-160px)');
+    expect(slideOf().style.transform).toBe('translateX(-160px)');
     fireEvent.click(screen.getByRole('button', { name: 'Nguyễn Thị Lan' }));
     expect(onOpen).not.toHaveBeenCalled();
+  });
+
+  it('a drag to the right from the open row slides it back with the finger, shut once past half the acts', () => {
+    const onSwiped = vi.fn();
+    draw(<Held onSwiped={onSwiped} />);
+    pointer(slideOf(), 'pointerdown', { x: 300, y: 20 });
+    pointer(slideOf(), 'pointermove', { x: 100, y: 20 });
+    pointer(slideOf(), 'pointerup');
+    expect(slideOf().style.transform).toBe('translateX(-160px)');
+
+    pointer(slideOf(), 'pointerdown', { x: 100, y: 20 });
+    pointer(slideOf(), 'pointermove', { x: 160, y: 20 });
+    expect(slideOf().style.transform).toBe('translateX(-100px)');
+    pointer(slideOf(), 'pointerup');
+    // less than half the acts' width back: it stays open
+    expect(onSwiped).toHaveBeenLastCalledWith(true);
+    pointer(slideOf(), 'pointerdown', { x: 100, y: 20 });
+    pointer(slideOf(), 'pointermove', { x: 200, y: 20 });
+    expect(slideOf().style.transform).toBe('translateX(-60px)');
+    pointer(slideOf(), 'pointerup');
+    expect(onSwiped).toHaveBeenLastCalledWith(false);
+    expect(slideOf().style.transform).toBe('translateX(0px)');
   });
 
   it('goes back shut on a short left drag, and a drag to the right never pulls it past its place', () => {
     const onSwiped = vi.fn();
     draw(<Held onSwiped={onSwiped} />);
 
-    pointer(slide(), 'pointerdown', { x: 300, y: 20 });
-    pointer(slide(), 'pointermove', { x: 270, y: 20 });
-    pointer(slide(), 'pointerup');
+    pointer(slideOf(), 'pointerdown', { x: 300, y: 20 });
+    pointer(slideOf(), 'pointermove', { x: 270, y: 20 });
+    pointer(slideOf(), 'pointerup');
     expect(onSwiped).toHaveBeenLastCalledWith(false);
-    pointer(slide(), 'pointerdown', { x: 100, y: 20 });
-    pointer(slide(), 'pointermove', { x: 200, y: 20 });
-    expect(slide().style.transform).toBe('translateX(0px)');
-    pointer(slide(), 'pointercancel');
-    expect(slide().style.transform).toBe('translateX(0px)');
+    pointer(slideOf(), 'pointerdown', { x: 100, y: 20 });
+    pointer(slideOf(), 'pointermove', { x: 200, y: 20 });
+    expect(slideOf().style.transform).toBe('translateX(0px)');
+    pointer(slideOf(), 'pointercancel');
+    expect(slideOf().style.transform).toBe('translateX(0px)');
   });
 
   it('does not swipe on a mostly down drag, nor on a tap, nor before the slop, and a press still opens it', async () => {
@@ -140,16 +162,16 @@ describe('ListRow', () => {
     const onSwiped = vi.fn();
     draw(<Held onOpen={onOpen} onSwiped={onSwiped} />);
 
-    pointer(slide(), 'pointermove', { x: 0, y: 0 });
-    pointer(slide(), 'pointerdown', { x: 300, y: 20 });
-    pointer(slide(), 'pointermove', { x: 297, y: 22 });
-    pointer(slide(), 'pointermove', { x: 280, y: 80 });
-    pointer(slide(), 'pointermove', { x: 100, y: 90 });
-    pointer(slide(), 'pointerup');
-    pointer(slide(), 'pointerdown', { x: 10, y: 10 });
-    pointer(slide(), 'pointerup');
+    pointer(slideOf(), 'pointermove', { x: 0, y: 0 });
+    pointer(slideOf(), 'pointerdown', { x: 300, y: 20 });
+    pointer(slideOf(), 'pointermove', { x: 297, y: 22 });
+    pointer(slideOf(), 'pointermove', { x: 280, y: 80 });
+    pointer(slideOf(), 'pointermove', { x: 100, y: 90 });
+    pointer(slideOf(), 'pointerup');
+    pointer(slideOf(), 'pointerdown', { x: 10, y: 10 });
+    pointer(slideOf(), 'pointerup');
     expect(onSwiped).not.toHaveBeenCalled();
-    expect(slide().style.transform).toBe('translateX(0px)');
+    expect(slideOf().style.transform).toBe('translateX(0px)');
     await userEvent.click(screen.getByRole('button', { name: 'Nguyễn Thị Lan' }));
     expect(onOpen).toHaveBeenCalledOnce();
   });
@@ -158,9 +180,9 @@ describe('ListRow', () => {
     const onSwiped = vi.fn();
     draw(<Held over={{ acts: [] }} onSwiped={onSwiped} />);
 
-    pointer(slide(), 'pointerdown', { x: 300, y: 20 });
-    pointer(slide(), 'pointermove', { x: 100, y: 20 });
-    pointer(slide(), 'pointerup');
+    pointer(slideOf(), 'pointerdown', { x: 300, y: 20 });
+    pointer(slideOf(), 'pointermove', { x: 100, y: 20 });
+    pointer(slideOf(), 'pointerup');
     expect(onSwiped).not.toHaveBeenCalled();
   });
 
@@ -175,15 +197,15 @@ describe('ListRow', () => {
         over={{ acts: [{ ...acts[0], onClick: qr }, acts[1]] }}
       />,
     );
-    pointer(slide(), 'pointerdown', { x: 300, y: 20 });
-    pointer(slide(), 'pointermove', { x: 100, y: 20 });
-    pointer(slide(), 'pointerup');
+    pointer(slideOf(), 'pointerdown', { x: 300, y: 20 });
+    pointer(slideOf(), 'pointermove', { x: 100, y: 20 });
+    pointer(slideOf(), 'pointerup');
     onSwiped.mockClear();
 
     await userEvent.click(screen.getByRole('button', { name: 'Nguyễn Thị Lan' }));
     expect(onSwiped).toHaveBeenCalledExactlyOnceWith(false);
     expect(onOpen).not.toHaveBeenCalled();
-    expect(slide().style.transform).toBe('translateX(0px)');
+    expect(slideOf().style.transform).toBe('translateX(0px)');
 
     await userEvent.click(screen.getByRole('button', { name: 'QR code' }));
     expect(qr).toHaveBeenCalledOnce();
@@ -201,7 +223,7 @@ describe('ListRow', () => {
     await userEvent.tab();
     expect(screen.getByRole('button', { name: 'Plain' })).toBe(document.activeElement);
     expect(onSwiped).toHaveBeenLastCalledWith(true);
-    expect(slide().style.transform).toBe('translateX(-160px)');
+    expect(slideOf().style.transform).toBe('translateX(-160px)');
     await userEvent.click(screen.getByRole('button', { name: 'Plain' }));
     expect(onSwiped).toHaveBeenLastCalledWith(false);
     await userEvent.tab();

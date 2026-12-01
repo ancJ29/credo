@@ -1298,9 +1298,10 @@ describe('Gallery', () => {
     expect(title.getByRole('link', { name: words.staff.add }).getAttribute('href')).toBe(
       '/staff/new',
     );
-    expect(
-      framed('With a way back, at the phone’s width').getByRole('link', { name: words.staff.back }),
-    ).toBeDefined();
+    fireEvent.click(title.getByRole('button', { name: words.staff.searchOpen }));
+    const back = framed('With a way back, at the phone’s width');
+    expect(back.getByRole('link', { name: words.staff.back })).toBeDefined();
+    fireEvent.click(back.getByRole('button', { name: words.person.edit }));
     cleanup();
 
     open(`${BASE}/organisms/list-head`);
@@ -1343,6 +1344,13 @@ describe('Gallery', () => {
     fireEvent.click(picker.getByRole('button', { name: words.staff.filterDepartment }));
     const sheet = within(picker.getByRole('dialog', { name: words.staff.filterDepartment }));
     fireEvent.click(sheet.getByRole('radio', { name: words.staff.noDepartment }));
+    await waitFor(() => expect(picker.queryByRole('dialog')).toBeNull());
+    fireEvent.click(
+      picker.getByRole('button', {
+        name: `${words.staff.filterDepartment}: ${words.staff.noDepartment}`,
+      }),
+    );
+    fireEvent.click(picker.getByRole('button', { name: words.parts.close }));
     await waitFor(() => expect(picker.queryByRole('dialog')).toBeNull());
     expect(
       picker.getByRole('button', {
@@ -2834,6 +2842,17 @@ describe('Gallery', () => {
     ]);
     expect(phone.queryByText(/0901 234 567/)).toBeNull();
     expect(phone.getByRole('button', { name: 'An Nguyen' })).toBeDefined();
+    // a press on each control answers: the chips, the status, the search and a row
+    fireEvent.click(phone.getByRole('button', { name: en.staff.filterDepartment }));
+    fireEvent.click(
+      phone.getByRole('button', { name: new RegExp(`^${en.staff.filterPosition}:`) }),
+    );
+    fireEvent.click(phone.getByText(en.staff.statusInactive));
+    fireEvent.click(phone.getByRole('button', { name: en.staff.searchOpen }));
+    fireEvent.change(phone.getByRole('textbox', { name: en.staff.search }), {
+      target: { value: 'an' },
+    });
+    fireEvent.click(phone.getByRole('button', { name: 'An Nguyen' }));
   });
 
   it('236 case 7: the form page draws blocks of fields, a field’s refusal on the field and a whole form’s above, one main at the foot, the made state', () => {

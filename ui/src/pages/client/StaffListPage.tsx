@@ -528,7 +528,8 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
     none: string,
   ): PhoneChip[] => {
     const lacks = lacksUnit(everyone, shownBy, key);
-    if (units.length === 0 && !lacks) return [];
+    // A company with no departments (or positions) has no such chip: its sheet would offer only “all” and “none”.
+    if (units.length === 0) return [];
     const counts = countsBy(everyone, seen, shownBy, { unit: key });
     const choices = [
       { value: '', label: pickAll, count: counts.all },
