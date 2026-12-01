@@ -135,7 +135,7 @@ describe('the data set’s company waiting for approval', () => {
 describe('the data set’s person with passkeys', () => {
   it('2: Lan holds two, an iPhone’s used on 3 November and a PC’s never, each made at noon UTC before the data set’s today', () => {
     expect(DEMO_PERSON_PASSKEYS).toHaveLength(2);
-    expect(DEMO_PERSON_PASSKEYS.map((one) => one.device)).toEqual([
+    expect(DEMO_PERSON_PASSKEYS.map((one) => one.name)).toEqual([
       'iPhone · Safari',
       'Windows · Chrome',
     ]);
@@ -160,6 +160,7 @@ describe('the demo operator', () => {
     expect(passkeyListReplySchema.safeParse({ passkeys: DEMO_PASSKEYS }).success).toBe(true);
     expect(DEMO_PASSKEYS).toHaveLength(2);
     expect(DEMO_PASSKEYS.filter((passkey) => passkey.lastUsedAt === null)).toHaveLength(1);
+    expect(DEMO_PASSKEYS.map((passkey) => passkey.name)).toEqual(['Mac · Chrome', null]);
     for (const passkey of DEMO_PASSKEYS) {
       expect(new Date(passkey.addedAt).getUTCHours(), passkey.id).toBe(12);
     }

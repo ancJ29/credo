@@ -45,6 +45,7 @@ import {
   passkeyAddRequestSchema,
   passkeyRemoveRequestSchema,
   passkeyListReplySchema,
+  passkeyRenameRequestSchema,
   NO_RENEW_QUERY,
   passkeyRoutes,
   passkeySignInRequestSchema,
@@ -479,14 +480,23 @@ describe('the operator’s passkey ceremonies', () => {
     expect(rootPasswordReplySchema.safeParse({ made: null, password: 'x' }).success).toBe(false);
   });
 
-  it('The operator’s own passkeys are listed by when each was added and last used, none yet for a new one', () => {
+  it('The operator’s own passkeys are listed by name, when each was added and last used, and the one in use, an older answer reading none of those names and none in use', () => {
     const list = {
       passkeys: [
-        { id: 'a', addedAt: 1, lastUsedAt: 2 },
-        { id: 'b', addedAt: 3, lastUsedAt: null },
+        { id: 'a', name: 'Mac · Chrome', addedAt: 1, lastUsedAt: 2, current: true },
+        { id: 'b', name: null, addedAt: 3, lastUsedAt: null, current: false },
       ],
     };
     expect(passkeyListReplySchema.safeParse(list).data).toEqual(list);
+    expect(
+      passkeyListReplySchema.parse({ passkeys: [{ id: 'a', addedAt: 1, lastUsedAt: 2 }] }),
+    ).toEqual({ passkeys: [{ id: 'a', name: null, addedAt: 1, lastUsedAt: 2, current: false }] });
+    expect(passkeyRenameRequestSchema.parse({ name: ' Work laptop ' })).toEqual({
+      name: 'Work laptop',
+    });
+    expect(passkeyRenameRequestSchema.safeParse({ name: '' }).success).toBe(false);
+    expect(passkeyRenameRequestSchema.safeParse({ name: 'x'.repeat(41) }).success).toBe(false);
+    expect(passkeyRenameRequestSchema.safeParse({ name: 'a', extra: 1 }).success).toBe(false);
     expect(passkeyListReplySchema.safeParse({ passkeys: [{ id: 'a', addedAt: 1 }] }).success).toBe(
       false,
     );

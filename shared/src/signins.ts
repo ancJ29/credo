@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { emailSchema } from './records';
 import { passwordIsValid } from './staff';
 import {
+  passkeyItemSchema,
   passkeySignInRequestSchema,
   registrationResponseSchema,
   ROUTES,
@@ -84,26 +85,16 @@ export const ownPasskeyAddRequestSchema = z.strictObject({
 });
 export type OwnPasskeyAddRequest = z.infer<typeof ownPasskeyAddRequestSchema>;
 
-/** A person's passkey as they are shown it: its device (null for none named), the day added and
- * the day last used, and no secret. */
-export const ownPasskeyItemSchema = z.strictObject({
-  id: z.string(),
-  device: z.string().nullable(),
-  addedAt: z.number(),
-  lastUsedAt: z.number().nullable(),
-});
-export type OwnPasskeyItem = z.infer<typeof ownPasskeyItemSchema>;
-
 /** One's own list, and what is left after a removal. */
 export const ownPasskeyListReplySchema = z.strictObject({
-  passkeys: z.array(ownPasskeyItemSchema),
+  passkeys: z.array(passkeyItemSchema),
 });
 export type OwnPasskeyListReply = z.infer<typeof ownPasskeyListReplySchema>;
 
 /** A removal of one's own: the passkeys left, and the session that replaces the one held, since
  * every other of the person's is signed out. */
 export const ownPasskeyRemovedReplySchema = z.strictObject({
-  passkeys: z.array(ownPasskeyItemSchema),
+  passkeys: z.array(passkeyItemSchema),
   session: sessionReplySchema,
 });
 export type OwnPasskeyRemovedReply = z.infer<typeof ownPasskeyRemovedReplySchema>;

@@ -42,6 +42,7 @@ export const ACTIONS = {
   'employee.passkey': 'passkey added',
   'employee.passkeyRemove': 'passkey removed',
   'employee.passkeysRemove': 'passkeys removed',
+  'employee.passkeyRename': 'passkey renamed',
   'staff.setup': 'staff setup saved',
   'config.save': 'settings saved',
   'config.picture': 'picture saved',
@@ -436,6 +437,9 @@ export function personLineOf(
   const changed = changedNames(memo.data.before, memo.data.after, viewer);
   return changed.length === 0 ? line : { ...line, changed };
 }
+
+/** An act of a person's own that the person's page shows on neither side of its history: a key renamed. */
+export const UNSHOWN_ACTIONS = ['employee.passkeyRename'] as const satisfies readonly ActionId[];
 
 /** The acts only the operator makes, on clients: no person of a company does them. */
 export const OPERATOR_ACTIONS = [

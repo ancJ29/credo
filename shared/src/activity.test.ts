@@ -12,6 +12,7 @@ import {
   ownHistoryReplySchema,
   ownLineOf,
   PERSON_ACTIONS,
+  UNSHOWN_ACTIONS,
   personActorId,
   personHistoryReplySchema,
   personLineOf,
@@ -19,6 +20,13 @@ import {
   type ReadEntry,
 } from './activity';
 import type { StaffSetup } from './staff';
+
+describe('the action of a renamed passkey', () => {
+  it('12: reads in words, is logged as a person’s own and shown on neither side of the person’s page', () => {
+    expect(ACTIONS['employee.passkeyRename']).toBe('passkey renamed');
+    expect(UNSHOWN_ACTIONS).toEqual(['employee.passkeyRename']);
+  });
+});
 
 describe('the actions of a removed passkey', () => {
   it('11: one’s own removal and the root’s removal of all each read in words', () => {
@@ -357,6 +365,7 @@ describe('a line of a person’s history', () => {
     }
     expect(personLineOf(entry('customer.save', { by: 'Lan' }), viewer)).toBeNull();
     expect(personLineOf(entry('staff.setup', { by: 'Lan' }), viewer)).toBeNull();
+    expect(personLineOf(entry('employee.passkeyRename', { by: 'Lan' }), viewer)).toBeNull();
   });
 
   it('names no act on an item the company switched off, and the QR and passkey acts to the root alone', () => {
@@ -649,7 +658,7 @@ describe('what a person did', () => {
 
   it('holds every action of the log as a person’s own or the operator’s, and none as both', () => {
     const all = Object.keys(ACTIONS).sort();
-    expect([...OWN_ACTIONS, ...OPERATOR_ACTIONS].sort()).toEqual(all);
+    expect([...OWN_ACTIONS, ...UNSHOWN_ACTIONS, ...OPERATOR_ACTIONS].sort()).toEqual(all);
     expect(OPERATOR_ACTIONS.every((action) => action.startsWith('client.'))).toBe(true);
     expect(OWN_ACTIONS.some((action) => action.startsWith('client.'))).toBe(false);
   });
@@ -666,6 +675,7 @@ describe('what a person did', () => {
       expect(ownLineOf(entry(action, memo), viewer)).toBeNull();
     }
     expect(ownLineOf(entry('mystery.act', memo), viewer)).toBeNull();
+    expect(ownLineOf(entry('employee.passkeyRename', memo), viewer)).toBeNull();
   });
 
   it('drops a refused attempt and a memo in no known shape', () => {
