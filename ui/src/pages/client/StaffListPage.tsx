@@ -160,11 +160,7 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
   const shown = docs.find((doc) => doc.employee.id === quick);
   const askedDoc = docs.find((doc) => doc.employee.id === dialog?.id);
   const asked = dialog && askedDoc ? { ...dialog, doc: askedDoc } : null;
-  // A person who leaves the copy (deleted elsewhere) takes their open quick view and dialog with them.
-  useEffect(() => {
-    if (quick !== null && !shown) setQuick(null);
-    if (dialog !== null && !askedDoc) setDialog(null);
-  }, [quick, shown, dialog, askedDoc]);
+  // A person who leaves the copy (deleted elsewhere) takes their open quick view and dialog with them: neither finds a document to draw.
   const openPage = (id: string, edit?: boolean) =>
     void navigate(`/staff/${id}`, { state: { list: search, ...(edit ? { edit: true } : {}) } });
 
