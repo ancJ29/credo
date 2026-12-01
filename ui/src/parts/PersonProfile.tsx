@@ -188,7 +188,7 @@ export function PersonProfile({
     <SectionCard record icon={<IconNote size={14} />} title={t('person.note')}>
       {editing ? (
         <Textarea
-          label={t('person.note')}
+          aria-label={t('person.note')}
           description={latest('note')}
           value={draft.note}
           onChange={(event) => onChange({ note: event.currentTarget.value })}
@@ -216,7 +216,6 @@ export function PersonProfile({
       ? t('person.licenceShown', { number: personal.licenceNumber, class: personal.licenceClass })
       : personal.licenceNumber || personal.licenceClass;
   const licenceKept = kept(licenceLine) || kept(personal.licenceExpires);
-  const datesKept = kept(personal.startDate) || kept(personal.birthDate);
   const personalFilled =
     (fields.idCard && personal.idCard !== '') ||
     (fields.licence && (licenceLine !== '' || personal.licenceExpires !== '')) ||
@@ -226,8 +225,16 @@ export function PersonProfile({
   const personalRead = (
     <SectionCard record icon={<IconId size={14} />} title={t('fields.personalCard')}>
       <Stack gap="md">
-        {fields.idCard && kept(personal.idCard) && (
-          <DetailField label={t('fields.idCard')} value={idShown(personal.idCard)} />
+        {((fields.idCard && kept(personal.idCard)) ||
+          (fields.birthDate && kept(personal.birthDate))) && (
+          <FieldPair>
+            {fields.idCard && kept(personal.idCard) && (
+              <DetailField label={t('fields.idCard')} value={idShown(personal.idCard)} />
+            )}
+            {fields.birthDate && kept(personal.birthDate) && (
+              <DetailField label={t('fields.birthDate')} value={day(personal.birthDate)} />
+            )}
+          </FieldPair>
         )}
         {fields.licence && licenceKept && (
           <FieldPair>
@@ -252,18 +259,16 @@ export function PersonProfile({
             )}
           </FieldPair>
         )}
-        {(fields.birthDate || fields.startDate) && datesKept && (
+        {((fields.startDate && kept(personal.startDate)) ||
+          (fields.address && kept(personal.address))) && (
           <FieldPair>
             {fields.startDate && kept(personal.startDate) && (
               <DetailField label={t('fields.startDate')} value={day(personal.startDate)} />
             )}
-            {fields.birthDate && kept(personal.birthDate) && (
-              <DetailField label={t('fields.birthDate')} value={day(personal.birthDate)} />
+            {fields.address && kept(personal.address) && (
+              <DetailField label={t('fields.address')} value={personal.address} />
             )}
           </FieldPair>
-        )}
-        {fields.address && kept(personal.address) && (
-          <DetailField label={t('fields.address')} value={personal.address} />
         )}
         {lean && !personalFilled && <NothingYet />}
       </Stack>

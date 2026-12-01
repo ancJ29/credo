@@ -358,10 +358,8 @@ describe('the walk spec’s own-passkey and person-passkey scenes, replayed on t
     openApp(`/staff/${person('EMP-0001').id}`);
     await toSignIn();
     expect(
-      await screen.findByText(
-        filled(words.person.passkeysHeld, { name: person('EMP-0001').name, count: '2' }),
-      ),
-    ).toBeTruthy();
+      (await screen.findByText(words.person.passkeysCount)).parentElement?.textContent,
+    ).toContain('2');
     const name = person('EMP-0001').name;
     await userEvent.click(screen.getByRole('button', { name: words.person.passkeysRemoveAll }));
     await userEvent.click(
@@ -382,8 +380,7 @@ const passkeysOff = (spied: Spied, original: Api) =>
 
 describe('16: the passkeys panel on a person’s page', () => {
   const lan = person('EMP-0001');
-  const heldWords = (count: number) =>
-    filled(words.person.passkeysHeld, { name: lan.name, count: String(count) });
+  const heldWords = words.person.passkeysCount;
 
   it('shows the root how many passkeys a person holds and why to remove them all, and a press asks first', async () => {
     const { api } = openApp(at('EMP-0001'));
@@ -392,7 +389,7 @@ describe('16: the passkeys panel on a person’s page', () => {
     expect(
       await screen.findByRole('heading', { level: 3, name: words.person.passkeysTitle }),
     ).toBeTruthy();
-    expect(screen.getByText(heldWords(2))).toBeTruthy();
+    expect(screen.getByText(heldWords).parentElement?.textContent).toContain('2');
     expect(screen.getByText(filled(words.person.passkeysText, { name: lan.name }))).toBeTruthy();
     expect(api.personPasskeys).toHaveBeenCalledExactlyOnceWith(lan.id);
 
@@ -413,7 +410,7 @@ describe('16: the passkeys panel on a person’s page', () => {
 
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.getByRole('button', { name: words.person.passkeysRemoveAll })).toBeTruthy();
-    expect(screen.getByText(heldWords(2))).toBeTruthy();
+    expect(screen.getByText(heldWords).parentElement?.textContent).toContain('2');
     expect(api.removePersonPasskeys).not.toHaveBeenCalled();
   });
 
@@ -433,7 +430,7 @@ describe('16: the passkeys panel on a person’s page', () => {
       filled(words.person.passkeysRemoved, { name: lan.name }),
     );
     expect(api.removePersonPasskeys).toHaveBeenCalledExactlyOnceWith(lan.id);
-    expect(screen.queryByText(heldWords(2))).toBeNull();
+    expect(screen.queryByText(heldWords)).toBeNull();
     expect(screen.queryByRole('button', { name: words.person.passkeysRemoveAll })).toBeNull();
   });
 
@@ -450,7 +447,7 @@ describe('16: the passkeys panel on a person’s page', () => {
     );
 
     expect((await screen.findByRole('alert')).textContent).toBe(words.person.passkeysFailed);
-    expect(screen.getByText(heldWords(2))).toBeTruthy();
+    expect(screen.getByText(heldWords).parentElement?.textContent).toContain('2');
     await userEvent.click(screen.getByRole('button', { name: words.person.passkeysRemoveAll }));
   });
 

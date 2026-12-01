@@ -6,6 +6,7 @@ import { ActionButton } from '../components/atoms/ActionButton';
 import { DetailField } from '../components/molecules/DetailField';
 import type { PageProps } from '../page';
 
+import { TYPE } from '../design-system/tokens';
 import { PasskeysPanel } from './SignInPanels';
 import { SectionCard } from '../components/organisms/SectionCard';
 
@@ -54,7 +55,7 @@ export function PersonSignIn({
             {t('person.emailOpen')}
           </ActionButton>
         )}
-        <Text>
+        <Text {...TYPE.caption}>
           {!ready
             ? t('person.signInNotYet')
             : employee.email && fields.email

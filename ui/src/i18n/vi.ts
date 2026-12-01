@@ -843,7 +843,7 @@ export const vi: Dictionary = {
     qrLink: 'Đường dẫn trong mã QR',
     qrFailed: 'Không thể tạo mã QR. Vui lòng thử lại.',
     passkeysTitle: 'Khóa truy cập',
-    passkeysHeld: '{{name}} có {{count}} khóa truy cập.',
+    passkeysCount: 'Số khóa truy cập',
     passkeysWhat:
       'Khóa truy cập cho phép đăng nhập bằng vân tay, khuôn mặt hoặc khóa màn hình, không cần gõ mật khẩu.',
     passkeysText:
