@@ -287,9 +287,9 @@ export async function startStack(
     const cStorageUrl = store.url;
     const auditKey = resume?.auditKey ?? newKey();
     // the two ports must differ, so a pair still to be drawn is drawn together
-    const [drawnKeyed, drawnOpen] = options.auditPorts ? [] : await freePorts(2);
-    const auditPort = options.auditPorts?.keyed ?? drawnKeyed ?? (await freePort());
-    const auditOpenPort = options.auditPorts?.open ?? drawnOpen ?? (await freePort());
+    const [auditPort, auditOpenPort] = options.auditPorts
+      ? [options.auditPorts.keyed, options.auditPorts.open]
+      : await freePorts(2);
     const auditUrl = `http://127.0.0.1:${auditPort}`;
     const auditProcess = await startProcess(artifacts.audit, [], {
       env: {
