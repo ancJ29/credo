@@ -16,6 +16,12 @@ describe('PhotoPreview', () => {
     expect(container.querySelectorAll('img[src="data:image/png;base64,AAAA"]')).toHaveLength(2);
     expect(screen.getByText(words.photoSquare)).toBeTruthy();
     expect(screen.getByText(words.photoSmall)).toBeTruthy();
+    // F23: each label is centred under its picture and kept narrower than its column
+    for (const label of [words.photoSquare, words.photoSmall]) {
+      const text = screen.getByText(label);
+      expect(text.style.textAlign).toBe('center');
+      expect(text.style.maxWidth).toBe('120px');
+    }
   });
 
   it('draws the letters twice where there is no picture', () => {

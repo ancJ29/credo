@@ -84,6 +84,9 @@ import { StatusSwitch } from '../../components/atoms/StatusSwitch';
 const named = (label: string) => ({ 'aria-label': label });
 
 /** The select's value for a set it cannot name: two or more values chosen. */
+// The company's own columns share what the fixed ones leave of the narrowest PC's table (1200 px, the side menu open: about 920), and never go under this.
+const CUSTOM_ROOM = 200;
+const CUSTOM_LEAST = 80;
 const MANY = '\u0000many';
 
 /** A narrowing: the criteria it sets, or a function of the newest criteria (the last written, not the last drawn) that gives them. */
@@ -897,7 +900,7 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
                 {
                   id: 'unit',
                   heading: t('staff.colDepartmentPosition'),
-                  width: 150,
+                  width: 130,
                   least: 110,
                   control: (
                     <ColumnMenu
@@ -917,8 +920,10 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
                 ...columns.map((field) => ({
                   id: `field-${field.key}`,
                   heading: field.label[language],
-                  // As wide as its heading reads on one line, with its filter's button.
-                  width: field.label[language].length * 8 + 36,
+                  // The company's own columns give way: the room the fixed ones leave at 1200, shared, never under 80.
+                  width: Math.max(CUSTOM_LEAST, Math.floor(CUSTOM_ROOM / columns.length)),
+                  least: CUSTOM_LEAST,
+                  give: true,
                   control: filterMenu(field),
                 })),
               ]}
