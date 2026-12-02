@@ -69,3 +69,18 @@ describe('the own passkeys page, the add', () => {
     expect(screen.queryByRole('link', { name: words.ownPasskey.submit })).toBeNull();
   });
 });
+
+describe('the own password page, the update button', () => {
+  it('30: on a phone it is full width; on a PC it is the width of its words', async () => {
+    atWidth('phone');
+    openApp('/password', { as: lan });
+    const phoneButton = await screen.findByRole('button', { name: words.ownPassword.submit });
+    expect(phoneButton.style.width).toBe('100%');
+  });
+
+  it('30: on a PC it keeps the width of its words', async () => {
+    openApp('/password', { as: lan });
+    const button = await screen.findByRole('button', { name: words.ownPassword.submit });
+    expect(button.style.width).toBe('fit-content');
+  });
+});
