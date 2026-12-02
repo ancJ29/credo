@@ -104,6 +104,15 @@ function open(path: string) {
 const list = () => within(screen.getByRole('navigation', { name: 'Parts' }));
 const part = () => within(screen.getByRole('article'));
 const bar = () => within(screen.getByRole('banner'));
+/** A save bar plate: the bar is pinned to its frame's foot, so each plate is drawn in a PC frame and read there. */
+const barIn = (name: string) => {
+  const frame = part().getByTitle<HTMLIFrameElement>(`${name}, at the PC’s width`);
+  atWidth('wide');
+  act(() => {
+    fireEvent.load(frame);
+  });
+  return within(frame.contentDocument!.body);
+};
 const about = () => within(screen.getByRole('complementary', { name: 'About this part' }));
 // Each state is a figure named for it, so a sample's own headings are not taken for states.
 const stateNames = () =>
@@ -1204,14 +1213,911 @@ describe('Gallery', () => {
 
     open(`${BASE}/organisms/save-bar`);
     expect(stateNames()).toEqual(['Changes', 'A problem']);
-    const changes = within(part().getByRole('figure', { name: 'Changes' }));
+    // each bar is pinned to its own frame's foot, so each plate shows its bar (not both on the window's)
+    const changes = barIn('Changes');
     expect(changes.getByTestId('save-bar').textContent).toContain(
       `2 thay đổi chưa lưu trong ${SAMPLES.vi.person}: ${words.person.phone}, ${words.person.note}`,
     );
     // Undo in a sample does nothing
     await userEvent.click(changes.getByRole('button', { name: words.settings.undo }));
     expect(changes.getByTestId('save-bar')).toBeDefined();
-    const problem = within(part().getByRole('figure', { name: 'A problem' }));
+    const problem = barIn('A problem');
+    expect(problem.getByText(words.fields.invalidDate)).toBeDefined();
+    expect(
+      problem.getByRole('button', { name: words.settings.save }).hasAttribute('disabled'),
+    ).toBe(true);
+    cleanup();
+
+    open(`${BASE}/organisms/page-header`);
+    expect(
+      part().getAllByRole('heading', { level: 2, name: DICTIONARIES.vi.nav.staff }),
+    ).toHaveLength(2);
+    expect(part().getAllByRole('button', { name: DICTIONARIES.vi.staff.add })).toHaveLength(1);
+  });
+
+  it('11: draws the gradient button, the default button and the divider worded “hoặc” under their part', () => {
+    open(`${BASE}/foundations/mantine-in-the-theme`);
+
+    expect(stateNames()).toEqual([
+      'Button, field, badge',
+      'Gradient button',
+      'Default button',
+      'Labelled divider',
+    ]);
+    expect(part().getByRole('button', { name: 'Quét mã QR' })).toBeDefined();
+    expect(part().getByRole('button', { name: 'Nhập mã thủ công' })).toBeDefined();
+    expect(part().getByText('hoặc')).toBeDefined();
+    expect(part().getByRole('button', { name: SAMPLES.vi.save })).toBeDefined();
+    expect(part().getByRole('textbox', { name: DICTIONARIES.vi.staff.colName })).toBeDefined();
+  });
+
+  it('231 case 5: Fields draws the seven kinds each with a label and a hint, an error and read-only, and the staff list’s filter bar', () => {
+    open(`${BASE}/foundations/fields`);
+
+    expect(stateNames()).toEqual([
+      'Text',
+      'Password',
+      'Number',
+      'Long text',
+      'Drop-down',
+      'File',
+      'Colour',
+      'Filter bar',
+      'Filters folded',
+    ]);
+    const { vi } = DICTIONARIES;
+    const kinds = [
+      ['Text', vi.addPerson.code, vi.addPerson.codeHint, vi.addPerson.codeInvalid],
+      ['Password', vi.auth.password, SAMPLES.vi.passwordHint, vi.auth.refused],
+      ['Number', vi.lists.columns.price, vi.lists.write.price, vi.lists.products.priceInvalid],
+      ['Long text', vi.lists.columns.note, vi.import.writeNote, vi.lists.products.noteTooLong],
+      ['Drop-down', vi.addPerson.department, SAMPLES.vi.departmentHint, SAMPLES.vi.departmentError],
+      ['File', vi.import.file, vi.import.fileHint, vi.import.unreadable],
+      ['Colour', vi.settings.colourBrand, SAMPLES.vi.colourHint, SAMPLES.vi.colourError],
+    ];
+    for (const [name, label, hint, error] of kinds) {
+      const plate = within(part().getByRole('figure', { name }));
+      expect(plate.getAllByText(label), name).toHaveLength(3);
+      expect(plate.getByText(hint), name).toBeDefined();
+      expect(plate.getByText(error), name).toBeDefined();
+      const figure = part().getByRole('figure', { name });
+      // A file field is read-only as Mantine draws it: its button is disabled.
+      const readOnly = name === 'File' ? 'button[disabled]' : '[readonly]';
+      expect(figure.querySelectorAll(readOnly), name).toHaveLength(1);
+      expect(figure.querySelectorAll('[data-error]').length, name).toBeGreaterThan(0);
+    }
+    const bar = within(part().getByRole('figure', { name: 'Filter bar' }));
+    expect(bar.getByRole('textbox', { name: vi.staff.search })).toBeDefined();
+    for (const name of [vi.staff.status, vi.staff.filterDepartment, vi.staff.filterPosition]) {
+      expect(bar.getByRole('combobox', { name }), name).toBeDefined();
+    }
+    const folded = within(part().getByRole('figure', { name: 'Filters folded' }));
+    expect(folded.getByRole('textbox', { name: vi.staff.search })).toBeDefined();
+    expect(folded.getByRole('button', { name: vi.staff.filters })).toBeDefined();
+  });
+
+  it('231 case 6: DataTable draws an order’s lines under a bold total and a list whose names are links, in the picked language', () => {
+    open(`${BASE}/molecules/data-table`);
+
+    expect(stateNames()).toEqual(['Order lines', 'A list']);
+    const { vi } = DICTIONARIES;
+    const lines = within(part().getByRole('figure', { name: 'Order lines' }));
+    for (const heading of [vi.orders.product, vi.orders.quantity, vi.orders.amount]) {
+      expect(lines.getByRole('columnheader', { name: heading }), heading).toBeDefined();
+    }
+    const total = lines.getByRole('cell', { name: vi.orders.total }).closest('tr')!;
+    expect(total.closest('tfoot')).not.toBeNull();
+    expect(lines.getByRole('cell', { name: SAMPLES.vi.lines[0].name })).toBeDefined();
+    const list = within(part().getByRole('figure', { name: 'A list' }));
+    expect(list.getAllByRole('link').map((link) => link.textContent)).toEqual(
+      SAMPLES.vi.people.map((person) => person.name),
+    );
+    expect(list.queryByRole('cell', { name: vi.orders.total })).toBeNull();
+  });
+
+  it('231 case 7: Panel draws a titled panel and an untitled one, in the picked language', () => {
+    open(`${BASE}/organisms/panel`);
+
+    expect(stateNames()).toEqual(['With a title', 'No title', 'Named']);
+    const { vi } = DICTIONARIES;
+    const titled = within(part().getByRole('figure', { name: 'With a title' }));
+    expect(titled.getByRole('heading', { level: 3, name: vi.settings.basics })).toBeDefined();
+    expect(titled.getByText(SAMPLES.vi.shop)).toBeDefined();
+    const plain = within(part().getByRole('figure', { name: 'No title' }));
+    expect(plain.queryByRole('heading')).toBeNull();
+    expect(plain.getByText(SAMPLES.vi.changesKept)).toBeDefined();
+    const named = within(part().getByRole('figure', { name: 'Named' }));
+    expect(named.getByLabelText(vi.services.storage)).toBeDefined();
+    expect(plain.queryByLabelText(vi.services.storage)).toBeNull();
+  });
+
+  it('231 case 8: Choices draws the tick boxes, the switches, the one-of-many list and the segmented pick, each in the settings page’s and the permission editor’s words', () => {
+    open(`${BASE}/foundations/choices`);
+
+    expect(stateNames()).toEqual(['Tick boxes', 'Switches', 'One of many', 'Segmented pick']);
+    const { vi } = DICTIONARIES;
+    const plate = (name: string) => within(part().getByRole('figure', { name }));
+
+    const ticks = plate('Tick boxes');
+    const languages = ticks.getByRole('group', { name: vi.settings.languages });
+    expect(within(languages).getAllByRole('checkbox')).toHaveLength(2);
+    expect(
+      within(languages).getByRole<HTMLInputElement>('checkbox', { name: LANGUAGE_NAMES.vi })
+        .checked,
+    ).toBe(true);
+    expect(
+      within(languages).getByRole<HTMLInputElement>('checkbox', { name: LANGUAGE_NAMES.en })
+        .checked,
+    ).toBe(false);
+    expect(ticks.getByRole('checkbox', { name: vi.permissions.orders_canEdit })).toBeDefined();
+    expect(
+      ticks.getByText(vi.permissions.needs.replace('{{what}}', vi.permissions.orders_canView)),
+    ).toBeDefined();
+
+    const switches = plate('Switches').getAllByRole<HTMLInputElement>('switch');
+    expect(switches.map((box) => box.checked)).toEqual([true, false, false]);
+    for (const name of [vi.settings.whiteHeader, vi.settings.whiteMenu, vi.settings.menuIcons]) {
+      expect(plate('Switches').getByRole('switch', { name }), name).toBeDefined();
+    }
+
+    const palettes = plate('One of many').getAllByRole<HTMLInputElement>('radio');
+    expect(palettes).toHaveLength(PALETTES.length);
+    expect(palettes.filter((radio) => radio.checked)).toHaveLength(1);
+    expect(
+      plate('One of many').getByRole('radio', { name: vi.settings.palettes.steel }),
+    ).toBeDefined();
+
+    const pick = plate('Segmented pick').getAllByRole<HTMLInputElement>('radio');
+    expect(pick).toHaveLength(3);
+    expect(pick.filter((radio) => radio.checked).map((radio) => radio.value)).toEqual(['inherit']);
+    for (const name of [vi.permissions.inherit, vi.permissions.allow, vi.permissions.refuse]) {
+      expect(plate('Segmented pick').getByRole('radio', { name }), name).toBeDefined();
+    }
+  });
+
+  it('231 case 9: MenuRow draws a way on with its icon, words and arrow, and an act with none', async () => {
+    open(`${BASE}/atoms/menu-row`);
+
+    expect(stateNames()).toEqual(['A way on', 'An act']);
+    const { vi: words } = DICTIONARIES;
+    const way = within(part().getByRole('figure', { name: 'A way on' }));
+    for (const name of [words.nav.settings, words.nav.staff]) {
+      const row = way.getByRole('link', { name });
+      expect(row.getAttribute('href')).toBe('/48b74d079/gallery/atoms/menu-row');
+      expect(row.querySelectorAll('svg')).toHaveLength(2);
+    }
+    const act = within(part().getByRole('figure', { name: 'An act' }));
+    const out = act.getByRole('button', { name: words.user.signOut });
+    expect(out.querySelector('svg')).toBeNull();
+    await userEvent.click(out);
+    expect(out).toBeDefined();
+  });
+
+  it('231 case 11: Tag draws its words in the brand’s tone and in each meaning’s', () => {
+    open(`${BASE}/atoms/tag`);
+
+    expect(stateNames()).toEqual(['In the brand’s tone', 'In a meaning’s tone']);
+    const { vi: words } = DICTIONARIES;
+    const brand = within(part().getByRole('figure', { name: 'In the brand’s tone' }));
+    expect(brand.getByText(words.team.you)).toBeDefined();
+    expect(brand.getByText(words.permissions.custom)).toBeDefined();
+    const meant = within(part().getByRole('figure', { name: 'In a meaning’s tone' }));
+    for (const [word, tone] of [
+      [words.services.answers, TONES.success],
+      [words.services.silent, TONES.danger],
+      [words.services.unseen, TONES.info],
+      [words.services.differs, TONES.warning],
+    ])
+      expect(meant.getByText(word).closest('[style]')?.getAttribute('style'), word).toContain(
+        `--mantine-color-${tone}-`,
+      );
+  });
+
+  it('LanguageRow draws the row over the picked language, and a choice in its list changes the language', async () => {
+    open(`${BASE}/molecules/language-row`);
+
+    expect(stateNames()).toEqual(['Two languages']);
+    // drawn in a phone-width frame, where the row is shown (it is hidden from the tablet up)
+    const phone = part().getByTitle<HTMLIFrameElement>('Two languages, at the phone’s width');
+    act(() => {
+      fireEvent.load(phone);
+    });
+    const figure = within(phone.contentDocument!.body);
+    const row = (language: 'en' | 'vi') =>
+      figure.getByRole('button', { name: new RegExp(DICTIONARIES[language].user.language) });
+    fireEvent.click(row('vi'));
+    fireEvent.click(figure.getByRole('radio', { name: LANGUAGE_NAMES.en }));
+    await waitFor(() => expect(figure.queryByRole('dialog')).toBeNull());
+    expect(row('en').textContent).toContain(LANGUAGE_NAMES.en);
+    // the sheet's close leaves the language as it is
+    fireEvent.click(row('en'));
+    fireEvent.click(figure.getByRole('button', { name: DICTIONARIES.en.parts.close }));
+    await waitFor(() => expect(figure.queryByRole('dialog')).toBeNull());
+    expect(row('en').textContent).toContain(LANGUAGE_NAMES.en);
+  });
+
+  it('231 case 10 and 16: CopyText draws a button alone and the button in its read-only field', async () => {
+    open(`${BASE}/molecules/copy-text`);
+
+    expect(stateNames()).toEqual(['Alone in a row', 'In its field']);
+    const { vi: words } = DICTIONARIES;
+    const alone = within(part().getByRole('figure', { name: 'Alone in a row' }));
+    expect(alone.queryByRole('textbox')).toBeNull();
+    expect(alone.getByRole('button', { name: `${words.operator.copy}: ${words.operator.link}` }));
+    const field = within(part().getByRole('figure', { name: 'In its field' }));
+    const input = field.getByRole<HTMLInputElement>('textbox', { name: words.operator.link });
+    expect(input.readOnly).toBe(true);
+    expect(input.value).toBe('https://an-phat.example/login');
+    await userEvent.click(
+      field.getByRole('button', { name: `${words.operator.copy}: ${words.operator.link}` }),
+    );
+    expect(
+      field.getByRole('button', { name: `${words.operator.copied}: ${words.operator.link}` }),
+    ).toBeDefined();
+  });
+
+  it('241.1 case 17: DoorPage draws a company’s door with its switch, credo’s own with no logo, and a door of one language with no switch; the switch changes the picked language', async () => {
+    const user = userEvent.setup();
+    open(`${BASE}/organisms/door-page`);
+
+    expect(part().getByRole('heading', { level: 2, name: 'DoorPage' })).toBeDefined();
+    expect(stateNames()).toEqual([
+      'Company, two languages',
+      'Credo, no logo',
+      'One language, no switch',
+      'An address with no company',
+      'Waiting for approval',
+    ]);
+    const plate = (name: string) => within(part().getByRole('figure', { name }));
+    const switchOf = (name: string) =>
+      plate(name).queryByRole('group', { name: DICTIONARIES.vi.user.language });
+    expect(switchOf('Company, two languages')).not.toBeNull();
+    expect(switchOf('Credo, no logo')).not.toBeNull();
+    expect(switchOf('One language, no switch')).toBeNull();
+    // The company's card holds its logo, credo's holds none.
+    expect(
+      plate('Company, two languages')
+        .getAllByRole('img')
+        .filter((each) => each.tagName === 'IMG'),
+    ).toHaveLength(1);
+    expect(
+      plate('Credo, no logo')
+        .queryAllByRole('img')
+        .filter((each) => each.tagName === 'IMG'),
+    ).toHaveLength(0);
+    expect(plate('Credo, no logo').getByText('Credo')).toBeDefined();
+    // Each of the three door plates' cards sits in a screen the brand's gradient sweeps; the two after them are 241.5's, with no field.
+    for (const name of stateNames().slice(0, 3)) {
+      const screenOf = plate(name!)
+        .getByRole('textbox')
+        .closest<HTMLElement>('[style*="gradient"]');
+      expect(screenOf, name!).not.toBeNull();
+    }
+    // Pressing English in the first plate changes the words of every plate.
+    const first = within(switchOf('Company, two languages')!);
+    expect(
+      first.getByRole('button', { name: LANGUAGE_NAMES.vi }).getAttribute('aria-current'),
+    ).toBe('true');
+    await user.click(first.getByRole('button', { name: LANGUAGE_NAMES.en }));
+    expect(
+      first.getByRole('button', { name: LANGUAGE_NAMES.en }).getAttribute('aria-current'),
+    ).toBe('true');
+    expect(
+      plate('One language, no switch').getByRole('heading', {
+        level: 2,
+        name: DICTIONARIES.en.auth.title,
+      }),
+    ).toBeDefined();
+  });
+
+  it('241.1 case 17: DoorCard’s Sign-in state holds the dictionary’s tick, ticked, in Vietnamese and in English', () => {
+    window.localStorage.clear();
+    const vi = open(`${BASE}/organisms/door-card`);
+
+    expect(DICTIONARIES.en.auth.remember).toBe('Remember me');
+    expect(DICTIONARIES.vi.auth.remember).toBe('Ghi nhớ đăng nhập');
+    const signIn = () => within(part().getByRole('figure', { name: 'Sign-in' }));
+    const tick = (name: string) => signIn().getByRole<HTMLInputElement>('checkbox', { name });
+    expect(tick(DICTIONARIES.vi.auth.remember).checked).toBe(true);
+    vi.unmount();
+    window.localStorage.setItem('credo-gallery-language', 'en');
+    open(`${BASE}/organisms/door-card`);
+    expect(tick(DICTIONARIES.en.auth.remember).checked).toBe(true);
+    window.localStorage.clear();
+  });
+
+  it('241.2 case 21: the gallery draws the card’s passkey button under or, the menu’s line and the add page’s two states in the dictionary’s words', async () => {
+    window.localStorage.clear();
+    const { vi: words, en } = DICTIONARIES;
+    // 1. The card: the dictionary’s "or" and passkey button, no sample link button, in Vietnamese.
+    const card = open(`${BASE}/organisms/door-card`);
+    const signIn = () => within(part().getByRole('figure', { name: 'Sign-in' }));
+    expect(words.auth.passkey).toBe('Đăng nhập bằng khóa truy cập');
+    expect(en.auth.passkey).toBe('Sign in with a passkey');
+    expect(signIn().getByText(words.auth.or)).toBeDefined();
+    const press = signIn().getByRole('button', { name: words.auth.passkey });
+    expect(press.getAttribute('data-variant')).toBe('default');
+    expect(signIn().queryByRole('button', { name: 'Dùng đường dẫn đăng nhập' })).toBeNull();
+    card.unmount();
+    // 2. The menu: "Add a passkey" after "Change password", before sign-out, on the person menu.
+    open(`${BASE}/foundations/menus`);
+    const person = within(part().getByRole('figure', { name: 'Person menu' }));
+    await userEvent.click(person.getByRole('button', { name: SAMPLES.vi.person }));
+    expect(person.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
+      words.user.password,
+      words.user.passkey,
+      words.user.signOut,
+    ]);
+    cleanup();
+    // 3. The menu page: the same line, a row to /passkey, in English.
+    const menu = ENTRIES.find((each) => each.name === 'The menu page')!;
+    drawn(menu);
+    const frame = part().getByTitle<HTMLIFrameElement>('The company’s More, at the phone’s width');
+    act(() => {
+      fireEvent.load(frame);
+    });
+    expect(
+      [...frame.contentDocument!.body.querySelectorAll('a[href], button')].map((row) => [
+        row.textContent,
+        row.getAttribute('href'),
+      ]),
+    ).toContainEqual([en.user.passkey, '/passkeys']);
+    cleanup();
+    // 4. The confirm page: two phone states, the one press to add, then the added message.
+    const confirm = ENTRIES.find((each) => each.name === 'The confirm page')!;
+    expect(confirm.states.map((state) => state.name)).toEqual([
+      'A delete',
+      'A change',
+      'Made',
+      'A passkey to add',
+      'A passkey added',
+      ...NEW_PASSKEY_STATES,
+    ]);
+    expect(confirm.states.slice(3, 5).map((state) => 'phone' in state && state.phone)).toEqual([
+      true,
+      true,
+    ]);
+    drawn(confirm);
+    const bodyOf = (name: string) => {
+      const phone = part().getByTitle<HTMLIFrameElement>(`${name}, at the phone’s width`);
+      act(() => {
+        fireEvent.load(phone);
+      });
+      return within(phone.contentDocument!.body);
+    };
+    const toAdd = bodyOf('A passkey to add');
+    expect(toAdd.getByRole('heading', { level: 2, name: en.ownPasskey.title })).toBeDefined();
+    expect(toAdd.getByText(en.ownPasskey.text)).toBeDefined();
+    const add = toAdd.getByRole('button', { name: en.ownPasskey.submit });
+    expect(add.getAttribute('data-variant')).toBe('filled');
+    expect(toAdd.getAllByRole('button')).toHaveLength(1);
+    expect(toAdd.getByRole('link', { name: en.ownPasskeys.title }).getAttribute('href')).toBe(
+      '/passkeys',
+    );
+    expect(toAdd.queryByRole('status')).toBeNull();
+    const added = bodyOf('A passkey added');
+    expect(added.getByRole('status').textContent).toContain(en.ownPasskey.added);
+    expect(added.getByText(en.ownPasskey.addedText)).toBeDefined();
+    expect(added.queryByRole('button', { name: en.ownPasskey.submit })).toBeNull();
+    expect(added.getByRole('link', { name: en.ownPasskeys.title }).getAttribute('href')).toBe(
+      '/passkeys',
+    );
+    expect(words.ownPasskey.submit).toBe('Thêm khóa truy cập');
+    expect(words.user.passkey).toBe('Khóa truy cập');
+    expect(en.user.passkey).toBe('Passkeys');
+  });
+
+  it('241.4 case 18: the gallery draws the passkey list’s states, the removal’s question and the person’s panel in the dictionary’s words', async () => {
+    const { en, vi: words } = DICTIONARIES;
+    const confirm = ENTRIES.find((each) => each.name === 'The confirm page')!;
+    expect(confirm.states.slice(5).map((state) => state.name)).toEqual(NEW_PASSKEY_STATES);
+    expect(confirm.states.slice(5).map((state) => 'phone' in state && state.phone)).toEqual([
+      true,
+      true,
+      true,
+      true,
+      true,
+      false,
+      false,
+    ]);
+    drawn(confirm);
+    const bodyOf = (name: string, phone: boolean) => {
+      if (!phone) return within(part().getByRole('figure', { name }));
+      const frame = part().getByTitle<HTMLIFrameElement>(`${name}, at the phone’s width`);
+      act(() => {
+        fireEvent.load(frame);
+      });
+      return within(frame.contentDocument!.body);
+    };
+    // 1. The list: the heading, what a passkey is, three rows by name, added and last used, each its Rename and Remove.
+    const list = bodyOf('Your passkeys', true);
+    expect(list.getByRole('heading', { level: 2, name: en.ownPasskeys.title })).toBeDefined();
+    expect(list.getByText(en.ownPasskeys.text)).toBeDefined();
+    expect(list.getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual([
+      en.passkey.colKey,
+      en.passkey.colAdded,
+      en.passkey.colLastUsed,
+      '',
+    ]);
+    expect(list.getAllByRole('row')).toHaveLength(4);
+    expect(list.getAllByRole('row')[1].textContent).toContain('iPhone · Safari');
+    expect(list.getAllByRole('row')[2].textContent).toContain(en.passkey.never);
+    // The key in use carries its tag, once; one made before names reads by its day, in Vietnamese beside it.
+    expect(list.getAllByRole('row')[1].textContent).toContain(en.passkey.inUse);
+    expect(list.getAllByText(en.passkey.inUse)).toHaveLength(1);
+    expect(list.getAllByRole('row')[3].textContent).toContain(
+      en.passkey.keyOf.replace('{{day}}', dayOf(Date.UTC(2026, 10, 20, 12), 'en')),
+    );
+    expect(
+      list.getAllByRole('button', { name: new RegExp(`^${en.ownPasskeys.remove}`) }),
+    ).toHaveLength(3);
+    const renames = list.getAllByRole('button', { name: new RegExp(`^${en.passkey.rename}`) });
+    expect(renames).toHaveLength(3);
+    expect(
+      renames[0].compareDocumentPosition(
+        list.getAllByRole('button', { name: new RegExp(`^${en.ownPasskeys.remove}`) })[0],
+      ) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(list.queryByRole('textbox', { name: en.passkey.renameLabel })).toBeNull();
+    fireEvent.click(renames[0]);
+    expect(list.getByRole('textbox', { name: en.passkey.renameLabel })).toBeDefined();
+    fireEvent.click(list.getByRole('button', { name: en.parts.cancel }));
+    await waitFor(() =>
+      expect(list.queryByRole('textbox', { name: en.passkey.renameLabel })).toBeNull(),
+    );
+    expect(list.queryByText(en.ownPasskeys.removeAsk)).toBeNull();
+    expect(list.queryByRole('status')).toBeNull();
+    // 2. The question: what removing does, the press and the way to keep it.
+    const asked = bodyOf('A removal asked', true);
+    expect(asked.getByText(en.ownPasskeys.removeAsk)).toBeDefined();
+    expect(
+      asked
+        .getByRole('button', { name: en.ownPasskeys.removeConfirm })
+        .getAttribute('data-variant'),
+    ).toBe('filled');
+    expect(asked.getByRole('button', { name: en.ownPasskeys.removeCancel })).toBeDefined();
+    // 3. Removed: the message, one row fewer.
+    const removed = bodyOf('A passkey removed', true);
+    expect(removed.getByRole('status').textContent).toContain(en.ownPasskeys.removed);
+    expect(removed.getAllByRole('row')).toHaveLength(3);
+    expect(removed.queryByText(en.ownPasskeys.removeAsk)).toBeNull();
+    // 4. Renaming: the box over the page, holding the name, the way to save and to leave.
+    const renaming = bodyOf('Renaming a passkey', true);
+    const box = renaming.getByRole('textbox', { name: en.passkey.renameLabel });
+    expect((box as HTMLInputElement).value).toBe('iPhone · Safari');
+    expect(renaming.getByRole('button', { name: en.parts.save })).toBeDefined();
+    expect(renaming.getByRole('button', { name: en.parts.cancel })).toBeDefined();
+    fireEvent.click(renaming.getByRole('button', { name: en.parts.save }));
+    await waitFor(() =>
+      expect(renaming.queryByRole('textbox', { name: en.passkey.renameLabel })).toBeNull(),
+    );
+    expect(words.passkey.inUse).toBe('Khóa đang dùng');
+    expect(words.passkey.rename).toBe('Đổi tên');
+    // 5. None yet: the line and the way to add, no table.
+    const none = bodyOf('No passkey yet', true);
+    expect(none.getByText(en.ownPasskeys.none)).toBeDefined();
+    expect(none.queryByRole('table')).toBeNull();
+    expect(none.getByRole('link', { name: en.ownPasskey.submit }).getAttribute('href')).toBe(
+      '/passkey',
+    );
+    // 6. The root's passkeys line on the Sign-in tab, then its confirm, pressed open, at a PC's width.
+    const name = spokenName({ name: SAMPLES.en.person, shortName: undefined });
+    const panel = bodyOf('A person’s passkeys', false);
+    expect(panel.getByRole('heading', { name: en.person.passkeysTitle })).toBeDefined();
+    expect(panel.getByText(en.person.passkeysCount).parentElement?.textContent).toContain('2');
+    expect(panel.getByText(en.person.passkeysText.replace('{{name}}', name))).toBeDefined();
+    expect(panel.getByRole('button', { name: en.person.passkeysRemoveAll })).toBeDefined();
+    expect(panel.queryByRole('button', { name: en.person.passkeysCancel })).toBeNull();
+    const theirs = bodyOf('Their removal asked', false);
+    expect(theirs.queryByRole('button', { name: en.person.passkeysCancel })).toBeNull();
+    fireEvent.click(
+      theirs.getByRole('button', { name: en.person.passkeysAsk.replace('{{name}}', name) }),
+    );
+    expect(
+      theirs.getByRole('button', { name: en.person.passkeysConfirm.replace('{{name}}', name) }),
+    ).toBeDefined();
+    expect(theirs.getByRole('button', { name: en.person.passkeysCancel })).toBeDefined();
+    fireEvent.click(theirs.getByRole('button', { name: en.person.passkeysCancel }));
+    expect(theirs.queryByRole('button', { name: en.person.passkeysCancel })).toBeNull();
+    // 7. The words: Vietnamese beside English, and the removal's question names the other devices.
+    expect(words.ownPasskeys.title).toBe('Khóa truy cập');
+    expect(words.person.passkeysCancel).toBe('Hủy');
+    expect(en.ownPasskeys.removeAsk).toContain('other devices will be signed out');
+    expect(en.person.passkeysFailed).toContain("Couldn't remove");
+  });
+
+  it('241.5 case 19: the gallery draws the sign-up’s three states, the unknown and waiting screens and the console’s waiting rows in the dictionary’s words', () => {
+    window.localStorage.clear();
+    const { vi: words } = DICTIONARIES;
+    const fill = (text: string, values: Record<string, string>) =>
+      Object.entries(values).reduce((made, [name, v]) => made.replaceAll(`{{${name}}}`, v), text);
+    const NAME = 'Gạch Men Phú Quý';
+    // 1. The door card's three: the form, the address taken, the card sent.
+    open(`${BASE}/organisms/door-card`);
+    const card = (name: string) => within(part().getByRole('figure', { name }));
+    expect(stateNames().slice(8)).toEqual(DOOR_CARD_STATES.slice(8));
+    const form = card('A company’s sign-up');
+    expect(form.getByRole('heading', { name: words.signUp.title })).toBeDefined();
+    expect(form.getByText(words.signUp.intro)).toBeDefined();
+    for (const label of [
+      words.signUp.name,
+      words.signUp.code,
+      words.signUp.contactName,
+      words.signUp.contactPhone,
+    ]) {
+      expect(form.getByRole('textbox', { name: label }), label).toBeDefined();
+    }
+    expect(form.getByLabelText(words.signUp.password, { exact: false })).toBeDefined();
+    expect(form.getByText(words.signUp.codeHint)).toBeDefined();
+    expect(form.getByRole('button', { name: words.signUp.submit })).toBeDefined();
+    expect(form.queryByText(words.signUp.taken)).toBeNull();
+    const taken = card('An address taken');
+    expect(taken.getByText(words.signUp.taken)).toBeDefined();
+    expect(taken.getByRole('button', { name: words.signUp.submit })).toBeDefined();
+    const sent = card('Sent for approval');
+    expect(sent.getByRole('heading', { name: words.signUp.sentTitle })).toBeDefined();
+    expect(
+      sent.getByText(fill(words.signUp.sentText, { name: NAME, address: 'phu-quy.example.test' })),
+    ).toBeDefined();
+    expect(sent.queryByRole('textbox')).toBeNull();
+    cleanup();
+    // 2. The unknown address and the waiting screen, on the door's page.
+    const doorPage = ENTRIES.find((each) => each.name === 'DoorPage')!;
+    expect(doorPage.states.slice(3).map((state) => state.name)).toEqual([
+      'An address with no company',
+      'Waiting for approval',
+    ]);
+    drawn(doorPage);
+    // The door plates' language is the one the page last picked, which an earlier test may have
+    // changed: read it off the plate.
+    const unknown = card('An address with no company');
+    const shown = unknown.getAllByRole('heading', { level: 2 })[0]?.textContent;
+    const dict = shown === DICTIONARIES.en.unknownClient.title ? DICTIONARIES.en : words;
+    expect(unknown.getByText(dict.unknownClient.title)).toBeDefined();
+    expect(unknown.getByRole('link', { name: dict.signUp.title }).getAttribute('href')).toBe(
+      '/sign-up',
+    );
+    const waiting = card('Waiting for approval');
+    expect(waiting.getByRole('heading', { name: dict.signUp.waitingTitle })).toBeDefined();
+    expect(waiting.getByText(dict.signUp.waitingText)).toBeDefined();
+    expect(waiting.queryByRole('link')).toBeNull();
+    cleanup();
+    // 3. The list page's two: the waiting rows above the companies, and a refusal asked.
+    const list = ENTRIES.find((each) => each.name === 'The list page')!;
+    expect(list.states.slice(9).map((state) => state.name)).toEqual([
+      'Waiting for approval',
+      'A refusal asked',
+    ]);
+    drawn(list);
+    const rows = card('Waiting for approval');
+    expect(rows.getByRole('heading', { name: dict.operator.waitingTitle })).toBeDefined();
+    expect(rows.getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual(
+      expect.arrayContaining([dict.operator.colContact, dict.operator.colAsked]),
+    );
+    expect(rows.getByText(NAME)).toBeDefined();
+    expect(
+      rows.getByRole('button', { name: dict.operator.approve }).getAttribute('data-variant'),
+    ).toBe('filled');
+    expect(rows.getByRole('button', { name: dict.person.moreActs })).toBeDefined();
+    expect(rows.queryByRole('dialog')).toBeNull();
+    fireEvent.click(rows.getByRole('button', { name: dict.operator.approve }));
+    const asked = card('A refusal asked');
+    expect(
+      asked.getByRole('dialog', {
+        name: new RegExp(fill(dict.operator.refuseTitle, { name: NAME })),
+      }),
+    ).toBeDefined();
+    expect(asked.getByText(fill(dict.operator.refuseAsk, { code: 'phu-quy' }))).toBeDefined();
+    expect(asked.getByRole('button', { name: dict.operator.refuseConfirm })).toBeDefined();
+    expect(asked.getByRole('button', { name: dict.operator.refuseCancel })).toBeDefined();
+    // 4. The words: Vietnamese beside English.
+    expect(words.signUp.title).toBe('Đăng ký công ty của bạn');
+    expect(words.operator.approve).toBe('Duyệt');
+    expect(words.signUp.waitingTitle).toBe(words.operator.waitingTitle);
+  });
+
+  it('241.1 case 18: DoorCard and DoorPage say they are built and in use, and no line says a screen draws a card of its own', () => {
+    for (const [slug, name] of [
+      ['door-card', 'DoorCard'],
+      ['door-page', 'DoorPage'],
+    ] as const) {
+      open(`${BASE}/organisms/${slug}`);
+      expect(
+        about().getByText(/Built and in use; .* open item 651 moves them\./),
+        name,
+      ).toBeDefined();
+      expect(about().queryByText(/Not yet: no screen draws it/), name).toBeNull();
+      expect(about().getByText(/Drawn by `SignInFrame`/), name).toBeDefined();
+      const contract = GUIDELINE.contracts.find((each) => each.part === name)!;
+      expect(contract.used, name).toBe(true);
+      expect(contract.fixes.join(' '), name).not.toContain('card of its own');
+      cleanup();
+    }
+    const entry = ENTRIES.find((each) => each.name === 'DoorCard')!;
+    expect(entry.dontUseWhen.join(' ')).not.toContain('draws for itself');
+  });
+
+  it('231 case 12: Menus draws the language menu and the person menu, each opened by a press', async () => {
+    open(`${BASE}/foundations/menus`);
+
+    expect(stateNames()).toEqual(['Language menu', 'Person menu']);
+    const { vi: words } = DICTIONARIES;
+    const language = within(part().getByRole('figure', { name: 'Language menu' }));
+    expect(language.queryByRole('menuitem')).toBeNull();
+    await userEvent.click(language.getByRole('button', { name: 'VI' }));
+    const picks = language.getAllByRole('menuitem');
+    expect(picks.map((item) => item.textContent)).toEqual([LANGUAGE_NAMES.en, LANGUAGE_NAMES.vi]);
+    expect(picks.map((item) => item.getAttribute('aria-current'))).toEqual(['false', 'true']);
+    expect(language.getByText(words.user.language, { selector: 'div' })).toBeDefined();
+
+    const person = within(part().getByRole('figure', { name: 'Person menu' }));
+    expect(person.queryByRole('menuitem')).toBeNull();
+    await userEvent.click(person.getByRole('button', { name: SAMPLES.vi.person }));
+    expect(person.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
+      words.user.password,
+      words.user.passkey,
+      words.user.signOut,
+    ]);
+  });
+
+  it('231 case 12: Photos and codes draws the photo and its choose button, the proof, the logo and the QR code', async () => {
+    open(`${BASE}/foundations/photos-and-codes`);
+
+    expect(stateNames()).toEqual([
+      'A person’s photo',
+      'A delivery’s proof',
+      'A company’s logo',
+      'The sign-in QR code',
+    ]);
+    const { vi: words } = DICTIONARIES;
+    const person = within(part().getByRole('figure', { name: 'A person’s photo' }));
+    // The picture as it will be kept: the square and the circle, both named by the person.
+    const kept = person.getAllByRole('img', { name: SAMPLES.vi.person });
+    expect(kept).toHaveLength(2);
+    expect(kept[0].getAttribute('src')).toContain('data:image/svg+xml');
+    expect(person.getByText(words.person.photoSquare)).toBeDefined();
+    expect(person.getByText(words.person.photoSmall)).toBeDefined();
+    expect(person.getByRole('button', { name: words.person.photoChoose })).toBeDefined();
+    // A file chosen on the device reaches the button's callback, and the sample keeps nothing.
+    const picture = new File(['x'], 'photo.png', { type: 'image/png' });
+    await userEvent.upload(
+      part()
+        .getByRole('figure', { name: 'A person’s photo' })
+        .querySelector<HTMLInputElement>('input[type=file]')!,
+      picture,
+    );
+    const proof = within(part().getByRole('figure', { name: 'A delivery’s proof' }));
+    expect(proof.getByRole('heading', { level: 3, name: words.orders.proofTitle })).toBeDefined();
+    expect(proof.getByRole('img', { name: words.orders.proofAlt })).toBeDefined();
+    const logo = within(part().getByRole('figure', { name: 'A company’s logo' }));
+    expect(logo.getByRole('button', { name: words.settings.logoChoose })).toBeDefined();
+    await userEvent.upload(
+      part()
+        .getByRole('figure', { name: 'A company’s logo' })
+        .querySelector<HTMLInputElement>('input[type=file]')!,
+      picture,
+    );
+    expect(
+      part()
+        .getByRole('figure', { name: 'A company’s logo' })
+        .querySelector('img')
+        ?.getAttribute('alt'),
+    ).toBe('');
+    const code = within(part().getByRole('figure', { name: 'The sign-in QR code' }));
+    expect(code.getByRole('img', { name: words.person.qrImage })).toBeDefined();
+  });
+
+  it('241.3 case 11: the gallery draws the card’s QR button, the scan page’s seven views in the dictionary’s words', () => {
+    window.localStorage.clear();
+    const { vi: words } = DICTIONARIES;
+    // 1. The card: "Use a QR code" under the same "or" as the passkey button.
+    const card = open(`${BASE}/organisms/door-card`);
+    const view = (name: string) => within(part().getByRole('figure', { name }));
+    expect(view('Sign-in').getByRole('button', { name: words.qrScan.button })).toBeDefined();
+    // 2. The scan page: the first view's two choices, then each state's own words.
+    const first = view('Login link');
+    expect(first.getByRole('heading', { name: words.qrScan.title })).toBeDefined();
+    expect(first.getByText(words.qrScan.text)).toBeDefined();
+    expect(first.getByRole('button', { name: words.qrScan.scan })).toBeDefined();
+    expect(first.getByRole('button', { name: words.qrScan.byHand })).toBeDefined();
+    const camera = view('The camera');
+    expect(camera.getByText(words.qrScan.scanning)).toBeDefined();
+    expect(camera.queryByRole('button', { name: words.qrScan.scan })).toBeNull();
+    expect(view('A picture').getByRole('button', { name: words.qrScan.choose })).toBeDefined();
+    const paste = view('Paste the link');
+    expect(paste.getByRole('textbox', { name: words.qrScan.paste })).toBeDefined();
+    expect(paste.getByRole('button', { name: words.auth.submit })).toBeDefined();
+    expect(view('Signed in').getByText(words.qrScan.signedIn)).toBeDefined();
+    const refused = view('A code refused');
+    expect(refused.getByRole('heading', { name: words.qrSignIn.refusedTitle })).toBeDefined();
+    expect(refused.getByText(words.qrSignIn.refusedText)).toBeDefined();
+    expect(refused.getByRole('link', { name: words.qrSignIn.password })).toBeDefined();
+    const none = view('No camera');
+    expect(none.getByText(words.qrScan.noCamera)).toBeDefined();
+    expect(none.getByRole('button', { name: words.qrScan.choose })).toBeDefined();
+    expect(none.getByRole('textbox', { name: words.qrScan.paste })).toBeDefined();
+    card.unmount();
+  });
+
+  it('231 case 12: Links draws a name link in a row, a phone link and a link in a sentence', () => {
+    open(`${BASE}/foundations/links`);
+
+    expect(stateNames()).toEqual(['A name link in a row', 'A phone link', 'A link in a sentence']);
+    const { vi: words } = DICTIONARIES;
+    const name = within(part().getByRole('figure', { name: 'A name link in a row' }));
+    expect(name.getByRole('link', { name: SAMPLES.vi.person }).getAttribute('href')).toBe(
+      '/staff/1',
+    );
+    const phone = within(part().getByRole('figure', { name: 'A phone link' }));
+    const call = phone.getByRole('link', {
+      name: words.myDeliveries.call.replace('{{phone}}', SAMPLES.vi.phone),
+    });
+    expect(call.getAttribute('href')).toBe(`tel:${SAMPLES.vi.phone.replace(/\s/g, '')}`);
+    const sentence = within(part().getByRole('figure', { name: 'A link in a sentence' }));
+    expect(sentence.getByText(words.orders.fromOrder, { exact: false })).toBeDefined();
+    expect(sentence.getByRole('link', { name: 'DH-0001' }).getAttribute('href')).toBe(
+      '/orders/2026-11-22/1',
+    );
+  });
+
+  it('the dialog is drawn at each state its contract names, closed until a press opens it, in the dictionary’s words, and each closes', async () => {
+    open(`${BASE}/organisms/dialog`);
+
+    expect(stateNames()).toEqual([
+      'A form',
+      'A form with a fold',
+      'A made value shown once',
+      'A countdown',
+      'As a bottom sheet',
+      'A confirm',
+      'A refusal',
+      'On a phone',
+    ]);
+    const { vi: words } = DICTIONARIES;
+    const state = (name: string) => within(part().getByRole('figure', { name }));
+    const press = async (name: string) => {
+      expect(state(name).queryByRole('dialog')).toBeNull();
+      await userEvent.click(state(name).getByRole('button', { name }));
+      return within(await state(name).findByRole('dialog'));
+    };
+
+    const form = await press('A form');
+    expect(form.getByRole('heading', { name: new RegExp(words.person.codeTitle) })).toBeDefined();
+    expect(form.getByLabelText(words.person.codeNew)).toBeDefined();
+    expect(form.getByRole('button', { name: words.parts.cancel })).toBeDefined();
+    await userEvent.click(form.getByRole('button', { name: words.person.codeSet }));
+    await waitFor(() => expect(state('A form').queryByRole('dialog')).toBeNull());
+
+    const folded = await press('A form with a fold');
+    expect(folded.getByRole('heading', { name: words.addPerson.title })).toBeDefined();
+    expect(folded.getByLabelText(new RegExp(`^${words.addPerson.name}`))).toBeDefined();
+    const fold = folded.getByRole('button', { name: new RegExp(words.addPerson.more) });
+    expect(fold.getAttribute('aria-expanded')).toBe('false');
+    expect(folded.queryByRole('textbox', { name: words.addPerson.shortName })).toBeNull();
+    await userEvent.click(fold);
+    expect(await folded.findByRole('textbox', { name: words.addPerson.shortName })).toBeDefined();
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(state('A form with a fold').queryByRole('dialog')).toBeNull());
+
+    const made = await press('A made value shown once');
+    expect(made.getByLabelText(words.person.passwordShown)).toBeDefined();
+    expect(made.getByText(words.person.passwordOnce)).toBeDefined();
+    await userEvent.click(made.getByRole('button', { name: words.parts.done }));
+    await waitFor(() => expect(state('A made value shown once').queryByRole('dialog')).toBeNull());
+
+    const countdown = await press('A countdown');
+    expect(countdown.getByRole('img', { name: words.person.qrImage })).toBeDefined();
+    expect(
+      countdown.getByText(words.parts.countdownMinutes.replace('{{count}}', '9')),
+    ).toBeDefined();
+    expect(countdown.getByLabelText(words.person.qrLink)).toBeDefined();
+    await userEvent.click(countdown.getByRole('button', { name: words.person.qrNewConfirm }));
+    await waitFor(() => expect(state('A countdown').queryByRole('dialog')).toBeNull());
+
+    const confirm = await press('A confirm');
+    expect(confirm.getAllByRole('listitem')).toHaveLength(3);
+    expect(confirm.getByRole('button', { name: words.person.switchOffConfirm })).toBeDefined();
+    await userEvent.click(confirm.getByRole('button', { name: words.parts.cancel }));
+    await waitFor(() => expect(state('A confirm').queryByRole('dialog')).toBeNull());
+
+    const refused = await press('A refusal');
+    expect(refused.getByRole('alert').textContent).toBe(words.person.codeFailed);
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(state('A refusal').queryByRole('dialog')).toBeNull());
+
+    // the phone's plates are drawn in a frame as wide as a phone
+    expect(part().getByTitle('On a phone, at the phone’s width')).toBeDefined();
+    expect(part().getByTitle('As a bottom sheet, at the phone’s width')).toBeDefined();
+    expect(about().getByText(/Built and in use; .* open item 651 moves them\./)).toBeDefined();
+  });
+
+  it('the danger zone’s samples press with no effect', async () => {
+    const { vi: words } = DICTIONARIES;
+    open(`${BASE}/organisms/danger-zone`);
+    for (const name of ['Two rows', 'One row']) {
+      const zone = within(part().getByRole('figure', { name }));
+      for (const button of zone.getAllByRole('button')) await userEvent.click(button);
+      expect(zone.getByRole('button', { name: words.person.delete })).toBeDefined();
+    }
+  });
+
+  it('the check list, the countdown and the act menu are drawn at each state their contracts name, in the picked language', async () => {
+    const { vi: words } = DICTIONARIES;
+    open(`${BASE}/atoms/check-list`);
+    expect(stateNames()).toEqual(['None met', 'Some met', 'All met']);
+    const met = (name: string) =>
+      within(part().getByRole('figure', { name }))
+        .getAllByRole('listitem')
+        .map((item) => item.getAttribute('data-met'));
+    expect(met('None met')).toEqual(['false', 'false', 'false', 'false', 'false']);
+    expect(met('Some met')).toEqual(['true', 'true', 'true', 'false', 'false']);
+    expect(met('All met')).toEqual(['true', 'true', 'true', 'true', 'true']);
+    expect(part().getAllByText(words.person.passwordRules.special)).toHaveLength(3);
+    cleanup();
+
+    open(`${BASE}/atoms/countdown`);
+    expect(stateNames()).toEqual(['In minutes', 'In seconds', 'Ended']);
+    const left = (name: string) => within(part().getByRole('figure', { name }));
+    expect(
+      left('In minutes').getByText(words.parts.countdownMinutes.replace('{{count}}', '9')),
+    ).toBeDefined();
+    expect(left('In seconds').getByText(/^Còn \d\d:\d\d$/)).toBeDefined();
+    expect(left('Ended').getByText(words.person.qrEnded)).toBeDefined();
+    cleanup();
+
+    open(`${BASE}/atoms/action-menu`);
+    expect(stateNames()).toEqual(['Plain acts', 'With a danger']);
+    const plain = within(part().getByRole('figure', { name: 'Plain acts' }));
+    await userEvent.click(plain.getByRole('button', { name: words.person.moreActs }));
+    expect(plain.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
+      words.person.openCode,
+      words.person.openPassword,
+    ]);
+    const danger = within(part().getByRole('figure', { name: 'With a danger' }));
+    await userEvent.click(danger.getByRole('button', { name: words.person.moreActs }));
+    expect(danger.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
+      words.person.openCode,
+      words.person.switchOff,
+    ]);
+    // each act of a sample does nothing, and pressing it closes the menu
+    await userEvent.click(danger.getByRole('menuitem', { name: words.person.switchOff }));
+    expect(danger.queryByRole('menuitem')).toBeNull();
+    await userEvent.click(danger.getByRole('button', { name: words.person.moreActs }));
+    await userEvent.click(danger.getByRole('menuitem', { name: words.person.openCode }));
+    await userEvent.click(plain.getByRole('button', { name: words.person.moreActs }));
+    await userEvent.click(plain.getByRole('menuitem', { name: words.person.openCode }));
+    await userEvent.click(plain.getByRole('button', { name: words.person.moreActs }));
+    await userEvent.click(plain.getByRole('menuitem', { name: words.person.openPassword }));
+  });
+
+  it('the page tabs, the save bar, the header’s person and the detail field’s mark are drawn at each state their contracts name, in the picked language', async () => {
+    const { vi: words } = DICTIONARIES;
+    open(`${BASE}/organisms/page-tabs`);
+    expect(stateNames()).toEqual(['First open', 'Another open']);
+    const first = within(part().getByRole('figure', { name: 'First open' }));
+    expect(first.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
+      words.person.tab.profile,
+      words.person.tab.signIn,
+      words.person.tab.permissions,
+      words.person.tab.history,
+    ]);
+    expect(first.getByRole('tab', { name: words.person.tab.profile }).ariaSelected).toBe('true');
+    const later = within(part().getByRole('figure', { name: 'Another open' }));
+    expect(later.getByRole('tab', { name: words.person.tab.history }).ariaSelected).toBe('true');
+    await userEvent.click(later.getByRole('tab', { name: words.person.tab.signIn }));
+    expect(later.getByRole('tab', { name: words.person.tab.signIn }).ariaSelected).toBe('true');
+    cleanup();
+
+    open(`${BASE}/organisms/save-bar`);
+    expect(stateNames()).toEqual(['Changes', 'A problem']);
+    const changes = barIn('Changes');
+    expect(changes.getByTestId('save-bar').textContent).toContain(
+      `2 thay đổi chưa lưu trong ${SAMPLES.vi.person}: ${words.person.phone}, ${words.person.note}`,
+    );
+    // Undo in a sample does nothing
+    await userEvent.click(changes.getByRole('button', { name: words.settings.undo }));
+    expect(changes.getByTestId('save-bar')).toBeDefined();
+    const problem = barIn('A problem');
     expect(problem.getByText(words.fields.invalidDate)).toBeDefined();
     expect(
       problem.getByRole('button', { name: words.settings.save }).hasAttribute('disabled'),
