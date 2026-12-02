@@ -13,7 +13,12 @@ import { SwitchOffDialog } from './SwitchOffDialog';
 const en = DICTIONARIES.en;
 const words = en.person;
 const user = userEvent.setup({ delay: null });
-const nam = { id: 'p6', name: 'Đặng Hoài Nam', shortName: undefined as string | undefined };
+const nam = {
+  id: 'p6',
+  code: 'EMP-0006',
+  name: 'Đặng Hoài Nam',
+  shortName: undefined as string | undefined,
+};
 const doc = { version: 'v3' } as EmployeeDoc;
 
 const setup = (back: boolean, call?: ReturnType<typeof vi.fn>, person = nam) => {
@@ -50,7 +55,7 @@ describe('SwitchOffDialog', () => {
     const { archiveEmployee } = setup(false);
 
     const dialog = screen.getByRole('dialog', {
-      name: words.switchOffTitle.replace('{{name}}', 'Đặng Hoài Nam'),
+      name: new RegExp(words.switchOffTitle),
     });
     expect(
       within(dialog)
@@ -86,7 +91,7 @@ describe('SwitchOffDialog', () => {
 
     expect(
       screen.getByRole('dialog', {
-        name: words.switchOnTitle.replace('{{name}}', 'Đặng Hoài Nam'),
+        name: new RegExp(words.switchOnTitle),
       }),
     ).toBeDefined();
     expect(screen.getAllByRole('listitem').map((line) => line.textContent)).toEqual([
@@ -109,7 +114,7 @@ describe('SwitchOffDialog', () => {
     expect(screen.getByText(words.switchOffSignOut.replace('{{name}}', 'Hùng T.'))).toBeDefined();
     expect(
       screen.getByRole('dialog', {
-        name: words.switchOffTitle.replace('{{name}}', 'Đặng Hoài Nam'),
+        name: new RegExp(words.switchOffTitle),
       }),
     ).toBeDefined();
   });

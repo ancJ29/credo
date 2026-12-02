@@ -83,8 +83,8 @@ describe('QrDialog', () => {
 
     expect(await screen.findByRole('img', { name: words.qrImage })).toBeDefined();
     expect(issueQr).toHaveBeenCalledExactlyOnceWith('p1');
-    expect(screen.getByRole('dialog', { name: words.qrTitle })).toBeDefined();
-    expect(screen.getByText(words.qrFor.replace('{{name}}', lan.name))).toBeDefined();
+    expect(screen.getByRole('dialog', { name: new RegExp(words.qrTitle) })).toBeDefined();
+    expect(screen.getByText(`${lan.name} · ${lan.code}`)).toBeDefined();
     expect(screen.getByText(words.qrOnce.replace('{{minutes}}', String(QR_MINUTES)))).toBeDefined();
     const order = [
       screen.getByRole('img', { name: words.qrImage }),

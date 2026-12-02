@@ -354,9 +354,7 @@ describe('the staff list', () => {
     await user.click(switchOf());
 
     const dialog = within(await screen.findByRole('dialog'));
-    expect(
-      dialog.getByText(words.person.switchOffTitle.replace('{{name}}', 'Đặng Hoài Nam')),
-    ).toBeTruthy();
+    expect(dialog.getByText(new RegExp(words.person.switchOffTitle))).toBeTruthy();
     expect(switchOf().checked).toBe(true);
     expect(api.archiveEmployee).not.toHaveBeenCalled();
     await user.click(dialog.getByRole('button', { name: words.parts.cancel }));
@@ -1384,7 +1382,7 @@ describe('a person’s page', () => {
     await user.click(screen.getByRole('button', { name: words.person.moreActs }));
     expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
       words.person.openCode,
-      words.person.emailOpen,
+      words.person.emailAdd,
     ]);
     // the lock is the danger zone's, on the profile tab, never the menu's
     expect(screen.getByRole('button', { name: words.person.switchOff })).toBeTruthy();
@@ -1434,7 +1432,7 @@ describe('a person’s page', () => {
     await fromZone(words.person.switchOff);
     expect(
       screen.getByRole('dialog', {
-        name: words.person.switchOffTitle.replace('{{name}}', 'Đặng Hoài Nam'),
+        name: new RegExp(words.person.switchOffTitle),
       }),
     ).toBeTruthy();
     expect(api.archiveEmployee).not.toHaveBeenCalled();
@@ -1490,7 +1488,7 @@ describe('a person’s page', () => {
     await user.click(screen.getByRole('button', { name: words.person.switchOn }));
     expect(
       screen.getByRole('dialog', {
-        name: words.person.switchOnTitle.replace('{{name}}', 'Hoàng Gia Huy'),
+        name: new RegExp(words.person.switchOnTitle),
       }),
     ).toBeTruthy();
     expect(api.restoreEmployee).not.toHaveBeenCalled();
@@ -1551,7 +1549,7 @@ describe('a person’s page', () => {
     await user.click(screen.getByRole('button', { name: wordsVi.person.switchOn }));
     expect(
       screen.getByRole('dialog', {
-        name: wordsVi.person.switchOnTitle.replace('{{name}}', 'Hoàng Gia Huy'),
+        name: new RegExp(wordsVi.person.switchOnTitle),
       }),
     ).toBeTruthy();
     expect(inDialog().getByRole('button', { name: wordsVi.person.switchOnConfirm })).toBeTruthy();

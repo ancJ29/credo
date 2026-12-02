@@ -1,8 +1,8 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { draw } from '../../../tests/render';
-import { PHONE_QUERY, TONES } from '../../design-system/tokens';
+import { PHONE_QUERY, TONES, TOKENS } from '../../design-system/tokens';
 import { vi as vietnamese } from '../../i18n/vi';
 import { Dialog } from './Dialog';
 
@@ -26,6 +26,22 @@ const base = {
 };
 
 describe('Dialog', () => {
+  it('opens with its first box focused, never the close button, and keeps the gap of the tokens between title and subject', async () => {
+    draw(
+      <Dialog {...base} subject="Lan · EMP-0001">
+        <input type="checkbox" aria-label="tick" />
+        <input aria-label="first" />
+        <textarea aria-label="second" />
+      </Dialog>,
+    );
+
+    const first = await screen.findByRole('textbox', { name: 'first' });
+    await waitFor(() => expect(document.activeElement).toBe(first));
+    expect(screen.getByText('Lan · EMP-0001').getAttribute('style')).toContain(
+      `var(--mantine-spacing-${TOKENS.dialogSubjectGap})`,
+    );
+  });
+
   it('draws its title with the subject under it, and what it holds, as a dialog named by both', () => {
     draw(
       <Dialog {...base} subject="Nguyễn Thị Lan · EMP-0001">

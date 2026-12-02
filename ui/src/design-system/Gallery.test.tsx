@@ -1415,6 +1415,16 @@ describe('Gallery', () => {
     ).toBeDefined();
     cleanup();
 
+    open(`${BASE}/organisms/menu-sheet`);
+    expect(stateNames()).toEqual(['Opened by the user mark']);
+    const menu = framed('Opened by the user mark, at the phone’s width');
+    expect(menu.queryByRole('dialog')).toBeNull();
+    fireEvent.click(menu.getByRole('button', { name: SAMPLES.vi.person }));
+    expect(menu.getByRole('dialog', { name: SAMPLES.vi.person })).toBeDefined();
+    fireEvent.click(menu.getByRole('button', { name: words.parts.close }));
+    await waitFor(() => expect(menu.queryByRole('dialog')).toBeNull());
+    cleanup();
+
     open(`${BASE}/atoms/list-row`);
     expect(stateNames()).toEqual(['Plain', 'Placeholder', 'With a tag', 'Swiped open']);
     const placeholder = framed('Placeholder, at the phone’s width');
@@ -2960,9 +2970,9 @@ describe('Gallery', () => {
       refused.getByText('Code must be 2–20 alphanumeric characters or hyphens.'),
     ).toBeDefined();
     expect(refused.getAllByRole('button')).toHaveLength(1);
-    // 3. One block: its fields in one titled block, one main.
+    // 3. One block: the own pages' head, its fields in one block, one main.
     const one = figure('One block');
-    expect(one.getAllByRole('heading', { level: 3 })).toHaveLength(1);
+    expect(one.getAllByRole('heading')).toHaveLength(1);
     const press = one.getByRole('button', { name: 'Update password' });
     expect(press.getAttribute('data-variant')).toBe('filled');
     expect(one.getAllByRole('button').filter((button) => button !== press)).toHaveLength(3);

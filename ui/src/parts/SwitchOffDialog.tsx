@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { Dialog } from '../components/organisms/Dialog';
 import { ICON_SIZES } from '../design-system/tokens';
 import { type PageProps, refusal } from '../page';
-import { spokenName } from '../staffNames';
+import { personLine, spokenName } from '../staffNames';
 
 /** Switching a person off, or back on, behind a confirm in a dialog, worded by the state they are in: off is the staff's one way out, so its last press is the danger, with no reason asked and the record, orders and history kept; back on is the same check with their old password. A newer record says so and the next press goes over it. */
 export function SwitchOffDialog({
@@ -18,7 +18,7 @@ export function SwitchOffDialog({
   onConflict,
 }: {
   page: PageProps;
-  person: Pick<Employee, 'id' | 'name' | 'shortName'>;
+  person: Pick<Employee, 'id' | 'name' | 'code' | 'shortName'>;
   version: string;
   /** Whether the person has left, so the dialog brings them back. */
   back: boolean;
@@ -58,7 +58,8 @@ export function SwitchOffDialog({
       opened
       onClose={onClose}
       sheet
-      title={t(back ? 'person.switchOnTitle' : 'person.switchOffTitle', { name: person.name })}
+      title={t(back ? 'person.switchOnTitle' : 'person.switchOffTitle')}
+      subject={personLine(person)}
       problem={problem ?? undefined}
       acts={{
         main: {

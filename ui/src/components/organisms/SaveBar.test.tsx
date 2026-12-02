@@ -65,14 +65,15 @@ describe('SaveBar', () => {
     expect(onUndo).toHaveBeenCalledOnce();
   });
 
-  it('reads Save on a phone, where the one main button is short', () => {
+  it('reads the same word on a phone, and pins itself with a spacer of its own height in the page', () => {
     window.matchMedia = vi.fn((query: string) => ({
       ...realMatchMedia(query),
       matches: query === PHONE_QUERY,
     }));
     bar();
 
-    expect(screen.getByRole('button', { name: 'Save' })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Save changes' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Save changes' })).toBeTruthy();
+    const spacer = screen.getByTestId('save-bar').previousElementSibling as HTMLElement;
+    expect(spacer.getAttribute('aria-hidden')).toBe('true');
   });
 });
