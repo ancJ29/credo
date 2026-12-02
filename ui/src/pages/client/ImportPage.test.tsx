@@ -9,6 +9,7 @@ import { DICTIONARIES } from '../../i18n';
 import { demoImportFile } from '../../importDemo';
 import { readFirstSheet, writeWorkbook } from '../../importFile';
 import { columnsOf, headingOf } from '../../importSheet';
+import { atWidth } from '../../../tests/width';
 
 const words = DICTIONARIES.en;
 const wordsVi = DICTIONARIES.vi;
@@ -736,6 +737,7 @@ function hash(text: string) {
 
 describe('the import page below a PC’s width', () => {
   it('stands under a note in the page’s frame, which the stylesheet shows below 1200 px: the page’s title, the words that the import is done on a computer, and the way back to the staff list; the page stays mounted', async () => {
+    atWidth('rows');
     openApp('/staff/import');
     const note = within(await screen.findByTestId('pc-only-note'));
     expect(note.getByRole('heading', { level: 2, name: words.import.title })).toBeTruthy();
@@ -748,6 +750,7 @@ describe('the import page below a PC’s width', () => {
   });
 
   it('speaks the note in Vietnamese too', async () => {
+    atWidth('rows');
     openApp('/staff/import', { language: 'vi' });
     expect(
       within(await screen.findByTestId('pc-only-note')).getByText(wordsVi.import.pcOnly),

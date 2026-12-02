@@ -265,4 +265,17 @@ describe('a person’s page on a tablet', () => {
       await screen.findByRole('dialog', { name: new RegExp(words.person.qrTitle) }),
     ).toBeTruthy();
   });
+
+  it('both forms of each sign-in act are drawn, and the stylesheet hides one (the words from the PC, the icon below it), so the first paint is the right one', async () => {
+    openApp(at('EMP-0002'), { signIns: true });
+    await heading('EMP-0002');
+
+    for (const name of [words.person.openQr, words.person.openPassword]) {
+      const [withWords, icon] = screen.getAllByRole('button', { name, hidden: true });
+      expect(withWords.textContent).toBe(name);
+      expect(withWords.className).toContain('mantine-visible-from-lg');
+      expect(icon.textContent).toBe('');
+      expect(icon.parentElement?.className).toContain('mantine-hidden-from-lg');
+    }
+  });
 });

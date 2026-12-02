@@ -12,15 +12,31 @@ export const onWidthChange = (fn: () => void) => {
   return () => void listeners.delete(fn);
 };
 
+/** jsdom reads no media query, so what Mantine's `visibleFrom` and `hiddenFrom` hide by one is hidden here by its own classes, at the width a test chose: from `sm` (48em) a phone is below, from `lg` (75em) a phone and a tablet are. */
+const hideByWidth = () => {
+  const id = 'width-hides';
+  const sheet =
+    document.getElementById(id) ?? document.head.appendChild(document.createElement('style'));
+  sheet.id = id;
+  const below = (from: 'sm' | 'lg') => (from === 'sm' ? current === 'phone' : current !== 'wide');
+  sheet.textContent = (['sm', 'lg'] as const)
+    .map((from) => `.mantine-${below(from) ? 'visible' : 'hidden'}-from-${from} { display: none; }`)
+    .join('\n');
+};
+
 /** Draws what follows at this width: the media queries the lists and sheets read answer for it. Lists already drawn hear it as a window's turning (wrap a change made after the draw in `act`). It lasts until the test ends. */
 export const atWidth = (width: Width) => {
   current = width;
+  hideByWidth();
   listeners.forEach((fn) => fn());
 };
+
+if (typeof document !== 'undefined') hideByWidth();
 
 /** The setup's end of each test: back to a PC. */
 export const backToWide = () => {
   current = 'wide';
+  hideByWidth();
   listeners.clear();
 };
 

@@ -522,6 +522,7 @@ describe('Gallery', () => {
     expect(stateNames()).toEqual(['Two languages']);
     // drawn in a phone-width frame, where the row is shown (it is hidden from the tablet up)
     const phone = part().getByTitle<HTMLIFrameElement>('Two languages, at the phone’s width');
+    atWidth('phone');
     act(() => {
       fireEvent.load(phone);
     });
@@ -1419,6 +1420,7 @@ describe('Gallery', () => {
     expect(stateNames()).toEqual(['Two languages']);
     // drawn in a phone-width frame, where the row is shown (it is hidden from the tablet up)
     const phone = part().getByTitle<HTMLIFrameElement>('Two languages, at the phone’s width');
+    atWidth('phone');
     act(() => {
       fireEvent.load(phone);
     });

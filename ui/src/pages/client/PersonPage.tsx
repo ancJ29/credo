@@ -10,8 +10,7 @@ import {
   type StaffSetup,
   staffConfig,
 } from '@credo/shared';
-import { Group, Stack } from '@mantine/core';
-import { useMediaQuery } from '@mantine/hooks';
+import { Box, Group, Stack } from '@mantine/core';
 import {
   IconFingerprint,
   IconKey,
@@ -42,7 +41,7 @@ import { PageTabs } from '../../components/organisms/PageTabs';
 import { SaveBar } from '../../components/organisms/SaveBar';
 import { PageState } from '../../components/organisms/PageState';
 import { Loaded } from '../../frame/Loaded';
-import { ICON_SIZES, TABLET_QUERY } from '../../design-system/tokens';
+import { ICON_SIZES } from '../../design-system/tokens';
 import { shownDay } from '../../day';
 import { type PageProps, refusal, useLoad } from '../../page';
 import { dropDoc, putDoc, useCopy } from '../../copies';
@@ -135,24 +134,25 @@ type FormProps = {
   onRefresh: () => Promise<unknown>;
 };
 
-/** A head act of the page: a framed button with its words, or on a tablet the same act as a framed icon named by them. */
+/** A head act of the page: a framed button with its words from the PC's width, and below it (a tablet's head is narrower) the same act as a framed icon named by them. Both are drawn and the stylesheet hides one, so the first paint is already the right one. */
 function HeaderAct({
   icon,
   label,
-  iconOnly,
   onClick,
 }: {
   icon: ReactNode;
   label: string;
-  iconOnly: boolean;
   onClick: () => void;
 }) {
-  return iconOnly ? (
-    <IconAction framed label={label} icon={icon} onClick={onClick} />
-  ) : (
-    <ActionButton meaning="other" icon={icon} onClick={onClick}>
-      {label}
-    </ActionButton>
+  return (
+    <>
+      <ActionButton meaning="other" icon={icon} onClick={onClick} visibleFrom="lg">
+        {label}
+      </ActionButton>
+      <Box hiddenFrom="lg">
+        <IconAction framed label={label} icon={icon} onClick={onClick} />
+      </Box>
+    </>
   );
 }
 
@@ -293,8 +293,6 @@ function PersonForm({
   // Each act of the header is shown to whom the server lets do it, as the person stands.
   const canSwitch = can(user, 'staff.canDelete');
   const phone = usePhone();
-  // A tablet's head is narrower than a PC's: the sign-in acts are icons there (named by their words), so the acts stay in one row at the name's right.
-  const tablet = useMediaQuery(TABLET_QUERY);
   // A phone has no menu: its acts are the grid's, and the code's change is in the sign-in tab.
   const more: MenuAct[] = phone
     ? []
@@ -358,7 +356,6 @@ function PersonForm({
         <HeaderAct
           icon={<IconQrcode size={ICON_SIZES.button} />}
           label={t('person.openQr')}
-          iconOnly={tablet}
           onClick={() => setDialog('qr')}
         />
       )}
@@ -366,7 +363,6 @@ function PersonForm({
         <HeaderAct
           icon={<IconLock size={ICON_SIZES.button} />}
           label={t('person.openPassword')}
-          iconOnly={tablet}
           onClick={() => setDialog('password')}
         />
       )}
