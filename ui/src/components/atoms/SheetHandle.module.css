@@ -1,0 +1,14 @@
+/* The grab handle every bottom sheet shares: a pill centred above the title row, the whole strip a pull target. */
+.handle {
+  display: flex;
+  justify-content: center;
+  padding: 8px 0 4px;
+  touch-action: none;
+}
+
+.grip {
+  width: 36px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--credo-border-strong);
+}

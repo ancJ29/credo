@@ -88,8 +88,10 @@ import {
   ListHeadStates,
   ListRowStates,
   PickerSheetStates,
+  MenuSheetStates,
   PlaceholderStates,
   PullMarkStates,
+  SheetHandleStates,
   SearchBoxStates,
   QuickActsStates,
   TitleRowStates,
@@ -1403,7 +1405,7 @@ export const ENTRIES: Entry[] = [
     name: 'SideSwitch',
     kind: 'Forms',
     description:
-      'A switch between the sides of one card: one of a few sides shown at a time, the chosen one marked, each side’s words on its own segment across the card’s width, and after them its count (what the side holds, in muted text) where it is given one. It is 44 px tall on a phone. It holds nothing: the screen says which side is chosen.',
+      'A switch between the sides of one card: one of a few sides shown at a time, the chosen one marked, each side’s words on its own segment across the card’s width, and after them its count (what the side holds, in muted text) where it is given one. Each segment is 44 px tall on a phone. It holds nothing: the screen says which side is chosen.',
     props: 'label: string · value: string · sides: Side[] · onChange: (value: string) => void',
     useWhen: [
       'One card shows the same kind of thing from two sides, as what was done to a person and what the person did.',
@@ -1693,8 +1695,8 @@ export const ENTRIES: Entry[] = [
     name: 'PhotoPreview',
     kind: 'Marks',
     description:
-      'A picture as it will be kept: the large square, and the small circle it becomes in a list, side by side and stacked on a phone, each under its words; the person’s letters stand where there is no picture.',
-    props: 'name: string · letters: string · photo?: string | null',
+      'A picture as it will be kept: the large square, and the small circle it becomes in a list, in one row at every width, each centred over its words, the small one level with the square’s middle; the person’s letters stand where there is no picture. The square’s words say it will be saved, so they show only once a picture is chosen (`chosen`, set unless said otherwise).',
+    props: 'name: string · letters: string · photo?: string | null · chosen?: boolean',
     useWhen: ['A person’s photo is chosen and the person sees what will be kept before saving it.'],
     dontUseWhen: [
       'A person beside their name: that is PersonAvatar’s.',
@@ -1952,7 +1954,7 @@ export const ENTRIES: Entry[] = [
     name: 'Dialog',
     kind: 'Overlays',
     description:
-      'The dialog an act on one record opens over its page: a title and the subject under it, what it holds, an optional problem and a foot of acts, or none when it is given none and its content holds its own buttons, the main last and a danger set at the start; a confirm adds a tile and the lines of what will happen. It is centred from 768 and fills the screen on a phone, its buttons at full width with the main on top; given `sheet` it is instead, on a phone, a bottom sheet as tall as what it holds (never over nine tenths of the screen), the page dimmed behind it.',
+      'The dialog an act on one record opens over its page: a title and the subject under it, what it holds, an optional problem and a foot of acts, or none when it is given none and its content holds its own buttons, the main last and a danger set at the start; a confirm adds a tile and the lines of what will happen. It is centred from 768 and fills the screen on a phone, its buttons at full width with the main on top; given `sheet` it is instead, on a phone, a bottom sheet as tall as what it holds (never over nine tenths of the screen), the page dimmed behind it, with the grab handle, the title row and the close every bottom sheet has.',
     props:
       'opened: boolean · onClose: () => void · title: string · subject?: string · acts?: DialogActs · problem?: string · confirm?: DialogConfirm · sheet?: boolean · children?: ReactNode',
     useWhen: [
@@ -1972,7 +1974,7 @@ export const ENTRIES: Entry[] = [
     name: 'FilterChip',
     kind: 'Buttons',
     description:
-      'One filter of a list as a chip: its name and a chevron while nothing is chosen ("Department ▾"), a check, the choice’s words and the chevron once one is ("✓ Warehouse ▾", in the brand’s tint), so the filter’s state is read without opening it. Pressing it asks the screen to open the filter’s sheet. It is 36 px drawn and 44 px to press, and a reader of the screen hears its name with the choice.',
+      'One filter of a list as a chip: its name and a chevron while nothing is chosen ("Department ▾"), a check, the choice’s words and the chevron once one is ("✓ Warehouse ▾", in the brand’s tint), so the filter’s state is read without opening it. Pressing it asks the screen to open the filter’s sheet. It is 44 px tall, and a reader of the screen hears its name with the choice.',
     props: 'label: string · value?: string · onClick: () => void',
     useWhen: ['A phone’s list can be narrowed by a filter that is not its status: one chip each.'],
     dontUseWhen: [
@@ -2014,6 +2016,21 @@ export const ENTRIES: Entry[] = [
     ],
     instead: 'PageState',
     states: PullMarkStates,
+  },
+  {
+    group: 'Atoms',
+    name: 'SheetHandle',
+    kind: 'Marks',
+    description:
+      'The grab handle at the top of every bottom sheet: a small pill, and a pull of the strip down closes the sheet unchanged.',
+    props: 'onClose: () => void',
+    useWhen: ['The top of a bottom sheet, above its title row.'],
+    dontUseWhen: [
+      'A drawer from the right edge: it has no handle.',
+      'A centred dialog: it has no handle.',
+    ],
+    instead: 'Sheet',
+    states: SheetHandleStates,
   },
   {
     group: 'Atoms',
@@ -2127,6 +2144,21 @@ export const ENTRIES: Entry[] = [
     ],
     instead: 'Sheet',
     states: PickerSheetStates,
+  },
+  {
+    group: 'Organisms',
+    name: 'MenuSheet',
+    kind: 'Overlays',
+    description:
+      'A menu on a phone, as a bottom sheet as tall as its rows (never over nine tenths of the screen) drawn where it stands, never in a portal: a grab handle, the menu’s name as its title with a close, and one row of 52 px an act, each a link to an address in the app or a button. A press on a row does it and closes the sheet; the scrim, the close, Escape and a pull down on the handle close it unchanged. It holds no state: the screen says whether it is open.',
+    props: 'opened: boolean · onClose: () => void · title: string · acts: MenuSheetAct[]',
+    useWhen: ['The header’s user menu on a phone: the person’s own pages and sign out.'],
+    dontUseWhen: [
+      'One value to pick for a filter: that is PickerSheet.',
+      'A menu on a screen from 768: that is a popover menu.',
+    ],
+    instead: 'PickerSheet',
+    states: MenuSheetStates,
   },
   {
     group: 'Organisms',
