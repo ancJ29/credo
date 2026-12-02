@@ -52,6 +52,8 @@ export function MorePage() {
             <IconChevronRight size={16} className={classes.go} />
           </UnstyledButton>
         ))}
+      </Paper>
+      <Paper withBorder>
         <UnstyledButton className={classes.moreRow} onClick={onSignOut}>
           <IconLogout size={20} stroke={1.6} aria-hidden />
           <span>{t('user.signOut')}</span>
