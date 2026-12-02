@@ -935,7 +935,7 @@ export const vi: Dictionary = {
     minutes: 'Quá nhiều lần thử sai. Vui lòng chờ {{count}} phút trước khi thử lại.',
   },
   ownPassword: {
-    title: 'Đổi mật khẩu cá nhân',
+    title: 'Đổi mật khẩu',
     text: 'Nhập mật khẩu hiện tại và mật khẩu mới. Mọi phiên đăng nhập trên thiết bị khác sẽ bị đăng xuất.',
     current: 'Mật khẩu hiện tại',
     new: 'Mật khẩu mới',
@@ -958,7 +958,7 @@ export const vi: Dictionary = {
     off: 'Công ty của bạn đã tắt khóa truy cập.',
   },
   ownPasskeys: {
-    title: 'Khóa truy cập của bạn',
+    title: 'Khóa truy cập',
     text: 'Mỗi khóa truy cập đăng nhập cho bạn trên thiết bị của nó bằng khuôn mặt, vân tay hoặc mã PIN. Mật khẩu của bạn vẫn dùng được.',
     none: 'Bạn chưa có khóa truy cập nào.',
     remove: 'Gỡ',

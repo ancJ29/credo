@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { DEMO_PERSON_PASSKEYS } from '@credo/shared/demo';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -196,7 +196,7 @@ describe('15: removing a passkey', () => {
     for (const one of [pc, iphone]) {
       await userEvent.click(removeOf(one.name));
       await userEvent.click(screen.getByRole('button', { name: words.ownPasskeys.removeConfirm }));
-      await screen.findByRole('status');
+      await waitFor(() => expect(screen.queryByText(words.ownPasskeys.removeAsk)).toBeNull());
     }
 
     expect(await screen.findByText(words.ownPasskeys.none)).toBeTruthy();

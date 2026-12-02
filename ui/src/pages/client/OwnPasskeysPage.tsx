@@ -3,12 +3,16 @@ import { Group, Stack, Table, Text } from '@mantine/core';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '../../api';
+import { IconPlus } from '@tabler/icons-react';
+import { ICON_SIZES } from '../../design-system/tokens';
+import { IconAction } from '../../components/atoms/IconAction';
+import { PageState } from '../../components/organisms/PageState';
 import { ActionButton } from '../../components/atoms/ActionButton';
 import { ActionRow } from '../../components/atoms/ActionRow';
 import { Tag } from '../../components/atoms/Tag';
 import { FormMessage } from '../../components/molecules/FormMessage';
 import { TableScroll } from '../../components/atoms/TableScroll';
-import { PageHeader } from '../../components/organisms/PageHeader';
+import { OwnHead } from './OwnHead';
 import { Panel } from '../../components/organisms/Panel';
 import { dayOf } from '../../day';
 import { Loaded } from '../../frame/Loaded';
@@ -50,6 +54,8 @@ export function OwnPasskeysPage(props: Props) {
   const [outcome, setOutcome] = useState<'removed' | 'failed' | null>(null);
   const [busy, setBusy] = useState(false);
   const list = left ?? loaded.data ?? [];
+  /** The add is offered once the list is read, where the company has passkeys on. */
+  const add = loaded.status === 'ready' && loaded.data !== null;
 
   async function remove(id: string) {
     setBusy(true);
@@ -83,7 +89,26 @@ export function OwnPasskeysPage(props: Props) {
 
   return (
     <Stack gap="lg" maw={720}>
-      <PageHeader title={t('ownPasskeys.title')} />
+      <OwnHead
+        title={t('ownPasskeys.title')}
+        phoneAct={
+          add && (
+            <IconAction
+              accent
+              to="/passkey"
+              label={t('ownPasskey.submit')}
+              icon={<IconPlus size={ICON_SIZES.bar} aria-hidden />}
+            />
+          )
+        }
+        act={
+          add && (
+            <ActionButton meaning={list.length === 0 ? 'main' : 'other'} to="/passkey">
+              {t('ownPasskey.submit')}
+            </ActionButton>
+          )
+        }
+      />
       <Loaded status={loaded.status} onRetry={loaded.reload}>
         {loaded.data === null ? (
           <FormMessage kind="warning">{t('ownPasskey.off')}</FormMessage>
@@ -97,7 +122,7 @@ export function OwnPasskeysPage(props: Props) {
               <FormMessage kind="error">{t('passkey.removeFailed')}</FormMessage>
             )}
             {list.length === 0 ? (
-              <Text>{t('ownPasskeys.none')}</Text>
+              <PageState state="empty">{t('ownPasskeys.none')}</PageState>
             ) : (
               <TableScroll>
                 <Table>
@@ -153,11 +178,6 @@ export function OwnPasskeysPage(props: Props) {
                 </Table>
               </TableScroll>
             )}
-            <ActionRow>
-              <ActionButton meaning={list.length === 0 ? 'main' : 'other'} to="/passkey">
-                {t('ownPasskey.submit')}
-              </ActionButton>
-            </ActionRow>
             {asking !== null && (
               <Panel>
                 <Stack gap="sm">
