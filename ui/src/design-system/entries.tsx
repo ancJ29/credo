@@ -1597,7 +1597,7 @@ export const ENTRIES: Entry[] = [
     props:
       'name: string · note?: string · mark?: string · tick?: Tick · open: boolean · onToggle: () => void · openLabel: string · children?: ReactNode',
     useWhen: [
-      'A list of units a person edits where they stand, a department or a company’s own field: the pencil opens its inputs under it.',
+      'A list of units a person edits where they stand, a department or a company’s own field: a press anywhere on the row opens its inputs under it.',
     ],
     dontUseWhen: [
       'A row that opens a page of its own: that is MenuRow’s.',

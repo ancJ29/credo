@@ -7,10 +7,11 @@ import {
   type StaffSetup,
   staffConfig,
 } from '@credo/shared';
-import { Group, NativeSelect, Stack, Text, TextInput } from '@mantine/core';
+import { NativeSelect, SimpleGrid, Stack, Text, TextInput } from '@mantine/core';
 import { ActionButton } from '../components/atoms/ActionButton';
+import { DeleteButton } from './DeleteButton';
 import { useTranslation } from 'react-i18next';
-import { WEIGHTS } from '../design-system/tokens';
+import { ROLES, SPACING, WEIGHTS } from '../design-system/tokens';
 
 type OptionDraft = { key: number; value: string; vi: string; en: string };
 
@@ -111,7 +112,7 @@ export function OwnFieldInputs({ field, onChange: changeField, nextKey }: Props)
     <Stack gap="sm">
       <TextInput
         label={t('setup.ownKey')}
-        description={field.fixed ? undefined : t('setup.ownKeyHint')}
+        description={t(field.fixed ? 'setup.ownKeyHintFixed' : 'setup.ownKeyHint')}
         required
         readOnly={field.fixed}
         value={field.id}
@@ -148,34 +149,45 @@ export function OwnFieldInputs({ field, onChange: changeField, nextKey }: Props)
                 ),
               });
             return (
-              <Group key={option.key} align="flex-end" wrap="wrap">
-                <TextInput
-                  label={t('setup.ownOptionValue')}
-                  value={option.value}
-                  onChange={(event) => changeOption({ value: event.currentTarget.value })}
-                />
-                <TextInput
-                  label={t('setup.ownOptionVi')}
-                  value={option.vi}
-                  onChange={(event) => changeOption({ vi: event.currentTarget.value })}
-                />
-                <TextInput
-                  label={t('setup.ownOptionEn')}
-                  value={option.en}
-                  onChange={(event) => changeOption({ en: event.currentTarget.value })}
-                />
-                <ActionButton
-                  meaning="quiet"
+              <Stack
+                key={option.key}
+                gap="xs"
+                p={SPACING.sm}
+                role="group"
+                aria-label={`${t('setup.ownOption')}: ${option.value || option.vi}`}
+                style={{
+                  border: `1px solid ${ROLES.border}`,
+                  borderRadius: 'var(--mantine-radius-md)',
+                }}
+              >
+                <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="xs">
+                  <TextInput
+                    label={t('setup.ownOptionValue')}
+                    value={option.value}
+                    onChange={(event) => changeOption({ value: event.currentTarget.value })}
+                  />
+                  <TextInput
+                    label={t('setup.ownOptionVi')}
+                    value={option.vi}
+                    onChange={(event) => changeOption({ vi: event.currentTarget.value })}
+                  />
+                  <TextInput
+                    label={t('setup.ownOptionEn')}
+                    value={option.en}
+                    onChange={(event) => changeOption({ en: event.currentTarget.value })}
+                  />
+                </SimpleGrid>
+                <DeleteButton
+                  name={option.vi || option.value || t('setup.ownOption')}
                   label={`${t('setup.ownOptionRemove')} ${option.value}`}
-                  onClick={() =>
+                  word={t('setup.ownOptionRemove')}
+                  onDelete={() =>
                     changeField({
                       options: field.options.filter((other) => other.key !== option.key),
                     })
                   }
-                >
-                  {t('setup.ownOptionRemove')}
-                </ActionButton>
-              </Group>
+                />
+              </Stack>
             );
           })}
           <ActionButton
