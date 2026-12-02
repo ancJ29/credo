@@ -62,6 +62,7 @@ import { PersonSignIn } from '../../parts/PersonSignIn';
 import { PhotoDialog } from '../../parts/PhotoDialog';
 import { type Draft, draftOf, flatOf } from '../../profileDraft';
 import { keepsPersonal, personalToSend, refusedPersonal } from '../../parts/personalFields';
+import { emailActKey } from '../../parts/emailAct';
 import { QrDialog } from '../../parts/QrDialog';
 import { SwitchOffDialog } from '../../parts/SwitchOffDialog';
 import {
@@ -310,7 +311,7 @@ function PersonForm({
         ...(user.root && working && !editing && fields.email
           ? [
               {
-                label: t(drawn.employee.email ? 'person.emailChange' : 'person.emailAdd'),
+                label: t(emailActKey(drawn.employee.email)),
                 icon: <IconMail size={ICON_SIZES.field} />,
                 onClick: () => setDialog('email'),
               },

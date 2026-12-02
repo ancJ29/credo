@@ -75,6 +75,7 @@ import {
 import { parseFormula } from '../../formula';
 import { columnsKey } from '../../columnsKey';
 import { ICON_SIZES, TYPE, WEIGHTS } from '../../design-system/tokens';
+import { emailActKey } from '../../parts/emailAct';
 import { ActionButton } from '../../components/atoms/ActionButton';
 import { PersonAvatar } from '../../components/atoms/PersonAvatar';
 import { StatusBadge } from '../../components/atoms/StatusBadge';
@@ -276,7 +277,7 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
         ...(may.email
           ? [
               {
-                label: t(person.email ? 'person.emailChange' : 'person.emailAdd'),
+                label: t(emailActKey(person.email)),
                 icon: <IconMail size={ICON_SIZES.field} />,
                 onClick: act(person.id, 'email'),
               },

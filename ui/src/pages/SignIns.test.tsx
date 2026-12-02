@@ -145,6 +145,31 @@ describe('an email on a person', () => {
     expect(screen.queryByRole('menuitem', { name: words.person.emailAdd })).toBeNull();
   });
 
+  it('C: A person who holds an email is offered to change it, never to add one, in the Sign-in tab, its dialog, the page’s menu and the list’s row menu', async () => {
+    const held = (spied: Spied, original: Api) => changeCopy(spied, original, withEmail);
+    const page = openApp(at('EMP-0002'), { override: held });
+    await toSignIn();
+    expect(screen.queryByRole('button', { name: words.person.emailAdd })).toBeNull();
+    await userEvent.click(await screen.findByRole('button', { name: words.person.emailChange }));
+    expect(
+      within(await screen.findByRole('dialog')).getByText(words.person.emailChange),
+    ).toBeTruthy();
+    await userEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: words.parts.cancel }),
+    );
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await userEvent.click(screen.getByRole('button', { name: words.person.moreActs }));
+    expect(screen.getByRole('menuitem', { name: words.person.emailChange })).toBeTruthy();
+    expect(screen.queryByRole('menuitem', { name: words.person.emailAdd })).toBeNull();
+    page.unmount();
+
+    openApp('/staff', { override: held });
+    const row = (await screen.findAllByText('Trần Văn Hùng')).at(-1)?.closest('tr') as HTMLElement;
+    await userEvent.click(within(row).getByRole('button', { name: words.person.moreActs }));
+    expect(screen.getByRole('menuitem', { name: words.person.emailChange })).toBeTruthy();
+    expect(screen.queryByRole('menuitem', { name: words.person.emailAdd })).toBeNull();
+  });
+
   it('C: A person’s page says it signs in with the email only while the company has the email sign-in on', async () => {
     const off = openApp(at('EMP-0002'), {
       override: (spied, original) =>
