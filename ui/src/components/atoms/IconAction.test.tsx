@@ -68,7 +68,7 @@ describe('IconAction', () => {
     expect(main.getAttribute('style') ?? '').not.toContain('credo-brand-text');
   });
 
-  it('is 44 px square on a phone and the height of a small input from 768', () => {
+  it('is 44 px square on a phone and a tablet and the height of a small input from 1200', () => {
     const wide = draw(<IconAction label="Act" icon={<svg />} onClick={vi.fn()} />);
     const size = () => screen.getByRole('button', { name: 'Act' }).getAttribute('style') ?? '';
     expect(size()).toContain('--ai-size: var(--ai-size-input-sm)');
@@ -76,6 +76,14 @@ describe('IconAction', () => {
     atWidth('phone');
     draw(<IconAction label="Act" icon={<svg />} onClick={vi.fn()} />);
     expect(size()).toContain('--ai-size: calc(2.75rem * var(--mantine-scale))');
+  });
+
+  it('is 44 px square on a tablet too', () => {
+    atWidth('rows');
+    draw(<IconAction label="Act" icon={<svg />} onClick={vi.fn()} />);
+    expect(screen.getByRole('button', { name: 'Act' }).getAttribute('style') ?? '').toContain(
+      '--ai-size: calc(2.75rem * var(--mantine-scale))',
+    );
   });
 
   it('as a record’s main act it is filled, even framed', () => {

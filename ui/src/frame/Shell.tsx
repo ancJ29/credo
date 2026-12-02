@@ -32,7 +32,7 @@ import { usePhone } from '../usePhone';
 import { MenuSheet } from '../components/organisms/MenuSheet';
 import { type MenuPage, PAGES } from '../nav';
 import { BRAND_GRADIENT, MENU_GRADIENT } from '../design-system/appTheme';
-import { WEIGHTS } from '../design-system/tokens';
+import { TABLET_QUERY, WEIGHTS } from '../design-system/tokens';
 
 /** How many pages the phone's bar holds before More. */
 export const BAR_PAGES = 4;
@@ -77,7 +77,7 @@ type Props = {
   menuLinks?: readonly { to: string; label: string }[];
   /** The address of the page the phone's More opens. */
   morePath?: string;
-  /** Whether the PC's side menu shows at first, as the device kept it; it shows when not said. */
+  /** Whether the PC's side menu shows at first, as the device kept it; it shows when not said. A tablet starts it closed whatever the device kept. */
   shown?: boolean;
   /** Told when a person hides or shows the side menu, so the device can keep it. */
   onShown?: (shown: boolean) => void;
@@ -174,7 +174,9 @@ export function Shell({
 }: Props) {
   const { t, i18n } = useTranslation();
   const current = i18n.language as Language;
-  const [shown, setShown] = useState(shownAtFirst);
+  // A tablet is not a squeezed PC: below 1200 the side menu starts closed on every load, the device's keeping aside, and a person's own choice holds for the visit alone.
+  const [onATablet] = useState(() => window.matchMedia(TABLET_QUERY).matches);
+  const [shown, setShown] = useState(shownAtFirst && !onATablet);
   const { pathname } = useLocation();
   const open = (path: string) => pathname === path || pathname.startsWith(`${path}/`);
   const barPages = pages.slice(0, BAR_PAGES);
@@ -212,7 +214,7 @@ export function Shell({
   );
   const toggle = () => {
     setShown(!shown);
-    onShown?.(!shown);
+    if (!onATablet) onShown?.(!shown);
   };
 
   return (

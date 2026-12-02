@@ -1,14 +1,19 @@
-/* A section's title with its line: beside it where the width allows, under it on a phone. */
+/* A section's title with its line: beside it where the width allows, under it on a phone and a tablet, whose width a title squeezed to its side would break mid-word. */
 .sectionHead {
   display: flex;
   flex-direction: column;
   gap: 2px;
 }
 
-@media (min-width: 48em) {
+@media (min-width: 75em) {
   .sectionHead[data-beside='true'] {
     flex-direction: row;
     justify-content: space-between;
     align-items: baseline;
+  }
+
+  /* The title keeps its words whole; the line takes what is left. */
+  .sectionHead[data-beside='true'] > :first-child {
+    flex: none;
   }
 }

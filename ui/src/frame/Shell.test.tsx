@@ -10,7 +10,7 @@ import { Providers } from './Providers';
 import { MemoryRouter } from 'react-router';
 import { shadesOf } from '../design-system/appTheme';
 import { onBrand } from '../design-system/onBrand';
-import { HEADER_WASHES, PHONE_QUERY } from '../design-system/tokens';
+import { HEADER_WASHES, PHONE_QUERY, TABLET_QUERY } from '../design-system/tokens';
 import { HeaderBrand, type Look, Shell } from './Shell';
 
 const frameCss = readFileSync(join(import.meta.dirname, 'frameLook.module.css'), 'utf8');
@@ -752,6 +752,39 @@ describe('Shell, the formatted name', () => {
 
     const plain = shell(['en']);
     expect(plain.container.querySelector('header h1')?.innerHTML).toBe('Minh Phát');
+  });
+});
+
+describe('the side menu on a tablet', () => {
+  const realMatchMedia = window.matchMedia.bind(window);
+  afterEach(() => {
+    window.matchMedia = realMatchMedia;
+  });
+
+  it('starts closed whatever the device kept, its button opens it for the visit, and the device is not told', async () => {
+    window.matchMedia = vi.fn((query: string) => ({
+      ...realMatchMedia(query),
+      matches: query === TABLET_QUERY,
+    }));
+    const onShown = vi.fn();
+    draw(
+      <Shell
+        brand={brand}
+        user="root"
+        languages={['en']}
+        onLanguage={vi.fn()}
+        onSignOut={vi.fn()}
+        shown
+        onShown={onShown}
+      >
+        <p>the page</p>
+      </Shell>,
+    );
+    expect(screen.getAllByRole('navigation', { name: words.nav.menu })).toHaveLength(1);
+
+    await userEvent.click(screen.getByRole('button', { name: words.nav.showMenu }));
+    expect(screen.getAllByRole('navigation', { name: words.nav.menu })).toHaveLength(2);
+    expect(onShown).not.toHaveBeenCalled();
   });
 });
 

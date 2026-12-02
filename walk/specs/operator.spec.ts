@@ -1,7 +1,7 @@
 import { type Language, STACK_ENV } from '@credo/shared';
 import { DICTIONARIES } from '@credo/ui/words';
 import { expect, type Locator, type Page, test } from '@playwright/test';
-import { boxFigures, required, shot, WIDTHS } from '../support';
+import { boxFigures, required, shot, showSideMenu, WIDTHS } from '../support';
 
 /**
  * The operator's walk: twenty-one screens, each in Vietnamese and in English at the three widths
@@ -113,6 +113,7 @@ async function walk(page: Page, language: Language, width: number) {
   await open(page, language, { path: '/operator/clients', operator: true });
   await expect(title(words.nav.clients)).toBeVisible();
   await expect(page.getByText('Bình An', { exact: true })).toBeVisible();
+  await showSideMenu(page, words);
   await expect(page.getByRole('navigation', { name: words.nav.menu })).toBeVisible();
   await at('op-5-dashboard');
 

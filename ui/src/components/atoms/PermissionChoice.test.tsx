@@ -32,4 +32,11 @@ describe('PermissionChoice', () => {
     const label = screen.getByText('Deny').closest('label')!;
     expect(label.getAttribute('style') ?? '').toContain('44');
   });
+
+  it('has each segment 44 px tall on a tablet, which keeps its natural width', () => {
+    atWidth('rows');
+    draw(<PermissionChoice label="Staff" value="allow" words={words} onChange={vi.fn()} />);
+
+    expect(screen.getByText('Deny').closest('label')?.getAttribute('style') ?? '').toContain('44');
+  });
 });

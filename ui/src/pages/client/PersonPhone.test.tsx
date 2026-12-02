@@ -250,3 +250,19 @@ describe('a person’s page on a phone', () => {
     expect(screen.getAllByText(words.person.note)).toHaveLength(1);
   });
 });
+
+describe('a person’s page on a tablet', () => {
+  it('the sign-in acts are framed icons named by their words, in one row with the edit and the “…” menu, and they open their dialogs', async () => {
+    atWidth('rows');
+    openApp(at('EMP-0002'), { signIns: true });
+    await heading('EMP-0002');
+
+    for (const name of [words.person.openQr, words.person.openPassword])
+      expect(screen.getByRole('button', { name }).textContent).toBe('');
+    expect(screen.getByRole('button', { name: words.person.edit })).toBeTruthy();
+    expect(screen.getByRole('button', { name: words.person.moreActs })).toBeTruthy();
+
+    await user.click(screen.getByRole('button', { name: words.person.openQr }));
+    expect(await screen.findByRole('dialog', { name: words.person.qrTitle })).toBeTruthy();
+  });
+});

@@ -13,7 +13,7 @@ import {
 } from '@credo/shared';
 import { DICTIONARIES, LANGUAGE_NAMES } from '@credo/ui/words';
 import { type APIRequestContext, expect, type Locator, type Page, test } from '@playwright/test';
-import { required, shot, userMenuRow, WIDTHS } from '../support';
+import { required, shot, showSideMenu, userMenuRow, WIDTHS } from '../support';
 
 /**
  * Piece 1's walk, the client's admin: twenty-two screens, each in Vietnamese and in English, each at
@@ -145,6 +145,7 @@ const fieldOf = (page: Page, label: string) =>
 /** Settings opened the way a person does at this width: the side menu on a PC and a tablet, "more" in the bar of a phone, whose menu is the bar. */
 async function openSettings(page: Page, words: (typeof DICTIONARIES)[Language], width: number) {
   if (width >= WIDTHS.tablet) {
+    await showSideMenu(page, words);
     await page
       .getByRole('navigation', { name: words.nav.menu })
       .getByRole('link', { name: words.nav.settings })
@@ -488,7 +489,9 @@ async function walk(page: Page, language: Language, width: number) {
   await saveButton(page, words, width).click();
   await expect(page.getByRole('status')).toHaveText(branded);
   if (width >= WIDTHS.tablet) {
-    await page.getByRole('button', { name: words.nav.hideMenu }).click();
+    // A tablet's menu starts closed, so it may be hidden to its icons already.
+    const hide = page.getByRole('button', { name: words.nav.hideMenu });
+    if (await hide.isVisible()) await hide.click();
     await expect(
       page
         .getByRole('navigation', { name: words.nav.menu })

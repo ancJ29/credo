@@ -30,6 +30,12 @@ export const PHONE_QUERY = '(max-width: 47.99em)';
 /** The width from which a list is a table: the `lg` break (75em), as `PHONE_QUERY` is below `sm`. Between the two a list is one row a record. */
 export const WIDE_QUERY = '(min-width: 75em)';
 
+/** Where a press is 44 px: a phone and a tablet, everything below the `lg` break (rule 26). */
+export const PRESS_QUERY = '(max-width: 74.99em)';
+
+/** A tablet's width: from `sm` (48em) to below the `lg` break. There the side menu starts closed and every press is 44 px, as on a phone. */
+export const TABLET_QUERY = '(min-width: 48em) and (max-width: 74.99em)';
+
 /** The icon sizes in px, by where the icon sits: a screen names the place, never the number. The
  * screens write the numbers today (the guideline's values page). */
 export const ICON_SIZES = { inline: 14, field: 16, button: 18, bar: 22, mark: 36 } as const;
