@@ -4,7 +4,6 @@ import { IconChevronRight } from '@tabler/icons-react';
 import type { ComponentType, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
-import { Tag } from '../components/atoms/Tag';
 import { PageHeader } from '../components/organisms/PageHeader';
 import { ICON_SIZES, TOKENS, TONES, TYPE, WEIGHTS } from '../design-system/tokens';
 import {
@@ -18,7 +17,7 @@ import {
 } from '../settingsGroups';
 import classes from './settings.module.css';
 
-/** One card of a landing, the whole of it a link: an icon tile, the name, what it is for and, under them, a live line of what is set now (with a swatch beside it where it has a colour) and a mark while it holds an unsaved change. A card still to come is muted, says so in `coming` (the tag's words) and still opens its page; `danger` draws the tile and the name in the danger tone. The root's Settings and the operator's company page draw their cards with it. */
+/** One card of a landing, the whole of it a link: an icon tile, the name, what it is for and, under them, a live line of what is set now (with a swatch beside it where it has a colour) and a mark while it holds an unsaved change. `danger` draws the tile and the name in the danger tone. The root's Settings and the operator's company page draw their cards with it. */
 export function LandingCard({
   to,
   icon: Icon,
@@ -27,7 +26,6 @@ export function LandingCard({
   line,
   swatch,
   unsaved,
-  coming,
   danger,
 }: {
   to: string;
@@ -39,11 +37,10 @@ export function LandingCard({
   swatch?: string;
   /** The mark's words while the card holds an unsaved change. */
   unsaved?: string;
-  coming?: string;
   danger?: boolean;
 }) {
   return (
-    <Link to={to} className={classes.card} data-coming={coming !== undefined}>
+    <Link to={to} className={classes.card}>
       <ThemeIcon
         variant="light"
         color={danger ? TONES.danger : undefined}
@@ -74,11 +71,7 @@ export function LandingCard({
           </Text>
         )}
       </span>
-      {coming === undefined ? (
-        <IconChevronRight size={18} className={classes.go} aria-hidden />
-      ) : (
-        <Tag meaning="info">{coming}</Tag>
-      )}
+      <IconChevronRight size={18} className={classes.go} aria-hidden />
     </Link>
   );
 }
