@@ -40,6 +40,9 @@ describe('Dialog', () => {
     expect(screen.getByText('Lan · EMP-0001').getAttribute('style')).toContain(
       `var(--mantine-spacing-${TOKENS.dialogSubjectGap})`,
     );
+    expect(screen.getByText('Lan · EMP-0001').getAttribute('style')).toContain(
+      TOKENS.dialogSubjectLine,
+    );
   });
 
   it('draws its title with the subject under it, and what it holds, as a dialog named by both', () => {

@@ -785,10 +785,9 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
   await personNamed(page, 'Nguyễn Thị Lan', language);
   await press(words.person.passkeysRemoveAll);
   await expect(
-    page.getByRole('button', {
-      name: words.person.passkeysConfirm,
-      exact: true,
-    }),
+    page
+      .getByRole('dialog')
+      .getByRole('button', { name: words.person.passkeysConfirm, exact: true }),
   ).toBeVisible();
   await at('staff-32-person-passkeys-asked');
 
@@ -796,7 +795,7 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
   await open(page, language, { path: '/staff' });
   await personNamed(page, 'Nguyễn Thị Lan', language);
   await press(words.person.passkeysRemoveAll);
-  await press(words.person.passkeysConfirm);
+  await pressInDialog(words.person.passkeysConfirm);
   await expect(page.getByRole('status')).toHaveText(
     words.person.passkeysRemoved.replace('{{name}}', 'Lan'),
   );

@@ -113,8 +113,14 @@ export const TOKENS = {
   badgeRadius: RADII.sm,
   /** A table row under the pointer: the brand's palest shade. */
   rowHover: 'var(--credo-brand-tint)',
-  /** A dialog's title: large, at `WEIGHTS.emphasis`. */
-  dialogTitle: { fontSize: 'var(--mantine-font-size-lg)', fontWeight: WEIGHTS.emphasis },
+  /** A dialog's title: large, at `WEIGHTS.emphasis`, its line a whole 28 px (the theme's 1.55 of 18 px is a fraction, which put a two-line header's lines and lower edge on a different pixel row from one draw to the next). */
+  dialogTitle: {
+    fontSize: 'var(--mantine-font-size-lg)',
+    fontWeight: WEIGHTS.emphasis,
+    lineHeight: '1.75rem',
+  },
+  /** The line of the subject under a dialog's title: a whole 20 px, for the same reason as the title's. */
+  dialogSubjectLine: '1.25rem',
   /** The gap between a dialog's title and the subject under it: the theme's `xs` step (8 px). */
   dialogSubjectGap: 'xs',
   /** A dialog's header: the legacy's padding, 12 above and below, 16 at the sides. */

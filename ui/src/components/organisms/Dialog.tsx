@@ -82,7 +82,13 @@ export function Dialog({
     <>
       {title}
       {subject !== undefined && (
-        <Text span display="block" mt={TOKENS.dialogSubjectGap} {...TYPE.caption}>
+        <Text
+          span
+          display="block"
+          mt={TOKENS.dialogSubjectGap}
+          lh={TOKENS.dialogSubjectLine}
+          {...TYPE.caption}
+        >
           {subject}
         </Text>
       )}
