@@ -611,8 +611,7 @@ describe('a code changed', () => {
           .replace('{{name}}', person('EMP-0008').name),
       ),
     ).toBeTruthy();
-    expect(screen.getByRole('dialog')).toBeTruthy();
-    expect(screen.getByText('EMP-0004')).toBeTruthy();
+    expect(within(screen.getByRole('dialog')).getByText('EMP-0004')).toBeTruthy();
   });
 
   it('A code the service says is taken whose holder the staff copy does not hold is refused in today’s words', async () => {

@@ -194,13 +194,13 @@ describe('a person’s permissions tab', () => {
 describe('a person’s passkeys', () => {
   it('Escape leaves the confirm as it was, with the passkeys still held', async () => {
     const { api } = openApp(at('EMP-0001'));
-    await toTab(words.person.tab.signIn);
     await user.click(await screen.findByRole('button', { name: words.person.passkeysRemoveAll }));
     expect(screen.getByRole('dialog')).toBeTruthy();
 
     await user.keyboard('{Escape}');
 
     expect(screen.queryByRole('dialog')).toBeNull();
+    await toTab(words.person.tab.signIn);
     expect(screen.getByText(words.person.passkeysCount).parentElement?.textContent).toContain('2');
     expect(api.removePersonPasskeys).not.toHaveBeenCalled();
   });

@@ -80,7 +80,9 @@ import { WaitingRows } from './SignUpStates';
 import { ColourButtons } from '../parts/ColourButtons';
 import { PALETTES } from './palettes';
 import { PICTURE, PICTURE_ON_COLOUR } from './Photos';
+import { DangerZone } from '../components/organisms/DangerZone';
 import { SAMPLES, useLanguage } from './samples';
+import { spokenName } from '../staffNames';
 import { ICON_SIZES, TONES, TYPE, WEIGHTS } from './tokens';
 
 /** The day, the request and the photo the phone page's samples hold: no real person's. */
@@ -1080,10 +1082,10 @@ function PasskeyList({ state }: { state: 'list' | 'asked' | 'removed' | 'renamin
   );
 }
 
-/** The Sign-in tab's passkeys line on a person's page, the root's: how many they hold and the press that opens the confirm; `asked` opens the confirm over the page, drawn once pressed. */
+/** The Sign-in tab's passkeys line on a person's page, the root's: how many they hold, and under it the danger zone's row that opens the confirm; `asked` opens the confirm over the page, drawn once pressed. */
 function PersonPasskeys({ asked }: { asked: boolean }) {
   const { t } = useTranslation();
-  const name = SAMPLES[useLanguage()].person;
+  const name = spokenName({ name: SAMPLES[useLanguage()].person, shortName: undefined });
   const [opened, setOpened] = useState(false);
   const close = () => setOpened(false);
   return (
@@ -1093,11 +1095,18 @@ function PersonPasskeys({ asked }: { asked: boolean }) {
           <DetailField label={t('person.passkeysCount')} value="2" />
           <Text {...TYPE.caption}>{t('person.passkeysWhat')}</Text>
           <Text {...TYPE.caption}>{t('person.passkeysText', { name })}</Text>
-          <ActionButton meaning="other" onClick={() => setOpened(true)}>
-            {asked ? t('person.passkeysAsk', { name }) : t('person.passkeysRemoveAll')}
-          </ActionButton>
         </Stack>
       </SectionCard>
+      <DangerZone
+        rows={[
+          {
+            title: asked ? t('person.passkeysAsk', { name }) : t('person.passkeysRemoveAll'),
+            line: t('person.passkeysLine'),
+            icon: <IconFingerprint size={ICON_SIZES.field} />,
+            onAct: () => setOpened(true),
+          },
+        ]}
+      />
       <Dialog
         opened={opened}
         onClose={close}
@@ -1174,7 +1183,7 @@ function RecordPage({ state }: { state: 'read' | 'editing' | 'lost' | 'phone' })
         <FieldPair>
           {field(t('person.name'), words.person, 'name')}
           {field(t('person.shortName'), words.shortName, 'shortName')}
-          {field(t('person.signInName'), words.codeValue, 'code')}
+          {field(t('person.code'), words.codeValue, 'code')}
           {field(t('person.department'), words.departmentValue, 'department')}
         </FieldPair>
       </SectionCard>

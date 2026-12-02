@@ -146,7 +146,7 @@ describe('a person’s page on a phone', () => {
     await heading('EMP-0006');
     await user.click(screen.getByRole('tab', { name: words.person.tab.signIn }));
 
-    await screen.findByText(words.person.signInName);
+    await screen.findByText(words.person.code);
     expect(screen.queryByRole('button', { name: words.person.openCode })).toBeNull();
   });
 
@@ -164,7 +164,6 @@ describe('a person’s page on a phone', () => {
     atWidth('phone');
     openApp(at('EMP-0001'));
     await heading('EMP-0001');
-    await user.click(screen.getByRole('tab', { name: words.person.tab.signIn }));
 
     await user.click(await screen.findByRole('button', { name: words.person.passkeysRemoveAll }));
     const dialog = await screen.findByRole('dialog');

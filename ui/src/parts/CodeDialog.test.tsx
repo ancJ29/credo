@@ -41,9 +41,10 @@ describe('CodeDialog', () => {
     expect(screen.getByRole('dialog', { name: new RegExp(words.codeTitle) })).toBeDefined();
     expect(screen.getByText(words.codeWarnTitle)).toBeDefined();
     expect(screen.getByText(words.codeWarn.replace('{{name}}', 'Lan'))).toBeDefined();
-    const current = screen.getByLabelText<HTMLInputElement>(words.codeCurrent);
-    expect(current.value).toBe('EMP-0001');
-    expect(current.readOnly).toBe(true);
+    // The current code is plain text under its label, not a box.
+    expect(screen.getByText(words.codeCurrent)).toBeDefined();
+    expect(screen.getByText('EMP-0001')).toBeDefined();
+    expect(screen.queryByLabelText(words.codeCurrent)).toBeNull();
     expect(screen.getByLabelText<HTMLInputElement>(words.codeNew).value).toBe('');
   });
 

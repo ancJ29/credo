@@ -128,7 +128,7 @@ export function QuickView({
     {
       title: t('staff.sectionSignIn'),
       fields: [
-        { label: t('person.signInName'), value: employee.code },
+        { label: t('person.code'), value: employee.code },
         {
           label: t('staff.password'),
           value: t(doc.signIn.ready ? 'staff.passwordSet' : 'staff.passwordNone'),
