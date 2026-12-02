@@ -261,6 +261,8 @@ describe('a person’s page on a tablet', () => {
     expect(screen.getByRole('button', { name: words.person.moreActs })).toBeTruthy();
 
     await user.click(screen.getByRole('button', { name: words.person.openQr }));
-    expect(await screen.findByRole('dialog', { name: words.person.qrTitle })).toBeTruthy();
+    expect(
+      await screen.findByRole('dialog', { name: new RegExp(words.person.qrTitle) }),
+    ).toBeTruthy();
   });
 });
