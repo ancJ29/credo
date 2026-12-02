@@ -18,6 +18,7 @@ import type { Language } from '@credo/shared';
 import { useTranslation } from 'react-i18next';
 import {
   IconBuilding,
+  IconDeviceDesktop,
   IconHistory,
   IconKey,
   IconKeyboard,
@@ -47,6 +48,7 @@ import { DoorPage } from '../components/organisms/DoorPage';
 import { PageHeader } from '../components/organisms/PageHeader';
 import { DangerZone } from '../components/organisms/DangerZone';
 import { SectionCard } from '../components/organisms/SectionCard';
+import { NoteBlock } from '../components/molecules/NoteBlock';
 import { CREDO_BRAND } from '../brand';
 import { headerLook } from '../frame/Shell';
 import { LANGUAGE_NAMES } from '../i18n';
@@ -431,6 +433,19 @@ function ActListSample() {
         ]}
       />
     </SectionCard>
+  );
+}
+
+/** The note of a page made for a PC alone, with its way back. */
+function NoteBlockSample() {
+  const { t } = useTranslation();
+  return (
+    <NoteBlock
+      icon={<IconDeviceDesktop size={ICON_SIZES.bar} />}
+      act={{ label: t('staff.back'), to: '/staff' }}
+    >
+      {t('import.pcOnly')}
+    </NoteBlock>
   );
 }
 
@@ -1755,6 +1770,26 @@ export const ENTRIES: Entry[] = [
         node: <DetailFieldSample />,
       },
       { name: 'With a mark', node: <DetailFieldMarkSample /> },
+    ],
+  },
+  {
+    group: 'Molecules',
+    name: 'NoteBlock',
+    kind: 'Messages',
+    description:
+      'A note that stands where a page has nothing else to show: its words in a muted panel beside an icon, and, where there is a way on, one button under the words.',
+    props: 'icon: ReactNode · children: string · act?: { label: string; to: string }',
+    useWhen: [
+      'A page is drawn only as a note, as the staff import below a PC’s width, and says where to go instead.',
+    ],
+    dontUseWhen: [
+      'The result of an act or a problem in a form: that is FormMessage’s.',
+      'A page that cannot load, or has nothing: that is PageState’s.',
+    ],
+    instead: 'FormMessage',
+    states: [
+      { name: 'With a way on', node: <NoteBlockSample /> },
+      { name: 'On a phone', node: <NoteBlockSample />, phone: true as const },
     ],
   },
   {
