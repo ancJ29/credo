@@ -58,6 +58,8 @@ describe('RecordList', () => {
     expect(row.getByTestId('lead-a')).toBeDefined();
     expect(row.getByText('TAG a')).toBeDefined();
     expect(row.getByText('CODE-a')).toBeDefined();
+    // a code never splits at its dash
+    expect(row.getByText('CODE-a').style.whiteSpace).toBe('nowrap');
     // two lines in one cell: the first plain, the second dimmed
     expect(row.getByText('Office').getAttribute('style') ?? '').not.toContain('dimmed');
     expect(row.getByText('Manager').getAttribute('style') ?? '').toContain('dimmed');

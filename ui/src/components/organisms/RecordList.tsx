@@ -47,6 +47,12 @@ export type RecordWords = {
   call: string;
 };
 
+/** The table's own columns start at these widths (px) whatever the rows hold, so a list's two views line up; the person's has room for a full name beside its avatar and never goes under its least. */
+const PERSON_WIDTH = 210;
+const PERSON_LEAST = 190;
+const STATUS_WIDTH = 140;
+const ACTS_WIDTH = 135;
+
 /** The records of a list at every width: from 1200 a table (the person, the columns it is given, the status and the quick acts as icons), from 768 one row a record, below 768 one card a record. A row keeps the first quick act and the card words it; the others join the top of the menu. Each record gives its parts and the list places them, in the same order at every width; a note under the list says what is shown. In the table a column may carry a control after its heading (a column menu), the person’s being `personControl`, and a list given `storeAs` lets each column be resized, the widths kept on this device only and by each column’s `id` where it has one, so a language switch keeps them. */
 export function RecordList({
   words,
@@ -122,10 +128,18 @@ export function RecordList({
       <DataTable
         storeAs={storeAs}
         columns={[
-          { id: 'person', heading: words.person, control: personControl },
+          {
+            id: 'person',
+            heading: words.person,
+            control: personControl,
+            width: PERSON_WIDTH,
+            least: PERSON_LEAST,
+          },
           ...columns,
-          ...(withStatus ? [{ id: 'status', heading: words.status, oneLine: true }] : []),
-          { id: 'acts', heading: words.acts, oneLine: true },
+          ...(withStatus
+            ? [{ id: 'status', heading: words.status, oneLine: true, width: STATUS_WIDTH }]
+            : []),
+          { id: 'acts', heading: words.acts, oneLine: true, width: ACTS_WIDTH },
         ]}
         rows={items.map((item) => ({
           key: item.key,
@@ -134,7 +148,10 @@ export function RecordList({
               {item.lead}
               <Stack gap={0}>
                 {name(item)}
-                <Text {...TYPE.caption}>{item.subtitle}</Text>
+                {/* A code never splits at its dash. */}
+                <Text {...TYPE.caption} style={{ whiteSpace: 'nowrap' }}>
+                  {item.subtitle}
+                </Text>
               </Stack>
             </Group>,
             ...item.cells.map((cell, at) =>

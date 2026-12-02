@@ -891,6 +891,8 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
                 {
                   id: 'unit',
                   heading: t('staff.colDepartmentPosition'),
+                  width: 150,
+                  least: 110,
                   control: (
                     <ColumnMenu
                       column={t('staff.colDepartmentPosition')}
@@ -905,10 +907,12 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
                     />
                   ),
                 },
-                { id: 'phone', heading: t('staff.colPhone'), oneLine: true },
+                { id: 'phone', heading: t('staff.colPhone'), oneLine: true, width: 115 },
                 ...columns.map((field) => ({
                   id: `field-${field.key}`,
                   heading: field.label[language],
+                  // As wide as its heading reads on one line, with its filter's button.
+                  width: field.label[language].length * 8 + 36,
                   control: filterMenu(field),
                 })),
               ]}
