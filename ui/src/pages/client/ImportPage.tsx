@@ -229,7 +229,15 @@ function ImportForm({
 
   return (
     <Stack gap="lg">
-      <BackLink href="/staff">{t('staff.back')}</BackLink>
+      <BackLink
+        href="/staff"
+        // Leaving while the import is sent loses its result.
+        onClick={(event) => {
+          if (status === 'busy') event.preventDefault();
+        }}
+      >
+        {t('staff.back')}
+      </BackLink>
       <div>
         <PageHeader title={t(rows ? 'import.previewTitle' : 'import.title')} />
         {!rows && <Text c="dimmed">{t('import.intro')}</Text>}
