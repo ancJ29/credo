@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { Dialog } from '../components/organisms/Dialog';
 import { ICON_SIZES } from '../design-system/tokens';
 import { type PageProps, refusal } from '../page';
-import { spokenName } from '../staffNames';
+import { personLine, spokenName } from '../staffNames';
 
 /** Deleting a person, the root's alone, behind a confirm in a dialog that says what goes (the lists, the search and the drivers to choose from), for a person still working that they are signed out at once, what stays (their orders and deliveries as written, their code never given again) and that there is no way back (for a person still working, with the advice to lock instead), with the last press, red, off until the staff code is typed (in any case, with spaces round it ignored). A newer record says so and the next press goes over it; one already deleted is the same end. */
 export function DeleteStaffDialog({
@@ -55,8 +55,8 @@ export function DeleteStaffDialog({
     <Dialog
       opened
       onClose={onClose}
-      title={t('person.deleteTitle', { name: person.name })}
-      subject={person.code}
+      title={t('person.deleteTitle')}
+      subject={personLine(person)}
       problem={problem ?? undefined}
       acts={{
         main: {

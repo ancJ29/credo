@@ -78,15 +78,23 @@ export function Dialog({
     <>
       {title}
       {subject !== undefined && (
-        <Text span display="block" {...TYPE.caption}>
+        <Text span display="block" mt={TOKENS.dialogSubjectGap} {...TYPE.caption}>
           {subject}
         </Text>
       )}
     </>
   );
   const asSheet = phone && sheet;
+  // A dialog with a box to type in opens with its first box focused, never the close X: Mantine's focus trap takes the element marked `data-autofocus`.
+  const markFirstBox = (form: HTMLFormElement | null) => {
+    form
+      ?.querySelector(
+        'input:not([type=hidden],[type=radio],[type=checkbox],[type=file],[type=button],[disabled]), textarea:not([disabled])',
+      )
+      ?.setAttribute('data-autofocus', '');
+  };
   const form = (
-    <form onSubmit={submit}>
+    <form ref={markFirstBox} onSubmit={submit}>
       <Stack justify="space-between" mih={phone && !sheet ? 'calc(100dvh - 96px)' : undefined}>
         <Stack>
           {confirm && (

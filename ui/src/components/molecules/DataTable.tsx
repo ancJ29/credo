@@ -41,7 +41,8 @@ export function DataTable({
     if (keep && storeAs) writeWidths(storeAs, next);
   };
   const reset = () => set({}, true);
-  const least = (at: number) => leastWidth(columns[at].heading, columns[at].control !== undefined);
+  const least = (at: number) =>
+    columns[at].least ?? leastWidth(columns[at].heading, columns[at].control !== undefined);
   const resize = (at: number, width: number, keep: boolean) =>
     set({ ...latest.current, [ids[at]]: Math.max(least(at), Math.round(width)) }, keep);
   const widthOf = (at: number, th: HTMLElement) =>
@@ -103,7 +104,7 @@ export function DataTable({
         <Table highlightOnHover>
           <Table.Thead>
             <Table.Tr>
-              {columns.map(({ heading, number, oneLine, control }, at) => (
+              {columns.map(({ heading, number, oneLine, control, width }, at) => (
                 <Table.Th
                   key={ids[at]}
                   ta={number ? 'right' : undefined}
@@ -114,7 +115,9 @@ export function DataTable({
                           position: 'relative',
                           ...(widths[ids[at]] !== undefined
                             ? { width: widths[ids[at]], minWidth: widths[ids[at]] }
-                            : {}),
+                            : width !== undefined
+                              ? { width, minWidth: least(at) }
+                              : {}),
                         }
                       : {}),
                   }}
@@ -161,6 +164,10 @@ export type Column = {
   number?: boolean;
   oneLine?: boolean;
   control?: ReactNode;
+  /** The width the column starts at, in px, where the table keeps widths: the same whatever the rows hold, so two views of one list line up. A width the person sets, or a reset, replaces or returns to it. */
+  width?: number;
+  /** The least the column may be drawn or resized to, in px, in place of the one its heading gives. */
+  least?: number;
 };
 
 /** A heading with a control: each part between “ · ” stays whole on one line, the separator ending the part before it, and the control follows the last word, so it never starts a line of its own. */

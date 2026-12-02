@@ -55,4 +55,33 @@ describe('SearchBox', () => {
 
     expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Search' }));
   });
+
+  it('has a clear x only where it is given words for it and the box holds words; it empties the box and says an empty search', async () => {
+    const onSearch = vi.fn();
+    function Clearing() {
+      const [typed, setTyped] = useState('la');
+      return (
+        <SearchBox
+          label="Search"
+          hint="Name"
+          typed={typed}
+          onType={setTyped}
+          onSearch={onSearch}
+          clear="Clear the words"
+        />
+      );
+    }
+    draw(<Clearing />);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Clear the words' }));
+
+    expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Search' }).value).toBe('');
+    expect(onSearch).toHaveBeenCalledExactlyOnceWith('');
+    expect(screen.queryByRole('button', { name: 'Clear the words' })).toBeNull();
+  });
+
+  it('has no clear x unless it is given words for it', () => {
+    draw(<Held onSearch={vi.fn()} />);
+    expect(screen.queryByRole('button')).toBeNull();
+  });
 });

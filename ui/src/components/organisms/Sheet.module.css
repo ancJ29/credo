@@ -21,3 +21,9 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* The head's tags read at the type table's 12 px (`xs`), not Mantine's 11 px badge, on a line tall enough for it. */
+.tags [data-status] {
+  --badge-fz: var(--mantine-font-size-xs) !important;
+  --badge-height: 22px !important;
+}

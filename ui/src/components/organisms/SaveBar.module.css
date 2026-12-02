@@ -1,13 +1,12 @@
-/* The save bar stays at the foot of the screen while its group scrolls; a phone's menu bar is above it. */
+/* The save bar is pinned to the foot of the screen, from the side menu's edge to the right edge and above a phone's menu bar; the page is padded by its height (the spacer in `SaveBar`), so it covers no box. AppShell's variables give the menu's width and the bar's height at each screen. */
 .bar {
-  position: sticky;
-  bottom: var(--mantine-spacing-md);
+  position: fixed;
+  inset-inline-start: var(--app-shell-navbar-offset, 0);
+  inset-inline-end: 0;
+  bottom: var(--app-shell-footer-offset, 0);
   z-index: 11;
-  border-color: var(--credo-brand-text);
-}
-
-@media (max-width: 47.99em) {
-  .bar {
-    bottom: 4.5rem;
-  }
+  border-radius: 0;
+  border-inline: 0;
+  border-bottom: 0;
+  border-top-color: var(--credo-brand-text);
 }

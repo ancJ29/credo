@@ -40,9 +40,9 @@ describe('DeleteStaffDialog', () => {
     const { call } = setup();
 
     const dialog = screen.getByRole('dialog', {
-      name: new RegExp(words.deleteTitle.replace('{{name}}', 'Đặng Hoài Nam')),
+      name: new RegExp(new RegExp(words.deleteTitle)),
     });
-    expect(within(dialog).getByText('EMP-0006')).toBeTruthy();
+    expect(within(dialog).getByText('Đặng Hoài Nam · EMP-0006')).toBeTruthy();
     expect(
       within(dialog)
         .getAllByRole('listitem')

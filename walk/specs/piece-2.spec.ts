@@ -246,9 +246,8 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
   /** A button of the open dialog: the page behind it may hold an act of the same name (the header's, in Vietnamese). */
   const pressInDialog = (name: string) =>
     page.getByRole('dialog').getByRole('button', { name, exact: true }).click();
-  /** The save bar's button as a person sees it at this width: "Save" on a phone, "Save changes" from a tablet up. */
-  const pressSave = () =>
-    press(width >= WIDTHS.tablet ? words.settings.save : words.settings.saveShort);
+  /** The save bar's button as a person sees it at this width: "Save changes" at every width. */
+  const pressSave = () => press(words.settings.save);
   /** A tab of the person's page. */
   const tab = (name: string) => page.getByRole('tab', { name, exact: true }).click();
   /** An act of the person page's ⋯ menu: the button of three dots, then the item. */

@@ -4,6 +4,7 @@ import {
   ColorInput,
   Group,
   Image,
+  Paper,
   NativeSelect,
   NumberInput,
   PasswordInput,
@@ -20,7 +21,6 @@ import {
   IconFingerprint,
   IconId,
   IconLanguage,
-  IconLock,
   IconLogin,
   IconNote,
   IconPackage,
@@ -28,6 +28,7 @@ import {
   IconPencil,
   IconPhone,
   IconPhoto,
+  IconPlus,
   IconQrcode,
   IconUser,
 } from '@tabler/icons-react';
@@ -68,6 +69,7 @@ import { PictureField } from '../parts/PictureField';
 import { DetailColumns, FieldPair } from '../parts/DetailCards';
 
 import { PageShell } from '../parts/PageShell';
+import { OwnHead } from '../pages/client/OwnHead';
 import { SettingsLanding } from '../parts/SettingsLanding';
 import { BackLink } from '../components/atoms/BackLink';
 import { settingsAddress } from '../settingsGroups';
@@ -432,26 +434,24 @@ function NewRecord({ refused }: { refused: boolean }) {
   );
 }
 
-/** A form of one block, as the own password's: the words under the title, the block's fields, one main. */
+/** A form of one block, as the own password's: the head the own pages share, the words under it, the block's fields, one main. */
 function OneBlock() {
   const { t } = useTranslation();
   const words = SAMPLES[useLanguage()];
   return (
-    <Stack p="md">
-      <PageShell title={t('ownPassword.title')} status="ready" subtitle={t('ownPassword.text')}>
-        <Stack gap="lg">
-          <SectionCard icon={<IconLock size={14} />} title={t('ownPassword.title')}>
-            <PasswordInput label={t('ownPassword.current')} defaultValue={words.secretValue} />
-            <FieldPair>
-              <PasswordInput label={t('ownPassword.new')} description={words.passwordHint} />
-              <PasswordInput label={t('ownPassword.again')} />
-            </FieldPair>
-          </SectionCard>
+    <Stack p="md" gap="md" maw={560}>
+      <OwnHead title={t('ownPassword.title')} />
+      <Text c="dimmed">{t('ownPassword.text')}</Text>
+      <Paper withBorder p="md">
+        <Stack gap="sm">
+          <PasswordInput label={t('ownPassword.current')} defaultValue={words.secretValue} />
+          <PasswordInput label={t('ownPassword.new')} description={words.passwordHint} />
+          <PasswordInput label={t('ownPassword.again')} />
           <ActionButton meaning="main" submit>
             {t('ownPassword.submit')}
           </ActionButton>
         </Stack>
-      </PageShell>
+      </Paper>
     </Stack>
   );
 }
@@ -928,7 +928,7 @@ function PasskeyToAdd() {
   const { t } = useTranslation();
   return (
     <Stack p="md" gap="lg">
-      <PageHeader title={t('ownPasskey.title')} />
+      <OwnHead title={t('ownPasskey.title')} />
       <Text c="dimmed">{t('ownPasskey.text')}</Text>
       <ActionRow>
         <ActionButton meaning="main" submit>
@@ -947,7 +947,7 @@ function PasskeyAdded() {
   const { t } = useTranslation();
   return (
     <Stack p="md" gap="lg">
-      <PageHeader title={t('ownPasskey.title')} />
+      <OwnHead title={t('ownPasskey.title')} />
       <FormMessage kind="success">{t('ownPasskey.added')}</FormMessage>
       <Text>{t('ownPasskey.addedText')}</Text>
       <ActionRow>
@@ -985,18 +985,26 @@ function PasskeyList({ state }: { state: 'list' | 'asked' | 'removed' | 'renamin
   const rows = state === 'removed' ? PASSKEYS.slice(0, 2) : PASSKEYS;
   return (
     <Stack p="md" gap="lg">
-      <PageHeader title={t('ownPasskeys.title')} />
+      <OwnHead
+        title={t('ownPasskeys.title')}
+        phoneAct={
+          <IconAction
+            accent
+            to="/passkey"
+            label={t('ownPasskey.submit')}
+            icon={<IconPlus size={ICON_SIZES.bar} aria-hidden />}
+          />
+        }
+        act={
+          <ActionButton meaning={state === 'empty' ? 'main' : 'other'} to="/passkey">
+            {t('ownPasskey.submit')}
+          </ActionButton>
+        }
+      />
       <Text c="dimmed">{t('ownPasskeys.text')}</Text>
       {state === 'removed' && <FormMessage kind="success">{t('ownPasskeys.removed')}</FormMessage>}
       {state === 'empty' ? (
-        <>
-          <Text>{t('ownPasskeys.none')}</Text>
-          <ActionRow>
-            <ActionButton meaning="main" to="/passkey" icon={<IconFingerprint size={18} />}>
-              {t('ownPasskey.submit')}
-            </ActionButton>
-          </ActionRow>
-        </>
+        <PageState state="empty">{t('ownPasskeys.none')}</PageState>
       ) : (
         <TableScroll>
           <Table>
@@ -1043,13 +1051,6 @@ function PasskeyList({ state }: { state: 'list' | 'asked' | 'removed' | 'renamin
             </Table.Tbody>
           </Table>
         </TableScroll>
-      )}
-      {state !== 'empty' && (
-        <ActionRow>
-          <ActionButton meaning="other" to="/passkey">
-            {t('ownPasskey.submit')}
-          </ActionButton>
-        </ActionRow>
       )}
       {state === 'asked' && (
         <Panel>

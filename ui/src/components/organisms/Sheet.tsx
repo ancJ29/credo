@@ -7,6 +7,9 @@ import { useMatches } from '../atoms/useMatches';
 import { DetailField, type Mark } from '../molecules/DetailField';
 import classes from './Sheet.module.css';
 
+// The close's press: 44 px square (rule 26).
+const CLOSE_SIZE = 44;
+
 // One act of the sheet’s row: its words and icon, and what it does or the address it follows.
 export type SheetAct = { label: string; icon: ReactNode; onClick?: () => void; href?: string };
 
@@ -74,11 +77,15 @@ export function Sheet({
               {lead}
               <Stack gap={4}>
                 <Drawer.Title fw={WEIGHTS.emphasis}>{title}</Drawer.Title>
-                {tags && <Group gap="xs">{tags}</Group>}
+                {tags && (
+                  <Group gap="xs" className={classes.tags}>
+                    {tags}
+                  </Group>
+                )}
                 {line && <Text {...TYPE.caption}>{line}</Text>}
               </Stack>
             </Group>
-            <Drawer.CloseButton aria-label={t('parts.close')} />
+            <Drawer.CloseButton aria-label={t('parts.close')} size={CLOSE_SIZE} />
           </Drawer.Header>
           <Drawer.Body className={classes.body}>
             <Stack gap="lg">

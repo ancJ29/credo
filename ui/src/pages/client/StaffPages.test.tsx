@@ -298,9 +298,17 @@ describe('the staff list', () => {
       screen.getByText(words.staff.summary.replace('{{working}}', '7').replace('{{left}}', '1')),
     ).toBeTruthy();
     expect(
-      screen.getByText(words.staff.noteShown.replace('{{shown}}', '7').replace('{{total}}', '8')),
+      screen.getByText(words.staff.noteShown.replace('{{shown}}', '7').replace('{{total}}', '7')),
     ).toBeTruthy();
     expect(screen.queryByText(words.staff.noteLeftLast)).toBeNull();
+
+    // the locked side counts against its own one person
+    await user.selectOptions(screen.getByLabelText(words.staff.status), words.staff.statusInactive);
+    expect(
+      await screen.findByText(
+        words.staff.noteShown.replace('{{shown}}', '1').replace('{{total}}', '1'),
+      ),
+    ).toBeTruthy();
 
     await user.selectOptions(screen.getByLabelText(words.staff.status), words.staff.statusAll);
 
@@ -308,6 +316,31 @@ describe('the staff list', () => {
       screen.getByText(words.staff.noteShown.replace('{{shown}}', '8').replace('{{total}}', '8')),
     ).toBeTruthy();
     expect(screen.getByText(words.staff.noteLeftLast)).toBeTruthy();
+  });
+
+  it('Above a phone, while the search or a department narrows, a foot says how many of the people in this side show and “Clear filters” clears them, never the status; the search box has a clear x', async () => {
+    openApp('/staff?status=inactive');
+    await rowOf('Hoàng Gia Huy');
+    expect(screen.queryByText(words.staff.filtersClear)).toBeNull();
+
+    await user.selectOptions(screen.getByLabelText(words.staff.filterDepartment), 'Kho');
+    expect(
+      await screen.findByText(
+        words.staff.shownOf.replace('{{shown}}', '1').replace('{{total}}', '1'),
+      ),
+    ).toBeTruthy();
+    expect(screen.getByText(words.staff.noteOpen)).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: words.staff.filtersClear }));
+    await waitFor(() => expect(screen.queryByText(words.staff.noteOpen)).toBeNull());
+    expect(screen.getByLabelText<HTMLSelectElement>(words.staff.status).value).toBe('inactive');
+
+    const box = screen.getByRole<HTMLInputElement>('textbox', { name: words.staff.search });
+    // one placeholder at every width (the phone's box reads the same word)
+    expect(box.placeholder).toBe(words.staff.searchPlaceholder);
+    await user.type(box, 'Huy');
+    await user.click(screen.getByRole('button', { name: words.staff.searchClear }));
+    expect(box.value).toBe('');
+    expect(screen.queryByRole('button', { name: words.staff.searchClear })).toBeNull();
   });
 
   it('A switch asks first: a press opens the confirm and the switch stays on, a cancel leaves it, and a confirm switches the person off in the list', async () => {
@@ -321,9 +354,7 @@ describe('the staff list', () => {
     await user.click(switchOf());
 
     const dialog = within(await screen.findByRole('dialog'));
-    expect(
-      dialog.getByText(words.person.switchOffTitle.replace('{{name}}', 'Đặng Hoài Nam')),
-    ).toBeTruthy();
+    expect(dialog.getByText(new RegExp(words.person.switchOffTitle))).toBeTruthy();
     expect(switchOf().checked).toBe(true);
     expect(api.archiveEmployee).not.toHaveBeenCalled();
     await user.click(dialog.getByRole('button', { name: words.parts.cancel }));
@@ -1371,7 +1402,7 @@ describe('a person’s page', () => {
     await user.click(screen.getByRole('button', { name: words.person.moreActs }));
     expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
       words.person.openCode,
-      words.person.emailOpen,
+      words.person.emailAdd,
     ]);
     // the lock is the danger zone's, on the profile tab, never the menu's
     expect(screen.getByRole('button', { name: words.person.switchOff })).toBeTruthy();
@@ -1421,7 +1452,7 @@ describe('a person’s page', () => {
     await fromZone(words.person.switchOff);
     expect(
       screen.getByRole('dialog', {
-        name: words.person.switchOffTitle.replace('{{name}}', 'Đặng Hoài Nam'),
+        name: new RegExp(words.person.switchOffTitle),
       }),
     ).toBeTruthy();
     expect(api.archiveEmployee).not.toHaveBeenCalled();
@@ -1477,7 +1508,7 @@ describe('a person’s page', () => {
     await user.click(screen.getByRole('button', { name: words.person.switchOn }));
     expect(
       screen.getByRole('dialog', {
-        name: words.person.switchOnTitle.replace('{{name}}', 'Hoàng Gia Huy'),
+        name: new RegExp(words.person.switchOnTitle),
       }),
     ).toBeTruthy();
     expect(api.restoreEmployee).not.toHaveBeenCalled();
@@ -1538,7 +1569,7 @@ describe('a person’s page', () => {
     await user.click(screen.getByRole('button', { name: wordsVi.person.switchOn }));
     expect(
       screen.getByRole('dialog', {
-        name: wordsVi.person.switchOnTitle.replace('{{name}}', 'Hoàng Gia Huy'),
+        name: new RegExp(wordsVi.person.switchOnTitle),
       }),
     ).toBeTruthy();
     expect(inDialog().getByRole('button', { name: wordsVi.person.switchOnConfirm })).toBeTruthy();

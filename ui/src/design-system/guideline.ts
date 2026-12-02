@@ -1776,6 +1776,7 @@ export const GUIDELINE: {
           from: [
             { table: 'TOKENS', key: 'dialogTitle' },
             { table: 'TOKENS', key: 'dialogHeader' },
+            { table: 'TOKENS', key: 'dialogSubjectGap' },
             { table: 'WEIGHTS', key: 'emphasis' },
           ],
         },
