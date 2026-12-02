@@ -168,6 +168,10 @@ export function Dialog({
       // does, past the side menu's padding, and a dialog at 768 hangs off the right of the screen. Pinned to the screen's edge.
       styles={{ inner: { insetInlineStart: 0 } }}
       fullScreen={phone}
+      // A held dialog is shut only by its own act.
+      closeOnClickOutside={!hold}
+      closeOnEscape={!hold}
+      withCloseButton={!hold}
       closeButtonProps={{ 'aria-label': t('parts.close') }}
       title={heading}
     >

@@ -204,4 +204,19 @@ describe('PasswordDialog', () => {
 
     expect(onClose).toHaveBeenCalledOnce();
   });
+
+  it('on a PC keeps the shown password through a click on the overlay and Escape, with no close X, and closes it by Done', async () => {
+    const { onClose } = setup();
+    await press(words.passwordSet);
+    await screen.findByText(words.passwordOnce);
+
+    await user.click(document.querySelector('.mantine-Modal-overlay')!);
+    await user.keyboard('{Escape}');
+
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.getByText(words.passwordOnce)).toBeDefined();
+    expect(screen.queryByRole('button', { name: DICTIONARIES.en.parts.close })).toBeNull();
+    await press(DICTIONARIES.en.parts.done);
+    expect(onClose).toHaveBeenCalledOnce();
+  });
 });
