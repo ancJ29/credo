@@ -50,6 +50,11 @@ describe('DeleteButton', () => {
     expect(onDelete).not.toHaveBeenCalled();
 
     await userEvent.click(screen.getByRole('button', { name: 'Delete Kho' }));
+    await userEvent.keyboard('{Escape}');
+    expect(screen.queryByText(words.deleteGone.replace('{{name}}', 'Kho'))).toBeNull();
+    expect(onDelete).not.toHaveBeenCalled();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Delete Kho' }));
     await userEvent.click(screen.getByRole('button', { name: words.remove }));
     expect(onDelete).toHaveBeenCalledTimes(1);
   });
