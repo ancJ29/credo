@@ -1415,6 +1415,16 @@ describe('Gallery', () => {
     ).toBeDefined();
     cleanup();
 
+    open(`${BASE}/organisms/menu-sheet`);
+    expect(stateNames()).toEqual(['Opened by the user mark']);
+    const menu = framed('Opened by the user mark, at the phone’s width');
+    expect(menu.queryByRole('dialog')).toBeNull();
+    fireEvent.click(menu.getByRole('button', { name: SAMPLES.vi.person }));
+    expect(menu.getByRole('dialog', { name: SAMPLES.vi.person })).toBeDefined();
+    fireEvent.click(menu.getByRole('button', { name: words.parts.close }));
+    await waitFor(() => expect(menu.queryByRole('dialog')).toBeNull());
+    cleanup();
+
     open(`${BASE}/atoms/list-row`);
     expect(stateNames()).toEqual(['Plain', 'Placeholder', 'With a tag', 'Swiped open']);
     const placeholder = framed('Placeholder, at the phone’s width');

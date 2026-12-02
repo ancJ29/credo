@@ -8,7 +8,7 @@ import {
   type StaffSetup,
   staffConfig,
 } from '@credo/shared';
-import { Group, NativeSelect, Pill, Stack } from '@mantine/core';
+import { Group, NativeSelect, Pill, Stack, Text } from '@mantine/core';
 import { useWide } from '../../useWide';
 import { usePhone } from '../../usePhone';
 import { ColumnMenu } from '../../components/molecules/ColumnMenu';
@@ -74,7 +74,7 @@ import {
 } from '../../staffFilter';
 import { parseFormula } from '../../formula';
 import { columnsKey } from '../../columnsKey';
-import { ICON_SIZES } from '../../design-system/tokens';
+import { ICON_SIZES, TYPE, WEIGHTS } from '../../design-system/tokens';
 import { ActionButton } from '../../components/atoms/ActionButton';
 import { PersonAvatar } from '../../components/atoms/PersonAvatar';
 import { StatusBadge } from '../../components/atoms/StatusBadge';
@@ -341,6 +341,9 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
   // A column's sort, in the heading's button: one column at a time.
   // An own field's filter, in the heading's button, by its kind: a choice or a text gets the list of
   // values, a date or a number the formula.
+  // The empty cell of an own field, as the department's and the position's: "Chưa có <the field's name>" (rule 12).
+  const blankOf = (field: CustomField) =>
+    t('staff.noValueOf', { field: lowerFirst(field.label[language], language) });
   const filterMenu = (field: CustomField) => {
     const column = field.label[language];
     if (takesValues(field)) {
@@ -349,7 +352,7 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
         <ColumnMenu
           column={column}
           values={{
-            options: [...options, ...(blank ? [{ value: BLANK, label: t('column.blank') }] : [])],
+            options: [...options, ...(blank ? [{ value: BLANK, label: blankOf(field) }] : [])],
             chosen: criteria.values[field.key] ?? [],
           }}
           onValues={(chosen) =>
@@ -387,7 +390,7 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
     chosen
       .map((value) =>
         value === BLANK
-          ? t('column.blank')
+          ? blankOf(field)
           : field.kind === 'choice'
             ? field.options.find((option) => option.value === value)!.label[language]
             : value,
@@ -436,6 +439,7 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
       typed={typed}
       onType={setTyped}
       onSearch={(q) => narrow({ q })}
+      clear={t('staff.searchClear')}
     />
   );
   // A choice's select, where the headings have no room (below 1200): its "all", its options, the empty
@@ -465,7 +469,7 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
             value: option.value,
             label: option.label[language],
           })),
-          ...(blank ? [{ value: BLANK, label: t('column.blank') }] : []),
+          ...(blank ? [{ value: BLANK, label: blankOf(field) }] : []),
           ...(chosen.length > 1
             ? [{ value: MANY, label: t('column.chosen', { count: chosen.length }), disabled: true }]
             : []),
@@ -551,9 +555,7 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
         choices: [
           { value: '', label: pickAll, count: counts.all },
           ...options.map(({ value, label }) => ({ value, label, count: counts.by[value] ?? 0 })),
-          ...(blank
-            ? [{ value: BLANK, label: t('column.blank'), count: counts.by[BLANK] ?? 0 }]
-            : []),
+          ...(blank ? [{ value: BLANK, label: blankOf(field), count: counts.by[BLANK] ?? 0 }] : []),
         ],
         // Two or more chosen on a PC check no row; a pick replaces the set.
         chosen: chosen.length === 0 ? '' : chosen.length === 1 ? chosen[0] : MANY,
@@ -612,10 +614,17 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
   const picked = picking && phoneChips.find((chip) => chip.key === picking.key);
   const phoneNarrowed =
     phoneChips.some((chip) => chip.value !== undefined) || criteria.q.trim() !== '';
+  // Above a phone: the same foot as a phone's, while the search, a department, a position, a value or a formula narrows (never the status or the sort).
+  const narrowed =
+    criteria.q.trim() !== '' ||
+    criteria.department !== '' ||
+    criteria.position !== '' ||
+    Object.values(criteria.values).some((chosen) => chosen.length > 0) ||
+    Object.values(criteria.formulas).some((typed) => typed.trim() !== '');
   const sides = countsByStatus(everyone, seen, shownBy);
-  // The foot: the shown over everyone in the status chosen.
+  // The foot: the shown over everyone in the status chosen (every person under "all").
   const inStatus = everyone.filter(
-    (person) => person.archived === (seen.status === 'inactive'),
+    (person) => seen.status === 'all' || person.archived === (seen.status === 'inactive'),
   ).length;
   const groups: RowGroup[] = groupsOf(found, shownBy).map((group) => ({
     key: group.key,
@@ -830,7 +839,7 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
             words={{
               open: t('staff.searchOpen'),
               box: t('staff.search'),
-              hint: t('staff.searchShort'),
+              hint: t('staff.searchPlaceholder'),
               cancel: t('parts.cancel'),
             }}
             add={add ? { label: t('staff.add'), to: `/staff/new${search}` } : undefined}
@@ -888,6 +897,8 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
                 {
                   id: 'unit',
                   heading: t('staff.colDepartmentPosition'),
+                  width: 150,
+                  least: 110,
                   control: (
                     <ColumnMenu
                       column={t('staff.colDepartmentPosition')}
@@ -902,16 +913,32 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
                     />
                   ),
                 },
-                { id: 'phone', heading: t('staff.colPhone'), oneLine: true },
+                { id: 'phone', heading: t('staff.colPhone'), oneLine: true, width: 115 },
                 ...columns.map((field) => ({
                   id: `field-${field.key}`,
                   heading: field.label[language],
+                  // As wide as its heading reads on one line, with its filter's button.
+                  width: field.label[language].length * 8 + 36,
                   control: filterMenu(field),
                 })),
               ]}
               items={people.map(itemOf)}
+              foot={
+                narrowed ? (
+                  <>
+                    <Text {...TYPE.caption} fw={WEIGHTS.label}>
+                      {t('staff.shownOf', { shown: people.length, total: inStatus })}
+                    </Text>
+                    <ActionButton meaning="quiet" onClick={clearNarrowing}>
+                      {t('staff.filtersClear')}
+                    </ActionButton>
+                  </>
+                ) : undefined
+              }
               note={[
-                t('staff.noteShown', { shown: people.length, total: everyone.length }),
+                narrowed
+                  ? t('staff.noteOpen')
+                  : t('staff.noteShown', { shown: people.length, total: inStatus }),
                 ...(criteria.status === 'all' ? [t('staff.noteLeftLast')] : []),
               ]}
             />
