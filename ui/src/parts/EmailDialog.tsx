@@ -56,7 +56,7 @@ export function EmailDialog({
     <Dialog
       opened
       onClose={onClose}
-      title={t('person.emailTitle')}
+      title={t(person.email ? 'person.emailChange' : 'person.emailAdd')}
       subject={person.name}
       problem={problem ?? undefined}
       acts={{

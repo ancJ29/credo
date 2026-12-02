@@ -12,6 +12,7 @@ import {
 } from '@credo/shared';
 import { Group, Stack } from '@mantine/core';
 import {
+  IconFingerprint,
   IconKey,
   IconLock,
   IconLockOpen,
@@ -45,6 +46,7 @@ import { shownDay } from '../../day';
 import { type PageProps, refusal, useLoad } from '../../page';
 import { dropDoc, putDoc, useCopy } from '../../copies';
 import { CodeDialog } from '../../parts/CodeDialog';
+import { PasskeysDialog } from '../../parts/PasskeysDialog';
 import { DeleteStaffDialog } from '../../parts/DeleteStaffDialog';
 import { EmailDialog } from '../../parts/EmailDialog';
 import { mergeExtra, ownStored, refusedFields } from '../../parts/ownFields';
@@ -61,7 +63,14 @@ import { type Draft, draftOf, flatOf } from '../../profileDraft';
 import { keepsPersonal, personalToSend, refusedPersonal } from '../../parts/personalFields';
 import { QrDialog } from '../../parts/QrDialog';
 import { SwitchOffDialog } from '../../parts/SwitchOffDialog';
-import { callHref, movedFields, phoneShown, shortNameShown, unitName } from '../../staffNames';
+import {
+  callHref,
+  movedFields,
+  phoneShown,
+  shortNameShown,
+  spokenName,
+  unitName,
+} from '../../staffNames';
 
 type SaveOutcome = 'saved' | 'failed' | 'forbidden' | 'conflict' | null;
 
@@ -162,8 +171,10 @@ function PersonForm({
   const [own, setOwn] = useState(drawn.employee.permissions);
   // The dialog a header act opened over the page, if one is.
   const [dialog, setDialog] = useState<
-    'password' | 'qr' | 'code' | 'email' | 'photo' | 'switch' | 'delete' | null
+    'password' | 'qr' | 'code' | 'email' | 'photo' | 'switch' | 'delete' | 'passkeys' | null
   >(null);
+  // The passkeys the root just removed: said on the page, where the danger zone's act was.
+  const [keysRemoved, setKeysRemoved] = useState(false);
 
   // A value refused after a try is said at its field until it fits.
   const refusedOwn = tried ? refusedFields(customFields, draft.own, first.own) : [];
@@ -285,6 +296,16 @@ function PersonForm({
   // The dangerous acts are the zone's alone, on the profile tab, and not while the details are boxes:
   // the lock for whoever may, the delete for the root, locked person or not.
   const dangerRows: DangerRow[] = [
+    ...(user.root && passkeys !== null && passkeys > 0
+      ? [
+          {
+            title: t('person.passkeysRemoveAll'),
+            line: t('person.passkeysLine'),
+            icon: <IconFingerprint size={ICON_SIZES.field} />,
+            onAct: () => setDialog('passkeys'),
+          },
+        ]
+      : []),
     ...(canSwitch && working
       ? [
           {
@@ -450,7 +471,6 @@ function PersonForm({
           setup={setup}
           ready={ready}
           passkeys={passkeys}
-          onPasskeysRemoved={onPasskeysRemoved}
           onOpenEmail={() => setDialog('email')}
           onOpenCode={
             phone && user.root && working && !editing ? () => setDialog('code') : undefined
@@ -569,6 +589,11 @@ function PersonForm({
         </FormMessage>
       )}
       {outcome === 'saved' && <FormMessage kind="saved">{t('person.saved')}</FormMessage>}
+      {keysRemoved && (
+        <FormMessage kind="saved">
+          {t('person.passkeysRemoved', { name: spokenName(employee) })}
+        </FormMessage>
+      )}
       {codeChanged !== null && (
         <FormMessage kind="saved">{t('person.codeChanged', { code: codeChanged })}</FormMessage>
       )}
@@ -625,6 +650,17 @@ function PersonForm({
           onClose={close}
           onChanged={actions.onCodeChanged}
           onConflict={actions.onDialogConflict}
+        />
+      )}
+      {dialog === 'passkeys' && (
+        <PasskeysDialog
+          page={page}
+          person={employee}
+          onClose={close}
+          onRemoved={() => {
+            setKeysRemoved(true);
+            onPasskeysRemoved();
+          }}
         />
       )}
       {dialog === 'delete' && (
