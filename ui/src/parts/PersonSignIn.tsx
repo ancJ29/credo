@@ -53,7 +53,7 @@ export function PersonSignIn({
         )}
         {panel && (
           <ActionButton meaning="other" onClick={onOpenEmail}>
-            {t('person.emailOpen')}
+            {t(employee.email ? 'person.emailChange' : 'person.emailAdd')}
           </ActionButton>
         )}
         <Text {...TYPE.caption}>

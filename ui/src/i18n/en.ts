@@ -837,6 +837,8 @@ export const en = {
     signInReadyEmail: 'Sign in using code {{code}} or email {{email}} with a password.',
     emailTitle: 'Login email',
     emailOpen: 'Login email…',
+    emailAdd: 'Add email',
+    emailChange: 'Change email',
     emailText:
       'Alternative sign-in identifier. No notification emails will be sent to this address.',
     emailNone: 'No email linked.',

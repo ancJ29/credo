@@ -831,6 +831,8 @@ export const vi: Dictionary = {
     signInReadyEmail: 'Đăng nhập bằng mã {{code}} hoặc email {{email}} cùng mật khẩu.',
     emailTitle: 'Email đăng nhập',
     emailOpen: 'Email đăng nhập',
+    emailAdd: 'Thêm email',
+    emailChange: 'Đổi email',
     emailText: 'Tên đăng nhập phụ ngoài mã nhân viên. Hệ thống không gửi email đến địa chỉ này.',
     emailNone: 'Chưa có email.',
     emailNew: 'Địa chỉ email',

@@ -43,9 +43,12 @@ const withEmail = (data: Parameters<Parameters<typeof changeCopy>[2]>[0]) => ({
 /** The user's menu, opened by the button that names the person. */
 const openUserMenu = (name: string) => userEvent.click(screen.getByRole('button', { name }));
 
+/** The Sign-in tab's email button, named for the act: add where none is held, change where one is. */
+const emailButton = new RegExp(`^(${words.person.emailAdd}|${words.person.emailChange})$`);
+
 /** The login email's dialog, opened by the Sign-in tab's button, and the dialog drawn. */
 const openEmail = async () => {
-  await userEvent.click(await screen.findByRole('button', { name: words.person.emailOpen }));
+  await userEvent.click(await screen.findByRole('button', { name: emailButton }));
   return within(await screen.findByRole('dialog'));
 };
 
@@ -209,7 +212,7 @@ describe('an email on a person', () => {
     openApp(at('EMP-0002'));
     await toSignIn();
     expect(await screen.findByText(words.person.emailTitle)).toBeTruthy();
-    expect(screen.getByRole('button', { name: words.person.emailOpen })).toBeTruthy();
+    expect(screen.getByRole('button', { name: emailButton })).toBeTruthy();
     expect(screen.getByRole('button', { name: words.person.openQr })).toBeTruthy();
   });
 
@@ -218,7 +221,7 @@ describe('an email on a person', () => {
     await toSignIn();
     await screen.findByRole('heading', { level: 2, name: 'Trần Văn Hùng' });
     expect(screen.queryByText(words.person.emailTitle)).toBeNull();
-    expect(screen.queryByRole('button', { name: words.person.emailOpen })).toBeNull();
+    expect(screen.queryByRole('button', { name: emailButton })).toBeNull();
     expect(screen.getByRole('button', { name: words.person.openQr })).toBeTruthy();
   });
 
@@ -227,7 +230,7 @@ describe('an email on a person', () => {
     await toSignIn();
     await screen.findByRole('heading', { level: 2, name: 'Trần Văn Hùng' });
     expect(screen.getByText(words.person.emailTitle)).toBeTruthy();
-    expect(screen.queryByRole('button', { name: words.person.emailOpen })).toBeNull();
+    expect(screen.queryByRole('button', { name: emailButton })).toBeNull();
     expect(screen.queryByRole('button', { name: words.person.openQr })).toBeNull();
   });
 
@@ -235,7 +238,7 @@ describe('an email on a person', () => {
     openApp(at('EMP-0008'), { signIns: true });
     await toSignIn();
     await screen.findByRole('heading', { level: 2, name: 'Hoàng Gia Huy' });
-    expect(screen.queryByRole('button', { name: words.person.emailOpen })).toBeNull();
+    expect(screen.queryByRole('button', { name: emailButton })).toBeNull();
     expect(screen.queryByRole('button', { name: words.person.openQr })).toBeNull();
   });
 
@@ -257,7 +260,7 @@ describe('an email on a person', () => {
     await userEvent.click(menu().getByRole('link', { name: words.nav.staff }));
     await openFromList('Trần Văn Hùng');
     await toSignIn();
-    expect(await screen.findByRole('button', { name: words.person.emailOpen })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: emailButton })).toBeTruthy();
     expect(screen.queryByRole('button', { name: words.person.openQr })).toBeNull();
   });
 });

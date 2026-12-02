@@ -1483,7 +1483,7 @@ export const WALKS: Walk[] = [
           signIns: true,
           steps: [
             { press: 'person.tab.signIn' },
-            { press: 'person.emailOpen' },
+            { press: 'person.emailAdd' },
             { fill: 'person.emailNew', text: 'hung@minh-phat.example' },
             { press: 'parts.save' },
           ],
@@ -1578,7 +1578,7 @@ export const WALKS: Walk[] = [
           path: personAt('EMP-0002'),
           steps: [
             { press: 'person.tab.signIn' },
-            { press: 'person.emailOpen' },
+            { press: 'person.emailAdd' },
             { fill: 'person.emailNew', text: 'hung@minh-phat.example' },
             { press: 'parts.save' },
             { press: 'root', text: true },
@@ -1848,7 +1848,7 @@ export const WALKS: Walk[] = [
           cue: 'setEmail:503',
           steps: [
             { press: 'person.tab.signIn' },
-            { press: 'person.emailOpen' },
+            { press: 'person.emailAdd' },
             { fill: 'person.emailNew', text: 'hung@minh-phat.example' },
             { press: 'parts.save' },
           ],

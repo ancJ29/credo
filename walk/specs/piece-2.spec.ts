@@ -617,7 +617,7 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
     await open(page, language, { path: '/staff', signIns: true });
     await personNamed(page, 'Trần Văn Hùng', language);
     await tab(words.person.tab.signIn);
-    await press(words.person.emailOpen);
+    await press(words.person.emailAdd);
     await typed(words.person.emailNew, 'hung@minh-phat.example');
     await press(words.parts.save);
     await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -697,7 +697,7 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
     const company = await open(page, language, { path: '/staff' });
     await personNamed(page, 'Trần Văn Hùng', language);
     await tab(words.person.tab.signIn);
-    await press(words.person.emailOpen);
+    await press(words.person.emailAdd);
     await typed(words.person.emailNew, 'hung@minh-phat.example');
     await press(words.parts.save);
     await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -986,7 +986,7 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
   await open(page, language, { path: '/staff', signIns: true, cue: 'setEmail:503' });
   await personNamed(page, 'Trần Văn Hùng', language);
   await tab(words.person.tab.signIn);
-  await press(words.person.emailOpen);
+  await press(words.person.emailAdd);
   await typed(words.person.emailNew, 'hung@minh-phat.example');
   if (FULL()) {
     await page.route(EMAIL_SAVE, (route) =>
