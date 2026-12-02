@@ -8,7 +8,7 @@ import {
   type StaffSetup,
   staffConfig,
 } from '@credo/shared';
-import { Group, NativeSelect, Pill, Stack } from '@mantine/core';
+import { Group, NativeSelect, Pill, Stack, Text } from '@mantine/core';
 import { useWide } from '../../useWide';
 import { usePhone } from '../../usePhone';
 import { ColumnMenu } from '../../components/molecules/ColumnMenu';
@@ -74,7 +74,7 @@ import {
 } from '../../staffFilter';
 import { parseFormula } from '../../formula';
 import { columnsKey } from '../../columnsKey';
-import { ICON_SIZES } from '../../design-system/tokens';
+import { ICON_SIZES, TYPE, WEIGHTS } from '../../design-system/tokens';
 import { ActionButton } from '../../components/atoms/ActionButton';
 import { PersonAvatar } from '../../components/atoms/PersonAvatar';
 import { StatusBadge } from '../../components/atoms/StatusBadge';
@@ -439,6 +439,7 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
       typed={typed}
       onType={setTyped}
       onSearch={(q) => narrow({ q })}
+      clear={t('staff.searchClear')}
     />
   );
   // A choice's select, where the headings have no room (below 1200): its "all", its options, the empty
@@ -615,6 +616,13 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
   const picked = picking && phoneChips.find((chip) => chip.key === picking.key);
   const phoneNarrowed =
     phoneChips.some((chip) => chip.value !== undefined) || criteria.q.trim() !== '';
+  // Above a phone: the same foot as a phone's, while the search, a department, a position, a value or a formula narrows (never the status or the sort).
+  const narrowed =
+    criteria.q.trim() !== '' ||
+    criteria.department !== '' ||
+    criteria.position !== '' ||
+    Object.values(criteria.values).some((chosen) => chosen.length > 0) ||
+    Object.values(criteria.formulas).some((typed) => typed.trim() !== '');
   const sides = countsByStatus(everyone, seen, shownBy);
   // The foot: the shown over everyone in the status chosen (every person under "all").
   const inStatus = everyone.filter(
@@ -917,8 +925,22 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
                 })),
               ]}
               items={people.map(itemOf)}
+              foot={
+                narrowed ? (
+                  <>
+                    <Text {...TYPE.caption} fw={WEIGHTS.label}>
+                      {t('staff.shownOf', { shown: people.length, total: inStatus })}
+                    </Text>
+                    <ActionButton meaning="quiet" onClick={clearNarrowing}>
+                      {t('staff.filtersClear')}
+                    </ActionButton>
+                  </>
+                ) : undefined
+              }
               note={[
-                t('staff.noteShown', { shown: people.length, total: inStatus }),
+                narrowed
+                  ? t('staff.noteOpen')
+                  : t('staff.noteShown', { shown: people.length, total: inStatus }),
                 ...(criteria.status === 'all' ? [t('staff.noteLeftLast')] : []),
               ]}
             />

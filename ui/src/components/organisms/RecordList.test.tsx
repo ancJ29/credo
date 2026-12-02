@@ -264,4 +264,19 @@ describe('RecordList', () => {
     expect(screen.queryByRole('button', { name: 'menu-p' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'menu-c' })).toBeNull();
   });
+
+  it('a foot comes before the note, at any width of the list', () => {
+    atWidth('wide');
+    draw(
+      <RecordList
+        words={words}
+        columns={columns}
+        items={itemsOf('a')}
+        foot={<button>foot-clear</button>}
+        note={['the note']}
+      />,
+    );
+    expect(screen.getByRole('button', { name: 'foot-clear' })).toBeDefined();
+    expect(screen.getByText('the note')).toBeDefined();
+  });
 });

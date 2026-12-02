@@ -600,6 +600,8 @@ export const vi: Dictionary = {
     noDepartment: 'Chưa có phòng ban',
     noPosition: 'Chưa gán vị trí',
     noValueOf: 'Chưa có {{field}}',
+    searchClear: 'Bỏ chữ đã nhập',
+    noteOpen: 'Bấm vào tên để xem nhanh',
     pickAll: 'Tất cả',
     filtersClear: 'Bỏ lọc',
     filterRemove: 'Bỏ lọc {{name}}',

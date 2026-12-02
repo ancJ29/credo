@@ -318,6 +318,29 @@ describe('the staff list', () => {
     expect(screen.getByText(words.staff.noteLeftLast)).toBeTruthy();
   });
 
+  it('Above a phone, while the search or a department narrows, a foot says how many of the people in this side show and “Clear filters” clears them, never the status; the search box has a clear x', async () => {
+    openApp('/staff?status=inactive');
+    await rowOf('Hoàng Gia Huy');
+    expect(screen.queryByText(words.staff.filtersClear)).toBeNull();
+
+    await user.selectOptions(screen.getByLabelText(words.staff.filterDepartment), 'Kho');
+    expect(
+      await screen.findByText(
+        words.staff.shownOf.replace('{{shown}}', '1').replace('{{total}}', '1'),
+      ),
+    ).toBeTruthy();
+    expect(screen.getByText(words.staff.noteOpen)).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: words.staff.filtersClear }));
+    await waitFor(() => expect(screen.queryByText(words.staff.noteOpen)).toBeNull());
+    expect(screen.getByLabelText<HTMLSelectElement>(words.staff.status).value).toBe('inactive');
+
+    const box = screen.getByRole<HTMLInputElement>('textbox', { name: words.staff.search });
+    await user.type(box, 'Huy');
+    await user.click(screen.getByRole('button', { name: words.staff.searchClear }));
+    expect(box.value).toBe('');
+    expect(screen.queryByRole('button', { name: words.staff.searchClear })).toBeNull();
+  });
+
   it('A switch asks first: a press opens the confirm and the switch stays on, a cancel leaves it, and a confirm switches the person off in the list', async () => {
     const { api } = openApp('/staff');
     const nam = await rowOf('Đặng Hoài Nam');

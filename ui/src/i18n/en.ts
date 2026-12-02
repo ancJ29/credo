@@ -602,6 +602,8 @@ export const en = {
     noDepartment: 'No department',
     noPosition: 'No position',
     noValueOf: 'No {{field}}',
+    searchClear: 'Clear the search words',
+    noteOpen: 'Click a name for a quick view',
     pickAll: 'All',
     filtersClear: 'Clear filters',
     filterRemove: 'Remove filter {{name}}',
