@@ -293,11 +293,11 @@ describe('12: the badge’s corners and the card’s padding are written once, r
   });
 });
 
-describe('every press on a phone (rule 26)', () => {
+describe('every press below 1200, a phone and a tablet (rule 26)', () => {
   const css = readFileSync(`${import.meta.dirname}/theme.module.css`, 'utf8');
-  const phone = css.slice(css.indexOf('@media (max-width: 47.99em)'));
+  const phone = css.slice(css.indexOf('@media (max-width: 74.99em)'));
 
-  it('gives a button, the close of a dialog or a sheet and a text box 44 px at the phone’s width, set once in the theme', () => {
+  it('gives a button, the close of a dialog or a sheet and a text box 44 px below 1200, set once in the theme', () => {
     const { components } = themeOf('#2f7d6d');
 
     const classesOf = (name: 'Button' | 'CloseButton' | 'Input' | 'PasswordInput') =>
@@ -310,5 +310,7 @@ describe('every press on a phone (rule 26)', () => {
     expect(phone).toMatch(/\.pressInput \{[^}]*min-height: 44px/);
     expect(phone).toMatch(/\.eye \{[^}]*min-width: 44px/);
     expect(phone).toContain('--psi-button-size-md: 44px');
+    expect(JSON.stringify(components?.Switch?.classNames)).toContain('switchBody');
+    expect(phone).toMatch(/\.switchBody \{[^}]*min-height: 44px/);
   });
 });

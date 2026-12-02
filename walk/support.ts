@@ -13,6 +13,16 @@ export const userMenuRow = (page: Page, name: string, exact = false): Locator =>
     .or(page.getByRole('dialog').getByRole('button', { name, exact }))
     .or(page.getByRole('dialog').getByRole('link', { name, exact }));
 
+/** The side menu as a person has it in hand at this width: a tablet starts it closed (below 1200), so the header's button opens it first; a PC starts it open and a phone has none (its bar is another navigation). */
+export async function showSideMenu(
+  page: Page,
+  words: { nav: { menu: string; showMenu: string } },
+): Promise<void> {
+  const show = page.getByRole('button', { name: words.nav.showMenu });
+  if (await show.isVisible()) await show.click();
+  await expect(page.getByRole('navigation', { name: words.nav.menu }).first()).toBeVisible();
+}
+
 /** The widths the visual report draws a screen at; every walk shoots the same three. */
 export { WIDTHS } from '@credo/shared';
 

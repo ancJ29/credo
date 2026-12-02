@@ -1,11 +1,11 @@
 import { SegmentedControl, Text } from '@mantine/core';
 import { useMediaQuery } from '@mantine/hooks';
-import { PHONE_QUERY } from '../../design-system/tokens';
+import { PRESS_QUERY } from '../../design-system/tokens';
 
 // One side of the switch: its key and its words, and the count of what it holds where it has one.
 export type Side = { value: string; label: string; count?: number };
 
-/** A switch between the sides of one card: one of a few sides shown at a time, the chosen one marked, each side’s words on its own segment across the card’s width, and after them its count (what the side holds, in muted text) where it is given one. Each segment is 44 px tall on a phone. It holds nothing: the screen says which side is chosen. */
+/** A switch between the sides of one card: one of a few sides shown at a time, the chosen one marked, each side’s words on its own segment across the card’s width, and after them its count (what the side holds, in muted text) where it is given one. Each segment is 44 px tall below 1200. It holds nothing: the screen says which side is chosen. */
 export function SideSwitch({
   label,
   value,
@@ -17,7 +17,7 @@ export function SideSwitch({
   sides: Side[];
   onChange: (value: string) => void;
 }) {
-  const phone = useMediaQuery(PHONE_QUERY);
+  const phone = useMediaQuery(PRESS_QUERY);
   return (
     <SegmentedControl
       fullWidth

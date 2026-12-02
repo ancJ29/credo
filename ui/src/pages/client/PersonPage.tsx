@@ -11,6 +11,7 @@ import {
   staffConfig,
 } from '@credo/shared';
 import { Group, Stack } from '@mantine/core';
+import { useMediaQuery } from '@mantine/hooks';
 import {
   IconFingerprint,
   IconKey,
@@ -23,7 +24,7 @@ import {
   IconTrash,
 } from '@tabler/icons-react';
 import { useQueryClient } from '@tanstack/react-query';
-import { type SubmitEvent, useEffect, useRef, useState } from 'react';
+import { type ReactNode, type SubmitEvent, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate, useParams } from 'react-router';
 import { ActionButton } from '../../components/atoms/ActionButton';
@@ -41,7 +42,7 @@ import { PageTabs } from '../../components/organisms/PageTabs';
 import { SaveBar } from '../../components/organisms/SaveBar';
 import { PageState } from '../../components/organisms/PageState';
 import { Loaded } from '../../frame/Loaded';
-import { ICON_SIZES } from '../../design-system/tokens';
+import { ICON_SIZES, TABLET_QUERY } from '../../design-system/tokens';
 import { shownDay } from '../../day';
 import { type PageProps, refusal, useLoad } from '../../page';
 import { dropDoc, putDoc, useCopy } from '../../copies';
@@ -132,6 +133,27 @@ type FormProps = {
   /** A pull from the page's top: the staff copy is checked; the promise ends with the check. */
   onRefresh: () => Promise<unknown>;
 };
+
+/** A head act of the page: a framed button with its words, or on a tablet the same act as a framed icon named by them. */
+function HeaderAct({
+  icon,
+  label,
+  iconOnly,
+  onClick,
+}: {
+  icon: ReactNode;
+  label: string;
+  iconOnly: boolean;
+  onClick: () => void;
+}) {
+  return iconOnly ? (
+    <IconAction framed label={label} icon={icon} onClick={onClick} />
+  ) : (
+    <ActionButton meaning="other" icon={icon} onClick={onClick}>
+      {label}
+    </ActionButton>
+  );
+}
 
 function PersonForm({
   page,
@@ -270,6 +292,8 @@ function PersonForm({
   // Each act of the header is shown to whom the server lets do it, as the person stands.
   const canSwitch = can(user, 'staff.canDelete');
   const phone = usePhone();
+  // A tablet's head is narrower than a PC's: the sign-in acts are icons there (named by their words), so the acts stay in one row at the name's right.
+  const tablet = useMediaQuery(TABLET_QUERY);
   // A phone has no menu: its acts are the grid's, and the code's change is in the sign-in tab.
   const more: MenuAct[] = phone
     ? []
@@ -328,24 +352,22 @@ function PersonForm({
       : []),
   ];
   const header = (
-    <Group gap="xs">
+    <Group gap="xs" wrap="nowrap">
       {user.root && working && fields.qr && !editing && (
-        <ActionButton
-          meaning="other"
+        <HeaderAct
           icon={<IconQrcode size={ICON_SIZES.button} />}
+          label={t('person.openQr')}
+          iconOnly={tablet}
           onClick={() => setDialog('qr')}
-        >
-          {t('person.openQr')}
-        </ActionButton>
+        />
       )}
       {user.root && working && !editing && (
-        <ActionButton
-          meaning="other"
+        <HeaderAct
           icon={<IconLock size={ICON_SIZES.button} />}
+          label={t('person.openPassword')}
+          iconOnly={tablet}
           onClick={() => setDialog('password')}
-        >
-          {t('person.openPassword')}
-        </ActionButton>
+        />
       )}
       {canSwitch && !working && (
         <ActionButton

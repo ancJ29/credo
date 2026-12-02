@@ -13,6 +13,7 @@ import {
   Modal,
   PasswordInput,
   rem,
+  Switch,
   Table,
   Tabs,
   defaultVariantColorsResolver,
@@ -180,9 +181,10 @@ export const themeOf = (colour: string) => {
       PasswordInput: PasswordInput.extend({
         classNames: { root: classes.passwordRoot, visibilityToggle: classes.eye },
       }),
-      // A press is 44 px or more on a phone (rule 26): a button, a text box and the close of a dialog or a sheet.
+      // A press is 44 px or more below 1200, a phone and a tablet (rule 26): a button, a text box and the close of a dialog or a sheet.
       Button: Button.extend({ classNames: { root: classes.press } }),
       CloseButton: CloseButton.extend({ classNames: { root: classes.press } }),
+      Switch: Switch.extend({ classNames: { body: classes.switchBody } }),
       Input: Input.extend({ classNames: { input: classes.pressInput } }),
       // A hint sits below its input, so a row of fields shares one input line whichever carry a hint.
       InputWrapper: Input.Wrapper.extend({

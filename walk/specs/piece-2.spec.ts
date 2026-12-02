@@ -3,7 +3,15 @@ import { DEMO_CODE, DEMO_CUSTOM_FIELDS, DEMO_EMPLOYEES, DEMO_QR_SECRET } from '@
 import { demoImportFile } from '@credo/ui/import-demo';
 import { DICTIONARIES } from '@credo/ui/words';
 import { expect, type Locator, type Page, test } from '@playwright/test';
-import { historyWhen, required, shot, userMenuRow, virtualAuthenticator, WIDTHS } from '../support';
+import {
+  historyWhen,
+  required,
+  shot,
+  showSideMenu,
+  userMenuRow,
+  virtualAuthenticator,
+  WIDTHS,
+} from '../support';
 
 /**
  * Piece 2's groups A, B, C and D, four walks in one run: the staff setup and the staff list, the person's
@@ -1047,6 +1055,7 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
   // The office's walk: people signed in by their code, as their permissions allow.
   await open(page, language, { path: '/staff', as: 'EMP-0001' });
   await expect(title(words.staff.title)).toBeVisible();
+  await showSideMenu(page, words);
   await expect(page.getByRole('navigation', { name: words.nav.menu })).toBeVisible();
   await at('office-1-menu');
 
@@ -1082,6 +1091,7 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
   // Allowed to change the settings: Settings is in the menu.
   await open(page, language, { path: '/settings', as: 'EMP-0003' });
   await expect(title(words.settings.title)).toBeVisible();
+  await showSideMenu(page, words);
   await expect(
     page.getByRole('navigation', { name: words.nav.menu }).getByRole('link', {
       name: words.nav.settings,
