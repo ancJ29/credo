@@ -841,6 +841,27 @@ describe('a person added', () => {
     expect(fold.textContent).toContain(words.addPerson.note);
   });
 
+  it('F19: the department and position selects say what the list says for no one, not “none”', async () => {
+    openApp('/staff/new');
+
+    const form = within(await screen.findByRole('dialog'));
+    await form.findByLabelText(words.addPerson.department);
+    const optionsOf = (label: string) =>
+      Array.from(form.getByLabelText<HTMLSelectElement>(label).options).map((o) => o.textContent);
+    expect(optionsOf(words.addPerson.department)[0]).toBe(words.staff.noDepartment);
+    expect(optionsOf(words.addPerson.position)[0]).toBe(words.staff.noPosition);
+  });
+
+  it('F18: the fold holds one frame, the personal information plain inside it, not a card inside a card', async () => {
+    openApp('/staff/new');
+    const dialog = within(await screen.findByRole('dialog'));
+    await dialog.findByRole('button', { name: new RegExp(words.addPerson.more) });
+    await openMore();
+
+    const title = await dialog.findByRole('heading', { level: 3, name: words.fields.personalCard });
+    expect(title.closest('section')?.getAttribute('data-with-border')).toBeNull();
+  });
+
   it('Closing the dialog returns to the list as it was narrowed, and the add button opens it over that list', async () => {
     openApp('/staff?q=Lan');
     await rowOf('Nguyễn Thị Lan');

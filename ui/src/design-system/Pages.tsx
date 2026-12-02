@@ -412,7 +412,7 @@ function NewRecord({ refused }: { refused: boolean }) {
               />
               <NativeSelect
                 label={t('addPerson.department')}
-                data={[t('addPerson.noneChosen'), words.departmentValue]}
+                data={[t('staff.noDepartment'), words.departmentValue]}
               />
             </FieldPair>
           </SectionCard>

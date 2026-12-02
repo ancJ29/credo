@@ -844,6 +844,11 @@ export const GUIDELINE: {
           is: 'meaning',
           line: 'Whether it is a section of one record’s page: on a phone it is then drawn plain.',
         },
+        {
+          prop: 'plain',
+          is: 'meaning',
+          line: 'Whether it sits inside a frame already (a fold): it is then drawn plain at every width, so the frames are not nested.',
+        },
       ],
       decides: [
         {
@@ -2718,6 +2723,42 @@ export const GUIDELINE: {
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/design-system/guideline.test.ts' },
       followed: { item: 651 },
+      used: true,
+    },
+    {
+      part: 'NoteBlock',
+      takes: [
+        { prop: 'icon', is: 'content', line: 'The icon beside the words, never its size.' },
+        { prop: 'children', is: 'content', line: 'The note’s words.' },
+        {
+          prop: 'act',
+          is: 'content',
+          line: 'The label and address of the one way on, drawn as a button under the words; none draws none.',
+        },
+      ],
+      decides: [
+        { what: 'Its ground.', from: [{ table: 'ROLES', key: 'surface-sunken' }] },
+        { what: 'Its icon’s colour.', from: [{ table: 'ROLES', key: 'text-muted' }] },
+        { what: 'Its corner.', from: [{ table: 'RADII', key: 'md' }] },
+        {
+          what: 'Its padding and the gap between the words and the button.',
+          from: [
+            { table: 'SPACING', key: 'md' },
+            { table: 'SPACING', key: 'sm' },
+          ],
+        },
+      ],
+      fixes: ['The icon is hidden from a screen reader; the words carry the meaning.'],
+      states: [
+        {
+          name: 'With a way on',
+          line: 'The icon and the words in a muted panel, a button under them.',
+        },
+        { name: 'On a phone', line: 'The same panel across the phone’s width.' },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/design-system/guideline.test.ts' },
+      followed: 'yes',
       used: true,
     },
     {

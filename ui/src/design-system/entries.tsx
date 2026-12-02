@@ -18,6 +18,7 @@ import type { Language } from '@credo/shared';
 import { useTranslation } from 'react-i18next';
 import {
   IconBuilding,
+  IconDeviceDesktop,
   IconHistory,
   IconKey,
   IconKeyboard,
@@ -47,6 +48,7 @@ import { DoorPage } from '../components/organisms/DoorPage';
 import { PageHeader } from '../components/organisms/PageHeader';
 import { DangerZone } from '../components/organisms/DangerZone';
 import { SectionCard } from '../components/organisms/SectionCard';
+import { NoteBlock } from '../components/molecules/NoteBlock';
 import { CREDO_BRAND } from '../brand';
 import { headerLook } from '../frame/Shell';
 import { LANGUAGE_NAMES } from '../i18n';
@@ -434,6 +436,19 @@ function ActListSample() {
   );
 }
 
+/** The note of a page made for a PC alone, with its way back. */
+function NoteBlockSample() {
+  const { t } = useTranslation();
+  return (
+    <NoteBlock
+      icon={<IconDeviceDesktop size={ICON_SIZES.bar} />}
+      act={{ label: t('staff.back'), to: '/staff' }}
+    >
+      {t('import.pcOnly')}
+    </NoteBlock>
+  );
+}
+
 /** The section title, worded by the dictionary's basics line. */
 function SectionTitleSample() {
   const { t } = useTranslation();
@@ -461,11 +476,16 @@ function DangerZoneSample({ one }: { one?: boolean }) {
 }
 
 /** The section card, with a field in it. */
-function SectionCardSample({ record }: { record?: boolean }) {
+function SectionCardSample({ record, plain }: { record?: boolean; plain?: boolean }) {
   const { t } = useTranslation();
   const words = SAMPLES[useLanguage()];
   return (
-    <SectionCard record={record} icon={<IconBuilding size={14} />} title={t('settings.basics')}>
+    <SectionCard
+      record={record}
+      plain={plain}
+      icon={<IconBuilding size={14} />}
+      title={t('settings.basics')}
+    >
       <DetailField label={t('staff.colName')} value={words.shop} />
     </SectionCard>
   );
@@ -1759,6 +1779,26 @@ export const ENTRIES: Entry[] = [
   },
   {
     group: 'Molecules',
+    name: 'NoteBlock',
+    kind: 'Messages',
+    description:
+      'A note that stands where a page has nothing else to show: its words in a muted panel beside an icon, and, where there is a way on, one button under the words.',
+    props: 'icon: ReactNode · children: string · act?: NoteAct',
+    useWhen: [
+      'A page is drawn only as a note, as the staff import below a PC’s width, and says where to go instead.',
+    ],
+    dontUseWhen: [
+      'The result of an act or a problem in a form: that is FormMessage’s.',
+      'A page that cannot load, or has nothing: that is PageState’s.',
+    ],
+    instead: 'FormMessage',
+    states: [
+      { name: 'With a way on', node: <NoteBlockSample /> },
+      { name: 'On a phone', node: <NoteBlockSample />, phone: true as const },
+    ],
+  },
+  {
+    group: 'Molecules',
     name: 'SectionTitle',
     kind: 'Headings',
     description: "A section's title: a grey icon tile beside a small, bold label in capitals.",
@@ -1879,8 +1919,9 @@ export const ENTRIES: Entry[] = [
     name: 'SectionCard',
     kind: 'Cards',
     description:
-      'A bordered block: a section title over what it holds. No edit mode. Given `record`, the section is one of a record’s page: on a phone it is drawn plain, its title in small grey capitals over what it holds with no border, tile or padding box; from 768 it is the card.',
-    props: 'icon: ReactNode · title: string · children: ReactNode · record?: boolean',
+      'A bordered block: a section title over what it holds. No edit mode. Given `record`, the section is one of a record’s page: on a phone it is drawn plain, its title in small grey capitals over what it holds with no border, tile or padding box; from 768 it is the card. Given `plain`, it is drawn so at every width, for a section that already sits inside a frame of its own (a fold), so the frames are not nested.',
+    props:
+      'icon: ReactNode · title: string · children: ReactNode · record?: boolean · plain?: boolean',
     useWhen: ['A signed-in page groups its fields or details in a block with a title.'],
     dontUseWhen: [
       "A page before sign-in: that is DoorCard's.",
@@ -1896,6 +1937,10 @@ export const ENTRIES: Entry[] = [
         name: 'A record’s, on a phone',
         node: <SectionCardSample record />,
         phone: true as const,
+      },
+      {
+        name: 'Plain, inside a frame',
+        node: <SectionCardSample plain />,
       },
     ],
   },
@@ -1954,7 +1999,7 @@ export const ENTRIES: Entry[] = [
     name: 'Dialog',
     kind: 'Overlays',
     description:
-      'The dialog an act on one record opens over its page: a title and the subject under it, what it holds, an optional problem and a foot of acts, or none when it is given none and its content holds its own buttons, the main last and a danger set at the start; a confirm adds a tile and the lines of what will happen. It is centred from 768 and fills the screen on a phone, its buttons at full width with the main on top; given `sheet` it is instead, on a phone, a bottom sheet as tall as what it holds (never over nine tenths of the screen), the page dimmed behind it, with the grab handle, the title row and the close every bottom sheet has.',
+      'The dialog an act on one record opens over its page: a title and the subject under it, what it holds, an optional problem and a foot of acts (on a phone’s full screen it stays fixed at the bottom while the form scrolls), or none when it is given none and its content holds its own buttons, the main last and a danger set at the start; a confirm adds a tile and the lines of what will happen. It is centred from 768 and fills the screen on a phone, its buttons at full width with the main on top; given `sheet` it is instead, on a phone, a bottom sheet as tall as what it holds (never over nine tenths of the screen), the page dimmed behind it, with the grab handle, the title row and the close every bottom sheet has.',
     props:
       'opened: boolean · onClose: () => void · title: string · subject?: string · acts?: DialogActs · problem?: string · confirm?: DialogConfirm · sheet?: boolean · children?: ReactNode',
     useWhen: [

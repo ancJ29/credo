@@ -10,3 +10,11 @@
   flex: 1;
   overflow-y: auto;
 }
+
+/* A full-screen dialog's foot on a phone: stays at the bottom of the screen while the form above it scrolls. */
+.foot {
+  position: sticky;
+  bottom: 0;
+  padding-block: var(--mantine-spacing-xs);
+  background: var(--mantine-color-body);
+}

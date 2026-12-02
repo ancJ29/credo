@@ -257,5 +257,7 @@ describe('Dialog', () => {
     expect(buttons.map((button) => button.textContent)).toEqual(['Set', 'Cancel']);
     for (const button of buttons)
       expect(button.getAttribute('style') ?? '', button.textContent).toContain('width: 100%');
+    // F17: the foot is the sticky block, so it stays at the bottom while the form scrolls.
+    expect(buttons[0].parentElement!.className).toMatch(/foot/);
   });
 });
