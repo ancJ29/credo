@@ -968,7 +968,7 @@ export const en = {
     off: 'Passkeys are disabled for your company.',
   },
   ownPasskeys: {
-    title: 'Your passkeys',
+    title: 'Passkeys',
     text: 'Each passkey signs you in on its device using your face, fingerprint, or PIN. Your password will still work.',
     none: "You don't have any passkeys yet.",
     remove: 'Remove',
