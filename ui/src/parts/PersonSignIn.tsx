@@ -11,14 +11,13 @@ import { TYPE } from '../design-system/tokens';
 import { PasskeysPanel } from './SignInPanels';
 import { SectionCard } from '../components/organisms/SectionCard';
 
-/** The Sign-in tab of a person's page: the name they sign in with, whether they can yet and the email, for whoever may see the person; for the root, the way to the email's dialog and the passkeys held, removed behind a confirm. */
+/** The Sign-in tab of a person's page: the name they sign in with, whether they can yet and the email, for whoever may see the person; for the root, the way to the email's dialog and the passkeys held. */
 export function PersonSignIn({
   page,
   doc,
   setup,
   ready,
   passkeys,
-  onPasskeysRemoved,
   onOpenEmail,
   onOpenCode,
 }: {
@@ -27,7 +26,6 @@ export function PersonSignIn({
   setup: StaffSetup;
   ready: boolean;
   passkeys: number | null;
-  onPasskeysRemoved: () => void;
   onOpenEmail: () => void;
   /** The root's way to the code's dialog, under the name they sign in with: given where the page has no menu for it (a phone). */
   onOpenCode?: () => void;
@@ -64,15 +62,7 @@ export function PersonSignIn({
               : t('person.signInReady', { code: employee.code })}
         </Text>
       </SectionCard>
-      {passkeys !== null && (
-        <PasskeysPanel
-          page={page}
-          id={employee.id}
-          name={spokenName(employee)}
-          held={passkeys}
-          onRemoved={onPasskeysRemoved}
-        />
-      )}
+      {passkeys !== null && <PasskeysPanel name={spokenName(employee)} held={passkeys} />}
     </Stack>
   );
 }

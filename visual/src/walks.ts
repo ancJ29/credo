@@ -1694,8 +1694,8 @@ export const WALKS: Walk[] = [
           steps: [{ press: 'person.tab.signIn' }, { see: 'person.passkeysTitle' }],
         },
         sentence: {
-          en: 'The root on a person’s page: the passkeys they hold, and the way to remove them all',
-          vi: 'Tài khoản chủ xem trang của một người: số khóa truy cập họ có, và cách gỡ hết',
+          en: 'The root on a person’s page: the passkeys they hold, and when to remove them all',
+          vi: 'Tài khoản chủ xem trang của một người: số khóa truy cập họ có, và khi nào nên gỡ hết',
         },
         question:
           'Would the root see that this person holds passkeys, and how to remove them for a lost phone?',
@@ -1706,7 +1706,7 @@ export const WALKS: Walk[] = [
         path: 'main',
         scene: {
           path: personAt('EMP-0001'),
-          steps: [{ press: 'person.tab.signIn' }, { press: 'person.passkeysRemoveAll' }],
+          steps: [{ press: 'person.passkeysRemoveAll' }],
         },
         sentence: {
           en: 'Removing a person’s passkeys asks first',
@@ -1721,10 +1721,9 @@ export const WALKS: Walk[] = [
         scene: {
           path: personAt('EMP-0001'),
           steps: [
-            { press: 'person.tab.signIn' },
             { press: 'person.passkeysRemoveAll' },
             { press: 'person.passkeysConfirm' },
-            { see: 'person.passkeysTitle' },
+            { see: 'person.passkeysRemoved', with: { name: 'Lan' } },
           ],
         },
         sentence: {

@@ -20,6 +20,8 @@ const at = (code: string) => `/staff/${person(code).id}`;
 /** The Sign-in tab of the person's page, opened: the email and the passkeys are there. */
 const toSignIn = async () =>
   userEvent.click(await screen.findByRole('tab', { name: words.person.tab.signIn }));
+const toProfile = async () =>
+  userEvent.click(await screen.findByRole('tab', { name: words.person.tab.profile }));
 const menu = () => within(screen.getAllByRole('navigation', { name: words.nav.menu })[0]);
 const NEW = 'New-password-2@';
 const OLD = 'Old-password-1!';
@@ -365,9 +367,12 @@ describe('the walk spec’s own-passkey and person-passkey scenes, replayed on t
       (await screen.findByText(words.person.passkeysCount)).parentElement?.textContent,
     ).toContain('2');
     const name = spokenName(person('EMP-0001'));
+    await toProfile();
     await userEvent.click(screen.getByRole('button', { name: words.person.passkeysRemoveAll }));
     await userEvent.click(
-      screen.getByRole('button', { name: filled(words.person.passkeysConfirm, { name }) }),
+      within(screen.getByRole('dialog')).getByRole('button', {
+        name: words.person.passkeysConfirm,
+      }),
     );
     expect((await screen.findAllByRole('status'))[0]?.textContent).toBe(
       filled(words.person.passkeysRemoved, { name }),
@@ -387,7 +392,7 @@ describe('16: the passkeys panel on a person’s page', () => {
   const lanSpoken = spokenName(lan);
   const heldWords = words.person.passkeysCount;
 
-  it('shows the root how many passkeys a person holds and why to remove them all, and a press asks first', async () => {
+  it('shows the root how many passkeys a person holds and why to remove them all, and the removal is the danger zone’s, which asks first', async () => {
     const { api } = openApp(at('EMP-0001'));
     await toSignIn();
 
@@ -397,17 +402,22 @@ describe('16: the passkeys panel on a person’s page', () => {
     expect(screen.getByText(heldWords).parentElement?.textContent).toContain('2');
     expect(screen.getByText(filled(words.person.passkeysText, { name: lanSpoken }))).toBeTruthy();
     expect(api.personPasskeys).toHaveBeenCalledExactlyOnceWith(lan.id);
+    // the sign-in tab keeps the count and its caption; the press is not there
+    expect(screen.queryByRole('button', { name: words.person.passkeysRemoveAll })).toBeNull();
 
+    await toProfile();
     expect(screen.queryByRole('dialog')).toBeNull();
-    await userEvent.click(screen.getByRole('button', { name: words.person.passkeysRemoveAll }));
+    await userEvent.click(
+      await screen.findByRole('button', { name: words.person.passkeysRemoveAll }),
+    );
     expect(
       screen.getByRole('dialog', {
         name: filled(words.person.passkeysAsk, { name: lanSpoken }),
       }),
     ).toBeTruthy();
     expect(
-      screen.getByRole('button', {
-        name: filled(words.person.passkeysConfirm, { name: lanSpoken }),
+      within(screen.getByRole('dialog')).getByRole('button', {
+        name: words.person.passkeysConfirm,
       }),
     ).toBeTruthy();
     expect(api.removePersonPasskeys).not.toHaveBeenCalled();
@@ -415,45 +425,47 @@ describe('16: the passkeys panel on a person’s page', () => {
 
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.getByRole('button', { name: words.person.passkeysRemoveAll })).toBeTruthy();
-    expect(screen.getByText(heldWords).parentElement?.textContent).toContain('2');
     expect(api.removePersonPasskeys).not.toHaveBeenCalled();
+    await toSignIn();
+    expect(screen.getByText(heldWords).parentElement?.textContent).toContain('2');
   });
 
-  it('a confirmed removal tells the outcome by the person’s name and leaves none to remove', async () => {
+  it('a confirmed removal tells the outcome by the person’s short name and leaves none to remove', async () => {
     const { api } = openApp(at('EMP-0001'));
-    await toSignIn();
     await userEvent.click(
       await screen.findByRole('button', { name: words.person.passkeysRemoveAll }),
     );
     await userEvent.click(
-      screen.getByRole('button', {
-        name: filled(words.person.passkeysConfirm, { name: lanSpoken }),
+      within(screen.getByRole('dialog')).getByRole('button', {
+        name: words.person.passkeysConfirm,
       }),
     );
 
-    expect((await screen.findByRole('status')).textContent).toContain(
+    expect((await screen.findAllByRole('status'))[0]?.textContent).toContain(
       filled(words.person.passkeysRemoved, { name: lanSpoken }),
     );
     expect(api.removePersonPasskeys).toHaveBeenCalledExactlyOnceWith(lan.id);
-    expect(screen.queryByText(heldWords)).toBeNull();
     expect(screen.queryByRole('button', { name: words.person.passkeysRemoveAll })).toBeNull();
+    await toSignIn();
+    expect(screen.queryByText(heldWords)).toBeNull();
   });
 
   it('a failed removal is told and the person’s passkeys stay to remove', async () => {
     openApp(at('EMP-0001'), { cue: 'removePersonPasskeys:503' });
-    await toSignIn();
     await userEvent.click(
       await screen.findByRole('button', { name: words.person.passkeysRemoveAll }),
     );
     await userEvent.click(
-      screen.getByRole('button', {
-        name: filled(words.person.passkeysConfirm, { name: lanSpoken }),
+      within(screen.getByRole('dialog')).getByRole('button', {
+        name: words.person.passkeysConfirm,
       }),
     );
 
     expect((await screen.findByRole('alert')).textContent).toBe(words.person.passkeysFailed);
+    await userEvent.click(screen.getByRole('button', { name: words.person.passkeysCancel }));
+    expect(screen.getByRole('button', { name: words.person.passkeysRemoveAll })).toBeTruthy();
+    await toSignIn();
     expect(screen.getByText(heldWords).parentElement?.textContent).toContain('2');
-    await userEvent.click(screen.getByRole('button', { name: words.person.passkeysRemoveAll }));
   });
 
   it('shows no panel where none is held, where passkeys are off, to anyone but the root, or for a person who left', async () => {

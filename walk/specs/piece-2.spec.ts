@@ -776,7 +776,6 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
   // 32. The press to remove them all asks first.
   await open(page, language, { path: '/staff' });
   await personNamed(page, 'Nguyễn Thị Lan', language);
-  await tab(words.person.tab.signIn);
   await press(words.person.passkeysRemoveAll);
   await expect(
     page.getByRole('button', {
@@ -789,7 +788,6 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
   // 33. Removed: the person is signed out everywhere, said by name.
   await open(page, language, { path: '/staff' });
   await personNamed(page, 'Nguyễn Thị Lan', language);
-  await tab(words.person.tab.signIn);
   await press(words.person.passkeysRemoveAll);
   await press(words.person.passkeysConfirm);
   await expect(page.getByRole('status')).toHaveText(

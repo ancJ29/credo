@@ -888,7 +888,8 @@ export const en = {
     licenceExpired: 'Expired',
     licenceShown: '{{number}} · Class {{class}}',
     passkeysAsk: "Remove all of {{name}}'s passkeys?",
-    passkeysRemoveAll: 'Remove all passkeys…',
+    passkeysRemoveAll: 'Remove all passkeys',
+    passkeysLine: 'Signs the person out of every device and cannot be undone',
   },
   history: {
     title: 'History',

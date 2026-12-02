@@ -24,7 +24,6 @@ import { OwnFieldInput } from './ownFields';
 import { PersonalCard, type PersonalKey, type PersonalTexts } from './personalFields';
 import { SectionCard } from '../components/organisms/SectionCard';
 
-
 type Props = {
   employee: Employee;
   setup: StaffSetup;

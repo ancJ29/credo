@@ -880,6 +880,7 @@ export const vi: Dictionary = {
     licenceShown: '{{number}} · Hạng {{class}}',
     passkeysAsk: 'Gỡ hết khóa truy cập của {{name}}?',
     passkeysRemoveAll: 'Gỡ hết khóa truy cập',
+    passkeysLine: 'Đăng xuất người này khỏi mọi thiết bị, không hoàn tác được',
   },
   history: {
     title: 'Lịch sử',
