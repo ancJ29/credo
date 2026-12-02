@@ -162,7 +162,7 @@ describe('the import page', () => {
     ).toBe(true);
   });
 
-  it('a way back to the staff list stands above the title while a file is to be chosen, and goes with the preview', async () => {
+  it('a way back to the staff list stands above the title while a file is to be chosen, and stays in the preview', async () => {
     openApp('/staff/import');
     // below a PC's width the stylesheet shows the note instead; the page itself is what is read here
     const onPage = within(await screen.findByTestId('pc-only-page'));
@@ -171,7 +171,11 @@ describe('the import page', () => {
 
     await chooseAndRead(await demoImportFile('en', 'import'));
     await screen.findByRole('heading', { level: 2, name: words.import.previewTitle });
-    expect(onPage.queryByRole('link', { name: words.staff.back })).toBeNull();
+    expect(onPage.getByRole('link', { name: words.staff.back }).getAttribute('href')).toBe('/staff');
+    // the preview is in the page's frame, as the step before is
+    expect(
+      onPage.getByText(words.import.willAdd).closest('[data-with-border]'),
+    ).not.toBeNull();
   });
 
   it('the preview’s verdict leads each row, a valid one as a tag, and the buttons read Choose another file, then the add', async () => {
