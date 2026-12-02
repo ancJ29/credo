@@ -728,7 +728,6 @@ export const vi: Dictionary = {
   person: {
     basic: 'Thông tin cơ bản',
     contacts: 'Thông tin liên hệ',
-    signInName: 'Tên đăng nhập',
     name: 'Họ và tên',
     code: 'Mã nhân viên',
     phone: 'Số điện thoại',

@@ -730,7 +730,6 @@ export const en = {
   person: {
     basic: 'Basic information',
     contacts: 'Contact details',
-    signInName: 'Login username',
     name: 'Full name',
     code: 'Staff code',
     phone: 'Phone number',

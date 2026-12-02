@@ -38,7 +38,7 @@ export function PersonSignIn({
   return (
     <Stack gap="lg">
       <SectionCard record icon={<IconLogin size={14} />} title={t('person.tab.signIn')}>
-        <DetailField label={t('person.signInName')} value={employee.code} />
+        <DetailField label={t('person.code')} value={employee.code} />
         {onOpenCode && (
           <ActionButton meaning="other" onClick={onOpenCode}>
             {t('person.openCode')}

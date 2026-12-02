@@ -1174,7 +1174,7 @@ function RecordPage({ state }: { state: 'read' | 'editing' | 'lost' | 'phone' })
         <FieldPair>
           {field(t('person.name'), words.person, 'name')}
           {field(t('person.shortName'), words.shortName, 'shortName')}
-          {field(t('person.signInName'), words.codeValue, 'code')}
+          {field(t('person.code'), words.codeValue, 'code')}
           {field(t('person.department'), words.departmentValue, 'department')}
         </FieldPair>
       </SectionCard>

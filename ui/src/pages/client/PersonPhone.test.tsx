@@ -146,7 +146,7 @@ describe('a person’s page on a phone', () => {
     await heading('EMP-0006');
     await user.click(screen.getByRole('tab', { name: words.person.tab.signIn }));
 
-    await screen.findByText(words.person.signInName);
+    await screen.findByText(words.person.code);
     expect(screen.queryByRole('button', { name: words.person.openCode })).toBeNull();
   });
 
