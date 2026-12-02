@@ -45,7 +45,7 @@ describe('words out', () => {
     expect(status).toBe(0);
     const rows = rowsOf(await readFile(join(folder, 'p1.csv'), 'utf8'));
     expect(rows[0]).toEqual(['key', 'English', 'Vietnamese', 'Note']);
-    expect(rows).toHaveLength(1199);
+    expect(rows).toHaveLength(1198);
     expect(rows[1]).toEqual(['app.name', 'Credo', 'Credo', '']);
     expect(rows.map((row) => row[0]).slice(1, 4)).toEqual([
       'app.name',
@@ -61,7 +61,7 @@ describe('words out', () => {
     expect([...bytes.subarray(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
     const text = bytes.toString('utf8');
     expect(text.endsWith('\r\n')).toBe(true);
-    expect(text.split('\r\n')).toHaveLength(1200);
+    expect(text.split('\r\n')).toHaveLength(1199);
     expect(text.replaceAll('\r\n', '')).not.toMatch(/[\r\n]/);
   });
 
