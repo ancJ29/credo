@@ -1,5 +1,6 @@
 import { screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { PHONE_QUERY } from '../../design-system/tokens';
 import { draw } from '../../../tests/render';
 import { DICTIONARIES } from '../../i18n';
 import { PhotoPreview } from './PhotoPreview';
@@ -21,5 +22,27 @@ describe('PhotoPreview', () => {
     const { container } = draw(<PhotoPreview name="Lê Minh Châu" letters="C" />);
     expect(container.querySelector('img')).toBeNull();
     expect(screen.getAllByText('C')).toHaveLength(2);
+  });
+
+  it('says the square will be saved only once a picture is chosen, the small one’s words always', () => {
+    draw(<PhotoPreview name="Lê Minh Châu" letters="C" chosen={false} />);
+    expect(screen.queryByText(words.photoSquare)).toBeNull();
+    expect(screen.getByText(words.photoSmall)).toBeTruthy();
+  });
+
+  it('draws the two in one row on a phone too, each in a slot as tall as the square', () => {
+    const realMatchMedia = window.matchMedia.bind(window);
+    window.matchMedia = vi.fn((query: string) => ({
+      ...realMatchMedia(query),
+      matches: query === PHONE_QUERY,
+    }));
+    try {
+      draw(<PhotoPreview name="Lê Minh Châu" letters="C" />);
+      const slot = screen.getByText(words.photoSquare).previousElementSibling as HTMLElement;
+      expect(slot.getAttribute('style')).toContain('4rem');
+      expect(slot.parentElement?.parentElement?.className).not.toContain('column');
+    } finally {
+      window.matchMedia = realMatchMedia;
+    }
   });
 });
