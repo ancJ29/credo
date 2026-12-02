@@ -84,3 +84,15 @@ describe('the own password page, the update button', () => {
     expect(button.style.width).toBe('fit-content');
   });
 });
+
+describe('the own pages’ titles', () => {
+  it.each(['en', 'vi'] as const)(
+    '31: each page is titled by the name of the row that opens it (%s)',
+    (language) => {
+      const dictionary = DICTIONARIES[language];
+
+      expect(dictionary.ownPassword.title).toBe(dictionary.user.password);
+      expect(dictionary.ownPasskeys.title).toBe(dictionary.user.passkey);
+    },
+  );
+});

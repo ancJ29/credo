@@ -813,7 +813,7 @@ describe('Gallery', () => {
     fireEvent.click(theirs.getByRole('button', { name: en.person.passkeysCancel }));
     expect(theirs.queryByRole('button', { name: en.person.passkeysCancel })).toBeNull();
     // 7. The words: Vietnamese beside English, and the removal's question names the other devices.
-    expect(words.ownPasskeys.title).toBe('Khóa truy cập của bạn');
+    expect(words.ownPasskeys.title).toBe('Khóa truy cập');
     expect(words.person.passkeysCancel).toBe('Hủy');
     expect(en.ownPasskeys.removeAsk).toContain('other devices will be signed out');
     expect(en.person.passkeysFailed).toContain("Couldn't remove");
