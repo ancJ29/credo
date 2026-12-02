@@ -171,10 +171,12 @@ describe('the import page', () => {
 
     await chooseAndRead(await demoImportFile('en', 'import'));
     await screen.findByRole('heading', { level: 2, name: words.import.previewTitle });
-    expect(onPage.getByRole('link', { name: words.staff.back }).getAttribute('href')).toBe('/staff');
+    expect(onPage.getByRole('link', { name: words.staff.back }).getAttribute('href')).toBe(
+      '/staff',
+    );
     // the preview is in the page's frame, as the step before is
     expect(
-      onPage.getByText(words.import.willAdd).closest('[data-with-border]'),
+      onPage.getAllByText(words.import.willAdd)[0].closest('[data-with-border]'),
     ).not.toBeNull();
   });
 

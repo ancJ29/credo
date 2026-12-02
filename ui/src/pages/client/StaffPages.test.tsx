@@ -814,6 +814,7 @@ describe('a person added', () => {
     openApp('/staff/new');
 
     const form = within(await screen.findByRole('dialog'));
+    await form.findByLabelText(words.addPerson.department);
     const optionsOf = (label: string) =>
       Array.from(form.getByLabelText<HTMLSelectElement>(label).options).map((o) => o.textContent);
     expect(optionsOf(words.addPerson.department)[0]).toBe(words.staff.noDepartment);
@@ -823,6 +824,7 @@ describe('a person added', () => {
   it('F18: the fold holds one frame, the personal information plain inside it, not a card inside a card', async () => {
     openApp('/staff/new');
     const dialog = within(await screen.findByRole('dialog'));
+    await dialog.findByRole('button', { name: new RegExp(words.addPerson.more) });
     await openMore();
 
     const title = await dialog.findByRole('heading', { level: 3, name: words.fields.personalCard });

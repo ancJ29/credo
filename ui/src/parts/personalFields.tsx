@@ -171,7 +171,12 @@ export function PersonalCard({
     />
   );
   return (
-    <SectionCard record={record} plain={plain} icon={<IconId size={14} />} title={t('fields.personalCard')}>
+    <SectionCard
+      record={record}
+      plain={plain}
+      icon={<IconId size={14} />}
+      title={t('fields.personalCard')}
+    >
       {fields.idCard && input('idCard', 'fields.invalidIdCard')}
       {fields.licence && (
         <FieldPair>

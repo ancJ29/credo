@@ -480,7 +480,12 @@ function SectionCardSample({ record, plain }: { record?: boolean; plain?: boolea
   const { t } = useTranslation();
   const words = SAMPLES[useLanguage()];
   return (
-    <SectionCard record={record} plain={plain} icon={<IconBuilding size={14} />} title={t('settings.basics')}>
+    <SectionCard
+      record={record}
+      plain={plain}
+      icon={<IconBuilding size={14} />}
+      title={t('settings.basics')}
+    >
       <DetailField label={t('staff.colName')} value={words.shop} />
     </SectionCard>
   );
@@ -1778,7 +1783,7 @@ export const ENTRIES: Entry[] = [
     kind: 'Messages',
     description:
       'A note that stands where a page has nothing else to show: its words in a muted panel beside an icon, and, where there is a way on, one button under the words.',
-    props: 'icon: ReactNode · children: string · act?: { label: string; to: string }',
+    props: 'icon: ReactNode · children: string · act?: NoteAct',
     useWhen: [
       'A page is drawn only as a note, as the staff import below a PC’s width, and says where to go instead.',
     ],
@@ -1915,7 +1920,8 @@ export const ENTRIES: Entry[] = [
     kind: 'Cards',
     description:
       'A bordered block: a section title over what it holds. No edit mode. Given `record`, the section is one of a record’s page: on a phone it is drawn plain, its title in small grey capitals over what it holds with no border, tile or padding box; from 768 it is the card. Given `plain`, it is drawn so at every width, for a section that already sits inside a frame of its own (a fold), so the frames are not nested.',
-    props: 'icon: ReactNode · title: string · children: ReactNode · record?: boolean · plain?: boolean',
+    props:
+      'icon: ReactNode · title: string · children: ReactNode · record?: boolean · plain?: boolean',
     useWhen: ['A signed-in page groups its fields or details in a block with a title.'],
     dontUseWhen: [
       "A page before sign-in: that is DoorCard's.",
@@ -1993,7 +1999,7 @@ export const ENTRIES: Entry[] = [
     name: 'Dialog',
     kind: 'Overlays',
     description:
-      'The dialog an act on one record opens over its page: a title and the subject under it, what it holds, an optional problem and a foot of acts, or none when it is given none and its content holds its own buttons, the main last and a danger set at the start; a confirm adds a tile and the lines of what will happen. It is centred from 768 and fills the screen on a phone, its buttons at full width with the main on top; given `sheet` it is instead, on a phone, a bottom sheet as tall as what it holds (never over nine tenths of the screen), the page dimmed behind it, with the grab handle, the title row and the close every bottom sheet has.',
+      'The dialog an act on one record opens over its page: a title and the subject under it, what it holds, an optional problem and a foot of acts (on a phone’s full screen it stays fixed at the bottom while the form scrolls), or none when it is given none and its content holds its own buttons, the main last and a danger set at the start; a confirm adds a tile and the lines of what will happen. It is centred from 768 and fills the screen on a phone, its buttons at full width with the main on top; given `sheet` it is instead, on a phone, a bottom sheet as tall as what it holds (never over nine tenths of the screen), the page dimmed behind it, with the grab handle, the title row and the close every bottom sheet has.',
     props:
       'opened: boolean · onClose: () => void · title: string · subject?: string · acts?: DialogActs · problem?: string · confirm?: DialogConfirm · sheet?: boolean · children?: ReactNode',
     useWhen: [
