@@ -555,9 +555,7 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
         choices: [
           { value: '', label: pickAll, count: counts.all },
           ...options.map(({ value, label }) => ({ value, label, count: counts.by[value] ?? 0 })),
-          ...(blank
-            ? [{ value: BLANK, label: blankOf(field), count: counts.by[BLANK] ?? 0 }]
-            : []),
+          ...(blank ? [{ value: BLANK, label: blankOf(field), count: counts.by[BLANK] ?? 0 }] : []),
         ],
         // Two or more chosen on a PC check no row; a pick replaces the set.
         chosen: chosen.length === 0 ? '' : chosen.length === 1 ? chosen[0] : MANY,
