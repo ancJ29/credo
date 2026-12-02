@@ -224,7 +224,7 @@ export function AddPersonDialog({ page, onClose }: { page: PageProps; onClose: (
                 value={form.department}
                 onChange={(event) => change({ department: event.currentTarget.value })}
                 data={[
-                  { value: '', label: t('addPerson.noneChosen') },
+                  { value: '', label: t('staff.noDepartment') },
                   ...setup.departments.map((unit) => ({ value: unit.id, label: unit.name })),
                 ]}
               />
@@ -233,7 +233,7 @@ export function AddPersonDialog({ page, onClose }: { page: PageProps; onClose: (
                 value={form.position}
                 onChange={(event) => change({ position: event.currentTarget.value })}
                 data={[
-                  { value: '', label: t('addPerson.noneChosen') },
+                  { value: '', label: t('staff.noPosition') },
                   ...setup.positions.map((unit) => ({ value: unit.id, label: unit.name })),
                 ]}
               />

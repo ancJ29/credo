@@ -699,7 +699,6 @@ export const vi: Dictionary = {
     note: 'Ghi chú',
     department: 'Phòng ban',
     position: 'Vị trí',
-    noneChosen: 'Không có',
     more: 'Thông tin thêm',
     passwordNote:
       'Hệ thống tự tạo mật khẩu khởi tạo. Mật khẩu chỉ hiển thị một lần ngay sau khi thêm nhân viên.',

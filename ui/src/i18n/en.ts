@@ -701,7 +701,6 @@ export const en = {
     note: 'Notes',
     department: 'Department',
     position: 'Position',
-    noneChosen: 'None',
     more: 'More information',
     passwordNote:
       'The app generates the initial password. It is shown once right after the person is added.',
