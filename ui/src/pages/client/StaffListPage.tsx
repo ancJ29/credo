@@ -341,6 +341,9 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
   // A column's sort, in the heading's button: one column at a time.
   // An own field's filter, in the heading's button, by its kind: a choice or a text gets the list of
   // values, a date or a number the formula.
+  // The empty cell of an own field, as the department's and the position's: "Chưa có <the field's name>" (rule 12).
+  const blankOf = (field: CustomField) =>
+    t('staff.noValueOf', { field: lowerFirst(field.label[language], language) });
   const filterMenu = (field: CustomField) => {
     const column = field.label[language];
     if (takesValues(field)) {
@@ -349,7 +352,7 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
         <ColumnMenu
           column={column}
           values={{
-            options: [...options, ...(blank ? [{ value: BLANK, label: t('column.blank') }] : [])],
+            options: [...options, ...(blank ? [{ value: BLANK, label: blankOf(field) }] : [])],
             chosen: criteria.values[field.key] ?? [],
           }}
           onValues={(chosen) =>
@@ -387,7 +390,7 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
     chosen
       .map((value) =>
         value === BLANK
-          ? t('column.blank')
+          ? blankOf(field)
           : field.kind === 'choice'
             ? field.options.find((option) => option.value === value)!.label[language]
             : value,
@@ -465,7 +468,7 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
             value: option.value,
             label: option.label[language],
           })),
-          ...(blank ? [{ value: BLANK, label: t('column.blank') }] : []),
+          ...(blank ? [{ value: BLANK, label: blankOf(field) }] : []),
           ...(chosen.length > 1
             ? [{ value: MANY, label: t('column.chosen', { count: chosen.length }), disabled: true }]
             : []),
@@ -552,7 +555,7 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
           { value: '', label: pickAll, count: counts.all },
           ...options.map(({ value, label }) => ({ value, label, count: counts.by[value] ?? 0 })),
           ...(blank
-            ? [{ value: BLANK, label: t('column.blank'), count: counts.by[BLANK] ?? 0 }]
+            ? [{ value: BLANK, label: blankOf(field), count: counts.by[BLANK] ?? 0 }]
             : []),
         ],
         // Two or more chosen on a PC check no row; a pick replaces the set.

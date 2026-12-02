@@ -1356,7 +1356,7 @@ describe('the list and its address', () => {
     expect(shownNames()[0]).toBe('Võ Thanh Tùng');
   });
 
-  it('11: a value list offers “(Blanks)” only where a cell is empty, and the formula box, emptied and applied, takes its filter away', async () => {
+  it('11: a value list offers “No contract type” only where a cell is empty, and the formula box, emptied and applied, takes its filter away', async () => {
     openApp('/staff', {
       override: (spied, original) =>
         changePeople(spied, original, (employee) => ({
@@ -1367,7 +1367,7 @@ describe('the list and its address', () => {
     await screen.findAllByText('Nguyễn Thị Lan');
     await user.click(screen.getByRole('button', { name: column('filterBy', 'Contract type') }));
     expect(screen.getByRole('checkbox', { name: 'Permanent' })).toBeTruthy();
-    expect(screen.queryByRole('checkbox', { name: words.column.blank })).toBeNull();
+    expect(screen.queryByRole('checkbox', { name: 'No contract type' })).toBeNull();
     await user.keyboard('{Escape}');
 
     appAt('/staff?c.started=%3E%3D01%2F01%2F2024');
@@ -1379,7 +1379,7 @@ describe('the list and its address', () => {
     await waitFor(() => expect(address()).toBe('/staff'));
   });
 
-  it('12: below 1200 the contract’s select returns with “(Blanks)”, a set of two values is a greyed “2 chosen” and a chip, a formula and a sort are chips, and removing a chip takes only it away', async () => {
+  it('12: below 1200 the contract’s select returns with “No contract type”, a set of two values is a greyed “2 chosen” and a chip, a formula and a sort are chips, and removing a chip takes only it away', async () => {
     atWidth('rows');
     appAt('/staff?sort=-unit&f.contract=probation&f.contract=%7E&c.started=%3E%3D01%2F01%2F2024');
     await screen.findAllByText('Đặng Hoài Nam');
@@ -1389,14 +1389,14 @@ describe('the list and its address', () => {
       words.staff.filterAllOf.replace('{{field}}', 'contract type'),
       'Probation',
       'Permanent',
-      words.column.blank,
+      'No contract type',
       words.column.chosen.replace('{{count}}', '2'),
     ]);
     expect(select.selectedOptions[0]?.disabled).toBe(true);
     expect(screen.queryByRole('button', { name: /Sort by|Filter by/ })).toBeNull();
     const chip = (name: string) =>
       screen.getByRole('button', { name: words.staff.filterRemove.replace('{{name}}', name) });
-    expect(chip('Probation, (Blanks)')).toBeTruthy();
+    expect(chip('Probation, No contract type')).toBeTruthy();
     expect(chip('Contract date >=01/01/2024')).toBeTruthy();
     await user.click(chip('Department · Position Z → A'));
     await waitFor(() => expect(address()).not.toContain('sort='));
@@ -1446,7 +1446,7 @@ describe('the list and its address', () => {
       screen.findByRole('button', { name: words.staff.filterRemove.replace('{{name}}', name) });
     const first = await chip('Contract date >=01/01/2024');
     const second = await chip('Dependants >1');
-    const third = await chip('Probation, (Blanks)');
+    const third = await chip('Probation, No contract type');
     // Two discrete presses with no render between, as two actions arriving inside one transition.
     const global = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean };
     global.IS_REACT_ACT_ENVIRONMENT = false;
@@ -1466,7 +1466,7 @@ describe('the list and its address', () => {
     await screen.findByRole('radiogroup', { name: words.staff.status });
 
     expect(
-      screen.getByRole('button', { name: /^Contract type: Probation, \(Blanks\)$/ }),
+      screen.getByRole('button', { name: /^Contract type: Probation, No contract type$/ }),
     ).toBeTruthy();
     expect(
       screen.getByRole('button', { name: /^Contract date: Contract date >=01\/01\/2024$/ }),
