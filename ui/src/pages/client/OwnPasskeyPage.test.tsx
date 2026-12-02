@@ -1,6 +1,7 @@
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { hideByWidthNow } from '../../../tests/width';
 import { openApp, person } from '../../../tests/open';
 import { type Api } from '../../api';
 import { DICTIONARIES } from '../../i18n';
@@ -11,6 +12,9 @@ const press = () => userEvent.click(screen.getByRole('button', { name: words.own
 const opened = () => screen.findByRole('button', { name: words.ownPasskey.submit });
 
 afterEach(() => vi.restoreAllMocks());
+
+// These screens draw both forms of an act (words and icon); the stylesheet hides one, so the test does as well.
+beforeEach(hideByWidthNow);
 
 describe('19: the add-a-passkey page', () => {
   it('draws its phone head and its PC head both, and the stylesheet hides one, so the first paint is the right one', async () => {

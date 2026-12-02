@@ -1,6 +1,7 @@
 import userEvent from '@testing-library/user-event';
 import { screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { hideByWidthNow } from '../../tests/width';
 import { openApp, person } from '../../tests/open';
 import { draw } from '../../tests/render';
 import { DICTIONARIES } from '../i18n';
@@ -38,6 +39,9 @@ const markup = () => {
     .replace(/ data-initialized="true"/g, '')
     .replace(/ data-resizing="true"/g, '');
 };
+
+// These screens draw both forms of an act (words and icon); the stylesheet hides one, so the test does as well.
+beforeEach(hideByWidthNow);
 
 describe('the id mask', () => {
   it('9: masks a random Mantine id of 7, 8 and 9 characters and leaves a class alone', () => {

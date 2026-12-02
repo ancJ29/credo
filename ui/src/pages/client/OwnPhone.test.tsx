@@ -1,13 +1,16 @@
 import { screen, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { ApiError } from '../../api';
 import { openApp, person } from '../../../tests/open';
-import { atWidth } from '../../../tests/width';
+import { atWidth, hideByWidthNow } from '../../../tests/width';
 import { DICTIONARIES } from '../../i18n';
 
 const words = DICTIONARIES.en;
 const lan = person('EMP-0001').code;
 const main = () => within(document.querySelector('main')!);
+
+// These screens draw both forms of an act or a head; the stylesheet hides one, so the test does as well.
+beforeEach(hideByWidthNow);
 
 describe('the own pages on a phone', () => {
   it.each([

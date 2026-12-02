@@ -2,7 +2,8 @@ import { staffConfig } from '@credo/shared';
 import { DEMO_QR_SECRET } from '@credo/shared/demo';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { hideByWidthNow } from '../../tests/width';
 import { changeCopy, openApp, openFromList, person, type Spied } from '../../tests/open';
 import { ApiError, type Api } from '../api';
 
@@ -53,6 +54,9 @@ const openEmail = async () => {
   await userEvent.click(await screen.findByRole('button', { name: emailButton }));
   return within(await screen.findByRole('dialog'));
 };
+
+// These screens draw both forms of an act (words and icon); the stylesheet hides one, so the test does as well.
+beforeEach(hideByWidthNow);
 
 describe('an email on a person', () => {
   it('C: The root gives a person an email in a dialog and takes it back; the page says it signs in beside the code and that no mail was sent, and the box holds the email held', async () => {

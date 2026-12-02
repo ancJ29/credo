@@ -5,7 +5,7 @@ import { CREDO_COLOUR } from '@credo/shared';
 import { DEMO_CONFIG } from '@credo/shared/demo';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { openApp } from '../../tests/open';
-import { atWidth, type Width } from '../../tests/width';
+import { atWidth, hideByWidthNow, type Width } from '../../tests/width';
 import { DICTIONARIES, LANGUAGE_NAMES } from '../i18n';
 import { Gallery, Part } from './Gallery';
 import { ENTRIES, KIND_OF_PAGE, slugOf, type Entry } from './entries';
@@ -522,7 +522,6 @@ describe('Gallery', () => {
     expect(stateNames()).toEqual(['Two languages']);
     // drawn in a phone-width frame, where the row is shown (it is hidden from the tablet up)
     const phone = part().getByTitle<HTMLIFrameElement>('Two languages, at the phone’s width');
-    atWidth('phone');
     act(() => {
       fireEvent.load(phone);
     });
@@ -631,6 +630,7 @@ describe('Gallery', () => {
   });
 
   it('241.2 case 21: the gallery draws the card’s passkey button under or, the menu’s line and the add page’s two states in the dictionary’s words', async () => {
+    hideByWidthNow();
     window.localStorage.clear();
     const { vi: words, en } = DICTIONARIES;
     // 1. The card: the dictionary’s "or" and passkey button, no sample link button, in Vietnamese.
@@ -712,6 +712,7 @@ describe('Gallery', () => {
   });
 
   it('241.4 case 18: the gallery draws the passkey list’s states, the removal’s question and the person’s panel in the dictionary’s words', async () => {
+    hideByWidthNow();
     const { en, vi: words } = DICTIONARIES;
     const confirm = ENTRIES.find((each) => each.name === 'The confirm page')!;
     expect(confirm.states.slice(5).map((state) => state.name)).toEqual(NEW_PASSKEY_STATES);
@@ -2947,6 +2948,7 @@ describe('Gallery', () => {
   });
 
   it('236 case 7: the form page draws blocks of fields, a field’s refusal on the field and a whole form’s above, one main at the foot, the made state', () => {
+    hideByWidthNow();
     const entry = ENTRIES.find((each) => each.name === 'The form page')!;
     expect(entry.kind).toBe(KIND_OF_PAGE);
     drawn(entry);

@@ -2,7 +2,7 @@ import { staffConfig } from '@credo/shared';
 import { DEMO_STAFF_SETUP } from '@credo/shared/demo';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   changeCopy,
   changePeople,
@@ -14,7 +14,7 @@ import {
   type Spied,
 } from '../../../tests/open';
 import { ApiError, type Api } from '../../api';
-import { atWidth } from '../../../tests/width';
+import { atWidth, hideByWidthNow } from '../../../tests/width';
 import { DICTIONARIES } from '../../i18n';
 
 const words = DICTIONARIES.en;
@@ -38,6 +38,9 @@ const menu = () => within(screen.getAllByRole('navigation', { name: words.nav.me
 /** The add dialog's fold of the rest, opened by a press, as a person does before typing in it. */
 const openMore = () =>
   user.click(screen.getByRole('button', { name: new RegExp(words.addPerson.more) }));
+
+// These screens draw both forms of an act (words and icon); the stylesheet hides one, so the test does as well.
+beforeEach(hideByWidthNow);
 
 describe('the staff list', () => {
   it('F11: at 1200 with the side menu open (a table about 920 px wide) the columns start within the table, the company’s own ones giving way, so no column is cut', async () => {

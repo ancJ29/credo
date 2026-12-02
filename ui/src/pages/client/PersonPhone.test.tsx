@@ -1,9 +1,9 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { staffConfig } from '@credo/shared';
 import { changePeople, changeSetup, openApp, person } from '../../../tests/open';
-import { atWidth } from '../../../tests/width';
+import { atWidth, hideByWidthNow } from '../../../tests/width';
 import { DICTIONARIES } from '../../i18n';
 
 const words = DICTIONARIES.en;
@@ -18,6 +18,9 @@ const acts = async (code: string) => {
   return row ? [...row.querySelectorAll('button, a')].map((act) => act.textContent) : [];
 };
 const basic = () => screen.queryByRole('heading', { level: 3, name: words.person.basic });
+
+// These screens draw both forms of an act (words and icon); the stylesheet hides one, so the test does as well.
+beforeEach(hideByWidthNow);
 
 describe('a person’s page on a phone', () => {
   it('the root, QR sign-in on, number on file: the sign-in acts first, then the call, in one row, and the edit as the title row’s pencil; no “…” menu', async () => {
