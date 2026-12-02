@@ -2159,7 +2159,7 @@ export const GUIDELINE: {
       ],
       decides: [],
       fixes: [
-        'Its size: the height of a small input from 768, so it lines up with the menu button beside it, and 44 px square on a phone.',
+        'Its size: the height of a small input from 1200, so it lines up with the menu button beside it, and 44 px square below 1200 (a phone and a tablet).',
         'Its tip: drawn where it stands, never in a portal, so a screen’s markup holds it.',
       ],
       states: [

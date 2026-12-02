@@ -3,7 +3,15 @@ import { DEMO_CODE, DEMO_CUSTOM_FIELDS, DEMO_EMPLOYEES, DEMO_QR_SECRET } from '@
 import { demoImportFile } from '@credo/ui/import-demo';
 import { DICTIONARIES } from '@credo/ui/words';
 import { expect, type Locator, type Page, test } from '@playwright/test';
-import { historyWhen, required, shot, showSideMenu, userMenuRow, virtualAuthenticator, WIDTHS } from '../support';
+import {
+  historyWhen,
+  required,
+  shot,
+  showSideMenu,
+  userMenuRow,
+  virtualAuthenticator,
+  WIDTHS,
+} from '../support';
 
 /**
  * Piece 2's groups A, B, C and D, four walks in one run: the staff setup and the staff list, the person's

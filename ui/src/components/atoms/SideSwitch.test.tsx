@@ -63,8 +63,8 @@ describe('SideSwitch', () => {
   it('has them 44 px tall on a tablet too', () => {
     atWidth('rows');
     draw(<SideSwitch label="History" value="by" sides={sides} onChange={vi.fn()} />);
-    expect(
-      screen.getByText('Done by').closest('label')?.getAttribute('style') ?? '',
-    ).toContain('min-height');
+    expect(screen.getByText('Done by').closest('label')?.getAttribute('style') ?? '').toContain(
+      'min-height',
+    );
   });
 });
