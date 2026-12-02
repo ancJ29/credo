@@ -68,4 +68,21 @@ describe('DeleteButton', () => {
     expect(onDelete).toHaveBeenCalledTimes(1);
     expect(screen.queryByText(words.deleteGone.replace('{{name}}', 'Kho'))).toBeNull();
   });
+
+  it('on a phone, confirmed inside a form, deletes without submitting that form', async () => {
+    atWidth('phone');
+    const onDelete = vi.fn();
+    const outer = vi.fn((event: { preventDefault: () => void }) => event.preventDefault());
+    draw(
+      <form onSubmit={outer}>
+        <DeleteButton name="Kho" label="Delete Kho" onDelete={onDelete} />
+      </form>,
+    );
+
+    await userEvent.click(screen.getByRole('button', { name: 'Delete Kho' }));
+    await userEvent.click(screen.getByRole('button', { name: words.remove }));
+
+    expect(onDelete).toHaveBeenCalledOnce();
+    expect(outer).not.toHaveBeenCalled();
+  });
 });
