@@ -82,7 +82,7 @@ async function walk(page: Page, language: Language, width: number) {
   const typed = (label: string, text: string) => field(label).fill(text);
   const press = (name: string) => page.getByRole('button', { name, exact: true }).click();
   /** The save bar's one Save as a person sees it at this width: "Save" on a phone, "Save changes" elsewhere. */
-  const save = () => press(width >= WIDTHS.tablet ? words.settings.save : words.settings.saveShort);
+  const save = () => press(words.settings.save);
   /** A waiting company's record, whatever the width draws it as (a table row, a row, a card). */
   const waitingRecord = () =>
     page.locator('tr, [data-testid="record"]').filter({ hasText: 'Sơn Hà Vật Liệu' });
