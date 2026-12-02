@@ -212,6 +212,8 @@ describe('Dialog', () => {
     ).toBe('auto');
     expect(within(dialog).getByText('Lan · EMP-0001')).toBeDefined();
     expect(within(dialog).getByText('Held')).toBeDefined();
+    // the look every bottom sheet has: a grab handle that closes on a pull
+    expect(within(dialog).getByTestId('picker-handle')).toBeDefined();
     const buttons = within(dialog)
       .getAllByRole('button')
       .filter((button) => button.textContent !== '');
