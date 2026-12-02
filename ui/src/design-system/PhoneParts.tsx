@@ -19,6 +19,7 @@ import { PersonAvatar } from '../components/atoms/PersonAvatar';
 import { Placeholder } from '../components/atoms/Placeholder';
 import { PullMark } from '../components/atoms/PullMark';
 import { QuickActs } from '../components/atoms/QuickActs';
+import { SheetHandle } from '../components/atoms/SheetHandle';
 import { SearchBox } from '../components/atoms/SearchBox';
 import { SideSwitch } from '../components/atoms/SideSwitch';
 import { Tag } from '../components/atoms/Tag';
@@ -26,6 +27,7 @@ import { FilterChips } from '../components/molecules/FilterChips';
 import { TitleRow } from '../components/molecules/TitleRow';
 import { GroupedList, type RowGroup } from '../components/organisms/GroupedList';
 import { ListHead } from '../components/organisms/ListHead';
+import { MenuSheet } from '../components/organisms/MenuSheet';
 import { PickerSheet } from '../components/organisms/PickerSheet';
 import { PageShell } from '../parts/PageShell';
 import { contractOf } from './Contract';
@@ -326,6 +328,34 @@ function PickerSample() {
 
 export const PickerSheetStates = phonePlates('PickerSheet', () => <PickerSample />);
 
+/** A button that opens the user menu's sheet; a row pressed does its act and closes it. */
+function MenuSheetSample() {
+  const { t } = useTranslation();
+  const words = SAMPLES[useLanguage()];
+  const [opened, setOpened] = useState(false);
+  return (
+    <Stack w={394} maw="100%" p="md">
+      <Box>
+        <ActionButton meaning="other" onClick={() => setOpened(true)}>
+          {words.person}
+        </ActionButton>
+      </Box>
+      <MenuSheet
+        opened={opened}
+        onClose={() => setOpened(false)}
+        title={words.person}
+        acts={[
+          { label: t('user.password'), onClick: nothing },
+          { label: t('user.passkey'), onClick: nothing },
+          { label: t('user.signOut'), onClick: nothing },
+        ]}
+      />
+    </Stack>
+  );
+}
+
+export const MenuSheetStates = phonePlates('MenuSheet', () => <MenuSheetSample />);
+
 /** The mark while a finger pulls and while the copy checks. */
 function PullSample({ name }: { name: string }) {
   const { t } = useTranslation();
@@ -343,6 +373,16 @@ function PullSample({ name }: { name: string }) {
 export const PullMarkStates: State[] = contractOf('PullMark')!.states.map(({ name }) => ({
   name,
   node: <PullSample name={name} />,
+}));
+
+/** The handle at the top of a sheet's frame. */
+export const SheetHandleStates: State[] = contractOf('SheetHandle')!.states.map(({ name }) => ({
+  name,
+  node: (
+    <Box w={394} maw="100%">
+      <SheetHandle onClose={nothing} />
+    </Box>
+  ),
 }));
 
 /** The placeholder as a section's own line and inside the line of a row. */

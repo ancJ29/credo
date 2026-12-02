@@ -1,0 +1,28 @@
+/* A menu's sheet is a column as tall as its rows, never over nine tenths of the screen: the handle and the head stay, the rows scroll. */
+.content {
+  display: flex;
+  flex-direction: column;
+  max-height: 90%;
+  border-radius: var(--mantine-radius-lg) var(--mantine-radius-lg) 0 0;
+}
+
+.body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 0 0 var(--mantine-spacing-md);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 52px;
+  padding: 0 16px;
+  border: 0;
+  background: transparent;
+  color: var(--credo-text);
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}

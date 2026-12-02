@@ -1787,7 +1787,7 @@ export const GUIDELINE: {
         'Its main is pressed by Enter in a field, and a danger main is the one red button.',
         'Its markup: drawn where it stands, never in a portal, so a screen’s markup holds it; it sits outside any form of its page, since it is a form itself.',
         'Its close button: named in the language shown.',
-        'Given `sheet`, on a phone it is a bottom sheet as tall as what it holds (never over nine tenths of the screen) in place of the whole screen.',
+        'Given `sheet`, on a phone it is a bottom sheet as tall as what it holds (never over nine tenths of the screen) in place of the whole screen, with the grab handle, the title row and the close of every bottom sheet.',
       ],
       states: [
         { name: 'A form', line: 'A subject, fields and a foot of a cancel and a main.' },
@@ -2064,6 +2064,11 @@ export const GUIDELINE: {
           is: 'content',
           line: 'The picture as it will be kept; none, or null, draws the letters.',
         },
+        {
+          prop: 'chosen',
+          is: 'meaning',
+          line: 'Whether a new picture is chosen: the square’s words, that it will be saved, show only then.',
+        },
       ],
       decides: [
         {
@@ -2077,7 +2082,7 @@ export const GUIDELINE: {
       ],
       fixes: [
         'Its pair: the large square, which is the avatar of the person’s page, and the small circle, which is the avatar of a list’s row, each under its words.',
-        'Its order: side by side from 768, stacked on a phone, the square first.',
+        'Its order: the square first and the circle after it, in one row at every width, each centred over its words, the circle level with the square’s middle.',
       ],
       states: [
         { name: 'A photo', line: 'The picture, as the square and as the circle.' },
@@ -3007,6 +3012,38 @@ export const GUIDELINE: {
       used: true,
     },
     {
+      part: 'MenuSheet',
+      takes: [
+        { prop: 'opened', is: 'meaning', line: 'Whether it is open over its page.' },
+        {
+          prop: 'onClose',
+          is: 'content',
+          line: 'What it does when it is closed (the scrim, the close, Escape, a pull down on the handle, or a row pressed).',
+        },
+        { prop: 'title', is: 'content', line: 'The menu’s name: the dialog’s title.' },
+        {
+          prop: 'acts',
+          is: 'content',
+          line: 'The rows: each its words and either an address in the app or what it does.',
+        },
+      ],
+      decides: [{ what: 'Its title’s style.', from: [{ table: 'TOKENS', key: 'dialogTitle' }] }],
+      fixes: [
+        'Its place: from the bottom of the screen, as tall as its rows and never over nine tenths of it, drawn where it stands, never in a portal; a grab handle on top, a pull down on it closes the sheet.',
+        'Its rows: 52 px, the words alone, each pressed to do its act and close the sheet.',
+      ],
+      states: [
+        {
+          name: 'Opened by the user mark',
+          line: 'Closed until the mark is pressed; a row pressed does its act and closes the sheet.',
+        },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/components/organisms/MenuSheet.test.tsx' },
+      followed: 'yes',
+      used: true,
+    },
+    {
       part: 'ListRow',
       takes: [
         { prop: 'lead', is: 'content', line: 'The row’s picture (the avatar); none draws none.' },
@@ -3094,6 +3131,26 @@ export const GUIDELINE: {
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/components/atoms/PullMark.test.tsx' },
+      followed: 'yes',
+      used: true,
+    },
+    {
+      part: 'SheetHandle',
+      takes: [
+        {
+          prop: 'onClose',
+          is: 'content',
+          line: 'What it does when the handle is pulled down past 48 px: the sheet closes unchanged.',
+        },
+      ],
+      decides: [],
+      fixes: [
+        'Its look: a small pill centred above the title row, the same in every bottom sheet.',
+        'A pull down of the strip past 48 px closes the sheet once; a short pull, a pull up and a pull let go do nothing.',
+      ],
+      states: [{ name: 'At rest', line: 'The pill at the top of a sheet.' }],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/components/atoms/SheetHandle.test.tsx' },
       followed: 'yes',
       used: true,
     },

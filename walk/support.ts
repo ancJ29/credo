@@ -6,6 +6,13 @@ import { type EnvName, type Language } from '@credo/shared';
 import { comparePngs, type Difference } from '@credo/scripts/pixels';
 import { expect, type Locator, type Page } from '@playwright/test';
 
+/** One row of the header's user menu as a person presses it at this width: a menu item in the popover from 768; on a phone a link or a button of the bottom sheet (a dialog named by the person). */
+export const userMenuRow = (page: Page, name: string, exact = false): Locator =>
+  page
+    .getByRole('menuitem', { name, exact })
+    .or(page.getByRole('dialog').getByRole('button', { name, exact }))
+    .or(page.getByRole('dialog').getByRole('link', { name, exact }));
+
 /** The widths the visual report draws a screen at; every walk shoots the same three. */
 export { WIDTHS } from '@credo/shared';
 

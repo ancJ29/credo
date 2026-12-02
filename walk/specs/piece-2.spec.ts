@@ -3,7 +3,7 @@ import { DEMO_CODE, DEMO_CUSTOM_FIELDS, DEMO_EMPLOYEES, DEMO_QR_SECRET } from '@
 import { demoImportFile } from '@credo/ui/import-demo';
 import { DICTIONARIES } from '@credo/ui/words';
 import { expect, type Locator, type Page, test } from '@playwright/test';
-import { historyWhen, required, shot, virtualAuthenticator, WIDTHS } from '../support';
+import { historyWhen, required, shot, userMenuRow, virtualAuthenticator, WIDTHS } from '../support';
 
 /**
  * Piece 2's groups A, B, C and D, four walks in one run: the staff setup and the staff list, the person's
@@ -379,7 +379,7 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
       .getByRole('banner')
       .getByRole('button', { name: 'Trần Văn Hùng', exact: true })
       .click();
-    await page.getByRole('menuitem', { name: item, exact: true }).click();
+    await userMenuRow(page, item, true).click();
   };
 
   if (half === 'first') {
@@ -702,7 +702,7 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
     await press(words.parts.save);
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await page.getByRole('banner').getByRole('button', { name: 'root', exact: true }).click();
-    await page.getByRole('menuitem', { name: words.user.signOut }).click();
+    await userMenuRow(page, words.user.signOut).click();
     await typed(words.auth.username, 'hung@minh-phat.example');
     // The stack types the 12 characters `madePassword` makes (bff/src/calling/password.ts); the fake
     // types 12 as well, so the masked box draws the same dots in both.
@@ -1094,7 +1094,7 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
   // the person's real one.
   const lan = await open(page, language, { path: '/staff', as: 'EMP-0001' });
   await page.getByRole('banner').getByRole('button', { name: 'Nguyễn Thị Lan' }).click();
-  await page.getByRole('menuitem', { name: words.user.password, exact: true }).click();
+  await userMenuRow(page, words.user.password, true).click();
   await expect(title(words.ownPassword.title)).toBeVisible();
   await page
     .getByLabel(exactly(words.ownPassword.current))
