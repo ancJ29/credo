@@ -329,3 +329,26 @@
   color: inherit;
   text-align: left;
 }
+
+/* The groups still to come: one short muted list, a line a group, never a card. */
+.coming {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mantine-spacing-xs) var(--mantine-spacing-lg);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.comingLink {
+  display: flex;
+  align-items: center;
+  gap: var(--mantine-spacing-xs);
+  min-height: 44px;
+  color: var(--credo-text-muted);
+  text-decoration: none;
+}
+
+.comingLink:hover {
+  color: var(--credo-text);
+}
