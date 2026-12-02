@@ -73,6 +73,22 @@ describe('QuickView', () => {
     );
   });
 
+  it('reads lean: a field with no value is not drawn, no dash stands for it, and a section left with none is dropped', () => {
+    const { sheet } = show(docOf(personOf('EMP-0001')));
+
+    expect(sheet.queryByText('—')).toBeNull();
+    expect(
+      sheet.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent),
+    ).toEqual([en.staff.sectionContact, en.staff.sectionPersonal, en.staff.sectionSignIn]);
+    expect(sheet.queryByText(en.person.personalPhone)).toBeNull();
+    expect(sheet.queryByText(en.fields.licenceNumber)).toBeNull();
+    expect(sheet.getByText(en.person.phone)).toBeDefined();
+    // the close is a 44 px press
+    expect(sheet.getByRole('button', { name: en.parts.close }).getAttribute('style')).toContain(
+      '2.75rem',
+    );
+  });
+
   it('marks a licence that ends within 90 days with its days left and one that ended as expired, and shows a password not yet set', () => {
     const soon = show(
       docOf(
