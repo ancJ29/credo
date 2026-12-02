@@ -33,7 +33,7 @@ describe('PermissionChoice', () => {
     expect(label.getAttribute('style') ?? '').toContain('44');
   });
 
-  it('has each segment 44 px tall on a tablet, which keeps its natural width', () => {
+  it('has each segment 44 px tall on a tablet, as at every width below a PC', () => {
     atWidth('rows');
     draw(<PermissionChoice label="Staff" value="allow" words={words} onChange={vi.fn()} />);
 
