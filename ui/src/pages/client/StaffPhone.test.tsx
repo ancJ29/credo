@@ -61,7 +61,7 @@ describe('the staff list on a phone', () => {
     await user.click(screen.getByRole('button', { name: words.staff.searchOpen }));
     const box = screen.getByRole<HTMLInputElement>('textbox', { name: words.staff.search });
     expect(document.activeElement).toBe(box);
-    expect(box.placeholder).toBe(words.staff.searchShort);
+    expect(box.placeholder).toBe(words.staff.searchPlaceholder);
     expect(screen.queryByRole('heading', { level: 2 })).toBeNull();
     await user.type(box, 'hung');
     expect(people()).toEqual(['TH' + 'Trần Văn HùngNhân viên · “Hùng T.”']);

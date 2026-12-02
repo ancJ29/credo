@@ -335,6 +335,8 @@ describe('the staff list', () => {
     expect(screen.getByLabelText<HTMLSelectElement>(words.staff.status).value).toBe('inactive');
 
     const box = screen.getByRole<HTMLInputElement>('textbox', { name: words.staff.search });
+    // one placeholder at every width (the phone's box reads the same word)
+    expect(box.placeholder).toBe(words.staff.searchPlaceholder);
     await user.type(box, 'Huy');
     await user.click(screen.getByRole('button', { name: words.staff.searchClear }));
     expect(box.value).toBe('');

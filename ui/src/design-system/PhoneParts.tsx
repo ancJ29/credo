@@ -235,7 +235,7 @@ function ListHeadSample({ name }: { name: string }) {
         words={{
           open: t('staff.searchOpen'),
           box: t('staff.search'),
-          hint: t('staff.searchShort'),
+          hint: t('staff.searchPlaceholder'),
           cancel: t('parts.cancel'),
         }}
         add={{ label: t('staff.add'), to: '/staff/new' }}
@@ -411,7 +411,7 @@ export function PhoneStaffList() {
             words={{
               open: t('staff.searchOpen'),
               box: t('staff.search'),
-              hint: t('staff.searchShort'),
+              hint: t('staff.searchPlaceholder'),
               cancel: t('parts.cancel'),
             }}
             add={{ label: t('staff.add'), to: '/staff/new' }}

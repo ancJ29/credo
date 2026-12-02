@@ -841,7 +841,7 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
             words={{
               open: t('staff.searchOpen'),
               box: t('staff.search'),
-              hint: t('staff.searchShort'),
+              hint: t('staff.searchPlaceholder'),
               cancel: t('parts.cancel'),
             }}
             add={add ? { label: t('staff.add'), to: `/staff/new${search}` } : undefined}
