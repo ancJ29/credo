@@ -310,7 +310,7 @@ function PersonForm({
         ...(user.root && working && !editing && fields.email
           ? [
               {
-                label: t('person.emailOpen'),
+                label: t(drawn.employee.email ? 'person.emailChange' : 'person.emailAdd'),
                 icon: <IconMail size={ICON_SIZES.field} />,
                 onClick: () => setDialog('email'),
               },

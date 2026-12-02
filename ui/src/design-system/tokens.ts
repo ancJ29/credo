@@ -115,6 +115,8 @@ export const TOKENS = {
   rowHover: 'var(--credo-brand-tint)',
   /** A dialog's title: large, at `WEIGHTS.emphasis`. */
   dialogTitle: { fontSize: 'var(--mantine-font-size-lg)', fontWeight: WEIGHTS.emphasis },
+  /** The gap between a dialog's title and the subject under it: the theme's `xs` step (8 px). */
+  dialogSubjectGap: 'xs',
   /** A dialog's header: the legacy's padding, 12 above and below, 16 at the sides. */
   dialogHeader: { padding: 'var(--mantine-spacing-sm) var(--mantine-spacing-md)' },
   /** A section card's padding: the theme's `lg` (24 px). */

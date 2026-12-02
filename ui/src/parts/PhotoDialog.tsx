@@ -6,6 +6,7 @@ import { ActionButton } from '../components/atoms/ActionButton';
 import { PhotoPreview } from '../components/molecules/PhotoPreview';
 import { Dialog } from '../components/organisms/Dialog';
 import { TYPE } from '../design-system/tokens';
+import { personLine } from '../staffNames';
 import { type PageProps, refusal } from '../page';
 import { shrinkToPhoto } from '../photo';
 
@@ -18,7 +19,7 @@ export function PhotoDialog({
   onClose,
 }: {
   page: PageProps;
-  person: Pick<Employee, 'id' | 'name' | 'shortName'>;
+  person: Pick<Employee, 'id' | 'name' | 'code' | 'shortName'>;
   /** The photo as the page holds it, with its version: the page’s, so a save of the details never takes it back. */
   held: PhotoReply;
   /** The page takes the photo just saved, or the newer one a conflict carried. */
@@ -71,7 +72,7 @@ export function PhotoDialog({
       onClose={onClose}
       sheet
       title={t('person.photo')}
-      subject={person.name}
+      subject={personLine(person)}
       problem={
         problem === null
           ? undefined
