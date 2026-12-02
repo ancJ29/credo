@@ -260,4 +260,19 @@ describe('Dialog', () => {
     // F17: the foot is the sticky block, so it stays at the bottom while the form scrolls.
     expect(buttons[0].parentElement!.className).toMatch(/foot/);
   });
+
+  it('submits only its own form, never one it is drawn inside', async () => {
+    const outer = vi.fn((event: { preventDefault: () => void }) => event.preventDefault());
+    const onClick = vi.fn();
+    draw(
+      <form onSubmit={outer}>
+        <Dialog {...base} acts={{ main: { label: 'Set', onClick } }} />
+      </form>,
+    );
+
+    await userEvent.click(screen.getByRole('button', { name: 'Set' }));
+
+    expect(onClick).toHaveBeenCalledOnce();
+    expect(outer).not.toHaveBeenCalled();
+  });
 });

@@ -1,8 +1,9 @@
 import type { UserView } from '@credo/shared';
-import { screen } from '@testing-library/react';
+import { fireEvent, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { draw } from '../../tests/render';
+import { atWidth } from '../../tests/width';
 import { ApiError } from '../api';
 import { PHONE_QUERY } from '../design-system/tokens';
 import { DICTIONARIES } from '../i18n';
@@ -175,5 +176,47 @@ describe('PasswordDialog', () => {
     } finally {
       window.matchMedia = realMatchMedia;
     }
+  });
+
+  it('on a phone keeps the shown password through a press outside the sheet, a pull on its handle and Escape, and closes it only by Done', async () => {
+    atWidth('phone');
+    const { onClose } = setup();
+    await press(words.passwordSet);
+    await screen.findByText(words.passwordOnce);
+
+    await user.click(document.querySelector('.mantine-Drawer-overlay')!);
+    fireEvent.pointerDown(screen.getByTestId('picker-handle'), { clientY: 0 });
+    fireEvent.pointerMove(screen.getByTestId('picker-handle'), { clientY: 100 });
+    await user.keyboard('{Escape}');
+
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.getByText(words.passwordOnce)).toBeDefined();
+    expect(screen.queryByRole('button', { name: DICTIONARIES.en.parts.close })).toBeNull();
+    await press(DICTIONARIES.en.parts.done);
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it('on a phone still closes the sheet of the app’s own password by a press outside it', async () => {
+    atWidth('phone');
+    const { onClose } = setup();
+
+    await user.click(document.querySelector('.mantine-Drawer-overlay')!);
+
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it('on a PC keeps the shown password through a click on the overlay and Escape, with no close X, and closes it by Done', async () => {
+    const { onClose } = setup();
+    await press(words.passwordSet);
+    await screen.findByText(words.passwordOnce);
+
+    await user.click(document.querySelector('.mantine-Modal-overlay')!);
+    await user.keyboard('{Escape}');
+
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.getByText(words.passwordOnce)).toBeDefined();
+    expect(screen.queryByRole('button', { name: DICTIONARIES.en.parts.close })).toBeNull();
+    await press(DICTIONARIES.en.parts.done);
+    expect(onClose).toHaveBeenCalledOnce();
   });
 });

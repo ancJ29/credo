@@ -369,6 +369,43 @@ describe('the import page', () => {
     await screen.findByText(words.import.doneAdded.replace('{{count}}', '2'));
   });
 
+  it('the way back to the staff list leaves the preview when no send runs', async () => {
+    openApp('/staff/import');
+    await chooseAndRead(await staffFile([{ name: 'Một' }]));
+    await screen.findByRole('heading', { level: 2, name: words.import.previewTitle });
+
+    await userEvent.click(
+      within(screen.getByTestId('pc-only-page')).getByRole('link', { name: words.staff.back }),
+    );
+
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('heading', { level: 2, name: words.import.previewTitle }),
+      ).toBeNull(),
+    );
+  });
+
+  it('the way back to the staff list does nothing while a send runs, and works again after it', async () => {
+    const send = pendingSend();
+    openApp('/staff/import', { override: send.override });
+    await chooseAndRead(await staffFile([{ name: 'Một' }, { name: 'Hai' }]));
+    await userEvent.click(
+      await screen.findByRole('button', { name: words.import.add.replace('{{count}}', '2') }),
+    );
+    await waitFor(() => expect(send.calls).toHaveLength(1));
+
+    await userEvent.click(
+      screen
+        .getAllByRole('link', { name: words.staff.back })
+        .find((link) => link.classList.contains('mantine-Anchor-root'))!,
+    );
+    expect(screen.queryByText(words.import.doneAdded.replace('{{count}}', '2'))).toBeNull();
+    expect(screen.getByRole('button', { name: words.import.another })).toBeDefined();
+
+    send.answer(0);
+    await screen.findByText(words.import.doneAdded.replace('{{count}}', '2'));
+  });
+
   it('A press on Choose another file while a send runs leaves the file held on screen, and the results are read against the rows sent', async () => {
     const send = pendingSend((row) => row.name === 'Hai');
     openApp('/staff/import', { override: send.override });

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { draw } from '../../tests/render';
@@ -844,5 +844,6 @@ describe('the user’s menu on a phone', () => {
     );
     expect(screen.getByRole('dialog', { name: 'root' })).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: words.parts.close }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 });

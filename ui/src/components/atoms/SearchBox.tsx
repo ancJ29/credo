@@ -26,8 +26,10 @@ export function SearchBox({
   clear?: string;
 }) {
   const composing = useRef(false);
+  const box = useRef<HTMLInputElement>(null);
   return (
     <TextInput
+      ref={box}
       flex={flex}
       className={className}
       data-autofocus={focused || undefined}
@@ -35,6 +37,7 @@ export function SearchBox({
       aria-label={label}
       placeholder={hint}
       leftSection={<IconSearch size={ICON_SIZES.field} aria-hidden />}
+      rightSectionWidth={44}
       rightSection={
         clear !== undefined && typed !== '' ? (
           <CloseButton
@@ -42,6 +45,7 @@ export function SearchBox({
             onClick={() => {
               onType('');
               onSearch('');
+              box.current?.focus();
             }}
           />
         ) : undefined

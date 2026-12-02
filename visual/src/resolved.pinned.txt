@@ -64,7 +64,7 @@ admin-staff/staff-2-add steel ce01ba294339
 admin-staff/staff-3-added steel db1b25f58fb5
 admin-staff/staff-4-person steel 52b2cdb1e3e6
 admin-staff/staff-5-permissions steel ccaad93d2cfe
-admin-staff/staff-6-password steel 474b8d952f7d
+admin-staff/staff-6-password steel 9788e152a6ff
 admin-staff/staff-7-archive steel 02a6899f9236
 admin-staff/staff-8-left steel 53bf220c3aac
 admin-staff/staff-9-code-taken steel e87694f20df5
@@ -72,7 +72,7 @@ admin-staff/staff-10-save-conflict steel 64f726e0c7e3
 admin-staff/staff-11-save-failed steel 6b243a4b8206
 admin-staff/staff-12-own-fields steel ce01ba294339
 admin-staff/staff-13-photo steel 68467e51470f
-admin-staff/staff-14-search steel ab0297869726
+admin-staff/staff-14-search steel 5b22689990ea
 admin-staff/staff-15-code-changed steel d72a59a59b88
 admin-staff/staff-16-field-refused steel f10ceeb047c1
 admin-staff/staff-17-email steel 8d399e8fe13e
@@ -251,7 +251,7 @@ admin-staff/staff-2-add emerald fb6ae4bfaee6
 admin-staff/staff-3-added emerald 148a3409538d
 admin-staff/staff-4-person emerald efb908bba446
 admin-staff/staff-5-permissions emerald 8890c69dc6ad
-admin-staff/staff-6-password emerald d17576b75f9a
+admin-staff/staff-6-password emerald 0a1889150a5b
 admin-staff/staff-7-archive emerald 1b1bd320688a
 admin-staff/staff-8-left emerald d9d441abe636
 admin-staff/staff-9-code-taken emerald 673d35cb3e32
@@ -259,7 +259,7 @@ admin-staff/staff-10-save-conflict emerald 987ddbf33bac
 admin-staff/staff-11-save-failed emerald acae13c1c454
 admin-staff/staff-12-own-fields emerald fb6ae4bfaee6
 admin-staff/staff-13-photo emerald 27bd5d8bc2d2
-admin-staff/staff-14-search emerald e0cb8184c21d
+admin-staff/staff-14-search emerald 98a0e5f3fa9e
 admin-staff/staff-15-code-changed emerald bcaa1e656fe3
 admin-staff/staff-16-field-refused emerald 547f00d8693f
 admin-staff/staff-17-email emerald 3cdcf49b0652
@@ -438,7 +438,7 @@ admin-staff/staff-2-add brick 5430b543ea31
 admin-staff/staff-3-added brick 9db177a17bef
 admin-staff/staff-4-person brick a39b0d4b52a1
 admin-staff/staff-5-permissions brick b95a7118db3c
-admin-staff/staff-6-password brick 42e57bef9f1f
+admin-staff/staff-6-password brick 2716b6e88b28
 admin-staff/staff-7-archive brick 5178bb9f0c7f
 admin-staff/staff-8-left brick fadcd5773cc7
 admin-staff/staff-9-code-taken brick 4942c8876b24
@@ -446,7 +446,7 @@ admin-staff/staff-10-save-conflict brick bae5a9d9223e
 admin-staff/staff-11-save-failed brick 658469c4c519
 admin-staff/staff-12-own-fields brick 5430b543ea31
 admin-staff/staff-13-photo brick 5b912f31dab8
-admin-staff/staff-14-search brick 7423a5a97239
+admin-staff/staff-14-search brick 5e1e32f6aa1d
 admin-staff/staff-15-code-changed brick 3464bb058ebe
 admin-staff/staff-16-field-refused brick 939d76ad0bf2
 admin-staff/staff-17-email brick 0a089adeea4d
@@ -625,7 +625,7 @@ admin-staff/staff-2-add bronze a63274a174e0
 admin-staff/staff-3-added bronze 3f0823ab8c0f
 admin-staff/staff-4-person bronze 6a64eb288219
 admin-staff/staff-5-permissions bronze 4d152d61efd2
-admin-staff/staff-6-password bronze 84dbace5ed90
+admin-staff/staff-6-password bronze 065a3c6dc9a9
 admin-staff/staff-7-archive bronze 5d24c97ccd46
 admin-staff/staff-8-left bronze 8b4e9d238e36
 admin-staff/staff-9-code-taken bronze ec6aba12f374
@@ -633,7 +633,7 @@ admin-staff/staff-10-save-conflict bronze 9c9de467f3c6
 admin-staff/staff-11-save-failed bronze 844e2f8f3968
 admin-staff/staff-12-own-fields bronze a63274a174e0
 admin-staff/staff-13-photo bronze f7716c197db8
-admin-staff/staff-14-search bronze ce2b55babeba
+admin-staff/staff-14-search bronze f69b857eaf28
 admin-staff/staff-15-code-changed bronze d8fe87d42024
 admin-staff/staff-16-field-refused bronze 9140676f80ff
 admin-staff/staff-17-email bronze c2a9f9dbe6e4
@@ -812,7 +812,7 @@ admin-staff/staff-2-add plum 31dab5ef8567
 admin-staff/staff-3-added plum bfb8151652ce
 admin-staff/staff-4-person plum e3c8a83f9fc9
 admin-staff/staff-5-permissions plum 153355853a04
-admin-staff/staff-6-password plum 9b0a7eab329b
+admin-staff/staff-6-password plum 921b1c77ad68
 admin-staff/staff-7-archive plum bf5567074679
 admin-staff/staff-8-left plum 0270911f854e
 admin-staff/staff-9-code-taken plum 3d95c1fdf784
@@ -820,7 +820,7 @@ admin-staff/staff-10-save-conflict plum d14d8dc8c4a3
 admin-staff/staff-11-save-failed plum c59ee55a64d9
 admin-staff/staff-12-own-fields plum 31dab5ef8567
 admin-staff/staff-13-photo plum 6b99a60c8452
-admin-staff/staff-14-search plum 0f00720c102c
+admin-staff/staff-14-search plum d346dbd1d163
 admin-staff/staff-15-code-changed plum f6fc84de4280
 admin-staff/staff-16-field-refused plum 63a9d654ecdf
 admin-staff/staff-17-email plum 4d9887d846c7
@@ -999,7 +999,7 @@ admin-staff/staff-2-add indigo 10cd2c6a33bc
 admin-staff/staff-3-added indigo ba1dfe914cc3
 admin-staff/staff-4-person indigo 78f735865a9f
 admin-staff/staff-5-permissions indigo cfc1227628cd
-admin-staff/staff-6-password indigo 4ede930343db
+admin-staff/staff-6-password indigo 378acdcb7e3a
 admin-staff/staff-7-archive indigo 4ef790ad04c7
 admin-staff/staff-8-left indigo 2c49cf239bc2
 admin-staff/staff-9-code-taken indigo 9f042ca6d0d5
@@ -1007,7 +1007,7 @@ admin-staff/staff-10-save-conflict indigo ac104bcf9606
 admin-staff/staff-11-save-failed indigo 4ca3150e2e66
 admin-staff/staff-12-own-fields indigo 10cd2c6a33bc
 admin-staff/staff-13-photo indigo acef181de075
-admin-staff/staff-14-search indigo 38d420bcd771
+admin-staff/staff-14-search indigo a28801a3d558
 admin-staff/staff-15-code-changed indigo 2a6193b968e4
 admin-staff/staff-16-field-refused indigo 8519d7a9de58
 admin-staff/staff-17-email indigo bd0b14e00a4c
@@ -1186,7 +1186,7 @@ admin-staff/staff-2-add company e40f855a932f
 admin-staff/staff-3-added company 6a8bd9df2c8c
 admin-staff/staff-4-person company ca48fd8310c4
 admin-staff/staff-5-permissions company f61477ecbddc
-admin-staff/staff-6-password company 6a0e597dead1
+admin-staff/staff-6-password company 845f76cf20b1
 admin-staff/staff-7-archive company 8f728c1ac240
 admin-staff/staff-8-left company c987876251ef
 admin-staff/staff-9-code-taken company 346adc092853
@@ -1194,7 +1194,7 @@ admin-staff/staff-10-save-conflict company 33e31acffe6a
 admin-staff/staff-11-save-failed company a11a2b60e2ea
 admin-staff/staff-12-own-fields company e40f855a932f
 admin-staff/staff-13-photo company 9321bbdf7e24
-admin-staff/staff-14-search company d846b0479d8f
+admin-staff/staff-14-search company 7a6450740281
 admin-staff/staff-15-code-changed company 9826530d1862
 admin-staff/staff-16-field-refused company 61ba39b57da2
 admin-staff/staff-17-email company 6448cb762444
@@ -1373,7 +1373,7 @@ admin-staff/staff-2-add terracotta 3cd056fc53c0
 admin-staff/staff-3-added terracotta d910e2f66199
 admin-staff/staff-4-person terracotta aeab74c9db32
 admin-staff/staff-5-permissions terracotta 894c80d3b064
-admin-staff/staff-6-password terracotta 495af2172fae
+admin-staff/staff-6-password terracotta 8a2a31998c9d
 admin-staff/staff-7-archive terracotta 330379fb022e
 admin-staff/staff-8-left terracotta fcd703f40b6e
 admin-staff/staff-9-code-taken terracotta 6acda2c678e9
@@ -1381,7 +1381,7 @@ admin-staff/staff-10-save-conflict terracotta 4dcbc52a1df2
 admin-staff/staff-11-save-failed terracotta 6227f07d7eca
 admin-staff/staff-12-own-fields terracotta 3cd056fc53c0
 admin-staff/staff-13-photo terracotta 490911f72a85
-admin-staff/staff-14-search terracotta 9be7b85a3529
+admin-staff/staff-14-search terracotta 8ae392b0c58d
 admin-staff/staff-15-code-changed terracotta 98957b5ddacf
 admin-staff/staff-16-field-refused terracotta 9a5077f2e235
 admin-staff/staff-17-email terracotta bd1dcc8826b0
@@ -1560,7 +1560,7 @@ admin-staff/staff-2-add red 7f564993f977
 admin-staff/staff-3-added red f8e3abdd5498
 admin-staff/staff-4-person red 0ae4ff367c61
 admin-staff/staff-5-permissions red 197b2cf671a6
-admin-staff/staff-6-password red 8d80ae843773
+admin-staff/staff-6-password red ffd8fa99abfd
 admin-staff/staff-7-archive red 06ba921fce3f
 admin-staff/staff-8-left red 390ae9be0294
 admin-staff/staff-9-code-taken red ba1c5e552aa4
@@ -1568,7 +1568,7 @@ admin-staff/staff-10-save-conflict red 20af90831bb0
 admin-staff/staff-11-save-failed red 2a75d4482095
 admin-staff/staff-12-own-fields red 7f564993f977
 admin-staff/staff-13-photo red 1f76070e204a
-admin-staff/staff-14-search red 3fd64239660d
+admin-staff/staff-14-search red b2f0d799b67b
 admin-staff/staff-15-code-changed red da56d446a971
 admin-staff/staff-16-field-refused red 7e9c5f2a7382
 admin-staff/staff-17-email red 52f88603fc86
@@ -1747,7 +1747,7 @@ admin-staff/staff-2-add amber 730233762ff7
 admin-staff/staff-3-added amber ab4db671a362
 admin-staff/staff-4-person amber c0ab8216c34f
 admin-staff/staff-5-permissions amber 7e503c3f646f
-admin-staff/staff-6-password amber 406068ce6b94
+admin-staff/staff-6-password amber 82c98b10b1a4
 admin-staff/staff-7-archive amber 06c0c26a1cec
 admin-staff/staff-8-left amber d0bae09a8f69
 admin-staff/staff-9-code-taken amber af4023b1419f
@@ -1755,7 +1755,7 @@ admin-staff/staff-10-save-conflict amber 7f7697ed8c63
 admin-staff/staff-11-save-failed amber 2b37cdebb0d3
 admin-staff/staff-12-own-fields amber 730233762ff7
 admin-staff/staff-13-photo amber 23941bf985d2
-admin-staff/staff-14-search amber eab29a5e472d
+admin-staff/staff-14-search amber ef88dfdf926c
 admin-staff/staff-15-code-changed amber 5156be7ca9e5
 admin-staff/staff-16-field-refused amber 818d52aaa691
 admin-staff/staff-17-email amber 55504009a4fe

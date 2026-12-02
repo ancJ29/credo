@@ -28,6 +28,7 @@ export function Dialog({
   problem,
   confirm,
   sheet,
+  hold,
   children,
 }: {
   opened: boolean;
@@ -38,6 +39,7 @@ export function Dialog({
   problem?: string;
   confirm?: DialogConfirm;
   sheet?: boolean;
+  hold?: boolean;
   children?: ReactNode;
 }) {
   const { t } = useTranslation();
@@ -45,6 +47,8 @@ export function Dialog({
   const { main, others = [], danger } = acts ?? {};
   const submit = (event: SubmitEvent) => {
     event.preventDefault();
+    // React carries a submit up through the portal to every form the dialog is drawn inside; this form's submit is its own.
+    event.stopPropagation();
     main?.onClick();
   };
   const foot =
@@ -130,6 +134,9 @@ export function Dialog({
       <Drawer.Root
         opened={opened}
         onClose={onClose}
+        // A held sheet is shut only by its own act: not by a tap outside, a pull on the handle, the close X or Escape.
+        closeOnClickOutside={!hold}
+        closeOnEscape={!hold}
         withinPortal={false}
         position="bottom"
         size="auto"
@@ -143,10 +150,10 @@ export function Dialog({
       >
         <Drawer.Overlay />
         <Drawer.Content className={classes.sheet}>
-          <SheetHandle onClose={onClose} />
+          <SheetHandle onClose={hold ? () => {} : onClose} />
           <Drawer.Header>
             <Drawer.Title style={TOKENS.dialogTitle}>{heading}</Drawer.Title>
-            <Drawer.CloseButton aria-label={t('parts.close')} />
+            {!hold && <Drawer.CloseButton aria-label={t('parts.close')} />}
           </Drawer.Header>
           <Drawer.Body className={classes.body}>{form}</Drawer.Body>
         </Drawer.Content>
@@ -161,6 +168,10 @@ export function Dialog({
       // does, past the side menu's padding, and a dialog at 768 hangs off the right of the screen. Pinned to the screen's edge.
       styles={{ inner: { insetInlineStart: 0 } }}
       fullScreen={phone}
+      // A held dialog is shut only by its own act.
+      closeOnClickOutside={!hold}
+      closeOnEscape={!hold}
+      withCloseButton={!hold}
       closeButtonProps={{ 'aria-label': t('parts.close') }}
       title={heading}
     >

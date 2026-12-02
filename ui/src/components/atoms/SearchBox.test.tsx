@@ -84,4 +84,29 @@ describe('SearchBox', () => {
     draw(<Held onSearch={vi.fn()} />);
     expect(screen.queryByRole('button')).toBeNull();
   });
+
+  it('puts the focus back in the box after a clear, and gives the x a 44 px slot', async () => {
+    function Clearing() {
+      const [typed, setTyped] = useState('la');
+      return (
+        <SearchBox
+          label="Search"
+          hint="Name"
+          typed={typed}
+          onType={setTyped}
+          onSearch={vi.fn()}
+          clear="Clear the words"
+        />
+      );
+    }
+    draw(<Clearing />);
+    const box = screen.getByRole<HTMLInputElement>('textbox', { name: 'Search' });
+    expect(box.closest('[style*="--input-right-section-width"]')?.getAttribute('style')).toContain(
+      '--input-right-section-width: calc(2.75rem * var(--mantine-scale))',
+    );
+
+    await userEvent.click(screen.getByRole('button', { name: 'Clear the words' }));
+
+    expect(document.activeElement).toBe(box);
+  });
 });
