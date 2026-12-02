@@ -1660,7 +1660,7 @@ export const ENTRIES: Entry[] = [
     name: 'LanguageRow',
     kind: 'Lists',
     description:
-      "A row of a menu page for the language: its label, then the current language's flag and name at the end; a tap asks the screen to open the sheet of the languages (`onOpen`): the picker’s bottom sheet titled by the label, one radio row a language as its flag beside its name, the current one checked, where a choice applies at once and closes it and the scrim closes it unchanged. Hidden from the `sm` break up, where the header's own button serves.",
+      "A row of a menu page for the language: its icon and label, then the current language's flag and name and a chevron at the end; a tap asks the screen to open the sheet of the languages (`onOpen`): the picker’s bottom sheet titled by the label, one radio row a language as its flag beside its name, the current one checked, where a choice applies at once and closes it and the scrim closes it unchanged. Hidden from the `sm` break up, where the header's own button serves.",
     props: 'label: string · current: Language · name: string · onOpen: () => void',
     useWhen: [
       "A phone's More page lets the person change the language, where the header has no button.",
@@ -2054,9 +2054,9 @@ export const ENTRIES: Entry[] = [
     name: 'SearchBox',
     kind: 'Fields',
     description:
-      'A search box: a text field with a magnifier at its start, named for a reader of the screen by `label` and hinting at what it searches by `hint`. It keeps what is typed as the screen holds it (`typed`, `onType` at every change) and says a search only once a syllable is whole (`onSearch`): a Vietnamese letter is composed from several keystrokes, and a search rewritten mid-way would break it. `focused` takes the keyboard where the box opens by a press.',
+      'A search box: a text field with a magnifier at its start, named for a reader of the screen by `label` and hinting at what it searches by `hint`. It keeps what is typed as the screen holds it (`typed`, `onType` at every change) and says a search only once a syllable is whole (`onSearch`): a Vietnamese letter is composed from several keystrokes, and a search rewritten mid-way would break it. `focused` takes the keyboard where the box opens by a press. Given `clear` (its words), a small x at the end empties the box while it holds words.',
     props:
-      'label: string · hint: string · typed: string · onType: (text: string) => void · onSearch: (text: string) => void · focused?: boolean · className?: string · flex?: number',
+      'label: string · hint: string · typed: string · onType: (text: string) => void · onSearch: (text: string) => void · focused?: boolean · className?: string · flex?: number · clear?: string',
     useWhen: [
       'A list’s search, on a phone behind ListHead’s icon and on a tablet or a PC always shown above the list.',
     ],
@@ -2180,9 +2180,9 @@ export const ENTRIES: Entry[] = [
     name: 'RecordList',
     kind: 'Lists',
     description:
-      'The records of a list at every width: from 1200 a table (the person, the columns it is given, the status and the quick acts as icons), from 768 one row a record, below 768 one card a record. A row keeps the first quick act and the card words it; the others join the top of the menu. Each record gives its parts and the list places them, in the same order at every width; a note under the list says what is shown. In the table a column may carry a control after its heading (a column menu), the person’s being `personControl`, and a list given `storeAs` lets each column be resized, the widths kept on this device only and by each column’s `id` where it has one, so a language switch keeps them.',
+      'The records of a list at every width: from 1200 a table (the person, the columns it is given, the status and the quick acts as icons), from 768 one row a record, below 768 one card a record. A row keeps the first quick act and the card words it; the others join the top of the menu. Each record gives its parts and the list places them, in the same order at every width; a note under the list says what is shown, and a `foot` (the count shown over the whole and the clear of what narrows it) comes before it. In the table a column may carry a control after its heading (a column menu), the person’s being `personControl`, and a list given `storeAs` lets each column be resized, the widths kept on this device only and by each column’s `id` where it has one, so a language switch keeps them.',
     props:
-      'words: RecordWords · columns: Column[] · personControl?: ReactNode · storeAs?: string · items: RecordItem[] · note?: string[]',
+      'words: RecordWords · columns: Column[] · personControl?: ReactNode · storeAs?: string · items: RecordItem[] · note?: string[] · foot?: ReactNode',
     useWhen: [
       'A list of people or records acts from its rows: a switch, quick acts, a menu, and a name that opens a quick view.',
     ],

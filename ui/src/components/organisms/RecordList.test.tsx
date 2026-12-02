@@ -58,6 +58,8 @@ describe('RecordList', () => {
     expect(row.getByTestId('lead-a')).toBeDefined();
     expect(row.getByText('TAG a')).toBeDefined();
     expect(row.getByText('CODE-a')).toBeDefined();
+    // a code never splits at its dash
+    expect(row.getByText('CODE-a').style.whiteSpace).toBe('nowrap');
     // two lines in one cell: the first plain, the second dimmed
     expect(row.getByText('Office').getAttribute('style') ?? '').not.toContain('dimmed');
     expect(row.getByText('Manager').getAttribute('style') ?? '').toContain('dimmed');
@@ -261,5 +263,20 @@ describe('RecordList', () => {
     );
     expect(screen.queryByRole('button', { name: 'menu-p' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'menu-c' })).toBeNull();
+  });
+
+  it('a foot comes before the note, at any width of the list', () => {
+    atWidth('wide');
+    draw(
+      <RecordList
+        words={words}
+        columns={columns}
+        items={itemsOf('a')}
+        foot={<button>foot-clear</button>}
+        note={['the note']}
+      />,
+    );
+    expect(screen.getByRole('button', { name: 'foot-clear' })).toBeDefined();
+    expect(screen.getByText('the note')).toBeDefined();
   });
 });

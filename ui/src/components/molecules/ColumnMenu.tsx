@@ -44,7 +44,7 @@ export function ColumnMenu({
 }) {
   const { t } = useTranslation();
   const [opened, setOpened] = useState(false);
-  // In a table whose columns resize, the menu holds the one entry that puts every width back.
+  // In a table whose columns resize, a sort's menu holds the one entry that puts every width back; a filter's popover holds none, it is not where widths belong.
   const widths = useContext(ColumnWidths);
   const set =
     sort !== undefined ? sort !== null : (values?.chosen.length ?? 0) > 0 || !!formula?.typed;
@@ -138,20 +138,6 @@ export function ColumnMenu({
       <Popover.Dropdown style={DROPDOWN_TEXT}>
         {values && <ValuesForm {...values} onApply={onValues} onDone={close} />}
         {formula && <FormulaForm {...formula} onApply={onFormula} onDone={close} />}
-        {widths && (
-          <Group justify="flex-end" mt={4}>
-            <ActionButton
-              meaning="quiet"
-              disabled={!widths.custom}
-              onClick={() => {
-                widths.reset();
-                close();
-              }}
-            >
-              {t('column.resetWidths')}
-            </ActionButton>
-          </Group>
-        )}
       </Popover.Dropdown>
     </Popover>
   );
@@ -181,7 +167,7 @@ const DROPDOWN_TEXT = {
   whiteSpace: 'normal',
 } as const;
 
-/** The foot of a filter's dropdown: its clear, where something is set, and Apply, which is off where it cannot be pressed. */
+/** The foot of a filter's dropdown: its clear, off where nothing is set, beside Apply, which is off where it cannot be pressed. */
 function Foot({
   set,
   canApply,
@@ -195,12 +181,10 @@ function Foot({
 }) {
   const { t } = useTranslation();
   return (
-    <Group justify={set ? 'space-between' : 'flex-end'} wrap="nowrap" mt="xs">
-      {set && (
-        <ActionButton meaning="quiet" onClick={onClear}>
-          {t('column.clear')}
-        </ActionButton>
-      )}
+    <Group justify="flex-end" wrap="nowrap" mt="xs">
+      <ActionButton meaning="quiet" disabled={!set} onClick={onClear}>
+        {t('column.clear')}
+      </ActionButton>
       <ActionButton meaning="main" disabled={!canApply} onClick={onApply}>
         {t('column.apply')}
       </ActionButton>
