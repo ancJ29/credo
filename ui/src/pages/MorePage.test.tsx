@@ -115,3 +115,19 @@ describe('MorePage', () => {
     quiet.mockRestore();
   });
 });
+
+describe('MorePage, its width and icons', () => {
+  it('32: the cards are capped at 560 px and every row of both groups has an icon', () => {
+    more({
+      languages: ['vi', 'en'],
+      menuLinks: [{ to: '/mine', label: 'Mine' }],
+      passkeyPath: '/passkeys',
+    });
+
+    const rows = [...main().getAllByRole('link'), ...main().getAllByRole('button')];
+    expect(rows.length).toBeGreaterThan(5);
+    for (const row of rows) expect(row.querySelector('svg')).not.toBeNull();
+    const capped = document.querySelector<HTMLElement>('main [style*="max-width"]');
+    expect(capped?.style.maxWidth).toContain('35rem');
+  });
+});

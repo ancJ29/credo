@@ -9,7 +9,14 @@ import {
   Title,
   UnstyledButton,
 } from '@mantine/core';
-import { IconChevronDown, IconDots, IconMenu2, IconX } from '@tabler/icons-react';
+import {
+  IconChevronDown,
+  IconDots,
+  IconFingerprint,
+  IconLock,
+  IconMenu2,
+  IconX,
+} from '@tabler/icons-react';
 import { createContext, Fragment, type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation } from 'react-router';
@@ -32,7 +39,7 @@ export const BAR_PAGES = 4;
  * (the password, the console's passkeys) and the way to sign out. */
 export type FrameParts = {
   pages: readonly MenuPage[];
-  links: readonly { to: string; label: string }[];
+  links: readonly { to: string; label: string; icon?: MenuPage['icon'] }[];
   /** The languages the company offers, and the act of a chosen one: the More page's row. */
   languages: readonly Language[];
   onLanguage: (language: Language) => void;
@@ -170,8 +177,12 @@ export function Shell({
   const open = (path: string) => pathname === path || pathname.startsWith(`${path}/`);
   const barPages = pages.slice(0, BAR_PAGES);
   const links = [
-    ...(passwordPath === undefined ? [] : [{ to: passwordPath, label: t('user.password') }]),
-    ...(passkeyPath === undefined ? [] : [{ to: passkeyPath, label: t('user.passkey') }]),
+    ...(passwordPath === undefined
+      ? []
+      : [{ to: passwordPath, label: t('user.password'), icon: IconLock }]),
+    ...(passkeyPath === undefined
+      ? []
+      : [{ to: passkeyPath, label: t('user.passkey'), icon: IconFingerprint }]),
     ...menuLinks,
   ];
   /** Set only when on, so the markup of a frame with all three off is the one it always was. */
