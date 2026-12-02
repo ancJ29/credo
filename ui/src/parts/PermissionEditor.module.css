@@ -1,0 +1,22 @@
+/* One permission's row: the label, then the control in one column of its own: under the label across the width on a phone, in a fixed column at the right from 768. */
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--mantine-spacing-xs);
+}
+
+.label {
+  min-width: 0;
+}
+
+.control {
+  min-width: 0;
+}
+
+@media (min-width: 48em) {
+  .row {
+    grid-template-columns: minmax(0, 1fr) 360px;
+    align-items: center;
+    gap: var(--mantine-spacing-md);
+  }
+}

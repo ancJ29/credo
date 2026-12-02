@@ -11,6 +11,7 @@ import { type SubmitEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '../api';
 import { ActionButton } from '../components/atoms/ActionButton';
+import { DeleteButton } from './DeleteButton';
 import { FormMessage } from '../components/molecules/FormMessage';
 import { OpenableRow } from '../components/molecules/OpenableRow';
 import { TYPE } from '../design-system/tokens';
@@ -104,10 +105,11 @@ function UnitList({ kind, drafts, onChange, nextKey, people, open, onOpen }: Lis
   const rowOf = (draft: Draft) => {
     const row = `${kind}:${draft.key}`;
     const working = count(draft);
+    const title = t(kind === 'departments' ? 'setup.newDepartment' : 'setup.newPosition');
     return (
       <OpenableRow
         key={draft.key}
-        name={draft.name || t('setup.name')}
+        name={draft.name || title}
         note={
           people === null || draft.id === undefined
             ? undefined
@@ -115,7 +117,7 @@ function UnitList({ kind, drafts, onChange, nextKey, people, open, onOpen }: Lis
         }
         open={open === row}
         onToggle={() => onOpen(open === row ? null : row)}
-        openLabel={t('setup.edit', { name: draft.name || t('setup.name') })}
+        openLabel={t('setup.edit', { name: draft.name || title })}
       >
         <Stack gap="sm">
           <TextInput
@@ -129,24 +131,22 @@ function UnitList({ kind, drafts, onChange, nextKey, people, open, onOpen }: Lis
           </Text>
           <PermissionEditor
             mode={kind === 'departments' ? 'allow' : 'each'}
-            label={draft.name || t('setup.name')}
+            label={draft.name || title}
             layer={draft.permissions}
             onChange={(permissions) => change(draft.key, { permissions })}
           />
           {refused === draft.key && working > 0 && (
             <FormMessage kind="warning">{t('setup.stillPeople', { count: working })}</FormMessage>
           )}
-          <ActionButton
-            meaning="other"
+          <DeleteButton
+            name={draft.name || title}
             disabled={people === null}
             label={`${t('setup.remove')} ${draft.name}`}
-            onClick={() => {
+            onDelete={() => {
               if (working > 0) return setRefused(draft.key);
               onChange(drafts.filter((other) => other.key !== draft.key));
             }}
-          >
-            {t('setup.remove')}
-          </ActionButton>
+          />
         </Stack>
       </OpenableRow>
     );
@@ -292,7 +292,7 @@ function StaffForm({ setup, people, saving, outcome, onSave, onRefused, onReload
             <RowList
               rows={fields.own.map((field) => {
                 const row = `own:${field.key}`;
-                const name = field.vi || field.id || t('setup.ownKey');
+                const name = field.vi || field.id || t('setup.newField');
                 return (
                   <OpenableRow
                     key={field.key}
@@ -313,18 +313,16 @@ function StaffForm({ setup, people, saving, outcome, onSave, onRefused, onReload
                         onChange={(next) => changeField(field.key, next)}
                         nextKey={nextKey}
                       />
-                      <ActionButton
-                        meaning="other"
-                        label={`${t('setup.remove')} ${field.id || t('setup.ownKey')}`}
-                        onClick={() =>
+                      <DeleteButton
+                        name={name}
+                        label={`${t('setup.remove')} ${field.id || t('setup.newField')}`}
+                        onDelete={() =>
                           setFields({
                             ...fields,
                             own: fields.own.filter((other) => other.key !== field.key),
                           })
                         }
-                      >
-                        {t('setup.remove')}
-                      </ActionButton>
+                      />
                     </Stack>
                   </OpenableRow>
                 );
