@@ -264,6 +264,7 @@ export function AddPersonDialog({ page, onClose }: { page: PageProps; onClose: (
                   texts={personal}
                   refused={refusedDates}
                   readOnly={false}
+                  plain
                   onChange={(next) => setPersonal((was) => ({ ...was, ...next }))}
                 />
               )}

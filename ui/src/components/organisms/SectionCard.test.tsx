@@ -73,4 +73,23 @@ describe('SectionCard', () => {
     ).toBe('true');
     expect(screen.getByTestId('section-icon')).toBeTruthy();
   });
+
+  it('given `plain`, it is drawn plain at every width: no border, no tile, for a section inside a frame already', () => {
+    render(
+      <MantineProvider env="test">
+        <SectionCard plain icon={<svg />} title="Contact">
+          <p>Inside</p>
+        </SectionCard>
+      </MantineProvider>,
+    );
+
+    expect(
+      screen
+        .getByRole('heading', { name: 'Contact' })
+        .closest('section')
+        ?.getAttribute('data-with-border'),
+    ).toBeNull();
+    expect(screen.queryByTestId('section-icon')).toBeNull();
+    expect(screen.getByText('Inside')).toBeTruthy();
+  });
 });

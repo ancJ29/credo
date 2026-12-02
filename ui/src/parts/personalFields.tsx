@@ -141,6 +141,8 @@ type Props = {
   onChange: (next: Partial<PersonalTexts>) => void;
   /** Whether the card is a section of one record's page (drawn plain on a phone); the add form's is not. */
   record?: boolean;
+  /** Whether the card sits inside a frame already (the add form's fold): drawn plain, so there is one frame. */
+  plain?: boolean;
 };
 
 /** The personal information card of a person's page and of the add form, for whoever may see it:
@@ -154,6 +156,7 @@ export function PersonalCard({
   newer = {},
   onChange,
   record,
+  plain,
 }: Props) {
   const { t } = useTranslation();
   const input = (key: Key, error: ErrorWord, type?: 'date') => (
@@ -168,7 +171,7 @@ export function PersonalCard({
     />
   );
   return (
-    <SectionCard record={record} icon={<IconId size={14} />} title={t('fields.personalCard')}>
+    <SectionCard record={record} plain={plain} icon={<IconId size={14} />} title={t('fields.personalCard')}>
       {fields.idCard && input('idCard', 'fields.invalidIdCard')}
       {fields.licence && (
         <FieldPair>

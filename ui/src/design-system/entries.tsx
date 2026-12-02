@@ -461,11 +461,11 @@ function DangerZoneSample({ one }: { one?: boolean }) {
 }
 
 /** The section card, with a field in it. */
-function SectionCardSample({ record }: { record?: boolean }) {
+function SectionCardSample({ record, plain }: { record?: boolean; plain?: boolean }) {
   const { t } = useTranslation();
   const words = SAMPLES[useLanguage()];
   return (
-    <SectionCard record={record} icon={<IconBuilding size={14} />} title={t('settings.basics')}>
+    <SectionCard record={record} plain={plain} icon={<IconBuilding size={14} />} title={t('settings.basics')}>
       <DetailField label={t('staff.colName')} value={words.shop} />
     </SectionCard>
   );
@@ -1879,8 +1879,8 @@ export const ENTRIES: Entry[] = [
     name: 'SectionCard',
     kind: 'Cards',
     description:
-      'A bordered block: a section title over what it holds. No edit mode. Given `record`, the section is one of a record’s page: on a phone it is drawn plain, its title in small grey capitals over what it holds with no border, tile or padding box; from 768 it is the card.',
-    props: 'icon: ReactNode · title: string · children: ReactNode · record?: boolean',
+      'A bordered block: a section title over what it holds. No edit mode. Given `record`, the section is one of a record’s page: on a phone it is drawn plain, its title in small grey capitals over what it holds with no border, tile or padding box; from 768 it is the card. Given `plain`, it is drawn so at every width, for a section that already sits inside a frame of its own (a fold), so the frames are not nested.',
+    props: 'icon: ReactNode · title: string · children: ReactNode · record?: boolean · plain?: boolean',
     useWhen: ['A signed-in page groups its fields or details in a block with a title.'],
     dontUseWhen: [
       "A page before sign-in: that is DoorCard's.",
@@ -1896,6 +1896,10 @@ export const ENTRIES: Entry[] = [
         name: 'A record’s, on a phone',
         node: <SectionCardSample record />,
         phone: true as const,
+      },
+      {
+        name: 'Plain, inside a frame',
+        node: <SectionCardSample plain />,
       },
     ],
   },
