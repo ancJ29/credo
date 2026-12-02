@@ -188,7 +188,7 @@ describe('ColumnMenu', () => {
     await waitFor(() => expect(screen.queryByRole('textbox', { name: 'Formula' })).toBeNull());
   });
 
-  it('8: a filter dropdown in a table with widths has the button that puts every width back, off while none is set, and it closes the dropdown', async () => {
+  it('8: a filter dropdown holds no width reset, even in a table with widths, and its Clear filter sits beside Apply, off while nothing is set', async () => {
     const KEY = 'credo.columns.minh-phat.filter-menu';
     window.localStorage.clear();
     draw(
@@ -205,19 +205,9 @@ describe('ColumnMenu', () => {
       />,
     );
     await userEvent.click(button('Filter by Product'));
-    expect(button('Reset column widths').hasAttribute('disabled')).toBe(true);
-    await userEvent.keyboard('{Escape}');
-
-    fireEvent.keyDown(screen.getByRole('separator', { name: 'Resize column Qty' }), {
-      key: 'ArrowRight',
-    });
-    expect(window.localStorage.getItem(KEY)).not.toBeNull();
-    await userEvent.click(button('Filter by Product'));
-    await userEvent.click(button('Reset column widths'));
-    expect(window.localStorage.getItem(KEY)).toBeNull();
-    await waitFor(() =>
-      expect(screen.queryByRole('button', { name: 'Reset column widths' })).toBeNull(),
-    );
+    expect(screen.queryByRole('button', { name: 'Reset column widths' })).toBeNull();
+    expect(button('Clear filter').hasAttribute('disabled')).toBe(true);
+    expect(button('Clear filter').nextElementSibling).toBe(button('Apply'));
   });
 
   it('8: a number column’s example is the number one', async () => {

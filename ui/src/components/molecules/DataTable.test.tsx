@@ -130,6 +130,26 @@ describe('DataTable', () => {
 
     beforeEach(() => window.localStorage.clear());
 
+    it('a column’s own start width and least hold where widths are kept, a person’s width replaces the start, and a reset returns to it', () => {
+      const given = [
+        { heading: 'Product', width: 210, least: 190 },
+        { heading: 'Phone number', id: 'phone' },
+      ];
+      draw(<DataTable columns={given} rows={body} storeAs={KEY} />);
+      const head = screen.getByRole('columnheader', { name: /Product/ });
+      expect(head.style.width).toBe('210px');
+      expect(head.style.minWidth).toBe('190px');
+      expect(widthOf('Phone number')).toBe('');
+      // the drag stops at the given least
+      const edge = grip('Product');
+      fireEvent.pointerDown(edge, { clientX: 300, pointerId: 1 });
+      fireEvent.pointerMove(edge, { clientX: 0, pointerId: 1 });
+      fireEvent.pointerUp(edge, { pointerId: 1 });
+      expect(widthOf('Product')).toBe('190px');
+      fireEvent.doubleClick(edge);
+      expect(widthOf('Product')).toBe('210px');
+    });
+
     it('a table with nowhere to keep widths has no grips', () => {
       draw(<DataTable columns={two} rows={body} />);
 

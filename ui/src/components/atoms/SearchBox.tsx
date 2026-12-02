@@ -1,9 +1,9 @@
-import { TextInput } from '@mantine/core';
+import { CloseButton, TextInput } from '@mantine/core';
 import { IconSearch } from '@tabler/icons-react';
 import { useRef } from 'react';
 import { ICON_SIZES } from '../../design-system/tokens';
 
-/** A search box: a text field with a magnifier at its start, named for a reader of the screen by `label` and hinting at what it searches by `hint`. It keeps what is typed as the screen holds it (`typed`, `onType` at every change) and says a search only once a syllable is whole (`onSearch`): a Vietnamese letter is composed from several keystrokes, and a search rewritten mid-way would break it. `focused` takes the keyboard where the box opens by a press. */
+/** A search box: a text field with a magnifier at its start, named for a reader of the screen by `label` and hinting at what it searches by `hint`. It keeps what is typed as the screen holds it (`typed`, `onType` at every change) and says a search only once a syllable is whole (`onSearch`): a Vietnamese letter is composed from several keystrokes, and a search rewritten mid-way would break it. `focused` takes the keyboard where the box opens by a press. Given `clear` (its words), a small x at the end empties the box while it holds words. */
 export function SearchBox({
   label,
   hint,
@@ -13,6 +13,7 @@ export function SearchBox({
   focused,
   className,
   flex,
+  clear,
 }: {
   label: string;
   hint: string;
@@ -22,6 +23,7 @@ export function SearchBox({
   focused?: boolean;
   className?: string;
   flex?: number;
+  clear?: string;
 }) {
   const composing = useRef(false);
   return (
@@ -33,6 +35,17 @@ export function SearchBox({
       aria-label={label}
       placeholder={hint}
       leftSection={<IconSearch size={ICON_SIZES.field} aria-hidden />}
+      rightSection={
+        clear !== undefined && typed !== '' ? (
+          <CloseButton
+            aria-label={clear}
+            onClick={() => {
+              onType('');
+              onSearch('');
+            }}
+          />
+        ) : undefined
+      }
       value={typed}
       onChange={(event) => {
         onType(event.currentTarget.value);

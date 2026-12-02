@@ -61,7 +61,7 @@ describe('the staff list on a phone', () => {
     await user.click(screen.getByRole('button', { name: words.staff.searchOpen }));
     const box = screen.getByRole<HTMLInputElement>('textbox', { name: words.staff.search });
     expect(document.activeElement).toBe(box);
-    expect(box.placeholder).toBe(words.staff.searchShort);
+    expect(box.placeholder).toBe(words.staff.searchPlaceholder);
     expect(screen.queryByRole('heading', { level: 2 })).toBeNull();
     await user.type(box, 'hung');
     expect(people()).toEqual(['TH' + 'Trần Văn HùngNhân viên · “Hùng T.”']);
@@ -192,7 +192,7 @@ describe('the staff list on a phone', () => {
       `${words.staff.pickAll}7`,
       'Probation1',
       'Permanent1',
-      `${words.column.blank}5`,
+      'No contract type5',
     ]);
     await user.click(inside.getByRole('radio', { name: 'Probation' }));
     await waitFor(() => expect(people()).toHaveLength(1));
@@ -264,7 +264,7 @@ describe('the staff list on a phone', () => {
   it('a narrowing only a PC’s headings can set shows as a set chip with its words, its sheet “all” and that one row checked; “all” takes it away; two contract values read on the contract chip, no row checked', async () => {
     await phone('/staff?f.contract=probation&f.contract=~&c.started=%3E%3D01%2F01%2F2024');
 
-    expect(chip('Contract type').textContent).toBe(`Probation, ${words.column.blank}`);
+    expect(chip('Contract type').textContent).toBe('Probation, No contract type');
     await user.click(chip('Contract type'));
     let inside = await sheet();
     expect(inside.getAllByRole('radio').map((radio) => radio.getAttribute('aria-checked'))).toEqual(
