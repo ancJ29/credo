@@ -4,6 +4,9 @@ import { useTranslation } from 'react-i18next';
 import { PHONE_QUERY, SIZES, SPACING, TYPE } from '../../design-system/tokens';
 import { PersonAvatar } from '../atoms/PersonAvatar';
 
+// A label never runs wider than this, so a long one breaks in two lines centred under its picture and never fills the column to its edge, where it reads as sitting at the side.
+const LABEL_WIDTH = 120;
+
 /** A picture as it will be kept: the large square, and the small circle it becomes in a list, in one row at every width, each centred over its words, the small one level with the square’s middle; the person’s letters stand where there is no picture. The square’s words say it will be saved, so they show only once a picture is chosen (`chosen`, set unless said otherwise). */
 export function PhotoPreview({
   name,
@@ -27,7 +30,11 @@ export function PhotoPreview({
           <PersonAvatar name={name} letters={letters} photo={photo} place="page" />
         </Flex>
         {chosen && (
-          <Text ta="center" {...TYPE.caption}>
+          <Text
+            ta="center"
+            style={{ maxWidth: LABEL_WIDTH, textWrap: 'balance' }}
+            {...TYPE.caption}
+          >
             {t('person.photoSquare')}
           </Text>
         )}
@@ -36,7 +43,7 @@ export function PhotoPreview({
         <Flex h={slot} align="center">
           <PersonAvatar name={name} letters={letters} photo={photo} place="row" />
         </Flex>
-        <Text ta="center" {...TYPE.caption}>
+        <Text ta="center" style={{ maxWidth: LABEL_WIDTH, textWrap: 'balance' }} {...TYPE.caption}>
           {t('person.photoSmall')}
         </Text>
       </Stack>
