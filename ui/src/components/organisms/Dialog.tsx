@@ -1,6 +1,6 @@
 import { Drawer, List, Modal, Stack, Text, ThemeIcon } from '@mantine/core';
 import { useMediaQuery } from '@mantine/hooks';
-import type { ReactNode, SubmitEvent } from 'react';
+import { type ReactNode, type SubmitEvent, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { PHONE_QUERY, SHEET_VARS, TONES, TOKENS, TYPE } from '../../design-system/tokens';
 import { ActionButton } from '../atoms/ActionButton';
@@ -86,15 +86,18 @@ export function Dialog({
   );
   const asSheet = phone && sheet;
   // A dialog with a box to type in opens with its first box focused, never the close X: Mantine's focus trap takes the element marked `data-autofocus`.
-  const markFirstBox = (form: HTMLFormElement | null) => {
-    form
-      ?.querySelector(
-        'input:not([type=hidden],[type=radio],[type=checkbox],[type=file],[type=button],[disabled]), textarea:not([disabled])',
-      )
-      ?.setAttribute('data-autofocus', '');
-  };
+  // The boxes may come after the dialog opens (the add dialog draws its form once the setup is read, by which time the trap has settled on the X), so the first box is looked for after every draw; the draw that finds it unmarked marks it and moves the focus there.
+  const formRef = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    const box = formRef.current?.querySelector<HTMLElement>(
+      'input:not([type=hidden],[type=radio],[type=checkbox],[type=file],[type=button],[disabled]), textarea:not([disabled])',
+    );
+    if (!box || box.hasAttribute('data-autofocus')) return;
+    box.setAttribute('data-autofocus', '');
+    box.focus();
+  });
   const form = (
-    <form ref={markFirstBox} onSubmit={submit}>
+    <form ref={formRef} onSubmit={submit}>
       <Stack justify="space-between" mih={phone && !sheet ? 'calc(100dvh - 96px)' : undefined}>
         <Stack>
           {confirm && (
