@@ -845,6 +845,19 @@ describe('a person added', () => {
   };
   const press = () => user.click(screen.getByRole('button', { name: words.addPerson.submit }));
 
+  it('The add dialog, opened as its address does, takes the focus on the name box once its form is drawn, never on the close X, at a wide screen, a middling one and a phone', async () => {
+    for (const width of ['wide', 'rows', 'phone'] as const) {
+      atWidth(width);
+      const root = openApp('/staff/new');
+      const box = await screen.findByLabelText(starting(words.addPerson.name));
+      await waitFor(() => expect(document.activeElement).toBe(box), { timeout: 3000 });
+      expect(document.activeElement).not.toBe(
+        screen.getByRole('button', { name: words.parts.close }),
+      );
+      root.unmount();
+    }
+  });
+
   it('The add is a dialog over the list: the staff stay drawn behind it, it names the fold, and for the root says the first password is made and shown once', async () => {
     openApp('/staff/new');
 
