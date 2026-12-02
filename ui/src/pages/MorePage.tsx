@@ -1,5 +1,5 @@
 import { Paper, Stack, UnstyledButton } from '@mantine/core';
-import { IconChevronRight } from '@tabler/icons-react';
+import { IconChevronRight, IconLogout, IconUserCircle } from '@tabler/icons-react';
 import { useContext, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Language } from '@credo/shared';
@@ -23,7 +23,7 @@ export function MorePage() {
   const others = pages.slice(BAR_PAGES);
 
   return (
-    <Stack gap="md">
+    <Stack gap="md" maw={560}>
       <PageHeader title={t('nav.more')} />
       {others.length > 0 && (
         <Paper withBorder>
@@ -45,13 +45,17 @@ export function MorePage() {
             onOpen={() => setChoosing(true)}
           />
         )}
-        {links.map(({ to, label }) => (
+        {links.map(({ to, label, icon: Icon = IconUserCircle }) => (
           <UnstyledButton key={to} component={Link} to={to} className={classes.moreRow}>
+            <Icon size={20} stroke={1.6} aria-hidden />
             <span>{label}</span>
             <IconChevronRight size={16} className={classes.go} />
           </UnstyledButton>
         ))}
+      </Paper>
+      <Paper withBorder>
         <UnstyledButton className={classes.moreRow} onClick={onSignOut}>
+          <IconLogout size={20} stroke={1.6} aria-hidden />
           <span>{t('user.signOut')}</span>
         </UnstyledButton>
       </Paper>
