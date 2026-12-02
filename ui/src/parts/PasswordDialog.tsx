@@ -7,7 +7,7 @@ import { SideSwitch } from '../components/atoms/SideSwitch';
 import { CopyText } from '../components/molecules/CopyText';
 import { Dialog } from '../components/organisms/Dialog';
 import { type PageProps, refusal } from '../page';
-import { spokenName } from '../staffNames';
+import { personLine, spokenName } from '../staffNames';
 
 /** The password the root gives, in a dialog: made by the app (the default) or typed, its five rules ticked as it is typed; once set it is shown once, with a copy button, and the person is signed out everywhere. It is drawn only while open, so a reopened one shows no old password. */
 export function PasswordDialog({
@@ -54,7 +54,7 @@ export function PasswordDialog({
       // Neither the automatic side nor the shown password has a box to type in, so on a phone they are a sheet as tall as they are; the typed side keeps the screen.
       sheet={shown !== null || mode === 'auto'}
       title={t('person.passwordSet')}
-      subject={`${person.name} · ${person.code}`}
+      subject={personLine(person)}
       problem={failed ? t('person.passwordFailed') : undefined}
       acts={
         shown === null

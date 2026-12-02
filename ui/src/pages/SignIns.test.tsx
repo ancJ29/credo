@@ -99,7 +99,7 @@ describe('an email on a person', () => {
   it('C: The page’s ⋯ menu and the list’s row menu each open the same dialog, for the root where the company keeps the email', async () => {
     const page = openApp(at('EMP-0002'));
     await userEvent.click(await screen.findByRole('button', { name: words.person.moreActs }));
-    await userEvent.click(screen.getByRole('menuitem', { name: words.person.emailOpen }));
+    await userEvent.click(screen.getByRole('menuitem', { name: words.person.emailAdd }));
     expect(
       within(await screen.findByRole('dialog')).getByLabelText(words.person.emailNew),
     ).toBeTruthy();
@@ -108,7 +108,7 @@ describe('an email on a person', () => {
     openApp('/staff');
     const lan = (await screen.findAllByText('Trần Văn Hùng')).at(-1)?.closest('tr') as HTMLElement;
     await userEvent.click(within(lan).getByRole('button', { name: words.person.moreActs }));
-    await userEvent.click(screen.getByRole('menuitem', { name: words.person.emailOpen }));
+    await userEvent.click(screen.getByRole('menuitem', { name: words.person.emailAdd }));
     const give = within(await screen.findByRole('dialog'));
     await userEvent.type(give.getByLabelText(words.person.emailNew), 'hung@minh-phat.example');
     await userEvent.click(give.getByRole('button', { name: words.parts.save }));
@@ -123,7 +123,7 @@ describe('an email on a person', () => {
     });
     const row = (await screen.findAllByText('Trần Văn Hùng')).at(-1)?.closest('tr') as HTMLElement;
     await userEvent.click(within(row).getByRole('button', { name: words.person.moreActs }));
-    await userEvent.click(screen.getByRole('menuitem', { name: words.person.emailOpen }));
+    await userEvent.click(screen.getByRole('menuitem', { name: words.person.emailAdd }));
     const give = within(await screen.findByRole('dialog'));
     await userEvent.type(give.getByLabelText(words.person.emailNew), 'hung@minh-phat.example');
 
@@ -136,13 +136,13 @@ describe('an email on a person', () => {
   it('C: A company without the email sign-in, and anyone but the root, is offered the email in neither menu', async () => {
     const off = openApp(at('EMP-0002'), { override: emailOff });
     await userEvent.click(await screen.findByRole('button', { name: words.person.moreActs }));
-    expect(screen.queryByRole('menuitem', { name: words.person.emailOpen })).toBeNull();
+    expect(screen.queryByRole('menuitem', { name: words.person.emailAdd })).toBeNull();
     off.unmount();
 
     openApp('/staff', { as: 'EMP-0001' });
     const row = (await screen.findAllByText('Trần Văn Hùng')).at(-1)?.closest('tr') as HTMLElement;
     await userEvent.click(within(row).getByRole('button', { name: words.person.moreActs }));
-    expect(screen.queryByRole('menuitem', { name: words.person.emailOpen })).toBeNull();
+    expect(screen.queryByRole('menuitem', { name: words.person.emailAdd })).toBeNull();
   });
 
   it('C: A person’s page says it signs in with the email only while the company has the email sign-in on', async () => {
@@ -412,7 +412,7 @@ describe('16: the passkeys panel on a person’s page', () => {
     );
     expect(
       screen.getByRole('dialog', {
-        name: filled(words.person.passkeysAsk, { name: lanSpoken }),
+        name: new RegExp(words.person.passkeysAsk),
       }),
     ).toBeTruthy();
     expect(

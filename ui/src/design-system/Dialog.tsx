@@ -100,7 +100,8 @@ function DialogSample({ name }: { name: string }) {
       <Dialog
         opened={opened}
         onClose={close}
-        title={t('person.switchOffTitle', { name: words.person })}
+        title={t('person.switchOffTitle')}
+        subject={subject}
         acts={{
           main: { label: t('person.switchOffConfirm'), onClick: close },
           others: [cancel],

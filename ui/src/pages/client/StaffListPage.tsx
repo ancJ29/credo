@@ -273,7 +273,7 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
         ...(may.email
           ? [
               {
-                label: t('person.emailOpen'),
+                label: t(person.email ? 'person.emailChange' : 'person.emailAdd'),
                 icon: <IconMail size={ICON_SIZES.field} />,
                 onClick: act(person.id, 'email'),
               },

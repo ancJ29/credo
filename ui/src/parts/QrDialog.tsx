@@ -9,6 +9,7 @@ import { FormMessage } from '../components/molecules/FormMessage';
 import { Dialog } from '../components/organisms/Dialog';
 import { PageState } from '../components/organisms/PageState';
 import { ICON_SIZES, TYPE } from '../design-system/tokens';
+import { personLine } from '../staffNames';
 import { type PageProps, useLoad } from '../page';
 
 const SCALE = 4;
@@ -106,6 +107,7 @@ export function QrDialog({
       onClose={onClose}
       sheet
       title={t('person.qrTitle')}
+      subject={personLine(person)}
       problem={qr.status === 'failed' ? t('person.qrFailed') : undefined}
       acts={
         asking
@@ -117,7 +119,6 @@ export function QrDialog({
       }
     >
       <Stack align="center">
-        <Text ta="center">{t('person.qrFor', { name: person.name })}</Text>
         {issued === null ? (
           qr.status === 'loading' && <PageState state="loading" />
         ) : (
