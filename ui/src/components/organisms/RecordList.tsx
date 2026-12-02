@@ -47,7 +47,7 @@ export type RecordWords = {
   call: string;
 };
 
-/** The table's own columns start at these widths (px) whatever the rows hold, so a list's two views line up; the person's has room for a full name beside its avatar and never goes under its least. */
+// The table's own columns start at these widths (px) whatever the rows hold, so a list's two views line up; the person's has room for a full name beside its avatar and never goes under its least.
 const PERSON_WIDTH = 210;
 const PERSON_LEAST = 190;
 const STATUS_WIDTH = 140;

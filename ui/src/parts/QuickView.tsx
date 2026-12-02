@@ -136,6 +136,13 @@ export function QuickView({
       ],
     },
   ];
+  // Lean, as a phone's record reads: only the fields that hold a value, and no section left with none.
+  const lean = sections
+    .map((section) => ({
+      ...section,
+      fields: section.fields.filter(({ value }) => value !== undefined && value !== ''),
+    }))
+    .filter(({ fields: kept }) => kept.length > 0);
   return (
     <Sheet
       opened
@@ -167,7 +174,7 @@ export function QuickView({
           ? [{ label: t('staff.call'), icon: <IconPhone size={ICON_SIZES.button} />, href: call }]
           : []),
       ]}
-      sections={sections}
+      sections={lean}
       foot={{
         main: { label: t('staff.openFull'), onClick: () => onAct('open') },
       }}
