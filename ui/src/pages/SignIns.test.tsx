@@ -108,7 +108,7 @@ describe('an email on a person', () => {
     openApp('/staff');
     const lan = (await screen.findAllByText('Trần Văn Hùng')).at(-1)?.closest('tr') as HTMLElement;
     await userEvent.click(within(lan).getByRole('button', { name: words.person.moreActs }));
-    await userEvent.click(screen.getByRole('menuitem', { name: words.person.emailOpen }));
+    await userEvent.click(screen.getByRole('menuitem', { name: words.person.emailAdd }));
     const give = within(await screen.findByRole('dialog'));
     await userEvent.type(give.getByLabelText(words.person.emailNew), 'hung@minh-phat.example');
     await userEvent.click(give.getByRole('button', { name: words.parts.save }));
@@ -123,7 +123,7 @@ describe('an email on a person', () => {
     });
     const row = (await screen.findAllByText('Trần Văn Hùng')).at(-1)?.closest('tr') as HTMLElement;
     await userEvent.click(within(row).getByRole('button', { name: words.person.moreActs }));
-    await userEvent.click(screen.getByRole('menuitem', { name: words.person.emailOpen }));
+    await userEvent.click(screen.getByRole('menuitem', { name: words.person.emailAdd }));
     const give = within(await screen.findByRole('dialog'));
     await userEvent.type(give.getByLabelText(words.person.emailNew), 'hung@minh-phat.example');
 
