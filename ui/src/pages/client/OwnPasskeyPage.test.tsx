@@ -1,6 +1,7 @@
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { hideByWidthNow } from '../../../tests/width';
 import { openApp, person } from '../../../tests/open';
 import { type Api } from '../../api';
 import { DICTIONARIES } from '../../i18n';
@@ -12,7 +13,23 @@ const opened = () => screen.findByRole('button', { name: words.ownPasskey.submit
 
 afterEach(() => vi.restoreAllMocks());
 
+// These screens draw both forms of an act (words and icon); the stylesheet hides one, so the test does as well.
+beforeEach(hideByWidthNow);
+
 describe('19: the add-a-passkey page', () => {
+  it('draws its phone head and its PC head both, and the stylesheet hides one, so the first paint is the right one', async () => {
+    openApp('/passkey', { as: person('EMP-0002').code });
+    await opened();
+
+    const [phone, pc] = screen.getAllByRole('heading', {
+      level: 2,
+      name: words.ownPasskey.title,
+      hidden: true,
+    });
+    expect(phone.closest('.mantine-hidden-from-sm')).not.toBeNull();
+    expect(pc.closest('.mantine-visible-from-sm')).not.toBeNull();
+  });
+
   it('asks its options as it opens, says what a passkey is and that the password stays, and one press adds the passkey and says how to use it', async () => {
     const { api } = openApp('/passkey', { as: person('EMP-0002').code });
 

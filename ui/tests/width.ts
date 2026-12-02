@@ -12,15 +12,41 @@ export const onWidthChange = (fn: () => void) => {
   return () => void listeners.delete(fn);
 };
 
+let hiding = false;
+
+/** Hides what Mantine's `visibleFrom` and `hiddenFrom` hide by a media query, by their own classes, at the width a test chose (jsdom reads no media query): from `sm` (48em) a phone is below, from `lg` (75em) a phone and a tablet are. Only where a test turned it on (`hideByWidthNow`). */
+const hideByWidth = () => {
+  if (!hiding) return;
+  const id = 'width-hides';
+  const sheet =
+    document.getElementById(id) ?? document.head.appendChild(document.createElement('style'));
+  sheet.id = id;
+  const below = (from: 'sm' | 'lg') => (from === 'sm' ? current === 'phone' : current !== 'wide');
+  sheet.textContent = (['sm', 'lg'] as const)
+    .map((from) => `.mantine-${below(from) ? 'visible' : 'hidden'}-from-${from} { display: none; }`)
+    .join('\n');
+};
+
+/** Turns the hiding on for the rest of the test, as a screen that draws both forms of an act (a head's words and its icon) needs to be read as one. A test file calls it in its `beforeEach`; the setup's end of each test turns it off. */
+export const hideByWidthNow = () => {
+  hiding = true;
+  hideByWidth();
+};
+
 /** Draws what follows at this width: the media queries the lists and sheets read answer for it. Lists already drawn hear it as a window's turning (wrap a change made after the draw in `act`). It lasts until the test ends. */
 export const atWidth = (width: Width) => {
   current = width;
+  hideByWidth();
   listeners.forEach((fn) => fn());
 };
 
-/** The setup's end of each test: back to a PC. */
+/** The setup's end of each test: back to a PC, and the hiding off. */
 export const backToWide = () => {
   current = 'wide';
+  if (hiding) {
+    hiding = false;
+    if (typeof document !== 'undefined') document.getElementById('width-hides')?.remove();
+  }
   listeners.clear();
 };
 

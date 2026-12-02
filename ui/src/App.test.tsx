@@ -1,7 +1,8 @@
 import { type ConfigDoc, NO_PICTURES, type TenantConfig } from '@credo/shared';
 import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { hideByWidthNow } from '../tests/width';
 import { drawApp } from '../tests/render';
 import { noPasskeys, passkeyCalls, staffCalls } from '../tests/unused';
 import { type Api, ApiError } from './api';
@@ -109,6 +110,9 @@ async function signInAs(name = 'root', password = 'pw') {
   await userEvent.type(screen.getByLabelText(labelled(words.auth.password)), password);
   await userEvent.click(screen.getByRole('button', { name: words.auth.submit }));
 }
+
+// These screens draw both forms of an act or a head; the stylesheet hides one, so the test does as well.
+beforeEach(hideByWidthNow);
 
 describe('the app, the company’s pictures', () => {
   const pictures = {

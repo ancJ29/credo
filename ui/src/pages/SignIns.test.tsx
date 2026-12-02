@@ -2,7 +2,8 @@ import { staffConfig } from '@credo/shared';
 import { DEMO_QR_SECRET } from '@credo/shared/demo';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { hideByWidthNow } from '../../tests/width';
 import { changeCopy, openApp, openFromList, person, type Spied } from '../../tests/open';
 import { ApiError, type Api } from '../api';
 
@@ -53,6 +54,9 @@ const openEmail = async () => {
   await userEvent.click(await screen.findByRole('button', { name: emailButton }));
   return within(await screen.findByRole('dialog'));
 };
+
+// These screens draw both forms of an act (words and icon); the stylesheet hides one, so the test does as well.
+beforeEach(hideByWidthNow);
 
 describe('an email on a person', () => {
   it('C: The root gives a person an email in a dialog and takes it back; the page says it signs in beside the code and that no mail was sent, and the box holds the email held', async () => {
@@ -142,6 +146,31 @@ describe('an email on a person', () => {
     openApp('/staff', { as: 'EMP-0001' });
     const row = (await screen.findAllByText('Trần Văn Hùng')).at(-1)?.closest('tr') as HTMLElement;
     await userEvent.click(within(row).getByRole('button', { name: words.person.moreActs }));
+    expect(screen.queryByRole('menuitem', { name: words.person.emailAdd })).toBeNull();
+  });
+
+  it('C: A person who holds an email is offered to change it, never to add one, in the Sign-in tab, its dialog, the page’s menu and the list’s row menu', async () => {
+    const held = (spied: Spied, original: Api) => changeCopy(spied, original, withEmail);
+    const page = openApp(at('EMP-0002'), { override: held });
+    await toSignIn();
+    expect(screen.queryByRole('button', { name: words.person.emailAdd })).toBeNull();
+    await userEvent.click(await screen.findByRole('button', { name: words.person.emailChange }));
+    expect(
+      within(await screen.findByRole('dialog')).getByText(words.person.emailChange),
+    ).toBeTruthy();
+    await userEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: words.parts.cancel }),
+    );
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await userEvent.click(screen.getByRole('button', { name: words.person.moreActs }));
+    expect(screen.getByRole('menuitem', { name: words.person.emailChange })).toBeTruthy();
+    expect(screen.queryByRole('menuitem', { name: words.person.emailAdd })).toBeNull();
+    page.unmount();
+
+    openApp('/staff', { override: held });
+    const row = (await screen.findAllByText('Trần Văn Hùng')).at(-1)?.closest('tr') as HTMLElement;
+    await userEvent.click(within(row).getByRole('button', { name: words.person.moreActs }));
+    expect(screen.getByRole('menuitem', { name: words.person.emailChange })).toBeTruthy();
     expect(screen.queryByRole('menuitem', { name: words.person.emailAdd })).toBeNull();
   });
 

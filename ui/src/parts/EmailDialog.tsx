@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Dialog } from '../components/organisms/Dialog';
 import { personLine } from '../staffNames';
+import { emailActKey } from './emailAct';
 import { type PageProps, refusal } from '../page';
 
 /** A person’s login email, in a dialog: a second name to sign in with, the root’s alone to give or take back, no mail ever sent to it, so it is checked by its shape alone. The box holds the email the person has now; one that is not an email or is taken is said at its field, a failure or a newer record inside the dialog, and “Remove email” takes the held one back. */
@@ -57,7 +58,7 @@ export function EmailDialog({
     <Dialog
       opened
       onClose={onClose}
-      title={t(person.email ? 'person.emailChange' : 'person.emailAdd')}
+      title={t(emailActKey(person.email))}
       subject={personLine(person)}
       problem={problem ?? undefined}
       acts={{

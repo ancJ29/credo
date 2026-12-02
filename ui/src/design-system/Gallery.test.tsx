@@ -5,7 +5,7 @@ import { CREDO_COLOUR } from '@credo/shared';
 import { DEMO_CONFIG } from '@credo/shared/demo';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { openApp } from '../../tests/open';
-import { atWidth, type Width } from '../../tests/width';
+import { atWidth, hideByWidthNow, type Width } from '../../tests/width';
 import { DICTIONARIES, LANGUAGE_NAMES } from '../i18n';
 import { Gallery, Part } from './Gallery';
 import { ENTRIES, KIND_OF_PAGE, slugOf, type Entry } from './entries';
@@ -104,6 +104,15 @@ function open(path: string) {
 const list = () => within(screen.getByRole('navigation', { name: 'Parts' }));
 const part = () => within(screen.getByRole('article'));
 const bar = () => within(screen.getByRole('banner'));
+/** A save bar plate: the bar is pinned to its frame's foot, so each plate is drawn in a PC frame and read there. */
+const barIn = (name: string) => {
+  const frame = part().getByTitle<HTMLIFrameElement>(`${name}, at the PC’s width`);
+  atWidth('wide');
+  act(() => {
+    fireEvent.load(frame);
+  });
+  return within(frame.contentDocument!.body);
+};
 const about = () => within(screen.getByRole('complementary', { name: 'About this part' }));
 // Each state is a figure named for it, so a sample's own headings are not taken for states.
 const stateNames = () =>
@@ -621,6 +630,7 @@ describe('Gallery', () => {
   });
 
   it('241.2 case 21: the gallery draws the card’s passkey button under or, the menu’s line and the add page’s two states in the dictionary’s words', async () => {
+    hideByWidthNow();
     window.localStorage.clear();
     const { vi: words, en } = DICTIONARIES;
     // 1. The card: the dictionary’s "or" and passkey button, no sample link button, in Vietnamese.
@@ -702,6 +712,7 @@ describe('Gallery', () => {
   });
 
   it('241.4 case 18: the gallery draws the passkey list’s states, the removal’s question and the person’s panel in the dictionary’s words', async () => {
+    hideByWidthNow();
     const { en, vi: words } = DICTIONARIES;
     const confirm = ENTRIES.find((each) => each.name === 'The confirm page')!;
     expect(confirm.states.slice(5).map((state) => state.name)).toEqual(NEW_PASSKEY_STATES);
@@ -1204,14 +1215,14 @@ describe('Gallery', () => {
 
     open(`${BASE}/organisms/save-bar`);
     expect(stateNames()).toEqual(['Changes', 'A problem']);
-    const changes = within(part().getByRole('figure', { name: 'Changes' }));
+    const changes = barIn('Changes');
     expect(changes.getByTestId('save-bar').textContent).toContain(
       `2 thay đổi chưa lưu trong ${SAMPLES.vi.person}: ${words.person.phone}, ${words.person.note}`,
     );
     // Undo in a sample does nothing
     await userEvent.click(changes.getByRole('button', { name: words.settings.undo }));
     expect(changes.getByTestId('save-bar')).toBeDefined();
-    const problem = within(part().getByRole('figure', { name: 'A problem' }));
+    const problem = barIn('A problem');
     expect(problem.getByText(words.fields.invalidDate)).toBeDefined();
     expect(
       problem.getByRole('button', { name: words.settings.save }).hasAttribute('disabled'),
@@ -2937,6 +2948,7 @@ describe('Gallery', () => {
   });
 
   it('236 case 7: the form page draws blocks of fields, a field’s refusal on the field and a whole form’s above, one main at the foot, the made state', () => {
+    hideByWidthNow();
     const entry = ENTRIES.find((each) => each.name === 'The form page')!;
     expect(entry.kind).toBe(KIND_OF_PAGE);
     drawn(entry);

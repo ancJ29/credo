@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { usePhone } from '../../usePhone';
+import { Box } from '@mantine/core';
 import { TitleRow } from '../../components/molecules/TitleRow';
 import { PageHeader } from '../../components/organisms/PageHeader';
 
@@ -17,15 +17,19 @@ export function OwnHead({
   act?: ReactNode;
 }) {
   const { t } = useTranslation();
-  const phone = usePhone();
-  if (!phone) return <PageHeader title={title} actions={act} />;
+  // Both heads are drawn and the stylesheet hides one, so the first paint is already the right one.
   return (
     <>
-      <TitleRow
-        back={{ to: '/more', label: t('nav.more'), words: t('nav.more') }}
-        acts={phoneAct}
-      />
-      <PageHeader title={title} />
+      <Box hiddenFrom="sm">
+        <TitleRow
+          back={{ to: '/more', label: t('nav.more'), words: t('nav.more') }}
+          acts={phoneAct}
+        />
+        <PageHeader title={title} />
+      </Box>
+      <Box visibleFrom="sm">
+        <PageHeader title={title} actions={act} />
+      </Box>
     </>
   );
 }

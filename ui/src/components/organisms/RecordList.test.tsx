@@ -128,6 +128,15 @@ describe('RecordList', () => {
     ]);
   });
 
+  it('on a phone a card’s foot wraps: the status and the quick act drop under each other where they do not fit, never wider than the card', () => {
+    atWidth('phone');
+    list([item('a')]);
+
+    const foot = screen.getByRole('button', { name: 'QR code' }).parentElement!;
+    expect(foot.style.getPropertyValue('--group-wrap')).toBe('wrap');
+    expect(foot.parentElement!.style.getPropertyValue('--group-wrap')).toBe('wrap');
+  });
+
   it('a main quick act is drawn filled, as an icon in the table and in words on a card', () => {
     const main = [{ label: 'Approve', icon: <svg />, onClick: vi.fn(), main: true }];
     atWidth('wide');

@@ -741,5 +741,7 @@ function SaveBarSample({ name }: { name: string }) {
   );
 }
 
-/** The bar with its changes, and with a problem. */
-export const SaveBarStates = platesOf('SaveBar', ({ name }) => <SaveBarSample name={name} />);
+/** The bar with its changes, and with a problem; each in a PC frame, since the bar is pinned to its screen's foot and two bars would otherwise stack at the gallery window's. */
+export const SaveBarStates = platesOf('SaveBar', ({ name }) => <SaveBarSample name={name} />).map(
+  (plate) => ({ ...plate, pc: true as const }),
+);

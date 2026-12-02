@@ -228,9 +228,9 @@ export function RecordList({
               {menuFor(item, 1)}
             </Group>
             <Divider />
-            <Group gap="xs" wrap="nowrap" justify="space-between">
+            <Group gap="xs" wrap="wrap" justify="space-between">
               {item.status}
-              <Group gap="xs" wrap="nowrap">
+              <Group gap="xs" wrap="wrap">
                 {item.quick.slice(0, 1).map(({ label, icon: mark, onClick, main }) => (
                   <ActionButton
                     key={label}

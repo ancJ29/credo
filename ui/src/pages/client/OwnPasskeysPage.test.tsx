@@ -1,7 +1,8 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { DEMO_PERSON_PASSKEYS } from '@credo/shared/demo';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { hideByWidthNow } from '../../../tests/width';
 import { openApp, person } from '../../../tests/open';
 import { dayOf } from '../../day';
 import { DICTIONARIES } from '../../i18n';
@@ -16,6 +17,9 @@ const renameOf = (name: string) =>
 const rows = () => screen.getAllByRole('row').slice(1);
 
 afterEach(() => vi.restoreAllMocks());
+
+// These screens draw both forms of an act (words and icon); the stylesheet hides one, so the test does as well.
+beforeEach(hideByWidthNow);
 
 describe('14: the passkey list', () => {
   it('draws each passkey of the person with its name, day added and day last used or never, a Rename and a Remove each', async () => {

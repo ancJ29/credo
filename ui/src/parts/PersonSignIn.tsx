@@ -9,6 +9,7 @@ import { spokenName } from '../staffNames';
 
 import { TYPE } from '../design-system/tokens';
 import { PasskeysPanel } from './SignInPanels';
+import { emailActKey } from './emailAct';
 import { SectionCard } from '../components/organisms/SectionCard';
 
 /** The Sign-in tab of a person's page: the name they sign in with, whether they can yet and the email, for whoever may see the person; for the root, the way to the email's dialog and the passkeys held. */
@@ -51,7 +52,7 @@ export function PersonSignIn({
         )}
         {panel && (
           <ActionButton meaning="other" onClick={onOpenEmail}>
-            {t(employee.email ? 'person.emailChange' : 'person.emailAdd')}
+            {t(emailActKey(employee.email))}
           </ActionButton>
         )}
         <Text {...TYPE.caption}>
