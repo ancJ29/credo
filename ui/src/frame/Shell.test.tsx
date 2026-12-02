@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { draw } from '../../tests/render';
 import { DICTIONARIES, LANGUAGE_NAMES } from '../i18n';
 import { PAGES } from '../nav';
@@ -10,7 +10,7 @@ import { Providers } from './Providers';
 import { MemoryRouter } from 'react-router';
 import { shadesOf } from '../design-system/appTheme';
 import { onBrand } from '../design-system/onBrand';
-import { HEADER_WASHES } from '../design-system/tokens';
+import { HEADER_WASHES, PHONE_QUERY, TABLET_QUERY } from '../design-system/tokens';
 import { HeaderBrand, type Look, Shell } from './Shell';
 
 const frameCss = readFileSync(join(import.meta.dirname, 'frameLook.module.css'), 'utf8');
@@ -752,5 +752,97 @@ describe('Shell, the formatted name', () => {
 
     const plain = shell(['en']);
     expect(plain.container.querySelector('header h1')?.innerHTML).toBe('Minh Phát');
+  });
+});
+
+describe('the side menu on a tablet', () => {
+  const realMatchMedia = window.matchMedia.bind(window);
+  afterEach(() => {
+    window.matchMedia = realMatchMedia;
+  });
+
+  it('starts closed whatever the device kept, its button opens it for the visit, and the device is not told', async () => {
+    window.matchMedia = vi.fn((query: string) => ({
+      ...realMatchMedia(query),
+      matches: query === TABLET_QUERY,
+    }));
+    const onShown = vi.fn();
+    draw(
+      <Shell
+        brand={brand}
+        user="root"
+        languages={['en']}
+        onLanguage={vi.fn()}
+        onSignOut={vi.fn()}
+        shown
+        onShown={onShown}
+      >
+        <p>the page</p>
+      </Shell>,
+    );
+    expect(screen.getAllByRole('navigation', { name: words.nav.menu })).toHaveLength(1);
+
+    await userEvent.click(screen.getByRole('button', { name: words.nav.showMenu }));
+    expect(screen.getAllByRole('navigation', { name: words.nav.menu })).toHaveLength(2);
+    expect(onShown).not.toHaveBeenCalled();
+  });
+});
+
+describe('the user’s menu on a phone', () => {
+  const realMatchMedia = window.matchMedia.bind(window);
+  afterEach(() => {
+    window.matchMedia = realMatchMedia;
+  });
+  const onAPhone = () => {
+    window.matchMedia = vi.fn((query: string) => ({
+      ...realMatchMedia(query),
+      matches: query === PHONE_QUERY,
+    }));
+  };
+
+  it('opens as a bottom sheet of its rows instead of the popover, and a row does its act and closes it', async () => {
+    onAPhone();
+    const onSignOut = vi.fn();
+    draw(
+      <Shell
+        brand={brand}
+        user="root"
+        languages={['en']}
+        onLanguage={vi.fn()}
+        onSignOut={onSignOut}
+        passwordPath="/password"
+      >
+        <p>the page</p>
+      </Shell>,
+    );
+    expect(screen.queryByRole('dialog')).toBeNull();
+
+    await userEvent.click(screen.getByRole('button', { name: 'root' }));
+    const sheet = screen.getByRole('dialog', { name: 'root' });
+    expect(screen.queryByRole('menuitem')).toBeNull();
+    expect(
+      within(sheet).getByRole('link', { name: words.user.password }).getAttribute('href'),
+    ).toBe('/password');
+
+    await userEvent.click(within(sheet).getByRole('button', { name: words.user.signOut }));
+    expect(onSignOut).toHaveBeenCalledOnce();
+  });
+
+  it('starts open when asked, and closes by its close button', async () => {
+    onAPhone();
+    draw(
+      <Shell
+        brand={brand}
+        user="root"
+        languages={['en']}
+        onLanguage={vi.fn()}
+        onSignOut={vi.fn()}
+        userMenuOpen
+      >
+        <p>the page</p>
+      </Shell>,
+    );
+    expect(screen.getByRole('dialog', { name: 'root' })).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: words.parts.close }));
   });
 });

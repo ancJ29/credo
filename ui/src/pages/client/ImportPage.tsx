@@ -229,71 +229,73 @@ function ImportForm({
 
   return (
     <Stack gap="lg">
-      {!rows && <BackLink href="/staff">{t('staff.back')}</BackLink>}
+      <BackLink href="/staff">{t('staff.back')}</BackLink>
       <div>
         <PageHeader title={t(rows ? 'import.previewTitle' : 'import.title')} />
         {!rows && <Text c="dimmed">{t('import.intro')}</Text>}
       </div>
       {status === 'failed' && <FormMessage kind="error">{t('import.failed')}</FormMessage>}
       {rows ? (
-        <Stack gap="md">
-          <Text>
-            {t('import.summary', {
-              held: held.length,
-              total: rows.length,
-              refused: rows.length - held.length,
-            })}
-          </Text>
-          <TableScroll>
-            <Table>
-              <Table.Thead>
-                <Table.Tr>
-                  <Table.Th>{t('import.colResult')}</Table.Th>
-                  <Table.Th>{t('import.colRow')}</Table.Th>
-                  <Table.Th>{t('staff.colName')}</Table.Th>
-                  <Table.Th>{t('staff.colCode')}</Table.Th>
-                  <Table.Th>{t('staff.colDepartment')}</Table.Th>
-                  <Table.Th>{t('staff.colPosition')}</Table.Th>
-                </Table.Tr>
-              </Table.Thead>
-              <Table.Tbody>
-                {rows.map((row) => (
-                  <Table.Tr key={row.line}>
-                    <Table.Td>
-                      {row.request ? (
-                        <Tag meaning="success">{t('import.willAdd')}</Tag>
-                      ) : (
-                        row.problems.map((found) => (
-                          <Text key={reasonOf(found, t, language)} c={TONES.danger}>
-                            {reasonOf(found, t, language)}
-                          </Text>
-                        ))
-                      )}
-                    </Table.Td>
-                    <Table.Td>{row.line}</Table.Td>
-                    <Table.Td>{row.name}</Table.Td>
-                    <Table.Td>{row.code || (row.request ? t('import.numbered') : '')}</Table.Td>
-                    <Table.Td>{row.department}</Table.Td>
-                    <Table.Td>{row.position}</Table.Td>
+        <Panel>
+          <Stack gap="md">
+            <Text>
+              {t('import.summary', {
+                held: held.length,
+                total: rows.length,
+                refused: rows.length - held.length,
+              })}
+            </Text>
+            <TableScroll>
+              <Table>
+                <Table.Thead>
+                  <Table.Tr>
+                    <Table.Th>{t('import.colResult')}</Table.Th>
+                    <Table.Th>{t('import.colRow')}</Table.Th>
+                    <Table.Th>{t('staff.colName')}</Table.Th>
+                    <Table.Th>{t('staff.colCode')}</Table.Th>
+                    <Table.Th>{t('staff.colDepartment')}</Table.Th>
+                    <Table.Th>{t('staff.colPosition')}</Table.Th>
                   </Table.Tr>
-                ))}
-              </Table.Tbody>
-            </Table>
-          </TableScroll>
-          <ActionRow>
-            <ActionButton meaning="other" disabled={status === 'busy'} onClick={chooseAgain}>
-              {t('import.another')}
-            </ActionButton>
-            <ActionButton
-              meaning="main"
-              disabled={held.length === 0}
-              busy={status === 'busy'}
-              onClick={() => void send()}
-            >
-              {t('import.add', { count: held.length })}
-            </ActionButton>
-          </ActionRow>
-        </Stack>
+                </Table.Thead>
+                <Table.Tbody>
+                  {rows.map((row) => (
+                    <Table.Tr key={row.line}>
+                      <Table.Td>
+                        {row.request ? (
+                          <Tag meaning="success">{t('import.willAdd')}</Tag>
+                        ) : (
+                          row.problems.map((found) => (
+                            <Text key={reasonOf(found, t, language)} c={TONES.danger}>
+                              {reasonOf(found, t, language)}
+                            </Text>
+                          ))
+                        )}
+                      </Table.Td>
+                      <Table.Td>{row.line}</Table.Td>
+                      <Table.Td>{row.name}</Table.Td>
+                      <Table.Td>{row.code || (row.request ? t('import.numbered') : '')}</Table.Td>
+                      <Table.Td>{row.department}</Table.Td>
+                      <Table.Td>{row.position}</Table.Td>
+                    </Table.Tr>
+                  ))}
+                </Table.Tbody>
+              </Table>
+            </TableScroll>
+            <ActionRow>
+              <ActionButton meaning="other" disabled={status === 'busy'} onClick={chooseAgain}>
+                {t('import.another')}
+              </ActionButton>
+              <ActionButton
+                meaning="main"
+                disabled={held.length === 0}
+                busy={status === 'busy'}
+                onClick={() => void send()}
+              >
+                {t('import.add', { count: held.length })}
+              </ActionButton>
+            </ActionRow>
+          </Stack>
+        </Panel>
       ) : (
         <Panel>
           <Stack gap="lg">

@@ -33,6 +33,7 @@ import { PALETTES } from './palettes';
 import { shadesOf } from './appTheme';
 import { PICTURE_ON_COLOUR } from './Photos';
 import { SAMPLES } from './samples';
+import { spokenName } from '../staffNames';
 import { dayOf, timeOf } from '../day';
 import { marksOf, priceOf } from '../number';
 
@@ -794,7 +795,7 @@ describe('Gallery', () => {
       '/passkey',
     );
     // 6. The root's passkeys line on the Sign-in tab, then its confirm, pressed open, at a PC's width.
-    const name = SAMPLES.en.person;
+    const name = spokenName({ name: SAMPLES.en.person, shortName: undefined });
     const panel = bodyOf('A person’s passkeys', false);
     expect(panel.getByRole('heading', { name: en.person.passkeysTitle })).toBeDefined();
     expect(panel.getByText(en.person.passkeysCount).parentElement?.textContent).toContain('2');
@@ -813,7 +814,7 @@ describe('Gallery', () => {
     fireEvent.click(theirs.getByRole('button', { name: en.person.passkeysCancel }));
     expect(theirs.queryByRole('button', { name: en.person.passkeysCancel })).toBeNull();
     // 7. The words: Vietnamese beside English, and the removal's question names the other devices.
-    expect(words.ownPasskeys.title).toBe('Khóa truy cập của bạn');
+    expect(words.ownPasskeys.title).toBe('Khóa truy cập');
     expect(words.person.passkeysCancel).toBe('Hủy');
     expect(en.ownPasskeys.removeAsk).toContain('other devices will be signed out');
     expect(en.person.passkeysFailed).toContain("Couldn't remove");
@@ -1412,6 +1413,16 @@ describe('Gallery', () => {
         name: `${words.staff.filterDepartment}: ${words.staff.noDepartment}`,
       }),
     ).toBeDefined();
+    cleanup();
+
+    open(`${BASE}/organisms/menu-sheet`);
+    expect(stateNames()).toEqual(['Opened by the user mark']);
+    const menu = framed('Opened by the user mark, at the phone’s width');
+    expect(menu.queryByRole('dialog')).toBeNull();
+    fireEvent.click(menu.getByRole('button', { name: SAMPLES.vi.person }));
+    expect(menu.getByRole('dialog', { name: SAMPLES.vi.person })).toBeDefined();
+    fireEvent.click(menu.getByRole('button', { name: words.parts.close }));
+    await waitFor(() => expect(menu.queryByRole('dialog')).toBeNull());
     cleanup();
 
     open(`${BASE}/atoms/list-row`);
@@ -2267,7 +2278,7 @@ describe('Gallery', () => {
   });
 
   it('213 case 1: every entry carries one to three use lines and one to three don’t-use lines', () => {
-    expect(ENTRIES).toHaveLength(88);
+    expect(ENTRIES).toHaveLength(91);
     for (const entry of ENTRIES) {
       for (const lines of [entry.useWhen, entry.dontUseWhen]) {
         expect(lines.length, entry.name).toBeGreaterThanOrEqual(1);
@@ -2652,7 +2663,7 @@ describe('Gallery', () => {
 
   it('213 case 17: the parts are the contracts’ parts, none missing and none more', () => {
     // A set that found nothing would quiet the loop below.
-    expect(contractParts.length).toBe(68);
+    expect(contractParts.length).toBe(71);
     expect(GUIDELINE.contracts.map((contract) => contract.part).sort()).toEqual(
       contractParts.map((entry) => entry.name).sort(),
     );
@@ -2959,9 +2970,9 @@ describe('Gallery', () => {
       refused.getByText('Code must be 2–20 alphanumeric characters or hyphens.'),
     ).toBeDefined();
     expect(refused.getAllByRole('button')).toHaveLength(1);
-    // 3. One block: its fields in one titled block, one main.
+    // 3. One block: the own pages' head, its fields in one block, one main.
     const one = figure('One block');
-    expect(one.getAllByRole('heading', { level: 3 })).toHaveLength(1);
+    expect(one.getAllByRole('heading')).toHaveLength(1);
     const press = one.getByRole('button', { name: 'Update password' });
     expect(press.getAttribute('data-variant')).toBe('filled');
     expect(one.getAllByRole('button').filter((button) => button !== press)).toHaveLength(3);

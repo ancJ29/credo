@@ -30,6 +30,12 @@ export const PHONE_QUERY = '(max-width: 47.99em)';
 /** The width from which a list is a table: the `lg` break (75em), as `PHONE_QUERY` is below `sm`. Between the two a list is one row a record. */
 export const WIDE_QUERY = '(min-width: 75em)';
 
+/** Where a press is 44 px: a phone and a tablet, everything below the `lg` break (rule 26). */
+export const PRESS_QUERY = '(max-width: 74.99em)';
+
+/** A tablet's width: from `sm` (48em) to below the `lg` break. There the side menu starts closed and every press is 44 px, as on a phone. */
+export const TABLET_QUERY = '(min-width: 48em) and (max-width: 74.99em)';
+
 /** The icon sizes in px, by where the icon sits: a screen names the place, never the number. The
  * screens write the numbers today (the guideline's values page). */
 export const ICON_SIZES = { inline: 14, field: 16, button: 18, bar: 22, mark: 36 } as const;
@@ -109,6 +115,8 @@ export const TOKENS = {
   rowHover: 'var(--credo-brand-tint)',
   /** A dialog's title: large, at `WEIGHTS.emphasis`. */
   dialogTitle: { fontSize: 'var(--mantine-font-size-lg)', fontWeight: WEIGHTS.emphasis },
+  /** The gap between a dialog's title and the subject under it: the theme's `xs` step (8 px). */
+  dialogSubjectGap: 'xs',
   /** A dialog's header: the legacy's padding, 12 above and below, 16 at the sides. */
   dialogHeader: { padding: 'var(--mantine-spacing-sm) var(--mantine-spacing-md)' },
   /** A section card's padding: the theme's `lg` (24 px). */

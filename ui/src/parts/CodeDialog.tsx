@@ -7,11 +7,11 @@ import {
 import { Stack, Text, TextInput } from '@mantine/core';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { DetailField } from '../components/molecules/DetailField';
 import { FormMessage } from '../components/molecules/FormMessage';
 import { Dialog } from '../components/organisms/Dialog';
-import { TOKENS } from '../design-system/tokens';
 import { type PageProps, refusal } from '../page';
-import { spokenName } from '../staffNames';
+import { personLine, spokenName } from '../staffNames';
 
 /** A new code for a person, in a dialog: the root's alone. The person signs in with it from then on and is signed out everywhere; the warning says so first, a code already taken is refused at its field by the name of its holder where the staff copy holds them, and the old code is free again. */
 export function CodeDialog({
@@ -72,7 +72,7 @@ export function CodeDialog({
       opened
       onClose={onClose}
       title={t('person.codeTitle')}
-      subject={person.name}
+      subject={personLine(person)}
       problem={problem ?? undefined}
       acts={{
         main: { label: t('person.codeSet'), onClick: () => void change(), busy },
@@ -83,12 +83,7 @@ export function CodeDialog({
         <FormMessage kind="warning" standing title={t('person.codeWarnTitle')}>
           <Text>{t('person.codeWarn', { name: spokenName(person) })}</Text>
         </FormMessage>
-        <TextInput
-          label={t('person.codeCurrent')}
-          value={person.code}
-          readOnly
-          styles={{ input: TOKENS.codeFace }}
-        />
+        <DetailField label={t('person.codeCurrent')} value={person.code} />
         <TextInput
           label={t('person.codeNew')}
           autoCapitalize="characters"

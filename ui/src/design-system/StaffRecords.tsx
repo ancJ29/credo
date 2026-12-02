@@ -162,7 +162,7 @@ export function SheetSample({ openAtStart }: { openAtStart?: boolean }): ReactNo
           {
             title: t('staff.sectionSignIn'),
             fields: [
-              { label: t('person.signInName'), value: words.codeValue },
+              { label: t('person.code'), value: words.codeValue },
               { label: t('staff.password'), value: t('staff.passwordSet') },
             ],
           },

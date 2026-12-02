@@ -1,11 +1,12 @@
 import { Drawer, List, Modal, Stack, Text, ThemeIcon } from '@mantine/core';
 import { useMediaQuery } from '@mantine/hooks';
-import type { ReactNode, SubmitEvent } from 'react';
+import { type ReactNode, type SubmitEvent, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { PHONE_QUERY, SHEET_VARS, TONES, TYPE, WEIGHTS } from '../../design-system/tokens';
+import { PHONE_QUERY, SHEET_VARS, TONES, TOKENS, TYPE } from '../../design-system/tokens';
 import { ActionButton } from '../atoms/ActionButton';
 import { ActionRow } from '../atoms/ActionRow';
 import { FormMessage } from '../molecules/FormMessage';
+import { SheetHandle } from '../atoms/SheetHandle';
 import classes from './Dialog.module.css';
 
 // One act of the foot: its words and what it does, and whether it waits or is under way.
@@ -17,7 +18,7 @@ export type DialogActs = { main: DialogAct; others?: DialogAct[]; danger?: boole
 // What a confirm says about what will happen: a tile in a tone with its icon, and the lines.
 export type DialogConfirm = { tone: keyof typeof TONES; icon: ReactNode; lines: string[] };
 
-/** The dialog an act on one record opens over its page: a title and the subject under it, what it holds, an optional problem and a foot of acts, or none when it is given none and its content holds its own buttons, the main last and a danger set at the start; a confirm adds a tile and the lines of what will happen. It is centred from 768 and fills the screen on a phone, its buttons at full width with the main on top; given `sheet` it is instead, on a phone, a bottom sheet as tall as what it holds (never over nine tenths of the screen), the page dimmed behind it. */
+/** The dialog an act on one record opens over its page: a title and the subject under it, what it holds, an optional problem and a foot of acts (on a phone’s full screen it stays fixed at the bottom while the form scrolls), or none when it is given none and its content holds its own buttons, the main last and a danger set at the start; a confirm adds a tile and the lines of what will happen. It is centred from 768 and fills the screen on a phone, its buttons at full width with the main on top; given `sheet` it is instead, on a phone, a bottom sheet as tall as what it holds (never over nine tenths of the screen), the page dimmed behind it, with the grab handle, the title row and the close every bottom sheet has. */
 export function Dialog({
   opened,
   onClose,
@@ -77,15 +78,26 @@ export function Dialog({
     <>
       {title}
       {subject !== undefined && (
-        <Text span display="block" {...TYPE.caption}>
+        <Text span display="block" mt={TOKENS.dialogSubjectGap} {...TYPE.caption}>
           {subject}
         </Text>
       )}
     </>
   );
   const asSheet = phone && sheet;
+  // A dialog with a box to type in opens with its first box focused, never the close X: Mantine's focus trap takes the element marked `data-autofocus`.
+  // The boxes may come after the dialog opens (the add dialog draws its form once the setup is read, by which time the trap has settled on the X), so the first box is looked for after every draw; the draw that finds it unmarked marks it and moves the focus there.
+  const formRef = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    const box = formRef.current?.querySelector<HTMLElement>(
+      'input:not([type=hidden],[type=radio],[type=checkbox],[type=file],[type=button],[disabled]), textarea:not([disabled])',
+    );
+    if (!box || box.hasAttribute('data-autofocus')) return;
+    box.setAttribute('data-autofocus', '');
+    box.focus();
+  });
   const form = (
-    <form onSubmit={submit}>
+    <form ref={formRef} onSubmit={submit}>
       <Stack justify="space-between" mih={phone && !sheet ? 'calc(100dvh - 96px)' : undefined}>
         <Stack>
           {confirm && (
@@ -104,7 +116,9 @@ export function Dialog({
           {problem !== undefined && <FormMessage kind="error">{problem}</FormMessage>}
         </Stack>
         {foot.length === 0 ? null : phone ? (
-          <Stack gap="xs">{foot.reverse()}</Stack>
+          <Stack gap="xs" className={asSheet ? undefined : classes.foot}>
+            {foot.reverse()}
+          </Stack>
         ) : (
           <ActionRow>{foot}</ActionRow>
         )}
@@ -129,8 +143,9 @@ export function Dialog({
       >
         <Drawer.Overlay />
         <Drawer.Content className={classes.sheet}>
+          <SheetHandle onClose={onClose} />
           <Drawer.Header>
-            <Drawer.Title fw={WEIGHTS.emphasis}>{heading}</Drawer.Title>
+            <Drawer.Title style={TOKENS.dialogTitle}>{heading}</Drawer.Title>
             <Drawer.CloseButton aria-label={t('parts.close')} />
           </Drawer.Header>
           <Drawer.Body className={classes.body}>{form}</Drawer.Body>

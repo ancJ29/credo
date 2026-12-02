@@ -18,6 +18,7 @@ import type { Language } from '@credo/shared';
 import { useTranslation } from 'react-i18next';
 import {
   IconBuilding,
+  IconDeviceDesktop,
   IconHistory,
   IconKey,
   IconKeyboard,
@@ -47,6 +48,7 @@ import { DoorPage } from '../components/organisms/DoorPage';
 import { PageHeader } from '../components/organisms/PageHeader';
 import { DangerZone } from '../components/organisms/DangerZone';
 import { SectionCard } from '../components/organisms/SectionCard';
+import { NoteBlock } from '../components/molecules/NoteBlock';
 import { CREDO_BRAND } from '../brand';
 import { headerLook } from '../frame/Shell';
 import { LANGUAGE_NAMES } from '../i18n';
@@ -88,8 +90,10 @@ import {
   ListHeadStates,
   ListRowStates,
   PickerSheetStates,
+  MenuSheetStates,
   PlaceholderStates,
   PullMarkStates,
+  SheetHandleStates,
   SearchBoxStates,
   QuickActsStates,
   TitleRowStates,
@@ -432,6 +436,19 @@ function ActListSample() {
   );
 }
 
+/** The note of a page made for a PC alone, with its way back. */
+function NoteBlockSample() {
+  const { t } = useTranslation();
+  return (
+    <NoteBlock
+      icon={<IconDeviceDesktop size={ICON_SIZES.bar} />}
+      act={{ label: t('staff.back'), to: '/staff' }}
+    >
+      {t('import.pcOnly')}
+    </NoteBlock>
+  );
+}
+
 /** The section title, worded by the dictionary's basics line. */
 function SectionTitleSample() {
   const { t } = useTranslation();
@@ -459,11 +476,16 @@ function DangerZoneSample({ one }: { one?: boolean }) {
 }
 
 /** The section card, with a field in it. */
-function SectionCardSample({ record }: { record?: boolean }) {
+function SectionCardSample({ record, plain }: { record?: boolean; plain?: boolean }) {
   const { t } = useTranslation();
   const words = SAMPLES[useLanguage()];
   return (
-    <SectionCard record={record} icon={<IconBuilding size={14} />} title={t('settings.basics')}>
+    <SectionCard
+      record={record}
+      plain={plain}
+      icon={<IconBuilding size={14} />}
+      title={t('settings.basics')}
+    >
       <DetailField label={t('staff.colName')} value={words.shop} />
     </SectionCard>
   );
@@ -1371,7 +1393,7 @@ export const ENTRIES: Entry[] = [
     name: 'SettingsSection',
     kind: 'Headings',
     description:
-      "One section of a group's page: its title (16 px, at the title weight), an optional line under it (beside it, at a tablet's width and wider, where `beside` says so), and what it holds. The page puts a hairline between sections, never a card around one.",
+      "One section of a group's page: its title (16 px, at the title weight), an optional line under it (beside it from 1280, in a column of its own at least 10 rem wide with a gap, where `beside` says so; under it below), and what it holds. The page puts a hairline between sections, never a card around one.",
     props: 'title: string · line?: string · beside?: boolean · children: ReactNode',
     useWhen: ['A settings group’s page is divided into sections, each a title over its fields.'],
     dontUseWhen: [
@@ -1403,7 +1425,7 @@ export const ENTRIES: Entry[] = [
     name: 'SideSwitch',
     kind: 'Forms',
     description:
-      'A switch between the sides of one card: one of a few sides shown at a time, the chosen one marked, each side’s words on its own segment across the card’s width, and after them its count (what the side holds, in muted text) where it is given one. It is 44 px tall on a phone. It holds nothing: the screen says which side is chosen.',
+      'A switch between the sides of one card: one of a few sides shown at a time, the chosen one marked, each side’s words on its own segment across the card’s width, and after them its count (what the side holds, in muted text) where it is given one. Each segment is 44 px tall below 1200. It holds nothing: the screen says which side is chosen.',
     props: 'label: string · value: string · sides: Side[] · onChange: (value: string) => void',
     useWhen: [
       'One card shows the same kind of thing from two sides, as what was done to a person and what the person did.',
@@ -1419,7 +1441,7 @@ export const ENTRIES: Entry[] = [
     name: 'PermissionChoice',
     kind: 'Forms',
     description:
-      'The three choices of one permission: follow the units above, allow, refuse. The chosen one is filled (green for allow, grey otherwise) and every segment is 44 px tall on a phone, the whole width of its row there. It holds nothing: the screen says which is chosen.',
+      'The three choices of one permission: follow the units above, allow, refuse. The chosen one is filled (green for allow, grey otherwise), its text at the small body size, every segment 44 px tall below 1200, and the whole width of the block it is put in (the row gives it a fixed column on a PC and the full width under the label on a phone). It holds nothing: the screen says which is chosen.',
     props:
       'label: string · value: Decision · words: Record<Decision, string> · onChange: (value: Decision) => void',
     useWhen: [
@@ -1485,7 +1507,7 @@ export const ENTRIES: Entry[] = [
     name: 'IconAction',
     kind: 'Buttons',
     description:
-      'An act drawn as its icon alone, named by its words for a reader of the screen and as a tip under the pointer: pressed, followed to an address in the app (`to`, a router link) or to one outside it (`href`, a phone call’s `tel:`). Framed in the default look where it stands among buttons, bare in a table’s row, filled where it is a record’s main act, and in the brand’s colour (`accent`) where it is a phone title row’s main act. It is 44 px square on a phone and the height of a small input from 768.',
+      'An act drawn as its icon alone, named by its words for a reader of the screen and as a tip under the pointer: pressed, followed to an address in the app (`to`, a router link) or to one outside it (`href`, a phone call’s `tel:`). Framed in the default look where it stands among buttons, bare in a table’s row, filled where it is a record’s main act, and in the brand’s colour (`accent`) where it is a phone title row’s main act. It is 44 px square below 1200 (a phone and a tablet) and the height of a small input from 1200.',
     props:
       'label: string · icon: ReactNode · onClick?: () => void · href?: string · to?: string · framed?: boolean · main?: boolean · accent?: boolean · describedBy?: string',
     useWhen: [
@@ -1591,11 +1613,11 @@ export const ENTRIES: Entry[] = [
     name: 'OpenableRow',
     kind: 'Lists',
     description:
-      'A row of a list that opens in place: its name, then a note (a count), a mark and a tick where it has them, and a pencil that opens what the screen puts under it. The row says only whether it is open; the screen holds that.',
+      'A row of a list that opens in place: its name, then a note (a count), a mark and a tick where it has them, and a pencil that shows it opens; the whole row is the press that opens what the screen puts under it, and the tick keeps a press of its own (44 px on a phone). The row says only whether it is open; the screen holds that.',
     props:
       'name: string · note?: string · mark?: string · tick?: Tick · open: boolean · onToggle: () => void · openLabel: string · children?: ReactNode',
     useWhen: [
-      'A list of units a person edits where they stand, a department or a company’s own field: the pencil opens its inputs under it.',
+      'A list of units a person edits where they stand, a department or a company’s own field: a press anywhere on the row opens its inputs under it.',
     ],
     dontUseWhen: [
       'A row that opens a page of its own: that is MenuRow’s.',
@@ -1658,7 +1680,7 @@ export const ENTRIES: Entry[] = [
     name: 'LanguageRow',
     kind: 'Lists',
     description:
-      "A row of a menu page for the language: its label, then the current language's flag and name at the end; a tap asks the screen to open the sheet of the languages (`onOpen`): the picker’s bottom sheet titled by the label, one radio row a language as its flag beside its name, the current one checked, where a choice applies at once and closes it and the scrim closes it unchanged. Hidden from the `sm` break up, where the header's own button serves.",
+      "A row of a menu page for the language: its icon and label, then the current language's flag and name and a chevron at the end; a tap asks the screen to open the sheet of the languages (`onOpen`): the picker’s bottom sheet titled by the label, one radio row a language as its flag beside its name, the current one checked, where a choice applies at once and closes it and the scrim closes it unchanged. Hidden from the `sm` break up, where the header's own button serves.",
     props: 'label: string · current: Language · name: string · onOpen: () => void',
     useWhen: [
       "A phone's More page lets the person change the language, where the header has no button.",
@@ -1693,8 +1715,8 @@ export const ENTRIES: Entry[] = [
     name: 'PhotoPreview',
     kind: 'Marks',
     description:
-      'A picture as it will be kept: the large square, and the small circle it becomes in a list, side by side and stacked on a phone, each under its words; the person’s letters stand where there is no picture.',
-    props: 'name: string · letters: string · photo?: string | null',
+      'A picture as it will be kept: the large square, and the small circle it becomes in a list, in one row at every width, each centred over its words, the small one level with the square’s middle; the person’s letters stand where there is no picture. The square’s words say it will be saved, so they show only once a picture is chosen (`chosen`, set unless said otherwise).',
+    props: 'name: string · letters: string · photo?: string | null · chosen?: boolean',
     useWhen: ['A person’s photo is chosen and the person sees what will be kept before saving it.'],
     dontUseWhen: [
       'A person beside their name: that is PersonAvatar’s.',
@@ -1753,6 +1775,26 @@ export const ENTRIES: Entry[] = [
         node: <DetailFieldSample />,
       },
       { name: 'With a mark', node: <DetailFieldMarkSample /> },
+    ],
+  },
+  {
+    group: 'Molecules',
+    name: 'NoteBlock',
+    kind: 'Messages',
+    description:
+      'A note that stands where a page has nothing else to show: its words in a muted panel beside an icon, and, where there is a way on, one button under the words.',
+    props: 'icon: ReactNode · children: string · act?: NoteAct',
+    useWhen: [
+      'A page is drawn only as a note, as the staff import below a PC’s width, and says where to go instead.',
+    ],
+    dontUseWhen: [
+      'The result of an act or a problem in a form: that is FormMessage’s.',
+      'A page that cannot load, or has nothing: that is PageState’s.',
+    ],
+    instead: 'FormMessage',
+    states: [
+      { name: 'With a way on', node: <NoteBlockSample /> },
+      { name: 'On a phone', node: <NoteBlockSample />, phone: true as const },
     ],
   },
   {
@@ -1877,8 +1919,9 @@ export const ENTRIES: Entry[] = [
     name: 'SectionCard',
     kind: 'Cards',
     description:
-      'A bordered block: a section title over what it holds. No edit mode. Given `record`, the section is one of a record’s page: on a phone it is drawn plain, its title in small grey capitals over what it holds with no border, tile or padding box; from 768 it is the card.',
-    props: 'icon: ReactNode · title: string · children: ReactNode · record?: boolean',
+      'A bordered block: a section title over what it holds. No edit mode. Given `record`, the section is one of a record’s page: on a phone it is drawn plain, its title in small grey capitals over what it holds with no border, tile or padding box; from 768 it is the card. Given `plain`, it is drawn so at every width, for a section that already sits inside a frame of its own (a fold), so the frames are not nested.',
+    props:
+      'icon: ReactNode · title: string · children: ReactNode · record?: boolean · plain?: boolean',
     useWhen: ['A signed-in page groups its fields or details in a block with a title.'],
     dontUseWhen: [
       "A page before sign-in: that is DoorCard's.",
@@ -1894,6 +1937,10 @@ export const ENTRIES: Entry[] = [
         name: 'A record’s, on a phone',
         node: <SectionCardSample record />,
         phone: true as const,
+      },
+      {
+        name: 'Plain, inside a frame',
+        node: <SectionCardSample plain />,
       },
     ],
   },
@@ -1952,7 +1999,7 @@ export const ENTRIES: Entry[] = [
     name: 'Dialog',
     kind: 'Overlays',
     description:
-      'The dialog an act on one record opens over its page: a title and the subject under it, what it holds, an optional problem and a foot of acts, or none when it is given none and its content holds its own buttons, the main last and a danger set at the start; a confirm adds a tile and the lines of what will happen. It is centred from 768 and fills the screen on a phone, its buttons at full width with the main on top; given `sheet` it is instead, on a phone, a bottom sheet as tall as what it holds (never over nine tenths of the screen), the page dimmed behind it.',
+      'The dialog an act on one record opens over its page: a title and the subject under it, what it holds, an optional problem and a foot of acts (on a phone’s full screen it stays fixed at the bottom while the form scrolls), or none when it is given none and its content holds its own buttons, the main last and a danger set at the start; a confirm adds a tile and the lines of what will happen. It is centred from 768 and fills the screen on a phone, its buttons at full width with the main on top; given `sheet` it is instead, on a phone, a bottom sheet as tall as what it holds (never over nine tenths of the screen), the page dimmed behind it, with the grab handle, the title row and the close every bottom sheet has.',
     props:
       'opened: boolean · onClose: () => void · title: string · subject?: string · acts?: DialogActs · problem?: string · confirm?: DialogConfirm · sheet?: boolean · children?: ReactNode',
     useWhen: [
@@ -1972,7 +2019,7 @@ export const ENTRIES: Entry[] = [
     name: 'FilterChip',
     kind: 'Buttons',
     description:
-      'One filter of a list as a chip: its name and a chevron while nothing is chosen ("Department ▾"), a check, the choice’s words and the chevron once one is ("✓ Warehouse ▾", in the brand’s tint), so the filter’s state is read without opening it. Pressing it asks the screen to open the filter’s sheet. It is 36 px drawn and 44 px to press, and a reader of the screen hears its name with the choice.',
+      'One filter of a list as a chip: its name and a chevron while nothing is chosen ("Department ▾"), a check, the choice’s words and the chevron once one is ("✓ Warehouse ▾", in the brand’s tint), so the filter’s state is read without opening it. Pressing it asks the screen to open the filter’s sheet. It is 44 px tall, and a reader of the screen hears its name with the choice.',
     props: 'label: string · value?: string · onClick: () => void',
     useWhen: ['A phone’s list can be narrowed by a filter that is not its status: one chip each.'],
     dontUseWhen: [
@@ -2017,6 +2064,21 @@ export const ENTRIES: Entry[] = [
   },
   {
     group: 'Atoms',
+    name: 'SheetHandle',
+    kind: 'Marks',
+    description:
+      'The grab handle at the top of every bottom sheet: a small pill, and a pull of the strip down closes the sheet unchanged.',
+    props: 'onClose: () => void',
+    useWhen: ['The top of a bottom sheet, above its title row.'],
+    dontUseWhen: [
+      'A drawer from the right edge: it has no handle.',
+      'A centred dialog: it has no handle.',
+    ],
+    instead: 'Sheet',
+    states: SheetHandleStates,
+  },
+  {
+    group: 'Atoms',
     name: 'Placeholder',
     kind: 'Text',
     description:
@@ -2037,9 +2099,9 @@ export const ENTRIES: Entry[] = [
     name: 'SearchBox',
     kind: 'Fields',
     description:
-      'A search box: a text field with a magnifier at its start, named for a reader of the screen by `label` and hinting at what it searches by `hint`. It keeps what is typed as the screen holds it (`typed`, `onType` at every change) and says a search only once a syllable is whole (`onSearch`): a Vietnamese letter is composed from several keystrokes, and a search rewritten mid-way would break it. `focused` takes the keyboard where the box opens by a press.',
+      'A search box: a text field with a magnifier at its start, named for a reader of the screen by `label` and hinting at what it searches by `hint`. It keeps what is typed as the screen holds it (`typed`, `onType` at every change) and says a search only once a syllable is whole (`onSearch`): a Vietnamese letter is composed from several keystrokes, and a search rewritten mid-way would break it. `focused` takes the keyboard where the box opens by a press. Given `clear` (its words), a small x at the end empties the box while it holds words.',
     props:
-      'label: string · hint: string · typed: string · onType: (text: string) => void · onSearch: (text: string) => void · focused?: boolean · className?: string · flex?: number',
+      'label: string · hint: string · typed: string · onType: (text: string) => void · onSearch: (text: string) => void · focused?: boolean · className?: string · flex?: number · clear?: string',
     useWhen: [
       'A list’s search, on a phone behind ListHead’s icon and on a tablet or a PC always shown above the list.',
     ],
@@ -2130,6 +2192,21 @@ export const ENTRIES: Entry[] = [
   },
   {
     group: 'Organisms',
+    name: 'MenuSheet',
+    kind: 'Overlays',
+    description:
+      'A menu on a phone, as a bottom sheet as tall as its rows (never over nine tenths of the screen) drawn where it stands, never in a portal: a grab handle, the menu’s name as its title with a close, and one row of 52 px an act, each a link to an address in the app or a button. A press on a row does it and closes the sheet; the scrim, the close, Escape and a pull down on the handle close it unchanged. It holds no state: the screen says whether it is open.',
+    props: 'opened: boolean · onClose: () => void · title: string · acts: MenuSheetAct[]',
+    useWhen: ['The header’s user menu on a phone: the person’s own pages and sign out.'],
+    dontUseWhen: [
+      'One value to pick for a filter: that is PickerSheet.',
+      'A menu on a screen from 768: that is a popover menu.',
+    ],
+    instead: 'PickerSheet',
+    states: MenuSheetStates,
+  },
+  {
+    group: 'Organisms',
     name: 'GroupedList',
     kind: 'Lists',
     description:
@@ -2148,9 +2225,9 @@ export const ENTRIES: Entry[] = [
     name: 'RecordList',
     kind: 'Lists',
     description:
-      'The records of a list at every width: from 1200 a table (the person, the columns it is given, the status and the quick acts as icons), from 768 one row a record, below 768 one card a record. A row keeps the first quick act and the card words it; the others join the top of the menu. Each record gives its parts and the list places them, in the same order at every width; a note under the list says what is shown. In the table a column may carry a control after its heading (a column menu), the person’s being `personControl`, and a list given `storeAs` lets each column be resized, the widths kept on this device only and by each column’s `id` where it has one, so a language switch keeps them.',
+      'The records of a list at every width: from 1200 a table (the person, the columns it is given, the status and the quick acts as icons), from 768 one row a record, below 768 one card a record. A row keeps the first quick act and the card words it; the others join the top of the menu. Each record gives its parts and the list places them, in the same order at every width; a note under the list says what is shown, and a `foot` (the count shown over the whole and the clear of what narrows it) comes before it. In the table a column may carry a control after its heading (a column menu), the person’s being `personControl`, and a list given `storeAs` lets each column be resized, the widths kept on this device only and by each column’s `id` where it has one, so a language switch keeps them.',
     props:
-      'words: RecordWords · columns: Column[] · personControl?: ReactNode · storeAs?: string · items: RecordItem[] · note?: string[]',
+      'words: RecordWords · columns: Column[] · personControl?: ReactNode · storeAs?: string · items: RecordItem[] · note?: string[] · foot?: ReactNode',
     useWhen: [
       'A list of people or records acts from its rows: a switch, quick acts, a menu, and a name that opens a quick view.',
     ],
@@ -2199,7 +2276,7 @@ export const ENTRIES: Entry[] = [
     name: 'SaveBar',
     kind: 'Overlays',
     description:
-      'The bar a form shows while it holds unsaved changes: how many, in whom or in which group, which fields, why it cannot be saved yet if so, Undo (quiet) and the one Save (on a phone, "Save"). It stays at the foot of the screen while the form scrolls, above a phone\'s menu bar.',
+      "The bar a form shows while it holds unsaved changes: how many, in whom or in which group, which fields, why it cannot be saved yet if so, Undo (quiet) and the one Save, one word at every width. It is pinned to the foot of the screen, above a phone's menu bar, and the page is padded by its height, so it covers no box.",
     props:
       'subject: string · fields: readonly string[] · problem: string | null · busy: boolean · onUndo: () => void',
     useWhen: [

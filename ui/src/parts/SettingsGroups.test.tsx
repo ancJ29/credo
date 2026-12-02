@@ -145,25 +145,38 @@ describe('the landing', () => {
     expect(screen.getByRole('heading', { level: 2, name: words.title })).toBeTruthy();
     expect(screen.getByText(words.intro)).toBeTruthy();
     expect(screen.getByRole('heading', { level: 3, name: words.groupsCompany })).toBeTruthy();
-    expect(screen.getByRole('heading', { level: 3, name: words.groupsOperations })).toBeTruthy();
+    // Operations holds Staff alone, drawn for those it allows: no one is given here, so no heading
+    expect(screen.queryByRole('heading', { name: words.groupsOperations })).toBeNull();
     // Staff keeps its own record and is drawn for those it allows: no one is given here
-    expect(cards().map((card) => card.getAttribute('href'))).toEqual(
-      GROUPS.filter((group) => group.id !== 'staff').map((group) => settingsAddress(group.id)),
-    );
+    expect(cards().map((card) => card.getAttribute('href'))).toEqual([
+      settingsAddress('branding'),
+      settingsAddress('languages'),
+    ]);
     expect(cards().map((card) => card.textContent)).toEqual([
       `${words.group.branding.name}${words.group.branding.purpose}${said(words.summaryBranding, { name: 'Minh Phát', colour: '#2f7d6d' })}`,
       `${words.group.languages.name}${words.group.languages.purpose}${said(words.summaryLanguages, { languages: 'Tiếng Việt, English', default: 'Tiếng Việt' })}`,
-      ...(['orders', 'deliveries', 'customers', 'products'] as const).map(
-        (id) => `${words.group[id].name}${words.comingLine}${words.coming}`,
-      ),
     ]);
+    // the four still to come: no card, one muted list after the live ones, each a link
+    const coming = screen
+      .getByRole('heading', { level: 3, name: words.coming })
+      .closest('section')!;
+    expect(
+      within(coming)
+        .getAllByRole('link')
+        .map((link) => [link.textContent, link.getAttribute('href')]),
+    ).toEqual(
+      (['orders', 'deliveries', 'customers', 'products'] as const).map((id) => [
+        words.group[id].name,
+        settingsAddress(id),
+      ]),
+    );
     unmount();
 
     page({ group: null }, 'vi');
     expect(cards()[0].textContent).toBe(
       `${wordsVi.group.branding.name}${wordsVi.group.branding.purpose}${said(wordsVi.summaryBranding, { name: 'Minh Phát', colour: '#2f7d6d' })}`,
     );
-    expect(screen.getByRole('heading', { level: 3, name: wordsVi.groupsOperations })).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 3, name: wordsVi.coming })).toBeTruthy();
   });
 
   it('names a palette’s colour by the palette', () => {
@@ -184,14 +197,7 @@ describe('the landing', () => {
   it('marks a ready card whose group holds an unsaved change, and no other', () => {
     page({ group: null, typed: { ...config, name: 'Typed name' } });
 
-    expect(cards().map((card) => card.textContent?.includes(words.unsaved))).toEqual([
-      true,
-      false,
-      false,
-      false,
-      false,
-      false,
-    ]);
+    expect(cards().map((card) => card.textContent?.includes(words.unsaved))).toEqual([true, false]);
   });
 
   it('a click on a card goes to the group at once, a coming one too', async () => {

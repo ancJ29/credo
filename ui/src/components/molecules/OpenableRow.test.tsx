@@ -63,4 +63,25 @@ describe('OpenableRow', () => {
       'true',
     );
   });
+
+  it('opens from a press anywhere on the row, and a press on the tick only ticks', async () => {
+    const onToggle = vi.fn();
+    const onChange = vi.fn();
+    draw(
+      <OpenableRow
+        name="Kho"
+        tick={{ label: 'In the list', checked: false, onChange }}
+        open={false}
+        onToggle={onToggle}
+        openLabel="Edit Kho"
+      />,
+    );
+
+    await userEvent.click(screen.getByText('Kho'));
+    expect(onToggle).toHaveBeenCalledTimes(1);
+
+    await userEvent.click(screen.getByRole('checkbox', { name: 'In the list' }));
+    expect(onChange).toHaveBeenCalledWith(true);
+    expect(onToggle).toHaveBeenCalledTimes(1);
+  });
 });

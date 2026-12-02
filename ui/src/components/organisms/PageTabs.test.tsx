@@ -75,6 +75,6 @@ describe('PageTabs', () => {
     draw(<PageTabs tabs={tabs} value="one" onChange={vi.fn()} />);
 
     expect(screen.getByRole('tab', { name: 'One' }).className).toContain('tab');
-    expect(css).toMatch(/@media \(max-width: 47\.99em\) \{\s*\.tab \{\s*min-height: 44px;/);
+    expect(css).toMatch(/@media \(max-width: 74\.99em\) \{\s*\.tab \{\s*min-height: 44px;/);
   });
 });

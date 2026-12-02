@@ -41,7 +41,8 @@ export function DataTable({
     if (keep && storeAs) writeWidths(storeAs, next);
   };
   const reset = () => set({}, true);
-  const least = (at: number) => leastWidth(columns[at].heading, columns[at].control !== undefined);
+  const least = (at: number) =>
+    columns[at].least ?? leastWidth(columns[at].heading, columns[at].control !== undefined);
   const resize = (at: number, width: number, keep: boolean) =>
     set({ ...latest.current, [ids[at]]: Math.max(least(at), Math.round(width)) }, keep);
   const widthOf = (at: number, th: HTMLElement) =>
@@ -103,7 +104,7 @@ export function DataTable({
         <Table highlightOnHover>
           <Table.Thead>
             <Table.Tr>
-              {columns.map(({ heading, number, oneLine, control }, at) => (
+              {columns.map(({ heading, number, oneLine, control, width, give }, at) => (
                 <Table.Th
                   key={ids[at]}
                   ta={number ? 'right' : undefined}
@@ -114,12 +115,14 @@ export function DataTable({
                           position: 'relative',
                           ...(widths[ids[at]] !== undefined
                             ? { width: widths[ids[at]], minWidth: widths[ids[at]] }
-                            : {}),
+                            : width !== undefined
+                              ? { width, minWidth: least(at) }
+                              : {}),
                         }
                       : {}),
                   }}
                 >
-                  {control ? <Heading words={heading} control={control} /> : heading}
+                  {control ? <Heading words={heading} control={control} wrap={give} /> : heading}
                   {storeAs && grip(at)}
                 </Table.Th>
               ))}
@@ -129,7 +132,12 @@ export function DataTable({
             {rows.map(({ key, cells }) => (
               <Table.Tr key={key}>
                 {cells.map((cell, index) => (
-                  <Table.Td key={ids[index]} ta={side(index)} style={line(index)}>
+                  <Table.Td
+                    key={ids[index]}
+                    ta={side(index)}
+                    style={columns[index].give ? GIVING : line(index)}
+                    title={columns[index].give && typeof cell === 'string' ? cell : undefined}
+                  >
                     {cell}
                   </Table.Td>
                 ))}
@@ -161,10 +169,28 @@ export type Column = {
   number?: boolean;
   oneLine?: boolean;
   control?: ReactNode;
+  /** The width the column starts at, in px, where the table keeps widths: the same whatever the rows hold, so two views of one list line up. A width the person sets, or a reset, replaces or returns to it. */
+  width?: number;
+  /** The least the column may be drawn or resized to, in px, in place of the one its heading gives. */
+  least?: number;
+  /** The column gives way where the table is short of room: its heading may wrap (its control staying with the last word) and a value too long for it is cut with an ellipsis, its whole text on hover. */
+  give?: boolean;
 };
 
 /** A heading with a control: each part between “ · ” stays whole on one line, the separator ending the part before it, and the control follows the last word, so it never starts a line of its own. */
-function Heading({ words, control }: { words: string; control: ReactNode }) {
+function Heading({ words, control, wrap }: { words: string; control: ReactNode; wrap?: boolean }) {
+  if (wrap) {
+    const at = words.lastIndexOf(' ') + 1;
+    return (
+      <>
+        {words.slice(0, at)}
+        <span style={{ whiteSpace: 'nowrap' }}>
+          {words.slice(at)}
+          <span style={{ marginInlineStart: 4 }}>{control}</span>
+        </span>
+      </>
+    );
+  }
   const parts = words.split(' · ');
   return (
     <>
@@ -183,6 +209,14 @@ function Heading({ words, control }: { words: string; control: ReactNode }) {
 
 /** The style of a one-line column's cells: no wrapping, the table's scroll taking what the width cannot. */
 const lineOf = (oneLine?: boolean) => (oneLine ? { whiteSpace: 'nowrap' as const } : undefined);
+
+/** The style of a giving column's cells: on one line, the width of the column, what does not fit cut with an ellipsis. */
+const GIVING = {
+  whiteSpace: 'nowrap' as const,
+  maxWidth: 0,
+  overflow: 'hidden' as const,
+  textOverflow: 'ellipsis' as const,
+};
 
 /** A row: its key, and one cell for each column, a name that opens a page being a link. */
 type Row = { key: string; cells: ReactNode[] };

@@ -1,12 +1,13 @@
 import { passwordIsValid, type SessionReply } from '@credo/shared';
-import { Paper, PasswordInput, Stack, Text } from '@mantine/core';
+import { Box, Paper, PasswordInput, Stack, Text } from '@mantine/core';
 import { type SubmitEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { type PageProps, refusal } from '../../page';
 import { waitWords } from '../waitWords';
 import { ActionButton } from '../../components/atoms/ActionButton';
 import { FormMessage } from '../../components/molecules/FormMessage';
-import { PageHeader } from '../../components/organisms/PageHeader';
+import { usePhone } from '../../usePhone';
+import { OwnHead } from './OwnHead';
 
 const OUTCOME_WORDS = {
   changed: 'ownPassword.changed',
@@ -24,6 +25,7 @@ type Props = PageProps & {
 /** One's own password, for anyone signed in: the current one first, then the new one typed twice. */
 export function OwnPasswordPage(props: Props) {
   const { t } = useTranslation();
+  const phone = usePhone();
   const [typed, setTyped] = useState({ current: '', next: '', again: '' });
   const [outcome, setOutcome] = useState<keyof typeof OUTCOME_WORDS | 'wait' | null>(null);
   const [waitSeconds, setWaitSeconds] = useState(0);
@@ -52,7 +54,7 @@ export function OwnPasswordPage(props: Props) {
 
   return (
     <Stack gap="md" maw={560}>
-      <PageHeader title={t('ownPassword.title')} />
+      <OwnHead title={t('ownPassword.title')} />
       <Text c="dimmed">{t('ownPassword.text')}</Text>
       {outcome !== null && (
         <FormMessage kind={outcome === 'changed' ? 'success' : 'error'}>
@@ -81,9 +83,11 @@ export function OwnPasswordPage(props: Props) {
               value={typed.again}
               onChange={(event) => setTyped({ ...typed, again: event.currentTarget.value })}
             />
-            <ActionButton meaning="main" submit>
-              {t('ownPassword.submit')}
-            </ActionButton>
+            <Box mt={phone ? 'md' : undefined}>
+              <ActionButton meaning="main" submit wide={phone}>
+                {t('ownPassword.submit')}
+              </ActionButton>
+            </Box>
           </Stack>
         </form>
       </Paper>

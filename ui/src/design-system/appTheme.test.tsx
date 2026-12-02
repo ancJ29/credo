@@ -87,7 +87,7 @@ describe('the old app’s fixed look', () => {
     expect(teal.colors?.gray).toEqual(rust.colors?.gray);
     expect(teal.colors?.gray?.[5]).toBe('#6b7280');
     expect(teal.fontFamily).toBe('"Noto Sans Variable", sans-serif');
-    expect(teal.components?.Input).toBeUndefined();
+    expect(teal.components?.Input?.defaultProps).toBeUndefined();
   });
 
   it('draws the primary button’s gradient between the brand’s shades 7 and 9', () => {
@@ -115,7 +115,6 @@ describe('11: the app’s theme is the design system’s, for every company’s 
         header: { padding: 'var(--mantine-spacing-sm) var(--mantine-spacing-md)' },
         title: { fontSize: 'var(--mantine-font-size-lg)', fontWeight: WEIGHTS.emphasis },
       });
-      expect(components?.Input).toBeUndefined();
     },
   );
 });
@@ -271,7 +270,7 @@ describe('the design system’s gradient button and divider', () => {
   });
 
   it('keeps the app’s own entries, the fields left as Mantine’s boxes', () => {
-    expect(themeOf('#2f7d6d').components?.Input).toBeUndefined();
+    expect(themeOf('#2f7d6d').components?.Input?.defaultProps).toBeUndefined();
     expect(themeOf('#2f7d6d').components?.InputWrapper).toBeDefined();
     expect(themeOf('#2f7d6d').fontFamily).toContain('Noto Sans Variable');
   });
@@ -291,5 +290,27 @@ describe('12: the badge’s corners and the card’s padding are written once, r
     const text = readFileSync(`${import.meta.dirname}/tokens.ts`, 'utf8');
     const values = text.slice(text.indexOf('export const TOKENS'));
     expect(values).not.toMatch(/badgeRadius: '|cardPadding: \d/);
+  });
+});
+
+describe('every press below 1200, a phone and a tablet (rule 26)', () => {
+  const css = readFileSync(`${import.meta.dirname}/theme.module.css`, 'utf8');
+  const phone = css.slice(css.indexOf('@media (max-width: 74.99em)'));
+
+  it('gives a button, the close of a dialog or a sheet and a text box 44 px below 1200, set once in the theme', () => {
+    const { components } = themeOf('#2f7d6d');
+
+    const classesOf = (name: 'Button' | 'CloseButton' | 'Input' | 'PasswordInput') =>
+      JSON.stringify(components?.[name]?.classNames);
+    expect(classesOf('Button')).toContain('press');
+    expect(classesOf('CloseButton')).toContain('press');
+    expect(classesOf('Input')).toContain('pressInput');
+    expect(classesOf('PasswordInput')).toContain('eye');
+    expect(phone).toMatch(/\.press \{[^}]*min-height: 44px/);
+    expect(phone).toMatch(/\.pressInput \{[^}]*min-height: 44px/);
+    expect(phone).toMatch(/\.eye \{[^}]*min-width: 44px/);
+    expect(phone).toContain('--psi-button-size-md: 44px');
+    expect(JSON.stringify(components?.Switch?.classNames)).toContain('switchBody');
+    expect(phone).toMatch(/\.switchBody \{[^}]*min-height: 44px/);
   });
 });

@@ -9,7 +9,14 @@ import {
   Title,
   UnstyledButton,
 } from '@mantine/core';
-import { IconChevronDown, IconDots, IconMenu2, IconX } from '@tabler/icons-react';
+import {
+  IconChevronDown,
+  IconDots,
+  IconFingerprint,
+  IconLock,
+  IconMenu2,
+  IconX,
+} from '@tabler/icons-react';
 import { createContext, Fragment, type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation } from 'react-router';
@@ -21,9 +28,11 @@ import classes from './frame.module.css';
 import looks from './frameLook.module.css';
 import { LANGUAGE_NAMES } from '../i18n';
 import { languageChoices } from '../languageChoices';
+import { usePhone } from '../usePhone';
+import { MenuSheet } from '../components/organisms/MenuSheet';
 import { type MenuPage, PAGES } from '../nav';
 import { BRAND_GRADIENT, MENU_GRADIENT } from '../design-system/appTheme';
-import { WEIGHTS } from '../design-system/tokens';
+import { TABLET_QUERY, WEIGHTS } from '../design-system/tokens';
 
 /** How many pages the phone's bar holds before More. */
 export const BAR_PAGES = 4;
@@ -32,7 +41,7 @@ export const BAR_PAGES = 4;
  * (the password, the console's passkeys) and the way to sign out. */
 export type FrameParts = {
   pages: readonly MenuPage[];
-  links: readonly { to: string; label: string }[];
+  links: readonly { to: string; label: string; icon?: MenuPage['icon'] }[];
   /** The languages the company offers, and the act of a chosen one: the More page's row. */
   languages: readonly Language[];
   onLanguage: (language: Language) => void;
@@ -68,7 +77,7 @@ type Props = {
   menuLinks?: readonly { to: string; label: string }[];
   /** The address of the page the phone's More opens. */
   morePath?: string;
-  /** Whether the PC's side menu shows at first, as the device kept it; it shows when not said. */
+  /** Whether the PC's side menu shows at first, as the device kept it; it shows when not said. A tablet starts it closed whatever the device kept. */
   shown?: boolean;
   /** Told when a person hides or shows the side menu, so the device can keep it. */
   onShown?: (shown: boolean) => void;
@@ -165,13 +174,19 @@ export function Shell({
 }: Props) {
   const { t, i18n } = useTranslation();
   const current = i18n.language as Language;
-  const [shown, setShown] = useState(shownAtFirst);
+  // A tablet is not a squeezed PC: below 1200 the side menu starts closed on every load, the device's keeping aside, and a person's own choice holds for the visit alone.
+  const [onATablet] = useState(() => window.matchMedia(TABLET_QUERY).matches);
+  const [shown, setShown] = useState(shownAtFirst && !onATablet);
   const { pathname } = useLocation();
   const open = (path: string) => pathname === path || pathname.startsWith(`${path}/`);
   const barPages = pages.slice(0, BAR_PAGES);
   const links = [
-    ...(passwordPath === undefined ? [] : [{ to: passwordPath, label: t('user.password') }]),
-    ...(passkeyPath === undefined ? [] : [{ to: passkeyPath, label: t('user.passkey') }]),
+    ...(passwordPath === undefined
+      ? []
+      : [{ to: passwordPath, label: t('user.password'), icon: IconLock }]),
+    ...(passkeyPath === undefined
+      ? []
+      : [{ to: passkeyPath, label: t('user.passkey'), icon: IconFingerprint }]),
     ...menuLinks,
   ];
   /** Set only when on, so the markup of a frame with all three off is the one it always was. */
@@ -183,9 +198,23 @@ export function Shell({
     [base, on ? white : undefined].filter(Boolean).join(' ');
   const head = (base: string | undefined, white: string) => twin(!!whiteHeader, base, looks[white]);
   const side = (base: string | undefined, white: string) => twin(!!whiteMenu, base, looks[white]);
+  const phone = usePhone();
+  const [sheetOpen, setSheetOpen] = useState(!!userMenuOpen);
+  // A phone's header holds the mark alone: a long name would push the brand out.
+  const userMark = (
+    <>
+      <span className={head(classes.avatar, 'avatar')} aria-hidden>
+        {initialsOf(user)}
+      </span>
+      <Text span inherit fw={WEIGHTS.emphasis} visibleFrom="sm">
+        {user}
+      </Text>
+      <IconChevronDown size={14} />
+    </>
+  );
   const toggle = () => {
     setShown(!shown);
-    onShown?.(!shown);
+    if (!onATablet) onShown?.(!shown);
   };
 
   return (
@@ -264,36 +293,52 @@ export function Shell({
                 </Menu.Dropdown>
               </Menu>
             )}
-            <Menu
-              position="bottom-end"
-              withinPortal={false}
-              defaultOpened={userMenuOpen}
-              classNames={{ dropdown: classes.dropdown }}
-            >
-              <Menu.Target>
-                {/* A phone's header holds the mark alone: a long name would push the brand out. */}
-                <UnstyledButton className={head(classes.user, 'user')} aria-label={user}>
-                  <span className={head(classes.avatar, 'avatar')} aria-hidden>
-                    {initialsOf(user)}
-                  </span>
-                  <Text span inherit fw={WEIGHTS.emphasis} visibleFrom="sm">
-                    {user}
-                  </Text>
-                  <IconChevronDown size={14} />
-                </UnstyledButton>
-              </Menu.Target>
-              <Menu.Dropdown>
-                {links.map(({ to, label }) => (
-                  <Menu.Item key={to} component={Link} to={to}>
-                    {label}
-                  </Menu.Item>
-                ))}
-                <Menu.Item onClick={onSignOut}>{t('user.signOut')}</Menu.Item>
-              </Menu.Dropdown>
-            </Menu>
+            {phone ? (
+              <UnstyledButton
+                className={head(classes.user, 'user')}
+                aria-label={user}
+                aria-haspopup="dialog"
+                onClick={() => setSheetOpen(true)}
+              >
+                {userMark}
+              </UnstyledButton>
+            ) : (
+              <Menu
+                position="bottom-end"
+                withinPortal={false}
+                defaultOpened={userMenuOpen}
+                classNames={{ dropdown: classes.dropdown }}
+              >
+                <Menu.Target>
+                  <UnstyledButton className={head(classes.user, 'user')} aria-label={user}>
+                    {userMark}
+                  </UnstyledButton>
+                </Menu.Target>
+                <Menu.Dropdown>
+                  {links.map(({ to, label }) => (
+                    <Menu.Item key={to} component={Link} to={to}>
+                      {label}
+                    </Menu.Item>
+                  ))}
+                  <Menu.Item onClick={onSignOut}>{t('user.signOut')}</Menu.Item>
+                </Menu.Dropdown>
+              </Menu>
+            )}
           </Group>
         </Group>
       </AppShell.Header>
+      {/* Outside the header, which would put its white text and its layer over the sheet. */}
+      {phone && (
+        <MenuSheet
+          opened={sheetOpen}
+          onClose={() => setSheetOpen(false)}
+          title={user}
+          acts={[
+            ...links.map(({ to, label }) => ({ to, label })),
+            { label: t('user.signOut'), onClick: onSignOut },
+          ]}
+        />
+      )}
       {(shown || strip) && (
         <AppShell.Navbar
           className={side(classes.menu, 'menu')}

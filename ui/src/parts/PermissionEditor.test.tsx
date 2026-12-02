@@ -103,7 +103,8 @@ describe('PermissionEditor', () => {
     });
 
     const line = (id: string) =>
-      screen.getByRole('radiogroup', { name: `Person: ${id}` }).closest('div[class*="Group-root"]')!
+      // the control's column, then the row holding the label beside it
+      screen.getByRole('radiogroup', { name: `Person: ${id}` }).closest('div[class*="control"]')!
         .parentElement!.textContent;
     expect(line(words.permissions.staff_canView)).toContain(words.permissions.allowed);
     expect(line(words.permissions.staff_canView)).toContain(

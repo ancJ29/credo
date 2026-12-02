@@ -24,8 +24,6 @@ import { OwnFieldInput } from './ownFields';
 import { PersonalCard, type PersonalKey, type PersonalTexts } from './personalFields';
 import { SectionCard } from '../components/organisms/SectionCard';
 
-const READ_ONLY = { input: { fontFamily: 'ui-monospace, monospace' } };
-
 type Props = {
   employee: Employee;
   setup: StaffSetup;
@@ -121,13 +119,7 @@ export function PersonProfile({
           />
           {fields.shortName && text('shortName', t('person.shortName'), { max: SHORT_NAME_MAX })}
           <Stack gap="xs" align="flex-start">
-            <TextInput
-              label={t('person.signInName')}
-              readOnly
-              w="100%"
-              value={employee.code}
-              styles={READ_ONLY}
-            />
+            <DetailField label={t('person.code')} value={employee.code} />
             {root && !employee.archived && onOpenCode && (
               <ActionButton meaning="quiet" onClick={onOpenCode}>
                 {t('person.openCode')}

@@ -11,9 +11,15 @@ import { DeleteStaffDialog } from './DeleteStaffDialog';
 
 const words = DICTIONARIES.en.person;
 const user = userEvent.setup({ delay: null });
-const nam = { id: 'p6', name: 'Đặng Hoài Nam', shortName: undefined, code: 'EMP-0006' };
+const nam = {
+  id: 'p6',
+  name: 'Đặng Hoài Nam',
+  shortName: undefined,
+  code: 'EMP-0006',
+  archived: false,
+};
 
-const setup = (call = vi.fn().mockResolvedValue({ kind: 'deleted' })) => {
+const setup = (call = vi.fn().mockResolvedValue({ kind: 'deleted' }), person = nam) => {
   const page = {
     api: { deleteEmployee: call },
     user: { name: 'root', root: true, permissions: {} } satisfies UserView,
@@ -23,7 +29,7 @@ const setup = (call = vi.fn().mockResolvedValue({ kind: 'deleted' })) => {
     shrink: vi.fn(),
   } as unknown as PageProps;
   const events = { onClose: vi.fn(), onDeleted: vi.fn(), onConflict: vi.fn() };
-  draw(<DeleteStaffDialog page={page} person={nam} version="v2" {...events} />);
+  draw(<DeleteStaffDialog page={page} person={person} version="v2" {...events} />);
   return { call, ...events };
 };
 const press = () => screen.getByRole('button', { name: words.delete });
@@ -34,9 +40,9 @@ describe('DeleteStaffDialog', () => {
     const { call } = setup();
 
     const dialog = screen.getByRole('dialog', {
-      name: new RegExp(words.deleteTitle.replace('{{name}}', 'Đặng Hoài Nam')),
+      name: new RegExp(new RegExp(words.deleteTitle)),
     });
-    expect(within(dialog).getByText('EMP-0006')).toBeTruthy();
+    expect(within(dialog).getByText('Đặng Hoài Nam · EMP-0006')).toBeTruthy();
     expect(
       within(dialog)
         .getAllByRole('listitem')
@@ -50,6 +56,21 @@ describe('DeleteStaffDialog', () => {
     expect(press().hasAttribute('disabled')).toBe(true);
     expect(press().getAttribute('style') ?? '').toContain(`--mantine-color-${TONES.danger}-`);
     expect(call).not.toHaveBeenCalled();
+  });
+
+  it('for a locked person drops the sign-out line and the advice to lock, and still says it cannot be undone', () => {
+    setup(undefined, { ...nam, archived: true });
+
+    const dialog = screen.getByRole('dialog');
+    expect(
+      within(dialog)
+        .getAllByRole('listitem')
+        .map((line) => line.textContent),
+    ).toEqual([
+      words.deleteGone.replace('{{name}}', 'Nam'),
+      words.deleteKept.replace('{{name}}', 'Nam').replace('{{code}}', 'EMP-0006'),
+      words.deleteUndoneLocked,
+    ]);
   });
 
   it('turns on for the code in any case with spaces round it, and a wrong code leaves it off', async () => {

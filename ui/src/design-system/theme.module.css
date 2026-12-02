@@ -15,3 +15,35 @@
 .tab[data-active] {
   color: var(--mantine-color-brand-text);
 }
+
+/* Rule 26: on a phone and a tablet (below 1200) every press is at least 44 px. The minimum is set on the box, so a small drawing (a close's cross, an eye) keeps its own size inside the larger press. */
+@media (max-width: 74.99em) {
+  .press {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .pressInput {
+    min-height: 44px;
+  }
+
+  /* The password's eye: a press of 44 px, its icon as small as above. */
+  .passwordRoot {
+    --psi-button-size-xs: 44px;
+    --psi-button-size-sm: 44px;
+    --psi-button-size-md: 44px;
+    --psi-button-size-lg: 44px;
+    --psi-button-size-xl: 44px;
+  }
+
+  /* A switch's row: its track and word centred in a press of 44 px. */
+  .switchBody {
+    min-height: 44px;
+    align-items: center;
+  }
+
+  .eye {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}

@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { Route, Routes } from 'react-router';
@@ -39,6 +39,8 @@ describe('PCViewOnly', () => {
     expect(note.textContent).toContain('Import');
     expect(note.textContent).toContain('Done on a computer.');
     expect(screen.getByRole('link', { name: 'Back to staff' }).getAttribute('href')).toBe('/staff');
+    // the note stands in a muted panel, the way back is a button
+    expect(within(note).getByTestId('note-block')).toBeTruthy();
     expect(screen.getByTestId('pc-only-page').className).toContain('mantine-visible-from-lg');
     expect(screen.getByRole('button', { name: 'Pressed 0' })).toBeTruthy();
   });

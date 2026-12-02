@@ -1,0 +1,27 @@
+/* The row's head is itself the press that opens it. */
+.head {
+  cursor: pointer;
+  border-radius: var(--mantine-radius-sm);
+}
+
+.head:hover {
+  background: var(--mantine-color-default-hover);
+}
+
+/* The tick keeps a press of its own, apart from the pencil; 44 px on a phone (rule 26). */
+.tick {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 32px;
+  min-height: 32px;
+  cursor: default;
+}
+
+@media (max-width: 47.99em) {
+  .tick,
+  .pencil {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}

@@ -86,9 +86,7 @@ describe('the danger zone on a person’s page', () => {
     await user.click(within(await zone()).getByRole('button', { name: words.person.switchOff }));
 
     const dialog = within(await screen.findByRole('dialog'));
-    expect(
-      dialog.getByText(words.person.switchOffTitle.replace('{{name}}', 'Đặng Hoài Nam')),
-    ).toBeTruthy();
+    expect(dialog.getByText(new RegExp(words.person.switchOffTitle))).toBeTruthy();
     expect(dialog.getByRole('button', { name: words.person.switchOffConfirm })).toBeTruthy();
   });
 });

@@ -36,7 +36,9 @@ describe('a person’s page on a phone', () => {
     );
 
     await user.click(screen.getByRole('button', { name: words.person.openQr }));
-    expect(await screen.findByRole('dialog', { name: words.person.qrTitle })).toBeTruthy();
+    expect(
+      await screen.findByRole('dialog', { name: new RegExp(words.person.qrTitle) }),
+    ).toBeTruthy();
   });
 
   it('the header line keeps the code, the department and the position, not the number the call act carries', async () => {
@@ -102,11 +104,7 @@ describe('a person’s page on a phone', () => {
 
     await user.click(unlock);
     const dialog = await screen.findByRole('dialog');
-    expect(
-      within(dialog).getByText(
-        words.person.switchOnTitle.replace('{{name}}', person('EMP-0008').name),
-      ),
-    ).toBeTruthy();
+    expect(within(dialog).getByText(new RegExp(words.person.switchOnTitle))).toBeTruthy();
   });
 
   it('while reading, the basic card is not drawn; while editing, the title row ends in the cancel, no acts row is drawn and the basic section comes first as boxes', async () => {
@@ -146,7 +144,7 @@ describe('a person’s page on a phone', () => {
     await heading('EMP-0006');
     await user.click(screen.getByRole('tab', { name: words.person.tab.signIn }));
 
-    await screen.findByText(words.person.signInName);
+    await screen.findByText(words.person.code);
     expect(screen.queryByRole('button', { name: words.person.openCode })).toBeNull();
   });
 
@@ -164,7 +162,6 @@ describe('a person’s page on a phone', () => {
     atWidth('phone');
     openApp(at('EMP-0001'));
     await heading('EMP-0001');
-    await user.click(screen.getByRole('tab', { name: words.person.tab.signIn }));
 
     await user.click(await screen.findByRole('button', { name: words.person.passkeysRemoveAll }));
     const dialog = await screen.findByRole('dialog');
@@ -249,5 +246,23 @@ describe('a person’s page on a phone', () => {
 
     expect(await screen.findByText('Prefers mornings')).toBeTruthy();
     expect(screen.getAllByText(words.person.note)).toHaveLength(1);
+  });
+});
+
+describe('a person’s page on a tablet', () => {
+  it('the sign-in acts are framed icons named by their words, in one row with the edit and the “…” menu, and they open their dialogs', async () => {
+    atWidth('rows');
+    openApp(at('EMP-0002'), { signIns: true });
+    await heading('EMP-0002');
+
+    for (const name of [words.person.openQr, words.person.openPassword])
+      expect(screen.getByRole('button', { name }).textContent).toBe('');
+    expect(screen.getByRole('button', { name: words.person.edit })).toBeTruthy();
+    expect(screen.getByRole('button', { name: words.person.moreActs })).toBeTruthy();
+
+    await user.click(screen.getByRole('button', { name: words.person.openQr }));
+    expect(
+      await screen.findByRole('dialog', { name: new RegExp(words.person.qrTitle) }),
+    ).toBeTruthy();
   });
 });

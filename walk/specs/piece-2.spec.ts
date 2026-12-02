@@ -3,7 +3,15 @@ import { DEMO_CODE, DEMO_CUSTOM_FIELDS, DEMO_EMPLOYEES, DEMO_QR_SECRET } from '@
 import { demoImportFile } from '@credo/ui/import-demo';
 import { DICTIONARIES } from '@credo/ui/words';
 import { expect, type Locator, type Page, test } from '@playwright/test';
-import { historyWhen, required, shot, virtualAuthenticator, WIDTHS } from '../support';
+import {
+  historyWhen,
+  required,
+  shot,
+  showSideMenu,
+  userMenuRow,
+  virtualAuthenticator,
+  WIDTHS,
+} from '../support';
 
 /**
  * Piece 2's groups A, B, C and D, four walks in one run: the staff setup and the staff list, the person's
@@ -246,9 +254,8 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
   /** A button of the open dialog: the page behind it may hold an act of the same name (the header's, in Vietnamese). */
   const pressInDialog = (name: string) =>
     page.getByRole('dialog').getByRole('button', { name, exact: true }).click();
-  /** The save bar's button as a person sees it at this width: "Save" on a phone, "Save changes" from a tablet up. */
-  const pressSave = () =>
-    press(width >= WIDTHS.tablet ? words.settings.save : words.settings.saveShort);
+  /** The save bar's button as a person sees it at this width: "Save changes" at every width. */
+  const pressSave = () => press(words.settings.save);
   /** A tab of the person's page. */
   const tab = (name: string) => page.getByRole('tab', { name, exact: true }).click();
   /** An act of the person page's ⋯ menu: the button of three dots, then the item. */
@@ -379,7 +386,7 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
       .getByRole('banner')
       .getByRole('button', { name: 'Trần Văn Hùng', exact: true })
       .click();
-    await page.getByRole('menuitem', { name: item, exact: true }).click();
+    await userMenuRow(page, item, true).click();
   };
 
   if (half === 'first') {
@@ -617,7 +624,7 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
     await open(page, language, { path: '/staff', signIns: true });
     await personNamed(page, 'Trần Văn Hùng', language);
     await tab(words.person.tab.signIn);
-    await press(words.person.emailOpen);
+    await press(words.person.emailAdd);
     await typed(words.person.emailNew, 'hung@minh-phat.example');
     await press(words.parts.save);
     await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -697,12 +704,12 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
     const company = await open(page, language, { path: '/staff' });
     await personNamed(page, 'Trần Văn Hùng', language);
     await tab(words.person.tab.signIn);
-    await press(words.person.emailOpen);
+    await press(words.person.emailAdd);
     await typed(words.person.emailNew, 'hung@minh-phat.example');
     await press(words.parts.save);
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await page.getByRole('banner').getByRole('button', { name: 'root', exact: true }).click();
-    await page.getByRole('menuitem', { name: words.user.signOut }).click();
+    await userMenuRow(page, words.user.signOut).click();
     await typed(words.auth.username, 'hung@minh-phat.example');
     // The stack types the 12 characters `madePassword` makes (bff/src/calling/password.ts); the fake
     // types 12 as well, so the masked box draws the same dots in both.
@@ -776,11 +783,10 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
   // 32. The press to remove them all asks first.
   await open(page, language, { path: '/staff' });
   await personNamed(page, 'Nguyễn Thị Lan', language);
-  await tab(words.person.tab.signIn);
   await press(words.person.passkeysRemoveAll);
   await expect(
     page.getByRole('button', {
-      name: words.person.passkeysConfirm.replace('{{name}}', 'Nguyễn Thị Lan'),
+      name: words.person.passkeysConfirm,
       exact: true,
     }),
   ).toBeVisible();
@@ -789,11 +795,10 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
   // 33. Removed: the person is signed out everywhere, said by name.
   await open(page, language, { path: '/staff' });
   await personNamed(page, 'Nguyễn Thị Lan', language);
-  await tab(words.person.tab.signIn);
   await press(words.person.passkeysRemoveAll);
-  await press(words.person.passkeysConfirm.replace('{{name}}', 'Nguyễn Thị Lan'));
+  await press(words.person.passkeysConfirm);
   await expect(page.getByRole('status')).toHaveText(
-    words.person.passkeysRemoved.replace('{{name}}', 'Nguyễn Thị Lan'),
+    words.person.passkeysRemoved.replace('{{name}}', 'Lan'),
   );
   await at('staff-33-person-passkeys-removed');
 
@@ -986,7 +991,7 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
   await open(page, language, { path: '/staff', signIns: true, cue: 'setEmail:503' });
   await personNamed(page, 'Trần Văn Hùng', language);
   await tab(words.person.tab.signIn);
-  await press(words.person.emailOpen);
+  await press(words.person.emailAdd);
   await typed(words.person.emailNew, 'hung@minh-phat.example');
   if (FULL()) {
     await page.route(EMAIL_SAVE, (route) =>
@@ -1050,6 +1055,7 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
   // The office's walk: people signed in by their code, as their permissions allow.
   await open(page, language, { path: '/staff', as: 'EMP-0001' });
   await expect(title(words.staff.title)).toBeVisible();
+  await showSideMenu(page, words);
   await expect(page.getByRole('navigation', { name: words.nav.menu })).toBeVisible();
   await at('office-1-menu');
 
@@ -1085,6 +1091,7 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
   // Allowed to change the settings: Settings is in the menu.
   await open(page, language, { path: '/settings', as: 'EMP-0003' });
   await expect(title(words.settings.title)).toBeVisible();
+  await showSideMenu(page, words);
   await expect(
     page.getByRole('navigation', { name: words.nav.menu }).getByRole('link', {
       name: words.nav.settings,
@@ -1096,7 +1103,7 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
   // the person's real one.
   const lan = await open(page, language, { path: '/staff', as: 'EMP-0001' });
   await page.getByRole('banner').getByRole('button', { name: 'Nguyễn Thị Lan' }).click();
-  await page.getByRole('menuitem', { name: words.user.password, exact: true }).click();
+  await userMenuRow(page, words.user.password, true).click();
   await expect(title(words.ownPassword.title)).toBeVisible();
   await page
     .getByLabel(exactly(words.ownPassword.current))

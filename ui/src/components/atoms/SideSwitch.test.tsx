@@ -50,7 +50,7 @@ describe('SideSwitch', () => {
     expect(screen.getByRole('radio', { name: 'All' })).toBeDefined();
   });
 
-  it('is 44 px tall on a phone, its segments 36 inside the control’s padding, and keeps its size from 768', () => {
+  it('has segments 44 px tall on a phone and a tablet, inside the control’s padding, and keeps its size from 1200', () => {
     const wide = draw(<SideSwitch label="History" value="by" sides={sides} onChange={vi.fn()} />);
     const label = () => screen.getByText('Done by');
     expect(label().getAttribute('style') ?? '').not.toContain('min-height');
@@ -58,5 +58,13 @@ describe('SideSwitch', () => {
     atWidth('phone');
     draw(<SideSwitch label="History" value="by" sides={sides} onChange={vi.fn()} />);
     expect(label().closest('label')?.getAttribute('style') ?? '').toContain('min-height');
+  });
+
+  it('has them 44 px tall on a tablet too', () => {
+    atWidth('rows');
+    draw(<SideSwitch label="History" value="by" sides={sides} onChange={vi.fn()} />);
+    expect(screen.getByText('Done by').closest('label')?.getAttribute('style') ?? '').toContain(
+      'min-height',
+    );
   });
 });

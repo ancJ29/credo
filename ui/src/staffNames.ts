@@ -15,6 +15,10 @@ export const noteOf = (person: Pick<Employee, 'extra'>) =>
 export const personalPhoneOf = (person: Pick<Employee, 'extra'>) =>
   typeof person.extra.personalPhone === 'string' ? person.extra.personalPhone : '';
 
+/** The line under a dialog's title when it is about a person: the full name and the code. */
+export const personLine = (person: Pick<Employee, 'name' | 'code'>) =>
+  `${person.name} · ${person.code}`;
+
 /** What a sentence calls a person: the short name where they have one, else the last word of their name, which is the given name. */
 export const spokenName = (person: Pick<Employee, 'name' | 'shortName'>) =>
   person.shortName || person.name.split(' ').pop()!;

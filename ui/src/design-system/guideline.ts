@@ -844,6 +844,11 @@ export const GUIDELINE: {
           is: 'meaning',
           line: 'Whether it is a section of one record’s page: on a phone it is then drawn plain.',
         },
+        {
+          prop: 'plain',
+          is: 'meaning',
+          line: 'Whether it sits inside a frame already (a fold): it is then drawn plain at every width, so the frames are not nested.',
+        },
       ],
       decides: [
         {
@@ -1771,6 +1776,7 @@ export const GUIDELINE: {
           from: [
             { table: 'TOKENS', key: 'dialogTitle' },
             { table: 'TOKENS', key: 'dialogHeader' },
+            { table: 'TOKENS', key: 'dialogSubjectGap' },
             { table: 'WEIGHTS', key: 'emphasis' },
           ],
         },
@@ -1787,7 +1793,7 @@ export const GUIDELINE: {
         'Its main is pressed by Enter in a field, and a danger main is the one red button.',
         'Its markup: drawn where it stands, never in a portal, so a screen’s markup holds it; it sits outside any form of its page, since it is a form itself.',
         'Its close button: named in the language shown.',
-        'Given `sheet`, on a phone it is a bottom sheet as tall as what it holds (never over nine tenths of the screen) in place of the whole screen.',
+        'Given `sheet`, on a phone it is a bottom sheet as tall as what it holds (never over nine tenths of the screen) in place of the whole screen, with the grab handle, the title row and the close of every bottom sheet.',
       ],
       states: [
         { name: 'A form', line: 'A subject, fields and a foot of a cancel and a main.' },
@@ -2064,6 +2070,11 @@ export const GUIDELINE: {
           is: 'content',
           line: 'The picture as it will be kept; none, or null, draws the letters.',
         },
+        {
+          prop: 'chosen',
+          is: 'meaning',
+          line: 'Whether a new picture is chosen: the square’s words, that it will be saved, show only then.',
+        },
       ],
       decides: [
         {
@@ -2077,7 +2088,7 @@ export const GUIDELINE: {
       ],
       fixes: [
         'Its pair: the large square, which is the avatar of the person’s page, and the small circle, which is the avatar of a list’s row, each under its words.',
-        'Its order: side by side from 768, stacked on a phone, the square first.',
+        'Its order: the square first and the circle after it, in one row at every width, each centred over its words, the circle level with the square’s middle.',
       ],
       states: [
         { name: 'A photo', line: 'The picture, as the square and as the circle.' },
@@ -2154,7 +2165,7 @@ export const GUIDELINE: {
       ],
       decides: [],
       fixes: [
-        'Its size: the height of a small input from 768, so it lines up with the menu button beside it, and 44 px square on a phone.',
+        'Its size: the height of a small input from 1200, so it lines up with the menu button beside it, and 44 px square below 1200 (a phone and a tablet).',
         'Its tip: drawn where it stands, never in a portal, so a screen’s markup holds it.',
       ],
       states: [
@@ -2715,6 +2726,42 @@ export const GUIDELINE: {
       used: true,
     },
     {
+      part: 'NoteBlock',
+      takes: [
+        { prop: 'icon', is: 'content', line: 'The icon beside the words, never its size.' },
+        { prop: 'children', is: 'content', line: 'The note’s words.' },
+        {
+          prop: 'act',
+          is: 'content',
+          line: 'The label and address of the one way on, drawn as a button under the words; none draws none.',
+        },
+      ],
+      decides: [
+        { what: 'Its ground.', from: [{ table: 'ROLES', key: 'surface-sunken' }] },
+        { what: 'Its icon’s colour.', from: [{ table: 'ROLES', key: 'text-muted' }] },
+        { what: 'Its corner.', from: [{ table: 'RADII', key: 'md' }] },
+        {
+          what: 'Its padding and the gap between the words and the button.',
+          from: [
+            { table: 'SPACING', key: 'md' },
+            { table: 'SPACING', key: 'sm' },
+          ],
+        },
+      ],
+      fixes: ['The icon is hidden from a screen reader; the words carry the meaning.'],
+      states: [
+        {
+          name: 'With a way on',
+          line: 'The icon and the words in a muted panel, a button under them.',
+        },
+        { name: 'On a phone', line: 'The same panel across the phone’s width.' },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/design-system/guideline.test.ts' },
+      followed: 'yes',
+      used: true,
+    },
+    {
       part: 'DoorCard',
       takes: [
         { prop: 'name', is: 'content', line: 'The company’s name.' },
@@ -3007,6 +3054,38 @@ export const GUIDELINE: {
       used: true,
     },
     {
+      part: 'MenuSheet',
+      takes: [
+        { prop: 'opened', is: 'meaning', line: 'Whether it is open over its page.' },
+        {
+          prop: 'onClose',
+          is: 'content',
+          line: 'What it does when it is closed (the scrim, the close, Escape, a pull down on the handle, or a row pressed).',
+        },
+        { prop: 'title', is: 'content', line: 'The menu’s name: the dialog’s title.' },
+        {
+          prop: 'acts',
+          is: 'content',
+          line: 'The rows: each its words and either an address in the app or what it does.',
+        },
+      ],
+      decides: [{ what: 'Its title’s style.', from: [{ table: 'TOKENS', key: 'dialogTitle' }] }],
+      fixes: [
+        'Its place: from the bottom of the screen, as tall as its rows and never over nine tenths of it, drawn where it stands, never in a portal; a grab handle on top, a pull down on it closes the sheet.',
+        'Its rows: 52 px, the words alone, each pressed to do its act and close the sheet.',
+      ],
+      states: [
+        {
+          name: 'Opened by the user mark',
+          line: 'Closed until the mark is pressed; a row pressed does its act and closes the sheet.',
+        },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/components/organisms/MenuSheet.test.tsx' },
+      followed: 'yes',
+      used: true,
+    },
+    {
       part: 'ListRow',
       takes: [
         { prop: 'lead', is: 'content', line: 'The row’s picture (the avatar); none draws none.' },
@@ -3094,6 +3173,26 @@ export const GUIDELINE: {
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/components/atoms/PullMark.test.tsx' },
+      followed: 'yes',
+      used: true,
+    },
+    {
+      part: 'SheetHandle',
+      takes: [
+        {
+          prop: 'onClose',
+          is: 'content',
+          line: 'What it does when the handle is pulled down past 48 px: the sheet closes unchanged.',
+        },
+      ],
+      decides: [],
+      fixes: [
+        'Its look: a small pill centred above the title row, the same in every bottom sheet.',
+        'A pull down of the strip past 48 px closes the sheet once; a short pull, a pull up and a pull let go do nothing.',
+      ],
+      states: [{ name: 'At rest', line: 'The pill at the top of a sheet.' }],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/components/atoms/SheetHandle.test.tsx' },
       followed: 'yes',
       used: true,
     },

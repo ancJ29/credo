@@ -40,6 +40,23 @@ const openMore = () =>
   user.click(screen.getByRole('button', { name: new RegExp(words.addPerson.more) }));
 
 describe('the staff list', () => {
+  it('F11: at 1200 with the side menu open (a table about 920 px wide) the columns start within the table, the company’s own ones giving way, so no column is cut', async () => {
+    openApp('/staff');
+    await rowOf('Nguyễn Thị Lan');
+
+    const heads = screen.getAllByRole('columnheader');
+    const start = (head: HTMLElement) => Number.parseInt(head.style.width, 10);
+    expect(heads.reduce((sum, head) => sum + start(head), 0)).toBeLessThanOrEqual(920);
+    // the person, the status and the quick acts keep their room; the company's own columns give way
+    expect(start(heads[0])).toBeGreaterThanOrEqual(190);
+    for (const head of heads.slice(3, 5)) {
+      expect(Number.parseInt(head.style.minWidth, 10)).toBeLessThanOrEqual(80);
+    }
+    const lan = await rowOf('Nguyễn Thị Lan');
+    // a company's own value cut by the width has its whole text on hover
+    expect(within(lan).getAllByRole('cell')[3].style.textOverflow).toBe('ellipsis');
+  });
+
   it('The staff list shows each person’s name, code, department, position, phone and status chip, in code order; the status choice opens on Active and shows people who left or everyone', async () => {
     openApp('/staff');
 
@@ -298,9 +315,17 @@ describe('the staff list', () => {
       screen.getByText(words.staff.summary.replace('{{working}}', '7').replace('{{left}}', '1')),
     ).toBeTruthy();
     expect(
-      screen.getByText(words.staff.noteShown.replace('{{shown}}', '7').replace('{{total}}', '8')),
+      screen.getByText(words.staff.noteShown.replace('{{shown}}', '7').replace('{{total}}', '7')),
     ).toBeTruthy();
     expect(screen.queryByText(words.staff.noteLeftLast)).toBeNull();
+
+    // the locked side counts against its own one person
+    await user.selectOptions(screen.getByLabelText(words.staff.status), words.staff.statusInactive);
+    expect(
+      await screen.findByText(
+        words.staff.noteShown.replace('{{shown}}', '1').replace('{{total}}', '1'),
+      ),
+    ).toBeTruthy();
 
     await user.selectOptions(screen.getByLabelText(words.staff.status), words.staff.statusAll);
 
@@ -308,6 +333,31 @@ describe('the staff list', () => {
       screen.getByText(words.staff.noteShown.replace('{{shown}}', '8').replace('{{total}}', '8')),
     ).toBeTruthy();
     expect(screen.getByText(words.staff.noteLeftLast)).toBeTruthy();
+  });
+
+  it('Above a phone, while the search or a department narrows, a foot says how many of the people in this side show and “Clear filters” clears them, never the status; the search box has a clear x', async () => {
+    openApp('/staff?status=inactive');
+    await rowOf('Hoàng Gia Huy');
+    expect(screen.queryByText(words.staff.filtersClear)).toBeNull();
+
+    await user.selectOptions(screen.getByLabelText(words.staff.filterDepartment), 'Kho');
+    expect(
+      await screen.findByText(
+        words.staff.shownOf.replace('{{shown}}', '1').replace('{{total}}', '1'),
+      ),
+    ).toBeTruthy();
+    expect(screen.getByText(words.staff.noteOpen)).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: words.staff.filtersClear }));
+    await waitFor(() => expect(screen.queryByText(words.staff.noteOpen)).toBeNull());
+    expect(screen.getByLabelText<HTMLSelectElement>(words.staff.status).value).toBe('inactive');
+
+    const box = screen.getByRole<HTMLInputElement>('textbox', { name: words.staff.search });
+    // one placeholder at every width (the phone's box reads the same word)
+    expect(box.placeholder).toBe(words.staff.searchPlaceholder);
+    await user.type(box, 'Huy');
+    await user.click(screen.getByRole('button', { name: words.staff.searchClear }));
+    expect(box.value).toBe('');
+    expect(screen.queryByRole('button', { name: words.staff.searchClear })).toBeNull();
   });
 
   it('A switch asks first: a press opens the confirm and the switch stays on, a cancel leaves it, and a confirm switches the person off in the list', async () => {
@@ -321,9 +371,7 @@ describe('the staff list', () => {
     await user.click(switchOf());
 
     const dialog = within(await screen.findByRole('dialog'));
-    expect(
-      dialog.getByText(words.person.switchOffTitle.replace('{{name}}', 'Đặng Hoài Nam')),
-    ).toBeTruthy();
+    expect(dialog.getByText(new RegExp(words.person.switchOffTitle))).toBeTruthy();
     expect(switchOf().checked).toBe(true);
     expect(api.archiveEmployee).not.toHaveBeenCalled();
     await user.click(dialog.getByRole('button', { name: words.parts.cancel }));
@@ -797,6 +845,19 @@ describe('a person added', () => {
   };
   const press = () => user.click(screen.getByRole('button', { name: words.addPerson.submit }));
 
+  it('The add dialog, opened as its address does, takes the focus on the name box once its form is drawn, never on the close X, at a wide screen, a middling one and a phone', async () => {
+    for (const width of ['wide', 'rows', 'phone'] as const) {
+      atWidth(width);
+      const root = openApp('/staff/new');
+      const box = await screen.findByLabelText(starting(words.addPerson.name));
+      await waitFor(() => expect(document.activeElement).toBe(box), { timeout: 3000 });
+      expect(document.activeElement).not.toBe(
+        screen.getByRole('button', { name: words.parts.close }),
+      );
+      root.unmount();
+    }
+  });
+
   it('The add is a dialog over the list: the staff stay drawn behind it, it names the fold, and for the root says the first password is made and shown once', async () => {
     openApp('/staff/new');
 
@@ -808,6 +869,27 @@ describe('a person added', () => {
     const fold = dialog.getByRole('button', { name: new RegExp(words.addPerson.more) });
     expect(fold.getAttribute('aria-expanded')).toBe('false');
     expect(fold.textContent).toContain(words.addPerson.note);
+  });
+
+  it('F19: the department and position selects say what the list says for no one, not “none”', async () => {
+    openApp('/staff/new');
+
+    const form = within(await screen.findByRole('dialog'));
+    await form.findByLabelText(words.addPerson.department);
+    const optionsOf = (label: string) =>
+      Array.from(form.getByLabelText<HTMLSelectElement>(label).options).map((o) => o.textContent);
+    expect(optionsOf(words.addPerson.department)[0]).toBe(words.staff.noDepartment);
+    expect(optionsOf(words.addPerson.position)[0]).toBe(words.staff.noPosition);
+  });
+
+  it('F18: the fold holds one frame, the personal information plain inside it, not a card inside a card', async () => {
+    openApp('/staff/new');
+    const dialog = within(await screen.findByRole('dialog'));
+    await dialog.findByRole('button', { name: new RegExp(words.addPerson.more) });
+    await openMore();
+
+    const title = await dialog.findByRole('heading', { level: 3, name: words.fields.personalCard });
+    expect(title.closest('section')?.getAttribute('data-with-border')).toBeNull();
   });
 
   it('Closing the dialog returns to the list as it was narrowed, and the add button opens it over that list', async () => {
@@ -1223,7 +1305,8 @@ describe('a person’s page', () => {
     await toTab(words.person.tab.permissions);
 
     const label = words.permissions.staff_canEdit;
-    const row = screen.getByText(label).parentElement as HTMLElement;
+    // the row's label column: the name with its tag, then the allowed tag and where it comes from
+    const row = screen.getByText(label).closest('[class*="_label_"]') as HTMLElement;
     expect(
       within(row).getByText(words.permissions.fromPosition.replace('{{name}}', 'Thực tập')),
     ).toBeTruthy();
@@ -1350,7 +1433,7 @@ describe('a person’s page', () => {
     await user.click(screen.getByRole('button', { name: words.person.moreActs }));
     expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
       words.person.openCode,
-      words.person.emailOpen,
+      words.person.emailAdd,
     ]);
     // the lock is the danger zone's, on the profile tab, never the menu's
     expect(screen.getByRole('button', { name: words.person.switchOff })).toBeTruthy();
@@ -1400,7 +1483,7 @@ describe('a person’s page', () => {
     await fromZone(words.person.switchOff);
     expect(
       screen.getByRole('dialog', {
-        name: words.person.switchOffTitle.replace('{{name}}', 'Đặng Hoài Nam'),
+        name: new RegExp(words.person.switchOffTitle),
       }),
     ).toBeTruthy();
     expect(api.archiveEmployee).not.toHaveBeenCalled();
@@ -1456,7 +1539,7 @@ describe('a person’s page', () => {
     await user.click(screen.getByRole('button', { name: words.person.switchOn }));
     expect(
       screen.getByRole('dialog', {
-        name: words.person.switchOnTitle.replace('{{name}}', 'Hoàng Gia Huy'),
+        name: new RegExp(words.person.switchOnTitle),
       }),
     ).toBeTruthy();
     expect(api.restoreEmployee).not.toHaveBeenCalled();
@@ -1517,7 +1600,7 @@ describe('a person’s page', () => {
     await user.click(screen.getByRole('button', { name: wordsVi.person.switchOn }));
     expect(
       screen.getByRole('dialog', {
-        name: wordsVi.person.switchOnTitle.replace('{{name}}', 'Hoàng Gia Huy'),
+        name: new RegExp(wordsVi.person.switchOnTitle),
       }),
     ).toBeTruthy();
     expect(inDialog().getByRole('button', { name: wordsVi.person.switchOnConfirm })).toBeTruthy();

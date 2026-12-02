@@ -11,7 +11,9 @@ import {
   staffConfig,
 } from '@credo/shared';
 import { Group, Stack } from '@mantine/core';
+import { useMediaQuery } from '@mantine/hooks';
 import {
+  IconFingerprint,
   IconKey,
   IconLock,
   IconLockOpen,
@@ -22,7 +24,7 @@ import {
   IconTrash,
 } from '@tabler/icons-react';
 import { useQueryClient } from '@tanstack/react-query';
-import { type SubmitEvent, useEffect, useRef, useState } from 'react';
+import { type ReactNode, type SubmitEvent, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate, useParams } from 'react-router';
 import { ActionButton } from '../../components/atoms/ActionButton';
@@ -40,11 +42,12 @@ import { PageTabs } from '../../components/organisms/PageTabs';
 import { SaveBar } from '../../components/organisms/SaveBar';
 import { PageState } from '../../components/organisms/PageState';
 import { Loaded } from '../../frame/Loaded';
-import { ICON_SIZES } from '../../design-system/tokens';
+import { ICON_SIZES, TABLET_QUERY } from '../../design-system/tokens';
 import { shownDay } from '../../day';
 import { type PageProps, refusal, useLoad } from '../../page';
 import { dropDoc, putDoc, useCopy } from '../../copies';
 import { CodeDialog } from '../../parts/CodeDialog';
+import { PasskeysDialog } from '../../parts/PasskeysDialog';
 import { DeleteStaffDialog } from '../../parts/DeleteStaffDialog';
 import { EmailDialog } from '../../parts/EmailDialog';
 import { mergeExtra, ownStored, refusedFields } from '../../parts/ownFields';
@@ -61,7 +64,14 @@ import { type Draft, draftOf, flatOf } from '../../profileDraft';
 import { keepsPersonal, personalToSend, refusedPersonal } from '../../parts/personalFields';
 import { QrDialog } from '../../parts/QrDialog';
 import { SwitchOffDialog } from '../../parts/SwitchOffDialog';
-import { callHref, movedFields, phoneShown, shortNameShown, unitName } from '../../staffNames';
+import {
+  callHref,
+  movedFields,
+  phoneShown,
+  shortNameShown,
+  spokenName,
+  unitName,
+} from '../../staffNames';
 
 type SaveOutcome = 'saved' | 'failed' | 'forbidden' | 'conflict' | null;
 
@@ -124,6 +134,27 @@ type FormProps = {
   onRefresh: () => Promise<unknown>;
 };
 
+/** A head act of the page: a framed button with its words, or on a tablet the same act as a framed icon named by them. */
+function HeaderAct({
+  icon,
+  label,
+  iconOnly,
+  onClick,
+}: {
+  icon: ReactNode;
+  label: string;
+  iconOnly: boolean;
+  onClick: () => void;
+}) {
+  return iconOnly ? (
+    <IconAction framed label={label} icon={icon} onClick={onClick} />
+  ) : (
+    <ActionButton meaning="other" icon={icon} onClick={onClick}>
+      {label}
+    </ActionButton>
+  );
+}
+
 function PersonForm({
   page,
   doc,
@@ -162,8 +193,10 @@ function PersonForm({
   const [own, setOwn] = useState(drawn.employee.permissions);
   // The dialog a header act opened over the page, if one is.
   const [dialog, setDialog] = useState<
-    'password' | 'qr' | 'code' | 'email' | 'photo' | 'switch' | 'delete' | null
+    'password' | 'qr' | 'code' | 'email' | 'photo' | 'switch' | 'delete' | 'passkeys' | null
   >(null);
+  // The passkeys the root just removed: said on the page, where the danger zone's act was.
+  const [keysRemoved, setKeysRemoved] = useState(false);
 
   // A value refused after a try is said at its field until it fits.
   const refusedOwn = tried ? refusedFields(customFields, draft.own, first.own) : [];
@@ -259,6 +292,8 @@ function PersonForm({
   // Each act of the header is shown to whom the server lets do it, as the person stands.
   const canSwitch = can(user, 'staff.canDelete');
   const phone = usePhone();
+  // A tablet's head is narrower than a PC's: the sign-in acts are icons there (named by their words), so the acts stay in one row at the name's right.
+  const tablet = useMediaQuery(TABLET_QUERY);
   // A phone has no menu: its acts are the grid's, and the code's change is in the sign-in tab.
   const more: MenuAct[] = phone
     ? []
@@ -275,7 +310,7 @@ function PersonForm({
         ...(user.root && working && !editing && fields.email
           ? [
               {
-                label: t('person.emailOpen'),
+                label: t(drawn.employee.email ? 'person.emailChange' : 'person.emailAdd'),
                 icon: <IconMail size={ICON_SIZES.field} />,
                 onClick: () => setDialog('email'),
               },
@@ -285,6 +320,16 @@ function PersonForm({
   // The dangerous acts are the zone's alone, on the profile tab, and not while the details are boxes:
   // the lock for whoever may, the delete for the root, locked person or not.
   const dangerRows: DangerRow[] = [
+    ...(user.root && passkeys !== null && passkeys > 0
+      ? [
+          {
+            title: t('person.passkeysRemoveAll'),
+            line: t('person.passkeysLine'),
+            icon: <IconFingerprint size={ICON_SIZES.field} />,
+            onAct: () => setDialog('passkeys'),
+          },
+        ]
+      : []),
     ...(canSwitch && working
       ? [
           {
@@ -307,24 +352,22 @@ function PersonForm({
       : []),
   ];
   const header = (
-    <Group gap="xs">
+    <Group gap="xs" wrap="nowrap">
       {user.root && working && fields.qr && !editing && (
-        <ActionButton
-          meaning="other"
+        <HeaderAct
           icon={<IconQrcode size={ICON_SIZES.button} />}
+          label={t('person.openQr')}
+          iconOnly={tablet}
           onClick={() => setDialog('qr')}
-        >
-          {t('person.openQr')}
-        </ActionButton>
+        />
       )}
       {user.root && working && !editing && (
-        <ActionButton
-          meaning="other"
+        <HeaderAct
           icon={<IconLock size={ICON_SIZES.button} />}
+          label={t('person.openPassword')}
+          iconOnly={tablet}
           onClick={() => setDialog('password')}
-        >
-          {t('person.openPassword')}
-        </ActionButton>
+        />
       )}
       {canSwitch && !working && (
         <ActionButton
@@ -450,7 +493,6 @@ function PersonForm({
           setup={setup}
           ready={ready}
           passkeys={passkeys}
-          onPasskeysRemoved={onPasskeysRemoved}
           onOpenEmail={() => setDialog('email')}
           onOpenCode={
             phone && user.root && working && !editing ? () => setDialog('code') : undefined
@@ -569,6 +611,11 @@ function PersonForm({
         </FormMessage>
       )}
       {outcome === 'saved' && <FormMessage kind="saved">{t('person.saved')}</FormMessage>}
+      {keysRemoved && (
+        <FormMessage kind="saved">
+          {t('person.passkeysRemoved', { name: spokenName(employee) })}
+        </FormMessage>
+      )}
       {codeChanged !== null && (
         <FormMessage kind="saved">{t('person.codeChanged', { code: codeChanged })}</FormMessage>
       )}
@@ -625,6 +672,17 @@ function PersonForm({
           onClose={close}
           onChanged={actions.onCodeChanged}
           onConflict={actions.onDialogConflict}
+        />
+      )}
+      {dialog === 'passkeys' && (
+        <PasskeysDialog
+          page={page}
+          person={employee}
+          onClose={close}
+          onRemoved={() => {
+            setKeysRemoved(true);
+            onPasskeysRemoved();
+          }}
         />
       )}
       {dialog === 'delete' && (

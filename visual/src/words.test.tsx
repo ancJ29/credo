@@ -223,10 +223,9 @@ const PROOF: Record<string, (w: (typeof DICTIONARIES)['en']) => string> = {
   'admin-staff:staff-29-passkey-refused': (w) => `alert: ${w.auth.passkeyRefused}`,
   'admin-staff:staff-30-no-passkey': (w) => `heading: ${w.ownPasskeys.title}`,
   'admin-staff:staff-31-person-passkeys': (w) => `heading: ${w.person.passkeysTitle}`,
-  'admin-staff:staff-32-person-passkeys-asked': (w) =>
-    `button: ${w.person.passkeysConfirm.replace('{{name}}', 'Nguyễn Thị Lan')}`,
+  'admin-staff:staff-32-person-passkeys-asked': (w) => `button: ${w.person.passkeysConfirm}`,
   'admin-staff:staff-33-person-passkeys-removed': (w) =>
-    `status: ${w.person.passkeysRemoved.replace('{{name}}', 'Nguyễn Thị Lan')}`,
+    `status: ${w.person.passkeysRemoved.replace('{{name}}', 'Lan')}`,
   'admin-staff:staff-34-history': (w) => `heading: ${w.history.did.save}`,
   'admin-staff:staff-35-no-personal': () => 'heading: Võ Thanh Tùng',
   'admin-staff:staff-36-code-taken': (w) => `textbox "${w.person.codeNew}" = "EMP-0003"`,
@@ -234,8 +233,7 @@ const PROOF: Record<string, (w: (typeof DICTIONARIES)['en']) => string> = {
     `form: ${w.settings.dirtyMany.replace('{{count}}', '2').replace('{{group}}', 'Nguyễn Thị Lan').replace('{{fields}}', `${w.person.phone}, ${w.person.note}`)}`,
   'admin-staff:staff-38-quick-view': (w) => `button: ${w.staff.openFull}`,
   'admin-staff:staff-39-row-menu': (w) => `menuitem: ${w.staff.viewQuick}`,
-  'admin-staff:staff-40-switch-asks': (w) =>
-    `heading: ${w.person.switchOffTitle.replace('{{name}}', 'Đặng Hoài Nam')}`,
+  'admin-staff:staff-40-switch-asks': (w) => `heading: ${w.person.switchOffTitle}`,
   'office-staff:office-1-menu': (w) => `link: ${w.nav.staff}`,
   'office-staff:office-2-add': (w) => `region: ${w.person.signInNotYet}`,
   'office-staff:office-11-history-by': (w) => `heading: ${w.history.did.create}`,

@@ -115,3 +115,33 @@ describe('MorePage', () => {
     quiet.mockRestore();
   });
 });
+
+describe('MorePage, its width and icons', () => {
+  it('32: the cards are capped at 560 px and every row of both groups has an icon', () => {
+    more({
+      languages: ['vi', 'en'],
+      menuLinks: [{ to: '/mine', label: 'Mine' }],
+      passkeyPath: '/passkeys',
+    });
+
+    const rows = [...main().getAllByRole('link'), ...main().getAllByRole('button')];
+    expect(rows.length).toBeGreaterThan(5);
+    for (const row of rows) expect(row.querySelector('svg')).not.toBeNull();
+    const capped = document.querySelector<HTMLElement>('main [style*="max-width"]');
+    expect(capped?.style.maxWidth).toContain('35rem');
+  });
+});
+
+describe('MorePage, the language row and the sign-out', () => {
+  it('33: the language row ends in a chevron; sign-out is last, in a card of its own, with none', () => {
+    more({ languages: ['vi', 'en'], menuLinks: [{ to: '/mine', label: 'Mine' }] });
+
+    const language = main().getByRole('button', { name: new RegExp(words.user.language) });
+    expect(language.querySelectorAll('svg')).toHaveLength(3);
+    const signOut = main().getByRole('button', { name: words.user.signOut });
+    expect(signOut.querySelectorAll('svg')).toHaveLength(1);
+    const cards = [...document.querySelectorAll('main .mantine-Paper-root')];
+    expect(cards.at(-1)?.contains(signOut)).toBe(true);
+    expect(cards.at(-1)?.querySelectorAll('button, a')).toHaveLength(1);
+  });
+});

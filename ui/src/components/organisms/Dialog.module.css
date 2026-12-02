@@ -3,9 +3,18 @@
   display: flex;
   flex-direction: column;
   max-height: 90%;
+  border-radius: var(--mantine-radius-lg) var(--mantine-radius-lg) 0 0;
 }
 
 .body {
   flex: 1;
   overflow-y: auto;
+}
+
+/* A full-screen dialog's foot on a phone: stays at the bottom of the screen while the form above it scrolls. */
+.foot {
+  position: sticky;
+  bottom: 0;
+  padding-block: var(--mantine-spacing-xs);
+  background: var(--mantine-color-body);
 }

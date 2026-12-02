@@ -4,6 +4,7 @@ import {
   ColorInput,
   Group,
   Image,
+  Paper,
   NativeSelect,
   NumberInput,
   PasswordInput,
@@ -20,7 +21,6 @@ import {
   IconFingerprint,
   IconId,
   IconLanguage,
-  IconLock,
   IconLogin,
   IconNote,
   IconPackage,
@@ -28,6 +28,7 @@ import {
   IconPencil,
   IconPhone,
   IconPhoto,
+  IconPlus,
   IconQrcode,
   IconUser,
 } from '@tabler/icons-react';
@@ -68,6 +69,7 @@ import { PictureField } from '../parts/PictureField';
 import { DetailColumns, FieldPair } from '../parts/DetailCards';
 
 import { PageShell } from '../parts/PageShell';
+import { OwnHead } from '../pages/client/OwnHead';
 import { SettingsLanding } from '../parts/SettingsLanding';
 import { BackLink } from '../components/atoms/BackLink';
 import { settingsAddress } from '../settingsGroups';
@@ -80,7 +82,9 @@ import { WaitingRows } from './SignUpStates';
 import { ColourButtons } from '../parts/ColourButtons';
 import { PALETTES } from './palettes';
 import { PICTURE, PICTURE_ON_COLOUR } from './Photos';
+import { DangerZone } from '../components/organisms/DangerZone';
 import { SAMPLES, useLanguage } from './samples';
+import { spokenName } from '../staffNames';
 import { ICON_SIZES, TONES, TYPE, WEIGHTS } from './tokens';
 
 /** The day, the request and the photo the phone page's samples hold: no real person's. */
@@ -408,7 +412,7 @@ function NewRecord({ refused }: { refused: boolean }) {
               />
               <NativeSelect
                 label={t('addPerson.department')}
-                data={[t('addPerson.noneChosen'), words.departmentValue]}
+                data={[t('staff.noDepartment'), words.departmentValue]}
               />
             </FieldPair>
           </SectionCard>
@@ -430,26 +434,24 @@ function NewRecord({ refused }: { refused: boolean }) {
   );
 }
 
-/** A form of one block, as the own password's: the words under the title, the block's fields, one main. */
+/** A form of one block, as the own password's: the head the own pages share, the words under it, the block's fields, one main. */
 function OneBlock() {
   const { t } = useTranslation();
   const words = SAMPLES[useLanguage()];
   return (
-    <Stack p="md">
-      <PageShell title={t('ownPassword.title')} status="ready" subtitle={t('ownPassword.text')}>
-        <Stack gap="lg">
-          <SectionCard icon={<IconLock size={14} />} title={t('ownPassword.title')}>
-            <PasswordInput label={t('ownPassword.current')} defaultValue={words.secretValue} />
-            <FieldPair>
-              <PasswordInput label={t('ownPassword.new')} description={words.passwordHint} />
-              <PasswordInput label={t('ownPassword.again')} />
-            </FieldPair>
-          </SectionCard>
+    <Stack p="md" gap="md" maw={560}>
+      <OwnHead title={t('ownPassword.title')} />
+      <Text c="dimmed">{t('ownPassword.text')}</Text>
+      <Paper withBorder p="md">
+        <Stack gap="sm">
+          <PasswordInput label={t('ownPassword.current')} defaultValue={words.secretValue} />
+          <PasswordInput label={t('ownPassword.new')} description={words.passwordHint} />
+          <PasswordInput label={t('ownPassword.again')} />
           <ActionButton meaning="main" submit>
             {t('ownPassword.submit')}
           </ActionButton>
         </Stack>
-      </PageShell>
+      </Paper>
     </Stack>
   );
 }
@@ -926,7 +928,7 @@ function PasskeyToAdd() {
   const { t } = useTranslation();
   return (
     <Stack p="md" gap="lg">
-      <PageHeader title={t('ownPasskey.title')} />
+      <OwnHead title={t('ownPasskey.title')} />
       <Text c="dimmed">{t('ownPasskey.text')}</Text>
       <ActionRow>
         <ActionButton meaning="main" submit>
@@ -945,7 +947,7 @@ function PasskeyAdded() {
   const { t } = useTranslation();
   return (
     <Stack p="md" gap="lg">
-      <PageHeader title={t('ownPasskey.title')} />
+      <OwnHead title={t('ownPasskey.title')} />
       <FormMessage kind="success">{t('ownPasskey.added')}</FormMessage>
       <Text>{t('ownPasskey.addedText')}</Text>
       <ActionRow>
@@ -983,18 +985,26 @@ function PasskeyList({ state }: { state: 'list' | 'asked' | 'removed' | 'renamin
   const rows = state === 'removed' ? PASSKEYS.slice(0, 2) : PASSKEYS;
   return (
     <Stack p="md" gap="lg">
-      <PageHeader title={t('ownPasskeys.title')} />
+      <OwnHead
+        title={t('ownPasskeys.title')}
+        phoneAct={
+          <IconAction
+            accent
+            to="/passkey"
+            label={t('ownPasskey.submit')}
+            icon={<IconPlus size={ICON_SIZES.bar} aria-hidden />}
+          />
+        }
+        act={
+          <ActionButton meaning={state === 'empty' ? 'main' : 'other'} to="/passkey">
+            {t('ownPasskey.submit')}
+          </ActionButton>
+        }
+      />
       <Text c="dimmed">{t('ownPasskeys.text')}</Text>
       {state === 'removed' && <FormMessage kind="success">{t('ownPasskeys.removed')}</FormMessage>}
       {state === 'empty' ? (
-        <>
-          <Text>{t('ownPasskeys.none')}</Text>
-          <ActionRow>
-            <ActionButton meaning="main" to="/passkey" icon={<IconFingerprint size={18} />}>
-              {t('ownPasskey.submit')}
-            </ActionButton>
-          </ActionRow>
-        </>
+        <PageState state="empty">{t('ownPasskeys.none')}</PageState>
       ) : (
         <TableScroll>
           <Table>
@@ -1042,13 +1052,6 @@ function PasskeyList({ state }: { state: 'list' | 'asked' | 'removed' | 'renamin
           </Table>
         </TableScroll>
       )}
-      {state !== 'empty' && (
-        <ActionRow>
-          <ActionButton meaning="other" to="/passkey">
-            {t('ownPasskey.submit')}
-          </ActionButton>
-        </ActionRow>
-      )}
       {state === 'asked' && (
         <Panel>
           <Stack gap="sm">
@@ -1080,10 +1083,10 @@ function PasskeyList({ state }: { state: 'list' | 'asked' | 'removed' | 'renamin
   );
 }
 
-/** The Sign-in tab's passkeys line on a person's page, the root's: how many they hold and the press that opens the confirm; `asked` opens the confirm over the page, drawn once pressed. */
+/** The Sign-in tab's passkeys line on a person's page, the root's: how many they hold, and under it the danger zone's row that opens the confirm; `asked` opens the confirm over the page, drawn once pressed. */
 function PersonPasskeys({ asked }: { asked: boolean }) {
   const { t } = useTranslation();
-  const name = SAMPLES[useLanguage()].person;
+  const name = spokenName({ name: SAMPLES[useLanguage()].person, shortName: undefined });
   const [opened, setOpened] = useState(false);
   const close = () => setOpened(false);
   return (
@@ -1093,11 +1096,18 @@ function PersonPasskeys({ asked }: { asked: boolean }) {
           <DetailField label={t('person.passkeysCount')} value="2" />
           <Text {...TYPE.caption}>{t('person.passkeysWhat')}</Text>
           <Text {...TYPE.caption}>{t('person.passkeysText', { name })}</Text>
-          <ActionButton meaning="other" onClick={() => setOpened(true)}>
-            {asked ? t('person.passkeysAsk', { name }) : t('person.passkeysRemoveAll')}
-          </ActionButton>
         </Stack>
       </SectionCard>
+      <DangerZone
+        rows={[
+          {
+            title: asked ? t('person.passkeysAsk', { name }) : t('person.passkeysRemoveAll'),
+            line: t('person.passkeysLine'),
+            icon: <IconFingerprint size={ICON_SIZES.field} />,
+            onAct: () => setOpened(true),
+          },
+        ]}
+      />
       <Dialog
         opened={opened}
         onClose={close}
@@ -1174,7 +1184,7 @@ function RecordPage({ state }: { state: 'read' | 'editing' | 'lost' | 'phone' })
         <FieldPair>
           {field(t('person.name'), words.person, 'name')}
           {field(t('person.shortName'), words.shortName, 'shortName')}
-          {field(t('person.signInName'), words.codeValue, 'code')}
+          {field(t('person.code'), words.codeValue, 'code')}
           {field(t('person.department'), words.departmentValue, 'department')}
         </FieldPair>
       </SectionCard>
