@@ -51,6 +51,8 @@ export function PasswordDialog({
     <Dialog
       opened
       onClose={onClose}
+      // Neither the automatic side nor the shown password has a box to type in, so on a phone they are a sheet as tall as they are; the typed side keeps the screen.
+      sheet={shown !== null || mode === 'auto'}
       title={t('person.passwordSet')}
       subject={`${person.name} · ${person.code}`}
       problem={failed ? t('person.passwordFailed') : undefined}
