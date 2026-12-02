@@ -8,7 +8,7 @@ import { ActionRow } from '../../components/atoms/ActionRow';
 import { Tag } from '../../components/atoms/Tag';
 import { FormMessage } from '../../components/molecules/FormMessage';
 import { TableScroll } from '../../components/atoms/TableScroll';
-import { PageHeader } from '../../components/organisms/PageHeader';
+import { OwnHead } from '../../components/organisms/OwnHead';
 import { Panel } from '../../components/organisms/Panel';
 import { dayOf } from '../../day';
 import { Loaded } from '../../frame/Loaded';
@@ -83,7 +83,7 @@ export function OwnPasskeysPage(props: Props) {
 
   return (
     <Stack gap="lg" maw={720}>
-      <PageHeader title={t('ownPasskeys.title')} />
+      <OwnHead title={t('ownPasskeys.title')} />
       <Loaded status={loaded.status} onRetry={loaded.reload}>
         {loaded.data === null ? (
           <FormMessage kind="warning">{t('ownPasskey.off')}</FormMessage>

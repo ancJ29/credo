@@ -6,7 +6,7 @@ import { type PageProps, refusal } from '../../page';
 import { waitWords } from '../waitWords';
 import { ActionButton } from '../../components/atoms/ActionButton';
 import { FormMessage } from '../../components/molecules/FormMessage';
-import { PageHeader } from '../../components/organisms/PageHeader';
+import { OwnHead } from '../../components/organisms/OwnHead';
 
 const OUTCOME_WORDS = {
   changed: 'ownPassword.changed',
@@ -52,7 +52,7 @@ export function OwnPasswordPage(props: Props) {
 
   return (
     <Stack gap="md" maw={560}>
-      <PageHeader title={t('ownPassword.title')} />
+      <OwnHead title={t('ownPassword.title')} />
       <Text c="dimmed">{t('ownPassword.text')}</Text>
       {outcome !== null && (
         <FormMessage kind={outcome === 'changed' ? 'success' : 'error'}>

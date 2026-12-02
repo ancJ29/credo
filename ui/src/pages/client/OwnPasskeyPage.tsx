@@ -6,7 +6,7 @@ import { ApiError } from '../../api';
 import { ActionButton } from '../../components/atoms/ActionButton';
 import { ActionRow } from '../../components/atoms/ActionRow';
 import { FormMessage } from '../../components/molecules/FormMessage';
-import { PageHeader } from '../../components/organisms/PageHeader';
+import { OwnHead } from '../../components/organisms/OwnHead';
 import { Loaded } from '../../frame/Loaded';
 import { type PageProps, refusal, useLoad } from '../../page';
 import { PasskeyAlreadyHere, PasskeyNotGiven, type Passkeys } from '../../passkeys';
@@ -52,7 +52,7 @@ export function OwnPasskeyPage({ api, passkeys, onSignedOut }: Props) {
 
   return (
     <Stack gap="md" maw={560}>
-      <PageHeader title={t('ownPasskey.title')} />
+      <OwnHead title={t('ownPasskey.title')} />
       <Loaded status={loaded.status} onRetry={loaded.reload}>
         {loaded.data ? (
           <Adder api={api} passkeys={passkeys} onSignedOut={onSignedOut} first={loaded.data} />
