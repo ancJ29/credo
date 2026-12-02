@@ -28,11 +28,6 @@
   background: var(--mantine-color-default-hover);
 }
 
-/* A group still to come: muted, on the sunken surface. */
-.card[data-coming='true'] {
-  background: var(--credo-surface-sunken);
-}
-
 .words {
   display: flex;
   flex-direction: column;
