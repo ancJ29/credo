@@ -804,6 +804,7 @@ export const en = {
     deleteKept:
       'Orders and deliveries that name {{name}} stay as they are; the code {{code}} is not given to anyone else.',
     deleteUndone: 'This cannot be undone. To stop their sign-in only, lock the account instead.',
+    deleteUndoneLocked: 'This cannot be undone.',
     deleteCodeLabel: 'Type the staff code to confirm the deletion',
     deleteFailed: "Couldn't delete this staff member. Please try again.",
     notThere: 'Staff member not found or invalid URL.',

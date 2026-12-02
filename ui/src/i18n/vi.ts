@@ -798,6 +798,7 @@ export const vi: Dictionary = {
     deleteKept:
       'Đơn hàng và giao hàng đã ghi tên {{name}} vẫn giữ nguyên; mã {{code}} không được cấp lại cho người khác.',
     deleteUndone: 'Không thể hoàn tác. Nếu chỉ cần chặn đăng nhập, hãy khóa tài khoản.',
+    deleteUndoneLocked: 'Không thể hoàn tác.',
     deleteCodeLabel: 'Nhập mã nhân viên để xác nhận xóa',
     deleteFailed: 'Không thể xóa nhân viên. Vui lòng thử lại.',
     notThere: 'Không tìm thấy nhân viên này hoặc đường dẫn không đúng.',
