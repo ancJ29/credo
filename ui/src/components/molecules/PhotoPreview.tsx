@@ -1,28 +1,44 @@
 import { Flex, Stack, Text } from '@mantine/core';
+import { useMediaQuery } from '@mantine/hooks';
 import { useTranslation } from 'react-i18next';
-import { SPACING, TYPE } from '../../design-system/tokens';
+import { PHONE_QUERY, SIZES, SPACING, TYPE } from '../../design-system/tokens';
 import { PersonAvatar } from '../atoms/PersonAvatar';
 
-/** A picture as it will be kept: the large square, and the small circle it becomes in a list, side by side and stacked on a phone, each under its words; the person’s letters stand where there is no picture. */
+/** A picture as it will be kept: the large square, and the small circle it becomes in a list, in one row at every width, each centred over its words, the small one level with the square’s middle; the person’s letters stand where there is no picture. The square’s words say it will be saved, so they show only once a picture is chosen (`chosen`, set unless said otherwise). */
 export function PhotoPreview({
   name,
   letters,
   photo,
+  chosen = true,
 }: {
   name: string;
   letters: string;
   photo?: string | null;
+  chosen?: boolean;
 }) {
   const { t } = useTranslation();
+  const phone = useMediaQuery(PHONE_QUERY);
+  // Each picture sits centred in a slot as tall as the square, so the two words start on one line.
+  const slot = phone ? SIZES.avatarPagePhone : SIZES.avatarPage;
   return (
-    <Flex direction={{ base: 'column', sm: 'row' }} gap={SPACING.lg} align="center">
-      <Stack gap={SPACING.xs} align="center">
-        <PersonAvatar name={name} letters={letters} photo={photo} place="page" />
-        <Text {...TYPE.caption}>{t('person.photoSquare')}</Text>
+    <Flex gap={SPACING.lg} align="flex-start" justify="center" w="100%">
+      <Stack gap={SPACING.xs} align="center" flex={1} miw={0}>
+        <Flex h={slot} align="center">
+          <PersonAvatar name={name} letters={letters} photo={photo} place="page" />
+        </Flex>
+        {chosen && (
+          <Text ta="center" {...TYPE.caption}>
+            {t('person.photoSquare')}
+          </Text>
+        )}
       </Stack>
-      <Stack gap={SPACING.xs} align="center">
-        <PersonAvatar name={name} letters={letters} photo={photo} place="row" />
-        <Text {...TYPE.caption}>{t('person.photoSmall')}</Text>
+      <Stack gap={SPACING.xs} align="center" flex={1} miw={0}>
+        <Flex h={slot} align="center">
+          <PersonAvatar name={name} letters={letters} photo={photo} place="row" />
+        </Flex>
+        <Text ta="center" {...TYPE.caption}>
+          {t('person.photoSmall')}
+        </Text>
       </Stack>
     </Flex>
   );

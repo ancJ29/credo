@@ -2,10 +2,11 @@ import { Drawer, List, Modal, Stack, Text, ThemeIcon } from '@mantine/core';
 import { useMediaQuery } from '@mantine/hooks';
 import type { ReactNode, SubmitEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { PHONE_QUERY, SHEET_VARS, TONES, TYPE, WEIGHTS } from '../../design-system/tokens';
+import { PHONE_QUERY, SHEET_VARS, TONES, TOKENS, TYPE } from '../../design-system/tokens';
 import { ActionButton } from '../atoms/ActionButton';
 import { ActionRow } from '../atoms/ActionRow';
 import { FormMessage } from '../molecules/FormMessage';
+import { SheetHandle } from '../atoms/SheetHandle';
 import classes from './Dialog.module.css';
 
 // One act of the foot: its words and what it does, and whether it waits or is under way.
@@ -17,7 +18,7 @@ export type DialogActs = { main: DialogAct; others?: DialogAct[]; danger?: boole
 // What a confirm says about what will happen: a tile in a tone with its icon, and the lines.
 export type DialogConfirm = { tone: keyof typeof TONES; icon: ReactNode; lines: string[] };
 
-/** The dialog an act on one record opens over its page: a title and the subject under it, what it holds, an optional problem and a foot of acts, or none when it is given none and its content holds its own buttons, the main last and a danger set at the start; a confirm adds a tile and the lines of what will happen. It is centred from 768 and fills the screen on a phone, its buttons at full width with the main on top; given `sheet` it is instead, on a phone, a bottom sheet as tall as what it holds (never over nine tenths of the screen), the page dimmed behind it. */
+/** The dialog an act on one record opens over its page: a title and the subject under it, what it holds, an optional problem and a foot of acts, or none when it is given none and its content holds its own buttons, the main last and a danger set at the start; a confirm adds a tile and the lines of what will happen. It is centred from 768 and fills the screen on a phone, its buttons at full width with the main on top; given `sheet` it is instead, on a phone, a bottom sheet as tall as what it holds (never over nine tenths of the screen), the page dimmed behind it, with the grab handle, the title row and the close every bottom sheet has. */
 export function Dialog({
   opened,
   onClose,
@@ -129,8 +130,9 @@ export function Dialog({
       >
         <Drawer.Overlay />
         <Drawer.Content className={classes.sheet}>
+          <SheetHandle onClose={onClose} />
           <Drawer.Header>
-            <Drawer.Title fw={WEIGHTS.emphasis}>{heading}</Drawer.Title>
+            <Drawer.Title style={TOKENS.dialogTitle}>{heading}</Drawer.Title>
             <Drawer.CloseButton aria-label={t('parts.close')} />
           </Drawer.Header>
           <Drawer.Body className={classes.body}>{form}</Drawer.Body>

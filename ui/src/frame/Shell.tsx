@@ -28,6 +28,8 @@ import classes from './frame.module.css';
 import looks from './frameLook.module.css';
 import { LANGUAGE_NAMES } from '../i18n';
 import { languageChoices } from '../languageChoices';
+import { usePhone } from '../usePhone';
+import { MenuSheet } from '../components/organisms/MenuSheet';
 import { type MenuPage, PAGES } from '../nav';
 import { BRAND_GRADIENT, MENU_GRADIENT } from '../design-system/appTheme';
 import { WEIGHTS } from '../design-system/tokens';
@@ -194,6 +196,20 @@ export function Shell({
     [base, on ? white : undefined].filter(Boolean).join(' ');
   const head = (base: string | undefined, white: string) => twin(!!whiteHeader, base, looks[white]);
   const side = (base: string | undefined, white: string) => twin(!!whiteMenu, base, looks[white]);
+  const phone = usePhone();
+  const [sheetOpen, setSheetOpen] = useState(!!userMenuOpen);
+  // A phone's header holds the mark alone: a long name would push the brand out.
+  const userMark = (
+    <>
+      <span className={head(classes.avatar, 'avatar')} aria-hidden>
+        {initialsOf(user)}
+      </span>
+      <Text span inherit fw={WEIGHTS.emphasis} visibleFrom="sm">
+        {user}
+      </Text>
+      <IconChevronDown size={14} />
+    </>
+  );
   const toggle = () => {
     setShown(!shown);
     onShown?.(!shown);
@@ -275,36 +291,52 @@ export function Shell({
                 </Menu.Dropdown>
               </Menu>
             )}
-            <Menu
-              position="bottom-end"
-              withinPortal={false}
-              defaultOpened={userMenuOpen}
-              classNames={{ dropdown: classes.dropdown }}
-            >
-              <Menu.Target>
-                {/* A phone's header holds the mark alone: a long name would push the brand out. */}
-                <UnstyledButton className={head(classes.user, 'user')} aria-label={user}>
-                  <span className={head(classes.avatar, 'avatar')} aria-hidden>
-                    {initialsOf(user)}
-                  </span>
-                  <Text span inherit fw={WEIGHTS.emphasis} visibleFrom="sm">
-                    {user}
-                  </Text>
-                  <IconChevronDown size={14} />
-                </UnstyledButton>
-              </Menu.Target>
-              <Menu.Dropdown>
-                {links.map(({ to, label }) => (
-                  <Menu.Item key={to} component={Link} to={to}>
-                    {label}
-                  </Menu.Item>
-                ))}
-                <Menu.Item onClick={onSignOut}>{t('user.signOut')}</Menu.Item>
-              </Menu.Dropdown>
-            </Menu>
+            {phone ? (
+              <UnstyledButton
+                className={head(classes.user, 'user')}
+                aria-label={user}
+                aria-haspopup="dialog"
+                onClick={() => setSheetOpen(true)}
+              >
+                {userMark}
+              </UnstyledButton>
+            ) : (
+              <Menu
+                position="bottom-end"
+                withinPortal={false}
+                defaultOpened={userMenuOpen}
+                classNames={{ dropdown: classes.dropdown }}
+              >
+                <Menu.Target>
+                  <UnstyledButton className={head(classes.user, 'user')} aria-label={user}>
+                    {userMark}
+                  </UnstyledButton>
+                </Menu.Target>
+                <Menu.Dropdown>
+                  {links.map(({ to, label }) => (
+                    <Menu.Item key={to} component={Link} to={to}>
+                      {label}
+                    </Menu.Item>
+                  ))}
+                  <Menu.Item onClick={onSignOut}>{t('user.signOut')}</Menu.Item>
+                </Menu.Dropdown>
+              </Menu>
+            )}
           </Group>
         </Group>
       </AppShell.Header>
+      {/* Outside the header, which would put its white text and its layer over the sheet. */}
+      {phone && (
+        <MenuSheet
+          opened={sheetOpen}
+          onClose={() => setSheetOpen(false)}
+          title={user}
+          acts={[
+            ...links.map(({ to, label }) => ({ to, label })),
+            { label: t('user.signOut'), onClick: onSignOut },
+          ]}
+        />
+      )}
       {(shown || strip) && (
         <AppShell.Navbar
           className={side(classes.menu, 'menu')}

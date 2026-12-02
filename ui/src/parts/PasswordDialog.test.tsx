@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { draw } from '../../tests/render';
 import { ApiError } from '../api';
+import { PHONE_QUERY } from '../design-system/tokens';
 import { DICTIONARIES } from '../i18n';
 import type { PageProps } from '../page';
 import { PasswordDialog } from './PasswordDialog';
@@ -152,5 +153,27 @@ describe('PasswordDialog', () => {
 
     expect(onClose).toHaveBeenCalledOnce();
     expect(setPassword).not.toHaveBeenCalled();
+  });
+
+  it('on a phone is a sheet as tall as it is for the app’s own password and the shown one, and the whole screen for the typed side', async () => {
+    const realMatchMedia = window.matchMedia.bind(window);
+    window.matchMedia = vi.fn((query: string) => ({
+      ...realMatchMedia(query),
+      matches: query === PHONE_QUERY,
+    }));
+    try {
+      setup();
+      expect(screen.getByRole('dialog').closest('.mantine-Drawer-content')).not.toBeNull();
+
+      await user.click(screen.getByRole('radio', { name: words.passwordTyped }));
+      expect(screen.getByRole('dialog').closest('.mantine-Modal-content')).not.toBeNull();
+
+      await user.click(screen.getByRole('radio', { name: words.passwordAuto }));
+      await press(words.passwordSet);
+      await screen.findByText(words.passwordOnce);
+      expect(screen.getByRole('dialog').closest('.mantine-Drawer-content')).not.toBeNull();
+    } finally {
+      window.matchMedia = realMatchMedia;
+    }
   });
 });

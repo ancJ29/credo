@@ -13,7 +13,7 @@ import {
 } from '@credo/shared';
 import { DICTIONARIES, LANGUAGE_NAMES } from '@credo/ui/words';
 import { type APIRequestContext, expect, type Locator, type Page, test } from '@playwright/test';
-import { required, shot, WIDTHS } from '../support';
+import { required, shot, userMenuRow, WIDTHS } from '../support';
 
 /**
  * Piece 1's walk, the client's admin: twenty-two screens, each in Vietnamese and in English, each at
@@ -443,7 +443,7 @@ async function walk(page: Page, language: Language, width: number) {
   // 16. Signed out: the card shows the formatted name and the description. Signing in again
   // returns to Settings, for the screens after.
   await page.getByRole('button', { name: ROOT.name, exact: true }).click();
-  await page.getByRole('menuitem', { name: words.user.signOut }).click();
+  await userMenuRow(page, words.user.signOut).click();
   await expect(page.getByText(NEW_DESCRIPTION)).toBeVisible();
   await at('16-formatted-card');
   await page.getByLabel(words.auth.username, { exact: true }).fill(ROOT.name);

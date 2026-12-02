@@ -69,6 +69,7 @@ export function PhotoDialog({
     <Dialog
       opened
       onClose={onClose}
+      sheet
       title={t('person.photo')}
       subject={person.name}
       problem={
@@ -97,6 +98,7 @@ export function PhotoDialog({
           name={person.name}
           letters={avatarLetters(person.name)}
           photo={picked ?? held.photo}
+          chosen={picked !== null}
         />
         <FileButton accept="image/*" onChange={(file) => void choose(file)}>
           {(props) => (
