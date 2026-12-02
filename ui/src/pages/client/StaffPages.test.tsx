@@ -1254,7 +1254,8 @@ describe('a person’s page', () => {
     await toTab(words.person.tab.permissions);
 
     const label = words.permissions.staff_canEdit;
-    const row = screen.getByText(label).parentElement as HTMLElement;
+    // the row's label column: the name with its tag, then the allowed tag and where it comes from
+    const row = screen.getByText(label).closest('[class*="_label_"]') as HTMLElement;
     expect(
       within(row).getByText(words.permissions.fromPosition.replace('{{name}}', 'Thực tập')),
     ).toBeTruthy();

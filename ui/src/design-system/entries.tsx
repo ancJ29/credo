@@ -1373,7 +1373,7 @@ export const ENTRIES: Entry[] = [
     name: 'SettingsSection',
     kind: 'Headings',
     description:
-      "One section of a group's page: its title (16 px, at the title weight), an optional line under it (beside it, at a tablet's width and wider, where `beside` says so), and what it holds. The page puts a hairline between sections, never a card around one.",
+      "One section of a group's page: its title (16 px, at the title weight), an optional line under it (beside it from 1280, in a column of its own at least 10 rem wide with a gap, where `beside` says so; under it below), and what it holds. The page puts a hairline between sections, never a card around one.",
     props: 'title: string · line?: string · beside?: boolean · children: ReactNode',
     useWhen: ['A settings group’s page is divided into sections, each a title over its fields.'],
     dontUseWhen: [
@@ -1421,7 +1421,7 @@ export const ENTRIES: Entry[] = [
     name: 'PermissionChoice',
     kind: 'Forms',
     description:
-      'The three choices of one permission: follow the units above, allow, refuse. The chosen one is filled (green for allow, grey otherwise) and every segment is 44 px tall on a phone, the whole width of its row there. It holds nothing: the screen says which is chosen.',
+      'The three choices of one permission: follow the units above, allow, refuse. The chosen one is filled (green for allow, grey otherwise), its text at the small body size, every segment 44 px tall on a phone, and the whole width of the block it is put in (the row gives it a fixed column on a PC and the full width under the label on a phone). It holds nothing: the screen says which is chosen.',
     props:
       'label: string · value: Decision · words: Record<Decision, string> · onChange: (value: Decision) => void',
     useWhen: [
@@ -1593,11 +1593,11 @@ export const ENTRIES: Entry[] = [
     name: 'OpenableRow',
     kind: 'Lists',
     description:
-      'A row of a list that opens in place: its name, then a note (a count), a mark and a tick where it has them, and a pencil that opens what the screen puts under it. The row says only whether it is open; the screen holds that.',
+      'A row of a list that opens in place: its name, then a note (a count), a mark and a tick where it has them, and a pencil that shows it opens; the whole row is the press that opens what the screen puts under it, and the tick keeps a press of its own (44 px on a phone). The row says only whether it is open; the screen holds that.',
     props:
       'name: string · note?: string · mark?: string · tick?: Tick · open: boolean · onToggle: () => void · openLabel: string · children?: ReactNode',
     useWhen: [
-      'A list of units a person edits where they stand, a department or a company’s own field: the pencil opens its inputs under it.',
+      'A list of units a person edits where they stand, a department or a company’s own field: a press anywhere on the row opens its inputs under it.',
     ],
     dontUseWhen: [
       'A row that opens a page of its own: that is MenuRow’s.',
@@ -2231,7 +2231,7 @@ export const ENTRIES: Entry[] = [
     name: 'SaveBar',
     kind: 'Overlays',
     description:
-      'The bar a form shows while it holds unsaved changes: how many, in whom or in which group, which fields, why it cannot be saved yet if so, Undo (quiet) and the one Save, one word at every width. It is pinned to the foot of the screen, above a phone\'s menu bar, and the page is padded by its height, so it covers no box.',
+      "The bar a form shows while it holds unsaved changes: how many, in whom or in which group, which fields, why it cannot be saved yet if so, Undo (quiet) and the one Save, one word at every width. It is pinned to the foot of the screen, above a phone's menu bar, and the page is padded by its height, so it covers no box.",
     props:
       'subject: string · fields: readonly string[] · problem: string | null · busy: boolean · onUndo: () => void',
     useWhen: [

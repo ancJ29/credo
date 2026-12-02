@@ -5,7 +5,7 @@ import { PHONE_QUERY, TONES } from '../../design-system/tokens';
 // How one permission is decided: by the units above, allowed, or refused.
 export type Decision = 'follow' | 'allow' | 'refuse';
 
-/** The three choices of one permission: follow the units above, allow, refuse. The chosen one is filled (green for allow, grey otherwise) and every segment is 44 px tall on a phone, the whole width of its row there. It holds nothing: the screen says which is chosen. */
+/** The three choices of one permission: follow the units above, allow, refuse. The chosen one is filled (green for allow, grey otherwise), its text at the small body size, every segment 44 px tall on a phone, and the whole width of the block it is put in (the row gives it a fixed column on a PC and the full width under the label on a phone). It holds nothing: the screen says which is chosen. */
 export function PermissionChoice({
   label,
   value,
@@ -20,8 +20,8 @@ export function PermissionChoice({
   const phone = useMediaQuery(PHONE_QUERY);
   return (
     <SegmentedControl
-      size="xs"
-      fullWidth={phone}
+      size="sm"
+      fullWidth
       aria-label={label}
       color={value === 'allow' ? TONES.success : 'gray'}
       styles={

@@ -307,6 +307,10 @@ async function walk(page: Page, language: Language, width: number) {
   ).toBeVisible();
   await page.getByRole('button', { name: words.setup.edit.replace('{{name}}', 'Kho') }).click();
   await page.getByRole('button', { name: `${words.setup.remove} Kho` }).click();
+  // on a phone a delete asks first, in a sheet
+  if (width < WIDTHS.tablet) {
+    await page.getByRole('dialog').getByRole('button', { name: words.setup.remove }).click();
+  }
   await expect(
     page.getByText(new RegExp(words.setup.stillPeople.replace('{{count}}', '\\d+'))),
   ).toBeVisible();

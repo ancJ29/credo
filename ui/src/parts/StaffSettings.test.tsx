@@ -46,7 +46,7 @@ describe('Settings › Staff', () => {
 
       // add one, rename one
       await user.click(screen.getByRole('button', { name: words.setup.add }));
-      const fresh = within(screen.getByRole('group', { name: edit(words.setup.name) }));
+      const fresh = within(screen.getByRole('group', { name: edit(words.setup.newDepartment) }));
       await user.type(fresh.getByRole('textbox', { name: /^Name/ }), 'Bếp');
       const warehouse = await opened('Kho');
       const name = warehouse.getByRole('textbox', { name: /^Name/ });
@@ -96,9 +96,9 @@ describe('Settings › Staff', () => {
     expect(screen.queryByRole('button', { name: edit('Kho') })).not.toBeNull();
 
     await user.click(screen.getByRole('button', { name: words.setup.add }));
-    const fresh = within(screen.getByRole('group', { name: edit(words.setup.name) }));
+    const fresh = within(screen.getByRole('group', { name: edit(words.setup.newDepartment) }));
     await user.click(fresh.getByRole('button', { name: words.setup.remove }));
-    expect(screen.queryByRole('group', { name: edit(words.setup.name) })).toBeNull();
+    expect(screen.queryByRole('group', { name: edit(words.setup.newDepartment) })).toBeNull();
   });
 
   it('A row closes by its pencil again, a unit’s and an own field’s', async () => {
@@ -260,7 +260,7 @@ describe('Settings › Staff', () => {
     expect(tick.checked).toBe(!own.inList);
 
     await user.click(screen.getByRole('button', { name: words.setup.ownAdd }));
-    const fresh = within(screen.getByRole('group', { name: edit(words.setup.ownKey) }));
+    const fresh = within(screen.getByRole('group', { name: edit(words.setup.newField) }));
     await user.type(fresh.getByRole('textbox', { name: /^Field key/ }), 'shoe');
     await user.type(fresh.getByRole('textbox', { name: /^Vietnamese label/ }), 'Giày');
     await user.type(fresh.getByRole('textbox', { name: /^English label/ }), 'Shoe');
@@ -362,7 +362,7 @@ describe('Settings › Staff', () => {
     openApp(PATH);
     await title();
     await user.click(screen.getByRole('button', { name: words.setup.add }));
-    const fresh = within(screen.getByRole('group', { name: edit(words.setup.name) }));
+    const fresh = within(screen.getByRole('group', { name: edit(words.setup.newDepartment) }));
     const boxes = fresh.getAllByRole('checkbox');
     expect(fresh.queryAllByText(NEEDS)).toHaveLength(0);
 

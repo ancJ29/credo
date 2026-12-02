@@ -9,6 +9,7 @@ import { useTranslation } from 'react-i18next';
 import { PermissionChoice } from '../components/atoms/PermissionChoice';
 import { Tag } from '../components/atoms/Tag';
 import { TONES, TYPE } from '../design-system/tokens';
+import classes from './PermissionEditor.module.css';
 import { NEEDS, PERMISSION_LABEL } from '../permissionLabels';
 
 /** One unit a person belongs to, named, with the permissions it gives. */
@@ -71,9 +72,12 @@ export function PermissionEditor({ layer, onChange, mode, below, label, from, gr
         onChange={(event) => onChange(withValue(layer, id, event.currentTarget.checked))}
       />
     ) : (
-      <Group key={id} justify="space-between" wrap="wrap">
-        <div>
-          <Text size="sm">{t(PERMISSION_LABEL[id])}</Text>
+      <div key={id} className={classes.row}>
+        <div className={classes.label}>
+          <Group gap="xs" wrap="wrap">
+            <Text size="sm">{t(PERMISSION_LABEL[id])}</Text>
+            {layer[id] !== undefined && <Tag>{t('permissions.custom')}</Tag>}
+          </Group>
           {inherited &&
             (from ? (
               <Group gap="xs" mt={4}>
@@ -82,7 +86,6 @@ export function PermissionEditor({ layer, onChange, mode, below, label, from, gr
                     (layer[id] ?? inherited[id]) ? 'permissions.allowed' : 'permissions.notAllowed',
                   )}
                 </Tag>
-                {layer[id] !== undefined && <Tag>{t('permissions.custom')}</Tag>}
                 <Text {...TYPE.caption}>{source(id)}</Text>
               </Group>
             ) : (
@@ -96,8 +99,7 @@ export function PermissionEditor({ layer, onChange, mode, below, label, from, gr
             </Text>
           )}
         </div>
-        <Group gap="xs">
-          {!from && layer[id] !== undefined && <Tag>{t('permissions.custom')}</Tag>}
+        <div className={classes.control}>
           <PermissionChoice
             label={`${label}: ${t(PERMISSION_LABEL[id])}`}
             value={layer[id] === undefined ? 'follow' : layer[id] ? 'allow' : 'refuse'}
@@ -110,8 +112,8 @@ export function PermissionEditor({ layer, onChange, mode, below, label, from, gr
               onChange(withValue(layer, id, value === 'follow' ? undefined : value === 'allow'))
             }
           />
-        </Group>
-      </Group>
+        </div>
+      </div>
     );
   const areas = grouped ? [...new Set(PERMISSIONS.map((id) => id.split('.')[0]))] : [];
   return (
