@@ -1,11 +1,11 @@
 import { SegmentedControl } from '@mantine/core';
 import { useMediaQuery } from '@mantine/hooks';
-import { PHONE_QUERY, PRESS_QUERY, TONES } from '../../design-system/tokens';
+import { PRESS_QUERY, TONES } from '../../design-system/tokens';
 
 // How one permission is decided: by the units above, allowed, or refused.
 export type Decision = 'follow' | 'allow' | 'refuse';
 
-/** The three choices of one permission: follow the units above, allow, refuse. The chosen one is filled (green for allow, grey otherwise) and every segment is 44 px tall below 1200, the whole width of its row there. It holds nothing: the screen says which is chosen. */
+/** The three choices of one permission: follow the units above, allow, refuse. The chosen one is filled (green for allow, grey otherwise), its text at the small body size, every segment 44 px tall below 1200, and the whole width of the block it is put in (the row gives it a fixed column on a PC and the full width under the label on a phone). It holds nothing: the screen says which is chosen. */
 export function PermissionChoice({
   label,
   value,
@@ -17,12 +17,11 @@ export function PermissionChoice({
   words: Record<Decision, string>;
   onChange: (value: Decision) => void;
 }) {
-  const phone = useMediaQuery(PHONE_QUERY);
   const press = useMediaQuery(PRESS_QUERY);
   return (
     <SegmentedControl
-      size="xs"
-      fullWidth={phone}
+      size="sm"
+      fullWidth
       aria-label={label}
       color={value === 'allow' ? TONES.success : 'gray'}
       styles={
