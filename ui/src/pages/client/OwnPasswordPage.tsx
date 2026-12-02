@@ -6,7 +6,7 @@ import { type PageProps, refusal } from '../../page';
 import { waitWords } from '../waitWords';
 import { ActionButton } from '../../components/atoms/ActionButton';
 import { FormMessage } from '../../components/molecules/FormMessage';
-import { OwnHead } from '../../components/organisms/OwnHead';
+import { OwnHead } from './OwnHead';
 
 const OUTCOME_WORDS = {
   changed: 'ownPassword.changed',
