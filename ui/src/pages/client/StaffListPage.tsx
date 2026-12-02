@@ -616,9 +616,9 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
   const phoneNarrowed =
     phoneChips.some((chip) => chip.value !== undefined) || criteria.q.trim() !== '';
   const sides = countsByStatus(everyone, seen, shownBy);
-  // The foot: the shown over everyone in the status chosen.
+  // The foot: the shown over everyone in the status chosen (every person under "all").
   const inStatus = everyone.filter(
-    (person) => person.archived === (seen.status === 'inactive'),
+    (person) => seen.status === 'all' || person.archived === (seen.status === 'inactive'),
   ).length;
   const groups: RowGroup[] = groupsOf(found, shownBy).map((group) => ({
     key: group.key,
@@ -918,7 +918,7 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
               ]}
               items={people.map(itemOf)}
               note={[
-                t('staff.noteShown', { shown: people.length, total: everyone.length }),
+                t('staff.noteShown', { shown: people.length, total: inStatus }),
                 ...(criteria.status === 'all' ? [t('staff.noteLeftLast')] : []),
               ]}
             />

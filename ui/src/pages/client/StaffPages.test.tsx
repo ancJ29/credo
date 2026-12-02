@@ -298,9 +298,17 @@ describe('the staff list', () => {
       screen.getByText(words.staff.summary.replace('{{working}}', '7').replace('{{left}}', '1')),
     ).toBeTruthy();
     expect(
-      screen.getByText(words.staff.noteShown.replace('{{shown}}', '7').replace('{{total}}', '8')),
+      screen.getByText(words.staff.noteShown.replace('{{shown}}', '7').replace('{{total}}', '7')),
     ).toBeTruthy();
     expect(screen.queryByText(words.staff.noteLeftLast)).toBeNull();
+
+    // the locked side counts against its own one person
+    await user.selectOptions(screen.getByLabelText(words.staff.status), words.staff.statusInactive);
+    expect(
+      await screen.findByText(
+        words.staff.noteShown.replace('{{shown}}', '1').replace('{{total}}', '1'),
+      ),
+    ).toBeTruthy();
 
     await user.selectOptions(screen.getByLabelText(words.staff.status), words.staff.statusAll);
 
