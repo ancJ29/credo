@@ -33,6 +33,7 @@ import { PALETTES } from './palettes';
 import { shadesOf } from './appTheme';
 import { PICTURE_ON_COLOUR } from './Photos';
 import { SAMPLES } from './samples';
+import { spokenName } from '../staffNames';
 import { dayOf, timeOf } from '../day';
 import { marksOf, priceOf } from '../number';
 
@@ -794,7 +795,7 @@ describe('Gallery', () => {
       '/passkey',
     );
     // 6. The root's passkeys line on the Sign-in tab, then its confirm, pressed open, at a PC's width.
-    const name = SAMPLES.en.person;
+    const name = spokenName({ name: SAMPLES.en.person, shortName: undefined });
     const panel = bodyOf('A person’s passkeys', false);
     expect(panel.getByRole('heading', { name: en.person.passkeysTitle })).toBeDefined();
     expect(panel.getByText(en.person.passkeysCount).parentElement?.textContent).toContain('2');

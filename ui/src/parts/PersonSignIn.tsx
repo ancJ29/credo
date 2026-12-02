@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { DetailField } from '../components/molecules/DetailField';
 import type { PageProps } from '../page';
+import { spokenName } from '../staffNames';
 
 import { TYPE } from '../design-system/tokens';
 import { PasskeysPanel } from './SignInPanels';
@@ -67,7 +68,7 @@ export function PersonSignIn({
         <PasskeysPanel
           page={page}
           id={employee.id}
-          name={employee.name}
+          name={spokenName(employee)}
           held={passkeys}
           onRemoved={onPasskeysRemoved}
         />

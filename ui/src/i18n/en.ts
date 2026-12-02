@@ -868,9 +868,9 @@ export const en = {
     passkeysSignOut: '{{name}} is signed out on all devices.',
     passkeysAgain:
       '{{name}} signs back in using another active method, then registers a new passkey.',
-    passkeysGone: 'Current passkeys are permanently deleted and cannot be restored.',
+    passkeysGone: 'Current passkeys are removed and cannot be restored.',
     passkeysRemove: 'Remove all passkeys',
-    passkeysConfirm: "Remove {{name}}'s passkeys",
+    passkeysConfirm: 'Remove all passkeys',
     passkeysCancel: 'Cancel',
     passkeysRemoved: 'Passkeys removed. {{name}} has been signed out everywhere.',
     passkeysFailed: "Couldn't remove passkeys. Please try again.",

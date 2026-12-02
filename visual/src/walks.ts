@@ -1723,7 +1723,7 @@ export const WALKS: Walk[] = [
           steps: [
             { press: 'person.tab.signIn' },
             { press: 'person.passkeysRemoveAll' },
-            { press: 'person.passkeysConfirm', with: { name: 'Nguyễn Thị Lan' } },
+            { press: 'person.passkeysConfirm' },
             { see: 'person.passkeysTitle' },
           ],
         },

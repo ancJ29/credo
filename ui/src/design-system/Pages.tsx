@@ -81,6 +81,7 @@ import { ColourButtons } from '../parts/ColourButtons';
 import { PALETTES } from './palettes';
 import { PICTURE, PICTURE_ON_COLOUR } from './Photos';
 import { SAMPLES, useLanguage } from './samples';
+import { spokenName } from '../staffNames';
 import { ICON_SIZES, TONES, TYPE, WEIGHTS } from './tokens';
 
 /** The day, the request and the photo the phone page's samples hold: no real person's. */
@@ -1083,7 +1084,7 @@ function PasskeyList({ state }: { state: 'list' | 'asked' | 'removed' | 'renamin
 /** The Sign-in tab's passkeys line on a person's page, the root's: how many they hold and the press that opens the confirm; `asked` opens the confirm over the page, drawn once pressed. */
 function PersonPasskeys({ asked }: { asked: boolean }) {
   const { t } = useTranslation();
-  const name = SAMPLES[useLanguage()].person;
+  const name = spokenName({ name: SAMPLES[useLanguage()].person, shortName: undefined });
   const [opened, setOpened] = useState(false);
   const close = () => setOpened(false);
   return (

@@ -780,7 +780,7 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
   await press(words.person.passkeysRemoveAll);
   await expect(
     page.getByRole('button', {
-      name: words.person.passkeysConfirm.replace('{{name}}', 'Nguyễn Thị Lan'),
+      name: words.person.passkeysConfirm,
       exact: true,
     }),
   ).toBeVisible();
@@ -791,9 +791,9 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
   await personNamed(page, 'Nguyễn Thị Lan', language);
   await tab(words.person.tab.signIn);
   await press(words.person.passkeysRemoveAll);
-  await press(words.person.passkeysConfirm.replace('{{name}}', 'Nguyễn Thị Lan'));
+  await press(words.person.passkeysConfirm);
   await expect(page.getByRole('status')).toHaveText(
-    words.person.passkeysRemoved.replace('{{name}}', 'Nguyễn Thị Lan'),
+    words.person.passkeysRemoved.replace('{{name}}', 'Lan'),
   );
   await at('staff-33-person-passkeys-removed');
 
