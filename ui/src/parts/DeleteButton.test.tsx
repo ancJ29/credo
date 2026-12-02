@@ -58,4 +58,14 @@ describe('DeleteButton', () => {
     await userEvent.click(screen.getByRole('button', { name: words.remove }));
     expect(onDelete).toHaveBeenCalledTimes(1);
   });
+
+  it('on a phone goes straight to the delete, with no sheet, where it will be refused', async () => {
+    atWidth('phone');
+    const onDelete = vi.fn();
+    draw(<DeleteButton name="Kho" label="Delete Kho" refused onDelete={onDelete} />);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Delete Kho' }));
+    expect(onDelete).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText(words.deleteGone.replace('{{name}}', 'Kho'))).toBeNull();
+  });
 });

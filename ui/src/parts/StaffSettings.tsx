@@ -141,6 +141,7 @@ function UnitList({ kind, drafts, onChange, nextKey, people, open, onOpen }: Lis
           <DeleteButton
             name={draft.name || title}
             disabled={people === null}
+            refused={working > 0}
             label={`${t('setup.remove')} ${draft.name}`}
             onDelete={() => {
               if (working > 0) return setRefused(draft.key);

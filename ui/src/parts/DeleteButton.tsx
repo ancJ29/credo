@@ -12,6 +12,7 @@ export function DeleteButton({
   label,
   word,
   disabled,
+  refused,
   onDelete,
 }: {
   /** What it deletes, for the sheet's title and its lines. */
@@ -21,6 +22,8 @@ export function DeleteButton({
   /** The button's words; "Xóa" when none is given. */
   word?: string;
   disabled?: boolean;
+  /** The delete will be refused: a press goes straight to `onDelete`, which says so, and no sheet asks to confirm what cannot happen. */
+  refused?: boolean;
   onDelete: () => void;
 }) {
   const { t } = useTranslation();
@@ -33,7 +36,7 @@ export function DeleteButton({
         meaning="danger"
         label={label}
         disabled={disabled}
-        onClick={phone ? () => setAsking(true) : onDelete}
+        onClick={phone && !refused ? () => setAsking(true) : onDelete}
       >
         {words}
       </ActionButton>
