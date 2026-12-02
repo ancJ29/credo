@@ -784,7 +784,7 @@ export const vi: Dictionary = {
     switchOffTitle: 'Khóa tài khoản của {{name}}?',
     switchOffSignOut: '{{name}} bị đăng xuất khỏi mọi thiết bị ngay và không đăng nhập được nữa.',
     switchOffKept: 'Hồ sơ, đơn hàng và lịch sử vẫn giữ nguyên.',
-    switchOffBack: 'Có thể mở khóa bất cứ lúc nào; {{name}} đăng nhập lại bằng mật khẩu cũ.',
+    switchOffBack: 'Có thể mở khóa bất cứ lúc nào; {{name}} đăng nhập lại bằng mã và mật khẩu cũ.',
     switchOffConfirm: 'Khóa tài khoản',
     switchOnTitle: 'Mở khóa tài khoản của {{name}}?',
     switchOnSignIn: '{{name}} đăng nhập lại được ngay, bằng mã và mật khẩu cũ.',

@@ -789,7 +789,7 @@ export const en = {
       "{{name}} will be signed out of all devices immediately and won't be able to sign in.",
     switchOffKept: 'Their record, orders, and history are preserved.',
     switchOffBack:
-      'The account can be unlocked at any time; {{name}} will sign in again with their previous password.',
+      'The account can be unlocked at any time; {{name}} will sign in again with their previous code and password.',
     switchOffConfirm: 'Lock account',
     switchOnTitle: "Unlock {{name}}'s account?",
     switchOnSignIn:
