@@ -1421,7 +1421,7 @@ export const ENTRIES: Entry[] = [
     name: 'PermissionChoice',
     kind: 'Forms',
     description:
-      'The three choices of one permission: follow the units above, allow, refuse. The chosen one is filled (green for allow, grey otherwise) and every segment is 44 px tall on a phone, the whole width of its row there. It holds nothing: the screen says which is chosen.',
+      'The three choices of one permission: follow the units above, allow, refuse. The chosen one is filled (green for allow, grey otherwise), its text the body’s small size, every segment 44 px tall on a phone, and the whole width of the block it is put in: the permission row gives it a fixed column on a PC and the full width under its label on a phone. It holds nothing: the screen says which is chosen.',
     props:
       'label: string · value: Decision · words: Record<Decision, string> · onChange: (value: Decision) => void',
     useWhen: [
