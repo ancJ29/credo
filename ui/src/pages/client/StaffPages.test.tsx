@@ -40,6 +40,23 @@ const openMore = () =>
   user.click(screen.getByRole('button', { name: new RegExp(words.addPerson.more) }));
 
 describe('the staff list', () => {
+  it('F11: at 1200 with the side menu open (a table about 920 px wide) the columns start within the table, the company’s own ones giving way, so no column is cut', async () => {
+    openApp('/staff');
+    await rowOf('Nguyễn Thị Lan');
+
+    const heads = screen.getAllByRole('columnheader');
+    const start = (head: HTMLElement) => Number.parseInt(head.style.width, 10);
+    expect(heads.reduce((sum, head) => sum + start(head), 0)).toBeLessThanOrEqual(920);
+    // the person, the status and the quick acts keep their room; the company's own columns give way
+    expect(start(heads[0])).toBeGreaterThanOrEqual(190);
+    for (const head of heads.slice(3, 5)) {
+      expect(Number.parseInt(head.style.minWidth, 10)).toBeLessThanOrEqual(80);
+    }
+    const lan = await rowOf('Nguyễn Thị Lan');
+    // a company's own value cut by the width has its whole text on hover
+    expect(within(lan).getAllByRole('cell')[3].style.textOverflow).toBe('ellipsis');
+  });
+
   it('The staff list shows each person’s name, code, department, position, phone and status chip, in code order; the status choice opens on Active and shows people who left or everyone', async () => {
     openApp('/staff');
 
