@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { WEIGHTS } from '../../design-system/tokens';
 import classes from './SettingsSection.module.css';
 
-/** One section of a group's page: its title (16 px, at the title weight), an optional line under it (beside it, at a tablet's width and wider, where `beside` says so), and what it holds. The page puts a hairline between sections, never a card around one. */
+/** One section of a group's page: its title (16 px, at the title weight), an optional line under it (beside it from 1280, in a column of its own at least 10 rem wide with a gap, where `beside` says so; under it below), and what it holds. The page puts a hairline between sections, never a card around one. */
 export function SettingsSection({
   title,
   line,
