@@ -617,7 +617,7 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
     await open(page, language, { path: '/staff', signIns: true });
     await personNamed(page, 'Trần Văn Hùng', language);
     await tab(words.person.tab.signIn);
-    await press(words.person.emailOpen);
+    await press(words.person.emailAdd);
     await typed(words.person.emailNew, 'hung@minh-phat.example');
     await press(words.parts.save);
     await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -697,7 +697,7 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
     const company = await open(page, language, { path: '/staff' });
     await personNamed(page, 'Trần Văn Hùng', language);
     await tab(words.person.tab.signIn);
-    await press(words.person.emailOpen);
+    await press(words.person.emailAdd);
     await typed(words.person.emailNew, 'hung@minh-phat.example');
     await press(words.parts.save);
     await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -776,11 +776,10 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
   // 32. The press to remove them all asks first.
   await open(page, language, { path: '/staff' });
   await personNamed(page, 'Nguyễn Thị Lan', language);
-  await tab(words.person.tab.signIn);
   await press(words.person.passkeysRemoveAll);
   await expect(
     page.getByRole('button', {
-      name: words.person.passkeysConfirm.replace('{{name}}', 'Nguyễn Thị Lan'),
+      name: words.person.passkeysConfirm,
       exact: true,
     }),
   ).toBeVisible();
@@ -789,11 +788,10 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
   // 33. Removed: the person is signed out everywhere, said by name.
   await open(page, language, { path: '/staff' });
   await personNamed(page, 'Nguyễn Thị Lan', language);
-  await tab(words.person.tab.signIn);
   await press(words.person.passkeysRemoveAll);
-  await press(words.person.passkeysConfirm.replace('{{name}}', 'Nguyễn Thị Lan'));
+  await press(words.person.passkeysConfirm);
   await expect(page.getByRole('status')).toHaveText(
-    words.person.passkeysRemoved.replace('{{name}}', 'Nguyễn Thị Lan'),
+    words.person.passkeysRemoved.replace('{{name}}', 'Lan'),
   );
   await at('staff-33-person-passkeys-removed');
 
@@ -986,7 +984,7 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
   await open(page, language, { path: '/staff', signIns: true, cue: 'setEmail:503' });
   await personNamed(page, 'Trần Văn Hùng', language);
   await tab(words.person.tab.signIn);
-  await press(words.person.emailOpen);
+  await press(words.person.emailAdd);
   await typed(words.person.emailNew, 'hung@minh-phat.example');
   if (FULL()) {
     await page.route(EMAIL_SAVE, (route) =>

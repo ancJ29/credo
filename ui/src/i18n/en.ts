@@ -730,7 +730,6 @@ export const en = {
   person: {
     basic: 'Basic information',
     contacts: 'Contact details',
-    signInName: 'Login username',
     name: 'Full name',
     code: 'Staff code',
     phone: 'Phone number',
@@ -790,7 +789,7 @@ export const en = {
       "{{name}} will be signed out of all devices immediately and won't be able to sign in.",
     switchOffKept: 'Their record, orders, and history are preserved.',
     switchOffBack:
-      'The account can be unlocked at any time; {{name}} will sign in again with their previous password.',
+      'The account can be unlocked at any time; {{name}} will sign in again with their previous code and password.',
     switchOffConfirm: 'Lock account',
     switchOnTitle: "Unlock {{name}}'s account?",
     switchOnSignIn:
@@ -838,6 +837,8 @@ export const en = {
     signInReadyEmail: 'Sign in using code {{code}} or email {{email}} with a password.',
     emailTitle: 'Login email',
     emailOpen: 'Login email…',
+    emailAdd: 'Add email',
+    emailChange: 'Change email',
     emailText:
       'Alternative sign-in identifier. No notification emails will be sent to this address.',
     emailNone: 'No email linked.',
@@ -869,9 +870,9 @@ export const en = {
     passkeysSignOut: '{{name}} is signed out on all devices.',
     passkeysAgain:
       '{{name}} signs back in using another active method, then registers a new passkey.',
-    passkeysGone: 'Current passkeys are permanently deleted and cannot be restored.',
+    passkeysGone: 'Current passkeys are removed and cannot be restored.',
     passkeysRemove: 'Remove all passkeys',
-    passkeysConfirm: "Remove {{name}}'s passkeys",
+    passkeysConfirm: 'Remove all passkeys',
     passkeysCancel: 'Cancel',
     passkeysRemoved: 'Passkeys removed. {{name}} has been signed out everywhere.',
     passkeysFailed: "Couldn't remove passkeys. Please try again.",
@@ -887,7 +888,8 @@ export const en = {
     licenceExpired: 'Expired',
     licenceShown: '{{number}} · Class {{class}}',
     passkeysAsk: "Remove all of {{name}}'s passkeys?",
-    passkeysRemoveAll: 'Remove all passkeys…',
+    passkeysRemoveAll: 'Remove all passkeys',
+    passkeysLine: 'Signs the person out of every device and cannot be undone',
   },
   history: {
     title: 'History',

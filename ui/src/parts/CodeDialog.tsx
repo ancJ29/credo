@@ -7,9 +7,9 @@ import {
 import { Stack, Text, TextInput } from '@mantine/core';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { DetailField } from '../components/molecules/DetailField';
 import { FormMessage } from '../components/molecules/FormMessage';
 import { Dialog } from '../components/organisms/Dialog';
-import { TOKENS } from '../design-system/tokens';
 import { type PageProps, refusal } from '../page';
 import { spokenName } from '../staffNames';
 
@@ -83,12 +83,7 @@ export function CodeDialog({
         <FormMessage kind="warning" standing title={t('person.codeWarnTitle')}>
           <Text>{t('person.codeWarn', { name: spokenName(person) })}</Text>
         </FormMessage>
-        <TextInput
-          label={t('person.codeCurrent')}
-          value={person.code}
-          readOnly
-          styles={{ input: TOKENS.codeFace }}
-        />
+        <DetailField label={t('person.codeCurrent')} value={person.code} />
         <TextInput
           label={t('person.codeNew')}
           autoCapitalize="characters"
