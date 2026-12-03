@@ -1,3 +1,32 @@
+/* A section: its head over its body, with a gap from the tokens. From 1280, where it is `split`, the head and the body are the grid's two areas side by side: the head in a fixed column of 18 rem, the body in the rest of the page's width. */
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-md);
+}
+
+.body {
+  min-width: 0;
+}
+
+@media (min-width: 80em) {
+  .section[data-split='true'] {
+    display: grid;
+    grid-template-columns: 18rem minmax(0, 1fr);
+    grid-template-areas: 'head body';
+    column-gap: var(--mantine-spacing-lg);
+    align-items: start;
+  }
+
+  .section[data-split='true'] > .sectionHead {
+    grid-area: head;
+  }
+
+  .section[data-split='true'] > .body {
+    grid-area: body;
+  }
+}
+
 /* A section's title with its line: under the title below 1280 (a page's column is narrow there), and from 1280 beside it in a column of its own, never narrower than 10 rem, with a gap between them from the tokens. */
 .sectionHead {
   display: flex;

@@ -7,7 +7,6 @@ import { PageHeader } from '../components/organisms/PageHeader';
 import { SaveBar } from '../components/organisms/SaveBar';
 import { TONES, WEIGHTS } from '../design-system/tokens';
 import { SAVED_SHOWN_MS } from '../settingsGroups';
-import classes from './settings.module.css';
 
 /** Clears an outcome that reads `saved` after the mark has been shown for `SAVED_SHOWN_MS`; `clear` is the state's own setter, so it is the same every render. */
 export function useSavedFades(outcome: string | null, clear: (outcome: null) => void) {
@@ -71,7 +70,7 @@ export function TicksPage({
       {message && <FormMessage kind={message.kind}>{message.text}</FormMessage>}
       <form onSubmit={onSubmit}>
         <Stack gap="lg">
-          <div className={classes.page}>{children}</div>
+          {children}
           {changed.length > 0 && (
             <SaveBar
               subject={subject}

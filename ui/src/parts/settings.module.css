@@ -59,11 +59,6 @@
   flex: none;
 }
 
-/* A group's page held to one column's width, as Branding's form is. */
-.page {
-  max-width: 600px;
-}
-
 /* The sections of a group's page are divided by a hairline, not drawn as cards. */
 .sections > * + * {
   border-top: 1px solid var(--credo-border);
@@ -81,8 +76,7 @@
 
 @media (min-width: 80em) {
   .group {
-    grid-template-columns: minmax(0, 600px) 340px;
-    justify-content: space-between;
+    grid-template-columns: minmax(0, 1fr) 340px;
     grid-template-areas: 'cards preview';
   }
 
@@ -100,7 +94,6 @@
 .cards {
   grid-area: cards;
   min-width: 0;
-  max-width: 600px;
 }
 
 /* The pictures: a 2 by 2 grid of tiles, and on a phone one list of rows. */

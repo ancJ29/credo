@@ -38,4 +38,27 @@ describe('SettingsSection', () => {
       screen.getByText('How numbers are written').parentElement?.getAttribute('data-beside'),
     ).toBe('true');
   });
+
+  it('marks the section `split` only when asked, its head and its body the two areas of the grid', () => {
+    const plain = draw(
+      <SettingsSection title="Numbering" line="How">
+        <p>Inside</p>
+      </SettingsSection>,
+    );
+    expect(
+      screen.getByRole('heading', { level: 3 }).closest('section')?.dataset.split,
+    ).toBeUndefined();
+    plain.unmount();
+
+    draw(
+      <SettingsSection title="Numbering" line="How" split>
+        <p>Inside</p>
+      </SettingsSection>,
+    );
+    const section = screen.getByRole('heading', { level: 3 }).closest('section');
+    expect(section?.dataset.split).toBe('true');
+    expect(section?.children).toHaveLength(2);
+    expect(section?.children[0]?.textContent).toContain('Numbering');
+    expect(section?.children[1]?.textContent).toBe('Inside');
+  });
 });

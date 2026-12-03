@@ -11,7 +11,7 @@ export function LanguagesPage({ draft, change }: GroupPageProps) {
   const { t } = useTranslation();
   return (
     <Stack gap="lg" className={classes.sections}>
-      <SettingsSection title={t('settings.languages')}>
+      <SettingsSection title={t('settings.languages')} split>
         <Checkbox.Group
           value={draft.languages}
           onChange={(languages) =>
@@ -36,6 +36,7 @@ export function LanguagesPage({ draft, change }: GroupPageProps) {
         </Checkbox.Group>
       </SettingsSection>
       <SettingsSection
+        split
         title={t('settings.defaultLanguage')}
         line={t('settings.defaultLanguageHint')}
       >

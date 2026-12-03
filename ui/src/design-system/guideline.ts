@@ -2690,6 +2690,11 @@ export const GUIDELINE: {
           is: 'meaning',
           line: 'That the line sits beside the title where the width allows, not under it.',
         },
+        {
+          prop: 'split',
+          is: 'meaning',
+          line: 'That, from 1280, the section is two columns: its title and line at the left in a column of 18 rem, what it holds at the right in the rest of the page’s width. Set on every page with no preview beside it; a page with one stacks its sections.',
+        },
         { prop: 'children', is: 'content', line: 'What is inside: the section’s fields.' },
       ],
       decides: [{ what: 'The title’s weight.', from: [{ table: 'WEIGHTS', key: 'title' }] }],
@@ -2702,6 +2707,10 @@ export const GUIDELINE: {
         { name: 'Title only', line: 'The name over what the section holds.' },
         { name: 'With a line', line: 'The name with its line under it.' },
         { name: 'With a line beside', line: 'The line beside the name where the width allows.' },
+        {
+          name: 'Two columns',
+          line: 'The name and its line at the left, what the section holds at the right, from 1280.',
+        },
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/components/atoms/SettingsSection.test.tsx' },
