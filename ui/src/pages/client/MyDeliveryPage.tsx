@@ -1,7 +1,7 @@
 import {
   type DeliveryDoc,
   type Language,
-  normalizePhone,
+  normalisePhone,
   phoneShown,
   photoAddressRequestOf,
 } from '@credo/shared';
@@ -28,7 +28,7 @@ function WhereTo({ customer }: { customer: DeliveryDoc['request']['customer'] })
       <Text {...TYPE.bodyStrong}>{customer.name}</Text>
       {typeof phone === 'string' && phone !== '' && (
         <Text>
-          <Anchor href={`tel:${normalizePhone(phone)}`}>
+          <Anchor href={`tel:${normalisePhone(phone)}`}>
             {t('myDeliveries.call', { phone: phoneShown(phone) })}
           </Anchor>
         </Text>

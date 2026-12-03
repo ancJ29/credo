@@ -9,7 +9,7 @@ import {
   IMPORT_MAX_ROWS,
   type Language,
   normaliseEmployeeCode,
-  normalizePhone,
+  normalisePhone,
   phoneIsValid,
   phoneShown,
   priceSchema,
@@ -238,7 +238,7 @@ export function readList(kind: ListKind, table: Table, taken: ReadonlySet<string
     else if (taken.has(code)) problems.push({ kind: 'code-taken', code });
     else if (given.has(code)) problems.push({ kind: 'code-twice', code });
     // A phone cell is read by the one phone rule, as the staff import reads it.
-    const phone = normalizePhone(cell('phone'));
+    const phone = normalisePhone(cell('phone'));
     if (phone !== '' && !phoneIsValid(phone)) problems.push({ kind: 'phone' });
     const extra: Record<string, unknown> = {};
     for (const key of ['phone', 'address', 'note'] as const) {

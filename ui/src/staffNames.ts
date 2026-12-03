@@ -1,4 +1,4 @@
-import { normalizePhone, type Employee, type StaffSetup, type UnitLink } from '@credo/shared';
+import { normalisePhone, type Employee, type StaffSetup, type UnitLink } from '@credo/shared';
 
 /** A unit's name as the setup holds it now, so a rename follows the person; a unit since removed
  * reads as none (the saved name stays in the record, and the filters and groups read it the same). */
@@ -32,7 +32,7 @@ export const shortNameShown = (person: Pick<Employee, 'name' | 'shortName'>) => 
 
 /** The address a call to this number follows, in digits, or nothing where no digit is left: the one place a `tel:` is made for the staff's pages. */
 export const callHref = (phone: string) => {
-  const dialled = normalizePhone(phone);
+  const dialled = normalisePhone(phone);
   return dialled === '' ? undefined : `tel:${dialled}`;
 };
 
