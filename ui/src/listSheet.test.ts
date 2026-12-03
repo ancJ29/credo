@@ -91,11 +91,9 @@ describe('the template', () => {
 
 describe('reading a file', () => {
   it('A customer needs a code and a name; a product a code, a name, a unit and a price; a row missing one is refused, naming it', () => {
-    expect(problems(customers(['KH-1', '', '0900000001'], ['', 'Có tên'], ['KH-3', 'Đủ']))).toEqual([
-      ['name'],
-      ['code-missing'],
-      [],
-    ]);
+    expect(problems(customers(['KH-1', '', '0900000001'], ['', 'Có tên'], ['KH-3', 'Đủ']))).toEqual(
+      [['name'], ['code-missing'], []],
+    );
     expect(
       problems(
         products(
