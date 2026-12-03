@@ -374,8 +374,7 @@ export const en = {
     linkTitle: 'New invite link for {{name}}',
     linkIntroActive:
       'For {{name}}, who lost their passkeys. Creating this link invalidates earlier links and resets existing passkeys upon enrollment.',
-    linkIntroInvited:
-      "For {{name}}, who hasn't joined yet. Creating a new link immediately revokes previous invite links.",
+    linkIntroInvited: 'Earlier invite links stop working at once.',
     linkTouch: 'Passkey required to generate invite link.',
     linkMake: 'Generate link',
     linkMadeTitle: 'New invite link generated',

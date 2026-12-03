@@ -373,8 +373,7 @@ export const vi: Dictionary = {
     linkTitle: 'Đường dẫn mời mới cho {{name}}',
     linkIntroActive:
       'Dành cho {{name}} bị mất khóa truy cập. Tạo đường dẫn này sẽ vô hiệu hóa các đường dẫn cũ và đặt lại khóa truy cập khi đăng ký.',
-    linkIntroInvited:
-      'Dành cho {{name}} chưa tham gia. Tạo đường dẫn mới sẽ vô hiệu hóa ngay các đường dẫn mời trước đó.',
+    linkIntroInvited: 'Các đường dẫn mời trước đó sẽ hết hiệu lực ngay.',
     linkTouch: 'Cần xác thực khóa truy cập để tạo đường dẫn mời.',
     linkMake: 'Tạo đường dẫn',
     linkMadeTitle: 'Đã tạo đường dẫn mời mới',
