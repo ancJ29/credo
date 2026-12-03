@@ -147,12 +147,11 @@ describe('Settings › Staff', () => {
     }
   });
 
-  it('Each open unit heads its ticks with whose they are, and the sections say which permission beats which and where a position’s are set', async () => {
+  it('Each open unit heads its ticks with whose they are, and the sections say which permission beats which, with no line on how the page saves', async () => {
     openApp(PATH);
     await title();
-    expect(screen.getByText(words.setup.positionsLine)).toBeTruthy();
     expect(screen.getByText(words.setup.departmentsLine)).toBeTruthy();
-    expect(screen.getByText(new RegExp(words.settings.savesWithBar.slice(0, 20)))).toBeTruthy();
+    expect(screen.queryByText(new RegExp(words.settings.savesWithBar.slice(0, 20)))).toBeNull();
     const department = await opened('Kho');
     expect(department.getByText(words.setup.permsDepartment)).toBeTruthy();
     await user.click(screen.getByRole('button', { name: edit('Nhân viên') }));
@@ -251,7 +250,7 @@ describe('Settings › Staff', () => {
     const own = DEMO_STAFF_SETUP.customFields![0];
 
     const row = await opened(own.label.vi);
-    expect(row.getByRole('textbox', { name: /^Field key/ })).toBeTruthy();
+    expect(row.getByRole('textbox', { name: /^Field code/ })).toBeTruthy();
     const tick = screen.getByRole<HTMLInputElement>('checkbox', {
       name: `${words.setup.ownInList}: ${own.label.vi}`,
     });
@@ -261,7 +260,7 @@ describe('Settings › Staff', () => {
 
     await user.click(screen.getByRole('button', { name: words.setup.ownAdd }));
     const fresh = within(screen.getByRole('group', { name: edit(words.setup.newField) }));
-    await user.type(fresh.getByRole('textbox', { name: /^Field key/ }), 'shoe');
+    await user.type(fresh.getByRole('textbox', { name: /^Field code/ }), 'shoe');
     await user.type(fresh.getByRole('textbox', { name: /^Vietnamese label/ }), 'Giày');
     await user.type(fresh.getByRole('textbox', { name: /^English label/ }), 'Shoe');
     await user.click(save());
@@ -353,7 +352,7 @@ describe('Settings › Staff', () => {
     );
     expect(needs(staffRow)).toHaveLength(1);
     await user.click(
-      within(staff(words.permissions.staff_canView)).getByText(words.permissions.follow),
+      within(staff(words.permissions.staff_canView)).getByText(words.permissions.followDepartment),
     );
     expect(needs(staffRow)).toHaveLength(0);
   });
@@ -417,7 +416,7 @@ describe('Settings › Staff', () => {
     const manager = (await opened('Quản lý')).getByRole('radiogroup', {
       name: `Quản lý: ${words.permissions.staff_canDelete}`,
     });
-    await user.click(within(manager).getByText(words.permissions.follow));
+    await user.click(within(manager).getByText(words.permissions.followDepartment));
     await user.click(save());
 
     expect(await screen.findByText(words.setup.saved)).toBeTruthy();

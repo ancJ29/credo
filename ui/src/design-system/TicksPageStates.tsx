@@ -30,7 +30,6 @@ function Ticks({ state }: { state: 'changed' | 'saved' | 'failed' }) {
         message={
           state === 'failed' ? { kind: 'error', text: t('operator.switchesFailed') } : undefined
         }
-        subject={t('operator.staffSwitches')}
         changed={state === 'saved' ? [] : [t('setup.fieldPhoto'), t('setup.fieldPersonalPhone')]}
         busy={false}
         onUndo={() => undefined}

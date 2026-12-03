@@ -161,11 +161,7 @@ describe('ColumnMenu', () => {
       <ColumnMenu column="Day" formula={formula({ typed: '>=01/01/2025' })} onFormula={apply} />,
     );
     await userEvent.click(button('Filter by Day (filtered)'));
-    for (const line of [
-      'Signs: =  <>  >  <  >=  <=',
-      'Example: >=01/01/2025 and <01/01/2026',
-      '= is a blank cell, <> a filled one',
-    ])
+    for (const line of ['Example: >=01/01/2025 and <01/01/2026', '= empty, <> not empty'])
       expect(screen.getByText(line, { normalizer: (text) => text })).toBeTruthy();
     const box = screen.getByRole('textbox', { name: 'Formula' });
     await userEvent.clear(box);

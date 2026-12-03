@@ -104,7 +104,7 @@ export function PermissionEditor({ layer, onChange, mode, below, label, from, gr
             label={`${label}: ${t(PERMISSION_LABEL[id])}`}
             value={layer[id] === undefined ? 'follow' : layer[id] ? 'allow' : 'refuse'}
             words={{
-              follow: t('permissions.follow'),
+              follow: t(below ? 'permissions.follow' : 'permissions.followDepartment'),
               allow: t('permissions.allow'),
               refuse: t('permissions.refuse'),
             }}

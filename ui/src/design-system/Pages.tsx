@@ -715,7 +715,6 @@ function Choose() {
         <Stack gap="lg">
           <Stack gap="xs" align="flex-start">
             <ActionButton meaning="other">{t('import.template')}</ActionButton>
-            <Text {...TYPE.caption}>{t('import.templateHint')}</Text>
           </Stack>
           <TextInput
             type="file"
@@ -1121,11 +1120,7 @@ function PersonPasskeys({ asked }: { asked: boolean }) {
         confirm={{
           tone: 'danger',
           icon: <IconFingerprint size={ICON_SIZES.mark} />,
-          lines: [
-            t('person.passkeysSignOut', { name }),
-            t('person.passkeysAgain', { name }),
-            t('person.passkeysGone'),
-          ],
+          lines: [t('person.passkeysSignOut', { name }), t('person.passkeysGone')],
         }}
       />
     </Stack>
@@ -1194,7 +1189,6 @@ function RecordPage({ state }: { state: 'read' | 'editing' | 'lost' | 'phone' })
       </SectionCard>
       {editing && changed && (
         <SaveBar
-          subject={words.person}
           fields={[t('person.phone')]}
           problem={null}
           busy={false}
@@ -1315,7 +1309,6 @@ function SettingsPage({ state }: { state: 'basics' | 'saved' | 'refused' | 'form
       <BackLink href={settingsAddress()}>{t('settings.title')}</BackLink>
       <PageHeader
         title={t('settings.titleIn', { group: t('settings.group.branding.name') })}
-        subtitle={`${t('settings.group.branding.line')} ${t('settings.savesWithPictures')}`}
         actions={state === 'saved' && <Text role="status">{t('settings.savedMark')}</Text>}
       />
       {state === 'refused' && <FormMessage kind="error">{t('settings.saveRefused')}</FormMessage>}

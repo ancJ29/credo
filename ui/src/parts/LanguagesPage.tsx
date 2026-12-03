@@ -35,11 +35,7 @@ export function LanguagesPage({ draft, change }: GroupPageProps) {
           </Stack>
         </Checkbox.Group>
       </SettingsSection>
-      <SettingsSection
-        split
-        title={t('settings.defaultLanguage')}
-        line={t('settings.defaultLanguageHint')}
-      >
+      <SettingsSection split title={t('settings.defaultLanguage')}>
         <Select
           aria-label={t('settings.defaultLanguage')}
           value={draft.defaultLanguage}

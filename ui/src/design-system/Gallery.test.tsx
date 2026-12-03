@@ -819,7 +819,7 @@ describe('Gallery', () => {
     const panel = bodyOf('A person’s passkeys', false);
     expect(panel.getByRole('heading', { name: en.person.passkeysTitle })).toBeDefined();
     expect(panel.getByText(en.person.passkeysCount).parentElement?.textContent).toContain('2');
-    expect(panel.getByText(en.person.passkeysText.replace('{{name}}', name))).toBeDefined();
+    expect(panel.getByText(en.person.passkeysText.replaceAll('{{name}}', name))).toBeDefined();
     expect(panel.getByRole('button', { name: en.person.passkeysRemoveAll })).toBeDefined();
     expect(panel.queryByRole('button', { name: en.person.passkeysCancel })).toBeNull();
     const theirs = bodyOf('Their removal asked', false);
@@ -1129,7 +1129,7 @@ describe('Gallery', () => {
     await waitFor(() => expect(state('A countdown').queryByRole('dialog')).toBeNull());
 
     const confirm = await press('A confirm');
-    expect(confirm.getAllByRole('listitem')).toHaveLength(3);
+    expect(confirm.getAllByRole('listitem')).toHaveLength(2);
     expect(confirm.getByRole('button', { name: words.person.switchOffConfirm })).toBeDefined();
     await userEvent.click(confirm.getByRole('button', { name: words.parts.cancel }));
     await waitFor(() => expect(state('A confirm').queryByRole('dialog')).toBeNull());
@@ -1226,7 +1226,7 @@ describe('Gallery', () => {
     expect(stateNames()).toEqual(['Changes', 'A problem']);
     const changes = barIn('Changes');
     expect(changes.getByTestId('save-bar').textContent).toContain(
-      `2 thay đổi chưa lưu trong ${SAMPLES.vi.person}: ${words.person.phone}, ${words.person.note}`,
+      `2 thay đổi chưa lưu: ${words.person.phone}, ${words.person.note}`,
     );
     // Undo in a sample does nothing
     await userEvent.click(changes.getByRole('button', { name: words.settings.undo }));
@@ -3107,7 +3107,7 @@ describe('Gallery', () => {
     expect(choose.queryByRole('table')).toBeNull();
     // 2. The preview: the count of what will be added, each row's result in its meaning's tone.
     const preview = figure('The preview');
-    expect(preview.getByText('2 of 3 rows ready to import. 1 rows have errors.')).toBeDefined();
+    expect(preview.getByText('2 rows ready, 1 with errors.')).toBeDefined();
     const ready = preview.getAllByText('Ready to import');
     expect(ready).toHaveLength(2);
     for (const one of ready)

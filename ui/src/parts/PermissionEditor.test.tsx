@@ -145,6 +145,18 @@ describe('PermissionEditor', () => {
     expect(screen.getAllByRole('radiogroup')).toHaveLength(9);
   });
 
+  it('a position’s choice follows the department alone, and a person’s follows the department and the position', () => {
+    const { unmount } = draw(
+      <PermissionEditor mode="each" label="Position" layer={{}} onChange={vi.fn()} />,
+    );
+    expect(screen.getAllByText(words.permissions.followDepartment).length).toBeGreaterThan(0);
+    expect(screen.queryByText(words.permissions.follow)).toBeNull();
+    unmount();
+    each();
+    expect(screen.getAllByText(words.permissions.follow).length).toBeGreaterThan(0);
+    expect(screen.queryByText(words.permissions.followDepartment)).toBeNull();
+  });
+
   it('draws no heading and no source when given neither, as Settings draws it', () => {
     each();
 

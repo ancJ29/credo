@@ -30,7 +30,6 @@ export function TicksPage({
   back,
   saved,
   message,
-  subject,
   changed,
   busy,
   onUndo,
@@ -44,8 +43,7 @@ export function TicksPage({
   saved: boolean;
   /** What the last save said, in a message above the ticks; none draws none. */
   message?: { kind: 'success' | 'error' | 'warning'; text: string };
-  /** The group the bar names, and the ticks that differ from what is saved, each by its name; none hides the bar. */
-  subject: string;
+  /** The ticks that differ from what is saved, each by its name; none hides the bar. */
   changed: readonly string[];
   busy: boolean;
   onUndo: () => void;
@@ -72,13 +70,7 @@ export function TicksPage({
         <Stack gap="lg">
           {children}
           {changed.length > 0 && (
-            <SaveBar
-              subject={subject}
-              fields={changed}
-              problem={null}
-              busy={busy}
-              onUndo={onUndo}
-            />
+            <SaveBar fields={changed} problem={null} busy={busy} onUndo={onUndo} />
           )}
         </Stack>
       </form>

@@ -73,7 +73,6 @@ export function BrandingPreview({
           </span>
           <span style={{ flex: 1 }}>
             <Text fw={WEIGHTS.emphasis}>{t('settings.preview')}</Text>
-            <Text {...TYPE.caption}>{t('settings.previewOpenLine')}</Text>
           </span>
           <IconChevronDown size={18} aria-hidden />
         </UnstyledButton>

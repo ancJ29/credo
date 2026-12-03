@@ -286,7 +286,6 @@ function FormulaForm({
   };
   const enter = useEnter(apply);
   const hints: ReactNode[] = [
-    t('column.formulaSigns'),
     t(kind === 'date' ? 'column.formulaDay' : 'column.formulaNumber'),
     t('column.formulaBlank'),
   ];
