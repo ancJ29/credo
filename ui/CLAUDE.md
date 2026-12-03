@@ -15,7 +15,9 @@ How it behaves, which a person at a screen can be surprised by:
   is mounted in the one file that serves its address. What both apps import is common, and the
   repo records it nowhere but in those two files' imports
   ([open item 166](../docs/open-items.md)).
-- **A name, bound, width or wire shape belongs in `shared/`**, not declared here.
+- **A name, bound, width or wire shape that another package reads, or that must agree with a value there (a server's
+  limit), belongs in `shared/`**, not declared here. One that only the UI reads is declared once in `ui/`, and never in
+  `design-system/` unless it is part of the look.
 - **A rule the server must hold belongs in `bff/`;** a screen never guards.
 - **`ui/frame-mock/` and `ui/signin-mock/` are static looks, outside lint,** not product code.
 
@@ -73,8 +75,9 @@ or in `frame/` when importers stand on both sides (`ui/src/frame/frame.module.cs
 
 ## The file to copy
 
-- **A screen:** `ui/src/pages/client/ListPage.tsx`'s `ListPage`, which takes `PageProps`, reads through `useLoad`
-  and draws through `Loaded`; for a form, `ui/src/parts/ProductForm.tsx`'s `ProductForm`.
+- **A screen:** `ui/src/pages/client/ListPage.tsx`'s `ListPage`, which takes `PageProps`, reads through `useCopy`
+  and draws through `Loaded`. A list the browser keeps a copy of is read through `useCopy`
+  (`ui/src/copies.ts`); every other read goes through `useLoad` and `<Loaded>`; there is no third way; for a form, `ui/src/parts/ProductForm.tsx`'s `ProductForm`.
 - **A second kind of record:** an entry in `ui/src/listSheet.ts`'s `LISTS`, and one entry in each
   record keyed by the kind in `ui/src/pages/client/RecordPage.tsx`'s `RecordPage` and
   `ui/src/pages/client/AddRecordPage.tsx`'s `AddRecordPage`; never a copy of a page. A list page
@@ -97,7 +100,11 @@ by these headings.
 - **Before a new screen**: any new screen, for the places it touches beyond its own file.
 - **Server data and client state**: a screen that reads, keeps or re-reads server data.
 - **The winner, named**: a form reporting a refusal; a screen reaching its data other than by
-  `PageProps`.
+  `PageProps`; a part asking its width, which it does with `useMatches(node, query)`, since
+  `useMediaQuery` reads the page's window, not the frame's.
+- **A typing test**: a test that types, which sets up `userEvent.setup({ delay: null })`, since a bare
+  `userEvent.type` fails under load; an eslint `no-restricted-syntax` rule on a bare `userEvent.type` call holds
+  it (open item 27).
 - **One home for one decision**: a second kind of an existing screen, or a name or status meaning
   written out again.
 - **The patterns to copy**: a new call to the back end, or any `fetch` in a component.
@@ -115,8 +122,6 @@ by these headings.
   first; an operator belongs to no company (`ui/src/App.tsx`'s `App`).
 - **The two `main.tsx` entries are outside the 100 %,** held by tests elsewhere
   (`ui/vitest.config.ts`'s comment); logic put in one is unchecked.
-- **A typing test fails under load:** use `userEvent.setup({ delay: null })`, and paste where
-  keystrokes are not the subject ([open item 27](../docs/open-items.md)).
 - **The icon strip's tip is held by a test that reads `ui/src/frame/frameLook.module.css` as text,**
   since jsdom has no computed styles; a reformat of that file breaks it
   ([open item 95](../docs/open-items.md)).
@@ -126,3 +131,6 @@ by these headings.
 - The big picture: [`architecture.md`](../docs/architecture.md#at-a-glance).
 - The cross-package rules: [`code.md`](../docs/conventions/code.md).
 - The sibling to copy: [`bff/CLAUDE.md`](../bff/CLAUDE.md), the other half of the same wire.
+
+Revised 2026-12-03, the human's words "all yes" to the week's review (`useCopy` is the way a kept list is read, a part asks
+its width with `useMatches`, a bound only the UI reads stays in `ui/`, the typing test is a rule held by eslint).
