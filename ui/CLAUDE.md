@@ -68,7 +68,7 @@ A test sits beside its subject, and beside the app where the subject is the app
 (`ui/src/App.test.tsx`). A flow test with no source of its name (`ui/src/pages/client/Access.test.tsx`,
 `ui/src/pages/operator/OperatorWalk.test.tsx`) sits in the directory of the screens it walks, and one
 that walks the frame or the dictionary sits in `frame/` or `i18n/` (`ui/src/i18n/words.test.tsx`). A
-stylesheet sits with the one directory that imports it (`ui/src/pages/client/staffList.module.css`),
+stylesheet sits with the one directory that imports it (`ui/src/components/molecules/FilterBar.module.css`),
 or in `frame/` when importers stand on both sides (`ui/src/frame/frame.module.css`).
 
 ## The file to copy

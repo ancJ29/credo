@@ -579,9 +579,13 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
       await expect(page.getByRole('dialog')).toHaveCount(0);
     } else {
       await typed(words.staff.search, 'phong');
+      // Below 1200 the position sits in "Thêm"; from a PC it is on the line.
+      if (width < 1200) await press(words.staff.filterMore);
+      // The role query skips the line's hidden copy of the select, so the popover's is the one.
       await page
-        .getByLabel(words.staff.filterPosition, { exact: true })
+        .getByRole('combobox', { name: words.staff.filterPosition, exact: true })
         .selectOption({ label: 'Quản lý' });
+      if (width < 1200) await page.keyboard.press('Escape');
     }
     await expect(
       page.getByRole('main').getByRole('button', { name: 'Nguyễn Thị Lan', exact: true }),

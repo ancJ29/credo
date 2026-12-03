@@ -354,6 +354,8 @@ export const GUIDELINE: {
         'A person’s avatar on their own page, where it is the picture shown large. 96 px.',
       avatarPagePhone:
         'A person’s avatar on their own page on a phone, at the left of their name. 64 px.',
+      searchLeast:
+        'The least a list’s search box is drawn wide, so its hint reads and a row of many filters never squeezes it. 240 px.',
     },
     tones: {
       danger: 'Something failed or will destroy: an error, a delete’s last step.',
@@ -2992,6 +2994,55 @@ export const GUIDELINE: {
       used: true,
     },
     {
+      part: 'FilterBar',
+      takes: [
+        {
+          prop: 'search',
+          is: 'content',
+          line: 'The list’s search box, drawn first and taking the free width.',
+        },
+        {
+          prop: 'filters',
+          is: 'content',
+          line: 'The filters, each its key, its name, the control that draws it, whether it is set, and where it sits: always in the row, in the row from a PC and in “More” below it, or in “More” only.',
+        },
+      ],
+      decides: [
+        {
+          what: 'The least width of the search box.',
+          from: [{ table: 'SIZES', key: 'searchLeast' }],
+        },
+        { what: 'The gap between the controls.', from: [{ table: 'SPACING', key: 'sm' }] },
+        { what: 'The badge’s colour.', from: [{ table: 'TONES', key: 'danger' }] },
+        {
+          what: 'A filter’s name above it in the popover.',
+          from: [{ table: 'TYPE', key: 'fieldLabel' }],
+        },
+        { what: 'The button’s icon.', from: [{ table: 'ICON_SIZES', key: 'button' }] },
+      ],
+      fixes: [
+        'One line that never wraps: the search takes the free width and is never drawn narrower than its least, so a row of many filters moves its filters into “More” rather than squeeze it.',
+        'Which filters sit in the row is the stylesheet’s, by width (the break at 1200 px): a filter is drawn once at each width, the row’s copy and the popover’s copy each shown at theirs.',
+        '“More” (a sliders icon and the word) is drawn only where filters are left over; a badge on it counts the left-over filters that are set and is hidden at none; its name for a reader of the screen says the count.',
+        'The popover stacks the left-over filters, each under its name, full width; a change applies at once; a press outside or Escape closes it and the focus goes back to “More”.',
+        'Below 1200 every press in the row and the popover is at least 44 px.',
+      ],
+      states: [
+        {
+          name: 'Popover',
+          line: 'The row with “More” and the popover it opens, the position and the contract type stacked under their names.',
+        },
+        {
+          name: 'Many filters',
+          line: 'A narrow row: the search at its least width, one filter set, the badge counting it.',
+        },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/components/molecules/FilterBar.test.tsx' },
+      followed: 'yes',
+      used: true,
+    },
+    {
       part: 'FilterChips',
       takes: [
         { prop: 'label', is: 'content', line: 'The row’s name for a reader of the screen.' },
@@ -3014,6 +3065,40 @@ export const GUIDELINE: {
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/components/molecules/FilterChips.test.tsx' },
+      followed: 'yes',
+      used: true,
+    },
+    {
+      part: 'Pager',
+      takes: [
+        {
+          prop: 'total',
+          is: 'content',
+          line: 'How many rows the list holds in all; with the smallest page or fewer nothing is drawn.',
+        },
+        { prop: 'page', is: 'content', line: 'The page shown, from 1, from a tablet’s width.' },
+        { prop: 'pageSize', is: 'content', line: 'The rows a page holds: 20, 50 or 100.' },
+        { prop: 'shown', is: 'content', line: 'How many rows a phone shows now.' },
+        { prop: 'onPage', is: 'content', line: 'What a press of a page number or an arrow does.' },
+        { prop: 'onSize', is: 'content', line: 'What it does when another page size is chosen.' },
+        {
+          prop: 'onMore',
+          is: 'content',
+          line: 'What a phone’s “more” does: the screen shows 20 more rows.',
+        },
+      ],
+      decides: [{ what: 'The range’s style.', from: [{ table: 'TYPE', key: 'caption' }] }],
+      fixes: [
+        'Drawn under a list, and only while the list holds more rows than the smallest page (20).',
+        'From a tablet’s width: the range over the total at its start, the page numbers and the page size at its end; every press is at least 44 px below 1200.',
+        'On a phone: no numbers, one full-width quiet button with the count left, each press showing 20 more rows; it goes once every row is shown.',
+      ],
+      states: [
+        { name: 'Pages', line: 'The range, the page numbers and the page size.' },
+        { name: 'On a phone', line: 'One “more” button with the count left.' },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/components/molecules/Pager.test.tsx' },
       followed: 'yes',
       used: true,
     },
