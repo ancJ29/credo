@@ -1820,24 +1820,15 @@ EDGE_BASE=''
 EDGE_STATUS=''
 EDGE_BODY=''
 EDGE_HEADERS=''
-# EDGE_SEALED=1: a call to /api/ that is not a plain route (the pictures, the manifest) goes sealed, as a page sends
-# it when the function holds the body encoding on. check.sh sets it from the function's own BODY_ENCODING, keys.sh
-# from what bff_settings_set wrote; unset or 0 is the plain call.
+# EDGE_SEALED=1: a call to /api/ goes through `ridge_cli seal`, as a page sends it when the function holds the body
+# encoding on: the product seals it, or leaves it plain where shared names the route plain (the pictures, the
+# manifest). check.sh sets it from the function's own BODY_ENCODING, keys.sh from what bff_settings_set wrote; unset
+# or 0 is the plain call.
 EDGE_SEALED=${EDGE_SEALED:-0}
 
-# edge_plain_route <method> <path>: succeeds for a call the browser makes by itself and which stays plain whatever
-# the setting (shared's PLAIN_ROUTES): a GET of a picture or of the manifest.
-edge_plain_route() {
-  [ "$1" = GET ] || return 1
-  case "$2" in
-    /api/pictures/* | /api/manifest/*) return 0 ;;
-  esac
-  return 1
-}
-
-# edge_sealed <method> <path> [<curl argument>...]: edge's call sealed, by `ridge_cli seal` on shared's own codec.
-# Of curl's arguments it takes the two edge's callers use: -H 'name: value' (the three call headers go inside the
-# seal, any other, the door's key, stays outer; -H @file is a file of outer headers) and --data-binary (@- is the
+# edge_sealed <method> <path> [<curl argument>...]: edge's call made by `ridge_cli seal` on shared's own list and codec.
+# Of curl's arguments it takes the two edge's callers use: -H 'name: value' (`ridge_cli seal` puts the call headers inside
+# the seal and any other, the door's key, outside; -H @file is a file of outer headers) and --data-binary (@- is the
 # standard input, which carries a password, never a command line). The status is the call's own, or the outer
 # answer's where that is not the tunnel's 200; the three EDGE_* come out as plain edge leaves them.
 edge_sealed() {
@@ -1856,11 +1847,7 @@ edge_sealed() {
             name=$(printf '%s' "${value%%:*}" | tr '[:upper:]' '[:lower:]')
             hvalue=${value#*:}
             hvalue=${hvalue#"${hvalue%%[![:space:]]*}"}
-            case "$name" in
-              content-type) ;; # the call's own JSON type is inside the seal; the outer is the tunnel's
-              x-device-id | x-client-code | x-auth-id) opts+=(--call "$name=$hvalue") ;;
-              *) opts+=(--outer "$name=$hvalue") ;;
-            esac
+            opts+=(--header "$name=$hvalue")
             ;;
         esac
         ;;
@@ -1887,7 +1874,7 @@ edge() {
   local method=$1 path=$2
   mkwork
   rm -f "$WORK/edge.headers" "$WORK/edge.body"
-  if [ "$EDGE_SEALED" = 1 ] && [[ $path == /api/* ]] && ! edge_plain_route "$method" "$path"; then
+  if [ "$EDGE_SEALED" = 1 ] && [[ $path == /api/* ]]; then
     edge_sealed "$@"
   else
     shift 2

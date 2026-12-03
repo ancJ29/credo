@@ -3340,11 +3340,11 @@ def unseal(sealed):
     opened = xor(sealed[16:], hashlib.sha256(SEED + sealed[:16]).digest())
     plain, check = opened[:-8], opened[-8:]
     return plain if hashlib.sha256(plain).digest()[:8] == check else None
-# The stand-in edge is `on` while the flag file exists: its page carries the body-encoding meta, and a plain call to /api/ that is
-# not a plain route is the BFF's 406. The tunnel answers either way, as the BFF does.
+# The stand-in edge is `on` while the flag file exists: its page carries the body-encoding meta, and a plain call to /api/
+# is the BFF's 406 (the check's reads name no plain route). The tunnel answers either way, as the BFF does.
 def on(): return os.path.exists(os.environ.get('FAKE_EDGE_SEALED_FLAG', '/nonexistent'))
 def refused(path, tunnelled):
-    return on() and path.startswith('/api/') and not tunnelled and not path.startswith(('/api/pictures/', '/api/manifest/'))
+    return on() and path.startswith('/api/') and not tunnelled
 class H(BaseHTTPRequestHandler):
     tunnelled = False
     def tunnel(self):
