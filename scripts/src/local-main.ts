@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { createCStorageClient } from '@credo/shared';
 import { runLocal, LOCAL_AUDIT_PORTS, LOCAL_PORTS, localPaths } from './local';
 import { parseProcessList } from './running/strays';
-import { startProcess } from './running/processes';
+import { signalled, startProcess } from './running/processes';
 import { buildArtifacts, startStack, watchUi } from './stack';
 
 const [verb = '', root] = process.argv.slice(2);
@@ -21,17 +21,12 @@ const paths = localPaths(credoRoot);
 const WAIT_MS = 300_000;
 
 // Only the keeper holds the signals: any other verb keeps the default, so a person's Ctrl-C ends it.
-const stopped = new Promise<void>((resolve) => {
-  if (verb !== 'keep') return;
-  for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) process.once(signal, resolve);
-});
+const stopped =
+  verb === 'keep' ? signalled(['SIGINT', 'SIGTERM', 'SIGHUP']) : new Promise<void>(() => undefined);
 
 // `up --watch` takes them only once it waits, so a Ctrl-C during the build still ends the command;
 // the keeper is detached, so the stack outlives it.
-const interrupted = () =>
-  new Promise<void>((resolve) => {
-    for (const signal of ['SIGINT', 'SIGTERM'] as const) process.once(signal, resolve);
-  });
+const interrupted = () => signalled(['SIGINT', 'SIGTERM']);
 
 process.exitCode = await runLocal(process.argv.slice(2), {
   out: console.log,

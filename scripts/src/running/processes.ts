@@ -86,6 +86,14 @@ export async function startProcess(
   };
 }
 
+/** A promise that settles once this process gets any one of `signals`, which it then holds: the
+ * default (ending the process) is replaced for them until it is called again. */
+export function signalled(signals: readonly NodeJS.Signals[]) {
+  return new Promise<void>((resolve) => {
+    for (const signal of signals) process.once(signal, () => resolve());
+  });
+}
+
 /** What each server the stack starts logs once it has bound its port. */
 const LISTENING = /listening/i;
 
