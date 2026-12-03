@@ -1,5 +1,3 @@
-import { createContext } from 'react';
-
 /** A table's widths as this device keeps them: by the column's key, in pixels. Never sent anywhere. A stored width for a column the table no longer has, or one that is not a sensible number, is ignored; storage that is broken, full or denied gives the default widths, silently. */
 export function readWidths(storeAs: string, ids: readonly string[]): Record<string, number> {
   try {
@@ -29,9 +27,6 @@ export function writeWidths(storeAs: string, widths: Record<string, number>) {
     // the widths last this visit only
   }
 }
-
-/** What a table with resizable columns lets its headings' controls do: whether any width is set, and put every column back to its default. */
-export const ColumnWidths = createContext<{ custom: boolean; reset: () => void } | null>(null);
 
 /** The least width of a column: no part of its heading is cut (the longest word, or part between “ · ” where the heading has a control, and room for the control and the padding), and never under 72. */
 export function leastWidth(heading: string, hasControl: boolean) {

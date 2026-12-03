@@ -1278,8 +1278,9 @@ describe('the list and its address', () => {
     await screen.findAllByText('Nguyễn Thị Lan');
     expect(shownNames()[0]).toBe('Nguyễn Thị Lan');
 
+    // two presses: A to Z, then Z to A
     await user.click(screen.getByRole('button', { name: column('sortBy', 'Staff') }));
-    await user.click(screen.getByRole('menuitem', { name: words.column.sortDown }));
+    await user.click(screen.getByRole('button', { name: column('sortByUp', 'Staff') }));
     expect(shownNames()).toEqual([
       'Võ Thanh Tùng',
       'Trần Văn Hùng',
@@ -1292,9 +1293,8 @@ describe('the list and its address', () => {
     await waitFor(() => expect(address()).toBe('/staff?sort=-name'));
     expect(screen.getByRole('button', { name: column('sortByDown', 'Staff') })).toBeTruthy();
 
-    // the person's own menu puts the order back
+    // one more press puts the order back
     await user.click(screen.getByRole('button', { name: column('sortByDown', 'Staff') }));
-    await user.click(screen.getByRole('menuitem', { name: words.column.sortOff }));
     await waitFor(() => expect(address()).toBe('/staff'));
     expect(shownNames()[0]).toBe('Nguyễn Thị Lan');
 
@@ -1302,14 +1302,15 @@ describe('the list and its address', () => {
     await user.click(
       screen.getByRole('button', { name: column('sortBy', 'Department · Position') }),
     );
-    await user.click(screen.getByRole('menuitem', { name: words.column.sortUp }));
     await waitFor(() => expect(address()).toBe('/staff?sort=unit'));
     expect(screen.getByRole('button', { name: column('sortBy', 'Staff') })).toBeTruthy();
     expect(shownNames().at(-1)).toBe('Bùi Ngọc Anh');
     await user.click(
       screen.getByRole('button', { name: column('sortByUp', 'Department · Position') }),
     );
-    await user.click(screen.getByRole('menuitem', { name: words.column.sortOff }));
+    await user.click(
+      screen.getByRole('button', { name: column('sortByDown', 'Department · Position') }),
+    );
     await waitFor(() => expect(address()).toBe('/staff'));
     expect(shownNames()[0]).toBe('Nguyễn Thị Lan');
   });
