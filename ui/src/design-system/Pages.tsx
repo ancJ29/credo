@@ -5,10 +5,10 @@ import {
   Group,
   Image,
   Paper,
-  NativeSelect,
   NumberInput,
   PasswordInput,
   Radio,
+  Select,
   Stack,
   Switch,
   Table,
@@ -343,14 +343,13 @@ function Filtered() {
   );
 }
 
-/** The staff list as the staff page draws it: the title with its count under it, the filters, the records at the width of the frame it stands in (the table, the rows or the cards) with the note under them, and the quick view over it when `quickView` says so. */
+/** The staff list as the staff page draws it: the title, the filters, the records at the width of the frame it stands in (the table, the rows or the cards) with the note under them, and the quick view over it when `quickView` says so. */
 function StaffList({ quickView }: { quickView?: boolean }) {
   const { t } = useTranslation();
   return (
     <Stack p="md">
       <PageShell
         title={t('staff.title')}
-        subtitle={t('staff.summary', { working: 24, left: 2 })}
         status="ready"
         actions={
           <ActionRow>
@@ -410,9 +409,11 @@ function NewRecord({ refused }: { refused: boolean }) {
                 error={refused && t('addPerson.codeInvalid')}
                 defaultValue={refused ? '!' : ''}
               />
-              <NativeSelect
+              <Select
                 label={t('addPerson.department')}
+                searchable
                 data={[t('staff.noDepartment'), words.departmentValue]}
+                defaultValue={t('staff.noDepartment')}
               />
             </FieldPair>
           </SectionCard>
@@ -714,7 +715,6 @@ function Choose() {
         <Stack gap="lg">
           <Stack gap="xs" align="flex-start">
             <ActionButton meaning="other">{t('import.template')}</ActionButton>
-            <Text {...TYPE.caption}>{t('import.templateHint')}</Text>
           </Stack>
           <TextInput
             type="file"
@@ -1120,11 +1120,7 @@ function PersonPasskeys({ asked }: { asked: boolean }) {
         confirm={{
           tone: 'danger',
           icon: <IconFingerprint size={ICON_SIZES.mark} />,
-          lines: [
-            t('person.passkeysSignOut', { name }),
-            t('person.passkeysAgain', { name }),
-            t('person.passkeysGone'),
-          ],
+          lines: [t('person.passkeysSignOut', { name }), t('person.passkeysGone')],
         }}
       />
     </Stack>
@@ -1193,7 +1189,6 @@ function RecordPage({ state }: { state: 'read' | 'editing' | 'lost' | 'phone' })
       </SectionCard>
       {editing && changed && (
         <SaveBar
-          subject={words.person}
           fields={[t('person.phone')]}
           problem={null}
           busy={false}
@@ -1314,7 +1309,6 @@ function SettingsPage({ state }: { state: 'basics' | 'saved' | 'refused' | 'form
       <BackLink href={settingsAddress()}>{t('settings.title')}</BackLink>
       <PageHeader
         title={t('settings.titleIn', { group: t('settings.group.branding.name') })}
-        subtitle={`${t('settings.group.branding.line')} ${t('settings.savesWithPictures')}`}
         actions={state === 'saved' && <Text role="status">{t('settings.savedMark')}</Text>}
       />
       {state === 'refused' && <FormMessage kind="error">{t('settings.saveRefused')}</FormMessage>}
@@ -1436,9 +1430,10 @@ function SettingsPage({ state }: { state: 'basics' | 'saved' | 'refused' | 'form
                     <Checkbox value="en" label={LANGUAGE_NAMES.en} />
                   </Group>
                 </Checkbox.Group>
-                <NativeSelect
+                <Select
                   label={t('settings.defaultLanguage')}
                   data={[LANGUAGE_NAMES.vi, LANGUAGE_NAMES.en]}
+                  defaultValue={LANGUAGE_NAMES.vi}
                 />
               </FieldPair>
             </SectionCard>

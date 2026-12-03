@@ -8,7 +8,7 @@ import {
   type StaffSetup,
   staffConfig,
 } from '@credo/shared';
-import { Group, NativeSelect, Pill, Stack, Text } from '@mantine/core';
+import { Group, MultiSelect, Pill, Select, Stack } from '@mantine/core';
 import { useWide } from '../../useWide';
 import { usePhone } from '../../usePhone';
 import { ColumnMenu } from '../../components/molecules/ColumnMenu';
@@ -18,10 +18,12 @@ import { PageState } from '../../components/organisms/PageState';
 import { GroupedList, type RowGroup } from '../../components/organisms/GroupedList';
 import { ListHead } from '../../components/organisms/ListHead';
 import { PickerSheet, type PickerChoice } from '../../components/organisms/PickerSheet';
+import { FilterBar, type BarFilter } from '../../components/molecules/FilterBar';
 import { FilterChips } from '../../components/molecules/FilterChips';
+import { Pager } from '../../components/molecules/Pager';
+import { PAGE_SIZE } from '../../design-system/tokens';
 import { PullMark } from '../../components/atoms/PullMark';
 import { SearchBox } from '../../components/atoms/SearchBox';
-import { SideSwitch } from '../../components/atoms/SideSwitch';
 import { RecordList, type RecordItem } from '../../components/organisms/RecordList';
 import {
   IconEye,
@@ -38,7 +40,6 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import { PageShell } from '../../parts/PageShell';
-import classes from './staffList.module.css';
 import { CopyAge } from '../../parts/CopyAge';
 import type { PageProps } from '../../page';
 import { putDoc, useCopy } from '../../copies';
@@ -53,7 +54,8 @@ import { actsOf } from '../../staffActs';
 import { usePull } from '../../usePull';
 import { saveStaffTemplate } from '../../staffTemplate';
 import { ownValueShown } from '../../ownValue';
-import { callHref, phoneOf, phoneShown, shortNameShown, unitName } from '../../staffNames';
+import { phoneShown } from '@credo/shared';
+import { callHref, phoneOf, shortNameShown, unitName } from '../../staffNames';
 import {
   BLANK,
   countsBy,
@@ -68,13 +70,16 @@ import {
   matches,
   ordered,
   paramsOf,
+  carriesState,
+  stateOf,
   type Status,
   takesValues,
   valueOptions,
 } from '../../staffFilter';
+import { writeState } from '../../addressState';
 import { parseFormula } from '../../formula';
 import { columnsKey } from '../../columnsKey';
-import { ICON_SIZES, TYPE, WEIGHTS } from '../../design-system/tokens';
+import { ICON_SIZES } from '../../design-system/tokens';
 import { emailActKey } from '../../parts/emailAct';
 import { ActionButton } from '../../components/atoms/ActionButton';
 import { PersonAvatar } from '../../components/atoms/PersonAvatar';
@@ -89,6 +94,9 @@ const named = (label: string) => ({ 'aria-label': label });
 const CUSTOM_ROOM = 200;
 const CUSTOM_LEAST = 80;
 const MANY = '\u0000many';
+
+/** A filter's drop-down is drawn inside the "More" popover below a PC, so its list is drawn there too: a press on an option is no press outside the popover. */
+const IN_BAR = { withinPortal: false };
 
 /** A narrowing: the criteria it sets, or a function of the newest criteria (the last written, not the last drawn) that gives them. */
 type Patch = Partial<Criteria> | ((newest: Criteria) => Partial<Criteria>);
@@ -149,20 +157,37 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
   // narrowings before the router commits each build on the one before, not on the address it shows.
   const written = useRef<{ address: string; criteria: Criteria }[]>([]);
   const address = params.toString();
+  // What the list remembers of its narrowing for this person (read when the address is set from outside, written at each narrowing).
+  const keep = useRef(page.lists);
+  const setAddress = useRef(setParams);
+  useEffect(() => {
+    keep.current = page.lists;
+    setAddress.current = setParams;
+  });
   useEffect(() => {
     const mine = written.current.findLastIndex((entry) => entry.address === address);
     if (mine >= 0) written.current.splice(0, mine + 1);
     else {
       // Another page, the menu or the history set the address: the box follows it.
       written.current = [];
-      setTyped(criteriaOf(new URLSearchParams(address)).q);
+      const now = new URLSearchParams(address);
+      // An address that names a state is the one kept; a bare one gets the kept state, written over it so back never lands on the bare address.
+      const kept = carriesState(now) ? stateOf(now) : keep.current?.read('staff');
+      if (kept) {
+        keep.current?.write('staff', kept);
+        if (!carriesState(now)) setAddress.current(writeState(kept), { replace: true });
+      }
+      setTyped(criteriaOf(kept ? writeState(kept) : now).q);
     }
   }, [address]);
   const narrow = (next: Patch) => {
     const base = written.current.at(-1)?.criteria ?? criteria;
-    const made = { ...base, ...(typeof next === 'function' ? next(base) : next) };
+    const patch = typeof next === 'function' ? next(base) : next;
+    // Any narrowing, sort or size goes back to the first page; only a page's own press names its page.
+    const made = { ...base, page: 1, ...patch };
     const address = paramsOf(made);
     written.current.push({ address: address.toString(), criteria: made });
+    keep.current?.write('staff', stateOf(address));
     setParams(address, { replace: true });
   };
   // In the order the BFF answers, which is code order, or the column sorted; under "all" the people
@@ -174,7 +199,13 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
     onPhone && criteria.status === 'all' ? { ...criteria, status: 'active' } : criteria;
   const found = everyone.filter((person) => matches(person, seen, shownBy));
   const people = ordered(found, criteria, shownBy);
-  const working = everyone.filter((person) => !person.archived).length;
+  // From a tablet's width a page of `size` rows, a page past the last read as the last; on a phone the first rows, `PAGE_SIZE` more at each press of "more" (kept for this address only: any narrowing, or a way back, starts at the first rows).
+  const pages = Math.max(1, Math.ceil(people.length / criteria.size));
+  const at = Math.min(criteria.page, pages);
+  const pageOfPeople = people.slice((at - 1) * criteria.size, at * criteria.size);
+  const [more, setMore] = useState({ address: '', count: 0 });
+  const extra = more.address === params.toString() ? more.count : 0;
+  const rowsShown = PAGE_SIZE * (1 + extra);
 
   const client = useQueryClient();
   const navigate = useNavigate();
@@ -327,10 +358,12 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
     units: StaffSetup['departments'],
     none: string,
   ) => (
-    <NativeSelect
+    <Select
       {...named(label)}
+      searchable
+      comboboxProps={IN_BAR}
       value={criteria[key]}
-      onChange={(event) => narrow({ [key]: event.currentTarget.value })}
+      onChange={(value) => narrow({ [key]: value as string })}
       data={[
         { value: '', label: all },
         ...units.map((unit) => ({ value: unit.id, label: unit.name })),
@@ -439,77 +472,98 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
     <SearchBox
       label={t('staff.search')}
       hint={t('staff.searchPlaceholder')}
-      className={classes.search}
       typed={typed}
       onType={setTyped}
       onSearch={(q) => narrow({ q })}
       clear={t('staff.searchClear')}
     />
   );
-  // A choice's select, where the headings have no room (below 1200): its "all", its options, the empty
-  // cell where someone has one; where two or more were chosen on a PC it shows a greyed "n chosen",
-  // and picking an option replaces the set.
+  // A choice's drop-down, where the headings have no room (below 1200): its options and the empty cell where someone has one; it takes several, as the heading's list does, and says its "all" while none is chosen.
   const choiceSelect = (field: CustomField) => {
     const chosen = criteria.values[field.key] ?? [];
     const { blank } = valueOptions(field, everyone, language);
     return (
-      <NativeSelect
+      <MultiSelect
         key={field.key}
         {...named(field.label[language])}
-        value={chosen.length === 0 ? '' : chosen.length === 1 ? chosen[0] : MANY}
-        onChange={(event) => {
-          const value = event.currentTarget.value;
+        searchable
+        comboboxProps={IN_BAR}
+        placeholder={t('staff.filterAllOf', { field: lowerFirst(field.label[language], language) })}
+        value={chosen}
+        onChange={(values) =>
           narrow((newest) => {
             const { [field.key]: _gone, ...rest } = newest.values;
-            return { values: value === '' ? rest : { ...rest, [field.key]: [value] } };
-          });
-        }}
+            return { values: values.length === 0 ? rest : { ...rest, [field.key]: values } };
+          })
+        }
         data={[
-          {
-            value: '',
-            label: t('staff.filterAllOf', { field: lowerFirst(field.label[language], language) }),
-          },
           ...field.options.map((option) => ({
             value: option.value,
             label: option.label[language],
           })),
           ...(blank ? [{ value: BLANK, label: blankOf(field) }] : []),
-          ...(chosen.length > 1
-            ? [{ value: MANY, label: t('column.chosen', { count: chosen.length }), disabled: true }]
-            : []),
         ]}
       />
     );
   };
-  const selects = (
-    <>
-      <NativeSelect
-        {...named(t('staff.status'))}
-        value={criteria.status}
-        onChange={(event) => narrow({ status: event.currentTarget.value as Status })}
-        data={[
-          { value: 'active', label: t('staff.statusActive') },
-          { value: 'inactive', label: t('staff.statusInactive') },
-          { value: 'all', label: t('staff.statusAll') },
-        ]}
-      />
-      {unitFilter(
+  // The wide row's filters, in the bar's order: status and department stay in the row; the position sits in the row from a PC and in "Thêm" below it; each of the company's choice fields (drawn below a PC only) sits in "Thêm".
+  const barFilters: BarFilter[] = [
+    {
+      key: 'status',
+      label: t('staff.status'),
+      set: false,
+      row: 'always',
+      control: (
+        <Select
+          {...named(t('staff.status'))}
+          comboboxProps={IN_BAR}
+          value={criteria.status}
+          onChange={(value) => narrow({ status: value as Status })}
+          data={[
+            { value: 'active', label: t('staff.statusActive') },
+            { value: 'inactive', label: t('staff.statusInactive') },
+            { value: 'all', label: t('staff.statusAll') },
+          ]}
+        />
+      ),
+    },
+    {
+      key: 'department',
+      label: t('staff.filterDepartment'),
+      set: criteria.department !== '',
+      // The row has no room for it at a tablet's width (768 px): it sits in "Thêm" below a PC, in the row from 1200.
+      row: 'wide',
+      control: unitFilter(
         t('staff.filterDepartment'),
         t('staff.filterAllDepartments'),
         'department',
         setup.departments,
         t('staff.noDepartment'),
-      )}
-      {unitFilter(
+      ),
+    },
+    {
+      key: 'position',
+      label: t('staff.filterPosition'),
+      set: criteria.position !== '',
+      row: 'wide',
+      control: unitFilter(
         t('staff.filterPosition'),
         t('staff.filterAllPositions'),
         'position',
         setup.positions,
         t('staff.noPosition'),
-      )}
-      {!wide && choices.map(choiceSelect)}
-    </>
-  );
+      ),
+    },
+    ...(wide
+      ? []
+      : choices.map((field): BarFilter => ({
+          key: field.key,
+          label: field.label[language],
+          set: (criteria.values[field.key] ?? []).length > 0,
+          row: 'never',
+          control: choiceSelect(field),
+        }))),
+  ];
 
   // A phone's filter chips: the department, the position, then each of the company's choice fields shown in the list, then what only a PC's headings can set. A filter with nothing to choose from is not drawn. Each choice's count keeps every other narrowing.
   const [picking, setPicking] = useState<{ key: string; opened: boolean } | null>(null);
@@ -602,6 +656,19 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
       },
     ];
   };
+  const sides = countsByStatus(everyone, seen, shownBy);
+  // A phone's last chip: the status, working (the default, so it reads its name) or locked (set). Never "all", and "Bỏ lọc" never clears it.
+  const statusChip: PhoneChip = {
+    key: 'status',
+    label: t('staff.status'),
+    value: seen.status === 'inactive' ? t('staff.statusInactive') : undefined,
+    choices: [
+      { value: 'active', label: t('staff.statusActive'), count: sides.active },
+      { value: 'inactive', label: t('staff.statusInactive'), count: sides.inactive },
+    ],
+    chosen: seen.status,
+    patch: (value) => ({ status: value as Status }),
+  };
   const phoneChips: PhoneChip[] = loaded.data
     ? [
         ...unitChip(
@@ -615,26 +682,46 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
         ...columns.filter((field) => field.kind !== 'choice').flatMap(setChip),
       ]
     : [];
-  const picked = picking && phoneChips.find((chip) => chip.key === picking.key);
+  const picked = picking && [...phoneChips, statusChip].find((chip) => chip.key === picking.key);
   const phoneNarrowed =
     phoneChips.some((chip) => chip.value !== undefined) || criteria.q.trim() !== '';
-  // Above a phone: the same foot as a phone's, while the search, a department, a position, a value or a formula narrows (never the status or the sort).
+  // Above a phone: the clear button by the filters is drawn while the search, a department, a position, a value or a formula narrows (never the status or the sort).
   const narrowed =
     criteria.q.trim() !== '' ||
     criteria.department !== '' ||
     criteria.position !== '' ||
     Object.values(criteria.values).some((chosen) => chosen.length > 0) ||
     Object.values(criteria.formulas).some((typed) => typed.trim() !== '');
-  const sides = countsByStatus(everyone, seen, shownBy);
-  // The foot: the shown over everyone in the status chosen (every person under "all").
-  const inStatus = everyone.filter(
-    (person) => seen.status === 'all' || person.archived === (seen.status === 'inactive'),
-  ).length;
-  const groups: RowGroup[] = groupsOf(found, shownBy).map((group) => ({
-    key: group.key,
-    title: `${group.name ?? t('staff.noDepartment')} · ${group.people.length}`,
-    rows: group.people.map(rowOf),
-  }));
+  // The groups' rows as far as the phone shows (in the groups' order); a group's header keeps its whole count, and one whose rows all lie past the cut is not drawn yet.
+  const groups: RowGroup[] = groupsOf(found, shownBy).flatMap((group, at, all) => {
+    const before = all.slice(0, at).reduce((sum, each) => sum + each.people.length, 0);
+    const rows = group.people.slice(0, Math.max(0, rowsShown - before));
+    return rows.length === 0
+      ? []
+      : [
+          {
+            key: group.key,
+            title: `${group.name ?? t('staff.noDepartment')} · ${group.people.length}`,
+            rows: rows.map(rowOf),
+          },
+        ];
+  });
+  const pager = (
+    <Pager
+      total={people.length}
+      page={at}
+      pageSize={criteria.size}
+      shown={rowsShown}
+      onPage={(next) => narrow({ page: next })}
+      onSize={(size) => narrow({ size })}
+      onMore={() =>
+        setMore({
+          address: params.toString(),
+          count: extra + 1,
+        })
+      }
+    />
+  );
   // A pull checks the copy: its mark stays until the check ends. A check that is not a pull (the page's own, on opening) draws none.
   const [pulled, setPulled] = useState(false);
   const refreshing = usePull(() => {
@@ -713,7 +800,6 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
       quiet={onPhone}
     />
   );
-  const summary = t('staff.summary', { working, left: everyone.length - working });
   // A phone's list (the title row, the switch, the chips, the grouped rows) once there are people; before that the page keeps its heading and the empty state's acts.
   const phoneList = onPhone && !nobody;
 
@@ -766,47 +852,20 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
   const phoneBody = (
     <Stack gap="xs">
       <PullMark offset={refreshing} checking={pulled} label={t('common.copyRefresh')} />
-      <SideSwitch
-        label={t('staff.status')}
-        value={seen.status}
-        sides={[
-          { value: 'active', label: t('staff.statusActive'), count: sides.active },
-          { value: 'inactive', label: t('staff.statusInactive'), count: sides.inactive },
-        ]}
-        onChange={(status) => narrow({ status: status as Status })}
+      <FilterChips
+        label={t('staff.filters')}
+        clear={
+          phoneNarrowed ? { label: t('staff.filtersClear'), onClick: clearNarrowing } : undefined
+        }
+        chips={[...phoneChips, statusChip].map(({ key, label, value }) => ({
+          key,
+          label,
+          value,
+          onClick: () => setPicking({ key, opened: true }),
+        }))}
       />
-      {phoneChips.length > 0 && (
-        <FilterChips
-          label={t('staff.filters')}
-          chips={phoneChips.map(({ key, label, value }) => ({
-            key,
-            label,
-            value,
-            onClick: () => setPicking({ key, opened: true }),
-          }))}
-        />
-      )}
-      {people.length === 0 ? (
-        phoneNarrowed ? (
-          noMatch
-        ) : (
-          emptySide
-        )
-      ) : (
-        <GroupedList
-          groups={groups}
-          foot={
-            phoneNarrowed ? (
-              <>
-                <span>{t('staff.shownOf', { shown: people.length, total: inStatus })}</span>
-                <ActionButton meaning="quiet" onClick={clearNarrowing}>
-                  {t('staff.filtersClear')}
-                </ActionButton>
-              </>
-            ) : undefined
-          }
-        />
-      )}
+      {people.length === 0 ? phoneNarrowed ? noMatch : emptySide : <GroupedList groups={groups} />}
+      {pager}
       {copyAge}
       {picked && picking && (
         <PickerSheet
@@ -828,7 +887,6 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
   return (
     <PageShell
       title={t('staff.title')}
-      subtitle={loaded.data && !nobody && !onPhone ? summary : undefined}
       status={loaded.status}
       onRetry={loaded.reload}
       head={
@@ -867,10 +925,11 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
         <>
           {!nobody && (
             <Stack gap="xs">
-              <div className={classes.filters}>
-                {searchBox}
-                {selects}
-              </div>
+              <FilterBar
+                search={searchBox}
+                filters={barFilters}
+                clear={narrowed ? clearNarrowing : undefined}
+              />
               {!wide && extraChips.length > 0 && pillsOf(extraChips)}
             </Stack>
           )}
@@ -928,27 +987,11 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
                   control: filterMenu(field),
                 })),
               ]}
-              items={people.map(itemOf)}
-              foot={
-                narrowed ? (
-                  <>
-                    <Text {...TYPE.caption} fw={WEIGHTS.label}>
-                      {t('staff.shownOf', { shown: people.length, total: inStatus })}
-                    </Text>
-                    <ActionButton meaning="quiet" onClick={clearNarrowing}>
-                      {t('staff.filtersClear')}
-                    </ActionButton>
-                  </>
-                ) : undefined
-              }
-              note={[
-                narrowed
-                  ? t('staff.noteOpen')
-                  : t('staff.noteShown', { shown: people.length, total: inStatus }),
-                ...(criteria.status === 'all' ? [t('staff.noteLeftLast')] : []),
-              ]}
+              items={pageOfPeople.map(itemOf)}
+              note={criteria.status === 'all' ? [t('staff.noteLeftLast')] : []}
             />
           )}
+          {!nobody && people.length > 0 && pager}
         </>
       )}
       {shown && (

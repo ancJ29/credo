@@ -5,15 +5,13 @@ import { TONES } from '../../design-system/tokens';
 import { ActionButton } from '../atoms/ActionButton';
 import classes from './SaveBar.module.css';
 
-/** The bar a form shows while it holds unsaved changes: how many, in whom or in which group, which fields, why it cannot be saved yet if so, Undo (quiet) and the one Save, one word at every width. It is pinned to the foot of the screen, above a phone's menu bar, and the page is padded by its height, so it covers no box. */
+/** The bar a form shows while it holds unsaved changes: how many, which fields, why it cannot be saved yet if so, Undo (quiet) and the one Save, one word at every width. It is pinned to the foot of the screen, above a phone's menu bar, and the page is padded by its height, so it covers no box. */
 export function SaveBar({
-  subject,
   fields,
   problem,
   busy,
   onUndo,
 }: {
-  subject: string;
   fields: readonly string[];
   problem: string | null;
   busy: boolean;
@@ -35,7 +33,6 @@ export function SaveBar({
               <Text>
                 {t(fields.length === 1 ? 'settings.dirty' : 'settings.dirtyMany', {
                   count: fields.length,
-                  group: subject,
                   fields: fields.join(', '),
                 })}
               </Text>

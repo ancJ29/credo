@@ -4,9 +4,11 @@ import userEvent from '@testing-library/user-event';
 import { useLocation } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import { openApp, person, type Spied } from '../../../tests/open';
+import { choose } from '../../../tests/choose';
 import { draw } from '../../../tests/render';
 import { sceneParts } from '../../scene';
 import { StaffListPage } from './StaffListPage';
+import { readable } from '../../../tests/address';
 
 import { DICTIONARIES } from '../../i18n';
 
@@ -175,21 +177,31 @@ describe('the list’s address', () => {
     await userEvent.click(screen.getByRole('checkbox', { name: words.column.all }));
     await userEvent.click(screen.getByRole('checkbox', { name: 'Permanent' }));
     await userEvent.click(screen.getByRole('button', { name: words.column.apply }));
-    expect(address()).toBe('?f.contract=permanent');
+    expect(readable(address())).toBe('?{"f":{"contract":["permanent"]}}');
     await userEvent.type(search, 'lan');
-    expect(address()).toBe('?q=lan&f.contract=permanent');
-    await userEvent.selectOptions(screen.getByLabelText(words.staff.filterDepartment), 'Kho');
-    await userEvent.selectOptions(screen.getByLabelText(words.staff.status), words.staff.statusAll);
-    expect(address()).toBe(
-      `?q=lan&department=${DEMO_STAFF_SETUP.departments[0]?.id}&status=all&f.contract=permanent`,
+    expect(readable(address())).toBe('?{"q":"lan","f":{"contract":["permanent"]}}');
+    await choose(
+      userEvent,
+      screen.getByRole('combobox', { name: words.staff.filterDepartment }),
+      'Kho',
+    );
+    await choose(
+      userEvent,
+      screen.getByRole('combobox', { name: words.staff.status }),
+      words.staff.statusAll,
+    );
+    expect(readable(address())).toBe(
+      `?{"q":"lan","d":"${DEMO_STAFF_SETUP.departments[0]?.id}","s":"all","f":{"contract":["permanent"]}}`,
     );
     await userEvent.clear(search);
-    await userEvent.selectOptions(
-      screen.getByLabelText(words.staff.filterDepartment),
+    await choose(
+      userEvent,
+      screen.getByRole('combobox', { name: words.staff.filterDepartment }),
       words.staff.filterAllDepartments,
     );
-    await userEvent.selectOptions(
-      screen.getByLabelText(words.staff.status),
+    await choose(
+      userEvent,
+      screen.getByRole('combobox', { name: words.staff.status }),
       words.staff.statusActive,
     );
     await userEvent.click(
@@ -211,9 +223,9 @@ describe('the list’s address', () => {
     expect(search.value).toBe('ngu');
     expect(address()).toBe('');
     fireEvent.compositionEnd(search);
-    expect(address()).toBe('?q=ngu');
+    expect(readable(address())).toBe('?{"q":"ngu"}');
     // and typing after goes on as before
     await userEvent.type(search, 'y');
-    expect(address()).toBe('?q=nguy');
+    expect(readable(address())).toBe('?{"q":"nguy"}');
   });
 });

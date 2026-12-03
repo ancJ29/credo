@@ -27,6 +27,13 @@
     min-height: 44px;
   }
 
+  /* A drop-down's option (Select, MultiSelect): a press of 44 px, its word centred in it. */
+  .pressOption {
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+  }
+
   /* The password's eye: a press of 44 px, its icon as small as above. */
   .passwordRoot {
     --psi-button-size-xs: 44px;

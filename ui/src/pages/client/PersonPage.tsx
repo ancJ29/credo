@@ -5,6 +5,9 @@ import {
   type EmployeeDoc,
   type Language,
   layersOf,
+  phoneFits,
+  phoneKept,
+  phoneShown,
   type PhotoReply,
   type SaveEmployeeRequest,
   type StaffSetup,
@@ -67,7 +70,8 @@ import { SwitchOffDialog } from '../../parts/SwitchOffDialog';
 import {
   callHref,
   movedFields,
-  phoneShown,
+  personalPhoneOf,
+  phoneOf,
   shortNameShown,
   spokenName,
   unitName,
@@ -242,6 +246,8 @@ function PersonForm({
     event.preventDefault();
     setTried(true);
     if (
+      !phoneFits(draft.phone) ||
+      (fields.personalPhone && !phoneFits(draft.personalPhone)) ||
       refusedFields(customFields, draft.own, first.own).length > 0 ||
       (seesPersonal && refusedPersonal(fields, draft.personal, first.personal).length > 0)
     ) {
@@ -252,12 +258,14 @@ function PersonForm({
     actions.onSave({
       name: draft.name,
       extra: mergeExtra(drawn.employee.extra, {
-        phone: draft.phone.trim() || undefined,
+        phone: phoneKept(draft.phone, phoneOf(drawn.employee)).trim() || undefined,
         // a second phone the form drew and the person emptied is sent null, which empties it; one
         // it never drew is left out, so the stored one stays
         ...(fields.personalPhone
           ? {
-              personalPhone: draft.personalPhone.trim() || (first.personalPhone ? null : undefined),
+              personalPhone:
+                phoneKept(draft.personalPhone, personalPhoneOf(drawn.employee)).trim() ||
+                (first.personalPhone ? null : undefined),
             }
           : {}),
         note: draft.note.trim() || undefined,
@@ -459,6 +467,7 @@ function PersonForm({
           root={user.root}
           draft={editing ? draft : draftOf(doc, customFields)}
           onChange={(next) => setDraft((was) => ({ ...was, ...next }))}
+          tried={tried}
           refusedOwn={refusedOwn}
           refusedPersonal={refusedDates}
           newer={editing ? newer : {}}
@@ -469,7 +478,6 @@ function PersonForm({
         />
         {editing && changed.length > 0 && (
           <SaveBar
-            subject={employee.name}
             fields={names(changed)}
             problem={null}
             busy={saving}
@@ -506,7 +514,6 @@ function PersonForm({
             label: t('person.tab.permissions'),
             panel: (
               <PersonPermissions
-                subject={employee.name}
                 own={own}
                 below={layersOf(setup, {
                   departmentId: drawn.employee.department?.id,

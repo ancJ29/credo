@@ -110,10 +110,13 @@ export const GROUPS = [
     page: LanguagesPage,
     fields: ['languages', 'defaultLanguage'],
     summary: (config, t) =>
-      t('settings.summaryLanguages', {
-        languages: config.languages.map((language) => LANGUAGE_NAMES[language]).join(', '),
-        default: LANGUAGE_NAMES[config.defaultLanguage],
-      }),
+      config.languages
+        .map((language) =>
+          language === config.defaultLanguage
+            ? t('settings.summaryDefault', { name: LANGUAGE_NAMES[language] })
+            : LANGUAGE_NAMES[language],
+        )
+        .join(', '),
     problem: (draft) => (languagesAreValid(draft) ? null : 'settings.languagesRequired'),
   },
   {

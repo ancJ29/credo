@@ -9,7 +9,7 @@ import {
   IconPlus,
   IconQrcode,
 } from '@tabler/icons-react';
-import { Group, Stack, Text } from '@mantine/core';
+import { Box, Group, MultiSelect, Select, Stack, Text } from '@mantine/core';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActionButton } from '../components/atoms/ActionButton';
@@ -19,6 +19,8 @@ import { StatusBadge } from '../components/atoms/StatusBadge';
 import { StatusSwitch } from '../components/atoms/StatusSwitch';
 import { RecordList, type RecordItem } from '../components/organisms/RecordList';
 import { ColumnMenu } from '../components/molecules/ColumnMenu';
+import { FilterBar, type BarFilter } from '../components/molecules/FilterBar';
+import { SearchBox } from '../components/atoms/SearchBox';
 import { Sheet } from '../components/organisms/Sheet';
 import { contractOf } from './Contract';
 import { SAMPLES, useLanguage } from './samples';
@@ -107,7 +109,7 @@ export function StaffRecords({ plain }: { plain?: boolean }) {
         { heading: t('staff.colPhone'), oneLine: true },
       ]}
       items={items}
-      note={[t('staff.noteShown', { shown: items.length, total: 26 }), t('staff.noteLeftLast')]}
+      note={[t('staff.noteLeftLast')]}
     />
   );
 }
@@ -258,25 +260,41 @@ const CONTRACT_COLUMN = {
 };
 const STARTED_COLUMN = { label: { vi: 'Ngày ký hợp đồng', en: 'Contract date' }, options: [] };
 
-/** The column menu at each state its contract names, drawn by the part itself and opened by a press: a sort, a value list, a formula. */
+/** A sort's icon in one state, pressed on to the next as the screen would. */
+function SortSample({ start, column }: { start: 'up' | 'down' | null; column: string }) {
+  const [order, setOrder] = useState(start);
+  return (
+    <Group gap={4} wrap="nowrap">
+      <Text fw={WEIGHTS.emphasis}>{column}</Text>
+      <ColumnMenu column={column} sort={order} onSort={setOrder} />
+    </Group>
+  );
+}
+
+/** The column menu at each state its contract names, drawn by the part itself: the sort's icon in its three states, pressed on; a value list and a formula, opened by a press. */
 function ColumnMenuSample({ name }: { name: string }) {
   const { t } = useTranslation();
   const language = useLanguage();
   const [contract, started] = [CONTRACT_COLUMN, STARTED_COLUMN] as const;
-  const [order, setOrder] = useState<'up' | 'down' | null>(null);
   const [chosen, setChosen] = useState<string[]>([]);
   const [typed, setTyped] = useState('');
   const column =
     name === 'Sort'
       ? t('staff.colPerson')
       : (name === 'Values' ? contract : started).label[language];
+  if (name === 'Sort')
+    return (
+      <Stack w={394} maw="100%">
+        <SortSample start={null} column={column} />
+        <SortSample start="up" column={column} />
+        <SortSample start="down" column={column} />
+      </Stack>
+    );
   return (
-    <Stack mih={name === 'Sort' ? 140 : 340} w={394} maw="100%">
+    <Stack mih={340} w={394} maw="100%">
       <Group gap={4} wrap="nowrap">
         <Text fw={WEIGHTS.emphasis}>{column}</Text>
-        {name === 'Sort' ? (
-          <ColumnMenu column={column} sort={order} onSort={setOrder} />
-        ) : name === 'Values' ? (
+        {name === 'Values' ? (
           <ColumnMenu
             column={column}
             values={{
@@ -309,4 +327,107 @@ export const ColumnMenuStates: State[] = contractOf('ColumnMenu')!.states.map(({
   name,
   node: <ColumnMenuSample name={name} />,
   pc: true as const,
+}));
+
+/** The filter bar as a tablet draws it: the search, the status, the department, then "More" holding the position and a contract type, one of them set so the badge counts it and the clear button ends the row (it takes the department's room, so the department sits in "More" too). Its own values: nothing of the data set is imported. */
+function FilterBarSample({ name }: { name: string }) {
+  const { t } = useTranslation();
+  const words = SAMPLES[useLanguage()];
+  const language = useLanguage();
+  const manager = { vi: 'Quản lý', en: 'Manager' }[language];
+  const [typed, setTyped] = useState('');
+  const [values, setValues] = useState<Record<string, string>>({ position: manager });
+  const [contracts, setContracts] = useState<string[]>([]);
+  const select = (key: string, label: string, all: string, options: string[]) => (
+    <Select
+      aria-label={label}
+      comboboxProps={{ withinPortal: false }}
+      value={values[key] ?? ''}
+      onChange={(value) => setValues({ ...values, [key]: value as string })}
+      data={[
+        { value: '', label: all },
+        ...options.map((option) => ({ value: option, label: option })),
+      ]}
+    />
+  );
+  const filters: BarFilter[] = [
+    {
+      key: 'status',
+      label: t('staff.status'),
+      set: false,
+      row: 'always',
+      control: select('status', t('staff.status'), t('staff.statusAll'), [t('staff.statusActive')]),
+    },
+    {
+      key: 'department',
+      label: t('staff.filterDepartment'),
+      set: !!values['department'],
+      row: 'wide',
+      control: select('department', t('staff.filterDepartment'), t('staff.filterAllDepartments'), [
+        words.departmentValue,
+      ]),
+    },
+    {
+      key: 'position',
+      label: t('staff.filterPosition'),
+      set: !!values['position'],
+      row: 'wide',
+      control: select('position', t('staff.filterPosition'), t('staff.filterAllPositions'), [
+        manager,
+      ]),
+    },
+    {
+      key: 'contract',
+      label: CONTRACT_COLUMN.label[language],
+      set: contracts.length > 0,
+      row: 'never',
+      // A choice field takes several values: a drop-down of a list, its name its placeholder while none is chosen.
+      control: (
+        <MultiSelect
+          aria-label={CONTRACT_COLUMN.label[language]}
+          placeholder={CONTRACT_COLUMN.label[language]}
+          comboboxProps={{ withinPortal: false }}
+          value={contracts}
+          onChange={setContracts}
+          data={CONTRACT_COLUMN.options.map((option) => option.label[language])}
+        />
+      ),
+    },
+  ];
+  return (
+    <Box
+      mih={name === 'Popover' ? 340 : undefined}
+      w={name === 'Many filters' ? 690 : 736}
+      maw="100%"
+    >
+      <FilterBar
+        search={
+          <SearchBox
+            label={t('staff.search')}
+            hint={t('staff.searchPlaceholder')}
+            typed={typed}
+            onType={setTyped}
+            onSearch={() => undefined}
+          />
+        }
+        filters={filters}
+        // The sample is narrowed (the position is set), so the clear button is drawn; a press unsets what the sample holds.
+        clear={
+          filters.some(({ set }) => set)
+            ? () => {
+                setTyped('');
+                setValues({});
+                setContracts([]);
+              }
+            : undefined
+        }
+      />
+    </Box>
+  );
+}
+
+export const FilterBarStates = contractOf('FilterBar')!.states.map(({ name }) => ({
+  name,
+  node: <FilterBarSample name={name} />,
+  tablet: true as const,
 }));

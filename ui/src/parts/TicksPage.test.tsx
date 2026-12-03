@@ -14,7 +14,6 @@ const props = (over: Partial<Parameters<typeof TicksPage>[0]> = {}) => ({
   intro: 'Choose what is recorded.',
   back: BACK,
   saved: false,
-  subject: 'Staff record fields',
   changed: [],
   busy: false,
   onUndo: vi.fn(),
@@ -46,10 +45,7 @@ describe('TicksPage', () => {
 
     expect(
       screen.getByText(
-        words.settings.dirtyMany
-          .replace('{{count}}', '2')
-          .replace('{{group}}', 'Staff record fields')
-          .replace('{{fields}}', 'Photo, Address'),
+        words.settings.dirtyMany.replace('{{count}}', '2').replace('{{fields}}', 'Photo, Address'),
       ),
     ).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: words.settings.undo }));

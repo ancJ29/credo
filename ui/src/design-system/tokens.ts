@@ -27,6 +27,11 @@ export const SHEET_VARS = () => ({ root: { '--drawer-height': 'auto' } });
 /** The phone's width as a media query: below the `sm` break the frame and the stylesheets use. Its one home, read by `usePhone` and by the dialog. */
 export const PHONE_QUERY = '(max-width: 47.99em)';
 
+/** The page sizes a list offers; the first is the default and the smallest, under which a list draws no pager and by which a phone's "more" adds rows. */
+export const PAGE_SIZES = [20, 50, 100] as const;
+export type PageSize = (typeof PAGE_SIZES)[number];
+export const PAGE_SIZE: PageSize = PAGE_SIZES[0];
+
 /** The width from which a list is a table: the `lg` break (75em), as `PHONE_QUERY` is below `sm`. Between the two a list is one row a record. */
 export const WIDE_QUERY = '(min-width: 75em)';
 
@@ -60,6 +65,10 @@ export const SIZES = {
   avatarList: 40,
   avatarPage: 96,
   avatarPagePhone: 64,
+  /** A confirm dialog's tile at the start of its title row. */
+  dialogTile: 40,
+  /** The least a list's search box is drawn wide (15rem), so its hint reads and a row of many filters never squeezes it. */
+  searchLeast: 240,
 } as const;
 
 /**

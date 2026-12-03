@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router';
 import { CREDO_COLOUR } from '@credo/shared';
 import { DEMO_CONFIG } from '@credo/shared/demo';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { choose } from '../../tests/choose';
 import { openApp } from '../../tests/open';
 import { atWidth, hideByWidthNow, type Width } from '../../tests/width';
 import { DICTIONARIES, LANGUAGE_NAMES } from '../i18n';
@@ -363,6 +364,8 @@ describe('Gallery', () => {
       'Number',
       'Long text',
       'Drop-down',
+      'Searchable drop-down',
+      'Multi-select',
       'File',
       'Colour',
       'Filter bar',
@@ -385,10 +388,16 @@ describe('Gallery', () => {
       expect(plate.getByText(error), name).toBeDefined();
       const figure = part().getByRole('figure', { name });
       // A file field is read-only as Mantine draws it: its button is disabled.
+      // A drop-down's box is read-only whenever it is not searchable, so all three of its samples are.
       const readOnly = name === 'File' ? 'button[disabled]' : '[readonly]';
-      expect(figure.querySelectorAll(readOnly), name).toHaveLength(1);
+      const count = name === 'Drop-down' ? 3 : 1;
+      expect(figure.querySelectorAll(readOnly), name).toHaveLength(count);
       expect(figure.querySelectorAll('[data-error]').length, name).toBeGreaterThan(0);
     }
+    const searchable = within(part().getByRole('figure', { name: 'Searchable drop-down' }));
+    expect(searchable.getByRole('combobox', { name: vi.addPerson.department })).toBeDefined();
+    const multi = within(part().getByRole('figure', { name: 'Multi-select' }));
+    expect(multi.getByRole('combobox', { name: vi.staff.filterDepartment })).toBeDefined();
     const bar = within(part().getByRole('figure', { name: 'Filter bar' }));
     expect(bar.getByRole('textbox', { name: vi.staff.search })).toBeDefined();
     for (const name of [vi.staff.status, vi.staff.filterDepartment, vi.staff.filterPosition]) {
@@ -810,7 +819,7 @@ describe('Gallery', () => {
     const panel = bodyOf('A person’s passkeys', false);
     expect(panel.getByRole('heading', { name: en.person.passkeysTitle })).toBeDefined();
     expect(panel.getByText(en.person.passkeysCount).parentElement?.textContent).toContain('2');
-    expect(panel.getByText(en.person.passkeysText.replace('{{name}}', name))).toBeDefined();
+    expect(panel.getByText(en.person.passkeysText.replaceAll('{{name}}', name))).toBeDefined();
     expect(panel.getByRole('button', { name: en.person.passkeysRemoveAll })).toBeDefined();
     expect(panel.queryByRole('button', { name: en.person.passkeysCancel })).toBeNull();
     const theirs = bodyOf('Their removal asked', false);
@@ -1120,7 +1129,7 @@ describe('Gallery', () => {
     await waitFor(() => expect(state('A countdown').queryByRole('dialog')).toBeNull());
 
     const confirm = await press('A confirm');
-    expect(confirm.getAllByRole('listitem')).toHaveLength(3);
+    expect(confirm.getAllByRole('listitem')).toHaveLength(2);
     expect(confirm.getByRole('button', { name: words.person.switchOffConfirm })).toBeDefined();
     await userEvent.click(confirm.getByRole('button', { name: words.parts.cancel }));
     await waitFor(() => expect(state('A confirm').queryByRole('dialog')).toBeNull());
@@ -1217,7 +1226,7 @@ describe('Gallery', () => {
     expect(stateNames()).toEqual(['Changes', 'A problem']);
     const changes = barIn('Changes');
     expect(changes.getByTestId('save-bar').textContent).toContain(
-      `2 thay đổi chưa lưu trong ${SAMPLES.vi.person}: ${words.person.phone}, ${words.person.note}`,
+      `2 thay đổi chưa lưu: ${words.person.phone}, ${words.person.note}`,
     );
     // Undo in a sample does nothing
     await userEvent.click(changes.getByRole('button', { name: words.settings.undo }));
@@ -1348,6 +1357,48 @@ describe('Gallery', () => {
     ).toBeDefined();
   });
 
+  it('the filter bar is drawn at a tablet’s width at each state its contract names, its filters change and its popover opens from “More”', async () => {
+    const { vi: words } = DICTIONARIES;
+    open(`${BASE}/molecules/filter-bar`);
+    expect(stateNames()).toEqual(['Popover', 'Many filters']);
+    const frame = part().getByTitle<HTMLIFrameElement>('Many filters, at the tablet’s width');
+    atWidth('rows');
+    act(() => {
+      fireEvent.load(frame);
+    });
+    const bar = within(frame.contentDocument!.body);
+    await userEvent.type(bar.getByRole('textbox', { name: words.staff.search }), 'lan');
+    await choose(
+      userEvent,
+      bar.getByRole('combobox', { name: words.staff.status }),
+      words.staff.statusActive,
+    );
+    // the position is set in the sample, so the clear button is drawn and the department gives it its room: the badge counts the position, and the popover holds the department, the position and the contract type
+    expect(bar.getByRole('button', { name: words.staff.filtersClear })).toBeDefined();
+    await userEvent.click(
+      bar.getByRole('button', {
+        name: `${words.staff.filterMore} (${words.staff.filterMoreSet.replace('{{count}}', '1')})`,
+      }),
+    );
+    const popover = within(await bar.findByRole('dialog'));
+    await choose(
+      userEvent,
+      popover.getByRole('combobox', { name: words.staff.filterDepartment }),
+      SAMPLES.vi.departmentValue,
+    );
+    await choose(userEvent, popover.getByRole('combobox', { name: 'Loại hợp đồng' }), 'Chính thức');
+    expect(popover.getAllByText('Chính thức').length).toBeGreaterThan(0);
+    await choose(
+      userEvent,
+      popover.getByRole('combobox', { name: words.staff.filterPosition }),
+      'Quản lý',
+    );
+    // the sample is narrowed, so its clear button unsets what it holds and then is not drawn
+    await userEvent.keyboard('{Escape}');
+    await userEvent.click(bar.getByRole('button', { name: words.staff.filtersClear }));
+    expect(bar.queryByRole('button', { name: words.staff.filtersClear })).toBeNull();
+  });
+
   it('the phone’s parts are drawn at each state their contracts name, in the picked language, and answer a press', async () => {
     const { vi: words } = DICTIONARIES;
     const framed = (title: string) => {
@@ -1472,7 +1523,9 @@ describe('Gallery', () => {
     const foot = framed('With its foot, at the phone’s width');
     fireEvent.click(foot.getByRole('button', { name: words.staff.filtersClear }));
     expect(
-      foot.getByText(words.staff.shownOf.replace('{{shown}}', '3').replace('{{total}}', '7')),
+      foot.getByText(
+        words.pager.range.replace('{{from}}', '1').replace('{{to}}', '3').replace('{{total}}', '7'),
+      ),
     ).toBeDefined();
   });
 
@@ -2289,7 +2342,7 @@ describe('Gallery', () => {
   });
 
   it('213 case 1: every entry carries one to three use lines and one to three don’t-use lines', () => {
-    expect(ENTRIES).toHaveLength(91);
+    expect(ENTRIES).toHaveLength(95);
     for (const entry of ENTRIES) {
       for (const lines of [entry.useWhen, entry.dontUseWhen]) {
         expect(lines.length, entry.name).toBeGreaterThanOrEqual(1);
@@ -2674,7 +2727,7 @@ describe('Gallery', () => {
 
   it('213 case 17: the parts are the contracts’ parts, none missing and none more', () => {
     // A set that found nothing would quiet the loop below.
-    expect(contractParts.length).toBe(71);
+    expect(contractParts.length).toBe(75);
     expect(GUIDELINE.contracts.map((contract) => contract.part).sort()).toEqual(
       contractParts.map((entry) => entry.name).sort(),
     );
@@ -2905,9 +2958,6 @@ describe('Gallery', () => {
       en.staff.colStatus,
       en.staff.colActs,
     ]);
-    expect(
-      table.getByText(en.staff.summary.replace('{{working}}', '24').replace('{{left}}', '2')),
-    ).toBeDefined();
     expect(table.getAllByRole('switch')).toHaveLength(2);
     expect(table.getByText(en.staff.noteLeftLast)).toBeDefined();
     const tablet = framed('Staff, rows', 'rows', 'Staff, rows, at the tablet’s width');
@@ -2921,12 +2971,12 @@ describe('Gallery', () => {
     expect(quick.getByRole('dialog', { name: 'An Nguyen' })).toBeDefined();
     const phone = framed('At the phone', 'phone', 'At the phone, at the phone’s width');
     expect(phone.queryByRole('table')).toBeNull();
-    // the phone's parts: one title row with its search and add, the status switch with its counts, the chips, the groups
+    // the phone's parts: one title row with its search and add, the chips (the status the last), the groups
     expect(phone.getByRole('heading', { level: 2, name: en.staff.title })).toBeDefined();
     expect(phone.getByRole('button', { name: en.staff.searchOpen })).toBeDefined();
     expect(phone.getByRole('link', { name: en.staff.add })).toBeDefined();
-    expect(phone.getByRole('radio', { name: `${en.staff.statusActive} 3` })).toBeDefined();
-    expect(phone.getByRole('radio', { name: `${en.staff.statusInactive} 1` })).toBeDefined();
+    expect(phone.queryByRole('radiogroup', { name: en.staff.status })).toBeNull();
+    expect(phone.getByRole('button', { name: en.staff.status })).toBeDefined();
     expect(phone.getByRole('group', { name: en.staff.filters })).toBeDefined();
     expect(phone.getAllByRole('heading', { level: 3 }).map((one) => one.textContent)).toEqual([
       'Sales · 2',
@@ -2939,7 +2989,7 @@ describe('Gallery', () => {
     fireEvent.click(
       phone.getByRole('button', { name: new RegExp(`^${en.staff.filterPosition}:`) }),
     );
-    fireEvent.click(phone.getByText(en.staff.statusInactive));
+    fireEvent.click(phone.getByRole('button', { name: en.staff.status }));
     fireEvent.click(phone.getByRole('button', { name: en.staff.searchOpen }));
     fireEvent.change(phone.getByRole('textbox', { name: en.staff.search }), {
       target: { value: 'an' },
@@ -3057,7 +3107,7 @@ describe('Gallery', () => {
     expect(choose.queryByRole('table')).toBeNull();
     // 2. The preview: the count of what will be added, each row's result in its meaning's tone.
     const preview = figure('The preview');
-    expect(preview.getByText('2 of 3 rows ready to import. 1 rows have errors.')).toBeDefined();
+    expect(preview.getByText('2 rows ready, 1 with errors.')).toBeDefined();
     const ready = preview.getAllByText('Ready to import');
     expect(ready).toHaveLength(2);
     for (const one of ready)

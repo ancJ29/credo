@@ -93,7 +93,7 @@ describe('an email on a person', () => {
       version: 'e2',
       email: null,
     });
-    expect(screen.getByText(filled(words.person.signInReady, { code: 'EMP-0002' }))).toBeTruthy();
+    expect(screen.queryByText(words.person.signInNotYet)).toBeNull();
     expect(screen.getByText(words.person.emailNone)).toBeTruthy();
     expect(
       (await openEmail()).queryByRole('button', { name: words.person.emailRemove }),
@@ -183,9 +183,8 @@ describe('an email on a person', () => {
         }),
     });
     await toSignIn();
-    expect(
-      await screen.findByText(filled(words.person.signInReady, { code: 'EMP-0002' })),
-    ).toBeTruthy();
+    expect((await screen.findAllByText('EMP-0002')).length).toBeGreaterThan(0);
+    expect(screen.queryByText(words.person.signInNotYet)).toBeNull();
     expect(off.api.staffCopy).toHaveBeenCalled();
     off.unmount();
 

@@ -1,7 +1,17 @@
 import { readFileSync } from 'node:fs';
 import { CREDO_COLOUR } from '@credo/shared';
-import { Badge, Button, Checkbox, Divider, MantineProvider, rem } from '@mantine/core';
+import {
+  Badge,
+  Button,
+  Checkbox,
+  Divider,
+  MantineProvider,
+  MultiSelect,
+  rem,
+  Select,
+} from '@mantine/core';
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { credoVariables } from './cssVariables';
 import { PALETTES } from './palettes';
@@ -312,5 +322,69 @@ describe('every press below 1200, a phone and a tablet (rule 26)', () => {
     expect(phone).toContain('--psi-button-size-md: 44px');
     expect(JSON.stringify(components?.Switch?.classNames)).toContain('switchBody');
     expect(phone).toMatch(/\.switchBody \{[^}]*min-height: 44px/);
+  });
+});
+
+describe('every drop-down of the app: Mantine’s Select and MultiSelect', () => {
+  const css = readFileSync(`${import.meta.dirname}/theme.module.css`, 'utf8');
+  const phone = css.slice(css.indexOf('@media (max-width: 74.99em)'));
+
+  it('sets once in the theme: a chosen option is never pressed off, its check sits on the right, and a search with no match says so', () => {
+    const { components } = themeOf('#2f7d6d', 'Nothing found');
+
+    expect(components?.Select?.defaultProps).toEqual({
+      allowDeselect: false,
+      checkIconPosition: 'right',
+      nothingFoundMessage: 'Nothing found',
+    });
+    expect(components?.MultiSelect?.defaultProps).toEqual({
+      checkIconPosition: 'right',
+      nothingFoundMessage: 'Nothing found',
+    });
+  });
+
+  it('gives each option 44 px below 1200, set once in the theme', () => {
+    const { components } = themeOf('#2f7d6d');
+
+    expect(JSON.stringify(components?.Select?.classNames)).toContain('pressOption');
+    expect(JSON.stringify(components?.MultiSelect?.classNames)).toContain('pressOption');
+    expect(phone).toMatch(/\.pressOption \{[^}]*min-height: 44px/);
+  });
+
+  it('says “nothing found” in the language shown when a search matches no option', async () => {
+    render(
+      <MantineProvider theme={themeOf('#2f7d6d', 'Không tìm thấy')} env="test">
+        <Select label="Phòng" searchable data={['Kho', 'Văn phòng']} />
+      </MantineProvider>,
+    );
+
+    await userEvent.type(screen.getByRole('combobox', { name: 'Phòng' }), 'zzz');
+
+    expect(screen.getByText('Không tìm thấy')).toBeDefined();
+  });
+
+  it('says it for a MultiSelect too', async () => {
+    render(
+      <MantineProvider theme={themeOf('#2f7d6d', 'Không tìm thấy')} env="test">
+        <MultiSelect label="Nhiều" searchable data={['Kho', 'Văn phòng']} />
+      </MantineProvider>,
+    );
+
+    await userEvent.type(screen.getByLabelText('Nhiều', { selector: 'input' }), 'zzz');
+
+    expect(screen.getByText('Không tìm thấy')).toBeDefined();
+  });
+
+  it('keeps a chosen option chosen when it is pressed again', async () => {
+    render(
+      <MantineProvider theme={themeOf('#2f7d6d')} env="test">
+        <Select label="Phòng" data={['Kho', 'Văn phòng']} defaultValue="Kho" />
+      </MantineProvider>,
+    );
+
+    await userEvent.click(screen.getByRole('combobox', { name: 'Phòng' }));
+    await userEvent.click(screen.getByRole('option', { name: 'Kho' }));
+
+    expect(screen.getByRole<HTMLInputElement>('combobox', { name: 'Phòng' }).value).toBe('Kho');
   });
 });

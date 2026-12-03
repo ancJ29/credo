@@ -31,7 +31,8 @@ export function LandingCard({
   to: string;
   icon: ComponentType<{ size?: number }>;
   name: string;
-  purpose: string;
+  /** What it holds, where its name does not say; none draws none. */
+  purpose?: string;
   /** What is set now; none draws none. */
   line?: string;
   swatch?: string;
@@ -54,7 +55,7 @@ export function LandingCard({
         <Text fw={WEIGHTS.title} c={danger ? TONES.danger : undefined}>
           {name}
         </Text>
-        <Text {...TYPE.caption}>{purpose}</Text>
+        {purpose !== undefined && <Text {...TYPE.caption}>{purpose}</Text>}
         {line !== undefined && (
           <span className={classes.line}>
             {swatch !== undefined && (
@@ -104,7 +105,7 @@ function GroupCard({
       to={settingsAddress(group.id)}
       icon={group.icon}
       name={t(`settings.group.${group.id}.name`)}
-      purpose={t(`settings.group.${group.id}.purpose`)}
+      purpose={group.id === 'staff' ? t('settings.group.staff.purpose') : undefined}
       line={isSaved(group) ? group.summary(config, t) : undefined}
       swatch={isSaved(group) && 'swatch' in group ? group.swatch(config) : undefined}
       unsaved={isSaved(group) && unsaved ? t('settings.unsaved') : undefined}
@@ -152,7 +153,7 @@ export function SettingsLanding({
   const coming = GROUPS.filter((group) => group.status === 'coming');
   return (
     <Stack gap="xl">
-      <PageHeader title={t('settings.title')} subtitle={t('settings.intro')} />
+      <PageHeader title={t('settings.title')} />
       {SECTIONS.map(({ section, word }) => {
         const groups = GROUPS.filter((group) => group.section === section).filter(live);
         return (

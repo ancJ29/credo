@@ -44,7 +44,7 @@ export function BrandingPage({
   const letter = markLetter(draft.name);
   const tile = (
     kind: PictureKind,
-    words: { label: string; hint: string; none: string; choose: string; remove: string },
+    words: { label: string; hint?: string; none: string; choose: string; remove: string },
     address: string | undefined,
   ) => (
     <PictureField
@@ -87,7 +87,6 @@ export function BrandingPage({
                   'logo',
                   {
                     label: t('settings.logo'),
-                    hint: t('settings.logoHint'),
                     none: t('settings.logoNone'),
                     choose: t('settings.logoChoose'),
                     remove: t('settings.logoRemove'),
@@ -160,7 +159,6 @@ export function BrandingPage({
                   <Switch
                     label={t(`settings.${field}`)}
                     aria-label={t(`settings.${field}`)}
-                    description={`${t(draft[field] ? 'settings.stateOn' : 'settings.stateOff')}. ${t(`settings.${field}Hint`)}`}
                     labelPosition="left"
                     classNames={{ body: classes.switchBody }}
                     checked={draft[field]}

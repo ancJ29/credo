@@ -204,7 +204,7 @@ describe('the settings page by its address', () => {
 
   it('a group’s address opens that group, and a bare one opens the landing', () => {
     const { unmount } = at('/settings/languages');
-    expect(screen.getByLabelText(words.settings.defaultLanguage)).toBeTruthy();
+    expect(screen.getByRole('combobox', { name: words.settings.defaultLanguage })).toBeTruthy();
     expect(screen.queryByLabelText(starting(words.settings.name))).toBeNull();
     unmount();
 

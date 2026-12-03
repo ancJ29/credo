@@ -549,16 +549,17 @@ function QrCodeSample() {
 
 export const QrCodeStates = platesOf('QrCode', () => <QrCodeSample />);
 
-/** A section of a settings page, drawn by the part itself: its title over a field, with its line under the title or beside it. */
+/** A section of a settings page, drawn by the part itself: its title over a field, with its line under the title or beside it, or the title at the left and the field at the right in two columns. */
 function SettingsSectionSample({ name }: { name: string }) {
   const { t } = useTranslation();
   const words = SAMPLES[useLanguage()];
   return (
-    <Stack w={600} maw="100%">
+    <Stack w={name === 'Two columns' ? 960 : 600} maw="100%">
       <SettingsSection
         title={t('settings.identity')}
         line={name === 'Title only' ? undefined : t('settings.picturesNote')}
         beside={name === 'With a line beside'}
+        split={name === 'Two columns'}
       >
         <TextInput label={t('addPerson.shortName')} defaultValue={words.shortName} />
       </SettingsSection>
@@ -727,11 +728,9 @@ export const PageTabsStates = platesOf('PageTabs', ({ name }) => <PageTabsSample
 /** The save bar at each state, in a form: counting changes, and holding the save back for a problem. */
 function SaveBarSample({ name }: { name: string }) {
   const { t } = useTranslation();
-  const words = SAMPLES[useLanguage()];
   return (
     <Stack w={640} maw="100%">
       <SaveBar
-        subject={words.person}
         fields={[t('person.phone'), t('person.note')]}
         problem={name === 'A problem' ? t('fields.invalidDate') : null}
         busy={false}

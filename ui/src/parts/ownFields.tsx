@@ -5,7 +5,7 @@ import {
   fieldValueToText,
   type Language,
 } from '@credo/shared';
-import { NativeSelect, TextInput } from '@mantine/core';
+import { Select, TextInput } from '@mantine/core';
 import { useTranslation } from 'react-i18next';
 
 /** What a form holds for each of the company's own fields, as typed, by key. */
@@ -84,13 +84,14 @@ export function OwnFieldInput({ field, value, refused, readOnly, newer, onChange
   const error = refused ? t(INVALID[field.kind]) : undefined;
   if (field.kind === 'choice') {
     return (
-      <NativeSelect
+      <Select
         label={label}
+        searchable
         value={value}
         disabled={readOnly}
         error={error}
         description={newer}
-        onChange={(event) => onChange(event.currentTarget.value)}
+        onChange={(value) => onChange(value as string)}
         data={[
           { value: '', label: t('fields.noneChosen') },
           ...field.options.map((option) => ({

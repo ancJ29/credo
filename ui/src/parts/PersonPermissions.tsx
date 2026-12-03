@@ -11,7 +11,6 @@ import { SectionCard } from '../components/organisms/SectionCard';
 
 /** The Permissions tab of a person's page, the root's: each permission under its area, saying where its value comes from, and a bar of its own that saves them. */
 export function PersonPermissions({
-  subject,
   own,
   below,
   from,
@@ -21,7 +20,6 @@ export function PersonPermissions({
   onUndo,
   onSave,
 }: {
-  subject: string;
   own: PermissionLayer;
   below: readonly PermissionLayer[];
   from: { department: Source | null; position: Source | null };
@@ -52,13 +50,7 @@ export function PersonPermissions({
           />
         </SectionCard>
         {changed && (
-          <SaveBar
-            subject={subject}
-            fields={[t('person.permissions')]}
-            problem={null}
-            busy={busy}
-            onUndo={onUndo}
-          />
+          <SaveBar fields={[t('person.permissions')]} problem={null} busy={busy} onUndo={onUndo} />
         )}
       </Stack>
     </form>

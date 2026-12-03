@@ -54,6 +54,24 @@ describe('a person’s page on a phone', () => {
     expect(line).not.toContain('0903 111 002');
   });
 
+  it('the contacts card reads the number as 0903-111-002 with a call button beside it, a tel link named by the number', async () => {
+    atWidth('phone');
+    openApp(at('EMP-0002'));
+    await heading('EMP-0002');
+
+    const contacts = within(
+      (await screen.findByRole('heading', { level: 3, name: words.person.contacts })).closest(
+        'section',
+      )!,
+    );
+    expect(contacts.getByText('0903-111-002')).toBeTruthy();
+    expect(
+      contacts
+        .getByRole('link', { name: words.phone.call.replace('{{phone}}', '0903-111-002') })
+        .getAttribute('href'),
+    ).toBe('tel:0903111002');
+  });
+
   it('with QR sign-in off the QR act is not drawn', async () => {
     atWidth('phone');
     openApp(at('EMP-0002'), {

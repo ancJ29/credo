@@ -354,6 +354,10 @@ export const GUIDELINE: {
         'A person’s avatar on their own page, where it is the picture shown large. 96 px.',
       avatarPagePhone:
         'A person’s avatar on their own page on a phone, at the left of their name. 64 px.',
+      dialogTile:
+        'A confirm dialog’s tile, at the start of its title row, beside the title. 40 px.',
+      searchLeast:
+        'The least a list’s search box is drawn wide, so its hint reads and a row of many filters never squeezes it. 240 px.',
     },
     tones: {
       danger: 'Something failed or will destroy: an error, a delete’s last step.',
@@ -1314,13 +1318,16 @@ export const GUIDELINE: {
       ],
       fixes: [
         'Its button: a small icon after the heading, grey at rest and in the theme’s colour while the column is sorted or filtered; its name says so (“Sort by Staff (A → Z)”, “Filter by Contract type (filtered)”).',
-        'Its dropdown: 280 px wide, drawn where it stands and placed against the window, never in a portal; each line reads whole.',
-        'A sort is picked in the dropdown, which closes; “Clear sort” is in the same dropdown.',
+        'A filter’s dropdown: 280 px wide, drawn where it stands and placed against the window, never in a portal; each line reads whole.',
+        'A sort has no dropdown: its icon is pressed to turn the order on, none, then A to Z, then Z to A, then none; the icon is two arrows at rest and one arrow up or down while set, and a tooltip names it on hover.',
         'A value filter is Excel’s: a search (a part of a value, no case, no accents), “Select all”, the values and the empty cell last; the ticks are a draft kept by “Apply” or Enter (not while a syllable is being typed), and the draft is dropped when the dropdown closes; with nothing ticked “Apply” is off, and everything ticked with no search is no filter.',
         'A formula filter is one box with its three hint lines under it; a formula not understood keeps the dropdown open with its message in the danger tone and changes nothing; an empty one clears the filter.',
       ],
       states: [
-        { name: 'Sort', line: 'The two orders and, once one is set, the line that clears it.' },
+        {
+          name: 'Sort',
+          line: 'The icon in its three states, none, A to Z and Z to A, each pressed on to the next.',
+        },
         { name: 'Values', line: 'A search, “Select all” and the values, each ticked or not.' },
         {
           name: 'Formula',
@@ -1757,7 +1764,7 @@ export const GUIDELINE: {
         {
           prop: 'confirm',
           is: 'content',
-          line: 'For a confirm: the tone and icon of its tile and the lines of what will happen.',
+          line: 'For a confirm: the tone and icon of its tile, which starts the title row, and the lines of what will happen.',
         },
         {
           prop: 'sheet',
@@ -1784,6 +1791,10 @@ export const GUIDELINE: {
         {
           what: 'A confirm tile’s colour, from its tone.',
           from: [{ table: 'TONES', key: 'danger' }],
+        },
+        {
+          what: 'A confirm tile’s size.',
+          from: [{ table: 'SIZES', key: 'dialogTile' }],
         },
         { what: 'The subject’s style: a dimmed note.', from: [{ table: 'TYPE', key: 'caption' }] },
         { what: 'The gap between its foot’s buttons.', from: [{ table: 'SPACING', key: 'xs' }] },
@@ -1814,7 +1825,7 @@ export const GUIDELINE: {
         {
           name: 'A confirm',
           tone: 'danger',
-          line: 'A tile and the lines of what will happen, the last press a danger.',
+          line: 'The tile at the start of the title row, beside the title and its subject, then the lines of what will happen, the last press a danger.',
         },
         { name: 'A refusal', tone: 'danger', line: 'The problem said inside it, over the foot.' },
         { name: 'On a phone', line: 'The whole screen, its buttons at full width.' },
@@ -2182,6 +2193,42 @@ export const GUIDELINE: {
       heldBy: { check: 'ui/src/components/atoms/IconAction.test.tsx' },
       followed: { item: 651 },
       used: true,
+    },
+    {
+      part: 'PhoneInput',
+      takes: [
+        { prop: 'label', is: 'content', line: 'The field’s name.' },
+        { prop: 'value', is: 'content', line: 'The digits the screen holds.' },
+        { prop: 'onChange', is: 'content', line: 'Gets the digits at every change.' },
+        {
+          prop: 'showError',
+          is: 'meaning',
+          line: 'That the form was sent: the error is said before the box is left.',
+        },
+        { prop: 'description', is: 'content', line: 'A hint under the label.' },
+        { prop: 'required', is: 'meaning', line: 'That the form needs this phone.' },
+        { prop: 'readOnly', is: 'meaning', line: 'That the phone is shown and not changed.' },
+        { prop: 'leftSection', is: 'content', line: 'An icon at the start of the box.' },
+      ],
+      decides: [],
+      fixes: [
+        'The box’s kind: a telephone box, `tel`, that the browser may fill.',
+        'The rule: the shared phone rule reads every change (a paste, an autofill, a typed key) so the box holds the digits only, at most 11; “+84” typed by hand stays until it is whole.',
+        'The error: one sentence from the dictionary, said once the box is left or the form was sent.',
+      ],
+      states: [
+        { name: 'Empty', line: 'A box with no digit.' },
+        { name: 'Typed', line: 'Ten digits from 0.' },
+        { name: 'Pasted with +84, read as 0', line: 'A pasted number as its digits.' },
+        {
+          name: 'Too short, said once the form was sent',
+          tone: 'danger',
+          line: 'The box with its one sentence under it.',
+        },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/components/atoms/PhoneInput.test.tsx' },
+      followed: 'yes',
     },
     {
       part: 'StatusSwitch',
@@ -2643,6 +2690,11 @@ export const GUIDELINE: {
           is: 'meaning',
           line: 'That the line sits beside the title where the width allows, not under it.',
         },
+        {
+          prop: 'split',
+          is: 'meaning',
+          line: 'That, from 1280, the section is two columns: its title and line at the left in a column of 18 rem, what it holds at the right in the rest of the page’s width. Set on every page with no preview beside it; a page with one stacks its sections.',
+        },
         { prop: 'children', is: 'content', line: 'What is inside: the section’s fields.' },
       ],
       decides: [{ what: 'The title’s weight.', from: [{ table: 'WEIGHTS', key: 'title' }] }],
@@ -2655,6 +2707,10 @@ export const GUIDELINE: {
         { name: 'Title only', line: 'The name over what the section holds.' },
         { name: 'With a line', line: 'The name with its line under it.' },
         { name: 'With a line beside', line: 'The line beside the name where the width allows.' },
+        {
+          name: 'Two columns',
+          line: 'The name and its line at the left, what the section holds at the right, from 1280.',
+        },
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/components/atoms/SettingsSection.test.tsx' },
@@ -2691,6 +2747,11 @@ export const GUIDELINE: {
           is: 'meaning',
           line: 'A word beside the value in a meaning, warning or danger: a licence’s days left.',
         },
+        {
+          prop: 'children',
+          is: 'content',
+          line: 'A value that is a part of its own, in place of the text: a phone with its call button.',
+        },
       ],
       decides: [{ what: 'The label’s style.', from: [{ table: 'TYPE', key: 'fieldLabel' }] }],
       fixes: [
@@ -2703,6 +2764,40 @@ export const GUIDELINE: {
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/design-system/guideline.test.ts' },
+      followed: 'yes',
+    },
+    {
+      part: 'PhoneText',
+      takes: [
+        {
+          prop: 'phone',
+          is: 'content',
+          line: 'The number as stored, in any older form; none draws a dash.',
+        },
+        {
+          prop: 'withoutCall',
+          is: 'meaning',
+          line: 'That the number stands inside a row that is one press: no call button is drawn.',
+        },
+      ],
+      decides: [
+        { what: 'The call button’s icon size.', from: [{ table: 'ICON_SIZES', key: 'button' }] },
+      ],
+      fixes: [
+        'The number’s form, 0912-345-678, read by the shared rule.',
+        'The call button: an IconAction, a `tel:` link named “Call” and the number, drawn only below `sm`, by the stylesheet.',
+      ],
+      states: [
+        { name: 'On a PC: the number alone', line: 'The number, with no call button above `sm`.' },
+        {
+          name: 'On a phone: with the call button',
+          line: 'The number with a 44 px call button beside it.',
+        },
+        { name: 'Inside a row that is one press', line: 'The number alone, whatever the width.' },
+        { name: 'No number', line: 'A dash.' },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/components/molecules/PhoneText.test.tsx' },
       followed: 'yes',
     },
     {
@@ -2989,6 +3084,61 @@ export const GUIDELINE: {
       used: true,
     },
     {
+      part: 'FilterBar',
+      takes: [
+        {
+          prop: 'search',
+          is: 'content',
+          line: 'The list’s search box, drawn first and taking the free width.',
+        },
+        {
+          prop: 'filters',
+          is: 'content',
+          line: 'The filters, each its key, its name, the control that draws it, whether it is set, and where it sits: always in the row, in the row from a PC and in “More” below it, in the row unless the clear button is drawn (then as the one from a PC), or in “More” only.',
+        },
+        {
+          prop: 'clear',
+          is: 'content',
+          line: 'What the clear button does; given only while something narrows, and without it the button is not drawn.',
+        },
+      ],
+      decides: [
+        {
+          what: 'The least width of the search box.',
+          from: [{ table: 'SIZES', key: 'searchLeast' }],
+        },
+        { what: 'The gap between the controls.', from: [{ table: 'SPACING', key: 'sm' }] },
+        { what: 'The badge’s colour.', from: [{ table: 'TONES', key: 'danger' }] },
+        {
+          what: 'A filter’s name above it in the popover.',
+          from: [{ table: 'TYPE', key: 'fieldLabel' }],
+        },
+        { what: 'The button’s icon.', from: [{ table: 'ICON_SIZES', key: 'button' }] },
+      ],
+      fixes: [
+        'One line that never wraps: the search takes the free width and is never drawn narrower than its least, so a row of many filters moves its filters into “More” rather than squeeze it.',
+        'Which filters sit in the row is the stylesheet’s, by width (the break at 1200 px): a filter is drawn once at each width, the row’s copy and the popover’s copy each shown at theirs.',
+        '“More” (a sliders icon and the word) is drawn only where filters are left over; a badge on it counts the left-over filters that are set and is hidden at none; its name for a reader of the screen says the count.',
+        'The popover stacks the left-over filters, each under its name, full width; a change applies at once; a press outside or Escape closes it and the focus goes back to “More”.',
+        'Below 1200 every press in the row and the popover is at least 44 px.',
+        'The clear button (a filter-off icon, named and tipped “Clear filters”) ends the row, outside “More”, and is drawn only while the list passes `clear`.',
+      ],
+      states: [
+        {
+          name: 'Popover',
+          line: 'The row with “More” and the popover it opens, the position and the contract type stacked under their names.',
+        },
+        {
+          name: 'Many filters',
+          line: 'A narrow row: the search at its least width, one filter set, the badge counting it.',
+        },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/components/molecules/FilterBar.test.tsx' },
+      followed: 'yes',
+      used: true,
+    },
+    {
       part: 'FilterChips',
       takes: [
         { prop: 'label', is: 'content', line: 'The row’s name for a reader of the screen.' },
@@ -2997,11 +3147,17 @@ export const GUIDELINE: {
           is: 'content',
           line: 'The chips, one a filter: each its key, the filter’s name, the choice’s words where one is set, and what a press does.',
         },
+        {
+          prop: 'clear',
+          is: 'content',
+          line: 'The clear chip’s words and what its press does; given only while something narrows.',
+        },
       ],
       decides: [{ what: 'The gap between chips.', from: [{ table: 'SPACING', key: 'xs' }] }],
       fixes: [
         'One line, scrolling sideways where the chips overflow, its scrollbar hidden.',
         'Its edge fades where more chips lie past it, and the fade goes once the last chip is in view.',
+        'The clear chip leads the row, 44 px tall, a filter-off icon and its words, drawn only while `clear` is given.',
       ],
       states: [
         {
@@ -3011,6 +3167,40 @@ export const GUIDELINE: {
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/components/molecules/FilterChips.test.tsx' },
+      followed: 'yes',
+      used: true,
+    },
+    {
+      part: 'Pager',
+      takes: [
+        {
+          prop: 'total',
+          is: 'content',
+          line: 'How many rows the list holds in all; with the smallest page or fewer nothing is drawn.',
+        },
+        { prop: 'page', is: 'content', line: 'The page shown, from 1, from a tablet’s width.' },
+        { prop: 'pageSize', is: 'content', line: 'The rows a page holds: 20, 50 or 100.' },
+        { prop: 'shown', is: 'content', line: 'How many rows a phone shows now.' },
+        { prop: 'onPage', is: 'content', line: 'What a press of a page number or an arrow does.' },
+        { prop: 'onSize', is: 'content', line: 'What it does when another page size is chosen.' },
+        {
+          prop: 'onMore',
+          is: 'content',
+          line: 'What a phone’s “more” does: the screen shows 20 more rows.',
+        },
+      ],
+      decides: [{ what: 'The range’s style.', from: [{ table: 'TYPE', key: 'caption' }] }],
+      fixes: [
+        'Drawn under a list, and only while the list holds more rows than the smallest page (20).',
+        'From a tablet’s width: the range over the total at its start, the page numbers and the page size at its end; every press is at least 44 px below 1200.',
+        'On a phone: no numbers, one full-width quiet button with the count left, each press showing 20 more rows; it goes once every row is shown.',
+      ],
+      states: [
+        { name: 'Pages', line: 'The range, the page numbers and the page size.' },
+        { name: 'On a phone', line: 'One “more” button with the count left.' },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/components/molecules/Pager.test.tsx' },
       followed: 'yes',
       used: true,
     },
@@ -3281,7 +3471,7 @@ export const GUIDELINE: {
         { name: 'Groups', line: 'Two groups under their headers, the rows plain.' },
         {
           name: 'With its foot',
-          line: 'The shown count and the act that clears the filters under the last group.',
+          line: 'The range shown and the act that clears the filters under the last group.',
         },
       ],
       serves: 'A screen picks parts, never a style',

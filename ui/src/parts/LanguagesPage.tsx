@@ -1,5 +1,5 @@
 import { type Language, LANGUAGES } from '@credo/shared';
-import { Checkbox, NativeSelect, Stack } from '@mantine/core';
+import { Checkbox, Select, Stack } from '@mantine/core';
 import { useTranslation } from 'react-i18next';
 import type { GroupPageProps } from '../groupPage';
 import { LANGUAGE_NAMES } from '../i18n';
@@ -11,7 +11,7 @@ export function LanguagesPage({ draft, change }: GroupPageProps) {
   const { t } = useTranslation();
   return (
     <Stack gap="lg" className={classes.sections}>
-      <SettingsSection title={t('settings.languages')}>
+      <SettingsSection title={t('settings.languages')} split>
         <Checkbox.Group
           value={draft.languages}
           onChange={(languages) =>
@@ -35,18 +35,15 @@ export function LanguagesPage({ draft, change }: GroupPageProps) {
           </Stack>
         </Checkbox.Group>
       </SettingsSection>
-      <SettingsSection
-        title={t('settings.defaultLanguage')}
-        line={t('settings.defaultLanguageHint')}
-      >
-        <NativeSelect
+      <SettingsSection split title={t('settings.defaultLanguage')}>
+        <Select
           aria-label={t('settings.defaultLanguage')}
           value={draft.defaultLanguage}
           data={draft.languages.map((language) => ({
             value: language,
             label: LANGUAGE_NAMES[language],
           }))}
-          onChange={(event) => change({ defaultLanguage: event.currentTarget.value as Language })}
+          onChange={(value) => change({ defaultLanguage: value as Language })}
         />
       </SettingsSection>
     </Stack>

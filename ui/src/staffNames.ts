@@ -1,4 +1,4 @@
-import type { Employee, StaffSetup, UnitLink } from '@credo/shared';
+import { normalizePhone, type Employee, type StaffSetup, type UnitLink } from '@credo/shared';
 
 /** A unit's name as the setup holds it now, so a rename follows the person; a unit since removed
  * reads as none (the saved name stays in the record, and the filters and groups read it the same). */
@@ -30,19 +30,11 @@ export const shortNameShown = (person: Pick<Employee, 'name' | 'shortName'>) => 
   return short.toLocaleLowerCase() === given.toLocaleLowerCase() ? '' : short;
 };
 
-/** The address a call to this number follows, spaces, dots and dashes left out of it, or nothing where no digit is left: the one place a `tel:` is made for the staff's pages. */
+/** The address a call to this number follows, in digits, or nothing where no digit is left: the one place a `tel:` is made for the staff's pages. */
 export const callHref = (phone: string) => {
-  const dialled = phone.replace(/[\s.-]/g, '');
+  const dialled = normalizePhone(phone);
   return dialled === '' ? undefined : `tel:${dialled}`;
 };
-
-/** A phone as the page shows it: ten digits from 0 in groups of 4, 3 and 3, anything else as typed. */
-export function phoneShown(phone: string) {
-  const digits = phone.replace(/[\s.-]/g, '');
-  return /^0\d{9}$/.test(digits)
-    ? `${digits.slice(0, 4)} ${digits.slice(4, 7)} ${digits.slice(7)}`
-    : phone;
-}
 
 /** An ID card number as the page shows it: twelve digits in groups of three, anything else as typed. */
 export const idShown = (idCard: string) =>

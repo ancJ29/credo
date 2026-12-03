@@ -1,3 +1,4 @@
+import { phoneShown } from '@credo/shared';
 import { DEMO_CLIENTS } from '@credo/shared/demo';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -261,7 +262,7 @@ describe('17: the waiting companies above the list', () => {
         .map((cell) => cell.textContent),
     ).toEqual([
       `${waiting.name}${waiting.code}`,
-      `${waiting.contactName}${waiting.contactPhone}`,
+      `${waiting.contactName}${phoneShown(waiting.contactPhone)}`,
       '3 Nov 2026',
       '',
     ]);

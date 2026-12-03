@@ -1,5 +1,5 @@
-import type { DeliveryRequest, OrderLine } from '@credo/shared';
-import { Image, NativeSelect, Paper, Stack, Table, Text, TextInput, Title } from '@mantine/core';
+import { type DeliveryRequest, type OrderLine, phoneShown } from '@credo/shared';
+import { Image, Paper, Select, Stack, Table, Text, TextInput, Title } from '@mantine/core';
 import { ActionRow } from '../components/atoms/ActionRow';
 import { TableScroll } from '../components/atoms/TableScroll';
 import { ActionButton } from '../components/atoms/ActionButton';
@@ -28,7 +28,7 @@ export function CustomerBlock({ customer }: { customer: DeliveryRequest['custome
     <Stack gap={2}>
       <Text {...TYPE.bodyStrong}>{customer.name}</Text>
       <Text {...TYPE.caption}>{customer.code}</Text>
-      {phone !== '' && <Text size="sm">{t('orders.phone', { phone })}</Text>}
+      {phone !== '' && <Text size="sm">{t('orders.phone', { phone: phoneShown(phone) })}</Text>}
       {address !== '' && <Text size="sm">{t('orders.address', { address })}</Text>}
     </Stack>
   );
@@ -167,19 +167,18 @@ export function SendPanel({
               <FormMessage kind="warning">{t('orders.noDrivers')}</FormMessage>
             ) : (
               <>
-                <NativeSelect
+                <Select
                   label={t('orders.driver')}
+                  placeholder={t('orders.chooseDriver')}
+                  searchable
                   w="100%"
                   maw={420}
-                  value={driverId}
-                  onChange={(event) => setDriverId(event.currentTarget.value)}
-                  data={[
-                    { value: '', label: t('orders.chooseDriver') },
-                    ...drivers.map((driver) => ({
-                      value: driver.id,
-                      label: `${driver.code} · ${driver.name}`,
-                    })),
-                  ]}
+                  value={driverId || null}
+                  onChange={(value) => setDriverId(value as string)}
+                  data={drivers.map((driver) => ({
+                    value: driver.id,
+                    label: `${driver.code} · ${driver.name}`,
+                  }))}
                 />
                 <TextInput
                   label={t('orders.sendDay')}

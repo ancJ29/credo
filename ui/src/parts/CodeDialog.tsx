@@ -80,7 +80,7 @@ export function CodeDialog({
       }}
     >
       <Stack>
-        <FormMessage kind="warning" standing title={t('person.codeWarnTitle')}>
+        <FormMessage kind="warning" standing>
           <Text>{t('person.codeWarn', { name: spokenName(person) })}</Text>
         </FormMessage>
         <DetailField label={t('person.codeCurrent')} value={person.code} />

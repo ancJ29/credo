@@ -42,6 +42,7 @@ import { StatusBadge, type Status } from '../components/atoms/StatusBadge';
 import { BrandBand } from '../components/molecules/BrandBand';
 import { ActList } from '../components/atoms/ActList';
 import { DetailField } from '../components/molecules/DetailField';
+import { PhoneInputStates, PhoneTextStates } from './PhoneStates';
 import { SectionTitle } from '../components/molecules/SectionTitle';
 import { DoorCard } from '../components/organisms/DoorCard';
 import { DoorPage } from '../components/organisms/DoorPage';
@@ -83,6 +84,7 @@ import {
   PhonePageStates,
 } from './Pages';
 import { TicksPageStates } from './TicksPageStates';
+import { PagerStates } from './PagerStates';
 import {
   FilterChipStates,
   FilterChipsStates,
@@ -129,6 +131,7 @@ import {
   IconActionStates,
   RecordListStates,
   ColumnMenuStates,
+  FilterBarStates,
   SheetStates,
   StatusSwitchStates,
 } from './StaffRecords';
@@ -686,9 +689,9 @@ export const ENTRIES: Entry[] = [
     name: 'Fields',
     kind: 'Mantine’s own',
     description:
-      'Mantine’s own fields as the theme dresses them: text, password, number, long text, drop-down, file and colour, each with a label and a hint, with an error and read-only, and the staff list’s filter bar of a search and three drop-downs.',
+      'Mantine’s own fields as the theme dresses them: text, password, number, long text, drop-down (one value, searchable or not, and a list of values), file and colour, each with a label and a hint, with an error and read-only, and the staff list’s filter bar of a search and three drop-downs.',
     props:
-      'TextInput · PasswordInput · NumberInput · Textarea · NativeSelect · FileInput · ColorInput · label · description · error · readOnly',
+      'TextInput · PasswordInput · NumberInput · Textarea · Select · MultiSelect · FileInput · ColorInput · label · description · error · readOnly',
     useWhen: [
       'A person types or picks one value: a name, a password, an amount, a note or one of a list.',
       'A list narrows by a search and drop-downs: the filter bar.',
@@ -873,7 +876,7 @@ export const ENTRIES: Entry[] = [
       'A kind’s records in ListTable, any other table in DataTable.',
       'A status as a StatusBadge column.',
       'Empty said by PageState with its add.',
-      'At the phone’s width, from the phone’s parts: ListHead (the title, the search behind its icon, the add as the brand’s icon), SideSwitch with live counts for a status that splits the list, one FilterChip a filter in FilterChips, each opening a PickerSheet that applies at once, GroupedList of ListRows with their acts on a left swipe, a pull from the top to refresh, and a foot with “Clear filters” while anything narrows.',
+      'At the phone’s width, from the phone’s parts: ListHead (the title, the search behind its icon, the add as the brand’s icon), one FilterChip a filter in FilterChips (the status, working or locked, is the last chip, its sheet showing each side with its live count), each opening a PickerSheet that applies at once, GroupedList of ListRows with their acts on a left swipe, a pull from the top to refresh, and “Clear filters” as the chips’ first chip while anything narrows.',
       'A switch that changes a record asks first: a press opens the confirm and the switch stays as it was until it is confirmed.',
     ],
     states: ListPageStates,
@@ -1080,7 +1083,7 @@ export const ENTRIES: Entry[] = [
     description:
       'Settings as a landing of cards, one for every group, and a page for each group, drawn from parts only: a back link, a title, sections divided by hairlines, a save that stays on the page and says saved by the title, and a refusal said through a message, the logo’s too; a group still to come is its page title and one line, with the page’s back link its one way back; a colour that is none of the six palettes shows a tag naming it the company’s own.',
     props:
-      'PageHeader · SectionCard · IdentityFields · ColorInput · Radio.Group · Switch · Checkbox.Group · NativeSelect · FormMessage · ActionButton',
+      'PageHeader · SectionCard · IdentityFields · ColorInput · Radio.Group · Switch · Checkbox.Group · Select · FormMessage · ActionButton',
     useWhen: [
       'You are about to build a page that edits one record in place and stays on it after the save.',
       'You need a field that takes a picture, with its refusal under it.',
@@ -1393,8 +1396,9 @@ export const ENTRIES: Entry[] = [
     name: 'SettingsSection',
     kind: 'Headings',
     description:
-      "One section of a group's page: its title (16 px, at the title weight), an optional line under it (beside it from 1280, in a column of its own at least 10 rem wide with a gap, where `beside` says so; under it below), and what it holds. The page puts a hairline between sections, never a card around one.",
-    props: 'title: string · line?: string · beside?: boolean · children: ReactNode',
+      "One section of a group's page: its title (16 px, at the title weight), an optional line under it (beside it from 1280, in a column of its own at least 10 rem wide with a gap, where `beside` says so; under it below), and what it holds. Where `split` says so (a page with no preview beside it), from 1280 the section is two columns: the title with its line under it in a fixed column of 18 rem at the left, what it holds beside it at the right, filling the page's width; below 1280 it is stacked as always. The page puts a hairline between sections, never a card around one.",
+    props:
+      'title: string · line?: string · beside?: boolean · split?: boolean · children: ReactNode',
     useWhen: ['A settings group’s page is divided into sections, each a title over its fields.'],
     dontUseWhen: [
       'A block of a detail page, with its icon and a border: that is SectionCard’s.',
@@ -1408,8 +1412,8 @@ export const ENTRIES: Entry[] = [
     name: 'Fold',
     kind: 'Forms',
     description:
-      'A folded block of a form, closed until a press opens it: its title, which names the press, and a line naming what it holds, which describes it, over what is inside.',
-    props: 'title: string · line: string · children: ReactNode',
+      'A folded block of a form, closed until a press opens it: its title, which names the press, and, where it is given, a line naming what it holds, which describes it, over what is inside.',
+    props: 'title: string · line?: string · children: ReactNode',
     useWhen: [
       'A form asks a few fields always and keeps the rest for those who need them: fold the rest and say in its line what it holds.',
     ],
@@ -1519,6 +1523,21 @@ export const ENTRIES: Entry[] = [
     ],
     instead: 'ActionButton',
     states: IconActionStates,
+  },
+  {
+    group: 'Atoms',
+    name: 'PhoneInput',
+    kind: 'Fields',
+    description:
+      'The box a phone is typed in: the digits only, at most 11. A paste or an autofill is read at once, "+84" becoming 0 and every dash, space, dot or bracket dropped; "+84" typed by hand stays as typed until it is whole. A phone that is filled but not valid (from 0, 10 or 11 digits) is said under the box once it is left, or once the form was sent (`showError`); the screen refuses the save with `phoneFits`.',
+    props:
+      'label: string · value: string · onChange: (digits: string) => void · showError?: boolean · description?: string · required?: boolean · readOnly?: boolean · leftSection?: ReactNode',
+    useWhen: [
+      'Any box that asks for a phone number: a person’s, a customer’s, a company’s contact.',
+    ],
+    dontUseWhen: ['A number that is not a phone (a code, a price): use a text or number field.'],
+    instead: 'FieldLabel',
+    states: PhoneInputStates,
   },
   {
     group: 'Atoms',
@@ -1662,7 +1681,7 @@ export const ENTRIES: Entry[] = [
     name: 'ColumnMenu',
     kind: 'Lists',
     description:
-      'The small button after a column’s heading and the dropdown it opens, as Excel’s: a sort (A to Z, Z to A, none), or a filter by values (a search and a ticked list) or by a formula such as >=01/01/2025. The button is grey at rest and takes the theme’s colour, its name saying so, while something is set; the ticks are a draft that Apply keeps.',
+      'The small button after a column’s heading: a sort, one icon pressed to turn the order on to A to Z, Z to A, then none (an arrow up or down while set, a tooltip naming it), or a filter by values (a search and a ticked list) or by a formula such as >=01/01/2025. The button is grey at rest and takes the theme’s colour, its name saying so, while something is set; the ticks are a draft that Apply keeps.',
     props:
       'column: string · sort?: SortState · onSort?: (next: SortState) => void · values?: ColumnValues · onValues?: (chosen: string[]) => void · formula?: ColumnFormula · onFormula?: (typed: string) => void',
     useWhen: [
@@ -1760,8 +1779,8 @@ export const ENTRIES: Entry[] = [
     name: 'DetailField',
     kind: 'Fields',
     description:
-      'A label over its value; with no value, a dash. A mark may stand beside the value, a tag in a meaning, as a licence’s days left. It takes its words as props.',
-    props: 'label: string · value?: string · mark?: Mark',
+      'A label over its value; with no value, a dash. A mark may stand beside the value, a tag in a meaning, as a licence’s days left; `children` stand in place of the text where the value is a part of its own (a phone with its call button). It takes its words as props.',
+    props: 'label: string · value?: string · mark?: Mark · children?: ReactNode',
     useWhen: ["A record's label and its value are read, not edited."],
     dontUseWhen: [
       'The value is edited: use a field.',
@@ -1776,6 +1795,21 @@ export const ENTRIES: Entry[] = [
       },
       { name: 'With a mark', node: <DetailFieldMarkSample /> },
     ],
+  },
+  {
+    group: 'Molecules',
+    name: 'PhoneText',
+    kind: 'Fields',
+    description:
+      'A phone as it is read, `0912-345-678`. On a phone (below `sm`, by the stylesheet) a call button stands beside it: 44 px, a phone icon, a `tel:` link named "Call 0912-345-678". `withoutCall` leaves the button out, where the number is inside a row that is one press. No number draws a dash.',
+    props: 'phone: string · withoutCall?: boolean',
+    useWhen: ['A phone is read: a person’s page, a customer, an order.'],
+    dontUseWhen: [
+      'The phone is typed: that is PhoneInput’s.',
+      'A row that is one press and shows a number: set `withoutCall`, the row’s other acts are never icons on it.',
+    ],
+    instead: 'PhoneInput',
+    states: PhoneTextStates,
   },
   {
     group: 'Molecules',
@@ -1999,7 +2033,7 @@ export const ENTRIES: Entry[] = [
     name: 'Dialog',
     kind: 'Overlays',
     description:
-      'The dialog an act on one record opens over its page: a title and the subject under it, what it holds, an optional problem and a foot of acts (on a phone’s full screen it stays fixed at the bottom while the form scrolls), or none when it is given none and its content holds its own buttons, the main last and a danger set at the start; a confirm adds a tile and the lines of what will happen. It is centred from 768 and fills the screen on a phone, its buttons at full width with the main on top; given `sheet` it is instead, on a phone, a bottom sheet as tall as what it holds (never over nine tenths of the screen), the page dimmed behind it, with the grab handle, the title row and the close every bottom sheet has.',
+      'The dialog an act on one record opens over its page: a title and the subject under it, what it holds, an optional problem and a foot of acts (on a phone’s full screen it stays fixed at the bottom while the form scrolls), or none when it is given none and its content holds its own buttons, the main last and a danger set at the start; a confirm adds a tile at the start of the title row and the lines of what will happen under it. It is centred from 768 and fills the screen on a phone, its buttons at full width with the main on top; given `sheet` it is instead, on a phone, a bottom sheet as tall as what it holds (never over nine tenths of the screen), the page dimmed behind it, with the grab handle, the title row and the close every bottom sheet has.',
     props:
       'opened: boolean · onClose: () => void · title: string · subject?: string · acts?: DialogActs · problem?: string · confirm?: DialogConfirm · sheet?: boolean · hold?: boolean · children?: ReactNode',
     useWhen: [
@@ -2021,12 +2055,10 @@ export const ENTRIES: Entry[] = [
     description:
       'One filter of a list as a chip: its name and a chevron while nothing is chosen ("Department ▾"), a check, the choice’s words and the chevron once one is ("✓ Warehouse ▾", in the brand’s tint), so the filter’s state is read without opening it. Pressing it asks the screen to open the filter’s sheet. It is 44 px tall, and a reader of the screen hears its name with the choice.',
     props: 'label: string · value?: string · onClick: () => void',
-    useWhen: ['A phone’s list can be narrowed by a filter that is not its status: one chip each.'],
-    dontUseWhen: [
-      'The list’s status, which splits it in two: that is SideSwitch’s.',
-      'A filter on a tablet or a PC, where the page has room for a select.',
+    useWhen: [
+      'A phone’s list can be narrowed by a filter, its status the last of them: one chip each.',
     ],
-    instead: 'SideSwitch',
+    dontUseWhen: ['A filter on a tablet or a PC, where the page has room for a select.'],
     states: FilterChipStates,
   },
   {
@@ -2106,7 +2138,7 @@ export const ENTRIES: Entry[] = [
       'A list’s search, on a phone behind ListHead’s icon and on a tablet or a PC always shown above the list.',
     ],
     dontUseWhen: [
-      'A field that picks one of a few values: that is a NativeSelect.',
+      'A field that picks one of a few values: that is Mantine’s Select (or a MultiSelect for several), never the browser’s own NativeSelect.',
       'A field that is filled in a form: that is a TextInput with its own label.',
     ],
     instead: 'ListHead',
@@ -2114,11 +2146,26 @@ export const ENTRIES: Entry[] = [
   },
   {
     group: 'Molecules',
+    name: 'FilterBar',
+    kind: 'Navigation',
+    description:
+      'A list’s filters on one line that never wraps: the search taking the free width (never narrower than its least, 240 px), the filters that sit in the row at the screen’s width, then, only where filters are left over, a “More” button (a sliders icon, the word and a badge counting the left-over filters that are set) opening a popover where they stand stacked, each under its name; given `clear` (a list passes it only while a search or a filter narrows), an icon button “Clear filters” (a filter-off icon, 44 px below a PC) ends the row, outside “More”,. The stylesheet decides by width which sit in the row; a change in the popover applies at once; a press outside or Escape closes it and the focus goes back to “More”; a drop-down inside it draws its list inside the popover, so a press on an option is no press outside, and an Escape on an open list closes the list first.',
+    props: 'search: ReactNode · filters: BarFilter[] · clear?: () => void',
+    useWhen: ['A tablet’s or a PC’s list has a search and several filters to set above its rows.'],
+    dontUseWhen: [
+      'A phone’s list: the filters are chips in FilterChips.',
+      'A filter on one column of a table: that is ColumnMenu’s.',
+    ],
+    instead: 'FilterChips',
+    states: FilterBarStates,
+  },
+  {
+    group: 'Molecules',
     name: 'FilterChips',
     kind: 'Navigation',
     description:
-      'A list’s filter chips (a `FilterChip` each) in one sideways row, 8 px apart, named as a group for a reader of the screen. Where the chips run past the row’s edge the row scrolls and its end fades, so a chip nobody sees is not hidden; the fade goes once the last chip is in view, and is measured again whenever the chips’ words change.',
-    props: 'label: string · chips: ChipSpec[]',
+      'A list’s filter chips (a `FilterChip` each) in one sideways row, 8 px apart, led by a “Clear filters” chip only while `clear` is given (a list passes it while something narrows), named as a group for a reader of the screen. Where the chips run past the row’s edge the row scrolls and its end fades, so a chip nobody sees is not hidden; the fade goes once the last chip is in view, and is measured again whenever the chips’ words change.',
+    props: 'label: string · chips: ChipSpec[] · clear?: ChipClear',
     useWhen: ['A phone’s list has one chip a filter: put them all in this row.'],
     dontUseWhen: [
       'Tabs that are pages of a screen: that is PageTabs’s.',
@@ -2126,6 +2173,22 @@ export const ENTRIES: Entry[] = [
     ],
     instead: 'FilterChip',
     states: FilterChipsStates,
+  },
+  {
+    group: 'Molecules',
+    name: 'Pager',
+    kind: 'Navigation',
+    description:
+      'A list’s pager, drawn under it only while the list holds more rows than the smallest page (20). From a tablet’s width: the range shown over the total at its start, the page numbers and the page size (20, 50 or 100) at its end. On a phone: no numbers, one full-width quiet button with the count left, each press showing 20 more rows.',
+    props:
+      'total: number · page: number · pageSize: PageSize · shown: number · onPage: (page: number) => void · onSize: (size: PageSize) => void · onMore: () => void',
+    useWhen: ['A list can hold more rows than one screen: draw the pager under it.'],
+    dontUseWhen: [
+      'A list of 20 rows or fewer: it draws nothing, so leave it out.',
+      'Tabs that are pages of a screen: that is PageTabs’s.',
+    ],
+    instead: 'PageTabs',
+    states: PagerStates,
   },
   {
     group: 'Molecules',
@@ -2276,9 +2339,9 @@ export const ENTRIES: Entry[] = [
     name: 'SaveBar',
     kind: 'Overlays',
     description:
-      "The bar a form shows while it holds unsaved changes: how many, in whom or in which group, which fields, why it cannot be saved yet if so, Undo (quiet) and the one Save, one word at every width. It is pinned to the foot of the screen, above a phone's menu bar, and the page is padded by its height, so it covers no box.",
+      "The bar a form shows while it holds unsaved changes: how many, which fields, why it cannot be saved yet if so, Undo (quiet) and the one Save, one word at every width. It is pinned to the foot of the screen, above a phone's menu bar, and the page is padded by its height, so it covers no box.",
     props:
-      'subject: string · fields: readonly string[] · problem: string | null · busy: boolean · onUndo: () => void',
+      'fields: readonly string[] · problem: string | null · busy: boolean · onUndo: () => void',
     useWhen: [
       'A form is edited in place and its changes are saved together: a settings group, a person’s profile.',
     ],

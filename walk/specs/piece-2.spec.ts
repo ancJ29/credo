@@ -95,6 +95,10 @@ async function open(page: Page, language: Language, opening: Opening) {
         sessionStorage.setItem('credo.language', chosen);
         if (handle) sessionStorage.setItem('credo.session', handle);
         else sessionStorage.removeItem('credo.session');
+        // The staff list keeps its narrowing for 4 hours: an opening starts from a clean list, as a fresh device does.
+        for (const key of Object.keys(sessionStorage)) {
+          if (key.startsWith('credo.list.')) sessionStorage.removeItem(key);
+        }
       },
       [language, out ? '' : handleOf(as)],
     );
@@ -308,15 +312,21 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
     });
   /** The add dialog's fold of the rest, opened. */
   const openMore = () => press(words.addPerson.more);
-  /** A box of the open dialog: the page behind it has filters of the same names. */
-  const inDialog = (label: string) => page.getByRole('dialog').getByLabel(label, { exact: true });
+  /** One of the dialog's drop-downs, picked as a person does: the box pressed, then its option (the list is drawn outside the dialog). */
+  const pick = async (label: string, option: string) => {
+    await page
+      .getByRole('dialog')
+      .getByRole('combobox', { name: exactly(label) })
+      .click();
+    await page.getByRole('option', { name: option, exact: true }).click();
+  };
   /** One of the company's own fields in the open dialog, by its whole name: at 1280 the staff table behind
    * the dialog has a filter button and a width grip whose labels hold the same name ("Filter by Contract
    * date"), and a bare `getByLabel` matches those too. */
   const ownField = (key: string) =>
     page.getByRole('dialog').getByLabel(exactly(fieldName(key, language)));
   /**
-   * The dialog's scroller at its top, held: where `selectOption` and the note's `fill` scrolled it to reach
+   * The dialog's scroller at its top, held: where the drop-downs and the note's `fill` scrolled it to reach
    * their fields varies between passes (the fold is still opening, so the browser clamps the scroll to a
    * different height), and the picture came out with the body 37 px down at 768 and 390 in one pass. The
    * scroll is set to 0 until scrollTop has held at 0 for three frames; where the dialog fits (1280) it is
@@ -426,8 +436,8 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
     await typed(words.addPerson.phone, '0909 123 456');
     await openMore();
     await typed(words.addPerson.note, 'Mới vào làm.');
-    await inDialog(words.addPerson.department).selectOption({ label: 'Kho' });
-    await inDialog(words.addPerson.position).selectOption({ label: 'Nhân viên' });
+    await pick(words.addPerson.department, 'Kho');
+    await pick(words.addPerson.position, 'Nhân viên');
     await unfocusDialog();
     await dialogToTop();
     await at('staff-2-add');
@@ -505,7 +515,7 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
     await expect(page.getByRole('alert')).toContainText(words.person.conflict);
     // the check shows what they changed the phone to, under its box
     await expect(
-      page.getByText(words.person.latest.replace('{{value}}', '0903 111 999')),
+      page.getByText(words.person.latest.replace('{{value}}', '0903-111-999')),
     ).toBeVisible();
     await at('staff-10-save-conflict');
 
@@ -539,8 +549,8 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
     await ownField('plate').fill('51C-999.99');
     await ownField('dependants').fill('1');
     await ownField('started').fill('2026-10-01');
-    await inDialog(words.addPerson.department).selectOption({ label: 'Kho' });
-    await inDialog(words.addPerson.position).selectOption({ label: 'Nhân viên' });
+    await pick(words.addPerson.department, 'Kho');
+    await pick(words.addPerson.position, 'Nhân viên');
     await unfocusDialog();
     // The own fields sit at the end of the fold, above Notes: the end of the dialog is where it holds still (see
     // `dialogToEnd`), and each own field is read to be in view there, at every width, so the picture shows them.
@@ -573,9 +583,12 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
       await expect(page.getByRole('dialog')).toHaveCount(0);
     } else {
       await typed(words.staff.search, 'phong');
-      await page
-        .getByLabel(words.staff.filterPosition, { exact: true })
-        .selectOption({ label: 'Quản lý' });
+      // Below 1200 the position sits in "Thêm"; from a PC it is on the line.
+      if (width < 1200) await press(words.staff.filterMore);
+      // The role query skips the line's hidden copy of the select, so the popover's is the one.
+      await page.getByRole('combobox', { name: words.staff.filterPosition, exact: true }).click();
+      await page.getByRole('option', { name: 'Quản lý', exact: true }).click();
+      if (width < 1200) await page.keyboard.press('Escape');
     }
     await expect(
       page.getByRole('main').getByRole('button', { name: 'Nguyễn Thị Lan', exact: true }),
@@ -588,7 +601,12 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
     await expect(
       page.getByRole('main').getByRole('button', { name: 'Lê Minh Châu', exact: true }),
     ).toHaveCount(0);
-    await expect(page).toHaveURL(/q=phong/);
+    // The search is kept in the address's `f` (base64url of the state's JSON).
+    await expect(page).toHaveURL((url) =>
+      Buffer.from(url.searchParams.get('f') ?? '', 'base64url')
+        .toString('utf8')
+        .includes('"q":"phong"'),
+    );
     // On a phone the open search box took the title row, so the page has no heading to press: nothing is focused for the
     // picture by leaving whichever element holds the focus (the search box, or the chip the sheet gave it back to).
     if (width < WIDTHS.tablet) {
@@ -819,7 +837,7 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
   await expect(
     page.getByRole('heading', { level: 3, name: words.fields.personalCard }),
   ).toHaveCount(0);
-  await expect(page.getByText('0903 111 005', { exact: true })).toBeVisible();
+  await expect(page.getByText('0903-111-005', { exact: true })).toBeVisible();
   await at('staff-35-no-personal');
 
   // 36. A new code already taken: the data set's EMP-0003, refused at its field with its holder named.

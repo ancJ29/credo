@@ -5,10 +5,11 @@ import {
   DEMO_PRODUCTS,
   DEMO_TODAY,
 } from '@credo/shared/demo';
-import { addDays, newestOrdersFirst, type OrderDoc } from '@credo/shared';
+import { addDays, newestOrdersFirst, type OrderDoc, phoneShown } from '@credo/shared';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
+import { choose, optionsOf } from '../../../tests/choose';
 import { openApp } from '../../../tests/open';
 import { ApiError } from '../../api';
 
@@ -16,6 +17,12 @@ import { DICTIONARIES } from '../../i18n';
 
 const words = DICTIONARIES.en;
 /** A word at the start of a label, the star of a required field allowed after it. */
+/** The words a customer's and a product's option carries in its drop-down. */
+const customerName = (customer: { code: string; name: string }) =>
+  `${customer.code} · ${customer.name}`;
+const productName = (product: { code: string; name: string; unit: string }) =>
+  `${product.code} · ${product.name} · ${product.unit}`;
+
 const starting = (word: string) => new RegExp(`^${word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`);
 const wordsVi = DICTIONARIES.vi;
 const LAN = 'EMP-0001';
@@ -50,6 +57,8 @@ const heading = (name: string | RegExp, level = 2) => screen.findByRole('heading
 const formReady = () => screen.findByRole('button', { name: words.orders.saveDraft });
 
 /** A form field by its label, the star of a required one allowed. */
+const customerBox = () => screen.findByRole('combobox', { name: starting(words.orders.customer) });
+
 const field = (label: string) =>
   screen.getByLabelText(starting(label), { selector: 'input, select, textarea' });
 
@@ -172,7 +181,7 @@ describe('the orders list', () => {
 describe('a new order', () => {
   const chooseProduct = async (code: string, quantity: number) => {
     const product = DEMO_PRODUCTS.find((one) => one.code === code)!;
-    await userEvent.selectOptions(field(words.orders.product), product.id);
+    await choose(userEvent, field(words.orders.product), productName(product));
     fireEvent.change(field(words.orders.quantity), { target: { value: String(quantity) } });
     await userEvent.click(screen.getByRole('button', { name: words.orders.addLine }));
   };
@@ -180,22 +189,17 @@ describe('a new order', () => {
   it('A new order: the office picks a customer from the list and products from the list, each with a quantity in whole units; a product added twice is one line; each line shows its unit, price and amount, the order its total in đồng', async () => {
     openApp('/orders/new', { as: LAN });
     await heading(words.orders.newTitle);
-    await screen.findByRole('option', { name: /KH-001/ });
+    await customerBox();
 
-    await userEvent.selectOptions(field(words.orders.customer), DEMO_CUSTOMERS[0].id);
+    await choose(userEvent, field(words.orders.customer), customerName(DEMO_CUSTOMERS[0]));
     await chooseProduct('VT-001', 40);
     await chooseProduct('VT-002', 3);
     await chooseProduct('VT-001', 10);
 
     // the customer and the products come from the two lists, in code order
-    expect(
-      within(field(words.orders.customer))
-        .getAllByRole('option')
-        .map((option) => option.textContent),
-    ).toEqual([
-      words.orders.chooseCustomer,
-      ...DEMO_CUSTOMERS.map((one) => `${one.code} · ${one.name}`),
-    ]);
+    expect(await optionsOf(userEvent, field(words.orders.customer))).toEqual(
+      DEMO_CUSTOMERS.map(customerName),
+    );
     expect(rows()).toEqual([
       [
         words.orders.product,
@@ -225,8 +229,8 @@ describe('a new order', () => {
     const changed = { ...sentToday, lines: sentToday.lines.map((line) => ({ ...line, price: 1 })) };
     openApp('/orders/new', { as: LAN });
     await heading(words.orders.newTitle);
-    await screen.findByRole('option', { name: /KH-001/ });
-    await userEvent.selectOptions(field(words.orders.customer), DEMO_CUSTOMERS[0].id);
+    await customerBox();
+    await choose(userEvent, field(words.orders.customer), customerName(DEMO_CUSTOMERS[0]));
     await chooseProduct('VT-001', 1);
     await chooseProduct('DV-001', 1);
 
@@ -257,11 +261,11 @@ describe('a new order', () => {
   it('An order is saved as a draft and changed again, or confirmed; once confirmed it is not changed', async () => {
     const drawn = openApp('/orders/new', { as: LAN });
     await heading(words.orders.newTitle);
-    await screen.findByRole('option', { name: /KH-001/ });
+    await customerBox();
     expect(
       screen.getByRole('button', { name: words.orders.saveDraft }).hasAttribute('disabled'),
     ).toBe(true);
-    await userEvent.selectOptions(field(words.orders.customer), DEMO_CUSTOMERS[0].id);
+    await choose(userEvent, field(words.orders.customer), customerName(DEMO_CUSTOMERS[0]));
     await chooseProduct('VT-001', 2);
 
     await userEvent.click(screen.getByRole('button', { name: words.orders.saveDraft }));
@@ -288,8 +292,9 @@ describe('a new order', () => {
     expect(drawn.api.saveOrder.mock.calls[0]?.[2].version).toBe('o1');
 
     // confirmed: the page reads, and offers no change
-    await userEvent.selectOptions(
-      await screen.findByLabelText(words.orders.driver),
+    await choose(
+      userEvent,
+      await screen.findByRole('combobox', { name: words.orders.driver }),
       'EMP-0005 · Võ Thanh Tùng',
     );
     await userEvent.click(screen.getByRole('button', { name: words.orders.confirmSubmit }));
@@ -313,7 +318,7 @@ describe('a new order', () => {
   it('picks from the customers’ and the products’ copies, each asked once, and reads neither list whole', async () => {
     const drawn = openApp('/orders/new', { as: LAN });
     await heading(words.orders.newTitle);
-    await screen.findByRole('option', { name: /KH-001/ });
+    await customerBox();
 
     expect(drawn.api.customersCopy).toHaveBeenCalledExactlyOnceWith('');
     expect(drawn.api.productsCopy).toHaveBeenCalledExactlyOnceWith('');
@@ -329,14 +334,17 @@ describe('a new order', () => {
 
     expect((await screen.findByRole('alert')).textContent).toContain(words.common.loadFailed);
     await userEvent.click(screen.getByRole('button', { name: words.common.retry }));
-    expect(await screen.findByRole('option', { name: /KH-001/ })).toBeTruthy();
+    const customer = await customerBox();
+    await waitFor(async () =>
+      expect((await optionsOf(userEvent, customer)).join()).toContain('KH-001'),
+    );
   });
 
   it('a quantity cleared before the line is added counts as one, and a line whose product the list no longer holds is not drawn', async () => {
     openApp('/orders/new', { as: LAN });
     await heading(words.orders.newTitle);
-    await screen.findByRole('option', { name: /KH-001/ });
-    await userEvent.selectOptions(field(words.orders.product), DEMO_PRODUCTS[1].id);
+    await customerBox();
+    await choose(userEvent, field(words.orders.product), productName(DEMO_PRODUCTS[1]));
     await userEvent.clear(field(words.orders.quantity));
     await userEvent.click(screen.getByRole('button', { name: words.orders.addLine }));
     expect(rows()[1]?.[3]).toBe('1');
@@ -376,21 +384,23 @@ describe('a new order', () => {
       override: (spied) => spied.createOrder.mockRejectedValue(new ApiError(503)),
     });
     await heading(words.orders.newTitle);
-    await screen.findByRole('option', { name: /KH-001/ });
-    await userEvent.selectOptions(field(words.orders.customer), DEMO_CUSTOMERS[1].id);
+    await customerBox();
+    await choose(userEvent, field(words.orders.customer), customerName(DEMO_CUSTOMERS[1]));
     await chooseProduct('VT-003', 4);
 
     await userEvent.click(screen.getByRole('button', { name: words.orders.saveDraft }));
 
     expect((await screen.findByRole('alert')).textContent).toContain(words.orders.saveFailed);
-    expect((field(words.orders.customer) as HTMLSelectElement).value).toBe(DEMO_CUSTOMERS[1].id);
+    expect((field(words.orders.customer) as HTMLInputElement).value).toBe(
+      customerName(DEMO_CUSTOMERS[1]),
+    );
     expect(rows()[1]?.[3]).toBe('4');
   });
 
   it('keeps a quantity within the most a line takes, and a line added again grows to it and no further', async () => {
     openApp('/orders/new', { as: LAN });
     await heading(words.orders.newTitle);
-    await screen.findByRole('option', { name: /KH-001/ });
+    await customerBox();
 
     await chooseProduct('VT-001', 99_999);
     await chooseProduct('VT-001', 5);
@@ -415,7 +425,11 @@ describe('an order opened a second time', () => {
     await userEvent.click(await screen.findByRole('link', { name: draftToday.number }));
   };
   const addProduct = async (id: string) => {
-    await userEvent.selectOptions(field(words.orders.product), id);
+    await choose(
+      userEvent,
+      field(words.orders.product),
+      productName(DEMO_PRODUCTS.find((one) => one.id === id)!),
+    );
     await userEvent.click(screen.getByRole('button', { name: words.orders.addLine }));
   };
 
@@ -458,6 +472,7 @@ describe('an order opened a second time', () => {
     let reads = 0;
     const drawn = openApp(at(draftToday), {
       as: LAN,
+      cue: 'saveOrder:409',
       override: (spied, original) =>
         spied.getOrder.mockImplementation(async (orderDay, id) => {
           reads += 1;
@@ -482,6 +497,8 @@ describe('an order opened a second time', () => {
     await waitFor(() => expect(drawn.api.saveOrder).toHaveBeenCalledOnce());
     // sent over the version the form was drawn from, so the server refuses it
     expect(drawn.api.saveOrder.mock.calls[0]?.[2].version).not.toBe('v9');
+    // and the person is told: the refused save shows the conflict
+    expect((await screen.findByRole('alert')).textContent).toContain(words.orders.conflict);
   });
 
   it('draws the saved order on a visit after a save', async () => {
@@ -589,7 +606,9 @@ describe('an order read', () => {
     openApp(at(draftToday), { as: LAN });
     expect(await heading(orderTitle(draftToday.number))).toBeTruthy();
     await formReady();
-    expect((field(words.orders.customer) as HTMLSelectElement).value).toBe(draftToday.customer.id);
+    expect((field(words.orders.customer) as HTMLInputElement).value).toBe(
+      customerName(draftToday.customer),
+    );
     expect(rows()[1]?.[0]).toContain(draftToday.lines[0].name);
     expect(
       await screen.findByRole('heading', { level: 3, name: words.orders.confirm }),
@@ -603,7 +622,10 @@ describe('an order read', () => {
     expect(screen.getByText(sentToday.customer.name)).toBeTruthy();
     expect(
       screen.getByText(
-        words.orders.phone.replace('{{phone}}', sentToday.customer.extra['phone'] as string),
+        words.orders.phone.replace(
+          '{{phone}}',
+          phoneShown(sentToday.customer.extra['phone'] as string),
+        ),
       ),
     ).toBeTruthy();
     const link = screen.getByRole('link', { name: sentToday.request!.number });
@@ -649,7 +671,7 @@ describe('an order read', () => {
 });
 
 describe('confirming an order', () => {
-  const driverField = () => screen.findByLabelText(words.orders.driver);
+  const driverField = () => screen.findByRole('combobox', { name: words.orders.driver });
   const confirmButton = () => screen.getByRole('button', { name: words.orders.confirmSubmit });
 
   it('Confirm asks for the driver, among the people allowed to deliver who have not left, and the day, today unless another is picked, never before the order’s; the order is confirmed and its request made, and the order shows the request’s number, driver and day', async () => {
@@ -658,17 +680,16 @@ describe('confirming an order', () => {
     await formReady();
 
     // the drivers: those allowed to deliver, not the office, the warehouse or the one who left
-    expect(
-      within(await driverField())
-        .getAllByRole('option')
-        .map((option) => option.textContent),
-    ).toEqual([words.orders.chooseDriver, 'EMP-0005 · Võ Thanh Tùng', 'EMP-0006 · Đặng Hoài Nam']);
+    expect(await optionsOf(userEvent, await driverField())).toEqual([
+      'EMP-0005 · Võ Thanh Tùng',
+      'EMP-0006 · Đặng Hoài Nam',
+    ]);
     // today is chosen, and nothing is sent before a driver is
     const dayField = await screen.findByLabelText<HTMLInputElement>(words.orders.sendDay);
     expect(dayField.value).toBe(DEMO_TODAY);
     expect(confirmButton().hasAttribute('disabled')).toBe(true);
 
-    await userEvent.selectOptions(await driverField(), 'EMP-0006 · Đặng Hoài Nam');
+    await choose(userEvent, await driverField(), 'EMP-0006 · Đặng Hoài Nam');
     expect(confirmButton().hasAttribute('disabled')).toBe(false);
     // a day before the order's is not sent
     fireEvent.change(dayField, { target: { value: addDays(draftToday.day, -1) } });
@@ -705,7 +726,7 @@ describe('confirming an order', () => {
     const dayField = await screen.findByLabelText<HTMLInputElement>(words.orders.sendDay);
     expect(dayField.min).toBe(draftOlder.day);
     expect(dayField.value).toBe(DEMO_TODAY);
-    await userEvent.selectOptions(await driverField(), 'EMP-0005 · Võ Thanh Tùng');
+    await choose(userEvent, await driverField(), 'EMP-0005 · Võ Thanh Tùng');
 
     fireEvent.change(dayField, { target: { value: '' } });
 
@@ -733,7 +754,7 @@ describe('confirming an order', () => {
     openApp(at(draftToday), { as: LAN });
     await heading(orderTitle(draftToday.number));
     await formReady();
-    await userEvent.selectOptions(await driverField(), 'EMP-0005 · Võ Thanh Tùng');
+    await choose(userEvent, await driverField(), 'EMP-0005 · Võ Thanh Tùng');
     expect(confirmButton().hasAttribute('disabled')).toBe(false);
 
     await userEvent.click(
@@ -741,7 +762,7 @@ describe('confirming an order', () => {
         name: words.orders.removeLine.replace('{{name}}', draftToday.lines[0].name),
       }),
     );
-    await userEvent.selectOptions(field(words.orders.product), DEMO_PRODUCTS[1].id);
+    await choose(userEvent, field(words.orders.product), productName(DEMO_PRODUCTS[1]));
     await userEvent.click(screen.getByRole('button', { name: words.orders.addLine }));
 
     expect(confirmButton().hasAttribute('disabled')).toBe(true);
@@ -762,14 +783,12 @@ describe('confirming an order', () => {
     openApp(at(draftToday), { as: LAN, cue: 'confirmOrder:503' });
     await heading(orderTitle(draftToday.number));
     await formReady();
-    await userEvent.selectOptions(await driverField(), 'EMP-0005 · Võ Thanh Tùng');
+    await choose(userEvent, await driverField(), 'EMP-0005 · Võ Thanh Tùng');
 
     await userEvent.click(confirmButton());
 
     expect((await screen.findByRole('alert')).textContent).toContain(words.orders.stepFailed);
-    expect(((await driverField()) as HTMLSelectElement).selectedOptions[0]?.textContent).toBe(
-      'EMP-0005 · Võ Thanh Tùng',
-    );
+    expect(((await driverField()) as HTMLInputElement).value).toBe('EMP-0005 · Võ Thanh Tùng');
     expect(screen.getByText(words.orders.state.draft)).toBeTruthy();
   });
 
@@ -782,7 +801,7 @@ describe('confirming an order', () => {
         name: words.orders.removeLine.replace('{{name}}', draftToday.lines[0].name),
       }),
     );
-    await userEvent.selectOptions(field(words.orders.product), DEMO_PRODUCTS[2].id);
+    await choose(userEvent, field(words.orders.product), productName(DEMO_PRODUCTS[2]));
     await userEvent.click(screen.getByRole('button', { name: words.orders.addLine }));
 
     await userEvent.click(screen.getByRole('button', { name: words.orders.saveDraft }));
@@ -802,7 +821,7 @@ describe('confirming an order', () => {
     openApp(at(draftToday), { as: LAN, cue: 'confirmOrder:409' });
     await heading(orderTitle(draftToday.number));
     await formReady();
-    await userEvent.selectOptions(await driverField(), 'EMP-0005 · Võ Thanh Tùng');
+    await choose(userEvent, await driverField(), 'EMP-0005 · Võ Thanh Tùng');
 
     await userEvent.click(confirmButton());
 
@@ -824,7 +843,7 @@ describe('confirming an order', () => {
         name: words.orders.removeLine.replace('{{name}}', draftToday.lines[0].name),
       }),
     );
-    await userEvent.selectOptions(field(words.orders.product), DEMO_PRODUCTS[2].id);
+    await choose(userEvent, field(words.orders.product), productName(DEMO_PRODUCTS[2]));
     await userEvent.click(screen.getByRole('button', { name: words.orders.addLine }));
     await userEvent.click(screen.getByRole('button', { name: words.orders.saveDraft }));
 
@@ -844,7 +863,7 @@ describe('confirming an order', () => {
         name: words.orders.removeLine.replace('{{name}}', draftToday.lines[0].name),
       }),
     );
-    await userEvent.selectOptions(field(words.orders.product), DEMO_PRODUCTS[2].id);
+    await choose(userEvent, field(words.orders.product), productName(DEMO_PRODUCTS[2]));
     await userEvent.click(screen.getByRole('button', { name: words.orders.addLine }));
 
     await userEvent.click(screen.getByRole('button', { name: words.orders.saveDraft }));
@@ -906,8 +925,9 @@ describe('cancelling and sending again', () => {
 
     expect(screen.getByText(words.orders.state.confirmed)).toBeTruthy();
     expect(screen.getByText(words.orders.notSent)).toBeTruthy();
-    await userEvent.selectOptions(
-      await screen.findByLabelText(words.orders.driver),
+    await choose(
+      userEvent,
+      await screen.findByRole('combobox', { name: words.orders.driver }),
       'EMP-0006 · Đặng Hoài Nam',
     );
     await userEvent.click(screen.getByRole('button', { name: words.orders.sendAgainSubmit }));
@@ -983,7 +1003,7 @@ describe('a draft read at the prices it was saved at', () => {
     });
     await heading(orderTitle(draftToday.number));
     await formReady();
-    await userEvent.selectOptions(field(words.orders.customer), DEMO_CUSTOMERS[1].id);
+    await choose(userEvent, field(words.orders.customer), customerName(DEMO_CUSTOMERS[1]));
 
     await userEvent.click(screen.getByRole('button', { name: words.orders.saveDraft }));
 

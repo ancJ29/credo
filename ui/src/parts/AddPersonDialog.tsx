@@ -2,15 +2,17 @@ import {
   can,
   type EmployeeDoc,
   employeeCodeIsValid,
+  phoneFits,
   SHORT_NAME_MAX,
   staffConfig,
 } from '@credo/shared';
-import { NativeSelect, Stack, Text, Textarea, TextInput } from '@mantine/core';
+import { Select, Stack, Text, Textarea, TextInput } from '@mantine/core';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 import { Fold } from '../components/atoms/Fold';
+import { PhoneInput } from '../components/atoms/PhoneInput';
 import { CopyText } from '../components/molecules/CopyText';
 import { Dialog } from '../components/organisms/Dialog';
 import { TYPE } from '../design-system/tokens';
@@ -75,6 +77,8 @@ export function AddPersonDialog({ page, onClose }: { page: PageProps; onClose: (
     setTried(true);
     if (
       !codeOk ||
+      !phoneFits(form.phone) ||
+      (fields.personalPhone && !phoneFits(form.personalPhone)) ||
       refusedFields(customFields, own).length > 0 ||
       (seesPersonal && refusedPersonal(fields, personal).length > 0)
     ) {
@@ -161,16 +165,6 @@ export function AddPersonDialog({ page, onClose }: { page: PageProps; onClose: (
     );
   }
 
-  // What the fold holds in this company, in words: the short name, the second phone, the personal
-  // information and its own fields where it keeps them, and the note.
-  const held = [
-    ...(fields.shortName ? [t('addPerson.shortName')] : []),
-    ...(fields.personalPhone ? [t('addPerson.personalPhone')] : []),
-    ...(seesPersonal ? [t('fields.personalCard')] : []),
-    ...(customFields.length > 0 ? [t('person.ownFields')] : []),
-    t('addPerson.note'),
-  ];
-
   return (
     <Dialog
       opened
@@ -211,27 +205,29 @@ export function AddPersonDialog({ page, onClose }: { page: PageProps; onClose: (
             value={form.code}
             onChange={(event) => change({ code: event.currentTarget.value })}
           />
-          <TextInput
+          <PhoneInput
             label={t('addPerson.phone')}
-            type="tel"
             value={form.phone}
-            onChange={(event) => change({ phone: event.currentTarget.value })}
+            onChange={(phone) => change({ phone })}
+            showError={tried}
           />
           {user.root && setup && (
             <FieldPair>
-              <NativeSelect
+              <Select
                 label={t('addPerson.department')}
+                searchable
                 value={form.department}
-                onChange={(event) => change({ department: event.currentTarget.value })}
+                onChange={(value) => change({ department: value as string })}
                 data={[
                   { value: '', label: t('staff.noDepartment') },
                   ...setup.departments.map((unit) => ({ value: unit.id, label: unit.name })),
                 ]}
               />
-              <NativeSelect
+              <Select
                 label={t('addPerson.position')}
+                searchable
                 value={form.position}
-                onChange={(event) => change({ position: event.currentTarget.value })}
+                onChange={(value) => change({ position: value as string })}
                 data={[
                   { value: '', label: t('staff.noPosition') },
                   ...setup.positions.map((unit) => ({ value: unit.id, label: unit.name })),
@@ -240,7 +236,7 @@ export function AddPersonDialog({ page, onClose }: { page: PageProps; onClose: (
             </FieldPair>
           )}
           {user.root && <Text {...TYPE.caption}>{t('addPerson.passwordNote')}</Text>}
-          <Fold title={t('addPerson.more')} line={held.join(', ')}>
+          <Fold title={t('addPerson.more')}>
             <Stack>
               {fields.shortName && (
                 <TextInput
@@ -251,11 +247,11 @@ export function AddPersonDialog({ page, onClose }: { page: PageProps; onClose: (
                 />
               )}
               {fields.personalPhone && (
-                <TextInput
+                <PhoneInput
                   label={t('addPerson.personalPhone')}
-                  type="tel"
                   value={form.personalPhone}
-                  onChange={(event) => change({ personalPhone: event.currentTarget.value })}
+                  onChange={(personalPhone) => change({ personalPhone })}
+                  showError={tried}
                 />
               )}
               {seesPersonal && (

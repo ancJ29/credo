@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { useLocation } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 import { draw } from '../../tests/render';
-import { DICTIONARIES } from '../i18n';
+import { DICTIONARIES, LANGUAGE_NAMES } from '../i18n';
 import {
   changedFields,
   GROUPS,
@@ -17,6 +17,7 @@ import {
 import type { PageProps } from '../page';
 import { PALETTES } from '../design-system/palettes';
 import { Settings } from './Settings';
+import { choose } from '../../tests/choose';
 
 const config: TenantConfig = {
   name: 'Minh Phát',
@@ -143,7 +144,6 @@ describe('the landing', () => {
     const { unmount } = page({ group: null });
 
     expect(screen.getByRole('heading', { level: 2, name: words.title })).toBeTruthy();
-    expect(screen.getByText(words.intro)).toBeTruthy();
     expect(screen.getByRole('heading', { level: 3, name: words.groupsCompany })).toBeTruthy();
     // Operations holds Staff alone, drawn for those it allows: no one is given here, so no heading
     expect(screen.queryByRole('heading', { name: words.groupsOperations })).toBeNull();
@@ -153,8 +153,8 @@ describe('the landing', () => {
       settingsAddress('languages'),
     ]);
     expect(cards().map((card) => card.textContent)).toEqual([
-      `${words.group.branding.name}${words.group.branding.purpose}${said(words.summaryBranding, { name: 'Minh Phát', colour: '#2f7d6d' })}`,
-      `${words.group.languages.name}${words.group.languages.purpose}${said(words.summaryLanguages, { languages: 'Tiếng Việt, English', default: 'Tiếng Việt' })}`,
+      `${words.group.branding.name}${said(words.summaryBranding, { name: 'Minh Phát', colour: '#2f7d6d' })}`,
+      `${words.group.languages.name}${said(words.summaryDefault, { name: 'Tiếng Việt' })}, English`,
     ]);
     // the four still to come: no card, one muted list after the live ones, each a link
     const coming = screen
@@ -174,7 +174,7 @@ describe('the landing', () => {
 
     page({ group: null }, 'vi');
     expect(cards()[0].textContent).toBe(
-      `${wordsVi.group.branding.name}${wordsVi.group.branding.purpose}${said(wordsVi.summaryBranding, { name: 'Minh Phát', colour: '#2f7d6d' })}`,
+      `${wordsVi.group.branding.name}${said(wordsVi.summaryBranding, { name: 'Minh Phát', colour: '#2f7d6d' })}`,
     );
     expect(screen.getByRole('heading', { level: 3, name: wordsVi.coming })).toBeTruthy();
   });
@@ -183,7 +183,7 @@ describe('the landing', () => {
     page({ group: null, config: { ...config, colour: '#3e618c' } });
 
     expect(cards()[0].textContent).toBe(
-      `${words.group.branding.name}${words.group.branding.purpose}${said(words.summaryBranding, { name: 'Minh Phát', colour: words.palettes.steel })}`,
+      `${words.group.branding.name}${said(words.summaryBranding, { name: 'Minh Phát', colour: words.palettes.steel })}`,
     );
   });
 
@@ -251,7 +251,7 @@ describe('a group that keeps its own record', () => {
 });
 
 describe('a group’s page', () => {
-  it('has a link back to the landing, by the word Settings, and its name as the title with its line', () => {
+  it('has a link back to the landing, by the word Settings, and its name as the title', () => {
     page({ group: 'languages' });
 
     expect(screen.getByRole('link', { name: words.title }).getAttribute('href')).toBe('/settings');
@@ -261,16 +261,16 @@ describe('a group’s page', () => {
         name: words.titleIn.replace('{{group}}', words.group.languages.name),
       }),
     ).toBeTruthy();
-    expect(screen.getByText(new RegExp(`^${words.group.languages.line}`))).toBeTruthy();
   });
 
-  it('says at rest how its changes are saved: the bar for a group, the pictures at once for Branding', () => {
+  it('says nothing at rest of how its changes are saved: the bar says it at the first change', () => {
     const { unmount } = page({ group: 'languages' });
-    expect(screen.getByText(new RegExp(words.savesWithBar.slice(0, 20)))).toBeTruthy();
+    expect(screen.queryByText(new RegExp(words.savesWithBar.slice(0, 20)))).toBeNull();
     expect(screen.queryByTestId('save-bar')).toBeNull();
     unmount();
     page({ group: 'branding' }, 'vi');
-    expect(screen.getByText(new RegExp(wordsVi.savesWithPictures.slice(0, 20)))).toBeTruthy();
+    expect(screen.queryByText(new RegExp(wordsVi.savesWithBar.slice(0, 20)))).toBeNull();
+    expect(screen.queryByTestId('save-bar')).toBeNull();
   });
 
   it('names the company’s own colour by a tag where it is none of the six, and none where it is one', () => {
@@ -281,15 +281,12 @@ describe('a group’s page', () => {
     expect(screen.queryByText(/^Own color/)).toBeNull();
   });
 
-  it('gives each switch its state and what it does, in both languages', () => {
-    const { unmount } = page({ group: 'branding', config: { ...config, whiteMenu: true } });
+  it('draws each switch with its label alone: no state and no explanation under it', () => {
+    page({ group: 'branding', config: { ...config, whiteMenu: true } });
     const menu = screen.getByRole('switch', { name: words.whiteMenu });
-    expect(menu.getAttribute('aria-describedby')).toBeTruthy();
-    expect(screen.getByText(`${words.stateOn}. ${words.whiteMenuHint}`)).toBeTruthy();
-    expect(screen.getByText(`${words.stateOff}. ${words.whiteHeaderHint}`)).toBeTruthy();
-    unmount();
-    page({ group: 'branding' }, 'vi');
-    expect(screen.getByText(`${wordsVi.stateOff}. ${wordsVi.menuIconsHint}`)).toBeTruthy();
+    expect(menu.getAttribute('aria-describedby')).toBeNull();
+    expect(screen.getByRole('switch', { name: words.whiteHeader })).toBeTruthy();
+    expect(screen.getByRole('switch', { name: words.menuIcons })).toBeTruthy();
   });
 
   it('a group still to come says so with its name, an empty state and a way back, in both languages', () => {
@@ -371,7 +368,11 @@ describe('the save bar', () => {
     await typeName('x');
 
     rerender(<Settings {...props({ onSave, group: 'languages' })} />);
-    await userEvent.selectOptions(screen.getByLabelText(words.defaultLanguage), 'en');
+    await choose(
+      userEvent,
+      screen.getByRole('combobox', { name: words.defaultLanguage }),
+      LANGUAGE_NAMES.en,
+    );
     await userEvent.click(screen.getByRole('button', { name: words.save }));
 
     expect(onSave).toHaveBeenCalledExactlyOnceWith({ ...config, defaultLanguage: 'en' });

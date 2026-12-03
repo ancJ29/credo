@@ -77,7 +77,6 @@ function SwitchesForm({ api, client, first, onSignedOut }: FormProps) {
           ? undefined
           : { kind: OUTCOME[outcome].kind, text: t(OUTCOME[outcome].word) }
       }
-      subject={t('operator.staffSwitches')}
       changed={changed}
       busy={busy}
       onUndo={() => setDraft(null)}

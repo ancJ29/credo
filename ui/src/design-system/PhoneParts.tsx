@@ -21,7 +21,6 @@ import { PullMark } from '../components/atoms/PullMark';
 import { QuickActs } from '../components/atoms/QuickActs';
 import { SheetHandle } from '../components/atoms/SheetHandle';
 import { SearchBox } from '../components/atoms/SearchBox';
-import { SideSwitch } from '../components/atoms/SideSwitch';
 import { Tag } from '../components/atoms/Tag';
 import { FilterChips } from '../components/molecules/FilterChips';
 import { TitleRow } from '../components/molecules/TitleRow';
@@ -113,7 +112,7 @@ function GroupedSample({ name }: { name: string }) {
         foot={
           name === 'With its foot' ? (
             <>
-              <span>{t('staff.shownOf', { shown: 3, total: 7 })}</span>
+              <span>{t('pager.range', { from: 1, to: 3, total: 7 })}</span>
               <ActionButton meaning="quiet" onClick={nothing}>
                 {t('staff.filtersClear')}
               </ActionButton>
@@ -282,6 +281,8 @@ function ChipsSample() {
       <FilterChips
         label={t('staff.filters')}
         chips={chips.map((chip) => ({ key: chip.label, ...chip, onClick: nothing }))}
+        // The first chip is set, so the list narrows and the clear chip leads the row.
+        clear={{ label: t('staff.filtersClear'), onClick: nothing }}
       />
     </Box>
   );
@@ -427,12 +428,11 @@ export const SearchBoxStates: State[] = contractOf('SearchBox')!.states.map(({ n
   node: <SearchBoxSample name={name} />,
 }));
 
-/** The staff list as a phone draws it, from the parts: the title row with its search and add, the status switch with its counts, the chips, the groups. Every value is the gallery's own. */
+/** The staff list as a phone draws it, from the parts: the title row with its search and add, the chips (the status the last), the groups. Every value is the gallery's own. */
 export function PhoneStaffList() {
   const { t } = useTranslation();
   const words = SAMPLES[useLanguage()];
   const groups = useGroups();
-  const [status, setStatus] = useState('active');
   const [searching, setSearching] = useState(false);
   const [typed, setTyped] = useState('');
   return (
@@ -459,17 +459,9 @@ export function PhoneStaffList() {
         }
       >
         <Stack gap="xs">
-          <SideSwitch
-            label={t('staff.status')}
-            value={status}
-            sides={[
-              { value: 'active', label: t('staff.statusActive'), count: 3 },
-              { value: 'inactive', label: t('staff.statusInactive'), count: 1 },
-            ]}
-            onChange={setStatus}
-          />
           <FilterChips
             label={t('staff.filters')}
+            clear={{ label: t('staff.filtersClear'), onClick: nothing }}
             chips={[
               { key: 'department', label: t('staff.filterDepartment'), onClick: nothing },
               {
@@ -478,6 +470,7 @@ export function PhoneStaffList() {
                 value: words.staffMember,
                 onClick: nothing,
               },
+              { key: 'status', label: t('staff.status'), onClick: nothing },
             ]}
           />
           <GroupedList groups={groups} />

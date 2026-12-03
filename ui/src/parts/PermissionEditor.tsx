@@ -104,7 +104,7 @@ export function PermissionEditor({ layer, onChange, mode, below, label, from, gr
             label={`${label}: ${t(PERMISSION_LABEL[id])}`}
             value={layer[id] === undefined ? 'follow' : layer[id] ? 'allow' : 'refuse'}
             words={{
-              follow: t('permissions.follow'),
+              follow: t(below ? 'permissions.follow' : 'permissions.followDepartment'),
               allow: t('permissions.allow'),
               refuse: t('permissions.refuse'),
             }}
@@ -117,7 +117,12 @@ export function PermissionEditor({ layer, onChange, mode, below, label, from, gr
     );
   const areas = grouped ? [...new Set(PERMISSIONS.map((id) => id.split('.')[0]))] : [];
   return (
-    <Stack gap="xs" role="group" aria-label={label}>
+    <Stack
+      gap="xs"
+      role="group"
+      aria-label={label}
+      className={!grouped && mode === 'allow' ? classes.flat : undefined}
+    >
       {grouped
         ? areas.map((area) => (
             <Stack key={area} gap="xs">

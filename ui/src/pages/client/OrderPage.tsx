@@ -7,16 +7,7 @@ import {
   type Product,
   type SaveOrderRequest,
 } from '@credo/shared';
-import {
-  Anchor,
-  Group,
-  NativeSelect,
-  NumberInput,
-  Stack,
-  Table,
-  Text,
-  TextInput,
-} from '@mantine/core';
+import { Anchor, Group, NumberInput, Select, Stack, Table, Text, TextInput } from '@mantine/core';
 import { ActionRow } from '../../components/atoms/ActionRow';
 import { TableScroll } from '../../components/atoms/TableScroll';
 import { IconListDetails, IconPackage, IconTruck } from '@tabler/icons-react';
@@ -165,30 +156,28 @@ function FormFields({
       />
       <SectionCard icon={<IconListDetails size={14} />} title={t('orders.details')}>
         <TextInput label={t('orders.day')} readOnly value={shownDay(day, language)} maw={240} />
-        <NativeSelect
+        <Select
           label={t('orders.customer')}
+          placeholder={t('orders.chooseCustomer')}
           required
-          value={customerId}
-          onChange={(event) => setCustomerId(event.currentTarget.value)}
-          data={[
-            { value: '', label: t('orders.chooseCustomer') },
-            ...customers.map((one) => ({ value: one.id, label: `${one.code} · ${one.name}` })),
-          ]}
+          searchable
+          value={customerId || null}
+          onChange={(value) => setCustomerId(value as string)}
+          data={customers.map((one) => ({ value: one.id, label: `${one.code} · ${one.name}` }))}
         />
       </SectionCard>
       <SectionCard icon={<IconPackage size={14} />} title={t('orders.lines')}>
         <Group align="flex-end" wrap="wrap">
-          <NativeSelect
+          <Select
             label={t('orders.product')}
-            value={productId}
-            onChange={(event) => setProductId(event.currentTarget.value)}
-            data={[
-              { value: '', label: t('orders.chooseProduct') },
-              ...products.map((one) => ({
-                value: one.id,
-                label: `${one.code} · ${one.name} · ${one.unit}`,
-              })),
-            ]}
+            placeholder={t('orders.chooseProduct')}
+            searchable
+            value={productId || null}
+            onChange={(value) => setProductId(value as string)}
+            data={products.map((one) => ({
+              value: one.id,
+              label: `${one.code} · ${one.name} · ${one.unit}`,
+            }))}
           />
           <NumberInput
             label={t('orders.quantity')}

@@ -30,4 +30,15 @@ describe('Fold', () => {
     await userEvent.click(press);
     expect(press.getAttribute('aria-expanded')).toBe('false');
   });
+
+  it('draws its title alone, described by nothing, where no line is given', () => {
+    draw(
+      <Fold title="More information">
+        <input aria-label="Inside" />
+      </Fold>,
+    );
+    const press = screen.getByRole('button', { name: 'More information' });
+    expect(press.textContent).toBe('More information');
+    expect(press.getAttribute('aria-describedby')).toBeNull();
+  });
 });

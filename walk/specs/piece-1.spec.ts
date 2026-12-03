@@ -191,7 +191,7 @@ async function inPreview(
   check: () => Promise<void>,
 ) {
   if (width >= WIDTHS.tablet) return check();
-  await page.getByRole('button', { name: words.settings.previewOpenLine }).click();
+  await page.getByRole('button', { name: words.settings.preview, exact: true }).click();
   const drawer = page.getByRole('dialog');
   await expect(drawer).toBeVisible();
   await check();

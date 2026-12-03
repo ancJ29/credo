@@ -10,7 +10,9 @@ import {
   type Language,
   LICENCE_CLASSES,
   normaliseEmployeeCode,
+  normalizePhone,
   type Personal,
+  phoneIsValid,
   shortNameSchema,
   type StaffSetup,
   staffConfig,
@@ -209,6 +211,8 @@ export type Problem =
   | { kind: 'department'; name: string }
   | { kind: 'position'; name: string }
   | { kind: 'field'; field: CustomField }
+  /** A phone cell that is still not a phone after the rule has read it, by its column. */
+  | { kind: 'phone'; column: 'phone' | 'personalPhone' }
   /** A short name or a personal item the add refuses, by the column it is in. */
   | { kind: 'personal'; column: PersonalColumn }
   /** Every cell fits, but the row as a whole is no add (its details together are too long). */
@@ -291,8 +295,12 @@ export function readStaff(table: Table, setup: StaffSetup, taken: ReadonlySet<st
     const keep = (key: string, value: string | number | undefined) => {
       if (value !== undefined && value !== '') extra[key] = value;
     };
-    keep('phone', cell('phone'));
-    keep('personalPhone', cell('personalPhone'));
+    // A phone cell is read by the one phone rule; what is still not a phone refuses the row.
+    for (const key of ['phone', 'personalPhone'] as const) {
+      const phone = normalizePhone(phoneCell(row[where.get(key) ?? -1]));
+      if (phone !== '' && !phoneIsValid(phone)) problems.push({ kind: 'phone', column: key });
+      keep(key, phone);
+    }
     keep('note', cell('note'));
     for (const column of columns) {
       const field = column.field;
@@ -346,6 +354,12 @@ function choiceValue(field: CustomField, typed: string) {
   );
   return found?.value ?? typed;
 }
+
+/** A phone cell as text; one that holds a number gives back the 0 the sheet dropped from a 9-digit number it read as a number. */
+const phoneCell = (raw: Cell | undefined) =>
+  typeof raw === 'number' && Number.isInteger(raw) && raw >= 1e8 && raw < 1e9
+    ? `0${raw}`
+    : textOf(raw);
 
 /** An ID card cell that holds a number gives back the digits it lost: a sheet drops the leading
  * zeros of a 12-digit number it reads as a number. Anything else is as typed. A licence number is

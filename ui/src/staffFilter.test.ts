@@ -1,6 +1,7 @@
 import type { Employee } from '@credo/shared';
 import { DEMO_EMPLOYEES, DEMO_STAFF_SETUP } from '@credo/shared/demo';
 import { describe, expect, it } from 'vitest';
+import { decodeState, encodeState } from './addressState';
 import {
   BLANK,
   type Criteria,
@@ -26,12 +27,16 @@ const none: Criteria = {
   values: {},
   formulas: {},
   sort: null,
+  page: 1,
+  size: 20,
 };
 const shown = {
   setup: DEMO_STAFF_SETUP,
   language: 'en' as const,
   columns: (DEMO_STAFF_SETUP.customFields ?? []).filter((field) => field.inList),
 };
+/** The state an address holds in `f`, read back as JSON. */
+const stateIn = (params: URLSearchParams) => decodeState(params.get('f')!);
 const named = (name: string) => DEMO_EMPLOYEES.find((person) => person.name === name)!;
 
 describe('the staff list’s search and filters', () => {
@@ -45,21 +50,111 @@ describe('the staff list’s search and filters', () => {
       values: { contract: ['permanent'], plate: [] },
       formulas: {},
       sort: null,
+      page: 1,
+      size: 20 as const,
     };
     const written = paramsOf(set);
-    expect(written.toString()).toBe(
-      'q=nguyen+lan&department=d1&position=p1&status=inactive&f.contract=permanent',
-    );
+    expect(stateIn(written)).toEqual({
+      q: 'nguyen lan',
+      d: 'd1',
+      p: 'p1',
+      s: 'inactive',
+      f: { contract: ['permanent'] },
+    });
+    expect([...written.keys()]).toEqual(['f']);
     expect(criteriaOf(written)).toEqual({ ...set, values: { contract: ['permanent'] } });
     expect(criteriaOf(new URLSearchParams(''))).toEqual(none);
     // a choice with no value, and an address with anything else, are not criteria
     expect(criteriaOf(new URLSearchParams('f.contract=&other=1&left=0'))).toEqual(none);
   });
 
+  it('The search keeps its Vietnamese letters through the address, and the minified JSON is plain base64url', () => {
+    const typed = { ...none, q: 'Nguyễn Đặng Thị' };
+    const written = paramsOf(typed).get('f')!;
+    expect(written).toMatch(/^[A-Za-z0-9_-]+$/);
+    expect(criteriaOf(paramsOf(typed))).toEqual(typed);
+    expect(criteriaOf(new URLSearchParams({ f: encodeState({ q: 'ab' }) })).q).toBe('ab');
+  });
+
+  it('An old link’s plain keys still read when there is no f, and an f wins over them', () => {
+    const old = new URLSearchParams(
+      'q=lan&department=d1&position=p1&status=all&f.contract=permanent&c.started=%3E1&sort=-unit&page=2&size=50',
+    );
+    expect(criteriaOf(old)).toEqual({
+      q: 'lan',
+      department: 'd1',
+      position: 'p1',
+      status: 'all',
+      values: { contract: ['permanent'] },
+      formulas: { started: '>1' },
+      sort: { by: 'unit', down: true },
+      page: 2,
+      size: 50,
+    });
+    old.set('f', encodeState({ q: 'new' }));
+    expect(criteriaOf(old)).toEqual({ ...none, q: 'new' });
+  });
+
+  it('A bad f reads as nothing set, and a bad part inside a good f drops that part alone', () => {
+    const bad = [
+      '!!',
+      'a',
+      'bm90IGpzb24',
+      encodeState({}).replace('e30', '_w'),
+      btoa('[1]').replace('=', ''),
+      btoa('"x"').replace('=', ''),
+      btoa('null').replace('=', ''),
+    ];
+    for (const value of bad) expect(criteriaOf(new URLSearchParams({ f: value }))).toEqual(none);
+    expect(criteriaOf(new URLSearchParams('f=&q=lan'))).toEqual(none);
+    const odd = {
+      q: 5,
+      d: 'd1',
+      p: ['x'],
+      s: 'gone',
+      f: { contract: ['a', 'a', '', 3], plate: 'x', other: [] },
+      c: { started: '>1', blank: '', num: 3 },
+      o: 'nonsense',
+      g: 'x',
+      z: 30,
+    };
+    expect(
+      criteriaOf(new URLSearchParams({ f: encodeState({ o: 'constructor' }) })).sort,
+    ).toBeNull();
+    expect(criteriaOf(new URLSearchParams({ f: encodeState(odd) }))).toEqual({
+      ...none,
+      department: 'd1',
+      values: { contract: ['a'] },
+      formulas: { started: '>1' },
+    });
+    expect(criteriaOf(new URLSearchParams({ f: encodeState({ f: 'x', c: [1] }) }))).toEqual(none);
+  });
+
+  it('The page and the size are written only off their defaults, and an address that names neither a page from 1 nor a size offered reads as the first page of 20', () => {
+    expect(paramsOf({ ...none, page: 1, size: 20 }).toString()).toBe('');
+    expect(stateIn(paramsOf({ ...none, page: 3 }))).toEqual({ g: 3 });
+    expect(stateIn(paramsOf({ ...none, size: 50 }))).toEqual({ z: 50 });
+    expect(stateIn(paramsOf({ ...none, page: 2, size: 100 }))).toEqual({ g: 2, z: 100 });
+    expect(criteriaOf(paramsOf({ ...none, page: 2, size: 100 }))).toEqual({
+      ...none,
+      page: 2,
+      size: 100,
+    });
+    expect(criteriaOf(new URLSearchParams('page=2&size=100'))).toEqual({
+      ...none,
+      page: 2,
+      size: 100,
+    });
+    for (const bad of ['page=0&size=30', 'page=-1&size=x', 'page=1.5', 'page=abc', 'size='])
+      expect(criteriaOf(new URLSearchParams(bad))).toEqual(none);
+  });
+
   it('The status is kept in the address: Active is the bare address, Inactive and All are written, and an unknown value reads as Active and an old left=1 link, which meant everyone, as All', () => {
     expect(paramsOf({ ...none, status: 'active' }).toString()).toBe('');
-    expect(paramsOf({ ...none, status: 'inactive' }).toString()).toBe('status=inactive');
-    expect(paramsOf({ ...none, status: 'all' }).toString()).toBe('status=all');
+    expect(stateIn(paramsOf({ ...none, status: 'inactive' }))).toEqual({ s: 'inactive' });
+    expect(stateIn(paramsOf({ ...none, status: 'all' }))).toEqual({ s: 'all' });
+    expect(criteriaOf(paramsOf({ ...none, status: 'all' })).status).toBe('all');
+    expect(criteriaOf(paramsOf({ ...none, status: 'inactive' })).status).toBe('inactive');
     expect(criteriaOf(new URLSearchParams('status=inactive')).status).toBe('inactive');
     expect(criteriaOf(new URLSearchParams('status=all')).status).toBe('all');
     expect(criteriaOf(new URLSearchParams('status=active')).status).toBe('active');
@@ -91,6 +186,16 @@ describe('the staff list’s search and filters', () => {
     // a date is found as the row writes it, not as it is stored
     expect(finds('21 aug 2023')).toBe(true);
     expect(finds('2023-08-21')).toBe(false);
+    // a phone is found by its digits from any typed form
+    expect(finds('0903 111')).toBe(true);
+    expect(finds('0903-111')).toBe(true);
+    expect(finds('0903-111-005')).toBe(true);
+    expect(finds('+84903')).toBe(true);
+    expect(finds('+84 903 111 005')).toBe(true);
+    expect(finds('0904')).toBe(false);
+    expect(finds('0903-999')).toBe(false);
+    // a sign alone is no phone and narrows to nobody
+    expect(finds('.')).toBe(false);
     // the short name is found, with its marks off; a person without one has none to find
     const nicknamed = { ...driver, shortName: 'Biệt Danh' };
     expect(matches(nicknamed, { ...none, q: 'biet danh' }, shown)).toBe(true);
@@ -193,14 +298,17 @@ describe('the staff list’s order, values and formulas', () => {
       formulas: { started: '>=01/01/2024' },
     };
     const written = paramsOf(set).toString();
-    expect(written).toBe(
-      'f.contract=probation&f.contract=%7E&c.started=%3E%3D01%2F01%2F2024&sort=-unit',
-    );
+    expect(stateIn(paramsOf(set))).toEqual({
+      f: { contract: ['probation', '~'] },
+      c: { started: '>=01/01/2024' },
+      o: '-unit',
+    });
     expect(criteriaOf(new URLSearchParams(written))).toEqual(set);
     expect(criteriaOf(new URLSearchParams('f.contract=permanent')).values).toEqual({
       contract: ['permanent'],
     });
     expect(criteriaOf(new URLSearchParams('sort=nonsense')).sort).toBeNull();
+    expect(criteriaOf(new URLSearchParams('sort=constructor')).sort).toBeNull();
     const kept = known(
       {
         ...none,
@@ -232,7 +340,10 @@ describe('the staff list’s order, values and formulas', () => {
       values: { contract: ['', 'probation'] },
       formulas: { started: '  ', contract: '>1' },
     };
-    expect(paramsOf(set).toString()).toBe('f.contract=probation&c.contract=%3E1');
+    expect(stateIn(paramsOf(set))).toEqual({
+      f: { contract: ['probation'] },
+      c: { contract: '>1' },
+    });
     expect(
       criteriaOf(new URLSearchParams('f.contract=probation&f.contract=probation')).values,
     ).toEqual({
@@ -311,7 +422,7 @@ describe('the staff list on a phone: none, counts and groups', () => {
       department: BLANK,
       position: BLANK,
     });
-    expect(paramsOf(set).toString()).toBe('department=%7E&position=%7E');
+    expect(stateIn(paramsOf(set))).toEqual({ d: '~', p: '~' });
   });
 
   it('A choice’s count keeps every other narrowing, the status, the search and the other chips, and sets only its own aside', () => {
