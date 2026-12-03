@@ -18,6 +18,8 @@ import { PALETTES } from './palettes';
 import { BRAND_GRADIENT, shadesOf, themeOf } from './appTheme';
 import { RADII, SPACING, TOKENS, TYPE, WEIGHTS } from './tokens';
 
+const user = userEvent.setup({ delay: null });
+
 describe('shadesOf', () => {
   it('gives ten shades, the lightest first, shade 7 the brand colour itself', () => {
     const shades = shadesOf('#2f7d6d');
@@ -342,7 +344,7 @@ describe('every drop-down of the app: Mantine’s Select and MultiSelect', () =>
       </MantineProvider>,
     );
 
-    await userEvent.type(screen.getByRole('combobox', { name: 'Phòng' }), 'zzz');
+    await user.type(screen.getByRole('combobox', { name: 'Phòng' }), 'zzz');
 
     expect(screen.getByText('Không tìm thấy')).toBeDefined();
   });
@@ -354,7 +356,7 @@ describe('every drop-down of the app: Mantine’s Select and MultiSelect', () =>
       </MantineProvider>,
     );
 
-    await userEvent.type(screen.getByLabelText('Nhiều', { selector: 'input' }), 'zzz');
+    await user.type(screen.getByLabelText('Nhiều', { selector: 'input' }), 'zzz');
 
     expect(screen.getByText('Không tìm thấy')).toBeDefined();
   });

@@ -7,6 +7,8 @@ import { atWidth } from '../../../tests/width';
 import { ApiError } from '../../api';
 import { DICTIONARIES } from '../../i18n';
 
+const user = userEvent.setup({ delay: null });
+
 const wordsVi = DICTIONARIES.vi;
 
 const words = DICTIONARIES.en;
@@ -277,7 +279,7 @@ describe('the operator’s passkeys are renamed from the row’s menu', () => {
     await pressMenu(laptop, words.passkey.rename);
     expect((nameBox() as HTMLInputElement).value).toBe(laptop);
     await userEvent.clear(nameBox());
-    await userEvent.type(nameBox(), 'Work laptop');
+    await user.type(nameBox(), 'Work laptop');
     await save();
 
     await waitFor(() => expect(rows()[0]?.[0]).toContain('Work laptop'));
@@ -291,7 +293,7 @@ describe('the operator’s passkeys are renamed from the row’s menu', () => {
     await pressMenu(phone, words.passkey.rename);
     expect((nameBox() as HTMLInputElement).value).toBe('');
     expect((nameBox() as HTMLInputElement).maxLength).toBe(40);
-    await userEvent.type(nameBox(), 'Spare phone');
+    await user.type(nameBox(), 'Spare phone');
     await save();
     await waitFor(() => expect(rows()[1]?.[0]).toContain('Spare phone'));
   });
@@ -313,7 +315,7 @@ describe('the operator’s passkeys are renamed from the row’s menu', () => {
     open({ cue: 'operatorPasskeyRename:503' });
     await screen.findAllByRole('row');
     await pressMenu(phone, words.passkey.rename);
-    await userEvent.type(nameBox(), 'Spare');
+    await user.type(nameBox(), 'Spare');
     await save();
 
     expect((await screen.findByRole('alert')).textContent).toBe(words.passkey.renameFailed);
@@ -324,7 +326,7 @@ describe('the operator’s passkeys are renamed from the row’s menu', () => {
     open({ cue: 'operatorPasskeyRename:401' });
     await screen.findAllByRole('row');
     await pressMenu(phone, words.passkey.rename);
-    await userEvent.type(nameBox(), 'Spare');
+    await user.type(nameBox(), 'Spare');
     await save();
 
     expect(await screen.findByRole('dialog', { name: words.passkey.endedTitle })).toBeTruthy();

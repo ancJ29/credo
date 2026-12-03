@@ -5,6 +5,8 @@ import { draw } from '../../tests/render';
 import { DICTIONARIES } from '../i18n';
 import { NewClient } from './NewClient';
 
+const user = userEvent.setup({ delay: null });
+
 const words = DICTIONARIES.en.operator;
 /** A label that carries a star is found by its word inside it, as the dictionary spells it. */
 const labelled = (word: string) => new RegExp(word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
@@ -31,8 +33,8 @@ describe('NewClient', () => {
     const onSubmit = vi.fn();
     draw(<NewClient status="idle" onSubmit={onSubmit} />);
 
-    await userEvent.type(screen.getByLabelText(labelled(words.code)), 'minh-phat');
-    await userEvent.type(screen.getByLabelText(labelled(words.companyName)), 'Minh Phát');
+    await user.type(screen.getByLabelText(labelled(words.code)), 'minh-phat');
+    await user.type(screen.getByLabelText(labelled(words.companyName)), 'Minh Phát');
     await userEvent.click(screen.getByRole('button', { name: words.make }));
 
     expect(onSubmit).toHaveBeenCalledExactlyOnceWith('minh-phat', 'Minh Phát');
@@ -64,8 +66,8 @@ describe('NewClient', () => {
     const onSubmit = vi.fn();
     draw(<NewClient status="idle" onSubmit={onSubmit} />);
 
-    await userEvent.type(screen.getByLabelText(labelled(words.code)), '9 bad code');
-    await userEvent.type(screen.getByLabelText(labelled(words.companyName)), 'Minh Phát');
+    await user.type(screen.getByLabelText(labelled(words.code)), '9 bad code');
+    await user.type(screen.getByLabelText(labelled(words.companyName)), 'Minh Phát');
     await userEvent.click(screen.getByRole('button', { name: words.make }));
 
     expect(screen.getByText(words.codeInvalid)).toBeTruthy();
@@ -80,15 +82,15 @@ describe('NewClient', () => {
     const onSubmit = vi.fn();
     draw(<NewClient status="idle" onSubmit={onSubmit} />);
 
-    await userEvent.type(screen.getByLabelText(labelled(words.code)), 'minh-phat');
-    await userEvent.type(screen.getByLabelText(labelled(words.companyName)), '   ');
+    await user.type(screen.getByLabelText(labelled(words.code)), 'minh-phat');
+    await user.type(screen.getByLabelText(labelled(words.companyName)), '   ');
     await userEvent.click(screen.getByRole('button', { name: words.make }));
 
     expect(screen.getByText(words.nameInvalid)).toBeTruthy();
     expect(screen.getByLabelText(labelled(words.code)).getAttribute('aria-invalid')).toBeNull();
     expect(onSubmit).not.toHaveBeenCalled();
 
-    await userEvent.type(screen.getByLabelText(labelled(words.companyName)), ' Minh Phát ');
+    await user.type(screen.getByLabelText(labelled(words.companyName)), ' Minh Phát ');
     await userEvent.click(screen.getByRole('button', { name: words.make }));
 
     expect(screen.queryByText(words.nameInvalid)).toBeNull();
@@ -99,8 +101,8 @@ describe('NewClient', () => {
     const onSubmit = vi.fn();
     draw(<NewClient status="idle" onSubmit={onSubmit} />);
 
-    await userEvent.type(screen.getByLabelText(labelled(words.code)), '  Minh-PHAT ');
-    await userEvent.type(screen.getByLabelText(labelled(words.companyName)), 'Minh Phát');
+    await user.type(screen.getByLabelText(labelled(words.code)), '  Minh-PHAT ');
+    await user.type(screen.getByLabelText(labelled(words.companyName)), 'Minh Phát');
     await userEvent.click(screen.getByRole('button', { name: words.make }));
 
     expect(onSubmit).toHaveBeenCalledExactlyOnceWith('minh-phat', 'Minh Phát');

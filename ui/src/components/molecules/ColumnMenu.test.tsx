@@ -7,6 +7,8 @@ import { DICTIONARIES } from '../../i18n';
 import { DataTable } from './DataTable';
 import { ColumnMenu, type ColumnFormula, type ColumnValues } from './ColumnMenu';
 
+const user = userEvent.setup({ delay: null });
+
 const words = DICTIONARIES.en.column;
 
 const options = [
@@ -111,7 +113,7 @@ describe('ColumnMenu', () => {
     await userEvent.click(screen.getByRole('checkbox', { name: '(Select all)' }));
     expect(button('Apply').hasAttribute('disabled')).toBe(false);
 
-    await userEvent.type(screen.getByRole('textbox', { name: 'Search values' }), 'PERM');
+    await user.type(screen.getByRole('textbox', { name: 'Search values' }), 'PERM');
     expect(screen.queryByRole('checkbox', { name: 'Probation' })).toBeNull();
     expect(screen.getByRole('checkbox', { name: 'Permanent' })).toBeTruthy();
     await userEvent.click(button('Apply'));
@@ -125,7 +127,7 @@ describe('ColumnMenu', () => {
     );
     await userEvent.click(button('Filter by Contract (filtered)'));
     const box = screen.getByRole('textbox', { name: 'Search values' });
-    await userEvent.type(box, 'zzz');
+    await user.type(box, 'zzz');
     expect(screen.getByText('No matching values')).toBeTruthy();
     await userEvent.clear(box);
 
@@ -168,13 +170,13 @@ describe('ColumnMenu', () => {
       expect(screen.getByText(line, { normalizer: (text) => text })).toBeTruthy();
     const box = screen.getByRole('textbox', { name: words.formula });
     await userEvent.clear(box);
-    await userEvent.type(box, 'nonsense');
+    await user.type(box, 'nonsense');
     await userEvent.click(button('Apply'));
     expect(screen.getByText('This formula is not understood')).toBeTruthy();
     expect(apply).not.toHaveBeenCalled();
 
     await userEvent.clear(box);
-    await userEvent.type(box, '>5');
+    await user.type(box, '>5');
     expect(screen.queryByText('This formula is not understood')).toBeNull();
     fireEvent.keyDown(box, { key: 'Enter' });
     expect(apply).toHaveBeenLastCalledWith('>5');

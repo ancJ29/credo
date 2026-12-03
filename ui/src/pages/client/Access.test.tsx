@@ -12,6 +12,8 @@ import { readable } from '../../../tests/address';
 
 import { DICTIONARIES } from '../../i18n';
 
+const user = userEvent.setup({ delay: null });
+
 const words = DICTIONARIES.en;
 const starting = (word: string) => new RegExp(`^${word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`);
 const menu = () => within(screen.getAllByRole('navigation', { name: words.nav.menu })[0]);
@@ -89,7 +91,7 @@ describe('Settings by permission', () => {
     );
     const name = await screen.findByLabelText(starting(words.settings.name));
     await userEvent.clear(name);
-    await userEvent.type(name, 'Minh Phát 2');
+    await user.type(name, 'Minh Phát 2');
     await userEvent.click(screen.getByRole('button', { name: words.settings.save }));
 
     expect(await screen.findByText(words.settings.savedMark)).toBeTruthy();
@@ -172,7 +174,7 @@ describe('the list’s address', () => {
     await userEvent.click(screen.getByRole('checkbox', { name: 'Permanent' }));
     await userEvent.click(screen.getByRole('button', { name: words.column.apply }));
     expect(readable(address())).toBe('?{"f":{"contract":["permanent"]}}');
-    await userEvent.type(search, 'lan');
+    await user.type(search, 'lan');
     expect(readable(address())).toBe('?{"q":"lan","f":{"contract":["permanent"]}}');
     await choose(
       userEvent,
@@ -219,7 +221,7 @@ describe('the list’s address', () => {
     fireEvent.compositionEnd(search);
     expect(readable(address())).toBe('?{"q":"ngu"}');
     // and typing after goes on as before
-    await userEvent.type(search, 'y');
+    await user.type(search, 'y');
     expect(readable(address())).toBe('?{"q":"nguy"}');
   });
 });

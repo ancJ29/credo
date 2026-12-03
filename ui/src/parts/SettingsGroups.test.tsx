@@ -19,6 +19,8 @@ import { PALETTES } from '../design-system/palettes';
 import { Settings } from './Settings';
 import { choose } from '../../tests/choose';
 
+const user = userEvent.setup({ delay: null });
+
 const config: TenantConfig = {
   name: 'Minh Phát',
   colour: '#2f7d6d',
@@ -85,8 +87,7 @@ const page = (more: Partial<Props> = {}, language: 'en' | 'vi' = 'en') =>
 const said = (line: string, values: Record<string, string>) =>
   Object.entries(values).reduce((text, [key, value]) => text.replace(`{{${key}}}`, value), line);
 const cards = () => screen.getAllByRole('link').filter((link) => link.className.includes('card'));
-const typeName = (text: string) =>
-  userEvent.type(screen.getByLabelText(new RegExp(words.name)), text);
+const typeName = (text: string) => user.type(screen.getByLabelText(new RegExp(words.name)), text);
 
 describe('the one list of groups', () => {
   it('holds the seven groups in order, the first two ready under Company, Staff keeping its own record, and the last four coming under Operations', () => {
@@ -358,7 +359,7 @@ describe('the save bar', () => {
     expect(within(screen.getByTestId('save-bar')).getByText(words.nameRequired)).toBeTruthy();
     expect(screen.getByRole('button', { name: words.save }).hasAttribute('disabled')).toBe(true);
 
-    await userEvent.type(screen.getByLabelText(new RegExp(words.name)), 'Name');
+    await user.type(screen.getByLabelText(new RegExp(words.name)), 'Name');
     await userEvent.clear(screen.getByLabelText(words.colour));
     expect(within(screen.getByTestId('save-bar')).getByText(words.colourRequired)).toBeTruthy();
   });

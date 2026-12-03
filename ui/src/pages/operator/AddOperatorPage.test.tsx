@@ -5,6 +5,8 @@ import { openApp } from '../../../tests/open';
 import { ApiError } from '../../api';
 import { DICTIONARIES } from '../../i18n';
 
+const user = userEvent.setup({ delay: null });
+
 const wordsVi = DICTIONARIES.vi;
 
 const words = DICTIONARIES.en;
@@ -17,7 +19,7 @@ const open = (options: Parameters<typeof openApp>[1] = {}) =>
 const nameBox = () => screen.findByLabelText<HTMLInputElement>(labelled(words.team.nameLabel));
 const makeButton = () => screen.getByRole('button', { name: words.team.make });
 async function typeName(name: string) {
-  await userEvent.type(await nameBox(), name);
+  await user.type(await nameBox(), name);
 }
 
 describe('adding an operator', () => {
@@ -157,7 +159,7 @@ describe('adding an operator', () => {
     expect(
       await screen.findByRole('heading', { level: 2, name: wordsVi.team.newTitle }),
     ).toBeTruthy();
-    await userEvent.type(await screen.findByLabelText(labelled(wordsVi.team.nameLabel)), 'Thu Hà');
+    await user.type(await screen.findByLabelText(labelled(wordsVi.team.nameLabel)), 'Thu Hà');
     await userEvent.click(screen.getByRole('button', { name: wordsVi.team.make }));
     expect(
       await screen.findByRole('heading', { level: 2, name: wordsVi.team.addedTitle }),

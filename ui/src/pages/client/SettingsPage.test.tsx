@@ -12,6 +12,8 @@ import { SettingsPage } from './SettingsPage';
 
 import { DICTIONARIES, LANGUAGE_NAMES } from '../../i18n';
 
+const user = userEvent.setup({ delay: null });
+
 const words = DICTIONARIES.en;
 const starting = (word: string) => new RegExp(`^${word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`);
 const config: TenantConfig = {
@@ -44,7 +46,7 @@ describe('a save the BFF refuses on the settings page', () => {
       'en',
       '/settings/branding',
     );
-    await userEvent.type(await screen.findByLabelText(starting(words.settings.name)), 'x');
+    await user.type(await screen.findByLabelText(starting(words.settings.name)), 'x');
 
     await userEvent.click(screen.getByRole('button', { name: words.settings.save }));
 
@@ -104,7 +106,7 @@ describe('a picture saved at its choice on the settings page', () => {
     const savePicture = vi.fn().mockResolvedValue({ kind: 'saved', doc: held });
     const { rerender } = page({ savePicture });
     const name = () => screen.getByLabelText<HTMLInputElement>(starting(words.settings.name));
-    await userEvent.type(name(), ' mới');
+    await user.type(name(), ' mới');
 
     await choose();
     await within(light()).findByRole('status');
@@ -237,7 +239,7 @@ describe('the settings page by its address', () => {
     const saveConfig = vi.fn().mockResolvedValue({ kind: 'saved', doc: saved });
     const onDoc = vi.fn();
     at('/settings/branding', { saveConfig }, onDoc);
-    await userEvent.type(screen.getByLabelText(starting(words.settings.name)), 'x');
+    await user.type(screen.getByLabelText(starting(words.settings.name)), 'x');
 
     await userEvent.click(screen.getByRole('button', { name: words.settings.save }));
 
@@ -252,7 +254,7 @@ describe('the settings page by its address', () => {
   it('a conflict is told in the group saved, and not in another group', async () => {
     const saveConfig = vi.fn().mockResolvedValue({ kind: 'conflict' });
     at('/settings/branding', { saveConfig });
-    await userEvent.type(screen.getByLabelText(starting(words.settings.name)), 'x');
+    await user.type(screen.getByLabelText(starting(words.settings.name)), 'x');
 
     await userEvent.click(screen.getByRole('button', { name: words.settings.save }));
     expect((await screen.findByRole('alert')).textContent).toContain(words.settings.conflict);
@@ -301,7 +303,7 @@ describe('the settings page by its address', () => {
         </MemoryRouter>
       </Providers>,
     );
-    await userEvent.type(screen.getByLabelText(starting(words.settings.name)), 'x');
+    await user.type(screen.getByLabelText(starting(words.settings.name)), 'x');
     await userEvent.click(screen.getByRole('button', { name: 'to languages' }));
     await userEvent.click(screen.getByRole('checkbox', { name: LANGUAGE_NAMES.en }));
     await userEvent.click(screen.getByRole('button', { name: 'to branding' }));
@@ -352,7 +354,7 @@ describe('the settings page by its address', () => {
     );
     const field = screen.getByLabelText(starting(words.settings.name));
     await userEvent.clear(field);
-    await userEvent.type(field, ' Bình An ');
+    await user.type(field, ' Bình An ');
     expect(screen.getByTestId('save-bar')).toBeTruthy();
     expect(screen.getByText(words.settings.edited)).toBeTruthy();
 
@@ -414,7 +416,7 @@ describe('what the form holds while the stored settings change under it', () => 
     await go('to languages');
     await userEvent.click(english());
     await go('to branding');
-    await userEvent.type(name(), 'x');
+    await user.type(name(), 'x');
     await userEvent.click(screen.getByRole('button', { name: words.settings.save }));
 
     await userEvent.click(
@@ -434,7 +436,7 @@ describe('what the form holds while the stored settings change under it', () => 
       getConfig: vi.fn().mockRejectedValueOnce(new Error('down')).mockResolvedValue(newer),
     };
     held(api);
-    await userEvent.type(name(), 'x');
+    await user.type(name(), 'x');
     await userEvent.click(screen.getByRole('button', { name: words.settings.save }));
     await userEvent.click(
       await screen.findByRole('button', { name: words.settings.conflictReload }),
@@ -448,7 +450,7 @@ describe('what the form holds while the stored settings change under it', () => 
   it('7: a picture’s save that brings another session’s newer settings shows none of them as this person’s change', async () => {
     const savePicture = vi.fn().mockResolvedValue({ kind: 'saved', doc: newer });
     held({ savePicture });
-    await userEvent.type(screen.getByLabelText(starting(words.settings.description)), 'mô tả');
+    await user.type(screen.getByLabelText(starting(words.settings.description)), 'mô tả');
 
     await userEvent.upload(
       document.querySelectorAll<HTMLInputElement>('input[type=file]')[0],
@@ -469,7 +471,7 @@ describe('what the form holds while the stored settings change under it', () => 
       saveConfig: vi.fn().mockResolvedValue({ kind: 'conflict' }),
       getConfig: vi.fn(() => Promise.resolve(structuredClone(newer))),
     });
-    await userEvent.type(name(), 'x');
+    await user.type(name(), 'x');
     await userEvent.click(screen.getByRole('button', { name: words.settings.save }));
     await screen.findByRole('button', { name: words.settings.conflictReload });
 
@@ -487,7 +489,7 @@ describe('what the form holds while the stored settings change under it', () => 
 
   it('18: a failed save’s message goes when the person leaves the group, and is not there on coming back', async () => {
     held({ saveConfig: vi.fn().mockRejectedValue(new ApiError(503)) });
-    await userEvent.type(name(), 'x');
+    await user.type(name(), 'x');
     await userEvent.click(screen.getByRole('button', { name: words.settings.save }));
     expect((await screen.findByRole('alert')).textContent).toContain(words.settings.saveFailed);
 
@@ -500,7 +502,7 @@ describe('what the form holds while the stored settings change under it', () => 
 
   it('18: a refused save says so, and its message too goes with the visit', async () => {
     held({ saveConfig: vi.fn().mockRejectedValue(new ApiError(400)) });
-    await userEvent.type(name(), 'x');
+    await user.type(name(), 'x');
     await userEvent.click(screen.getByRole('button', { name: words.settings.save }));
     expect((await screen.findByRole('alert')).textContent).toContain(words.settings.saveRefused);
 
@@ -516,7 +518,7 @@ describe('what the form holds while the stored settings change under it', () => 
     await go('to languages');
     await userEvent.click(english());
     await go('to branding');
-    await userEvent.type(name(), 'x');
+    await user.type(name(), 'x');
     await userEvent.click(screen.getByRole('button', { name: words.settings.save }));
     await waitFor(() => expect(saveConfig).toHaveBeenCalledOnce());
     expect(

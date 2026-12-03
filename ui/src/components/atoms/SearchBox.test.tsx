@@ -5,6 +5,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { draw } from '../../../tests/render';
 import { SearchBox } from './SearchBox';
 
+const user = userEvent.setup({ delay: null });
+
 /** The box as a screen holds it: what is typed kept, the search said to `onSearch`. */
 function Held({ onSearch, focused }: { onSearch: (text: string) => void; focused?: boolean }) {
   const [typed, setTyped] = useState('');
@@ -30,7 +32,7 @@ describe('SearchBox', () => {
     const box = screen.getByRole<HTMLInputElement>('textbox', { name: 'Search' });
     expect(box.placeholder).toBe('Name, code');
     expect(document.activeElement).not.toBe(box);
-    await userEvent.type(box, 'la');
+    await user.type(box, 'la');
 
     expect(box.value).toBe('la');
     expect(onSearch.mock.calls).toEqual([['l'], ['la']]);

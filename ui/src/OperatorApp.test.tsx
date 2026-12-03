@@ -9,6 +9,8 @@ import { PasskeyNotGiven } from './passkeys';
 import { createDeviceStore } from './device';
 import { DICTIONARIES, LANGUAGE_NAMES } from './i18n';
 
+const user = userEvent.setup({ delay: null });
+
 const words = DICTIONARIES.en;
 const wordsVi = DICTIONARIES.vi;
 /** A label that carries a star is found by its word inside it, as the dictionary spells it. */
@@ -108,8 +110,8 @@ async function signInAsOperator() {
 
 async function makeAClient(code = 'minh-phat', name = 'Minh Phát') {
   await userEvent.click(await screen.findByRole('link', { name: words.operator.add }));
-  await userEvent.type(await screen.findByLabelText(labelled(words.operator.code)), code);
-  await userEvent.type(screen.getByLabelText(labelled(words.operator.companyName)), name);
+  await user.type(await screen.findByLabelText(labelled(words.operator.code)), code);
+  await user.type(screen.getByLabelText(labelled(words.operator.companyName)), name);
   await userEvent.click(screen.getByRole('button', { name: words.operator.make }));
 }
 

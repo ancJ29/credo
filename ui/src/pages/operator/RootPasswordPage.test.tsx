@@ -6,6 +6,8 @@ import { openApp } from '../../../tests/open';
 import { ApiError } from '../../api';
 import { DICTIONARIES } from '../../i18n';
 
+const user = userEvent.setup({ delay: null });
+
 const words = DICTIONARIES.en;
 /** A label that carries a star is found by its word inside it, as the dictionary spells it. */
 const labelled = (word: string) => new RegExp(word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
@@ -19,9 +21,9 @@ const codeBox = () => screen.findByLabelText(labelled(words.operator.rootCodeLab
 const setButton = () => screen.getByRole('button', { name: words.operator.rootSet });
 
 async function fill({ code = 'hoa-sen', first = '', again = '' } = {}) {
-  await userEvent.type(await codeBox(), code);
-  if (first) await userEvent.type(screen.getByLabelText(words.person.passwordNew), first);
-  if (again) await userEvent.type(screen.getByLabelText(words.person.passwordAgain), again);
+  await user.type(await codeBox(), code);
+  if (first) await user.type(screen.getByLabelText(words.person.passwordNew), first);
+  if (again) await user.type(screen.getByLabelText(words.person.passwordAgain), again);
 }
 
 describe('a client’s root password set anew', () => {
@@ -84,7 +86,7 @@ describe('a client’s root password set anew', () => {
     expect((await screen.findByRole('alert')).textContent).toBe(words.person.passwordInvalid);
 
     await userEvent.clear(screen.getByLabelText(words.person.passwordNew));
-    await userEvent.type(screen.getByLabelText(words.person.passwordNew), GOOD);
+    await user.type(screen.getByLabelText(words.person.passwordNew), GOOD);
     await userEvent.click(setButton());
     expect((await screen.findByRole('alert')).textContent).toBe(words.person.passwordMismatch);
     expect(api.setRootPassword).not.toHaveBeenCalled();

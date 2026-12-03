@@ -7,6 +7,8 @@ import { ApiError } from '../../api';
 import { DICTIONARIES } from '../../i18n';
 import { readQr } from '../../qrRead';
 
+const user = userEvent.setup({ delay: null });
+
 vi.mock('../../qrRead', () => ({ readQr: vi.fn() }));
 
 const words = DICTIONARIES.en;
@@ -62,7 +64,7 @@ describe('the walk spec’s phone scan screens 3 to 6, replayed on the real rout
 
     const signed = openApp('/login/qr', { out: true });
     await userEvent.click(await screen.findByRole('button', { name: words.qrScan.byHand }));
-    await userEvent.type(
+    await user.type(
       screen.getByRole('textbox', { name: words.qrScan.paste }),
       `${bao.id}.${DEMO_QR_SECRET}`,
     );
@@ -72,7 +74,7 @@ describe('the walk spec’s phone scan screens 3 to 6, replayed on the real rout
 
     const used = openApp('/login/qr', { out: true });
     await userEvent.click(await screen.findByRole('button', { name: words.qrScan.byHand }));
-    await userEvent.type(
+    await user.type(
       screen.getByRole('textbox', { name: words.qrScan.paste }),
       `${bao.id}.used-before-qr-code`,
     );
@@ -125,20 +127,20 @@ describe('the QR scan page', () => {
     const box = await screen.findByRole('textbox', { name: words.qrScan.paste });
     const press = screen.getByRole('button', { name: words.auth.submit });
 
-    await userEvent.type(box, 'hello there');
+    await user.type(box, 'hello there');
     await userEvent.click(press);
     expect((await screen.findByRole('alert')).textContent).toBe(words.qrScan.notACode);
     expect(api.signInQr).not.toHaveBeenCalled();
 
     // a link with no code in it is no code either
     await userEvent.clear(box);
-    await userEvent.type(box, 'https://demo.example.test/login?client-code=demo');
+    await user.type(box, 'https://demo.example.test/login?client-code=demo');
     await userEvent.click(press);
     expect((await screen.findByRole('alert')).textContent).toBe(words.qrScan.notACode);
     expect(api.signInQr).not.toHaveBeenCalled();
 
     await userEvent.clear(box);
-    await userEvent.type(box, `${bao.id}.${DEMO_QR_SECRET}`);
+    await user.type(box, `${bao.id}.${DEMO_QR_SECRET}`);
     await userEvent.click(press);
     expect(await screen.findByText(words.qrScan.signedIn)).toBeTruthy();
     expect(api.signInQr).toHaveBeenCalledExactlyOnceWith(bao.id, DEMO_QR_SECRET);
@@ -147,7 +149,7 @@ describe('the QR scan page', () => {
   it('5: a pasted whole link signs in too', async () => {
     const { api } = scan();
     await userEvent.click(await screen.findByRole('button', { name: words.qrScan.byHand }));
-    await userEvent.type(await screen.findByRole('textbox', { name: words.qrScan.paste }), LINK);
+    await user.type(await screen.findByRole('textbox', { name: words.qrScan.paste }), LINK);
     await userEvent.click(screen.getByRole('button', { name: words.auth.submit }));
     expect(await screen.findByText(words.qrScan.signedIn)).toBeTruthy();
     expect(api.signInQr).toHaveBeenCalledExactlyOnceWith(bao.id, DEMO_QR_SECRET);
@@ -252,7 +254,7 @@ describe('the QR scan page', () => {
       override: (spied) => spied.signInQr.mockRejectedValueOnce(new ApiError(401)),
     });
     await userEvent.click(await screen.findByRole('button', { name: words.qrScan.byHand }));
-    await userEvent.type(await screen.findByRole('textbox', { name: words.qrScan.paste }), LINK);
+    await user.type(await screen.findByRole('textbox', { name: words.qrScan.paste }), LINK);
     await userEvent.click(screen.getByRole('button', { name: words.auth.submit }));
     expect(await screen.findByText(words.qrSignIn.refusedText)).toBeTruthy();
     await userEvent.click(screen.getByRole('link', { name: words.qrSignIn.password }));
@@ -265,7 +267,7 @@ describe('the QR scan page', () => {
     });
     await userEvent.click(await screen.findByRole('button', { name: words.qrScan.byHand }));
     const box = await screen.findByRole('textbox', { name: words.qrScan.paste });
-    await userEvent.type(box, LINK);
+    await user.type(box, LINK);
     await userEvent.click(screen.getByRole('button', { name: words.auth.submit }));
     expect((await screen.findByRole('alert')).textContent).toBe(words.common.unavailable);
     expect((box as HTMLInputElement).value).toBe(LINK);

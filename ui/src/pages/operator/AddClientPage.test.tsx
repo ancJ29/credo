@@ -7,6 +7,8 @@ import { type Api, ApiError } from '../../api';
 
 import { DICTIONARIES } from '../../i18n';
 
+const user = userEvent.setup({ delay: null });
+
 const words = DICTIONARIES.en;
 /** A label that carries a star is found by its word inside it, as the dictionary spells it. */
 const labelled = (word: string) => new RegExp(word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
@@ -24,8 +26,8 @@ const page = (makeClient: Api['makeClient'], onSignedOut = vi.fn()) => {
 };
 
 async function fillAndMake(code = 'minh-phat', name = 'Minh Phát') {
-  await userEvent.type(screen.getByLabelText(labelled(words.operator.code)), code);
-  await userEvent.type(screen.getByLabelText(labelled(words.operator.companyName)), name);
+  await user.type(screen.getByLabelText(labelled(words.operator.code)), code);
+  await user.type(screen.getByLabelText(labelled(words.operator.companyName)), name);
   await userEvent.click(screen.getByRole('button', { name: words.operator.make }));
 }
 

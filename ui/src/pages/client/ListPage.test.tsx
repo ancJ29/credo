@@ -11,6 +11,8 @@ import { ApiError, type Api } from '../../api';
 
 import { DICTIONARIES } from '../../i18n';
 
+const user = userEvent.setup({ delay: null });
+
 const words = DICTIONARIES.en;
 const wordsVi = DICTIONARIES.vi;
 /** A word at the start of a label, the star of a required field allowed after it. */
@@ -354,16 +356,13 @@ describe('the customers and the products', () => {
     await screen.findByRole('heading', { level: 2, name: one.name });
 
     await userEvent.clear(screen.getByRole('textbox', { name: words.lists.columns.phone }));
-    await userEvent.type(screen.getByRole('textbox', { name: words.lists.columns.address }), ' 12');
-    await userEvent.type(
+    await user.type(screen.getByRole('textbox', { name: words.lists.columns.address }), ' 12');
+    await user.type(
       screen.getByRole('textbox', { name: words.lists.customers.note }),
       ' Gọi trước.',
     );
     await userEvent.clear(screen.getByRole('textbox', { name: words.lists.columns.name }));
-    await userEvent.type(
-      screen.getByRole('textbox', { name: words.lists.columns.name }),
-      '  Tên mới ',
-    );
+    await user.type(screen.getByRole('textbox', { name: words.lists.columns.name }), '  Tên mới ');
     await userEvent.click(screen.getByRole('button', { name: words.lists.customers.save }));
 
     expect((await screen.findByRole('status')).textContent).toBe(words.lists.customers.saved);
@@ -405,7 +404,7 @@ describe('the customers and the products', () => {
     await screen.findByRole('heading', { level: 2, name: one.name });
 
     await userEvent.clear(screen.getByRole('textbox', { name: words.lists.columns.name }));
-    await userEvent.type(screen.getByRole('textbox', { name: words.lists.columns.name }), '   ');
+    await user.type(screen.getByRole('textbox', { name: words.lists.columns.name }), '   ');
     await userEvent.click(screen.getByRole('button', { name: words.lists.customers.save }));
 
     expect(await screen.findByText(words.lists.customers.nameNeeded)).toBeTruthy();
@@ -417,7 +416,7 @@ describe('the customers and the products', () => {
     const drawn = openApp(`/customers/${one.id}`, { cue: 'saveCustomer:409' });
     await screen.findByRole('heading', { level: 2, name: one.name });
 
-    await userEvent.type(screen.getByRole('textbox', { name: words.lists.columns.phone }), '9');
+    await user.type(screen.getByRole('textbox', { name: words.lists.columns.phone }), '9');
     await userEvent.click(screen.getByRole('button', { name: words.lists.customers.save }));
 
     const notice = await screen.findByRole('alert');
@@ -448,7 +447,7 @@ describe('the customers and the products', () => {
         },
       });
       await screen.findByRole('heading', { level: 2, name: one.name });
-      await userEvent.type(screen.getByRole('textbox', { name: words.lists.columns.phone }), '9');
+      await user.type(screen.getByRole('textbox', { name: words.lists.columns.phone }), '9');
       await userEvent.click(screen.getByRole('button', { name: words.lists.customers.save }));
 
       expect((await screen.findByRole('alert')).textContent).toContain(expected);
@@ -579,7 +578,7 @@ describe('the customers and the products', () => {
     const box = screen.getByRole('textbox', { name: starting(wordsVi.lists.columns.price) });
     expect(box.getAttribute('aria-describedby')).toBeTruthy();
     await userEvent.clear(box);
-    await userEvent.type(box, '120.000');
+    await user.type(box, '120.000');
     expect(valueOf(box)).toBe('120.000');
     await userEvent.click(screen.getByRole('button', { name: wordsVi.lists.products.save }));
 
@@ -599,7 +598,7 @@ describe('the customers and the products', () => {
 
     // letters: the box yields nothing, so the price is empty, and empty is refused
     await userEvent.clear(box());
-    await userEvent.type(box(), 'abc');
+    await user.type(box(), 'abc');
     expect(valueOf(box())).toBe('');
     await userEvent.click(screen.getByRole('button', { name: words.lists.products.save }));
     expect(await screen.findByText(word)).toBeTruthy();
@@ -614,7 +613,7 @@ describe('the customers and the products', () => {
     ] as const) {
       await userEvent.clear(box());
       await userEvent.click(box());
-      await (how === 'type' ? userEvent.type(box(), text) : userEvent.paste(text));
+      await (how === 'type' ? user.type(box(), text) : userEvent.paste(text));
       expect(valueOf(box())).toBe(shown);
       await userEvent.click(screen.getByRole('button', { name: words.lists.products.save }));
       expect(screen.getByText(word)).toBeTruthy();
@@ -628,9 +627,9 @@ describe('the customers and the products', () => {
     await screen.findByRole('heading', { level: 2, name: one.name });
 
     await userEvent.clear(screen.getByRole('textbox', { name: words.lists.columns.name }));
-    await userEvent.type(screen.getByRole('textbox', { name: words.lists.columns.name }), '   ');
+    await user.type(screen.getByRole('textbox', { name: words.lists.columns.name }), '   ');
     await userEvent.clear(screen.getByRole('textbox', { name: words.lists.columns.unit }));
-    await userEvent.type(
+    await user.type(
       screen.getByRole('textbox', { name: words.lists.columns.unit }),
       'x'.repeat(21),
     );
@@ -741,7 +740,7 @@ describe('the customers and the products', () => {
     const drawn = openApp(`/products/${quiet.id}`);
     await screen.findByRole('heading', { level: 2, name: quiet.name });
 
-    await userEvent.type(
+    await user.type(
       screen.getByRole('textbox', { name: words.lists.products.note }),
       '  Giao trong ngày. ',
     );
@@ -772,7 +771,7 @@ describe('the customers and the products', () => {
     const drawn = openApp(`/products/${one.id}`, { cue: 'saveProduct:409' });
     await screen.findByRole('heading', { level: 2, name: one.name });
 
-    await userEvent.type(screen.getByRole('textbox', { name: words.lists.columns.unit }), 'z');
+    await user.type(screen.getByRole('textbox', { name: words.lists.columns.unit }), 'z');
     await userEvent.click(screen.getByRole('button', { name: words.lists.products.save }));
 
     const notice = await screen.findByRole('alert');
@@ -802,7 +801,7 @@ describe('the customers and the products', () => {
         },
       });
       await screen.findByRole('heading', { level: 2, name: one.name });
-      await userEvent.type(screen.getByRole('textbox', { name: words.lists.columns.unit }), 'z');
+      await user.type(screen.getByRole('textbox', { name: words.lists.columns.unit }), 'z');
       await userEvent.click(screen.getByRole('button', { name: words.lists.products.save }));
 
       expect((await screen.findByRole('alert')).textContent).toContain(expected);
@@ -906,19 +905,19 @@ describe('the customers and the products', () => {
     expect(await screen.findByText(codeWord('customers'))).toBeTruthy();
     expect(screen.getByText(words.lists.customers.nameNeeded)).toBeTruthy();
     // a code of the wrong shape, with a name
-    await userEvent.type(
+    await user.type(
       screen.getByRole('textbox', { name: words.lists.columns.name }),
       wordsVi.lists.columns.name,
     );
-    await userEvent.type(screen.getByRole('textbox', { name: words.lists.columns.code }), 'a b');
+    await user.type(screen.getByRole('textbox', { name: words.lists.columns.code }), 'a b');
     await add();
     expect(screen.getByText(codeWord('customers'))).toBeTruthy();
     expect(screen.queryByText(words.lists.customers.nameNeeded)).toBeNull();
     // a good code and a name of spaces
     await userEvent.clear(screen.getByRole('textbox', { name: words.lists.columns.code }));
-    await userEvent.type(screen.getByRole('textbox', { name: words.lists.columns.code }), 'KH-90');
+    await user.type(screen.getByRole('textbox', { name: words.lists.columns.code }), 'KH-90');
     await userEvent.clear(screen.getByRole('textbox', { name: words.lists.columns.name }));
-    await userEvent.type(screen.getByRole('textbox', { name: words.lists.columns.name }), '   ');
+    await user.type(screen.getByRole('textbox', { name: words.lists.columns.name }), '   ');
     await add();
     expect(screen.getByText(words.lists.customers.nameNeeded)).toBeTruthy();
     expect(screen.queryByText(codeWord('customers'))).toBeNull();
@@ -970,25 +969,22 @@ describe('the customers and the products', () => {
     // no code: its own word
     await add();
     expect(await screen.findByText(codeWord('products'))).toBeTruthy();
-    await userEvent.type(screen.getByRole('textbox', { name: words.lists.columns.code }), 'VT-90');
-    await userEvent.type(
-      screen.getByRole('textbox', { name: words.lists.columns.name }),
-      'Xi măng',
-    );
+    await user.type(screen.getByRole('textbox', { name: words.lists.columns.code }), 'VT-90');
+    await user.type(screen.getByRole('textbox', { name: words.lists.columns.name }), 'Xi măng');
 
     // no unit and no price
     await add();
     expect(await screen.findByText(words.lists.products.unitNeeded)).toBeTruthy();
     expect(screen.getByText(word)).toBeTruthy();
     // a unit, and a minus price, then a fractional one
-    await userEvent.type(screen.getByRole('textbox', { name: words.lists.columns.unit }), 'bao');
+    await user.type(screen.getByRole('textbox', { name: words.lists.columns.unit }), 'bao');
     for (const [how, text] of [
       ['type', '-5'],
       ['paste', '95000.5'],
     ] as const) {
       await userEvent.clear(price());
       await userEvent.click(price());
-      await (how === 'type' ? userEvent.type(price(), text) : userEvent.paste(text));
+      await (how === 'type' ? user.type(price(), text) : userEvent.paste(text));
       await add();
       expect(screen.getByText(word)).toBeTruthy();
     }
@@ -1000,18 +996,12 @@ describe('the customers and the products', () => {
     const taken1 = DEMO_CUSTOMERS[0];
     const customer = openApp('/customers/new');
     await screen.findByRole('heading', { level: 2, name: words.lists.customers.newTitle });
-    await userEvent.type(
+    await user.type(
       screen.getByRole('textbox', { name: words.lists.columns.code }),
       taken1.code.toLowerCase(),
     );
-    await userEvent.type(
-      screen.getByRole('textbox', { name: words.lists.columns.name }),
-      'Người mới',
-    );
-    await userEvent.type(
-      screen.getByRole('textbox', { name: words.lists.columns.phone }),
-      '0900111222',
-    );
+    await user.type(screen.getByRole('textbox', { name: words.lists.columns.name }), 'Người mới');
+    await user.type(screen.getByRole('textbox', { name: words.lists.columns.phone }), '0900111222');
     await userEvent.click(screen.getByRole('button', { name: words.lists.customers.create }));
 
     expect((await screen.findByRole('alert')).textContent).toBe(taken('customers'));
@@ -1031,16 +1021,10 @@ describe('the customers and the products', () => {
     const first = DEMO_PRODUCTS[0];
     const product = openApp('/products/new');
     await screen.findByRole('heading', { level: 2, name: words.lists.products.newTitle });
-    await userEvent.type(
-      screen.getByRole('textbox', { name: words.lists.columns.code }),
-      first.code,
-    );
-    await userEvent.type(
-      screen.getByRole('textbox', { name: words.lists.columns.name }),
-      'Hàng mới',
-    );
-    await userEvent.type(screen.getByRole('textbox', { name: words.lists.columns.unit }), 'bao');
-    await userEvent.type(
+    await user.type(screen.getByRole('textbox', { name: words.lists.columns.code }), first.code);
+    await user.type(screen.getByRole('textbox', { name: words.lists.columns.name }), 'Hàng mới');
+    await user.type(screen.getByRole('textbox', { name: words.lists.columns.unit }), 'bao');
+    await user.type(
       screen.getByRole('textbox', { name: starting(words.lists.columns.price) }),
       '5000',
     );
@@ -1060,15 +1044,12 @@ describe('the customers and the products', () => {
   it('A cued refusal shows the same notice, and the next press, with another code, adds the customer and opens its page', async () => {
     const drawn = openApp('/customers/new', { cue: 'addCustomer:409' });
     await screen.findByRole('heading', { level: 2, name: words.lists.customers.newTitle });
-    await userEvent.type(
-      screen.getByRole('textbox', { name: words.lists.columns.code }),
-      ' kh-90 ',
-    );
-    await userEvent.type(
+    await user.type(screen.getByRole('textbox', { name: words.lists.columns.code }), ' kh-90 ');
+    await user.type(
       screen.getByRole('textbox', { name: words.lists.columns.name }),
       '  Người mới ',
     );
-    await userEvent.type(
+    await user.type(
       screen.getByRole('textbox', { name: words.lists.columns.address }),
       '12 Lê Lợi',
     );
@@ -1095,20 +1076,17 @@ describe('the customers and the products', () => {
   it('A product added with the stock switch untouched is sent with stocked true, as a blank stock cell in an import reads, its price whole, and opens on its own page', async () => {
     const drawn = openApp('/products/new');
     await screen.findByRole('heading', { level: 2, name: words.lists.products.newTitle });
-    await userEvent.type(screen.getByRole('textbox', { name: words.lists.columns.code }), 'vt-90');
-    await userEvent.type(
+    await user.type(screen.getByRole('textbox', { name: words.lists.columns.code }), 'vt-90');
+    await user.type(
       screen.getByRole('textbox', { name: words.lists.columns.name }),
       'Xi măng PCB40',
     );
-    await userEvent.type(screen.getByRole('textbox', { name: words.lists.columns.unit }), 'bao');
-    await userEvent.type(
+    await user.type(screen.getByRole('textbox', { name: words.lists.columns.unit }), 'bao');
+    await user.type(
       screen.getByRole('textbox', { name: starting(words.lists.columns.price) }),
       '95000',
     );
-    await userEvent.type(
-      screen.getByRole('textbox', { name: words.lists.products.note }),
-      ' Kho 2 ',
-    );
+    await user.type(screen.getByRole('textbox', { name: words.lists.products.note }), ' Kho 2 ');
     await userEvent.click(screen.getByRole('button', { name: words.lists.products.create }));
 
     expect(await screen.findByRole('heading', { level: 2, name: 'Xi măng PCB40' })).toBeTruthy();
@@ -1138,17 +1116,14 @@ describe('the customers and the products', () => {
         },
       });
       await screen.findByRole('heading', { level: 2, name: words.lists[kind].newTitle });
-      await userEvent.type(screen.getByRole('textbox', { name: words.lists.columns.code }), 'XX-1');
-      await userEvent.type(
+      await user.type(screen.getByRole('textbox', { name: words.lists.columns.code }), 'XX-1');
+      await user.type(
         screen.getByRole('textbox', { name: words.lists.columns.name }),
         wordsVi.lists.columns.name,
       );
       if (kind === 'products') {
-        await userEvent.type(
-          screen.getByRole('textbox', { name: words.lists.columns.unit }),
-          'bao',
-        );
-        await userEvent.type(
+        await user.type(screen.getByRole('textbox', { name: words.lists.columns.unit }), 'bao');
+        await user.type(
           screen.getByRole('textbox', { name: starting(words.lists.columns.price) }),
           '5000',
         );
@@ -1285,10 +1260,7 @@ describe('the lists open from a copy the browser keeps', () => {
       await screen.findByRole('heading', { level: 2, name: one.name });
       expect(screen.queryByLabelText(words.common.loading)).toBeNull();
       await userEvent.clear(screen.getByRole('textbox', { name: words.lists.columns.name }));
-      await userEvent.type(
-        screen.getByRole('textbox', { name: words.lists.columns.name }),
-        'Tên mới',
-      );
+      await user.type(screen.getByRole('textbox', { name: words.lists.columns.name }), 'Tên mới');
       await userEvent.click(screen.getByRole('button', { name: words.lists[kind].save }));
       expect((await screen.findByRole('status')).textContent).toBe(words.lists[kind].saved);
       await userEvent.click(screen.getByRole('link', { name: back }));
@@ -1309,20 +1281,11 @@ describe('the lists open from a copy the browser keeps', () => {
       await screen.findByText('KH-001'.replace('KH', kind === 'customers' ? 'KH' : 'VT'));
       await userEvent.click(screen.getByRole('link', { name: words.lists[kind].newButton }));
       await screen.findByRole('heading', { level: 2, name: words.lists[kind].newTitle });
-      await userEvent.type(
-        screen.getByRole('textbox', { name: words.lists.columns.code }),
-        'zz-90',
-      );
-      await userEvent.type(
-        screen.getByRole('textbox', { name: words.lists.columns.name }),
-        'Mới thêm',
-      );
+      await user.type(screen.getByRole('textbox', { name: words.lists.columns.code }), 'zz-90');
+      await user.type(screen.getByRole('textbox', { name: words.lists.columns.name }), 'Mới thêm');
       if (kind === 'products') {
-        await userEvent.type(
-          screen.getByRole('textbox', { name: words.lists.columns.unit }),
-          'bao',
-        );
-        await userEvent.type(
+        await user.type(screen.getByRole('textbox', { name: words.lists.columns.unit }), 'bao');
+        await user.type(
           screen.getByRole('textbox', { name: starting(words.lists.columns.price) }),
           '5000',
         );

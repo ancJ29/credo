@@ -15,6 +15,8 @@ import { SignIn, SignInFrame } from './SignIn';
 import { BRAND_GRADIENT, shadesOf } from '../design-system/appTheme';
 import { TOKENS } from '../design-system/tokens';
 
+const user = userEvent.setup({ delay: null });
+
 const brand = { name: 'Minh Phát', logo: null };
 const words = DICTIONARIES.en;
 /** A label that carries a star is found by its word inside it, as the dictionary spells it. */
@@ -163,8 +165,8 @@ describe('SignIn', () => {
     const onSubmit = vi.fn();
     draw(<SignIn brand={brand} status="idle" onSubmit={onSubmit} />);
 
-    await userEvent.type(screen.getByLabelText(labelled(words.auth.username)), 'root');
-    await userEvent.type(screen.getByLabelText(labelled(words.auth.password)), 'secret');
+    await user.type(screen.getByLabelText(labelled(words.auth.username)), 'root');
+    await user.type(screen.getByLabelText(labelled(words.auth.password)), 'secret');
     await userEvent.click(screen.getByRole('button', { name: words.auth.submit }));
 
     expect(onSubmit).toHaveBeenCalledExactlyOnceWith('root', 'secret', true);
@@ -176,8 +178,8 @@ describe('SignIn', () => {
 
     const tick = screen.getByRole<HTMLInputElement>('checkbox', { name: words.auth.remember });
     expect(tick.checked).toBe(true);
-    await userEvent.type(screen.getByLabelText(labelled(words.auth.username)), 'root');
-    await userEvent.type(screen.getByLabelText(labelled(words.auth.password)), 'secret');
+    await user.type(screen.getByLabelText(labelled(words.auth.username)), 'root');
+    await user.type(screen.getByLabelText(labelled(words.auth.password)), 'secret');
     await userEvent.click(tick);
     await userEvent.click(screen.getByRole('button', { name: words.auth.submit }));
 
@@ -410,7 +412,7 @@ describe('the frame every door wears', () => {
         onLanguage={onLanguage}
       />,
     );
-    await userEvent.type(screen.getByLabelText(labelled(words.auth.username)), 'root');
+    await user.type(screen.getByLabelText(labelled(words.auth.username)), 'root');
     await userEvent.click(screen.getByRole('button', { name: LANGUAGE_NAMES.vi }));
 
     expect(onLanguage).toHaveBeenCalledExactlyOnceWith('vi');

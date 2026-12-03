@@ -10,6 +10,8 @@ import { describe, expect, it } from 'vitest';
 import { openApp } from '../../../tests/open';
 import { DICTIONARIES } from '../../i18n';
 
+const user = userEvent.setup({ delay: null });
+
 /**
  * The passkeys walk spec's six screens, replayed on the fake with the real router: each opens at an
  * address of its own, is checked by whole labels, and waits on nothing but an expect, in both
@@ -110,11 +112,11 @@ describe.each(['en', 'vi'] as const)(
     it('Screen 6 opens the prompt over the form, which keeps what was typed', async () => {
       open('/operator/clients/new', 'makeClient:401', true);
       await title(words.operator.newTitle);
-      await userEvent.type(
+      await user.type(
         await screen.findByLabelText(new RegExp(`^${words.operator.code}`)),
         'minh-phat',
       );
-      await userEvent.type(
+      await user.type(
         screen.getByLabelText(new RegExp(`^${words.operator.companyName}`)),
         'Minh Phát',
       );

@@ -4,6 +4,8 @@ import { describe, expect, it } from 'vitest';
 import { openApp } from '../../../tests/open';
 import { DICTIONARIES } from '../../i18n';
 
+const user = userEvent.setup({ delay: null });
+
 const words = DICTIONARIES.en.settings;
 /** A group's card on the landing, by its address: the menu has links of the same names. */
 const card = async (group: string) =>
@@ -25,7 +27,7 @@ describe('the walk’s settings steps, replayed on the real router and the fake'
       level: 2,
       name: words.group.branding.name,
     });
-    await userEvent.type(screen.getByLabelText(words.description), 'Vật liệu xây dựng');
+    await user.type(screen.getByLabelText(words.description), 'Vật liệu xây dựng');
     expect(
       screen.getByText(
         words.dirty
@@ -53,7 +55,7 @@ describe('the walk’s settings steps, replayed on the real router and the fake'
   it('a group saved from the bar says Saved by its title, and the bar goes', async () => {
     openApp('/settings/branding', { language: 'en' });
 
-    await userEvent.type(await screen.findByLabelText(words.description), 'Vật liệu');
+    await user.type(await screen.findByLabelText(words.description), 'Vật liệu');
     await userEvent.click(screen.getByRole('button', { name: words.save }));
 
     await waitFor(() => expect(screen.getByRole('status').textContent).toBe(words.savedMark));
@@ -62,7 +64,7 @@ describe('the walk’s settings steps, replayed on the real router and the fake'
 
   it('an unsaved group keeps its change while another is opened, and its card on the landing says so', async () => {
     openApp('/settings/branding', { language: 'en' });
-    await userEvent.type(await screen.findByLabelText(words.description), 'Vật liệu');
+    await user.type(await screen.findByLabelText(words.description), 'Vật liệu');
 
     await toLanding();
     const branding = await card(words.group.branding.name);

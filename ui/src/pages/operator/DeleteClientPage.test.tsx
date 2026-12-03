@@ -5,6 +5,8 @@ import { openApp } from '../../../tests/open';
 import { ApiError } from '../../api';
 import { DICTIONARIES } from '../../i18n';
 
+const user = userEvent.setup({ delay: null });
+
 const words = DICTIONARIES.en;
 /** A label that carries a star is found by its word inside it, as the dictionary spells it. */
 const labelled = (word: string) => new RegExp(word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
@@ -41,7 +43,7 @@ describe('a client deleted whole', () => {
     );
     // The red press stays shut until the code is typed.
     expect((await deleteButton()).hasAttribute('disabled')).toBe(true);
-    await userEvent.type(await codeBox(), 'hoa-sen');
+    await user.type(await codeBox(), 'hoa-sen');
     expect((await deleteButton()).hasAttribute('disabled')).toBe(false);
     await userEvent.click(await deleteButton());
 
@@ -56,7 +58,7 @@ describe('a client deleted whole', () => {
 
   it('the code typed wrong leaves the red press shut, even on Enter: no touch and no call', async () => {
     const { api } = open();
-    await userEvent.type(await codeBox(), 'binh-an{Enter}');
+    await user.type(await codeBox(), 'binh-an{Enter}');
 
     expect((await deleteButton()).hasAttribute('disabled')).toBe(true);
     expect(screen.queryByRole('alert')).toBeNull();
@@ -110,7 +112,7 @@ describe('a client deleted whole', () => {
 
   it('a client already gone (404) leaves the page listing again', async () => {
     open({ cue: 'deleteClient:404' });
-    await userEvent.type(await codeBox(), 'hoa-sen');
+    await user.type(await codeBox(), 'hoa-sen');
     await userEvent.click(await deleteButton());
 
     expect(await screen.findByRole('heading', { level: 2, name: words.nav.clients })).toBeTruthy();
@@ -122,7 +124,7 @@ describe('a client deleted whole', () => {
       .mockResolvedValueOnce({ left: 2 })
       .mockResolvedValueOnce({ left: 1 })
       .mockResolvedValueOnce({ left: 0 });
-    await userEvent.type(await codeBox(), 'hoa-sen');
+    await user.type(await codeBox(), 'hoa-sen');
     await userEvent.click(await deleteButton());
 
     expect(await screen.findByRole('heading', { level: 2, name: words.nav.clients })).toBeTruthy();
@@ -133,7 +135,7 @@ describe('a client deleted whole', () => {
   it('a press that stops midway says so and says how many were left', async () => {
     const { api } = open();
     api.deleteClient.mockResolvedValueOnce({ left: 5 }).mockRejectedValueOnce(new ApiError(503));
-    await userEvent.type(await codeBox(), 'hoa-sen');
+    await user.type(await codeBox(), 'hoa-sen');
     await userEvent.click(await deleteButton());
 
     const alerts = await screen.findAllByRole('alert');
@@ -145,7 +147,7 @@ describe('a client deleted whole', () => {
 
   it('a touch not given deletes nothing; the page stays', async () => {
     const { api } = open({ cue: 'passkey:notGiven' });
-    await userEvent.type(await codeBox(), 'hoa-sen');
+    await user.type(await codeBox(), 'hoa-sen');
     await userEvent.click(await deleteButton());
 
     expect((await screen.findByRole('alert')).textContent).toBe(words.passkey.notGiven);
@@ -154,7 +156,7 @@ describe('a client deleted whole', () => {
 
   it('a failure says the client may not be deleted; a 401 opens the prompt', async () => {
     const { api } = open({ cue: 'deleteClient:503' });
-    await userEvent.type(await codeBox(), 'hoa-sen');
+    await user.type(await codeBox(), 'hoa-sen');
     await userEvent.click(await deleteButton());
     expect((await screen.findByRole('alert')).textContent).toBe(words.operator.deleteClientFailed);
 

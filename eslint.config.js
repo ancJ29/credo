@@ -134,4 +134,19 @@ export default defineConfig(
     },
   },
   { files: ['ui/**/*.{ts,tsx}'], extends: [reactHooks.configs.flat['recommended-latest']] },
+  // A test that types sets up `userEvent.setup({ delay: null })` and types through it: a bare
+  // `userEvent.type` waits a timer between keys and fails under load.
+  {
+    files: ['ui/**/*.test.{ts,tsx}', 'ui/tests/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: "CallExpression[callee.object.name='userEvent'][callee.property.name='type']",
+          message:
+            'Type through `const user = userEvent.setup({ delay: null })`: a bare `userEvent.type` fails under load.',
+        },
+      ],
+    },
+  },
 );
