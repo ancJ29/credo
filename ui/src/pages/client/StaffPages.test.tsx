@@ -373,6 +373,23 @@ describe('the staff list', () => {
     expect(screen.queryByRole('button', { name: words.staff.searchClear })).toBeNull();
   });
 
+  it('4: Above a phone, the no-match page’s clear does what the bar’s does: it keeps the status', async () => {
+    openApp('/staff?status=inactive');
+    await rowOf('Hoàng Gia Huy');
+    await user.type(
+      screen.getByRole('textbox', { name: words.staff.search }),
+      'không có ai tên như vậy',
+    );
+    expect(await screen.findByText(words.staff.noMatch)).toBeTruthy();
+
+    await user.click(screen.getAllByRole('button', { name: words.staff.filtersClear }).at(-1)!);
+
+    await rowOf('Hoàng Gia Huy');
+    expect(screen.getByRole<HTMLInputElement>('combobox', { name: words.staff.status }).value).toBe(
+      words.staff.statusInactive,
+    );
+  });
+
   it('A switch asks first: a press opens the confirm and the switch stays on, a cancel leaves it, and a confirm switches the person off in the list', async () => {
     const { api } = openApp('/staff');
     const nam = await rowOf('Đặng Hoài Nam');

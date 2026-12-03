@@ -438,18 +438,7 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
   const nobody = loaded.data !== null && everyone.length === 0;
   // From 1200 the table's headings hold the sort and the filters of the company's own fields.
   const wide = useWide();
-  const clearAll = () => {
-    setTyped('');
-    narrow({
-      q: '',
-      status: 'active',
-      department: '',
-      position: '',
-      values: {},
-      formulas: {},
-    });
-  };
-  // On a phone "Bỏ lọc" clears every chip and the search (closing its box), never the status: a status is a view, not a filter.
+  // "Bỏ lọc", the bar's and the no-match page's alike, clears every chip and the search (closing its box on a phone), never the status: a status is a view, not a filter.
   const clearNarrowing = () => {
     setTyped('');
     setSearchOpen(false);
@@ -835,7 +824,7 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
     <PageState
       state="empty"
       add={
-        <ActionButton meaning="other" onClick={onPhone ? clearNarrowing : clearAll}>
+        <ActionButton meaning="other" onClick={clearNarrowing}>
           {t('staff.filtersClear')}
         </ActionButton>
       }
