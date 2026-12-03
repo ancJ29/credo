@@ -342,8 +342,6 @@ export const vi: Dictionary = {
     approveFailed: 'Không thể tạo công ty. Vui lòng thử lại.',
   },
   team: {
-    intro:
-      'Danh sách quản trị viên. Mời quản trị viên mới theo tên bằng đường dẫn dùng một lần và khóa truy cập riêng.',
     add: 'Thêm quản trị viên',
     colName: 'Họ và tên',
     colState: 'Trạng thái',

@@ -343,8 +343,6 @@ export const en = {
     approveFailed: "Couldn't create the company. Please try again.",
   },
   team: {
-    intro:
-      'Console operators directory. Invite new operators by name with a one-time link and individual passkey.',
     add: 'Add operator',
     colName: 'Name',
     colState: 'Status',

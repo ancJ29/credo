@@ -80,7 +80,6 @@ export function OperatorsPage({ api, onSignedOut }: Props) {
   return (
     <PageShell
       title={t('nav.operators')}
-      subtitle={t('team.intro')}
       actions={
         <ActionButton meaning="main" to="/operator/operators/new">
           {t('team.add')}

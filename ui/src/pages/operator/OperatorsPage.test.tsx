@@ -53,9 +53,8 @@ describe('the operators of the console', () => {
         words.team.active,
       ],
     ]);
-    // “You” and the states are tags, no brackets; the subtitle under the title says the intro.
+    // “You” and the states are tags, no brackets.
     expect(screen.getAllByText(words.team.you)).toHaveLength(1);
-    expect(screen.getByText(words.team.intro)).toBeTruthy();
     expect(api.listOperators).toHaveBeenCalledOnce();
     // no client’s data is read for this page
     expect(api.listClients).not.toHaveBeenCalled();
