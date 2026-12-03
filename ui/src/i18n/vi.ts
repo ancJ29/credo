@@ -410,7 +410,7 @@ export const vi: Dictionary = {
     intro: 'Mỗi thiết bị một khóa. Nên thêm một khóa dự phòng.',
     colAdded: 'Ngày thêm',
     colKey: 'Khóa truy cập',
-    keyOf: 'Khóa thêm ngày {{day}}',
+    keyOf: 'Khóa chưa đặt tên',
     usedLine: 'Dùng lần cuối: {{day}}',
     addedLine: 'Thêm ngày {{day}}',
     removeTitle: 'Xóa {{name}}?',

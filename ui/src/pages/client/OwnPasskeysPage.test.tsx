@@ -59,9 +59,7 @@ describe('14: the passkey list', () => {
     });
 
     const first = (await screen.findAllByRole('row'))[1];
-    expect(first?.textContent).toContain(
-      words.passkey.keyOf.replace('{{day}}', dayOf(iphone.addedAt, 'en')),
-    );
+    expect(first?.textContent).toContain(words.passkey.keyOf);
     expect(within(first).getByText(words.passkey.inUse)).toBeTruthy();
     expect(screen.getAllByText(words.passkey.inUse)).toHaveLength(1);
   });

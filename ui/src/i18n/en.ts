@@ -410,7 +410,7 @@ export const en = {
     intro: 'One passkey a device. Add a spare as a backup.',
     colAdded: 'Added on',
     colKey: 'Passkey',
-    keyOf: 'Passkey added {{day}}',
+    keyOf: 'Unnamed passkey',
     usedLine: 'Last used: {{day}}',
     addedLine: 'Added {{day}}',
     removeTitle: 'Delete {{name}}?',

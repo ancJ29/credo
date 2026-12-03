@@ -1018,7 +1018,7 @@ function PasskeyList({ state }: { state: 'list' | 'asked' | 'removed' | 'renamin
             </Table.Thead>
             <Table.Tbody>
               {rows.map((row) => {
-                const name = row.name ?? t('passkey.keyOf', { day: dayOf(row.added, language) });
+                const name = row.name ?? t('passkey.keyOf');
                 return (
                   <Table.Tr key={row.added}>
                     <Table.Td>

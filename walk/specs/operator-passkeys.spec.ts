@@ -62,10 +62,6 @@ async function open(page: Page, language: Language, { path, operator, cue }: Ope
 const exactly = (label: string) =>
   new RegExp(`^${label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*\\*?$`);
 
-/** The words a key made before names reads by, up to its day. */
-const keyOfPrefix = (words: (typeof DICTIONARIES)[Language]) =>
-  words.passkey.keyOf.split('{{day}}')[0] ?? '';
-
 /** Opens the rename's dialog on the first key listed: its ⋯ menu, then Rename. */
 async function renameDialog(page: Page, words: (typeof DICTIONARIES)[Language]) {
   await page.getByRole('button', { name: words.person.moreActs, exact: true }).first().click();
@@ -104,7 +100,7 @@ async function walk(page: Page, language: Language, width: number) {
   await expect(title(words.passkey.title)).toBeVisible();
   await expect(page.getByText(DEMO_PASSKEYS[0].name ?? '', { exact: true }).first()).toBeVisible();
   await expect(page.getByText(words.passkey.inUse, { exact: true }).first()).toBeVisible();
-  await expect(page.getByText(keyOfPrefix(words)).first()).toBeVisible();
+  await expect(page.getByText(words.passkey.keyOf).first()).toBeVisible();
   await expect(page.getByText(words.passkey.never, { exact: true }).first()).toBeVisible();
   await expect(page.getByRole('button', { name: words.passkey.add, exact: true })).toBeVisible();
   await at('pk-2-passkeys');
@@ -265,7 +261,7 @@ async function walkFull(page: Page, language: Language, width: number) {
   await expect(keys()).toHaveCount(DEMO_PASSKEYS.length);
   await expect(page.getByText(DEMO_PASSKEYS[0].name ?? '', { exact: true }).first()).toBeVisible();
   await expect(page.getByText(words.passkey.inUse, { exact: true }).first()).toBeVisible();
-  await expect(page.getByText(keyOfPrefix(words)).first()).toBeVisible();
+  await expect(page.getByText(words.passkey.keyOf).first()).toBeVisible();
   await expect(page.getByText(words.passkey.never, { exact: true }).first()).toBeVisible();
   await expect(page.getByRole('button', { name: words.passkey.add, exact: true })).toBeVisible();
   await picture('pk-2-passkeys');

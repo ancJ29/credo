@@ -756,12 +756,10 @@ describe('Gallery', () => {
     expect(list.getAllByRole('row')).toHaveLength(4);
     expect(list.getAllByRole('row')[1].textContent).toContain('iPhone · Safari');
     expect(list.getAllByRole('row')[2].textContent).toContain(en.passkey.never);
-    // The key in use carries its tag, once; one made before names reads by its day, in Vietnamese beside it.
+    // The key in use carries its tag, once; one made before names reads as unnamed.
     expect(list.getAllByRole('row')[1].textContent).toContain(en.passkey.inUse);
     expect(list.getAllByText(en.passkey.inUse)).toHaveLength(1);
-    expect(list.getAllByRole('row')[3].textContent).toContain(
-      en.passkey.keyOf.replace('{{day}}', dayOf(Date.UTC(2026, 10, 20, 12), 'en')),
-    );
+    expect(list.getAllByRole('row')[3].textContent).toContain(en.passkey.keyOf);
     expect(
       list.getAllByRole('button', { name: new RegExp(`^${en.ownPasskeys.remove}`) }),
     ).toHaveLength(3);

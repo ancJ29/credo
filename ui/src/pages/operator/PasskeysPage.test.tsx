@@ -24,12 +24,11 @@ const rows = () =>
         .map((cell) => cell.textContent),
     );
 const moreActs = words.person.moreActs;
-const keyOf = (day: string, language: 'en' | 'vi' = 'en') =>
-  DICTIONARIES[language].passkey.keyOf.replace('{{day}}', day);
+const keyOf = (language: 'en' | 'vi' = 'en') => DICTIONARIES[language].passkey.keyOf;
 const usedLine = (day: string) => words.passkey.usedLine.replace('{{day}}', day);
 
 const laptop = DEMO_PASSKEYS[0].name!;
-const phone = keyOf('25 Oct 2026');
+const phone = keyOf();
 
 /** Opens the menu of the key that reads as `title`, and presses the line named `act`. */
 async function pressMenu(title: string, act: string) {
@@ -75,7 +74,7 @@ describe('the operator’s own passkeys', () => {
     ).toBeTruthy();
     await screen.findAllByRole('row');
     expect(rows()[1]).toEqual([
-      keyOf('25/10/2026', 'vi') + wordsVi.passkey.never,
+      keyOf('vi') + wordsVi.passkey.never,
       '25/10/2026',
       wordsVi.passkey.never,
     ]);
