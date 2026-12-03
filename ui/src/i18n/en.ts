@@ -384,7 +384,7 @@ export const en = {
     deleteTitle: 'Remove {{name}}',
     deleteIntro: 'Revokes all passkeys, invites and sessions. Operators this person added stay.',
     deleteTouch: 'Passkey required to confirm removal.',
-    deleteMake: 'Confirm operator removal',
+    deleteMake: 'Remove operator',
     undoneTitle: 'This cannot be undone',
     deleteFailed: "Couldn't remove operator. Please check the directory and try again.",
   },

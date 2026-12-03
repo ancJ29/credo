@@ -383,7 +383,7 @@ export const vi: Dictionary = {
     deleteTitle: 'Xóa quản trị viên {{name}}',
     deleteIntro: 'Thu hồi mọi khóa truy cập, lời mời và phiên đăng nhập. Quản trị viên do người này thêm vẫn được giữ.',
     deleteTouch: 'Cần xác thực khóa truy cập để xác nhận xóa.',
-    deleteMake: 'Xác nhận xóa quản trị viên',
+    deleteMake: 'Xóa quản trị viên',
     undoneTitle: 'Thao tác này không thể hoàn tác',
     deleteFailed: 'Không thể xóa quản trị viên. Vui lòng kiểm tra danh sách và thử lại.',
   },
