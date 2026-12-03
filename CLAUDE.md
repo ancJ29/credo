@@ -111,7 +111,7 @@ otherwise runs whole.
   ([the visual report](docs/plans/2026-10-28-visual-report.md#where-it-runs)). **One command runs any
   walk: `bash walk/run.sh <walk>… [--moved <screen>,…|all] [--write]`**: fake, stack and stack again
   (the stack built once, every pass a job that one of four lanes at once takes, `--lanes <1-8>` or `--serial` to change that; the full run's second pass is a byte compare of the first),
-  then every moved pixel counted raw (no tolerance) between them and against the bases
+  then every moved pixel counted raw against the bases, and between the two passes a picture at most 1,000 px apart reads the same (named in the verdict)
   ([the plan](docs/plans/2026-10-31-walk-steady.md#the-script)).
 - **`pnpm report` builds the walks page in the sandbox, no browser,** into the credo root's `walks/`
   (one folder a build, never committed). The screens are drawn on jsdom through a Vite server's
@@ -119,3 +119,5 @@ otherwise runs whole.
   bundled as a production build whatever `NODE_ENV` the process has, or it ships the development
   JSX transform with every source path in it
   ([the visual report](docs/plans/2026-10-28-visual-report.md#where-it-runs)).
+
+Revised 2026-12-03, the human's words "all yes" to the week's review (the walk's tolerance between two passes).

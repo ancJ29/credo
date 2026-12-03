@@ -103,9 +103,10 @@ refusal shape in the code convention becomes a preference rather than a rule.
 
 ## 3. Server data and client state
 
-**Server data is read through `useLoad` (`ui/src/page.ts#L51`) and rendered through `<Loaded>`
-(`ui/src/Loaded.tsx#L12`); there is no cache and no store for it, so a screen reads the server on
-every mount and a write is followed by `reload()`. Client state has two homes and no third — how a
+**A list the browser keeps a copy of is read through `useCopy` (`ui/src/copies.ts`, adopted 2026-11-28 on the
+conditions below); every other read goes through `useLoad` (`ui/src/page.ts#L51`); both are rendered through
+`<Loaded>` (`ui/src/Loaded.tsx#L12`); there is no third way and no store, so a screen that keeps no copy reads the
+server on every mount and a write is followed by `reload()`. Client state has two homes and no third — how a
 list is filtered or paged goes in the URL (`ui/src/StaffListPage.tsx#L86`), what the device keeps
 between visits in `ui/src/device.ts#L19`. No component calls `fetch`.** *Why:* no cache means no
 staleness, every screen correct by construction, and the cost today is a spinner wherever a screen
@@ -130,3 +131,5 @@ a spinner to stay on any particular screen.
 
 **A no** means a cache may be adopted on a judgement call instead, and the second home for client
 state (the URL and the device) stops being the whole list.
+
+Revised 2026-12-03, the human's words "all yes" to the week's review: section 3 says `useCopy` is the one cache (R20), the way `ui/CLAUDE.md` and `code.md` now say it.

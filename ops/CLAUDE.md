@@ -24,7 +24,7 @@ An `ops/` change needs the three gate rows, as [the ops job](README.md#the-ops-j
 - **OP4. A bad call exits 2:** `usage: ops/<name>.sh …` on stderr in the twenty-one scripts that print one (`site-password.sh` and `words-in.sh`, which an earlier count missed, and the new `logged.sh` and `watch-log.sh`, which also say `== refused: <why>` first, among them), a refusal (OP6) in the five hand-run ones. `gate.sh` is outside that count: it prints `usage: bash ops/gate.sh [<pkg>]` and exits 2. Line 2 of a file is that usage.
 - **OP5. A script that acts under the AWS session sources `lib.sh`, opens with `log_start <name> <env>` and calls `main_synced` in its first step** (10 of 10), so only reviewed scripts act. The log's name and closing `== exit <n>` are `lib.sh`'s ([the receipt](../docs/conventions/qa.md#the-log-is-the-receipt)).
 - **OP6. A stop before the first act is, in a `lib.sh` script, `die`: `error:` on stderr, exit 1 (9 of 10); in a hand-run script, `== refused: <why>` in the log, exit 2 (4 of 4).** `root-password.sh` redefines `die` to say both and misreads where the first write was (open item 47 in [`docs/open-items.md`](../docs/open-items.md)); the next file copies `seed.sh`.
-- **OP7. A run ends in a verdict.** A `lib.sh` script ends `== green` (`verdict`) or on a line naming what was done (`released <sha>`); a hand-run one ends `== verdict: green` or `red: <why>`, then `== done`. Two say `good`; the next file says `green`.
+- **OP7. A run ends in a verdict.** A `lib.sh` script ends `== green` (`verdict`) or on a line naming what was done (`released <sha>`); a hand-run one ends `== verdict: green` or `red: <why>`, then `== done`. A long-lived runner ends `== verdict: the runner ended: <why>` then `== done` (`ops/check-queue.sh`), and a read-only mode (`--request`, `--status`) ends `== done` with no verdict, since it ran nothing. Two say `good`; the next file says `green`.
 - **OP8. A value that must not reach a log goes to `mask` as it is read;** the exit searches the log for it.
 - **OP9. A script that calls `main_synced` also says its answer on production, in one call between `log_start` and `main_synced` (10 of 10):** `refuse_real <env> <why>` to stop on an environment not listed in `INVENTED_ENVS`, or `real_ok <env> <why>` to go on with a reason (both in `ops/lib.sh`). `ops/test.sh`'s section on the stance holds it over the glob, so a script written later meets it; the answers are [on production](README.md#on-production).
 
@@ -42,3 +42,5 @@ An `ops/` change needs the three gate rows, as [the ops job](README.md#the-ops-j
 - The big picture: [`architecture.md`](../docs/architecture.md#at-a-glance).
 - The cross-package rules: [`code.md`](../docs/conventions/code.md).
 - The sibling to copy: [`scripts/CLAUDE.md`](../scripts/CLAUDE.md), the same jobs in the other language; its SC5 is OP4's.
+
+Revised 2026-12-03, the human's words "all yes" to the week's review (OP7 says how a runner and a read-only mode end).

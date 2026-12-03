@@ -53,9 +53,9 @@ the routes `buildApp` declares inline stay at the top (`bff/src/auth.route.test.
   `staffTenant`.
 - **An answer the caller reads:** `bff/src/errors.ts`'s `HttpError`, thrown, and `parse` for a body.
 - **A route's path parameter:** `bff/src/routes/staff.ts`'s `idOf` for an `:id` that must be an
-  id (a 404 otherwise), and `paramsOf` for a parameter as the URL carries it; no route casts
-  `request.params` itself. The operator's routes name theirs in the route's `Params` type instead
-  (`bff/src/routes/operator-team.ts`).
+  id (a 404 otherwise), and `paramsOf` for a parameter as the URL carries it. A route reads
+  `request.params` only through `idOf` or `paramsOf`, never cast and never parsed by an inline `z.object(…)`; the
+  operator's routes read it through the route's `Params` type instead (`bff/src/routes/operator-team.ts`).
 
 ## This package's own rules
 
@@ -89,3 +89,5 @@ by these headings.
 - The big picture: [`architecture.md`](../docs/architecture.md#at-a-glance).
 - The cross-package rules: [`code.md`](../docs/conventions/code.md).
 - The sibling to copy: [`ui/CLAUDE.md`](../ui/CLAUDE.md), the other half of the same wire.
+
+Revised 2026-12-03, the human's words "all yes" to the week's review (a route reads `request.params` only through `idOf`, `paramsOf` or the operator route's `Params` type).

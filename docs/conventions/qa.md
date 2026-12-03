@@ -38,15 +38,16 @@ The eight rules, [below](#the-rules):
 2. A test counts only if it fails when its behaviour breaks. Each is seen red once. A route
    only a test calls is dead.
 3. Each case is tested as near its code as it can be.
-4. Each test is named after its case; no second list.
+4. Each test is named after its case, the case's sentence alone or after its plan's slug and row; no second list.
 5. One review, where it is worth it, of what `pre-merge` holds and `main` lacks, by another
    model, at most once a push. One fix pass. Each finding is fixed, rejected or deferred, with
    its reason.
 6. A flaky red is a bug, never rerun. Only the gate that can change a conclusion is run, and a
    package's gate is one command. The whole check runs only where a change can break more than its package ([below](#the-whole-check-on-pre-merge)).
 7. The screens are the end-to-end check: each person's day on their device, yes or no a screen
-   until its look changes. Pixels are counted raw.
+   until its look changes. Pixels are counted raw against the bases; two passes of one picture at most 1,000 px apart read the same.
 8. Every line is tested, or says why not.
+9. A test reads a count or a position of the live app's data from the code, never a literal of it.
 
 ## The shapes, from an invented feature
 
@@ -96,8 +97,11 @@ The map of walks. A dash is a part of the day not built yet.
    in one package; the BFF's route where it crosses to c-storage; the browser only where the
    browser meets the stack. A lower test runs faster, and its red sits nearer the line that
    broke. *Rejected:* a browser test per case. Each needs the whole stack up, and its red names
-   a page, not a line.
-4. **The test names are the cases.** Once built, each test's name is its case's sentence; the
+   a page, not a line. A look jsdom cannot compute (a media query, a computed style) is held by the walk's and the
+   pins' pictures; no new test reads a stylesheet as text, since it goes red on a reformat and stays green when a
+   rule is overridden elsewhere.
+4. **The test names are the cases.** Once built, each test's name is its case's sentence alone, or the
+   sentence after its plan's slug and row (`staff-list#8:`), never after a bare number, which points to no plan; the
    plan's table stays as it was at its commit, never kept in step. *Rejected:* a test-case file
    beside the tests. It repeats the names, and goes stale at the first test nobody copies in.
 5. **One review, of everything `pre-merge` holds that `main` lacks, only where it is worth it,
@@ -192,14 +196,18 @@ The map of walks. A dash is a part of the day not built yet.
    across, its people down; an empty cell shows what is missing. A walk shows the main path and
    each kind of failure once; the variations stay in the machine's tests. Each screen has two
    readers. The machine compares its look with its committed base image, raw: a moved pixel is any
-   pixel whose colour moved by any amount, a softened edge's included, and one is a red. The same
+   pixel whose colour moved by any amount, a softened edge's included, and one is a red.
+   Between a walk's two passes only, a picture at most 1,000 px apart reads the same and is named in the verdict as
+   within the tolerance (`PASS_TOLERANCE_PIXELS`; the human, 2026-12-01: "can we ignore this kind of mistake? if 2
+   images diff is less than a threshold, just consider they are the same"); above it, it is red, and against the
+   bases nothing changes. The same
    input gives the same picture. A date, a name or anything random is fixed at its source (the data
    set, the fake, the stack's seed). A mask, a box of one colour, covers only what a unit test holds
    and the human need not judge, and names that test. The run script prints the raw count of moved
    pixels for every comparison it makes. The run takes each walk a second time on fresh stacks, red
    on any pixel between the two, when the walk's pictures moved or are new against its bases or a
    cause of steadiness changed since it last read 0; `walk/run.sh`'s header names the causes.
-   *Amended* 2026-11-29 by the human's yes (08:50). *Rejected:* a tolerance, a threshold or a comparator that
+   *Amended* 2026-11-29 by the human's yes (08:50). *Rejected:* a tolerance against the bases, and a comparator that
    skips anti-aliased pixels: it hides a picture that is not steady, and the next real move of one
    shade inside it. *Rejected:* a mask over what moves, such as a card's frame: the human judges the
    frame. The human answers yes or no for the business, from the picture and one short question,
@@ -231,6 +239,10 @@ The map of walks. A dash is a part of the day not built yet.
    old app's later rule. Real defensive code then gets a test that exists only to cover it, or
    is deleted, and "we choose not to cover" has nowhere to be said. *Rejected:* a threshold
    below 100, where a new untested line gets in while the number holds.
+9. **A test reads a count or a position of the live app's data from the code, or runs on a fixture; never a literal of
+   it.** The dictionary's key count is `flatten(DICTIONARIES.en).length` and a key's line is the one `findWords`
+   gives. *Why:* 34 of the 36 commits that touched `scripts/src/words.test.ts` in one week changed only such numbers,
+   and every piece that adds a word paid it again.
 
 ## The whole check on `pre-merge`
 
@@ -435,3 +447,8 @@ Last amended 2026-11-21, from the human's word, "thanks, and for the build of co
 a finished piece lands on `pre-merge`, the whole check runs there at most every two hours, and
 `main` holds only checked trees. This file holds the rules as they stand; their history is in
 `git log`.
+
+Revised 2026-12-03, the human's words "all yes" to the week's review: rule 3 holds that a look jsdom cannot compute is the walk's and the pins' picture and no
+new test reads a stylesheet (R32); rule 4 names a test by its sentence alone or after its plan's slug and row (R33);
+rule 7 and its "Rejected" line carry the 1,000 px tolerance between two passes (R35); rule 9 minted for a count or
+position read from the code (R36).

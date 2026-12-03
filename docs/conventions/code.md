@@ -20,7 +20,7 @@ places, with nothing failing when a copy is missed.
 | a second kind of record | a parameter on the one body | `ui/src/pages/client/ListPage.tsx`'s `ListPage` | next copy · reader |
 | a refused save | the message on the field | `ui/src/parts/ProductForm.tsx`'s `ProductForm` | next copy · reader |
 | a client's own difference | config; else that client's own page, on the human's call | `shared/src/fields.ts` | next copy · reader |
-| reading server data | `useLoad` and `<Loaded>`: no cache, no store | `ui/src/page.ts`'s `useLoad` | holds · reader |
+| reading server data | a list the browser keeps a copy of, `useCopy`; every other read, `useLoad` and `<Loaded>`; no third way, no store | `ui/src/copies.ts`'s `useCopy`, `ui/src/page.ts`'s `useLoad` | holds · reader |
 
 - **One decision, one home**, and the best home is one the working code appends to
   ([one home](#one-home-for-one-decision)).
@@ -42,8 +42,8 @@ places, with nothing failing when a copy is missed.
 | `check` | following the rule makes a check: a command in [the gate](../../CLAUDE.md#the-gate) goes red on a breach |
 | `reader` | nothing goes red. A reviewer reading the diff is the guard, and for C1, C4, C5, C6 and C7 `pnpm counts` also shows the drift without stopping it |
 
-Seventeen rules stand in the sections below, and the glance table above is a view of them, marked the
-same way. **Each carries an id, `C1` to `C17`, in the order the sections hold them, minted once and
+Twenty-one rules stand in the sections below, and the glance table above is a view of them, marked the
+same way. **Each carries an id, `C1` to `C21`, in the order the sections hold them, minted once and
 never renumbered or reused**, the discipline [`open-items.md`](../open-items.md) keeps for its items.
 A table that reports on the rules is read against the ids, and a rule that is retired leaves its id
 unused.
@@ -52,12 +52,12 @@ unused.
 typed into this file.** It prints each count with its blind spot beside it, never reds, and ends with
 the table of the living documents' citations.
 
-**Two of the seventeen carry the mark `check`, and one mechanism holds them**: the registration function that appends a
+**Two of the twenty-one carry the mark `check`, and one mechanism holds them**: the registration function that appends a
 route's pattern to the list a test reads (`Server.handle` in `services/c-storage/internal/server/server.go`, held by
 `TestEveryRegisteredRouteIsListed`), written before the review. C15 names it as a shape to copy. C2
 makes it a rule, `next copy`, so nothing fails anywhere but that one place.
 
-**The other fifteen carry the
+**The other nineteen carry the
 mark `reader`; five of them are also counted**. Making them checks is what the structure review's own open item exists to do, one check at a time
 ([open item 160](../open-items.md)).
 
@@ -140,6 +140,10 @@ missed copy fails nothing — `walk/run.sh#L296` still hands out `CREDO_OPERATOR
 dropped when the operator console replaced it with `CREDO_OPERATOR_LINK`, and a wrong name reads as
 `undefined` and fails at some later assertion in another file.
 
+A comment names the constant, never its value: a doc comment that writes out a bound ("at most 40 characters") goes
+stale with nothing red. Where a shell script needs a list `shared` declares, it asks the product (`ridge_cli`) or reads
+a file the product writes; it never holds a copy.
+
 The review's worst instances are the shape to recognise. Each has since been given the one home named at the
 end of its line:
 
@@ -214,7 +218,7 @@ red when a new file invents a second one — except the last, which is `[holds �
 | --- | --- |
 | C11 · one object makes every call to the back end, taking `fetch` as a parameter; storage is reached only through the client declared once and built once | `ui/src/api.ts`, `shared/src/c-storage.ts`'s `createCStorageClient`, `bff/src/server.ts`'s `buildBff` (no `fetch` anywhere in `bff/src`) |
 | C12 · a contract declared once and passed down, never resolved by hand per caller | `ui/src/page.ts#L6`; authorisation at `bff/src/app.ts#L157-L188`; loading and failure drawn by `ui/src/frame/Loaded.tsx`'s `Loaded` |
-| C13 · entry points hold wiring and no logic | `scripts/src/*-main.ts` (4–23 lines each), `services/c-storage/cmd/server/main.go` (35 lines, the process in `internal/lifecycle`) |
+| C13 · entry points hold wiring and no logic | `scripts/src/*-main.ts` (4–23 lines each, but `local-main.ts`, 79 lines with `git`, signals and a `try`, the third exception after `demo-files-main.ts` and `walks-main.ts`), `services/c-storage/cmd/server/main.go` (35 lines, the process in `internal/lifecycle`) |
 | C14 · one body serving every kind, the kind as data | `LISTS` in `ui/src/listSheet.ts#L29`, drawn by `ui/src/pages/client/ListPage.tsx`'s `ListPage`, served by `bff/src/routes/lists.ts` |
 | C15 · **a rule held by code rather than by a reviewer**: the function that registers a route also appends its pattern to a list, and a test fails when one is added without an entry | `Server.handle` in `services/c-storage/internal/server/server.go`, held by `TestEveryRegisteredRouteIsListed` in `services/c-storage/internal/server/server_test.go` |
 
@@ -230,7 +234,8 @@ own page, never a knob on a shared body.
 The no-cache stance, the two homes for client state and the three conditions that may end it are
 the human's decision, and they live in
 [the memo](../memo/divergence-and-caching.md#3-server-data-and-client-state). What binds a session
-writing code is the glance table's row: `useLoad` and `<Loaded>`, no cache and no store, and no
+writing code is the glance table's row: a list the browser keeps a copy of is read through `useCopy`
+(`ui/src/copies.ts`); every other read goes through `useLoad` and `<Loaded>`; there is no third way, no store, and no
 `fetch` in a component.
 
 ## Before a new screen
@@ -279,6 +284,27 @@ hand and its file and line counts generated, with the gate regenerating the tree
 stale one goes red. **That is not built**, and until it is a generated tree is the worse answer: a
 reader trusts it and it lies with nothing red anywhere.
 
+## Rules minted after the structure review
+
+Each is `next copy`: it binds the next file written and fixes none of the existing ones.
+
+**C18 · A part asks its width with `useMatches(node, query)`.** `[next copy · reader]` `useMediaQuery` reads the
+page's window, not the frame's, so a part drawn in the gallery's phone frame would see the wrong width. The model is
+`ui/src/components/molecules/Pager.tsx`; a part still on `useMediaQuery` is not copied.
+
+**C19 · A screen's own state machine (address, kept state, paging) goes into a hook or module beside it** once a second
+list needs it, or once the screen passes about 400 lines. `[next copy · reader]` C10 bounds only two BFF files; the
+staff list (about 930 lines) and the person page (944) are the two the review measured, and each shrinks when a piece
+touches it.
+
+**C20 · A "Pages" gallery sample is built from the screen's own parts.** `[next copy · reader]` A sample that draws a
+screen's markup by hand names that screen, and a test holds the two together, so it cannot drift from the screen with
+nothing red.
+
+**C21 · A behaviour gets an option of its own name; it is never inferred from another.** `[next copy · reader]`
+`scripts/src/stack.ts` fills 30 more people whenever `localSignIns` is set, so a caller that wants local sign-ins gets
+38 people unasked.
+
 ## History of this file
 
 Decided 2026-11-09, from the whole-code-base structure review of 2026-11-08.
@@ -286,3 +312,9 @@ Decided 2026-11-09, from the whole-code-base structure review of 2026-11-08.
 Last amended 2026-11-09, from the directory structure the human approved: the claim
 that every TypeScript package is one undivided directory of files retired, and C17 minted for how a
 package decides its own directories.
+
+Revised 2026-12-03, the human's words "all yes" to the week's review: the glance row of server data is `useCopy` and `useLoad` (R20); C18 minted for how a
+part asks its width (R21), C19 for a screen's size bound (R23), C20 for a gallery sample (R24) and C21 for an option
+named for its behaviour (R30); C1 adds that a comment names the constant, never its value (R25) and what a shell
+script does when it needs a list `shared` declares (R29); C13 names `local-main.ts` as its third exception (R26).
+OP7's revision (R27) is in `ops/CLAUDE.md`, where OP7 is.

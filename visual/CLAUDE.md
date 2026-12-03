@@ -40,7 +40,8 @@ say what each checks. Marks: [How to read a rule](../docs/conventions/code.md#ho
 - **VI1 · holds · check:** a new screen is a `scene` (`path`, who, `cue`, `steps`); `mock` is piece 1's
   eleven screens and no later walk takes one.
 - **VI2 · holds · check:** a screen's `id` is the name its spec gives `at('…')`, the two lists equal
-  ("names every screen of every walk as the walk specs do").
+  ("names every screen of every walk as the walk specs do"). A screen that exists at one width (a phone-only sheet, a
+  tablet-up menu) may name its `device`, and its scene runs at that width alone.
 - **VI3 · holds · check:** a screen has its `sentence` in both languages and one `question` whose
   Vietnamese is in `questions-vi.json` ("holds a Vietnamese question for every question"). A failure is `path: 'wrong'`.
 - **VI4 · holds · check:** a step names a dictionary key, never the words; a cell's own words from the
@@ -69,3 +70,5 @@ say what each checks. Marks: [How to read a rule](../docs/conventions/code.md#ho
 - The big picture: [`architecture.md`](../docs/architecture.md#at-a-glance).
 - The cross-package rules: [`code.md`](../docs/conventions/code.md).
 - The sibling to copy: [`walk/CLAUDE.md`](../walk/CLAUDE.md), the browser half of the same screens.
+
+Revised 2026-12-03, the human's words "all yes" to the week's review (VI2: a screen may name its `device`).

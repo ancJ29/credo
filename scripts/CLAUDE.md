@@ -46,7 +46,7 @@ directory not on this list is not a directory, and a file with no sentence stays
 - **`ridge-main.ts` is the one entry no `package.json` script runs;** shell reaches it through `ops/lib.sh`'s `ridge_cli`, and `walks-main.ts` through `walk/run.sh`'s `tool`.
 - **`out` ends in a log; what only a person may see goes to `show`,** fd 3, handed on past its log by `ops/operator.sh` (`RidgeIo` in `scripts/src/ridge.ts`).
 - **`ridge_cli` runs the command without the AWS role's credentials** (`ops/lib.sh`'s `clean`): its connection is `C_STORAGE_URL` and the keys in the environment alone.
-- **Two entries hold a little logic and are uncounted:** `demo-files-main.ts` runs `git`, and `walks-main.ts`'s `cwdOf` catches. The next entry copies neither.
+- **Three entries hold a little logic and are uncounted:** `demo-files-main.ts` runs `git`, `walks-main.ts`'s `cwdOf` catches, and `local-main.ts` (79 lines) holds `git`, signals and a `try`. They are the exceptions to C13's "4–23 lines each"; the next entry copies none.
 - **Tests build the product:** `vitest.config.ts` sets `NODE_ENV` to `production`, since a development React build passes the bundle warning.
 
 ## Where the rest is
@@ -54,3 +54,5 @@ directory not on this list is not a directory, and a file with no sentence stays
 - The big picture: [`architecture.md`](../docs/architecture.md#at-a-glance).
 - The cross-package rules: [`code.md`](../docs/conventions/code.md).
 - The sibling to copy: [`bff/CLAUDE.md`](../bff/CLAUDE.md), TypeScript on Node with the same `*-main.ts` entry shape.
+
+Revised 2026-12-03, the human's words "all yes" to the week's review (`local-main.ts` is the third exception to C13).

@@ -2,7 +2,7 @@
 Stack: Playwright on Chromium · Gate: `pnpm check` from the root typechecks and lints this package and runs no spec; the real check is the `walk` workflow on GitHub (`.github/workflows/walk.yml`, started by a push of `exp-walk`), and `walk/run.sh <walk> --fake-look` or `--only` for the small loops on the Mac · Ship: none
 
 The browser walks: one spec per walk, each screen shot in two languages at three widths, on the fake
-and on a stack, the pictures counted raw against each other and the committed bases.
+and on a stack, the pictures counted raw against the committed bases and, up to 1,000 px a picture, against each other.
 
 ## What belongs here, and what does not
 
@@ -42,7 +42,10 @@ is [Before a new screen](../docs/conventions/code.md#before-a-new-screen).
 - **WK3 · holds · check:** a spec compares nothing with a base: every picture goes through `shot`,
   every screen is named by `await at('…')`, and no `toHaveScreenshot` or tolerance appears.
 - **WK4 · holds · reader:** a textbox or a label is found by `exactly(words.…)`, the whole label with
-  an optional star; a button or cell by `exact: true`. `piece-2.spec.ts` and `lists.spec.ts` still
+  an optional star; a button by `exact: true`. A list's record is found by its name at every width
+  (`RecordList`'s table, row and card and `GroupedList`'s phone row all draw the name as a button named by the name
+  alone): `page.getByRole('button', { name: exactly(name) })`; a record whose title opens nothing is plain words,
+  `page.getByText(name, { exact: true })`. Never `.first()` over a cell's text or a `data-testid`. `piece-2.spec.ts` and `lists.spec.ts` still
   hold plain names, which match longer labels too; this binds the next file. Eight specs hold
   `exactly` byte-identical: copy it as it is.
 - **WK5 · holds · reader:** an `expect` on what the screen shows follows every navigation or
@@ -57,10 +60,15 @@ is [Before a new screen](../docs/conventions/code.md#before-a-new-screen).
   (`WALKS`' fifth column, `test`), not one for the pass.
 - **WK9 · holds · reader:** an address that may carry a one-time token opens by `gotoQuietly` and is
   waited on by `reachedPath`; Playwright's own error prints the token into a shared log.
+- **WK10 · next copy · reader:** a diagnostic leaves with its fix, and code run in the page is a function handed to
+  `page.evaluate`, never a string that `tsc` and eslint do not read.
 
 ## Non-obvious facts
 
-- **A moved pixel is a raw pixel count:** `retries` stays 0 and `--disable-partial-raster` stays in
+- **A moved pixel is a raw pixel count against the bases, and between the two passes a picture at most 1,000 px
+  apart reads the same** and is named in the verdict as within the tolerance (`PASS_TOLERANCE_PIXELS` in
+  `scripts/src/walks.ts`; the human, 2026-12-01: "can we ignore this kind of mistake? if 2 images diff is less than a
+  threshold, just consider they are the same"). `retries` stays 0 and `--disable-partial-raster` stays in
   `launchOptions`, or an edge falls two ways run by run; so do `--default-tile-width=4096`,
   `--default-tile-height=4096`, `--max-untiled-layer-width=4096` and `--max-untiled-layer-height=4096`,
   or the menu's gradient falls two ways from machine to machine ([the plan](../docs/plans/2026-10-31-walk-steady.md)).
@@ -75,3 +83,5 @@ is [Before a new screen](../docs/conventions/code.md#before-a-new-screen).
 - The big picture: [`architecture.md`](../docs/architecture.md#at-a-glance).
 - The cross-package rules: [`code.md`](../docs/conventions/code.md).
 - The sibling to copy: [`visual/CLAUDE.md`](../visual/CLAUDE.md), the page that draws the same screens.
+
+Revised 2026-12-03, the human's words "all yes" to the week's review (the 1,000 px tolerance between two passes, WK4's one lookup for a record, WK10).
