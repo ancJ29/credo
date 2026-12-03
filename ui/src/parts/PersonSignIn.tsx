@@ -9,7 +9,7 @@ import { spokenName } from '../staffNames';
 
 import { TYPE } from '../design-system/tokens';
 import { PasskeysPanel } from './SignInPanels';
-import { emailActKey } from './emailAct';
+import { emailActKey } from '../emailAct';
 import { SectionCard } from '../components/organisms/SectionCard';
 
 /** The Sign-in tab of a person's page: the name they sign in with, whether they can yet and the email, for whoever may see the person; for the root, the way to the email's dialog and the passkeys held. */

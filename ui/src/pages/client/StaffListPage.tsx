@@ -76,7 +76,7 @@ import { writeState } from '../../addressState';
 import { parseFormula } from '../../formula';
 import { columnsKey } from '../../columnsKey';
 import { ICON_SIZES } from '../../design-system/tokens';
-import { emailActKey } from '../../parts/emailAct';
+import { emailActKey } from '../../emailAct';
 import { ActionButton } from '../../components/atoms/ActionButton';
 import { PersonAvatar } from '../../components/atoms/PersonAvatar';
 import { StatusBadge } from '../../components/atoms/StatusBadge';

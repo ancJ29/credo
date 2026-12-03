@@ -61,7 +61,7 @@ import { PhotoDialog } from '../../parts/PhotoDialog';
 import { type Draft, draftOf, flatOf, staffDraftRefused } from '../../profileDraft';
 import { isPersonAct, type PersonAct } from '../../staffActs';
 import { keepsPersonal, personalToSend, refusedPersonal } from '../../parts/personalFields';
-import { emailActKey } from '../../parts/emailAct';
+import { emailActKey } from '../../emailAct';
 import {
   callHref,
   movedFields,

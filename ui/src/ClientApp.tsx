@@ -39,7 +39,7 @@ import { DriverDayPage } from './pages/client/DriverDayPage';
 import { DeliveryPage } from './pages/client/DeliveryPage';
 import { MyDeliveriesPage } from './pages/client/MyDeliveriesPage';
 import { MyDeliveryPage } from './pages/client/MyDeliveryPage';
-import { PCViewOnly } from './parts/PCViewOnly';
+import { PCViewOnly } from './frame/PCViewOnly';
 import { ImportPage } from './pages/client/ImportPage';
 import { ListImportPage } from './pages/client/ListImportPage';
 import { ListPage } from './pages/client/ListPage';
