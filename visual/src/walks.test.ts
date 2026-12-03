@@ -248,7 +248,7 @@ describe('the walks', () => {
     // since a loader still on the page is no state to park the pointer over), the wait for every image
     // on the page to have loaded (26), then the park and the scroll, so every picture is taken after all four
     expect(support).toMatch(
-      /export async function shot\([^)]*\) \{\n(?: {2}\/\/[^\n]*\n)* {2}await expect\(\n {4}page\.locator\('\.mantine-Button-loader'\),\n {4}`\$\{screen\}: a button's loader is still on the page`,\n {2}\)\.toHaveCount\(0\);\n(?: {2}\/\/[^\n]*\n)* {2}await page\.waitForFunction\(\(\) => \[\.\.\.document\.images\]\.every\(\(image\) => image\.complete\)\);\n {2}await page\.mouse\.move\(0, 0\);\n {2}await page\.evaluate\('window\.scrollTo\(0, 0\)'\);\n/,
+      /export async function shot\([^)]*\) \{\n(?: {2}\/\/[^\n]*\n)* {2}await expect\(\n {4}page\.locator\('\.mantine-Button-loader'\),\n {4}`\$\{screen\}: a button's loader is still on the page`,\n {2}\)\.toHaveCount\(0\);\n(?: {2}\/\/[^\n]*\n)* {2}await page\.waitForFunction\(\(\) => \[\.\.\.document\.images\]\.every\(\(image\) => image\.complete\)\);\n {2}await page\.mouse\.move\(0, 0\);\n {2}await page\.evaluate\(\(\) => window\.scrollTo\(0, 0\)\);\n/,
     );
     // the raw reader decides "equal": no comparator that skips softened edges, no tolerance
     expect(support).toContain("from '@credo/scripts/pixels'");

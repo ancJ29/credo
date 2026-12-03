@@ -56,7 +56,7 @@ export async function holdStill(
 }
 
 /** The widths the visual report draws a screen at; every walk shoots the same three. */
-export { WIDTHS };
+export { WIDTHS } from '@credo/shared';
 
 export const required = (
   name: EnvName | 'CREDO_SHOTS_DIR',
