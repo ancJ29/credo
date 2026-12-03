@@ -472,6 +472,7 @@ describe('an order opened a second time', () => {
     let reads = 0;
     const drawn = openApp(at(draftToday), {
       as: LAN,
+      cue: 'saveOrder:409',
       override: (spied, original) =>
         spied.getOrder.mockImplementation(async (orderDay, id) => {
           reads += 1;
@@ -496,6 +497,8 @@ describe('an order opened a second time', () => {
     await waitFor(() => expect(drawn.api.saveOrder).toHaveBeenCalledOnce());
     // sent over the version the form was drawn from, so the server refuses it
     expect(drawn.api.saveOrder.mock.calls[0]?.[2].version).not.toBe('v9');
+    // and the person is told: the refused save shows the conflict
+    expect((await screen.findByRole('alert')).textContent).toContain(words.orders.conflict);
   });
 
   it('draws the saved order on a visit after a save', async () => {
