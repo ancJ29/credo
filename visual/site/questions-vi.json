@@ -174,5 +174,7 @@
   "Does it say plainly that the change is saved and when it applies?": "Trang có nói rõ thay đổi đã được lưu và áp dụng khi nào không?",
   "Is the QR code button gone from the company’s sign-in screen?": "Nút mã QR đã biến mất khỏi màn hình đăng nhập của công ty chưa?",
   "Does it say that at least one method must stay on?": "Trang có nói rằng phải giữ bật ít nhất một phương thức không?",
-  "Does it say the change is not saved and that it can be tried again?": "Trang có nói thay đổi chưa được lưu và có thể thử lại không?"
+  "Does it say the change is not saved and that it can be tried again?": "Trang có nói thay đổi chưa được lưu và có thể thử lại không?",
+  "Would you know the link is shown only once, and that it is to send to your colleague?": "Bạn có biết đường dẫn chỉ hiện một lần, và cần gửi nó cho đồng nghiệp không?",
+  "Would you know this cannot be undone, and that your passkey will be asked?": "Bạn có biết việc này không thể hoàn tác, và khóa truy cập của bạn sẽ được hỏi không?"
 }
