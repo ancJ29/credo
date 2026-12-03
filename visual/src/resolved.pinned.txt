@@ -23,7 +23,7 @@ admin-setup/22-icons steel a6ad461e4283
 admin-setup/23-settings-list steel 9381527818d3
 admin-setup/24-save-bar steel 39806fd94f01
 admin-setup/25-settings-coming steel e3f8312bb281
-admin-setup/26-settings-staff steel 0db0eb8ddec4
+admin-setup/26-settings-staff steel 78f08c10cb04
 operator-setup/op-1-sign-in steel 1a8fbeb7076d
 operator-setup/op-2-new-client steel 1c341eea215e
 operator-setup/op-3-made steel 69f579fd3560
@@ -57,8 +57,8 @@ operator-services/sv-2-two-builds steel 6e54a1fe2fec
 operator-services/sv-3-storage-silent steel c1568bb264d7
 operator-services/sv-4-bff-silent steel 385bae805433
 operator-services/sv-5-unavailable steel bc34bf9c4f34
-admin-staff-setup/setup-1-departments-positions steel 33391db76ff3
-admin-staff-setup/setup-2-fields steel 6a0a578e0fab
+admin-staff-setup/setup-1-departments-positions steel b29d20ab5669
+admin-staff-setup/setup-2-fields steel 836705f37a0c
 admin-staff/staff-1-list steel dd11cc2ac98e
 admin-staff/staff-2-add steel 95a145dbdb87
 admin-staff/staff-3-added steel c6369c6487ce
@@ -178,7 +178,7 @@ operator-root-password/rp-4-failed steel 61efb5f96e38
 operator-team/tm-1-list steel 5a56aa459984
 operator-team/tm-2-name steel 886ce31abc8d
 operator-team/tm-3-added steel ee3f81fd95e8
-operator-team/tm-4-link steel 96803af2b8a1
+operator-team/tm-4-link steel 58f0b697210a
 operator-team/tm-5-delete steel 0c1e95a9c577
 operator-team/tm-6-taken steel e5414056f9c6
 operator-delete-client/dc-1-page steel cf2bcda25092
@@ -210,7 +210,7 @@ admin-setup/22-icons emerald 3af9154c195c
 admin-setup/23-settings-list emerald 4d5e0107f0b8
 admin-setup/24-save-bar emerald 32bdd54621f1
 admin-setup/25-settings-coming emerald 3cdb32fae01d
-admin-setup/26-settings-staff emerald 0664ccd71649
+admin-setup/26-settings-staff emerald 9a2331917dea
 operator-setup/op-1-sign-in emerald 5680c0b37a68
 operator-setup/op-2-new-client emerald a9830a3eba55
 operator-setup/op-3-made emerald 84c970da49ab
@@ -244,8 +244,8 @@ operator-services/sv-2-two-builds emerald 0086bb7d1515
 operator-services/sv-3-storage-silent emerald 54ba81df2651
 operator-services/sv-4-bff-silent emerald 9fe354bf4abe
 operator-services/sv-5-unavailable emerald bc34bf9c4f34
-admin-staff-setup/setup-1-departments-positions emerald 82522ee2f800
-admin-staff-setup/setup-2-fields emerald 987c7829aa74
+admin-staff-setup/setup-1-departments-positions emerald f00a4e86de3f
+admin-staff-setup/setup-2-fields emerald b974373fab17
 admin-staff/staff-1-list emerald 0c25a291fafa
 admin-staff/staff-2-add emerald 10786d3ba06f
 admin-staff/staff-3-added emerald 68be88cf95f5
@@ -365,7 +365,7 @@ operator-root-password/rp-4-failed emerald 6d98fb8d204f
 operator-team/tm-1-list emerald 7ca93229b86d
 operator-team/tm-2-name emerald 2b0c6ba7a9da
 operator-team/tm-3-added emerald ef197795f289
-operator-team/tm-4-link emerald 1fd3a4c733fc
+operator-team/tm-4-link emerald 94ebc6bae070
 operator-team/tm-5-delete emerald 1412329d1cba
 operator-team/tm-6-taken emerald 8745cf038cfa
 operator-delete-client/dc-1-page emerald 11b0c7c64449
@@ -397,7 +397,7 @@ admin-setup/22-icons brick 3d5fa0258930
 admin-setup/23-settings-list brick 1e16c55a091c
 admin-setup/24-save-bar brick b0183a457447
 admin-setup/25-settings-coming brick 55fec1bbdb39
-admin-setup/26-settings-staff brick eb8acd95b66d
+admin-setup/26-settings-staff brick 2d69766ff435
 operator-setup/op-1-sign-in brick 7aa85ba782c6
 operator-setup/op-2-new-client brick 1876ef573491
 operator-setup/op-3-made brick a268ac695493
@@ -431,8 +431,8 @@ operator-services/sv-2-two-builds brick afef004cbea4
 operator-services/sv-3-storage-silent brick a3555ff59945
 operator-services/sv-4-bff-silent brick 986715ae8615
 operator-services/sv-5-unavailable brick bc34bf9c4f34
-admin-staff-setup/setup-1-departments-positions brick 1e69e560f4f9
-admin-staff-setup/setup-2-fields brick 781ae7ee4c09
+admin-staff-setup/setup-1-departments-positions brick d34effa01949
+admin-staff-setup/setup-2-fields brick 55cf0d9cf534
 admin-staff/staff-1-list brick 5f19c2cdf26b
 admin-staff/staff-2-add brick f980d6078a61
 admin-staff/staff-3-added brick aaa54c375cc1
@@ -552,7 +552,7 @@ operator-root-password/rp-4-failed brick 30bc0c642664
 operator-team/tm-1-list brick f869ce30cac9
 operator-team/tm-2-name brick 46f5f8506cd0
 operator-team/tm-3-added brick 0f8079c5b569
-operator-team/tm-4-link brick 2bd597091ca8
+operator-team/tm-4-link brick b4d01ce0db16
 operator-team/tm-5-delete brick 56e402435084
 operator-team/tm-6-taken brick 37445976f102
 operator-delete-client/dc-1-page brick a2e9ff0217ee
@@ -584,7 +584,7 @@ admin-setup/22-icons bronze 12c8ea15016f
 admin-setup/23-settings-list bronze f3cf786bd640
 admin-setup/24-save-bar bronze ffa2c3d3fd13
 admin-setup/25-settings-coming bronze 24922d83709d
-admin-setup/26-settings-staff bronze 1bb3ee546e85
+admin-setup/26-settings-staff bronze fc6049c291ba
 operator-setup/op-1-sign-in bronze cc4e9ee5aeb9
 operator-setup/op-2-new-client bronze 806561f1d789
 operator-setup/op-3-made bronze b3ec718b2f52
@@ -618,8 +618,8 @@ operator-services/sv-2-two-builds bronze 006801e4a0f4
 operator-services/sv-3-storage-silent bronze ae42a1fbb95e
 operator-services/sv-4-bff-silent bronze cbce8eb75d5a
 operator-services/sv-5-unavailable bronze bc34bf9c4f34
-admin-staff-setup/setup-1-departments-positions bronze 0b9dc847e0fa
-admin-staff-setup/setup-2-fields bronze 108014b74550
+admin-staff-setup/setup-1-departments-positions bronze f800b6dccbb4
+admin-staff-setup/setup-2-fields bronze a9da05237ab3
 admin-staff/staff-1-list bronze 81141bd9c31d
 admin-staff/staff-2-add bronze ec3aec605af1
 admin-staff/staff-3-added bronze 1b69942585de
@@ -739,7 +739,7 @@ operator-root-password/rp-4-failed bronze 486ecbc76feb
 operator-team/tm-1-list bronze 1a87f5e611d6
 operator-team/tm-2-name bronze 8c19419aa132
 operator-team/tm-3-added bronze c86e632979c4
-operator-team/tm-4-link bronze a7c864c7e86d
+operator-team/tm-4-link bronze c9f239a43333
 operator-team/tm-5-delete bronze 57b964c292b1
 operator-team/tm-6-taken bronze 8f17b88ad201
 operator-delete-client/dc-1-page bronze 5aee18b89f47
@@ -771,7 +771,7 @@ admin-setup/22-icons plum f4f1cc6df8c5
 admin-setup/23-settings-list plum 9d7fd3ab536c
 admin-setup/24-save-bar plum 6e4dd730ca48
 admin-setup/25-settings-coming plum 8e687a58e418
-admin-setup/26-settings-staff plum c08ead75b96f
+admin-setup/26-settings-staff plum 56561b1dad2f
 operator-setup/op-1-sign-in plum 75ec29fccf1c
 operator-setup/op-2-new-client plum 53fed1cf3745
 operator-setup/op-3-made plum e1e4b94cb7cc
@@ -805,8 +805,8 @@ operator-services/sv-2-two-builds plum 5d80d9447c9e
 operator-services/sv-3-storage-silent plum f4d8fe96ae19
 operator-services/sv-4-bff-silent plum a058e967738b
 operator-services/sv-5-unavailable plum bc34bf9c4f34
-admin-staff-setup/setup-1-departments-positions plum 7f591b7bb61b
-admin-staff-setup/setup-2-fields plum 0f2ec013d554
+admin-staff-setup/setup-1-departments-positions plum 15d905f23275
+admin-staff-setup/setup-2-fields plum 94312927f3c2
 admin-staff/staff-1-list plum 9716f0e9ef1d
 admin-staff/staff-2-add plum 0fd899f7740e
 admin-staff/staff-3-added plum fa5a0268774e
@@ -926,7 +926,7 @@ operator-root-password/rp-4-failed plum 3c0af6be0860
 operator-team/tm-1-list plum d789ac42cf1c
 operator-team/tm-2-name plum be679e10cb70
 operator-team/tm-3-added plum b4a170515019
-operator-team/tm-4-link plum 0af3e33b8fb5
+operator-team/tm-4-link plum 5ad4a91a0351
 operator-team/tm-5-delete plum 730ec47d1b38
 operator-team/tm-6-taken plum 3fc8c4516193
 operator-delete-client/dc-1-page plum 9e73f289411f
@@ -958,7 +958,7 @@ admin-setup/22-icons indigo fbe15ce3260d
 admin-setup/23-settings-list indigo 92105b070fc4
 admin-setup/24-save-bar indigo 0cad8a6ae39b
 admin-setup/25-settings-coming indigo cb3e4c5b58f6
-admin-setup/26-settings-staff indigo f412a7c55d2a
+admin-setup/26-settings-staff indigo 82d8df665e29
 operator-setup/op-1-sign-in indigo c1849a43166a
 operator-setup/op-2-new-client indigo 8f5aed6679e3
 operator-setup/op-3-made indigo 4c4f7857a622
@@ -992,8 +992,8 @@ operator-services/sv-2-two-builds indigo 25752904f04c
 operator-services/sv-3-storage-silent indigo 5ebaabbe374a
 operator-services/sv-4-bff-silent indigo e6dfdbcad1e8
 operator-services/sv-5-unavailable indigo bc34bf9c4f34
-admin-staff-setup/setup-1-departments-positions indigo a490c114580d
-admin-staff-setup/setup-2-fields indigo 8f378f0840d8
+admin-staff-setup/setup-1-departments-positions indigo 26d8b14308cc
+admin-staff-setup/setup-2-fields indigo 0e0a59d2f547
 admin-staff/staff-1-list indigo 4f58d763e37d
 admin-staff/staff-2-add indigo 488241dde784
 admin-staff/staff-3-added indigo bbb8b20ea90d
@@ -1113,7 +1113,7 @@ operator-root-password/rp-4-failed indigo 8fdc11a3631e
 operator-team/tm-1-list indigo 56c68fe6b3ef
 operator-team/tm-2-name indigo 37e5c5c7a5de
 operator-team/tm-3-added indigo f003fec4cd20
-operator-team/tm-4-link indigo d9ea122cd927
+operator-team/tm-4-link indigo c10b2884b553
 operator-team/tm-5-delete indigo 78e7b0c24ee3
 operator-team/tm-6-taken indigo 84c7ce0d084e
 operator-delete-client/dc-1-page indigo 1563dda0bfcb
@@ -1145,7 +1145,7 @@ admin-setup/22-icons company 65d9a0a3180e
 admin-setup/23-settings-list company 69eedb655770
 admin-setup/24-save-bar company 82ed7eb5ac4b
 admin-setup/25-settings-coming company 710768935be5
-admin-setup/26-settings-staff company 08139b71c550
+admin-setup/26-settings-staff company 04fe59afffc6
 operator-setup/op-1-sign-in company 339e6820b5c2
 operator-setup/op-2-new-client company 679a58ae475d
 operator-setup/op-3-made company a2c1eecaffe9
@@ -1179,8 +1179,8 @@ operator-services/sv-2-two-builds company c918de0a44e2
 operator-services/sv-3-storage-silent company 968408120fb6
 operator-services/sv-4-bff-silent company 9df0ad0c54b4
 operator-services/sv-5-unavailable company bc34bf9c4f34
-admin-staff-setup/setup-1-departments-positions company bc292fbdf237
-admin-staff-setup/setup-2-fields company c9669ac85fe4
+admin-staff-setup/setup-1-departments-positions company 94dafae150ed
+admin-staff-setup/setup-2-fields company 4a81527738e1
 admin-staff/staff-1-list company 9809b5aff806
 admin-staff/staff-2-add company 5a64e880c3e1
 admin-staff/staff-3-added company b268b0cf9c64
@@ -1300,7 +1300,7 @@ operator-root-password/rp-4-failed company b848b66077ce
 operator-team/tm-1-list company 27cd08976529
 operator-team/tm-2-name company 786776555d1c
 operator-team/tm-3-added company 99a883eb5721
-operator-team/tm-4-link company 158bb8d05c97
+operator-team/tm-4-link company 650838083e17
 operator-team/tm-5-delete company bfb0e7370583
 operator-team/tm-6-taken company 6cc069b2c88f
 operator-delete-client/dc-1-page company f729e7840d07
@@ -1332,7 +1332,7 @@ admin-setup/22-icons terracotta aeb05aee98b1
 admin-setup/23-settings-list terracotta 5bb66604dec9
 admin-setup/24-save-bar terracotta f54e663031c9
 admin-setup/25-settings-coming terracotta 68bd6a3c17b9
-admin-setup/26-settings-staff terracotta 73be7c08a8ad
+admin-setup/26-settings-staff terracotta 201f568e259d
 operator-setup/op-1-sign-in terracotta dbc91c9753b4
 operator-setup/op-2-new-client terracotta b46ef73ff62c
 operator-setup/op-3-made terracotta ed87ee7695a9
@@ -1366,8 +1366,8 @@ operator-services/sv-2-two-builds terracotta 5ea67b7c82d5
 operator-services/sv-3-storage-silent terracotta 08361db35a1e
 operator-services/sv-4-bff-silent terracotta 43a8fd3313c1
 operator-services/sv-5-unavailable terracotta bc34bf9c4f34
-admin-staff-setup/setup-1-departments-positions terracotta 50c3db0f5449
-admin-staff-setup/setup-2-fields terracotta 4c730281ffa0
+admin-staff-setup/setup-1-departments-positions terracotta 93c12e0b66e3
+admin-staff-setup/setup-2-fields terracotta 521891c20d5e
 admin-staff/staff-1-list terracotta c1263f93ea1f
 admin-staff/staff-2-add terracotta 35bf9587dc2d
 admin-staff/staff-3-added terracotta 5b49a36f7432
@@ -1487,7 +1487,7 @@ operator-root-password/rp-4-failed terracotta 10692ea6f485
 operator-team/tm-1-list terracotta d3b97d34eef8
 operator-team/tm-2-name terracotta 221c8de872fe
 operator-team/tm-3-added terracotta bc30f654611c
-operator-team/tm-4-link terracotta 5b948f1d03c4
+operator-team/tm-4-link terracotta 8c4e6951007e
 operator-team/tm-5-delete terracotta a2a59e4781c2
 operator-team/tm-6-taken terracotta 5c8bbeb08ef8
 operator-delete-client/dc-1-page terracotta c24c2ee7236b
@@ -1519,7 +1519,7 @@ admin-setup/22-icons red 5fe8de47eaa0
 admin-setup/23-settings-list red 64b469725027
 admin-setup/24-save-bar red 56590a8c263c
 admin-setup/25-settings-coming red e0e04b2a9a34
-admin-setup/26-settings-staff red 86e14869bda1
+admin-setup/26-settings-staff red 0d726991d1dd
 operator-setup/op-1-sign-in red 2a2e3bae8635
 operator-setup/op-2-new-client red 683d0ddab04f
 operator-setup/op-3-made red e3b3e608a91a
@@ -1553,8 +1553,8 @@ operator-services/sv-2-two-builds red 085d6f131028
 operator-services/sv-3-storage-silent red 9902069a5e9c
 operator-services/sv-4-bff-silent red 33d4bda052b9
 operator-services/sv-5-unavailable red bc34bf9c4f34
-admin-staff-setup/setup-1-departments-positions red e5691e325aff
-admin-staff-setup/setup-2-fields red 3b5d09145224
+admin-staff-setup/setup-1-departments-positions red e5768dd9af50
+admin-staff-setup/setup-2-fields red c5e8af6384d5
 admin-staff/staff-1-list red c93967318a05
 admin-staff/staff-2-add red 01cf6e899b4a
 admin-staff/staff-3-added red cd6e18040c9e
@@ -1674,7 +1674,7 @@ operator-root-password/rp-4-failed red 5b70fcd4b000
 operator-team/tm-1-list red 3d33db304ed2
 operator-team/tm-2-name red 3d3af3e66202
 operator-team/tm-3-added red 407d8cd05bc2
-operator-team/tm-4-link red d02836fddc87
+operator-team/tm-4-link red be662f88689a
 operator-team/tm-5-delete red a0e1b8efd47f
 operator-team/tm-6-taken red 86468f7ca039
 operator-delete-client/dc-1-page red 4608a153d336
@@ -1706,7 +1706,7 @@ admin-setup/22-icons amber 652765fd37bb
 admin-setup/23-settings-list amber d9517143e661
 admin-setup/24-save-bar amber e682152aaea7
 admin-setup/25-settings-coming amber 65d7302bf08c
-admin-setup/26-settings-staff amber 27afead2d040
+admin-setup/26-settings-staff amber 4ec0b0295e49
 operator-setup/op-1-sign-in amber ff6570c8706d
 operator-setup/op-2-new-client amber 27db007db114
 operator-setup/op-3-made amber bc9350a31e03
@@ -1740,8 +1740,8 @@ operator-services/sv-2-two-builds amber 7f9c52d34e57
 operator-services/sv-3-storage-silent amber 6cd39cb5ab50
 operator-services/sv-4-bff-silent amber d6699142012e
 operator-services/sv-5-unavailable amber bc34bf9c4f34
-admin-staff-setup/setup-1-departments-positions amber 1f0f35d96061
-admin-staff-setup/setup-2-fields amber fd30221232b2
+admin-staff-setup/setup-1-departments-positions amber 7ad7b73c5de3
+admin-staff-setup/setup-2-fields amber 10a3bac63e72
 admin-staff/staff-1-list amber ff5b9e86030c
 admin-staff/staff-2-add amber e680a97ea08b
 admin-staff/staff-3-added amber 863d50773364
@@ -1861,7 +1861,7 @@ operator-root-password/rp-4-failed amber 2920f3acf6ba
 operator-team/tm-1-list amber 71e59f9df0da
 operator-team/tm-2-name amber 46965fc9366e
 operator-team/tm-3-added amber 5e6b16e3a674
-operator-team/tm-4-link amber 9895ec8e2cbc
+operator-team/tm-4-link amber 3a3b70784500
 operator-team/tm-5-delete amber b6942065cf53
 operator-team/tm-6-taken amber a1341d89e361
 operator-delete-client/dc-1-page amber cae879a93263
