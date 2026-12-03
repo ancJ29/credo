@@ -362,7 +362,7 @@ function FilterBarSample({ name }: { name: string }) {
       key: 'department',
       label: t('staff.filterDepartment'),
       set: !!values['department'],
-      row: 'room',
+      row: 'wide',
       control: select('department', t('staff.filterDepartment'), t('staff.filterAllDepartments'), [
         words.departmentValue,
       ]),

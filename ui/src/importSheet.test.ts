@@ -520,8 +520,10 @@ describe('the staff file, read', () => {
       ['B', '0912 345', ''],
       ['C', 20261029, '12'],
       ['D', '', ''],
+      ['E', '0909 123 456 / 0283 123 4567', ''],
     ]);
 
+    expect(rows[4]?.problems).toEqual([{ kind: 'phone', column: 'phone' }]);
     expect(rows[0]?.request?.extra).toEqual({ phone: '0912345678', personalPhone: '02434567890' });
     expect(rows[1]?.problems).toEqual([{ kind: 'phone', column: 'phone' }]);
     expect(rows[2]?.problems).toEqual([

@@ -2,17 +2,17 @@
 export const PHONE_MAX = 11;
 export const PHONE_MIN = 10;
 
-/** A phone as the app keeps it: the digits alone, at most 11. A leading "+84" reads as the trunk 0 (a "0" typed after it is the same 0, not a second one); every other sign, a dash, a space, a dot, a bracket or a "+" with no 84 after it, is dropped. */
+/** A phone as the app keeps it: the digits alone, however many (a number too long is not valid, never cut to look valid). A leading "+84" reads as the trunk 0 (a "0" typed after it is the same 0, not a second one); every other sign, a dash, a space, a dot, a bracket or a "+" with no 84 after it, is dropped. */
 export function normalizePhone(text: string) {
   const abroad = /^\s*\+\s*84/.test(text);
   const rest = abroad ? text.replace(/^\s*\+\s*84/, '') : text;
   const digits = rest.replace(/\D/g, '');
-  return ((abroad ? '0' : '') + (abroad ? digits.replace(/^0/, '') : digits)).slice(0, PHONE_MAX);
+  return (abroad ? '0' : '') + (abroad ? digits.replace(/^0/, '') : digits);
 }
 
-/** What a phone's box holds after a change: the digits, except while "+84" is being typed out by hand (a lone "+", or "+8"), which stays as typed until it is whole. */
+/** What a phone's box holds after a change: the digits, stopped at 11, except while "+84" is being typed out by hand (a lone "+", or "+8"), which stays as typed until it is whole. */
 export const phoneTyped = (text: string) =>
-  /^\s*\+\s*8?\s*$/.test(text) ? text.trim() : normalizePhone(text);
+  /^\s*\+\s*8?\s*$/.test(text) ? text.trim() : normalizePhone(text).slice(0, PHONE_MAX);
 
 /** Whether a phone is one a person can be called on: from 0, 10 or 11 digits. */
 export const phoneIsValid = (text: string) => /^0\d{9,10}$/.test(text);

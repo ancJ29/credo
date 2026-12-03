@@ -1,4 +1,4 @@
-import { addDays, LANGUAGES } from '@credo/shared';
+import { addDays, LANGUAGES, phoneShown } from '@credo/shared';
 import {
   DEMO_CODE,
   DEMO_CONFIG,
@@ -161,7 +161,9 @@ describe('the app’s own screens, drawn', () => {
 });
 
 /** The driver the orders' scenes choose, by the id the fake's choice holds, and the request they cancel. */
-const DRIVER_ID = DEMO_EMPLOYEES.find((person) => person.code === 'EMP-0005')!.id;
+const DRIVER = DEMO_EMPLOYEES.find((person) => person.code === 'EMP-0005')!;
+// the driver as the confirm panel's drop-down shows it: the code, then the name
+const DRIVER_SHOWN = `${DRIVER.code} · ${DRIVER.name}`;
 const WAITING = DEMO_DELIVERIES.find(
   (one) => one.day === DEMO_TODAY && one.state === 'waiting' && one.driver.code === 'EMP-0006',
 )!;
@@ -192,7 +194,7 @@ const PROOF: Record<string, (w: (typeof DICTIONARIES)['en']) => string> = {
   'admin-staff:staff-1-list': (w) => `heading: ${w.staff.title}`,
   'admin-staff:staff-2-add': (w) => `textbox "${w.addPerson.name}" = "Mai Linh"`,
   'admin-staff:staff-3-added': (w) => `textbox "${w.addPerson.firstPassword}" = "Fake-password-1!"`,
-  'admin-staff:staff-4-person': () => 'region: 0903 111 002',
+  'admin-staff:staff-4-person': () => `region: ${phoneShown('0903 111 002')}`,
   'admin-staff:staff-5-permissions': (w) => `radio "${w.permissions.allow}" checked`,
   'admin-staff:staff-6-password': (w) => `textbox "${w.person.passwordShown}" = "Fake-password-1!"`,
   'admin-staff:staff-7-archive': (w) => `button: ${w.person.switchOffConfirm}`,
@@ -200,8 +202,7 @@ const PROOF: Record<string, (w: (typeof DICTIONARIES)['en']) => string> = {
   'admin-staff:staff-9-code-taken': (w) => `alert: ${w.addPerson.taken}`,
   'admin-staff:staff-10-save-conflict': (w) => `alert: ${w.person.conflict}`,
   'admin-staff:staff-11-save-failed': (w) => `alert: ${w.person.saveFailed}`,
-  'admin-staff:staff-12-own-fields': (w) =>
-    `textbox "${w.addPerson.personalPhone}" = "0909 555 666"`,
+  'admin-staff:staff-12-own-fields': (w) => `textbox "${w.addPerson.personalPhone}" = "0909555666"`,
   'admin-staff:staff-13-photo': (w) => `button: ${w.person.photoSave}`,
   'admin-staff:staff-14-search': (w) =>
     `textbox "${w.staff.search}" = "phong" placeholder "${w.staff.searchPlaceholder}"`,
@@ -291,7 +292,8 @@ const PROOF: Record<string, (w: (typeof DICTIONARIES)['en']) => string> = {
   'office-orders:orders-1-list': (w) => `heading: ${w.nav.orders}`,
   // the second line is the one added by the steps; the form's own list holds the product too, as an option
   'office-orders:orders-2-new': () => 'cell: Cát xây tô',
-  'office-orders:orders-3-confirm': (w) => `combobox "${w.orders.driver}" = "${DRIVER_ID}"`,
+  'office-orders:orders-3-confirm': (w) =>
+    `combobox "${w.orders.driver}" = "${DRIVER_SHOWN}" placeholder "${w.orders.chooseDriver}"`,
   'office-orders:orders-4-confirmed': (w) =>
     `status: ${w.orders.done.confirmed.replace('{{number}}', 'GH-00015')}`,
   'office-orders:orders-5-requests': (w) => `heading: ${w.nav.deliveries}`,
