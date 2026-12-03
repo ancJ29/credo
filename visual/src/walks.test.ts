@@ -1,10 +1,6 @@
 // @vitest-environment node
 import { readdirSync, readFileSync } from 'node:fs';
-import {
-  DEMO_CUSTOMERS,
-  DEMO_EMPLOYEES,
-  DEMO_PRODUCTS,
-} from '@credo/shared/demo';
+import { DEMO_CUSTOMERS, DEMO_EMPLOYEES, DEMO_PRODUCTS } from '@credo/shared/demo';
 import { SCREENS } from '@credo/ui/mock';
 import { describe, expect, it } from 'vitest';
 import {
