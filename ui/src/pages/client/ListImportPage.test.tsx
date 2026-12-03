@@ -456,6 +456,12 @@ describe('the import page for the products', () => {
     }
   });
 
+  it('The file input has a name of its own, the file field’s words', async () => {
+    openApp('/customers/import');
+
+    expect((await waitFor(field)).getAttribute('aria-label')).toBe(words.import.file);
+  });
+
   it('says a customer’s phone that is not a phone, in the staff import’s words with the column named', async () => {
     openApp('/customers/import');
     await chooseAndRead(

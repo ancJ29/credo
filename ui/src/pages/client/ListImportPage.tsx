@@ -323,6 +323,7 @@ function ImportForm({
             <FileInput
               accept=".xlsx,.csv"
               label={t('import.file')}
+              fileInputProps={{ 'aria-label': t('import.file') }}
               description={t('import.fileHint')}
               placeholder={t('import.pickFile')}
               value={file}

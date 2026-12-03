@@ -406,6 +406,12 @@ describe('the import page', () => {
     await screen.findByText(words.import.doneAdded.replace('{{count}}', '2'));
   });
 
+  it('The file input has a name of its own, the file field’s words, for a person who hears the page and for the walks that look it up', async () => {
+    openApp('/staff/import');
+
+    expect((await waitFor(field)).getAttribute('aria-label')).toBe(words.import.file);
+  });
+
   it('A press on Choose another file while a send runs leaves the file held on screen, and the results are read against the rows sent', async () => {
     const send = pendingSend((row) => row.name === 'Hai');
     openApp('/staff/import', { override: send.override });

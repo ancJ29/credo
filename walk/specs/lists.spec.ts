@@ -138,8 +138,11 @@ const exactly = (label: string) =>
 /** Chooses one of the data set's files in the import page's file field, as a person does, and waits
  * for the page to show it chosen: the page hears the choice a moment after it is set. */
 async function chooseFile(page: Page, language: Language, which: DemoFile) {
+  const words = DICTIONARIES[language];
   const file = await demoImportFile(language, which);
-  await page.locator('input[type="file"]').setInputFiles({
+  // The label also names the box drawn over the input, so the lookup is the file input by its name.
+  const field = page.getByLabel(exactly(words.import.file)).and(page.locator('input[type="file"]'));
+  await field.setInputFiles({
     name: file.name,
     mimeType: file.type,
     buffer: Buffer.from(await file.arrayBuffer()),

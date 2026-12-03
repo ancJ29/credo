@@ -96,13 +96,11 @@ function find(body: HTMLElement, { selector, name, within }: ReturnType<typeof t
           nameOf(group).includes(within),
         );
   const inScopes = scopes.flatMap((scope) => [...scope.querySelectorAll<HTMLElement>(selector)]);
-  const named = inScopes.find(
-    (element) => (selector === SEEN ? squash(element.textContent) : nameOf(element)) === name,
+  return (
+    inScopes.find(
+      (element) => (selector === SEEN ? squash(element.textContent) : nameOf(element)) === name,
+    ) ?? null
   );
-  if (named) return named;
-  // A file field drawn as a box with a button has no label of its own: the page's one file field is it.
-  const files = selector === FILE ? inScopes.filter((element) => nameOf(element) === '') : [];
-  return files.length === 1 ? files[0] : null;
 }
 
 /** Sets what a field holds as a person's typing does, so the page's own handler sees it. */
