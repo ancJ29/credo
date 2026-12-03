@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { within } from '@testing-library/react';
 /** What a drop-down's helper needs of a user: `userEvent` itself or one from `setup()`. */
 type UserEvent = {
   click: (element: Element) => Promise<unknown>;
@@ -12,14 +12,15 @@ type UserEvent = {
  */
 export async function choose(user: UserEvent, field: HTMLElement, option: string | RegExp) {
   await user.click(field);
-  const list = await screen.findByRole('listbox');
+  // The page the box is in: a drawn frame is another document.
+  const list = await within(field.ownerDocument.body).findByRole('listbox');
   await user.click(await within(list).findByRole('option', { name: option }));
 }
 
 /** The names of a drop-down's options, as a person reads them: the list opened by a press and closed again. */
 export async function optionsOf(user: UserEvent, field: HTMLElement) {
   await user.click(field);
-  const list = await screen.findByRole('listbox');
+  const list = await within(field.ownerDocument.body).findByRole('listbox');
   const names = within(list)
     .getAllByRole('option')
     .map((option) => option.textContent ?? '');

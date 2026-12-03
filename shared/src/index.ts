@@ -11,6 +11,7 @@ export * from './import';
 export * from './lists';
 export * from './orders';
 export * from './permissions';
+export * from './phone';
 export * from './photo';
 export * from './reconciliations';
 export * from './records';

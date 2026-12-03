@@ -9,7 +9,7 @@ import {
   IconPlus,
   IconQrcode,
 } from '@tabler/icons-react';
-import { Box, Group, NativeSelect, Stack, Text } from '@mantine/core';
+import { Box, Group, MultiSelect, Select, Stack, Text } from '@mantine/core';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActionButton } from '../components/atoms/ActionButton';
@@ -337,11 +337,13 @@ function FilterBarSample({ name }: { name: string }) {
   const manager = { vi: 'Quản lý', en: 'Manager' }[language];
   const [typed, setTyped] = useState('');
   const [values, setValues] = useState<Record<string, string>>({ position: manager });
+  const [contracts, setContracts] = useState<string[]>([]);
   const select = (key: string, label: string, all: string, options: string[]) => (
-    <NativeSelect
+    <Select
       aria-label={label}
+      comboboxProps={{ withinPortal: false }}
       value={values[key] ?? ''}
-      onChange={(event) => setValues({ ...values, [key]: event.currentTarget.value })}
+      onChange={(value) => setValues({ ...values, [key]: value as string })}
       data={[
         { value: '', label: all },
         ...options.map((option) => ({ value: option, label: option })),
@@ -377,13 +379,18 @@ function FilterBarSample({ name }: { name: string }) {
     {
       key: 'contract',
       label: CONTRACT_COLUMN.label[language],
-      set: !!values['contract'],
+      set: contracts.length > 0,
       row: 'never',
-      control: select(
-        'contract',
-        CONTRACT_COLUMN.label[language],
-        CONTRACT_COLUMN.label[language],
-        CONTRACT_COLUMN.options.map((option) => option.label[language]),
+      // A choice field takes several values: a drop-down of a list, its name its placeholder while none is chosen.
+      control: (
+        <MultiSelect
+          aria-label={CONTRACT_COLUMN.label[language]}
+          placeholder={CONTRACT_COLUMN.label[language]}
+          comboboxProps={{ withinPortal: false }}
+          value={contracts}
+          onChange={setContracts}
+          data={CONTRACT_COLUMN.options.map((option) => option.label[language])}
+        />
       ),
     },
   ];

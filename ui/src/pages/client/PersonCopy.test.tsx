@@ -208,7 +208,7 @@ describe('a person’s page over the staff copy', () => {
     await screen.findByRole('alert');
 
     expect(
-      await screen.findByText(`${words.person.latest.replace('{{value}}', '0903 111 999')}`),
+      await screen.findByText(`${words.person.latest.replace('{{value}}', '0903-111-999')}`),
     ).toBeTruthy();
     expect(api.staffCopy).toHaveBeenCalled();
     // what was typed is kept until Reload
@@ -216,7 +216,7 @@ describe('a person’s page over the staff copy', () => {
 
     await userEvent.click(screen.getByRole('button', { name: words.person.conflictReload }));
 
-    const phone = await screen.findByDisplayValue('0903 111 999');
+    const phone = await screen.findByDisplayValue('0903111999');
     expect(screen.getByDisplayValue(lan.name)).toBeTruthy();
     expect(screen.queryByText(/^Latest: /)).toBeNull();
     await userEvent.type(phone, '0');

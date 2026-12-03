@@ -22,7 +22,7 @@ async function fill(code = 'phu-quy', password = GOOD) {
   );
   await userEvent.type(screen.getByLabelText(labelled(words.signUp.code)), code);
   await userEvent.type(screen.getByLabelText(labelled(words.signUp.contactName)), 'An');
-  await userEvent.type(screen.getByLabelText(labelled(words.signUp.contactPhone)), '0901 234');
+  await userEvent.type(screen.getByLabelText(labelled(words.signUp.contactPhone)), '0901 234 567');
   await userEvent.type(screen.getByLabelText(labelled(words.signUp.password)), password);
 }
 const send = () => userEvent.click(screen.getByRole('button', { name: words.signUp.submit }));
@@ -128,7 +128,7 @@ describe('14: the sign-up page sends the form and says what came of it', () => {
       code: 'phu-quy',
       name: 'Gạch Men Phú Quý',
       contactName: 'An',
-      contactPhone: '0901 234',
+      contactPhone: '0901234567',
       password: GOOD,
     });
     const address = companyOwnAddress(window.location.origin, 'phu-quy');
@@ -190,15 +190,15 @@ describe('14: the sign-up page sends the form and says what came of it', () => {
     expect(api.signUp).not.toHaveBeenCalled();
   });
 
-  it('4: says a phone or a contact name the shared rule refuses on its own field, before anything is sent', async () => {
+  it('4: says a phone (not 10 or 11 digits from 0) or a contact name the shared rule refuses on its own field, before anything is sent', async () => {
     const { api } = openApp('/sign-up', { out: true });
     await fill();
     const phone = screen.getByLabelText(labelled(words.signUp.contactPhone));
     await userEvent.clear(phone);
-    await userEvent.type(phone, '0901.234.567');
+    await userEvent.type(phone, '0901.234');
     await send();
 
-    expect(await screen.findByText(words.signUp.phoneInvalid)).toBeTruthy();
+    expect(await screen.findByText(words.phone.invalid)).toBeTruthy();
     expect(phone.closest('[data-error]') ?? phone.getAttribute('data-error')).toBeTruthy();
     expect(screen.queryByText(words.common.unavailable)).toBeNull();
     await userEvent.clear(phone);
@@ -209,7 +209,7 @@ describe('14: the sign-up page sends the form and says what came of it', () => {
     await send();
 
     expect(await screen.findByText(words.signUp.contactNameInvalid)).toBeTruthy();
-    expect(screen.queryByText(words.signUp.phoneInvalid)).toBeNull();
+    expect(screen.queryByText(words.phone.invalid)).toBeNull();
     expect(api.signUp).not.toHaveBeenCalled();
   });
 

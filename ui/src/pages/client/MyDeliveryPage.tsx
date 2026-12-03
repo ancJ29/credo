@@ -1,4 +1,10 @@
-import { type DeliveryDoc, type Language, photoAddressRequestOf } from '@credo/shared';
+import {
+  type DeliveryDoc,
+  type Language,
+  normalizePhone,
+  phoneShown,
+  photoAddressRequestOf,
+} from '@credo/shared';
 import { Anchor, Image, Paper, Stack, Text, Title } from '@mantine/core';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -22,8 +28,8 @@ function WhereTo({ customer }: { customer: DeliveryDoc['request']['customer'] })
       <Text {...TYPE.bodyStrong}>{customer.name}</Text>
       {typeof phone === 'string' && phone !== '' && (
         <Text>
-          <Anchor href={`tel:${phone.replace(/\s/g, '')}`}>
-            {t('myDeliveries.call', { phone })}
+          <Anchor href={`tel:${normalizePhone(phone)}`}>
+            {t('myDeliveries.call', { phone: phoneShown(phone) })}
           </Anchor>
         </Text>
       )}

@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router';
 import { CREDO_COLOUR } from '@credo/shared';
 import { DEMO_CONFIG } from '@credo/shared/demo';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { choose } from '../../tests/choose';
 import { openApp } from '../../tests/open';
 import { atWidth, hideByWidthNow, type Width } from '../../tests/width';
 import { DICTIONARIES, LANGUAGE_NAMES } from '../i18n';
@@ -1367,11 +1368,13 @@ describe('Gallery', () => {
     });
     const bar = within(frame.contentDocument!.body);
     await userEvent.type(bar.getByRole('textbox', { name: words.staff.search }), 'lan');
-    await userEvent.selectOptions(
+    await choose(
+      userEvent,
       bar.getByRole('combobox', { name: words.staff.status }),
       words.staff.statusActive,
     );
-    await userEvent.selectOptions(
+    await choose(
+      userEvent,
       bar.getByRole('combobox', { name: words.staff.filterDepartment }),
       SAMPLES.vi.departmentValue,
     );
@@ -1382,14 +1385,10 @@ describe('Gallery', () => {
       }),
     );
     const popover = within(await bar.findByRole('dialog'));
-    await userEvent.selectOptions(
-      popover.getByRole('combobox', { name: 'Loại hợp đồng' }),
-      'Chính thức',
-    );
-    expect(popover.getByRole<HTMLSelectElement>('combobox', { name: 'Loại hợp đồng' }).value).toBe(
-      'Chính thức',
-    );
-    await userEvent.selectOptions(
+    await choose(userEvent, popover.getByRole('combobox', { name: 'Loại hợp đồng' }), 'Chính thức');
+    expect(popover.getAllByText('Chính thức').length).toBeGreaterThan(0);
+    await choose(
+      userEvent,
       popover.getByRole('combobox', { name: words.staff.filterPosition }),
       'Quản lý',
     );
@@ -2336,7 +2335,7 @@ describe('Gallery', () => {
   });
 
   it('213 case 1: every entry carries one to three use lines and one to three don’t-use lines', () => {
-    expect(ENTRIES).toHaveLength(93);
+    expect(ENTRIES).toHaveLength(95);
     for (const entry of ENTRIES) {
       for (const lines of [entry.useWhen, entry.dontUseWhen]) {
         expect(lines.length, entry.name).toBeGreaterThanOrEqual(1);
@@ -2721,7 +2720,7 @@ describe('Gallery', () => {
 
   it('213 case 17: the parts are the contracts’ parts, none missing and none more', () => {
     // A set that found nothing would quiet the loop below.
-    expect(contractParts.length).toBe(73);
+    expect(contractParts.length).toBe(75);
     expect(GUIDELINE.contracts.map((contract) => contract.part).sort()).toEqual(
       contractParts.map((entry) => entry.name).sort(),
     );

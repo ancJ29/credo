@@ -11,10 +11,12 @@ import { IconBuilding, IconId, IconNote, IconPhone, IconUser } from '@tabler/ico
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActionButton } from '../components/atoms/ActionButton';
+import { PhoneInput } from '../components/atoms/PhoneInput';
+import { PhoneText } from '../components/molecules/PhoneText';
 import { DetailField } from '../components/molecules/DetailField';
 import { shownDay } from '../day';
 import { ownValueShown } from '../ownValue';
-import { idShown, licenceMark, phoneShown, unitName } from '../staffNames';
+import { idShown, licenceMark, unitName } from '../staffNames';
 import { DetailColumns, FieldPair } from './DetailCards';
 import { usePhone } from '../usePhone';
 import { NothingYet } from './NothingYet';
@@ -35,6 +37,8 @@ type Props = {
   root: boolean;
   draft: Draft;
   onChange: (next: Partial<Draft>) => void;
+  /** Whether the form was sent: a phone that is refused is then said before its box is left. */
+  tried?: boolean;
   /** The own fields and personal items refused after a try, by key. */
   refusedOwn: readonly string[];
   refusedPersonal: readonly PersonalKey[];
@@ -58,6 +62,7 @@ export function PersonProfile({
   root,
   draft,
   onChange,
+  tried,
   refusedOwn,
   refusedPersonal,
   newer,
@@ -77,15 +82,23 @@ export function PersonProfile({
   const text = (
     key: Exclude<keyof Draft, 'own' | 'personal'>,
     label: string,
-    extra: { type?: 'tel'; max?: number } = {},
+    extra: { max?: number } = {},
   ) => (
     <TextInput
       label={label}
-      type={extra.type}
       maxLength={extra.max}
       description={latest(key)}
       value={draft[key]}
       onChange={(event) => onChange({ [key]: event.currentTarget.value })}
+    />
+  );
+  const phoneBox = (key: 'phone' | 'personalPhone', label: string) => (
+    <PhoneInput
+      label={label}
+      description={latest(key)}
+      value={draft[key]}
+      onChange={(digits) => onChange({ [key]: digits })}
+      showError={tried}
     />
   );
   const unit = (key: 'department' | 'position', label: string, units: StaffSetup['departments']) =>
@@ -154,20 +167,20 @@ export function PersonProfile({
     <SectionCard record icon={<IconPhone size={14} />} title={t('person.contacts')}>
       {editing ? (
         <FieldPair>
-          {text('phone', t('person.phone'), { type: 'tel' })}
-          {fields.personalPhone &&
-            text('personalPhone', t('person.personalPhone'), { type: 'tel' })}
+          {phoneBox('phone', t('person.phone'))}
+          {fields.personalPhone && phoneBox('personalPhone', t('person.personalPhone'))}
         </FieldPair>
       ) : (
         <FieldPair>
           {kept(draft.phone) && (
-            <DetailField label={t('person.phone')} value={phoneShown(draft.phone)} />
+            <DetailField label={t('person.phone')}>
+              <PhoneText phone={draft.phone} />
+            </DetailField>
           )}
           {fields.personalPhone && kept(draft.personalPhone) && (
-            <DetailField
-              label={t('person.personalPhone')}
-              value={phoneShown(draft.personalPhone)}
-            />
+            <DetailField label={t('person.personalPhone')}>
+              <PhoneText phone={draft.personalPhone} />
+            </DetailField>
           )}
           {lean && draft.phone === '' && (!fields.personalPhone || draft.personalPhone === '') && (
             <NothingYet />

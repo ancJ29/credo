@@ -1,4 +1,10 @@
-import { clientAddress, HOME_BOX, type Language, type WaitingSignUp } from '@credo/shared';
+import {
+  clientAddress,
+  HOME_BOX,
+  type Language,
+  phoneShown,
+  type WaitingSignUp,
+} from '@credo/shared';
 import { columnsKey } from '../../columnsKey';
 import { Stack, Title } from '@mantine/core';
 import { IconCheck, IconCopy, IconSettings, IconTrash, IconX } from '@tabler/icons-react';
@@ -102,8 +108,8 @@ export function ClientsPage({ api, onSignedOut }: Props) {
       key: one.code,
       title: one.name,
       subtitle: one.code,
-      lines: [`${one.code} · ${one.contactName} · ${one.contactPhone}`, asked],
-      cells: [[one.contactName, one.contactPhone], asked],
+      lines: [`${one.code} · ${one.contactName} · ${phoneShown(one.contactPhone)}`, asked],
+      cells: [[one.contactName, phoneShown(one.contactPhone)], asked],
       quick: [
         {
           label: t('operator.approve'),

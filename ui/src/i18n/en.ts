@@ -14,6 +14,10 @@ export const en = {
     copyRefresh: 'Refresh list',
     nothingFound: 'No results found',
   },
+  phone: {
+    invalid: 'Phone number must be 10 or 11 digits, starting with 0.',
+    call: 'Call {{phone}}',
+  },
   auth: {
     title: 'Sign in to your account',
     username: 'Username',
@@ -1103,6 +1107,7 @@ export const en = {
     refusedPosition: "Position “{{name}}” doesn't exist.",
     refusedRow: 'Row data exceeds the maximum allowed length.',
     refusedField: 'Invalid value for “{{field}}”: {{why}}',
+    refusedPhone: 'Invalid phone number for “{{field}}”: must be 10 or 11 digits, starting with 0.',
     add: 'Import {{count}} people',
     another: 'Upload a different file',
     failed:
@@ -1396,7 +1401,6 @@ export const en = {
     taken: 'That address is already taken. Please choose another.',
     full: 'Too many companies are currently pending approval. Please try again later.',
     contactNameInvalid: 'Enter your name (up to 100 characters).',
-    phoneInvalid: 'Phone number may contain digits, spaces, and + only (up to 20 characters).',
     refused:
       'Some of the information you entered was invalid. Please check each field and try again.',
     sentTitle: 'Submitted for approval',

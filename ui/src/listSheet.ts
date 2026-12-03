@@ -9,6 +9,7 @@ import {
   IMPORT_MAX_ROWS,
   type Language,
   normaliseEmployeeCode,
+  phoneShown,
   priceSchema,
   UNIT_MAX,
 } from '@credo/shared';
@@ -29,7 +30,7 @@ const customerShown = ({ id, code, name, extra }: Customer): Shown => ({
   id,
   code,
   name,
-  phone: textIn(extra['phone']),
+  phone: phoneShown(textIn(extra['phone'])),
   address: textIn(extra['address']),
 });
 

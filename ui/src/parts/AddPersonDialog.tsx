@@ -2,6 +2,7 @@ import {
   can,
   type EmployeeDoc,
   employeeCodeIsValid,
+  phoneFits,
   SHORT_NAME_MAX,
   staffConfig,
 } from '@credo/shared';
@@ -11,6 +12,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 import { Fold } from '../components/atoms/Fold';
+import { PhoneInput } from '../components/atoms/PhoneInput';
 import { CopyText } from '../components/molecules/CopyText';
 import { Dialog } from '../components/organisms/Dialog';
 import { TYPE } from '../design-system/tokens';
@@ -75,6 +77,8 @@ export function AddPersonDialog({ page, onClose }: { page: PageProps; onClose: (
     setTried(true);
     if (
       !codeOk ||
+      !phoneFits(form.phone) ||
+      (fields.personalPhone && !phoneFits(form.personalPhone)) ||
       refusedFields(customFields, own).length > 0 ||
       (seesPersonal && refusedPersonal(fields, personal).length > 0)
     ) {
@@ -211,11 +215,11 @@ export function AddPersonDialog({ page, onClose }: { page: PageProps; onClose: (
             value={form.code}
             onChange={(event) => change({ code: event.currentTarget.value })}
           />
-          <TextInput
+          <PhoneInput
             label={t('addPerson.phone')}
-            type="tel"
             value={form.phone}
-            onChange={(event) => change({ phone: event.currentTarget.value })}
+            onChange={(phone) => change({ phone })}
+            showError={tried}
           />
           {user.root && setup && (
             <FieldPair>
@@ -253,11 +257,11 @@ export function AddPersonDialog({ page, onClose }: { page: PageProps; onClose: (
                 />
               )}
               {fields.personalPhone && (
-                <TextInput
+                <PhoneInput
                   label={t('addPerson.personalPhone')}
-                  type="tel"
                   value={form.personalPhone}
-                  onChange={(event) => change({ personalPhone: event.currentTarget.value })}
+                  onChange={(personalPhone) => change({ personalPhone })}
+                  showError={tried}
                 />
               )}
               {seesPersonal && (
