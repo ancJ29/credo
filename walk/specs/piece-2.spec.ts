@@ -1,4 +1,4 @@
-import { type Language, STACK_ENV } from '@credo/shared';
+import { BREAKS, type Language, STACK_ENV } from '@credo/shared';
 import { DEMO_CODE, DEMO_CUSTOM_FIELDS, DEMO_EMPLOYEES, DEMO_QR_SECRET } from '@credo/shared/demo';
 import { demoImportFile } from '@credo/ui/import-demo';
 import { DICTIONARIES } from '@credo/ui/words';
@@ -432,7 +432,7 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
       page.getByRole('main').getByRole('button', { name: 'Trần Văn Hùng', exact: true }),
     ).toBeVisible();
     // From 1200 the table fits its frame: no sideways scroll, the headings' buttons included.
-    if (width >= 1200) {
+    if (width >= BREAKS.wide) {
       const sideways = await page.getByRole('table').evaluate((table) => {
         const frame = table.closest('.mantine-ScrollArea-viewport') ?? table.parentElement!;
         return frame.scrollWidth - frame.clientWidth;
@@ -596,11 +596,11 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
     } else {
       await typed(words.staff.search, 'phong');
       // Below 1200 the position sits in "Thêm"; from a PC it is on the line.
-      if (width < 1200) await press(words.staff.filterMore);
+      if (width < BREAKS.wide) await press(words.staff.filterMore);
       // The role query skips the line's hidden copy of the select, so the popover's is the one.
       await page.getByRole('combobox', { name: words.staff.filterPosition, exact: true }).click();
       await page.getByRole('option', { name: 'Quản lý', exact: true }).click();
-      if (width < 1200) await page.keyboard.press('Escape');
+      if (width < BREAKS.wide) await page.keyboard.press('Escape');
     }
     await expect(
       page.getByRole('main').getByRole('button', { name: 'Nguyễn Thị Lan', exact: true }),
@@ -680,7 +680,7 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
     // 19. Import: from a PC the template is handed over and the file chosen; below a PC's width (1200 px) the page says the import
     // is done on a computer, in the page's own frame, with the way back to the staff list.
     await open(page, language, { path: '/staff/import' });
-    if (width < WIDTHS.pc) {
+    if (width < BREAKS.wide) {
       await expect(title(words.import.title)).toBeVisible();
       await expect(page.getByText(words.import.pcOnly)).toBeVisible();
       await expect(page.getByRole('link', { name: words.staff.back })).toBeVisible();
@@ -694,7 +694,7 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
     await at('staff-19-import');
 
     // 20 to 22. The import itself (the rows read, the people added, a file without the name column) is a PC's: below 1200 px it has no screen.
-    if (width >= WIDTHS.pc) {
+    if (width >= BREAKS.wide) {
       // 20. Before saving: each row read, with the reasons for the refused.
       await open(page, language, { path: '/staff/import' });
       await chooseFile(page, language, 'import');
