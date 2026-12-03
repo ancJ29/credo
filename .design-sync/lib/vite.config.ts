@@ -1,6 +1,8 @@
 import { fileURLToPath } from 'node:url';
 import react from '@vitejs/plugin-react';
 import { defineConfig, type Plugin } from 'vite';
+import { BREAK_QUERIES } from '../../shared/src/widths';
+import { breakNames } from '../../ui/breakNames.mjs';
 
 // Every `react` import but react-compat.js's own goes through react-compat.js, so the library also
 // runs on React 18 (a Claude Design canvas); react-compat.js alone imports the real, external React.
@@ -16,7 +18,8 @@ const reactThroughCompat: Plugin = {
 };
 
 export default defineConfig({
-  plugins: [reactThroughCompat, react()],
+  // The break plugin first, as the app's own configs have it: it turns each `@media (--phone)` into its query, which a browser never matches as written.
+  plugins: [breakNames(BREAK_QUERIES), reactThroughCompat, react()],
   resolve: {
     alias: [
       { find: /^use-sync-external-store\/shim(\/.*)?$/, replacement: new URL('./react-sync-store.js', import.meta.url).pathname },
