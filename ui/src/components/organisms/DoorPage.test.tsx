@@ -5,6 +5,7 @@ import { I18nextProvider } from 'react-i18next';
 import { describe, expect, it, vi } from 'vitest';
 import { themeOf } from '../../design-system/appTheme';
 import { createI18n } from '../../i18n';
+import { atWidth } from '../../../tests/width';
 import { DoorPage } from './DoorPage';
 
 const LANGS = [
@@ -51,5 +52,18 @@ describe('DoorPage', () => {
     unmount();
     draw({ languages: LANGS });
     expect(screen.queryByRole('group')).toBeNull();
+  });
+
+  it('13: each flag is a press of 44 px below 1200 and keeps its own size from 1200', () => {
+    const { unmount } = draw({ languages: LANGS, onLanguage: vi.fn() });
+    expect(
+      screen.getByRole('button', { name: 'English' }).getAttribute('style') ?? '',
+    ).not.toContain('min-height: 44px');
+    unmount();
+    atWidth('rows');
+    draw({ languages: LANGS, onLanguage: vi.fn() });
+    const style = screen.getByRole('button', { name: 'English' }).getAttribute('style') ?? '';
+    expect(style).toContain('min-height: 44px');
+    expect(style).toContain('min-width: 44px');
   });
 });

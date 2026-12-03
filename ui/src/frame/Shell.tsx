@@ -9,6 +9,7 @@ import {
   Title,
   UnstyledButton,
 } from '@mantine/core';
+import { useMediaQuery } from '@mantine/hooks';
 import {
   IconChevronDown,
   IconDots,
@@ -32,7 +33,7 @@ import { usePhone } from '../usePhone';
 import { MenuSheet } from '../components/organisms/MenuSheet';
 import { type MenuPage, PAGES } from '../nav';
 import { BRAND_GRADIENT, MENU_GRADIENT } from '../design-system/appTheme';
-import { TABLET_QUERY, WEIGHTS } from '../design-system/tokens';
+import { PRESS_QUERY, TABLET_QUERY, WEIGHTS } from '../design-system/tokens';
 
 /** How many pages the phone's bar holds before More. */
 export const BAR_PAGES = 4;
@@ -199,6 +200,7 @@ export function Shell({
   const head = (base: string | undefined, white: string) => twin(!!whiteHeader, base, looks[white]);
   const side = (base: string | undefined, white: string) => twin(!!whiteMenu, base, looks[white]);
   const phone = usePhone();
+  const press = useMediaQuery(PRESS_QUERY);
   const [sheetOpen, setSheetOpen] = useState(!!userMenuOpen);
   // A phone's header holds the mark alone: a long name would push the brand out.
   const userMark = (
@@ -269,6 +271,8 @@ export function Shell({
                     visibleFrom="sm"
                     aria-label={t('user.language')}
                     title={LANGUAGE_NAMES[current]}
+                    // A press of 44 px below 1200 (rule 26).
+                    style={press ? { height: 44, minWidth: 44 } : undefined}
                   >
                     <LanguageFlag language={current} name={LANGUAGE_NAMES[current]} />
                   </UnstyledButton>

@@ -1,9 +1,10 @@
 import type { Language } from '@credo/shared';
 import { Box, Flex, Group, UnstyledButton } from '@mantine/core';
+import { useMediaQuery } from '@mantine/hooks';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LanguageFlag } from '../atoms/LanguageFlag';
-import { TOKENS } from '../../design-system/tokens';
+import { PRESS_QUERY, TOKENS } from '../../design-system/tokens';
 
 // A language the switch offers, and the name it says for it.
 type Choice = { language: Language; name: string };
@@ -19,6 +20,7 @@ export function DoorPage({
   children: ReactNode;
 }) {
   const { t, i18n } = useTranslation();
+  const press = useMediaQuery(PRESS_QUERY);
   return (
     <Box
       pos="relative"
@@ -51,6 +53,14 @@ export function DoorPage({
               px={8}
               py={5}
               style={{
+                // A press of 44 px below 1200 (rule 26), the flag centred in it.
+                ...(press && {
+                  minWidth: 44,
+                  minHeight: 44,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }),
                 background: i18n.language === language ? 'var(--credo-language-picked)' : undefined,
               }}
               onClick={() => onLanguage(language)}
