@@ -5,9 +5,9 @@ import {
   type Language,
   type StaffSetup,
   type UnitLink,
+  normalisePhone,
+  folded,
 } from '@credo/shared';
-import { normalisePhone } from './phone';
-import { folded } from './search';
 import { readState, STATE_KEY, textOf, writeState } from './addressState';
 import { formulaHolds, parseFormula } from './formula';
 import { ownValueShown } from './ownValue';

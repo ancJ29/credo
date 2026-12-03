@@ -1,4 +1,4 @@
-import { phoneShown } from '../../phone';
+import { phoneShown } from '@credo/shared';
 import { DEMO_CLIENTS } from '@credo/shared/demo';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';

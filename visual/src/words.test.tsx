@@ -1,5 +1,4 @@
-import { addDays, LANGUAGES } from '@credo/shared';
-import { phoneShown } from '@credo/ui/phone';
+import { addDays, LANGUAGES, phoneShown } from '@credo/shared';
 import {
   DEMO_CODE,
   DEMO_CONFIG,

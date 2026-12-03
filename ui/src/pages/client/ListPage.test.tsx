@@ -5,8 +5,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { openApp, type Spied } from '../../../tests/open';
-import { type CustomerDoc, type ProductDoc } from '@credo/shared';
-import { normalisePhone, phoneShown } from '../../phone';
+import { type CustomerDoc, type ProductDoc, normalisePhone, phoneShown } from '@credo/shared';
 import { ApiError, type Api } from '../../api';
 
 import { DICTIONARIES } from '../../i18n';

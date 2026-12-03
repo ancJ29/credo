@@ -1,5 +1,4 @@
-import { photoAddressRequestOf } from '@credo/shared';
-import { normalisePhone, phoneShown } from '../../phone';
+import { photoAddressRequestOf, normalisePhone, phoneShown } from '@credo/shared';
 import {
   DEMO_DELIVERIES,
   DEMO_DELIVERY_PHOTOS,
