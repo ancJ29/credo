@@ -9,8 +9,10 @@ import {
 } from '@credo/shared';
 import { Refused } from './root-password';
 
-const SEAL_USAGE =
-  'usage: seal <method> <path> <base address> <headers out> <body out> [--call <name>=<value>]... [--outer <name>=<value>]... [--outer-file <file of "Name: value" lines>] (the call\'s JSON on the standard input, none when empty)';
+/** The verb's usage clause, which `ridge.ts`'s `USAGE` builds its own from. */
+export const SEAL_CLAUSE =
+  'seal <method> <path> <base address> <headers out> <body out> [--call <name>=<value>]... [--outer <name>=<value>]... [--outer-file <file of "Name: value" lines>] (the call\'s JSON on the standard input, none when empty)';
+const SEAL_USAGE = `usage: ${SEAL_CLAUSE}`;
 
 /** `name=value` split at the first `=`. */
 function pair(text: string | undefined) {
