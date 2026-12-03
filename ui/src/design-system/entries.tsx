@@ -876,7 +876,7 @@ export const ENTRIES: Entry[] = [
       'A kind’s records in ListTable, any other table in DataTable.',
       'A status as a StatusBadge column.',
       'Empty said by PageState with its add.',
-      'At the phone’s width, from the phone’s parts: ListHead (the title, the search behind its icon, the add as the brand’s icon), one FilterChip a filter in FilterChips (the status, working or locked, is the last chip, its sheet showing each side with its live count), each opening a PickerSheet that applies at once, GroupedList of ListRows with their acts on a left swipe, a pull from the top to refresh, and a foot with “Clear filters” while anything narrows.',
+      'At the phone’s width, from the phone’s parts: ListHead (the title, the search behind its icon, the add as the brand’s icon), one FilterChip a filter in FilterChips (the status, working or locked, is the last chip, its sheet showing each side with its live count), each opening a PickerSheet that applies at once, GroupedList of ListRows with their acts on a left swipe, a pull from the top to refresh, and “Clear filters” as the chips’ first chip while anything narrows, and a foot with the count while it does.',
       'A switch that changes a record asks first: a press opens the confirm and the switch stays as it was until it is confirmed.',
     ],
     states: ListPageStates,
@@ -2148,8 +2148,8 @@ export const ENTRIES: Entry[] = [
     name: 'FilterBar',
     kind: 'Navigation',
     description:
-      'A list’s filters on one line that never wraps: the search taking the free width (never narrower than its least, 240 px), the filters that sit in the row at the screen’s width, then, only where filters are left over, a “More” button (a sliders icon, the word and a badge counting the left-over filters that are set) opening a popover where they stand stacked, each under its name. The stylesheet decides by width which sit in the row; a change in the popover applies at once; a press outside or Escape closes it and the focus goes back to “More”; a drop-down inside it draws its list inside the popover, so a press on an option is no press outside, and an Escape on an open list closes the list first.',
-    props: 'search: ReactNode · filters: BarFilter[]',
+      'A list’s filters on one line that never wraps: the search taking the free width (never narrower than its least, 240 px), the filters that sit in the row at the screen’s width, then, only where filters are left over, a “More” button (a sliders icon, the word and a badge counting the left-over filters that are set) opening a popover where they stand stacked, each under its name; given `clear` (a list passes it only while a search or a filter narrows), an icon button “Clear filters” (a filter-off icon, 44 px below a PC) ends the row, outside “More”, and a `room` filter then gives way to “More” below a PC. The stylesheet decides by width which sit in the row; a change in the popover applies at once; a press outside or Escape closes it and the focus goes back to “More”; a drop-down inside it draws its list inside the popover, so a press on an option is no press outside, and an Escape on an open list closes the list first.',
+    props: 'search: ReactNode · filters: BarFilter[] · clear?: () => void',
     useWhen: ['A tablet’s or a PC’s list has a search and several filters to set above its rows.'],
     dontUseWhen: [
       'A phone’s list: the filters are chips in FilterChips.',
@@ -2163,8 +2163,8 @@ export const ENTRIES: Entry[] = [
     name: 'FilterChips',
     kind: 'Navigation',
     description:
-      'A list’s filter chips (a `FilterChip` each) in one sideways row, 8 px apart, named as a group for a reader of the screen. Where the chips run past the row’s edge the row scrolls and its end fades, so a chip nobody sees is not hidden; the fade goes once the last chip is in view, and is measured again whenever the chips’ words change.',
-    props: 'label: string · chips: ChipSpec[]',
+      'A list’s filter chips (a `FilterChip` each) in one sideways row, 8 px apart, led by a “Clear filters” chip only while `clear` is given (a list passes it while something narrows), named as a group for a reader of the screen. Where the chips run past the row’s edge the row scrolls and its end fades, so a chip nobody sees is not hidden; the fade goes once the last chip is in view, and is measured again whenever the chips’ words change.',
+    props: 'label: string · chips: ChipSpec[] · clear?: ChipClear',
     useWhen: ['A phone’s list has one chip a filter: put them all in this row.'],
     dontUseWhen: [
       'Tabs that are pages of a screen: that is PageTabs’s.',

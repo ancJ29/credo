@@ -22,6 +22,11 @@
   flex: 0 0 auto;
 }
 
+/* The clear button ends the row, outside "Thêm". */
+.clear {
+  flex: 0 0 auto;
+}
+
 /* A filter in the popover: its label above it, full width. */
 .field {
   display: flex;

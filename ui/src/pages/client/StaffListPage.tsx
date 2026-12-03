@@ -514,7 +514,8 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
       key: 'department',
       label: t('staff.filterDepartment'),
       set: criteria.department !== '',
-      row: 'always',
+      // While the clear button is drawn the row has no room for it at a tablet's width: it sits in "Thêm" there.
+      row: 'room',
       control: unitFilter(
         t('staff.filterDepartment'),
         t('staff.filterAllDepartments'),
@@ -841,6 +842,9 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
       <PullMark offset={refreshing} checking={pulled} label={t('common.copyRefresh')} />
       <FilterChips
         label={t('staff.filters')}
+        clear={
+          phoneNarrowed ? { label: t('staff.filtersClear'), onClick: clearNarrowing } : undefined
+        }
         chips={[...phoneChips, statusChip].map(({ key, label, value }) => ({
           key,
           label,
@@ -930,7 +934,11 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
         <>
           {!nobody && (
             <Stack gap="xs">
-              <FilterBar search={searchBox} filters={barFilters} />
+              <FilterBar
+                search={searchBox}
+                filters={barFilters}
+                clear={narrowed ? clearNarrowing : undefined}
+              />
               {!wide && extraChips.length > 0 && pillsOf(extraChips)}
             </Stack>
           )}

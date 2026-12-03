@@ -243,22 +243,22 @@ describe('the staff list', () => {
   it('The department and position selects offer “none” last where someone has none, so a link made on a phone reads the same wider', async () => {
     atWidth('rows');
     openApp('/staff?department=~&position=~');
-    const department = await screen.findByRole<HTMLInputElement>('combobox', {
+    // narrowed, the clear button takes the department's room: below 1200 the department and the position sit in “More”, whose badge counts both
+    await user.click(
+      await screen.findByRole('button', {
+        name: `${words.staff.filterMore} (${words.staff.filterMoreSet.replace('{{count}}', '2')})`,
+      }),
+    );
+    const popover = within(await screen.findByRole('dialog'));
+    const department = popover.getByRole<HTMLInputElement>('combobox', {
       name: words.staff.filterDepartment,
     });
 
     expect(department.value).toBe(words.staff.noDepartment);
     expect((await optionsOf(user, department)).at(-1)).toBe(words.staff.noDepartment);
-    // the position sits in “More” below 1200, whose badge counts it
-    await user.click(
-      screen.getByRole('button', {
-        name: `${words.staff.filterMore} (${words.staff.filterMoreSet.replace('{{count}}', '1')})`,
-      }),
-    );
-    const position = within(await screen.findByRole('dialog')).getByRole<HTMLInputElement>(
-      'combobox',
-      { name: words.staff.filterPosition },
-    );
+    const position = popover.getByRole<HTMLInputElement>('combobox', {
+      name: words.staff.filterPosition,
+    });
     expect(position.value).toBe(words.staff.noPosition);
     expect((await optionsOf(user, position)).at(-1)).toBe(words.staff.noPosition);
     expect(screen.getAllByTestId('record')).toHaveLength(1);
@@ -266,7 +266,6 @@ describe('the staff list', () => {
   });
 
   it('keeps “none” in the department select while it is the chosen value, though everyone has a department, so the select does not read “all” over an empty list', async () => {
-    atWidth('rows');
     openApp('/staff?department=~', {
       override: (api, original) =>
         changePeople(api, original, (employee) => ({
@@ -368,7 +367,8 @@ describe('the staff list', () => {
       ),
     ).toBeTruthy();
     expect(screen.getByText(words.staff.noteOpen)).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: words.staff.filtersClear }));
+    // the clear by the filters comes first; the foot's, which F8 takes away, follows it
+    await user.click(screen.getAllByRole('button', { name: words.staff.filtersClear })[0]);
     await waitFor(() => expect(screen.queryByText(words.staff.noteOpen)).toBeNull());
     expect(screen.getByRole<HTMLInputElement>('combobox', { name: words.staff.status }).value).toBe(
       words.staff.statusInactive,

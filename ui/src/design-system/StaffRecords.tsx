@@ -329,7 +329,7 @@ export const ColumnMenuStates: State[] = contractOf('ColumnMenu')!.states.map(({
   pc: true as const,
 }));
 
-/** The filter bar as a tablet draws it: the search, the status, the department, then "More" holding the position and a contract type, one of them set so the badge counts it. Its own values: nothing of the data set is imported. */
+/** The filter bar as a tablet draws it: the search, the status, the department, then "More" holding the position and a contract type, one of them set so the badge counts it and the clear button ends the row (it takes the department's room, so the department sits in "More" too). Its own values: nothing of the data set is imported. */
 function FilterBarSample({ name }: { name: string }) {
   const { t } = useTranslation();
   const words = SAMPLES[useLanguage()];
@@ -362,7 +362,7 @@ function FilterBarSample({ name }: { name: string }) {
       key: 'department',
       label: t('staff.filterDepartment'),
       set: !!values['department'],
-      row: 'always',
+      row: 'room',
       control: select('department', t('staff.filterDepartment'), t('staff.filterAllDepartments'), [
         words.departmentValue,
       ]),
@@ -411,6 +411,16 @@ function FilterBarSample({ name }: { name: string }) {
           />
         }
         filters={filters}
+        // The sample is narrowed (the position is set), so the clear button is drawn; a press unsets what the sample holds.
+        clear={
+          filters.some(({ set }) => set)
+            ? () => {
+                setTyped('');
+                setValues({});
+                setContracts([]);
+              }
+            : undefined
+        }
       />
     </Box>
   );

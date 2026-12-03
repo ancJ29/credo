@@ -3079,7 +3079,12 @@ export const GUIDELINE: {
         {
           prop: 'filters',
           is: 'content',
-          line: 'The filters, each its key, its name, the control that draws it, whether it is set, and where it sits: always in the row, in the row from a PC and in “More” below it, or in “More” only.',
+          line: 'The filters, each its key, its name, the control that draws it, whether it is set, and where it sits: always in the row, in the row from a PC and in “More” below it, in the row unless the clear button is drawn (then as the one from a PC), or in “More” only.',
+        },
+        {
+          prop: 'clear',
+          is: 'content',
+          line: 'What the clear button does; given only while something narrows, and without it the button is not drawn.',
         },
       ],
       decides: [
@@ -3101,6 +3106,7 @@ export const GUIDELINE: {
         '“More” (a sliders icon and the word) is drawn only where filters are left over; a badge on it counts the left-over filters that are set and is hidden at none; its name for a reader of the screen says the count.',
         'The popover stacks the left-over filters, each under its name, full width; a change applies at once; a press outside or Escape closes it and the focus goes back to “More”.',
         'Below 1200 every press in the row and the popover is at least 44 px.',
+        'The clear button (a filter-off icon, named and tipped “Clear filters”) ends the row, outside “More”, and is drawn only while the list passes `clear`.',
       ],
       states: [
         {
@@ -3126,11 +3132,17 @@ export const GUIDELINE: {
           is: 'content',
           line: 'The chips, one a filter: each its key, the filter’s name, the choice’s words where one is set, and what a press does.',
         },
+        {
+          prop: 'clear',
+          is: 'content',
+          line: 'The clear chip’s words and what its press does; given only while something narrows.',
+        },
       ],
       decides: [{ what: 'The gap between chips.', from: [{ table: 'SPACING', key: 'xs' }] }],
       fixes: [
         'One line, scrolling sideways where the chips overflow, its scrollbar hidden.',
         'Its edge fades where more chips lie past it, and the fade goes once the last chip is in view.',
+        'The clear chip leads the row, 44 px tall, a filter-off icon and its words, drawn only while `clear` is given.',
       ],
       states: [
         {

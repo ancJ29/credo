@@ -23,3 +23,21 @@
   background: linear-gradient(to right, transparent, var(--mantine-color-body));
   pointer-events: none;
 }
+
+/* The clear chip: as tall as a filter's chip (rule 26), a plain line, its words in the text colour. */
+.clear {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--credo-border-strong);
+  border-radius: 22px;
+  background: transparent;
+  color: var(--credo-text);
+  font: inherit;
+  font-size: var(--mantine-font-size-sm);
+  white-space: nowrap;
+  cursor: pointer;
+}

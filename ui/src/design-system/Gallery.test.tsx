@@ -1373,18 +1373,19 @@ describe('Gallery', () => {
       bar.getByRole('combobox', { name: words.staff.status }),
       words.staff.statusActive,
     );
-    await choose(
-      userEvent,
-      bar.getByRole('combobox', { name: words.staff.filterDepartment }),
-      SAMPLES.vi.departmentValue,
-    );
-    // the position is set in the sample, so the badge counts it; the popover holds it and the contract type
+    // the position is set in the sample, so the clear button is drawn and the department gives it its room: the badge counts the position, and the popover holds the department, the position and the contract type
+    expect(bar.getByRole('button', { name: words.staff.filtersClear })).toBeDefined();
     await userEvent.click(
       bar.getByRole('button', {
         name: `${words.staff.filterMore} (${words.staff.filterMoreSet.replace('{{count}}', '1')})`,
       }),
     );
     const popover = within(await bar.findByRole('dialog'));
+    await choose(
+      userEvent,
+      popover.getByRole('combobox', { name: words.staff.filterDepartment }),
+      SAMPLES.vi.departmentValue,
+    );
     await choose(userEvent, popover.getByRole('combobox', { name: 'Loại hợp đồng' }), 'Chính thức');
     expect(popover.getAllByText('Chính thức').length).toBeGreaterThan(0);
     await choose(

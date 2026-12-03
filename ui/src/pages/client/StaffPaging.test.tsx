@@ -2,6 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useLocation } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { readable } from '../../../tests/address';
 import { choose } from '../../../tests/choose';
 import { draw } from '../../../tests/render';
 import { atWidth, hideByWidthNow } from '../../../tests/width';
@@ -84,7 +85,7 @@ describe('the staff list’s pages', () => {
     expect(address()).toBe('');
 
     await user.click(screen.getByRole('button', { name: 'Page 2' }));
-    expect(address()).toBe('?page=2');
+    expect(readable(address())).toBe('?{"g":2}');
     expect(tableRows()).toBe(1);
     expect(screen.getByText('21–21 / 21')).toBeTruthy();
     // the foot's whole count stays: none narrows, so the note says the people on the page over everyone
@@ -101,21 +102,21 @@ describe('the staff list’s pages', () => {
       screen.getByRole('combobox', { name: words.staff.status }),
       words.staff.statusAll,
     );
-    await waitFor(() => expect(address()).toBe('?status=all'));
+    await waitFor(() => expect(readable(address())).toBe('?{"s":"all"}'));
     expect(screen.getByText('1–20 / 22')).toBeTruthy();
 
     await user.click(screen.getByRole('button', { name: 'Page 2' }));
-    expect(address()).toBe('?status=all&page=2');
+    expect(readable(address())).toBe('?{"s":"all","g":2}');
     await user.type(screen.getByLabelText(words.staff.search), 'thử 0{Enter}');
-    await waitFor(() => expect(address()).not.toContain('page='));
-    expect(address()).toContain('q=');
+    await waitFor(() => expect(readable(address())).not.toContain('"g"'));
+    expect(readable(address())).toContain('"q"');
 
     await user.clear(screen.getByLabelText(words.staff.search));
     await user.keyboard('{Enter}');
-    await waitFor(() => expect(address()).toBe('?status=all'));
+    await waitFor(() => expect(readable(address())).toBe('?{"s":"all"}'));
     await user.click(screen.getByRole('button', { name: 'Page 2' }));
     await choose(user, screen.getByRole('combobox', { name: words.pager.size }), '50');
-    await waitFor(() => expect(address()).toBe('?status=all&size=50'));
+    await waitFor(() => expect(readable(address())).toBe('?{"s":"all","z":50}'));
     expect(tableRows()).toBe(22);
     expect(screen.queryByRole('button', { name: 'Page 2' })).toBeNull();
   });
@@ -170,7 +171,7 @@ describe('the staff list’s pages', () => {
     await user.click(
       sheet.getByRole('radio', { name: new RegExp(`^${words.staff.noDepartment}`) }),
     );
-    await waitFor(() => expect(address()).toBe('?department=%7E'));
+    await waitFor(() => expect(readable(address())).toBe('?{"d":"~"}'));
     expect(phoneRows()).toBe(1);
     expect(screen.queryByRole('button', { name: /more$/ })).toBeNull();
   });

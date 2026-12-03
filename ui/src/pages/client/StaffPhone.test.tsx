@@ -350,7 +350,8 @@ describe('the staff list on a phone', () => {
     expect(
       screen.getByText(words.staff.shownOf.replace('{{shown}}', '1').replace('{{total}}', '1')),
     ).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: words.staff.filtersClear }));
+    // the clear by the filters comes first; the foot's, which F8 takes away, follows it
+    await user.click(screen.getAllByRole('button', { name: words.staff.filtersClear })[0]);
 
     expect(screen.queryByRole('textbox')).toBeNull();
     expect(chip(words.staff.filterDepartment).getAttribute('data-set')).toBe('false');
@@ -363,7 +364,8 @@ describe('the staff list on a phone', () => {
 
     expect(screen.getByText(words.staff.noMatch)).toBeTruthy();
     expect(screen.queryByRole('heading', { level: 3 })).toBeNull();
-    await user.click(screen.getByRole('button', { name: words.staff.filtersClear }));
+    // the clear by the filters comes first; the foot's, which F8 takes away, follows it
+    await user.click(screen.getAllByRole('button', { name: words.staff.filtersClear })[0]);
 
     await waitFor(() => expect(people()).toHaveLength(7));
     expect(screen.queryByRole('textbox')).toBeNull();
@@ -417,7 +419,8 @@ describe('the staff list on a phone', () => {
 
     expect(screen.getByText(words.staff.noMatch)).toBeTruthy();
     expect(screen.queryByText(words.staff.noLocked)).toBeNull();
-    await user.click(screen.getByRole('button', { name: words.staff.filtersClear }));
+    // the clear by the filters comes first; the foot's, which F8 takes away, follows it
+    await user.click(screen.getAllByRole('button', { name: words.staff.filtersClear })[0]);
 
     await waitFor(() => expect(people()).toEqual(['HHHoàng Gia HuyNhân viên']));
     expect(chip(words.staff.filterDepartment).getAttribute('data-set')).toBe('false');
