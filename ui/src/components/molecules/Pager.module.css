@@ -1,0 +1,28 @@
+/* The wrapper draws no box. */
+.root {
+  display: contents;
+}
+
+/* A list's pager: the range at the start, the pages and the size at the end, wrapping on a narrow screen. */
+.pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mantine-spacing-xs) var(--mantine-spacing-md);
+}
+
+.ends {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mantine-spacing-md);
+}
+
+/* Rule 26: below 1200 every page's number and arrow is a press of at least 44 px. */
+@media (max-width: 74.99em) {
+  .control {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}

@@ -723,6 +723,15 @@ export const vi: Dictionary = {
     another: 'Thêm người khác',
     open: 'Mở hồ sơ',
   },
+  pager: {
+    label: 'Phân trang',
+    range: '{{from}}–{{to}} / {{total}}',
+    size: 'Số dòng mỗi trang',
+    more: 'Xem thêm {{count}}',
+    previous: 'Trang trước',
+    next: 'Trang sau',
+    goTo: 'Trang {{page}}',
+  },
   parts: {
     close: 'Đóng',
     dangerZone: 'Khu vực nguy hiểm',

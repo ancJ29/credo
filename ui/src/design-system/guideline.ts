@@ -3018,6 +3018,40 @@ export const GUIDELINE: {
       used: true,
     },
     {
+      part: 'Pager',
+      takes: [
+        {
+          prop: 'total',
+          is: 'content',
+          line: 'How many rows the list holds in all; with the smallest page or fewer nothing is drawn.',
+        },
+        { prop: 'page', is: 'content', line: 'The page shown, from 1, from a tablet’s width.' },
+        { prop: 'pageSize', is: 'content', line: 'The rows a page holds: 20, 50 or 100.' },
+        { prop: 'shown', is: 'content', line: 'How many rows a phone shows now.' },
+        { prop: 'onPage', is: 'content', line: 'What a press of a page number or an arrow does.' },
+        { prop: 'onSize', is: 'content', line: 'What it does when another page size is chosen.' },
+        {
+          prop: 'onMore',
+          is: 'content',
+          line: 'What a phone’s “more” does: the screen shows 20 more rows.',
+        },
+      ],
+      decides: [{ what: 'The range’s style.', from: [{ table: 'TYPE', key: 'caption' }] }],
+      fixes: [
+        'Drawn under a list, and only while the list holds more rows than the smallest page (20).',
+        'From a tablet’s width: the range over the total at its start, the page numbers and the page size at its end; every press is at least 44 px below 1200.',
+        'On a phone: no numbers, one full-width quiet button with the count left, each press showing 20 more rows; it goes once every row is shown.',
+      ],
+      states: [
+        { name: 'Pages', line: 'The range, the page numbers and the page size.' },
+        { name: 'On a phone', line: 'One “more” button with the count left.' },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/components/molecules/Pager.test.tsx' },
+      followed: 'yes',
+      used: true,
+    },
+    {
       part: 'PickerSheet',
       takes: [
         { prop: 'opened', is: 'meaning', line: 'Whether it is open over its list.' },

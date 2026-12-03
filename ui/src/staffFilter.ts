@@ -9,6 +9,8 @@ import {
 } from '@credo/shared';
 import { formulaHolds, parseFormula } from './formula';
 import { ownValueShown } from './ownValue';
+import { PAGE_SIZE, type PageSize } from './design-system/tokens';
+import { pageOf, sizeOf } from './paging';
 import { phoneOf, unitName } from './staffNames';
 
 /** Who the list holds: people still working (the default), people who left, or everyone. */
@@ -31,6 +33,9 @@ export type Criteria = {
   /** The formula as typed, by the field's key. */
   formulas: Record<string, string>;
   sort: Sort | null;
+  /** The page shown from a tablet's width (from 1) and the rows a page holds; any other narrowing goes back to page 1. */
+  page: number;
+  size: PageSize;
 };
 
 /** The empty cell among the values chosen. No option's value can be it: they are letters, digits, `_` and `-`. */
@@ -76,6 +81,8 @@ export function criteriaOf(params: URLSearchParams): Criteria {
       ),
     ),
     sort: SORTS[params.get('sort') ?? ''] ?? null,
+    page: pageOf(params.get('page')),
+    size: sizeOf(params.get('size')),
   };
 }
 
@@ -106,6 +113,8 @@ export function paramsOf(criteria: Criteria) {
     if (formula.trim()) params.set(`${FORMULA}${key}`, formula);
   }
   if (criteria.sort) params.set('sort', `${criteria.sort.down ? '-' : ''}${criteria.sort.by}`);
+  if (criteria.page > 1) params.set('page', String(criteria.page));
+  if (criteria.size !== PAGE_SIZE) params.set('size', String(criteria.size));
   return params;
 }
 

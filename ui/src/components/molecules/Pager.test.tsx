@@ -1,0 +1,119 @@
+import { readFileSync } from 'node:fs';
+import { fireEvent, screen } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import { atWidth } from '../../../tests/width';
+import { draw } from '../../../tests/render';
+import type { PageSize } from '../../design-system/tokens';
+import { PagerStates } from '../../design-system/PagerStates';
+import { Pager } from './Pager';
+
+/** The pager over `total` rows, its presses spied. */
+function pager(total: number, own: { page?: number; pageSize?: PageSize; shown?: number } = {}) {
+  const calls = { onPage: vi.fn(), onSize: vi.fn(), onMore: vi.fn() };
+  const node = (more: typeof own) => (
+    <Pager total={total} page={1} pageSize={20} shown={20} {...more} {...calls} />
+  );
+  const view = draw(node(own));
+  return { ...calls, view, again: (more: typeof own) => view.rerender(node(more)) };
+}
+
+describe('Pager', () => {
+  it('draws nothing while the list holds the smallest page or fewer, at any width', () => {
+    for (const width of ['wide', 'rows', 'phone'] as const) {
+      atWidth(width);
+      const { view } = pager(20);
+      expect(view.container.querySelector('button, select')).toBeNull();
+      view.unmount();
+    }
+  });
+
+  it('says the range over the total and draws the pages and the page size from a tablet’s width', () => {
+    atWidth('rows');
+    pager(37);
+    expect(screen.getByText('1–20 / 37')).toBeDefined();
+    expect(screen.getByRole('button', { name: 'Page 2' })).toBeDefined();
+    const size = screen.getByRole('combobox', { name: 'Rows per page' });
+    expect([...(size as HTMLSelectElement).options].map((one) => one.value)).toEqual([
+      '20',
+      '50',
+      '100',
+    ]);
+    expect((size as HTMLSelectElement).value).toBe('20');
+    expect(screen.queryByRole('button', { name: /more/ })).toBeNull();
+  });
+
+  it('gives the page pressed, and reads the last page’s range to the total', () => {
+    const { onPage, again } = pager(37);
+    fireEvent.click(screen.getByRole('button', { name: 'Page 2' }));
+    expect(onPage).toHaveBeenCalledWith(2);
+    fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
+    expect(onPage).toHaveBeenCalledTimes(2);
+    again({ page: 2 });
+    expect(screen.getByText('21–37 / 37')).toBeDefined();
+    // a page past the last reads as the last
+    again({ page: 9 });
+    expect(screen.getByText('21–37 / 37')).toBeDefined();
+  });
+
+  it('gives the size chosen, and draws no page numbers where one page holds every row', () => {
+    const { onSize, again } = pager(37);
+    fireEvent.change(screen.getByRole('combobox', { name: 'Rows per page' }), {
+      target: { value: '50' },
+    });
+    expect(onSize).toHaveBeenCalledWith(50);
+    again({ pageSize: 50 });
+    expect(screen.getByText('1–37 / 37')).toBeDefined();
+    expect(screen.queryByRole('button', { name: 'Page 2' })).toBeNull();
+  });
+
+  it('on a phone draws one “more” button with the count left, and no numbers or size', () => {
+    atWidth('phone');
+    const { onMore, again } = pager(37);
+    expect(screen.queryByRole('combobox')).toBeNull();
+    expect(screen.queryByText(/ \/ 37/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Show 17 more' }));
+    expect(onMore).toHaveBeenCalledTimes(1);
+    again({ shown: 40 });
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  it('says the words in Vietnamese', () => {
+    atWidth('phone');
+    const view = draw(
+      <Pager
+        total={37}
+        page={1}
+        pageSize={20}
+        shown={20}
+        onPage={vi.fn()}
+        onSize={vi.fn()}
+        onMore={vi.fn()}
+      />,
+      'vi',
+    );
+    expect(screen.getByRole('button', { name: 'Xem thêm 17' })).toBeDefined();
+    view.unmount();
+  });
+
+  it('keeps every press at least 44 px below 1200', () => {
+    const css = readFileSync(`${import.meta.dirname}/Pager.module.css`, 'utf8');
+    const below = css.slice(css.indexOf('@media (max-width: 74.99em)'));
+    expect(below).toMatch(/\.control\s*\{[^}]*min-width: 44px;[^}]*min-height: 44px;/);
+  });
+
+  it('the gallery’s samples answer their presses: a page, a size back to page 1, and a phone’s “more”', () => {
+    expect(PagerStates.map((state) => state.name)).toEqual(['Pages', 'On a phone']);
+    const view = draw(PagerStates[0].node);
+    fireEvent.click(screen.getByRole('button', { name: 'Page 2' }));
+    expect(screen.getByText('21–37 / 37')).toBeDefined();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Rows per page' }), {
+      target: { value: '50' },
+    });
+    expect(screen.getByText('1–37 / 37')).toBeDefined();
+    view.unmount();
+    atWidth('phone');
+    draw(PagerStates[1].node);
+    fireEvent.click(screen.getByRole('button', { name: 'Show 17 more' }));
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+});
