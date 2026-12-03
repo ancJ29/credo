@@ -3,7 +3,10 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { draw } from '../../../tests/render';
 import { TONES } from '../../design-system/tokens';
+import { DICTIONARIES } from '../../i18n';
 import { DangerZone } from './DangerZone';
+
+const words = DICTIONARIES.en.parts;
 
 const rows = (lock: () => void, remove: () => void) => [
   { title: 'Lock the account', line: 'Disable the sign-in', icon: <svg />, onAct: lock },
@@ -14,7 +17,7 @@ describe('DangerZone', () => {
   it('draws its title in capitals in the danger tone, in a card of the danger tone’s tint and edge', () => {
     draw(<DangerZone rows={rows(vi.fn(), vi.fn())} />);
 
-    const title = screen.getByRole('heading', { name: 'Danger zone', level: 3 });
+    const title = screen.getByRole('heading', { name: words.dangerZone, level: 3 });
     expect(title.getAttribute('style')).toContain('text-transform: uppercase');
     expect(title.getAttribute('style')).toContain(`--mantine-color-${TONES.danger}`);
     const card = title.closest('section')!;
@@ -28,7 +31,7 @@ describe('DangerZone', () => {
     const remove = vi.fn();
     const { container } = draw(<DangerZone rows={rows(lock, remove)} />);
 
-    const card = screen.getByRole('heading', { name: 'Danger zone' }).closest('section')!;
+    const card = screen.getByRole('heading', { name: words.dangerZone }).closest('section')!;
     expect(within(card).getByText('Disable the sign-in')).toBeTruthy();
     expect(within(card).getByText('Remove for good')).toBeTruthy();
     expect(container.querySelectorAll('[data-variant="dashed"]')).toHaveLength(1);
