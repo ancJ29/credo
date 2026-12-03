@@ -1412,8 +1412,8 @@ export const ENTRIES: Entry[] = [
     name: 'Fold',
     kind: 'Forms',
     description:
-      'A folded block of a form, closed until a press opens it: its title, which names the press, and a line naming what it holds, which describes it, over what is inside.',
-    props: 'title: string · line: string · children: ReactNode',
+      'A folded block of a form, closed until a press opens it: its title, which names the press, and, where it is given, a line naming what it holds, which describes it, over what is inside.',
+    props: 'title: string · line?: string · children: ReactNode',
     useWhen: [
       'A form asks a few fields always and keeps the rest for those who need them: fold the rest and say in its line what it holds.',
     ],
@@ -2339,9 +2339,9 @@ export const ENTRIES: Entry[] = [
     name: 'SaveBar',
     kind: 'Overlays',
     description:
-      "The bar a form shows while it holds unsaved changes: how many, in whom or in which group, which fields, why it cannot be saved yet if so, Undo (quiet) and the one Save, one word at every width. It is pinned to the foot of the screen, above a phone's menu bar, and the page is padded by its height, so it covers no box.",
+      "The bar a form shows while it holds unsaved changes: how many, which fields, why it cannot be saved yet if so, Undo (quiet) and the one Save, one word at every width. It is pinned to the foot of the screen, above a phone's menu bar, and the page is padded by its height, so it covers no box.",
     props:
-      'subject: string · fields: readonly string[] · problem: string | null · busy: boolean · onUndo: () => void',
+      'fields: readonly string[] · problem: string | null · busy: boolean · onUndo: () => void',
     useWhen: [
       'A form is edited in place and its changes are saved together: a settings group, a person’s profile.',
     ],

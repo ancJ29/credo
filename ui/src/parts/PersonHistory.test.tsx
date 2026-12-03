@@ -188,7 +188,8 @@ describe('the history tab of a person’s page', () => {
       await open();
       await userEvent.click(await by());
 
-      expect(await screen.findByText(words.history.emptyBy)).toBeTruthy();
+      const lines = await screen.findAllByText(words.history.emptyBy);
+      expect(lines.some((line) => !hidden(line))).toBe(true);
     });
 
     it('names the other person an act was on as a link to their page, and shows the act alone for one the staff copy lacks', async () => {
@@ -252,7 +253,8 @@ describe('the history tab of a person’s page', () => {
       expect(alerts.map((alert) => alert.textContent)).toEqual([words.history.failed]);
       await userEvent.click(screen.getByRole('button', { name: words.history.open }));
 
-      expect(await screen.findByText(words.history.emptyBy)).toBeTruthy();
+      const lines = await screen.findAllByText(words.history.emptyBy);
+      expect(lines.some((line) => !hidden(line))).toBe(true);
       expect(api.personHistoryBy).toHaveBeenCalledTimes(2);
     });
 

@@ -876,10 +876,10 @@ describe('a person added', () => {
     expect(dialog.getByRole('heading', { name: new RegExp(words.addPerson.title) })).toBeTruthy();
     expect(await rowOf('Nguyễn Thị Lan')).toBeTruthy();
     expect(dialog.getByText(words.addPerson.passwordNote)).toBeTruthy();
-    // the fold names what this company keeps in it, and is closed
+    // the fold is closed, and says no more than its title
     const fold = dialog.getByRole('button', { name: new RegExp(words.addPerson.more) });
     expect(fold.getAttribute('aria-expanded')).toBe('false');
-    expect(fold.textContent).toContain(words.addPerson.note);
+    expect(fold.textContent).toBe(words.addPerson.more);
   });
 
   it('F19: the department and position selects say what the list says for no one, not “none”', async () => {

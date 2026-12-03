@@ -137,9 +137,9 @@ describe('the company’s optional fields', () => {
     await user.type(await screen.findByLabelText(starting(words.addPerson.name)), 'Mai Linh');
     expect(screen.queryByLabelText(words.addPerson.personalPhone)).toBeNull();
     expect(screen.queryByLabelText('Contract type')).toBeNull();
-    // nothing the company keeps is folded for them but the note
+    // the fold says no more than its title
     expect(screen.getByRole('button', { name: new RegExp(words.addPerson.more) }).textContent).toBe(
-      `${words.addPerson.more}${words.addPerson.note}`,
+      words.addPerson.more,
     );
 
     await user.click(screen.getByRole('button', { name: words.addPerson.submit }));
