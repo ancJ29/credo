@@ -142,7 +142,7 @@ export const en = {
     groupsCompany: 'Company',
     groupsOperations: 'Operations',
     coming: 'Coming soon',
-    comingText: "Settings for {{group}} aren't available yet. They will appear here once ready.",
+    comingText: 'No settings for {{group}} yet.',
     unsaved: '● Unsaved',
     summaryBranding: '{{name}} · {{colour}}',
     summaryDefault: '{{name}} (default)',

@@ -141,7 +141,7 @@ export const vi: Dictionary = {
     groupsCompany: 'Công ty',
     groupsOperations: 'Nghiệp vụ',
     coming: 'Sắp ra mắt',
-    comingText: 'Cài đặt cho {{group}} chưa sẵn sàng. Chúng sẽ hiển thị tại đây khi hoàn tất.',
+    comingText: 'Chưa có cài đặt cho {{group}}.',
     unsaved: '● Chưa lưu',
     summaryBranding: '{{name}} · {{colour}}',
     summaryDefault: '{{name}} (mặc định)',
