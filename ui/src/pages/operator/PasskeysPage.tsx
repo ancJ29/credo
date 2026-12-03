@@ -32,6 +32,7 @@ export function PasskeysPage({
 }: OperatorPageProps & { passkeys: Passkeys }) {
   const { t } = useTranslation();
   const onPhone = usePhone();
+  const columns = columnWidths?.('passkeys');
   const loaded = useLoad(['operator-passkeys'], () => api.operatorPasskeys(), { onSignedOut });
   const [changed, setChanged] = useState<PasskeyItem[] | null>(null);
   const [busy, setBusy] = useState(false);
@@ -106,6 +107,8 @@ export function PasskeysPage({
       <PasskeyList
         passkeys={list}
         busy={busy}
+        widths={columns?.widths}
+        onWidths={columns?.keep}
         onRename={rename}
         onRemove={(passkey) => remove(passkey.id)}
         removal={{

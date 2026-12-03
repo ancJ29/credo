@@ -208,7 +208,13 @@ function ConsoleBody({ api, device, passkeys, build, test }: Props) {
             <Routes key={round}>
               <Route
                 path="/operator/clients"
-                element={<ClientsPage api={pageApi} onSignedOut={refused} />}
+                element={
+                  <ClientsPage
+                    api={pageApi}
+                    columnWidths={device.columnWidths}
+                    onSignedOut={refused}
+                  />
+                }
               />
               <Route
                 path="/operator/clients/new"
@@ -244,7 +250,14 @@ function ConsoleBody({ api, device, passkeys, build, test }: Props) {
               />
               <Route
                 path="/operator/operators"
-                element={<OperatorsPage api={pageApi} passkeys={passkeys} onSignedOut={refused} />}
+                element={
+                  <OperatorsPage
+                    api={pageApi}
+                    columnWidths={device.columnWidths}
+                    passkeys={passkeys}
+                    onSignedOut={refused}
+                  />
+                }
               />
               <Route
                 path="/operator/operators/new"
@@ -254,7 +267,14 @@ function ConsoleBody({ api, device, passkeys, build, test }: Props) {
               />
               <Route
                 path="/operator/passkeys"
-                element={<PasskeysPage api={pageApi} passkeys={passkeys} onSignedOut={refused} />}
+                element={
+                  <PasskeysPage
+                    api={pageApi}
+                    columnWidths={device.columnWidths}
+                    passkeys={passkeys}
+                    onSignedOut={refused}
+                  />
+                }
               />
               <Route
                 path="/operator/services"

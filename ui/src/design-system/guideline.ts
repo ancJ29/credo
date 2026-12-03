@@ -1235,9 +1235,14 @@ export const GUIDELINE: {
           line: 'The cells of a total line, one for each column; none draws no line.',
         },
         {
-          prop: 'storeAs',
+          prop: 'widths',
           is: 'content',
-          line: 'Where this device keeps the columns’ widths; none leaves the columns unresizable.',
+          line: 'The columns’ widths this device kept, by each column’s key; a key no column has is ignored.',
+        },
+        {
+          prop: 'onWidths',
+          is: 'content',
+          line: 'How the page keeps the widths once a drag ends; none leaves the columns unresizable.',
         },
       ],
       decides: [
@@ -1253,7 +1258,7 @@ export const GUIDELINE: {
       fixes: [
         'A number’s side: a column that holds a number has its heading, cells and total at the right.',
         'A one-line column (a phone number, a status) never wraps its heading or cells; the table’s scroll takes what the width cannot.',
-        'Given `storeAs`, each heading has a grip on its right edge (drag, double-click to reset, arrow keys, Home to reset) and the widths are kept in this device’s storage only, never sent; no column is narrower than its longest heading word.',
+        'Given `onWidths`, each heading has a grip on its right edge (drag, double-click to reset, arrow keys, Home to reset) and the widths are kept in this device’s storage only, never sent; no column is narrower than its longest heading word.',
         'A column with a control keeps each part of its heading, between “ · ”, whole on one line, and the control follows the last word.',
         'Its rows under the pointer: every row lit, at the theme’s colour.',
         'Its table sits in `TableScroll`, which writes the least width; no screen writes one.',
@@ -2279,9 +2284,14 @@ export const GUIDELINE: {
           line: 'The control after the person heading (a column menu); none draws none.',
         },
         {
-          prop: 'storeAs',
+          prop: 'widths',
           is: 'content',
-          line: 'Where this device keeps the columns’ widths; none leaves the columns unresizable.',
+          line: 'The columns’ widths this device kept, by each column’s key; a key no column has is ignored.',
+        },
+        {
+          prop: 'onWidths',
+          is: 'content',
+          line: 'How the page keeps the widths once a drag ends; none leaves the columns unresizable.',
         },
         {
           prop: 'items',

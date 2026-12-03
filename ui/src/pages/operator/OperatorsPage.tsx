@@ -30,6 +30,7 @@ export function OperatorsPage({
   const language = i18n.language as Language;
   const navigate = useNavigate();
   const onPhone = usePhone();
+  const columns = columnWidths?.('operators');
   const loaded = useLoad(['operators'], () => api.listOperators(), { onSignedOut });
   const operators = loaded.data ?? [];
   const [acting, setActing] = useState<Acting>(null);
@@ -107,6 +108,8 @@ export function OperatorsPage({
       onRetry={loaded.reload}
     >
       <RecordList
+        widths={columns?.widths}
+        onWidths={columns?.keep}
         words={{
           person: t('team.colName'),
           status: t('team.colState'),

@@ -453,6 +453,7 @@ function ClientAppBody({
     today,
     shrink,
     lists: device.listKeep(who.name),
+    columnWidths: device.columnWidths,
   });
 
   const landing = !user && qr !== null && qrStatus !== 'done';

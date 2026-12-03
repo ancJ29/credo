@@ -10,27 +10,30 @@ import {
 import { useTranslation } from 'react-i18next';
 import { WEIGHTS } from '../../design-system/tokens';
 import { TableScroll } from '../atoms/TableScroll';
-import { leastWidth, readWidths, writeWidths } from '../atoms/columnWidths';
 import classes from './DataTable.module.css';
 
 // What an arrow key moves a column's edge by.
 const STEP = 16;
 
-/** A table of rows under headings, in a scrolling frame: numbers at the right, a one-line column (a phone number, a status) kept on one line, an optional total line in bold, every row lit under the pointer; a column may carry a control after its heading, its parts kept whole; given a place to keep them (`storeAs`), each heading has a grip on its right edge that resizes the column, the widths kept on this device only. It takes its words as props. */
+/** A table of rows under headings, in a scrolling frame: numbers at the right, a one-line column (a phone number, a status) kept on one line, an optional total line in bold, every row lit under the pointer; a column may carry a control after its heading, its parts kept whole; given the widths kept and a way to keep them (`widths`, `onWidths`), each heading has a grip on its right edge that resizes the column, the page keeping them on this device only. It takes its words as props. */
 export function DataTable({
   columns,
   rows,
   total,
-  storeAs,
+  widths: kept,
+  onWidths,
 }: {
   columns: Column[];
   rows: Row[];
   total?: ReactNode[];
-  storeAs?: string;
+  widths?: Record<string, number>;
+  onWidths?: (widths: Record<string, number>) => void;
 }) {
   const { t } = useTranslation();
   const ids = columns.map(({ id, heading }) => id ?? heading);
-  const [widths, setWidths] = useState(() => (storeAs ? readWidths(storeAs, ids) : {}));
+  const [widths, setWidths] = useState(() =>
+    Object.fromEntries(Object.entries(kept ?? {}).filter(([id]) => ids.includes(id))),
+  );
   // The drag in hand: the column, where the pointer started and the width then; and the widths as the drag ends.
   const drag = useRef<{ id: string; x: number; from: number } | null>(null);
   const latest = useRef(widths);
@@ -38,7 +41,7 @@ export function DataTable({
   const set = (next: Record<string, number>, keep: boolean) => {
     latest.current = next;
     setWidths(next);
-    if (keep && storeAs) writeWidths(storeAs, next);
+    if (keep) onWidths?.(next);
   };
   const least = (at: number) =>
     columns[at].least ?? leastWidth(columns[at].heading, columns[at].control !== undefined);
@@ -74,7 +77,7 @@ export function DataTable({
           drag.current = null;
           setDragging(null);
           // a grip is drawn only where there is a place to keep the widths
-          writeWidths(storeAs!, latest.current);
+          onWidths!(latest.current);
         }}
         onDoubleClick={() => {
           const { [ids[at]]: _gone, ...rest } = latest.current;
@@ -106,7 +109,7 @@ export function DataTable({
                 ta={number ? 'right' : undefined}
                 style={{
                   ...lineOf(oneLine),
-                  ...(storeAs
+                  ...(onWidths
                     ? {
                         position: 'relative',
                         ...(widths[ids[at]] !== undefined
@@ -119,7 +122,7 @@ export function DataTable({
                 }}
               >
                 {control ? <Heading words={heading} control={control} wrap={give} /> : heading}
-                {storeAs && grip(at)}
+                {onWidths && grip(at)}
               </Table.Th>
             ))}
           </Table.Tr>
@@ -215,3 +218,10 @@ const GIVING = {
 
 /** A row: its key, and one cell for each column, a name that opens a page being a link. */
 type Row = { key: string; cells: ReactNode[] };
+
+/** The least width of a column: no part of its heading is cut (the longest word, or part between “ · ” where the heading has a control, and room for the control and the padding), and never under 72. */
+export function leastWidth(heading: string, hasControl: boolean) {
+  const words = hasControl ? heading.split(' · ') : heading.split(/\s+/);
+  const longest = Math.max(...words.map((word) => word.length));
+  return Math.max(72, Math.ceil(longest * 9) + (hasControl ? 56 : 32));
+}

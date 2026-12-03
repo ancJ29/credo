@@ -13,6 +13,41 @@ const KEYS = {
 
 type Store = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 
+/** What a table's column widths on this device are: the widths kept, by the column's key in pixels, and the way to keep them again. */
+export type ColumnWidths = {
+  widths: Record<string, number>;
+  keep: (widths: Record<string, number>) => void;
+};
+
+/** The widths kept under `key`: a width that is not a sensible number is ignored; storage that is broken or denied gives none. */
+function readWidths(storage: Store, key: string): Record<string, number> {
+  try {
+    const stored: unknown = JSON.parse(storage.getItem(key) ?? '{}');
+    if (typeof stored !== 'object' || stored === null) return {};
+    return Object.fromEntries(
+      Object.entries(stored).filter(
+        (entry): entry is [string, number] =>
+          typeof entry[1] === 'number' &&
+          Number.isFinite(entry[1]) &&
+          entry[1] > 0 &&
+          entry[1] < 4000,
+      ),
+    );
+  } catch {
+    return {};
+  }
+}
+
+/** Keeps the widths under `key`; none kept removes the entry. A storage that refuses is not an error: the widths last this visit only. */
+function writeWidths(storage: Store, key: string, widths: Record<string, number>) {
+  try {
+    if (Object.keys(widths).length === 0) storage.removeItem(key);
+    else storage.setItem(key, JSON.stringify(widths));
+  } catch {
+    // the widths last this visit only
+  }
+}
+
 const languageOf = (kept: string | null) => LANGUAGES.find((language) => language === kept) ?? null;
 
 /** What this device keeps between visits: the id it minted once, the client it was linked to, the
@@ -75,6 +110,20 @@ export function createDeviceStore(
     sweepLists: () => {
       sweepLists(storage, now);
       sweepLists(tabStorage, now);
+    },
+    /** A table's column widths on this device: by the company's code (the operator's own pages have none) and the table. The device alone keeps them; nothing is sent. */
+    columnWidths: (table: string): ColumnWidths => {
+      let company: string | null = null;
+      try {
+        company = storage.getItem(KEYS.client);
+      } catch {
+        // storage that is denied leaves the operator's key; the widths are then not read either
+      }
+      const key = `credo.columns.${company ?? 'operator'}.${table}`;
+      return {
+        widths: readWidths(storage, key),
+        keep: (widths) => writeWidths(storage, key, widths),
+      };
     },
     /** Whether the side menu shows on a PC: it does, until a person hides it. */
     menuShown: () => storage.getItem(KEYS.menu) !== 'hidden',

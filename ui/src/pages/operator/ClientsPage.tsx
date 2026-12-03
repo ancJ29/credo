@@ -20,11 +20,13 @@ import { ListTitleRow } from '../../parts/ListTitleRow';
 import { usePhone } from '../../usePhone';
 
 /** The clients on this stack, newest first as the BFF answers, as the records of a list at every width: the name with its code, the box and the day, one press that copies the client's sign-in link and the company's page (its name opens it too) and the delete (last, in the danger tone) in a menu. Above them, the sign-ups waiting for approval, drawn the same: "Approve" the main act and refusing in the menu, asked in a dialog. */
-export function ClientsPage({ api, onSignedOut }: OperatorPageProps) {
+export function ClientsPage({ api, onSignedOut, columnWidths }: OperatorPageProps) {
   const { t, i18n } = useTranslation();
   const language = i18n.language as Language;
   const navigate = useNavigate();
   const onPhone = usePhone();
+  const waitingColumns = columnWidths?.('clients');
+  const clientColumns = columnWidths?.('clientsOther');
   const loaded = useLoad(['clients'], () => api.listClients(), { onSignedOut });
   const clients = loaded.data ?? [];
   const [waiting, setWaiting] = useState<WaitingSignUp[]>([]);
@@ -193,6 +195,8 @@ export function ClientsPage({ api, onSignedOut }: OperatorPageProps) {
         <Stack gap="sm">
           <Title order={3}>{t('operator.waitingTitle')}</Title>
           <RecordList
+            widths={waitingColumns?.widths}
+            onWidths={waitingColumns?.keep}
             words={words}
             columns={[
               { id: 'contact', heading: t('operator.colContact') },
@@ -231,6 +235,8 @@ export function ClientsPage({ api, onSignedOut }: OperatorPageProps) {
           <Stack gap="sm">
             {waiting.length > 0 && <Title order={3}>{t('operator.activeTitle')}</Title>}
             <RecordList
+              widths={clientColumns?.widths}
+              onWidths={clientColumns?.keep}
               words={words}
               columns={[
                 { id: 'box', heading: t('operator.colBox') },

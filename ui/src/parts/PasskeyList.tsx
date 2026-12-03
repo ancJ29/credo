@@ -4,7 +4,6 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Tag } from '../components/atoms/Tag';
 import { RecordList, type RecordItem } from '../components/organisms/RecordList';
-import { columnsKey } from '../columnsKey';
 import { dayOf } from '../day';
 import { ICON_SIZES } from '../design-system/tokens';
 import { passkeyName } from '../passkeys';
@@ -19,6 +18,8 @@ export function PasskeyList({
   onRemove,
   removal,
   opened,
+  widths,
+  onWidths,
 }: {
   passkeys: PasskeyItem[];
   busy: boolean;
@@ -27,6 +28,9 @@ export function PasskeyList({
   removal: { confirm: string; lines: string[] };
   /** A dialog the list draws already open, for a sample of it: the key's id and which dialog. */
   opened?: { id: string; dialog: 'remove' | 'rename' };
+  /** The table's column widths this device kept and how to keep them; none leaves the columns unresizable. */
+  widths?: Record<string, number>;
+  onWidths?: (widths: Record<string, number>) => void;
 }) {
   const { t, i18n } = useTranslation();
   const language = i18n.language as Language;
@@ -72,7 +76,8 @@ export function PasskeyList({
   return (
     <>
       <RecordList
-        storeAs={columnsKey('passkeys')}
+        widths={widths}
+        onWidths={onWidths}
         words={{
           person: t('passkey.colKey'),
           status: '',

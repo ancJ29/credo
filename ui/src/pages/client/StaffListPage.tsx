@@ -74,7 +74,6 @@ import {
 } from '../../staffFilter';
 import { writeState } from '../../addressState';
 import { parseFormula } from '../../formula';
-import { columnsKey } from '../../columnsKey';
 import { ICON_SIZES } from '../../design-system/tokens';
 import { emailActKey } from '../../emailAct';
 import { ActionButton } from '../../components/atoms/ActionButton';
@@ -154,6 +153,7 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
   const written = useRef<{ address: string; criteria: Criteria }[]>([]);
   const address = params.toString();
   // What the list remembers of its narrowing for this person (read when the address is set from outside, written at each narrowing).
+  const widthKeep = page.columnWidths?.('staff');
   const keep = useRef(page.lists);
   const setAddress = useRef(setParams);
   useEffect(() => {
@@ -920,7 +920,8 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
             noMatch
           ) : (
             <RecordList
-              storeAs={columnsKey('staff')}
+              widths={widthKeep?.widths}
+              onWidths={widthKeep?.keep}
               words={{
                 person: t('staff.colPerson'),
                 status: t('staff.colStatus'),
