@@ -1,4 +1,5 @@
 import {
+  DEVICE_HEADER,
   type CStorageClient,
   clientLinkPath,
   recordKeys,
@@ -128,7 +129,7 @@ describe('3: an approval makes the company with the root’s chosen password, an
     const door = await scoped(t.app, 'phu-quy').inject({
       method: 'GET',
       url: '/api/auth/methods',
-      headers: { 'x-device-id': DEVICE },
+      headers: { [DEVICE_HEADER]: DEVICE },
     });
     expect(door.json()).toEqual({ code: true, email: false, qr: false, passkey: false });
     expect(await t.client.getRecord(recordKeys.signUp('phu-quy'))).toBeNull();

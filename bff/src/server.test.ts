@@ -3,6 +3,7 @@ import { freePort, freshTenant, startCStorage, type RunningCStorage } from '../t
 import { CODE, ORIGIN, ROOT, scoped, seedTenant, signIn, withAuth } from '../tests/tenant';
 import { randomBytes } from 'node:crypto';
 import {
+  DEVICE_HEADER,
   customerRoutes,
   readEntriesByTarget,
   recordKeys,
@@ -50,7 +51,7 @@ describe('the BFF as a process runs it', () => {
         method: 'POST',
         headers: {
           'content-type': 'application/json',
-          'x-device-id': 'device-aaaa-0001',
+          [DEVICE_HEADER]: 'device-aaaa-0001',
           'x-client-code': CODE,
           'x-front-door-key': DOOR,
         },

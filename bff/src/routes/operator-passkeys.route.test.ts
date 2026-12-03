@@ -1,7 +1,9 @@
 import {
+  DEVICE_HEADER,
   type CStorageClient,
   joinOptionsReplySchema,
   operatorMeReplySchema,
+  passkeyRoutes,
   passkeyListReplySchema,
   optionsReplySchema,
   recordKeys,
@@ -12,6 +14,7 @@ import {
   storedSessionSchema,
 } from '@credo/shared';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
+import { IPHONE, WINDOWS } from '../../tests/agents';
 import { SoftwareAuthenticator } from '../../tests/authenticator';
 import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
 import {
@@ -323,7 +326,7 @@ describe('A link’s token is 32 random bytes, kept as its hash, one live link f
     const sent = await t.app.inject({
       method: 'POST',
       url: `/api/operator/join/options?link=${token}`,
-      headers: { 'x-device-id': DEVICE },
+      headers: { [DEVICE_HEADER]: DEVICE },
     });
     expect(sent.statusCode).toBe(400);
   });
@@ -457,7 +460,7 @@ describe('An operator may hold several passkeys, add one and remove one, never t
     );
     const remove = await t.app.inject({
       method: 'DELETE',
-      url: `/api/operator/passkeys/${op.authenticator.id}`,
+      url: passkeyRoutes.one(op.authenticator.id),
       headers: withAuth(op.authId),
     });
     expect([add.statusCode, remove.statusCode]).toEqual([400, 400]);
@@ -525,7 +528,7 @@ describe('An operator may hold several passkeys, add one and remove one, never t
     for (const confirm of [mine, foreign]) {
       const sent = await t.app.inject({
         method: 'DELETE',
-        url: `/api/operator/passkeys/${second.id}`,
+        url: passkeyRoutes.one(second.id),
         headers: withAuth(op.authId),
         payload: { confirm },
       });
@@ -644,11 +647,6 @@ describe('An operator who lost every passkey uses a new-passkey link, which repl
   });
 });
 
-const IPHONE =
-  'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1';
-const WINDOWS =
-  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
-
 const listOf = async (t: Awaited<ReturnType<typeof bffOn>>, authId: string) =>
   passkeyListReplySchema.parse(
     (
@@ -668,7 +666,7 @@ const renameWith = (
 ) =>
   t.app.inject({
     method: 'PUT',
-    url: `/api/operator/passkeys/${id}`,
+    url: passkeyRoutes.one(id),
     headers: authId ? withAuth(authId) : {},
     payload: payload as object,
   });
@@ -968,7 +966,7 @@ describe('Each ceremony is checked against APP_ORIGIN, with user verification', 
     const sent = await t.app.inject({
       method: 'POST',
       url: '/api/operator/passkey/sign-in',
-      headers: { 'x-device-id': DEVICE, host: 'evil.example' },
+      headers: { [DEVICE_HEADER]: DEVICE, host: 'evil.example' },
       payload: { token: reply.token, response: op.authenticator.authenticate(reply.options) },
     });
     expect(sent.statusCode).toBe(200);

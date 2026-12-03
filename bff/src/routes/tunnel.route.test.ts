@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import {
+  DEVICE_HEADER,
   type BodyEncoding,
   type CStorageClient,
   employeeDocSchema,
@@ -64,7 +65,7 @@ async function through(
     bodyEncoding,
     ...(activity ? { activity: activity.client } : {}),
   });
-  const base = { 'x-client-code': t.code, 'x-device-id': 'device-aaaa-0001' };
+  const base = { 'x-client-code': t.code, [DEVICE_HEADER]: 'device-aaaa-0001' };
   const call = async (
     method: TunnelRequest['method'],
     path: string,
@@ -177,7 +178,7 @@ describe('A tunnelled call answers what it answers plain', () => {
     const t = await staffTenant(cs);
     const added = await personCalls.added(t.rootCall);
     const id = added.employee.employee.id;
-    const headers = { 'x-client-code': t.code, 'x-device-id': 'd', 'x-auth-id': t.root };
+    const headers = { 'x-client-code': t.code, [DEVICE_HEADER]: 'd', 'x-auth-id': t.root };
     const save = (version: string, name: string, as: Record<string, string>) => ({
       method: 'PUT' as const,
       path: `/api/employees/${id}`,
@@ -277,14 +278,14 @@ describe('The tunnel makes the inner call as the outer one was made', () => {
     const app = probed('on');
     const { answer } = await tunnelled(
       app,
-      { method: 'POST', path: '/api/probe', headers: { 'x-device-id': 'd1' }, body: { a: 1 } },
+      { method: 'POST', path: '/api/probe', headers: { [DEVICE_HEADER]: 'd1' }, body: { a: 1 } },
       { 'x-front-door-key': 'door', 'user-agent': 'A Browser', 'x-other': 'no' },
     );
     expect(answer?.status).toBe(200);
     const inner = (JSON.parse(answer!.text) as { headers: Record<string, string> }).headers;
     expect(inner['x-front-door-key']).toBe('door');
     expect(inner['user-agent']).toBe('A Browser');
-    expect(inner['x-device-id']).toBe('d1');
+    expect(inner[DEVICE_HEADER]).toBe('d1');
     expect(inner['x-other']).toBeUndefined();
     expect(inner['content-type']).toBe('application/json');
     await app.close();

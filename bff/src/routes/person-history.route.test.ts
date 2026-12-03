@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import {
+  DEVICE_HEADER,
   type ActivityClient,
   ActivityError,
   employeeRoutes,
@@ -231,7 +232,7 @@ describe('A person’s history is what was done to them, newest first, each act 
     const changed = await t.app.inject({
       method: 'PUT',
       url: '/api/auth/password',
-      headers: { ...withAuth(own.authId), 'x-device-id': DEVICE },
+      headers: { ...withAuth(own.authId), [DEVICE_HEADER]: DEVICE },
       payload: { current: own.password, password: 'Own-new-pass-77!' },
     });
     expect(changed.statusCode).toBe(200);

@@ -1,5 +1,11 @@
 import { randomBytes } from 'node:crypto';
-import { scrambleJson, TUNNEL_TYPE, tunnelAnswerSchema, unscrambleJson } from '@credo/shared';
+import {
+  DEVICE_HEADER,
+  scrambleJson,
+  TUNNEL_TYPE,
+  tunnelAnswerSchema,
+  unscrambleJson,
+} from '@credo/shared';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { freePort, freshTenant, startCStorage, type RunningCStorage } from '../tests/c-storage';
 import { CODE, ORIGIN, ROOT, seedTenant } from '../tests/tenant';
@@ -198,7 +204,7 @@ describe('the Lambda entry', () => {
         path: '/api/auth/sign-in',
         headers: {
           'content-type': 'application/json',
-          'x-device-id': 'device-aaaa-0001',
+          [DEVICE_HEADER]: 'device-aaaa-0001',
           'x-client-code': CODE,
         },
         body: JSON.stringify(ROOT),
@@ -214,7 +220,7 @@ describe('the Lambda entry', () => {
         path: '/api/auth/sign-in',
         headers: {
           'content-type': 'application/json',
-          'x-device-id': 'device-aaaa-0001',
+          [DEVICE_HEADER]: 'device-aaaa-0001',
           'x-client-code': CODE,
         },
         body: JSON.stringify({ ...ROOT, password: 'not the password' }),
