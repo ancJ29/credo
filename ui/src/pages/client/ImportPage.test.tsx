@@ -380,6 +380,21 @@ describe('the import page', () => {
     },
   );
 
+  it('When a call is refused as a sign-out, the staff is not read again', async () => {
+    const { api } = openApp('/staff/import', {
+      override: (spied) => {
+        spied.importEmployees.mockImplementation(() => Promise.reject(new ApiError(401)));
+      },
+    });
+    await chooseAndRead(await staffFile([{ name: 'Một' }]));
+    await userEvent.click(
+      await screen.findByRole('button', { name: words.import.add.replace('{{count}}', '1') }),
+    );
+
+    await waitFor(() => expect(api.importEmployees).toHaveBeenCalledTimes(1));
+    expect(api.listEmployees).toHaveBeenCalledTimes(1);
+  });
+
   it('refuses in the preview a code that is the root’s own sign-in name, as a code already given', async () => {
     openApp('/staff/import');
     await chooseAndRead(await staffFile([{ name: 'Một', code: 'root' }, { name: 'Hai' }]));
