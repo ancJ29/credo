@@ -1,7 +1,6 @@
 // @vitest-environment node
 import { readdirSync, readFileSync } from 'node:fs';
 import {
-  DEMO_COLLEAGUE_ID,
   DEMO_CUSTOMERS,
   DEMO_EMPLOYEES,
   DEMO_PRODUCTS,
