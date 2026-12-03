@@ -4,11 +4,10 @@ import { ActionRow } from '../../components/atoms/ActionRow';
 import { type SubmitEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router';
-import type { Api } from '../../api';
 import { CopyText } from '../../components/molecules/CopyText';
 import { companyAddress } from '../../companyGroups';
 import { Loaded } from '../../frame/Loaded';
-import { refusal, useLoad } from '../../page';
+import { refusal, useLoad, type OperatorPageProps } from '../../page';
 import { PasskeyNotGiven, type Passkeys } from '../../passkeys';
 import { touch } from '../../touch';
 import { TYPE } from '../../design-system/tokens';
@@ -17,8 +16,6 @@ import { PageState } from '../../components/organisms/PageState';
 import { ActionButton } from '../../components/atoms/ActionButton';
 import { Panel } from '../../components/organisms/Panel';
 import { PageShell } from '../../parts/PageShell';
-
-type Props = { api: Api; passkeys: Passkeys; onSignedOut: () => void };
 
 type Problem = 'code' | 'invalid' | 'mismatch' | 'notGiven' | 'failed';
 
@@ -36,7 +33,11 @@ const PROBLEM = {
  * staff rule, or none for the app to make one, and a fresh touch of the operator's passkey. What
  * the app made is held in this page's state alone and shown once; a typed one is never shown.
  */
-export function RootPasswordPage({ api, passkeys, onSignedOut }: Props) {
+export function RootPasswordPage({
+  api,
+  passkeys,
+  onSignedOut,
+}: OperatorPageProps & { passkeys: Passkeys }) {
   const { t } = useTranslation();
   const { code = '' } = useParams();
   const loaded = useLoad(['clients'], () => api.listClients(), { onSignedOut });

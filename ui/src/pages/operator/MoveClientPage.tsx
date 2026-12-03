@@ -4,10 +4,9 @@ import { ActionRow } from '../../components/atoms/ActionRow';
 import { type SubmitEvent, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router';
-import { type Api } from '../../api';
 import { companyAddress } from '../../companyGroups';
 import { Loaded } from '../../frame/Loaded';
-import { refusal, useLoad } from '../../page';
+import { refusal, useLoad, type OperatorPageProps } from '../../page';
 import { PasskeyNotGiven, type Passkeys } from '../../passkeys';
 import { BoxChoice } from '../../parts/BoxChoice';
 import { touch } from '../../touch';
@@ -18,10 +17,8 @@ import { ActionButton } from '../../components/atoms/ActionButton';
 import { Panel } from '../../components/organisms/Panel';
 import { PageShell } from '../../parts/PageShell';
 
-type Props = {
-  api: Api;
+type Props = OperatorPageProps & {
   passkeys: Passkeys;
-  onSignedOut: () => void;
   /** How the page waits the seconds an answer names; the clock unless a test hands another. */
   wait?: (ms: number) => Promise<void>;
 };

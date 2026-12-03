@@ -3,7 +3,6 @@ import { Stack } from '@mantine/core';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router';
-import type { Api } from '../../api';
 import { ActionButton } from '../../components/atoms/ActionButton';
 import { PageState } from '../../components/organisms/PageState';
 import {
@@ -16,11 +15,9 @@ import {
   switchesLine,
 } from '../../companyGroups';
 import { Loaded } from '../../frame/Loaded';
-import { refusal, useLoad } from '../../page';
+import { refusal, useLoad, type OperatorPageProps } from '../../page';
 import { LandingCard, LandingSection } from '../../parts/SettingsLanding';
 import { PageShell } from '../../parts/PageShell';
-
-type Props = { api: Api; onSignedOut: () => void };
 
 /** What the page shows of one company: the list's line and the two records its cards read, each null where its read failed. */
 type Company = {
@@ -50,7 +47,7 @@ function lineOf({ client, methods, switches }: Company, group: CompanyGroup, t: 
  * set now and opening its page. A record that does not read leaves its card's line out; the card
  * still opens its page. A code that is not in the list is said so, with the way back.
  */
-export function CompanyPage({ api, onSignedOut }: Props) {
+export function CompanyPage({ api, onSignedOut }: OperatorPageProps) {
   const { t } = useTranslation();
   const { code = '' } = useParams();
   const loaded = useLoad<Company | null>(

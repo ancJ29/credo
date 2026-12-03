@@ -19,6 +19,12 @@ export type PageProps = {
   lists?: ListKeep;
 };
 
+/** What every page of the operator's console is given. */
+export type OperatorPageProps = {
+  api: Api;
+  onSignedOut: () => void;
+};
+
 /** What a refusal needs of its page: a 401 signs out, and a 403, where the page has one to answer,
  * reads who the person is again. */
 export type Refusal = Pick<PageProps, 'onSignedOut'> & Partial<Pick<PageProps, 'onForbidden'>>;

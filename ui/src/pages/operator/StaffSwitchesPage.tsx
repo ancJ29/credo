@@ -9,10 +9,8 @@ import { TickGroup } from '../../components/molecules/TickGroup';
 import { PageState } from '../../components/organisms/PageState';
 import { companyAddress, SWITCH_WORDS } from '../../companyGroups';
 import { Loaded } from '../../frame/Loaded';
-import { refusal, useLoad } from '../../page';
+import { refusal, useLoad, type OperatorPageProps } from '../../page';
 import { TicksPage, useSavedFades } from '../../parts/TicksPage';
-
-type Props = { api: Api; onSignedOut: () => void };
 
 type Outcome = 'saved' | 'failed' | 'conflict' | null;
 
@@ -119,7 +117,7 @@ function SwitchesForm({ api, client, first, onSignedOut }: FormProps) {
  * A save over a newer one shows the ticks as they are now; a failure keeps what was ticked. The
  * company's root sees the result and cannot change it.
  */
-export function StaffSwitchesPage({ api, onSignedOut }: Props) {
+export function StaffSwitchesPage({ api, onSignedOut }: OperatorPageProps) {
   const { t } = useTranslation();
   const { code = '' } = useParams();
   const loaded = useLoad(

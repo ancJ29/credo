@@ -2,9 +2,8 @@ import { type PasskeyItem } from '@credo/shared';
 import { IconFingerprint } from '@tabler/icons-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { type Api } from '../../api';
 import { PasskeyAlreadyHere, PasskeyNotGiven, type Passkeys } from '../../passkeys';
-import { refusal, useLoad } from '../../page';
+import { refusal, useLoad, type OperatorPageProps } from '../../page';
 import { touch } from '../../touch';
 import { usePhone } from '../../usePhone';
 import { FormMessage } from '../../components/molecules/FormMessage';
@@ -13,8 +12,6 @@ import { ICON_SIZES } from '../../design-system/tokens';
 import { ListTitleRow } from '../../parts/ListTitleRow';
 import { PageShell } from '../../parts/PageShell';
 import { PasskeyList } from '../../parts/PasskeyList';
-
-type Props = { api: Api; passkeys: Passkeys; onSignedOut: () => void };
 
 type Notice = 'notGiven' | 'alreadyHere' | 'addFailed' | 'removeFailed' | 'lastOne' | null;
 
@@ -27,7 +24,12 @@ const NOTICE = {
 } as const;
 
 /** The signed-in operator's own passkeys, as `PasskeyList` draws them, and one more made on this device; each renamable and removable but the last, the touch asked before an add and a removal. No secret is shown. */
-export function PasskeysPage({ api, passkeys, onSignedOut }: Props) {
+export function PasskeysPage({
+  api,
+  passkeys,
+  onSignedOut,
+  columnWidths,
+}: OperatorPageProps & { passkeys: Passkeys }) {
   const { t } = useTranslation();
   const onPhone = usePhone();
   const loaded = useLoad(['operator-passkeys'], () => api.operatorPasskeys(), { onSignedOut });

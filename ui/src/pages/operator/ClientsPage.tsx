@@ -1,12 +1,10 @@
 import { clientAddress, HOME_BOX, type Language, type WaitingSignUp } from '@credo/shared';
 import { phoneShown } from '../../phone';
-import { columnsKey } from '../../columnsKey';
 import { Stack, Title } from '@mantine/core';
 import { IconCheck, IconCopy, IconSettings, IconTrash, IconX } from '@tabler/icons-react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
-import type { Api } from '../../api';
 import { ActionButton } from '../../components/atoms/ActionButton';
 import { FormMessage } from '../../components/molecules/FormMessage';
 import { Dialog } from '../../components/organisms/Dialog';
@@ -17,14 +15,12 @@ import { companyAddress } from '../../companyGroups';
 import { dayOf } from '../../day';
 import { ICON_SIZES } from '../../design-system/tokens';
 import { Loaded } from '../../frame/Loaded';
-import { refusal, useLoad } from '../../page';
+import { refusal, useLoad, type OperatorPageProps } from '../../page';
 import { ListTitleRow } from '../../parts/ListTitleRow';
 import { usePhone } from '../../usePhone';
 
-type Props = { api: Api; onSignedOut: () => void };
-
 /** The clients on this stack, newest first as the BFF answers, as the records of a list at every width: the name with its code, the box and the day, one press that copies the client's sign-in link and the company's page (its name opens it too) and the delete (last, in the danger tone) in a menu. Above them, the sign-ups waiting for approval, drawn the same: "Approve" the main act and refusing in the menu, asked in a dialog. */
-export function ClientsPage({ api, onSignedOut }: Props) {
+export function ClientsPage({ api, onSignedOut }: OperatorPageProps) {
   const { t, i18n } = useTranslation();
   const language = i18n.language as Language;
   const navigate = useNavigate();
@@ -197,7 +193,6 @@ export function ClientsPage({ api, onSignedOut }: Props) {
         <Stack gap="sm">
           <Title order={3}>{t('operator.waitingTitle')}</Title>
           <RecordList
-            storeAs={columnsKey('clients')}
             words={words}
             columns={[
               { id: 'contact', heading: t('operator.colContact') },
@@ -236,7 +231,6 @@ export function ClientsPage({ api, onSignedOut }: Props) {
           <Stack gap="sm">
             {waiting.length > 0 && <Title order={3}>{t('operator.activeTitle')}</Title>}
             <RecordList
-              storeAs={columnsKey('clientsOther')}
               words={words}
               columns={[
                 { id: 'box', heading: t('operator.colBox') },

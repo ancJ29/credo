@@ -4,10 +4,10 @@ import { ActionRow } from '../../components/atoms/ActionRow';
 import { type SubmitEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router';
-import { ApiError, type Api } from '../../api';
+import { ApiError } from '../../api';
 import { companyAddress } from '../../companyGroups';
 import { Loaded } from '../../frame/Loaded';
-import { refusal, useLoad } from '../../page';
+import { refusal, useLoad, type OperatorPageProps } from '../../page';
 import { PasskeyNotGiven, type Passkeys } from '../../passkeys';
 import { touch } from '../../touch';
 import { TYPE } from '../../design-system/tokens';
@@ -15,8 +15,6 @@ import { FormMessage } from '../../components/molecules/FormMessage';
 import { ActionButton } from '../../components/atoms/ActionButton';
 import { Panel } from '../../components/organisms/Panel';
 import { PageShell } from '../../parts/PageShell';
-
-type Props = { api: Api; passkeys: Passkeys; onSignedOut: () => void };
 
 type Problem = 'notGiven' | 'failed';
 
@@ -33,7 +31,11 @@ const PROBLEM = {
  * back without the client. One already gone (404) is the same list. A page opened for a client not
  * in the list offers to continue a deletion that may have stopped part way.
  */
-export function DeleteClientPage({ api, passkeys, onSignedOut }: Props) {
+export function DeleteClientPage({
+  api,
+  passkeys,
+  onSignedOut,
+}: OperatorPageProps & { passkeys: Passkeys }) {
   const { t } = useTranslation();
   const { code = '' } = useParams();
   const navigate = useNavigate();
