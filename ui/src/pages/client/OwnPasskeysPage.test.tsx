@@ -10,11 +10,15 @@ import { DICTIONARIES } from '../../i18n';
 const words = DICTIONARIES.en;
 const lan = person('EMP-0001').code;
 const [iphone, pc] = DEMO_PERSON_PASSKEYS;
-const removeOf = (name: string) =>
-  screen.getByRole('button', { name: `${words.ownPasskeys.remove}: ${name}` });
-const renameOf = (name: string) =>
-  screen.getByRole('button', { name: `${words.passkey.rename}: ${name}` });
 const rows = () => screen.getAllByRole('row').slice(1);
+/** Presses an act in the menu of the key that reads as `name`. */
+async function actOf(name: string, act: string) {
+  const row = rows().find((one) => within(one).queryByText(name))!;
+  await userEvent.click(within(row).getByRole('button', { name: words.person.moreActs }));
+  await userEvent.click(await screen.findByRole('menuitem', { name: act }));
+}
+const removeOf = (name: string) => actOf(name, words.passkey.remove);
+const renameOf = (name: string) => actOf(name, words.passkey.rename);
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -22,7 +26,7 @@ afterEach(() => vi.restoreAllMocks());
 beforeEach(hideByWidthNow);
 
 describe('14: the passkey list', () => {
-  it('draws each passkey of the person with its name, day added and day last used or never, a Rename and a Remove each', async () => {
+  it('draws each passkey of the person with its name, day added and day last used or never, and a menu of Rename and Remove', async () => {
     const { api } = openApp('/passkeys', { as: lan });
 
     expect(
@@ -34,14 +38,19 @@ describe('14: the passkey list', () => {
       words.passkey.colKey,
       words.passkey.colAdded,
       words.passkey.colLastUsed,
-      '',
+      words.staff.colActs,
     ]);
     expect(rows().map((row) => row.textContent)).toEqual([
-      `${iphone.name}${dayOf(iphone.addedAt, 'en')}${dayOf(iphone.lastUsedAt, 'en')}${words.passkey.rename}${words.ownPasskeys.remove}`,
-      `${pc.name}${dayOf(pc.addedAt, 'en')}${words.passkey.never}${words.passkey.rename}${words.ownPasskeys.remove}`,
+      `${iphone.name}${dayOf(iphone.addedAt, 'en')}${dayOf(iphone.lastUsedAt, 'en')}`,
+      `${pc.name}${dayOf(pc.addedAt, 'en')}${words.passkey.never}`,
     ]);
-    expect(removeOf(pc.name)).toBeTruthy();
     expect(screen.queryByText(words.ownPasskeys.removeAsk)).toBeNull();
+    await removeOf(pc.name);
+    expect(
+      within(screen.getByRole('dialog')).getByRole('button', {
+        name: words.ownPasskeys.removeConfirm,
+      }),
+    ).toBeTruthy();
     expect(screen.getByRole('link', { name: words.ownPasskey.submit }).getAttribute('href')).toBe(
       '/passkey',
     );
@@ -59,9 +68,7 @@ describe('14: the passkey list', () => {
     });
 
     const first = (await screen.findAllByRole('row'))[1];
-    expect(first?.textContent).toContain(
-      words.passkey.keyOf.replace('{{day}}', dayOf(iphone.addedAt, 'en')),
-    );
+    expect(first?.textContent).toContain(words.passkey.keyOf);
     expect(within(first).getByText(words.passkey.inUse)).toBeTruthy();
     expect(screen.getAllByText(words.passkey.inUse)).toHaveLength(1);
   });
@@ -102,7 +109,7 @@ describe('16: renaming a passkey', () => {
     const { api } = openApp('/passkeys', { as: lan });
     await screen.findByRole('table');
 
-    await userEvent.click(renameOf(pc.name));
+    await renameOf(pc.name);
     expect((nameBox() as HTMLInputElement).value).toBe(pc.name);
     expect((nameBox() as HTMLInputElement).maxLength).toBe(40);
     await userEvent.clear(nameBox());
@@ -121,7 +128,7 @@ describe('16: renaming a passkey', () => {
     const { api } = openApp('/passkeys', { as: lan });
     await screen.findByRole('table');
 
-    await userEvent.click(renameOf(iphone.name));
+    await renameOf(iphone.name);
     await userEvent.clear(nameBox());
     await userEvent.click(screen.getByRole('button', { name: words.parts.save }));
     expect(await screen.findByText(words.passkey.renameEmpty)).toBeTruthy();
@@ -136,7 +143,7 @@ describe('16: renaming a passkey', () => {
     openApp('/passkeys', { as: lan, cue: 'ownPasskeyRename:503' });
     await screen.findByRole('table');
 
-    await userEvent.click(renameOf(pc.name));
+    await renameOf(pc.name);
     await userEvent.type(nameBox(), ' 2');
     await userEvent.click(screen.getByRole('button', { name: words.parts.save }));
 
@@ -148,7 +155,7 @@ describe('16: renaming a passkey', () => {
     openApp('/passkeys', { as: lan, cue: 'ownPasskeyRename:401' });
     await screen.findByRole('table');
 
-    await userEvent.click(renameOf(pc.name));
+    await renameOf(pc.name);
     await userEvent.type(nameBox(), ' 2');
     await userEvent.click(screen.getByRole('button', { name: words.parts.save }));
 
@@ -161,10 +168,10 @@ describe('15: removing a passkey', () => {
     const { api } = openApp('/passkeys', { as: lan });
     await screen.findByRole('table');
 
-    await userEvent.click(removeOf(pc.name));
+    await removeOf(pc.name);
     expect(screen.getByText(words.ownPasskeys.removeAsk)).toBeTruthy();
     expect(api.ownPasskeyRemove).not.toHaveBeenCalled();
-    await userEvent.click(screen.getByRole('button', { name: words.ownPasskeys.removeCancel }));
+    await userEvent.click(screen.getByRole('button', { name: words.parts.cancel }));
 
     expect(screen.queryByText(words.ownPasskeys.removeAsk)).toBeNull();
     expect(rows()).toHaveLength(2);
@@ -183,7 +190,7 @@ describe('15: removing a passkey', () => {
     });
     await screen.findByRole('table');
 
-    await userEvent.click(removeOf(pc.name));
+    await removeOf(pc.name);
     await userEvent.click(screen.getByRole('button', { name: words.ownPasskeys.removeConfirm }));
 
     expect((await screen.findByRole('status')).textContent).toContain(words.ownPasskeys.removed);
@@ -198,7 +205,7 @@ describe('15: removing a passkey', () => {
     openApp('/passkeys', { as: lan });
     await screen.findByRole('table');
     for (const one of [pc, iphone]) {
-      await userEvent.click(removeOf(one.name));
+      await removeOf(one.name);
       await userEvent.click(screen.getByRole('button', { name: words.ownPasskeys.removeConfirm }));
       await waitFor(() => expect(screen.queryByText(words.ownPasskeys.removeAsk)).toBeNull());
     }
@@ -211,7 +218,7 @@ describe('15: removing a passkey', () => {
     openApp('/passkeys', { as: lan, cue: 'ownPasskeyRemove:503' });
     await screen.findByRole('table');
 
-    await userEvent.click(removeOf(pc.name));
+    await removeOf(pc.name);
     await userEvent.click(screen.getByRole('button', { name: words.ownPasskeys.removeConfirm }));
 
     expect((await screen.findByRole('alert')).textContent).toBe(words.passkey.removeFailed);
@@ -222,7 +229,7 @@ describe('15: removing a passkey', () => {
     openApp('/passkeys', { as: lan, cue: 'ownPasskeyRemove:401' });
     await screen.findByRole('table');
 
-    await userEvent.click(removeOf(pc.name));
+    await removeOf(pc.name);
     await userEvent.click(screen.getByRole('button', { name: words.ownPasskeys.removeConfirm }));
 
     expect(await screen.findByLabelText(new RegExp(words.auth.username))).toBeTruthy();

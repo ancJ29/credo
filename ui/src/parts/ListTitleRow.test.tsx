@@ -1,0 +1,25 @@
+import { screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
+import { draw } from '../../tests/render';
+import { ListTitleRow } from './ListTitleRow';
+
+describe('ListTitleRow', () => {
+  it('is the list’s title and one "+" at its end, named by the act’s words and leading to its address', () => {
+    draw(<ListTitleRow title="Companies" add={{ label: 'Add a company', to: '/operator/new' }} />);
+
+    expect(screen.getByRole('heading', { level: 2, name: 'Companies' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Add a company' }).getAttribute('href')).toBe(
+      '/operator/new',
+    );
+  });
+
+  it('is a press where the act is one', async () => {
+    const onClick = vi.fn();
+    draw(<ListTitleRow title="Keys" add={{ label: 'Add a key', onClick }} />);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Add a key' }));
+
+    expect(onClick).toHaveBeenCalledOnce();
+  });
+});

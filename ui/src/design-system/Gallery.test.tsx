@@ -515,7 +515,7 @@ describe('Gallery', () => {
     expect(brand.getByText(words.permissions.custom)).toBeDefined();
     const meant = within(part().getByRole('figure', { name: 'In a meaning’s tone' }));
     for (const [word, tone] of [
-      [words.services.answers, TONES.success],
+      [words.staff.statusActive, TONES.success],
       [words.services.silent, TONES.danger],
       [words.services.unseen, TONES.info],
       [words.services.differs, TONES.warning],
@@ -743,45 +743,24 @@ describe('Gallery', () => {
       });
       return within(frame.contentDocument!.body);
     };
-    // 1. The list: the heading, what a passkey is, three rows by name, added and last used, each its Rename and Remove.
+    // 1. The list, drawn from `PasskeyList` as a row each: the heading, what a passkey is, three rows by name, each its menu of Rename and Remove.
     const list = bodyOf('Your passkeys', true);
     expect(list.getByRole('heading', { level: 2, name: en.ownPasskeys.title })).toBeDefined();
     expect(list.getByText(en.ownPasskeys.text)).toBeDefined();
-    expect(list.getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual([
-      en.passkey.colKey,
-      en.passkey.colAdded,
-      en.passkey.colLastUsed,
-      '',
-    ]);
-    expect(list.getAllByRole('row')).toHaveLength(4);
-    expect(list.getAllByRole('row')[1].textContent).toContain('iPhone · Safari');
-    expect(list.getAllByRole('row')[2].textContent).toContain(en.passkey.never);
-    // The key in use carries its tag, once; one made before names reads by its day, in Vietnamese beside it.
-    expect(list.getAllByRole('row')[1].textContent).toContain(en.passkey.inUse);
+    const cards = list.getAllByRole('row').slice(1);
+    expect(cards).toHaveLength(3);
+    expect(cards[0].textContent).toContain('iPhone · Safari');
+    expect(cards[1].textContent).toContain('Windows · Chrome');
+    // The key in use carries its tag, once; one made before names reads as unnamed.
+    expect(cards[0].textContent).toContain(en.passkey.inUse);
     expect(list.getAllByText(en.passkey.inUse)).toHaveLength(1);
-    expect(list.getAllByRole('row')[3].textContent).toContain(
-      en.passkey.keyOf.replace('{{day}}', dayOf(Date.UTC(2026, 10, 20, 12), 'en')),
-    );
-    expect(
-      list.getAllByRole('button', { name: new RegExp(`^${en.ownPasskeys.remove}`) }),
-    ).toHaveLength(3);
-    const renames = list.getAllByRole('button', { name: new RegExp(`^${en.passkey.rename}`) });
-    expect(renames).toHaveLength(3);
-    expect(
-      renames[0].compareDocumentPosition(
-        list.getAllByRole('button', { name: new RegExp(`^${en.ownPasskeys.remove}`) })[0],
-      ) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
+    expect(cards[2].textContent).toContain(en.passkey.keyOf);
+    const menus = list.getAllByRole('button', { name: en.person.moreActs });
+    expect(menus).toHaveLength(3);
     expect(list.queryByRole('textbox', { name: en.passkey.renameLabel })).toBeNull();
-    fireEvent.click(renames[0]);
-    expect(list.getByRole('textbox', { name: en.passkey.renameLabel })).toBeDefined();
-    fireEvent.click(list.getByRole('button', { name: en.parts.cancel }));
-    await waitFor(() =>
-      expect(list.queryByRole('textbox', { name: en.passkey.renameLabel })).toBeNull(),
-    );
     expect(list.queryByText(en.ownPasskeys.removeAsk)).toBeNull();
     expect(list.queryByRole('status')).toBeNull();
-    // 2. The question: what removing does, the press and the way to keep it.
+    // 2. The question: what removing does, the press and the way to keep it, opened over the list.
     const asked = bodyOf('A removal asked', true);
     expect(asked.getByText(en.ownPasskeys.removeAsk)).toBeDefined();
     expect(
@@ -789,7 +768,9 @@ describe('Gallery', () => {
         .getByRole('button', { name: en.ownPasskeys.removeConfirm })
         .getAttribute('data-variant'),
     ).toBe('filled');
-    expect(asked.getByRole('button', { name: en.ownPasskeys.removeCancel })).toBeDefined();
+    expect(asked.getByRole('button', { name: en.parts.cancel })).toBeDefined();
+    fireEvent.click(asked.getByRole('button', { name: en.parts.cancel }));
+    await waitFor(() => expect(asked.queryByText(en.ownPasskeys.removeAsk)).toBeNull());
     // 3. Removed: the message, one row fewer.
     const removed = bodyOf('A passkey removed', true);
     expect(removed.getByRole('status').textContent).toContain(en.ownPasskeys.removed);

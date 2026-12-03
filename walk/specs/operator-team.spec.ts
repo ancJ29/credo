@@ -1,8 +1,8 @@
 import { type Language, STACK_ENV } from '@credo/shared';
-import { DEMO_COLLEAGUE_ID, DEMO_INVITED_NAME, DEMO_TEAM } from '@credo/shared/demo';
+import { DEMO_INVITED_NAME, DEMO_TEAM } from '@credo/shared/demo';
 import { DICTIONARIES } from '@credo/ui/words';
 import { expect, type Page, test } from '@playwright/test';
-import { required, shot, virtualAuthenticator, WIDTHS } from '../support';
+import { required, shot, userMenuRow, virtualAuthenticator, WIDTHS } from '../support';
 
 /**
  * The walk of the console's operators: six screens, each in Vietnamese and in English at the three
@@ -57,6 +57,15 @@ async function walk(page: Page, language: Language, width: number) {
   /** A title with the colleague's name in it. */
   const fill = (text: string) => text.replace('{{name}}', DEMO_TEAM[1].name);
   const nameBox = () => page.getByRole('textbox', { name: exactly(words.team.nameLabel) });
+  /** The colleague's row, a table row or a record card at this width, and an act in the menu of it. */
+  const askFor = async (act: string) => {
+    await page
+      .locator('tr, [data-testid="record"]')
+      .filter({ hasText: DEMO_TEAM[1].name })
+      .getByRole('button', { name: words.person.moreActs, exact: true })
+      .click();
+    await userMenuRow(page, act, true).click();
+  };
   const press = (name: string) => page.getByRole('button', { name, exact: true }).click();
   /** A form's heading is clicked, so no field is left focused for the picture. */
   const unfocus = () => page.getByRole('heading', { level: 2 }).click();
@@ -95,8 +104,9 @@ async function walk(page: Page, language: Language, width: number) {
   await expect(title(words.team.addedTitle)).toBeVisible();
   await at('tm-3-added', [page.getByRole('textbox', { name: exactly(words.team.link) })]);
 
-  // 4. A new link for the active colleague, shown once. The stack's is minted, so masked.
-  await open(page, language, `${LIST}/${DEMO_COLLEAGUE_ID}/link`);
+  // 4. A new link for the active colleague, asked in a confirm over the list, shown once. The stack's is minted, so masked.
+  await open(page, language, LIST);
+  await askFor(words.team.replaceLink);
   await expect(title(fill(words.team.linkTitle))).toBeVisible();
   await press(words.team.linkMake);
   await expect(title(words.team.linkMadeTitle)).toBeVisible();
@@ -111,12 +121,14 @@ async function walk(page: Page, language: Language, width: number) {
   await unfocus();
   await at('tm-6-taken');
 
-  // 5. Deleting the colleague, walked last: the page says what goes, one touch, and the list comes
+  // 5. Deleting the colleague, walked last: the confirm over the list says what goes, one touch, and the list comes
   // back without them.
-  await open(page, language, `${LIST}/${DEMO_COLLEAGUE_ID}/delete`);
+  await open(page, language, LIST);
+  await askFor(words.team.delete);
   await expect(title(fill(words.team.deleteTitle))).toBeVisible();
   await at('tm-5-delete');
   await press(words.team.deleteMake);
+  await expect(title(fill(words.team.deleteTitle))).toHaveCount(0);
   await expect(title(words.nav.operators)).toBeVisible();
   await expect(page.getByText(DEMO_INVITED_NAME, { exact: true }).first()).toBeVisible();
   await expect(page.getByText(DEMO_TEAM[1].name, { exact: true })).toHaveCount(0);

@@ -221,7 +221,7 @@ export function MoveClientPage({ api, passkeys, onSignedOut, wait = sleep }: Pro
                     value={picked}
                     onChange={setPicked}
                   />
-                  <Text {...TYPE.caption}>{t('operator.moveTouch')}</Text>
+                  <Text {...TYPE.caption}>{t('passkey.willAsk')}</Text>
                   <ActionRow>
                     <ActionButton meaning="main" submit busy={busy} disabled={picked === ''}>
                       {t('operator.moveMake')}

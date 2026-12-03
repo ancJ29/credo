@@ -2,6 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { openApp } from '../../../tests/open';
+import { atWidth } from '../../../tests/width';
 import { DICTIONARIES } from '../../i18n';
 
 const wordsVi = DICTIONARIES.vi;
@@ -10,6 +11,8 @@ const moreActs = DICTIONARIES.en.person.moreActs;
 /** What the name cell says under the name. */
 const added = (by: string, day: string, language: 'en' | 'vi' = 'en') =>
   DICTIONARIES[language].team.addedLine.replace('{{by}}', by).replace('{{day}}', day);
+/** The same where the adder is gone: the day alone. */
+const addedOn = (day: string) => DICTIONARIES.en.team.addedOn.replace('{{day}}', day);
 
 const words = DICTIONARIES.en;
 const open = (options: Parameters<typeof openApp>[1] = {}) =>
@@ -45,20 +48,32 @@ describe('the operators of the console', () => {
     ]);
     expect(rows().map((cells) => cells.slice(0, 4))).toEqual([
       ['Lan Anh' + added('operator', '29 Oct 2026'), '0', '—', words.team.invited],
-      ['Minh Quân' + added('—', '12 Oct 2026'), '1', '27 Oct 2026', words.team.active],
+      ['Minh Quân' + addedOn('12 Oct 2026'), '1', '27 Oct 2026', ''],
       [
         `operator${words.team.you}` + added(words.team.terminal, '5 Oct 2026'),
         '2',
         '30 Oct 2026',
-        words.team.active,
+        '',
       ],
     ]);
-    // “You” and the states are tags, no brackets; the subtitle under the title says the intro.
+    // “You” and an invited one's state are tags, no brackets; a working one has no state.
     expect(screen.getAllByText(words.team.you)).toHaveLength(1);
-    expect(screen.getByText(words.team.intro)).toBeTruthy();
     expect(api.listOperators).toHaveBeenCalledOnce();
     // no client’s data is read for this page
     expect(api.listClients).not.toHaveBeenCalled();
+  });
+
+  it('8: on a phone the title row holds the title and a “+” at its end, in place of a filled button on its own row', async () => {
+    atWidth('phone');
+    open();
+
+    expect(
+      await screen.findByRole('heading', { level: 2, name: words.nav.operators }),
+    ).toBeTruthy();
+    const add = screen.getByRole('link', { name: words.team.add });
+    expect(add.getAttribute('href')).toBe('/operator/operators/new');
+    expect(add.textContent).toBe('');
+    expect(screen.getAllByRole('link', { name: words.team.add })).toHaveLength(1);
   });
 
   it('B1 row 1: says it in Vietnamese, the days as the day first', async () => {
@@ -104,7 +119,7 @@ describe('the operators of the console', () => {
     ).toBeTruthy();
   });
 
-  it('B1 row 1: the new link of one invited leads to its page, and the reader’s menu to their passkeys', async () => {
+  it('B1 row 1: the new link of one invited opens its confirm over the list', async () => {
     open();
     await screen.findAllByRole('row');
     await userEvent.click(
@@ -118,7 +133,7 @@ describe('the operators of the console', () => {
     ).toBeTruthy();
   });
 
-  it('B1 row 1: the new link of one who has joined, from the menu, leads to its page for a lost passkey', async () => {
+  it('B1 row 1: the new link of one who has joined, from the menu, opens its confirm for a lost passkey', async () => {
     open();
     await screen.findAllByRole('row');
     await userEvent.click(within(rowOf('Minh Quân')).getByRole('button', { name: moreActs }));

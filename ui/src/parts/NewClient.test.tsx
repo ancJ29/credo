@@ -10,13 +10,12 @@ const words = DICTIONARIES.en.operator;
 const labelled = (word: string) => new RegExp(word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
 
 describe('NewClient', () => {
-  it('has a way back to the list above its title, the intro as the title’s subtitle', () => {
+  it('has a way back to the list above its title', () => {
     draw(<NewClient status="idle" onSubmit={vi.fn()} />);
 
     expect(
       screen.getByRole('link', { name: DICTIONARIES.en.nav.clients }).getAttribute('href'),
     ).toBe('/operator/clients');
-    expect(screen.getByText(words.newIntro)).toBeTruthy();
   });
 
   it('asks for a code and the company’s name, and says what a code may be', () => {

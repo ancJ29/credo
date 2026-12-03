@@ -31,3 +31,7 @@ export type Passkeys = {
    * device's own door, which a company's door uses, since the front's answer is the operator's alone. */
   device?: Passkeys;
 };
+
+/** The name a passkey reads by: its own, else `unnamed`, the words for one made before names. The one rule every list, dialog and sample of passkeys shares. */
+export const passkeyName = (passkey: { name: string | null }, unnamed: string): string =>
+  passkey.name ?? unnamed;

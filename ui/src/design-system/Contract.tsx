@@ -363,7 +363,7 @@ function TagSample({ state: { name } }: { state: PartState }) {
         </>
       ) : (
         <>
-          <Tag meaning="success">{t('services.answers')}</Tag>
+          <Tag meaning="success">{t('staff.statusActive')}</Tag>
           <Tag meaning="danger">{t('services.silent')}</Tag>
           <Tag meaning="info">{t('services.unseen')}</Tag>
           <Tag meaning="warning">{t('services.differs')}</Tag>

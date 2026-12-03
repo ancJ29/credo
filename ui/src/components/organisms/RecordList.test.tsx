@@ -107,7 +107,7 @@ describe('RecordList', () => {
     expect(first.quick[1].onClick).toHaveBeenCalledOnce();
   });
 
-  it('on a phone draws one card a record: the name, the tag and both lines, a menu, then under a line the status, the first quick act in words and the call', async () => {
+  it('on a phone draws one card a record: the name, the tag and both lines, a menu, then under a line the status, the first quick act as an icon and the call', async () => {
     atWidth('phone');
     list([item('a')]);
 
@@ -117,7 +117,7 @@ describe('RecordList', () => {
     expect(screen.getByText('0903 111 001')).toBeDefined();
     expect(screen.getByText('switch a')).toBeDefined();
     const qr = screen.getByRole('button', { name: 'QR code' });
-    expect(qr.textContent).toBe('QR code');
+    expect(qr.textContent).toBe('');
     expect(screen.getByRole('link', { name: 'Call' }).getAttribute('href')).toBe('tel:0903111001');
     expect(screen.queryByRole('button', { name: 'Password' })).toBeNull();
     // below `sm` the menu is a bottom sheet of rows

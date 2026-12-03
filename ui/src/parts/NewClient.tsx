@@ -52,7 +52,6 @@ export function NewClient({ status, boxes = [], onSubmit }: Props) {
   return (
     <PageShell
       title={t('operator.newTitle')}
-      subtitle={t('operator.newIntro')}
       back={{ href: '/operator/clients', children: t('nav.clients') }}
       status="ready"
     >

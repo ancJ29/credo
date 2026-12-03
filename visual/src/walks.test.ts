@@ -1,11 +1,6 @@
 // @vitest-environment node
 import { readdirSync, readFileSync } from 'node:fs';
-import {
-  DEMO_COLLEAGUE_ID,
-  DEMO_CUSTOMERS,
-  DEMO_EMPLOYEES,
-  DEMO_PRODUCTS,
-} from '@credo/shared/demo';
+import { DEMO_CUSTOMERS, DEMO_EMPLOYEES, DEMO_PRODUCTS } from '@credo/shared/demo';
 import { SCREENS } from '@credo/ui/mock';
 import { describe, expect, it } from 'vitest';
 import {
@@ -463,8 +458,8 @@ describe('the walks', () => {
       '/operator/operators',
       '/operator/operators/new',
       '/operator/operators/new',
-      `/operator/operators/${DEMO_COLLEAGUE_ID}/link`,
-      `/operator/operators/${DEMO_COLLEAGUE_ID}/delete`,
+      '/operator/operators',
+      '/operator/operators',
       '/operator/operators/new',
     ]);
     // the name taken is the invited operator's, typed in other capitals: no cue is needed

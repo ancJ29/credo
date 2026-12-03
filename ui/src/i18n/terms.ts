@@ -68,10 +68,6 @@ export const TERMS: Term[] = [
     thing: 'the services',
     use: 'máy chủ trung gian, kho dữ liệu',
     variants: [/\bBFF\b/, /c-storage/],
-    kept: [
-      { at: 'services.bffNote', why: 'the technical name, in the small grey note' },
-      { at: 'services.storageNote', why: 'the technical name, in the small grey note' },
-    ],
   },
   { thing: 'a file', use: 'tệp', variants: [/\bfile\b/i] },
   { thing: 'delete', use: 'xóa', variants: [/xoá/i] },

@@ -1,8 +1,9 @@
 import { DEMO_SERVICES } from '@credo/shared/demo';
-import { act, screen, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { openApp } from '../../../tests/open';
+import { atWidth } from '../../../tests/width';
 import { ApiError } from '../../api';
 import { timeOf } from '../../day';
 import { DICTIONARIES } from '../../i18n';
@@ -46,6 +47,11 @@ afterEach(() => {
   inView(true);
 });
 
+/** A service that answers says nothing of its state: the banner above says all is well, and a card names a state only when it is not normal. */
+const noState = (service: Awaited<ReturnType<typeof card>>) =>
+  service.queryByText(words.services.silent) === null &&
+  service.queryByText(words.services.unseen) === null;
+
 describe('the services status', () => {
   it('C: The page shows the app’s page, the BFF and c-storage, each answering with the build it runs, and says all three run one build', async () => {
     const { api } = open();
@@ -54,7 +60,7 @@ describe('the services status', () => {
     expect((await screen.findByRole('status')).textContent).toBe(words.services.oneBuild);
     for (const name of [words.services.app, words.services.bff, words.services.storage]) {
       const service = await card(name);
-      expect(service.getByText(words.services.answers), name).toBeTruthy();
+      expect(noState(service), name).toBe(true);
       expect(service.getByText(DEMO_SERVICES.build), name).toBeTruthy();
     }
     expect(screen.queryByText(words.services.differs)).toBeNull();
@@ -176,6 +182,37 @@ describe('the services status', () => {
     expect(api.operatorServices).toHaveBeenCalledOnce();
   });
 
+  it('9: on a phone there is no button: a pull from the top checks again, its mark drawn meanwhile; from 768 the button stays', async () => {
+    atWidth('phone');
+    const { api } = open();
+    expect((await screen.findByRole('status')).textContent).toBe(words.services.oneBuild);
+    expect(screen.queryByRole('button', { name: words.services.checkNow })).toBeNull();
+    expect(api.operatorServices).toHaveBeenCalledOnce();
+
+    fireEvent.touchStart(document, { touches: [{ clientY: 100 }] });
+    fireEvent.touchMove(document, { touches: [{ clientY: 300 }] });
+    expect(screen.getByRole('status', { name: words.services.checkNow })).toBeTruthy();
+    fireEvent.touchEnd(document);
+
+    await waitFor(() => expect(api.operatorServices).toHaveBeenCalledTimes(2));
+    await waitFor(() =>
+      expect(screen.queryByRole('status', { name: words.services.checkNow })).toBeNull(),
+    );
+  });
+
+  it('9: from 768 the button is there, and a pull does nothing', async () => {
+    atWidth('rows');
+    const { api } = open();
+    await screen.findByRole('status');
+    expect(screen.getByRole('button', { name: words.services.checkNow })).toBeTruthy();
+
+    fireEvent.touchStart(document, { touches: [{ clientY: 100 }] });
+    fireEvent.touchMove(document, { touches: [{ clientY: 300 }] });
+    fireEvent.touchEnd(document);
+    await settle();
+    expect(api.operatorServices).toHaveBeenCalledOnce();
+  });
+
   it('C: “Check now” checks at once; a check still out is not asked again by the minute’s turn, and the button waits', async () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
     let finish = () => {};
@@ -211,8 +248,8 @@ describe('the services status', () => {
     open({ cue: 'operatorServices:503' });
 
     expect((await screen.findByRole('alert')).textContent).toBe(words.services.storageDown);
-    expect((await card(words.services.app)).getByText(words.services.answers)).toBeTruthy();
-    expect((await card(words.services.bff)).getByText(words.services.answers)).toBeTruthy();
+    expect(noState(await card(words.services.app))).toBe(true);
+    expect(noState(await card(words.services.bff))).toBe(true);
     expect((await card(words.services.storage)).getByText(words.services.silent)).toBeTruthy();
     expect(screen.queryByText(checked(timeOf(DEMO_SERVICES.checkedAt, 'en')))).toBeNull();
   });
@@ -221,7 +258,7 @@ describe('the services status', () => {
     open({ cue: 'operatorServices:silent' });
 
     expect((await screen.findByRole('alert')).textContent).toBe(words.services.bffDown);
-    expect((await card(words.services.app)).getByText(words.services.answers)).toBeTruthy();
+    expect(noState(await card(words.services.app))).toBe(true);
     expect((await card(words.services.bff)).getByText(words.services.silent)).toBeTruthy();
     expect((await card(words.services.storage)).getByText(words.services.unseen)).toBeTruthy();
   });

@@ -1,4 +1,5 @@
 import type { Language, OperatorItem } from '@credo/shared';
+import { useState } from 'react';
 import { columnsKey } from '../../columnsKey';
 import { IconFingerprint, IconLink, IconTrash } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
@@ -10,21 +11,33 @@ import { RecordList, type RecordItem } from '../../components/organisms/RecordLi
 import { ICON_SIZES } from '../../design-system/tokens';
 import { dayOf } from '../../day';
 import { useLoad } from '../../page';
+import { ListTitleRow } from '../../parts/ListTitleRow';
 import { PageShell } from '../../parts/PageShell';
+import type { Passkeys } from '../../passkeys';
+import { DeleteOperatorDialog } from './DeleteOperatorDialog';
+import { OperatorLinkDialog } from './OperatorLinkDialog';
+import { usePhone } from '../../usePhone';
 
-type Props = { api: Api; onSignedOut: () => void };
+type Props = { api: Api; passkeys: Passkeys; onSignedOut: () => void };
 
-/** Everyone who may sign in to the console, the one added last first, on `RecordList`: their name (the reader's tagged "you"), who added them and when ("—" once that operator is deleted), whether they are invited or active as a tag, how many passkeys they hold and when they last signed in. An invited one offers a new link as the row’s quick act, and an active one (not the reader) the same in the menu for a lost passkey, above the delete; each one but the reader's has a delete, in the menu, each its own page; the reader's menu leads to their own passkeys. No secret is shown. */
-export function OperatorsPage({ api, onSignedOut }: Props) {
+/** The colleague an act is asked of, and which: a new link or the delete. */
+type Acting = { kind: 'link' | 'delete'; one: OperatorItem } | null;
+
+/** Everyone who may sign in to the console, the one added last first, on `RecordList`: their name (the reader's tagged "you"), who added them and when (the day alone once that operator is deleted), a tag only on one who is invited (a working one has none), how many passkeys they hold and when they last signed in. An invited one offers a new link as the row’s quick act, and an active one (not the reader) the same in the menu for a lost passkey, above the delete; each one but the reader's has a delete, in the menu; a new link and the delete are each asked in a confirm over the list (a sheet on a phone) with the passkey's touch inside it; the reader's menu leads to their own passkeys. No secret is shown. */
+export function OperatorsPage({ api, passkeys, onSignedOut }: Props) {
   const { t, i18n } = useTranslation();
   const language = i18n.language as Language;
   const navigate = useNavigate();
+  const onPhone = usePhone();
   const loaded = useLoad(['operators'], () => api.listOperators(), { onSignedOut });
   const operators = loaded.data ?? [];
+  const [acting, setActing] = useState<Acting>(null);
 
   const itemOf = (one: OperatorItem): RecordItem => {
-    const by = one.addedBy ?? (one.addedByTerminal ? t('team.terminal') : '—');
-    const added = t('team.addedLine', { by, day: dayOf(one.addedAt, language) });
+    const by = one.addedBy ?? (one.addedByTerminal ? t('team.terminal') : null);
+    const day = dayOf(one.addedAt, language);
+    // An adder who is gone is not named: a dash after “added by” reads as a fault.
+    const added = by === null ? t('team.addedOn', { day }) : t('team.addedLine', { by, day });
     const signedIn = dayOf(one.signedInAt, language);
     const invitedLink =
       one.state === 'invited' && !one.you
@@ -32,7 +45,7 @@ export function OperatorsPage({ api, onSignedOut }: Props) {
             {
               label: t('team.newLink'),
               icon: <IconLink size={ICON_SIZES.button} />,
-              onClick: () => void navigate(`/operator/operators/${one.id}/link`),
+              onClick: () => setActing({ kind: 'link', one }),
             },
           ]
         : [];
@@ -43,11 +56,7 @@ export function OperatorsPage({ api, onSignedOut }: Props) {
       subtitle: added,
       lines: [added, `${t('team.colPasskeys')}: ${one.passkeys} · ${signedIn}`],
       cells: [String(one.passkeys), signedIn],
-      status: (
-        <Tag meaning={one.state === 'active' ? 'success' : 'info'}>
-          {t(one.state === 'active' ? 'team.active' : 'team.invited')}
-        </Tag>
-      ),
+      status: one.state === 'invited' ? <Tag meaning="info">{t('team.invited')}</Tag> : undefined,
       quick: invitedLink,
       menu: one.you
         ? [
@@ -63,14 +72,14 @@ export function OperatorsPage({ api, onSignedOut }: Props) {
                   {
                     label: t('team.replaceLink'),
                     icon: <IconLink size={ICON_SIZES.field} />,
-                    onClick: () => void navigate(`/operator/operators/${one.id}/link`),
+                    onClick: () => setActing({ kind: 'link', one }),
                   },
                 ]
               : []),
             {
               label: t('team.delete'),
               icon: <IconTrash size={ICON_SIZES.field} />,
-              onClick: () => void navigate(`/operator/operators/${one.id}/delete`),
+              onClick: () => setActing({ kind: 'delete', one }),
               danger: true,
             },
           ],
@@ -80,7 +89,14 @@ export function OperatorsPage({ api, onSignedOut }: Props) {
   return (
     <PageShell
       title={t('nav.operators')}
-      subtitle={t('team.intro')}
+      head={
+        onPhone ? (
+          <ListTitleRow
+            title={t('nav.operators')}
+            add={{ label: t('team.add'), to: '/operator/operators/new' }}
+          />
+        ) : undefined
+      }
       actions={
         <ActionButton meaning="main" to="/operator/operators/new">
           {t('team.add')}
@@ -104,6 +120,32 @@ export function OperatorsPage({ api, onSignedOut }: Props) {
         ]}
         items={operators.map(itemOf)}
       />
+      {acting?.kind === 'link' && (
+        <OperatorLinkDialog
+          api={api}
+          passkeys={passkeys}
+          colleague={acting.one}
+          onClose={() => setActing(null)}
+          onGone={() => {
+            setActing(null);
+            loaded.reload();
+          }}
+          onSignedOut={onSignedOut}
+        />
+      )}
+      {acting?.kind === 'delete' && (
+        <DeleteOperatorDialog
+          api={api}
+          passkeys={passkeys}
+          colleague={acting.one}
+          onClose={() => setActing(null)}
+          onDone={() => {
+            setActing(null);
+            loaded.reload();
+          }}
+          onSignedOut={onSignedOut}
+        />
+      )}
     </PageShell>
   );
 }

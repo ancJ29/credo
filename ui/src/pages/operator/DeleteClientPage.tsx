@@ -153,7 +153,7 @@ export function DeleteClientPage({ api, passkeys, onSignedOut }: Props) {
                   value={typed}
                   onChange={(event) => setTyped(event.currentTarget.value)}
                 />
-                <Text {...TYPE.caption}>{t('operator.deleteClientTouch')}</Text>
+                <Text {...TYPE.caption}>{t('passkey.willAsk')}</Text>
                 <ActionRow>
                   <ActionButton meaning="danger" submit busy={busy} disabled={!codeTyped}>
                     {t('operator.deleteClientMake')}

@@ -23,6 +23,8 @@ import { dayOf } from '../../day';
 import { ICON_SIZES } from '../../design-system/tokens';
 import { Loaded } from '../../frame/Loaded';
 import { refusal, useLoad } from '../../page';
+import { ListTitleRow } from '../../parts/ListTitleRow';
+import { usePhone } from '../../usePhone';
 
 type Props = { api: Api; onSignedOut: () => void };
 
@@ -31,6 +33,7 @@ export function ClientsPage({ api, onSignedOut }: Props) {
   const { t, i18n } = useTranslation();
   const language = i18n.language as Language;
   const navigate = useNavigate();
+  const onPhone = usePhone();
   const loaded = useLoad(['clients'], () => api.listClients(), { onSignedOut });
   const clients = loaded.data ?? [];
   const [waiting, setWaiting] = useState<WaitingSignUp[]>([]);
@@ -164,14 +167,21 @@ export function ClientsPage({ api, onSignedOut }: Props) {
 
   return (
     <Stack gap="lg">
-      <PageHeader
-        title={t('nav.clients')}
-        actions={
-          <ActionButton meaning="main" to="/operator/clients/new">
-            {t('operator.add')}
-          </ActionButton>
-        }
-      />
+      {onPhone ? (
+        <ListTitleRow
+          title={t('nav.clients')}
+          add={{ label: t('operator.add'), to: '/operator/clients/new' }}
+        />
+      ) : (
+        <PageHeader
+          title={t('nav.clients')}
+          actions={
+            <ActionButton meaning="main" to="/operator/clients/new">
+              {t('operator.add')}
+            </ActionButton>
+          }
+        />
+      )}
       {said?.kind === 'approved' && (
         <FormMessage kind="success">{t('operator.approved', { name: said.name })}</FormMessage>
       )}

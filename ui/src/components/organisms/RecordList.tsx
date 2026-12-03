@@ -53,7 +53,7 @@ const PERSON_LEAST = 190;
 const STATUS_WIDTH = 140;
 const ACTS_WIDTH = 135;
 
-/** The records of a list at every width: from 1200 a table (the person, the columns it is given, the status and the quick acts as icons), from 768 one row a record, below 768 one card a record. A row keeps the first quick act and the card words it; the others join the top of the menu. Each record gives its parts and the list places them, in the same order at every width; a note under the list says what is shown, and a `foot` (the count shown over the whole and the clear of what narrows it) comes before it. In the table a column may carry a control after its heading (a column menu), the person’s being `personControl`, and a list given `storeAs` lets each column be resized, the widths kept on this device only and by each column’s `id` where it has one, so a language switch keeps them. */
+/** The records of a list at every width: from 1200 a table (the person, the columns it is given, the status and the quick acts as icons), from 768 one row a record, below 768 one card a record. A row keeps the first quick act and the card draws it too, in words only for a main act (any other is an icon with its name as the tooltip, as at every width); the others join the top of the menu. Each record gives its parts and the list places them, in the same order at every width; a note under the list says what is shown, and a `foot` (the count shown over the whole and the clear of what narrows it) comes before it. In the table a column may carry a control after its heading (a column menu), the person’s being `personControl`, and a list given `storeAs` lets each column be resized, the widths kept on this device only and by each column’s `id` where it has one, so a language switch keeps them. */
 export function RecordList({
   words,
   columns,
@@ -231,17 +231,28 @@ export function RecordList({
             <Group gap="xs" wrap="wrap" justify="space-between">
               {item.status}
               <Group gap="xs" wrap="wrap">
-                {item.quick.slice(0, 1).map(({ label, icon: mark, onClick, main }) => (
-                  <ActionButton
-                    key={label}
-                    meaning={main ? 'main' : 'other'}
-                    icon={mark}
-                    onClick={onClick}
-                    describedBy={nameId(item.key)}
-                  >
-                    {label}
-                  </ActionButton>
-                ))}
+                {item.quick.slice(0, 1).map(({ label, icon: mark, onClick, main }) =>
+                  main ? (
+                    <ActionButton
+                      key={label}
+                      meaning="main"
+                      icon={mark}
+                      onClick={onClick}
+                      describedBy={nameId(item.key)}
+                    >
+                      {label}
+                    </ActionButton>
+                  ) : (
+                    <IconAction
+                      key={label}
+                      framed
+                      label={label}
+                      icon={mark}
+                      onClick={onClick}
+                      describedBy={nameId(item.key)}
+                    />
+                  ),
+                )}
                 {item.call !== undefined && (
                   <IconAction
                     framed

@@ -448,7 +448,7 @@ describe('the root password walk, drawn', () => {
 
 /** What each operators screen must say, in either language: the line that makes it that screen. */
 const TEAM_PROOF: Record<string, (w: (typeof DICTIONARIES)['en']) => string[]> = {
-  'operator-team:tm-1-list': (w) => [`heading: ${w.nav.operators}`, `main: ${w.team.intro}`],
+  'operator-team:tm-1-list': (w) => [`heading: ${w.nav.operators}`, `link: ${w.team.add}`],
   'operator-team:tm-2-name': (w) => [
     `heading: ${w.team.newTitle}`,
     `textbox "${w.team.nameLabel}" = "Thu Hà"`,
@@ -456,7 +456,7 @@ const TEAM_PROOF: Record<string, (w: (typeof DICTIONARIES)['en']) => string[]> =
   'operator-team:tm-3-added': (w) => [`heading: ${w.team.addedTitle}`],
   'operator-team:tm-4-link': (w) => [`heading: ${w.team.linkMadeTitle}`],
   'operator-team:tm-5-delete': (w) => [
-    `heading: ${w.team.deleteTitle.replace('{{name}}', 'Minh Quân')}`,
+    `heading: ${w.team.deleteTitle.replace('{{name}}', DEMO_INVITED_NAME)}`,
     `button: ${w.team.deleteMake}`,
   ],
   'operator-team:tm-6-taken': (w) => [`alert: ${w.team.taken}`],
