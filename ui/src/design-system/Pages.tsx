@@ -2,6 +2,7 @@ import {
   Anchor,
   Checkbox,
   ColorInput,
+  FileInput,
   Group,
   Image,
   Paper,
@@ -714,11 +715,12 @@ function Choose() {
           <Stack gap="xs" align="flex-start">
             <ActionButton meaning="other">{t('import.template')}</ActionButton>
           </Stack>
-          <TextInput
-            type="file"
+          <FileInput
             accept=".xlsx,.csv"
             label={t('import.file')}
+            fileInputProps={{ 'aria-label': t('import.file') }}
             description={t('import.fileHint')}
+            placeholder={t('import.pickFile')}
           />
           <Text>{t('import.chosen', { name: 'staff.xlsx' })}</Text>
           <ActionButton meaning="main">{t('import.read')}</ActionButton>
