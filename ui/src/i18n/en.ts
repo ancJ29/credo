@@ -75,8 +75,6 @@ export const en = {
     titleIn: 'Settings › {{group}}',
     savesWithBar:
       'Changes are saved only when you click Save. The Save button appears once you make an edit.',
-    savesWithPictures:
-      'Images are saved as soon as you choose them. Other changes are saved when you click Save, which appears after you edit.',
     basics: 'Basic information',
     name: 'Company name',
     logo: 'Logo',
@@ -84,7 +82,7 @@ export const en = {
     logoChoose: 'Choose image: logo',
     logoRemove: 'Remove logo',
     logoOnColour: 'Light logo',
-    logoOnColourHint: 'Used when the header has a colored background.',
+    logoOnColourHint: 'For a colored header.',
     logoOnColourNone: 'No light logo uploaded for colored header',
     logoOnColourChoose: 'Choose image: light logo',
     logoOnColourRemove: 'Remove light logo',
@@ -92,13 +90,6 @@ export const en = {
     logoNotImage: 'Invalid file format. Please upload an image.',
     colour: 'Or enter a hex color code',
     colourOwn: 'Custom color {{colour}}',
-    whiteHeaderHint:
-      'When on, the header is white with colored text and logo. When off, it uses the brand color.',
-    whiteMenuHint: 'When on, the side menu is white. When off, it uses the brand color.',
-    menuIconsHint:
-      'When on, icons remain visible when the menu is collapsed. When off, they appear only when expanded.',
-    stateOn: 'On',
-    stateOff: 'Off',
     whiteHeader: 'White header',
     whiteMenu: 'White menu',
     menuIcons: 'Show icons when menu is collapsed',
@@ -127,18 +118,17 @@ export const en = {
     frame: 'Color and layout',
     languagesSection: 'Languages',
     preview: 'Preview',
-    previewHeader: 'Header preview (as seen by your team)',
-    previewCard: 'Sign-in card preview (as seen by your team)',
+    previewHeader: 'Header',
+    previewCard: 'Sign-in card',
     tabIcon: 'Tab icon',
-    tabIconHint: 'Square image shown on the browser tab.',
+    tabIconHint: 'Square image.',
     tabIconChoose: 'Choose image: tab icon',
     tabIconRemove: 'Remove tab icon',
     appIcon: 'Phone icon',
     appIconHint: 'Square image, at least 512 px.',
     appIconChoose: 'Choose image: phone icon',
     appIconRemove: 'Remove phone icon',
-    iconDrawn:
-      'None uploaded: a generated mark using your brand color and the first letter of the company name is used.',
+    iconDrawn: "None uploaded: the company's first letter is used.",
     iconTooSmall: 'The image must be at least 512 pixels on its shorter side.',
     iconTooLarge:
       'The icon generated from this image exceeds {{max}} KB. Please choose a simpler image.',
@@ -149,7 +139,7 @@ export const en = {
       'Optional HTML: bold <b>, one color <span style="color:#rrggbb">, and line break <br> are kept; other tags are removed. Browser tabs and screen readers use the plain name above.',
     formattedNamePreview: 'Preview',
     description: 'Description',
-    descriptionHint: 'A short tagline shown below the name on the sign-in card.',
+    descriptionHint: 'Shown under the name on the sign-in card.',
     groupsCompany: 'Company',
     groupsOperations: 'Operations',
     coming: 'Coming soon',
@@ -160,7 +150,6 @@ export const en = {
     group: {
       branding: {
         name: 'Branding',
-        line: "Your company's name, images, and brand color, shown across all screens including sign-in.",
       },
       languages: {
         name: 'Languages',
@@ -177,8 +166,7 @@ export const en = {
       products: { name: 'Products' },
     },
     formattedNameAdvanced: 'Formatted name (advanced)',
-    picturesNote: 'Saved automatically when you choose an image',
-    logoHint: 'Shown on the header and sign-in card.',
+    picturesNote: 'Images save as soon as you choose them',
     pictureChoose: 'Choose image',
     pictureChooseShort: 'Choose',
     picturesNone:
@@ -186,7 +174,6 @@ export const en = {
     colourBrand: 'Brand color',
     edited: '● Edited',
     previewChanged: 'Includes unsaved changes',
-    previewOpenLine: 'Header, sign-in card, browser tab, phone',
     previewClose: 'Close',
     undo: 'Undo',
     dirty: '{{count}} unsaved change in {{group}}: {{fields}}',

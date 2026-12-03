@@ -240,13 +240,6 @@ function SettingsForm({
       <BackLink href={settingsAddress()}>{t('settings.title')}</BackLink>
       <PageHeader
         title={t('settings.titleIn', { group: name })}
-        subtitle={
-          isSaved(found)
-            ? `${t(`settings.group.${found.id}.line`)} ${t(
-                found.id === 'branding' ? 'settings.savesWithPictures' : 'settings.savesWithBar',
-              )}`
-            : undefined
-        }
         actions={
           outcome === 'saved' && (
             <Text role="status" fw={WEIGHTS.label} c={TONES.success}>

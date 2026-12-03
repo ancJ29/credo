@@ -941,7 +941,7 @@ describe('Settings, Branding as the B mock draws it', () => {
       );
       expect(document.querySelector('[data-preview]')).toBeNull();
       const row = screen.getByRole('button', { name: new RegExp(words.preview) });
-      expect(row.textContent).toContain(words.previewOpenLine);
+      expect(row.textContent).toContain(words.preview);
 
       await userEvent.click(row);
       expect(await screen.findByRole('dialog')).toBeTruthy();

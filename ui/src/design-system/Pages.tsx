@@ -1310,7 +1310,6 @@ function SettingsPage({ state }: { state: 'basics' | 'saved' | 'refused' | 'form
       <BackLink href={settingsAddress()}>{t('settings.title')}</BackLink>
       <PageHeader
         title={t('settings.titleIn', { group: t('settings.group.branding.name') })}
-        subtitle={`${t('settings.group.branding.line')} ${t('settings.savesWithPictures')}`}
         actions={state === 'saved' && <Text role="status">{t('settings.savedMark')}</Text>}
       />
       {state === 'refused' && <FormMessage kind="error">{t('settings.saveRefused')}</FormMessage>}

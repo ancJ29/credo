@@ -264,13 +264,14 @@ describe('a group’s page', () => {
     expect(screen.getByText(new RegExp(`^${words.group.languages.line}`))).toBeTruthy();
   });
 
-  it('says at rest how its changes are saved: the bar for a group, the pictures at once for Branding', () => {
+  it('says nothing at rest of how its changes are saved: the bar says it at the first change', () => {
     const { unmount } = page({ group: 'languages' });
-    expect(screen.getByText(new RegExp(words.savesWithBar.slice(0, 20)))).toBeTruthy();
+    expect(screen.queryByText(new RegExp(words.savesWithBar.slice(0, 20)))).toBeNull();
     expect(screen.queryByTestId('save-bar')).toBeNull();
     unmount();
     page({ group: 'branding' }, 'vi');
-    expect(screen.getByText(new RegExp(wordsVi.savesWithPictures.slice(0, 20)))).toBeTruthy();
+    expect(screen.queryByText(new RegExp(wordsVi.savesWithBar.slice(0, 20)))).toBeNull();
+    expect(screen.queryByTestId('save-bar')).toBeNull();
   });
 
   it('names the company’s own colour by a tag where it is none of the six, and none where it is one', () => {
@@ -281,15 +282,12 @@ describe('a group’s page', () => {
     expect(screen.queryByText(/^Own color/)).toBeNull();
   });
 
-  it('gives each switch its state and what it does, in both languages', () => {
-    const { unmount } = page({ group: 'branding', config: { ...config, whiteMenu: true } });
+  it('draws each switch with its label alone: no state and no explanation under it', () => {
+    page({ group: 'branding', config: { ...config, whiteMenu: true } });
     const menu = screen.getByRole('switch', { name: words.whiteMenu });
-    expect(menu.getAttribute('aria-describedby')).toBeTruthy();
-    expect(screen.getByText(`${words.stateOn}. ${words.whiteMenuHint}`)).toBeTruthy();
-    expect(screen.getByText(`${words.stateOff}. ${words.whiteHeaderHint}`)).toBeTruthy();
-    unmount();
-    page({ group: 'branding' }, 'vi');
-    expect(screen.getByText(`${wordsVi.stateOff}. ${wordsVi.menuIconsHint}`)).toBeTruthy();
+    expect(menu.getAttribute('aria-describedby')).toBeNull();
+    expect(screen.getByRole('switch', { name: words.whiteHeader })).toBeTruthy();
+    expect(screen.getByRole('switch', { name: words.menuIcons })).toBeTruthy();
   });
 
   it('a group still to come says so with its name, an empty state and a way back, in both languages', () => {
