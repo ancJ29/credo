@@ -29,6 +29,17 @@ beforeAll(async () => {
     request.on('end', () => {
       void (async () => {
         const sealed = Buffer.concat(chunks);
+        if (request.url !== '/api/request') {
+          seen.push({
+            url: request.url ?? '',
+            headers: request.headers,
+            sealed,
+            call: request.method,
+          });
+          response.writeHead(200, { 'content-type': 'image/png', 'x-plain': 'yes' });
+          response.end('the picture');
+          return;
+        }
         const call = await unscrambleJson(sealed);
         seen.push({ url: request.url ?? '', headers: request.headers, sealed, call });
         if (mode === 'door') {
@@ -90,12 +101,14 @@ describe('ridge seal, which makes one call as a page does when the body encoding
     const ran = await seal(
       [
         ...to('post', '/api/auth/sign-in', `${base}/`),
-        '--call',
-        'x-client-code=acme',
-        '--call',
+        '--header',
+        'X-Client-Code=acme',
+        '--header',
         'x-device-id=check-1',
-        '--outer',
+        '--header',
         'x-extra=one=two',
+        '--header',
+        'content-type=application/json',
         '--outer-file',
         keys,
       ],
@@ -111,6 +124,7 @@ describe('ridge seal, which makes one call as a page does when the body encoding
     expect(seen[0].headers['content-type']).toBe(TUNNEL_TYPE);
     expect(seen[0].headers['x-front-door-key']).toBe('door-key-1');
     expect(seen[0].headers['x-extra']).toBe('one=two');
+    expect(seen[0].headers['x-client-code']).toBeUndefined();
     expect(seen[0].sealed.toString('latin1')).not.toContain('sign-in');
     expect(tunnelRequestSchema.parse(seen[0].call)).toEqual({
       method: 'POST',
@@ -162,14 +176,13 @@ describe('ridge seal, which makes one call as a page does when the body encoding
     const bad: [string[], string][] = [
       [['GET', '/api/config'], ''],
       [[...to('GET', '/api/config'), '--nope', 'x'], ''],
-      [[...to('GET', '/api/config'), '--call', '=x'], ''],
-      [[...to('GET', '/api/config'), '--call', 'novalue'], ''],
-      [[...to('GET', '/api/config'), '--call'], ''],
+      [[...to('GET', '/api/config'), '--header', '=x'], ''],
+      [[...to('GET', '/api/config'), '--header', 'novalue'], ''],
+      [[...to('GET', '/api/config'), '--header'], ''],
       [[...to('GET', '/api/config'), '--outer-file'], ''],
       [to('GET', '/api/config'), '{not json'],
       [to('GET', '/elsewhere'), ''],
       [to('GET', '/api/request'), ''],
-      [[...to('GET', '/api/config'), '--call', 'x-other=1'], ''],
     ];
     for (const [argv, stdin] of bad) {
       const ran = await seal(argv, stdin);
@@ -177,5 +190,45 @@ describe('ridge seal, which makes one call as a page does when the body encoding
       expect(ran.out).toEqual([]);
     }
     expect(seen).toHaveLength(0);
+  });
+
+  it('sends a call shared names plain as it is, every header given plain, and writes its answer as it came', async () => {
+    seen = [];
+    mode = 'tunnel';
+    for (const path of ['/api/pictures/acme/logo?v=2', '/api/manifest/acme']) {
+      const ran = await seal(
+        [...to('get', path), '--header', 'x-client-code=acme', '--header', 'x-extra=one'],
+        '',
+      );
+      expect(ran.out).toEqual(['200']);
+      expect(await read(ran.files.body)).toBe('the picture');
+      expect(await read(ran.files.headers)).toContain('x-plain: yes');
+    }
+    expect(seen.map((one) => [one.url, one.call, one.headers['x-client-code']])).toEqual([
+      ['/api/pictures/acme/logo?v=2', 'GET', 'acme'],
+      ['/api/manifest/acme', 'GET', 'acme'],
+    ]);
+  });
+
+  it('seals what only looks like a plain route: another method, a missing part, a longer path', async () => {
+    seen = [];
+    mode = 'tunnel';
+    for (const [method, path] of [
+      ['POST', '/api/pictures/acme/logo'],
+      ['GET', '/api/pictures/acme'],
+      ['GET', '/api/manifest/acme/more'],
+    ]) {
+      expect((await seal(to(method, path), '')).out).toEqual(['201']);
+    }
+    expect(seen.map((one) => one.url)).toEqual(Array(3).fill('/api/request'));
+  });
+
+  it('answers 000 for a plain call nobody answers, a plain call sent whatever the standard input holds', async () => {
+    const down = await seal(to('GET', '/api/manifest/acme', 'http://127.0.0.1:9'), '');
+    expect(down.out).toEqual(['000']);
+    expect(await read(down.files.headers)).toBe('');
+    seen = [];
+    await seal(to('GET', '/api/manifest/acme'), 'text');
+    expect(seen).toHaveLength(1);
   });
 });

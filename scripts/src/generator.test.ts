@@ -3,6 +3,9 @@ import { buildApp } from '@credo/bff';
 import { joinByLink } from '@credo/bff/tests/join';
 import {
   addDays,
+  AUTH_HEADER,
+  CLIENT_HEADER,
+  DEVICE_HEADER,
   clientLinkPath,
   CStorageError,
   clientListReplySchema,
@@ -342,7 +345,7 @@ describe('the demo generator', () => {
       DEMO_MORE_EMPLOYEES,
     );
     const app = appOn(storage);
-    const headers = { 'x-client-code': code, 'x-device-id': 'device-aaaa-0001' };
+    const headers = { [CLIENT_HEADER]: code, [DEVICE_HEADER]: 'device-aaaa-0001' };
     const { authId } = (
       await app.inject({
         method: 'POST',
@@ -355,7 +358,7 @@ describe('the demo generator', () => {
       await app.inject({
         method: 'GET',
         url: '/api/employees',
-        headers: { ...headers, 'x-auth-id': authId },
+        headers: { ...headers, [AUTH_HEADER]: authId },
       })
     ).json<{ employees: Employee[] }>();
     expect(listed.employees).toHaveLength(38);

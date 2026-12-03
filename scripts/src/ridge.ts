@@ -19,7 +19,7 @@ import {
   storedClientSchema,
 } from '@credo/shared';
 import { OPERATOR_NAME } from '@credo/shared/demo';
-import { sealedCall } from './ridge-seal';
+import { SEAL_CLAUSE, sealedCall } from './ridge-seal';
 import { pageWithEncoding } from './running/page';
 import { applyAll, applyCopy, MAX_DAYS_PER_RUN } from './demo/apply';
 import { vietnamToday } from './demo/days';
@@ -281,7 +281,8 @@ function demoCopy(code: string) {
 }
 
 const USAGE =
-  'usage: register | rekey (the new key on stdin) | operator [--replace] [<name>] | tenant <code> <name> | tenant-id <code> | untenant <code> | clear-checks | seed | remake [--check | --go-on] | root-password [--check] <code>… | drill-record put|has|remove <code> | copy-company [--check] <code> (the source in FROM_C_STORAGE_URL, FROM_INTERNAL_ACCESS_KEY, FROM_SERVICE_CODE and FROM_SERVICE_ACCESS_KEY) | page <on|off> <index.html in> <index.html out> | seal <method> <path> <base address> <headers out> <body out> [--call n=v]... [--outer n=v]... [--outer-file f] (the JSON on stdin)';
+  'usage: register | rekey (the new key on stdin) | operator [--replace] [<name>] | tenant <code> <name> | tenant-id <code> | untenant <code> | clear-checks | seed | remake [--check | --go-on] | root-password [--check] <code>… | drill-record put|has|remove <code> | copy-company [--check] <code> (the source in FROM_C_STORAGE_URL, FROM_INTERNAL_ACCESS_KEY, FROM_SERVICE_CODE and FROM_SERVICE_ACCESS_KEY) | page <on|off> <index.html in> <index.html out>' +
+  ` | ${SEAL_CLAUSE}`;
 
 /**
  * What `ops/*.sh` asks of a ridge reached through a tunnel, as the product's own functions do it:

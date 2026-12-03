@@ -5,7 +5,7 @@ import { readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { freePort, freePorts, startProcess, waitUntilUp } from './processes';
+import { freePort, freePorts, signalled, startProcess, waitUntilUp } from './processes';
 
 let dir: string;
 beforeAll(async () => {
@@ -122,5 +122,16 @@ describe('child processes', () => {
     } finally {
       await started.stop();
     }
+  });
+
+  it('settles at the first of the signals it is given, whichever it is', async () => {
+    const first = signalled(['SIGUSR2', 'SIGWINCH']);
+    const second = signalled(['SIGUSR2', 'SIGWINCH']);
+    process.emit('SIGWINCH', 'SIGWINCH');
+    await expect(first).resolves.toBeUndefined();
+    await expect(second).resolves.toBeUndefined();
+    const third = signalled(['SIGUSR2']);
+    process.emit('SIGUSR2', 'SIGUSR2');
+    await expect(third).resolves.toBeUndefined();
   });
 });

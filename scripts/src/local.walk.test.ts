@@ -5,6 +5,7 @@ import {
   AUTH_HEADER,
   CLIENT_HEADER,
   createCStorageClient,
+  DEVICE_HEADER,
   LOCAL_PASSKEY_META,
   LOCAL_PASSKEY_PATH,
   optionsReplySchema,
@@ -49,7 +50,7 @@ const exists = (path: string) =>
  * keeper runs in this process and `down` asks it to end through a stand-in for the signal.
  */
 describe('the local environment, whole', () => {
-  it('comes up, is read, takes a seed, refuses a second, and is cleared', async () => {
+  it('comes up with the demo environment’s 38 people, is read, takes a seed, refuses a second, and is cleared', async () => {
     const [front, cStorage, bff, seedDoor, keyed, open] = await freePorts(6);
     const ports = { front: front, cStorage: cStorage, bff: bff, seedDoor: seedDoor };
     const printed: string[] = [];
@@ -112,7 +113,7 @@ describe('the local environment, whole', () => {
           method: 'POST',
           headers: {
             'content-type': 'application/json',
-            'x-device-id': 'device-walk-0001',
+            [DEVICE_HEADER]: 'device-walk-0001',
             ...headers,
           },
           body: JSON.stringify(body),
@@ -128,7 +129,7 @@ describe('the local environment, whole', () => {
         headers: {
           [CLIENT_HEADER]: DEMO_CODE,
           [AUTH_HEADER]: rootAuth,
-          'x-device-id': 'device-walk-0001',
+          [DEVICE_HEADER]: 'device-walk-0001',
         },
       });
       expect(((await listed.json()) as { employees: unknown[] }).employees).toHaveLength(38);
@@ -167,7 +168,7 @@ describe('the local environment, whole', () => {
         method: 'POST',
         headers: {
           'content-type': 'application/json',
-          'x-device-id': 'device-walk-0001',
+          [DEVICE_HEADER]: 'device-walk-0001',
           [AUTH_HEADER]: authId,
         },
         body: JSON.stringify({

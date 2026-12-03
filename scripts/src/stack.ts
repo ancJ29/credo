@@ -247,6 +247,10 @@ export type StartOptions = {
    * stack's own walk passkey. Not in `withStack`'s options, so `pnpm stack`, `pnpm demo` and the walks
    * cannot carry it. */
   localSignIns?: { rootPassword: string };
+  /** The demo environment's thirty more people, added after the data set's own so the staff list
+   * shows its pages. `pnpm local` alone sets it, by its own name: it is never read from another
+   * option, and the walks' stacks keep the data set's 8. */
+  moreDemoPeople?: boolean;
   /** Stands the stack up again on data a stopped stack left: the keys that open it, kept from the
    * first start, and what the first start printed. The demo set is not made again, so the people
    * and the operator's session are not known to the resumed stack. */
@@ -330,10 +334,14 @@ export async function startStack(
     const { port: photoPort } = await listening(photoStore.server);
     const photos: PhotoSink = { store: photoStore.settingsAt(photoPort), keep: photoStore.keep };
 
-    // `pnpm local` alone (the one that holds `localSignIns`) fills about 38 people, so the list shows its pages; the walks' stacks keep the data set's 8.
     const seededDemo = resume
       ? null
-      : await seedDemo(storage, undefined, photos, options.localSignIns ? DEMO_MORE_EMPLOYEES : []);
+      : await seedDemo(
+          storage,
+          undefined,
+          photos,
+          options.moreDemoPeople ? DEMO_MORE_EMPLOYEES : [],
+        );
     if (seededDemo && options.localSignIns) {
       await setDemoRootPassword(storage, options.localSignIns.rootPassword);
     }

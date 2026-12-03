@@ -359,6 +359,7 @@ async function keep(io: LocalIo) {
         ports,
         auditPorts,
         localSignIns: { rootPassword: LOCAL_ROOT_PASSWORD },
+        moreDemoPeople: true,
         ...(resume && {
           resume: {
             internalAccessKey: resume.cStorage.internalAccessKey,

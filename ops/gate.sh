@@ -45,7 +45,6 @@ STEPS=5
 root=$(dirname "$(git -C "$REPO_DIR" rev-parse --path-format=absolute --git-common-dir)")
 LOCK=${GATE_LOCK:-$root/.gate-lock}
 RUN_LOCK=${GATE_RUN_LOCK:-$root/.full-run-lock}
-LOAD_MAX=${GATE_LOAD_MAX:-8}
 WAIT_MAX=${GATE_WAIT_MAX:-1800}
 POLL=${GATE_POLL:-10}
 HELD=no
@@ -53,8 +52,7 @@ HELD=no
 # cleanup_extra: lib.sh's on_exit calls it on every way out. Removes the lock only if this run made it.
 cleanup_extra() {
   if [ "$HELD" = yes ]; then
-    rm -f "$LOCK/owner"
-    rmdir "$LOCK"
+    lock_release_mine "$LOCK" "gate-$$" || true
     HELD=no
     if [ -d "$LOCK" ]; then
       echo "lock $LOCK released $(date '+%H:%M:%S') but still present: lock free at the end: NO"
@@ -90,7 +88,7 @@ take_lock() {
     load=$(load_now)
     [[ $load =~ ^[0-9]+(\.[0-9]+)?$ ]] || die "the Mac's load could not be read from uptime (got '${load}'): not taking the lock"
     held=''
-    if ! awk -v l="$load" -v m="$LOAD_MAX" 'BEGIN { exit !(l < m) }'; then
+    if ! load_under "$load"; then
       echo "waiting: one-minute load $load is not under $LOAD_MAX ($(date '+%H:%M:%S'))"
     elif [ -e "$RUN_LOCK" ]; then
       held=$RUN_LOCK
