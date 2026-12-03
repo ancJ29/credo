@@ -3,9 +3,8 @@ import { Stack, Text, TextInput } from '@mantine/core';
 import { ActionRow } from '../../components/atoms/ActionRow';
 import { type SubmitEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { Api } from '../../api';
 import { CopyText } from '../../components/molecules/CopyText';
-import { refusal } from '../../page';
+import { refusal, type OperatorPageProps } from '../../page';
 import { PasskeyNotGiven, type Passkeys } from '../../passkeys';
 import { touch } from '../../touch';
 import { TYPE } from '../../design-system/tokens';
@@ -13,8 +12,6 @@ import { FormMessage } from '../../components/molecules/FormMessage';
 import { ActionButton } from '../../components/atoms/ActionButton';
 import { Panel } from '../../components/organisms/Panel';
 import { PageShell } from '../../parts/PageShell';
-
-type Props = { api: Api; passkeys: Passkeys; onSignedOut: () => void };
 
 type Problem = 'invalid' | 'taken' | 'notGiven' | 'failed';
 
@@ -30,7 +27,11 @@ const PROBLEM = {
  * passkey, then the join link shown once to copy and send. The link is held in this page's state
  * alone, so a reload or a step away loses it. A name already there is refused and the name stays.
  */
-export function AddOperatorPage({ api, passkeys, onSignedOut }: Props) {
+export function AddOperatorPage({
+  api,
+  passkeys,
+  onSignedOut,
+}: OperatorPageProps & { passkeys: Passkeys }) {
   const { t } = useTranslation();
   const [name, setName] = useState('');
   const [problem, setProblem] = useState<Problem | null>(null);

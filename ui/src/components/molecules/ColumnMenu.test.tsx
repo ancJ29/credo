@@ -195,8 +195,7 @@ describe('ColumnMenu', () => {
   });
 
   it('8: a filter dropdown holds no width reset, even in a table with widths, and its Clear filter sits beside Apply, off while nothing is set', async () => {
-    const KEY = 'credo.columns.minh-phat.filter-menu';
-    window.localStorage.clear();
+    const widths = vi.fn();
     draw(
       <DataTable
         columns={[
@@ -207,7 +206,7 @@ describe('ColumnMenu', () => {
           { heading: 'Qty' },
         ]}
         rows={[{ key: 'a', cells: ['x', 'y'] }]}
-        storeAs={KEY}
+        onWidths={widths}
       />,
     );
     await userEvent.click(button('Filter by Product'));

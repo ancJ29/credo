@@ -1,37 +1,30 @@
 import { describe, expect, it } from 'vitest';
-import {
-  normalizePhone,
-  phoneFits,
-  phoneIsValid,
-  phoneKept,
-  phoneShown,
-  phoneTyped,
-} from './phone';
+import { normalisePhone, phoneIsValid, phoneKept, phoneShown, phoneTyped } from './phone';
 
-describe('normalizePhone', () => {
+describe('normalisePhone', () => {
   it('turns +84 into 0 and drops the signs', () => {
-    expect(normalizePhone('+84 912 345 678')).toBe('0912345678');
-    expect(normalizePhone('+84912345678')).toBe('0912345678');
-    expect(normalizePhone('+ 84-912.345.678')).toBe('0912345678');
+    expect(normalisePhone('+84 912 345 678')).toBe('0912345678');
+    expect(normalisePhone('+84912345678')).toBe('0912345678');
+    expect(normalisePhone('+ 84-912.345.678')).toBe('0912345678');
   });
   it('reads a 0 typed after +84 as the same 0', () => {
-    expect(normalizePhone('+84 (0) 912 345 678')).toBe('0912345678');
+    expect(normalisePhone('+84 (0) 912 345 678')).toBe('0912345678');
   });
   it('drops dashes, spaces, dots, brackets', () => {
-    expect(normalizePhone('0912-345-678')).toBe('0912345678');
-    expect(normalizePhone('(0912) 345.678')).toBe('0912345678');
+    expect(normalisePhone('0912-345-678')).toBe('0912345678');
+    expect(normalisePhone('(0912) 345.678')).toBe('0912345678');
   });
   it('drops a plus that is not +84', () => {
-    expect(normalizePhone('+0912345678')).toBe('0912345678');
-    expect(normalizePhone('+85912')).toBe('85912');
+    expect(normalisePhone('+0912345678')).toBe('0912345678');
+    expect(normalisePhone('+85912')).toBe('85912');
   });
   it('never cuts: a number over 11 digits stays whole, so it is not valid', () => {
-    expect(normalizePhone('0909 123 456 / 0283 123 4567')).toBe('090912345602831234567');
-    expect(phoneIsValid(normalizePhone('0909 123 456 / 0283 123 4567'))).toBe(false);
+    expect(normalisePhone('0909 123 456 / 0283 123 4567')).toBe('090912345602831234567');
+    expect(phoneIsValid(normalisePhone('0909 123 456 / 0283 123 4567'))).toBe(false);
   });
   it('keeps what does not start with 0 as digits', () => {
-    expect(normalizePhone('912345678')).toBe('912345678');
-    expect(normalizePhone('')).toBe('');
+    expect(normalisePhone('912345678')).toBe('912345678');
+    expect(normalisePhone('')).toBe('');
   });
 });
 
@@ -81,14 +74,6 @@ describe('phoneShown', () => {
     expect(phoneShown('912345678')).toBe('912345678');
     expect(phoneShown('')).toBe('');
     expect(phoneShown('0909 123 456 / 0283 123 4567')).toBe('090912345602831234567');
-  });
-});
-
-describe('phoneFits', () => {
-  it('takes an empty box and a valid phone only', () => {
-    expect(phoneFits('')).toBe(true);
-    expect(phoneFits('0912345678')).toBe(true);
-    expect(phoneFits('0912')).toBe(false);
   });
 });
 

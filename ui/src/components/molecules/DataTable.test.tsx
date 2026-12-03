@@ -1,11 +1,18 @@
 import { fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { type ComponentProps } from 'react';
 import { Link, useLocation } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { draw } from '../../../tests/render';
 import { TOKENS, WEIGHTS } from '../../design-system/tokens';
-import { leastWidth } from '../atoms/columnWidths';
-import { DataTable } from './DataTable';
+import { createDeviceStore } from '../../device';
+import { DataTable, leastWidth } from './DataTable';
+
+/** The table as a page draws it: the widths this device kept, kept again at each change. */
+function Kept(props: Omit<ComponentProps<typeof DataTable>, 'widths' | 'onWidths'>) {
+  const kept = createDeviceStore(window.localStorage).columnWidths('test');
+  return <DataTable {...props} widths={kept.widths} onWidths={kept.keep} />;
+}
 
 const columns = [{ heading: 'Product' }, { heading: 'Quantity', number: true }];
 const rows = [
@@ -120,7 +127,7 @@ describe('DataTable', () => {
   });
 
   describe('the columns’ widths', () => {
-    const KEY = 'credo.columns.minh-phat.test';
+    const KEY = 'credo.columns.operator.test';
     const two = [{ heading: 'Product' }, { heading: 'Phone number', id: 'phone' }];
     const body = [{ key: 'a', cells: ['x', 'y'] }];
     const grip = (name: string) => screen.getByRole('separator', { name: `Resize column ${name}` });
@@ -134,7 +141,7 @@ describe('DataTable', () => {
         { heading: 'Product', width: 210, least: 190 },
         { heading: 'Phone number', id: 'phone' },
       ];
-      draw(<DataTable columns={given} rows={body} storeAs={KEY} />);
+      draw(<Kept columns={given} rows={body} />);
       const head = screen.getByRole('columnheader', { name: /Product/ });
       expect(head.style.width).toBe('210px');
       expect(head.style.minWidth).toBe('190px');
@@ -161,13 +168,7 @@ describe('DataTable', () => {
           give: true,
         },
       ];
-      draw(
-        <DataTable
-          columns={given}
-          rows={[{ key: 'a', cells: ['x', '21/08/2023 and more'] }]}
-          storeAs={KEY}
-        />,
-      );
+      draw(<Kept columns={given} rows={[{ key: 'a', cells: ['x', '21/08/2023 and more'] }]} />);
 
       const head = screen.getByRole('columnheader', { name: /Contract start date/ });
       expect(head.style.whiteSpace).toBe('');
@@ -186,7 +187,7 @@ describe('DataTable', () => {
     });
 
     it('a drag of the grip resizes its column, never under its least, and is kept when it ends and only then', () => {
-      draw(<DataTable columns={two} rows={body} storeAs={KEY} />);
+      draw(<Kept columns={two} rows={body} />);
       const edge = grip('Product');
 
       fireEvent.pointerDown(edge, { clientX: 100, pointerId: 1 });
@@ -214,7 +215,7 @@ describe('DataTable', () => {
     });
 
     it('the arrow keys resize by a step, kept at once, Home and a double-click put the column back', () => {
-      draw(<DataTable columns={two} rows={body} storeAs={KEY} />);
+      draw(<Kept columns={two} rows={body} />);
       const edge = grip('Product');
 
       fireEvent.keyDown(edge, { key: 'ArrowRight' });
@@ -243,21 +244,20 @@ describe('DataTable', () => {
       window.localStorage.setItem(KEY, JSON.stringify({ phone: 200 }));
       const english = [{ heading: 'Product' }, { heading: 'Phone number', id: 'phone' }];
       const vietnamese = [{ heading: 'Sản phẩm' }, { heading: 'Số điện thoại', id: 'phone' }];
-      const view = draw(<DataTable columns={english} rows={body} storeAs={KEY} />);
+      const view = draw(<Kept columns={english} rows={body} />);
       expect(widthOf('Phone number')).toBe('200px');
 
-      view.rerender(<DataTable columns={vietnamese} rows={body} storeAs={KEY} />);
+      view.rerender(<Kept columns={vietnamese} rows={body} />);
       expect(widthOf('Số điện thoại')).toBe('200px');
       view.unmount();
 
       draw(
-        <DataTable
+        <Kept
           columns={[
             { heading: 'Name', id: 'first' },
             { heading: 'Name', id: 'second' },
           ]}
           rows={[{ key: 'a', cells: ['x', 'y'] }]}
-          storeAs={KEY}
         />,
       );
       fireEvent.keyDown(screen.getAllByRole('separator')[0], { key: 'ArrowRight' });
@@ -268,22 +268,22 @@ describe('DataTable', () => {
 
     it('widths are read on load by the column’s id, one for a column that is gone is ignored, and a broken or full storage gives the defaults', () => {
       window.localStorage.setItem(KEY, JSON.stringify({ phone: 200, gone: 300, Product: 'wide' }));
-      const { unmount } = draw(<DataTable columns={two} rows={body} storeAs={KEY} />);
+      const { unmount } = draw(<Kept columns={two} rows={body} />);
       expect(widthOf('Phone number')).toBe('200px');
       expect(widthOf('Product')).toBe('');
       unmount();
 
       window.localStorage.setItem(KEY, '{not json');
-      const second = draw(<DataTable columns={two} rows={body} storeAs={KEY} />);
+      const second = draw(<Kept columns={two} rows={body} />);
       expect(widthOf('Phone number')).toBe('');
       second.unmount();
       for (const stored of ['null', '5']) {
         window.localStorage.setItem(KEY, stored);
-        const again = draw(<DataTable columns={two} rows={body} storeAs={KEY} />);
+        const again = draw(<Kept columns={two} rows={body} />);
         expect(widthOf('Phone number')).toBe('');
         again.unmount();
       }
-      draw(<DataTable columns={two} rows={body} storeAs={KEY} />);
+      draw(<Kept columns={two} rows={body} />);
       const refuse = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
         throw new Error('full');
       });

@@ -30,6 +30,7 @@ type Read = PasskeyItem[] | null;
 export function OwnPasskeysPage(props: Props) {
   const { api, onSession } = props;
   const { t } = useTranslation();
+  const columns = props.columnWidths?.('passkeys');
   const loaded = useLoad<Read>(
     ['own-passkeys'],
     async () => {
@@ -113,6 +114,8 @@ export function OwnPasskeysPage(props: Props) {
               <PasskeyList
                 passkeys={list}
                 busy={busy}
+                widths={columns?.widths}
+                onWidths={columns?.keep}
                 onRename={rename}
                 onRemove={(passkey) => remove(passkey.id)}
                 removal={{

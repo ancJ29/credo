@@ -1,4 +1,5 @@
-import { addDays, phoneShown } from '@credo/shared';
+import { addDays } from '@credo/shared';
+import { phoneShown } from '../../phone';
 import { DEMO_DELIVERIES, DEMO_DELIVERY_PHOTOS, DEMO_ORDERS, DEMO_TODAY } from '@credo/shared/demo';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';

@@ -212,3 +212,47 @@ describe('what the device keeps of the lists', () => {
     expect(tab.length).toBe(1);
   });
 });
+
+describe('a table’s column widths', () => {
+  it('are kept by the company and the table, and none kept removes the entry', () => {
+    const storage = memory();
+    const device = createDeviceStore(storage);
+    device.columnWidths('staff').keep({ phone: 200 });
+    expect(storage.getItem('credo.columns.operator.staff')).toBe('{"phone":200}');
+    expect(device.columnWidths('staff').widths).toEqual({ phone: 200 });
+
+    device.setClientCode('minh-phat');
+    expect(device.columnWidths('staff').widths).toEqual({});
+    device.columnWidths('staff').keep({ name: 150 });
+    expect(storage.getItem('credo.columns.minh-phat.staff')).toBe('{"name":150}');
+    device.columnWidths('staff').keep({});
+    expect(storage.getItem('credo.columns.minh-phat.staff')).toBeNull();
+  });
+
+  it('ignore a width that is not a sensible number, and a stored value that is not widths', () => {
+    const storage = memory();
+    const device = createDeviceStore(storage);
+    const key = 'credo.columns.operator.staff';
+    storage.setItem(key, JSON.stringify({ a: 200, b: 'wide', c: 0, d: 4000, e: -3 }));
+    expect(device.columnWidths('staff').widths).toEqual({ a: 200 });
+    for (const stored of ['null', '5', '{not json']) {
+      storage.setItem(key, stored);
+      expect(device.columnWidths('staff').widths).toEqual({});
+    }
+  });
+
+  it('last this visit only where the storage is denied or full', () => {
+    const refusing = {
+      getItem: () => {
+        throw new Error('denied');
+      },
+      setItem: () => {
+        throw new Error('full');
+      },
+      removeItem: () => undefined,
+    };
+    const columns = createDeviceStore(refusing).columnWidths('staff');
+    expect(columns.widths).toEqual({});
+    expect(() => columns.keep({ phone: 200 })).not.toThrow();
+  });
+});

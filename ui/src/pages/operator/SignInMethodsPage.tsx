@@ -13,10 +13,8 @@ import { ActionButton } from '../../components/atoms/ActionButton';
 import { PageState } from '../../components/organisms/PageState';
 import { companyAddress, METHOD_WORDS } from '../../companyGroups';
 import { Loaded } from '../../frame/Loaded';
-import { refusal, useLoad } from '../../page';
+import { refusal, useLoad, type OperatorPageProps } from '../../page';
 import { TicksPage, useSavedFades } from '../../parts/TicksPage';
-
-type Props = { api: Api; onSignedOut: () => void };
 
 type Outcome = 'saved' | 'failed' | 'conflict' | 'noWayIn' | null;
 
@@ -111,7 +109,7 @@ function MethodsForm({ api, client, first, onSignedOut }: FormProps) {
  * not sent. A save over a newer one shows the ticks as they are now; a failure keeps what was
  * ticked.
  */
-export function SignInMethodsPage({ api, onSignedOut }: Props) {
+export function SignInMethodsPage({ api, onSignedOut }: OperatorPageProps) {
   const { t } = useTranslation();
   const { code = '' } = useParams();
   const loaded = useLoad(

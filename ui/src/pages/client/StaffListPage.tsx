@@ -50,7 +50,7 @@ import { actsOf, type PersonAct } from '../../staffActs';
 import { usePull } from '../../usePull';
 import { saveStaffTemplate } from '../../staffTemplate';
 import { ownValueShown } from '../../ownValue';
-import { phoneShown } from '@credo/shared';
+import { phoneShown } from '../../phone';
 import { callHref, phoneOf, shortNameShown, unitName } from '../../staffNames';
 import {
   BLANK,
@@ -74,9 +74,8 @@ import {
 } from '../../staffFilter';
 import { writeState } from '../../addressState';
 import { parseFormula } from '../../formula';
-import { columnsKey } from '../../columnsKey';
 import { ICON_SIZES } from '../../design-system/tokens';
-import { emailActKey } from '../../parts/emailAct';
+import { emailActKey } from '../../emailAct';
 import { ActionButton } from '../../components/atoms/ActionButton';
 import { PersonAvatar } from '../../components/atoms/PersonAvatar';
 import { StatusBadge } from '../../components/atoms/StatusBadge';
@@ -154,6 +153,7 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
   const written = useRef<{ address: string; criteria: Criteria }[]>([]);
   const address = params.toString();
   // What the list remembers of its narrowing for this person (read when the address is set from outside, written at each narrowing).
+  const widthKeep = page.columnWidths?.('staff');
   const keep = useRef(page.lists);
   const setAddress = useRef(setParams);
   useEffect(() => {
@@ -920,7 +920,8 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
             noMatch
           ) : (
             <RecordList
-              storeAs={columnsKey('staff')}
+              widths={widthKeep?.widths}
+              onWidths={widthKeep?.keep}
               words={{
                 person: t('staff.colPerson'),
                 status: t('staff.colStatus'),

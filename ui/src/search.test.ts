@@ -7,6 +7,6 @@ describe('the search fold', () => {
     expect(folded('đặng')).toBe('dang');
     expect(folded('ĐẶNG')).toBe('dang');
     // a letter composed of two code points folds as one of one
-    expect(folded('bảo')).toBe(folded('bảo'));
+    expect(folded('ba\u0309o')).toBe(folded('b\u1ea3o'));
   });
 });

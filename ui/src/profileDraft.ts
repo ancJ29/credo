@@ -1,10 +1,5 @@
-import {
-  type CustomField,
-  type EmployeeDoc,
-  normalizePhone,
-  phoneFits,
-  type StaffFields,
-} from '@credo/shared';
+import { type CustomField, type EmployeeDoc, type StaffFields } from '@credo/shared';
+import { normalisePhone, phoneIsValid } from './phone';
 import { phoneOf, noteOf, personalPhoneOf } from './staffNames';
 import { type OwnTexts, ownTextsOf, refusedFields } from './parts/ownFields';
 import { type PersonalTexts, personalTextsOf, refusedPersonal } from './parts/personalFields';
@@ -29,8 +24,8 @@ export function draftOf(doc: EmployeeDoc, customFields: readonly CustomField[]):
     name: employee.name,
     shortName: employee.shortName ?? '',
     // an older stored form is boxed as its digits
-    phone: normalizePhone(phoneOf(employee)),
-    personalPhone: normalizePhone(personalPhoneOf(employee)),
+    phone: normalisePhone(phoneOf(employee)),
+    personalPhone: normalisePhone(personalPhoneOf(employee)),
     note: noteOf(employee),
     department: employee.department?.id ?? '',
     position: employee.position?.id ?? '',
@@ -60,8 +55,10 @@ export function staffDraftRefused(
   was?: Pick<Draft, 'own' | 'personal'>,
 ): boolean {
   return (
-    !phoneFits(draft.phone) ||
-    (config.fields.personalPhone && !phoneFits(draft.personalPhone)) ||
+    (draft.phone !== '' && !phoneIsValid(draft.phone)) ||
+    (config.fields.personalPhone &&
+      draft.personalPhone !== '' &&
+      !phoneIsValid(draft.personalPhone)) ||
     refusedFields(config.customFields, draft.own, was?.own).length > 0 ||
     (seesPersonal && refusedPersonal(config.fields, draft.personal, was?.personal).length > 0)
   );

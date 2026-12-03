@@ -2,6 +2,7 @@ import type { UserView } from '@credo/shared';
 import { hashKey, type QueryKey, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { type Api, ApiError } from './api';
+import type { ColumnWidths } from './device';
 import type { ListKeep } from './listKeep';
 
 /** What every page of the staff area is given. */
@@ -17,6 +18,16 @@ export type PageProps = {
   shrink: (file: File) => Promise<string>;
   /** What the lists remember of their narrowing for this person; none where the page is shown without a device. */
   lists?: ListKeep;
+  /** A table's column widths on this device, by the table's name; none where the page is shown without a device. */
+  columnWidths?: (table: string) => ColumnWidths;
+};
+
+/** What every page of the operator's console is given. */
+export type OperatorPageProps = {
+  api: Api;
+  onSignedOut: () => void;
+  /** A table's column widths on this device, by the table's name; none where the page is shown without a device. */
+  columnWidths?: (table: string) => ColumnWidths;
 };
 
 /** What a refusal needs of its page: a 401 signs out, and a 403, where the page has one to answer,

@@ -1529,7 +1529,7 @@ export const ENTRIES: Entry[] = [
     name: 'PhoneInput',
     kind: 'Fields',
     description:
-      'The box a phone is typed in: the digits only, at most 11. A paste or an autofill is read at once, "+84" becoming 0 and every dash, space, dot or bracket dropped; "+84" typed by hand stays as typed until it is whole. A phone that is filled but not valid (from 0, 10 or 11 digits) is said under the box once it is left, or once the form was sent (`showError`); the screen refuses the save with `phoneFits`.',
+      'The box a phone is typed in: the digits only, at most 11. A paste or an autofill is read at once, "+84" becoming 0 and every dash, space, dot or bracket dropped; "+84" typed by hand stays as typed until it is whole. A phone that is filled but not valid (from 0, 10 or 11 digits) is said under the box once it is left, or once the form was sent (`showError`); the screen refuses the save while a filled phone is not valid.',
     props:
       'label: string · value: string · onChange: (digits: string) => void · showError?: boolean · description?: string · required?: boolean · readOnly?: boolean · leftSection?: ReactNode',
     useWhen: [
@@ -1664,8 +1664,9 @@ export const ENTRIES: Entry[] = [
     name: 'DataTable',
     kind: 'Lists',
     description:
-      'A table of rows under headings, in a scrolling frame: numbers at the right, a one-line column (a phone number, a status) kept on one line, an optional total line in bold, every row lit under the pointer; a column may carry a control after its heading, its parts kept whole; given a place to keep them (`storeAs`), each heading has a grip on its right edge that resizes the column, the widths kept on this device only. It takes its words as props.',
-    props: 'columns: Column[] · rows: Row[] · total?: ReactNode[] · storeAs?: string',
+      'A table of rows under headings, in a scrolling frame: numbers at the right, a one-line column (a phone number, a status) kept on one line, an optional total line in bold, every row lit under the pointer; a column may carry a control after its heading, its parts kept whole; given the widths kept and a way to keep them (`widths`, `onWidths`), each heading has a grip on its right edge that resizes the column, the page keeping them on this device only. It takes its words as props.',
+    props:
+      'columns: Column[] · rows: Row[] · total?: ReactNode[] · widths?: Record<string, number> · onWidths?: (widths: Record<string, number>) => void',
     useWhen: [
       'A page draws a table of its own: an order’s lines with their total, or a list whose name opens a page.',
     ],
@@ -2288,9 +2289,9 @@ export const ENTRIES: Entry[] = [
     name: 'RecordList',
     kind: 'Lists',
     description:
-      'The records of a list at every width: from 1200 a table (the person, the columns it is given, the status and the quick acts as icons), from 768 one row a record, below 768 one card a record. A row keeps the first quick act and the card draws it too, in words only for a main act (any other is an icon with its name as the tooltip, as at every width); the others join the top of the menu. Each record gives its parts and the list places them, in the same order at every width; a note under the list says what is shown, and a `foot` (the count shown over the whole and the clear of what narrows it) comes before it. In the table a column may carry a control after its heading (a column menu), the person’s being `personControl`, and a list given `storeAs` lets each column be resized, the widths kept on this device only and by each column’s `id` where it has one, so a language switch keeps them.',
+      'The records of a list at every width: from 1200 a table (the person, the columns it is given, the status and the quick acts as icons), from 768 one row a record, below 768 one card a record. A row keeps the first quick act and the card draws it too, in words only for a main act (any other is an icon with its name as the tooltip, as at every width); the others join the top of the menu. Each record gives its parts and the list places them, in the same order at every width; a note under the list says what is shown, and a `foot` (the count shown over the whole and the clear of what narrows it) comes before it. In the table a column may carry a control after its heading (a column menu), the person’s being `personControl`, and a list given `onWidths` lets each column be resized, the page keeping the `widths` on this device only, by each column’s `id` where it has one, so a language switch keeps them.',
     props:
-      'words: RecordWords · columns: Column[] · personControl?: ReactNode · storeAs?: string · items: RecordItem[] · note?: string[] · foot?: ReactNode',
+      'words: RecordWords · columns: Column[] · personControl?: ReactNode · widths?: Record<string, number> · onWidths?: (widths: Record<string, number>) => void · items: RecordItem[] · note?: string[] · foot?: ReactNode',
     useWhen: [
       'A list of people or records acts from its rows: a switch, quick acts, a menu, and a name that opens a quick view.',
     ],

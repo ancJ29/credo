@@ -53,12 +53,13 @@ const PERSON_LEAST = 190;
 const STATUS_WIDTH = 140;
 const ACTS_WIDTH = 135;
 
-/** The records of a list at every width: from 1200 a table (the person, the columns it is given, the status and the quick acts as icons), from 768 one row a record, below 768 one card a record. A row keeps the first quick act and the card draws it too, in words only for a main act (any other is an icon with its name as the tooltip, as at every width); the others join the top of the menu. Each record gives its parts and the list places them, in the same order at every width; a note under the list says what is shown, and a `foot` (the count shown over the whole and the clear of what narrows it) comes before it. In the table a column may carry a control after its heading (a column menu), the person’s being `personControl`, and a list given `storeAs` lets each column be resized, the widths kept on this device only and by each column’s `id` where it has one, so a language switch keeps them. */
+/** The records of a list at every width: from 1200 a table (the person, the columns it is given, the status and the quick acts as icons), from 768 one row a record, below 768 one card a record. A row keeps the first quick act and the card draws it too, in words only for a main act (any other is an icon with its name as the tooltip, as at every width); the others join the top of the menu. Each record gives its parts and the list places them, in the same order at every width; a note under the list says what is shown, and a `foot` (the count shown over the whole and the clear of what narrows it) comes before it. In the table a column may carry a control after its heading (a column menu), the person’s being `personControl`, and a list given `onWidths` lets each column be resized, the page keeping the `widths` on this device only, by each column’s `id` where it has one, so a language switch keeps them. */
 export function RecordList({
   words,
   columns,
   personControl,
-  storeAs,
+  widths,
+  onWidths,
   items,
   note,
   foot,
@@ -66,7 +67,8 @@ export function RecordList({
   words: RecordWords;
   columns: Column[];
   personControl?: ReactNode;
-  storeAs?: string;
+  widths?: Record<string, number>;
+  onWidths?: (widths: Record<string, number>) => void;
   items: RecordItem[];
   note?: string[];
   foot?: ReactNode;
@@ -128,7 +130,8 @@ export function RecordList({
   const table = (
     <Paper withBorder style={{ borderColor: ROLES.border }}>
       <DataTable
-        storeAs={storeAs}
+        widths={widths}
+        onWidths={onWidths}
         columns={[
           {
             id: 'person',

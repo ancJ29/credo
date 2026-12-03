@@ -3,7 +3,7 @@ import { IconDeviceDesktop } from '@tabler/icons-react';
 import { Outlet } from 'react-router';
 import { NoteBlock } from '../components/molecules/NoteBlock';
 import { ICON_SIZES } from '../design-system/tokens';
-import { PageShell } from './PageShell';
+import { PageShell } from '../parts/PageShell';
 
 /**
  * A layout route for a page made for a PC alone (the staff import). From a PC's width (`lg`, 75em)

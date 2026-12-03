@@ -2,10 +2,10 @@ import {
   companyOwnAddress,
   clientCodeSchema,
   passwordIsValid,
-  phoneIsValid,
   type SignUpRequest,
   signUpRequestSchema,
 } from '@credo/shared';
+import { phoneIsValid } from '../phone';
 import { Button, PasswordInput, Stack, TextInput } from '@mantine/core';
 import { IconLock, IconPhone, IconUser } from '@tabler/icons-react';
 import { type SubmitEvent, useState } from 'react';

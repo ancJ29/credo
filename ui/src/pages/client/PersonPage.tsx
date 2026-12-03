@@ -5,13 +5,12 @@ import {
   type EmployeeDoc,
   type Language,
   layersOf,
-  phoneKept,
-  phoneShown,
   type PhotoReply,
   type SaveEmployeeRequest,
   type StaffSetup,
   staffConfig,
 } from '@credo/shared';
+import { phoneKept, phoneShown } from '../../phone';
 import { Box, Group, Stack } from '@mantine/core';
 import {
   IconFingerprint,
@@ -62,7 +61,7 @@ import { PhotoDialog } from '../../parts/PhotoDialog';
 import { type Draft, draftOf, flatOf, staffDraftRefused } from '../../profileDraft';
 import { isPersonAct, type PersonAct } from '../../staffActs';
 import { keepsPersonal, personalToSend, refusedPersonal } from '../../parts/personalFields';
-import { emailActKey } from '../../parts/emailAct';
+import { emailActKey } from '../../emailAct';
 import {
   callHref,
   movedFields,

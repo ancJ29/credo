@@ -1,4 +1,5 @@
-import { normalizePhone, phoneShown, photoAddressRequestOf } from '@credo/shared';
+import { photoAddressRequestOf } from '@credo/shared';
+import { normalisePhone, phoneShown } from '../../phone';
 import {
   DEMO_DELIVERIES,
   DEMO_DELIVERY_PHOTOS,
@@ -145,7 +146,7 @@ describe('a request opened on the phone', () => {
           name: words.myDeliveries.call.replace('{{phone}}', phoneShown(phone)),
         })
         .getAttribute('href'),
-    ).toBe(`tel:${normalizePhone(phone)}`);
+    ).toBe(`tel:${normalisePhone(phone)}`);
     expect(
       screen.getByText(
         words.orders.address.replace('{{address}}', waiting.customer.extra['address'] as string),

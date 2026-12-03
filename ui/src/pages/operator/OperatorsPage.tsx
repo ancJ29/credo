@@ -1,16 +1,14 @@
 import type { Language, OperatorItem } from '@credo/shared';
 import { useState } from 'react';
-import { columnsKey } from '../../columnsKey';
 import { IconFingerprint, IconLink, IconTrash } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
-import type { Api } from '../../api';
 import { ActionButton } from '../../components/atoms/ActionButton';
 import { Tag } from '../../components/atoms/Tag';
 import { RecordList, type RecordItem } from '../../components/organisms/RecordList';
 import { ICON_SIZES } from '../../design-system/tokens';
 import { dayOf } from '../../day';
-import { useLoad } from '../../page';
+import { useLoad, type OperatorPageProps } from '../../page';
 import { ListTitleRow } from '../../parts/ListTitleRow';
 import { PageShell } from '../../parts/PageShell';
 import type { Passkeys } from '../../passkeys';
@@ -18,17 +16,21 @@ import { DeleteOperatorDialog } from './DeleteOperatorDialog';
 import { OperatorLinkDialog } from './OperatorLinkDialog';
 import { usePhone } from '../../usePhone';
 
-type Props = { api: Api; passkeys: Passkeys; onSignedOut: () => void };
-
 /** The colleague an act is asked of, and which: a new link or the delete. */
 type Acting = { kind: 'link' | 'delete'; one: OperatorItem } | null;
 
 /** Everyone who may sign in to the console, the one added last first, on `RecordList`: their name (the reader's tagged "you"), who added them and when (the day alone once that operator is deleted), a tag only on one who is invited (a working one has none), how many passkeys they hold and when they last signed in. An invited one offers a new link as the row’s quick act, and an active one (not the reader) the same in the menu for a lost passkey, above the delete; each one but the reader's has a delete, in the menu; a new link and the delete are each asked in a confirm over the list (a sheet on a phone) with the passkey's touch inside it; the reader's menu leads to their own passkeys. No secret is shown. */
-export function OperatorsPage({ api, passkeys, onSignedOut }: Props) {
+export function OperatorsPage({
+  api,
+  passkeys,
+  onSignedOut,
+  columnWidths,
+}: OperatorPageProps & { passkeys: Passkeys }) {
   const { t, i18n } = useTranslation();
   const language = i18n.language as Language;
   const navigate = useNavigate();
   const onPhone = usePhone();
+  const columns = columnWidths?.('operators');
   const loaded = useLoad(['operators'], () => api.listOperators(), { onSignedOut });
   const operators = loaded.data ?? [];
   const [acting, setActing] = useState<Acting>(null);
@@ -106,7 +108,8 @@ export function OperatorsPage({ api, passkeys, onSignedOut }: Props) {
       onRetry={loaded.reload}
     >
       <RecordList
-        storeAs={columnsKey('operators')}
+        widths={columns?.widths}
+        onWidths={columns?.keep}
         words={{
           person: t('team.colName'),
           status: t('team.colState'),

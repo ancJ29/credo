@@ -3,9 +3,9 @@ import { Badge, Group, Stack, Text } from '@mantine/core';
 import { IconRefresh } from '@tabler/icons-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { type Api, ApiError, hopOf, type ServicesCheck } from '../../api';
+import { ApiError, hopOf, type ServicesCheck } from '../../api';
 import { timeOf } from '../../day';
-import { refusal } from '../../page';
+import { refusal, type OperatorPageProps } from '../../page';
 import { TONES, TYPE } from '../../design-system/tokens';
 import { FormMessage } from '../../components/molecules/FormMessage';
 import { ActionButton } from '../../components/atoms/ActionButton';
@@ -15,11 +15,9 @@ import { PullMark } from '../../components/atoms/PullMark';
 import { usePhone } from '../../usePhone';
 import { usePull } from '../../usePull';
 
-type Props = {
-  api: Api;
+type Props = OperatorPageProps & {
   /** The commit this page's own files were built from. */
   build: string;
-  onSignedOut: () => void;
 };
 
 /** What the last check found: all three answered; the BFF answered and c-storage did not; or the

@@ -1,15 +1,12 @@
 import { clientAddress, type BoxItem, type CreateClientReply } from '@credo/shared';
 import { useEffect, useState } from 'react';
-import { type Api } from '../../api';
 import { ClientMade } from '../../parts/ClientMade';
 import { NewClient } from '../../parts/NewClient';
-import { refusal } from '../../page';
-
-type Props = { api: Api; onSignedOut: () => void };
+import { refusal, type OperatorPageProps } from '../../page';
 
 /** Adding a client: the form, then the answer once. The answer lives in this page's state alone,
  * so a reload or a step away loses it and the password is never shown twice. */
-export function AddClientPage({ api, onSignedOut }: Props) {
+export function AddClientPage({ api, onSignedOut }: OperatorPageProps) {
   const [status, setStatus] = useState<'idle' | 'busy' | 'failed' | 'taken'>('idle');
   const [made, setMade] = useState<(CreateClientReply & { address: string }) | null>(null);
   const [boxes, setBoxes] = useState<BoxItem[]>([]);

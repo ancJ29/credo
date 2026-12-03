@@ -1,4 +1,5 @@
-import { type DeliveryRequest, type OrderLine, phoneShown } from '@credo/shared';
+import { type DeliveryRequest, type OrderLine } from '@credo/shared';
+import { phoneShown } from '../phone';
 import { Image, Paper, Select, Stack, Table, Text, TextInput, Title } from '@mantine/core';
 import { ActionRow } from '../components/atoms/ActionRow';
 import { TableScroll } from '../components/atoms/TableScroll';

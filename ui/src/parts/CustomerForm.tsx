@@ -1,10 +1,5 @@
-import {
-  addCustomerRequestSchema,
-  type CustomerDoc,
-  normalizePhone,
-  phoneFits,
-  phoneKept,
-} from '@credo/shared';
+import { addCustomerRequestSchema, type CustomerDoc } from '@credo/shared';
+import { normalisePhone, phoneIsValid, phoneKept } from '../phone';
 import { Stack, Textarea, TextInput } from '@mantine/core';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { PhoneInput } from '../components/atoms/PhoneInput';
@@ -42,7 +37,7 @@ export function CustomerForm({
   const { customer } = doc;
   const [code, setCode] = useState(customer.code);
   const [name, setName] = useState(customer.name);
-  const [phone, setPhone] = useState(normalizePhone(textIn(customer.extra['phone'])));
+  const [phone, setPhone] = useState(normalisePhone(textIn(customer.extra['phone'])));
   const [address, setAddress] = useState(textIn(customer.extra['address']));
   const [note, setNote] = useState(textIn(customer.extra['note']));
   const [tried, setTried] = useState(false);
@@ -57,7 +52,8 @@ export function CustomerForm({
   const submit = (event: SubmitEvent) => {
     event.preventDefault();
     setTried(true);
-    if (!name.trim() || (adding && !codeValue.success) || !phoneFits(phone)) return;
+    if (!name.trim() || (adding && !codeValue.success) || (phone !== '' && !phoneIsValid(phone)))
+      return;
     // The form starts from the stored bag: a key it does not show survives, and an emptied field
     // removes its own.
     onSave(

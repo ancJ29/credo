@@ -10,13 +10,12 @@ import {
   type Language,
   LICENCE_CLASSES,
   normaliseEmployeeCode,
-  normalizePhone,
   type Personal,
-  phoneIsValid,
   shortNameSchema,
   type StaffSetup,
   staffConfig,
 } from '@credo/shared';
+import { normalisePhone, phoneIsValid } from './phone';
 import { DICTIONARIES } from './i18n';
 
 /** What a cell of an Excel sheet holds, as the reading library gives it. */
@@ -297,7 +296,7 @@ export function readStaff(table: Table, setup: StaffSetup, taken: ReadonlySet<st
     };
     // A phone cell is read by the one phone rule; what is still not a phone refuses the row.
     for (const key of ['phone', 'personalPhone'] as const) {
-      const phone = normalizePhone(phoneCell(row[where.get(key) ?? -1]));
+      const phone = normalisePhone(phoneCell(row[where.get(key) ?? -1]));
       if (phone !== '' && !phoneIsValid(phone)) problems.push({ kind: 'phone', column: key });
       keep(key, phone);
     }
