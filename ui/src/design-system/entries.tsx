@@ -83,6 +83,7 @@ import {
   PhonePageStates,
 } from './Pages';
 import { TicksPageStates } from './TicksPageStates';
+import { PagerStates } from './PagerStates';
 import {
   FilterChipStates,
   FilterChipsStates,
@@ -2140,6 +2141,22 @@ export const ENTRIES: Entry[] = [
     ],
     instead: 'FilterChip',
     states: FilterChipsStates,
+  },
+  {
+    group: 'Molecules',
+    name: 'Pager',
+    kind: 'Navigation',
+    description:
+      'A list’s pager, drawn under it only while the list holds more rows than the smallest page (20). From a tablet’s width: the range shown over the total at its start, the page numbers and the page size (20, 50 or 100) at its end. On a phone: no numbers, one full-width quiet button with the count left, each press showing 20 more rows.',
+    props:
+      'total: number · page: number · pageSize: PageSize · shown: number · onPage: (page: number) => void · onSize: (size: PageSize) => void · onMore: () => void',
+    useWhen: ['A list can hold more rows than one screen: draw the pager under it.'],
+    dontUseWhen: [
+      'A list of 20 rows or fewer: it draws nothing, so leave it out.',
+      'Tabs that are pages of a screen: that is PageTabs’s.',
+    ],
+    instead: 'PageTabs',
+    states: PagerStates,
   },
   {
     group: 'Molecules',

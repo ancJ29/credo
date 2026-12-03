@@ -727,6 +727,15 @@ export const en = {
     another: 'Add another',
     open: 'Open profile',
   },
+  pager: {
+    label: 'Pages',
+    range: '{{from}}–{{to}} / {{total}}',
+    size: 'Rows per page',
+    more: 'Show {{count}} more',
+    previous: 'Previous page',
+    next: 'Next page',
+    goTo: 'Page {{page}}',
+  },
   parts: {
     close: 'Close',
     dangerZone: 'Danger zone',

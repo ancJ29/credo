@@ -6,6 +6,8 @@ import {
   DEMO_CODE,
   DEMO_CONFIG,
   DEMO_EMPLOYEES,
+  DEMO_IMPORT_ROWS,
+  DEMO_MORE_EMPLOYEES,
   DEMO_INVITED_NAME,
   DEMO_COLLEAGUE_ID,
   DEMO_JOIN_TOKEN,
@@ -53,6 +55,31 @@ describe('the demo data set', () => {
     expect(
       DEMO_EMPLOYEES.filter((person) => Object.keys(person.permissions).length > 0),
     ).toHaveLength(2);
+  });
+
+  it('The demo environment’s thirty more people are people the BFF would take, in units the setup holds, with codes from EMP-0009 that no other person or import row uses, four locked, three in no department, and some with the company’s contract fields', () => {
+    expect(DEMO_MORE_EMPLOYEES).toHaveLength(30);
+    const known = (units: { id: string }[], link: { id: string } | null) =>
+      link === null || units.some((unit) => unit.id === link.id);
+    for (const person of DEMO_MORE_EMPLOYEES) {
+      expect(employeeSchema.safeParse(person).data, person.code).toEqual(person);
+      expect(known(DEMO_STAFF_SETUP.departments, person.department), person.code).toBe(true);
+      expect(known(DEMO_STAFF_SETUP.positions, person.position), person.code).toBe(true);
+      const stored = person.extra.started;
+      if (stored !== undefined) expect(dayIsValid(`${stored as string}`), person.code).toBe(true);
+    }
+    const all = [...DEMO_EMPLOYEES, ...DEMO_MORE_EMPLOYEES];
+    expect(new Set(all.map((person) => person.code)).size).toBe(38);
+    expect(new Set(all.map((person) => person.id)).size).toBe(38);
+    expect(DEMO_MORE_EMPLOYEES[0].code).toBe('EMP-0009');
+    expect(DEMO_MORE_EMPLOYEES[29].code).toBe('EMP-0038');
+    expect(DEMO_MORE_EMPLOYEES.filter((person) => person.archived)).toHaveLength(4);
+    expect(DEMO_MORE_EMPLOYEES.filter((person) => person.department === null)).toHaveLength(3);
+    expect(DEMO_MORE_EMPLOYEES.filter((person) => 'contract' in person.extra)).toHaveLength(10);
+    const importCodes = DEMO_IMPORT_ROWS.flatMap((row) => (row.code ? [row.code] : []));
+    expect(importCodes.filter((code) => all.some((person) => person.code === code))).toEqual([
+      'EMP-0002',
+    ]);
   });
 
   it('The demo setup switches the second phone, the photo, the short name, the ID card, the licence, the start date, the birth date and the address on, holds one field of each kind and numbers codes as EMP- and 4 digits; every value a person holds is one its field takes, and the photos are ones the BFF would take', () => {

@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildAudit, buildCStorage } from '@credo/bff/tests/build';
 import { type BodyEncoding, type CStorageClient, joinLinkPath, ROUTES } from '@credo/shared';
-import { DEMO_CODE, OPERATOR_NAME } from '@credo/shared/demo';
+import { DEMO_CODE, DEMO_MORE_EMPLOYEES, OPERATOR_NAME } from '@credo/shared/demo';
 import { build, type Rollup } from 'vite';
 import { createFront } from './running/front';
 import { createPhotoStore, newPhotoKey, type PhotoSink } from './running/photo-store';
@@ -330,7 +330,10 @@ export async function startStack(
     const { port: photoPort } = await listening(photoStore.server);
     const photos: PhotoSink = { store: photoStore.settingsAt(photoPort), keep: photoStore.keep };
 
-    const seededDemo = resume ? null : await seedDemo(storage, undefined, photos);
+    // `pnpm local` alone (the one that holds `localSignIns`) fills about 38 people, so the list shows its pages; the walks' stacks keep the data set's 8.
+    const seededDemo = resume
+      ? null
+      : await seedDemo(storage, undefined, photos, options.localSignIns ? DEMO_MORE_EMPLOYEES : []);
     if (seededDemo && options.localSignIns) {
       await setDemoRootPassword(storage, options.localSignIns.rootPassword);
     }
