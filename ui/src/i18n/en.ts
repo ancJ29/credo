@@ -483,6 +483,11 @@ export const en = {
     bffDown:
       'The app is online, but the BFF API is unreachable. Storage status cannot be retrieved.',
   },
+  crash: {
+    title: 'Something went wrong',
+    text: 'This page could not be shown. Reload it to try again.',
+    reload: 'Reload',
+  },
   forbidden: {
     title: 'Access denied',
     text: 'Your permissions are managed by your company administrator. Contact your staff manager for access.',

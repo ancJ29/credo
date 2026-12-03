@@ -38,6 +38,7 @@ import {
   SendPanel,
   useMoney,
 } from '../../parts/OrderParts';
+import { useQueryClient } from '@tanstack/react-query';
 import { useCopy } from '../../copies';
 import { type PageProps, refusal, useLoad } from '../../page';
 import { ActionButton } from '../../components/atoms/ActionButton';
@@ -59,6 +60,9 @@ type Existing = {
 
 type Lines = { productId: string; quantity: number }[];
 
+const linesOf = (doc: OrderDoc | null): Lines =>
+  doc?.order.lines.map(({ productId, quantity }) => ({ productId, quantity })) ?? [];
+
 /** The draft's customer and lines as the form edits them. A line already saved is drawn at the price
  * it was saved at, as Confirm will copy it, and marked when its product's price has moved since,
  * since a save takes the new one; a line added now is drawn at the list's price. */
@@ -74,16 +78,17 @@ function FormFields({
   customers: Customer[];
   products: Product[];
 }) {
-  const doc = existing?.doc ?? null;
+  const latest = existing?.doc ?? null;
+  // The order the form was drawn from: a save goes out over its version, never over a newer one that
+  // landed under the form while someone typed, so that meets the conflict instead of overwriting.
+  const [doc, setDoc] = useState(latest);
   const { t, i18n } = useTranslation();
   const language = i18n.language as Language;
   const money = useMoney();
   const navigate = useNavigate();
   const day = doc?.order.day ?? page.today();
   const [customerId, setCustomerId] = useState(doc?.order.customer.id ?? '');
-  const [lines, setLines] = useState<Lines>(
-    () => doc?.order.lines.map(({ productId, quantity }) => ({ productId, quantity })) ?? [],
-  );
+  const [lines, setLines] = useState<Lines>(() => linesOf(doc));
   const [productId, setProductId] = useState('');
   const [quantity, setQuantity] = useState<number>(1);
   const [outcome, setOutcome] = useState<Outcome<OrderDoc>>(null);
@@ -98,15 +103,17 @@ function FormFields({
     return [{ ...line, product, price, moved, amount: price * line.quantity }];
   });
   const total = priced.reduce((sum, line) => sum + line.amount, 0);
-  const dirty =
-    customerId !== (doc?.order.customer.id ?? '') ||
-    JSON.stringify(lines) !==
-      JSON.stringify(
-        doc?.order.lines.map(({ productId: id, quantity: count }) => ({
-          productId: id,
-          quantity: count,
-        })) ?? [],
-      );
+  const holds = (order: OrderDoc | null) =>
+    customerId === (order?.order.customer.id ?? '') &&
+    JSON.stringify(lines) === JSON.stringify(linesOf(order));
+  const dirty = !holds(doc);
+  // A newer order is drawn when nothing was typed, or when what was typed is that order itself (a
+  // save just made): then the form follows it.
+  if (latest && doc && latest.version !== doc.version && (!dirty || holds(latest))) {
+    setDoc(latest);
+    setCustomerId(latest.order.customer.id);
+    setLines(linesOf(latest));
+  }
   const complete = customerId !== '' && lines.length > 0;
   // a moved price is a change a save makes, though nothing was typed
   const worthSaving = dirty || priced.some((line) => line.moved !== null);
@@ -136,7 +143,7 @@ function FormFields({
       }
       const result = await page.api.saveOrder(day, existing.doc.order.id, {
         ...request,
-        version: existing.doc.version,
+        version: doc!.version,
       });
       if (result.kind === 'done') existing.onDoc(result.doc, 'saved');
       else setOutcome({ kind: 'conflict', current: result.current });
@@ -462,6 +469,7 @@ export function OrderPage(page: PageProps) {
   const { day = '', id = '' } = useParams();
   const { t } = useTranslation();
   const loaded = useLoad(['order', day, id], () => page.api.getOrder(day, id), page);
+  const client = useQueryClient();
   const [written, setWritten] = useState<OrderDoc | null>(null);
   const [done, setDone] = useState<Done | null>(null);
   const [resets, setResets] = useState(0);
@@ -469,6 +477,8 @@ export function OrderPage(page: PageProps) {
   const editor = can(page.user, 'orders.canEdit');
 
   const onDoc = (next: OrderDoc, what: Done) => {
+    // kept where the next visit reads it, so that visit draws this order and not the one before it
+    client.setQueryData(['order', next.order.day, next.order.id], next);
     setWritten(next);
     setDone(what);
   };

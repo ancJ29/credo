@@ -480,6 +480,11 @@ export const vi: Dictionary = {
     bffDown:
       'Ứng dụng trực tuyến nhưng máy chủ trung gian không phản hồi. Không thể kiểm tra trạng thái kho dữ liệu.',
   },
+  crash: {
+    title: 'Đã xảy ra lỗi',
+    text: 'Không thể hiển thị trang này. Hãy tải lại trang để thử lại.',
+    reload: 'Tải lại',
+  },
   forbidden: {
     title: 'Không có quyền truy cập',
     text: 'Quyền truy cập của bạn do tài khoản root của công ty quản lý. Vui lòng liên hệ người quản lý nhân sự để được cấp quyền.',

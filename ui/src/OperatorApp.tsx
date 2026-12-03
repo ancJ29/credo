@@ -1,3 +1,4 @@
+import { ErrorBoundary } from './frame/ErrorBoundary';
 import { JOIN_PATH, type Language, LANGUAGES } from '@credo/shared';
 import { QueryClientProvider, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
@@ -205,71 +206,81 @@ function ConsoleBody({ api, device, passkeys, build, test }: Props) {
           onLanguage={chooseLanguage}
           onSignOut={() => void signOut()}
         >
-          <Routes key={round}>
-            <Route
-              path="/operator/clients"
-              element={<ClientsPage api={pageApi} onSignedOut={refused} />}
-            />
-            <Route
-              path="/operator/clients/new"
-              element={<AddClientPage api={pageApi} onSignedOut={refused} />}
-            />
-            <Route
-              path="/operator/clients/:code"
-              element={<CompanyPage api={pageApi} onSignedOut={refused} />}
-            />
-            <Route
-              path="/operator/clients/:code/root-password"
-              element={<RootPasswordPage api={pageApi} passkeys={passkeys} onSignedOut={refused} />}
-            />
-            <Route
-              path="/operator/clients/:code/staff"
-              element={<StaffSwitchesPage api={pageApi} onSignedOut={refused} />}
-            />
-            <Route
-              path="/operator/clients/:code/sign-in-methods"
-              element={<SignInMethodsPage api={pageApi} onSignedOut={refused} />}
-            />
-            <Route
-              path="/operator/clients/:code/delete"
-              element={<DeleteClientPage api={pageApi} passkeys={passkeys} onSignedOut={refused} />}
-            />
-            <Route
-              path="/operator/clients/:code/move"
-              element={<MoveClientPage api={pageApi} passkeys={passkeys} onSignedOut={refused} />}
-            />
-            <Route
-              path="/operator/operators"
-              element={<OperatorsPage api={pageApi} onSignedOut={refused} />}
-            />
-            <Route
-              path="/operator/operators/new"
-              element={<AddOperatorPage api={pageApi} passkeys={passkeys} onSignedOut={refused} />}
-            />
-            <Route
-              path="/operator/operators/:id/link"
-              element={<OperatorLinkPage api={pageApi} passkeys={passkeys} onSignedOut={refused} />}
-            />
-            <Route
-              path="/operator/operators/:id/delete"
-              element={
-                <DeleteOperatorPage api={pageApi} passkeys={passkeys} onSignedOut={refused} />
-              }
-            />
-            <Route
-              path="/operator/passkeys"
-              element={<PasskeysPage api={pageApi} passkeys={passkeys} onSignedOut={refused} />}
-            />
-            <Route
-              path="/operator/services"
-              element={<ServicesPage api={pageApi} build={build} onSignedOut={refused} />}
-            />
-            <Route path="/operator/more" element={<MorePage />} />
-            {SOON_PAGES.map((page) => (
-              <Route key={page.id} path={page.path} element={<SoonPage label={page.label} />} />
-            ))}
-            <Route path="*" element={<Navigate to={OPERATOR_PAGES[0].path} replace />} />
-          </Routes>
+          <ErrorBoundary>
+            <Routes key={round}>
+              <Route
+                path="/operator/clients"
+                element={<ClientsPage api={pageApi} onSignedOut={refused} />}
+              />
+              <Route
+                path="/operator/clients/new"
+                element={<AddClientPage api={pageApi} onSignedOut={refused} />}
+              />
+              <Route
+                path="/operator/clients/:code"
+                element={<CompanyPage api={pageApi} onSignedOut={refused} />}
+              />
+              <Route
+                path="/operator/clients/:code/root-password"
+                element={
+                  <RootPasswordPage api={pageApi} passkeys={passkeys} onSignedOut={refused} />
+                }
+              />
+              <Route
+                path="/operator/clients/:code/staff"
+                element={<StaffSwitchesPage api={pageApi} onSignedOut={refused} />}
+              />
+              <Route
+                path="/operator/clients/:code/sign-in-methods"
+                element={<SignInMethodsPage api={pageApi} onSignedOut={refused} />}
+              />
+              <Route
+                path="/operator/clients/:code/delete"
+                element={
+                  <DeleteClientPage api={pageApi} passkeys={passkeys} onSignedOut={refused} />
+                }
+              />
+              <Route
+                path="/operator/clients/:code/move"
+                element={<MoveClientPage api={pageApi} passkeys={passkeys} onSignedOut={refused} />}
+              />
+              <Route
+                path="/operator/operators"
+                element={<OperatorsPage api={pageApi} onSignedOut={refused} />}
+              />
+              <Route
+                path="/operator/operators/new"
+                element={
+                  <AddOperatorPage api={pageApi} passkeys={passkeys} onSignedOut={refused} />
+                }
+              />
+              <Route
+                path="/operator/operators/:id/link"
+                element={
+                  <OperatorLinkPage api={pageApi} passkeys={passkeys} onSignedOut={refused} />
+                }
+              />
+              <Route
+                path="/operator/operators/:id/delete"
+                element={
+                  <DeleteOperatorPage api={pageApi} passkeys={passkeys} onSignedOut={refused} />
+                }
+              />
+              <Route
+                path="/operator/passkeys"
+                element={<PasskeysPage api={pageApi} passkeys={passkeys} onSignedOut={refused} />}
+              />
+              <Route
+                path="/operator/services"
+                element={<ServicesPage api={pageApi} build={build} onSignedOut={refused} />}
+              />
+              <Route path="/operator/more" element={<MorePage />} />
+              {SOON_PAGES.map((page) => (
+                <Route key={page.id} path={page.path} element={<SoonPage label={page.label} />} />
+              ))}
+              <Route path="*" element={<Navigate to={OPERATOR_PAGES[0].path} replace />} />
+            </Routes>
+          </ErrorBoundary>
           {ended !== null && (
             <SessionEnded
               status={ended}

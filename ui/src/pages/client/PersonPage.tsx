@@ -207,7 +207,9 @@ function PersonForm({
   const names = (keys: string[]) =>
     keys.map((key) =>
       key.startsWith('own.')
-        ? customFields.find((field) => field.key === key.slice(4))!.label[i18n.language as Language]
+        ? (customFields.find((field) => field.key === key.slice(4))?.label[
+            i18n.language as Language
+          ] ?? key.slice(4))
         : t(KEY_WORD[key] as 'person.name'),
     );
 

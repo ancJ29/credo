@@ -244,4 +244,23 @@ describe('a person’s page over the staff copy', () => {
     await userEvent.click(screen.getByRole('button', { name: words.person.stopEdit }));
     expect(screen.queryByRole('textbox')).toBeNull();
   });
+  it('A company field deleted while someone edits a person who holds it leaves the page and its save bar standing, the field named by its key', async () => {
+    const tung = DEMO_EMPLOYEES.find((one) => one.code === 'EMP-0005')!;
+    const { client } = await opened(tung.id);
+    await startEditing();
+    await userEvent.type(await screen.findByLabelText('Vehicle plate'), '!');
+
+    const held = client.getQueryData<CopyData['staff']>(COPIES.staff.key)!;
+    act(() => {
+      client.setQueryData(COPIES.staff.key, {
+        ...held,
+        setup: {
+          ...held.setup,
+          customFields: held.setup.customFields?.filter((field) => field.key !== 'plate'),
+        },
+      });
+    });
+
+    expect((await screen.findByTestId('save-bar')).textContent).toContain('plate');
+  });
 });

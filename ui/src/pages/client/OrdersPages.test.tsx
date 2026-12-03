@@ -5,7 +5,7 @@ import {
   DEMO_PRODUCTS,
   DEMO_TODAY,
 } from '@credo/shared/demo';
-import { addDays, newestOrdersFirst } from '@credo/shared';
+import { addDays, newestOrdersFirst, type OrderDoc } from '@credo/shared';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
@@ -400,6 +400,114 @@ describe('a new order', () => {
 });
 
 /** Which column of the page's grid a block sits in: 0 the details, 1 the steps, -1 none. */
+describe('an order opened a second time', () => {
+  /** The order as a colleague changed it: one line, of another product. */
+  const newer = (read: OrderDoc): OrderDoc => ({
+    ...read,
+    version: 'v9',
+    order: {
+      ...read.order,
+      lines: [{ ...read.order.lines[0], productId: DEMO_PRODUCTS[2].id }],
+    },
+  });
+  const visitAgain = async () => {
+    await userEvent.click(screen.getAllByRole('link', { name: words.nav.orders })[0]);
+    await userEvent.click(await screen.findByRole('link', { name: draftToday.number }));
+  };
+  const addProduct = async (id: string) => {
+    await userEvent.selectOptions(field(words.orders.product), id);
+    await userEvent.click(screen.getByRole('button', { name: words.orders.addLine }));
+  };
+
+  it('draws the server’s order when the remembered one is older, and saves over that order’s version', async () => {
+    let reads = 0;
+    let release = () => {};
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    const drawn = openApp(at(draftToday), {
+      as: LAN,
+      override: (spied, original) =>
+        spied.getOrder.mockImplementation(async (orderDay, id) => {
+          reads += 1;
+          const read = await original.getOrder(orderDay, id);
+          if (reads < 2) return read;
+          await gate;
+          return newer(read);
+        }),
+    });
+    await heading(orderTitle(draftToday.number));
+    await formReady();
+    expect(rows()[1]?.[0]).toContain(draftToday.lines[0].name);
+
+    // the remembered order is drawn first, then the server's newer one
+    await visitAgain();
+    await formReady();
+    expect(rows()[1]?.[0]).toContain(draftToday.lines[0].name);
+    release();
+    await waitFor(() => expect(rows()[1]?.[0]).toContain(DEMO_PRODUCTS[2].name));
+
+    await addProduct(DEMO_PRODUCTS[3].id);
+    await userEvent.click(screen.getByRole('button', { name: words.orders.saveDraft }));
+    await waitFor(() => expect(drawn.api.saveOrder).toHaveBeenCalledOnce());
+    expect(drawn.api.saveOrder.mock.calls[0]?.[2].version).toBe('v9');
+    expect(drawn.api.saveOrder.mock.calls[0]?.[2].lines).toHaveLength(2);
+  });
+
+  it('keeps what was typed when a newer order lands under the open form, and the save meets the conflict', async () => {
+    let release = () => {};
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    let reads = 0;
+    const drawn = openApp(at(draftToday), {
+      as: LAN,
+      override: (spied, original) =>
+        spied.getOrder.mockImplementation(async (orderDay, id) => {
+          reads += 1;
+          const read = await original.getOrder(orderDay, id);
+          if (reads < 2) return read;
+          await gate;
+          return newer(read);
+        }),
+    });
+    await heading(orderTitle(draftToday.number));
+    await formReady();
+    await visitAgain();
+    await formReady();
+    await addProduct(DEMO_PRODUCTS[2].id);
+    const typed = rows().length;
+    release();
+    await waitFor(() => expect(drawn.api.getOrder).toHaveBeenCalledTimes(2));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    expect(rows()).toHaveLength(typed);
+    await userEvent.click(screen.getByRole('button', { name: words.orders.saveDraft }));
+    await waitFor(() => expect(drawn.api.saveOrder).toHaveBeenCalledOnce());
+    // sent over the version the form was drawn from, so the server refuses it
+    expect(drawn.api.saveOrder.mock.calls[0]?.[2].version).not.toBe('v9');
+  });
+
+  it('draws the saved order on a visit after a save', async () => {
+    let reads = 0;
+    const drawn = openApp(at(draftToday), {
+      as: LAN,
+      override: (spied, original) =>
+        spied.getOrder.mockImplementation((orderDay, id) => {
+          reads += 1;
+          return reads < 2 ? original.getOrder(orderDay, id) : new Promise(() => {});
+        }),
+    });
+    await heading(orderTitle(draftToday.number));
+    await formReady();
+    const before = rows().length;
+    await addProduct(DEMO_PRODUCTS[2].id);
+    await userEvent.click(screen.getByRole('button', { name: words.orders.saveDraft }));
+    expect(await screen.findByText(words.orders.done.saved)).toBeTruthy();
+    expect(drawn.api.saveOrder).toHaveBeenCalledOnce();
+
+    await visitAgain();
+    await formReady();
+    expect(rows()).toHaveLength(before + 1);
+  });
+});
+
 const columnOf = (element: HTMLElement) =>
   [...document.querySelectorAll('.mantine-Grid-col')].indexOf(
     element.closest('.mantine-Grid-col')!,

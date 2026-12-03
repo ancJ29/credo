@@ -256,6 +256,13 @@ export type PhotoAddressResult =
   { kind: 'address'; url: string } | Extract<DeliveryResult, { kind: 'conflict' }>;
 /** How long the picture's one try to its address may take, in milliseconds. */
 const PHOTO_SEND_MS = 20_000;
+/** How long a call to the back end may wait for its answer: past it the call reads as no answer, so a
+ * screen shows "failed, try again" and never a spinner for as long as the network holds the call. */
+const SEND_MS = 30_000;
+/** A call that carries a picture up: a company's logo, a person's photo. */
+const UPLOAD_MS = 60_000;
+/** A call that carries a whole sheet of rows, each checked and written by the back end. */
+const IMPORT_MS = 120_000;
 
 /** A driver's day closed, or the day moved under the page (another set of requests, or closed
  * already): a 409 is a result, and the page reads the day again. */
@@ -319,6 +326,7 @@ export function createApi({
     path: string,
     body?: unknown,
     as: 'client' | 'operator' = 'client',
+    limit = SEND_MS,
   ) {
     const text = body === undefined ? undefined : JSON.stringify(body);
     const code = as === 'client' ? clientCode() : null;
@@ -330,7 +338,12 @@ export function createApi({
       ...(text === undefined ? {} : { 'content-type': 'application/json' }),
     };
     try {
-      return await call(path, { method, headers, body: text ?? null });
+      return await call(path, {
+        method,
+        headers,
+        body: text ?? null,
+        signal: AbortSignal.timeout(limit),
+      });
     } catch {
       throw new ApiError(null);
     }
@@ -554,7 +567,13 @@ export function createApi({
       version: string | null,
       small?: string,
     ): Promise<PictureResult> {
-      const response = await send('PUT', `${ROUTES.pictures}/${kind}`, { picture, version, small });
+      const response = await send(
+        'PUT',
+        `${ROUTES.pictures}/${kind}`,
+        { picture, version, small },
+        'client',
+        UPLOAD_MS,
+      );
       if (response.status === 409) {
         return { kind: 'conflict', doc: await currentOf(response, configDocSchema) };
       }
@@ -873,7 +892,7 @@ export function createApi({
     /** The root's: up to a call's rows, each added as one add by hand but without a sign-in. One
      * result for each row, in order; a refused row is a result, not an error. */
     async importEmployees(rows: AddEmployeeRequest[]): Promise<ImportEmployeesReply> {
-      const response = await send('POST', IMPORT_ROUTE, { rows });
+      const response = await send('POST', IMPORT_ROUTE, { rows }, 'client', IMPORT_MS);
       if (!response.ok) throw new ApiError(response.status);
       return await read(response, importEmployeesReplySchema);
     },
@@ -944,14 +963,26 @@ export function createApi({
     /** The root's: up to a call's rows, one result for each in order; a refused row is a result,
      * not an error. */
     async importCustomers(rows: AddCustomerRequest[]): Promise<ImportCustomersReply> {
-      const response = await send('POST', listImportRoute('customers'), { rows });
+      const response = await send(
+        'POST',
+        listImportRoute('customers'),
+        { rows },
+        'client',
+        IMPORT_MS,
+      );
       if (!response.ok) throw new ApiError(response.status);
       return await read(response, importCustomersReplySchema);
     },
 
     /** The root's, as the customers' import is. */
     async importProducts(rows: AddProductRequest[]): Promise<ImportProductsReply> {
-      const response = await send('POST', listImportRoute('products'), { rows });
+      const response = await send(
+        'POST',
+        listImportRoute('products'),
+        { rows },
+        'client',
+        IMPORT_MS,
+      );
       if (!response.ok) throw new ApiError(response.status);
       return await read(response, importProductsReplySchema);
     },
@@ -1175,7 +1206,7 @@ export function createApi({
     },
 
     async savePhoto(id: string, request: SavePhotoRequest): Promise<SavePhotoResult> {
-      const response = await send('PUT', employeeRoutes.photo(id), request);
+      const response = await send('PUT', employeeRoutes.photo(id), request, 'client', UPLOAD_MS);
       if (response.status === 409) {
         const body = (await response.json().catch(() => null)) as { current?: unknown } | null;
         const current = photoReplySchema.safeParse(body?.current);
