@@ -531,8 +531,8 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
       key: 'department',
       label: t('staff.filterDepartment'),
       set: criteria.department !== '',
-      // While the clear button is drawn the row has no room for it at a tablet's width: it sits in "Thêm" there.
-      row: 'room',
+      // The row has no room for it at a tablet's width (768 px): it sits in "Thêm" below a PC, in the row from 1200.
+      row: 'wide',
       control: unitFilter(
         t('staff.filterDepartment'),
         t('staff.filterAllDepartments'),

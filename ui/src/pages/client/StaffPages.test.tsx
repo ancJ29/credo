@@ -134,36 +134,38 @@ describe('the staff list', () => {
     expect(all.at(-1)).toBe('EMP-0008');
   });
 
-  it('From 768 to 1199 the search, status and department sit on one line that never wraps, with “More” after them holding the position and the contract type', async () => {
+  it('From 768 to 1199 the search and status sit on one line that never wraps, with “More” after them holding the department, the position and the contract type', async () => {
     atWidth('rows');
     openApp('/staff');
     await screen.findAllByText('Nguyễn Thị Lan');
 
-    const inRow = [words.staff.search, words.staff.status, words.staff.filterDepartment].map(
-      (name) => screen.getByRole(name === words.staff.search ? 'textbox' : 'combobox', { name }),
+    const inRow = [words.staff.search, words.staff.status].map((name) =>
+      screen.getByRole(name === words.staff.search ? 'textbox' : 'combobox', { name }),
     );
-    // one line holds the three, the position's own copy (not drawn here) and “More”, in order, and does not wrap
+    // one line holds the two and “More”, in order, and does not wrap
     const row = inRow[0]?.closest('[class*="row"]') as HTMLElement;
     expect(row).toBeTruthy();
     expect(row.className).toContain('row');
     const placeOf = (control: HTMLElement) =>
       [...row.children].findIndex((child) => child.contains(control));
-    expect(inRow.map(placeOf)).toEqual([0, 1, 2]);
+    expect(inRow.map(placeOf)).toEqual([0, 1]);
     const more = screen.getByRole('button', { name: words.staff.filterMore });
     expect(placeOf(more)).toBe(row.children.length - 1);
-    // the line's own copy of the position is not drawn, nor the contract type
+    // the line's own copy of the department and the position is not drawn, nor the contract type, with nothing set
+    expect(screen.queryByRole('combobox', { name: words.staff.filterDepartment })).toBeNull();
     expect(screen.queryByRole('combobox', { name: words.staff.filterPosition })).toBeNull();
     expect(screen.queryByRole('combobox', { name: 'Contract type' })).toBeNull();
 
-    // “More” opens the two, each under its name, each saying what it filters
+    // “More” opens the three, each under its name, each saying what it filters
     await user.click(more);
     const popover = within(await screen.findByRole('dialog'));
-    const left = [words.staff.filterPosition, 'Contract type'].map((name) =>
-      popover.getByRole<HTMLInputElement>('combobox', { name }),
+    const left = [words.staff.filterDepartment, words.staff.filterPosition, 'Contract type'].map(
+      (name) => popover.getByRole<HTMLInputElement>('combobox', { name }),
     );
-    // the position says "all" as its first option, the choice as its placeholder while none is chosen
-    expect(await optionsOf(user, left[0])).toContain(words.staff.filterAllPositions);
-    expect(left[1].placeholder).toBe(words.staff.filterAllOf.replace('{{field}}', 'contract type'));
+    // the department and the position say "all" as their first option, the choice as its placeholder while none is chosen
+    expect(await optionsOf(user, left[0])).toContain(words.staff.filterAllDepartments);
+    expect(await optionsOf(user, left[1])).toContain(words.staff.filterAllPositions);
+    expect(left[2].placeholder).toBe(words.staff.filterAllOf.replace('{{field}}', 'contract type'));
     expect(popover.getByText(words.staff.filterPosition)).toBeTruthy();
     // the name is the accessible name alone on the line: no label is drawn
     for (const control of [...inRow.slice(1), ...left]) {

@@ -185,15 +185,14 @@ describe('FilterBar', () => {
     expect(clear).toHaveBeenCalledTimes(1);
   });
 
-  it('while the clear button is drawn a room filter gives way to “More” below a PC, and sits in the row without it', async () => {
+  it('a wide filter is in “More” at a tablet’s width with or without the clear button', async () => {
     atWidth('rows');
-    const room = filters({ department: { row: 'room' } }).slice(0, 3);
+    const room = filters({ department: { row: 'wide' } }).slice(0, 3);
     const { rerender } = bar(room);
-    // no clear: the department is in the row, “More” holds the position alone
-    expect(screen.getByRole('combobox', { name: 'Department' })).toBeDefined();
+    expect(screen.queryByRole('combobox', { name: 'Department' })).toBeNull();
     await user.click(screen.getByRole('button', { name: 'More' }));
     let popover = await screen.findByRole('dialog');
-    expect(within(popover).queryByRole('combobox', { name: 'Department' })).toBeNull();
+    expect(within(popover).getByRole('combobox', { name: 'Department' })).toBeDefined();
     await user.keyboard('{Escape}');
 
     rerender(<FilterBar search={search} filters={room} clear={vi.fn()} />);

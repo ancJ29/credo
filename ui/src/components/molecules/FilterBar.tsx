@@ -8,7 +8,7 @@ import { ActionButton } from '../atoms/ActionButton';
 import { IconAction } from '../atoms/IconAction';
 import classes from './FilterBar.module.css';
 
-/** A list’s filters on one line that never wraps: the search taking the free width (never narrower than its least, 240 px), the filters that sit in the row at the screen’s width, then, only where filters are left over, a “More” button (a sliders icon, the word and a badge counting the left-over filters that are set) opening a popover where they stand stacked, each under its name; given `clear` (a list passes it only while a search or a filter narrows), an icon button “Clear filters” (a filter-off icon, 44 px below a PC) ends the row, outside “More”, and a `room` filter then gives way to “More” below a PC. The stylesheet decides by width which sit in the row; a change in the popover applies at once; a press outside or Escape closes it and the focus goes back to “More”; a drop-down inside it draws its list inside the popover, so a press on an option is no press outside, and an Escape on an open list closes the list first. */
+/** A list’s filters on one line that never wraps: the search taking the free width (never narrower than its least, 240 px), the filters that sit in the row at the screen’s width, then, only where filters are left over, a “More” button (a sliders icon, the word and a badge counting the left-over filters that are set) opening a popover where they stand stacked, each under its name; given `clear` (a list passes it only while a search or a filter narrows), an icon button “Clear filters” (a filter-off icon, 44 px below a PC) ends the row, outside “More”,. The stylesheet decides by width which sit in the row; a change in the popover applies at once; a press outside or Escape closes it and the focus goes back to “More”; a drop-down inside it draws its list inside the popover, so a press on an option is no press outside, and an Escape on an open list closes the list first. */
 export function FilterBar({
   search,
   filters: given,
@@ -21,12 +21,7 @@ export function FilterBar({
   const { t } = useTranslation();
   // Only the badge's count reads the width; which filters sit in the row is the stylesheet's.
   const wide = useMediaQuery(WIDE_QUERY);
-  // While the clear button is drawn it takes the room of one filter in a tablet's row: a `room` filter then sits in the row from a PC only, as a `wide` one does; otherwise it is `always` in the row.
-  const filters = given.map((filter) =>
-    filter.row === 'room'
-      ? { ...filter, row: clear ? ('wide' as const) : ('always' as const) }
-      : filter,
-  );
+  const filters = given;
   const [opened, setOpened] = useState(false);
   const target = useRef<HTMLSpanElement>(null);
   const left = filters.filter(({ row }) => row !== 'always');
@@ -127,11 +122,11 @@ export function FilterBar({
   );
 }
 
-// One filter of the bar: its key, its name (above it in the popover), the control that draws it, whether it is set, and where it sits: `always` in the row, `wide` in the row from a PC's width and in "More" below it, `room` as `always` but, while the clear button is drawn, as `wide` (the button takes its room at a tablet), `never` in "More" only.
+// One filter of the bar: its key, its name (above it in the popover), the control that draws it, whether it is set, and where it sits: `always` in the row, `wide` in the row from a PC's width and in "More" below it, `never` in "More" only.
 export type BarFilter = {
   key: string;
   label: string;
   control: ReactNode;
   set: boolean;
-  row: 'always' | 'wide' | 'room' | 'never';
+  row: 'always' | 'wide' | 'never';
 };
