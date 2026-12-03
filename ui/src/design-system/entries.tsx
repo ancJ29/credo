@@ -42,6 +42,7 @@ import { StatusBadge, type Status } from '../components/atoms/StatusBadge';
 import { BrandBand } from '../components/molecules/BrandBand';
 import { ActList } from '../components/atoms/ActList';
 import { DetailField } from '../components/molecules/DetailField';
+import { PhoneInputStates, PhoneTextStates } from './PhoneStates';
 import { SectionTitle } from '../components/molecules/SectionTitle';
 import { DoorCard } from '../components/organisms/DoorCard';
 import { DoorPage } from '../components/organisms/DoorPage';
@@ -1522,6 +1523,21 @@ export const ENTRIES: Entry[] = [
   },
   {
     group: 'Atoms',
+    name: 'PhoneInput',
+    kind: 'Fields',
+    description:
+      'The box a phone is typed in: the digits only, at most 11. A paste or an autofill is read at once, "+84" becoming 0 and every dash, space, dot or bracket dropped; "+84" typed by hand stays as typed until it is whole. A phone that is filled but not valid (from 0, 10 or 11 digits) is said under the box once it is left, or once the form was sent (`showError`); the screen refuses the save with `phoneFits`.',
+    props:
+      'label: string · value: string · onChange: (digits: string) => void · showError?: boolean · description?: string · required?: boolean · readOnly?: boolean · leftSection?: ReactNode',
+    useWhen: [
+      'Any box that asks for a phone number: a person’s, a customer’s, a company’s contact.',
+    ],
+    dontUseWhen: ['A number that is not a phone (a code, a price): use a text or number field.'],
+    instead: 'FieldLabel',
+    states: PhoneInputStates,
+  },
+  {
+    group: 'Atoms',
     name: 'StatusSwitch',
     kind: 'Buttons',
     description:
@@ -1760,8 +1776,8 @@ export const ENTRIES: Entry[] = [
     name: 'DetailField',
     kind: 'Fields',
     description:
-      'A label over its value; with no value, a dash. A mark may stand beside the value, a tag in a meaning, as a licence’s days left. It takes its words as props.',
-    props: 'label: string · value?: string · mark?: Mark',
+      'A label over its value; with no value, a dash. A mark may stand beside the value, a tag in a meaning, as a licence’s days left; `children` stand in place of the text where the value is a part of its own (a phone with its call button). It takes its words as props.',
+    props: 'label: string · value?: string · mark?: Mark · children?: ReactNode',
     useWhen: ["A record's label and its value are read, not edited."],
     dontUseWhen: [
       'The value is edited: use a field.',
@@ -1776,6 +1792,21 @@ export const ENTRIES: Entry[] = [
       },
       { name: 'With a mark', node: <DetailFieldMarkSample /> },
     ],
+  },
+  {
+    group: 'Molecules',
+    name: 'PhoneText',
+    kind: 'Fields',
+    description:
+      'A phone as it is read, `0912-345-678`. On a phone (below `sm`, by the stylesheet) a call button stands beside it: 44 px, a phone icon, a `tel:` link named "Call 0912-345-678". `withoutCall` leaves the button out, where the number is inside a row that is one press. No number draws a dash.',
+    props: 'phone: string · withoutCall?: boolean',
+    useWhen: ['A phone is read: a person’s page, a customer, an order.'],
+    dontUseWhen: [
+      'The phone is typed: that is PhoneInput’s.',
+      'A row that is one press and shows a number: set `withoutCall`, the row’s other acts are never icons on it.',
+    ],
+    instead: 'PhoneInput',
+    states: PhoneTextStates,
   },
   {
     group: 'Molecules',

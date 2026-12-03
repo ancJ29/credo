@@ -2187,6 +2187,42 @@ export const GUIDELINE: {
       used: true,
     },
     {
+      part: 'PhoneInput',
+      takes: [
+        { prop: 'label', is: 'content', line: 'The field’s name.' },
+        { prop: 'value', is: 'content', line: 'The digits the screen holds.' },
+        { prop: 'onChange', is: 'content', line: 'Gets the digits at every change.' },
+        {
+          prop: 'showError',
+          is: 'meaning',
+          line: 'That the form was sent: the error is said before the box is left.',
+        },
+        { prop: 'description', is: 'content', line: 'A hint under the label.' },
+        { prop: 'required', is: 'meaning', line: 'That the form needs this phone.' },
+        { prop: 'readOnly', is: 'meaning', line: 'That the phone is shown and not changed.' },
+        { prop: 'leftSection', is: 'content', line: 'An icon at the start of the box.' },
+      ],
+      decides: [],
+      fixes: [
+        'The box’s kind: a telephone box, `tel`, that the browser may fill.',
+        'The rule: the shared phone rule reads every change (a paste, an autofill, a typed key) so the box holds the digits only, at most 11; “+84” typed by hand stays until it is whole.',
+        'The error: one sentence from the dictionary, said once the box is left or the form was sent.',
+      ],
+      states: [
+        { name: 'Empty', line: 'A box with no digit.' },
+        { name: 'Typed', line: 'Ten digits from 0.' },
+        { name: 'Pasted with +84, read as 0', line: 'A pasted number as its digits.' },
+        {
+          name: 'Too short, said once the form was sent',
+          tone: 'danger',
+          line: 'The box with its one sentence under it.',
+        },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/components/atoms/PhoneInput.test.tsx' },
+      followed: 'yes',
+    },
+    {
       part: 'StatusSwitch',
       takes: [
         { prop: 'name', is: 'content', line: 'The person it acts on, for its accessible name.' },
@@ -2694,6 +2730,11 @@ export const GUIDELINE: {
           is: 'meaning',
           line: 'A word beside the value in a meaning, warning or danger: a licence’s days left.',
         },
+        {
+          prop: 'children',
+          is: 'content',
+          line: 'A value that is a part of its own, in place of the text: a phone with its call button.',
+        },
       ],
       decides: [{ what: 'The label’s style.', from: [{ table: 'TYPE', key: 'fieldLabel' }] }],
       fixes: [
@@ -2706,6 +2747,40 @@ export const GUIDELINE: {
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/design-system/guideline.test.ts' },
+      followed: 'yes',
+    },
+    {
+      part: 'PhoneText',
+      takes: [
+        {
+          prop: 'phone',
+          is: 'content',
+          line: 'The number as stored, in any older form; none draws a dash.',
+        },
+        {
+          prop: 'withoutCall',
+          is: 'meaning',
+          line: 'That the number stands inside a row that is one press: no call button is drawn.',
+        },
+      ],
+      decides: [
+        { what: 'The call button’s icon size.', from: [{ table: 'ICON_SIZES', key: 'button' }] },
+      ],
+      fixes: [
+        'The number’s form, 0912-345-678, read by the shared rule.',
+        'The call button: an IconAction, a `tel:` link named “Call” and the number, drawn only below `sm`, by the stylesheet.',
+      ],
+      states: [
+        { name: 'On a PC: the number alone', line: 'The number, with no call button above `sm`.' },
+        {
+          name: 'On a phone: with the call button',
+          line: 'The number with a 44 px call button beside it.',
+        },
+        { name: 'Inside a row that is one press', line: 'The number alone, whatever the width.' },
+        { name: 'No number', line: 'A dash.' },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/components/molecules/PhoneText.test.tsx' },
       followed: 'yes',
     },
     {

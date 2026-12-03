@@ -14,6 +14,10 @@ export const vi: Dictionary = {
     copyFailed: 'Không thể kiểm tra; đang hiển thị bản đã lưu.',
     copyRefresh: 'Cập nhật danh sách',
   },
+  phone: {
+    invalid: 'Số điện thoại gồm 10 hoặc 11 chữ số, bắt đầu bằng 0.',
+    call: 'Gọi {{phone}}',
+  },
   auth: {
     title: 'Đăng nhập vào tài khoản của bạn',
     username: 'Tên đăng nhập',
@@ -1080,6 +1084,7 @@ export const vi: Dictionary = {
     refusedPosition: 'Vị trí “{{name}}” không tồn tại trong hệ thống.',
     refusedRow: 'Tổng độ dài dữ liệu dòng này vượt quá giới hạn.',
     refusedField: 'Trường “{{field}}” không hợp lệ: {{why}}',
+    refusedPhone: 'Số điện thoại ở “{{field}}” không hợp lệ: gồm 10 hoặc 11 chữ số, bắt đầu bằng 0.',
     add: 'Nhập {{count}} nhân viên',
     another: 'Chọn tệp khác',
     failed:

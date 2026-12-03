@@ -13,6 +13,10 @@ export const en = {
     copyFailed: "Couldn't refresh; showing the saved copy.",
     copyRefresh: 'Refresh list',
   },
+  phone: {
+    invalid: 'Phone number must be 10 or 11 digits, starting with 0.',
+    call: 'Call {{phone}}',
+  },
   auth: {
     title: 'Sign in to your account',
     username: 'Username',
@@ -1091,6 +1095,7 @@ export const en = {
     refusedPosition: "Position “{{name}}” doesn't exist.",
     refusedRow: 'Row data exceeds the maximum allowed length.',
     refusedField: 'Invalid value for “{{field}}”: {{why}}',
+    refusedPhone: 'Invalid phone number for “{{field}}”: must be 10 or 11 digits, starting with 0.',
     add: 'Import {{count}} people',
     another: 'Upload a different file',
     failed:
