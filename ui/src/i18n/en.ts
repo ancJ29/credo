@@ -539,7 +539,7 @@ export const en = {
     ownKindNumber: 'Number',
     ownKindDate: 'Date',
     ownKindChoice: 'Dropdown selection',
-    ownInList: 'Show in staff directory',
+    ownInList: 'Show in list',
     ownOptions: 'Dropdown options',
     ownOption: 'Option',
     deleteTitle: 'Delete {{name}}?',

@@ -540,7 +540,7 @@ export const vi: Dictionary = {
     ownKindNumber: 'Số',
     ownKindDate: 'Ngày',
     ownKindChoice: 'Danh sách chọn',
-    ownInList: 'Hiển thị trong danh sách nhân viên',
+    ownInList: 'Hiện trong danh sách',
     ownOptions: 'Các tùy chọn danh sách',
     ownOption: 'Tùy chọn',
     deleteTitle: 'Xóa {{name}}?',

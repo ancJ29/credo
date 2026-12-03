@@ -37,4 +37,22 @@ describe('RowList', () => {
     expect(screen.queryByRole('button', { name: /^Edit / })).toBeNull();
     expect(screen.getByRole('button', { name: 'Add' })).toBeDefined();
   });
+
+  it('names the column of its rows ticks above them only when it is given the words', () => {
+    const { rerender } = draw(
+      <RowList rows={[row('Kho')]} addLabel="Add" onAdd={vi.fn()} empty="None" />,
+    );
+    expect(screen.queryByText('In the list')).toBeNull();
+
+    rerender(
+      <RowList
+        rows={[row('Kho')]}
+        addLabel="Add"
+        onAdd={vi.fn()}
+        empty="None"
+        tickHead="In the list"
+      />,
+    );
+    expect(screen.getByText('In the list')).toBeDefined();
+  });
 });

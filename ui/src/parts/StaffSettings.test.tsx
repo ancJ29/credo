@@ -251,6 +251,9 @@ describe('Settings › Staff', () => {
 
     const row = await opened(own.label.vi);
     expect(row.getByRole('textbox', { name: /^Field code/ })).toBeTruthy();
+    expect(screen.getAllByText(words.setup.ownInList)).toHaveLength(
+      1 + DEMO_STAFF_SETUP.customFields!.length,
+    );
     const tick = screen.getByRole<HTMLInputElement>('checkbox', {
       name: `${words.setup.ownInList}: ${own.label.vi}`,
     });

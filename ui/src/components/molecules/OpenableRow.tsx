@@ -5,8 +5,13 @@ import { Tag } from '../atoms/Tag';
 import classes from './OpenableRow.module.css';
 import { ICON_SIZES, ROLES, SPACING, TYPE } from '../../design-system/tokens';
 
-// A tick at the end of a row: its words, whether it is ticked, and what ticking does.
-type Tick = { label: string; checked: boolean; onChange: (checked: boolean) => void };
+// A tick at the end of a row: its name for a screen reader, the words it shows on a phone (the list above it holds them as a column head from 768), whether it is ticked, and what ticking does.
+type Tick = {
+  label: string;
+  words?: string;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+};
 
 /** A row of a list that opens in place: its name, then a note (a count), a mark and a tick where it has them, and a pencil that shows it opens; the whole row is the press that opens what the screen puts under it, and the tick keeps a press of its own (44 px on a phone). The row says only whether it is open; the screen holds that. */
 export function OpenableRow({
@@ -47,6 +52,13 @@ export function OpenableRow({
             <div className={classes.tick} onClick={(event) => event.stopPropagation()}>
               <Checkbox
                 aria-label={tick.label}
+                label={
+                  tick.words && (
+                    <Box component="span" hiddenFrom="sm">
+                      {tick.words}
+                    </Box>
+                  )
+                }
                 checked={tick.checked}
                 onChange={(event) => tick.onChange(event.currentTarget.checked)}
               />
