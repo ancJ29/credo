@@ -124,7 +124,9 @@ by these headings.
   (`ui/vitest.config.ts`'s comment); logic put in one is unchecked.
 - **The icon strip's tip is held by a test that reads `ui/src/frame/frameLook.module.css` as text,**
   since jsdom has no computed styles; a reformat of that file breaks it
-  ([open item 95](../docs/open-items.md)).
+  ([open item 95](../docs/open-items.md)). It is the old shape: a look jsdom cannot compute is held by the walk's and
+  the pins' pictures, and a new test does not read a stylesheet
+  ([QA](../docs/conventions/qa.md#the-rules), rule 3).
 
 ## Where the rest is
 
@@ -132,5 +134,4 @@ by these headings.
 - The cross-package rules: [`code.md`](../docs/conventions/code.md).
 - The sibling to copy: [`bff/CLAUDE.md`](../bff/CLAUDE.md), the other half of the same wire.
 
-Revised 2026-12-03, the human's words "all yes" to the week's review (`useCopy` is the way a kept list is read, a part asks
-its width with `useMatches`, a bound only the UI reads stays in `ui/`, the typing test is a rule held by eslint).
+Revised 2026-12-03, the human's words "all yes" to the week's review (`useCopy` is the way a kept list is read, a part asks its width with `useMatches`, a bound only the UI reads stays in `ui/`, the typing test is a rule held by eslint, no new test reads a stylesheet).
