@@ -9,7 +9,8 @@
     "scripts": { "entry": ["src/ridge-main.ts"] },
     "shared": {},
     "site": { "entry": ["gate-client.ts"] },
-    "ui": { "ignore": ["frame-mock/**", "signin-mock/**"] },
+    // breakNames.d.mts types breakNames.mjs (plain JS, loaded by Vite configs and visual/run.mjs) for tsc; nothing imports a declaration file by name
+    "ui": { "ignore": ["frame-mock/**", "signin-mock/**", "breakNames.d.mts"] },
     "visual": { "entry": ["src/capture.ts", "site/entry.ts", "site/styles.ts"] },
     "walk": { "entry": ["legacy-capture.ts"] }
   }
