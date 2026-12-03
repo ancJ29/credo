@@ -1,0 +1,92 @@
+import { describe, expect, it } from 'vitest';
+import { KEEP_MS, createListKeep, forgetLists } from './listKeep';
+
+const memory = () => {
+  const kept = new Map<string, string>();
+  return {
+    kept,
+    getItem: (key: string) => kept.get(key) ?? null,
+    setItem: (key: string, value: string) => void kept.set(key, value),
+    removeItem: (key: string) => void kept.delete(key),
+  };
+};
+
+const scope = { client: 'minh-phat', person: 'root' };
+
+describe('what a list remembers of its narrowing', () => {
+  it('keeps a state and reads it back, and a state with nothing set removes the keep', () => {
+    const store = memory();
+    const keep = createListKeep(store, () => 1000, scope);
+    expect(keep.read('staff')).toBeNull();
+
+    keep.write('staff', { q: 'lan' });
+    expect(keep.read('staff')).toEqual({ q: 'lan' });
+    expect(store.kept.size).toBe(1);
+
+    keep.write('staff', {});
+    expect(keep.read('staff')).toBeNull();
+    expect(store.kept.size).toBe(0);
+  });
+
+  it('reads a state not used for 4 hours as none and removes it; just inside the 4 hours it stands', () => {
+    const store = memory();
+    let now = 0;
+    const keep = createListKeep(store, () => now, scope);
+    keep.write('staff', { q: 'lan' });
+
+    now = KEEP_MS;
+    expect(keep.read('staff')).toEqual({ q: 'lan' });
+    keep.write('staff', { q: 'lan' });
+    now = KEEP_MS * 2;
+    expect(keep.read('staff')).toEqual({ q: 'lan' });
+
+    now = KEEP_MS * 3 + 1;
+    expect(keep.read('staff')).toBeNull();
+    expect(store.kept.size).toBe(0);
+  });
+
+  it('reads anything unreadable as none and removes it', () => {
+    const bad = [
+      'not json',
+      '"text"',
+      'null',
+      '[]',
+      '{"at":"x","state":{"q":"a"}}',
+      '{"at":1}',
+      '{"at":1,"state":[]}',
+      '{"at":1,"state":null}',
+    ];
+    for (const value of bad) {
+      const store = memory();
+      const keep = createListKeep(store, () => 1, scope);
+      keep.write('staff', { q: 'a' });
+      const [key] = [...store.kept.keys()];
+      store.kept.set(key, value);
+      expect(keep.read('staff')).toBeNull();
+      expect(store.kept.size).toBe(0);
+    }
+  });
+
+  it('never gives one person’s or one company’s state to another', () => {
+    const store = memory();
+    createListKeep(store, () => 1, scope).write('staff', { q: 'lan' });
+
+    expect(createListKeep(store, () => 1, { ...scope, person: 'other' }).read('staff')).toBeNull();
+    expect(createListKeep(store, () => 1, { ...scope, client: 'other' }).read('staff')).toBeNull();
+    expect(createListKeep(store, () => 1, { ...scope, client: null }).read('staff')).toBeNull();
+    expect(createListKeep(store, () => 1, scope).read('staff')).toEqual({ q: 'lan' });
+  });
+
+  it('forgets every list of one person alone', () => {
+    const store = memory();
+    createListKeep(store, () => 1, scope).write('staff', { q: 'lan' });
+    createListKeep(store, () => 1, { ...scope, person: 'other' }).write('staff', { q: 'x' });
+
+    forgetLists(store, scope);
+
+    expect(createListKeep(store, () => 1, scope).read('staff')).toBeNull();
+    expect(createListKeep(store, () => 1, { ...scope, person: 'other' }).read('staff')).toEqual({
+      q: 'x',
+    });
+  });
+});

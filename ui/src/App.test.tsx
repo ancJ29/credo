@@ -257,6 +257,19 @@ describe('the app', () => {
     expect(api.me).toHaveBeenCalledOnce();
   });
 
+  it('Signing out forgets the person’s kept list narrowings, and another person’s stay', async () => {
+    const mine = 'credo.list.minh-phat.root.staff';
+    const theirs = 'credo.list.minh-phat.other.staff';
+    const { storage } = setup({}, { ...signedIn, [mine]: '{}', [theirs]: '{}' });
+
+    await userEvent.click(await screen.findByRole('button', { name: 'root' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: words.user.signOut }));
+
+    expect(await screen.findByLabelText(labelled(words.auth.username))).toBeTruthy();
+    expect(storage.getItem(mine)).toBeNull();
+    expect(storage.getItem(theirs)).toBe('{}');
+  });
+
   it('7: A sign-in with the tick off keeps its handle in the tab alone, and signing out clears it there', async () => {
     const tab = memory();
     const { api, device, storage } = setup({}, {}, '/', undefined, tab);

@@ -343,6 +343,7 @@ function ClientAppBody({
     endCopies(queries);
     void clearCopies(copyStore);
     queries.clear();
+    device.forgetLists(user?.name);
     device.clearAuthId();
     setUser(null);
   };
@@ -447,6 +448,7 @@ function ClientAppBody({
     onForbidden: () => void readAgain(),
     today,
     shrink,
+    lists: device.listKeep(who.name),
   });
 
   const landing = !user && qr !== null && qrStatus !== 'done';

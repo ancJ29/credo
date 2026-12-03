@@ -70,10 +70,13 @@ import {
   matches,
   ordered,
   paramsOf,
+  carriesState,
+  stateOf,
   type Status,
   takesValues,
   valueOptions,
 } from '../../staffFilter';
+import { writeState } from '../../addressState';
 import { parseFormula } from '../../formula';
 import { columnsKey } from '../../columnsKey';
 import { ICON_SIZES } from '../../design-system/tokens';
@@ -154,13 +157,27 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
   // narrowings before the router commits each build on the one before, not on the address it shows.
   const written = useRef<{ address: string; criteria: Criteria }[]>([]);
   const address = params.toString();
+  // What the list remembers of its narrowing for this person (read when the address is set from outside, written at each narrowing).
+  const keep = useRef(page.lists);
+  const setAddress = useRef(setParams);
+  useEffect(() => {
+    keep.current = page.lists;
+    setAddress.current = setParams;
+  });
   useEffect(() => {
     const mine = written.current.findLastIndex((entry) => entry.address === address);
     if (mine >= 0) written.current.splice(0, mine + 1);
     else {
       // Another page, the menu or the history set the address: the box follows it.
       written.current = [];
-      setTyped(criteriaOf(new URLSearchParams(address)).q);
+      const now = new URLSearchParams(address);
+      // An address that names a state is the one kept; a bare one gets the kept state, written over it so back never lands on the bare address.
+      const kept = carriesState(now) ? stateOf(now) : keep.current?.read('staff');
+      if (kept) {
+        keep.current?.write('staff', kept);
+        if (!carriesState(now)) setAddress.current(writeState(kept), { replace: true });
+      }
+      setTyped(criteriaOf(kept ? writeState(kept) : now).q);
     }
   }, [address]);
   const narrow = (next: Patch) => {
@@ -170,6 +187,7 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
     const made = { ...base, page: 1, ...patch };
     const address = paramsOf(made);
     written.current.push({ address: address.toString(), criteria: made });
+    keep.current?.write('staff', stateOf(address));
     setParams(address, { replace: true });
   };
   // In the order the BFF answers, which is code order, or the column sorted; under "all" the people
