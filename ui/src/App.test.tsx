@@ -257,6 +257,17 @@ describe('the app', () => {
     expect(api.me).toHaveBeenCalledOnce();
   });
 
+  it('Signing out does not wait for the service: a call that never answers leaves the door at once', async () => {
+    const { api, device } = setup({ signOut: () => new Promise<void>(() => undefined) }, signedIn);
+
+    await userEvent.click(await screen.findByRole('button', { name: 'root' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: words.user.signOut }));
+
+    expect(await screen.findByLabelText(labelled(words.auth.username))).toBeTruthy();
+    expect(device.authId()).toBeNull();
+    expect(api.signOut).toHaveBeenCalledOnce();
+  });
+
   it('Signing out forgets the person’s kept list narrowings, and another person’s stay', async () => {
     const mine = 'credo.list.minh-phat.root.staff';
     const theirs = 'credo.list.minh-phat.other.staff';

@@ -409,9 +409,10 @@ function ClientAppBody({
     }
   }
 
-  async function signOut() {
-    // The device is signed out whether or not the service heard: a retry would only hold the user.
-    await api.signOut().catch(() => undefined);
+  function signOut() {
+    // The device is signed out whether or not the service hears, so it is signed out first and the call
+    // goes after (it already holds the handle): a dead network never holds the person at the door.
+    void api.signOut().catch(() => undefined);
     signedOut();
   }
 
@@ -496,7 +497,7 @@ function ClientAppBody({
           onShown={device.setMenuShown}
           languages={config.languages}
           onLanguage={chooseLanguage}
-          onSignOut={() => void signOut()}
+          onSignOut={signOut}
         >
           <ErrorBoundary>
             {first ? (
