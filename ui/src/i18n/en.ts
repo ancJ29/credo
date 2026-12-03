@@ -949,7 +949,7 @@ export const en = {
   },
   ownPassword: {
     title: 'Change password',
-    text: 'Enter your current password followed by your new password. All other active sessions will be signed out.',
+    text: 'Your other devices will be signed out.',
     current: 'Current password',
     new: 'New password',
     again: 'Confirm new password',
@@ -972,8 +972,8 @@ export const en = {
   },
   ownPasskeys: {
     title: 'Passkeys',
-    text: 'Each passkey signs you in on its device using your face, fingerprint, or PIN. Your password will still work.',
-    none: "You don't have any passkeys yet.",
+    text: 'Sign in with your face, fingerprint or the device PIN. Your password still works.',
+    none: 'No passkeys yet.',
     remove: 'Remove',
     removeAsk:
       "Remove this passkey? You won't be able to use it to sign in anymore, and your other devices will be signed out.",

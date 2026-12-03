@@ -943,7 +943,7 @@ export const vi: Dictionary = {
   },
   ownPassword: {
     title: 'Đổi mật khẩu',
-    text: 'Nhập mật khẩu hiện tại và mật khẩu mới. Mọi phiên đăng nhập trên thiết bị khác sẽ bị đăng xuất.',
+    text: 'Các thiết bị khác sẽ bị đăng xuất.',
     current: 'Mật khẩu hiện tại',
     new: 'Mật khẩu mới',
     again: 'Nhập lại mật khẩu mới',
@@ -966,8 +966,8 @@ export const vi: Dictionary = {
   },
   ownPasskeys: {
     title: 'Khóa truy cập',
-    text: 'Mỗi khóa truy cập đăng nhập cho bạn trên thiết bị của nó bằng khuôn mặt, vân tay hoặc mã PIN. Mật khẩu của bạn vẫn dùng được.',
-    none: 'Bạn chưa có khóa truy cập nào.',
+    text: 'Đăng nhập bằng khuôn mặt, vân tay hoặc mã PIN của thiết bị. Mật khẩu vẫn dùng được.',
+    none: 'Chưa có khóa truy cập.',
     remove: 'Gỡ',
     removeAsk:
       'Gỡ khóa truy cập này? Khóa sẽ không đăng nhập được nữa, và các thiết bị khác của bạn sẽ bị đăng xuất.',
