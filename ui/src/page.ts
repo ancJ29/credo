@@ -2,6 +2,7 @@ import type { UserView } from '@credo/shared';
 import { hashKey, type QueryKey, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { type Api, ApiError } from './api';
+import type { ListKeep } from './listKeep';
 
 /** What every page of the staff area is given. */
 export type PageProps = {
@@ -14,6 +15,8 @@ export type PageProps = {
   today: () => string;
   /** A photo chosen or taken, made small enough to send: the browser's canvas on a phone. */
   shrink: (file: File) => Promise<string>;
+  /** What the lists remember of their narrowing for this person; none where the page is shown without a device. */
+  lists?: ListKeep;
 };
 
 /** What a refusal needs of its page: a 401 signs out, and a 403, where the page has one to answer,

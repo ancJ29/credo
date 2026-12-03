@@ -1186,21 +1186,16 @@ describe('the list and its address', () => {
     await waitFor(() => expect(address()).toBe('/settings/staff'));
   });
 
-  it('The menu’s Staff link clears the list’s address and the search box with it; history back to a searched list puts its word in the box', async () => {
+  it('The menu’s Staff link brings the list’s kept narrowing back into the address and the search box, and history back leaves the bare address behind', async () => {
     appAt(`/staff?f=${encodeState({ q: 'lan' })}`);
     const search = await screen.findByLabelText<HTMLInputElement>(words.staff.search);
     await screen.findAllByText('Nguyễn Thị Lan');
     expect(search.value).toBe('lan');
 
     await user.click(menu().getByRole('link', { name: words.nav.staff }));
-    await screen.findAllByText('Trần Văn Hùng');
-    expect(address()).toBe('/staff');
-    expect(search.value).toBe('');
-
-    await user.click(screen.getByRole('button', { name: 'history back' }));
     await waitFor(() => expect(address()).toBe('/staff?{"q":"lan"}'));
-    await waitFor(() => expect(screen.queryByText('Trần Văn Hùng')).toBeNull());
     expect(screen.getByLabelText<HTMLInputElement>(words.staff.search).value).toBe('lan');
+    await waitFor(() => expect(screen.queryByText('Trần Văn Hùng')).toBeNull());
   });
 
   it('Two narrowings before the router commits the first keep both', async () => {
@@ -1247,7 +1242,7 @@ describe('the list and its address', () => {
     expect(address()).toBe(`/settings?{"q":"phong","p":"${manager}"}`);
   });
 
-  it('A word typed and undone inside one router update leaves nothing behind: the menu’s Staff link then clears the box', async () => {
+  it('A word typed and undone inside one router update leaves nothing behind: the menu’s Staff link then brings back the word kept', async () => {
     const { api, device, passkeys, build } = sceneParts({ language: 'en' });
     render(
       <MemoryRouter initialEntries={['/staff']}>
@@ -1276,9 +1271,8 @@ describe('the list and its address', () => {
 
     await user.click(menu().getByRole('link', { name: words.nav.staff }));
 
-    await screen.findAllByText('Trần Văn Hùng');
-    expect(address()).toBe('/staff');
-    expect(screen.getByLabelText<HTMLInputElement>(words.staff.search).value).toBe('');
+    await waitFor(() => expect(address()).toBe('/staff?{"q":"a"}'));
+    expect(screen.getByLabelText<HTMLInputElement>(words.staff.search).value).toBe('a');
   });
 
   it('A criterion the page cannot show, a removed department or a field it does not list, narrows nothing', async () => {

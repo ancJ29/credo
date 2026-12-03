@@ -1,4 +1,5 @@
 import { type Language, LANGUAGES } from '@credo/shared';
+import { createListKeep, forgetLists, type ListKeep } from './listKeep';
 
 const KEYS = {
   device: 'credo.device',
@@ -19,7 +20,11 @@ const languageOf = (kept: string | null) => LANGUAGES.find((language) => languag
  * "Remember me", in the tab's own storage where not), the operator's own handle apart from it, whether
  * the side menu shows, the language its user chose, and the language the last successful boot showed, which speaks before
  * the settings load. */
-export function createDeviceStore(storage: Store, tabStorage: Store = storage) {
+export function createDeviceStore(
+  storage: Store,
+  tabStorage: Store = storage,
+  now: () => number = Date.now,
+) {
   return {
     /** Minted on first use and kept; the BFF names a session record by it. */
     deviceId() {
@@ -54,6 +59,18 @@ export function createDeviceStore(storage: Store, tabStorage: Store = storage) {
     /** The language the last successful boot showed on this device, if one did. */
     shownLanguage: (): Language | null => languageOf(storage.getItem(KEYS.shown)),
     setShownLanguage: (language: Language) => storage.setItem(KEYS.shown, language),
+    /** One person's kept list narrowings in this company: in the storage their sign-in sits in, so an unticked sign-in's die with the tab. */
+    listKeep: (person: string): ListKeep =>
+      createListKeep(tabStorage.getItem(KEYS.session) === null ? storage : tabStorage, now, {
+        client: storage.getItem(KEYS.client),
+        person,
+      }),
+    /** A sign-out: one person's kept list narrowings go, from both storages. */
+    forgetLists: (person: string | undefined) => {
+      const scope = { client: storage.getItem(KEYS.client), person };
+      forgetLists(storage, scope);
+      forgetLists(tabStorage, scope);
+    },
     /** Whether the side menu shows on a PC: it does, until a person hides it. */
     menuShown: () => storage.getItem(KEYS.menu) !== 'hidden',
     setMenuShown: (shown: boolean) => storage.setItem(KEYS.menu, shown ? 'shown' : 'hidden'),

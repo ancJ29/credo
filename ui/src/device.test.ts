@@ -145,3 +145,38 @@ describe('what the device keeps', () => {
     expect(device.shownLanguage()).toBeNull();
   });
 });
+
+describe('what the device keeps of the lists', () => {
+  it('keeps a list’s narrowing where the sign-in sits: on the device for a ticked sign-in, in the tab for an unticked one', () => {
+    const kept = memory();
+    const tab = memory();
+    const device = createDeviceStore(kept, tab);
+    device.setClientCode('minh-phat');
+
+    device.setAuthId('d.s', true);
+    device.listKeep('root').write('staff', { q: 'lan' });
+    expect(createDeviceStore(kept, memory()).listKeep('root').read('staff')).toEqual({ q: 'lan' });
+
+    device.setAuthId('d.s', false);
+    device.listKeep('root').write('staff', { q: 'an' });
+    expect(device.listKeep('root').read('staff')).toEqual({ q: 'an' });
+    expect(createDeviceStore(kept, memory()).listKeep('root').read('staff')).toEqual({ q: 'lan' });
+  });
+
+  it('forgets a person’s lists from both storages, and reads the clock it is given', () => {
+    const kept = memory();
+    const tab = memory();
+    const device = createDeviceStore(kept, tab, () => 0);
+    device.setAuthId('d.s', true);
+    device.listKeep('root').write('staff', { q: 'lan' });
+    device.setAuthId('d.s', false);
+    device.listKeep('root').write('staff', { q: 'an' });
+
+    device.forgetLists('root');
+
+    device.setAuthId('d.s', true);
+    expect(device.listKeep('root').read('staff')).toBeNull();
+    device.setAuthId('d.s', false);
+    expect(device.listKeep('root').read('staff')).toBeNull();
+  });
+});

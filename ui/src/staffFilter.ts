@@ -8,7 +8,7 @@ import {
   type StaffSetup,
   type UnitLink,
 } from '@credo/shared';
-import { readState, textOf, writeState } from './addressState';
+import { readState, STATE_KEY, textOf, writeState } from './addressState';
 import { formulaHolds, parseFormula } from './formula';
 import { ownValueShown } from './ownValue';
 import { PAGE_SIZE, type PageSize } from './design-system/tokens';
@@ -74,6 +74,23 @@ export function criteriaOf(params: URLSearchParams): Criteria {
   const state = readState(params);
   return state ? fromState(state) : fromPlain(params);
 }
+
+/** The keys of an old link, besides `f.<field>` and `c.<field>`. */
+const PLAIN_KEYS = ['q', 'department', 'position', 'status', 'left', 'sort', 'page', 'size'];
+
+/** Whether an address carries a state of the list: its `f`, or any of an old link's plain keys. */
+export function carriesState(params: URLSearchParams) {
+  return [...params.keys()].some(
+    (key) =>
+      key === STATE_KEY ||
+      PLAIN_KEYS.includes(key) ||
+      key.startsWith(VALUE) ||
+      key.startsWith(FORMULA),
+  );
+}
+
+/** The state an address holds, as `f` holds it: `{}` where nothing is set. */
+export const stateOf = (params: URLSearchParams) => readState(paramsOf(criteriaOf(params))) ?? {};
 
 /** The criteria of an old link's plain keys (`q`, `department`, `f.<field>`, `sort`, ...). */
 function fromPlain(params: URLSearchParams): Criteria {

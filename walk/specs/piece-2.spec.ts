@@ -95,6 +95,10 @@ async function open(page: Page, language: Language, opening: Opening) {
         sessionStorage.setItem('credo.language', chosen);
         if (handle) sessionStorage.setItem('credo.session', handle);
         else sessionStorage.removeItem('credo.session');
+        // The staff list keeps its narrowing for 4 hours: an opening starts from a clean list, as a fresh device does.
+        for (const key of Object.keys(sessionStorage)) {
+          if (key.startsWith('credo.list.')) sessionStorage.removeItem(key);
+        }
       },
       [language, out ? '' : handleOf(as)],
     );
