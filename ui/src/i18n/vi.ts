@@ -185,8 +185,7 @@ export const vi: Dictionary = {
     newTitle: 'Tạo công ty mới',
     code: 'Mã công ty',
     codePlaceholder: 'Ví dụ: minh-phat',
-    codeHint:
-      'Từ 3 đến 32 ký tự: chữ thường, số và dấu gạch ngang (bắt đầu bằng chữ cái). Không thể đổi sau này.',
+    codeHint: '3–32 ký tự: chữ thường, số, dấu gạch ngang, bắt đầu bằng chữ cái. Không đổi được sau.',
     companyName: 'Tên công ty',
     make: 'Tạo công ty',
     box: 'Máy chủ lưu trữ',

@@ -186,8 +186,7 @@ export const en = {
     newTitle: 'Create client',
     code: 'Client code',
     codePlaceholder: 'e.g. minh-phat',
-    codeHint:
-      '3–32 characters: lowercase letters, numbers, and hyphens (must start with a letter). Cannot be changed later.',
+    codeHint: '3–32 characters: lowercase letters, numbers, hyphens, starting with a letter. Cannot be changed later.',
     companyName: 'Company name',
     make: 'Create client',
     box: 'Server host',
