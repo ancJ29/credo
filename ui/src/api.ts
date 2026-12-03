@@ -132,6 +132,7 @@ import {
   reconciliationListReplySchema,
   reconciliationRoutes,
   reconciliationSchema,
+  CALL_WAIT_MS,
   ROUTES,
   type SaveCustomerRequest,
   type SaveEmployeeRequest,
@@ -258,11 +259,11 @@ export type PhotoAddressResult =
 const PHOTO_SEND_MS = 20_000;
 /** How long a call to the back end may wait for its answer: past it the call reads as no answer, so a
  * screen shows "failed, try again" and never a spinner for as long as the network holds the call. */
-const SEND_MS = 30_000;
+const SEND_MS = CALL_WAIT_MS;
 /** A call that carries a picture up: a company's logo, a person's photo. */
-const UPLOAD_MS = 60_000;
+const UPLOAD_MS = CALL_WAIT_MS;
 /** A call that carries a whole sheet of rows, each checked and written by the back end. */
-const IMPORT_MS = 120_000;
+const IMPORT_MS = CALL_WAIT_MS;
 
 /** A driver's day closed, or the day moved under the page (another set of requests, or closed
  * already): a 409 is a result, and the page reads the day again. */
