@@ -381,8 +381,7 @@ export const vi: Dictionary = {
       'Gửi đường dẫn này cho {{name}}. Các khóa truy cập cũ sẽ bị hủy khi đường dẫn này được đăng ký.',
     linkFailed: 'Không thể tạo đường dẫn mời. Vui lòng thử lại.',
     deleteTitle: 'Xóa quản trị viên {{name}}',
-    deleteIntro:
-      'Xóa vĩnh viễn {{name}}, thu hồi mọi khóa truy cập, lời mời đang chờ và phiên đăng nhập. Các quản trị viên do người này thêm vẫn được giữ lại.',
+    deleteIntro: 'Thu hồi mọi khóa truy cập, lời mời và phiên đăng nhập. Quản trị viên do người này thêm vẫn được giữ.',
     deleteTouch: 'Cần xác thực khóa truy cập để xác nhận xóa.',
     deleteMake: 'Xác nhận xóa quản trị viên',
     undoneTitle: 'Thao tác này không thể hoàn tác',

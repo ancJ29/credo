@@ -71,7 +71,7 @@ export function DeleteOperatorPage({ api, passkeys, onSignedOut }: Props) {
           status="ready"
         >
           <FormMessage kind="error" standing title={t('team.undoneTitle')}>
-            {t('team.deleteIntro', { name: colleague.name })}
+            {t('team.deleteIntro')}
           </FormMessage>
           {problem !== null && <FormMessage kind="error">{t(PROBLEM[problem])}</FormMessage>}
           <Panel>

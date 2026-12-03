@@ -382,8 +382,7 @@ export const en = {
       'Share this link with {{name}}. Old passkeys will be invalidated once this link is registered.',
     linkFailed: "Couldn't generate invite link. Please try again.",
     deleteTitle: 'Remove {{name}}',
-    deleteIntro:
-      'Permanently remove {{name}}, revoking all passkeys, pending invites, and active sessions. Operators added by this user will remain.',
+    deleteIntro: 'Revokes all passkeys, invites and sessions. Operators this person added stay.',
     deleteTouch: 'Passkey required to confirm removal.',
     deleteMake: 'Confirm operator removal',
     undoneTitle: 'This cannot be undone',
