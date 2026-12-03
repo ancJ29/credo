@@ -104,9 +104,8 @@ export const en = {
     },
     languages: 'Active languages',
     defaultLanguage: 'Default language',
-    defaultLanguageHint: 'Used when the app first opens',
-    languageLine: 'Users can switch languages in the account menu and on the sign-in page.',
-    languageDefaultLine: 'This is the default language and cannot be turned off.',
+    languageLine: 'Users pick it in the account menu and on the sign-in page.',
+    languageDefaultLine: "Default; can't be turned off.",
     save: 'Save changes',
     saved: 'Settings saved. Your changes are now visible across all screens.',
     saveFailed: "Couldn't save settings. Your inputs have been kept; please try again.",
@@ -153,7 +152,6 @@ export const en = {
       },
       languages: {
         name: 'Languages',
-        line: 'Languages users can choose, and the default language when opening the app.',
       },
       staff: {
         name: 'Staff',

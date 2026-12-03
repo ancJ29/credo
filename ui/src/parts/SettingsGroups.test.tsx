@@ -251,7 +251,7 @@ describe('a group that keeps its own record', () => {
 });
 
 describe('a group’s page', () => {
-  it('has a link back to the landing, by the word Settings, and its name as the title with its line', () => {
+  it('has a link back to the landing, by the word Settings, and its name as the title', () => {
     page({ group: 'languages' });
 
     expect(screen.getByRole('link', { name: words.title }).getAttribute('href')).toBe('/settings');
@@ -261,7 +261,6 @@ describe('a group’s page', () => {
         name: words.titleIn.replace('{{group}}', words.group.languages.name),
       }),
     ).toBeTruthy();
-    expect(screen.getByText(new RegExp(`^${words.group.languages.line}`))).toBeTruthy();
   });
 
   it('says nothing at rest of how its changes are saved: the bar says it at the first change', () => {

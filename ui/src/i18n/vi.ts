@@ -104,9 +104,8 @@ export const vi: Dictionary = {
     },
     languages: 'Ngôn ngữ đang dùng',
     defaultLanguage: 'Ngôn ngữ mặc định',
-    defaultLanguageHint: 'Dùng khi mở ứng dụng lần đầu',
-    languageLine: 'Người dùng có thể đổi ngôn ngữ trong menu tài khoản và tại trang đăng nhập.',
-    languageDefaultLine: 'Đây là ngôn ngữ mặc định nên không thể tắt.',
+    languageLine: 'Người dùng chọn ở menu tài khoản và trang đăng nhập.',
+    languageDefaultLine: 'Mặc định, không tắt được.',
     save: 'Lưu thay đổi',
     saved: 'Đã lưu cài đặt thành công. Thay đổi đã được áp dụng trên mọi màn hình.',
     saveFailed: 'Không thể lưu cài đặt. Dữ liệu đã nhập vẫn được giữ nguyên; vui lòng thử lại.',
@@ -152,7 +151,6 @@ export const vi: Dictionary = {
       },
       languages: {
         name: 'Ngôn ngữ',
-        line: 'Các ngôn ngữ người dùng có thể chọn và ngôn ngữ mặc định khi mở ứng dụng.',
       },
       staff: {
         name: 'Nhân viên',
