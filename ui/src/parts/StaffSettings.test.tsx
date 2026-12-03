@@ -26,7 +26,7 @@ const save = () => screen.getByRole('button', { name: words.settings.save });
 const title = () =>
   screen.findByRole('heading', {
     level: 2,
-    name: words.settings.titleIn.replace('{{group}}', words.settings.group.staff.name),
+    name: words.settings.group.staff.name,
   });
 /** A row opened by its pencil: what is under it. */
 async function opened(name: string) {

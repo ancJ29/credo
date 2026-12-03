@@ -237,7 +237,7 @@ function StaffForm({ setup, people, saving, outcome, onSave, onRefused, onReload
     <form onSubmit={submit} noValidate>
       <Stack gap="lg">
         <PageHeader
-          title={t('settings.titleIn', { group: t('settings.group.staff.name') })}
+          title={t('settings.group.staff.name')}
           back={{ href: settingsAddress(), children: t('settings.title') }}
         />
         {outcome === 'saved' && <FormMessage kind="saved">{t('setup.saved')}</FormMessage>}

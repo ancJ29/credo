@@ -107,9 +107,7 @@ describe('the app’s own screens, drawn', () => {
 
     expect(en).toContain(`alert: ${DICTIONARIES.en.settings.saveFailed}`);
     expect(en).toContain('textbox "Company name" = "Minh Phát Sài Gòn"');
-    expect(vi).toContain(
-      `heading: ${DICTIONARIES.vi.settings.titleIn.replace('{{group}}', DICTIONARIES.vi.settings.group.branding.name)}`,
-    );
+    expect(vi).toContain(`heading: ${DICTIONARIES.vi.settings.group.branding.name}`);
     expect(vi).not.toEqual(en);
     expect([...vi, ...en].filter(showsKey)).toEqual([]);
   });
@@ -188,7 +186,7 @@ const moneyIn = (w: (typeof DICTIONARIES)['en'], amount: number) =>
 /** A line only a scene whose steps ran can hold, for each piece-2 screen, in a language's words. */
 const PROOF: Record<string, (w: (typeof DICTIONARIES)['en']) => string> = {
   'admin-staff-setup:setup-1-departments-positions': (w) =>
-    `heading: ${w.settings.titleIn.replace('{{group}}', w.settings.group.staff.name)}`,
+    `heading: ${w.settings.group.staff.name}`,
   // the field just added has no key yet; the saved ones show theirs
   'admin-staff-setup:setup-2-fields': (w) => `textbox "${w.setup.ownKey}"`,
   'admin-staff:staff-1-list': (w) => `heading: ${w.staff.title}`,

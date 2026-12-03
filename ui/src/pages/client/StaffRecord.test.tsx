@@ -174,7 +174,7 @@ describe('the company’s optional fields', () => {
     const { api } = openApp('/settings/staff');
     await screen.findByRole('heading', {
       level: 2,
-      name: words.settings.titleIn.replace('{{group}}', words.settings.group.staff.name),
+      name: words.settings.group.staff.name,
     });
     const row = await screen.findByRole('button', {
       name: words.setup.edit.replace('{{name}}', 'Kho'),
@@ -229,7 +229,7 @@ describe('the company’s own fields', () => {
       const { api } = openApp('/settings/staff');
       await screen.findByRole('heading', {
         level: 2,
-        name: words.settings.titleIn.replace('{{group}}', words.settings.group.staff.name),
+        name: words.settings.group.staff.name,
       });
 
       await user.click(screen.getByRole('button', { name: words.setup.ownAdd }));
@@ -372,7 +372,7 @@ describe('the company’s own fields', () => {
       const { api } = openApp('/settings/staff');
       await screen.findByRole('heading', {
         level: 2,
-        name: words.settings.titleIn.replace('{{group}}', words.settings.group.staff.name),
+        name: words.settings.group.staff.name,
       });
       return {
         api,
@@ -453,7 +453,7 @@ describe('the company’s own fields', () => {
     const { api } = openApp('/settings/staff');
     await screen.findByRole('heading', {
       level: 2,
-      name: words.settings.titleIn.replace('{{group}}', words.settings.group.staff.name),
+      name: words.settings.group.staff.name,
     });
 
     await user.click(await screen.findByRole('button', { name: edit('Loại hợp đồng') }));
@@ -483,7 +483,7 @@ describe('the company’s own fields', () => {
     openApp('/settings/staff');
     await screen.findByRole('heading', {
       level: 2,
-      name: words.settings.titleIn.replace('{{group}}', words.settings.group.staff.name),
+      name: words.settings.group.staff.name,
     });
 
     await user.click(await screen.findByRole('button', { name: edit('Loại hợp đồng') }));
@@ -519,7 +519,7 @@ describe('the numbering', () => {
     const { api } = openApp('/settings/staff');
     await screen.findByRole('heading', {
       level: 2,
-      name: words.settings.titleIn.replace('{{group}}', words.settings.group.staff.name),
+      name: words.settings.group.staff.name,
     });
     expect(
       screen.getByText(words.setup.numberingExample.replace('{{code}}', 'EMP-0001')),

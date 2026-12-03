@@ -1264,7 +1264,7 @@ function SettingsPage({ state }: { state: 'basics' | 'saved' | 'refused' | 'form
     <Stack p="md" gap="lg">
       <BackLink href={settingsAddress()}>{t('settings.title')}</BackLink>
       <PageHeader
-        title={t('settings.titleIn', { group: t('settings.group.branding.name') })}
+        title={t('settings.group.branding.name')}
         actions={state === 'saved' && <Text role="status">{t('settings.savedMark')}</Text>}
       />
       {state === 'refused' && <FormMessage kind="error">{t('settings.saveRefused')}</FormMessage>}
@@ -1409,7 +1409,7 @@ function SettingsComing() {
   return (
     <Stack p="md" gap="lg">
       <BackLink href={settingsAddress()}>{t('settings.title')}</BackLink>
-      <PageHeader title={t('settings.titleIn', { group: t('settings.group.staff.name') })} />
+      <PageHeader title={t('settings.group.staff.name')} />
       <PageState state="empty">
         {t('settings.comingText', { group: t('settings.group.staff.name').toLocaleLowerCase() })}
       </PageState>

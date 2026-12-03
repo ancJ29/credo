@@ -284,7 +284,7 @@ describe('an email on a person', () => {
     });
     await screen.findByRole('heading', {
       level: 2,
-      name: words.settings.titleIn.replace('{{group}}', words.settings.group.staff.name),
+      name: words.settings.group.staff.name,
     });
 
     await userEvent.click(menu().getByRole('link', { name: words.nav.staff }));
