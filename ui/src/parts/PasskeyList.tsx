@@ -32,9 +32,9 @@ export function PasskeyList({
   const language = i18n.language as Language;
   /** The passkey whose removal the dialog asks about, and the one whose name the other changes. */
   const named = (dialog: 'remove' | 'rename') =>
-    opened?.dialog === dialog ? (passkeys.find(({ id }) => id === opened.id) ?? null) : null;
-  const [asking, setAsking] = useState<PasskeyItem | null>(() => named('remove'));
-  const [renaming, setRenaming] = useState<PasskeyItem | null>(() => named('rename'));
+    passkeys.find(({ id }) => opened?.dialog === dialog && opened.id === id);
+  const [asking, setAsking] = useState<PasskeyItem | undefined>(() => named('remove'));
+  const [renaming, setRenaming] = useState<PasskeyItem | undefined>(() => named('rename'));
   const nameOf = (passkey: PasskeyItem) => passkeyName(passkey, t('passkey.keyOf'));
 
   const itemOf = (passkey: PasskeyItem): RecordItem => {
@@ -96,10 +96,10 @@ export function PasskeyList({
           onConfirm={() =>
             void (async () => {
               await onRemove(asking);
-              setAsking(null);
+              setAsking(undefined);
             })()
           }
-          onClose={() => setAsking(null)}
+          onClose={() => setAsking(undefined)}
         />
       )}
       {renaming && (
@@ -107,7 +107,7 @@ export function PasskeyList({
           name={renaming.name}
           subject={nameOf(renaming)}
           save={(name) => onRename(renaming, name)}
-          onClose={() => setRenaming(null)}
+          onClose={() => setRenaming(undefined)}
         />
       )}
     </>

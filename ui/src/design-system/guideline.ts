@@ -2300,7 +2300,7 @@ export const GUIDELINE: {
       ],
       fixes: [
         'Its three forms, by `WIDE_QUERY` (75em) and `PHONE_QUERY` (below 48em): from 1200 a table (every quick act an icon), from 768 one row a record, below 768 one card a record.',
-        'A row keeps the first quick act and a card words it; the other quick acts join the top of the menu.',
+        'A row keeps the first quick act and a card draws it too, in words only for a main act; the other quick acts join the top of the menu.',
         'Its order in a row and a card: the lead, the name with its tags, the lines, the status, the acts.',
         'A name is a press, never a link, and starts at the left on one line; its tags follow it and wrap under it where there is no room. A record with no press has its title as plain words.',
         'Its table is framed as the rows and the cards are.',
