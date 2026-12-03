@@ -10,6 +10,8 @@ const moreActs = DICTIONARIES.en.person.moreActs;
 /** What the name cell says under the name. */
 const added = (by: string, day: string, language: 'en' | 'vi' = 'en') =>
   DICTIONARIES[language].team.addedLine.replace('{{by}}', by).replace('{{day}}', day);
+/** The same where the adder is gone: the day alone. */
+const addedOn = (day: string) => DICTIONARIES.en.team.addedOn.replace('{{day}}', day);
 
 const words = DICTIONARIES.en;
 const open = (options: Parameters<typeof openApp>[1] = {}) =>
@@ -45,15 +47,15 @@ describe('the operators of the console', () => {
     ]);
     expect(rows().map((cells) => cells.slice(0, 4))).toEqual([
       ['Lan Anh' + added('operator', '29 Oct 2026'), '0', '—', words.team.invited],
-      ['Minh Quân' + added('—', '12 Oct 2026'), '1', '27 Oct 2026', words.team.active],
+      ['Minh Quân' + addedOn('12 Oct 2026'), '1', '27 Oct 2026', ''],
       [
         `operator${words.team.you}` + added(words.team.terminal, '5 Oct 2026'),
         '2',
         '30 Oct 2026',
-        words.team.active,
+        '',
       ],
     ]);
-    // “You” and the states are tags, no brackets.
+    // “You” and an invited one's state are tags, no brackets; a working one has no state.
     expect(screen.getAllByText(words.team.you)).toHaveLength(1);
     expect(api.listOperators).toHaveBeenCalledOnce();
     // no client’s data is read for this page

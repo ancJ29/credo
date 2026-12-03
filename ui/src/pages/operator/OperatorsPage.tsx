@@ -14,7 +14,7 @@ import { PageShell } from '../../parts/PageShell';
 
 type Props = { api: Api; onSignedOut: () => void };
 
-/** Everyone who may sign in to the console, the one added last first, on `RecordList`: their name (the reader's tagged "you"), who added them and when ("—" once that operator is deleted), whether they are invited or active as a tag, how many passkeys they hold and when they last signed in. An invited one offers a new link as the row’s quick act, and an active one (not the reader) the same in the menu for a lost passkey, above the delete; each one but the reader's has a delete, in the menu, each its own page; the reader's menu leads to their own passkeys. No secret is shown. */
+/** Everyone who may sign in to the console, the one added last first, on `RecordList`: their name (the reader's tagged "you"), who added them and when (the day alone once that operator is deleted), a tag only on one who is invited (a working one has none), how many passkeys they hold and when they last signed in. An invited one offers a new link as the row’s quick act, and an active one (not the reader) the same in the menu for a lost passkey, above the delete; each one but the reader's has a delete, in the menu, each its own page; the reader's menu leads to their own passkeys. No secret is shown. */
 export function OperatorsPage({ api, onSignedOut }: Props) {
   const { t, i18n } = useTranslation();
   const language = i18n.language as Language;
@@ -23,8 +23,10 @@ export function OperatorsPage({ api, onSignedOut }: Props) {
   const operators = loaded.data ?? [];
 
   const itemOf = (one: OperatorItem): RecordItem => {
-    const by = one.addedBy ?? (one.addedByTerminal ? t('team.terminal') : '—');
-    const added = t('team.addedLine', { by, day: dayOf(one.addedAt, language) });
+    const by = one.addedBy ?? (one.addedByTerminal ? t('team.terminal') : null);
+    const day = dayOf(one.addedAt, language);
+    // An adder who is gone is not named: a dash after “added by” reads as a fault.
+    const added = by === null ? t('team.addedOn', { day }) : t('team.addedLine', { by, day });
     const signedIn = dayOf(one.signedInAt, language);
     const invitedLink =
       one.state === 'invited' && !one.you
@@ -43,11 +45,7 @@ export function OperatorsPage({ api, onSignedOut }: Props) {
       subtitle: added,
       lines: [added, `${t('team.colPasskeys')}: ${one.passkeys} · ${signedIn}`],
       cells: [String(one.passkeys), signedIn],
-      status: (
-        <Tag meaning={one.state === 'active' ? 'success' : 'info'}>
-          {t(one.state === 'active' ? 'team.active' : 'team.invited')}
-        </Tag>
-      ),
+      status: one.state === 'invited' ? <Tag meaning="info">{t('team.invited')}</Tag> : undefined,
       quick: invitedLink,
       menu: one.you
         ? [
