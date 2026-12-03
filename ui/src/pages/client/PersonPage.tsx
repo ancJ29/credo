@@ -478,7 +478,6 @@ function PersonForm({
         />
         {editing && changed.length > 0 && (
           <SaveBar
-            subject={employee.name}
             fields={names(changed)}
             problem={null}
             busy={saving}
@@ -515,7 +514,6 @@ function PersonForm({
             label: t('person.tab.permissions'),
             panel: (
               <PersonPermissions
-                subject={employee.name}
                 own={own}
                 below={layersOf(setup, {
                   departmentId: drawn.employee.department?.id,

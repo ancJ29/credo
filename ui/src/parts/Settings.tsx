@@ -206,7 +206,6 @@ function SettingsForm({
           />
           {changed.length > 0 && (
             <SaveBar
-              subject={t(`settings.group.${saved.id}.name`)}
               fields={changed.map((field) => t(FIELD_WORDS[field]))}
               problem={problem}
               busy={saving}

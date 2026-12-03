@@ -1189,7 +1189,6 @@ function RecordPage({ state }: { state: 'read' | 'editing' | 'lost' | 'phone' })
       </SectionCard>
       {editing && changed && (
         <SaveBar
-          subject={words.person}
           fields={[t('person.phone')]}
           problem={null}
           busy={false}

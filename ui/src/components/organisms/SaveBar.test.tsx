@@ -13,24 +13,15 @@ afterEach(() => {
 const bar = (props: Partial<Parameters<typeof SaveBar>[0]> = {}) =>
   draw(
     <form>
-      <SaveBar
-        subject="Nguyen Thi Lan"
-        fields={['Phone', 'Note']}
-        problem={null}
-        busy={false}
-        onUndo={vi.fn()}
-        {...props}
-      />
+      <SaveBar fields={['Phone', 'Note']} problem={null} busy={false} onUndo={vi.fn()} {...props} />
     </form>,
   );
 
 describe('SaveBar', () => {
-  it('counts the changes, names the subject and the fields, and offers Undo and the one Save', () => {
+  it('counts the changes, names the fields, and offers Undo and the one Save', () => {
     bar();
 
-    expect(screen.getByTestId('save-bar').textContent).toContain(
-      '2 unsaved changes in Nguyen Thi Lan: Phone, Note',
-    );
+    expect(screen.getByTestId('save-bar').textContent).toContain('2 unsaved changes: Phone, Note');
     expect(screen.getByRole('button', { name: 'Undo' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Save changes' }).getAttribute('type')).toBe(
       'submit',
@@ -40,9 +31,7 @@ describe('SaveBar', () => {
   it('counts one change in the singular', () => {
     bar({ fields: ['Phone'] });
 
-    expect(screen.getByTestId('save-bar').textContent).toContain(
-      '1 unsaved change in Nguyen Thi Lan: Phone',
-    );
+    expect(screen.getByTestId('save-bar').textContent).toContain('1 unsaved change: Phone');
   });
 
   it('says what is missing and holds the Save back until it is given', () => {

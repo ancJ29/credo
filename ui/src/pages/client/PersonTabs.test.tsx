@@ -84,17 +84,16 @@ describe('a person’s page, read first', () => {
 
 describe('a person’s page, edited in place', () => {
   it('counts the changes in the bar, by their names, and the bar goes when they are undone by hand', async () => {
-    const lan = person('EMP-0001');
     openApp(at('EMP-0001'));
     await startEditing();
 
     await user.type(await screen.findByLabelText(words.person.phone), '9');
     expect(screen.getByTestId('save-bar').textContent).toContain(
-      `1 unsaved change in ${lan.name}: ${words.person.phone}`,
+      `1 unsaved change: ${words.person.phone}`,
     );
     await user.type(screen.getByLabelText(words.person.note), '!');
     expect(screen.getByTestId('save-bar').textContent).toContain(
-      `2 unsaved changes in ${lan.name}: ${words.person.phone}, ${words.person.note}`,
+      `2 unsaved changes: ${words.person.phone}, ${words.person.note}`,
     );
     await user.type(screen.getByLabelText(words.person.phone), '{Backspace}');
     await user.type(screen.getByLabelText(words.person.note), '{Backspace}');
@@ -170,7 +169,7 @@ describe('a person’s permissions tab', () => {
       });
     await user.click(within(group()).getByText(words.permissions.allow));
     expect(screen.getByTestId('save-bar').textContent).toContain(
-      `1 unsaved change in ${person('EMP-0004').name}: ${words.person.permissions}`,
+      `1 unsaved change: ${words.person.permissions}`,
     );
 
     await user.click(screen.getByRole('button', { name: words.settings.undo }));

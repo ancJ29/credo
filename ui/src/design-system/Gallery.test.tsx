@@ -1226,7 +1226,7 @@ describe('Gallery', () => {
     expect(stateNames()).toEqual(['Changes', 'A problem']);
     const changes = barIn('Changes');
     expect(changes.getByTestId('save-bar').textContent).toContain(
-      `2 thay đổi chưa lưu trong ${SAMPLES.vi.person}: ${words.person.phone}, ${words.person.note}`,
+      `2 thay đổi chưa lưu: ${words.person.phone}, ${words.person.note}`,
     );
     // Undo in a sample does nothing
     await userEvent.click(changes.getByRole('button', { name: words.settings.undo }));

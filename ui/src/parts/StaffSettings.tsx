@@ -235,10 +235,7 @@ function StaffForm({ setup, people, saving, outcome, onSave, onRefused, onReload
   return (
     <form onSubmit={submit} noValidate>
       <Stack gap="lg">
-        <PageHeader
-          title={t('settings.titleIn', { group: t('settings.group.staff.name') })}
-          subtitle={`${t('settings.group.staff.line')} ${t('settings.savesWithBar')}`}
-        />
+        <PageHeader title={t('settings.titleIn', { group: t('settings.group.staff.name') })} />
         {outcome === 'saved' && <FormMessage kind="saved">{t('setup.saved')}</FormMessage>}
         {outcome === 'failed' && <FormMessage kind="error">{t('setup.saveFailed')}</FormMessage>}
         {outcome === 'refused' && <FormMessage kind="error">{t('setup.saveRefused')}</FormMessage>}
@@ -260,7 +257,7 @@ function StaffForm({ setup, people, saving, outcome, onSave, onRefused, onReload
           </FormMessage>
         )}
         <Stack gap="lg" className={classes.sections}>
-          <SettingsSection title={t('setup.extraTitle')} line={t('setup.extraLine')} split>
+          <SettingsSection title={t('setup.extraTitle')} split>
             <FormMessage kind="info" standing>
               {on.length > 0
                 ? t('setup.switchesOn', { items: on.join(', ') })
@@ -278,7 +275,7 @@ function StaffForm({ setup, people, saving, outcome, onSave, onRefused, onReload
               onOpen={setOpen}
             />
           </SettingsSection>
-          <SettingsSection title={t('setup.positions')} line={t('setup.positionsLine')} split>
+          <SettingsSection title={t('setup.positions')} split>
             <UnitList
               kind="positions"
               drafts={positions}
@@ -289,7 +286,7 @@ function StaffForm({ setup, people, saving, outcome, onSave, onRefused, onReload
               onOpen={setOpen}
             />
           </SettingsSection>
-          <SettingsSection title={t('setup.ownTitle')} line={t('setup.ownLine')} split>
+          <SettingsSection title={t('setup.ownTitle')} split>
             <RowList
               rows={fields.own.map((field) => {
                 const row = `own:${field.key}`;
@@ -377,7 +374,6 @@ function StaffForm({ setup, people, saving, outcome, onSave, onRefused, onReload
         </Stack>
         {changed.length > 0 && (
           <SaveBar
-            subject={t('settings.group.staff.name')}
             fields={changed}
             problem={null}
             busy={saving}
