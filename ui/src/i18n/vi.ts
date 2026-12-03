@@ -396,7 +396,6 @@ export const vi: Dictionary = {
   },
   passkey: {
     signInButton: 'Đăng nhập bằng khóa truy cập',
-    signInHint: 'Xác thực bằng vân tay, khuôn mặt hoặc mã PIN thiết bị.',
     notGiven: 'Chưa nhận được khóa truy cập. Vui lòng thử lại.',
     refused:
       'Khóa truy cập không hợp lệ. Vui lòng liên hệ quản trị viên để nhận đường dẫn mời mới.',

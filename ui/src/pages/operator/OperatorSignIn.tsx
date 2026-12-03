@@ -1,5 +1,5 @@
 import type { Language } from '@credo/shared';
-import { Button, Stack, Text } from '@mantine/core';
+import { Button, Stack } from '@mantine/core';
 import { IconFingerprint } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 import { CREDO_BRAND } from '../../brand';
@@ -33,9 +33,6 @@ export function OperatorSignIn({ status, onSubmit, languages, onLanguage }: Prop
             {t(status === 'notGiven' ? 'passkey.notGiven' : 'passkey.refused')}
           </FormMessage>
         )}
-        <Text c="dimmed" ta="center">
-          {t('passkey.signInHint')}
-        </Text>
         <Button
           fullWidth
           size="md"

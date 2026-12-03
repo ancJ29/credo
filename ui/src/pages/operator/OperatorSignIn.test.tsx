@@ -31,12 +31,11 @@ describe('OperatorSignIn', () => {
     expect(screen.getByRole('button').textContent).toBe(DICTIONARIES.vi.passkey.signInButton);
   });
 
-  it('is one button and a hint about the device’s touch: no name and no password is asked', async () => {
+  it('is one button: no name and no password is asked, and no hint beside it', async () => {
     const onSubmit = vi.fn();
     draw(<OperatorSignIn status="idle" onSubmit={onSubmit} />);
 
     expect(screen.queryByRole('textbox')).toBeNull();
-    expect(screen.getByText(DICTIONARIES.en.passkey.signInHint)).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: words.passkey.signInButton }));
 
     expect(onSubmit).toHaveBeenCalledOnce();

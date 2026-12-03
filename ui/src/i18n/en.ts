@@ -398,7 +398,6 @@ export const en = {
   },
   passkey: {
     signInButton: 'Sign in with passkey',
-    signInHint: 'Authenticate with fingerprint, face recognition, or device PIN.',
     notGiven: 'No passkey was provided. Please try again.',
     refused: 'Passkey not recognized. Please request a new invite link from an administrator.',
     endedTitle: 'Session expired',
