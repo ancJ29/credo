@@ -407,7 +407,7 @@ export const vi: Dictionary = {
     dead: 'Đường dẫn mời này không hợp lệ, đã hết hạn hoặc đã được sử dụng. Vui lòng yêu cầu lời mời mới.',
     menu: 'Khóa truy cập',
     title: 'Khóa truy cập đã đăng ký',
-    intro: 'Mỗi thiết bị bạn dùng cần một khóa truy cập riêng. Bạn nên thêm một khóa dự phòng.',
+    intro: 'Mỗi thiết bị một khóa. Nên thêm một khóa dự phòng.',
     colAdded: 'Ngày thêm',
     colKey: 'Khóa truy cập',
     keyOf: 'Khóa thêm ngày {{day}}',

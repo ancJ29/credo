@@ -407,8 +407,7 @@ export const en = {
     dead: 'This invite link is invalid, expired, or has already been used. Please request a new invite.',
     menu: 'Passkeys',
     title: 'Registered passkeys',
-    intro:
-      'Each device you use requires a registered passkey. We recommend adding a secondary passkey as a backup.',
+    intro: 'One passkey a device. Add a spare as a backup.',
     colAdded: 'Added on',
     colKey: 'Passkey',
     keyOf: 'Passkey added {{day}}',
