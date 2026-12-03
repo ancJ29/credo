@@ -9,8 +9,9 @@ import {
   type SaveEmployeeRequest,
   type StaffSetup,
   staffConfig,
+  phoneKept,
+  phoneShown,
 } from '@credo/shared';
-import { phoneKept, phoneShown } from '../../phone';
 import { Box, Group, Stack } from '@mantine/core';
 import {
   IconFingerprint,

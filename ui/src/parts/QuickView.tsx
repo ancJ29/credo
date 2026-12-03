@@ -6,8 +6,8 @@ import {
   type Language,
   type StaffSetup,
   staffConfig,
+  phoneShown,
 } from '@credo/shared';
-import { phoneShown } from '../phone';
 import { IconLock, IconPencil, IconPhone, IconQrcode } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 import { PersonAvatar } from '../components/atoms/PersonAvatar';

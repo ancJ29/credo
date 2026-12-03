@@ -1,4 +1,4 @@
-import { BREAK_QUERIES } from '@credo/shared';
+import { BREAK_QUERIES } from '../shared/src/widths';
 import react from '@vitejs/plugin-react';
 import { defineConfig, type Plugin } from 'vite';
 import { breakNames } from './breakNames.mjs';

@@ -1,5 +1,5 @@
 // The named media queries of the stylesheets: `@media (--phone)` is written for the break and
-// this plugin swaps the name for the query `BREAK_QUERIES` (`@credo/shared`, `widths.ts`) holds,
+// this plugin swaps the name for the query `BREAK_QUERIES` (`shared/src/widths.ts`) holds,
 // before Vite reads the sheet. A plain module, so the report's `run.mjs` loads it as the Vite
 // configs do. `queries` is the record, or a function answering it (the report loads it through its own server).
 

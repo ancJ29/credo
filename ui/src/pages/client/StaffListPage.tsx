@@ -7,6 +7,7 @@ import {
   type Language,
   type StaffSetup,
   staffConfig,
+  phoneShown,
 } from '@credo/shared';
 import { Group, MultiSelect, Pill, Select, Stack } from '@mantine/core';
 import { useWide } from '../../useWide';
@@ -50,7 +51,6 @@ import { actsOf, type PersonAct } from '../../staffActs';
 import { usePull } from '../../usePull';
 import { saveStaffTemplate } from '../../staffTemplate';
 import { ownValueShown } from '../../ownValue';
-import { phoneShown } from '../../phone';
 import { callHref, phoneOf, shortNameShown, unitName } from '../../staffNames';
 import {
   BLANK,

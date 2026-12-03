@@ -1,5 +1,4 @@
-import { type Employee, type StaffSetup, type UnitLink } from '@credo/shared';
-import { normalisePhone } from './phone';
+import { type Employee, type StaffSetup, type UnitLink, normalisePhone } from '@credo/shared';
 
 /** A unit's name as the setup holds it now, so a rename follows the person; a unit since removed
  * reads as none (the saved name stays in the record, and the filters and groups read it the same). */

@@ -1,5 +1,10 @@
-import { addCustomerRequestSchema, type CustomerDoc } from '@credo/shared';
-import { normalisePhone, phoneIsValid, phoneKept } from '../phone';
+import {
+  addCustomerRequestSchema,
+  type CustomerDoc,
+  normalisePhone,
+  phoneIsValid,
+  phoneKept,
+} from '@credo/shared';
 import { Stack, Textarea, TextInput } from '@mantine/core';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { PhoneInput } from '../components/atoms/PhoneInput';

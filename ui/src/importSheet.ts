@@ -14,8 +14,9 @@ import {
   shortNameSchema,
   type StaffSetup,
   staffConfig,
+  normalisePhone,
+  phoneIsValid,
 } from '@credo/shared';
-import { normalisePhone, phoneIsValid } from './phone';
 import { DICTIONARIES } from './i18n';
 
 /** What a cell of an Excel sheet holds, as the reading library gives it. */

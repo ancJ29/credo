@@ -1,5 +1,10 @@
-import { clientAddress, HOME_BOX, type Language, type WaitingSignUp } from '@credo/shared';
-import { phoneShown } from '../../phone';
+import {
+  clientAddress,
+  HOME_BOX,
+  type Language,
+  type WaitingSignUp,
+  phoneShown,
+} from '@credo/shared';
 import { Stack, Title } from '@mantine/core';
 import { IconCheck, IconCopy, IconSettings, IconTrash, IconX } from '@tabler/icons-react';
 import { useEffect, useState } from 'react';
