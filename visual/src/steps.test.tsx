@@ -250,6 +250,33 @@ describe('a scene’s steps', () => {
     ).rejects.toThrow('no file to attach');
   });
 
+  it('find a file field by its input’s own name though the input is drawn hidden behind its box', async () => {
+    host = document.body.appendChild(document.createElement('div'));
+    const root = createRoot(host);
+    act(() =>
+      root.render(
+        <div>
+          <input
+            type="file"
+            style={{ display: 'none' }}
+            aria-label={WORDS.form.file}
+            onChange={(e) => (host.dataset.chosen = e.currentTarget.files?.[0]?.name ?? '')}
+          />
+        </div>,
+      ),
+    );
+    (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = false;
+
+    await runSteps(
+      document.body,
+      [{ attach: 'form.file', file: 'import' }],
+      WORDS,
+      QUICK,
+      (which) => Promise.resolve(new File(['x'], `${which}.xlsx`)),
+    );
+    expect(host.dataset.chosen).toBe('import.xlsx');
+  });
+
   it('press the step’s `via` first when the control is not on the page, and not when it is', async () => {
     host = document.body.appendChild(document.createElement('div'));
     const root = createRoot(host);

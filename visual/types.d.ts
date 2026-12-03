@@ -3,7 +3,7 @@
 // Only what `src/` calls is declared.
 
 declare module 'dom-accessibility-api' {
-  export function computeAccessibleName(element: Element): string;
+  export function computeAccessibleName(element: Element, options?: { hidden?: boolean }): string;
   export function getRole(element: Element): string | null;
 }
 

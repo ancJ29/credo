@@ -12,7 +12,9 @@ const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve,
 const squash = (text: string) => text.replace(/\s+/g, ' ').trim();
 /** A field's name less the star a required one carries. */
 const plain = (text: string) => squash(text).replace(/\s*\*$/, '');
-const nameOf = (element: Element) => plain(computeAccessibleName(element));
+/** An element's name, as the page's words give it; a file field's input is drawn hidden behind its box, and is named all the same. */
+const nameOf = (element: Element) =>
+  plain(computeAccessibleName(element, { hidden: element.matches('input[type=file]') }));
 
 /** A step that could not be done, with its place in the scene and what it was. */
 export class StepError extends Error {
