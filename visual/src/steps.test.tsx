@@ -19,6 +19,52 @@ const WORDS = {
   missing: { none: 1 },
 };
 
+/** A drop-down as Mantine draws one: a box that opens a list of options when it is pressed, and says what it holds. */
+function DropDown({
+  label,
+  options,
+  value,
+  onPick,
+}: {
+  label: string;
+  options: [string, string][];
+  value: string;
+  onPick: (value: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const id = `list-${label}`;
+  return (
+    <label>
+      {label}
+      <input
+        role="combobox"
+        readOnly
+        aria-expanded={open}
+        aria-controls={open ? id : undefined}
+        value={options.find(([key]) => key === value)?.[1] ?? ''}
+        onClick={() => setOpen(!open)}
+      />
+      {open && (
+        <div role="listbox" id={id}>
+          {options.map(([key, name]) => (
+            <div
+              key={key}
+              role="option"
+              aria-selected={key === value}
+              onClick={() => {
+                onPick(key);
+                setOpen(false);
+              }}
+            >
+              {name}
+            </div>
+          ))}
+        </div>
+      )}
+    </label>
+  );
+}
+
 /** A small page of controls, which keeps what a step does in state and shows it. */
 function Page({ later = false }: { later?: boolean }) {
   const [name, setName] = useState('');
@@ -39,13 +85,15 @@ function Page({ later = false }: { later?: boolean }) {
         Note
         <textarea value={note} onChange={(e) => setNote(e.currentTarget.value)} />
       </label>
-      <label>
-        Department
-        <select value={department} onChange={(e) => setDepartment(e.currentTarget.value)}>
-          <option value="">None</option>
-          <option value="k">Kho</option>
-        </select>
-      </label>
+      <DropDown
+        label="Department"
+        options={[
+          ['', 'None'],
+          ['k', 'Kho'],
+        ]}
+        value={department}
+        onPick={setDepartment}
+      />
       <label>
         Staff file
         <input type="file" onChange={(e) => setChosen(e.currentTarget.files?.[0]?.name ?? '')} />
@@ -146,14 +194,35 @@ describe('a scene’s steps', () => {
 
   it('act inside the dialog that stands open over the page, whose controls bear the same names as the page’s', async () => {
     host = document.body.appendChild(document.createElement('div'));
-    host.innerHTML =
-      '<label>Department<select><option value="">None</option><option value="p">Page</option></select></label>' +
-      '<div role="dialog"><label>Department<select><option value="">None</option><option value="d">Kho</option></select></label></div>';
-    const [page, dialog] = [...host.querySelectorAll('select')];
+    let picked = '';
+    const root = createRoot(host);
+    act(() =>
+      root.render(
+        <>
+          <DropDown
+            label="Department"
+            options={[['p', 'Page']]}
+            value=""
+            onPick={() => undefined}
+          />
+          <div role="dialog">
+            <DropDown
+              label="Department"
+              options={[['d', 'Kho']]}
+              value=""
+              onPick={(value) => {
+                picked = value;
+              }}
+            />
+          </div>
+        </>,
+      ),
+    );
 
+    (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = false;
     await runSteps(document.body, [{ choose: 'form.department', option: 'Kho' }], WORDS, QUICK);
 
-    expect([page.value, dialog.value]).toEqual(['', 'd']);
+    expect(picked).toBe('d');
   });
 
   it('press the choice of the group named by its label’s words, not the same choice of another', async () => {

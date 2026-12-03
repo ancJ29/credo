@@ -1,4 +1,4 @@
-import { NativeSelect, Pagination, Text } from '@mantine/core';
+import { Pagination, Select, Text } from '@mantine/core';
 import { useTranslation } from 'react-i18next';
 import { useState } from 'react';
 import {
@@ -61,11 +61,12 @@ export function Pager({
             getItemProps={(item) => ({ 'aria-label': t('pager.goTo', { page: item }) })}
           />
         )}
-        <NativeSelect
+        <Select
           aria-label={t('pager.size')}
+          w={90}
           value={String(pageSize)}
-          onChange={(event) => {
-            onSize(Number(event.currentTarget.value) as PageSize);
+          onChange={(value) => {
+            onSize(Number(value) as PageSize);
           }}
           data={PAGE_SIZES.map((each) => ({ value: String(each), label: String(each) }))}
         />

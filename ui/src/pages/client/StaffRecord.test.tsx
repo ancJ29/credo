@@ -832,23 +832,41 @@ describe('search and filters', () => {
     openApp('/staff');
     await screen.findAllByText('Nguyễn Thị Lan');
 
-    await user.selectOptions(screen.getByLabelText(words.staff.filterDepartment), 'Kho');
+    await choose(user, screen.getByRole('combobox', { name: words.staff.filterDepartment }), 'Kho');
     expect(names()).toEqual(['Lê Minh Châu', 'Phạm Quốc Bảo']);
-    await user.selectOptions(screen.getByLabelText(words.staff.filterPosition), 'Quản lý');
+    await choose(
+      user,
+      screen.getByRole('combobox', { name: words.staff.filterPosition }),
+      'Quản lý',
+    );
     expect(names()).toEqual(['Lê Minh Châu']);
     // people who left show with the status All, inside the others
-    await user.selectOptions(screen.getByLabelText(words.staff.filterPosition), 'Nhân viên');
-    await user.selectOptions(screen.getByLabelText(words.staff.status), words.staff.statusAll);
+    await choose(
+      user,
+      screen.getByRole('combobox', { name: words.staff.filterPosition }),
+      'Nhân viên',
+    );
+    await choose(
+      user,
+      screen.getByRole('combobox', { name: words.staff.status }),
+      words.staff.statusAll,
+    );
     expect(names()).toEqual(['Phạm Quốc Bảo', 'Hoàng Gia Huy']);
-    await user.selectOptions(
-      screen.getByLabelText(words.staff.filterDepartment),
+    await choose(
+      user,
+      screen.getByRole('combobox', { name: words.staff.filterDepartment }),
       words.staff.filterAllDepartments,
     );
-    await user.selectOptions(
-      screen.getByLabelText(words.staff.filterPosition),
+    await choose(
+      user,
+      screen.getByRole('combobox', { name: words.staff.filterPosition }),
       words.staff.filterAllPositions,
     );
-    await user.selectOptions(screen.getByLabelText(words.staff.status), words.staff.statusActive);
+    await choose(
+      user,
+      screen.getByRole('combobox', { name: words.staff.status }),
+      words.staff.statusActive,
+    );
     // a choice field shown in the list
     // from 1200 it is in its heading: a list of values, every one ticked until picked
     await user.click(
@@ -879,8 +897,12 @@ describe('search and filters', () => {
 
     expect((await screen.findByLabelText<HTMLInputElement>(words.staff.search)).value).toBe('bảo');
     expect(names()).toEqual(['Phạm Quốc Bảo']);
-    expect(screen.getByLabelText<HTMLSelectElement>(words.staff.filterDepartment).value).toBe(kho);
-    expect(screen.getByLabelText<HTMLSelectElement>(words.staff.status).value).toBe('all');
+    expect(
+      screen.getByRole<HTMLInputElement>('combobox', { name: words.staff.filterDepartment }).value,
+    ).toBe(DEMO_STAFF_SETUP.departments[0]?.name);
+    expect(screen.getByRole<HTMLInputElement>('combobox', { name: words.staff.status }).value).toBe(
+      words.staff.statusAll,
+    );
     expect(
       screen.getByRole('button', {
         name: words.column.filterBy.replace('{{column}}', 'Contract type'),
@@ -1151,7 +1173,11 @@ describe('the list and its address', () => {
   it('A search or a filter replaces the address, so back leaves the list and does not step through its narrowings', async () => {
     appAt('/settings/staff', '/staff');
     await user.type(await screen.findByLabelText(words.staff.search), 'lan');
-    await user.selectOptions(screen.getByLabelText(words.staff.filterPosition), 'Quản lý');
+    await choose(
+      user,
+      screen.getByRole('combobox', { name: words.staff.filterPosition }),
+      'Quản lý',
+    );
     await waitFor(() => expect(address()).toContain('q=lan&position='));
 
     await user.click(screen.getByRole('button', { name: 'history back' }));
@@ -1194,8 +1220,11 @@ describe('the list and its address', () => {
     );
     const search = await screen.findByLabelText<HTMLInputElement>(words.staff.search);
     await screen.findAllByText('Nguyễn Thị Lan');
-    const position = screen.getByLabelText<HTMLSelectElement>(words.staff.filterPosition);
+    const position = screen.getByRole('combobox', { name: words.staff.filterPosition });
     const manager = DEMO_STAFF_SETUP.positions[0].id;
+    // the drop-down is pressed open first, as a person does; its option is then pressed in the same turn as the typing
+    await user.click(position);
+    const option = screen.getByRole('option', { name: DEMO_STAFF_SETUP.positions[0].name });
     // Two discrete events with no render between, as two actions arriving inside one transition.
     const valueSetter = (prototype: object) =>
       // The native setter, called on the element: it does not use `this` of the descriptor.
@@ -1205,13 +1234,11 @@ describe('the list and its address', () => {
         v: string,
       ) => void;
     const setValue = valueSetter(HTMLInputElement.prototype);
-    const setSelect = valueSetter(HTMLSelectElement.prototype);
     const global = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean };
     global.IS_REACT_ACT_ENVIRONMENT = false;
     setValue.call(search, 'phong');
     search.dispatchEvent(new Event('input', { bubbles: true }));
-    setSelect.call(position, manager);
-    position.dispatchEvent(new Event('change', { bubbles: true }));
+    option.click();
     await new Promise((resolve) => setTimeout(resolve, 50));
     global.IS_REACT_ACT_ENVIRONMENT = true;
     await act(async () => {});
@@ -1258,7 +1285,9 @@ describe('the list and its address', () => {
     await screen.findByLabelText(words.staff.search);
     await screen.findAllByText('Nguyễn Thị Lan');
 
-    expect(screen.getByLabelText<HTMLSelectElement>(words.staff.filterDepartment).value).toBe('');
+    expect(
+      screen.getByRole<HTMLInputElement>('combobox', { name: words.staff.filterDepartment }).value,
+    ).toBe('');
     expect(
       screen.getByRole('button', {
         name: words.column.filterBy.replace('{{column}}', 'Contract type'),
@@ -1401,19 +1430,15 @@ describe('the list and its address', () => {
       );
     const selectOf = async () => {
       if (!screen.queryByRole('dialog')) await more();
-      return within(await screen.findByRole('dialog')).getByLabelText<HTMLSelectElement>(
-        'Contract type',
-      );
+      return within(await screen.findByRole('dialog')).getByRole<HTMLInputElement>('combobox', {
+        name: 'Contract type',
+      });
     };
     const select = await selectOf();
-    expect([...select.options].map((option) => option.text)).toEqual([
-      words.staff.filterAllOf.replace('{{field}}', 'contract type'),
-      'Probation',
-      'Permanent',
-      'No contract type',
-      words.column.chosen.replace('{{count}}', '2'),
-    ]);
-    expect(select.selectedOptions[0]?.disabled).toBe(true);
+    // a list of values: the two chosen are its pills, and its options are the values and the empty cell
+    expect(await optionsOf(user, select)).toEqual(['Probation', 'Permanent', 'No contract type']);
+    const pills = within(screen.getByRole('dialog')).getAllByText(/^(Probation|No contract type)$/);
+    expect(pills.filter((pill) => pill.className.includes('Pill'))).toHaveLength(2);
     expect(screen.queryByRole('button', { name: /Sort by|Filter by/ })).toBeNull();
     const chip = (name: string) =>
       screen.getByRole('button', { name: words.staff.filterRemove.replace('{{name}}', name) });
@@ -1423,15 +1448,13 @@ describe('the list and its address', () => {
     await waitFor(() => expect(address()).not.toContain('sort='));
     await user.click(chip('Contract date >=01/01/2024'));
     await waitFor(() => expect(address()).not.toContain('c.started'));
-    // picking an option replaces the set
-    await user.selectOptions(await selectOf(), 'Permanent');
-    await waitFor(() => expect(address()).toBe('/staff?f.contract=permanent'));
-    // and “all” in the select takes the filter away
-    await user.selectOptions(
-      within(screen.getByRole('dialog')).getByLabelText('Contract type'),
-      words.staff.filterAllOf.replace('{{field}}', 'contract type'),
-    );
-    await waitFor(() => expect(address()).toBe('/staff'));
+    // picking an option adds it to the set, and picking it again takes it out
+    await choose(user, await selectOf(), 'Permanent');
+    await waitFor(() => expect(address()).toContain('f.contract=permanent'));
+    expect(address()).toContain('f.contract=probation');
+    await choose(user, await selectOf(), 'Permanent');
+    await waitFor(() => expect(address()).not.toContain('permanent'));
+    expect(screen.getByRole('dialog')).toBeTruthy();
   });
 
   it('12: a text column’s values are a chip of the words typed, kept as they are', async () => {

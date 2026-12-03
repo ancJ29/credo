@@ -1,11 +1,15 @@
 import { readFileSync } from 'node:fs';
 import { fireEvent, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
+import { choose, optionsOf } from '../../../tests/choose';
 import { atWidth } from '../../../tests/width';
 import { draw } from '../../../tests/render';
 import type { PageSize } from '../../design-system/tokens';
 import { PagerStates } from '../../design-system/PagerStates';
 import { Pager } from './Pager';
+
+const user = userEvent.setup();
 
 /** The pager over `total` rows, its presses spied. */
 function pager(total: number, own: { page?: number; pageSize?: PageSize; shown?: number } = {}) {
@@ -22,23 +26,19 @@ describe('Pager', () => {
     for (const width of ['wide', 'rows', 'phone'] as const) {
       atWidth(width);
       const { view } = pager(20);
-      expect(view.container.querySelector('button, select')).toBeNull();
+      expect(view.container.querySelector('button, input')).toBeNull();
       view.unmount();
     }
   });
 
-  it('says the range over the total and draws the pages and the page size from a tablet’s width', () => {
+  it('says the range over the total and draws the pages and the page size from a tablet’s width', async () => {
     atWidth('rows');
     pager(37);
     expect(screen.getByText('1–20 / 37')).toBeDefined();
     expect(screen.getByRole('button', { name: 'Page 2' })).toBeDefined();
     const size = screen.getByRole('combobox', { name: 'Rows per page' });
-    expect([...(size as HTMLSelectElement).options].map((one) => one.value)).toEqual([
-      '20',
-      '50',
-      '100',
-    ]);
-    expect((size as HTMLSelectElement).value).toBe('20');
+    expect((size as HTMLInputElement).value).toBe('20');
+    await optionsOf(user, size).then((names) => expect(names).toEqual(['20', '50', '100']));
     expect(screen.queryByRole('button', { name: /more/ })).toBeNull();
   });
 
@@ -55,11 +55,9 @@ describe('Pager', () => {
     expect(screen.getByText('21–37 / 37')).toBeDefined();
   });
 
-  it('gives the size chosen, and draws no page numbers where one page holds every row', () => {
+  it('gives the size chosen, and draws no page numbers where one page holds every row', async () => {
     const { onSize, again } = pager(37);
-    fireEvent.change(screen.getByRole('combobox', { name: 'Rows per page' }), {
-      target: { value: '50' },
-    });
+    await choose(user, screen.getByRole('combobox', { name: 'Rows per page' }), '50');
     expect(onSize).toHaveBeenCalledWith(50);
     again({ pageSize: 50 });
     expect(screen.getByText('1–37 / 37')).toBeDefined();
@@ -101,14 +99,12 @@ describe('Pager', () => {
     expect(below).toMatch(/\.control\s*\{[^}]*min-width: 44px;[^}]*min-height: 44px;/);
   });
 
-  it('the gallery’s samples answer their presses: a page, a size back to page 1, and a phone’s “more”', () => {
+  it('the gallery’s samples answer their presses: a page, a size back to page 1, and a phone’s “more”', async () => {
     expect(PagerStates.map((state) => state.name)).toEqual(['Pages', 'On a phone']);
     const view = draw(PagerStates[0].node);
     fireEvent.click(screen.getByRole('button', { name: 'Page 2' }));
     expect(screen.getByText('21–37 / 37')).toBeDefined();
-    fireEvent.change(screen.getByRole('combobox', { name: 'Rows per page' }), {
-      target: { value: '50' },
-    });
+    await choose(user, screen.getByRole('combobox', { name: 'Rows per page' }), '50');
     expect(screen.getByText('1–37 / 37')).toBeDefined();
     view.unmount();
     atWidth('phone');

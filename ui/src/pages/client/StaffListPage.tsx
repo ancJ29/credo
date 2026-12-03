@@ -8,7 +8,7 @@ import {
   type StaffSetup,
   staffConfig,
 } from '@credo/shared';
-import { Group, NativeSelect, Pill, Stack, Text } from '@mantine/core';
+import { Group, MultiSelect, Pill, Select, Stack, Text } from '@mantine/core';
 import { useWide } from '../../useWide';
 import { usePhone } from '../../usePhone';
 import { ColumnMenu } from '../../components/molecules/ColumnMenu';
@@ -90,6 +90,9 @@ const named = (label: string) => ({ 'aria-label': label });
 const CUSTOM_ROOM = 200;
 const CUSTOM_LEAST = 80;
 const MANY = '\u0000many';
+
+/** A filter's drop-down is drawn inside the "More" popover below a PC, so its list is drawn there too: a press on an option is no press outside the popover. */
+const IN_BAR = { withinPortal: false };
 
 /** A narrowing: the criteria it sets, or a function of the newest criteria (the last written, not the last drawn) that gives them. */
 type Patch = Partial<Criteria> | ((newest: Criteria) => Partial<Criteria>);
@@ -337,10 +340,12 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
     units: StaffSetup['departments'],
     none: string,
   ) => (
-    <NativeSelect
+    <Select
       {...named(label)}
+      searchable
+      comboboxProps={IN_BAR}
       value={criteria[key]}
-      onChange={(event) => narrow({ [key]: event.currentTarget.value })}
+      onChange={(value) => narrow({ [key]: value as string })}
       data={[
         { value: '', label: all },
         ...units.map((unit) => ({ value: unit.id, label: unit.name })),
@@ -455,37 +460,30 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
       clear={t('staff.searchClear')}
     />
   );
-  // A choice's select, where the headings have no room (below 1200): its "all", its options, the empty
-  // cell where someone has one; where two or more were chosen on a PC it shows a greyed "n chosen",
-  // and picking an option replaces the set.
+  // A choice's drop-down, where the headings have no room (below 1200): its options and the empty cell where someone has one; it takes several, as the heading's list does, and says its "all" while none is chosen.
   const choiceSelect = (field: CustomField) => {
     const chosen = criteria.values[field.key] ?? [];
     const { blank } = valueOptions(field, everyone, language);
     return (
-      <NativeSelect
+      <MultiSelect
         key={field.key}
         {...named(field.label[language])}
-        value={chosen.length === 0 ? '' : chosen.length === 1 ? chosen[0] : MANY}
-        onChange={(event) => {
-          const value = event.currentTarget.value;
+        searchable
+        comboboxProps={IN_BAR}
+        placeholder={t('staff.filterAllOf', { field: lowerFirst(field.label[language], language) })}
+        value={chosen}
+        onChange={(values) =>
           narrow((newest) => {
             const { [field.key]: _gone, ...rest } = newest.values;
-            return { values: value === '' ? rest : { ...rest, [field.key]: [value] } };
-          });
-        }}
+            return { values: values.length === 0 ? rest : { ...rest, [field.key]: values } };
+          })
+        }
         data={[
-          {
-            value: '',
-            label: t('staff.filterAllOf', { field: lowerFirst(field.label[language], language) }),
-          },
           ...field.options.map((option) => ({
             value: option.value,
             label: option.label[language],
           })),
           ...(blank ? [{ value: BLANK, label: blankOf(field) }] : []),
-          ...(chosen.length > 1
-            ? [{ value: MANY, label: t('column.chosen', { count: chosen.length }), disabled: true }]
-            : []),
         ]}
       />
     );
@@ -498,10 +496,11 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
       set: false,
       row: 'always',
       control: (
-        <NativeSelect
+        <Select
           {...named(t('staff.status'))}
+          comboboxProps={IN_BAR}
           value={criteria.status}
-          onChange={(event) => narrow({ status: event.currentTarget.value as Status })}
+          onChange={(value) => narrow({ status: value as Status })}
           data={[
             { value: 'active', label: t('staff.statusActive') },
             { value: 'inactive', label: t('staff.statusInactive') },
