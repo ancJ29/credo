@@ -46,6 +46,11 @@ afterEach(() => {
   inView(true);
 });
 
+/** A service that answers says nothing of its state: the banner above says all is well, and a card names a state only when it is not normal. */
+const noState = (service: ReturnType<typeof within>) =>
+  service.queryByText(words.services.silent) === null &&
+  service.queryByText(words.services.unseen) === null;
+
 describe('the services status', () => {
   it('C: The page shows the app’s page, the BFF and c-storage, each answering with the build it runs, and says all three run one build', async () => {
     const { api } = open();
@@ -54,7 +59,7 @@ describe('the services status', () => {
     expect((await screen.findByRole('status')).textContent).toBe(words.services.oneBuild);
     for (const name of [words.services.app, words.services.bff, words.services.storage]) {
       const service = await card(name);
-      expect(service.getByText(words.services.answers), name).toBeTruthy();
+      expect(noState(service), name).toBe(true);
       expect(service.getByText(DEMO_SERVICES.build), name).toBeTruthy();
     }
     expect(screen.queryByText(words.services.differs)).toBeNull();
@@ -211,8 +216,8 @@ describe('the services status', () => {
     open({ cue: 'operatorServices:503' });
 
     expect((await screen.findByRole('alert')).textContent).toBe(words.services.storageDown);
-    expect((await card(words.services.app)).getByText(words.services.answers)).toBeTruthy();
-    expect((await card(words.services.bff)).getByText(words.services.answers)).toBeTruthy();
+    expect(noState(await card(words.services.app))).toBe(true);
+    expect(noState(await card(words.services.bff))).toBe(true);
     expect((await card(words.services.storage)).getByText(words.services.silent)).toBeTruthy();
     expect(screen.queryByText(checked(timeOf(DEMO_SERVICES.checkedAt, 'en')))).toBeNull();
   });
@@ -221,7 +226,7 @@ describe('the services status', () => {
     open({ cue: 'operatorServices:silent' });
 
     expect((await screen.findByRole('alert')).textContent).toBe(words.services.bffDown);
-    expect((await card(words.services.app)).getByText(words.services.answers)).toBeTruthy();
+    expect(noState(await card(words.services.app))).toBe(true);
     expect((await card(words.services.bff)).getByText(words.services.silent)).toBeTruthy();
     expect((await card(words.services.storage)).getByText(words.services.unseen)).toBeTruthy();
   });

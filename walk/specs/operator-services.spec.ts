@@ -51,7 +51,7 @@ async function walk(page: Page, language: Language, width: number) {
   await open(page, language, { path: '/operator/services', operator: true });
   await expect(title(words.nav.services)).toBeVisible();
   await expect(page.getByRole('status')).toHaveText(words.services.oneBuild);
-  await expect(service(words.services.storage).getByText(words.services.answers)).toBeVisible();
+  await expect(service(words.services.storage).getByText(words.services.silent)).toHaveCount(0);
   await loaderGone();
   await at('sv-1-all-well');
 
@@ -162,7 +162,7 @@ async function walkFull(page: Page, language: Language, width: number) {
   await openFull(page, language, handle, '/operator/services');
   await expect(title(words.nav.services)).toBeVisible();
   await expect(page.getByRole('status')).toHaveText(words.services.oneBuild);
-  await expect(service(words.services.storage).getByText(words.services.answers)).toBeVisible();
+  await expect(service(words.services.storage).getByText(words.services.silent)).toHaveCount(0);
   await settled();
   await picture('sv-1-all-well');
   await page.unroute(SERVICES);

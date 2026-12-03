@@ -515,7 +515,7 @@ describe('Gallery', () => {
     expect(brand.getByText(words.permissions.custom)).toBeDefined();
     const meant = within(part().getByRole('figure', { name: 'In a meaning’s tone' }));
     for (const [word, tone] of [
-      [words.services.answers, TONES.success],
+      [words.staff.statusActive, TONES.success],
       [words.services.silent, TONES.danger],
       [words.services.unseen, TONES.info],
       [words.services.differs, TONES.warning],

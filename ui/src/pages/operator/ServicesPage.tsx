@@ -25,22 +25,21 @@ type Found = { kind: 'ok'; check: ServicesCheck } | { kind: 'storage' } | { kind
 
 const MINUTE = 60_000;
 
+/** What a card says of a service that is not normal; one that answers says nothing, the banner above says all is well. */
 const STATE = {
-  answers: 'services.answers',
   silent: 'services.silent',
   unseen: 'services.unseen',
 } as const;
 
 const TONE = {
-  answers: TONES.success,
   silent: TONES.danger,
   unseen: TONES.info,
 } as const;
 
 const NAME = {
-  app: ['services.app', 'services.appNote'],
-  bff: ['services.bff', 'services.bffNote'],
-  storage: ['services.storage', 'services.storageNote'],
+  app: 'services.app',
+  bff: 'services.bff',
+  storage: 'services.storage',
 } as const;
 
 /** For each build, whether it is the odd one out: with two against one, the one; with three
@@ -101,7 +100,6 @@ export function ServicesPage({ api, build, onSignedOut }: Props) {
   return (
     <PageShell
       title={t('nav.services')}
-      subtitle={t('services.intro')}
       actions={
         <ActionButton
           meaning="other"
@@ -167,15 +165,14 @@ function Report({
       )}
       <Stack gap="sm">
         {rows.map((row) => (
-          <Panel key={row.id} label={t(NAME[row.id][0])}>
+          <Panel key={row.id} label={t(NAME[row.id])}>
             <Group justify="space-between" align="flex-start" wrap="nowrap">
-              <Stack gap={2}>
-                <Text {...TYPE.bodyStrong}>{t(NAME[row.id][0])}</Text>
-                <Text {...TYPE.caption}>{t(NAME[row.id][1])}</Text>
-              </Stack>
-              <Badge color={TONE[row.state]} variant="light">
-                {t(STATE[row.state])}
-              </Badge>
+              <Text {...TYPE.bodyStrong}>{t(NAME[row.id])}</Text>
+              {row.state !== 'answers' && (
+                <Badge color={TONE[row.state]} variant="light">
+                  {t(STATE[row.state])}
+                </Badge>
+              )}
             </Group>
             <Group gap="md">
               <Text size="sm">

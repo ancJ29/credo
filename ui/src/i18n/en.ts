@@ -432,22 +432,17 @@ export const en = {
     willAsk: 'Your passkey will be asked to confirm.',
   },
   services: {
-    intro: 'System architecture status. Page auto-refreshes every minute while active.',
     checkNow: 'Refresh status',
     app: 'Web application',
-    appNote: 'Currently loaded web interface.',
     bff: 'BFF API service',
-    bffNote: 'Application backend gateway.',
     storage: 'c-storage database',
-    storageNote: 'Core persistence data store.',
-    answers: 'Healthy',
     silent: 'Unresponsive',
     unseen: 'Unreachable',
     build: 'Build',
     time: 'Response: {{ms}} ms',
     differs: 'Build mismatch',
     checkedAt: 'Last checked: {{time}}',
-    oneBuild: 'All services are operational and running identical builds.',
+    oneBuild: 'All services are operating normally.',
     twoBuilds:
       'All services are responding, but build versions differ during an ongoing deployment.',
     storageDown:
