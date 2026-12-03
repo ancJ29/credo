@@ -1828,3 +1828,67 @@ describe('the API client’s passkey calls', () => {
     ).rejects.toMatchObject({ status: 502, bff: false });
   });
 });
+
+describe('the API client’s time limit', () => {
+  /** A fetch that never answers, and ends only when its call's signal is aborted. */
+  const hanging = () => {
+    const call: typeof fetch = (_path, init) =>
+      new Promise((_resolve, reject) => {
+        init?.signal?.addEventListener('abort', () => reject(new Error('aborted')));
+      });
+    return createApi({
+      deviceId: 'device-0001',
+      clientCode: () => 'minh-phat',
+      authId: () => 'device-0001.secret',
+      operatorAuthId: () => 'device-0001.operator',
+      fetch: call,
+    });
+  };
+  /** `AbortSignal.timeout` made one the test ends itself, with the limits asked for noted. */
+  const limits = () => {
+    const ask: number[] = [];
+    const clock = new AbortController();
+    const spy = vi.spyOn(AbortSignal, 'timeout').mockImplementation((ms) => {
+      ask.push(ms);
+      return clock.signal;
+    });
+    return { ask, end: () => clock.abort(), restore: () => spy.mockRestore() };
+  };
+
+  it('a call that never answers ends as no answer once its limit passes, and sign-out is one of them', async () => {
+    const { ask, end, restore } = limits();
+    const api = hanging();
+    const read = api.me();
+    const out = api.signOut();
+    const settled = vi.fn();
+    void read.catch(settled);
+    void out.catch(settled);
+    await Promise.resolve();
+    expect(settled).not.toHaveBeenCalled();
+
+    end();
+
+    await expect(read).rejects.toMatchObject({ status: null });
+    await expect(out).rejects.toMatchObject({ status: null });
+    expect(ask).toEqual([30_000, 30_000]);
+    restore();
+  });
+
+  it('gives an import a longer limit, and a picture sent up one beside it', async () => {
+    const { ask, end, restore } = limits();
+    const api = hanging();
+    const calls = [
+      api.importEmployees([]),
+      api.importCustomers([]),
+      api.importProducts([]),
+      api.savePhoto('e1', {} as never),
+      api.savePicture('logo', null, null),
+    ].map((one) => one.catch((error: unknown) => error));
+
+    end();
+
+    expect((await Promise.all(calls)).every((one) => one instanceof ApiError)).toBe(true);
+    expect(ask).toEqual([120_000, 120_000, 120_000, 60_000, 60_000]);
+    restore();
+  });
+});
