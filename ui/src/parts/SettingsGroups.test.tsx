@@ -144,7 +144,6 @@ describe('the landing', () => {
     const { unmount } = page({ group: null });
 
     expect(screen.getByRole('heading', { level: 2, name: words.title })).toBeTruthy();
-    expect(screen.getByText(words.intro)).toBeTruthy();
     expect(screen.getByRole('heading', { level: 3, name: words.groupsCompany })).toBeTruthy();
     // Operations holds Staff alone, drawn for those it allows: no one is given here, so no heading
     expect(screen.queryByRole('heading', { name: words.groupsOperations })).toBeNull();
@@ -154,8 +153,8 @@ describe('the landing', () => {
       settingsAddress('languages'),
     ]);
     expect(cards().map((card) => card.textContent)).toEqual([
-      `${words.group.branding.name}${words.group.branding.purpose}${said(words.summaryBranding, { name: 'Minh Phát', colour: '#2f7d6d' })}`,
-      `${words.group.languages.name}${words.group.languages.purpose}${said(words.summaryLanguages, { languages: 'Tiếng Việt, English', default: 'Tiếng Việt' })}`,
+      `${words.group.branding.name}${said(words.summaryBranding, { name: 'Minh Phát', colour: '#2f7d6d' })}`,
+      `${words.group.languages.name}${said(words.summaryDefault, { name: 'Tiếng Việt' })}, English`,
     ]);
     // the four still to come: no card, one muted list after the live ones, each a link
     const coming = screen
@@ -175,7 +174,7 @@ describe('the landing', () => {
 
     page({ group: null }, 'vi');
     expect(cards()[0].textContent).toBe(
-      `${wordsVi.group.branding.name}${wordsVi.group.branding.purpose}${said(wordsVi.summaryBranding, { name: 'Minh Phát', colour: '#2f7d6d' })}`,
+      `${wordsVi.group.branding.name}${said(wordsVi.summaryBranding, { name: 'Minh Phát', colour: '#2f7d6d' })}`,
     );
     expect(screen.getByRole('heading', { level: 3, name: wordsVi.coming })).toBeTruthy();
   });
@@ -184,7 +183,7 @@ describe('the landing', () => {
     page({ group: null, config: { ...config, colour: '#3e618c' } });
 
     expect(cards()[0].textContent).toBe(
-      `${words.group.branding.name}${words.group.branding.purpose}${said(words.summaryBranding, { name: 'Minh Phát', colour: words.palettes.steel })}`,
+      `${words.group.branding.name}${said(words.summaryBranding, { name: 'Minh Phát', colour: words.palettes.steel })}`,
     );
   });
 

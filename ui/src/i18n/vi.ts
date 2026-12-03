@@ -78,7 +78,6 @@ export const vi: Dictionary = {
     savesWithPictures:
       'Ảnh được lưu ngay khi chọn; các thay đổi khác được lưu khi bạn bấm Lưu (hiện ra sau khi chỉnh sửa).',
     basics: 'Thông tin cơ bản',
-    intro: 'Thiết lập chung của công ty. Mỗi mục được lưu riêng.',
     name: 'Tên công ty',
     logo: 'Logo',
     logoNone: 'Chưa tải lên logo',
@@ -156,17 +155,15 @@ export const vi: Dictionary = {
     comingText: 'Cài đặt cho {{group}} chưa sẵn sàng. Chúng sẽ hiển thị tại đây khi hoàn tất.',
     unsaved: '● Chưa lưu',
     summaryBranding: '{{name}} · {{colour}}',
-    summaryLanguages: '{{languages}}; mặc định: {{default}}',
+    summaryDefault: '{{name}} (mặc định)',
     group: {
       branding: {
         name: 'Thương hiệu',
         line: 'Tên, hình ảnh và màu thương hiệu của công ty, hiển thị trên mọi màn hình kể cả trang đăng nhập.',
-        purpose: 'Tên, hình ảnh và màu sắc',
       },
       languages: {
         name: 'Ngôn ngữ',
         line: 'Các ngôn ngữ người dùng có thể chọn và ngôn ngữ mặc định khi mở ứng dụng.',
-        purpose: 'Ngôn ngữ hiển thị',
       },
       staff: {
         name: 'Nhân viên',

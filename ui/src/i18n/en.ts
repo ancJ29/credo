@@ -78,7 +78,6 @@ export const en = {
     savesWithPictures:
       'Images are saved as soon as you choose them. Other changes are saved when you click Save, which appears after you edit.',
     basics: 'Basic information',
-    intro: 'Company settings. Each section saves independently.',
     name: 'Company name',
     logo: 'Logo',
     logoNone: 'No logo uploaded',
@@ -157,17 +156,15 @@ export const en = {
     comingText: "Settings for {{group}} aren't available yet. They will appear here once ready.",
     unsaved: '● Unsaved',
     summaryBranding: '{{name}} · {{colour}}',
-    summaryLanguages: '{{languages}}; default: {{default}}',
+    summaryDefault: '{{name}} (default)',
     group: {
       branding: {
         name: 'Branding',
         line: "Your company's name, images, and brand color, shown across all screens including sign-in.",
-        purpose: 'Name, images, and color',
       },
       languages: {
         name: 'Languages',
         line: 'Languages users can choose, and the default language when opening the app.',
-        purpose: 'Available languages',
       },
       staff: {
         name: 'Staff',
