@@ -50,7 +50,7 @@ import { actsOf, type PersonAct } from '../../staffActs';
 import { usePull } from '../../usePull';
 import { saveStaffTemplate } from '../../staffTemplate';
 import { ownValueShown } from '../../ownValue';
-import { phoneShown } from '@credo/shared';
+import { phoneShown } from '../../phone';
 import { callHref, phoneOf, shortNameShown, unitName } from '../../staffNames';
 import {
   BLANK,

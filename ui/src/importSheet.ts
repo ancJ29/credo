@@ -10,13 +10,12 @@ import {
   type Language,
   LICENCE_CLASSES,
   normaliseEmployeeCode,
-  normalisePhone,
   type Personal,
-  phoneIsValid,
   shortNameSchema,
   type StaffSetup,
   staffConfig,
 } from '@credo/shared';
+import { normalisePhone, phoneIsValid } from './phone';
 import { DICTIONARIES } from './i18n';
 
 /** What a cell of an Excel sheet holds, as the reading library gives it. */

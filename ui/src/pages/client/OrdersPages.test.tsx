@@ -5,7 +5,8 @@ import {
   DEMO_PRODUCTS,
   DEMO_TODAY,
 } from '@credo/shared/demo';
-import { addDays, newestOrdersFirst, type OrderDoc, phoneShown } from '@credo/shared';
+import { addDays, newestOrdersFirst, type OrderDoc } from '@credo/shared';
+import { phoneShown } from '../../phone';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';

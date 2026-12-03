@@ -1,4 +1,4 @@
-import { folded } from '@credo/shared';
+import { folded } from '../../search';
 import {
   ActionIcon,
   Checkbox,

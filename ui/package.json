@@ -45,6 +45,7 @@
   "exports": {
     "./import-demo": "./src/importDemo.ts",
     "./mock": "./src/mock/index.ts",
+    "./phone": "./src/phone.ts",
     "./scene": "./src/scene.ts",
     "./words": "./src/i18n/index.ts"
   }

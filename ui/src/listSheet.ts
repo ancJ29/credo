@@ -9,12 +9,10 @@ import {
   IMPORT_MAX_ROWS,
   type Language,
   normaliseEmployeeCode,
-  normalisePhone,
-  phoneIsValid,
-  phoneShown,
   priceSchema,
   UNIT_MAX,
 } from '@credo/shared';
+import { normalisePhone, phoneIsValid, phoneShown } from './phone';
 import { DICTIONARIES } from './i18n';
 import { phoneCell, plain, type Table, textOf } from './importSheet';
 import type { Api } from './api';

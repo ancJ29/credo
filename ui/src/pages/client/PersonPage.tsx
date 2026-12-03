@@ -5,13 +5,12 @@ import {
   type EmployeeDoc,
   type Language,
   layersOf,
-  phoneKept,
-  phoneShown,
   type PhotoReply,
   type SaveEmployeeRequest,
   type StaffSetup,
   staffConfig,
 } from '@credo/shared';
+import { phoneKept, phoneShown } from '../../phone';
 import { Box, Group, Stack } from '@mantine/core';
 import {
   IconFingerprint,

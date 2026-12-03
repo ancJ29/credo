@@ -1,4 +1,4 @@
-import { normalisePhone, phoneShown } from '@credo/shared';
+import { normalisePhone, phoneShown } from '../../phone';
 import { Box, Group, Text } from '@mantine/core';
 import { IconPhone } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';

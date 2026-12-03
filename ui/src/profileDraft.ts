@@ -1,10 +1,5 @@
-import {
-  type CustomField,
-  type EmployeeDoc,
-  normalisePhone,
-  phoneIsValid,
-  type StaffFields,
-} from '@credo/shared';
+import { type CustomField, type EmployeeDoc, type StaffFields } from '@credo/shared';
+import { normalisePhone, phoneIsValid } from './phone';
 import { phoneOf, noteOf, personalPhoneOf } from './staffNames';
 import { type OwnTexts, ownTextsOf, refusedFields } from './parts/ownFields';
 import { type PersonalTexts, personalTextsOf, refusedPersonal } from './parts/personalFields';

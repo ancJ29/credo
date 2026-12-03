@@ -2,12 +2,12 @@ import {
   type CustomField,
   type Employee,
   fieldValueToText,
-  folded,
   type Language,
-  normalisePhone,
   type StaffSetup,
   type UnitLink,
 } from '@credo/shared';
+import { normalisePhone } from './phone';
+import { folded } from './search';
 import { readState, STATE_KEY, textOf, writeState } from './addressState';
 import { formulaHolds, parseFormula } from './formula';
 import { ownValueShown } from './ownValue';

@@ -1,4 +1,4 @@
-import { normalisePhone, phoneIsValid, phoneTyped } from '@credo/shared';
+import { normalisePhone, phoneIsValid, phoneTyped } from '../../phone';
 import { TextInput } from '@mantine/core';
 import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';

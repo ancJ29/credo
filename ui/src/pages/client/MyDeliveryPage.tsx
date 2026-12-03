@@ -1,10 +1,5 @@
-import {
-  type DeliveryDoc,
-  type Language,
-  normalisePhone,
-  phoneShown,
-  photoAddressRequestOf,
-} from '@credo/shared';
+import { type DeliveryDoc, type Language, photoAddressRequestOf } from '@credo/shared';
+import { normalisePhone, phoneShown } from '../../phone';
 import { Anchor, Image, Paper, Stack, Text, Title } from '@mantine/core';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
