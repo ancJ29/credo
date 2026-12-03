@@ -456,7 +456,7 @@ const TEAM_PROOF: Record<string, (w: (typeof DICTIONARIES)['en']) => string[]> =
   'operator-team:tm-3-added': (w) => [`heading: ${w.team.addedTitle}`],
   'operator-team:tm-4-link': (w) => [`heading: ${w.team.linkMadeTitle}`],
   'operator-team:tm-5-delete': (w) => [
-    `heading: ${w.team.deleteTitle.replace('{{name}}', 'Minh Quân')}`,
+    `heading: ${w.team.deleteTitle.replace('{{name}}', DEMO_INVITED_NAME)}`,
     `button: ${w.team.deleteMake}`,
   ],
   'operator-team:tm-6-taken': (w) => [`alert: ${w.team.taken}`],

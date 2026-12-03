@@ -11,7 +11,6 @@ import { ClientsPage } from './pages/operator/ClientsPage';
 import { CompanyPage } from './pages/operator/CompanyPage';
 import { DeleteClientPage } from './pages/operator/DeleteClientPage';
 import { MoveClientPage } from './pages/operator/MoveClientPage';
-import { DeleteOperatorPage } from './pages/operator/DeleteOperatorPage';
 import type { DeviceStore } from './device';
 import { JoinPage } from './pages/operator/JoinPage';
 import { MorePage } from './pages/MorePage';
@@ -20,7 +19,6 @@ import { OPERATOR_PAGES, SOON_PAGES } from './operatorNav';
 import { AddOperatorPage } from './pages/operator/AddOperatorPage';
 import { OperatorSignIn } from './pages/operator/OperatorSignIn';
 import type { Passkeys } from './passkeys';
-import { OperatorLinkPage } from './pages/operator/OperatorLinkPage';
 import { OperatorsPage } from './pages/operator/OperatorsPage';
 import { PasskeysPage } from './pages/operator/PasskeysPage';
 import { Providers } from './frame/Providers';
@@ -246,24 +244,12 @@ function ConsoleBody({ api, device, passkeys, build, test }: Props) {
               />
               <Route
                 path="/operator/operators"
-                element={<OperatorsPage api={pageApi} onSignedOut={refused} />}
+                element={<OperatorsPage api={pageApi} passkeys={passkeys} onSignedOut={refused} />}
               />
               <Route
                 path="/operator/operators/new"
                 element={
                   <AddOperatorPage api={pageApi} passkeys={passkeys} onSignedOut={refused} />
-                }
-              />
-              <Route
-                path="/operator/operators/:id/link"
-                element={
-                  <OperatorLinkPage api={pageApi} passkeys={passkeys} onSignedOut={refused} />
-                }
-              />
-              <Route
-                path="/operator/operators/:id/delete"
-                element={
-                  <DeleteOperatorPage api={pageApi} passkeys={passkeys} onSignedOut={refused} />
                 }
               />
               <Route

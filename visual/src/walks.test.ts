@@ -463,8 +463,8 @@ describe('the walks', () => {
       '/operator/operators',
       '/operator/operators/new',
       '/operator/operators/new',
-      `/operator/operators/${DEMO_COLLEAGUE_ID}/link`,
-      `/operator/operators/${DEMO_COLLEAGUE_ID}/delete`,
+      '/operator/operators',
+      '/operator/operators',
       '/operator/operators/new',
     ]);
     // the name taken is the invited operator's, typed in other capitals: no cue is needed

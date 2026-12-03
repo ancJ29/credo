@@ -119,7 +119,7 @@ describe('the operators of the console', () => {
     ).toBeTruthy();
   });
 
-  it('B1 row 1: the new link of one invited leads to its page, and the reader’s menu to their passkeys', async () => {
+  it('B1 row 1: the new link of one invited opens its confirm over the list', async () => {
     open();
     await screen.findAllByRole('row');
     await userEvent.click(
@@ -133,7 +133,7 @@ describe('the operators of the console', () => {
     ).toBeTruthy();
   });
 
-  it('B1 row 1: the new link of one who has joined, from the menu, leads to its page for a lost passkey', async () => {
+  it('B1 row 1: the new link of one who has joined, from the menu, opens its confirm for a lost passkey', async () => {
     open();
     await screen.findAllByRole('row');
     await userEvent.click(within(rowOf('Minh Quân')).getByRole('button', { name: moreActs }));
