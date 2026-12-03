@@ -18,8 +18,30 @@ export type ListKeep = {
   write: (list: KeptList, state: Record<string, unknown>) => void;
 };
 
+/** What every kept list's key starts with. */
+const KEEP_PREFIX = 'credo.list.';
+
 const keyOf = ({ client, person }: Scope, list: KeptList) =>
-  `credo.list.${encodeURIComponent(client ?? '')}.${encodeURIComponent(String(person))}.${list}`;
+  `${KEEP_PREFIX}${encodeURIComponent(client ?? '')}.${encodeURIComponent(String(person))}.${list}`;
+
+/** The state a kept value holds, or `null` where it is unreadable or was not used for `KEEP_MS`. */
+function stateOf(kept: string, now: number): Record<string, unknown> | null {
+  try {
+    const { at, state } = JSON.parse(kept) as { at: unknown; state: unknown };
+    if (
+      typeof at === 'number' &&
+      now - at <= KEEP_MS &&
+      typeof state === 'object' &&
+      state !== null &&
+      !Array.isArray(state)
+    ) {
+      return state as Record<string, unknown>;
+    }
+  } catch {
+    // Unreadable: none.
+  }
+  return null;
+}
 
 /** A list's keeps in `store` for one person of one company; `now` is the clock, in milliseconds. */
 export function createListKeep(store: Store, now: () => number, scope: Scope): ListKeep {
@@ -28,22 +50,9 @@ export function createListKeep(store: Store, now: () => number, scope: Scope): L
       const key = keyOf(scope, list);
       const kept = store.getItem(key);
       if (kept === null) return null;
-      try {
-        const { at, state } = JSON.parse(kept) as { at: unknown; state: unknown };
-        if (
-          typeof at === 'number' &&
-          now() - at <= KEEP_MS &&
-          typeof state === 'object' &&
-          state !== null &&
-          !Array.isArray(state)
-        ) {
-          return state as Record<string, unknown>;
-        }
-      } catch {
-        // Unreadable: dropped below, as none.
-      }
-      store.removeItem(key);
-      return null;
+      const state = stateOf(kept, now());
+      if (state === null) store.removeItem(key);
+      return state;
     },
     write(list, state) {
       const key = keyOf(scope, list);
@@ -56,4 +65,21 @@ export function createListKeep(store: Store, now: () => number, scope: Scope): L
 /** Removes every list's keep of one person of one company from `store`. */
 export function forgetLists(store: Store, scope: Scope) {
   for (const list of KEPT_LISTS) store.removeItem(keyOf(scope, list));
+}
+
+/** Removes the keeps nobody read again: every `credo.list.*` key of `store` that is unreadable or was
+ * not used for `KEEP_MS`, whoever's it is. Run once at boot; a store that cannot be listed is left. */
+export function sweepLists(
+  store: Store & Partial<Pick<Storage, 'length' | 'key'>>,
+  now: () => number,
+) {
+  if (store.length === undefined || store.key === undefined) return;
+  const keys: string[] = [];
+  for (let at = 0; at < store.length; at += 1) {
+    const key = store.key(at);
+    if (key?.startsWith(KEEP_PREFIX)) keys.push(key);
+  }
+  for (const key of keys) {
+    if (stateOf(String(store.getItem(key)), now()) === null) store.removeItem(key);
+  }
 }

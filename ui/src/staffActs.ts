@@ -16,3 +16,11 @@ export function actsOf(
     switch: can(user, 'staff.canDelete'),
   };
 }
+
+/** The acts on a person that open a dialog over a page, the one list of them: the staff list and the person's page both draw their dialog from it. */
+export const PERSON_ACTS = ['password', 'qr', 'code', 'email', 'switch'] as const;
+export type PersonAct = (typeof PERSON_ACTS)[number];
+
+/** Whether an act the person's page holds is one of those that `PersonActDialog` draws. */
+export const isPersonAct = (act: string | null): act is PersonAct =>
+  (PERSON_ACTS as readonly (string | null)[]).includes(act);

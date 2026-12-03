@@ -1,5 +1,5 @@
 import { type Language, LANGUAGES } from '@credo/shared';
-import { createListKeep, forgetLists, type ListKeep } from './listKeep';
+import { createListKeep, forgetLists, sweepLists, type ListKeep } from './listKeep';
 
 const KEYS = {
   device: 'credo.device',
@@ -70,6 +70,11 @@ export function createDeviceStore(
       const scope = { client: storage.getItem(KEYS.client), person };
       forgetLists(storage, scope);
       forgetLists(tabStorage, scope);
+    },
+    /** At boot: the kept list narrowings nobody read again for 4 hours go, from both storages. */
+    sweepLists: () => {
+      sweepLists(storage, now);
+      sweepLists(tabStorage, now);
     },
     /** Whether the side menu shows on a PC: it does, until a person hides it. */
     menuShown: () => storage.getItem(KEYS.menu) !== 'hidden',

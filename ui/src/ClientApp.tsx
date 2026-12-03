@@ -250,6 +250,9 @@ function ClientAppBody({
   if (persister) persistCopies(queries, persister);
   const pageApi = useMemo(() => withStaleMarks(api, queries), [api, queries]);
 
+  // Once at boot: a kept narrowing never read again would stay in the browser for good.
+  useEffect(() => device.sweepLists(), [device]);
+
   useEffect(() => {
     void boot(api, device, linked).then((found) => {
       if (found.kind !== 'ready') return setPhase(found.kind);
@@ -409,9 +412,10 @@ function ClientAppBody({
     }
   }
 
-  async function signOut() {
-    // The device is signed out whether or not the service heard: a retry would only hold the user.
-    await api.signOut().catch(() => undefined);
+  function signOut() {
+    // The device is signed out whether or not the service hears, so it is signed out first and the call
+    // goes after (it already holds the handle): a dead network never holds the person at the door.
+    void api.signOut().catch(() => undefined);
     signedOut();
   }
 
@@ -485,157 +489,163 @@ function ClientAppBody({
           }}
         />
       ) : user ? (
-        <Shell
-          brand={brand}
-          look={config}
-          user={user.name}
-          pages={pages}
-          passwordPath="/password"
-          passkeyPath="/passkeys"
-          shown={device.menuShown()}
-          onShown={device.setMenuShown}
-          languages={config.languages}
-          onLanguage={chooseLanguage}
-          onSignOut={() => void signOut()}
-        >
-          <ErrorBoundary>
-            {first ? (
-              <Routes>
-                {ownPassword(user)}
-                <Route
-                  path="/my-deliveries"
-                  element={guarded(user, 'my-deliveries', <MyDeliveriesPage {...pageFor(user)} />)}
-                />
-                <Route
-                  path="/my-deliveries/:day/:id"
-                  element={guarded(user, 'my-deliveries', <MyDeliveryPage {...pageFor(user)} />)}
-                />
-                <Route
-                  path="/orders"
-                  element={guarded(user, 'orders', <OrdersPage {...pageFor(user)} />)}
-                />
-                <Route
-                  path="/orders/new"
-                  element={
-                    can(user, 'orders.canEdit') ? (
-                      <NewOrderPage {...pageFor(user)} />
-                    ) : (
-                      <Notice kind="forbidden" />
-                    )
-                  }
-                />
-                <Route
-                  path="/orders/:day/:id"
-                  element={guarded(user, 'orders', <OrderPage {...pageFor(user)} />)}
-                />
-                <Route
-                  path="/deliveries"
-                  element={guarded(user, 'deliveries', <DeliveriesPage {...pageFor(user)} />)}
-                />
-                <Route
-                  path="/deliveries/:day/drivers/:driverId"
-                  element={guarded(user, 'deliveries', <DriverDayPage {...pageFor(user)} />)}
-                />
-                <Route
-                  path="/deliveries/:day/:id"
-                  element={guarded(user, 'deliveries', <DeliveryPage {...pageFor(user)} />)}
-                />
-                <Route
-                  path="/settings/:group?"
-                  element={guarded(
-                    user,
-                    'settings',
-                    <SettingsPage
-                      api={api}
-                      doc={doc}
-                      onDoc={setDoc}
-                      onSignedOut={signedOut}
-                      onForbidden={() => void readAgain()}
-                      apart={pageFor(user)}
-                    />,
-                  )}
-                />
-                <Route
-                  path="/staff"
-                  element={guarded(user, 'staff', <StaffListPage {...pageFor(user)} />)}
-                />
-                <Route
-                  path="/staff/new"
-                  element={
-                    can(user, 'staff.canCreate') ? (
-                      <StaffAddPage {...pageFor(user)} />
-                    ) : (
-                      <Notice kind="forbidden" />
-                    )
-                  }
-                />
-                <Route element={<ImportPcOnly />}>
+        <ErrorBoundary reloadOnly>
+          <Shell
+            brand={brand}
+            look={config}
+            user={user.name}
+            pages={pages}
+            passwordPath="/password"
+            passkeyPath="/passkeys"
+            shown={device.menuShown()}
+            onShown={device.setMenuShown}
+            languages={config.languages}
+            onLanguage={chooseLanguage}
+            onSignOut={signOut}
+          >
+            <ErrorBoundary>
+              {first ? (
+                <Routes>
+                  {ownPassword(user)}
                   <Route
-                    path="/staff/import"
-                    element={
-                      // Only the root imports staff (case-table row 4): no permission allows it.
-                      user.root ? <ImportPage {...pageFor(user)} /> : <Notice kind="forbidden" />
-                    }
+                    path="/my-deliveries"
+                    element={guarded(
+                      user,
+                      'my-deliveries',
+                      <MyDeliveriesPage {...pageFor(user)} />,
+                    )}
                   />
-                </Route>
-                <Route
-                  path="/staff/:id"
-                  element={guarded(user, 'staff', <PersonPage {...pageFor(user)} />)}
-                />
-                <Route path="/staff-setup" element={<Navigate to="/settings/staff" replace />} />
-                {KINDS.map((kind) => (
                   <Route
-                    key={kind}
-                    path={`/${kind}`}
-                    element={guarded(user, kind, <ListPage kind={kind} {...pageFor(user)} />)}
+                    path="/my-deliveries/:day/:id"
+                    element={guarded(user, 'my-deliveries', <MyDeliveryPage {...pageFor(user)} />)}
                   />
-                ))}
-                {KINDS.map((kind) => (
                   <Route
-                    key={kind}
-                    path={`/${kind}/new`}
+                    path="/orders"
+                    element={guarded(user, 'orders', <OrdersPage {...pageFor(user)} />)}
+                  />
+                  <Route
+                    path="/orders/new"
                     element={
-                      // Whoever may edit orders adds, as they correct these records (case-table row 11),
-                      // and only through a page their menu lists: the list's own question comes first.
-                      mayOpen(user, kind) && can(user, 'orders.canEdit') ? (
-                        <AddRecordPage kind={kind} {...pageFor(user)} />
+                      can(user, 'orders.canEdit') ? (
+                        <NewOrderPage {...pageFor(user)} />
                       ) : (
                         <Notice kind="forbidden" />
                       )
                     }
                   />
-                ))}
-                {KINDS.map((kind) => (
                   <Route
-                    key={kind}
-                    path={`/${kind}/:id`}
-                    element={guarded(user, kind, <RecordPage kind={kind} {...pageFor(user)} />)}
+                    path="/orders/:day/:id"
+                    element={guarded(user, 'orders', <OrderPage {...pageFor(user)} />)}
                   />
-                ))}
-                {KINDS.map((kind) => (
                   <Route
-                    key={kind}
-                    path={`/${kind}/import`}
+                    path="/deliveries"
+                    element={guarded(user, 'deliveries', <DeliveriesPage {...pageFor(user)} />)}
+                  />
+                  <Route
+                    path="/deliveries/:day/drivers/:driverId"
+                    element={guarded(user, 'deliveries', <DriverDayPage {...pageFor(user)} />)}
+                  />
+                  <Route
+                    path="/deliveries/:day/:id"
+                    element={guarded(user, 'deliveries', <DeliveryPage {...pageFor(user)} />)}
+                  />
+                  <Route
+                    path="/settings/:group?"
+                    element={guarded(
+                      user,
+                      'settings',
+                      <SettingsPage
+                        api={api}
+                        doc={doc}
+                        onDoc={setDoc}
+                        onSignedOut={signedOut}
+                        onForbidden={() => void readAgain()}
+                        apart={pageFor(user)}
+                      />,
+                    )}
+                  />
+                  <Route
+                    path="/staff"
+                    element={guarded(user, 'staff', <StaffListPage {...pageFor(user)} />)}
+                  />
+                  <Route
+                    path="/staff/new"
                     element={
-                      // Only the root imports (case-table row 22): no permission allows it.
-                      user.root ? (
-                        <ListImportPage kind={kind} {...pageFor(user)} />
+                      can(user, 'staff.canCreate') ? (
+                        <StaffAddPage {...pageFor(user)} />
                       ) : (
                         <Notice kind="forbidden" />
                       )
                     }
                   />
-                ))}
-                <Route path="*" element={<Navigate to={first.path} replace />} />
-              </Routes>
-            ) : (
-              <Routes>
-                {ownPassword(user)}
-                <Route path="*" element={<Notice kind="nothing" />} />
-              </Routes>
-            )}
-          </ErrorBoundary>
-        </Shell>
+                  <Route element={<ImportPcOnly />}>
+                    <Route
+                      path="/staff/import"
+                      element={
+                        // Only the root imports staff (case-table row 4): no permission allows it.
+                        user.root ? <ImportPage {...pageFor(user)} /> : <Notice kind="forbidden" />
+                      }
+                    />
+                  </Route>
+                  <Route
+                    path="/staff/:id"
+                    element={guarded(user, 'staff', <PersonPage {...pageFor(user)} />)}
+                  />
+                  <Route path="/staff-setup" element={<Navigate to="/settings/staff" replace />} />
+                  {KINDS.map((kind) => (
+                    <Route
+                      key={kind}
+                      path={`/${kind}`}
+                      element={guarded(user, kind, <ListPage kind={kind} {...pageFor(user)} />)}
+                    />
+                  ))}
+                  {KINDS.map((kind) => (
+                    <Route
+                      key={kind}
+                      path={`/${kind}/new`}
+                      element={
+                        // Whoever may edit orders adds, as they correct these records (case-table row 11),
+                        // and only through a page their menu lists: the list's own question comes first.
+                        mayOpen(user, kind) && can(user, 'orders.canEdit') ? (
+                          <AddRecordPage kind={kind} {...pageFor(user)} />
+                        ) : (
+                          <Notice kind="forbidden" />
+                        )
+                      }
+                    />
+                  ))}
+                  {KINDS.map((kind) => (
+                    <Route
+                      key={kind}
+                      path={`/${kind}/:id`}
+                      element={guarded(user, kind, <RecordPage kind={kind} {...pageFor(user)} />)}
+                    />
+                  ))}
+                  {KINDS.map((kind) => (
+                    <Route
+                      key={kind}
+                      path={`/${kind}/import`}
+                      element={
+                        // Only the root imports (case-table row 22): no permission allows it.
+                        user.root ? (
+                          <ListImportPage kind={kind} {...pageFor(user)} />
+                        ) : (
+                          <Notice kind="forbidden" />
+                        )
+                      }
+                    />
+                  ))}
+                  <Route path="*" element={<Navigate to={first.path} replace />} />
+                </Routes>
+              ) : (
+                <Routes>
+                  {ownPassword(user)}
+                  <Route path="*" element={<Notice kind="nothing" />} />
+                </Routes>
+              )}
+            </ErrorBoundary>
+          </Shell>
+        </ErrorBoundary>
       ) : (
         <ErrorBoundary>
           <Routes>

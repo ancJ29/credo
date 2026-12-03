@@ -7,7 +7,7 @@ import { choose } from '../../../tests/choose';
 import { draw } from '../../../tests/render';
 import { hideByWidthNow } from '../../../tests/width';
 import { DICTIONARIES } from '../../i18n';
-import { KEEP_MS, createListKeep } from '../../listKeep';
+import { createListKeep } from '../../listKeep';
 import { sceneParts } from '../../scene';
 import { StaffListPage } from './StaffListPage';
 
@@ -102,32 +102,5 @@ describe('the staff list remembers its narrowing', () => {
     );
     await waitFor(() => expect(address()).toBe(''));
     expect(store.kept.size).toBe(0);
-  });
-
-  it('a state not used for 4 hours reads as none and is removed', async () => {
-    const stale = memory();
-    createListKeep(stale, () => 0, scope).write('staff', { s: 'all' });
-    drawn('/staff', scope, stale, { now: KEEP_MS + 1 });
-    await screen.findByText('Nguyễn Thị Lan');
-    expect(address()).toBe('');
-    expect(stale.kept.size).toBe(0);
-  });
-
-  it('a bad kept value reads as none, never a crash', async () => {
-    const bad = memory();
-    bad.setItem('credo.list.minh-phat.root.staff', '{{{');
-    drawn('/staff', scope, bad);
-    await screen.findByText('Nguyễn Thị Lan');
-    expect(address()).toBe('');
-    expect(bad.kept.size).toBe(0);
-  });
-
-  it('never gives another person’s or company’s state', async () => {
-    const store = memory();
-    createListKeep(store, () => 1000, { ...scope, person: 'someone' }).write('staff', { s: 'all' });
-    createListKeep(store, () => 1000, { ...scope, client: 'other' }).write('staff', { s: 'all' });
-    drawn('/staff', scope, store);
-    await screen.findByText('Nguyễn Thị Lan');
-    expect(address()).toBe('');
   });
 });

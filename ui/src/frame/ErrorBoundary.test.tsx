@@ -50,6 +50,25 @@ describe('the error boundary', () => {
 
     expect(await screen.findByText('it draws')).toBeTruthy();
   });
+
+  it('set above the routes, another address does not try the broken part again: its reload alone does', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    draw(
+      <>
+        <Link to="/fine">fine</Link>
+        <ErrorBoundary reloadOnly>
+          <Page />
+        </ErrorBoundary>
+      </>,
+      'vi',
+    );
+    expect(await screen.findByText(DICTIONARIES.vi.crash.title)).toBeTruthy();
+
+    await userEvent.click(screen.getByRole('link', { name: 'fine' }));
+
+    expect(screen.getByText(DICTIONARIES.vi.crash.title)).toBeTruthy();
+    expect(screen.queryByText('it draws')).toBeNull();
+  });
 });
 
 /** Throws at the first address and draws at any other. */

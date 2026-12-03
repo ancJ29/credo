@@ -1,7 +1,13 @@
-import { type CustomField, type EmployeeDoc, normalizePhone } from '@credo/shared';
+import {
+  type CustomField,
+  type EmployeeDoc,
+  normalizePhone,
+  phoneFits,
+  type StaffFields,
+} from '@credo/shared';
 import { phoneOf, noteOf, personalPhoneOf } from './staffNames';
-import { type OwnTexts, ownTextsOf } from './parts/ownFields';
-import { type PersonalTexts, personalTextsOf } from './parts/personalFields';
+import { type OwnTexts, ownTextsOf, refusedFields } from './parts/ownFields';
+import { type PersonalTexts, personalTextsOf, refusedPersonal } from './parts/personalFields';
 
 /** What the profile's boxes hold, as typed: one text for each box. */
 export type Draft = {
@@ -43,3 +49,20 @@ export const flatOf = (draft: Draft): Record<string, string> => {
     ...Object.fromEntries(Object.entries(own).map(([key, text]) => [`own.${key}`, text])),
   };
 };
+
+/** Whether a save is refused before it is sent: a phone that does not fit, a company's own value or a
+ * personal item that does not fit its kind. `was` is what the person held when the form was drawn,
+ * whose unchanged values are never refused; the personal items count only for who sees them. */
+export function staffDraftRefused(
+  config: { fields: Required<StaffFields>; customFields: readonly CustomField[] },
+  draft: Pick<Draft, 'phone' | 'personalPhone' | 'own' | 'personal'>,
+  seesPersonal: boolean,
+  was?: Pick<Draft, 'own' | 'personal'>,
+): boolean {
+  return (
+    !phoneFits(draft.phone) ||
+    (config.fields.personalPhone && !phoneFits(draft.personalPhone)) ||
+    refusedFields(config.customFields, draft.own, was?.own).length > 0 ||
+    (seesPersonal && refusedPersonal(config.fields, draft.personal, was?.personal).length > 0)
+  );
+}

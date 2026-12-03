@@ -1,4 +1,4 @@
-import { NO_PICTURES, photoAddressRequestOf, type TenantConfig } from '@credo/shared';
+import { CALL_WAIT_MS, NO_PICTURES, photoAddressRequestOf, type TenantConfig } from '@credo/shared';
 import {
   DEMO_DELIVERIES,
   DEMO_ORDERS,
@@ -1870,11 +1870,11 @@ describe('the API client’s time limit', () => {
 
     await expect(read).rejects.toMatchObject({ status: null });
     await expect(out).rejects.toMatchObject({ status: null });
-    expect(ask).toEqual([30_000, 30_000]);
+    expect(ask).toEqual([CALL_WAIT_MS, CALL_WAIT_MS]);
     restore();
   });
 
-  it('gives an import a longer limit, and a picture sent up one beside it', async () => {
+  it('gives an import and a picture sent up the same one limit as any call', async () => {
     const { ask, end, restore } = limits();
     const api = hanging();
     const calls = [
@@ -1888,7 +1888,7 @@ describe('the API client’s time limit', () => {
     end();
 
     expect((await Promise.all(calls)).every((one) => one instanceof ApiError)).toBe(true);
-    expect(ask).toEqual([120_000, 120_000, 120_000, 60_000, 60_000]);
+    expect(ask).toEqual(Array(5).fill(CALL_WAIT_MS));
     restore();
   });
 });
