@@ -47,25 +47,22 @@ import { ICON_SIZES } from '../../design-system/tokens';
 import { shownDay } from '../../day';
 import { type PageProps, refusal, useLoad } from '../../page';
 import { dropDoc, putDoc, useCopy } from '../../copies';
-import { CodeDialog } from '../../parts/CodeDialog';
 import { PasskeysDialog } from '../../parts/PasskeysDialog';
 import { DeleteStaffDialog } from '../../parts/DeleteStaffDialog';
-import { EmailDialog } from '../../parts/EmailDialog';
 import { mergeExtra, ownStored, refusedFields } from '../../parts/ownFields';
 import { PageShell } from '../../parts/PageShell';
 import { usePhone } from '../../usePhone';
 import { usePull } from '../../usePull';
-import { PasswordDialog } from '../../parts/PasswordDialog';
 import { PersonPermissions, sourcesOf } from '../../parts/PersonPermissions';
 import { HistoryView } from '../../parts/PersonHistory';
 import { PersonProfile } from '../../parts/PersonProfile';
 import { PersonSignIn } from '../../parts/PersonSignIn';
+import { PersonActDialog } from '../../parts/PersonActDialog';
 import { PhotoDialog } from '../../parts/PhotoDialog';
 import { type Draft, draftOf, flatOf, staffDraftRefused } from '../../profileDraft';
+import { isPersonAct, type PersonAct } from '../../staffActs';
 import { keepsPersonal, personalToSend, refusedPersonal } from '../../parts/personalFields';
 import { emailActKey } from '../../parts/emailAct';
-import { QrDialog } from '../../parts/QrDialog';
-import { SwitchOffDialog } from '../../parts/SwitchOffDialog';
 import {
   callHref,
   movedFields,
@@ -196,9 +193,7 @@ function PersonForm({
   const [tried, setTried] = useState(false);
   const [own, setOwn] = useState(drawn.employee.permissions);
   // The dialog a header act opened over the page, if one is.
-  const [dialog, setDialog] = useState<
-    'password' | 'qr' | 'code' | 'email' | 'photo' | 'switch' | 'delete' | 'passkeys' | null
-  >(null);
+  const [dialog, setDialog] = useState<PersonAct | 'photo' | 'delete' | 'passkeys' | null>(null);
   // The passkeys the root just removed: said on the page, where the danger zone's act was.
   const [keysRemoved, setKeysRemoved] = useState(false);
 
@@ -639,38 +634,26 @@ function PersonForm({
         value={tabs.some((one) => one.value === tab) ? tab : 'profile'}
         onChange={onTab}
       />
-      {dialog === 'password' && (
-        <PasswordDialog
+      {isPersonAct(dialog) && (
+        <PersonActDialog
+          act={dialog}
+          doc={doc}
           page={page}
-          person={employee}
+          holderOf={holderOf}
           onClose={close}
+          onChanged={(act, next) =>
+            act === 'code'
+              ? actions.onCodeChanged(next)
+              : act === 'email'
+                ? actions.onEmailChanged(next)
+                : actions.onSwitched(next)
+          }
+          onConflict={actions.onDialogConflict}
           onGiven={actions.onPasswordGiven}
         />
       )}
-      {dialog === 'qr' && <QrDialog page={page} person={employee} onClose={close} />}
       {dialog === 'photo' && photo && (
         <PhotoDialog page={page} person={employee} held={photo} onHeld={onPhoto} onClose={close} />
-      )}
-      {dialog === 'email' && (
-        <EmailDialog
-          page={page}
-          person={employee}
-          version={doc.version}
-          onClose={close}
-          onChanged={actions.onEmailChanged}
-          onConflict={actions.onDialogConflict}
-        />
-      )}
-      {dialog === 'code' && (
-        <CodeDialog
-          page={page}
-          person={employee}
-          version={doc.version}
-          holderOf={holderOf}
-          onClose={close}
-          onChanged={actions.onCodeChanged}
-          onConflict={actions.onDialogConflict}
-        />
       )}
       {dialog === 'passkeys' && (
         <PasskeysDialog
@@ -690,17 +673,6 @@ function PersonForm({
           version={doc.version}
           onClose={close}
           onDeleted={actions.onDeleted}
-          onConflict={actions.onDialogConflict}
-        />
-      )}
-      {dialog === 'switch' && (
-        <SwitchOffDialog
-          page={page}
-          person={employee}
-          version={doc.version}
-          back={employee.archived}
-          onClose={close}
-          onDone={actions.onSwitched}
           onConflict={actions.onDialogConflict}
         />
       )}

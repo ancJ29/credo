@@ -258,14 +258,15 @@ describe('the app', () => {
   });
 
   it('Signing out does not wait for the service: a call that never answers leaves the door at once', async () => {
-    const { api, device } = setup({ signOut: () => new Promise<void>(() => undefined) }, signedIn);
+    const signOut = vi.fn(() => new Promise<void>(() => undefined));
+    const { device } = setup({ signOut }, signedIn);
 
     await userEvent.click(await screen.findByRole('button', { name: 'root' }));
     await userEvent.click(screen.getByRole('menuitem', { name: words.user.signOut }));
 
     expect(await screen.findByLabelText(labelled(words.auth.username))).toBeTruthy();
     expect(device.authId()).toBeNull();
-    expect(api.signOut).toHaveBeenCalledOnce();
+    expect(signOut).toHaveBeenCalledOnce();
   });
 
   it('Signing out forgets the person’s kept list narrowings, and another person’s stay', async () => {

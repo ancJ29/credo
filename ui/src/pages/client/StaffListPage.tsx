@@ -44,13 +44,9 @@ import { CopyAge } from '../../parts/CopyAge';
 import type { PageProps } from '../../page';
 import { putDoc, useCopy } from '../../copies';
 import { AddPersonDialog } from '../../parts/AddPersonDialog';
-import { CodeDialog } from '../../parts/CodeDialog';
-import { EmailDialog } from '../../parts/EmailDialog';
-import { PasswordDialog } from '../../parts/PasswordDialog';
-import { QrDialog } from '../../parts/QrDialog';
+import { PersonActDialog } from '../../parts/PersonActDialog';
 import { QuickView } from '../../parts/QuickView';
-import { SwitchOffDialog } from '../../parts/SwitchOffDialog';
-import { actsOf } from '../../staffActs';
+import { actsOf, type PersonAct } from '../../staffActs';
 import { usePull } from '../../usePull';
 import { saveStaffTemplate } from '../../staffTemplate';
 import { ownValueShown } from '../../ownValue';
@@ -211,10 +207,7 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
   const navigate = useNavigate();
   // The quick view open (a person's id) and the dialog an act opened over the list: which act, on whom.
   const [quick, setQuick] = useState<string | null>(null);
-  const [dialog, setDialog] = useState<{
-    act: 'password' | 'qr' | 'code' | 'email' | 'switch';
-    id: string;
-  } | null>(null);
+  const [dialog, setDialog] = useState<{ act: PersonAct; id: string } | null>(null);
   const shown = docs.find((doc) => doc.employee.id === quick);
   const askedDoc = docs.find((doc) => doc.employee.id === dialog?.id);
   const asked = dialog && askedDoc ? { ...dialog, doc: askedDoc } : null;
@@ -222,8 +215,7 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
   const openPage = (id: string, edit?: boolean) =>
     void navigate(`/staff/${id}`, { state: { list: search, ...(edit ? { edit: true } : {}) } });
 
-  const act = (id: string, what: 'password' | 'qr' | 'code' | 'email' | 'switch') => () =>
-    setDialog({ act: what, id });
+  const act = (id: string, what: PersonAct) => () => setDialog({ act: what, id });
 
   /** One person as the list draws them: the acts shown to whom may do them, as the server lets. */
   const itemOf = (person: Employee): RecordItem => {
@@ -999,51 +991,16 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
       )}
       {adding && <AddPersonDialog page={page} onClose={() => void navigate(`/staff${search}`)} />}
       {asked && (
-        <>
-          {asked.act === 'password' && (
-            <PasswordDialog
-              page={page}
-              person={asked.doc.employee}
-              onClose={() => setDialog(null)}
-              onGiven={() => undefined}
-            />
-          )}
-          {asked.act === 'qr' && (
-            <QrDialog page={page} person={asked.doc.employee} onClose={() => setDialog(null)} />
-          )}
-          {asked.act === 'code' && (
-            <CodeDialog
-              page={page}
-              person={asked.doc.employee}
-              version={asked.doc.version}
-              holderOf={(code) => everyone.find((one) => one.code === code)?.name ?? null}
-              onClose={() => setDialog(null)}
-              onChanged={(next) => putDoc(client, 'staff', next)}
-              onConflict={() => void loaded.check()}
-            />
-          )}
-          {asked.act === 'email' && (
-            <EmailDialog
-              page={page}
-              person={asked.doc.employee}
-              version={asked.doc.version}
-              onClose={() => setDialog(null)}
-              onChanged={(next) => putDoc(client, 'staff', next)}
-              onConflict={() => void loaded.check()}
-            />
-          )}
-          {asked.act === 'switch' && (
-            <SwitchOffDialog
-              page={page}
-              person={asked.doc.employee}
-              version={asked.doc.version}
-              back={asked.doc.employee.archived}
-              onClose={() => setDialog(null)}
-              onDone={(next) => putDoc(client, 'staff', next)}
-              onConflict={() => void loaded.check()}
-            />
-          )}
-        </>
+        <PersonActDialog
+          act={asked.act}
+          doc={asked.doc}
+          page={page}
+          holderOf={(code) => everyone.find((one) => one.code === code)?.name ?? null}
+          onClose={() => setDialog(null)}
+          onChanged={(_, next) => putDoc(client, 'staff', next)}
+          onConflict={() => void loaded.check()}
+          onGiven={() => undefined}
+        />
       )}
     </PageShell>
   );
