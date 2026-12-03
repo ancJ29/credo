@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { KEEP_MS, createListKeep, forgetLists } from './listKeep';
+import { KEEP_MS, createListKeep, forgetLists, sweepLists } from './listKeep';
 
 const memory = () => {
   const kept = new Map<string, string>();
@@ -88,5 +88,45 @@ describe('what a list remembers of its narrowing', () => {
     expect(createListKeep(store, () => 1, { ...scope, person: 'other' }).read('staff')).toEqual({
       q: 'x',
     });
+  });
+});
+
+describe('the sweep at boot', () => {
+  /** A store that can be listed; one index past its keys answers null, as a store may. */
+  const listed = () => {
+    const store = memory();
+    return {
+      ...store,
+      get length() {
+        return store.kept.size + 1;
+      },
+      key: (at: number) => [...store.kept.keys()][at] ?? null,
+    };
+  };
+
+  it('removes the keeps not used for 4 hours and the unreadable ones, whoever’s, and leaves the rest', () => {
+    const store = listed();
+    createListKeep(store, () => 0, scope).write('staff', { q: 'old' });
+    createListKeep(store, () => KEEP_MS, { ...scope, person: 'other' }).write('staff', {
+      q: 'new',
+    });
+    store.setItem('credo.list.minh-phat.third.staff', 'not json');
+    store.setItem('credo.session', 'not a keep');
+
+    sweepLists(store, () => KEEP_MS + 1);
+
+    expect([...store.kept.keys()].sort()).toEqual([
+      'credo.list.minh-phat.other.staff',
+      'credo.session',
+    ]);
+  });
+
+  it('leaves a store that cannot be listed as it is', () => {
+    const store = memory();
+    store.setItem('credo.list.a.b.staff', 'not json');
+
+    sweepLists(store, () => 1);
+
+    expect(store.kept.size).toBe(1);
   });
 });

@@ -250,6 +250,9 @@ function ClientAppBody({
   if (persister) persistCopies(queries, persister);
   const pageApi = useMemo(() => withStaleMarks(api, queries), [api, queries]);
 
+  // Once at boot: a kept narrowing never read again would stay in the browser for good.
+  useEffect(() => device.sweepLists(), [device]);
+
   useEffect(() => {
     void boot(api, device, linked).then((found) => {
       if (found.kind !== 'ready') return setPhase(found.kind);

@@ -179,4 +179,36 @@ describe('what the device keeps of the lists', () => {
     device.setAuthId('d.s', false);
     expect(device.listKeep('root').read('staff')).toBeNull();
   });
+
+  it('sweeps the old keeps from both storages at boot', () => {
+    const listed = () => {
+      const store = memory();
+      const keys: string[] = [];
+      return {
+        ...store,
+        setItem: (key: string, value: string) => {
+          store.setItem(key, value);
+          if (!keys.includes(key)) keys.push(key);
+        },
+        removeItem: (key: string) => {
+          store.removeItem(key);
+          keys.splice(keys.indexOf(key), 1);
+        },
+        get length() {
+          return keys.length;
+        },
+        key: (at: number) => keys[at] ?? null,
+      };
+    };
+    const kept = listed();
+    const tab = listed();
+    kept.setItem('credo.list.a.b.staff', 'not json');
+    tab.setItem('credo.list.a.c.staff', 'not json');
+    tab.setItem('credo.language', 'vi');
+
+    createDeviceStore(kept, tab, () => 0).sweepLists();
+
+    expect(kept.length).toBe(0);
+    expect(tab.length).toBe(1);
+  });
 });
