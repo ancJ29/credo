@@ -37,6 +37,7 @@ import {
   spendOwnPasskey,
 } from '../records/passkeys';
 import { readSetup } from '../records/staff-records';
+import { paramsOf } from './staff';
 
 /** How long after its issue a session may still add a passkey: a first passkey has nothing to
  * touch, so the sign-in itself must be recent. */
@@ -261,7 +262,7 @@ export function registerOwnPasskeyRoutes<Who extends Signed>(
       const entry = declare(request, personOf(who), who.employeeId ?? undefined);
       const device = deviceOf(request);
       await mustBeOn(request);
-      const { id } = parse(z.object({ id: z.string().max(1024) }), request.params);
+      const id = paramsOf(request).id;
       const left = await removeOwnPasskey(
         request.storage,
         request.tenantId,
@@ -288,7 +289,7 @@ export function registerOwnPasskeyRoutes<Who extends Signed>(
       const who = await signedIn(request);
       const entry = declare(request, personOf(who), who.employeeId ?? undefined);
       await mustBeOn(request);
-      const { id } = parse(z.object({ id: z.string().max(1024) }), request.params);
+      const id = paramsOf(request).id;
       const { name } = parse(passkeyRenameRequestSchema, request.body);
       const held = await renameOwnPasskey(
         request.storage,
