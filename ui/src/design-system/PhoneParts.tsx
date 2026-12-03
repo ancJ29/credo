@@ -21,7 +21,6 @@ import { PullMark } from '../components/atoms/PullMark';
 import { QuickActs } from '../components/atoms/QuickActs';
 import { SheetHandle } from '../components/atoms/SheetHandle';
 import { SearchBox } from '../components/atoms/SearchBox';
-import { SideSwitch } from '../components/atoms/SideSwitch';
 import { Tag } from '../components/atoms/Tag';
 import { FilterChips } from '../components/molecules/FilterChips';
 import { TitleRow } from '../components/molecules/TitleRow';
@@ -427,12 +426,11 @@ export const SearchBoxStates: State[] = contractOf('SearchBox')!.states.map(({ n
   node: <SearchBoxSample name={name} />,
 }));
 
-/** The staff list as a phone draws it, from the parts: the title row with its search and add, the status switch with its counts, the chips, the groups. Every value is the gallery's own. */
+/** The staff list as a phone draws it, from the parts: the title row with its search and add, the chips (the status the last), the groups. Every value is the gallery's own. */
 export function PhoneStaffList() {
   const { t } = useTranslation();
   const words = SAMPLES[useLanguage()];
   const groups = useGroups();
-  const [status, setStatus] = useState('active');
   const [searching, setSearching] = useState(false);
   const [typed, setTyped] = useState('');
   return (
@@ -459,15 +457,6 @@ export function PhoneStaffList() {
         }
       >
         <Stack gap="xs">
-          <SideSwitch
-            label={t('staff.status')}
-            value={status}
-            sides={[
-              { value: 'active', label: t('staff.statusActive'), count: 3 },
-              { value: 'inactive', label: t('staff.statusInactive'), count: 1 },
-            ]}
-            onChange={setStatus}
-          />
           <FilterChips
             label={t('staff.filters')}
             chips={[
@@ -478,6 +467,7 @@ export function PhoneStaffList() {
                 value: words.staffMember,
                 onClick: nothing,
               },
+              { key: 'status', label: t('staff.status'), onClick: nothing },
             ]}
           />
           <GroupedList groups={groups} />

@@ -1462,7 +1462,7 @@ describe('the list and its address', () => {
   it('12: on a phone the values and the formula are chips, the sort set by a PC is not shown, and “Clear filters” takes the chips away and keeps the sort in the address', async () => {
     atWidth('phone');
     appAt('/staff?sort=name&f.contract=probation&f.contract=%7E&c.started=%3E%3D01%2F01%2F2024');
-    await screen.findByRole('radiogroup', { name: words.staff.status });
+    await screen.findByRole('group', { name: words.staff.filters });
 
     expect(
       screen.getByRole('button', { name: /^Contract type: Probation, No contract type$/ }),

@@ -2921,12 +2921,12 @@ describe('Gallery', () => {
     expect(quick.getByRole('dialog', { name: 'An Nguyen' })).toBeDefined();
     const phone = framed('At the phone', 'phone', 'At the phone, at the phone’s width');
     expect(phone.queryByRole('table')).toBeNull();
-    // the phone's parts: one title row with its search and add, the status switch with its counts, the chips, the groups
+    // the phone's parts: one title row with its search and add, the chips (the status the last), the groups
     expect(phone.getByRole('heading', { level: 2, name: en.staff.title })).toBeDefined();
     expect(phone.getByRole('button', { name: en.staff.searchOpen })).toBeDefined();
     expect(phone.getByRole('link', { name: en.staff.add })).toBeDefined();
-    expect(phone.getByRole('radio', { name: `${en.staff.statusActive} 3` })).toBeDefined();
-    expect(phone.getByRole('radio', { name: `${en.staff.statusInactive} 1` })).toBeDefined();
+    expect(phone.queryByRole('radiogroup', { name: en.staff.status })).toBeNull();
+    expect(phone.getByRole('button', { name: en.staff.status })).toBeDefined();
     expect(phone.getByRole('group', { name: en.staff.filters })).toBeDefined();
     expect(phone.getAllByRole('heading', { level: 3 }).map((one) => one.textContent)).toEqual([
       'Sales · 2',
@@ -2939,7 +2939,7 @@ describe('Gallery', () => {
     fireEvent.click(
       phone.getByRole('button', { name: new RegExp(`^${en.staff.filterPosition}:`) }),
     );
-    fireEvent.click(phone.getByText(en.staff.statusInactive));
+    fireEvent.click(phone.getByRole('button', { name: en.staff.status }));
     fireEvent.click(phone.getByRole('button', { name: en.staff.searchOpen }));
     fireEvent.change(phone.getByRole('textbox', { name: en.staff.search }), {
       target: { value: 'an' },
