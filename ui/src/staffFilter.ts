@@ -52,6 +52,10 @@ const SORTS: Record<string, Sort> = {
   '-unit': { by: 'unit', down: true },
 };
 
+/** The sort a name stands for: only SORTS' own keys count, never an object's own property such as "constructor". */
+const sortOf = (name: string | null): Sort | undefined =>
+  name !== null && Object.hasOwn(SORTS, name) ? SORTS[name] : undefined;
+
 /** The status an address names; an old link's `left=1` meant everyone, so it is All; anything else
  * is Active. */
 const statusOf = (value: string | null, left: string | null): Status =>
@@ -105,7 +109,7 @@ function fromPlain(params: URLSearchParams): Criteria {
         key.startsWith(FORMULA) && value ? [[key.slice(FORMULA.length), value]] : [],
       ),
     ),
-    sort: SORTS[params.get('sort') ?? ''] ?? null,
+    sort: sortOf(params.get('sort')) ?? null,
     page: pageOf(params.get('page')),
     size: sizeOf(params.get('size')),
   };
@@ -147,7 +151,7 @@ function fromState(state: Record<string, unknown>): Criteria {
         (entry): entry is [string, string] => typeof entry[1] === 'string' && entry[1] !== '',
       ),
     ),
-    sort: SORTS[textOf(state.o) ?? ''] ?? null,
+    sort: sortOf(textOf(state.o) ?? null) ?? null,
     page: pageOf(String(state.g)),
     size: sizeOf(String(state.z)),
   };

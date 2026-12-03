@@ -118,6 +118,9 @@ describe('the staff list’s search and filters', () => {
       g: 'x',
       z: 30,
     };
+    expect(
+      criteriaOf(new URLSearchParams({ f: encodeState({ o: 'constructor' }) })).sort,
+    ).toBeNull();
     expect(criteriaOf(new URLSearchParams({ f: encodeState(odd) }))).toEqual({
       ...none,
       department: 'd1',
@@ -305,6 +308,7 @@ describe('the staff list’s order, values and formulas', () => {
       contract: ['permanent'],
     });
     expect(criteriaOf(new URLSearchParams('sort=nonsense')).sort).toBeNull();
+    expect(criteriaOf(new URLSearchParams('sort=constructor')).sort).toBeNull();
     const kept = known(
       {
         ...none,
