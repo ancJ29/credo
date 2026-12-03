@@ -339,7 +339,7 @@ export const en = {
     approve: 'Approve',
     refuse: 'Reject',
     refuseTitle: 'Reject {{name}}?',
-    refuseAsk: 'The request will be removed and the code {{code}} will become available again.',
+    refuseAsk: 'The request is removed; the code {{code}} can be used again.',
     refuseConfirm: 'Reject this company',
     refuseCancel: 'Keep waiting',
     approved: '{{name}} has been approved and is live at its address.',
