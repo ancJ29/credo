@@ -8,6 +8,7 @@ import {
   DEMO_INVITED_NAME,
   DEMO_JOIN_TOKEN,
   DEMO_ORDERS,
+  DEMO_PASSKEYS,
   DEMO_PRODUCTS,
   DEMO_QR_SECRET,
   DEMO_TODAY,
@@ -1133,7 +1134,8 @@ export const WALKS: Walk[] = [
           steps: [
             { press: 'person.moreActs' },
             { press: 'passkey.rename' },
-            { see: 'passkey.renameTitle' },
+            // The dialog's heading holds the key's name too, so no step can see it by its title alone: the box is waited for by filling the name it already holds.
+            { fill: 'passkey.renameLabel', text: DEMO_PASSKEYS[0].name! },
           ],
         },
         sentence: {
