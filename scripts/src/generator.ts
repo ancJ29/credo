@@ -107,6 +107,8 @@ export async function seedClient(
   name: string = DEMO_CONFIG.name,
   /** Where the delivered requests' pictures go; none keeps nowhere. */
   photos: PhotoSink = FORGETTING_SINK,
+  /** People added after the data set's own, through the same routes (the demo environment's `DEMO_MORE_EMPLOYEES`); none for a walk's client. */
+  more: readonly Employee[] = [],
 ): Promise<SeededClient> {
   const made = await createClient(storage, {
     code,
@@ -180,12 +182,10 @@ export async function seedClient(
       extra: person.extra,
       ...(person.shortName ? { shortName: person.shortName } : {}),
       ...(person.personal ? { personal: person.personal } : {}),
-      ...(units
-        ? {
-            departmentId: minted('departments', person.department),
-            positionId: minted('positions', person.position),
-          }
+      ...(units && person.department
+        ? { departmentId: minted('departments', person.department) }
         : {}),
+      ...(units && person.position ? { positionId: minted('positions', person.position) } : {}),
     });
     if (reply.password !== null) people[person.code] = reply.password;
     let doc: EmployeeDoc = reply.employee;
@@ -229,6 +229,7 @@ export async function seedClient(
   for (const person of DEMO_EMPLOYEES.filter((p) => p.code !== NO_SIGN_IN)) {
     await add(person, root, true);
   }
+  for (const person of more) await add(person, root, true);
   const adder = await signIn(ADDER, people[ADDER]);
   await add(
     DEMO_EMPLOYEES.find((p) => p.code === NO_SIGN_IN)!,
@@ -559,6 +560,8 @@ export async function seedDemo(
   storage: CStorageClient,
   now: number = Date.now(),
   photos: PhotoSink = FORGETTING_SINK,
+  /** The people the demo environment holds besides the data set's (`pnpm local`'s fill); none for a walk's stack. */
+  more: readonly Employee[] = [],
 ) {
   const { invitedToken, operatorHandle, operatorPasskey } = await seedOperators(storage, now);
   const demo = DEMO_CLIENTS.find((client) => client.code === DEMO_CODE)!;
@@ -568,6 +571,7 @@ export async function seedDemo(
     demo.madeAt,
     undefined,
     photos,
+    more,
   );
   // The operator's list shows three clients: the other two are only made, with their fixed times.
   for (const { code, name, madeAt } of DEMO_CLIENTS.filter((client) => client !== demo)) {

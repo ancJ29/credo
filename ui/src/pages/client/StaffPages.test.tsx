@@ -133,39 +133,40 @@ describe('the staff list', () => {
     expect(all.at(-1)).toBe('EMP-0008');
   });
 
-  it('From 768 to 1199 the search and every select sit on one line above the rows, the search growing and each select compact with its name only for assistive tools', async () => {
+  it('From 768 to 1199 the search, status and department sit on one line that never wraps, with “More” after them holding the position and the contract type', async () => {
     atWidth('rows');
     openApp('/staff');
     await screen.findAllByText('Nguyễn Thị Lan');
 
-    const controls = [
-      words.staff.search,
-      words.staff.status,
-      words.staff.filterDepartment,
-      words.staff.filterPosition,
-      'Contract type',
-    ].map((name) => screen.getByLabelText(name));
-    // one row container holds all five, in today's order
-    const row = controls[0]?.closest('[class*="filters"]');
+    const inRow = [words.staff.search, words.staff.status, words.staff.filterDepartment].map(
+      (name) => screen.getByLabelText(name),
+    );
+    // one line holds the three, the position's own copy (not drawn here) and “More”, in order, and does not wrap
+    const row = inRow[0]?.closest('[class*="row"]') as HTMLElement;
     expect(row).toBeTruthy();
-    expect(controls.every((control) => control.closest('[class*="filters"]') === row)).toBe(true);
-    expect(
-      controls.map((control) =>
-        [...(row?.children ?? [])].indexOf(
-          control.closest('.mantine-InputWrapper-root') as Element,
-        ),
-      ),
-    ).toEqual([0, 1, 2, 3, 4]);
-    // each select's "all" says what it filters
-    expect(
-      controls.slice(2).map((control) => (control as HTMLSelectElement).options[0]?.text),
-    ).toEqual([
-      words.staff.filterAllDepartments,
+    expect(row.className).toContain('row');
+    const placeOf = (control: HTMLElement) =>
+      [...row.children].findIndex((child) => child.contains(control));
+    expect(inRow.map(placeOf)).toEqual([0, 1, 2]);
+    const more = screen.getByRole('button', { name: words.staff.filterMore });
+    expect(placeOf(more)).toBe(row.children.length - 1);
+    // the line's own copy of the position is not drawn, nor the contract type
+    expect(screen.queryByRole('combobox', { name: words.staff.filterPosition })).toBeNull();
+    expect(screen.queryByRole('combobox', { name: 'Contract type' })).toBeNull();
+
+    // “More” opens the two, each under its name, each saying what it filters
+    await user.click(more);
+    const popover = within(await screen.findByRole('dialog'));
+    const left = [words.staff.filterPosition, 'Contract type'].map((name) =>
+      popover.getByRole<HTMLSelectElement>('combobox', { name }),
+    );
+    expect(left.map((control) => control.options[0]?.text)).toEqual([
       words.staff.filterAllPositions,
       words.staff.filterAllOf.replace('{{field}}', 'contract type'),
     ]);
-    // the name is the accessible name alone: no label is drawn (a phone draws none of these controls)
-    for (const control of controls) {
+    expect(popover.getByText(words.staff.filterPosition)).toBeTruthy();
+    // the name is the accessible name alone on the line: no label is drawn
+    for (const control of [...inRow.slice(1), ...left]) {
       const wrapper = control.closest('.mantine-InputWrapper-root') as HTMLElement;
       expect(wrapper.querySelector('label')).toBeNull();
       expect(control.getAttribute('aria-label')).toBeTruthy();
@@ -248,7 +249,15 @@ describe('the staff list', () => {
 
     expect(department.value).toBe('~');
     expect([...department.options].at(-1)?.text).toBe(words.staff.noDepartment);
-    const position = screen.getByLabelText<HTMLSelectElement>(words.staff.filterPosition);
+    // the position sits in “More” below 1200, whose badge counts it
+    await user.click(
+      screen.getByRole('button', {
+        name: `${words.staff.filterMore} (${words.staff.filterMoreSet.replace('{{count}}', '1')})`,
+      }),
+    );
+    const position = within(await screen.findByRole('dialog')).getByLabelText<HTMLSelectElement>(
+      words.staff.filterPosition,
+    );
     expect(position.value).toBe('~');
     expect([...position.options].at(-1)?.text).toBe(words.staff.noPosition);
     expect(screen.getAllByTestId('record')).toHaveLength(1);

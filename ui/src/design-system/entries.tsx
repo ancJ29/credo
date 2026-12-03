@@ -84,6 +84,7 @@ import {
   PhonePageStates,
 } from './Pages';
 import { TicksPageStates } from './TicksPageStates';
+import { PagerStates } from './PagerStates';
 import {
   FilterChipStates,
   FilterChipsStates,
@@ -130,6 +131,7 @@ import {
   IconActionStates,
   RecordListStates,
   ColumnMenuStates,
+  FilterBarStates,
   SheetStates,
   StatusSwitchStates,
 } from './StaffRecords';
@@ -2143,6 +2145,21 @@ export const ENTRIES: Entry[] = [
   },
   {
     group: 'Molecules',
+    name: 'FilterBar',
+    kind: 'Navigation',
+    description:
+      'A list’s filters on one line that never wraps: the search taking the free width (never narrower than its least, 240 px), the filters that sit in the row at the screen’s width, then, only where filters are left over, a “More” button (a sliders icon, the word and a badge counting the left-over filters that are set) opening a popover where they stand stacked, each under its name. The stylesheet decides by width which sit in the row; a change in the popover applies at once; a press outside or Escape closes it and the focus goes back to “More”.',
+    props: 'search: ReactNode · filters: BarFilter[]',
+    useWhen: ['A tablet’s or a PC’s list has a search and several filters to set above its rows.'],
+    dontUseWhen: [
+      'A phone’s list: the filters are chips in FilterChips.',
+      'A filter on one column of a table: that is ColumnMenu’s.',
+    ],
+    instead: 'FilterChips',
+    states: FilterBarStates,
+  },
+  {
+    group: 'Molecules',
     name: 'FilterChips',
     kind: 'Navigation',
     description:
@@ -2155,6 +2172,22 @@ export const ENTRIES: Entry[] = [
     ],
     instead: 'FilterChip',
     states: FilterChipsStates,
+  },
+  {
+    group: 'Molecules',
+    name: 'Pager',
+    kind: 'Navigation',
+    description:
+      'A list’s pager, drawn under it only while the list holds more rows than the smallest page (20). From a tablet’s width: the range shown over the total at its start, the page numbers and the page size (20, 50 or 100) at its end. On a phone: no numbers, one full-width quiet button with the count left, each press showing 20 more rows.',
+    props:
+      'total: number · page: number · pageSize: PageSize · shown: number · onPage: (page: number) => void · onSize: (size: PageSize) => void · onMore: () => void',
+    useWhen: ['A list can hold more rows than one screen: draw the pager under it.'],
+    dontUseWhen: [
+      'A list of 20 rows or fewer: it draws nothing, so leave it out.',
+      'Tabs that are pages of a screen: that is PageTabs’s.',
+    ],
+    instead: 'PageTabs',
+    states: PagerStates,
   },
   {
     group: 'Molecules',

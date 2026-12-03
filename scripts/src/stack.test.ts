@@ -101,6 +101,20 @@ describe('pnpm stack', () => {
       expect(signedIn.status).toBe(200);
       expect(await signedIn.json()).toMatchObject({ user: { name: 'root', root: true } });
       expect((await signIn(stack.url, stack.rootName, 'not the password')).status).toBe(401);
+      // The walks' stack holds the data set's 8 people alone: the demo environment's 30 more are `pnpm local`'s.
+      const { authId } = (await (
+        await signIn(stack.url, stack.rootName, stack.rootPassword)
+      ).json()) as {
+        authId: string;
+      };
+      const listed = await fetch(`${stack.url}/api/employees`, {
+        headers: {
+          [CLIENT_HEADER]: stack.clientCode,
+          [AUTH_HEADER]: authId,
+          'x-device-id': 'device-aaaa-0001',
+        },
+      });
+      expect(((await listed.json()) as { employees: unknown[] }).employees).toHaveLength(8);
 
       // Guard: this is the walks' stack, with none of `pnpm local`'s sign-ins. Its page has no
       // local-passkey meta, `/local/passkey` is the page and signs nothing, and its root's password

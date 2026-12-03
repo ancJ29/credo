@@ -26,6 +26,8 @@ const none: Criteria = {
   values: {},
   formulas: {},
   sort: null,
+  page: 1,
+  size: 20,
 };
 const shown = {
   setup: DEMO_STAFF_SETUP,
@@ -45,6 +47,8 @@ describe('the staff list’s search and filters', () => {
       values: { contract: ['permanent'], plate: [] },
       formulas: {},
       sort: null,
+      page: 1,
+      size: 20 as const,
     };
     const written = paramsOf(set);
     expect(written.toString()).toBe(
@@ -54,6 +58,20 @@ describe('the staff list’s search and filters', () => {
     expect(criteriaOf(new URLSearchParams(''))).toEqual(none);
     // a choice with no value, and an address with anything else, are not criteria
     expect(criteriaOf(new URLSearchParams('f.contract=&other=1&left=0'))).toEqual(none);
+  });
+
+  it('The page and the size are written only off their defaults, and an address that names neither a page from 1 nor a size offered reads as the first page of 20', () => {
+    expect(paramsOf({ ...none, page: 1, size: 20 }).toString()).toBe('');
+    expect(paramsOf({ ...none, page: 3 }).toString()).toBe('page=3');
+    expect(paramsOf({ ...none, size: 50 }).toString()).toBe('size=50');
+    expect(paramsOf({ ...none, page: 2, size: 100 }).toString()).toBe('page=2&size=100');
+    expect(criteriaOf(new URLSearchParams('page=2&size=100'))).toEqual({
+      ...none,
+      page: 2,
+      size: 100,
+    });
+    for (const bad of ['page=0&size=30', 'page=-1&size=x', 'page=1.5', 'page=abc', 'size='])
+      expect(criteriaOf(new URLSearchParams(bad))).toEqual(none);
   });
 
   it('The status is kept in the address: Active is the bare address, Inactive and All are written, and an unknown value reads as Active and an old left=1 link, which meant everyone, as All', () => {
