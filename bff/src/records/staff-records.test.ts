@@ -264,12 +264,10 @@ describe('The staff reads that leave a deleted person out', () => {
 
   it('deletes by one write over the version: archived, flagged, the rest kept', async () => {
     const { storage, written } = company();
-    const done = await deleteEmployee(storage, TENANT, held.alive as never, 'v1');
+    const done = await deleteEmployee(storage, TENANT, held.alive, 'v1');
     expect(done).toMatchObject({ deleted: { archived: true, extra: { isDeleted: true } } });
     expect(written).toHaveLength(1);
     expect(written[0].tag).toBe('v1');
-    expect(await deleteEmployee(company('moved').storage, TENANT, held.alive as never, 'v1')).toBe(
-      'moved',
-    );
+    expect(await deleteEmployee(company('moved').storage, TENANT, held.alive, 'v1')).toBe('moved');
   });
 });
