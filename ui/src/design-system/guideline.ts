@@ -1314,13 +1314,16 @@ export const GUIDELINE: {
       ],
       fixes: [
         'Its button: a small icon after the heading, grey at rest and in the theme’s colour while the column is sorted or filtered; its name says so (“Sort by Staff (A → Z)”, “Filter by Contract type (filtered)”).',
-        'Its dropdown: 280 px wide, drawn where it stands and placed against the window, never in a portal; each line reads whole.',
-        'A sort is picked in the dropdown, which closes; “Clear sort” is in the same dropdown.',
+        'A filter’s dropdown: 280 px wide, drawn where it stands and placed against the window, never in a portal; each line reads whole.',
+        'A sort has no dropdown: its icon is pressed to turn the order on, none, then A to Z, then Z to A, then none; the icon is two arrows at rest and one arrow up or down while set, and a tooltip names it on hover.',
         'A value filter is Excel’s: a search (a part of a value, no case, no accents), “Select all”, the values and the empty cell last; the ticks are a draft kept by “Apply” or Enter (not while a syllable is being typed), and the draft is dropped when the dropdown closes; with nothing ticked “Apply” is off, and everything ticked with no search is no filter.',
         'A formula filter is one box with its three hint lines under it; a formula not understood keeps the dropdown open with its message in the danger tone and changes nothing; an empty one clears the filter.',
       ],
       states: [
-        { name: 'Sort', line: 'The two orders and, once one is set, the line that clears it.' },
+        {
+          name: 'Sort',
+          line: 'The icon in its three states, none, A to Z and Z to A, each pressed on to the next.',
+        },
         { name: 'Values', line: 'A search, “Select all” and the values, each ticked or not.' },
         {
           name: 'Formula',

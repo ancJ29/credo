@@ -48,27 +48,37 @@ describe('ColumnMenu', () => {
     expect(button('Filter by Day (filtered)')).toBeTruthy();
   });
 
-  it('8: a sort is picked in the dropdown, which closes, and cleared from the same dropdown', async () => {
+  it('8: a sort is one icon, no menu: each press turns the order on to A to Z, Z to A, then none, and a hover names it', async () => {
     const change = vi.fn();
     const { rerender } = draw(<ColumnMenu column="Staff" sort={null} onSort={change} />);
     await userEvent.click(button('Sort by Staff'));
-    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
-      'Sort A → Z',
-      'Sort Z → A',
-    ]);
-    await userEvent.click(screen.getByRole('menuitem', { name: 'Sort Z → A' }));
-    expect(change).toHaveBeenCalledWith('down');
-    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
+    expect(change).toHaveBeenLastCalledWith('up');
+    expect(screen.queryByRole('menu')).toBeNull();
+
+    rerender(<ColumnMenu column="Staff" sort="up" onSort={change} />);
+    await userEvent.click(button('Sort by Staff (A → Z)'));
+    expect(change).toHaveBeenLastCalledWith('down');
 
     rerender(<ColumnMenu column="Staff" sort="down" onSort={change} />);
     await userEvent.click(button('Sort by Staff (Z → A)'));
-    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
-      'Sort A → Z',
-      'Sort Z → A',
-      'Clear sort',
-    ]);
-    await userEvent.click(screen.getByRole('menuitem', { name: 'Clear sort' }));
     expect(change).toHaveBeenLastCalledWith(null);
+    expect(change).toHaveBeenCalledTimes(3);
+
+    await userEvent.hover(button('Sort by Staff (Z → A)'));
+    expect((await screen.findByRole('tooltip')).textContent).toBe('Sort by Staff (Z → A)');
+  });
+
+  it('8: Enter and Space press the sort, and a sort without a handler is pressed harmlessly', async () => {
+    const change = vi.fn();
+    const { rerender } = draw(<ColumnMenu column="Staff" sort={null} onSort={change} />);
+    button('Sort by Staff').focus();
+    await userEvent.keyboard('{Enter}');
+    expect(change).toHaveBeenLastCalledWith('up');
+    await userEvent.keyboard(' ');
+    expect(change).toHaveBeenCalledTimes(2);
+    rerender(<ColumnMenu column="Staff" sort={null} />);
+    await userEvent.click(button('Sort by Staff'));
+    expect(change).toHaveBeenCalledTimes(2);
   });
 
   it('8: the value list starts with everything ticked, the ticks are a draft Apply keeps, and everything ticked clears the filter', async () => {

@@ -10,7 +10,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import { WEIGHTS } from '../../design-system/tokens';
 import { TableScroll } from '../atoms/TableScroll';
-import { ColumnWidths, leastWidth, readWidths, writeWidths } from '../atoms/columnWidths';
+import { leastWidth, readWidths, writeWidths } from '../atoms/columnWidths';
 import classes from './DataTable.module.css';
 
 // What an arrow key moves a column's edge by.
@@ -40,7 +40,6 @@ export function DataTable({
     setWidths(next);
     if (keep && storeAs) writeWidths(storeAs, next);
   };
-  const reset = () => set({}, true);
   const least = (at: number) =>
     columns[at].least ?? leastWidth(columns[at].heading, columns[at].control !== undefined);
   const resize = (at: number, width: number, keep: boolean) =>
@@ -98,65 +97,61 @@ export function DataTable({
   const line = (index: number) => lineOf(columns[index].oneLine);
   return (
     <TableScroll>
-      <ColumnWidths.Provider
-        value={storeAs ? { custom: Object.keys(widths).length > 0, reset } : null}
-      >
-        <Table highlightOnHover>
-          <Table.Thead>
-            <Table.Tr>
-              {columns.map(({ heading, number, oneLine, control, width, give }, at) => (
-                <Table.Th
-                  key={ids[at]}
-                  ta={number ? 'right' : undefined}
-                  style={{
-                    ...lineOf(oneLine),
-                    ...(storeAs
-                      ? {
-                          position: 'relative',
-                          ...(widths[ids[at]] !== undefined
-                            ? { width: widths[ids[at]], minWidth: widths[ids[at]] }
-                            : width !== undefined
-                              ? { width, minWidth: least(at) }
-                              : {}),
-                        }
-                      : {}),
-                  }}
+      <Table highlightOnHover>
+        <Table.Thead>
+          <Table.Tr>
+            {columns.map(({ heading, number, oneLine, control, width, give }, at) => (
+              <Table.Th
+                key={ids[at]}
+                ta={number ? 'right' : undefined}
+                style={{
+                  ...lineOf(oneLine),
+                  ...(storeAs
+                    ? {
+                        position: 'relative',
+                        ...(widths[ids[at]] !== undefined
+                          ? { width: widths[ids[at]], minWidth: widths[ids[at]] }
+                          : width !== undefined
+                            ? { width, minWidth: least(at) }
+                            : {}),
+                      }
+                    : {}),
+                }}
+              >
+                {control ? <Heading words={heading} control={control} wrap={give} /> : heading}
+                {storeAs && grip(at)}
+              </Table.Th>
+            ))}
+          </Table.Tr>
+        </Table.Thead>
+        <Table.Tbody>
+          {rows.map(({ key, cells }) => (
+            <Table.Tr key={key}>
+              {cells.map((cell, index) => (
+                <Table.Td
+                  key={ids[index]}
+                  ta={side(index)}
+                  style={columns[index].give ? GIVING : line(index)}
+                  title={columns[index].give && typeof cell === 'string' ? cell : undefined}
                 >
-                  {control ? <Heading words={heading} control={control} wrap={give} /> : heading}
-                  {storeAs && grip(at)}
-                </Table.Th>
+                  {cell}
+                </Table.Td>
               ))}
             </Table.Tr>
-          </Table.Thead>
-          <Table.Tbody>
-            {rows.map(({ key, cells }) => (
-              <Table.Tr key={key}>
-                {cells.map((cell, index) => (
-                  <Table.Td
-                    key={ids[index]}
-                    ta={side(index)}
-                    style={columns[index].give ? GIVING : line(index)}
-                    title={columns[index].give && typeof cell === 'string' ? cell : undefined}
-                  >
-                    {cell}
-                  </Table.Td>
-                ))}
-              </Table.Tr>
-            ))}
-          </Table.Tbody>
-          {total && (
-            <Table.Tfoot>
-              <Table.Tr fw={WEIGHTS.emphasis}>
-                {total.map((cell, index) => (
-                  <Table.Td key={ids[index]} ta={side(index)}>
-                    {cell}
-                  </Table.Td>
-                ))}
-              </Table.Tr>
-            </Table.Tfoot>
-          )}
-        </Table>
-      </ColumnWidths.Provider>
+          ))}
+        </Table.Tbody>
+        {total && (
+          <Table.Tfoot>
+            <Table.Tr fw={WEIGHTS.emphasis}>
+              {total.map((cell, index) => (
+                <Table.Td key={ids[index]} ta={side(index)}>
+                  {cell}
+                </Table.Td>
+              ))}
+            </Table.Tr>
+          </Table.Tfoot>
+        )}
+      </Table>
     </TableScroll>
   );
 }

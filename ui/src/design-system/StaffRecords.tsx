@@ -258,25 +258,41 @@ const CONTRACT_COLUMN = {
 };
 const STARTED_COLUMN = { label: { vi: 'Ngày ký hợp đồng', en: 'Contract date' }, options: [] };
 
-/** The column menu at each state its contract names, drawn by the part itself and opened by a press: a sort, a value list, a formula. */
+/** A sort's icon in one state, pressed on to the next as the screen would. */
+function SortSample({ start, column }: { start: 'up' | 'down' | null; column: string }) {
+  const [order, setOrder] = useState(start);
+  return (
+    <Group gap={4} wrap="nowrap">
+      <Text fw={WEIGHTS.emphasis}>{column}</Text>
+      <ColumnMenu column={column} sort={order} onSort={setOrder} />
+    </Group>
+  );
+}
+
+/** The column menu at each state its contract names, drawn by the part itself: the sort's icon in its three states, pressed on; a value list and a formula, opened by a press. */
 function ColumnMenuSample({ name }: { name: string }) {
   const { t } = useTranslation();
   const language = useLanguage();
   const [contract, started] = [CONTRACT_COLUMN, STARTED_COLUMN] as const;
-  const [order, setOrder] = useState<'up' | 'down' | null>(null);
   const [chosen, setChosen] = useState<string[]>([]);
   const [typed, setTyped] = useState('');
   const column =
     name === 'Sort'
       ? t('staff.colPerson')
       : (name === 'Values' ? contract : started).label[language];
+  if (name === 'Sort')
+    return (
+      <Stack w={394} maw="100%">
+        <SortSample start={null} column={column} />
+        <SortSample start="up" column={column} />
+        <SortSample start="down" column={column} />
+      </Stack>
+    );
   return (
-    <Stack mih={name === 'Sort' ? 140 : 340} w={394} maw="100%">
+    <Stack mih={340} w={394} maw="100%">
       <Group gap={4} wrap="nowrap">
         <Text fw={WEIGHTS.emphasis}>{column}</Text>
-        {name === 'Sort' ? (
-          <ColumnMenu column={column} sort={order} onSort={setOrder} />
-        ) : name === 'Values' ? (
+        {name === 'Values' ? (
           <ColumnMenu
             column={column}
             values={{
