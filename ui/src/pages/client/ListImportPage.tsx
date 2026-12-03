@@ -53,6 +53,8 @@ function reasonOf(problem: Problem, t: TFunction) {
       return t('lists.refusedCodeTaken', { code: problem.code });
     case 'code-twice':
       return t('lists.refusedCodeTwice', { code: problem.code });
+    case 'phone':
+      return t('import.refusedPhone', { field: t('lists.columns.phone') });
     case 'unit':
       return t('lists.refusedUnit');
     case 'price':
@@ -321,6 +323,7 @@ function ImportForm({
             <FileInput
               accept=".xlsx,.csv"
               label={t('import.file')}
+              fileInputProps={{ 'aria-label': t('import.file') }}
               description={t('import.fileHint')}
               placeholder={t('import.pickFile')}
               value={file}

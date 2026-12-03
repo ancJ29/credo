@@ -91,11 +91,9 @@ describe('the template', () => {
 
 describe('reading a file', () => {
   it('A customer needs a code and a name; a product a code, a name, a unit and a price; a row missing one is refused, naming it', () => {
-    expect(problems(customers(['KH-1', '', '0900'], ['', 'Có tên'], ['KH-3', 'Đủ']))).toEqual([
-      ['name'],
-      ['code-missing'],
-      [],
-    ]);
+    expect(problems(customers(['KH-1', '', '0900000001'], ['', 'Có tên'], ['KH-3', 'Đủ']))).toEqual(
+      [['name'], ['code-missing'], []],
+    );
     expect(
       problems(
         products(
@@ -143,7 +141,7 @@ describe('reading a file', () => {
     ]);
   });
 
-  it('A customer’s phone, address and note, and a product’s note, are kept as typed and may be empty', () => {
+  it('A customer’s phone, address and note, and a product’s note, are kept (the phone as its digits) and may be empty', () => {
     const table: Table = [
       [
         C.vi.columns.code,
@@ -161,7 +159,7 @@ describe('reading a file', () => {
       {
         code: 'KH-1',
         name: 'Đủ',
-        extra: { phone: '0909 000 111', address: '1 Đường Một', note: 'Ghi chú' },
+        extra: { phone: '0909000111', address: '1 Đường Một', note: 'Ghi chú' },
       },
       { code: 'KH-2', name: 'Trống', extra: {} },
     ]);
@@ -276,6 +274,30 @@ describe('reading a file', () => {
     ).toBe('read');
   });
 
+  it('reads a customer’s phone by the one phone rule: its digits are kept, a sheet’s number gets its 0 back, and one that is no phone refuses the row', () => {
+    const read = readList(
+      'customers',
+      [
+        [C.en.columns.code, C.en.columns.name, C.en.columns.phone],
+        ['KH-1', 'Dấu', '+84 912 345 678'],
+        ['KH-2', 'Số', 912345678],
+        ['KH-3', 'Ngắn', '0900'],
+      ],
+      none,
+    );
+
+    expect(read.kind === 'read' && read.rows.map((row) => row.problems)).toEqual([
+      [],
+      [],
+      [{ kind: 'phone' }],
+    ]);
+    expect(read.kind === 'read' && read.rows.map((row) => row.request?.extra)).toEqual([
+      { phone: '0912345678' },
+      { phone: '0912345678' },
+      undefined,
+    ]);
+  });
+
   it('reads the headings in either language, any order, without accents or case, and a column the list lacks as empty', () => {
     const read = readList(
       'customers',
@@ -294,6 +316,6 @@ describe('reading a file', () => {
   });
 
   it('refuses a row whose details together are too long to save, as the add would', () => {
-    expect(problems(customers(['KH-1', 'Dài', '0900', 'x'.repeat(9000)]))).toEqual([['row']]);
+    expect(problems(customers(['KH-1', 'Dài', '0900000001', 'x'.repeat(9000)]))).toEqual([['row']]);
   });
 });

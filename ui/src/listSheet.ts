@@ -9,12 +9,14 @@ import {
   IMPORT_MAX_ROWS,
   type Language,
   normaliseEmployeeCode,
+  normalizePhone,
+  phoneIsValid,
   phoneShown,
   priceSchema,
   UNIT_MAX,
 } from '@credo/shared';
 import { DICTIONARIES } from './i18n';
-import { plain, type Table, textOf } from './importSheet';
+import { phoneCell, plain, type Table, textOf } from './importSheet';
 import type { Api } from './api';
 import type { CopyData } from './copies';
 import { priceOf } from './number';
@@ -162,6 +164,7 @@ export type Problem =
   | { kind: 'code-invalid'; code: string }
   | { kind: 'code-taken'; code: string }
   | { kind: 'code-twice'; code: string }
+  | { kind: 'phone' }
   | { kind: 'unit' }
   | { kind: 'price'; typed: string }
   | { kind: 'stocked'; typed: string }
@@ -220,7 +223,10 @@ export function readList(kind: ListKind, table: Table, taken: ReadonlySet<string
   const given = new Set<string>();
   const rows = body.map(({ row, line }): ReadRow => {
     const cells: Cells = Object.fromEntries(
-      keys.map((key) => [key, textOf(row[where.get(key) ?? -1])]),
+      keys.map((key) => {
+        const raw = row[where.get(key) ?? -1];
+        return [key, key === 'phone' ? phoneCell(raw) : textOf(raw)];
+      }),
     );
     const cell = (key: ColumnKey) => cells[key] ?? '';
     const problems: Problem[] = [];
@@ -231,9 +237,13 @@ export function readList(kind: ListKind, table: Table, taken: ReadonlySet<string
     else if (!employeeCodeIsValid(typed)) problems.push({ kind: 'code-invalid', code: typed });
     else if (taken.has(code)) problems.push({ kind: 'code-taken', code });
     else if (given.has(code)) problems.push({ kind: 'code-twice', code });
+    // A phone cell is read by the one phone rule, as the staff import reads it.
+    const phone = normalizePhone(cell('phone'));
+    if (phone !== '' && !phoneIsValid(phone)) problems.push({ kind: 'phone' });
     const extra: Record<string, unknown> = {};
     for (const key of ['phone', 'address', 'note'] as const) {
-      if (cell(key) !== '') extra[key] = cell(key);
+      const value = key === 'phone' ? phone : cell(key);
+      if (value !== '') extra[key] = value;
     }
     let asked: ListRequest;
     let stocked: boolean | null = null;

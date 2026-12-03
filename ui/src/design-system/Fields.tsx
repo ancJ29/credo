@@ -149,6 +149,7 @@ function FileField() {
       <FileInput
         accept=".xlsx,.csv"
         label={t('import.file')}
+        fileInputProps={{ 'aria-label': t('import.file') }}
         placeholder={t('import.pickFile')}
         disabled={readOnly === true}
         {...extra}

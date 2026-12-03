@@ -250,7 +250,7 @@ describe('a scene’s steps', () => {
     ).rejects.toThrow('no file to attach');
   });
 
-  it('find the page’s one file field when a box and a button draw it, with no label of its own', async () => {
+  it('find a file field by its input’s own name though the input is drawn hidden behind its box', async () => {
     host = document.body.appendChild(document.createElement('div'));
     const root = createRoot(host);
     act(() =>
@@ -258,6 +258,8 @@ describe('a scene’s steps', () => {
         <div>
           <input
             type="file"
+            style={{ display: 'none' }}
+            aria-label={WORDS.form.file}
             onChange={(e) => (host.dataset.chosen = e.currentTarget.files?.[0]?.name ?? '')}
           />
         </div>,

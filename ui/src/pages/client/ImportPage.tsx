@@ -143,21 +143,44 @@ function ImportForm({
     const done = new Set(answered.map((one) => one.row));
     const todo = held.filter((row) => !done.has(row));
     let results = answered;
+    let part: ReadRow[] = [];
     try {
       for (let at = 0; at < todo.length; at += IMPORT_CALL_ROWS) {
-        const part = todo.slice(at, at + IMPORT_CALL_ROWS);
+        part = todo.slice(at, at + IMPORT_CALL_ROWS);
         const reply = await api.importEmployees(part.map((row) => row.request!));
         // One result for each row sent, in the order sent.
         results = [...results, ...reply.results.map((result, i) => ({ row: part[i], result }))];
         setAnswered(results);
       }
     } catch (error) {
-      refusal(error, page);
+      // A call with no answer may have landed: the rows the staff now holds are not offered again.
+      if (refusal(error, page) === 'failed') {
+        const there = await landed(part);
+        if (there.length > 0) setAnswered([...results, ...there]);
+      }
       setEnded(true);
       return setStatus('failed');
     }
     setEnded(true);
     setStatus('idle');
+  }
+
+  /** The rows of a call that the staff holds now, read again: by the code the row gave, or, where
+   * it gave none, a person of its name whose code was not held when the page opened. */
+  async function landed(part: ReadRow[]) {
+    try {
+      const people = await api.listEmployees();
+      return part.flatMap((row) => {
+        const employee = people.find((person) =>
+          row.code === ''
+            ? person.name === row.name && !taken.has(person.code)
+            : person.code === normaliseEmployeeCode(row.code),
+        );
+        return employee ? [{ row, result: { kind: 'added' as const, employee } }] : [];
+      });
+    } catch {
+      return [];
+    }
   }
 
   const chooseAgain = () => {
@@ -317,6 +340,7 @@ function ImportForm({
             <FileInput
               accept=".xlsx,.csv"
               label={t('import.file')}
+              fileInputProps={{ 'aria-label': t('import.file') }}
               description={t('import.fileHint')}
               placeholder={t('import.pickFile')}
               value={file}

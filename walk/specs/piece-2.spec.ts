@@ -5,6 +5,7 @@ import { DICTIONARIES } from '@credo/ui/words';
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import {
   historyWhen,
+  holdStill,
   required,
   shot,
   showSideMenu,
@@ -239,8 +240,11 @@ const personNamed = async (page: Page, name: string, language: Language) => {
 /** Chooses the data set's staff file in the import page's file field, as a person does, and waits
  * for the page to show it chosen: the page hears the choice a moment after it is set. */
 async function chooseFile(page: Page, language: Language, which: 'import' | 'import-no-name') {
+  const words = DICTIONARIES[language];
   const file = await demoImportFile(language, which);
-  await page.locator('input[type="file"]').setInputFiles({
+  // The label also names the box drawn over the input, so the lookup is the file input by its name.
+  const field = page.getByLabel(exactly(words.import.file)).and(page.locator('input[type="file"]'));
+  await field.setInputFiles({
     name: file.name,
     mimeType: file.type,
     buffer: Buffer.from(await file.arrayBuffer()),
@@ -289,27 +293,21 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
    * passes (a font arriving, or the fold's scrollbar changing the width a moment after the open), so the
    * picture came out at two shades; the shot is taken once the lines have settled.
    */
-  const dialogSettled = () =>
-    page.getByRole('dialog').evaluate(async (dialog) => {
-      await document.fonts.ready;
-      const frame = () => new Promise((done) => requestAnimationFrame(done));
-      const boxes = () =>
+  const dialogSettled = async () => {
+    await page.evaluate(() => document.fonts.ready);
+    await holdStill(
+      page.getByRole('dialog'),
+      (dialog) =>
         [dialog, ...dialog.querySelectorAll('*')]
           .map((element) => {
             const { x, y, width, height } = element.getBoundingClientRect();
             return `${x}/${y}/${width}/${height}`;
           })
-          .join(',');
-      let held = 0;
-      let last = '';
-      for (let frames = 0; held < 5; frames++) {
-        if (frames > 180) throw new Error('the dialog did not hold still in 180 frames');
-        await frame();
-        const now = boxes();
-        held = now === last ? held + 1 : 0;
-        last = now;
-      }
-    });
+          .join(','),
+      5,
+      180,
+    );
+  };
   /** The add dialog's fold of the rest, opened. */
   const openMore = () => press(words.addPerson.more);
   /** One of the dialog's drop-downs, picked as a person does: the box pressed, then its option (the list is drawn outside the dialog). */
@@ -332,17 +330,19 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
    * scroll is set to 0 until scrollTop has held at 0 for three frames; where the dialog fits (1280) it is
    * there already.
    */
-  const dialogToTop = () =>
-    page.getByRole('dialog').evaluate(async (dialog) => {
-      const frame = () => new Promise((done) => requestAnimationFrame(done));
-      let held = 0;
-      for (let frames = 0; held < 3; frames++) {
-        if (frames > 120) throw new Error('the dialog did not stay at its top in 120 frames');
+  const dialogToTop = async () => {
+    const seen = await holdStill(
+      page.getByRole('dialog'),
+      (dialog) => {
+        const was = dialog.scrollTop;
         dialog.scrollTop = 0;
-        await frame();
-        held = dialog.scrollTop === 0 ? held + 1 : 0;
-      }
-    });
+        return was;
+      },
+      3,
+      120,
+    );
+    if (seen !== '0') throw new Error(`the dialog did not stay at its top: ${seen}`);
+  };
   /**
    * The dialog's scroller is its own element (Mantine's `.mantine-Modal-content`, role "dialog": the
    * header is sticky and the footer sits inside it), its max-height is in dvh and the fold above the
@@ -355,39 +355,51 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
    * is also at its end). The end is then held at a whole pixel, since a fractional one draws the sticky
    * header's rows differently between passes.
    */
-  const dialogToEnd = () =>
-    page.getByRole('dialog').evaluate(async (dialog) => {
-      const frame = () => new Promise((done) => requestAnimationFrame(done));
-      if (!['auto', 'scroll'].includes(getComputedStyle(dialog).overflowY)) {
-        throw new Error('the dialog is not its own scroller: the fix names the wrong element');
-      }
-      let held = 0;
-      let last = '';
-      for (let frames = 0; held < 3; frames++) {
-        if (frames > 120) throw new Error('the dialog did not hold still in 120 frames');
-        dialog.scrollTop = dialog.scrollHeight;
-        await frame();
-        const now = `${dialog.scrollTop}/${dialog.scrollHeight}`;
-        held = now === last ? held + 1 : 0;
-        last = now;
-      }
-      if (dialog.scrollTop + dialog.clientHeight < dialog.scrollHeight - 1) {
-        throw new Error(`the dialog is not at its end: ${last}, shown ${dialog.clientHeight}`);
-      }
-      // The end the browser clamps to can be a fraction of a pixel (the max-height is a share of the
-      // window, so the box is not a whole number of pixels), and the sticky header's text and its lower
-      // edge then land on a different pixel row from one pass to the next (a line 1 px lower, in
-      // `staff-12-own-fields-en-1280`). The scroll goes to the whole pixel at or under where the browser
-      // clamped it (never above the true end, so it reads back exactly) and is held there for three frames, so every pass draws the same rows.
-      const whole = Math.floor(dialog.scrollTop);
-      for (let kept = 0, frames = 0; kept < 3; frames++) {
-        if (frames > 120)
-          throw new Error('the dialog did not keep its whole-pixel end in 120 frames');
-        dialog.scrollTop = Math.max(0, whole);
-        await frame();
-        kept = dialog.scrollTop === Math.max(0, whole) ? kept + 1 : 0;
-      }
-    });
+  const dialogToEnd = async () => {
+    const dialog = page.getByRole('dialog');
+    if (
+      !(await dialog.evaluate((box) =>
+        ['auto', 'scroll'].includes(getComputedStyle(box).overflowY),
+      ))
+    ) {
+      throw new Error('the dialog is not its own scroller: the fix names the wrong element');
+    }
+    const last = await holdStill(
+      dialog,
+      (box) => {
+        const was = `${box.scrollTop}/${box.scrollHeight}`;
+        box.scrollTop = box.scrollHeight;
+        return was;
+      },
+      3,
+      120,
+    );
+    const shown = await dialog.evaluate((box) => ({
+      short: box.scrollTop + box.clientHeight < box.scrollHeight - 1,
+      shown: box.clientHeight,
+      whole: Math.max(0, Math.floor(box.scrollTop)),
+    }));
+    if (shown.short) throw new Error(`the dialog is not at its end: ${last}, shown ${shown.shown}`);
+    // The end the browser clamps to can be a fraction of a pixel (the max-height is a share of the
+    // window, so the box is not a whole number of pixels), and the sticky header's text and its lower
+    // edge then land on a different pixel row from one pass to the next (a line 1 px lower, in
+    // `staff-12-own-fields-en-1280`). The scroll goes to the whole pixel at or under where the browser
+    // clamped it (never above the true end, so it reads back exactly) and is held there for three frames, so every pass draws the same rows.
+    const kept = await holdStill(
+      dialog,
+      (box, whole) => {
+        const was = box.scrollTop;
+        box.scrollTop = whole;
+        return was;
+      },
+      3,
+      120,
+      shown.whole,
+    );
+    if (kept !== String(shown.whole)) {
+      throw new Error(`the dialog did not keep its whole-pixel end ${shown.whole}: ${kept}`);
+    }
+  };
 
   /** Chromium's virtual authenticator, on the stack alone: the fake lane has its own fake device. */
   const authenticator = FULL() ? await virtualAuthenticator(page) : null;
@@ -883,34 +895,10 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
     // The list is drawn and its check has ended (the age line reads "just now", its icon spins no more) before the press.
     await expect(page.getByTestId('copy-age')).toContainText(words.common.copyNow);
     await expect(page.locator('.mantine-ActionIcon-loader')).toHaveCount(0);
-    // Diagnostic: what happens to the page from the press to the picture, in order with the time since the press, so a
-    // menu that closes names what came before it (an outside press or key, a resize, a media query flipping, the
-    // button's state, the row's own element leaving the page, focus).
-    await page.evaluate(`(() => {
-      const log = [];
-      const t0 = performance.now();
-      const note = (what) => log.push(Math.round(performance.now() - t0) + 'ms ' + what);
-      window.__menuLog = log;
-      const where = (e) => (e && e.tagName ? e.tagName + (e.getAttribute('aria-label') ? '[' + e.getAttribute('aria-label') + ']' : '') : String(e));
-      for (const type of ['mousedown', 'mouseup', 'click', 'touchstart', 'keydown', 'focusin', 'focusout', 'visibilitychange', 'scroll'])
-        document.addEventListener(type, (e) => note(type + ' on ' + where(e.target) + ' trusted=' + e.isTrusted), true);
-      for (const type of ['resize', 'blur', 'focus'])
-        window.addEventListener(type, () => note('window ' + type + ' ' + window.innerWidth + 'x' + window.innerHeight), true);
-      for (const query of ['(max-width: 47.99em)', '(min-width: 75em)'])
-        window.matchMedia(query).addEventListener('change', (e) => note('media ' + query + ' now ' + e.matches));
-      const button = () => document.querySelector('main [aria-haspopup="menu"]');
-      new MutationObserver((records) => {
-        for (const r of records) {
-          if (r.type === 'attributes') note('attribute ' + r.attributeName + ' of ' + where(r.target) + ' now ' + r.target.getAttribute(r.attributeName));
-          else for (const n of r.removedNodes) if (n.nodeType === 1 && (n.matches('[data-menu-dropdown],table,tr,[data-testid=record]') || n.querySelector('[data-menu-dropdown]'))) note('removed ' + n.tagName + ' ' + (n.getAttribute('data-testid') || n.className || ''));
-        }
-      }).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['aria-expanded', 'data-expanded'] });
-      note('installed, the first menu button ' + (button() ? 'found' : 'missing'));
-    })()`);
     // The page is at its top before the press, so the press scrolls nothing and the menu is placed once, for the page the
     // picture shows (a click that scrolled the button into view placed it for that scroll, and the picture's own scroll to the
     // top then flipped it, upward or downward by the moment, differing between the fake and the stack).
-    await page.evaluate('window.scrollTo(0, 0)');
+    await page.evaluate(() => window.scrollTo(0, 0));
     // The window is made as tall as the page for this screen: a full-page capture of a taller page lays it out taller than
     // the window for the capture, and floating-ui, measuring room below then, re-places the menu (downward, past the
     // window and under the bar) between the shots. A page that already fits its window is captured as it stands, so the menu
@@ -921,10 +909,13 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
     try {
       await page.setViewportSize({
         width: windowBefore.width,
-        height: await page.evaluate<number>('document.documentElement.scrollHeight'),
+        height: await page.evaluate(() => document.documentElement.scrollHeight),
       });
       await page.evaluate(
-        'new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))',
+        () =>
+          new Promise<void>((done) =>
+            requestAnimationFrame(() => requestAnimationFrame(() => done())),
+          ),
       );
       const moreActs = page.getByRole('button', { name: words.person.moreActs }).first();
       await expect(moreActs).toBeInViewport({ ratio: 1 });
@@ -932,58 +923,23 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
       // The pointer is parked and the page scrolled to the top as the picture will do, and the menu must
       // still stand after it: a menu closed by then fails here, rather than moving a picture.
       await page.mouse.move(0, 0);
-      await page.evaluate('window.scrollTo(0, 0)');
+      await page.evaluate(() => window.scrollTo(0, 0));
       await expect(page.getByRole('menuitem', { name: words.staff.viewQuick })).toBeVisible();
       // The dropdown's place holds still across three frames (its side and its rect), so floating-ui's last re-place is done
       // before the picture, whatever the scroll or a resize did to it.
-      await page.locator('.mantine-Menu-dropdown').evaluate(async (dropdown) => {
-        const frame = () => new Promise((done) => requestAnimationFrame(done));
-        const place = () => {
+      await holdStill(
+        page.locator('.mantine-Menu-dropdown'),
+        (dropdown) => {
           const r = dropdown.getBoundingClientRect();
           return `${dropdown.getAttribute('data-position')}/${[r.x, r.y, r.width, r.height].map(Math.round).join(',')}`;
-        };
-        let held = 0;
-        let last = '';
-        for (let frames = 0; held < 3; frames++) {
-          if (frames > 120)
-            throw new Error(`the menu did not hold its place in 120 frames: ${last}`);
-          await frame();
-          const now = place();
-          held = now === last ? held + 1 : 0;
-          last = now;
-        }
-      });
-      // Diagnostic: the menu's state read in the page, before the picture and again if the item is gone after it.
-      const menuDump = (): Promise<string> =>
-        page.evaluate(`(() => {
-        const d = document.querySelector('.mantine-Menu-dropdown');
-        const b = document.querySelector('[aria-haspopup="menu"][aria-expanded="true"]') || document.querySelector('[aria-haspopup="menu"]');
-        const rect = (e) => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(Math.round).join(','); };
-        let a = b ? b.parentElement : null;
-        while (a && getComputedStyle(a).overflow === 'visible' && getComputedStyle(a).overflowX === 'visible' && getComputedStyle(a).overflowY === 'visible') a = a.parentElement;
-        const cs = d ? getComputedStyle(d) : null;
-        const data = d ? Array.from(d.attributes).filter((x) => x.name.startsWith('data-')).map((x) => x.name + '=' + x.value).join(' ') : '';
-        return [
-          'dropdown=' + (d ? 'yes' : 'no') + (cs ? ' display=' + cs.display + ' visibility=' + cs.visibility + ' opacity=' + cs.opacity : ''),
-          d ? 'style="' + (d.getAttribute('style') || '') + '" data: ' + data : '',
-          'button aria-expanded=' + (b ? b.getAttribute('aria-expanded') : 'none') + ' rect=' + (b ? rect(b) : 'none'),
-          'clipping ancestor=' + (a ? a.tagName + '.' + a.className + ' rect=' + rect(a) : 'none'),
-          'window=' + window.innerWidth + 'x' + window.innerHeight + ' scrollHeight=' + document.documentElement.scrollHeight,
-        ].filter(Boolean).join('\\n');
-      })()`);
-      const dumpBefore = await menuDump();
+        },
+        3,
+        120,
+      );
       await at('staff-39-row-menu');
       // `shot` repeats its full-page picture until two are equal, so a menu closed during the shots is saved closed with no red:
       // it fails on this line instead, not as a moved picture.
-      try {
-        await expect(page.getByRole('menuitem', { name: words.staff.viewQuick })).toBeVisible({
-          timeout: 5000,
-        });
-      } catch {
-        throw new Error(
-          `staff-39: menu gone after the picture\nBEFORE:\n${dumpBefore}\nAFTER:\n${await menuDump()}\nEVENTS:\n${(await page.evaluate<string[]>('window.__menuLog || []')).join('\n')}`,
-        );
-      }
+      await expect(page.getByRole('menuitem', { name: words.staff.viewQuick })).toBeVisible();
     } finally {
       await page.setViewportSize(windowBefore);
     }

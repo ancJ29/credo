@@ -356,7 +356,7 @@ function choiceValue(field: CustomField, typed: string) {
 }
 
 /** A phone cell as text; one that holds a number gives back the 0 the sheet dropped from a 9-digit number it read as a number. */
-const phoneCell = (raw: Cell | undefined) =>
+export const phoneCell = (raw: Cell | undefined) =>
   typeof raw === 'number' && Number.isInteger(raw) && raw >= 1e8 && raw < 1e9
     ? `0${raw}`
     : textOf(raw);

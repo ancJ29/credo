@@ -342,6 +342,59 @@ describe('the import page', () => {
     expect(sent[2]?.[0]?.name).toBe('Người 100');
   });
 
+  it.each([true, false])(
+    'When a call gets no answer, the staff is read again and the rows it already holds, by code or, with none, by name, are counted added and not offered again; a read that fails changes nothing (read again: %s)',
+    async (readsAgain) => {
+      let reads = 0;
+      const { api } = openApp('/staff/import', {
+        override: (spied, original) => {
+          spied.listEmployees.mockImplementation(async () => {
+            if (++reads === 1) return original.listEmployees();
+            if (!readsAgain) throw new ApiError(null);
+            return [{ ...employee('Hai'), code: 'NV-77' }, employee('Ba')];
+          });
+          spied.importEmployees.mockImplementation(() => Promise.reject(new ApiError(null)));
+        },
+      });
+      await chooseAndRead(
+        await staffFile([{ name: 'Một' }, { name: 'Hai', code: 'NV-77' }, { name: 'Ba' }]),
+      );
+      await userEvent.click(
+        await screen.findByRole('button', { name: words.import.add.replace('{{count}}', '3') }),
+      );
+
+      if (readsAgain) {
+        expect(await screen.findByText(words.import.failedPart)).toBeTruthy();
+        expect(screen.getByText(words.import.doneAdded.replace('{{count}}', '2'))).toBeTruthy();
+        expect(
+          screen.getByRole('button', { name: words.import.addRest.replace('{{count}}', '1') }),
+        ).toBeTruthy();
+      } else {
+        // Nothing is known to have landed: the preview stays, with the whole file to send again.
+        expect(await screen.findByText(words.import.failed)).toBeTruthy();
+        expect(
+          screen.getByRole('button', { name: words.import.add.replace('{{count}}', '3') }),
+        ).toBeTruthy();
+      }
+      expect(api.importEmployees).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it('When a call is refused as a sign-out, the staff is not read again', async () => {
+    const { api } = openApp('/staff/import', {
+      override: (spied) => {
+        spied.importEmployees.mockImplementation(() => Promise.reject(new ApiError(401)));
+      },
+    });
+    await chooseAndRead(await staffFile([{ name: 'Một' }]));
+    await userEvent.click(
+      await screen.findByRole('button', { name: words.import.add.replace('{{count}}', '1') }),
+    );
+
+    await waitFor(() => expect(api.importEmployees).toHaveBeenCalledTimes(1));
+    expect(api.listEmployees).toHaveBeenCalledTimes(1);
+  });
+
   it('refuses in the preview a code that is the root’s own sign-in name, as a code already given', async () => {
     openApp('/staff/import');
     await chooseAndRead(await staffFile([{ name: 'Một', code: 'root' }, { name: 'Hai' }]));
@@ -404,6 +457,12 @@ describe('the import page', () => {
 
     send.answer(0);
     await screen.findByText(words.import.doneAdded.replace('{{count}}', '2'));
+  });
+
+  it('The file input has a name of its own, the file field’s words, for a person who hears the page and for the walks that look it up', async () => {
+    openApp('/staff/import');
+
+    expect((await waitFor(field)).getAttribute('aria-label')).toBe(words.import.file);
   });
 
   it('A press on Choose another file while a send runs leaves the file held on screen, and the results are read against the rows sent', async () => {

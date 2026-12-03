@@ -456,6 +456,28 @@ describe('the import page for the products', () => {
     }
   });
 
+  it('The file input has a name of its own, the file field’s words', async () => {
+    openApp('/customers/import');
+
+    expect((await waitFor(field)).getAttribute('aria-label')).toBe(words.import.file);
+  });
+
+  it('says a customer’s phone that is not a phone, in the staff import’s words with the column named', async () => {
+    openApp('/customers/import');
+    await chooseAndRead(
+      await listFile('customers', [
+        { code: 'KH-1', name: 'Ngắn', phone: '0900' },
+        { code: 'KH-2', name: 'Đủ', phone: '0912 345 678' },
+      ]),
+    );
+
+    const rows = (await screen.findAllByRole('row')).map((row) => row.textContent ?? '');
+    expect(rows[1]).toContain(
+      words.import.refusedPhone.replace('{{field}}', words.lists.columns.phone),
+    );
+    expect(rows[2]).toContain(words.import.willAdd);
+  });
+
   it('shows each product row’s stocked cell as it reads, an empty cell as Yes, and names the column of a word that is neither', async () => {
     const { api } = openApp('/products/import');
     await chooseAndRead(

@@ -3435,6 +3435,9 @@ describe('Gallery', () => {
     const file = part().getByRole('figure', { name: 'File' });
     const inputs = file.querySelectorAll('input[type="file"]');
     expect(inputs).toHaveLength(3);
+    expect([...inputs].map((input) => input.getAttribute('aria-label'))).toEqual(
+      Array<string>(3).fill(DICTIONARIES.vi.import.file),
+    );
     expect(file.querySelectorAll('button[disabled]')).toHaveLength(1);
     expect(file.querySelectorAll('[data-error]').length).toBeGreaterThan(0);
   });
