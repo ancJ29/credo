@@ -612,7 +612,7 @@ export const vi: Dictionary = {
     switchFor: 'Trạng thái tài khoản của {{name}}',
     colPerson: 'Nhân viên',
     colDepartmentPosition: 'Phòng ban · Vị trí',
-    colActs: 'Thao tác nhanh',
+    colActs: 'Thao tác',
     noteLeftLast: 'Tài khoản đã khóa xếp cuối danh sách',
     deleted: 'Đã xóa nhân viên {{name}}.',
     call: 'Gọi điện',

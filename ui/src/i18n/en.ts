@@ -612,7 +612,7 @@ export const en = {
     switchFor: 'Account status of {{name}}',
     colPerson: 'Staff',
     colDepartmentPosition: 'Department · Position',
-    colActs: 'Quick actions',
+    colActs: 'Actions',
     noteLeftLast: 'Locked accounts are listed last',
     deleted: 'Staff member {{name}} deleted.',
     call: 'Call',
