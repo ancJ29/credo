@@ -63,6 +63,7 @@ export function OperatorLinkDialog({
     <Dialog
       opened
       sheet
+      hold
       onClose={onClose}
       title={t('team.linkMadeTitle')}
       acts={{ main: { label: t('parts.done'), onClick: onClose } }}
@@ -83,6 +84,7 @@ export function OperatorLinkDialog({
     <Dialog
       opened
       sheet
+      hold={busy}
       onClose={onClose}
       title={t('team.linkTitle', { name: colleague.name })}
       problem={problem === null ? undefined : t(PROBLEM[problem])}
