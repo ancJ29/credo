@@ -5,7 +5,6 @@ import {
   type EmployeeDoc,
   type Language,
   layersOf,
-  phoneFits,
   phoneKept,
   phoneShown,
   type PhotoReply,
@@ -62,7 +61,7 @@ import { HistoryView } from '../../parts/PersonHistory';
 import { PersonProfile } from '../../parts/PersonProfile';
 import { PersonSignIn } from '../../parts/PersonSignIn';
 import { PhotoDialog } from '../../parts/PhotoDialog';
-import { type Draft, draftOf, flatOf } from '../../profileDraft';
+import { type Draft, draftOf, flatOf, staffDraftRefused } from '../../profileDraft';
 import { keepsPersonal, personalToSend, refusedPersonal } from '../../parts/personalFields';
 import { emailActKey } from '../../parts/emailAct';
 import { QrDialog } from '../../parts/QrDialog';
@@ -245,14 +244,7 @@ function PersonForm({
   const submit = (event: SubmitEvent) => {
     event.preventDefault();
     setTried(true);
-    if (
-      !phoneFits(draft.phone) ||
-      (fields.personalPhone && !phoneFits(draft.personalPhone)) ||
-      refusedFields(customFields, draft.own, first.own).length > 0 ||
-      (seesPersonal && refusedPersonal(fields, draft.personal, first.personal).length > 0)
-    ) {
-      return;
-    }
+    if (staffDraftRefused({ fields, customFields }, draft, seesPersonal, first)) return;
     // The form starts from the stored bag: a key it does not show survives, and an emptied field
     // removes its own.
     actions.onSave({

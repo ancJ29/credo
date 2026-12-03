@@ -2,7 +2,6 @@ import {
   can,
   type EmployeeDoc,
   employeeCodeIsValid,
-  phoneFits,
   SHORT_NAME_MAX,
   staffConfig,
 } from '@credo/shared';
@@ -18,6 +17,7 @@ import { Dialog } from '../components/organisms/Dialog';
 import { TYPE } from '../design-system/tokens';
 import { Loaded } from '../frame/Loaded';
 import { putDoc } from '../copies';
+import { staffDraftRefused } from '../profileDraft';
 import { type PageProps, refusal, useLoad } from '../page';
 import { FieldPair } from './DetailCards';
 import { mergeExtra, OwnFieldInput, type OwnTexts, ownStored, refusedFields } from './ownFields';
@@ -77,10 +77,11 @@ export function AddPersonDialog({ page, onClose }: { page: PageProps; onClose: (
     setTried(true);
     if (
       !codeOk ||
-      !phoneFits(form.phone) ||
-      (fields.personalPhone && !phoneFits(form.personalPhone)) ||
-      refusedFields(customFields, own).length > 0 ||
-      (seesPersonal && refusedPersonal(fields, personal).length > 0)
+      staffDraftRefused(
+        { fields, customFields },
+        { phone: form.phone, personalPhone: form.personalPhone, own, personal },
+        seesPersonal,
+      )
     ) {
       return;
     }
