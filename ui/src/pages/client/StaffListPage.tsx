@@ -152,8 +152,9 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
   // narrowings before the router commits each build on the one before, not on the address it shows.
   const written = useRef<{ address: string; criteria: Criteria }[]>([]);
   const address = params.toString();
-  // What the list remembers of its narrowing for this person (read when the address is set from outside, written at each narrowing).
+  // The table's column widths this device kept (read by the table when it is drawn).
   const widthKeep = page.columnWidths?.('staff');
+  // What the list remembers of its narrowing for this person (read when the address is set from outside, written at each narrowing).
   const keep = useRef(page.lists);
   const setAddress = useRef(setParams);
   useEffect(() => {
