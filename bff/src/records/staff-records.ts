@@ -4,6 +4,7 @@ import {
   CStorageError,
   type Employee,
   employeeSchema,
+  isDeleted,
   normaliseSignInName,
   recordKeys,
   signInMethodsOf,
@@ -20,7 +21,7 @@ import {
   type StoredUser,
   storedUserSchema,
 } from '@credo/shared';
-import type { RecordStore } from './records';
+import { recordTools, type RecordStore, type TenantStorage } from './records';
 import { readSignInMethods } from './sign-in-methods';
 
 /** The staff records as the routes and the sign-in read them. A record that does not parse is a
@@ -38,6 +39,35 @@ export async function readEmployee(
   const parsed = employeeSchema.safeParse(found.data);
   if (!parsed.success) throw new Error('an employee record does not parse');
   return { employee: parsed.data, tag: found.tag };
+}
+
+/** One person who is not deleted: a deleted person's record stays, yet is gone to every caller. The
+ * raw {@link readEmployee} stays where the deleted must count (a sign-in's name read back, a code
+ * or an email held). */
+export async function readLiveEmployee(
+  storage: RecordStore,
+  tenantId: string,
+  id: string,
+): Promise<ReadEmployee | null> {
+  const found = await readEmployee(storage, tenantId, id);
+  return found && !isDeleted(found.employee) ? found : null;
+}
+
+/** Every person, the deleted too, with the tag each was read at: for the readers that must count
+ * a deleted person's code. Never a short list that looks whole: more than c-storage returns, or a
+ * record that does not parse, is a 500 that names the kind and not the key. */
+export async function readEveryEmployee(storage: TenantStorage) {
+  const listed = await recordTools(storage).every(
+    recordKeys.tenant(storage.tenantId).employeePrefix,
+    employeeSchema,
+    'employee',
+  );
+  return listed.map(({ record, tag }) => ({ employee: record, tag }));
+}
+
+/** Every person who is not deleted, those who left too, with the tag each was read at. */
+export async function readLiveEmployees(storage: TenantStorage) {
+  return (await readEveryEmployee(storage)).filter(({ employee }) => !isDeleted(employee));
 }
 
 /** `version` is `''` for a company that has never saved a setup: it reads as an empty one. */

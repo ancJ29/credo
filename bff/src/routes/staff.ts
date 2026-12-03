@@ -8,6 +8,7 @@ import {
   clientCodeSchema,
   CLIENT_HEADER,
   CStorageError,
+  DELETED_KEY,
   byCode,
   type Employee,
   type EmployeeDoc,
@@ -15,8 +16,6 @@ import {
   employeeSchema,
   IMPORT_ROUTE,
   importCallSchema,
-  DELETED_KEY,
-  isDeleted,
   type ImportResult,
   keptPerson,
   keptSetupParts,
@@ -52,13 +51,16 @@ import { z } from 'zod';
 import { declare, exempt, personOf } from '../audit';
 import { HttpError, parse, replyFor } from '../errors';
 import { readOwnPasskeys, removeAllOwnPasskeys } from '../records/passkeys';
-import { recordTools, type TenantStorage } from '../records/records';
+import { type TenantStorage } from '../records/records';
 import { hashPassword, madePassword } from '../calling/password';
 import {
   namesBack,
   NO_SETUP_VERSION,
   readEmailClaim,
   readEmployee,
+  readEveryEmployee,
+  readLiveEmployee,
+  readLiveEmployees,
   readQr,
   readSetup,
   endSessions,
@@ -159,9 +161,8 @@ async function docOf(
 }
 
 async function mustFind(storage: TenantStorage, id: string) {
-  const found = await readEmployee(storage, storage.tenantId, id);
-  // A deleted person is gone to every caller, though their record stays.
-  if (!found || isDeleted(found.employee)) throw new HttpError(404, 'Not found');
+  const found = await readLiveEmployee(storage, storage.tenantId, id);
+  if (!found) throw new HttpError(404, 'Not found');
   return found;
 }
 
@@ -171,17 +172,6 @@ function linkTo(units: StaffSetup['departments'], id: string | null | undefined,
   const unit = units.find((candidate) => candidate.id === id);
   if (!unit) throw new HttpError(400, 'Bad request', { details: `${kind}: no such unit` });
   return { id: unit.id, name: unit.name };
-}
-
-/** Every person, those who left too. Never a short list that looks whole: more than c-storage
- * returns, or a record that does not parse, is a 500 that names the kind and not the key. */
-async function everyone(storage: TenantStorage) {
-  const listed = await recordTools(storage).every(
-    recordKeys.tenant(storage.tenantId).employeePrefix,
-    employeeSchema,
-    'employee',
-  );
-  return listed.map(({ record }) => record);
 }
 
 /** Claims the sign-in name for a person, before the person is written. A record already under
@@ -247,8 +237,8 @@ async function raiseGiven(storage: TenantStorage, prefix: string, number: number
 
 /** The person as stored now, for an answer; none if they are gone. */
 async function newest(storage: TenantStorage, id: string, viewer: PersonViewer) {
-  const found = await readEmployee(storage, storage.tenantId, id);
-  return found && !isDeleted(found.employee) ? await docOf(storage, found, viewer) : null;
+  const found = await readLiveEmployee(storage, storage.tenantId, id);
+  return found ? await docOf(storage, found, viewer) : null;
 }
 
 /** A department or a position the save removes is refused while anyone working holds it. A person
@@ -261,8 +251,8 @@ async function mustNotStrandPeople(storage: TenantStorage, was: StaffSetup, now:
   const departments = gone('departments');
   const positions = gone('positions');
   if (departments.size === 0 && positions.size === 0) return;
-  const held = (await everyone(storage)).some(
-    (person) =>
+  const held = (await readEveryEmployee(storage)).some(
+    ({ employee: person }) =>
       !person.archived &&
       ((person.department !== null && departments.has(person.department.id)) ||
         (person.position !== null && positions.has(person.position.id))),
@@ -331,9 +321,9 @@ function registerStaffReads(app: FastifyInstance, deps: Deps) {
     const who = await signedIn(request);
     mustCan(who, 'staff.canView');
     const viewer = await viewerOf(request.storage, who);
-    const employees = (await everyone(request.storage))
-      .filter((person) => !isDeleted(person))
-      .map((person) => personFor(person, viewer));
+    const employees = (await readLiveEmployees(request.storage)).map(({ employee }) =>
+      personFor(employee, viewer),
+    );
     employees.sort(byCode);
     return { employees };
   });
@@ -355,7 +345,7 @@ function registerStaffAdds(app: FastifyInstance, deps: Deps) {
   type Listed = { codes: string[] | null };
 
   const codesOf = async (storage: TenantStorage) =>
-    (await everyone(storage)).map((person) => person.code);
+    (await readEveryEmployee(storage)).map(({ employee }) => employee.code);
 
   /** The code after every code ever given, claimed as a sign-in name. A number is raised in the
    * numbering record, over the tag it was read at, before it is claimed: a number freed by a code
