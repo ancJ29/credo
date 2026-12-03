@@ -142,10 +142,19 @@ const linked = async (page: Page, rel: string) =>
 const fieldOf = (page: Page, label: string) =>
   page.getByText(label, { exact: true }).locator('xpath=..');
 
-/** Settings opened the way a person does at this width: the side menu on a PC and a tablet, "more" in the bar of a phone, whose menu is the bar. */
-async function openSettings(page: Page, words: (typeof DICTIONARIES)[Language], width: number) {
+/** Settings opened the way a person does at this width: the side menu on a PC and a tablet, "more" in the bar of a phone, whose menu is the bar. `menuOpened` says the walk has already opened the side menu on this page (nothing closes it: the app keeps it open across pages, and the walk never reloads), so the header's button must offer to hide it; the first press of Settings says it has not (a tablet starts closed, a PC open). */
+async function openSettings(
+  page: Page,
+  words: (typeof DICTIONARIES)[Language],
+  width: number,
+  menuOpened: boolean,
+) {
   if (width >= WIDTHS.tablet) {
-    await showSideMenu(page, words);
+    if (menuOpened) {
+      await expect(page.getByRole('button', { name: words.nav.hideMenu })).toBeVisible();
+    } else {
+      await showSideMenu(page, words);
+    }
     await page
       .getByRole('navigation', { name: words.nav.menu })
       .getByRole('link', { name: words.nav.settings })
@@ -199,14 +208,14 @@ async function inPreview(
   await expect(drawer).toBeHidden();
 }
 
-/** A group of the settings opened from the landing: the menu's Settings goes there from anywhere in Settings, and the group's card is the link to its address. */
+/** A group of the settings opened from the landing: the menu's Settings goes there from anywhere in Settings, and the group's card is the link to its address. Every call comes after the walk's first Settings, so the side menu is already open. */
 async function openGroup(
   page: Page,
   words: (typeof DICTIONARIES)[Language],
   width: number,
   id: 'branding' | 'staff' | 'orders',
 ) {
-  await openSettings(page, words, width);
+  await openSettings(page, words, width, true);
   await page.locator(`a[href="/settings/${id}"]`).click();
   await expect(
     page.getByRole('heading', {
@@ -271,7 +280,7 @@ async function walk(page: Page, language: Language, width: number) {
   await page.getByRole('button', { name: words.auth.submit, exact: true }).click();
   // Signing in lands on the first page of the menu, the orders: Settings is opened from the menu.
   await expect(page.getByRole('heading', { level: 2, name: words.nav.orders })).toBeVisible();
-  await openSettings(page, words, width);
+  await openSettings(page, words, width, false);
   await expect(page.getByRole('heading', { level: 2, name: words.settings.title })).toBeVisible();
   // 23. The landing: every group as a card, at every width.
   await at('23-settings-list');
