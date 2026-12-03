@@ -693,6 +693,26 @@ clock() { date -d "@$1" +%H:%M 2>/dev/null || date -r "$1" +%H:%M; }
 # and the check queue's runner read it by this one line
 load_now() { uptime | sed -n 's/.*load averages*: *\([0-9][0-9.,]*\).*/\1/p' | tr ',' '.'; }
 
+# LOAD_MAX: the one-minute load a check waits to be under before it takes a lock; the gate and the queue's runner share it.
+LOAD_MAX=${GATE_LOAD_MAX:-8}
+# load_under <load>: succeeds while the load is under LOAD_MAX.
+load_under() { awk -v l="$1" -v m="$LOAD_MAX" 'BEGIN { exit !(l < m) }'; }
+
+# lock_release_mine <lock dir> <id>: removes a mkdir lock only while its owner line names id=<id>. The owner it found is
+# left in LOCK_RELEASE_OWNER; returns 1, the lock left alone, when the lock is another's (or gone).
+LOCK_RELEASE_OWNER=''
+lock_release_mine() {
+  LOCK_RELEASE_OWNER=$(cat "$1/owner" 2>/dev/null || true)
+  case " $LOCK_RELEASE_OWNER " in
+    *" id=$2 "*)
+      rm -f "$1/owner"
+      rmdir "$1" 2>/dev/null || true
+      return 0
+      ;;
+  esac
+  return 1
+}
+
 # ---- The record of a green whole gate (the walk-speed campaign, piece 1). ops/gate.sh with no package appends
 # "<code tree id> <commit> <time>" to <credo root>/logs/gated-trees.txt (OPS_LOG_DIR names another folder);
 # ops/full-run.sh skips the walk and visual package checks when the tree it runs on is there. The code tree is the
@@ -920,23 +940,18 @@ one_off_lock() {
 # one_off_unlock: the EXIT trap. Removes the lock only while its owner is this one-off's id; another's is left alone
 # and said. A script's own last cleanup goes in a function one_off_cleanup, which this calls first.
 one_off_unlock() {
-  local owner
   if declare -F one_off_cleanup >/dev/null; then one_off_cleanup || true; fi
   [ "$ONE_OFF_HELD" = yes ] || return 0
   ONE_OFF_HELD=no
-  owner=$(cat "$ONE_OFF_LOCK_PATH/owner" 2>/dev/null || true)
-  case " $owner " in
-    *" id=$ONE_OFF_ID "*)
-      rm -f "$ONE_OFF_LOCK_PATH/owner"
-      rmdir "$ONE_OFF_LOCK_PATH" 2>/dev/null || true
-      if [ -d "$ONE_OFF_LOCK_PATH" ]; then
-        echo "== lock $ONE_OFF_LOCK_PATH released $(date '+%H:%M:%S') but still present: lock free at the end: NO"
-      else
-        echo "== lock $ONE_OFF_LOCK_PATH released $(date '+%H:%M:%S'): lock free at the end: yes"
-      fi
-      ;;
-    *) echo "== lock $ONE_OFF_LOCK_PATH is no longer this one-off's (owner: ${owner:-none}): left alone" ;;
-  esac
+  if lock_release_mine "$ONE_OFF_LOCK_PATH" "$ONE_OFF_ID"; then
+    if [ -d "$ONE_OFF_LOCK_PATH" ]; then
+      echo "== lock $ONE_OFF_LOCK_PATH released $(date '+%H:%M:%S') but still present: lock free at the end: NO"
+    else
+      echo "== lock $ONE_OFF_LOCK_PATH released $(date '+%H:%M:%S'): lock free at the end: yes"
+    fi
+  else
+    echo "== lock $ONE_OFF_LOCK_PATH is no longer this one-off's (owner: ${LOCK_RELEASE_OWNER:-none}): left alone"
+  fi
 }
 
 # tunnel_hold <seconds>: asks the open connection every <seconds> whether it is still up, and dies

@@ -58,7 +58,6 @@ Q=${QUEUE_DIR:-$ROOT/.check-queue}
 TICK=${QUEUE_TICK:-30}
 POLL=${QUEUE_POLL:-2}
 STALE_S=${QUEUE_STALE_S:-90}
-LOAD_MAX=8
 LOGGED=$OPS_DIR/logged.sh
 SEEN_PATTERN='^RED |^ *(FAIL|×) |^--- FAIL:|^FAIL[[:space:]]|^coverage: these lines|^ +[^ ]+\.go:([0-9]+(-[0-9]+)?| no test loads it)$|^== (only|look|refused): |ERROR: Coverage|^ *[^|]+\|( *[0-9.]+ *\|){4} *[0-9]|^\[warn\] |^✖ [0-9]+ problems?|^/[^ ]+\.(ts|tsx|js|jsx|mjs|cjs)$|^Unused |^Unlisted '
 # the keys a request may hold, and the values the state below keeps
@@ -574,32 +573,22 @@ runner_lock_take() {
 }
 # shellcheck disable=SC2329 # cleanup_extra calls it
 runner_lock_release() {
-  local owner
   [ "$RUNNER_HELD" = yes ] || return 0
   RUNNER_HELD=no
-  owner=$(cat "$Q/runner.lock/owner" 2>/dev/null || true)
-  case " $owner " in
-    *" id=$RUNNER_ID "*)
-      rm -f "$Q/runner.lock/owner"
-      rmdir "$Q/runner.lock" 2>/dev/null || true
-      echo "== runner lock released $(date '+%H:%M:%S')"
-      ;;
-    *) echo "== the runner lock is no longer this runner's (owner: ${owner:-none}): left alone" ;;
-  esac
+  if lock_release_mine "$Q/runner.lock" "$RUNNER_ID"; then
+    echo "== runner lock released $(date '+%H:%M:%S')"
+  else
+    echo "== the runner lock is no longer this runner's (owner: ${LOCK_RELEASE_OWNER:-none}): left alone"
+  fi
 }
 shared_release() {
-  local owner
   [ "$SHARED_HELD" = yes ] || return 0
   SHARED_HELD=no
-  owner=$(cat "$SHARED_LOCK/owner" 2>/dev/null || true)
-  case " $owner " in
-    *" id=$SHARED_ID "*)
-      rm -f "$SHARED_LOCK/owner"
-      rmdir "$SHARED_LOCK" 2>/dev/null || true
-      echo "== shared lock $SHARED_LOCK released $(date '+%H:%M:%S'): lock free at the end: $([ -d "$SHARED_LOCK" ] && echo NO || echo yes)"
-      ;;
-    *) echo "== the shared lock $SHARED_LOCK is no longer this runner's (owner: ${owner:-none}): left alone" ;;
-  esac
+  if lock_release_mine "$SHARED_LOCK" "$SHARED_ID"; then
+    echo "== shared lock $SHARED_LOCK released $(date '+%H:%M:%S'): lock free at the end: $([ -d "$SHARED_LOCK" ] && echo NO || echo yes)"
+  else
+    echo "== the shared lock $SHARED_LOCK is no longer this runner's (owner: ${LOCK_RELEASE_OWNER:-none}): left alone"
+  fi
 }
 locks_release() {
   shared_release
@@ -620,7 +609,7 @@ take_shared() {
       '' | *[!0-9.]*) REFUSE_WHY="the Mac's load could not be read from uptime (got '$(show "$load")'): not taking the shared lock"; return 2 ;;
     esac
     busy=''
-    if ! awk -v l="$load" -v m="$LOAD_MAX" 'BEGIN { exit !(l < m) }'; then
+    if ! load_under "$load"; then
       busy="the one-minute load $load is not under $LOAD_MAX"
     elif mkdir "$SHARED_LOCK" 2>/dev/null; then
       lock_owner_line "$SHARED_ID" "$COPY_DIR/ops/check-queue.sh" "$LOG" >"$SHARED_LOCK/owner"
