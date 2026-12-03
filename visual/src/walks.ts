@@ -1130,7 +1130,11 @@ export const WALKS: Walk[] = [
         scene: {
           path: '/operator/passkeys',
           operator: true,
-          steps: [{ press: 'person.moreActs' }, { press: 'passkey.rename' }],
+          steps: [
+            { press: 'person.moreActs' },
+            { press: 'passkey.rename' },
+            { see: 'passkey.renameTitle' },
+          ],
         },
         sentence: {
           en: 'A passkey renamed from its ⋯ menu: one box holding its name',
