@@ -349,7 +349,7 @@ export const vi: Dictionary = {
     colSignedIn: 'Hoạt động gần nhất',
     you: 'Bạn',
     addedLine: 'Thêm bởi {{by}} · {{day}}',
-    invited: 'Đang chờ nhận lời mời',
+    invited: 'Chờ nhận lời mời',
     active: 'Đang hoạt động',
     terminal: 'Dòng lệnh',
     newTitle: 'Thêm quản trị viên',
