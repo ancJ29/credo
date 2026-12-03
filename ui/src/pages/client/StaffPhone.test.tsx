@@ -30,7 +30,7 @@ const sheet = async () => within(await screen.findByRole('dialog'));
 const phone = async (path: string, over: Parameters<typeof openApp>[1] = {}) => {
   atWidth('phone');
   const opened = openApp(path, over);
-  await screen.findByRole('radiogroup', { name: words.staff.status });
+  await screen.findByRole('group', { name: words.staff.filters });
   return opened;
 };
 
@@ -103,30 +103,50 @@ describe('the staff list on a phone', () => {
     expect(screen.queryByRole('textbox')).toBeNull();
   });
 
-  it('draws the status as a switch with its live counts, working first; “locked” shows the people who left, and a PC’s “all” in the address reads as working', async () => {
+  it('draws the status as the last chip, reading its name on the working side; its sheet has the two sides with their live counts and no “all”, and “locked” shows the people who left and sets the chip', async () => {
     await phone('/staff');
 
-    const working = screen.getByRole<HTMLInputElement>('radio', {
-      name: `${words.staff.statusActive} 7`,
-    });
-    expect(working.checked).toBe(true);
-    expect(screen.getByRole('radio', { name: `${words.staff.statusInactive} 1` })).toBeTruthy();
-    await user.click(screen.getByText(words.staff.statusInactive));
+    expect(screen.queryByRole('radiogroup', { name: words.staff.status })).toBeNull();
+    const chips = within(screen.getByRole('group', { name: words.staff.filters })).getAllByRole(
+      'button',
+    );
+    expect(chips[chips.length - 1].textContent).toBe(words.staff.status);
+    expect(chips[chips.length - 1].getAttribute('data-set')).toBe('false');
+    await user.click(chip(words.staff.status));
+    let inside = await sheet();
+    expect(inside.getAllByRole('radio').map((radio) => radio.textContent)).toEqual([
+      `${words.staff.statusActive}7`,
+      `${words.staff.statusInactive}1`,
+    ]);
+    expect(inside.queryByRole('radio', { name: words.staff.pickAll })).toBeNull();
+    expect(
+      inside
+        .getByRole<HTMLElement>('radio', { name: words.staff.statusActive })
+        .getAttribute('aria-checked'),
+    ).toBe('true');
+    await user.click(inside.getByRole('radio', { name: words.staff.statusInactive }));
     await waitFor(() => expect(people()).toEqual(['HHHoàng Gia HuyNhân viên']));
     expect(headers()).toEqual(['Kho · 1']);
+    const set = chip(words.staff.status);
+    expect(set.textContent).toBe(words.staff.statusInactive);
+    expect(set.getAttribute('data-set')).toBe('true');
+    await user.click(set);
+    inside = await sheet();
+    expect(
+      inside
+        .getByRole<HTMLElement>('radio', { name: words.staff.statusInactive })
+        .getAttribute('aria-checked'),
+    ).toBe('true');
   });
 
   it('reads “all” in the address as working, leaving the address alone', async () => {
     await phone('/staff?status=all');
 
     expect(people()).toHaveLength(7);
-    expect(
-      screen.getByRole<HTMLInputElement>('radio', { name: `${words.staff.statusActive} 7` })
-        .checked,
-    ).toBe(true);
+    expect(chip(words.staff.status).getAttribute('data-set')).toBe('false');
   });
 
-  it('draws the department, the position and each choice field of the company as a chip, in that order, each named by the filter', async () => {
+  it('draws the department, the position, each choice field of the company and the status as a chip, in that order, each named by the filter', async () => {
     await phone('/staff');
 
     const chips = within(screen.getByRole('group', { name: words.staff.filters })).getAllByRole(
@@ -136,6 +156,7 @@ describe('the staff list on a phone', () => {
       words.staff.filterDepartment,
       words.staff.filterPosition,
       'Contract type',
+      words.staff.status,
     ]);
     expect(chips.every((one) => one.getAttribute('data-set') === 'false')).toBe(true);
   });
@@ -235,7 +256,12 @@ describe('the staff list on a phone', () => {
         })),
     });
 
-    expect(screen.queryByRole('group', { name: words.staff.filters })).toBeNull();
+    // only the status chip is left
+    expect(
+      within(screen.getByRole('group', { name: words.staff.filters }))
+        .getAllByRole('button')
+        .map((one) => one.textContent),
+    ).toEqual([words.staff.status]);
     expect(headers()).toEqual([`${words.staff.noDepartment} · 7`]);
   });
 
@@ -328,10 +354,7 @@ describe('the staff list on a phone', () => {
 
     expect(screen.queryByRole('textbox')).toBeNull();
     expect(chip(words.staff.filterDepartment).getAttribute('data-set')).toBe('false');
-    expect(
-      screen.getByRole<HTMLInputElement>('radio', { name: `${words.staff.statusInactive} 1` })
-        .checked,
-    ).toBe(true);
+    expect(chip(words.staff.status).getAttribute('data-set')).toBe('true');
     expect(screen.queryByText(/^Showing/)).toBeNull();
   });
 
@@ -398,10 +421,7 @@ describe('the staff list on a phone', () => {
 
     await waitFor(() => expect(people()).toEqual(['HHHoàng Gia HuyNhân viên']));
     expect(chip(words.staff.filterDepartment).getAttribute('data-set')).toBe('false');
-    expect(
-      screen.getByRole<HTMLInputElement>('radio', { name: `${words.staff.statusInactive} 1` })
-        .checked,
-    ).toBe(true);
+    expect(chip(words.staff.status).getAttribute('data-set')).toBe('true');
   });
 
   it('groups the people by department in Vietnamese order, none last, each by name; a row says the position then the short name in quotes, or a placeholder; no code, no department, no phone', async () => {
@@ -436,7 +456,7 @@ describe('the staff list on a phone', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
     await user.click(screen.getByRole('link', { name: words.staff.back }));
 
-    await screen.findByRole('radiogroup', { name: words.staff.status });
+    await screen.findByRole('group', { name: words.staff.filters });
     expect(people()).toEqual(['BABùi Ngọc Anh' + words.staff.noPosition]);
     expect(chip(words.staff.filterDepartment).getAttribute('data-set')).toBe('true');
   });
@@ -519,7 +539,7 @@ describe('the staff list on a phone', () => {
     openApp('/staff', { noStaff: true });
 
     expect(await screen.findByText(words.staff.emptyTitle)).toBeTruthy();
-    expect(screen.queryByRole('radiogroup')).toBeNull();
+    expect(screen.queryByRole('group', { name: words.staff.filters })).toBeNull();
     expect(screen.queryByRole('button', { name: words.staff.searchOpen })).toBeNull();
   });
 

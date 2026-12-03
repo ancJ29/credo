@@ -22,7 +22,6 @@ import { FilterBar, type BarFilter } from '../../components/molecules/FilterBar'
 import { FilterChips } from '../../components/molecules/FilterChips';
 import { PullMark } from '../../components/atoms/PullMark';
 import { SearchBox } from '../../components/atoms/SearchBox';
-import { SideSwitch } from '../../components/atoms/SideSwitch';
 import { RecordList, type RecordItem } from '../../components/organisms/RecordList';
 import {
   IconEye,
@@ -628,6 +627,19 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
       },
     ];
   };
+  const sides = countsByStatus(everyone, seen, shownBy);
+  // A phone's last chip: the status, working (the default, so it reads its name) or locked (set). Never "all", and "Bỏ lọc" never clears it.
+  const statusChip: PhoneChip = {
+    key: 'status',
+    label: t('staff.status'),
+    value: seen.status === 'inactive' ? t('staff.statusInactive') : undefined,
+    choices: [
+      { value: 'active', label: t('staff.statusActive'), count: sides.active },
+      { value: 'inactive', label: t('staff.statusInactive'), count: sides.inactive },
+    ],
+    chosen: seen.status,
+    patch: (value) => ({ status: value as Status }),
+  };
   const phoneChips: PhoneChip[] = loaded.data
     ? [
         ...unitChip(
@@ -641,7 +653,7 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
         ...columns.filter((field) => field.kind !== 'choice').flatMap(setChip),
       ]
     : [];
-  const picked = picking && phoneChips.find((chip) => chip.key === picking.key);
+  const picked = picking && [...phoneChips, statusChip].find((chip) => chip.key === picking.key);
   const phoneNarrowed =
     phoneChips.some((chip) => chip.value !== undefined) || criteria.q.trim() !== '';
   // Above a phone: the same foot as a phone's, while the search, a department, a position, a value or a formula narrows (never the status or the sort).
@@ -651,7 +663,6 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
     criteria.position !== '' ||
     Object.values(criteria.values).some((chosen) => chosen.length > 0) ||
     Object.values(criteria.formulas).some((typed) => typed.trim() !== '');
-  const sides = countsByStatus(everyone, seen, shownBy);
   // The foot: the shown over everyone in the status chosen (every person under "all").
   const inStatus = everyone.filter(
     (person) => seen.status === 'all' || person.archived === (seen.status === 'inactive'),
@@ -792,26 +803,15 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
   const phoneBody = (
     <Stack gap="xs">
       <PullMark offset={refreshing} checking={pulled} label={t('common.copyRefresh')} />
-      <SideSwitch
-        label={t('staff.status')}
-        value={seen.status}
-        sides={[
-          { value: 'active', label: t('staff.statusActive'), count: sides.active },
-          { value: 'inactive', label: t('staff.statusInactive'), count: sides.inactive },
-        ]}
-        onChange={(status) => narrow({ status: status as Status })}
+      <FilterChips
+        label={t('staff.filters')}
+        chips={[...phoneChips, statusChip].map(({ key, label, value }) => ({
+          key,
+          label,
+          value,
+          onClick: () => setPicking({ key, opened: true }),
+        }))}
       />
-      {phoneChips.length > 0 && (
-        <FilterChips
-          label={t('staff.filters')}
-          chips={phoneChips.map(({ key, label, value }) => ({
-            key,
-            label,
-            value,
-            onClick: () => setPicking({ key, opened: true }),
-          }))}
-        />
-      )}
       {people.length === 0 ? (
         phoneNarrowed ? (
           noMatch

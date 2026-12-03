@@ -874,7 +874,7 @@ export const ENTRIES: Entry[] = [
       'A kind’s records in ListTable, any other table in DataTable.',
       'A status as a StatusBadge column.',
       'Empty said by PageState with its add.',
-      'At the phone’s width, from the phone’s parts: ListHead (the title, the search behind its icon, the add as the brand’s icon), SideSwitch with live counts for a status that splits the list, one FilterChip a filter in FilterChips, each opening a PickerSheet that applies at once, GroupedList of ListRows with their acts on a left swipe, a pull from the top to refresh, and a foot with “Clear filters” while anything narrows.',
+      'At the phone’s width, from the phone’s parts: ListHead (the title, the search behind its icon, the add as the brand’s icon), one FilterChip a filter in FilterChips (the status, working or locked, is the last chip, its sheet showing each side with its live count), each opening a PickerSheet that applies at once, GroupedList of ListRows with their acts on a left swipe, a pull from the top to refresh, and a foot with “Clear filters” while anything narrows.',
       'A switch that changes a record asks first: a press opens the confirm and the switch stays as it was until it is confirmed.',
     ],
     states: ListPageStates,
@@ -1663,7 +1663,7 @@ export const ENTRIES: Entry[] = [
     name: 'ColumnMenu',
     kind: 'Lists',
     description:
-      'The small button after a column’s heading and the dropdown it opens, as Excel’s: a sort (A to Z, Z to A, none), or a filter by values (a search and a ticked list) or by a formula such as >=01/01/2025. The button is grey at rest and takes the theme’s colour, its name saying so, while something is set; the ticks are a draft that Apply keeps.',
+      'The small button after a column’s heading: a sort, one icon pressed to turn the order on to A to Z, Z to A, then none (an arrow up or down while set, a tooltip naming it), or a filter by values (a search and a ticked list) or by a formula such as >=01/01/2025. The button is grey at rest and takes the theme’s colour, its name saying so, while something is set; the ticks are a draft that Apply keeps.',
     props:
       'column: string · sort?: SortState · onSort?: (next: SortState) => void · values?: ColumnValues · onValues?: (chosen: string[]) => void · formula?: ColumnFormula · onFormula?: (typed: string) => void',
     useWhen: [
@@ -2022,12 +2022,10 @@ export const ENTRIES: Entry[] = [
     description:
       'One filter of a list as a chip: its name and a chevron while nothing is chosen ("Department ▾"), a check, the choice’s words and the chevron once one is ("✓ Warehouse ▾", in the brand’s tint), so the filter’s state is read without opening it. Pressing it asks the screen to open the filter’s sheet. It is 44 px tall, and a reader of the screen hears its name with the choice.',
     props: 'label: string · value?: string · onClick: () => void',
-    useWhen: ['A phone’s list can be narrowed by a filter that is not its status: one chip each.'],
-    dontUseWhen: [
-      'The list’s status, which splits it in two: that is SideSwitch’s.',
-      'A filter on a tablet or a PC, where the page has room for a select.',
+    useWhen: [
+      'A phone’s list can be narrowed by a filter, its status the last of them: one chip each.',
     ],
-    instead: 'SideSwitch',
+    dontUseWhen: ['A filter on a tablet or a PC, where the page has room for a select.'],
     states: FilterChipStates,
   },
   {

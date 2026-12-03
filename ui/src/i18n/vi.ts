@@ -671,9 +671,6 @@ export const vi: Dictionary = {
     sortByDown: 'Sắp xếp theo {{column}} (Z → A)',
     filterBy: 'Lọc theo {{column}}',
     filterByOn: 'Lọc theo {{column}} (đang lọc)',
-    sortUp: 'Sắp xếp A → Z',
-    sortDown: 'Sắp xếp Z → A',
-    sortOff: 'Bỏ sắp xếp',
     search: 'Tìm giá trị',
     all: '(Chọn tất cả)',
     noValue: 'Không có giá trị phù hợp',
@@ -688,7 +685,6 @@ export const vi: Dictionary = {
     sortedUp: '{{column}} A → Z',
     sortedDown: '{{column}} Z → A',
     resize: 'Đổi độ rộng cột {{name}}',
-    resetWidths: 'Đặt lại độ rộng cột',
     chosen: '{{count}} đã chọn',
   },
   addPerson: {

@@ -1278,8 +1278,9 @@ describe('the list and its address', () => {
     await screen.findAllByText('Nguyễn Thị Lan');
     expect(shownNames()[0]).toBe('Nguyễn Thị Lan');
 
+    // two presses: A to Z, then Z to A
     await user.click(screen.getByRole('button', { name: column('sortBy', 'Staff') }));
-    await user.click(screen.getByRole('menuitem', { name: words.column.sortDown }));
+    await user.click(screen.getByRole('button', { name: column('sortByUp', 'Staff') }));
     expect(shownNames()).toEqual([
       'Võ Thanh Tùng',
       'Trần Văn Hùng',
@@ -1292,9 +1293,8 @@ describe('the list and its address', () => {
     await waitFor(() => expect(address()).toBe('/staff?sort=-name'));
     expect(screen.getByRole('button', { name: column('sortByDown', 'Staff') })).toBeTruthy();
 
-    // the person's own menu puts the order back
+    // one more press puts the order back
     await user.click(screen.getByRole('button', { name: column('sortByDown', 'Staff') }));
-    await user.click(screen.getByRole('menuitem', { name: words.column.sortOff }));
     await waitFor(() => expect(address()).toBe('/staff'));
     expect(shownNames()[0]).toBe('Nguyễn Thị Lan');
 
@@ -1302,14 +1302,15 @@ describe('the list and its address', () => {
     await user.click(
       screen.getByRole('button', { name: column('sortBy', 'Department · Position') }),
     );
-    await user.click(screen.getByRole('menuitem', { name: words.column.sortUp }));
     await waitFor(() => expect(address()).toBe('/staff?sort=unit'));
     expect(screen.getByRole('button', { name: column('sortBy', 'Staff') })).toBeTruthy();
     expect(shownNames().at(-1)).toBe('Bùi Ngọc Anh');
     await user.click(
       screen.getByRole('button', { name: column('sortByUp', 'Department · Position') }),
     );
-    await user.click(screen.getByRole('menuitem', { name: words.column.sortOff }));
+    await user.click(
+      screen.getByRole('button', { name: column('sortByDown', 'Department · Position') }),
+    );
     await waitFor(() => expect(address()).toBe('/staff'));
     expect(shownNames()[0]).toBe('Nguyễn Thị Lan');
   });
@@ -1478,7 +1479,7 @@ describe('the list and its address', () => {
   it('12: on a phone the values and the formula are chips, the sort set by a PC is not shown, and “Clear filters” takes the chips away and keeps the sort in the address', async () => {
     atWidth('phone');
     appAt('/staff?sort=name&f.contract=probation&f.contract=%7E&c.started=%3E%3D01%2F01%2F2024');
-    await screen.findByRole('radiogroup', { name: words.staff.status });
+    await screen.findByRole('group', { name: words.staff.filters });
 
     expect(
       screen.getByRole('button', { name: /^Contract type: Probation, No contract type$/ }),

@@ -4,7 +4,6 @@ import { Link, useLocation } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { draw } from '../../../tests/render';
 import { TOKENS, WEIGHTS } from '../../design-system/tokens';
-import { ColumnMenu } from './ColumnMenu';
 import { leastWidth } from '../atoms/columnWidths';
 import { DataTable } from './DataTable';
 
@@ -291,30 +290,6 @@ describe('DataTable', () => {
       fireEvent.keyDown(grip('Product'), { key: 'ArrowRight' });
       expect(widthOf('Product')).not.toBe('');
       refuse.mockRestore();
-    });
-
-    it('a column menu in the table has the one entry that puts every width back, off while none is set', async () => {
-      draw(
-        <DataTable
-          columns={[
-            { heading: 'Product', control: <ColumnMenu column="Product" sort={null} /> },
-            { heading: 'Qty' },
-          ]}
-          rows={body}
-          storeAs={KEY}
-        />,
-      );
-      await userEvent.click(screen.getByRole('button', { name: 'Sort by Product' }));
-      expect(
-        screen.getByRole('menuitem', { name: 'Reset column widths' }).getAttribute('data-disabled'),
-      ).toBe('true');
-      await userEvent.keyboard('{Escape}');
-
-      fireEvent.keyDown(grip('Qty'), { key: 'ArrowRight' });
-      await userEvent.click(screen.getByRole('button', { name: 'Sort by Product' }));
-      await userEvent.click(screen.getByRole('menuitem', { name: 'Reset column widths' }));
-      expect(window.localStorage.getItem(KEY)).toBeNull();
-      expect(widthOf('Qty')).toBe('');
     });
   });
 });

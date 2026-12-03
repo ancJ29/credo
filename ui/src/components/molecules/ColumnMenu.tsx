@@ -3,28 +3,26 @@ import {
   ActionIcon,
   Checkbox,
   Group,
-  Menu,
   Popover,
   ScrollArea,
   Stack,
   Text,
   TextInput,
+  Tooltip,
 } from '@mantine/core';
 import {
+  IconArrowDown,
+  IconArrowUp,
   IconArrowsSort,
-  IconCheck,
   IconFilter,
   IconFilterFilled,
-  IconSortAscendingLetters,
-  IconSortDescendingLetters,
 } from '@tabler/icons-react';
-import { useContext, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ICON_SIZES, ROLES, TYPE, WEIGHTS } from '../../design-system/tokens';
 import { ActionButton } from '../atoms/ActionButton';
-import { ColumnWidths } from '../atoms/columnWidths';
 
-/** The small button after a column’s heading and the dropdown it opens, as Excel’s: a sort (A to Z, Z to A, none), or a filter by values (a search and a ticked list) or by a formula such as >=01/01/2025. The button is grey at rest and takes the theme’s colour, its name saying so, while something is set; the ticks are a draft that Apply keeps. */
+/** The small button after a column’s heading: a sort, one icon pressed to turn the order on to A to Z, Z to A, then none (an arrow up or down while set, a tooltip naming it), or a filter by values (a search and a ticked list) or by a formula such as >=01/01/2025. The button is grey at rest and takes the theme’s colour, its name saying so, while something is set; the ticks are a draft that Apply keeps. */
 export function ColumnMenu({
   column,
   sort,
@@ -44,8 +42,6 @@ export function ColumnMenu({
 }) {
   const { t } = useTranslation();
   const [opened, setOpened] = useState(false);
-  // In a table whose columns resize, a sort's menu holds the one entry that puts every width back; a filter's popover holds none, it is not where widths belong.
-  const widths = useContext(ColumnWidths);
   const set =
     sort !== undefined ? sort !== null : (values?.chosen.length ?? 0) > 0 || !!formula?.typed;
   const name =
@@ -62,9 +58,9 @@ export function ColumnMenu({
   const mark =
     sort !== undefined
       ? sort === 'up'
-        ? IconSortAscendingLetters
+        ? IconArrowUp
         : sort === 'down'
-          ? IconSortDescendingLetters
+          ? IconArrowDown
           : IconArrowsSort
       : set
         ? IconFilterFilled
@@ -81,41 +77,20 @@ export function ColumnMenu({
     </ActionIcon>
   );
   if (sort !== undefined) {
-    const pick = (next: SortState, words: string, shown: SortState) => (
-      <Menu.Item
-        leftSection={sort === shown ? <IconCheck size={ICON_SIZES.field} /> : undefined}
-        onClick={() => onSort?.(next)}
-      >
-        {words}
-      </Menu.Item>
-    );
+    // A press turns the order on to the next: none, A to Z, Z to A, none.
+    const next: SortState = sort === null ? 'up' : sort === 'up' ? 'down' : null;
     return (
-      <Menu
-        position="bottom-start"
-        withinPortal={false}
-        floatingStrategy="fixed"
-        width={MENU_WIDTH}
-      >
-        <Menu.Target>{button}</Menu.Target>
-        <Menu.Dropdown style={DROPDOWN_TEXT}>
-          {pick('up', t('column.sortUp'), 'up')}
-          {pick('down', t('column.sortDown'), 'down')}
-          {sort !== null && (
-            <>
-              <Menu.Divider />
-              {pick(null, t('column.sortOff'), null)}
-            </>
-          )}
-          {widths && (
-            <>
-              <Menu.Divider />
-              <Menu.Item disabled={!widths.custom} onClick={widths.reset}>
-                {t('column.resetWidths')}
-              </Menu.Item>
-            </>
-          )}
-        </Menu.Dropdown>
-      </Menu>
+      <Tooltip label={name} withArrow>
+        <ActionIcon
+          variant="subtle"
+          size={ICON_SIZES.button}
+          aria-label={name}
+          c={set ? ROLES['brand-text'] : ROLES['text-muted']}
+          onClick={() => onSort?.(next)}
+        >
+          <Mark size={ICON_SIZES.inline} />
+        </ActionIcon>
+      </Tooltip>
     );
   }
   const close = () => setOpened(false);

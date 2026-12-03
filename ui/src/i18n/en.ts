@@ -673,9 +673,6 @@ export const en = {
     sortByDown: 'Sort by {{column}} (Z → A)',
     filterBy: 'Filter by {{column}}',
     filterByOn: 'Filter by {{column}} (filtered)',
-    sortUp: 'Sort A → Z',
-    sortDown: 'Sort Z → A',
-    sortOff: 'Clear sort',
     search: 'Search values',
     all: '(Select all)',
     noValue: 'No matching values',
@@ -690,7 +687,6 @@ export const en = {
     sortedUp: '{{column}} A → Z',
     sortedDown: '{{column}} Z → A',
     resize: 'Resize column {{name}}',
-    resetWidths: 'Reset column widths',
     chosen: '{{count}} chosen',
   },
   addPerson: {
