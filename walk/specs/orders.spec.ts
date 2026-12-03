@@ -263,7 +263,9 @@ async function walk(page: Page, language: Language, width: number) {
   // 2. A new order: a customer, two products at their prices, the total.
   await open(page, language, { path: '/orders/new' });
   await expect(title(words.orders.newTitle)).toBeVisible();
-  await expect(page.getByRole('option', { name: /^KH-001/ })).toBeAttached();
+  // The form is drawn only once the customers and the products are in, and its select draws its
+  // options only while open: so the select itself is the sign the lists have loaded.
+  await expect(page.getByRole('combobox', { name: exactly(words.orders.customer) })).toBeVisible();
   await choose(words.orders.customer, customerChoice('KH-001'));
   await line(productChoice('VT-001'), '40');
   await line(productChoice('VT-002'), '3');
