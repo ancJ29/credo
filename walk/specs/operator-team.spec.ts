@@ -7,7 +7,8 @@ import { required, shot, userMenuRow, virtualAuthenticator, WIDTHS } from '../su
 /**
  * The walk of the console's operators: six screens, each in Vietnamese and in English at the three
  * widths (6 × 2 × 3 = 36), numbered 1 to 6 as the plans name them; the delete, screen 5, is walked
- * last, since it leaves the roster without the data set's colleague. The `team-fake` project runs
+ * second to last, since it leaves the roster without the data set's colleague, and the add, screen 3,
+ * last, since on the stack its added name stays in the list that 4 and 5 draw behind their confirms. The `team-fake` project runs
  * it on `pnpm fake -- …`, the UI alone over the data set, whose fake authenticator and fake join link
  * are invented, and keeps the pictures as the full run's reference. Each screen opens at an address
  * of its own. The words come from the app's own dictionaries.
@@ -97,13 +98,6 @@ async function walk(page: Page, language: Language, width: number) {
   await unfocus();
   await at('tm-2-name');
 
-  // 3. Added: the join link, once, to send. The stack's is minted, so masked.
-  await open(page, language, NEW);
-  await nameBox().fill(NAME);
-  await press(words.team.make);
-  await expect(title(words.team.addedTitle)).toBeVisible();
-  await at('tm-3-added', [page.getByRole('textbox', { name: exactly(words.team.link) })]);
-
   // 4. A new link for the active colleague, asked in a confirm over the list, shown once. The stack's is minted, so masked.
   await open(page, language, LIST);
   await askFor(words.team.replaceLink);
@@ -121,7 +115,7 @@ async function walk(page: Page, language: Language, width: number) {
   await unfocus();
   await at('tm-6-taken');
 
-  // 5. Deleting the colleague, walked last: the confirm over the list says what goes, one touch, and the list comes
+  // 5. Deleting the colleague, walked after all but the add: the confirm over the list says what goes, one touch, and the list comes
   // back without them.
   await open(page, language, LIST);
   await askFor(words.team.delete);
@@ -132,6 +126,15 @@ async function walk(page: Page, language: Language, width: number) {
   await expect(title(words.nav.operators)).toBeVisible();
   await expect(page.getByText(DEMO_INVITED_NAME, { exact: true }).first()).toBeVisible();
   await expect(page.getByText(DEMO_TEAM[1].name, { exact: true })).toHaveCount(0);
+
+  // 3. Added: the join link, once, to send. The stack's is minted, so masked. Walked last: on the
+  // stack the added name stays in the list, which 4 and 5 draw behind their confirms and which must
+  // be the data set's there, as on the fake.
+  await open(page, language, NEW);
+  await nameBox().fill(NAME);
+  await press(words.team.make);
+  await expect(title(words.team.addedTitle)).toBeVisible();
+  await at('tm-3-added', [page.getByRole('textbox', { name: exactly(words.team.link) })]);
 }
 
 for (const [device, width] of Object.entries(WIDTHS)) {
