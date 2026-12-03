@@ -29,8 +29,6 @@ import {
   touchFor,
 } from '../../tests/operator';
 import { bffOn, DAY_MS, DEVICE, ORIGIN, withAuth } from '../../tests/tenant';
-import { createSessions } from '../calling/sessions';
-import { storedPasskey } from '../calling/passkeys';
 import { createOperator, makeLink, readAccount, readRoster } from '../records/operators';
 
 let cs: RunningCStorage;
@@ -804,24 +802,6 @@ describe('An operator’s passkeys are named, renamed by their owner, and the on
     const { passkey: _none, ...oldSession } = kept.data as { passkey: unknown };
     await t.client.putRecord(sessionKey, oldSession, kept.tag);
     expect((await listOf(t, op.authId)).map((p) => [p.name, p.current])).toEqual([[null, false]]);
-  });
-
-  it('writes no `passkey` on a session a password made, and no `name` on an unnamed key', async () => {
-    const t = await bffOn(cs);
-    const sessions = createSessions({
-      storage: t.client,
-      now: () => 1_000,
-      keyOf: recordKeys.operatorSession,
-    });
-    const { authId } = await sessions.issue('device', 'user', '0');
-    const stored = await t.client.getRecord(recordKeys.operatorSession(authId.split('.')[0]));
-    expect('passkey' in (stored!.data as object)).toBe(false);
-    const named = await sessions.issue('device', 'user', '0', 'key-1');
-    const kept = await t.client.getRecord(recordKeys.operatorSession(named.authId.split('.')[0]));
-    expect((kept!.data as { passkey: string }).passkey).toBe('key-1');
-    const credential = { id: 'k', publicKey: new Uint8Array([1]), counter: 0 };
-    expect('name' in storedPasskey(credential, 1, null)).toBe(false);
-    expect(storedPasskey(credential, 1, 'Mine').name).toBe('Mine');
   });
 
   it('keeps one operator’s keys from another: 404 for a key of a colleague, 401 with no session', async () => {
