@@ -465,7 +465,10 @@ describe('the operator’s page', () => {
   });
 
   it('review later 2: the device is signed out at once, while the service has not yet answered the call', async () => {
-    const { api, device } = setup({ operatorSignOut: vi.fn(() => new Promise<void>(() => {})) }, signedIn);
+    const { api, device } = setup(
+      { operatorSignOut: vi.fn(() => new Promise<void>(() => {})) },
+      signedIn,
+    );
     await makeAClient();
 
     await userEvent.click(screen.getByRole('button', { name: 'operator' }));

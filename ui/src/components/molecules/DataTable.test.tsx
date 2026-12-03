@@ -273,7 +273,9 @@ describe('DataTable', () => {
         return (
           <>
             <button onClick={() => setOn(!on)}>Toggle</button>
-            {on && <DataTable columns={two} rows={body} widths={store.widths} onWidths={store.keep} />}
+            {on && (
+              <DataTable columns={two} rows={body} widths={store.widths} onWidths={store.keep} />
+            )}
           </>
         );
       }

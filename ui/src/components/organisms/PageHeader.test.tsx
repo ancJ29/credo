@@ -219,7 +219,9 @@ describe('PageHeader', () => {
       true,
     );
 
-    const row = within(body).getByRole('heading', { name: 'Add passkey' }).closest('.mantine-Group-root');
+    const row = within(body)
+      .getByRole('heading', { name: 'Add passkey' })
+      .closest('.mantine-Group-root');
     expect(row).not.toBeNull();
     expect(within(row as HTMLElement).getByRole('link', { name: 'More' })).toBeDefined();
     leave();
