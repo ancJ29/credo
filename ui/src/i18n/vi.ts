@@ -1024,13 +1024,9 @@ export const vi: Dictionary = {
   },
   import: {
     title: 'Nhập danh sách nhân viên từ Excel',
-    pcOnly:
-      'Nhập từ Excel chỉ làm trên máy tính. Hãy mở trang này trên máy tính, hoặc kéo rộng cửa sổ trình duyệt.',
-    intro:
-      'Tải tệp mẫu, điền dữ liệu, chọn tệp và kiểm tra kỹ từng dòng. Dữ liệu chỉ được lưu khi bạn bấm xác nhận thêm nhân viên.',
+    pcOnly: 'Nhập từ Excel chỉ dùng được trên máy tính.',
+    intro: 'Chưa lưu gì cho đến khi bạn xác nhận nhập.',
     template: 'Tải tệp mẫu Excel',
-    templateHint:
-      'Bao gồm các cột chuẩn, danh sách phòng ban và vị trí của công ty, cùng bảng hướng dẫn chi tiết.',
     file: 'Tệp Excel',
     fileHint: 'Định dạng .xlsx hoặc .csv (UTF-8), tối đa 2 MB và 500 dòng.',
     chosen: 'Đã chọn: {{name}}',
@@ -1073,7 +1069,7 @@ export const vi: Dictionary = {
     noName: 'Thiếu cột bắt buộc “{{name}}”. Vui lòng đối chiếu với mẫu và tải lại.',
     noRows: 'Không tìm thấy dòng dữ liệu nào bên dưới tiêu đề.',
     previewTitle: 'Kiểm tra dữ liệu nhập',
-    summary: '{{held}} trên tổng số {{total}} dòng sẵn sàng nhập. {{refused}} dòng có lỗi.',
+    summary: '{{held}} dòng sẵn sàng, {{refused}} dòng lỗi.',
     colRow: 'Dòng',
     colResult: 'Kết quả',
     willAdd: 'Hợp lệ',

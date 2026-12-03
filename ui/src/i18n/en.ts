@@ -1032,13 +1032,9 @@ export const en = {
   },
   import: {
     title: 'Import staff from Excel',
-    pcOnly:
-      'Excel import is available on desktop. Open this page on a computer or widen your browser window.',
-    intro:
-      'Download the template, fill in your data, and upload the file to review before importing. The file is processed locally in your browser.',
+    pcOnly: 'Excel import works on a computer only.',
+    intro: 'Nothing is saved until you confirm the import.',
     template: 'Download template',
-    templateHint:
-      'Includes standard columns, company departments and positions, plus formatting guidelines.',
     file: 'Excel file',
     fileHint: '.xlsx or .csv (UTF-8) format, up to 2 MB and 500 rows.',
     chosen: 'Selected: {{name}}',
@@ -1082,7 +1078,7 @@ export const en = {
     noName: 'Missing required column “{{name}}”. Please check the template headers and re-upload.',
     noRows: 'No data rows found below the header row.',
     previewTitle: 'Review import data',
-    summary: '{{held}} of {{total}} rows ready to import. {{refused}} rows have errors.',
+    summary: '{{held}} rows ready, {{refused}} with errors.',
     colRow: 'Row',
     colResult: 'Status',
     willAdd: 'Ready to import',

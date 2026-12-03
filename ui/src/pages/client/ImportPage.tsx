@@ -17,7 +17,7 @@ import { columnsOf, headingOf, type Problem, type ReadRow, readStaff } from '../
 import { INVALID } from '../../parts/ownFields';
 import { type PageProps, refusal, useLoad } from '../../page';
 import { saveStaffTemplate } from '../../staffTemplate';
-import { TONES, TYPE } from '../../design-system/tokens';
+import { TONES } from '../../design-system/tokens';
 import { ActionButton } from '../../components/atoms/ActionButton';
 import { PageShell } from '../../parts/PageShell';
 import { FormMessage } from '../../components/molecules/FormMessage';
@@ -313,7 +313,6 @@ function ImportForm({
               <ActionButton meaning="other" onClick={() => void saveStaffTemplate(setup, language)}>
                 {t('import.template')}
               </ActionButton>
-              <Text {...TYPE.caption}>{t('import.templateHint')}</Text>
             </Stack>
             <FileInput
               accept=".xlsx,.csv"

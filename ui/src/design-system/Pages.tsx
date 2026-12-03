@@ -715,7 +715,6 @@ function Choose() {
         <Stack gap="lg">
           <Stack gap="xs" align="flex-start">
             <ActionButton meaning="other">{t('import.template')}</ActionButton>
-            <Text {...TYPE.caption}>{t('import.templateHint')}</Text>
           </Stack>
           <TextInput
             type="file"
