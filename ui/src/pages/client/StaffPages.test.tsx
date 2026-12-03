@@ -963,9 +963,8 @@ describe('a person added', () => {
     await press();
     await user.click(await screen.findByRole('button', { name: words.addPerson.open }));
     await user.click(await screen.findByRole('tab', { name: words.person.tab.signIn }));
-    expect(
-      await screen.findByText(words.person.signInReady.replace('{{code}}', 'EMP-0101')),
-    ).toBeTruthy();
+    expect((await screen.findAllByText('EMP-0101')).length).toBeGreaterThan(0);
+    expect(screen.queryByText(words.person.signInNotYet)).toBeNull();
   });
 
   it('A phone is read as it is typed or pasted (+84 as 0, no dashes or spaces), a phone that is not 10 or 11 digits from 0 is said and refuses the add, and a fit one is sent as its digits', async () => {
@@ -1132,9 +1131,7 @@ describe('a person’s page', () => {
     await toTab(words.person.tab.signIn);
     const signIn = await cardOf(words.person.tab.signIn);
     expect(within(signIn).getByText('EMP-0002')).toBeTruthy();
-    expect(
-      within(signIn).getByText(words.person.signInReady.replace('{{code}}', 'EMP-0002')),
-    ).toBeTruthy();
+    expect(within(signIn).queryByText(words.person.signInNotYet)).toBeNull();
     // someone who may change a person changes their details, and no more: no permissions tab
     expect(screen.queryByRole('tab', { name: words.person.tab.permissions })).toBeNull();
     await toTab(words.person.tab.profile);
@@ -1441,7 +1438,7 @@ describe('a person’s page', () => {
     await user.click(inDialog().getByRole('button', { name: words.parts.done }));
     expect(screen.queryByRole('dialog')).toBeNull();
     // the person can sign in now, and the password is on no screen
-    expect(screen.getByText(words.person.signInReady.replace('{{code}}', 'EMP-0007'))).toBeTruthy();
+    expect(screen.queryByText(words.person.signInNotYet)).toBeNull();
     expect(screen.queryByDisplayValue('Abcdef1!')).toBeNull();
 
     // made by the app: the default, with none typed, shown once again as a new one

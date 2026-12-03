@@ -576,7 +576,7 @@ describe('a code changed', () => {
     // the same person, by id: their department is still theirs
     expect(screen.getByText('Kho', { selector: 'p' })).toBeTruthy();
     await user.click(screen.getByRole('tab', { name: words.person.tab.signIn }));
-    expect(screen.getByText(words.person.signInReady.replace('{{code}}', 'NV-12'))).toBeTruthy();
+    expect(screen.queryByText(words.person.signInNotYet)).toBeNull();
   });
 
   it('Details typed before a code change are saved after it, over the version the change made, with no conflict', async () => {

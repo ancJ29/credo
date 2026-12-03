@@ -1120,11 +1120,7 @@ function PersonPasskeys({ asked }: { asked: boolean }) {
         confirm={{
           tone: 'danger',
           icon: <IconFingerprint size={ICON_SIZES.mark} />,
-          lines: [
-            t('person.passkeysSignOut', { name }),
-            t('person.passkeysAgain', { name }),
-            t('person.passkeysGone'),
-          ],
+          lines: [t('person.passkeysSignOut', { name }), t('person.passkeysGone')],
         }}
       />
     </Stack>

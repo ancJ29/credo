@@ -55,13 +55,13 @@ export function PersonSignIn({
             {t(emailActKey(employee.email))}
           </ActionButton>
         )}
-        <Text {...TYPE.caption}>
-          {!ready
-            ? t('person.signInNotYet')
-            : employee.email && fields.email
-              ? t('person.signInReadyEmail', { code: employee.code, email: employee.email })
-              : t('person.signInReady', { code: employee.code })}
-        </Text>
+        {(!ready || (employee.email && fields.email)) && (
+          <Text {...TYPE.caption}>
+            {!ready
+              ? t('person.signInNotYet')
+              : t('person.signInReadyEmail', { code: employee.code, email: employee.email })}
+          </Text>
+        )}
       </SectionCard>
       {passkeys !== null && <PasskeysPanel name={spokenName(employee)} held={passkeys} />}
     </Stack>
