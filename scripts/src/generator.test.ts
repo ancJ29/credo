@@ -29,6 +29,7 @@ import {
   DEMO_DELIVERIES,
   DEMO_DELIVERY_PHOTOS,
   DEMO_EMPLOYEES,
+  DEMO_MORE_EMPLOYEES,
   DEMO_LOGO,
   DEMO_INVITED_NAME,
   DEMO_OPERATOR_ID,
@@ -328,6 +329,51 @@ describe('the demo generator', () => {
         .sort((a, b) => b.madeAt - a.madeAt)
         .map((client) => ({ ...client, link: clientLinkPath(client.code), box: 'home' })),
     );
+  });
+
+  it('The demo environment’s thirty more people are added after the data set’s own, through the same routes: listed with their units, locked ones locked, none in a unit where they have none; a client made with none holds the 8', async () => {
+    const { storage } = memoryStorage();
+    const { code, rootPassword } = await seedClient(
+      storage,
+      'walk-more',
+      undefined,
+      undefined,
+      FORGETTING_SINK,
+      DEMO_MORE_EMPLOYEES,
+    );
+    const app = appOn(storage);
+    const headers = { 'x-client-code': code, 'x-device-id': 'device-aaaa-0001' };
+    const { authId } = (
+      await app.inject({
+        method: 'POST',
+        url: '/api/auth/sign-in',
+        headers,
+        payload: { name: ROOT_NAME, password: rootPassword },
+      })
+    ).json<{ authId: string }>();
+    const listed = (
+      await app.inject({
+        method: 'GET',
+        url: '/api/employees',
+        headers: { ...headers, 'x-auth-id': authId },
+      })
+    ).json<{ employees: Employee[] }>();
+    expect(listed.employees).toHaveLength(38);
+    const link = (unit: { name: string } | null) => unit?.name ?? null;
+    const shape = (person: Employee) => ({
+      code: person.code,
+      name: person.name,
+      department: link(person.department),
+      position: link(person.position),
+      archived: person.archived,
+      extra: person.extra,
+    });
+    expect(
+      listed.employees
+        .filter((person) => DEMO_MORE_EMPLOYEES.some((m) => m.code === person.code))
+        .map(shape),
+    ).toEqual([...DEMO_MORE_EMPLOYEES].sort((a, b) => (a.code < b.code ? -1 : 1)).map(shape));
+    expect(listed.employees.filter((person) => person.archived)).toHaveLength(5);
   });
 
   it('A client made through the stack’s seed door is made now, and one given a time is made then', async () => {

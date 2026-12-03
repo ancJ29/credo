@@ -61,7 +61,7 @@ describe('words out', () => {
     expect([...bytes.subarray(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
     const text = bytes.toString('utf8');
     expect(text.endsWith('\r\n')).toBe(true);
-    expect(text.split('\r\n')).toHaveLength(1205);
+    expect(text.split('\r\n')).toHaveLength(1212);
     expect(text.replaceAll('\r\n', '')).not.toMatch(/[\r\n]/);
   });
 

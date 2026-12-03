@@ -412,6 +412,62 @@ export const DEMO_EMPLOYEES: Employee[] = [
   },
 ];
 
+const MORE_NAMES = [
+  'Nguyễn Văn An',
+  'Trần Thị Bích',
+  'Lê Hoàng Cường',
+  'Phạm Thị Dung',
+  'Huỳnh Minh Đức',
+  'Vũ Thị Giang',
+  'Đỗ Quang Hải',
+  'Ngô Thị Hạnh',
+  'Dương Văn Khánh',
+  'Lý Thị Kim',
+  'Trịnh Văn Long',
+  'Mai Thị Mỹ',
+  'Phan Anh Nam',
+  'Đinh Thị Oanh',
+  'Tạ Minh Phúc',
+  'Cao Thị Quyên',
+  'Lương Văn Sơn',
+  'Hà Thị Thảo',
+  'Châu Quốc Thịnh',
+  'Từ Thị Uyên',
+  'Kiều Văn Việt',
+  'La Thị Xuân',
+  'Quách Gia Bảo',
+  'Lâm Thị Yến',
+  'Bạch Văn Tài',
+  'Thái Thị Phượng',
+  'Diệp Minh Triết',
+  'Tôn Thị Nhung',
+  'Hồ Văn Lộc',
+  'Lại Thị Hoa',
+];
+
+/** The places in `MORE_NAMES` of the three people with no department and no position, and of the four who are locked. */
+const MORE_NONE = [4, 13, 22];
+const MORE_LOCKED = [6, 15, 24, 27];
+
+/** Thirty more invented people, `EMP-0009` to `EMP-0038`, for the demo environment alone (`pnpm local`, and ridge's demo made from it), so a list of about 38 shows its pages. Plain: the departments and positions spread by place, four locked, three in no department, and every third with the company's contract type and date. Fixed values, nothing at random. The fake, the walk's own clients and the tests read `DEMO_EMPLOYEES`, never these. */
+export const DEMO_MORE_EMPLOYEES: Employee[] = MORE_NAMES.map((name, at) => {
+  const none = MORE_NONE.includes(at);
+  const day = `2025-${String((at % 12) + 1).padStart(2, '0')}-${String((at % 27) + 1).padStart(2, '0')}`;
+  return {
+    id: id(111 + at),
+    code: `EMP-${String(9 + at).padStart(4, '0')}`,
+    name,
+    department: none ? null : [warehouse, office, delivery][at % 3],
+    position: none ? null : at % 7 === 0 ? manager : at % 5 === 0 ? trainee : staff,
+    permissions: {},
+    archived: MORE_LOCKED.includes(at),
+    extra: {
+      phone: `0903 333 ${String(9 + at).padStart(3, '0')}`,
+      ...(at % 3 === 0 ? { contract: at % 2 === 0 ? 'permanent' : 'probation', started: day } : {}),
+    },
+  };
+});
+
 /** The one invented photo, Châu's. */
 export const DEMO_PHOTOS: Record<string, string> = { [id(103)]: PHOTO };
 
