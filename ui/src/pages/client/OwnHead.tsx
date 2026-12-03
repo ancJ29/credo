@@ -1,10 +1,9 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Box } from '@mantine/core';
-import { TitleRow } from '../../components/molecules/TitleRow';
 import { PageHeader } from '../../components/organisms/PageHeader';
+import { usePhone } from '../../usePhone';
 
-/** The head of a signed-in person's own page (the password, the passkeys, the add of one): on a phone the title row with the way back to More, the page's main icon act at its end, over the title; on a PC the title with its act beside it. */
+/** The head of a signed-in person's own page (the password, the passkeys, the add of one): the title with the way back to More, which on a phone is one title row (the chevron and More, the title, the page's main icon act at its end) and on a PC a link above the title, the page's act beside it. */
 export function OwnHead({
   title,
   phoneAct,
@@ -17,19 +16,13 @@ export function OwnHead({
   act?: ReactNode;
 }) {
   const { t } = useTranslation();
-  // Both heads are drawn and the stylesheet hides one, so the first paint is already the right one.
+  const phone = usePhone();
   return (
-    <>
-      <Box hiddenFrom="sm">
-        <TitleRow
-          back={{ to: '/more', label: t('nav.more'), words: t('nav.more') }}
-          acts={phoneAct}
-        />
-        <PageHeader title={title} />
-      </Box>
-      <Box visibleFrom="sm">
-        <PageHeader title={title} actions={act} />
-      </Box>
-    </>
+    <PageHeader
+      title={title}
+      back={phone ? { href: '/more', children: t('nav.more') } : undefined}
+      phoneAct={phoneAct}
+      actions={phone ? undefined : act}
+    />
   );
 }

@@ -10,6 +10,7 @@ import {
   Divider,
   Input,
   type MantineColorsTuple,
+  Menu,
   Modal,
   MultiSelect,
   PasswordInput,
@@ -181,7 +182,11 @@ export const themeOf = (colour: string, nothingFound = '') => {
           radius: 'xs',
           iconColor: filled.ink === 'dark' ? filled.colour : undefined,
         },
+        // Its label is a press of 44 px below 1200 (rule 26), the tick centred in it.
+        classNames: { label: classes.pressLabel, body: classes.pressBody },
       }),
+      // A menu's item is a press of 44 px below 1200 (rule 26), its words centred in it.
+      Menu: Menu.extend({ classNames: { item: classes.pressItem } }),
       PasswordInput: PasswordInput.extend({
         classNames: { root: classes.passwordRoot, visibilityToggle: classes.eye },
       }),

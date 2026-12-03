@@ -12,8 +12,8 @@ import { type Dispatch, type SetStateAction, type SubmitEvent, useState } from '
 import { useTranslation } from 'react-i18next';
 import { Loaded } from '../frame/Loaded';
 import { ActionButton } from '../components/atoms/ActionButton';
-import { BackLink } from '../components/atoms/BackLink';
 import { FormMessage } from '../components/molecules/FormMessage';
+import { BackLink } from '../components/atoms/BackLink';
 import { PageHeader } from '../components/organisms/PageHeader';
 import { PageState } from '../components/organisms/PageState';
 import { TONES, WEIGHTS } from '../design-system/tokens';
@@ -220,25 +220,27 @@ function SettingsForm({
   if (!found) return <SettingsLanding config={config} unsaved={dirtyIds} user={apart?.user} />;
   const name = t(`settings.group.${found.id}.name`);
   if (isApart(found)) {
-    // Its page draws its own title and saves itself; to anyone it does not allow it is the forbidden notice.
+    // Its page draws its own title and way back and saves itself; to anyone it does not allow it is the forbidden notice.
     return (
       <Stack gap="lg">
-        <BackLink href={settingsAddress()}>{t('settings.title')}</BackLink>
         {apart && found.allowed(apart.user) ? (
           <found.page {...apart} />
         ) : (
-          <PageState state="forbidden" title={t('forbidden.title')}>
-            {t('forbidden.text')}
-          </PageState>
+          <>
+            <BackLink href={settingsAddress()}>{t('settings.title')}</BackLink>
+            <PageState state="forbidden" title={t('forbidden.title')}>
+              {t('forbidden.text')}
+            </PageState>
+          </>
         )}
       </Stack>
     );
   }
   return (
     <Stack gap="lg">
-      <BackLink href={settingsAddress()}>{t('settings.title')}</BackLink>
       <PageHeader
         title={t('settings.titleIn', { group: name })}
+        back={{ href: settingsAddress(), children: t('settings.title') }}
         actions={
           outcome === 'saved' && (
             <Text role="status" fw={WEIGHTS.label} c={TONES.success}>

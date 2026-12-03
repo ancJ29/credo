@@ -4,6 +4,7 @@ import { cleanup, render, screen, waitFor, within } from '@testing-library/react
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { draw } from '../../tests/render';
+import { atWidth } from '../../tests/width';
 import { DICTIONARIES, LANGUAGE_NAMES } from '../i18n';
 import { PAGES } from '../nav';
 import { Providers } from './Providers';
@@ -147,6 +148,20 @@ describe('Shell', () => {
     const bare = document.querySelector('header')!;
     expect(bare.querySelector('img')).toBeNull();
     expect(bare.querySelector('svg.tabler-icon-brand-adobe')?.getAttribute('width')).toBe('36');
+  });
+
+  it('13: the header’s flag button is 44 px tall below 1200 and 32 px (its class’s) from 1200', () => {
+    shell(['en', 'vi']);
+    expect(
+      screen.getByRole('button', { name: words.user.language }).getAttribute('style') ?? '',
+    ).not.toContain('height: 44px');
+    cleanup();
+    atWidth('rows');
+    shell(['en', 'vi']);
+    const style =
+      screen.getByRole('button', { name: words.user.language }).getAttribute('style') ?? '';
+    expect(style).toContain('height: 44px');
+    expect(style).toContain('min-width: 44px');
   });
 
   it('The brand stays at 600 beside the bold page titles', () => {

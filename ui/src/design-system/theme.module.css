@@ -34,6 +34,22 @@
     align-items: center;
   }
 
+  /* A menu's item: a press of 44 px, its words centred in it. */
+  .pressItem {
+    min-height: 44px;
+  }
+
+  /* A tick box: its label a press of 44 px, the word centred in it (a tick box with no label keeps its own size). */
+  .pressLabel {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+  }
+
+  .pressBody {
+    align-items: center;
+  }
+
   /* The password's eye: a press of 44 px, its icon as small as above. */
   .passwordRoot {
     --psi-button-size-xs: 44px;

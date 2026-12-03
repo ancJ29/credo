@@ -32,4 +32,39 @@ describe('TitleRow', () => {
     expect(link.textContent).toBe('Staff');
     expect(link.style.minHeight).toBe('44px');
   });
+
+  it('2, 3: a title beside its way back is a page title’s size (22 px) and keeps the parent’s name where both fit', () => {
+    draw(
+      <TitleRow title="Add passkey" back={{ to: '/more', label: 'More', words: 'More' }} />,
+      'en',
+      '/passkey',
+    );
+
+    const title = screen.getByRole('heading', { level: 2, name: 'Add passkey' });
+    expect(title.getAttribute('style') ?? '').not.toContain('--mantine-h1-font-size');
+    expect(screen.getByRole('link', { name: 'More' }).textContent).toBe('More');
+  });
+
+  it('3: where the parent’s name and the title would not fit 390 px the name is left out, the chevron alone, still 44 px and named by its label', () => {
+    draw(
+      <TitleRow
+        title="Settings: Staff and their fields"
+        back={{ to: '/settings', label: 'Settings', words: 'Settings' }}
+      />,
+      'en',
+      '/settings/staff',
+    );
+
+    const link = screen.getByRole('link', { name: 'Settings' });
+    expect(link.textContent).toBe('');
+    expect(link.getAttribute('href')).toBe('/settings');
+    expect(link.querySelector('svg')).not.toBeNull();
+    expect(screen.getByRole('heading', { name: 'Settings: Staff and their fields' })).toBeDefined();
+  });
+
+  it('3: a way back with no title of its own keeps the parent’s name', () => {
+    draw(<TitleRow back={{ to: '/more', label: 'More', words: 'More' }} />, 'en', '/passkey');
+
+    expect(screen.getByRole('link', { name: 'More' }).textContent).toBe('More');
+  });
 });

@@ -120,12 +120,11 @@ describe('RecordList', () => {
     expect(qr.textContent).toBe('QR code');
     expect(screen.getByRole('link', { name: 'Call' }).getAttribute('href')).toBe('tel:0903111001');
     expect(screen.queryByRole('button', { name: 'Password' })).toBeNull();
+    // below `sm` the menu is a bottom sheet of rows
     await userEvent.click(screen.getByRole('button', { name: 'More' }));
-    expect(screen.getAllByRole('menuitem').map((menuItem) => menuItem.textContent)).toEqual([
-      'Password',
-      'Quick view',
-      'Mark as left…',
-    ]);
+    const sheet = within(await screen.findByRole('dialog'));
+    for (const act of ['Password', 'Quick view', 'Mark as left…'])
+      expect(sheet.getByRole('button', { name: act })).toBeDefined();
   });
 
   it('on a phone a card’s foot wraps: the status and the quick act drop under each other where they do not fit, never wider than the card', () => {

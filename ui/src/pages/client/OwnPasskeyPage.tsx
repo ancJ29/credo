@@ -1,10 +1,11 @@
-import { Stack, Text } from '@mantine/core';
+import { Box, Stack, Text } from '@mantine/core';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { OptionsReply } from '@credo/shared';
 import { ApiError } from '../../api';
 import { ActionButton } from '../../components/atoms/ActionButton';
 import { ActionRow } from '../../components/atoms/ActionRow';
+import { SettingsSection } from '../../components/atoms/SettingsSection';
 import { FormMessage } from '../../components/molecules/FormMessage';
 import { OwnHead } from './OwnHead';
 import { Loaded } from '../../frame/Loaded';
@@ -51,13 +52,15 @@ export function OwnPasskeyPage({ api, passkeys, onSignedOut }: Props) {
   );
 
   return (
-    <Stack gap="md" maw={560}>
+    <Stack gap="md">
       <OwnHead title={t('ownPasskey.title')} />
       <Loaded status={loaded.status} onRetry={loaded.reload}>
         {loaded.data ? (
           <Adder api={api} passkeys={passkeys} onSignedOut={onSignedOut} first={loaded.data} />
         ) : (
-          <FormMessage kind="warning">{t('ownPasskey.off')}</FormMessage>
+          <Box maw={560}>
+            <FormMessage kind="warning">{t('ownPasskey.off')}</FormMessage>
+          </Box>
         )}
       </Loaded>
     </Stack>
@@ -100,7 +103,7 @@ function Adder({
   }
 
   return outcome === 'added' ? (
-    <>
+    <Stack gap="md" maw={560}>
       <FormMessage kind="success">{t('ownPasskey.added')}</FormMessage>
       <Text>{t('ownPasskey.addedText')}</Text>
       <ActionRow>
@@ -108,19 +111,20 @@ function Adder({
           {t('ownPasskeys.title')}
         </ActionButton>
       </ActionRow>
-    </>
+    </Stack>
   ) : (
-    <>
-      <Text c="dimmed">{t('ownPasskey.text')}</Text>
-      {outcome !== null && <FormMessage kind="error">{t(FAILURE_WORDS[outcome])}</FormMessage>}
-      <ActionRow>
-        <ActionButton meaning="main" busy={busy} onClick={() => void add()}>
-          {t('ownPasskey.submit')}
-        </ActionButton>
-        <ActionButton meaning="other" to="/passkeys">
-          {t('ownPasskeys.title')}
-        </ActionButton>
-      </ActionRow>
-    </>
+    <SettingsSection split line={t('ownPasskey.text')}>
+      <Stack gap="md" maw={560}>
+        {outcome !== null && <FormMessage kind="error">{t(FAILURE_WORDS[outcome])}</FormMessage>}
+        <ActionRow>
+          <ActionButton meaning="main" busy={busy} onClick={() => void add()}>
+            {t('ownPasskey.submit')}
+          </ActionButton>
+          <ActionButton meaning="other" to="/passkeys">
+            {t('ownPasskeys.title')}
+          </ActionButton>
+        </ActionRow>
+      </Stack>
+    </SettingsSection>
   );
 }
