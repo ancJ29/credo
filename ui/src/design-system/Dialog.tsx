@@ -55,10 +55,7 @@ function DialogSample({ name }: { name: string }) {
         <Stack>
           <TextInput label={t('addPerson.name')} required defaultValue={words.person} />
           <TextInput label={t('addPerson.code')} description={t('addPerson.codeHint')} />
-          <Fold
-            title={t('addPerson.more')}
-            line={`${t('addPerson.shortName')}, ${t('addPerson.note')}`}
-          >
+          <Fold title={t('addPerson.more')}>
             <Stack>
               <TextInput label={t('addPerson.shortName')} />
               <Textarea label={t('addPerson.note')} />

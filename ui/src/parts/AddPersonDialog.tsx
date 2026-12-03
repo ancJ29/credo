@@ -165,16 +165,6 @@ export function AddPersonDialog({ page, onClose }: { page: PageProps; onClose: (
     );
   }
 
-  // What the fold holds in this company, in words: the short name, the second phone, the personal
-  // information and its own fields where it keeps them, and the note.
-  const held = [
-    ...(fields.shortName ? [t('addPerson.shortName')] : []),
-    ...(fields.personalPhone ? [t('addPerson.personalPhone')] : []),
-    ...(seesPersonal ? [t('fields.personalCard')] : []),
-    ...(customFields.length > 0 ? [t('person.ownFields')] : []),
-    t('addPerson.note'),
-  ];
-
   return (
     <Dialog
       opened
@@ -246,7 +236,7 @@ export function AddPersonDialog({ page, onClose }: { page: PageProps; onClose: (
             </FieldPair>
           )}
           {user.root && <Text {...TYPE.caption}>{t('addPerson.passwordNote')}</Text>}
-          <Fold title={t('addPerson.more')} line={held.join(', ')}>
+          <Fold title={t('addPerson.more')}>
             <Stack>
               {fields.shortName && (
                 <TextInput
