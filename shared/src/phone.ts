@@ -1,0 +1,33 @@
+/** The most digits a phone number holds, and the fewest. */
+export const PHONE_MAX = 11;
+export const PHONE_MIN = 10;
+
+/** A phone as the app keeps it: the digits alone, at most 11. A leading "+84" reads as the trunk 0 (a "0" typed after it is the same 0, not a second one); every other sign, a dash, a space, a dot, a bracket or a "+" with no 84 after it, is dropped. */
+export function normalizePhone(text: string) {
+  const abroad = /^\s*\+\s*84/.test(text);
+  const rest = abroad ? text.replace(/^\s*\+\s*84/, '') : text;
+  const digits = rest.replace(/\D/g, '');
+  return ((abroad ? '0' : '') + (abroad ? digits.replace(/^0/, '') : digits)).slice(0, PHONE_MAX);
+}
+
+/** What a phone's box holds after a change: the digits, except while "+84" is being typed out by hand (a lone "+", or "+8"), which stays as typed until it is whole. */
+export const phoneTyped = (text: string) =>
+  /^\s*\+\s*8?\s*$/.test(text) ? text.trim() : normalizePhone(text);
+
+/** Whether a phone is one a person can be called on: from 0, 10 or 11 digits. */
+export const phoneIsValid = (text: string) => /^0\d{9,10}$/.test(text);
+
+/** Whether a box's phone may be saved: empty (none given) or valid. */
+export const phoneFits = (text: string) => text === '' || phoneIsValid(text);
+
+/** What a form sends for a phone: the stored phone as it was where the box still holds its digits (an older form is not rewritten by a save that never touched it), the box's digits otherwise. */
+export const phoneKept = (typed: string, stored: string) =>
+  typed === normalizePhone(stored) ? stored : typed;
+
+/** A phone as every screen shows it, `0912-345-678` (11 digits read `0243-456-7890`); one that is not valid is shown as its digits, with no dashes. Any older form of a stored phone is read by the same rule. */
+export function phoneShown(text: string) {
+  const digits = normalizePhone(text);
+  return phoneIsValid(digits)
+    ? `${digits.slice(0, 4)}-${digits.slice(4, 7)}-${digits.slice(7)}`
+    : digits;
+}

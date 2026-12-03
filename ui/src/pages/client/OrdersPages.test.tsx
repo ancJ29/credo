@@ -5,7 +5,7 @@ import {
   DEMO_PRODUCTS,
   DEMO_TODAY,
 } from '@credo/shared/demo';
-import { addDays, newestOrdersFirst, type OrderDoc } from '@credo/shared';
+import { addDays, newestOrdersFirst, type OrderDoc, phoneShown } from '@credo/shared';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
@@ -603,7 +603,10 @@ describe('an order read', () => {
     expect(screen.getByText(sentToday.customer.name)).toBeTruthy();
     expect(
       screen.getByText(
-        words.orders.phone.replace('{{phone}}', sentToday.customer.extra['phone'] as string),
+        words.orders.phone.replace(
+          '{{phone}}',
+          phoneShown(sentToday.customer.extra['phone'] as string),
+        ),
       ),
     ).toBeTruthy();
     const link = screen.getByRole('link', { name: sentToday.request!.number });

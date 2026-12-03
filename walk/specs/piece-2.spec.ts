@@ -505,7 +505,7 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
     await expect(page.getByRole('alert')).toContainText(words.person.conflict);
     // the check shows what they changed the phone to, under its box
     await expect(
-      page.getByText(words.person.latest.replace('{{value}}', '0903 111 999')),
+      page.getByText(words.person.latest.replace('{{value}}', '0903-111-999')),
     ).toBeVisible();
     await at('staff-10-save-conflict');
 
@@ -823,7 +823,7 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
   await expect(
     page.getByRole('heading', { level: 3, name: words.fields.personalCard }),
   ).toHaveCount(0);
-  await expect(page.getByText('0903 111 005', { exact: true })).toBeVisible();
+  await expect(page.getByText('0903-111-005', { exact: true })).toBeVisible();
   await at('staff-35-no-personal');
 
   // 36. A new code already taken: the data set's EMP-0003, refused at its field with its holder named.

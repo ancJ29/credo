@@ -107,7 +107,7 @@ describe('the company’s optional fields', () => {
   it('A company whose operator switched the second phone and the photo on draws them on a person’s page', async () => {
     openApp(at('EMP-0004'));
 
-    expect(await screen.findByDisplayValue('0903 222 004')).toBeTruthy();
+    expect(await screen.findByDisplayValue('0903222004')).toBeTruthy();
     expect(await screen.findByRole('button', { name: words.person.photoChange })).toBeTruthy();
   });
 
@@ -207,14 +207,14 @@ describe('the company’s own fields', () => {
     await startEditing();
 
     const second = await screen.findByLabelText<HTMLInputElement>(words.person.personalPhone);
-    expect(second.value).toBe('0909 000 111');
+    expect(second.value).toBe('0909000111');
     await user.clear(second);
     await user.type(second, '0909 000 222');
     await user.click(screen.getByRole('button', { name: words.person.save }));
     await screen.findByText(words.person.saved);
     expect(api.saveEmployee).toHaveBeenCalledWith(
       expect.any(String),
-      expect.objectContaining({ extra: { personalPhone: '0909 000 222' } }),
+      expect.objectContaining({ extra: { personalPhone: '0909000222' } }),
     );
   });
 
@@ -1006,7 +1006,7 @@ describe('the person’s page keeps what the person did', () => {
     ).toBeTruthy();
     expect(screen.queryByText(taken)).toBeNull();
     expect(screen.getByRole<HTMLInputElement>('textbox', { name: words.person.phone }).value).toBe(
-      '0903 999 000',
+      '0903999000',
     );
     // the code change alone made the newer version, so the save goes over it with no false conflict
     await user.click(screen.getByRole('button', { name: words.person.save }));

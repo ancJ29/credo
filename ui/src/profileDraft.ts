@@ -1,4 +1,4 @@
-import type { CustomField, EmployeeDoc } from '@credo/shared';
+import { type CustomField, type EmployeeDoc, normalizePhone } from '@credo/shared';
 import { phoneOf, noteOf, personalPhoneOf } from './staffNames';
 import { type OwnTexts, ownTextsOf } from './parts/ownFields';
 import { type PersonalTexts, personalTextsOf } from './parts/personalFields';
@@ -22,8 +22,9 @@ export function draftOf(doc: EmployeeDoc, customFields: readonly CustomField[]):
   return {
     name: employee.name,
     shortName: employee.shortName ?? '',
-    phone: phoneOf(employee),
-    personalPhone: personalPhoneOf(employee),
+    // an older stored form is boxed as its digits
+    phone: normalizePhone(phoneOf(employee)),
+    personalPhone: normalizePhone(personalPhoneOf(employee)),
     note: noteOf(employee),
     department: employee.department?.id ?? '',
     position: employee.position?.id ?? '',

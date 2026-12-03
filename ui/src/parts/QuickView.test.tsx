@@ -58,7 +58,7 @@ describe('QuickView', () => {
       en.staff.sectionOwn,
       en.staff.sectionSignIn,
     ]);
-    expect(sheet.getByText('0903 111 005')).toBeDefined();
+    expect(sheet.getByText('0903-111-005')).toBeDefined();
     expect(sheet.getByText('C0054321 · Class C')).toBeDefined();
     expect(sheet.getByText('21 Aug 2029')).toBeDefined();
     expect(sheet.getByText('EMP-0005')).toBeDefined();
@@ -166,7 +166,7 @@ describe('QuickView', () => {
       'vi',
     );
 
-    expect(sheet.getByText('0912 345 678')).toBeDefined();
+    expect(sheet.getByText('0912-345-678')).toBeDefined();
     expect(sheet.getAllByText('04/03/2024').length).toBeGreaterThan(0);
   });
 

@@ -508,6 +508,21 @@ describe('the import page', () => {
     ).toBeTruthy();
   });
 
+  it('refuses in the preview a phone that is still not a phone after the one rule has read it, naming its column, and reads +84 and dashes as the phone they are', async () => {
+    openApp('/staff/import');
+    await chooseAndRead(
+      await staffFile([
+        { name: 'Một', phone: '0909 12' },
+        { name: 'Hai', phone: '+84 909-123-456' },
+      ]),
+    );
+
+    expect(await screen.findByText(summary(1, 2, 1))).toBeTruthy();
+    expect(
+      screen.getByText(words.import.refusedPhone.replace('{{field}}', words.addPerson.phone)),
+    ).toBeTruthy();
+  });
+
   it('refuses in the preview a row whose details together are too long, as the add would', async () => {
     openApp('/staff/import');
     await chooseAndRead(

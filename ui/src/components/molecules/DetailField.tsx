@@ -1,25 +1,28 @@
 import { Group, Stack, Text } from '@mantine/core';
+import type { ReactNode } from 'react';
 import { FieldLabel } from '../atoms/FieldLabel';
 import { Tag } from '../atoms/Tag';
 
 // A mark beside a value: its words and the meaning it is drawn in.
 export type Mark = { text: string; meaning: 'warning' | 'danger' };
 
-/** A label over its value; with no value, a dash. A mark may stand beside the value, a tag in a meaning, as a licence’s days left. It takes its words as props. */
+/** A label over its value; with no value, a dash. A mark may stand beside the value, a tag in a meaning, as a licence’s days left; `children` stand in place of the text where the value is a part of its own (a phone with its call button). It takes its words as props. */
 export function DetailField({
   label,
   value,
   mark,
+  children,
 }: {
   label: string;
   value?: string;
   mark?: Mark;
+  children?: ReactNode;
 }) {
   return (
     <Stack gap={2}>
       <FieldLabel>{label}</FieldLabel>
       <Group gap="xs">
-        <Text size="sm">{value === undefined || value === '' ? '—' : value}</Text>
+        {children ?? <Text size="sm">{value === undefined || value === '' ? '—' : value}</Text>}
         {mark && <Tag meaning={mark.meaning}>{mark.text}</Tag>}
       </Group>
     </Stack>
