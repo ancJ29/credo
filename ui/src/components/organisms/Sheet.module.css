@@ -15,7 +15,7 @@
 }
 
 /* On a phone the acts stand two to a row, each in its own half, so no act hangs alone on a second row. */
-@media (max-width: 47.99em) {
+@media (--phone) {
   div.acts {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));

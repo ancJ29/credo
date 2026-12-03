@@ -8,7 +8,7 @@
 
 /* The phone's header alone has a soft shadow below, as the legacy's; the PC's has none. Below
    Mantine's `sm`, 48em. */
-@media (max-width: 47.99em) {
+@media (--phone) {
   .header {
     box-shadow: var(--credo-header-shadow);
   }

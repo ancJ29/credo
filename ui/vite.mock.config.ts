@@ -1,5 +1,7 @@
+import { BREAK_QUERIES } from '@credo/shared';
 import react from '@vitejs/plugin-react';
 import { defineConfig, type Plugin } from 'vite';
+import { breakNames } from './breakNames.mjs';
 
 /**
  * The page opened from disk: a browser refuses module scripts and fonts fetched from `file://`,
@@ -32,7 +34,7 @@ function inlineIntoHtml(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [react(), inlineIntoHtml()],
+  plugins: [breakNames(BREAK_QUERIES), react(), inlineIntoHtml()],
   base: './',
   build: {
     // The fonts go into the one file too: a browser refuses them from `file://`.

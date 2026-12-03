@@ -18,7 +18,7 @@
   cursor: default;
 }
 
-@media (max-width: 47.99em) {
+@media (--phone) {
   .tick,
   .pencil {
     min-width: 44px;

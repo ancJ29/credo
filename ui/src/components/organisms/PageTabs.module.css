@@ -11,7 +11,7 @@
 }
 
 /* Below 1200 a tab is at least 44 px tall to press. */
-@media (max-width: 74.99em) {
+@media (--not-wide) {
   .tab {
     min-height: 44px;
   }

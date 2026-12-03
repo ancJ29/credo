@@ -3,14 +3,18 @@
 import console from 'node:console';
 import process from 'node:process';
 import { fileURLToPath, URL } from 'node:url';
+import { breakNames } from '@credo/ui/break-names';
 import { createServer } from 'vite';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
 
-const server = await createServer({
+// The break names of the stylesheets come from `@credo/shared`, loaded through this server.
+let server;
+const queries = async () => (await server.ssrLoadModule('@credo/shared')).BREAK_QUERIES;
+server = await createServer({
   root,
   configFile: false,
-  plugins: [(await import('@vitejs/plugin-react')).default()],
+  plugins: [breakNames(queries), (await import('@vitejs/plugin-react')).default()],
   logLevel: 'warn',
   appType: 'custom',
   server: { middlewareMode: true, ws: false },

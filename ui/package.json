@@ -43,6 +43,7 @@
     "vitest": "catalog:"
   },
   "exports": {
+    "./break-names": "./breakNames.mjs",
     "./import-demo": "./src/importDemo.ts",
     "./mock": "./src/mock/index.ts",
     "./scene": "./src/scene.ts",

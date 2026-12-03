@@ -10,7 +10,8 @@
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
-import type { Language } from '@credo/shared';
+import { BREAK_QUERIES, type Language } from '@credo/shared';
+import { breakNames } from '@credo/ui/break-names';
 import { SCREENS } from '@credo/ui/mock';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import react from '@vitejs/plugin-react';
@@ -323,7 +324,7 @@ async function stylesheet() {
     const built = await build({
       root: PACKAGE,
       configFile: false,
-      plugins: [react()],
+      plugins: [breakNames(BREAK_QUERIES), react()],
       logLevel: 'warn',
       mode: 'production',
       css: {
