@@ -926,7 +926,6 @@ export const vi: Dictionary = {
     title: 'Khóa truy cập',
     text: 'Đăng nhập bằng khuôn mặt, vân tay hoặc mã PIN của thiết bị. Mật khẩu vẫn dùng được.',
     none: 'Chưa có khóa truy cập.',
-    remove: 'Gỡ',
     removeAsk:
       'Gỡ khóa truy cập này? Khóa sẽ không đăng nhập được nữa, và các thiết bị khác của bạn sẽ bị đăng xuất.',
     removeConfirm: 'Gỡ khóa truy cập này',

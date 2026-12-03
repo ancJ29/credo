@@ -1099,6 +1099,16 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
   await unfocus();
   await at('office-7-password-wrong');
 
+  /** The PC's passkey removed from its row's menu: the ⋯, then Delete; the question is next. */
+  const removePc = async () => {
+    await page
+      .getByRole('row')
+      .filter({ hasText: 'Windows · Chrome' })
+      .getByRole('button', { name: words.person.moreActs, exact: true })
+      .click();
+    await page.getByRole('menuitem', { name: words.passkey.remove, exact: true }).click();
+  };
+
   // 8. One's own passkeys: the two the data set holds, an iPhone's used on 3 November and a PC's never.
   await open(page, language, { path: '/passkeys', as: 'EMP-0001' });
   await expect(title(words.ownPasskeys.title)).toBeVisible();
@@ -1107,13 +1117,13 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
 
   // 9. Removing the PC's passkey asks first.
   await open(page, language, { path: '/passkeys', as: 'EMP-0001' });
-  await press(`${words.ownPasskeys.remove}: Windows · Chrome`);
+  await removePc();
   await expect(page.getByText(words.ownPasskeys.removeAsk)).toBeVisible();
   await at('office-9-passkey-remove-asked');
 
   // 10. Removed: one row left, and the message that the other ways in keep working.
   await open(page, language, { path: '/passkeys', as: 'EMP-0001' });
-  await press(`${words.ownPasskeys.remove}: Windows · Chrome`);
+  await removePc();
   await press(words.ownPasskeys.removeConfirm);
   await expect(page.getByRole('status')).toHaveText(words.ownPasskeys.removed);
   // The Remove click scrolled the table sideways at 768 and the shrunk table keeps whatever offset

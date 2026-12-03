@@ -359,8 +359,6 @@ describe('the walk spec’s passkey scenes, replayed on the real router', () => 
 });
 
 describe('the walk spec’s own-passkey and person-passkey scenes, replayed on the real router', () => {
-  const PC = `${words.ownPasskeys.remove}: Windows · Chrome`;
-
   it('WK6: The office’s manager sees her two passkeys, is asked before the PC’s goes, and one row is left with the message', async () => {
     openApp('/passkeys', { as: 'EMP-0001' });
     expect(
@@ -369,7 +367,11 @@ describe('the walk spec’s own-passkey and person-passkey scenes, replayed on t
     expect(await screen.findByRole('cell', { name: 'iPhone · Safari' })).toBeTruthy();
     expect(screen.getByRole('cell', { name: 'Windows · Chrome' })).toBeTruthy();
 
-    await userEvent.click(screen.getByRole('button', { name: PC }));
+    const pcRow = screen
+      .getAllByRole('row')
+      .find((row) => within(row).queryByText('Windows · Chrome'))!;
+    await userEvent.click(within(pcRow).getByRole('button', { name: words.person.moreActs }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: words.passkey.remove }));
     expect(screen.getByText(words.ownPasskeys.removeAsk)).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: words.ownPasskeys.removeConfirm }));
     expect((await screen.findByRole('status')).textContent).toBe(words.ownPasskeys.removed);
