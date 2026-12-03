@@ -648,6 +648,8 @@ export const vi: Dictionary = {
     deleted: 'Đã xóa nhân viên {{name}}.',
     call: 'Gọi điện',
     filters: 'Bộ lọc',
+    filterMore: 'Thêm',
+    filterMoreSet: 'Bộ lọc đang đặt: {{count}}',
     filtersNone: 'Chưa áp dụng bộ lọc nào',
     filtersSet: 'Đang áp dụng {{count}} bộ lọc',
     viewQuick: 'Xem nhanh',

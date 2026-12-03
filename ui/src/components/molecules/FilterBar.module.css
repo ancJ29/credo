@@ -1,0 +1,31 @@
+/* The filter bar: one line that never wraps, the search taking the free width, the filters at their own width, "Thêm" last. */
+.row {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: flex-end;
+  gap: var(--mantine-spacing-sm);
+}
+
+/* The search takes what is left; its least width is the part's, from the sizes table. */
+.search {
+  flex: 1 1 auto;
+}
+
+/* A select is as wide as its longest option (never cut) and no narrower than 155. */
+.slot {
+  flex: 0 0 auto;
+  min-width: 155px;
+}
+
+.more {
+  flex: 0 0 auto;
+}
+
+/* A filter in the popover: its label above it, full width. */
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+}
