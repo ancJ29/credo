@@ -1,7 +1,15 @@
 import { type Language, STACK_ENV } from '@credo/shared';
 import { DICTIONARIES } from '@credo/ui/words';
 import { expect, type Locator, type Page, test } from '@playwright/test';
-import { boxFigures, required, shot, showSideMenu, WIDTHS } from '../support';
+import {
+  boxFigures,
+  recordMenuAct,
+  recordWith,
+  required,
+  shot,
+  showSideMenu,
+  WIDTHS,
+} from '../support';
 
 /**
  * The operator's walk: twenty-one screens, each in Vietnamese and in English at the three widths
@@ -84,8 +92,7 @@ async function walk(page: Page, language: Language, width: number) {
   /** The save bar's one Save as a person sees it at this width: "Save" on a phone, "Save changes" elsewhere. */
   const save = () => press(words.settings.save);
   /** A waiting company's record, whatever the width draws it as (a table row, a row, a card). */
-  const waitingRecord = () =>
-    page.locator('tr, [data-testid="record"]').filter({ hasText: 'Sơn Hà Vật Liệu' });
+  const waitingRecord = () => recordWith(page, 'Sơn Hà Vật Liệu');
   /** A form's heading is clicked, so no field is left focused for the picture. */
   const unfocus = () => page.getByRole('heading', { level: 2 }).click();
   /** The add form's list of boxes, which the stack gives two of: each line holds the box's free disk and
@@ -143,7 +150,7 @@ async function walk(page: Page, language: Language, width: number) {
   // 12. Refusing it asks first.
   await open(page, language, { path: '/operator/clients', operator: true });
   await waitingRecord().getByRole('button', { name: words.person.moreActs }).click();
-  await waitingRecord().getByRole('menuitem', { name: words.operator.refuse }).click();
+  await recordMenuAct(page, words.operator.refuse, false).click();
   await expect(
     page
       .getByRole('dialog')

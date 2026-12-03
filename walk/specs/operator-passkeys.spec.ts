@@ -13,6 +13,7 @@ import {
   gotoQuietly,
   reachedPath,
   readOperatorHandle,
+  recordMenuAct,
   required,
   shot,
   virtualAuthenticator,
@@ -62,10 +63,10 @@ async function open(page: Page, language: Language, { path, operator, cue }: Ope
 const exactly = (label: string) =>
   new RegExp(`^${label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*\\*?$`);
 
-/** Opens the rename's dialog on the first key listed: its ⋯ menu, then Rename. */
+/** Opens the rename's dialog on the first key listed: its ⋯ menu, then Rename (a menu item, or a button of the sheet on a phone). */
 async function renameDialog(page: Page, words: (typeof DICTIONARIES)[Language]) {
   await page.getByRole('button', { name: words.person.moreActs, exact: true }).first().click();
-  await page.getByRole('menuitem', { name: words.passkey.rename, exact: true }).click();
+  await recordMenuAct(page, words.passkey.rename).click();
   await expect(page.getByRole('dialog', { name: words.passkey.renameTitle })).toBeVisible();
 }
 

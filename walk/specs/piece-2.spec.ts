@@ -6,6 +6,8 @@ import { expect, type Locator, type Page, test } from '@playwright/test';
 import {
   historyWhen,
   holdStill,
+  recordMenuAct,
+  recordWith,
   required,
   shot,
   showSideMenu,
@@ -1099,20 +1101,18 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
   await unfocus();
   await at('office-7-password-wrong');
 
-  /** The PC's passkey removed from its row's menu: the ⋯, then Delete; the question is next. */
+  /** The PC's passkey removed from its record's menu (a table row, a row or a card): the ⋯, then Remove (a menu item, or a button of the sheet on a phone); the question is next. */
   const removePc = async () => {
-    await page
-      .getByRole('row')
-      .filter({ hasText: 'Windows · Chrome' })
+    await recordWith(page, 'Windows · Chrome')
       .getByRole('button', { name: words.person.moreActs, exact: true })
       .click();
-    await page.getByRole('menuitem', { name: words.passkey.remove, exact: true }).click();
+    await recordMenuAct(page, words.passkey.remove).click();
   };
 
   // 8. One's own passkeys: the two the data set holds, an iPhone's used on 3 November and a PC's never.
   await open(page, language, { path: '/passkeys', as: 'EMP-0001' });
   await expect(title(words.ownPasskeys.title)).toBeVisible();
-  await expect(page.getByRole('cell', { name: 'Windows · Chrome', exact: true })).toBeVisible();
+  await expect(recordWith(page, 'Windows · Chrome')).toBeVisible();
   await at('office-8-passkeys');
 
   // 9. Removing the PC's passkey asks first.
@@ -1126,13 +1126,15 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
   await removePc();
   await press(words.ownPasskeys.removeConfirm);
   await expect(page.getByRole('status')).toHaveText(words.ownPasskeys.removed);
-  // The Remove click scrolled the table sideways at 768 and the shrunk table keeps whatever offset
-  // is left, a few pixels apart from one pass to the next: back to the left edge, then the picture.
-  const passkeys = page
-    .getByRole('table')
-    .locator('xpath=ancestor::*[contains(@class, "mantine-ScrollArea-viewport")]');
-  await passkeys.evaluate((viewport) => viewport.scrollTo({ left: 0 }));
-  await expect.poll(() => passkeys.evaluate((viewport) => viewport.scrollLeft)).toBe(0);
+  // From 1200 the passkeys are a table in a frame that the Remove click can scroll sideways, and the frame keeps whatever offset
+  // is left, a few pixels apart from one pass to the next: back to the left edge, then the picture. Rows and cards have no table.
+  if (width >= BREAKS.wide) {
+    const passkeys = page
+      .getByRole('table')
+      .locator('xpath=ancestor::*[contains(@class, "mantine-ScrollArea-viewport")]');
+    await passkeys.evaluate((viewport) => viewport.scrollTo({ left: 0 }));
+    await expect.poll(() => passkeys.evaluate((viewport) => viewport.scrollLeft)).toBe(0);
+  }
   await at('office-10-passkey-removed');
 
   // The phone's walk: a QR code opened on a phone that is signed out.

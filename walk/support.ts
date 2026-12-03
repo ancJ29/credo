@@ -13,6 +13,16 @@ export const userMenuRow = (page: Page, name: string, exact = false): Locator =>
     .or(page.getByRole('dialog').getByRole('button', { name, exact }))
     .or(page.getByRole('dialog').getByRole('link', { name, exact }));
 
+/** One act of a list record's ⋯ menu as a person presses it at this width: a menu item in the popover from 768; on a phone a button of the bottom sheet (a dialog). */
+export const recordMenuAct = (page: Page, name: string, exact = true): Locator =>
+  page
+    .getByRole('menuitem', { name, exact })
+    .or(page.getByRole('dialog').getByRole('button', { name, exact }));
+
+/** A list record whatever the width draws it as: a table row (from 1200), a row (from 768) or a card, found by a text it holds. */
+export const recordWith = (page: Page, text: string): Locator =>
+  page.locator('tr, [data-testid="record"]').filter({ hasText: text });
+
 /** The side menu as a person has it in hand at this width, decided by the width and never by what the page happens to show: a tablet starts it closed (below 1200), so the header's button opens it first; a PC starts it open, so the button must offer to hide it; a phone has none (its bar is another navigation). */
 export async function showSideMenu(
   page: Page,
