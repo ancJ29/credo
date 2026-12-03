@@ -232,6 +232,7 @@ describe('local keep', () => {
         ports,
         auditPorts,
         localSignIns: { rootPassword: LOCAL_ROOT_PASSWORD },
+        moreDemoPeople: true,
       },
     );
     // the handle keeps the operator's passkey, for the next start and for the front
@@ -270,6 +271,7 @@ describe('local keep', () => {
       ports,
       auditPorts,
       localSignIns: { rootPassword: LOCAL_ROOT_PASSWORD },
+      moreDemoPeople: true,
       resume: {
         internalAccessKey: 'ik',
         superAdminKey: 'sk',
