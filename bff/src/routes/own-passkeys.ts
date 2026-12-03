@@ -5,7 +5,6 @@ import {
   deviceNameOf,
   ownPasskeyAddRequestSchema,
   passkeyRenameRequestSchema,
-  passkeyShownName,
   type OwnPasskeyListReply,
   type StoredOwnPasskey,
   type StoredUser,
@@ -90,6 +89,11 @@ type Deps<Who extends Signed> = {
     changed: StoredUser,
   ) => Promise<SessionReplyBody>;
 };
+
+/** The name a passkey is shown by: its own, else the device a key stored before names carries, else
+ * none (the screen then reads the day it was added). */
+export const passkeyShownName = (passkey: { name?: string | null; device?: string | null }) =>
+  passkey.name ?? passkey.device ?? null;
 
 /** A passkey as its owner is shown it: no secret, its name (the device of a key stored before names,
  * else none) and whether it is the one that signed the session in. */
