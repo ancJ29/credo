@@ -2,7 +2,7 @@
 import { generateKeyPairSync, randomBytes } from 'node:crypto';
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { type EnvName, type Language } from '@credo/shared';
+import { type EnvName, type Language, WIDTHS } from '@credo/shared';
 import { comparePngs, type Difference } from '@credo/scripts/pixels';
 import { expect, type Locator, type Page } from '@playwright/test';
 
@@ -13,18 +13,24 @@ export const userMenuRow = (page: Page, name: string, exact = false): Locator =>
     .or(page.getByRole('dialog').getByRole('button', { name, exact }))
     .or(page.getByRole('dialog').getByRole('link', { name, exact }));
 
-/** The side menu as a person has it in hand at this width: a tablet starts it closed (below 1200), so the header's button opens it first; a PC starts it open and a phone has none (its bar is another navigation). */
+/** The side menu as a person has it in hand at this width, decided by the width and never by what the page happens to show: a tablet starts it closed (below 1200), so the header's button opens it first; a PC starts it open, so the button must offer to hide it; a phone has none (its bar is another navigation). */
 export async function showSideMenu(
   page: Page,
-  words: { nav: { menu: string; showMenu: string } },
+  words: { nav: { menu: string; showMenu: string; hideMenu: string } },
 ): Promise<void> {
-  const show = page.getByRole('button', { name: words.nav.showMenu });
-  if (await show.isVisible()) await show.click();
+  const width = page.viewportSize()?.width ?? WIDTHS.pc;
+  if (width === WIDTHS.tablet) {
+    await page.getByRole('button', { name: words.nav.showMenu }).click();
+  } else if (width === WIDTHS.pc) {
+    await expect(page.getByRole('button', { name: words.nav.hideMenu })).toBeVisible();
+  } else {
+    await expect(page.getByRole('button', { name: words.nav.showMenu })).toHaveCount(0);
+  }
   await expect(page.getByRole('navigation', { name: words.nav.menu }).first()).toBeVisible();
 }
 
 /** The widths the visual report draws a screen at; every walk shoots the same three. */
-export { WIDTHS } from '@credo/shared';
+export { WIDTHS };
 
 export const required = (
   name: EnvName | 'CREDO_SHOTS_DIR',

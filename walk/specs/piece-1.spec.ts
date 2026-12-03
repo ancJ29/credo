@@ -489,9 +489,16 @@ async function walk(page: Page, language: Language, width: number) {
   await saveButton(page, words).click();
   await expect(page.getByRole('status')).toHaveText(branded);
   if (width >= WIDTHS.tablet) {
-    // A tablet's menu starts closed, so it may be hidden to its icons already.
     const hide = page.getByRole('button', { name: words.nav.hideMenu });
-    if (await hide.isVisible()) await hide.click();
+    if (width === WIDTHS.pc) {
+      // A PC's menu starts open: it is hidden to its icons here.
+      await hide.click();
+    } else {
+      // A tablet's menu starts closed and may have been opened since: one of the two buttons is there, and the menu is hidden to its icons.
+      const show = page.getByRole('button', { name: words.nav.showMenu });
+      await expect(hide.or(show)).toBeVisible();
+      if ((await hide.count()) > 0) await hide.click();
+    }
     await expect(
       page
         .getByRole('navigation', { name: words.nav.menu })
