@@ -9,7 +9,7 @@ import { IconAction } from '../../components/atoms/IconAction';
 import { PageState } from '../../components/organisms/PageState';
 import { ActionButton } from '../../components/atoms/ActionButton';
 import { FormMessage } from '../../components/molecules/FormMessage';
-import { OwnHead } from './OwnHead';
+import { OwnHead } from '../../parts/OwnHead';
 import { Loaded } from '../../frame/Loaded';
 import { type PageProps, refusal, useLoad } from '../../page';
 import { PasskeyList } from '../../parts/PasskeyList';

@@ -67,7 +67,7 @@ import { PictureField } from '../parts/PictureField';
 import { DetailColumns, FieldPair } from '../parts/DetailCards';
 
 import { PageShell } from '../parts/PageShell';
-import { OwnHead } from '../pages/client/OwnHead';
+import { OwnHead } from '../parts/OwnHead';
 import { SettingsLanding } from '../parts/SettingsLanding';
 import { BackLink } from '../components/atoms/BackLink';
 import { settingsAddress } from '../settingsGroups';

@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { PageHeader } from '../../components/organisms/PageHeader';
-import { usePhone } from '../../usePhone';
+import { PageHeader } from '../components/organisms/PageHeader';
+import { usePhone } from '../usePhone';
 
 /** The head of a signed-in person's own page (the password, the passkeys, the add of one): the title with the way back to More, which on a phone is one title row (the chevron and More, the title, the page's main icon act at its end) and on a PC a link above the title, the page's act beside it. */
 export function OwnHead({

@@ -8,7 +8,7 @@ import { ActionButton } from '../../components/atoms/ActionButton';
 import { SettingsSection } from '../../components/atoms/SettingsSection';
 import { FormMessage } from '../../components/molecules/FormMessage';
 import { usePhone } from '../../usePhone';
-import { OwnHead } from './OwnHead';
+import { OwnHead } from '../../parts/OwnHead';
 
 const OUTCOME_WORDS = {
   changed: 'ownPassword.changed',
