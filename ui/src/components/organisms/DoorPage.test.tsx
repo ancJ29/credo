@@ -7,6 +7,7 @@ import { themeOf } from '../../design-system/appTheme';
 import { createI18n } from '../../i18n';
 import { atWidth } from '../../../tests/width';
 import { DoorPage } from './DoorPage';
+import { drawInFrame } from '../../../tests/frame';
 
 const LANGS = [
   { language: 'vi' as const, name: 'Tiếng Việt' },
@@ -65,5 +66,19 @@ describe('DoorPage', () => {
     const style = screen.getByRole('button', { name: 'English' }).getAttribute('style') ?? '';
     expect(style).toContain('min-height: 44px');
     expect(style).toContain('min-width: 44px');
+  });
+
+  it('review break 5: drawn in a frame whose window is a tablet’s or a phone’s, each flag is a press of 44 px though the page’s window is a PC’s', () => {
+    const { body, leave } = drawInFrame(
+      <DoorPage languages={LANGS} onLanguage={vi.fn()}>
+        <p>Card</p>
+      </DoorPage>,
+      true,
+    );
+
+    expect(body.querySelector('button[aria-label="English"]')!.getAttribute('style')).toContain(
+      'min-height: 44px',
+    );
+    leave();
   });
 });

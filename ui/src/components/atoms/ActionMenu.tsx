@@ -1,5 +1,4 @@
 import { ActionIcon, Drawer, Menu, UnstyledButton } from '@mantine/core';
-import { useMediaQuery } from '@mantine/hooks';
 import { IconDots } from '@tabler/icons-react';
 import { type ReactNode, useState } from 'react';
 import {
@@ -9,11 +8,14 @@ import {
   SHEET_VARS,
   TONES,
 } from '../../design-system/tokens';
+// A hook that asks a frame's window, not a part of the atoms' level: the rule of a level's own imports does not mean it.
+// eslint-disable-next-line no-restricted-imports
+import { useMatches } from './useMatches';
 
 // One act of the menu: its words and icon, what it does, and whether it is a danger.
 export type MenuAct = { label: string; icon?: ReactNode; onClick: () => void; danger?: boolean };
 
-/** The button of three dots and the menu of acts it opens (open by itself, or held open by `opened` and `onChange` where its parent draws it in more than one form), each with its words and icon: the dangers come last, after a line, in the danger tone, so what opens a confirm is never read as a plain act. */
+/** The button of three dots and the menu of acts it opens (open by itself, or held open by `opened` and `onChange` where its parent draws it in more than one form), each with its words and icon: the dangers come last, after a line, in the danger tone, so what opens a confirm is never read as a plain act. On a phone the acts are not a popover but a bottom sheet, one row of 52 px an act. */
 export function ActionMenu({
   label,
   acts,
@@ -27,8 +29,9 @@ export function ActionMenu({
   onChange?: (opened: boolean) => void;
   describedBy?: string;
 }) {
-  const phone = useMediaQuery(PHONE_QUERY);
-  const press = useMediaQuery(PRESS_QUERY);
+  const [node, watch] = useState<HTMLButtonElement | null>(null);
+  const phone = useMatches(node, PHONE_QUERY);
+  const press = useMatches(node, PRESS_QUERY);
   const [own, setOwn] = useState(false);
   const plain = acts.filter(({ danger }) => !danger);
   const dangers = acts.filter(({ danger }) => danger);
@@ -44,6 +47,7 @@ export function ActionMenu({
   );
   const button = (
     <ActionIcon
+      ref={watch}
       variant="default"
       size={press ? 44 : 'input-sm'}
       aria-label={label}

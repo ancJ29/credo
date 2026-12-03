@@ -15,7 +15,7 @@ import classes from './DataTable.module.css';
 // What an arrow key moves a column's edge by.
 const STEP = 16;
 
-/** A table of rows under headings, in a scrolling frame: numbers at the right, a one-line column (a phone number, a status) kept on one line, an optional total line in bold, every row lit under the pointer; a column may carry a control after its heading, its parts kept whole; given the widths kept and a way to keep them (`widths`, `onWidths`), each heading has a grip on its right edge that resizes the column, the page keeping them on this device only. It takes its words as props. */
+/** A table of rows under headings, in a scrolling frame: numbers at the right, a one-line column (a phone number, a status) kept on one line, an optional total line in bold, every row lit under the pointer; a column may carry a control after its heading, its parts kept whole; given the way to read the widths kept and a way to keep them (`widths`, `onWidths`; the widths are read each time the table is drawn anew), each heading has a grip on its right edge that resizes the column, the page keeping them on this device only. It takes its words as props. */
 export function DataTable({
   columns,
   rows,
@@ -26,13 +26,13 @@ export function DataTable({
   columns: Column[];
   rows: Row[];
   total?: ReactNode[];
-  widths?: Record<string, number>;
+  widths?: () => Record<string, number>;
   onWidths?: (widths: Record<string, number>) => void;
 }) {
   const { t } = useTranslation();
   const ids = columns.map(({ id, heading }) => id ?? heading);
   const [widths, setWidths] = useState(() =>
-    Object.fromEntries(Object.entries(kept ?? {}).filter(([id]) => ids.includes(id))),
+    Object.fromEntries(Object.entries(kept?.() ?? {}).filter(([id]) => ids.includes(id))),
   );
   // The drag in hand: the column, where the pointer started and the width then; and the widths as the drag ends.
   const drag = useRef<{ id: string; x: number; from: number } | null>(null);

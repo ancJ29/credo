@@ -169,9 +169,10 @@ function ConsoleBody({ api, device, passkeys, build, test }: Props) {
     setEnded(null);
   }
 
-  async function signOut() {
-    // The device is signed out whether or not the service heard.
-    await api.operatorSignOut().catch(() => undefined);
+  function signOut() {
+    // The device is signed out whether or not the service hears, so it is signed out first and the call
+    // goes after (it already holds the handle): a dead network never holds the person at the door.
+    void api.operatorSignOut().catch(() => undefined);
     leave();
   }
 

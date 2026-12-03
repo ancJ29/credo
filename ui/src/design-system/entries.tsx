@@ -1493,7 +1493,7 @@ export const ENTRIES: Entry[] = [
     name: 'ActionMenu',
     kind: 'Buttons',
     description:
-      'The button of three dots and the menu of acts it opens (open by itself, or held open by `opened` and `onChange` where its parent draws it in more than one form), each with its words and icon: the dangers come last, after a line, in the danger tone, so what opens a confirm is never read as a plain act.',
+      'The button of three dots and the menu of acts it opens (open by itself, or held open by `opened` and `onChange` where its parent draws it in more than one form), each with its words and icon: the dangers come last, after a line, in the danger tone, so what opens a confirm is never read as a plain act. On a phone the acts are not a popover but a bottom sheet, one row of 52 px an act.',
     props:
       'label: string · acts: MenuAct[] · opened?: boolean · onChange?: (opened: boolean) => void · describedBy?: string',
     useWhen: [
@@ -1664,9 +1664,9 @@ export const ENTRIES: Entry[] = [
     name: 'DataTable',
     kind: 'Lists',
     description:
-      'A table of rows under headings, in a scrolling frame: numbers at the right, a one-line column (a phone number, a status) kept on one line, an optional total line in bold, every row lit under the pointer; a column may carry a control after its heading, its parts kept whole; given the widths kept and a way to keep them (`widths`, `onWidths`), each heading has a grip on its right edge that resizes the column, the page keeping them on this device only. It takes its words as props.',
+      'A table of rows under headings, in a scrolling frame: numbers at the right, a one-line column (a phone number, a status) kept on one line, an optional total line in bold, every row lit under the pointer; a column may carry a control after its heading, its parts kept whole; given the way to read the widths kept and a way to keep them (`widths`, `onWidths`; the widths are read each time the table is drawn anew), each heading has a grip on its right edge that resizes the column, the page keeping them on this device only. It takes its words as props.',
     props:
-      'columns: Column[] · rows: Row[] · total?: ReactNode[] · widths?: Record<string, number> · onWidths?: (widths: Record<string, number>) => void',
+      'columns: Column[] · rows: Row[] · total?: ReactNode[] · widths?: () => Record<string, number> · onWidths?: (widths: Record<string, number>) => void',
     useWhen: [
       'A page draws a table of its own: an order’s lines with their total, or a list whose name opens a page.',
     ],
@@ -2292,7 +2292,7 @@ export const ENTRIES: Entry[] = [
     description:
       'The records of a list at every width: from 1200 a table (the person, the columns it is given, the status and the quick acts as icons), from 768 one row a record, below 768 one card a record. A row keeps the first quick act and the card draws it too, in words only for a main act (any other is an icon with its name as the tooltip, as at every width); the others join the top of the menu. Each record gives its parts and the list places them, in the same order at every width; a note under the list says what is shown, and a `foot` (the count shown over the whole and the clear of what narrows it) comes before it. In the table a column may carry a control after its heading (a column menu), the person’s being `personControl`, and a list given `onWidths` lets each column be resized, the page keeping the `widths` on this device only, by each column’s `id` where it has one, so a language switch keeps them.',
     props:
-      'words: RecordWords · columns: Column[] · personControl?: ReactNode · widths?: Record<string, number> · onWidths?: (widths: Record<string, number>) => void · items: RecordItem[] · note?: string[] · foot?: ReactNode',
+      'words: RecordWords · columns: Column[] · personControl?: ReactNode · widths?: () => Record<string, number> · onWidths?: (widths: Record<string, number>) => void · items: RecordItem[] · note?: string[] · foot?: ReactNode',
     useWhen: [
       'A list of people or records acts from its rows: a switch, quick acts, a menu, and a name that opens a quick view.',
     ],

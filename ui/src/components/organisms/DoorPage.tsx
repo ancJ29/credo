@@ -1,9 +1,9 @@
 import type { Language } from '@credo/shared';
 import { Box, Flex, Group, UnstyledButton } from '@mantine/core';
-import { useMediaQuery } from '@mantine/hooks';
-import type { ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LanguageFlag } from '../atoms/LanguageFlag';
+import { useMatches } from '../atoms/useMatches';
 import { PRESS_QUERY, TOKENS } from '../../design-system/tokens';
 
 // A language the switch offers, and the name it says for it.
@@ -20,9 +20,11 @@ export function DoorPage({
   children: ReactNode;
 }) {
   const { t, i18n } = useTranslation();
-  const press = useMediaQuery(PRESS_QUERY);
+  const [node, watch] = useState<HTMLDivElement | null>(null);
+  const press = useMatches(node, PRESS_QUERY);
   return (
     <Box
+      ref={watch}
       pos="relative"
       style={{
         minHeight: 'var(--door-page-height, 100vh)',

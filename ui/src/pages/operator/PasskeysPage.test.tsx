@@ -123,6 +123,19 @@ describe('the operator’s own passkeys', () => {
     await waitFor(() => expect(api.operatorPasskeyAdd).toHaveBeenCalledOnce());
   });
 
+  it('review later 5: on a phone a second press of the “+” while the first touch runs starts no second touch', async () => {
+    atWidth('phone');
+    const { api } = open();
+    api.operatorPasskeyConfirmOptions.mockImplementationOnce(() => new Promise(() => {}));
+    const add = await screen.findByRole('button', { name: words.passkey.add });
+
+    await userEvent.click(add);
+    await waitFor(() => expect(api.operatorPasskeyConfirmOptions).toHaveBeenCalledOnce());
+    await userEvent.click(add);
+
+    expect(api.operatorPasskeyConfirmOptions).toHaveBeenCalledOnce();
+  });
+
   it('A passkey not given says so and lists the same; a failure of the service says it was not added', async () => {
     open({ cue: 'passkey:notGiven' });
     await screen.findAllByRole('row');

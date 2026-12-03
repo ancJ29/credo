@@ -5,6 +5,7 @@ import { draw } from '../../../tests/render';
 import { atWidth } from '../../../tests/width';
 import { TONES } from '../../design-system/tokens';
 import { ActionMenu } from './ActionMenu';
+import { drawInFrame } from '../../../tests/frame';
 
 const open = async (acts: Parameters<typeof ActionMenu>[0]['acts']) => {
   draw(<ActionMenu label="More" acts={acts} />);
@@ -167,5 +168,17 @@ describe('ActionMenu', () => {
     expect(change).toHaveBeenLastCalledWith(false);
     await userEvent.click(screen.getByRole('button', { name: 'Rename' }));
     expect(change).toHaveBeenLastCalledWith(false);
+  });
+
+  it('review break 5: drawn in a frame whose window is a phone’s, it is the phone’s bottom-sheet button though the page’s window is a PC’s', () => {
+    const { body, leave } = drawInFrame(
+      <ActionMenu label="More" acts={[{ label: 'Rename', onClick: vi.fn() }]} />,
+      true,
+    );
+
+    expect(within(body).getByRole('button', { name: 'More' }).getAttribute('aria-haspopup')).toBe(
+      'dialog',
+    );
+    leave();
   });
 });

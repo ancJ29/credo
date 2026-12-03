@@ -1,6 +1,6 @@
 import { fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { type ComponentProps } from 'react';
+import { type ComponentProps, useState } from 'react';
 import { Link, useLocation } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { draw } from '../../../tests/render';
@@ -264,6 +264,30 @@ describe('DataTable', () => {
       const [first, second] = screen.getAllByRole('columnheader');
       expect(first.style.width).not.toBe('');
       expect(second.style.width).toBe('');
+    });
+
+    it('review later 1: a table drawn again with its page not drawn again reads the widths kept last, never the ones the page read earlier', () => {
+      const store = createDeviceStore(window.localStorage).columnWidths('test');
+      function Shown() {
+        const [on, setOn] = useState(true);
+        return (
+          <>
+            <button onClick={() => setOn(!on)}>Toggle</button>
+            {on && (
+              <DataTable columns={two} rows={body} widths={store.widths} onWidths={store.keep} />
+            )}
+          </>
+        );
+      }
+      draw(<Shown />);
+      fireEvent.keyDown(grip('Product'), { key: 'ArrowRight' });
+      const dragged = widthOf('Product');
+      expect(dragged).not.toBe('');
+
+      fireEvent.click(screen.getByRole('button', { name: 'Toggle' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Toggle' }));
+
+      expect(widthOf('Product')).toBe(dragged);
     });
 
     it('widths are read on load by the column’s id, one for a column that is gone is ignored, and a broken or full storage gives the defaults', () => {

@@ -67,7 +67,7 @@ export function RecordList({
   words: RecordWords;
   columns: Column[];
   personControl?: ReactNode;
-  widths?: Record<string, number>;
+  widths?: () => Record<string, number>;
   onWidths?: (widths: Record<string, number>) => void;
   items: RecordItem[];
   note?: string[];

@@ -58,6 +58,19 @@ describe('deleting a colleague, asked over the list', () => {
     expect(screen.getAllByRole('row')).toHaveLength(1 + 3);
   });
 
+  it('review later 6: while the touch and the call run, Escape does not close the dialog, so the end of the delete has its dialog to land on', async () => {
+    const { api } = open();
+    const dialog = await ask();
+    api.operatorPasskeyConfirmOptions.mockImplementationOnce(() => new Promise(() => {}));
+    await press(dialog);
+    await waitFor(() => expect(api.operatorPasskeyConfirmOptions).toHaveBeenCalledOnce());
+
+    await userEvent.keyboard('{Escape}');
+
+    expect(screen.getByRole('dialog', { name: title() })).toBeTruthy();
+    expect(within(dialog).queryByRole('button', { name: words.parts.close })).toBeNull();
+  });
+
   it('B2 row 3: a colleague already gone (404) closes the confirm and the list is read again, without them', async () => {
     const { api } = open({ cue: 'deleteOperator:404' });
     await press(await ask());

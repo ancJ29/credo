@@ -1,6 +1,6 @@
 import { Group, Stack, Text, Title } from '@mantine/core';
-import { useMediaQuery } from '@mantine/hooks';
-import type { ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
+import { useMatches } from '../atoms/useMatches';
 import { BackLink } from '../atoms/BackLink';
 import { StatusBadge, type Status } from '../atoms/StatusBadge';
 import { PHONE_QUERY, TYPE } from '../../design-system/tokens';
@@ -32,13 +32,14 @@ export function PageHeader({
   titleless?: boolean;
 }) {
   // `back`: the way back to the parent: a link above the heading on a PC, on a phone the chevron and the parent's name in the one title row that holds the title (the name left out where it and the title would not fit). `phoneAct`: the page's main act on a phone, the accent icon at the title row's end. `titleless`: the title is already drawn (a phone's title row).
-  const phone = useMediaQuery(PHONE_QUERY);
+  const [node, watch] = useState<HTMLDivElement | null>(null);
+  const phone = useMatches(node, PHONE_QUERY);
   if (back && phone && !lead && !titleless) {
     // The page's main act is the title row's own where `phoneAct` says so, never drawn twice.
     const rest = phoneAct ? undefined : actions;
     const more = !!(rest || status || tags || subtitle);
     return (
-      <Stack gap="xs">
+      <Stack ref={watch} gap="xs">
         <TitleRow
           back={{ to: back.href, label: back.children, words: back.children }}
           title={title}
@@ -60,7 +61,7 @@ export function PageHeader({
   }
   if (back && !titleless) {
     return (
-      <Stack gap="lg">
+      <Stack ref={watch} gap="lg">
         <BackLink {...back} />
         <PageHeader
           title={title}

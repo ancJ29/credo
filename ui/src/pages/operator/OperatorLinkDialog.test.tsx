@@ -77,6 +77,38 @@ describe('a new link for a colleague, asked over the list', () => {
     expect(document.body.innerHTML).not.toContain('/operator/join#');
   });
 
+  it('review break 2: the made link stays through Escape and a press outside the sheet, and only Done closes it', async () => {
+    open();
+    await press(await askActive());
+    const made = await screen.findByRole('dialog', { name: words.team.linkMadeTitle });
+    await screen.findByLabelText(words.team.link);
+
+    await userEvent.keyboard('{Escape}');
+    await userEvent.click(document.body);
+    expect(screen.getByRole('dialog', { name: words.team.linkMadeTitle })).toBeTruthy();
+    expect(within(made).queryByRole('button', { name: words.parts.close })).toBeNull();
+
+    await userEvent.click(within(made).getByRole('button', { name: words.parts.done }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('review break 2: while the touch and the call run, Escape does not close the dialog, so the link lands on it', async () => {
+    const { api } = open();
+    const dialog = await askActive();
+    let land: (reply: { link: string }) => void = () => {};
+    api.newOperatorLink.mockImplementationOnce(
+      () => new Promise<{ link: string }>((resolve) => (land = resolve)),
+    );
+    await press(dialog);
+    await waitFor(() => expect(api.newOperatorLink).toHaveBeenCalledOnce());
+
+    await userEvent.keyboard('{Escape}');
+    expect(screen.getByRole('dialog', { name: title('Minh Quân') })).toBeTruthy();
+
+    land({ link: '/operator/join#made' });
+    expect(await screen.findByLabelText(words.team.link)).toBeTruthy();
+  });
+
   it('B2 row 2: Cancel makes no link and asks for no touch', async () => {
     const { api } = open();
     await press(await askActive(), words.parts.cancel);

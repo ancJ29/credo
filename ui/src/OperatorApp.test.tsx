@@ -464,6 +464,21 @@ describe('the operator’s page', () => {
     expect(api.operatorMe).toHaveBeenCalledOnce();
   });
 
+  it('review later 2: the device is signed out at once, while the service has not yet answered the call', async () => {
+    const { api, device } = setup(
+      { operatorSignOut: vi.fn(() => new Promise<void>(() => {})) },
+      signedIn,
+    );
+    await makeAClient();
+
+    await userEvent.click(screen.getByRole('button', { name: 'operator' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: words.user.signOut }));
+
+    expect(await screen.findByRole('button', { name: words.passkey.signInButton })).toBeTruthy();
+    expect(device.operatorAuthId()).toBeNull();
+    expect(api.operatorSignOut).toHaveBeenCalledOnce();
+  });
+
   it('speaks the language the device chose, else Vietnamese', async () => {
     setup({}, { 'credo.language': 'en' });
     expect(await screen.findByText(DICTIONARIES.en.operator.signIn)).toBeTruthy();
