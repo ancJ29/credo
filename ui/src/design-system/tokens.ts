@@ -1,3 +1,5 @@
+import { BREAK_QUERIES } from '@credo/shared';
+
 /** The brand's gradient button and the header's ground: shade 7 to shade 9, at 135 degrees. */
 const BRAND_SHADES = { from: 7, to: 9, deg: 135 } as const;
 
@@ -25,7 +27,7 @@ export const WIDTHS = {
 export const SHEET_VARS = () => ({ root: { '--drawer-height': 'auto' } });
 
 /** The phone's width as a media query: below the `sm` break the frame and the stylesheets use. Its one home, read by `usePhone` and by the dialog. */
-export const PHONE_QUERY = '(max-width: 47.99em)';
+export const PHONE_QUERY = BREAK_QUERIES.phone;
 
 /** The page sizes a list offers; the first is the default and the smallest, under which a list draws no pager and by which a phone's "more" adds rows. */
 export const PAGE_SIZES = [20, 50, 100] as const;
@@ -33,13 +35,13 @@ export type PageSize = (typeof PAGE_SIZES)[number];
 export const PAGE_SIZE: PageSize = PAGE_SIZES[0];
 
 /** The width from which a list is a table: the `lg` break (75em), as `PHONE_QUERY` is below `sm`. Between the two a list is one row a record. */
-export const WIDE_QUERY = '(min-width: 75em)';
+export const WIDE_QUERY = BREAK_QUERIES.wide;
 
 /** Where a press is 44 px: a phone and a tablet, everything below the `lg` break (rule 26). */
-export const PRESS_QUERY = '(max-width: 74.99em)';
+export const PRESS_QUERY = BREAK_QUERIES['not-wide'];
 
 /** A tablet's width: from `sm` (48em) to below the `lg` break. There the side menu starts closed and every press is 44 px, as on a phone. */
-export const TABLET_QUERY = '(min-width: 48em) and (max-width: 74.99em)';
+export const TABLET_QUERY = BREAK_QUERIES.tablet;
 
 /** The icon sizes in px, by where the icon sits: a screen names the place, never the number. The
  * screens write the numbers today (the guideline's values page). */

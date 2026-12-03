@@ -13,7 +13,7 @@
   min-width: 0;
 }
 
-@media (min-width: 48em) {
+@media (--from-tablet) {
   .row {
     grid-template-columns: minmax(0, 1fr) 360px;
     align-items: center;
@@ -22,7 +22,7 @@
 }
 
 /* A department's checkbox list, from 1280: as many columns as the width holds at 20 rem each, never a sideways scroll. A position's rows keep their own layout. */
-@media (min-width: 80em) {
+@media (--from-pc) {
   .flat {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(20rem, 1fr));

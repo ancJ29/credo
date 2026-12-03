@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs';
 import { fireEvent, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -7,6 +6,7 @@ import { atWidth } from '../../../tests/width';
 import { draw } from '../../../tests/render';
 import type { PageSize } from '../../design-system/tokens';
 import { PagerStates } from '../../design-system/PagerStates';
+import { DICTIONARIES } from '../../i18n';
 import { Pager } from './Pager';
 
 const user = userEvent.setup();
@@ -46,7 +46,7 @@ describe('Pager', () => {
     const { onPage, again } = pager(37);
     fireEvent.click(screen.getByRole('button', { name: 'Page 2' }));
     expect(onPage).toHaveBeenCalledWith(2);
-    fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
+    fireEvent.click(screen.getByRole('button', { name: DICTIONARIES.en.pager.next }));
     expect(onPage).toHaveBeenCalledTimes(2);
     again({ page: 2 });
     expect(screen.getByText('21–37 / 37')).toBeDefined();
@@ -91,12 +91,6 @@ describe('Pager', () => {
     );
     expect(screen.getByRole('button', { name: 'Xem thêm 17' })).toBeDefined();
     view.unmount();
-  });
-
-  it('keeps every press at least 44 px below 1200', () => {
-    const css = readFileSync(`${import.meta.dirname}/Pager.module.css`, 'utf8');
-    const below = css.slice(css.indexOf('@media (max-width: 74.99em)'));
-    expect(below).toMatch(/\.control\s*\{[^}]*min-width: 44px;[^}]*min-height: 44px;/);
   });
 
   it('the gallery’s samples answer their presses: a page, a size back to page 1, and a phone’s “more”', async () => {

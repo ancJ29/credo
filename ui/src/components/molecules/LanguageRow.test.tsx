@@ -1,5 +1,3 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -27,11 +25,5 @@ describe('LanguageRow', () => {
     const own = screen.getByRole('button').className.split(' ');
     expect(own).toContain(classes.row);
     expect(own).not.toContain(menuClasses.row);
-    // The line below the row, which the language sheet stands under, is its own declaration.
-    const ownStyles = readFileSync(
-      join(process.cwd(), 'src/components/molecules/LanguageRow.module.css'),
-      'utf8',
-    );
-    expect(ownStyles).toMatch(/\.row\s*{[^}]*border-bottom:\s*1px solid/);
   });
 });

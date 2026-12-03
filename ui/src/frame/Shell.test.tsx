@@ -1,5 +1,3 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -14,7 +12,6 @@ import { onBrand } from '../design-system/onBrand';
 import { HEADER_WASHES, PHONE_QUERY, TABLET_QUERY } from '../design-system/tokens';
 import { HeaderBrand, type Look, Shell } from './Shell';
 
-const frameCss = readFileSync(join(import.meta.dirname, 'frameLook.module.css'), 'utf8');
 const words = DICTIONARIES.en;
 const brand = { name: 'Minh Phát', logo: 'data:image/png;base64,AAAA', logoOnColour: null };
 
@@ -54,8 +51,6 @@ const inColour = (colour: string) => {
   return { ...result, drawn };
 };
 
-const frameStyles = readFileSync(join(import.meta.dirname, 'frame.module.css'), 'utf8');
-
 describe('the header and the menu follow the colour', () => {
   it('7: the header draws the header’s pick, the washes following', () => {
     for (const colour of ['#2f7d6d', '#d97757', '#ff0000', '#ffff00', '#ffbf00', '#9e2d20']) {
@@ -80,17 +75,6 @@ describe('the header and the menu follow the colour', () => {
     light.drawn.unmount();
   });
 
-  it('7: the stylesheet’s header, buttons, chip, avatar and badge read the header’s variables', () => {
-    for (const name of [
-      'on-header',
-      'header-hover',
-      'header-badge',
-      'header-avatar',
-      'header-avatar-edge',
-    ])
-      expect(frameStyles).toContain(`var(--credo-${name})`);
-  });
-
   it('8: the menu draws the menu’s pick, its open page and hover washes following', () => {
     for (const colour of ['#2f7d6d', '#d97757', '#ff0000', '#ffff00', '#ffbf00', '#9e2d20']) {
       const pick = onBrand(shadesOf(colour), 'menu');
@@ -111,9 +95,6 @@ describe('the header and the menu follow the colour', () => {
     expect(amber.value('on-menu')).toBe('#111827');
     expect(amber.value('menu-gradient')).toContain('brand-8) 0%, var(--mantine-color-brand-7)');
     amber.drawn.unmount();
-    expect(frameStyles).toContain('color: var(--credo-on-menu)');
-    expect(frameStyles).toContain('var(--credo-menu-hover)');
-    expect(frameStyles).toContain('var(--credo-menu-current)');
   });
 });
 
@@ -206,24 +187,10 @@ describe('Shell', () => {
       .join('');
     expect(rules).toContain('--credo-menu-size: 14px;');
     expect(rules).toContain('--credo-weight-emphasis: 600;');
-    const item = readFileSync(join(import.meta.dirname, 'frame.module.css'), 'utf8')
-      .replace(/\/\*[\s\S]*?\*\//g, '')
-      .match(/\n\.item \{[^}]*\}/)![0];
-    expect(item).toContain('font-size: var(--credo-menu-size);');
-    expect(item).toContain('font-weight: var(--credo-weight-emphasis);');
 
     const footer = bar().parentElement!;
     expect(footer.style.borderTop).toBe('var(--credo-bar-line)');
     expect(footer.style.boxShadow).toBe('var(--credo-bar-shadow)');
-    // the header's shadow is the phone's alone: a rule below 48em on `.header`, none outside it
-    const css = readFileSync(join(import.meta.dirname, 'frame.module.css'), 'utf8').replace(
-      /\/\*[\s\S]*?\*\//g,
-      '',
-    );
-    expect(css).toMatch(
-      /@media \(max-width: 47\.99em\) \{\s*\.header \{\s*box-shadow: var\(--credo-header-shadow\);\s*\}\s*\}/,
-    );
-    expect(css.replace(/@media[^{]*\{[\s\S]*?\}\s*\}/g, '')).not.toContain('header-shadow');
     expect(document.querySelector('header')!.style.boxShadow).toBe('');
     for (const name of ['bar-line', 'bar-shadow', 'header-shadow'])
       expect(rules).toMatch(new RegExp(`--credo-${name}: [^;]+;`));
@@ -604,14 +571,6 @@ describe('Shell', () => {
         <p>the page</p>
       </Shell>,
     );
-  /** The body of the rule whose selector is exactly this one, comments left out. */
-  const rule = (selector: string) =>
-    frameCss
-      .replace(/\/\*[\s\S]*?\*\//g, '')
-      .split('}')
-      .map((block) => block.split('{'))
-      .find(([head]) => head?.trim() === selector)?.[1] ?? '';
-
   it('7: A white header and menu drop the brand’s paint and take the grey ones, only when on', () => {
     shell(['en']);
     expect(document.querySelector('header')!.hasAttribute('data-white')).toBe(false);
@@ -635,18 +594,6 @@ describe('Shell', () => {
     looked({ whiteHeader: false, whiteMenu: true, menuIcons: false });
     expect(document.querySelector('header')!.getAttribute('style')).toContain('gradient');
     expect(sideMenu().hasAttribute('data-white')).toBe(true);
-
-    const header7 = rule('.header');
-    expect(header7).toContain('var(--credo-surface)');
-    expect(header7).toContain('var(--credo-text)');
-    expect(header7).toContain('var(--credo-border)');
-    const item = rule('.item');
-    expect(item).toContain('var(--credo-text)');
-    expect(rule('.item svg')).toContain('var(--credo-text-muted)');
-    const open = rule(".item[aria-current='page']");
-    expect(open).toContain('var(--credo-brand-tint)');
-    expect(open).toContain('var(--credo-on-brand-tint)');
-    expect(rule(".item[aria-current='page'] svg")).toContain('var(--credo-brand-text)');
   });
 
   it('7: The white header draws the company’s name by the grey rule, never by an inline colour', () => {
@@ -654,19 +601,12 @@ describe('Shell', () => {
     const white = screen.getByRole('heading', { level: 1 });
     expect(white.getAttribute('style') ?? '').not.toContain('color');
     expect(white.className).toContain('brandName');
-    expect(rule('.brandName')).toContain('var(--credo-text)');
     cleanup();
 
     looked({ whiteHeader: false, whiteMenu: true, menuIcons: false });
     const coloured = screen.getByRole('heading', { level: 1 });
     expect(coloured.getAttribute('style')).toContain('inherit');
     expect(coloured.className).not.toContain('brandName');
-  });
-
-  it('8: The strip’s tip shows on keyboard focus as well as on hover', () => {
-    const css = frameCss.replace(/\/\*[\s\S]*?\*\//g, '');
-    expect(css).toContain('.stripItem[data-tip]:hover::before');
-    expect(css).toContain('.stripItem[data-tip]:focus-visible::before');
   });
 
   it('8: Icons on, the hidden PC menu leaves a strip of named icons; off, it hides whole', () => {

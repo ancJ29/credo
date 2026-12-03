@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs';
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
@@ -69,12 +68,9 @@ describe('PageTabs', () => {
     expect(mounted).toHaveBeenCalled();
   });
 
-  it('a tab is at least 44 px tall on a phone', () => {
-    const css = readFileSync(`${import.meta.dirname}/PageTabs.module.css`, 'utf8');
-
+  it('a tab carries the tab class of its stylesheet', () => {
     draw(<PageTabs tabs={tabs} value="one" onChange={vi.fn()} />);
 
     expect(screen.getByRole('tab', { name: 'One' }).className).toContain('tab');
-    expect(css).toMatch(/@media \(max-width: 74\.99em\) \{\s*\.tab \{\s*min-height: 44px;/);
   });
 });

@@ -5,7 +5,8 @@
 import { createHash } from 'node:crypto';
 import { chmod, mkdir, mkdtemp, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
-import type { Language } from '@credo/shared';
+import { BREAK_QUERIES, type Language } from '@credo/shared';
+import { breakNames } from '@credo/ui/break-names';
 import { SCREENS } from '@credo/ui/mock';
 import react from '@vitejs/plugin-react';
 import { build as viteBuild } from 'vite';
@@ -62,7 +63,7 @@ export async function appStyles() {
     viteBuild({
       root: PACKAGE,
       configFile: false,
-      plugins: [react()],
+      plugins: [breakNames(BREAK_QUERIES), react()],
       logLevel: 'warn',
       mode: 'production',
       build: {

@@ -1,10 +1,12 @@
+import { BREAK_QUERIES } from '@credo/shared';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
+import { breakNames } from './breakNames.mjs';
 
 /** The app as the local front serves it; `/api` is the front's, so the UI knows no host. The fake
  * build (`--mode fake`) is the same app with `?fake` compiled in, in a folder of its own. */
 export default defineConfig(({ mode }) => ({
-  plugins: [react()],
+  plugins: [breakNames(BREAK_QUERIES), react()],
   // The commit the build was made from (`ops/app.sh` gives it), `dev` for any other build: the
   // Services status page shows it and compares it with the BFF's and c-storage's.
   define: {
