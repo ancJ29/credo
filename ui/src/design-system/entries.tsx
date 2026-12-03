@@ -2001,8 +2001,9 @@ export const ENTRIES: Entry[] = [
     name: 'RowList',
     kind: 'Lists',
     description:
-      'A framed list of openable rows with a line between them, and under it the act that adds one; with no rows, the words that say so in their place.',
-    props: 'rows: ReactNode[] · addLabel: string · onAdd: () => void · empty: string',
+      'A framed list of openable rows with a line between them, and under it the act that adds one; with no rows, the words that say so in their place. A head over the ticks of the rows names their column from 768, and on a phone each tick shows its own words.',
+    props:
+      'rows: ReactNode[] · addLabel: string · onAdd: () => void · empty: string · tickHead?: string',
     useWhen: [
       'A page lists units the person adds to and edits in place, with OpenableRows as its rows.',
     ],

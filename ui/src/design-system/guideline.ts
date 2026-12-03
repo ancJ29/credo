@@ -1925,7 +1925,7 @@ export const GUIDELINE: {
         {
           prop: 'tick',
           is: 'content',
-          line: 'A tick at the end with its words and what it does; none draws none.',
+          line: 'A tick at the end with its name, the words it shows on a phone and what it does; none draws none.',
         },
         { prop: 'open', is: 'meaning', line: 'Whether the row is open: the screen holds it.' },
         { prop: 'onToggle', is: 'content', line: 'What the pencil does.' },
@@ -1980,6 +1980,11 @@ export const GUIDELINE: {
           prop: 'empty',
           is: 'content',
           line: 'The words shown in place of the rows when there are none.',
+        },
+        {
+          prop: 'tickHead',
+          is: 'content',
+          line: 'The words over the column of the rows’ ticks, drawn from 768; a phone’s ticks carry their own.',
         },
       ],
       decides: [
