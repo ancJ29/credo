@@ -354,7 +354,6 @@ export const en = {
     active: 'Active',
     terminal: 'Command line (CLI)',
     newTitle: 'Add operator',
-    newIntro: "Enter a colleague's name to generate a one-time enrollment link with passkey setup.",
     nameLabel: 'Operator name',
     nameHint: '1–60 characters. Operator names must be unique (case-insensitive).',
     nameInvalid: 'Enter a valid name between 1 and 60 characters.',

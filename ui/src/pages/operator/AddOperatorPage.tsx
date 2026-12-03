@@ -86,7 +86,7 @@ export function AddOperatorPage({ api, passkeys, onSignedOut }: Props) {
       </ActionRow>
     </PageShell>
   ) : (
-    <PageShell title={t('team.newTitle')} subtitle={t('team.newIntro')} back={list} status="ready">
+    <PageShell title={t('team.newTitle')} back={list} status="ready">
       {problem !== null && (
         <FormMessage kind={problem === 'taken' ? 'warning' : 'error'}>
           {t(PROBLEM[problem])}

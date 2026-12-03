@@ -353,7 +353,6 @@ export const vi: Dictionary = {
     active: 'Đang hoạt động',
     terminal: 'Dòng lệnh',
     newTitle: 'Thêm quản trị viên',
-    newIntro: 'Nhập tên đồng nghiệp để tạo đường dẫn tham gia một lần kèm thiết lập khóa truy cập.',
     nameLabel: 'Tên quản trị viên',
     nameHint: '1–60 ký tự. Tên quản trị viên phải duy nhất (không phân biệt chữ hoa/thường).',
     nameInvalid: 'Vui lòng nhập tên hợp lệ từ 1 đến 60 ký tự.',
