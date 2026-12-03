@@ -340,7 +340,7 @@ export const en = {
     refuse: 'Reject',
     refuseTitle: 'Reject {{name}}?',
     refuseAsk: 'The request is removed; the code {{code}} can be used again.',
-    refuseConfirm: 'Reject this company',
+    refuseConfirm: 'Reject',
     refuseCancel: 'Keep',
     approved: '{{name}} has been approved and is live at its address.',
     approveFailed: "Couldn't create the company. Please try again.",

@@ -338,7 +338,7 @@ export const vi: Dictionary = {
     refuse: 'Từ chối',
     refuseTitle: 'Từ chối {{name}}?',
     refuseAsk: 'Yêu cầu bị xóa, mã {{code}} dùng lại được.',
-    refuseConfirm: 'Từ chối công ty này',
+    refuseConfirm: 'Từ chối',
     refuseCancel: 'Giữ lại',
     approved: '{{name}} đã được duyệt và mở tại địa chỉ của mình.',
     approveFailed: 'Không thể tạo công ty. Vui lòng thử lại.',
