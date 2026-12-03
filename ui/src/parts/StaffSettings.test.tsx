@@ -23,11 +23,18 @@ const SLOW = { timeout: 20_000 };
 
 const edit = (name: string) => words.setup.edit.replace('{{name}}', name);
 const save = () => screen.getByRole('button', { name: words.settings.save });
-const title = () =>
+/** The page's title, which stays while the setup loads. */
+const head = () =>
   screen.findByRole('heading', {
     level: 2,
     name: words.settings.group.staff.name,
   });
+/** The title once the setup is read: the form is drawn, the loader gone. */
+const title = async () => {
+  await head();
+  await waitFor(() => expect(screen.queryByLabelText(words.common.loading)).toBeNull());
+  return head();
+};
 /** A row opened by its pencil: what is under it. */
 async function opened(name: string) {
   await user.click(await screen.findByRole('button', { name: edit(name) }));
@@ -125,6 +132,30 @@ describe('Settings › Staff', () => {
       row.getByRole<HTMLButtonElement>('button', { name: `${words.setup.remove} Kho` }).disabled,
     ).toBe(true);
     expect(screen.queryByText(/^\d+ people$/)).toBeNull();
+  });
+
+  it.each([
+    [
+      'loads',
+      (spied: { getStaffSetup: ReturnType<typeof vi.fn> }) =>
+        spied.getStaffSetup.mockReturnValue(new Promise(() => undefined)),
+    ],
+    [
+      'fails to load',
+      (spied: { getStaffSetup: ReturnType<typeof vi.fn> }) =>
+        spied.getStaffSetup.mockRejectedValue(new ApiError(503)),
+    ],
+  ])('keeps its way back to Settings while its setup %s', async (what, setup) => {
+    const failing = what === 'fails to load';
+    openApp(PATH, { override: (spied) => setup(spied) });
+
+    expect(await head()).toBeTruthy();
+    if (failing) await screen.findByRole('button', { name: words.common.retry });
+    // The side menu's own Settings link is not the way back: the way back sits in the page.
+    const back = screen
+      .getAllByRole('link', { name: new RegExp(words.settings.title) })
+      .filter((link) => link.closest('nav') === null);
+    expect(back.map((link) => link.getAttribute('href'))).toEqual(['/settings']);
   });
 
   it('A position names its people the same way, in the singular for one', async () => {

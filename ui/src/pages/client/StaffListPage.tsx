@@ -918,7 +918,11 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
           {nobody ? (
             nobodyYet
           ) : people.length === 0 ? (
-            noMatch
+            narrowed ? (
+              noMatch
+            ) : (
+              emptySide
+            )
           ) : (
             <RecordList
               widths={widthKeep?.widths}

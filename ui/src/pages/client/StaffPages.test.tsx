@@ -220,7 +220,7 @@ describe('the staff list', () => {
     expect(within(lan).getAllByRole('cell')[1].textContent).not.toContain('Giám đốc');
   });
 
-  it('Inactive with nobody who left says no one matches', async () => {
+  it('Inactive with nobody who left says so in a plain line with no button, since nothing narrows it', async () => {
     openApp('/staff?status=inactive', {
       override: (api, original) =>
         changeCopy(api, original, (data) => ({
@@ -229,7 +229,9 @@ describe('the staff list', () => {
         })),
     });
 
-    expect(await screen.findByText(words.staff.noMatch)).toBeTruthy();
+    expect(await screen.findByText(words.staff.noLocked)).toBeTruthy();
+    expect(screen.queryByText(words.staff.noMatch)).toBeNull();
+    expect(screen.queryByRole('button', { name: words.staff.filtersClear })).toBeNull();
     expect(screen.queryByRole('table')).toBeNull();
   });
 

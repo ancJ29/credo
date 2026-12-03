@@ -399,6 +399,7 @@ function StaffForm({ setup, people, saving, outcome, onSave, onRefused, onReload
 /** The root's page for what the company records of its people, in Settings: credo's switches in one line, departments and positions with the people in each, the company's own fields, the sign-in ways and the numbering. It keeps its own record and saves on its own version; an outcome that is not "saved" keeps what was typed. */
 export function StaffSettings(page: PageProps) {
   const { api } = page;
+  const { t } = useTranslation();
   const loaded = useLoad(['staff-setup-doc'], () => api.getStaffSetup(), page);
   const copy = useCopy('staff', page);
   const [outcome, setOutcome] = useState<Outcome>(null);
@@ -422,23 +423,32 @@ export function StaffSettings(page: PageProps) {
   }
 
   return (
-    <Loaded status={doc ? 'ready' : loaded.status} onRetry={loaded.reload}>
-      {doc && (
-        <StaffForm
-          key={doc.version}
-          setup={doc.setup}
-          people={copy.data?.people ?? null}
-          saving={saving}
-          outcome={outcome}
-          onSave={(setup) => void save(setup, doc.version)}
-          onRefused={setOutcome}
-          onReload={() => {
-            setSaved(null);
-            setOutcome(null);
-            loaded.reload();
-          }}
+    <Stack gap="lg">
+      {/* The form draws its own head; until the setup reads (or when it fails to), this one keeps the way back. */}
+      {!doc && (
+        <PageHeader
+          title={t('settings.group.staff.name')}
+          back={{ href: settingsAddress(), children: t('settings.title') }}
         />
       )}
-    </Loaded>
+      <Loaded status={doc ? 'ready' : loaded.status} onRetry={loaded.reload}>
+        {doc && (
+          <StaffForm
+            key={doc.version}
+            setup={doc.setup}
+            people={copy.data?.people ?? null}
+            saving={saving}
+            outcome={outcome}
+            onSave={(setup) => void save(setup, doc.version)}
+            onRefused={setOutcome}
+            onReload={() => {
+              setSaved(null);
+              setOutcome(null);
+              loaded.reload();
+            }}
+          />
+        )}
+      </Loaded>
+    </Stack>
   );
 }
