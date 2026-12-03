@@ -10,7 +10,9 @@ import { RecordList, type RecordItem } from '../../components/organisms/RecordLi
 import { ICON_SIZES } from '../../design-system/tokens';
 import { dayOf } from '../../day';
 import { useLoad } from '../../page';
+import { ListTitleRow } from '../../parts/ListTitleRow';
 import { PageShell } from '../../parts/PageShell';
+import { usePhone } from '../../usePhone';
 
 type Props = { api: Api; onSignedOut: () => void };
 
@@ -19,6 +21,7 @@ export function OperatorsPage({ api, onSignedOut }: Props) {
   const { t, i18n } = useTranslation();
   const language = i18n.language as Language;
   const navigate = useNavigate();
+  const onPhone = usePhone();
   const loaded = useLoad(['operators'], () => api.listOperators(), { onSignedOut });
   const operators = loaded.data ?? [];
 
@@ -78,6 +81,14 @@ export function OperatorsPage({ api, onSignedOut }: Props) {
   return (
     <PageShell
       title={t('nav.operators')}
+      head={
+        onPhone ? (
+          <ListTitleRow
+            title={t('nav.operators')}
+            add={{ label: t('team.add'), to: '/operator/operators/new' }}
+          />
+        ) : undefined
+      }
       actions={
         <ActionButton meaning="main" to="/operator/operators/new">
           {t('team.add')}

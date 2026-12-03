@@ -8,11 +8,13 @@ import { dayOf } from '../../day';
 import { PasskeyAlreadyHere, PasskeyNotGiven, type Passkeys } from '../../passkeys';
 import { refusal, useLoad } from '../../page';
 import { touch } from '../../touch';
+import { usePhone } from '../../usePhone';
 import { FormMessage } from '../../components/molecules/FormMessage';
 import { ActionButton } from '../../components/atoms/ActionButton';
 import { Tag } from '../../components/atoms/Tag';
 import { RecordList, type RecordItem } from '../../components/organisms/RecordList';
 import { ICON_SIZES } from '../../design-system/tokens';
+import { ListTitleRow } from '../../parts/ListTitleRow';
 import { PageShell } from '../../parts/PageShell';
 import { RemovePasskeyDialog } from '../../parts/RemovePasskeyDialog';
 import { RenamePasskeyDialog } from '../../parts/RenamePasskeyDialog';
@@ -36,6 +38,7 @@ const NOTICE = {
 export function PasskeysPage({ api, passkeys, onSignedOut }: Props) {
   const { t, i18n } = useTranslation();
   const language = i18n.language as Language;
+  const onPhone = usePhone();
   const loaded = useLoad(['operator-passkeys'], () => api.operatorPasskeys(), { onSignedOut });
   const [changed, setChanged] = useState<PasskeyItem[] | null>(null);
   const [busy, setBusy] = useState(false);
@@ -130,6 +133,14 @@ export function PasskeysPage({ api, passkeys, onSignedOut }: Props) {
     <PageShell
       title={t('passkey.title')}
       subtitle={t('passkey.intro')}
+      head={
+        onPhone ? (
+          <ListTitleRow
+            title={t('passkey.title')}
+            add={{ label: t('passkey.add'), onClick: () => void add() }}
+          />
+        ) : undefined
+      }
       actions={
         <ActionButton
           meaning="main"

@@ -3,6 +3,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { openApp } from '../../../tests/open';
+import { atWidth } from '../../../tests/width';
 import { ApiError } from '../../api';
 import { DICTIONARIES } from '../../i18n';
 
@@ -94,6 +95,20 @@ describe('the operator’s own passkeys', () => {
     expect(sent?.token).toBe('fake.token');
     expect(sent?.confirm.token).toBe('fake.token');
     expect(rows()[2]?.[2]).toBe(words.passkey.never);
+  });
+
+  it('8: on a phone the title row holds the title and a “+” that adds a key, in place of a filled button on its own row', async () => {
+    atWidth('phone');
+    const { api } = open();
+    expect(
+      await screen.findByRole('heading', { level: 2, name: words.passkey.title }),
+    ).toBeTruthy();
+    const add = screen.getByRole('button', { name: words.passkey.add });
+    expect(add.textContent).toBe('');
+
+    await userEvent.click(add);
+
+    await waitFor(() => expect(api.operatorPasskeyAdd).toHaveBeenCalledOnce());
   });
 
   it('A passkey not given says so and lists the same; a failure of the service says it was not added', async () => {

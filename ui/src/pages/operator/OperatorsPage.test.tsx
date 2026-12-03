@@ -2,6 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { openApp } from '../../../tests/open';
+import { atWidth } from '../../../tests/width';
 import { DICTIONARIES } from '../../i18n';
 
 const wordsVi = DICTIONARIES.vi;
@@ -60,6 +61,19 @@ describe('the operators of the console', () => {
     expect(api.listOperators).toHaveBeenCalledOnce();
     // no client’s data is read for this page
     expect(api.listClients).not.toHaveBeenCalled();
+  });
+
+  it('8: on a phone the title row holds the title and a “+” at its end, in place of a filled button on its own row', async () => {
+    atWidth('phone');
+    open();
+
+    expect(
+      await screen.findByRole('heading', { level: 2, name: words.nav.operators }),
+    ).toBeTruthy();
+    const add = screen.getByRole('link', { name: words.team.add });
+    expect(add.getAttribute('href')).toBe('/operator/operators/new');
+    expect(add.textContent).toBe('');
+    expect(screen.getAllByRole('link', { name: words.team.add })).toHaveLength(1);
   });
 
   it('B1 row 1: says it in Vietnamese, the days as the day first', async () => {

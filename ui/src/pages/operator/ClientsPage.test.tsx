@@ -165,6 +165,24 @@ describe('ClientsPage', () => {
     }
   });
 
+  it('8: on a phone the title row holds the title and a “+” at its end, in place of a filled button; from 768 the button stays', async () => {
+    atWidth('phone');
+    const { unmount } = draw(
+      <ClientsPage api={list(SOME) as unknown as Api} onSignedOut={vi.fn()} />,
+    );
+    expect(await screen.findAllByTestId('record')).toHaveLength(2);
+    const add = screen.getByRole('link', { name: words.operator.add });
+    expect(add.getAttribute('href')).toBe('/operator/clients/new');
+    expect(add.textContent).toBe('');
+    unmount();
+
+    atWidth('rows');
+    draw(<ClientsPage api={list(SOME) as unknown as Api} onSignedOut={vi.fn()} />);
+    expect((await screen.findByRole('link', { name: words.operator.add })).textContent).toBe(
+      words.operator.add,
+    );
+  });
+
   it('on a tablet and a phone each client is a row or a card, its link and menu in view and no table', async () => {
     for (const width of ['rows', 'phone'] as const) {
       atWidth(width);
