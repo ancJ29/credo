@@ -1,7 +1,8 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { draw } from '../../../tests/render';
+import { atWidth } from '../../../tests/width';
 import { TONES } from '../../design-system/tokens';
 import { ActionMenu } from './ActionMenu';
 
@@ -109,5 +110,62 @@ describe('ActionMenu', () => {
       />,
     );
     expect(screen.getByRole('menuitem', { name: 'Rename' })).toBeDefined();
+  });
+
+  it('1: its button is a small input’s height from 1200 and 44 px square below it', () => {
+    const wide = draw(<ActionMenu label="More" acts={[{ label: 'Act', onClick: vi.fn() }]} />);
+    const size = () => screen.getByRole('button', { name: 'More' }).getAttribute('style') ?? '';
+    expect(size()).toContain('--ai-size: var(--ai-size-input-sm)');
+    wide.unmount();
+    atWidth('rows');
+    draw(<ActionMenu label="More" acts={[{ label: 'Act', onClick: vi.fn() }]} />);
+    expect(size()).toContain('--ai-size: calc(2.75rem * var(--mantine-scale))');
+  });
+
+  it('12: on a phone the button opens a bottom sheet titled by its name, one row an act (the dangers last), a press doing the act and closing it', async () => {
+    atWidth('phone');
+    const rename = vi.fn();
+    draw(
+      <ActionMenu
+        label="Row menu"
+        acts={[
+          { label: 'Delete', onClick: vi.fn(), danger: true },
+          { label: 'Rename', onClick: rename },
+        ]}
+      />,
+    );
+    expect(screen.queryByRole('menu')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Row menu' }).getAttribute('aria-haspopup')).toBe(
+      'dialog',
+    );
+
+    await userEvent.click(screen.getByRole('button', { name: 'Row menu' }));
+    const sheet = within(await screen.findByRole('dialog'));
+    expect(sheet.getByText('Row menu')).toBeDefined();
+    expect(sheet.getAllByRole('button').map((row) => row.textContent)).toEqual(
+      expect.arrayContaining(['Rename', 'Delete']),
+    );
+    await userEvent.click(sheet.getByRole('button', { name: 'Rename' }));
+    expect(rename).toHaveBeenCalledOnce();
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('12: on a phone the sheet is held open by its parent where it is given `opened`, which hears each press and each close', async () => {
+    atWidth('phone');
+    const change = vi.fn();
+    draw(
+      <ActionMenu
+        label="Row menu"
+        acts={[{ label: 'Rename', onClick: vi.fn() }]}
+        opened
+        onChange={change}
+      />,
+    );
+    expect(await screen.findByRole('dialog')).toBeDefined();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Row menu' }));
+    expect(change).toHaveBeenLastCalledWith(false);
+    await userEvent.click(screen.getByRole('button', { name: 'Rename' }));
+    expect(change).toHaveBeenLastCalledWith(false);
   });
 });

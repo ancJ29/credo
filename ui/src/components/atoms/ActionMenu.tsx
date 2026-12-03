@@ -1,7 +1,14 @@
-import { ActionIcon, Menu } from '@mantine/core';
+import { ActionIcon, Drawer, Menu, UnstyledButton } from '@mantine/core';
+import { useMediaQuery } from '@mantine/hooks';
 import { IconDots } from '@tabler/icons-react';
-import type { ReactNode } from 'react';
-import { ICON_SIZES, TONES } from '../../design-system/tokens';
+import { type ReactNode, useState } from 'react';
+import {
+  ICON_SIZES,
+  PHONE_QUERY,
+  PRESS_QUERY,
+  SHEET_VARS,
+  TONES,
+} from '../../design-system/tokens';
 
 // One act of the menu: its words and icon, what it does, and whether it is a danger.
 export type MenuAct = { label: string; icon?: ReactNode; onClick: () => void; danger?: boolean };
@@ -20,6 +27,9 @@ export function ActionMenu({
   onChange?: (opened: boolean) => void;
   describedBy?: string;
 }) {
+  const phone = useMediaQuery(PHONE_QUERY);
+  const press = useMediaQuery(PRESS_QUERY);
+  const [own, setOwn] = useState(false);
   const plain = acts.filter(({ danger }) => !danger);
   const dangers = acts.filter(({ danger }) => danger);
   const item = ({ label: words, icon, onClick, danger }: MenuAct) => (
@@ -32,6 +42,53 @@ export function ActionMenu({
       {words}
     </Menu.Item>
   );
+  const button = (
+    <ActionIcon
+      variant="default"
+      size={press ? 44 : 'input-sm'}
+      aria-label={label}
+      aria-describedby={describedBy}
+      aria-haspopup={phone ? 'dialog' : undefined}
+      onClick={phone ? () => (onChange ? onChange(!opened) : setOwn(!own)) : undefined}
+    >
+      <IconDots size={ICON_SIZES.button} />
+    </ActionIcon>
+  );
+  if (phone) {
+    const close = () => (onChange ? onChange(false) : setOwn(false));
+    return (
+      <>
+        {button}
+        {/* An atom cannot import the menu sheet organism, so the sheet is Mantine's own drawer: the acts' words as rows of 52 px, the dangers last in their tone. */}
+        <Drawer
+          opened={opened ?? own}
+          onClose={close}
+          title={label}
+          position="bottom"
+          size="auto"
+          withinPortal={false}
+          vars={SHEET_VARS}
+        >
+          {[...plain, ...dangers].map(({ label: words, onClick, danger }) => (
+            <UnstyledButton
+              key={words}
+              w="100%"
+              mih={52}
+              px="md"
+              c={danger ? TONES.danger : undefined}
+              style={{ textAlign: 'left' }}
+              onClick={() => {
+                close();
+                onClick();
+              }}
+            >
+              {words}
+            </UnstyledButton>
+          ))}
+        </Drawer>
+      </>
+    );
+  }
   return (
     <Menu
       position="bottom-end"
@@ -40,16 +97,7 @@ export function ActionMenu({
       opened={opened}
       onChange={onChange}
     >
-      <Menu.Target>
-        <ActionIcon
-          variant="default"
-          size="input-sm"
-          aria-label={label}
-          aria-describedby={describedBy}
-        >
-          <IconDots size={ICON_SIZES.button} />
-        </ActionIcon>
-      </Menu.Target>
+      <Menu.Target>{button}</Menu.Target>
       <Menu.Dropdown>
         {plain.map(item)}
         {plain.length > 0 && dangers.length > 0 && <Menu.Divider />}
