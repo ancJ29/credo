@@ -633,7 +633,7 @@ describe('Settings in three blocks beside a preview', () => {
     draw(<Settings {...props()} />);
 
     expect(screen.getAllByRole('heading').map((heading) => heading.textContent)).toEqual([
-      words.titleIn.replace('{{group}}', words.group.branding.name),
+      words.group.branding.name,
       words.identity,
       words.pictures,
       words.frame,

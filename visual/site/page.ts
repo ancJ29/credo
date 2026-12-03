@@ -199,7 +199,7 @@ type Vars = Record<string, string | number | boolean>;
   let frame: HTMLIFrameElement | null = null;
   let drawnKey = '';
   function deviceFor(walk: PageWalk) {
-    const id = state.show || person(walk.person).device;
+    const id = screenOf(walk, state.at!.screen).device || state.show || person(walk.person).device;
     return W.devices.find((d) => d.id === id)!;
   }
   function draw() {
@@ -575,6 +575,7 @@ type Vars = Record<string, string | number | boolean>;
       W.devices.map((d) => ({ id: d.id, label: deviceName(d) })),
       deviceFor(walk).id,
       (id) => {
+        if (screenOf(walk, state.at!.screen).device) return;
         state.show = id === who.device ? null : id;
         render();
       },
@@ -896,6 +897,7 @@ type Vars = Record<string, string | number | boolean>;
       arrowleft: () => step(-1),
       l: () => go({ ...state.at!, lang: state.at!.lang === 'vi' ? 'en' : 'vi' }),
       w: () => {
+        if (screenOf(walk, state.at!.screen).device) return;
         const ids = W.devices.map((d) => d.id);
         const next = ids[(ids.indexOf(deviceFor(walk).id) + 1) % ids.length];
         state.show = next === person(walk.person).device ? null : next;

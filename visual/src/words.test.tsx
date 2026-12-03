@@ -108,9 +108,7 @@ describe('the app’s own screens, drawn', () => {
 
     expect(en).toContain(`alert: ${DICTIONARIES.en.settings.saveFailed}`);
     expect(en).toContain('textbox "Company name" = "Minh Phát Sài Gòn"');
-    expect(vi).toContain(
-      `heading: ${DICTIONARIES.vi.settings.titleIn.replace('{{group}}', DICTIONARIES.vi.settings.group.branding.name)}`,
-    );
+    expect(vi).toContain(`heading: ${DICTIONARIES.vi.settings.group.branding.name}`);
     expect(vi).not.toEqual(en);
     expect([...vi, ...en].filter(showsKey)).toEqual([]);
   });
@@ -189,7 +187,7 @@ const moneyIn = (w: (typeof DICTIONARIES)['en'], amount: number) =>
 /** A line only a scene whose steps ran can hold, for each piece-2 screen, in a language's words. */
 const PROOF: Record<string, (w: (typeof DICTIONARIES)['en']) => string> = {
   'admin-staff-setup:setup-1-departments-positions': (w) =>
-    `heading: ${w.settings.titleIn.replace('{{group}}', w.settings.group.staff.name)}`,
+    `heading: ${w.settings.group.staff.name}`,
   // the field just added has no key yet; the saved ones show theirs
   'admin-staff-setup:setup-2-fields': (w) => `textbox "${w.setup.ownKey}"`,
   'admin-staff:staff-1-list': (w) => `heading: ${w.staff.title}`,
@@ -252,7 +250,7 @@ const PROOF: Record<string, (w: (typeof DICTIONARIES)['en']) => string> = {
   // below 1200 a formula is a chip, named by the field's own name (the data's, in each language) and the formula
   'admin-staff:staff-43-filtered': (w) =>
     `button: ${w.staff.filterRemove.replace('{{name}}', `${w === DICTIONARIES.vi ? 'Ngày ký hợp đồng' : 'Contract date'} >=01/01/2024`)}`,
-  'admin-staff:staff-45-chip-sheet': (w) => `heading: ${w.staff.title}`,
+  'admin-staff:staff-45-chip-sheet': (w) => `dialog: ${w.staff.filterDepartment}`,
   'admin-staff:staff-44-delete': (w) => `textbox "${w.person.deleteCodeLabel}" = "EMP-0007"`,
   'admin-staff:staff-18-qr': (w) => `img: ${w.person.qrImage}`,
   'office-staff:office-6-password': (w) => `status: ${w.ownPassword.changed}`,
@@ -469,7 +467,9 @@ const DELETE_PROOF: Record<string, (w: (typeof DICTIONARIES)['en']) => string[]>
     `heading: ${w.operator.deleteClientTitle.replace('{{name}}', 'Hoa Sen')}`,
     `button: ${w.operator.deleteClientMake}`,
   ],
-  'operator-delete-client:dc-2-code': (w) => [`button: ${w.operator.deleteClientMake}`],
+  'operator-delete-client:dc-2-code': (w) => [
+    `textbox "${w.operator.deleteClientCodeLabel}" = "binh-an"`,
+  ],
   'operator-delete-client:dc-3-failed': (w) => [`alert: ${w.operator.deleteClientFailed}`],
   'operator-delete-client:dc-4-gone': (w) => [`heading: ${w.nav.clients}`, `button: Bình An`],
 };

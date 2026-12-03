@@ -84,4 +84,23 @@ describe('OpenableRow', () => {
     expect(onChange).toHaveBeenCalledWith(true);
     expect(onToggle).toHaveBeenCalledTimes(1);
   });
+
+  it('gives the tick its own words on a phone, and pressing them ticks without opening the row', async () => {
+    const onToggle = vi.fn();
+    const onChange = vi.fn();
+    draw(
+      <OpenableRow
+        name="Kho"
+        tick={{ label: 'In the list: Kho', words: 'In the list', checked: false, onChange }}
+        open={false}
+        onToggle={onToggle}
+        openLabel="Edit Kho"
+      />,
+    );
+
+    expect(screen.getByRole('checkbox', { name: 'In the list: Kho' })).toBeDefined();
+    await userEvent.click(screen.getByText('In the list'));
+    expect(onChange).toHaveBeenCalledWith(true);
+    expect(onToggle).not.toHaveBeenCalled();
+  });
 });

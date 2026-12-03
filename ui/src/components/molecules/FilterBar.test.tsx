@@ -6,7 +6,10 @@ import { choose } from '../../../tests/choose';
 import { atWidth, hideByWidthNow } from '../../../tests/width';
 import { draw } from '../../../tests/render';
 import { SIZES } from '../../design-system/tokens';
+import { DICTIONARIES } from '../../i18n';
 import { FilterBar, type BarFilter } from './FilterBar';
+
+const words = DICTIONARIES.en.staff;
 
 const user = userEvent.setup();
 
@@ -176,10 +179,10 @@ describe('FilterBar', () => {
   it('draws the clear button after the filters, outside “More”, only while a clear is given, and a press calls it', async () => {
     const clear = vi.fn();
     const { rerender } = bar(filters().slice(0, 3));
-    expect(screen.queryByRole('button', { name: 'Clear filters' })).toBeNull();
+    expect(screen.queryByRole('button', { name: words.filtersClear })).toBeNull();
 
     rerender(<FilterBar search={search} filters={filters().slice(0, 3)} clear={clear} />);
-    const button = screen.getByRole('button', { name: 'Clear filters' });
+    const button = screen.getByRole('button', { name: words.filtersClear });
     expect(button.closest('[role="dialog"]')).toBeNull();
     await user.click(button);
     expect(clear).toHaveBeenCalledTimes(1);

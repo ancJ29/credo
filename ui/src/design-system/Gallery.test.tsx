@@ -3079,7 +3079,10 @@ describe('Gallery', () => {
       );
     // 1. Choose: the file field and its hint, the template, one main to read the file.
     const choose = figure('Choose');
-    expect(choose.getByLabelText('Excel file').getAttribute('type')).toBe('file');
+    // the box a person presses, and the file input behind it, which carries the same name
+    expect(choose.getAllByLabelText('Excel file').map((one) => one.getAttribute('type'))).toContain(
+      'file',
+    );
     expect(
       choose.getByText('.xlsx or .csv (UTF-8) format, up to 2 MB and 500 rows.'),
     ).toBeDefined();
@@ -3261,7 +3264,7 @@ describe('Gallery', () => {
     expect(landing.getAllByRole('link')).toHaveLength(6);
     expect(landing.getAllByText(settings.unsaved)).toHaveLength(1);
     const coming = figure('A group still to come');
-    expect(coming.getByRole('heading', { level: 2 }).textContent).toContain('Settings › ');
+    expect(coming.getByRole('heading', { level: 2 }).textContent).toBe(settings.group.staff.name);
     // a colour of the company's own: none of the six checked, its tag beside the heading
     const own = figure('A colour of its own');
     expect(

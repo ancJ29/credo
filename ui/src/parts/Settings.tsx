@@ -239,7 +239,7 @@ function SettingsForm({
   return (
     <Stack gap="lg">
       <PageHeader
-        title={t('settings.titleIn', { group: name })}
+        title={name}
         back={{ href: settingsAddress(), children: t('settings.title') }}
         actions={
           outcome === 'saved' && (

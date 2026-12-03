@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { JSDOM } from 'jsdom';
 import { describe, expect, it, vi } from 'vitest';
-import { installDom, prepareDom } from './dom';
+import { installDom, matchesWidth, prepareDom, viewport } from './dom';
 
 describe('a DOM for a Node process', () => {
   it('gives Node a window, a document and the classes React reaches for, then takes them away', () => {
@@ -79,6 +79,26 @@ describe('a DOM for a Node process', () => {
       observer.disconnect();
       win.document.body.scrollIntoView();
     }).not.toThrow();
+  });
+
+  it('answers a width query for the width a screen is drawn at, and none while there is none', () => {
+    const win = new JSDOM('').window as unknown as Window & typeof globalThis;
+    prepareDom(win);
+
+    expect(matchesWidth('(max-width: 47.99em)', null)).toBe(false);
+    expect(matchesWidth('(max-width: 47.99em)', 390)).toBe(true);
+    expect(matchesWidth('(max-width: 47.99em)', 768)).toBe(false);
+    expect(matchesWidth('(min-width: 75em)', 1280)).toBe(true);
+    expect(matchesWidth('(min-width: 75em)', 1199)).toBe(false);
+    expect(matchesWidth('(min-width: 48em) and (max-width: 74.99em)', 768)).toBe(true);
+    expect(matchesWidth('(min-width: 48em) and (max-width: 74.99em)', 1280)).toBe(false);
+    expect(matchesWidth('(min-width: 500px)', 600)).toBe(true);
+    expect(matchesWidth('(prefers-color-scheme: dark)', 390)).toBe(false);
+
+    viewport.width = 390;
+    expect(win.matchMedia('(max-width: 47.99em)').matches).toBe(true);
+    viewport.width = null;
+    expect(win.matchMedia('(max-width: 47.99em)').matches).toBe(false);
   });
 
   it('keeps a size watcher the window already has', () => {

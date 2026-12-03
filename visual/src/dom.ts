@@ -23,6 +23,24 @@ function stubDialog(win: Window & typeof globalThis) {
 }
 
 /**
+ * The width a screen is drawn at, in pixels: set while a screen that names its device is drawn,
+ * `null` the rest of the time, when no width query matches, as in a window of no size.
+ */
+export const viewport: { width: number | null } = { width: null };
+
+/** Whether `query` holds at `width`: only `min-width` and `max-width` in `px` or `em` (16 px), joined by `and`; any other query holds nowhere. */
+export function matchesWidth(query: string, width: number | null): boolean {
+  if (width === null) return false;
+  const parts = query.split(/\s+and\s+/);
+  return parts.every((part) => {
+    const found = /^\((min|max)-width:\s*([\d.]+)(px|em)\)$/.exec(part.trim());
+    if (!found) return false;
+    const limit = Number(found[2]) * (found[3] === 'em' ? 16 : 1);
+    return found[1] === 'min' ? width >= limit : width <= limit;
+  });
+}
+
+/**
  * What the app's components read of a browser that jsdom leaves out: Mantine asks `matchMedia` for
  * the colour scheme and watches sizes, its controls scroll options into view, and React's `act`
  * wants to know it is allowed.
@@ -30,7 +48,7 @@ function stubDialog(win: Window & typeof globalThis) {
 export function prepareDom(win: Window & typeof globalThis) {
   win.matchMedia = (query: string) =>
     ({
-      matches: false,
+      matches: matchesWidth(query, viewport.width),
       media: query,
       onchange: null,
       addEventListener: () => {},

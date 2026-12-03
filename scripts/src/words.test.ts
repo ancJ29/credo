@@ -15,6 +15,23 @@ const no = () => Promise.resolve('n');
 /** This repository's root, where the real word files are. */
 const REPO = fileURLToPath(new URL('../../', import.meta.url));
 
+/** Every key of a dictionary with its word, read from the app's own words. */
+const flatten = (tree: Record<string, unknown>, prefix = ''): [string, string][] =>
+  Object.entries(tree).flatMap(([name, value]) =>
+    typeof value === 'string'
+      ? [[`${prefix}${name}`, value] as [string, string]]
+      : flatten(value as Record<string, unknown>, `${prefix}${name}.`),
+  );
+
+/** How many keys the app holds, read from its words, never a literal of them. */
+const KEYS = flatten(DICTIONARIES.en).length;
+
+/** The line a key's word starts on in a word file, as `findWords` reads the real file. */
+async function lineOf(code: 'en' | 'vi', key: string): Promise<number> {
+  const found = findWords(await readFile(join(REPO, 'ui/src/i18n', `${code}.ts`), 'utf8'));
+  return found.get(key)!.line;
+}
+
 /** Runs `words` in a fresh folder; what it printed, its exit status and the folder. */
 async function run(argv: string[], env: Record<string, string | undefined> = {}) {
   const folder = await mkdtemp(join(tmpdir(), 'words-'));
@@ -40,12 +57,12 @@ function rowsOf(text: string): string[][] {
 }
 
 describe('words out', () => {
-  it('writes a row for each of the 1171 keys in the English order under its header', async () => {
+  it('writes a row for each key in the English order under its header', async () => {
     const { status, folder } = await run(['out', 'p1.csv']);
     expect(status).toBe(0);
     const rows = rowsOf(await readFile(join(folder, 'p1.csv'), 'utf8'));
     expect(rows[0]).toEqual(['key', 'English', 'Vietnamese', 'Note']);
-    expect(rows).toHaveLength(1172);
+    expect(rows).toHaveLength(KEYS + 1);
     expect(rows[1]).toEqual(['app.name', 'Credo', 'Credo', '']);
     expect(rows.map((row) => row[0]).slice(1, 4)).toEqual([
       'app.name',
@@ -61,7 +78,7 @@ describe('words out', () => {
     expect([...bytes.subarray(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
     const text = bytes.toString('utf8');
     expect(text.endsWith('\r\n')).toBe(true);
-    expect(text.split('\r\n')).toHaveLength(1173);
+    expect(text.split('\r\n')).toHaveLength(KEYS + 2);
     expect(text.replaceAll('\r\n', '')).not.toMatch(/[\r\n]/);
   });
 
@@ -235,8 +252,7 @@ describe('words in', () => {
 
   it('shows a changed word with its key, language, file line, now and theirs', async () => {
     const world = await scene();
-    const line =
-      (await readFile(world.viFile, 'utf8')).split('\n').indexOf("    orders: 'Đơn hàng',") + 1;
+    const line = await lineOf('vi', 'nav.orders');
     const file = await world.returned(world.edit('nav.orders', 2, 'Đơn đặt hàng'));
     const result = await world.wordsIn(file);
     expect(result.out).toBe(
@@ -250,7 +266,7 @@ describe('words in', () => {
       await world.returned(world.edit('nav.orders', 1, 'Orders!')),
     );
     expect(english.out).toContain(
-      'change English nav.orders (en.ts line 55)\n  now:    Orders\n  theirs: Orders!',
+      `change English nav.orders (en.ts line ${await lineOf('en', 'nav.orders')})\n  now:    Orders\n  theirs: Orders!`,
     );
   });
 
@@ -390,7 +406,7 @@ describe('words in', () => {
     const result = await world.wordsIn(file);
     expect(result.status).toBe(0);
     expect(result.out).toContain(
-      'clash Vietnamese nav.orders (vi.ts line 56), not written\n  sent:   Đơn hàng\n  now:    Đơn\n  theirs: Đơn đặt hàng',
+      `clash Vietnamese nav.orders (vi.ts line ${await lineOf('vi', 'nav.orders')}), not written\n  sent:   Đơn hàng\n  now:    Đơn\n  theirs: Đơn đặt hàng`,
     );
     expect(result.out).toContain('gone nav.deliveries: no longer in the app, not written');
     expect(result.out).toContain('0 changes, 1 clashes, 1 keys gone, 0 notes');
@@ -405,25 +421,23 @@ describe('words in', () => {
       vi.replace("\n    orders: 'Đơn hàng',", "\n    orders: 'Đơn p1',"),
     );
     const second = await world.wordsIn(await world.returned(world.edit('nav.orders', 2, 'Đơn p2')));
-    expect(second.out).toContain('clash Vietnamese nav.orders (vi.ts line 56), not written');
+    expect(second.out).toContain(
+      `clash Vietnamese nav.orders (vi.ts line ${await lineOf('vi', 'nav.orders')}), not written`,
+    );
     expect(second.out).toContain('  now:    Đơn p1\n  theirs: Đơn p2');
     expect(second.out).toContain('0 changes, 1 clashes');
     const alike = await world.wordsIn(await world.returned(world.edit('nav.orders', 2, 'Đơn p1')));
-    expect(alike.out).toBe(`already so Vietnamese nav.orders (vi.ts line 56)\n${NONE}`);
+    expect(alike.out).toBe(
+      `already so Vietnamese nav.orders (vi.ts line ${await lineOf('vi', 'nav.orders')})\n${NONE}`,
+    );
   });
 
-  it('finds each of the 1171 keys in each word file, as the app reads it', async () => {
-    const flatten = (tree: Record<string, unknown>, prefix = ''): [string, string][] =>
-      Object.entries(tree).flatMap(([name, value]) =>
-        typeof value === 'string'
-          ? [[`${prefix}${name}`, value] as [string, string]]
-          : flatten(value as Record<string, unknown>, `${prefix}${name}.`),
-      );
+  it('finds each key in each word file, as the app reads it', async () => {
     for (const code of ['en', 'vi'] as const) {
       const found = findWords(await readFile(join(REPO, 'ui/src/i18n', `${code}.ts`), 'utf8'));
       const read = flatten(DICTIONARIES[code]);
-      expect(read).toHaveLength(1171);
-      expect(found.size).toBe(1171);
+      expect(read).toHaveLength(KEYS);
+      expect(found.size).toBe(KEYS);
       for (const [key, word] of read) expect(found.get(key)?.text).toBe(word);
     }
   });

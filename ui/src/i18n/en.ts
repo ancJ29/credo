@@ -72,7 +72,6 @@ export const en = {
   },
   settings: {
     title: 'Settings',
-    titleIn: 'Settings › {{group}}',
     savesWithBar:
       'Changes are saved only when you click Save. The Save button appears once you make an edit.',
     basics: 'Basic information',
@@ -540,7 +539,7 @@ export const en = {
     ownKindNumber: 'Number',
     ownKindDate: 'Date',
     ownKindChoice: 'Dropdown selection',
-    ownInList: 'Show in staff directory',
+    ownInList: 'Show in list',
     ownOptions: 'Dropdown options',
     ownOption: 'Option',
     deleteTitle: 'Delete {{name}}?',
@@ -930,7 +929,6 @@ export const en = {
     title: 'Passkeys',
     text: 'Sign in with your face, fingerprint or the device PIN. Your password still works.',
     none: 'No passkeys yet.',
-    remove: 'Remove',
     removeAsk:
       "Remove this passkey? You won't be able to use it to sign in anymore, and your other devices will be signed out.",
     removeConfirm: 'Remove this passkey',

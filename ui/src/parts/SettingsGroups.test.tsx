@@ -259,7 +259,7 @@ describe('a group’s page', () => {
     expect(
       screen.getByRole('heading', {
         level: 2,
-        name: words.titleIn.replace('{{group}}', words.group.languages.name),
+        name: words.group.languages.name,
       }),
     ).toBeTruthy();
   });
@@ -296,7 +296,7 @@ describe('a group’s page', () => {
     expect(
       screen.getByRole('heading', {
         level: 2,
-        name: words.titleIn.replace('{{group}}', words.group.orders.name),
+        name: words.group.orders.name,
       }),
     ).toBeTruthy();
     expect(

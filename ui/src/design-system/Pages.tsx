@@ -2,6 +2,7 @@ import {
   Anchor,
   Checkbox,
   ColorInput,
+  FileInput,
   Group,
   Image,
   Paper,
@@ -67,7 +68,7 @@ import { PictureField } from '../parts/PictureField';
 import { DetailColumns, FieldPair } from '../parts/DetailCards';
 
 import { PageShell } from '../parts/PageShell';
-import { OwnHead } from '../pages/client/OwnHead';
+import { OwnHead } from '../parts/OwnHead';
 import { SettingsLanding } from '../parts/SettingsLanding';
 import { BackLink } from '../components/atoms/BackLink';
 import { settingsAddress } from '../settingsGroups';
@@ -714,11 +715,12 @@ function Choose() {
           <Stack gap="xs" align="flex-start">
             <ActionButton meaning="other">{t('import.template')}</ActionButton>
           </Stack>
-          <TextInput
-            type="file"
+          <FileInput
             accept=".xlsx,.csv"
             label={t('import.file')}
+            fileInputProps={{ 'aria-label': t('import.file') }}
             description={t('import.fileHint')}
+            placeholder={t('import.pickFile')}
           />
           <Text>{t('import.chosen', { name: 'staff.xlsx' })}</Text>
           <ActionButton meaning="main">{t('import.read')}</ActionButton>
@@ -1264,7 +1266,7 @@ function SettingsPage({ state }: { state: 'basics' | 'saved' | 'refused' | 'form
     <Stack p="md" gap="lg">
       <BackLink href={settingsAddress()}>{t('settings.title')}</BackLink>
       <PageHeader
-        title={t('settings.titleIn', { group: t('settings.group.branding.name') })}
+        title={t('settings.group.branding.name')}
         actions={state === 'saved' && <Text role="status">{t('settings.savedMark')}</Text>}
       />
       {state === 'refused' && <FormMessage kind="error">{t('settings.saveRefused')}</FormMessage>}
@@ -1409,7 +1411,7 @@ function SettingsComing() {
   return (
     <Stack p="md" gap="lg">
       <BackLink href={settingsAddress()}>{t('settings.title')}</BackLink>
-      <PageHeader title={t('settings.titleIn', { group: t('settings.group.staff.name') })} />
+      <PageHeader title={t('settings.group.staff.name')} />
       <PageState state="empty">
         {t('settings.comingText', { group: t('settings.group.staff.name').toLocaleLowerCase() })}
       </PageState>

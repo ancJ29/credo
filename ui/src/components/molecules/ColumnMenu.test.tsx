@@ -3,8 +3,11 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { draw } from '../../../tests/render';
 import { ROLES } from '../../design-system/tokens';
+import { DICTIONARIES } from '../../i18n';
 import { DataTable } from './DataTable';
 import { ColumnMenu, type ColumnFormula, type ColumnValues } from './ColumnMenu';
+
+const words = DICTIONARIES.en.column;
 
 const options = [
   { value: 'probation', label: 'Probation' },
@@ -163,7 +166,7 @@ describe('ColumnMenu', () => {
     await userEvent.click(button('Filter by Day (filtered)'));
     for (const line of ['Example: >=01/01/2025 and <01/01/2026', '= empty, <> not empty'])
       expect(screen.getByText(line, { normalizer: (text) => text })).toBeTruthy();
-    const box = screen.getByRole('textbox', { name: 'Formula' });
+    const box = screen.getByRole('textbox', { name: words.formula });
     await userEvent.clear(box);
     await userEvent.type(box, 'nonsense');
     await userEvent.click(button('Apply'));
@@ -175,10 +178,10 @@ describe('ColumnMenu', () => {
     expect(screen.queryByText('This formula is not understood')).toBeNull();
     fireEvent.keyDown(box, { key: 'Enter' });
     expect(apply).toHaveBeenLastCalledWith('>5');
-    await waitFor(() => expect(screen.queryByRole('textbox', { name: 'Formula' })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('textbox', { name: words.formula })).toBeNull());
 
     await userEvent.click(button('Filter by Day (filtered)'));
-    await userEvent.clear(screen.getByRole('textbox', { name: 'Formula' }));
+    await userEvent.clear(screen.getByRole('textbox', { name: words.formula }));
     await userEvent.click(button('Apply'));
     expect(apply).toHaveBeenLastCalledWith('');
   });
@@ -191,7 +194,7 @@ describe('ColumnMenu', () => {
     await userEvent.click(button('Filter by Day (filtered)'));
     await userEvent.click(button('Clear filter'));
     expect(apply).toHaveBeenCalledWith('');
-    await waitFor(() => expect(screen.queryByRole('textbox', { name: 'Formula' })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('textbox', { name: words.formula })).toBeNull());
   });
 
   it('8: a filter dropdown holds no width reset, even in a table with widths, and its Clear filter sits beside Apply, off while nothing is set', async () => {

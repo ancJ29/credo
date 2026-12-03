@@ -8,6 +8,8 @@ export type PageScreen = {
   path: 'main' | 'wrong';
   sentence: Bilingual;
   question: Bilingual;
+  /** The one width the screen exists at: the page draws it there, whoever's walk it is. */
+  device?: Device;
   /** Twelve hex digits over what the screen draws, and the style rules that match it. */
   version: string;
 };

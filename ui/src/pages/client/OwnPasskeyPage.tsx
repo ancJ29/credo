@@ -7,7 +7,7 @@ import { ActionButton } from '../../components/atoms/ActionButton';
 import { ActionRow } from '../../components/atoms/ActionRow';
 import { SettingsSection } from '../../components/atoms/SettingsSection';
 import { FormMessage } from '../../components/molecules/FormMessage';
-import { OwnHead } from './OwnHead';
+import { OwnHead } from '../../parts/OwnHead';
 import { Loaded } from '../../frame/Loaded';
 import { type PageProps, refusal, useLoad } from '../../page';
 import { PasskeyAlreadyHere, PasskeyNotGiven, type Passkeys } from '../../passkeys';

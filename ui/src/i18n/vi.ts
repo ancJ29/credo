@@ -73,7 +73,6 @@ export const vi: Dictionary = {
   },
   settings: {
     title: 'Cài đặt',
-    titleIn: 'Cài đặt › {{group}}',
     savesWithBar: 'Thay đổi chỉ được lưu khi bạn bấm Lưu; nút Lưu sẽ hiện ra khi bạn chỉnh sửa.',
     basics: 'Thông tin cơ bản',
     name: 'Tên công ty',
@@ -541,7 +540,7 @@ export const vi: Dictionary = {
     ownKindNumber: 'Số',
     ownKindDate: 'Ngày',
     ownKindChoice: 'Danh sách chọn',
-    ownInList: 'Hiển thị trong danh sách nhân viên',
+    ownInList: 'Hiện trong danh sách',
     ownOptions: 'Các tùy chọn danh sách',
     ownOption: 'Tùy chọn',
     deleteTitle: 'Xóa {{name}}?',
@@ -927,7 +926,6 @@ export const vi: Dictionary = {
     title: 'Khóa truy cập',
     text: 'Đăng nhập bằng khuôn mặt, vân tay hoặc mã PIN của thiết bị. Mật khẩu vẫn dùng được.',
     none: 'Chưa có khóa truy cập.',
-    remove: 'Gỡ',
     removeAsk:
       'Gỡ khóa truy cập này? Khóa sẽ không đăng nhập được nữa, và các thiết bị khác của bạn sẽ bị đăng xuất.',
     removeConfirm: 'Gỡ khóa truy cập này',

@@ -3,8 +3,11 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { draw } from '../../../tests/render';
 import { PHONE_QUERY, TONES, TOKENS } from '../../design-system/tokens';
+import { DICTIONARIES } from '../../i18n';
 import { vi as vietnamese } from '../../i18n/vi';
 import { Dialog } from './Dialog';
+
+const words = DICTIONARIES.en.parts;
 
 const realMatchMedia = window.matchMedia.bind(window);
 /** The screen is a phone's width, as the media query answers it. */
@@ -242,7 +245,7 @@ describe('Dialog', () => {
       .getAllByRole('button')
       .filter((button) => button.textContent !== '');
     expect(buttons.map((button) => button.textContent)).toEqual(['Set', 'Cancel']);
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: words.close }));
     expect(onClose).toHaveBeenCalled();
     phone.unmount();
 

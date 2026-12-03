@@ -26,7 +26,7 @@ const save = () => screen.getByRole('button', { name: words.settings.save });
 const title = () =>
   screen.findByRole('heading', {
     level: 2,
-    name: words.settings.titleIn.replace('{{group}}', words.settings.group.staff.name),
+    name: words.settings.group.staff.name,
   });
 /** A row opened by its pencil: what is under it. */
 async function opened(name: string) {
@@ -251,6 +251,9 @@ describe('Settings › Staff', () => {
 
     const row = await opened(own.label.vi);
     expect(row.getByRole('textbox', { name: /^Field code/ })).toBeTruthy();
+    expect(screen.getAllByText(words.setup.ownInList)).toHaveLength(
+      1 + DEMO_STAFF_SETUP.customFields!.length,
+    );
     const tick = screen.getByRole<HTMLInputElement>('checkbox', {
       name: `${words.setup.ownInList}: ${own.label.vi}`,
     });

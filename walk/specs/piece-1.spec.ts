@@ -211,7 +211,7 @@ async function openGroup(
   await expect(
     page.getByRole('heading', {
       level: 2,
-      name: words.settings.titleIn.replace('{{group}}', words.settings.group[id].name),
+      name: words.settings.group[id].name,
       exact: true,
     }),
   ).toBeVisible();
@@ -303,7 +303,7 @@ async function walk(page: Page, language: Language, width: number) {
   await expect(
     page.getByRole('heading', {
       level: 2,
-      name: words.settings.titleIn.replace('{{group}}', words.settings.group.staff.name),
+      name: words.settings.group.staff.name,
     }),
   ).toBeVisible();
   await page.getByRole('button', { name: words.setup.edit.replace('{{name}}', 'Kho') }).click();
@@ -454,7 +454,7 @@ async function walk(page: Page, language: Language, width: number) {
   await expect(
     page.getByRole('heading', {
       level: 2,
-      name: words.settings.titleIn.replace('{{group}}', words.settings.group.branding.name),
+      name: words.settings.group.branding.name,
     }),
   ).toBeVisible();
 
@@ -516,10 +516,7 @@ async function walk(page: Page, language: Language, width: number) {
   await expect(
     page.getByRole('heading', {
       level: 2,
-      name: DICTIONARIES[other].settings.titleIn.replace(
-        '{{group}}',
-        DICTIONARIES[other].settings.group.branding.name,
-      ),
+      name: DICTIONARIES[other].settings.group.branding.name,
     }),
   ).toBeVisible();
 

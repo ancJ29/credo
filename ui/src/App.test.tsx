@@ -1241,7 +1241,7 @@ describe('the tab and the page’s language', () => {
     expect(
       await screen.findByRole('heading', {
         level: 2,
-        name: words.settings.titleIn.replace('{{group}}', words.settings.group.branding.name),
+        name: words.settings.group.branding.name,
       }),
     ).toBeTruthy();
   });

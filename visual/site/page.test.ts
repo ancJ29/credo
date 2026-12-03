@@ -671,6 +671,24 @@ describe('the walks page', () => {
     expect($('badge').textContent).toBe(words('st_yes'));
   });
 
+  it('draws a screen that names its device at that width alone, whatever width is chosen', async () => {
+    const data = makeData();
+    data.walks[0].screens[1].device = 'phone';
+    await load({ data, name: 'p1' });
+    click(card('office-a'));
+    const width = () => $('frame-wrap').className;
+    expect(width()).toBe('frame-wrap pc');
+    press('w');
+    expect(width()).toBe('frame-wrap tablet');
+    press('ArrowRight');
+    expect(width()).toBe('frame-wrap phone');
+    press('w');
+    click(document.querySelectorAll('#widths button')[0]);
+    expect(width()).toBe('frame-wrap phone');
+    press('ArrowRight');
+    expect(width()).toBe('frame-wrap tablet');
+  });
+
   it('goes by the arrows, folds the list with S, cycles the width with W and opens the help with ?', async () => {
     await load({ name: 'p1' });
     click(card('office-a'));

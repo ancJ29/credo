@@ -237,7 +237,7 @@ function StaffForm({ setup, people, saving, outcome, onSave, onRefused, onReload
     <form onSubmit={submit} noValidate>
       <Stack gap="lg">
         <PageHeader
-          title={t('settings.titleIn', { group: t('settings.group.staff.name') })}
+          title={t('settings.group.staff.name')}
           back={{ href: settingsAddress(), children: t('settings.title') }}
         />
         {outcome === 'saved' && <FormMessage kind="saved">{t('setup.saved')}</FormMessage>}
@@ -302,6 +302,7 @@ function StaffForm({ setup, people, saving, outcome, onSave, onRefused, onReload
                     mark={t(kindWord(field.kind))}
                     tick={{
                       label: `${t('setup.ownInList')}: ${name}`,
+                      words: t('setup.ownInList'),
                       checked: field.inList,
                       onChange: (inList) => changeField(field.key, { inList }),
                     }}
@@ -351,6 +352,7 @@ function StaffForm({ setup, people, saving, outcome, onSave, onRefused, onReload
                 setOpen(`own:${key}`);
               }}
               empty={t('setup.none')}
+              tickHead={t('setup.ownInList')}
             />
           </SettingsSection>
           <SettingsSection title={t('setup.numberingTitle')} line={t('setup.numberingLine')} split>
