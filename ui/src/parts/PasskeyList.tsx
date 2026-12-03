@@ -29,7 +29,7 @@ export function PasskeyList({
   /** A dialog the list draws already open, for a sample of it: the key's id and which dialog. */
   opened?: { id: string; dialog: 'remove' | 'rename' };
   /** The table's column widths this device kept and how to keep them; none leaves the columns unresizable. */
-  widths?: Record<string, number>;
+  widths?: () => Record<string, number>;
   onWidths?: (widths: Record<string, number>) => void;
 }) {
   const { t, i18n } = useTranslation();

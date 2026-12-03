@@ -13,9 +13,9 @@ const KEYS = {
 
 type Store = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 
-/** What a table's column widths on this device are: the widths kept, by the column's key in pixels, and the way to keep them again. */
+/** What a table's column widths on this device are: the way to read the widths kept (by the column's key, in pixels; read from the device at each call, so a table drawn again reads what was kept last), and the way to keep them again. */
 export type ColumnWidths = {
-  widths: Record<string, number>;
+  widths: () => Record<string, number>;
   keep: (widths: Record<string, number>) => void;
 };
 
@@ -121,7 +121,7 @@ export function createDeviceStore(
       }
       const key = `credo.columns.${company ?? 'operator'}.${table}`;
       return {
-        widths: readWidths(storage, key),
+        widths: () => readWidths(storage, key),
         keep: (widths) => writeWidths(storage, key, widths),
       };
     },

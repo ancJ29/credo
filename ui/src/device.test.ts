@@ -219,10 +219,10 @@ describe('a table’s column widths', () => {
     const device = createDeviceStore(storage);
     device.columnWidths('staff').keep({ phone: 200 });
     expect(storage.getItem('credo.columns.operator.staff')).toBe('{"phone":200}');
-    expect(device.columnWidths('staff').widths).toEqual({ phone: 200 });
+    expect(device.columnWidths('staff').widths()).toEqual({ phone: 200 });
 
     device.setClientCode('minh-phat');
-    expect(device.columnWidths('staff').widths).toEqual({});
+    expect(device.columnWidths('staff').widths()).toEqual({});
     device.columnWidths('staff').keep({ name: 150 });
     expect(storage.getItem('credo.columns.minh-phat.staff')).toBe('{"name":150}');
     device.columnWidths('staff').keep({});
@@ -234,10 +234,10 @@ describe('a table’s column widths', () => {
     const device = createDeviceStore(storage);
     const key = 'credo.columns.operator.staff';
     storage.setItem(key, JSON.stringify({ a: 200, b: 'wide', c: 0, d: 4000, e: -3 }));
-    expect(device.columnWidths('staff').widths).toEqual({ a: 200 });
+    expect(device.columnWidths('staff').widths()).toEqual({ a: 200 });
     for (const stored of ['null', '5', '{not json']) {
       storage.setItem(key, stored);
-      expect(device.columnWidths('staff').widths).toEqual({});
+      expect(device.columnWidths('staff').widths()).toEqual({});
     }
   });
 
@@ -252,7 +252,7 @@ describe('a table’s column widths', () => {
       removeItem: () => undefined,
     };
     const columns = createDeviceStore(refusing).columnWidths('staff');
-    expect(columns.widths).toEqual({});
+    expect(columns.widths()).toEqual({});
     expect(() => columns.keep({ phone: 200 })).not.toThrow();
   });
 });
