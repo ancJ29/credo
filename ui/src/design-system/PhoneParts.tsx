@@ -30,11 +30,8 @@ import { MenuSheet } from '../components/organisms/MenuSheet';
 import { PickerSheet } from '../components/organisms/PickerSheet';
 import { PageShell } from '../parts/PageShell';
 import { contractOf } from './Contract';
-import { SAMPLES, useLanguage } from './samples';
+import { NOTHING, SAMPLES, useLanguage } from './samples';
 import { ICON_SIZES } from './tokens';
-
-/** What a sample's press does: nothing. */
-const nothing = () => undefined;
 
 type State = { name: string; node: ReactNode; phone?: true; tablet?: true; pc?: true };
 
@@ -59,7 +56,7 @@ function useGroups(tagged?: boolean): RowGroup[] {
         {
           label: t('person.openQr'),
           icon: <IconQrcode size={ICON_SIZES.button} />,
-          onClick: nothing,
+          onClick: NOTHING,
         },
         {
           label: t('staff.call'),
@@ -67,7 +64,7 @@ function useGroups(tagged?: boolean): RowGroup[] {
           href: `tel:${person.phone.replace(/\s/g, '')}`,
         },
       ],
-      onOpen: nothing,
+      onOpen: NOTHING,
     };
   };
   return [
@@ -113,7 +110,7 @@ function GroupedSample({ name }: { name: string }) {
           name === 'With its foot' ? (
             <>
               <span>{t('pager.range', { from: 1, to: 3, total: 7 })}</span>
-              <ActionButton meaning="quiet" onClick={nothing}>
+              <ActionButton meaning="quiet" onClick={NOTHING}>
                 {t('staff.filtersClear')}
               </ActionButton>
             </>
@@ -141,7 +138,7 @@ function TitleRowSample({ name }: { name: string }) {
               <IconAction
                 label={t('staff.searchOpen')}
                 icon={<IconSearch size={ICON_SIZES.bar} />}
-                onClick={nothing}
+                onClick={NOTHING}
               />
               <IconAction
                 accent
@@ -160,7 +157,7 @@ function TitleRowSample({ name }: { name: string }) {
               accent
               label={t('person.edit')}
               icon={<IconPencil size={ICON_SIZES.bar} />}
-              onClick={nothing}
+              onClick={NOTHING}
             />
           }
         />
@@ -192,7 +189,7 @@ function QuickActsSample({ name }: { name: string }) {
                   key: 'unlock',
                   label: t('person.switchOn'),
                   icon: <IconLockOpen size={ICON_SIZES.button} />,
-                  onClick: nothing,
+                  onClick: NOTHING,
                 },
                 call,
               ]
@@ -201,13 +198,13 @@ function QuickActsSample({ name }: { name: string }) {
                   key: 'qr',
                   label: t('person.openQr'),
                   icon: <IconQrcode size={ICON_SIZES.button} />,
-                  onClick: nothing,
+                  onClick: NOTHING,
                 },
                 {
                   key: 'password',
                   label: t('person.openPassword'),
                   icon: <IconLock size={ICON_SIZES.button} />,
-                  onClick: nothing,
+                  onClick: NOTHING,
                 },
                 call,
               ]
@@ -232,7 +229,7 @@ function ListHeadSample({ name }: { name: string }) {
         onSearching={setSearching}
         typed={typed}
         onType={setTyped}
-        onSearch={nothing}
+        onSearch={NOTHING}
         words={{
           open: t('staff.searchOpen'),
           box: t('staff.search'),
@@ -255,7 +252,7 @@ function ChipSample({ name }: { name: string }) {
     <FilterChip
       label={t('staff.filterDepartment')}
       value={name === 'Set' ? words.departmentValue : undefined}
-      onClick={nothing}
+      onClick={NOTHING}
     />
   );
 }
@@ -280,9 +277,9 @@ function ChipsSample() {
     <Box w={300} maw="100%">
       <FilterChips
         label={t('staff.filters')}
-        chips={chips.map((chip) => ({ key: chip.label, ...chip, onClick: nothing }))}
+        chips={chips.map((chip) => ({ key: chip.label, ...chip, onClick: NOTHING }))}
         // The first chip is set, so the list narrows and the clear chip leads the row.
-        clear={{ label: t('staff.filtersClear'), onClick: nothing }}
+        clear={{ label: t('staff.filtersClear'), onClick: NOTHING }}
       />
     </Box>
   );
@@ -346,9 +343,9 @@ function MenuSheetSample() {
         onClose={() => setOpened(false)}
         title={words.person}
         acts={[
-          { label: t('user.password'), onClick: nothing },
-          { label: t('user.passkey'), onClick: nothing },
-          { label: t('user.signOut'), onClick: nothing },
+          { label: t('user.password'), onClick: NOTHING },
+          { label: t('user.passkey'), onClick: NOTHING },
+          { label: t('user.signOut'), onClick: NOTHING },
         ]}
       />
     </Stack>
@@ -381,7 +378,7 @@ export const SheetHandleStates: State[] = contractOf('SheetHandle')!.states.map(
   name,
   node: (
     <Box w={394} maw="100%">
-      <SheetHandle onClose={nothing} />
+      <SheetHandle onClose={NOTHING} />
     </Box>
   ),
 }));
@@ -417,7 +414,7 @@ function SearchBoxSample({ name }: { name: string }) {
         hint={t('staff.searchPlaceholder')}
         typed={typed}
         onType={setTyped}
-        onSearch={nothing}
+        onSearch={NOTHING}
       />
     </Box>
   );
@@ -447,7 +444,7 @@ export function PhoneStaffList() {
             onSearching={setSearching}
             typed={typed}
             onType={setTyped}
-            onSearch={nothing}
+            onSearch={NOTHING}
             words={{
               open: t('staff.searchOpen'),
               box: t('staff.search'),
@@ -461,16 +458,16 @@ export function PhoneStaffList() {
         <Stack gap="xs">
           <FilterChips
             label={t('staff.filters')}
-            clear={{ label: t('staff.filtersClear'), onClick: nothing }}
+            clear={{ label: t('staff.filtersClear'), onClick: NOTHING }}
             chips={[
-              { key: 'department', label: t('staff.filterDepartment'), onClick: nothing },
+              { key: 'department', label: t('staff.filterDepartment'), onClick: NOTHING },
               {
                 key: 'position',
                 label: t('staff.filterPosition'),
                 value: words.staffMember,
-                onClick: nothing,
+                onClick: NOTHING,
               },
-              { key: 'status', label: t('staff.status'), onClick: nothing },
+              { key: 'status', label: t('staff.status'), onClick: NOTHING },
             ]}
           />
           <GroupedList groups={groups} />

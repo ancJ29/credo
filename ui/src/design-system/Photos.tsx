@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { PhotoPreview } from '../components/molecules/PhotoPreview';
 import { QrCode } from '../components/atoms/QrCode';
-import { SAMPLES, useLanguage } from './samples';
+import { NOTHING, SAMPLES, useLanguage } from './samples';
 import { SPACING } from './tokens';
 
 /** A plain picture for a photo sample, no real person's or company's. */
@@ -34,7 +34,7 @@ function PersonPhoto() {
   return (
     <Stack gap="sm" align="flex-start">
       <PhotoPreview name={words.person} letters={avatarLetters(words.person)} photo={PICTURE} />
-      <FileButton accept="image/*" onChange={() => undefined}>
+      <FileButton accept="image/*" onChange={NOTHING}>
         {(props) => (
           <ActionButton meaning="other" onClick={props.onClick}>
             {t('person.photoChoose')}
@@ -67,7 +67,7 @@ function CompanyLogo() {
   return (
     <Group>
       <Image src={PICTURE} alt="" h={48} w={48} fit="contain" />
-      <FileButton accept="image/*" onChange={() => undefined}>
+      <FileButton accept="image/*" onChange={NOTHING}>
         {(props) => (
           <ActionButton meaning="other" onClick={props.onClick}>
             {t('settings.logoChoose')}

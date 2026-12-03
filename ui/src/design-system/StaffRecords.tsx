@@ -23,14 +23,13 @@ import { FilterBar, type BarFilter } from '../components/molecules/FilterBar';
 import { SearchBox } from '../components/atoms/SearchBox';
 import { Sheet } from '../components/organisms/Sheet';
 import { contractOf } from './Contract';
-import { SAMPLES, useLanguage } from './samples';
+import { NOTHING, SAMPLES, useLanguage } from './samples';
 import { ICON_SIZES, WEIGHTS } from './tokens';
 
-/** The people the staff list's samples hold, as the list gives them to `RecordList`: their avatar letters, name with a short name for the first, code, department and position, phone, a switch (the last has left, so shows the chip), the QR code and password as quick acts and a menu. Every act does nothing. */
+/** The people the staff list's samples hold, as the list gives them to `RecordList`: their avatar letters, name with a short name for the first, code, department and position, phone, a switch (the last has left, so shows the chip), the QR code and password as quick acts and a menu. Every act does NOTHING. */
 function useSampleRecords(plain?: boolean): RecordItem[] {
   const { t } = useTranslation();
   const words = SAMPLES[useLanguage()];
-  const nothing = () => undefined;
   const records = words.people.map((person, at) => {
     const code = `NV-00${at + 1}`;
     const left = at === words.people.length - 1;
@@ -40,19 +39,19 @@ function useSampleRecords(plain?: boolean): RecordItem[] {
       {
         label: t('person.openQr'),
         icon: <IconQrcode size={ICON_SIZES.button} />,
-        onClick: nothing,
+        onClick: NOTHING,
       },
       {
         label: t('person.openPassword'),
         icon: <IconLock size={ICON_SIZES.button} />,
-        onClick: nothing,
+        onClick: NOTHING,
       },
     ];
     return {
       key: code,
       lead: <PersonAvatar name={person.name} letters={avatarLetters(person.name)} place="row" />,
       title: person.name,
-      onOpen: nothing,
+      onOpen: NOTHING,
       subtitle: [short, code].filter(Boolean).join(' · '),
       lines: [
         [short, code, words.departmentValue, words.staffMember].filter(Boolean).join(' · '),
@@ -62,7 +61,7 @@ function useSampleRecords(plain?: boolean): RecordItem[] {
       status: left ? (
         <StatusBadge status="inactive" />
       ) : (
-        <StatusSwitch name={person.name} on onPress={nothing} />
+        <StatusSwitch name={person.name} on onPress={NOTHING} />
       ),
       quick,
       call: `tel:${person.phone.replace(/\s/g, '')}`,
@@ -70,17 +69,17 @@ function useSampleRecords(plain?: boolean): RecordItem[] {
         {
           label: t('staff.viewQuick'),
           icon: <IconEye size={ICON_SIZES.field} />,
-          onClick: nothing,
+          onClick: NOTHING,
         },
         {
           label: t('staff.editInfo'),
           icon: <IconPencil size={ICON_SIZES.field} />,
-          onClick: nothing,
+          onClick: NOTHING,
         },
         {
           label: t('person.openCode'),
           icon: <IconKey size={ICON_SIZES.field} />,
-          onClick: nothing,
+          onClick: NOTHING,
         },
       ],
     };
@@ -192,14 +191,14 @@ function IconActionSample({ name }: { name: string }) {
     <IconAction
       label={t('person.openQr')}
       icon={<IconQrcode size={ICON_SIZES.button} />}
-      onClick={() => undefined}
+      onClick={NOTHING}
     />
   ) : name === 'A main act' ? (
     <IconAction
       main
       label={t('operator.approve')}
       icon={<IconCheck size={ICON_SIZES.button} />}
-      onClick={() => undefined}
+      onClick={NOTHING}
     />
   ) : name === 'A title row’s add' ? (
     <IconAction
@@ -250,7 +249,7 @@ export const IconActionStates: State[] = contractOf('IconAction')!.states.map(({
   node: <IconActionSample name={name} />,
 }));
 
-/** The two columns the column menu's samples name: nothing of the data set is imported here, the app's bundle holds this file in the gallery's chunk. */
+/** The two columns the column menu's samples name: NOTHING of the data set is imported here, the app's bundle holds this file in the gallery's chunk. */
 const CONTRACT_COLUMN = {
   label: { vi: 'Loại hợp đồng', en: 'Contract type' },
   options: [
@@ -329,7 +328,7 @@ export const ColumnMenuStates: State[] = contractOf('ColumnMenu')!.states.map(({
   pc: true as const,
 }));
 
-/** The filter bar as a tablet draws it: the search, the status, the department, then "More" holding the position and a contract type, one of them set so the badge counts it and the clear button ends the row (it takes the department's room, so the department sits in "More" too). Its own values: nothing of the data set is imported. */
+/** The filter bar as a tablet draws it: the search, the status, the department, then "More" holding the position and a contract type, one of them set so the badge counts it and the clear button ends the row (it takes the department's room, so the department sits in "More" too). Its own values: NOTHING of the data set is imported. */
 function FilterBarSample({ name }: { name: string }) {
   const { t } = useTranslation();
   const words = SAMPLES[useLanguage()];
@@ -407,7 +406,7 @@ function FilterBarSample({ name }: { name: string }) {
             hint={t('staff.searchPlaceholder')}
             typed={typed}
             onType={setTyped}
-            onSearch={() => undefined}
+            onSearch={NOTHING}
           />
         }
         filters={filters}

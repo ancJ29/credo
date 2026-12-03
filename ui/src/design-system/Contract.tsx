@@ -35,7 +35,7 @@ import { SaveBar } from '../components/organisms/SaveBar';
 import { Panel } from '../components/organisms/Panel';
 import { priceOf } from '../number';
 import { SIGN_IN_LINK } from './Photos';
-import { SAMPLES, useLanguage } from './samples';
+import { NOTHING, SAMPLES, useLanguage } from './samples';
 import { ICON_SIZES } from './tokens';
 
 /** The contract of a part, by the name of its entry. */
@@ -142,7 +142,7 @@ function PageStateSample({ state: { name } }: { state: PartState }) {
       <PageState
         state={state}
         title={titles[name]}
-        onRetry={() => undefined}
+        onRetry={NOTHING}
         add={<ActionButton meaning="other">{t('staff.add')}</ActionButton>}
         hint={{
           text: t('staff.emptyHint'),
@@ -321,7 +321,7 @@ function MenuRowSample({ state: { name } }: { state: PartState }) {
           </MenuRow>
         </>
       ) : (
-        <MenuRow onClick={() => undefined}>{t('user.signOut')}</MenuRow>
+        <MenuRow onClick={NOTHING}>{t('user.signOut')}</MenuRow>
       )}
     </Stack>
   );
@@ -492,7 +492,7 @@ function PersonAvatarSample({ name }: { name: string }) {
           key={place}
           name={words.person}
           place={place}
-          onChange={name === 'A camera' ? () => undefined : undefined}
+          onChange={name === 'A camera' ? NOTHING : undefined}
           {...shown}
         />
       ))}
@@ -670,14 +670,14 @@ function ActionMenuSample({ name }: { name: string }) {
     {
       label: t('person.openCode'),
       icon: <IconKey size={ICON_SIZES.field} />,
-      onClick: () => undefined,
+      onClick: NOTHING,
     },
     ...(name === 'With a danger'
       ? [
           {
             label: t('person.switchOff'),
             icon: <IconPower size={ICON_SIZES.field} />,
-            onClick: () => undefined,
+            onClick: NOTHING,
             danger: true,
           },
         ]
@@ -685,7 +685,7 @@ function ActionMenuSample({ name }: { name: string }) {
           {
             label: t('person.openPassword'),
             icon: <IconLock size={ICON_SIZES.field} />,
-            onClick: () => undefined,
+            onClick: NOTHING,
           },
         ]),
   ];
@@ -734,7 +734,7 @@ function SaveBarSample({ name }: { name: string }) {
         fields={[t('person.phone'), t('person.note')]}
         problem={name === 'A problem' ? t('fields.invalidDate') : null}
         busy={false}
-        onUndo={() => undefined}
+        onUndo={NOTHING}
       />
     </Stack>
   );

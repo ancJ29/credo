@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { TickGroup } from '../components/molecules/TickGroup';
 import { TicksPage } from '../parts/TicksPage';
-import { SAMPLES, useLanguage } from './samples';
+import { NOTHING, SAMPLES, useLanguage } from './samples';
 
 /** The staff record's items as the operator's ticks page draws them: three ticks and a group of five, each with the line under it. */
 function Ticks({ state }: { state: 'changed' | 'saved' | 'failed' }) {
@@ -32,7 +32,7 @@ function Ticks({ state }: { state: 'changed' | 'saved' | 'failed' }) {
         }
         changed={state === 'saved' ? [] : [t('setup.fieldPhoto'), t('setup.fieldPersonalPhone')]}
         busy={false}
-        onUndo={() => undefined}
+        onUndo={NOTHING}
         onSubmit={(event) => event.preventDefault()}
       >
         <Stack gap="lg">

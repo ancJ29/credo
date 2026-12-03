@@ -82,7 +82,7 @@ import { ColourButtons } from '../parts/ColourButtons';
 import { PALETTES } from './palettes';
 import { PICTURE, PICTURE_ON_COLOUR } from './Photos';
 import { DangerZone } from '../components/organisms/DangerZone';
-import { SAMPLES, useLanguage } from './samples';
+import { NOTHING, SAMPLES, useLanguage } from './samples';
 import { spokenName } from '../staffNames';
 import { ICON_SIZES, TONES, TYPE, WEIGHTS } from './tokens';
 
@@ -1178,7 +1178,7 @@ function RecordPage({ state }: { state: 'read' | 'editing' | 'lost' | 'phone' })
               accent
               label={t('person.edit')}
               icon={<IconPencil size={ICON_SIZES.bar} />}
-              onClick={() => undefined}
+              onClick={NOTHING}
             />
           }
         />
@@ -1190,7 +1190,7 @@ function RecordPage({ state }: { state: 'read' | 'editing' | 'lost' | 'phone' })
               key: 'qr',
               label: t('person.openQr'),
               icon: <IconQrcode size={ICON_SIZES.button} />,
-              onClick: () => undefined,
+              onClick: NOTHING,
             },
             {
               key: 'call',
@@ -1224,7 +1224,7 @@ function RecordPage({ state }: { state: 'read' | 'editing' | 'lost' | 'phone' })
             {!editing && (
               <ActionMenu
                 label={t('person.moreActs')}
-                acts={[{ label: t('person.openCode'), onClick: () => undefined }]}
+                acts={[{ label: t('person.openCode'), onClick: NOTHING }]}
               />
             )}
           </Group>
