@@ -12,7 +12,7 @@ import { Dialog } from '../components/organisms/Dialog';
 import { RecordList } from '../components/organisms/RecordList';
 import { CREDO_BRAND } from '../brand';
 import { dayOf } from '../day';
-import { SAMPLES, useLanguage } from './samples';
+import { NOTHING, SAMPLES, useLanguage } from './samples';
 import { ICON_SIZES } from './tokens';
 
 /** The company the sign-up samples name, and the address it asked for: invented, no client's. */
@@ -85,7 +85,6 @@ export function WaitingRows({ asked }: { asked?: boolean }) {
   const { t } = useTranslation();
   const language = useLanguage();
   const words = SAMPLES[language];
-  const nothing = () => undefined;
   const day = dayOf(ASKED, language);
   return (
     <Stack p="md">
@@ -123,7 +122,7 @@ export function WaitingRows({ asked }: { asked?: boolean }) {
                   {
                     label: t('operator.approve'),
                     icon: <IconCheck size={ICON_SIZES.button} />,
-                    onClick: nothing,
+                    onClick: NOTHING,
                     main: true,
                   },
                 ],
@@ -131,7 +130,7 @@ export function WaitingRows({ asked }: { asked?: boolean }) {
                   {
                     label: t('operator.refuse'),
                     icon: <IconX size={ICON_SIZES.field} />,
-                    onClick: nothing,
+                    onClick: NOTHING,
                     danger: true,
                   },
                 ],
@@ -141,12 +140,12 @@ export function WaitingRows({ asked }: { asked?: boolean }) {
           {asked && (
             <Dialog
               opened
-              onClose={nothing}
+              onClose={NOTHING}
               title={t('operator.refuseTitle', { name: COMPANY })}
               subject={CODE}
               acts={{
-                main: { label: t('operator.refuseConfirm'), onClick: nothing },
-                others: [{ label: t('operator.refuseCancel'), onClick: nothing }],
+                main: { label: t('operator.refuseConfirm'), onClick: NOTHING },
+                others: [{ label: t('operator.refuseCancel'), onClick: NOTHING }],
                 danger: true,
               }}
               confirm={{

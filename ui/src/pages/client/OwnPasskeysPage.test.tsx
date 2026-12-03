@@ -7,6 +7,8 @@ import { openApp, person } from '../../../tests/open';
 import { dayOf } from '../../day';
 import { DICTIONARIES } from '../../i18n';
 
+const user = userEvent.setup({ delay: null });
+
 const words = DICTIONARIES.en;
 const lan = person('EMP-0001').code;
 const [iphone, pc] = DEMO_PERSON_PASSKEYS;
@@ -113,7 +115,7 @@ describe('16: renaming a passkey', () => {
     expect((nameBox() as HTMLInputElement).value).toBe(pc.name);
     expect((nameBox() as HTMLInputElement).maxLength).toBe(40);
     await userEvent.clear(nameBox());
-    await userEvent.type(nameBox(), 'Office PC');
+    await user.type(nameBox(), 'Office PC');
     await userEvent.click(screen.getByRole('button', { name: words.parts.save }));
 
     expect(await within(rows()[1]).findByText('Office PC')).toBeTruthy();
@@ -144,7 +146,7 @@ describe('16: renaming a passkey', () => {
     await screen.findByRole('table');
 
     await renameOf(pc.name);
-    await userEvent.type(nameBox(), ' 2');
+    await user.type(nameBox(), ' 2');
     await userEvent.click(screen.getByRole('button', { name: words.parts.save }));
 
     expect((await screen.findByRole('alert')).textContent).toBe(words.passkey.renameFailed);
@@ -156,7 +158,7 @@ describe('16: renaming a passkey', () => {
     await screen.findByRole('table');
 
     await renameOf(pc.name);
-    await userEvent.type(nameBox(), ' 2');
+    await user.type(nameBox(), ' 2');
     await userEvent.click(screen.getByRole('button', { name: words.parts.save }));
 
     expect(await screen.findByLabelText(new RegExp(words.auth.username))).toBeTruthy();

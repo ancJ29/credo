@@ -11,11 +11,8 @@ import type { Shown } from '../listSheet';
 import { DetailColumns, FieldPair } from '../parts/DetailCards';
 import { ListTable } from '../parts/ListTable';
 import { PageShell } from '../parts/PageShell';
-import { SAMPLES, useLanguage } from './samples';
+import { NOTHING, SAMPLES, useLanguage } from './samples';
 import { TONES, TYPE } from './tokens';
-
-/** A retry that asks nothing: the sample's data is no one's. */
-const NO_RETRY = () => undefined;
 
 /** Three sample records, no real person's, named in the picked language. */
 function rowsOf(language: Language): Shown[] {
@@ -91,7 +88,7 @@ export function PageSample() {
         title={words.staffMember}
         actions={<Button>{t('person.save')}</Button>}
         status="ready"
-        onRetry={NO_RETRY}
+        onRetry={NOTHING}
       >
         <DetailColumns
           main={
@@ -144,7 +141,7 @@ export const PageShellStates = (['Ready', 'Loading', 'Failed'] as const).map((na
         title="Staff"
         actions={<Button>Add</Button>}
         status={name === 'Ready' ? 'ready' : name === 'Loading' ? 'loading' : 'failed'}
-        onRetry={NO_RETRY}
+        onRetry={NOTHING}
       >
         <Block title="Basics" />
       </PageShell>

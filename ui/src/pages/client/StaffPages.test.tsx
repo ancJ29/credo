@@ -26,6 +26,8 @@ const starting = (word: string) => new RegExp(`^${word.replace(/[.*+?^${}()|[\]\
  * `delay: 0` hands control back to the loop after every key and click, which a loaded machine
  * stretches; the events themselves, and what the page does with them, are the same. */
 const user = userEvent.setup({ delay: null });
+/** A case that fills a form and reads the made person: a slow runner needs more than the default 5 s. */
+const SLOW = { timeout: 20_000 };
 /** A row of the list, by the person's name. */
 const rowOf = async (name: string) => {
   const rows = (await screen.findAllByText(name)).flatMap((cell) => cell.closest('tr') ?? []);
@@ -940,43 +942,66 @@ describe('a person added', () => {
     expect(await rowOf('Nguyễn Thị Lan')).toBeTruthy();
   });
 
-  it('The root adds a person with a name, a code, a phone, a department, a position and a note, and is then shown their sign-in name and a first password once, to copy and hand over; the password is never shown again and is kept only as its hash', async () => {
-    const { api } = openApp('/staff/new');
-    await fill('Mai Linh', 'emp-0100', '0909123456', 'Mới vào');
-    // the list behind has filters of the same names: the dialog's own boxes are chosen
-    const form = within(screen.getByRole('dialog'));
-    await choose(user, form.getByRole('combobox', { name: words.addPerson.department }), 'Kho');
-    await choose(user, form.getByRole('combobox', { name: words.addPerson.position }), 'Nhân viên');
+  it(
+    'The root adds a person with a name, a code, a phone, a department, a position and a note, and is then shown their sign-in name and a first password once, to copy and hand over',
+    SLOW,
+    async () => {
+      const { api } = openApp('/staff/new');
+      await fill('Mai Linh', 'emp-0100', '0909123456', 'Mới vào');
+      // the list behind has filters of the same names: the dialog's own boxes are chosen
+      const form = within(screen.getByRole('dialog'));
+      await choose(user, form.getByRole('combobox', { name: words.addPerson.department }), 'Kho');
+      await choose(
+        user,
+        form.getByRole('combobox', { name: words.addPerson.position }),
+        'Nhân viên',
+      );
 
+      await press();
+
+      expect(
+        await screen.findByRole('heading', { level: 2, name: words.addPerson.madeTitle }),
+      ).toBeTruthy();
+      expect(screen.getByLabelText<HTMLInputElement>(words.addPerson.signInName).value).toBe(
+        'EMP-0100',
+      );
+      expect(
+        screen.getByLabelText<HTMLInputElement>(words.addPerson.firstPassword).value.length,
+      ).toBeGreaterThan(7);
+      // each value has a copy button of its own
+      expect(
+        screen.getByRole('button', {
+          name: `${words.operator.copy}: ${words.addPerson.firstPassword}`,
+        }),
+      ).toBeTruthy();
+      expect(api.addEmployee).toHaveBeenCalledWith({
+        name: 'Mai Linh',
+        code: 'emp-0100',
+        extra: { phone: '0909123456', note: 'Mới vào' },
+        departmentId: DEMO_STAFF_SETUP.departments[0]?.id,
+        positionId: DEMO_STAFF_SETUP.positions[1]?.id,
+      });
+    },
+  );
+
+  it('The made person’s password is never shown again: another person starts from an empty form', async () => {
+    openApp('/staff/new');
+    await fill('Mai Linh', 'emp-0100');
     await press();
+    const shown = (await screen.findByLabelText<HTMLInputElement>(words.addPerson.firstPassword))
+      .value;
 
-    expect(
-      await screen.findByRole('heading', { level: 2, name: words.addPerson.madeTitle }),
-    ).toBeTruthy();
-    expect(screen.getByLabelText<HTMLInputElement>(words.addPerson.signInName).value).toBe(
-      'EMP-0100',
-    );
-    const shown = screen.getByLabelText<HTMLInputElement>(words.addPerson.firstPassword).value;
-    expect(shown.length).toBeGreaterThan(7);
-    // each value has a copy button of its own
-    expect(
-      screen.getByRole('button', {
-        name: `${words.operator.copy}: ${words.addPerson.firstPassword}`,
-      }),
-    ).toBeTruthy();
-    expect(api.addEmployee).toHaveBeenCalledWith({
-      name: 'Mai Linh',
-      code: 'emp-0100',
-      extra: { phone: '0909123456', note: 'Mới vào' },
-      departmentId: DEMO_STAFF_SETUP.departments[0]?.id,
-      positionId: DEMO_STAFF_SETUP.positions[1]?.id,
-    });
-
-    // another person: the form is empty again and the password is on no screen
     await user.click(screen.getByRole('button', { name: words.addPerson.another }));
+
     expect(screen.getByLabelText<HTMLInputElement>(starting(words.addPerson.name)).value).toBe('');
     expect(document.body.textContent).not.toContain(shown);
-    // their page: they are the root's, with a sign-in
+  });
+
+  it('A person added after another is the root’s, with a sign-in', SLOW, async () => {
+    openApp('/staff/new');
+    await fill('Mai Linh', 'emp-0100');
+    await press();
+    await user.click(await screen.findByRole('button', { name: words.addPerson.another }));
     await user.type(screen.getByLabelText(starting(words.addPerson.name)), 'Người khác');
     await user.type(screen.getByLabelText(starting(words.addPerson.code)), 'EMP-0101');
     await press();

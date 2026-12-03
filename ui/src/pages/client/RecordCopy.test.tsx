@@ -13,6 +13,8 @@ import { makeQueryClient } from '../../queries';
 import { sceneParts } from '../../scene';
 import { RecordPage } from './RecordPage';
 
+const user = userEvent.setup({ delay: null });
+
 const words = DICTIONARIES.en;
 const KINDS = [
   { kind: 'customers', one: DEMO_CUSTOMERS[0], name: DEMO_CUSTOMERS[0].name },
@@ -132,7 +134,7 @@ describe.each(KINDS)('a $kind record’s page over its list’s copy', ({ kind, 
     }
     await client.refetchQueries({ queryKey: COPIES[kind].key });
 
-    await userEvent.type(screen.getAllByRole('textbox')[0], '9');
+    await user.type(screen.getAllByRole('textbox')[0], '9');
     await userEvent.click(screen.getByRole('button', { name: words.lists[kind].save }));
 
     expect((await screen.findByRole('alert')).textContent).toContain(words.lists[kind].conflict);

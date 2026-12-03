@@ -9,6 +9,8 @@ import { DICTIONARIES, LANGUAGE_NAMES } from '../i18n';
 import { Settings } from './Settings';
 import { choose, optionsOf } from '../../tests/choose';
 
+const user = userEvent.setup({ delay: null });
+
 const config: TenantConfig = {
   name: 'Minh Phát',
   colour: '#2f7d6d',
@@ -75,7 +77,7 @@ describe('Settings', () => {
     const name = screen.getByLabelText<HTMLInputElement>(labelled(words.name));
 
     await userEvent.clear(name);
-    await userEvent.type(name, 'Minh Phát Sài Gòn');
+    await user.type(name, 'Minh Phát Sài Gòn');
     rerender(<Settings {...{ ...p, outcome: 'failed' as const }} />);
 
     expect(screen.getByRole('alert').textContent).toBe(words.saveFailed);
@@ -118,7 +120,7 @@ describe('Settings', () => {
     draw(<Settings {...props({ onSave })} />);
 
     await userEvent.clear(screen.getByLabelText(labelled(words.name)));
-    await userEvent.type(screen.getByLabelText(labelled(words.name)), 'New name');
+    await user.type(screen.getByLabelText(labelled(words.name)), 'New name');
     await userEvent.click(save());
 
     expect(onSave).toHaveBeenCalledExactlyOnceWith({ ...config, name: 'New name' });
@@ -129,7 +131,7 @@ describe('Settings', () => {
     const onSave = vi.fn();
     const drawn = draw(<Settings {...props({ onSave })} />);
     await userEvent.clear(screen.getByLabelText(labelled(words.name)));
-    await userEvent.type(screen.getByLabelText(labelled(words.name)), 'New name');
+    await user.type(screen.getByLabelText(labelled(words.name)), 'New name');
     drawn.rerender(<Settings {...props({ onSave, group: 'languages' })} />);
     await userEvent.click(screen.getByRole('checkbox', { name: LANGUAGE_NAMES.en }));
     drawn.rerender(<Settings {...props({ onSave })} />);
@@ -173,7 +175,7 @@ describe('Settings', () => {
   it('the bar names how many fields changed, in which group, and which', async () => {
     draw(<Settings {...props()} />);
 
-    await userEvent.type(screen.getByLabelText(labelled(words.name)), 'x');
+    await user.type(screen.getByLabelText(labelled(words.name)), 'x');
     const bar = screen.getByTestId('save-bar');
     expect(
       within(bar).getByText(
@@ -185,7 +187,7 @@ describe('Settings', () => {
     ).toBeTruthy();
     expect(within(bar).getByRole('button', { name: words.undo })).toBeTruthy();
 
-    await userEvent.type(screen.getByLabelText(words.description), 'y');
+    await user.type(screen.getByLabelText(words.description), 'y');
     expect(
       within(bar).getByText(
         words.dirtyMany
@@ -202,11 +204,11 @@ describe('Settings', () => {
 
     await userEvent.clear(screen.getByLabelText(labelled(words.name)));
     expect(save().hasAttribute('disabled')).toBe(true);
-    await userEvent.type(screen.getByLabelText(labelled(words.name)), 'Name');
+    await user.type(screen.getByLabelText(labelled(words.name)), 'Name');
     expect(save().hasAttribute('disabled')).toBe(false);
 
     await userEvent.clear(screen.getByLabelText(words.colour));
-    await userEvent.type(screen.getByLabelText(words.colour), '#12');
+    await user.type(screen.getByLabelText(words.colour), '#12');
     expect(save().hasAttribute('disabled')).toBe(true);
   });
 
@@ -480,15 +482,15 @@ describe('Settings', () => {
     expect(checked()).toHaveLength(0);
 
     await userEvent.clear(colour);
-    await userEvent.type(colour, '#854a00');
+    await user.type(colour, '#854a00');
     expect(checked().map((radio) => radio.value)).toEqual(['bronze']);
 
     await userEvent.clear(colour);
-    await userEvent.type(colour, '#047857'.toUpperCase());
+    await user.type(colour, '#047857'.toUpperCase());
     expect(checked().map((radio) => radio.value)).toEqual(['emerald']);
 
     await userEvent.clear(colour);
-    await userEvent.type(colour, '#456956');
+    await user.type(colour, '#456956');
     expect(checked()).toHaveLength(0);
   });
 
@@ -557,7 +559,7 @@ describe('Settings in three blocks beside a preview', () => {
       screen.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent);
     expect(titles().slice(0, 3)).toEqual(order(words));
     expect(screen.queryByRole('button', { name: words.save })).toBeNull();
-    await userEvent.type(screen.getByLabelText(labelled(words.name)), 'x');
+    await user.type(screen.getByLabelText(labelled(words.name)), 'x');
     expect(screen.getAllByRole('button', { name: words.save })).toHaveLength(1);
     const block = (name: string) =>
       screen.getByRole('heading', { level: 3, name }).closest('section');
@@ -605,9 +607,9 @@ describe('Settings in three blocks beside a preview', () => {
     expect(picture('header').getAttribute('data-white')).toBeNull();
 
     await userEvent.clear(screen.getByLabelText(labelled(words.name)));
-    await userEvent.type(screen.getByLabelText(labelled(words.name)), 'New name');
+    await user.type(screen.getByLabelText(labelled(words.name)), 'New name');
     await userEvent.clear(screen.getByLabelText(words.colour));
-    await userEvent.type(screen.getByLabelText(words.colour), '#9e2d20');
+    await user.type(screen.getByLabelText(words.colour), '#9e2d20');
     await userEvent.click(screen.getByRole('switch', { name: words.whiteHeader }));
 
     expect(picture('header').textContent).toContain('New name');
@@ -623,9 +625,9 @@ describe('Settings in three blocks beside a preview', () => {
     expect(scopeBrand()).toBe(saved);
 
     await userEvent.clear(screen.getByLabelText(words.colour));
-    await userEvent.type(screen.getByLabelText(words.colour), '#12');
+    await user.type(screen.getByLabelText(words.colour), '#12');
     expect(scopeBrand()).toBe(saved);
-    await userEvent.type(screen.getByLabelText(words.colour), '3456');
+    await user.type(screen.getByLabelText(words.colour), '3456');
     expect(scopeBrand()).toBe(themeOf('#123456').colors?.['brand']?.[7]);
   });
 
@@ -680,7 +682,7 @@ describe('Settings, the identity fields', () => {
 
     await userEvent.click(screen.getByRole('textbox', { name: words.formattedName }));
     await userEvent.paste(FORMATTED);
-    await userEvent.type(screen.getByRole('textbox', { name: words.description }), 'Vật liệu');
+    await user.type(screen.getByRole('textbox', { name: words.description }), 'Vật liệu');
 
     for (const where of [picture('header'), picture('card')])
       expect(where.querySelector('[aria-hidden="true"] b')?.textContent).toBe('Minh');
@@ -864,8 +866,8 @@ describe('Settings, Branding as the B mock draws it', () => {
     draw(<Settings {...props()} />);
     expect(marks()).toHaveLength(0);
 
-    await userEvent.type(screen.getByLabelText(labelled(words.name)), 'x');
-    await userEvent.type(screen.getByLabelText(words.description), 'y');
+    await user.type(screen.getByLabelText(labelled(words.name)), 'x');
+    await user.type(screen.getByLabelText(words.description), 'y');
     await userEvent.click(screen.getByRole('radio', { name: words.palettes.brick }));
     await userEvent.click(screen.getByRole('switch', { name: words.whiteMenu }));
     expect(marks()).toHaveLength(4);
@@ -874,7 +876,7 @@ describe('Settings, Branding as the B mock draws it', () => {
     expect(screen.getByRole('switch', { name: words.whiteMenu })).toBeTruthy();
 
     await openFold();
-    await userEvent.type(screen.getByRole('textbox', { name: words.formattedName }), 'z');
+    await user.type(screen.getByRole('textbox', { name: words.formattedName }), 'z');
     expect(marks()).toHaveLength(5);
 
     await userEvent.click(screen.getByRole('button', { name: words.undo }));
@@ -897,11 +899,11 @@ describe('Settings, Branding as the B mock draws it', () => {
     expect(screen.queryByText(words.previewChanged)).toBeNull();
     expect(picture('card').querySelector('[data-changed]')).toBeNull();
 
-    await userEvent.type(screen.getByLabelText(words.description), 's');
+    await user.type(screen.getByLabelText(words.description), 's');
     expect(screen.getByText(words.previewChanged)).toBeTruthy();
     expect(picture('card').querySelector('[data-changed]')?.textContent).toBe('Fasts');
 
-    await userEvent.type(screen.getByLabelText(labelled(words.name)), 'x');
+    await user.type(screen.getByLabelText(labelled(words.name)), 'x');
     expect(
       [...picture('card').querySelectorAll('[data-changed]')].map((one) => one.textContent),
     ).toEqual(['Minh Phátx', 'Fasts']);
@@ -956,7 +958,7 @@ describe('Settings, Branding as the B mock draws it', () => {
   it('on a phone the drawer says the preview holds unsaved changes', async () => {
     await onPhone(async () => {
       draw(<Settings {...props()} />);
-      await userEvent.type(screen.getByLabelText(labelled(words.name)), 'x');
+      await user.type(screen.getByLabelText(labelled(words.name)), 'x');
 
       await userEvent.click(screen.getByRole('button', { name: new RegExp(words.preview) }));
       expect(await screen.findByText(words.previewChanged)).toBeTruthy();
@@ -965,7 +967,7 @@ describe('Settings, Branding as the B mock draws it', () => {
 
   it('says its words in Vietnamese too', async () => {
     draw(<Settings {...props()} />, 'vi');
-    await userEvent.type(screen.getByLabelText(labelled(wordsVi.name)), 'x');
+    await user.type(screen.getByLabelText(labelled(wordsVi.name)), 'x');
 
     expect(screen.getByText(wordsVi.edited)).toBeTruthy();
     expect(screen.getByText(wordsVi.previewChanged)).toBeTruthy();

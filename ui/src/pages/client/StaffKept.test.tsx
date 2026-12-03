@@ -5,6 +5,8 @@ import { openApp } from '../../../tests/open';
 import { DICTIONARIES } from '../../i18n';
 import type { KeyValue } from '../../copies';
 
+const user = userEvent.setup({ delay: null });
+
 const words = DICTIONARIES.en;
 
 /** A map as the browser's store. */
@@ -62,8 +64,8 @@ describe('the staff copy kept in the browser', () => {
   it('Signing in leaves no copy of an earlier session, and a session that holds none is read from the service', async () => {
     const store = memory({ 'copy/old/0000000000000000/staff': 'old', 'other/key': 'stays' });
     const { api } = openApp('/staff', { out: true, copyStore: store });
-    await userEvent.type(await screen.findByLabelText(words.auth.username), 'root');
-    await userEvent.type(screen.getByLabelText(words.auth.password), 'Fake-password-1!');
+    await user.type(await screen.findByLabelText(words.auth.username), 'root');
+    await user.type(screen.getByLabelText(words.auth.password), 'Fake-password-1!');
 
     await userEvent.click(screen.getByRole('button', { name: words.auth.submit }));
 

@@ -6,6 +6,8 @@ import { openApp, person, startEditing } from '../../tests/open';
 import { ApiError } from '../api';
 import { DICTIONARIES } from '../i18n';
 
+const user = userEvent.setup({ delay: null });
+
 const words = DICTIONARIES.en;
 const wordsVi = DICTIONARIES.vi;
 const hung = person('EMP-0002');
@@ -137,7 +139,7 @@ describe('the history tab of a person’s page', () => {
     await screen.findByText(words.history.empty);
     await userEvent.click(screen.getByRole('tab', { name: words.person.tab.profile }));
     await startEditing();
-    await userEvent.type(await screen.findByLabelText(words.person.phone), '0909');
+    await user.type(await screen.findByLabelText(words.person.phone), '0909');
     await userEvent.click(screen.getByRole('button', { name: words.person.save }));
     await screen.findByText(words.person.saved);
 

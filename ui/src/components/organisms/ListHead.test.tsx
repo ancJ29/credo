@@ -5,6 +5,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { draw } from '../../../tests/render';
 import { ListHead } from './ListHead';
 
+const user = userEvent.setup({ delay: null });
+
 const words = { open: 'Search staff', box: 'Search', hint: 'Name, code, phone', cancel: 'Cancel' };
 
 /** The head as a screen holds it: the box open or not, and what is typed. */
@@ -61,7 +63,7 @@ describe('ListHead', () => {
     expect(document.activeElement).toBe(box);
     expect(box.placeholder).toBe('Name, code, phone');
     expect(screen.queryByRole('heading')).toBeNull();
-    await userEvent.type(box, 'lan');
+    await user.type(box, 'lan');
     expect(box.value).toBe('lan');
     expect(onSearch.mock.calls).toEqual([['l'], ['la'], ['lan']]);
   });

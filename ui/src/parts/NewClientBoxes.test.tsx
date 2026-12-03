@@ -5,6 +5,8 @@ import { draw } from '../../tests/render';
 import { DICTIONARIES } from '../i18n';
 import { NewClient } from './NewClient';
 
+const user = userEvent.setup({ delay: null });
+
 const words = DICTIONARIES.en.operator;
 /** A label that carries a star is found by its word inside it, as the dictionary spells it. */
 const labelled = (word: string) => new RegExp(word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
@@ -22,8 +24,8 @@ const TWO = [
 ];
 
 async function fill() {
-  await userEvent.type(screen.getByLabelText(labelled(words.code)), 'minh-phat');
-  await userEvent.type(screen.getByLabelText(labelled(words.companyName)), 'Minh Phát');
+  await user.type(screen.getByLabelText(labelled(words.code)), 'minh-phat');
+  await user.type(screen.getByLabelText(labelled(words.companyName)), 'Minh Phát');
 }
 
 describe('NewClient, the list of boxes', () => {

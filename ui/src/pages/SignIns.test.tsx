@@ -10,6 +10,8 @@ import { ApiError, type Api } from '../api';
 import { DICTIONARIES } from '../i18n';
 import { spokenName } from '../staffNames';
 
+const user = userEvent.setup({ delay: null });
+
 const words = DICTIONARIES.en;
 /** A word with its placeholders filled as the screen fills them. */
 const filled = (text: string, values: Record<string, string>) =>
@@ -65,7 +67,7 @@ describe('an email on a person', () => {
     const give = await openEmail();
     expect(give.getByText(words.person.emailText)).toBeTruthy();
     expect(give.queryByRole('button', { name: words.person.emailRemove })).toBeNull();
-    await userEvent.type(give.getByLabelText(words.person.emailNew), ' Hung@Minh-Phat.Example ');
+    await user.type(give.getByLabelText(words.person.emailNew), ' Hung@Minh-Phat.Example ');
     await userEvent.click(give.getByRole('button', { name: words.parts.save }));
 
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
@@ -114,7 +116,7 @@ describe('an email on a person', () => {
     await userEvent.click(within(lan).getByRole('button', { name: words.person.moreActs }));
     await userEvent.click(screen.getByRole('menuitem', { name: words.person.emailAdd }));
     const give = within(await screen.findByRole('dialog'));
-    await userEvent.type(give.getByLabelText(words.person.emailNew), 'hung@minh-phat.example');
+    await user.type(give.getByLabelText(words.person.emailNew), 'hung@minh-phat.example');
     await userEvent.click(give.getByRole('button', { name: words.parts.save }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
@@ -129,7 +131,7 @@ describe('an email on a person', () => {
     await userEvent.click(within(row).getByRole('button', { name: words.person.moreActs }));
     await userEvent.click(screen.getByRole('menuitem', { name: words.person.emailAdd }));
     const give = within(await screen.findByRole('dialog'));
-    await userEvent.type(give.getByLabelText(words.person.emailNew), 'hung@minh-phat.example');
+    await user.type(give.getByLabelText(words.person.emailNew), 'hung@minh-phat.example');
 
     await userEvent.click(give.getByRole('button', { name: words.parts.save }));
 
@@ -218,13 +220,13 @@ describe('an email on a person', () => {
     const field = give.getByLabelText<HTMLInputElement>(words.person.emailNew);
     const save = () => userEvent.click(give.getByRole('button', { name: words.parts.save }));
 
-    await userEvent.type(field, 'not an address');
+    await user.type(field, 'not an address');
     await save();
     expect(await give.findByText(words.person.emailInvalid)).toBeTruthy();
     expect(api.setEmail).not.toHaveBeenCalled();
 
     await userEvent.clear(field);
-    await userEvent.type(field, 'lan@minh-phat.example');
+    await user.type(field, 'lan@minh-phat.example');
     await save();
     expect(await give.findByText(words.person.emailTaken)).toBeTruthy();
     expect(field.value).toBe('lan@minh-phat.example');
@@ -300,7 +302,7 @@ describe('the walk spec’s email sign-in, replayed on the real router', () => {
     const { api, device } = openApp(at('EMP-0002'));
     await toSignIn();
     const give = await openEmail();
-    await userEvent.type(give.getByLabelText(words.person.emailNew), 'hung@minh-phat.example');
+    await user.type(give.getByLabelText(words.person.emailNew), 'hung@minh-phat.example');
     await userEvent.click(give.getByRole('button', { name: words.parts.save }));
     await screen.findByText(
       filled(words.person.signInReadyEmail, { code: 'EMP-0002', email: 'hung@minh-phat.example' }),
@@ -308,11 +310,8 @@ describe('the walk spec’s email sign-in, replayed on the real router', () => {
 
     await openUserMenu('root');
     await userEvent.click(screen.getByRole('menuitem', { name: words.user.signOut }));
-    await userEvent.type(
-      await screen.findByLabelText(words.auth.username),
-      'hung@minh-phat.example',
-    );
-    await userEvent.type(screen.getByLabelText(words.auth.password), 'Fake-password-1!');
+    await user.type(await screen.findByLabelText(words.auth.username), 'hung@minh-phat.example');
+    await user.type(screen.getByLabelText(words.auth.password), 'Fake-password-1!');
     expect(screen.getByLabelText<HTMLInputElement>(words.auth.username).value).toBe(
       'hung@minh-phat.example',
     );
@@ -536,7 +535,7 @@ describe('16: the passkeys panel on a person’s page', () => {
 
 describe('a QR code for a person', () => {
   it('9: The root opens a QR code from a person’s header: the code is issued at once, with its link and the time left, the link is copied by its button, and a new code asks first while one is live; “Keep this one” keeps it', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     const { api } = openApp(at('EMP-0004'), { signIns: true });
     await user.click(await screen.findByRole('button', { name: words.person.openQr }));
 
@@ -573,7 +572,7 @@ describe('a QR code for a person', () => {
   });
 
   it('C: A QR code that could not be made says so in the dialog, and “Make a new code” asks again; opened again after its ✕, it asks the service for a new one', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     const { api } = openApp(at('EMP-0004'), { signIns: true, cue: 'issueQr:503' });
     await user.click(await screen.findByRole('button', { name: words.person.openQr }));
 
@@ -794,9 +793,9 @@ describe('the phone that opens a QR code', () => {
 
 describe('one’s own password', () => {
   const typeAll = async (current: string, next: string, again = next) => {
-    await userEvent.type(await screen.findByLabelText(words.ownPassword.current), current);
-    await userEvent.type(screen.getByLabelText(words.ownPassword.new), next);
-    await userEvent.type(screen.getByLabelText(words.ownPassword.again), again);
+    await user.type(await screen.findByLabelText(words.ownPassword.current), current);
+    await user.type(screen.getByLabelText(words.ownPassword.new), next);
+    await user.type(screen.getByLabelText(words.ownPassword.again), again);
   };
   const submit = () =>
     userEvent.click(screen.getByRole('button', { name: words.ownPassword.submit }));
@@ -889,12 +888,12 @@ describe('one’s own password', () => {
     expect((await screen.findByRole('alert')).textContent).toBe(words.ownPassword.invalid);
 
     await userEvent.clear(screen.getByLabelText(words.ownPassword.new));
-    await userEvent.type(screen.getByLabelText(words.ownPassword.new), NEW);
+    await user.type(screen.getByLabelText(words.ownPassword.new), NEW);
     await submit();
     expect((await screen.findByRole('alert')).textContent).toBe(words.ownPassword.mismatch);
 
     await userEvent.clear(screen.getByLabelText(words.ownPassword.again));
-    await userEvent.type(screen.getByLabelText(words.ownPassword.again), NEW);
+    await user.type(screen.getByLabelText(words.ownPassword.again), NEW);
     await userEvent.clear(screen.getByLabelText(words.ownPassword.current));
     await submit();
     expect((await screen.findByRole('alert')).textContent).toBe(words.ownPassword.wrong);

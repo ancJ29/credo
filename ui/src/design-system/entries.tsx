@@ -66,7 +66,7 @@ import { PhotoStates, PICTURE_ON_COLOUR } from './Photos';
 import { LinkStates } from './Links';
 import { DialogStates } from './Dialog';
 import { FieldStates } from './Fields';
-import { SAMPLES, useLanguage } from './samples';
+import { NOTHING, SAMPLES, useLanguage } from './samples';
 import { OnTheBrand, OnTheLinks } from './OnTheBrand';
 import {
   ConfirmPageStates,
@@ -466,14 +466,14 @@ function DangerZoneSample({ one }: { one?: boolean }) {
       title: t('person.switchOff'),
       line: t('person.lockLine'),
       icon: <IconLock size={ICON_SIZES.field} />,
-      onAct: () => undefined,
+      onAct: NOTHING,
     },
   ];
   const remove = {
     title: t('person.delete'),
     line: t('person.deleteLine'),
     icon: <IconTrash size={ICON_SIZES.field} />,
-    onAct: () => undefined,
+    onAct: NOTHING,
   };
   return <DangerZone rows={one ? [remove] : [...rows, remove]} />;
 }

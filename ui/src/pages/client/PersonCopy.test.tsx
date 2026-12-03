@@ -13,6 +13,8 @@ import { sceneParts } from '../../scene';
 import { COPIES, type CopyData } from '../../copies';
 import { PersonPage } from './PersonPage';
 
+const user = userEvent.setup({ delay: null });
+
 const words = DICTIONARIES.en;
 const lan = DEMO_EMPLOYEES[0];
 
@@ -156,7 +158,7 @@ describe('a person’s page over the staff copy', () => {
     await startEditing();
     const name = await screen.findByDisplayValue(lan.name);
     await userEvent.clear(name);
-    await userEvent.type(name, 'Tên mới');
+    await user.type(name, 'Tên mới');
 
     await userEvent.click(screen.getByRole('button', { name: words.person.save }));
 
@@ -185,7 +187,7 @@ describe('a person’s page over the staff copy', () => {
       await screen.findByText(words.person.latest.replace('{{value}}', 'Someone else')),
     ).toBeTruthy();
     await userEvent.clear(name);
-    await userEvent.type(name, 'Tên mới');
+    await user.type(name, 'Tên mới');
 
     await userEvent.click(screen.getByRole('button', { name: words.person.save }));
 
@@ -202,7 +204,7 @@ describe('a person’s page over the staff copy', () => {
     const { api } = await opened(lan.id, { cue: 'saveEmployee:409' });
     await startEditing();
     const name = await screen.findByDisplayValue(lan.name);
-    await userEvent.type(name, ' x');
+    await user.type(name, ' x');
     expect(screen.queryByText(/^Latest: /)).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: words.person.save }));
     await screen.findByRole('alert');
@@ -219,7 +221,7 @@ describe('a person’s page over the staff copy', () => {
     const phone = await screen.findByDisplayValue('0903111999');
     expect(screen.getByDisplayValue(lan.name)).toBeTruthy();
     expect(screen.queryByText(/^Latest: /)).toBeNull();
-    await userEvent.type(phone, '0');
+    await user.type(phone, '0');
     await userEvent.click(screen.getByRole('button', { name: words.person.save }));
     await screen.findByText(words.person.saved);
     expect(api.saveEmployee).toHaveBeenLastCalledWith(
@@ -232,7 +234,7 @@ describe('a person’s page over the staff copy', () => {
     await opened(lan.id);
     await startEditing();
     const name = await screen.findByDisplayValue(lan.name);
-    await userEvent.type(name, ' x');
+    await user.type(name, ' x');
     expect(screen.getByTestId('save-bar')).toBeTruthy();
 
     await userEvent.click(screen.getByRole('button', { name: words.settings.undo }));
@@ -248,7 +250,7 @@ describe('a person’s page over the staff copy', () => {
     const tung = DEMO_EMPLOYEES.find((one) => one.code === 'EMP-0005')!;
     const { client } = await opened(tung.id);
     await startEditing();
-    await userEvent.type(await screen.findByLabelText('Vehicle plate'), '!');
+    await user.type(await screen.findByLabelText('Vehicle plate'), '!');
 
     const held = client.getQueryData<CopyData['staff']>(COPIES.staff.key)!;
     act(() => {

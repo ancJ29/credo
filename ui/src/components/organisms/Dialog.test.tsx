@@ -7,6 +7,8 @@ import { DICTIONARIES } from '../../i18n';
 import { vi as vietnamese } from '../../i18n/vi';
 import { Dialog } from './Dialog';
 
+const user = userEvent.setup({ delay: null });
+
 const words = DICTIONARIES.en.parts;
 
 const realMatchMedia = window.matchMedia.bind(window);
@@ -125,7 +127,7 @@ describe('Dialog', () => {
         {field}
       </Dialog>,
     );
-    await userEvent.type(screen.getByLabelText('Code'), 'x{Enter}');
+    await user.type(screen.getByLabelText('Code'), 'x{Enter}');
     expect(main).toHaveBeenCalledOnce();
 
     rerender(
@@ -133,7 +135,7 @@ describe('Dialog', () => {
         {field}
       </Dialog>,
     );
-    await userEvent.type(screen.getByLabelText('Code'), '{Enter}');
+    await user.type(screen.getByLabelText('Code'), '{Enter}');
     expect(main).toHaveBeenCalledOnce();
 
     rerender(
@@ -141,7 +143,7 @@ describe('Dialog', () => {
         {field}
       </Dialog>,
     );
-    await userEvent.type(screen.getByLabelText('Code'), '{Enter}');
+    await user.type(screen.getByLabelText('Code'), '{Enter}');
     expect(main).toHaveBeenCalledOnce();
   });
 

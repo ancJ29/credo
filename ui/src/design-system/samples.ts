@@ -173,3 +173,6 @@ export const SAMPLES: Record<
     },
   },
 };
+
+/** What a sample's press does: nothing. The one handler every sample that takes one is given. */
+export const NOTHING = (): void => undefined;

@@ -102,6 +102,8 @@ import { DICTIONARIES } from './i18n';
 import { createFakeApi, createFakePasskeys, fakeParts, parseCue } from './fake';
 import { PasskeyNotGiven } from './passkeys';
 
+const user = userEvent.setup({ delay: null });
+
 const words = DICTIONARIES.en;
 /** A label that carries a star is found by its word inside it, as the dictionary spells it. */
 const labelled = (word: string) => new RegExp(word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
@@ -2835,8 +2837,8 @@ describe('the cue', () => {
 });
 
 async function signInAs() {
-  await userEvent.type(await screen.findByLabelText(labelled(words.auth.username)), DEMO_ROOT_NAME);
-  await userEvent.type(screen.getByLabelText(labelled(words.auth.password)), 'pw');
+  await user.type(await screen.findByLabelText(labelled(words.auth.username)), DEMO_ROOT_NAME);
+  await user.type(screen.getByLabelText(labelled(words.auth.password)), 'pw');
   await userEvent.click(screen.getByRole('button', { name: words.auth.submit }));
 }
 

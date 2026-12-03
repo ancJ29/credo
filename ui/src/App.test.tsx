@@ -13,6 +13,8 @@ import { DICTIONARIES, LANGUAGE_NAMES } from './i18n';
 import { createDeviceStore, type DeviceStore } from './device';
 import { PasskeyNotGiven, type Passkeys } from './passkeys';
 
+const user = userEvent.setup({ delay: null });
+
 const words = DICTIONARIES.en;
 const wordsVi = DICTIONARIES.vi;
 /** A label that carries a star is found by its word inside it, as the dictionary spells it. */
@@ -106,8 +108,8 @@ const brandColour = () =>
 const signedIn = { 'credo.session': 'd.s' };
 
 async function signInAs(name = 'root', password = 'pw') {
-  await userEvent.type(await screen.findByLabelText(labelled(words.auth.username)), name);
-  await userEvent.type(screen.getByLabelText(labelled(words.auth.password)), password);
+  await user.type(await screen.findByLabelText(labelled(words.auth.username)), name);
+  await user.type(screen.getByLabelText(labelled(words.auth.password)), password);
   await userEvent.click(screen.getByRole('button', { name: words.auth.submit }));
 }
 
@@ -344,9 +346,9 @@ describe('the app', () => {
       undefined,
       tab,
     );
-    await userEvent.type(await screen.findByLabelText(words.ownPassword.current), 'old');
-    await userEvent.type(screen.getByLabelText(words.ownPassword.new), 'Aa1!aaaa');
-    await userEvent.type(screen.getByLabelText(words.ownPassword.again), 'Aa1!aaaa');
+    await user.type(await screen.findByLabelText(words.ownPassword.current), 'old');
+    await user.type(screen.getByLabelText(words.ownPassword.new), 'Aa1!aaaa');
+    await user.type(screen.getByLabelText(words.ownPassword.again), 'Aa1!aaaa');
     await userEvent.click(screen.getByRole('button', { name: words.ownPassword.submit }));
 
     await screen.findByText(words.ownPassword.changed);
@@ -443,7 +445,7 @@ describe('the app', () => {
         await userEvent.click(await screen.findByRole('checkbox', { name: words.auth.remember }));
       await userEvent.click(await screen.findByRole('button', { name: words.qrScan.button }));
       await userEvent.click(await screen.findByRole('button', { name: words.qrScan.byHand }));
-      await userEvent.type(await screen.findByRole('textbox', { name: words.qrScan.paste }), code);
+      await user.type(await screen.findByRole('textbox', { name: words.qrScan.paste }), code);
       await userEvent.click(screen.getByRole('button', { name: words.auth.submit }));
       expect((await screen.findAllByText(words.nav.settings)).length).toBeGreaterThan(0);
       return { ...opened, tab };
@@ -580,7 +582,7 @@ describe('the app', () => {
       '/settings/branding',
     );
     await screen.findAllByText(wordsVi.nav.settings);
-    await userEvent.type(await screen.findByLabelText(labelled(wordsVi.settings.name)), 'x');
+    await user.type(await screen.findByLabelText(labelled(wordsVi.settings.name)), 'x');
 
     await userEvent.click(
       await screen.findByRole('button', { name: DICTIONARIES.vi.settings.save }),
@@ -602,9 +604,9 @@ describe('the app', () => {
 
     const name = await screen.findByLabelText(labelled(words.settings.name));
     await userEvent.clear(name);
-    await userEvent.type(name, 'Minh Phát Sài Gòn');
+    await user.type(name, 'Minh Phát Sài Gòn');
     await userEvent.clear(screen.getByLabelText(words.settings.colour));
-    await userEvent.type(screen.getByLabelText(words.settings.colour), '#b4532a');
+    await user.type(screen.getByLabelText(words.settings.colour), '#b4532a');
 
     const header = document.querySelector('[data-preview="header"]')!;
     expect(header.textContent).toContain('Minh Phát Sài Gòn');
@@ -632,7 +634,7 @@ describe('the app', () => {
     const name = await screen.findByLabelText(labelled(words.settings.name));
     expect(brandColour()).toBe('#2f7d6d');
     await userEvent.clear(name);
-    await userEvent.type(name, 'Minh Phát Sài Gòn');
+    await user.type(name, 'Minh Phát Sài Gòn');
     await userEvent.click(screen.getByRole('button', { name: words.settings.save }));
 
     expect((await screen.findByRole('status')).textContent).toBe(words.settings.savedMark);
@@ -671,7 +673,7 @@ describe('the app', () => {
 
     const name = await screen.findByLabelText(labelled(words.settings.name));
     await userEvent.clear(name);
-    await userEvent.type(name, 'Typed and kept');
+    await user.type(name, 'Typed and kept');
     await userEvent.click(screen.getByRole('button', { name: words.settings.save }));
 
     expect((await screen.findByRole('alert')).textContent).toBe(words.settings.saveFailed);
@@ -687,7 +689,7 @@ describe('the app', () => {
 
     const name = await screen.findByLabelText(labelled(words.settings.name));
     await userEvent.clear(name);
-    await userEvent.type(name, 'Typed and kept');
+    await user.type(name, 'Typed and kept');
     await userEvent.click(screen.getByRole('button', { name: words.settings.save }));
 
     const alert = (await screen.findByRole('alert')).textContent;
@@ -704,7 +706,7 @@ describe('the app', () => {
       '/settings/branding',
     );
 
-    await userEvent.type(await screen.findByLabelText(labelled(words.settings.name)), 'x');
+    await user.type(await screen.findByLabelText(labelled(words.settings.name)), 'x');
     await userEvent.click(await screen.findByRole('button', { name: words.settings.save }));
 
     expect(await screen.findByLabelText(labelled(words.auth.username))).toBeTruthy();
@@ -724,7 +726,7 @@ describe('the app', () => {
       '/settings/branding',
     );
 
-    await userEvent.type(await screen.findByLabelText(labelled(words.settings.name)), 'x');
+    await user.type(await screen.findByLabelText(labelled(words.settings.name)), 'x');
     await userEvent.click(await screen.findByRole('button', { name: words.settings.save }));
     expect((await screen.findByRole('alert')).textContent).toContain(words.settings.conflict);
 
@@ -750,7 +752,7 @@ describe('the app', () => {
       '/settings/branding',
     );
 
-    await userEvent.type(await screen.findByLabelText(labelled(words.settings.name)), 'x');
+    await user.type(await screen.findByLabelText(labelled(words.settings.name)), 'x');
     await userEvent.click(await screen.findByRole('button', { name: words.settings.save }));
     await userEvent.click(
       await screen.findByRole('button', { name: words.settings.conflictReload }),
@@ -1050,7 +1052,7 @@ describe('the app', () => {
     it('16: a passkey not given is told with the form kept and the options held for the next press', async () => {
       const { api, passkeys } = door();
       passkeys.authenticate.mockRejectedValueOnce(new PasskeyNotGiven());
-      await userEvent.type(await screen.findByLabelText(labelled(words.auth.username)), 'bao');
+      await user.type(await screen.findByLabelText(labelled(words.auth.username)), 'bao');
       await press();
 
       expect((await screen.findByRole('alert')).textContent).toBe(words.passkey.notGiven);
@@ -1067,7 +1069,7 @@ describe('the app', () => {
       const { api } = door({
         passkeySignIn: vi.fn(() => Promise.reject(new ApiError(401))),
       });
-      await userEvent.type(await screen.findByLabelText(labelled(words.auth.username)), 'bao');
+      await user.type(await screen.findByLabelText(labelled(words.auth.username)), 'bao');
       await press();
 
       expect((await screen.findByRole('alert')).textContent).toBe(words.auth.passkeyRefused);
@@ -1216,10 +1218,7 @@ describe('the tab and the page’s language', () => {
       await screen.findByRole('textbox', { name: words.settings.formattedName }),
     );
     await userEvent.paste(formattedName);
-    await userEvent.type(
-      screen.getByRole('textbox', { name: words.settings.description }),
-      description,
-    );
+    await user.type(screen.getByRole('textbox', { name: words.settings.description }), description);
     expect(document.querySelector('[data-preview="card"]')?.textContent).toContain(description);
     await userEvent.click(screen.getByRole('button', { name: words.settings.save }));
 
@@ -1235,8 +1234,8 @@ describe('the tab and the page’s language', () => {
     expect(document.querySelector('h1 [aria-hidden="true"] b')?.textContent).toBe('Minh');
 
     // Signing in again, as the spec's step 16 does, returns to the Branding page at its address.
-    await userEvent.type(screen.getByLabelText(labelled(words.auth.username)), 'root');
-    await userEvent.type(screen.getByLabelText(labelled(words.auth.password)), 'pw');
+    await user.type(screen.getByLabelText(labelled(words.auth.username)), 'root');
+    await user.type(screen.getByLabelText(labelled(words.auth.password)), 'pw');
     await userEvent.click(screen.getByRole('button', { name: words.auth.submit }));
     expect(
       await screen.findByRole('heading', {

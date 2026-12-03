@@ -10,20 +10,19 @@ import { createDeviceStore } from '../device';
 import { createFakeApi, createFakePasskeys } from '../fake';
 import { DICTIONARIES } from '../i18n';
 
+const user = userEvent.setup({ delay: null });
+
 const words = DICTIONARIES.en;
 const GOOD = 'Correct-horse-9!';
 /** A label that carries a star is found by its word inside it, as the dictionary spells it. */
 const labelled = (word: string) => new RegExp(word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
 
 async function fill(code = 'phu-quy', password = GOOD) {
-  await userEvent.type(
-    await screen.findByLabelText(labelled(words.signUp.name)),
-    ' Gạch Men Phú Quý ',
-  );
-  await userEvent.type(screen.getByLabelText(labelled(words.signUp.code)), code);
-  await userEvent.type(screen.getByLabelText(labelled(words.signUp.contactName)), 'An');
-  await userEvent.type(screen.getByLabelText(labelled(words.signUp.contactPhone)), '0901 234 567');
-  await userEvent.type(screen.getByLabelText(labelled(words.signUp.password)), password);
+  await user.type(await screen.findByLabelText(labelled(words.signUp.name)), ' Gạch Men Phú Quý ');
+  await user.type(screen.getByLabelText(labelled(words.signUp.code)), code);
+  await user.type(screen.getByLabelText(labelled(words.signUp.contactName)), 'An');
+  await user.type(screen.getByLabelText(labelled(words.signUp.contactPhone)), '0901 234 567');
+  await user.type(screen.getByLabelText(labelled(words.signUp.password)), password);
 }
 const send = () => userEvent.click(screen.getByRole('button', { name: words.signUp.submit }));
 
@@ -169,9 +168,9 @@ describe('14: the sign-up page sends the form and says what came of it', () => {
 
     expect(await screen.findByText(words.operator.codeInvalid)).toBeTruthy();
     await userEvent.clear(screen.getByLabelText(labelled(words.signUp.code)));
-    await userEvent.type(screen.getByLabelText(labelled(words.signUp.code)), 'phu-quy');
+    await user.type(screen.getByLabelText(labelled(words.signUp.code)), 'phu-quy');
     await userEvent.clear(screen.getByLabelText(labelled(words.signUp.password)));
-    await userEvent.type(screen.getByLabelText(labelled(words.signUp.password)), 'weak');
+    await user.type(screen.getByLabelText(labelled(words.signUp.password)), 'weak');
     await send();
 
     expect(await screen.findByText(words.person.passwordInvalid)).toBeTruthy();
@@ -183,7 +182,7 @@ describe('14: the sign-up page sends the form and says what came of it', () => {
     await fill();
     const name = screen.getByLabelText(labelled(words.signUp.name));
     await userEvent.clear(name);
-    await userEvent.type(name, '   ');
+    await user.type(name, '   ');
     await send();
 
     expect(await screen.findByText(words.operator.nameInvalid)).toBeTruthy();
@@ -195,17 +194,17 @@ describe('14: the sign-up page sends the form and says what came of it', () => {
     await fill();
     const phone = screen.getByLabelText(labelled(words.signUp.contactPhone));
     await userEvent.clear(phone);
-    await userEvent.type(phone, '0901.234');
+    await user.type(phone, '0901.234');
     await send();
 
     expect(await screen.findByText(words.phone.invalid)).toBeTruthy();
     expect(phone.closest('[data-error]') ?? phone.getAttribute('data-error')).toBeTruthy();
     expect(screen.queryByText(words.common.unavailable)).toBeNull();
     await userEvent.clear(phone);
-    await userEvent.type(phone, '+84 901 234 567');
+    await user.type(phone, '+84 901 234 567');
     const contact = screen.getByLabelText(labelled(words.signUp.contactName));
     await userEvent.clear(contact);
-    await userEvent.type(contact, 'a'.repeat(101));
+    await user.type(contact, 'a'.repeat(101));
     await send();
 
     expect(await screen.findByText(words.signUp.contactNameInvalid)).toBeTruthy();

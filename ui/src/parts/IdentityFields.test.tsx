@@ -6,6 +6,8 @@ import { draw } from '../../tests/render';
 import { DICTIONARIES } from '../i18n';
 import { IdentityFields } from './IdentityFields';
 
+const user = userEvent.setup({ delay: null });
+
 const words = DICTIONARIES.en.settings;
 
 /** Opens the advanced fold, and waits until the formatted name's box can be reached. */
@@ -61,9 +63,9 @@ describe('IdentityFields', () => {
     draw(<IdentityFields name="" formattedName="" description="" onChange={onChange} />);
     await openFold();
 
-    await userEvent.type(screen.getByRole('textbox', { name: words.name }), 'N');
-    await userEvent.type(screen.getByRole('textbox', { name: words.formattedName }), 'F');
-    await userEvent.type(screen.getByRole('textbox', { name: words.description }), 'D');
+    await user.type(screen.getByRole('textbox', { name: words.name }), 'N');
+    await user.type(screen.getByRole('textbox', { name: words.formattedName }), 'F');
+    await user.type(screen.getByRole('textbox', { name: words.description }), 'D');
 
     expect(onChange.mock.calls).toEqual([
       ['name', 'N'],

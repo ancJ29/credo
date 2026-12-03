@@ -5,6 +5,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { draw } from '../../../tests/render';
 import { PhoneInput } from './PhoneInput';
 
+const user = userEvent.setup({ delay: null });
+
 /** The box with a screen's state, and the digits it last gave. */
 function Held({ start = '', showError }: { start?: string; showError?: boolean }) {
   const [value, setValue] = useState(start);
@@ -42,27 +44,27 @@ describe('PhoneInput', () => {
     await userEvent.click(box());
     await userEvent.paste('0912-345-678');
     expect(box().value).toBe('0912345678');
-    await userEvent.type(box(), '99');
+    await user.type(box(), '99');
     expect(box().value).toBe('09123456789');
   });
 
   it('lets +84 be typed out by hand, then reads it as 0', async () => {
     draw(<Held />);
 
-    await userEvent.type(box(), '+');
+    await user.type(box(), '+');
     expect(box().value).toBe('+');
-    await userEvent.type(box(), '8');
+    await user.type(box(), '8');
     expect(box().value).toBe('+8');
-    await userEvent.type(box(), '4');
+    await user.type(box(), '4');
     expect(box().value).toBe('0');
-    await userEvent.type(box(), '912345678');
+    await user.type(box(), '912345678');
     expect(box().value).toBe('0912345678');
   });
 
   it('drops a "+" left unfinished when the box is left', async () => {
     draw(<Held />);
 
-    await userEvent.type(box(), '+8');
+    await user.type(box(), '+8');
     await userEvent.tab();
 
     expect(box().value).toBe('8');
@@ -77,13 +79,13 @@ describe('PhoneInput', () => {
   it('says one sentence once a filled phone that is not valid is left, and none for a valid or an empty one', async () => {
     draw(<Held />);
 
-    await userEvent.type(box(), '0912');
+    await user.type(box(), '0912');
     expect(screen.queryByText(/10 hoặc 11|10 or 11/)).toBeNull();
     await userEvent.tab();
     expect(
       screen.getByText('Phone number must be 10 or 11 digits, starting with 0.'),
     ).toBeDefined();
-    await userEvent.type(box(), '345678');
+    await user.type(box(), '345678');
     expect(screen.queryByText(/10 or 11/)).toBeNull();
     await userEvent.clear(box());
     await userEvent.tab();

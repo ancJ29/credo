@@ -8,6 +8,8 @@ import { ApiError } from '../../api';
 
 import { DICTIONARIES } from '../../i18n';
 
+const user = userEvent.setup({ delay: null });
+
 const words = DICTIONARIES.en;
 const wordsVi = DICTIONARIES.vi;
 const money = (amount: number) =>
@@ -28,7 +30,7 @@ const cashField = () => screen.findByLabelText<HTMLInputElement>(words.reconcile
 const typeCash = async (text: string) => {
   const field = await cashField();
   await userEvent.clear(field);
-  await userEvent.type(field, text);
+  await user.type(field, text);
 };
 const closeButton = () => screen.findByRole('button', { name: words.reconcile.close });
 
@@ -200,7 +202,7 @@ describe('the cash handed in', () => {
     openApp(dayOf(TUNG), { as: LAN, language: 'vi' });
     await heading(wordsVi.reconcile.title.replace('{{name}}', 'Võ Thanh Tùng'));
     const field = await screen.findByLabelText<HTMLInputElement>(wordsVi.reconcile.cash);
-    await userEvent.type(field, '1.234');
+    await user.type(field, '1.234');
     expect(field.value).toBe('1.234');
   });
 
