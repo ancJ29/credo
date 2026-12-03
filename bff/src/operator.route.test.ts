@@ -1,4 +1,5 @@
 import {
+  DEVICE_HEADER,
   CREDO_COLOUR,
   resolvePermissions,
   type CStorageClient,
@@ -133,7 +134,7 @@ describe('The operator makes a client from a code and the company’s name, and 
     const door = await scoped(t.app, 'acme').inject({
       method: 'GET',
       url: '/api/auth/methods',
-      headers: { 'x-device-id': DEVICE },
+      headers: { [DEVICE_HEADER]: DEVICE },
     });
     expect(door.json()).toEqual({ code: true, email: false, qr: false, passkey: false });
     expect(signedIn.response.statusCode).toBe(200);
@@ -466,13 +467,13 @@ describe('The operator never reads or changes a client, never sees a root’s pa
         '│   └── /:id (GET, HEAD, PUT)',
         '│       ├── /archive (POST)',
         '│       ├── /restore (POST)',
-        '│       ├── /delete (POST)',
         '│       ├── /password (PUT)',
         '│       ├── /passkeys (GET, HEAD, DELETE)',
         '│       ├── /photo (GET, HEAD, PUT)',
         '│       ├── /code (PUT)',
         '│       ├── /email (PUT)',
         '│       ├── /qr (POST)',
+        '│       ├── /delete (POST)',
         '│       └── /history (GET, HEAD)',
         '│           └── /by (GET, HEAD)',
         '├── /api/deliveries (GET, HEAD)',
@@ -505,7 +506,7 @@ describe('The tunnel reaches every route, and so reaches no more than the operat
   it('refuses an operator’s handle at every tenant route through the tunnel exactly as it does plain', async () => {
     const t = await signedInOperator();
     expect((await t.make(acme)).statusCode).toBe(201);
-    const headers = { 'x-client-code': acme.code, 'x-device-id': DEVICE, 'x-auth-id': t.authId };
+    const headers = { 'x-client-code': acme.code, [DEVICE_HEADER]: DEVICE, 'x-auth-id': t.authId };
     for (const [method, path] of tenantRoutes) {
       const body = method === 'GET' ? undefined : {};
       const plain = await t.app.inject({

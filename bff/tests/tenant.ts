@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { InjectOptions } from 'fastify';
 import {
+  DEVICE_HEADER,
   CLIENT_HEADER,
   type ActivityClient,
   type BodyEncoding,
@@ -197,7 +198,7 @@ export async function signIn(
   const response = await app.inject({
     method: 'POST',
     url: '/api/auth/sign-in',
-    headers: { 'x-device-id': device },
+    headers: { [DEVICE_HEADER]: device },
     payload: credentials,
   });
   return { response, body: response.json<{ authId: string; expiresAt: number }>() };

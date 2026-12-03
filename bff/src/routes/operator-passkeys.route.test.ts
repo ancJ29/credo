@@ -1,7 +1,9 @@
 import {
+  DEVICE_HEADER,
   type CStorageClient,
   joinOptionsReplySchema,
   operatorMeReplySchema,
+  passkeyRoutes,
   passkeyListReplySchema,
   optionsReplySchema,
   recordKeys,
@@ -12,6 +14,7 @@ import {
   storedSessionSchema,
 } from '@credo/shared';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
+import { IPHONE, WINDOWS } from '../../tests/agents';
 import { SoftwareAuthenticator } from '../../tests/authenticator';
 import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
 import {
@@ -26,8 +29,6 @@ import {
   touchFor,
 } from '../../tests/operator';
 import { bffOn, DAY_MS, DEVICE, ORIGIN, withAuth } from '../../tests/tenant';
-import { createSessions } from '../calling/sessions';
-import { storedPasskey } from '../calling/passkeys';
 import { createOperator, makeLink, readAccount, readRoster } from '../records/operators';
 
 let cs: RunningCStorage;
@@ -323,7 +324,7 @@ describe('A link’s token is 32 random bytes, kept as its hash, one live link f
     const sent = await t.app.inject({
       method: 'POST',
       url: `/api/operator/join/options?link=${token}`,
-      headers: { 'x-device-id': DEVICE },
+      headers: { [DEVICE_HEADER]: DEVICE },
     });
     expect(sent.statusCode).toBe(400);
   });
@@ -457,7 +458,7 @@ describe('An operator may hold several passkeys, add one and remove one, never t
     );
     const remove = await t.app.inject({
       method: 'DELETE',
-      url: `/api/operator/passkeys/${op.authenticator.id}`,
+      url: passkeyRoutes.one(op.authenticator.id),
       headers: withAuth(op.authId),
     });
     expect([add.statusCode, remove.statusCode]).toEqual([400, 400]);
@@ -525,7 +526,7 @@ describe('An operator may hold several passkeys, add one and remove one, never t
     for (const confirm of [mine, foreign]) {
       const sent = await t.app.inject({
         method: 'DELETE',
-        url: `/api/operator/passkeys/${second.id}`,
+        url: passkeyRoutes.one(second.id),
         headers: withAuth(op.authId),
         payload: { confirm },
       });
@@ -644,11 +645,6 @@ describe('An operator who lost every passkey uses a new-passkey link, which repl
   });
 });
 
-const IPHONE =
-  'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1';
-const WINDOWS =
-  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
-
 const listOf = async (t: Awaited<ReturnType<typeof bffOn>>, authId: string) =>
   passkeyListReplySchema.parse(
     (
@@ -668,7 +664,7 @@ const renameWith = (
 ) =>
   t.app.inject({
     method: 'PUT',
-    url: `/api/operator/passkeys/${id}`,
+    url: passkeyRoutes.one(id),
     headers: authId ? withAuth(authId) : {},
     payload: payload as object,
   });
@@ -806,24 +802,6 @@ describe('An operator’s passkeys are named, renamed by their owner, and the on
     const { passkey: _none, ...oldSession } = kept.data as { passkey: unknown };
     await t.client.putRecord(sessionKey, oldSession, kept.tag);
     expect((await listOf(t, op.authId)).map((p) => [p.name, p.current])).toEqual([[null, false]]);
-  });
-
-  it('writes no `passkey` on a session a password made, and no `name` on an unnamed key', async () => {
-    const t = await bffOn(cs);
-    const sessions = createSessions({
-      storage: t.client,
-      now: () => 1_000,
-      keyOf: recordKeys.operatorSession,
-    });
-    const { authId } = await sessions.issue('device', 'user', '0');
-    const stored = await t.client.getRecord(recordKeys.operatorSession(authId.split('.')[0]));
-    expect('passkey' in (stored!.data as object)).toBe(false);
-    const named = await sessions.issue('device', 'user', '0', 'key-1');
-    const kept = await t.client.getRecord(recordKeys.operatorSession(named.authId.split('.')[0]));
-    expect((kept!.data as { passkey: string }).passkey).toBe('key-1');
-    const credential = { id: 'k', publicKey: new Uint8Array([1]), counter: 0 };
-    expect('name' in storedPasskey(credential, 1, null)).toBe(false);
-    expect(storedPasskey(credential, 1, 'Mine').name).toBe('Mine');
   });
 
   it('keeps one operator’s keys from another: 404 for a key of a colleague, 401 with no session', async () => {
@@ -968,7 +946,7 @@ describe('Each ceremony is checked against APP_ORIGIN, with user verification', 
     const sent = await t.app.inject({
       method: 'POST',
       url: '/api/operator/passkey/sign-in',
-      headers: { 'x-device-id': DEVICE, host: 'evil.example' },
+      headers: { [DEVICE_HEADER]: DEVICE, host: 'evil.example' },
       payload: { token: reply.token, response: op.authenticator.authenticate(reply.options) },
     });
     expect(sent.statusCode).toBe(200);

@@ -8,7 +8,6 @@ import {
   normaliseSignInName,
   PASSKEY_NAME_MAX,
   passkeyNameSchema,
-  passkeyShownName,
   recordKeys,
   storedClientSchema,
   storedAccountSchema,
@@ -318,14 +317,6 @@ describe('a passkey’s name', () => {
       storedAccountSchema.parse({ passkeys, linkHash: null, generation: 0, spent: [] });
     expect(account([stored]).passkeys[0].name).toBeUndefined();
     expect(account([{ ...stored, name: 'Mac · Chrome' }]).passkeys[0].name).toBe('Mac · Chrome');
-  });
-
-  it('is shown as its own, else the device of a key stored before names, else none', () => {
-    expect(passkeyShownName({ name: 'Mine', device: 'iPhone · Safari' })).toBe('Mine');
-    expect(passkeyShownName({ name: null, device: 'iPhone · Safari' })).toBe('iPhone · Safari');
-    expect(passkeyShownName({ name: null, device: null })).toBeNull();
-    expect(passkeyShownName({ name: null })).toBeNull();
-    expect(passkeyShownName({})).toBeNull();
   });
 
   it('is kept on a session as the key that signed it in, none for a session stored before', () => {

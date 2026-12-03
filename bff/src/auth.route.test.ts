@@ -1,4 +1,5 @@
 import {
+  DEVICE_HEADER,
   type CStorageClient,
   createCStorageClient,
   meReplySchema,
@@ -178,7 +179,7 @@ describe('A wrong name or password gets one message that does not say which', ()
     const badBody = await app.inject({
       method: 'POST',
       url: '/api/auth/sign-in',
-      headers: { 'x-device-id': DEVICE },
+      headers: { [DEVICE_HEADER]: DEVICE },
       payload: { name: ROOT.name },
     });
     expect(badBody.statusCode).toBe(400);
@@ -186,7 +187,7 @@ describe('A wrong name or password gets one message that does not say which', ()
     const malformed = await app.inject({
       method: 'POST',
       url: '/api/auth/sign-in',
-      headers: { 'x-device-id': DEVICE, 'content-type': 'application/json' },
+      headers: { [DEVICE_HEADER]: DEVICE, 'content-type': 'application/json' },
       payload: '{"name":',
     });
     expect(malformed.statusCode).toBe(400);
@@ -213,7 +214,7 @@ describe("A session's secret is stored hashed, under a minted id with its device
     const second = await app.inject({
       method: 'POST',
       url: '/api/auth/sign-in',
-      headers: { 'x-device-id': DEVICE, ...withAuth(first.body.authId) },
+      headers: { [DEVICE_HEADER]: DEVICE, ...withAuth(first.body.authId) },
       payload: ROOT,
     });
     expect(first.body.authId).not.toBe(second.json<{ authId: string }>().authId);
@@ -232,7 +233,7 @@ describe("A session's secret is stored hashed, under a minted id with its device
     const guess = await t.app.inject({
       method: 'POST',
       url: '/api/auth/sign-in',
-      headers: { 'x-device-id': DEVICE, ...withAuth(`${id}.not-the-secret`) },
+      headers: { [DEVICE_HEADER]: DEVICE, ...withAuth(`${id}.not-the-secret`) },
       payload: { name: 'clerk', password: 'Clerk-pass-1!' },
     });
     expect(guess.statusCode).toBe(200);
@@ -446,7 +447,7 @@ describe('A session that cannot be read (c-storage down or erroring) answers 503
     app.inject({
       method: 'POST',
       url: '/api/auth/sign-in',
-      headers: { 'x-device-id': DEVICE },
+      headers: { [DEVICE_HEADER]: DEVICE },
       payload: ROOT,
     }),
     app.inject({

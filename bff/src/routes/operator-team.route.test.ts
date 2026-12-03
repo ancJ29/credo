@@ -1,4 +1,5 @@
 import {
+  DEVICE_HEADER,
   addOperatorReplySchema,
   CStorageError,
   type CStorageClient,
@@ -209,7 +210,7 @@ describe('An operator adds one by a name, with a fresh touch of their own passke
       method: 'POST',
       url: '/api/operator/join/options',
       payload: { link: token },
-      headers: { 'x-device-id': 'device-new' },
+      headers: { [DEVICE_HEADER]: 'device-new' },
     });
     expect(opened.statusCode).toBe(200);
     expect(opened.json()).toMatchObject({ name: 'Thu Hà', madeBy: 'operator' });
@@ -392,14 +393,14 @@ describe('A new link for a colleague, after a touch of the reader’s own passke
       method: 'POST',
       url: '/api/operator/join/options',
       payload: { link: token },
-      headers: { 'x-device-id': 'device-new' },
+      headers: { [DEVICE_HEADER]: 'device-new' },
     });
     expect(opened.json()).toMatchObject({ name: 'Lan Anh', madeBy: 'operator' });
     const lost = await t.app.inject({
       method: 'POST',
       url: '/api/operator/join/options',
       payload: { link: invited.token },
-      headers: { 'x-device-id': 'device-new' },
+      headers: { [DEVICE_HEADER]: 'device-new' },
     });
     expect(lost.statusCode).toBe(404);
   });
@@ -442,7 +443,7 @@ describe('A new link for a colleague, after a touch of the reader’s own passke
         method: 'POST',
         url: '/api/operator/join/options',
         payload: { link },
-        headers: { 'x-device-id': 'device-new' },
+        headers: { [DEVICE_HEADER]: 'device-new' },
       });
     expect((await opened(first)).statusCode).toBe(404);
     expect((await opened(second)).statusCode).toBe(200);

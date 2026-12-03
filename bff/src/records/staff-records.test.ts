@@ -1,6 +1,14 @@
 import { type CStorageClient, CStorageError, recordKeys, type StoredUser } from '@credo/shared';
 import { describe, expect, it } from 'vitest';
-import { readSetup, setSignInPassword } from './staff-records';
+import { tenantStorage } from './records';
+import {
+  deleteEmployee,
+  readEveryEmployee,
+  readLiveEmployee,
+  readLiveEmployees,
+  readSetup,
+  setSignInPassword,
+} from './staff-records';
 import { readSignInMethods, writeSignInMethods } from './sign-in-methods';
 
 // The bound as the test's own number, deliberately not the shared `TRIES`: a test that reads the
@@ -199,5 +207,69 @@ describe('The operator’s sign-in methods as the setup is read', () => {
     expect(read.methods).toEqual({ code: true, email: false, qr: true, passkey: false });
     expect(read.methodsVersion).toBeNull();
     expect(read.setup).toEqual(read.stored);
+  });
+});
+
+describe('The staff reads that leave a deleted person out', () => {
+  const person = (n: number, extra: Record<string, unknown> = {}) => ({
+    id: `7f0c9a52-5b2e-4a39-9d5f-0c6a8e1b2d3${n}`,
+    code: `EMP-${n}`,
+    name: `Person ${n}`,
+    department: null,
+    position: null,
+    permissions: {},
+    archived: false,
+    extra,
+  });
+  const employeeKeys = recordKeys.tenant(TENANT);
+  const held = { alive: person(1), gone: person(2, { isDeleted: true }) };
+
+  function company(puts: 'saved' | 'moved' = 'saved') {
+    const written: { key: string; data: unknown; tag: string | null }[] = [];
+    const store = {
+      getRecord: (key: string) => {
+        const found = Object.entries(held).find(([, one]) => employeeKeys.employee(one.id) === key);
+        return Promise.resolve(found ? { data: found[1], tag: `t-${found[1].id}` } : null);
+      },
+      listRecords: (prefix: string) =>
+        Promise.resolve({
+          records: Object.values(held)
+            .filter((one) => employeeKeys.employee(one.id).startsWith(prefix))
+            .map((one) => ({ key: employeeKeys.employee(one.id), data: one, tag: `t-${one.id}` })),
+          next: null,
+        }),
+      putRecord: (key: string, data: unknown, tag: string | null) => {
+        written.push({ key, data, tag });
+        return Promise.resolve(puts);
+      },
+    } as unknown as CStorageClient;
+    return { storage: tenantStorage(store, TENANT), written };
+  }
+
+  it('reads one person or the list without the deleted, and the raw list with them', async () => {
+    const { storage } = company();
+    expect((await readLiveEmployee(storage, TENANT, held.alive.id))?.employee.code).toBe('EMP-1');
+    expect(await readLiveEmployee(storage, TENANT, held.gone.id)).toBeNull();
+    expect(
+      await readLiveEmployee(storage, TENANT, '7f0c9a52-5b2e-4a39-9d5f-0c6a8e1b2d39'),
+    ).toBeNull();
+    expect((await readLiveEmployees(storage)).map(({ employee }) => employee.code)).toEqual([
+      'EMP-1',
+    ]);
+    expect((await readEveryEmployee(storage)).map(({ employee }) => employee.code)).toEqual([
+      'EMP-1',
+      'EMP-2',
+    ]);
+  });
+
+  it('deletes by one write over the version: archived, flagged, the rest kept', async () => {
+    const { storage, written } = company();
+    const done = await deleteEmployee(storage, TENANT, held.alive as never, 'v1');
+    expect(done).toMatchObject({ deleted: { archived: true, extra: { isDeleted: true } } });
+    expect(written).toHaveLength(1);
+    expect(written[0].tag).toBe('v1');
+    expect(await deleteEmployee(company('moved').storage, TENANT, held.alive as never, 'v1')).toBe(
+      'moved',
+    );
   });
 });

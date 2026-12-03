@@ -5,7 +5,6 @@ import {
   deviceNameOf,
   ownPasskeyAddRequestSchema,
   passkeyRenameRequestSchema,
-  passkeyShownName,
   type OwnPasskeyListReply,
   type StoredOwnPasskey,
   type StoredUser,
@@ -38,6 +37,7 @@ import {
   spendOwnPasskey,
 } from '../records/passkeys';
 import { readSetup } from '../records/staff-records';
+import { paramsOf } from './staff';
 
 /** How long after its issue a session may still add a passkey: a first passkey has nothing to
  * touch, so the sign-in itself must be recent. */
@@ -90,6 +90,11 @@ type Deps<Who extends Signed> = {
     changed: StoredUser,
   ) => Promise<SessionReplyBody>;
 };
+
+/** The name a passkey is shown by: its own, else the device a key stored before names carries, else
+ * none (the screen then reads the day it was added). */
+export const passkeyShownName = (passkey: { name?: string | null; device?: string | null }) =>
+  passkey.name ?? passkey.device ?? null;
 
 /** A passkey as its owner is shown it: no secret, its name (the device of a key stored before names,
  * else none) and whether it is the one that signed the session in. */
@@ -257,7 +262,7 @@ export function registerOwnPasskeyRoutes<Who extends Signed>(
       const entry = declare(request, personOf(who), who.employeeId ?? undefined);
       const device = deviceOf(request);
       await mustBeOn(request);
-      const { id } = parse(z.object({ id: z.string().max(1024) }), request.params);
+      const id = paramsOf(request).id;
       const left = await removeOwnPasskey(
         request.storage,
         request.tenantId,
@@ -284,7 +289,7 @@ export function registerOwnPasskeyRoutes<Who extends Signed>(
       const who = await signedIn(request);
       const entry = declare(request, personOf(who), who.employeeId ?? undefined);
       await mustBeOn(request);
-      const { id } = parse(z.object({ id: z.string().max(1024) }), request.params);
+      const id = paramsOf(request).id;
       const { name } = parse(passkeyRenameRequestSchema, request.body);
       const held = await renameOwnPasskey(
         request.storage,

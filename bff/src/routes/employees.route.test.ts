@@ -3,6 +3,7 @@ import {
   CStorageError,
   type CStorageClient,
   employeeDocSchema,
+  employeeRoutes,
   employeeListReplySchema,
   employeeSchema,
   EXTRA_MAX_BYTES,
@@ -1705,7 +1706,6 @@ describe('A person’s short name and personal information reach only who may se
 
 describe('The root deletes a person, after a check: they are gone from every list and act, their record, code and history stay, and no one else may', () => {
   const COPY = '/api/copies/staff';
-  const deleteUrl = (id: string) => `/api/employees/${id}/delete`;
   /** A person added, with a session of their own. */
   const added2 = async (t: Tenant, code: string) => {
     const reply = await added(t.rootCall, { code });
@@ -1723,7 +1723,9 @@ describe('The root deletes a person, after a check: they are gone from every lis
     await added(t.rootCall, { code: 'EMP-2' });
     const gone = await added2(t, 'EMP-1');
 
-    const done = await t.rootCall.send('POST', deleteUrl(gone.id), { version: gone.version });
+    const done = await t.rootCall.send('POST', employeeRoutes.delete(gone.id), {
+      version: gone.version,
+    });
 
     expect(done.statusCode).toBe(204);
     expect(await codes(t.rootCall)).toEqual(['EMP-2']);
@@ -1748,7 +1750,9 @@ describe('The root deletes a person, after a check: they are gone from every lis
     });
     const before = await t.client.getRecord(t.keys.employee(big.employee.id));
     const { version } = await doc(t.rootCall, big.employee.id);
-    const refused = await t.rootCall.send('POST', deleteUrl(big.employee.id), { version });
+    const refused = await t.rootCall.send('POST', employeeRoutes.delete(big.employee.id), {
+      version,
+    });
 
     expect(refused.statusCode).toBe(400);
     expect(await t.client.getRecord(t.keys.employee(big.employee.id))).toEqual(before);
@@ -1760,7 +1764,7 @@ describe('The root deletes a person, after a check: they are gone from every lis
     const gone = await added2(t, 'EMP-1');
     expect((await me(t, gone.authId)).statusCode).toBe(200);
 
-    await t.rootCall.send('POST', deleteUrl(gone.id), { version: gone.version });
+    await t.rootCall.send('POST', employeeRoutes.delete(gone.id), { version: gone.version });
 
     expect((await me(t, gone.authId)).statusCode).toBe(401);
     expect(
@@ -1771,7 +1775,9 @@ describe('The root deletes a person, after a check: they are gone from every lis
   it('answers 404 to a read, a save, an unlock, a password, a code and a second delete of them', async () => {
     const t = await staffTenant(cs);
     const gone = await added2(t, 'EMP-1');
-    const done = await t.rootCall.send('POST', deleteUrl(gone.id), { version: gone.version });
+    const done = await t.rootCall.send('POST', employeeRoutes.delete(gone.id), {
+      version: gone.version,
+    });
     expect(done.statusCode).toBe(204);
     const url = `/api/employees/${gone.id}`;
 
@@ -1781,10 +1787,24 @@ describe('The root deletes a person, after a check: they are gone from every lis
       t.rootCall.send('POST', `${url}/restore`, { version: gone.version }),
       t.rootCall.send('PUT', `${url}/password`, { password: null }),
       t.rootCall.send('PUT', `${url}/code`, { version: gone.version, code: 'EMP-9' }),
-      t.rootCall.send('POST', deleteUrl(gone.id), { version: gone.version }),
+      t.rootCall.send('POST', employeeRoutes.delete(gone.id), { version: gone.version }),
     ]);
 
     expect(replies.map((reply) => reply.statusCode)).toEqual([404, 404, 404, 404, 404, 404]);
+  });
+
+  it('reads the body before the person: a malformed body is a 400 even for a person who is not there', async () => {
+    const t = await staffTenant(cs);
+
+    const refused = await t.rootCall.send(
+      'POST',
+      employeeRoutes.delete('7f0c9a52-5b2e-4a39-9d5f-0c6a8e1b2d39'),
+      {
+        version: 7,
+      },
+    );
+
+    expect(refused.statusCode).toBe(400);
   });
 
   it('refuses a person with staff.canDelete, 403, and writes nothing', async () => {
@@ -1793,7 +1813,7 @@ describe('The root deletes a person, after a check: they are gone from every lis
     const target = await added2(t, 'EMP-1');
     const before = await t.client.getRecord(t.keys.employee(target.id));
 
-    const refused = await keeper.call.send('POST', deleteUrl(target.id), {
+    const refused = await keeper.call.send('POST', employeeRoutes.delete(target.id), {
       version: target.version,
     });
 
@@ -1811,7 +1831,9 @@ describe('The root deletes a person, after a check: they are gone from every lis
     });
     expect(moved.statusCode).toBe(200);
 
-    const stale = await t.rootCall.send('POST', deleteUrl(target.id), { version: target.version });
+    const stale = await t.rootCall.send('POST', employeeRoutes.delete(target.id), {
+      version: target.version,
+    });
 
     expect(stale.statusCode).toBe(409);
     expect(stale.json<{ current: unknown }>().current).toEqual(moved.json());
@@ -1835,7 +1857,7 @@ describe('The root deletes a person, after a check: they are gone from every lis
   it('keeps their code taken: an add under it is refused 409', async () => {
     const t = await staffTenant(cs);
     const gone = await added2(t, 'EMP-1');
-    await t.rootCall.send('POST', deleteUrl(gone.id), { version: gone.version });
+    await t.rootCall.send('POST', employeeRoutes.delete(gone.id), { version: gone.version });
 
     expect((await add(t.rootCall, { code: 'EMP-1' })).statusCode).toBe(409);
   });

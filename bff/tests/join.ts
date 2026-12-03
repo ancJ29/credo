@@ -1,5 +1,5 @@
 import type { FastifyInstance } from 'fastify';
-import { joinOptionsReplySchema, operatorSessionReplySchema } from '@credo/shared';
+import { DEVICE_HEADER, joinOptionsReplySchema, operatorSessionReplySchema } from '@credo/shared';
 import { SoftwareAuthenticator } from './authenticator';
 
 /** An operator joins by their link with a software authenticator, through the app's own routes,
@@ -21,7 +21,7 @@ export async function joinByLink(
   const joined = await app.inject({
     method: 'POST',
     url: '/api/operator/join',
-    headers: { 'x-device-id': device },
+    headers: { [DEVICE_HEADER]: device },
     payload: {
       link: token,
       token: reply.token,

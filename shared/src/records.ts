@@ -230,11 +230,6 @@ export const storedOwnPasskeySchema = storedPasskeySchema.extend({
 });
 export type StoredOwnPasskey = z.infer<typeof storedOwnPasskeySchema>;
 
-/** The name a passkey is shown by: its own, else the device a key stored before names carries, else
- * none (the screen then reads the day it was added). */
-export const passkeyShownName = (passkey: { name?: string | null; device?: string | null }) =>
-  passkey.name ?? passkey.device ?? null;
-
 /** A company person's passkeys: those, and the challenges
  * answered in the last five minutes; no link and no generation, the sign-in record holding those. */
 export const storedOwnPasskeysSchema = z.strictObject({

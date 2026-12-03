@@ -1,4 +1,5 @@
 import {
+  DEVICE_HEADER,
   type CStorageClient,
   optionsReplySchema,
   ownPasskeyListReplySchema,
@@ -8,6 +9,7 @@ import {
   storedOwnPasskeysSchema,
 } from '@credo/shared';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
+import { IPHONE, WINDOWS } from '../tests/agents';
 import { SoftwareAuthenticator } from '../tests/authenticator';
 import { recordingActivity } from '../tests/audit';
 import { type RunningCStorage, startCStorage } from '../tests/c-storage';
@@ -24,13 +26,8 @@ afterAll(async () => {
 
 type Tenant = Awaited<ReturnType<typeof staffTenant>>;
 
-const IPHONE =
-  'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1';
-const WINDOWS =
-  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
-
 const headers = (authId: string, agent?: string) => ({
-  'x-device-id': DEVICE,
+  [DEVICE_HEADER]: DEVICE,
   ...(authId ? withAuth(authId) : {}),
   ...(agent ? { 'user-agent': agent } : {}),
 });

@@ -1,8 +1,6 @@
 import {
   byCode,
   type EmployeeDoc,
-  employeeSchema,
-  isDeleted,
   normaliseSignInName,
   type PermissionId,
   type PersonViewer,
@@ -12,8 +10,8 @@ import {
   sha256Hex,
   storedUserSchema,
 } from '@credo/shared';
-import { pagesOf, recordTools, type TenantStorage } from './records';
-import { readSetup } from './staff-records';
+import { pagesOf, type TenantStorage } from './records';
+import { readLiveEmployees, readSetup } from './staff-records';
 
 /** A setup as `readSetup` answers it. */
 type SetupRead = Awaited<ReturnType<typeof readSetup>>;
@@ -88,7 +86,7 @@ export async function staffPeople(
   viewer: PersonViewer,
 ): Promise<EmployeeDoc[]> {
   const keys = recordKeys.tenant(storage.tenantId);
-  const people = await recordTools(storage).every(keys.employeePrefix, employeeSchema, 'employee');
+  const people = await readLiveEmployees(storage);
   const signIns = new Map<string, { employeeId: string | null; ready: boolean }>();
   for await (const stored of pagesOf(storage, keys.userPrefix, undefined, 'sign-in')) {
     const user = storedUserSchema.safeParse(stored.data);
@@ -100,8 +98,7 @@ export async function staffPeople(
     }
   }
   return people
-    .filter(({ record }) => !isDeleted(record))
-    .map(({ record, tag }) => {
+    .map(({ employee: record, tag }) => {
       const held = signIns.get(normaliseSignInName(record.code));
       return {
         employee: personFor(record, viewer),

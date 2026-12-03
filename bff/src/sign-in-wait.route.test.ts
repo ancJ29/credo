@@ -1,4 +1,4 @@
-import { normaliseSignInName, sha256Hex, waitReplySchema } from '@credo/shared';
+import { DEVICE_HEADER, normaliseSignInName, sha256Hex, waitReplySchema } from '@credo/shared';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { type RunningCStorage, startCStorage } from '../tests/c-storage';
 import { buildApp } from './app';
@@ -46,7 +46,7 @@ const ownPassword = (t: Pick<Tenant, 'app'>, authId: string, payload: object) =>
   t.app.inject({
     method: 'PUT',
     url: '/api/auth/password',
-    headers: { ...withAuth(authId), 'x-device-id': DEVICE },
+    headers: { ...withAuth(authId), [DEVICE_HEADER]: DEVICE },
     payload,
   });
 

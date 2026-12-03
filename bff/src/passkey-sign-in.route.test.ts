@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import {
+  DEVICE_HEADER,
   type CStorageClient,
   optionsReplySchema,
   ROUTES,
@@ -35,7 +36,7 @@ const send = (t: Tenant, url: string, authId: string, payload?: unknown) =>
   t.app.inject({
     method: 'POST',
     url,
-    headers: { 'x-device-id': DEVICE, ...(authId ? withAuth(authId) : {}) },
+    headers: { [DEVICE_HEADER]: DEVICE, ...(authId ? withAuth(authId) : {}) },
     payload: payload as object,
   });
 
@@ -531,7 +532,7 @@ describe('A person signs in by the passkey they added, nothing typed', () => {
     const companyAtOperators = await t.app.inject({
       method: 'POST',
       url: ROUTES.operatorPasskeySignIn,
-      headers: { 'x-device-id': DEVICE },
+      headers: { [DEVICE_HEADER]: DEVICE },
       payload: {
         token: company.token,
         response: authenticator.authenticate(company.options),

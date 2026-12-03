@@ -1,5 +1,6 @@
 import type { LightMyRequestResponse } from 'fastify';
 import {
+  DEVICE_HEADER,
   type ConfirmAct,
   type CStorageClient,
   joinOptionsReplySchema,
@@ -14,7 +15,7 @@ type T = Awaited<ReturnType<typeof bffOn>>;
 type App = T['app'];
 
 const headers = (device: string, extra: Record<string, string> = {}) => ({
-  'x-device-id': device,
+  [DEVICE_HEADER]: device,
   ...extra,
 });
 

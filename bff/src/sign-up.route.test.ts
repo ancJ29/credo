@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import {
+  DEVICE_HEADER,
   type CStorageClient,
   CLIENT_HEADER,
   recordKeys,
@@ -83,7 +84,7 @@ describe('2: a waiting company’s address answers every company call 404 marked
   it('marks the 404 of any company call at that address, which signs no one in, and leaves an unknown address unmarked', async () => {
     const t = await counted();
     await signUp(t);
-    const at = (code: string) => ({ [CLIENT_HEADER]: code, 'x-device-id': 'device-aaaa-0001' });
+    const at = (code: string) => ({ [CLIENT_HEADER]: code, [DEVICE_HEADER]: 'device-aaaa-0001' });
 
     const config = await t.app.inject({
       method: 'GET',

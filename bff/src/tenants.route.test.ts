@@ -1,4 +1,10 @@
-import { configDocSchema, recordKeys, sessionReplySchema, storedClientSchema } from '@credo/shared';
+import {
+  DEVICE_HEADER,
+  configDocSchema,
+  recordKeys,
+  sessionReplySchema,
+  storedClientSchema,
+} from '@credo/shared';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { type RunningCStorage, startCStorage } from '../tests/c-storage';
@@ -47,7 +53,7 @@ const callsOf = (app: TenantApp, authId = `${DEVICE}.some-secret`) => [
   app.inject({
     method: 'POST',
     url: '/api/auth/sign-in',
-    headers: { 'x-device-id': DEVICE },
+    headers: { [DEVICE_HEADER]: DEVICE },
     payload: ROOT,
   }),
   app.inject({

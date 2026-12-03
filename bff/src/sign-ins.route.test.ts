@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import {
+  DEVICE_HEADER,
   type CStorageClient,
   parseQr,
   QR_MINUTES,
@@ -62,7 +63,7 @@ const openQr = (
   t: Tenant,
   id: string,
   secret: string,
-  headers: Record<string, string> = { 'x-device-id': DEVICE },
+  headers: Record<string, string> = { [DEVICE_HEADER]: DEVICE },
 ) =>
   t.app.inject({ method: 'POST', url: '/api/auth/sign-in-qr', headers, payload: { id, secret } });
 
@@ -70,7 +71,7 @@ const ownPassword = (
   t: Tenant,
   authId: string,
   payload: object,
-  headers: Record<string, string> = { 'x-device-id': DEVICE },
+  headers: Record<string, string> = { [DEVICE_HEADER]: DEVICE },
 ) =>
   t.app.inject({
     method: 'PUT',
@@ -643,7 +644,7 @@ describe('C: A QR code is 32 random bytes kept as their hash, in one record per 
     const held = (await signIn(t.app, { name: 'emp-0004', password: bao.password })).body.authId;
 
     const opened = await openQr(t, bao.id, code.secret, {
-      'x-device-id': DEVICE,
+      [DEVICE_HEADER]: DEVICE,
       ...withAuth(held),
     });
 
@@ -683,7 +684,7 @@ describe('C: A QR code is 32 random bytes kept as their hash, in one record per 
 
     const both = await Promise.all([
       openQr(t, bao.id, code.secret),
-      openQr(t, bao.id, code.secret, { 'x-device-id': OTHER_DEVICE }),
+      openQr(t, bao.id, code.secret, { [DEVICE_HEADER]: OTHER_DEVICE }),
     ]);
 
     expect(both.map((reply) => reply.statusCode).sort()).toEqual([200, 401]);
@@ -714,7 +715,10 @@ describe('C: A QR code is 32 random bytes kept as their hash, in one record per 
     const before = await sessions();
     hook.armed = true;
 
-    const late = await openQr(t, bao.id, code.secret, { 'x-device-id': DEVICE, ...withAuth(held) });
+    const late = await openQr(t, bao.id, code.secret, {
+      [DEVICE_HEADER]: DEVICE,
+      ...withAuth(held),
+    });
 
     expect(late.statusCode).toBe(401);
     expect(late.json()).not.toHaveProperty('authId');
@@ -774,7 +778,7 @@ describe('C: A QR code is 32 random bytes kept as their hash, in one record per 
       t.app.inject({
         method: 'GET',
         url: '/api/auth/methods',
-        headers: { 'x-device-id': DEVICE },
+        headers: { [DEVICE_HEADER]: DEVICE },
       });
 
     // no session, and a setup that never said: on
@@ -847,7 +851,7 @@ describe('C: A QR code is 32 random bytes kept as their hash, in one record per 
     const door = await t.app.inject({
       method: 'GET',
       url: '/api/auth/methods',
-      headers: { 'x-device-id': DEVICE },
+      headers: { [DEVICE_HEADER]: DEVICE },
     });
     expect(door.json()).toEqual({ code: true, email: false, qr: false, passkey: false });
   });

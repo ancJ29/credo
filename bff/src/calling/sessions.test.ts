@@ -1,0 +1,44 @@
+import { recordKeys } from '@credo/shared';
+import { describe, expect, it } from 'vitest';
+import type { RecordStore } from '../records/records';
+import { storedPasskey } from './passkeys';
+import { createSessions } from './sessions';
+
+/** A store of records in memory, each under a tag that changes at every write. */
+function memory() {
+  const held = new Map<string, { data: unknown; tag: string }>();
+  const store = {
+    getRecord: (key: string) => Promise.resolve(held.get(key) ?? null),
+    putRecord: (key: string, data: unknown) => {
+      held.set(key, { data, tag: `t${held.size}` });
+      return Promise.resolve('saved' as const);
+    },
+  } as unknown as RecordStore;
+  return { held, store };
+}
+
+describe('A session and a passkey as they are stored', () => {
+  it('writes no `passkey` on a session a password made, and the key on one a passkey made', async () => {
+    const { held, store } = memory();
+    const sessions = createSessions({
+      storage: store,
+      now: () => 1_000,
+      keyOf: recordKeys.operatorSession,
+    });
+
+    const { authId } = await sessions.issue('device', 'user', '0');
+    const named = await sessions.issue('device', 'user', '0', 'key-1');
+
+    const stored = held.get(recordKeys.operatorSession(authId.split('.')[0]));
+    expect('passkey' in (stored!.data as object)).toBe(false);
+    const kept = held.get(recordKeys.operatorSession(named.authId.split('.')[0]));
+    expect((kept!.data as { passkey: string }).passkey).toBe('key-1');
+  });
+
+  it('writes no `name` on an unnamed key, and the name on a named one', () => {
+    const credential = { id: 'k', publicKey: new Uint8Array([1]), counter: 0 };
+
+    expect('name' in storedPasskey(credential, 1, null)).toBe(false);
+    expect(storedPasskey(credential, 1, 'Mine').name).toBe('Mine');
+  });
+});
