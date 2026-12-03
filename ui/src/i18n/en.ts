@@ -184,8 +184,6 @@ export const en = {
     badge: 'Operator',
     signIn: 'Operator sign-in',
     newTitle: 'Create client',
-    newIntro:
-      'Enter a client code and company name to generate a one-time sign-in link and initial password.',
     code: 'Client code',
     codePlaceholder: 'e.g. minh-phat',
     codeHint:

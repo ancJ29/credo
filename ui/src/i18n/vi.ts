@@ -183,7 +183,6 @@ export const vi: Dictionary = {
     badge: 'Quản trị viên',
     signIn: 'Đăng nhập quản trị viên',
     newTitle: 'Tạo công ty mới',
-    newIntro: 'Nhập mã và tên công ty để tạo đường dẫn đăng nhập một lần và mật khẩu khởi tạo.',
     code: 'Mã công ty',
     codePlaceholder: 'Ví dụ: minh-phat',
     codeHint:
