@@ -35,6 +35,8 @@ function wordsFor(
 const PRESSED = 'button, a[href], input[type=radio], input[type=checkbox]';
 const SEEN = 'h1, h2, h3, h4, h5, h6, [role=heading], [role=alert], [role=status], td, [role=cell]';
 const FILE = 'input[type=file]';
+/** A drop-down is Mantine's `Select`: a box that opens a list of options when it is pressed. */
+const SELECT = 'input[role=combobox]';
 const TYPED = 'input:not([type=radio]):not([type=checkbox]):not([type=hidden]), textarea';
 
 /** What a step acts on, and what it is called when none is found. */
@@ -76,7 +78,7 @@ function target(
     };
   }
   return {
-    selector: 'select',
+    selector: SELECT,
     name: wordsFor(dictionary, step.choose),
     within: undefined,
     kind: 'list',
@@ -104,18 +106,14 @@ function find(body: HTMLElement, { selector, name, within }: ReturnType<typeof t
 }
 
 /** Sets what a field holds as a person's typing does, so the page's own handler sees it. */
-function setValue(element: HTMLInputElement | HTMLSelectElement, value: string) {
+function setValue(element: HTMLInputElement | HTMLTextAreaElement, value: string) {
   const view = element.ownerDocument.defaultView!;
   const prototype =
-    element.localName === 'select'
-      ? view.HTMLSelectElement.prototype
-      : element.localName === 'textarea'
-        ? view.HTMLTextAreaElement.prototype
-        : view.HTMLInputElement.prototype;
+    element.localName === 'textarea'
+      ? view.HTMLTextAreaElement.prototype
+      : view.HTMLInputElement.prototype;
   Object.getOwnPropertyDescriptor(prototype, 'value')!.set!.call(element, value);
-  element.dispatchEvent(
-    new view.Event(element.localName === 'select' ? 'change' : 'input', { bubbles: true }),
-  );
+  element.dispatchEvent(new view.Event('input', { bubbles: true }));
 }
 
 /** Puts a file in a file field as choosing it does: the field's files, then its `change`. */
@@ -185,11 +183,24 @@ export async function runSteps(
     else if ('fill' in step) setValue(element as HTMLInputElement, step.text);
     else if ('attach' in step) attach(element as HTMLInputElement, await files(step.file));
     else {
-      const option = [...(element as HTMLSelectElement).options].find(
-        (candidate) => squash(candidate.text) === step.option,
-      );
+      // As a person does: the box is pressed, then the option in the list it opened.
+      element.click();
+      const list = () => {
+        const id = element.getAttribute('aria-controls');
+        return id ? body.ownerDocument.getElementById(id) : null;
+      };
+      const optionFor = () =>
+        [...(list()?.querySelectorAll<HTMLElement>('[role=option]') ?? [])].find(
+          (candidate) => squash(candidate.textContent) === step.option,
+        );
+      const waitFrom = Date.now();
+      let option = optionFor();
+      while (!option && Date.now() - waitFrom < limits.findFor) {
+        await sleep(LOOK_EVERY);
+        option = optionFor();
+      }
       if (!option) throw fail(`the list holds no option “${step.option}”`);
-      setValue(element as HTMLSelectElement, option.value);
+      option.click();
     }
     await stillPage(body, limits);
   }

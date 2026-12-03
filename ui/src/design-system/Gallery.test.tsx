@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router';
 import { CREDO_COLOUR } from '@credo/shared';
 import { DEMO_CONFIG } from '@credo/shared/demo';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { choose } from '../../tests/choose';
 import { openApp } from '../../tests/open';
 import { atWidth, hideByWidthNow, type Width } from '../../tests/width';
 import { DICTIONARIES, LANGUAGE_NAMES } from '../i18n';
@@ -363,6 +364,8 @@ describe('Gallery', () => {
       'Number',
       'Long text',
       'Drop-down',
+      'Searchable drop-down',
+      'Multi-select',
       'File',
       'Colour',
       'Filter bar',
@@ -385,10 +388,16 @@ describe('Gallery', () => {
       expect(plate.getByText(error), name).toBeDefined();
       const figure = part().getByRole('figure', { name });
       // A file field is read-only as Mantine draws it: its button is disabled.
+      // A drop-down's box is read-only whenever it is not searchable, so all three of its samples are.
       const readOnly = name === 'File' ? 'button[disabled]' : '[readonly]';
-      expect(figure.querySelectorAll(readOnly), name).toHaveLength(1);
+      const count = name === 'Drop-down' ? 3 : 1;
+      expect(figure.querySelectorAll(readOnly), name).toHaveLength(count);
       expect(figure.querySelectorAll('[data-error]').length, name).toBeGreaterThan(0);
     }
+    const searchable = within(part().getByRole('figure', { name: 'Searchable drop-down' }));
+    expect(searchable.getByRole('combobox', { name: vi.addPerson.department })).toBeDefined();
+    const multi = within(part().getByRole('figure', { name: 'Multi-select' }));
+    expect(multi.getByRole('combobox', { name: vi.staff.filterDepartment })).toBeDefined();
     const bar = within(part().getByRole('figure', { name: 'Filter bar' }));
     expect(bar.getByRole('textbox', { name: vi.staff.search })).toBeDefined();
     for (const name of [vi.staff.status, vi.staff.filterDepartment, vi.staff.filterPosition]) {
@@ -1359,11 +1368,13 @@ describe('Gallery', () => {
     });
     const bar = within(frame.contentDocument!.body);
     await userEvent.type(bar.getByRole('textbox', { name: words.staff.search }), 'lan');
-    await userEvent.selectOptions(
+    await choose(
+      userEvent,
       bar.getByRole('combobox', { name: words.staff.status }),
       words.staff.statusActive,
     );
-    await userEvent.selectOptions(
+    await choose(
+      userEvent,
       bar.getByRole('combobox', { name: words.staff.filterDepartment }),
       SAMPLES.vi.departmentValue,
     );
@@ -1374,14 +1385,10 @@ describe('Gallery', () => {
       }),
     );
     const popover = within(await bar.findByRole('dialog'));
-    await userEvent.selectOptions(
-      popover.getByRole('combobox', { name: 'Loại hợp đồng' }),
-      'Chính thức',
-    );
-    expect(popover.getByRole<HTMLSelectElement>('combobox', { name: 'Loại hợp đồng' }).value).toBe(
-      'Chính thức',
-    );
-    await userEvent.selectOptions(
+    await choose(userEvent, popover.getByRole('combobox', { name: 'Loại hợp đồng' }), 'Chính thức');
+    expect(popover.getAllByText('Chính thức').length).toBeGreaterThan(0);
+    await choose(
+      userEvent,
       popover.getByRole('combobox', { name: words.staff.filterPosition }),
       'Quản lý',
     );

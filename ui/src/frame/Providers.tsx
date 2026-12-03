@@ -29,7 +29,13 @@ export function Providers({ colour, language, scheme, root, test, children }: Pr
     (root?.() ?? document.documentElement).setAttribute('lang', language);
   }, [language, root]);
   return (
-    <CredoMantine colour={colour} scheme={scheme} root={root} test={test}>
+    <CredoMantine
+      colour={colour}
+      scheme={scheme}
+      root={root}
+      nothingFound={i18n.t('common.nothingFound')}
+      test={test}
+    >
       <I18nextProvider i18n={i18n}>{children}</I18nextProvider>
     </CredoMantine>
   );

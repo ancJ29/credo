@@ -13,6 +13,7 @@ import {
   startEditing,
   type Spied,
 } from '../../../tests/open';
+import { choose, optionsOf } from '../../../tests/choose';
 import { ApiError, type Api } from '../../api';
 import { atWidth, hideByWidthNow } from '../../../tests/width';
 import { DICTIONARIES } from '../../i18n';
@@ -96,9 +97,9 @@ describe('the staff list', () => {
     ]);
     expect(screen.queryByText('Hoàng Gia Huy')).toBeNull();
     // the choice opens on Active and offers the three
-    const status = screen.getByLabelText<HTMLSelectElement>(words.staff.status);
-    expect(status.value).toBe('active');
-    expect([...status.options].map((option) => option.text)).toEqual([
+    const status = screen.getByRole<HTMLInputElement>('combobox', { name: words.staff.status });
+    expect(status.value).toBe(words.staff.statusActive);
+    expect(await optionsOf(user, status)).toEqual([
       words.staff.statusActive,
       words.staff.statusInactive,
       words.staff.statusAll,
@@ -111,7 +112,7 @@ describe('the staff list', () => {
       }).checked,
     ).toBe(true);
 
-    await user.selectOptions(status, words.staff.statusInactive);
+    await choose(user, status, words.staff.statusInactive);
     const left = await rowOf('Hoàng Gia Huy');
     expect(within(left).getByText(words.staff.chipInactive)).toBeTruthy();
     expect(
@@ -122,7 +123,7 @@ describe('the staff list', () => {
     expect(screen.getAllByRole('row')).toHaveLength(2);
     expect(screen.queryByText('Nguyễn Thị Lan')).toBeNull();
 
-    await user.selectOptions(status, words.staff.statusAll);
+    await choose(user, status, words.staff.statusAll);
     await rowOf('Nguyễn Thị Lan');
     expect(screen.getAllByRole('row')).toHaveLength(9);
     const all = screen
@@ -139,7 +140,7 @@ describe('the staff list', () => {
     await screen.findAllByText('Nguyễn Thị Lan');
 
     const inRow = [words.staff.search, words.staff.status, words.staff.filterDepartment].map(
-      (name) => screen.getByLabelText(name),
+      (name) => screen.getByRole(name === words.staff.search ? 'textbox' : 'combobox', { name }),
     );
     // one line holds the three, the position's own copy (not drawn here) and “More”, in order, and does not wrap
     const row = inRow[0]?.closest('[class*="row"]') as HTMLElement;
@@ -158,12 +159,11 @@ describe('the staff list', () => {
     await user.click(more);
     const popover = within(await screen.findByRole('dialog'));
     const left = [words.staff.filterPosition, 'Contract type'].map((name) =>
-      popover.getByRole<HTMLSelectElement>('combobox', { name }),
+      popover.getByRole<HTMLInputElement>('combobox', { name }),
     );
-    expect(left.map((control) => control.options[0]?.text)).toEqual([
-      words.staff.filterAllPositions,
-      words.staff.filterAllOf.replace('{{field}}', 'contract type'),
-    ]);
+    // the position says "all" as its first option, the choice as its placeholder while none is chosen
+    expect(await optionsOf(user, left[0])).toContain(words.staff.filterAllPositions);
+    expect(left[1].placeholder).toBe(words.staff.filterAllOf.replace('{{field}}', 'contract type'));
     expect(popover.getByText(words.staff.filterPosition)).toBeTruthy();
     // the name is the accessible name alone on the line: no label is drawn
     for (const control of [...inRow.slice(1), ...left]) {
@@ -243,23 +243,24 @@ describe('the staff list', () => {
   it('The department and position selects offer “none” last where someone has none, so a link made on a phone reads the same wider', async () => {
     atWidth('rows');
     openApp('/staff?department=~&position=~');
-    const department = await screen.findByLabelText<HTMLSelectElement>(
-      words.staff.filterDepartment,
-    );
+    const department = await screen.findByRole<HTMLInputElement>('combobox', {
+      name: words.staff.filterDepartment,
+    });
 
-    expect(department.value).toBe('~');
-    expect([...department.options].at(-1)?.text).toBe(words.staff.noDepartment);
+    expect(department.value).toBe(words.staff.noDepartment);
+    expect((await optionsOf(user, department)).at(-1)).toBe(words.staff.noDepartment);
     // the position sits in “More” below 1200, whose badge counts it
     await user.click(
       screen.getByRole('button', {
         name: `${words.staff.filterMore} (${words.staff.filterMoreSet.replace('{{count}}', '1')})`,
       }),
     );
-    const position = within(await screen.findByRole('dialog')).getByLabelText<HTMLSelectElement>(
-      words.staff.filterPosition,
+    const position = within(await screen.findByRole('dialog')).getByRole<HTMLInputElement>(
+      'combobox',
+      { name: words.staff.filterPosition },
     );
-    expect(position.value).toBe('~');
-    expect([...position.options].at(-1)?.text).toBe(words.staff.noPosition);
+    expect(position.value).toBe(words.staff.noPosition);
+    expect((await optionsOf(user, position)).at(-1)).toBe(words.staff.noPosition);
     expect(screen.getAllByTestId('record')).toHaveLength(1);
     expect(screen.getByText('Bùi Ngọc Anh')).toBeTruthy();
   });
@@ -276,12 +277,12 @@ describe('the staff list', () => {
           },
         })),
     });
-    const department = await screen.findByLabelText<HTMLSelectElement>(
-      words.staff.filterDepartment,
-    );
+    const department = await screen.findByRole<HTMLInputElement>('combobox', {
+      name: words.staff.filterDepartment,
+    });
 
-    expect(department.value).toBe('~');
-    expect([...department.options].at(-1)?.text).toBe(words.staff.noDepartment);
+    expect(department.value).toBe(words.staff.noDepartment);
+    expect((await optionsOf(user, department)).at(-1)).toBe(words.staff.noDepartment);
     expect(screen.queryAllByTestId('record')).toHaveLength(0);
   });
 
@@ -332,14 +333,22 @@ describe('the staff list', () => {
     expect(screen.queryByText(words.staff.noteLeftLast)).toBeNull();
 
     // the locked side counts against its own one person
-    await user.selectOptions(screen.getByLabelText(words.staff.status), words.staff.statusInactive);
+    await choose(
+      user,
+      screen.getByRole('combobox', { name: words.staff.status }),
+      words.staff.statusInactive,
+    );
     expect(
       await screen.findByText(
         words.staff.noteShown.replace('{{shown}}', '1').replace('{{total}}', '1'),
       ),
     ).toBeTruthy();
 
-    await user.selectOptions(screen.getByLabelText(words.staff.status), words.staff.statusAll);
+    await choose(
+      user,
+      screen.getByRole('combobox', { name: words.staff.status }),
+      words.staff.statusAll,
+    );
 
     expect(
       screen.getByText(words.staff.noteShown.replace('{{shown}}', '8').replace('{{total}}', '8')),
@@ -352,7 +361,7 @@ describe('the staff list', () => {
     await rowOf('Hoàng Gia Huy');
     expect(screen.queryByText(words.staff.filtersClear)).toBeNull();
 
-    await user.selectOptions(screen.getByLabelText(words.staff.filterDepartment), 'Kho');
+    await choose(user, screen.getByRole('combobox', { name: words.staff.filterDepartment }), 'Kho');
     expect(
       await screen.findByText(
         words.staff.shownOf.replace('{{shown}}', '1').replace('{{total}}', '1'),
@@ -361,7 +370,9 @@ describe('the staff list', () => {
     expect(screen.getByText(words.staff.noteOpen)).toBeTruthy();
     await user.click(screen.getByRole('button', { name: words.staff.filtersClear }));
     await waitFor(() => expect(screen.queryByText(words.staff.noteOpen)).toBeNull());
-    expect(screen.getByLabelText<HTMLSelectElement>(words.staff.status).value).toBe('inactive');
+    expect(screen.getByRole<HTMLInputElement>('combobox', { name: words.staff.status }).value).toBe(
+      words.staff.statusInactive,
+    );
 
     const box = screen.getByRole<HTMLInputElement>('textbox', { name: words.staff.search });
     // one placeholder at every width (the phone's box reads the same word)
@@ -887,11 +898,11 @@ describe('a person added', () => {
     openApp('/staff/new');
 
     const form = within(await screen.findByRole('dialog'));
-    await form.findByLabelText(words.addPerson.department);
-    const optionsOf = (label: string) =>
-      Array.from(form.getByLabelText<HTMLSelectElement>(label).options).map((o) => o.textContent);
-    expect(optionsOf(words.addPerson.department)[0]).toBe(words.staff.noDepartment);
-    expect(optionsOf(words.addPerson.position)[0]).toBe(words.staff.noPosition);
+    await form.findByRole('combobox', { name: words.addPerson.department });
+    const optionsAt = (label: string) =>
+      optionsOf(user, form.getByRole('combobox', { name: label }));
+    expect((await optionsAt(words.addPerson.department))[0]).toBe(words.staff.noDepartment);
+    expect((await optionsAt(words.addPerson.position))[0]).toBe(words.staff.noPosition);
   });
 
   it('F18: the fold holds one frame, the personal information plain inside it, not a card inside a card', async () => {
@@ -927,8 +938,8 @@ describe('a person added', () => {
     await fill('Mai Linh', 'emp-0100', '0909123456', 'Mới vào');
     // the list behind has filters of the same names: the dialog's own boxes are chosen
     const form = within(screen.getByRole('dialog'));
-    await user.selectOptions(form.getByLabelText(words.addPerson.department), 'Kho');
-    await user.selectOptions(form.getByLabelText(words.addPerson.position), 'Nhân viên');
+    await choose(user, form.getByRole('combobox', { name: words.addPerson.department }), 'Kho');
+    await choose(user, form.getByRole('combobox', { name: words.addPerson.position }), 'Nhân viên');
 
     await press();
 
@@ -1331,8 +1342,12 @@ describe('a person’s page', () => {
     await screen.findByRole('heading', { level: 2, name: 'Bùi Ngọc Anh' });
 
     // the office allows changing a person's details and the trainee position refuses it
-    await user.selectOptions(screen.getByLabelText(words.person.department), 'Văn phòng');
-    await user.selectOptions(screen.getByLabelText(words.person.position), 'Thực tập');
+    await choose(
+      user,
+      screen.getByRole('combobox', { name: words.person.department }),
+      'Văn phòng',
+    );
+    await choose(user, screen.getByRole('combobox', { name: words.person.position }), 'Thực tập');
     await user.click(screen.getByRole('button', { name: words.person.save }));
     await screen.findByText(words.person.saved);
     await toTab(words.person.tab.permissions);
@@ -1363,8 +1378,12 @@ describe('a person’s page', () => {
     const { api } = openEditing('EMP-0004');
     await screen.findByRole('heading', { level: 2, name: 'Phạm Quốc Bảo' });
 
-    await user.selectOptions(screen.getByLabelText(words.person.department), 'Văn phòng');
-    await user.selectOptions(screen.getByLabelText(words.person.position), 'Quản lý');
+    await choose(
+      user,
+      screen.getByRole('combobox', { name: words.person.department }),
+      'Văn phòng',
+    );
+    await choose(user, screen.getByRole('combobox', { name: words.person.position }), 'Quản lý');
     await user.type(screen.getByLabelText(words.person.note), 'Chuyển lên văn phòng.');
     await user.click(screen.getByRole('button', { name: words.person.save }));
 
@@ -1378,8 +1397,9 @@ describe('a person’s page', () => {
     });
     // a person put in no department has none
     await startEditing();
-    await user.selectOptions(
-      screen.getByLabelText(words.person.department),
+    await choose(
+      user,
+      screen.getByRole('combobox', { name: words.person.department }),
       words.person.noneChosen,
     );
     await user.click(screen.getByRole('button', { name: words.person.save }));
@@ -1714,7 +1734,9 @@ describe('the personal card: the ID card, the licence, the two dates and the add
       await cardOf(words.fields.personalCard);
       for (const [other, labels] of Object.entries(LABELS)) {
         for (const label of labels) {
-          expect(screen.queryByLabelText(label) === null, `${key} ${other}`).toBe(other === key);
+          expect(screen.queryAllByLabelText(label).length === 0, `${key} ${other}`).toBe(
+            other === key,
+          );
         }
       }
     },
@@ -1726,7 +1748,7 @@ describe('the personal card: the ID card, the licence, the two dates and the add
     await cardOf(words.person.basic);
     expect(screen.queryByRole('heading', { level: 3, name: words.fields.personalCard })).toBeNull();
     for (const label of Object.values(LABELS).flat()) {
-      expect(screen.queryByLabelText(label)).toBeNull();
+      expect(screen.queryAllByLabelText(label)).toHaveLength(0);
     }
   });
 
@@ -1775,7 +1797,7 @@ describe('the personal card: the ID card, the licence, the two dates and the add
       target: { value: '1999-12-31' },
     });
     await user.type(screen.getByLabelText(words.fields.address), ' 7 Trần Phú ');
-    await user.selectOptions(screen.getByLabelText(words.fields.licenceClass), 'B2');
+    await choose(user, screen.getByRole('combobox', { name: words.fields.licenceClass }), 'B2');
     await user.click(screen.getByRole('button', { name: words.addPerson.submit }));
 
     await screen.findByRole('heading', { level: 2, name: words.addPerson.madeTitle });

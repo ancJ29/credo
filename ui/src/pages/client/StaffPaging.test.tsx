@@ -1,7 +1,8 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useLocation } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { choose } from '../../../tests/choose';
 import { draw } from '../../../tests/render';
 import { atWidth, hideByWidthNow } from '../../../tests/width';
 import { DICTIONARIES } from '../../i18n';
@@ -95,9 +96,11 @@ describe('the staff list’s pages', () => {
     await screen.findByText('21–21 / 21');
     expect(tableRows()).toBe(1);
 
-    fireEvent.change(screen.getByRole('combobox', { name: words.staff.status }), {
-      target: { value: 'all' },
-    });
+    await choose(
+      user,
+      screen.getByRole('combobox', { name: words.staff.status }),
+      words.staff.statusAll,
+    );
     await waitFor(() => expect(address()).toBe('?status=all'));
     expect(screen.getByText('1–20 / 22')).toBeTruthy();
 
@@ -111,9 +114,7 @@ describe('the staff list’s pages', () => {
     await user.keyboard('{Enter}');
     await waitFor(() => expect(address()).toBe('?status=all'));
     await user.click(screen.getByRole('button', { name: 'Page 2' }));
-    fireEvent.change(screen.getByRole('combobox', { name: words.pager.size }), {
-      target: { value: '50' },
-    });
+    await choose(user, screen.getByRole('combobox', { name: words.pager.size }), '50');
     await waitFor(() => expect(address()).toBe('?status=all&size=50'));
     expect(tableRows()).toBe(22);
     expect(screen.queryByRole('button', { name: 'Page 2' })).toBeNull();

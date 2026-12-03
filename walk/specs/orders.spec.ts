@@ -234,8 +234,10 @@ async function walk(page: Page, language: Language, width: number) {
   const title = (heading: string) => page.getByRole('heading', { level: 2, name: heading });
   const press = (name: string) => page.getByRole('button', { name, exact: true }).click();
   // By role: the phone bar's link to Customers carries the same label, in the page at every width.
-  const choose = (label: string, option: string) =>
-    page.getByRole('combobox', { name: exactly(label) }).selectOption({ label: option });
+  const choose = async (label: string, option: string) => {
+    await page.getByRole('combobox', { name: exactly(label) }).click();
+    await page.getByRole('option', { name: option, exact: true }).click();
+  };
   /** The order form's product line: the product chosen, its quantity typed, and the line added. */
   const line = async (option: string, quantity: string) => {
     await choose(words.orders.product, option);

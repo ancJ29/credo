@@ -7,7 +7,7 @@ import { ICON_SIZES, SIZES, TONES, TYPE, WIDE_QUERY } from '../../design-system/
 import { ActionButton } from '../atoms/ActionButton';
 import classes from './FilterBar.module.css';
 
-/** A list’s filters on one line that never wraps: the search taking the free width (never narrower than its least, 240 px), the filters that sit in the row at the screen’s width, then, only where filters are left over, a “More” button (a sliders icon, the word and a badge counting the left-over filters that are set) opening a popover where they stand stacked, each under its name. The stylesheet decides by width which sit in the row; a change in the popover applies at once; a press outside or Escape closes it and the focus goes back to “More”. */
+/** A list’s filters on one line that never wraps: the search taking the free width (never narrower than its least, 240 px), the filters that sit in the row at the screen’s width, then, only where filters are left over, a “More” button (a sliders icon, the word and a badge counting the left-over filters that are set) opening a popover where they stand stacked, each under its name. The stylesheet decides by width which sit in the row; a change in the popover applies at once; a press outside or Escape closes it and the focus goes back to “More”; a drop-down inside it draws its list inside the popover, so a press on an option is no press outside, and an Escape on an open list closes the list first. */
 export function FilterBar({ search, filters }: { search: ReactNode; filters: BarFilter[] }) {
   const { t } = useTranslation();
   // Only the badge's count reads the width; which filters sit in the row is the stylesheet's.
@@ -44,6 +44,8 @@ export function FilterBar({ search, filters }: { search: ReactNode; filters: Bar
             withinPortal={false}
             floatingStrategy="fixed"
             width={280}
+            // Escape is heard below: from "More" it closes the popover, and from an open drop-down inside it closes that first.
+            closeOnEscape={false}
           >
             <Popover.Target>
               <span
@@ -74,7 +76,14 @@ export function FilterBar({ search, filters }: { search: ReactNode; filters: Bar
                 </Indicator>
               </span>
             </Popover.Target>
-            <Popover.Dropdown>
+            <Popover.Dropdown
+              onKeyDown={(event) => {
+                // A drop-down inside answers its own Escape first; the popover closes on the next one.
+                const target = event.target as HTMLElement;
+                if (event.key === 'Escape' && target.getAttribute('aria-expanded') !== 'true')
+                  change(false);
+              }}
+            >
               <Stack gap="sm">
                 {left.map(({ key, label, control, row }) => (
                   <div key={key} className={classes.field}>

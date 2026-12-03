@@ -6,7 +6,7 @@ import {
   SHORT_NAME_MAX,
   staffConfig,
 } from '@credo/shared';
-import { NativeSelect, Stack, Text, Textarea, TextInput } from '@mantine/core';
+import { Select, Stack, Text, Textarea, TextInput } from '@mantine/core';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -223,19 +223,21 @@ export function AddPersonDialog({ page, onClose }: { page: PageProps; onClose: (
           />
           {user.root && setup && (
             <FieldPair>
-              <NativeSelect
+              <Select
                 label={t('addPerson.department')}
+                searchable
                 value={form.department}
-                onChange={(event) => change({ department: event.currentTarget.value })}
+                onChange={(value) => change({ department: value as string })}
                 data={[
                   { value: '', label: t('staff.noDepartment') },
                   ...setup.departments.map((unit) => ({ value: unit.id, label: unit.name })),
                 ]}
               />
-              <NativeSelect
+              <Select
                 label={t('addPerson.position')}
+                searchable
                 value={form.position}
-                onChange={(event) => change({ position: event.currentTarget.value })}
+                onChange={(value) => change({ position: value as string })}
                 data={[
                   { value: '', label: t('staff.noPosition') },
                   ...setup.positions.map((unit) => ({ value: unit.id, label: unit.name })),

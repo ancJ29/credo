@@ -308,15 +308,21 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
     });
   /** The add dialog's fold of the rest, opened. */
   const openMore = () => press(words.addPerson.more);
-  /** A box of the open dialog: the page behind it has filters of the same names. */
-  const inDialog = (label: string) => page.getByRole('dialog').getByLabel(label, { exact: true });
+  /** One of the dialog's drop-downs, picked as a person does: the box pressed, then its option (the list is drawn outside the dialog). */
+  const pick = async (label: string, option: string) => {
+    await page
+      .getByRole('dialog')
+      .getByRole('combobox', { name: exactly(label) })
+      .click();
+    await page.getByRole('option', { name: option, exact: true }).click();
+  };
   /** One of the company's own fields in the open dialog, by its whole name: at 1280 the staff table behind
    * the dialog has a filter button and a width grip whose labels hold the same name ("Filter by Contract
    * date"), and a bare `getByLabel` matches those too. */
   const ownField = (key: string) =>
     page.getByRole('dialog').getByLabel(exactly(fieldName(key, language)));
   /**
-   * The dialog's scroller at its top, held: where `selectOption` and the note's `fill` scrolled it to reach
+   * The dialog's scroller at its top, held: where the drop-downs and the note's `fill` scrolled it to reach
    * their fields varies between passes (the fold is still opening, so the browser clamps the scroll to a
    * different height), and the picture came out with the body 37 px down at 768 and 390 in one pass. The
    * scroll is set to 0 until scrollTop has held at 0 for three frames; where the dialog fits (1280) it is
@@ -426,8 +432,8 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
     await typed(words.addPerson.phone, '0909 123 456');
     await openMore();
     await typed(words.addPerson.note, 'Mới vào làm.');
-    await inDialog(words.addPerson.department).selectOption({ label: 'Kho' });
-    await inDialog(words.addPerson.position).selectOption({ label: 'Nhân viên' });
+    await pick(words.addPerson.department, 'Kho');
+    await pick(words.addPerson.position, 'Nhân viên');
     await unfocusDialog();
     await dialogToTop();
     await at('staff-2-add');
@@ -539,8 +545,8 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
     await ownField('plate').fill('51C-999.99');
     await ownField('dependants').fill('1');
     await ownField('started').fill('2026-10-01');
-    await inDialog(words.addPerson.department).selectOption({ label: 'Kho' });
-    await inDialog(words.addPerson.position).selectOption({ label: 'Nhân viên' });
+    await pick(words.addPerson.department, 'Kho');
+    await pick(words.addPerson.position, 'Nhân viên');
     await unfocusDialog();
     // The own fields sit at the end of the fold, above Notes: the end of the dialog is where it holds still (see
     // `dialogToEnd`), and each own field is read to be in view there, at every width, so the picture shows them.
@@ -576,9 +582,8 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
       // Below 1200 the position sits in "Thêm"; from a PC it is on the line.
       if (width < 1200) await press(words.staff.filterMore);
       // The role query skips the line's hidden copy of the select, so the popover's is the one.
-      await page
-        .getByRole('combobox', { name: words.staff.filterPosition, exact: true })
-        .selectOption({ label: 'Quản lý' });
+      await page.getByRole('combobox', { name: words.staff.filterPosition, exact: true }).click();
+      await page.getByRole('option', { name: 'Quản lý', exact: true }).click();
       if (width < 1200) await page.keyboard.press('Escape');
     }
     await expect(

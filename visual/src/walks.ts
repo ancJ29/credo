@@ -1427,7 +1427,7 @@ export const WALKS: Walk[] = [
           path: '/staff',
           steps: [
             { fill: 'staff.search', text: 'phong' },
-            { choose: 'staff.filterPosition', option: 'Quản lý', via: 'staff.filters' },
+            { choose: 'staff.filterPosition', option: 'Quản lý', via: 'staff.filterMore' },
           ],
         },
         sentence: {

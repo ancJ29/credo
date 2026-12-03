@@ -3,6 +3,7 @@ import { DEMO_DELIVERIES, DEMO_DELIVERY_PHOTOS, DEMO_ORDERS, DEMO_TODAY } from '
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
+import { choose } from '../../../tests/choose';
 import { openApp } from '../../../tests/open';
 import { ApiError } from '../../api';
 
@@ -332,8 +333,9 @@ describe('cancelling a request', () => {
       await screen.findByRole('heading', { level: 3, name: words.orders.sendAgain }),
     ).toBeTruthy();
     expect(screen.getByText(words.orders.notSent)).toBeTruthy();
-    await userEvent.selectOptions(
-      await screen.findByLabelText(words.orders.driver),
+    await choose(
+      userEvent,
+      await screen.findByRole('combobox', { name: words.orders.driver }),
       'EMP-0005 · Võ Thanh Tùng',
     );
     await userEvent.click(screen.getByRole('button', { name: words.orders.sendAgainSubmit }));

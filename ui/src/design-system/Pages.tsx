@@ -5,10 +5,10 @@ import {
   Group,
   Image,
   Paper,
-  NativeSelect,
   NumberInput,
   PasswordInput,
   Radio,
+  Select,
   Stack,
   Switch,
   Table,
@@ -410,9 +410,11 @@ function NewRecord({ refused }: { refused: boolean }) {
                 error={refused && t('addPerson.codeInvalid')}
                 defaultValue={refused ? '!' : ''}
               />
-              <NativeSelect
+              <Select
                 label={t('addPerson.department')}
+                searchable
                 data={[t('staff.noDepartment'), words.departmentValue]}
+                defaultValue={t('staff.noDepartment')}
               />
             </FieldPair>
           </SectionCard>
@@ -1436,9 +1438,10 @@ function SettingsPage({ state }: { state: 'basics' | 'saved' | 'refused' | 'form
                     <Checkbox value="en" label={LANGUAGE_NAMES.en} />
                   </Group>
                 </Checkbox.Group>
-                <NativeSelect
+                <Select
                   label={t('settings.defaultLanguage')}
                   data={[LANGUAGE_NAMES.vi, LANGUAGE_NAMES.en]}
+                  defaultValue={LANGUAGE_NAMES.vi}
                 />
               </FieldPair>
             </SectionCard>

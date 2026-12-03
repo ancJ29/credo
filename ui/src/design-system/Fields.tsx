@@ -2,9 +2,10 @@ import {
   ColorInput,
   FileInput,
   Group,
-  NativeSelect,
+  MultiSelect,
   NumberInput,
   PasswordInput,
+  Select,
   Stack,
   Textarea,
   TextInput,
@@ -38,6 +39,8 @@ export const FieldStates: { name: string; node: ReactNode }[] = [
   { name: 'Number', node: <NumberField /> },
   { name: 'Long text', node: <LongTextField /> },
   { name: 'Drop-down', node: <DropDownField /> },
+  { name: 'Searchable drop-down', node: <SearchableField /> },
+  { name: 'Multi-select', node: <MultiField /> },
   { name: 'File', node: <FileField /> },
   { name: 'Colour', node: <ColourField /> },
   { name: 'Filter bar', node: <FilterBar /> },
@@ -88,20 +91,52 @@ function LongTextField() {
   );
 }
 
-/** A drop-down: a person's department. */
+/** A drop-down: a person's department, one of a short list. */
 function DropDownField() {
   const { t } = useTranslation();
   const words = SAMPLES[useLanguage()];
   return threeWays(
     (extra) => (
-      <NativeSelect
+      <Select
         label={t('addPerson.department')}
         data={[t('staff.noDepartment'), words.departmentValue]}
+        defaultValue={t('staff.noDepartment')}
         {...extra}
       />
     ),
     words.departmentHint,
     words.departmentError,
+  );
+}
+
+/** A drop-down of the company's own values, which a search narrows: the departments. */
+function SearchableField() {
+  const { t } = useTranslation();
+  const words = SAMPLES[useLanguage()];
+  return (
+    <Stack w={394} maw="100%">
+      <Select
+        label={t('addPerson.department')}
+        searchable
+        data={[t('staff.noDepartment'), words.departmentValue]}
+        defaultValue={words.departmentValue}
+      />
+    </Stack>
+  );
+}
+
+/** A drop-down that takes several values: a list's departments to show. */
+function MultiField() {
+  const { t } = useTranslation();
+  const words = SAMPLES[useLanguage()];
+  return (
+    <Stack w={394} maw="100%">
+      <MultiSelect
+        label={t('staff.filterDepartment')}
+        data={[t('staff.noDepartment'), words.departmentValue]}
+        defaultValue={[words.departmentValue]}
+      />
+    </Stack>
   );
 }
 
@@ -154,19 +189,22 @@ export function FilterBar() {
         placeholder={t('staff.searchPlaceholder')}
         w={240}
       />
-      <NativeSelect
+      <Select
         label={t('staff.status')}
         data={[t('staff.statusActive'), t('staff.statusInactive'), t('staff.statusAll')]}
+        defaultValue={t('staff.statusActive')}
         w={155}
       />
-      <NativeSelect
+      <Select
         label={t('staff.filterDepartment')}
         data={[t('staff.filterAllDepartments')]}
+        defaultValue={t('staff.filterAllDepartments')}
         w={155}
       />
-      <NativeSelect
+      <Select
         label={t('staff.filterPosition')}
         data={[t('staff.filterAllPositions')]}
+        defaultValue={t('staff.filterAllPositions')}
         w={155}
       />
     </Group>
@@ -185,12 +223,21 @@ function FilterFold() {
       />
       <Fold title={t('staff.filters')} line={t('staff.filtersSet', { count: 2 })}>
         <Stack>
-          <NativeSelect label={t('staff.status')} data={[t('staff.statusActive')]} />
-          <NativeSelect
+          <Select
+            label={t('staff.status')}
+            data={[t('staff.statusActive')]}
+            defaultValue={t('staff.statusActive')}
+          />
+          <Select
             label={t('staff.filterDepartment')}
             data={[t('staff.filterAllDepartments')]}
+            defaultValue={t('staff.filterAllDepartments')}
           />
-          <NativeSelect label={t('staff.filterPosition')} data={[t('staff.filterAllPositions')]} />
+          <Select
+            label={t('staff.filterPosition')}
+            data={[t('staff.filterAllPositions')]}
+            defaultValue={t('staff.filterAllPositions')}
+          />
         </Stack>
       </Fold>
     </Stack>

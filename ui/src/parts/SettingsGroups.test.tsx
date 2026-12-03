@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { useLocation } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 import { draw } from '../../tests/render';
-import { DICTIONARIES } from '../i18n';
+import { DICTIONARIES, LANGUAGE_NAMES } from '../i18n';
 import {
   changedFields,
   GROUPS,
@@ -17,6 +17,7 @@ import {
 import type { PageProps } from '../page';
 import { PALETTES } from '../design-system/palettes';
 import { Settings } from './Settings';
+import { choose } from '../../tests/choose';
 
 const config: TenantConfig = {
   name: 'Minh Phát',
@@ -371,7 +372,11 @@ describe('the save bar', () => {
     await typeName('x');
 
     rerender(<Settings {...props({ onSave, group: 'languages' })} />);
-    await userEvent.selectOptions(screen.getByLabelText(words.defaultLanguage), 'en');
+    await choose(
+      userEvent,
+      screen.getByRole('combobox', { name: words.defaultLanguage }),
+      LANGUAGE_NAMES.en,
+    );
     await userEvent.click(screen.getByRole('button', { name: words.save }));
 
     expect(onSave).toHaveBeenCalledExactlyOnceWith({ ...config, defaultLanguage: 'en' });

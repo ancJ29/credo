@@ -13,6 +13,7 @@ export const vi: Dictionary = {
     copyDays: 'Cập nhật {{count}} ngày trước',
     copyFailed: 'Không thể kiểm tra; đang hiển thị bản đã lưu.',
     copyRefresh: 'Cập nhật danh sách',
+    nothingFound: 'Không tìm thấy kết quả',
   },
   phone: {
     invalid: 'Số điện thoại gồm 10 hoặc 11 chữ số, bắt đầu bằng 0.',

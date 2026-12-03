@@ -6,7 +6,7 @@ import {
   type StaffSetup,
   staffConfig,
 } from '@credo/shared';
-import { NativeSelect, Stack, Text, Textarea, TextInput } from '@mantine/core';
+import { Select, Stack, Text, Textarea, TextInput } from '@mantine/core';
 import { IconBuilding, IconId, IconNote, IconPhone, IconUser } from '@tabler/icons-react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -103,11 +103,12 @@ export function PersonProfile({
   );
   const unit = (key: 'department' | 'position', label: string, units: StaffSetup['departments']) =>
     root ? (
-      <NativeSelect
+      <Select
         label={label}
+        searchable
         value={draft[key]}
         description={latest(key)}
-        onChange={(event) => onChange({ [key]: event.currentTarget.value })}
+        onChange={(value) => onChange({ [key]: value as string })}
         data={[
           { value: '', label: t('person.noneChosen') },
           ...units.map((one) => ({ value: one.id, label: one.name })),

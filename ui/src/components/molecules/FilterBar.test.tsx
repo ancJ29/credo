@@ -1,6 +1,8 @@
+import { Select } from '@mantine/core';
 import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { choose } from '../../../tests/choose';
 import { atWidth, hideByWidthNow } from '../../../tests/width';
 import { draw } from '../../../tests/render';
 import { SIZES } from '../../design-system/tokens';
@@ -140,5 +142,34 @@ describe('FilterBar', () => {
     const box = screen.getByLabelText('Search').parentElement!;
     expect(box.getAttribute('style')).toContain(`${SIZES.searchLeast / 16}rem`);
     expect(SIZES.searchLeast).toBe(240);
+  });
+
+  it('a Mantine drop-down in the popover keeps it open when an option is pressed, and its Escape closes the list before the popover', async () => {
+    atWidth('rows');
+    const change = vi.fn();
+    const control = (
+      <Select
+        aria-label="Position"
+        data={['A', 'B']}
+        comboboxProps={{ withinPortal: false }}
+        onChange={change}
+      />
+    );
+    bar(filters({ position: { control } }));
+
+    await user.click(screen.getByRole('button', { name: 'More' }));
+    const popover = await screen.findByRole('dialog');
+    const box = within(popover).getByRole('combobox', { name: 'Position' });
+    await choose(user, box, 'B');
+    expect(change).toHaveBeenCalledWith('B', expect.anything());
+    expect(screen.getByRole('dialog')).toBeDefined();
+
+    await user.click(box);
+    expect(box.getAttribute('aria-expanded')).toBe('true');
+    await user.keyboard('{Escape}');
+    expect(box.getAttribute('aria-expanded')).toBe('false');
+    expect(screen.getByRole('dialog')).toBeDefined();
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 });
