@@ -4,6 +4,7 @@ import {
   fieldValueToText,
   folded,
   type Language,
+  normalizePhone,
   type StaffSetup,
   type UnitLink,
 } from '@credo/shared';
@@ -160,10 +161,15 @@ export function matches(person: Employee, criteria: Criteria, shown: Shown) {
     }
   }
   const text = folded(wordsShown(person, shown).join(' '));
+  // A phone is found by its digits from any typed form: "0912 345", "0912-345" and "+84912" all match.
+  const phone = normalizePhone(phoneOf(person));
   return folded(criteria.q)
     .split(/\s+/)
     .filter(Boolean)
-    .every((word) => text.includes(word));
+    .every((word) => {
+      const digits = /^[+()\-.\d]+$/.test(word) ? normalizePhone(word) : '';
+      return text.includes(word) || (digits !== '' && phone.includes(digits));
+    });
 }
 
 /** Whether a field takes a list of values (a choice or a text) or a formula (a date or a number). */

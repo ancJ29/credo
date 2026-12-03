@@ -280,7 +280,7 @@ describe('the staff file, read', () => {
 
     expect(numbered?.request).toEqual({
       name: 'Mai Linh',
-      extra: { phone: '0909 123 456', note: 'Mới vào làm.' },
+      extra: { phone: '0909123456', note: 'Mới vào làm.' },
       shortName: 'Linh',
       personal: { startDate: '2026-11-02' },
       departmentId: DEMO_STAFF_SETUP.departments[0]?.id,
@@ -289,7 +289,7 @@ describe('the staff file, read', () => {
     expect(given?.request).toEqual({
       name: 'Ngô Thu Hà',
       code: 'EMP-0100',
-      extra: { phone: '0909 777 888', contract: 'probation', started: '2026-10-01' },
+      extra: { phone: '0909777888', contract: 'probation', started: '2026-10-01' },
       personal: { idCard: '000200000100', licence: { class: 'B2' }, birthDate: '1999-04-12' },
       departmentId: DEMO_STAFF_SETUP.departments[1]?.id,
       positionId: DEMO_STAFF_SETUP.positions[2]?.id,
@@ -501,16 +501,34 @@ describe('the staff file, read', () => {
       [],
       [HEAD.en.name, HEAD.en.personalPhone, HEAD.en.phone],
       [null, null, null],
-      ['Lan', '0900', 7],
+      ['Lan', '0900', 912345678],
       ['   ', '', ''],
-      ['Hà', null, new Date('2026-10-29T00:00:00Z')],
+      ['Hà', null, '+84 912-345-679'],
     ];
 
     const rows = read(table, BARE);
 
     expect(rows.map((row) => row.line)).toEqual([4, 6]);
-    expect(rows[0]?.request?.extra).toEqual({ phone: '7' });
-    expect(rows[1]?.request?.extra).toEqual({ phone: '2026-10-29' });
+    expect(rows[0]?.request?.extra).toEqual({ phone: '0912345678' });
+    expect(rows[1]?.request?.extra).toEqual({ phone: '0912345679' });
+  });
+
+  it('reads a phone cell by the one phone rule and refuses a row whose phone is still not one, by its column', () => {
+    const rows = read([
+      [HEAD.en.name, HEAD.en.phone, HEAD.en.personalPhone],
+      ['A', '0912-345-678', '+84 243 456 7890'],
+      ['B', '0912 345', ''],
+      ['C', 20261029, '12'],
+      ['D', '', ''],
+    ]);
+
+    expect(rows[0]?.request?.extra).toEqual({ phone: '0912345678', personalPhone: '02434567890' });
+    expect(rows[1]?.problems).toEqual([{ kind: 'phone', column: 'phone' }]);
+    expect(rows[2]?.problems).toEqual([
+      { kind: 'phone', column: 'phone' },
+      { kind: 'phone', column: 'personalPhone' },
+    ]);
+    expect(rows[3]?.request?.extra).toEqual({});
   });
 
   it('refuses a code that is not a code, a name over 200 characters, and a position the company lacks', () => {

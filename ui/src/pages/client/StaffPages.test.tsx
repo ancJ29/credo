@@ -73,7 +73,7 @@ describe('the staff list', () => {
     ).toEqual([
       'NLNguyễn Thị LanEMP-0001',
       'Văn phòngQuản lý',
-      '0903 111 001',
+      '0903-111-001',
       '—',
       '—',
       words.staff.chipActive,
@@ -445,7 +445,7 @@ describe('the staff list', () => {
     await user.click(await screen.findByRole('button', { name: 'Trần Văn Hùng' }));
 
     const sheet = within(await screen.findByRole('dialog', { name: 'Trần Văn Hùng' }));
-    expect(sheet.getByText('0903 111 002')).toBeTruthy();
+    expect(sheet.getByText('0903-111-002')).toBeTruthy();
     expect(api.getEmployee).toHaveBeenCalledTimes(calls);
     await user.click(sheet.getByRole('button', { name: words.person.openPassword }));
     expect(
@@ -915,7 +915,7 @@ describe('a person added', () => {
 
   it('The root adds a person with a name, a code, a phone, a department, a position and a note, and is then shown their sign-in name and a first password once, to copy and hand over; the password is never shown again and is kept only as its hash', async () => {
     const { api } = openApp('/staff/new');
-    await fill('Mai Linh', 'emp-0100', '0909', 'Mới vào');
+    await fill('Mai Linh', 'emp-0100', '0909123456', 'Mới vào');
     // the list behind has filters of the same names: the dialog's own boxes are chosen
     const form = within(screen.getByRole('dialog'));
     await user.selectOptions(form.getByLabelText(words.addPerson.department), 'Kho');
@@ -940,7 +940,7 @@ describe('a person added', () => {
     expect(api.addEmployee).toHaveBeenCalledWith({
       name: 'Mai Linh',
       code: 'emp-0100',
-      extra: { phone: '0909', note: 'Mới vào' },
+      extra: { phone: '0909123456', note: 'Mới vào' },
       departmentId: DEMO_STAFF_SETUP.departments[0]?.id,
       positionId: DEMO_STAFF_SETUP.positions[1]?.id,
     });
@@ -960,6 +960,27 @@ describe('a person added', () => {
     ).toBeTruthy();
   });
 
+  it('A phone is read as it is typed or pasted (+84 as 0, no dashes or spaces), a phone that is not 10 or 11 digits from 0 is said and refuses the add, and a fit one is sent as its digits', async () => {
+    const { api } = openApp('/staff/new');
+    await fill('Mai Linh', 'emp-0100');
+    const box = screen.getByLabelText<HTMLInputElement>(words.addPerson.phone);
+    await user.click(box);
+    await user.paste('+84 909-123 45');
+
+    expect(box.value).toBe('090912345');
+    await press();
+
+    expect(await screen.findByText(words.phone.invalid)).toBeTruthy();
+    expect(api.addEmployee).not.toHaveBeenCalled();
+    await user.type(box, '6');
+    expect(screen.queryByText(words.phone.invalid)).toBeNull();
+    await press();
+    await screen.findByLabelText(words.addPerson.firstPassword);
+    expect(api.addEmployee).toHaveBeenCalledWith(
+      expect.objectContaining({ extra: { phone: '0909123456' } }),
+    );
+  });
+
   it('Closing the made state returns to the list, which already holds the person', async () => {
     const { api } = openApp('/staff/new');
     await fill('Mai Linh', 'EMP-0100');
@@ -975,7 +996,7 @@ describe('a person added', () => {
 
   it('Someone allowed to add people adds one with a name, a code, a phone and a note, without a department, a position or a sign-in, which the root gives; the person’s page says they cannot sign in yet', async () => {
     const { api } = openApp('/staff/new', { as: 'EMP-0001' });
-    await fill('Mai Linh', 'emp-0100', '0909', 'Mới vào');
+    await fill('Mai Linh', 'emp-0100', '0909123456', 'Mới vào');
     const form = within(screen.getByRole('dialog'));
     expect(form.queryByLabelText(words.addPerson.department)).toBeNull();
     expect(form.queryByLabelText(words.addPerson.position)).toBeNull();
@@ -988,7 +1009,7 @@ describe('a person added', () => {
     expect(api.addEmployee).toHaveBeenCalledWith({
       name: 'Mai Linh',
       code: 'emp-0100',
-      extra: { phone: '0909', note: 'Mới vào' },
+      extra: { phone: '0909123456', note: 'Mới vào' },
     });
     expect(screen.queryByLabelText(words.addPerson.firstPassword)).toBeNull();
   });
@@ -1096,7 +1117,7 @@ describe('a person’s page', () => {
     ).toBe('Trần Văn Hùng');
     // read first: the details are text, with no box and no bar
     expect(screen.queryAllByRole('textbox')).toHaveLength(0);
-    expect(screen.getByText('0903 111 002')).toBeTruthy();
+    expect(screen.getByText('0903-111-002')).toBeTruthy();
     expect(screen.getByText(/Được lưu trữ/)).toBeTruthy();
     expect(screen.queryByTestId('save-bar')).toBeNull();
     // the Sign-in tab names what they sign in with: the code, and whether they can yet
@@ -1172,11 +1193,11 @@ describe('a person’s page', () => {
     );
     // the other person's save is stored: the check shows what they changed the phone to, under its box
     expect(
-      await screen.findByText(words.person.latest.replace('{{value}}', '0903 111 999')),
+      await screen.findByText(words.person.latest.replace('{{value}}', '0903-111-999')),
     ).toBeTruthy();
     // and the reload shows it in the box, not the details first read
     await user.click(screen.getByRole('button', { name: words.person.conflictReload }));
-    expect(await screen.findByDisplayValue('0903 111 999')).toBeTruthy();
+    expect(await screen.findByDisplayValue('0903111999')).toBeTruthy();
     expect(screen.queryByDisplayValue('Tên mới')).toBeNull();
     expect(api.staffCopy).toHaveBeenCalledTimes(3);
   });

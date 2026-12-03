@@ -52,7 +52,8 @@ import { actsOf } from '../../staffActs';
 import { usePull } from '../../usePull';
 import { saveStaffTemplate } from '../../staffTemplate';
 import { ownValueShown } from '../../ownValue';
-import { callHref, phoneOf, phoneShown, shortNameShown, unitName } from '../../staffNames';
+import { phoneShown } from '@credo/shared';
+import { callHref, phoneOf, shortNameShown, unitName } from '../../staffNames';
 import {
   BLANK,
   countsBy,

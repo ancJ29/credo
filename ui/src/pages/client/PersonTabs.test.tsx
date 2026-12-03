@@ -39,7 +39,7 @@ describe('a person’s page, read first', () => {
           hung.code,
           hung.department?.name,
           hung.position?.name,
-          '0903 111 002',
+          '0903-111-002',
         ].join(' · '),
       ),
     ).toBeTruthy();

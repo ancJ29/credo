@@ -20,6 +20,10 @@ export const phoneIsValid = (text: string) => /^0\d{9,10}$/.test(text);
 /** Whether a box's phone may be saved: empty (none given) or valid. */
 export const phoneFits = (text: string) => text === '' || phoneIsValid(text);
 
+/** What a form sends for a phone: the stored phone as it was where the box still holds its digits (an older form is not rewritten by a save that never touched it), the box's digits otherwise. */
+export const phoneKept = (typed: string, stored: string) =>
+  typed === normalizePhone(stored) ? stored : typed;
+
 /** A phone as every screen shows it, `0912-345-678` (11 digits read `0243-456-7890`); one that is not valid is shown as its digits, with no dashes. Any older form of a stored phone is read by the same rule. */
 export function phoneShown(text: string) {
   const digits = normalizePhone(text);

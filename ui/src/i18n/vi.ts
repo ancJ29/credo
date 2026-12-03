@@ -1084,7 +1084,8 @@ export const vi: Dictionary = {
     refusedPosition: 'Vị trí “{{name}}” không tồn tại trong hệ thống.',
     refusedRow: 'Tổng độ dài dữ liệu dòng này vượt quá giới hạn.',
     refusedField: 'Trường “{{field}}” không hợp lệ: {{why}}',
-    refusedPhone: 'Số điện thoại ở “{{field}}” không hợp lệ: gồm 10 hoặc 11 chữ số, bắt đầu bằng 0.',
+    refusedPhone:
+      'Số điện thoại ở “{{field}}” không hợp lệ: gồm 10 hoặc 11 chữ số, bắt đầu bằng 0.',
     add: 'Nhập {{count}} nhân viên',
     another: 'Chọn tệp khác',
     failed:
@@ -1376,7 +1377,6 @@ export const vi: Dictionary = {
     taken: 'Địa chỉ này đã có người dùng. Hãy chọn địa chỉ khác.',
     full: 'Có quá nhiều công ty đang chờ. Vui lòng thử lại sau.',
     contactNameInvalid: 'Vui lòng nhập tên của bạn, tối đa 100 ký tự.',
-    phoneInvalid: 'Số điện thoại chỉ gồm chữ số, dấu cách và dấu +, tối đa 20 ký tự.',
     refused: 'Một số thông tin bị từ chối. Hãy kiểm tra từng ô rồi thử lại.',
     sentTitle: 'Đã gửi để duyệt',
     sentText:

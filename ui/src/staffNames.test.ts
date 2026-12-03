@@ -4,24 +4,9 @@ import {
   idShown,
   licenceMark,
   movedFields,
-  phoneShown,
   shortNameShown,
   unitName,
 } from './staffNames';
-
-describe('phoneShown', () => {
-  it('groups ten digits from 0 as 4, 3 and 3, however they were typed', () => {
-    expect(phoneShown('0903111001')).toBe('0903 111 001');
-    expect(phoneShown('0903 111 001')).toBe('0903 111 001');
-    expect(phoneShown('0903.111-001')).toBe('0903 111 001');
-  });
-
-  it('leaves anything else as typed', () => {
-    expect(phoneShown('+84 903 111 001')).toBe('+84 903 111 001');
-    expect(phoneShown('090311100')).toBe('090311100');
-    expect(phoneShown('')).toBe('');
-  });
-});
 
 describe('shortNameShown', () => {
   it('shows a short name only where it says more than the given name, the full name’s last word', () => {
@@ -67,7 +52,7 @@ describe('movedFields', () => {
 describe('callHref', () => {
   it('makes a call address of the digits, however the number was typed, and nothing where none is left', () => {
     expect(callHref('0903 111.001')).toBe('tel:0903111001');
-    expect(callHref('+84-903-111-001')).toBe('tel:+84903111001');
+    expect(callHref('+84-903-111-001')).toBe('tel:0903111001');
     expect(callHref(' . - ')).toBeUndefined();
     expect(callHref('')).toBeUndefined();
   });

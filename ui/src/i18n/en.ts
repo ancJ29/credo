@@ -1389,7 +1389,6 @@ export const en = {
     taken: 'That address is already taken. Please choose another.',
     full: 'Too many companies are currently pending approval. Please try again later.',
     contactNameInvalid: 'Enter your name (up to 100 characters).',
-    phoneInvalid: 'Phone number may contain digits, spaces, and + only (up to 20 characters).',
     refused:
       'Some of the information you entered was invalid. Please check each field and try again.',
     sentTitle: 'Submitted for approval',

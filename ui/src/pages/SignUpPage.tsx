@@ -2,6 +2,7 @@ import {
   companyOwnAddress,
   clientCodeSchema,
   passwordIsValid,
+  phoneIsValid,
   type SignUpRequest,
   signUpRequestSchema,
 } from '@credo/shared';
@@ -11,6 +12,7 @@ import { type SubmitEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { type Api, ApiError } from '../api';
 import { DoorHeading } from '../components/atoms/DoorHeading';
+import { PhoneInput } from '../components/atoms/PhoneInput';
 import { FormMessage } from '../components/molecules/FormMessage';
 import { DoorCard } from '../components/organisms/DoorCard';
 import { DoorPage } from '../components/organisms/DoorPage';
@@ -38,12 +40,11 @@ const PROBLEM_WORDS = {
   codeInvalid: 'operator.codeInvalid',
   nameInvalid: 'operator.nameInvalid',
   contactNameInvalid: 'signUp.contactNameInvalid',
-  phoneInvalid: 'signUp.phoneInvalid',
   passwordInvalid: 'person.passwordInvalid',
   full: 'signUp.full',
   refused: 'signUp.refused',
   unavailable: 'common.unavailable',
-} as const satisfies Record<Problem, string>;
+} as const satisfies Record<Exclude<Problem, 'phoneInvalid'>, string>;
 
 /**
  * A company asks for its address and root: its name, the address it wants, who to call and the
@@ -82,8 +83,7 @@ export function SignUpPage({ api }: { api: Api }) {
     if (!fields.name.safeParse(request.name).success) return setProblem('nameInvalid');
     if (!fields.contactName.safeParse(request.contactName).success)
       return setProblem('contactNameInvalid');
-    if (!fields.contactPhone.safeParse(request.contactPhone).success)
-      return setProblem('phoneInvalid');
+    if (!phoneIsValid(request.contactPhone)) return setProblem('phoneInvalid');
     if (!passwordIsValid(request.password)) return setProblem('passwordInvalid');
     setProblem(null);
     setBusy(true);
@@ -153,13 +153,12 @@ export function SignUpPage({ api }: { api: Api }) {
                 }
                 required
               />
-              <TextInput
+              <PhoneInput
                 label={t('signUp.contactPhone')}
-                type="tel"
                 leftSection={<IconPhone size={18} />}
                 value={typed.contactPhone}
-                onChange={set('contactPhone')}
-                error={problem === 'phoneInvalid' ? t(PROBLEM_WORDS.phoneInvalid) : undefined}
+                onChange={(contactPhone) => setTyped((was) => ({ ...was, contactPhone }))}
+                showError={problem === 'phoneInvalid'}
                 required
               />
               <PasswordInput

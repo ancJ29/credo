@@ -1,6 +1,15 @@
-import { addCustomerRequestSchema, type CustomerDoc } from '@credo/shared';
+import {
+  addCustomerRequestSchema,
+  type CustomerDoc,
+  normalizePhone,
+  phoneFits,
+  phoneKept,
+} from '@credo/shared';
 import { Stack, Textarea, TextInput } from '@mantine/core';
 import { ActionButton } from '../components/atoms/ActionButton';
+import { PhoneInput } from '../components/atoms/PhoneInput';
+import { DetailField } from '../components/molecules/DetailField';
+import { PhoneText } from '../components/molecules/PhoneText';
 import { IconAddressBook, IconInfoCircle, IconMapPin, IconNote } from '@tabler/icons-react';
 import { type SubmitEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -33,7 +42,7 @@ export function CustomerForm({
   const { customer } = doc;
   const [code, setCode] = useState(customer.code);
   const [name, setName] = useState(customer.name);
-  const [phone, setPhone] = useState(textIn(customer.extra['phone']));
+  const [phone, setPhone] = useState(normalizePhone(textIn(customer.extra['phone'])));
   const [address, setAddress] = useState(textIn(customer.extra['address']));
   const [note, setNote] = useState(textIn(customer.extra['note']));
   const [tried, setTried] = useState(false);
@@ -48,13 +57,13 @@ export function CustomerForm({
   const submit = (event: SubmitEvent) => {
     event.preventDefault();
     setTried(true);
-    if (!name.trim() || (adding && !codeValue.success)) return;
+    if (!name.trim() || (adding && !codeValue.success) || !phoneFits(phone)) return;
     // The form starts from the stored bag: a key it does not show survives, and an emptied field
     // removes its own.
     onSave(
       name.trim(),
       mergeExtra(customer.extra, {
-        phone: phone.trim() || undefined,
+        phone: phoneKept(phone, textIn(customer.extra['phone'])).trim() || undefined,
         address: address.trim() || undefined,
         note: note.trim() || undefined,
       }),
@@ -93,13 +102,18 @@ export function CustomerForm({
                 icon={<IconAddressBook size={14} />}
                 title={t('lists.customers.contacts')}
               >
-                <TextInput
-                  label={t('lists.columns.phone')}
-                  type="tel"
-                  readOnly={!editable}
-                  value={phone}
-                  onChange={(event) => setPhone(event.currentTarget.value)}
-                />
+                {editable ? (
+                  <PhoneInput
+                    label={t('lists.columns.phone')}
+                    value={phone}
+                    onChange={setPhone}
+                    showError={tried}
+                  />
+                ) : (
+                  <DetailField label={t('lists.columns.phone')}>
+                    <PhoneText phone={phone} />
+                  </DetailField>
+                )}
               </SectionCard>
               <SectionCard icon={<IconMapPin size={14} />} title={t('lists.customers.address')}>
                 <TextInput

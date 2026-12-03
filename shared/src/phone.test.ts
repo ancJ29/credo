@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { normalizePhone, phoneFits, phoneIsValid, phoneShown, phoneTyped } from './phone';
+import {
+  normalizePhone,
+  phoneFits,
+  phoneIsValid,
+  phoneKept,
+  phoneShown,
+  phoneTyped,
+} from './phone';
 
 describe('normalizePhone', () => {
   it('turns +84 into 0 and drops the signs', () => {
@@ -76,5 +83,13 @@ describe('phoneFits', () => {
     expect(phoneFits('')).toBe(true);
     expect(phoneFits('0912345678')).toBe(true);
     expect(phoneFits('0912')).toBe(false);
+  });
+});
+
+describe('phoneKept', () => {
+  it('keeps the stored older form while the box still holds its digits, and sends the digits once they changed', () => {
+    expect(phoneKept('0903111001', '0903 111 001')).toBe('0903 111 001');
+    expect(phoneKept('0903111002', '0903 111 001')).toBe('0903111002');
+    expect(phoneKept('', '')).toBe('');
   });
 });

@@ -91,6 +91,16 @@ describe('the staff list’s search and filters', () => {
     // a date is found as the row writes it, not as it is stored
     expect(finds('21 aug 2023')).toBe(true);
     expect(finds('2023-08-21')).toBe(false);
+    // a phone is found by its digits from any typed form
+    expect(finds('0903 111')).toBe(true);
+    expect(finds('0903-111')).toBe(true);
+    expect(finds('0903-111-005')).toBe(true);
+    expect(finds('+84903')).toBe(true);
+    expect(finds('+84 903 111 005')).toBe(true);
+    expect(finds('0904')).toBe(false);
+    expect(finds('0903-999')).toBe(false);
+    // a sign alone is no phone and narrows to nobody
+    expect(finds('.')).toBe(false);
     // the short name is found, with its marks off; a person without one has none to find
     const nicknamed = { ...driver, shortName: 'Biệt Danh' };
     expect(matches(nicknamed, { ...none, q: 'biet danh' }, shown)).toBe(true);
