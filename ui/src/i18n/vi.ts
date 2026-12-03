@@ -13,6 +13,7 @@ export const vi: Dictionary = {
     copyDays: 'Cập nhật {{count}} ngày trước',
     copyFailed: 'Không thể kiểm tra; đang hiển thị bản đã lưu.',
     copyRefresh: 'Cập nhật danh sách',
+    nothingFound: 'Không tìm thấy kết quả',
   },
   auth: {
     title: 'Đăng nhập vào tài khoản của bạn',

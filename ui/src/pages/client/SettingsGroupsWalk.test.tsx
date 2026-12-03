@@ -68,7 +68,7 @@ describe('the walk’s settings steps, replayed on the real router and the fake'
     const branding = await card(words.group.branding.name);
     expect(within(branding).getByText(words.unsaved)).toBeTruthy();
     await userEvent.click(await card(words.group.languages.name));
-    await screen.findByLabelText(words.defaultLanguage);
+    await screen.findByRole('combobox', { name: words.defaultLanguage });
     await toLanding();
     await userEvent.click(await card(words.group.branding.name));
 

@@ -12,6 +12,7 @@ export const en = {
     copyDays: 'Updated {{count}} d ago',
     copyFailed: "Couldn't refresh; showing the saved copy.",
     copyRefresh: 'Refresh list',
+    nothingFound: 'No results found',
   },
   auth: {
     title: 'Sign in to your account',

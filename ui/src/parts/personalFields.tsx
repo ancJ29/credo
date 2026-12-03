@@ -10,7 +10,7 @@ import {
   personalSchema,
   type StaffFields,
 } from '@credo/shared';
-import { NativeSelect, TextInput } from '@mantine/core';
+import { Select, TextInput } from '@mantine/core';
 import { IconId } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 import { FieldPair } from './DetailCards';
@@ -181,12 +181,12 @@ export function PersonalCard({
       {fields.licence && (
         <FieldPair>
           {input('licenceNumber', 'fields.invalidLicenceNumber')}
-          <NativeSelect
+          <Select
             label={t('fields.licenceClass')}
             disabled={readOnly}
             description={newer.licenceClass}
             value={texts.licenceClass}
-            onChange={(event) => onChange({ licenceClass: event.currentTarget.value })}
+            onChange={(value) => onChange({ licenceClass: value as string })}
             data={[
               { value: '', label: t('fields.noneChosen') },
               ...LICENCE_CLASSES.map((each) => ({ value: each, label: each })),

@@ -13,6 +13,7 @@ import {
   person,
   startEditing,
 } from '../../../tests/open';
+import { choose, optionsOf } from '../../../tests/choose';
 import { draw } from '../../../tests/render';
 import { atWidth } from '../../../tests/width';
 import { App } from '../../App';
@@ -43,6 +44,8 @@ const at = (code: string) => editing(readAt(code));
 const edit = (name: string) => words.setup.edit.replace('{{name}}', name);
 
 /** The staff setup page's last field editor: the one a click on "Add a field" just made. */
+const lastBox = (name: string) => screen.getAllByRole('combobox', { name }).at(-1) as HTMLElement;
+
 const lastOf = (label: string | RegExp) => screen.getAllByLabelText(label).at(-1) as HTMLElement;
 
 /** The add dialog's fold of the rest, opened by a press, as a person does before typing in it. */
@@ -232,7 +235,7 @@ describe('the company’s own fields', () => {
       await enter(lastOf(starting(words.setup.ownKey)), 'shoe');
       await enter(lastOf(starting(words.setup.ownNameVi)), 'Cỡ giày');
       await enter(lastOf(starting(words.setup.ownNameEn)), 'Shoe size');
-      await user.selectOptions(lastOf(words.setup.ownKind), words.setup.ownKindNumber);
+      await choose(user, lastBox(words.setup.ownKind), words.setup.ownKindNumber);
       await user.click(lastOf(starting(words.setup.ownInList)));
       await user.click(screen.getByRole('button', { name: words.settings.save }));
       await screen.findByText(words.setup.saved);
@@ -258,8 +261,9 @@ describe('the company’s own fields', () => {
       // a value that fits is kept as a number
       await user.clear(screen.getByLabelText('Shoe size'));
       await user.type(screen.getByLabelText('Shoe size'), '41,5');
-      await user.selectOptions(
-        within(screen.getByRole('dialog')).getByLabelText('Contract type'),
+      await choose(
+        user,
+        within(screen.getByRole('dialog')).getByRole('combobox', { name: 'Contract type' }),
         'Permanent',
       );
       await user.type(screen.getByLabelText('Vehicle plate'), '51C-999.99');
@@ -297,9 +301,11 @@ describe('the company’s own fields', () => {
   it('The company’s own fields are named and chosen in the language shown, a choice by its options’ names', async () => {
     openApp(at('EMP-0005'), { language: 'vi' });
 
-    const licence = await screen.findByLabelText<HTMLSelectElement>('Loại hợp đồng');
-    expect(licence.value).toBe('permanent');
-    expect([...licence.options].map((option) => option.text)).toEqual([
+    const licence = await screen.findByRole<HTMLInputElement>('combobox', {
+      name: 'Loại hợp đồng',
+    });
+    expect(licence.value).toBe('Chính thức');
+    expect(await optionsOf(user, licence)).toEqual([
       wordsVi.fields.noneChosen,
       'Thử việc',
       'Chính thức',
@@ -414,7 +420,7 @@ describe('the company’s own fields', () => {
     it('A choice with no options is refused, and saved once it has one', async () => {
       const { api, save } = await openSetup();
       await addNamedField('colour');
-      await user.selectOptions(lastOf(words.setup.ownKind), words.setup.ownKindChoice);
+      await choose(user, lastBox(words.setup.ownKind), words.setup.ownKindChoice);
       await save();
       expect(await alertText()).toContain(refusedAs);
       await user.click(screen.getAllByText(words.setup.ownOptionAdd).at(-1) as HTMLElement);
@@ -432,7 +438,7 @@ describe('the company’s own fields', () => {
     it('An option and a field are removed from the editor', async () => {
       await openSetup();
       await addNamedField('colour');
-      await user.selectOptions(lastOf(words.setup.ownKind), words.setup.ownKindChoice);
+      await choose(user, lastBox(words.setup.ownKind), words.setup.ownKindChoice);
       await user.click(screen.getAllByText(words.setup.ownOptionAdd).at(-1) as HTMLElement);
       set(lastOf(words.setup.ownOptionValue), 'red');
       await user.click(screen.getByLabelText(`${words.setup.ownOptionRemove} red`));
@@ -1089,9 +1095,11 @@ describe('the person’s page keeps what the person did', () => {
           })),
         })),
     });
-    const licence = await screen.findByLabelText<HTMLSelectElement>('Contract type');
+    const licence = await screen.findByRole<HTMLInputElement>('combobox', {
+      name: 'Contract type',
+    });
+    // the stored value, no longer an option, is listed as itself and shown
     expect(licence.value).toBe('probation');
-    expect(licence.selectedOptions[0]?.textContent).toBe('probation');
     await typePhone('0903 999 000');
 
     await user.click(screen.getByRole('button', { name: words.person.save }));
@@ -1560,7 +1568,9 @@ describe('a person’s short name and personal information', () => {
     expect(input(words.person.shortName).value).toBe('Tùng');
     expect(input(words.fields.idCard).value).toBe(TUNG);
     expect(input(words.fields.licenceNumber).value).toBe('C0054321');
-    expect(screen.getByLabelText<HTMLSelectElement>(words.fields.licenceClass).value).toBe('C');
+    expect(
+      screen.getByRole<HTMLInputElement>('combobox', { name: words.fields.licenceClass }).value,
+    ).toBe('C');
     expect(input(words.fields.licenceExpires).value).toBe('2029-08-21');
     expect(input(words.fields.birthDate).value).toBe('1985-01-30');
     expect(input(words.fields.startDate).value).toBe('2023-08-21');
@@ -1639,7 +1649,7 @@ describe('a person’s short name and personal information', () => {
 
     await user.clear(input(words.fields.address));
     fireEvent.change(input(words.fields.birthDate), { target: { value: '' } });
-    await user.selectOptions(screen.getByLabelText(words.fields.licenceClass), 'B');
+    await choose(user, screen.getByRole('combobox', { name: words.fields.licenceClass }), 'B');
     await user.clear(input(words.person.shortName));
     await user.click(screen.getByRole('button', { name: words.person.save }));
     await screen.findByText(words.person.saved);

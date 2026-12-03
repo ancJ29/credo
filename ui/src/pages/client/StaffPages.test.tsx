@@ -13,6 +13,7 @@ import {
   startEditing,
   type Spied,
 } from '../../../tests/open';
+import { choose, optionsOf } from '../../../tests/choose';
 import { ApiError, type Api } from '../../api';
 import { atWidth, hideByWidthNow } from '../../../tests/width';
 import { DICTIONARIES } from '../../i18n';
@@ -878,11 +879,11 @@ describe('a person added', () => {
     openApp('/staff/new');
 
     const form = within(await screen.findByRole('dialog'));
-    await form.findByLabelText(words.addPerson.department);
-    const optionsOf = (label: string) =>
-      Array.from(form.getByLabelText<HTMLSelectElement>(label).options).map((o) => o.textContent);
-    expect(optionsOf(words.addPerson.department)[0]).toBe(words.staff.noDepartment);
-    expect(optionsOf(words.addPerson.position)[0]).toBe(words.staff.noPosition);
+    await form.findByRole('combobox', { name: words.addPerson.department });
+    const optionsAt = (label: string) =>
+      optionsOf(user, form.getByRole('combobox', { name: label }));
+    expect((await optionsAt(words.addPerson.department))[0]).toBe(words.staff.noDepartment);
+    expect((await optionsAt(words.addPerson.position))[0]).toBe(words.staff.noPosition);
   });
 
   it('F18: the fold holds one frame, the personal information plain inside it, not a card inside a card', async () => {
@@ -918,8 +919,8 @@ describe('a person added', () => {
     await fill('Mai Linh', 'emp-0100', '0909', 'Mới vào');
     // the list behind has filters of the same names: the dialog's own boxes are chosen
     const form = within(screen.getByRole('dialog'));
-    await user.selectOptions(form.getByLabelText(words.addPerson.department), 'Kho');
-    await user.selectOptions(form.getByLabelText(words.addPerson.position), 'Nhân viên');
+    await choose(user, form.getByRole('combobox', { name: words.addPerson.department }), 'Kho');
+    await choose(user, form.getByRole('combobox', { name: words.addPerson.position }), 'Nhân viên');
 
     await press();
 
@@ -1301,8 +1302,12 @@ describe('a person’s page', () => {
     await screen.findByRole('heading', { level: 2, name: 'Bùi Ngọc Anh' });
 
     // the office allows changing a person's details and the trainee position refuses it
-    await user.selectOptions(screen.getByLabelText(words.person.department), 'Văn phòng');
-    await user.selectOptions(screen.getByLabelText(words.person.position), 'Thực tập');
+    await choose(
+      user,
+      screen.getByRole('combobox', { name: words.person.department }),
+      'Văn phòng',
+    );
+    await choose(user, screen.getByRole('combobox', { name: words.person.position }), 'Thực tập');
     await user.click(screen.getByRole('button', { name: words.person.save }));
     await screen.findByText(words.person.saved);
     await toTab(words.person.tab.permissions);
@@ -1333,8 +1338,12 @@ describe('a person’s page', () => {
     const { api } = openEditing('EMP-0004');
     await screen.findByRole('heading', { level: 2, name: 'Phạm Quốc Bảo' });
 
-    await user.selectOptions(screen.getByLabelText(words.person.department), 'Văn phòng');
-    await user.selectOptions(screen.getByLabelText(words.person.position), 'Quản lý');
+    await choose(
+      user,
+      screen.getByRole('combobox', { name: words.person.department }),
+      'Văn phòng',
+    );
+    await choose(user, screen.getByRole('combobox', { name: words.person.position }), 'Quản lý');
     await user.type(screen.getByLabelText(words.person.note), 'Chuyển lên văn phòng.');
     await user.click(screen.getByRole('button', { name: words.person.save }));
 
@@ -1348,8 +1357,9 @@ describe('a person’s page', () => {
     });
     // a person put in no department has none
     await startEditing();
-    await user.selectOptions(
-      screen.getByLabelText(words.person.department),
+    await choose(
+      user,
+      screen.getByRole('combobox', { name: words.person.department }),
       words.person.noneChosen,
     );
     await user.click(screen.getByRole('button', { name: words.person.save }));
@@ -1684,7 +1694,9 @@ describe('the personal card: the ID card, the licence, the two dates and the add
       await cardOf(words.fields.personalCard);
       for (const [other, labels] of Object.entries(LABELS)) {
         for (const label of labels) {
-          expect(screen.queryByLabelText(label) === null, `${key} ${other}`).toBe(other === key);
+          expect(screen.queryAllByLabelText(label).length === 0, `${key} ${other}`).toBe(
+            other === key,
+          );
         }
       }
     },
@@ -1696,7 +1708,7 @@ describe('the personal card: the ID card, the licence, the two dates and the add
     await cardOf(words.person.basic);
     expect(screen.queryByRole('heading', { level: 3, name: words.fields.personalCard })).toBeNull();
     for (const label of Object.values(LABELS).flat()) {
-      expect(screen.queryByLabelText(label)).toBeNull();
+      expect(screen.queryAllByLabelText(label)).toHaveLength(0);
     }
   });
 
@@ -1745,7 +1757,7 @@ describe('the personal card: the ID card, the licence, the two dates and the add
       target: { value: '1999-12-31' },
     });
     await user.type(screen.getByLabelText(words.fields.address), ' 7 Trần Phú ');
-    await user.selectOptions(screen.getByLabelText(words.fields.licenceClass), 'B2');
+    await choose(user, screen.getByRole('combobox', { name: words.fields.licenceClass }), 'B2');
     await user.click(screen.getByRole('button', { name: words.addPerson.submit }));
 
     await screen.findByRole('heading', { level: 2, name: words.addPerson.madeTitle });

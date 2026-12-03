@@ -7,6 +7,7 @@ import { themeOf } from '../design-system/appTheme';
 import { PALETTES } from '../design-system/palettes';
 import { DICTIONARIES, LANGUAGE_NAMES } from '../i18n';
 import { Settings } from './Settings';
+import { choose, optionsOf } from '../../tests/choose';
 
 const config: TenantConfig = {
   name: 'Minh Phát',
@@ -219,10 +220,9 @@ describe('Settings', () => {
     expect(screen.getByText(words.languageLine)).toBeTruthy();
 
     await userEvent.click(screen.getByRole('checkbox', { name: LANGUAGE_NAMES.en }));
-    const options = screen
-      .getByLabelText<HTMLSelectElement>(words.defaultLanguage)
-      .querySelectorAll('option');
-    expect([...options].map((option) => option.value)).toEqual(['vi']);
+    expect(
+      await optionsOf(userEvent, screen.getByRole('combobox', { name: words.defaultLanguage })),
+    ).toEqual([LANGUAGE_NAMES.vi]);
     await userEvent.click(save());
     expect(onSave).toHaveBeenCalledWith({ ...config, languages: ['vi'] });
   });
@@ -230,7 +230,11 @@ describe('Settings', () => {
   it('a new default frees the old one to be turned off, and holds itself', async () => {
     draw(<Settings {...props({ group: 'languages' })} />);
 
-    await userEvent.selectOptions(screen.getByLabelText(words.defaultLanguage), 'en');
+    await choose(
+      userEvent,
+      screen.getByRole('combobox', { name: words.defaultLanguage }),
+      LANGUAGE_NAMES.en,
+    );
 
     expect(
       screen.getByRole<HTMLInputElement>('checkbox', { name: LANGUAGE_NAMES.en }).disabled,
@@ -244,7 +248,11 @@ describe('Settings', () => {
     const onSave = vi.fn();
     draw(<Settings {...props({ onSave, group: 'languages' })} />);
 
-    await userEvent.selectOptions(screen.getByLabelText(words.defaultLanguage), 'en');
+    await choose(
+      userEvent,
+      screen.getByRole('combobox', { name: words.defaultLanguage }),
+      LANGUAGE_NAMES.en,
+    );
     await userEvent.click(save());
 
     expect(onSave).toHaveBeenCalledWith({ ...config, defaultLanguage: 'en' });
@@ -570,7 +578,9 @@ describe('Settings in three blocks beside a preview', () => {
       screen.getByRole('heading', { level: 3, name }).closest('section');
     expect(block(words.languages)?.querySelectorAll('input[type="checkbox"]')).toHaveLength(2);
     expect(
-      block(words.defaultLanguage)?.contains(screen.getByLabelText(words.defaultLanguage)),
+      block(words.defaultLanguage)?.contains(
+        screen.getByRole('combobox', { name: words.defaultLanguage }),
+      ),
     ).toBe(true);
     expect(screen.queryByLabelText(labelled(words.name))).toBeNull();
   });

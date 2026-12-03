@@ -363,6 +363,8 @@ describe('Gallery', () => {
       'Number',
       'Long text',
       'Drop-down',
+      'Searchable drop-down',
+      'Multi-select',
       'File',
       'Colour',
       'Filter bar',
@@ -385,10 +387,16 @@ describe('Gallery', () => {
       expect(plate.getByText(error), name).toBeDefined();
       const figure = part().getByRole('figure', { name });
       // A file field is read-only as Mantine draws it: its button is disabled.
+      // A drop-down's box is read-only whenever it is not searchable, so all three of its samples are.
       const readOnly = name === 'File' ? 'button[disabled]' : '[readonly]';
-      expect(figure.querySelectorAll(readOnly), name).toHaveLength(1);
+      const count = name === 'Drop-down' ? 3 : 1;
+      expect(figure.querySelectorAll(readOnly), name).toHaveLength(count);
       expect(figure.querySelectorAll('[data-error]').length, name).toBeGreaterThan(0);
     }
+    const searchable = within(part().getByRole('figure', { name: 'Searchable drop-down' }));
+    expect(searchable.getByRole('combobox', { name: vi.addPerson.department })).toBeDefined();
+    const multi = within(part().getByRole('figure', { name: 'Multi-select' }));
+    expect(multi.getByRole('combobox', { name: vi.staff.filterDepartment })).toBeDefined();
     const bar = within(part().getByRole('figure', { name: 'Filter bar' }));
     expect(bar.getByRole('textbox', { name: vi.staff.search })).toBeDefined();
     for (const name of [vi.staff.status, vi.staff.filterDepartment, vi.staff.filterPosition]) {

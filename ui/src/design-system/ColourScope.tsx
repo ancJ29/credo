@@ -5,6 +5,7 @@ import {
   useMantineTheme,
 } from '@mantine/core';
 import { useMemo, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 import { themeOf } from './appTheme';
 import { credoVariables } from './cssVariables';
 
@@ -14,14 +15,16 @@ import { credoVariables } from './cssVariables';
  * yet saved. */
 export function ColourScope({ colour, children }: { colour: string; children: ReactNode }) {
   const page = useMantineTheme();
+  const { t } = useTranslation();
+  const nothing = t('common.nothingFound');
   const variables = useMemo(() => {
-    const theme = mergeMantineTheme(page, themeOf(colour));
+    const theme = mergeMantineTheme(page, themeOf(colour, nothing));
     const mantine = defaultCssVariablesResolver(theme);
     const credo = credoVariables(theme);
     return { ...mantine.variables, ...mantine.light, ...credo.variables, ...credo.light };
-  }, [page, colour]);
+  }, [page, colour, nothing]);
   return (
-    <MantineThemeProvider theme={themeOf(colour)}>
+    <MantineThemeProvider theme={themeOf(colour, nothing)}>
       <div data-colour-scope style={variables}>
         {children}
       </div>

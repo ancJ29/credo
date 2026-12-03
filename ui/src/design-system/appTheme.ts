@@ -11,8 +11,10 @@ import {
   Input,
   type MantineColorsTuple,
   Modal,
+  MultiSelect,
   PasswordInput,
   rem,
+  Select,
   Switch,
   Table,
   Tabs,
@@ -134,8 +136,10 @@ const variantColorResolver: VariantColorsResolver = (input) => {
  * the green, the red, the font, the radii, the shadows and the boxed fields are fixed. Also the
  * design system's own entries: the main shade, a small-cornered badge, a table row's pale hover, a
  * centred dialog with a large title, the gradient button and a labelled divider. Light only.
+ * `nothingFound` is the word a drop-down's search shows when no option matches, in the language shown
+ * (the theme sits outside the words, so the provider hands it in).
  */
-export const themeOf = (colour: string) => {
+export const themeOf = (colour: string, nothingFound = '') => {
   const shades = shadesOf(colour);
   const filled = onBrand(shades, 'filled');
   const before = beforeOf(shades, 'filled');
@@ -186,6 +190,22 @@ export const themeOf = (colour: string) => {
       CloseButton: CloseButton.extend({ classNames: { root: classes.press } }),
       Switch: Switch.extend({ classNames: { body: classes.switchBody } }),
       Input: Input.extend({ classNames: { input: classes.pressInput } }),
+      // A drop-down box is Mantine's Select (one value) or MultiSelect (a list), never the browser's own: the chosen option
+      // carries a check on its right, an option is 44 px or more below 1200 (rule 26), a chosen option is never pressed off
+      // (an empty value is an option of its own, or `clearable`), and a search with no match says so.
+      // A list of the company's own values (departments, positions, a choice's options) is `searchable` at its use.
+      Select: Select.extend({
+        classNames: { option: classes.pressOption },
+        defaultProps: {
+          allowDeselect: false,
+          checkIconPosition: 'right',
+          nothingFoundMessage: nothingFound,
+        },
+      }),
+      MultiSelect: MultiSelect.extend({
+        classNames: { option: classes.pressOption },
+        defaultProps: { checkIconPosition: 'right', nothingFoundMessage: nothingFound },
+      }),
       // A hint sits below its input, so a row of fields shares one input line whichever carry a hint.
       InputWrapper: Input.Wrapper.extend({
         defaultProps: { inputWrapperOrder: ['label', 'input', 'description', 'error'] },

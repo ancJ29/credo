@@ -7,7 +7,7 @@ import {
   type StaffSetup,
   staffConfig,
 } from '@credo/shared';
-import { NativeSelect, SimpleGrid, Stack, Text, TextInput } from '@mantine/core';
+import { Select, SimpleGrid, Stack, Text, TextInput } from '@mantine/core';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { DeleteButton } from './DeleteButton';
 import { useTranslation } from 'react-i18next';
@@ -130,10 +130,10 @@ export function OwnFieldInputs({ field, onChange: changeField, nextKey }: Props)
         value={field.en}
         onChange={(event) => changeField({ en: event.currentTarget.value })}
       />
-      <NativeSelect
+      <Select
         label={t('setup.ownKind')}
         value={field.kind}
-        onChange={(event) => changeField({ kind: event.currentTarget.value as OwnDraft['kind'] })}
+        onChange={(value) => changeField({ kind: value as OwnDraft['kind'] })}
         data={FIELD_KINDS.map((kind) => ({ value: kind, label: t(KIND_WORDS[kind]) }))}
       />
       {field.kind === 'choice' && (
