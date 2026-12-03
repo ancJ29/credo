@@ -86,7 +86,13 @@ export function PasskeysPage({
         onPhone ? (
           <ListTitleRow
             title={t('passkey.title')}
-            add={{ label: t('passkey.add'), onClick: () => void add() }}
+            add={{
+              label: t('passkey.add'),
+              // the filled button is busy while a touch runs; the icon has no such state, so it does nothing then
+              onClick: () => {
+                if (!busy) void add();
+              },
+            }}
           />
         ) : undefined
       }
