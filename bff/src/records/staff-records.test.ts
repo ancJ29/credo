@@ -2,6 +2,7 @@ import { type CStorageClient, CStorageError, recordKeys, type StoredUser } from 
 import { describe, expect, it } from 'vitest';
 import { tenantStorage } from './records';
 import {
+  deleteEmployee,
   readEveryEmployee,
   readLiveEmployee,
   readLiveEmployees,
@@ -223,7 +224,7 @@ describe('The staff reads that leave a deleted person out', () => {
   const employeeKeys = recordKeys.tenant(TENANT);
   const held = { alive: person(1), gone: person(2, { isDeleted: true }) };
 
-  function company() {
+  function company(puts: 'saved' | 'moved' = 'saved') {
     const written: { key: string; data: unknown; tag: string | null }[] = [];
     const store = {
       getRecord: (key: string) => {
@@ -239,7 +240,7 @@ describe('The staff reads that leave a deleted person out', () => {
         }),
       putRecord: (key: string, data: unknown, tag: string | null) => {
         written.push({ key, data, tag });
-        return Promise.resolve('saved' as const);
+        return Promise.resolve(puts);
       },
     } as unknown as CStorageClient;
     return { storage: tenantStorage(store, TENANT), written };
@@ -259,5 +260,16 @@ describe('The staff reads that leave a deleted person out', () => {
       'EMP-1',
       'EMP-2',
     ]);
+  });
+
+  it('deletes by one write over the version: archived, flagged, the rest kept', async () => {
+    const { storage, written } = company();
+    const done = await deleteEmployee(storage, TENANT, held.alive as never, 'v1');
+    expect(done).toMatchObject({ deleted: { archived: true, extra: { isDeleted: true } } });
+    expect(written).toHaveLength(1);
+    expect(written[0].tag).toBe('v1');
+    expect(await deleteEmployee(company('moved').storage, TENANT, held.alive as never, 'v1')).toBe(
+      'moved',
+    );
   });
 });

@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import {
   ATTEMPTS,
   CStorageError,
+  DELETED_KEY,
   type Employee,
   employeeSchema,
   isDeleted,
@@ -21,6 +22,7 @@ import {
   type StoredUser,
   storedUserSchema,
 } from '@credo/shared';
+import { parse } from '../errors';
 import { recordTools, type RecordStore, type TenantStorage } from './records';
 import { readSignInMethods } from './sign-in-methods';
 
@@ -68,6 +70,24 @@ export async function readEveryEmployee(storage: TenantStorage) {
 /** Every person who is not deleted, those who left too, with the tag each was read at. */
 export async function readLiveEmployees(storage: TenantStorage) {
   return (await readEveryEmployee(storage)).filter(({ employee }) => !isDeleted(employee));
+}
+
+/** A person deleted: the one write over the version read sets the flag off and `extra.isDeleted`.
+ * The record parses by the schema every reader uses before it is written, so a record the list
+ * could not read is refused, nothing written. `'moved'` is a record changed since the version. */
+export async function deleteEmployee(
+  storage: RecordStore,
+  tenantId: string,
+  person: Employee,
+  version: string,
+): Promise<{ deleted: Employee } | 'moved'> {
+  const deleted: Employee = parse(employeeSchema, {
+    ...person,
+    archived: true,
+    extra: { ...person.extra, [DELETED_KEY]: true },
+  });
+  const key = recordKeys.tenant(tenantId).employee(person.id);
+  return (await storage.putRecord(key, deleted, version)) === 'moved' ? 'moved' : { deleted };
 }
 
 /** `version` is `''` for a company that has never saved a setup: it reads as an empty one. */

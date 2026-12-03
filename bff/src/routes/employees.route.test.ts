@@ -1787,6 +1787,20 @@ describe('The root deletes a person, after a check: they are gone from every lis
     expect(replies.map((reply) => reply.statusCode)).toEqual([404, 404, 404, 404, 404, 404]);
   });
 
+  it('reads the body before the person: a malformed body is a 400 even for a person who is not there', async () => {
+    const t = await staffTenant(cs);
+
+    const refused = await t.rootCall.send(
+      'POST',
+      deleteUrl('7f0c9a52-5b2e-4a39-9d5f-0c6a8e1b2d39'),
+      {
+        version: 7,
+      },
+    );
+
+    expect(refused.statusCode).toBe(400);
+  });
+
   it('refuses a person with staff.canDelete, 403, and writes nothing', async () => {
     const t = await staffTenant(cs);
     const keeper = await t.staff('KEEPER', { own: { 'staff.canDelete': true } });
