@@ -11,6 +11,9 @@ import { FormMessage } from '../../components/molecules/FormMessage';
 import { ActionButton } from '../../components/atoms/ActionButton';
 import { Panel } from '../../components/organisms/Panel';
 import { PageShell } from '../../parts/PageShell';
+import { PullMark } from '../../components/atoms/PullMark';
+import { usePhone } from '../../usePhone';
+import { usePull } from '../../usePull';
 
 type Props = {
   api: Api;
@@ -52,7 +55,7 @@ function outOfStep(builds: string[]) {
 
 /** The services status: whether the app's page, the BFF and c-storage answer, the build each runs
  * and whether it is one build. It asks on opening, each minute while the page is in view, at once
- * when it is shown again, and on "Check now"; hidden, it asks nothing. */
+ * when it is shown again, and on "Check now" (a pull from the top on a phone); hidden, it asks nothing. */
 export function ServicesPage({ api, build, onSignedOut }: Props) {
   const { t, i18n } = useTranslation();
   const language = i18n.language as Language;
@@ -97,21 +100,32 @@ export function ServicesPage({ api, build, onSignedOut }: Props) {
     };
   }, [check]);
 
+  // On a phone a pull from the top checks, and its mark stays until the check ends; from 768 the button does. A check that is not a pull (the page's own) draws no mark.
+  const onPhone = usePhone();
+  const [pulled, setPulled] = useState(false);
+  const pulling = usePull(() => {
+    setPulled(true);
+    void check().finally(() => setPulled(false));
+  }, onPhone);
+
   return (
     <PageShell
       title={t('nav.services')}
       actions={
-        <ActionButton
-          meaning="other"
-          busy={busy}
-          icon={<IconRefresh size={18} />}
-          onClick={() => void check()}
-        >
-          {t('services.checkNow')}
-        </ActionButton>
+        onPhone ? undefined : (
+          <ActionButton
+            meaning="other"
+            busy={busy}
+            icon={<IconRefresh size={18} />}
+            onClick={() => void check()}
+          >
+            {t('services.checkNow')}
+          </ActionButton>
+        )
       }
       status={found === null ? 'loading' : 'ready'}
     >
+      <PullMark offset={pulling} checking={pulled} label={t('services.checkNow')} />
       {found !== null && <Report found={found} build={build} language={language} />}
     </PageShell>
   );
