@@ -58,6 +58,7 @@ export function DeleteOperatorDialog({
     <Dialog
       opened
       sheet
+      hold={busy}
       onClose={onClose}
       title={t('team.deleteTitle', { name: colleague.name })}
       problem={problem === null ? undefined : t(PROBLEM[problem])}
