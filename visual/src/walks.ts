@@ -105,6 +105,8 @@ type WalkScreen = {
   question: string;
   /** Set when the screen is about the menu of pages, so its words keep the menu. */
   navigation?: true;
+  /** A screen that exists at one width (a phone's sheet, a tablet-up menu): its scene runs at that device's width alone, and the page shows it there whatever the person's own device. */
+  device?: Device;
 } & (
   | {
       /** The mock's screen and state it shows: piece 1's screens. */
@@ -1893,8 +1895,12 @@ export const WALKS: Walk[] = [
         id: 'staff-45-chip-sheet',
         number: 45,
         path: 'main',
-        // a phone's sheet is drawn by the walk's own pictures below 768; this page draws the list a PC and a tablet get
-        scene: { path: '/staff' },
+        // the sheet exists on a phone alone: the screen is drawn at the phone's width, the chip pressed
+        device: 'phone',
+        scene: {
+          path: '/staff',
+          steps: [{ press: 'staff.filterDepartment' }, { see: 'staff.filterDepartment' }],
+        },
         sentence: {
           en: 'On a phone, the department chip pressed: its sheet of one choice a department, each with its count, “all” first and “no department” last',
           vi: 'Trên điện thoại, bấm chip phòng ban: bảng chọn mỗi phòng ban một dòng kèm số người, “tất cả” đầu tiên và “chưa có phòng ban” cuối cùng',
@@ -3132,7 +3138,7 @@ export const WALKS: Walk[] = [
 type DrawnState = MockScreen['states'][number];
 
 /** A scene as the build draws it: the screen it is, in the walk it is in. */
-export type DrawnScene = { id: string; walk: string; scene: Scene };
+export type DrawnScene = { id: string; walk: string; scene: Scene; device?: Device };
 
 /** What a walk screen draws: a state of the mock, or a scene of the app. */
 export type Drawn = DrawnState | DrawnScene;
@@ -3147,7 +3153,12 @@ export function resolveDrawn(walks: readonly Walk[], mock: readonly MockScreen[]
   for (const walk of walks) {
     for (const screen of walk.screens) {
       if (screen.scene) {
-        drawn.set(`${walk.id}:${screen.id}`, { id: screen.id, walk: walk.id, scene: screen.scene });
+        drawn.set(`${walk.id}:${screen.id}`, {
+          id: screen.id,
+          walk: walk.id,
+          scene: screen.scene,
+          ...(screen.device && { device: screen.device }),
+        });
         continue;
       }
       const found = mock

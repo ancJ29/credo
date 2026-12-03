@@ -68,6 +68,17 @@ describe('the walks', () => {
     expect('scene' in states.get('admin-setup:1-sign-in')!).toBe(false);
   });
 
+  it('A screen that exists at one width names its device, and its scene is drawn at that width', () => {
+    const named = WALKS.flatMap((walk) => walk.screens).filter((screen) => screen.device);
+    const states = resolveDrawn(WALKS, SCREENS);
+
+    expect(named.map((screen) => [screen.id, screen.device])).toEqual([
+      ['staff-45-chip-sheet', 'phone'],
+    ]);
+    expect(states.get('admin-staff:staff-45-chip-sheet')).toMatchObject({ device: 'phone' });
+    expect(states.get('admin-staff:staff-1-list')).not.toHaveProperty('device');
+  });
+
   it('One it lacks stops the build, naming it', () => {
     const lacking = (screen: number, state: string): Walk[] => [
       {

@@ -303,6 +303,7 @@ export async function captureWalks(input: {
         path: screen.path,
         sentence: screen.sentence,
         question: { en: screen.question, vi: vietnamese },
+        ...(screen.device && { device: screen.device }),
         version: versionOf(css, markup),
       });
     }

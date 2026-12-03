@@ -197,6 +197,23 @@ describe('the walks page’s capture', () => {
     expect(pool).toEqual(['A', 'B']);
   });
 
+  it('hands the page the one device a screen names, and none for a screen that names none', async () => {
+    const walks = [screenWalk('w', 's1', { device: 'phone' }), screenWalk('w', 's2')];
+    walks[0].screens.push(walks[1].screens[0]);
+    const captured = await captureWalks({
+      walks: [walks[0]],
+      drawn: new Map([
+        ['w:s1', {} as Drawn],
+        ['w:s2', {} as Drawn],
+      ]),
+      drawing: { draw: () => '<p>x</p>' },
+      questions: { 'Q s1?': 'H s1?', 'Q s2?': 'H s2?' },
+      css: CSS,
+    });
+    expect(captured.walks[0].screens.map((screen) => screen.device)).toEqual(['phone', undefined]);
+    expect(captured.walks[0].screens[1]).not.toHaveProperty('device');
+  });
+
   it('draws every screen in both languages, asks for navigation where the walk says so, and stops on a question with no Vietnamese', async () => {
     const seen: string[] = [];
     const walks = [screenWalk('w', 's1', { navigation: true }), screenWalk('w', 's2')];

@@ -6,7 +6,8 @@ import { act, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { SceneView } from './scene';
 import type { Limits } from './steps';
-import type { Drawn, DrawnScene } from './walks';
+import { viewport } from './dom';
+import { DEVICE_WIDTH, type Drawn, type DrawnScene } from './walks';
 
 const ELEMENT = 1;
 const TEXT = 3;
@@ -105,7 +106,7 @@ const SCENE_FOR = 30_000;
  * and the fake's answers come between its renders, not inside one `act`.
  */
 export async function drawnSceneWords(
-  { id, walk, scene }: DrawnScene,
+  { id, walk, scene, device }: DrawnScene,
   language: Language,
   options: { navigation?: boolean; limits?: Limits; endsIn?: number } = {},
 ): Promise<string[]> {
@@ -115,6 +116,8 @@ export async function drawnSceneWords(
   const env = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean };
   const before = env.IS_REACT_ACT_ENVIRONMENT;
   env.IS_REACT_ACT_ENVIRONMENT = false;
+  // a screen that names its device is drawn at that width alone: the app's own width queries read it
+  viewport.width = device ? DEVICE_WIDTH[device] : null;
   try {
     root.render(
       <Stage colour={DEMO_CONFIG.colour} language={language} scheme="light" test path={scene.path}>
@@ -138,6 +141,7 @@ export async function drawnSceneWords(
       await new Promise((resolve) => setTimeout(resolve, LOOK_EVERY));
     }
   } finally {
+    viewport.width = null;
     env.IS_REACT_ACT_ENVIRONMENT = before;
     act(() => root.unmount());
     container.remove();
