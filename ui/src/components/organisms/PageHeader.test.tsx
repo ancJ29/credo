@@ -1,8 +1,10 @@
 import { MantineProvider } from '@mantine/core';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { draw } from '../../../tests/render';
+import { atWidth } from '../../../tests/width';
 import { PageHeader } from './PageHeader';
 
 describe('PageHeader', () => {
@@ -132,5 +134,95 @@ describe('PageHeader', () => {
 
     expect(tablet).toContain('.row > .text {');
     expect(tablet).not.toMatch(/^\s*\.text \{/m);
+  });
+
+  it('3: given a way back, a PC draws it as a link above the title, with the acts beside the title and its picture before it', () => {
+    draw(
+      <PageHeader
+        title="Add passkey"
+        back={{ href: '/more', children: 'More' }}
+        actions={<button>Add</button>}
+        lead={<span data-testid="pic" />}
+        phoneAct={<button>Phone add</button>}
+      />,
+    );
+
+    const link = screen.getByRole('link', { name: 'More' });
+    const title = screen.getByRole('heading', { name: 'Add passkey' });
+    expect(link.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Add' })).toBeDefined();
+    expect(screen.getByTestId('pic')).toBeDefined();
+  });
+
+  it('3: on a phone the way back, the title and the main act are one 44 px title row, and the PC acts are not drawn twice', () => {
+    atWidth('phone');
+    draw(
+      <PageHeader
+        title="Add passkey"
+        back={{ href: '/more', children: 'More' }}
+        actions={<button>Add</button>}
+        phoneAct={<button>Phone add</button>}
+      />,
+    );
+
+    const title = screen.getByRole('heading', { name: 'Add passkey' });
+    const row = title.closest('.mantine-Group-root')!.parentElement!;
+    expect(within(row).getByRole('link', { name: 'More' })).toBeDefined();
+    expect(within(row).getByRole('button', { name: 'Phone add' })).toBeDefined();
+    expect(screen.queryByRole('button', { name: 'Add' })).toBeNull();
+    expect(screen.getAllByRole('heading')).toHaveLength(1);
+  });
+
+  it('3: on a phone the status, the line and the acts without a phone act stay under the title row, the title not drawn again', () => {
+    atWidth('phone');
+    draw(
+      <PageHeader
+        title="Staff member"
+        back={{ href: '/staff', children: 'Staff' }}
+        subtitle="NV-001"
+        status="inactive"
+        actions={<button>Edit</button>}
+      />,
+    );
+
+    expect(screen.getAllByRole('heading', { name: 'Staff member' })).toHaveLength(1);
+    expect(screen.getByText('NV-001')).toBeDefined();
+    expect(document.querySelector('[data-status="inactive"]')).not.toBeNull();
+    expect(screen.getByRole('button', { name: 'Edit' })).toBeDefined();
+  });
+
+  it('3: on a phone a way back with nothing else to say is the title row alone, and with a picture it stays a link above', () => {
+    atWidth('phone');
+    const bare = draw(
+      <PageHeader title="Add passkey" back={{ href: '/more', children: 'More' }} />,
+    );
+    expect(screen.getAllByRole('heading')).toHaveLength(1);
+    bare.unmount();
+    draw(
+      <PageHeader
+        title="Staff member"
+        back={{ href: '/staff', children: 'Staff' }}
+        lead={<span data-testid="pic" />}
+      />,
+    );
+    expect(screen.getByRole('link', { name: 'Staff' }).textContent).toBe('Staff');
+    expect(screen.getByTestId('pic')).toBeDefined();
+  });
+
+  it('3: titleless draws what stands under a title already drawn, and only a chip or tags in place of its heading', () => {
+    draw(<PageHeader title="Hidden" titleless subtitle="Line" tags={<i data-testid="tag" />} />);
+    expect(screen.queryByRole('heading')).toBeNull();
+    expect(screen.getByText('Line')).toBeDefined();
+    expect(screen.getByTestId('tag')).toBeDefined();
+  });
+
+  it('3: titleless with a chip alone draws the chip, and with only a line draws only the line', () => {
+    const chip = draw(<PageHeader title="Hidden" titleless status="inactive" />);
+    expect(screen.queryByRole('heading')).toBeNull();
+    expect(document.querySelector('[data-status="inactive"]')).not.toBeNull();
+    chip.unmount();
+    draw(<PageHeader title="Hidden" titleless subtitle="Only a line" />);
+    expect(screen.getByText('Only a line')).toBeDefined();
+    expect(document.querySelector('[data-status]')).toBeNull();
   });
 });

@@ -23,6 +23,7 @@ import { type PageProps, refusal, useLoad } from '../page';
 import { PermissionEditor } from './PermissionEditor';
 import { SaveBar } from '../components/organisms/SaveBar';
 import { SettingsSection } from '../components/atoms/SettingsSection';
+import { settingsAddress } from '../settingsGroups';
 import classes from './settings.module.css';
 import {
   draftOf as fieldsDraftOf,
@@ -235,7 +236,10 @@ function StaffForm({ setup, people, saving, outcome, onSave, onRefused, onReload
   return (
     <form onSubmit={submit} noValidate>
       <Stack gap="lg">
-        <PageHeader title={t('settings.titleIn', { group: t('settings.group.staff.name') })} />
+        <PageHeader
+          title={t('settings.titleIn', { group: t('settings.group.staff.name') })}
+          back={{ href: settingsAddress(), children: t('settings.title') }}
+        />
         {outcome === 'saved' && <FormMessage kind="saved">{t('setup.saved')}</FormMessage>}
         {outcome === 'failed' && <FormMessage kind="error">{t('setup.saveFailed')}</FormMessage>}
         {outcome === 'refused' && <FormMessage kind="error">{t('setup.saveRefused')}</FormMessage>}

@@ -1,7 +1,6 @@
 import { Stack, Text } from '@mantine/core';
 import { type ReactNode, type SubmitEvent, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import { BackLink } from '../components/atoms/BackLink';
 import { FormMessage } from '../components/molecules/FormMessage';
 import { PageHeader } from '../components/organisms/PageHeader';
 import { SaveBar } from '../components/organisms/SaveBar';
@@ -19,7 +18,7 @@ export function useSavedFades(outcome: string | null, clear: (outcome: null) => 
 
 /**
  * A page of ticks saved as the root's settings are, as the operator draws the staff record's items
- * and a company's sign-in methods: the way back above the title, the intro as its subtitle, the
+ * and a company's sign-in methods: the way back (above the title, and on a phone in its one title row), the intro as its subtitle, the
  * "Saved" mark by the title for a few seconds after a save, what the last save said, then the ticks
  * in the settings' column, and the save bar at the foot while a tick differs from what is saved.
  * The ticks are the caller's, and so are the words.
@@ -53,9 +52,9 @@ export function TicksPage({
   const { t } = useTranslation();
   return (
     <Stack gap="lg">
-      <BackLink {...back} />
       <PageHeader
         title={title}
+        back={back}
         subtitle={intro}
         actions={
           saved && (

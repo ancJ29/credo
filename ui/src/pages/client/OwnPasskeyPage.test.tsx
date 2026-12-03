@@ -17,19 +17,6 @@ afterEach(() => vi.restoreAllMocks());
 beforeEach(hideByWidthNow);
 
 describe('19: the add-a-passkey page', () => {
-  it('draws its phone head and its PC head both, and the stylesheet hides one, so the first paint is the right one', async () => {
-    openApp('/passkey', { as: person('EMP-0002').code });
-    await opened();
-
-    const [phone, pc] = screen.getAllByRole('heading', {
-      level: 2,
-      name: words.ownPasskey.title,
-      hidden: true,
-    });
-    expect(phone.closest('.mantine-hidden-from-sm')).not.toBeNull();
-    expect(pc.closest('.mantine-visible-from-sm')).not.toBeNull();
-  });
-
   it('asks its options as it opens, says what a passkey is and that the password stays, and one press adds the passkey and says how to use it', async () => {
     const { api } = openApp('/passkey', { as: person('EMP-0002').code });
 

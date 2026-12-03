@@ -225,10 +225,10 @@ describe('the landing', () => {
 });
 
 describe('a group that keeps its own record', () => {
-  it('draws its own page, under a link back, for the one it allows', () => {
+  it('draws its own page, which draws its own way back, for the one it allows', () => {
     page({ group: 'staff', apart: pageProps(ROOT) });
 
-    expect(screen.getByRole('link', { name: words.title }).getAttribute('href')).toBe('/settings');
+    expect(screen.queryByRole('link', { name: words.title })).toBeNull();
     expect(screen.getByText('the staff page')).toBeTruthy();
   });
 
@@ -241,6 +241,7 @@ describe('a group that keeps its own record', () => {
       screen.getByRole('heading', { level: 2, name: DICTIONARIES.en.forbidden.title }),
     ).toBeTruthy();
     expect(screen.queryByText('the staff page')).toBeNull();
+    expect(screen.getByRole('link', { name: words.title }).getAttribute('href')).toBe('/settings');
     unmount();
 
     page({ group: 'staff' });
