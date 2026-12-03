@@ -18,6 +18,7 @@ import { PageState } from '../../components/organisms/PageState';
 import { GroupedList, type RowGroup } from '../../components/organisms/GroupedList';
 import { ListHead } from '../../components/organisms/ListHead';
 import { PickerSheet, type PickerChoice } from '../../components/organisms/PickerSheet';
+import { FilterBar, type BarFilter } from '../../components/molecules/FilterBar';
 import { FilterChips } from '../../components/molecules/FilterChips';
 import { Pager } from '../../components/molecules/Pager';
 import { PAGE_SIZE } from '../../design-system/tokens';
@@ -39,7 +40,6 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import { PageShell } from '../../parts/PageShell';
-import classes from './staffList.module.css';
 import { CopyAge } from '../../parts/CopyAge';
 import type { PageProps } from '../../page';
 import { putDoc, useCopy } from '../../copies';
@@ -449,7 +449,6 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
     <SearchBox
       label={t('staff.search')}
       hint={t('staff.searchPlaceholder')}
-      className={classes.search}
       typed={typed}
       onType={setTyped}
       onSearch={(q) => narrow({ q })}
@@ -491,35 +490,62 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
       />
     );
   };
-  const selects = (
-    <>
-      <NativeSelect
-        {...named(t('staff.status'))}
-        value={criteria.status}
-        onChange={(event) => narrow({ status: event.currentTarget.value as Status })}
-        data={[
-          { value: 'active', label: t('staff.statusActive') },
-          { value: 'inactive', label: t('staff.statusInactive') },
-          { value: 'all', label: t('staff.statusAll') },
-        ]}
-      />
-      {unitFilter(
+  // The wide row's filters, in the bar's order: status and department stay in the row; the position sits in the row from a PC and in "Thêm" below it; each of the company's choice fields (drawn below a PC only) sits in "Thêm".
+  const barFilters: BarFilter[] = [
+    {
+      key: 'status',
+      label: t('staff.status'),
+      set: false,
+      row: 'always',
+      control: (
+        <NativeSelect
+          {...named(t('staff.status'))}
+          value={criteria.status}
+          onChange={(event) => narrow({ status: event.currentTarget.value as Status })}
+          data={[
+            { value: 'active', label: t('staff.statusActive') },
+            { value: 'inactive', label: t('staff.statusInactive') },
+            { value: 'all', label: t('staff.statusAll') },
+          ]}
+        />
+      ),
+    },
+    {
+      key: 'department',
+      label: t('staff.filterDepartment'),
+      set: criteria.department !== '',
+      row: 'always',
+      control: unitFilter(
         t('staff.filterDepartment'),
         t('staff.filterAllDepartments'),
         'department',
         setup.departments,
         t('staff.noDepartment'),
-      )}
-      {unitFilter(
+      ),
+    },
+    {
+      key: 'position',
+      label: t('staff.filterPosition'),
+      set: criteria.position !== '',
+      row: 'wide',
+      control: unitFilter(
         t('staff.filterPosition'),
         t('staff.filterAllPositions'),
         'position',
         setup.positions,
         t('staff.noPosition'),
-      )}
-      {!wide && choices.map(choiceSelect)}
-    </>
-  );
+      ),
+    },
+    ...(wide
+      ? []
+      : choices.map((field): BarFilter => ({
+          key: field.key,
+          label: field.label[language],
+          set: (criteria.values[field.key] ?? []).length > 0,
+          row: 'never',
+          control: choiceSelect(field),
+        }))),
+  ];
 
   // A phone's filter chips: the department, the position, then each of the company's choice fields shown in the list, then what only a PC's headings can set. A filter with nothing to choose from is not drawn. Each choice's count keeps every other narrowing.
   const [picking, setPicking] = useState<{ key: string; opened: boolean } | null>(null);
@@ -904,10 +930,7 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
         <>
           {!nobody && (
             <Stack gap="xs">
-              <div className={classes.filters}>
-                {searchBox}
-                {selects}
-              </div>
+              <FilterBar search={searchBox} filters={barFilters} />
               {!wide && extraChips.length > 0 && pillsOf(extraChips)}
             </Stack>
           )}

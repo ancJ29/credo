@@ -650,6 +650,8 @@ export const en = {
     deleted: 'Staff member {{name}} deleted.',
     call: 'Call',
     filters: 'Filters',
+    filterMore: 'More',
+    filterMoreSet: 'Filters set: {{count}}',
     filtersNone: 'No filters applied',
     filtersSet: '{{count}} filters applied',
     viewQuick: 'Quick view',
