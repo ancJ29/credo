@@ -139,7 +139,7 @@ export function RootPasswordPage({ api, passkeys, onSignedOut }: Props) {
                   onChange={(event) => setTyped({ ...typed, again: event.currentTarget.value })}
                 />
                 <Text {...TYPE.caption}>
-                  {t('operator.rootEmptyHint')} {t('operator.rootTouch')}
+                  {t('operator.rootEmptyHint')} {t('passkey.willAsk')}
                 </Text>
                 <ActionRow>
                   <ActionButton meaning="main" submit busy={busy}>

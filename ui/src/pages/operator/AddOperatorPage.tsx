@@ -104,7 +104,7 @@ export function AddOperatorPage({ api, passkeys, onSignedOut }: Props) {
               value={name}
               onChange={(event) => setName(event.currentTarget.value)}
             />
-            <Text {...TYPE.caption}>{t('team.touch')}</Text>
+            <Text {...TYPE.caption}>{t('passkey.willAsk')}</Text>
             <ActionRow>
               <ActionButton meaning="main" submit busy={busy}>
                 {t('team.make')}

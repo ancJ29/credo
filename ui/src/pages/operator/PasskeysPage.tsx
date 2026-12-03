@@ -47,8 +47,7 @@ export function PasskeysPage({ api, passkeys, onSignedOut }: Props) {
   const [renaming, setRenaming] = useState<PasskeyItem | null>(null);
 
   /** The name a passkey reads by: its own, else the day it was added. */
-  const nameOf = (passkey: PasskeyItem) =>
-    passkey.name ?? t('passkey.keyOf');
+  const nameOf = (passkey: PasskeyItem) => passkey.name ?? t('passkey.keyOf');
 
   async function rename(passkey: PasskeyItem, name: string) {
     try {

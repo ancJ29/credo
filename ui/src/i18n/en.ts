@@ -186,7 +186,8 @@ export const en = {
     newTitle: 'Create client',
     code: 'Client code',
     codePlaceholder: 'e.g. minh-phat',
-    codeHint: '3–32 characters: lowercase letters, numbers, hyphens, starting with a letter. Cannot be changed later.',
+    codeHint:
+      '3–32 characters: lowercase letters, numbers, hyphens, starting with a letter. Cannot be changed later.',
     companyName: 'Company name',
     make: 'Create client',
     box: 'Server host',
@@ -224,7 +225,6 @@ export const en = {
     rootCodeHint: 'Client code: {{code}}',
     rootCodeWrong: 'Incorrect client code.',
     rootEmptyHint: 'Leave blank to auto-generate a secure one-time password.',
-    rootTouch: 'Passkey required to update password.',
     rootSet: 'Update root password',
     rootFailed: "Password wasn't updated. The previous password remains active; please try again.",
     rootMadeTitle: 'New root password generated',
@@ -269,7 +269,6 @@ export const en = {
       'Permanently delete {{name}} and all associated records (users, orders, deliveries, photos, and settings).',
     deleteClientCodeLabel: 'Type client code to confirm deletion',
     deleteClientCodeHint: 'Client code: {{code}}',
-    deleteClientTouch: 'Passkey required to confirm deletion.',
     undoneTitle: 'This cannot be undone',
     deleteClientMake: 'Delete client and all data',
     deleteClientLeft: 'Deleting… {{count}} records remaining. Please keep this page open.',
@@ -286,7 +285,6 @@ export const en = {
     moveBox: 'Target server',
     moveBoxHint: 'Select the server to transfer records to.',
     moveNoBox: 'No alternative server available for migration.',
-    moveTouch: 'Passkey required to start migration.',
     moveMake: 'Start migration',
     moveWait: 'Workspace paused for migration. Next phase in {{count}}s. Keep this page open.',
     moveSwitched:
@@ -357,7 +355,6 @@ export const en = {
     nameLabel: 'Operator name',
     nameHint: '1–60 characters, not the same as another name.',
     nameInvalid: 'Enter a valid name between 1 and 60 characters.',
-    touch: 'Passkey required to add operator.',
     make: 'Create operator invite',
     taken: 'An operator with this name already exists. Please choose a different name.',
     failed: "Couldn't add operator. Please check the list and try again.",
@@ -375,7 +372,6 @@ export const en = {
     linkIntroActive:
       'For {{name}}, who lost their passkeys. Creating this link invalidates earlier links and resets existing passkeys upon enrollment.',
     linkIntroInvited: 'Earlier invite links stop working at once.',
-    linkTouch: 'Passkey required to generate invite link.',
     linkMake: 'Generate link',
     linkMadeTitle: 'New invite link generated',
     linkMadeIntro:
@@ -383,7 +379,6 @@ export const en = {
     linkFailed: "Couldn't generate invite link. Please try again.",
     deleteTitle: 'Remove {{name}}',
     deleteIntro: 'Revokes all passkeys, invites and sessions. Operators this person added stay.',
-    deleteTouch: 'Passkey required to confirm removal.',
     deleteMake: 'Remove operator',
     undoneTitle: 'This cannot be undone',
     deleteFailed: "Couldn't remove operator. Please check the directory and try again.",
@@ -434,6 +429,7 @@ export const en = {
       'This device already has an active passkey. Add a passkey on another device or a hardware security key.',
     addFailed: "Couldn't register passkey. Please try again.",
     removeFailed: "Couldn't delete passkey. Please try again.",
+    willAsk: 'Your passkey will be asked to confirm.',
   },
   services: {
     intro: 'System architecture status. Page auto-refreshes every minute while active.',

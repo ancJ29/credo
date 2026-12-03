@@ -872,9 +872,7 @@ function Confirm({ erase }: { erase: boolean }) {
               value={typed}
               onChange={(event) => setTyped(event.currentTarget.value)}
             />
-            <Text {...TYPE.caption}>
-              {t(erase ? 'operator.deleteClientTouch' : 'operator.rootTouch')}
-            </Text>
+            <Text {...TYPE.caption}>{t('passkey.willAsk')}</Text>
             <ActionRow>
               <ActionButton
                 meaning={erase ? 'danger' : 'main'}

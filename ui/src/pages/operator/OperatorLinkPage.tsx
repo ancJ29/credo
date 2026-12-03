@@ -102,7 +102,7 @@ export function OperatorLinkPage({ api, passkeys, onSignedOut }: Props) {
           {problem !== null && <FormMessage kind="error">{t(PROBLEM[problem])}</FormMessage>}
           <Panel>
             <Stack gap="lg">
-              <Text {...TYPE.caption}>{t('team.linkTouch')}</Text>
+              <Text {...TYPE.caption}>{t('passkey.willAsk')}</Text>
               <ActionRow>
                 <ActionButton meaning="main" busy={busy} onClick={() => void give()}>
                   {t('team.linkMake')}

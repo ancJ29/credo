@@ -185,7 +185,8 @@ export const vi: Dictionary = {
     newTitle: 'Tạo công ty mới',
     code: 'Mã công ty',
     codePlaceholder: 'Ví dụ: minh-phat',
-    codeHint: '3–32 ký tự: chữ thường, số, dấu gạch ngang, bắt đầu bằng chữ cái. Không đổi được sau.',
+    codeHint:
+      '3–32 ký tự: chữ thường, số, dấu gạch ngang, bắt đầu bằng chữ cái. Không đổi được sau.',
     companyName: 'Tên công ty',
     make: 'Tạo công ty',
     box: 'Máy chủ lưu trữ',
@@ -223,7 +224,6 @@ export const vi: Dictionary = {
     rootCodeHint: 'Mã công ty: {{code}}',
     rootCodeWrong: 'Mã công ty không chính xác.',
     rootEmptyHint: 'Để trống để hệ thống tự tạo mật khẩu ngẫu nhiên dùng một lần.',
-    rootTouch: 'Cần xác thực khóa truy cập để đổi mật khẩu.',
     rootSet: 'Cập nhật mật khẩu tài khoản root',
     rootFailed: 'Chưa cập nhật được mật khẩu. Mật khẩu cũ vẫn còn hiệu lực; vui lòng thử lại.',
     rootMadeTitle: 'Đã tạo mật khẩu mới cho tài khoản root',
@@ -267,7 +267,6 @@ export const vi: Dictionary = {
       'Xóa vĩnh viễn {{name}} cùng toàn bộ dữ liệu liên quan (nhân viên, đơn hàng, giao hàng, hình ảnh và cài đặt).',
     deleteClientCodeLabel: 'Nhập mã công ty để xác nhận xóa',
     deleteClientCodeHint: 'Mã công ty: {{code}}',
-    deleteClientTouch: 'Cần xác thực khóa truy cập để xác nhận xóa.',
     undoneTitle: 'Thao tác này không thể hoàn tác',
     deleteClientMake: 'Xóa vĩnh viễn công ty và toàn bộ dữ liệu',
     deleteClientLeft: 'Đang xóa… còn {{count}} bản ghi. Vui lòng giữ trang này mở.',
@@ -284,7 +283,6 @@ export const vi: Dictionary = {
     moveBox: 'Máy chủ đích',
     moveBoxHint: 'Chọn máy chủ để chuyển dữ liệu sang.',
     moveNoBox: 'Không có máy chủ thay thế nào khả dụng để chuyển đổi.',
-    moveTouch: 'Cần xác thực khóa truy cập để bắt đầu chuyển đổi.',
     moveMake: 'Bắt đầu chuyển đổi',
     moveWait:
       'Tạm ngưng hệ thống để chuyển đổi. Bước tiếp theo sau {{count}} giây. Vui lòng giữ trang này mở.',
@@ -356,7 +354,6 @@ export const vi: Dictionary = {
     nameLabel: 'Tên quản trị viên',
     nameHint: '1–60 ký tự, không trùng tên khác.',
     nameInvalid: 'Vui lòng nhập tên hợp lệ từ 1 đến 60 ký tự.',
-    touch: 'Cần xác thực khóa truy cập để thêm quản trị viên.',
     make: 'Tạo lời mời quản trị viên',
     taken: 'Đã có quản trị viên mang tên này. Vui lòng chọn tên khác.',
     failed: 'Không thể thêm quản trị viên. Vui lòng kiểm tra danh sách và thử lại.',
@@ -374,15 +371,14 @@ export const vi: Dictionary = {
     linkIntroActive:
       'Dành cho {{name}} bị mất khóa truy cập. Tạo đường dẫn này sẽ vô hiệu hóa các đường dẫn cũ và đặt lại khóa truy cập khi đăng ký.',
     linkIntroInvited: 'Các đường dẫn mời trước đó sẽ hết hiệu lực ngay.',
-    linkTouch: 'Cần xác thực khóa truy cập để tạo đường dẫn mời.',
     linkMake: 'Tạo đường dẫn',
     linkMadeTitle: 'Đã tạo đường dẫn mời mới',
     linkMadeIntro:
       'Gửi đường dẫn này cho {{name}}. Các khóa truy cập cũ sẽ bị hủy khi đường dẫn này được đăng ký.',
     linkFailed: 'Không thể tạo đường dẫn mời. Vui lòng thử lại.',
     deleteTitle: 'Xóa quản trị viên {{name}}',
-    deleteIntro: 'Thu hồi mọi khóa truy cập, lời mời và phiên đăng nhập. Quản trị viên do người này thêm vẫn được giữ.',
-    deleteTouch: 'Cần xác thực khóa truy cập để xác nhận xóa.',
+    deleteIntro:
+      'Thu hồi mọi khóa truy cập, lời mời và phiên đăng nhập. Quản trị viên do người này thêm vẫn được giữ.',
     deleteMake: 'Xóa quản trị viên',
     undoneTitle: 'Thao tác này không thể hoàn tác',
     deleteFailed: 'Không thể xóa quản trị viên. Vui lòng kiểm tra danh sách và thử lại.',
@@ -434,6 +430,7 @@ export const vi: Dictionary = {
       'Thiết bị này đã có khóa truy cập hoạt động. Hãy thêm khóa trên thiết bị khác hoặc khóa bảo mật phần cứng.',
     addFailed: 'Không thể đăng ký khóa truy cập. Vui lòng thử lại.',
     removeFailed: 'Không thể xóa khóa truy cập. Vui lòng thử lại.',
+    willAsk: 'Sẽ hỏi khóa truy cập để xác nhận.',
   },
   services: {
     intro: 'Trạng thái kiến trúc hệ thống. Trang tự động làm mới mỗi phút khi đang mở.',
