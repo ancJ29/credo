@@ -1390,8 +1390,7 @@ describe('the list and its address', () => {
     await user.type(screen.getByRole('textbox', { name: words.column.formula }), '>31/12/2030');
     await user.click(screen.getByRole('button', { name: words.column.apply }));
     expect(await screen.findByText(words.staff.noMatch)).toBeTruthy();
-    // the clear by the filters comes first; the foot's, which F8 takes away, follows it
-    await user.click(screen.getAllByRole('button', { name: words.staff.filtersClear })[0]);
+    await user.click(screen.getAllByRole('button', { name: words.staff.filtersClear }).at(-1)!);
     await screen.findAllByText('Nguyễn Thị Lan');
     expect(address()).toBe('/staff?{"o":"-name"}');
     expect(shownNames()[0]).toBe('Võ Thanh Tùng');
@@ -1528,8 +1527,7 @@ describe('the list and its address', () => {
     ).toBeTruthy();
     expect(screen.queryByText(/Staff A → Z/)).toBeNull();
 
-    // the clear by the filters comes first; the foot's, which F8 takes away, follows it
-    await user.click(screen.getAllByRole('button', { name: words.staff.filtersClear })[0]);
+    await user.click(screen.getByRole('button', { name: words.staff.filtersClear }));
     await waitFor(() => expect(address()).toBe('/staff?{"o":"name"}'));
   });
 

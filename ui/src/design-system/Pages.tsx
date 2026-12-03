@@ -343,14 +343,13 @@ function Filtered() {
   );
 }
 
-/** The staff list as the staff page draws it: the title with its count under it, the filters, the records at the width of the frame it stands in (the table, the rows or the cards) with the note under them, and the quick view over it when `quickView` says so. */
+/** The staff list as the staff page draws it: the title, the filters, the records at the width of the frame it stands in (the table, the rows or the cards) with the note under them, and the quick view over it when `quickView` says so. */
 function StaffList({ quickView }: { quickView?: boolean }) {
   const { t } = useTranslation();
   return (
     <Stack p="md">
       <PageShell
         title={t('staff.title')}
-        subtitle={t('staff.summary', { working: 24, left: 2 })}
         status="ready"
         actions={
           <ActionRow>

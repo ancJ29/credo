@@ -109,7 +109,7 @@ export function StaffRecords({ plain }: { plain?: boolean }) {
         { heading: t('staff.colPhone'), oneLine: true },
       ]}
       items={items}
-      note={[t('staff.noteShown', { shown: items.length, total: 26 }), t('staff.noteLeftLast')]}
+      note={[t('staff.noteLeftLast')]}
     />
   );
 }

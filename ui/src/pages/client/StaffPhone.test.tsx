@@ -65,9 +65,6 @@ describe('the staff list on a phone', () => {
     expect(screen.queryByRole('heading', { level: 2 })).toBeNull();
     await user.type(box, 'hung');
     expect(people()).toEqual(['TH' + 'Trần Văn HùngNhân viên · “Hùng T.”']);
-    expect(
-      screen.getByText(words.staff.shownOf.replace('{{shown}}', '1').replace('{{total}}', '7')),
-    ).toBeTruthy();
 
     await user.click(screen.getByRole('button', { name: words.parts.cancel }));
     expect(screen.queryByRole('textbox')).toBeNull();
@@ -342,16 +339,14 @@ describe('the staff list on a phone', () => {
     );
   });
 
-  it('while anything narrows, the foot says how many of the people in this status show and “Clear filters” clears the chips and the search, never the status', async () => {
+  it('while anything narrows, the first chip “Clear filters” clears the chips and the search, never the status', async () => {
     await phone(
       '/staff?status=inactive&department=' + DEMO_STAFF_SETUP.departments[0].id + '&q=huy',
     );
 
-    expect(
-      screen.getByText(words.staff.shownOf.replace('{{shown}}', '1').replace('{{total}}', '1')),
-    ).toBeTruthy();
-    // the clear by the filters comes first; the foot's, which F8 takes away, follows it
-    await user.click(screen.getAllByRole('button', { name: words.staff.filtersClear })[0]);
+    // the clear chip leads the row, and no foot counts the people
+    expect(screen.getAllByRole('button', { name: words.staff.filtersClear })).toHaveLength(1);
+    await user.click(screen.getByRole('button', { name: words.staff.filtersClear }));
 
     expect(screen.queryByRole('textbox')).toBeNull();
     expect(chip(words.staff.filterDepartment).getAttribute('data-set')).toBe('false');
@@ -364,8 +359,8 @@ describe('the staff list on a phone', () => {
 
     expect(screen.getByText(words.staff.noMatch)).toBeTruthy();
     expect(screen.queryByRole('heading', { level: 3 })).toBeNull();
-    // the clear by the filters comes first; the foot's, which F8 takes away, follows it
-    await user.click(screen.getAllByRole('button', { name: words.staff.filtersClear })[0]);
+    // the chip leads the row and the empty state has its own: both clear
+    await user.click(screen.getAllByRole('button', { name: words.staff.filtersClear }).at(-1)!);
 
     await waitFor(() => expect(people()).toHaveLength(7));
     expect(screen.queryByRole('textbox')).toBeNull();
@@ -419,8 +414,7 @@ describe('the staff list on a phone', () => {
 
     expect(screen.getByText(words.staff.noMatch)).toBeTruthy();
     expect(screen.queryByText(words.staff.noLocked)).toBeNull();
-    // the clear by the filters comes first; the foot's, which F8 takes away, follows it
-    await user.click(screen.getAllByRole('button', { name: words.staff.filtersClear })[0]);
+    await user.click(screen.getAllByRole('button', { name: words.staff.filtersClear }).at(-1)!);
 
     await waitFor(() => expect(people()).toEqual(['HHHoàng Gia HuyNhân viên']));
     expect(chip(words.staff.filterDepartment).getAttribute('data-set')).toBe('false');

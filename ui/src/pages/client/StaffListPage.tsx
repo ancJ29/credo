@@ -8,7 +8,7 @@ import {
   type StaffSetup,
   staffConfig,
 } from '@credo/shared';
-import { Group, MultiSelect, Pill, Select, Stack, Text } from '@mantine/core';
+import { Group, MultiSelect, Pill, Select, Stack } from '@mantine/core';
 import { useWide } from '../../useWide';
 import { usePhone } from '../../usePhone';
 import { ColumnMenu } from '../../components/molecules/ColumnMenu';
@@ -76,7 +76,7 @@ import {
 } from '../../staffFilter';
 import { parseFormula } from '../../formula';
 import { columnsKey } from '../../columnsKey';
-import { ICON_SIZES, TYPE, WEIGHTS } from '../../design-system/tokens';
+import { ICON_SIZES } from '../../design-system/tokens';
 import { emailActKey } from '../../parts/emailAct';
 import { ActionButton } from '../../components/atoms/ActionButton';
 import { PersonAvatar } from '../../components/atoms/PersonAvatar';
@@ -188,7 +188,6 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
   const [more, setMore] = useState({ address: '', count: 0 });
   const extra = more.address === params.toString() ? more.count : 0;
   const rowsShown = PAGE_SIZE * (1 + extra);
-  const working = everyone.filter((person) => !person.archived).length;
 
   const client = useQueryClient();
   const navigate = useNavigate();
@@ -668,17 +667,13 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
   const picked = picking && [...phoneChips, statusChip].find((chip) => chip.key === picking.key);
   const phoneNarrowed =
     phoneChips.some((chip) => chip.value !== undefined) || criteria.q.trim() !== '';
-  // Above a phone: the same foot as a phone's, while the search, a department, a position, a value or a formula narrows (never the status or the sort).
+  // Above a phone: the clear button by the filters is drawn while the search, a department, a position, a value or a formula narrows (never the status or the sort).
   const narrowed =
     criteria.q.trim() !== '' ||
     criteria.department !== '' ||
     criteria.position !== '' ||
     Object.values(criteria.values).some((chosen) => chosen.length > 0) ||
     Object.values(criteria.formulas).some((typed) => typed.trim() !== '');
-  // The foot: the shown over everyone in the status chosen (every person under "all").
-  const inStatus = everyone.filter(
-    (person) => seen.status === 'all' || person.archived === (seen.status === 'inactive'),
-  ).length;
   // The groups' rows as far as the phone shows (in the groups' order); a group's header keeps its whole count, and one whose rows all lie past the cut is not drawn yet.
   const groups: RowGroup[] = groupsOf(found, shownBy).flatMap((group, at, all) => {
     const before = all.slice(0, at).reduce((sum, each) => sum + each.people.length, 0);
@@ -787,7 +782,6 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
       quiet={onPhone}
     />
   );
-  const summary = t('staff.summary', { working, left: everyone.length - working });
   // A phone's list (the title row, the switch, the chips, the grouped rows) once there are people; before that the page keeps its heading and the empty state's acts.
   const phoneList = onPhone && !nobody;
 
@@ -852,27 +846,7 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
           onClick: () => setPicking({ key, opened: true }),
         }))}
       />
-      {people.length === 0 ? (
-        phoneNarrowed ? (
-          noMatch
-        ) : (
-          emptySide
-        )
-      ) : (
-        <GroupedList
-          groups={groups}
-          foot={
-            phoneNarrowed ? (
-              <>
-                <span>{t('staff.shownOf', { shown: people.length, total: inStatus })}</span>
-                <ActionButton meaning="quiet" onClick={clearNarrowing}>
-                  {t('staff.filtersClear')}
-                </ActionButton>
-              </>
-            ) : undefined
-          }
-        />
-      )}
+      {people.length === 0 ? phoneNarrowed ? noMatch : emptySide : <GroupedList groups={groups} />}
       {pager}
       {copyAge}
       {picked && picking && (
@@ -895,7 +869,6 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
   return (
     <PageShell
       title={t('staff.title')}
-      subtitle={loaded.data && !nobody && !onPhone ? summary : undefined}
       status={loaded.status}
       onRetry={loaded.reload}
       head={
@@ -997,24 +970,7 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
                 })),
               ]}
               items={pageOfPeople.map(itemOf)}
-              foot={
-                narrowed ? (
-                  <>
-                    <Text {...TYPE.caption} fw={WEIGHTS.label}>
-                      {t('staff.shownOf', { shown: people.length, total: inStatus })}
-                    </Text>
-                    <ActionButton meaning="quiet" onClick={clearNarrowing}>
-                      {t('staff.filtersClear')}
-                    </ActionButton>
-                  </>
-                ) : undefined
-              }
-              note={[
-                narrowed
-                  ? t('staff.noteOpen')
-                  : t('staff.noteShown', { shown: people.length, total: inStatus }),
-                ...(criteria.status === 'all' ? [t('staff.noteLeftLast')] : []),
-              ]}
+              note={criteria.status === 'all' ? [t('staff.noteLeftLast')] : []}
             />
           )}
           {!nobody && people.length > 0 && pager}

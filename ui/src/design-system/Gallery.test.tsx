@@ -1393,6 +1393,10 @@ describe('Gallery', () => {
       popover.getByRole('combobox', { name: words.staff.filterPosition }),
       'Quản lý',
     );
+    // the sample is narrowed, so its clear button unsets what it holds and then is not drawn
+    await userEvent.keyboard('{Escape}');
+    await userEvent.click(bar.getByRole('button', { name: words.staff.filtersClear }));
+    expect(bar.queryByRole('button', { name: words.staff.filtersClear })).toBeNull();
   });
 
   it('the phone’s parts are drawn at each state their contracts name, in the picked language, and answer a press', async () => {
@@ -1519,7 +1523,9 @@ describe('Gallery', () => {
     const foot = framed('With its foot, at the phone’s width');
     fireEvent.click(foot.getByRole('button', { name: words.staff.filtersClear }));
     expect(
-      foot.getByText(words.staff.shownOf.replace('{{shown}}', '3').replace('{{total}}', '7')),
+      foot.getByText(
+        words.pager.range.replace('{{from}}', '1').replace('{{to}}', '3').replace('{{total}}', '7'),
+      ),
     ).toBeDefined();
   });
 
@@ -2952,9 +2958,6 @@ describe('Gallery', () => {
       en.staff.colStatus,
       en.staff.colActs,
     ]);
-    expect(
-      table.getByText(en.staff.summary.replace('{{working}}', '24').replace('{{left}}', '2')),
-    ).toBeDefined();
     expect(table.getAllByRole('switch')).toHaveLength(2);
     expect(table.getByText(en.staff.noteLeftLast)).toBeDefined();
     const tablet = framed('Staff, rows', 'rows', 'Staff, rows, at the tablet’s width');

@@ -88,8 +88,6 @@ describe('the staff list’s pages', () => {
     expect(readable(address())).toBe('?{"g":2}');
     expect(tableRows()).toBe(1);
     expect(screen.getByText('21–21 / 21')).toBeTruthy();
-    // the foot's whole count stays: none narrows, so the note says the people on the page over everyone
-    expect(screen.getByText(/1 of 21 people/)).toBeTruthy();
   });
 
   it('a narrowing, a status and a size each go back to page 1, and the size is kept in the address', async () => {

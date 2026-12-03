@@ -112,7 +112,7 @@ function GroupedSample({ name }: { name: string }) {
         foot={
           name === 'With its foot' ? (
             <>
-              <span>{t('staff.shownOf', { shown: 3, total: 7 })}</span>
+              <span>{t('pager.range', { from: 1, to: 3, total: 7 })}</span>
               <ActionButton meaning="quiet" onClick={nothing}>
                 {t('staff.filtersClear')}
               </ActionButton>

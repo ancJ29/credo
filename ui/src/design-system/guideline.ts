@@ -3456,7 +3456,7 @@ export const GUIDELINE: {
         { name: 'Groups', line: 'Two groups under their headers, the rows plain.' },
         {
           name: 'With its foot',
-          line: 'The shown count and the act that clears the filters under the last group.',
+          line: 'The range shown and the act that clears the filters under the last group.',
         },
       ],
       serves: 'A screen picks parts, never a style',
