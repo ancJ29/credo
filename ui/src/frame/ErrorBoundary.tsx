@@ -43,7 +43,15 @@ class Boundary extends Component<{ at: string; children: ReactNode }, { crashed:
 }
 
 /** The routes of an app: an error while one of them draws is the one plain page above, never a white
- * screen. */
-export function ErrorBoundary({ children }: { children: ReactNode }) {
-  return <Boundary at={useLocation().pathname}>{children}</Boundary>;
+ * screen. With `reloadOnly`, it is set for what sits above the routes (the shell, its menu): another
+ * address does not try the broken part again, only its reload does. */
+export function ErrorBoundary({
+  children,
+  reloadOnly = false,
+}: {
+  children: ReactNode;
+  reloadOnly?: boolean;
+}) {
+  const pathname = useLocation().pathname;
+  return <Boundary at={reloadOnly ? '' : pathname}>{children}</Boundary>;
 }
