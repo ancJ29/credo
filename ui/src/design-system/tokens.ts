@@ -65,6 +65,8 @@ export const SIZES = {
   avatarList: 40,
   avatarPage: 96,
   avatarPagePhone: 64,
+  /** A confirm dialog's tile at the start of its title row. */
+  dialogTile: 40,
   /** The least a list's search box is drawn wide (15rem), so its hint reads and a row of many filters never squeezes it. */
   searchLeast: 240,
 } as const;

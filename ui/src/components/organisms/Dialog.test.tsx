@@ -165,6 +165,11 @@ describe('Dialog', () => {
 
     const dialog = screen.getByRole('dialog');
     const tile = dialog.querySelector('.mantine-ThemeIcon-root')!;
+    const title = within(dialog).getByRole('heading');
+    expect(title.contains(tile)).toBe(true);
+    expect(tile.getAttribute('aria-hidden')).toBe('true');
+    expect(tile.nextElementSibling!.textContent).toBe('Set password');
+    expect(tile.closest('form')).toBeNull();
     expect(tile.querySelector('[data-icon="power"]')).not.toBeNull();
     expect(tile.getAttribute('style') ?? '').toContain(`--mantine-color-${TONES.danger}-`);
     expect(

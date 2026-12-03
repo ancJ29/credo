@@ -354,6 +354,8 @@ export const GUIDELINE: {
         'A person’s avatar on their own page, where it is the picture shown large. 96 px.',
       avatarPagePhone:
         'A person’s avatar on their own page on a phone, at the left of their name. 64 px.',
+      dialogTile:
+        'A confirm dialog’s tile, at the start of its title row, beside the title. 40 px.',
       searchLeast:
         'The least a list’s search box is drawn wide, so its hint reads and a row of many filters never squeezes it. 240 px.',
     },
@@ -1762,7 +1764,7 @@ export const GUIDELINE: {
         {
           prop: 'confirm',
           is: 'content',
-          line: 'For a confirm: the tone and icon of its tile and the lines of what will happen.',
+          line: 'For a confirm: the tone and icon of its tile, which starts the title row, and the lines of what will happen.',
         },
         {
           prop: 'sheet',
@@ -1789,6 +1791,10 @@ export const GUIDELINE: {
         {
           what: 'A confirm tile’s colour, from its tone.',
           from: [{ table: 'TONES', key: 'danger' }],
+        },
+        {
+          what: 'A confirm tile’s size.',
+          from: [{ table: 'SIZES', key: 'dialogTile' }],
         },
         { what: 'The subject’s style: a dimmed note.', from: [{ table: 'TYPE', key: 'caption' }] },
         { what: 'The gap between its foot’s buttons.', from: [{ table: 'SPACING', key: 'xs' }] },
@@ -1819,7 +1825,7 @@ export const GUIDELINE: {
         {
           name: 'A confirm',
           tone: 'danger',
-          line: 'A tile and the lines of what will happen, the last press a danger.',
+          line: 'The tile at the start of the title row, beside the title and its subject, then the lines of what will happen, the last press a danger.',
         },
         { name: 'A refusal', tone: 'danger', line: 'The problem said inside it, over the foot.' },
         { name: 'On a phone', line: 'The whole screen, its buttons at full width.' },
