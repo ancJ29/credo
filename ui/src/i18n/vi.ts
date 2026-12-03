@@ -354,7 +354,7 @@ export const vi: Dictionary = {
     terminal: 'Dòng lệnh',
     newTitle: 'Thêm quản trị viên',
     nameLabel: 'Tên quản trị viên',
-    nameHint: '1–60 ký tự. Tên quản trị viên phải duy nhất (không phân biệt chữ hoa/thường).',
+    nameHint: '1–60 ký tự, không trùng tên khác.',
     nameInvalid: 'Vui lòng nhập tên hợp lệ từ 1 đến 60 ký tự.',
     touch: 'Cần xác thực khóa truy cập để thêm quản trị viên.',
     make: 'Tạo lời mời quản trị viên',

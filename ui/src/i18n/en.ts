@@ -355,7 +355,7 @@ export const en = {
     terminal: 'Command line (CLI)',
     newTitle: 'Add operator',
     nameLabel: 'Operator name',
-    nameHint: '1–60 characters. Operator names must be unique (case-insensitive).',
+    nameHint: '1–60 characters, not the same as another name.',
     nameInvalid: 'Enter a valid name between 1 and 60 characters.',
     touch: 'Passkey required to add operator.',
     make: 'Create operator invite',
