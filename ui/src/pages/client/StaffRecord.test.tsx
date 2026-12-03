@@ -13,6 +13,7 @@ import {
   person,
   startEditing,
 } from '../../../tests/open';
+import { encodeState, readable } from '../../../tests/address';
 import { choose, optionsOf } from '../../../tests/choose';
 import { draw } from '../../../tests/render';
 import { atWidth } from '../../../tests/width';
@@ -1158,7 +1159,7 @@ describe('the list and its address', () => {
       </>
     );
   }
-  const address = () => screen.getByLabelText('address').textContent;
+  const address = () => readable(screen.getByLabelText('address').textContent ?? '');
   const appAt = (...entries: string[]) => {
     const { api, device, passkeys, build } = sceneParts({ language: 'en' });
     render(
@@ -1178,7 +1179,7 @@ describe('the list and its address', () => {
       screen.getByRole('combobox', { name: words.staff.filterPosition }),
       'Quản lý',
     );
-    await waitFor(() => expect(address()).toContain('q=lan&position='));
+    await waitFor(() => expect(address()).toContain('{"q":"lan","p":"'));
 
     await user.click(screen.getByRole('button', { name: 'history back' }));
 
@@ -1186,7 +1187,7 @@ describe('the list and its address', () => {
   });
 
   it('The menu’s Staff link clears the list’s address and the search box with it; history back to a searched list puts its word in the box', async () => {
-    appAt('/staff?q=lan');
+    appAt(`/staff?f=${encodeState({ q: 'lan' })}`);
     const search = await screen.findByLabelText<HTMLInputElement>(words.staff.search);
     await screen.findAllByText('Nguyễn Thị Lan');
     expect(search.value).toBe('lan');
@@ -1197,7 +1198,7 @@ describe('the list and its address', () => {
     expect(search.value).toBe('');
 
     await user.click(screen.getByRole('button', { name: 'history back' }));
-    await waitFor(() => expect(address()).toBe('/staff?q=lan'));
+    await waitFor(() => expect(address()).toBe('/staff?{"q":"lan"}'));
     await waitFor(() => expect(screen.queryByText('Trần Văn Hùng')).toBeNull());
     expect(screen.getByLabelText<HTMLInputElement>(words.staff.search).value).toBe('lan');
   });
@@ -1243,7 +1244,7 @@ describe('the list and its address', () => {
     global.IS_REACT_ACT_ENVIRONMENT = true;
     await act(async () => {});
 
-    expect(address()).toBe(`/settings?q=phong&position=${manager}`);
+    expect(address()).toBe(`/settings?{"q":"phong","p":"${manager}"}`);
   });
 
   it('A word typed and undone inside one router update leaves nothing behind: the menu’s Staff link then clears the box', async () => {
@@ -1296,7 +1297,7 @@ describe('the list and its address', () => {
     expect(screen.queryByText(words.staff.noMatch)).toBeNull();
     // the next narrowing drops them from the address
     await user.type(screen.getByLabelText(words.staff.search), 'lan');
-    await waitFor(() => expect(address()).toBe('/staff?q=lan'));
+    await waitFor(() => expect(address()).toBe('/staff?{"q":"lan"}'));
   });
 
   /** The names the list shows, a row or a card each, in order. */
@@ -1327,7 +1328,7 @@ describe('the list and its address', () => {
       'Đặng Hoài Nam',
       'Bùi Ngọc Anh',
     ]);
-    await waitFor(() => expect(address()).toBe('/staff?sort=-name'));
+    await waitFor(() => expect(address()).toBe('/staff?{"o":"-name"}'));
     expect(screen.getByRole('button', { name: column('sortByDown', 'Staff') })).toBeTruthy();
 
     // one more press puts the order back
@@ -1339,7 +1340,7 @@ describe('the list and its address', () => {
     await user.click(
       screen.getByRole('button', { name: column('sortBy', 'Department · Position') }),
     );
-    await waitFor(() => expect(address()).toBe('/staff?sort=unit'));
+    await waitFor(() => expect(address()).toBe('/staff?{"o":"unit"}'));
     expect(screen.getByRole('button', { name: column('sortBy', 'Staff') })).toBeTruthy();
     expect(shownNames().at(-1)).toBe('Bùi Ngọc Anh');
     await user.click(
@@ -1353,7 +1354,9 @@ describe('the list and its address', () => {
   });
 
   it('11: a link with a sort, values and a formula opens the same table; the value list and the formula narrow it from the headings, the address keeps each, and “Clear filters” returns when nothing matches', async () => {
-    appAt('/staff?sort=-name&f.contract=probation&f.contract=%7E&c.started=%3E%3D01%2F01%2F2024');
+    appAt(
+      `/staff?f=${encodeState({ o: '-name', f: { contract: ['probation', '~'] }, c: { started: '>=01/01/2024' } })}`,
+    );
     await screen.findByText('Đặng Hoài Nam');
     // probation or no contract, started from 2024: the empty date never passes a comparison
     expect(shownNames()).toEqual(['Lê Minh Châu', 'Đặng Hoài Nam']);
@@ -1372,13 +1375,13 @@ describe('the list and its address', () => {
     await user.type(box, '>>2025');
     await user.click(screen.getByRole('button', { name: words.column.apply }));
     expect(screen.getByText(words.column.formulaInvalid)).toBeTruthy();
-    expect(address()).toContain('c.started=%3E%3D01%2F01%2F2024');
+    expect(address()).toContain('"c":{"started":">=01/01/2024"}');
     await user.clear(box);
     await user.type(box, '>=01/01/2026');
     await user.click(screen.getByRole('button', { name: words.column.apply }));
     await waitFor(() => expect(shownNames()).toEqual(['Đặng Hoài Nam']));
     expect(address()).toBe(
-      '/staff?f.contract=probation&f.contract=%7E&c.started=%3E%3D01%2F01%2F2026&sort=-name',
+      '/staff?{"f":{"contract":["probation","~"]},"c":{"started":">=01/01/2026"},"o":"-name"}',
     );
 
     // nothing matches: the table is gone, and the clear in its place clears every filter, the sort kept
@@ -1387,9 +1390,9 @@ describe('the list and its address', () => {
     await user.type(screen.getByRole('textbox', { name: words.column.formula }), '>31/12/2030');
     await user.click(screen.getByRole('button', { name: words.column.apply }));
     expect(await screen.findByText(words.staff.noMatch)).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: words.staff.filtersClear }));
+    await user.click(screen.getAllByRole('button', { name: words.staff.filtersClear }).at(-1)!);
     await screen.findAllByText('Nguyễn Thị Lan');
-    expect(address()).toBe('/staff?sort=-name');
+    expect(address()).toBe('/staff?{"o":"-name"}');
     expect(shownNames()[0]).toBe('Võ Thanh Tùng');
   });
 
@@ -1445,13 +1448,13 @@ describe('the list and its address', () => {
     expect(chip('Probation, No contract type')).toBeTruthy();
     expect(chip('Contract date >=01/01/2024')).toBeTruthy();
     await user.click(chip('Department · Position Z → A'));
-    await waitFor(() => expect(address()).not.toContain('sort='));
+    await waitFor(() => expect(address()).not.toContain('"o"'));
     await user.click(chip('Contract date >=01/01/2024'));
-    await waitFor(() => expect(address()).not.toContain('c.started'));
+    await waitFor(() => expect(address()).not.toContain('"c"'));
     // picking an option adds it to the set, and picking it again takes it out
     await choose(user, await selectOf(), 'Permanent');
-    await waitFor(() => expect(address()).toContain('f.contract=permanent'));
-    expect(address()).toContain('f.contract=probation');
+    await waitFor(() => expect(address()).toContain('"permanent"'));
+    expect(address()).toContain('"probation"');
     await choose(user, await selectOf(), 'Permanent');
     await waitFor(() => expect(address()).not.toContain('permanent'));
     expect(screen.getByRole('dialog')).toBeTruthy();
@@ -1525,7 +1528,7 @@ describe('the list and its address', () => {
     expect(screen.queryByText(/Staff A → Z/)).toBeNull();
 
     await user.click(screen.getByRole('button', { name: words.staff.filtersClear }));
-    await waitFor(() => expect(address()).toBe('/staff?sort=name'));
+    await waitFor(() => expect(address()).toBe('/staff?{"o":"name"}'));
   });
 
   it('A choice field the list does not show has no filter', async () => {
@@ -1544,18 +1547,18 @@ describe('the list and its address', () => {
   });
 
   it('The page’s own Back returns to the list as it was narrowed, and to the bare list when the person was opened by address', async () => {
-    appAt('/staff?q=lan');
+    appAt(`/staff?f=${encodeState({ q: 'lan' })}`);
     await openFromList('Nguyễn Thị Lan');
     await screen.findByRole('heading', { level: 2, name: 'Nguyễn Thị Lan' });
 
     await user.click(screen.getByRole('link', { name: words.staff.back }));
 
     expect((await screen.findByLabelText<HTMLInputElement>(words.staff.search)).value).toBe('lan');
-    expect(address()).toBe('/staff?q=lan');
+    expect(address()).toBe('/staff?{"q":"lan"}');
   });
 
   it('A person deleted from their page leaves for the list as it was narrowed', async () => {
-    appAt('/staff?q=lan');
+    appAt(`/staff?f=${encodeState({ q: 'lan' })}`);
     await openFromList('Nguyễn Thị Lan');
     await screen.findByRole('heading', { level: 2, name: 'Nguyễn Thị Lan' });
     const zone = (
@@ -1567,14 +1570,14 @@ describe('the list and its address', () => {
     await user.type(dialog.getByLabelText(words.person.deleteCodeLabel), 'EMP-0001');
     await user.click(dialog.getByRole('button', { name: words.person.delete }));
 
-    await waitFor(() => expect(address()).toBe('/staff?q=lan'));
+    await waitFor(() => expect(address()).toBe('/staff?{"q":"lan"}'));
     expect(
       await screen.findByText(words.staff.deleted.replace('{{name}}', 'Nguyễn Thị Lan')),
     ).toBeTruthy();
   });
 
   it('The row menu’s “Open profile” leads Back to the list as it was narrowed, as the quick view’s foot does', async () => {
-    appAt('/staff?q=lan');
+    appAt(`/staff?f=${encodeState({ q: 'lan' })}`);
     await user.click((await screen.findAllByRole('button', { name: words.person.moreActs }))[0]);
     await user.click(screen.getByRole('menuitem', { name: words.staff.openProfile }));
     await screen.findByRole('heading', { level: 2, name: 'Nguyễn Thị Lan' });
@@ -1582,7 +1585,7 @@ describe('the list and its address', () => {
     await user.click(screen.getByRole('link', { name: words.staff.back }));
 
     expect((await screen.findByLabelText<HTMLInputElement>(words.staff.search)).value).toBe('lan');
-    expect(address()).toBe('/staff?q=lan');
+    expect(address()).toBe('/staff?{"q":"lan"}');
   });
 
   it('A person opened by address goes back to the bare list', async () => {

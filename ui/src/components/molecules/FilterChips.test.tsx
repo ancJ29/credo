@@ -80,4 +80,23 @@ describe('FilterChips', () => {
 
     expect(screen.getByTestId('chips-fade')).toBeDefined();
   });
+
+  it('leads the row with a clear chip only while a clear is given, and a press calls it', () => {
+    layout({ client: 300, scroll: 300 });
+    const clear = vi.fn();
+    const { rerender } = draw(<FilterChips label="Filters" chips={chips('One')} />);
+    expect(screen.queryByRole('button', { name: 'Clear' })).toBeNull();
+
+    rerender(
+      <FilterChips
+        label="Filters"
+        chips={chips('One')}
+        clear={{ label: 'Clear', onClick: clear }}
+      />,
+    );
+    const group = screen.getByRole('group', { name: 'Filters' });
+    expect(group.querySelectorAll('button')[0]).toBe(screen.getByRole('button', { name: 'Clear' }));
+    screen.getByRole('button', { name: 'Clear' }).click();
+    expect(clear).toHaveBeenCalledTimes(1);
+  });
 });

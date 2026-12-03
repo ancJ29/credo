@@ -112,7 +112,7 @@ function GroupedSample({ name }: { name: string }) {
         foot={
           name === 'With its foot' ? (
             <>
-              <span>{t('staff.shownOf', { shown: 3, total: 7 })}</span>
+              <span>{t('pager.range', { from: 1, to: 3, total: 7 })}</span>
               <ActionButton meaning="quiet" onClick={nothing}>
                 {t('staff.filtersClear')}
               </ActionButton>
@@ -281,6 +281,8 @@ function ChipsSample() {
       <FilterChips
         label={t('staff.filters')}
         chips={chips.map((chip) => ({ key: chip.label, ...chip, onClick: nothing }))}
+        // The first chip is set, so the list narrows and the clear chip leads the row.
+        clear={{ label: t('staff.filtersClear'), onClick: nothing }}
       />
     </Box>
   );
@@ -459,6 +461,7 @@ export function PhoneStaffList() {
         <Stack gap="xs">
           <FilterChips
             label={t('staff.filters')}
+            clear={{ label: t('staff.filtersClear'), onClick: nothing }}
             chips={[
               { key: 'department', label: t('staff.filterDepartment'), onClick: nothing },
               {

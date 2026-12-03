@@ -597,7 +597,12 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
     await expect(
       page.getByRole('main').getByRole('button', { name: 'Lê Minh Châu', exact: true }),
     ).toHaveCount(0);
-    await expect(page).toHaveURL(/q=phong/);
+    // The search is kept in the address's `f` (base64url of the state's JSON).
+    await expect(page).toHaveURL((url) =>
+      Buffer.from(url.searchParams.get('f') ?? '', 'base64url')
+        .toString('utf8')
+        .includes('"q":"phong"'),
+    );
     // On a phone the open search box took the title row, so the page has no heading to press: nothing is focused for the
     // picture by leaving whichever element holds the focus (the search box, or the chip the sheet gave it back to).
     if (width < WIDTHS.tablet) {

@@ -243,22 +243,22 @@ describe('the staff list', () => {
   it('The department and position selects offer “none” last where someone has none, so a link made on a phone reads the same wider', async () => {
     atWidth('rows');
     openApp('/staff?department=~&position=~');
-    const department = await screen.findByRole<HTMLInputElement>('combobox', {
+    // narrowed, the clear button takes the department's room: below 1200 the department and the position sit in “More”, whose badge counts both
+    await user.click(
+      await screen.findByRole('button', {
+        name: `${words.staff.filterMore} (${words.staff.filterMoreSet.replace('{{count}}', '2')})`,
+      }),
+    );
+    const popover = within(await screen.findByRole('dialog'));
+    const department = popover.getByRole<HTMLInputElement>('combobox', {
       name: words.staff.filterDepartment,
     });
 
     expect(department.value).toBe(words.staff.noDepartment);
     expect((await optionsOf(user, department)).at(-1)).toBe(words.staff.noDepartment);
-    // the position sits in “More” below 1200, whose badge counts it
-    await user.click(
-      screen.getByRole('button', {
-        name: `${words.staff.filterMore} (${words.staff.filterMoreSet.replace('{{count}}', '1')})`,
-      }),
-    );
-    const position = within(await screen.findByRole('dialog')).getByRole<HTMLInputElement>(
-      'combobox',
-      { name: words.staff.filterPosition },
-    );
+    const position = popover.getByRole<HTMLInputElement>('combobox', {
+      name: words.staff.filterPosition,
+    });
     expect(position.value).toBe(words.staff.noPosition);
     expect((await optionsOf(user, position)).at(-1)).toBe(words.staff.noPosition);
     expect(screen.getAllByTestId('record')).toHaveLength(1);
@@ -266,7 +266,6 @@ describe('the staff list', () => {
   });
 
   it('keeps “none” in the department select while it is the chosen value, though everyone has a department, so the select does not read “all” over an empty list', async () => {
-    atWidth('rows');
     openApp('/staff?department=~', {
       override: (api, original) =>
         changePeople(api, original, (employee) => ({
@@ -320,29 +319,22 @@ describe('the staff list', () => {
     ]);
   });
 
-  it('Says under the title how many people work and how many left, and under the list how many of them show, and that the people who left come last under “all”', async () => {
+  it('Draws no count line under the title and no note under the list, and says only that the people who left come last under “all”', async () => {
     openApp('/staff');
     await rowOf('Nguyễn Thị Lan');
 
-    expect(
-      screen.getByText(words.staff.summary.replace('{{working}}', '7').replace('{{left}}', '1')),
-    ).toBeTruthy();
-    expect(
-      screen.getByText(words.staff.noteShown.replace('{{shown}}', '7').replace('{{total}}', '7')),
-    ).toBeTruthy();
+    expect(screen.queryByText(/7 active/)).toBeNull();
+    expect(screen.queryByText(/click a name/i)).toBeNull();
+    expect(screen.queryByText(/Showing/)).toBeNull();
     expect(screen.queryByText(words.staff.noteLeftLast)).toBeNull();
 
-    // the locked side counts against its own one person
     await choose(
       user,
       screen.getByRole('combobox', { name: words.staff.status }),
       words.staff.statusInactive,
     );
-    expect(
-      await screen.findByText(
-        words.staff.noteShown.replace('{{shown}}', '1').replace('{{total}}', '1'),
-      ),
-    ).toBeTruthy();
+    await rowOf('Hoàng Gia Huy');
+    expect(screen.queryByText(words.staff.noteLeftLast)).toBeNull();
 
     await choose(
       user,
@@ -350,26 +342,22 @@ describe('the staff list', () => {
       words.staff.statusAll,
     );
 
-    expect(
-      screen.getByText(words.staff.noteShown.replace('{{shown}}', '8').replace('{{total}}', '8')),
-    ).toBeTruthy();
     expect(screen.getByText(words.staff.noteLeftLast)).toBeTruthy();
   });
 
-  it('Above a phone, while the search or a department narrows, a foot says how many of the people in this side show and “Clear filters” clears them, never the status; the search box has a clear x', async () => {
+  it('Above a phone, while the search or a department narrows, the clear button by the filters clears them, never the status; the search box has a clear x', async () => {
     openApp('/staff?status=inactive');
     await rowOf('Hoàng Gia Huy');
     expect(screen.queryByText(words.staff.filtersClear)).toBeNull();
 
     await choose(user, screen.getByRole('combobox', { name: words.staff.filterDepartment }), 'Kho');
-    expect(
-      await screen.findByText(
-        words.staff.shownOf.replace('{{shown}}', '1').replace('{{total}}', '1'),
-      ),
-    ).toBeTruthy();
-    expect(screen.getByText(words.staff.noteOpen)).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: words.staff.filtersClear }));
-    await waitFor(() => expect(screen.queryByText(words.staff.noteOpen)).toBeNull());
+    // the clear button by the filters is the only one, and no foot counts the people
+    const clear = await screen.findByRole('button', { name: words.staff.filtersClear });
+    expect(screen.getAllByRole('button', { name: words.staff.filtersClear })).toHaveLength(1);
+    await user.click(clear);
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: words.staff.filtersClear })).toBeNull(),
+    );
     expect(screen.getByRole<HTMLInputElement>('combobox', { name: words.staff.status }).value).toBe(
       words.staff.statusInactive,
     );

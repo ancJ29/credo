@@ -1373,18 +1373,19 @@ describe('Gallery', () => {
       bar.getByRole('combobox', { name: words.staff.status }),
       words.staff.statusActive,
     );
-    await choose(
-      userEvent,
-      bar.getByRole('combobox', { name: words.staff.filterDepartment }),
-      SAMPLES.vi.departmentValue,
-    );
-    // the position is set in the sample, so the badge counts it; the popover holds it and the contract type
+    // the position is set in the sample, so the clear button is drawn and the department gives it its room: the badge counts the position, and the popover holds the department, the position and the contract type
+    expect(bar.getByRole('button', { name: words.staff.filtersClear })).toBeDefined();
     await userEvent.click(
       bar.getByRole('button', {
         name: `${words.staff.filterMore} (${words.staff.filterMoreSet.replace('{{count}}', '1')})`,
       }),
     );
     const popover = within(await bar.findByRole('dialog'));
+    await choose(
+      userEvent,
+      popover.getByRole('combobox', { name: words.staff.filterDepartment }),
+      SAMPLES.vi.departmentValue,
+    );
     await choose(userEvent, popover.getByRole('combobox', { name: 'Loại hợp đồng' }), 'Chính thức');
     expect(popover.getAllByText('Chính thức').length).toBeGreaterThan(0);
     await choose(
@@ -1392,6 +1393,10 @@ describe('Gallery', () => {
       popover.getByRole('combobox', { name: words.staff.filterPosition }),
       'Quản lý',
     );
+    // the sample is narrowed, so its clear button unsets what it holds and then is not drawn
+    await userEvent.keyboard('{Escape}');
+    await userEvent.click(bar.getByRole('button', { name: words.staff.filtersClear }));
+    expect(bar.queryByRole('button', { name: words.staff.filtersClear })).toBeNull();
   });
 
   it('the phone’s parts are drawn at each state their contracts name, in the picked language, and answer a press', async () => {
@@ -1518,7 +1523,9 @@ describe('Gallery', () => {
     const foot = framed('With its foot, at the phone’s width');
     fireEvent.click(foot.getByRole('button', { name: words.staff.filtersClear }));
     expect(
-      foot.getByText(words.staff.shownOf.replace('{{shown}}', '3').replace('{{total}}', '7')),
+      foot.getByText(
+        words.pager.range.replace('{{from}}', '1').replace('{{to}}', '3').replace('{{total}}', '7'),
+      ),
     ).toBeDefined();
   });
 
@@ -2951,9 +2958,6 @@ describe('Gallery', () => {
       en.staff.colStatus,
       en.staff.colActs,
     ]);
-    expect(
-      table.getByText(en.staff.summary.replace('{{working}}', '24').replace('{{left}}', '2')),
-    ).toBeDefined();
     expect(table.getAllByRole('switch')).toHaveLength(2);
     expect(table.getByText(en.staff.noteLeftLast)).toBeDefined();
     const tablet = framed('Staff, rows', 'rows', 'Staff, rows, at the tablet’s width');

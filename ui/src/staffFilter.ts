@@ -8,6 +8,7 @@ import {
   type StaffSetup,
   type UnitLink,
 } from '@credo/shared';
+import { readState, textOf, writeState } from './addressState';
 import { formulaHolds, parseFormula } from './formula';
 import { ownValueShown } from './ownValue';
 import { PAGE_SIZE, type PageSize } from './design-system/tokens';
@@ -68,8 +69,14 @@ export function lowerFirst(name: string, language: Language) {
   return acronym ? name : name.charAt(0).toLocaleLowerCase(language) + name.slice(1);
 }
 
-/** The criteria an address holds; anything it does not name is not set. */
+/** The criteria an address holds: its `f` state (see `addressState`), or, where there is no `f`, an old link's plain keys; anything it does not name is not set. */
 export function criteriaOf(params: URLSearchParams): Criteria {
+  const state = readState(params);
+  return state ? fromState(state) : fromPlain(params);
+}
+
+/** The criteria of an old link's plain keys (`q`, `department`, `f.<field>`, `sort`, ...). */
+function fromPlain(params: URLSearchParams): Criteria {
   return {
     q: params.get('q') ?? '',
     department: params.get('department') ?? '',
@@ -99,24 +106,53 @@ function valuesOf(params: URLSearchParams) {
   return values;
 }
 
-/** The address for criteria: a value is written only when it is set, so a list with nothing
- * narrowed has a bare address. */
+/** The entries of a state's part that is an object, else none. */
+const entriesOf = (part: unknown): [string, unknown][] =>
+  typeof part === 'object' && part !== null && !Array.isArray(part) ? Object.entries(part) : [];
+
+/** The criteria a state holds: a part of the wrong shape is dropped alone, the rest stands. */
+function fromState(state: Record<string, unknown>): Criteria {
+  const values: Record<string, string[]> = {};
+  for (const [field, chosen] of entriesOf(state.f)) {
+    const kept = Array.isArray(chosen)
+      ? [...new Set(chosen.filter((one): one is string => typeof one === 'string' && one !== ''))]
+      : [];
+    if (kept.length > 0) values[field] = kept;
+  }
+  return {
+    q: textOf(state.q) ?? '',
+    department: textOf(state.d) ?? '',
+    position: textOf(state.p) ?? '',
+    status: statusOf(textOf(state.s) ?? null, null),
+    values,
+    formulas: Object.fromEntries(
+      entriesOf(state.c).filter(
+        (entry): entry is [string, string] => typeof entry[1] === 'string' && entry[1] !== '',
+      ),
+    ),
+    sort: SORTS[textOf(state.o) ?? ''] ?? null,
+    page: pageOf(String(state.g)),
+    size: sizeOf(String(state.z)),
+  };
+}
+
+/** The address for criteria: one `f` holding what is set (the keys: `q` search, `d` department, `p` position, `s` status, `f` values by field, `c` formulas by field, `o` sort, `g` page, `z` size), so a list with nothing narrowed has a bare address. */
 export function paramsOf(criteria: Criteria) {
-  const params = new URLSearchParams();
-  if (criteria.q) params.set('q', criteria.q);
-  if (criteria.department) params.set('department', criteria.department);
-  if (criteria.position) params.set('position', criteria.position);
-  if (criteria.status !== 'active') params.set('status', criteria.status);
-  for (const [key, chosen] of Object.entries(criteria.values)) {
-    for (const value of chosen) if (value) params.append(`${VALUE}${key}`, value);
+  const state: Record<string, unknown> = {};
+  if (criteria.q) state.q = criteria.q;
+  if (criteria.department) state.d = criteria.department;
+  if (criteria.position) state.p = criteria.position;
+  if (criteria.status !== 'active') state.s = criteria.status;
+  const values = Object.entries(criteria.values).filter(([, chosen]) => chosen.some(Boolean));
+  if (values.length > 0) {
+    state.f = Object.fromEntries(values.map(([key, chosen]) => [key, chosen.filter(Boolean)]));
   }
-  for (const [key, formula] of Object.entries(criteria.formulas)) {
-    if (formula.trim()) params.set(`${FORMULA}${key}`, formula);
-  }
-  if (criteria.sort) params.set('sort', `${criteria.sort.down ? '-' : ''}${criteria.sort.by}`);
-  if (criteria.page > 1) params.set('page', String(criteria.page));
-  if (criteria.size !== PAGE_SIZE) params.set('size', String(criteria.size));
-  return params;
+  const formulas = Object.entries(criteria.formulas).filter(([, formula]) => formula.trim());
+  if (formulas.length > 0) state.c = Object.fromEntries(formulas);
+  if (criteria.sort) state.o = `${criteria.sort.down ? '-' : ''}${criteria.sort.by}`;
+  if (criteria.page > 1) state.g = criteria.page;
+  if (criteria.size !== PAGE_SIZE) state.z = criteria.size;
+  return writeState(state);
 }
 
 type Shown = {

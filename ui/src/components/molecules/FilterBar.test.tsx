@@ -172,4 +172,33 @@ describe('FilterBar', () => {
     await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
+
+  it('draws the clear button after the filters, outside “More”, only while a clear is given, and a press calls it', async () => {
+    const clear = vi.fn();
+    const { rerender } = bar(filters().slice(0, 3));
+    expect(screen.queryByRole('button', { name: 'Clear filters' })).toBeNull();
+
+    rerender(<FilterBar search={search} filters={filters().slice(0, 3)} clear={clear} />);
+    const button = screen.getByRole('button', { name: 'Clear filters' });
+    expect(button.closest('[role="dialog"]')).toBeNull();
+    await user.click(button);
+    expect(clear).toHaveBeenCalledTimes(1);
+  });
+
+  it('while the clear button is drawn a room filter gives way to “More” below a PC, and sits in the row without it', async () => {
+    atWidth('rows');
+    const room = filters({ department: { row: 'room' } }).slice(0, 3);
+    const { rerender } = bar(room);
+    // no clear: the department is in the row, “More” holds the position alone
+    expect(screen.getByRole('combobox', { name: 'Department' })).toBeDefined();
+    await user.click(screen.getByRole('button', { name: 'More' }));
+    let popover = await screen.findByRole('dialog');
+    expect(within(popover).queryByRole('combobox', { name: 'Department' })).toBeNull();
+    await user.keyboard('{Escape}');
+
+    rerender(<FilterBar search={search} filters={room} clear={vi.fn()} />);
+    await user.click(screen.getByRole('button', { name: 'More' }));
+    popover = await screen.findByRole('dialog');
+    expect(within(popover).getByRole('combobox', { name: 'Department' })).toBeDefined();
+  });
 });
