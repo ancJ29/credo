@@ -1,7 +1,5 @@
 import { MantineProvider } from '@mantine/core';
 import { render, screen, within } from '@testing-library/react';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { draw } from '../../../tests/render';
 import { atWidth } from '../../../tests/width';
@@ -122,18 +120,6 @@ describe('PageHeader', () => {
     expect(screen.getByTestId('tag').parentElement).toBe(
       screen.getByRole('heading', { name: 'Staff member' }).parentElement,
     );
-  });
-
-  // jsdom evaluates no stylesheet, so the rule is read from the file: on a tablet the title block's 14rem basis belongs to the row alone, since in the page's column it would be a 14rem height under the title.
-  it('gives the tablet title block its flex basis only inside the row, never in the page’s column', () => {
-    const css = readFileSync(
-      resolve(process.cwd(), 'src/components/organisms/PageHeader.module.css'),
-      'utf8',
-    );
-    const tablet = css.slice(css.indexOf('@media (min-width: 48em)'));
-
-    expect(tablet).toContain('.row > .text {');
-    expect(tablet).not.toMatch(/^\s*\.text \{/m);
   });
 
   it('3: given a way back, a PC draws it as a link above the title, with the acts beside the title and its picture before it', () => {

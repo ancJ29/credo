@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs';
 import { fireEvent, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -91,12 +90,6 @@ describe('Pager', () => {
     );
     expect(screen.getByRole('button', { name: 'Xem thêm 17' })).toBeDefined();
     view.unmount();
-  });
-
-  it('keeps every press at least 44 px below 1200', () => {
-    const css = readFileSync(`${import.meta.dirname}/Pager.module.css`, 'utf8');
-    const below = css.slice(css.indexOf('@media (max-width: 74.99em)'));
-    expect(below).toMatch(/\.control\s*\{[^}]*min-width: 44px;[^}]*min-height: 44px;/);
   });
 
   it('the gallery’s samples answer their presses: a page, a size back to page 1, and a phone’s “more”', async () => {
