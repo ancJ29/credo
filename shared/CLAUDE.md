@@ -46,7 +46,9 @@ over any group of them, and a new area is a file beside the others
   `bffErrorSchema` is ours and loose, the one slip; the next file does not copy it.
 - **SH6. Names:** `<thing>Schema` with its type beside it, from `z.infer` (`z.output` where the schema has
   a default); a bound is `UPPER_SNAKE`; a check is `<thing>IsValid` (`photoIsValid`, `employeeCodeIsValid`).
-  `isHexColour` is the one other spelling; the next check takes the suffix.
+  `isHexColour` is the one other spelling; the next check takes the suffix. A name is spelled the British way
+  (`normalise`, `colour`), as the code holds: `normalizePhone` is the one American name and is renamed to
+  `normalisePhone`, so a search for one `normalise…` finds them all.
 - **SH7. Imports run one way.** An area imports areas beneath it and nothing imports it back; the
   bottom ones import no area (`recordKeys`' file, `PERMISSIONS`' file). Nothing imports `demo`, which is data
   and reached by `@credo/shared/demo` alone. A new area imports the existing ones and none imports it.
@@ -68,3 +70,5 @@ over any group of them, and a new area is a file beside the others
 - The cross-package rules: [`docs/conventions/code.md`](../docs/conventions/code.md).
 - The sibling to copy: [`bff/CLAUDE.md`](../bff/CLAUDE.md), TypeScript like this package and the heaviest reader of
   what it declares; its section 2 is the other side of SH1.
+
+Revised 2026-12-03, the human's words "all yes" to the week's review (SH6 holds the British spelling of a name).
