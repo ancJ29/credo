@@ -1,35 +1,35 @@
-import { Stack, Text, Title } from '@mantine/core';
+import { Text, Title } from '@mantine/core';
 import type { ReactNode } from 'react';
 import { WEIGHTS } from '../../design-system/tokens';
 import classes from './SettingsSection.module.css';
 
-/** One section of a group's page: its title (16 px, at the title weight), an optional line under it (beside it from 1280, in a column of its own at least 10 rem wide with a gap, where `beside` says so; under it below), and what it holds. The page puts a hairline between sections, never a card around one. */
+/** One section of a group's page: its title (16 px, at the title weight), an optional line under it (beside it from 1280, in a column of its own at least 10 rem wide with a gap, where `beside` says so; under it below), and what it holds. Where `split` says so (a page with no preview beside it), from 1280 the section is two columns: the title with its line under it in a fixed column of 18 rem at the left, what it holds beside it at the right, filling the page's width; below 1280 it is stacked as always. The page puts a hairline between sections, never a card around one. */
 export function SettingsSection({
   title,
   line,
   beside,
+  split,
   children,
 }: {
   title: string;
   line?: string;
   beside?: boolean;
+  split?: boolean;
   children: ReactNode;
 }) {
   return (
-    <section>
-      <Stack gap="md">
-        <div className={classes.sectionHead} data-beside={beside ? 'true' : undefined}>
-          <Title order={3} fz="md" fw={WEIGHTS.title}>
-            {title}
-          </Title>
-          {line && (
-            <Text size="sm" c="dimmed">
-              {line}
-            </Text>
-          )}
-        </div>
-        {children}
-      </Stack>
+    <section className={classes.section} data-split={split ? 'true' : undefined}>
+      <div className={classes.sectionHead} data-beside={beside ? 'true' : undefined}>
+        <Title order={3} fz="md" fw={WEIGHTS.title}>
+          {title}
+        </Title>
+        {line && (
+          <Text size="sm" c="dimmed">
+            {line}
+          </Text>
+        )}
+      </div>
+      <div className={classes.body}>{children}</div>
     </section>
   );
 }

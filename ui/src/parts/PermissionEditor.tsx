@@ -117,7 +117,7 @@ export function PermissionEditor({ layer, onChange, mode, below, label, from, gr
     );
   const areas = grouped ? [...new Set(PERMISSIONS.map((id) => id.split('.')[0]))] : [];
   return (
-    <Stack gap="xs" role="group" aria-label={label}>
+    <Stack gap="xs" role="group" aria-label={label} className={grouped ? undefined : classes.flat}>
       {grouped
         ? areas.map((area) => (
             <Stack key={area} gap="xs">

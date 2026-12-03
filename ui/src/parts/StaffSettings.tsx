@@ -259,15 +259,15 @@ function StaffForm({ setup, people, saving, outcome, onSave, onRefused, onReload
             {t('setup.conflict')}
           </FormMessage>
         )}
-        <Stack gap="lg" className={`${classes.sections} ${classes.page}`}>
-          <SettingsSection title={t('setup.extraTitle')} line={t('setup.extraLine')} beside>
+        <Stack gap="lg" className={classes.sections}>
+          <SettingsSection title={t('setup.extraTitle')} line={t('setup.extraLine')} split>
             <FormMessage kind="info" standing>
               {on.length > 0
                 ? t('setup.switchesOn', { items: on.join(', ') })
                 : t('setup.switchesNone')}
             </FormMessage>
           </SettingsSection>
-          <SettingsSection title={t('setup.departments')} line={t('setup.departmentsLine')} beside>
+          <SettingsSection title={t('setup.departments')} line={t('setup.departmentsLine')} split>
             <UnitList
               kind="departments"
               drafts={departments}
@@ -278,7 +278,7 @@ function StaffForm({ setup, people, saving, outcome, onSave, onRefused, onReload
               onOpen={setOpen}
             />
           </SettingsSection>
-          <SettingsSection title={t('setup.positions')} line={t('setup.positionsLine')} beside>
+          <SettingsSection title={t('setup.positions')} line={t('setup.positionsLine')} split>
             <UnitList
               kind="positions"
               drafts={positions}
@@ -289,7 +289,7 @@ function StaffForm({ setup, people, saving, outcome, onSave, onRefused, onReload
               onOpen={setOpen}
             />
           </SettingsSection>
-          <SettingsSection title={t('setup.ownTitle')} line={t('setup.ownLine')} beside>
+          <SettingsSection title={t('setup.ownTitle')} line={t('setup.ownLine')} split>
             <RowList
               rows={fields.own.map((field) => {
                 const row = `own:${field.key}`;
@@ -352,7 +352,7 @@ function StaffForm({ setup, people, saving, outcome, onSave, onRefused, onReload
               empty={t('setup.none')}
             />
           </SettingsSection>
-          <SettingsSection title={t('setup.numberingTitle')} line={t('setup.numberingLine')} beside>
+          <SettingsSection title={t('setup.numberingTitle')} line={t('setup.numberingLine')} split>
             <Stack gap="sm">
               <Group align="flex-start">
                 <TextInput

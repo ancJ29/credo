@@ -1396,8 +1396,9 @@ export const ENTRIES: Entry[] = [
     name: 'SettingsSection',
     kind: 'Headings',
     description:
-      "One section of a group's page: its title (16 px, at the title weight), an optional line under it (beside it from 1280, in a column of its own at least 10 rem wide with a gap, where `beside` says so; under it below), and what it holds. The page puts a hairline between sections, never a card around one.",
-    props: 'title: string · line?: string · beside?: boolean · children: ReactNode',
+      "One section of a group's page: its title (16 px, at the title weight), an optional line under it (beside it from 1280, in a column of its own at least 10 rem wide with a gap, where `beside` says so; under it below), and what it holds. Where `split` says so (a page with no preview beside it), from 1280 the section is two columns: the title with its line under it in a fixed column of 18 rem at the left, what it holds beside it at the right, filling the page's width; below 1280 it is stacked as always. The page puts a hairline between sections, never a card around one.",
+    props:
+      'title: string · line?: string · beside?: boolean · split?: boolean · children: ReactNode',
     useWhen: ['A settings group’s page is divided into sections, each a title over its fields.'],
     dontUseWhen: [
       'A block of a detail page, with its icon and a border: that is SectionCard’s.',
