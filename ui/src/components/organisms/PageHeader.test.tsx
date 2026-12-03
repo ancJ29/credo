@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { draw } from '../../../tests/render';
 import { atWidth } from '../../../tests/width';
 import { PageHeader } from './PageHeader';
+import { drawInFrame } from '../../../tests/frame';
 
 describe('PageHeader', () => {
   it('draws its title as the page’s heading', () => {
@@ -210,5 +211,17 @@ describe('PageHeader', () => {
     draw(<PageHeader title="Hidden" titleless subtitle="Only a line" />);
     expect(screen.getByText('Only a line')).toBeDefined();
     expect(document.querySelector('[data-status]')).toBeNull();
+  });
+
+  it('review break 5: drawn in a frame whose window is a phone’s, the way back and the title are the one title row though the page’s window is a PC’s', () => {
+    const { body, leave } = drawInFrame(
+      <PageHeader title="Add passkey" back={{ href: '/more', children: 'More' }} />,
+      true,
+    );
+
+    const row = within(body).getByRole('heading', { name: 'Add passkey' }).closest('.mantine-Group-root');
+    expect(row).not.toBeNull();
+    expect(within(row as HTMLElement).getByRole('link', { name: 'More' })).toBeDefined();
+    leave();
   });
 });
