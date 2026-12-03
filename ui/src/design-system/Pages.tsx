@@ -11,7 +11,6 @@ import {
   Select,
   Stack,
   Switch,
-  Table,
   Text,
   Textarea,
   TextInput,
@@ -34,7 +33,7 @@ import {
 } from '@tabler/icons-react';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { avatarLetters } from '@credo/shared';
+import { avatarLetters, type PasskeyItem } from '@credo/shared';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { ActionMenu } from '../components/atoms/ActionMenu';
 import { IconAction } from '../components/atoms/IconAction';
@@ -43,12 +42,10 @@ import { TitleRow } from '../components/molecules/TitleRow';
 import { PersonAvatar } from '../components/atoms/PersonAvatar';
 import { MenuRow } from '../components/atoms/MenuRow';
 import { StatusBadge, type Status } from '../components/atoms/StatusBadge';
-import { Tag } from '../components/atoms/Tag';
 import { ActionRow } from '../components/atoms/ActionRow';
 import { CopyText } from '../components/molecules/CopyText';
 import { DataTable } from '../components/molecules/DataTable';
 import { DetailField } from '../components/molecules/DetailField';
-import { TableScroll } from '../components/atoms/TableScroll';
 import { FormMessage } from '../components/molecules/FormMessage';
 import { Dialog } from '../components/organisms/Dialog';
 import { PageHeader } from '../components/organisms/PageHeader';
@@ -56,11 +53,12 @@ import { PageTabs } from '../components/organisms/PageTabs';
 import { SaveBar } from '../components/organisms/SaveBar';
 import { PageState } from '../components/organisms/PageState';
 import { Panel } from '../components/organisms/Panel';
-import { dayOf, shownDay } from '../day';
+import { shownDay } from '../day';
 import { LANGUAGE_NAMES } from '../i18n';
 import { LISTS } from '../listSheet';
 import { numberOf, priceOf } from '../number';
 import { ListTable } from '../parts/ListTable';
+import { PasskeyList } from '../parts/PasskeyList';
 import { BrandingPreview } from '../parts/BrandingPreview';
 import { BrandPreview } from '../parts/BrandPreview';
 import { IconPreview } from '../parts/IconPreview';
@@ -964,22 +962,33 @@ const PASSKEY_DAYS = [
   Date.UTC(2026, 10, 20, 12),
 ];
 
-/** The names and days of the three passkeys the list's samples hold: the one in use, one never used, one made before names that reads by its day. */
-const PASSKEYS = [
-  { name: 'iPhone · Safari', added: PASSKEY_DAYS[0], used: PASSKEY_DAYS[1], current: true },
-  { name: 'Windows · Chrome', added: PASSKEY_DAYS[1], used: null, current: false },
-  { name: null, added: PASSKEY_DAYS[2], used: PASSKEY_DAYS[2], current: false },
+/** The three passkeys the list's samples hold: the one in use, one never used, one made before names that reads as unnamed. */
+const PASSKEYS: PasskeyItem[] = [
+  {
+    id: 'pk-1',
+    name: 'iPhone · Safari',
+    addedAt: PASSKEY_DAYS[0],
+    lastUsedAt: PASSKEY_DAYS[1],
+    current: true,
+  },
+  {
+    id: 'pk-2',
+    name: 'Windows · Chrome',
+    addedAt: PASSKEY_DAYS[1],
+    lastUsedAt: null,
+    current: false,
+  },
+  { id: 'pk-3', name: null, addedAt: PASSKEY_DAYS[2], lastUsedAt: PASSKEY_DAYS[2], current: false },
 ];
 
-/** The name of the key the rename's box is open on: the first, the one in use. */
-const IN_USE = 'iPhone · Safari';
-
-/** A person's own passkeys, each with its name (and the tag on the one in use), day added and day last used, a Rename and a Remove; a key with no name reads by its day. `asked` puts the question under the list, `removed` says so above it and draws one row fewer, `renaming` opens the rename's box over the page, `empty` draws no table and the way to add one. */
-function PasskeyList({ state }: { state: 'list' | 'asked' | 'removed' | 'renaming' | 'empty' }) {
+/** A person's own passkeys, `OwnPasskeysPage`'s screen drawn from its own part (`PasskeyList`, a test holds the two together): the head, the line under it and the list with its menu. `asked` opens the removal's question over the page, `removed` says so above the list and draws one row fewer, `renaming` opens the rename's box, `empty` draws no list and the way to add one. */
+function OwnPasskeysSample({
+  state,
+}: {
+  state: 'list' | 'asked' | 'removed' | 'renaming' | 'empty';
+}) {
   const { t } = useTranslation();
-  const language = useLanguage();
-  const [renaming, setRenaming] = useState(state === 'renaming');
-  const close = () => setRenaming(false);
+  const nothing = () => Promise.resolve();
   const rows = state === 'removed' ? PASSKEYS.slice(0, 2) : PASSKEYS;
   return (
     <Stack p="md" gap="lg">
@@ -1004,79 +1013,24 @@ function PasskeyList({ state }: { state: 'list' | 'asked' | 'removed' | 'renamin
       {state === 'empty' ? (
         <PageState state="empty">{t('ownPasskeys.none')}</PageState>
       ) : (
-        <TableScroll>
-          <Table>
-            <Table.Thead>
-              <Table.Tr>
-                <Table.Th>{t('passkey.colKey')}</Table.Th>
-                <Table.Th>{t('passkey.colAdded')}</Table.Th>
-                <Table.Th>{t('passkey.colLastUsed')}</Table.Th>
-                <Table.Th />
-              </Table.Tr>
-            </Table.Thead>
-            <Table.Tbody>
-              {rows.map((row) => {
-                const name = row.name ?? t('passkey.keyOf');
-                return (
-                  <Table.Tr key={row.added}>
-                    <Table.Td>
-                      <Group gap="xs">
-                        {name}
-                        {row.current && <Tag>{t('passkey.inUse')}</Tag>}
-                      </Group>
-                    </Table.Td>
-                    <Table.Td>{dayOf(row.added, language)}</Table.Td>
-                    <Table.Td>
-                      {row.used === null ? t('passkey.never') : dayOf(row.used, language)}
-                    </Table.Td>
-                    <Table.Td ta="right">
-                      <Group gap="xs" justify="flex-end" wrap="nowrap">
-                        <ActionButton
-                          meaning="other"
-                          label={`${t('passkey.rename')}: ${name}`}
-                          onClick={() => setRenaming(true)}
-                        >
-                          {t('passkey.rename')}
-                        </ActionButton>
-                        <ActionButton meaning="other" label={`${t('ownPasskeys.remove')}: ${name}`}>
-                          {t('ownPasskeys.remove')}
-                        </ActionButton>
-                      </Group>
-                    </Table.Td>
-                  </Table.Tr>
-                );
-              })}
-            </Table.Tbody>
-          </Table>
-        </TableScroll>
-      )}
-      {state === 'asked' && (
-        <Panel>
-          <Stack gap="sm">
-            <Text>{t('ownPasskeys.removeAsk')}</Text>
-            <ActionRow>
-              <ActionButton meaning="main">{t('ownPasskeys.removeConfirm')}</ActionButton>
-              <ActionButton meaning="other">{t('ownPasskeys.removeCancel')}</ActionButton>
-            </ActionRow>
-          </Stack>
-        </Panel>
-      )}
-      <Dialog
-        opened={renaming}
-        onClose={close}
-        title={t('passkey.renameTitle')}
-        subject={IN_USE}
-        acts={{
-          main: { label: t('parts.save'), onClick: close },
-          others: [{ label: t('parts.cancel'), onClick: close }],
-        }}
-      >
-        <TextInput
-          label={t('passkey.renameLabel')}
-          description={t('passkey.renameHint')}
-          defaultValue={IN_USE}
+        <PasskeyList
+          passkeys={rows}
+          busy={false}
+          onRename={nothing}
+          onRemove={nothing}
+          removal={{
+            confirm: t('ownPasskeys.removeConfirm'),
+            lines: [t('ownPasskeys.removeAsk')],
+          }}
+          opened={
+            state === 'asked'
+              ? { id: 'pk-2', dialog: 'remove' }
+              : state === 'renaming'
+                ? { id: 'pk-1', dialog: 'rename' }
+                : undefined
+          }
         />
-      </Dialog>
+      )}
     </Stack>
   );
 }
@@ -1132,11 +1086,15 @@ export const ConfirmPageStates = [
   { name: 'Made', node: <ConfirmMade /> },
   { name: 'A passkey to add', node: <PasskeyToAdd />, phone: true as const },
   { name: 'A passkey added', node: <PasskeyAdded />, phone: true as const },
-  { name: 'Your passkeys', node: <PasskeyList state="list" />, phone: true as const },
-  { name: 'A removal asked', node: <PasskeyList state="asked" />, phone: true as const },
-  { name: 'A passkey removed', node: <PasskeyList state="removed" />, phone: true as const },
-  { name: 'Renaming a passkey', node: <PasskeyList state="renaming" />, phone: true as const },
-  { name: 'No passkey yet', node: <PasskeyList state="empty" />, phone: true as const },
+  { name: 'Your passkeys', node: <OwnPasskeysSample state="list" />, phone: true as const },
+  { name: 'A removal asked', node: <OwnPasskeysSample state="asked" />, phone: true as const },
+  { name: 'A passkey removed', node: <OwnPasskeysSample state="removed" />, phone: true as const },
+  {
+    name: 'Renaming a passkey',
+    node: <OwnPasskeysSample state="renaming" />,
+    phone: true as const,
+  },
+  { name: 'No passkey yet', node: <OwnPasskeysSample state="empty" />, phone: true as const },
   { name: 'A person’s passkeys', node: <PersonPasskeys asked={false} /> },
   { name: 'Their removal asked', node: <PersonPasskeys asked /> },
 ];

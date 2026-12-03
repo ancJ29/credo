@@ -1,0 +1,115 @@
+import type { Language, PasskeyItem } from '@credo/shared';
+import { IconPencil, IconTrash } from '@tabler/icons-react';
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Tag } from '../components/atoms/Tag';
+import { RecordList, type RecordItem } from '../components/organisms/RecordList';
+import { columnsKey } from '../columnsKey';
+import { dayOf } from '../day';
+import { ICON_SIZES } from '../design-system/tokens';
+import { passkeyName } from '../passkeys';
+import { RemovePasskeyDialog } from './RemovePasskeyDialog';
+import { RenamePasskeyDialog } from './RenamePasskeyDialog';
+
+/** A person's or an operator's passkeys as one list on `RecordList`: each by its name (the one in use tagged), the day added and the day last used (a table's two columns; a row and a card say the last use under the name, where there is no column), and a menu of Rename (in a dialog) and Remove (asked in a bottom sheet on a phone, a dialog above it). The page does the saving and the removing, the touch included: `onRename` rejects where it could not keep the name, `onRemove` answers once it has tried and says by itself how it went. `removal` is the area's own words for the question. */
+export function PasskeyList({
+  passkeys,
+  busy,
+  onRename,
+  onRemove,
+  removal,
+  opened,
+}: {
+  passkeys: PasskeyItem[];
+  busy: boolean;
+  onRename: (passkey: PasskeyItem, name: string) => Promise<void>;
+  onRemove: (passkey: PasskeyItem) => Promise<void>;
+  removal: { confirm: string; lines: string[] };
+  /** A dialog the list draws already open, for a sample of it: the key's id and which dialog. */
+  opened?: { id: string; dialog: 'remove' | 'rename' };
+}) {
+  const { t, i18n } = useTranslation();
+  const language = i18n.language as Language;
+  /** The passkey whose removal the dialog asks about, and the one whose name the other changes. */
+  const named = (dialog: 'remove' | 'rename') =>
+    opened?.dialog === dialog ? (passkeys.find(({ id }) => id === opened.id) ?? null) : null;
+  const [asking, setAsking] = useState<PasskeyItem | null>(() => named('remove'));
+  const [renaming, setRenaming] = useState<PasskeyItem | null>(() => named('rename'));
+  const nameOf = (passkey: PasskeyItem) => passkeyName(passkey, t('passkey.keyOf'));
+
+  const itemOf = (passkey: PasskeyItem): RecordItem => {
+    const used =
+      passkey.lastUsedAt === null
+        ? t('passkey.never')
+        : t('passkey.usedLine', { day: dayOf(passkey.lastUsedAt, language) });
+    return {
+      key: passkey.id,
+      title: nameOf(passkey),
+      tags: passkey.current ? <Tag>{t('passkey.inUse')}</Tag> : undefined,
+      subtitle: '',
+      lines: [used, t('passkey.addedLine', { day: dayOf(passkey.addedAt, language) })],
+      cells: [
+        dayOf(passkey.addedAt, language),
+        passkey.lastUsedAt === null ? t('passkey.never') : dayOf(passkey.lastUsedAt, language),
+      ],
+      quick: [],
+      menu: [
+        {
+          label: t('passkey.rename'),
+          icon: <IconPencil size={ICON_SIZES.field} />,
+          onClick: () => setRenaming(passkey),
+        },
+        {
+          label: t('passkey.remove'),
+          icon: <IconTrash size={ICON_SIZES.field} />,
+          onClick: () => setAsking(passkey),
+          danger: true,
+        },
+      ],
+    };
+  };
+
+  return (
+    <>
+      <RecordList
+        storeAs={columnsKey('passkeys')}
+        words={{
+          person: t('passkey.colKey'),
+          status: '',
+          acts: t('staff.colActs'),
+          menu: t('person.moreActs'),
+          call: '',
+        }}
+        columns={[
+          { id: 'added', heading: t('passkey.colAdded') },
+          { id: 'lastUsed', heading: t('passkey.colLastUsed') },
+        ]}
+        items={passkeys.map(itemOf)}
+      />
+      {asking && (
+        <RemovePasskeyDialog
+          name={asking.name}
+          day={dayOf(asking.addedAt, language)}
+          confirm={removal.confirm}
+          lines={removal.lines}
+          busy={busy}
+          onConfirm={() =>
+            void (async () => {
+              await onRemove(asking);
+              setAsking(null);
+            })()
+          }
+          onClose={() => setAsking(null)}
+        />
+      )}
+      {renaming && (
+        <RenamePasskeyDialog
+          name={renaming.name}
+          subject={nameOf(renaming)}
+          save={(name) => onRename(renaming, name)}
+          onClose={() => setRenaming(null)}
+        />
+      )}
+    </>
+  );
+}

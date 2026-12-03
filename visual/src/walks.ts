@@ -2058,11 +2058,11 @@ export const WALKS: Walk[] = [
         scene: {
           path: '/passkeys',
           as: 'EMP-0001',
-          steps: [{ press: 'ownPasskeys.remove', after: ': Windows · Chrome' }],
+          steps: [{ press: 'person.moreActs' }, { press: 'passkey.remove' }],
         },
         sentence: {
-          en: 'Removing the PC’s passkey asks first',
-          vi: 'Gỡ khóa truy cập của máy tính thì được hỏi trước',
+          en: 'Removing a passkey from its ⋯ menu asks first',
+          vi: 'Gỡ một khóa truy cập từ menu ⋯ thì được hỏi trước',
         },
         question: 'Does the question say plainly what removing it does?',
       },
@@ -2074,7 +2074,8 @@ export const WALKS: Walk[] = [
           path: '/passkeys',
           as: 'EMP-0001',
           steps: [
-            { press: 'ownPasskeys.remove', after: ': Windows · Chrome' },
+            { press: 'person.moreActs' },
+            { press: 'passkey.remove' },
             { press: 'ownPasskeys.removeConfirm' },
             { see: 'ownPasskeys.title' },
           ],

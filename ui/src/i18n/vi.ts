@@ -411,9 +411,8 @@ export const vi: Dictionary = {
     addedLine: 'Thêm ngày {{day}}',
     removeTitle: 'Xóa {{name}}?',
     removeTitleUnnamed: 'Xóa khóa truy cập thêm ngày {{day}}?',
-    removeGone: 'Thiết bị dùng khóa này sẽ không thể đăng nhập được nữa.',
-    removeKept: 'Bạn vẫn có thể đăng nhập bằng các khóa truy cập khác.',
-    removeConfirm: 'Xóa khóa này',
+    removeGone: 'Thiết bị dùng khóa này sẽ không đăng nhập được nữa.',
+    removeConfirm: 'Xóa',
     colLastUsed: 'Dùng gần nhất',
     inUse: 'Khóa đang dùng',
     rename: 'Đổi tên',
@@ -932,7 +931,6 @@ export const vi: Dictionary = {
     removeAsk:
       'Gỡ khóa truy cập này? Khóa sẽ không đăng nhập được nữa, và các thiết bị khác của bạn sẽ bị đăng xuất.',
     removeConfirm: 'Gỡ khóa truy cập này',
-    removeCancel: 'Giữ lại',
     removed: 'Đã gỡ khóa truy cập. Các cách đăng nhập khác của bạn vẫn dùng được.',
   },
   qrSignIn: {

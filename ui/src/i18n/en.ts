@@ -410,9 +410,8 @@ export const en = {
     addedLine: 'Added {{day}}',
     removeTitle: 'Delete {{name}}?',
     removeTitleUnnamed: 'Delete the passkey added {{day}}?',
-    removeGone: 'The device using this passkey will no longer be able to sign in.',
-    removeKept: 'You can still sign in with your other passkeys.',
-    removeConfirm: 'Delete this passkey',
+    removeGone: 'The device using this passkey can no longer sign in.',
+    removeConfirm: 'Delete',
     colLastUsed: 'Last used',
     inUse: 'In use',
     rename: 'Rename',
@@ -935,7 +934,6 @@ export const en = {
     removeAsk:
       "Remove this passkey? You won't be able to use it to sign in anymore, and your other devices will be signed out.",
     removeConfirm: 'Remove this passkey',
-    removeCancel: 'Keep it',
     removed: 'Passkey removed. Your other sign-in methods still work.',
   },
   qrSignIn: {

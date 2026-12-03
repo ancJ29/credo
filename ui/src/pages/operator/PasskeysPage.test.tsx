@@ -26,7 +26,6 @@ const rows = () =>
     );
 const moreActs = words.person.moreActs;
 const keyOf = (language: 'en' | 'vi' = 'en') => DICTIONARIES[language].passkey.keyOf;
-const usedLine = (day: string) => words.passkey.usedLine.replace('{{day}}', day);
 
 const laptop = DEMO_PASSKEYS[0].name!;
 const phone = keyOf();
@@ -56,15 +55,30 @@ describe('the operator’s own passkeys', () => {
     ).toBeTruthy();
     await screen.findAllByRole('row');
     expect(rows()).toEqual([
-      [laptop + words.passkey.inUse + usedLine('28 Oct 2026'), '5 Oct 2026', '28 Oct 2026'],
-      [phone + words.passkey.never, '25 Oct 2026', words.passkey.never],
+      [laptop + words.passkey.inUse, '5 Oct 2026', '28 Oct 2026'],
+      [phone, '25 Oct 2026', words.passkey.never],
     ]);
     expect(screen.getAllByText(words.passkey.inUse)).toHaveLength(1);
-    // The intro is the title's subtitle; each key's delete waits in its menu, never bare on the row.
+    // The last use is a column here, so no line under the name repeats it; the intro is the title's subtitle; each key's delete waits in its menu, never bare on the row.
     expect(screen.getByText(words.passkey.intro)).toBeTruthy();
     expect(screen.getAllByRole('button', { name: moreActs })).toHaveLength(2);
     expect(screen.queryByRole('button', { name: words.passkey.remove })).toBeNull();
     expect(screen.getByRole('button', { name: words.passkey.add })).toBeTruthy();
+  });
+
+  it('33: the last use is said under the name where there is no column (a row at 768, a card on a phone), and once in its column at 1280', async () => {
+    const used = words.passkey.usedLine.replace('{{day}}', '28 Oct 2026');
+    for (const width of ['rows', 'phone'] as const) {
+      atWidth(width);
+      const { unmount } = open();
+      await screen.findAllByTestId('record');
+      expect(screen.getAllByTestId('record')[0]?.textContent).toContain(used);
+      unmount();
+    }
+    atWidth('wide');
+    open();
+    await screen.findAllByRole('row');
+    expect(screen.queryByText(used)).toBeNull();
   });
 
   it('says it in Vietnamese: the days as the day first, and the words of the language', async () => {
@@ -74,11 +88,7 @@ describe('the operator’s own passkeys', () => {
       await screen.findByRole('heading', { level: 2, name: wordsVi.passkey.title }),
     ).toBeTruthy();
     await screen.findAllByRole('row');
-    expect(rows()[1]).toEqual([
-      keyOf('vi') + wordsVi.passkey.never,
-      '25/10/2026',
-      wordsVi.passkey.never,
-    ]);
+    expect(rows()[1]).toEqual([keyOf('vi'), '25/10/2026', wordsVi.passkey.never]);
     expect(screen.getByText(wordsVi.passkey.inUse)).toBeTruthy();
   });
 
@@ -167,7 +177,7 @@ describe('the operator’s own passkeys', () => {
       within(screen.getByRole('dialog'))
         .getAllByRole('listitem')
         .map((line) => line.textContent),
-    ).toEqual([words.passkey.removeGone, words.passkey.removeKept, words.team.undoneTitle]);
+    ).toEqual([words.passkey.removeGone, words.team.undoneTitle]);
     expect(api.operatorPasskeyRemove).not.toHaveBeenCalled();
     await confirmRemoval();
 
