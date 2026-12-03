@@ -35,11 +35,10 @@ const type = (text: string) => user.type(screen.getByLabelText(words.codeNew), t
 const change = () => user.click(screen.getByRole('button', { name: words.codeSet }));
 
 describe('CodeDialog', () => {
-  it('says first that the sign-in name changes too and the person is signed out, over the current code, read-only, and the new one’s box', () => {
+  it('says first that the person signs in with the new code and is signed out, over the current code, read-only, and the new one’s box', () => {
     setup();
 
     expect(screen.getByRole('dialog', { name: new RegExp(words.codeTitle) })).toBeDefined();
-    expect(screen.getByText(words.codeWarnTitle)).toBeDefined();
     expect(screen.getByText(words.codeWarn.replace('{{name}}', 'Lan'))).toBeDefined();
     // The current code is plain text under its label, not a box.
     expect(screen.getByText(words.codeCurrent)).toBeDefined();

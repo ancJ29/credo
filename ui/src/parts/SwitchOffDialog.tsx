@@ -75,16 +75,12 @@ export function SwitchOffDialog({
           ? {
               tone: 'success',
               icon: <IconLockOpen size={ICON_SIZES.mark} />,
-              lines: [t('person.switchOnSignIn', { name }), t('person.switchOnKept')],
+              lines: [t('person.switchOnSignIn', { name })],
             }
           : {
               tone: 'danger',
               icon: <IconLock size={ICON_SIZES.mark} />,
-              lines: [
-                t('person.switchOffSignOut', { name }),
-                t('person.switchOffKept'),
-                t('person.switchOffBack', { name }),
-              ],
+              lines: [t('person.switchOffSignOut', { name }), t('person.switchOffKept')],
             }
       }
     />

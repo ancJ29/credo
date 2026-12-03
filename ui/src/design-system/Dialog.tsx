@@ -113,7 +113,6 @@ function DialogSample({ name }: { name: string }) {
           lines: [
             t('person.switchOffSignOut', { name: words.shortName }),
             t('person.switchOffKept'),
-            t('person.switchOffBack', { name: words.shortName }),
           ],
         }}
       />

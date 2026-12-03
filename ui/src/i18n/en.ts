@@ -781,8 +781,7 @@ export const en = {
     passwordModes: 'How to set the password',
     passwordAuto: 'Auto-generate',
     passwordTyped: 'Enter manually',
-    passwordAutoText:
-      "The app generates a strong password for {{name}}. It is shown once right after it's set.",
+    passwordAutoText: 'A strong password is generated and shown only once.',
     passwordSignedOut: '{{name}} will be signed out of all devices.',
     passwordRules: {
       length: 'At least 8 characters',
@@ -807,14 +806,11 @@ export const en = {
     switchOffTitle: 'Lock this account?',
     switchOffSignOut:
       "{{name}} will be signed out of all devices immediately and won't be able to sign in.",
-    switchOffKept: 'Their record, orders, and history are preserved.',
-    switchOffBack:
-      'The account can be unlocked at any time; {{name}} will sign in again with their previous code and password.',
+    switchOffKept: 'The record and history stay; unlock any time.',
     switchOffConfirm: 'Lock account',
     switchOnTitle: 'Unlock this account?',
     switchOnSignIn:
       '{{name}} will be able to sign in again immediately with their previous code and password.',
-    switchOnKept: 'Their record, orders, and history remain intact as before.',
     switchOnConfirm: 'Unlock account',
     delete: 'Delete staff member',
     deleteLine: 'Permanently remove this staff member from the system',
@@ -845,9 +841,8 @@ export const en = {
     codeNew: 'New staff code',
     codeSet: 'Change code',
     codeCurrent: 'Current code',
-    codeWarnTitle: 'The sign-in username also changes',
     codeWarn:
-      'After this change, {{name}} will sign in with the new code and be signed out everywhere. Their password stays the same.',
+      '{{name}} signs in with the new code and is signed out everywhere. The password stays.',
     codeTakenBy: 'Code {{code}} already belongs to {{name}}. Please choose another.',
     codeInvalid: 'Code must be 2–20 alphanumeric characters or hyphens.',
     codeTaken: 'Staff code is already in use. Please choose another code.',
@@ -858,8 +853,7 @@ export const en = {
     emailTitle: 'Login email',
     emailAdd: 'Add email',
     emailChange: 'Change email',
-    emailText:
-      'Alternative sign-in identifier. No notification emails will be sent to this address.',
+    emailText: 'Used to sign in; the system sends no email here.',
     emailNone: 'No email linked.',
     emailNew: 'Email address',
     emailRemove: 'Remove email',

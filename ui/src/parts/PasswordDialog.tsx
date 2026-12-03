@@ -84,7 +84,7 @@ export function PasswordDialog({
             onChange={setMode}
           />
           {mode === 'auto' ? (
-            <Text>{t('person.passwordAutoText', { name })}</Text>
+            <Text>{t('person.passwordAutoText')}</Text>
           ) : (
             <>
               <PasswordInput
