@@ -1383,7 +1383,20 @@ describe('the list and its address', () => {
     appAt('/staff?sort=-unit&f.contract=probation&f.contract=%7E&c.started=%3E%3D01%2F01%2F2024');
     await screen.findAllByText('Đặng Hoài Nam');
 
-    const select = screen.getByLabelText<HTMLSelectElement>('Contract type');
+    // below 1200 the contract's select sits in “More”, whose badge counts it as set
+    const more = () =>
+      user.click(
+        screen.getByRole('button', {
+          name: `${words.staff.filterMore} (${words.staff.filterMoreSet.replace('{{count}}', '1')})`,
+        }),
+      );
+    const selectOf = async () => {
+      if (!screen.queryByRole('dialog')) await more();
+      return within(await screen.findByRole('dialog')).getByLabelText<HTMLSelectElement>(
+        'Contract type',
+      );
+    };
+    const select = await selectOf();
     expect([...select.options].map((option) => option.text)).toEqual([
       words.staff.filterAllOf.replace('{{field}}', 'contract type'),
       'Probation',
@@ -1402,10 +1415,13 @@ describe('the list and its address', () => {
     await user.click(chip('Contract date >=01/01/2024'));
     await waitFor(() => expect(address()).not.toContain('c.started'));
     // picking an option replaces the set
-    await user.selectOptions(select, 'Permanent');
+    await user.selectOptions(await selectOf(), 'Permanent');
     await waitFor(() => expect(address()).toBe('/staff?f.contract=permanent'));
     // and “all” in the select takes the filter away
-    await user.selectOptions(select, words.staff.filterAllOf.replace('{{field}}', 'contract type'));
+    await user.selectOptions(
+      within(screen.getByRole('dialog')).getByLabelText('Contract type'),
+      words.staff.filterAllOf.replace('{{field}}', 'contract type'),
+    );
     await waitFor(() => expect(address()).toBe('/staff'));
   });
 

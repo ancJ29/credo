@@ -1348,6 +1348,45 @@ describe('Gallery', () => {
     ).toBeDefined();
   });
 
+  it('the filter bar is drawn at a tablet’s width at each state its contract names, its filters change and its popover opens from “More”', async () => {
+    const { vi: words } = DICTIONARIES;
+    open(`${BASE}/molecules/filter-bar`);
+    expect(stateNames()).toEqual(['Popover', 'Many filters']);
+    const frame = part().getByTitle<HTMLIFrameElement>('Many filters, at the tablet’s width');
+    atWidth('rows');
+    act(() => {
+      fireEvent.load(frame);
+    });
+    const bar = within(frame.contentDocument!.body);
+    await userEvent.type(bar.getByRole('textbox', { name: words.staff.search }), 'lan');
+    await userEvent.selectOptions(
+      bar.getByRole('combobox', { name: words.staff.status }),
+      words.staff.statusActive,
+    );
+    await userEvent.selectOptions(
+      bar.getByRole('combobox', { name: words.staff.filterDepartment }),
+      SAMPLES.vi.departmentValue,
+    );
+    // the position is set in the sample, so the badge counts it; the popover holds it and the contract type
+    await userEvent.click(
+      bar.getByRole('button', {
+        name: `${words.staff.filterMore} (${words.staff.filterMoreSet.replace('{{count}}', '1')})`,
+      }),
+    );
+    const popover = within(await bar.findByRole('dialog'));
+    await userEvent.selectOptions(
+      popover.getByRole('combobox', { name: 'Loại hợp đồng' }),
+      'Chính thức',
+    );
+    expect(popover.getByRole<HTMLSelectElement>('combobox', { name: 'Loại hợp đồng' }).value).toBe(
+      'Chính thức',
+    );
+    await userEvent.selectOptions(
+      popover.getByRole('combobox', { name: words.staff.filterPosition }),
+      'Quản lý',
+    );
+  });
+
   it('the phone’s parts are drawn at each state their contracts name, in the picked language, and answer a press', async () => {
     const { vi: words } = DICTIONARIES;
     const framed = (title: string) => {
@@ -2289,7 +2328,7 @@ describe('Gallery', () => {
   });
 
   it('213 case 1: every entry carries one to three use lines and one to three don’t-use lines', () => {
-    expect(ENTRIES).toHaveLength(91);
+    expect(ENTRIES).toHaveLength(92);
     for (const entry of ENTRIES) {
       for (const lines of [entry.useWhen, entry.dontUseWhen]) {
         expect(lines.length, entry.name).toBeGreaterThanOrEqual(1);
@@ -2674,7 +2713,7 @@ describe('Gallery', () => {
 
   it('213 case 17: the parts are the contracts’ parts, none missing and none more', () => {
     // A set that found nothing would quiet the loop below.
-    expect(contractParts.length).toBe(71);
+    expect(contractParts.length).toBe(72);
     expect(GUIDELINE.contracts.map((contract) => contract.part).sort()).toEqual(
       contractParts.map((entry) => entry.name).sort(),
     );

@@ -354,6 +354,8 @@ export const GUIDELINE: {
         'A person’s avatar on their own page, where it is the picture shown large. 96 px.',
       avatarPagePhone:
         'A person’s avatar on their own page on a phone, at the left of their name. 64 px.',
+      searchLeast:
+        'The least a list’s search box is drawn wide, so its hint reads and a row of many filters never squeezes it. 240 px.',
     },
     tones: {
       danger: 'Something failed or will destroy: an error, a delete’s last step.',
@@ -2985,6 +2987,55 @@ export const GUIDELINE: {
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/components/atoms/FilterChip.test.tsx' },
+      followed: 'yes',
+      used: true,
+    },
+    {
+      part: 'FilterBar',
+      takes: [
+        {
+          prop: 'search',
+          is: 'content',
+          line: 'The list’s search box, drawn first and taking the free width.',
+        },
+        {
+          prop: 'filters',
+          is: 'content',
+          line: 'The filters, each its key, its name, the control that draws it, whether it is set, and where it sits: always in the row, in the row from a PC and in “More” below it, or in “More” only.',
+        },
+      ],
+      decides: [
+        {
+          what: 'The least width of the search box.',
+          from: [{ table: 'SIZES', key: 'searchLeast' }],
+        },
+        { what: 'The gap between the controls.', from: [{ table: 'SPACING', key: 'sm' }] },
+        { what: 'The badge’s colour.', from: [{ table: 'TONES', key: 'danger' }] },
+        {
+          what: 'A filter’s name above it in the popover.',
+          from: [{ table: 'TYPE', key: 'fieldLabel' }],
+        },
+        { what: 'The button’s icon.', from: [{ table: 'ICON_SIZES', key: 'button' }] },
+      ],
+      fixes: [
+        'One line that never wraps: the search takes the free width and is never drawn narrower than its least, so a row of many filters moves its filters into “More” rather than squeeze it.',
+        'Which filters sit in the row is the stylesheet’s, by width (the break at 1200 px): a filter is drawn once at each width, the row’s copy and the popover’s copy each shown at theirs.',
+        '“More” (a sliders icon and the word) is drawn only where filters are left over; a badge on it counts the left-over filters that are set and is hidden at none; its name for a reader of the screen says the count.',
+        'The popover stacks the left-over filters, each under its name, full width; a change applies at once; a press outside or Escape closes it and the focus goes back to “More”.',
+        'Below 1200 every press in the row and the popover is at least 44 px.',
+      ],
+      states: [
+        {
+          name: 'Popover',
+          line: 'The row with “More” and the popover it opens, the position and the contract type stacked under their names.',
+        },
+        {
+          name: 'Many filters',
+          line: 'A narrow row: the search at its least width, one filter set, the badge counting it.',
+        },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/components/molecules/FilterBar.test.tsx' },
       followed: 'yes',
       used: true,
     },

@@ -1,0 +1,103 @@
+import { useMediaQuery } from '@mantine/hooks';
+import { Box, Indicator, Popover, Stack, Text } from '@mantine/core';
+import { IconAdjustmentsHorizontal } from '@tabler/icons-react';
+import { useRef, useState, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
+import { ICON_SIZES, SIZES, TONES, TYPE, WIDE_QUERY } from '../../design-system/tokens';
+import { ActionButton } from '../atoms/ActionButton';
+import classes from './FilterBar.module.css';
+
+/** A list’s filters on one line that never wraps: the search taking the free width (never narrower than its least, 240 px), the filters that sit in the row at the screen’s width, then, only where filters are left over, a “More” button (a sliders icon, the word and a badge counting the left-over filters that are set) opening a popover where they stand stacked, each under its name. The stylesheet decides by width which sit in the row; a change in the popover applies at once; a press outside or Escape closes it and the focus goes back to “More”. */
+export function FilterBar({ search, filters }: { search: ReactNode; filters: BarFilter[] }) {
+  const { t } = useTranslation();
+  // Only the badge's count reads the width; which filters sit in the row is the stylesheet's.
+  const wide = useMediaQuery(WIDE_QUERY);
+  const [opened, setOpened] = useState(false);
+  const target = useRef<HTMLSpanElement>(null);
+  const left = filters.filter(({ row }) => row !== 'always');
+  const inMore = left.filter(({ row }) => row === 'never' || !wide);
+  const count = inMore.filter(({ set }) => set).length;
+  // Below a PC everything that is not `always` is left over; from a PC only `never` is, so with none of those the button is not drawn there.
+  const onlyBelow = !filters.some(({ row }) => row === 'never');
+  const change = (next: boolean) => {
+    setOpened(next);
+    if (!next) target.current?.querySelector('button')?.focus();
+  };
+  return (
+    <div className={classes.row}>
+      <Box className={classes.search} miw={SIZES.searchLeast}>
+        {search}
+      </Box>
+      {filters
+        .filter(({ row }) => row !== 'never')
+        .map(({ key, control, row }) => (
+          <Box key={key} className={classes.slot} visibleFrom={row === 'wide' ? 'lg' : undefined}>
+            {control}
+          </Box>
+        ))}
+      {left.length > 0 && (
+        <Box className={classes.more} hiddenFrom={onlyBelow ? 'lg' : undefined}>
+          <Popover
+            opened={opened}
+            onChange={change}
+            position="bottom-end"
+            withinPortal={false}
+            floatingStrategy="fixed"
+            width={280}
+          >
+            <Popover.Target>
+              <span
+                ref={target}
+                onClick={() => change(!opened)}
+                // The press stays on "More" while the popover is open, so its Escape is heard here.
+                onKeyDown={(event) => event.key === 'Escape' && opened && change(false)}
+                style={{ display: 'inline-flex' }}
+              >
+                <Indicator
+                  label={count}
+                  color={TONES.danger}
+                  size={16}
+                  disabled={count === 0}
+                  inline
+                >
+                  <ActionButton
+                    meaning="other"
+                    icon={<IconAdjustmentsHorizontal size={ICON_SIZES.button} />}
+                    label={
+                      count > 0
+                        ? `${t('staff.filterMore')} (${t('staff.filterMoreSet', { count })})`
+                        : undefined
+                    }
+                  >
+                    {t('staff.filterMore')}
+                  </ActionButton>
+                </Indicator>
+              </span>
+            </Popover.Target>
+            <Popover.Dropdown>
+              <Stack gap="sm">
+                {left.map(({ key, label, control, row }) => (
+                  <div key={key} className={classes.field}>
+                    <Text {...TYPE.fieldLabel} aria-hidden>
+                      {label}
+                    </Text>
+                    <Box hiddenFrom={row === 'wide' ? 'lg' : undefined}>{control}</Box>
+                  </div>
+                ))}
+              </Stack>
+            </Popover.Dropdown>
+          </Popover>
+        </Box>
+      )}
+    </div>
+  );
+}
+
+// One filter of the bar: its key, its name (above it in the popover), the control that draws it, whether it is set, and where it sits: `always` in the row, `wide` in the row from a PC's width and in "More" below it, `never` in "More" only.
+export type BarFilter = {
+  key: string;
+  label: string;
+  control: ReactNode;
+  set: boolean;
+  row: 'always' | 'wide' | 'never';
+};
