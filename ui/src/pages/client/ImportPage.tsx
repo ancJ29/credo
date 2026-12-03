@@ -155,7 +155,7 @@ function ImportForm({
     } catch (error) {
       // A call with no answer may have landed: the rows the staff now holds are not offered again.
       if (refusal(error, page) === 'failed') {
-        const there = await landed(part);
+        const there = await landed(part, results);
         if (there.length > 0) setAnswered([...results, ...there]);
       }
       setEnded(true);
@@ -166,17 +166,23 @@ function ImportForm({
   }
 
   /** The rows of a call that the staff holds now, read again: by the code the row gave, or, where
-   * it gave none, a person of its name whose code was not held when the page opened. */
-  async function landed(part: ReadRow[]) {
+   * it gave none, a person of its name whose code was not held when the page opened. A person
+   * answers one row: one already answered in an earlier call is left out, and one matched is taken out. */
+  async function landed(part: ReadRow[], before: { result: ImportResult }[]) {
     try {
-      const people = await api.listEmployees();
+      const answeredCodes = new Set(
+        before.flatMap(({ result }) => (result.kind === 'added' ? [result.employee.code] : [])),
+      );
+      let pool = (await api.listEmployees()).filter((person) => !answeredCodes.has(person.code));
       return part.flatMap((row) => {
-        const employee = people.find((person) =>
+        const employee = pool.find((person) =>
           row.code === ''
             ? person.name === row.name && !taken.has(person.code)
             : person.code === normaliseEmployeeCode(row.code),
         );
-        return employee ? [{ row, result: { kind: 'added' as const, employee } }] : [];
+        if (!employee) return [];
+        pool = pool.filter((person) => person !== employee);
+        return [{ row, result: { kind: 'added' as const, employee } }];
       });
     } catch {
       return [];

@@ -380,6 +380,44 @@ describe('the import page', () => {
     },
   );
 
+  it('When a call is cut, a row with no code is not counted added by a same-name person an earlier call added, so the retry sends it', async () => {
+    let calls = 0;
+    let reads = 0;
+    openApp('/staff/import', {
+      override: (spied, original) => {
+        spied.listEmployees.mockImplementation(async () =>
+          ++reads === 1 ? original.listEmployees() : [employee('Anh')],
+        );
+        spied.importEmployees.mockImplementation((rows) => {
+          if (++calls === 2) return Promise.reject(new ApiError(null));
+          return Promise.resolve({
+            results: rows.map((row) =>
+              row.name === 'Người 0'
+                ? { kind: 'refused' as const, reason: 'invalid' as const }
+                : { kind: 'added' as const, employee: employee(row.name) },
+            ),
+          });
+        });
+      },
+    });
+    await chooseAndRead(
+      await staffFile(
+        Array.from({ length: 150 }, (_, at) => ({
+          name: at === 40 || at === 140 ? 'Anh' : `Người ${at}`,
+        })),
+      ),
+    );
+    await userEvent.click(
+      await screen.findByRole('button', { name: words.import.add.replace('{{count}}', '150') }),
+    );
+
+    expect(await screen.findByText(words.import.failedPart)).toBeTruthy();
+    expect(screen.getByText(words.import.doneAdded.replace('{{count}}', '99'))).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: words.import.addRest.replace('{{count}}', '50') }),
+    ).toBeTruthy();
+  });
+
   it('When a call is refused as a sign-out, the staff is not read again', async () => {
     const { api } = openApp('/staff/import', {
       override: (spied) => {
