@@ -6,6 +6,7 @@ import { atWidth } from '../../../tests/width';
 import { draw } from '../../../tests/render';
 import type { PageSize } from '../../design-system/tokens';
 import { PagerStates } from '../../design-system/PagerStates';
+import { DICTIONARIES } from '../../i18n';
 import { Pager } from './Pager';
 
 const user = userEvent.setup();
@@ -45,7 +46,7 @@ describe('Pager', () => {
     const { onPage, again } = pager(37);
     fireEvent.click(screen.getByRole('button', { name: 'Page 2' }));
     expect(onPage).toHaveBeenCalledWith(2);
-    fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
+    fireEvent.click(screen.getByRole('button', { name: DICTIONARIES.en.pager.next }));
     expect(onPage).toHaveBeenCalledTimes(2);
     again({ page: 2 });
     expect(screen.getByText('21–37 / 37')).toBeDefined();
