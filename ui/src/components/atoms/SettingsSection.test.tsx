@@ -61,4 +61,16 @@ describe('SettingsSection', () => {
     expect(section?.children[0]?.textContent).toContain('Numbering');
     expect(section?.children[1]?.textContent).toBe('Inside');
   });
+
+  it('draws no title where the page’s own says it, only its line and what it holds', () => {
+    draw(
+      <SettingsSection split line="Other devices are signed out">
+        <p>Inside</p>
+      </SettingsSection>,
+    );
+
+    expect(screen.queryByRole('heading')).toBeNull();
+    expect(screen.getByText('Other devices are signed out')).toBeDefined();
+    expect(screen.getByText('Inside')).toBeDefined();
+  });
 });

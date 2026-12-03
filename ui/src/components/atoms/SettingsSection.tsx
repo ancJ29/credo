@@ -11,18 +11,21 @@ export function SettingsSection({
   split,
   children,
 }: {
-  title: string;
+  title?: string;
   line?: string;
   beside?: boolean;
   split?: boolean;
   children: ReactNode;
 }) {
+  // A page whose own title says it gives none, and the section draws only its line and what it holds.
   return (
     <section className={classes.section} data-split={split ? 'true' : undefined}>
       <div className={classes.sectionHead} data-beside={beside ? 'true' : undefined}>
-        <Title order={3} fz="md" fw={WEIGHTS.title}>
-          {title}
-        </Title>
+        {title !== undefined && (
+          <Title order={3} fz="md" fw={WEIGHTS.title}>
+            {title}
+          </Title>
+        )}
         {line && (
           <Text size="sm" c="dimmed">
             {line}

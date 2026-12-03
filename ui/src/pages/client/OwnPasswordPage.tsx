@@ -1,10 +1,11 @@
 import { passwordIsValid, type SessionReply } from '@credo/shared';
-import { Box, Paper, PasswordInput, Stack, Text } from '@mantine/core';
+import { Box, Paper, PasswordInput, Stack } from '@mantine/core';
 import { type SubmitEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { type PageProps, refusal } from '../../page';
 import { waitWords } from '../waitWords';
 import { ActionButton } from '../../components/atoms/ActionButton';
+import { SettingsSection } from '../../components/atoms/SettingsSection';
 import { FormMessage } from '../../components/molecules/FormMessage';
 import { usePhone } from '../../usePhone';
 import { OwnHead } from './OwnHead';
@@ -53,44 +54,47 @@ export function OwnPasswordPage(props: Props) {
   }
 
   return (
-    <Stack gap="md" maw={560}>
+    <Stack gap="md">
       <OwnHead title={t('ownPassword.title')} />
-      <Text c="dimmed">{t('ownPassword.text')}</Text>
-      {outcome !== null && (
-        <FormMessage kind={outcome === 'changed' ? 'success' : 'error'}>
-          {outcome === 'wait' ? waitWords(t, waitSeconds) : t(OUTCOME_WORDS[outcome])}
-        </FormMessage>
-      )}
-      <Paper withBorder p="md">
-        <form onSubmit={(event) => void change(event)}>
-          <Stack gap="sm">
-            <PasswordInput
-              label={t('ownPassword.current')}
-              autoComplete="current-password"
-              value={typed.current}
-              onChange={(event) => setTyped({ ...typed, current: event.currentTarget.value })}
-            />
-            <PasswordInput
-              label={t('ownPassword.new')}
-              description={t('person.passwordHint')}
-              autoComplete="new-password"
-              value={typed.next}
-              onChange={(event) => setTyped({ ...typed, next: event.currentTarget.value })}
-            />
-            <PasswordInput
-              label={t('ownPassword.again')}
-              autoComplete="new-password"
-              value={typed.again}
-              onChange={(event) => setTyped({ ...typed, again: event.currentTarget.value })}
-            />
-            <Box mt={phone ? 'md' : undefined}>
-              <ActionButton meaning="main" submit wide={phone}>
-                {t('ownPassword.submit')}
-              </ActionButton>
-            </Box>
-          </Stack>
-        </form>
-      </Paper>
+      <SettingsSection split line={t('ownPassword.text')}>
+        <Stack gap="md" maw={560}>
+          {outcome !== null && (
+            <FormMessage kind={outcome === 'changed' ? 'success' : 'error'}>
+              {outcome === 'wait' ? waitWords(t, waitSeconds) : t(OUTCOME_WORDS[outcome])}
+            </FormMessage>
+          )}
+          <Paper withBorder p="md">
+            <form onSubmit={(event) => void change(event)}>
+              <Stack gap="sm">
+                <PasswordInput
+                  label={t('ownPassword.current')}
+                  autoComplete="current-password"
+                  value={typed.current}
+                  onChange={(event) => setTyped({ ...typed, current: event.currentTarget.value })}
+                />
+                <PasswordInput
+                  label={t('ownPassword.new')}
+                  description={t('person.passwordHint')}
+                  autoComplete="new-password"
+                  value={typed.next}
+                  onChange={(event) => setTyped({ ...typed, next: event.currentTarget.value })}
+                />
+                <PasswordInput
+                  label={t('ownPassword.again')}
+                  autoComplete="new-password"
+                  value={typed.again}
+                  onChange={(event) => setTyped({ ...typed, again: event.currentTarget.value })}
+                />
+                <Box mt={phone ? 'md' : undefined}>
+                  <ActionButton meaning="main" submit wide={phone}>
+                    {t('ownPassword.submit')}
+                  </ActionButton>
+                </Box>
+              </Stack>
+            </form>
+          </Paper>
+        </Stack>
+      </SettingsSection>
     </Stack>
   );
 }
