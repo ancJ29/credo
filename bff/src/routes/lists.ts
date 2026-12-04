@@ -136,15 +136,12 @@ export function registerListRoutes(app: FastifyInstance, deps: Deps & { build: s
 
     /** The list's copy, each record as its own page reads it (`docOf`, defined below) in code order. */
     registerCopy(app, deps, kind.field, 'orders.canView', async (request) => {
-      const version = await listVersionOf(request.storage, kind.field, deps.build);
+      const prefix = kind.prefix(request.storage.tenantId);
+      const version = await listVersionOf(request.storage, kind.field, prefix, deps.build);
       return {
         version,
         data: async () => {
-          const listed = await recordTools(request.storage).every(
-            kind.prefix(request.storage.tenantId),
-            kind.record,
-            kind.name,
-          );
+          const listed = await recordTools(request.storage).every(prefix, kind.record, kind.name);
           listed.sort((a, b) => byCode(a.record, b.record));
           return {
             [kind.field]: listed.map(({ record, tag }) => docOf({ record, version: tag })),

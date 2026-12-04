@@ -22,7 +22,7 @@ export type Viewer = { root: boolean; permissions: Record<PermissionId, boolean>
 
 /**
  * The version of the staff copy a viewer would be sent now: the SHA-256 of every input the answer
- * is made from, which are the tags of the `employee.` and `user.` lists, the setup record's own
+ * is made from, which are the company's id, the tags of the `employee.` and `user.` lists, the setup record's own
  * tag and the switches' tag, the viewer's root flag and permissions, and the BFF's build. A copy
  * held under this version is whole and is not listed again.
  *
@@ -44,6 +44,7 @@ export async function versionOf(
   ]);
   const setup = handed ?? (await readSetup(storage, storage.tenantId));
   const inputs = [
+    storage.tenantId,
     employees,
     users,
     setup.version,
@@ -58,20 +59,19 @@ export async function versionOf(
 
 /**
  * The version of a list's copy (the customers' or the products') a viewer would be sent now: the
- * SHA-256 of the kind, the tag of the list and the BFF's build. Everyone who may see orders is sent
+ * SHA-256 of the company's id, the kind, the tag of the list and the BFF's build. The list is the
+ * prefix the caller's answer lists, so the two name it once. Everyone who may see orders is sent
  * the same answer, so nothing of the viewer is in it. The tag is read before the records, as
  * `versionOf` reads its tags: a write that lands while the answer is read is sent at the next check.
  */
 export async function listVersionOf(
   storage: TenantStorage,
   kind: 'customers' | 'products',
+  prefix: string,
   build: string,
 ) {
-  const keys = recordKeys.tenant(storage.tenantId);
-  const tag = await storage.listTag(
-    kind === 'customers' ? keys.customerPrefix : keys.productPrefix,
-  );
-  return sha256Hex(JSON.stringify([kind, tag, build]));
+  const tag = await storage.listTag(prefix);
+  return sha256Hex(JSON.stringify([storage.tenantId, kind, tag, build]));
 }
 
 /**
