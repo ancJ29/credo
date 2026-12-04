@@ -870,7 +870,7 @@ lock_clear() {
 # cleanup_extra calls one_off_unlock). Use: one_off_lock || exit $?
 ONE_OFF_HELD=no ONE_OFF_LOCK_PATH=''
 one_off_lock() {
-  local root lock runlock owner start now waited limit poll say='' held
+  local root lock runlock owner start now waited limit poll say='' held announced=no
   root=$(dirname "$(git -C "$REPO_DIR" rev-parse --path-format=absolute --git-common-dir)")
   lock=${1:-${GATE_LOCK:-$root/.gate-lock}}
   runlock=${GATE_RUN_LOCK:-$root/.full-run-lock}
@@ -928,7 +928,8 @@ one_off_lock() {
       echo "== refused: gave up after ${waited}s waiting for $held ($say). Nothing was run. A live holder is never cleared: wait for it, then run this again"
       return 2
     fi
-    if [ "$waited" -eq 0 ]; then
+    if [ "$announced" = no ]; then
+      announced=yes
       echo "== waiting: $say; it may wait up to ${limit}s, until $(clock $((start + limit))), a line every ${poll}s"
     else
       echo "== waiting ${waited}s so far: $say ($(date '+%H:%M:%S'))"
