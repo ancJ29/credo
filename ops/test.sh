@@ -3963,6 +3963,13 @@ chk_run full check.sh ridge
 check "  without the flag ridge's check is today's: the keys are read, the collection runs, a client is made, swept and deleted" "1 1 1 clear-checks,tenant,tenant-id,untenant" \
   "$(chk_has 'c-storage/keys.env' "$S/ssh.calls") $(chk_has '^bru run' "$S/bru.calls") $(chk_has '^ok   bru run exits: 0' "$S/out") $(paste -sd, "$S/ridge.calls")"
 check "  and prints nothing about real data" 0 "$(chk_has 'may hold real data' "$S/out")"
+# the activity log in the whole check (cases 11, 13 and 16 of docs/plans/2026-11-12-activity-log.md)
+check "case 13: the check adds a customer through the edge, makes the client's id known to the box and reads the record's entry there, green" "1 1 1 0" \
+  "$(chk_has '^ok   .*adds one customer through the edge' "$S/out") $(chk_has '^ok   the customer the root added is in the activity log on the box, read by its record, with no key in it' "$S/out") $(chk_has '-- entry 10.20.30.40 3184 3185 0b9c1f5e-4c1d-4a53-9d0e-6f2a3b1c7d11 rec-0001$' "$S/ssh.calls") $(chk_has '^RED' "$S/out")"
+check "case 13: where the stack names no domain the check says 'skipped' by name and reads one company address, the app's" "1 1 1" \
+  "$(chk_has "^skipped: ridge's stack names no domain, so no company's own address is read" "$S/out") $(chk_has "^ok   the app's page at the client's link" "$S/out") $(chk_has '^ok   the root signs in through the edge' "$S/out")"
+check "  and its two passes are told apart: the app's address's header once, the own address's none" "1 0" \
+  "$(chk_has "^the check's company, through the app's address:$" "$S/out") $(chk_has "^the check's company, through its own address:$" "$S/out")"
 # the night stop in the check (case 21 of docs/plans/2026-11-18-ridge-night-stop.md): where the stack has it on, the box's last stop line
 export FAKE_NIGHT=on
 printf '2026-12-03T15:00:12Z night-stop: proved: the copy holds the last write of 2026-12-03T14:59:40.123Z\n' >"$CHK/night.last"
@@ -3980,13 +3987,6 @@ unset FAKE_NIGHT
 chk_run night-off check.sh ridge --reads-only
 check "  with NightStop off (no such output) the check reads no night line at all" "0 0 0" \
   "$RC $(chk_has 'night stop' "$S/out") $(chk_has 'night-stop.last' "$S/ssh.calls")"
-# the activity log in the whole check (cases 11, 13 and 16 of docs/plans/2026-11-12-activity-log.md)
-check "case 13: the check adds a customer through the edge, makes the client's id known to the box and reads the record's entry there, green" "1 1 1 0" \
-  "$(chk_has '^ok   .*adds one customer through the edge' "$S/out") $(chk_has '^ok   the customer the root added is in the activity log on the box, read by its record, with no key in it' "$S/out") $(chk_has '-- entry 10.20.30.40 3184 3185 0b9c1f5e-4c1d-4a53-9d0e-6f2a3b1c7d11 rec-0001$' "$S/ssh.calls") $(chk_has '^RED' "$S/out")"
-check "case 13: where the stack names no domain the check says 'skipped' by name and reads one company address, the app's" "1 1 1" \
-  "$(chk_has "^skipped: ridge's stack names no domain, so no company's own address is read" "$S/out") $(chk_has "^ok   the app's page at the client's link" "$S/out") $(chk_has '^ok   the root signs in through the edge' "$S/out")"
-check "  and its two passes are told apart: the app's address's header once, the own address's none" "1 0" \
-  "$(chk_has "^the check's company, through the app's address:$" "$S/out") $(chk_has "^the check's company, through its own address:$" "$S/out")"
 FAKE_DOMAIN=1 CHECK_OWN_BASE=$FAKE_APP chk_run own check.sh ridge
 check "case 13: where the stack names a domain the check reads the company's page, settings and sign-in a second time through its own address, adding no second customer, green" "0 1 2 2 2 1 0" \
   "$RC $(chk_has '^== green' "$S/out") $(chk_has "^ok   the app's page at the client's link" "$S/out") $(chk_has '^ok   the root signs in through the edge' "$S/out") $(chk_has '^ok   /api/config reaches the BFF' "$S/out") $(chk_has '^ok   .*adds one customer through the edge' "$S/out") $(chk_has '^skipped: ridge.s stack names no domain' "$S/out")"
