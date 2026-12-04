@@ -1,0 +1,93 @@
+import { describe, expect, it } from 'vitest';
+import { answers, KINDS, mayOpen, PAGES, pagesOf, ROUTES } from './nav';
+
+const person = (permissions: Record<string, boolean>, root = false) => ({ root, permissions });
+const root = person({}, true);
+const nobody = person({});
+const editor = person({ 'orders.canView': true, 'orders.canEdit': true });
+const viewer = person({ 'orders.canView': true });
+const creator = person({ 'staff.canCreate': true });
+
+const routeOf = (id: string) => ROUTES.find((route) => route.id === id)!;
+
+describe('the route table', () => {
+  it('has each id once and each address once', () => {
+    expect(new Set(ROUTES.map((route) => route.id)).size).toBe(ROUTES.length);
+    expect(new Set(ROUTES.map((route) => route.path)).size).toBe(ROUTES.length);
+  });
+
+  it('makes each menu entry a row guarded by its own area, which the root opens', () => {
+    for (const page of PAGES) {
+      const route = routeOf(page.id);
+      expect(route.guard).toEqual({ kind: 'area', area: page.id });
+      expect(route.path.startsWith(page.path)).toBe(true);
+      expect(mayOpen(root, page.id)).toBe(page.id !== 'my-deliveries');
+    }
+  });
+
+  it('names only menu entries as areas', () => {
+    const menu = PAGES.map((page): string => page.id);
+    for (const route of ROUTES) {
+      if ('area' in route.guard) expect(menu).toContain(route.guard.area);
+    }
+  });
+
+  it('gives each kind its add, record and import rows', () => {
+    for (const kind of KINDS) {
+      expect(routeOf(`new:${kind}`).path).toBe(`/${kind}/new`);
+      expect(routeOf(`record:${kind}`).path).toBe(`/${kind}/:id`);
+      expect(routeOf(`import:${kind}`).path).toBe(`/${kind}/import`);
+    }
+  });
+
+  it('lists a person the pages their menu allows', () => {
+    expect(pagesOf(nobody)).toEqual([]);
+    expect(pagesOf(viewer).map((page) => page.id)).toEqual([
+      'orders',
+      'deliveries',
+      'customers',
+      'products',
+    ]);
+  });
+});
+
+describe('what each guard answers', () => {
+  it('opens an own page for everyone', () => {
+    expect(answers(nobody, routeOf('password').guard)).toBe(true);
+    expect(answers(nobody, routeOf('more').guard)).toBe(true);
+  });
+
+  it('opens an area for whoever its menu entry lists', () => {
+    expect(answers(root, routeOf('settings').guard)).toBe(true);
+    expect(answers(viewer, routeOf('orders').guard)).toBe(true);
+    expect(answers(nobody, routeOf('orders').guard)).toBe(false);
+    expect(answers(viewer, routeOf('staff').guard)).toBe(false);
+  });
+
+  it('opens a permission alone on that permission', () => {
+    expect(answers(root, routeOf('order-new').guard)).toBe(true);
+    expect(answers(editor, routeOf('order-new').guard)).toBe(true);
+    expect(answers(viewer, routeOf('order-new').guard)).toBe(false);
+    expect(answers(creator, routeOf('staff-new').guard)).toBe(true);
+    expect(answers(nobody, routeOf('staff-new').guard)).toBe(false);
+  });
+
+  it('opens an add page on its area and the permission to edit orders', () => {
+    for (const kind of KINDS) {
+      const guard = routeOf(`new:${kind}`).guard;
+      expect(answers(root, guard)).toBe(true);
+      expect(answers(editor, guard)).toBe(true);
+      expect(answers(viewer, guard)).toBe(false);
+      expect(answers(person({ 'orders.canEdit': true }), guard)).toBe(false);
+    }
+  });
+
+  it('opens an import to the root alone', () => {
+    expect(answers(root, routeOf('staff-import').guard)).toBe(true);
+    expect(answers(editor, routeOf('staff-import').guard)).toBe(false);
+    for (const kind of KINDS) {
+      expect(answers(root, routeOf(`import:${kind}`).guard)).toBe(true);
+      expect(answers(editor, routeOf(`import:${kind}`).guard)).toBe(false);
+    }
+  });
+});
