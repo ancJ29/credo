@@ -13,15 +13,44 @@ export const userMenuRow = (page: Page, name: string, exact = false): Locator =>
     .or(page.getByRole('dialog').getByRole('button', { name, exact }))
     .or(page.getByRole('dialog').getByRole('link', { name, exact }));
 
-/** One act of a list record's ⋯ menu as a person presses it at this width: a menu item in the popover from 768; on a phone a button of the bottom sheet (a dialog). */
-export const recordMenuAct = (page: Page, name: string, exact = true): Locator =>
-  page
-    .getByRole('menuitem', { name, exact })
-    .or(page.getByRole('dialog').getByRole('button', { name, exact }));
+/** Whether the page is drawn at a phone's width (below 768): the lists draw plain rows there, no table, card or ⋯. */
+const onPhone = (page: Page): boolean => (page.viewportSize()?.width ?? WIDTHS.pc) < WIDTHS.tablet;
 
-/** A list record whatever the width draws it as: a table row (from 1200), a row (from 768) or a card, found by a text it holds. */
+/** A list record whatever the width draws it as: a table row (from 1200), a row (from 768) or, on a phone, the plain row's button, found by a text it holds. */
 export const recordWith = (page: Page, text: string): Locator =>
-  page.locator('tr, [data-testid="record"]').filter({ hasText: text });
+  onPhone(page)
+    ? page.getByRole('button', { name: text })
+    : page.locator('tr, [data-testid="record"]').filter({ hasText: text });
+
+/** One match for each record a list draws at this width: the record's ⋯ from 768, its plain row's button on a phone (a row of a group, a `section` of `GroupedList`). */
+export const recordsListed = (page: Page, moreActs: string): Locator =>
+  onPhone(page)
+    ? page.locator('section button[aria-labelledby]')
+    : page.getByRole('button', { name: moreActs, exact: true });
+
+/**
+ * One act of a list record as a person presses it at this width, the record found by its name alone (WK4); `moreActs` is the ⋯'s name. From 768 the act is the record's ⋯ and then the menu item, or, for a quick act (`quick`: its icon is in the row), the icon's own button. On a phone a record with no page opens on a press of its name a bottom sheet (a dialog), and the act is a button of it; a record with a page opens it, so this is for the records that have none.
+ */
+export async function recordAct(
+  page: Page,
+  moreActs: string,
+  record: string,
+  act: string,
+  { quick = false, exact = true } = {},
+): Promise<void> {
+  if (onPhone(page)) {
+    await page.getByRole('button', { name: record, exact: true }).click();
+    await page.getByRole('dialog').getByRole('button', { name: act, exact }).click();
+    return;
+  }
+  const row = recordWith(page, record);
+  if (quick) {
+    await row.getByRole('button', { name: act, exact }).click();
+    return;
+  }
+  await row.getByRole('button', { name: moreActs, exact: true }).click();
+  await page.getByRole('menuitem', { name: act, exact }).click();
+}
 
 /** The side menu as a person has it in hand at this width, decided by the width and never by what the page happens to show: a tablet starts it closed (below 1200), so the header's button opens it first; a PC starts it open, so the button must offer to hide it; a phone has none (its bar is another navigation). */
 export async function showSideMenu(
