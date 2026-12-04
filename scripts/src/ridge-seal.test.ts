@@ -77,7 +77,9 @@ async function seal(argv: string[], stdin?: string | (() => Promise<string>), us
       show: () => undefined,
       err: (line) => void err.push(line),
       ...(useFetch ? { fetch } : {}),
-      ...(stdin === undefined ? {} : { stdin: typeof stdin === 'string' ? () => Promise.resolve(stdin) : stdin }),
+      ...(stdin === undefined
+        ? {}
+        : { stdin: typeof stdin === 'string' ? () => Promise.resolve(stdin) : stdin }),
     },
   );
   const files = { headers: join(dir, 'h.txt'), body: join(dir, 'b.txt') };
