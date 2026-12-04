@@ -13,7 +13,7 @@ import {
 import { ActionMenu, type MenuAct } from '../atoms/ActionMenu';
 import { IconAction } from '../atoms/IconAction';
 import type { RowAct } from '../atoms/ListRow';
-import { useMatches } from '../atoms/useMatches';
+import { useMatches } from '../../useMatches';
 import { DataTable, type Column } from '../molecules/DataTable';
 import { GroupedList, type RowGroup } from '../molecules/GroupedList';
 

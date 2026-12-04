@@ -1,9 +1,9 @@
-import { useMediaQuery } from '@mantine/hooks';
 import { Box, Indicator, Popover, Stack, Text } from '@mantine/core';
 import { IconAdjustmentsHorizontal, IconFilterOff } from '@tabler/icons-react';
 import { useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ICON_SIZES, SIZES, TONES, TYPE, WIDE_QUERY } from '../../design-system/tokens';
+import { useMatches } from '../../useMatches';
 import { ActionButton } from '../atoms/ActionButton';
 import { IconAction } from '../atoms/IconAction';
 import classes from './FilterBar.module.css';
@@ -20,7 +20,7 @@ export function FilterBar({
 }) {
   const { t } = useTranslation();
   // Only the badge's count reads the width; which filters sit in the row is the stylesheet's.
-  const wide = useMediaQuery(WIDE_QUERY);
+  const wide = useMatches(null, WIDE_QUERY);
   const filters = given;
   const [opened, setOpened] = useState(false);
   const target = useRef<HTMLSpanElement>(null);

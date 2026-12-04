@@ -4,8 +4,10 @@ import { ActionRow } from '../../components/atoms/ActionRow';
 import { TableScroll } from '../../components/atoms/TableScroll';
 import { PageState } from '../../components/organisms/PageState';
 import { useState } from 'react';
+import { GroupedList } from '../../components/molecules/GroupedList';
+import { usePhone } from '../../usePhone';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import { shownDay } from '../../day';
 import { Loaded } from '../../frame/Loaded';
 import { useMoney } from '../../parts/OrderParts';
@@ -32,6 +34,8 @@ export function OrdersPage(page: PageProps) {
   const language = i18n.language as Language;
   const money = useMoney();
   const [weeks, setWeeks] = useState(1);
+  const navigate = useNavigate();
+  const phone = usePhone();
   const loaded = useLoad(['orders', weeks], () => readWeeks(page, weeks), page);
   const rows: Order[] = loaded.data ?? [];
   const from = addDays(page.today(), 1 - weeks * ORDER_LIST_DAYS);
@@ -52,6 +56,21 @@ export function OrdersPage(page: PageProps) {
       <Loaded status={loaded.status} onRetry={loaded.reload}>
         {rows.length === 0 ? (
           <PageState state="empty">{t('orders.empty')}</PageState>
+        ) : phone ? (
+          <GroupedList
+            groups={[
+              {
+                key: 'orders',
+                rows: rows.map((order) => ({
+                  key: order.id,
+                  name: `${order.number} · ${order.customer.name}`,
+                  line: `${money(order.total)} · ${shownDay(order.day, language)}`,
+                  tag: <StatusBadge status={order.state} />,
+                  onOpen: () => void navigate(`/orders/${order.day}/${order.id}`),
+                })),
+              },
+            ]}
+          />
         ) : (
           <TableScroll>
             <Table highlightOnHover>

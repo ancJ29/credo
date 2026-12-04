@@ -14,6 +14,7 @@ import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { IconAction } from '../components/atoms/IconAction';
+import { RemovableChips } from '../components/atoms/RemovableChips';
 import { PersonAvatar } from '../components/atoms/PersonAvatar';
 import { StatusBadge } from '../components/atoms/StatusBadge';
 import { StatusSwitch } from '../components/atoms/StatusSwitch';
@@ -242,6 +243,26 @@ export const StatusSwitchStates: State[] = contractOf('StatusSwitch')!.states.ma
   name,
   node: <SwitchSample name={name} />,
 }));
+
+/** Removable chips: two narrowings or one, each taken away by its press as the screen would. */
+function ChipsSample({ name }: { name: string }) {
+  const words = SAMPLES[useLanguage()];
+  const { t } = useTranslation();
+  const all = [words.people[0].name, words.people[1].name].slice(0, name === 'One chip' ? 1 : 2);
+  const [gone, setGone] = useState<string[]>([]);
+  return (
+    <RemovableChips
+      chips={all
+        .filter((text) => !gone.includes(text))
+        .map((text) => ({ key: text, text, removeLabel: t('staff.filterRemove', { name: text }) }))}
+      onRemove={(key) => setGone([...gone, key])}
+    />
+  );
+}
+
+export const RemovableChipsStates: State[] = contractOf('RemovableChips')!.states.map(
+  ({ name }) => ({ name, node: <ChipsSample name={name} /> }),
+);
 
 /** The icon act pressed, and a call. */
 export const IconActionStates: State[] = contractOf('IconAction')!.states.map(({ name }) => ({

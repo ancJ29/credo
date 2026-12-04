@@ -3,6 +3,7 @@ import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { constants, tmpdir } from 'node:os';
 import { isAbsolute, join } from 'node:path';
 import { bodyEncodingSchema, STACK_ENV } from '@credo/shared';
+import { DEMO_TODAY } from '@credo/shared/demo';
 import { builtFake, type FakeArtifacts, type RunningFake, withFake } from './fake';
 import { startDemo, type DemoCopy } from './demo/apply';
 import { vietnamToday } from './demo/days';
@@ -141,16 +142,26 @@ async function runUp<Built, Running>(
   }
 }
 
+/** The data set's today at ten in the morning, in this machine's time zone: the instant a walk's
+ * browser clock stands at. */
+const demoTodayAtTen = () => {
+  const [year, month, day] = DEMO_TODAY.split('-').map(Number) as [number, number, number];
+  return new Date(year, month - 1, day, 10, 0, 0);
+};
+
 /**
  * `pnpm stack`: c-storage, the BFF and the UI, with the demo client. `bodyEncoding` is the
  * `BODY_ENCODING` of the human's environment: `off` when none is named, and any word but `on` and
  * `off` is refused by name (2) before anything is built. `on` starts the BFF and the front encoded.
+ * `signUpDay` is the `SIGN_UP_DAY` of the environment: `demo-today` holds the BFF's sign-up stamps at the
+ * data set's today at ten in the morning, this machine's time (a walk's), as the fake's page holds it; any
+ * other word is refused by name (2).
  */
 export async function runStack(
   argv: string[],
   build: (dir: string) => Promise<Artifacts>,
   out: (line: string) => void,
-  settings: { bodyEncoding?: string | undefined } = {},
+  settings: { bodyEncoding?: string | undefined; signUpDay?: string | undefined } = {},
 ) {
   const encoding = bodyEncodingSchema.safeParse(settings.bodyEncoding ?? 'off');
   if (!encoding.success) {
@@ -158,6 +169,12 @@ export async function runStack(
     return 2;
   }
   const bodyEncoding = encoding.data;
+  if (settings.signUpDay !== undefined && settings.signUpDay !== 'demo-today') {
+    out(`error: SIGN_UP_DAY must be demo-today, not "${settings.signUpDay}"`);
+    return 2;
+  }
+  const signUpFixedTime =
+    settings.signUpDay === undefined ? undefined : demoTodayAtTen().toISOString();
   return runUp<Artifacts, RunningStack>(
     argv,
     {
@@ -165,7 +182,7 @@ export async function runStack(
       building: 'building c-storage and the UI',
       build,
       existing: builtArtifacts,
-      up: (artifacts, use) => withStack(artifacts, use, { bodyEncoding }),
+      up: (artifacts, use) => withStack(artifacts, use, { bodyEncoding, signUpFixedTime }),
       url: (stack) => stack.url,
       env: (stack) => ({
         [STACK_ENV.CREDO_URL]: stack.url,

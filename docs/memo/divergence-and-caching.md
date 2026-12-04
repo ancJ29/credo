@@ -14,7 +14,7 @@
 | --- | --- | --- |
 | **1 · A client's own difference** goes in config, or else in that client's own page on the human's commercial call — never a knob on a shared body | a policy and an ordering: the three extractions come before the first client page exists. No code today | **Yes, when the first difference arrives.** Config holds presentation fields only and there is no `features` object, so no screen reads a per-client behaviour switch today |
 | **2 · A tier changes what a screen offers**, never how it behaves when it refuses, confirms or saves | one behaviour everywhere, whatever a client's screen offers | **No.** The decision is true of the product the day it is said; what brings today's forms into line is the house style, one screen at a time |
-| **3 · Server data has no cache and no store** | keeping what already holds, and three named conditions as the only ones that may end it | **No.** The code holds it today: every server read goes through `useLoad`, there is no cache and no store, and no component calls `fetch` |
+| **3 · Server data has one cache and no store** | keeping what already holds, and three named conditions as the only ones that may add a cache | **No.** The code holds it today: a list kept on the device is read through `useCopy`, every other server read through `useLoad`, there is no store, and no component calls `fetch` |
 
 Each decision below ends with what a yes and a no each start.
 
@@ -64,7 +64,7 @@ flowchart LR
   body.** *Why:* otherwise one melting pot becomes N drifting copies, which is this review's top
   finding. What makes it possible: one `Api` passed in (`ui/src/page.ts#L6-L16`), one load hook
   carrying refusal handling (`useLoad`, `refusal`, `ui/src/page.ts#L51`, `#L25`), one
-  loading/failed/retry component (`ui/src/Loaded.tsx`) and a kind-driven list.
+  loading/failed/retry component (`ui/src/frame/Loaded.tsx`) and a kind-driven list.
 - **Three extractions come before the first client page exists** — a piece, not a line: the page
   shell (title, action row, `Loaded` wrapper), once written by hand twice, now
   `ui/src/parts/PageShell.tsx`'s `PageShell`, one component a client page takes; a list kind as the
@@ -104,23 +104,21 @@ refusal shape in the code convention becomes a preference rather than a rule.
 ## 3. Server data and client state
 
 **A list the browser keeps a copy of is read through `useCopy` (`ui/src/copies.ts`, adopted 2026-11-28 on the
-conditions below); every other read goes through `useLoad` (`ui/src/page.ts#L51`); both are rendered through
-`<Loaded>` (`ui/src/Loaded.tsx#L12`); there is no third way and no store, so a screen that keeps no copy reads the
-server on every mount and a write is followed by `reload()`. Client state has two homes and no third — how a
-list is filtered or paged goes in the URL (`ui/src/StaffListPage.tsx#L86`), what the device keeps
-between visits in `ui/src/device.ts#L19`. No component calls `fetch`.** *Why:* no cache means no
-staleness, every screen correct by construction, and the cost today is a spinner wherever a screen
-reads the server — 25 files draw `<Loaded>`, whose loading state is a `Loader`
-(`ui/src/Loaded.tsx#L14-L19`), and four more draw one of their own (`ui/src/Boot.tsx#L24`,
-`JoinPage.tsx#L87`, `QrLanding.tsx#L38`, `ServicesPage.tsx#L117`); a
-store would be a third home for what has two, and a query library beside `useLoad` would be two
-mechanisms for one job, which this review ranked its second-worst shape.
+conditions below, three kinds today: staff, customers, products); every other read goes through `useLoad`
+(`ui/src/page.ts`'s `useLoad`); both are drawn through `Loaded` (`ui/src/frame/Loaded.tsx`); there is no third way
+and no store, so a screen that keeps no copy reads the server on every mount and a write is followed by `reload()`.
+Client state has two homes and no third: how a list is filtered or paged goes in the URL, what the device keeps
+between visits in `ui/src/device.ts`. No component calls `fetch`.** *Why:* a copy is kept only where a list is large
+and read by many screens, and a check beside it sends the version held, so an answer of "no change" keeps it; every
+other screen is correct by construction, its cost a spinner wherever it reads the server, drawn by `Loaded`
+and, for the screens that draw their own, by `Boot`, `JoinPage`, `QrLanding` and `ServicesPage`. A store would be
+a third home for what has two. The library is TanStack Query, beside `useLoad` for the reads that keep no copy, not
+in place of it.
 
 **A cache is adopted only when one of these is true and named in the piece adopting it:** one read
 is made by three or more screens *and* answers a list too large to re-read each visit; a screen
 refetches accumulating data it already holds; or a wait is measured and attributed to a repeated
-read. Then the library is TanStack Query and it **replaces** `useLoad` — 26 call sites today,
-roughly 46 after another twenty screens, mechanical either way, while `<Loaded>` survives unchanged.
+read. `useCopy` is the one adoption so far, the staff list's first and the customers' and products' after it.
 **Filters stay out of it whenever it comes:** the legacy moved them out to plain storage after a
 debounce lost a write and a date window picked yesterday hid today's rows.
 

@@ -1,7 +1,7 @@
 import { Flex, Stack, Text } from '@mantine/core';
-import { useMediaQuery } from '@mantine/hooks';
 import { useTranslation } from 'react-i18next';
 import { PHONE_QUERY, SIZES, SPACING, TYPE } from '../../design-system/tokens';
+import { useMatches } from '../../useMatches';
 import { PersonAvatar } from '../atoms/PersonAvatar';
 
 // A label never runs wider than this, so a long one breaks in two lines centred under its picture and never fills the column to its edge, where it reads as sitting at the side.
@@ -20,7 +20,7 @@ export function PhotoPreview({
   chosen?: boolean;
 }) {
   const { t } = useTranslation();
-  const phone = useMediaQuery(PHONE_QUERY);
+  const phone = useMatches(null, PHONE_QUERY);
   // Each picture sits centred in a slot as tall as the square, so the two words start on one line.
   const slot = phone ? SIZES.avatarPagePhone : SIZES.avatarPage;
   return (

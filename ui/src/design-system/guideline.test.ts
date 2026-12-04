@@ -375,7 +375,6 @@ const RAW_DRAWN: Record<string, RawCounts> = {
   'parts/IdentityFields.tsx': { 'an Accordion': 1 },
   'parts/CopyAge.tsx': { 'an ActionIcon': 1 },
   'pages/operator/ServicesPage.tsx': { 'a Badge': 2 },
-  'pages/client/StaffListPage.tsx': { 'a Pill': 1 },
   'parts/ListTable.tsx': { 'a Table': 1 },
   'pages/client/OrderPage.tsx': { 'a Table': 1 },
   'pages/client/OrdersPage.tsx': { 'a Table': 1 },

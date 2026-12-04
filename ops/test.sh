@@ -4722,10 +4722,26 @@ while True:
             # in the gap would be echoed into the transcript. Bounded at 50 s, under the reap's 60 s; then it
             # types nothing, says so on a line of its own (the prompt has no newline after it) and ends the
             # script: a typing never goes in with echo on, however loaded the Mac is.
-            waited = 0.0
-            while termios.tcgetattr(fd)[3] & termios.ECHO and waited < limit:
-                time.sleep(0.02)
-                waited += 0.02
+            # The wait keeps reading the terminal and forwarding it: the script's own lines reach it through a pipe
+            # and a tee, so one can land after its prompt, and the script's switch of echo (a drain of the
+            # terminal's output) waits for this side to read it. A wait that read nothing could never see echo go off.
+            t0 = time.monotonic()
+            gone = False
+            while termios.tcgetattr(fd)[3] & termios.ECHO and time.monotonic() - t0 < limit:
+                ready, _, _ = select.select([fd], [], [], 0.02)
+                if ready:
+                    try:
+                        data = os.read(fd, 4096)
+                    except OSError:
+                        data = b""
+                    if not data:
+                        gone = True
+                        break
+                    sys.stdout.buffer.write(data)
+                    sys.stdout.buffer.flush()
+                    seen += data
+            if gone:
+                break
             if termios.tcgetattr(fd)[3] & termios.ECHO:
                 sys.stdout.flush()
                 sys.stderr.write("\nrp-driver: echo still on after %g s at prompt %d; nothing typed\n" % (limit, said + 1))
@@ -4892,6 +4908,24 @@ SLOW
   e2e_reap 30
   check "a driver that finds echo still on past its bound types nothing and says so" "3 1 0" \
     "$RC $(grep -c '^rp-driver: echo still on after 1 s at prompt 1; nothing typed' "$S/out" || true) $(grep -cF -e "$NEWPW" "$S/out" || true)"
+  # A line that lands after the prompt, while the driver waits for echo to go off: the driver keeps reading, so the
+  # script's switch of echo is not held up by output nobody reads (the 12-01 and 12-04 reds, a missing "[2/5]" line).
+  cat >"$WORK/rp-late.sh" <<'LATE'
+printf 'New password (not shown): '
+(sleep 0.3; echo "a late line") &
+sleep 0.8
+IFS= read -rs pw
+printf '\nAgain: '
+IFS= read -rs again
+printf '\n'
+wait
+LATE
+  printf '%s\n%s\n' "$NEWPW" "$NEWPW" >"$S/typed"
+  (cd "$E2E/repo" && exec python3 -I "$WORK/rp-driver.py" "$S/typed" bash "$WORK/rp-late.sh") >"$S/out" 2>&1 </dev/null &
+  LPID=$!
+  e2e_reap 30
+  check "a line that lands after the prompt does not hold the driver: typed once echo is off, exit 0" "0 1 0 0" \
+    "$RC $(grep -c 'a late line' "$S/out" || true) $(grep -c '^rp-driver: echo still on' "$S/out" || true) $(grep -cF -e "$NEWPW" "$S/out" || true)"
 fi
 export OPS_LOG_DIR=$E2E/logs-rp-foreign
 rp_run "$NEWPW"$'\n'"$NEWPW" ridge "$c1" some-real-client

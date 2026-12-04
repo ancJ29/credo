@@ -76,8 +76,9 @@ export default defineConfig(
               message: `A ${level.slice(0, -1)} imports no part of its own level: it is made of the levels below.`,
             },
             {
-              regex: '^\\.\\./\\.\\.(/(?!design-system/tokens$)|$)',
-              message: 'A component imports only the tokens, and packages, outside components/.',
+              regex: '^\\.\\./\\.\\.(/(?!design-system/tokens$|useMatches$)|$)',
+              message:
+                'A component imports only the tokens, the width hook (`useMatches`), and packages, outside components/.',
             },
           ],
         },
@@ -130,9 +131,21 @@ export default defineConfig(
           message:
             'Name no weight or size here: read `WEIGHTS`, `SIZES` or `TYPE` of `ui/src/design-system/tokens.ts`.',
         },
+        {
+          selector: "ImportSpecifier[imported.name='useMediaQuery']",
+          message:
+            "Ask a width through `useMatches` (`ui/src/useMatches.ts`), `usePhone` or `useWide`: Mantine's `useMediaQuery` reads the page's window, not a frame's, and is false at the first draw.",
+        },
+        {
+          selector: "Identifier[name='matchMedia']",
+          message:
+            'Only `ui/src/useMatches.ts` asks `matchMedia`: ask a width through `useMatches`, `usePhone` or `useWide`.',
+        },
       ],
     },
   },
+  // The one place a width is asked of a window.
+  { files: ['ui/src/useMatches.ts'], rules: { 'no-restricted-syntax': 'off' } },
   { files: ['ui/**/*.{ts,tsx}'], extends: [reactHooks.configs.flat['recommended-latest']] },
   // A test that types sets up `userEvent.setup({ delay: null })` and types through it: a bare
   // `userEvent.type` waits a timer between keys and fails under load.

@@ -2,7 +2,7 @@ import { daySchema, type DeliveryRequest, driverDay } from '@credo/shared';
 import { Anchor, Group, Paper, Stack, Table, Text, TextInput, Title } from '@mantine/core';
 import { TableScroll } from '../../components/atoms/TableScroll';
 import { useTranslation } from 'react-i18next';
-import { Link, useSearchParams } from 'react-router';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 import { Loaded } from '../../frame/Loaded';
 import { useMoney } from '../../parts/OrderParts';
 import { StatusBadge } from '../../components/atoms/StatusBadge';
@@ -10,6 +10,8 @@ import { type PageProps, useLoad } from '../../page';
 import { useGapText } from '../../ReconcileParts';
 import { ActionButton } from '../../components/atoms/ActionButton';
 import { PageHeader } from '../../components/organisms/PageHeader';
+import { GroupedList } from '../../components/molecules/GroupedList';
+import { usePhone } from '../../usePhone';
 
 const addressOf = (request: DeliveryRequest) => {
   const address = request.customer.extra['address'];
@@ -26,6 +28,8 @@ export function DeliveriesPage(page: PageProps) {
   const asked = daySchema.safeParse(params.get('day'));
   const day = asked.success ? asked.data : page.today();
   const gapText = useGapText();
+  const navigate = useNavigate();
+  const phone = usePhone();
   const loaded = useLoad(
     ['deliveries', day],
     () => Promise.all([page.api.listDeliveries(day), page.api.listReconciliations(day)]),
@@ -89,42 +93,61 @@ export function DeliveriesPage(page: PageProps) {
                       {t('reconcile.open')}
                     </ActionButton>
                   </Group>
-                  <TableScroll>
-                    <Table highlightOnHover aria-label={driver.name}>
-                      <Table.Thead>
-                        <Table.Tr>
-                          <Table.Th>{t('orders.requestNumber')}</Table.Th>
-                          <Table.Th>{t('orders.customer')}</Table.Th>
-                          <Table.Th>{t('orders.addressHeading')}</Table.Th>
-                          <Table.Th>{t('orders.orderNumber')}</Table.Th>
-                          <Table.Th ta="right">{t('orders.total')}</Table.Th>
-                          <Table.Th>{t('orders.stateHeading')}</Table.Th>
-                        </Table.Tr>
-                      </Table.Thead>
-                      <Table.Tbody>
-                        {mine.map((request) => (
-                          <Table.Tr key={request.id}>
-                            <Table.Td>
-                              <Anchor
-                                component={Link}
-                                to={`/deliveries/${request.day}/${request.id}`}
-                                underline="never"
-                              >
-                                {request.number}
-                              </Anchor>
-                            </Table.Td>
-                            <Table.Td>{request.customer.name}</Table.Td>
-                            <Table.Td>{addressOf(request)}</Table.Td>
-                            <Table.Td>{request.order.number}</Table.Td>
-                            <Table.Td ta="right">{money(request.total)}</Table.Td>
-                            <Table.Td>
-                              <StatusBadge status={request.state} />
-                            </Table.Td>
+                  {phone ? (
+                    <GroupedList
+                      groups={[
+                        {
+                          key: driver.id,
+                          rows: mine.map((request) => ({
+                            key: request.id,
+                            name: `${request.number} · ${request.customer.name}`,
+                            line: [money(request.total), addressOf(request)]
+                              .filter((part) => part !== '')
+                              .join(' · '),
+                            tag: <StatusBadge status={request.state} />,
+                            onOpen: () => void navigate(`/deliveries/${request.day}/${request.id}`),
+                          })),
+                        },
+                      ]}
+                    />
+                  ) : (
+                    <TableScroll>
+                      <Table highlightOnHover aria-label={driver.name}>
+                        <Table.Thead>
+                          <Table.Tr>
+                            <Table.Th>{t('orders.requestNumber')}</Table.Th>
+                            <Table.Th>{t('orders.customer')}</Table.Th>
+                            <Table.Th>{t('orders.addressHeading')}</Table.Th>
+                            <Table.Th>{t('orders.orderNumber')}</Table.Th>
+                            <Table.Th ta="right">{t('orders.total')}</Table.Th>
+                            <Table.Th>{t('orders.stateHeading')}</Table.Th>
                           </Table.Tr>
-                        ))}
-                      </Table.Tbody>
-                    </Table>
-                  </TableScroll>
+                        </Table.Thead>
+                        <Table.Tbody>
+                          {mine.map((request) => (
+                            <Table.Tr key={request.id}>
+                              <Table.Td>
+                                <Anchor
+                                  component={Link}
+                                  to={`/deliveries/${request.day}/${request.id}`}
+                                  underline="never"
+                                >
+                                  {request.number}
+                                </Anchor>
+                              </Table.Td>
+                              <Table.Td>{request.customer.name}</Table.Td>
+                              <Table.Td>{addressOf(request)}</Table.Td>
+                              <Table.Td>{request.order.number}</Table.Td>
+                              <Table.Td ta="right">{money(request.total)}</Table.Td>
+                              <Table.Td>
+                                <StatusBadge status={request.state} />
+                              </Table.Td>
+                            </Table.Tr>
+                          ))}
+                        </Table.Tbody>
+                      </Table>
+                    </TableScroll>
+                  )}
                 </Stack>
               </Paper>
             );
