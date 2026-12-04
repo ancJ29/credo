@@ -1653,6 +1653,11 @@ export const GUIDELINE: {
           is: 'content',
           line: 'What the parent does when the menu opens or closes.',
         },
+        {
+          prop: 'bare',
+          is: 'meaning',
+          line: 'Whether it is the sheet alone, with no button, for a parent that opens it from a press elsewhere (a phone’s row); it is open as `opened` says, drawn closed before it opens so the focus goes back to the row.',
+        },
       ],
       decides: [
         { what: 'A danger’s colour in the menu.', from: [{ table: 'TONES', key: 'danger' }] },
@@ -2322,7 +2327,7 @@ export const GUIDELINE: {
         },
       ],
       decides: [
-        { what: 'The gap between a card’s parts.', from: [{ table: 'SPACING', key: 'md' }] },
+        { what: 'The gap between a row’s parts.', from: [{ table: 'SPACING', key: 'md' }] },
         { what: 'Its frame’s edge.', from: [{ table: 'ROLES', key: 'border' }] },
       ],
       fixes: [
@@ -2331,7 +2336,7 @@ export const GUIDELINE: {
         'Its order in a tablet’s row: the lead, the name with its tags, the lines, the status, the acts. A phone’s row: the lead, the name, the first line, the tag (else the status).',
         'On a phone a record with a press opens on it, its quick acts and its call on a left swipe, never a danger; one with no press opens its acts on a press in a bottom sheet (the quick acts, then the menu, the dangers last in their tone).',
         'A name is a press, never a link, and starts at the left on one line; its tags follow it and wrap under it where there is no room. A record with no press has its title as plain words.',
-        'Its table is framed as the rows and the cards are.',
+        'Its table is framed as the rows are.',
         'A menu open stays open when the width changes and the list is drawn in another form; the menu’s dangers come last after a line (ActionMenu’s).',
         'Its note sits under the list, dimmed, at every width.',
       ],

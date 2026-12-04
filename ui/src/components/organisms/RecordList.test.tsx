@@ -197,6 +197,28 @@ describe('RecordList', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 
+  it('on a phone closing the sheet gives the focus back to the row that opened it, and the sheet is titled by the record', async () => {
+    atWidth('phone');
+    const { onOpen: _press, ...waiting } = item('a');
+    list([waiting]);
+
+    const row = screen.getByRole('button', { name: 'Name a' });
+    await userEvent.click(row);
+    expect((await screen.findByRole('dialog', { name: 'Name a' })).textContent).toContain(
+      'QR code',
+    );
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(row));
+  });
+
+  it('on a phone a group naming a key no record has skips it', () => {
+    atWidth('phone');
+    list2(itemsOf('a'), [{ key: 'g', title: 'Group', keys: ['missing', 'a'] }]);
+
+    expect(screen.getAllByRole('button', { name: /^Name / })).toHaveLength(1);
+  });
+
   it('on a phone draws a record’s own row where it gives one: its lead, line, placeholder and tag, its swipe acts and its press', async () => {
     atWidth('phone');
     const open = vi.fn();

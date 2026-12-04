@@ -20,6 +20,43 @@ const SHADE = String.raw`/^[a-z]+\.[0-9]+$|--mantine-color-[a-z]+-[0-9]/`;
 // A number written as a literal, for a weight or a size.
 const NUMBER = String.raw`/^[0-9.]+$/`;
 
+// What a screen's own style may not write: a colour, a shade, a weight or a size.
+const COLOUR_RULES = [
+  {
+    selector: `Literal[value=${COLOUR}], TemplateElement[value.raw=${COLOUR}]`,
+    message: 'A colour is written in the design system, and read by name or variable.',
+  },
+  {
+    selector: `Literal[value=${SHADE}], TemplateElement[value.raw=${SHADE}]`,
+    message:
+      "Name no shade here: read a role, `var(--credo-<role>)` of `ui/src/design-system/tokens.ts`'s `ROLES`, or Mantine's `dimmed`.",
+  },
+  {
+    selector: `JSXAttribute[name.name=/^(fw|fz)$/] Literal[raw=${NUMBER}]`,
+    message:
+      'Name no weight or size here: read `WEIGHTS`, `SIZES` or `TYPE` of `ui/src/design-system/tokens.ts`.',
+  },
+  {
+    selector: `Property[key.name=/^(fontWeight|fontSize)$/] > Literal[raw=${NUMBER}], Property[key.value=/^font-(weight|size)$/] > Literal[raw=${NUMBER}]`,
+    message:
+      'Name no weight or size here: read `WEIGHTS`, `SIZES` or `TYPE` of `ui/src/design-system/tokens.ts`.',
+  },
+];
+
+// How a width is asked: through `useMatches`, never the page's window.
+const WIDTH_RULES = [
+  {
+    selector: "ImportSpecifier[imported.name='useMediaQuery']",
+    message:
+      "Ask a width through `useMatches` (`ui/src/useMatches.ts`), `usePhone` or `useWide`: Mantine's `useMediaQuery` reads the page's window, not a frame's, and is false at the first draw.",
+  },
+  {
+    selector: "Identifier[name='matchMedia']",
+    message:
+      'Only `ui/src/useMatches.ts` asks `matchMedia`: ask a width through `useMatches`, `usePhone` or `useWide`.',
+  },
+];
+
 export default defineConfig(
   // services/c-storage/ is a Go project with its own face and gate (its CLAUDE.md line 2). ui/frame-mock/ is
   // a static look for the human to judge, its data written from the app's own files: no product code;
@@ -110,42 +147,20 @@ export default defineConfig(
     files: ['ui/src/**/*.{ts,tsx}'],
     ignores: ['ui/src/design-system/**', 'ui/src/mock/**', '**/*.test.{ts,tsx}'],
     rules: {
-      'no-restricted-syntax': [
-        'error',
-        {
-          selector: `Literal[value=${COLOUR}], TemplateElement[value.raw=${COLOUR}]`,
-          message: 'A colour is written in the design system, and read by name or variable.',
-        },
-        {
-          selector: `Literal[value=${SHADE}], TemplateElement[value.raw=${SHADE}]`,
-          message:
-            "Name no shade here: read a role, `var(--credo-<role>)` of `ui/src/design-system/tokens.ts`'s `ROLES`, or Mantine's `dimmed`.",
-        },
-        {
-          selector: `JSXAttribute[name.name=/^(fw|fz)$/] Literal[raw=${NUMBER}]`,
-          message:
-            'Name no weight or size here: read `WEIGHTS`, `SIZES` or `TYPE` of `ui/src/design-system/tokens.ts`.',
-        },
-        {
-          selector: `Property[key.name=/^(fontWeight|fontSize)$/] > Literal[raw=${NUMBER}], Property[key.value=/^font-(weight|size)$/] > Literal[raw=${NUMBER}]`,
-          message:
-            'Name no weight or size here: read `WEIGHTS`, `SIZES` or `TYPE` of `ui/src/design-system/tokens.ts`.',
-        },
-        {
-          selector: "ImportSpecifier[imported.name='useMediaQuery']",
-          message:
-            "Ask a width through `useMatches` (`ui/src/useMatches.ts`), `usePhone` or `useWide`: Mantine's `useMediaQuery` reads the page's window, not a frame's, and is false at the first draw.",
-        },
-        {
-          selector: "Identifier[name='matchMedia']",
-          message:
-            'Only `ui/src/useMatches.ts` asks `matchMedia`: ask a width through `useMatches`, `usePhone` or `useWide`.',
-        },
-      ],
+      'no-restricted-syntax': ['error', ...COLOUR_RULES, ...WIDTH_RULES],
     },
   },
-  // The one place a width is asked of a window.
-  { files: ['ui/src/useMatches.ts'], rules: { 'no-restricted-syntax': 'off' } },
+  // The width rule alone over the two folders the block above leaves out: the gallery's own home, where a frame matters most, and the mock harness.
+  {
+    files: ['ui/src/design-system/**/*.{ts,tsx}', 'ui/src/mock/**/*.{ts,tsx}'],
+    ignores: ['**/*.test.{ts,tsx}'],
+    rules: { 'no-restricted-syntax': ['error', ...WIDTH_RULES] },
+  },
+  // The one place a width is asked of a window: only the two width rules are off there.
+  {
+    files: ['ui/src/useMatches.ts'],
+    rules: { 'no-restricted-syntax': ['error', ...COLOUR_RULES] },
+  },
   { files: ['ui/**/*.{ts,tsx}'], extends: [reactHooks.configs.flat['recommended-latest']] },
   // A test that types sets up `userEvent.setup({ delay: null })` and types through it: a bare
   // `userEvent.type` waits a timer between keys and fails under load.

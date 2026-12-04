@@ -110,7 +110,7 @@ and no store, so a screen that keeps no copy reads the server on every mount and
 Client state has two homes and no third: how a list is filtered or paged goes in the URL, what the device keeps
 between visits in `ui/src/device.ts`. No component calls `fetch`.** *Why:* a copy is kept only where a list is large
 and read by many screens, and a check beside it sends the version held, so an answer of "no change" keeps it; every
-other screen is correct by construction, its cost a spinner wherever it reads the server, drawn by `Loaded`
+other screen is correct by construction, its cost a wait wherever it reads the server (a page visited again is drawn from its last data at once, `useLoad`), drawn by `Loaded`
 and, for the screens that draw their own, by `Boot`, `JoinPage`, `QrLanding` and `ServicesPage`. A store would be
 a third home for what has two. The library is TanStack Query, beside `useLoad` for the reads that keep no copy, not
 in place of it.

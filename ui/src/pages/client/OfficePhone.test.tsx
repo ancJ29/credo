@@ -21,6 +21,7 @@ const money = (amount: number) =>
 const heading = (name: string | RegExp) => screen.findByRole('heading', { level: 2, name });
 const today = DEMO_DELIVERIES.filter((one) => one.day === DEMO_TODAY);
 const request = today.find((one) => one.driver.id === TUNG.id && one.state === 'delivered')!;
+const waiting = today.find((one) => one.driver.id === TUNG.id && one.state !== 'delivered')!;
 const rowOf = (name: string) => screen.findByRole('button', { name });
 
 describe('the office’s tables on a phone', () => {
@@ -74,7 +75,7 @@ describe('the office’s tables on a phone', () => {
 
   it('the customers and the products are rows, a name and its next two columns, a press opening the record’s page', async () => {
     atWidth('phone');
-    openApp('/customers');
+    const first = openApp('/customers');
 
     const customer = DEMO_CUSTOMERS[0];
     const row = await rowOf(customer.name);
@@ -82,7 +83,7 @@ describe('the office’s tables on a phone', () => {
     expect(screen.getAllByText(new RegExp(`^${customer.code} · `)).length).toBeGreaterThan(0);
     await user.click(row);
     expect(await screen.findByRole('link', { name: words.lists.customers.back })).toBeTruthy();
-    document.body.innerHTML = '';
+    first.unmount();
 
     openApp('/products');
     const product = DEMO_PRODUCTS[0];
@@ -99,6 +100,10 @@ describe('the office’s tables on a phone', () => {
     const row = await rowOf(`${request.number} · ${request.customer.name}`);
     expect(screen.queryByRole('table')).toBeNull();
     expect(screen.getByText(`${words.reconcile.toCollect} ${money(request.total)}`)).toBeTruthy();
+    const waitingRow = await rowOf(`${waiting.number} · ${waiting.customer.name}`);
+    const line = document.getElementById(waitingRow.getAttribute('aria-describedby')!)!;
+    expect(line.textContent).toBe(waiting.order.number);
+    expect(line.textContent).not.toContain(money(waiting.total));
     await user.click(row);
     expect(
       await heading(words.orders.requestTitle.replace('{{number}}', request.number)),

@@ -340,7 +340,7 @@ terminal and the app deployed once. If the operator already exists it refuses to
 
 ### A lost passkey
 
-**in the console**: the operator's row on the Operators page, "Generate new link" (a dialog over the list). For the first operator, from a
+**in the console**: the operator's row on the Operators page, "Replacement link" (a dialog over the list). For the first operator, from a
 terminal:
 
 ```sh
