@@ -134,6 +134,7 @@ import {
   FilterBarStates,
   SheetStates,
   StatusSwitchStates,
+  RemovableChipsStates,
 } from './StaffRecords';
 import {
   DetailColumnsStates,
@@ -2081,6 +2082,21 @@ export const ENTRIES: Entry[] = [
     ],
     instead: 'RecordList',
     states: ListRowStates,
+  },
+  {
+    group: 'Atoms',
+    name: 'RemovableChips',
+    kind: 'Marks',
+    description:
+      "A row of chips each with a remove button, reached by the keyboard and named by `removeLabel`: a press on one asks the screen to take that chip's narrowing away. It draws what it is given and removes nothing itself.",
+    props: 'chips: RemovableChip[] · onRemove: (key: string) => void',
+    useWhen: ['A list shows what narrows it that a filter’s own box cannot say, one chip each.'],
+    dontUseWhen: [
+      'A choice a person makes: that is a choice under Choices.',
+      'A phone’s filter that opens a sheet: that is FilterChips’.',
+    ],
+    instead: 'FilterChips',
+    states: RemovableChipsStates,
   },
   {
     group: 'Atoms',
