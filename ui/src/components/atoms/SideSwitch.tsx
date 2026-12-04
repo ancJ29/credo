@@ -1,6 +1,6 @@
 import { SegmentedControl, Text } from '@mantine/core';
-import { useMediaQuery } from '@mantine/hooks';
 import { PRESS_QUERY } from '../../design-system/tokens';
+import { useMatches } from '../../useMatches';
 
 // One side of the switch: its key and its words, and the count of what it holds where it has one.
 export type Side = { value: string; label: string; count?: number };
@@ -17,7 +17,7 @@ export function SideSwitch({
   sides: Side[];
   onChange: (value: string) => void;
 }) {
-  const phone = useMediaQuery(PRESS_QUERY);
+  const phone = useMatches(null, PRESS_QUERY);
   return (
     <SegmentedControl
       fullWidth

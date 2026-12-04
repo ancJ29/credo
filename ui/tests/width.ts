@@ -1,4 +1,4 @@
-import { PHONE_QUERY, PRESS_QUERY, TABLET_QUERY, WIDE_QUERY } from '../src/design-system/tokens';
+import { PHONE_QUERY, PRESS_QUERY, WIDE_QUERY } from '../src/design-system/tokens';
 
 /** The screen a test draws at: a PC (the table, the default), a tablet (one row a record) or a phone (one card a record). */
 export type Width = 'wide' | 'rows' | 'phone';
@@ -54,5 +54,4 @@ export const backToWide = () => {
 export const matchesNow = (query: string) =>
   (query === PHONE_QUERY && current === 'phone') ||
   (query === WIDE_QUERY && current === 'wide') ||
-  (query === TABLET_QUERY && current === 'rows') ||
   (query === PRESS_QUERY && current !== 'wide');

@@ -3,6 +3,7 @@ import { type ReactNode, useEffect, useMemo } from 'react';
 import { I18nextProvider } from 'react-i18next';
 import { createI18n } from '../i18n';
 import { CredoMantine } from '../design-system/CredoMantine';
+import { WindowRoot } from '../useMatches';
 
 type Props = {
   /** The tenant's brand colour. */
@@ -21,7 +22,7 @@ type Props = {
  * that carries it. */
 export type Look = Pick<Props, 'scheme' | 'root'>;
 
-/** The look and the words: what every screen is drawn inside. */
+/** The look and the words: what every screen is drawn inside, and the window it asks its width of (`root`’s, the page’s own where none is given). */
 export function Providers({ colour, language, scheme, root, test, children }: Props) {
   const i18n = useMemo(() => createI18n(language), [language]);
   // The page is marked in the language shown: on the element that carries the colour scheme.
@@ -36,7 +37,9 @@ export function Providers({ colour, language, scheme, root, test, children }: Pr
       nothingFound={i18n.t('common.nothingFound')}
       test={test}
     >
-      <I18nextProvider i18n={i18n}>{children}</I18nextProvider>
+      <WindowRoot.Provider value={root ?? null}>
+        <I18nextProvider i18n={i18n}>{children}</I18nextProvider>
+      </WindowRoot.Provider>
     </CredoMantine>
   );
 }
