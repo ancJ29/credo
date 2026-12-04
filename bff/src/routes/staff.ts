@@ -161,7 +161,7 @@ async function docOf(
   return doc;
 }
 
-export async function mustFind(storage: TenantStorage, id: string) {
+async function mustFind(storage: TenantStorage, id: string) {
   const found = await readLiveEmployee(storage, storage.tenantId, id);
   if (!found) throw new HttpError(404, 'Not found');
   return found;
