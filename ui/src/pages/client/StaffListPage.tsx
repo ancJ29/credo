@@ -9,10 +9,11 @@ import {
   staffConfig,
   phoneShown,
 } from '@credo/shared';
-import { Group, MultiSelect, Pill, Select, Stack } from '@mantine/core';
+import { Group, MultiSelect, Select, Stack } from '@mantine/core';
 import { useWide } from '../../useWide';
 import { usePhone } from '../../usePhone';
 import { ColumnMenu } from '../../components/molecules/ColumnMenu';
+import { RemovableChips } from '../../components/atoms/RemovableChips';
 import { ActionRow } from '../../components/atoms/ActionRow';
 import { FormMessage } from '../../components/molecules/FormMessage';
 import { PageState } from '../../components/organisms/PageState';
@@ -21,7 +22,6 @@ import { PickerSheet, type PickerChoice } from '../../components/organisms/Picke
 import { FilterBar, type BarFilter } from '../../components/molecules/FilterBar';
 import { FilterChips } from '../../components/molecules/FilterChips';
 import { Pager } from '../../components/molecules/Pager';
-import { PAGE_SIZE } from '../../design-system/tokens';
 import { PullMark } from '../../components/atoms/PullMark';
 import { SearchBox } from '../../components/atoms/SearchBox';
 import {
@@ -40,9 +40,9 @@ import {
   IconExternalLink,
 } from '@tabler/icons-react';
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useLocation, useNavigate, useSearchParams } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
 import { PageShell } from '../../parts/PageShell';
 import { CopyAge } from '../../parts/CopyAge';
 import type { PageProps } from '../../page';
@@ -75,7 +75,7 @@ import {
   takesValues,
   valueOptions,
 } from '../../staffFilter';
-import { writeState } from '../../addressState';
+import { useListState, type ListPatch } from '../../useListState';
 import { parseFormula } from '../../formula';
 import { ICON_SIZES } from '../../design-system/tokens';
 import { emailActKey } from '../../emailAct';
@@ -96,8 +96,8 @@ const MANY = '\u0000many';
 /** A filter's drop-down is drawn inside the "More" popover below a PC, so its list is drawn there too: a press on an option is no press outside the popover. */
 const IN_BAR = { withinPortal: false };
 
-/** A narrowing: the criteria it sets, or a function of the newest criteria (the last written, not the last drawn) that gives them. */
-type Patch = Partial<Criteria> | ((newest: Criteria) => Partial<Criteria>);
+/** A narrowing of the staff list. */
+type Patch = ListPatch<Criteria>;
 
 /** A chip of the tablet’s row under the selects: what it says and the criteria that take it away. */
 type Chip = { key: string; text: string; patch: Patch };
@@ -131,7 +131,6 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
   const { t, i18n } = useTranslation();
   const language = i18n.language as Language;
   const loaded = useCopy('staff', page);
-  const [params, setParams] = useSearchParams();
   const location = useLocation();
   const { search } = location;
   // A person just deleted from their page: said once above the list.
@@ -144,52 +143,18 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
   // A criterion the page cannot show (a department or a field since removed, an option the field
   // lacks, a formula not understood) narrows nothing and is dropped at the next write; before the
   // setup is read, all stand.
-  const criteria = loaded.data ? known(criteriaOf(params), setup, columns) : criteriaOf(params);
-  // What is typed is kept here, and the address is written once a syllable is whole: a Vietnamese
-  // letter is composed from several keystrokes, and rewriting the field mid-way would break it.
-  const [typed, setTyped] = useState(criteria.q);
-  // On a phone the search sits behind an icon: words already in the address open it, and it stays open when they are emptied: only "Hủy" or "Bỏ lọc" close it.
-  const [searchOpen, setSearchOpen] = useState(criteria.q !== '');
-  const searching = searchOpen || typed !== '';
-  // The addresses written and not yet seen back, the last of them the newest criteria: two
-  // narrowings before the router commits each build on the one before, not on the address it shows.
-  const written = useRef<{ address: string; criteria: Criteria }[]>([]);
-  const address = params.toString();
+  const { criteria, typed, setTyped, setSearchOpen, searching, narrow, rowsShown, showMore } =
+    useListState<Criteria>({
+      keep: page.lists,
+      list: 'staff',
+      criteriaOf,
+      paramsOf,
+      carriesState,
+      stateOf,
+      shown: (read) => (loaded.data ? known(read, setup, columns) : read),
+    });
   // The table's column widths this device kept (read by the table when it is drawn).
   const widthKeep = page.columnWidths?.('staff');
-  // What the list remembers of its narrowing for this person (read when the address is set from outside, written at each narrowing).
-  const keep = useRef(page.lists);
-  const setAddress = useRef(setParams);
-  useEffect(() => {
-    keep.current = page.lists;
-    setAddress.current = setParams;
-  });
-  useEffect(() => {
-    const mine = written.current.findLastIndex((entry) => entry.address === address);
-    if (mine >= 0) written.current.splice(0, mine + 1);
-    else {
-      // Another page, the menu or the history set the address: the box follows it.
-      written.current = [];
-      const now = new URLSearchParams(address);
-      // An address that names a state is the one kept; a bare one gets the kept state, written over it so back never lands on the bare address.
-      const kept = carriesState(now) ? stateOf(now) : keep.current?.read('staff');
-      if (kept) {
-        keep.current?.write('staff', kept);
-        if (!carriesState(now)) setAddress.current(writeState(kept), { replace: true });
-      }
-      setTyped(criteriaOf(kept ? writeState(kept) : now).q);
-    }
-  }, [address]);
-  const narrow = (next: Patch) => {
-    const base = written.current.at(-1)?.criteria ?? criteria;
-    const patch = typeof next === 'function' ? next(base) : next;
-    // Any narrowing, sort or size goes back to the first page; only a page's own press names its page.
-    const made = { ...base, page: 1, ...patch };
-    const address = paramsOf(made);
-    written.current.push({ address: address.toString(), criteria: made });
-    keep.current?.write('staff', stateOf(address));
-    setParams(address, { replace: true });
-  };
   // In the order the BFF answers, which is code order, or the column sorted; under "all" the people
   // who left come last, each group in that order.
   const shownBy = { setup, language, columns };
@@ -199,13 +164,10 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
     onPhone && criteria.status === 'all' ? { ...criteria, status: 'active' } : criteria;
   const found = everyone.filter((person) => matches(person, seen, shownBy));
   const people = ordered(found, criteria, shownBy);
-  // From a tablet's width a page of `size` rows, a page past the last read as the last; on a phone the first rows, `PAGE_SIZE` more at each press of "more" (kept for this address only: any narrowing, or a way back, starts at the first rows).
+  // From a tablet's width a page of `size` rows, a page past the last read as the last; on a phone the first rows, more at each press of "more".
   const pages = Math.max(1, Math.ceil(people.length / criteria.size));
   const at = Math.min(criteria.page, pages);
   const pageOfPeople = people.slice((at - 1) * criteria.size, at * criteria.size);
-  const [more, setMore] = useState({ address: '', count: 0 });
-  const extra = more.address === params.toString() ? more.count : 0;
-  const rowsShown = PAGE_SIZE * (1 + extra);
 
   const client = useQueryClient();
   const navigate = useNavigate();
@@ -695,12 +657,7 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
       shown={rowsShown}
       onPage={(next) => narrow({ page: next })}
       onSize={(size) => narrow({ size })}
-      onMore={() =>
-        setMore({
-          address: params.toString(),
-          count: extra + 1,
-        })
-      }
+      onMore={showMore}
     />
   );
   // A pull checks the copy: its mark stays until the check ends. A check that is not a pull (the page's own, on opening) draws none.
@@ -755,22 +712,16 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
       ]
     : [];
   const pillsOf = (list: Chip[]) => (
-    <Pill.Group>
-      {list.map(({ key, text, patch }) => (
-        <Pill
-          key={key}
-          withRemoveButton
-          onRemove={() => narrow(patch)}
-          removeButtonProps={{
-            'aria-label': t('staff.filterRemove', { name: text }),
-            'aria-hidden': false,
-            tabIndex: 0,
-          }}
-        >
-          {text}
-        </Pill>
-      ))}
-    </Pill.Group>
+    <RemovableChips
+      chips={list.map(({ key, text }) => ({
+        key,
+        text,
+        removeLabel: t('staff.filterRemove', { name: text }),
+      }))}
+      onRemove={(key) => {
+        for (const chip of list.filter((each) => each.key === key)) narrow(chip.patch);
+      }}
+    />
   );
   const copyAge = loaded.checkedAt !== null && (
     <CopyAge
