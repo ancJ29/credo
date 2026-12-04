@@ -27,7 +27,7 @@ describe('MenuRow', () => {
     expect(row.getAttribute('href')).toBe('/settings/more');
     expect(row.children).toHaveLength(3);
     expect(row.children[0].tagName.toLowerCase()).toBe('svg');
-    expect(row.children[0].getAttribute('width')).toBe('20');
+    expect(row.children[0].getAttribute('width')).toBe(String(ICON_SIZES.button));
     expect(row.children[1].textContent).toBe('Settings');
     const arrow = row.children[2];
     expect(arrow.tagName.toLowerCase()).toBe('svg');
@@ -47,5 +47,26 @@ describe('MenuRow', () => {
     expect(row.querySelector('svg')).toBeNull();
     await userEvent.click(row);
     expect(act).toHaveBeenCalledTimes(1);
+  });
+
+  it('a row with what sits before its arrow draws it, then the arrow, and passes hiddenFrom and the dialog mark', () => {
+    draw(
+      <MenuRow
+        icon={IconSettings}
+        end={<span>English</span>}
+        opens="dialog"
+        hiddenFrom="sm"
+        onClick={vi.fn()}
+      >
+        Language
+      </MenuRow>,
+    );
+
+    const row = screen.getByRole('button', { name: /Language/ });
+    expect(row.getAttribute('aria-haspopup')).toBe('dialog');
+    const end = row.children[2];
+    expect(end.children[0].textContent).toBe('English');
+    expect(end.children[1].tagName.toLowerCase()).toBe('svg');
+    expect(row.className).toContain('mantine-hidden-from-sm');
   });
 });

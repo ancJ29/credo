@@ -1,13 +1,11 @@
-import { Paper, SimpleGrid, Stack, UnstyledButton } from '@mantine/core';
-import { IconChevronRight, IconLogout, IconUserCircle } from '@tabler/icons-react';
+import { Paper, SimpleGrid, Stack } from '@mantine/core';
+import { IconLogout, IconUserCircle } from '@tabler/icons-react';
 import { useContext, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Language } from '@credo/shared';
-import { Link } from 'react-router';
-import { ICON_SIZES } from '../design-system/tokens';
-import classes from '../frame/frame.module.css';
 import { LANGUAGE_NAMES } from '../i18n';
 import { languageChoices } from '../languageChoices';
+import { MenuRow } from '../components/atoms/MenuRow';
 import { LanguageRow } from '../components/molecules/LanguageRow';
 import { PickerSheet } from '../components/organisms/PickerSheet';
 import { PageHeader } from '../components/organisms/PageHeader';
@@ -31,11 +29,9 @@ export function MorePage() {
         {others.length > 0 && (
           <Paper withBorder>
             {others.map(({ id, path, label, icon: Icon }) => (
-              <UnstyledButton key={id} component={Link} to={path} className={classes.moreRow}>
-                <Icon size={ICON_SIZES.button} stroke={1.6} />
-                <span>{t(label)}</span>
-                <IconChevronRight size={ICON_SIZES.field} className={classes.go} />
-              </UnstyledButton>
+              <MenuRow key={id} icon={Icon} to={path}>
+                {t(label)}
+              </MenuRow>
             ))}
           </Paper>
         )}
@@ -49,18 +45,15 @@ export function MorePage() {
             />
           )}
           {links.map(({ to, label, icon: Icon = IconUserCircle }) => (
-            <UnstyledButton key={to} component={Link} to={to} className={classes.moreRow}>
-              <Icon size={ICON_SIZES.button} stroke={1.6} aria-hidden />
-              <span>{label}</span>
-              <IconChevronRight size={ICON_SIZES.field} className={classes.go} />
-            </UnstyledButton>
+            <MenuRow key={to} icon={Icon} to={to}>
+              {label}
+            </MenuRow>
           ))}
         </Paper>
         <Paper withBorder>
-          <UnstyledButton className={classes.moreRow} onClick={onSignOut}>
-            <IconLogout size={ICON_SIZES.button} stroke={1.6} aria-hidden />
-            <span>{t('user.signOut')}</span>
-          </UnstyledButton>
+          <MenuRow icon={IconLogout} onClick={onSignOut}>
+            {t('user.signOut')}
+          </MenuRow>
         </Paper>
       </SimpleGrid>
       <PickerSheet
