@@ -32,6 +32,25 @@ describe('the body encoding of the local stack', () => {
     }
   });
 
+  it('holds the BFF sign-up day only as a walk names it: demo-today, or nothing', async () => {
+    const environment = bffEnvironment({
+      ...settings,
+      signUpFixedTime: '2026-11-04T03:00:00.000Z',
+    });
+    expect(environment.SIGN_UP_FIXED_TIME).toBe('2026-11-04T03:00:00.000Z');
+    expect(bffEnvironment(settings)).not.toHaveProperty('SIGN_UP_FIXED_TIME');
+    const printed: string[] = [];
+    const build = () => Promise.reject(new Error('nothing is built'));
+    const status = await runStack(['--', 'true'], build, (line) => void printed.push(line), {
+      signUpDay: 'yesterday',
+    });
+    expect(status).toBe(2);
+    expect(printed).toEqual(['error: SIGN_UP_DAY must be demo-today, not "yesterday"']);
+    await expect(
+      runStack(['--', 'true'], build, () => undefined, { signUpDay: 'demo-today' }),
+    ).rejects.toThrow('nothing is built');
+  });
+
   it('takes off, or none, and goes on to build', async () => {
     const build = () => Promise.reject(new Error('nothing is built'));
     for (const bodyEncoding of ['off', undefined]) {

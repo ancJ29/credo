@@ -503,10 +503,14 @@ describe('what the BFF is given', () => {
 
     // The photo store's three settings come with the stand-in's address and the key made for the stack;
     // given no store, the BFF is handed none of the three and photos are off.
-    expect(Object.keys(environment).sort()).toEqual([...BFF_ENV_KEYS].sort());
+    expect(Object.keys(environment).sort()).toEqual(
+      BFF_ENV_KEYS.filter((name) => name !== 'SIGN_UP_FIXED_TIME').sort(),
+    );
     expect(environment.PHOTO_STORE_URL).toBe('http://127.0.0.1:4004/photos');
     expect(Object.keys(bffEnvironment(settings)).sort()).toEqual(
-      BFF_ENV_KEYS.filter((name) => !name.startsWith('PHOTO_STORE_')).sort(),
+      BFF_ENV_KEYS.filter(
+        (name) => !name.startsWith('PHOTO_STORE_') && name !== 'SIGN_UP_FIXED_TIME',
+      ).sort(),
     );
     expect(environment.HOST).toBe('127.0.0.1');
     expect(environment.APP_ORIGIN).toBe('http://localhost:4002');

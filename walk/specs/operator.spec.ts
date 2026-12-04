@@ -1,4 +1,5 @@
 import { type Language, STACK_ENV } from '@credo/shared';
+import { DEMO_TODAY } from '@credo/shared/demo';
 import { DICTIONARIES } from '@credo/ui/words';
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { boxFigures, recordAct, required, shot, showSideMenu, WIDTHS } from '../support';
@@ -17,6 +18,12 @@ import { boxFigures, recordAct, required, shot, showSideMenu, WIDTHS } from '../
 /** Where a screen opens: the address, whether the operator is signed in, and the failure the fake
  * answers once, which the full run provokes in its own way. */
 type Opening = { path: string; operator?: true; cue?: string };
+
+/** The data set's today at ten in the morning, in this Mac's time zone: where the fake's page holds its
+ * clock, and where the stack's sign-up stamps stand (`SIGN_UP_DAY=demo-today`, `walk/run.sh`), so the
+ * approved company's day is the same on both passes and on every run. */
+const [YEAR, MONTH, DAY] = DEMO_TODAY.split('-').map(Number) as [number, number, number];
+const DATA_SET_TODAY = new Date(YEAR, MONTH - 1, DAY, 10, 0, 0);
 
 const FULL = () => test.info().project.name === 'operator-full';
 
@@ -150,7 +157,9 @@ async function walk(page: Page, language: Language, width: number) {
   ).toBeVisible();
   await at('op-12-refuse-asked');
 
-  // 13. Approved: the company is made, and open at its address.
+  // 13. Approved: the company is made, and open at its address. The fake stamps it with the page's
+  // clock, held at the data set's today; the stack's BFF holds the same instant for sign-ups.
+  if (!FULL()) await page.clock.setFixedTime(DATA_SET_TODAY);
   await open(page, language, { path: '/operator/clients', operator: true });
   await recordAct(page, words.person.moreActs, 'Sơn Hà Vật Liệu', words.operator.approve, {
     quick: true,

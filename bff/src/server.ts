@@ -42,6 +42,8 @@ export function buildBff(
     activity,
     photoStore,
     now,
+    signUpNow:
+      config.SIGN_UP_FIXED_TIME === undefined ? now : () => config.SIGN_UP_FIXED_TIME as number,
     origin: config.APP_ORIGIN,
     serviceKey: config.SERVICE_ACCESS_KEY,
     logger,
