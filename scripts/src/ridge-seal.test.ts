@@ -66,7 +66,7 @@ afterAll(async () => {
 });
 
 /** The verb as ops/lib.sh runs it. */
-async function seal(argv: string[], stdin?: string, useFetch = true) {
+async function seal(argv: string[], stdin?: string | (() => Promise<string>), useFetch = true) {
   const out: string[] = [];
   const err: string[] = [];
   const status = await runRidge(
@@ -77,7 +77,7 @@ async function seal(argv: string[], stdin?: string, useFetch = true) {
       show: () => undefined,
       err: (line) => void err.push(line),
       ...(useFetch ? { fetch } : {}),
-      ...(stdin === undefined ? {} : { stdin: () => Promise.resolve(stdin) }),
+      ...(stdin === undefined ? {} : { stdin: typeof stdin === 'string' ? () => Promise.resolve(stdin) : stdin }),
     },
   );
   const files = { headers: join(dir, 'h.txt'), body: join(dir, 'b.txt') };
@@ -229,6 +229,17 @@ describe('ridge seal, which makes one call as a page does when the body encoding
     expect(await read(down.files.headers)).toBe('');
     seen = [];
     await seal(to('GET', '/api/manifest/acme'), 'text');
+    expect(seen).toHaveLength(1);
+  });
+
+  it('never reads the standard input of a plain call, so one that would fail is no failure', async () => {
+    seen = [];
+    mode = 'tunnel';
+    const ran = await seal(to('GET', '/api/manifest/acme'), () =>
+      Promise.reject(new Error('the standard input was read')),
+    );
+    expect(ran.status).toBe(0);
+    expect(ran.out).toEqual(['200']);
     expect(seen).toHaveLength(1);
   });
 });
