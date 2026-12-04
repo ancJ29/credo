@@ -5,19 +5,18 @@ import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router';
-import { ApiError, type Api } from '../../api';
+import type { Api } from '../../api';
 import { type CopyData, putDoc, useCopy } from '../../copies';
 import type { ListKind } from '../../listSheet';
 import { Loaded } from '../../frame/Loaded';
-import { type PageProps, refusal } from '../../page';
+import type { PageProps } from '../../page';
+import { useSave } from '../../useSave';
 import { CustomerForm } from '../../parts/CustomerForm';
 import { ProductForm } from '../../parts/ProductForm';
 import { ActionButton } from '../../components/atoms/ActionButton';
 import { FormMessage } from '../../components/molecules/FormMessage';
 import { BackLink } from '../../components/atoms/BackLink';
 import { PageShell } from '../../parts/PageShell';
-
-type Outcome = 'saved' | 'failed' | 'forbidden' | 'refused' | 'conflict' | null;
 
 /** What one kind of record gives the page: its read, its save, its form and its outcomes. */
 type Spec<D, V> = {
@@ -130,8 +129,14 @@ function Record<D extends { version: string }, V>({
       : copy.data === null || (missing && !(checkedSince && !copy.checking))
         ? 'loading'
         : 'ready';
-  const [outcome, setOutcome] = useState<Outcome>(null);
-  const [saving, setSaving] = useState(false);
+  const {
+    busy: saving,
+    outcome: write,
+    run,
+    clear,
+  } = useSave<D>(page, { refusedOn400: spec.refusedOn400 });
+  const [saved, setSaved] = useState(false);
+  const outcome = saved ? 'saved' : (write?.kind ?? null);
   // The form starts afresh from the stored record when this changes: after a save or a reload.
   const [formKey, setFormKey] = useState(0);
   // The record the form was drawn from: a save goes out over its version, not the copy's newest, so
@@ -140,23 +145,13 @@ function Record<D extends { version: string }, V>({
   if (doc && (drawn === null || drawn.key !== formKey)) setDrawn({ key: formKey, doc });
 
   async function save(read: D, values: V) {
-    setSaving(true);
-    setOutcome(null);
-    try {
-      const result = await spec.save(api, id, read, values);
-      if (result.kind === 'conflict') {
-        setOutcome('conflict');
-      } else {
-        spec.put(client, result.doc);
-        setFormKey((n) => n + 1);
-        setOutcome('saved');
-      }
-    } catch (error) {
-      const forbidden = refusal(error, page) === 'forbidden';
-      const refused = spec.refusedOn400 && error instanceof ApiError && error.status === 400;
-      setOutcome(forbidden ? 'forbidden' : refused ? 'refused' : 'failed');
+    setSaved(false);
+    const result = await run(() => spec.save(api, id, read, values));
+    if (result) {
+      spec.put(client, result.doc);
+      setFormKey((n) => n + 1);
+      setSaved(true);
     }
-    setSaving(false);
   }
 
   const back = { href: `/${kind}`, children: t(`lists.${kind}.back`) };
@@ -201,7 +196,7 @@ function Record<D extends { version: string }, V>({
               <ActionButton
                 meaning="other"
                 onClick={() => {
-                  setOutcome(null);
+                  clear();
                   // The check brings their newer record; the form starts afresh from it.
                   void copy.check().then(() => setFormKey((n) => n + 1));
                 }}
