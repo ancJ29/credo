@@ -41,6 +41,13 @@ describe('a write marks the reads it changes stale', () => {
     return { client, api: withStaleMarks(api, client), saveEmployee };
   };
 
+  it('A name the map does not hold gives back the property as it is, as a symbol or `then` would be read', () => {
+    const { api } = held();
+    expect((api as unknown as Record<string, unknown>).then).toBeUndefined();
+    expect((api as unknown as Record<symbol, unknown>)[Symbol.toPrimitive]).toBeUndefined();
+    expect(JSON.stringify(api)).toBeTypeOf('string');
+  });
+
   it('A password given marks the staff copy stale and gives back the answer', async () => {
     const { client, api } = held();
     expect(await api.setPassword('p', null)).toBe('given');

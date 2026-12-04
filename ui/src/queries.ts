@@ -171,8 +171,8 @@ export function withStaleMarks(api: Api, client: QueryClient): Api {
   return new Proxy(api, {
     get(target, name: string, receiver) {
       const call = Reflect.get(target, name, receiver) as (...args: unknown[]) => unknown;
-      const keys = STALE_AFTER[name as keyof Api];
-      if (keys.length === 0) return call;
+      const keys = STALE_AFTER[name as keyof Api] as readonly unknown[][] | undefined;
+      if (!keys?.length) return call;
       return async (...args: unknown[]) => {
         try {
           return await call.apply(target, args);
