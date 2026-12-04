@@ -2,6 +2,7 @@ import {
   addEmployeeReplySchema,
   CStorageError,
   type CStorageClient,
+  EMPLOYEE_DELETED,
   employeeDocSchema,
   employeeRoutes,
   employeeListReplySchema,
@@ -1791,6 +1792,24 @@ describe('The root deletes a person, after a check: they are gone from every lis
     ]);
 
     expect(replies.map((reply) => reply.statusCode)).toEqual([404, 404, 404, 404, 404, 404]);
+  });
+
+  it('marks a second delete’s 404 as the person being deleted and an id never there as plain', async () => {
+    const t = await staffTenant(cs);
+    const gone = await added2(t, 'EMP-1');
+    await t.rootCall.send('POST', employeeRoutes.delete(gone.id), { version: gone.version });
+
+    const again = await t.rootCall.send('POST', employeeRoutes.delete(gone.id), {
+      version: gone.version,
+    });
+    const never = await t.rootCall.send('POST', employeeRoutes.delete('no-such-person'), {
+      version: gone.version,
+    });
+
+    expect(again.statusCode).toBe(404);
+    expect(again.json()).toMatchObject({ details: EMPLOYEE_DELETED });
+    expect(never.statusCode).toBe(404);
+    expect(never.json()).not.toHaveProperty('details');
   });
 
   it('reads the body before the person: a malformed body is a 400 even for a person who is not there', async () => {
