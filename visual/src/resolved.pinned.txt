@@ -102,7 +102,7 @@ admin-staff/staff-40-switch-asks steel 9ae366f9f579
 admin-staff/staff-41-email-failed steel 7bc19220b266
 admin-staff/staff-42-sorted steel 8ce88e2d5a73
 admin-staff/staff-43-filtered steel 141cbf7eeb32
-admin-staff/staff-45-chip-sheet steel e7cb7bce7ea1
+admin-staff/staff-45-chip-sheet steel b2552d5ca7f9
 admin-staff/staff-44-delete steel 3a6fd7b7c4a2
 office-staff/office-1-menu steel 8510143c3a87
 office-staff/office-2-add steel 025693cc8645
@@ -289,7 +289,7 @@ admin-staff/staff-40-switch-asks emerald 073118b7297a
 admin-staff/staff-41-email-failed emerald cefad600860d
 admin-staff/staff-42-sorted emerald 78e1c3086ea4
 admin-staff/staff-43-filtered emerald 23a8920c5a19
-admin-staff/staff-45-chip-sheet emerald 358aaae9456d
+admin-staff/staff-45-chip-sheet emerald 2bc8c943f24d
 admin-staff/staff-44-delete emerald af1f97c5e7e5
 office-staff/office-1-menu emerald 5971f7daa01c
 office-staff/office-2-add emerald 4c75ac58e6af
@@ -476,7 +476,7 @@ admin-staff/staff-40-switch-asks brick ddadf7e642c2
 admin-staff/staff-41-email-failed brick 420df3faadc4
 admin-staff/staff-42-sorted brick 51bfb00da2bb
 admin-staff/staff-43-filtered brick 89f1cf4b944e
-admin-staff/staff-45-chip-sheet brick 3ff36a041bb4
+admin-staff/staff-45-chip-sheet brick 01547e58f8db
 admin-staff/staff-44-delete brick ad91a88b36dd
 office-staff/office-1-menu brick 9a37e9dff4ea
 office-staff/office-2-add brick 29613c0168f4
@@ -663,7 +663,7 @@ admin-staff/staff-40-switch-asks bronze 761899cdc28e
 admin-staff/staff-41-email-failed bronze a14756659244
 admin-staff/staff-42-sorted bronze 6030ff7dbda4
 admin-staff/staff-43-filtered bronze 49b38cc0a830
-admin-staff/staff-45-chip-sheet bronze 3bf684f0d4eb
+admin-staff/staff-45-chip-sheet bronze 5b0a290e6863
 admin-staff/staff-44-delete bronze d56c9ab47fc0
 office-staff/office-1-menu bronze 4b996313dc55
 office-staff/office-2-add bronze e51f9480bf33
@@ -850,7 +850,7 @@ admin-staff/staff-40-switch-asks plum e8a255b41de5
 admin-staff/staff-41-email-failed plum 3a2f1134f3b0
 admin-staff/staff-42-sorted plum ef7a585f7d6b
 admin-staff/staff-43-filtered plum 940154c6315a
-admin-staff/staff-45-chip-sheet plum 5bb6b1c90406
+admin-staff/staff-45-chip-sheet plum 9cb97a15cffa
 admin-staff/staff-44-delete plum 61c4921d97da
 office-staff/office-1-menu plum 09adfbac2db7
 office-staff/office-2-add plum d9741dcb3500
@@ -1037,7 +1037,7 @@ admin-staff/staff-40-switch-asks indigo 818fc9b98068
 admin-staff/staff-41-email-failed indigo ea6ad75f424e
 admin-staff/staff-42-sorted indigo 5ebe3b9dbcae
 admin-staff/staff-43-filtered indigo 9487147d1bf3
-admin-staff/staff-45-chip-sheet indigo 201d20a52500
+admin-staff/staff-45-chip-sheet indigo f597158e6cbf
 admin-staff/staff-44-delete indigo 6e9728ed307d
 office-staff/office-1-menu indigo 588dd414e55e
 office-staff/office-2-add indigo 542fbab869ce
@@ -1224,7 +1224,7 @@ admin-staff/staff-40-switch-asks company ae7beb07c374
 admin-staff/staff-41-email-failed company dbd1f32642ae
 admin-staff/staff-42-sorted company c3415e435478
 admin-staff/staff-43-filtered company 2947b801941e
-admin-staff/staff-45-chip-sheet company bd4aec27388a
+admin-staff/staff-45-chip-sheet company 555e9a10cf8e
 admin-staff/staff-44-delete company 89cc0cd1a4e4
 office-staff/office-1-menu company 73bc880d5803
 office-staff/office-2-add company d1c66da80ebb
@@ -1411,7 +1411,7 @@ admin-staff/staff-40-switch-asks terracotta 999df6e6fa7b
 admin-staff/staff-41-email-failed terracotta acf5d4d85cb2
 admin-staff/staff-42-sorted terracotta c70ce63e3578
 admin-staff/staff-43-filtered terracotta 9ee9ed16b39f
-admin-staff/staff-45-chip-sheet terracotta fd36c81b76d3
+admin-staff/staff-45-chip-sheet terracotta 5a418dadf714
 admin-staff/staff-44-delete terracotta 0c7c4db3189e
 office-staff/office-1-menu terracotta fc22d6545eed
 office-staff/office-2-add terracotta f02dbdcbed1d
@@ -1598,7 +1598,7 @@ admin-staff/staff-40-switch-asks red b08af01e7ffd
 admin-staff/staff-41-email-failed red 0801ee61e4c9
 admin-staff/staff-42-sorted red 549a7d3b9f02
 admin-staff/staff-43-filtered red f5b196b90fb4
-admin-staff/staff-45-chip-sheet red cac51aa278ef
+admin-staff/staff-45-chip-sheet red 9f57cc88fe8b
 admin-staff/staff-44-delete red 227b09f67abd
 office-staff/office-1-menu red 042626b1a0b9
 office-staff/office-2-add red 9d4535dd91e6
@@ -1785,7 +1785,7 @@ admin-staff/staff-40-switch-asks amber b3aa25e72d5f
 admin-staff/staff-41-email-failed amber 45f3e264877e
 admin-staff/staff-42-sorted amber 221775732196
 admin-staff/staff-43-filtered amber 172f1a1a9a12
-admin-staff/staff-45-chip-sheet amber c037fffb6ae0
+admin-staff/staff-45-chip-sheet amber af15f6dfc5e0
 admin-staff/staff-44-delete amber 6c765af0497d
 office-staff/office-1-menu amber fc5cf39df727
 office-staff/office-2-add amber 7c0f713cc361
