@@ -10,7 +10,7 @@ import {
   WEIGHTS,
 } from '../../design-system/tokens';
 import { ActionButton } from '../atoms/ActionButton';
-import { useMatches } from '../atoms/useMatches';
+import { useMatches } from '../../useMatches';
 import classes from './Pager.module.css';
 
 /** A list’s pager, drawn under it only while the list holds more rows than the smallest page (20). From a tablet’s width: the range shown over the total at its start, the page numbers and the page size (20, 50 or 100) at its end. On a phone: no numbers, one full-width quiet button with the count left, each press showing 20 more rows. */

@@ -1,6 +1,6 @@
 import { SegmentedControl } from '@mantine/core';
-import { useMediaQuery } from '@mantine/hooks';
 import { PRESS_QUERY, TONES } from '../../design-system/tokens';
+import { useMatches } from '../../useMatches';
 
 // How one permission is decided: by the units above, allowed, or refused.
 export type Decision = 'follow' | 'allow' | 'refuse';
@@ -17,7 +17,7 @@ export function PermissionChoice({
   words: Record<Decision, string>;
   onChange: (value: Decision) => void;
 }) {
-  const press = useMediaQuery(PRESS_QUERY);
+  const press = useMatches(null, PRESS_QUERY);
   return (
     <SegmentedControl
       size="sm"

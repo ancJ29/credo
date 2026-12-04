@@ -12,7 +12,7 @@ import { PickerSheet } from '../components/organisms/PickerSheet';
 import { PageHeader } from '../components/organisms/PageHeader';
 import { BAR_PAGES, FrameContext } from '../frame/Shell';
 import { WIDE_QUERY } from '../design-system/tokens';
-import { useMatches } from '../components/atoms/useMatches';
+import { useMatches } from '../useMatches';
 
 /** The phone's and the tablet's More: the pages its bar leaves out, then the person's own links and sign-out. Drawn
  * inside the frame, which knows them. A PC has no More (its side menu, its language menu and its user's menu hold all of it):

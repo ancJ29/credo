@@ -1,8 +1,8 @@
 import { Drawer, Group, List, Modal, Stack, Text, ThemeIcon } from '@mantine/core';
-import { useMediaQuery } from '@mantine/hooks';
 import { type ReactNode, type SubmitEvent, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { PHONE_QUERY, SHEET_VARS, SIZES, TONES, TOKENS, TYPE } from '../../design-system/tokens';
+import { useMatches } from '../../useMatches';
 import { ActionButton } from '../atoms/ActionButton';
 import { ActionRow } from '../atoms/ActionRow';
 import { FormMessage } from '../molecules/FormMessage';
@@ -43,7 +43,7 @@ export function Dialog({
   children?: ReactNode;
 }) {
   const { t } = useTranslation();
-  const phone = useMediaQuery(PHONE_QUERY);
+  const phone = useMatches(null, PHONE_QUERY);
   const { main, others = [], danger } = acts ?? {};
   const submit = (event: SubmitEvent) => {
     event.preventDefault();

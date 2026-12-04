@@ -162,7 +162,11 @@ async function walk(page: Page, language: Language, width: number) {
   // 1. The customer list.
   await open(page, language, '/customers');
   await expect(title(words.nav.customers)).toBeVisible();
-  await expect(page.getByRole('cell', { name: 'KH-001', exact: true })).toBeVisible();
+  await expect(
+    page
+      .getByRole('cell', { name: 'KH-001', exact: true })
+      .or(page.locator('section').getByText(/^KH-001 · /)),
+  ).toBeVisible();
   await at('lists-1-customers');
 
   // 2. Import: the template is handed over, and the file chosen.
@@ -202,7 +206,11 @@ async function walk(page: Page, language: Language, width: number) {
   // 6. The product list.
   await open(page, language, '/products');
   await expect(title(words.nav.products)).toBeVisible();
-  await expect(page.getByRole('cell', { name: 'VT-001', exact: true })).toBeVisible();
+  await expect(
+    page
+      .getByRole('cell', { name: 'VT-001', exact: true })
+      .or(page.locator('section').getByText(/^VT-001 · /)),
+  ).toBeVisible();
   await at('lists-6-products');
 
   // 7. Before saving: a price that is no price, refused.
@@ -232,7 +240,10 @@ async function walk(page: Page, language: Language, width: number) {
    * the BFF minted the id, so no address can name it. */
   const openCustomer = async (name: string, cue?: string) => {
     await open(page, language, '/customers', cue);
-    await page.getByRole('link', { name, exact: true }).click();
+    await page
+      .getByRole('link', { name, exact: true })
+      .or(page.getByRole('button', { name, exact: true }))
+      .click();
   };
 
   // 10. A customer's page, one with a note: two columns from 992.
@@ -258,7 +269,10 @@ async function walk(page: Page, language: Language, width: number) {
   /** A product's page opened from the list by the name's link, for the same reason. */
   const openProduct = async (name: string, cue?: string) => {
     await open(page, language, '/products', cue);
-    await page.getByRole('link', { name, exact: true }).click();
+    await page
+      .getByRole('link', { name, exact: true })
+      .or(page.getByRole('button', { name, exact: true }))
+      .click();
   };
 
   // 12. A product's page, one with a note: two columns from 992.
