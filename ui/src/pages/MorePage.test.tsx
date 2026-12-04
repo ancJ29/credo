@@ -1,13 +1,14 @@
 import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { Route, Routes } from 'react-router';
+import { MemoryRouter, Route, Routes } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { drawInFrame } from '../../tests/frame';
 import { atWidth } from '../../tests/width';
 import { draw } from '../../tests/render';
 import { MorePage } from './MorePage';
 import { DICTIONARIES, LANGUAGE_NAMES } from '../i18n';
 import { PAGES } from '../nav';
-import { Shell } from '../frame/Shell';
+import { FrameContext, Shell } from '../frame/Shell';
 
 const words = DICTIONARIES.en;
 const brand = { name: 'Minh Phát', logo: null };
@@ -163,6 +164,36 @@ describe('MorePage at a PC', () => {
 
     expect(main().getByText('the first page')).toBeTruthy();
     expect(screen.queryByRole('heading', { name: words.nav.more })).toBeNull();
+  });
+
+  it('reads the window it is drawn in: a phone frame inside a PC window draws More, a PC frame opens home', () => {
+    const inFrame = (matches: boolean) =>
+      drawInFrame(
+        <MemoryRouter initialEntries={['/more']}>
+          <FrameContext
+            value={{
+              pages: PAGES,
+              links: [],
+              languages: ['en'],
+              onLanguage: vi.fn(),
+              onSignOut: vi.fn(),
+            }}
+          >
+            <Routes>
+              <Route path="/orders" element={<p>the first page</p>} />
+              <Route path="*" element={<MorePage home="/orders" />} />
+            </Routes>
+          </FrameContext>
+        </MemoryRouter>,
+        matches,
+      );
+    atWidth('wide');
+    const phone = inFrame(false);
+    expect(within(phone.body).getByRole('heading', { name: words.nav.more })).toBeTruthy();
+    phone.leave();
+    const pc = inFrame(true);
+    expect(within(pc.body).getByText('the first page')).toBeTruthy();
+    pc.leave();
   });
 
   it('keeps More on a tablet and on a phone', () => {
