@@ -2306,6 +2306,8 @@ export const WALKS: Walk[] = [
         id: 'lists-9-more',
         number: 9,
         path: 'main',
+        // a PC has no More: its address opens the first page, so the screen is drawn at the phone's width
+        device: 'phone',
         scene: { path: '/more' },
         sentence: {
           en: 'More: the pages the phone’s bar leaves out, then the password, the passkey and sign-out',

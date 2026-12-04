@@ -74,6 +74,7 @@ describe('the walks', () => {
 
     expect(named.map((screen) => [screen.id, screen.device])).toEqual([
       ['staff-45-chip-sheet', 'phone'],
+      ['lists-9-more', 'phone'],
     ]);
     expect(states.get('admin-staff:staff-45-chip-sheet')).toMatchObject({ device: 'phone' });
     expect(states.get('admin-staff:staff-1-list')).not.toHaveProperty('device');

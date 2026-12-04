@@ -1,11 +1,14 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { MemoryRouter, Route, Routes } from 'react-router';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { drawInFrame } from '../../tests/frame';
+import { atWidth } from '../../tests/width';
 import { draw } from '../../tests/render';
 import { MorePage } from './MorePage';
 import { DICTIONARIES, LANGUAGE_NAMES } from '../i18n';
 import { PAGES } from '../nav';
-import { Shell } from '../frame/Shell';
+import { FrameContext, Shell } from '../frame/Shell';
 
 const words = DICTIONARIES.en;
 const brand = { name: 'Minh Phát', logo: null };
@@ -22,13 +25,16 @@ const more = (props: Partial<Parameters<typeof Shell>[0]> = {}) => {
       passwordPath="/password"
       {...props}
     >
-      <MorePage />
+      <MorePage home="/orders" />
     </Shell>,
   );
   return { onSignOut };
 };
 
 const main = () => within(document.querySelector('main')!);
+
+// More is the phone's and the tablet's: the default PC width opens the first page instead.
+beforeEach(() => atWidth('phone'));
 
 describe('MorePage', () => {
   it('4: lists the pages the bar leaves out, then the person’s own links and sign-out', async () => {
@@ -111,13 +117,13 @@ describe('MorePage', () => {
 
   it('is drawn only inside the frame', () => {
     const quiet = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    expect(() => draw(<MorePage />)).toThrow('inside the frame');
+    expect(() => draw(<MorePage home="/orders" />)).toThrow('inside the frame');
     quiet.mockRestore();
   });
 });
 
 describe('MorePage, its width and icons', () => {
-  it('32: the cards sit in a grid, three to a row on a PC, and every row of both groups has an icon', () => {
+  it('32: every row of both groups has an icon, and the groups are one column', () => {
     more({
       languages: ['vi', 'en'],
       menuLinks: [{ to: '/mine', label: 'Mine' }],
@@ -127,7 +133,76 @@ describe('MorePage, its width and icons', () => {
     const rows = [...main().getAllByRole('link'), ...main().getAllByRole('button')];
     expect(rows.length).toBeGreaterThan(5);
     for (const row of rows) expect(row.querySelector('svg')).not.toBeNull();
-    expect(document.querySelector('main .mantine-SimpleGrid-root')).not.toBeNull();
+    expect(document.querySelector('main .mantine-SimpleGrid-root')).toBeNull();
+  });
+});
+
+describe('MorePage at a PC', () => {
+  const atAPc = () => {
+    atWidth('wide');
+    draw(
+      <Shell
+        brand={brand}
+        user="root"
+        languages={['en']}
+        onLanguage={vi.fn()}
+        onSignOut={vi.fn()}
+        passwordPath="/password"
+      >
+        <Routes>
+          <Route path="/orders" element={<p>the first page</p>} />
+          <Route path="*" element={<MorePage home="/orders" />} />
+        </Routes>
+      </Shell>,
+      'en',
+      '/more',
+    );
+  };
+
+  it('has no More: its address opens the person’s first page, and More is never drawn', () => {
+    atAPc();
+
+    expect(main().getByText('the first page')).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: words.nav.more })).toBeNull();
+  });
+
+  it('reads the window it is drawn in: a phone frame inside a PC window draws More, a PC frame opens home', () => {
+    const inFrame = (matches: boolean) =>
+      drawInFrame(
+        <MemoryRouter initialEntries={['/more']}>
+          <FrameContext
+            value={{
+              pages: PAGES,
+              links: [],
+              languages: ['en'],
+              onLanguage: vi.fn(),
+              onSignOut: vi.fn(),
+            }}
+          >
+            <Routes>
+              <Route path="/orders" element={<p>the first page</p>} />
+              <Route path="*" element={<MorePage home="/orders" />} />
+            </Routes>
+          </FrameContext>
+        </MemoryRouter>,
+        matches,
+      );
+    atWidth('wide');
+    const phone = inFrame(false);
+    expect(within(phone.body).getByRole('heading', { name: words.nav.more })).toBeTruthy();
+    phone.leave();
+    const pc = inFrame(true);
+    expect(within(pc.body).getByText('the first page')).toBeTruthy();
+    pc.leave();
+  });
+
+  it('keeps More on a tablet and on a phone', () => {
+    for (const width of ['rows', 'phone'] as const) {
+      cleanup();
+      atWidth(width);
+      more();
+      expect(main().getByRole('heading', { level: 2, name: words.nav.more })).toBeTruthy();
+    }
   });
 });
 

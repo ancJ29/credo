@@ -2,7 +2,7 @@ import { type ConfigDoc, NO_PICTURES, type TenantConfig } from '@credo/shared';
 import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { hideByWidthNow } from '../tests/width';
+import { atWidth, hideByWidthNow } from '../tests/width';
 import { drawApp } from '../tests/render';
 import { noPasskeys, passkeyCalls, staffCalls } from '../tests/unused';
 import { type Api, ApiError } from './api';
@@ -477,8 +477,9 @@ describe('the app', () => {
     expect((await screen.findAllByText(wordsVi.nav.settings)).length).toBeGreaterThan(0);
   });
 
-  it('4: More opens at its own address with the other pages, the password, the passkey and sign-out, and the toggle’s state is kept on the device', async () => {
-    const { device } = setup({}, signedIn, '/more');
+  it('4: More opens at its own address with the other pages, the password, the passkey and sign-out', async () => {
+    atWidth('rows');
+    setup({}, signedIn, '/more');
     const main = () => within(document.querySelector('main')!);
     await screen.findByRole('heading', { level: 2, name: words.nav.more });
     expect((await main().findAllByRole('link')).map((link) => link.getAttribute('href'))).toEqual([
@@ -487,10 +488,6 @@ describe('the app', () => {
       '/password',
       '/passkeys',
     ]);
-    expect(device.menuShown()).toBe(true);
-
-    await userEvent.click(screen.getByRole('button', { name: words.nav.hideMenu }));
-    expect(device.menuShown()).toBe(false);
   });
 
   it('18: The root’s user menu lists Passkeys after Change password, and it opens the list', async () => {
@@ -509,7 +506,16 @@ describe('the app', () => {
     ).toBeTruthy();
   });
 
+  it('4: At a PC the address of More opens the person’s first page, and nothing there links to More', async () => {
+    setup({}, signedIn, '/more');
+
+    expect(await screen.findByRole('heading', { level: 2, name: words.nav.orders })).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: words.nav.more })).toBeNull();
+    expect(screen.queryByRole('link', { name: words.nav.more })).toBeNull();
+  });
+
   it('4: A person with no page still has More', async () => {
+    atWidth('phone');
     setup(
       { me: vi.fn(() => Promise.resolve({ user: { name: 'x', root: false, permissions: {} } })) },
       signedIn,

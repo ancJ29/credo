@@ -7,7 +7,7 @@ import { required, shot, WIDTHS } from '../support';
 
 /**
  * The customers and products from Excel, one walk of twenty-one screens, each in Vietnamese and in
- * English at the three widths (21 × 2 × 3 = 126). The `lists-fake` project runs it on `pnpm fake -- …`
+ * English at the three widths (21 × 2 × 3 = 126, less the More screen at the PC's width). The `lists-fake` project runs it on `pnpm fake -- …`
  * and the `lists-full` project on the stack (`pnpm stack -- …`); both write their pictures for
  * `walk/run.sh` to compare, raw. Each screen opens at an address of its own, signed in as
  * the root, on a client of its own on the stack, so an import never meets what an earlier one
@@ -221,10 +221,12 @@ async function walk(page: Page, language: Language, width: number) {
   ).toBeVisible();
   await at('lists-8-products-added');
 
-  // 9. More: the pages the phone's bar leaves out, then the password and sign-out.
-  await open(page, language, '/more');
-  await expect(title(words.nav.more)).toBeVisible();
-  await at('lists-9-more');
+  // 9. More: the pages the phone's bar leaves out, then the password and sign-out. A PC has no More (its address opens the first page): no picture there.
+  if (width < WIDTHS.pc) {
+    await open(page, language, '/more');
+    await expect(title(words.nav.more)).toBeVisible();
+    await at('lists-9-more');
+  }
 
   /** A customer's page opened from the list by the name's link, as the office does: on the stack
    * the BFF minted the id, so no address can name it. */

@@ -271,7 +271,7 @@ function ConsoleBody({ api, device, passkeys, build, test }: Props) {
                   path="/operator/services"
                   element={<ServicesPage api={pageApi} build={build} onSignedOut={refused} />}
                 />
-                <Route path="/operator/more" element={<MorePage />} />
+                <Route path="/operator/more" element={<MorePage home={OPERATOR_PAGES[0].path} />} />
                 {SOON_PAGES.map((page) => (
                   <Route key={page.id} path={page.path} element={<SoonPage label={page.label} />} />
                 ))}
