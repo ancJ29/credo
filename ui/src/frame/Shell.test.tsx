@@ -9,7 +9,7 @@ import { Providers } from './Providers';
 import { MemoryRouter } from 'react-router';
 import { shadesOf } from '../design-system/appTheme';
 import { onBrand } from '../design-system/onBrand';
-import { HEADER_WASHES, PHONE_QUERY } from '../design-system/tokens';
+import { HEADER_WASHES, PHONE_QUERY, TABLET_QUERY } from '../design-system/tokens';
 import { HeaderBrand, type Look, Shell } from './Shell';
 
 const words = DICTIONARIES.en;
@@ -719,7 +719,7 @@ describe('the side menu on a tablet', () => {
   it('starts closed whatever the device kept, its button opens it for the visit, and the device is not told', async () => {
     window.matchMedia = vi.fn((query: string) => ({
       ...realMatchMedia(query),
-      matches: false,
+      matches: query === TABLET_QUERY,
     }));
     const onShown = vi.fn();
     draw(

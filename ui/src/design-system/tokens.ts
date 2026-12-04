@@ -40,6 +40,9 @@ export const WIDE_QUERY = BREAK_QUERIES.wide;
 /** Where a press is 44 px: a phone and a tablet, everything below the `lg` break (rule 26). */
 export const PRESS_QUERY = BREAK_QUERIES['not-wide'];
 
+/** A tablet's width: from `sm` (48em) to below the `lg` break. There the side menu starts closed and every press is 44 px, as on a phone. */
+export const TABLET_QUERY = BREAK_QUERIES.tablet;
+
 /** The icon sizes in px, by where the icon sits: a screen names the place, never the number. The
  * screens write the numbers today (the guideline's values page). */
 export const ICON_SIZES = { inline: 14, field: 16, button: 18, bar: 22, mark: 36 } as const;
