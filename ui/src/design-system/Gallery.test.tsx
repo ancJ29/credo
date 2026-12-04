@@ -1507,6 +1507,15 @@ describe('Gallery', () => {
       ).toBeDefined();
     });
 
+    it('the removable chips draw one chip or two, each taken away by its press', async () => {
+      open(`${BASE}/atoms/removable-chips`);
+      expect(stateNames()).toEqual(['Two chips', 'One chip']);
+      const two = within(part().getByRole('figure', { name: 'Two chips' }));
+      expect(two.getAllByRole('button')).toHaveLength(2);
+      await user.click(two.getAllByRole('button')[0]);
+      expect(two.getAllByRole('button')).toHaveLength(1);
+    });
+
     it('the grouped list draws its groups under their headers', () => {
       open(`${BASE}/molecules/grouped-list`);
       expect(stateNames()).toEqual(['Groups']);
@@ -2351,7 +2360,7 @@ describe('Gallery', () => {
   });
 
   it('213 case 1: every entry carries one to three use lines and one to three don’t-use lines', () => {
-    expect(ENTRIES).toHaveLength(95);
+    expect(ENTRIES).toHaveLength(96);
     for (const entry of ENTRIES) {
       for (const lines of [entry.useWhen, entry.dontUseWhen]) {
         expect(lines.length, entry.name).toBeGreaterThanOrEqual(1);
@@ -2733,7 +2742,7 @@ describe('Gallery', () => {
 
   it('213 case 17: the parts are the contracts’ parts, none missing and none more', () => {
     // A set that found nothing would quiet the loop below.
-    expect(contractParts.length).toBe(75);
+    expect(contractParts.length).toBe(76);
     expect(GUIDELINE.contracts.map((contract) => contract.part).sort()).toEqual(
       contractParts.map((entry) => entry.name).sort(),
     );

@@ -3367,6 +3367,34 @@ export const GUIDELINE: {
       used: true,
     },
     {
+      part: 'RemovableChips',
+      takes: [
+        {
+          prop: 'chips',
+          is: 'content',
+          line: 'Each chip’s key, its words, and the words that name its remove button.',
+        },
+        {
+          prop: 'onRemove',
+          is: 'content',
+          line: 'What a press on a chip’s remove asks of the screen, with the chip’s key: the chips never remove themselves.',
+        },
+      ],
+      decides: [],
+      fixes: [
+        'Its look: Mantine’s pills in a group, each with a remove button the keyboard reaches.',
+        'Its state: only the chips it is given; a press asks and the screen decides.',
+      ],
+      states: [
+        { name: 'Two chips', line: 'Two narrowings, each with its remove.' },
+        { name: 'One chip', line: 'A single narrowing with its remove.' },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/components/atoms/RemovableChips.test.tsx' },
+      followed: 'yes',
+      used: true,
+    },
+    {
       part: 'PullMark',
       takes: [
         {
