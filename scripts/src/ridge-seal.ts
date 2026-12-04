@@ -12,7 +12,7 @@ import { Refused } from './root-password';
 
 /** The verb's usage clause, which `ridge.ts`'s `USAGE` builds its own from. */
 export const SEAL_CLAUSE =
-  'seal <method> <path> <base address> <headers out> <body out> [--header <name>=<value>]... [--outer-file <file of "Name: value" lines>] (the call\'s JSON on the standard input, none when empty)';
+  'seal <method> <path> <base address> <headers out> <body out> [--header <name>=<value>]... [--header-file <file of "Name: value" lines>] (a sealed call\'s JSON on the standard input, none when empty; a plain call never reads it)';
 const SEAL_USAGE = `usage: ${SEAL_CLAUSE}`;
 
 /** The headers a sealed call carries inside the seal: the ones the tunnel's own schema names. */
@@ -42,10 +42,10 @@ function isPlainRoute(method: string, path: string) {
 /**
  * `seal`: one call to the app's address as a page sends it, for the check and the key script, which
  * read the app as a browser does. A call shared names plain (`PLAIN_ROUTES`: a picture, the
- * manifest) is sent as it is (a GET: the standard input is not read), every header given plain. Any other is sealed by the product's own
+ * manifest) is sent as it is (its standard input is never read), every header given plain. Any other is sealed by the product's own
  * codec (the method, the path, the call headers shared's schema names and the JSON on the standard
  * input) and sent as the one `POST` to `<base>/api/request`, the other headers given (the door's
- * key, one by one or from a file of curl's `Name: value` lines) outside. Prints the status the
+ * key, one by one or from a file of `Name: value` lines, curl's own form) outside. Prints the status the
  * caller reads: the call's own, or the outer answer's where that is not the tunnel's 200 (a 403
  * from the door, a gateway's 5xx), which is written as it came; `000` where nothing answered or the
  * answer does not open. The answer's headers go to `<headers out>` and the call's text to
@@ -67,7 +67,7 @@ export async function sealedCall(
     const [flag, value] = [options[at], options[at + 1]];
     if (flag === '--header') {
       given.push(pair(value));
-    } else if (flag === '--outer-file' && value) {
+    } else if (flag === '--header-file' && value) {
       for (const line of (await readFile(value, 'utf8')).split('\n')) {
         const colon = line.indexOf(':');
         if (colon > 0)
@@ -77,11 +77,11 @@ export async function sealedCall(
       throw new Refused(SEAL_USAGE);
     }
   }
-  const text = ((await io.stdin?.()) ?? '').trim();
   const address = base.replace(/\/+$/, '');
   const verb = method.toUpperCase();
   const signal = AbortSignal.timeout(30_000);
   const sealed = !isPlainRoute(verb, path);
+  const text = sealed ? ((await io.stdin?.()) ?? '').trim() : '';
   const [url, init] = sealed
     ? [`${address}/api/request`, await sealedRequest(verb, path, text, given, signal)]
     : [

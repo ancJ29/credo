@@ -1843,7 +1843,7 @@ EDGE_SEALED=${EDGE_SEALED:-0}
 
 # edge_sealed <method> <path> [<curl argument>...]: edge's call made by `ridge_cli seal` on shared's own list and codec.
 # Of curl's arguments it takes the two edge's callers use: -H 'name: value' (`ridge_cli seal` puts the call headers inside
-# the seal and any other, the door's key, outside; -H @file is a file of outer headers) and --data-binary (@- is the
+# the seal and any other, the door's key, outside; -H @file is a file of header lines, sorted the same way) and --data-binary (@- is the
 # standard input, which carries a password, never a command line). The status is the call's own, or the outer
 # answer's where that is not the tunnel's 200; the three EDGE_* come out as plain edge leaves them.
 edge_sealed() {
@@ -1857,7 +1857,7 @@ edge_sealed() {
         value=$2
         shift 2
         case "$value" in
-          @*) opts+=(--outer-file "${value#@}") ;;
+          @*) opts+=(--header-file "${value#@}") ;;
           *)
             name=$(printf '%s' "${value%%:*}" | tr '[:upper:]' '[:lower:]')
             hvalue=${value#*:}
@@ -1885,17 +1885,41 @@ edge_sealed() {
 
 # edge <method> <path> [<curl argument>...]: one call through the app's address. The status, the
 # body and the headers are kept in EDGE_*; curl's own words (which name the address) are never printed.
+# Every -H line (the session handle, the door's key) goes into a 0600 file for curl, or `ridge_cli seal`, to read,
+# never onto a command line; the file is removed after the call. A -H @file of the caller's is copied into it.
 edge() {
-  local method=$1 path=$2
+  local method=$1 path=$2 hdr
+  local -a rest=()
   mkwork
   rm -f "$WORK/edge.headers" "$WORK/edge.body"
+  shift 2
+  hdr=$WORK/edge.request-headers
+  (
+    umask 077
+    : >"$hdr"
+    while [ $# -gt 0 ]; do
+      if [ "$1" = -H ]; then
+        case "$2" in
+          @*) cat "${2#@}" >>"$hdr" ;;
+          *) printf '%s\n' "$2" >>"$hdr" ;;
+        esac
+        shift 2
+      else
+        shift
+      fi
+    done
+  )
+  while [ $# -gt 0 ]; do
+    if [ "$1" = -H ]; then shift 2; else rest+=("$1"); shift; fi
+  done
+  set -- ${rest[@]+"${rest[@]}"}
   if [ "$EDGE_SEALED" = 1 ] && [[ $path == /api/* ]]; then
-    edge_sealed "$@"
+    edge_sealed "$method" "$path" -H "@$hdr" "$@"
   else
-    shift 2
     EDGE_STATUS=$(curl -sS -m 30 -X "$method" -D "$WORK/edge.headers" -o "$WORK/edge.body" -w '%{http_code}' \
-      "$@" "$EDGE_BASE$path" 2>/dev/null) || EDGE_STATUS=000
+      -H "@$hdr" "$@" "$EDGE_BASE$path" 2>/dev/null) || EDGE_STATUS=000
   fi
+  rm -f "$hdr"
   EDGE_BODY=$(cat "$WORK/edge.body" 2>/dev/null || true)
   EDGE_HEADERS=$(tr -d '\r' <"$WORK/edge.headers" 2>/dev/null | tr '[:upper:]' '[:lower:]' || true)
 }

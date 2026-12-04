@@ -3478,6 +3478,47 @@ check "  sealed: and the reads say they were skipped (so the case cannot pass by
 plain_on=$(edge_case '' plain-on)
 check "  a plain read of the stand-in that is on is red on its first read of the app's page's settings (a 406, never the 404 the code asks)" 1 \
   "$(grep -cF "a code we do not know is the BFF's 404" <<<"$plain_on")"
+# the session handle on no command line: a stand-in curl and a stand-in ridge_cli record their arguments (and the header file's
+# lines and mode as they are read); edge puts every -H line in a 0600 file and removes it after, plain and sealed
+mkdir -p "$WORK/hdrbin"
+cat >"$WORK/hdrbin/curl" <<'STUB'
+#!/bin/sh
+echo "curl $*" >>"$EDGE_ARGS_LOG"
+while [ $# -gt 0 ]; do
+  case "$1" in -H) case "$2" in @*) cat "${2#@}" >>"$EDGE_ARGS_LOG"; ls -l "${2#@}" | cut -c1-10 >>"$EDGE_ARGS_LOG" ;; esac ;; esac
+  shift
+done
+printf 200
+STUB
+chmod +x "$WORK/hdrbin/curl"
+export EDGE_ARGS_LOG=$WORK/edge-args.log
+: >"$EDGE_ARGS_LOG"
+hdr_probe=$( (
+  # shellcheck disable=SC2030 # the stand-in curl is for this subshell alone
+  PATH="$WORK/hdrbin:$PATH"
+  ridge_cli() {
+    echo "ridge_cli $*" >>"$EDGE_ARGS_LOG"
+    for a in "$@"; do
+      if [ "$a" = "$WORK/edge.request-headers" ]; then
+        cat "$a" >>"$EDGE_ARGS_LOG"
+        # shellcheck disable=SC2012 # the mode is read, no file name
+        ls -l "$a" | cut -c1-10 >>"$EDGE_ARGS_LOG"
+      fi
+    done
+    printf 201
+  }
+  EDGE_BASE=http://127.0.0.1:9
+  EDGE_SEALED=0 edge GET /api/auth/me -H 'x-client-code: acme' -H 'x-auth-id: handle-secret-1'
+  echo "plain=$EDGE_STATUS"
+  EDGE_SEALED=1 edge GET /api/auth/me -H 'x-client-code: acme' -H 'x-auth-id: handle-secret-2'
+  echo "sealed=$EDGE_STATUS"
+) 2>&1 )
+check "the handle is on no command line of curl or ridge_cli, plain and sealed" 0 "$(grep -E '^(curl|ridge_cli) ' "$EDGE_ARGS_LOG" | grep -c 'handle-secret' || true)"
+check "  and both calls read it from a file, each by curl's and ridge_cli's own option" "1 1" "$(grep -c -- '^curl .*-H @' "$EDGE_ARGS_LOG" | tr -d ' ') $(grep -c -- '^ridge_cli .*--header-file ' "$EDGE_ARGS_LOG" | tr -d ' ')" 
+check "  and the file held the handle, readable by its owner alone" "x-auth-id: handle-secret-1 x-auth-id: handle-secret-2 -rw-------" \
+  "$(grep -E 'handle-secret' "$EDGE_ARGS_LOG" | tr '\n' ' ' | sed 's/ *$//') $(grep -E '^-r' "$EDGE_ARGS_LOG" | sort -u | tr '\n' ' ' | sed 's/ *$//')"
+check "  and the file is gone after the call" none "$([ -e "$WORK/edge.request-headers" ] && echo there || echo none)"
+check "  and each status is the call's own" "plain=200 sealed=201" "$(grep -E '^(plain|sealed)=' <<<"$hdr_probe" | tr '\n' ' ' | sed 's/ *$//')"
 # built like the deploy's run: logged, the app's host masked (the bare host, stricter than app_load's
 # host with its port), then the reads. The host is what the relying party is, so a check that prints
 # it turns a green deploy red (row 37). The log must also hold the check's own line, as a yes.
@@ -6149,6 +6190,12 @@ check "M2: an owner with no readable pid says so" 1 "$(hits "$GLOG" "its pid cou
 check "R1: an unknown owner keeps the hedge and the clearing command" 1 "$(hits "$GLOG" "clear it with: rm -rf '$GW/lock'")"
 rm -f "$GW/lock/owner"
 rmdir "$GW/lock"
+
+# a gate stopped between its lock's folder and its owner line leaves no lock (the hidden GATE_TEST_STOP_AFTER_MKDIR switch)
+gate_run GATE_TEST_STOP_AFTER_MKDIR=1 -- shared
+check "a gate stopped right after making its lock folder exits 9" 9 "$GRC"
+check "  and leaves no lock behind" 0 "$([ -e "$GW/lock" ] && echo 1 || echo 0)"
+check "  and runs no step" 0 "$(wc -l <"$GCALLS" | tr -d ' ')"
 
 # M3: a full run's lock makes the gate wait, as ops/full-run.sh waits on nothing and refuses on the gate lock
 mkdir "$GW/runlock"
