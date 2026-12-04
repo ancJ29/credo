@@ -3754,4 +3754,73 @@ describe('Gallery', () => {
     expect(plate('With its note').getByText(DICTIONARIES.vi.setup.fieldPersonalNote)).toBeDefined();
     expect(plate('Some ticked').queryByText(DICTIONARIES.vi.setup.fieldPersonalNote)).toBeNull();
   });
+
+  describe('the search box over the side list', () => {
+    const pagesOf = (word: string) =>
+      ENTRIES.filter((each) =>
+        [each.name, each.kind ?? '', each.description, ...each.states.map(({ name }) => name)]
+          .join('\n')
+          .toLowerCase()
+          .includes(word),
+      );
+
+    it('keeps the parts that hold the typed words, counts what is kept, and says when nothing matches', async () => {
+      open(`${BASE}/atoms/field-label`);
+      const box = () => list().getByRole('textbox', { name: 'Search the parts' });
+      const total = list().getAllByRole('link').length;
+
+      await user.click(list().getByRole('button', { name: 'Atoms' }));
+      await user.type(box(), 'PassKey');
+      const kept = pagesOf('passkey');
+      expect(kept.length).toBeGreaterThan(0);
+      expect(kept.length).toBeLessThan(total);
+      // Every match shows, whatever the folds, and only the matches.
+      expect(
+        list()
+          .getAllByRole('link')
+          .map((each) => each.textContent),
+      ).toEqual(ENTRIES.filter((each) => kept.includes(each)).map((each) => each.name));
+      for (const group of new Set(kept.map((each) => each.group))) {
+        const heading = within(list().getByRole('region', { name: group }));
+        expect(heading.getAllByRole('link').length).toBe(
+          kept.filter((each) => each.group === group).length,
+        );
+        expect(
+          heading.getByText(String(kept.filter((each) => each.group === group).length)),
+        ).toBeDefined();
+      }
+      expect(list().queryByRole('region', { name: 'Atoms' })).toBeNull();
+
+      await user.clear(box());
+      await user.type(box(), 'passkey nonesuch');
+      expect(list().queryAllByRole('link')).toHaveLength(0);
+      expect(list().getByRole('status').textContent).toBe('No part matches');
+
+      // An empty box gives today's list, the folds as they were.
+      await user.clear(box());
+      expect(list().queryByRole('status')).toBeNull();
+      expect(list().getByRole('button', { name: 'Atoms' }).getAttribute('aria-expanded')).toBe(
+        'false',
+      );
+      expect(list().getByRole('link', { name: 'DoorCard' })).toBeDefined();
+    });
+
+    it('brings the open part’s link into the list’s view where the browser can', () => {
+      const scrolled = vi.fn();
+      // jsdom has no scrollIntoView: a stand-in is set for this one open, then taken away.
+      Object.defineProperty(Element.prototype, 'scrollIntoView', {
+        configurable: true,
+        value(this: Element, arg: unknown) {
+          if (this.getAttribute('aria-current') === 'page') scrolled(this.textContent, arg);
+        },
+      });
+      try {
+        open(`${BASE}/organisms/door-card`);
+      } finally {
+        Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
+      }
+
+      expect(scrolled).toHaveBeenCalledWith('DoorCard', { block: 'nearest' });
+    });
+  });
 });

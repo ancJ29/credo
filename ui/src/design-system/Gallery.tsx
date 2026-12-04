@@ -1,7 +1,7 @@
-import { Burger, Button, Collapse, Select, Stack, Text, Title } from '@mantine/core';
+import { Burger, Button, Collapse, Select, Stack, Text, TextInput, Title } from '@mantine/core';
 import { IconChevronRight } from '@tabler/icons-react';
 import { CREDO_COLOUR, WIDTHS, type Language } from '@credo/shared';
-import { Fragment, useMemo, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { I18nextProvider } from 'react-i18next';
 import { Link, useLocation } from 'react-router';
 import { createI18n, LANGUAGE_NAMES } from '../i18n';
@@ -219,6 +219,22 @@ export function Part({
   );
 }
 
+/** The words typed in the search box, lower case. */
+const wordsOf = (typed: string) => typed.toLowerCase().split(/\s+/).filter(Boolean);
+
+/** Whether a part holds every word, case ignored, in its name, kind, description or one state's name. */
+function holds(part: Entry, words: readonly string[]) {
+  const text = [
+    part.name,
+    part.kind ?? '',
+    part.description,
+    ...part.states.map(({ name }) => name),
+  ]
+    .join('\n')
+    .toLowerCase();
+  return words.every((word) => text.includes(word));
+}
+
 /** A label that folds and unfolds what sits under it: a group's heading with its count, or a kind's line; whether it is open is kept by the gallery, so hiding the list forgets no fold. */
 function Fold({
   label,
@@ -274,7 +290,8 @@ export function Gallery({
   // The folds closed, by group, or by group and kind: kept here, outside the list a hide unmounts.
   const [folded, setFolded] = useState<ReadonlySet<string>>(new Set());
   const fold = (key: string) => ({
-    open: !folded.has(key),
+    // While words are typed every match shows, whatever the folds.
+    open: searching || !folded.has(key),
     onToggle: () =>
       setFolded((was) => {
         const next = new Set(was);
@@ -282,6 +299,15 @@ export function Gallery({
         return next;
       }),
   });
+  const [typed, setTyped] = useState('');
+  const words = wordsOf(typed);
+  const searching = words.length > 0;
+  const kept = ENTRIES.filter((part) => holds(part, words));
+  const nav = useRef<HTMLElement>(null);
+  // The open part's link is brought into the list's view; a browser without the call (jsdom) leaves it.
+  useEffect(() => {
+    nav.current?.querySelector('[aria-current="page"]')?.scrollIntoView?.({ block: 'nearest' });
+  }, [entry, listShown, typed]);
   const [colour, setColour] = useState<string>(remembered);
   const choose = (next: string) => {
     setColour(next);
@@ -352,9 +378,23 @@ export function Gallery({
         </header>
         <div className={classes.wrap}>
           {listShown && (
-            <nav className={classes.list} aria-label="Parts">
+            <nav ref={nav} className={classes.list} aria-label="Parts">
+              <div className={classes.search}>
+                <TextInput
+                  size="xs"
+                  label="Search the parts"
+                  value={typed}
+                  onChange={(event) => setTyped(event.currentTarget.value)}
+                />
+              </div>
+              {kept.length === 0 && (
+                <Text size="xs" c="dimmed" px={12} role="status">
+                  No part matches
+                </Text>
+              )}
               {GROUPS.map((group) => {
-                const parts = ENTRIES.filter((each) => each.group === group);
+                const parts = kept.filter((each) => each.group === group);
+                if (parts.length === 0) return null;
                 const kinds = [...new Set(parts.map((part) => part.kind))];
                 return (
                   <Fold key={group} label={group} count={parts.length} {...fold(group)}>
