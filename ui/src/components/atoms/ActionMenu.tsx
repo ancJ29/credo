@@ -8,9 +8,7 @@ import {
   SHEET_VARS,
   TONES,
 } from '../../design-system/tokens';
-// A hook that asks a frame's window, not a part of the atoms' level: the rule of a level's own imports does not mean it.
-// eslint-disable-next-line no-restricted-imports
-import { useMatches } from './useMatches';
+import { useMatches } from '../../useMatches';
 
 // One act of the menu: its words and icon, what it does, and whether it is a danger.
 export type MenuAct = { label: string; icon?: ReactNode; onClick: () => void; danger?: boolean };

@@ -2,7 +2,7 @@ import { type Language, STACK_ENV } from '@credo/shared';
 import { DEMO_INVITED_NAME, DEMO_TEAM } from '@credo/shared/demo';
 import { DICTIONARIES } from '@credo/ui/words';
 import { expect, type Page, test } from '@playwright/test';
-import { required, shot, userMenuRow, virtualAuthenticator, WIDTHS } from '../support';
+import { recordAct, required, shot, virtualAuthenticator, WIDTHS } from '../support';
 
 /**
  * The walk of the console's operators: six screens, each in Vietnamese and in English at the three
@@ -58,15 +58,8 @@ async function walk(page: Page, language: Language, width: number) {
   /** A title with the colleague's name in it. */
   const fill = (text: string) => text.replace('{{name}}', DEMO_TEAM[1].name);
   const nameBox = () => page.getByRole('textbox', { name: exactly(words.team.nameLabel) });
-  /** The colleague's row, a table row or a record card at this width, and an act in the menu of it. */
-  const askFor = async (act: string) => {
-    await page
-      .locator('tr, [data-testid="record"]')
-      .filter({ hasText: DEMO_TEAM[1].name })
-      .getByRole('button', { name: words.person.moreActs, exact: true })
-      .click();
-    await userMenuRow(page, act, true).click();
-  };
+  /** An act of the colleague's record, at this width: its ⋯ and the menu item, or on a phone its row and the sheet's button. */
+  const askFor = (act: string) => recordAct(page, words.person.moreActs, DEMO_TEAM[1].name, act);
   const press = (name: string) => page.getByRole('button', { name, exact: true }).click();
   /** A form's heading is clicked, so no field is left focused for the picture. */
   const unfocus = () => page.getByRole('heading', { level: 2 }).click();

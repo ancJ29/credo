@@ -13,7 +13,8 @@ import {
   gotoQuietly,
   reachedPath,
   readOperatorHandle,
-  recordMenuAct,
+  recordAct,
+  recordsListed,
   required,
   shot,
   virtualAuthenticator,
@@ -63,10 +64,9 @@ async function open(page: Page, language: Language, { path, operator, cue }: Ope
 const exactly = (label: string) =>
   new RegExp(`^${label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*\\*?$`);
 
-/** Opens the rename's dialog on the first key listed: its ⋯ menu, then Rename (a menu item, or a button of the sheet on a phone). */
-async function renameDialog(page: Page, words: (typeof DICTIONARIES)[Language]) {
-  await page.getByRole('button', { name: words.person.moreActs, exact: true }).first().click();
-  await recordMenuAct(page, words.passkey.rename).click();
+/** Opens the rename's dialog on the first key listed, named `name`: its ⋯ menu, then Rename (a menu item, or on a phone the key's row and a button of the sheet). */
+async function renameDialog(page: Page, words: (typeof DICTIONARIES)[Language], name: string) {
+  await recordAct(page, words.person.moreActs, name, words.passkey.rename);
   await expect(page.getByRole('dialog', { name: words.passkey.renameTitle })).toBeVisible();
 }
 
@@ -149,7 +149,7 @@ async function walk(page: Page, language: Language, width: number) {
   // 7. A passkey renamed: the first key's ⋯ menu, Rename, the box holding its name.
   await open(page, language, { path: '/operator/passkeys', operator: true });
   await expect(title(words.passkey.title)).toBeVisible();
-  await renameDialog(page, words);
+  await renameDialog(page, words, DEMO_PASSKEYS[0].name ?? '');
   await expect(field(words.passkey.renameLabel)).toHaveValue(DEMO_PASSKEYS[0].name ?? '');
   await at('pk-7-rename');
 }
@@ -175,8 +175,8 @@ async function walkFull(page: Page, language: Language, width: number) {
     shot(page, screen, language, width, mask);
   const words = DICTIONARIES[language];
   const link = required(STACK_ENV.CREDO_OPERATOR_LINK);
-  /** One match for each passkey listed, at any width: the table, the rows and the cards each give a key a ⋯ menu. */
-  const keys = () => page.getByRole('button', { name: words.person.moreActs, exact: true });
+  /** One match for each passkey listed, at any width: a ⋯ menu a key from 768, its row on a phone. */
+  const keys = () => recordsListed(page, words.person.moreActs);
   const title = (heading: string) => page.getByRole('heading', { level: 2, name: heading });
   const field = (label: string) => page.getByRole('textbox', { name: exactly(label) });
   const press = (name: string) => page.getByRole('button', { name, exact: true }).click();
@@ -268,7 +268,7 @@ async function walkFull(page: Page, language: Language, width: number) {
   await picture('pk-2-passkeys');
 
   // 7. A passkey renamed: the first key's ⋯ menu, Rename, the box holding the name the stack gave it.
-  await renameDialog(page, words);
+  await renameDialog(page, words, DEMO_PASSKEYS[0].name ?? '');
   await expect(field(words.passkey.renameLabel)).toHaveValue(DEMO_PASSKEYS[0].name ?? '');
   await picture('pk-7-rename');
 
