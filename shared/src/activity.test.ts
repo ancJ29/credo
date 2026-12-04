@@ -466,6 +466,19 @@ describe('a line of a person’s history', () => {
     expect(personHistoryReplySchema.safeParse({ lines: [line], next: null }).success).toBe(true);
   });
 
+  it('names a change under a key an own field holds as the own field, never as the personal item', () => {
+    const held = { ...own, key: 'address' };
+    const withHeld = setup({
+      fields: { personalPhone: false, avatar: false, address: true },
+      customFields: [held],
+    });
+    const line = personLineOf(
+      saved({ ...person, extra: { address: 'x' } }, { ...person, extra: { address: 'y' } }),
+      { setup: withHeld, root: true, sees: true },
+    );
+    expect(line?.changed).toEqual([{ own: 'address', label: held.label }]);
+  });
+
   it('names no unit renamed, no switched-off item, no removed field, no unknown key, and permissions to the root alone', () => {
     const before = { ...person, extra: { phone: '1', personalPhone: 'p', gone: 'g', secret: 's' } };
     const after = {

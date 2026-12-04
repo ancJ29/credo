@@ -1,8 +1,9 @@
 import {
   type CustomField,
-  customFieldsWriteSchema,
+  customFieldsSchema,
   FIELD_KINDS,
   numberingSchema,
+  refusedFieldKeys,
   type StaffFields,
   type StaffSetup,
   staffConfig,
@@ -66,9 +67,10 @@ export function draftOf(setup: StaffSetup): FieldsDraft {
 export const numberingOf = ({ prefix, digits }: FieldsDraft) =>
   numberingSchema.safeParse({ prefix: prefix.trim().toUpperCase(), digits: Number(digits) });
 
-/** What a draft saves as, or which of its two parts is refused. */
-export function savedFrom(draft: FieldsDraft) {
-  const customFields = customFieldsWriteSchema.safeParse(
+/** What a draft saves as, or which of its two parts is refused: the fields where the BFF would
+ * refuse a new key (a key the stored list holds stays). */
+export function savedFrom(draft: FieldsDraft, storedFields: readonly CustomField[]) {
+  const customFields = customFieldsSchema.safeParse(
     draft.own.map((field) => ({
       key: field.id.trim(),
       label: { vi: field.vi.trim(), en: field.en.trim() },
@@ -84,7 +86,9 @@ export function savedFrom(draft: FieldsDraft) {
     })),
   );
   const numbering = numberingOf(draft);
-  if (!customFields.success) return { refused: 'fields' } as const;
+  if (!customFields.success || refusedFieldKeys(customFields.data, storedFields).length > 0) {
+    return { refused: 'fields' } as const;
+  }
   if (!numbering.success) return { refused: 'numbering' } as const;
   return { fields: draft.fields, customFields: customFields.data, numbering: numbering.data };
 }

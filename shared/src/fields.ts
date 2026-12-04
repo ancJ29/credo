@@ -10,7 +10,8 @@ export type FieldKind = (typeof FIELD_KINDS)[number];
  * `extra` refuses as a key. A setup holding one does not parse. */
 const RESERVED_KEYS = ['phone', 'personalPhone', 'note', 'constructor', 'prototype'];
 /** The keys of the start date, the birth date and the address. A write refuses them as an own
- * field's key; a setup stored before they existed may hold one, and still reads. */
+ * field's key; a setup stored before they were refused may hold one, which keeps its key and its
+ * values, reads and saves again. */
 const PERSONAL_KEYS = ['startDate', 'birthDate', 'address'];
 /** The one key of a person's `extra` the BFF owns: set by the delete alone, never taken from a request, kept by every save. */
 export const DELETED_KEY = 'isDeleted';
@@ -62,12 +63,15 @@ export const customFieldsSchema = z
     error: 'each key once',
   });
 
-/** The list a write carries: the same, and no field takes the key of a start date, a birth date or
- * an address. The read side does not ask this, so a setup stored with such a key stays readable. */
-export const customFieldsWriteSchema = customFieldsSchema.refine(
-  (fields) => fields.every((field) => fieldKeyIsValid(field.key)),
-  { error: 'a field key' },
-);
+/** The keys of the sent own fields that the stored list does not hold and a new field may not take:
+ * a key already stored stays, whatever it is, so a setup made before the keys were refused saves again. */
+export const refusedFieldKeys = (
+  sent: readonly Pick<CustomField, 'key'>[],
+  stored: readonly Pick<CustomField, 'key'>[],
+): string[] =>
+  sent
+    .map((field) => field.key)
+    .filter((key) => !stored.some((field) => field.key === key) && !fieldKeyIsValid(key));
 
 /** The items credo's operator switches on for a company, each once: the photo (`avatar`), the second
  * phone, the short name, and the personal items. The one list the record, the setup's `fields` and the

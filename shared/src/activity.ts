@@ -384,7 +384,7 @@ function changedNames(
   if (fields.shortName && differs(a.shortName, b.shortName)) names.push('shortName');
   if (a.department?.id !== b.department?.id) names.push('department');
   if (a.position?.id !== b.position?.id) names.push('position');
-  const [pa, pb] = [personalOf(a), personalOf(b)];
+  const [pa, pb] = [personalOf(a, customFields), personalOf(b, customFields)];
   for (const key of ['idCard', 'licence', 'startDate', 'birthDate', 'address'] as const) {
     if (sees && fields[key] && differs(pa[key], pb[key])) names.push(key);
   }

@@ -6,7 +6,6 @@ import {
   licenceSchema,
   type Personal,
   type SavedPersonal,
-  personalOf,
   personalSchema,
   type StaffFields,
 } from '@credo/shared';
@@ -40,9 +39,10 @@ export const NO_PERSONAL: PersonalTexts = {
   address: '',
 };
 
-/** The form's start: what the person already holds, an old record's dates and address included. */
-export function personalTextsOf(employee: Pick<Employee, 'personal' | 'extra'>): PersonalTexts {
-  const held = personalOf(employee);
+/** The form's start: what the person already holds. Every person the UI holds came through
+ * `personFor`, which has folded an old record's items into `personal`. */
+export function personalTextsOf(employee: Pick<Employee, 'personal'>): PersonalTexts {
+  const held = employee.personal ?? {};
   return {
     idCard: held.idCard ?? '',
     licenceNumber: held.licence?.number ?? '',

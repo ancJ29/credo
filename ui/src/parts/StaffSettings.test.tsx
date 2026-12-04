@@ -542,6 +542,42 @@ describe('Settings › Staff', () => {
     expect(screen.getAllByText(words.setup.none)).toHaveLength(2);
   });
 
+  it('A setup loaded with an own field keyed like a personal item saves with it, and a new field given such a key is refused', async () => {
+    const stale = {
+      key: 'address',
+      label: { vi: 'Địa chỉ nhà', en: 'Home' },
+      kind: 'text' as const,
+      options: [],
+      inList: false,
+    };
+    const { api } = openApp(PATH, {
+      override: (spied, original) => {
+        spied.getStaffSetup.mockImplementation(async () => {
+          const doc = await original.getStaffSetup();
+          return { ...doc, setup: { ...doc.setup, customFields: [stale] } };
+        });
+      },
+    });
+    await title();
+    await user.click(screen.getByRole('button', { name: words.setup.ownAdd }));
+    const fresh = within(screen.getByRole('group', { name: edit(words.setup.newField) }));
+    await user.type(fresh.getByRole('textbox', { name: /^Field code/ }), 'birthDate');
+    await user.type(fresh.getByRole('textbox', { name: /^Vietnamese label/ }), 'Sinh');
+    await user.type(fresh.getByRole('textbox', { name: /^English label/ }), 'Born');
+    await user.click(save());
+    await waitFor(() =>
+      expect(screen.getByRole('alert').textContent).toContain(words.setup.ownInvalid),
+    );
+    expect(api.saveStaffSetup).not.toHaveBeenCalled();
+
+    const key = fresh.getByRole('textbox', { name: /^Field code/ });
+    await user.clear(key);
+    await user.type(key, 'street');
+    await user.click(save());
+    expect(await screen.findByText(words.setup.saved)).toBeTruthy();
+    expect(api.saveStaffSetup).toHaveBeenCalledOnce();
+  });
+
   it('A fields or numbering the BFF would refuse is refused on the page, and nothing is sent', async () => {
     const { api } = openApp(PATH);
     await title();

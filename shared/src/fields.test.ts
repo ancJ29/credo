@@ -3,10 +3,10 @@ import {
   type CustomField,
   customFieldSchema,
   customFieldsSchema,
-  customFieldsWriteSchema,
   DEFAULT_NUMBERING,
   dayIsValid,
   fieldKeyIsValid,
+  refusedFieldKeys,
   fieldValueIsValid,
   fieldValueShown,
   fieldValueToStore,
@@ -66,9 +66,17 @@ describe('a company’s own fields', () => {
     // read: a setup stored before the keys were reserved still parses
     expect(customFieldSchema.safeParse(stored).success).toBe(true);
     expect(customFieldsSchema.safeParse([stored]).success).toBe(true);
-    // write: the list is refused
-    expect(customFieldsWriteSchema.safeParse([stored]).success).toBe(false);
-    expect(customFieldsWriteSchema.safeParse([{ ...stored, key: 'street' }]).success).toBe(true);
+    // write: a stored key stays, a new one is named
+    expect(refusedFieldKeys([stored], [stored])).toEqual([]);
+    expect(refusedFieldKeys([stored], [])).toEqual(['address']);
+    const keys = ['address', 'birthDate', 'startDate', 'isDeleted'].map((key) => ({ key }));
+    expect(refusedFieldKeys(keys, [])).toEqual(['address', 'birthDate', 'startDate', 'isDeleted']);
+    expect(refusedFieldKeys([{ key: 'street' }], [])).toEqual([]);
+    expect(refusedFieldKeys(keys, [{ key: 'birthDate' }])).toEqual([
+      'address',
+      'startDate',
+      'isDeleted',
+    ]);
   });
 
   it('The root adds the company’s own fields to a person, each with a name in Vietnamese and English, a kind (text, number, date, or a choice from a list) and whether the list shows it', () => {
