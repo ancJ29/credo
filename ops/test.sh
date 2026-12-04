@@ -3494,12 +3494,14 @@ chmod +x "$WORK/hdrbin/curl"
 export EDGE_ARGS_LOG=$WORK/edge-args.log
 : >"$EDGE_ARGS_LOG"
 hdr_probe=$( (
+  # shellcheck disable=SC2030 # the stand-in curl is for this subshell alone
   PATH="$WORK/hdrbin:$PATH"
   ridge_cli() {
     echo "ridge_cli $*" >>"$EDGE_ARGS_LOG"
     for a in "$@"; do
       if [ "$a" = "$WORK/edge.request-headers" ]; then
         cat "$a" >>"$EDGE_ARGS_LOG"
+        # shellcheck disable=SC2012 # the mode is read, no file name
         ls -l "$a" | cut -c1-10 >>"$EDGE_ARGS_LOG"
       fi
     done
