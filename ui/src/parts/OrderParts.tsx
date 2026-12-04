@@ -10,6 +10,7 @@ import { type PageProps, useLoad } from '../page';
 import { TYPE } from '../design-system/tokens';
 import { FormMessage } from '../components/molecules/FormMessage';
 import { numberOf, priceOf } from '../number';
+import type { Outcome } from '../useSave';
 
 /** An amount in đồng as the language writes a number. */
 export function useMoney() {
@@ -76,8 +77,8 @@ export function LinesTable({ lines, total }: { lines: readonly OrderLine[]; tota
   );
 }
 
-/** What a write left: nothing yet, a failure that kept what was typed, or someone's newer record. */
-export type Outcome<Doc> = { kind: 'failed' } | { kind: 'conflict'; current: Doc | null } | null;
+/** What a write left: the save hook's, kept here for the pages that read it. */
+export type { Outcome } from '../useSave';
 
 /** A refusal to cancel, after a check: the one panel an order and a request both use. */
 export function CancelPanel({
@@ -216,7 +217,7 @@ export function OutcomeAlert<Doc>({
 }) {
   const { t } = useTranslation();
   if (outcome === null) return null;
-  if (outcome.kind === 'failed') {
+  if (outcome.kind !== 'conflict') {
     return <FormMessage kind="error">{failed}</FormMessage>;
   }
   return (

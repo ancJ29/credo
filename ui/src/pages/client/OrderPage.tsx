@@ -24,14 +24,14 @@ import {
   CancelPanel,
   CustomerBlock,
   LinesTable,
-  type Outcome,
   OutcomeAlert,
   SendPanel,
   useMoney,
 } from '../../parts/OrderParts';
 import { useQueryClient } from '@tanstack/react-query';
 import { useCopy } from '../../copies';
-import { type PageProps, refusal, useLoad } from '../../page';
+import { type PageProps, useLoad } from '../../page';
+import { useSave } from '../../useSave';
 import { ActionButton } from '../../components/atoms/ActionButton';
 import { PageShell } from '../../parts/PageShell';
 import { FormMessage } from '../../components/molecules/FormMessage';
@@ -82,8 +82,7 @@ function FormFields({
   const [lines, setLines] = useState<Lines>(() => linesOf(doc));
   const [productId, setProductId] = useState('');
   const [quantity, setQuantity] = useState<number>(1);
-  const [outcome, setOutcome] = useState<Outcome<OrderDoc>>(null);
-  const [saving, setSaving] = useState(false);
+  const { busy: saving, outcome, run } = useSave<OrderDoc>(page);
 
   const priced = lines.flatMap((line) => {
     const product = products.find((one) => one.id === line.productId);
@@ -123,26 +122,19 @@ function FormFields({
   };
 
   async function save() {
-    setSaving(true);
-    setOutcome(null);
     const request: SaveOrderRequest = { day, customerId, lines, extra: doc?.order.extra ?? {} };
-    try {
-      if (!existing) {
-        const made = await page.api.createOrder(request);
-        void navigate(`/orders/${made.order.day}/${made.order.id}`);
-        return;
-      }
-      const result = await page.api.saveOrder(day, existing.doc.order.id, {
-        ...request,
-        version: doc!.version,
-      });
-      if (result.kind === 'done') existing.onDoc(result.doc, 'saved');
-      else setOutcome({ kind: 'conflict', current: result.current });
-    } catch (error) {
-      refusal(error, page);
-      setOutcome({ kind: 'failed' });
+    if (!existing) {
+      const made = await run(async () => ({
+        kind: 'done' as const,
+        doc: await page.api.createOrder(request),
+      }));
+      if (made) void navigate(`/orders/${made.doc.order.day}/${made.doc.order.id}`);
+      return;
     }
-    setSaving(false);
+    const result = await run(() =>
+      page.api.saveOrder(day, existing.doc.order.id, { ...request, version: doc!.version }),
+    );
+    if (result) existing.onDoc(result.doc, 'saved');
   }
 
   const main = (
@@ -291,21 +283,11 @@ function OrderActions({
 }) {
   const { t } = useTranslation();
   const { order } = doc;
-  const [busy, setBusy] = useState(false);
-  const [outcome, setOutcome] = useState<Outcome<OrderDoc>>(null);
+  const { busy, outcome, run: save } = useSave<OrderDoc>(page);
 
   async function run(call: () => Promise<OrderResult>, done: Done) {
-    setBusy(true);
-    setOutcome(null);
-    try {
-      const result = await call();
-      if (result.kind === 'done') onDoc(result.doc, done);
-      else setOutcome({ kind: 'conflict', current: result.current });
-    } catch (error) {
-      refusal(error, page);
-      setOutcome({ kind: 'failed' });
-    }
-    setBusy(false);
+    const result = await save(call);
+    if (result) onDoc(result.doc, done);
   }
   const send = (confirming: boolean) => (driverId: string, day: string) =>
     void run(
