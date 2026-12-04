@@ -1,0 +1,98 @@
+import { useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router';
+import { writeState } from './addressState';
+import type { KeptList, ListKeep } from './listKeep';
+import { PAGE_SIZE } from './design-system/tokens';
+
+/** A narrowing: the criteria it sets, or a function of the newest criteria (the last written, not the last drawn) that gives them. */
+export type ListPatch<C> = Partial<C> | ((newest: C) => Partial<C>);
+
+/** What a list gives the hook: its kept name, its own reading and writing of the address, and what it cannot show. */
+export type ListStateSetup<C extends { q: string; page: number }> = {
+  /** What the device keeps of this list's narrowing, none where the page is shown without a device. */
+  keep: ListKeep | undefined;
+  /** The name the list keeps its narrowing under. */
+  list: KeptList;
+  /** The criteria an address holds. */
+  criteriaOf: (params: URLSearchParams) => C;
+  /** The address for criteria. */
+  paramsOf: (criteria: C) => URLSearchParams;
+  /** Whether an address names a state of the list. */
+  carriesState: (params: URLSearchParams) => boolean;
+  /** The state an address holds, as it is kept. */
+  stateOf: (params: URLSearchParams) => Record<string, unknown>;
+  /** The criteria less what the page cannot show (a criterion since removed): narrows nothing and is dropped at the next write. */
+  shown?: (criteria: C) => C;
+};
+
+/**
+ * A list's state: the criteria its address holds, the words typed and the search open, the narrowing the device kept
+ * and a phone's "more". The address is read by the list's own reader; a narrowing writes it with `replace`, and two
+ * before the router commits each build on the one before. An address set from outside (another page, the menu, the
+ * history) sets the typed words, and a bare one takes the kept state, written over it so back never lands on the bare
+ * address.
+ */
+export function useListState<C extends { q: string; page: number }>(setup: ListStateSetup<C>) {
+  const [params, setParams] = useSearchParams();
+  const raw = setup.criteriaOf(params);
+  const criteria = setup.shown ? setup.shown(raw) : raw;
+  // What is typed is kept here, and the address is written once a syllable is whole: a Vietnamese
+  // letter is composed from several keystrokes, and rewriting the field mid-way would break it.
+  const [typed, setTyped] = useState(criteria.q);
+  // On a phone the search sits behind an icon: words already in the address open it, and it stays open when they are emptied: only "Hủy" or "Bỏ lọc" close it.
+  const [searchOpen, setSearchOpen] = useState(criteria.q !== '');
+  const searching = searchOpen || typed !== '';
+  // The addresses written and not yet seen back, the last of them the newest criteria.
+  const written = useRef<{ address: string; criteria: C }[]>([]);
+  const address = params.toString();
+  // What the list remembers of its narrowing for this person (read when the address is set from outside, written at each narrowing).
+  const latest = useRef(setup);
+  const setAddress = useRef(setParams);
+  useEffect(() => {
+    latest.current = setup;
+    setAddress.current = setParams;
+  });
+  useEffect(() => {
+    const mine = written.current.findLastIndex((entry) => entry.address === address);
+    if (mine >= 0) written.current.splice(0, mine + 1);
+    else {
+      // Another page, the menu or the history set the address: the box follows it.
+      written.current = [];
+      const now = new URLSearchParams(address);
+      const { keep, list, criteriaOf, carriesState, stateOf } = latest.current;
+      // An address that names a state is the one kept; a bare one gets the kept state, written over it so back never lands on the bare address.
+      const kept = carriesState(now) ? stateOf(now) : keep?.read(list);
+      if (kept) {
+        keep?.write(list, kept);
+        if (!carriesState(now)) setAddress.current(writeState(kept), { replace: true });
+      }
+      setTyped(criteriaOf(kept ? writeState(kept) : now).q);
+    }
+  }, [address]);
+  const narrow = (next: ListPatch<C>) => {
+    const base = written.current.at(-1)?.criteria ?? criteria;
+    const patch = typeof next === 'function' ? next(base) : next;
+    // Any narrowing, sort or size goes back to the first page; only a page's own press names its page.
+    const made = { ...base, page: 1, ...patch };
+    const target = setup.paramsOf(made);
+    written.current.push({ address: target.toString(), criteria: made });
+    setup.keep?.write(setup.list, setup.stateOf(target));
+    setParams(target, { replace: true });
+  };
+  // A phone's "more", kept for this address only: any narrowing, or a way back, starts at the first rows.
+  const [more, setMore] = useState({ address: '', count: 0 });
+  const extra = more.address === address ? more.count : 0;
+  return {
+    criteria,
+    typed,
+    setTyped,
+    searchOpen,
+    setSearchOpen,
+    searching,
+    narrow,
+    /** The rows a phone shows: the first, and `PAGE_SIZE` more at each press of "more". */
+    rowsShown: PAGE_SIZE * (1 + extra),
+    /** One more press of "more" at this address. */
+    showMore: () => setMore({ address, count: extra + 1 }),
+  };
+}

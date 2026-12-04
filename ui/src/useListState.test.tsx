@@ -1,0 +1,179 @@
+import { act, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter, useLocation, useNavigate, useNavigationType } from 'react-router';
+import { describe, expect, it, vi } from 'vitest';
+import { readState, writeState } from './addressState';
+import { PAGE_SIZE } from './design-system/tokens';
+import type { ListKeep } from './listKeep';
+import { useListState, type ListStateSetup } from './useListState';
+
+type Mine = { q: string; tag: string; page: number };
+
+const text = (value: unknown) => (typeof value === 'string' ? value : '');
+const reading = (params: URLSearchParams): Mine => {
+  const state = readState(params) ?? {};
+  return { q: text(state.q), tag: text(state.tag), page: Number(state.page ?? 1) };
+};
+const writing = ({ q, tag, page }: Mine) =>
+  writeState({ ...(q && { q }), ...(tag && { tag }), ...(page > 1 && { page }) });
+
+const kept = (state: Record<string, unknown> | null): ListKeep => ({
+  read: vi.fn(() => state),
+  write: vi.fn(),
+});
+
+/** A list of its own: two filters and a page, kept by `keep`. */
+function Probe({ keep, shown }: { keep?: ListKeep; shown?: ListStateSetup<Mine>['shown'] }) {
+  const list = useListState<Mine>({
+    keep,
+    list: 'staff',
+    criteriaOf: reading,
+    paramsOf: writing,
+    carriesState: (params) => params.has('f'),
+    stateOf: (params) => readState(params) ?? {},
+    shown,
+  });
+  const navigate = useNavigate();
+  const { search } = useLocation();
+  return (
+    <>
+      <output aria-label="address">{decodeURIComponent(search)}</output>
+      <output aria-label="how">{useNavigationType()}</output>
+      <output aria-label="criteria">{JSON.stringify(list.criteria)}</output>
+      <output aria-label="typed">{list.typed}</output>
+      <output aria-label="searching">{String(list.searching)}</output>
+      <output aria-label="rows">{list.rowsShown}</output>
+      <button onClick={() => list.narrow({ tag: 'x' })}>tag</button>
+      <button
+        onClick={() => {
+          list.narrow({ q: 'a' });
+          list.narrow((newest) => ({ q: `${newest.q}b` }));
+        }}
+      >
+        twice
+      </button>
+      <button onClick={() => list.narrow({ page: 2 })}>page 2</button>
+      <button onClick={() => list.narrow({ q: 'b' })}>q</button>
+      <button onClick={() => list.setTyped('typing')}>type</button>
+      <button onClick={() => list.setSearchOpen(true)}>open</button>
+      <button onClick={list.showMore}>more</button>
+      <button onClick={() => void navigate(`/?f=${writeState({ q: 'outside' }).get('f')}`)}>
+        outside
+      </button>
+    </>
+  );
+}
+
+const drawAt = (path: string, props: Parameters<typeof Probe>[0] = {}) =>
+  render(
+    <MemoryRouter initialEntries={[path]}>
+      <Probe {...props} />
+    </MemoryRouter>,
+  );
+
+const criteriaNow = () => JSON.parse(screen.getByLabelText('criteria').textContent ?? '') as Mine;
+
+describe('useListState', () => {
+  it('two narrowings before the router commits build on each other, not on the address drawn', () => {
+    drawAt('/');
+    act(() => {
+      screen.getByText('tag').click();
+      screen.getByText('twice').click();
+    });
+
+    expect(criteriaNow()).toEqual({ q: 'ab', tag: 'x', page: 1 });
+  });
+
+  it('an address set from outside sets the typed words', async () => {
+    drawAt('/', { keep: kept(null) });
+    await userEvent.click(screen.getByText('type'));
+    expect(screen.getByLabelText('typed').textContent).toBe('typing');
+
+    await userEvent.click(screen.getByText('outside'));
+
+    expect(screen.getByLabelText('typed').textContent).toBe('outside');
+  });
+
+  it('a bare address takes the kept state, written over it with replace', () => {
+    const keep = kept({ q: 'kept' });
+    drawAt('/', { keep });
+
+    expect(criteriaNow().q).toBe('kept');
+    expect(screen.getByLabelText('typed').textContent).toBe('kept');
+    expect(screen.getByLabelText('how').textContent).toBe('REPLACE');
+    expect(keep.write).toHaveBeenCalledWith('staff', { q: 'kept' });
+  });
+
+  it('an address that names a state is the one kept, and writes nothing over itself', () => {
+    const keep = kept({ q: 'old' });
+    drawAt(`/?f=${writeState({ q: 'mine' }).get('f')}`, { keep });
+
+    expect(screen.getByLabelText('typed').textContent).toBe('mine');
+    expect(screen.getByLabelText('how').textContent).toBe('POP');
+    expect(keep.write).toHaveBeenCalledWith('staff', { q: 'mine' });
+    expect(keep.read).not.toHaveBeenCalled();
+  });
+
+  it('a bare address with nothing kept stays bare', () => {
+    const keep = kept(null);
+    drawAt('/', { keep });
+
+    expect(screen.getByLabelText('address').textContent).toBe('');
+    expect(keep.write).not.toHaveBeenCalled();
+  });
+
+  it('a narrowing writes the address with replace, keeps it and goes back to page 1', async () => {
+    const keep = kept(null);
+    drawAt(`/?f=${writeState({ page: 3 }).get('f')}`, { keep });
+    expect(criteriaNow().page).toBe(3);
+
+    await userEvent.click(screen.getByText('q'));
+
+    expect(criteriaNow()).toEqual({ q: 'b', tag: '', page: 1 });
+    expect(screen.getByLabelText('how').textContent).toBe('REPLACE');
+    expect(keep.write).toHaveBeenLastCalledWith('staff', { q: 'b' });
+
+    await userEvent.click(screen.getByText('page 2'));
+    expect(criteriaNow().page).toBe(2);
+  });
+
+  it('narrows without a device that keeps', async () => {
+    drawAt('/');
+    await userEvent.click(screen.getByText('tag'));
+
+    expect(criteriaNow().tag).toBe('x');
+  });
+
+  it('what the page cannot show is dropped from the criteria it reads', () => {
+    drawAt(`/?f=${writeState({ q: 'a', tag: 'gone' }).get('f')}`, {
+      shown: (read) => ({ ...read, tag: '' }),
+    });
+
+    expect(criteriaNow()).toEqual({ q: 'a', tag: '', page: 1 });
+  });
+
+  it('words in the address open the search, and it stays open once they are emptied', async () => {
+    drawAt('/');
+    expect(screen.getByLabelText('searching').textContent).toBe('false');
+    await userEvent.click(screen.getByText('open'));
+    expect(screen.getByLabelText('searching').textContent).toBe('true');
+  });
+
+  it('a search typed or in the address reads as open', () => {
+    drawAt(`/?f=${writeState({ q: 'a' }).get('f')}`);
+    expect(screen.getByLabelText('searching').textContent).toBe('true');
+  });
+
+  it('"more" holds for its address only', async () => {
+    drawAt('/');
+    expect(screen.getByLabelText('rows').textContent).toBe(String(PAGE_SIZE));
+
+    await userEvent.click(screen.getByText('more'));
+    expect(screen.getByLabelText('rows').textContent).toBe(String(PAGE_SIZE * 2));
+    await userEvent.click(screen.getByText('more'));
+    expect(screen.getByLabelText('rows').textContent).toBe(String(PAGE_SIZE * 3));
+
+    await userEvent.click(screen.getByText('tag'));
+    expect(screen.getByLabelText('rows').textContent).toBe(String(PAGE_SIZE));
+  });
+});
