@@ -4410,7 +4410,10 @@ n=$(($(cat "$N/curl.n" 2>/dev/null || echo 0) + 1))
 echo "$n" >"$N/curl.n"
 max=$(cat "$N/status.max")
 if [ "$n" -gt "$max" ]; then n=$max; fi
-cat "$N/status.$n"
+# a status written with @FIRST@ is answered with the second of the proof's own first read, fixed for the run, so the write is
+# "this very second" however long the machine took between the setup and the script
+if [ ! -e "$N/first.stamp" ]; then date -u +%Y-%m-%dT%H:%M:%SZ >"$N/first.stamp"; fi
+sed "s/@FIRST@/$(cat "$N/first.stamp")/" "$N/status.$n"
 STANDIN
 cat >"$NS/bin/aws" <<'STANDIN'
 #!/bin/bash
@@ -4429,7 +4432,7 @@ chmod +x "$NS/bin/curl" "$NS/bin/aws" "$NS/bin/systemctl" "$NS/bin/logger"
 iso_at() { date -u -d "@$1" +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || date -u -r "$1" +%Y-%m-%dT%H:%M:%SZ; }
 # ns_fresh: a clean state; ns_status <seconds before now>... the status calls in order (null: no last write)
 ns_fresh() {
-  rm -f "$NS"/status.* "$NS"/curl.* "$NS"/aws.* "$NS"/logger.calls "$NS/listing" "$NS/poweroff" "$NS/last"
+  rm -f "$NS"/status.* "$NS"/curl.* "$NS"/first.stamp "$NS"/aws.* "$NS"/logger.calls "$NS/listing" "$NS/poweroff" "$NS/last"
 }
 ns_status() {
   local n=0 age t
@@ -4437,6 +4440,8 @@ ns_status() {
     n=$((n + 1))
     if [ "$age" = null ]; then
       printf '{"freeBytes":5000000000,"lastWriteAt":null}' >"$NS/status.$n"
+    elif [ "$age" = first ]; then
+      printf '{"freeBytes":5000000000,"lastWriteAt":"@FIRST@"}' >"$NS/status.$n"
     else
       t=$(iso_at $(($(date +%s) - age)))
       printf '{"freeBytes":5000000000,"lastWriteAt":"%s"}' "$t" >"$NS/status.$n"
@@ -4509,8 +4514,8 @@ check "  a c-storage that does not answer refuses the stop, the bucket never rea
   "$NS_RC $(ns_has "night-stop: refused: c-storage's /api/status did not answer") $(file_state "$NS/poweroff") $(ns_calls aws.calls)"
 # case 4: the proof waits until the last write is NIGHT_SETTLE (here 2) seconds old before it reads the bucket
 ns_fresh
-ns_status 0
-ns_listing 1 60
+ns_status first
+printf '"%s"\n' "$(iso_at $(($(date +%s) + 3600)) | sed 's/Z$/+00:00/')" >"$NS/listing"
 ns_run "$OPS_DIR/night-stop.sh"
 first_status=$(head -n 1 "$NS/curl.times")
 first_list=$(head -n 1 "$NS/aws.times")
@@ -4530,7 +4535,8 @@ w2=$(ns_status_time 2)
 check "5: a write after the proof is proved again: the bucket is read twice, the line names the newer write, then power-off" "0 2 1 1 there" \
   "$NS_RC $(ns_calls aws.calls) $(ns_has 'a write came while the proof ran: proving again') $(ns_has "night-stop: proved: the copy holds the last write of $w2") $(file_state "$NS/poweroff")"
 ns_fresh
-ns_status 30 1 1 0
+# every write old enough, so no wait changes which status the proof reads next, whatever the machine's pace
+ns_status 40 30 20
 ns_listing 2 60
 ns_run "$OPS_DIR/night-stop.sh"
 check "  a second new write refuses, no power-off" "1 1 gone" "$NS_RC $(ns_has 'night-stop: refused: c-storage was written to again') $(file_state "$NS/poweroff")"
