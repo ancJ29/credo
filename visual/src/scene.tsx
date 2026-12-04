@@ -4,7 +4,7 @@ import type { Language } from '@credo/shared';
 import { DEMO_CUSTOM_FIELDS } from '@credo/shared/demo';
 import { useEffect, useMemo, useState } from 'react';
 import { demoImportFile } from '@credo/ui/import-demo';
-import { type Limits, LIMITS, runSteps } from './steps';
+import { type Limits, LIMITS, runSteps, stepLabel } from './steps';
 import type { Scene } from './walks';
 
 /** The words a step names: the app's dictionary, and under `field` the name of each of the demo
@@ -20,7 +20,7 @@ type Status = { phase: 'running' | 'done' } | { phase: 'failed'; why: string };
  * A scene: the whole app on the fake, signed in as the scene says and opened where it says, then
  * its steps done on it as a person would. It stands in the router the frame gives it, drawn live,
  * so the page's screens and the build's words are one app. The wrapper's `data-scene` says where
- * the steps are: `running`, `done`, or `failed` with the reason shown under it.
+ * the steps are: `running` (`data-step` names the step it is at), `done`, or `failed` with the reason shown under it.
  */
 export function SceneView({
   scene,
@@ -53,13 +53,20 @@ export function SceneView({
   );
   /** The wrapper once it stands in its page, which may be a frame's: the app and the steps wait for it. */
   const [host, setHost] = useState<HTMLDivElement | null>(null);
+  /** The step the scene is at, so a scene that sticks says which. */
+  const [at, setAt] = useState<number | null>(null);
   const [status, setStatus] = useState<Status>({ phase: 'running' });
 
   useEffect(() => {
     if (!host) return;
     let live = true;
-    runSteps(host.ownerDocument.body, scene.steps ?? [], stepWords(language), limits, (which) =>
-      demoImportFile(language, which),
+    runSteps(
+      host.ownerDocument.body,
+      scene.steps ?? [],
+      stepWords(language),
+      limits,
+      (which) => demoImportFile(language, which),
+      setAt,
     ).then(
       () => live && setStatus({ phase: 'done' }),
       (error: unknown) => live && setStatus({ phase: 'failed', why: (error as Error).message }),
@@ -70,7 +77,11 @@ export function SceneView({
   }, [host, scene, language, limits]);
 
   return (
-    <div ref={setHost} data-scene={status.phase}>
+    <div
+      ref={setHost}
+      data-scene={status.phase}
+      data-step={at === null ? undefined : stepLabel(at, scene.steps![at])}
+    >
       {host && (
         <App
           api={parts.api}
