@@ -1702,7 +1702,7 @@ export const WALKS: Walk[] = [
         },
         sentence: {
           en: 'The root on a person’s page: the passkeys they hold, and when to remove them all',
-          vi: 'Tài khoản chủ xem trang của một người: số khóa truy cập họ có, và khi nào nên gỡ hết',
+          vi: 'Tài khoản root xem trang của một người: số khóa truy cập họ có, và khi nào nên gỡ hết',
         },
         question:
           'Would the root see that this person holds passkeys, and how to remove them for a lost phone?',
