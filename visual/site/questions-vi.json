@@ -138,7 +138,7 @@
   "Does the question say plainly what removing it does?": "Câu hỏi có nói rõ việc gỡ khóa sẽ làm gì không?",
   "Does it say the passkey is gone and the other ways in still work?": "Màn hình có nói khóa truy cập đã được gỡ và các cách đăng nhập khác vẫn dùng được không?",
   "Would a person with no passkey know how to add one?": "Người chưa có khóa truy cập có biết cách thêm một khóa không?",
-  "Would the root see that this person holds passkeys, and how to remove them for a lost phone?": "Tài khoản chủ có thấy người này đang có khóa truy cập, và cách gỡ chúng khi mất điện thoại không?",
+  "Would the root see that this person holds passkeys, and how to remove them for a lost phone?": "Tài khoản root có thấy người này đang có khóa truy cập, và cách gỡ chúng khi mất điện thoại không?",
   "Does it say the person will be signed out everywhere?": "Màn hình có nói người đó sẽ bị đăng xuất khỏi mọi nơi không?",
   "Does it say the passkeys are gone and the person signed out?": "Màn hình có nói khóa truy cập đã được gỡ và người đó đã bị đăng xuất không?",
   "Would a company know what to fill in, and that an operator checks it first?": "Công ty có biết cần điền gì, và rằng nhân viên vận hành sẽ kiểm tra trước không?",

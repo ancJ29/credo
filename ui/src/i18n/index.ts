@@ -14,6 +14,8 @@ export const LANGUAGE_NAMES: Record<Language, string> = { en: 'English', vi: 'Ti
 
 export const DICTIONARIES = { en, vi };
 
+export { TERMS } from './terms';
+
 /**
  * One instance per tree, started in `language` with both dictionaries in the bundle, so the first
  * render already speaks. A missing key shows as the key, never as another language's words.

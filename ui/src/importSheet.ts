@@ -255,17 +255,26 @@ export function readStaff(table: Table, setup: StaffSetup, taken: ReadonlySet<st
   const headings = filled[0]?.row ?? [];
   const body = filled.slice(1);
   const where = new Map<string, number>();
-  headings.forEach((cell, index) => {
-    for (const column of columns) {
-      const known = (Object.keys(DICTIONARIES) as Language[]).map((language) =>
-        headingOf(column, language),
+  // A sheet column fills one slot: first by the current headings (built-in columns before a company's
+  // own fields), then an older heading fills a slot still empty from a column still free.
+  const free = new Set(headings.keys());
+  const bind = (headingsOf: (column: Column) => string[]) => {
+    for (const index of [...free]) {
+      const typed = plain(textOf(headings[index]));
+      const column = columns.find(
+        (one) =>
+          !where.has(slot(one)) && headingsOf(one).some((heading) => plain(heading) === typed),
       );
-      const older = column.field ? [] : (OLDER_HEADINGS[column.key] ?? []);
-      if ([...known, ...older].some((heading) => plain(heading) === plain(textOf(cell)))) {
-        if (!where.has(slot(column))) where.set(slot(column), index);
+      if (column) {
+        where.set(slot(column), index);
+        free.delete(index);
       }
     }
-  });
+  };
+  bind((column) =>
+    (Object.keys(DICTIONARIES) as Language[]).map((language) => headingOf(column, language)),
+  );
+  bind((column) => (column.field ? [] : [...(OLDER_HEADINGS[column.key] ?? [])]));
   if (!where.has('name')) return { kind: 'failed', reason: 'no-name' };
   if (body.length === 0) return { kind: 'failed', reason: 'no-rows' };
   if (body.length > IMPORT_MAX_ROWS) return { kind: 'failed', reason: 'too-many' };

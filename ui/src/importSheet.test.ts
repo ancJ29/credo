@@ -589,6 +589,28 @@ describe('the staff file, read', () => {
     });
   });
 
+  it('binds a sheet column to one slot: a company’s own field named “Chức vụ” takes that column, not the position', () => {
+    const field: CustomField = {
+      key: 'title',
+      label: { vi: 'Chức vụ', en: 'Job title' },
+      kind: 'text',
+      options: [],
+      inList: false,
+    };
+    const setup = { ...DEMO_STAFF_SETUP, customFields: [field] };
+
+    const [row] = read(
+      [
+        [HEAD.vi.name, 'Chức vụ'],
+        ['Lan', 'Trưởng kho'],
+      ],
+      setup,
+    );
+
+    expect(row?.problems).toEqual([]);
+    expect(row?.request).toMatchObject({ positionId: null, extra: { title: 'Trưởng kho' } });
+  });
+
   it('fails as a whole when the name column is missing, there is no row, or there are more than 500', () => {
     const rows = (count: number): Cell[][] => Array.from({ length: count }, () => ['Lan']);
 

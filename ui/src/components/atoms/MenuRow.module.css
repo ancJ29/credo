@@ -24,6 +24,15 @@
   color: var(--mantine-color-dimmed);
 }
 
+/* What sits before the arrow (the language row's flag and name), the arrow with it. */
+.end {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  color: var(--mantine-color-dimmed);
+}
+
 /* A row whose next row is not its next sibling (a menu's dropdown stands between): its own line below. */
 .below {
   border-bottom: 1px solid var(--mantine-color-default-border);

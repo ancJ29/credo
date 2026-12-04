@@ -1392,6 +1392,13 @@ export const GUIDELINE: {
           is: 'content',
           line: 'What it does when pressed, where it has no address.',
         },
+        {
+          prop: 'end',
+          is: 'content',
+          line: 'What sits before its arrow (the language row’s flag and name); a row with it draws the arrow.',
+        },
+        { prop: 'opens', is: 'content', line: 'Marks a row that opens a dialog.' },
+        { prop: 'hiddenFrom', is: 'content', line: 'The break from which the row is hidden.' },
         { prop: 'children', is: 'content', line: 'Its words.' },
       ],
       decides: [
@@ -1408,7 +1415,7 @@ export const GUIDELINE: {
         'Its text size: the frame’s menu size, `--credo-menu-size`.',
         'The line between rows and the lit row under the pointer: the theme’s default border and hover colours.',
         'Its arrow, at the end, drawn only where it opens an address.',
-        'Not yet drawn by a screen: `MorePage`’s `.moreRow` and `.go` in `frame.module.css` draw the same look until open item 651 moves them to this one.',
+        'Drawn by `MorePage`’s rows and by `LanguageRow`, which passes the flag and name before its arrow (`end`).',
       ],
       states: [
         { name: 'A way on', line: 'An icon, its words and an arrow, opening an address.' },
