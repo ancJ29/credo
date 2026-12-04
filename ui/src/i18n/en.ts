@@ -588,7 +588,7 @@ export const en = {
     emptyTitle: 'No staff yet',
     empty: 'Add employees one by one, or import your entire list from an Excel file.',
     template: 'Download Excel template',
-    emptyHint: 'Before adding staff, set up departments and positions in',
+    emptyHint: 'Departments and positions can be set up later in',
     emptyHintLink: 'Settings › Staff',
     colName: 'Name',
     colCode: 'Staff code',

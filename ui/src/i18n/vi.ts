@@ -589,7 +589,7 @@ export const vi: Dictionary = {
     emptyTitle: 'Chưa có nhân viên nào',
     empty: 'Thêm từng nhân viên, hoặc nhập toàn bộ danh sách từ tệp Excel.',
     template: 'Tải tệp mẫu Excel',
-    emptyHint: 'Trước khi thêm nhân viên, hãy thiết lập phòng ban và vị trí trong',
+    emptyHint: 'Phòng ban và vị trí có thể thiết lập sau trong',
     emptyHintLink: 'Cài đặt › Nhân viên',
     colName: 'Họ và tên',
     colCode: 'Mã nhân viên',
