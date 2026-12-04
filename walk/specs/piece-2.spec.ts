@@ -6,7 +6,7 @@ import { expect, type Locator, type Page, test } from '@playwright/test';
 import {
   historyWhen,
   holdStill,
-  recordMenuAct,
+  recordAct,
   recordWith,
   required,
   shot,
@@ -1101,13 +1101,9 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
   await unfocus();
   await at('office-7-password-wrong');
 
-  /** The PC's passkey removed from its record's menu (a table row, a row or a card): the ⋯, then Remove (a menu item, or a button of the sheet on a phone); the question is next. */
-  const removePc = async () => {
-    await recordWith(page, 'Windows · Chrome')
-      .getByRole('button', { name: words.person.moreActs, exact: true })
-      .click();
-    await recordMenuAct(page, words.passkey.remove).click();
-  };
+  /** The PC's passkey removed from its record's menu: the ⋯, then Remove (a menu item), or on a phone the key's row and a button of the sheet; the question is next. */
+  const removePc = () =>
+    recordAct(page, words.person.moreActs, 'Windows · Chrome', words.passkey.remove);
 
   // 8. One's own passkeys: the two the data set holds, an iPhone's used on 3 November and a PC's never.
   await open(page, language, { path: '/passkeys', as: 'EMP-0001' });
