@@ -3494,8 +3494,8 @@ chmod +x "$WORK/hdrbin/curl"
 export EDGE_ARGS_LOG=$WORK/edge-args.log
 : >"$EDGE_ARGS_LOG"
 hdr_probe=$( (
-  # shellcheck disable=SC2030 # the stand-in curl is for this subshell alone
-  PATH="$WORK/hdrbin:$PATH"
+  # the stand-in curl is for this subshell alone, a function, so PATH stays as it is
+  curl() { "$WORK/hdrbin/curl" "$@"; }
   ridge_cli() {
     echo "ridge_cli $*" >>"$EDGE_ARGS_LOG"
     for a in "$@"; do
