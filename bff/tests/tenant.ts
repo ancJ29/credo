@@ -133,6 +133,8 @@ export async function bffOn(
   cs: RunningCStorage,
   options: {
     now?: () => number;
+    /** The sign-up route's own clock, as a local stack holds it with `SIGN_UP_FIXED_TIME`. */
+    signUpNow?: () => number;
     wrap?: (client: CStorageClient) => CStorageClient;
     /** Other boxes, each by name, as `STORAGE_BOXES` hands them in. */
     boxes?: Record<string, CStorageClient>;
@@ -156,6 +158,7 @@ export async function bffOn(
     ...(options.activity === undefined ? {} : { activity: options.activity }),
     photoStore: options.photoStore === undefined ? TEST_PHOTO_STORE : options.photoStore,
     now: options.now ?? time.now,
+    ...(options.signUpNow === undefined ? {} : { signUpNow: options.signUpNow }),
     origin: options.origin ?? ORIGIN,
     serviceKey: service.accessKey,
     logger: options.logger ?? forgottenEntryFails,

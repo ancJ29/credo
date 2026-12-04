@@ -73,6 +73,30 @@ async function operators() {
   return { ...t, op, operator: as(op.authId), as, ask, companyWrites, activity };
 }
 
+describe('18: a stack that holds the sign-up day stamps the request and the company with it, and nothing else', () => {
+  it('stamps the request and the company at the held instant while the operator’s session runs on the clock', async () => {
+    const HELD = Date.UTC(2026, 10, 4, 3, 0, 0);
+    const t = await bffOn(cs, { signUpNow: () => HELD });
+    const op = await joinedOperator(t);
+    const asked = await t.app.inject({ method: 'POST', url: signUpRoutes.send, payload: ASKED });
+    expect(asked.statusCode).toBeLessThan(300);
+    expect(
+      storedSignUpSchema.parse((await t.client.getRecord(recordKeys.signUp('phu-quy')))?.data)
+        .sentAt,
+    ).toBe(HELD);
+    const approved = await t.app.inject({
+      method: 'POST',
+      url: signUpRoutes.approve('phu-quy'),
+      headers: withAuth(op.authId),
+    });
+    expect(approved.statusCode).toBe(200);
+    expect(
+      storedClientSchema.parse((await t.client.getRecord(recordKeys.client('phu-quy')))?.data)
+        .madeAt,
+    ).toBe(HELD);
+  });
+});
+
 describe('The operator lists the waiting requests, oldest first, with no password', () => {
   it('lists each with its code, name, contact and day sent, and nothing of its hash', async () => {
     const t = await operators();

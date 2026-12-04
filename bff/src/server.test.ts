@@ -8,6 +8,8 @@ import {
   readEntriesByTarget,
   recordKeys,
   scrambleJson,
+  signUpRoutes,
+  storedSignUpSchema,
   TUNNEL_TYPE,
   tunnelAnswerSchema,
   unscrambleJson,
@@ -318,6 +320,42 @@ describe('the audit service, as the BFF is given it', () => {
   });
 });
 
+describe('the sign-up day a local stack holds', () => {
+  it('stamps a request with the held instant when the listener is given one', async () => {
+    const tenant = await freshTenant(cs);
+    await seedTenant(tenant.client, CODE);
+    const app = buildBff(
+      readEnv({
+        ...environment(1, tenant),
+        SIGN_UP_FIXED_TIME: '2026-11-04T03:00:00.000Z',
+      }),
+      { logger: false },
+    );
+    try {
+      const sent = await app.inject({
+        method: 'POST',
+        url: signUpRoutes.send,
+        headers: { 'x-front-door-key': DOOR },
+        payload: {
+          code: 'phu-quy',
+          name: 'Gạch Men Phú Quý',
+          contactName: 'Nguyễn Văn An',
+          contactPhone: '0901 234 567',
+          password: 'Correct-horse-9!',
+        },
+      });
+      expect(sent.statusCode).toBeLessThan(300);
+      expect(
+        storedSignUpSchema.parse(
+          (await tenant.client.getRecord(recordKeys.signUp('phu-quy')))?.data,
+        ).sentAt,
+      ).toBe(Date.UTC(2026, 10, 4, 3));
+    } finally {
+      await app.close();
+    }
+  });
+});
+
 describe('the body encoding, as the environment names it', () => {
   const base = {
     PORT: '3182',
@@ -338,6 +376,23 @@ describe('the body encoding, as the environment names it', () => {
         'invalid environment: BODY_ENCODING',
       );
     }
+  });
+
+  it('holds the sign-up day as one instant on a listener, none by default, and refuses a deployment that carries it', () => {
+    expect(readEnv(base).SIGN_UP_FIXED_TIME).toBeUndefined();
+    expect(readEnv({ ...base, SIGN_UP_FIXED_TIME: '2026-11-04T03:00:00.000Z' })).toMatchObject({
+      SIGN_UP_FIXED_TIME: Date.UTC(2026, 10, 4, 3),
+    });
+    expect(() => readEnv({ ...base, SIGN_UP_FIXED_TIME: 'today' })).toThrowError(
+      'invalid environment: SIGN_UP_FIXED_TIME',
+    );
+    expect(() =>
+      readLambdaEnv({
+        ...base,
+        BODY_ENCODING: 'on',
+        SIGN_UP_FIXED_TIME: '2026-11-04T03:00:00.000Z',
+      }),
+    ).toThrowError('invalid environment: SIGN_UP_FIXED_TIME');
   });
 
   it('is never defaulted on the Lambda: a deploy that names none does not start, and a wrong word does not either', () => {

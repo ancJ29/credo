@@ -191,6 +191,8 @@ export function bffEnvironment(settings: {
   boxes?: Record<string, { url: string; internalKey: string; serviceKey: string }>;
   /** `on`: the BFF refuses a plain call and the page goes through the tunnel; `off` by default. */
   bodyEncoding?: BodyEncoding;
+  /** The instant (ISO) the BFF stamps a sign-up with instead of its clock, for a walk's pictures; none by default. */
+  signUpFixedTime?: string | undefined;
 }) {
   return {
     PORT: String(settings.port),
@@ -206,6 +208,9 @@ export function bffEnvironment(settings: {
     BODY_ENCODING: settings.bodyEncoding ?? 'off',
     // The home box's four variables are above; the others are handed in here, none by default.
     STORAGE_BOXES: JSON.stringify(settings.boxes ?? {}),
+    ...(settings.signUpFixedTime === undefined
+      ? {}
+      : { SIGN_UP_FIXED_TIME: settings.signUpFixedTime }),
     ...(settings.photoStore
       ? {
           PHOTO_STORE_URL: settings.photoStore.url,
@@ -234,6 +239,8 @@ export type StartOptions = {
   seed?: typeof seedClient;
   /** The body encoding the BFF and the front are started with; `off` when none is given. */
   bodyEncoding?: BodyEncoding;
+  /** The instant (ISO) the BFF stamps a sign-up with; none by default (the BFF's clock). */
+  signUpFixedTime?: string | undefined;
   dataDir?: string;
   ports?: Partial<StackFacts['ports']>;
   /** The audit service's two ports: the keyed one and the open one. */
@@ -399,6 +406,7 @@ export async function startStack(
           appOrigin,
           frontDoorKey,
           bodyEncoding: options.bodyEncoding,
+          signUpFixedTime: options.signUpFixedTime,
           photoStore: photos.store,
           boxes: boxSettings,
         }),
@@ -457,7 +465,7 @@ export async function startStack(
 export async function withStack<T>(
   artifacts: Artifacts,
   use: (stack: RunningStack) => Promise<T>,
-  options: Pick<StartOptions, 'seed' | 'bodyEncoding'> = {},
+  options: Pick<StartOptions, 'seed' | 'bodyEncoding' | 'signUpFixedTime'> = {},
 ): Promise<T> {
   const dataDir = await mkdtemp(join(tmpdir(), 'credo-stack-'));
   try {

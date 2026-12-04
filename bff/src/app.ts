@@ -113,6 +113,8 @@ export type AppDeps = {
    * then a 503 and every other route runs. */
   photoStore?: PhotoStore | null;
   now: () => number;
+  /** The clock of the sign-up route alone, where a local stack holds the day (`SIGN_UP_FIXED_TIME`); `now` where none. */
+  signUpNow?: () => number;
   /** The address the operator opens (`APP_ORIGIN`): passkeys are checked against it, never the
    * request's host. */
   origin: string;
@@ -137,6 +139,7 @@ export function buildApp({
   activity = null,
   photoStore = null,
   now,
+  signUpNow = now,
   origin,
   serviceKey,
   logger,
@@ -701,7 +704,7 @@ export function buildApp({
   registerDeleteClientRoutes(app, { storage, storeOfLine, now, operatorSignedIn, confirmed });
   registerMoveClientRoutes(app, { storage, boxStorage, now, operatorSignedIn, confirmed });
   registerOperatorTeamRoutes(app, { storage, now, operatorSignedIn, confirmed });
-  registerSignUpRoutes(app, { storage, now, operatorSignedIn });
+  registerSignUpRoutes(app, { storage, now: signUpNow, operatorSignedIn });
 
   app.get(ROUTES.operatorClients, async (request): Promise<ClientListReply> => {
     await operatorSignedIn(request);

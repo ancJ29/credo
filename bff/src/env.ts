@@ -87,6 +87,16 @@ const photoStorePair = {
  * so a deploy cannot go plain by omission. */
 const encodingShape = { BODY_ENCODING: bodyEncodingSchema.default('off') };
 
+/** The one instant the sign-up route stamps a company with, instead of the clock: a local stack's
+ * (a walk's) setting, so a picture of an approved company shows the same day on every run. Only a
+ * listener reads it; the Lambda's environment refuses it by name (`readLambdaEnv`). */
+const fixedTimeShape = {
+  SIGN_UP_FIXED_TIME: z.iso
+    .datetime()
+    .optional()
+    .transform((value) => (value === undefined ? undefined : Date.parse(value))),
+};
+
 const envSchema = z
   .object({
     PORT: z.coerce.number().int().min(1).max(65535),
@@ -97,6 +107,7 @@ const envSchema = z
     ...auditShape,
     ...photoStoreShape,
     ...encodingShape,
+    ...fixedTimeShape,
   })
   .refine(auditTogether, auditPair)
   .refine(photoStoreTogether, photoStorePair);
@@ -110,7 +121,8 @@ export type BffEnv = StorageEnv &
   z.infer<z.ZodObject<typeof frontDoorShape>> &
   z.infer<z.ZodObject<typeof auditShape>> &
   z.infer<z.ZodObject<typeof photoStoreShape>> &
-  z.infer<z.ZodObject<typeof encodingShape>>;
+  z.infer<z.ZodObject<typeof encodingShape>> &
+  Partial<z.infer<z.ZodObject<typeof fixedTimeShape>>>;
 
 function failure(error: z.ZodError): never {
   const names = [...new Set(error.issues.map((issue) => issue.path.join('.')))];
@@ -129,6 +141,9 @@ export function readEnv(env: Record<string, string | undefined>) {
 /** The Lambda's environment: the same four c-storage variables, the audit pair and the photo store's three if set, the app's address, the front door's keys, the body encoding named (never defaulted) and no
  * listener, since API Gateway is the listener. Errors as `readEnv` does. */
 export function readLambdaEnv(env: Record<string, string | undefined>): BffEnv {
+  // A held day is a local stack's: a deployment that carries it does not start.
+  if (env.SIGN_UP_FIXED_TIME !== undefined)
+    throw new Error('invalid environment: SIGN_UP_FIXED_TIME');
   const parsed = z
     .object({
       ...storageShape,
