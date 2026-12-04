@@ -3,7 +3,6 @@ import { extraInputSchema, extraSchema } from './extra';
 import {
   type CustomField,
   customFieldsSchema,
-  customFieldsWriteSchema,
   DEFAULT_NUMBERING,
   DELETED_KEY,
   dayIsValid,
@@ -298,7 +297,7 @@ export const saveStaffSetupRequestSchema = z.strictObject({
     departments: z.array(staffUnitInputSchema),
     positions: z.array(staffUnitInputSchema),
     fields: staffFieldsSchema.optional(),
-    customFields: customFieldsWriteSchema.optional(),
+    customFields: customFieldsSchema.optional(),
     numbering: numberingSchema.optional(),
     extra: extraInputSchema,
   }),
@@ -367,12 +366,20 @@ export function keptSetupParts(sent: SaveStaffSetupRequest['setup'], stored: Sta
 /** The keys of `extra` that moved into `personal`: an old record may still hold them. */
 const OLD_PERSONAL_KEYS = ['birthDate', 'startDate', 'address'] as const;
 
+/** The old keys no own field of the company holds: an own field made under one of them (before
+ * they were refused) keeps its key and its values in `extra`, and is never read as the personal item. */
+const unheldOldKeys = (customFields: readonly Pick<CustomField, 'key'>[]) =>
+  OLD_PERSONAL_KEYS.filter((key) => !customFields.some((field) => field.key === key));
+
 /** A person's personal items whole: `personal`, under an old record's start date, birth date and
- * address from `extra` (an old value that is no good is not read); a value in `personal` wins. The
- * one home of old records. */
-export function personalOf(employee: Pick<Employee, 'personal' | 'extra'>): Personal {
+ * address from `extra` (an old value that is no good is not read, nor one under a key an own field
+ * of the company holds); a value in `personal` wins. The one home of old records. */
+export function personalOf(
+  employee: Pick<Employee, 'personal' | 'extra'>,
+  customFields: readonly Pick<CustomField, 'key'>[] = [],
+): Personal {
   const old = Object.fromEntries(
-    OLD_PERSONAL_KEYS.flatMap((key) => {
+    unheldOldKeys(customFields).flatMap((key) => {
       const parsed = personalSchema.shape[key].safeParse(employee.extra[key]);
       return parsed.success && parsed.data !== undefined ? [[key, parsed.data]] : [];
     }),
@@ -414,17 +421,17 @@ function switchedOn(personal: Personal, fields: Required<StaffFields>): Personal
 
 /** What a viewer is sent of a person, the one home for the BFF and the fake: the short name only
  * while switched on; `personal` only to who sees it and only the items switched on; `extra` never
- * with the old personal keys, and without the second phone while it is off. */
+ * with the old personal keys (unless an own field holds one), and without the second phone while it is off. */
 export function personFor(employee: Employee, { setup, sees }: PersonViewer): Employee {
-  const { fields } = staffConfig(setup);
+  const { fields, customFields } = staffConfig(setup);
   const { personal: _personal, shortName, ...rest } = employee;
-  const personal = tidyPersonal(sees ? switchedOn(personalOf(employee), fields) : {});
+  const personal = tidyPersonal(sees ? switchedOn(personalOf(employee, customFields), fields) : {});
   return {
     ...rest,
     ...(fields.shortName && shortName !== undefined ? { shortName } : {}),
     ...(personal ? { personal } : {}),
     extra: without(employee.extra, [
-      ...OLD_PERSONAL_KEYS,
+      ...unheldOldKeys(customFields),
       ...(fields.personalPhone ? [] : ['personalPhone']),
     ]),
   };
@@ -445,14 +452,14 @@ export const isDeleted = (person: Pick<Employee, 'extra'>): boolean =>
  * the stored one; `shortName: null` empties it, and within `personal` an item left out is kept and a
  * `null` one emptied. The second phone is the same: `personalPhone: null` in `extra` empties it, a
  * save without it keeps it, and it stays while it is off. The old personal keys leave `extra` for
- * `personal`. */
+ * `personal`, unless an own field holds one. */
 export function keptPerson(
   sent: { extra: Record<string, unknown>; shortName?: string | null; personal?: SavedPersonal },
   stored: Pick<Employee, 'shortName' | 'personal' | 'extra'>,
   { setup, sees }: PersonViewer,
 ): Pick<Employee, 'extra' | 'shortName' | 'personal'> {
-  const { fields } = staffConfig(setup);
-  const was = personalOf(stored);
+  const { fields, customFields } = staffConfig(setup);
+  const was = personalOf(stored, customFields);
   const given = sees ? sent.personal : undefined;
   /** An item the saver did not send is the stored one, a `null` one is emptied, while it is on. */
   const item = <K extends keyof Personal>(key: K, on: boolean): Personal[K] => {
@@ -482,7 +489,7 @@ export function keptPerson(
       : stored.extra.personalPhone;
   return {
     extra: {
-      ...without(sent.extra, [...OLD_PERSONAL_KEYS, 'personalPhone', DELETED_KEY]),
+      ...without(sent.extra, [...unheldOldKeys(customFields), 'personalPhone', DELETED_KEY]),
       ...(phone !== undefined ? { personalPhone: phone } : {}),
       ...(deleted === true ? { [DELETED_KEY]: true } : {}),
     },

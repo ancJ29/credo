@@ -285,10 +285,11 @@ describe('staff', () => {
     expect(save(set)).toBe(true);
     expect(save({ ...set, numbering: { prefix: 'nv', digits: 3 } })).toBe(false);
     expect(save({ ...set, customFields: [{ ...own, key: 'note' }] })).toBe(false);
-    // a stored setup holding an own field keyed address reads, and a save of one is refused
+    // a stored setup holding an own field keyed address reads, and a request taking one parses
+    // (the route refuses a new such key against the stored list)
     const old = { ...bare, customFields: [{ ...own, key: 'address' }] };
     expect(staffSetupSchema.safeParse(old).success).toBe(true);
-    expect(save({ ...set, customFields: [{ ...own, key: 'address' }] })).toBe(false);
+    expect(save({ ...set, customFields: [{ ...own, key: 'address' }] })).toBe(true);
   });
 
   it('The root changes a person’s code: a new code is a valid code over the version read', () => {
@@ -739,6 +740,42 @@ describe('a person’s short name and personal information', () => {
       address: 'a',
     });
     expect(personFor(old, { setup: setupWith(ALL), sees: false })).not.toHaveProperty('personal');
+  });
+
+  it('keeps an own field keyed like a personal item as the company’s own, for every viewer and through every save', () => {
+    const label = { vi: 'Nhãn', en: 'Label' };
+    const held = [
+      { key: 'address', label, kind: 'text' as const, options: [], inList: false },
+      { key: 'birthDate', label, kind: 'number' as const, options: [], inList: false },
+    ];
+    const setup = { ...setupWith(ALL), customFields: held };
+    const old = {
+      ...person,
+      permissions: {},
+      archived: false,
+      personal: { address: 'Cá nhân' },
+      extra: { address: 'Của công ty', birthDate: 7, startDate: '2024-01-02' },
+    };
+    // a key an own field holds is not read as the personal item
+    expect(personalOf(old, held)).toEqual({ address: 'Cá nhân', startDate: '2024-01-02' });
+    expect(personalOf({ extra: { address: 'x', birthDate: '1990-02-03' } }, held)).toEqual({});
+    for (const sees of [true, false]) {
+      const sent = personFor(old, { setup, sees });
+      // both go out in `extra` as stored; the unheld start date leaves it
+      expect(sent.extra).toEqual({ address: 'Của công ty', birthDate: 7 });
+      // `personal` takes neither held key from `extra`, yet its own address is still sent to who sees it
+      expect(sent.personal).toEqual(
+        sees ? { address: 'Cá nhân', startDate: '2024-01-02' } : undefined,
+      );
+    }
+    // a save keeps the sent held keys in `extra` and moves neither into `personal`
+    const kept = keptPerson(
+      { extra: { address: 'Mới', birthDate: 8, startDate: '2025-01-01' } },
+      { extra: { address: 'Cũ' } },
+      { setup, sees: true },
+    );
+    expect(kept.extra).toEqual({ address: 'Mới', birthDate: 8 });
+    expect(kept.personal).toBeUndefined();
   });
 
   it('never takes the deleted flag from a request, and keeps the stored one', () => {

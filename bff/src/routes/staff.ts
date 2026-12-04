@@ -28,6 +28,7 @@ import {
   type PhotoReply,
   QR_MINUTES,
   qrLink,
+  refusedFieldKeys,
   type PermissionId,
   recordKeys,
   ROUTES,
@@ -281,6 +282,14 @@ function registerStaffSetup(app: FastifyInstance, deps: Deps) {
       const body = parse(saveStaffSetupRequestSchema, request.body);
       const current = await setupDoc(request.storage);
       if (current.version !== body.version) throw conflict(servedSetup(current));
+      /** A key a new own field may not take (the start date's, the birth date's, the address's) is
+       * refused; one the stored list holds stays. */
+      if (
+        refusedFieldKeys(body.setup.customFields ?? [], current.stored.customFields ?? []).length >
+        0
+      ) {
+        throw new HttpError(400, 'Bad request', { details: 'setup: a field key' });
+      }
       /** An id sent must be one this list already holds: the BFF mints, a caller never chooses. */
       const mint = (units: typeof body.setup.departments, held: StaffSetup['departments']) => {
         const known = new Set(held.map((unit) => unit.id));

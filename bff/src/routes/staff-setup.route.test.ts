@@ -311,6 +311,32 @@ describe('The root chooses which optional fields the company keeps on a person, 
     expect(saved.setup).not.toHaveProperty('numbering');
   });
 
+  it('saves again a setup stored with an own field keyed like a personal item, and refuses a new such key, 400, storing nothing', async () => {
+    const t = await staffTenant(cs);
+    const text = (key: string) => ({ ...licence, key, kind: 'text', options: [] });
+    await t.client.putRecord(
+      t.keys.staffSetup,
+      { departments: [], positions: [], extra: {}, customFields: [text('address')] },
+      null,
+    );
+
+    const again = await t.setup({ customFields: [text('address'), text('street')] });
+    expect(again.setup.customFields?.map((field) => field.key)).toEqual(['address', 'street']);
+    expect((await t.rootCall.get('/api/staff-setup')).json()).toEqual(again);
+
+    const refused = await t.rootCall.send('PUT', '/api/staff-setup', {
+      setup: {
+        departments: [],
+        positions: [],
+        extra: {},
+        customFields: [text('address'), text('birthDate')],
+      },
+      version: again.version,
+    });
+    expect(refused.statusCode).toBe(400);
+    expect((await t.rootCall.get('/api/staff-setup')).json()).toEqual(again);
+  });
+
   it('refuses a field of no known kind, a key a built-in field holds or one used twice, a choice with no options, and a numbering that makes no code, 400, and stores nothing', async () => {
     const t = await staffTenant(cs);
     const saved = await t.setup({ customFields: [licence] });
