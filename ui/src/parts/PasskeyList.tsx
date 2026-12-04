@@ -10,7 +10,7 @@ import { passkeyName } from '../passkeys';
 import { RemovePasskeyDialog } from './RemovePasskeyDialog';
 import { RenamePasskeyDialog } from './RenamePasskeyDialog';
 
-/** A person's or an operator's passkeys as one list on `RecordList`: each by its name (the one in use tagged), the day added and the day last used (a table's two columns; a row and a card say the last use under the name, where there is no column), and a menu of Rename (in a dialog) and Remove (asked in a bottom sheet on a phone, a dialog above it). The page does the saving and the removing, the touch included: `onRename` rejects where it could not keep the name, `onRemove` answers once it has tried and says by itself how it went. `removal` is the area's own words for the question. */
+/** A person's or an operator's passkeys as one list on `RecordList`: each by its name (the one in use tagged), the day added and the day last used (a table's two columns; a row and a phone’s row say the last use under the name, where there is no column), and a menu of Rename (in a dialog) and Remove (asked in a bottom sheet on a phone, a dialog above it). The page does the saving and the removing, the touch included: `onRename` rejects where it could not keep the name, `onRemove` answers once it has tried and says by itself how it went. `removal` is the area's own words for the question. */
 export function PasskeyList({
   passkeys,
   busy,
@@ -79,7 +79,7 @@ export function PasskeyList({
         widths={widths}
         onWidths={onWidths}
         words={{
-          person: t('passkey.colKey'),
+          name: t('passkey.colKey'),
           status: '',
           acts: t('staff.colActs'),
           menu: t('person.moreActs'),

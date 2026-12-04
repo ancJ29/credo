@@ -97,7 +97,7 @@ export function StaffRecords({ plain }: { plain?: boolean }) {
   return (
     <RecordList
       words={{
-        person: t('staff.colPerson'),
+        name: t('staff.colPerson'),
         status: t('staff.colStatus'),
         acts: t('staff.colActs'),
         menu: t('person.moreActs'),

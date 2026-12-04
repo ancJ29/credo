@@ -170,6 +170,50 @@ describe('ActionMenu', () => {
     expect(change).toHaveBeenLastCalledWith(false);
   });
 
+  it('a bare menu is the sheet alone: no button, open as its parent says at any width, each act closing it, and the dangers last', async () => {
+    atWidth('wide');
+    const onChange = vi.fn();
+    const rename = vi.fn();
+    const { rerender } = draw(
+      <ActionMenu
+        bare
+        label="Row menu"
+        opened={false}
+        onChange={onChange}
+        acts={[
+          { label: 'Delete', onClick: vi.fn(), danger: true },
+          { label: 'Rename', onClick: rename },
+        ]}
+      />,
+    );
+    expect(screen.queryByRole('button')).toBeNull();
+    expect(screen.queryByRole('dialog')).toBeNull();
+
+    rerender(
+      <ActionMenu
+        bare
+        label="Row menu"
+        opened
+        onChange={onChange}
+        acts={[
+          { label: 'Delete', onClick: vi.fn(), danger: true },
+          { label: 'Rename', onClick: rename },
+        ]}
+      />,
+    );
+    const sheet = within(await screen.findByRole('dialog'));
+    expect(sheet.getByText('Row menu')).toBeDefined();
+    expect(
+      sheet
+        .getAllByRole('button')
+        .map((row) => row.textContent)
+        .filter((words) => words === 'Rename' || words === 'Delete'),
+    ).toEqual(['Rename', 'Delete']);
+    await userEvent.click(sheet.getByRole('button', { name: 'Rename' }));
+    expect(onChange).toHaveBeenCalledWith(false);
+    expect(rename).toHaveBeenCalledOnce();
+  });
+
   it('review break 5: drawn in a frame whose window is a phone’s, it is the phone’s bottom-sheet button though the page’s window is a PC’s', () => {
     const { body, leave } = drawInFrame(
       <ActionMenu label="More" acts={[{ label: 'Rename', onClick: vi.fn() }]} />,

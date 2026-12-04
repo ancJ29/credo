@@ -111,7 +111,7 @@ export function OperatorsPage({
         widths={columns?.widths}
         onWidths={columns?.keep}
         words={{
-          person: t('team.colName'),
+          name: t('team.colName'),
           status: t('team.colState'),
           acts: t('staff.colActs'),
           menu: t('person.moreActs'),

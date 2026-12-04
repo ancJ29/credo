@@ -10,11 +10,12 @@ import {
   WEIGHTS,
   WIDE_QUERY,
 } from '../../design-system/tokens';
-import { ActionButton } from '../atoms/ActionButton';
 import { ActionMenu, type MenuAct } from '../atoms/ActionMenu';
 import { IconAction } from '../atoms/IconAction';
+import type { RowAct } from '../atoms/ListRow';
 import { useMatches } from '../atoms/useMatches';
 import { DataTable, type Column } from '../molecules/DataTable';
+import { GroupedList, type RowGroup } from '../molecules/GroupedList';
 
 // A quick act of a record: its words and icon, what it does, and whether it is the record’s main act (the filled one).
 export type RecordAct = { label: string; icon: ReactNode; onClick: () => void; main?: boolean };
@@ -22,7 +23,20 @@ export type RecordAct = { label: string; icon: ReactNode; onClick: () => void; m
 // A cell of the table: one line of words, or several (the first plain, the others dimmed).
 export type Cell = string | string[];
 
-// One record of the list: its key; the lead (the avatar), the title with what pressing it does (open the quick view; none leaves the title plain words), tags and the subtitle (a code) that name it; the lines a row or card says under the title; the table’s other cells; its status (none in any record leaves the table no status column); its quick acts; the address that calls it (`tel:` and the number); and the acts of its menu.
+// What a record's phone row says where it differs from its other forms, all of it: the lead, the line (or the placeholder said where it is empty), the tag, the acts a left swipe shows and what a press does.
+export type PhoneRow = {
+  lead?: ReactNode;
+  line?: string;
+  placeholder?: string;
+  tag?: ReactNode;
+  acts: RowAct[];
+  onOpen: () => void;
+};
+
+// One group of a phone's list: its key, the header's words (none draws no header) and the keys of its records in order.
+export type RecordGroup = { key: string; title?: string; keys: string[] };
+
+// One record of the list: its key; the lead (the avatar), the title with what pressing it does (open the quick view; none leaves the title plain words), tags and the subtitle (a code) that name it; the lines a row or a phone's row says under the title; the table’s other cells; its status (none in any record leaves the table no status column); its quick acts; the address that calls it (`tel:` and the number); and the acts of its menu.
 export type RecordItem = {
   key: string;
   lead?: ReactNode;
@@ -36,42 +50,43 @@ export type RecordItem = {
   quick: RecordAct[];
   call?: string;
   menu: MenuAct[];
+  row?: PhoneRow;
 };
 
 // The words the list says for itself: the table’s three own headings, and the names of the menu button and the call.
 export type RecordWords = {
-  person: string;
+  name: string;
   status: string;
   acts: string;
   menu: string;
   call: string;
 };
 
-// The table's own columns start at these widths (px) whatever the rows hold, so a list's two views line up; the person's has room for a full name beside its avatar and never goes under its least.
+// The table's own columns start at these widths (px) whatever the rows hold, so a list's two views line up; the name's has room for a full name beside its avatar and never goes under its least.
 const PERSON_WIDTH = 200;
 const PERSON_LEAST = 190;
 const STATUS_WIDTH = 140;
 const ACTS_WIDTH = 135;
 
-/** The records of a list at every width: from 1200 a table (the person, the columns it is given, the status and the quick acts as icons), from 768 one row a record, below 768 one card a record. A row keeps the first quick act and the card draws it too, in words only for a main act (any other is an icon with its name as the tooltip, as at every width); the others join the top of the menu. Each record gives its parts and the list places them, in the same order at every width; a note under the list says what is shown, and a `foot` (the count shown over the whole and the clear of what narrows it) comes before it. In the table a column may carry a control after its heading (a column menu), the person’s being `personControl`, and a list given `onWidths` lets each column be resized, the page keeping the `widths` on this device only, by each column’s `id` where it has one, so a language switch keeps them. */
+/** The records of a list at every width: from 1200 a table (the name, the columns it is given, the status and the quick acts as icons), from 768 one row a record, below 768 plain rows (`GroupedList`), one a record, under the headers of `groups` where it is given them (none: one group with no header). A row of the tablet keeps the first quick act, the others joining the top of the menu. A phone's row says the record's lead, its title, its first line and its tag (else its status); a record with a press opens on it, its quick acts and its call on a left swipe, and one with none opens on a press its acts (the quick acts, then the menu, the dangers last in their tone) in a bottom sheet. A record's own `row` says its phone row where it says other than that. Each record gives its parts and the list places them, in the same order at every width; a note under the list says what is shown. In the table a column may carry a control after its heading (a column menu), the name's being `nameControl`, and a list given `onWidths` lets each column be resized, the page keeping the `widths` on this device only, by each column’s `id` where it has one, so a language switch keeps them. */
 export function RecordList({
   words,
   columns,
-  personControl,
+  nameControl,
+  groups,
   widths,
   onWidths,
   items,
   note,
-  foot,
 }: {
   words: RecordWords;
   columns: Column[];
-  personControl?: ReactNode;
+  nameControl?: ReactNode;
+  groups?: RecordGroup[];
   widths?: () => Record<string, number>;
   onWidths?: (widths: Record<string, number>) => void;
   items: RecordItem[];
   note?: string[];
-  foot?: ReactNode;
 }) {
   const [node, watch] = useState<HTMLDivElement | null>(null);
   const phone = useMatches(node, PHONE_QUERY);
@@ -135,8 +150,8 @@ export function RecordList({
         columns={[
           {
             id: 'person',
-            heading: words.person,
-            control: personControl,
+            heading: words.name,
+            control: nameControl,
             width: PERSON_WIDTH,
             least: PERSON_LEAST,
           },
@@ -205,79 +220,48 @@ export function RecordList({
       ))}
     </Paper>
   );
-  const cards = (
-    <Stack gap="xs">
-      {items.map((item) => (
-        <Paper
-          key={item.key}
-          data-testid="record"
-          withBorder
-          p={SPACING.md}
-          style={{ borderColor: ROLES.border }}
-        >
-          <Stack gap={SPACING.sm}>
-            <Group gap="sm" wrap="nowrap" align="flex-start" justify="space-between">
-              <Group gap="sm" wrap="nowrap" align="flex-start" miw={0}>
-                {item.lead}
-                <Stack gap={2}>
-                  {name(item)}
-                  {item.lines.map((line, row) => (
-                    <Text key={row} {...TYPE.caption}>
-                      {line}
-                    </Text>
-                  ))}
-                </Stack>
-              </Group>
-              {menuFor(item, 1)}
-            </Group>
-            <Divider />
-            <Group gap="xs" wrap="wrap" justify="space-between">
-              {item.status}
-              <Group gap="xs" wrap="wrap">
-                {item.quick.slice(0, 1).map(({ label, icon: mark, onClick, main }) =>
-                  main ? (
-                    <ActionButton
-                      key={label}
-                      meaning="main"
-                      icon={mark}
-                      onClick={onClick}
-                      describedBy={nameId(item.key)}
-                    >
-                      {label}
-                    </ActionButton>
-                  ) : (
-                    <IconAction
-                      key={label}
-                      framed
-                      label={label}
-                      icon={mark}
-                      onClick={onClick}
-                      describedBy={nameId(item.key)}
-                    />
-                  ),
-                )}
-                {item.call !== undefined && (
-                  <IconAction
-                    framed
-                    label={words.call}
-                    icon={<IconPhone size={ICON_SIZES.button} />}
-                    href={item.call}
-                  />
-                )}
-              </Group>
-            </Group>
-          </Stack>
-        </Paper>
-      ))}
-    </Stack>
-  );
+  // One record as a phone's row: its own `row` where it has one, else its lead, title, first line and tag (else status), its quick acts and call on a swipe when a press opens it, or a press that opens its acts in the sheet.
+  const rowOf = (item: RecordItem) => {
+    if (item.row) return { key: item.key, name: item.title, ...item.row };
+    const swipe: RowAct[] = [
+      ...(item.onOpen
+        ? item.quick.map(({ label, icon: mark, onClick }) => ({ label, icon: mark, onClick }))
+        : []),
+      ...(item.call === undefined
+        ? []
+        : [{ label: words.call, icon: <IconPhone size={ICON_SIZES.button} />, href: item.call }]),
+    ];
+    return {
+      key: item.key,
+      lead: item.lead,
+      name: item.title,
+      line: item.lines[0],
+      tag: item.tags ?? item.status,
+      acts: swipe,
+      onOpen: item.onOpen ?? (() => setMenuOpen(item.key)),
+    };
+  };
+  const byKey = new Map(items.map((item) => [item.key, item]));
+  const phoneGroups: RowGroup[] = (
+    groups ?? [{ key: 'all', keys: items.map(({ key }) => key) }]
+  ).map(({ key, title, keys }) => ({
+    key,
+    title,
+    rows: keys.map((each) => rowOf(byKey.get(each)!)),
+  }));
+  // The record whose acts the phone's sheet shows: one with no press and no row of its own.
+  const sheeted = items.find(({ key, onOpen, row }) => key === menuOpen && !onOpen && !row);
   return (
     <Stack ref={watch} gap="xs">
-      {phone ? cards : wide ? table : rows}
-      {foot && (
-        <Group justify="space-between" gap="xs">
-          {foot}
-        </Group>
+      {phone ? <GroupedList groups={phoneGroups} /> : wide ? table : rows}
+      {phone && sheeted && (
+        <ActionMenu
+          bare
+          label={words.menu}
+          acts={menuOf(sheeted, 0)}
+          opened
+          onChange={() => setMenuOpen(null)}
+        />
       )}
       {note && note.length > 0 && (
         <Group justify="space-between" gap="xs">
