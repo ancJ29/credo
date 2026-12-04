@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -349,5 +350,67 @@ func TestAVersionOneFileOpensAtTwoWithItsRecords(t *testing.T) {
 	if again, err := sqlitedb.Open(path, Schema, Version, Steps); err == nil {
 		again.Close()
 		t.Error("a file at version 3 opened")
+	}
+}
+
+// A file carried up by Steps[1] gives each list that holds a record a fresh tag, so a copy held
+// at "" cannot answer "no change" over its records: a key's list is up to its last dot, a key
+// with no dot has none, and two step-ups of one file give different tags.
+func TestAVersionOneFileStepsUpWithAFreshTagForEachListItHolds(t *testing.T) {
+	dir := t.TempDir()
+	seed := filepath.Join(dir, "seed.db")
+	oldSchema, _, _ := strings.Cut(Schema, "-- One row a list")
+	old, err := sqlitedb.Open(seed, oldSchema, 1, nil)
+	if err != nil {
+		t.Fatalf("open v1: %v", err)
+	}
+	for _, row := range [][2]string{{"svc", "a.b.c"}, {"svc", "a.b.d"}, {"svc", "x.y"}, {"svc", "nodot"}, {"other", "a.b.c"}} {
+		if _, err := old.Exec(`INSERT INTO records (service_code, key, data) VALUES (?, ?, '{}')`, row[0], row[1]); err != nil {
+			t.Fatalf("seed: %v", err)
+		}
+	}
+	old.Close()
+	bytes, err := os.ReadFile(seed)
+	if err != nil {
+		t.Fatalf("read the seed: %v", err)
+	}
+
+	tags := func(name string) map[string]string {
+		path := filepath.Join(dir, name)
+		if err := os.WriteFile(path, bytes, 0o600); err != nil {
+			t.Fatalf("copy: %v", err)
+		}
+		db, err := sqlitedb.Open(path, Schema, Version, Steps)
+		if err != nil {
+			t.Fatalf("carry up: %v", err)
+		}
+		defer db.Close()
+		s := New(db)
+		got := map[string]string{}
+		for _, list := range [][2]string{{"svc", "a.b."}, {"svc", "x."}, {"svc", "a."}, {"svc", ""}, {"other", "a.b."}} {
+			tag, err := s.ListTag(context.Background(), list[0], list[1])
+			if err != nil {
+				t.Fatalf("ListTag %v: %v", list, err)
+			}
+			got[list[0]+"/"+list[1]] = tag
+		}
+		return got
+	}
+	first, second := tags("one.db"), tags("two.db")
+	for _, held := range []string{"svc/a.b.", "svc/x.", "other/a.b."} {
+		if first[held] == "" {
+			t.Errorf("list %s has no tag after the step", held)
+		}
+		if first[held] == second[held] {
+			t.Errorf("list %s has the same tag after two step-ups: %q", held, first[held])
+		}
+	}
+	if first["svc/a.b."] == first["other/a.b."] || first["svc/a.b."] == first["svc/x."] {
+		t.Errorf("two lists share a tag: %v", first)
+	}
+	for _, none := range []string{"svc/a.", "svc/"} {
+		if first[none] != "" {
+			t.Errorf("list %s holds no record but has tag %q", none, first[none])
+		}
 	}
 }

@@ -52,7 +52,7 @@ The whole schema is three `STRICT` tables — `services(code, hashed_access_key)
 timestamps, no indexes beyond the primary keys: the schema is applied to a file with no tables, stamped
 `user_version = 2`, and a file at version 1 is carried up by the one step in `store.Steps` (adding
 `list_tags`); a file at a newer version stops the process at start-up
-([`open.go#L66`](../services/c-storage/internal/sqlitedb/open.go#L66)).
+([`open.go#L67`](../services/c-storage/internal/sqlitedb/open.go#L67)).
 
 **What a tenant is — and where it is not.** A client is a tenant, its records sit under its minted
 id, the key layout has one home, and **c-storage has no concept of a tenant at all**, so separation

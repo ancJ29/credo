@@ -1,6 +1,6 @@
 import { PERMISSIONS, type PermissionId, recordKeys } from '@credo/shared';
 import { describe, expect, it } from 'vitest';
-import { staffPeople, versionOf, type Viewer } from './copies';
+import { listVersionOf, staffPeople, versionOf, type Viewer } from './copies';
 import { type RecordStore, tenantStorage } from './records';
 
 const TENANT = '3f2c1d4e-5a6b-4c7d-8e9f-0a1b2c3d4e5f';
@@ -49,7 +49,7 @@ function company(records: Record<string, unknown>, tags: Record<string, string> 
     putRecord: () => Promise.resolve('saved'),
     removeRecord: () => Promise.resolve('removed'),
   };
-  return { asked, storage: tenantStorage(store, TENANT) };
+  return { asked, store, storage: tenantStorage(store, TENANT) };
 }
 
 const can = (...ids: PermissionId[]) =>
@@ -111,10 +111,32 @@ describe('the version of the staff copy', () => {
       await version({}, VIEWER, 'b2'),
     ];
     expect(new Set([base, ...moved]).size).toBe(9);
+    // the same lists under another company's id are not the same copy
+    const other = tenantStorage(company({}).store, '0a1b2c3d-5a6b-4c7d-8e9f-3f2c1d4e5f60');
+    expect((await versionOf(other, VIEWER, 'b1')).version).not.toBe(base);
     // two tags swapped between the lists are not the same state
     expect(
       await version({ tags: { [keys.employeePrefix]: 'x', [keys.userPrefix]: 'y' } }),
     ).not.toBe(await version({ tags: { [keys.employeePrefix]: 'y', [keys.userPrefix]: 'x' } }));
+  });
+
+  it('is read before the answer, and the answer lists no list the version did not read and reads no record but the setup’s three', async () => {
+    const [a] = [PERSON(1)];
+    const { asked, storage } = company({
+      [keys.employee(a.id)]: a,
+      [keys.user('emp-1')]: SIGN_IN(a.id),
+    });
+    const { setup } = await versionOf(storage, VIEWER, 'b1');
+    const afterVersion = asked.length;
+    await staffPeople(storage, { setup: setup.setup, sees: true });
+    const tagged = asked.filter((call) => call.startsWith('tag ')).map((c) => c.slice(4));
+    const listed = asked.slice(afterVersion).map((c) => c.replace(/^list /, ''));
+    expect(asked.slice(afterVersion).every((call) => call.startsWith('list '))).toBe(true);
+    expect(listed.sort()).toEqual(tagged.sort());
+    const setupKeys = [keys.staffSetup, keys.staffSwitches, keys.signInMethods].map(
+      (k) => `get ${k}`,
+    );
+    expect(asked.filter((call) => call.startsWith('get ')).sort()).toEqual(setupKeys.sort());
   });
 
   it('uses the setup the caller has just read and reads none itself', async () => {
@@ -132,6 +154,29 @@ describe('the version of the staff copy', () => {
     expect(setup).toBe(handed);
     expect(asked.filter((call) => call.startsWith('get'))).toEqual([]);
     expect(given).not.toBe(await version());
+  });
+});
+
+describe('the version of a list copy', () => {
+  it('names the company, the kind, the list read and the build, and no other', async () => {
+    const { store } = company({}, { [keys.customerPrefix]: 'c1' });
+    const other = '0a1b2c3d-5a6b-4c7d-8e9f-3f2c1d4e5f60';
+    const at = (
+      tenant: string,
+      kind: 'customers' | 'products',
+      list: 'customerPrefix' | 'productPrefix',
+      build = 'b1',
+    ) => listVersionOf(tenantStorage(store, tenant), kind, recordKeys.tenant(tenant)[list], build);
+    const base = await at(TENANT, 'customers', 'customerPrefix');
+    expect(base).toMatch(/^[0-9a-f]{64}$/);
+    expect(await at(TENANT, 'customers', 'customerPrefix')).toBe(base);
+    const moved = [
+      await at(other, 'customers', 'customerPrefix'),
+      await at(TENANT, 'products', 'customerPrefix'),
+      await at(TENANT, 'customers', 'productPrefix'),
+      await at(TENANT, 'customers', 'customerPrefix', 'b2'),
+    ];
+    expect(new Set([base, ...moved]).size).toBe(5);
   });
 });
 
