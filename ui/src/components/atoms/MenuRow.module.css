@@ -33,7 +33,11 @@
   color: var(--mantine-color-dimmed);
 }
 
-/* A row whose next row is not its next sibling (a menu's dropdown stands between): its own line below. */
+/* A row that may be hidden (a width hides it, but it stays a sibling): its own line below, and the row after it draws no line above, so a hidden row leaves no line. */
 .below {
   border-bottom: 1px solid var(--mantine-color-default-border);
+}
+
+.below + .row {
+  border-top: 0;
 }
