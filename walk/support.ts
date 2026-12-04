@@ -16,10 +16,10 @@ export const userMenuRow = (page: Page, name: string, exact = false): Locator =>
 /** Whether the page is drawn at a phone's width (below 768): the lists draw plain rows there, no table, card or ⋯. */
 const onPhone = (page: Page): boolean => (page.viewportSize()?.width ?? WIDTHS.pc) < WIDTHS.tablet;
 
-/** A list record whatever the width draws it as: a table row (from 1200), a row (from 768) or, on a phone, the plain row's button, found by a text it holds. */
+/** A list record whatever the width draws it as: a table row (from 1200), a row (from 768) or, on a phone, the plain row's button, found by its whole name. */
 export const recordWith = (page: Page, text: string): Locator =>
   onPhone(page)
-    ? page.getByRole('button', { name: text })
+    ? page.getByRole('button', { name: text, exact: true })
     : page.locator('tr, [data-testid="record"]').filter({ hasText: text });
 
 /** One match for each record a list draws at this width: the record's ⋯ from 768, its plain row's button on a phone (a row of a group, a `section` of `GroupedList`). */

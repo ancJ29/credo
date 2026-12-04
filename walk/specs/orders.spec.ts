@@ -228,11 +228,11 @@ async function idOf(page: Page, headers: Record<string, string>) {
   return listed.orders.find((one) => one.number === draft.number)!.id;
 }
 
-/** An order or a request of a list by its number: the number's link from 768, the plain row named by it on a phone. */
+/** An order or a request of a list by its number: the number's link from 768, the plain row whose name starts with it on a phone. */
 const numbered = (page: Page, number: string) =>
   page
     .getByRole('link', { name: number, exact: true })
-    .or(page.getByRole('button', { name: number }));
+    .or(page.getByRole('button', { name: new RegExp(`^${number} · `) }));
 
 async function walk(page: Page, language: Language, width: number) {
   const at = (screen: string) => shot(page, screen, language, width);

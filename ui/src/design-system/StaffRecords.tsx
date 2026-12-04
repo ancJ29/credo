@@ -66,6 +66,20 @@ function useSampleRecords(plain?: boolean): RecordItem[] {
       ),
       quick,
       call: `tel:${person.phone.replace(/\s/g, '')}`,
+      // The phone's row, as the staff list gives it: the status switch is never its tag (a switch inside the row's button), a press opens the person, a left swipe shows the QR code and the call.
+      row: {
+        lead: <PersonAvatar name={person.name} letters={avatarLetters(person.name)} place="row" />,
+        line: [short, words.departmentValue].filter(Boolean).join(' · '),
+        acts: [
+          quick[0],
+          {
+            label: t('staff.call'),
+            icon: <IconPhone size={ICON_SIZES.button} />,
+            href: `tel:${person.phone.replace(/\s/g, '')}`,
+          },
+        ],
+        onOpen: NOTHING,
+      },
       menu: [
         {
           label: t('staff.viewQuick'),
@@ -87,7 +101,7 @@ function useSampleRecords(plain?: boolean): RecordItem[] {
   });
   // Plain titles: no press on a title and no status, as a list that only reads draws its records.
   return plain
-    ? records.map(({ onOpen: _press, status: _status, ...rest }) => ({ ...rest }))
+    ? records.map(({ onOpen: _press, status: _status, row: _row, ...rest }) => ({ ...rest }))
     : records;
 }
 

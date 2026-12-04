@@ -43,7 +43,7 @@ is [Before a new screen](../docs/conventions/code.md#before-a-new-screen).
   every screen is named by `await at('…')`, and no `toHaveScreenshot` or tolerance appears.
 - **WK4 · holds · reader:** a textbox or a label is found by `exactly(words.…)`, the whole label with
   an optional star; a button by `exact: true`. A list's record is found by its name at every width
-  (`RecordList`'s table, row and card and `GroupedList`'s phone row all draw the name as a button named by the name
+  (`RecordList`'s table and row and `GroupedList`'s phone row all draw the name as a button named by the name
   alone): `page.getByRole('button', { name: exactly(name) })`; a record whose title opens nothing is plain words,
   `page.getByText(name, { exact: true })`. Never `.first()` over a cell's text or a `data-testid`. `piece-2.spec.ts` and `lists.spec.ts` still
   hold plain names, which match longer labels too; this binds the next file. Eight specs hold
