@@ -46,8 +46,12 @@ const ORDERS: QueryKey[] = [
 const CLIENTS: QueryKey[] = [['clients'], ['clients-boxes']];
 const OPERATORS: QueryKey[] = [['operators']];
 
-/** Which reads a write makes stale, by the call's name: what another screen shows after it. */
-const STALE_AFTER: Partial<Record<keyof Api, QueryKey[]>> = {
+/** A call that makes no read stale: a read, or a write whose answer no other screen holds. */
+const NOTHING: QueryKey[] = [];
+
+/** Which reads a call makes stale, by the call's name: what another screen shows after it. Every call
+ * of the api is here, so a new one left off does not compile. */
+const STALE_AFTER = {
   // These answer with the person's doc, which the page puts into the copy.
   addEmployee: PEOPLE_READS,
   saveEmployee: PEOPLE_READS,
@@ -84,7 +88,72 @@ const STALE_AFTER: Partial<Record<keyof Api, QueryKey[]>> = {
   newOperatorLink: OPERATORS,
   operatorPasskeyAdd: [['operator-passkeys']],
   operatorPasskeyRemove: [['operator-passkeys']],
-};
+  // These make no read stale: a read, or a write no other screen reads.
+  getConfig: NOTHING,
+  signIn: NOTHING,
+  signInMethods: NOTHING,
+  passkeyOptions: NOTHING,
+  passkeySignIn: NOTHING,
+  ownPasskeyOptions: NOTHING,
+  ownPasskeys: NOTHING,
+  ownPasskeyRename: NOTHING,
+  personPasskeys: NOTHING,
+  personHistory: NOTHING,
+  personHistoryBy: NOTHING,
+  signUp: NOTHING,
+  listSignUps: NOTHING,
+  approveSignUp: NOTHING,
+  refuseSignUp: NOTHING,
+  signOut: NOTHING,
+  me: NOTHING,
+  saveConfig: NOTHING,
+  savePicture: NOTHING,
+  operatorPasskeyOptions: NOTHING,
+  operatorPasskeySignIn: NOTHING,
+  operatorJoinOptions: NOTHING,
+  operatorJoin: NOTHING,
+  operatorSignOut: NOTHING,
+  operatorMe: NOTHING,
+  operatorServices: NOTHING,
+  operatorBoxes: NOTHING,
+  operatorPasskeys: NOTHING,
+  operatorPasskeyConfirmOptions: NOTHING,
+  operatorPasskeyAddOptions: NOTHING,
+  operatorPasskeyRename: NOTHING,
+  listOperators: NOTHING,
+  getStaffSwitches: NOTHING,
+  setStaffSwitches: NOTHING,
+  getClientSignInMethods: NOTHING,
+  setClientSignInMethods: NOTHING,
+  listClients: NOTHING,
+  getStaffSetup: NOTHING,
+  listEmployees: NOTHING,
+  getEmployee: NOTHING,
+  staffCopy: NOTHING,
+  customersCopy: NOTHING,
+  productsCopy: NOTHING,
+  listCustomers: NOTHING,
+  getCustomer: NOTHING,
+  saveCustomer: NOTHING,
+  addCustomer: NOTHING,
+  listProducts: NOTHING,
+  getProduct: NOTHING,
+  saveProduct: NOTHING,
+  addProduct: NOTHING,
+  listOrders: NOTHING,
+  getOrder: NOTHING,
+  listDeliveries: NOTHING,
+  getDelivery: NOTHING,
+  myDeliveries: NOTHING,
+  askPhotoAddress: NOTHING,
+  getDeliveryPhoto: NOTHING,
+  listReconciliations: NOTHING,
+  listDrivers: NOTHING,
+  issueQr: NOTHING,
+  signInQr: NOTHING,
+  changePassword: NOTHING,
+  getPhoto: NOTHING,
+} satisfies Record<keyof Api, QueryKey[]>;
 
 /** The writes made away from a list that change what it draws and answer none of its docs: the staff
  * setup and the three imports. The copy is emptied, not marked, so the list never draws the old one
@@ -103,7 +172,7 @@ export function withStaleMarks(api: Api, client: QueryClient): Api {
     get(target, name: string, receiver) {
       const call = Reflect.get(target, name, receiver) as (...args: unknown[]) => unknown;
       const keys = STALE_AFTER[name as keyof Api];
-      if (!keys) return call;
+      if (keys.length === 0) return call;
       return async (...args: unknown[]) => {
         try {
           return await call.apply(target, args);
