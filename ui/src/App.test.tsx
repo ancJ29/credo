@@ -490,6 +490,18 @@ describe('the app', () => {
     ]);
   });
 
+  it('4: At a PC the menu toggle’s state is kept on the device', async () => {
+    const { device } = setup({}, signedIn);
+    await screen.findByRole('heading', { level: 2, name: words.nav.orders });
+    expect(device.menuShown()).toBe(true);
+
+    await userEvent.click(screen.getByRole('button', { name: words.nav.hideMenu }));
+    expect(device.menuShown()).toBe(false);
+
+    await userEvent.click(screen.getByRole('button', { name: words.nav.showMenu }));
+    expect(device.menuShown()).toBe(true);
+  });
+
   it('18: The root’s user menu lists Passkeys after Change password, and it opens the list', async () => {
     setup({}, signedIn);
 

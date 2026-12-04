@@ -1802,9 +1802,13 @@ describe('The root deletes a person, after a check: they are gone from every lis
     const again = await t.rootCall.send('POST', employeeRoutes.delete(gone.id), {
       version: gone.version,
     });
-    const never = await t.rootCall.send('POST', employeeRoutes.delete('no-such-person'), {
-      version: gone.version,
-    });
+    const never = await t.rootCall.send(
+      'POST',
+      employeeRoutes.delete('7f0c9a52-5b2e-4a39-9d5f-0c6a8e1b2d39'),
+      {
+        version: gone.version,
+      },
+    );
 
     expect(again.statusCode).toBe(404);
     expect(again.json()).toMatchObject({ details: EMPLOYEE_DELETED });

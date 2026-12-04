@@ -37,13 +37,14 @@ export function MenuRow({
       )}
     </>
   );
+  const rowClass = hiddenFrom ? `${classes.row} ${classes.below}` : classes.row;
   return to ? (
-    <UnstyledButton component={Link} to={to} className={classes.row} hiddenFrom={hiddenFrom}>
+    <UnstyledButton component={Link} to={to} className={rowClass} hiddenFrom={hiddenFrom}>
       {words}
     </UnstyledButton>
   ) : (
     <UnstyledButton
-      className={classes.row}
+      className={rowClass}
       hiddenFrom={hiddenFrom}
       aria-haspopup={opens}
       onClick={onClick}

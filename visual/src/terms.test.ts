@@ -34,11 +34,20 @@ const KEPT: { term: string; at: string; why: string }[] = [
     at: 'walks.admin-lists.title',
     why: "a company's own customers, the walk of their list and import",
   },
-  {
+  ...[
+    'lists-1-customers',
+    'lists-4-customers-added',
+    'lists-10-customer',
+    'lists-11-customer-no-note',
+    'lists-14-customer-saved',
+    'lists-15-customer-conflict',
+    'lists-18-customer-new',
+    'lists-21-customer-added',
+  ].map((screen) => ({
     term: OWN_CUSTOMER,
-    at: 'walks.lists-',
-    why: "a company's own customers, the screens of their list, page, note, add and import",
-  },
+    at: `walks.${screen}.sentence`,
+    why: "a company's own customers, the screen of their list, page, note, add or import",
+  })),
   {
     term: OWN_CUSTOMER,
     at: 'walks.orders-1-list',
