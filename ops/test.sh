@@ -361,7 +361,7 @@ bucket_guard() {
 deploy_role_guard() {
   local got want
   got=$(jq -r '.Resources.DeployRole.Properties.Policies[0].PolicyDocument.Statement[] | .Action | if type == "array" then .[] else . end' "$1" | sort | tr '\n' ' ')
-  want='cloudformation:DescribeStacks cloudfront:GetDistributionConfig ec2-instance-connect:OpenTunnel ec2-instance-connect:SendSSHPublicKey ec2:DescribeInstanceConnectEndpoints ec2:DescribeInstances ec2:DescribeInternetGateways ec2:DescribeSecurityGroups ec2:DescribeSubnets ec2:DescribeVpcs ec2:GetSecurityGroupsForVpc lambda:GetFunctionConfiguration lambda:UpdateFunctionCode lambda:UpdateFunctionConfiguration s3:GetBucketPolicy s3:GetBucketPublicAccessBlock s3:ListBucket s3:PutObject '
+  want='cloudformation:DescribeStacks cloudfront:GetDistributionConfig ec2-instance-connect:OpenTunnel ec2-instance-connect:SendSSHPublicKey ec2:DescribeInstanceConnectEndpoints ec2:DescribeInstances ec2:DescribeInternetGateways ec2:DescribeSecurityGroups ec2:DescribeSubnets ec2:DescribeVpcs ec2:GetSecurityGroupsForVpc ec2:StartInstances lambda:GetFunctionConfiguration lambda:UpdateFunctionCode lambda:UpdateFunctionConfiguration s3:GetBucketPolicy s3:GetBucketPublicAccessBlock s3:ListBucket s3:PutObject '
   [ "$got" = "$want" ] || die "the deploy role's actions are not the wanted ones: $got"
   must "$1" "a lambda action reaches a function other than Bff" \
     '[.Resources.DeployRole.Properties.Policies[0].PolicyDocument.Statement[] | select(.Action | tostring | contains("lambda:")) | .Resource] | all(. == {"Fn::GetAtt":["Bff","Arn"]})'
@@ -631,8 +631,8 @@ watch_guard() {
     '[.Resources.AlarmCalls, .Resources.AlarmErrors, .Resources.AlarmRefusals] | all(.Properties | .Statistic == "Sum" and .Period == 300 and .EvaluationPeriods == 1 and .Threshold == 1 and .ComparisonOperator == "GreaterThanOrEqualToThreshold" and (.ActionsEnabled | . == null or . == true) and (.DatapointsToAlarm // .EvaluationPeriods) == .EvaluationPeriods)'
   must "$1" "AlarmBox is not Maximum, 60 s, three periods, threshold 1, at or above, switched on, every datapoint counted" \
     '.Resources.AlarmBox.Properties | .Statistic == "Maximum" and .Period == 60 and .EvaluationPeriods == 3 and .Threshold == 1 and .ComparisonOperator == "GreaterThanOrEqualToThreshold" and (.ActionsEnabled | . == null or . == true) and (.DatapointsToAlarm // .EvaluationPeriods) == .EvaluationPeriods'
-  must "$1" "a resource other than the four alarms and the channel acts on Alerts" \
-    '[.Resources | to_entries[] | select(.value.Properties | tostring | test("\"Ref\":\"Alerts\"")) | .key] | sort == ["AlarmBox","AlarmCalls","AlarmErrors","AlarmRefusals","AlertsChannel"]'
+  must "$1" "a resource other than the four alarms, the start alarm and the channel acts on Alerts" \
+    '[.Resources | to_entries[] | select(.value.Properties | tostring | test("\"Ref\":\"Alerts\"")) | .key] | sort == ["AlarmBox","AlarmCalls","AlarmErrors","AlarmRefusals","AlarmStart","AlertsChannel"]'
   # row 2: the calls alarm reads this stack's own API and stage; a 5xx in five minutes; no calls is no failure
   must "$1" "AlarmCalls does not read this stack's API and stage 5xx" \
     '.Resources.AlarmCalls.Properties | .Namespace == "AWS/ApiGateway" and .MetricName == "5xx" and .Dimensions == [{"Name":"ApiId","Value":{"Ref":"Api"}},{"Name":"Stage","Value":{"Ref":"ApiStage"}}]'
@@ -646,8 +646,9 @@ watch_guard() {
   # row 4: the box alarm reads this stack's own box, and a box reporting nothing for three minutes is down
   must "$1" "AlarmBox does not read this stack's box StatusCheckFailed" \
     '.Resources.AlarmBox.Properties | .Namespace == "AWS/EC2" and .MetricName == "StatusCheckFailed" and .Dimensions == [{"Name":"InstanceId","Value":{"Ref":"Box"}}]'
-  must "$1" "AlarmBox does not count three minutes of failed or missing reports as down" \
-    '.Resources.AlarmBox.Properties | .Period == 60 and .EvaluationPeriods == 3 and .Threshold == 1 and .TreatMissingData == "breaching"'
+  # case 19 of docs/plans/2026-11-18-ridge-night-stop.md: a stopped box reports nothing, and the alarm keeps its state through it
+  must "$1" "AlarmBox does not count three minutes of failed reports as down, or does not keep its state through missing data (a stopped box reports none)" \
+    '.Resources.AlarmBox.Properties | .Period == 60 and .EvaluationPeriods == 3 and .Threshold == 1 and .TreatMissingData == "ignore"'
   # row 5: with no Slack IDs the topic and the four alarms stay, the channel and its role go
   must "$1" "HasSlack is not both IDs given" \
     '.Conditions.HasSlack == {"Fn::And":[{"Fn::Not":[{"Fn::Equals":[{"Ref":"SlackWorkspaceId"},"none"]}]},{"Fn::Not":[{"Fn::Equals":[{"Ref":"SlackChannelId"},"none"]}]}]}'
@@ -678,7 +679,7 @@ refuses "  an alarm that sends to a second topic is refused (row 1)" "AlarmError
   watch_guard "$(mut '.Resources.AlarmErrors.Properties.AlarmActions += [{"Ref":"Other"}]')"
 refuses "  an alarm with no return to normal is refused (row 1)" "AlarmBox does not send its return to normal" \
   watch_guard "$(mut 'del(.Resources.AlarmBox.Properties.OKActions)')"
-refuses "  a fifth resource acting on the topic is refused (row 1)" "a resource other than the four alarms and the channel acts on Alerts" \
+refuses "  a fifth resource acting on the topic is refused (row 1)" "a resource other than the four alarms, the start alarm and the channel acts on Alerts" \
   watch_guard "$(mut '.Resources.Extra = {"Type":"AWS::CloudWatch::Alarm","Properties":{"AlarmActions":[{"Ref":"Alerts"}]}}')"
 refuses "  a calls alarm on another stage is refused (row 2)" "AlarmCalls does not read this stack's API and stage" \
   watch_guard "$(mut '.Resources.AlarmCalls.Properties.Dimensions[1].Value = "prod"')"
@@ -694,6 +695,10 @@ refuses "  a box alarm on another instance is refused (row 4)" "AlarmBox does no
   watch_guard "$(mut '.Resources.AlarmBox.Properties.Dimensions[0].Value = "i-0123456789abcdef0"')"
 refuses "  a box alarm that reads missing data as normal is refused (row 4)" "AlarmBox does not count three minutes" \
   watch_guard "$(mut '.Resources.AlarmBox.Properties.TreatMissingData = "notBreaching"')"
+refuses "  a box alarm that reads missing data as down, so each night's stop sends a message, is refused (case 19)" "keep its state through missing data" \
+  watch_guard "$(mut '.Resources.AlarmBox.Properties.TreatMissingData = "breaching"')"
+refuses "  a fifth resource beside the start alarm acting on the topic is refused" "the start alarm and the channel acts on Alerts" \
+  watch_guard "$(mut '.Resources.AlarmNight2 = {"Type":"AWS::CloudWatch::Alarm","Properties":{"AlarmActions":[{"Ref":"Alerts"}]}}')"
 refuses "  a channel made with no Slack IDs is refused (row 5)" "the channel and its role are not both held to HasSlack" \
   watch_guard "$(mut 'del(.Resources.AlertsChannel.Condition)')"
 refuses "  a topic that waits for the IDs is refused (row 5)" "the topic is not made with no Slack IDs" \
@@ -980,14 +985,14 @@ boxes_loop_guard() {
   must "$1" "MoreBoxes is not a CommaDelimitedList that defaults to the word none (a blank is one empty name on AWS)" '.Parameters.MoreBoxes | .Type == "CommaDelimitedList" and .Default == "none"'
   must "$1" "Resources does not hold the one loop, over MoreBoxes, with Name as its identifier" \
     '[.Resources | keys[] | select(startswith("Fn::ForEach::"))] == ["Fn::ForEach::Boxes"] and .Resources["Fn::ForEach::Boxes"][0] == "Name" and .Resources["Fn::ForEach::Boxes"][1] == {"Ref":"MoreBoxes"}'
-  must "$1" "a box in the list is more or less than the home box's instance, records disk, attachment, role and profile" \
-    "$UNNAME"'loopbody("Resources"; "Fn::ForEach::Boxes") | keys == ["Box","BoxProfile","BoxRole","RecordsAttachment","RecordsVolume"]'
+  must "$1" "a box in the list is more or less than the home box's instance, records disk, attachment, role, profile and start schedule" \
+    "$UNNAME"'loopbody("Resources"; "Fn::ForEach::Boxes") | keys == ["Box","BoxProfile","BoxRole","BoxStart","RecordsAttachment","RecordsVolume"]'
   local id what
-  for id in "Box:instance" "RecordsVolume:records disk" "RecordsAttachment:attachment" "BoxRole:role (its path in the copy's bucket included)" "BoxProfile:profile"; do
+  for id in "Box:instance" "RecordsVolume:records disk" "RecordsAttachment:attachment" "BoxRole:role (its path in the copy's bucket included)" "BoxProfile:profile" "BoxStart:start schedule (case 14 of docs/plans/2026-11-18-ridge-night-stop.md)"; do
     what=${id#*:}
     id=${id%%:*}
     must "$1" "a box in the list is not the home box's $what but for its names" \
-      "$UNNAME"'(. | loopbody("Resources"; "Fn::ForEach::Boxes")) as $l | .Resources.'"$id"' as $h | $h != null and $l.'"$id"' == $h'
+      "$UNNAME"'(. | loopbody("Resources"; "Fn::ForEach::Boxes")) as $l | (.Resources.'"$id"' | if . == null then null else del(.Condition) end) as $h | $h != null and $l.'"$id"' == $h'
   done
   # The unnamed reading cannot tell a reference to the box's own neighbour from one to the home box's, so the body
   # holds no plain name of the home box's five, and no path that starts in Box/: a neighbour is reached through Fn::Sub.
@@ -998,17 +1003,17 @@ boxes_loop_guard() {
   must "$1" "a box in the list does not output its id, its address and its records disk, as the home box does but for the names" \
     "$UNNAME"'(. | loopbody("Outputs"; "Fn::ForEach::BoxOutputs")) as $l | $l == {BoxId: .Outputs.BoxId, BoxAddress: .Outputs.BoxAddress, RecordsVolumeId: .Outputs.RecordsVolumeId}'
   must "$1" "HasMoreBoxes is not true for any list but the word none, or a resource or an output of the loop lacks it" \
-    '.Conditions.HasMoreBoxes == {"Fn::Not":[{"Fn::Equals":[{"Fn::Join":["",{"Ref":"MoreBoxes"}]},"none"]}]} and ([.Resources["Fn::ForEach::Boxes"][2][], .Outputs["Fn::ForEach::BoxOutputs"][2][]] | length == 8 and all(.Condition == "HasMoreBoxes"))'
+    '.Conditions.HasMoreBoxes == {"Fn::Not":[{"Fn::Equals":[{"Fn::Join":["",{"Ref":"MoreBoxes"}]},"none"]}]} and ([.Resources["Fn::ForEach::Boxes"][2][], .Outputs["Fn::ForEach::BoxOutputs"][2][]] | length == 9 and all(if .Type == "AWS::Scheduler::Schedule" then .Condition == "HasMoreNight" else .Condition == "HasMoreBoxes" end)) and .Conditions.HasMoreNight == {"Fn::And":[{"Fn::Equals":[{"Ref":"NightStop"},"on"]},{"Fn::Not":[{"Fn::Equals":[{"Fn::Join":["",{"Ref":"MoreBoxes"}]},"none"]}]}]}'
   # case 12's second half: the loop expanded, as AWS reads a list. A blank list is one empty name there, so the empty name, the
   # default and one name are each expanded and set beside the template's own ids.
   must "$1" "the loop expanded for the default (the word none) makes a resource or an output" \
     "$UNNAME"'expand(["none"]) | .r == {} and .o == {}'
   must "$1" "the loop expanded for an empty name makes an id the template already has, or none at all (a blank list would write over the home box)" \
-    "$UNNAME"'home as $h | expand([""]) as $e | ($e.r | keys) as $rk | ($e.o | keys) as $ok | ($rk | length) == 5 and ($ok | length) == 3 and ($rk - $h.r) == $rk and ($ok - $h.o) == $ok'
+    "$UNNAME"'home as $h | expand([""]) as $e | ($e.r | keys) as $rk | ($e.o | keys) as $ok | ($rk | length) == 6 and ($ok | length) == 3 and ($rk - $h.r) == $rk and ($ok - $h.o) == $ok'
   must "$1" "the loop expanded for one name leaves a \${Name} in a string or a name (AWS replaces it only in a name and in an Fn::Sub, so a plain one reaches the stack as written, a role's list condition that matches no prefix)" \
     "$UNNAME"'expand(["b2"]) | [.r, .o | .. | (strings, (objects | keys[])) | select(test("\\$\\{Name\\}"))] == []'
-  must "$1" "the loop expanded for one name makes other than five resources and three outputs, or an id the template already has" \
-    "$UNNAME"'home as $h | expand(["b2"]) as $e | ($e.r | keys) as $rk | ($e.o | keys) as $ok | ($rk | length) == 5 and ($ok | length) == 3 and ($rk - $h.r) == $rk and ($ok - $h.o) == $ok and ($rk | all(endswith("b2")))'
+  must "$1" "the loop expanded for one name makes other than six resources and three outputs, or an id the template already has" \
+    "$UNNAME"'home as $h | expand(["b2"]) as $e | ($e.r | keys) as $rk | ($e.o | keys) as $ok | ($rk | length) == 6 and ($ok | length) == 3 and ($rk - $h.r) == $rk and ($ok - $h.o) == $ok and ($rk | all(endswith("b2")))'
 }
 # lmut <jq program> → a copy of the whole template's JSON, the loop in it, with the program applied
 lmut() {
@@ -1052,7 +1057,15 @@ refuses "  a box in the list whose role reaches the home box's path in the bucke
   boxes_loop_guard "$(lmut '.Resources["Fn::ForEach::Boxes"][2]["MoreBoxRole${Name}"].Properties.Policies[0].PolicyDocument.Statement[0].Resource = {"Fn::Sub":"${CopyBucket.Arn}/Box/*"}')"
 refuses "  a box in the list whose list of the bucket is wider is refused, naming the role" "not the home box's role" \
   boxes_loop_guard "$(lmut '.Resources["Fn::ForEach::Boxes"][2]["MoreBoxRole${Name}"].Properties.Policies[0].PolicyDocument.Statement[1].Condition.StringLike["s3:prefix"] = ["*"]')"
-refuses "  a box in the list with a resource beyond the five is refused" "more or less than" \
+refuses "  a box in the list whose start schedule fires at another hour than the home box's is refused (case 14)" "not the home box's start schedule" \
+  boxes_loop_guard "$(lmut '.Resources["Fn::ForEach::Boxes"][2]["MoreBoxStart${Name}"].Properties.ScheduleExpression = "cron(0 3 * * ? *)"')"
+refuses "  a box in the list whose start schedule starts the home box is refused (case 14)" "reaches the home box by its own name" \
+  boxes_loop_guard "$(lmut '.Resources["Fn::ForEach::Boxes"][2]["MoreBoxStart${Name}"].Properties.Target.Input = {"Fn::Join":["",["{\"InstanceIds\":[\"",{"Ref":"Box"},"\"]}"]]}')"
+refuses "  a box in the list with no start schedule is refused (case 14)" "more or less than" \
+  boxes_loop_guard "$(lmut 'del(.Resources["Fn::ForEach::Boxes"][2]["MoreBoxStart${Name}"])')"
+refuses "  a start schedule of the loop that waits on the list alone, so a stack with the night off adds one, is refused" "lacks it" \
+  boxes_loop_guard "$(lmut '.Resources["Fn::ForEach::Boxes"][2]["MoreBoxStart${Name}"].Condition = "HasMoreBoxes"')"
+refuses "  a box in the list with a resource beyond the six is refused" "more or less than" \
   boxes_loop_guard "$(lmut '.Resources["Fn::ForEach::Boxes"][2]["Extra${Name}"] = {"Type":"AWS::SNS::Topic"}')"
 refuses "  a box in the list that outputs no address is refused, naming the outputs" "does not output its id, its address" \
   boxes_loop_guard "$(lmut 'del(.Outputs["Fn::ForEach::BoxOutputs"][2]["MoreBox${Name}Address"])')"
@@ -1108,6 +1121,63 @@ refuses "  a role that names a box of its own beside the two is refused" "names 
   deploy_boxes_guard "$(mut '.Resources.DeployRole.Properties.Policies[0].PolicyDocument.Statement += [{"Sid":"X","Effect":"Allow","Action":"ec2:DescribeInstances","Resource":{"Fn::Sub":"arn:aws:ec2:*:*:instance/${Box}"}}]')"
 }
 deploy_refusals
+
+echo "== the night stop in the template (cases 13 to 16 and 20 of docs/plans/2026-11-18-ridge-night-stop.md: the start schedule, its group and role, the switch, the alarm)"
+# shellcheck disable=SC2016 # jq programs, in single quotes
+night_guard() {
+  must "$1" "NightStop is not a parameter of on and off that defaults to off" \
+    '.Parameters.NightStop | .Type == "String" and .Default == "off" and .AllowedValues == ["on","off"]'
+  must "$1" "HasNight is not NightStop equal to on" '.Conditions.HasNight == {"Fn::Equals":[{"Ref":"NightStop"},"on"]}'
+  # case 15: a stack with NightStop off holds no schedule, group, start role or start alarm, and these four are all the switch holds
+  must "$1" "a night resource (the group, the start role, the start schedule, the start alarm) is made with NightStop off, or another resource waits on it" \
+    '[.Resources | to_entries[] | select(.value.Condition == "HasNight") | .key] | sort == ["AlarmStart","BoxStart","NightGroup","NightStartRole"]'
+  must "$1" "the night resources are not of the types the plan names" \
+    '.Resources | (.NightGroup.Type == "AWS::Scheduler::ScheduleGroup") and (.NightStartRole.Type == "AWS::IAM::Role") and (.BoxStart.Type == "AWS::Scheduler::Schedule") and (.AlarmStart.Type == "AWS::CloudWatch::Alarm")'
+  must "$1" "the stack does not output NightStop, which the release reads to switch the box's timer" '.Outputs.NightStop.Value == {"Ref":"NightStop"}'
+  # case 13: the schedule fires at 02:00 UTC, 9:00 +07, by EC2's start through the universal target, on this box, at the minute
+  must "$1" "the start schedule does not fire at 02:00 UTC every day, at the minute" \
+    '.Resources.BoxStart.Properties | .ScheduleExpression == "cron(0 2 * * ? *)" and .ScheduleExpressionTimezone == "UTC" and .FlexibleTimeWindow == {"Mode":"OFF"} and .State == "ENABLED"'
+  must "$1" "the start schedule does not call EC2's startInstances on this stack's box, through the night role" \
+    '.Resources.BoxStart.Properties.Target == {"Arn":"arn:aws:scheduler:::aws-sdk:ec2:startInstances","RoleArn":{"Fn::GetAtt":["NightStartRole","Arn"]},"Input":{"Fn::Join":["",["{\"InstanceIds\":[\"",{"Ref":"Box"},"\"]}"]]}}'
+  must "$1" "the start schedule is not in the night group, which it names and waits for" \
+    '.Resources | .BoxStart.Properties.GroupName == .NightGroup.Properties.Name and .BoxStart.DependsOn == "NightGroup"'
+  # case 16: the start role can start this environment's boxes and do nothing else
+  must "$1" "the start role is trusted by anything but EventBridge Scheduler, or not held to this account" \
+    '.Resources.NightStartRole.Properties.AssumeRolePolicyDocument.Statement == [{"Effect":"Allow","Principal":{"Service":"scheduler.amazonaws.com"},"Action":"sts:AssumeRole","Condition":{"StringEquals":{"aws:SourceAccount":{"Ref":"AWS::AccountId"}}}}]'
+  must "$1" "the start role can do more than start this environment's boxes by their Env tag" \
+    '.Resources.NightStartRole.Properties | .ManagedPolicyArns == null and (.Policies | length == 1) and .Policies[0].PolicyDocument.Statement == [{"Sid":"StartOwnBoxes","Effect":"Allow","Action":"ec2:StartInstances","Resource":{"Fn::Sub":"arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:instance/*"},"Condition":{"StringEquals":{"ec2:ResourceTag/Env":{"Ref":"Env"}}}}]'
+  must "$1" "the deploy role's start right is not ec2:StartInstances on this environment's boxes by tag alone" \
+    '[.Resources.DeployRole.Properties.Policies[0].PolicyDocument.Statement[] | select(.Sid == "StartOwnBoxes")] == [{"Sid":"StartOwnBoxes","Effect":"Allow","Action":"ec2:StartInstances","Resource":{"Fn::Sub":"arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:instance/*"},"Condition":{"StringEquals":{"ec2:ResourceTag/Env":{"Ref":"Env"}}}}]'
+  # case 20: a failed start sends one message to the alarms' topic
+  must "$1" "AlarmStart does not read this stack's night group for a failed start (TargetErrorCount, Sum, one period, threshold 1)" \
+    '.Resources.AlarmStart.Properties | .Namespace == "AWS/Scheduler" and .MetricName == "TargetErrorCount" and .Dimensions == [{"Name":"ScheduleGroup","Value":{"Fn::Sub":"credo-${Env}-night"}}] and .Statistic == "Sum" and .Period == 300 and .EvaluationPeriods == 1 and .Threshold == 1 and .ComparisonOperator == "GreaterThanOrEqualToThreshold" and .TreatMissingData == "notBreaching" and (.ActionsEnabled | . == null or . == true)'
+  must "$1" "AlarmStart does not send its alarm and its return to normal to Alerts alone" \
+    '.Resources.AlarmStart.Properties | .AlarmActions == [{"Ref":"Alerts"}] and .OKActions == [{"Ref":"Alerts"}] and .InsufficientDataActions == null'
+  must "$1" "AlarmStart's group is not the one the schedule is in" \
+    '.Resources | .NightGroup.Properties.Name == {"Fn::Sub":"credo-${Env}-night"} and .AlarmStart.Properties.Dimensions[0].Value == .NightGroup.Properties.Name'
+}
+passes "the night stop: the 02:00 UTC start of this stack's boxes, its group, its role and its alarm, all behind NightStop (cases 13, 15, 16, 20)" night_guard "$WORK/env.json"
+refuses "  a start at another hour is refused (case 13)" "does not fire at 02:00 UTC" night_guard "$(mut '.Resources.BoxStart.Properties.ScheduleExpression = "cron(0 3 * * ? *)"')"
+refuses "  a start on a flexible window, which may fire late, is refused (case 13)" "does not fire at 02:00 UTC" night_guard "$(mut '.Resources.BoxStart.Properties.FlexibleTimeWindow = {"Mode":"FLEXIBLE","MaximumWindowInMinutes":60}')"
+refuses "  a start that calls stopInstances is refused (case 13)" "does not call EC2's startInstances" night_guard "$(mut '.Resources.BoxStart.Properties.Target.Arn = "arn:aws:scheduler:::aws-sdk:ec2:stopInstances"')"
+refuses "  a start of an instance of no stack box is refused (case 13)" "does not call EC2's startInstances" night_guard "$(mut '.Resources.BoxStart.Properties.Target.Input = "{\"InstanceIds\":[\"i-0123456789abcdef0\"]}"')"
+refuses "  a start schedule outside the night group is refused (case 13)" "not in the night group" night_guard "$(mut '.Resources.BoxStart.Properties.GroupName = "default"')"
+refuses "  a schedule made with NightStop off is refused (case 15)" "is made with NightStop off" night_guard "$(mut 'del(.Resources.BoxStart.Condition)')"
+refuses "  a group made with NightStop off is refused (case 15)" "is made with NightStop off" night_guard "$(mut 'del(.Resources.NightGroup.Condition)')"
+refuses "  a start role made with NightStop off is refused (case 15)" "is made with NightStop off" night_guard "$(mut 'del(.Resources.NightStartRole.Condition)')"
+refuses "  a start alarm made with NightStop off is refused (case 15)" "is made with NightStop off" night_guard "$(mut 'del(.Resources.AlarmStart.Condition)')"
+refuses "  a night switch that defaults to on is refused (case 15)" "defaults to off" night_guard "$(mut '.Parameters.NightStop.Default = "on"')"
+refuses "  a start role that can also stop is refused (case 16)" "can do more than start" night_guard "$(mut '.Resources.NightStartRole.Properties.Policies[0].PolicyDocument.Statement[0].Action = ["ec2:StartInstances","ec2:StopInstances"]')"
+refuses "  a start role over every instance, not by tag, is refused (case 16)" "can do more than start" night_guard "$(mut 'del(.Resources.NightStartRole.Properties.Policies[0].PolicyDocument.Statement[0].Condition)')"
+refuses "  a start role trusted by another service is refused (case 16)" "trusted by anything but EventBridge Scheduler" night_guard "$(mut '.Resources.NightStartRole.Properties.AssumeRolePolicyDocument.Statement[0].Principal.Service = "ec2.amazonaws.com"')"
+refuses "  a start role with a managed policy is refused (case 16)" "can do more than start" night_guard "$(mut '.Resources.NightStartRole.Properties.ManagedPolicyArns = ["arn:aws:iam::aws:policy/AdministratorAccess"]')"
+refuses "  a deploy role that may also stop is refused (case 16)" "deploy role's start right" night_guard "$(mut '(.Resources.DeployRole.Properties.Policies[0].PolicyDocument.Statement[] | select(.Sid == "StartOwnBoxes") | .Action) = ["ec2:StartInstances","ec2:StopInstances"]')"
+refuses "  a deploy role that starts any instance is refused (case 16)" "deploy role's start right" night_guard "$(mut 'del(.Resources.DeployRole.Properties.Policies[0].PolicyDocument.Statement[] | select(.Sid == "StartOwnBoxes") | .Condition)')"
+refuses "  a start alarm on another metric is refused (case 20)" "does not read this stack's night group" night_guard "$(mut '.Resources.AlarmStart.Properties.MetricName = "InvocationAttemptCount"')"
+refuses "  a start alarm that counts no start as a failure is refused (case 20)" "does not read this stack's night group" night_guard "$(mut '.Resources.AlarmStart.Properties.TreatMissingData = "breaching"')"
+refuses "  a start alarm that sends to a second topic is refused (case 20)" "to Alerts alone" night_guard "$(mut '.Resources.AlarmStart.Properties.AlarmActions += [{"Ref":"Other"}]')"
+# shellcheck disable=SC2016 # jq program, in single quotes
+refuses "  a start alarm on another group than the schedule's is refused (case 20)" "does not read this stack's night group" night_guard "$(mut '.Resources.AlarmStart.Properties.Dimensions[0].Value = {"Fn::Sub":"credo-${Env}-other"}')"
 
 echo "== the box's side of the copy: Litestream's pin, its configuration, the unit, the mount and the move (rows 7 to 12 of docs/plans/2026-11-11-continuous-copy.md)"
 # need <file> <ERE> <what is missing>: dies unless a line of the file matches
@@ -5468,6 +5538,26 @@ MoreRecordsAttachmentb2 (AWS::EC2::VolumeAttachment): Remove, replacement none
 MoreRecordsVolumeb2 (AWS::EC2::Volume): Remove, replacement none" "$(filter changeset-boxremoved.json '[]')"
 check "  and each taken by its own name lets that one through" "MoreBoxRoleb2 (AWS::IAM::Role): Remove, replacement none" \
   "$(filter changeset-boxremoved.json '["MoreBoxb2","MoreBoxProfileb2","MoreRecordsAttachmentb2","MoreRecordsVolumeb2"]')"
+
+# --night on|off (docs/plans/2026-11-18-ridge-night-stop.md, "Scope"): the stack's NightStop; without the flag the stack keeps its own
+night_param() { jq -c '[.[] | select(.ParameterKey == "NightStop")]' "$S/params.json"; }
+FAKE_STACK_EXTRA=',{"ParameterKey":"NightStop","ParameterValue":"on"}' stack_run stack-night-keeps --plan
+check "without --night a stack that holds NightStop keeps it (the previous value is passed)" '[{"ParameterKey":"NightStop","UsePreviousValue":true}]' "$(night_param)"
+stack_run stack-night-nonight --plan
+check "  a stack made before the parameter is passed none, so the template's off stands" '[]' "$(night_param)"
+stack_run stack-night-on --plan --night on
+check "  --night on passes on, the stack's value or none" '[{"ParameterKey":"NightStop","ParameterValue":"on"}]' "$(night_param)"
+FAKE_STACK_EXTRA=',{"ParameterKey":"NightStop","ParameterValue":"on"}' stack_run stack-night-off --plan --night off
+check "  --night off passes off, whatever the stack held" '[{"ParameterKey":"NightStop","ParameterValue":"off"}]' "$(night_param)"
+for bad in maybe '' ON; do
+  stack_run stack-night-bad --plan --night "$bad"
+  check "  --night '$bad' is a usage error before any aws call" "2 gone" "$RC $(file_state "$S/aws.calls")"
+done
+stack_run stack-night-twice --plan --night on --night off
+check "  and two of them are too" 2 "$RC"
+rc=0
+(cd "$E2E/stackrepo" && PATH="$E2E/stackbin:$PATH" bash ops/stack.sh network --night on) >/dev/null 2>&1 </dev/null || rc=$?
+check "  --night on a network stack is a usage error too" 2 "$rc"
 
 # The box taken out takes its copy with it (docs/plans/2026-11-17-move-fixes.md, cases 1, 2 and 6): the stand-in's bucket holds
 # keys under b2, Box and b20, so only the first is the delete's reach.

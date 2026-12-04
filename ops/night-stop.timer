@@ -1,0 +1,14 @@
+# 22:00 +07, which is 15:00 UTC (+07 has no daylight saving; systemd's calendar events take the literal UTC, systemd.time(5)).
+# Not persistent: a box started at night by a push, or by hand, stays up until the next 22:00 and is not stopped for a time it missed.
+# The stack's start schedule is 02:00 UTC, eleven hours after this (ops/test.sh holds both).
+[Unit]
+Description=Stop the box at 22:00 +07, after the proof
+
+[Timer]
+OnCalendar=*-*-* 15:00:00 UTC
+Persistent=false
+AccuracySec=10s
+Unit=night-stop.service
+
+[Install]
+WantedBy=timers.target
