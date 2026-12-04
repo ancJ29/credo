@@ -3,7 +3,7 @@ import { Box, Flex, Group, UnstyledButton } from '@mantine/core';
 import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LanguageFlag } from '../atoms/LanguageFlag';
-import { useMatches } from '../atoms/useMatches';
+import { useMatches } from '../../useMatches';
 import { PRESS_QUERY, TOKENS } from '../../design-system/tokens';
 
 // A language the switch offers, and the name it says for it.

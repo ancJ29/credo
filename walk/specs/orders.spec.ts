@@ -228,6 +228,12 @@ async function idOf(page: Page, headers: Record<string, string>) {
   return listed.orders.find((one) => one.number === draft.number)!.id;
 }
 
+/** An order or a request of a list by its number: the number's link from 768, the plain row named by it on a phone. */
+const numbered = (page: Page, number: string) =>
+  page
+    .getByRole('link', { name: number, exact: true })
+    .or(page.getByRole('button', { name: number }));
+
 async function walk(page: Page, language: Language, width: number) {
   const at = (screen: string) => shot(page, screen, language, width);
   const words = DICTIONARIES[language];
@@ -246,13 +252,13 @@ async function walk(page: Page, language: Language, width: number) {
   };
   /** Today's draft opened from the list of orders, as the office does: the BFF minted its id. */
   const openDraft = async () => {
-    await page.getByRole('link', { name: draft.number, exact: true }).click();
+    await numbered(page, draft.number).click();
     await expect(title(words.orders.orderTitle.replace('{{number}}', draft.number))).toBeVisible();
     await expect(page.getByRole('button', { name: words.orders.saveDraft })).toBeVisible();
   };
   const listed = async (opening: Opening = { path: '/orders' }) => {
     const office = await open(page, language, opening);
-    await expect(page.getByRole('link', { name: draft.number, exact: true })).toBeVisible();
+    await expect(numbered(page, draft.number)).toBeVisible();
     return office;
   };
 
@@ -287,11 +293,11 @@ async function walk(page: Page, language: Language, width: number) {
 
   // 5. Delivery requests: today's, by driver.
   await open(page, language, { path: '/deliveries' });
-  await expect(page.getByRole('link', { name: waiting.number, exact: true })).toBeVisible();
+  await expect(numbered(page, waiting.number)).toBeVisible();
   await at('orders-5-requests');
 
   // 6. A delivery request opened.
-  await page.getByRole('link', { name: waiting.number, exact: true }).click();
+  await numbered(page, waiting.number).click();
   await expect(
     title(words.orders.requestTitle.replace('{{number}}', waiting.number)),
   ).toBeVisible();
@@ -341,7 +347,7 @@ async function walk(page: Page, language: Language, width: number) {
 
   // 11. An order fulfilled, its request delivered.
   await open(page, language, { path: '/orders' });
-  await page.getByRole('link', { name: delivered.order.number, exact: true }).click();
+  await numbered(page, delivered.order.number).click();
   await expect(
     title(words.orders.orderTitle.replace('{{number}}', delivered.order.number)),
   ).toBeVisible();
@@ -350,7 +356,7 @@ async function walk(page: Page, language: Language, width: number) {
 
   // 12. A delivered request, with its photo.
   await open(page, language, { path: '/deliveries' });
-  await page.getByRole('link', { name: delivered.number, exact: true }).click();
+  await numbered(page, delivered.number).click();
   await expect(
     title(words.orders.requestTitle.replace('{{number}}', delivered.number)),
   ).toBeVisible();
@@ -371,7 +377,7 @@ async function walk(page: Page, language: Language, width: number) {
   );
   // 13. A draft taken before a price changed: its own prices, and the line that has moved.
   await open(page, language, { path: '/orders' });
-  await page.getByRole('link', { name: yesterdays.number, exact: true }).click();
+  await numbered(page, yesterdays.number).click();
   await expect(
     title(words.orders.orderTitle.replace('{{number}}', yesterdays.number)),
   ).toBeVisible();
@@ -387,7 +393,7 @@ async function walk(page: Page, language: Language, width: number) {
   // 15. A delivered request whose picture never arrived: the driver asked where to send it and
   // delivered without sending, so the office reads that it did not arrive, never a broken picture.
   await open(page, language, { path: '/deliveries', photoLost: true });
-  await page.getByRole('link', { name: waiting.number, exact: true }).click();
+  await numbered(page, waiting.number).click();
   await expect(
     title(words.orders.requestTitle.replace('{{number}}', waiting.number)),
   ).toBeVisible();

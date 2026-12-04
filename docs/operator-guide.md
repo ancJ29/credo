@@ -257,6 +257,13 @@ GitHub starts the run's failed jobs again; read the run on GitHub.
 
 **in the console**: `/operator`, Clients.
 
+### Choose how a client's people sign in
+
+**in the console**: the client's row in Clients, "Sign-in methods". Four are on or off: staff code and password, email and
+password, QR code, passkey. A company made by hand or by an approved sign-up starts with the code and password alone.
+At least one stays on (the page refuses a save with none). A change takes effect at each person's next sign-in; no
+one is signed out now.
+
 ### Pick the box a new client lives on
 
 **in the console**: `/operator`, Clients, add a client (shown when the back end holds more than one box).
@@ -333,7 +340,7 @@ terminal and the app deployed once. If the operator already exists it refuses to
 
 ### A lost passkey
 
-**in the console**: the operator's row on the Operators page, "Generate new link". For the first operator, from a
+**in the console**: the operator's row on the Operators page, "Generate new link" (a dialog over the list). For the first operator, from a
 terminal:
 
 ```sh
@@ -344,7 +351,8 @@ It prints a new one-time join link, replaces every passkey they held and ends th
 
 ### Delete an operator
 
-**in the console**: the operator's row on the Operators page, "Remove".
+**in the console**: the operator's row on the Operators page, "Remove"; a dialog over the list asks first, with the
+passkey's touch inside.
 
 ## Ridge down and back
 
