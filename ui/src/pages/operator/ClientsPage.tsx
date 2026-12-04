@@ -97,7 +97,7 @@ export function ClientsPage({ api, onSignedOut, columnWidths }: OperatorPageProp
   }
 
   const words = {
-    person: t('operator.colName'),
+    name: t('operator.colName'),
     status: '',
     acts: t('operator.colActs'),
     menu: t('person.moreActs'),

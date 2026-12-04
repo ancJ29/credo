@@ -68,15 +68,18 @@ describe('the operator’s own passkeys', () => {
     expect(screen.getByRole('button', { name: words.passkey.add })).toBeTruthy();
   });
 
-  it('33: the last use is said under the name where there is no column (a row at 768, a card on a phone), and once in its column at 1280', async () => {
+  it('33: the last use is said under the name where there is no column (a row at 768, a plain row on a phone), and once in its column at 1280', async () => {
     const used = words.passkey.usedLine.replace('{{day}}', '28 Oct 2026');
-    for (const width of ['rows', 'phone'] as const) {
-      atWidth(width);
-      const { unmount } = open();
-      await screen.findAllByTestId('record');
-      expect(screen.getAllByTestId('record')[0]?.textContent).toContain(used);
-      unmount();
-    }
+    atWidth('rows');
+    const tablet = open();
+    await screen.findAllByTestId('record');
+    expect(screen.getAllByTestId('record')[0]?.textContent).toContain(used);
+    tablet.unmount();
+    atWidth('phone');
+    const phone = open();
+    expect((await screen.findAllByText(used)).length).toBe(1);
+    expect(screen.queryAllByTestId('record')).toHaveLength(0);
+    phone.unmount();
     atWidth('wide');
     open();
     await screen.findAllByRole('row');

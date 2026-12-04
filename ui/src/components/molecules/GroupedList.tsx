@@ -17,11 +17,11 @@ type GroupRow = {
   onOpen: () => void;
 };
 
-// One group: its key, the header’s words ("KHO · 2") and its rows.
-export type RowGroup = { key: string; title: string; rows: GroupRow[] };
+// One group: its key, the header’s words ("KHO · 2"; none draws no header) and its rows.
+export type RowGroup = { key: string; title?: string; rows: GroupRow[] };
 
-/** A phone’s list as plain rows under small grey capitals, one header a group, no divider above a group’s first row, running to the screen’s edges (the page’s 16 px given back), and a foot the screen gives it. One row is swiped open at a time: a press anywhere else closes it. */
-export function GroupedList({ groups, foot }: { groups: RowGroup[]; foot?: ReactNode }) {
+/** A phone’s list as plain rows under small grey capitals, one header a group (a group with no title has none), no divider above a group’s first row, running to the screen’s edges (the page’s 16 px given back). One row is swiped open at a time: a press anywhere else closes it. */
+export function GroupedList({ groups }: { groups: RowGroup[] }) {
   // The key of the row swiped open.
   const [open, setOpen] = useState<string | null>(null);
   useEffect(() => {
@@ -36,9 +36,11 @@ export function GroupedList({ groups, foot }: { groups: RowGroup[]; foot?: React
     <div className={classes.bleed}>
       {groups.map(({ key, title, rows }) => (
         <section key={key} aria-label={title}>
-          <Text component="h3" className={classes.header} {...TYPE.groupLabel}>
-            {title}
-          </Text>
+          {title !== undefined && (
+            <Text component="h3" className={classes.header} {...TYPE.groupLabel}>
+              {title}
+            </Text>
+          )}
           {rows.map(({ key: row, ...each }, index) => (
             <ListRow
               key={row}
@@ -53,7 +55,6 @@ export function GroupedList({ groups, foot }: { groups: RowGroup[]; foot?: React
           ))}
         </section>
       ))}
-      {foot && <div className={classes.foot}>{foot}</div>}
     </div>
   );
 }

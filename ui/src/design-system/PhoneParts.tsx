@@ -24,7 +24,7 @@ import { SearchBox } from '../components/atoms/SearchBox';
 import { Tag } from '../components/atoms/Tag';
 import { FilterChips } from '../components/molecules/FilterChips';
 import { TitleRow } from '../components/molecules/TitleRow';
-import { GroupedList, type RowGroup } from '../components/organisms/GroupedList';
+import { GroupedList, type RowGroup } from '../components/molecules/GroupedList';
 import { ListHead } from '../components/organisms/ListHead';
 import { MenuSheet } from '../components/organisms/MenuSheet';
 import { PickerSheet } from '../components/organisms/PickerSheet';
@@ -98,32 +98,17 @@ function RowSample({ name }: { name: string }) {
 
 export const ListRowStates = phonePlates('ListRow', (name) => <RowSample name={name} />);
 
-/** The sample groups as a list, with or without its foot. */
-function GroupedSample({ name }: { name: string }) {
-  const { t } = useTranslation();
+/** The sample groups as a list. */
+function GroupedSample() {
   const groups = useGroups();
   return (
     <Box w={394} maw="100%" px="md">
-      <GroupedList
-        groups={groups}
-        foot={
-          name === 'With its foot' ? (
-            <>
-              <span>{t('pager.range', { from: 1, to: 3, total: 7 })}</span>
-              <ActionButton meaning="quiet" onClick={NOTHING}>
-                {t('staff.filtersClear')}
-              </ActionButton>
-            </>
-          ) : undefined
-        }
-      />
+      <GroupedList groups={groups} />
     </Box>
   );
 }
 
-export const GroupedListStates = phonePlates('GroupedList', (name) => (
-  <GroupedSample name={name} />
-));
+export const GroupedListStates = phonePlates('GroupedList', () => <GroupedSample />);
 
 /** The title row of a list, and of a record with its way back. */
 function TitleRowSample({ name }: { name: string }) {

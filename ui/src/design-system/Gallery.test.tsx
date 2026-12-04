@@ -1233,16 +1233,17 @@ describe('Gallery', () => {
     return within(frame.contentDocument!.body);
   };
 
-  it('the record list draws a table, rows, cards and plain titles, each at its width, in the picked language', () => {
+  it('the record list draws a table, rows, a phone’s plain rows and plain titles, each at its width, in the picked language', () => {
     const { vi: words } = DICTIONARIES;
     open(`${BASE}/organisms/record-list`);
-    expect(stateNames()).toEqual(['A table', 'Rows', 'Cards', 'Plain titles']);
+    expect(stateNames()).toEqual(['A table', 'Rows', 'Phone rows', 'Plain titles']);
     const table = framed('A table, at the PC’s width', 'wide');
     expect(table.getAllByRole('columnheader')).toHaveLength(5);
     const rows = framed('Rows, at the tablet’s width', 'rows');
     expect(rows.getAllByTestId('record')).toHaveLength(3);
-    const cards = framed('Cards, at the phone’s width', 'phone');
-    expect(cards.getAllByRole('link', { name: words.staff.call })).toHaveLength(3);
+    const phone = framed('Phone rows, at the phone’s width', 'phone');
+    expect(phone.queryAllByTestId('record')).toHaveLength(0);
+    expect(phone.getAllByRole('link', { name: words.staff.call })).toHaveLength(3);
   });
 
   it('the sheet draws closed, opens from the right at the PC’s width on a press and closes on each of its acts', async () => {
@@ -1506,20 +1507,11 @@ describe('Gallery', () => {
       ).toBeDefined();
     });
 
-    it('the grouped list draws its groups, and a foot that says the range', () => {
-      open(`${BASE}/organisms/grouped-list`);
-      expect(stateNames()).toEqual(['Groups', 'With its foot']);
+    it('the grouped list draws its groups under their headers', () => {
+      open(`${BASE}/molecules/grouped-list`);
+      expect(stateNames()).toEqual(['Groups']);
       const groups = onPhone('Groups, at the phone’s width');
       expect(groups.getAllByRole('heading', { level: 3 })).toHaveLength(2);
-      const foot = onPhone('With its foot, at the phone’s width');
-      expect(
-        foot.getByText(
-          words.pager.range
-            .replace('{{from}}', '1')
-            .replace('{{to}}', '3')
-            .replace('{{total}}', '7'),
-        ),
-      ).toBeDefined();
     });
   });
 

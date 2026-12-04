@@ -2283,7 +2283,7 @@ export const GUIDELINE: {
         {
           prop: 'words',
           is: 'content',
-          line: 'The table’s three own headings (the person, the status, the quick acts) and the names of the menu button and the call.',
+          line: 'The table’s three own headings (the name, the status, the quick acts) and the names of the menu button and the call.',
         },
         {
           prop: 'columns',
@@ -2291,9 +2291,14 @@ export const GUIDELINE: {
           line: 'The table’s other columns: each its heading, whether its cells stay on one line and the control that follows its heading.',
         },
         {
-          prop: 'personControl',
+          prop: 'nameControl',
           is: 'content',
-          line: 'The control after the person heading (a column menu); none draws none.',
+          line: 'The control after the name heading (a column menu); none draws none.',
+        },
+        {
+          prop: 'groups',
+          is: 'content',
+          line: 'On a phone, the groups of its rows: each a key, its header’s words (none draws no header) and its records’ keys in order; none gives one group with no header.',
         },
         {
           prop: 'widths',
@@ -2308,7 +2313,7 @@ export const GUIDELINE: {
         {
           prop: 'items',
           is: 'content',
-          line: 'The records: each its lead, title (and what pressing it does, none leaving the title plain words), tags, code, lines, table cells, status (none in any record leaves the table no status column), quick acts (one may be the main act, drawn filled), call address and menu.',
+          line: 'The records: each its lead, title (and what pressing it does, none leaving the title plain words), tags, code, lines, table cells, status (none in any record leaves the table no status column), quick acts (one may be the main act, drawn filled), call address and menu, and its own phone row where that says other than the rest.',
         },
         {
           prop: 'note',
@@ -2321,9 +2326,10 @@ export const GUIDELINE: {
         { what: 'Its frame’s edge.', from: [{ table: 'ROLES', key: 'border' }] },
       ],
       fixes: [
-        'Its three forms, by `WIDE_QUERY` (75em) and `PHONE_QUERY` (below 48em): from 1200 a table (every quick act an icon), from 768 one row a record, below 768 one card a record.',
-        'A row keeps the first quick act and a card draws it too, in words only for a main act; the other quick acts join the top of the menu.',
-        'Its order in a row and a card: the lead, the name with its tags, the lines, the status, the acts.',
+        'Its three forms, by `WIDE_QUERY` (75em) and `PHONE_QUERY` (below 48em): from 1200 a table (every quick act an icon), from 768 one row a record, below 768 plain rows (GroupedList), one a record.',
+        'A tablet’s row keeps the first quick act; the other quick acts join the top of the menu.',
+        'Its order in a tablet’s row: the lead, the name with its tags, the lines, the status, the acts. A phone’s row: the lead, the name, the first line, the tag (else the status).',
+        'On a phone a record with a press opens on it, its quick acts and its call on a left swipe, never a danger; one with no press opens its acts on a press in a bottom sheet (the quick acts, then the menu, the dangers last in their tone).',
         'A name is a press, never a link, and starts at the left on one line; its tags follow it and wrap under it where there is no room. A record with no press has its title as plain words.',
         'Its table is framed as the rows and the cards are.',
         'A menu open stays open when the width changes and the list is drawn in another form; the menu’s dangers come last after a line (ActionMenu’s).',
@@ -2336,8 +2342,8 @@ export const GUIDELINE: {
         },
         { name: 'Rows', line: 'From 768: one row a record, the first quick act and the menu.' },
         {
-          name: 'Cards',
-          line: 'On a phone: one card a record, with the status, the act in words and the call.',
+          name: 'Phone rows',
+          line: 'On a phone: one plain row a record, its acts on a left swipe, or in a sheet on a press where it has no page.',
         },
         {
           name: 'Plain titles',
@@ -3473,12 +3479,7 @@ export const GUIDELINE: {
         {
           prop: 'groups',
           is: 'content',
-          line: 'The groups: each its header’s words ("Kho · 2") and its rows, each a ListRow’s own takes.',
-        },
-        {
-          prop: 'foot',
-          is: 'content',
-          line: 'What stands under the last group (the shown count and the clearing act); none draws none.',
+          line: 'The groups: each its header’s words ("Kho · 2"; none draws no header) and its rows, each a ListRow’s own takes.',
         },
       ],
       decides: [
@@ -3489,15 +3490,9 @@ export const GUIDELINE: {
         'Each group is a section named by its header; a header has 20 px above and 6 below.',
         'One row is swiped open at a time; a press anywhere else closes it.',
       ],
-      states: [
-        { name: 'Groups', line: 'Two groups under their headers, the rows plain.' },
-        {
-          name: 'With its foot',
-          line: 'The range shown and the act that clears the filters under the last group.',
-        },
-      ],
+      states: [{ name: 'Groups', line: 'Two groups under their headers, the rows plain.' }],
       serves: 'A screen picks parts, never a style',
-      heldBy: { check: 'ui/src/components/organisms/GroupedList.test.tsx' },
+      heldBy: { check: 'ui/src/components/molecules/GroupedList.test.tsx' },
       followed: 'yes',
       used: true,
     },

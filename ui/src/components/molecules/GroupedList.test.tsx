@@ -43,12 +43,11 @@ describe('GroupedList', () => {
     expect(container.querySelectorAll('[class*="divider"]')).toHaveLength(1);
   });
 
-  it('draws the foot it is given under the last group, and none where it has none', () => {
-    const view = draw(<GroupedList groups={groups()} foot={<span>Showing 2 of 7</span>} />);
-    expect(screen.getByText('Showing 2 of 7')).toBeDefined();
-    view.unmount();
-    const bare = draw(<GroupedList groups={groups()} />);
-    expect(bare.container.querySelector('[class*="foot"]')).toBeNull();
+  it('draws a group with no title as rows with no header', () => {
+    draw(<GroupedList groups={[{ key: 'all', rows: groups()[1].rows }]} />);
+
+    expect(screen.queryByRole('heading')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Anh' })).toBeDefined();
   });
 
   it('a press on a row opens its record', async () => {

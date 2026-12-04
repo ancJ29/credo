@@ -170,7 +170,7 @@ describe('ClientsPage', () => {
     const { unmount } = draw(
       <ClientsPage api={list(SOME) as unknown as Api} onSignedOut={vi.fn()} />,
     );
-    expect(await screen.findAllByTestId('record')).toHaveLength(2);
+    expect(await screen.findByRole('button', { name: 'Bình An' })).toBeTruthy();
     const add = screen.getByRole('link', { name: words.operator.add });
     expect(add.getAttribute('href')).toBe('/operator/clients/new');
     expect(add.textContent).toBe('');
@@ -183,20 +183,26 @@ describe('ClientsPage', () => {
     );
   });
 
-  it('on a tablet and a phone each client is a row or a card, its link and menu in view and no table', async () => {
-    for (const width of ['rows', 'phone'] as const) {
-      atWidth(width);
-      const { unmount } = draw(
-        <ClientsPage api={list(SOME) as unknown as Api} onSignedOut={vi.fn()} />,
-      );
-      expect(await screen.findAllByTestId('record')).toHaveLength(2);
-      expect(screen.queryByRole('table')).toBeNull();
-      const first = within(screen.getAllByTestId('record')[0]);
-      expect(first.getByText('Bình An')).toBeTruthy();
-      expect(first.getByRole('button', { name: words.operator.copyLink })).toBeTruthy();
-      expect(first.getByRole('button', { name: words.person.moreActs })).toBeTruthy();
-      unmount();
-    }
+  it('on a tablet each client is a row, its link and menu in view and no table', async () => {
+    atWidth('rows');
+    draw(<ClientsPage api={list(SOME) as unknown as Api} onSignedOut={vi.fn()} />);
+    expect(await screen.findAllByTestId('record')).toHaveLength(2);
+    expect(screen.queryByRole('table')).toBeNull();
+    const first = within(screen.getAllByTestId('record')[0]);
+    expect(first.getByText('Bình An')).toBeTruthy();
+    expect(first.getByRole('button', { name: words.operator.copyLink })).toBeTruthy();
+    expect(first.getByRole('button', { name: words.person.moreActs })).toBeTruthy();
+  });
+
+  it('on a phone each client is a plain row that opens the company’s page, its link behind a left swipe, no menu and no table', async () => {
+    atWidth('phone');
+    draw(<ClientsPage api={list(SOME) as unknown as Api} onSignedOut={vi.fn()} />);
+
+    expect(await screen.findByRole('button', { name: 'Bình An' })).toBeTruthy();
+    expect(screen.queryAllByTestId('record')).toHaveLength(0);
+    expect(screen.queryByRole('table')).toBeNull();
+    expect(screen.getAllByRole('button', { name: words.operator.copyLink })).toHaveLength(2);
+    expect(screen.queryByRole('button', { name: words.person.moreActs })).toBeNull();
   });
 
   it('With no client yet, the list says so and still offers to add the first', async () => {

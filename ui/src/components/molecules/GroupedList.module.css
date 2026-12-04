@@ -1,0 +1,9 @@
+/* A phone list: its rows run to the screen's edges, so a row's press and swipe span the width. */
+.bleed {
+  margin-inline: calc(-1 * var(--mantine-spacing-md));
+}
+
+.header {
+  margin: 0;
+  padding: 20px 16px 6px;
+}

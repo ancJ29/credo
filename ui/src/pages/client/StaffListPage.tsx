@@ -16,7 +16,6 @@ import { ColumnMenu } from '../../components/molecules/ColumnMenu';
 import { ActionRow } from '../../components/atoms/ActionRow';
 import { FormMessage } from '../../components/molecules/FormMessage';
 import { PageState } from '../../components/organisms/PageState';
-import { GroupedList, type RowGroup } from '../../components/organisms/GroupedList';
 import { ListHead } from '../../components/organisms/ListHead';
 import { PickerSheet, type PickerChoice } from '../../components/organisms/PickerSheet';
 import { FilterBar, type BarFilter } from '../../components/molecules/FilterBar';
@@ -25,7 +24,11 @@ import { Pager } from '../../components/molecules/Pager';
 import { PAGE_SIZE } from '../../design-system/tokens';
 import { PullMark } from '../../components/atoms/PullMark';
 import { SearchBox } from '../../components/atoms/SearchBox';
-import { RecordList, type RecordItem } from '../../components/organisms/RecordList';
+import {
+  RecordList,
+  type RecordGroup,
+  type RecordItem,
+} from '../../components/organisms/RecordList';
 import {
   IconEye,
   IconId,
@@ -225,6 +228,7 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
     const position = unitName(person.position, setup.positions);
     const phone = phoneOf(person);
     const short = shortNameShown(person);
+    const call = callHref(phone);
     return {
       key: person.id,
       lead: fields.avatar ? (
@@ -268,7 +272,30 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
             ]
           : []),
       ],
-      call: callHref(phone),
+      call,
+      row: {
+        lead: fields.avatar ? (
+          <PersonAvatar name={person.name} letters={avatarLetters(person.name)} place="list" />
+        ) : undefined,
+        line: [position, short ? `“${short}”` : ''].filter(Boolean).join(' · '),
+        placeholder: t('staff.noPosition'),
+        // The phone's row opens the person's page, and a left swipe shows the acts to whom may.
+        acts: [
+          ...(may.qr
+            ? [
+                {
+                  label: t('person.openQr'),
+                  icon: <IconQrcode size={ICON_SIZES.button} />,
+                  onClick: act(person.id, 'qr'),
+                },
+              ]
+            : []),
+          ...(call
+            ? [{ label: t('staff.call'), icon: <IconPhone size={ICON_SIZES.button} />, href: call }]
+            : []),
+        ],
+        onOpen: () => openPage(person.id),
+      },
       menu: [
         {
           label: t('staff.viewQuick'),
@@ -308,39 +335,6 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
             ]
           : []),
       ],
-    };
-  };
-
-  /** One person as a phone's list draws them: a picture, the name, the position then the short name in quotes, and the acts a left swipe shows, to whom may. */
-  const rowOf = (person: Employee) => {
-    const may = actsOf(user, person, fields);
-    const call = callHref(phoneOf(person));
-    const short = shortNameShown(person);
-    return {
-      key: person.id,
-      lead: fields.avatar ? (
-        <PersonAvatar name={person.name} letters={avatarLetters(person.name)} place="list" />
-      ) : undefined,
-      name: person.name,
-      line: [unitName(person.position, setup.positions), short ? `“${short}”` : '']
-        .filter(Boolean)
-        .join(' · '),
-      placeholder: t('staff.noPosition'),
-      acts: [
-        ...(may.qr
-          ? [
-              {
-                label: t('person.openQr'),
-                icon: <IconQrcode size={ICON_SIZES.button} />,
-                onClick: act(person.id, 'qr'),
-              },
-            ]
-          : []),
-        ...(call
-          ? [{ label: t('staff.call'), icon: <IconPhone size={ICON_SIZES.button} />, href: call }]
-          : []),
-      ],
-      onOpen: () => openPage(person.id),
     };
   };
 
@@ -675,7 +669,7 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
     Object.values(criteria.values).some((chosen) => chosen.length > 0) ||
     Object.values(criteria.formulas).some((typed) => typed.trim() !== '');
   // The groups' rows as far as the phone shows (in the groups' order); a group's header keeps its whole count, and one whose rows all lie past the cut is not drawn yet.
-  const groups: RowGroup[] = groupsOf(found, shownBy).flatMap((group, at, all) => {
+  const shownGroups = groupsOf(found, shownBy).flatMap((group, at, all) => {
     const before = all.slice(0, at).reduce((sum, each) => sum + each.people.length, 0);
     const rows = group.people.slice(0, Math.max(0, rowsShown - before));
     return rows.length === 0
@@ -684,10 +678,15 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
           {
             key: group.key,
             title: `${group.name ?? t('staff.noDepartment')} · ${group.people.length}`,
-            rows: rows.map(rowOf),
+            people: rows,
           },
         ];
   });
+  const groups: RecordGroup[] = shownGroups.map(({ key, title, people: rows }) => ({
+    key,
+    title,
+    keys: rows.map(({ id }) => id),
+  }));
   const pager = (
     <Pager
       total={people.length}
@@ -831,6 +830,65 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
       {t(seen.status === 'inactive' ? 'staff.noLocked' : 'staff.noWorking')}
     </PageState>
   );
+  // The list at every width: a phone's plain rows under the departments (as far as the phone shows), a tablet's rows or a table of the page.
+  const records = (
+    <RecordList
+      widths={widthKeep?.widths}
+      onWidths={widthKeep?.keep}
+      words={{
+        name: t('staff.colPerson'),
+        status: t('staff.colStatus'),
+        acts: t('staff.colActs'),
+        menu: t('person.moreActs'),
+        call: t('staff.call'),
+      }}
+      nameControl={
+        <ColumnMenu
+          column={t('staff.colPerson')}
+          sort={criteria.sort?.by === 'name' ? (criteria.sort.down ? 'down' : 'up') : null}
+          onSort={(next) =>
+            narrow({ sort: next === null ? null : { by: 'name', down: next === 'down' } })
+          }
+        />
+      }
+      columns={[
+        {
+          id: 'unit',
+          heading: t('staff.colDepartmentPosition'),
+          width: 130,
+          least: 110,
+          control: (
+            <ColumnMenu
+              column={t('staff.colDepartmentPosition')}
+              sort={criteria.sort?.by === 'unit' ? (criteria.sort.down ? 'down' : 'up') : null}
+              onSort={(next) =>
+                narrow({
+                  sort: next === null ? null : { by: 'unit', down: next === 'down' },
+                })
+              }
+            />
+          ),
+        },
+        { id: 'phone', heading: t('staff.colPhone'), oneLine: true, width: 115 },
+        ...columns.map((field) => ({
+          id: `field-${field.key}`,
+          heading: field.label[language],
+          // The company's own columns give way: the room the fixed ones leave at 1200, shared, never under 80.
+          width: Math.max(CUSTOM_LEAST, Math.floor(CUSTOM_ROOM / columns.length)),
+          least: CUSTOM_LEAST,
+          give: true,
+          control: filterMenu(field),
+        })),
+      ]}
+      items={
+        phoneList
+          ? shownGroups.flatMap(({ people: rows }) => rows).map(itemOf)
+          : pageOfPeople.map(itemOf)
+      }
+      groups={phoneList ? groups : undefined}
+      note={!phoneList && criteria.status === 'all' ? [t('staff.noteLeftLast')] : []}
+    />
+  );
   const phoneBody = (
     <Stack gap="xs">
       <PullMark offset={refreshing} checking={pulled} label={t('common.copyRefresh')} />
@@ -846,7 +904,7 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
           onClick: () => setPicking({ key, opened: true }),
         }))}
       />
-      {people.length === 0 ? phoneNarrowed ? noMatch : emptySide : <GroupedList groups={groups} />}
+      {people.length === 0 ? (phoneNarrowed ? noMatch : emptySide) : records}
       {pager}
       {copyAge}
       {picked && picking && (
@@ -915,69 +973,7 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
               {!wide && extraChips.length > 0 && pillsOf(extraChips)}
             </Stack>
           )}
-          {nobody ? (
-            nobodyYet
-          ) : people.length === 0 ? (
-            narrowed ? (
-              noMatch
-            ) : (
-              emptySide
-            )
-          ) : (
-            <RecordList
-              widths={widthKeep?.widths}
-              onWidths={widthKeep?.keep}
-              words={{
-                person: t('staff.colPerson'),
-                status: t('staff.colStatus'),
-                acts: t('staff.colActs'),
-                menu: t('person.moreActs'),
-                call: t('staff.call'),
-              }}
-              personControl={
-                <ColumnMenu
-                  column={t('staff.colPerson')}
-                  sort={criteria.sort?.by === 'name' ? (criteria.sort.down ? 'down' : 'up') : null}
-                  onSort={(next) =>
-                    narrow({ sort: next === null ? null : { by: 'name', down: next === 'down' } })
-                  }
-                />
-              }
-              columns={[
-                {
-                  id: 'unit',
-                  heading: t('staff.colDepartmentPosition'),
-                  width: 130,
-                  least: 110,
-                  control: (
-                    <ColumnMenu
-                      column={t('staff.colDepartmentPosition')}
-                      sort={
-                        criteria.sort?.by === 'unit' ? (criteria.sort.down ? 'down' : 'up') : null
-                      }
-                      onSort={(next) =>
-                        narrow({
-                          sort: next === null ? null : { by: 'unit', down: next === 'down' },
-                        })
-                      }
-                    />
-                  ),
-                },
-                { id: 'phone', heading: t('staff.colPhone'), oneLine: true, width: 115 },
-                ...columns.map((field) => ({
-                  id: `field-${field.key}`,
-                  heading: field.label[language],
-                  // The company's own columns give way: the room the fixed ones leave at 1200, shared, never under 80.
-                  width: Math.max(CUSTOM_LEAST, Math.floor(CUSTOM_ROOM / columns.length)),
-                  least: CUSTOM_LEAST,
-                  give: true,
-                  control: filterMenu(field),
-                })),
-              ]}
-              items={pageOfPeople.map(itemOf)}
-              note={criteria.status === 'all' ? [t('staff.noteLeftLast')] : []}
-            />
-          )}
+          {nobody ? nobodyYet : people.length === 0 ? (narrowed ? noMatch : emptySide) : records}
           {!nobody && people.length > 0 && pager}
         </>
       )}

@@ -101,7 +101,7 @@ export function WaitingRows({ asked }: { asked?: boolean }) {
           <Title order={3}>{t('operator.waitingTitle')}</Title>
           <RecordList
             words={{
-              person: t('operator.colName'),
+              name: t('operator.colName'),
               status: '',
               acts: t('operator.colActs'),
               menu: t('person.moreActs'),

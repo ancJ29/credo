@@ -15,22 +15,24 @@ import { useMatches } from './useMatches';
 // One act of the menu: its words and icon, what it does, and whether it is a danger.
 export type MenuAct = { label: string; icon?: ReactNode; onClick: () => void; danger?: boolean };
 
-/** The button of three dots and the menu of acts it opens (open by itself, or held open by `opened` and `onChange` where its parent draws it in more than one form), each with its words and icon: the dangers come last, after a line, in the danger tone, so what opens a confirm is never read as a plain act. On a phone the acts are not a popover but a bottom sheet, one row of 52 px an act. */
+/** The button of three dots and the menu of acts it opens (open by itself, or held open by `opened` and `onChange` where its parent draws it in more than one form), each with its words and icon: the dangers come last, after a line, in the danger tone, so what opens a confirm is never read as a plain act. On a phone the acts are not a popover but a bottom sheet, one row of 52 px an act. A `bare` menu is that sheet alone, with no button, for a parent that opens it from a press elsewhere (a phone’s row): it is open as `opened` says and `onChange(false)` closes it. */
 export function ActionMenu({
   label,
   acts,
   opened,
   onChange,
   describedBy,
+  bare,
 }: {
   label: string;
   acts: MenuAct[];
   opened?: boolean;
   onChange?: (opened: boolean) => void;
   describedBy?: string;
+  bare?: boolean;
 }) {
   const [node, watch] = useState<HTMLButtonElement | null>(null);
-  const phone = useMatches(node, PHONE_QUERY);
+  const phone = useMatches(node, PHONE_QUERY) || bare === true;
   const press = useMatches(node, PRESS_QUERY);
   const [own, setOwn] = useState(false);
   const plain = acts.filter(({ danger }) => !danger);
@@ -62,7 +64,7 @@ export function ActionMenu({
     const close = () => (onChange ? onChange(false) : setOwn(false));
     return (
       <>
-        {button}
+        {!bare && button}
         {/* An atom cannot import the menu sheet organism, so the sheet is Mantine's own drawer: the acts' words as rows of 52 px, the dangers last in their tone. */}
         <Drawer
           opened={opened ?? own}
