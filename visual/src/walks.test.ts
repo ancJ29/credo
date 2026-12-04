@@ -73,6 +73,7 @@ describe('the walks', () => {
     const states = resolveDrawn(WALKS, SCREENS);
 
     expect(named.map((screen) => [screen.id, screen.device])).toEqual([
+      ['lists-9-more', 'phone'],
       ['staff-45-chip-sheet', 'phone'],
     ]);
     expect(states.get('admin-staff:staff-45-chip-sheet')).toMatchObject({ device: 'phone' });
