@@ -9,7 +9,6 @@ import {
   Title,
   UnstyledButton,
 } from '@mantine/core';
-import { useMediaQuery } from '@mantine/hooks';
 import {
   IconChevronDown,
   IconDots,
@@ -30,6 +29,7 @@ import looks from './frameLook.module.css';
 import { LANGUAGE_NAMES } from '../i18n';
 import { languageChoices } from '../languageChoices';
 import { usePhone } from '../usePhone';
+import { useMatches } from '../useMatches';
 import { MenuSheet } from '../components/organisms/MenuSheet';
 import { type MenuPage, PAGES } from '../nav';
 import { BRAND_GRADIENT, MENU_GRADIENT } from '../design-system/appTheme';
@@ -176,7 +176,8 @@ export function Shell({
   const { t, i18n } = useTranslation();
   const current = i18n.language as Language;
   // A tablet is not a squeezed PC: below 1200 the side menu starts closed on every load, the device's keeping aside, and a person's own choice holds for the visit alone.
-  const [onATablet] = useState(() => window.matchMedia(TABLET_QUERY).matches);
+  const tablet = useMatches(null, TABLET_QUERY);
+  const [onATablet] = useState(tablet);
   const [shown, setShown] = useState(shownAtFirst && !onATablet);
   const { pathname } = useLocation();
   const open = (path: string) => pathname === path || pathname.startsWith(`${path}/`);
@@ -200,7 +201,7 @@ export function Shell({
   const head = (base: string | undefined, white: string) => twin(!!whiteHeader, base, looks[white]);
   const side = (base: string | undefined, white: string) => twin(!!whiteMenu, base, looks[white]);
   const phone = usePhone();
-  const press = useMediaQuery(PRESS_QUERY);
+  const press = useMatches(null, PRESS_QUERY);
   const [sheetOpen, setSheetOpen] = useState(!!userMenuOpen);
   // A phone's header holds the mark alone: a long name would push the brand out.
   const userMark = (

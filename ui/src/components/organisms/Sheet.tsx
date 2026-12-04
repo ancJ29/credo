@@ -3,7 +3,7 @@ import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { PHONE_QUERY, SPACING, TONES, TYPE, WEIGHTS, WIDTHS } from '../../design-system/tokens';
 import { ActionButton } from '../atoms/ActionButton';
-import { useMatches } from '../atoms/useMatches';
+import { useMatches } from '../../useMatches';
 import { DetailField, type Mark } from '../molecules/DetailField';
 import classes from './Sheet.module.css';
 

@@ -195,8 +195,8 @@ the app's; nothing is ever re-sent automatically; and the app never knows the de
 
 ## A failed load offers another try; a load that never answers does not
 
-`ui/src/frame/Loaded.tsx`'s `Loaded` has exactly three states, and twenty-six reads in twenty-four
-files go through `ui/src/page.ts`'s `useLoad` into it: a spinner while loading, an alert reading
+`ui/src/frame/Loaded.tsx`'s `Loaded` has exactly three states, and twenty-five reads in twenty-three
+files go through `ui/src/page.ts`'s `useLoad` into it, and the kept lists through `ui/src/copies.ts`'s `useCopy`: a spinner while loading, an alert reading
 "This page could not be loaded. Try again." with a button wired to the reload, and the page itself
 when ready. **So a slow request is distinguishable from a failed one** — a spinner against a red
 alert. There is no third "this is taking long" state, so a request that never answers is a spinner
