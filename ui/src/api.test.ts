@@ -1,4 +1,10 @@
-import { CALL_WAIT_MS, NO_PICTURES, photoAddressRequestOf, type TenantConfig } from '@credo/shared';
+import {
+  CALL_WAIT_MS,
+  EMPLOYEE_DELETED,
+  NO_PICTURES,
+  photoAddressRequestOf,
+  type TenantConfig,
+} from '@credo/shared';
 import {
   DEMO_DELIVERIES,
   DEMO_ORDERS,
@@ -923,9 +929,10 @@ describe('the API client', () => {
       expect(calls[0]?.path).toBe(`/api/employees/${id}/restore`);
     });
 
-    it('deletes a person over the version read: a 204 and a 404 are both the end, a moved record is a conflict', async () => {
+    it('deletes a person over the version read: a 204 and the marked 404 are both the end, any other 404 an error, a moved record a conflict', async () => {
       const { calls, api } = fake(
         new Response(null, { status: 204 }),
+        json({ details: EMPLOYEE_DELETED }, 404),
         json({}, 404),
         json({}, 409),
         json({}, 500),
@@ -933,6 +940,7 @@ describe('the API client', () => {
 
       expect(await api.deleteEmployee(id, 'e1')).toEqual({ kind: 'deleted' });
       expect(await api.deleteEmployee(id, 'e1')).toEqual({ kind: 'deleted' });
+      await expect(api.deleteEmployee(id, 'e1')).rejects.toMatchObject({ status: 404 });
       expect(await api.deleteEmployee(id, 'e0')).toEqual({ kind: 'conflict' });
       await expect(api.deleteEmployee(id, 'e1')).rejects.toMatchObject({ status: 500 });
       expect(calls[0]?.init).toMatchObject({ method: 'POST', body: '{"version":"e1"}' });

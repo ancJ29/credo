@@ -51,6 +51,7 @@ import {
   type EmployeeDoc,
   employeeDocSchema,
   employeeListReplySchema,
+  EMPLOYEE_DELETED,
   copyRoute,
   employeeRoutes,
   IMPORT_ROUTE,
@@ -1231,11 +1232,14 @@ export function createApi({
       return { kind: 'restored', doc: await read(response, employeeDocSchema) };
     },
 
-    // Any 404 reads as deleted: the BFF's delete answers 404 for one thing only, a person already gone.
+    // Only the BFF's marked 404 reads as deleted, a person already gone; any other 404 is an error.
     async deleteEmployee(id: string, version: string): Promise<DeleteResult> {
       const response = await send('POST', employeeRoutes.delete(id), { version });
       if (response.status === 409) return { kind: 'conflict' };
-      if (!response.ok && response.status !== 404) throw new ApiError(response.status);
+      if (response.status === 404 && (await detailOf(response)) === EMPLOYEE_DELETED) {
+        return { kind: 'deleted' };
+      }
+      if (!response.ok) throw new ApiError(response.status);
       return { kind: 'deleted' };
     },
   };
