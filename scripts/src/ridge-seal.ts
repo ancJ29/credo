@@ -12,7 +12,7 @@ import { Refused } from './root-password';
 
 /** The verb's usage clause, which `ridge.ts`'s `USAGE` builds its own from. */
 export const SEAL_CLAUSE =
-  'seal <method> <path> <base address> <headers out> <body out> [--header <name>=<value>]... [--outer-file <file of "Name: value" lines>] (a sealed call\'s JSON on the standard input, none when empty; a plain call never reads it)';
+  'seal <method> <path> <base address> <headers out> <body out> [--header <name>=<value>]... [--header-file <file of "Name: value" lines>] (a sealed call\'s JSON on the standard input, none when empty; a plain call never reads it)';
 const SEAL_USAGE = `usage: ${SEAL_CLAUSE}`;
 
 /** The headers a sealed call carries inside the seal: the ones the tunnel's own schema names. */
@@ -67,7 +67,7 @@ export async function sealedCall(
     const [flag, value] = [options[at], options[at + 1]];
     if (flag === '--header') {
       given.push(pair(value));
-    } else if (flag === '--outer-file' && value) {
+    } else if (flag === '--header-file' && value) {
       for (const line of (await readFile(value, 'utf8')).split('\n')) {
         const colon = line.indexOf(':');
         if (colon > 0)
