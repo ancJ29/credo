@@ -22,6 +22,10 @@
 #   c-storage released and running as it is. The log's binary comes from `make check` and `make dist` in
 #   services/audit-backbone by hand, or RELEASE_AUDIT_BINARY in the job; its write key is made once on the box
 #   (/etc/audit-backbone/keys.env, root-only) and never rewritten.
+#   The night stop rides the release as a third half, after the activity log's: ops/night-stop.sh, its service and its timer are
+#   installed beside c-storage's unit, and the timer is switched on when the stack's NightStop output reads on and off otherwise
+#   (lib.sh's night_action), so a push that lands before the stack run ships the timer off. A failure there ends the run red
+#   naming that half, with c-storage and the log released and running as they are.
 # Needs `make box` in services/c-storage (the plan's step 6): it writes dist/c-storage stamped with the commit.
 # Expected length: about 4 minutes by hand (the gate and the build), under a minute in the job.
 set -euo pipefail
@@ -53,7 +57,7 @@ while [ $# -gt 0 ]; do
   esac
   shift
 done
-STEPS=10
+STEPS=11
 
 # With no --box the release goes to the home box and then to each box added, each in its own run and log; --box <name> is
 # one run on that box alone.
@@ -316,6 +320,35 @@ if ! wait_build "$sha" 30 box curl -fsS -m 5 "http://$BOX_LISTEN_ADDR:$AUDIT_POR
   box 'sudo journalctl -u audit-backbone -n 20 --no-pager' || true
   audit_die "the log is installed, and did not name $sha"
 fi
+
+# --- the night stop's half: after c-storage's and the activity log's, so nothing here can stop or undo either ---
+night_die() { die "c-storage $sha and the activity log are released and run; the night stop's half stopped, and both are as they were: $*"; }
+
+step "the night stop: its script, service and timer, installed, the timer switched by the stack"
+for night_file in night-stop.sh night-stop.service night-stop.timer; do
+  [ -f "$src/ops/$night_file" ] || night_die "$sha holds no ops/$night_file"
+  box "sudo tee /opt/c-storage/$night_file.new >/dev/null" <"$src/ops/$night_file" || night_die "ops/$night_file could not be sent"
+done
+night=$(night_action)
+echo "NightStop on $ENVNAME: $(out NightStop | sed 's/^$/not in the stack/'), so the timer is switched: $night"
+box sudo bash -s -- "$night" <<'REMOTE' || night_die "the script and the timer could not be installed or switched"
+set -euo pipefail
+chmod 0755 /opt/c-storage/night-stop.sh.new
+mv -f /opt/c-storage/night-stop.sh.new /opt/c-storage/night-stop.sh
+mv -f /opt/c-storage/night-stop.service.new /etc/systemd/system/night-stop.service
+mv -f /opt/c-storage/night-stop.timer.new /etc/systemd/system/night-stop.timer
+systemctl daemon-reload
+if [ "$1" = enable ]; then
+  systemctl enable --now night-stop.timer 2>/dev/null
+else
+  systemctl disable --now night-stop.timer 2>/dev/null || true
+fi
+echo "night-stop.timer: $(systemctl is-enabled night-stop.timer 2>&1 || true)"
+REMOTE
+got_timer=$(box 'systemctl is-enabled night-stop.timer 2>&1 || true')
+if [ "$night" = enable ]; then want_timer=enabled; else want_timer=disabled; fi
+[ "$got_timer" = "$want_timer" ] || night_die "the timer reads '$got_timer', wanted '$want_timer'"
+ok "the night stop's timer is $got_timer"
 echo "released $sha"
 # The boxes added, each its own run, in its own log, with the terminal for its lines and the binaries this run built
 # (a run for the home box only: a named box's run goes to that box alone).

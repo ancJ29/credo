@@ -1389,7 +1389,7 @@ audit_half_guard() { # <release.sh>
   first_before "$fb" '^keys_unchanged "[$]keys_before"' '^[^#]*audit-backbone' "the log's half starts before c-storage's is done"
   first_before "$fb" 'wait_build "[$]sha" 30 box curl .*BOX_PORT/health' '^audit_die\(\)' "the log's half is defined before c-storage's /health names the commit"
   first_before "$fb" 'restart c-storage.$' '^[^#]*audit-backbone' "the log's half starts before c-storage's restart"
-  ! awk '/^keys_unchanged "[$]keys_before"/ {on = 1; next} on && !/^audit_die\(\)/ && /^[^#]*(^|[^_a-z])die / {bad = 1} END {exit !bad}' "$fb" || die "a bare die in the log's half (it must end through audit_die, which names the half)"
+  ! awk '/^keys_unchanged "[$]keys_before"/ {on = 1; next} on && !/^audit_die\(\)/ && !/^night_die\(\)/ && !/^step "the night stop/ && /^[^#]*(^|[^_a-z])die / {bad = 1} END {exit !bad}' "$fb" || die "a bare die in the log's half (it must end through audit_die, which names the half)"
   need "$fb" '^\[ "[$]got_audit_sum" = "[$]want_audit_sum" \] \|\| audit_die "the log.s binary arrived as' "a log binary whose checksum differs is not refused"
   need "$fb" 'elif \[ -n "[$][{]RELEASE_BINARY:-[}]" \]; then$' "the job's missing RELEASE_AUDIT_BINARY is not a case of its own"
   grep -A1 'elif \[ -n "[$][{]RELEASE_BINARY:-[}]" \]; then$' "$fb" | grep -q 'audit_die "the job names no RELEASE_AUDIT_BINARY' || die "a job that names no log binary is not refused by name"
@@ -1435,6 +1435,94 @@ check "  and a release that always writes it is seen: the second run rewrites" \
   "activity log key: made|1|activity log key: made|rewritten|1" \
   "$(audit_key_run "$(mutated release-audit-key.sh 's#^if \[ -e "\$f" \]; then$#if false; then#' "$OPS_DIR/release.sh")" "$WORK/audit-key2")"
 echo "== (the release's second half ends here)"
+echo "== the box's timer rides the release (cases 12, 17 and 22 of docs/plans/2026-11-18-ridge-night-stop.md)"
+# case 12 and 13: the timer's hour, from the unit, against the start schedule's hour, from the template: 22:00 and 9:00 +07 in UTC
+night_timer_guard() { # <timer> <service> <env json>
+  local timer=$1 service=$2 tpl=$3 cal hour start_hour
+  cal=$(sed -n 's/^OnCalendar=//p' "$timer")
+  [ "$cal" = '*-*-* 15:00:00 UTC' ] || die "the timer does not fire daily at 15:00:00 UTC (22:00 +07): '$cal'"
+  grep -qx 'Persistent=false' "$timer" || die "the timer is not marked Persistent=false (a box started at night would be stopped for a time it missed)"
+  [ "$(grep -c '^Persistent=' "$timer")" = 1 ] || die "the timer names Persistent twice"
+  grep -qx 'WantedBy=timers.target' "$timer" || die "the timer is not wanted by timers.target"
+  grep -qx 'Unit=night-stop.service' "$timer" || die "the timer starts no night-stop.service"
+  grep -qx 'Type=oneshot' "$service" || die "the service is not a oneshot"
+  grep -qx 'ExecStart=/opt/c-storage/night-stop.sh' "$service" || die "the service does not run the installed script"
+  hour=${cal#*-*-* }
+  hour=${hour%%:*}
+  start_hour=$(jq -r '.Resources.BoxStart.Properties.ScheduleExpression | split(" ")[1]' "$tpl")
+  [ $(((start_hour + 24 - 10#$hour) % 24)) = 11 ] || die "the start schedule (hour $start_hour UTC) is not eleven hours after the timer (hour $hour UTC)"
+}
+passes "the timer fires at 15:00 UTC every day, not persistent, and the start schedule's 02:00 UTC is eleven hours after it (cases 12 and 13)" \
+  night_timer_guard "$OPS_DIR/night-stop.timer" "$OPS_DIR/night-stop.service" "$WORK/env.json"
+refuses "  a timer at another hour is refused (case 12)" "does not fire daily at 15:00:00 UTC" \
+  night_timer_guard "$(mutated night-timer-hour.timer 's/^OnCalendar=.*/OnCalendar=*-*-* 16:00:00 UTC/' "$OPS_DIR/night-stop.timer")" "$OPS_DIR/night-stop.service" "$WORK/env.json"
+refuses "  a timer in local time, not UTC, is refused (case 12)" "does not fire daily at 15:00:00 UTC" \
+  night_timer_guard "$(mutated night-timer-local.timer 's/ UTC$//' "$OPS_DIR/night-stop.timer")" "$OPS_DIR/night-stop.service" "$WORK/env.json"
+refuses "  a persistent timer is refused (case 12)" "Persistent=false" \
+  night_timer_guard "$(mutated night-timer-persist.timer 's/^Persistent=false/Persistent=true/' "$OPS_DIR/night-stop.timer")" "$OPS_DIR/night-stop.service" "$WORK/env.json"
+refuses "  a start schedule that is not eleven hours after the timer is refused (case 13)" "not eleven hours after the timer" \
+  night_timer_guard "$OPS_DIR/night-stop.timer" "$OPS_DIR/night-stop.service" "$(mut '.Resources.BoxStart.Properties.ScheduleExpression = "cron(0 3 * * ? *)"')"
+refuses "  a service that runs another script is refused" "does not run the installed script" \
+  night_timer_guard "$OPS_DIR/night-stop.timer" "$(mutated night-service.service 's#^ExecStart=.*#ExecStart=/sbin/poweroff#' "$OPS_DIR/night-stop.service")" "$WORK/env.json"
+
+# case 17: the release switches the timer by the stack's NightStop: the decision, and the box's own script run on a scratch folder
+night_stack() { # <NightStop output or none> → a stack body
+  if [ "$1" = none ]; then echo '{"Stacks":[{"Outputs":[{"OutputKey":"BoxId","OutputValue":"i-test"}]}]}'; else jq -nc --arg v "$1" '{Stacks:[{Outputs:[{OutputKey:"NightStop",OutputValue:$v}]}]}'; fi
+}
+STACK_JSON=$(night_stack on)
+check "17: a stack whose NightStop output reads on enables the timer" enable "$(night_action)"
+STACK_JSON=$(night_stack off)
+check "  a stack with NightStop off disables it" disable "$(night_action)"
+STACK_JSON=$(night_stack none)
+check "  a stack made before the parameter, with no such output, disables it (a push before the stack run ships the timer off)" disable "$(night_action)"
+STACK_JSON=''
+night_remote() { # <release.sh> <enable|disable> <folder> → the box's script of the night half, run on a folder, systemctl's calls
+  local rel=$1 dir=$3
+  rm -rf "${dir:?}"
+  mkdir -p "$dir/opt" "$dir/units" "$dir/bin"
+  for f in night-stop.sh night-stop.service night-stop.timer; do cp "$OPS_DIR/$f" "$dir/opt/$f.new"; done
+  printf '#!/bin/sh\necho "$*" >>%s/systemctl.calls\ncase "$*" in "is-enabled night-stop.timer") cat %s/state 2>/dev/null || echo disabled ;; esac\n' "$dir" "$dir" >"$dir/bin/systemctl"
+  chmod +x "$dir/bin/systemctl"
+  sed -n "/^box sudo bash -s -- \"[$]night\" <<'REMOTE'/,/^REMOTE\$/p" "$rel" | sed '1d;$d' |
+    sed -e "s#/opt/c-storage#$dir/opt#g" -e "s#/etc/systemd/system#$dir/units#g" >"$dir/script.sh"
+  [ -s "$dir/script.sh" ] || { echo "no script"; return 0; }
+  [ "$2" != enable ] || echo enabled >"$dir/state"
+  PATH="$dir/bin:$PATH" bash "$dir/script.sh" "$2" | tr '\n' ' '
+  echo "|$(tr '\n' ',' <"$dir/systemctl.calls")|$(ls "$dir/units" | tr '\n' ' ')|$(find "$dir/opt" -name 'night-stop.sh' -perm -755 | wc -l | tr -d ' ')"
+}
+check "17: the release's night half, run for enable, installs the three files, runs the script's mode 755, reloads and enables the timer now" \
+  "night-stop.timer: enabled |daemon-reload,enable --now night-stop.timer,is-enabled night-stop.timer,|night-stop.service night-stop.timer |1" \
+  "$(night_remote "$OPS_DIR/release.sh" enable "$WORK/night-rel1")"
+check "  run for disable, it installs the same and disables the timer now, never enables it" \
+  "night-stop.timer: disabled |daemon-reload,disable --now night-stop.timer,is-enabled night-stop.timer,|night-stop.service night-stop.timer |1" \
+  "$(night_remote "$OPS_DIR/release.sh" disable "$WORK/night-rel2")"
+night_release_guard() { # <release.sh>: the half starts after both others and dies only through its own function
+  local fb=$1
+  first_before "$fb" 'wait_build "[$]sha" 30 box curl .*AUDIT_PORT/health' '^night_die\(\)' "the night half is defined before the activity log's /health names the commit"
+  first_before "$fb" 'wait_build "[$]sha" 30 box curl .*AUDIT_PORT/health' '^step "the night stop' "the night half starts before the activity log's /health names the commit"
+  ! awk '/^night_die\(\)/ {on = 1; next} on && /^echo "released/ {exit} on && /^[^#]*(^|[^_a-z])die / {bad = 1} END {exit !bad}' "$fb" || die "a bare die in the night half (it must end through night_die)"
+  need "$fb" '^night=[$]\(night_action\)$' "the timer is not switched by night_action"
+}
+passes "the night half starts after the log's half is named by its /health, and ends only through night_die" night_release_guard "$OPS_DIR/release.sh"
+refuses "  a night half that starts before the activity log's half is done is refused" "starts before the activity log" \
+  night_release_guard "$(mutated release-night-early.sh 's#^step "the keys, made once"#step "the night stop: early"\n&#' "$OPS_DIR/release.sh")"
+refuses "  a night half that decides by anything but night_action is refused" "not switched by night_action" \
+  night_release_guard "$(mutated release-night-always.sh 's#^night=\$(night_action)$#night=enable#' "$OPS_DIR/release.sh")"
+refuses "  a bare die in the night half is refused" "a bare die in the night half" \
+  night_release_guard "$(mutated release-night-die.sh 's#night_die "the timer reads#die "the timer reads#' "$OPS_DIR/release.sh")"
+
+# case 22: a full copy lands at least daily though the box sleeps from 22:00 to 9:00. Litestream's boundaries sit at multiples of
+# the interval since the epoch (00:00 UTC for 24h, which is 7:00 +07: asleep), and its own start makes the full copy that is due
+# (store.go's monitorCompactionLevel and CompactDB, read at 0.5.18), so the interval must be at most a day and the pin the one read.
+snapshot_guard() { # <litestream.yml> <litestream.pin>
+  local hours
+  hours=$(sed -n 's/^  interval: \([0-9][0-9]*\)h$/\1/p' "$1")
+  [ -n "$hours" ] && [ "$hours" -le 24 ] || die "the snapshot interval is not a whole number of hours of at most 24 (a longer one could pass the box's sleep unfilled): '$hours'"
+  grep -qx "LITESTREAM_VERSION=0.5.18" "$2" || die "Litestream's pin moved past 0.5.18: re-read store.go's monitorCompactionLevel and CompactDB (a start makes the full copy that is due) before moving the night stop's reading"
+}
+passes "the full copy's interval is at most a day, on the Litestream the start-up catch-up was read in (case 22)" snapshot_guard "$OPS_DIR/litestream.yml" "$OPS_DIR/litestream.pin"
+refuses "  an interval of 48 hours is refused (case 22)" "at most 24" snapshot_guard "$(mutated ls-48.yml 's/interval: 24h/interval: 48h/' "$OPS_DIR/litestream.yml")" "$OPS_DIR/litestream.pin"
+refuses "  a pin that moved is refused until the read is repeated (case 22)" "pin moved past 0.5.18" snapshot_guard "$OPS_DIR/litestream.yml" "$(mutated ls-pin 's/^LITESTREAM_VERSION=.*/LITESTREAM_VERSION=0.5.19/' "$OPS_DIR/litestream.pin")"
 echo "== the activity log's gate in CI, and the deploy waits on it (case 14 of docs/plans/2026-11-12-activity-log.md)"
 # audit_ci_guard <ci.yml>: a push or pull request that changes the service runs the pipeline, the audit job is the service's make check, the
 # deploy waits on it, builds the binary before the role is taken, and hands its name to the release (without which the release's second
