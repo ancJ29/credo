@@ -47,6 +47,10 @@
   background: var(--mantine-color-gray-0);
 }
 
+.search {
+  padding: 0 12px 10px;
+}
+
 .list > section {
   margin-bottom: 6px;
   padding-bottom: 6px;
