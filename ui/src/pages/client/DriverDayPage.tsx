@@ -12,13 +12,15 @@ import { ActionRow } from '../../components/atoms/ActionRow';
 import { TableScroll } from '../../components/atoms/TableScroll';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useParams } from 'react-router';
+import { Link, useNavigate, useParams } from 'react-router';
+import { GroupedList } from '../../components/molecules/GroupedList';
+import { usePhone } from '../../usePhone';
 import { shownDay } from '../../day';
 import { Loaded } from '../../frame/Loaded';
 import { useMoney } from '../../parts/OrderParts';
 import { type PageProps, refusal, useLoad } from '../../page';
 import { useGapText } from '../../ReconcileParts';
-import { TYPE } from '../../design-system/tokens';
+import { TYPE, WEIGHTS } from '../../design-system/tokens';
 import { ActionButton } from '../../components/atoms/ActionButton';
 import { PageShell } from '../../parts/PageShell';
 import { FormMessage } from '../../components/molecules/FormMessage';
@@ -42,6 +44,8 @@ export function DriverDayPage(page: PageProps) {
     () => Promise.all([api.listDeliveries(day), api.listReconciliations(day)]),
     page,
   );
+  const navigate = useNavigate();
+  const phone = usePhone();
   const [cash, setCash] = useState<number | ''>('');
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -69,48 +73,76 @@ export function DriverDayPage(page: PageProps) {
     setBusy(false);
   }
 
-  const requestTable = (rows: typeof requests, withTotal: boolean) => (
-    <TableScroll>
-      <Table>
-        <Table.Thead>
-          <Table.Tr>
-            <Table.Th>{t('orders.requestNumber')}</Table.Th>
-            <Table.Th>{t('orders.customer')}</Table.Th>
-            <Table.Th>{t('orders.orderNumber')}</Table.Th>
-            {withTotal && <Table.Th ta="right">{t('orders.total')}</Table.Th>}
-          </Table.Tr>
-        </Table.Thead>
-        <Table.Tbody>
-          {rows.map((request) => (
-            <Table.Tr key={request.id}>
-              <Table.Td>
-                <Anchor
-                  component={Link}
-                  to={`/deliveries/${request.day}/${request.id}`}
-                  underline="never"
-                >
-                  {request.number}
-                </Anchor>
-              </Table.Td>
-              <Table.Td>{request.customer.name}</Table.Td>
-              <Table.Td>{request.order.number}</Table.Td>
-              {withTotal && <Table.Td ta="right">{money(request.total)}</Table.Td>}
-            </Table.Tr>
-          ))}
-        </Table.Tbody>
-        {withTotal && (
-          <Table.Tfoot>
-            <Table.Tr>
-              <Table.Th colSpan={3} ta="right">
-                {t('reconcile.toCollect')}
-              </Table.Th>
-              <Table.Th ta="right">{money(figures.toCollect)}</Table.Th>
-            </Table.Tr>
-          </Table.Tfoot>
-        )}
-      </Table>
-    </TableScroll>
+  // On a phone each request is a row, its sum under the rows as the table's foot says it.
+  const requestRows = (rows: typeof requests, withTotal: boolean) => (
+    <>
+      <GroupedList
+        groups={[
+          {
+            key: 'requests',
+            rows: rows.map((request) => ({
+              key: request.id,
+              name: `${request.number} · ${request.customer.name}`,
+              line: withTotal
+                ? `${request.order.number} · ${money(request.total)}`
+                : request.order.number,
+              onOpen: () => void navigate(`/deliveries/${request.day}/${request.id}`),
+            })),
+          },
+        ]}
+      />
+      {withTotal && (
+        <Text fw={WEIGHTS.emphasis}>
+          {t('reconcile.toCollect')} {money(figures.toCollect)}
+        </Text>
+      )}
+    </>
   );
+  const requestTable = (rows: typeof requests, withTotal: boolean) =>
+    phone ? (
+      requestRows(rows, withTotal)
+    ) : (
+      <TableScroll>
+        <Table>
+          <Table.Thead>
+            <Table.Tr>
+              <Table.Th>{t('orders.requestNumber')}</Table.Th>
+              <Table.Th>{t('orders.customer')}</Table.Th>
+              <Table.Th>{t('orders.orderNumber')}</Table.Th>
+              {withTotal && <Table.Th ta="right">{t('orders.total')}</Table.Th>}
+            </Table.Tr>
+          </Table.Thead>
+          <Table.Tbody>
+            {rows.map((request) => (
+              <Table.Tr key={request.id}>
+                <Table.Td>
+                  <Anchor
+                    component={Link}
+                    to={`/deliveries/${request.day}/${request.id}`}
+                    underline="never"
+                  >
+                    {request.number}
+                  </Anchor>
+                </Table.Td>
+                <Table.Td>{request.customer.name}</Table.Td>
+                <Table.Td>{request.order.number}</Table.Td>
+                {withTotal && <Table.Td ta="right">{money(request.total)}</Table.Td>}
+              </Table.Tr>
+            ))}
+          </Table.Tbody>
+          {withTotal && (
+            <Table.Tfoot>
+              <Table.Tr>
+                <Table.Th colSpan={3} ta="right">
+                  {t('reconcile.toCollect')}
+                </Table.Th>
+                <Table.Th ta="right">{money(figures.toCollect)}</Table.Th>
+              </Table.Tr>
+            </Table.Tfoot>
+          )}
+        </Table>
+      </TableScroll>
+    );
 
   return (
     <Loaded status={loaded.status} onRetry={loaded.reload}>
