@@ -339,97 +339,136 @@ describe('The screens’ main actions', () => {
   });
 });
 
-/** The three door files, which draw their own buttons until item 651. */
-const DOOR_FILES = [
-  'pages/SignIn.tsx',
-  'pages/operator/JoinPage.tsx',
-  'pages/operator/OperatorSignIn.tsx',
-  'pages/SignUpPage.tsx',
-];
-
-/** The four files that draw a Modal, a Drawer, a Menu or an Accordion of their own today, and what each draws: moved to a part when next touched. */
-const RAW_FILES: Record<string, string> = {
-  'parts/SessionEnded.tsx': 'a Modal',
-  'parts/BrandingPreview.tsx': 'a Drawer',
-  'frame/Shell.tsx': 'a Menu',
-  'parts/IdentityFields.tsx': 'an Accordion',
+/** The raw pieces a screen may draw that a part decides, by the words a failure names them: the tag each is drawn by, a table's own tag not its cells. */
+const RAW_KINDS: Record<string, RegExp> = {
+  'a bordered Paper': /<Paper\b[^>]*\bwithBorder\b/g,
+  'a page title': /<Title \{\.\.\.TYPE\.pageTitle/g,
+  'a least width': /minWidth=\{/g,
+  'a Button': /<Button\b/g,
+  'a Modal': /<Modal(?![\w.])/g,
+  'a Drawer': /<Drawer(?![\w.])/g,
+  'a Tabs': /<Tabs(?![\w.])/g,
+  'a Menu': /<Menu(?![\w.])/g,
+  'an Avatar': /<Avatar(?![\w.])/g,
+  'an Accordion': /<Accordion(?![\w.])/g,
+  'a Table': /<Table(?![\w.])/g,
+  'a Badge': /<Badge\b/g,
+  'an ActionIcon': /<ActionIcon\b/g,
+  'a Pill': /<Pill(?![\w.])/g,
 };
 
-/** The files that still draw a bordered `Paper` of their own, where `Panel` is the framed block: the deliveries' and orders' pages, the import's, the own-password page and `MorePage`, moved to `Panel` when next touched. */
-const PAPER_FILES = [
-  'pages/MorePage.tsx',
-  'pages/client/MyDeliveryPage.tsx',
-  'pages/client/DriverDayPage.tsx',
-  'pages/client/ListImportPage.tsx',
-  'pages/client/DeliveryPage.tsx',
-  'pages/client/DeliveriesPage.tsx',
-  'pages/client/MyDeliveriesPage.tsx',
-  'pages/client/ImportPage.tsx',
-  'pages/client/OwnPasswordPage.tsx',
-  'parts/OrderParts.tsx',
-  'parts/IconPreview.tsx',
-];
+/** How many of each raw piece a file draws, a table of the kind's words and its count; kinds drawn none are left out. */
+type RawCounts = Record<string, number>;
 
-/** What a source draws itself that a part decides: a page title, a table's least width, a `Button`, a Modal, Drawer, Tabs, Menu, Avatar or Accordion. */
-function drawnRaw(source: string, path = '') {
-  const found: string[] = [];
-  if (/<Paper\b[^>]*\bwithBorder\b/.test(source) && !PAPER_FILES.includes(path))
-    found.push('a bordered Paper');
-  if (/<Title \{\.\.\.TYPE\.pageTitle\}/.test(source)) found.push('a page title');
-  if (/minWidth=\{/.test(source)) found.push('a least width');
-  if (/<Button\b/.test(source)) found.push('a Button');
-  for (const name of ['Modal', 'Drawer', 'Tabs', 'Menu', 'Avatar', 'Accordion']) {
-    if (new RegExp(`<${name}\\b`).test(source))
-      found.push(`${/^[AEIOU]/.test(name) ? 'an' : 'a'} ${name}`);
+/**
+ * Each file that still draws raw pieces of its own, and how many of each: a file absent draws none, and a count above or below its number is red, so the table only falls, written down. A page title and a least width stay at none everywhere.
+ * Moved to a part (`ActionButton`, `Panel`, `Dialog`, a menu, a table part) when the file is next touched; the doors' Buttons stay until item 651.
+ */
+const RAW_DRAWN: Record<string, RawCounts> = {
+  'pages/SignIn.tsx': { 'a Button': 3 },
+  'pages/operator/JoinPage.tsx': { 'a Button': 1 },
+  'pages/operator/OperatorSignIn.tsx': { 'a Button': 1 },
+  'pages/SignUpPage.tsx': { 'a Button': 1 },
+  'parts/SessionEnded.tsx': { 'a Modal': 1 },
+  'parts/BrandingPreview.tsx': { 'a Drawer': 1 },
+  'frame/Shell.tsx': { 'a Menu': 2, 'a Badge': 1, 'an ActionIcon': 1 },
+  'parts/IdentityFields.tsx': { 'an Accordion': 1 },
+  'parts/CopyAge.tsx': { 'an ActionIcon': 1 },
+  'pages/operator/ServicesPage.tsx': { 'a Badge': 2 },
+  'pages/client/StaffListPage.tsx': { 'a Pill': 1 },
+  'parts/ListTable.tsx': { 'a Table': 1 },
+  'pages/client/OrderPage.tsx': { 'a Table': 1 },
+  'pages/client/OrdersPage.tsx': { 'a Table': 1 },
+  'pages/client/ImportPage.tsx': { 'a Table': 2 },
+  'pages/client/ListImportPage.tsx': { 'a Table': 2 },
+  'pages/MorePage.tsx': { 'a bordered Paper': 3 },
+  'pages/client/DriverDayPage.tsx': { 'a bordered Paper': 5, 'a Table': 2 },
+  'parts/OrderParts.tsx': { 'a bordered Paper': 3, 'a Table': 1 },
+  'pages/client/MyDeliveryPage.tsx': { 'a bordered Paper': 1 },
+  'pages/client/DeliveryPage.tsx': { 'a bordered Paper': 1 },
+  'pages/client/DeliveriesPage.tsx': { 'a bordered Paper': 1, 'a Table': 1 },
+  'pages/client/MyDeliveriesPage.tsx': { 'a bordered Paper': 1 },
+  'pages/client/OwnPasswordPage.tsx': { 'a bordered Paper': 1 },
+  'parts/IconPreview.tsx': { 'a bordered Paper': 1 },
+};
+
+/** What a source draws itself that a part decides, and how many of each: a page title, a table's least width, a `Button`, a Modal, Drawer, Tabs, Menu, Avatar, Accordion, Table, Badge, ActionIcon, Pill or bordered Paper. */
+function drawnRaw(source: string): RawCounts {
+  const found: RawCounts = {};
+  for (const [kind, pattern] of Object.entries(RAW_KINDS)) {
+    const count = [...source.matchAll(pattern)].length;
+    if (count > 0) found[kind] = count;
   }
   return found;
 }
 
+/** Where the files' drawn counts differ from the table, each by file, kind and both numbers. */
+function rawOff(files: (readonly [string, string])[], table: Record<string, RawCounts>) {
+  return files.flatMap(([path, source]) => {
+    const drawn = drawnRaw(source);
+    const allowed = table[path] ?? {};
+    return [...new Set([...Object.keys(drawn), ...Object.keys(allowed)])]
+      .filter((kind) => (drawn[kind] ?? 0) !== (allowed[kind] ?? 0))
+      .map((kind) => `${path} draws ${kind} ${drawn[kind] ?? 0} times, not ${allowed[kind] ?? 0}`);
+  });
+}
+
 describe('The screens’ page base', () => {
-  it('222 case 15: no screen draws a page title, a least width, a Button, a Modal, a Drawer, Tabs, a Menu, an Avatar, an Accordion or a bordered Paper, but the four door files, whose Buttons stay, and the four files named in RAW_FILES', () => {
-    expect(drawnRaw('<Title {...TYPE.pageTitle}>x</Title>')).toEqual(['a page title']);
-    expect(drawnRaw('<Table.ScrollContainer minWidth={640}>')).toEqual(['a least width']);
-    expect(drawnRaw('<Button>x</Button>')).toEqual(['a Button']);
-    expect(drawnRaw('<Modal opened onClose={f}>x</Modal>')).toEqual(['a Modal']);
-    expect(drawnRaw('<Drawer opened>x</Drawer>')).toEqual(['a Drawer']);
-    expect(drawnRaw('<Tabs value="a"><Tabs.Tab value="a" /></Tabs>')).toEqual(['a Tabs']);
-    expect(drawnRaw('<Menu><Menu.Item>x</Menu.Item></Menu>')).toEqual(['a Menu']);
-    expect(drawnRaw('<Avatar src="x" />')).toEqual(['an Avatar']);
-    expect(drawnRaw('<Paper withBorder p="md">', 'pages/operator/X.tsx')).toEqual([
-      'a bordered Paper',
-    ]);
-    expect(drawnRaw('<Paper\n  p="md"\n  withBorder\n>', 'pages/x.tsx')).toEqual([
-      'a bordered Paper',
-    ]);
-    expect(drawnRaw('<Paper withBorder p="md">', PAPER_FILES[0])).toEqual([]);
-    expect(drawnRaw('<Paper p="md"><Panel>x</Panel>', 'pages/x.tsx')).toEqual([]);
-    expect(drawnRaw('<Accordion><Accordion.Item value="a" /></Accordion>')).toEqual([
-      'an Accordion',
-    ]);
+  it('222 case 15: each screen draws the raw pieces RAW_DRAWN counts for it and no more or fewer: a page title, a least width, a Button, a Modal, a Drawer, Tabs, a Menu, an Avatar, an Accordion, a bordered Paper, a Table, a Badge, an ActionIcon or a Pill', () => {
+    expect(drawnRaw('<Title {...TYPE.pageTitle}>x</Title>')).toEqual({ 'a page title': 1 });
+    expect(drawnRaw('<Table.ScrollContainer minWidth={640}>')).toEqual({ 'a least width': 1 });
+    expect(drawnRaw('<Button>x</Button><Button>y</Button>')).toEqual({ 'a Button': 2 });
+    expect(drawnRaw('<Modal opened onClose={f}>x</Modal>')).toEqual({ 'a Modal': 1 });
+    expect(drawnRaw('<Drawer opened>x</Drawer>')).toEqual({ 'a Drawer': 1 });
+    expect(drawnRaw('<Tabs value="a"><Tabs.Tab value="a" /></Tabs>')).toEqual({ 'a Tabs': 1 });
+    expect(drawnRaw('<Menu><Menu.Item>x</Menu.Item></Menu>')).toEqual({ 'a Menu': 1 });
+    expect(drawnRaw('<Avatar src="x" />')).toEqual({ 'an Avatar': 1 });
+    expect(drawnRaw('<Paper withBorder p="md">')).toEqual({ 'a bordered Paper': 1 });
+    expect(drawnRaw('<Paper\n  p="md"\n  withBorder\n>')).toEqual({ 'a bordered Paper': 1 });
+    expect(drawnRaw('<Paper p="md"><Panel>x</Panel>')).toEqual({});
+    expect(drawnRaw('<Accordion><Accordion.Item value="a" /></Accordion>')).toEqual({
+      'an Accordion': 1,
+    });
+    // A table is its own tag, not its cells; a badge, an action icon and a pill each count.
+    expect(drawnRaw('<Table><Table.Tr><Table.Td>x</Table.Td></Table.Tr></Table>')).toEqual({
+      'a Table': 1,
+    });
+    expect(drawnRaw('<Badge>x</Badge><ActionIcon /><Pill>x</Pill><Pill.Group />')).toEqual({
+      'a Badge': 1,
+      'an ActionIcon': 1,
+      'a Pill': 1,
+    });
     expect(
       drawnRaw(
-        '<PageHeader title="x" /><ActionButton meaning="main">x</ActionButton><PersonAvatar /><MenuRow /><ActionMenu /><PageTabs />',
+        '<PageHeader title="x" /><ActionButton meaning="main">x</ActionButton><PersonAvatar /><MenuRow /><ActionMenu /><PageTabs /><StatusBadge /><DataTable /><TableScroll /><PillList />',
       ),
-    ).toEqual([]);
+    ).toEqual({});
+    // A count that rose, one that fell and a kind not in the table are each red, by file, kind and both numbers.
+    const table = { 'pages/a.tsx': { 'a Button': 2 } };
+    expect(rawOff([['pages/a.tsx', '<Button /><Button />']], table)).toEqual([]);
+    expect(rawOff([['pages/a.tsx', '<Button /><Button /><Button />']], table)).toEqual([
+      'pages/a.tsx draws a Button 3 times, not 2',
+    ]);
+    expect(rawOff([['pages/a.tsx', '<Button />']], table)).toEqual([
+      'pages/a.tsx draws a Button 1 times, not 2',
+    ]);
+    expect(rawOff([['pages/a.tsx', '<Button /><Button /><Table />']], table)).toEqual([
+      'pages/a.tsx draws a Table 1 times, not 0',
+    ]);
+    expect(rawOff([['pages/b.tsx', '<Pill>x</Pill>']], table)).toEqual([
+      'pages/b.tsx draws a Pill 1 times, not 0',
+    ]);
     const screens = Object.entries(SCREENS)
       .map(([path, source]) => [path.replace('../', ''), source] as const)
       .filter(([path]) => !path.startsWith('components/') && !path.startsWith('mock/'));
     // A set that found nothing would quiet the check below.
     expect(screens.length).toBeGreaterThan(50);
-    expect(screens.map(([path]) => path)).toEqual(
-      expect.arrayContaining([...DOOR_FILES, ...Object.keys(RAW_FILES)]),
-    );
-    const found = screens
-      .filter(([path]) => !DOOR_FILES.includes(path) && !(path in RAW_FILES))
-      .flatMap(([path, source]) => drawnRaw(source, path).map((what) => `${path} draws ${what}`));
-    expect(found).toEqual([]);
-    const doors = screens
-      .filter(([path]) => DOOR_FILES.includes(path))
-      .flatMap(([, source]) => drawnRaw(source));
-    expect(doors.sort()).toEqual(['a Button', 'a Button', 'a Button', 'a Button']);
-    // Each named file still draws what it is named for: one that no longer does leaves the list.
-    for (const [path, source] of screens.filter(([path]) => path in RAW_FILES)) {
-      expect(drawnRaw(source), path).toEqual([RAW_FILES[path]]);
+    expect(screens.map(([path]) => path)).toEqual(expect.arrayContaining(Object.keys(RAW_DRAWN)));
+    expect(rawOff(screens, RAW_DRAWN)).toEqual([]);
+    // A page title and a least width stay at none everywhere.
+    for (const counts of Object.values(RAW_DRAWN)) {
+      expect(counts).not.toHaveProperty('a page title');
+      expect(counts).not.toHaveProperty('a least width');
     }
   });
 });
