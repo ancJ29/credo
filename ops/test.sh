@@ -6150,6 +6150,12 @@ check "R1: an unknown owner keeps the hedge and the clearing command" 1 "$(hits 
 rm -f "$GW/lock/owner"
 rmdir "$GW/lock"
 
+# a gate stopped between its lock's folder and its owner line leaves no lock (the hidden GATE_TEST_STOP_AFTER_MKDIR switch)
+gate_run GATE_TEST_STOP_AFTER_MKDIR=1 -- shared
+check "a gate stopped right after making its lock folder exits 9" 9 "$GRC"
+check "  and leaves no lock behind" 0 "$([ -e "$GW/lock" ] && echo 1 || echo 0)"
+check "  and runs no step" 0 "$(wc -l <"$GCALLS" | tr -d ' ')"
+
 # M3: a full run's lock makes the gate wait, as ops/full-run.sh waits on nothing and refuses on the gate lock
 mkdir "$GW/runlock"
 echo "pid 999999 started T for walks a,b in /tree" >"$GW/runlock/owner"

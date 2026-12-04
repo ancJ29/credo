@@ -52,7 +52,11 @@ HELD=no
 # cleanup_extra: lib.sh's on_exit calls it on every way out. Removes the lock only if this run made it.
 cleanup_extra() {
   if [ "$HELD" = yes ]; then
-    lock_release_mine "$LOCK" "gate-$$" || true
+    # a stop between the folder and its owner line leaves a folder with no owner: that one is this run's, so it goes too
+    if ! lock_release_mine "$LOCK" "gate-$$" && [ -z "$LOCK_RELEASE_OWNER" ]; then
+      rm -f "$LOCK/owner"
+      rmdir "$LOCK" 2>/dev/null || true
+    fi
     HELD=no
     if [ -d "$LOCK" ]; then
       echo "lock $LOCK released $(date '+%H:%M:%S') but still present: lock free at the end: NO"
@@ -96,6 +100,8 @@ take_lock() {
       echo "waiting: a full run holds $RUN_LOCK: ${owner:-owner unknown} (the gate lock would stop its walks) ($(date '+%H:%M:%S'))"
     elif mkdir "$LOCK" 2>/dev/null; then
       HELD=yes
+      # a hidden test switch: stops right after the folder is made, before its owner line (ops/test.sh reads the lock then)
+      [ -z "${GATE_TEST_STOP_AFTER_MKDIR:-}" ] || exit 9
       lock_owner_line "gate-$$" "$(cd "$(dirname "$0")" && pwd)/$(basename "$0")" "$LOG" >"$LOCK/owner"
       export GATE_HOLDER=$$
       echo "lock $LOCK taken $(date '+%H:%M:%S') at load $load"
