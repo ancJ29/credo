@@ -14,7 +14,7 @@ import { BAR_PAGES, FrameContext } from '../frame/Shell';
 import { WIDE_QUERY } from '../design-system/tokens';
 
 /** Whether the window is a PC's width, read at the first render (not in an effect after it), so a PC never draws More before it leaves. */
-function atAPc(): boolean {
+function useAtAPc(): boolean {
   return useSyncExternalStore(
     (notify) => {
       const list = window.matchMedia(WIDE_QUERY);
@@ -32,7 +32,7 @@ export function MorePage({ home }: { home: string }) {
   const { t, i18n } = useTranslation();
   const frame = useContext(FrameContext);
   const [choosing, setChoosing] = useState(false);
-  const pc = atAPc();
+  const pc = useAtAPc();
   if (pc) return <Navigate to={home} replace />;
   if (!frame) throw new Error('MorePage is drawn inside the frame');
   const { pages, links, languages, onLanguage, onSignOut } = frame;

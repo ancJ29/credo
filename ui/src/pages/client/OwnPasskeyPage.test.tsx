@@ -1,7 +1,7 @@
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { hideByWidthNow } from '../../../tests/width';
+import { atWidth, hideByWidthNow } from '../../../tests/width';
 import { openApp, person } from '../../../tests/open';
 import { type Api } from '../../api';
 import { DICTIONARIES } from '../../i18n';
@@ -127,6 +127,7 @@ describe('19: the add-a-passkey page', () => {
   });
 
   it('18: More lists Passkeys for a person, after Change password, and the line opens the list', async () => {
+    atWidth('phone');
     openApp('/more', { as: person('EMP-0002').code });
 
     const link = await screen.findByRole('link', { name: words.user.passkey });

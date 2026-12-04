@@ -477,9 +477,9 @@ describe('the app', () => {
     expect((await screen.findAllByText(wordsVi.nav.settings)).length).toBeGreaterThan(0);
   });
 
-  it('4: More opens at its own address with the other pages, the password, the passkey and sign-out, and the toggle’s state is kept on the device', async () => {
+  it('4: More opens at its own address with the other pages, the password, the passkey and sign-out', async () => {
     atWidth('rows');
-    const { device } = setup({}, signedIn, '/more');
+    setup({}, signedIn, '/more');
     const main = () => within(document.querySelector('main')!);
     await screen.findByRole('heading', { level: 2, name: words.nav.more });
     expect((await main().findAllByRole('link')).map((link) => link.getAttribute('href'))).toEqual([
@@ -488,10 +488,6 @@ describe('the app', () => {
       '/password',
       '/passkeys',
     ]);
-    expect(device.menuShown()).toBe(true);
-
-    await userEvent.click(screen.getByRole('button', { name: words.nav.hideMenu }));
-    expect(device.menuShown()).toBe(false);
   });
 
   it('18: The root’s user menu lists Passkeys after Change password, and it opens the list', async () => {

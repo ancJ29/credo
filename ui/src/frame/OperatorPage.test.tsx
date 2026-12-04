@@ -2,6 +2,7 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { draw } from '../../tests/render';
+import { atWidth } from '../../tests/width';
 import { DICTIONARIES, LANGUAGE_NAMES } from '../i18n';
 import { MorePage } from '../pages/MorePage';
 import { OperatorPage } from './OperatorPage';
@@ -58,6 +59,7 @@ describe('OperatorPage', () => {
   });
 
   it('7: The console’s More holds Activity, the operator’s passkeys and sign-out', async () => {
+    atWidth('rows');
     const handlers = { onLanguage: vi.fn(), onSignOut: vi.fn() };
     draw(
       <OperatorPage name="operator" {...handlers}>
