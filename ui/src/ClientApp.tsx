@@ -1,6 +1,5 @@
 import { ErrorBoundary } from './frame/ErrorBoundary';
 import {
-  can,
   clientCodeSchema,
   companyOfAddress,
   type ConfigDoc,
@@ -25,7 +24,7 @@ import {
   useState,
 } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router';
+import { Navigate, Route, Routes, useLocation, useNavigate, useRoutes } from 'react-router';
 import { AddRecordPage } from './pages/client/AddRecordPage';
 import { type Api, ApiError } from './api';
 import { Boot } from './frame/Boot';
@@ -50,8 +49,8 @@ import { shrinkToProof } from './photo';
 import { PersonPage } from './pages/client/PersonPage';
 import { RecordPage } from './pages/client/RecordPage';
 import { type Look, Providers } from './frame/Providers';
-import { LISTS, type ListKind } from './listSheet';
-import { mayOpen, type Page, pagesOf } from './nav';
+import { type ListKind } from './listSheet';
+import { answers, KINDS, type Page, pagesOf, CLIENT_ROUTES, type RouteId } from './nav';
 import { MorePage } from './pages/MorePage';
 import { Notice } from './pages/client/Notice';
 import { NewOrderPage, OrderPage } from './pages/client/OrderPage';
@@ -100,8 +99,46 @@ function ImportPcOnly() {
   );
 }
 
-/** Every list kind there is: a kind added to `LISTS` gets its list, add and import routes here. */
-const KINDS = Object.keys(LISTS) as ListKind[];
+/** The page of each of a kind's routes (`verb:kind`), made by `page`. */
+const byKind = <Verb extends 'new' | 'record' | 'import'>(
+  verb: Verb,
+  page: (kind: ListKind) => ReactElement,
+) =>
+  Object.fromEntries(KINDS.map((kind) => [`${verb}:${kind}`, page(kind)])) as Record<
+    `${Verb}:${ListKind}`,
+    ReactElement
+  >;
+
+/** The signed-in person's routes, drawn from the route table: a route opens its page only when its guard answers yes for
+ * the person, else the 403 notice, drawn here and nowhere else. A person whose menu lists nothing has only their own pages. */
+function ClientRoutes({
+  user,
+  first,
+  elements,
+}: {
+  user: UserView;
+  first: Page | undefined;
+  elements: Record<RouteId, ReactElement>;
+}) {
+  const routes = (
+    first ? CLIENT_ROUTES : CLIENT_ROUTES.filter((route) => route.guard.kind === 'own')
+  ).map((route) => {
+    const page = {
+      path: route.path,
+      element: answers(user, route.guard) ? elements[route.id] : <Notice kind="forbidden" />,
+    };
+    return route.pcOnly ? { element: <ImportPcOnly />, children: [page] } : page;
+  });
+  return useRoutes([
+    ...routes,
+    ...(first
+      ? [
+          { path: '/staff-setup', element: <Navigate to="/settings/staff" replace /> },
+          { path: '*', element: <Navigate to={first.path} replace /> },
+        ]
+      : [{ path: '*', element: <Notice kind="nothing" /> }]),
+  ]);
+}
 
 /** How long the door keeps the options it asked for a passkey sign-in: a challenge lives five
  * minutes at the BFF, so options older than four are asked again inside the press. */
@@ -427,24 +464,6 @@ function ClientAppBody({
 
   const pages = user ? pagesOf(user) : [];
   const first = pages[0];
-  /** A page by its address opens only for someone whose menu lists it; else the 403 page. */
-  const guarded = (who: UserView, id: Page['id'], page: ReactElement) =>
-    mayOpen(who, id) ? page : <Notice kind="forbidden" />;
-  /** One's own password and passkey are the pages every signed-in person has, whatever else they may open. */
-  const ownPassword = (who: UserView) => (
-    <>
-      <Route
-        path="/password"
-        element={<OwnPasswordPage {...pageFor(who)} onSession={replaced} />}
-      />
-      <Route path="/passkey" element={<OwnPasskeyPage {...pageFor(who)} passkeys={passkeys} />} />
-      <Route
-        path="/passkeys"
-        element={<OwnPasskeysPage {...pageFor(who)} onSession={replaced} />}
-      />
-      <Route path="/more" element={<MorePage />} />
-    </>
-  );
   const pageFor = (who: UserView): PageProps => ({
     api: pageApi,
     user: who,
@@ -455,6 +474,45 @@ function ClientAppBody({
     lists: device.listKeep(who.name),
     columnWidths: device.columnWidths,
   });
+
+  /** Each route's page, bound by its id in one record tsc holds whole: a route without a page, or a page without a
+   * route, does not compile. Who may open it is the route table's (`nav.ts`), asked once in `ClientRoutes`. */
+  const elementsOf = (who: UserView): Record<RouteId, ReactElement> => {
+    const props = pageFor(who);
+    return {
+      password: <OwnPasswordPage {...props} onSession={replaced} />,
+      passkey: <OwnPasskeyPage {...props} passkeys={passkeys} />,
+      passkeys: <OwnPasskeysPage {...props} onSession={replaced} />,
+      more: <MorePage />,
+      'my-deliveries': <MyDeliveriesPage {...props} />,
+      'my-delivery': <MyDeliveryPage {...props} />,
+      orders: <OrdersPage {...props} />,
+      'order-new': <NewOrderPage {...props} />,
+      order: <OrderPage {...props} />,
+      deliveries: <DeliveriesPage {...props} />,
+      'driver-day': <DriverDayPage {...props} />,
+      delivery: <DeliveryPage {...props} />,
+      settings: (
+        <SettingsPage
+          api={api}
+          doc={doc}
+          onDoc={setDoc}
+          onSignedOut={signedOut}
+          onForbidden={() => void readAgain()}
+          apart={props}
+        />
+      ),
+      staff: <StaffListPage {...props} />,
+      'staff-new': <StaffAddPage {...props} />,
+      'staff-import': <ImportPage {...props} />,
+      person: <PersonPage {...props} />,
+      customers: <ListPage kind="customers" {...props} />,
+      products: <ListPage kind="products" {...props} />,
+      ...byKind('new', (kind) => <AddRecordPage kind={kind} {...props} />),
+      ...byKind('record', (kind) => <RecordPage kind={kind} {...props} />),
+      ...byKind('import', (kind) => <ListImportPage kind={kind} {...props} />),
+    };
+  };
 
   const landing = !user && qr !== null && qrStatus !== 'done';
   const chooseLanguage = (next: Language) => {
@@ -505,145 +563,7 @@ function ClientAppBody({
             onSignOut={signOut}
           >
             <ErrorBoundary>
-              {first ? (
-                <Routes>
-                  {ownPassword(user)}
-                  <Route
-                    path="/my-deliveries"
-                    element={guarded(
-                      user,
-                      'my-deliveries',
-                      <MyDeliveriesPage {...pageFor(user)} />,
-                    )}
-                  />
-                  <Route
-                    path="/my-deliveries/:day/:id"
-                    element={guarded(user, 'my-deliveries', <MyDeliveryPage {...pageFor(user)} />)}
-                  />
-                  <Route
-                    path="/orders"
-                    element={guarded(user, 'orders', <OrdersPage {...pageFor(user)} />)}
-                  />
-                  <Route
-                    path="/orders/new"
-                    element={
-                      can(user, 'orders.canEdit') ? (
-                        <NewOrderPage {...pageFor(user)} />
-                      ) : (
-                        <Notice kind="forbidden" />
-                      )
-                    }
-                  />
-                  <Route
-                    path="/orders/:day/:id"
-                    element={guarded(user, 'orders', <OrderPage {...pageFor(user)} />)}
-                  />
-                  <Route
-                    path="/deliveries"
-                    element={guarded(user, 'deliveries', <DeliveriesPage {...pageFor(user)} />)}
-                  />
-                  <Route
-                    path="/deliveries/:day/drivers/:driverId"
-                    element={guarded(user, 'deliveries', <DriverDayPage {...pageFor(user)} />)}
-                  />
-                  <Route
-                    path="/deliveries/:day/:id"
-                    element={guarded(user, 'deliveries', <DeliveryPage {...pageFor(user)} />)}
-                  />
-                  <Route
-                    path="/settings/:group?"
-                    element={guarded(
-                      user,
-                      'settings',
-                      <SettingsPage
-                        api={api}
-                        doc={doc}
-                        onDoc={setDoc}
-                        onSignedOut={signedOut}
-                        onForbidden={() => void readAgain()}
-                        apart={pageFor(user)}
-                      />,
-                    )}
-                  />
-                  <Route
-                    path="/staff"
-                    element={guarded(user, 'staff', <StaffListPage {...pageFor(user)} />)}
-                  />
-                  <Route
-                    path="/staff/new"
-                    element={
-                      can(user, 'staff.canCreate') ? (
-                        <StaffAddPage {...pageFor(user)} />
-                      ) : (
-                        <Notice kind="forbidden" />
-                      )
-                    }
-                  />
-                  <Route element={<ImportPcOnly />}>
-                    <Route
-                      path="/staff/import"
-                      element={
-                        // Only the root imports staff (case-table row 4): no permission allows it.
-                        user.root ? <ImportPage {...pageFor(user)} /> : <Notice kind="forbidden" />
-                      }
-                    />
-                  </Route>
-                  <Route
-                    path="/staff/:id"
-                    element={guarded(user, 'staff', <PersonPage {...pageFor(user)} />)}
-                  />
-                  <Route path="/staff-setup" element={<Navigate to="/settings/staff" replace />} />
-                  {KINDS.map((kind) => (
-                    <Route
-                      key={kind}
-                      path={`/${kind}`}
-                      element={guarded(user, kind, <ListPage kind={kind} {...pageFor(user)} />)}
-                    />
-                  ))}
-                  {KINDS.map((kind) => (
-                    <Route
-                      key={kind}
-                      path={`/${kind}/new`}
-                      element={
-                        // Whoever may edit orders adds, as they correct these records (case-table row 11),
-                        // and only through a page their menu lists: the list's own question comes first.
-                        mayOpen(user, kind) && can(user, 'orders.canEdit') ? (
-                          <AddRecordPage kind={kind} {...pageFor(user)} />
-                        ) : (
-                          <Notice kind="forbidden" />
-                        )
-                      }
-                    />
-                  ))}
-                  {KINDS.map((kind) => (
-                    <Route
-                      key={kind}
-                      path={`/${kind}/:id`}
-                      element={guarded(user, kind, <RecordPage kind={kind} {...pageFor(user)} />)}
-                    />
-                  ))}
-                  {KINDS.map((kind) => (
-                    <Route
-                      key={kind}
-                      path={`/${kind}/import`}
-                      element={
-                        // Only the root imports (case-table row 22): no permission allows it.
-                        user.root ? (
-                          <ListImportPage kind={kind} {...pageFor(user)} />
-                        ) : (
-                          <Notice kind="forbidden" />
-                        )
-                      }
-                    />
-                  ))}
-                  <Route path="*" element={<Navigate to={first.path} replace />} />
-                </Routes>
-              ) : (
-                <Routes>
-                  {ownPassword(user)}
-                  <Route path="*" element={<Notice kind="nothing" />} />
-                </Routes>
-              )}
+              <ClientRoutes user={user} first={first} elements={elementsOf(user)} />
             </ErrorBoundary>
           </Shell>
         </ErrorBoundary>

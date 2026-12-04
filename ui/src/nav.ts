@@ -1,4 +1,4 @@
-import { can, type PermissionLayer } from '@credo/shared';
+import { can, type PermissionId, type PermissionLayer } from '@credo/shared';
 import {
   IconAddressBook,
   IconClipboardList,
@@ -9,6 +9,7 @@ import {
   IconUsers,
 } from '@tabler/icons-react';
 import type { ParseKeys } from 'i18next';
+import { LISTS, type ListKind } from './listSheet';
 
 /** What the shell's menu draws of a page: where it is, its words and its icon. */
 export type MenuPage = {
@@ -20,15 +21,34 @@ export type MenuPage = {
 
 type Person = { root: boolean; permissions: PermissionLayer };
 
-/** The menu's pages, one for each piece built, in the order the menu lists them, Settings last: it is opened rarely. A page is in a
- * person's menu only when `allowed` says so; the BFF checks the same on every call, so this is a
- * view of it, never the guard. */
-export const PAGES = [
+/** Who may open a route, each kind answered once by `answers`. `own` is every signed-in person; `area` is the menu entry
+ * the route belongs to (its `allowed`); `permission` is one permission alone; `areaAndPermission` is both; `root` is the
+ * root alone, whom no permission stands for. The BFF checks the same on every call: this is a view, never the guard. */
+export type Guard =
+  | { kind: 'own' }
+  | { kind: 'area'; area: string }
+  | { kind: 'permission'; permission: PermissionId }
+  | { kind: 'areaAndPermission'; area: string; permission: PermissionId }
+  | { kind: 'root' };
+
+const own: Guard = { kind: 'own' };
+const root: Guard = { kind: 'root' };
+const area = (id: string): Guard => ({ kind: 'area', area: id });
+
+/** Every list kind there is: a kind added to `LISTS` gets its record, add and import routes below (and must be a menu entry). */
+export const KINDS = Object.keys(LISTS) as ListKind[];
+
+/** The client app's routes: each page's address and who may open it, and for the seven in the menu their words and icon.
+ * The menu's rows come first, in the order the menu lists them, Settings last: it is opened rarely. A route holds no page:
+ * `ClientApp` binds each id to its page, and `Shell` imports this file, so a page cannot be imported here. `pcOnly`
+ * draws a route inside the PC-only layout. */
+const TABLE = [
   {
     id: 'my-deliveries',
     path: '/my-deliveries',
     label: 'nav.myDeliveries',
     icon: IconTruck,
+    guard: area('my-deliveries'),
     // The root holds no employee, and no request names it: it is never a driver.
     allowed: (user: Person) => !user.root && can(user, 'deliveries.canDeliver'),
   },
@@ -37,6 +57,7 @@ export const PAGES = [
     path: '/orders',
     label: 'nav.orders',
     icon: IconClipboardList,
+    guard: area('orders'),
     allowed: (user: Person) => can(user, 'orders.canView'),
   },
   {
@@ -44,6 +65,7 @@ export const PAGES = [
     path: '/deliveries',
     label: 'nav.deliveries',
     icon: IconTruckDelivery,
+    guard: area('deliveries'),
     allowed: (user: Person) => can(user, 'orders.canView'),
   },
   {
@@ -51,6 +73,7 @@ export const PAGES = [
     path: '/staff',
     label: 'nav.staff',
     icon: IconUsers,
+    guard: area('staff'),
     allowed: (user: Person) => can(user, 'staff.canView'),
   },
   {
@@ -58,6 +81,7 @@ export const PAGES = [
     path: '/customers',
     label: 'nav.customers',
     icon: IconAddressBook,
+    guard: area('customers'),
     allowed: (user: Person) => can(user, 'orders.canView'),
   },
   {
@@ -65,24 +89,108 @@ export const PAGES = [
     path: '/products',
     label: 'nav.products',
     icon: IconPackage,
+    guard: area('products'),
     allowed: (user: Person) => can(user, 'orders.canView'),
   },
   {
     id: 'settings',
     path: '/settings',
+    // The menu links to `path`; the route also takes a group after it.
+    pattern: '/settings/:group?',
     label: 'nav.settings',
     icon: IconSettings,
+    guard: area('settings'),
     allowed: (user: Person) => can(user, 'settings.canEdit'),
   },
+  { id: 'password', path: '/password', guard: own },
+  { id: 'passkey', path: '/passkey', guard: own },
+  { id: 'passkeys', path: '/passkeys', guard: own },
+  { id: 'more', path: '/more', guard: own },
+  { id: 'my-delivery', path: '/my-deliveries/:day/:id', guard: area('my-deliveries') },
+  {
+    id: 'order-new',
+    path: '/orders/new',
+    guard: { kind: 'permission', permission: 'orders.canEdit' },
+  },
+  { id: 'order', path: '/orders/:day/:id', guard: area('orders') },
+  { id: 'driver-day', path: '/deliveries/:day/drivers/:driverId', guard: area('deliveries') },
+  { id: 'delivery', path: '/deliveries/:day/:id', guard: area('deliveries') },
+  {
+    id: 'staff-new',
+    path: '/staff/new',
+    guard: { kind: 'permission', permission: 'staff.canCreate' },
+  },
+  // Only the root imports staff (case-table row 4): no permission allows it.
+  { id: 'staff-import', path: '/staff/import', guard: root, pcOnly: true },
+  { id: 'person', path: '/staff/:id', guard: area('staff') },
 ] as const;
 
-export type Page = (typeof PAGES)[number];
+type Kinded<Verb extends string> = { id: `${Verb}:${ListKind}`; path: string; guard: Guard };
+
+/** Each kind's add, record and import routes. */
+const KIND_ROWS = KINDS.flatMap((kind): Kinded<'new' | 'record' | 'import'>[] => [
+  // Whoever may edit orders adds, as they correct these records (case-table row 11), and only through a page their
+  // menu lists: the list's own question comes first.
+  {
+    id: `new:${kind}`,
+    path: `/${kind}/new`,
+    guard: { kind: 'areaAndPermission', area: kind, permission: 'orders.canEdit' },
+  },
+  { id: `record:${kind}`, path: `/${kind}/:id`, guard: area(kind) },
+  // Only the root imports (case-table row 22): no permission allows it.
+  { id: `import:${kind}`, path: `/${kind}/import`, guard: root },
+]);
+
+type Route = (typeof TABLE)[number] | Kinded<'new' | 'record' | 'import'>;
+
+/** One route of the client app: its address, its guard, and `pcOnly` where the PC-only layout wraps it. */
+export type ClientRoute = {
+  id: RouteId;
+  path: string;
+  guard: Guard;
+  pcOnly?: true;
+};
+
+/** Every route's id: `ClientApp` binds a page to each, in one record tsc holds whole. */
+export type RouteId = Route['id'];
+
+export const CLIENT_ROUTES: readonly ClientRoute[] = [...TABLE, ...KIND_ROWS].map((row) => ({
+  ...row,
+  path: 'pattern' in row ? row.pattern : row.path,
+}));
+
+/** The menu's rows, as the shell draws them. */
+export type Page = Extract<(typeof TABLE)[number], { label: ParseKeys }>;
+
+const isMenu = (row: Route): row is Page => 'label' in row;
+
+/** The menu's pages, one for each piece built, in the order the menu lists them. A page is in a person's menu only
+ * when `allowed` says so; the BFF checks the same on every call, so this is a view of it, never the guard. */
+export const PAGES = TABLE.filter(isMenu) as readonly Page[];
 
 /** The pages a person's menu lists. */
 export const pagesOf = (user: Person): readonly Page[] =>
   PAGES.filter((page) => page.allowed(user));
 
+const opens = (user: Person, id: string) =>
+  PAGES.some((page) => page.id === id && page.allowed(user));
+
 /** Whether a page may be opened by a person: the one question the menu and every route ask, so a
  * page never opens by its address for someone whose menu lacks it. */
-export const mayOpen = (user: Person, id: Page['id']) =>
-  PAGES.some((page) => page.id === id && page.allowed(user));
+export const mayOpen = (user: Person, id: Page['id']) => opens(user, id);
+
+/** Whether a person may open a route: the one answer for every guard kind. */
+export const answers = (user: Person, guard: Guard): boolean => {
+  switch (guard.kind) {
+    case 'own':
+      return true;
+    case 'area':
+      return opens(user, guard.area);
+    case 'permission':
+      return can(user, guard.permission);
+    case 'areaAndPermission':
+      return opens(user, guard.area) && can(user, guard.permission);
+    case 'root':
+      return user.root;
+  }
+};
