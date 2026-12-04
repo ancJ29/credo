@@ -4,7 +4,7 @@ This page is for a new developer, and for every session that adds or changes cod
 
 **These rules bind every session that adds or changes code.** How the code here is written is the machine's own decision, so the project's owner does not approve it. Where these rules say "the human", they mean that owner, whom the partner pages call "us". The page names one way only where the code holds two ways of doing one job. It names the file to copy where the code already holds the shape.
 
-The page answers "where does this code live, and what do I open or copy". [How credo is built](../architecture.md) answers how the system is put together, and is not repeated here. Three decisions are the owner's and not the machine's: where a client's own difference lands, that a tier changes what a screen offers and never how it behaves, and no cache for server data. [That memo](../memo/divergence-and-caching.md) holds them, with what a yes commits to. This page holds the rules as they stand. Its dated history is at the end.
+The page answers "where does this code live, and what do I open or copy". [How credo is built](../architecture.md) answers how the system is put together, and is not repeated here. Three decisions are the owner's and not the machine's: where a client's own difference lands, that a tier changes what a screen offers and never how it behaves, and when server data may be cached. [That memo](../memo/divergence-and-caching.md) holds them, with what a yes commits to. This page holds the rules as they stand. Its dated history is at the end.
 
 ## At a glance
 
@@ -28,7 +28,7 @@ places, with nothing failing when a copy is missed.
   ([the winner](#the-winner-named)).
 - **One mechanism is held by a check; five more rules are counted by `pnpm counts`, which shows drift and stops nothing; the rest are held by a reader**
   ([how to read a rule](#how-to-read-a-rule)).
-- **Where a client's difference lands, and no cache for server data, are the human's decisions**,
+- **Where a client's difference lands, and when server data may be cached, are the human's decisions**,
   with what a yes commits to, in [that memo](../memo/divergence-and-caching.md).
 - **The one file to open for a part, and where each new file goes**
   ([where a new thing goes](#where-a-new-thing-goes)).
@@ -231,7 +231,7 @@ own page, never a knob on a shared body.
 
 ## Server data and client state
 
-The no-cache stance, the two homes for client state and the three conditions that may end it are
+The stance on caching server data, the two homes for client state and the three conditions that allow a cache are
 the human's decision, and they live in
 [the memo](../memo/divergence-and-caching.md#3-server-data-and-client-state). What binds a session
 writing code is the glance table's row: a list the browser keeps a copy of is read through `useCopy`
