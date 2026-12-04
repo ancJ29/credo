@@ -545,6 +545,13 @@ out() {
   jq -r --arg k "$1" '.Stacks[0].Outputs // [] | map(select(.OutputKey == $k))[0].OutputValue // empty' <<<"$STACK_JSON"
 }
 
+# night_action → enable or disable: what the release does to the box's stop timer (ops/night-stop.timer), read from the stack's
+# NightStop output in STACK_JSON. Only the word on enables it: a stack made before the parameter, or with it off, has the timer
+# switched off, so no box stops with nothing to start it (docs/plans/2026-11-18-ridge-night-stop.md, "Scope").
+night_action() {
+  if [ "$(out NightStop)" = on ]; then echo enable; else echo disable; fi
+}
+
 # unit_port <unit file> → the port the unit sets, the one home of c-storage's port on the box
 unit_port() {
   sed -n 's/^Environment=PORT=//p' "$1"

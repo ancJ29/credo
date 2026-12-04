@@ -361,7 +361,7 @@ bucket_guard() {
 deploy_role_guard() {
   local got want
   got=$(jq -r '.Resources.DeployRole.Properties.Policies[0].PolicyDocument.Statement[] | .Action | if type == "array" then .[] else . end' "$1" | sort | tr '\n' ' ')
-  want='cloudformation:DescribeStacks cloudfront:GetDistributionConfig ec2-instance-connect:OpenTunnel ec2-instance-connect:SendSSHPublicKey ec2:DescribeInstanceConnectEndpoints ec2:DescribeInstances ec2:DescribeInternetGateways ec2:DescribeSecurityGroups ec2:DescribeSubnets ec2:DescribeVpcs ec2:GetSecurityGroupsForVpc lambda:GetFunctionConfiguration lambda:UpdateFunctionCode lambda:UpdateFunctionConfiguration s3:GetBucketPolicy s3:GetBucketPublicAccessBlock s3:ListBucket s3:PutObject '
+  want='cloudformation:DescribeStacks cloudfront:GetDistributionConfig ec2-instance-connect:OpenTunnel ec2-instance-connect:SendSSHPublicKey ec2:DescribeInstanceConnectEndpoints ec2:DescribeInstances ec2:DescribeInternetGateways ec2:DescribeSecurityGroups ec2:DescribeSubnets ec2:DescribeVpcs ec2:GetSecurityGroupsForVpc ec2:StartInstances lambda:GetFunctionConfiguration lambda:UpdateFunctionCode lambda:UpdateFunctionConfiguration s3:GetBucketPolicy s3:GetBucketPublicAccessBlock s3:ListBucket s3:PutObject '
   [ "$got" = "$want" ] || die "the deploy role's actions are not the wanted ones: $got"
   must "$1" "a lambda action reaches a function other than Bff" \
     '[.Resources.DeployRole.Properties.Policies[0].PolicyDocument.Statement[] | select(.Action | tostring | contains("lambda:")) | .Resource] | all(. == {"Fn::GetAtt":["Bff","Arn"]})'
@@ -631,8 +631,8 @@ watch_guard() {
     '[.Resources.AlarmCalls, .Resources.AlarmErrors, .Resources.AlarmRefusals] | all(.Properties | .Statistic == "Sum" and .Period == 300 and .EvaluationPeriods == 1 and .Threshold == 1 and .ComparisonOperator == "GreaterThanOrEqualToThreshold" and (.ActionsEnabled | . == null or . == true) and (.DatapointsToAlarm // .EvaluationPeriods) == .EvaluationPeriods)'
   must "$1" "AlarmBox is not Maximum, 60 s, three periods, threshold 1, at or above, switched on, every datapoint counted" \
     '.Resources.AlarmBox.Properties | .Statistic == "Maximum" and .Period == 60 and .EvaluationPeriods == 3 and .Threshold == 1 and .ComparisonOperator == "GreaterThanOrEqualToThreshold" and (.ActionsEnabled | . == null or . == true) and (.DatapointsToAlarm // .EvaluationPeriods) == .EvaluationPeriods'
-  must "$1" "a resource other than the four alarms and the channel acts on Alerts" \
-    '[.Resources | to_entries[] | select(.value.Properties | tostring | test("\"Ref\":\"Alerts\"")) | .key] | sort == ["AlarmBox","AlarmCalls","AlarmErrors","AlarmRefusals","AlertsChannel"]'
+  must "$1" "a resource other than the four alarms, the start alarm and the channel acts on Alerts" \
+    '[.Resources | to_entries[] | select(.value.Properties | tostring | test("\"Ref\":\"Alerts\"")) | .key] | sort == ["AlarmBox","AlarmCalls","AlarmErrors","AlarmRefusals","AlarmStart","AlertsChannel"]'
   # row 2: the calls alarm reads this stack's own API and stage; a 5xx in five minutes; no calls is no failure
   must "$1" "AlarmCalls does not read this stack's API and stage 5xx" \
     '.Resources.AlarmCalls.Properties | .Namespace == "AWS/ApiGateway" and .MetricName == "5xx" and .Dimensions == [{"Name":"ApiId","Value":{"Ref":"Api"}},{"Name":"Stage","Value":{"Ref":"ApiStage"}}]'
@@ -646,8 +646,9 @@ watch_guard() {
   # row 4: the box alarm reads this stack's own box, and a box reporting nothing for three minutes is down
   must "$1" "AlarmBox does not read this stack's box StatusCheckFailed" \
     '.Resources.AlarmBox.Properties | .Namespace == "AWS/EC2" and .MetricName == "StatusCheckFailed" and .Dimensions == [{"Name":"InstanceId","Value":{"Ref":"Box"}}]'
-  must "$1" "AlarmBox does not count three minutes of failed or missing reports as down" \
-    '.Resources.AlarmBox.Properties | .Period == 60 and .EvaluationPeriods == 3 and .Threshold == 1 and .TreatMissingData == "breaching"'
+  # case 19 of docs/plans/2026-11-18-ridge-night-stop.md: a stopped box reports nothing, and the alarm keeps its state through it
+  must "$1" "AlarmBox does not count three minutes of failed reports as down, or does not keep its state through missing data (a stopped box reports none)" \
+    '.Resources.AlarmBox.Properties | .Period == 60 and .EvaluationPeriods == 3 and .Threshold == 1 and .TreatMissingData == "ignore"'
   # row 5: with no Slack IDs the topic and the four alarms stay, the channel and its role go
   must "$1" "HasSlack is not both IDs given" \
     '.Conditions.HasSlack == {"Fn::And":[{"Fn::Not":[{"Fn::Equals":[{"Ref":"SlackWorkspaceId"},"none"]}]},{"Fn::Not":[{"Fn::Equals":[{"Ref":"SlackChannelId"},"none"]}]}]}'
@@ -678,7 +679,7 @@ refuses "  an alarm that sends to a second topic is refused (row 1)" "AlarmError
   watch_guard "$(mut '.Resources.AlarmErrors.Properties.AlarmActions += [{"Ref":"Other"}]')"
 refuses "  an alarm with no return to normal is refused (row 1)" "AlarmBox does not send its return to normal" \
   watch_guard "$(mut 'del(.Resources.AlarmBox.Properties.OKActions)')"
-refuses "  a fifth resource acting on the topic is refused (row 1)" "a resource other than the four alarms and the channel acts on Alerts" \
+refuses "  a fifth resource acting on the topic is refused (row 1)" "a resource other than the four alarms, the start alarm and the channel acts on Alerts" \
   watch_guard "$(mut '.Resources.Extra = {"Type":"AWS::CloudWatch::Alarm","Properties":{"AlarmActions":[{"Ref":"Alerts"}]}}')"
 refuses "  a calls alarm on another stage is refused (row 2)" "AlarmCalls does not read this stack's API and stage" \
   watch_guard "$(mut '.Resources.AlarmCalls.Properties.Dimensions[1].Value = "prod"')"
@@ -694,6 +695,10 @@ refuses "  a box alarm on another instance is refused (row 4)" "AlarmBox does no
   watch_guard "$(mut '.Resources.AlarmBox.Properties.Dimensions[0].Value = "i-0123456789abcdef0"')"
 refuses "  a box alarm that reads missing data as normal is refused (row 4)" "AlarmBox does not count three minutes" \
   watch_guard "$(mut '.Resources.AlarmBox.Properties.TreatMissingData = "notBreaching"')"
+refuses "  a box alarm that reads missing data as down, so each night's stop sends a message, is refused (case 19)" "keep its state through missing data" \
+  watch_guard "$(mut '.Resources.AlarmBox.Properties.TreatMissingData = "breaching"')"
+refuses "  a fifth resource beside the start alarm acting on the topic is refused" "the start alarm and the channel acts on Alerts" \
+  watch_guard "$(mut '.Resources.AlarmNight2 = {"Type":"AWS::CloudWatch::Alarm","Properties":{"AlarmActions":[{"Ref":"Alerts"}]}}')"
 refuses "  a channel made with no Slack IDs is refused (row 5)" "the channel and its role are not both held to HasSlack" \
   watch_guard "$(mut 'del(.Resources.AlertsChannel.Condition)')"
 refuses "  a topic that waits for the IDs is refused (row 5)" "the topic is not made with no Slack IDs" \
@@ -980,14 +985,14 @@ boxes_loop_guard() {
   must "$1" "MoreBoxes is not a CommaDelimitedList that defaults to the word none (a blank is one empty name on AWS)" '.Parameters.MoreBoxes | .Type == "CommaDelimitedList" and .Default == "none"'
   must "$1" "Resources does not hold the one loop, over MoreBoxes, with Name as its identifier" \
     '[.Resources | keys[] | select(startswith("Fn::ForEach::"))] == ["Fn::ForEach::Boxes"] and .Resources["Fn::ForEach::Boxes"][0] == "Name" and .Resources["Fn::ForEach::Boxes"][1] == {"Ref":"MoreBoxes"}'
-  must "$1" "a box in the list is more or less than the home box's instance, records disk, attachment, role and profile" \
-    "$UNNAME"'loopbody("Resources"; "Fn::ForEach::Boxes") | keys == ["Box","BoxProfile","BoxRole","RecordsAttachment","RecordsVolume"]'
+  must "$1" "a box in the list is more or less than the home box's instance, records disk, attachment, role, profile and start schedule" \
+    "$UNNAME"'loopbody("Resources"; "Fn::ForEach::Boxes") | keys == ["Box","BoxProfile","BoxRole","BoxStart","RecordsAttachment","RecordsVolume"]'
   local id what
-  for id in "Box:instance" "RecordsVolume:records disk" "RecordsAttachment:attachment" "BoxRole:role (its path in the copy's bucket included)" "BoxProfile:profile"; do
+  for id in "Box:instance" "RecordsVolume:records disk" "RecordsAttachment:attachment" "BoxRole:role (its path in the copy's bucket included)" "BoxProfile:profile" "BoxStart:start schedule (case 14 of docs/plans/2026-11-18-ridge-night-stop.md)"; do
     what=${id#*:}
     id=${id%%:*}
     must "$1" "a box in the list is not the home box's $what but for its names" \
-      "$UNNAME"'(. | loopbody("Resources"; "Fn::ForEach::Boxes")) as $l | .Resources.'"$id"' as $h | $h != null and $l.'"$id"' == $h'
+      "$UNNAME"'(. | loopbody("Resources"; "Fn::ForEach::Boxes")) as $l | (.Resources.'"$id"' | if . == null then null else del(.Condition) end) as $h | $h != null and $l.'"$id"' == $h'
   done
   # The unnamed reading cannot tell a reference to the box's own neighbour from one to the home box's, so the body
   # holds no plain name of the home box's five, and no path that starts in Box/: a neighbour is reached through Fn::Sub.
@@ -998,17 +1003,17 @@ boxes_loop_guard() {
   must "$1" "a box in the list does not output its id, its address and its records disk, as the home box does but for the names" \
     "$UNNAME"'(. | loopbody("Outputs"; "Fn::ForEach::BoxOutputs")) as $l | $l == {BoxId: .Outputs.BoxId, BoxAddress: .Outputs.BoxAddress, RecordsVolumeId: .Outputs.RecordsVolumeId}'
   must "$1" "HasMoreBoxes is not true for any list but the word none, or a resource or an output of the loop lacks it" \
-    '.Conditions.HasMoreBoxes == {"Fn::Not":[{"Fn::Equals":[{"Fn::Join":["",{"Ref":"MoreBoxes"}]},"none"]}]} and ([.Resources["Fn::ForEach::Boxes"][2][], .Outputs["Fn::ForEach::BoxOutputs"][2][]] | length == 8 and all(.Condition == "HasMoreBoxes"))'
+    '.Conditions.HasMoreBoxes == {"Fn::Not":[{"Fn::Equals":[{"Fn::Join":["",{"Ref":"MoreBoxes"}]},"none"]}]} and ([.Resources["Fn::ForEach::Boxes"][2][], .Outputs["Fn::ForEach::BoxOutputs"][2][]] | length == 9 and all(if .Type == "AWS::Scheduler::Schedule" then .Condition == "HasMoreNight" else .Condition == "HasMoreBoxes" end)) and .Conditions.HasMoreNight == {"Fn::And":[{"Fn::Equals":[{"Ref":"NightStop"},"on"]},{"Fn::Not":[{"Fn::Equals":[{"Fn::Join":["",{"Ref":"MoreBoxes"}]},"none"]}]}]}'
   # case 12's second half: the loop expanded, as AWS reads a list. A blank list is one empty name there, so the empty name, the
   # default and one name are each expanded and set beside the template's own ids.
   must "$1" "the loop expanded for the default (the word none) makes a resource or an output" \
     "$UNNAME"'expand(["none"]) | .r == {} and .o == {}'
   must "$1" "the loop expanded for an empty name makes an id the template already has, or none at all (a blank list would write over the home box)" \
-    "$UNNAME"'home as $h | expand([""]) as $e | ($e.r | keys) as $rk | ($e.o | keys) as $ok | ($rk | length) == 5 and ($ok | length) == 3 and ($rk - $h.r) == $rk and ($ok - $h.o) == $ok'
+    "$UNNAME"'home as $h | expand([""]) as $e | ($e.r | keys) as $rk | ($e.o | keys) as $ok | ($rk | length) == 6 and ($ok | length) == 3 and ($rk - $h.r) == $rk and ($ok - $h.o) == $ok'
   must "$1" "the loop expanded for one name leaves a \${Name} in a string or a name (AWS replaces it only in a name and in an Fn::Sub, so a plain one reaches the stack as written, a role's list condition that matches no prefix)" \
     "$UNNAME"'expand(["b2"]) | [.r, .o | .. | (strings, (objects | keys[])) | select(test("\\$\\{Name\\}"))] == []'
-  must "$1" "the loop expanded for one name makes other than five resources and three outputs, or an id the template already has" \
-    "$UNNAME"'home as $h | expand(["b2"]) as $e | ($e.r | keys) as $rk | ($e.o | keys) as $ok | ($rk | length) == 5 and ($ok | length) == 3 and ($rk - $h.r) == $rk and ($ok - $h.o) == $ok and ($rk | all(endswith("b2")))'
+  must "$1" "the loop expanded for one name makes other than six resources and three outputs, or an id the template already has" \
+    "$UNNAME"'home as $h | expand(["b2"]) as $e | ($e.r | keys) as $rk | ($e.o | keys) as $ok | ($rk | length) == 6 and ($ok | length) == 3 and ($rk - $h.r) == $rk and ($ok - $h.o) == $ok and ($rk | all(endswith("b2")))'
 }
 # lmut <jq program> → a copy of the whole template's JSON, the loop in it, with the program applied
 lmut() {
@@ -1052,7 +1057,15 @@ refuses "  a box in the list whose role reaches the home box's path in the bucke
   boxes_loop_guard "$(lmut '.Resources["Fn::ForEach::Boxes"][2]["MoreBoxRole${Name}"].Properties.Policies[0].PolicyDocument.Statement[0].Resource = {"Fn::Sub":"${CopyBucket.Arn}/Box/*"}')"
 refuses "  a box in the list whose list of the bucket is wider is refused, naming the role" "not the home box's role" \
   boxes_loop_guard "$(lmut '.Resources["Fn::ForEach::Boxes"][2]["MoreBoxRole${Name}"].Properties.Policies[0].PolicyDocument.Statement[1].Condition.StringLike["s3:prefix"] = ["*"]')"
-refuses "  a box in the list with a resource beyond the five is refused" "more or less than" \
+refuses "  a box in the list whose start schedule fires at another hour than the home box's is refused (case 14)" "not the home box's start schedule" \
+  boxes_loop_guard "$(lmut '.Resources["Fn::ForEach::Boxes"][2]["MoreBoxStart${Name}"].Properties.ScheduleExpression = "cron(0 3 * * ? *)"')"
+refuses "  a box in the list whose start schedule starts the home box is refused (case 14)" "reaches the home box by its own name" \
+  boxes_loop_guard "$(lmut '.Resources["Fn::ForEach::Boxes"][2]["MoreBoxStart${Name}"].Properties.Target.Input = {"Fn::Join":["",["{\"InstanceIds\":[\"",{"Ref":"Box"},"\"]}"]]}')"
+refuses "  a box in the list with no start schedule is refused (case 14)" "more or less than" \
+  boxes_loop_guard "$(lmut 'del(.Resources["Fn::ForEach::Boxes"][2]["MoreBoxStart${Name}"])')"
+refuses "  a start schedule of the loop that waits on the list alone, so a stack with the night off adds one, is refused" "lacks it" \
+  boxes_loop_guard "$(lmut '.Resources["Fn::ForEach::Boxes"][2]["MoreBoxStart${Name}"].Condition = "HasMoreBoxes"')"
+refuses "  a box in the list with a resource beyond the six is refused" "more or less than" \
   boxes_loop_guard "$(lmut '.Resources["Fn::ForEach::Boxes"][2]["Extra${Name}"] = {"Type":"AWS::SNS::Topic"}')"
 refuses "  a box in the list that outputs no address is refused, naming the outputs" "does not output its id, its address" \
   boxes_loop_guard "$(lmut 'del(.Outputs["Fn::ForEach::BoxOutputs"][2]["MoreBox${Name}Address"])')"
@@ -1108,6 +1121,63 @@ refuses "  a role that names a box of its own beside the two is refused" "names 
   deploy_boxes_guard "$(mut '.Resources.DeployRole.Properties.Policies[0].PolicyDocument.Statement += [{"Sid":"X","Effect":"Allow","Action":"ec2:DescribeInstances","Resource":{"Fn::Sub":"arn:aws:ec2:*:*:instance/${Box}"}}]')"
 }
 deploy_refusals
+
+echo "== the night stop in the template (cases 13 to 16 and 20 of docs/plans/2026-11-18-ridge-night-stop.md: the start schedule, its group and role, the switch, the alarm)"
+# shellcheck disable=SC2016 # jq programs, in single quotes
+night_guard() {
+  must "$1" "NightStop is not a parameter of on and off that defaults to off" \
+    '.Parameters.NightStop | .Type == "String" and .Default == "off" and .AllowedValues == ["on","off"]'
+  must "$1" "HasNight is not NightStop equal to on" '.Conditions.HasNight == {"Fn::Equals":[{"Ref":"NightStop"},"on"]}'
+  # case 15: a stack with NightStop off holds no schedule, group, start role or start alarm, and these four are all the switch holds
+  must "$1" "a night resource (the group, the start role, the start schedule, the start alarm) is made with NightStop off, or another resource waits on it" \
+    '[.Resources | to_entries[] | select(.value.Condition == "HasNight") | .key] | sort == ["AlarmStart","BoxStart","NightGroup","NightStartRole"]'
+  must "$1" "the night resources are not of the types the plan names" \
+    '.Resources | (.NightGroup.Type == "AWS::Scheduler::ScheduleGroup") and (.NightStartRole.Type == "AWS::IAM::Role") and (.BoxStart.Type == "AWS::Scheduler::Schedule") and (.AlarmStart.Type == "AWS::CloudWatch::Alarm")'
+  must "$1" "the stack does not output NightStop, which the release reads to switch the box's timer" '.Outputs.NightStop.Value == {"Ref":"NightStop"}'
+  # case 13: the schedule fires at 02:00 UTC, 9:00 +07, by EC2's start through the universal target, on this box, at the minute
+  must "$1" "the start schedule does not fire at 02:00 UTC every day, at the minute" \
+    '.Resources.BoxStart.Properties | .ScheduleExpression == "cron(0 2 * * ? *)" and .ScheduleExpressionTimezone == "UTC" and .FlexibleTimeWindow == {"Mode":"OFF"} and .State == "ENABLED"'
+  must "$1" "the start schedule does not call EC2's startInstances on this stack's box, through the night role" \
+    '.Resources.BoxStart.Properties.Target == {"Arn":"arn:aws:scheduler:::aws-sdk:ec2:startInstances","RoleArn":{"Fn::GetAtt":["NightStartRole","Arn"]},"Input":{"Fn::Join":["",["{\"InstanceIds\":[\"",{"Ref":"Box"},"\"]}"]]}}'
+  must "$1" "the start schedule is not in the night group, which it names and waits for" \
+    '.Resources | .BoxStart.Properties.GroupName == .NightGroup.Properties.Name and .BoxStart.DependsOn == "NightGroup"'
+  # case 16: the start role can start this environment's boxes and do nothing else
+  must "$1" "the start role is trusted by anything but EventBridge Scheduler, or not held to this account" \
+    '.Resources.NightStartRole.Properties.AssumeRolePolicyDocument.Statement == [{"Effect":"Allow","Principal":{"Service":"scheduler.amazonaws.com"},"Action":"sts:AssumeRole","Condition":{"StringEquals":{"aws:SourceAccount":{"Ref":"AWS::AccountId"}}}}]'
+  must "$1" "the start role can do more than start this environment's boxes by their Env tag" \
+    '.Resources.NightStartRole.Properties | .ManagedPolicyArns == null and (.Policies | length == 1) and .Policies[0].PolicyDocument.Statement == [{"Sid":"StartOwnBoxes","Effect":"Allow","Action":"ec2:StartInstances","Resource":{"Fn::Sub":"arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:instance/*"},"Condition":{"StringEquals":{"ec2:ResourceTag/Env":{"Ref":"Env"}}}}]'
+  must "$1" "the deploy role's start right is not ec2:StartInstances on this environment's boxes by tag alone" \
+    '[.Resources.DeployRole.Properties.Policies[0].PolicyDocument.Statement[] | select(.Sid == "StartOwnBoxes")] == [{"Sid":"StartOwnBoxes","Effect":"Allow","Action":"ec2:StartInstances","Resource":{"Fn::Sub":"arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:instance/*"},"Condition":{"StringEquals":{"ec2:ResourceTag/Env":{"Ref":"Env"}}}}]'
+  # case 20: a failed start sends one message to the alarms' topic
+  must "$1" "AlarmStart does not read this stack's night group for a failed start (TargetErrorCount, Sum, one period, threshold 1)" \
+    '.Resources.AlarmStart.Properties | .Namespace == "AWS/Scheduler" and .MetricName == "TargetErrorCount" and .Dimensions == [{"Name":"ScheduleGroup","Value":{"Fn::Sub":"credo-${Env}-night"}}] and .Statistic == "Sum" and .Period == 300 and .EvaluationPeriods == 1 and .Threshold == 1 and .ComparisonOperator == "GreaterThanOrEqualToThreshold" and .TreatMissingData == "notBreaching" and (.ActionsEnabled | . == null or . == true)'
+  must "$1" "AlarmStart does not send its alarm and its return to normal to Alerts alone" \
+    '.Resources.AlarmStart.Properties | .AlarmActions == [{"Ref":"Alerts"}] and .OKActions == [{"Ref":"Alerts"}] and .InsufficientDataActions == null'
+  must "$1" "AlarmStart's group is not the one the schedule is in" \
+    '.Resources | .NightGroup.Properties.Name == {"Fn::Sub":"credo-${Env}-night"} and .AlarmStart.Properties.Dimensions[0].Value == .NightGroup.Properties.Name'
+}
+passes "the night stop: the 02:00 UTC start of this stack's boxes, its group, its role and its alarm, all behind NightStop (cases 13, 15, 16, 20)" night_guard "$WORK/env.json"
+refuses "  a start at another hour is refused (case 13)" "does not fire at 02:00 UTC" night_guard "$(mut '.Resources.BoxStart.Properties.ScheduleExpression = "cron(0 3 * * ? *)"')"
+refuses "  a start on a flexible window, which may fire late, is refused (case 13)" "does not fire at 02:00 UTC" night_guard "$(mut '.Resources.BoxStart.Properties.FlexibleTimeWindow = {"Mode":"FLEXIBLE","MaximumWindowInMinutes":60}')"
+refuses "  a start that calls stopInstances is refused (case 13)" "does not call EC2's startInstances" night_guard "$(mut '.Resources.BoxStart.Properties.Target.Arn = "arn:aws:scheduler:::aws-sdk:ec2:stopInstances"')"
+refuses "  a start of an instance of no stack box is refused (case 13)" "does not call EC2's startInstances" night_guard "$(mut '.Resources.BoxStart.Properties.Target.Input = "{\"InstanceIds\":[\"i-0123456789abcdef0\"]}"')"
+refuses "  a start schedule outside the night group is refused (case 13)" "not in the night group" night_guard "$(mut '.Resources.BoxStart.Properties.GroupName = "default"')"
+refuses "  a schedule made with NightStop off is refused (case 15)" "is made with NightStop off" night_guard "$(mut 'del(.Resources.BoxStart.Condition)')"
+refuses "  a group made with NightStop off is refused (case 15)" "is made with NightStop off" night_guard "$(mut 'del(.Resources.NightGroup.Condition)')"
+refuses "  a start role made with NightStop off is refused (case 15)" "is made with NightStop off" night_guard "$(mut 'del(.Resources.NightStartRole.Condition)')"
+refuses "  a start alarm made with NightStop off is refused (case 15)" "is made with NightStop off" night_guard "$(mut 'del(.Resources.AlarmStart.Condition)')"
+refuses "  a night switch that defaults to on is refused (case 15)" "defaults to off" night_guard "$(mut '.Parameters.NightStop.Default = "on"')"
+refuses "  a start role that can also stop is refused (case 16)" "can do more than start" night_guard "$(mut '.Resources.NightStartRole.Properties.Policies[0].PolicyDocument.Statement[0].Action = ["ec2:StartInstances","ec2:StopInstances"]')"
+refuses "  a start role over every instance, not by tag, is refused (case 16)" "can do more than start" night_guard "$(mut 'del(.Resources.NightStartRole.Properties.Policies[0].PolicyDocument.Statement[0].Condition)')"
+refuses "  a start role trusted by another service is refused (case 16)" "trusted by anything but EventBridge Scheduler" night_guard "$(mut '.Resources.NightStartRole.Properties.AssumeRolePolicyDocument.Statement[0].Principal.Service = "ec2.amazonaws.com"')"
+refuses "  a start role with a managed policy is refused (case 16)" "can do more than start" night_guard "$(mut '.Resources.NightStartRole.Properties.ManagedPolicyArns = ["arn:aws:iam::aws:policy/AdministratorAccess"]')"
+refuses "  a deploy role that may also stop is refused (case 16)" "deploy role's start right" night_guard "$(mut '(.Resources.DeployRole.Properties.Policies[0].PolicyDocument.Statement[] | select(.Sid == "StartOwnBoxes") | .Action) = ["ec2:StartInstances","ec2:StopInstances"]')"
+refuses "  a deploy role that starts any instance is refused (case 16)" "deploy role's start right" night_guard "$(mut 'del(.Resources.DeployRole.Properties.Policies[0].PolicyDocument.Statement[] | select(.Sid == "StartOwnBoxes") | .Condition)')"
+refuses "  a start alarm on another metric is refused (case 20)" "does not read this stack's night group" night_guard "$(mut '.Resources.AlarmStart.Properties.MetricName = "InvocationAttemptCount"')"
+refuses "  a start alarm that counts no start as a failure is refused (case 20)" "does not read this stack's night group" night_guard "$(mut '.Resources.AlarmStart.Properties.TreatMissingData = "breaching"')"
+refuses "  a start alarm that sends to a second topic is refused (case 20)" "to Alerts alone" night_guard "$(mut '.Resources.AlarmStart.Properties.AlarmActions += [{"Ref":"Other"}]')"
+# shellcheck disable=SC2016 # jq program, in single quotes
+refuses "  a start alarm on another group than the schedule's is refused (case 20)" "does not read this stack's night group" night_guard "$(mut '.Resources.AlarmStart.Properties.Dimensions[0].Value = {"Fn::Sub":"credo-${Env}-other"}')"
 
 echo "== the box's side of the copy: Litestream's pin, its configuration, the unit, the mount and the move (rows 7 to 12 of docs/plans/2026-11-11-continuous-copy.md)"
 # need <file> <ERE> <what is missing>: dies unless a line of the file matches
@@ -1319,7 +1389,7 @@ audit_half_guard() { # <release.sh>
   first_before "$fb" '^keys_unchanged "[$]keys_before"' '^[^#]*audit-backbone' "the log's half starts before c-storage's is done"
   first_before "$fb" 'wait_build "[$]sha" 30 box curl .*BOX_PORT/health' '^audit_die\(\)' "the log's half is defined before c-storage's /health names the commit"
   first_before "$fb" 'restart c-storage.$' '^[^#]*audit-backbone' "the log's half starts before c-storage's restart"
-  ! awk '/^keys_unchanged "[$]keys_before"/ {on = 1; next} on && !/^audit_die\(\)/ && /^[^#]*(^|[^_a-z])die / {bad = 1} END {exit !bad}' "$fb" || die "a bare die in the log's half (it must end through audit_die, which names the half)"
+  ! awk '/^keys_unchanged "[$]keys_before"/ {on = 1; next} on && !/^audit_die\(\)/ && !/^night_die\(\)/ && !/^step "the night stop/ && /^[^#]*(^|[^_a-z])die / {bad = 1} END {exit !bad}' "$fb" || die "a bare die in the log's half (it must end through audit_die, which names the half)"
   need "$fb" '^\[ "[$]got_audit_sum" = "[$]want_audit_sum" \] \|\| audit_die "the log.s binary arrived as' "a log binary whose checksum differs is not refused"
   need "$fb" 'elif \[ -n "[$][{]RELEASE_BINARY:-[}]" \]; then$' "the job's missing RELEASE_AUDIT_BINARY is not a case of its own"
   grep -A1 'elif \[ -n "[$][{]RELEASE_BINARY:-[}]" \]; then$' "$fb" | grep -q 'audit_die "the job names no RELEASE_AUDIT_BINARY' || die "a job that names no log binary is not refused by name"
@@ -1365,6 +1435,95 @@ check "  and a release that always writes it is seen: the second run rewrites" \
   "activity log key: made|1|activity log key: made|rewritten|1" \
   "$(audit_key_run "$(mutated release-audit-key.sh 's#^if \[ -e "\$f" \]; then$#if false; then#' "$OPS_DIR/release.sh")" "$WORK/audit-key2")"
 echo "== (the release's second half ends here)"
+echo "== the box's timer rides the release (cases 12, 17 and 22 of docs/plans/2026-11-18-ridge-night-stop.md)"
+# case 12 and 13: the timer's hour, from the unit, against the start schedule's hour, from the template: 22:00 and 9:00 +07 in UTC
+night_timer_guard() { # <timer> <service> <env json>
+  local timer=$1 service=$2 tpl=$3 cal hour start_hour
+  cal=$(sed -n 's/^OnCalendar=//p' "$timer")
+  [ "$cal" = '*-*-* 15:00:00 UTC' ] || die "the timer does not fire daily at 15:00:00 UTC (22:00 +07): '$cal'"
+  grep -qx 'Persistent=false' "$timer" || die "the timer is not marked Persistent=false (a box started at night would be stopped for a time it missed)"
+  [ "$(grep -c '^Persistent=' "$timer")" = 1 ] || die "the timer names Persistent twice"
+  grep -qx 'WantedBy=timers.target' "$timer" || die "the timer is not wanted by timers.target"
+  grep -qx 'Unit=night-stop.service' "$timer" || die "the timer starts no night-stop.service"
+  grep -qx 'Type=oneshot' "$service" || die "the service is not a oneshot"
+  grep -qx 'ExecStart=/opt/c-storage/night-stop.sh' "$service" || die "the service does not run the installed script"
+  hour=${cal#*-*-* }
+  hour=${hour%%:*}
+  start_hour=$(jq -r '.Resources.BoxStart.Properties.ScheduleExpression | split(" ")[1]' "$tpl")
+  [ $(((start_hour + 24 - 10#$hour) % 24)) = 11 ] || die "the start schedule (hour $start_hour UTC) is not eleven hours after the timer (hour $hour UTC)"
+}
+passes "the timer fires at 15:00 UTC every day, not persistent, and the start schedule's 02:00 UTC is eleven hours after it (cases 12 and 13)" \
+  night_timer_guard "$OPS_DIR/night-stop.timer" "$OPS_DIR/night-stop.service" "$WORK/env.json"
+refuses "  a timer at another hour is refused (case 12)" "does not fire daily at 15:00:00 UTC" \
+  night_timer_guard "$(mutated night-timer-hour.timer 's/^OnCalendar=.*/OnCalendar=*-*-* 16:00:00 UTC/' "$OPS_DIR/night-stop.timer")" "$OPS_DIR/night-stop.service" "$WORK/env.json"
+refuses "  a timer in local time, not UTC, is refused (case 12)" "does not fire daily at 15:00:00 UTC" \
+  night_timer_guard "$(mutated night-timer-local.timer 's/ UTC$//' "$OPS_DIR/night-stop.timer")" "$OPS_DIR/night-stop.service" "$WORK/env.json"
+refuses "  a persistent timer is refused (case 12)" "Persistent=false" \
+  night_timer_guard "$(mutated night-timer-persist.timer 's/^Persistent=false/Persistent=true/' "$OPS_DIR/night-stop.timer")" "$OPS_DIR/night-stop.service" "$WORK/env.json"
+refuses "  a start schedule that is not eleven hours after the timer is refused (case 13)" "not eleven hours after the timer" \
+  night_timer_guard "$OPS_DIR/night-stop.timer" "$OPS_DIR/night-stop.service" "$(mut '.Resources.BoxStart.Properties.ScheduleExpression = "cron(0 3 * * ? *)"')"
+refuses "  a service that runs another script is refused" "does not run the installed script" \
+  night_timer_guard "$OPS_DIR/night-stop.timer" "$(mutated night-service.service 's#^ExecStart=.*#ExecStart=/sbin/poweroff#' "$OPS_DIR/night-stop.service")" "$WORK/env.json"
+
+# case 17: the release switches the timer by the stack's NightStop: the decision, and the box's own script run on a scratch folder
+night_stack() { # <NightStop output or none> → a stack body
+  if [ "$1" = none ]; then echo '{"Stacks":[{"Outputs":[{"OutputKey":"BoxId","OutputValue":"i-test"}]}]}'; else jq -nc --arg v "$1" '{Stacks:[{Outputs:[{OutputKey:"NightStop",OutputValue:$v}]}]}'; fi
+}
+STACK_JSON=$(night_stack on)
+check "17: a stack whose NightStop output reads on enables the timer" enable "$(night_action)"
+STACK_JSON=$(night_stack off)
+check "  a stack with NightStop off disables it" disable "$(night_action)"
+STACK_JSON=$(night_stack none)
+check "  a stack made before the parameter, with no such output, disables it (a push before the stack run ships the timer off)" disable "$(night_action)"
+STACK_JSON=''
+night_remote() { # <release.sh> <enable|disable> <folder> → the box's script of the night half, run on a folder, systemctl's calls
+  local rel=$1 dir=$3
+  rm -rf "${dir:?}"
+  mkdir -p "$dir/opt" "$dir/units" "$dir/bin"
+  for f in night-stop.sh night-stop.service night-stop.timer; do cp "$OPS_DIR/$f" "$dir/opt/$f.new"; done
+  printf '#!/bin/sh\necho "$*" >>%s/systemctl.calls\ncase "$*" in "is-enabled night-stop.timer") cat %s/state 2>/dev/null || echo disabled ;; esac\n' "$dir" "$dir" >"$dir/bin/systemctl"
+  chmod +x "$dir/bin/systemctl"
+  sed -n "/^box sudo bash -s -- \"[$]night\" <<'REMOTE'/,/^REMOTE\$/p" "$rel" | sed '1d;$d' |
+    sed -e "s#/opt/c-storage#$dir/opt#g" -e "s#/etc/systemd/system#$dir/units#g" >"$dir/script.sh"
+  [ -s "$dir/script.sh" ] || { echo "no script"; return 0; }
+  [ "$2" != enable ] || echo enabled >"$dir/state"
+  PATH="$dir/bin:$PATH" bash "$dir/script.sh" "$2" | tr '\n' ' '
+  echo "|$(tr '\n' ',' <"$dir/systemctl.calls")|$(find "$dir/units" -type f | sed 's#.*/##' | sort | tr '\n' ' ')|$(find "$dir/opt" -name 'night-stop.sh' -perm -755 | wc -l | tr -d ' ')"
+}
+check "17: the release's night half, run for enable, installs the three files, runs the script's mode 755, reloads and enables the timer now" \
+  "night-stop.timer: enabled |daemon-reload,enable --now night-stop.timer,is-enabled night-stop.timer,|night-stop.service night-stop.timer |1" \
+  "$(night_remote "$OPS_DIR/release.sh" enable "$WORK/night-rel1")"
+check "  run for disable, it installs the same and disables the timer now, never enables it" \
+  "night-stop.timer: disabled |daemon-reload,disable --now night-stop.timer,is-enabled night-stop.timer,|night-stop.service night-stop.timer |1" \
+  "$(night_remote "$OPS_DIR/release.sh" disable "$WORK/night-rel2")"
+night_release_guard() { # <release.sh>: the half starts after both others and dies only through its own function
+  local fb=$1
+  first_before "$fb" 'wait_build "[$]sha" 30 box curl .*AUDIT_PORT/health' '^night_die\(\)' "the night half is defined before the activity log's /health names the commit"
+  first_before "$fb" 'wait_build "[$]sha" 30 box curl .*AUDIT_PORT/health' '^step "the night stop' "the night half starts before the activity log's /health names the commit"
+  ! awk '/^night_die\(\)/ {on = 1; next} on && /^echo "released/ {exit} on && /^[^#]*(^|[^_a-z])die / {bad = 1} END {exit !bad}' "$fb" || die "a bare die in the night half (it must end through night_die)"
+  need "$fb" '^night=[$]\(night_action\)$' "the timer is not switched by night_action"
+}
+passes "the night half starts after the log's half is named by its /health, and ends only through night_die" night_release_guard "$OPS_DIR/release.sh"
+refuses "  a night half that starts before the activity log's half is done is refused" "starts before the activity log" \
+  night_release_guard "$(mutated release-night-early.sh 's#^step "the keys, made once"#step "the night stop: early"\n&#' "$OPS_DIR/release.sh")"
+# shellcheck disable=SC2016 # a sed program, in single quotes
+refuses "  a night half that decides by anything but night_action is refused" "not switched by night_action" \
+  night_release_guard "$(mutated release-night-always.sh 's#^night=\$(night_action)$#night=enable#' "$OPS_DIR/release.sh")"
+refuses "  a bare die in the night half is refused" "a bare die in the night half" \
+  night_release_guard "$(mutated release-night-die.sh 's#night_die "the timer reads#die "the timer reads#' "$OPS_DIR/release.sh")"
+
+# case 22: a full copy lands at least daily though the box sleeps from 22:00 to 9:00. Litestream's boundaries sit at multiples of
+# the interval since the epoch (00:00 UTC for 24h, which is 7:00 +07: asleep), and its own start makes the full copy that is due
+# (store.go's monitorCompactionLevel and CompactDB, read at 0.5.18), so the interval must be at most a day and the pin the one read.
+snapshot_guard() { # <litestream.yml> <litestream.pin>
+  local hours
+  hours=$(sed -n 's/^  interval: \([0-9][0-9]*\)h$/\1/p' "$1")
+  [ -n "$hours" ] && [ "$hours" -le 24 ] || die "the snapshot interval is not a whole number of hours of at most 24 (a longer one could pass the box's sleep unfilled): '$hours'"
+  grep -qx "LITESTREAM_VERSION=0.5.18" "$2" || die "Litestream's pin moved past 0.5.18: re-read store.go's monitorCompactionLevel and CompactDB (a start makes the full copy that is due) before moving the night stop's reading"
+}
+passes "the full copy's interval is at most a day, on the Litestream the start-up catch-up was read in (case 22)" snapshot_guard "$OPS_DIR/litestream.yml" "$OPS_DIR/litestream.pin"
+refuses "  an interval of 48 hours is refused (case 22)" "at most 24" snapshot_guard "$(mutated ls-48.yml 's/interval: 24h/interval: 48h/' "$OPS_DIR/litestream.yml")" "$OPS_DIR/litestream.pin"
+refuses "  a pin that moved is refused until the read is repeated (case 22)" "pin moved past 0.5.18" snapshot_guard "$OPS_DIR/litestream.yml" "$(mutated ls-pin 's/^LITESTREAM_VERSION=.*/LITESTREAM_VERSION=0.5.19/' "$OPS_DIR/litestream.pin")"
 echo "== the activity log's gate in CI, and the deploy waits on it (case 14 of docs/plans/2026-11-12-activity-log.md)"
 # audit_ci_guard <ci.yml>: a push or pull request that changes the service runs the pipeline, the audit job is the service's make check, the
 # deploy waits on it, builds the binary before the role is taken, and hands its name to the release (without which the release's second
@@ -1873,6 +2032,10 @@ Check|after" ] || missing="${missing}[the steps end Release, then the ship and t
   # Case 10: the deploy's check on ridge is the full one, which saves; only a by-hand run narrows it.
   grep -qxF -- '        run: bash ops/check.sh ridge' <<<"$block" || missing="${missing}[the check step runs bash ops/check.sh ridge with no flag] "
   [ -n "$rel" ] && [ -n "$app" ] && [ -n "$chk" ] && [ "$rel" -lt "$app" ] && [ "$app" -lt "$chk" ] || missing="${missing}[release.sh, then app.sh, then check.sh] "
+  # The night stop's start (case 18): the first act on the box, after the role is taken and before the release.
+  nst=$(grep -nF 'run: bash ops/night.sh ridge start' <<<"$block" | head -n 1 | cut -d: -f1)
+  rolenow=$(grep -nF 'uses: aws-actions/configure-aws-credentials' <<<"$block" | head -n 1 | cut -d: -f1)
+  [ -n "$nst" ] && [ -n "$rel" ] && [ -n "$rolenow" ] && [ "$rolenow" -lt "$nst" ] && [ "$nst" -lt "$rel" ] || missing="${missing}[ops/night.sh ridge start, after the role is taken and before the release] "
   # The builds (third-party code) run before the role is taken.
   role=$(grep -nF 'uses: aws-actions/configure-aws-credentials' <<<"$block" | head -n 1 | cut -d: -f1)
   bld=$(grep -nF 'pnpm --filter @credo/bff bundle' <<<"$block" | head -n 1 | cut -d: -f1)
@@ -1922,6 +2085,10 @@ sed 's/^      group: ridge$/      group: ridge-per-run/' "$WORKFLOW" >"$WORK/wf-
 refuses "a deploy whose concurrency group is not the one ridge group is refused" "group: ridge" deploy_guards "$WORK/wf-group.yml"
 sed '/^    environment: ridge$/d' "$WORKFLOW" >"$WORK/wf-env.yml"
 refuses "a deploy outside environment ridge is refused" "environment: ridge" deploy_guards "$WORK/wf-env.yml"
+sed '/^        run: bash ops\/night.sh ridge start$/d' "$WORKFLOW" >"$WORK/wf-nonight.yml"
+refuses "  a deploy that never starts a sleeping box before the release is refused (case 18)" "ops/night.sh ridge start" deploy_guards "$WORK/wf-nonight.yml"
+sed -e 's#run: bash ops/night.sh ridge start#run: bash ops/TMP.sh ridge#' -e 's#run: bash ops/release.sh ridge#run: bash ops/night.sh ridge start#' -e 's#run: bash ops/TMP.sh ridge#run: bash ops/release.sh ridge#' "$WORKFLOW" >"$WORK/wf-nightlate.yml"
+refuses "  a deploy that starts the box after the release is refused (case 18)" "ops/night.sh ridge start" deploy_guards "$WORK/wf-nightlate.yml"
 sed 's/aws-region: ap-southeast-5/aws-region: eu-west-1/' "$WORKFLOW" >"$WORK/wf-region.yml"
 refuses "a deploy in another Region than lib.sh's is refused" "aws-region is lib.sh's" deploy_guards "$WORK/wf-region.yml"
 
@@ -3589,7 +3756,7 @@ cat >"$CHK/bin/aws" <<'STANDIN'
 #!/bin/bash
 C=${CHK_DIR:?}
 case "$*" in
-  *"cloudformation describe-stacks"*) "$CHK_BASE/aws" "$@" | jq -c '.Stacks[0].Outputs += [{OutputKey: "BoxGroupId", OutputValue: "sg-0box"}, {OutputKey: "VpcId", OutputValue: "vpc-test"}, {OutputKey: "CopyBucketName", OutputValue: "credo-test-copy"}, {OutputKey: "RecordsVolumeId", OutputValue: "vol-0rec"}]' ;;
+  *"cloudformation describe-stacks"*) "$CHK_BASE/aws" "$@" | jq -c '.Stacks[0].Outputs += [{OutputKey: "BoxGroupId", OutputValue: "sg-0box"}, {OutputKey: "VpcId", OutputValue: "vpc-test"}, {OutputKey: "CopyBucketName", OutputValue: "credo-test-copy"}, {OutputKey: "RecordsVolumeId", OutputValue: "vol-0rec"}] + (if env.FAKE_NIGHT then [{OutputKey: "NightStop", OutputValue: env.FAKE_NIGHT}] else [] end)' ;;
   *"ec2 describe-instances"*) echo "aws $*" >>"$FAKE_STATE/aws.calls"; echo None ;;
   *"describe-internet-gateways"*) echo "aws $*" >>"$FAKE_STATE/aws.calls"; echo 0 ;;
   *"describe-instance-connect-endpoints"*) echo "aws $*" >>"$FAKE_STATE/aws.calls"; echo '["sg-ep"]' ;;
@@ -3612,6 +3779,9 @@ case "$*" in
     echo "$*" >>"${FAKE_STATE:?}/ssh.calls"
     cat >/dev/null
     cat "${CHK_DIR:?}/status.json" ;;
+  *"night-stop.last"*)
+    echo "$*" >>"${FAKE_STATE:?}/ssh.calls"
+    cat "${CHK_DIR:?}/night.last" ;;
   *"sudo bash -s -- blank /var/lib/private/c-storage "*)
     echo "$*" >>"${FAKE_STATE:?}/ssh.calls"
     echo "$*" >>"$FAKE_STATE/blank.calls"
@@ -3800,6 +3970,23 @@ check "case 13: where the stack names no domain the check says 'skipped' by name
   "$(chk_has "^skipped: ridge's stack names no domain, so no company's own address is read" "$S/out") $(chk_has "^ok   the app's page at the client's link" "$S/out") $(chk_has '^ok   the root signs in through the edge' "$S/out")"
 check "  and its two passes are told apart: the app's address's header once, the own address's none" "1 0" \
   "$(chk_has "^the check's company, through the app's address:$" "$S/out") $(chk_has "^the check's company, through its own address:$" "$S/out")"
+# the night stop in the check (case 21 of docs/plans/2026-11-18-ridge-night-stop.md): where the stack has it on, the box's last stop line
+export FAKE_NIGHT=on
+printf '2026-12-03T15:00:12Z night-stop: proved: the copy holds the last write of 2026-12-03T14:59:40.123Z\n' >"$CHK/night.last"
+chk_run night-proved check.sh ridge --reads-only
+check "21: the check prints the proved line of the last night and stays green" "0 1 0" \
+  "$RC $(chk_has '^ok   the last night stop (2026-12-03T15:00:12Z): proved: the copy holds the last write of 2026-12-03T14:59:40.123Z$' "$S/out") $(chk_has '^RED' "$S/out")"
+printf '2026-12-03T15:00:12Z night-stop: refused: the newest copy (2026-12-03T14:59:00+00:00) is older than the last write (2026-12-03T14:59:40.123Z)\n' >"$CHK/night.last"
+chk_run night-refused check.sh ridge --reads-only
+check "  a refused last night is red, naming why, exit 1" "1 1" \
+  "$RC $(chk_has '^RED  the last night stop was refused and the box stayed up (2026-12-03T15:00:12Z): the newest copy' "$S/out")"
+: >"$CHK/night.last"
+chk_run night-none check.sh ridge --reads-only
+check "  no stop yet is said and is not red" "0 1" "$RC $(chk_has '^no night stop has run on this box yet$' "$S/out")"
+unset FAKE_NIGHT
+chk_run night-off check.sh ridge --reads-only
+check "  with NightStop off (no such output) the check reads no night line at all" "0 0 0" \
+  "$RC $(chk_has 'night stop' "$S/out") $(chk_has 'night-stop.last' "$S/ssh.calls")"
 FAKE_DOMAIN=1 CHECK_OWN_BASE=$FAKE_APP chk_run own check.sh ridge
 check "case 13: where the stack names a domain the check reads the company's page, settings and sign-in a second time through its own address, adding no second customer, green" "0 1 2 2 2 1 0" \
   "$RC $(chk_has '^== green' "$S/out") $(chk_has "^ok   the app's page at the client's link" "$S/out") $(chk_has '^ok   the root signs in through the edge' "$S/out") $(chk_has '^ok   /api/config reaches the BFF' "$S/out") $(chk_has '^ok   .*adds one customer through the edge' "$S/out") $(chk_has '^skipped: ridge.s stack names no domain' "$S/out")"
@@ -4202,6 +4389,268 @@ check "a superseded release exits 0, sends nothing and writes superseded=true fo
 e2e_fresh release-superseded-by-hand
 GITHUB_ACTIONS='' RELEASE_BINARY=$E2E/binary FAKE_RUNNING=$desc_newer e2e_run release.sh ridge
 check "  by hand it exits 0 as before" 0 "$RC"
+
+echo "== the night stop on the box (ops/night-stop.sh: cases 1 to 6 of docs/plans/2026-11-18-ridge-night-stop.md, on stand-ins for curl, aws, systemctl and logger)"
+# The box's script, run on this machine against a folder that stands for /etc/c-storage and stand-ins first on PATH. The status
+# is read from numbered files (the n-th call reads status.n, the last one stays), the bucket's listing is one file.
+NS=$WORK/ns
+mkdir -p "$NS/bin" "$NS/etc"
+printf 'INTERNAL_ACCESS_KEY=%s\nX_SUPER_ADMIN_KEY=%s\n' "$(printf 'a%.0s' $(seq 1 32))" "$(printf 'b%.0s' $(seq 1 32))" >"$NS/etc/keys.env"
+printf 'LISTEN_ADDR=10.20.30.40\n' >"$NS/etc/listen.env"
+printf 'COPY_URL=s3://credo-test-copy/Box/records?region=ap-southeast-5\nAWS_REGION=ap-southeast-5\n' >"$NS/etc/copy.env"
+printf '[Service]\nEnvironment=PORT=3181\n' >"$NS/c-storage.service"
+cat >"$NS/bin/curl" <<'STANDIN'
+#!/bin/bash
+N=${NS_DIR:?}
+cat >"$N/curl.config"
+date +%s >>"$N/curl.times"
+[ ! -e "$N/curl.fail" ] || exit 22
+echo "$*" >>"$N/curl.args"
+n=$(($(cat "$N/curl.n" 2>/dev/null || echo 0) + 1))
+echo "$n" >"$N/curl.n"
+max=$(cat "$N/status.max")
+if [ "$n" -gt "$max" ]; then n=$max; fi
+# a status written with @FIRST@ is answered with the second of the proof's own first read, fixed for the run, so the write is
+# "this very second" however long the machine took between the setup and the script
+if [ ! -e "$N/first.stamp" ]; then date -u +%Y-%m-%dT%H:%M:%SZ >"$N/first.stamp"; fi
+sed "s/@FIRST@/$(cat "$N/first.stamp")/" "$N/status.$n"
+STANDIN
+cat >"$NS/bin/aws" <<'STANDIN'
+#!/bin/bash
+N=${NS_DIR:?}
+date +%s >>"$N/aws.times"
+echo "$*" >>"$N/aws.calls"
+[ ! -e "$N/aws.fail" ] || { echo "stand-in aws: AccessDenied" >&2; exit 254; }
+cat "$N/listing"
+STANDIN
+printf '#!/bin/sh\necho "Fri 2026-12-04 08:00:00 UTC"\n' >"$NS/bin/systemctl"
+cat >"$NS/bin/logger" <<'STANDIN'
+#!/bin/bash
+echo "$*" >>"${NS_DIR:?}/logger.calls"
+STANDIN
+chmod +x "$NS/bin/curl" "$NS/bin/aws" "$NS/bin/systemctl" "$NS/bin/logger"
+iso_at() { date -u -d "@$1" +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || date -u -r "$1" +%Y-%m-%dT%H:%M:%SZ; }
+# ns_fresh: a clean state; ns_status <seconds before now>... the status calls in order (null: no last write)
+ns_fresh() {
+  rm -f "$NS"/status.* "$NS"/curl.* "$NS"/first.stamp "$NS"/aws.* "$NS"/logger.calls "$NS/listing" "$NS/poweroff" "$NS/last"
+}
+ns_status() {
+  local n=0 age t
+  for age in "$@"; do
+    n=$((n + 1))
+    if [ "$age" = null ]; then
+      printf '{"freeBytes":5000000000,"lastWriteAt":null}' >"$NS/status.$n"
+    elif [ "$age" = first ]; then
+      printf '{"freeBytes":5000000000,"lastWriteAt":"@FIRST@"}' >"$NS/status.$n"
+    else
+      t=$(iso_at $(($(date +%s) - age)))
+      printf '{"freeBytes":5000000000,"lastWriteAt":"%s"}' "$t" >"$NS/status.$n"
+    fi
+  done
+  echo "$n" >"$NS/status.max"
+}
+ns_status_time() { sed -n 's/.*"lastWriteAt":"\([^"]*\)".*/\1/p' "$NS/status.$1"; }
+# ns_listing <seconds after the n-th status' last write>: the bucket's newest object, as aws prints it for --output json
+ns_listing() {
+  local w
+  w=$(ns_status_time "$1")
+  printf '"%s"\n' "$(iso_at $(($(date -u -d "$w" +%s 2>/dev/null || date -j -u -f %Y-%m-%dT%H:%M:%SZ "$w" +%s) + $2)) | sed 's/Z$/+00:00/')" >"$NS/listing"
+}
+NS_OUT=''
+NS_RC=0
+ns_run() { # <script> [VAR=value...]: the box's script with the stand-ins; its output in NS_OUT, its exit in NS_RC
+  local script=$1
+  shift
+  NS_RC=0
+  NS_OUT=$(env NS_DIR="$NS" PATH="$NS/bin:$PATH" NIGHT_ETC="$NS/etc" NIGHT_UNIT="$NS/c-storage.service" NIGHT_SETTLE=2 \
+    NIGHT_POWEROFF="touch $NS/poweroff" NIGHT_LAST="$NS/last" "$@" bash "$script" 2>&1) || NS_RC=$?
+}
+ns_calls() { if [ -f "$NS/$1" ]; then wc -l <"$NS/$1" | tr -d ' '; else echo 0; fi; }
+ns_has() { grep -cF -- "$1" <<<"$NS_OUT" || true; }
+
+# case 1: a copy no older than the last write, in whole seconds, powers the box off, and the line is kept in the journal and on the disk
+ns_fresh
+ns_status 30
+ns_listing 1 1
+ns_run "$OPS_DIR/night-stop.sh"
+w=$(ns_status_time 1)
+check "1: a copy newer than the last write is proved, the box powers off, exit 0" "0 1 there" "$NS_RC $(ns_has "night-stop: proved: the copy holds the last write of $w") $(file_state "$NS/poweroff")"
+check "  the line is in the journal's tag and on the system disk, and the key never in the output" "1 1 0" \
+  "$(grep -c "night-stop: proved: the copy holds the last write of $w" "$NS/logger.calls") $(grep -c "night-stop: proved: the copy holds the last write of $w" "$NS/last") $(ns_has "$(sed -n 's/^INTERNAL_ACCESS_KEY=//p' "$NS/etc/keys.env")")"
+check "  the bucket's path is the box's own, listed with its prefix" 1 "$(grep -c -- '--bucket credo-test-copy --prefix Box/records/' "$NS/aws.calls")"
+ns_fresh
+ns_status 30
+ns_listing 1 0
+ns_run "$OPS_DIR/night-stop.sh"
+check "1: a copy of the very second of the last write is proved (whole seconds)" "0 there" "$NS_RC $(file_state "$NS/poweroff")"
+# case 2: a copy behind the last write refuses the stop
+ns_fresh
+ns_status 30
+ns_listing 1 -1
+ns_run "$OPS_DIR/night-stop.sh"
+check "2: a copy one second behind the last write refuses: no power-off, the refused line, exit 1" "1 1 gone" \
+  "$NS_RC $(ns_has "night-stop: refused: the newest copy") $(file_state "$NS/poweroff")"
+check "  the refusal is kept on the system disk for the check" 1 "$(grep -c 'night-stop: refused: the newest copy' "$NS/last")"
+# case 3: a bucket that cannot be listed refuses
+ns_fresh
+ns_status 30
+ns_listing 1 1
+touch "$NS/aws.fail"
+ns_run "$OPS_DIR/night-stop.sh"
+check "3: a bucket that cannot be listed refuses the stop, never reads as proved" "1 1 gone 0" \
+  "$NS_RC $(ns_has 'night-stop: refused: the bucket s3://credo-test-copy/Box/records/ could not be listed') $(file_state "$NS/poweroff") $(ns_has 'night-stop: proved')"
+ns_fresh
+ns_status 30
+ns_listing 1 1
+printf 'null\n' >"$NS/listing"
+ns_run "$OPS_DIR/night-stop.sh"
+check "3: a bucket that holds nothing under the path refuses too" "1 1 gone" "$NS_RC $(ns_has 'night-stop: refused: the bucket holds no copy') $(file_state "$NS/poweroff")"
+ns_fresh
+ns_status 30
+ns_listing 1 1
+touch "$NS/curl.fail"
+ns_run "$OPS_DIR/night-stop.sh"
+check "  a c-storage that does not answer refuses the stop, the bucket never read" "1 1 gone 0" \
+  "$NS_RC $(ns_has "night-stop: refused: c-storage's /api/status did not answer") $(file_state "$NS/poweroff") $(ns_calls aws.calls)"
+# case 4: the proof waits until the last write is NIGHT_SETTLE (here 2) seconds old before it reads the bucket
+ns_fresh
+ns_status first
+printf '"%s"\n' "$(iso_at $(($(date +%s) + 3600)) | sed 's/Z$/+00:00/')" >"$NS/listing"
+ns_run "$OPS_DIR/night-stop.sh"
+first_status=$(head -n 1 "$NS/curl.times")
+first_list=$(head -n 1 "$NS/aws.times")
+check "4: a last write of this very second is waited out: the bucket is read at least 2 s after the first status" "0 yes 1" \
+  "$NS_RC $([ $((first_list - first_status)) -ge 2 ] && echo yes || echo no) $(ns_has 'waiting: the last write is')"
+ns_fresh
+ns_status 30
+ns_listing 1 1
+ns_run "$OPS_DIR/night-stop.sh"
+check "  a last write already old enough is not waited for" "0 0" "$NS_RC $(ns_has 'waiting:')"
+# case 5: a write between the proof and the power-off runs the proof once more
+ns_fresh
+ns_status 30 1 1 1
+ns_listing 2 60
+ns_run "$OPS_DIR/night-stop.sh"
+w2=$(ns_status_time 2)
+check "5: a write after the proof is proved again: the bucket is read twice, the line names the newer write, then power-off" "0 2 1 1 there" \
+  "$NS_RC $(ns_calls aws.calls) $(ns_has 'a write came while the proof ran: proving again') $(ns_has "night-stop: proved: the copy holds the last write of $w2") $(file_state "$NS/poweroff")"
+ns_fresh
+# every write old enough, so no wait changes which status the proof reads next, whatever the machine's pace
+ns_status 40 30 20
+ns_listing 2 60
+ns_run "$OPS_DIR/night-stop.sh"
+check "  a second new write refuses, no power-off" "1 1 gone" "$NS_RC $(ns_has 'night-stop: refused: c-storage was written to again') $(file_state "$NS/poweroff")"
+# case 6: no write since c-storage started is said with its start time, and the stop goes on
+ns_fresh
+ns_status null
+ns_run "$OPS_DIR/night-stop.sh"
+check "6: no write since c-storage started: the line says so with its start time, the bucket is not read, the box powers off" "0 1 0 there" \
+  "$NS_RC $(ns_has 'night-stop: proved: c-storage has seen no write since it started at Fri 2026-12-04 08:00:00 UTC; there is nothing new to copy') $(ns_calls aws.calls) $(file_state "$NS/poweroff")"
+# the status is read the way copy_status reads it: the key in curl's config on stdin, never in an argument
+check "  the status is read with the internal key in curl's config, never in an argument" "yes 0" \
+  "$(grep -q 'X-Internal-Access-Key: a' "$NS/curl.config" && echo yes || echo no) $(grep -c "$(sed -n 's/^INTERNAL_ACCESS_KEY=//p' "$NS/etc/keys.env")" "$NS/curl.args" || true)"
+
+echo "== ops/night.sh run whole, on stand-ins for aws and ssh (cases 7 to 11 of docs/plans/2026-11-18-ridge-night-stop.md: ridge alone, the proof over the tunnel, the box read stopped, a start only for a stopped box and /health before green)"
+# The stand-ins on top of the base ones: aws answers a box's state from a file and counts the starts and the waits; ssh answers the
+# script the stop sends (`sudo bash -s`) with a canned proof line, powering the stand-in box off (its state file) when it is proved,
+# and answers /health only from its third try, which the start must wait for.
+NT=$E2E/night
+mkdir -p "$NT/bin"
+cat >"$NT/bin/aws" <<'STANDIN'
+#!/bin/bash
+S=${FAKE_STATE:?}
+case "$*" in
+  *"ec2 describe-instances"*) echo "aws $*" >>"$S/aws.calls"; cat "$S/box.state" ;;
+  *"ec2 start-instances"*) echo "aws $*" >>"$S/aws.calls"; echo start >>"$S/events"; echo pending >"$S/box.state"; echo pending ;;
+  *"ec2 wait instance-running"*) echo "aws $*" >>"$S/aws.calls"; echo wait-running >>"$S/events"; echo running >"$S/box.state" ;;
+  *"ec2 wait instance-stopped"*) echo "aws $*" >>"$S/aws.calls"; echo wait-stopped >>"$S/events"; [ ! -e "$S/never-stops" ] || exit 255 ;;
+  *) exec "${NT_BASE:?}/aws" "$@" ;;
+esac
+STANDIN
+cat >"$NT/bin/ssh" <<'STANDIN'
+#!/bin/bash
+S=${FAKE_STATE:?}
+case "$*" in
+  *"sudo bash -s")
+    echo "$*" >>"$S/ssh.calls"
+    cksum >"$S/proof.stdin"
+    cat "$S/proof.out"
+    if grep -q '^night-stop: proved: ' "$S/proof.out"; then echo stopped >"$S/box.state"; echo poweroff >>"$S/events"; fi
+    exit "$(cat "$S/proof.rc")" ;;
+  *"curl -fsS -m 5 http://"*"/health"*)
+    echo "$*" >>"$S/ssh.calls"
+    n=$(($(cat "$S/health.n" 2>/dev/null || echo 0) + 1))
+    echo "$n" >"$S/health.n"
+    [ "$n" -gt "${FAKE_HEALTH_FAILS:-0}" ] || exit 7
+    exec "${NT_BASE:?}/ssh" "$@" ;;
+  *) exec "${NT_BASE:?}/ssh" "$@" ;;
+esac
+STANDIN
+chmod +x "$NT/bin/aws" "$NT/bin/ssh"
+night_run() { # <state of the box> <script args...>: night.sh whole, the stand-in box in that state
+  printf '%s\n' "$1" >"$S/box.state"
+  shift
+  NT_BASE=$E2E/fakebin PATH="$NT/bin:$PATH" NIGHT_PAUSE=0 NIGHT_TRIES=5 e2e_run night.sh "$@"
+}
+night_lines() { grep -c -- "$1" "$OPS_LOG_DIR"/*.log || true; }
+night_calls() { grep -c -- "$1" "$S/aws.calls" 2>/dev/null || true; }
+
+e2e_fresh night-other
+OPS_LOG_DIR=$E2E/logs-night-other night_run running other stop
+check "7: an environment not in INVENTED_ENVS is refused before any act, naming why" "1 1 gone" \
+  "$RC $(night_lines "^error: night.sh stops and starts ridge's boxes alone") $(file_state "$S/aws.calls")"
+e2e_fresh night-usage
+rc=0
+(cd "$E2E/repo" && bash ops/night.sh ridge sleep) >/dev/null 2>&1 || rc=$?
+check "  a word other than stop or start is a usage error, exit 2, before any aws call" "2 gone" "$rc $(file_state "$S/aws.calls")"
+
+e2e_fresh night-stop
+printf 'night-stop: proved: the copy holds the last write of 2026-12-04T10:00:00.123Z\n' >"$S/proof.out"
+echo 0 >"$S/proof.rc"
+night_run running ridge stop
+check "8: stop on a running box sends the box's script over the tunnel, waits for the box to read stopped, ends green with the proof's line" "0 1 1 1 1" \
+  "$RC $(night_lines "^ok   box home: proved: the copy holds the last write of 2026-12-04T10:00:00.123Z") $(night_lines '^== green') $(night_calls 'wait instance-stopped') $(night_lines "^ok   box home's state: stopped")"
+check "  the script that arrived is ops/night-stop.sh, whole" "$(cksum <"$OPS_DIR/night-stop.sh")" "$(cat "$S/proof.stdin")"
+check "  the proof ran before the power-off, and the wait for stopped came after it" "poweroff wait-stopped" "$(grep -E '^(poweroff|wait-stopped)$' "$S/events" | tr '\n' ' ' | sed 's/ $//')"
+# a box that dropped the connection at its power-off answers 255: the proof's own line is what counts
+e2e_fresh night-stop-dropped
+printf 'night-stop: proved: the copy holds the last write of 2026-12-04T10:00:00.123Z\n' >"$S/proof.out"
+echo 255 >"$S/proof.rc"
+night_run running ridge stop
+check "  a connection dropped by the power-off (ssh exit 255) after the proof's line is still green" "0 1" "$RC $(night_lines '^== green')"
+
+e2e_fresh night-refused
+printf 'night-stop: refused: the newest copy (2026-12-04T09:59:00+00:00) is older than the last write (2026-12-04T10:00:00.123Z)\n' >"$S/proof.out"
+echo 1 >"$S/proof.rc"
+night_run running ridge stop
+check "9: stop ends red and the box running when the proof refuses: the refusal said, no wait for stopped, state unchanged" "1 1 1 0 running" \
+  "$RC $(night_lines '^RED  box home did not stop, and is still running: night-stop: refused: the newest copy') $(night_lines '^== red') $(night_calls 'wait instance-stopped') $(cat "$S/box.state")"
+e2e_fresh night-silent
+: >"$S/proof.out"
+echo 1 >"$S/proof.rc"
+night_run running ridge stop
+check "  a box that says nothing is not read as proved: red, exit 1" "1 1" "$RC $(night_lines '^RED  box home did not stop')"
+e2e_fresh night-stop-stopped
+: >"$S/proof.out"
+echo 0 >"$S/proof.rc"
+night_run stopped ridge stop
+check "  stop on a box already stopped sends nothing and ends green" "0 gone" "$RC $(file_state "$S/proof.stdin")"
+
+e2e_fresh night-start-running
+night_run running ridge start
+check "10: start on a running box makes no start call, no wait, and ends green" "0 0 0 1" \
+  "$RC $(night_calls 'start-instances') $(night_calls 'wait instance-running') $(night_lines '^ok   box home is running: no start call made')"
+e2e_fresh night-start-stopped
+export FAKE_RUNNING=$e2e_sha FAKE_HEALTH_FAILS=2
+night_run stopped ridge start
+check "11: start on a stopped box starts it, waits for it to run, and waits for /health before green" "0 1 1 3 1" \
+  "$RC $(night_calls 'start-instances') $(night_calls 'wait instance-running') $(cat "$S/health.n") $(night_lines '^ok   box home started; c-storage answers')"
+check "  the start came before the wait, and green after the third /health" "start wait-running" "$(grep -E '^(start|wait-running)$' "$S/events" | tr '\n' ' ' | sed 's/ $//')"
+e2e_fresh night-start-sick
+export FAKE_HEALTH_FAILS=99
+night_run stopped ridge start
+check "  a box that runs and never answers /health ends red, naming it" "1 1" "$RC $(night_lines '^error: box home is running, c-storage did not answer /health in time')"
+unset FAKE_RUNNING FAKE_HEALTH_FAILS
 
 echo "== ops/operator.sh (the operator's join link is shown on the terminal and in no log)"
 # A pseudo-terminal where the machine can open one (GitHub's runner can); where it cannot, fd 3 is a
@@ -5246,6 +5695,26 @@ MoreRecordsAttachmentb2 (AWS::EC2::VolumeAttachment): Remove, replacement none
 MoreRecordsVolumeb2 (AWS::EC2::Volume): Remove, replacement none" "$(filter changeset-boxremoved.json '[]')"
 check "  and each taken by its own name lets that one through" "MoreBoxRoleb2 (AWS::IAM::Role): Remove, replacement none" \
   "$(filter changeset-boxremoved.json '["MoreBoxb2","MoreBoxProfileb2","MoreRecordsAttachmentb2","MoreRecordsVolumeb2"]')"
+
+# --night on|off (docs/plans/2026-11-18-ridge-night-stop.md, "Scope"): the stack's NightStop; without the flag the stack keeps its own
+night_param() { jq -c '[.[] | select(.ParameterKey == "NightStop")]' "$S/params.json"; }
+FAKE_STACK_EXTRA=',{"ParameterKey":"NightStop","ParameterValue":"on"}' stack_run stack-night-keeps --plan
+check "without --night a stack that holds NightStop keeps it (the previous value is passed)" '[{"ParameterKey":"NightStop","UsePreviousValue":true}]' "$(night_param)"
+stack_run stack-night-nonight --plan
+check "  a stack made before the parameter is passed none, so the template's off stands" '[]' "$(night_param)"
+stack_run stack-night-on --plan --night on
+check "  --night on passes on, the stack's value or none" '[{"ParameterKey":"NightStop","ParameterValue":"on"}]' "$(night_param)"
+FAKE_STACK_EXTRA=',{"ParameterKey":"NightStop","ParameterValue":"on"}' stack_run stack-night-off --plan --night off
+check "  --night off passes off, whatever the stack held" '[{"ParameterKey":"NightStop","ParameterValue":"off"}]' "$(night_param)"
+for bad in maybe '' ON; do
+  stack_run stack-night-bad --plan --night "$bad"
+  check "  --night '$bad' is a usage error before any aws call" "2 gone" "$RC $(file_state "$S/aws.calls")"
+done
+stack_run stack-night-twice --plan --night on --night off
+check "  and two of them are too" 2 "$RC"
+rc=0
+(cd "$E2E/stackrepo" && PATH="$E2E/stackbin:$PATH" bash ops/stack.sh network --night on) >/dev/null 2>&1 </dev/null || rc=$?
+check "  --night on a network stack is a usage error too" 2 "$rc"
 
 # The box taken out takes its copy with it (docs/plans/2026-11-17-move-fixes.md, cases 1, 2 and 6): the stand-in's bucket holds
 # keys under b2, Box and b20, so only the first is the delete's reach.

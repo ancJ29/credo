@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# ops/stack.sh network | github | env <name> [--plan] [--take <LogicalId>]... [--more-boxes <list>]
+# ops/stack.sh network | github | env <name> [--plan] [--take <LogicalId>]... [--more-boxes <list>] [--night on|off]
 # Makes or changes one stack through a change set built from the template in origin/main, so only a
 # reviewed template reaches AWS. A change set that removes or replaces anything is deleted and
 # named, unless the plan's step names that logical id with --take. --plan builds and reads the
@@ -9,6 +9,10 @@
 # (the loop over MoreBoxes); a blank value is the word none, which the template reads as no box. Without the flag the stack keeps the list it has: a box is
 # added or taken out by naming the whole list. A box taken out is a removal, which the guard refuses unless it is
 # named with --take (its instance, its records disk, its attachment, its role and its profile).
+# --night on|off (env only) is the stack's NightStop parameter: on makes the box's start schedule at 9:00 +07 (one a box), its group, the role it
+# takes and the alarm for a failed start, and the box's own timer, switched on by the next release (ops/release.sh), stops it at 22:00; off takes
+# them away, and the next release switches the timer off, so run it a day before 22:00. Without the flag the stack keeps the value it has
+# (a stack made before the parameter has none, so the template's off stands), as --more-boxes does.
 # Once the update completes, the copy under each box taken out (its <name>/records/ in the copy bucket) is deleted and read back empty; --plan
 # shows each path, its count and its newest time first. A box added clears what is left under its name before the change set runs. A run with no list, or one that
 # adds or takes out no box, reads no bucket.
@@ -25,7 +29,7 @@ GITHUB_STACK=credo-github
 GITHUB_ISSUER=token.actions.githubusercontent.com
 
 usage() {
-  echo "usage: ops/stack.sh network | github | env <name> [--plan] [--take <LogicalId>]... [--more-boxes <list>]" >&2
+  echo "usage: ops/stack.sh network | github | env <name> [--plan] [--take <LogicalId>]... [--more-boxes <list>] [--night on|off]" >&2
   exit 2
 }
 
@@ -46,6 +50,7 @@ PLAN_ONLY=0
 TAKE='[]'
 MORE_BOXES=''
 MORE_BOXES_GIVEN=0
+NIGHT=''
 while [ $# -gt 0 ]; do
   case "$1" in
     --plan) PLAN_ONLY=1 ;;
@@ -61,6 +66,13 @@ while [ $# -gt 0 ]; do
       [ "$MORE_BOXES_GIVEN" = 0 ] || usage
       MORE_BOXES=$2
       MORE_BOXES_GIVEN=1
+      shift
+      ;;
+    --night)
+      [ $# -ge 2 ] || usage
+      [ "$KIND" = env ] || usage
+      [ -z "$NIGHT" ] || usage
+      case "$2" in on | off) NIGHT=$2 ;; *) usage ;; esac
       shift
       ;;
     *) usage ;;
@@ -240,6 +252,12 @@ case "$KIND" in
       add_param MoreBoxes "$MORE_BOXES"
     elif [ "$CS_TYPE" = UPDATE ] && stack_has_param MoreBoxes; then
       add_param MoreBoxes
+    fi
+    # The night stop: the word given, else the stack's own kept (a stack made before the parameter has none, so the template's off stands)
+    if [ -n "$NIGHT" ]; then
+      add_param NightStop "$NIGHT"
+    elif [ "$CS_TYPE" = UPDATE ] && stack_has_param NightStop; then
+      add_param NightStop
     fi
     if [ "$CS_TYPE" = CREATE ]; then
       repo=$(repository)

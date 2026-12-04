@@ -1,0 +1,13 @@
+# The night stop on the box: the proof that the copy in the bucket holds c-storage's last write, then the power-off
+# (ops/night-stop.sh, installed beside c-storage's binary by ops/release.sh). Started by night-stop.timer at 22:00 +07,
+# which a release enables only when the stack's NightStop output reads on. A refused proof ends the unit red and the box stays up.
+[Unit]
+Description=Prove the records' copy holds the last write, then power the box off
+After=c-storage.service
+
+[Service]
+Type=oneshot
+ExecStart=/opt/c-storage/night-stop.sh
+# The proof waits five seconds at most, plus the bucket's one listing.
+TimeoutStartSec=120
+SyslogIdentifier=night-stop

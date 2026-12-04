@@ -846,6 +846,12 @@ jobs:
           role-skip-session-tagging: true
           # The session lives as long as the job's timeout, no longer.
           role-duration-seconds: 1200
+      # Ridge sleeps from 22:00 to 9:00 +07 (docs/plans/2026-11-18-ridge-night-stop.md): a push that finds the box stopped starts it
+      # first and waits for c-storage; a running box gets no call. The box then stays up until the next 22:00.
+      - name: Start the box if it sleeps
+        if: ${{ !env.ACT }}
+        timeout-minutes: 8
+        run: bash ops/night.sh ridge start
       # The scripts mask the keys themselves, before anything is printed.
       - name: Release
         id: release

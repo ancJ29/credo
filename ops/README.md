@@ -29,6 +29,8 @@ If you only want to do a task and see what happens, [the operator guide](../docs
 | the operator and their join link on ridge | `ops/operator.sh ridge [--replace] [<name>]` ([the operator](#the-operator)) | about a minute |
 | ridge destroyed, from your terminal | `ops/destroy.sh ridge`, then type `ridge` ([ridge down and back](#ridge-down-and-back)) | about 5 minutes |
 | ridge made again from `main`, and the two workflows turned on | `ops/remake.sh ridge`, then `ops/operator.sh ridge` ([ridge down and back](#ridge-down-and-back)) | about 15 minutes |
+| ridge's box put to sleep or woken at any hour, by hand | `ops/night.sh ridge stop`, then `ops/night.sh ridge start` ([ridge asleep at night](#ridge-asleep-at-night)) | about 2 minutes each |
+| the nightly sleep switched on or off for ridge (22:00 to 9:00 +07) | `ops/stack.sh env ridge --night on` (or `off`), then a release ([ridge asleep at night](#ridge-asleep-at-night)) | about 5 minutes, then a press of `ci` |
 | the six demo copies remade and filled with 21 days | `ops/demo-remake.sh ridge` ([the demo copies](#the-demo-copies)) | about 10 minutes, up to 15 |
 | the demo copies brought up to yesterday, when Actions is down or for a copy just made | `ops/seed.sh ridge` ([the seed](#the-seed)) | up to about 15 minutes (2 days a copy at most), longer for a first fill |
 | a demo copy's root, given a new password | `ops/root-password.sh ridge <code>…` ([the root password](#the-demo-copies-root-password)) | about a minute, plus the typing |
@@ -101,6 +103,7 @@ back against the same answer.
 | `ops/root-password.sh` | refuses | a client's own stack is the console's; a terminal path to a client's root password does not exist (open item 132) |
 | `ops/destroy.sh` | refuses | it deletes by name in an account that holds other stacks, a client's among them; it destroys ridge alone |
 | `ops/remake.sh` | refuses | it makes the stack, ships and turns workflows on for ridge alone |
+| `ops/night.sh` | refuses | it stops and starts ridge's boxes alone: a client's own stack is never put to sleep by it |
 
 `ops/walks-preview.sh` and `ops/pages-preview.sh` are not credo's environment: they send a folder to
 Cloudflare Pages and refuse that service's own production branch. `ops/legacy-capture.sh` writes
@@ -387,6 +390,25 @@ written in a committed file.
    [The check](#the-check) then reads a fresh company through its own address and is red on that pass
    until the record in step 3 exists.
 
+## Ridge asleep at night
+
+Use this when ridge's box is to sleep from 22:00 to 9:00 (+07), or when it is to be put to sleep or woken by hand at any hour: two commands, and a switch in the stack.
+
+Ridge's box stops itself at 22:00 and AWS starts it at 9:00, the human's hours (+07, which has no daylight saving, so both are fixed in UTC: the box's timer at 15:00, the stack's start schedule at 02:00, eleven hours after it). While it sleeps the app shows the screen it already has, "Service temporarily unavailable. Please try again shortly.", because the BFF answers 503 to a store that does not answer; a page already open shows its own "Unable to load page" with a retry. Nothing is backed up anew, since Litestream copies each second; what is new is the proof.
+
+**The proof.** Right before each stop (the timer's, and `ops/night.sh ridge stop`'s) the box reads c-storage's `/api/status`, waits until the last write is five seconds old, lists its own path in the copy's bucket and takes the newest object's time; it powers off only when that time, in whole seconds, is no earlier than the last write's. A write that comes meanwhile runs the proof once more; a second one refuses. A c-storage that has seen no write since it started is said with its start time and counts as nothing new to copy. The line, `night-stop: proved: ...` or `night-stop: refused: ...`, goes to the journal under the tag `night-stop` and, with its time, to `/var/log/night-stop.last` on the box's system disk, which a stop keeps and `ops/check.sh` reads: a refused last night is red there. A refused stop leaves the box up for the night, about five cents. What the proof does not cover: a write inside the last second before the power-off rests on Litestream's own exit, as every release's restart does; and a last write made before a release's restart, with none after, is not re-read (the check's copy line says it was not read).
+
+**The two commands**, from the worktree at `main`, in a terminal signed in to AWS; both refuse any environment but ridge.
+
+- `ops/night.sh ridge stop`, about 2 minutes: the proof over the tunnel (`ops/night-stop.sh`, sent from here, so it works before any release ships it), then it waits for the box to read stopped, each box of the stack in turn. A refused proof ends red with the box running.
+- `ops/night.sh ridge start`, about 2 to 3 minutes: a stopped box is started and the run waits for c-storage's `/health`; a running box gets no call. The deploy job's first act on the box (after the role is taken, before the release) is this command, so a push after 22:00 wakes the box and it then stays up until the next 22:00.
+
+**The switch** is the stack's `NightStop`, `on` or `off`, default `off`: `ops/stack.sh env ridge --night on|off` (a run without the flag keeps the stack's value). On makes the start schedule of each box (a box added has its own), their group, the role they take (it can start this environment's boxes by their `Env` tag and nothing else) and `AlarmStart`, which sends one message to the alarms' topic when the 9:00 start fails. The release (`ops/release.sh`) installs the timer beside c-storage's unit and enables it when the stack's `NightStop` output reads `on`, disables it otherwise, so a push that lands before the stack run ships the timer off and no box stops with nothing to start it. The box alarm now keeps its state through missing data (`ignore`), so a stop sends no message; what that gives up is that a box stopped in the day by a person raises nothing, and every such stop is now this command's. The calls alarm is unchanged: at night it fires only when someone calls a stopped ridge.
+
+**The order of the acts** (`ops/` scripts run only at `origin/main`): the push of `main` with the piece (its deploy ships the timer switched off; `night.sh ridge start` in the job does nothing to a running box); then `ops/stack.sh env ridge --night on`, about 5 minutes; then a press of `ci` on `main`, whose release reads `NightStop` as `on` and switches the timer on. Ridge sleeps from that evening. Switching off is the same two acts with `--night off`, on one day before 22:00. If a morning start was missed, `ops/night.sh ridge start` is the answer.
+
+**Litestream's daily full copy.** The 24-hour boundaries fall at 00:00 UTC (7:00 +07, asleep); Litestream's own start makes the full copy that is due (read in `store.go` at the pinned 0.5.18), so the 9:00 start makes the day's, and `ops/test.sh` holds the interval at a day or less and the pin where it was read.
+
 ## Ridge down and back
 
 Use this when ridge is to be taken down for a while or brought back: two commands, the one taking it down asking you to type its name first.
@@ -394,7 +416,7 @@ Use this when ridge is to be taken down for a while or brought back: two command
 Two commands, each from the worktree at `main` (its `ops/` must match `origin/main`), in a terminal signed
 in to AWS with `gh` logged in. Both refuse every environment but ridge, and a stack that is not ridge's
 by its tags and parameters. The destroy asks for a typed name and cannot run from GitHub: the deploy role
-can only read its stack, so there is no timer either. Each log is the newest `<stamp>-<script>-ridge.log`
+can only read its stack, so no scheduled run of it exists either (the night stop's timer is on the box and only stops it: [ridge asleep at night](#ridge-asleep-at-night)). Each log is the newest `<stamp>-<script>-ridge.log`
 in the credo root's `logs/`.
 
 1. Down, about 5 minutes. It reads the account, prints what will go, asks you to type `ridge`, switches

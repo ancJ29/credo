@@ -11,6 +11,10 @@ retention:
 
 # A full copy a day while the file is written. On an idle file Litestream makes none (the rehearsal,
 # step 1 of the plan), so the check's six-day limit on the newest full copy is what catches it.
+# The box sleeps from 22:00 to 9:00 +07, and the 24-hour boundaries fall at 00:00 UTC (7:00 +07, asleep): that is met by
+# Litestream's own start, which checks at once whether the newest full copy is older than the latest boundary and makes one
+# if the file changed since (store.go's monitorCompactionLevel and CompactDB, read at the pinned 0.5.18), so the
+# 9:00 start makes the day's. ops/test.sh holds the interval at 24h or less and re-asks for that read when the pin moves.
 snapshot:
   interval: 24h
 
