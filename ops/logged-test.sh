@@ -149,6 +149,15 @@ check "  the run line shows *** and keeps the other arguments" 1 \
   "$(count '^== run: bash -c .* --password=\*\*\* --token \*\*\* --Secret \*\*\* --token --verbose (in ' "$OUT")"
 check "  no value is in the log or on the terminal" "0 0" "$(grep -c -e hunter2 -e abc123 -e s3cr3t "$LOGF" || true) $(grep -c -e hunter2 -e abc123 -e s3cr3t <<<"$OUT" || true)"
 
+echo "== the run line also hides a NAME=value word of a secret's name, what follows -p, and a flag named pass or auth; the command still gets it"
+# shellcheck disable=SC2016
+run_logged secret2 --expect 1 -- bash -c '[ "$0" = API_TOKEN=tok""en9 ] && [ "$1" = -p ] && [ "$2" = pw""77 ] && [ "$3" = --pass ] && [ "$4" = pa""ss5 ] && [ "$5" = --auth ] && [ "$6" = au""th6 ] && [ "$7" = --authfile=f""ile8 ] && [ "$8" = MODE=plain ] && echo received' \
+  API_TOKEN=token9 -p pw77 --pass pass5 --auth auth6 --authfile=file8 MODE=plain
+check "the command received the real values, exit 0" "0 1" "$RC $(count '^received$' "$OUT")"
+check "  the run line shows *** for each and keeps the other words" 1 \
+  "$(count '^== run: bash -c .* API_TOKEN=\*\*\* -p \*\*\* --pass \*\*\* --auth \*\*\* --authfile=\*\*\* MODE=plain (in ' "$OUT")"
+check "  no value is in the log or on the terminal" "0 0" "$(grep -c -e token9 -e pw77 -e pass5 -e auth6 -e file8 "$LOGF" || true) $(grep -c -e token9 -e pw77 -e pass5 -e auth6 -e file8 <<<"$OUT" || true)"
+
 echo "== a terminal that takes nothing (a pipe nobody reads) does not stop the log or the command"
 mkfifo "$T/blocked.fifo"
 ( exec 7<>"$T/blocked.fifo"; exec sleep 60 ) &

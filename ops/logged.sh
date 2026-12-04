@@ -9,8 +9,9 @@
 # Ctrl-C (130). The command runs as given, no eval, in --dir (default the current folder); a command of several
 # steps is passed as: bash -c '...'. ops/watch-log.sh reads the log from another place and turns a quiet
 # command, an overrun or a dead runner into one line each.
-# A secret never passes through it: it takes none and masks none, and its "== run:" line shows every argument after
-# a flag whose name says key, token, password or secret (--password=x, --token x) as ***; a secret inside a bash -c
+# A secret never passes through it: it takes none and masks none, and its "== run:" line shows as *** what follows a flag
+# whose name says key, token, pass, secret or auth (--password=x, --token x, --pass x, --auth x), what follows -p, and the
+# value of a NAME=value word whose name says the same (env TOKEN=x shows TOKEN=***); a secret inside a bash -c
 # string is not seen, so a command that needs one keeps its own pipe, never a prompt on the terminal: the command runs in a background group with stdin /dev/null and with SIGTTIN and
 # SIGTTOU ignored, so reading the terminal fails with an error instead of stopping it; this runner only carries what
 # the command prints.
@@ -127,7 +128,8 @@ cleanup_extra() {
   EXIT_NOTE="after $(elapsed)"
 }
 
-# a run line that shows no secret: the argument after a flag named key, token, password or secret is ***
+# a run line that shows no secret: the argument after a flag named key, token, pass, secret or auth, or after -p, is ***, as is
+# the value of a NAME=value word of such a name
 SHOWN=''
 hide_next=0
 for arg in "$@"; do
@@ -139,8 +141,16 @@ for arg in "$@"; do
     -*)
       flag=$(printf '%s' "${arg%%=*}" | tr '[:upper:]' '[:lower:]')
       case $flag in
-        *key* | *token* | *password* | *secret*)
+        *key* | *token* | *pass* | *secret* | *auth* | -p)
           if [ "$flag" != "$(printf '%s' "$arg" | tr '[:upper:]' '[:lower:]')" ]; then arg="${arg%%=*}=***"; else hide_next=1; fi ;;
+      esac ;;
+    [A-Za-z_]*=*)
+      name=${arg%%=*}
+      case $name in
+        *[!A-Za-z0-9_]*) ;;
+        *)
+          lower=$(printf '%s' "$name" | tr '[:upper:]' '[:lower:]')
+          case $lower in *key* | *token* | *pass* | *secret* | *auth*) arg="$name=***" ;; esac ;;
       esac ;;
   esac
   SHOWN="$SHOWN $arg"
