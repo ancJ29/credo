@@ -1,6 +1,6 @@
 import { Group, Stack, Text, Title } from '@mantine/core';
 import { type ReactNode, useState } from 'react';
-import { useMatches } from '../atoms/useMatches';
+import { useMatches } from '../../useMatches';
 import { BackLink } from '../atoms/BackLink';
 import { StatusBadge, type Status } from '../atoms/StatusBadge';
 import { PHONE_QUERY, TYPE } from '../../design-system/tokens';

@@ -1,6 +1,8 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useLayoutEffect, useRef } from 'react';
 import { describe, expect, it, vi } from 'vitest';
+import { drawInFrame } from '../../../tests/frame';
 import { draw } from '../../../tests/render';
 import { atWidth } from '../../../tests/width';
 import { RecordList, type RecordGroup, type RecordItem } from './RecordList';
@@ -44,7 +46,31 @@ const list2 = (items: RecordItem[], groups: RecordGroup[]) =>
 
 const itemsOf = (...keys: string[]) => keys.map((key) => item(key));
 
+/** A lead that records, at the first commit, whether the tablet's ⋯ menu button is already in the page: the form the list was first drawn in. */
+function FirstForm({ seen }: { seen: boolean[] }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    seen.push(ref.current!.ownerDocument.querySelector('button[aria-label="More"]') !== null);
+  }, [seen]);
+  return <span ref={ref}>L</span>;
+}
+
 describe('RecordList', () => {
+  it('on a phone is the rows from its first draw, never the tablet’s rows first', () => {
+    const seen: boolean[] = [];
+    const drawn = drawInFrame(
+      <RecordList
+        words={words}
+        columns={columns}
+        items={[item('a', { lead: <FirstForm seen={seen} /> })]}
+      />,
+      true,
+    );
+
+    expect(seen).toEqual([false]);
+    drawn.leave();
+  });
+
   it('from 1200 draws a table: the person (lead, name, tag, code), the columns it is given, the status and every quick act as an icon, with the menu after them', async () => {
     atWidth('wide');
     const first = item('a');

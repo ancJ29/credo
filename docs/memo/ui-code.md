@@ -51,7 +51,7 @@ A test sits beside what it tests, so `ui/src/pages/client/` holds 14 test files 
 
 Copy `ui/src/pages/client/ListPage.tsx`'s `ListPage`, for a screen the client app mounts. [The package's rules](../../ui/CLAUDE.md) name the other cases (a second kind of record, a form).
 
-1. The file goes in `ui/src/pages/client/<Name>Page.tsx` (`pages/operator/` for the console); it takes `PageProps` and reads through `useLoad`.
+1. The file goes in `ui/src/pages/client/<Name>Page.tsx` (`pages/operator/` for the console); it takes `PageProps` and reads through `useCopy` for a list the browser keeps, otherwise `useLoad`.
 2. A call it needs is a method on `createApi` in `ui/src/api.ts`, with its twin in `ui/src/fake.ts`'s `createFakeApi`; the two answer the same shape.
 3. Its route is one route element in `ui/src/ClientApp.tsx`, beside the `/staff` one, wrapped by `guarded`; the menu's entry, if it has one, goes in `ui/src/nav.ts`'s `PAGES`.
 4. Its words go in `ui/src/i18n/en.ts` first, then `vi.ts`.
