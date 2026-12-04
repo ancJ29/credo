@@ -61,7 +61,7 @@ describe('OperatorPage', () => {
     const handlers = { onLanguage: vi.fn(), onSignOut: vi.fn() };
     draw(
       <OperatorPage name="operator" {...handlers}>
-        <MorePage />
+        <MorePage home="/orders" />
       </OperatorPage>,
     );
 

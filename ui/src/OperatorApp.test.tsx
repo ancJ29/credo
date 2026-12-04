@@ -2,6 +2,7 @@ import { passkeyCalls, staffCalls } from '../tests/unused';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
+import { atWidth } from '../tests/width';
 import { drawApp } from '../tests/render';
 import { type Api, ApiError } from './api';
 import { App } from './App';
@@ -559,6 +560,7 @@ describe('the operator’s page', () => {
   });
 
   it('7: More opens at /operator/more with Activity, the passkeys and sign-out', async () => {
+    atWidth('rows');
     setup({}, signedIn, '/operator/more');
 
     const main = () => within(document.querySelector('main')!);
@@ -567,6 +569,13 @@ describe('the operator’s page', () => {
       '/operator/activity',
       '/operator/passkeys',
     ]);
+  });
+
+  it('7: At a PC /operator/more opens the first page, with no More', async () => {
+    setup({}, signedIn, '/operator/more');
+
+    expect(await screen.findByRole('heading', { level: 2, name: words.nav.clients })).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: words.nav.more })).toBeNull();
   });
 
   it('The language chosen in the header is kept on the device and the page speaks it', async () => {

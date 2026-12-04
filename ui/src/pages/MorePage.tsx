@@ -1,6 +1,7 @@
-import { Paper, SimpleGrid, Stack } from '@mantine/core';
+import { Paper, Stack } from '@mantine/core';
 import { IconLogout, IconUserCircle } from '@tabler/icons-react';
-import { useContext, useState } from 'react';
+import { useContext, useState, useSyncExternalStore } from 'react';
+import { Navigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import type { Language } from '@credo/shared';
 import { LANGUAGE_NAMES } from '../i18n';
@@ -10,22 +11,37 @@ import { LanguageRow } from '../components/molecules/LanguageRow';
 import { PickerSheet } from '../components/organisms/PickerSheet';
 import { PageHeader } from '../components/organisms/PageHeader';
 import { BAR_PAGES, FrameContext } from '../frame/Shell';
+import { WIDE_QUERY } from '../design-system/tokens';
 
-/** The phone's More: the pages its bar leaves out, then the person's own links and sign-out. Drawn
- * inside the frame, which knows them. */
-export function MorePage() {
+/** Whether the window is a PC's width, read at the first render (not in an effect after it), so a PC never draws More before it leaves. */
+function atAPc(): boolean {
+  return useSyncExternalStore(
+    (notify) => {
+      const list = window.matchMedia(WIDE_QUERY);
+      list.addEventListener('change', notify);
+      return () => list.removeEventListener('change', notify);
+    },
+    () => window.matchMedia(WIDE_QUERY).matches,
+  );
+}
+
+/** The phone's and the tablet's More: the pages its bar leaves out, then the person's own links and sign-out. Drawn
+ * inside the frame, which knows them. A PC has no More (its side menu, its language menu and its user's menu hold all of it):
+ * there its address opens `home`, the person's first page. */
+export function MorePage({ home }: { home: string }) {
   const { t, i18n } = useTranslation();
   const frame = useContext(FrameContext);
   const [choosing, setChoosing] = useState(false);
+  const pc = atAPc();
+  if (pc) return <Navigate to={home} replace />;
   if (!frame) throw new Error('MorePage is drawn inside the frame');
   const { pages, links, languages, onLanguage, onSignOut } = frame;
   const others = pages.slice(BAR_PAGES);
 
   return (
-    <Stack gap="md" maw={{ base: 560, lg: 'none' }}>
+    <Stack gap="md" maw={560}>
       <PageHeader title={t('nav.more')} />
-      {/* A PC sets its groups of links side by side, three to a row; a tablet and a phone, one column. */}
-      <SimpleGrid cols={{ base: 1, lg: 3 }} spacing="md" style={{ alignItems: 'start' }}>
+      <Stack gap="md">
         {others.length > 0 && (
           <Paper withBorder>
             {others.map(({ id, path, label, icon: Icon }) => (
@@ -55,7 +71,7 @@ export function MorePage() {
             {t('user.signOut')}
           </MenuRow>
         </Paper>
-      </SimpleGrid>
+      </Stack>
       <PickerSheet
         opened={choosing}
         onClose={() => setChoosing(false)}
