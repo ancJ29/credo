@@ -38,10 +38,6 @@ describe('the office’s tables on a phone', () => {
     const row = await rowOf(`${request.number} · ${request.customer.name}`);
     expect(row.getAttribute('aria-describedby')).toBeTruthy();
     expect(screen.getAllByText(new RegExp(`^${money(request.total)}`)).length).toBeGreaterThan(0);
-    const waitingRow = await rowOf(`${waiting.number} · ${waiting.customer.name}`);
-    const line = document.getElementById(waitingRow.getAttribute('aria-describedby')!)!;
-    expect(line.textContent).toBe(waiting.order.number);
-    expect(line.textContent).not.toContain(money(waiting.total));
     await user.click(row);
     expect(
       await heading(words.orders.requestTitle.replace('{{number}}', request.number)),

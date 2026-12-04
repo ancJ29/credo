@@ -204,7 +204,9 @@ describe('RecordList', () => {
 
     const row = screen.getByRole('button', { name: 'Name a' });
     await userEvent.click(row);
-    expect((await screen.findByRole('dialog', { name: 'Name a' })).textContent).toContain('QR code');
+    expect((await screen.findByRole('dialog', { name: 'Name a' })).textContent).toContain(
+      'QR code',
+    );
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     await waitFor(() => expect(document.activeElement).toBe(row));

@@ -22,39 +22,39 @@ const NUMBER = String.raw`/^[0-9.]+$/`;
 
 // What a screen's own style may not write: a colour, a shade, a weight or a size.
 const COLOUR_RULES = [
-    {
-      selector: `Literal[value=${COLOUR}], TemplateElement[value.raw=${COLOUR}]`,
-      message: 'A colour is written in the design system, and read by name or variable.',
-    },
-    {
-      selector: `Literal[value=${SHADE}], TemplateElement[value.raw=${SHADE}]`,
-      message:
-        "Name no shade here: read a role, `var(--credo-<role>)` of `ui/src/design-system/tokens.ts`'s `ROLES`, or Mantine's `dimmed`.",
-    },
-    {
-      selector: `JSXAttribute[name.name=/^(fw|fz)$/] Literal[raw=${NUMBER}]`,
-      message:
-        'Name no weight or size here: read `WEIGHTS`, `SIZES` or `TYPE` of `ui/src/design-system/tokens.ts`.',
-    },
-    {
-      selector: `Property[key.name=/^(fontWeight|fontSize)$/] > Literal[raw=${NUMBER}], Property[key.value=/^font-(weight|size)$/] > Literal[raw=${NUMBER}]`,
-      message:
-        'Name no weight or size here: read `WEIGHTS`, `SIZES` or `TYPE` of `ui/src/design-system/tokens.ts`.',
-    },
+  {
+    selector: `Literal[value=${COLOUR}], TemplateElement[value.raw=${COLOUR}]`,
+    message: 'A colour is written in the design system, and read by name or variable.',
+  },
+  {
+    selector: `Literal[value=${SHADE}], TemplateElement[value.raw=${SHADE}]`,
+    message:
+      "Name no shade here: read a role, `var(--credo-<role>)` of `ui/src/design-system/tokens.ts`'s `ROLES`, or Mantine's `dimmed`.",
+  },
+  {
+    selector: `JSXAttribute[name.name=/^(fw|fz)$/] Literal[raw=${NUMBER}]`,
+    message:
+      'Name no weight or size here: read `WEIGHTS`, `SIZES` or `TYPE` of `ui/src/design-system/tokens.ts`.',
+  },
+  {
+    selector: `Property[key.name=/^(fontWeight|fontSize)$/] > Literal[raw=${NUMBER}], Property[key.value=/^font-(weight|size)$/] > Literal[raw=${NUMBER}]`,
+    message:
+      'Name no weight or size here: read `WEIGHTS`, `SIZES` or `TYPE` of `ui/src/design-system/tokens.ts`.',
+  },
 ];
 
 // How a width is asked: through `useMatches`, never the page's window.
 const WIDTH_RULES = [
-    {
-      selector: "ImportSpecifier[imported.name='useMediaQuery']",
-      message:
-        "Ask a width through `useMatches` (`ui/src/useMatches.ts`), `usePhone` or `useWide`: Mantine's `useMediaQuery` reads the page's window, not a frame's, and is false at the first draw.",
-    },
-    {
-      selector: "Identifier[name='matchMedia']",
-      message:
-        'Only `ui/src/useMatches.ts` asks `matchMedia`: ask a width through `useMatches`, `usePhone` or `useWide`.',
-    },
+  {
+    selector: "ImportSpecifier[imported.name='useMediaQuery']",
+    message:
+      "Ask a width through `useMatches` (`ui/src/useMatches.ts`), `usePhone` or `useWide`: Mantine's `useMediaQuery` reads the page's window, not a frame's, and is false at the first draw.",
+  },
+  {
+    selector: "Identifier[name='matchMedia']",
+    message:
+      'Only `ui/src/useMatches.ts` asks `matchMedia`: ask a width through `useMatches`, `usePhone` or `useWide`.',
+  },
 ];
 
 export default defineConfig(
