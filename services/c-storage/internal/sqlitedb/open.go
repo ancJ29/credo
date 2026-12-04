@@ -53,7 +53,8 @@ func Open(path, schema string, version int, steps map[int]string) (*sql.DB, erro
 // transaction. Any other file is refused: at user_version 0 with a table, it
 // is one this binary did not make, and running on its columns would fail
 // later, on a caller's request, instead of now. A file at an older version, but not 0, has each
-// step from its version up run in the same transaction as the stamp; one newer is refused.
+// step from its version up run in the same transaction as the stamp; a step missing from steps
+// is refused, naming it, and the file stays as it was; one newer is refused.
 func apply(db *sql.DB, schema string, version int, steps map[int]string) error {
 	var have, tables int
 	if err := db.QueryRow(`SELECT user_version, (SELECT count(*) FROM sqlite_schema WHERE type = 'table')
@@ -68,7 +69,11 @@ func apply(db *sql.DB, schema string, version int, steps map[int]string) error {
 	case have != 0:
 		var script strings.Builder
 		for n := have; n < version; n++ {
-			script.WriteString(steps[n] + "\n")
+			step, ok := steps[n]
+			if !ok {
+				return fmt.Errorf("carry it from user_version %d: no step takes a file from %d to %d", have, n, n+1)
+			}
+			script.WriteString(step + "\n")
 		}
 		if _, err := db.Exec(fmt.Sprintf("BEGIN IMMEDIATE;\n%sPRAGMA user_version = %d;\nCOMMIT;", script.String(), version)); err != nil {
 			return fmt.Errorf("carry it from user_version %d: %w", have, err)

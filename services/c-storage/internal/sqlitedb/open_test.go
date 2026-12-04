@@ -178,3 +178,38 @@ func TestOpenCarriesAnOlderFileUpByItsSteps(t *testing.T) {
 		t.Fatalf("row %q, user_version %d, %d columns; want kept, 3, 3", id, stamped, columns)
 	}
 }
+
+// A step missing from the map is refused, naming it, and the file stays at its version: the
+// versions between are never stamped without their SQL.
+func TestOpenRefusesAMissingStepAndLeavesTheFile(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "a.db")
+	old, err := Open(path, schema, 1, nil)
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	old.Close()
+
+	gap := map[int]string{1: `ALTER TABLE t ADD COLUMN a TEXT;`}
+	if db, err := Open(path, schema, 3, gap); err == nil || !strings.Contains(err.Error(), "no step takes a file from 2 to 3") {
+		if db != nil {
+			db.Close()
+		}
+		t.Fatalf("a missing step: err = %v", err)
+	}
+	if db, err := Open(path, schema, 3, nil); err == nil || !strings.Contains(err.Error(), "no step takes a file from 1 to 2") {
+		if db != nil {
+			db.Close()
+		}
+		t.Fatalf("no steps at all: err = %v", err)
+	}
+
+	again, err := Open(path, schema, 1, nil)
+	if err != nil {
+		t.Fatalf("the file after the refusals: %v", err)
+	}
+	defer again.Close()
+	var columns int
+	if err := again.QueryRow(`SELECT count(*) FROM pragma_table_info('t')`).Scan(&columns); err != nil || columns != 1 {
+		t.Errorf("columns = %d, %v; want the file untouched at 1", columns, err)
+	}
+}
