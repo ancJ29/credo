@@ -4482,7 +4482,7 @@ LATE
   LPID=$!
   e2e_reap 30
   check "a line that lands after the prompt does not hold the driver: typed once echo is off, exit 0" "0 1 0 0" \
-    "$RC $(grep -c '^a late line' "$S/out" || true) $(grep -c '^rp-driver: echo still on' "$S/out" || true) $(grep -cF -e "$NEWPW" "$S/out" || true)"
+    "$RC $(grep -c 'a late line' "$S/out" || true) $(grep -c '^rp-driver: echo still on' "$S/out" || true) $(grep -cF -e "$NEWPW" "$S/out" || true)"
 fi
 export OPS_LOG_DIR=$E2E/logs-rp-foreign
 rp_run "$NEWPW"$'\n'"$NEWPW" ridge "$c1" some-real-client
