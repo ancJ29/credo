@@ -5,8 +5,7 @@ import { TableScroll } from '../../components/atoms/TableScroll';
 import { PageState } from '../../components/organisms/PageState';
 import { useState } from 'react';
 import { GroupedList } from '../../components/molecules/GroupedList';
-import { useMatches } from '../../components/atoms/useMatches';
-import { PHONE_QUERY } from '../../design-system/tokens';
+import { usePhone } from '../../usePhone';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router';
 import { shownDay } from '../../day';
@@ -36,14 +35,13 @@ export function OrdersPage(page: PageProps) {
   const money = useMoney();
   const [weeks, setWeeks] = useState(1);
   const navigate = useNavigate();
-  const [node, watch] = useState<HTMLDivElement | null>(null);
-  const phone = useMatches(node, PHONE_QUERY);
+  const phone = usePhone();
   const loaded = useLoad(['orders', weeks], () => readWeeks(page, weeks), page);
   const rows: Order[] = loaded.data ?? [];
   const from = addDays(page.today(), 1 - weeks * ORDER_LIST_DAYS);
 
   return (
-    <Stack gap="lg" ref={watch}>
+    <Stack gap="lg">
       <PageHeader
         title={t('nav.orders')}
         actions={

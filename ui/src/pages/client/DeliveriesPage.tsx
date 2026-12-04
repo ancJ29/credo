@@ -1,6 +1,5 @@
 import { daySchema, type DeliveryRequest, driverDay } from '@credo/shared';
 import { Anchor, Group, Paper, Stack, Table, Text, TextInput, Title } from '@mantine/core';
-import { useState } from 'react';
 import { TableScroll } from '../../components/atoms/TableScroll';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useSearchParams } from 'react-router';
@@ -12,8 +11,7 @@ import { useGapText } from '../../ReconcileParts';
 import { ActionButton } from '../../components/atoms/ActionButton';
 import { PageHeader } from '../../components/organisms/PageHeader';
 import { GroupedList } from '../../components/molecules/GroupedList';
-import { useMatches } from '../../components/atoms/useMatches';
-import { PHONE_QUERY } from '../../design-system/tokens';
+import { usePhone } from '../../usePhone';
 
 const addressOf = (request: DeliveryRequest) => {
   const address = request.customer.extra['address'];
@@ -31,8 +29,7 @@ export function DeliveriesPage(page: PageProps) {
   const day = asked.success ? asked.data : page.today();
   const gapText = useGapText();
   const navigate = useNavigate();
-  const [node, watch] = useState<HTMLDivElement | null>(null);
-  const phone = useMatches(node, PHONE_QUERY);
+  const phone = usePhone();
   const loaded = useLoad(
     ['deliveries', day],
     () => Promise.all([page.api.listDeliveries(day), page.api.listReconciliations(day)]),
@@ -42,7 +39,7 @@ export function DeliveriesPage(page: PageProps) {
   const drivers = [...new Map(rows.map((row) => [row.driver.id, row.driver])).values()];
 
   return (
-    <Stack gap="lg" ref={watch}>
+    <Stack gap="lg">
       <PageHeader title={t('nav.deliveries')} />
       <TextInput
         label={t('orders.sendDay')}

@@ -2,10 +2,8 @@ import type { Language } from '@credo/shared';
 import { Anchor, Table } from '@mantine/core';
 import { TableScroll } from '../components/atoms/TableScroll';
 import { Link, useNavigate } from 'react-router';
-import { useState } from 'react';
 import { GroupedList } from '../components/molecules/GroupedList';
-import { useMatches } from '../components/atoms/useMatches';
-import { PHONE_QUERY } from '../design-system/tokens';
+import { usePhone } from '../usePhone';
 import { type ColumnKey, headingOf, type ListKind, type Shown } from '../listSheet';
 
 type Columns = readonly ColumnKey[];
@@ -42,8 +40,7 @@ export function ListTable({
   language: Language;
 }) {
   const navigate = useNavigate();
-  const [node, watch] = useState<HTMLDivElement | null>(null);
-  const phone = useMatches(node, PHONE_QUERY);
+  const phone = usePhone();
   // On a phone each record is a row: its name, a line of its next two columns, a press opening its page.
   const others = shown.filter((key) => key !== 'name');
   const rowsOnPhone = (
@@ -66,7 +63,7 @@ export function ListTable({
     />
   );
   return (
-    <div ref={watch}>
+    <>
       {phone ? (
         rowsOnPhone
       ) : (
@@ -89,6 +86,6 @@ export function ListTable({
           </Table>
         </TableScroll>
       )}
-    </div>
+    </>
   );
 }

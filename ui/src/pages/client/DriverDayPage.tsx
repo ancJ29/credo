@@ -14,13 +14,13 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from 'react-router';
 import { GroupedList } from '../../components/molecules/GroupedList';
-import { useMatches } from '../../components/atoms/useMatches';
+import { usePhone } from '../../usePhone';
 import { shownDay } from '../../day';
 import { Loaded } from '../../frame/Loaded';
 import { useMoney } from '../../parts/OrderParts';
 import { type PageProps, refusal, useLoad } from '../../page';
 import { useGapText } from '../../ReconcileParts';
-import { PHONE_QUERY, TYPE, WEIGHTS } from '../../design-system/tokens';
+import { TYPE, WEIGHTS } from '../../design-system/tokens';
 import { ActionButton } from '../../components/atoms/ActionButton';
 import { PageShell } from '../../parts/PageShell';
 import { FormMessage } from '../../components/molecules/FormMessage';
@@ -45,8 +45,7 @@ export function DriverDayPage(page: PageProps) {
     page,
   );
   const navigate = useNavigate();
-  const [node, watch] = useState<HTMLElement | null>(null);
-  const phone = useMatches(node, PHONE_QUERY);
+  const phone = usePhone();
   const [cash, setCash] = useState<number | ''>('');
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -162,7 +161,7 @@ export function DriverDayPage(page: PageProps) {
           )}
           {outcome === 'failed' && <FormMessage kind="error">{t('reconcile.failed')}</FormMessage>}
           {outcome === 'moved' && <FormMessage kind="warning">{t('reconcile.moved')}</FormMessage>}
-          <Paper withBorder p="md" ref={watch}>
+          <Paper withBorder p="md">
             <Stack gap="sm">
               <Title order={3}>{t('reconcile.deliveredTitle')}</Title>
               {figures.delivered.length === 0 ? (
