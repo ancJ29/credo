@@ -36,7 +36,14 @@ var Steps = map[int]string{
   prefix       TEXT NOT NULL,
   tag          TEXT NOT NULL,
   PRIMARY KEY (service_code, prefix)
-) STRICT;`,
+) STRICT;
+-- A list that holds a record gets a fresh random tag, as renewTag gives one: a copy held at ""
+-- would otherwise answer "no change" over records the list now holds. A key's list is up to and
+-- with its last dot: rtrim strips from the end every character the key has but the dot.
+INSERT INTO list_tags (service_code, prefix, tag)
+SELECT service_code, prefix, lower(hex(randomblob(16)))
+FROM (SELECT DISTINCT service_code, rtrim(key, replace(key, '.', '')) AS prefix FROM records)
+WHERE prefix != '';`,
 }
 
 var (
