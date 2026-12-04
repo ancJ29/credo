@@ -62,6 +62,14 @@ describe('a staff list with nobody in it', () => {
     expect(screen.queryByRole('table')).toBeNull();
   });
 
+  it('does not ask the root for departments before people: the hint holds no "before" in either language', async () => {
+    openApp('/staff', { noStaff: true });
+    const hint = (await screen.findByRole('link', { name: words.staff.emptyHintLink }))
+      .parentElement;
+    expect(hint?.textContent).not.toMatch(/Before/);
+    expect(wordsVi.staff.emptyHint).not.toMatch(/Trước khi/);
+  });
+
   it('gives the template in the language shown, the one the import page gives', async () => {
     openApp('/staff', { noStaff: true, language: 'vi' });
 
