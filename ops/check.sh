@@ -192,6 +192,19 @@ else
   fi
 fi
 
+# The night stop (docs/plans/2026-11-18-ridge-night-stop.md): where the stack has it on, the box's last stop, kept on its system
+# disk by ops/night-stop.sh (the journal of a stopped box may not survive a boot), is read. A refused one is red: the box stayed up
+# that night and its copy was not proved current. No stop yet (the timer is switched on by a release after the stack run) is said.
+night_line=''
+if [ "$(out NightStop)" = on ]; then
+  night_line=$(box 'sudo tail -n 1 /var/log/night-stop.last 2>/dev/null || true')
+  case $night_line in
+    *" night-stop: refused: "*) red "the last night stop was refused and the box stayed up (${night_line%% *}): ${night_line#* night-stop: refused: }" ;;
+    *" night-stop: proved: "*) ok "the last night stop (${night_line%% *}): ${night_line#* night-stop: }" ;;
+    *) echo "no night stop has run on this box yet" ;;
+  esac
+fi
+
 step "Bruno's collection, through the tunnel"
 if [ "$READS_ONLY" = 1 ]; then
   echo "skipped: reads only, so no key is read off the box and no collection runs"

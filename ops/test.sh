@@ -1488,7 +1488,7 @@ night_remote() { # <release.sh> <enable|disable> <folder> → the box's script o
   [ -s "$dir/script.sh" ] || { echo "no script"; return 0; }
   [ "$2" != enable ] || echo enabled >"$dir/state"
   PATH="$dir/bin:$PATH" bash "$dir/script.sh" "$2" | tr '\n' ' '
-  echo "|$(tr '\n' ',' <"$dir/systemctl.calls")|$(ls "$dir/units" | tr '\n' ' ')|$(find "$dir/opt" -name 'night-stop.sh' -perm -755 | wc -l | tr -d ' ')"
+  echo "|$(tr '\n' ',' <"$dir/systemctl.calls")|$(find "$dir/units" -type f | sed 's#.*/##' | sort | tr '\n' ' ')|$(find "$dir/opt" -name 'night-stop.sh' -perm -755 | wc -l | tr -d ' ')"
 }
 check "17: the release's night half, run for enable, installs the three files, runs the script's mode 755, reloads and enables the timer now" \
   "night-stop.timer: enabled |daemon-reload,enable --now night-stop.timer,is-enabled night-stop.timer,|night-stop.service night-stop.timer |1" \
@@ -1506,6 +1506,7 @@ night_release_guard() { # <release.sh>: the half starts after both others and di
 passes "the night half starts after the log's half is named by its /health, and ends only through night_die" night_release_guard "$OPS_DIR/release.sh"
 refuses "  a night half that starts before the activity log's half is done is refused" "starts before the activity log" \
   night_release_guard "$(mutated release-night-early.sh 's#^step "the keys, made once"#step "the night stop: early"\n&#' "$OPS_DIR/release.sh")"
+# shellcheck disable=SC2016 # a sed program, in single quotes
 refuses "  a night half that decides by anything but night_action is refused" "not switched by night_action" \
   night_release_guard "$(mutated release-night-always.sh 's#^night=\$(night_action)$#night=enable#' "$OPS_DIR/release.sh")"
 refuses "  a bare die in the night half is refused" "a bare die in the night half" \
@@ -2031,6 +2032,10 @@ Check|after" ] || missing="${missing}[the steps end Release, then the ship and t
   # Case 10: the deploy's check on ridge is the full one, which saves; only a by-hand run narrows it.
   grep -qxF -- '        run: bash ops/check.sh ridge' <<<"$block" || missing="${missing}[the check step runs bash ops/check.sh ridge with no flag] "
   [ -n "$rel" ] && [ -n "$app" ] && [ -n "$chk" ] && [ "$rel" -lt "$app" ] && [ "$app" -lt "$chk" ] || missing="${missing}[release.sh, then app.sh, then check.sh] "
+  # The night stop's start (case 18): the first act on the box, after the role is taken and before the release.
+  nst=$(grep -nF 'run: bash ops/night.sh ridge start' <<<"$block" | head -n 1 | cut -d: -f1)
+  rolenow=$(grep -nF 'uses: aws-actions/configure-aws-credentials' <<<"$block" | head -n 1 | cut -d: -f1)
+  [ -n "$nst" ] && [ -n "$rel" ] && [ -n "$rolenow" ] && [ "$rolenow" -lt "$nst" ] && [ "$nst" -lt "$rel" ] || missing="${missing}[ops/night.sh ridge start, after the role is taken and before the release] "
   # The builds (third-party code) run before the role is taken.
   role=$(grep -nF 'uses: aws-actions/configure-aws-credentials' <<<"$block" | head -n 1 | cut -d: -f1)
   bld=$(grep -nF 'pnpm --filter @credo/bff bundle' <<<"$block" | head -n 1 | cut -d: -f1)
@@ -2080,6 +2085,10 @@ sed 's/^      group: ridge$/      group: ridge-per-run/' "$WORKFLOW" >"$WORK/wf-
 refuses "a deploy whose concurrency group is not the one ridge group is refused" "group: ridge" deploy_guards "$WORK/wf-group.yml"
 sed '/^    environment: ridge$/d' "$WORKFLOW" >"$WORK/wf-env.yml"
 refuses "a deploy outside environment ridge is refused" "environment: ridge" deploy_guards "$WORK/wf-env.yml"
+sed '/^        run: bash ops\/night.sh ridge start$/d' "$WORKFLOW" >"$WORK/wf-nonight.yml"
+refuses "  a deploy that never starts a sleeping box before the release is refused (case 18)" "ops/night.sh ridge start" deploy_guards "$WORK/wf-nonight.yml"
+sed -e 's#run: bash ops/night.sh ridge start#run: bash ops/TMP.sh ridge#' -e 's#run: bash ops/release.sh ridge#run: bash ops/night.sh ridge start#' -e 's#run: bash ops/TMP.sh ridge#run: bash ops/release.sh ridge#' "$WORKFLOW" >"$WORK/wf-nightlate.yml"
+refuses "  a deploy that starts the box after the release is refused (case 18)" "ops/night.sh ridge start" deploy_guards "$WORK/wf-nightlate.yml"
 sed 's/aws-region: ap-southeast-5/aws-region: eu-west-1/' "$WORKFLOW" >"$WORK/wf-region.yml"
 refuses "a deploy in another Region than lib.sh's is refused" "aws-region is lib.sh's" deploy_guards "$WORK/wf-region.yml"
 
@@ -3747,7 +3756,7 @@ cat >"$CHK/bin/aws" <<'STANDIN'
 #!/bin/bash
 C=${CHK_DIR:?}
 case "$*" in
-  *"cloudformation describe-stacks"*) "$CHK_BASE/aws" "$@" | jq -c '.Stacks[0].Outputs += [{OutputKey: "BoxGroupId", OutputValue: "sg-0box"}, {OutputKey: "VpcId", OutputValue: "vpc-test"}, {OutputKey: "CopyBucketName", OutputValue: "credo-test-copy"}, {OutputKey: "RecordsVolumeId", OutputValue: "vol-0rec"}]' ;;
+  *"cloudformation describe-stacks"*) "$CHK_BASE/aws" "$@" | jq -c '.Stacks[0].Outputs += [{OutputKey: "BoxGroupId", OutputValue: "sg-0box"}, {OutputKey: "VpcId", OutputValue: "vpc-test"}, {OutputKey: "CopyBucketName", OutputValue: "credo-test-copy"}, {OutputKey: "RecordsVolumeId", OutputValue: "vol-0rec"}] + (if env.FAKE_NIGHT then [{OutputKey: "NightStop", OutputValue: env.FAKE_NIGHT}] else [] end)' ;;
   *"ec2 describe-instances"*) echo "aws $*" >>"$FAKE_STATE/aws.calls"; echo None ;;
   *"describe-internet-gateways"*) echo "aws $*" >>"$FAKE_STATE/aws.calls"; echo 0 ;;
   *"describe-instance-connect-endpoints"*) echo "aws $*" >>"$FAKE_STATE/aws.calls"; echo '["sg-ep"]' ;;
@@ -3770,6 +3779,9 @@ case "$*" in
     echo "$*" >>"${FAKE_STATE:?}/ssh.calls"
     cat >/dev/null
     cat "${CHK_DIR:?}/status.json" ;;
+  *"night-stop.last"*)
+    echo "$*" >>"${FAKE_STATE:?}/ssh.calls"
+    cat "${CHK_DIR:?}/night.last" ;;
   *"sudo bash -s -- blank /var/lib/private/c-storage "*)
     echo "$*" >>"${FAKE_STATE:?}/ssh.calls"
     echo "$*" >>"$FAKE_STATE/blank.calls"
@@ -3951,6 +3963,23 @@ chk_run full check.sh ridge
 check "  without the flag ridge's check is today's: the keys are read, the collection runs, a client is made, swept and deleted" "1 1 1 clear-checks,tenant,tenant-id,untenant" \
   "$(chk_has 'c-storage/keys.env' "$S/ssh.calls") $(chk_has '^bru run' "$S/bru.calls") $(chk_has '^ok   bru run exits: 0' "$S/out") $(paste -sd, "$S/ridge.calls")"
 check "  and prints nothing about real data" 0 "$(chk_has 'may hold real data' "$S/out")"
+# the night stop in the check (case 21 of docs/plans/2026-11-18-ridge-night-stop.md): where the stack has it on, the box's last stop line
+export FAKE_NIGHT=on
+printf '2026-12-03T15:00:12Z night-stop: proved: the copy holds the last write of 2026-12-03T14:59:40.123Z\n' >"$CHK/night.last"
+chk_run night-proved check.sh ridge --reads-only
+check "21: the check prints the proved line of the last night and stays green" "0 1 0" \
+  "$RC $(chk_has '^ok   the last night stop (2026-12-03T15:00:12Z): proved: the copy holds the last write of 2026-12-03T14:59:40.123Z$' "$S/out") $(chk_has '^RED' "$S/out")"
+printf '2026-12-03T15:00:12Z night-stop: refused: the newest copy (2026-12-03T14:59:00+00:00) is older than the last write (2026-12-03T14:59:40.123Z)\n' >"$CHK/night.last"
+chk_run night-refused check.sh ridge --reads-only
+check "  a refused last night is red, naming why, exit 1" "1 1" \
+  "$RC $(chk_has '^RED  the last night stop was refused and the box stayed up (2026-12-03T15:00:12Z): the newest copy' "$S/out")"
+: >"$CHK/night.last"
+chk_run night-none check.sh ridge --reads-only
+check "  no stop yet is said and is not red" "0 1" "$RC $(chk_has '^no night stop has run on this box yet$' "$S/out")"
+unset FAKE_NIGHT
+chk_run night-off check.sh ridge --reads-only
+check "  with NightStop off (no such output) the check reads no night line at all" "0 0 0" \
+  "$RC $(chk_has 'night stop' "$S/out") $(chk_has 'night-stop.last' "$S/ssh.calls")"
 # the activity log in the whole check (cases 11, 13 and 16 of docs/plans/2026-11-12-activity-log.md)
 check "case 13: the check adds a customer through the edge, makes the client's id known to the box and reads the record's entry there, green" "1 1 1 0" \
   "$(chk_has '^ok   .*adds one customer through the edge' "$S/out") $(chk_has '^ok   the customer the root added is in the activity log on the box, read by its record, with no key in it' "$S/out") $(chk_has '-- entry 10.20.30.40 3184 3185 0b9c1f5e-4c1d-4a53-9d0e-6f2a3b1c7d11 rec-0001$' "$S/ssh.calls") $(chk_has '^RED' "$S/out")"
