@@ -50,7 +50,7 @@ import { PersonPage } from './pages/client/PersonPage';
 import { RecordPage } from './pages/client/RecordPage';
 import { type Look, Providers } from './frame/Providers';
 import { type ListKind } from './listSheet';
-import { answers, KINDS, type Page, pagesOf, ROUTES, type RouteId } from './nav';
+import { answers, KINDS, type Page, pagesOf, CLIENT_ROUTES, type RouteId } from './nav';
 import { MorePage } from './pages/MorePage';
 import { Notice } from './pages/client/Notice';
 import { NewOrderPage, OrderPage } from './pages/client/OrderPage';
@@ -120,15 +120,15 @@ function ClientRoutes({
   first: Page | undefined;
   elements: Record<RouteId, ReactElement>;
 }) {
-  const routes = (first ? ROUTES : ROUTES.filter((route) => route.guard.kind === 'own')).map(
-    (route) => {
-      const page = {
-        path: route.path,
-        element: answers(user, route.guard) ? elements[route.id] : <Notice kind="forbidden" />,
-      };
-      return route.pcOnly ? { element: <ImportPcOnly />, children: [page] } : page;
-    },
-  );
+  const routes = (
+    first ? CLIENT_ROUTES : CLIENT_ROUTES.filter((route) => route.guard.kind === 'own')
+  ).map((route) => {
+    const page = {
+      path: route.path,
+      element: answers(user, route.guard) ? elements[route.id] : <Notice kind="forbidden" />,
+    };
+    return route.pcOnly ? { element: <ImportPcOnly />, children: [page] } : page;
+  });
   return useRoutes([
     ...routes,
     ...(first

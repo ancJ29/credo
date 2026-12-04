@@ -154,7 +154,7 @@ export type ClientRoute = {
 /** Every route's id: `ClientApp` binds a page to each, in one record tsc holds whole. */
 export type RouteId = Route['id'];
 
-export const ROUTES: readonly ClientRoute[] = [...TABLE, ...KIND_ROWS].map((row) => ({
+export const CLIENT_ROUTES: readonly ClientRoute[] = [...TABLE, ...KIND_ROWS].map((row) => ({
   ...row,
   path: 'pattern' in row ? row.pattern : row.path,
 }));

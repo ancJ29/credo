@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { answers, KINDS, mayOpen, PAGES, pagesOf, ROUTES } from './nav';
+import { answers, KINDS, mayOpen, PAGES, pagesOf, CLIENT_ROUTES } from './nav';
 
 const person = (permissions: Record<string, boolean>, root = false) => ({ root, permissions });
 const root = person({}, true);
@@ -8,12 +8,12 @@ const editor = person({ 'orders.canView': true, 'orders.canEdit': true });
 const viewer = person({ 'orders.canView': true });
 const creator = person({ 'staff.canCreate': true });
 
-const routeOf = (id: string) => ROUTES.find((route) => route.id === id)!;
+const routeOf = (id: string) => CLIENT_ROUTES.find((route) => route.id === id)!;
 
 describe('the route table', () => {
   it('has each id once and each address once', () => {
-    expect(new Set(ROUTES.map((route) => route.id)).size).toBe(ROUTES.length);
-    expect(new Set(ROUTES.map((route) => route.path)).size).toBe(ROUTES.length);
+    expect(new Set(CLIENT_ROUTES.map((route) => route.id)).size).toBe(CLIENT_ROUTES.length);
+    expect(new Set(CLIENT_ROUTES.map((route) => route.path)).size).toBe(CLIENT_ROUTES.length);
   });
 
   it('makes each menu entry a row guarded by its own area, which the root opens', () => {
@@ -27,7 +27,7 @@ describe('the route table', () => {
 
   it('names only menu entries as areas', () => {
     const menu = PAGES.map((page): string => page.id);
-    for (const route of ROUTES) {
+    for (const route of CLIENT_ROUTES) {
       if ('area' in route.guard) expect(menu).toContain(route.guard.area);
     }
   });
