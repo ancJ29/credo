@@ -8,6 +8,14 @@ export type Limits = { findFor: number; stillFor: number; stillAtMost: number };
 export const LIMITS: Limits = { findFor: 3000, stillFor: 40, stillAtMost: 3000 };
 const LOOK_EVERY = 15;
 
+/** The longest a scene's steps can take: the first settle, then for each step its find and its settle. */
+export const sceneBudget = (steps: readonly Step[], { findFor, stillAtMost }: Limits) =>
+  stillAtMost + steps.length * (findFor + stillAtMost);
+
+/** A step as an error and a stuck scene name it: its place in the scene and what it was. */
+export const stepLabel = (index: number, step: Step) =>
+  `step ${index + 1} (${JSON.stringify(step)})`;
+
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 const squash = (text: string) => text.replace(/\s+/g, ' ').trim();
 /** A field's name less the star a required one carries. */
@@ -19,7 +27,7 @@ const nameOf = (element: Element) =>
 /** A step that could not be done, with its place in the scene and what it was. */
 export class StepError extends Error {
   constructor(index: number, step: Step, reason: string) {
-    super(`step ${index + 1} (${JSON.stringify(step)}): ${reason}`);
+    super(`${stepLabel(index, step)}: ${reason}`);
   }
 }
 
@@ -140,7 +148,7 @@ async function stillPage(body: HTMLElement, { stillFor, stillAtMost }: Limits) {
 
 /**
  * Does a scene's steps on the page `body` belongs to, as a person would, each once the page shows
- * what it names and settles after it. The page is let settle first, so the first step meets the
+ * what it names and, where the next could meet what it changed, settles after it. The page is let settle first, so the first step meets the
  * app booted. A step that finds nothing within `findFor` ms throws a `StepError` naming it.
  *
  * @param dictionary the words of the language the scene is drawn in
@@ -152,9 +160,11 @@ export async function runSteps(
   dictionary: unknown,
   limits: Limits = LIMITS,
   files: (which: DemoFile) => Promise<File> = () => Promise.reject(new Error('no file to attach')),
+  onStep: (index: number) => void = () => undefined,
 ) {
   await stillPage(body, limits);
   for (const [index, step] of steps.entries()) {
+    onStep(index);
     const fail = (reason: string) => new StepError(index, step, reason);
     let aim: ReturnType<typeof target>;
     try {
@@ -202,6 +212,11 @@ export async function runSteps(
       if (!option) throw fail(`the list holds no option “${step.option}”`);
       option.click();
     }
-    await stillPage(body, limits);
+    // The page is let settle where the next step could meet what this one changed (a stale button),
+    // and after the last, before the words are read. A look and a field's typing before another
+    // field change nothing the next step grabs.
+    const next = steps[index + 1];
+    const quiet = 'see' in step || ('fill' in step && next !== undefined && 'fill' in next);
+    if (!quiet || next === undefined) await stillPage(body, limits);
   }
 }

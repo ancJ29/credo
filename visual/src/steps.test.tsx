@@ -1,7 +1,7 @@
 import { act, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, describe, expect, it } from 'vitest';
-import { LIMITS, runSteps, StepError } from './steps';
+import { LIMITS, runSteps, sceneBudget, StepError, stepLabel } from './steps';
 
 /** Short waits, so a step that finds nothing fails in a moment. */
 const QUICK = { findFor: 120, stillFor: 10, stillAtMost: 100 };
@@ -467,6 +467,62 @@ describe('a scene’s steps', () => {
     await runSteps(document.body, [], WORDS, { findFor: 50, stillFor: 100, stillAtMost: 3000 });
 
     expect(Date.now() - began).toBeGreaterThanOrEqual(150);
+  });
+
+  it('settle only before the words are read and where the next step could meet a changed page', async () => {
+    const root = draw();
+    const never = { findFor: 50, stillFor: 1e9, stillAtMost: 200 };
+    const began = Date.now();
+
+    // three fields in a row and a look: a settle before the first step and after the last only, 2 x 200 ms (5 would be 1000)
+    await runSteps(
+      document.body,
+      [
+        { fill: 'form.name', text: 'a' },
+        { fill: 'form.note', text: 'b' },
+        { fill: 'form.name', text: 'c' },
+        { see: 'Late list', text: true },
+      ],
+      WORDS,
+      never,
+    );
+    const took = Date.now() - began;
+    expect(took).toBeGreaterThanOrEqual(380);
+    expect(took).toBeLessThan(700);
+
+    // a press settles before the step after it: initial, after the press, after the last
+    const pressed = Date.now();
+    await runSteps(
+      document.body,
+      [{ press: 'form.save' }, { fill: 'form.name', text: 'd' }],
+      WORDS,
+      never,
+    );
+    expect(Date.now() - pressed).toBeGreaterThanOrEqual(580);
+    act(() => root.unmount());
+  });
+
+  it('report each step it is at, so a scene that sticks can say which', async () => {
+    draw();
+    const at: number[] = [];
+
+    await runSteps(
+      document.body,
+      [{ fill: 'form.name', text: 'a' }, { press: 'form.save' }],
+      WORDS,
+      QUICK,
+      undefined,
+      (index) => at.push(index),
+    );
+
+    expect(at).toEqual([0, 1]);
+    expect(stepLabel(1, { press: 'form.save' })).toBe('step 2 ({"press":"form.save"})');
+  });
+
+  it('derive a scene’s deadline from its steps: the first settle, then a find and a settle each', () => {
+    const limits = { findFor: 3000, stillFor: 40, stillAtMost: 1000 };
+    expect(sceneBudget([], limits)).toBe(1000);
+    expect(sceneBudget([{ press: 'a' }, { fill: 'b', text: 'c' }], limits)).toBe(9000);
   });
 
   it('hold the waits a build can afford: three seconds for a step, a page still for forty milliseconds', () => {

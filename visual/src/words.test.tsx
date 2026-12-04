@@ -556,6 +556,23 @@ describe('the app’s own scenes, drawn', () => {
     );
   });
 
+  it('a scene that runs out of its deadline names the step it is stuck at', async () => {
+    const stuck = {
+      id: 'x-2-stuck',
+      walk: 'a-walk',
+      scene: { path: '/staff', steps: [{ press: 'staff.empty' }] },
+    };
+    // the step looks for 5 s, the deadline is 300 ms: the page never shows the button
+    await expect(
+      drawnSceneWords(stuck, 'en', {
+        endsIn: 300,
+        limits: { findFor: 5000, stillFor: 10, stillAtMost: 50 },
+      }),
+    ).rejects.toThrow(
+      'walk a-walk, screen x-2-stuck: the scene did not end in 300 ms, stuck at step 1 ({"press":"staff.empty"})',
+    );
+  });
+
   it('gives the same words each time a scene is drawn, and leaves nothing drawn behind', async () => {
     const before = document.body.childElementCount;
     const drawn = { id: 's', walk: 'w', scene: { path: '/staff', as: 'EMP-0001' } };

@@ -5,7 +5,7 @@ import { computeAccessibleName, getRole } from 'dom-accessibility-api';
 import { act, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { SceneView } from './scene';
-import type { Limits } from './steps';
+import { LIMITS, type Limits, sceneBudget } from './steps';
 import { viewport } from './dom';
 import { DEVICE_WIDTH, type Drawn, type DrawnScene } from './walks';
 
@@ -95,9 +95,10 @@ export function drawnWords(
   }
 }
 
-/** How often a scene is looked at, and the longest it is waited for by default, steps and all. */
+/** How often a scene is looked at. */
 const LOOK_EVERY = 10;
-const SCENE_FOR = 30_000;
+/** What a scene is given beyond its steps' own caps, for the page's own draw under load. */
+const SCENE_SLACK = 5_000;
 
 /**
  * One scene drawn on the page's own DOM, its steps done as a person does them, and its words read
@@ -110,7 +111,8 @@ export async function drawnSceneWords(
   language: Language,
   options: { navigation?: boolean; limits?: Limits; endsIn?: number } = {},
 ): Promise<string[]> {
-  const endsIn = options.endsIn ?? SCENE_FOR;
+  const endsIn =
+    options.endsIn ?? sceneBudget(scene.steps ?? [], options.limits ?? LIMITS) + SCENE_SLACK;
   const container = document.body.appendChild(document.createElement('div'));
   const root = createRoot(container);
   const env = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean };
@@ -136,7 +138,11 @@ export async function drawnSceneWords(
         throw new Error(`walk ${walk}, screen ${id}: ${why}`);
       }
       if (Date.now() - began > endsIn) {
-        throw new Error(`walk ${walk}, screen ${id}: the scene did not end in ${endsIn} ms`);
+        const stuck = container.querySelector('[data-scene]')?.getAttribute('data-step');
+        throw new Error(
+          `walk ${walk}, screen ${id}: the scene did not end in ${endsIn} ms` +
+            (stuck ? `, stuck at ${stuck}` : ''),
+        );
       }
       await new Promise((resolve) => setTimeout(resolve, LOOK_EVERY));
     }
