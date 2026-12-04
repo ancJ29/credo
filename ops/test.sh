@@ -4203,6 +4203,262 @@ e2e_fresh release-superseded-by-hand
 GITHUB_ACTIONS='' RELEASE_BINARY=$E2E/binary FAKE_RUNNING=$desc_newer e2e_run release.sh ridge
 check "  by hand it exits 0 as before" 0 "$RC"
 
+echo "== the night stop on the box (ops/night-stop.sh: cases 1 to 6 of docs/plans/2026-11-18-ridge-night-stop.md, on stand-ins for curl, aws, systemctl and logger)"
+# The box's script, run on this machine against a folder that stands for /etc/c-storage and stand-ins first on PATH. The status
+# is read from numbered files (the n-th call reads status.n, the last one stays), the bucket's listing is one file.
+NS=$WORK/ns
+mkdir -p "$NS/bin" "$NS/etc"
+printf 'INTERNAL_ACCESS_KEY=%s\nX_SUPER_ADMIN_KEY=%s\n' "$(printf 'a%.0s' $(seq 1 32))" "$(printf 'b%.0s' $(seq 1 32))" >"$NS/etc/keys.env"
+printf 'LISTEN_ADDR=10.20.30.40\n' >"$NS/etc/listen.env"
+printf 'COPY_URL=s3://credo-test-copy/Box/records?region=ap-southeast-5\nAWS_REGION=ap-southeast-5\n' >"$NS/etc/copy.env"
+printf '[Service]\nEnvironment=PORT=3181\n' >"$NS/c-storage.service"
+cat >"$NS/bin/curl" <<'STANDIN'
+#!/bin/bash
+N=${NS_DIR:?}
+cat >"$N/curl.config"
+date +%s >>"$N/curl.times"
+[ ! -e "$N/curl.fail" ] || exit 22
+echo "$*" >>"$N/curl.args"
+n=$(($(cat "$N/curl.n" 2>/dev/null || echo 0) + 1))
+echo "$n" >"$N/curl.n"
+max=$(cat "$N/status.max")
+if [ "$n" -gt "$max" ]; then n=$max; fi
+cat "$N/status.$n"
+STANDIN
+cat >"$NS/bin/aws" <<'STANDIN'
+#!/bin/bash
+N=${NS_DIR:?}
+date +%s >>"$N/aws.times"
+echo "$*" >>"$N/aws.calls"
+[ ! -e "$N/aws.fail" ] || { echo "stand-in aws: AccessDenied" >&2; exit 254; }
+cat "$N/listing"
+STANDIN
+printf '#!/bin/sh\necho "Fri 2026-12-04 08:00:00 UTC"\n' >"$NS/bin/systemctl"
+cat >"$NS/bin/logger" <<'STANDIN'
+#!/bin/bash
+echo "$*" >>"${NS_DIR:?}/logger.calls"
+STANDIN
+chmod +x "$NS/bin/curl" "$NS/bin/aws" "$NS/bin/systemctl" "$NS/bin/logger"
+iso_at() { date -u -d "@$1" +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || date -u -r "$1" +%Y-%m-%dT%H:%M:%SZ; }
+# ns_fresh: a clean state; ns_status <seconds before now>... the status calls in order (null: no last write)
+ns_fresh() {
+  rm -f "$NS"/status.* "$NS"/curl.* "$NS"/aws.* "$NS"/logger.calls "$NS/listing" "$NS/poweroff" "$NS/last"
+}
+ns_status() {
+  local n=0 age t
+  for age in "$@"; do
+    n=$((n + 1))
+    if [ "$age" = null ]; then
+      printf '{"freeBytes":5000000000,"lastWriteAt":null}' >"$NS/status.$n"
+    else
+      t=$(iso_at $(($(date +%s) - age)))
+      printf '{"freeBytes":5000000000,"lastWriteAt":"%s"}' "$t" >"$NS/status.$n"
+    fi
+  done
+  echo "$n" >"$NS/status.max"
+}
+ns_status_time() { sed -n 's/.*"lastWriteAt":"\([^"]*\)".*/\1/p' "$NS/status.$1"; }
+# ns_listing <seconds after the n-th status' last write>: the bucket's newest object, as aws prints it for --output json
+ns_listing() {
+  local w
+  w=$(ns_status_time "$1")
+  printf '"%s"\n' "$(iso_at $(($(date -u -d "$w" +%s 2>/dev/null || date -j -u -f %Y-%m-%dT%H:%M:%SZ "$w" +%s) + $2)) | sed 's/Z$/+00:00/')" >"$NS/listing"
+}
+NS_OUT=''
+NS_RC=0
+ns_run() { # <script> [VAR=value...]: the box's script with the stand-ins; its output in NS_OUT, its exit in NS_RC
+  local script=$1
+  shift
+  NS_RC=0
+  NS_OUT=$(env NS_DIR="$NS" PATH="$NS/bin:$PATH" NIGHT_ETC="$NS/etc" NIGHT_UNIT="$NS/c-storage.service" NIGHT_SETTLE=2 \
+    NIGHT_POWEROFF="touch $NS/poweroff" NIGHT_LAST="$NS/last" "$@" bash "$script" 2>&1) || NS_RC=$?
+}
+ns_calls() { if [ -f "$NS/$1" ]; then wc -l <"$NS/$1" | tr -d ' '; else echo 0; fi; }
+ns_has() { grep -cF -- "$1" <<<"$NS_OUT" || true; }
+
+# case 1: a copy no older than the last write, in whole seconds, powers the box off, and the line is kept in the journal and on the disk
+ns_fresh
+ns_status 30
+ns_listing 1 1
+ns_run "$OPS_DIR/night-stop.sh"
+w=$(ns_status_time 1)
+check "1: a copy newer than the last write is proved, the box powers off, exit 0" "0 1 there" "$NS_RC $(ns_has "night-stop: proved: the copy holds the last write of $w") $(file_state "$NS/poweroff")"
+check "  the line is in the journal's tag and on the system disk, and the key never in the output" "1 1 0" \
+  "$(grep -c "night-stop: proved: the copy holds the last write of $w" "$NS/logger.calls") $(grep -c "night-stop: proved: the copy holds the last write of $w" "$NS/last") $(ns_has "$(sed -n 's/^INTERNAL_ACCESS_KEY=//p' "$NS/etc/keys.env")")"
+check "  the bucket's path is the box's own, listed with its prefix" 1 "$(grep -c -- '--bucket credo-test-copy --prefix Box/records/' "$NS/aws.calls")"
+ns_fresh
+ns_status 30
+ns_listing 1 0
+ns_run "$OPS_DIR/night-stop.sh"
+check "1: a copy of the very second of the last write is proved (whole seconds)" "0 there" "$NS_RC $(file_state "$NS/poweroff")"
+# case 2: a copy behind the last write refuses the stop
+ns_fresh
+ns_status 30
+ns_listing 1 -1
+ns_run "$OPS_DIR/night-stop.sh"
+check "2: a copy one second behind the last write refuses: no power-off, the refused line, exit 1" "1 1 gone" \
+  "$NS_RC $(ns_has "night-stop: refused: the newest copy") $(file_state "$NS/poweroff")"
+check "  the refusal is kept on the system disk for the check" 1 "$(grep -c 'night-stop: refused: the newest copy' "$NS/last")"
+# case 3: a bucket that cannot be listed refuses
+ns_fresh
+ns_status 30
+ns_listing 1 1
+touch "$NS/aws.fail"
+ns_run "$OPS_DIR/night-stop.sh"
+check "3: a bucket that cannot be listed refuses the stop, never reads as proved" "1 1 gone 0" \
+  "$NS_RC $(ns_has 'night-stop: refused: the bucket s3://credo-test-copy/Box/records/ could not be listed') $(file_state "$NS/poweroff") $(ns_has 'night-stop: proved')"
+ns_fresh
+ns_status 30
+ns_listing 1 1
+printf 'null\n' >"$NS/listing"
+ns_run "$OPS_DIR/night-stop.sh"
+check "3: a bucket that holds nothing under the path refuses too" "1 1 gone" "$NS_RC $(ns_has 'night-stop: refused: the bucket holds no copy') $(file_state "$NS/poweroff")"
+ns_fresh
+ns_status 30
+ns_listing 1 1
+touch "$NS/curl.fail"
+ns_run "$OPS_DIR/night-stop.sh"
+check "  a c-storage that does not answer refuses the stop, the bucket never read" "1 1 gone 0" \
+  "$NS_RC $(ns_has "night-stop: refused: c-storage's /api/status did not answer") $(file_state "$NS/poweroff") $(ns_calls aws.calls)"
+# case 4: the proof waits until the last write is NIGHT_SETTLE (here 2) seconds old before it reads the bucket
+ns_fresh
+ns_status 0
+ns_listing 1 60
+ns_run "$OPS_DIR/night-stop.sh"
+first_status=$(head -n 1 "$NS/curl.times")
+first_list=$(head -n 1 "$NS/aws.times")
+check "4: a last write of this very second is waited out: the bucket is read at least 2 s after the first status" "0 yes 1" \
+  "$NS_RC $([ $((first_list - first_status)) -ge 2 ] && echo yes || echo no) $(ns_has 'waiting: the last write is')"
+ns_fresh
+ns_status 30
+ns_listing 1 1
+ns_run "$OPS_DIR/night-stop.sh"
+check "  a last write already old enough is not waited for" "0 0" "$NS_RC $(ns_has 'waiting:')"
+# case 5: a write between the proof and the power-off runs the proof once more
+ns_fresh
+ns_status 30 1 1 1
+ns_listing 2 60
+ns_run "$OPS_DIR/night-stop.sh"
+w2=$(ns_status_time 2)
+check "5: a write after the proof is proved again: the bucket is read twice, the line names the newer write, then power-off" "0 2 1 1 there" \
+  "$NS_RC $(ns_calls aws.calls) $(ns_has 'a write came while the proof ran: proving again') $(ns_has "night-stop: proved: the copy holds the last write of $w2") $(file_state "$NS/poweroff")"
+ns_fresh
+ns_status 30 1 1 0
+ns_listing 2 60
+ns_run "$OPS_DIR/night-stop.sh"
+check "  a second new write refuses, no power-off" "1 1 gone" "$NS_RC $(ns_has 'night-stop: refused: c-storage was written to again') $(file_state "$NS/poweroff")"
+# case 6: no write since c-storage started is said with its start time, and the stop goes on
+ns_fresh
+ns_status null
+ns_run "$OPS_DIR/night-stop.sh"
+check "6: no write since c-storage started: the line says so with its start time, the bucket is not read, the box powers off" "0 1 0 there" \
+  "$NS_RC $(ns_has 'night-stop: proved: c-storage has seen no write since it started at Fri 2026-12-04 08:00:00 UTC; there is nothing new to copy') $(ns_calls aws.calls) $(file_state "$NS/poweroff")"
+# the status is read the way copy_status reads it: the key in curl's config on stdin, never in an argument
+check "  the status is read with the internal key in curl's config, never in an argument" "yes 0" \
+  "$(grep -q 'X-Internal-Access-Key: a' "$NS/curl.config" && echo yes || echo no) $(grep -c "$(sed -n 's/^INTERNAL_ACCESS_KEY=//p' "$NS/etc/keys.env")" "$NS/curl.args" || true)"
+
+echo "== ops/night.sh run whole, on stand-ins for aws and ssh (cases 7 to 11 of docs/plans/2026-11-18-ridge-night-stop.md: ridge alone, the proof over the tunnel, the box read stopped, a start only for a stopped box and /health before green)"
+# The stand-ins on top of the base ones: aws answers a box's state from a file and counts the starts and the waits; ssh answers the
+# script the stop sends (`sudo bash -s`) with a canned proof line, powering the stand-in box off (its state file) when it is proved,
+# and answers /health only from its third try, which the start must wait for.
+NT=$E2E/night
+mkdir -p "$NT/bin"
+cat >"$NT/bin/aws" <<'STANDIN'
+#!/bin/bash
+S=${FAKE_STATE:?}
+case "$*" in
+  *"ec2 describe-instances"*) echo "aws $*" >>"$S/aws.calls"; cat "$S/box.state" ;;
+  *"ec2 start-instances"*) echo "aws $*" >>"$S/aws.calls"; echo start >>"$S/events"; echo pending >"$S/box.state"; echo pending ;;
+  *"ec2 wait instance-running"*) echo "aws $*" >>"$S/aws.calls"; echo wait-running >>"$S/events"; echo running >"$S/box.state" ;;
+  *"ec2 wait instance-stopped"*) echo "aws $*" >>"$S/aws.calls"; echo wait-stopped >>"$S/events"; [ ! -e "$S/never-stops" ] || exit 255 ;;
+  *) exec "${NT_BASE:?}/aws" "$@" ;;
+esac
+STANDIN
+cat >"$NT/bin/ssh" <<'STANDIN'
+#!/bin/bash
+S=${FAKE_STATE:?}
+case "$*" in
+  *"sudo bash -s")
+    echo "$*" >>"$S/ssh.calls"
+    cksum >"$S/proof.stdin"
+    cat "$S/proof.out"
+    if grep -q '^night-stop: proved: ' "$S/proof.out"; then echo stopped >"$S/box.state"; echo poweroff >>"$S/events"; fi
+    exit "$(cat "$S/proof.rc")" ;;
+  *"curl -fsS -m 5 http://"*"/health"*)
+    echo "$*" >>"$S/ssh.calls"
+    n=$(($(cat "$S/health.n" 2>/dev/null || echo 0) + 1))
+    echo "$n" >"$S/health.n"
+    [ "$n" -gt "${FAKE_HEALTH_FAILS:-0}" ] || exit 7
+    exec "${NT_BASE:?}/ssh" "$@" ;;
+  *) exec "${NT_BASE:?}/ssh" "$@" ;;
+esac
+STANDIN
+chmod +x "$NT/bin/aws" "$NT/bin/ssh"
+night_run() { # <state of the box> <script args...>: night.sh whole, the stand-in box in that state
+  printf '%s\n' "$1" >"$S/box.state"
+  shift
+  NT_BASE=$E2E/fakebin PATH="$NT/bin:$PATH" NIGHT_PAUSE=0 NIGHT_TRIES=5 e2e_run night.sh "$@"
+}
+night_lines() { grep -c -- "$1" "$OPS_LOG_DIR"/*.log || true; }
+night_calls() { grep -c -- "$1" "$S/aws.calls" 2>/dev/null || true; }
+
+e2e_fresh night-other
+OPS_LOG_DIR=$E2E/logs-night-other night_run running other stop
+check "7: an environment not in INVENTED_ENVS is refused before any act, naming why" "1 1 gone" \
+  "$RC $(night_lines "^error: night.sh stops and starts ridge's boxes alone") $(file_state "$S/aws.calls")"
+e2e_fresh night-usage
+rc=0
+(cd "$E2E/repo" && bash ops/night.sh ridge sleep) >/dev/null 2>&1 || rc=$?
+check "  a word other than stop or start is a usage error, exit 2, before any aws call" "2 gone" "$rc $(file_state "$S/aws.calls")"
+
+e2e_fresh night-stop
+printf 'night-stop: proved: the copy holds the last write of 2026-12-04T10:00:00.123Z\n' >"$S/proof.out"
+echo 0 >"$S/proof.rc"
+night_run running ridge stop
+check "8: stop on a running box sends the box's script over the tunnel, waits for the box to read stopped, ends green with the proof's line" "0 1 1 1 1" \
+  "$RC $(night_lines "^ok   box home: proved: the copy holds the last write of 2026-12-04T10:00:00.123Z") $(night_lines '^== green') $(night_calls 'wait instance-stopped') $(night_lines "^ok   box home's state: stopped")"
+check "  the script that arrived is ops/night-stop.sh, whole" "$(cksum <"$OPS_DIR/night-stop.sh")" "$(cat "$S/proof.stdin")"
+check "  the proof ran before the power-off, and the wait for stopped came after it" "poweroff wait-stopped" "$(grep -E '^(poweroff|wait-stopped)$' "$S/events" | tr '\n' ' ' | sed 's/ $//')"
+# a box that dropped the connection at its power-off answers 255: the proof's own line is what counts
+e2e_fresh night-stop-dropped
+printf 'night-stop: proved: the copy holds the last write of 2026-12-04T10:00:00.123Z\n' >"$S/proof.out"
+echo 255 >"$S/proof.rc"
+night_run running ridge stop
+check "  a connection dropped by the power-off (ssh exit 255) after the proof's line is still green" "0 1" "$RC $(night_lines '^== green')"
+
+e2e_fresh night-refused
+printf 'night-stop: refused: the newest copy (2026-12-04T09:59:00+00:00) is older than the last write (2026-12-04T10:00:00.123Z)\n' >"$S/proof.out"
+echo 1 >"$S/proof.rc"
+night_run running ridge stop
+check "9: stop ends red and the box running when the proof refuses: the refusal said, no wait for stopped, state unchanged" "1 1 1 0 running" \
+  "$RC $(night_lines '^RED  box home did not stop, and is still running: night-stop: refused: the newest copy') $(night_lines '^== red') $(night_calls 'wait instance-stopped') $(cat "$S/box.state")"
+e2e_fresh night-silent
+: >"$S/proof.out"
+echo 1 >"$S/proof.rc"
+night_run running ridge stop
+check "  a box that says nothing is not read as proved: red, exit 1" "1 1" "$RC $(night_lines '^RED  box home did not stop')"
+e2e_fresh night-stop-stopped
+: >"$S/proof.out"
+echo 0 >"$S/proof.rc"
+night_run stopped ridge stop
+check "  stop on a box already stopped sends nothing and ends green" "0 gone" "$RC $(file_state "$S/proof.stdin")"
+
+e2e_fresh night-start-running
+night_run running ridge start
+check "10: start on a running box makes no start call, no wait, and ends green" "0 0 0 1" \
+  "$RC $(night_calls 'start-instances') $(night_calls 'wait instance-running') $(night_lines '^ok   box home is running: no start call made')"
+e2e_fresh night-start-stopped
+export FAKE_RUNNING=$e2e_sha FAKE_HEALTH_FAILS=2
+night_run stopped ridge start
+check "11: start on a stopped box starts it, waits for it to run, and waits for /health before green" "0 1 1 3 1" \
+  "$RC $(night_calls 'start-instances') $(night_calls 'wait instance-running') $(cat "$S/health.n") $(night_lines '^ok   box home started; c-storage answers')"
+check "  the start came before the wait, and green after the third /health" "start wait-running" "$(grep -E '^(start|wait-running)$' "$S/events" | tr '\n' ' ' | sed 's/ $//')"
+e2e_fresh night-start-sick
+export FAKE_HEALTH_FAILS=99
+night_run stopped ridge start
+check "  a box that runs and never answers /health ends red, naming it" "1 1" "$RC $(night_lines '^error: box home is running, c-storage did not answer /health in time')"
+unset FAKE_RUNNING FAKE_HEALTH_FAILS
+
 echo "== ops/operator.sh (the operator's join link is shown on the terminal and in no log)"
 # A pseudo-terminal where the machine can open one (GitHub's runner can); where it cannot, fd 3 is a
 # plain file and the script is told so for this test (OPS_TEST_NO_TTY).

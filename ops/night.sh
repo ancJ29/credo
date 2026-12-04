@@ -1,0 +1,135 @@
+#!/usr/bin/env bash
+# ops/night.sh <env> stop|start
+# Ridge asleep from 22:00 to 9:00 by one command each way (docs/plans/2026-11-18-ridge-night-stop.md). The box stops itself
+# at 22:00 (night-stop.timer) and AWS starts it at 9:00 (the stack's start schedule); these two do the same at any hour,
+# and the deploy job's first act on the box is `start`, so a push that finds the box asleep wakes it before it releases.
+#   stop:  the proof first, over the tunnel (ops/night-stop.sh, sent from here, so it works before any release ships it):
+#          c-storage's last write against the newest object of the box's copy in the bucket; the box powers off only when the
+#          copy holds the last write, and this run reads the box stopped. A refused proof ends red, the box running.
+#   start: a stopped box is started and this run waits for c-storage's /health; a running box gets no start call.
+# Every box of the stack (the home box, then each box added) in turn. Ridge alone: refuse_real, so a client's own stack is never
+# stopped by it. While the box sleeps the BFF answers 503 and the app shows its unavailable screen (nothing here changes a screen).
+# Run from a worktree whose ops/ is origin/main's. Expected length: stop about 2 minutes, start about 2 to 3 minutes.
+# NIGHT_TRIES and NIGHT_PAUSE (the waits for the tunnel and /health after a start) are the tests'.
+set -euo pipefail
+
+# shellcheck source=lib.sh
+. "$(dirname "$0")/lib.sh"
+
+usage() {
+  echo "usage: ops/night.sh <env> stop|start" >&2
+  exit 2
+}
+[ $# -eq 2 ] || usage
+ENVNAME=$1
+ACTION=$2
+case $ACTION in
+  stop) STEPS=4 ;;
+  start) STEPS=3 ;;
+  *) usage ;;
+esac
+TRIES=${NIGHT_TRIES:-30}
+PAUSE=${NIGHT_PAUSE:-10}
+
+log_start night "$ENVNAME"
+mkwork
+
+step "ridge alone, main synced"
+refuse_real "$ENVNAME" "night.sh stops and starts ridge's boxes alone: a client's stack is never put to sleep by it"
+main_synced
+
+step "the stack, and each box's state"
+stack_load "$ENVNAME"
+[ -n "$STACK_JSON" ] || die "stack $ENVNAME does not exist: ops/stack.sh env $ENVNAME"
+boxes=(home)
+while IFS= read -r other; do
+  if [ -n "$other" ]; then boxes+=("$other"); fi
+done <<<"$(stack_boxes)"
+# box_state <name> → the box's state in EC2 (running, stopped, stopping, pending, ...)
+box_state() {
+  BOX_NAME=$1
+  aws ec2 describe-instances --instance-ids "$(box_out BoxId)" --query 'Reservations[0].Instances[0].State.Name' --output text
+}
+for name in "${boxes[@]}"; do
+  state=$(box_state "$name")
+  echo "box $name: $state"
+done
+
+if [ "$ACTION" = stop ]; then
+  step "the proof on each running box, then the power-off"
+  proved=()
+  for name in "${boxes[@]}"; do
+    state=$(box_state "$name")
+    if [ "$state" != running ]; then
+      echo "box $name: $state, so there is nothing to stop"
+      continue
+    fi
+    box_open "$ENVNAME" "" "$name" || die "box $name does not answer through the endpoint"
+    rc=0
+    out=$(box sudo bash -s <"$OPS_DIR/night-stop.sh" 2>&1) || rc=$?
+    printf '%s\n' "$out"
+    box_close
+    # The box's own power-off drops the connection (ssh ends 255 then), so the proof's own line is what is read.
+    line=$(grep '^night-stop: ' <<<"$out" | tail -n 1 || true)
+    case $line in
+      "night-stop: proved: "*)
+        ok "box $name: ${line#night-stop: }"
+        proved+=("$name")
+        ;;
+      *) red "box $name did not stop, and is still running: ${line:-the proof said nothing (exit $rc)}" ;;
+    esac
+  done
+  step "each proved box reads stopped"
+  for name in ${proved[@]+"${proved[@]}"}; do
+    BOX_NAME=$name
+    aws ec2 wait instance-stopped --instance-ids "$(box_out BoxId)" || red "box $name did not read stopped"
+    expect "box $name's state" stopped "$(box_state "$name")"
+  done
+  echo "the way back: ops/night.sh $ENVNAME start, or the stack's schedule at 9:00 (+07), starts it; the app shows its unavailable screen meanwhile"
+else
+  step "each stopped box started, and c-storage answering"
+  for name in "${boxes[@]}"; do
+    BOX_NAME=$name
+    id=$(box_out BoxId)
+    state=$(box_state "$name")
+    case $state in
+      running)
+        ok "box $name is running: no start call made"
+        continue
+        ;;
+      stopping)
+        echo "box $name is stopping: waiting for it to stop before it is started"
+        aws ec2 wait instance-stopped --instance-ids "$id" || die "box $name did not finish stopping"
+        state=stopped
+        ;;
+    esac
+    if [ "$state" = stopped ]; then
+      aws ec2 start-instances --instance-ids "$id" --query 'StartingInstances[0].CurrentState.Name' --output text >/dev/null || die "box $name could not be started"
+    fi
+    aws ec2 wait instance-running --instance-ids "$id" || die "box $name did not reach running"
+    up=0
+    for _ in $(seq 1 "$TRIES"); do
+      if box_open "$ENVNAME" "" "$name" 2>/dev/null; then
+        up=1
+        break
+      fi
+      echo "box $name does not answer through the endpoint yet; trying again in ${PAUSE}s"
+      sleep "$PAUSE"
+    done
+    [ "$up" = 1 ] || die "box $name did not answer through the endpoint after its start"
+    healthy=0
+    for _ in $(seq 1 "$TRIES"); do
+      body=$(box curl -fsS -m 5 "http://$BOX_LISTEN_ADDR:$BOX_PORT/health" 2>/dev/null || true)
+      if [ -n "$(build_of "$body")" ]; then
+        healthy=1
+        break
+      fi
+      echo "box $name: c-storage does not answer yet; trying again in ${PAUSE}s"
+      sleep "$PAUSE"
+    done
+    box_close
+    [ "$healthy" = 1 ] || die "box $name is running, c-storage did not answer /health in time"
+    ok "box $name started; c-storage answers, naming $(build_of "$body")"
+  done
+fi
+verdict
