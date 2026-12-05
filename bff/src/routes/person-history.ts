@@ -15,7 +15,7 @@ import { HttpError, parse } from '../errors';
 import { readEmployee, readSetup } from '../records/staff-records';
 import { idOf, type Deps } from './staff';
 
-type Viewer = { setup: StaffSetup; root: boolean; sees: boolean };
+type Viewer = { setup: StaffSetup; root: boolean; sees: boolean; office: boolean };
 
 /** The cursor a page asks the next one by: the log's own, which is URL-safe text. */
 const historyQuerySchema = z.strictObject({
@@ -62,6 +62,8 @@ function readOf<Line>(
       setup,
       root: who.root,
       sees: who.permissions['staff.canSeePersonal'],
+      // The record pages of orders, deliveries, customers and products open to whoever sees orders.
+      office: who.root || who.permissions['orders.canView'] === true,
       self: id,
     };
     const lines = page.entries.flatMap((entry) => {

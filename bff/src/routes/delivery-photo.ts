@@ -54,8 +54,9 @@ export function registerDeliveryPhotoRoutes(
       }
       if (!photoStore) throw new HttpError(503, 'Service unavailable');
       const name = await writeName(request.storage, day, id);
-      // The act alone: the memo holds neither the name nor the address.
-      entry.saved(null, null);
+      // The request as it stands, so the line can name its number: the memo holds neither the photo's
+      // name nor its address.
+      entry.saved(found.request, found.request);
       return { url: photoAddress(photoStore, name, now(), body) };
     },
   );

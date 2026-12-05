@@ -219,6 +219,7 @@ export function demoLogEntries({
     const maker = actor(MATE_TAKES(index) ? OFFICE_MATE : LAN);
     add(order.madeAt, maker, 'order.create', ids.orderId, {
       number: order.number,
+      day: order.day,
       total: order.total,
     });
     const request = DEMO_DELIVERIES.find((one) => one.order.id === order.id);
@@ -226,6 +227,7 @@ export function demoLogEntries({
       if (order.state === 'cancelled') {
         add(order.madeAt + 45 * 60_000, actor(LAN), 'order.cancel', ids.orderId, {
           number: order.number,
+          day: order.day,
         });
       }
       return;
@@ -233,23 +235,28 @@ export function demoLogEntries({
     const sentLater = request.day !== order.day;
     add(request.madeAt, actor(LAN), sentLater ? 'order.send' : 'order.confirm', ids.orderId, {
       number: order.number,
+      day: order.day,
       request: request.number,
     });
     const driver = actor(request.driver.code);
     if (order.state === 'cancelled') {
       add(request.madeAt + 40 * 60_000, actor(LAN), 'order.cancel', ids.orderId, {
         number: order.number,
+        day: order.day,
       });
     } else if (request.deliveredAt !== undefined) {
       add(request.deliveredAt - 60_000, driver, 'delivery.photo', ids.requestId, {
         number: request.number,
+        day: request.day,
       });
       add(request.deliveredAt, driver, 'delivery.deliver', ids.requestId, {
         number: request.number,
+        day: request.day,
       });
     } else if (request.state === 'cancelled') {
       add(request.madeAt + 90 * 60_000, actor(LAN), 'delivery.cancel', ids.requestId, {
         number: request.number,
+        day: request.day,
       });
     }
   });
@@ -257,6 +264,7 @@ export function demoLogEntries({
   for (const closed of DEMO_RECONCILIATIONS) {
     add(closed.closedAt, actor(LAN), 'reconciliation.close', person(closed.driver.code).id, {
       day: closed.day,
+      driver: { id: person(closed.driver.code).id, code: closed.driver.code },
       handedIn: closed.handedIn,
     });
   }
