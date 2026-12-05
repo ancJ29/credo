@@ -2176,6 +2176,32 @@ export const GUIDELINE: {
           is: 'content',
           line: 'A line under the name that says what the fold holds.',
         },
+        {
+          prop: 'lineEmpty',
+          is: 'meaning',
+          line: 'The fold holds nothing: its line is set in italic.',
+        },
+        {
+          prop: 'titleProps',
+          is: 'content',
+          line: 'The name’s text style, a row title for a section of a list.',
+        },
+        {
+          prop: 'danger',
+          is: 'meaning',
+          line: 'The fold holds a dangerous act: its name is in the danger tone.',
+        },
+        {
+          prop: 'open',
+          is: 'meaning',
+          line: 'Holds the fold open, as a plain title with no press, while the screen is edited.',
+        },
+        { prop: 'startOpen', is: 'meaning', line: 'Draws the fold open when it first appears.' },
+        {
+          prop: 'ruled',
+          is: 'meaning',
+          line: 'The fold is a row of a list: a thin line under it, no frame.',
+        },
         { prop: 'children', is: 'content', line: 'What is inside: the fields it hides.' },
       ],
       decides: [
@@ -2183,14 +2209,22 @@ export const GUIDELINE: {
         { what: 'The line’s style: a dimmed note.', from: [{ table: 'TYPE', key: 'caption' }] },
       ],
       fixes: [
-        'Its frame: Mantine’s accordion with one item, in the contained look, the chevron at the end.',
-        'Its press: the whole head, which says whether it is open to a reader of the screen; it is named by the title alone, and the line is its description.',
+        'Its frame: Mantine’s accordion with one item, in the contained look, or ruled as a row of a list; the chevron at the end.',
+        'Its press: the whole head, 44 px tall at least and never shorter as it opens, which says whether it is open to a reader of the screen; it is named by the title alone, and the line is its description.',
       ],
       states: [
         {
           name: 'Closed',
           line: 'The name and its line, the fields hidden until a press opens them.',
         },
+        { name: 'Open', line: 'The fields shown under the name, the line kept.' },
+        {
+          name: 'A row of a list',
+          line: 'A section of a record on a phone: ruled, its name a row title.',
+        },
+        { name: 'Nothing held', line: 'The line in italic: the section holds nothing yet.' },
+        { name: 'Held open', line: 'A plain title with no arrow and no press, the fields shown.' },
+        { name: 'In red', line: 'The danger zone’s row: its name in the danger tone.' },
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/components/atoms/Fold.test.tsx' },

@@ -1488,8 +1488,9 @@ export const ENTRIES: Entry[] = [
     name: 'Fold',
     kind: 'Forms',
     description:
-      'A folded block of a form, closed until a press opens it: its title, which names the press, and, where it is given, a line naming what it holds, which describes it, over what is inside.',
-    props: 'title: string · line?: string · children: ReactNode',
+      'A folded block, closed until a press opens it: its title, which names the press, and, where it is given, a grey line naming what it holds, which describes it, over what is inside. In a ruled row it is a section of a record on a phone; held open it is a plain title.',
+    props:
+      'title: string · line?: string · lineEmpty?: boolean · titleProps?: TextProps · danger?: boolean · open?: boolean · startOpen?: boolean · ruled?: boolean · children: ReactNode',
     useWhen: [
       'A form asks a few fields always and keeps the rest for those who need them: fold the rest and say in its line what it holds.',
     ],

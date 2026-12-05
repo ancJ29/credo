@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { ICON_SIZES, PHONE_QUERY, TONES, TOKENS, TYPE, WEIGHTS } from '../../design-system/tokens';
 import { useMatches } from '../../useMatches';
 import { IconAction } from '../atoms/IconAction';
-import { Fold } from '../molecules/Fold';
+import { Fold } from '../atoms/Fold';
 
 // One act of the zone: its title and the line that says what it does, the icon of its button and what the button does.
 export type DangerRow = { title: string; line: string; icon: ReactNode; onAct: () => void };
@@ -31,7 +31,7 @@ export function DangerZone({ rows, collapsible }: { rows: DangerRow[]; collapsib
     // whole-row press drawn as the list's ⋯ sheet draws a red act: its icon and title in red, its reason line in grey.
     return (
       <section>
-        <Fold title={t('parts.dangerZone')} titleProps={TYPE.rowTitle} color={TONES.danger} ruled>
+        <Fold title={t('parts.dangerZone')} titleProps={TYPE.rowTitle} danger ruled>
           <Stack gap={0}>
             {rows.map((row) => (
               <UnstyledButton

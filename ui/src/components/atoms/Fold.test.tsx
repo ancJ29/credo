@@ -1,6 +1,7 @@
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
+import { TYPE } from '../../design-system/tokens';
 import { draw } from '../../../tests/render';
 import { Fold } from './Fold';
 
@@ -40,5 +41,57 @@ describe('Fold', () => {
     const press = screen.getByRole('button', { name: 'More information' });
     expect(press.textContent).toBe('More information');
     expect(press.getAttribute('aria-describedby')).toBeNull();
+  });
+
+  it('as a ruled row: its head is one press named by the title alone, the line stays under it as it opens and the head never shrinks, and what is inside stays mounted while closed', async () => {
+    draw(
+      <Fold title="Contact" line="0903 111 001" titleProps={TYPE.rowTitle} ruled>
+        <input aria-label="Inside" />
+      </Fold>,
+    );
+    // the walk and the capture find the head by a name that starts with the title
+    const press = screen.getByRole('button', { name: /^Contact/, expanded: false });
+    expect(screen.getByRole('heading', { level: 3, name: /^Contact/ })).toBeTruthy();
+    expect(press.getAttribute('aria-label')).toBe('Contact');
+    expect(press.getAttribute('aria-controls')).toBeTruthy();
+    expect(document.getElementById(press.getAttribute('aria-describedby')!)?.textContent).toBe(
+      '0903 111 001',
+    );
+    const line = screen.getByText('0903 111 001');
+    expect(line.className).toContain('mantine-Text-root');
+    expect(screen.getByLabelText('Inside')).toBeTruthy();
+    const heightClosed = press.style.minHeight || getComputedStyle(press).minHeight;
+
+    await userEvent.click(press);
+    expect(press.getAttribute('aria-expanded')).toBe('true');
+    expect(screen.getByText('0903 111 001')).toBe(line);
+    expect(press.style.minHeight || getComputedStyle(press).minHeight).toBe(heightClosed);
+  });
+
+  it('holds itself open with `open`: a plain title and its fields, no press, and the leave of it returns what the person chose', () => {
+    const { rerender } = draw(
+      <Fold title="Contact" line="0903 111 001" titleProps={TYPE.rowTitle} ruled open>
+        <input aria-label="Inside" />
+      </Fold>,
+    );
+    expect(screen.getByRole('heading', { name: 'Contact' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^Contact/ })).toBeNull();
+    expect(screen.getByRole('textbox', { name: 'Inside' })).toBeTruthy();
+    rerender(
+      <Fold title="Contact" line="0903 111 001" titleProps={TYPE.rowTitle} ruled>
+        <input aria-label="Inside" />
+      </Fold>,
+    );
+    expect(screen.getByRole('button', { name: /^Contact/, expanded: false })).toBeTruthy();
+  });
+
+  it('sets its line in italic where nothing is held and opens as first drawn with `startOpen`', () => {
+    draw(
+      <Fold title="Note" line="Nothing yet" lineEmpty startOpen>
+        <input aria-label="Inside" />
+      </Fold>,
+    );
+    expect(screen.getByText('Nothing yet').style.fontStyle).toBe('italic');
+    expect(screen.getByRole('button', { name: 'Note', expanded: true })).toBeTruthy();
   });
 });

@@ -24,6 +24,7 @@ import {
   ROLES,
   SIZES,
   SPACING,
+  TOKENS,
   TONES,
   TYPE,
   WEIGHTS,
@@ -1634,6 +1635,27 @@ describe('Gallery', () => {
       expect(onPhone.getByRole('button', { name: en.person.openQr })).toBeDefined();
       expect(onPhone.getByRole('link', { name: en.staff.call })).toBeDefined();
       expect(onPhone.getAllByRole('tab')).toHaveLength(4);
+    });
+
+    it('on a phone draws the page as the screen is: folded sections in sentence case, no basic section while reading, the danger row, the code in the code face', () => {
+      openRecordPage();
+      const frame = part().getByTitle<HTMLIFrameElement>('On a phone, at the phone’s width');
+      atWidth('phone');
+      act(() => {
+        fireEvent.load(frame);
+      });
+      const onPhone = within(frame.contentDocument!.body);
+      expect(onPhone.queryByText(en.person.basic)).toBeNull();
+      for (const title of [en.person.contacts, en.person.note, en.parts.dangerZone]) {
+        const head = onPhone.getByRole('button', {
+          name: new RegExp(`^${title}`),
+          expanded: false,
+        });
+        expect(head).toBeDefined();
+        expect(head.textContent).not.toBe(title.toUpperCase());
+      }
+      const code = onPhone.getByText(SAMPLES.en.codeValue);
+      expect(code.style.fontFamily).toBe(TOKENS.codeFace.fontFamily);
     });
   });
 
@@ -3759,13 +3781,37 @@ describe('Gallery', () => {
     cleanup();
 
     open(`${BASE}/atoms/fold`);
-    expect(stateNames()).toEqual(['Closed']);
+    expect(stateNames()).toEqual([
+      'Closed',
+      'Open',
+      'A row of a list',
+      'Nothing held',
+      'Held open',
+      'In red',
+    ]);
     const folded = plate('Closed');
     expect(folded.queryByRole('textbox', { name: DICTIONARIES.vi.addPerson.note })).toBeNull();
     fireEvent.click(
       folded.getByRole('button', { name: new RegExp(DICTIONARIES.vi.addPerson.more) }),
     );
     expect(folded.getByLabelText(DICTIONARIES.vi.addPerson.note)).toBeDefined();
+    expect(plate('Open').getByLabelText(DICTIONARIES.vi.addPerson.note)).toBeDefined();
+    const row = plate('A row of a list').getByRole('button', {
+      name: new RegExp(`^${DICTIONARIES.vi.person.contacts}`),
+    });
+    expect(row.getAttribute('aria-expanded')).toBe('false');
+    expect(plate('Nothing held').getByText(DICTIONARIES.vi.person.nothingYet).style.fontStyle).toBe(
+      'italic',
+    );
+    expect(plate('Held open').queryByRole('button')).toBeNull();
+    expect(
+      plate('Held open').getByRole('heading', { name: DICTIONARIES.vi.person.contacts }),
+    ).toBeDefined();
+    expect(
+      plate('In red').getByRole('button', {
+        name: new RegExp(`^${DICTIONARIES.vi.parts.dangerZone}`),
+      }),
+    ).toBeDefined();
     cleanup();
 
     open(`${BASE}/organisms/page-state`);
