@@ -3109,47 +3109,6 @@ export const GUIDELINE: {
       used: true,
     },
     {
-      part: 'FilterChip',
-      takes: [
-        {
-          prop: 'label',
-          is: 'content',
-          line: 'The filter’s name, which a chip not set shows and a reader of the screen always hears.',
-        },
-        {
-          prop: 'value',
-          is: 'content',
-          line: 'The words of the choice set; none leaves the chip unset.',
-        },
-        {
-          prop: 'onClick',
-          is: 'content',
-          line: 'What it does when pressed: open the filter’s sheet.',
-        },
-      ],
-      decides: [
-        { what: 'Its set look’s text weight.', from: [{ table: 'WEIGHTS', key: 'emphasis' }] },
-        {
-          what: 'The check’s and the chevron’s size.',
-          from: [{ table: 'ICON_SIZES', key: 'inline' }],
-        },
-      ],
-      fixes: [
-        'Unset: the name and a chevron, on the surface, in a strong grey line.',
-        'Set: a check, the choice’s words and a chevron, on the brand’s tint, in the brand’s line.',
-        'Its size: 36 px drawn and 44 px to press (the press reaches 4 px above and below).',
-        'It tells a reader of the screen it opens a dialog, and names the filter with its choice.',
-      ],
-      states: [
-        { name: 'Unset', line: 'The name and the chevron.' },
-        { name: 'Set', line: 'A check, the choice and the chevron, in the brand’s tint.' },
-      ],
-      serves: 'A screen picks parts, never a style',
-      heldBy: { check: 'ui/src/components/atoms/FilterChip.test.tsx' },
-      followed: 'yes',
-      used: true,
-    },
-    {
       part: 'FilterBar',
       takes: [
         {
@@ -3205,38 +3164,6 @@ export const GUIDELINE: {
       used: true,
     },
     {
-      part: 'FilterChips',
-      takes: [
-        { prop: 'label', is: 'content', line: 'The row’s name for a reader of the screen.' },
-        {
-          prop: 'chips',
-          is: 'content',
-          line: 'The chips, one a filter: each its key, the filter’s name, the choice’s words where one is set, and what a press does.',
-        },
-        {
-          prop: 'clear',
-          is: 'content',
-          line: 'The clear chip’s words and what its press does; given only while something narrows.',
-        },
-      ],
-      decides: [{ what: 'The gap between chips.', from: [{ table: 'SPACING', key: 'xs' }] }],
-      fixes: [
-        'One line, scrolling sideways where the chips overflow, its scrollbar hidden.',
-        'Its edge fades where more chips lie past it, and the fade goes once the last chip is in view.',
-        'The clear chip leads the row, 44 px tall, a filter-off icon and its words, drawn only while `clear` is given.',
-      ],
-      states: [
-        {
-          name: 'Overflowing',
-          line: 'More chips than the width holds: the row scrolls and its end fades.',
-        },
-      ],
-      serves: 'A screen picks parts, never a style',
-      heldBy: { check: 'ui/src/components/molecules/FilterChips.test.tsx' },
-      followed: 'yes',
-      used: true,
-    },
-    {
       part: 'Pager',
       takes: [
         {
@@ -3267,6 +3194,60 @@ export const GUIDELINE: {
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/components/molecules/Pager.test.tsx' },
+      followed: 'yes',
+      used: true,
+    },
+    {
+      part: 'FilterDrawer',
+      takes: [
+        {
+          prop: 'words',
+          is: 'content',
+          line: 'The button’s words, the drawer’s title, the clear’s words, the main act’s words given its count, and the close’s name.',
+        },
+        {
+          prop: 'groups',
+          is: 'content',
+          line: 'The filters, one section each: its key, its name, its choices (key and words), the key chosen now and the key a clear sets it back to (none for a view such as a status).',
+        },
+        {
+          prop: 'set',
+          is: 'content',
+          line: 'How many filters are set now; the button shows it while it is above none.',
+        },
+        {
+          prop: 'narrowing',
+          is: 'content',
+          line: 'The clear beside the button: its words and what a press does; given only while a search or a filter narrows.',
+        },
+        {
+          prop: 'countOf',
+          is: 'content',
+          line: 'How many records the filters of a draft keep: the main act’s number.',
+        },
+        {
+          prop: 'onApply',
+          is: 'content',
+          line: 'What the main act does with the draft: the screen writes it.',
+        },
+      ],
+      decides: [
+        { what: 'The drawer’s title style.', from: [{ table: 'TOKENS', key: 'dialogTitle' }] },
+        { what: 'The button’s icon.', from: [{ table: 'ICON_SIZES', key: 'button' }] },
+      ],
+      fixes: [
+        'The button: a filter icon and its words, 44 px, a plain line; with filters set, the brand’s tint with their number beside its words, never red.',
+        'The drawer: from the bottom, as tall as its sections and never over nine tenths of the screen, drawn where it stands, never in a portal; a grab handle on top, a pull down on it closes it.',
+        'A section: the filter’s name over its choices as chips that wrap, 44 px at least, “All” first where the filter has one, one chosen at a time, the chosen one on the brand’s tint; no counts on them.',
+        'The choices are a draft: nothing applies until the main act; the close, a press outside, Escape and a pull down drop the draft, and the next opening starts from what is applied.',
+        'The foot stays while the sections scroll: “Clear filters” and the main act side by side, the main act at the right, filled in the brand’s colour, its number live with the draft. The clear puts the draft’s filters back, never a status or a sort.',
+      ],
+      states: [
+        { name: 'Bare', line: 'The button with nothing set.' },
+        { name: 'Set', line: 'A filter set: its number in the button and the clear beside it.' },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/components/organisms/FilterDrawer.test.tsx' },
       followed: 'yes',
       used: true,
     },
@@ -3302,7 +3283,7 @@ export const GUIDELINE: {
       states: [
         {
           name: 'A choice made',
-          line: 'Closed until the chip is pressed; a row pressed is chosen and closes the sheet.',
+          line: 'Closed until its button is pressed; a row pressed is chosen and closes the sheet.',
         },
       ],
       serves: 'A screen picks parts, never a style',

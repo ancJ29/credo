@@ -18,9 +18,8 @@ import { ActionRow } from '../../components/atoms/ActionRow';
 import { FormMessage } from '../../components/molecules/FormMessage';
 import { PageState } from '../../components/organisms/PageState';
 import { ListHead } from '../../components/organisms/ListHead';
-import { PickerSheet, type PickerChoice } from '../../components/organisms/PickerSheet';
+import { FilterDrawer, type FilterChoice } from '../../components/organisms/FilterDrawer';
 import { FilterBar, type BarFilter } from '../../components/molecules/FilterBar';
-import { FilterChips } from '../../components/molecules/FilterChips';
 import { Pager } from '../../components/molecules/Pager';
 import { PullMark } from '../../components/atoms/PullMark';
 import { SearchBox } from '../../components/atoms/SearchBox';
@@ -57,8 +56,6 @@ import { ownValueShown } from '../../ownValue';
 import { callHref, phoneOf, shortNameShown, unitName } from '../../staffNames';
 import {
   BLANK,
-  countsBy,
-  countsByStatus,
   type Criteria,
   criteriaOf,
   groupsOf,
@@ -103,12 +100,12 @@ type Patch = ListPatch<Criteria>;
 /** A chip of the tablet’s row under the selects: what it says and the criteria that take it away. */
 type Chip = { key: string; text: string; patch: Patch };
 
-/** A phone’s filter chip: its filter’s name, its choice’s words once one is set, and the sheet it opens. */
+/** A phone’s filter: its name, its choice’s words once one is set, and its section of the filter drawer. */
 type PhoneChip = {
   key: string;
   label: string;
   value?: string;
-  choices: PickerChoice[];
+  choices: FilterChoice[];
   chosen: string;
   /** The criteria a pick sets, or none where it changes nothing. */
   patch: (value: string) => Patch | null;
@@ -503,7 +500,6 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
   ];
 
   // A phone's filter chips: the department, the position, then each of the company's choice fields shown in the list, then what only a PC's headings can set. A filter with nothing to choose from is not drawn. Each choice's count keeps every other narrowing.
-  const [picking, setPicking] = useState<{ key: string; opened: boolean } | null>(null);
   const pickAll = t('staff.pickAll');
   const unitChip = (
     key: 'department' | 'position',
@@ -514,13 +510,12 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
     const lacks = lacksUnit(everyone, shownBy, key);
     // A company with no departments (or positions) has no such chip: its sheet would offer only “all” and “none”.
     if (units.length === 0) return [];
-    const counts = countsBy(everyone, seen, shownBy, { unit: key });
     const choices = [
-      { value: '', label: pickAll, count: counts.all },
+      { value: '', label: pickAll },
       ...[...units]
         .sort((one, other) => inOrder(one.name, other.name))
-        .map((unit) => ({ value: unit.id, label: unit.name, count: counts.by[unit.id] ?? 0 })),
-      ...(lacks ? [{ value: BLANK, label: none, count: counts.by[BLANK] ?? 0 }] : []),
+        .map((unit) => ({ value: unit.id, label: unit.name })),
+      ...(lacks ? [{ value: BLANK, label: none }] : []),
     ];
     const chosen = criteria[key];
     return [
@@ -540,7 +535,6 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
   const choiceChip = (field: CustomField): PhoneChip[] => {
     const { options, blank } = valueOptions(field, everyone, language);
     if (options.length === 0 && !blank) return [];
-    const counts = countsBy(everyone, seen, shownBy, { field: field.key });
     const chosen = criteria.values[field.key] ?? [];
     return [
       {
@@ -548,9 +542,9 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
         label: field.label[language],
         value: chosen.length > 0 ? valueWords(field, chosen) : undefined,
         choices: [
-          { value: '', label: pickAll, count: counts.all },
-          ...options.map(({ value, label }) => ({ value, label, count: counts.by[value] ?? 0 })),
-          ...(blank ? [{ value: BLANK, label: blankOf(field), count: counts.by[BLANK] ?? 0 }] : []),
+          { value: '', label: pickAll },
+          ...options.map(({ value, label }) => ({ value, label })),
+          ...(blank ? [{ value: BLANK, label: blankOf(field) }] : []),
         ],
         // Two or more chosen on a PC check no row; a pick replaces the set.
         chosen: chosen.length === 0 ? '' : chosen.length === 1 ? chosen[0] : MANY,
@@ -593,15 +587,14 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
       },
     ];
   };
-  const sides = countsByStatus(everyone, seen, shownBy);
   // A phone's last chip: the status, working (the default, so it reads its name) or locked (set). Never "all", and "Bỏ lọc" never clears it.
   const statusChip: PhoneChip = {
     key: 'status',
     label: t('staff.status'),
     value: seen.status === 'inactive' ? t('staff.statusInactive') : undefined,
     choices: [
-      { value: 'active', label: t('staff.statusActive'), count: sides.active },
-      { value: 'inactive', label: t('staff.statusInactive'), count: sides.inactive },
+      { value: 'active', label: t('staff.statusActive') },
+      { value: 'inactive', label: t('staff.statusInactive') },
     ],
     chosen: seen.status,
     patch: (value) => ({ status: value as Status }),
@@ -619,7 +612,24 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
         ...columns.filter((field) => field.kind !== 'choice').flatMap(setChip),
       ]
     : [];
-  const picked = picking && [...phoneChips, statusChip].find((chip) => chip.key === picking.key);
+  // The filters the drawer holds, in the chips' order and the status last; a draft is the key chosen of each, and applying it writes every filter that moved in one narrowing.
+  const drawerChips = [...phoneChips, statusChip];
+  const patchOf =
+    (draft: Record<string, string>): Patch =>
+    (newest) =>
+      drawerChips.reduce<Partial<Criteria>>((made, chip) => {
+        const patch = draft[chip.key] === chip.chosen ? null : chip.patch(draft[chip.key]);
+        return patch
+          ? { ...made, ...(typeof patch === 'function' ? patch({ ...newest, ...made }) : patch) }
+          : made;
+      }, {});
+  const keptBy = (draft: Record<string, string>) => {
+    const patch = patchOf(draft);
+    const next = { ...seen, ...(typeof patch === 'function' ? patch(seen) : patch) };
+    return everyone.filter((person) => matches(person, next, shownBy)).length;
+  };
+  // Filters set now: each chip with a value, and the locked side (the working side is the default).
+  const filtersSet = drawerChips.filter((chip) => chip.value !== undefined).length;
   const phoneNarrowed =
     phoneChips.some((chip) => chip.value !== undefined) || criteria.q.trim() !== '';
   // Above a phone: the clear button by the filters is drawn while the search, a department, a position, a value or a formula narrows (never the status or the sort).
@@ -840,35 +850,31 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
   const phoneBody = (
     <Stack gap="xs">
       <PullMark offset={refreshing} checking={pulled} label={t('common.copyRefresh')} />
-      <FilterChips
-        label={t('staff.filters')}
-        clear={
-          phoneNarrowed ? { label: t('staff.filtersClear'), onClick: clearNarrowing } : undefined
-        }
-        chips={[...phoneChips, statusChip].map(({ key, label, value }) => ({
+      <FilterDrawer
+        words={{
+          button: t('staff.filterButton'),
+          title: t('staff.filterDrawerTitle'),
+          clear: t('staff.filtersClear'),
+          show: (count) => t('staff.filterShow', { count }),
+          close: t('parts.close'),
+        }}
+        groups={drawerChips.map(({ key, label, choices, chosen }) => ({
           key,
           label,
-          value,
-          onClick: () => setPicking({ key, opened: true }),
+          choices,
+          chosen,
+          reset: key === 'status' ? undefined : '',
         }))}
+        set={filtersSet}
+        narrowing={
+          phoneNarrowed ? { label: t('staff.filtersClear'), onClick: clearNarrowing } : undefined
+        }
+        countOf={keptBy}
+        onApply={(draft) => narrow(patchOf(draft))}
       />
       {people.length === 0 ? (phoneNarrowed ? noMatch : emptySide) : records}
       {pager}
       {copyAge}
-      {picked && picking && (
-        <PickerSheet
-          opened={picking.opened}
-          onClose={() => setPicking({ ...picking, opened: false })}
-          title={picked.label}
-          choices={picked.choices}
-          chosen={picked.chosen}
-          onPick={(value) => {
-            const patch = picked.patch(value);
-            if (patch) narrow(patch);
-            setPicking({ ...picking, opened: false });
-          }}
-        />
-      )}
     </Stack>
   );
 

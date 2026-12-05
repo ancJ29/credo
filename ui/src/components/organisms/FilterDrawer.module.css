@@ -1,0 +1,134 @@
+/* The filter button and the clear beside it: one row, 44 px tall (rule 26). */
+.row {
+  display: flex;
+  gap: var(--mantine-spacing-xs);
+  padding: 4px 0;
+}
+
+.button,
+.narrowing {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--credo-border-strong);
+  border-radius: var(--mantine-radius-md);
+  background: var(--credo-surface);
+  color: var(--credo-text);
+  font: inherit;
+  font-size: var(--mantine-font-size-sm);
+  font-weight: var(--credo-weight-emphasis);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+/* Set: the brand's tint and line, never red. */
+.set {
+  border-color: var(--mantine-color-brand-filled);
+  background: var(--credo-brand-tint);
+  color: var(--credo-on-brand-tint);
+}
+
+.number {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 4px;
+  border-radius: 10px;
+  background: var(--mantine-color-brand-filled);
+  color: var(--mantine-color-white);
+  font-size: var(--mantine-font-size-xs);
+}
+
+/* The clear: a plain line beside the button. */
+.narrowing {
+  background: transparent;
+  font-weight: normal;
+}
+
+/* The drawer is a column as tall as its sections, never over nine tenths of the screen: the handle, the head and the foot stay, the sections scroll. */
+.content {
+  display: flex;
+  flex-direction: column;
+  max-height: 90%;
+  border-radius: var(--mantine-radius-lg) var(--mantine-radius-lg) 0 0;
+}
+
+.body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0 var(--mantine-spacing-md) var(--mantine-spacing-md);
+}
+
+.section {
+  padding-top: var(--mantine-spacing-xs);
+}
+
+.name {
+  margin: 0 0 var(--mantine-spacing-xs);
+  color: var(--credo-text);
+  font-size: var(--mantine-font-size-md);
+  font-weight: var(--credo-weight-emphasis);
+}
+
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mantine-spacing-xs);
+}
+
+.choice {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--credo-border-strong);
+  border-radius: 22px;
+  background: var(--credo-surface);
+  color: var(--credo-text);
+  font: inherit;
+  font-size: var(--mantine-font-size-sm);
+  cursor: pointer;
+}
+
+.chosen {
+  border-color: var(--mantine-color-brand-filled);
+  background: var(--credo-brand-tint);
+  color: var(--credo-on-brand-tint);
+  font-weight: var(--credo-weight-emphasis);
+}
+
+/* The foot stays while the sections scroll: the clear at the left, the main act at the right, side by side. */
+.foot {
+  display: flex;
+  flex: none;
+  gap: var(--mantine-spacing-sm);
+  padding: var(--mantine-spacing-sm) var(--mantine-spacing-md);
+  border-top: 1px solid var(--credo-border);
+  background: var(--mantine-color-body);
+}
+
+.clear,
+.apply {
+  flex: 1;
+  min-height: 48px;
+  padding: 0 12px;
+  border: 1px solid var(--credo-border-strong);
+  border-radius: var(--mantine-radius-md);
+  background: var(--credo-surface);
+  color: var(--credo-text);
+  font: inherit;
+  font-weight: var(--credo-weight-emphasis);
+  cursor: pointer;
+}
+
+.apply {
+  border-color: var(--mantine-color-brand-filled);
+  background: var(--mantine-color-brand-filled);
+  color: var(--mantine-color-white);
+}
