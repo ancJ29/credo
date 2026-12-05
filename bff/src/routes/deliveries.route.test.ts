@@ -1,4 +1,6 @@
 import {
+  type ActivityClient,
+  type ActivityEntry,
   CStorageError,
   type CStorageClient,
   deliveryDocSchema,
@@ -143,6 +145,32 @@ describe('Rows 4, 5, 6, 13 and 14: Delivered', () => {
     expect(
       day.records.some((one) => one.key === d.w.t.keys.deliveryPhoto(DAY, doc.request.id)),
     ).toBe(false);
+  });
+
+  it('Asking the photo’s address logs the request as it stands, so the history line can name its number, and holds neither the photo’s name nor its address', async () => {
+    const logged: ActivityEntry[] = [];
+    const none = async () => ({ entries: [], next: null });
+    const activity: ActivityClient = {
+      mintToken: async () => 'token',
+      readTarget: none,
+      readActor: none,
+      log: async (entries) => {
+        logged.push(...entries);
+      },
+    };
+    const d = await deliveryTenant({ activity });
+    const todo = await d.sentTo();
+
+    const reply = await d.ask(d.tung, todo.request.request.id);
+
+    expect(reply.statusCode).toBe(200);
+    const entry = logged.find((one) => one.action === 'delivery.photo');
+    expect(entry?.targetId).toBe(todo.request.request.id);
+    expect(entry?.memo.before).toEqual(todo.request.request);
+    expect(entry?.memo.after).toEqual(todo.request.request);
+    const text = JSON.stringify(entry);
+    expect(text).not.toContain(d.w.t.keys.deliveryPhotoObject(DAY, todo.request.request.id));
+    expect(text).not.toContain(photoAddressReplySchema.parse(reply.json()).url);
   });
 
   it('Delivered is the whole request, marked once, and only by its own driver: another driver, the office and the root are refused, and a request delivered is not changed, cancelled, sent again or delivered again', async () => {
