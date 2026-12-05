@@ -36,7 +36,7 @@ export function ListRow({
 }: {
   lead?: ReactNode;
   name: string;
-  line?: string;
+  line?: ReactNode;
   placeholder?: ReactNode;
   tag?: ReactNode;
   first?: boolean;

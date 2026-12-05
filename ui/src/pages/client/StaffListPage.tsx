@@ -61,7 +61,6 @@ import {
   BLANK,
   type Criteria,
   criteriaOf,
-  groupsOf,
   inOrder,
   known,
   lacksUnit,
@@ -75,12 +74,13 @@ import {
   takesValues,
   valueOptions,
 } from '../../staffFilter';
-import { groupsShown, pageOfRows } from '../../paging';
+import { pageOfRows } from '../../paging';
 import { useListState, type ListPatch } from '../../useListState';
 import { parseFormula } from '../../formula';
 import { ICON_SIZES } from '../../design-system/tokens';
 import { emailActKey } from '../../emailAct';
 import { ActionButton } from '../../components/atoms/ActionButton';
+import { Placeholder } from '../../components/atoms/Placeholder';
 import { PersonAvatar } from '../../components/atoms/PersonAvatar';
 import { StatusBadge } from '../../components/atoms/StatusBadge';
 import { StatusSwitch } from '../../components/atoms/StatusSwitch';
@@ -238,8 +238,14 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
         lead: fields.avatar ? (
           <PersonAvatar name={person.name} letters={avatarLetters(person.name)} place="list" />
         ) : undefined,
-        line: [position, short ? `“${short}”` : ''].filter(Boolean).join(' · '),
-        placeholder: t('staff.noPosition'),
+        // The department, then the position; each missing one is its placeholder, in italic.
+        line: (
+          <>
+            {department ?? <Placeholder inline>{t('staff.noDepartment')}</Placeholder>}
+            {' · '}
+            {position ?? <Placeholder inline>{t('staff.noPosition')}</Placeholder>}
+          </>
+        ),
         // The phone's row opens the person's page, and a left swipe shows the acts to whom may.
         acts: [
           ...(may.qr
@@ -700,20 +706,9 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
     criteria.position !== '' ||
     Object.values(criteria.values).some((chosen) => chosen.length > 0) ||
     Object.values(criteria.formulas).some((typed) => typed.trim() !== '');
-  // The groups' rows as far as the phone shows (in the groups' order); a group's header keeps its whole count, and one whose rows all lie past the cut is not drawn yet.
-  const shownGroups = groupsShown(
-    groupsOf(found, shownBy).map((group) => ({
-      key: group.key,
-      title: `${group.name ?? t('staff.noDepartment')} · ${group.people.length}`,
-      rows: group.people,
-    })),
-    rowsShown,
-  ).map(({ key, title, rows }) => ({ key, title, people: rows }));
-  const groups: RecordGroup[] = shownGroups.map(({ key, title, people: rows }) => ({
-    key,
-    title,
-    keys: rows.map(({ id }) => id),
-  }));
+  // A phone's one list, no group heads: the people in the list's sort as far as the phone shows, more at each press of "more".
+  const phonePeople = people.slice(0, rowsShown);
+  const groups: RecordGroup[] = [{ key: 'all', keys: phonePeople.map(({ id }) => id) }];
   const pager = (
     <Pager
       total={people.length}
@@ -899,11 +894,7 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
           control: filterMenu(field),
         })),
       ]}
-      items={
-        phoneList
-          ? shownGroups.flatMap(({ people: rows }) => rows).map(itemOf)
-          : pageOfPeople.map(itemOf)
-      }
+      items={phoneList ? phonePeople.map(itemOf) : pageOfPeople.map(itemOf)}
       groups={phoneList ? groups : undefined}
       note={!phoneList && criteria.status === 'all' ? [t('staff.noteLeftLast')] : []}
     />

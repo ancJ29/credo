@@ -3341,7 +3341,7 @@ export const GUIDELINE: {
         {
           prop: 'line',
           is: 'content',
-          line: 'The one muted line under the name; empty draws the placeholder.',
+          line: 'The one muted line under the name (words, or parts with a Placeholder where one is missing); empty draws the placeholder.',
         },
         {
           prop: 'placeholder',
@@ -3551,7 +3551,12 @@ export const GUIDELINE: {
         'One row is swiped open at a time; a press anywhere else closes it.',
         'A row with acts has the action icon at its end; the one sheet of the list opens with that row’s acts, titled by its name.',
       ],
-      states: [{ name: 'Groups', line: 'Two groups under their headers, the rows plain.' }],
+      states: [
+        {
+          name: 'Groups',
+          line: 'One list with no group heads, each row’s line its department, then its position.',
+        },
+      ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/components/molecules/GroupedList.test.tsx' },
       followed: 'yes',

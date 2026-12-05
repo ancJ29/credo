@@ -11,7 +11,7 @@ type GroupRow = {
   key: string;
   lead?: ReactNode;
   name: string;
-  line?: string;
+  line?: ReactNode;
   placeholder?: string;
   tag?: ReactNode;
   acts?: RowAct[];

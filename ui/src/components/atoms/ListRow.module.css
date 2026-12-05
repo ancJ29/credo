@@ -4,8 +4,10 @@
   overflow: hidden;
 }
 
+/* Drawn above the sliding row (z-index 1, an opaque surface): under it the line was covered and never seen. */
 .divider {
   position: absolute;
+  z-index: 2;
   inset-inline: 0;
   top: 0;
   height: 1px;
