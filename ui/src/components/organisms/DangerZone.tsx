@@ -1,6 +1,6 @@
 import { Divider, Group, Paper, Stack, Text, Title, UnstyledButton } from '@mantine/core';
 import { IconAlertTriangle } from '@tabler/icons-react';
-import { Fragment, type ReactNode } from 'react';
+import { Fragment, type ReactNode, useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ICON_SIZES, PHONE_QUERY, TONES, TOKENS, TYPE, WEIGHTS } from '../../design-system/tokens';
 import { useMatches } from '../../useMatches';
@@ -14,15 +14,24 @@ export type DangerRow = { title: string; line: string; icon: ReactNode; onAct: (
 export function DangerZone({ rows, collapsible }: { rows: DangerRow[]; collapsible?: boolean }) {
   const { t } = useTranslation();
   const phone = useMatches(null, PHONE_QUERY);
+  const id = useId();
   const list = rows.map((row, at) => (
     <Fragment key={row.title}>
       {at > 0 && <Divider variant="dashed" />}
       <Group justify="space-between" wrap="nowrap" gap="md">
         <Stack gap={2}>
           <Text fw={WEIGHTS.emphasis}>{row.title}</Text>
-          <Text {...TYPE.caption}>{row.line}</Text>
+          <Text {...TYPE.caption} id={`${id}-${at}`}>
+            {row.line}
+          </Text>
         </Stack>
-        <IconAction framed label={row.title} icon={row.icon} onClick={row.onAct} />
+        <IconAction
+          framed
+          label={row.title}
+          icon={row.icon}
+          onClick={row.onAct}
+          describedBy={`${id}-${at}`}
+        />
       </Group>
     </Fragment>
   ));
@@ -33,11 +42,12 @@ export function DangerZone({ rows, collapsible }: { rows: DangerRow[]; collapsib
       <section>
         <Fold title={t('parts.dangerZone')} titleProps={TYPE.rowTitle} color={TONES.danger} ruled>
           <Stack gap={0}>
-            {rows.map((row) => (
+            {rows.map((row, at) => (
               <UnstyledButton
                 key={row.title}
                 type="button"
                 aria-label={row.title}
+                aria-describedby={`${id}-${at}`}
                 onClick={row.onAct}
                 c={TONES.danger}
                 py="xs"
@@ -50,7 +60,9 @@ export function DangerZone({ rows, collapsible }: { rows: DangerRow[]; collapsib
                   <Text fw={WEIGHTS.emphasis} c={TONES.danger}>
                     {row.title}
                   </Text>
-                  <Text {...TYPE.caption}>{row.line}</Text>
+                  <Text {...TYPE.caption} id={`${id}-${at}`}>
+                    {row.line}
+                  </Text>
                 </Stack>
               </UnstyledButton>
             ))}
