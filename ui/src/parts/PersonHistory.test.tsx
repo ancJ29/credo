@@ -41,7 +41,10 @@ describe('the history tab of a person’s page', () => {
     expect(
       screen.getByText(words.history.changed.replace('{{fields}}', words.person.phone)),
     ).toBeTruthy();
-    expect(screen.getAllByText(DEMO_ROOT_NAME)).toHaveLength(2);
+    // each act on the person says who did it, by the joining word, the person’s letter and their name
+    const byWho = screen.getAllByText(words.history.byWho);
+    expect(byWho).toHaveLength(2);
+    for (const word of byWho) expect(word.parentElement?.textContent).toContain(DEMO_ROOT_NAME);
     expect(screen.queryByRole('button', { name: words.history.open })).toBeNull();
     expect(screen.queryByRole('button', { name: words.history.more })).toBeNull();
     expect(document.body.textContent).not.toContain('0901234567');
