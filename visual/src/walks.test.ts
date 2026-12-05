@@ -707,7 +707,7 @@ describe('the walks', () => {
       'EMP-0003',
       // the password's two and the manager's three passkey screens
       ...Array<string>(5).fill('EMP-0001'),
-      ...Array<string>(15).fill('EMP-0001'),
+      ...Array<string>(16).fill('EMP-0001'),
       ...Array<string>(5).fill('EMP-0005'),
       ...Array<string>(8).fill('EMP-0001'),
     ]);
@@ -772,7 +772,7 @@ describe('the walks', () => {
     expect(config).toContain("testMatch: 'reconcile.spec.ts'");
   });
 
-  it('puts the customers and products from Excel in one walk of the admin’s set-up, twenty-one screens, each a scene and none from the mock, the file without the code column on the wrong path', () => {
+  it('puts the customers and products from Excel in one walk of the admin’s set-up, twenty-two screens, each a scene and none from the mock, the file without the code column on the wrong path', () => {
     const walk = WALKS[8];
 
     expect(walk).toMatchObject({ id: 'admin-lists', person: 'admin', part: 'setup' });
@@ -798,6 +798,7 @@ describe('the walks', () => {
       ['lists-19-code-taken', 19, 'wrong'],
       ['lists-20-product-new', 20, 'main'],
       ['lists-21-customer-added', 21, 'main'],
+      ['lists-22-customers-search', 22, 'main'],
     ]);
     expect(walk.screens.filter((screen) => screen.scene === undefined)).toEqual([]);
     expect(walk.screens[4].scene!.steps).toEqual([
@@ -853,7 +854,7 @@ describe('the walks', () => {
     }
   });
 
-  it('puts an order sent to a driver in one walk of the office’s orders, fifteen screens, each a scene and none from the mock, the four failures on the wrong path', () => {
+  it('puts an order sent to a driver in one walk of the office’s orders, sixteen screens, each a scene and none from the mock, the four failures on the wrong path', () => {
     const walk = WALKS[9];
 
     expect(walk).toMatchObject({ id: 'office-orders', person: 'office', part: 'orders' });
@@ -873,10 +874,11 @@ describe('the walks', () => {
       ['orders-13-moved-price', 13, 'main'],
       ['orders-14-repriced', 14, 'main'],
       ['orders-15-photo-missing', 15, 'wrong'],
+      ['orders-16-search', 16, 'main'],
     ]);
     expect(walk.screens.filter((screen) => screen.scene === undefined)).toEqual([]);
     // every screen is the office manager's, and the failures are cued or provoked as the spec does
-    expect(walk.screens.map((screen) => screen.scene!.as)).toEqual(Array(15).fill('EMP-0001'));
+    expect(walk.screens.map((screen) => screen.scene!.as)).toEqual(Array(16).fill('EMP-0001'));
     expect(walk.screens.map((screen) => screen.scene!.cue)).toEqual([
       undefined,
       undefined,
@@ -887,6 +889,7 @@ describe('the walks', () => {
       undefined,
       'saveOrder:409',
       'confirmOrder:503',
+      undefined,
       undefined,
       undefined,
       undefined,
