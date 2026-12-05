@@ -39,13 +39,13 @@ export const settingsFileName = (company: string): string => `${company}-setting
 /** The largest settings file the import reads, in bytes: far above what the nine settings make. */
 export const SETTINGS_FILE_MAX_BYTES = 64 * 1024;
 
-/** What is wrong with a file, one problem to tell. `missing`, `invalid` and `unknown` name the setting, or the key that is none; `version` holds what the file says its version is, as text. */
+/** What is wrong with a file, one problem to tell. `missing`, `invalid` and `unknown` name the setting, or the key that is none (an `invalid` text setting whose value is no text at all says `notText`); `version` holds what the file says its version is, as text. */
 export type SettingsFileProblem =
   | { kind: 'not-json' }
   | { kind: 'not-settings' }
   | { kind: 'version'; version: string }
   | { kind: 'missing'; setting: keyof TenantConfig }
-  | { kind: 'invalid'; setting: keyof TenantConfig }
+  | { kind: 'invalid'; setting: keyof TenantConfig; notText?: true }
   | { kind: 'unknown'; key: string };
 
 /** A file read: the code of the company it was copied from and its nine settings, as the save's own schema reads them; or every problem it holds. */
@@ -80,6 +80,9 @@ const languagesRead = (settings: Record<string, unknown>) =>
   settings.languages.every((language) => (LANGUAGES as readonly unknown[]).includes(language)) &&
   (LANGUAGES as readonly unknown[]).includes(settings.defaultLanguage);
 
+/** The settings that are text. */
+const TEXT_SETTINGS: readonly (keyof TenantConfig)[] = ['name', 'formattedName', 'description'];
+
 const FILE_KEYS = ['format', 'version', 'company', 'settings'];
 
 /**
@@ -103,8 +106,9 @@ export function readSettingsFile(text: string): SettingsFileRead {
   ) {
     return refused({ kind: 'not-settings' });
   }
+  if (file.version === undefined) return refused({ kind: 'not-settings' });
   if (file.version !== SETTINGS_FILE_VERSION) {
-    return refused({ kind: 'version', version: String(JSON.stringify(file.version)) });
+    return refused({ kind: 'version', version: JSON.stringify(file.version) });
   }
   const settings = file.settings;
   const parsed = tenantConfigSchema.safeParse(settings);
@@ -117,9 +121,12 @@ export function readSettingsFile(text: string): SettingsFileRead {
       } else {
         // The schema is strict, so any other issue is on one of the nine settings.
         const setting = issue.path[0] as keyof TenantConfig;
+        const notText = TEXT_SETTINGS.includes(setting) && typeof settings[setting] !== 'string';
         problems.set(
           setting,
-          setting in settings ? { kind: 'invalid', setting } : { kind: 'missing', setting },
+          setting in settings
+            ? { kind: 'invalid', setting, ...(notText ? { notText: true as const } : {}) }
+            : { kind: 'missing', setting },
         );
       }
     }

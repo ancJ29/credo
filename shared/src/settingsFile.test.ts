@@ -119,9 +119,10 @@ describe('a settings file read', () => {
     expect(refusedWith(text({ ...good, version: '1' }))).toEqual([
       { kind: 'version', version: '"1"' },
     ]);
-    expect(refusedWith(text({ ...good, version: undefined }))).toEqual([
-      { kind: 'version', version: 'undefined' },
-    ]);
+  });
+
+  it('a file with no version at all is not a settings file, never told as a format named undefined', () => {
+    expect(refusedWith(text({ ...good, version: undefined }))).toEqual([{ kind: 'not-settings' }]);
   });
 
   it('a required setting left out is missing, each named, all at once, in the schema’s order', () => {
@@ -163,6 +164,21 @@ describe('a settings file read', () => {
         'description',
       ].map((setting) => ({ kind: 'invalid', setting })),
     );
+  });
+
+  it('a name, formatted name or description that is no text at all says so, apart from one that is only too long or empty', () => {
+    expect(
+      refusedWith(withSettings({ ...config, name: 5, formattedName: null, description: 7 })),
+    ).toEqual(
+      ['name', 'formattedName', 'description'].map((setting) => ({
+        kind: 'invalid',
+        setting,
+        notText: true,
+      })),
+    );
+    expect(refusedWith(withSettings({ ...config, name: '' }))).toEqual([
+      { kind: 'invalid', setting: 'name' },
+    ]);
   });
 
   it('the languages are checked as a whole whenever each parses alone: none, one twice, a default not among them', () => {
