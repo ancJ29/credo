@@ -1320,7 +1320,10 @@ describe('the customers and the products on a phone', () => {
       atWidth('phone');
       openApp(`/${kind}`);
 
-      await screen.findByRole('link', { name: words.lists[kind].newButton });
+      // The list is drawn, so the page's whole phone form is there to be read.
+      await screen.findByRole('button', {
+        name: new RegExp(`^${(kind === 'customers' ? DEMO_CUSTOMERS : DEMO_PRODUCTS)[0].name}`),
+      });
       expect(screen.queryByRole('link', { name: words.lists.import })).toBeNull();
       expect(screen.queryByRole('button', { name: words.common.copyRefresh })).toBeNull();
     },
