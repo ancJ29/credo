@@ -7,7 +7,7 @@
 # /tmp/claude-<uid>/test-run.lock and logs/ are never read or written. The ticks are one second (QUEUE_TICK, QUEUE_POLL).
 # Every process it starts ends inside it: each runner is stopped or ends by itself, the stand-in gates' sleeps end with
 # their group, and the end checks that none is left. ops/test.sh runs it as one section; it also runs alone.
-# Expected length: about 80 seconds (measured 2026-12-01: 80, 78 with a 289-character TMPDIR), 167 checks.
+# Expected length: about 100 seconds (80 before the demo watcher cases, measured 2026-12-01; the full file 2026-12-05), 183 checks; CQ_TEST_ONLY=demo runs the demo watcher cases alone, about 20 seconds.
 # shellcheck disable=SC2012,SC2030,SC2031,SC2059 # file names the test itself made; the subshells set their own queue folder; put's format is the test's own
 set -uo pipefail
 OPS_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
