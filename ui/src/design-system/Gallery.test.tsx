@@ -1438,6 +1438,9 @@ describe('Gallery', () => {
       ).toBeDefined();
       fireEvent.click(unset.getByRole('button', { name: words.staff.filterButton }));
       const drawer = within(unset.getByRole('dialog', { name: words.staff.filterDrawerTitle }));
+      // the count follows the draft: the locked side is one person, a department two
+      fireEvent.click(drawer.getAllByRole('radio').at(-1)!);
+      expect(drawer.getByRole('button', { name: /^(Show|Xem) 1/ })).toBeDefined();
       fireEvent.click(drawer.getAllByRole('radio')[1]);
       fireEvent.click(drawer.getByRole('button', { name: /^(Show|Xem)/ }));
       await waitFor(() => expect(unset.queryByRole('dialog')).toBeNull());
@@ -1479,6 +1482,12 @@ describe('Gallery', () => {
       expect(menu.queryByRole('dialog')).toBeNull();
       fireEvent.click(menu.getByRole('button', { name: SAMPLES.vi.person }));
       expect(menu.getByRole('dialog', { name: SAMPLES.vi.person })).toBeDefined();
+      // the text-size row above the acts: a press chooses a size
+      fireEvent.click(menu.getByText(DICTIONARIES.vi.user.textSizes.large));
+      expect(
+        menu.getByRole<HTMLInputElement>('radio', { name: DICTIONARIES.vi.user.textSizes.large })
+          .checked,
+      ).toBe(true);
       fireEvent.click(menu.getByRole('button', { name: words.parts.close }));
       await waitFor(() => expect(menu.queryByRole('dialog')).toBeNull());
     });
@@ -3003,6 +3012,15 @@ describe('Gallery', () => {
     expect(phone.queryAllByRole('heading', { level: 3 })).toHaveLength(0);
     expect(phone.queryByText(/0901 234 567/)).toBeNull();
     expect(phone.getByRole('button', { name: 'An Nguyen' })).toBeDefined();
+    // the search box types, and the drawer opens, holds a draft and applies it
+    fireEvent.change(phone.getByRole('textbox', { name: en.staff.search }), {
+      target: { value: 'an' },
+    });
+    expect(phone.getByRole<HTMLInputElement>('textbox').value).toBe('an');
+    fireEvent.click(phone.getByRole('button', { name: new RegExp(`^${en.staff.filterButton}`) }));
+    const drawer = within(phone.getByRole('dialog', { name: en.staff.filterDrawerTitle }));
+    fireEvent.click(drawer.getAllByRole('radio')[1]);
+    fireEvent.click(drawer.getByRole('button', { name: /^Show/ }));
   });
 
   it('236 case 7: the form page draws blocks of fields, a field’s refusal on the field and a whole form’s above, one main at the foot, the made state', () => {
