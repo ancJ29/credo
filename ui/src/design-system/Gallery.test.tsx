@@ -1439,6 +1439,8 @@ describe('Gallery', () => {
       fireEvent.click(unset.getByRole('button', { name: words.staff.filterButton }));
       const drawer = within(unset.getByRole('dialog', { name: words.staff.filterDrawerTitle }));
       // the count follows the draft: the locked side is one person, a department two
+      fireEvent.click(drawer.getAllByRole('radio')[1]);
+      expect(drawer.getByRole('button', { name: /^(Show|Xem) 2/ })).toBeDefined();
       fireEvent.click(drawer.getAllByRole('radio').at(-1)!);
       expect(drawer.getByRole('button', { name: /^(Show|Xem) 1/ })).toBeDefined();
       fireEvent.click(drawer.getAllByRole('radio')[1]);
