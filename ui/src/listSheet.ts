@@ -49,7 +49,7 @@ const productShown = (
 });
 
 /** What each list shows and takes: the columns of its file in the template's order, the ones every
- * row needs, the ones the page shows and the preview shows beside the code and the name. `load`
+ * row needs, the ones the page shows, the ones its search reads and the preview shows beside the code and the name. `load`
  * reads the list fresh, as the import page needs its codes; `cells` makes the same cells of the list's
  * copy, which the list page draws; `send` is the list's import call. */
 export const LISTS = {
@@ -57,6 +57,7 @@ export const LISTS = {
     columns: ['code', 'name', 'phone', 'address', 'note'],
     needed: ['code', 'name'],
     shown: ['code', 'name', 'phone', 'address'],
+    searched: ['code', 'name', 'phone', 'address'],
     preview: ['phone'],
     load: async (api: Api): Promise<Shown[]> => (await api.listCustomers()).map(customerShown),
     cells: (data: CopyData['customers']): Shown[] =>
@@ -67,6 +68,7 @@ export const LISTS = {
     columns: ['code', 'name', 'unit', 'price', 'stocked', 'note'],
     needed: ['code', 'name', 'unit', 'price'],
     shown: ['code', 'name', 'unit', 'price', 'stocked'],
+    searched: ['code', 'name', 'unit'],
     preview: ['unit', 'price', 'stocked'],
     load: async (api: Api, language: Language): Promise<Shown[]> =>
       (await api.listProducts()).map((product) => productShown(product, language)),

@@ -5,11 +5,10 @@ import {
   type Language,
   type StaffSetup,
   type UnitLink,
-  normalisePhone,
-  folded,
 } from '@credo/shared';
 import { readState, STATE_KEY, textOf, writeState } from './addressState';
 import { formulaHolds, parseFormula } from './formula';
+import { holdsTyped } from './listSearch';
 import { ownValueShown } from './ownValue';
 import { PAGE_SIZE, type PageSize } from './design-system/tokens';
 import { pageOf, sizeOf } from './paging';
@@ -226,16 +225,7 @@ export function matches(person: Employee, criteria: Criteria, shown: Shown) {
       return false;
     }
   }
-  const text = folded(wordsShown(person, shown).join(' '));
-  // A phone is found by its digits from any typed form: "0912 345", "0912-345" and "+84912" all match.
-  const phone = normalisePhone(phoneOf(person));
-  return folded(criteria.q)
-    .split(/\s+/)
-    .filter(Boolean)
-    .every((word) => {
-      const digits = /^[+()\-.\d]+$/.test(word) ? normalisePhone(word) : '';
-      return text.includes(word) || (digits !== '' && phone.includes(digits));
-    });
+  return holdsTyped(criteria.q, wordsShown(person, shown), phoneOf(person));
 }
 
 /** Whether a field takes a list of values (a choice or a text) or a formula (a date or a number). */
