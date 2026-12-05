@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DEMO_CUSTOMERS, DEMO_PRODUCTS } from '@credo/shared/demo';
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { openApp, type Spied } from '../../../tests/open';
 import { atWidth } from '../../../tests/width';
 import { type CustomerDoc, type ProductDoc, normalisePhone, phoneShown } from '@credo/shared';
@@ -1304,18 +1304,46 @@ describe('the lists open from a copy the browser keeps', () => {
 
 describe('the customers and the products on a phone', () => {
   it.each(['customers', 'products'] as const)(
-    'The title row’s plus adds a record of %s for whoever may edit orders, and no import or refresh is drawn',
+    'The title row’s plus adds a record of %s for whoever may edit orders',
     async (kind) => {
       atWidth('phone');
       openApp(`/${kind}`, { as: 'EMP-0001' });
 
       const add = await screen.findByRole('link', { name: words.lists[kind].newButton });
       expect(add.getAttribute('href')).toBe(`/${kind}/new`);
-      expect(screen.queryByRole('link', { name: words.lists.import })).toBeNull();
-      expect(screen.queryByRole('button', { name: words.common.copyRefresh })).toBeNull();
-      expect(screen.queryByTestId('copy-age')).toBeNull();
     },
   );
+
+  it.each(['customers', 'products'] as const)(
+    'No import and no refresh icon are drawn on a phone for the root, who imports from 768',
+    async (kind) => {
+      atWidth('phone');
+      openApp(`/${kind}`);
+
+      await screen.findByRole('link', { name: words.lists[kind].newButton });
+      expect(screen.queryByRole('link', { name: words.lists.import })).toBeNull();
+      expect(screen.queryByRole('button', { name: words.common.copyRefresh })).toBeNull();
+    },
+  );
+
+  it('The copy’s age is drawn on a phone only when it tells something: not on a fresh copy, and a minute old it is', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      atWidth('phone');
+      openApp('/customers');
+
+      await screen.findByRole('button', { name: DEMO_CUSTOMERS[0].name });
+      expect(screen.queryByTestId('copy-age')).toBeNull();
+
+      await act(() => vi.advanceTimersByTimeAsync(2 * 60_000));
+
+      expect(screen.getByTestId('copy-age').textContent).toBe(
+        words.common.copyMinutes.replace('{{count}}', '2'),
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 
   it('The plus is not drawn for whoever may not edit orders', async () => {
     atWidth('phone');
