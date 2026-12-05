@@ -9,19 +9,21 @@ export function ListTitleRow({
   add,
 }: {
   title: string;
-  add: { label: string; to?: string; onClick?: () => void };
+  add?: { label: string; to?: string; onClick?: () => void };
 }) {
   return (
     <TitleRow
       title={title}
       acts={
-        <IconAction
-          accent
-          to={add.to}
-          onClick={add.onClick}
-          label={add.label}
-          icon={<IconPlus size={ICON_SIZES.bar} aria-hidden />}
-        />
+        add && (
+          <IconAction
+            accent
+            to={add.to}
+            onClick={add.onClick}
+            label={add.label}
+            icon={<IconPlus size={ICON_SIZES.bar} aria-hidden />}
+          />
+        )
       }
     />
   );

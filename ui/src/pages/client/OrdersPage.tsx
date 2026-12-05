@@ -14,6 +14,7 @@ import { useMoney } from '../../parts/OrderParts';
 import { StatusBadge } from '../../components/atoms/StatusBadge';
 import { type PageProps, useLoad } from '../../page';
 import { ActionButton } from '../../components/atoms/ActionButton';
+import { ListTitleRow } from '../../parts/ListTitleRow';
 import { PageHeader } from '../../components/organisms/PageHeader';
 
 /** The last `weeks` weeks of orders ending today, newest first: each week is one call, since the
@@ -40,37 +41,52 @@ export function OrdersPage(page: PageProps) {
   const rows: Order[] = loaded.data ?? [];
   const from = addDays(page.today(), 1 - weeks * ORDER_LIST_DAYS);
 
+  /** The orders as one group a day, in the list's order (newest first), each titled by its day and its count; a row says its total and, once sent, its driver (the day is the group's). */
+  const dayGroups = () => {
+    const days = new Map<string, Order[]>();
+    for (const order of rows) days.set(order.day, [...(days.get(order.day) ?? []), order]);
+    return [...days].map(([day, orders]) => ({
+      key: day,
+      title: `${shownDay(day, language)} · ${orders.length}`,
+      rows: orders.map((order) => ({
+        key: order.id,
+        name: `${order.number} · ${order.customer.name}`,
+        line: [money(order.total), order.request?.driver.name].filter(Boolean).join(' · '),
+        tag: <StatusBadge status={order.state} />,
+        onOpen: () => void navigate(`/orders/${order.day}/${order.id}`),
+      })),
+    }));
+  };
+
   return (
     <Stack gap="lg">
-      <PageHeader
-        title={t('nav.orders')}
-        actions={
-          can(page.user, 'orders.canEdit') && (
-            <ActionButton meaning="main" to="/orders/new">
-              {t('orders.new')}
-            </ActionButton>
-          )
-        }
-      />
-      <Text c="dimmed">{t('orders.since', { day: shownDay(from, language) })}</Text>
+      {phone ? (
+        <ListTitleRow
+          title={t('nav.orders')}
+          add={
+            can(page.user, 'orders.canEdit')
+              ? { label: t('orders.new'), to: '/orders/new' }
+              : undefined
+          }
+        />
+      ) : (
+        <PageHeader
+          title={t('nav.orders')}
+          actions={
+            can(page.user, 'orders.canEdit') && (
+              <ActionButton meaning="main" to="/orders/new">
+                {t('orders.new')}
+              </ActionButton>
+            )
+          }
+        />
+      )}
+      {!phone && <Text c="dimmed">{t('orders.since', { day: shownDay(from, language) })}</Text>}
       <Loaded status={loaded.status} onRetry={loaded.reload}>
         {rows.length === 0 ? (
           <PageState state="empty">{t('orders.empty')}</PageState>
         ) : phone ? (
-          <GroupedList
-            groups={[
-              {
-                key: 'orders',
-                rows: rows.map((order) => ({
-                  key: order.id,
-                  name: `${order.number} · ${order.customer.name}`,
-                  line: `${money(order.total)} · ${shownDay(order.day, language)}`,
-                  tag: <StatusBadge status={order.state} />,
-                  onOpen: () => void navigate(`/orders/${order.day}/${order.id}`),
-                })),
-              },
-            ]}
-          />
+          <GroupedList groups={dayGroups()} />
         ) : (
           <TableScroll>
             <Table highlightOnHover>
