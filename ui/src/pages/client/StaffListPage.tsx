@@ -58,6 +58,7 @@ import { actsOf, type PersonAct } from '../../staffActs';
 import { usePull } from '../../usePull';
 import { saveStaffTemplate } from '../../staffTemplate';
 import { ownValueShown } from '../../ownValue';
+import { ValueBadge } from '../../components/atoms/ValueBadge';
 import { callHref, phoneOf, shortNameShown, unitName } from '../../staffNames';
 import {
   BLANK,
@@ -206,9 +207,14 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
         ...(phone ? [phoneShown(phone)] : []),
       ],
       cells: [
-        [department, position].filter((unit) => unit !== null),
+        <Group key="units" gap={6} wrap="wrap">
+          {[department, position].map((unit) => unit && <ValueBadge key={unit} value={unit} />)}
+        </Group>,
         phoneShown(phone),
-        ...columns.map((field) => ownValueShown(field, person.extra[field.key], language) || '—'),
+        ...columns.map((field) => {
+          const shown = ownValueShown(field, person.extra[field.key], language);
+          return field.kind === 'choice' && shown ? <ValueBadge value={shown} /> : shown || '—';
+        }),
       ],
       status: may.switch ? (
         <StatusSwitch name={person.name} on={!person.archived} onPress={act(person.id, 'switch')} />
@@ -240,13 +246,20 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
         lead: fields.avatar ? (
           <PersonAvatar name={person.name} letters={avatarLetters(person.name)} place="list" />
         ) : undefined,
-        // The department, then the position; each missing one is its placeholder, in italic.
+        // The department, then the position, each a badge; a missing one is its placeholder, in italic.
         line: (
-          <>
-            {department ?? <Placeholder inline>{t('staff.noDepartment')}</Placeholder>}
-            {' · '}
-            {position ?? <Placeholder inline>{t('staff.noPosition')}</Placeholder>}
-          </>
+          <Group component="span" gap={6} wrap="nowrap">
+            {department ? (
+              <ValueBadge value={department} />
+            ) : (
+              <Placeholder inline>{t('staff.noDepartment')}</Placeholder>
+            )}
+            {position ? (
+              <ValueBadge value={position} />
+            ) : (
+              <Placeholder inline>{t('staff.noPosition')}</Placeholder>
+            )}
+          </Group>
         ),
         // The phone's row opens the person's page, and a left swipe shows the acts to whom may.
         acts: [

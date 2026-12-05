@@ -67,6 +67,20 @@ const RED: MantineColorsTuple = [
   '#7f1d1d',
 ];
 
+/** Brown, which Mantine lacks: a value's tone (`VALUE_TONES` in `tokens.ts`) is picked from it among the other hues. */
+const BROWN: MantineColorsTuple = [
+  '#faf3ee',
+  '#efe0d3',
+  '#e0c4ab',
+  '#cfa282',
+  '#bf8660',
+  '#a96d46',
+  '#8f5636',
+  '#744229',
+  '#5b331f',
+  '#432415',
+];
+
 /** The header's ground, the brand's gradient over the shades the rule picks (`--credo-header-gradient`, written by `credoVariables`): the header, the sign-in band and the buttons beside it. */
 export const BRAND_GRADIENT = 'var(--credo-header-gradient)';
 
@@ -146,7 +160,7 @@ export const themeOf = (colour: string, nothingFound = '') => {
   const before = beforeOf(shades, 'filled');
   const changes = filled.ink !== before.ink || filled.span.join() !== before.span.join();
   return createTheme({
-    colors: { brand: shades, neutral: NEUTRAL, gray: GRAY, green: GREEN, red: RED },
+    colors: { brand: shades, neutral: NEUTRAL, gray: GRAY, green: GREEN, red: RED, brown: BROWN },
     primaryColor: 'brand',
     // The main colour at shade 6; shade 7 stays the company's colour itself.
     primaryShade: TOKENS.primaryShade,

@@ -240,3 +240,35 @@ export const FRAME_VALUES = {
   /** The header's soft shadow below: the legacy's `base/src/components/app/MobileAppLayout.tsx#L167`. */
   'header-shadow': '0 2px 8px rgba(0, 0, 0, 0.08)',
 } as const;
+
+/** One tone of the value palette: a theme colour with its shade (`red.8`) as a solid fill, and the ink that reads on it (white on the dark ones, the theme's dark text on yellow). */
+export type ValueTone = { color: string; ink: string };
+
+const WHITE = 'var(--mantine-color-white)';
+const DARK = 'var(--credo-text)';
+
+/** The palette a value's tone is picked from: red, blue, yellow, green, orange and brown, two strong shades of each so neighbouring values differ. */
+export const VALUE_TONES: readonly ValueTone[] = [
+  { color: 'red.7', ink: WHITE },
+  { color: 'red.9', ink: WHITE },
+  { color: 'blue.7', ink: WHITE },
+  { color: 'blue.9', ink: WHITE },
+  { color: 'yellow.5', ink: DARK },
+  { color: 'yellow.7', ink: DARK },
+  { color: 'green.7', ink: WHITE },
+  { color: 'green.9', ink: WHITE },
+  { color: 'orange.8', ink: WHITE },
+  { color: 'orange.9', ink: WHITE },
+  { color: 'brown.6', ink: WHITE },
+  { color: 'brown.8', ink: WHITE },
+];
+
+/** The tone a value always gets: a stable string hash (FNV-1a over the value's UTF-16 units), so the same value is the same tone in every session and on every device. */
+export function hashFrom(value: string): ValueTone {
+  let hash = 0x811c9dc5;
+  for (let at = 0; at < value.length; at += 1) {
+    hash ^= value.charCodeAt(at);
+    hash = Math.imul(hash, 0x01000193) >>> 0;
+  }
+  return VALUE_TONES[hash % VALUE_TONES.length];
+}

@@ -16,6 +16,7 @@ import { Sheet, type SheetAct, type SheetSection } from '../components/organisms
 import { ICON_SIZES } from '../design-system/tokens';
 import { shownDay } from '../day';
 import { ownValueShown } from '../ownValue';
+import { ValueLine } from '../components/atoms/ValueBadge';
 import type { PageProps } from '../page';
 import { actsOf } from '../staffActs';
 import {
@@ -121,6 +122,7 @@ export function QuickView({
             fields: customFields.map((field) => ({
               label: field.label[language],
               value: ownValueShown(field, employee.extra[field.key], language),
+              badge: field.kind === 'choice',
             })),
           },
         ]
@@ -154,14 +156,15 @@ export function QuickView({
       }
       title={employee.name}
       tags={<StatusBadge status={employee.archived ? 'inactive' : 'active'} />}
-      line={[
-        shortNameShown(employee),
-        employee.code,
-        unitName(employee.department, setup.departments),
-        unitName(employee.position, setup.positions),
-      ]
-        .filter(Boolean)
-        .join(' · ')}
+      line={
+        <ValueLine
+          text={[shortNameShown(employee), employee.code].filter(Boolean).join(' · ')}
+          values={[
+            unitName(employee.department, setup.departments),
+            unitName(employee.position, setup.positions),
+          ]}
+        />
+      }
       acts={[
         ...(may.edit
           ? [act('edit', t('person.edit'), <IconPencil size={ICON_SIZES.button} />)]

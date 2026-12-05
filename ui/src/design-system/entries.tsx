@@ -114,6 +114,7 @@ import {
   OpenableRowStates,
   RowListStates,
   PersonAvatarStates,
+  ValueBadgeStates,
   PhotoPreviewStates,
   FoldStates,
   QrCodeStates,
@@ -806,7 +807,7 @@ export const ENTRIES: Entry[] = [
     description:
       'The shell of a page: a way back above, its heading with the record’s status chip and what acts on it beside, then its body, drawn only when its data is ready.',
     props:
-      "title: string · actions?: ReactNode · status: 'loading' | 'failed' | 'ready' · onRetry?: () => void · back?: WayBack · recordStatus?: Status · subtitle?: string · lead?: ReactNode · tags?: ReactNode · children: ReactNode",
+      "title: string · actions?: ReactNode · status: 'loading' | 'failed' | 'ready' · onRetry?: () => void · back?: WayBack · recordStatus?: Status · subtitle?: ReactNode · lead?: ReactNode · tags?: ReactNode · children: ReactNode",
     useWhen: ['A signed-in page loads its data and shows it under its title.'],
     dontUseWhen: [
       'A page before sign-in: that is DoorCard’s.',
@@ -1358,6 +1359,25 @@ export const ENTRIES: Entry[] = [
     ],
     instead: 'StatusBadge',
     states: TagStates,
+  },
+  {
+    group: 'Atoms',
+    name: 'ValueBadge',
+    kind: 'Marks',
+    description:
+      'A value of a record (a department, a position, a choice field’s option) as a small solid chip. Its tone is made from the value alone, one stable hash over one palette of red, blue, yellow, green, orange and brown, so the same value is the same tone in every list, page and session; its word is never cut, and it takes the height of the line it stands in.',
+    props: 'value: string',
+    useWhen: [
+      'A department, a position or a choice field’s value is shown as a value, in a row’s line, a table’s cell, a record’s head or its fields.',
+    ],
+    dontUseWhen: [
+      'A missing value: that is Placeholder’s, in italic.',
+      'A record’s status: that is StatusBadge’s.',
+      'A word that marks a person or a setting, as a colleague’s “you”: that is Tag’s.',
+      'A filter’s choice or a select’s option: they stay plain words.',
+    ],
+    instead: 'Tag',
+    states: ValueBadgeStates,
   },
   {
     group: 'Atoms',
@@ -2390,7 +2410,7 @@ export const ENTRIES: Entry[] = [
     description:
       "A page's heading, with what acts on the page beside it. A record's status is a chip beside the title, and a subtitle the line under it, dimmed and close to it; a record's picture (`lead`) stands before the title and its tags (`tags`) after it, before the chip. The title, its tags, its chip and its line are one block and the acts another, which wraps under the whole block where the width runs out, so a wrap never splits the title from its line. On a phone the acts are one row below the block (or, given `actsBeside`, beside the title where the words fit whole, and under it only where they do not), and a record's picture stays at the left of its words.",
     props:
-      'title: string · actions?: ReactNode · status?: Status · subtitle?: string · lead?: ReactNode · tags?: ReactNode · actsBeside?: boolean · back?: WayBack · phoneAct?: ReactNode · titleless?: boolean',
+      'title: string · actions?: ReactNode · status?: Status · subtitle?: ReactNode · lead?: ReactNode · tags?: ReactNode · actsBeside?: boolean · back?: WayBack · phoneAct?: ReactNode · titleless?: boolean',
     useWhen: ['A page opens with its title, and the actions that act on the whole page beside it.'],
     dontUseWhen: [
       "A section inside the page: that is SectionTitle's.",
