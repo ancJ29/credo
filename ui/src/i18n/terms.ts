@@ -32,6 +32,7 @@ export const TERMS: Term[] = [
       { at: 'lists.customers', why: "a company's own customers, their list and import" },
       { at: 'orders.customer', why: "an order's customer, its column" },
       { at: 'orders.chooseCustomer', why: "an order's customer, the choice" },
+      { at: 'orders.searchPlaceholder', why: "an order's customer, the search box's hint" },
     ],
   },
   {
