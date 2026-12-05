@@ -38,7 +38,6 @@ const props: Parameters<typeof Settings>[0] = {
   status: 'ready',
   group: 'staff',
   config,
-  code: 'minh-phat',
   outcome: null,
   saving: false,
   onSave: vi.fn(),

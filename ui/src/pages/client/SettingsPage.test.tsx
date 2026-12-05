@@ -39,7 +39,6 @@ describe('a save the BFF refuses on the settings page', () => {
       <SettingsPage
         api={api}
         doc={doc}
-        code="minh-phat"
         onDoc={vi.fn()}
         onSignedOut={onSignedOut}
         onForbidden={onForbidden}
@@ -74,7 +73,6 @@ describe('a picture saved at its choice on the settings page', () => {
       <SettingsPage
         api={api as Api}
         doc={at}
-        code="minh-phat"
         onDoc={onDoc}
         onSignedOut={vi.fn()}
         onForbidden={vi.fn()}
@@ -116,7 +114,6 @@ describe('a picture saved at its choice on the settings page', () => {
       <SettingsPage
         api={{ savePicture } as unknown as Api}
         doc={held}
-        code="minh-phat"
         onDoc={vi.fn()}
         onSignedOut={vi.fn()}
         onForbidden={vi.fn()}
@@ -163,7 +160,6 @@ describe('a picture saved at its choice on the settings page', () => {
       <SettingsPage
         api={{ savePicture } as unknown as Api}
         doc={doc}
-        code="minh-phat"
         onDoc={vi.fn()}
         onSignedOut={onSignedOut}
         onForbidden={vi.fn()}
@@ -198,7 +194,6 @@ describe('the settings page by its address', () => {
           <SettingsPage
             api={api as Api}
             doc={doc}
-            code="minh-phat"
             onDoc={onDoc}
             onSignedOut={vi.fn()}
             onForbidden={vi.fn()}
@@ -291,7 +286,6 @@ describe('the settings page by its address', () => {
           <SettingsPage
             api={api}
             doc={held}
-            code="minh-phat"
             onDoc={setHeld}
             onSignedOut={vi.fn()}
             onForbidden={vi.fn()}
@@ -343,7 +337,6 @@ describe('the settings page by its address', () => {
           <SettingsPage
             api={api}
             doc={held}
-            code="minh-phat"
             onDoc={setHeld}
             onSignedOut={vi.fn()}
             onForbidden={vi.fn()}
@@ -392,7 +385,6 @@ describe('what the form holds while the stored settings change under it', () => 
           <SettingsPage
             api={api as Api}
             doc={stored}
-            code="minh-phat"
             onDoc={setStored}
             onSignedOut={vi.fn()}
             onForbidden={vi.fn()}

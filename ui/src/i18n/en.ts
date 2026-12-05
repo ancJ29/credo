@@ -154,10 +154,6 @@ export const en = {
       languages: {
         name: 'Languages',
       },
-      file: {
-        name: 'Settings file',
-        purpose: 'Copy the settings as a JSON file, or import one',
-      },
       staff: {
         name: 'Staff',
         purpose: 'Departments, positions, and custom fields',

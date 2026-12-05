@@ -19,7 +19,6 @@ import {
   WHITE_ICONS,
 } from './fixtures';
 import type { TenantConfig } from '@credo/shared';
-import { DEMO_CODE } from '@credo/shared/demo';
 
 /** The mock's handlers do nothing: no screen here calls a service. */
 /* v8 ignore next -- untested: an inert handler, no behaviour to check */
@@ -70,7 +69,6 @@ const settings = (
       status="ready"
       group="branding"
       config={config}
-      code={DEMO_CODE}
       outcome={null}
       saving={false}
       onSave={inert}

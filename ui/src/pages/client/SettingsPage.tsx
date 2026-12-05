@@ -9,8 +9,6 @@ import { type GroupId, groupAt, SAVED_SHOWN_MS, settingsAddress } from '../../se
 type Props = {
   api: Api;
   doc: ConfigDoc;
-  /** The company's code: what a file of its settings is named for. */
-  code: string;
   /** The settings now stored, after a save or a reload: the whole app draws from them. */
   onDoc: (doc: ConfigDoc) => void;
   onSignedOut: () => void;
@@ -22,7 +20,7 @@ type Props = {
 
 /** Settings wired to the BFF: a save sends the version it was read at, and an outcome that is
  * not "saved" keeps what was typed. */
-export function SettingsPage({ api, doc, code, onDoc, onSignedOut, onForbidden, apart }: Props) {
+export function SettingsPage({ api, doc, onDoc, onSignedOut, onForbidden, apart }: Props) {
   const [status, setStatus] = useState<'loading' | 'failed' | 'ready'>('ready');
   const { pathname } = useLocation();
   const group = groupAt(pathname)?.id ?? null;
@@ -109,7 +107,6 @@ export function SettingsPage({ api, doc, code, onDoc, onSignedOut, onForbidden, 
       status={status}
       group={group}
       config={doc.config}
-      code={code}
       outcome={ended?.group === group ? ended.kind : null}
       saving={saving !== null && saving.group === group}
       onSave={(config) => void save(config)}

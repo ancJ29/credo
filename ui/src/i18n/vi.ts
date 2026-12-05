@@ -153,10 +153,6 @@ export const vi: Dictionary = {
       languages: {
         name: 'Ngôn ngữ',
       },
-      file: {
-        name: 'Tệp cài đặt',
-        purpose: 'Sao chép cài đặt ra tệp JSON, hoặc nhập từ tệp',
-      },
       staff: {
         name: 'Nhân viên',
         purpose: 'Phòng ban, vị trí và trường tùy chỉnh',

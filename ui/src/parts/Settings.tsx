@@ -26,7 +26,6 @@ import {
   isApart,
   isDirty,
   isSaved,
-  isWhole,
   type SavedGroup,
   settingsAddress,
   withGroup,
@@ -40,8 +39,6 @@ type Props = {
   status: 'loading' | 'failed' | 'ready';
   /** The stored settings. */
   config: TenantConfig;
-  /** The company's code: what a file of its settings is named for. */
-  code: string;
   /** How the last save ended; a save over a newer one is a conflict. */
   outcome: 'saved' | 'failed' | 'refused' | 'conflict' | null;
   saving: boolean;
@@ -95,7 +92,6 @@ function SettingsForm({
   setDraft,
   group,
   config,
-  code,
   outcome,
   saving,
   onSave,
@@ -255,8 +251,6 @@ function SettingsForm({
       />
       {isSaved(found) ? (
         savedPage(found)
-      ) : isWhole(found) ? (
-        <found.page config={config} code={code} />
       ) : (
         <PageState state="empty">
           {t('settings.comingText', { group: name.toLocaleLowerCase() })}

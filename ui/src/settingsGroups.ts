@@ -4,7 +4,6 @@ import {
   IconBox,
   IconBuilding,
   IconClipboardList,
-  IconFileSettings,
   IconLanguage,
   IconTruckDelivery,
   IconUsers,
@@ -12,12 +11,11 @@ import {
 import type { TFunction } from 'i18next';
 import type { ComponentType } from 'react';
 import { paletteOfColour } from './design-system/palettes';
-import type { GroupPageProps, WholePageProps } from './groupPage';
+import type { GroupPageProps } from './groupPage';
 import { LANGUAGE_NAMES } from './i18n';
 import type { PageProps } from './page';
 import { BrandingPage } from './parts/BrandingPage';
 import { LanguagesPage } from './parts/LanguagesPage';
-import { SettingsFile } from './parts/SettingsFile';
 import { StaffSettings } from './parts/StaffSettings';
 
 /** The fields of the stored settings a group saves, each with the word that names it in the save bar. */
@@ -44,8 +42,6 @@ type Common = {
   /** The heading of the landing the group sits under. */
   section: 'company' | 'business';
   icon: typeof IconBox;
-  /** Whether the card says what the group is for, in the word `settings.group.<id>.purpose`. */
-  purpose?: true;
 };
 
 /** A group that holds real settings: the fields it saves, its page, its card's line, and what makes its values savable. */
@@ -69,12 +65,6 @@ type ApartGroup = Common & {
   status: 'apart';
   page: ComponentType<PageProps>;
   allowed: (user: UserView) => boolean;
-};
-
-/** A group that takes the company's settings whole, as a file: its page is given the stored settings and the company's code, and holds nothing to save by the form's bar. */
-type WholeGroup = Common & {
-  status: 'whole';
-  page: ComponentType<WholePageProps>;
 };
 
 /** A group still to come: its card and its page say so. */
@@ -130,18 +120,9 @@ export const GROUPS = [
     problem: (draft) => (languagesAreValid(draft) ? null : 'settings.languagesRequired'),
   },
   {
-    id: 'file',
-    section: 'company',
-    icon: IconFileSettings,
-    status: 'whole',
-    page: SettingsFile,
-    purpose: true,
-  },
-  {
     id: 'staff',
     section: 'business',
     icon: IconUsers,
-    purpose: true,
     status: 'apart',
     page: StaffSettings,
     // Units carry permissions, which only the root gives.
@@ -151,7 +132,7 @@ export const GROUPS = [
   { id: 'deliveries', section: 'business', icon: IconTruckDelivery, status: 'coming' },
   { id: 'customers', section: 'business', icon: IconAddressBook, status: 'coming' },
   { id: 'products', section: 'business', icon: IconBox, status: 'coming' },
-] as const satisfies readonly (ReadyGroup | ApartGroup | WholeGroup | ComingGroup)[];
+] as const satisfies readonly (ReadyGroup | ApartGroup | ComingGroup)[];
 
 export type SettingsGroup = (typeof GROUPS)[number];
 export type GroupId = SettingsGroup['id'];
@@ -176,12 +157,6 @@ type ApartGroupOf = Extract<SettingsGroup, { status: 'apart' }>;
 
 /** Whether a group keeps its own record. */
 export const isApart = (group: SettingsGroup): group is ApartGroupOf => group.status === 'apart';
-
-/** A group that takes the settings whole. */
-type WholeGroupOf = Extract<SettingsGroup, { status: 'whole' }>;
-
-/** Whether a group takes the settings whole. */
-export const isWhole = (group: SettingsGroup): group is WholeGroupOf => group.status === 'whole';
 
 /** Whether a group holds real settings. */
 export const isSaved = (group: SettingsGroup): group is SavedGroup => group.status === 'ready';
