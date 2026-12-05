@@ -163,6 +163,14 @@ export const en = {
       customers: { name: 'Customers' },
       products: { name: 'Products' },
     },
+    file: {
+      copyTitle: 'Copy the settings',
+      copyLine:
+        "The company's name, description, color, layout and languages in one JSON file, without images. The same settings always give the same file, so a diff tool shows only what changed.",
+      download: 'Download .json',
+      copy: 'Copy',
+      copyAbout: 'the settings as JSON',
+    },
     formattedNameAdvanced: 'Formatted name (advanced)',
     picturesNote: 'Images save as soon as you choose them',
     pictureChoose: 'Choose image',
@@ -322,6 +330,13 @@ export const en = {
     boxSweeping: '{{box}} · cleaning up {{from}}',
     deleteCompany: 'Delete company',
     deletePurpose: 'Permanently delete the company and all its data; cannot be undone',
+    sectionBrand: 'Brand and languages',
+    settingsFile: 'Settings file',
+    settingsFilePurpose:
+      "Copy the company's name, color, layout and languages as a JSON file, or import one",
+    settingsFileTitle: '{{name}} › Settings file',
+    settingsFileIntro:
+      "Copy {{name}}'s settings to another company, or bring another company's in here, instead of setting each one by hand.",
     unavailableStorage:
       'Web application is running, but the API cannot reach storage. Sign-in and edits are temporarily disabled.',
     unavailableBff:

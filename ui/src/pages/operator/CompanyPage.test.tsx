@@ -34,11 +34,12 @@ describe('one company’s settings, for the operator', () => {
     ).toBe('/operator/clients');
   });
 
-  it('draws the four headings in order, and the five cards each linking to its page', async () => {
+  it('draws five headings in order, “Brand and languages” first, and six cards, the settings file’s first, each linking to its page', async () => {
     open();
     await card(words.operator.methodsButton);
 
     expect(screen.getAllByRole('heading', { level: 3 }).map((one) => one.textContent)).toEqual([
+      words.operator.sectionBrand,
       words.operator.sectionSignIn,
       words.operator.sectionStaff,
       words.operator.sectionStorage,
@@ -46,6 +47,7 @@ describe('one company’s settings, for the operator', () => {
     ]);
     const base = `/operator/clients/${DEMO_CODE}`;
     for (const [name, purpose, path] of [
+      [words.operator.settingsFile, words.operator.settingsFilePurpose, 'settings-file'],
       [words.operator.methodsButton, words.operator.methodsPurpose, 'sign-in-methods'],
       [words.operator.rootPassword, words.operator.rootPurpose, 'root-password'],
       [words.operator.staffSwitches, words.operator.switchesPurpose, 'staff'],

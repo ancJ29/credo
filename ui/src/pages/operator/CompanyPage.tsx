@@ -43,7 +43,7 @@ function lineOf({ client, methods, switches }: Company, group: CompanyGroup, t: 
 /**
  * One company's settings from credo's side, at `/operator/clients/:code`: the company's name and
  * code, one line saying its own settings (brand, languages, departments, positions) are its root's,
- * and a card for each of the five groups credo sets, under four headings, each card saying what is
+ * and a card for each of the six groups credo sets, under five headings, each card saying what is
  * set now and opening its page. A record that does not read leaves its card's line out; the card
  * still opens its page. A code that is not in the list is said so, with the way back.
  */

@@ -1,5 +1,6 @@
 import {
   type ConfigDoc,
+  CREDO_COLOUR,
   drawIcon,
   type PictureKind,
   pngOf,
@@ -505,6 +506,9 @@ export function createFakeApi({
   const waitingSignUps = new Map<string, WaitingSignUp>(
     DEMO_SIGN_UPS.map((one) => [one.code, { ...one }]),
   );
+
+  /** Another client's settings, held for the tab's life: read as credo starts a client, under its name. */
+  const otherSettings = new Map<string, ConfigDoc>();
 
   /** Every client the operator's list shows: the data set's, then any made since the page loaded. */
   const clients = new Map<string, ClientListItem>(
@@ -1327,6 +1331,22 @@ export function createFakeApi({
         },
         (): SaveClientSignInMethodsResult => ({ kind: 'conflict', current: methodsOf(code) }),
       ),
+
+    getClientSettings: (code) =>
+      call('getClientSettings', () => {
+        if (!device.operatorAuthId()) throw signedOut();
+        const client = clients.get(code);
+        if (!client) throw notFound();
+        // The demo company's own are the ones its app wears; another client's are credo's start, under its name.
+        if (code === DEMO_CODE) return structuredClone(docNow());
+        const kept = otherSettings.get(code) ?? {
+          config: { ...DEMO_CONFIG, name: client.name, colour: CREDO_COLOUR },
+          version: 'v1',
+          pictures: docNow().pictures,
+        };
+        otherSettings.set(code, kept);
+        return structuredClone(kept);
+      }),
 
     saveStaffSetup: (next, readAt) =>
       call(

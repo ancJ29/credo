@@ -62,6 +62,7 @@ import {
   staffSetupDocSchema,
   staffSwitchesReplySchema,
   clientSignInMethodsReplySchema,
+  CREDO_COLOUR,
   STARTING_SIGN_IN_METHODS,
 } from '@credo/shared';
 import {
@@ -531,6 +532,13 @@ describe('the fake Api', () => {
       staffSwitchesReplySchema,
       switched.kind === 'saved' ? switched.doc : null,
     );
+    const hoaSen = await api.getClientSettings('hoa-sen');
+    parses('getClientSettings', configDocSchema, hoaSen);
+    expect(hoaSen.config.name).toBe(DEMO_CLIENTS.find((one) => one.code === 'hoa-sen')?.name);
+    expect(hoaSen.config.colour).toBe(CREDO_COLOUR);
+    // read again, it is the one the tab holds
+    expect(await api.getClientSettings('hoa-sen')).toEqual(hoaSen);
+    expect(await api.getClientSettings(DEMO_CODE)).toEqual(await api.getConfig());
     const methods = await api.getClientSignInMethods('hoa-sen');
     parses('getClientSignInMethods', clientSignInMethodsReplySchema, methods);
     const methodsSet = await api.setClientSignInMethods('hoa-sen', {
@@ -553,6 +561,7 @@ describe('the fake Api', () => {
     expect(Object.keys(api).sort()).toEqual(
       [
         'getConfig',
+        'getClientSettings',
         'signIn',
         'me',
         'passkeyOptions',
@@ -2711,6 +2720,8 @@ describe('the staff switches in the fake', () => {
       await status(noOperator.setStaffSwitches(DEMO_CODE, { switches: OFF, version: null })),
     ).toBe(401);
     expect(await status(api.getStaffSwitches('nobody'))).toBe(404);
+    expect(await status(noOperator.getClientSettings(DEMO_CODE))).toBe(401);
+    expect(await status(api.getClientSettings('nobody'))).toBe(404);
     expect(await status(api.setStaffSwitches('nobody', { switches: OFF, version: null }))).toBe(
       404,
     );

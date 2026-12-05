@@ -88,6 +88,7 @@ function setup(
     setStaffSwitches: vi.fn(() => Promise.reject(new ApiError(null))),
     getClientSignInMethods: vi.fn(() => Promise.reject(new ApiError(null))),
     setClientSignInMethods: vi.fn(() => Promise.reject(new ApiError(null))),
+    getClientSettings: vi.fn(() => Promise.reject(new ApiError(null))),
     ...staffCalls,
     listClients: vi.fn(() => Promise.resolve(CLIENTS)),
     operatorServices: vi.fn(() => Promise.reject(new ApiError(null))),
