@@ -149,13 +149,14 @@ describe('Rows 4, 5, 6, 13 and 14: Delivered', () => {
 
   it('Asking the photo’s address logs the request as it stands, so the history line can name its number, and holds neither the photo’s name nor its address', async () => {
     const logged: ActivityEntry[] = [];
-    const none = async () => ({ entries: [], next: null });
+    const none = () => Promise.resolve({ entries: [], next: null });
     const activity: ActivityClient = {
-      mintToken: async () => 'token',
+      mintToken: () => Promise.resolve('token'),
       readTarget: none,
       readActor: none,
-      log: async (entries) => {
+      log: (entries) => {
         logged.push(...entries);
+        return Promise.resolve();
       },
     };
     const d = await deliveryTenant({ activity });

@@ -40,7 +40,7 @@ describe('the demo company’s history', () => {
     const made = log.find((one) => one.action === 'order.create');
     expect(made?.memo.after).toMatchObject({ number: DEMO_ORDERS[0]?.number });
     const delivered = log.find((one) => one.action === 'delivery.deliver');
-    expect(delivered?.memo.after).toMatchObject({ number: expect.stringMatching(/^GH-/) });
+    expect((delivered?.memo.after as { number: string }).number).toMatch(/^GH-/);
     expect(delivered?.targetId).toMatch(/^request-/);
   });
 
