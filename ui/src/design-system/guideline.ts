@@ -399,7 +399,7 @@ export const GUIDELINE: {
         'An icon in a search field or at the end of a row: a search field’s magnifier, a row’s arrow. 16 px; on a phone 20 px.',
       button:
         'An icon on a button, in the left side of a form’s field (the sign-in fields’), and a header’s control. 18 px; on a phone 24 px.',
-      bar: 'The phone bar’s more mark, the one icon set on a bar below the page. 22 px; on a phone 24 px, and the bottom bar’s own icons 26 px, grown by the text size’s zoom while their words keep their size (`PHONE_ICON_SIZES`).',
+      bar: 'The phone bar’s more mark, the one icon set on a bar below the page. 22 px; on a phone 24 px, and the bottom bar’s own icons 26 px, grown by the text size’s scale while their words keep their size (`PHONE_ICON_SIZES`).',
       mark: 'The company’s mark on the header and the sign-in card, with a thin stroke. 36 px.',
     },
     corners: {
@@ -3375,6 +3375,38 @@ export const GUIDELINE: {
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/components/organisms/MenuSheet.test.tsx' },
+      followed: 'yes',
+      used: true,
+    },
+    {
+      part: 'TextSizeChoice',
+      takes: [
+        {
+          prop: 'label',
+          is: 'content',
+          line: 'The row’s name, above the segments and as their group’s name.',
+        },
+        { prop: 'value', is: 'meaning', line: 'The size now chosen.' },
+        {
+          prop: 'data',
+          is: 'content',
+          line: 'The sizes as value and words, in the language shown.',
+        },
+        {
+          prop: 'onChange',
+          is: 'content',
+          line: 'What a press on a size does: the screen applies it at once.',
+        },
+      ],
+      decides: [],
+      fixes: [
+        'Its shape: the name over three segments across the width, each 44 px tall.',
+        'Its place: the user menu’s sheet on a phone, above the acts.',
+        'Its state: none; the screen says which size is chosen.',
+      ],
+      states: [{ name: 'Three sizes', line: 'The name over the segments, the chosen one filled.' }],
+      serves: 'A screen picks parts, never a style',
+      heldBy: 'review',
       followed: 'yes',
       used: true,
     },

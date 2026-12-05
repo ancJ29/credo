@@ -602,7 +602,7 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
       ...[...units]
         .sort((one, other) => inOrder(one.name, other.name))
         .map((unit) => ({ value: unit.id, label: unit.name })),
-      ...(lacks ? [{ value: BLANK, label: none }] : []),
+      ...(lacks || criteria[key] === BLANK ? [{ value: BLANK, label: none }] : []),
     ];
     const chosen = criteria[key];
     return [
@@ -612,7 +612,8 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
         value:
           chosen === ''
             ? undefined
-            : (choices.find((choice) => choice.value === chosen)?.label ?? none),
+            : // The page drops a department or position since removed, so the chosen one is always a choice.
+              choices.find((choice) => choice.value === chosen)!.label,
         choices,
         chosen,
         patch: (value) => ({ [key]: value }),
@@ -665,12 +666,10 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
           { value: 'set', label: words },
         ],
         chosen: 'set',
-        patch: (value) =>
-          value !== ''
-            ? null
-            : chosen.length > 0
-              ? (newest) => ({ values: without(newest.values, field.key) })
-              : (newest) => ({ formulas: without(newest.formulas, field.key) }),
+        patch: () =>
+          chosen.length > 0
+            ? (newest) => ({ values: without(newest.values, field.key) })
+            : (newest) => ({ formulas: without(newest.formulas, field.key) }),
       },
     ];
   };
@@ -702,7 +701,7 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
   // The filters the drawer holds, in the chips' order and the status last; a draft is the key chosen of each, and applying it writes every filter that moved in one narrowing.
   const drawerChips = [...phoneChips, statusChip];
   const patchOf =
-    (draft: Record<string, string>): Patch =>
+    (draft: Record<string, string>): ((newest: Criteria) => Partial<Criteria>) =>
     (newest) =>
       drawerChips.reduce<Partial<Criteria>>((made, chip) => {
         // A filter that appeared while the drawer was open has no key in the draft: it is left as it is.
@@ -716,7 +715,7 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
       }, {});
   const keptBy = (draft: Record<string, string>) => {
     const patch = patchOf(draft);
-    const next = { ...seen, ...(typeof patch === 'function' ? patch(seen) : patch) };
+    const next = { ...seen, ...patch(seen) };
     return everyone.filter((person) => matches(person, next, shownBy)).length;
   };
   // Filters set now: each chip with a value, and the locked side (the working side is the default).

@@ -1,63 +1,27 @@
-import { useContext, useLayoutEffect, useState } from 'react';
+import { useContext, useLayoutEffect } from 'react';
+import {
+  drawTextSize,
+  isSize,
+  keepTextSize,
+  TEXT_SIZES,
+  useKeptTextSize,
+  type TextSize,
+} from './textScale';
 import { usePhone } from './usePhone';
 import { WindowRoot } from './useMatches';
 
-/** The text sizes a phone offers, as the share of the root font size each draws: the default first. */
-export const TEXT_SIZES = { normal: 100, large: 115, larger: 130 } as const;
-export type TextSize = keyof typeof TEXT_SIZES;
+export { type TextSize } from './textScale';
 
-/** The one key the device keeps the choice under. */
-export const TEXT_SIZE_KEY = 'credo.textSize';
-
-const isSize = (kept: string | null): kept is TextSize =>
-  kept !== null && Object.hasOwn(TEXT_SIZES, kept);
-
-/** The size kept on this device; none kept, or a storage that is denied, gives the default. */
-export function keptTextSize(): TextSize {
-  try {
-    const kept = window.localStorage.getItem(TEXT_SIZE_KEY);
-    return isSize(kept) ? kept : 'normal';
-  } catch {
-    return 'normal';
-  }
-}
-
-/** Keeps the choice; a storage that refuses is not an error: the choice lasts this visit only. */
-function keepTextSize(size: TextSize) {
-  try {
-    window.localStorage.setItem(TEXT_SIZE_KEY, size);
-  } catch {
-    // the choice lasts this visit only
-  }
-}
-
-/** The custom property the zoom is also kept in, so a height that is the window's (`100dvh`) is divided by it where the zoom would draw it too tall. */
-export const ZOOM_VAR = '--credo-zoom';
-
-/** The person's text size and the way to change it. Read from the device at the first draw, and drawn on the root of the window the app is in before the first paint, on a phone alone, as a CSS `zoom`: the type, the spacing, the heights and the icons all grow in one step, Mantine's portals (sheets, drawers, menus) sit inside the root so they grow too, and the breakpoints are media queries, which answer to the browser's own size and do not move. A tablet and a PC are never touched, whatever is kept. */
+/** The person's text size and the way to change it. Read from the device and drawn on the root of the window the app is in before the paint, on a phone alone, as the root's font size (the type and Mantine's lengths are rem, so they grow) and `--credo-scale` (the app's own px lengths grow by it). A tablet and a PC are never touched, whatever is kept. */
 export function useTextSize(): [TextSize, (size: TextSize) => void] {
-  const [size, setSize] = useState(keptTextSize);
+  const size = useKeptTextSize();
   const phone = usePhone();
   const root = useContext(WindowRoot);
   useLayoutEffect(() => {
     const element = root?.() ?? document.documentElement;
-    if (phone && size !== 'normal') {
-      const zoom = String(TEXT_SIZES[size] / 100);
-      element.style.zoom = zoom;
-      element.style.setProperty(ZOOM_VAR, zoom);
-    }
-    return () => {
-      element.style.zoom = '';
-      element.style.removeProperty(ZOOM_VAR);
-    };
+    drawTextSize(element, size, phone);
   }, [phone, size, root]);
-  return [
-    size,
-    (next) => {
-      keepTextSize(next);
-      setSize(next);
-    },
-  ];
+  return [size, keepTextSize];
 }
 
 /** The choices the text-size row draws, in the words of the language shown. */

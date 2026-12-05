@@ -1425,24 +1425,40 @@ describe('Gallery', () => {
       expect(open2.getByRole<HTMLInputElement>('textbox').value).toBe('an');
     });
 
-    it('the filter chip draws unset and set, and a press sets it', () => {
-      open(`${BASE}/atoms/filter-chip`);
-      expect(stateNames()).toEqual(['Unset', 'Set']);
+    it('the filter drawer draws its button beside the search box, opens on a press and applies a draft', async () => {
+      open(`${BASE}/organisms/filter-drawer`);
+      expect(stateNames()).toEqual(['Bare', 'Set']);
+      const unset = onPhone('Bare, at the phone’s width');
+      expect(unset.getByRole('textbox', { name: words.staff.search })).toBeDefined();
+      expect(unset.getByRole('button', { name: words.staff.filterButton })).toBeDefined();
+      const set = onPhone('Set, at the phone’s width');
       expect(
-        within(part().getByRole('figure', { name: 'Unset' })).getByRole('button', {
-          name: words.staff.filterDepartment,
-        }),
+        set.getByRole('button', { name: new RegExp(`${words.staff.filterButton}.*\\d`) }),
       ).toBeDefined();
-      const set = within(part().getByRole('figure', { name: 'Set' })).getByRole('button');
-      fireEvent.click(set);
-      expect(set.getAttribute('data-set')).toBe('true');
+      fireEvent.click(unset.getByRole('button', { name: words.staff.filterButton }));
+      const drawer = within(unset.getByRole('dialog', { name: words.staff.filterDrawerTitle }));
+      // the count follows the draft: the locked side is one person, a department two
+      fireEvent.click(drawer.getAllByRole('radio')[1]);
+      expect(drawer.getByRole('button', { name: /^(Show|Xem) 2/ })).toBeDefined();
+      fireEvent.click(drawer.getAllByRole('radio').at(-1)!);
+      expect(drawer.getByRole('button', { name: /^(Show|Xem) 1/ })).toBeDefined();
+      fireEvent.click(drawer.getAllByRole('radio')[1]);
+      fireEvent.click(drawer.getByRole('button', { name: /^(Show|Xem)/ }));
+      await waitFor(() => expect(unset.queryByRole('dialog')).toBeNull());
+      expect(
+        unset.getByRole('button', { name: new RegExp(`${words.staff.filterButton}.*\\d`) }),
+      ).toBeDefined();
     });
 
-    it('the filter chips draw their group when they overflow', () => {
-      open(`${BASE}/molecules/filter-chips`);
-      expect(stateNames()).toEqual(['Overflowing']);
-      const chips = onPhone('Overflowing, at the phone’s width');
-      expect(chips.getByRole('group', { name: words.staff.filters })).toBeDefined();
+    it('the text-size choice draws its sizes and a press chooses one', () => {
+      open(`${BASE}/atoms/text-size-choice`);
+      expect(stateNames()).toEqual(['Three sizes']);
+      const row = onPhone('Three sizes, at the phone’s width');
+      fireEvent.click(row.getByRole('radio', { name: DICTIONARIES.vi.user.textSizes.larger }));
+      expect(
+        row.getByRole<HTMLInputElement>('radio', { name: DICTIONARIES.vi.user.textSizes.larger })
+          .checked,
+      ).toBe(true);
     });
 
     it('the picker sheet opens on a press, a choice closes it and the chip says the choice', async () => {
@@ -1454,18 +1470,10 @@ describe('Gallery', () => {
       const sheet = within(picker.getByRole('dialog', { name: words.staff.filterDepartment }));
       fireEvent.click(sheet.getByRole('radio', { name: words.staff.noDepartment }));
       await waitFor(() => expect(picker.queryByRole('dialog')).toBeNull());
-      fireEvent.click(
-        picker.getByRole('button', {
-          name: `${words.staff.filterDepartment}: ${words.staff.noDepartment}`,
-        }),
-      );
+      fireEvent.click(picker.getByRole('button', { name: words.staff.noDepartment }));
       fireEvent.click(picker.getByRole('button', { name: words.parts.close }));
       await waitFor(() => expect(picker.queryByRole('dialog')).toBeNull());
-      expect(
-        picker.getByRole('button', {
-          name: `${words.staff.filterDepartment}: ${words.staff.noDepartment}`,
-        }),
-      ).toBeDefined();
+      expect(picker.getByRole('button', { name: words.staff.noDepartment })).toBeDefined();
     });
 
     it('the menu sheet opens on the user mark and closes on Close', async () => {
@@ -1475,6 +1483,12 @@ describe('Gallery', () => {
       expect(menu.queryByRole('dialog')).toBeNull();
       fireEvent.click(menu.getByRole('button', { name: SAMPLES.vi.person }));
       expect(menu.getByRole('dialog', { name: SAMPLES.vi.person })).toBeDefined();
+      // the text-size row above the acts: a press chooses a size
+      fireEvent.click(menu.getByText(DICTIONARIES.vi.user.textSizes.large));
+      expect(
+        menu.getByRole<HTMLInputElement>('radio', { name: DICTIONARIES.vi.user.textSizes.large })
+          .checked,
+      ).toBe(true);
       fireEvent.click(menu.getByRole('button', { name: words.parts.close }));
       await waitFor(() => expect(menu.queryByRole('dialog')).toBeNull());
     });
@@ -1519,7 +1533,8 @@ describe('Gallery', () => {
       open(`${BASE}/molecules/grouped-list`);
       expect(stateNames()).toEqual(['Groups']);
       const groups = onPhone('Groups, at the phone’s width');
-      expect(groups.getAllByRole('heading', { level: 3 })).toHaveLength(2);
+      expect(groups.queryAllByRole('heading', { level: 3 })).toHaveLength(0);
+      expect(groups.getByRole('button', { name: SAMPLES.vi.people[0].name })).toBeDefined();
     });
   });
 
@@ -2362,7 +2377,7 @@ describe('Gallery', () => {
   });
 
   it('213 case 1: every entry carries one to three use lines and one to three don’t-use lines', () => {
-    expect(ENTRIES).toHaveLength(97);
+    expect(ENTRIES).toHaveLength(98);
     for (const entry of ENTRIES) {
       for (const lines of [entry.useWhen, entry.dontUseWhen]) {
         expect(lines.length, entry.name).toBeGreaterThanOrEqual(1);
@@ -2744,7 +2759,7 @@ describe('Gallery', () => {
 
   it('213 case 17: the parts are the contracts’ parts, none missing and none more', () => {
     // A set that found nothing would quiet the loop below.
-    expect(contractParts.length).toBe(77);
+    expect(contractParts.length).toBe(78);
     expect(GUIDELINE.contracts.map((contract) => contract.part).sort()).toEqual(
       contractParts.map((entry) => entry.name).sort(),
     );
@@ -2990,17 +3005,26 @@ describe('Gallery', () => {
     expect(phone.queryByRole('table')).toBeNull();
     // the phone's parts: one title row with its search and add, the chips (the status the last), the groups
     expect(phone.getByRole('heading', { level: 2, name: en.staff.title })).toBeDefined();
-    expect(phone.getByRole('button', { name: en.staff.searchOpen })).toBeDefined();
+    expect(phone.getByRole('textbox', { name: en.staff.search })).toBeDefined();
+    expect(phone.queryByRole('button', { name: en.staff.searchOpen })).toBeNull();
     expect(phone.getByRole('link', { name: en.staff.add })).toBeDefined();
     expect(phone.queryByRole('radiogroup', { name: en.staff.status })).toBeNull();
-    expect(phone.getByRole('button', { name: en.staff.status })).toBeDefined();
-    expect(phone.getByRole('group', { name: en.staff.filters })).toBeDefined();
-    expect(phone.getAllByRole('heading', { level: 3 }).map((one) => one.textContent)).toEqual([
-      'Sales · 2',
-      `${en.staff.noDepartment} · 1`,
-    ]);
+    expect(
+      phone.getByRole('button', { name: new RegExp(`^${en.staff.filterButton}`) }),
+    ).toBeDefined();
+    expect(phone.queryByRole('group', { name: en.staff.filters })).toBeNull();
+    expect(phone.queryAllByRole('heading', { level: 3 })).toHaveLength(0);
     expect(phone.queryByText(/0901 234 567/)).toBeNull();
     expect(phone.getByRole('button', { name: 'An Nguyen' })).toBeDefined();
+    // the search box types, and the drawer opens, holds a draft and applies it
+    fireEvent.change(phone.getByRole('textbox', { name: en.staff.search }), {
+      target: { value: 'an' },
+    });
+    expect(phone.getByRole<HTMLInputElement>('textbox').value).toBe('an');
+    fireEvent.click(phone.getByRole('button', { name: new RegExp(`^${en.staff.filterButton}`) }));
+    const drawer = within(phone.getByRole('dialog', { name: en.staff.filterDrawerTitle }));
+    fireEvent.click(drawer.getAllByRole('radio')[1]);
+    fireEvent.click(drawer.getByRole('button', { name: /^Show/ }));
   });
 
   it('236 case 7: the form page draws blocks of fields, a field’s refusal on the field and a whole form’s above, one main at the foot, the made state', () => {
@@ -3715,12 +3739,12 @@ describe('Gallery', () => {
   it('the avatar and the group’s note draw each state, at both places, in the picked language', () => {
     const plate = (name: string) => within(part().getByRole('figure', { name }));
     open(`${BASE}/atoms/person-avatar`);
-    expect(stateNames()).toEqual(['A photo', 'Two letters', 'One letter', 'A camera']);
+    expect(stateNames()).toEqual(['A photo', 'One letter', 'A name of one word', 'A camera']);
     const photo = plate('A photo');
     expect(photo.getAllByRole('img', { hidden: true })).toHaveLength(3);
     expect(photo.queryByRole('button')).toBeNull();
-    expect(plate('Two letters').getAllByText('NA')).toHaveLength(3);
-    expect(plate('One letter').getAllByText('N')).toHaveLength(3);
+    expect(plate('One letter').getAllByText('A')).toHaveLength(3);
+    expect(plate('A name of one word').getAllByText('N')).toHaveLength(3);
     // The camera is drawn on the page's avatar alone, named for what it does.
     expect(
       plate('A camera').getAllByRole('button', { name: DICTIONARIES.vi.person.photoChange }),
@@ -3730,7 +3754,7 @@ describe('Gallery', () => {
     open(`${BASE}/molecules/photo-preview`);
     expect(stateNames()).toEqual(['A photo', 'Letters']);
     expect(plate('A photo').getAllByRole('img', { hidden: true })).toHaveLength(2);
-    expect(plate('Letters').getAllByText('NA')).toHaveLength(2);
+    expect(plate('Letters').getAllByText('A')).toHaveLength(2);
     expect(plate('Letters').getByText(DICTIONARIES.vi.person.photoSquare)).toBeDefined();
     cleanup();
 

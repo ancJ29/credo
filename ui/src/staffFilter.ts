@@ -320,38 +320,6 @@ export function valueOptions(
   return { options, blank: kept.includes('') };
 }
 
-/** What a choice's count is taken over: the department or the position, or a company's own field by its key. */
-type CountBy = { unit: 'department' | 'position' } | { field: string };
-
-/** The people each choice of one filter would keep, every other narrowing (the status, the search, the other chips) held and this filter's own set aside: the count of everyone it offers, and of each choice by its value (a unit's id, a field's value, `BLANK` for none). */
-export function countsBy(
-  people: readonly Employee[],
-  criteria: Criteria,
-  shown: Shown,
-  by: CountBy,
-): { all: number; by: Record<string, number> } {
-  const { setup } = shown;
-  const open =
-    'unit' in by
-      ? { ...criteria, [by.unit]: '' }
-      : {
-          ...criteria,
-          values: Object.fromEntries(
-            Object.entries(criteria.values).filter(([key]) => key !== by.field),
-          ),
-        };
-  const kept = people.filter((person) => matches(person, open, shown));
-  const keyOf = (person: Employee) => {
-    if ('field' in by) return fieldValueToText(person.extra[by.field]).trim() || BLANK;
-    const units = by.unit === 'department' ? setup.departments : setup.positions;
-    const link = person[by.unit];
-    return link && units.some((unit) => unit.id === link.id) ? link.id : BLANK;
-  };
-  const counts: Record<string, number> = {};
-  for (const person of kept) counts[keyOf(person)] = (counts[keyOf(person)] ?? 0) + 1;
-  return { all: kept.length, by: counts };
-}
-
 /** Whether anyone has no department (or position), or one since removed from the setup: the choice "none" is then offered. */
 export function lacksUnit(
   people: readonly Employee[],
@@ -363,33 +331,4 @@ export function lacksUnit(
     const link = person[which];
     return !link || !units.some((unit) => unit.id === link.id);
   });
-}
-
-/** The people each side of the status switch holds, every other narrowing kept. */
-export function countsByStatus(people: readonly Employee[], criteria: Criteria, shown: Shown) {
-  const kept = people.filter((person) => matches(person, { ...criteria, status: 'all' }, shown));
-  const left = kept.filter((person) => person.archived).length;
-  return { active: kept.length - left, inactive: left };
-}
-
-/** A group of the list: its department's id and name, `null` for the people with none. */
-type Group = { key: string; name: string | null; people: Employee[] };
-
-/** The people grouped by department in Vietnamese order, the people with no department (or one since removed from the setup) last, each group by name in Vietnamese order. */
-export function groupsOf(people: readonly Employee[], { setup }: Shown): Group[] {
-  const groups = new Map<string, Group>();
-  for (const person of people) {
-    const unit =
-      person.department && setup.departments.find((one) => one.id === person.department!.id);
-    const key = unit ? unit.id : BLANK;
-    if (!groups.has(key)) groups.set(key, { key, name: unit ? unit.name : null, people: [] });
-    groups.get(key)!.people.push(person);
-  }
-  return [...groups.values()]
-    .map((group) => ({ ...group, people: group.people.sort((a, b) => inOrder(a.name, b.name)) }))
-    .sort((a, b) =>
-      a.name === null || b.name === null
-        ? Number(a.name === null) - Number(b.name === null)
-        : inOrder(a.name, b.name),
-    );
 }

@@ -46,7 +46,7 @@ export type RecordItem = {
   tags?: ReactNode;
   subtitle: string;
   lines: string[];
-  /** The tablet's first line where it is more than words (the badges of a department and a position): used instead of the first of `lines`. */
+  // The tablet's first line where it is more than words (the badges of a department and a position): used instead of the first of `lines`.
   head?: ReactNode;
   cells: Cell[];
   status?: ReactNode;

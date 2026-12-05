@@ -1895,18 +1895,17 @@ export const WALKS: Walk[] = [
         id: 'staff-45-chip-sheet',
         number: 45,
         path: 'main',
-        // the sheet exists on a phone alone: the screen is drawn at the phone's width, the chip pressed
+        // the drawer exists on a phone alone: the screen is drawn at the phone's width, "Lọc" pressed
         device: 'phone',
         scene: {
           path: '/staff',
-          steps: [{ press: 'staff.filterDepartment' }, { see: 'staff.filterDepartment' }],
+          steps: [{ press: 'staff.filterButton' }, { see: 'staff.filterDrawerTitle' }],
         },
         sentence: {
-          en: 'On a phone, the department chip pressed: its sheet of one choice a department, each with its count, “all” first and “no department” last',
-          vi: 'Trên điện thoại, bấm chip phòng ban: bảng chọn mỗi phòng ban một dòng kèm số người, “tất cả” đầu tiên và “chưa có phòng ban” cuối cùng',
+          en: 'On a phone, “Lọc” pressed: its drawer of one section a filter, the department’s choices “all” first and “no department” last',
+          vi: 'Trên điện thoại, bấm “Lọc”: ngăn lọc mỗi bộ lọc một phần, phòng ban có “tất cả” đầu tiên và “chưa có phòng ban” cuối cùng',
         },
-        question:
-          'Does the sheet list every department with its count, and is “no department” easy to find?',
+        question: 'Does the drawer list every department, and is “no department” easy to find?',
       },
       {
         id: 'staff-44-delete',

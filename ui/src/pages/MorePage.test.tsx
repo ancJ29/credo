@@ -8,6 +8,7 @@ import { draw } from '../../tests/render';
 import { MorePage } from './MorePage';
 import { DICTIONARIES, LANGUAGE_NAMES } from '../i18n';
 import { PAGES } from '../nav';
+import { keepTextSize } from '../textScale';
 import { FrameContext, Shell } from '../frame/Shell';
 
 const words = DICTIONARIES.en;
@@ -97,6 +98,36 @@ describe('MorePage', () => {
     await userEvent.click(radios[0]);
     expect(onLanguage).toHaveBeenCalledExactlyOnceWith('vi');
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('shows the text size on a phone only, one choice kept for the device: a press changes the scale at once, and the user menu shows the same', async () => {
+    window.localStorage.removeItem('credo.textSize');
+    more();
+    const row = main().getByRole('radiogroup', { name: words.user.textSize });
+    expect(within(row).getByRole('radio', { name: words.user.textSizes.normal })).toHaveProperty(
+      'checked',
+      true,
+    );
+    await userEvent.click(within(row).getByText(words.user.textSizes.large));
+    expect(within(row).getByRole('radio', { name: words.user.textSizes.large })).toHaveProperty(
+      'checked',
+      true,
+    );
+    expect(document.documentElement.style.getPropertyValue('--credo-scale')).toBe('1.15');
+
+    await userEvent.click(screen.getByRole('button', { name: 'root' }));
+    const sheet = screen.getByRole('dialog', { name: 'root' });
+    expect(within(sheet).getByRole('radio', { name: words.user.textSizes.large })).toHaveProperty(
+      'checked',
+      true,
+    );
+    keepTextSize('normal');
+  });
+
+  it('shows no text size on a tablet', () => {
+    atWidth('rows');
+    more();
+    expect(main().queryByRole('radiogroup', { name: words.user.textSize })).toBeNull();
   });
 
   it('the sheet’s close closes it and the language stays', async () => {

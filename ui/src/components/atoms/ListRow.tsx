@@ -10,7 +10,7 @@ import {
 import { IconDots } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 import classes from './ListRow.module.css';
-import { useIconSizes, useSizedIcon } from '../../useMatches';
+import { useIconSizes, useSizedIcon, useTextScale } from '../../useMatches';
 
 // One act a swipe shows: its words and icon, and what it does or the address it follows. The first is on the brand’s colour, the others on the sunken grey.
 export type RowAct = { label: string; icon: ReactNode; onClick?: () => void; href?: string };
@@ -50,7 +50,9 @@ export function ListRow({
   const icons = useIconSizes();
   const sized = useSizedIcon();
   const { t } = useTranslation();
-  const reach = ACT_WIDTH * acts.length;
+  // An act's width grows with the text size, so the row slides as far as the acts are wide.
+  const actWidth = ACT_WIDTH * useTextScale();
+  const reach = actWidth * acts.length;
   // The drag in hand: where it started, whether it has become a swipe, and how far the row is drawn from its place.
   const drag = useRef<{ x: number; y: number; swiping: boolean } | null>(null);
   const [moved, setMoved] = useState<number | null>(null);
@@ -88,7 +90,7 @@ export function ListRow({
   return (
     <div
       className={classes.root}
-      style={{ '--act-width': `${ACT_WIDTH}px` } as CSSProperties}
+      style={{ '--act-width': `${actWidth}px` } as CSSProperties}
       data-row-open={swiped || undefined}
     >
       {!first && <div className={classes.divider} aria-hidden />}

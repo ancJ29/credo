@@ -30,19 +30,14 @@ describe('a person’s page, read first', () => {
     // the heading, its tag and chip, the acts and the avatar's letters stand in one header
     const header =
       title.closest('div')!.parentElement!.parentElement!.parentElement!.parentElement!;
-    expect(within(header).getByText('TH')).toBeTruthy();
+    expect(within(header).getByText('H')).toBeTruthy();
     expect(within(header).getByText(words.staff.chipActive)).toBeTruthy();
+    // the short name and the code are words, the department and the position badges after them
     expect(
-      within(header).getByText(
-        [
-          hung.shortName,
-          hung.code,
-          hung.department?.name,
-          hung.position?.name,
-          '0903-111-002',
-        ].join(' · '),
-      ),
+      within(header).getByText([hung.shortName, hung.code, '0903-111-002'].join(' · ')),
     ).toBeTruthy();
+    expect(within(header).getByText(hung.department!.name)).toBeTruthy();
+    expect(within(header).getByText(hung.position!.name)).toBeTruthy();
     expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
       words.person.tab.profile,
       words.person.tab.signIn,
