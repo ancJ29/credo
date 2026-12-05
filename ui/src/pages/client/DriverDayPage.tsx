@@ -8,6 +8,7 @@ import {
   TOTAL_MAX,
 } from '@credo/shared';
 import { Anchor, NumberInput, Paper, Stack, Table, Text, Title } from '@mantine/core';
+import type { ReactNode } from 'react';
 import { ActionRow } from '../../components/atoms/ActionRow';
 import { TableScroll } from '../../components/atoms/TableScroll';
 import { useState } from 'react';
@@ -24,6 +25,7 @@ import { TYPE, WEIGHTS } from '../../design-system/tokens';
 import { ActionButton } from '../../components/atoms/ActionButton';
 import { PageShell } from '../../parts/PageShell';
 import { FormMessage } from '../../components/molecules/FormMessage';
+import { SectionCard } from '../../components/organisms/SectionCard';
 
 /** What the page says of its last try to close: nothing, a day closed, a failure that kept the
  * cash, or a day that moved under the page (another set of requests, or closed already). */
@@ -144,14 +146,36 @@ export function DriverDayPage(page: PageProps) {
       </TableScroll>
     );
 
+  // One section of the page: on a phone a record's plain section (its title small, grey, no border),
+  // from 768 the bordered block with its title.
+  const section = (title: string, body: ReactNode, align?: 'flex-start') =>
+    phone ? (
+      <SectionCard icon={null} record title={title}>
+        <Stack gap="sm" align={align}>
+          {body}
+        </Stack>
+      </SectionCard>
+    ) : (
+      <Paper withBorder p="md">
+        <Stack gap="sm" align={align}>
+          <Title order={3}>{title}</Title>
+          {body}
+        </Stack>
+      </Paper>
+    );
+
   return (
     <Loaded status={loaded.status} onRetry={loaded.reload}>
       {driver === undefined ? (
         <Text c="dimmed">{t('reconcile.noRequests')}</Text>
       ) : (
         <PageShell
-          title={t('reconcile.title', { name: driver.name })}
-          subtitle={t('orders.forDay', { day: shownDay(day, language) })}
+          title={phone ? t('reconcile.open') : t('reconcile.title', { name: driver.name })}
+          subtitle={
+            phone
+              ? `${driver.name} · ${t('orders.forDay', { day: shownDay(day, language) })}`
+              : t('orders.forDay', { day: shownDay(day, language) })
+          }
           back={{ href: `/deliveries?day=${day}`, children: t('reconcile.back') }}
           status="ready"
           onRetry={loaded.reload}
@@ -161,29 +185,25 @@ export function DriverDayPage(page: PageProps) {
           )}
           {outcome === 'failed' && <FormMessage kind="error">{t('reconcile.failed')}</FormMessage>}
           {outcome === 'moved' && <FormMessage kind="warning">{t('reconcile.moved')}</FormMessage>}
-          <Paper withBorder p="md">
-            <Stack gap="sm">
-              <Title order={3}>{t('reconcile.deliveredTitle')}</Title>
-              {figures.delivered.length === 0 ? (
-                <Text c="dimmed">{t('reconcile.noDelivered')}</Text>
-              ) : (
-                requestTable(figures.delivered, true)
-              )}
-            </Stack>
-          </Paper>
-          {figures.waiting.length > 0 && (
-            <Paper withBorder p="md">
-              <Stack gap="sm">
-                <Title order={3}>{t('reconcile.waitingTitle')}</Title>
+          {section(
+            t('reconcile.deliveredTitle'),
+            figures.delivered.length === 0 ? (
+              <Text c="dimmed">{t('reconcile.noDelivered')}</Text>
+            ) : (
+              requestTable(figures.delivered, true)
+            ),
+          )}
+          {figures.waiting.length > 0 &&
+            section(
+              t('reconcile.waitingTitle'),
+              <>
                 <Text c="dimmed">{t('reconcile.waitingText')}</Text>
                 {requestTable(figures.waiting, false)}
-              </Stack>
-            </Paper>
-          )}
-          {closed ? (
-            <Paper withBorder p="md">
-              <Stack gap="sm">
-                <Title order={3}>{t('reconcile.closedTitle')}</Title>
+              </>,
+            )}
+          {closed
+            ? section(
+                t('reconcile.closedTitle'),
                 <Table aria-label={t('reconcile.closedTitle')}>
                   <Table.Tbody>
                     <Table.Tr>
@@ -207,90 +227,88 @@ export function DriverDayPage(page: PageProps) {
                       </Table.Td>
                     </Table.Tr>
                   </Table.Tbody>
-                </Table>
-              </Stack>
-            </Paper>
-          ) : (
-            can(page.user, 'orders.canEdit') &&
-            (day > page.today() ? (
-              <Text c="dimmed">{t('reconcile.notYet')}</Text>
-            ) : (
-              <>
-                <Paper withBorder p="md">
-                  <Stack gap="sm">
-                    <Title order={3}>{t('reconcile.cashTitle')}</Title>
-                    <NumberInput
-                      label={t('reconcile.cash')}
-                      description={t('reconcile.wholeDong')}
-                      allowDecimal={false}
-                      allowNegative={false}
-                      thousandSeparator={language === 'vi' ? '.' : ','}
-                      decimalSeparator={language === 'vi' ? ',' : '.'}
-                      min={0}
-                      max={TOTAL_MAX}
-                      w="100%"
-                      maw={320}
-                      readOnly={asking}
-                      value={cash}
-                      onChange={(value) => setCash(typeof value === 'number' ? value : '')}
-                    />
-                    <Text role="status">
-                      {handedIn === null
-                        ? t('reconcile.typeCash')
-                        : gapText(gapOf(figures.toCollect, handedIn))}
-                    </Text>
-                  </Stack>
-                </Paper>
-                <Paper withBorder p="md">
-                  <Stack gap="sm" align="flex-start">
-                    <Title order={3}>{t('reconcile.close')}</Title>
-                    <Text c="dimmed">{t('reconcile.closeText')}</Text>
-                    {figures.tooLarge && (
-                      <FormMessage kind="warning">{t('reconcile.tooLarge')}</FormMessage>
-                    )}
-                    {asking && handedIn !== null ? (
-                      <Stack gap="xs" align="flex-start">
-                        <Text {...TYPE.bodyStrong}>
-                          {t('reconcile.closeAsk', { name: driver.name })}
-                        </Text>
-                        <Text>{t('reconcile.closeCash', { amount: money(handedIn) })}</Text>
-                        <Text>
-                          {t('reconcile.closeGap', {
-                            gap: gapText(gapOf(figures.toCollect, handedIn)),
-                          })}
-                        </Text>
-                        <Text>
-                          {figures.waiting.length === 0
-                            ? t('reconcile.closeNoWaiting')
-                            : t('reconcile.closeWaiting', { count: figures.waiting.length })}
-                        </Text>
-                        <ActionRow>
-                          <ActionButton
-                            meaning="main"
-                            busy={busy}
-                            onClick={() => void close(handedIn)}
-                          >
-                            {t('reconcile.closeConfirm')}
-                          </ActionButton>
-                          <ActionButton meaning="other" onClick={() => setAsking(false)}>
-                            {t('reconcile.keepOpen')}
-                          </ActionButton>
-                        </ActionRow>
-                      </Stack>
-                    ) : (
-                      <ActionButton
-                        meaning="other"
-                        disabled={handedIn === null || figures.tooLarge}
-                        onClick={() => setAsking(true)}
-                      >
-                        {t('reconcile.close')}
-                      </ActionButton>
-                    )}
-                  </Stack>
-                </Paper>
-              </>
-            ))
-          )}
+                </Table>,
+              )
+            : can(page.user, 'orders.canEdit') &&
+              (day > page.today() ? (
+                <Text c="dimmed">{t('reconcile.notYet')}</Text>
+              ) : (
+                <>
+                  {section(
+                    t('reconcile.cashTitle'),
+                    <>
+                      <NumberInput
+                        label={t('reconcile.cash')}
+                        description={t('reconcile.wholeDong')}
+                        allowDecimal={false}
+                        allowNegative={false}
+                        thousandSeparator={language === 'vi' ? '.' : ','}
+                        decimalSeparator={language === 'vi' ? ',' : '.'}
+                        min={0}
+                        max={TOTAL_MAX}
+                        w="100%"
+                        maw={320}
+                        readOnly={asking}
+                        value={cash}
+                        onChange={(value) => setCash(typeof value === 'number' ? value : '')}
+                      />
+                      <Text role="status">
+                        {handedIn === null
+                          ? t('reconcile.typeCash')
+                          : gapText(gapOf(figures.toCollect, handedIn))}
+                      </Text>
+                    </>,
+                  )}
+                  {section(
+                    t('reconcile.close'),
+                    <>
+                      <Text c="dimmed">{t('reconcile.closeText')}</Text>
+                      {figures.tooLarge && (
+                        <FormMessage kind="warning">{t('reconcile.tooLarge')}</FormMessage>
+                      )}
+                      {asking && handedIn !== null ? (
+                        <Stack gap="xs" align="flex-start">
+                          <Text {...TYPE.bodyStrong}>
+                            {t('reconcile.closeAsk', { name: driver.name })}
+                          </Text>
+                          <Text>{t('reconcile.closeCash', { amount: money(handedIn) })}</Text>
+                          <Text>
+                            {t('reconcile.closeGap', {
+                              gap: gapText(gapOf(figures.toCollect, handedIn)),
+                            })}
+                          </Text>
+                          <Text>
+                            {figures.waiting.length === 0
+                              ? t('reconcile.closeNoWaiting')
+                              : t('reconcile.closeWaiting', { count: figures.waiting.length })}
+                          </Text>
+                          <ActionRow>
+                            <ActionButton
+                              meaning="main"
+                              busy={busy}
+                              onClick={() => void close(handedIn)}
+                            >
+                              {t('reconcile.closeConfirm')}
+                            </ActionButton>
+                            <ActionButton meaning="other" onClick={() => setAsking(false)}>
+                              {t('reconcile.keepOpen')}
+                            </ActionButton>
+                          </ActionRow>
+                        </Stack>
+                      ) : (
+                        <ActionButton
+                          meaning="other"
+                          disabled={handedIn === null || figures.tooLarge}
+                          onClick={() => setAsking(true)}
+                        >
+                          {t('reconcile.close')}
+                        </ActionButton>
+                      )}
+                    </>,
+                    'flex-start',
+                  )}
+                </>
+              ))}
         </PageShell>
       )}
     </Loaded>

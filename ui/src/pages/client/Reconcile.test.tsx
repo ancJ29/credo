@@ -5,6 +5,8 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { openApp, person } from '../../../tests/open';
 import { ApiError } from '../../api';
+import { shownDay } from '../../day';
+import { atWidth } from '../../../tests/width';
 
 import { DICTIONARIES } from '../../i18n';
 
@@ -414,5 +416,41 @@ describe('who may do what', () => {
     expect(
       await drawn.api.closeDay(YESTERDAY, NAM.id, { delivered: [], waiting: [], handedIn: 5 }),
     ).toEqual({ kind: 'moved' });
+  });
+});
+
+describe('a driver’s day on a phone', () => {
+  it('On a phone a driver’s day is titled “Reconcile”, with the driver and the day under it', async () => {
+    atWidth('phone');
+    openApp(dayOf(TUNG), { as: LAN });
+
+    expect(await heading(words.reconcile.open)).toBeTruthy();
+    expect(
+      screen.getByText(
+        `Võ Thanh Tùng · ${words.orders.forDay.replace('{{day}}', shownDay(DEMO_TODAY, 'en'))}`,
+      ),
+    ).toBeTruthy();
+    expect(
+      screen.queryByText(words.reconcile.title.replace('{{name}}', 'Võ Thanh Tùng')),
+    ).toBeNull();
+  });
+
+  it('On a phone a driver’s day keeps each section’s title as its heading: the delivered, the waiting, the cash and the close, and once closed the figures’ table by its name', async () => {
+    atWidth('phone');
+    const open = openApp(dayOf(TUNG), { as: LAN });
+
+    for (const name of [
+      words.reconcile.deliveredTitle,
+      words.reconcile.waitingTitle,
+      words.reconcile.cashTitle,
+      words.reconcile.close,
+    ]) {
+      expect(await heading(name, 3)).toBeTruthy();
+    }
+    open.unmount();
+
+    openApp(dayOf(NAM, YESTERDAY), { as: LAN });
+    expect(await heading(words.reconcile.closedTitle, 3)).toBeTruthy();
+    expect(screen.getByRole('table', { name: words.reconcile.closedTitle })).toBeTruthy();
   });
 });
