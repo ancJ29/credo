@@ -370,7 +370,7 @@ describe('a folded section says what it holds', () => {
 });
 
 describe('a person’s permissions on a phone', () => {
-  it('say the intro once, then each area as a section of its own, folded at first with how many of its permissions are allowed, and the area opens to its choices', async () => {
+  it('say the intro once, then each area as a section of its own, folded at first with how many of its permissions are allowed, and the area opens to its permissions read, the choices only once the record edits', async () => {
     atWidth('phone');
     openApp(at('EMP-0004'));
     await heading('EMP-0004');
@@ -385,16 +385,15 @@ describe('a person’s permissions on a phone', () => {
     expect(screen.queryAllByRole('radiogroup')).toHaveLength(0);
 
     await unfold(words.permissions.area.staff);
+    expect(screen.getByText(words.permissions.staff_canDelete)).toBeTruthy();
+    expect(screen.queryAllByRole('radiogroup')).toHaveLength(0);
+
+    await user.click(screen.getByRole('button', { name: words.person.edit }));
     expect(
       await screen.findByRole('radiogroup', {
         name: `${words.person.permissions}: ${words.permissions.staff_canDelete}`,
       }),
     ).toBeTruthy();
-    expect(
-      screen.queryByRole('radiogroup', {
-        name: `${words.person.permissions}: ${words.permissions.orders_canView}`,
-      }),
-    ).toBeNull();
   });
 });
 

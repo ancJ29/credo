@@ -202,7 +202,7 @@ describe('the history tab of a person’s page', () => {
 
       await screen.findByText(words.history.by.orderCreate);
       expect(screen.getAllByText(words.history.did.save)).toHaveLength(1);
-      expect(screen.getAllByRole('heading', { level: 4 }).map((one) => one.textContent)).toEqual([
+      expect(screen.getAllByRole('heading', { level: 5 }).map((one) => one.textContent)).toEqual([
         words.history.by.orderCreate,
         words.history.did.save,
       ]);
