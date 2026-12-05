@@ -155,6 +155,28 @@ describe('a person’s page on a phone', () => {
     expect(basic()).toBeNull();
   });
 
+  it('after a save, the section it changed stays open and the others stay folded; a cancel folds all as before', async () => {
+    atWidth('phone');
+    openApp(at('EMP-0002'));
+    await heading('EMP-0002');
+    const open = (name: string) =>
+      screen.getByRole('button', { name: new RegExp(`^${name}`) }).getAttribute('aria-expanded');
+
+    await user.click(screen.getByRole('button', { name: words.person.edit }));
+    const box = await screen.findByLabelText(words.person.phone);
+    await user.clear(box);
+    await user.type(box, '0903111999');
+    await user.click(screen.getByRole('button', { name: words.person.save }));
+    await screen.findByText(words.person.saved);
+
+    expect(open(words.person.contacts)).toBe('true');
+    expect(open(words.person.note)).toBe('false');
+
+    await user.click(screen.getByRole('button', { name: words.person.edit }));
+    await user.click(screen.getByRole('button', { name: words.person.stopEdit }));
+    expect(open(words.person.contacts)).toBe('false');
+  });
+
   it('the code’s change is under the sign-in name, in the sign-in tab, for the root', async () => {
     atWidth('phone');
     openApp(at('EMP-0002'));

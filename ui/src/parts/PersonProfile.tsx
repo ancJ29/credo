@@ -53,6 +53,8 @@ type Props = {
   danger?: ReactNode;
   /** Leaves out the basic card while the person is read, where the page's header already shows each of its values (a phone's). */
   withoutBasic?: boolean;
+  /** The folded sections a save just changed, drawn open (a phone) so the person sees what they changed. */
+  keptOpen?: readonly string[];
 };
 
 /** The Profile tab of a person's page: the basic details, contacts, note, personal information and the company's own fields, read as text, or as boxes while the person is edited in place. */
@@ -72,6 +74,7 @@ export function PersonProfile({
   onOpenCode,
   danger,
   withoutBasic,
+  keptOpen = [],
 }: Props) {
   const { t, i18n } = useTranslation();
   const language = i18n.language as Language;
@@ -188,6 +191,7 @@ export function PersonProfile({
       collapsible
       open={editing}
       icon={<IconPhone size={14} />}
+      startOpen={keptOpen.includes('contacts')}
       title={t('person.contacts')}
       summary={contactLine || t('person.nothingYet')}
       summaryEmpty={contactLine === ''}
@@ -223,6 +227,7 @@ export function PersonProfile({
       collapsible
       open={editing}
       icon={<IconNote size={14} />}
+      startOpen={keptOpen.includes('note')}
       title={t('person.note')}
       summary={noteLine || t('person.nothingYet')}
       summaryEmpty={noteLine === ''}
@@ -279,6 +284,7 @@ export function PersonProfile({
       collapsible
       open={editing}
       icon={<IconId size={14} />}
+      startOpen={keptOpen.includes('personal')}
       title={t('fields.personalCard')}
       summary={
         personalCount > 0
@@ -346,6 +352,7 @@ export function PersonProfile({
       collapsible
       open={editing}
       icon={<IconBuilding size={14} />}
+      startOpen={keptOpen.includes('own')}
       title={t('person.ownFields')}
       summary={
         ownCount > 0

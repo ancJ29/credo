@@ -60,7 +60,7 @@ import { PersonProfile } from '../../parts/PersonProfile';
 import { PersonSignIn } from '../../parts/PersonSignIn';
 import { PersonActDialog } from '../../parts/PersonActDialog';
 import { PhotoDialog } from '../../parts/PhotoDialog';
-import { type Draft, draftOf, flatOf, staffDraftRefused } from '../../profileDraft';
+import { type Draft, draftOf, flatOf, sectionOf, staffDraftRefused } from '../../profileDraft';
 import { isPersonAct, type PersonAct } from '../../staffActs';
 import { keepsPersonal, personalToSend, refusedPersonal } from '../../parts/personalFields';
 import { emailActKey } from '../../emailAct';
@@ -122,7 +122,10 @@ type FormProps = {
   onTab: (tab: string) => void;
   onCodeChanged: (doc: EmployeeDoc) => void;
   onEmailChanged: (doc: EmployeeDoc) => void;
-  onSave: (request: Omit<SaveEmployeeRequest, 'version'>) => void;
+  /** `sections` are the folded sections the save changed, which stay open after it on a phone. */
+  onSave: (request: Omit<SaveEmployeeRequest, 'version'>, sections: string[]) => void;
+  /** The folded sections the last save changed, drawn open. */
+  keptOpen: readonly string[];
   onReload: () => void;
   /** A person switched off or back on: the doc the service answered with. */
   onSwitched: (doc: EmployeeDoc) => void;
@@ -176,6 +179,7 @@ function PersonForm({
   onEditing,
   tab,
   onTab,
+  keptOpen,
   ...actions
 }: FormProps) {
   const { t, i18n } = useTranslation();
@@ -243,50 +247,59 @@ function PersonForm({
     if (staffDraftRefused({ fields, customFields }, draft, seesPersonal, first)) return;
     // The form starts from the stored bag: a key it does not show survives, and an emptied field
     // removes its own.
-    actions.onSave({
-      name: draft.name,
-      extra: mergeExtra(drawn.employee.extra, {
-        phone: phoneKept(draft.phone, phoneOf(drawn.employee)).trim() || undefined,
-        // a second phone the form drew and the person emptied is sent null, which empties it; one
-        // it never drew is left out, so the stored one stays
-        ...(fields.personalPhone
+    const sections = [...new Set(changed.map(sectionOf).filter((section) => section !== null))];
+    actions.onSave(
+      {
+        name: draft.name,
+        extra: mergeExtra(drawn.employee.extra, {
+          phone: phoneKept(draft.phone, phoneOf(drawn.employee)).trim() || undefined,
+          // a second phone the form drew and the person emptied is sent null, which empties it; one
+          // it never drew is left out, so the stored one stays
+          ...(fields.personalPhone
+            ? {
+                personalPhone:
+                  phoneKept(draft.personalPhone, personalPhoneOf(drawn.employee)).trim() ||
+                  (first.personalPhone ? null : undefined),
+              }
+            : {}),
+          note: draft.note.trim() || undefined,
+          ...ownStored(customFields, draft.own, { was: first.own, extra: drawn.employee.extra }),
+        }),
+        // an emptied short name is sent empty; personal items only from who sees them
+        ...(fields.shortName ? { shortName: draft.shortName.trim() || null } : {}),
+        ...(seesPersonal
+          ? { personal: personalToSend(fields, draft.personal, first.personal) }
+          : {}),
+        ...(user.root
           ? {
-              personalPhone:
-                phoneKept(draft.personalPhone, personalPhoneOf(drawn.employee)).trim() ||
-                (first.personalPhone ? null : undefined),
+              departmentId: draft.department || null,
+              positionId: draft.position || null,
+              permissions: stored(drawn.employee.permissions),
             }
           : {}),
-        note: draft.note.trim() || undefined,
-        ...ownStored(customFields, draft.own, { was: first.own, extra: drawn.employee.extra }),
-      }),
-      // an emptied short name is sent empty; personal items only from who sees them
-      ...(fields.shortName ? { shortName: draft.shortName.trim() || null } : {}),
-      ...(seesPersonal ? { personal: personalToSend(fields, draft.personal, first.personal) } : {}),
-      ...(user.root
-        ? {
-            departmentId: draft.department || null,
-            positionId: draft.position || null,
-            permissions: stored(drawn.employee.permissions),
-          }
-        : {}),
-    });
+      },
+      sections,
+    );
   };
 
   const savePermissions = () =>
-    actions.onSave({
-      name: drawn.employee.name,
-      extra: drawn.employee.extra,
-      departmentId: drawn.employee.department?.id ?? null,
-      positionId: drawn.employee.position?.id ?? null,
-      permissions: differences(
-        own,
-        layersOf(setup, {
-          departmentId: drawn.employee.department?.id,
-          positionId: drawn.employee.position?.id,
-          own: {},
-        }),
-      ),
-    });
+    actions.onSave(
+      {
+        name: drawn.employee.name,
+        extra: drawn.employee.extra,
+        departmentId: drawn.employee.department?.id ?? null,
+        positionId: drawn.employee.position?.id ?? null,
+        permissions: differences(
+          own,
+          layersOf(setup, {
+            departmentId: drawn.employee.department?.id,
+            positionId: drawn.employee.position?.id,
+            own: {},
+          }),
+        ),
+      },
+      [],
+    );
 
   // Each act of the header is shown to whom the server lets do it, as the person stands.
   const canSwitch = can(user, 'staff.canDelete');
@@ -462,6 +475,7 @@ function PersonForm({
           today={page.today()}
           onOpenCode={() => setDialog('code')}
           withoutBasic={phone && !editing}
+          keptOpen={phone && !editing ? keptOpen : []}
           danger={
             !editing && dangerRows.length > 0 ? (
               <DangerZone rows={dangerRows} collapsible />
@@ -786,6 +800,8 @@ export function PersonPage(page: PageProps) {
   // The details are boxes while editing, open from the first draw when the router says so.
   const [editing, setEditing] = useState(() => routed?.edit === true);
   const [tab, setTab] = useState('profile');
+  // The folded sections the last save changed: they are drawn open after it, so the person sees what they changed.
+  const [keptOpen, setKeptOpen] = useState<string[]>([]);
 
   // A person still missing after a check made since the page opened is not there: deleted, or no such address.
   const notThere = missing && checkedSince && !copy.checking && copy.status !== 'failed';
@@ -821,12 +837,17 @@ export function PersonPage(page: PageProps) {
     setFormKey((n) => n + 1);
   };
 
-  async function save(request: Omit<SaveEmployeeRequest, 'version'>, version: string) {
+  async function save(
+    request: Omit<SaveEmployeeRequest, 'version'>,
+    version: string,
+    sections: string[],
+  ) {
     setSaving(true);
     setOutcome(null);
     await act(
       () => api.saveEmployee(id, { ...request, version }),
       (result) => {
+        setKeptOpen(sections);
         took(result.doc);
         setEditing(false);
         setOutcome('saved');
@@ -886,7 +907,8 @@ export function PersonPage(page: PageProps) {
             setDrawn((was) => was && { ...was, doc: ownChange(was.doc, next) });
             setOutcome(null);
           }}
-          onSave={(request) => void save(request, drawn!.doc.version)}
+          onSave={(request, sections) => void save(request, drawn!.doc.version, sections)}
+          keptOpen={keptOpen}
           onReload={() => {
             setPhotoNow(null);
             setPasskeysNow(null);
@@ -901,6 +923,7 @@ export function PersonPage(page: PageProps) {
           onEditing={(next) => {
             setEditing(next);
             setOutcome(null);
+            setKeptOpen([]);
             // The boxes are drawn afresh from the person as they stand, or the typing is dropped.
             setFormKey((n) => n + 1);
           }}
