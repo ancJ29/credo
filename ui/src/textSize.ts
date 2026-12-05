@@ -10,7 +10,7 @@ import {
 import { usePhone } from './usePhone';
 import { WindowRoot } from './useMatches';
 
-export { TEXT_SIZES, type TextSize } from './textScale';
+export { type TextSize } from './textScale';
 
 /** The person's text size and the way to change it. Read from the device and drawn on the root of the window the app is in before the paint, on a phone alone, as the root's font size (the type and Mantine's lengths are rem, so they grow) and `--credo-scale` (the app's own px lengths grow by it). A tablet and a PC are never touched, whatever is kept. */
 export function useTextSize(): [TextSize, (size: TextSize) => void] {
