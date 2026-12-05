@@ -50,6 +50,18 @@ export const flatOf = (draft: Draft): Record<string, string> => {
   };
 };
 
+/** The folded section of a person's page that holds a key, for the sections a save changed to stay open on a phone: the contacts, the note, the personal card, the company's own fields; a key of the basic card has none. */
+export const sectionOf = (key: string): 'contacts' | 'note' | 'personal' | 'own' | null =>
+  key === 'phone' || key === 'personalPhone'
+    ? 'contacts'
+    : key === 'note'
+      ? 'note'
+      : key.startsWith('personal.')
+        ? 'personal'
+        : key.startsWith('own.')
+          ? 'own'
+          : null;
+
 /** Whether a save is refused before it is sent: a phone that does not fit, a company's own value or a
  * personal item that does not fit its kind. `was` is what the person held when the form was drawn,
  * whose unchanged values are never refused; the personal items count only for who sees them. */
