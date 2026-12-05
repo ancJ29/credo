@@ -197,6 +197,7 @@ export const en = {
       languages: '{{setting}}: vi, en or both, each once, the default among them.',
       language: '{{setting}}: must be vi or en.',
       tooLong: '{{setting}}: at most {{max}} characters.',
+      text: '{{setting}}: must be text.',
     },
     formattedNameAdvanced: 'Formatted name (advanced)',
     picturesNote: 'Images save as soon as you choose them',

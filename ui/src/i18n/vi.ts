@@ -196,6 +196,7 @@ export const vi: Dictionary = {
       languages: '{{setting}}: vi, en hoặc cả hai, mỗi ngôn ngữ một lần, gồm cả ngôn ngữ mặc định.',
       language: '{{setting}}: phải là vi hoặc en.',
       tooLong: '{{setting}}: tối đa {{max}} ký tự.',
+      text: '{{setting}}: phải là văn bản.',
     },
     formattedNameAdvanced: 'Tên có định dạng (nâng cao)',
     picturesNote: 'Ảnh lưu ngay khi chọn',

@@ -46,7 +46,7 @@ const RULES = {
   formattedName: { word: 'settings.file.tooLong', max: MAX_FORMATTED_NAME },
   description: { word: 'settings.file.tooLong', max: MAX_DESCRIPTION },
 } as const satisfies Record<keyof TenantConfig, { word: `settings.file.${string}`; max?: number }>;
-type RuleWord = (typeof RULES)[keyof typeof RULES]['word'];
+type RuleWord = (typeof RULES)[keyof typeof RULES]['word'] | 'settings.file.text';
 
 /** One problem as a line of words, naming its setting. */
 function problemLine(t: TFunction, problem: SettingsFileProblem | { kind: 'tooBig' }): string {
@@ -64,7 +64,9 @@ function problemLine(t: TFunction, problem: SettingsFileProblem | { kind: 'tooBi
     case 'missing':
       return t('settings.file.missing', { setting: t(FIELD_WORDS[problem.setting]) });
     case 'invalid': {
-      const rule: { word: RuleWord; max?: number } = RULES[problem.setting];
+      const rule: { word: RuleWord; max?: number } = problem.notText
+        ? { word: 'settings.file.text' }
+        : RULES[problem.setting];
       return t(rule.word, { setting: t(FIELD_WORDS[problem.setting]), max: rule.max });
     }
   }
