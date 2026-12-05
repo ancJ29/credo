@@ -1408,7 +1408,7 @@ export function createFakeApi({
         },
         (): SaveClientSettingsResult => ({
           kind: 'conflict',
-          current: structuredClone(otherSettings.get(code) ?? docNow()),
+          current: structuredClone(settingsOf(code)),
         }),
       ),
 

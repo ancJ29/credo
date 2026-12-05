@@ -2825,6 +2825,17 @@ describe('the staff switches in the fake', () => {
     expect((await api.setClientSettings(DEMO_CODE, ok)).kind).toBe('saved');
   });
 
+  it('answers the settings’ 409 cue for a client not read yet with that client’s own settings, not the demo company’s', async () => {
+    const { api } = withStorage(memory(), 'setClientSettings:409');
+    const ok = { config: (await api.getClientSettings(DEMO_CODE)).config, version: 'v1' };
+
+    const answer = await api.setClientSettings('hoa-sen', ok);
+
+    expect(answer.kind === 'conflict' && answer.current.config.name).toBe(
+      DEMO_CLIENTS.find((one) => one.code === 'hoa-sen')?.name,
+    );
+  });
+
   it('answers a cue once: 503 on the read and on the save, and a 409 that holds the switches as they are', async () => {
     for (const cue of ['getStaffSwitches:503', 'setStaffSwitches:503']) {
       const { api } = withStorage(memory(), cue);
