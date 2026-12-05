@@ -5,7 +5,7 @@ import type { ComponentType, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { PageHeader } from '../components/organisms/PageHeader';
-import { ICON_SIZES, TOKENS, TONES, TYPE, WEIGHTS } from '../design-system/tokens';
+import { TOKENS, TONES, TYPE, WEIGHTS } from '../design-system/tokens';
 import {
   GROUPS,
   type GroupId,
@@ -16,6 +16,7 @@ import {
   settingsAddress,
 } from '../settingsGroups';
 import classes from './settings.module.css';
+import { useIconSizes } from '../useMatches';
 
 /** One card of a landing, the whole of it a link: an icon tile, the name, what it is for and, under them, a live line of what is set now (with a swatch beside it where it has a colour) and a mark while it holds an unsaved change. `danger` draws the tile and the name in the danger tone. The root's Settings and the operator's company page draw their cards with it. */
 export function LandingCard({
@@ -40,6 +41,7 @@ export function LandingCard({
   unsaved?: string;
   danger?: boolean;
 }) {
+  const icons = useIconSizes();
   return (
     <Link to={to} className={classes.card}>
       <ThemeIcon
@@ -72,7 +74,7 @@ export function LandingCard({
           </Text>
         )}
       </span>
-      <IconChevronRight size={18} className={classes.go} aria-hidden />
+      <IconChevronRight size={icons.button} className={classes.go} aria-hidden />
     </Link>
   );
 }
@@ -116,6 +118,7 @@ function GroupCard({
 /** The groups still to come: one short muted list of their names under one heading, each still a link to its page. */
 function ComingList({ groups }: { groups: readonly SettingsGroup[] }) {
   const { t } = useTranslation();
+  const icons = useIconSizes();
   return (
     <Stack gap="xs" component="section">
       <Title order={3} fz="md" fw={WEIGHTS.title}>
@@ -125,7 +128,7 @@ function ComingList({ groups }: { groups: readonly SettingsGroup[] }) {
         {groups.map(({ id, icon: Icon }) => (
           <li key={id}>
             <Link to={settingsAddress(id)} className={classes.comingLink}>
-              <Icon size={ICON_SIZES.button} aria-hidden />
+              <Icon size={icons.button} aria-hidden />
               <Text {...TYPE.caption}>{t(`settings.group.${id}.name`)}</Text>
             </Link>
           </li>

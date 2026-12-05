@@ -23,7 +23,7 @@ export function PageHeader({
   title: string;
   actions?: ReactNode;
   status?: Status;
-  subtitle?: string;
+  subtitle?: ReactNode;
   lead?: ReactNode;
   tags?: ReactNode;
   actsBeside?: boolean;

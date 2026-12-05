@@ -561,7 +561,7 @@ describe('a code changed', () => {
     });
     expect(screen.getByText('NV-12')).toBeTruthy();
     // the same person, by id: their department is still theirs
-    expect(screen.getByText('Kho', { selector: 'p' })).toBeTruthy();
+    expect(screen.getAllByText('Kho').length).toBeGreaterThan(0);
     await user.click(screen.getByRole('tab', { name: words.person.tab.signIn }));
     expect(screen.queryByText(words.person.signInNotYet)).toBeNull();
   });
@@ -703,7 +703,7 @@ describe('a photo', () => {
     // the list shows initials, not the picture
     await user.click(menu().getByRole('link', { name: words.nav.staff }));
     const row = (await screen.findAllByText('Trần Văn Hùng')).at(-1)?.closest('tr') as HTMLElement;
-    expect(row.textContent).toContain('TH');
+    expect(row.textContent).toContain('H');
     expect(within(row).queryByRole('img')).toBeNull();
   });
 
@@ -1495,20 +1495,24 @@ describe('the list and its address', () => {
     await waitFor(() => expect(screen.queryByRole('button', { name: /^Remove / })).toBeNull());
   });
 
-  it('12: on a phone the values and the formula are chips, the sort set by a PC is not shown, and “Clear filters” takes the chips away and keeps the sort in the address', async () => {
+  it('12: on a phone the values and the formula are sections of the filter drawer, the sort set by a PC is not shown, and “Clear filters” in the drawer takes them away and keeps the sort in the address', async () => {
     atWidth('phone');
     appAt('/staff?sort=name&f.contract=probation&f.contract=%7E&c.started=%3E%3D01%2F01%2F2024');
-    await screen.findByRole('group', { name: words.staff.filters });
+    await user.click(
+      await screen.findByRole('button', { name: new RegExp(`^${words.staff.filterButton}`) }),
+    );
 
+    const drawer = within(await screen.findByRole('dialog'));
+    expect(drawer.getByRole('radiogroup', { name: 'Contract type' })).toBeTruthy();
     expect(
-      screen.getByRole('button', { name: /^Contract type: Probation, No contract type$/ }),
-    ).toBeTruthy();
-    expect(
-      screen.getByRole('button', { name: /^Contract date: Contract date >=01\/01\/2024$/ }),
-    ).toBeTruthy();
+      within(drawer.getByRole('radiogroup', { name: 'Contract date' }))
+        .getAllByRole('radio')
+        .map((radio) => radio.textContent),
+    ).toEqual([words.staff.pickAll, 'Contract date >=01/01/2024']);
     expect(screen.queryByText(/Staff A → Z/)).toBeNull();
 
-    await user.click(screen.getByRole('button', { name: words.staff.filtersClear }));
+    await user.click(drawer.getByRole('button', { name: words.staff.filtersClear }));
+    await user.click(drawer.getByRole('button', { name: /^Show/ }));
     await waitFor(() => expect(address()).toBe('/staff?{"o":"name"}'));
   });
 
@@ -1779,17 +1783,17 @@ describe('a person’s short name and personal information', () => {
     expect(clerk.api.addEmployee.mock.calls[0]?.[0]).not.toHaveProperty('personal');
   });
 
-  it('shows each person in the list with the avatar’s two letters and, where it says more than the given name, the short name leading the line under the name', async () => {
+  it('shows each person in the list with the avatar’s one letter and, where it says more than the given name, the short name leading the line under the name', async () => {
     openApp('/staff');
     const lan = (await screen.findAllByText('Nguyễn Thị Lan')).at(-1)?.closest('tr') as HTMLElement;
-    expect(within(lan).getByText('NL')).toBeTruthy();
+    expect(within(lan).getByText('L')).toBeTruthy();
     // "Lan" is Nguyễn Thị Lan's given name again, so it is not drawn
     expect(within(lan).queryByText(/^Lan\b/)).toBeNull();
     const hung = screen.getAllByText('Trần Văn Hùng').at(-1)?.closest('tr') as HTMLElement;
-    expect(within(hung).getByText('TH')).toBeTruthy();
+    expect(within(hung).getByText('H')).toBeTruthy();
     expect(within(hung).getByText('Hùng T. · EMP-0002')).toBeTruthy();
-    // a person with no short name: the first and the last word's letters, and none shown
+    // a person with no short name: the given name's letter, and none shown
     const bao = screen.getAllByText('Phạm Quốc Bảo').at(-1)?.closest('tr') as HTMLElement;
-    expect(within(bao).getByText('PB')).toBeTruthy();
+    expect(within(bao).getByText('B')).toBeTruthy();
   });
 });

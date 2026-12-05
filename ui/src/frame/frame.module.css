@@ -123,7 +123,10 @@
   align-items: center;
   justify-content: space-around;
   height: 100%;
-  padding: 0 8px;
+  box-sizing: border-box;
+
+  /* The bar's height holds the safe area below (`Shell.tsx`'s `BAR_HEIGHT`); the links stay above it. */
+  padding: 0 calc(8px * var(--credo-scale, 1)) env(safe-area-inset-bottom);
 }
 
 .barLink {
@@ -134,7 +137,7 @@
   justify-content: center;
   gap: 2px;
   min-width: 0;
-  min-height: 56px;
+  min-height: calc(56px * var(--credo-scale, 1));
   color: var(--mantine-color-dimmed);
   text-decoration: none;
 }
@@ -143,8 +146,8 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 40px;
-  height: 32px;
+  width: calc(40px * var(--credo-scale, 1));
+  height: calc(32px * var(--credo-scale, 1));
   border-radius: 12px;
 }
 
@@ -152,7 +155,9 @@
 .barWord {
   max-width: 100%;
   overflow: hidden;
-  font-size: var(--credo-chip-size);
+
+  /* The root's font size grows the rem; the five words keep their size so each reads whole on a 390 px phone. */
+  font-size: calc(var(--credo-chip-size) / var(--credo-scale, 1));
   line-height: 1.1;
   text-overflow: ellipsis;
   white-space: nowrap;

@@ -17,13 +17,13 @@ import { RemovableChips } from '../../components/atoms/RemovableChips';
 import { ActionRow } from '../../components/atoms/ActionRow';
 import { FormMessage } from '../../components/molecules/FormMessage';
 import { PageState } from '../../components/organisms/PageState';
-import { ListHead } from '../../components/organisms/ListHead';
-import { PickerSheet, type PickerChoice } from '../../components/organisms/PickerSheet';
+import { FilterDrawer, type FilterChoice } from '../../components/organisms/FilterDrawer';
 import { FilterBar, type BarFilter } from '../../components/molecules/FilterBar';
-import { FilterChips } from '../../components/molecules/FilterChips';
 import { Pager } from '../../components/molecules/Pager';
 import { PullMark } from '../../components/atoms/PullMark';
 import { SearchBox } from '../../components/atoms/SearchBox';
+import { IconAction } from '../../components/atoms/IconAction';
+import { TitleRow } from '../../components/molecules/TitleRow';
 import {
   RecordList,
   type RecordGroup,
@@ -32,11 +32,15 @@ import {
 import {
   IconEye,
   IconId,
+  IconKey,
   IconLock,
+  IconLockOpen,
   IconMail,
   IconPencil,
   IconPhone,
+  IconPlus,
   IconQrcode,
+  IconUser,
   IconExternalLink,
 } from '@tabler/icons-react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -54,14 +58,12 @@ import { actsOf, type PersonAct } from '../../staffActs';
 import { usePull } from '../../usePull';
 import { saveStaffTemplate } from '../../staffTemplate';
 import { ownValueShown } from '../../ownValue';
+import { ValueBadge, valueLine } from '../../components/atoms/ValueBadge';
 import { callHref, phoneOf, shortNameShown, unitName } from '../../staffNames';
 import {
   BLANK,
-  countsBy,
-  countsByStatus,
   type Criteria,
   criteriaOf,
-  groupsOf,
   inOrder,
   known,
   lacksUnit,
@@ -75,12 +77,13 @@ import {
   takesValues,
   valueOptions,
 } from '../../staffFilter';
-import { groupsShown, pageOfRows } from '../../paging';
+import { pageOfRows } from '../../paging';
 import { useListState, type ListPatch } from '../../useListState';
 import { parseFormula } from '../../formula';
 import { ICON_SIZES } from '../../design-system/tokens';
 import { emailActKey } from '../../emailAct';
 import { ActionButton } from '../../components/atoms/ActionButton';
+import { Placeholder } from '../../components/atoms/Placeholder';
 import { PersonAvatar } from '../../components/atoms/PersonAvatar';
 import { StatusBadge } from '../../components/atoms/StatusBadge';
 import { StatusSwitch } from '../../components/atoms/StatusSwitch';
@@ -103,12 +106,12 @@ type Patch = ListPatch<Criteria>;
 /** A chip of the tablet’s row under the selects: what it says and the criteria that take it away. */
 type Chip = { key: string; text: string; patch: Patch };
 
-/** A phone’s filter chip: its filter’s name, its choice’s words once one is set, and the sheet it opens. */
+/** A phone’s filter: its name, its choice’s words once one is set, and its section of the filter drawer. */
 type PhoneChip = {
   key: string;
   label: string;
   value?: string;
-  choices: PickerChoice[];
+  choices: FilterChoice[];
   chosen: string;
   /** The criteria a pick sets, or none where it changes nothing. */
   patch: (value: string) => Patch | null;
@@ -144,7 +147,7 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
   // A criterion the page cannot show (a department or a field since removed, an option the field
   // lacks, a formula not understood) narrows nothing and is dropped at the next write; before the
   // setup is read, all stand.
-  const { criteria, typed, setTyped, setSearchOpen, searching, narrow, rowsShown, showMore } =
+  const { criteria, typed, setTyped, setSearchOpen, narrow, rowsShown, showMore } =
     useListState<Criteria>({
       keep: page.lists,
       list: 'staff',
@@ -199,14 +202,22 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
       // The name opens the quick view, a drawer from the right.
       onOpen: () => setQuick(person.id),
       subtitle: [short, person.code].filter(Boolean).join(' · '),
+      head: valueLine([short, person.code].filter(Boolean).join(' · '), [department, position]),
       lines: [
         [short, person.code, department, position].filter(Boolean).join(' · '),
         ...(phone ? [phoneShown(phone)] : []),
       ],
       cells: [
-        [department, position].filter((unit) => unit !== null),
+        <Group key="units" gap={6} wrap="wrap">
+          {[department, position].map(
+            (unit, at) => unit && <ValueBadge key={`${at}-${unit}`} value={unit} />,
+          )}
+        </Group>,
         phoneShown(phone),
-        ...columns.map((field) => ownValueShown(field, person.extra[field.key], language) || '—'),
+        ...columns.map((field) => {
+          const shown = ownValueShown(field, person.extra[field.key], language);
+          return field.kind === 'choice' && shown ? <ValueBadge value={shown} /> : shown || '—';
+        }),
       ],
       status: may.switch ? (
         <StatusSwitch name={person.name} on={!person.archived} onPress={act(person.id, 'switch')} />
@@ -238,8 +249,23 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
         lead: fields.avatar ? (
           <PersonAvatar name={person.name} letters={avatarLetters(person.name)} place="list" />
         ) : undefined,
-        line: [position, short ? `“${short}”` : ''].filter(Boolean).join(' · '),
-        placeholder: t('staff.noPosition'),
+        // The department, then the position, each a badge; a missing one is its placeholder, in italic.
+        line: (
+          <Group component="span" gap={6} wrap="wrap">
+            {department ? (
+              <ValueBadge value={department} />
+            ) : (
+              <Placeholder inline>{t('staff.noDepartment')}</Placeholder>
+            )}
+            {position ? (
+              <ValueBadge value={position} />
+            ) : (
+              <Placeholder inline>{t('staff.noPosition')}</Placeholder>
+            )}
+          </Group>
+        ),
+        // The locked side says so on each row, in a search too: the working side is the default and needs no tag.
+        tag: person.archived ? <StatusBadge status="inactive" /> : undefined,
         // The phone's row opens the person's page, and a left swipe shows the acts to whom may.
         acts: [
           ...(may.qr
@@ -253,6 +279,64 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
             : []),
           ...(call
             ? [{ label: t('staff.call'), icon: <IconPhone size={ICON_SIZES.button} />, href: call }]
+            : []),
+        ],
+        // The action icon's sheet: the person page's acts with the same rights (the profile, the edit, the QR, the password, the call), the lock (or the unlock) last, a danger. Each opens as on the person's page: the dialogs here, the edit on the page.
+        menu: [
+          {
+            label: t('staff.openProfile'),
+            icon: <IconUser size={ICON_SIZES.field} />,
+            onClick: () => openPage(person.id),
+          },
+          ...(may.edit
+            ? [
+                {
+                  label: t('staff.editInfo'),
+                  icon: <IconPencil size={ICON_SIZES.field} />,
+                  onClick: () => openPage(person.id, true),
+                },
+              ]
+            : []),
+          ...(may.qr
+            ? [
+                {
+                  label: t('person.openQr'),
+                  icon: <IconQrcode size={ICON_SIZES.field} />,
+                  onClick: act(person.id, 'qr'),
+                },
+              ]
+            : []),
+          ...(may.password
+            ? [
+                {
+                  label: t('person.openPassword'),
+                  icon: <IconKey size={ICON_SIZES.field} />,
+                  onClick: act(person.id, 'password'),
+                },
+              ]
+            : []),
+          ...(call
+            ? [
+                {
+                  label: t('staff.call'),
+                  icon: <IconPhone size={ICON_SIZES.field} />,
+                  onClick: () => window.location.assign(call),
+                },
+              ]
+            : []),
+          ...(may.switch
+            ? [
+                {
+                  label: t(person.archived ? 'person.switchOn' : 'person.switchOff'),
+                  icon: person.archived ? (
+                    <IconLockOpen size={ICON_SIZES.field} />
+                  ) : (
+                    <IconLock size={ICON_SIZES.field} />
+                  ),
+                  onClick: act(person.id, 'switch'),
+                  danger: !person.archived,
+                },
+              ]
             : []),
         ],
         onOpen: () => openPage(person.id),
@@ -503,7 +587,6 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
   ];
 
   // A phone's filter chips: the department, the position, then each of the company's choice fields shown in the list, then what only a PC's headings can set. A filter with nothing to choose from is not drawn. Each choice's count keeps every other narrowing.
-  const [picking, setPicking] = useState<{ key: string; opened: boolean } | null>(null);
   const pickAll = t('staff.pickAll');
   const unitChip = (
     key: 'department' | 'position',
@@ -514,13 +597,12 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
     const lacks = lacksUnit(everyone, shownBy, key);
     // A company with no departments (or positions) has no such chip: its sheet would offer only “all” and “none”.
     if (units.length === 0) return [];
-    const counts = countsBy(everyone, seen, shownBy, { unit: key });
     const choices = [
-      { value: '', label: pickAll, count: counts.all },
+      { value: '', label: pickAll },
       ...[...units]
         .sort((one, other) => inOrder(one.name, other.name))
-        .map((unit) => ({ value: unit.id, label: unit.name, count: counts.by[unit.id] ?? 0 })),
-      ...(lacks ? [{ value: BLANK, label: none, count: counts.by[BLANK] ?? 0 }] : []),
+        .map((unit) => ({ value: unit.id, label: unit.name })),
+      ...(lacks || criteria[key] === BLANK ? [{ value: BLANK, label: none }] : []),
     ];
     const chosen = criteria[key];
     return [
@@ -530,7 +612,8 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
         value:
           chosen === ''
             ? undefined
-            : (choices.find((choice) => choice.value === chosen)?.label ?? none),
+            : // The page drops a department or position since removed, so the chosen one is always a choice.
+              choices.find((choice) => choice.value === chosen)!.label,
         choices,
         chosen,
         patch: (value) => ({ [key]: value }),
@@ -540,7 +623,6 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
   const choiceChip = (field: CustomField): PhoneChip[] => {
     const { options, blank } = valueOptions(field, everyone, language);
     if (options.length === 0 && !blank) return [];
-    const counts = countsBy(everyone, seen, shownBy, { field: field.key });
     const chosen = criteria.values[field.key] ?? [];
     return [
       {
@@ -548,9 +630,9 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
         label: field.label[language],
         value: chosen.length > 0 ? valueWords(field, chosen) : undefined,
         choices: [
-          { value: '', label: pickAll, count: counts.all },
-          ...options.map(({ value, label }) => ({ value, label, count: counts.by[value] ?? 0 })),
-          ...(blank ? [{ value: BLANK, label: blankOf(field), count: counts.by[BLANK] ?? 0 }] : []),
+          { value: '', label: pickAll },
+          ...options.map(({ value, label }) => ({ value, label })),
+          ...(blank ? [{ value: BLANK, label: blankOf(field) }] : []),
         ],
         // Two or more chosen on a PC check no row; a pick replaces the set.
         chosen: chosen.length === 0 ? '' : chosen.length === 1 ? chosen[0] : MANY,
@@ -584,24 +666,21 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
           { value: 'set', label: words },
         ],
         chosen: 'set',
-        patch: (value) =>
-          value !== ''
-            ? null
-            : chosen.length > 0
-              ? (newest) => ({ values: without(newest.values, field.key) })
-              : (newest) => ({ formulas: without(newest.formulas, field.key) }),
+        patch: () =>
+          chosen.length > 0
+            ? (newest) => ({ values: without(newest.values, field.key) })
+            : (newest) => ({ formulas: without(newest.formulas, field.key) }),
       },
     ];
   };
-  const sides = countsByStatus(everyone, seen, shownBy);
   // A phone's last chip: the status, working (the default, so it reads its name) or locked (set). Never "all", and "Bỏ lọc" never clears it.
   const statusChip: PhoneChip = {
     key: 'status',
     label: t('staff.status'),
     value: seen.status === 'inactive' ? t('staff.statusInactive') : undefined,
     choices: [
-      { value: 'active', label: t('staff.statusActive'), count: sides.active },
-      { value: 'inactive', label: t('staff.statusInactive'), count: sides.inactive },
+      { value: 'active', label: t('staff.statusActive') },
+      { value: 'inactive', label: t('staff.statusInactive') },
     ],
     chosen: seen.status,
     patch: (value) => ({ status: value as Status }),
@@ -619,7 +698,28 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
         ...columns.filter((field) => field.kind !== 'choice').flatMap(setChip),
       ]
     : [];
-  const picked = picking && [...phoneChips, statusChip].find((chip) => chip.key === picking.key);
+  // The filters the drawer holds, in the chips' order and the status last; a draft is the key chosen of each, and applying it writes every filter that moved in one narrowing.
+  const drawerChips = [...phoneChips, statusChip];
+  const patchOf =
+    (draft: Record<string, string>): ((newest: Criteria) => Partial<Criteria>) =>
+    (newest) =>
+      drawerChips.reduce<Partial<Criteria>>((made, chip) => {
+        // A filter that appeared while the drawer was open has no key in the draft: it is left as it is.
+        const patch =
+          !(chip.key in draft) || draft[chip.key] === chip.chosen
+            ? null
+            : chip.patch(draft[chip.key]);
+        return patch
+          ? { ...made, ...(typeof patch === 'function' ? patch({ ...newest, ...made }) : patch) }
+          : made;
+      }, {});
+  const keptBy = (draft: Record<string, string>) => {
+    const patch = patchOf(draft);
+    const next = { ...seen, ...patch(seen) };
+    return everyone.filter((person) => matches(person, next, shownBy)).length;
+  };
+  // Filters set now: each chip with a value, and the locked side (the working side is the default).
+  const filtersSet = drawerChips.filter((chip) => chip.value !== undefined).length;
   const phoneNarrowed =
     phoneChips.some((chip) => chip.value !== undefined) || criteria.q.trim() !== '';
   // Above a phone: the clear button by the filters is drawn while the search, a department, a position, a value or a formula narrows (never the status or the sort).
@@ -629,20 +729,9 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
     criteria.position !== '' ||
     Object.values(criteria.values).some((chosen) => chosen.length > 0) ||
     Object.values(criteria.formulas).some((typed) => typed.trim() !== '');
-  // The groups' rows as far as the phone shows (in the groups' order); a group's header keeps its whole count, and one whose rows all lie past the cut is not drawn yet.
-  const shownGroups = groupsShown(
-    groupsOf(found, shownBy).map((group) => ({
-      key: group.key,
-      title: `${group.name ?? t('staff.noDepartment')} · ${group.people.length}`,
-      rows: group.people,
-    })),
-    rowsShown,
-  ).map(({ key, title, rows }) => ({ key, title, people: rows }));
-  const groups: RecordGroup[] = shownGroups.map(({ key, title, people: rows }) => ({
-    key,
-    title,
-    keys: rows.map(({ id }) => id),
-  }));
+  // A phone's one list, no group heads: the people in the list's sort as far as the phone shows, more at each press of "more".
+  const phonePeople = people.slice(0, rowsShown);
+  const groups: RecordGroup[] = [{ key: 'all', keys: phonePeople.map(({ id }) => id) }];
   const pager = (
     <Pager
       total={people.length}
@@ -828,11 +917,7 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
           control: filterMenu(field),
         })),
       ]}
-      items={
-        phoneList
-          ? shownGroups.flatMap(({ people: rows }) => rows).map(itemOf)
-          : pageOfPeople.map(itemOf)
-      }
+      items={phoneList ? phonePeople.map(itemOf) : pageOfPeople.map(itemOf)}
       groups={phoneList ? groups : undefined}
       note={!phoneList && criteria.status === 'all' ? [t('staff.noteLeftLast')] : []}
     />
@@ -840,35 +925,39 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
   const phoneBody = (
     <Stack gap="xs">
       <PullMark offset={refreshing} checking={pulled} label={t('common.copyRefresh')} />
-      <FilterChips
-        label={t('staff.filters')}
-        clear={
-          phoneNarrowed ? { label: t('staff.filtersClear'), onClick: clearNarrowing } : undefined
-        }
-        chips={[...phoneChips, statusChip].map(({ key, label, value }) => ({
+      <FilterDrawer
+        words={{
+          button: t('staff.filterButton'),
+          title: t('staff.filterDrawerTitle'),
+          clear: t('staff.filtersClear'),
+          show: (count) => t('staff.filterShow', { count }),
+          none: t('staff.filterNone'),
+          close: t('parts.close'),
+        }}
+        groups={drawerChips.map(({ key, label, choices, chosen }) => ({
           key,
           label,
-          value,
-          onClick: () => setPicking({ key, opened: true }),
+          choices,
+          chosen,
+          reset: key === 'status' ? undefined : '',
         }))}
+        set={filtersSet}
+        lead={
+          <SearchBox
+            label={t('staff.search')}
+            hint={t('staff.searchPlaceholder')}
+            typed={typed}
+            onType={setTyped}
+            onSearch={(q) => narrow({ q })}
+            clear={t('staff.searchClear')}
+          />
+        }
+        countOf={keptBy}
+        onApply={(draft) => narrow(patchOf(draft))}
       />
       {people.length === 0 ? (phoneNarrowed ? noMatch : emptySide) : records}
       {pager}
       {copyAge}
-      {picked && picking && (
-        <PickerSheet
-          opened={picking.opened}
-          onClose={() => setPicking({ ...picking, opened: false })}
-          title={picked.label}
-          choices={picked.choices}
-          chosen={picked.chosen}
-          onPick={(value) => {
-            const patch = picked.patch(value);
-            if (patch) narrow(patch);
-            setPicking({ ...picking, opened: false });
-          }}
-        />
-      )}
     </Stack>
   );
 
@@ -879,20 +968,18 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
       onRetry={loaded.reload}
       head={
         phoneList ? (
-          <ListHead
+          <TitleRow
             title={t('staff.title')}
-            searching={searching}
-            onSearching={setSearchOpen}
-            typed={typed}
-            onType={setTyped}
-            onSearch={(q) => narrow({ q })}
-            words={{
-              open: t('staff.searchOpen'),
-              box: t('staff.search'),
-              hint: t('staff.searchPlaceholder'),
-              cancel: t('parts.cancel'),
-            }}
-            add={add ? { label: t('staff.add'), to: `/staff/new${search}` } : undefined}
+            acts={
+              add ? (
+                <IconAction
+                  accent
+                  to={`/staff/new${search}`}
+                  label={t('staff.add')}
+                  icon={<IconPlus size={ICON_SIZES.bar} aria-hidden />}
+                />
+              ) : undefined
+            }
           />
         ) : undefined
       }

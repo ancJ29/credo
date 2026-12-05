@@ -1,10 +1,11 @@
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { draw } from '../../tests/render';
 import { atWidth } from '../../tests/width';
 import { DICTIONARIES, LANGUAGE_NAMES } from '../i18n';
 import { PAGES } from '../nav';
+import { keepTextSize } from '../textScale';
 import { Providers } from './Providers';
 import { MemoryRouter } from 'react-router';
 import { shadesOf } from '../design-system/appTheme';
@@ -171,12 +172,14 @@ describe('Shell', () => {
     );
     expect(css).toContain('--credo-on-header: #ffffff;');
     expect(css).toContain('--credo-on-menu: #ffffff;');
-    // 250 pixels wide, 64 high for the phone's bar, as Mantine writes them: in rem.
+    // 250 pixels wide as Mantine writes it (rem); the phone's bar one length, its own 32 px, the icon box grown by the scale, the safe area once.
     const rules = [...document.querySelectorAll('style')]
       .map((style) => style.textContent)
       .join('');
     expect(rules).toContain('--app-shell-navbar-width:calc(15.625rem');
-    expect(rules).toContain('--app-shell-footer-height:calc(4rem');
+    expect(rules).toContain(
+      '--app-shell-footer-height:calc(32px + 32px * var(--credo-scale, 1) + env(safe-area-inset-bottom))',
+    );
   });
 
   it('13: The menu’s labels are 14 px at 600, the phone’s bar has a line and a soft shadow above, the phone’s header a soft shadow below, the PC’s none', () => {
@@ -185,7 +188,7 @@ describe('Shell', () => {
     const rules = [...document.querySelectorAll('style')]
       .map((style) => style.textContent)
       .join('');
-    expect(rules).toContain('--credo-menu-size: 14px;');
+    expect(rules).toContain('--credo-menu-size: 0.875rem;');
     expect(rules).toContain('--credo-weight-emphasis: 600;');
 
     const footer = bar().parentElement!;
@@ -800,5 +803,47 @@ describe('the user’s menu on a phone', () => {
     expect(screen.getByRole('dialog', { name: 'root' })).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: words.parts.close }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('the user menu’s text size row sets the scale on the window’s root, and the choice is kept', async () => {
+    onAPhone();
+    window.localStorage.removeItem('credo.textSize');
+    shell(['en']);
+    await userEvent.click(screen.getByRole('button', { name: 'root' }));
+    const sheet = screen.getByRole('dialog', { name: 'root' });
+    await userEvent.click(within(sheet).getByText(words.user.textSizes.larger));
+    expect(document.documentElement.style.getPropertyValue('--credo-scale')).toBe('1.3');
+    expect(document.documentElement.style.fontSize).toBe('130%');
+    expect(window.localStorage.getItem('credo.textSize')).toBe('larger');
+    await userEvent.click(within(sheet).getByText(words.user.textSizes.normal));
+    expect(document.documentElement.style.getPropertyValue('--credo-scale')).toBe('');
+    keepTextSize('normal');
+  });
+
+  it('the phone’s bar at each text size: its icons grow by the scale, its height is one length with the safe area once, and it carries no zoom', () => {
+    onAPhone();
+    for (const [size, icon] of [
+      ['normal', '26'],
+      ['large', '30'],
+      ['larger', '34'],
+    ] as const) {
+      act(() => keepTextSize(size));
+      const { unmount } = shell(['en']);
+      const footer = bar().parentElement!;
+      const icons = [...bar().querySelectorAll('svg')];
+      expect(icons).toHaveLength(5);
+      for (const svg of icons) expect(svg.getAttribute('width'), size).toBe(icon);
+      expect(footer.style.zoom).toBe('');
+      // one length, read by the footer and the page's foot reserve
+      expect(footer.style.height).toBe('');
+      const css = [...document.querySelectorAll('style')]
+        .map((style) => style.textContent)
+        .join('');
+      expect(css).toContain(
+        '--app-shell-footer-height:calc(32px + 32px * var(--credo-scale, 1) + env(safe-area-inset-bottom))',
+      );
+      unmount();
+    }
+    keepTextSize('normal');
   });
 });

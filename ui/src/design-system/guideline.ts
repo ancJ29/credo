@@ -388,12 +388,12 @@ export const GUIDELINE: {
     },
     icons: {
       inline:
-        'An icon beside a title or a back link: a section’s title tile, a page’s back arrow. 14 px.',
+        'An icon beside a title or a back link: a section’s title tile, a page’s back arrow. 14 px; on a phone 16 px.',
       field:
-        'An icon in a search field or at the end of a row: a search field’s magnifier, a row’s arrow. 16 px.',
+        'An icon in a search field or at the end of a row: a search field’s magnifier, a row’s arrow. 16 px; on a phone 20 px.',
       button:
-        'An icon on a button, in the left side of a form’s field (the sign-in fields’), and a header’s control. 18 px.',
-      bar: 'The phone bar’s more mark, the one icon set on a bar below the page. 22 px.',
+        'An icon on a button, in the left side of a form’s field (the sign-in fields’), and a header’s control. 18 px; on a phone 24 px.',
+      bar: 'The phone bar’s more mark, the one icon set on a bar below the page. 22 px; on a phone 24 px, and the bottom bar’s own icons 26 px, grown by the text size’s scale while their words keep their size (`PHONE_ICON_SIZES`).',
       mark: 'The company’s mark on the header and the sign-in card, with a thin stroke. 36 px.',
     },
     corners: {
@@ -2023,6 +2023,31 @@ export const GUIDELINE: {
       followed: { item: 651 },
     },
     {
+      part: 'ValueBadge',
+      takes: [
+        {
+          prop: 'value',
+          is: 'content',
+          line: 'The value’s words (a department’s name, a position’s, a choice’s option): what the tone is made from.',
+        },
+      ],
+      decides: [],
+      fixes: [
+        'Its tone: `hashFrom(value)`, a stable string hash picking one of twelve solid tones (a light shade with dark words and a deep one with white words of each of red, blue, yellow, green, orange and brown), so the same value is the same tone in every session and on every device.',
+        'Its ink: white on the dark tones, the theme’s dark text on yellow.',
+        'Its size: the small chip, so it fits a row’s one muted line; its word is never cut.',
+        'Its missing value: none; a screen draws the italic placeholder instead.',
+      ],
+      states: [
+        { name: 'A value', line: 'A department and a position, each in its own tone.' },
+        { name: 'The palette', line: 'Every tone of the palette side by side.' },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: 'review',
+      followed: 'yes',
+      used: true,
+    },
+    {
       part: 'PersonAvatar',
       takes: [
         {
@@ -2033,7 +2058,7 @@ export const GUIDELINE: {
         {
           prop: 'letters',
           is: 'content',
-          line: 'The letters drawn when there is no photo, one or two.',
+          line: 'The letter drawn when there is no photo: the first letter of the given name, the name’s last word.',
         },
         {
           prop: 'photo',
@@ -2064,7 +2089,7 @@ export const GUIDELINE: {
         { what: 'The size of the camera’s icon.', from: [{ table: 'ICON_SIZES', key: 'inline' }] },
       ],
       fixes: [
-        'Its tone: made from the name, so a person keeps theirs.',
+        'Its tone: a strong solid colour from the value badge’s palette (`hashFrom` of the name), its letter white (dark on yellow), so a person keeps theirs; never a pale tint.',
         'Its corners: square with a soft corner on the page, round in a row.',
         'Its place in the reading: its letters are a mark beside the name, which a reader of the screen skips; its photo is named by the person.',
         'Its camera: a round button at the bottom corner in the default look, named for what it does in the language shown, drawn only where an act is given.',
@@ -2072,12 +2097,12 @@ export const GUIDELINE: {
       states: [
         { name: 'A photo', line: 'The photo, at each place.' },
         {
-          name: 'Two letters',
-          line: 'The first letter of the first word and of the last word on a tone, at each place.',
+          name: 'One letter',
+          line: 'The first letter of the given name, the last word of the name, on a strong solid tone, at each place.',
         },
         {
-          name: 'One letter',
-          line: 'One letter on a tone, for a name of one word, at each place.',
+          name: 'A name of one word',
+          line: 'The first letter of that word on a tone, at each place.',
         },
         { name: 'A camera', line: 'The photo with the camera at its corner, a press changing it.' },
       ],
@@ -2367,7 +2392,7 @@ export const GUIDELINE: {
         'Its three forms, by `WIDE_QUERY` (75em) and `PHONE_QUERY` (below 48em): from 1200 a table (every quick act an icon), from 768 one row a record, below 768 plain rows (GroupedList), one a record.',
         'A tablet’s row keeps the first quick act; the other quick acts join the top of the menu.',
         'Its order in a tablet’s row: the lead, the name with its tags, the lines, the status, the acts. A phone’s row: the lead, the name, the first line, the tag (else the status).',
-        'On a phone a record with a press opens on it, its quick acts and its call on a left swipe, never a danger; one with no press opens its acts on a press in a bottom sheet (the quick acts, then the menu, the dangers last in their tone).',
+        'On a phone a record with a press opens on it, its quick acts and its call on a left swipe, never a danger; one with no press opens its acts on a press in a bottom sheet (the quick acts, then the menu, the dangers last in their tone). A row that has acts also draws an action icon at its end, opening them as the same kind of sheet.',
         'A name is a press, never a link, and starts at the left on one line; its tags follow it and wrap under it where there is no room. A record with no press has its title as plain words.',
         'Its table is framed as the rows are.',
         'A menu open stays open when the width changes and the list is drawn in another form; the menu’s dangers come last after a line (ActionMenu’s).',
@@ -3109,47 +3134,6 @@ export const GUIDELINE: {
       used: true,
     },
     {
-      part: 'FilterChip',
-      takes: [
-        {
-          prop: 'label',
-          is: 'content',
-          line: 'The filter’s name, which a chip not set shows and a reader of the screen always hears.',
-        },
-        {
-          prop: 'value',
-          is: 'content',
-          line: 'The words of the choice set; none leaves the chip unset.',
-        },
-        {
-          prop: 'onClick',
-          is: 'content',
-          line: 'What it does when pressed: open the filter’s sheet.',
-        },
-      ],
-      decides: [
-        { what: 'Its set look’s text weight.', from: [{ table: 'WEIGHTS', key: 'emphasis' }] },
-        {
-          what: 'The check’s and the chevron’s size.',
-          from: [{ table: 'ICON_SIZES', key: 'inline' }],
-        },
-      ],
-      fixes: [
-        'Unset: the name and a chevron, on the surface, in a strong grey line.',
-        'Set: a check, the choice’s words and a chevron, on the brand’s tint, in the brand’s line.',
-        'Its size: 36 px drawn and 44 px to press (the press reaches 4 px above and below).',
-        'It tells a reader of the screen it opens a dialog, and names the filter with its choice.',
-      ],
-      states: [
-        { name: 'Unset', line: 'The name and the chevron.' },
-        { name: 'Set', line: 'A check, the choice and the chevron, in the brand’s tint.' },
-      ],
-      serves: 'A screen picks parts, never a style',
-      heldBy: { check: 'ui/src/components/atoms/FilterChip.test.tsx' },
-      followed: 'yes',
-      used: true,
-    },
-    {
       part: 'FilterBar',
       takes: [
         {
@@ -3205,38 +3189,6 @@ export const GUIDELINE: {
       used: true,
     },
     {
-      part: 'FilterChips',
-      takes: [
-        { prop: 'label', is: 'content', line: 'The row’s name for a reader of the screen.' },
-        {
-          prop: 'chips',
-          is: 'content',
-          line: 'The chips, one a filter: each its key, the filter’s name, the choice’s words where one is set, and what a press does.',
-        },
-        {
-          prop: 'clear',
-          is: 'content',
-          line: 'The clear chip’s words and what its press does; given only while something narrows.',
-        },
-      ],
-      decides: [{ what: 'The gap between chips.', from: [{ table: 'SPACING', key: 'xs' }] }],
-      fixes: [
-        'One line, scrolling sideways where the chips overflow, its scrollbar hidden.',
-        'Its edge fades where more chips lie past it, and the fade goes once the last chip is in view.',
-        'The clear chip leads the row, 44 px tall, a filter-off icon and its words, drawn only while `clear` is given.',
-      ],
-      states: [
-        {
-          name: 'Overflowing',
-          line: 'More chips than the width holds: the row scrolls and its end fades.',
-        },
-      ],
-      serves: 'A screen picks parts, never a style',
-      heldBy: { check: 'ui/src/components/molecules/FilterChips.test.tsx' },
-      followed: 'yes',
-      used: true,
-    },
-    {
       part: 'Pager',
       takes: [
         {
@@ -3267,6 +3219,60 @@ export const GUIDELINE: {
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/components/molecules/Pager.test.tsx' },
+      followed: 'yes',
+      used: true,
+    },
+    {
+      part: 'FilterDrawer',
+      takes: [
+        {
+          prop: 'words',
+          is: 'content',
+          line: 'The button’s words, the drawer’s title, the clear’s words, the main act’s words given its count, and the close’s name.',
+        },
+        {
+          prop: 'groups',
+          is: 'content',
+          line: 'The filters, one section each: its key, its name, its choices (key and words), the key chosen now and the key a clear sets it back to (none for a view such as a status).',
+        },
+        {
+          prop: 'set',
+          is: 'content',
+          line: 'How many filters are set now; the button shows it while it is above none.',
+        },
+        {
+          prop: 'lead',
+          is: 'content',
+          line: 'What stands before the button in its row and takes the room left: the list’s search box.',
+        },
+        {
+          prop: 'countOf',
+          is: 'content',
+          line: 'How many records the filters of a draft keep: the main act’s number.',
+        },
+        {
+          prop: 'onApply',
+          is: 'content',
+          line: 'What the main act does with the draft: the screen writes it.',
+        },
+      ],
+      decides: [
+        { what: 'The drawer’s title style.', from: [{ table: 'TOKENS', key: 'dialogTitle' }] },
+        { what: 'The button’s icon.', from: [{ table: 'ICON_SIZES', key: 'button' }] },
+      ],
+      fixes: [
+        'The button: a filter icon and its words, 44 px, a plain line; with filters set, the brand’s tint with their number beside its words, never red.',
+        'The drawer: from the bottom, as tall as its sections and never over nine tenths of the screen, drawn where it stands, never in a portal; a grab handle on top, a pull down on it closes it.',
+        'A section: the filter’s name over its choices as chips that wrap, 44 px at least, “All” first where the filter has one, one chosen at a time, the chosen one on the brand’s tint; no counts on them.',
+        'The choices are a draft: nothing applies until the main act; the close, a press outside, Escape and a pull down drop the draft, and the next opening starts from what is applied.',
+        'The foot stays while the sections scroll: “Clear filters” and the main act side by side, the main act at the right, filled in the brand’s colour, its number live with the draft. The clear puts the draft’s filters back, never a status or a sort.',
+      ],
+      states: [
+        { name: 'Bare', line: 'The button with nothing set.' },
+        { name: 'Set', line: 'A filter set: its number in the button.' },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/components/organisms/FilterDrawer.test.tsx' },
       followed: 'yes',
       used: true,
     },
@@ -3302,7 +3308,7 @@ export const GUIDELINE: {
       states: [
         {
           name: 'A choice made',
-          line: 'Closed until the chip is pressed; a row pressed is chosen and closes the sheet.',
+          line: 'Closed until its button is pressed; a row pressed is chosen and closes the sheet.',
         },
       ],
       serves: 'A screen picks parts, never a style',
@@ -3325,11 +3331,17 @@ export const GUIDELINE: {
           is: 'content',
           line: 'The rows: each its words and either an address in the app or what it does.',
         },
+        {
+          prop: 'above',
+          is: 'content',
+          line: 'A row of the screen’s own drawn above the acts: the user menu’s text size.',
+        },
       ],
       decides: [{ what: 'Its title’s style.', from: [{ table: 'TOKENS', key: 'dialogTitle' }] }],
       fixes: [
         'Its place: from the bottom of the screen, as tall as its rows and never over nine tenths of it, drawn where it stands, never in a portal; a grab handle on top, a pull down on it closes the sheet.',
         'Its rows: 52 px, the words alone, each pressed to do its act and close the sheet.',
+        'Its text-size row, where the screen gives one as `above`: three segments of 44 px (Thường, Lớn, Rất lớn), a press applies at once.',
       ],
       states: [
         {
@@ -3339,6 +3351,38 @@ export const GUIDELINE: {
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/components/organisms/MenuSheet.test.tsx' },
+      followed: 'yes',
+      used: true,
+    },
+    {
+      part: 'TextSizeChoice',
+      takes: [
+        {
+          prop: 'label',
+          is: 'content',
+          line: 'The row’s name, above the segments and as their group’s name.',
+        },
+        { prop: 'value', is: 'meaning', line: 'The size now chosen.' },
+        {
+          prop: 'data',
+          is: 'content',
+          line: 'The sizes as value and words, in the language shown.',
+        },
+        {
+          prop: 'onChange',
+          is: 'content',
+          line: 'What a press on a size does: the screen applies it at once.',
+        },
+      ],
+      decides: [],
+      fixes: [
+        'Its shape: the name over three segments across the width, each 44 px tall.',
+        'Its place: the user menu’s sheet on a phone, above the acts.',
+        'Its state: none; the screen says which size is chosen.',
+      ],
+      states: [{ name: 'Three sizes', line: 'The name over the segments, the chosen one filled.' }],
+      serves: 'A screen picks parts, never a style',
+      heldBy: 'review',
       followed: 'yes',
       used: true,
     },
@@ -3354,7 +3398,7 @@ export const GUIDELINE: {
         {
           prop: 'line',
           is: 'content',
-          line: 'The one muted line under the name; empty draws the placeholder.',
+          line: 'The one muted line under the name (words, or parts with a Placeholder where one is missing); empty draws the placeholder.',
         },
         {
           prop: 'placeholder',
@@ -3372,6 +3416,11 @@ export const GUIDELINE: {
           is: 'content',
           line: 'The acts a left swipe shows: each its words, its icon and what it does or the address it follows.',
         },
+        {
+          prop: 'onMenu',
+          is: 'content',
+          line: 'What the action icon at the end does when pressed: open the row’s sheet of acts, which the list draws; none given, no icon.',
+        },
         { prop: 'swiped', is: 'meaning', line: 'Whether the row is slid open over its acts.' },
         {
           prop: 'onSwiped',
@@ -3388,14 +3437,15 @@ export const GUIDELINE: {
         },
       ],
       fixes: [
-        'Its size: 64 px, 16 at the sides and 12 between the parts; its divider is inset to the words.',
+        'Its size: 64 px, 16 at the sides and 12 between the parts; its divider is a hairline across the full width, between rows only.',
         'It is one press, named by the name alone, the line its description; the name is never drawn as a link.',
         'Its swipe: a drag to the left, more across than down, slides the row over its acts (80 px each, icon over words, the first on the brand’s colour, the others on the sunken grey); a vertical drag still scrolls the page.',
         'Its acts follow the row in the tab order, and the row slides open while one holds the focus.',
+        'Its action icon (three dots, 44 px) sits beside the row’s press at its end, never inside it, and calls `onMenu`, which opens the sheet of the row’s quick acts, titled by the name; the row’s press is unchanged and the swipe stays.',
         'Its tag keeps its whole word: the line’s words give way to it, never the other way.',
       ],
       states: [
-        { name: 'Plain', line: 'A picture, the name and its line.' },
+        { name: 'Plain', line: 'A picture, the name and its line, the action icon at its end.' },
         { name: 'Placeholder', line: 'No line: the placeholder in italic.' },
         { name: 'With a tag', line: 'A tag after the line.' },
         { name: 'Swiped open', line: 'Slid to the left over its two acts.' },
@@ -3546,7 +3596,7 @@ export const GUIDELINE: {
         {
           prop: 'groups',
           is: 'content',
-          line: 'The groups: each its header’s words ("Kho · 2"; none draws no header) and its rows, each a ListRow’s own takes.',
+          line: 'The groups: each its header’s words ("Kho · 2"; none draws no header) and its rows, each a ListRow’s own takes, and its `menu` (the acts of the action icon’s sheet; none given, the swipe’s acts; an empty list, no icon).',
         },
       ],
       decides: [
@@ -3556,8 +3606,14 @@ export const GUIDELINE: {
         'Its rows run to the screen’s edges: the page’s 16 px is given back, so a row’s press and swipe span the width.',
         'Each group is a section named by its header; a header has 20 px above and 6 below.',
         'One row is swiped open at a time; a press anywhere else closes it.',
+        'A row with acts has the action icon at its end; the one sheet of the list opens with that row’s acts, titled by its name.',
       ],
-      states: [{ name: 'Groups', line: 'Two groups under their headers, the rows plain.' }],
+      states: [
+        {
+          name: 'Groups',
+          line: 'One list with no group heads, each row’s line its department, then its position.',
+        },
+      ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/components/molecules/GroupedList.test.tsx' },
       followed: 'yes',

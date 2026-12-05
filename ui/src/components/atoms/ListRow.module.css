@@ -1,12 +1,14 @@
-/* A phone list's row: 64 px, 16 at the sides and 12 between the parts, a divider inset to the words, and acts behind it that a left swipe shows. */
+/* A phone list's row: 64 px, 16 at the sides and 12 between the parts, a hairline across the full width between rows, and acts behind it that a left swipe shows. */
 .root {
   position: relative;
   overflow: hidden;
 }
 
+/* Drawn above the sliding row (z-index 1, an opaque surface): under it the line was covered and never seen. */
 .divider {
   position: absolute;
-  inset-inline: 72px 0;
+  z-index: 2;
+  inset-inline: 0;
   top: 0;
   height: 1px;
   background: var(--credo-border);
@@ -27,7 +29,7 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 4px;
+  gap: calc(4px * var(--credo-scale, 1));
   width: var(--act-width);
   border: 0;
   padding: 0;
@@ -51,6 +53,8 @@
 .slide {
   position: relative;
   z-index: 1;
+  display: flex;
+  align-items: center;
   background: var(--credo-surface);
   touch-action: pan-y;
   transition: transform 0.18s ease-out;
@@ -63,10 +67,11 @@
 .row {
   display: flex;
   align-items: center;
-  gap: 12px;
-  width: 100%;
-  height: 64px;
-  padding: 0 16px;
+  gap: calc(12px * var(--credo-scale, 1));
+  flex: 1;
+  min-width: 0;
+  min-height: calc(64px * var(--credo-scale, 1));
+  padding: calc(8px * var(--credo-scale, 1)) calc(16px * var(--credo-scale, 1));
   border: 0;
   background: transparent;
   color: var(--credo-text);
@@ -103,7 +108,7 @@
 .line {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: calc(8px * var(--credo-scale, 1));
   min-width: 0;
   color: var(--credo-text-muted);
   font-size: var(--mantine-font-size-sm);
@@ -118,4 +123,25 @@
 /* The tag never gives up its words: what the line holds besides its words does not shrink. */
 .line > :not(.words) {
   flex: none;
+}
+
+/* The action icon: a 44 px press beside the row's own, 8 px from the edge. */
+.dots {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: calc(44px * var(--credo-scale, 1));
+  height: calc(44px * var(--credo-scale, 1));
+  margin-inline-end: calc(8px * var(--credo-scale, 1));
+  border: 0;
+  border-radius: var(--mantine-radius-md);
+  background: transparent;
+  color: var(--credo-text-muted);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.dots:active {
+  background: var(--credo-hover-ink);
 }

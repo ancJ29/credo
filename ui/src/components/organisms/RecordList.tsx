@@ -1,6 +1,6 @@
 import { Anchor, Divider, Group, Paper, Stack, Text } from '@mantine/core';
 import { IconPhone } from '@tabler/icons-react';
-import { useId, useState, type ReactNode } from 'react';
+import { useId, useState, type ReactElement, type ReactNode } from 'react';
 import {
   ICON_SIZES,
   PHONE_QUERY,
@@ -21,15 +21,16 @@ import { GroupedList, type RowGroup } from '../molecules/GroupedList';
 export type RecordAct = { label: string; icon: ReactNode; onClick: () => void; main?: boolean };
 
 // A cell of the table: one line of words, or several (the first plain, the others dimmed).
-export type Cell = string | string[];
+export type Cell = string | string[] | ReactElement;
 
-// What a record's phone row says where it differs from its other forms, all of it: the lead, the line (or the placeholder said where it is empty), the tag, the acts a left swipe shows and what a press does.
+// What a record's phone row says where it differs from its other forms, all of it: the lead, the line (or the placeholder said where it is empty), the tag, the acts a left swipe shows, the acts of the action icon’s sheet (none given: the swipe’s) and what a press does.
 export type PhoneRow = {
   lead?: ReactNode;
-  line?: string;
+  line?: ReactNode;
   placeholder?: string;
   tag?: ReactNode;
   acts: RowAct[];
+  menu?: MenuAct[];
   onOpen: () => void;
 };
 
@@ -45,6 +46,8 @@ export type RecordItem = {
   tags?: ReactNode;
   subtitle: string;
   lines: string[];
+  // The tablet's first line where it is more than words (the badges of a department and a position): used instead of the first of `lines`.
+  head?: ReactNode;
   cells: Cell[];
   status?: ReactNode;
   quick: RecordAct[];
@@ -177,6 +180,8 @@ export function RecordList({
             ...item.cells.map((cell, at) =>
               typeof cell === 'string' ? (
                 cell
+              ) : !Array.isArray(cell) ? (
+                cell
               ) : (
                 <Stack key={at} gap={0}>
                   {cell.map((line, row) => (
@@ -207,7 +212,7 @@ export function RecordList({
               {item.lead}
               <Stack gap={0}>
                 {name(item)}
-                <Text {...TYPE.caption}>{item.lines[0]}</Text>
+                <Text {...TYPE.caption}>{item.head ?? item.lines[0]}</Text>
               </Stack>
             </Group>
             <Group gap="xs" wrap="nowrap">
@@ -238,6 +243,8 @@ export function RecordList({
       line: item.lines[0],
       tag: item.tags ?? item.status,
       acts: swipe,
+      // A record with no press opens its sheet on the press, so its row has no icon for it.
+      menu: item.onOpen ? undefined : [],
       onOpen: item.onOpen ?? (() => setMenuOpen(item.key)),
     };
   };
