@@ -1,6 +1,6 @@
 import { BaseSequencer, type TestSpecification } from 'vitest/node';
 import { relative } from 'node:path';
-import { readTable, TABLE_PATH, weigh } from './shard-times';
+import { readTable, TABLE_PATH, weigh } from './shard-times.ts';
 
 const SRC_DIR = import.meta.dirname;
 

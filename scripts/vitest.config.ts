@@ -1,6 +1,6 @@
 import { defineConfig } from 'vitest/config';
-import { TableShardSequencer } from './src/shard-sequencer';
-import { TimesReporter } from './src/shard-times';
+import { TableShardSequencer } from './src/shard-sequencer.ts';
+import { TimesReporter } from './src/shard-times.ts';
 
 export default defineConfig({
   test: {
