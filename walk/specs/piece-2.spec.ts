@@ -1055,7 +1055,6 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
   await page.getByRole('link', { name: words.staff.back }).click();
   await personNamed(page, 'Nguyễn Thị Lan', language);
   await tab(words.person.tab.history);
-  await page.getByText(words.history.side.by, { exact: true }).click();
   await expect(page.getByRole('heading', { name: words.history.did.create })).toBeVisible();
   await at('office-11-history-by', await historyWhen(page));
 
