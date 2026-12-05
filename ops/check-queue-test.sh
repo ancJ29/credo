@@ -7,7 +7,7 @@
 # /tmp/claude-<uid>/test-run.lock and logs/ are never read or written. The ticks are one second (QUEUE_TICK, QUEUE_POLL).
 # Every process it starts ends inside it: each runner is stopped or ends by itself, the stand-in gates' sleeps end with
 # their group, and the end checks that none is left. ops/test.sh runs it as one section; it also runs alone.
-# Expected length: about 80 seconds (measured 2026-12-01: 80, 78 with a 289-character TMPDIR), 167 checks.
+# Expected length: about 100 seconds (80 before the demo watcher cases, measured 2026-12-01; the full file 2026-12-05), 183 checks; CQ_TEST_ONLY=demo runs the demo watcher cases alone, about 20 seconds.
 # shellcheck disable=SC2012,SC2030,SC2031,SC2059 # file names the test itself made; the subshells set their own queue folder; put's format is the test's own
 set -uo pipefail
 OPS_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -17,9 +17,11 @@ check() { # name wanted got
 }
 T=$(mktemp -d "${TMPDIR:-/tmp}/credo-cq-test.XXXXXX")
 T=$(cd "$T" && pwd -P)
-PIDS='' LIVE=''
+PIDS='' LIVE='' HBPIDS=''
 cleanup() {
   local p
+  # a stopped process takes no TERM: the demo's stand-ins are killed outright
+  for p in $HBPIDS; do kill -KILL "$p" 2>/dev/null || true; done
   for p in $PIDS; do kill -TERM "$p" 2>/dev/null || true; done
   [ -z "$LIVE" ] || kill "$LIVE" 2>/dev/null || true
   [ ! -f "$T/slow.pid" ] || kill "$(cat "$T/slow.pid")" 2>/dev/null || true
@@ -109,6 +111,25 @@ case $mode in
     sleep 60 &
     echo $! >"$root/slow.pid"
     wait ;;
+  demoprobe | demored | demointr)
+    # which of the test's heartbeat files (<root>/hb-*, one a stand-in process) stand still while this gate runs
+    s 1 typecheck
+    for f in "$root"/hb-*; do cat "$f" >"$f.a"; done
+    sleep 0.7
+    for f in "$root"/hb-*; do
+      case $f in *.a) continue ;; esac
+      if [ "$(cat "$f")" = "$(cat "$f.a")" ]; then echo "$(basename "$f") paused"; else echo "$(basename "$f") running"; fi
+    done >>"$root/demo-probe"
+    rm -f "$root"/hb-*.a
+    if [ "$mode" = demointr ]; then
+      kill -INT "$(sed -n 's/^pid=\([0-9]*\) .*/\1/p' "$root/.check-queue/runner.lock/owner")"
+      sleep 60 &
+      echo $! >"$root/slow.pid"
+      wait
+    fi
+    echo "== steps: typecheck 0 eslint 0 prettier 0 test 0 knip 0"
+    if [ "$mode" = demored ]; then echo "== red"; exit 1; fi
+    echo "== green"; exit 0 ;;
 esac
 GATE
 sed -i.bak "s|@SHARED@|$SHARED|g" "$T/seed/ops/gate.sh" && rm -f "$T/seed/ops/gate.sh.bak"
@@ -196,7 +217,24 @@ fi
 echo "coverage: 100 % of statements outside cmd/server"
 exit 0
 MAKE
-chmod +x "$T/bin/uptime" "$T/bin/caffeinate" "$T/bin/pnpm" "$T/bin/make"
+# ps: the demo's stand-ins register their command line in $T/psdir/<pid> (one file a process, the text ps would print);
+# `ps -axww -o pid=,command=` lists them and `ps -ww -p <pid> -o command=` reads one; any other call is the real ps
+mkdir -p "$T/psdir"
+cat >"$T/bin/ps" <<PS
+#!/bin/sh
+list=0 pid=''
+while [ \$# -gt 0 ]; do
+  case "\$1" in -axww) list=1 ;; -p) pid=\$2; shift ;; esac
+  shift
+done
+if [ "\$list" = 1 ]; then
+  for f in "$T"/psdir/*; do [ -f "\$f" ] && printf '%s %s\n' "\$(basename "\$f")" "\$(cat "\$f")"; done
+  exit 0
+fi
+if [ -n "\$pid" ] && [ -f "$T/psdir/\$pid" ]; then cat "$T/psdir/\$pid"; exit 0; fi
+exec /bin/ps "\$@"
+PS
+chmod +x "$T/bin/uptime" "$T/bin/caffeinate" "$T/bin/pnpm" "$T/bin/make" "$T/bin/ps"
 export PATH=$T/bin:$PATH
 sleep 120 &
 LIVE=$!
@@ -259,6 +297,125 @@ unhold() { rm -f "$1/owner"; rmdir "$1" 2>/dev/null || true; }
 gate_mode() { echo "$1" >"$R/gate-mode"; }
 queue_files_n() { find "$Q" -type f 2>/dev/null | wc -l | tr -d ' '; }
 REAL_QUEUE_BEFORE=$(ls -d "$OPS_DIR"/../../.check-queue 2>/dev/null || echo none)
+
+# demo_cases: the demo's watcher section; CQ_TEST_ONLY=demo runs it alone (about 30 seconds), else it runs last
+demo_cases() {
+WX=${WX:-$R/wip-x}
+echo "== the local demo's UI watcher is paused while a gate or whole check runs, and resumed on green, red and Ctrl-C; no demo is a no-op"
+# stand-ins: a keeper and a watcher are processes that count in a file (<root>/hb-*): a stopped one stops counting. Each is
+# registered in $T/psdir with the command line the real one has (ps is the stand-in above), and only the watcher of this root is paused.
+hb_start() { # <name> <registered command line>: a counter in <root>/hb-<name>; HBP
+  bash -c 'i=0; while :; do i=$((i + 1)); echo "$i" >"$1"; sleep 0.1; done' _ "$R/hb-$1" >/dev/null 2>&1 &
+  HBP=$!
+  HBPIDS="$HBPIDS $HBP"
+  printf '%s\n' "$2" >"$T/psdir/$HBP"
+}
+hb_moves() { local a; a=$(cat "$R/hb-$1" 2>/dev/null || echo 0); sleep 0.5; [ "$(cat "$R/hb-$1" 2>/dev/null || echo 0)" != "$a" ]; }
+hb_state() { if hb_moves "$1"; then echo running; else echo paused; fi; }
+demo_lines() { count "== demo: $1" "$2"; } # <text> <log>
+# the watcher is told apart by its folder (lsof, for the relative path the real one has); here its path is absolute
+hb_start watch "node --import tsx $R/pre-merge/scripts/src/local-main.ts up --watch"
+WATCH=$HBP
+hb_start shwrap "sh -c node --import tsx $R/pre-merge/scripts/src/local-main.ts up --watch"
+SHWRAP=$HBP
+hb_start other "node --import tsx /elsewhere/credo/pre-merge/scripts/src/local-main.ts up --watch"
+OTHER=$HBP
+hb_start keeper "node --import tsx $R/pre-merge/scripts/src/local-main.ts keep $R"
+KEEPHB=$HBP
+mkdir -p "$R/.local-env"
+printf '{\n  "ports": {\n    "front": 3180\n  },\n  "keeper": %s,\n  "dataDir": "x"\n}\n' "$KEEPHB" >"$R/.local-env/handle.json"
+HANDLE_BEFORE=$(cksum <"$R/.local-env/handle.json")
+rm -f "$R/demo-probe"
+gate_mode demoprobe
+start_runner
+ask "$WX" ui
+DEMO1=$ID
+await_verdict "$DEMO1" || true
+check "a gate with the demo up: green, exit 0" "green 0" "$(field "$DEMO1" verdict) $(field "$DEMO1" exit)"
+check "  during the gate only the watcher of this root stood still; the sh -c of it, another root's, and the keeper ran" "hb-keeper running hb-other running hb-shwrap running hb-watch paused" \
+  "$(sort "$R/demo-probe" | tr '\n' ' ' | sed 's/ $//')"
+check "  after it the watcher counts again" running "$(hb_state watch)"
+check "  one line each, naming the pid, in the runner's terminal" "1 1" "$(demo_lines "the UI watcher (pid $WATCH) is paused" "$ROUT") $(demo_lines "the UI watcher (pid $WATCH) is resumed" "$ROUT")"
+check "  the pause is after both locks and before the check starts, the resume after the check ended" "1" \
+  "$(awk -v w="$WATCH" '/^== shared lock .* taken by/ {t = NR} index($0, "== demo: the UI watcher (pid " w ") is paused") {p = NR} /^== check .* starts at/ {s = NR} index($0, "== demo: the UI watcher (pid " w ") is resumed") {r = NR} /^== check .* ended at/ {e = NR; exit} END {print (t < p && p < s && s < r && r < e) ? 1 : 0}' "$ROUT")"
+check "  the keeper, the lookalikes and the handle were left as they were" "1 1 1 1" \
+  "$(demo_lines "the UI watcher (pid $SHWRAP)" "$ROUT" | grep -c '^0$') $(demo_lines "the UI watcher (pid $OTHER)" "$ROUT" | grep -c '^0$') $(demo_lines "the UI watcher (pid $KEEPHB)" "$ROUT" | grep -c '^0$') $([ "$(cksum <"$R/.local-env/handle.json")" = "$HANDLE_BEFORE" ] && echo 1 || echo 0)"
+check "  the handle's keys are not in the log" 0 "$(grep -c '3180' "$ROUT")"
+rm -f "$R/demo-probe"
+gate_mode demored
+ask "$WX" ui
+DEMO2=$ID
+await_verdict "$DEMO2" || true
+check "a red gate: red, and the watcher is paused during it and resumed after" "red paused running" "$(field "$DEMO2" verdict) $(grep '^hb-watch ' "$R/demo-probe" | cut -d' ' -f2) $(hb_state watch)"
+rm -f "$R/demo-probe"
+gate_mode demoprobe
+askx "$WX" whole
+DEMO3=$ID
+await_verdict "$DEMO3" || true
+check "a whole check is paused for too: green, paused during, running after" "green paused running" "$(field "$DEMO3" verdict) $(grep '^hb-watch ' "$R/demo-probe" | cut -d' ' -f2) $(hb_state watch)"
+stop_runner
+rm -f "$R/demo-probe" "$R/slow.pid"
+gate_mode demointr
+start_runner
+ask "$WX" ui
+DEMO4=$ID
+await 20 ended "$RPID" || true
+RRC=0
+wait "$RPID" 2>/dev/null || RRC=$?
+SLOWPID=$(cat "$R/slow.pid" 2>/dev/null || echo 0)
+check "Ctrl-C during a gate: the runner exits 130, the verdict is stopped, the watcher was paused and counts again" "130 stopped paused running" \
+  "$RRC $(field "$DEMO4" verdict) $(grep '^hb-watch ' "$R/demo-probe" | cut -d' ' -f2) $(hb_state watch)"
+check "  and its resume is one logged line" 1 "$(demo_lines "the UI watcher (pid $WATCH) is resumed" "$ROUT")"
+kill "$SLOWPID" 2>/dev/null || true
+# no demo: no handle, a dead keeper, no watcher; each is one line, nothing paused, the gate runs as before
+rm -f "$R/demo-probe" "$R/slow.pid"
+gate_mode demoprobe
+mv "$R/.local-env" "$R/.local-env.away"
+start_runner
+ask "$WX" ui
+DEMO5=$ID
+await_verdict "$DEMO5" || true
+check "no demo (no handle): green, the watcher untouched, one line says so" "green running 1" \
+  "$(field "$DEMO5" verdict) $(grep '^hb-watch ' "$R/demo-probe" | cut -d' ' -f2) $(demo_lines 'no handle in' "$ROUT")"
+mv "$R/.local-env.away" "$R/.local-env"
+printf '{\n  "keeper": 99999999\n}\n' >"$R/.local-env/handle.json"
+rm -f "$R/demo-probe"
+ask "$WX" ui
+DEMO6=$ID
+await_verdict "$DEMO6" || true
+check "a handle whose keeper is gone: green, the watcher untouched, one line says so" "green running 1" \
+  "$(field "$DEMO6" verdict) $(grep '^hb-watch ' "$R/demo-probe" | cut -d' ' -f2) $(demo_lines "the handle's keeper 99999999 is not a live keeper" "$ROUT")"
+printf '{\n  "keeper": %s\n}\n' "$KEEPHB" >"$R/.local-env/handle.json"
+rm -f "$T/psdir/$WATCH"
+rm -f "$R/demo-probe"
+ask "$WX" ui
+DEMO7=$ID
+await_verdict "$DEMO7" || true
+check "a live keeper and no watcher: green, one line says so, no pause line beyond the first runner's" "green 1 0" \
+  "$(field "$DEMO7" verdict) $(demo_lines "the keeper $KEEPHB is up but no UI watcher" "$ROUT") $(demo_lines "the UI watcher (pid $WATCH) is paused" "$ROUT" | sed -n '$p' | tr -d '\n')"
+stop_runner
+{ for p in $HBPIDS; do kill -KILL "$p" && wait "$p"; done; } 2>/dev/null || true
+HBPIDS=''
+rm -rf "$R/.local-env"
+gate_mode green
+
+}
+finish_up() {
+echo "== nothing of the test reached the real thing, and no process is left"
+LEFT=0
+for p in $PIDS; do kill -0 "$p" 2>/dev/null && LEFT=$((LEFT + 1)); done
+[ ! -f "$R/slow.pid" ] || { kill -0 "$(cat "$R/slow.pid")" 2>/dev/null && LEFT=$((LEFT + 1)); }
+check "every runner has ended" 0 "$LEFT"
+check "  the real queue folder was not made by this test" "$REAL_QUEUE_BEFORE" "$(ls -d "$OPS_DIR"/../../.check-queue 2>/dev/null || echo none)"
+
+[ "$fail" = 0 ] || { echo "ops/check-queue-test.sh: FAILURES"; exit 1; }
+echo "ops/check-queue-test.sh: all checks passed"
+}
+if [ "${CQ_TEST_ONLY:-}" = demo ]; then
+  demo_cases
+  finish_up
+  exit 0
+fi
 
 echo "== --request refuses each bad value: exit 2, one line naming why, nothing written"
 refused() { # <name> <text> <args...>
@@ -862,12 +1019,5 @@ check "a red walk: red, exit 1, seen: its '== only: red:' line" "red 1 1" "$(fie
 stop_runner
 check "the runner ends on its stop, both locks free" "0 free" "$RRC $(locks_free)"
 
-echo "== nothing of the test reached the real thing, and no process is left"
-LEFT=0
-for p in $PIDS; do kill -0 "$p" 2>/dev/null && LEFT=$((LEFT + 1)); done
-[ ! -f "$R/slow.pid" ] || { kill -0 "$(cat "$R/slow.pid")" 2>/dev/null && LEFT=$((LEFT + 1)); }
-check "every runner has ended" 0 "$LEFT"
-check "  the real queue folder was not made by this test" "$REAL_QUEUE_BEFORE" "$(ls -d "$OPS_DIR"/../../.check-queue 2>/dev/null || echo none)"
-
-[ "$fail" = 0 ] || { echo "ops/check-queue-test.sh: FAILURES"; exit 1; }
-echo "ops/check-queue-test.sh: all checks passed"
+demo_cases
+finish_up
