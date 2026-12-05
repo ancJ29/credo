@@ -174,7 +174,7 @@ describe('GroupedList', () => {
     vi.unstubAllGlobals();
   });
 
-  it('a row’s own `menu` is its sheet instead of its swipe’s acts, and a row with neither has no action icon, nor one whose menu is empty', async () => {
+  it('a row’s own `menu` is its sheet instead of its swipe’s acts, and a row with neither has no action icon, nor one whose menu is empty or holds one act', async () => {
     const own = vi.fn();
     draw(
       <GroupedList
@@ -186,7 +186,10 @@ describe('GroupedList', () => {
                 key: 'a',
                 name: 'Châu',
                 acts,
-                menu: [{ label: 'Open profile', icon: <svg />, onClick: own }],
+                menu: [
+                  { label: 'Open profile', icon: <svg />, onClick: own },
+                  { label: 'Remove', icon: <svg />, onClick: vi.fn() },
+                ],
                 onOpen: vi.fn(),
               },
               { key: 'b', name: 'Anh', onOpen: vi.fn() },

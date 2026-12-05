@@ -298,7 +298,9 @@ describe('the staff list', () => {
 
     expect(screen.queryByRole('table')).toBeNull();
     const lan = within(screen.getAllByTestId('record')[0]);
-    expect(lan.getByText('EMP-0001 · Văn phòng · Quản lý')).toBeTruthy();
+    expect(lan.getByText('EMP-0001')).toBeTruthy();
+    expect(lan.getByText('Văn phòng').closest('.mantine-Badge-root')).not.toBeNull();
+    expect(lan.getByText('Quản lý').closest('.mantine-Badge-root')).not.toBeNull();
     expect(lan.getByRole('button', { name: words.person.openQr })).toBeTruthy();
     expect(lan.queryByRole('button', { name: words.person.openPassword })).toBeNull();
     await user.click(lan.getByRole('button', { name: words.person.moreActs }));

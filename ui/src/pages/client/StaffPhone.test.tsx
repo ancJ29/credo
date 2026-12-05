@@ -154,7 +154,9 @@ describe('the staff list on a phone', () => {
     // nothing applied yet
     expect(people()).toHaveLength(7);
     await user.click(inside.getByRole('radio', { name: 'Permanent' }));
-    expect(inside.getByRole('button', { name: shown(0) })).toBeTruthy();
+    expect(
+      inside.getByRole('button', { name: words.staff.filterNone }).hasAttribute('disabled'),
+    ).toBe(true);
     await user.click(inside.getByRole('button', { name: words.parts.close }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(people()).toHaveLength(7);
@@ -179,7 +181,9 @@ describe('the staff list on a phone', () => {
     inside = await drawer();
     expect(inside.getByRole('button', { name: shown(2) })).toBeTruthy();
     await user.click(inside.getByRole('radio', { name: 'Thực tập' }));
-    expect(inside.getByRole('button', { name: shown(0) })).toBeTruthy();
+    expect(
+      inside.getByRole('button', { name: words.staff.filterNone }).hasAttribute('disabled'),
+    ).toBe(true);
   });
 
   it('a choice field’s section offers its options and its empty cell, and a pick keeps one value', async () => {
@@ -262,7 +266,7 @@ describe('the staff list on a phone', () => {
     expect(people()).toHaveLength(7);
   });
 
-  it('keeps “none” as the choice’s words from an address when nobody lacks a department, and says nothing is found', async () => {
+  it('keeps “none” offered and checked from an address when nobody lacks a department, and says nothing is found', async () => {
     await phone('/staff?department=~', {
       override: (api, original) =>
         changeCopy(api, original, (data) => {
@@ -283,12 +287,13 @@ describe('the staff list on a phone', () => {
     expect(screen.getByText(words.staff.noMatch)).toBeTruthy();
     await user.click(filterButton());
     const inside = await drawer();
-    // nobody lacks one, so “none” is not offered, and no row of the section is checked
+    // nobody lacks one, yet “none” is the applied value, so it is offered and checked: nothing narrows the list unseen
     const department = within(
       inside.getByRole('radiogroup', { name: words.staff.filterDepartment }),
     );
-    expect(department.queryByRole('radio', { name: words.staff.noDepartment })).toBeNull();
-    expect(department.queryByRole('radio', { checked: true })).toBeNull();
+    expect(
+      department.getByRole('radio', { name: words.staff.noDepartment, checked: true }),
+    ).toBeTruthy();
   });
 
   it('a narrowing only a PC’s headings can set shows as a section with its words and that one row checked; “all” takes it away; two contract values read on the contract section, no row checked', async () => {

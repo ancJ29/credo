@@ -199,6 +199,25 @@ describe('ActionMenu', () => {
     expect(change).toHaveBeenLastCalledWith(false);
   });
 
+  it('a pull down of the handle of a sheet held open by its parent asks the parent to close it', async () => {
+    atWidth('phone');
+    const change = vi.fn();
+    draw(
+      <ActionMenu
+        label="Row menu"
+        acts={[{ label: 'Rename', onClick: vi.fn() }]}
+        opened
+        onChange={change}
+      />,
+    );
+    const handle = (await screen.findByRole('dialog')).querySelector(
+      '[data-testid="picker-handle"]',
+    )!;
+    pointer(handle, 'pointerdown', { y: 100 });
+    pointer(handle, 'pointermove', { y: 220 });
+    await waitFor(() => expect(change).toHaveBeenLastCalledWith(false));
+  });
+
   it('a bare menu is the sheet alone: no button, open as its parent says at any width, each act closing it, and the dangers last', async () => {
     atWidth('wide');
     const onChange = vi.fn();
