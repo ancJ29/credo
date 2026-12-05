@@ -416,7 +416,7 @@ function DetailFieldMarkSample() {
   );
 }
 
-/** A person's history card: the acts, one under another, parted by a hairline, each with its icon, its words, the person it names with their letter, and the time. */
+/** A person's history card: the acts under a heading a day, parted by a hairline, each with its icon, its words, the person it names with their letter, and its time; on a phone a row that names something is one press. */
 function ActListSample() {
   const { t } = useTranslation();
   const words = SAMPLES[useLanguage()];
@@ -431,7 +431,9 @@ function ActListSample() {
             changed: t('history.changed', {
               fields: `${t('person.phone')}, ${t('person.position')}`,
             }),
-            at: '09:30 14/02/2027',
+            at: '09:30',
+            day: '14/02/2027',
+            to: '/staff/1',
             object: (
               <Group gap="xs" wrap="nowrap">
                 <Text {...TYPE.caption}>{t('history.for')}</Text>
@@ -448,10 +450,12 @@ function ActListSample() {
             id: 'order',
             kind: 'order',
             title: t('history.by.orderConfirm'),
-            at: '16:05 13/02/2027',
+            at: '16:05',
+            day: '13/02/2027',
+            to: '/orders/2027-02-13/1',
             object: <RecordCode code="DH-00012" to="/orders/2027-02-13/1" />,
           },
-          { id: 'qr', kind: 'key', title: t('history.did.qr'), at: '08:12 12/02/2027' },
+          { id: 'qr', kind: 'key', title: t('history.did.qr'), at: '08:12', day: '12/02/2027' },
         ]}
       />
     </SectionCard>
@@ -1506,7 +1510,7 @@ export const ENTRIES: Entry[] = [
     name: 'RecordCode',
     kind: 'Marks',
     description:
-      "A record's code as people read it (an order's number, a customer's code) in the code face, the link to the record's page inside the app where there is one, else the code alone. Where a finger presses (a phone and a tablet) the link is a press of 44 px, its extra height padding that a margin of the same size takes back, so the words stay where they are.",
+      "A record's code as people read it (an order's number, a customer's code) in the code face, the link to the record's page inside the app where there is one, else the code alone. On a tablet the link is a press of 44 px, its extra height padding that a margin of the same size takes back, so the words stay where they are; on a phone the code is no link, the row it sits in is the press, and the code stays in the brand's text colour.",
     props: 'code: string · to?: string',
     useWhen: [
       'A record’s code is shown in a line, and a person may open the record’s page from it.',
@@ -1709,7 +1713,7 @@ export const ENTRIES: Entry[] = [
     name: 'ActList',
     kind: 'Lists',
     description:
-      "A record's acts one under another (each title a heading one level under the section's title, which on a phone is the section's own level: the history has no title over its rows there), newest first as it is given, each a plain row across the full width with a hairline between one and the next: the kind's icon, the act's words and what it was done to, the time at the row's end (under the words on a phone, muted), and under them the sentence of the fields a save changed. It takes its words as props.",
+      "A record's acts one under another (each title a heading one level under the section's title, which on a phone is the section's own level: the history has no title over its rows there), newest first as it is given, each a plain row across the full width with a hairline between one and the next: the kind's icon, the act's words and what it was done to, the time at the row's end (under the words on a phone, muted), and under them the sentence of the fields a save changed. Rows given a `day` sit under a grey sentence-case heading a day, at every width. A row given `to` is, on a phone, one press of 44 px at least with a chevron at its end. It takes its words as props.",
     props: 'acts: ActLine[]',
     useWhen: ['A record’s history lists what was done, one act to a row.'],
     dontUseWhen: [
