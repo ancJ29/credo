@@ -88,6 +88,30 @@ describe('the history tab of a person’s page', () => {
     }
   });
 
+  it('heads a line of today “Today” and one of the day before “Yesterday”, whatever the day the test runs on', async () => {
+    const day = 86_400_000;
+    const line = (id: string, ago: number) => ({
+      id,
+      action: 'employee.save' as const,
+      by: 'Lan',
+      at: new Date(Date.now() - ago).toISOString(),
+    });
+    openApp(at, {
+      override: (spied) =>
+        spied.personHistory.mockResolvedValueOnce({
+          lines: [line('a', 0), line('b', day)],
+          next: null,
+        }),
+    });
+    await open();
+
+    await screen.findAllByText(words.history.did.save);
+    expect(screen.getAllByRole('heading', { level: 4 }).map((one) => one.textContent)).toEqual([
+      words.history.today,
+      words.history.yesterday,
+    ]);
+  });
+
   it('asks for twenty more at a time, a failed ask says so and can be pressed again, and the last page leaves no button', async () => {
     const { api } = openApp(at, {
       override: (spied, original) => {
