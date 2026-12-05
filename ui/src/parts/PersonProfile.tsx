@@ -131,7 +131,13 @@ export function PersonProfile({
   ).length;
 
   const basic = (
-    <SectionCard record icon={<IconUser size={14} />} title={t('person.basic')}>
+    <SectionCard
+      record
+      collapsible={editing}
+      open={editing}
+      icon={<IconUser size={14} />}
+      title={t('person.basic')}
+    >
       {editing ? (
         <FieldPair>
           <TextInput
