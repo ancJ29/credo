@@ -15,6 +15,11 @@
 #   another), because walk/run.sh stops its lanes and ends red when the gate lock appears mid-run. A bare
 #   walk/run.sh takes no lock of its own, so the gate cannot wait for one. An unreadable load refuses. Released from the EXIT hook, logged with its time. Under CI there is none, and the
 #   log says so. A call made by a gate that holds the lock (GATE_HOLDER is its pid) does not take it again.
+# THE SECOND LOAD WAIT: the `scripts` package's tests build and start whole stacks, each test ending at 120 seconds, so
+#   they are the step a loaded Mac fails (a gate beside the local demo, a load of 12 to 14). Before that package's `test`
+#   starts, the one-minute load is waited under GATE_LOAD_MAX again, one logged line a poll (GATE_POLL), for at most
+#   GATE_SCRIPTS_WAIT_MAX seconds (300); past that the gate goes on and the log says so, so a busy Mac slows the gate
+#   and never refuses it after bff's tests have run. Under CI, and for an unreadable load, it goes on with one line.
 # THE RECORD: a whole gate (no package named) that ends green, on a tree that was clean at its start and at its end,
 #   appends one line "<code tree id> <commit> <time>" to <credo root>/logs/gated-trees.txt (OPS_LOG_DIR names another
 #   folder), under the lock it holds. The code tree is the commit's files without the walks' base pictures (lib.sh's
@@ -218,6 +223,7 @@ run_each() {
       worst=1
     elif [ "$hs" = 0 ]; then
       ran=$((ran + 1))
+      if [ "$script" = test ] && [ "$d" = scripts ]; then quiet_before_scripts; fi
       pnpm --filter "@credo/$d" run "$script"
       rc=$?
       if [ "$rc" = 0 ]; then ok "$script @credo/$d exit 0"; else red "$script @credo/$d exit $rc"; worst=$rc; fi
@@ -233,6 +239,34 @@ run_each() {
     mark="${worst}+${skipped}skipped"
   fi
   results="${results}${results:+ }${script} ${mark}"
+}
+
+# quiet_before_scripts: the second load wait (header), before the scripts package's tests
+quiet_before_scripts() {
+  local max=${GATE_SCRIPTS_WAIT_MAX:-300} start now load
+  if [ -n "${CI:-}" ]; then
+    echo "load wait before the scripts tests: skipped, CI is set"
+    return 0
+  fi
+  start=$(date +%s)
+  while :; do
+    load=$(load_now)
+    if ! [[ $load =~ ^[0-9]+(\.[0-9]+)?$ ]]; then
+      echo "load wait before the scripts tests: the load could not be read from uptime (got '${load}'): going on"
+      return 0
+    fi
+    now=$(date +%s)
+    if load_under "$load"; then
+      echo "load wait before the scripts tests: one-minute load $load is under $LOAD_MAX, waited $((now - start))s ($(date '+%H:%M:%S'))"
+      return 0
+    fi
+    if [ $((now - start)) -ge "$max" ]; then
+      echo "load wait before the scripts tests: one-minute load $load is still not under $LOAD_MAX after ${max}s: going on ($(date '+%H:%M:%S'))"
+      return 0
+    fi
+    echo "waiting before the scripts tests: one-minute load $load is not under $LOAD_MAX, up to ${max}s ($(date '+%H:%M:%S'))"
+    sleep "$POLL"
+  done
 }
 
 run_each typecheck
