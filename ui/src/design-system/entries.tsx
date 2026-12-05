@@ -2287,8 +2287,11 @@ export const ENTRIES: Entry[] = [
     kind: 'Overlays',
     description:
       'A menu on a phone, as a bottom sheet as tall as its rows (never over nine tenths of the screen) drawn where it stands, never in a portal: a grab handle, the menu’s name as its title with a close, and one row of 52 px an act, each a link to an address in the app or a button. A press on a row does it and closes the sheet; the scrim, the close, Escape and a pull down on the handle close it unchanged. It holds no state: the screen says whether it is open.',
-    props: 'opened: boolean · onClose: () => void · title: string · acts: MenuSheetAct[]',
-    useWhen: ['The header’s user menu on a phone: the person’s own pages and sign out.'],
+    props:
+      'opened: boolean · onClose: () => void · title: string · acts: MenuSheetAct[] · above?: ReactNode',
+    useWhen: [
+      'The header’s user menu on a phone: the person’s own pages and sign out, and above them the text-size row.',
+    ],
     dontUseWhen: [
       'One value to pick for a filter: that is PickerSheet.',
       'A menu on a screen from 768: that is a popover menu.',

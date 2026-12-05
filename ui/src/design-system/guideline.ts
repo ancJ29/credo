@@ -3306,11 +3306,17 @@ export const GUIDELINE: {
           is: 'content',
           line: 'The rows: each its words and either an address in the app or what it does.',
         },
+        {
+          prop: 'above',
+          is: 'content',
+          line: 'A row of the screen’s own drawn above the acts: the user menu’s text size.',
+        },
       ],
       decides: [{ what: 'Its title’s style.', from: [{ table: 'TOKENS', key: 'dialogTitle' }] }],
       fixes: [
         'Its place: from the bottom of the screen, as tall as its rows and never over nine tenths of it, drawn where it stands, never in a portal; a grab handle on top, a pull down on it closes the sheet.',
         'Its rows: 52 px, the words alone, each pressed to do its act and close the sheet.',
+        'Its text-size row, where the screen gives one as `above`: three segments of 44 px (Thường, Lớn, Rất lớn), a press applies at once.',
       ],
       states: [
         {

@@ -69,6 +69,8 @@ export const en = {
     signOut: 'Sign out',
     password: 'Change password',
     passkey: 'Passkeys',
+    textSize: 'Text size',
+    textSizes: { normal: 'Normal', large: 'Large', larger: 'Larger' },
   },
   settings: {
     title: 'Settings',
