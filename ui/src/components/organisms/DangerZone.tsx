@@ -37,6 +37,7 @@ export function DangerZone({ rows, collapsible }: { rows: DangerRow[]; collapsib
               <UnstyledButton
                 key={row.title}
                 type="button"
+                aria-label={row.title}
                 onClick={row.onAct}
                 c={TONES.danger}
                 py="xs"
