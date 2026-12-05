@@ -829,8 +829,6 @@ export const vi: Dictionary = {
     passkeysTitle: 'Khóa truy cập',
     passkeysCount: 'Số khóa truy cập',
     passkeysWhat: 'Đăng nhập bằng vân tay, khuôn mặt hoặc khóa màn hình, không cần mật khẩu.',
-    passkeysText:
-      'Gỡ hết khi {{name}} mất điện thoại: {{name}} bị đăng xuất mọi nơi, rồi đăng nhập lại và tạo khóa mới.',
     passkeysSignOut: '{{name}} bị đăng xuất trên mọi thiết bị.',
     passkeysGone: 'Các khóa hiện có bị gỡ và không khôi phục được.',
     passkeysRemove: 'Gỡ tất cả khóa truy cập',

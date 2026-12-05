@@ -5,7 +5,6 @@ import { useTranslation } from 'react-i18next';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { DetailField } from '../components/molecules/DetailField';
 import type { PageProps } from '../page';
-import { spokenName } from '../staffNames';
 
 import { TYPE } from '../design-system/tokens';
 import { PasskeysPanel } from './SignInPanels';
@@ -63,7 +62,7 @@ export function PersonSignIn({
           </Text>
         )}
       </SectionCard>
-      {passkeys !== null && <PasskeysPanel name={spokenName(employee)} held={passkeys} />}
+      {passkeys !== null && <PasskeysPanel held={passkeys} />}
     </Stack>
   );
 }
