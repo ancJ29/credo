@@ -232,8 +232,9 @@ export function demoLogEntries({
       }
       return;
     }
-    const sentLater = request.day !== order.day;
-    add(request.madeAt, actor(LAN), sentLater ? 'order.send' : 'order.confirm', ids.orderId, {
+    // The app confirms a draft order by choosing its driver and day, whichever day that is; a send is
+    // only of a confirmed order whose delivery was cancelled, which this log does not show.
+    add(request.madeAt, actor(LAN), 'order.confirm', ids.orderId, {
       number: order.number,
       day: order.day,
       request: request.number,

@@ -264,6 +264,10 @@ export type StartOptions = {
    * shows its pages. `pnpm local` alone sets it, by its own name: it is never read from another
    * option, and the walks' stacks keep the data set's 8. */
   moreDemoPeople?: boolean;
+  /** The demo environment's history: two weeks of acts of the demo's people, written to the audit
+   * service after the data set's own records are made (about 144 entries, over a long call). `pnpm
+   * local` alone sets it, by its own name, beside `moreDemoPeople`; neither is read from the other. */
+  demoLog?: boolean;
   /** Stands the stack up again on data a stopped stack left: the keys that open it, kept from the
    * first start, and what the first start printed. The demo set is not made again, so the people
    * and the operator's session are not known to the resumed stack. */
@@ -355,7 +359,7 @@ export async function startStack(
           photos,
           options.moreDemoPeople ? DEMO_MORE_EMPLOYEES : [],
           // the demo environment's history: written over a long call, so the wait is longer than a change's
-          options.moreDemoPeople
+          options.demoLog
             ? createActivityClient({ baseUrl: auditUrl, key: auditKey, timeoutMs: 30_000 })
             : undefined,
         );
