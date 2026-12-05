@@ -1,7 +1,10 @@
 import {
+  PERMISSION_AREAS,
   PERMISSIONS,
+  type PermissionArea,
   type PermissionId,
   type PermissionLayer,
+  permissionsOf,
   resolvePermissions,
 } from '@credo/shared';
 import { Checkbox, Group, Stack, Text } from '@mantine/core';
@@ -32,7 +35,7 @@ type Props = {
   /** For `each`: a heading over each area's permissions, the area being the id's prefix. */
   grouped?: boolean;
   /** For `each`: only the permissions of this area (the id's prefix), with no heading over them. */
-  area?: string;
+  area?: PermissionArea;
 };
 
 const withValue = (layer: PermissionLayer, id: PermissionId, value: boolean | undefined) => {
@@ -126,7 +129,7 @@ export function PermissionEditor({
         </div>
       </div>
     );
-  const areas = grouped ? [...new Set(PERMISSIONS.map((id) => id.split('.')[0]))] : [];
+  const areas = grouped ? PERMISSION_AREAS : [];
   return (
     <Stack
       gap="xs"
@@ -138,12 +141,12 @@ export function PermissionEditor({
         ? areas.map((area) => (
             <Stack key={area} gap="xs">
               <Text {...TYPE.bodyStrong} role="heading" aria-level={4}>
-                {t(`permissions.area.${area as 'staff'}`)}
+                {t(`permissions.area.${area}`)}
               </Text>
-              {PERMISSIONS.filter((id) => id.startsWith(`${area}.`)).map(row)}
+              {permissionsOf(area).map(row)}
             </Stack>
           ))
-        : PERMISSIONS.filter((id) => only === undefined || id.startsWith(`${only}.`)).map(row)}
+        : (only === undefined ? PERMISSIONS : permissionsOf(only)).map(row)}
     </Stack>
   );
 }

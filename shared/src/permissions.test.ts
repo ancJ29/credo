@@ -4,7 +4,9 @@ import {
   differences,
   layersOf,
   PERMISSIONS,
+  PERMISSION_AREAS,
   permissionLayerSchema,
+  permissionsOf,
   resolvePermissions,
 } from './permissions';
 
@@ -170,5 +172,11 @@ describe('permissions', () => {
     ).toEqual({ 'staff.canCreate': true });
     expect(differences({ 'staff.canEdit': true }, below)).toEqual({ 'staff.canEdit': true });
     expect(differences({}, below)).toEqual({});
+  });
+
+  it('The areas are the ids’ prefixes once each, in the catalogue’s order, and each area holds its own permissions', () => {
+    expect(PERMISSION_AREAS).toEqual(['staff', 'settings', 'orders', 'deliveries']);
+    expect(PERMISSION_AREAS.flatMap(permissionsOf)).toEqual([...PERMISSIONS]);
+    expect(permissionsOf('deliveries')).toEqual(['deliveries.canDeliver']);
   });
 });

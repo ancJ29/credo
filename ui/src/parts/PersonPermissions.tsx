@@ -1,5 +1,7 @@
 import {
-  PERMISSIONS,
+  PERMISSION_AREAS,
+  type PermissionArea,
+  permissionsOf,
   type PermissionLayer,
   resolvePermissions,
   type StaffSetup,
@@ -14,9 +16,6 @@ import { useMatches } from '../useMatches';
 
 import { PermissionEditor, type Source } from './PermissionEditor';
 import { SectionCard } from '../components/organisms/SectionCard';
-
-/** The areas of the catalogue, in its order, an area being the id's prefix. */
-const AREAS = [...new Set(PERMISSIONS.map((id) => id.split('.')[0]))];
 
 /** The Permissions tab of a person's page, the root's: each permission under its area, saying where its value comes from, and a bar of its own that saves them. */
 export function PersonPermissions({
@@ -45,8 +44,8 @@ export function PersonPermissions({
   const phone = useMatches(null, PHONE_QUERY);
   // How many of an area's permissions the person holds in the end (the layers beneath, then their own), for its folded line.
   const resolved = resolvePermissions([...below, own]);
-  const allowedIn = (area: string) => {
-    const ids = PERMISSIONS.filter((id) => id.split('.')[0] === area);
+  const allowedIn = (area: PermissionArea) => {
+    const ids = permissionsOf(area);
     return { allowed: ids.filter((id) => resolved[id]).length, total: ids.length };
   };
   const submit = (event: SubmitEvent) => {
@@ -61,14 +60,14 @@ export function PersonPermissions({
             <Text {...TYPE.caption} pb="xs">
               {t('person.permissionsIntro')}
             </Text>
-            {AREAS.map((area) => (
+            {PERMISSION_AREAS.map((area) => (
               <SectionCard
                 key={area}
                 record
                 collapsible
                 open={editing}
                 icon={<IconShieldCheck size={14} />}
-                title={t(`permissions.area.${area as 'staff'}`)}
+                title={t(`permissions.area.${area}`)}
                 summary={t('person.allowedOf', allowedIn(area))}
               >
                 <PermissionEditor
@@ -84,13 +83,7 @@ export function PersonPermissions({
             ))}
           </>
         ) : (
-          <SectionCard
-            record
-            collapsible
-            open={editing}
-            icon={<IconShieldCheck size={14} />}
-            title={t('person.permissions')}
-          >
+          <SectionCard record icon={<IconShieldCheck size={14} />} title={t('person.permissions')}>
             <Text {...TYPE.caption}>{t('person.permissionsIntro')}</Text>
             <PermissionEditor
               mode="each"
