@@ -174,6 +174,7 @@ fi
 
 step "the records' copy: the status on the box, and the bucket's newest copy"
 copy_bucket=$(out CopyBucketName)
+copy_red=0
 if [ -z "$copy_bucket" ]; then
   echo "skipped: $ENVNAME's stack holds no copy bucket yet"
 else
@@ -189,17 +190,26 @@ else
     ok "a copy and a full copy under six days old exist and the records disk is above its floor, but the lag was NOT read: c-storage has seen no write since it started, so this does not say the copy holds the last write: $(jq -c . <<<"$copy_state")"
   else
     while IFS= read -r fault; do red "$fault"; done <<<"$copy_faults"
+    copy_red=1
   fi
 fi
 
 # The night stop (docs/plans/2026-11-18-ridge-night-stop.md): where the stack has it on, the box's last stop, kept on its system
 # disk by ops/night-stop.sh (the journal of a stopped box may not survive a boot), is read. A refused one is red: the box stayed up
-# that night and its copy was not proved current. No stop yet (the timer is switched on by a release after the stack run) is said.
+# that night and its copy was not proved current. It is red only when this run's own copy reading above is red too: the box stayed up,
+# so Litestream kept copying, and a refused night with a copy now sound is one note (a last line that stays until the next stop would
+# otherwise turn every check and deploy red for a day). No stop yet (the timer is switched on by a release after the stack run) is said.
 night_line=''
 if [ "$(out NightStop)" = on ]; then
   night_line=$(box 'sudo tail -n 1 /var/log/night-stop.last 2>/dev/null || true')
   case $night_line in
-    *" night-stop: refused: "*) red "the last night stop was refused and the box stayed up (${night_line%% *}): ${night_line#* night-stop: refused: }" ;;
+    *" night-stop: refused: "*)
+      if [ "$copy_red" = 1 ]; then
+        red "the last night stop was refused and the box stayed up (${night_line%% *}): ${night_line#* night-stop: refused: }"
+      else
+        echo "note: the last night stop was refused and the box stayed up (${night_line%% *}): ${night_line#* night-stop: refused: }; this run's copy reading is sound, so it is not red"
+      fi
+      ;;
     *" night-stop: proved: "*) ok "the last night stop (${night_line%% *}): ${night_line#* night-stop: }" ;;
     *) echo "no night stop has run on this box yet" ;;
   esac

@@ -4006,8 +4006,14 @@ check "21: the check prints the proved line of the last night and stays green" "
   "$RC $(chk_has '^ok   the last night stop (2026-12-03T15:00:12Z): proved: the copy holds the last write of 2026-12-03T14:59:40.123Z$' "$S/out") $(chk_has '^RED' "$S/out")"
 printf '2026-12-03T15:00:12Z night-stop: refused: the newest copy (2026-12-03T14:59:00+00:00) is older than the last write (2026-12-03T14:59:40.123Z)\n' >"$CHK/night.last"
 chk_run night-refused check.sh ridge --reads-only
-check "  a refused last night is red, naming why, exit 1" "1 1" \
-  "$RC $(chk_has '^RED  the last night stop was refused and the box stayed up (2026-12-03T15:00:12Z): the newest copy' "$S/out")"
+# later 4 of the 2026-12-05 evening review: the box stayed up on a refused night, so with a sound copy now the refusal is one note
+check "  a refused last night with this run's own copy reading sound is one note naming the refusal and its reason, not red, exit 0" "0 1 0 1" \
+  "$RC $(chk_has '^note: the last night stop was refused and the box stayed up (2026-12-03T15:00:12Z): the newest copy .*sound, so it is not red$' "$S/out") $(chk_has '^RED' "$S/out") $(chk_has '^ok   the copy holds the last write within 300s' "$S/out")"
+cp_listing 2026-01-01T00:00:00+00:00 2026-01-01T00:00:00+00:00 >"$CHK/listing.json"
+chk_run night-refused-stale check.sh ridge --reads-only
+check "  a refused last night with a stale copy in this run is red, naming why, exit 1" "1 1 1 0" \
+  "$RC $(chk_has '^RED  the last night stop was refused and the box stayed up (2026-12-03T15:00:12Z): the newest copy' "$S/out") $(chk_has '^RED  the newest copy lags the last write' "$S/out") $(chk_has '^note: the last night stop was refused' "$S/out")"
+cp_listing "${chk_stamp%Z}+00:00" "${chk_stamp%Z}+00:00" >"$CHK/listing.json"
 : >"$CHK/night.last"
 chk_run night-none check.sh ridge --reads-only
 check "  no stop yet is said and is not red" "0 1" "$RC $(chk_has '^no night stop has run on this box yet$' "$S/out")"
