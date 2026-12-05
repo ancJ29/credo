@@ -74,7 +74,7 @@ describe('the staff list', () => {
         .getAllByRole('cell')
         .map((cell) => cell.textContent),
     ).toEqual([
-      'NLNguyễn Thị LanEMP-0001',
+      'LNguyễn Thị LanEMP-0001',
       'Văn phòngQuản lý',
       '0903-111-001',
       '—',

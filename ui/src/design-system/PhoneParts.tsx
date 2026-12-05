@@ -431,6 +431,28 @@ function MenuSheetSample() {
   );
 }
 
+/** The text-size row alone, the chosen size kept in the plate. */
+function TextSizeSample() {
+  const { t } = useTranslation();
+  const [size, setSize] = useState<TextSize>('large');
+  return (
+    <Box w={394} maw="100%">
+      <TextSizeChoice
+        label={t('user.textSize')}
+        value={size}
+        data={textSizeChoices({
+          normal: t('user.textSizes.normal'),
+          large: t('user.textSizes.large'),
+          larger: t('user.textSizes.larger'),
+        })}
+        onChange={(value) => setSize(asTextSize(value))}
+      />
+    </Box>
+  );
+}
+
+export const TextSizeChoiceStates = phonePlates('TextSizeChoice', () => <TextSizeSample />);
+
 export const MenuSheetStates = phonePlates('MenuSheet', () => <MenuSheetSample />);
 
 /** The mark while a finger pulls and while the copy checks. */

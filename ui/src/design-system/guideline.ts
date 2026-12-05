@@ -3355,6 +3355,38 @@ export const GUIDELINE: {
       used: true,
     },
     {
+      part: 'TextSizeChoice',
+      takes: [
+        {
+          prop: 'label',
+          is: 'content',
+          line: 'The row’s name, above the segments and as their group’s name.',
+        },
+        { prop: 'value', is: 'meaning', line: 'The size now chosen.' },
+        {
+          prop: 'data',
+          is: 'content',
+          line: 'The sizes as value and words, in the language shown.',
+        },
+        {
+          prop: 'onChange',
+          is: 'content',
+          line: 'What a press on a size does: the screen applies it at once.',
+        },
+      ],
+      decides: [],
+      fixes: [
+        'Its shape: the name over three segments across the width, each 44 px tall.',
+        'Its place: the user menu’s sheet on a phone, above the acts.',
+        'Its state: none; the screen says which size is chosen.',
+      ],
+      states: [{ name: 'Three sizes', line: 'The name over the segments, the chosen one filled.' }],
+      serves: 'A screen picks parts, never a style',
+      heldBy: 'review',
+      followed: 'yes',
+      used: true,
+    },
+    {
       part: 'ListRow',
       takes: [
         { prop: 'lead', is: 'content', line: 'The row’s picture (the avatar); none draws none.' },
