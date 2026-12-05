@@ -166,7 +166,13 @@ export function PersonProfile({
   );
 
   const contact = (
-    <SectionCard record icon={<IconPhone size={14} />} title={t('person.contacts')}>
+    <SectionCard
+      record
+      collapsible
+      open={editing}
+      icon={<IconPhone size={14} />}
+      title={t('person.contacts')}
+    >
       {editing ? (
         <FieldPair>
           {phoneBox('phone', t('person.phone'))}
@@ -193,7 +199,13 @@ export function PersonProfile({
   );
 
   const note = (
-    <SectionCard record icon={<IconNote size={14} />} title={t('person.note')}>
+    <SectionCard
+      record
+      collapsible
+      open={editing}
+      icon={<IconNote size={14} />}
+      title={t('person.note')}
+    >
       {editing ? (
         <Textarea
           aria-label={t('person.note')}
@@ -231,7 +243,13 @@ export function PersonProfile({
     (fields.birthDate && personal.birthDate !== '') ||
     (fields.address && personal.address !== '');
   const personalRead = (
-    <SectionCard record icon={<IconId size={14} />} title={t('fields.personalCard')}>
+    <SectionCard
+      record
+      collapsible
+      open={editing}
+      icon={<IconId size={14} />}
+      title={t('fields.personalCard')}
+    >
       <Stack gap="md">
         {((fields.idCard && kept(personal.idCard)) ||
           (fields.birthDate && kept(personal.birthDate))) && (
@@ -284,7 +302,13 @@ export function PersonProfile({
   );
 
   const own = customFields.length > 0 && (
-    <SectionCard record icon={<IconBuilding size={14} />} title={t('person.ownFields')}>
+    <SectionCard
+      record
+      collapsible
+      open={editing}
+      icon={<IconBuilding size={14} />}
+      title={t('person.ownFields')}
+    >
       {editing ? (
         customFields.map((field) => (
           <OwnFieldInput
@@ -338,6 +362,8 @@ export function PersonProfile({
               (editing ? (
                 <PersonalCard
                   record
+                  collapsible
+                  open
                   fields={fields}
                   texts={personal}
                   refused={refusedPersonal}

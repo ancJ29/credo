@@ -5,7 +5,6 @@ import { useTranslation } from 'react-i18next';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { DetailField } from '../components/molecules/DetailField';
 import type { PageProps } from '../page';
-import { spokenName } from '../staffNames';
 
 import { TYPE } from '../design-system/tokens';
 import { PasskeysPanel } from './SignInPanels';
@@ -21,6 +20,7 @@ export function PersonSignIn({
   passkeys,
   onOpenEmail,
   onOpenCode,
+  editing,
 }: {
   page: PageProps;
   doc: EmployeeDoc;
@@ -30,6 +30,8 @@ export function PersonSignIn({
   onOpenEmail: () => void;
   /** The root's way to the code's dialog, under the name they sign in with: given where the page has no menu for it (a phone). */
   onOpenCode?: () => void;
+  /** While the record is edited, every section is open on a phone. */
+  editing?: boolean;
 }) {
   const { t } = useTranslation();
   const { employee } = doc;
@@ -37,7 +39,13 @@ export function PersonSignIn({
   const panel = page.user.root && !employee.archived && fields.email;
   return (
     <Stack gap="lg">
-      <SectionCard record icon={<IconLogin size={14} />} title={t('person.tab.signIn')}>
+      <SectionCard
+        record
+        collapsible
+        open={editing}
+        icon={<IconLogin size={14} />}
+        title={t('person.tab.signIn')}
+      >
         <DetailField label={t('person.code')} value={employee.code} />
         {onOpenCode && (
           <ActionButton meaning="other" onClick={onOpenCode}>
@@ -63,7 +71,7 @@ export function PersonSignIn({
           </Text>
         )}
       </SectionCard>
-      {passkeys !== null && <PasskeysPanel name={spokenName(employee)} held={passkeys} />}
+      {passkeys !== null && <PasskeysPanel held={passkeys} editing={editing} />}
     </Stack>
   );
 }

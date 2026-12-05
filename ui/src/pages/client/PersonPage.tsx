@@ -462,7 +462,11 @@ function PersonForm({
           today={page.today()}
           onOpenCode={() => setDialog('code')}
           withoutBasic={phone && !editing}
-          danger={!editing && dangerRows.length > 0 ? <DangerZone rows={dangerRows} /> : undefined}
+          danger={
+            !editing && dangerRows.length > 0 ? (
+              <DangerZone rows={dangerRows} collapsible />
+            ) : undefined
+          }
         />
         {editing && changed.length > 0 && (
           <SaveBar
@@ -488,6 +492,7 @@ function PersonForm({
           setup={setup}
           ready={ready}
           passkeys={passkeys}
+          editing={editing}
           onOpenEmail={() => setDialog('email')}
           onOpenCode={
             phone && user.root && working && !editing ? () => setDialog('code') : undefined
@@ -514,6 +519,7 @@ function PersonForm({
                 onChange={setOwn}
                 onUndo={() => setOwn(drawn.employee.permissions)}
                 onSave={savePermissions}
+                editing={editing}
               />
             ),
           },
@@ -529,6 +535,7 @@ function PersonForm({
           id={employee.id}
           version={doc.version}
           nameOf={nameOf}
+          editing={editing}
         />
       ),
     },

@@ -1050,7 +1050,6 @@ function PersonPasskeys({ asked }: { asked: boolean }) {
         <Stack gap="sm" align="flex-start">
           <DetailField label={t('person.passkeysCount')} value="2" />
           <Text {...TYPE.caption}>{t('person.passkeysWhat')}</Text>
-          <Text {...TYPE.caption}>{t('person.passkeysText', { name })}</Text>
         </Stack>
       </SectionCard>
       <DangerZone
