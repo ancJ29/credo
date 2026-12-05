@@ -70,6 +70,8 @@ export const vi: Dictionary = {
     signOut: 'Đăng xuất',
     password: 'Đổi mật khẩu',
     passkey: 'Khóa truy cập',
+    textSize: 'Cỡ chữ',
+    textSizes: { normal: 'Thường', large: 'Lớn', larger: 'Rất lớn' },
   },
   settings: {
     title: 'Cài đặt',

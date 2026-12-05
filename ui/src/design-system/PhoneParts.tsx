@@ -27,6 +27,8 @@ import { TitleRow } from '../components/molecules/TitleRow';
 import { GroupedList, type RowGroup } from '../components/molecules/GroupedList';
 import { ListHead } from '../components/organisms/ListHead';
 import { MenuSheet } from '../components/organisms/MenuSheet';
+import { TextSizeChoice } from '../components/atoms/TextSizeChoice';
+import { asTextSize, textSizeChoices, type TextSize } from '../textSize';
 import { PickerSheet } from '../components/organisms/PickerSheet';
 import { PageShell } from '../parts/PageShell';
 import { contractOf } from './Contract';
@@ -316,6 +318,7 @@ function MenuSheetSample() {
   const { t } = useTranslation();
   const words = SAMPLES[useLanguage()];
   const [opened, setOpened] = useState(false);
+  const [size, setSize] = useState<TextSize>('normal');
   return (
     <Stack w={394} maw="100%" p="md">
       <Box>
@@ -332,6 +335,18 @@ function MenuSheetSample() {
           { label: t('user.passkey'), onClick: NOTHING },
           { label: t('user.signOut'), onClick: NOTHING },
         ]}
+        above={
+          <TextSizeChoice
+            label={t('user.textSize')}
+            value={size}
+            data={textSizeChoices({
+              normal: t('user.textSizes.normal'),
+              large: t('user.textSizes.large'),
+              larger: t('user.textSizes.larger'),
+            })}
+            onChange={(value) => setSize(asTextSize(value))}
+          />
+        }
       />
     </Stack>
   );

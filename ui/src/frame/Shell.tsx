@@ -29,6 +29,8 @@ import looks from './frameLook.module.css';
 import { LANGUAGE_NAMES } from '../i18n';
 import { languageChoices } from '../languageChoices';
 import { usePhone } from '../usePhone';
+import { asTextSize, textSizeChoices, useTextSize } from '../textSize';
+import { TextSizeChoice } from '../components/atoms/TextSizeChoice';
 import { useMatches } from '../useMatches';
 import { MenuSheet } from '../components/organisms/MenuSheet';
 import { type MenuPage, PAGES } from '../nav';
@@ -201,6 +203,7 @@ export function Shell({
   const head = (base: string | undefined, white: string) => twin(!!whiteHeader, base, looks[white]);
   const side = (base: string | undefined, white: string) => twin(!!whiteMenu, base, looks[white]);
   const phone = usePhone();
+  const [textSize, setTextSize] = useTextSize();
   const press = useMatches(null, PRESS_QUERY);
   const [sheetOpen, setSheetOpen] = useState(!!userMenuOpen);
   // A phone's header holds the mark alone: a long name would push the brand out.
@@ -342,6 +345,18 @@ export function Shell({
             ...links.map(({ to, label }) => ({ to, label })),
             { label: t('user.signOut'), onClick: onSignOut },
           ]}
+          above={
+            <TextSizeChoice
+              label={t('user.textSize')}
+              value={textSize}
+              data={textSizeChoices({
+                normal: t('user.textSizes.normal'),
+                large: t('user.textSizes.large'),
+                larger: t('user.textSizes.larger'),
+              })}
+              onChange={(value) => setTextSize(asTextSize(value))}
+            />
+          }
         />
       )}
       {(shown || strip) && (

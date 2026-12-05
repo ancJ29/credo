@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Drawer, UnstyledButton } from '@mantine/core';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
@@ -14,11 +15,14 @@ export function MenuSheet({
   onClose,
   title,
   acts,
+  above,
 }: {
   opened: boolean;
   onClose: () => void;
   title: string;
   acts: MenuSheetAct[];
+  /** A row of the screen’s own drawn above the acts (the phone’s text size). */
+  above?: ReactNode;
 }) {
   const { t } = useTranslation();
   return (
@@ -42,6 +46,7 @@ export function MenuSheet({
           <Drawer.CloseButton aria-label={t('parts.close')} />
         </Drawer.Header>
         <Drawer.Body className={classes.body}>
+          {above}
           {acts.map(({ label, to, onClick }) =>
             to === undefined ? (
               <UnstyledButton
