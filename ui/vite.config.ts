@@ -1,4 +1,4 @@
-import { BREAK_QUERIES } from '../shared/src/widths';
+import { BREAK_QUERIES } from '../shared/src/widths.ts';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 import { breakNames } from './breakNames.mjs';
