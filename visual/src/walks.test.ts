@@ -73,6 +73,8 @@ describe('the walks', () => {
     const states = resolveDrawn(WALKS, SCREENS);
 
     expect(named.map((screen) => [screen.id, screen.device])).toEqual([
+      ['op-23-settings-file-read', 'pc'],
+      ['op-24-settings-file-refused', 'pc'],
       ['staff-45-chip-sheet', 'phone'],
       ['lists-9-more', 'phone'],
     ]);
@@ -108,12 +110,12 @@ describe('the walks', () => {
     ]);
   });
 
-  it('puts the operator’s walk after piece 1’s: twenty-one screens, numbered 1 to 21, each a scene and none from the mock, the failures on the wrong path', () => {
+  it('puts the operator’s walk after piece 1’s: twenty-four screens, numbered 1 to 24, each a scene and none from the mock, the failures on the wrong path', () => {
     const walk = WALKS[1];
 
     expect(walk.id).toBe('operator-setup');
     expect(walk.screens.map((screen) => screen.number)).toEqual([
-      1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21,
+      1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24,
     ]);
     expect(walk.screens.filter((s) => s.path === 'wrong').map((s) => s.id)).toEqual([
       'op-4-code-taken',
@@ -122,6 +124,7 @@ describe('the walks', () => {
       'op-9-make-failed',
       'op-19-methods-no-way-in',
       'op-20-methods-failed',
+      'op-24-settings-file-refused',
     ]);
     expect(walk.screens.filter((s) => s.mock !== undefined)).toEqual([]);
     expect(walk.screens.find((s) => s.id === 'op-18-door-without-qr')?.scene).toMatchObject({
@@ -147,6 +150,9 @@ describe('the walks', () => {
       'op-12-refuse-asked',
       'op-13-approved',
       'op-21-company',
+      'op-22-settings-file',
+      'op-23-settings-file-read',
+      'op-24-settings-file-refused',
       'op-14-staff-switches',
       'op-15-staff-switches-saved',
       'op-16-sign-in-methods',

@@ -1,12 +1,14 @@
-import { type Language, STACK_ENV } from '@credo/shared';
+import { readFile } from 'node:fs/promises';
+import { BREAKS, type Language, readSettingsFile, settingsFileOf, STACK_ENV } from '@credo/shared';
 import { DEMO_TODAY } from '@credo/shared/demo';
+import { demoImportFile } from '@credo/ui/import-demo';
 import { DICTIONARIES } from '@credo/ui/words';
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { boxFigures, recordAct, required, shot, showSideMenu, WIDTHS } from '../support';
 
 /**
- * The operator's walk: twenty-one screens, each in Vietnamese and in English at the three widths
- * (21 × 2 × 3 = 126). The `operator-fake` project runs it on `pnpm fake -- …`, the UI alone over the
+ * The operator's walk: twenty-four screens, each in Vietnamese and in English at the three widths
+ * (the last two at a PC's width alone: 22 × 6 + 2 × 2 = 136 pictures). The `operator-fake` project runs it on `pnpm fake -- …`, the UI alone over the
  * data set, and keeps the pictures as the full run's reference; the `operator-full` project runs it
  * on a stack (`pnpm stack -- …`) and compares them with the bases, or with the fake run's pictures.
  * Each screen opens at an address of its own, so a screen never meets what an earlier one made. The
@@ -178,6 +180,60 @@ async function walk(page: Page, language: Language, width: number) {
   ).toBeVisible();
   await at('op-21-company');
 
+  // 22. A company's settings file: the download is named for the company and reads back as its settings,
+  // byte for byte; below the PC's width the import is a one-line note.
+  await open(page, language, { path: '/operator/clients/demo/settings-file', operator: true });
+  const download = page.waitForEvent('download');
+  await press(words.settings.file.download);
+  const file = await download;
+  expect(file.suggestedFilename()).toBe('demo-settings.json');
+  const text = await readFile(await file.path(), 'utf8');
+  const read = readSettingsFile(text);
+  expect(read).toMatchObject({ kind: 'read', company: 'demo', settings: { name: 'Minh Phát' } });
+  if (read.kind === 'read') expect(settingsFileOf(read.settings, read.company)).toBe(text);
+  if (width < BREAKS.wide) {
+    await expect(page.getByText(words.settings.file.pcOnly, { exact: true })).toBeVisible();
+  } else {
+    await expect(
+      page.getByLabel(words.settings.file.field).and(page.locator('input')),
+    ).toBeAttached();
+  }
+  await at('op-22-settings-file');
+
+  // 24 and 23, from the PC's width: a refused file, then another company's, chosen as a person does. The
+  // file is read at once; nothing is saved, and "Undo" drops it, so no later screen meets a changed company.
+  if (width >= BREAKS.wide) {
+    const choose = async (which: 'settings' | 'settings-wrong') => {
+      const chosen = await demoImportFile(language, which);
+      await page
+        .getByLabel(exactly(words.settings.file.field))
+        .and(page.locator('input[type="file"]'))
+        .setInputFiles({
+          name: chosen.name,
+          mimeType: chosen.type,
+          buffer: Buffer.from(await chosen.arrayBuffer()),
+        });
+    };
+    await open(page, language, { path: '/operator/clients/demo/settings-file', operator: true });
+    await choose('settings-wrong');
+    await expect(page.getByText(words.settings.file.problems, { exact: true })).toBeVisible();
+    await at('op-24-settings-file-refused');
+
+    await open(page, language, { path: '/operator/clients/demo/settings-file', operator: true });
+    await choose('settings');
+    await expect(
+      page.getByText(words.settings.file.otherCompany.replace('{{company}}', 'hoa-sen')),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('cell', { name: words.settings.colourBrand, exact: true }),
+    ).toBeVisible();
+    await at('op-23-settings-file-read');
+    await press(words.settings.undo);
+    await expect(page.getByRole('button', { name: words.settings.save, exact: true })).toHaveCount(
+      0,
+    );
+  }
+
   // 14. A company's staff details: what the operator has switched on for Minh Phát's people.
   await open(page, language, { path: '/operator/clients/demo/staff', operator: true });
   await expect(page.getByRole('checkbox', { name: words.setup.fieldPhoto })).toBeChecked();
@@ -319,7 +375,7 @@ for (const [device, width] of Object.entries(WIDTHS)) {
       ['vi', 'Vietnamese'],
       ['en', 'English'],
     ] as const) {
-      test(`walks all twenty-one screens in ${name}`, async ({ page }) => {
+      test(`walks all twenty-four screens in ${name}`, async ({ page }) => {
         await walk(page, language, width);
       });
     }

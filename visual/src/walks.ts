@@ -1038,6 +1038,57 @@ export const WALKS: Walk[] = [
         question:
           'Does it read as credo’s settings of that one company, with the delete last and in red?',
       },
+      {
+        id: 'op-22-settings-file',
+        number: 22,
+        path: 'main',
+        scene: {
+          path: '/operator/clients/demo/settings-file',
+          operator: true,
+          steps: [{ see: 'operator.settingsFileTitle', with: { name: 'Minh Phát' } }],
+        },
+        sentence: {
+          en: 'A company’s settings file: its settings to download as a JSON file or copy, and the import from a file',
+          vi: 'Tệp cài đặt của một công ty: tải cài đặt thành tệp JSON hoặc sao chép, và nhập từ tệp',
+        },
+        question:
+          'Would you know this takes the company’s settings away as a file, and brings another company’s in?',
+      },
+      {
+        id: 'op-23-settings-file-read',
+        number: 23,
+        path: 'main',
+        device: 'pc',
+        scene: {
+          path: '/operator/clients/demo/settings-file',
+          operator: true,
+          steps: [
+            { attach: 'settings.file.field', file: 'settings' },
+            { see: 'settings.colourBrand' },
+          ],
+        },
+        sentence: {
+          en: 'Another company’s settings file read: the warning naming it, and the settings it would change, now beside the file’s, saved only by Save',
+          vi: 'Đã đọc tệp cài đặt của công ty khác: cảnh báo nêu tên công ty đó, và những cài đặt sẽ thay đổi, giá trị hiện tại bên cạnh giá trị trong tệp, chỉ lưu khi bấm Lưu',
+        },
+        question: 'Would you see exactly what the file changes, and whose it is, before saving it?',
+      },
+      {
+        id: 'op-24-settings-file-refused',
+        number: 24,
+        path: 'wrong',
+        device: 'pc',
+        scene: {
+          path: '/operator/clients/demo/settings-file',
+          operator: true,
+          steps: [{ attach: 'settings.file.field', file: 'settings-wrong' }],
+        },
+        sentence: {
+          en: 'A file that can’t be imported: each problem named by its setting',
+          vi: 'Tệp không nhập được: mỗi lỗi nêu đúng cài đặt của nó',
+        },
+        question: 'Does it say what to fix in the file, setting by setting?',
+      },
     ],
   },
 
