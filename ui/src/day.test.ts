@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { dayOf, localToday, shownDay, timeOf } from './day';
+import { dayOf, localToday, nearDay, shownDay, timeOf } from './day';
 
 describe('a made-on day', () => {
   const noon = Date.UTC(2026, 9, 29, 12);
@@ -40,5 +40,15 @@ describe('the office’s day', () => {
   it('is written as 04/11/2026 in Vietnamese and 4 Nov 2026 in English, whatever zone the browser is in', () => {
     expect(shownDay('2026-11-04', 'vi')).toBe('04/11/2026');
     expect(shownDay('2026-11-04', 'en')).toBe('4 Nov 2026');
+  });
+});
+
+describe('a day near today', () => {
+  const now = new Date(2026, 11, 5, 9, 0).getTime();
+
+  it('is today for any time of the same calendar day, yesterday for the one before it, and none for another', () => {
+    expect(nearDay(new Date(2026, 11, 5, 0, 1).getTime(), now)).toBe('today');
+    expect(nearDay(new Date(2026, 11, 4, 23, 59).getTime(), now)).toBe('yesterday');
+    expect(nearDay(new Date(2026, 11, 3, 12).getTime(), now)).toBeNull();
   });
 });

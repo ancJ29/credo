@@ -17,8 +17,9 @@ import { PersonAvatar } from '../components/atoms/PersonAvatar';
 import { RecordCode } from '../components/atoms/RecordCode';
 import { FormMessage } from '../components/molecules/FormMessage';
 import { SectionCard } from '../components/organisms/SectionCard';
-import { TYPE } from '../design-system/tokens';
-import { dayOf, minuteOf } from '../day';
+import { PHONE_QUERY, TYPE } from '../design-system/tokens';
+import { dayOf, minuteOf, nearDay } from '../day';
+import { useMatches } from '../useMatches';
 import { type PageProps, refusal, useLoad } from '../page';
 
 /** What each act reads as, in the dictionary. */
@@ -117,15 +118,17 @@ const KIND: Record<OwnAction, ActKind> = {
   'config.picture': 'setting',
 };
 
-/** The time of a line as the legacy writes it, `13:47 04/12/2026`, drawn by the day's own words. */
+/** The day a line falls on as its heading reads ("Today", "Yesterday", else the date in the language's own writing) and its time to the minute, drawn by the day's own words. */
 function useStamp() {
-  const { i18n } = useTranslation();
+  const { t, i18n } = useTranslation();
   const language = i18n.language as Language;
   return (at: string) => {
     const when = Date.parse(at);
-    return (
-      <span data-testid="history-when">{`${minuteOf(when, language)} ${dayOf(when, language)}`}</span>
-    );
+    const near = nearDay(when, Date.now());
+    return {
+      day: near === null ? dayOf(when, language) : t(`history.${near}`),
+      time: <span data-testid="history-when">{minuteOf(when, language)}</span>,
+    };
   };
 }
 
@@ -142,13 +145,14 @@ function useChanged() {
 }
 
 /** A person an act names: the joining word, their small letter and their name, a link to their page
- * where the page holds them. */
+ * where the page holds them (on a phone no link: the row is the press). */
 function Named({ word, name, to }: { word: string; name: string; to?: string }) {
+  const phone = useMatches(null, PHONE_QUERY);
   return (
     <Group gap="xs" wrap="nowrap">
       <Text {...TYPE.caption}>{word}</Text>
       <PersonAvatar name={name} letters={avatarLetters(name)} place="row" />
-      {to === undefined ? (
+      {to === undefined || phone ? (
         <Text {...TYPE.bodyStrong}>{name}</Text>
       ) : (
         <Anchor component={Link} to={to} {...TYPE.bodyStrong}>
@@ -194,12 +198,23 @@ function useRows() {
   return (rows: Row[], nameOf: (id: string) => string | null): ActLine[] =>
     rows.map((row) => {
       const name = row.target === undefined ? null : nameOf(row.target);
+      const { day, time } = stamp(row.at);
+      const to =
+        row.by !== undefined
+          ? undefined
+          : name !== null
+            ? `/staff/${row.target}`
+            : row.ref !== undefined
+              ? pageOf(row.ref)
+              : undefined;
       return {
         id: row.id,
         kind: KIND[row.action],
         title: t(OWN[row.action]),
         changed: changedOf(row.changed),
-        at: stamp(row.at),
+        at: time,
+        day,
+        to,
         object:
           row.by !== undefined ? (
             <Named word={t('history.byWho')} name={row.by} />

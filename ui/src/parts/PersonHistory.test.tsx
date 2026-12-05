@@ -3,6 +3,7 @@ import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { openApp, person, startEditing } from '../../tests/open';
+import { atWidth } from '../../tests/width';
 import { ApiError } from '../api';
 import { DICTIONARIES } from '../i18n';
 
@@ -199,6 +200,33 @@ describe('the history tab of a person’s page', () => {
         screen.getByText(words.history.changed.replace('{{fields}}', words.person.phone)),
       ).toBeTruthy();
       expect(screen.getAllByTestId('history-when')).toHaveLength(2);
+      for (const stamp of screen.getAllByTestId('history-when'))
+        expect(stamp.textContent).toMatch(/^\d\d:\d\d$/);
+      expect(screen.getByRole('heading', { name: '28 Nov 2026' })).toBeTruthy();
+    });
+
+    it('opens, on a phone, the person a row names with a press anywhere on the row, the name no link of its own, and a row naming nobody is no press', async () => {
+      atWidth('phone');
+      openApp(at, {
+        override: (spied) =>
+          spied.personHistoryBy.mockResolvedValue({
+            lines: [
+              own({ id: 'o2', action: 'employee.code', target: 'gone-from-the-copy' }),
+              own({ id: 'o1', action: 'employee.save', target: lan.id }),
+            ],
+            next: null,
+          }),
+      });
+      await open();
+
+      const press = await screen.findByRole('link', { name: new RegExp(lan.name) });
+      expect(press.getAttribute('href')).toBe(`/staff/${lan.id}`);
+      expect(press.querySelector('a')).toBeNull();
+      expect(
+        screen
+          .getAllByRole('link')
+          .filter((link) => link.getAttribute('href')?.includes('/staff/')),
+      ).toEqual([press]);
     });
 
     it('asks for more, and a failed ask says so and can be pressed again', async () => {

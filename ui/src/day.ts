@@ -51,3 +51,15 @@ export function shownDay(day: string, language: Language) {
       : { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' },
   ).format(Date.parse(`${day}T00:00:00Z`));
 }
+
+/** Whether a time falls on the same calendar day as `now`, or the one before it, in the browser's time zone; none for any other day. */
+export function nearDay(time: number, now: number): 'today' | 'yesterday' | null {
+  const day = (at: number) => {
+    const date = new Date(at);
+    return new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
+  };
+  const back = Math.round((day(now) - day(time)) / 86_400_000);
+  if (back === 0) return 'today';
+  if (back === 1) return 'yesterday';
+  return null;
+}
