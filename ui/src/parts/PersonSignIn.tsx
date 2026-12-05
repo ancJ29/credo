@@ -1,10 +1,11 @@
 import { type EmployeeDoc, type StaffSetup, staffConfig } from '@credo/shared';
-import { Stack, Text } from '@mantine/core';
+import { Group, Stack, Text } from '@mantine/core';
 import { IconLogin } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { DetailField } from '../components/molecules/DetailField';
 import type { PageProps } from '../page';
+import type { ReactNode } from 'react';
 
 import { TYPE } from '../design-system/tokens';
 import { PasskeysPanel } from './SignInPanels';
@@ -39,6 +40,27 @@ export function PersonSignIn({
   const { employee } = doc;
   const { fields } = staffConfig(setup);
   const panel = page.user.root && !employee.archived && fields.email;
+  // A value's own act: on a phone at the end of the value's row, a 44 px press with its words; elsewhere a button under the value.
+  const rowAct = (field: ReactNode, words: string, onClick: () => void) =>
+    phone ? (
+      <Group justify="space-between" wrap="nowrap" align="center">
+        {field}
+        <ActionButton meaning="quiet" onClick={onClick}>
+          {words}
+        </ActionButton>
+      </Group>
+    ) : (
+      <>
+        {field}
+        <ActionButton meaning="other" onClick={onClick}>
+          {words}
+        </ActionButton>
+      </>
+    );
+  const codeField = <DetailField label={t('person.code')} value={employee.code} />;
+  const emailField = fields.email && (
+    <DetailField label={t('person.emailTitle')} value={employee.email ?? t('person.emailNone')} />
+  );
   return (
     <Stack gap={phone ? 0 : 'lg'}>
       <SectionCard
@@ -49,23 +71,9 @@ export function PersonSignIn({
         icon={<IconLogin size={14} />}
         title={t('person.tab.signIn')}
       >
-        <DetailField label={t('person.code')} value={employee.code} />
-        {onOpenCode && (
-          <ActionButton meaning="other" onClick={onOpenCode}>
-            {t('person.openCode')}
-          </ActionButton>
-        )}
-        {fields.email && (
-          <DetailField
-            label={t('person.emailTitle')}
-            value={employee.email ?? t('person.emailNone')}
-          />
-        )}
-        {panel && (
-          <ActionButton meaning="other" onClick={onOpenEmail}>
-            {t(emailActKey(employee.email))}
-          </ActionButton>
-        )}
+        {onOpenCode ? rowAct(codeField, t('person.openCode'), onOpenCode) : codeField}
+        {emailField &&
+          (panel ? rowAct(emailField, t(emailActKey(employee.email)), onOpenEmail) : emailField)}
         {(!ready || (employee.email && fields.email)) && (
           <Text {...TYPE.caption}>
             {!ready

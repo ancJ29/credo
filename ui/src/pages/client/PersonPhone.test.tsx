@@ -187,6 +187,17 @@ describe('a person’s page on a phone', () => {
     expect(await screen.findByRole('dialog')).toBeTruthy();
   });
 
+  it('the code’s change sits at the end of the code’s row, a 44 px press with its words', async () => {
+    atWidth('phone');
+    openApp(at('EMP-0002'));
+    await heading('EMP-0002');
+    await user.click(screen.getByRole('tab', { name: words.person.tab.signIn }));
+
+    const act = await screen.findByRole('button', { name: words.person.openCode });
+    expect(act.getAttribute('data-meaning')).toBe('quiet');
+    expect(act.closest('.mantine-Group-root')?.textContent).toContain(words.person.code);
+  });
+
   it('the code’s change is not offered on a phone to someone who is not the root', async () => {
     atWidth('phone');
     openApp(at('EMP-0006'), { as: 'EMP-0001' });
