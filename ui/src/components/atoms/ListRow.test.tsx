@@ -3,6 +3,8 @@ import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { pointer } from '../../../tests/pointer';
+import { atWidth } from '../../../tests/width';
+import { keepTextSize } from '../../textScale';
 import { draw } from '../../../tests/render';
 import { Placeholder } from './Placeholder';
 import { ListRow, type RowAct } from './ListRow';
@@ -231,6 +233,14 @@ describe('ListRow', () => {
     expect(onSwiped).not.toHaveBeenCalled();
     expect(slideOf().style.transform).toBe('translateX(0px)');
     expect(slideOf().parentElement!.style.getPropertyValue('--act-width')).toBe('80px');
+  });
+
+  it('a phone at Rất lớn draws each act wider by the scale and slides the row as far as the acts are wide', () => {
+    atWidth('phone');
+    keepTextSize('larger');
+    draw(<Held onSwiped={vi.fn()} />);
+    expect(slideOf().parentElement!.style.getPropertyValue('--act-width')).toBe('104px');
+    keepTextSize('normal');
   });
 
   it('an act without an action only closes the row, and the row slides open while an act holds the focus', async () => {

@@ -393,7 +393,7 @@ export const GUIDELINE: {
         'An icon in a search field or at the end of a row: a search field’s magnifier, a row’s arrow. 16 px; on a phone 20 px.',
       button:
         'An icon on a button, in the left side of a form’s field (the sign-in fields’), and a header’s control. 18 px; on a phone 24 px.',
-      bar: 'The phone bar’s more mark, the one icon set on a bar below the page. 22 px; on a phone 24 px, and the bottom bar’s own icons 26 px, grown by the text size’s zoom while their words keep their size (`PHONE_ICON_SIZES`).',
+      bar: 'The phone bar’s more mark, the one icon set on a bar below the page. 22 px; on a phone 24 px, and the bottom bar’s own icons 26 px, grown by the text size’s scale while their words keep their size (`PHONE_ICON_SIZES`).',
       mark: 'The company’s mark on the header and the sign-in card, with a thin stroke. 36 px.',
     },
     corners: {

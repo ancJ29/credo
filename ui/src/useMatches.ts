@@ -9,6 +9,7 @@ import {
   type ReactNode,
 } from 'react';
 import { ICON_SIZES, PHONE_ICON_SIZES, PHONE_QUERY } from './design-system/tokens';
+import { drawTextSize, keptTextSize, scaleOf, useKeptTextSize } from './textScale';
 
 /** The root element of the window the app is drawn in, which `Providers` gives (a gallery frame’s, a walk’s width); none is the page’s own. */
 export const WindowRoot = createContext<(() => HTMLElement) | null>(null);
@@ -30,26 +31,46 @@ export function useMatches(node: Element | null, query: string): boolean {
   );
 }
 
-/** The icon sizes of the place the app is drawn in: the phone's table below `sm`, else the first. A screen names the place (`useIconSizes().button`), never a number. */
-export const useIconSizes = (): typeof ICON_SIZES | Omit<typeof PHONE_ICON_SIZES, 'tab'> =>
-  useMatches(null, PHONE_QUERY) ? PHONE_ICON_SIZES : ICON_SIZES;
+/** The scale the text size draws on the window the app is in: 1.15 or 1.3 on a phone at a larger size, else 1. */
+export function useTextScale(): number {
+  const phone = useMatches(null, PHONE_QUERY);
+  const size = useKeptTextSize();
+  return phone ? scaleOf(size) : 1;
+}
 
-/** The phone's size for an icon drawn at a size of the first table (an icon a screen passes in as an element, to an act, a menu or a sheet); a size not in the table stays. */
-const phoneSize = (size: number): number => {
-  const place = (Object.keys(ICON_SIZES) as (keyof typeof ICON_SIZES)[]).find(
-    (key) => ICON_SIZES[key] === size,
-  );
-  return place ? PHONE_ICON_SIZES[place] : size;
-};
+type IconSizes = { [Place in keyof typeof ICON_SIZES]: number };
 
-/** Gives back the way to draw an icon element a screen passes in: on a phone at the phone's size for its place, elsewhere as it is. */
+/** The icon sizes of the place the app is drawn in: the phone's table below `sm`, grown by the text size's scale, else the first. A screen names the place (`useIconSizes().button`), never a number; the `mark` is a logo and stays. */
+export function useIconSizes(): IconSizes {
+  const phone = useMatches(null, PHONE_QUERY);
+  const scale = useTextScale();
+  if (!phone) return ICON_SIZES;
+  if (scale === 1) return PHONE_ICON_SIZES;
+  return Object.fromEntries(
+    Object.entries(PHONE_ICON_SIZES).map(([place, size]) => [
+      place,
+      place === 'mark' ? size : Math.round(size * scale),
+    ]),
+  ) as IconSizes;
+}
+
+/** Gives back the way to draw an icon element a screen passes in: on a phone at the phone's size for its place (grown by the scale), elsewhere as it is. The place is the first table's that has the element's size; a size in none stays. */
 export function useSizedIcon(): (icon: ReactNode) => ReactNode {
   const phone = useMatches(null, PHONE_QUERY);
+  const icons = useIconSizes();
   return (icon) => {
     if (!phone || !isValidElement(icon)) return icon;
     const { size } = (icon as ReactElement<{ size?: unknown }>).props;
-    return typeof size === 'number'
-      ? cloneElement(icon as ReactElement<{ size: number }>, { size: phoneSize(size) })
+    const place = (Object.keys(ICON_SIZES) as (keyof typeof ICON_SIZES)[]).find(
+      (key) => ICON_SIZES[key] === size,
+    );
+    return place
+      ? cloneElement(icon as ReactElement<{ size: number }>, { size: icons[place] })
       : icon;
   };
+}
+
+/** The first draw of a load, before React's: the kept size on the page's root, by the page's own width, so the boot screen and the sign-in draw at the size too. */
+export function startTextSize(page: Window = window) {
+  drawTextSize(page.document.documentElement, keptTextSize(), page.matchMedia(PHONE_QUERY).matches);
 }

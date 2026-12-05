@@ -2,16 +2,16 @@
 .row {
   display: flex;
   gap: var(--mantine-spacing-xs);
-  padding: 4px 0;
+  padding: calc(4px * var(--credo-scale, 1)) 0;
 }
 
 .button {
   display: inline-flex;
   flex: none;
   align-items: center;
-  gap: 6px;
-  height: 44px;
-  padding: 0 14px;
+  gap: calc(6px * var(--credo-scale, 1));
+  height: calc(44px * var(--credo-scale, 1));
+  padding: 0 calc(14px * var(--credo-scale, 1));
   border: 1px solid var(--credo-border-strong);
   border-radius: var(--mantine-radius-md);
   background: var(--credo-surface);
@@ -34,9 +34,9 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 20px;
-  height: 20px;
-  padding: 0 4px;
+  min-width: calc(20px * var(--credo-scale, 1));
+  height: calc(20px * var(--credo-scale, 1));
+  padding: 0 calc(4px * var(--credo-scale, 1));
   border-radius: 10px;
   background: var(--mantine-color-brand-filled);
   color: var(--mantine-color-white);
@@ -84,8 +84,8 @@
 .choice {
   display: inline-flex;
   align-items: center;
-  min-height: 44px;
-  padding: 0 16px;
+  min-height: calc(44px * var(--credo-scale, 1));
+  padding: 0 calc(16px * var(--credo-scale, 1));
   border: 1px solid var(--credo-border-strong);
   border-radius: 22px;
   background: var(--credo-surface);
@@ -115,8 +115,8 @@
 .clear,
 .apply {
   flex: 1;
-  min-height: 48px;
-  padding: 0 12px;
+  min-height: calc(48px * var(--credo-scale, 1));
+  padding: 0 calc(12px * var(--credo-scale, 1));
   border: 1px solid var(--credo-border-strong);
   border-radius: var(--mantine-radius-md);
   background: var(--credo-surface);

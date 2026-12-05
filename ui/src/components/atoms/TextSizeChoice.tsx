@@ -14,7 +14,7 @@ export function TextSizeChoice({
   onChange: (value: string) => void;
 }) {
   return (
-    <div style={{ padding: '8px 16px 12px' }}>
+    <div style={{ padding: '0.5rem 1rem 0.75rem' }}>
       <Text fw={WEIGHTS.emphasis} mb={6}>
         {label}
       </Text>
@@ -22,7 +22,12 @@ export function TextSizeChoice({
         fullWidth
         aria-label={label}
         styles={{
-          label: { minHeight: 44, display: 'flex', alignItems: 'center', justifyContent: 'center' },
+          label: {
+            minHeight: 'calc(44px * var(--credo-scale, 1))',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+          },
         }}
         value={value}
         onChange={onChange}

@@ -29,7 +29,7 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 4px;
+  gap: calc(4px * var(--credo-scale, 1));
   width: var(--act-width);
   border: 0;
   padding: 0;
@@ -67,11 +67,11 @@
 .row {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: calc(12px * var(--credo-scale, 1));
   flex: 1;
   min-width: 0;
-  height: 64px;
-  padding: 0 16px;
+  height: calc(64px * var(--credo-scale, 1));
+  padding: 0 calc(16px * var(--credo-scale, 1));
   border: 0;
   background: transparent;
   color: var(--credo-text);
@@ -108,7 +108,7 @@
 .line {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: calc(8px * var(--credo-scale, 1));
   min-width: 0;
   color: var(--credo-text-muted);
   font-size: var(--mantine-font-size-sm);
@@ -131,9 +131,9 @@
   flex: none;
   align-items: center;
   justify-content: center;
-  width: 44px;
-  height: 44px;
-  margin-inline-end: 8px;
+  width: calc(44px * var(--credo-scale, 1));
+  height: calc(44px * var(--credo-scale, 1));
+  margin-inline-end: calc(8px * var(--credo-scale, 1));
   border: 0;
   border-radius: var(--mantine-radius-md);
   background: transparent;
