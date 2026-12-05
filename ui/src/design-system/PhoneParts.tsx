@@ -42,11 +42,11 @@ type State = { name: string; node: ReactNode; phone?: true; tablet?: true; pc?: 
 const phonePlates = (part: string, draw: (name: string) => ReactNode): State[] =>
   contractOf(part)!.states.map(({ name }) => ({ name, node: draw(name), phone: true as const }));
 
-/** The sample people as a phone list draws them: the first two in a department, the third in none, each with a line of position and short name, none, or a placeholder. Every value is the gallery's own (`samples.ts`). */
+/** The sample people as a phone list draws them: one list with no group heads, each row's line its department, then its position, the third person's department a placeholder. Every value is the gallery's own (`samples.ts`). */
 function useGroups(tagged?: boolean): RowGroup[] {
   const { t } = useTranslation();
   const words = SAMPLES[useLanguage()];
-  const row = (at: number, line: string) => {
+  const row = (at: number, line: ReactNode) => {
     const person = words.people[at];
     return {
       key: person.name,
@@ -100,13 +100,22 @@ function useGroups(tagged?: boolean): RowGroup[] {
       onOpen: NOTHING,
     };
   };
+  const place = (text: string) => <Placeholder inline>{text}</Placeholder>;
+  // One list with no group heads; each row's line is its department, then its position, a missing one its placeholder.
   return [
     {
-      key: 'department',
-      title: `${words.departmentValue} · 2`,
-      rows: [row(0, `${words.staffMember} · “${words.shortNameTwo}”`), row(1, words.staffMember)],
+      key: 'all',
+      rows: [
+        row(0, `${words.departmentValue} · ${words.staffMember}`),
+        row(1, `${words.departmentValue} · ${words.staffMember}`),
+        row(
+          2,
+          <>
+            {place(t('staff.noDepartment'))} · {words.staffMember}
+          </>,
+        ),
+      ],
     },
-    { key: 'none', title: `${t('staff.noDepartment')} · 1`, rows: [row(2, '')] },
   ];
 }
 

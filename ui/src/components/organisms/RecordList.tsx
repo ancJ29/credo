@@ -26,7 +26,7 @@ export type Cell = string | string[];
 // What a record's phone row says where it differs from its other forms, all of it: the lead, the line (or the placeholder said where it is empty), the tag, the acts a left swipe shows, the acts of the action icon’s sheet (none given: the swipe’s) and what a press does.
 export type PhoneRow = {
   lead?: ReactNode;
-  line?: string;
+  line?: ReactNode;
   placeholder?: string;
   tag?: ReactNode;
   acts: RowAct[];
