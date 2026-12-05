@@ -461,7 +461,7 @@ function SectionTitleSample() {
 }
 
 /** The danger zone, with the person page's two rows. */
-function DangerZoneSample({ one }: { one?: boolean }) {
+function DangerZoneSample({ one, collapsible }: { one?: boolean; collapsible?: boolean }) {
   const { t } = useTranslation();
   const rows = [
     {
@@ -477,17 +477,26 @@ function DangerZoneSample({ one }: { one?: boolean }) {
     icon: <IconTrash size={ICON_SIZES.field} />,
     onAct: NOTHING,
   };
-  return <DangerZone rows={one ? [remove] : [...rows, remove]} />;
+  return <DangerZone rows={one ? [remove] : [...rows, remove]} collapsible={collapsible} />;
 }
 
 /** The section card, with a field in it. */
-function SectionCardSample({ record, plain }: { record?: boolean; plain?: boolean }) {
+function SectionCardSample({
+  record,
+  plain,
+  collapsible,
+}: {
+  record?: boolean;
+  plain?: boolean;
+  collapsible?: boolean;
+}) {
   const { t } = useTranslation();
   const words = SAMPLES[useLanguage()];
   return (
     <SectionCard
       record={record}
       plain={plain}
+      collapsible={collapsible}
       icon={<IconBuilding size={14} />}
       title={t('settings.basics')}
     >
@@ -1993,9 +2002,9 @@ export const ENTRIES: Entry[] = [
     name: 'SectionCard',
     kind: 'Cards',
     description:
-      'A bordered block: a section title over what it holds. No edit mode. Given `record`, the section is one of a record’s page: on a phone it is drawn plain, its title in small grey capitals over what it holds with no border, tile or padding box; from 768 it is the card. Given `plain`, it is drawn so at every width, for a section that already sits inside a frame of its own (a fold), so the frames are not nested.',
+      'A bordered block: a section title over what it holds. No edit mode. Given `record`, the section is one of a record’s page: on a phone it is drawn plain, its title in small grey capitals over what it holds with no border, tile or padding box; from 768 it is the card. Given `plain`, it is drawn so at every width, for a section that already sits inside a frame of its own (a fold), so the frames are not nested. Given `collapsible`, on a phone its title row is a press of 44 px that opens and closes what it holds, closed when the page opens, and `open` holds it open (while the record is edited); a tablet and a PC are unchanged.',
     props:
-      'icon: ReactNode · title: string · children: ReactNode · record?: boolean · plain?: boolean',
+      'icon: ReactNode · title: string · children: ReactNode · record?: boolean · plain?: boolean · collapsible?: boolean · open?: boolean',
     useWhen: ['A signed-in page groups its fields or details in a block with a title.'],
     dontUseWhen: [
       "A page before sign-in: that is DoorCard's.",
@@ -2016,6 +2025,11 @@ export const ENTRIES: Entry[] = [
         name: 'Plain, inside a frame',
         node: <SectionCardSample plain />,
       },
+      {
+        name: 'A record’s, collapsible, closed, on a phone',
+        node: <SectionCardSample record collapsible />,
+        phone: true as const,
+      },
     ],
   },
   {
@@ -2023,8 +2037,8 @@ export const ENTRIES: Entry[] = [
     name: 'DangerZone',
     kind: 'Cards',
     description:
-      "The card of a record's dangerous acts: a card in the danger tone's light tint with a danger border, its title in capitals beside a warning triangle, and each act a bold title over a caption line with a framed icon button at the right, named by the title; the rows are parted by a dashed line. The buttons are not red: red is a delete's last step.",
-    props: 'rows: DangerRow[]',
+      "The card of a record's dangerous acts: a card in the danger tone's light tint with a danger border, its title in capitals beside a warning triangle, and each act a bold title over a caption line with a framed icon button at the right, named by the title; the rows are parted by a dashed line. The buttons are not red: red is a delete's last step. Given `collapsible`, on a phone its head is one press of 44 px that opens and closes the rows, closed when the page opens.",
+    props: 'rows: DangerRow[] · collapsible?: boolean',
     useWhen: ['A record’s page gathers the acts that lock it out or remove it, in one place.'],
     dontUseWhen: [
       'An act that is not dangerous: that is a header’s ActionButton.',
@@ -2034,6 +2048,11 @@ export const ENTRIES: Entry[] = [
     states: [
       { name: 'Two rows', node: <DangerZoneSample /> },
       { name: 'One row', node: <DangerZoneSample one /> },
+      {
+        name: 'Collapsible, closed, on a phone',
+        node: <DangerZoneSample collapsible />,
+        phone: true as const,
+      },
     ],
   },
   {

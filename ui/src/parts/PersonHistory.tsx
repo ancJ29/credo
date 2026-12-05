@@ -235,12 +235,15 @@ export function HistoryView({
   id,
   version,
   nameOf,
+  editing,
 }: {
   page: PageProps;
   id: string;
   /** The version the person is at: a save reads the history again. */
   version: string;
   nameOf: (id: string) => string | null;
+  /** While the record is edited, the section is open on a phone. */
+  editing?: boolean;
 }) {
   const { t } = useTranslation();
   const [side, setSide] = useState<Side>('to');
@@ -250,7 +253,13 @@ export function HistoryView({
     setShown((was) => [...new Set([...was, next as Side])]);
   };
   return (
-    <SectionCard record icon={<IconHistory size={14} />} title={t('history.title')}>
+    <SectionCard
+      record
+      collapsible
+      open={editing}
+      icon={<IconHistory size={14} />}
+      title={t('history.title')}
+    >
       <SideSwitch
         label={t('history.title')}
         value={side}

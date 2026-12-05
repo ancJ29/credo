@@ -19,6 +19,7 @@ export function PersonPermissions({
   onChange,
   onUndo,
   onSave,
+  editing,
 }: {
   own: PermissionLayer;
   below: readonly PermissionLayer[];
@@ -28,6 +29,8 @@ export function PersonPermissions({
   onChange: (layer: PermissionLayer) => void;
   onUndo: () => void;
   onSave: () => void;
+  /** While the record is edited, every section is open on a phone. */
+  editing?: boolean;
 }) {
   const { t } = useTranslation();
   const submit = (event: SubmitEvent) => {
@@ -37,7 +40,13 @@ export function PersonPermissions({
   return (
     <form onSubmit={submit}>
       <Stack gap="lg">
-        <SectionCard record icon={<IconShieldCheck size={14} />} title={t('person.permissions')}>
+        <SectionCard
+          record
+          collapsible
+          open={editing}
+          icon={<IconShieldCheck size={14} />}
+          title={t('person.permissions')}
+        >
           <Text {...TYPE.caption}>{t('person.permissionsIntro')}</Text>
           <PermissionEditor
             mode="each"
