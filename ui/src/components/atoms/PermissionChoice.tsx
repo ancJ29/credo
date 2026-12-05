@@ -23,7 +23,9 @@ export function PermissionChoice({
       size="sm"
       fullWidth
       aria-label={label}
-      color={value === 'allow' ? TONES.success : 'gray'}
+      color={value === 'allow' ? TONES.success : value === 'refuse' ? 'gray' : undefined}
+      // Mantine writes its own colour variables (the root's, the label's) from the `color` prop after
+      // `styles`, so the default sets no colour and the root's variables below are the only ones.
       styles={{
         ...(value === 'follow'
           ? {

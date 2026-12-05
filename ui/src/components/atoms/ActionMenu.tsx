@@ -4,6 +4,7 @@ import { Fragment, type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { PHONE_QUERY, PRESS_QUERY, SHEET_VARS, TONES, TOKENS } from '../../design-system/tokens';
 import classes from './ActionMenu.module.css';
+import handleClasses from './SheetHandle.module.css';
 import { useIconSizes, useMatches, useSheetPull, useSizedIcon } from '../../useMatches';
 
 // One act of the menu: its words and icon, what it does, and whether it is a danger.
@@ -78,8 +79,8 @@ export function ActionMenu({
         >
           <Drawer.Overlay />
           <Drawer.Content className={classes.content}>
-            <div className={classes.handle} data-testid="picker-handle" {...pull}>
-              <div className={classes.grip} aria-hidden />
+            <div className={handleClasses.handle} data-testid="picker-handle" {...pull}>
+              <div className={handleClasses.grip} aria-hidden />
             </div>
             <Drawer.Header>
               <Drawer.Title style={TOKENS.dialogTitle}>{label}</Drawer.Title>
