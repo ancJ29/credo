@@ -9,8 +9,8 @@ import {
 } from 'react';
 import { IconDots } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
-import { ICON_SIZES } from '../../design-system/tokens';
 import classes from './ListRow.module.css';
+import { useIconSizes, useSizedIcon } from '../../useMatches';
 
 // One act a swipe shows: its words and icon, and what it does or the address it follows. The first is on the brand’s colour, the others on the sunken grey.
 export type RowAct = { label: string; icon: ReactNode; onClick?: () => void; href?: string };
@@ -47,6 +47,8 @@ export function ListRow({
   onOpen: () => void;
 }) {
   const id = useId();
+  const icons = useIconSizes();
+  const sized = useSizedIcon();
   const { t } = useTranslation();
   const reach = ACT_WIDTH * acts.length;
   // The drag in hand: where it started, whether it has become a swipe, and how far the row is drawn from its place.
@@ -140,7 +142,7 @@ export function ListRow({
             aria-haspopup="dialog"
             onClick={onMenu}
           >
-            <IconDots size={ICON_SIZES.button} />
+            <IconDots size={icons.button} />
           </button>
         )}
       </div>
@@ -149,7 +151,7 @@ export function ListRow({
           const look = `${classes.act} ${index === 0 ? classes.main : classes.other}`;
           const inside = (
             <>
-              {icon}
+              {sized(icon)}
               <span>{label}</span>
             </>
           );

@@ -31,11 +31,11 @@ import { languageChoices } from '../languageChoices';
 import { usePhone } from '../usePhone';
 import { asTextSize, textSizeChoices, useTextSize, ZOOM_VAR } from '../textSize';
 import { TextSizeChoice } from '../components/atoms/TextSizeChoice';
-import { useMatches } from '../useMatches';
+import { useIconSizes, useMatches } from '../useMatches';
 import { MenuSheet } from '../components/organisms/MenuSheet';
 import { type MenuPage, PAGES } from '../nav';
 import { BRAND_GRADIENT, MENU_GRADIENT } from '../design-system/appTheme';
-import { PRESS_QUERY, TABLET_QUERY, WEIGHTS } from '../design-system/tokens';
+import { PHONE_ICON_SIZES, PRESS_QUERY, TABLET_QUERY, WEIGHTS } from '../design-system/tokens';
 
 /** How many pages the phone's bar holds before More. */
 export const BAR_PAGES = 4;
@@ -138,8 +138,14 @@ const initialsOf = (name: string) =>
     .toUpperCase();
 
 // The word under a page's icon in the phone's bar: a short one, since the page's own name may not fit under it.
-/** The phone's bottom bar, in px, drawn at this height whatever the zoom. */
+/** The phone's bottom bar, in px, drawn at this height at the normal text size. */
 const BAR_HEIGHT = 64;
+
+/** The icon box's height in the bar, in px (`frame.module.css`'s `.barIcon`): a text size grows the icon by the zoom, so the bar grows by this much for each step of the zoom above 1, and the words keep their size. */
+const BAR_ICON_BOX = 32;
+
+/** The bar's height, in px: its own at the normal size, plus the icon box's growth by the zoom. */
+const barHeight = `(${BAR_HEIGHT}px + ${BAR_ICON_BOX}px * (var(${ZOOM_VAR}, 1) - 1))`;
 
 const SHORT = {
   'nav.myDeliveries': 'nav.short.myDeliveries',
@@ -206,6 +212,7 @@ export function Shell({
   const head = (base: string | undefined, white: string) => twin(!!whiteHeader, base, looks[white]);
   const side = (base: string | undefined, white: string) => twin(!!whiteMenu, base, looks[white]);
   const phone = usePhone();
+  const icons = useIconSizes();
   const [textSize, setTextSize] = useTextSize();
   const press = useMatches(null, PRESS_QUERY);
   const [sheetOpen, setSheetOpen] = useState(!!userMenuOpen);
@@ -218,7 +225,7 @@ export function Shell({
       <Text span inherit fw={WEIGHTS.emphasis} visibleFrom="sm">
         {user}
       </Text>
-      <IconChevronDown size={14} />
+      <IconChevronDown size={icons.inline} />
     </>
   );
   const toggle = () => {
@@ -234,7 +241,7 @@ export function Shell({
         breakpoint: 'sm',
         collapsed: { mobile: true, desktop: !shown && !strip },
       }}
-      footer={{ height: { base: `calc(${BAR_HEIGHT}px / var(${ZOOM_VAR}, 1))`, sm: 0 } }}
+      footer={{ height: { base: `calc(${barHeight} / var(${ZOOM_VAR}, 1))`, sm: 0 } }}
       padding="md"
     >
       <AppShell.Header {...headerLook(!!whiteHeader)}>
@@ -408,7 +415,7 @@ export function Shell({
           boxShadow: 'var(--credo-bar-shadow)',
           // The bar keeps its own size inside a zoom: five words must read whole on a 390 px phone at 130 %.
           zoom: `calc(1 / var(${ZOOM_VAR}, 1))`,
-          height: `calc(${BAR_HEIGHT}px + env(safe-area-inset-bottom))`,
+          height: `calc(${barHeight} + env(safe-area-inset-bottom))`,
         }}
       >
         <nav className={classes.bar} aria-label={t('nav.menu')}>
@@ -421,7 +428,7 @@ export function Shell({
               aria-current={open(path) ? 'page' : undefined}
             >
               <span className={classes.barIcon}>
-                <Icon size={22} stroke={1.8} />
+                <Icon size={PHONE_ICON_SIZES.tab} stroke={1.8} />
               </span>
               <span className={classes.barWord}>{t(SHORT[label as keyof typeof SHORT])}</span>
             </Link>
@@ -433,7 +440,7 @@ export function Shell({
             aria-current={barPages.some(({ path }) => open(path)) ? undefined : 'page'}
           >
             <span className={classes.barIcon}>
-              <IconLayoutGridAdd size={22} stroke={1.8} />
+              <IconLayoutGridAdd size={PHONE_ICON_SIZES.tab} stroke={1.8} />
             </span>
             <span className={classes.barWord}>{t('nav.more')}</span>
           </Link>

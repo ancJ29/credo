@@ -1,9 +1,10 @@
 import { Drawer } from '@mantine/core';
 import { IconFilter2 } from '@tabler/icons-react';
 import { useId, useState, type ReactNode } from 'react';
-import { ICON_SIZES, SHEET_VARS, TOKENS } from '../../design-system/tokens';
+import { SHEET_VARS, TOKENS } from '../../design-system/tokens';
 import { SheetHandle } from '../atoms/SheetHandle';
 import classes from './FilterDrawer.module.css';
+import { useIconSizes } from '../../useMatches';
 
 // One choice of a filter: its key and its words.
 export type FilterChoice = { value: string; label: string };
@@ -46,6 +47,7 @@ export function FilterDrawer({
   onApply: (draft: Record<string, string>) => void;
 }) {
   const [opened, setOpened] = useState(false);
+  const icons = useIconSizes();
   return (
     <div className={classes.row}>
       {lead && <div className={classes.lead}>{lead}</div>}
@@ -56,7 +58,7 @@ export function FilterDrawer({
         data-set={set > 0}
         onClick={() => setOpened(true)}
       >
-        <IconFilter2 size={ICON_SIZES.button} aria-hidden />
+        <IconFilter2 size={icons.button} aria-hidden />
         {words.button}
         {set > 0 && <span className={classes.number}>{set}</span>}
       </button>

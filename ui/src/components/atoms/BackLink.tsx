@@ -2,7 +2,7 @@ import { Anchor } from '@mantine/core';
 import { IconArrowLeft, IconChevronLeft } from '@tabler/icons-react';
 import type { MouseEvent } from 'react';
 import { Link, useInRouterContext } from 'react-router';
-import { ICON_SIZES } from '../../design-system/tokens';
+import { useIconSizes } from '../../useMatches';
 
 const LOOK = {
   size: 'sm',
@@ -26,12 +26,13 @@ export function BackLink({
 }) {
   // Inside the app's router the address is a move within the app, never a page load; the gallery draws it outside one.
   const inApp = useInRouterContext();
+  const icons = useIconSizes();
   const words = (
     <>
       {tall ? (
-        <IconChevronLeft size={ICON_SIZES.bar} aria-hidden />
+        <IconChevronLeft size={icons.bar} aria-hidden />
       ) : (
-        <IconArrowLeft size={14} aria-hidden />
+        <IconArrowLeft size={icons.inline} aria-hidden />
       )}
       {children}
     </>
