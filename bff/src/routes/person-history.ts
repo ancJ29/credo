@@ -15,6 +15,9 @@ import { HttpError, parse } from '../errors';
 import { readEmployee, readSetup } from '../records/staff-records';
 import { idOf, type Deps } from './staff';
 
+/** The most pages of the log one history page reads past entries that give no line. */
+const MAX_PAGES_READ = 5;
+
 type Viewer = { setup: StaffSetup; root: boolean; sees: boolean; office: boolean };
 
 /** The cursor a page asks the next one by: the log's own, which is URL-safe text. */
@@ -47,17 +50,17 @@ function readOf<Line>(
     }
     const { setup } = who.setup ?? (await readSetup(request.storage, request.tenantId));
     if (!activity) throw new HttpError(503, 'Service unavailable');
-    const page = await activity[feed](
-      request.tenantId,
-      feed === 'readActor' ? personActorId(id) : id,
-      { after, limit: HISTORY_PAGE },
-    ).catch((error: unknown) => {
-      if (error instanceof ActivityError && error.status === 400) {
-        throw new HttpError(400, 'Bad request', { details: 'after: not a page of this history' });
-      }
-      request.log.warn({ err: error }, 'the audit service did not give a person’s history');
-      throw new HttpError(503, 'Service unavailable');
-    });
+    const readPage = (cursor: string | undefined) =>
+      activity[feed](request.tenantId, feed === 'readActor' ? personActorId(id) : id, {
+        after: cursor,
+        limit: HISTORY_PAGE,
+      }).catch((error: unknown) => {
+        if (error instanceof ActivityError && error.status === 400) {
+          throw new HttpError(400, 'Bad request', { details: 'after: not a page of this history' });
+        }
+        request.log.warn({ err: error }, 'the audit service did not give a person’s history');
+        throw new HttpError(503, 'Service unavailable');
+      });
     const viewer = {
       setup,
       root: who.root,
@@ -66,11 +69,20 @@ function readOf<Line>(
       office: who.root || who.permissions['orders.canView'] === true,
       self: id,
     };
-    const lines = page.entries.flatMap((entry) => {
-      const line = lineOf(entry, viewer);
-      return line === null ? [] : [line];
-    });
-    return { lines, next: page.next };
+    // A page of the log can hold no line the viewer's page shows (a driver's day closings are acts
+    // on them but not person acts): read on, a few pages at most, so a page holds lines or is the last.
+    const lines: Line[] = [];
+    let next: string | null | undefined = after;
+    for (let read = 0; read < MAX_PAGES_READ; read += 1) {
+      const page = await readPage(next ?? undefined);
+      for (const entry of page.entries) {
+        const line = lineOf(entry, viewer);
+        if (line !== null) lines.push(line);
+      }
+      next = page.next;
+      if (lines.length > 0 || next === null) break;
+    }
+    return { lines, next: next ?? null };
   };
 }
 

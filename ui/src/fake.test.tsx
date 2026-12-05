@@ -1138,6 +1138,20 @@ describe('the fake Api', () => {
     expect(second.next).toBeNull();
     expect(await status(api.personHistory(lanId, 'not-a-line'))).toBe(400);
 
+    // a page of the log with no line the viewer sees is read past: 21 QR acts, which only the root sees,
+    // sit between a person's visible act and a viewer who is not the root
+    held.client = 'fake.session';
+    await operatorSets(api, { qr: true });
+    await api.setPassword(baoId, null);
+    for (let n = 0; n < 21; n++) await api.issueQr(baoId);
+    expect((await api.personHistory(baoId)).lines).toHaveLength(20);
+    held.client = `fake.session.${lanId}`;
+    const viewed = await api.personHistory(baoId);
+    expect(viewed.lines.map((line) => line.action)).not.toContain('employee.qr');
+    expect(viewed.lines.length).toBeGreaterThan(0);
+    expect(viewed.next).toBeNull();
+    held.client = 'fake.session';
+
     // refused as the BFF refuses
     expect(await status(fake('').personHistory(lanId))).toBe(401);
     held.client = `fake.session.${DEMO_EMPLOYEES[4]?.id}`;

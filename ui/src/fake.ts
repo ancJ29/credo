@@ -896,9 +896,8 @@ export function createFakeApi({
     // A deleted person's history is still read.
     if (!people.has(id)) throw notFound();
     const mine = logged.filter(belongs).reverse();
-    const from = after === undefined ? 0 : mine.findIndex((entry) => entry.id === after) + 1;
+    let from = after === undefined ? 0 : mine.findIndex((entry) => entry.id === after) + 1;
     if (after !== undefined && from === 0) throw new ApiError(400);
-    const page = mine.slice(from, from + HISTORY_PAGE);
     const viewer = {
       setup: servedSetup(),
       root: isRoot(),
@@ -906,13 +905,20 @@ export function createFakeApi({
       office: isRoot() || can(signedInUser(device.authId()!), 'orders.canView'),
       self: id,
     };
-    return {
-      lines: page.flatMap((entry) => {
+    // As the BFF does: a page of the log that gives no line is read past, a few pages at most.
+    const lines: Line[] = [];
+    let next: string | null = null;
+    for (let read = 0; read < 5; read += 1) {
+      const page = mine.slice(from, from + HISTORY_PAGE);
+      for (const entry of page) {
         const line = lineOf(entry, viewer);
-        return line === null ? [] : [line];
-      }),
-      next: from + HISTORY_PAGE < mine.length ? page.at(-1)!.id : null,
-    };
+        if (line !== null) lines.push(line);
+      }
+      from += HISTORY_PAGE;
+      next = from < mine.length ? page.at(-1)!.id : null;
+      if (lines.length > 0 || next === null) break;
+    }
+    return { lines, next };
   };
   const linkOf = (units: StaffSetup['departments'], id: string | null | undefined) => {
     const unit = units.find((candidate) => candidate.id === id);
