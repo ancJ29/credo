@@ -41,7 +41,10 @@ describe('the history tab of a person’s page', () => {
     expect(
       screen.getByText(words.history.changed.replace('{{fields}}', words.person.phone)),
     ).toBeTruthy();
-    expect(screen.getAllByText(DEMO_ROOT_NAME)).toHaveLength(2);
+    // each act on the person says who did it, by the joining word, the person’s letter and their name
+    const byWho = screen.getAllByText(words.history.byWho);
+    expect(byWho).toHaveLength(2);
+    for (const word of byWho) expect(word.parentElement?.textContent).toContain(DEMO_ROOT_NAME);
     expect(screen.queryByRole('button', { name: words.history.open })).toBeNull();
     expect(screen.queryByRole('button', { name: words.history.more })).toBeNull();
     expect(document.body.textContent).not.toContain('0901234567');
@@ -175,6 +178,86 @@ describe('the history tab of a person’s page', () => {
       await open();
 
       expect(await screen.findByText(words.history.empty)).toBeTruthy();
+    });
+
+    it('shows an act both sides hold once, and the acts of the two sides together newest first', async () => {
+      const both = { id: 'both', action: 'employee.save' as const, at: '2026-11-28T10:00:00.000Z' };
+      openApp(at, {
+        override: (spied) => {
+          spied.personHistory.mockResolvedValue({
+            lines: [{ ...both, by: 'Lan' }],
+            next: null,
+          });
+          spied.personHistoryBy.mockResolvedValue({
+            lines: [
+              own({ id: 'newer', action: 'order.create', at: '2026-11-29T10:00:00.000Z' }),
+              { ...both, target: hung.id },
+            ],
+            next: null,
+          });
+        },
+      });
+      await open();
+
+      await screen.findByText(words.history.by.orderCreate);
+      expect(screen.getAllByText(words.history.did.save)).toHaveLength(1);
+      expect(screen.getAllByRole('heading', { level: 4 }).map((one) => one.textContent)).toEqual([
+        words.history.by.orderCreate,
+        words.history.did.save,
+      ]);
+    });
+
+    it('draws the code of the record an act was on as a link to its page, one for each kind of record', async () => {
+      const ref = (kind: string, code: string, extra: object = {}) =>
+        ({ kind, id: `${kind}-id`, code, ...extra }) as never;
+      openApp(at, {
+        override: (spied) =>
+          spied.personHistoryBy.mockResolvedValue({
+            lines: [
+              own({
+                id: 'r1',
+                action: 'order.confirm',
+                ref: ref('order', 'DH-1', { day: '2026-11-04' }),
+              }),
+              own({
+                id: 'r2',
+                action: 'delivery.deliver',
+                ref: ref('delivery', 'GH-2', { day: '2026-11-04' }),
+              }),
+              own({
+                id: 'r3',
+                action: 'delivery.cancel',
+                ref: ref('driverDay', 'TX-3', { day: '2026-11-04' }),
+              }),
+              own({ id: 'r4', action: 'customer.save', ref: ref('customer', 'KH-4') }),
+              own({ id: 'r5', action: 'product.save', ref: ref('product', 'SP-5') }),
+            ],
+            next: null,
+          }),
+      });
+      await open();
+
+      const href = async (code: string) =>
+        (await screen.findByRole('link', { name: code })).getAttribute('href');
+      expect(await href('DH-1')).toBe('/orders/2026-11-04/order-id');
+      expect(await href('GH-2')).toBe('/deliveries/2026-11-04/delivery-id');
+      expect(await href('TX-3')).toBe('/deliveries/2026-11-04/drivers/driverDay-id');
+      expect(await href('KH-4')).toBe('/customers/customer-id');
+      expect(await href('SP-5')).toBe('/products/product-id');
+    });
+
+    it('asks again from a side that gave a cursor with no lines on it', async () => {
+      const { api } = openApp(at, {
+        override: (spied) =>
+          spied.personHistoryBy
+            .mockResolvedValueOnce({ lines: [], next: 'cursor-1' })
+            .mockResolvedValueOnce({ lines: [own({ id: 'o9' })], next: null }),
+      });
+      await open();
+
+      await userEvent.click(await screen.findByRole('button', { name: words.history.more }));
+      expect(await screen.findByText(words.history.by.customerSave)).toBeTruthy();
+      expect(api.personHistoryBy).toHaveBeenNthCalledWith(2, hung.id, 'cursor-1');
     });
 
     it('names the other person an act was on as a link to their page, and shows the act alone for one the staff copy lacks', async () => {

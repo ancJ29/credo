@@ -2232,6 +2232,26 @@ export const GUIDELINE: {
       followed: 'yes',
     },
     {
+      part: 'RecordCode',
+      takes: [
+        { prop: 'code', is: 'content', line: 'The record’s code.' },
+        {
+          prop: 'to',
+          is: 'content',
+          line: 'The record’s page inside the app; none draws the code alone.',
+        },
+      ],
+      decides: [{ what: 'The code’s style.', from: [{ table: 'TYPE', key: 'bodyStrong' }] }],
+      fixes: ['Its face: the code face, a link where it has an address.'],
+      states: [
+        { name: 'A link', line: 'The code as a link.' },
+        { name: 'The code alone', line: 'The code as text.' },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/components/atoms/RecordCode.test.tsx' },
+      followed: 'yes',
+    },
+    {
       part: 'IconAction',
       takes: [
         {

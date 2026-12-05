@@ -45,7 +45,7 @@ describe('PhotoPreview', () => {
     try {
       draw(<PhotoPreview name="Lê Minh Châu" letters="C" />);
       const slot = screen.getByText(words.photoSquare).previousElementSibling as HTMLElement;
-      expect(slot.getAttribute('style')).toContain('4rem');
+      expect(slot.getAttribute('style')).toContain('5rem');
       expect(slot.parentElement?.parentElement?.className).not.toContain('column');
     } finally {
       window.matchMedia = realMatchMedia;
