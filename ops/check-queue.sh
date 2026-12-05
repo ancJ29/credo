@@ -35,6 +35,17 @@
 #   --status   the runner's beat and commit, the check in hand, the queue, the last five verdicts.
 #   --cancel   writes cancel/<id>: a queued request is dropped, a running check is stopped.   --stop  writes stop: the runner
 #              ends after the check in hand.
+# THE DEMO'S WATCHER: while a `gate` or a `whole` check runs, the local demo's UI watcher (`pnpm local up --watch`) is paused,
+# so the gate does not share the Mac with its rebuilds (the load that timed `scripts`' stack tests out at 120 s). Once the
+# runner holds both locks, it reads <credo root>/.local-env/handle.json for the keeper's pid only (the file holds keys: it
+# is never printed, nothing else of it is read) and goes on only if that pid is alive and its command line is
+# `local-main.ts keep <credo root>`; the watcher is then each process whose command line is `node ... local-main.ts up --watch`
+# (first word node, last three words exactly that) and whose own folder, or the path of local-main.ts when absolute, is under
+# <credo root>/. Each gets SIGSTOP and one logged line naming its pid. SIGCONT goes to the same pids, only while their command
+# line is still the recorded one, on every way out of the check (its end, a refusal after the pause, a cancel, the limit,
+# Ctrl-C, the stop file) with one logged line each. No handle, no live keeper or no watcher is one logged line and
+# nothing else. The demo's servers are never touched and keep serving the last build; no other process is signalled. A
+# runner killed hard (SIGKILL) cannot resume it: its log names the pid, and `kill -CONT <pid>` does.
 # A request is data, never a command: one key=value a line from a fixed set, read with `read -r`, never sourced and never
 # eval'd; every command is an array built from checked values, and the runner checks every value again.
 # WHAT IT CHANGES: <credo root>/.check-queue/ (requests, running, done, cancel, alive, runner.lock, runner-<commit>/, stop),
@@ -590,7 +601,70 @@ shared_release() {
     echo "== the shared lock $SHARED_LOCK is no longer this runner's (owner: ${LOCK_RELEASE_OWNER:-none}): left alone"
   fi
 }
+# demo_pause: the header's THE DEMO'S WATCHER, once the locks are held. DEMO_PAUSED holds "pid<TAB>command" lines.
+DEMO_PAUSED=''
+demo_pause() {
+  local handle keeper kcmd pid cmd where path nwords
+  local -a words
+  handle=$ROOT/.local-env/handle.json
+  if [ ! -f "$handle" ]; then
+    echo "== demo: no handle in $ROOT/.local-env, so no demo is up: nothing paused"
+    return 0
+  fi
+  keeper=$(sed -n 's/^  "keeper": *\([0-9][0-9]*\).*/\1/p' "$handle" 2>/dev/null | head -n 1)
+  kcmd=''
+  [ -z "$keeper" ] || kcmd=$(ps -ww -p "$keeper" -o command= 2>/dev/null || true)
+  case $kcmd in
+    *"local-main.ts keep $ROOT"*) ;;
+    *)
+      echo "== demo: the handle's keeper ${keeper:-?} is not a live keeper of $ROOT: nothing paused"
+      return 0
+      ;;
+  esac
+  while read -r pid cmd; do
+    [ -n "$pid" ] || continue
+    # the first word is node, the last three exactly `<path>local-main.ts up --watch`: not the sh -c of pnpm, not pnpm itself
+    read -r -a words <<<"$cmd"
+    nwords=${#words[@]}
+    [ "$nwords" -ge 4 ] || continue
+    case ${words[0]} in node | */node) ;; *) continue ;; esac
+    path=${words[nwords - 3]}
+    case $path in *local-main.ts) ;; *) continue ;; esac
+    [ "${words[nwords - 2]} ${words[nwords - 1]}" = "up --watch" ] || continue
+    case $path in
+      /*) where=$path ;;
+      *) where=$(lsof -a -p "$pid" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p' | head -n 1) ;;
+    esac
+    case $where in "$ROOT"/*) ;; *) continue ;; esac
+    if kill -STOP "$pid" 2>/dev/null; then
+      DEMO_PAUSED="${DEMO_PAUSED}${pid}	${cmd}
+"
+      echo "== demo: the UI watcher (pid $pid) is paused for the check ($(printf '%s' "$cmd" | cut -c1-100)); its servers stay up; resumed when the check ends (by hand: kill -CONT $pid)"
+    else
+      echo "== demo: the UI watcher (pid $pid) could not be paused: left as it was"
+    fi
+  done < <(ps -axww -o pid=,command= 2>/dev/null)
+  [ -n "$DEMO_PAUSED" ] || echo "== demo: the keeper $keeper is up but no UI watcher of $ROOT is running: nothing paused"
+  return 0
+}
+# demo_resume: SIGCONT to each pid demo_pause stopped, while its command line is still the one recorded; idempotent
+demo_resume() {
+  local pid cmd now
+  [ -n "$DEMO_PAUSED" ] || return 0
+  while IFS="	" read -r pid cmd; do
+    [ -n "$pid" ] || continue
+    now=$(ps -ww -p "$pid" -o command= 2>/dev/null || true)
+    if [ "$now" = "$cmd" ]; then
+      kill -CONT "$pid" 2>/dev/null || true
+      echo "== demo: the UI watcher (pid $pid) is resumed ($(date '+%H:%M:%S'))"
+    else
+      echo "== demo: the UI watcher (pid $pid) is gone or is another process now: nothing sent"
+    fi
+  done <<<"$DEMO_PAUSED"
+  DEMO_PAUSED=''
+}
 locks_release() {
+  demo_resume
   shared_release
   one_off_unlock
   unset GATE_HOLDER
@@ -859,6 +933,7 @@ run_check() {
     echo "== caffeinate is not here: the check runs plain (the Mac may sleep)"
   fi
   cmd+=("${P_CMD[@]}")
+  case $R_CHECK in gate | whole) demo_pause ;; esac
   start=$(date +%s)
   echo "== check $id starts at $(date '+%H:%M:%S'): ${cmd[*]}; it ends at its limit of $(span_words "$lim") (about $(clock $((start + lim))))"
   C_STARTED=$start
