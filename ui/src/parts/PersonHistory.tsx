@@ -1,22 +1,22 @@
 import {
+  avatarLetters,
   type Language,
   type OwnAction,
-  type OwnLine,
   type PersonAction,
   type PersonLine,
 } from '@credo/shared';
-import { Anchor, Stack, Text } from '@mantine/core';
+import { Anchor, Group, Stack, Text } from '@mantine/core';
 import { IconHistory } from '@tabler/icons-react';
 import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { ActionButton } from '../components/atoms/ActionButton';
-import { SideSwitch } from '../components/atoms/SideSwitch';
-import { ActList } from '../components/atoms/ActList';
+import { ActList, type ActKind, type ActLine } from '../components/atoms/ActList';
+import { PersonAvatar } from '../components/atoms/PersonAvatar';
 import { FormMessage } from '../components/molecules/FormMessage';
 import { SectionCard } from '../components/organisms/SectionCard';
 import { TYPE } from '../design-system/tokens';
-import { dayOf, timeOf } from '../day';
+import { dayOf, minuteOf } from '../day';
 import { type PageProps, refusal, useLoad } from '../page';
 
 /** What each act reads as, in the dictionary. */
@@ -79,20 +79,52 @@ const FIELD = {
   permissions: 'person.permissions',
 } as const;
 
-/** The side of the history a card shows: what was done to the person, or what the person did. */
-type Side = 'to' | 'by';
+/** The kind of act, which picks the row's icon. */
+const KIND: Record<OwnAction, ActKind> = {
+  'employee.create': 'person',
+  'employee.import': 'person',
+  'employee.save': 'person',
+  'employee.archive': 'person',
+  'employee.restore': 'person',
+  'employee.delete': 'person',
+  'employee.password': 'key',
+  'employee.code': 'key',
+  'employee.photo': 'person',
+  'employee.email': 'key',
+  'employee.qr': 'key',
+  'employee.passkey': 'key',
+  'employee.passkeyRemove': 'key',
+  'employee.passkeysRemove': 'key',
+  'customer.save': 'customer',
+  'customer.create': 'customer',
+  'customer.import': 'customer',
+  'product.save': 'product',
+  'product.create': 'product',
+  'product.import': 'product',
+  'order.create': 'order',
+  'order.save': 'order',
+  'order.confirm': 'order',
+  'order.send': 'order',
+  'order.cancel': 'order',
+  'delivery.deliver': 'delivery',
+  'delivery.cancel': 'delivery',
+  'delivery.photo': 'delivery',
+  'reconciliation.close': 'delivery',
+  'staff.setup': 'setting',
+  'config.save': 'setting',
+  'config.picture': 'setting',
+};
 
-/** The lines read after the first page, and the cursor of the page after them. */
-type More<Line> = { lines: Line[]; next: string | null };
-
-/** The time of a line, drawn by the day's own words. */
-function When({ at }: { at: string }) {
+/** The time of a line as the legacy writes it, `13:47 04/12/2026`, drawn by the day's own words. */
+function useStamp() {
   const { i18n } = useTranslation();
   const language = i18n.language as Language;
-  const when = Date.parse(at);
-  return (
-    <span data-testid="history-when">{`${dayOf(when, language)} ${timeOf(when, language)}`}</span>
-  );
+  return (at: string) => {
+    const when = Date.parse(at);
+    return (
+      <span data-testid="history-when">{`${minuteOf(when, language)} ${dayOf(when, language)}`}</span>
+    );
+  };
 }
 
 /** The sentence of the fields a save changed, none for an act that changed nothing. */
@@ -107,102 +139,80 @@ function useChanged() {
   };
 }
 
-function Lines({ lines }: { lines: PersonLine[] }) {
-  const { t } = useTranslation();
-  const changedOf = useChanged();
+/** A person an act names: the joining word, their small letter and their name, a link to their page
+ * where the page holds them. */
+function Named({ word, name, to }: { word: string; name: string; to?: string }) {
   return (
-    <ActList
-      acts={lines.map((line) => ({
-        id: line.id,
-        title: t(DID[line.action]),
-        changed: changedOf(line.changed),
-        children: (
-          <Text {...TYPE.caption}>
-            {line.by} · <When at={line.at} />
-          </Text>
-        ),
-      }))}
-    />
+    <Group gap="xs" wrap="nowrap">
+      <Text {...TYPE.caption}>{word}</Text>
+      <PersonAvatar name={name} letters={avatarLetters(name)} place="row" />
+      {to === undefined ? (
+        <Text {...TYPE.bodyStrong}>{name}</Text>
+      ) : (
+        <Anchor component={Link} to={to} {...TYPE.bodyStrong}>
+          {name}
+        </Anchor>
+      )}
+    </Group>
   );
 }
 
-/** What the person did: the act, the other person's name as a link to their page where the staff
- * copy holds it, and when. */
-function OwnLines({ lines, nameOf }: { lines: OwnLine[]; nameOf: (id: string) => string | null }) {
+/** One row of the history, whichever side it came from: the act, who did it (an act done to the
+ * person) or whom it was on (an act the person did on another), the time. */
+type Row = {
+  id: string;
+  at: string;
+  action: OwnAction;
+  changed?: PersonLine['changed'];
+  by?: string;
+  target?: string;
+};
+
+function useRows() {
   const { t } = useTranslation();
   const changedOf = useChanged();
-  return (
-    <ActList
-      acts={lines.map((line) => {
-        const name = line.target === undefined ? null : nameOf(line.target);
-        return {
-          id: line.id,
-          title: t(OWN[line.action]),
-          changed: changedOf(line.changed),
-          children: (
-            <>
-              {name !== null && (
-                <Anchor component={Link} to={`/staff/${line.target}`}>
-                  {name}
-                </Anchor>
-              )}
-              <Text {...TYPE.caption}>
-                <When at={line.at} />
-              </Text>
-            </>
-          ),
-        };
-      })}
-    />
-  );
+  const stamp = useStamp();
+  return (rows: Row[], nameOf: (id: string) => string | null): ActLine[] =>
+    rows.map((row) => {
+      const name = row.target === undefined ? null : nameOf(row.target);
+      return {
+        id: row.id,
+        kind: KIND[row.action],
+        title: t(OWN[row.action]),
+        changed: changedOf(row.changed),
+        at: stamp(row.at),
+        object:
+          row.by !== undefined ? (
+            <Named word={t('history.byWho')} name={row.by} />
+          ) : name !== null ? (
+            <Named word={t('history.for')} name={name} to={`/staff/${row.target}`} />
+          ) : undefined,
+      };
+    });
 }
 
-/** One side of the history, read when it is first shown: the last page, newest first, and "more" for
- * the page after it. A failed read says so and offers the press again. */
-function OpenSide<Line extends { id: string }>({
-  loadKey,
-  page,
-  read,
-  empty,
-  draw,
-}: {
-  loadKey: string[];
-  page: PageProps;
-  read: (...after: [] | [string]) => Promise<More<Line>>;
-  empty: string;
-  draw: (lines: Line[]) => ReactNode;
-}) {
-  const { t } = useTranslation();
+/** The lines read after the first page, and the cursor of the page after them. */
+type More<Line> = { lines: Line[]; next: string | null };
+
+/** One source of the history, read when the history is first shown: the first page, the pages asked
+ * after it, and the cursor of the one after those. */
+function useSource<Line extends { id: string }>(
+  loadKey: string[],
+  page: PageProps,
+  read: (...after: [] | [string]) => Promise<More<Line>>,
+) {
   const first = useLoad(loadKey, () => read(), page);
   const [more, setMore] = useState<More<Line> | null>(null);
   const [asking, setAsking] = useState(false);
   const [failed, setFailed] = useState(false);
-
-  if (first.status === 'failed') {
-    return (
-      <Stack gap="sm" align="flex-start">
-        <FormMessage kind="error">{t('history.failed')}</FormMessage>
-        <ActionButton meaning="other" onClick={first.reload}>
-          {t('history.open')}
-        </ActionButton>
-      </Stack>
-    );
-  }
-  if (first.data === null) {
-    return (
-      <ActionButton meaning="other" busy>
-        {t('history.open')}
-      </ActionButton>
-    );
-  }
-  const lines = [...first.data.lines, ...(more?.lines ?? [])];
-  const next = more ? more.next : first.data.next;
-
-  async function ask(after: string) {
+  const lines = first.data === null ? [] : [...first.data.lines, ...(more?.lines ?? [])];
+  const next = first.data === null ? null : more ? more.next : first.data.next;
+  async function ask() {
+    if (next === null) return;
     setAsking(true);
     setFailed(false);
     try {
-      const reply = await read(after);
+      const reply = await read(next);
       setMore({ lines: [...(more?.lines ?? []), ...reply.lines], next: reply.next });
     } catch (error) {
       refusal(error, page);
@@ -210,25 +220,23 @@ function OpenSide<Line extends { id: string }>({
     }
     setAsking(false);
   }
+  return { status: first.status, reload: first.reload, lines, next, asking, failed, ask };
+}
 
-  return (
-    <Stack gap="md" align="flex-start">
-      {lines.length === 0 ? <Text c="dimmed">{empty}</Text> : draw(lines)}
-      {failed && <FormMessage kind="error">{t('history.failed')}</FormMessage>}
-      {next !== null && (
-        <ActionButton meaning="other" busy={asking} onClick={() => void ask(next)}>
-          {t('history.more')}
-        </ActionButton>
-      )}
-    </Stack>
-  );
+/** The time a source is read back to: its oldest loaded line, none loaded yet at the far future (so
+ * nothing shows before it is), and no limit for a source with no page left. */
+function boundOf(source: { lines: { at: string }[]; next: string | null }) {
+  if (source.next === null) return -Infinity;
+  const last = source.lines.at(-1);
+  return last === undefined ? Infinity : Date.parse(last.at);
 }
 
 /**
- * A person's history, the two sides of it under a switch: what was done to them, which it opens on,
- * and what they did. A side is read when it is first shown and keeps what it read while the switch
- * goes back and forth. The names of the people an act was on come from `nameOf`, from the staff copy
- * the page already holds; one it lacks shows the act alone.
+ * A person's history in one list, newest first: what was done to them (who did it) and what they did
+ * (to whom) together. Each side is paged on its own cursor, so the list shows no line older than what
+ * both sides have loaded; "more" asks the next page of the side that stops the list. An entry both
+ * sides hold, an act on themself, shows once. The names of the people an act was on come from
+ * `nameOf`, from the staff copy the page already holds; one it lacks shows the act alone.
  */
 export function HistoryView({
   page,
@@ -246,12 +254,72 @@ export function HistoryView({
   editing?: boolean;
 }) {
   const { t } = useTranslation();
-  const [side, setSide] = useState<Side>('to');
-  const [shown, setShown] = useState<Side[]>(['to']);
-  const show = (next: string) => {
-    setSide(next as Side);
-    setShown((was) => [...new Set([...was, next as Side])]);
-  };
+  const rowsOf = useRows();
+  const to = useSource(['person-history', id, version], page, (...after) =>
+    page.api.personHistory(id, ...after),
+  );
+  const by = useSource(['person-history-by', id, version], page, (...after) =>
+    page.api.personHistoryBy(id, ...after),
+  );
+
+  const failed = to.status === 'failed' || by.status === 'failed';
+  const loading = !failed && (to.status === 'loading' || by.status === 'loading');
+  const bounds = { to: boundOf(to), by: boundOf(by) };
+  const bound = Math.max(bounds.to, bounds.by);
+  const rows = new Map<string, Row>();
+  for (const line of to.lines) rows.set(line.id, line);
+  for (const line of by.lines) {
+    const held = rows.get(line.id);
+    if (held === undefined) rows.set(line.id, line);
+    else rows.set(line.id, { ...held, by: undefined });
+  }
+  const shown = [...rows.values()]
+    .filter((row) => Date.parse(row.at) >= bound)
+    .sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+  const stopper = bounds.to >= bounds.by ? to : by;
+  const asking = to.asking || by.asking;
+  const more = to.next !== null || by.next !== null;
+
+  let body: ReactNode;
+  if (failed) {
+    body = (
+      <Stack gap="sm" align="flex-start">
+        <FormMessage kind="error">{t('history.failed')}</FormMessage>
+        <ActionButton
+          meaning="other"
+          onClick={() => {
+            if (to.status === 'failed') to.reload();
+            if (by.status === 'failed') by.reload();
+          }}
+        >
+          {t('history.open')}
+        </ActionButton>
+      </Stack>
+    );
+  } else if (loading) {
+    body = (
+      <ActionButton meaning="other" busy>
+        {t('history.open')}
+      </ActionButton>
+    );
+  } else {
+    body = (
+      <Stack gap="md" align="flex-start" w="100%">
+        {shown.length === 0 && !more ? (
+          <Text c="dimmed">{t('history.empty')}</Text>
+        ) : (
+          <ActList acts={rowsOf(shown, nameOf)} />
+        )}
+        {(to.failed || by.failed) && <FormMessage kind="error">{t('history.failed')}</FormMessage>}
+        {more && (
+          <ActionButton meaning="other" busy={asking} onClick={() => void stopper.ask()}>
+            {t('history.more')}
+          </ActionButton>
+        )}
+      </Stack>
+    );
+  }
+
   return (
     <SectionCard
       record
@@ -260,35 +328,7 @@ export function HistoryView({
       icon={<IconHistory size={14} />}
       title={t('history.title')}
     >
-      <SideSwitch
-        label={t('history.title')}
-        value={side}
-        sides={[
-          { value: 'to', label: t('history.side.to') },
-          { value: 'by', label: t('history.side.by') },
-        ]}
-        onChange={show}
-      />
-      <div hidden={side !== 'to'}>
-        <OpenSide
-          loadKey={['person-history', id, version]}
-          page={page}
-          read={(...after) => page.api.personHistory(id, ...after)}
-          empty={t('history.empty')}
-          draw={(lines) => <Lines lines={lines} />}
-        />
-      </div>
-      {shown.includes('by') && (
-        <div hidden={side !== 'by'}>
-          <OpenSide
-            loadKey={['person-history-by', id, version]}
-            page={page}
-            read={(...after) => page.api.personHistoryBy(id, ...after)}
-            empty={t('history.emptyBy')}
-            draw={(lines) => <OwnLines lines={lines} nameOf={nameOf} />}
-          />
-        </div>
-      )}
+      {body}
     </SectionCard>
   );
 }

@@ -2813,17 +2813,31 @@ export const GUIDELINE: {
         {
           prop: 'acts',
           is: 'content',
-          line: 'Each act’s title, the sentence of what it changed, and the lines under them.',
+          line: 'Each act’s kind, its words, what it was done to, when, and the sentence of what it changed.',
         },
       ],
       decides: [
         { what: 'The act’s title style.', from: [{ table: 'TYPE', key: 'bodyStrong' }] },
+        { what: 'The time’s style.', from: [{ table: 'TYPE', key: 'caption' }] },
         { what: 'The line between acts.', from: [{ table: 'ROLES', key: 'border' }] },
+        {
+          what: 'The icon’s tile and its ink.',
+          from: [
+            { table: 'ROLES', key: 'brand-tint' },
+            { table: 'ROLES', key: 'on-brand-tint' },
+          ],
+        },
       ],
       fixes: [
-        'The gap between acts, and a line between one act and the next, none above the first.',
+        'A plain row across the full width, never a bordered card; the time at the row’s end, under the words on a phone; a hairline between one act and the next, none above the first.',
       ],
-      states: [{ name: 'In a record’s card, on a phone', line: 'Two acts, parted by a line.' }],
+      states: [
+        {
+          name: 'In a record’s card, on a phone',
+          line: 'Three acts, the time under the words, parted by a line.',
+        },
+        { name: 'In a record’s card, on a PC', line: 'Three acts, the time at the row’s end.' },
+      ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/components/atoms/ActList.test.tsx' },
       followed: 'yes',

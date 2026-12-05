@@ -8,9 +8,16 @@ describe('ActList', () => {
     const { container } = draw(
       <ActList
         acts={[
-          { id: 'a', title: 'Saved', changed: 'Changed: Phone', children: <span>An · 09:30</span> },
-          { id: 'b', title: 'Added a passkey', children: <span>An · 08:00</span> },
-          { id: 'c', title: 'Archived', changed: '', children: <span>An · 07:00</span> },
+          {
+            id: 'a',
+            kind: 'person',
+            title: 'Saved',
+            changed: 'Changed: Phone',
+            at: '09:30 14/02/2027',
+            object: <span>An</span>,
+          },
+          { id: 'b', kind: 'key', title: 'Added a passkey', at: '08:00 14/02/2027' },
+          { id: 'c', kind: 'order', title: 'Archived', changed: '', at: '07:00 14/02/2027' },
         ]}
       />,
     );
@@ -22,6 +29,7 @@ describe('ActList', () => {
     ]);
     expect(screen.getByText('Changed: Phone')).toBeTruthy();
     expect(within(container).getAllByRole('separator')).toHaveLength(2);
-    expect(screen.getByText('An · 08:00')).toBeTruthy();
+    expect(screen.getByText('08:00 14/02/2027')).toBeTruthy();
+    expect(screen.getByText('An')).toBeTruthy();
   });
 });
