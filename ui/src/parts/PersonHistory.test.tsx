@@ -3,6 +3,7 @@ import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { openApp, person, startEditing } from '../../tests/open';
+import { atWidth } from '../../tests/width';
 import { ApiError } from '../api';
 import { DICTIONARIES } from '../i18n';
 
@@ -85,6 +86,30 @@ describe('the history tab of a person’s page', () => {
       ).toBeTruthy();
       unmount();
     }
+  });
+
+  it('heads a line of today “Today” and one of the day before “Yesterday”, whatever the day the test runs on', async () => {
+    const day = 86_400_000;
+    const line = (id: string, ago: number) => ({
+      id,
+      action: 'employee.save' as const,
+      by: 'Lan',
+      at: new Date(Date.now() - ago).toISOString(),
+    });
+    openApp(at, {
+      override: (spied) =>
+        spied.personHistory.mockResolvedValueOnce({
+          lines: [line('a', 0), line('b', day)],
+          next: null,
+        }),
+    });
+    await open();
+
+    await screen.findAllByText(words.history.did.save);
+    expect(screen.getAllByRole('heading', { level: 4 }).map((one) => one.textContent)).toEqual([
+      words.history.today,
+      words.history.yesterday,
+    ]);
   });
 
   it('asks for twenty more at a time, a failed ask says so and can be pressed again, and the last page leaves no button', async () => {
@@ -201,7 +226,7 @@ describe('the history tab of a person’s page', () => {
 
       await screen.findByText(words.history.by.orderCreate);
       expect(screen.getAllByText(words.history.did.save)).toHaveLength(1);
-      expect(screen.getAllByRole('heading', { level: 4 }).map((one) => one.textContent)).toEqual([
+      expect(screen.getAllByRole('heading', { level: 5 }).map((one) => one.textContent)).toEqual([
         words.history.by.orderCreate,
         words.history.did.save,
       ]);
@@ -282,6 +307,33 @@ describe('the history tab of a person’s page', () => {
         screen.getByText(words.history.changed.replace('{{fields}}', words.person.phone)),
       ).toBeTruthy();
       expect(screen.getAllByTestId('history-when')).toHaveLength(2);
+      for (const stamp of screen.getAllByTestId('history-when'))
+        expect(stamp.textContent).toMatch(/^\d\d:\d\d$/);
+      expect(screen.getByRole('heading', { name: '28 Nov 2026' })).toBeTruthy();
+    });
+
+    it('opens, on a phone, the person a row names with a press anywhere on the row, the name no link of its own, and a row naming nobody is no press', async () => {
+      atWidth('phone');
+      openApp(at, {
+        override: (spied) =>
+          spied.personHistoryBy.mockResolvedValue({
+            lines: [
+              own({ id: 'o2', action: 'employee.code', target: 'gone-from-the-copy' }),
+              own({ id: 'o1', action: 'employee.save', target: lan.id }),
+            ],
+            next: null,
+          }),
+      });
+      await open();
+
+      const press = await screen.findByRole('link', { name: new RegExp(lan.name) });
+      expect(press.getAttribute('href')).toBe(`/staff/${lan.id}`);
+      expect(press.querySelector('a')).toBeNull();
+      expect(
+        screen
+          .getAllByRole('link')
+          .filter((link) => link.getAttribute('href')?.includes('/staff/')),
+      ).toEqual([press]);
     });
 
     it('asks for more, and a failed ask says so and can be pressed again', async () => {

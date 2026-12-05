@@ -860,6 +860,8 @@ export const en = {
     passkeysLine: 'Signs out every device; cannot be undone',
   },
   history: {
+    today: 'Today',
+    yesterday: 'Yesterday',
     title: 'History',
     open: 'View history',
     more: 'Show more',

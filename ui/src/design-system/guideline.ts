@@ -2878,7 +2878,7 @@ export const GUIDELINE: {
         {
           prop: 'acts',
           is: 'content',
-          line: 'Each act’s kind, its words, what it was done to, when, and the sentence of what it changed.',
+          line: 'Each act’s kind, its words, what it was done to, its day and its time, the page it opens on a phone, and the sentence of what it changed.',
         },
       ],
       decides: [
@@ -2894,7 +2894,7 @@ export const GUIDELINE: {
         },
       ],
       fixes: [
-        'A plain row across the full width, never a bordered card; the time at the row’s end, under the words on a phone; a hairline between one act and the next, none above the first.',
+        'A plain row across the full width, never a bordered card; the rows of one day under a grey sentence-case heading, at every width, each row showing only its time, at its end (under the words on a phone); a hairline between one act and the next in a day, none above the first; on a phone a row that names a record or a person is one press of 44 px with a chevron at its end, the name inside it no link, and a row that names nothing is no press.',
       ],
       states: [
         {

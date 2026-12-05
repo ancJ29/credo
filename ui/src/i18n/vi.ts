@@ -857,6 +857,8 @@ export const vi: Dictionary = {
     passkeysLine: 'Đăng xuất mọi thiết bị, không hoàn tác được',
   },
   history: {
+    today: 'Hôm nay',
+    yesterday: 'Hôm qua',
     title: 'Lịch sử',
     open: 'Xem lịch sử',
     more: 'Xem thêm',
