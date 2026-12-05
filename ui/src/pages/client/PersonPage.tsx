@@ -544,6 +544,7 @@ function PersonForm({
   ) : undefined;
   const line = (
     <ValueLine
+      below={phone}
       text={[
         fields.shortName ? shortNameShown(employee) : '',
         employee.code,
