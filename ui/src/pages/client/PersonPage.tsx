@@ -241,10 +241,11 @@ function PersonForm({
       layersOf(setup, { departmentId: draft.department, positionId: draft.position, own: {} }),
     );
 
-  const submit = (event: SubmitEvent) => {
-    event.preventDefault();
+  // The one save of the person, from either tab: it sends what was changed in both, the profile's
+  // boxes and the permissions, or one save would drop the other's. False when a box is refused.
+  const send = () => {
     setTried(true);
-    if (staffDraftRefused({ fields, customFields }, draft, seesPersonal, first)) return;
+    if (staffDraftRefused({ fields, customFields }, draft, seesPersonal, first)) return false;
     // The form starts from the stored bag: a key it does not show survives, and an emptied field
     // removes its own.
     const sections = [...new Set(changed.map(sectionOf).filter((section) => section !== null))];
@@ -274,32 +275,28 @@ function PersonForm({
           ? {
               departmentId: draft.department || null,
               positionId: draft.position || null,
-              permissions: stored(drawn.employee.permissions),
+              permissions: stored(own),
             }
           : {}),
       },
       sections,
     );
+    return true;
   };
-
-  const savePermissions = () =>
-    actions.onSave(
-      {
-        name: drawn.employee.name,
-        extra: drawn.employee.extra,
-        departmentId: drawn.employee.department?.id ?? null,
-        positionId: drawn.employee.position?.id ?? null,
-        permissions: differences(
-          own,
-          layersOf(setup, {
-            departmentId: drawn.employee.department?.id,
-            positionId: drawn.employee.position?.id,
-            own: {},
-          }),
-        ),
-      },
-      [],
-    );
+  const submit = (event: SubmitEvent) => {
+    event.preventDefault();
+    send();
+  };
+  // A box of the profile the save refuses is said at its box, so the person is taken there.
+  const savePermissions = () => {
+    if (!send()) onTab('profile');
+  };
+  const permissionsChanged = JSON.stringify(own) !== JSON.stringify(drawn.employee.permissions);
+  // The bars of both tabs name the same changes, since either one saves them all.
+  const everyChange = [
+    ...names(changed),
+    ...(permissionsChanged ? [t('person.permissions')] : []),
+  ];
 
   // Each act of the header is shown to whom the server lets do it, as the person stands.
   const canSwitch = can(user, 'staff.canDelete');
@@ -482,9 +479,9 @@ function PersonForm({
             ) : undefined
           }
         />
-        {editing && changed.length > 0 && (
+        {editing && everyChange.length > 0 && (
           <SaveBar
-            fields={names(changed)}
+            fields={everyChange}
             problem={null}
             busy={saving}
             onUndo={() => onEditing(false)}
@@ -528,10 +525,13 @@ function PersonForm({
                   own: {},
                 })}
                 from={sourcesOf(setup, drawn.employee)}
-                changed={JSON.stringify(own) !== JSON.stringify(drawn.employee.permissions)}
+                fields={everyChange}
                 busy={saving}
                 onChange={setOwn}
-                onUndo={() => setOwn(drawn.employee.permissions)}
+                onUndo={() =>
+                  // the bar names the profile's changes too, so its undo leaves them all
+                  changed.length > 0 ? onEditing(false) : setOwn(drawn.employee.permissions)
+                }
                 onSave={savePermissions}
                 editing={editing}
               />

@@ -10,7 +10,7 @@ const drawn = (editing: boolean) =>
       own={{}}
       below={[{ 'staff.canView': true }]}
       from={{ department: { name: 'Office', layer: { 'staff.canView': true } }, position: null }}
-      changed={false}
+      fields={[]}
       busy={false}
       onChange={vi.fn()}
       onUndo={vi.fn()}
