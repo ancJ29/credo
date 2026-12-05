@@ -29,6 +29,9 @@ export const SHEET_VARS = () => ({ root: { '--drawer-height': 'auto' } });
 /** The phone's width as a media query: below the `sm` break the frame and the stylesheets use. Its one home, read by `usePhone` and by the dialog. */
 export const PHONE_QUERY = BREAK_QUERIES.phone;
 
+/** Where the pointer can hover: a PC, not a phone or a tablet held by touch. A tooltip shows only where it does. */
+export const HOVER_QUERY = '(hover: hover)';
+
 /** The page sizes a list offers; the first is the default and the smallest, under which a list draws no pager and by which a phone's "more" adds rows. */
 export const PAGE_SIZES = [20, 50, 100] as const;
 export type PageSize = (typeof PAGE_SIZES)[number];

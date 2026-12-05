@@ -29,6 +29,15 @@ describe('IconAction', () => {
     expect(container.contains(tip)).toBe(true);
   });
 
+  it('on a phone a press shows no bubble, and the button keeps its name', async () => {
+    atWidth('phone');
+    draw(<IconAction label="QR code" icon={<svg />} onClick={vi.fn()} />);
+
+    await userEvent.hover(screen.getByRole('button', { name: 'QR code' }));
+
+    expect(screen.queryByRole('tooltip')).toBeNull();
+  });
+
   it('given an address outside the app it follows it as a link, and framed it wears the default look', () => {
     draw(<IconAction framed label="Call" icon={<svg />} href="tel:0903111001" />);
 

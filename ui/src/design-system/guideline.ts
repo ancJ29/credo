@@ -2217,6 +2217,39 @@ export const GUIDELINE: {
       used: true,
     },
     {
+      part: 'Tooltip',
+      takes: [
+        { prop: 'label', is: 'content', line: 'The name shown under the pointer.' },
+        {
+          prop: 'withArrow',
+          is: 'meaning',
+          line: 'That the bubble points at what it names with an arrow.',
+        },
+        {
+          prop: 'withinPortal',
+          is: 'meaning',
+          line: 'Whether the bubble is drawn in a portal or where the part stands; false keeps a screen’s markup holding it.',
+        },
+        { prop: 'children', is: 'content', line: 'The one element it names, drawn as it is.' },
+      ],
+      decides: [],
+      fixes: [
+        'Where it shows: only at a width that is not a phone’s and on a device that hovers; otherwise it draws nothing but its child.',
+        'Its look and its timing, in one place: Mantine’s `Tooltip` is imported nowhere else, and the lint refuses it.',
+      ],
+      states: [
+        { name: 'At a PC', line: 'A hover shows the name.' },
+        {
+          name: 'On a phone',
+          line: 'Nothing but the button, which keeps its name for a reader of the screen.',
+        },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/components/atoms/Tooltip.test.tsx' },
+      followed: 'yes',
+      used: true,
+    },
+    {
       part: 'PhoneInput',
       takes: [
         { prop: 'label', is: 'content', line: 'The field’s name.' },

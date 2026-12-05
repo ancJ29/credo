@@ -9,7 +9,7 @@ import {
   IconPlus,
   IconQrcode,
 } from '@tabler/icons-react';
-import { Box, Group, MultiSelect, Select, Stack, Text } from '@mantine/core';
+import { ActionIcon, Box, Group, MultiSelect, Select, Stack, Text } from '@mantine/core';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActionButton } from '../components/atoms/ActionButton';
@@ -18,6 +18,7 @@ import { RemovableChips } from '../components/atoms/RemovableChips';
 import { PersonAvatar } from '../components/atoms/PersonAvatar';
 import { StatusBadge } from '../components/atoms/StatusBadge';
 import { StatusSwitch } from '../components/atoms/StatusSwitch';
+import { Tooltip } from '../components/atoms/Tooltip';
 import { RecordList, type RecordItem } from '../components/organisms/RecordList';
 import { ColumnMenu } from '../components/molecules/ColumnMenu';
 import { FilterBar, type BarFilter } from '../components/molecules/FilterBar';
@@ -282,6 +283,25 @@ export const RemovableChipsStates: State[] = contractOf('RemovableChips')!.state
 export const IconActionStates: State[] = contractOf('IconAction')!.states.map(({ name }) => ({
   name,
   node: <IconActionSample name={name} />,
+}));
+
+/** An icon button named by the app's tooltip: hover it at a PC's width, and at a phone's it is the button alone. */
+function TooltipSample() {
+  const { t } = useTranslation();
+  return (
+    <Tooltip label={t('person.openQr')}>
+      <ActionIcon variant="default" size={ICON_SIZES.button} aria-label={t('person.openQr')}>
+        <IconQrcode size={ICON_SIZES.inline} />
+      </ActionIcon>
+    </Tooltip>
+  );
+}
+
+/** The tooltip at a PC's width (the name under a hover), and at a phone's (nothing but the button). */
+export const TooltipStates: State[] = contractOf('Tooltip')!.states.map(({ name }) => ({
+  name,
+  node: <TooltipSample />,
+  ...(name === 'On a phone' ? { phone: true as const } : { pc: true as const }),
 }));
 
 /** The two columns the column menu's samples name: NOTHING of the data set is imported here, the app's bundle holds this file in the gallery's chunk. */
