@@ -1099,6 +1099,9 @@ export const en = {
     doneTaken: '{{count}} rows skipped: codes conflict with existing records.',
     doneInvalid: '{{count}} rows skipped due to invalid data format.',
     customers: {
+      searchOpen: 'Search customers',
+      searchPlaceholder: 'Search name, code, phone, address',
+      noMatch: 'No customers found.',
       sheet: 'Customers',
       empty: 'No customers found. Import from an Excel file to get started.',
       importTitle: 'Import customers from Excel',
@@ -1128,6 +1131,9 @@ export const en = {
       codeTaken: 'Customer code is already in use. Please enter a unique code.',
     },
     products: {
+      searchOpen: 'Search products',
+      searchPlaceholder: 'Search name, code, unit',
+      noMatch: 'No products found.',
       sheet: 'Products',
       empty: 'No products found. Import from an Excel file to get started.',
       importTitle: 'Import products from Excel',

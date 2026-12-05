@@ -1095,6 +1095,9 @@ export const vi: Dictionary = {
     doneTaken: '{{count}} dòng bị bỏ qua do trùng mã với bản ghi có sẵn.',
     doneInvalid: '{{count}} dòng bị bỏ qua do dữ liệu không hợp lệ.',
     customers: {
+      searchOpen: 'Tìm khách hàng',
+      searchPlaceholder: 'Tìm tên, mã, điện thoại, địa chỉ',
+      noMatch: 'Không tìm thấy khách hàng nào.',
       sheet: 'Khách hàng',
       empty: 'Chưa có khách hàng nào. Nhập từ tệp Excel để bắt đầu.',
       importTitle: 'Nhập danh sách khách hàng từ Excel',
@@ -1125,6 +1128,9 @@ export const vi: Dictionary = {
       codeTaken: 'Mã khách hàng này đã có người sử dụng. Vui lòng chọn mã khác.',
     },
     products: {
+      searchOpen: 'Tìm sản phẩm',
+      searchPlaceholder: 'Tìm tên, mã, đơn vị tính',
+      noMatch: 'Không tìm thấy sản phẩm nào.',
       sheet: 'Sản phẩm',
       empty: 'Chưa có sản phẩm nào. Nhập từ tệp Excel để bắt đầu.',
       importTitle: 'Nhập danh sách sản phẩm từ Excel',

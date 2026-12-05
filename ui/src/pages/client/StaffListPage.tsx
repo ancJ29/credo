@@ -75,6 +75,7 @@ import {
   takesValues,
   valueOptions,
 } from '../../staffFilter';
+import { pageOfRows } from '../../paging';
 import { useListState, type ListPatch } from '../../useListState';
 import { parseFormula } from '../../formula';
 import { ICON_SIZES } from '../../design-system/tokens';
@@ -165,9 +166,7 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
   const found = everyone.filter((person) => matches(person, seen, shownBy));
   const people = ordered(found, criteria, shownBy);
   // From a tablet's width a page of `size` rows, a page past the last read as the last; on a phone the first rows, more at each press of "more".
-  const pages = Math.max(1, Math.ceil(people.length / criteria.size));
-  const at = Math.min(criteria.page, pages);
-  const pageOfPeople = people.slice((at - 1) * criteria.size, at * criteria.size);
+  const { page: at, rows: pageOfPeople } = pageOfRows(people, criteria.page, criteria.size);
 
   const client = useQueryClient();
   const navigate = useNavigate();

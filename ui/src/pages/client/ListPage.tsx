@@ -2,10 +2,17 @@ import { can, type Language } from '@credo/shared';
 import { Stack } from '@mantine/core';
 import { useState } from 'react';
 import { ActionRow } from '../../components/atoms/ActionRow';
+import { SearchBox } from '../../components/atoms/SearchBox';
+import { FilterBar } from '../../components/molecules/FilterBar';
+import { Pager } from '../../components/molecules/Pager';
+import { ListHead } from '../../components/organisms/ListHead';
 import { PageState } from '../../components/organisms/PageState';
 import { useTranslation } from 'react-i18next';
-import { cellsOf, LISTS, type ListKind } from '../../listSheet';
+import { cellsOf, type ColumnKey, LISTS, type ListKind } from '../../listSheet';
 import { useCopy } from '../../copies';
+import { holdsTyped, searchSetup } from '../../listSearch';
+import { pageOfRows } from '../../paging';
+import { useListState } from '../../useListState';
 import type { PageProps } from '../../page';
 import { CopyAge } from '../../parts/CopyAge';
 import { ListTable } from '../../parts/ListTable';
@@ -24,12 +31,39 @@ import { usePull } from '../../usePull';
  * BFF checks the same on every call. A price is shown as the language writes a number.
  */
 export function ListPage({ kind, ...page }: PageProps & { kind: ListKind }) {
+  // One component answers both routes, and `useListState` hears only the address's query: keyed by its kind, each list opens with its own words, box and kept state.
+  return <KindPage key={kind} kind={kind} {...page} />;
+}
+
+function KindPage({ kind, ...page }: PageProps & { kind: ListKind }) {
   const { t, i18n } = useTranslation();
   const language = i18n.language as Language;
   const list = LISTS[kind];
   const loaded = useCopy(kind, page);
-  const rows = loaded.data ? cellsOf(kind, loaded.data, language) : [];
+  const all = loaded.data ? cellsOf(kind, loaded.data, language) : [];
   const onPhone = usePhone();
+  const { criteria, typed, setTyped, setSearchOpen, searching, narrow, rowsShown, showMore } =
+    useListState(searchSetup(page.lists, kind));
+  // Every typed word among the cells the list searches (each kind's cells hold every column it searches), a phone also by its digits.
+  const searched = list.searched as readonly ColumnKey[];
+  const found = all.filter((row) =>
+    holdsTyped(
+      criteria.q,
+      searched.map((key) => row[key] as string),
+      searched.includes('phone') ? (row.phone as string) : '',
+    ),
+  );
+  // From a tablet's width a page of `size` rows; on a phone the first rows, more at each press of "more".
+  const { page: at, rows: pageRows } = pageOfRows(found, criteria.page, criteria.size);
+  const drawn = onPhone ? found.slice(0, rowsShown) : pageRows;
+  // No record yet: the empty state alone, with no search and no pager.
+  const nobody = loaded.data !== null && all.length === 0;
+  // "Bỏ lọc" empties the words and closes a phone's box.
+  const clearNarrowing = () => {
+    setTyped('');
+    setSearchOpen(false);
+    narrow({ q: '' });
+  };
   const mayAdd = can(page.user, 'orders.canEdit');
   // A pull checks the copy: its mark stays until the check ends.
   const [pulled, setPulled] = useState(false);
@@ -38,11 +72,34 @@ export function ListPage({ kind, ...page }: PageProps & { kind: ListKind }) {
     void loaded.check().finally(() => setPulled(false));
   }, onPhone);
   const body =
-    rows.length === 0 ? (
+    all.length === 0 ? (
       <PageState state="empty">{t(`lists.${kind}.empty`)}</PageState>
+    ) : found.length === 0 ? (
+      <PageState
+        state="empty"
+        add={
+          <ActionButton meaning="other" onClick={clearNarrowing}>
+            {t('staff.filtersClear')}
+          </ActionButton>
+        }
+      >
+        {t(`lists.${kind}.noMatch`)}
+      </PageState>
     ) : (
-      <ListTable kind={kind} shown={list.shown} rows={rows} language={language} />
+      <ListTable kind={kind} shown={list.shown} rows={drawn} language={language} />
     );
+  const add = mayAdd ? { label: t(`lists.${kind}.newButton`), to: `/${kind}/new` } : undefined;
+  const pager = found.length > 0 && (
+    <Pager
+      total={found.length}
+      page={at}
+      pageSize={criteria.size}
+      shown={rowsShown}
+      onPage={(next) => narrow({ page: next })}
+      onSize={(size) => narrow({ size })}
+      onMore={showMore}
+    />
+  );
 
   return (
     <PageShell
@@ -51,10 +108,25 @@ export function ListPage({ kind, ...page }: PageProps & { kind: ListKind }) {
       onRetry={loaded.reload}
       head={
         onPhone ? (
-          <ListTitleRow
-            title={t(`nav.${kind}`)}
-            add={mayAdd ? { label: t(`lists.${kind}.newButton`), to: `/${kind}/new` } : undefined}
-          />
+          nobody ? (
+            <ListTitleRow title={t(`nav.${kind}`)} add={add} />
+          ) : (
+            <ListHead
+              title={t(`nav.${kind}`)}
+              searching={searching}
+              onSearching={setSearchOpen}
+              typed={typed}
+              onType={setTyped}
+              onSearch={(q) => narrow({ q })}
+              words={{
+                open: t(`lists.${kind}.searchOpen`),
+                box: t('staff.search'),
+                hint: t(`lists.${kind}.searchPlaceholder`),
+                cancel: t('parts.cancel'),
+              }}
+              add={add}
+            />
+          )
         ) : undefined
       }
       actions={
@@ -84,6 +156,7 @@ export function ListPage({ kind, ...page }: PageProps & { kind: ListKind }) {
         <Stack gap="xs">
           <PullMark offset={refreshing} checking={pulled} label={t('common.copyRefresh')} />
           {body}
+          {pager}
           {loaded.checkedAt !== null && (
             <CopyAge
               checkedAt={loaded.checkedAt}
@@ -95,7 +168,26 @@ export function ListPage({ kind, ...page }: PageProps & { kind: ListKind }) {
           )}
         </Stack>
       ) : (
-        body
+        <>
+          {!nobody && (
+            <FilterBar
+              search={
+                <SearchBox
+                  label={t('staff.search')}
+                  hint={t(`lists.${kind}.searchPlaceholder`)}
+                  typed={typed}
+                  onType={setTyped}
+                  onSearch={(q) => narrow({ q })}
+                  clear={t('staff.searchClear')}
+                />
+              }
+              filters={[]}
+              clear={criteria.q.trim() !== '' ? clearNarrowing : undefined}
+            />
+          )}
+          {body}
+          {pager}
+        </>
       )}
     </PageShell>
   );

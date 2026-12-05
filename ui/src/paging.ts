@@ -9,3 +9,10 @@ export const pageOf = (value: string | null): number => {
   const page = Number(value);
   return Number.isInteger(page) && page > 1 ? page : 1;
 };
+
+/** The page of `rows` shown: `page` (a page past the last read as the last) of `size` rows, and its rows. */
+export function pageOfRows<T>(rows: readonly T[], page: number, size: number) {
+  const pages = Math.max(1, Math.ceil(rows.length / size));
+  const at = Math.min(page, pages);
+  return { page: at, rows: rows.slice((at - 1) * size, at * size) };
+}
