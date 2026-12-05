@@ -325,6 +325,7 @@ function FilterDrawerSample({ name }: { name: string }) {
           title: t('staff.filterDrawerTitle'),
           clear: t('staff.filtersClear'),
           show: (count) => t('staff.filterShow', { count }),
+          none: t('staff.filterNone'),
           close: t('parts.close'),
         }}
         groups={groups}
@@ -536,6 +537,7 @@ export function PhoneStaffList() {
               title: t('staff.filterDrawerTitle'),
               clear: t('staff.filtersClear'),
               show: (count) => t('staff.filterShow', { count }),
+              none: t('staff.filterNone'),
               close: t('parts.close'),
             }}
             groups={filters}

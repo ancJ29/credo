@@ -932,6 +932,7 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
           title: t('staff.filterDrawerTitle'),
           clear: t('staff.filtersClear'),
           show: (count) => t('staff.filterShow', { count }),
+          none: t('staff.filterNone'),
           close: t('parts.close'),
         }}
         groups={drawerChips.map(({ key, label, choices, chosen }) => ({

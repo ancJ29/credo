@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { fireEvent, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { draw } from '../../../tests/render';
@@ -8,6 +10,7 @@ const words = {
   title: 'Filter staff',
   clear: 'Clear filters',
   show: (count: number) => `Show ${count} staff`,
+  none: 'No staff',
   close: 'Close',
 };
 const groups: FilterGroup[] = [
@@ -66,5 +69,52 @@ describe('FilterDrawer', () => {
       />,
     );
     expect(screen.getByRole('textbox', { name: 'Search' })).toBeTruthy();
+  });
+
+  it('reads “No staff”, disabled, where the draft keeps nobody (suggestion 7)', () => {
+    const onApply = vi.fn();
+    draw(
+      <FilterDrawer
+        words={words}
+        groups={groups}
+        set={0}
+        countOf={(draft) => (draft.department === 'kho' ? 0 : 5)}
+        onApply={onApply}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: /Filter/ }));
+    expect(screen.getByRole('button', { name: 'Show 5 staff' })).toHaveProperty('disabled', false);
+    fireEvent.click(screen.getByRole('radio', { name: 'Warehouse' }));
+    const none = screen.getByRole('button', { name: 'No staff' });
+    expect(none).toHaveProperty('disabled', true);
+    fireEvent.click(none);
+    expect(onApply).not.toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: /Show 0/ })).toBeNull();
+  });
+
+  it('keeps the drawer out of the search row, so the button ends where the row does (later 8)', () => {
+    const { container } = draw(
+      <FilterDrawer
+        words={words}
+        groups={groups}
+        set={0}
+        lead={<input aria-label="Search" />}
+        countOf={() => 1}
+        onApply={vi.fn()}
+      />,
+    );
+    const row = screen.getByRole('textbox', { name: 'Search' }).parentElement!.parentElement!;
+    expect(row.children).toHaveLength(2);
+    fireEvent.click(screen.getByRole('button', { name: /Filter/ }));
+    expect(row.querySelector('[role="dialog"]')).toBeNull();
+    expect(container.querySelector('[role="dialog"]') ?? screen.getByRole('dialog')).toBeTruthy();
+  });
+
+  it('keeps the search row at the top under the app bar while the list scrolls (suggestion 3)', () => {
+    const css = readFileSync(join(__dirname, 'FilterDrawer.module.css'), 'utf8');
+    const row = /\n\.row \{([^}]*)\}/.exec(css)![1];
+    expect(row).toMatch(/position:\s*sticky/);
+    expect(row).toMatch(/top:\s*var\(--app-shell-header-height/);
+    expect(row).toMatch(/z-index:\s*5/);
   });
 });

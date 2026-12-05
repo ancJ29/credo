@@ -83,7 +83,7 @@ describe('the staff rows', () => {
                   setup: { ...read.data.setup, positions: [] },
                   people: read.data.people.map((one) => ({
                     ...one,
-                    employee: { ...one.employee, position: '' },
+                    employee: { ...one.employee, position: null },
                   })),
                 },
               }

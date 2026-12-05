@@ -88,4 +88,26 @@ describe('GroupedList', () => {
     expect(remove).toHaveBeenCalledWith('pointerdown', expect.any(Function));
     remove.mockRestore();
   });
+
+  it('draws the action icon only where the sheet holds two acts or more (suggestion 6)', () => {
+    const two = [...acts, { label: 'Call', icon: <svg />, href: 'tel:1' }];
+    draw(
+      <GroupedList
+        groups={[
+          {
+            key: 'all',
+            rows: [
+              { key: 'a', name: 'Châu', acts, onOpen: vi.fn() },
+              { key: 'b', name: 'Bảo', acts: two, onOpen: vi.fn() },
+              { key: 'c', name: 'Anh', acts, menu: two, onOpen: vi.fn() },
+            ],
+          },
+        ]}
+      />,
+    );
+    const dots = (name: string) => screen.queryByRole('button', { name: `Actions for ${name}` });
+    expect(dots('Châu')).toBeNull();
+    expect(dots('Bảo')).not.toBeNull();
+    expect(dots('Anh')).not.toBeNull();
+  });
 });

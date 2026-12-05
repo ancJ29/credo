@@ -612,6 +612,7 @@ export const vi: Dictionary = {
     filterButton: 'Lọc',
     filterDrawerTitle: 'Lọc nhân viên',
     filterShow: 'Xem {{count}} nhân viên',
+    filterNone: 'Không có nhân viên',
     filterMore: 'Thêm',
     filterMoreSet: 'Bộ lọc đang đặt: {{count}}',
     filtersNone: 'Chưa áp dụng bộ lọc nào',
