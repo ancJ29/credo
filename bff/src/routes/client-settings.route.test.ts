@@ -1,9 +1,4 @@
-import {
-  clientSettingsRoute,
-  configDocSchema,
-  type ConfigDoc,
-  recordKeys,
-} from '@credo/shared';
+import { clientSettingsRoute, configDocSchema, type ConfigDoc, recordKeys } from '@credo/shared';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
 import { joinedOperator } from '../../tests/operator';

@@ -1,4 +1,4 @@
-import { settingsFileOf } from '@credo/shared';
+import { type ConfigDoc, settingsFileOf } from '@credo/shared';
 import { DEMO_CODE } from '@credo/shared/demo';
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -18,7 +18,7 @@ const open = (options: Parameters<typeof openApp>[1] = {}) =>
 
 /** The settings as the page read them, the file's text made from them. */
 const storedText = async (api: ReturnType<typeof open>['api']) => {
-  const doc = await api.getClientSettings.mock.results[0]?.value;
+  const doc = (await api.getClientSettings.mock.results[0]?.value) as ConfigDoc;
   return settingsFileOf(doc.config, DEMO_CODE);
 };
 
