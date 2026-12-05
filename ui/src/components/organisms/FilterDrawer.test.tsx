@@ -54,19 +54,17 @@ describe('FilterDrawer', () => {
     expect(onApply).toHaveBeenCalledWith({ department: 'kho', status: 'inactive' });
   });
 
-  it('draws the clear beside the button while narrowing', () => {
-    const onClick = vi.fn();
+  it('draws what leads before the button in its row', () => {
     draw(
       <FilterDrawer
         words={words}
         groups={groups}
         set={0}
-        narrowing={{ label: 'Clear filters', onClick }}
+        lead={<input aria-label="Search" />}
         countOf={() => 0}
         onApply={vi.fn()}
       />,
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
-    expect(onClick).toHaveBeenCalled();
+    expect(screen.getByRole('textbox', { name: 'Search' })).toBeTruthy();
   });
 });

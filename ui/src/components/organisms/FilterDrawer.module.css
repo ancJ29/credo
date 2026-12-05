@@ -1,12 +1,11 @@
-/* The filter button and the clear beside it: one row, 44 px tall (rule 26). */
+/* The search box and the filter button: one row, 44 px tall (rule 26). */
 .row {
   display: flex;
   gap: var(--mantine-spacing-xs);
   padding: 4px 0;
 }
 
-.button,
-.narrowing {
+.button {
   display: inline-flex;
   flex: none;
   align-items: center;
@@ -44,10 +43,10 @@
   font-size: var(--mantine-font-size-xs);
 }
 
-/* The clear: a plain line beside the button. */
-.narrowing {
-  background: transparent;
-  font-weight: normal;
+/* The search box takes the row's width; the button stays at its end. */
+.lead {
+  flex: 1;
+  min-width: 0;
 }
 
 /* The drawer is a column as tall as its sections, never over nine tenths of the screen: the handle, the head and the foot stay, the sections scroll. */

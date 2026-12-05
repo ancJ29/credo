@@ -17,12 +17,13 @@ import { RemovableChips } from '../../components/atoms/RemovableChips';
 import { ActionRow } from '../../components/atoms/ActionRow';
 import { FormMessage } from '../../components/molecules/FormMessage';
 import { PageState } from '../../components/organisms/PageState';
-import { ListHead } from '../../components/organisms/ListHead';
 import { FilterDrawer, type FilterChoice } from '../../components/organisms/FilterDrawer';
 import { FilterBar, type BarFilter } from '../../components/molecules/FilterBar';
 import { Pager } from '../../components/molecules/Pager';
 import { PullMark } from '../../components/atoms/PullMark';
 import { SearchBox } from '../../components/atoms/SearchBox';
+import { IconAction } from '../../components/atoms/IconAction';
+import { TitleRow } from '../../components/molecules/TitleRow';
 import {
   RecordList,
   type RecordGroup,
@@ -37,6 +38,7 @@ import {
   IconMail,
   IconPencil,
   IconPhone,
+  IconPlus,
   IconQrcode,
   IconUser,
   IconExternalLink,
@@ -144,7 +146,7 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
   // A criterion the page cannot show (a department or a field since removed, an option the field
   // lacks, a formula not understood) narrows nothing and is dropped at the next write; before the
   // setup is read, all stand.
-  const { criteria, typed, setTyped, setSearchOpen, searching, narrow, rowsShown, showMore } =
+  const { criteria, typed, setTyped, setSearchOpen, narrow, rowsShown, showMore } =
     useListState<Criteria>({
       keep: page.lists,
       list: 'staff',
@@ -927,8 +929,15 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
           reset: key === 'status' ? undefined : '',
         }))}
         set={filtersSet}
-        narrowing={
-          phoneNarrowed ? { label: t('staff.filtersClear'), onClick: clearNarrowing } : undefined
+        lead={
+          <SearchBox
+            label={t('staff.search')}
+            hint={t('staff.searchPlaceholder')}
+            typed={typed}
+            onType={setTyped}
+            onSearch={(q) => narrow({ q })}
+            clear={t('staff.searchClear')}
+          />
         }
         countOf={keptBy}
         onApply={(draft) => narrow(patchOf(draft))}
@@ -946,20 +955,18 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
       onRetry={loaded.reload}
       head={
         phoneList ? (
-          <ListHead
+          <TitleRow
             title={t('staff.title')}
-            searching={searching}
-            onSearching={setSearchOpen}
-            typed={typed}
-            onType={setTyped}
-            onSearch={(q) => narrow({ q })}
-            words={{
-              open: t('staff.searchOpen'),
-              box: t('staff.search'),
-              hint: t('staff.searchPlaceholder'),
-              cancel: t('parts.cancel'),
-            }}
-            add={add ? { label: t('staff.add'), to: `/staff/new${search}` } : undefined}
+            acts={
+              add ? (
+                <IconAction
+                  accent
+                  to={`/staff/new${search}`}
+                  label={t('staff.add')}
+                  icon={<IconPlus size={ICON_SIZES.bar} aria-hidden />}
+                />
+              ) : undefined
+            }
           />
         ) : undefined
       }

@@ -1,6 +1,6 @@
 import { Drawer } from '@mantine/core';
-import { IconFilter2, IconFilterOff } from '@tabler/icons-react';
-import { useId, useState } from 'react';
+import { IconFilter2 } from '@tabler/icons-react';
+import { useId, useState, type ReactNode } from 'react';
 import { ICON_SIZES, SHEET_VARS, TOKENS } from '../../design-system/tokens';
 import { SheetHandle } from '../atoms/SheetHandle';
 import classes from './FilterDrawer.module.css';
@@ -26,12 +26,12 @@ type FilterWords = {
   close: string;
 };
 
-/** A phone list’s filters as one button and the drawer it opens from the bottom: the button (a three-line filter icon and its words, 44 px, in the brand’s tint with the number of filters set beside its words while any is set), and beside it, only while `narrowing` is given, a plain “Clear filters” button. The drawer has a grab handle, its title with a close, then one section a filter, each its name over its choices as chips that wrap (44 px, one chosen at a time, the chosen one on the brand’s tint), and a foot that stays while the sections scroll: “Clear filters” (puts every filter that has a `reset` back to it) and the main act “Show N”, N the live count `countOf` gives the draft. The choices are a draft until the main act applies them (`onApply`, with the key chosen of each filter) and closes the drawer; the close, a press outside, Escape and a pull down on the handle close it and drop the draft. It holds the draft and nothing else: the screen says what is chosen and what applying does. */
+/** A phone list’s filters as one button and the drawer it opens from the bottom: the button (a three-line filter icon and its words, 44 px, in the brand’s tint with the number of filters set beside its words while any is set), and, given `lead` (the list’s search box), the row’s start: the box takes the row’s width and the button sits at its end (`| box button |`), both 44 px. The drawer has a grab handle, its title with a close, then one section a filter, each its name over its choices as chips that wrap (44 px, one chosen at a time, the chosen one on the brand’s tint), and a foot that stays while the sections scroll: “Clear filters” (puts every filter that has a `reset` back to it) and the main act “Show N”, N the live count `countOf` gives the draft. The choices are a draft until the main act applies them (`onApply`, with the key chosen of each filter) and closes the drawer; the close, a press outside, Escape and a pull down on the handle close it and drop the draft. It holds the draft and nothing else: the screen says what is chosen and what applying does. */
 export function FilterDrawer({
   words,
   groups,
   set,
-  narrowing,
+  lead,
   countOf,
   onApply,
 }: {
@@ -39,8 +39,8 @@ export function FilterDrawer({
   groups: FilterGroup[];
   /** How many filters are set now (a view that is only a default does not count). */
   set: number;
-  /** The clear beside the button: its words and what a press does; given only while a search or a filter narrows. */
-  narrowing?: { label: string; onClick: () => void };
+  /** What stands before the button in its row and takes the room left: the list’s search box. */
+  lead?: ReactNode;
   /** How many records the filters of a draft keep. */
   countOf: (draft: Record<string, string>) => number;
   onApply: (draft: Record<string, string>) => void;
@@ -48,6 +48,7 @@ export function FilterDrawer({
   const [opened, setOpened] = useState(false);
   return (
     <div className={classes.row}>
+      {lead && <div className={classes.lead}>{lead}</div>}
       <button
         type="button"
         className={set > 0 ? `${classes.button} ${classes.set}` : classes.button}
@@ -59,12 +60,6 @@ export function FilterDrawer({
         {words.button}
         {set > 0 && <span className={classes.number}>{set}</span>}
       </button>
-      {narrowing && (
-        <button type="button" className={classes.narrowing} onClick={narrowing.onClick}>
-          <IconFilterOff size={ICON_SIZES.inline} aria-hidden />
-          {narrowing.label}
-        </button>
-      )}
       <Drawer.Root
         opened={opened}
         onClose={() => setOpened(false)}
