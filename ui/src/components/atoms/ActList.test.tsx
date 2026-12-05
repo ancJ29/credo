@@ -1,6 +1,7 @@
 import { screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { draw } from '../../../tests/render';
+import { atWidth } from '../../../tests/width';
 import { ActList } from './ActList';
 
 describe('ActList', () => {
@@ -30,6 +31,18 @@ describe('ActList', () => {
     expect(screen.getByText('Changed: Phone')).toBeTruthy();
     expect(within(container).getAllByRole('separator')).toHaveLength(2);
     expect(screen.getByText('08:00 14/02/2027')).toBeTruthy();
+    // on a PC the time stands at the row's end
+    expect(screen.getByText('08:00 14/02/2027').parentElement?.getAttribute('style')).toContain(
+      'space-between',
+    );
     expect(screen.getByText('An')).toBeTruthy();
+  });
+
+  it('on a phone draws the time under the act’s words, not at the row’s end', () => {
+    atWidth('phone');
+    draw(<ActList acts={[{ id: 'a', kind: 'person', title: 'Saved', at: '09:30 14/02/2027' }]} />);
+
+    const time = screen.getByText('09:30 14/02/2027');
+    expect(time.parentElement?.getAttribute('style') ?? '').not.toContain('space-between');
   });
 });

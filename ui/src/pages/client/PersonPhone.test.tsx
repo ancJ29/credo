@@ -281,6 +281,63 @@ describe('a person’s page on a phone', () => {
   });
 });
 
+describe('a folded section says what it holds', () => {
+  it('the contacts name the own number, else the personal one where the company keeps it; the note its first line with an ellipsis when more follows', async () => {
+    atWidth('phone');
+    openApp(at('EMP-0002'), {
+      override: (api, original) => {
+        changeSetup(api, original, (setup) => ({
+          ...setup,
+          fields: { ...staffConfig(setup).fields, personalPhone: true },
+        }));
+        changePeople(api, original, (employee) => ({
+          ...employee,
+          extra: {
+            ...employee.extra,
+            phone: undefined,
+            personalPhone: '0912345678',
+            note: 'Prefers mornings\nNot on Sundays',
+          },
+        }));
+      },
+    });
+    await heading('EMP-0002');
+
+    expect((await section(words.person.contacts)).textContent).toContain('0912-345-678');
+    expect((await section(words.person.note)).textContent).toContain('Prefers mornings…');
+    expect((await section(words.person.note)).textContent).not.toContain('Not on Sundays');
+  });
+});
+
+describe('a person’s permissions on a phone', () => {
+  it('say the intro once, then each area as a section of its own, folded at first with how many of its permissions are allowed, and the area opens to its choices', async () => {
+    atWidth('phone');
+    openApp(at('EMP-0004'));
+    await heading('EMP-0004');
+    await user.click(await screen.findByRole('tab', { name: words.person.tab.permissions }));
+
+    expect(await screen.findByText(words.person.permissionsIntro)).toBeTruthy();
+    expect(screen.queryByRole('heading', { level: 3, name: words.person.permissions })).toBeNull();
+    for (const area of Object.values(words.permissions.area)) {
+      const title = await section(area);
+      expect(title.textContent).toMatch(/\d+\/\d+ allowed/);
+    }
+    expect(screen.queryAllByRole('radiogroup')).toHaveLength(0);
+
+    await unfold(words.permissions.area.staff);
+    expect(
+      await screen.findByRole('radiogroup', {
+        name: `${words.person.permissions}: ${words.permissions.staff_canDelete}`,
+      }),
+    ).toBeTruthy();
+    expect(
+      screen.queryByRole('radiogroup', {
+        name: `${words.person.permissions}: ${words.permissions.orders_canView}`,
+      }),
+    ).toBeNull();
+  });
+});
+
 describe('a person’s page on a tablet', () => {
   it('the sign-in acts are framed icons named by their words, in one row with the edit and the “…” menu, and they open their dialogs', async () => {
     atWidth('rows');
