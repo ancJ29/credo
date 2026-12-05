@@ -1,7 +1,7 @@
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { TYPE } from '../../design-system/tokens';
+import { TONES, TYPE } from '../../design-system/tokens';
 import { draw } from '../../../tests/render';
 import { Fold } from './Fold';
 
@@ -93,5 +93,14 @@ describe('Fold', () => {
     );
     expect(screen.getByText('Nothing yet').style.fontStyle).toBe('italic');
     expect(screen.getByRole('button', { name: 'Note', expanded: true })).toBeTruthy();
+  });
+
+  it('draws its title in the danger tone for a dangerous act', () => {
+    draw(
+      <Fold title="Danger zone" danger>
+        <input aria-label="Inside" />
+      </Fold>,
+    );
+    expect(screen.getByText('Danger zone').getAttribute('style') ?? '').toContain(TONES.danger);
   });
 });
