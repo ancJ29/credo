@@ -62,5 +62,9 @@ describe('the typed words', () => {
     expect(holdsTyped('+84900', ['x'], '0900 000 001')).toBe(true);
     expect(holdsTyped('0911', ['x'], '0900 000 001')).toBe(false);
     expect(holdsTyped('123', ['x'], '')).toBe(false);
+    // a phone typed in groups is one phone: it never matches a number holding a group
+    expect(holdsTyped('0900 000 001', ['DH-00001', 'DH-00000'], '0900 000 001')).toBe(true);
+    expect(holdsTyped('0900 000 001', ['DH-00001 000 0900'], '')).toBe(false);
+    expect(holdsTyped('- -', ['x'], '0900 000 001')).toBe(false);
   });
 });

@@ -5,7 +5,7 @@ import type { KeptList, ListKeep } from './listKeep';
 import { pageOf, sizeOf } from './paging';
 import type { ListStateSetup } from './useListState';
 
-/** What narrows the customers' and the products' lists: the typed words, the page shown (from a tablet's width) and the rows a page holds. */
+/** What narrows the customers', the products' and the orders' lists: the typed words, the page shown (from a tablet's width) and the rows a page holds. */
 export type SearchCriteria = { q: string; page: number; size: PageSize };
 
 /** The criteria an address holds in its `f` (the staff list's keys: `q` the words, `g` the page, `z` the size); anything it does not name, or an `f` that is not a state, is not set. */
@@ -51,11 +51,14 @@ export const searchSetup = (
 export function holdsTyped(typed: string, words: readonly string[], phone: string): boolean {
   const text = folded(words.join(' '));
   const own = normalisePhone(phone);
-  return folded(typed)
-    .split(/\s+/)
-    .filter(Boolean)
-    .every((word) => {
-      const digits = /^[+()\-.\d]+$/.test(word) ? normalisePhone(word) : '';
-      return text.includes(word) || (digits !== '' && own.includes(digits));
-    });
+  const typedWords = folded(typed).split(/\s+/).filter(Boolean);
+  // A phone typed in groups ("0908 220 004") is one phone: it finds by the phone alone, never an order number that holds a group.
+  if (typedWords.length > 1 && typedWords.every((word) => /^[+()\-.\d]+$/.test(word))) {
+    const joined = normalisePhone(typedWords.join(''));
+    return joined !== '' && own.includes(joined);
+  }
+  return typedWords.every((word) => {
+    const digits = /^[+()\-.\d]+$/.test(word) ? normalisePhone(word) : '';
+    return text.includes(word) || (digits !== '' && own.includes(digits));
+  });
 }

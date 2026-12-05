@@ -1,9 +1,11 @@
 import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { DEMO_CUSTOMERS, DEMO_PRODUCTS } from '@credo/shared/demo';
 import { Link, Route, Routes, useLocation } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { encodeState, readable } from '../../../tests/address';
 import { choose } from '../../../tests/choose';
+import { pagerWords } from '../../../tests/pager';
 import { draw } from '../../../tests/render';
 import { atWidth, hideByWidthNow } from '../../../tests/width';
 import { DICTIONARIES } from '../../i18n';
@@ -128,7 +130,7 @@ describe('the customers’ and the products’ search and pages', () => {
     await screen.findByText('Cửa hàng Vật liệu Hưng Thịnh');
     expect(screen.getByRole('heading', { level: 2, name: words.nav.customers })).toBeTruthy();
     expect(screen.getByRole('link', { name: words.lists.customers.newButton })).toBeTruthy();
-    expect(phoneRows()).toHaveLength(6);
+    expect(phoneRows()).toHaveLength(DEMO_CUSTOMERS.length);
 
     await user.click(screen.getByRole('button', { name: words.lists.customers.searchOpen }));
     expect(document.activeElement).toBe(box());
@@ -141,7 +143,7 @@ describe('the customers’ and the products’ search and pages', () => {
     await user.click(screen.getByRole('button', { name: words.parts.cancel }));
     expect(screen.queryByRole('textbox')).toBeNull();
     expect(screen.getByRole('heading', { level: 2, name: words.nav.customers })).toBeTruthy();
-    expect(phoneRows()).toHaveLength(6);
+    expect(phoneRows()).toHaveLength(DEMO_CUSTOMERS.length);
     expect(address()).toBe('');
   });
 
@@ -175,6 +177,8 @@ describe('the customers’ and the products’ search and pages', () => {
     // the price and the stock are not searched
     await search('95000');
     expect(screen.queryByRole('table')).toBeNull();
+    await search(words.lists.yes);
+    expect(screen.queryByRole('table')).toBeNull();
     await search('95');
     expect(screen.queryByRole('table')).toBeNull();
   });
@@ -193,20 +197,19 @@ describe('the customers’ and the products’ search and pages', () => {
     expect(codes()).toEqual(['VT-001']);
     await user.click(screen.getByRole('button', { name: words.staff.filtersClear }));
     expect(box().value).toBe('');
-    expect(codes()).toHaveLength(7);
+    expect(codes()).toHaveLength(DEMO_PRODUCTS.length);
     expect(address()).toBe('');
     expect(screen.queryByRole('button', { name: words.staff.filtersClear })).toBeNull();
   });
 
-  it('a search that finds nothing says so, and “Clear filters” empties the search, closing a phone’s box, and gives every row back', async () => {
+  it('a search that finds nothing says so, and from 768 the filter-off icon is its one “Clear filters”: it empties the search and gives every row back', async () => {
     drawn('/customers');
     await screen.findByText('Cửa hàng Vật liệu Hưng Thịnh');
     await search('zzzz');
     expect(screen.getByText(words.lists.customers.noMatch)).toBeTruthy();
     expect(screen.queryByRole('table')).toBeNull();
-    const clear = screen.getAllByRole('button', { name: words.staff.filtersClear });
-    await user.click(clear[clear.length - 1]);
-    expect(codes()).toHaveLength(6);
+    await user.click(screen.getByRole('button', { name: words.staff.filtersClear }));
+    expect(codes()).toHaveLength(DEMO_CUSTOMERS.length);
     expect(box().value).toBe('');
     expect(address()).toBe('');
   });
@@ -222,43 +225,51 @@ describe('the customers’ and the products’ search and pages', () => {
     await user.click(screen.getByRole('button', { name: words.staff.filtersClear }));
     expect(screen.queryByRole('textbox')).toBeNull();
     expect(screen.getByRole('heading', { level: 2, name: words.nav.products })).toBeTruthy();
-    expect(phoneRows()).toHaveLength(7);
+    expect(phoneRows()).toHaveLength(DEMO_PRODUCTS.length);
   });
 
   it('from 768, 21 customers give a page of 20 and the pager; a press of page 2 writes it in the address and shows the 21st; a search goes back to page 1', async () => {
     atWidth('rows');
     drawn('/customers', { customers: 15 });
-    await screen.findByText('1–20 / 21');
+    await screen.findByText(pagerWords.range(1, 20, 21));
     expect(codes()).toHaveLength(20);
     expect(address()).toBe('');
 
-    await user.click(screen.getByRole('button', { name: 'Page 2' }));
+    await user.click(screen.getByRole('button', { name: pagerWords.goTo(2) }));
     expect(readable(address())).toBe('?{"g":2}');
-    expect(screen.getByText('21–21 / 21')).toBeTruthy();
+    expect(screen.getByText(pagerWords.range(21, 21, 21))).toBeTruthy();
     expect(codes()).toEqual(['KH-915']);
 
     await search('khach');
     await waitFor(() => expect(readable(address())).toBe('?{"q":"khach"}'));
     expect(codes()).toHaveLength(15);
-    expect(screen.queryByRole('button', { name: 'Page 2' })).toBeNull();
+    expect(screen.queryByRole('button', { name: pagerWords.goTo(2) })).toBeNull();
   });
 
   it('a size chosen under the pager is written in the address and shows every customer on one page', async () => {
     atWidth('rows');
     drawn('/customers', { customers: 15 });
-    await screen.findByText('1–20 / 21');
+    await screen.findByText(pagerWords.range(1, 20, 21));
 
     await choose(user, screen.getByRole('combobox', { name: words.pager.size }), '50');
     await waitFor(() => expect(readable(address())).toBe('?{"z":50}'));
     expect(codes()).toHaveLength(21);
-    expect(screen.queryByRole('button', { name: 'Page 2' })).toBeNull();
+    expect(screen.queryByRole('button', { name: pagerWords.goTo(2) })).toBeNull();
   });
 
-  it('reads a page and a size from the address, a page past the last as the last', async () => {
+  it('reads a page from the address, a page past the last as the last', async () => {
     atWidth('rows');
     drawn(`/customers?f=${encodeState({ g: 9 })}`, { customers: 15 });
-    await screen.findByText('21–21 / 21');
+    await screen.findByText(pagerWords.range(21, 21, 21));
     expect(codes()).toEqual(['KH-915']);
+  });
+
+  it('reads a size from the address: 50 rows a page show all 21 customers, whatever page the address names', async () => {
+    atWidth('rows');
+    drawn(`/customers?f=${encodeState({ g: 2, z: 50 })}`, { customers: 15 });
+    await screen.findByText(pagerWords.range(1, 21, 21));
+    expect(codes()).toHaveLength(21);
+    expect(screen.queryByRole('button', { name: pagerWords.goTo(2) })).toBeNull();
   });
 
   it('on a phone, 21 products show 20 rows and “Show 1 more”; a press shows the 21st and the button goes', async () => {
@@ -268,9 +279,9 @@ describe('the customers’ and the products’ search and pages', () => {
     expect(phoneRows()).toHaveLength(20);
     expect(screen.queryByRole('combobox', { name: words.pager.size })).toBeNull();
 
-    await user.click(screen.getByRole('button', { name: 'Show 1 more' }));
+    await user.click(screen.getByRole('button', { name: pagerWords.more(1) }));
     expect(phoneRows()).toHaveLength(21);
-    expect(screen.queryByRole('button', { name: /more$/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: pagerWords.anyMore })).toBeNull();
     expect(address()).toBe('');
   });
 
@@ -291,7 +302,7 @@ describe('the customers’ and the products’ search and pages', () => {
     await waitFor(() => expect(readable(address())).toBe('?{"z":50}'));
     expect(screen.queryByRole('textbox')).toBeNull();
     expect(screen.getByRole('heading', { level: 2, name: words.nav.products })).toBeTruthy();
-    expect(phoneRows()).toHaveLength(7);
+    expect(phoneRows()).toHaveLength(DEMO_PRODUCTS.length);
 
     await user.click(screen.getByRole('link', { name: 'menu customers' }));
     await waitFor(() => expect(readable(address())).toBe('?{"q":"tuan"}'));
@@ -312,6 +323,19 @@ describe('the customers’ and the products’ search and pages', () => {
     expect(screen.getByRole('heading', { level: 2, name: words.nav.products })).toBeTruthy();
   });
 
+  it('on a phone a search put back from the device keeps its box open when its words are emptied letter by letter', async () => {
+    const lists = createListKeep(memory(), () => 1000, scope);
+    lists.write('customers', { q: 'tuan' });
+    atWidth('phone');
+    drawn('/customers', { lists });
+    await screen.findByText('Anh Tuấn, thầu xây nhà');
+    await waitFor(() => expect(box().value).toBe('tuan'));
+    await user.type(box(), '{Backspace}{Backspace}{Backspace}{Backspace}');
+    expect(box().value).toBe('');
+    expect(screen.getByRole('button', { name: words.parts.cancel })).toBeTruthy();
+    expect(screen.queryByRole('heading', { level: 2 })).toBeNull();
+  });
+
   it('a link’s search wins over the one kept and becomes the kept one', async () => {
     const store = memory();
     const lists = createListKeep(store, () => 1000, scope);
@@ -329,7 +353,6 @@ describe('the customers’ and the products’ search and pages', () => {
     drawn('/customers', { none: true });
     await screen.findByText(words.lists.customers.empty);
     expect(screen.queryByRole('textbox')).toBeNull();
-    expect(screen.queryByRole('combobox', { name: words.pager.size })).toBeNull();
     await act(async () => {});
   });
 

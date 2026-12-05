@@ -761,9 +761,12 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
     <PageState
       state="empty"
       add={
-        <ActionButton meaning="other" onClick={clearNarrowing}>
-          {t('staff.filtersClear')}
-        </ActionButton>
+        // From a tablet's width the bar's filter-off icon is the one "Bỏ lọc" in view.
+        onPhone ? (
+          <ActionButton meaning="other" onClick={clearNarrowing}>
+            {t('staff.filtersClear')}
+          </ActionButton>
+        ) : undefined
       }
     >
       {t('staff.noMatch')}
