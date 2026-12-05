@@ -31,6 +31,8 @@ type Props = {
   from?: { department: Source | null; position: Source | null };
   /** For `each`: a heading over each area's permissions, the area being the id's prefix. */
   grouped?: boolean;
+  /** For `each`: only the permissions of this area (the id's prefix), with no heading over them. */
+  area?: string;
 };
 
 const withValue = (layer: PermissionLayer, id: PermissionId, value: boolean | undefined) => {
@@ -40,7 +42,16 @@ const withValue = (layer: PermissionLayer, id: PermissionId, value: boolean | un
 
 /** The catalogue, in its order, as a set of choices: the one editor a department, a position and
  * a person all use. */
-export function PermissionEditor({ layer, onChange, mode, below, label, from, grouped }: Props) {
+export function PermissionEditor({
+  layer,
+  onChange,
+  mode,
+  below,
+  label,
+  from,
+  grouped,
+  area: only,
+}: Props) {
   const { t } = useTranslation();
   const inherited = below ? resolvePermissions(below) : null;
   // What a permission comes to here: this layer's choice, else the level above's, and unknown when
@@ -132,7 +143,7 @@ export function PermissionEditor({ layer, onChange, mode, below, label, from, gr
               {PERMISSIONS.filter((id) => id.startsWith(`${area}.`)).map(row)}
             </Stack>
           ))
-        : PERMISSIONS.map(row)}
+        : PERMISSIONS.filter((id) => only === undefined || id.startsWith(`${only}.`)).map(row)}
     </Stack>
   );
 }
