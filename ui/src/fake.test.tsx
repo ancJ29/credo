@@ -62,6 +62,7 @@ import {
   staffSetupDocSchema,
   staffSwitchesReplySchema,
   clientSignInMethodsReplySchema,
+  CREDO_COLOUR,
   STARTING_SIGN_IN_METHODS,
 } from '@credo/shared';
 import {
@@ -531,6 +532,11 @@ describe('the fake Api', () => {
       staffSwitchesReplySchema,
       switched.kind === 'saved' ? switched.doc : null,
     );
+    const hoaSen = await api.getClientSettings('hoa-sen');
+    parses('getClientSettings', configDocSchema, hoaSen);
+    expect(hoaSen.config.name).toBe(DEMO_CLIENTS.find((one) => one.code === 'hoa-sen')?.name);
+    expect(hoaSen.config.colour).toBe(CREDO_COLOUR);
+    expect(await api.getClientSettings(DEMO_CODE)).toEqual(await api.getConfig());
     const methods = await api.getClientSignInMethods('hoa-sen');
     parses('getClientSignInMethods', clientSignInMethodsReplySchema, methods);
     const methodsSet = await api.setClientSignInMethods('hoa-sen', {
@@ -553,6 +559,7 @@ describe('the fake Api', () => {
     expect(Object.keys(api).sort()).toEqual(
       [
         'getConfig',
+        'getClientSettings',
         'signIn',
         'me',
         'passkeyOptions',

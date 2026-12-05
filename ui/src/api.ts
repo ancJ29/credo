@@ -122,6 +122,7 @@ import {
   rootPasswordRoute,
   type SetRootPasswordRequest,
   clientSignInMethodsReplySchema,
+  clientSettingsRoute,
   clientSignInMethodsRoute,
   type ClientSignInMethodsReply,
   type SaveClientSignInMethodsRequest,
@@ -830,6 +831,13 @@ export function createApi({
       }
       if (!response.ok) throw new ApiError(response.status);
       return { kind: 'saved', doc: await read(response, clientSignInMethodsReplySchema) };
+    },
+
+    /** A client's settings (its brand and languages) as the company is served them, for the operator to take away as a file. */
+    async getClientSettings(code: string): Promise<ConfigDoc> {
+      const response = await send('GET', clientSettingsRoute(code), undefined, 'operator');
+      if (!response.ok) throw new ApiError(response.status);
+      return await read(response, configDocSchema);
     },
 
     /** Every client on this stack, newest first, as the operator is shown them. */

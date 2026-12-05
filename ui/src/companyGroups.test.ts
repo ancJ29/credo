@@ -33,8 +33,9 @@ describe('companyAddress', () => {
 });
 
 describe('the groups and the headings', () => {
-  it('has five groups, each under a heading, and the delete alone as the danger', () => {
+  it('has six groups, each under a heading, and the delete alone as the danger', () => {
     expect(COMPANY_GROUPS.map(({ id }) => id)).toEqual([
+      'settings-file',
       'sign-in-methods',
       'root-password',
       'staff',
@@ -42,7 +43,7 @@ describe('the groups and the headings', () => {
       'delete',
     ]);
     const headings = COMPANY_SECTIONS.map(({ section }) => section);
-    expect(headings).toEqual(['signIn', 'staff', 'storage', 'danger']);
+    expect(headings).toEqual(['brand', 'signIn', 'staff', 'storage', 'danger']);
     expect(COMPANY_GROUPS.every(({ section }) => headings.includes(section))).toBe(true);
     expect(COMPANY_GROUPS.filter((group) => 'danger' in group).map(({ id }) => id)).toEqual([
       'delete',

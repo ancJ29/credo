@@ -1,15 +1,13 @@
 import {
-  clientCodeSchema,
   type ClientSignInMethodsReply,
   clientSignInMethodsRoute,
   type CStorageClient,
-  recordKeys,
   saveClientSignInMethodsRequestSchema,
-  storedClientSchema,
 } from '@credo/shared';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { declare, operatorOf } from '../audit';
 import { HttpError, parse } from '../errors';
+import { clientOfCode } from './operator-company';
 import { type StoreOfLine, tenantStorage } from '../records/records';
 import { writeSignInMethods } from '../records/sign-in-methods';
 import { readSetup } from '../records/staff-records';
@@ -35,15 +33,8 @@ export function registerSignInMethodsRoutes(
   app: FastifyInstance,
   { storage, storeOfLine, operatorSignedIn }: Deps,
 ) {
-  /** The company's store and id, by the code the call names. */
-  async function companyOf(request: FastifyRequest, code: string) {
-    const parsed = clientCodeSchema.safeParse(code);
-    if (!parsed.success) throw new HttpError(400, 'Bad request');
-    const index = await storage.getRecord(recordKeys.client(parsed.data));
-    if (!index) throw new HttpError(404, 'Unknown client');
-    const line = storedClientSchema.parse(index.data);
-    return { id: line.id, held: tenantStorage(storeOfLine(line, 'act', request.log), line.id) };
-  }
+  const companyOf = (request: FastifyRequest, code: string) =>
+    clientOfCode({ storage, storeOfLine }, request, code);
 
   const methodsOf = async (
     held: ReturnType<typeof tenantStorage>,

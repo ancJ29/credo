@@ -267,6 +267,18 @@ describe('the API client', () => {
     expect(headersOf(calls[0]).get('x-auth-id')).toBe('device-0001.operator');
   });
 
+  it('A client’s settings are read at the client’s route with the operator’s handle and no client code; a 404 or a failure throws its status', async () => {
+    const { calls, api } = fake(json(doc), json({}, 404), json({}, 503), new Error('offline'));
+
+    expect(await api.getClientSettings('binh-an')).toMatchObject(doc);
+    await expect(api.getClientSettings('nobody')).rejects.toMatchObject({ status: 404 });
+    await expect(api.getClientSettings('binh-an')).rejects.toMatchObject({ status: 503 });
+    await expect(api.getClientSettings('binh-an')).rejects.toMatchObject({ status: null });
+    expect(calls[0]?.path).toBe('/api/operator/clients/binh-an/settings');
+    expect(headersOf(calls[0]).has('x-client-code')).toBe(false);
+    expect(headersOf(calls[0]).get('x-auth-id')).toBe('device-0001.operator');
+  });
+
   it('A client’s staff switches are read and saved with the operator’s handle and no client code; a 409 is a result holding the switches as now, and a refusal or a wrong shape is an error', async () => {
     const off = {
       avatar: false,

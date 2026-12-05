@@ -4,11 +4,18 @@ import {
   type SignInMethods,
   type StaffSwitches,
 } from '@credo/shared';
-import { IconKey, IconLock, IconServer, IconTrash, IconUsers } from '@tabler/icons-react';
+import { IconFileSettings, IconKey, IconLock, IconServer, IconTrash, IconUsers } from '@tabler/icons-react';
 import type { TFunction } from 'i18next';
 
 /** The groups of what credo sets for one company, in the order its page draws them: the one list the page, the list's menu and the back links read. `id` is the last part of the group's address; `danger` is the delete. */
 export const COMPANY_GROUPS = [
+  {
+    id: 'settings-file',
+    section: 'brand',
+    icon: IconFileSettings,
+    name: 'operator.settingsFile',
+    purpose: 'operator.settingsFilePurpose',
+  },
   {
     id: 'sign-in-methods',
     section: 'signIn',
@@ -50,8 +57,9 @@ export const COMPANY_GROUPS = [
 export type CompanyGroup = (typeof COMPANY_GROUPS)[number];
 export type CompanyGroupId = CompanyGroup['id'];
 
-/** The four headings of a company's page, in order, with the word of each. */
+/** The five headings of a company's page, in order, with the word of each. */
 export const COMPANY_SECTIONS = [
+  { section: 'brand', word: 'operator.sectionBrand' },
   { section: 'signIn', word: 'operator.sectionSignIn' },
   { section: 'staff', word: 'operator.sectionStaff' },
   { section: 'storage', word: 'operator.sectionStorage' },

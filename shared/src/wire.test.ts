@@ -55,6 +55,7 @@ import {
   ROUTES,
   rootPasswordReplySchema,
   rootPasswordRoute,
+  clientSettingsRoute,
   clientStaffSwitchesRoute,
   saveStaffSwitchesRequestSchema,
   staffSwitchesConflictSchema,
@@ -445,6 +446,10 @@ describe('the operator’s passkey ceremonies', () => {
     expect(deleteClientReplySchema.safeParse({ left: 1.5 }).success).toBe(false);
     expect(deleteClientReplySchema.safeParse({}).success).toBe(false);
     expect(confirmActSchema.safeParse('delete-client').success).toBe(true);
+  });
+
+  it('A client’s settings are read and saved at a route named by its code', () => {
+    expect(clientSettingsRoute('acme-vn')).toBe('/api/operator/clients/acme-vn/settings');
   });
 
   it('A client’s staff switches are read and saved at a route named by the code, the save over the tag read or none', () => {

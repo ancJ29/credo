@@ -1,16 +1,15 @@
-import { settingsFileName, settingsFileOf } from '@credo/shared';
+import { settingsFileName, settingsFileOf, type TenantConfig } from '@credo/shared';
 import { Stack } from '@mantine/core';
 import { useTranslation } from 'react-i18next';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { ActionRow } from '../components/atoms/ActionRow';
 import { SettingsSection } from '../components/atoms/SettingsSection';
 import { CopyText } from '../components/molecules/CopyText';
-import type { WholePageProps } from '../groupPage';
 import { saveAs } from '../saveAs';
 import classes from './settings.module.css';
 
-/** The company's stored settings as a JSON file, to download or to copy: made from what is stored, never from what is typed and unsaved in another group. */
-export function SettingsFile({ config, code }: WholePageProps) {
+/** A client's stored settings as a JSON file, to download or to copy, named for the client's code. */
+export function SettingsFile({ config, code }: { config: TenantConfig; code: string }) {
   const { t } = useTranslation();
   const text = settingsFileOf(config, code);
   return (
