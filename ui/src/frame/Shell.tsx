@@ -29,7 +29,7 @@ import looks from './frameLook.module.css';
 import { LANGUAGE_NAMES } from '../i18n';
 import { languageChoices } from '../languageChoices';
 import { usePhone } from '../usePhone';
-import { asTextSize, textSizeChoices, useTextSize } from '../textSize';
+import { asTextSize, textSizeChoices, useTextSize, ZOOM_VAR } from '../textSize';
 import { TextSizeChoice } from '../components/atoms/TextSizeChoice';
 import { useMatches } from '../useMatches';
 import { MenuSheet } from '../components/organisms/MenuSheet';
@@ -138,6 +138,9 @@ const initialsOf = (name: string) =>
     .toUpperCase();
 
 // The word under a page's icon in the phone's bar: a short one, since the page's own name may not fit under it.
+/** The phone's bottom bar, in px, drawn at this height whatever the zoom. */
+const BAR_HEIGHT = 64;
+
 const SHORT = {
   'nav.myDeliveries': 'nav.short.myDeliveries',
   'nav.orders': 'nav.short.orders',
@@ -231,7 +234,7 @@ export function Shell({
         breakpoint: 'sm',
         collapsed: { mobile: true, desktop: !shown && !strip },
       }}
-      footer={{ height: { base: 64, sm: 0 } }}
+      footer={{ height: { base: `calc(${BAR_HEIGHT}px / var(${ZOOM_VAR}, 1))`, sm: 0 } }}
       padding="md"
     >
       <AppShell.Header {...headerLook(!!whiteHeader)}>
@@ -393,14 +396,20 @@ export function Shell({
           ))}
         </AppShell.Navbar>
       )}
-      <AppShell.Main>
+      <AppShell.Main style={{ minHeight: `calc(100dvh / var(${ZOOM_VAR}, 1))` }}>
         <FrameContext value={{ pages, links, languages, onLanguage, onSignOut }}>
           {children}
         </FrameContext>
       </AppShell.Main>
       <AppShell.Footer
         hiddenFrom="sm"
-        style={{ borderTop: 'var(--credo-bar-line)', boxShadow: 'var(--credo-bar-shadow)' }}
+        style={{
+          borderTop: 'var(--credo-bar-line)',
+          boxShadow: 'var(--credo-bar-shadow)',
+          // The bar keeps its own size inside a zoom: five words must read whole on a 390 px phone at 130 %.
+          zoom: `calc(1 / var(${ZOOM_VAR}, 1))`,
+          height: `calc(${BAR_HEIGHT}px + env(safe-area-inset-bottom))`,
+        }}
       >
         <nav className={classes.bar} aria-label={t('nav.menu')}>
           {barPages.map(({ id, path, label, icon: Icon }) => (
