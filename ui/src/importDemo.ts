@@ -1,11 +1,13 @@
-import { type Language } from '@credo/shared';
+import { type Language, settingsFileOf } from '@credo/shared';
 import {
+  DEMO_CONFIG,
   DEMO_CUSTOMER_IMPORT_ROWS,
   DEMO_IMPORT_ROWS,
   DEMO_PRODUCT_IMPORT_ROWS,
   DEMO_STAFF_SETUP,
   DEMO_WALK_PROOF,
 } from '@credo/shared/demo';
+import { PALETTES } from './design-system/palettes';
 import { readFirstSheet, writeWorkbook } from './importFile';
 import { columnsOf, headingOf } from './importSheet';
 import {
@@ -22,14 +24,68 @@ const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
 
 /** The files the demo company's root chooses: the staff file (`import`, or `import-no-name`
  * without the name column), the customers' (`customers`, or `customers-no-code` without the code
- * column) and the products'; `photo` is the picture a driver's camera gives, a drawn PNG. */
+ * column) and the products'; `photo` is the picture a driver's camera gives, a drawn PNG; `settings` is
+ * another client's settings file (`hoa-sen`, which changes the demo company's name, colour and
+ * description) and `settings-wrong` a settings file with three problems. */
 export type DemoFile =
-  'import' | 'import-no-name' | 'customers' | 'customers-no-code' | 'products' | 'photo';
+  | 'import'
+  | 'import-no-name'
+  | 'customers'
+  | 'customers-no-code'
+  | 'products'
+  | 'photo'
+  | 'settings'
+  | 'settings-wrong';
+
+/** The brick palette's colour (its shade 7), the demo client's brand. */
+const BRICK = PALETTES.filter((palette) => palette.name === 'brick').map(
+  (palette) => palette.shades[7],
+)[0];
+
+/** The code of the client the demo's settings file comes from. */
+export const DEMO_SETTINGS_COMPANY = 'hoa-sen';
+
+/** The demo's two settings files, as text: another client's, whole, and one written by hand with a colour that is no code, a language that is neither vi nor en and a key that is no setting. */
+const settingsText = (which: 'settings' | 'settings-wrong') =>
+  which === 'settings'
+    ? settingsFileOf(
+        {
+          ...DEMO_CONFIG,
+          name: 'Hoa Sen',
+          colour: BRICK,
+          description: 'Vật liệu xây dựng, giao tận công trình',
+        },
+        DEMO_SETTINGS_COMPANY,
+      )
+    : `${JSON.stringify(
+        {
+          format: 'credo-settings',
+          version: 1,
+          company: DEMO_SETTINGS_COMPANY,
+          settings: {
+            ...DEMO_CONFIG,
+            colour: DEMO_CONFIG.colour.slice(0, -1),
+            languages: ['vi', 'fr'],
+            logo: 'logo.png',
+          },
+        },
+        null,
+        2,
+      )}\n`;
 
 /** A demo file as an Excel file in a language: its headings and the data set's rows. It is what the
  * walks page and the walk spec both put in the file picker. */
 export async function demoImportFile(language: Language, which: DemoFile) {
   let rows: string[][];
+  if (which === 'settings' || which === 'settings-wrong') {
+    return new File(
+      [settingsText(which)],
+      `${which === 'settings' ? 'hoa-sen-settings' : which}.json`,
+      {
+        type: 'application/json',
+      },
+    );
+  }
   if (which === 'photo') {
     const bytes = Uint8Array.from(atob(DEMO_WALK_PROOF.split(',')[1]), (c) => c.charCodeAt(0));
     return new File([bytes], 'photo.png', { type: 'image/png' });

@@ -1,5 +1,11 @@
-import type { ClientListItem, ConfigDoc } from '@credo/shared';
+import {
+  readSettingsFile,
+  SETTINGS_FILE_MAX_BYTES,
+  type ClientListItem,
+  type ConfigDoc,
+} from '@credo/shared';
 import { Stack } from '@mantine/core';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router';
 import { ActionButton } from '../../components/atoms/ActionButton';
@@ -8,7 +14,7 @@ import { companyAddress } from '../../companyGroups';
 import { Loaded } from '../../frame/Loaded';
 import { useLoad, type OperatorPageProps } from '../../page';
 import { PageShell } from '../../parts/PageShell';
-import { SettingsFile } from '../../parts/SettingsFile';
+import { SettingsFile, type ChosenRead } from '../../parts/SettingsFile';
 
 type FormProps = {
   client: ClientListItem;
@@ -16,9 +22,30 @@ type FormProps = {
   doc: ConfigDoc;
 };
 
-/** The page of one client's settings file: its title, what it is for, the way back, and the file. */
+/** A chosen file read at once: refused unread when it is over the bound, a decode that fails (not UTF-8) read as text that is not JSON, else the file's text read. (Never `FileReader`: the walks page's jsdom refuses it for a file of another realm.) */
+async function readChosen(file: File): Promise<ChosenRead> {
+  if (file.size > SETTINGS_FILE_MAX_BYTES) {
+    return { kind: 'refused', problems: [{ kind: 'tooBig' }] };
+  }
+  let text: string;
+  try {
+    text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(
+      await file.arrayBuffer(),
+    );
+  } catch {
+    return { kind: 'refused', problems: [{ kind: 'not-json' }] };
+  }
+  return readSettingsFile(text);
+}
+
+/** The page of one client's settings file: its title, what it is for, the way back, the file, and the file chosen to read (held here, where the save will take it from). */
 function SettingsFileForm({ client, doc }: FormProps) {
   const { t } = useTranslation();
+  const [read, setRead] = useState<ChosenRead | null>(null);
+  const choose = (file: File | null) => {
+    if (file === null) setRead(null);
+    else void readChosen(file).then(setRead);
+  };
   return (
     <PageShell
       title={t('operator.settingsFileTitle', { name: client.name })}
@@ -26,7 +53,7 @@ function SettingsFileForm({ client, doc }: FormProps) {
       back={{ href: companyAddress(client.code), children: client.name }}
       status="ready"
     >
-      <SettingsFile config={doc.config} code={client.code} />
+      <SettingsFile config={doc.config} code={client.code} read={read} onChoose={choose} />
     </PageShell>
   );
 }
