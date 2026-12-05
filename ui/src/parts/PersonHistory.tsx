@@ -345,6 +345,7 @@ export function HistoryView({
     <SectionCard
       record
       collapsible
+      bare
       open={editing}
       icon={<IconHistory size={14} />}
       title={t('history.title')}

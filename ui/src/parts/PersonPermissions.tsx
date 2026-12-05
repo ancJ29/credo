@@ -1,4 +1,9 @@
-import { PERMISSIONS, type PermissionLayer, type StaffSetup } from '@credo/shared';
+import {
+  PERMISSIONS,
+  type PermissionLayer,
+  resolvePermissions,
+  type StaffSetup,
+} from '@credo/shared';
 import { Stack, Text } from '@mantine/core';
 import { IconShieldCheck } from '@tabler/icons-react';
 import type { SubmitEvent } from 'react';
@@ -38,16 +43,24 @@ export function PersonPermissions({
 }) {
   const { t } = useTranslation();
   const phone = useMatches(null, PHONE_QUERY);
+  // How many of an area's permissions the person holds in the end (the layers beneath, then their own), for its folded line.
+  const resolved = resolvePermissions([...below, own]);
+  const allowedIn = (area: string) => {
+    const ids = PERMISSIONS.filter((id) => id.split('.')[0] === area);
+    return { allowed: ids.filter((id) => resolved[id]).length, total: ids.length };
+  };
   const submit = (event: SubmitEvent) => {
     event.preventDefault();
     onSave();
   };
   return (
     <form onSubmit={submit}>
-      <Stack gap="lg">
+      <Stack gap={phone ? 0 : 'lg'}>
         {phone ? (
           <>
-            <Text {...TYPE.caption}>{t('person.permissionsIntro')}</Text>
+            <Text {...TYPE.caption} pb="xs">
+              {t('person.permissionsIntro')}
+            </Text>
             {AREAS.map((area) => (
               <SectionCard
                 key={area}
@@ -56,6 +69,7 @@ export function PersonPermissions({
                 open={editing}
                 icon={<IconShieldCheck size={14} />}
                 title={t(`permissions.area.${area as 'staff'}`)}
+                summary={t('person.allowedOf', allowedIn(area))}
               >
                 <PermissionEditor
                   mode="each"

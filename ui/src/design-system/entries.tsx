@@ -501,10 +501,17 @@ function SectionCardSample({
   record,
   plain,
   collapsible,
+  open,
+  holds,
+  bare,
 }: {
   record?: boolean;
   plain?: boolean;
   collapsible?: boolean;
+  open?: boolean;
+  /** The grey line under the folded title: a value, or `nothing` for the italic line of an empty section. */
+  holds?: true | 'nothing';
+  bare?: boolean;
 }) {
   const { t } = useTranslation();
   const words = SAMPLES[useLanguage()];
@@ -513,6 +520,10 @@ function SectionCardSample({
       record={record}
       plain={plain}
       collapsible={collapsible}
+      open={open}
+      summary={holds === 'nothing' ? t('person.nothingYet') : holds ? words.shop : undefined}
+      summaryEmpty={holds === 'nothing'}
+      bare={bare}
       icon={<IconBuilding size={14} />}
       title={t('settings.basics')}
     >
@@ -2019,9 +2030,9 @@ export const ENTRIES: Entry[] = [
     name: 'SectionCard',
     kind: 'Cards',
     description:
-      'A bordered block: a section title over what it holds. No edit mode. Given `record`, the section is one of a record’s page: on a phone it is drawn plain, its title in small grey capitals over what it holds with no border, tile or padding box; from 768 it is the card. Given `plain`, it is drawn so at every width, for a section that already sits inside a frame of its own (a fold), so the frames are not nested. Given `collapsible`, on a phone its title row is a press of 44 px that opens and closes what it holds, closed when the page opens, and `open` holds it open (while the record is edited); a tablet and a PC are unchanged.',
+      'A bordered block: a section title over what it holds. No edit mode. Given `record`, the section is one of a record’s page: on a phone it is drawn plain, its title in small grey capitals over what it holds with no border, tile or padding box; from 768 it is the card. Given `plain`, it is drawn so at every width, for a section that already sits inside a frame of its own (a fold), so the frames are not nested. Given `collapsible`, on a phone its title row is a press of 44 px that opens and closes what it holds, closed when the page opens, and `open` holds it open (while the record is edited, with no arrow). The folded rows are one ruled list, edge to edge with a thin line between them and no gap; each title is in sentence case at 16 px, over an optional grey `summary` of what it holds (in italic with `summaryEmpty`, cut with an ellipsis); `bare` draws the section open with no title and no fold, where the tab already names it. A tablet and a PC are unchanged.',
     props:
-      'icon: ReactNode · title: string · children: ReactNode · record?: boolean · plain?: boolean · collapsible?: boolean · open?: boolean',
+      'icon: ReactNode · title: string · children: ReactNode · record?: boolean · plain?: boolean · collapsible?: boolean · open?: boolean · summary?: string · summaryEmpty?: boolean · bare?: boolean',
     useWhen: ['A signed-in page groups its fields or details in a block with a title.'],
     dontUseWhen: [
       "A page before sign-in: that is DoorCard's.",
@@ -2044,7 +2055,22 @@ export const ENTRIES: Entry[] = [
       },
       {
         name: 'A record’s, collapsible, closed, on a phone',
-        node: <SectionCardSample record collapsible />,
+        node: <SectionCardSample record collapsible holds />,
+        phone: true as const,
+      },
+      {
+        name: 'A record’s, collapsible, nothing held, on a phone',
+        node: <SectionCardSample record collapsible holds="nothing" />,
+        phone: true as const,
+      },
+      {
+        name: 'A record’s, collapsible, held open while editing (no arrow), on a phone',
+        node: <SectionCardSample record collapsible open />,
+        phone: true as const,
+      },
+      {
+        name: 'A record’s, collapsible, named by its tab (no title, no fold), on a phone',
+        node: <SectionCardSample record collapsible bare />,
         phone: true as const,
       },
     ],

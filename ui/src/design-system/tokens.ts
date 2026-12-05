@@ -105,6 +105,8 @@ export const TYPE = {
     tt: 'uppercase',
     c: 'var(--credo-text-muted)',
   },
+  /** A phone row's title (a folded section of a record page): 16 px, semibold, dark, in sentence case. */
+  rowTitle: { size: 'md', fw: WEIGHTS.emphasis },
   /** A section's title: small capitals, bold and wide. */
   sectionLabel: { size: 'xs', fw: WEIGHTS.title, lts: 0.5, tt: 'uppercase' },
   /** A field's label: small capitals, bolder than body, spaced, in grey. */
