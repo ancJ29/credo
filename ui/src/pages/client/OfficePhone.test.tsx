@@ -23,6 +23,11 @@ const heading = (name: string | RegExp, level = 2) => screen.findByRole('heading
 const today = DEMO_DELIVERIES.filter((one) => one.day === DEMO_TODAY);
 const request = today.find((one) => one.driver.id === TUNG.id && one.state === 'delivered')!;
 const waiting = today.find((one) => one.driver.id === TUNG.id && one.state !== 'delivered')!;
+const NAM = person('EMP-0006');
+const countOf = (who: { id: string }) => today.filter((one) => one.driver.id === who.id).length;
+const short = (amount: number) => words.reconcile.gapShort.replace('{{amount}}', money(amount));
+// The gap the data set leaves on yesterday's closed day, as Reconcile.test.tsx reads it.
+const GAP = 20_000;
 const rowOf = (name: string) => screen.findByRole('button', { name });
 
 describe('the office’s tables on a phone', () => {
@@ -32,21 +37,25 @@ describe('the office’s tables on a phone', () => {
 
     const groups = await screen.findAllByRole('heading', { level: 3 });
     expect(groups.map((one) => one.textContent)).toEqual([
-      'Võ Thanh Tùng · 3',
-      'Đặng Hoài Nam · 2',
+      `${TUNG.name} · ${countOf(TUNG)}`,
+      `${NAM.name} · ${countOf(NAM)}`,
     ]);
     expect(
       await screen.findByRole('heading', { level: 2, name: words.nav.deliveries }),
     ).toBeTruthy();
     expect(screen.queryByRole('table')).toBeNull();
-    expect(screen.queryByRole('link', { name: /Reconcile driver/ })).toBeNull();
+    expect(
+      screen.queryByRole('link', {
+        name: words.reconcile.openFor.replace('{{name}}', TUNG.name),
+      }),
+    ).toBeNull();
   });
 
   it('A group’s first row is the driver’s day, saying the cash to bring back; a press opens that driver’s day', async () => {
     atWidth('phone');
     openApp('/deliveries', { as: LAN });
 
-    const group = await screen.findByRole('region', { name: 'Võ Thanh Tùng · 3' });
+    const group = await screen.findByRole('region', { name: `${TUNG.name} · ${countOf(TUNG)}` });
     const first = within(group).getAllByRole('button')[0];
     expect(first.textContent).toContain(words.reconcile.open);
     const line = document.getElementById(first.getAttribute('aria-describedby')!)!;
@@ -55,6 +64,7 @@ describe('the office’s tables on a phone', () => {
     );
     await user.click(first);
     expect(await heading(words.reconcile.deliveredTitle, 3)).toBeTruthy();
+    expect(await screen.findByText(new RegExp(`^${TUNG.name} · `))).toBeTruthy();
   });
 
   it('A closed day’s row says it is reconciled, and the gap', async () => {
@@ -66,7 +76,7 @@ describe('the office’s tables on a phone', () => {
     const group = await screen.findByRole('region', { name: new RegExp(`^${driverName} · \\d+$`) });
     const first = within(group).getAllByRole('button')[0];
     const line = document.getElementById(first.getAttribute('aria-describedby')!)!;
-    expect(line.textContent).toMatch(/^Reconciled · /);
+    expect(line.textContent).toBe(words.reconcile.dayClosedGap.replace('{{gap}}', short(GAP)));
   });
 
   it('A request’s row says its total alone and its state as its tag; a press opens the request', async () => {
