@@ -647,8 +647,8 @@ watch_guard() {
   must "$1" "AlarmBox does not read this stack's box StatusCheckFailed" \
     '.Resources.AlarmBox.Properties | .Namespace == "AWS/EC2" and .MetricName == "StatusCheckFailed" and .Dimensions == [{"Name":"InstanceId","Value":{"Ref":"Box"}}]'
   # case 19 of docs/plans/2026-11-18-ridge-night-stop.md: a stopped box reports nothing, and the alarm keeps its state through it
-  must "$1" "AlarmBox does not count three minutes of failed reports as down, or does not keep its state through missing data (a stopped box reports none)" \
-    '.Resources.AlarmBox.Properties | .Period == 60 and .EvaluationPeriods == 3 and .Threshold == 1 and .TreatMissingData == "ignore"'
+  must "$1" "AlarmBox does not count three minutes of failed reports as down, or does not keep its state through missing data with the night on, and read it as down with the night off (a stopped box reports none)" \
+    '.Resources.AlarmBox.Properties | .Period == 60 and .EvaluationPeriods == 3 and .Threshold == 1 and .TreatMissingData == {"Fn::If":["HasNight","ignore","breaching"]}'
   # row 5: with no Slack IDs the topic and the four alarms stay, the channel and its role go
   must "$1" "HasSlack is not both IDs given" \
     '.Conditions.HasSlack == {"Fn::And":[{"Fn::Not":[{"Fn::Equals":[{"Ref":"SlackWorkspaceId"},"none"]}]},{"Fn::Not":[{"Fn::Equals":[{"Ref":"SlackChannelId"},"none"]}]}]}'
@@ -695,8 +695,12 @@ refuses "  a box alarm on another instance is refused (row 4)" "AlarmBox does no
   watch_guard "$(mut '.Resources.AlarmBox.Properties.Dimensions[0].Value = "i-0123456789abcdef0"')"
 refuses "  a box alarm that reads missing data as normal is refused (row 4)" "AlarmBox does not count three minutes" \
   watch_guard "$(mut '.Resources.AlarmBox.Properties.TreatMissingData = "notBreaching"')"
-refuses "  a box alarm that reads missing data as down, so each night's stop sends a message, is refused (case 19)" "keep its state through missing data" \
+refuses "  a box alarm that reads missing data as down even with the night on, so each night's stop sends a message, is refused (case 19)" "keep its state through missing data" \
   watch_guard "$(mut '.Resources.AlarmBox.Properties.TreatMissingData = "breaching"')"
+refuses "  a box alarm that ignores missing data even with the night off, so a box stopped or gone raises nothing, is refused (case 19)" "keep its state through missing data" \
+  watch_guard "$(mut '.Resources.AlarmBox.Properties.TreatMissingData = {"Fn::If":["HasNight","ignore","ignore"]}')"
+refuses "  a box alarm that reads missing data as down with the night on and off both, is refused (case 19)" "keep its state through missing data" \
+  watch_guard "$(mut '.Resources.AlarmBox.Properties.TreatMissingData = {"Fn::If":["HasNight","breaching","breaching"]}')"
 refuses "  a fifth resource beside the start alarm acting on the topic is refused" "the start alarm and the channel acts on Alerts" \
   watch_guard "$(mut '.Resources.AlarmNight2 = {"Type":"AWS::CloudWatch::Alarm","Properties":{"AlarmActions":[{"Ref":"Alerts"}]}}')"
 refuses "  a channel made with no Slack IDs is refused (row 5)" "the channel and its role are not both held to HasSlack" \
@@ -1178,6 +1182,30 @@ refuses "  a start alarm that counts no start as a failure is refused (case 20)"
 refuses "  a start alarm that sends to a second topic is refused (case 20)" "to Alerts alone" night_guard "$(mut '.Resources.AlarmStart.Properties.AlarmActions += [{"Ref":"Other"}]')"
 # shellcheck disable=SC2016 # jq program, in single quotes
 refuses "  a start alarm on another group than the schedule's is refused (case 20)" "does not read this stack's night group" night_guard "$(mut '.Resources.AlarmStart.Properties.Dimensions[0].Value = {"Fn::Sub":"credo-${Env}-other"}')"
+
+# later 2 of the 2026-12-05 evening review: switching the night off removes what HasNight holds, and the fence refuses each id unless it
+# is named; the runbook and stack.sh's header name each as `--take <id>`, read here from the template's own logical ids (the four
+# of the home box, and the loop's start schedule as MoreBoxStart<name>), so a resource added to the switch is red until they say it.
+# night_flags → the ids the switch holds, one a line (MoreBoxStart<name> for the loop's)
+night_flags() {
+  jq -r '(.Resources | to_entries[] | select(.value | type == "object" and .Condition == "HasNight") | .key),
+    (.Resources["Fn::ForEach::Boxes"][2] | to_entries[] | select(.value.Condition == "HasMoreNight") | .key | sub("\\$\\{Name\\}$"; "<name>"))' "$WORK/env-full.json"
+}
+check "the switch holds the four of the home box and the start schedule of a box added" \
+  "AlarmStart BoxStart MoreBoxStart<name> NightGroup NightStartRole" "$(night_flags | sort | tr '\n' ' ' | sed 's/ $//')"
+# night_flags_named <file>: dies naming an id the file does not give as --take <id>
+night_flags_named() {
+  local id
+  while IFS= read -r id; do
+    grep -qF -- "--take $id" "$1" || die "$1 does not name --take $id, which switching the night off makes the fence refuse"
+  done <<<"$(night_flags)"
+}
+passes "the runbook names each removal switching the night off makes the fence refuse (later 2)" night_flags_named "$OPS_DIR/README.md"
+passes "stack.sh's header names each removal switching the night off makes the fence refuse (later 2)" night_flags_named "$OPS_DIR/stack.sh"
+sed 's/--take NightGroup/--take NoGroup/g' "$OPS_DIR/README.md" >"$WORK/README-noflag.md"
+refuses "  a runbook that lacks one of the flags is refused (later 2)" "does not name --take NightGroup" night_flags_named "$WORK/README-noflag.md"
+sed 's/MoreBoxStart<name>/MoreBoxStartb2/g' "$OPS_DIR/stack.sh" >"$WORK/stack-noflag.sh"
+refuses "  a stack.sh header that lacks the added box's start schedule is refused (later 2)" "does not name --take MoreBoxStart<name>" night_flags_named "$WORK/stack-noflag.sh"
 
 echo "== the box's side of the copy: Litestream's pin, its configuration, the unit, the mount and the move (rows 7 to 12 of docs/plans/2026-11-11-continuous-copy.md)"
 # need <file> <ERE> <what is missing>: dies unless a line of the file matches
@@ -3978,8 +4006,14 @@ check "21: the check prints the proved line of the last night and stays green" "
   "$RC $(chk_has '^ok   the last night stop (2026-12-03T15:00:12Z): proved: the copy holds the last write of 2026-12-03T14:59:40.123Z$' "$S/out") $(chk_has '^RED' "$S/out")"
 printf '2026-12-03T15:00:12Z night-stop: refused: the newest copy (2026-12-03T14:59:00+00:00) is older than the last write (2026-12-03T14:59:40.123Z)\n' >"$CHK/night.last"
 chk_run night-refused check.sh ridge --reads-only
-check "  a refused last night is red, naming why, exit 1" "1 1" \
-  "$RC $(chk_has '^RED  the last night stop was refused and the box stayed up (2026-12-03T15:00:12Z): the newest copy' "$S/out")"
+# later 4 of the 2026-12-05 evening review: the box stayed up on a refused night, so with a sound copy now the refusal is one note
+check "  a refused last night with this run's own copy reading sound is one note naming the refusal and its reason, not red, exit 0" "0 1 0 1" \
+  "$RC $(chk_has '^note: the last night stop was refused and the box stayed up (2026-12-03T15:00:12Z): the newest copy .*sound, so it is not red$' "$S/out") $(chk_has '^RED' "$S/out") $(chk_has '^ok   the copy holds the last write within 300s' "$S/out")"
+cp_listing 2026-01-01T00:00:00+00:00 2026-01-01T00:00:00+00:00 >"$CHK/listing.json"
+chk_run night-refused-stale check.sh ridge --reads-only
+check "  a refused last night with a stale copy in this run is red, naming why, exit 1" "1 1 1 0" \
+  "$RC $(chk_has '^RED  the last night stop was refused and the box stayed up (2026-12-03T15:00:12Z): the newest copy' "$S/out") $(chk_has '^RED  the newest copy lags the last write' "$S/out") $(chk_has '^note: the last night stop was refused' "$S/out")"
+cp_listing "${chk_stamp%Z}+00:00" "${chk_stamp%Z}+00:00" >"$CHK/listing.json"
 : >"$CHK/night.last"
 chk_run night-none check.sh ridge --reads-only
 check "  no stop yet is said and is not red" "0 1" "$RC $(chk_has '^no night stop has run on this box yet$' "$S/out")"
@@ -4550,6 +4584,49 @@ check "6: no write since c-storage started: the line says so with its start time
 check "  the status is read with the internal key in curl's config, never in an argument" "yes 0" \
   "$(grep -q 'X-Internal-Access-Key: a' "$NS/curl.config" && echo yes || echo no) $(grep -c "$(sed -n 's/^INTERNAL_ACCESS_KEY=//p' "$NS/etc/keys.env")" "$NS/curl.args" || true)"
 
+# later 5 of the 2026-12-05 evening review: no stop during a release. ops/release.sh keeps /run/credo-release on the box from before
+# c-storage restarts to its end; the stop refuses while that file is under 30 minutes old, naming the release, and ignores an older one.
+ago() { TZ=UTC date -u -d "$1 minutes ago" +%Y%m%d%H%M 2>/dev/null || TZ=UTC date -u -v-"$1"M +%Y%m%d%H%M; }
+ns_fresh
+ns_status 30
+ns_listing 1 1
+rm -f "$NS/release"
+touch "$NS/release"
+ns_run "$OPS_DIR/night-stop.sh" NIGHT_RELEASE="$NS/release"
+check "later 5: a release's marker made just now refuses the stop, naming the release: no power-off, nothing read, exit 1" "1 1 gone 0 0" \
+  "$NS_RC $(ns_has 'night-stop: refused: a release is running on this box') $(file_state "$NS/poweroff") $(ns_calls curl.args) $(ns_calls aws.calls)"
+check "  the refusal is kept on the system disk for the check" 1 "$(grep -c 'night-stop: refused: a release is running on this box' "$NS/last")"
+ns_fresh
+ns_status 30
+ns_listing 1 1
+TZ=UTC touch -t "$(ago 29)" "$NS/release"
+ns_run "$OPS_DIR/night-stop.sh" NIGHT_RELEASE="$NS/release"
+check "  a marker 29 minutes old still refuses" "1 gone" "$NS_RC $(file_state "$NS/poweroff")"
+ns_fresh
+ns_status 30
+ns_listing 1 1
+TZ=UTC touch -t "$(ago 120)" "$NS/release"
+ns_run "$OPS_DIR/night-stop.sh" NIGHT_RELEASE="$NS/release"
+check "  a marker two hours old (a release that died) is not held to: proved and powered off, exit 0" "0 1 there" \
+  "$NS_RC $(ns_has 'night-stop: proved') $(file_state "$NS/poweroff")"
+rm -f "$NS/release"
+
+# release_marker_guard <release.sh>: the marker is written before anything reaches c-storage's restart, and every end removes it
+# shellcheck disable=SC2016 # the script's source text is searched, not expanded
+release_marker_guard() {
+  need "$1" "^box 'sudo touch /run/credo-release'" "the release does not write /run/credo-release on the box"
+  first_before "$1" "^box 'sudo touch /run/credo-release'" "sudo systemctl daemon-reload && sudo systemctl enable c-storage" "the release's marker is written after c-storage is restarted"
+  first_before "$1" "^box 'sudo touch /run/credo-release'" '^step "the binary and the unit, sent"' "the release's marker is written after the first byte is sent"
+  awk '/^cleanup_extra\(\) \{/ {on = 1} on && /sudo rm -f \/run\/credo-release/ {found = 1} on && /^\}/ {on = 0} END {exit !found}' "$1" || die "cleanup_extra, which runs on every end, does not remove /run/credo-release"
+}
+passes "the release writes its marker on the box before c-storage restarts, and every end removes it (later 5)" release_marker_guard "$OPS_DIR/release.sh"
+refuses "  a release that never writes the marker is refused (later 5)" "does not write /run/credo-release" \
+  release_marker_guard "$(mutated release-nomark.sh "/^box 'sudo touch \/run\/credo-release'/d" "$OPS_DIR/release.sh")"
+refuses "  a release that writes it after the restart is refused (later 5)" "after c-storage is restarted" \
+  release_marker_guard "$(mutated release-latemark.sh "/^box 'sudo touch \/run\/credo-release'/d; s#^step \"/health names the commit\"#box 'sudo touch /run/credo-release'\n&#" "$OPS_DIR/release.sh")"
+refuses "  a release that leaves the marker standing at its end is refused (later 5)" "does not remove /run/credo-release" \
+  release_marker_guard "$(mutated release-keepmark.sh 's#sudo rm -f /run/credo-release#true#' "$OPS_DIR/release.sh")"
+
 echo "== ops/night.sh run whole, on stand-ins for aws and ssh (cases 7 to 11 of docs/plans/2026-11-18-ridge-night-stop.md: ridge alone, the proof over the tunnel, the box read stopped, a start only for a stopped box and /health before green)"
 # The stand-ins on top of the base ones: aws answers a box's state from a file and counts the starts and the waits; ssh answers the
 # script the stop sends (`sudo bash -s`) with a canned proof line, powering the stand-in box off (its state file) when it is proved,
@@ -4564,6 +4641,8 @@ case "$*" in
   *"ec2 start-instances"*) echo "aws $*" >>"$S/aws.calls"; echo start >>"$S/events"; echo pending >"$S/box.state"; echo pending ;;
   *"ec2 wait instance-running"*) echo "aws $*" >>"$S/aws.calls"; echo wait-running >>"$S/events"; echo running >"$S/box.state" ;;
   *"ec2 wait instance-stopped"*) echo "aws $*" >>"$S/aws.calls"; echo wait-stopped >>"$S/events"; [ ! -e "$S/never-stops" ] || exit 255 ;;
+  *"describe-stacks --stack-name credo-network"*) exec "${NT_BASE:?}/aws" "$@" ;;
+  *"cloudformation describe-stacks"*) "${NT_BASE:?}/aws" "$@" | jq -c '.Stacks[0].Outputs += (if env.FAKE_NIGHT then [{OutputKey: "NightStop", OutputValue: env.FAKE_NIGHT}] else [] end)' ;;
   *) exec "${NT_BASE:?}/aws" "$@" ;;
 esac
 STANDIN
@@ -4611,6 +4690,21 @@ night_run running ridge stop
 check "8: stop on a running box sends the box's script over the tunnel, waits for the box to read stopped, ends green with the proof's line" "0 1 1 1 1" \
   "$RC $(night_lines "^ok   box home: proved: the copy holds the last write of 2026-12-04T10:00:00.123Z") $(night_lines '^== green') $(night_calls 'wait instance-stopped') $(night_lines "^ok   box home's state: stopped")"
 check "  the script that arrived is ops/night-stop.sh, whole" "$(cksum <"$OPS_DIR/night-stop.sh")" "$(cat "$S/proof.stdin")"
+# later 3 of the 2026-12-05 evening review: the last line says what starts the box again, read from the stack's NightStop output
+check "  with the night off (no NightStop output) the last line says nothing starts the box, and gives the command" "1 0" \
+  "$(night_lines '^the way back: nothing starts it (the stack.s night is off, so no schedule at 9:00): ops/night.sh ridge start') $(night_lines "the stack's schedule at 9:00 (+07), starts it")"
+e2e_fresh night-stop-on
+printf 'night-stop: proved: the copy holds the last write of 2026-12-04T10:00:00.123Z\n' >"$S/proof.out"
+echo 0 >"$S/proof.rc"
+FAKE_NIGHT=on night_run running ridge stop
+check "  with the night on the last line names the stack's 9:00 schedule, as before, and not the off line" "0 1 0" \
+  "$RC $(night_lines "^the way back: ops/night.sh ridge start, or the stack's schedule at 9:00 (+07), starts it") $(night_lines '^the way back: nothing starts it')"
+e2e_fresh night-stop-off
+printf 'night-stop: proved: the copy holds the last write of 2026-12-04T10:00:00.123Z\n' >"$S/proof.out"
+echo 0 >"$S/proof.rc"
+FAKE_NIGHT=off night_run running ridge stop
+check "  with NightStop read as off the last line says nothing starts the box" "0 1 0" \
+  "$RC $(night_lines '^the way back: nothing starts it') $(night_lines "the stack's schedule at 9:00 (+07), starts it")"
 check "  the proof ran before the power-off, and the wait for stopped came after it" "poweroff wait-stopped" "$(grep -E '^(poweroff|wait-stopped)$' "$S/events" | tr '\n' ' ' | sed 's/ $//')"
 # a box that dropped the connection at its power-off answers 255: the proof's own line is what counts
 e2e_fresh night-stop-dropped

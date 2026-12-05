@@ -6,6 +6,8 @@
 #   stop:  the proof first, over the tunnel (ops/night-stop.sh, sent from here, so it works before any release ships it):
 #          c-storage's last write against the newest object of the box's copy in the bucket; the box powers off only when the
 #          copy holds the last write, and this run reads the box stopped. A refused proof ends red, the box running.
+#          The last line says what starts the box again: the stack's schedule at 9:00 when its NightStop output reads on, and when it
+#          does not (off, or a stack made before the parameter) that nothing does: only `ops/night.sh <env> start`.
 #   start: a stopped box is started and this run waits for c-storage's /health; a running box gets no start call.
 # Every box of the stack (the home box, then each box added) in turn. Ridge alone: refuse_real, so a client's own stack is never
 # stopped by it. While the box sleeps the BFF answers 503 and the app shows its unavailable screen (nothing here changes a screen).
@@ -85,7 +87,11 @@ if [ "$ACTION" = stop ]; then
     aws ec2 wait instance-stopped --instance-ids "$(box_out BoxId)" || red "box $name did not read stopped"
     expect "box $name's state" stopped "$(box_state "$name")"
   done
-  echo "the way back: ops/night.sh $ENVNAME start, or the stack's schedule at 9:00 (+07), starts it; the app shows its unavailable screen meanwhile"
+  if [ "$(out NightStop)" = on ]; then
+    echo "the way back: ops/night.sh $ENVNAME start, or the stack's schedule at 9:00 (+07), starts it; the app shows its unavailable screen meanwhile"
+  else
+    echo "the way back: nothing starts it (the stack's night is off, so no schedule at 9:00): ops/night.sh $ENVNAME start; the app shows its unavailable screen meanwhile"
+  fi
 else
   step "each stopped box started, and c-storage answering"
   for name in "${boxes[@]}"; do

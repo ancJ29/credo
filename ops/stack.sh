@@ -13,6 +13,9 @@
 # takes and the alarm for a failed start, and the box's own timer, switched on by the next release (ops/release.sh), stops it at 22:00; off takes
 # them away, and the next release switches the timer off, so run it a day before 22:00. Without the flag the stack keeps the value it has
 # (a stack made before the parameter has none, so the template's off stands), as --more-boxes does.
+# Switching off removes those four, and the guard refuses each unless it is named: --night off --take NightGroup --take NightStartRole
+# --take BoxStart --take AlarmStart, and --take MoreBoxStart<name> for each box added (the template's own ids, the ones HasNight holds).
+# A box taken out while the night is on is six: its start schedule, MoreBoxStart<name>, with the five of its own.
 # Once the update completes, the copy under each box taken out (its <name>/records/ in the copy bucket) is deleted and read back empty; --plan
 # shows each path, its count and its newest time first. A box added clears what is left under its name before the change set runs. A run with no list, or one that
 # adds or takes out no box, reads no bucket.

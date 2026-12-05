@@ -17,6 +17,9 @@
 # Exit 0 after a proved line and the power-off, 1 after a refused line (the box stays up).
 # What the proof does not cover: a write inside the last second before the power-off rests on Litestream's own exit,
 # as every release's restart does; a last write made before a release's restart, with none after, is not re-read.
+# A release in progress is never cut off: ops/release.sh keeps /run/credo-release on the box (a tmpfs, gone at boot) from before
+# c-storage is restarted to its end, green or red, and this refuses while that file stands and is under 30 minutes old (a release
+# takes under 10; the marker of a release that died stops holding the night after 30). The refusal names the release.
 # The NIGHT_* variables are for the tests alone; each has the box's value as its default.
 set -euo pipefail
 
@@ -25,6 +28,8 @@ UNIT=${NIGHT_UNIT:-/etc/systemd/system/c-storage.service}
 SETTLE=${NIGHT_SETTLE:-5}
 POWEROFF=${NIGHT_POWEROFF:-systemctl poweroff}
 LAST=${NIGHT_LAST:-/var/log/night-stop.last}
+RELEASE_MARK=${NIGHT_RELEASE:-/run/credo-release}
+RELEASE_MIN=${NIGHT_RELEASE_MIN:-30}
 
 # record <line>: the one line, everywhere it is kept
 record() {
@@ -38,6 +43,11 @@ refuse() {
   record "night-stop: refused: $1"
   exit 1
 }
+
+# a release is running (its marker is fresh): nothing is read, nothing is stopped
+if [ -e "$RELEASE_MARK" ] && [ -n "$(find "$RELEASE_MARK" -mmin "-$RELEASE_MIN" 2>/dev/null)" ]; then
+  refuse "a release is running on this box (ops/release.sh keeps $RELEASE_MARK, under $RELEASE_MIN minutes old), so the box is not stopped under it; the stop is next night's, or ops/night.sh <env> stop once the release ends"
+fi
 
 # epoch_of <time> → seconds since 1970 (GNU date on the box; BSD's on the machine that tests this)
 epoch_of() {
