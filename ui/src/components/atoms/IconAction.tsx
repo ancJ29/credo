@@ -2,7 +2,7 @@ import { ActionIcon } from '@mantine/core';
 import type { ReactNode } from 'react';
 import { Link, useInRouterContext } from 'react-router';
 import { PRESS_QUERY } from '../../design-system/tokens';
-import { useMatches } from '../../useMatches';
+import { useMatches, useSizedIcon } from '../../useMatches';
 import { Tooltip } from './Tooltip';
 
 /** An act drawn as its icon alone, named by its words for a reader of the screen and as a tip under the pointer: pressed, followed to an address in the app (`to`, a router link) or to one outside it (`href`, a phone call’s `tel:`). Framed in the default look where it stands among buttons, bare in a table’s row, filled where it is a record’s main act, and in the brand’s colour (`accent`) where it is a phone title row’s main act. It is 44 px square below 1200 (a phone and a tablet) and the height of a small input from 1200. */
@@ -28,6 +28,7 @@ export function IconAction({
   describedBy?: string;
 }) {
   const phone = useMatches(null, PRESS_QUERY);
+  const sized = useSizedIcon();
   // Inside the app’s router an address is a move within the app; the gallery draws it outside one, where it is a plain link.
   const inApp = useInRouterContext();
   const look = main ? 'filled' : framed ? 'default' : 'subtle';
@@ -42,15 +43,15 @@ export function IconAction({
     <Tooltip label={label} withinPortal={false}>
       {to !== undefined && inApp ? (
         <ActionIcon component={Link} to={to} {...shared}>
-          {icon}
+          {sized(icon)}
         </ActionIcon>
       ) : to !== undefined || href !== undefined ? (
         <ActionIcon component="a" href={href ?? to} {...shared}>
-          {icon}
+          {sized(icon)}
         </ActionIcon>
       ) : (
         <ActionIcon onClick={onClick} {...shared}>
-          {icon}
+          {sized(icon)}
         </ActionIcon>
       )}
     </Tooltip>

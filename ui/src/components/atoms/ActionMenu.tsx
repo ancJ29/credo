@@ -1,14 +1,8 @@
 import { ActionIcon, Divider, Drawer, Group, Menu, UnstyledButton } from '@mantine/core';
 import { IconDots } from '@tabler/icons-react';
 import { Fragment, type ReactNode, useState } from 'react';
-import {
-  ICON_SIZES,
-  PHONE_QUERY,
-  PRESS_QUERY,
-  SHEET_VARS,
-  TONES,
-} from '../../design-system/tokens';
-import { useMatches } from '../../useMatches';
+import { PHONE_QUERY, PRESS_QUERY, SHEET_VARS, TONES } from '../../design-system/tokens';
+import { useIconSizes, useMatches, useSizedIcon } from '../../useMatches';
 
 // One act of the menu: its words and icon, what it does, and whether it is a danger.
 export type MenuAct = { label: string; icon?: ReactNode; onClick: () => void; danger?: boolean };
@@ -32,13 +26,15 @@ export function ActionMenu({
   const [node, watch] = useState<HTMLButtonElement | null>(null);
   const phone = useMatches(node, PHONE_QUERY) || bare === true;
   const press = useMatches(node, PRESS_QUERY);
+  const icons = useIconSizes();
+  const sized = useSizedIcon();
   const [own, setOwn] = useState(false);
   const plain = acts.filter(({ danger }) => !danger);
   const dangers = acts.filter(({ danger }) => danger);
   const item = ({ label: words, icon, onClick, danger }: MenuAct) => (
     <Menu.Item
       key={words}
-      leftSection={icon}
+      leftSection={sized(icon)}
       color={danger ? TONES.danger : undefined}
       onClick={onClick}
     >
@@ -55,7 +51,7 @@ export function ActionMenu({
       aria-haspopup={phone ? 'dialog' : undefined}
       onClick={phone ? () => (onChange ? onChange(!opened) : setOwn(!own)) : undefined}
     >
-      <IconDots size={ICON_SIZES.button} />
+      <IconDots size={icons.button} />
     </ActionIcon>
   );
   if (phone) {
@@ -88,7 +84,7 @@ export function ActionMenu({
                 }}
               >
                 <Group gap="md" wrap="nowrap">
-                  {icon}
+                  {sized(icon)}
                   {words}
                 </Group>
               </UnstyledButton>

@@ -146,6 +146,9 @@
   width: 40px;
   height: 32px;
   border-radius: 12px;
+
+  /* The icon grows by the text size's zoom while the bar's words keep their size (the bar draws at 1 / zoom). */
+  zoom: var(--credo-zoom, 1);
 }
 
 /* The word under an icon: short, one line, the page's own colour. */
