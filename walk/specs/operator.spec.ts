@@ -195,7 +195,7 @@ async function walk(page: Page, language: Language, width: number) {
     await expect(page.getByText(words.settings.file.pcOnly, { exact: true })).toBeVisible();
   } else {
     await expect(
-      page.getByLabel(words.settings.file.field).and(page.locator('input')),
+      page.getByLabel(exactly(words.settings.file.field)).and(page.locator('input')),
     ).toBeAttached();
   }
   await at('op-22-settings-file');
