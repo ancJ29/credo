@@ -12,7 +12,6 @@ import {
 import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActionButton } from '../components/atoms/ActionButton';
-import { FilterChip } from '../components/atoms/FilterChip';
 import { IconAction } from '../components/atoms/IconAction';
 import { ListRow } from '../components/atoms/ListRow';
 import { PersonAvatar } from '../components/atoms/PersonAvatar';
@@ -22,9 +21,9 @@ import { QuickActs } from '../components/atoms/QuickActs';
 import { SheetHandle } from '../components/atoms/SheetHandle';
 import { SearchBox } from '../components/atoms/SearchBox';
 import { Tag } from '../components/atoms/Tag';
-import { FilterChips } from '../components/molecules/FilterChips';
 import { TitleRow } from '../components/molecules/TitleRow';
 import { GroupedList, type RowGroup } from '../components/molecules/GroupedList';
+import { FilterDrawer, type FilterGroup } from '../components/organisms/FilterDrawer';
 import { ListHead } from '../components/organisms/ListHead';
 import { MenuSheet } from '../components/organisms/MenuSheet';
 import { PickerSheet } from '../components/organisms/PickerSheet';
@@ -229,48 +228,75 @@ function ListHeadSample({ name }: { name: string }) {
 
 export const ListHeadStates = phonePlates('ListHead', (name) => <ListHeadSample name={name} />);
 
-/** A chip unset and set. */
-function ChipSample({ name }: { name: string }) {
+/** The sample's filters: a department and a status, each its own values (the gallery's, never the demo's). */
+function useFilterGroups(): FilterGroup[] {
   const { t } = useTranslation();
   const words = SAMPLES[useLanguage()];
-  return (
-    <FilterChip
-      label={t('staff.filterDepartment')}
-      value={name === 'Set' ? words.departmentValue : undefined}
-      onClick={NOTHING}
-    />
-  );
+  return [
+    {
+      key: 'department',
+      label: t('staff.filterDepartment'),
+      choices: [
+        { value: '', label: t('staff.pickAll') },
+        { value: 'department', label: words.departmentValue },
+        { value: 'none', label: t('staff.noDepartment') },
+      ],
+      chosen: '',
+      reset: '',
+    },
+    {
+      key: 'status',
+      label: t('staff.status'),
+      choices: [
+        { value: 'active', label: t('staff.statusActive') },
+        { value: 'inactive', label: t('staff.statusInactive') },
+      ],
+      chosen: 'active',
+    },
+  ];
 }
 
-export const FilterChipStates: State[] = contractOf('FilterChip')!.states.map(({ name }) => ({
-  name,
-  node: <ChipSample name={name} />,
-}));
-
-/** More chips than a narrow row holds, the first set. */
-function ChipsSample() {
+/** The filter button of a list: bare, or with a filter set (its number in the button and the clear beside it); pressed, it opens the drawer, whose main act applies the draft. */
+function FilterDrawerSample({ name }: { name: string }) {
   const { t } = useTranslation();
-  const words = SAMPLES[useLanguage()];
-  const chips = [
-    { label: t('staff.filterDepartment'), value: words.departmentValue },
-    { label: t('staff.filterPosition') },
-    { label: t('staff.noDepartment') },
-    { label: t('staff.noPosition') },
-    { label: t('staff.status') },
-  ];
+  const start = useFilterGroups();
+  const [groups, setGroups] = useState(
+    start.map((group) =>
+      name === 'Set' && group.key === 'department' ? { ...group, chosen: 'department' } : group,
+    ),
+  );
+  const set = groups.filter(
+    (group) => group.chosen !== (group.key === 'status' ? 'active' : ''),
+  ).length;
   return (
-    <Box w={300} maw="100%">
-      <FilterChips
-        label={t('staff.filters')}
-        chips={chips.map((chip) => ({ key: chip.label, ...chip, onClick: NOTHING }))}
-        // The first chip is set, so the list narrows and the clear chip leads the row.
-        clear={{ label: t('staff.filtersClear'), onClick: NOTHING }}
+    <Box w={394} maw="100%" px="md">
+      <FilterDrawer
+        key={name}
+        words={{
+          button: t('staff.filterButton'),
+          title: t('staff.filterDrawerTitle'),
+          clear: t('staff.filtersClear'),
+          show: (count) => t('staff.filterShow', { count }),
+          close: t('parts.close'),
+        }}
+        groups={groups}
+        set={set}
+        narrowing={set > 0 ? { label: t('staff.filtersClear'), onClick: NOTHING } : undefined}
+        // The sample's people: three, two of them in the department, one locked.
+        countOf={(draft) =>
+          draft.status === 'inactive' ? 1 : draft.department === 'department' ? 2 : 3
+        }
+        onApply={(draft) =>
+          setGroups(groups.map((group) => ({ ...group, chosen: draft[group.key] })))
+        }
       />
     </Box>
   );
 }
 
-export const FilterChipsStates = phonePlates('FilterChips', () => <ChipsSample />);
+export const FilterDrawerStates = phonePlates('FilterDrawer', (name) => (
+  <FilterDrawerSample name={name} />
+));
 
 /** A chip that opens its sheet; a row pressed is chosen, closes the sheet and sets the chip. */
 function PickerSample() {
@@ -286,13 +312,11 @@ function PickerSample() {
   return (
     <Stack w={394} maw="100%" p="md">
       <Box>
-        <FilterChip
-          label={t('staff.filterDepartment')}
-          value={
-            chosen === '' ? undefined : choices.find((choice) => choice.value === chosen)!.label
-          }
-          onClick={() => setOpened(true)}
-        />
+        <ActionButton meaning="other" onClick={() => setOpened(true)}>
+          {chosen === ''
+            ? t('staff.filterDepartment')
+            : choices.find((choice) => choice.value === chosen)!.label}
+        </ActionButton>
       </Box>
       <PickerSheet
         opened={opened}
@@ -410,11 +434,11 @@ export const SearchBoxStates: State[] = contractOf('SearchBox')!.states.map(({ n
   node: <SearchBoxSample name={name} />,
 }));
 
-/** The staff list as a phone draws it, from the parts: the title row with its search and add, the chips (the status the last), the groups. Every value is the gallery's own. */
+/** The staff list as a phone draws it, from the parts: the title row with its search and add, the filter button (its drawer holds the filters, the status the last), the groups. Every value is the gallery's own. */
 export function PhoneStaffList() {
   const { t } = useTranslation();
-  const words = SAMPLES[useLanguage()];
   const groups = useGroups();
+  const filters = useFilterGroups();
   const [searching, setSearching] = useState(false);
   const [typed, setTyped] = useState('');
   return (
@@ -441,19 +465,19 @@ export function PhoneStaffList() {
         }
       >
         <Stack gap="xs">
-          <FilterChips
-            label={t('staff.filters')}
-            clear={{ label: t('staff.filtersClear'), onClick: NOTHING }}
-            chips={[
-              { key: 'department', label: t('staff.filterDepartment'), onClick: NOTHING },
-              {
-                key: 'position',
-                label: t('staff.filterPosition'),
-                value: words.staffMember,
-                onClick: NOTHING,
-              },
-              { key: 'status', label: t('staff.status'), onClick: NOTHING },
-            ]}
+          <FilterDrawer
+            words={{
+              button: t('staff.filterButton'),
+              title: t('staff.filterDrawerTitle'),
+              clear: t('staff.filtersClear'),
+              show: (count) => t('staff.filterShow', { count }),
+              close: t('parts.close'),
+            }}
+            groups={filters}
+            set={1}
+            narrowing={{ label: t('staff.filtersClear'), onClick: NOTHING }}
+            countOf={() => 3}
+            onApply={NOTHING}
           />
           <GroupedList groups={groups} />
         </Stack>

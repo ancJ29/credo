@@ -86,8 +86,7 @@ import {
 import { TicksPageStates } from './TicksPageStates';
 import { PagerStates } from './PagerStates';
 import {
-  FilterChipStates,
-  FilterChipsStates,
+  FilterDrawerStates,
   GroupedListStates,
   ListHeadStates,
   ListRowStates,
@@ -878,7 +877,7 @@ export const ENTRIES: Entry[] = [
       'A kind’s records in ListTable, any other table in DataTable.',
       'A status as a StatusBadge column.',
       'Empty said by PageState with its add.',
-      'At the phone’s width, from the phone’s parts: ListHead (the title, the search behind its icon, the add as the brand’s icon), one FilterChip a filter in FilterChips (the status, working or locked, is the last chip, its sheet showing each side with its live count), each opening a PickerSheet that applies at once, GroupedList of ListRows with their acts on a left swipe, a pull from the top to refresh, and “Clear filters” as the chips’ first chip while anything narrows.',
+      'At the phone’s width, from the phone’s parts: ListHead (the title, the search behind its icon, the add as the brand’s icon), FilterDrawer for the filters (one button “Filter” at the row’s start and “Clear filters” beside it while anything narrows; its drawer holds a section a filter, the status, working or locked, the last, applied together with “Show N”), GroupedList of ListRows with their acts on a left swipe, and a pull from the top to refresh.',
       'A switch that changes a record asks first: a press opens the confirm and the switch stays as it was until it is confirmed.',
     ],
     states: ListPageStates,
@@ -2072,19 +2071,6 @@ export const ENTRIES: Entry[] = [
   },
   {
     group: 'Atoms',
-    name: 'FilterChip',
-    kind: 'Buttons',
-    description:
-      'One filter of a list as a chip: its name and a chevron while nothing is chosen ("Department ▾"), a check, the choice’s words and the chevron once one is ("✓ Warehouse ▾", in the brand’s tint), so the filter’s state is read without opening it. Pressing it asks the screen to open the filter’s sheet. It is 44 px tall, and a reader of the screen hears its name with the choice.',
-    props: 'label: string · value?: string · onClick: () => void',
-    useWhen: [
-      'A phone’s list can be narrowed by a filter, its status the last of them: one chip each.',
-    ],
-    dontUseWhen: ['A filter on a tablet or a PC, where the page has room for a select.'],
-    states: FilterChipStates,
-  },
-  {
-    group: 'Atoms',
     name: 'ListRow',
     kind: 'Lists',
     description:
@@ -2111,9 +2097,9 @@ export const ENTRIES: Entry[] = [
     useWhen: ['A list shows what narrows it that a filter’s own box cannot say, one chip each.'],
     dontUseWhen: [
       'A choice a person makes: that is a choice under Choices.',
-      'A phone’s filter that opens a sheet: that is FilterChips’.',
+      'A phone’s filter that opens a drawer: that is FilterDrawer’s.',
     ],
-    instead: 'FilterChips',
+    instead: 'FilterDrawer',
     states: RemovableChipsStates,
   },
   {
@@ -2190,26 +2176,11 @@ export const ENTRIES: Entry[] = [
     props: 'search: ReactNode · filters: BarFilter[] · clear?: () => void',
     useWhen: ['A tablet’s or a PC’s list has a search and several filters to set above its rows.'],
     dontUseWhen: [
-      'A phone’s list: the filters are chips in FilterChips.',
+      'A phone’s list: the filters are FilterDrawer’s.',
       'A filter on one column of a table: that is ColumnMenu’s.',
     ],
-    instead: 'FilterChips',
+    instead: 'FilterDrawer',
     states: FilterBarStates,
-  },
-  {
-    group: 'Molecules',
-    name: 'FilterChips',
-    kind: 'Navigation',
-    description:
-      'A list’s filter chips (a `FilterChip` each) in one sideways row, 8 px apart, led by a “Clear filters” chip only while `clear` is given (a list passes it while something narrows), named as a group for a reader of the screen. Where the chips run past the row’s edge the row scrolls and its end fades, so a chip nobody sees is not hidden; the fade goes once the last chip is in view, and is measured again whenever the chips’ words change.',
-    props: 'label: string · chips: ChipSpec[] · clear?: ChipClear',
-    useWhen: ['A phone’s list has one chip a filter: put them all in this row.'],
-    dontUseWhen: [
-      'Tabs that are pages of a screen: that is PageTabs’s.',
-      'Chips that remove a filter: a set chip is FilterChip’s, and its sheet takes it away.',
-    ],
-    instead: 'FilterChip',
-    states: FilterChipsStates,
   },
   {
     group: 'Molecules',
@@ -2276,13 +2247,33 @@ export const ENTRIES: Entry[] = [
   },
   {
     group: 'Organisms',
+    name: 'FilterDrawer',
+    kind: 'Overlays',
+    description:
+      'A phone list’s filters as one button and the drawer it opens from the bottom: the button (a three-line filter icon and its words, 44 px, in the brand’s tint with the number of filters set beside its words while any is set), and beside it, only while `narrowing` is given, a plain “Clear filters” button. The drawer has a grab handle, its title with a close, then one section a filter, each its name over its choices as chips that wrap (44 px, one chosen at a time, the chosen one on the brand’s tint), and a foot that stays while the sections scroll: “Clear filters” (puts every filter that has a `reset` back to it) and the main act “Show N”, N the live count `countOf` gives the draft. The choices are a draft until the main act applies them and closes the drawer; the close, a press outside, Escape and a pull down on the handle close it and drop the draft. It holds the draft and nothing else: the screen says what is chosen and what applying does.',
+    props:
+      'words: FilterWords · groups: FilterGroup[] · set: number · narrowing?: { label: string; onClick: () => void } · countOf: (draft) => number · onApply: (draft) => void',
+    useWhen: [
+      'A phone’s list can be narrowed by filters: all of them in one drawer, the status last.',
+    ],
+    dontUseWhen: [
+      'A tablet’s or a PC’s list: that is FilterBar’s.',
+      'One value to pick for one setting, applied at once: that is PickerSheet.',
+    ],
+    instead: 'FilterBar',
+    states: FilterDrawerStates,
+  },
+  {
+    group: 'Organisms',
     name: 'PickerSheet',
     kind: 'Overlays',
     description:
       'The pick of one value for one filter, as a bottom sheet as tall as its rows (never over nine tenths of the screen, the rows scrolling past that) drawn where it stands, never in a portal: a grab handle, the filter’s name as its title with a close, and one row of 52 px a choice, each a radio with its words and, at its end in muted text, how many records it keeps. A choice may carry a mark before its words, which a reader of the screen skips. The chosen row is on the brand’s tint. A press on a row applies the choice and closes the sheet; the scrim, the close, Escape and a pull down on the handle close it unchanged. It holds no state: the screen says which is chosen and what a pick does.',
     props:
       'opened: boolean · onClose: () => void · title: string · choices: PickerChoice[] · chosen: string · onPick: (value: string) => void',
-    useWhen: ['A chip of a phone’s list is pressed: the choices of its filter.'],
+    useWhen: [
+      'One value to pick on its own, by its words: a setting’s choices (the language), pressed from a row.',
+    ],
     dontUseWhen: [
       'A record’s quick view: that is Sheet’s.',
       'Several settings to set together, with a button to apply: a form page.',
