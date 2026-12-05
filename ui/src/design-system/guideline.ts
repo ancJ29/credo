@@ -334,8 +334,13 @@ export const GUIDELINE: {
         'The title of a list on a phone, in its title row: a level-2 heading at 28 px, bold, so the page keeps one title and a list reads as a top-level screen.',
       groupLabel:
         'A group’s header in a phone’s list ("KHO · 2"): 12 px, bold, in capitals, 0.06em apart, in muted text.',
+      rowTitle:
+        'The title of a folded section on a record page on a phone: 16 px, semibold, dark, in sentence case, with a grey line under it of what it holds.',
       sectionLabel: 'The title of a block inside a page: small capitals, bold and wide.',
       fieldLabel: 'The name of a field or of a fact: small capitals, spaced, in grey.',
+      fieldLabelPhone: 'The name of a field on a phone: 14 px, sentence case, in grey.',
+      fieldValuePhone:
+        'The value of a field on a phone: 16 px, dark, the loudest word of an opened section.',
       body: 'Any running text and any value a person reads.',
       bodyStrong: 'A name or an amount that must stand out from the text around it.',
       caption: 'A note under or beside content: small and grey.',
@@ -353,7 +358,9 @@ export const GUIDELINE: {
       avatarPage:
         'A person’s avatar on their own page, where it is the picture shown large. 96 px.',
       avatarPagePhone:
-        'A person’s avatar on their own page on a phone, at the left of their name. 64 px.',
+        'A person’s picture on their own page on a phone: a 3×4 portrait tile, at the left of their name. 60 px wide.',
+      avatarPagePhoneHeight: 'The height of that tile. 80 px.',
+      avatarLetterPhone: 'The letter on that portrait tile. 32 px.',
       dialogTile:
         'A confirm dialog’s tile, at the start of its title row, beside the title. 40 px.',
       searchLeast:
@@ -1552,14 +1559,17 @@ export const GUIDELINE: {
       ],
       decides: [],
       fixes: [
-        'Its look: Mantine’s segmented control, small, the chosen choice filled, in the success tone for allow and grey for the others.',
+        'Its look: Mantine’s segmented control, small, a choice made by hand filled, in the success tone for allow and dark grey for refuse; the default drawn pale.',
         'Its order: follow, allow, refuse.',
         'Its height: 44 px a segment on a phone, across the whole width of its row.',
       ],
       states: [
-        { name: 'Follows', line: 'The units above decide; the first choice is filled grey.' },
+        {
+          name: 'Follows',
+          line: 'The units above decide; the first choice is drawn pale, light grey with dark words.',
+        },
         { name: 'Allowed', line: 'Allow is filled green.' },
-        { name: 'Refused', line: 'Refuse is filled grey.' },
+        { name: 'Refused', line: 'Refuse is filled dark grey.' },
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/components/atoms/PermissionChoice.test.tsx' },
@@ -2084,6 +2094,7 @@ export const GUIDELINE: {
             { table: 'SIZES', key: 'avatarList' },
             { table: 'SIZES', key: 'avatarPage' },
             { table: 'SIZES', key: 'avatarPagePhone' },
+            { table: 'SIZES', key: 'avatarPagePhoneHeight' },
           ],
         },
         { what: 'The size of the camera’s icon.', from: [{ table: 'ICON_SIZES', key: 'inline' }] },
@@ -2166,6 +2177,32 @@ export const GUIDELINE: {
           is: 'content',
           line: 'A line under the name that says what the fold holds.',
         },
+        {
+          prop: 'lineEmpty',
+          is: 'meaning',
+          line: 'The fold holds nothing: its line is set in italic.',
+        },
+        {
+          prop: 'titleProps',
+          is: 'content',
+          line: 'The name’s text style, a row title for a section of a list.',
+        },
+        {
+          prop: 'danger',
+          is: 'meaning',
+          line: 'The fold holds a dangerous act: its name is in the danger tone.',
+        },
+        {
+          prop: 'open',
+          is: 'meaning',
+          line: 'Holds the fold open, as a plain title with no press, while the screen is edited.',
+        },
+        { prop: 'startOpen', is: 'meaning', line: 'Draws the fold open when it first appears.' },
+        {
+          prop: 'ruled',
+          is: 'meaning',
+          line: 'The fold is a row of a list: a thin line under it, no frame.',
+        },
         { prop: 'children', is: 'content', line: 'What is inside: the fields it hides.' },
       ],
       decides: [
@@ -2173,17 +2210,45 @@ export const GUIDELINE: {
         { what: 'The line’s style: a dimmed note.', from: [{ table: 'TYPE', key: 'caption' }] },
       ],
       fixes: [
-        'Its frame: Mantine’s accordion with one item, in the contained look, the chevron at the end.',
-        'Its press: the whole head, which says whether it is open to a reader of the screen; it is named by the title alone, and the line is its description.',
+        'Its frame: Mantine’s accordion with one item, in the contained look, or ruled as a row of a list; the chevron at the end.',
+        'Its press: the whole head, 44 px tall at least and never shorter as it opens, which says whether it is open to a reader of the screen; it is named by the title alone, and the line is its description.',
       ],
       states: [
         {
           name: 'Closed',
           line: 'The name and its line, the fields hidden until a press opens them.',
         },
+        { name: 'Open', line: 'The fields shown under the name, the line kept.' },
+        {
+          name: 'A row of a list',
+          line: 'A section of a record on a phone: ruled, its name a row title.',
+        },
+        { name: 'Nothing held', line: 'The line in italic: the section holds nothing yet.' },
+        { name: 'Held open', line: 'A plain title with no arrow and no press, the fields shown.' },
+        { name: 'In red', line: 'The danger zone’s row: its name in the danger tone.' },
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/components/atoms/Fold.test.tsx' },
+      followed: 'yes',
+    },
+    {
+      part: 'RecordCode',
+      takes: [
+        { prop: 'code', is: 'content', line: 'The record’s code.' },
+        {
+          prop: 'to',
+          is: 'content',
+          line: 'The record’s page inside the app; none draws the code alone.',
+        },
+      ],
+      decides: [{ what: 'The code’s style.', from: [{ table: 'TYPE', key: 'bodyStrong' }] }],
+      fixes: ['Its face: the code face, a link where it has an address.'],
+      states: [
+        { name: 'A link', line: 'The code as a link.' },
+        { name: 'The code alone', line: 'The code as text.' },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/components/atoms/RecordCode.test.tsx' },
       followed: 'yes',
     },
     {
@@ -2813,17 +2878,31 @@ export const GUIDELINE: {
         {
           prop: 'acts',
           is: 'content',
-          line: 'Each act’s title, the sentence of what it changed, and the lines under them.',
+          line: 'Each act’s kind, its words, what it was done to, its day and its time, the page it opens on a phone, and the sentence of what it changed.',
         },
       ],
       decides: [
         { what: 'The act’s title style.', from: [{ table: 'TYPE', key: 'bodyStrong' }] },
+        { what: 'The time’s style.', from: [{ table: 'TYPE', key: 'caption' }] },
         { what: 'The line between acts.', from: [{ table: 'ROLES', key: 'border' }] },
+        {
+          what: 'The icon’s tile and its ink.',
+          from: [
+            { table: 'ROLES', key: 'brand-tint' },
+            { table: 'ROLES', key: 'on-brand-tint' },
+          ],
+        },
       ],
       fixes: [
-        'The gap between acts, and a line between one act and the next, none above the first.',
+        'A plain row across the full width, never a bordered card; the rows of one day under a grey sentence-case heading, at every width, each row showing only its time, at its end (under the words on a phone); a hairline between one act and the next in a day, none above the first; on a phone a row that names a record or a person is one press of 44 px with a chevron at its end, the name inside it no link, and a row that names nothing is no press.',
       ],
-      states: [{ name: 'In a record’s card, on a phone', line: 'Two acts, parted by a line.' }],
+      states: [
+        {
+          name: 'In a record’s card, on a phone',
+          line: 'Three acts, the time under the words, parted by a line.',
+        },
+        { name: 'In a record’s card, on a PC', line: 'Three acts, the time at the row’s end.' },
+      ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/components/atoms/ActList.test.tsx' },
       followed: 'yes',

@@ -24,6 +24,22 @@ const each = (props: Partial<Parameters<typeof PermissionEditor>[0]> = {}) => {
 };
 
 describe('PermissionEditor', () => {
+  it('given an area draws the choices of that area alone, with no heading over them', () => {
+    each({ area: 'staff' });
+
+    const names = screen
+      .getAllByRole('radiogroup')
+      .map((group) => group.getAttribute('aria-label') ?? group.getAttribute('aria-labelledby'));
+    expect(names.length).toBeGreaterThan(0);
+    expect(
+      screen.getByRole('radiogroup', { name: `Person: ${words.permissions.staff_canView}` }),
+    ).toBeTruthy();
+    expect(
+      screen.queryByRole('radiogroup', { name: `Person: ${words.permissions.orders_canView}` }),
+    ).toBeNull();
+    expect(screen.queryByRole('heading')).toBeNull();
+  });
+
   it('in allow mode draws a tick for each permission, ticked where the layer allows it, and puts a tick into the layer', async () => {
     const onChange = vi.fn();
     draw(
@@ -79,6 +95,18 @@ describe('PermissionEditor', () => {
     expect(screen.getAllByText(words.permissions.notAllowed)).toHaveLength(8);
     expect(screen.getAllByText(words.permissions.custom)).toHaveLength(2);
     expect(screen.queryByText(words.permissions.inherit, { exact: false })).toBeNull();
+  });
+
+  it('reading draws each permission’s name, state and source and no choice', () => {
+    each({
+      layer: { 'staff.canView': true },
+      from: { department: { name: 'Office', layer: { 'staff.canEdit': true } }, position: null },
+      reading: true,
+    });
+
+    expect(screen.getAllByText(words.permissions.allowed).length).toBeGreaterThan(0);
+    expect(screen.getByText(/Office/)).toBeTruthy();
+    expect(screen.queryAllByRole('radio')).toHaveLength(0);
   });
 
   it('says that a permission granted while the one it needs is refused needs it, in both modes', () => {

@@ -218,31 +218,26 @@ export async function boxFigures(group: Locator): Promise<Locator[]> {
 }
 const FIGURES = 'data-walk-box-figures';
 
-/** A mask for the time stamps of a person's history (`data-testid="history-when"`, `<day> <time>`). The times
- * are the run's own on a stack and one fixed time on the fake, and English writes the day without a leading
- * zero (`4 Nov 2026`, `29 Nov 2026`), so the element's own box is a character wider or narrower from one
- * to the other. The mask is therefore a block of one fixed width laid from each stamp's left edge, drawn as
- * an element of its own over the page, which no layout reads. The width is measured from the stamp's own
- * font: the longest English form, the widest month name and the widest digit in every place, `29 Nov 2026
- * 00:00:00` at its widest. A stamp that wraps, that outruns the block or whose block leaves the page is a
- * red. Call it just before the picture; it replaces its own earlier blocks. */
+/** A mask for the time stamps of a person's history (`data-testid="history-when"`, the time of day alone: the
+ * day is the heading over the rows). The times are the run's own on a stack and one fixed time on the fake, so the
+ * element's own box can be a digit wider or narrower from one to the other. The mask is therefore a block of one
+ * fixed width laid from each stamp's left edge, drawn as an element of its own over the page, which no layout
+ * reads. The width is measured from the stamp's own font: the widest digit in every place, `00:00` at its widest.
+ * A stamp that wraps, that outruns the block or whose block leaves the page is a red. Call it just before the
+ * picture; it replaces its own earlier blocks. */
 export async function historyWhen(page: Page): Promise<Locator[]> {
   await page.getByTestId('history-when').evaluateAll((stamps, attribute) => {
     const doc = document;
     doc.querySelectorAll(`[${attribute}]`).forEach((old) => old.remove());
     const view = doc.defaultView!;
     const context = doc.createElement('canvas').getContext('2d')!;
-    const months = Array.from({ length: 12 }, (_, month) =>
-      new Intl.DateTimeFormat('en-GB', { month: 'short' }).format(new Date(2026, month, 1)),
-    );
     for (const stamp of stamps) {
       const style = view.getComputedStyle(stamp);
       context.font = style.font;
       const wider = (a: string, b: string) =>
         context.measureText(a).width >= context.measureText(b).width ? a : b;
       const digit = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'].reduce(wider);
-      const month = months.reduce(wider);
-      const longest = `${digit}${digit} ${month} ${digit}${digit}${digit}${digit} ${digit}${digit}:${digit}${digit}:${digit}${digit}`;
+      const longest = `${digit}${digit}:${digit}${digit}`;
       const width = Math.ceil(context.measureText(longest).width) + 1;
       const rects = Array.from(stamp.getClientRects());
       if (rects.length !== 1) throw new Error(`a time stamp wraps: ${stamp.textContent}`);

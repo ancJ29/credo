@@ -79,7 +79,11 @@ export const SIZES = {
   avatarRow: 28,
   avatarList: 40,
   avatarPage: 96,
-  avatarPagePhone: 64,
+  avatarPagePhone: 60,
+  /** The height of that tile: a 3×4 portrait, like a staff badge's photo. */
+  avatarPagePhoneHeight: 80,
+  /** The letter on that portrait tile, in px. */
+  avatarLetterPhone: 32,
   /** A confirm dialog's tile at the start of its title row. */
   dialogTile: 40,
   /** The least a list's search box is drawn wide (15rem), so its hint reads and a row of many filters never squeezes it. */
@@ -103,10 +107,16 @@ export const TYPE = {
     tt: 'uppercase',
     c: 'var(--credo-text-muted)',
   },
+  /** A phone row's title (a folded section of a record page): 16 px, semibold, dark, in sentence case. */
+  rowTitle: { size: 'md', fw: WEIGHTS.emphasis },
   /** A section's title: small capitals, bold and wide. */
   sectionLabel: { size: 'xs', fw: WEIGHTS.title, lts: 0.5, tt: 'uppercase' },
   /** A field's label: small capitals, bolder than body, spaced, in grey. */
   fieldLabel: { size: 'xs', fw: WEIGHTS.emphasis, lts: 0.3, tt: 'uppercase', c: 'dimmed' },
+  /** A field's label on a phone: 14 px, sentence case, grey (the value under it is `fieldValuePhone`). */
+  fieldLabelPhone: { size: 'sm', c: 'dimmed' },
+  /** A field's value on a phone: 16 px, dark, the loudest word of an opened section. */
+  fieldValuePhone: { size: 'md', c: 'var(--credo-text)' },
   /** Body text: Mantine's `md` at 400, which a `Text` with no prop already draws. */
   body: {},
   /** Body text, bolder: a name or an amount. */

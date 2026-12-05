@@ -1,7 +1,8 @@
-import { screen, within } from '@testing-library/react';
+import { fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { draw } from '../../../tests/render';
+import { atWidth } from '../../../tests/width';
 import { TONES } from '../../design-system/tokens';
 import { DICTIONARIES } from '../../i18n';
 import { DangerZone } from './DangerZone';
@@ -50,5 +51,20 @@ describe('DangerZone', () => {
     expect(container.querySelectorAll('[data-variant="dashed"]')).toHaveLength(0);
     const button = screen.getByRole('button', { name: 'Delete' });
     expect(button.getAttribute('style') ?? '').not.toContain(TONES.danger);
+  });
+
+  it('keeps each act’s reason line for a screen reader: the framed button on a PC and the whole-row press on a phone are described by it', () => {
+    const described = (name: string) => {
+      const button = screen.getByRole('button', { name, hidden: true });
+      return document.getElementById(button.getAttribute('aria-describedby') ?? '')?.textContent;
+    };
+    const pc = draw(<DangerZone rows={rows(vi.fn(), vi.fn())} />);
+    expect(described('Delete')).toBe('Remove for good');
+    pc.unmount();
+    atWidth('phone');
+    draw(<DangerZone collapsible rows={rows(vi.fn(), vi.fn())} />);
+    fireEvent.click(screen.getByRole('button', { name: words.dangerZone }));
+    expect(described('Lock the account')).toBe('Disable the sign-in');
+    expect(described('Delete')).toBe('Remove for good');
   });
 });

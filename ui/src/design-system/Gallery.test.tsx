@@ -24,6 +24,7 @@ import {
   ROLES,
   SIZES,
   SPACING,
+  TOKENS,
   TONES,
   TYPE,
   WEIGHTS,
@@ -796,7 +797,6 @@ describe('Gallery', () => {
     const panel = bodyOf('A person’s passkeys', false);
     expect(panel.getByRole('heading', { name: en.person.passkeysTitle })).toBeDefined();
     expect(panel.getByText(en.person.passkeysCount).parentElement?.textContent).toContain('2');
-    expect(panel.getByText(en.person.passkeysText.replaceAll('{{name}}', name))).toBeDefined();
     expect(panel.getByRole('button', { name: en.person.passkeysRemoveAll })).toBeDefined();
     expect(panel.queryByRole('button', { name: en.person.passkeysCancel })).toBeNull();
     const theirs = bodyOf('Their removal asked', false);
@@ -1636,6 +1636,27 @@ describe('Gallery', () => {
       expect(onPhone.getByRole('link', { name: en.staff.call })).toBeDefined();
       expect(onPhone.getAllByRole('tab')).toHaveLength(4);
     });
+
+    it('on a phone draws the page as the screen is: folded sections in sentence case, no basic section while reading, the danger row, the code in the code face', () => {
+      openRecordPage();
+      const frame = part().getByTitle<HTMLIFrameElement>('On a phone, at the phone’s width');
+      atWidth('phone');
+      act(() => {
+        fireEvent.load(frame);
+      });
+      const onPhone = within(frame.contentDocument!.body);
+      expect(onPhone.queryByText(en.person.basic)).toBeNull();
+      for (const title of [en.person.contacts, en.person.note, en.parts.dangerZone]) {
+        const head = onPhone.getByRole('button', {
+          name: new RegExp(`^${title}`),
+          expanded: false,
+        });
+        expect(head).toBeDefined();
+        expect(head.textContent).not.toBe(title.toUpperCase());
+      }
+      const code = onPhone.getByText(SAMPLES.en.codeValue);
+      expect(code.style.fontFamily).toBe(TOKENS.codeFace.fontFamily);
+    });
   });
 
   it('11: draws the door card’s sign-in and its scan page’s first view in sentence case', () => {
@@ -1781,8 +1802,11 @@ describe('Gallery', () => {
       pageTitle: 'size 22 px · line height 1.4 · weight 700 · spacing 0 px',
       listTitle: 'size 28 px · line height 1.3 · weight 700 · spacing 0 px',
       groupLabel: 'size 12 px · line height 1.4 · weight 600 · spacing 0.72 px',
+      rowTitle: 'size 16 px · line height 1.55 · weight 600 · spacing 0 px',
       sectionLabel: 'size 12 px · line height 1.4 · weight 700 · spacing 0.5 px',
       fieldLabel: 'size 12 px · line height 1.4 · weight 600 · spacing 0.3 px',
+      fieldLabelPhone: 'size 14 px · line height 1.45 · weight 400 · spacing 0 px',
+      fieldValuePhone: 'size 16 px · line height 1.55 · weight 400 · spacing 0 px',
       body: 'size 16 px · line height 1.55 · weight 400 · spacing 0 px',
       bodyStrong: 'size 16 px · line height 1.55 · weight 600 · spacing 0 px',
       caption: 'size 14 px · line height 1.45 · weight 400 · spacing 0 px',
@@ -2375,7 +2399,7 @@ describe('Gallery', () => {
   });
 
   it('213 case 1: every entry carries one to three use lines and one to three don’t-use lines', () => {
-    expect(ENTRIES).toHaveLength(98);
+    expect(ENTRIES).toHaveLength(99);
     for (const entry of ENTRIES) {
       for (const lines of [entry.useWhen, entry.dontUseWhen]) {
         expect(lines.length, entry.name).toBeGreaterThanOrEqual(1);
@@ -2757,7 +2781,7 @@ describe('Gallery', () => {
 
   it('213 case 17: the parts are the contracts’ parts, none missing and none more', () => {
     // A set that found nothing would quiet the loop below.
-    expect(contractParts.length).toBe(78);
+    expect(contractParts.length).toBe(79);
     expect(GUIDELINE.contracts.map((contract) => contract.part).sort()).toEqual(
       contractParts.map((entry) => entry.name).sort(),
     );
@@ -3757,13 +3781,37 @@ describe('Gallery', () => {
     cleanup();
 
     open(`${BASE}/atoms/fold`);
-    expect(stateNames()).toEqual(['Closed']);
+    expect(stateNames()).toEqual([
+      'Closed',
+      'Open',
+      'A row of a list',
+      'Nothing held',
+      'Held open',
+      'In red',
+    ]);
     const folded = plate('Closed');
     expect(folded.queryByRole('textbox', { name: DICTIONARIES.vi.addPerson.note })).toBeNull();
     fireEvent.click(
       folded.getByRole('button', { name: new RegExp(DICTIONARIES.vi.addPerson.more) }),
     );
     expect(folded.getByLabelText(DICTIONARIES.vi.addPerson.note)).toBeDefined();
+    expect(plate('Open').getByLabelText(DICTIONARIES.vi.addPerson.note)).toBeDefined();
+    const row = plate('A row of a list').getByRole('button', {
+      name: new RegExp(`^${DICTIONARIES.vi.person.contacts}`),
+    });
+    expect(row.getAttribute('aria-expanded')).toBe('false');
+    expect(plate('Nothing held').getByText(DICTIONARIES.vi.person.nothingYet).style.fontStyle).toBe(
+      'italic',
+    );
+    expect(plate('Held open').queryByRole('button')).toBeNull();
+    expect(
+      plate('Held open').getByRole('heading', { name: DICTIONARIES.vi.person.contacts }),
+    ).toBeDefined();
+    expect(
+      plate('In red').getByRole('button', {
+        name: new RegExp(`^${DICTIONARIES.vi.parts.dangerZone}`),
+      }),
+    ).toBeDefined();
     cleanup();
 
     open(`${BASE}/organisms/page-state`);

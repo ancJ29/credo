@@ -11,12 +11,3 @@
   overflow-y: auto;
   padding: 0 0 var(--mantine-spacing-md);
 }
-
-/* The sheet's grab strip is the shared handle's, drawn as it is. */
-.handle {
-  composes: handle from './SheetHandle.module.css';
-}
-
-.grip {
-  composes: grip from './SheetHandle.module.css';
-}

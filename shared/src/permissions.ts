@@ -20,6 +20,17 @@ export const PERMISSIONS = [
 ] as const;
 export type PermissionId = (typeof PERMISSIONS)[number];
 
+type AreaOf<Id extends string> = Id extends `${infer Area}.${string}` ? Area : never;
+/** An area of the catalogue: the id's prefix (`staff`, `orders`). */
+export type PermissionArea = AreaOf<PermissionId>;
+/** The areas of the catalogue, in its order, the one place they are spelled. */
+export const PERMISSION_AREAS = [
+  ...new Set(PERMISSIONS.map((id) => id.split('.')[0] as PermissionArea)),
+];
+/** The permissions of one area, in the catalogue's order. */
+export const permissionsOf = (area: PermissionArea): PermissionId[] =>
+  PERMISSIONS.filter((id) => id.startsWith(`${area}.`));
+
 /** A sparse layer: a permission it does not name takes the layer before's value. */
 export const permissionLayerSchema = z.strictObject(
   Object.fromEntries(PERMISSIONS.map((id) => [id, z.boolean().optional()])) as Record<

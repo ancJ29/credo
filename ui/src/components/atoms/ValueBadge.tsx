@@ -1,4 +1,5 @@
-import { Badge, Group } from '@mantine/core';
+import type { ReactNode } from 'react';
+import { Badge, Group, Stack } from '@mantine/core';
 import { hashFrom, PHONE_QUERY } from '../../design-system/tokens';
 import { useMatches } from '../../useMatches';
 
@@ -23,19 +24,38 @@ export function ValueBadge({ value }: { value: string }) {
   );
 }
 
-/** A head's line under a name: its plain words (a short name, a code) and then the values that are badges, the missing ones left out; the badges wrap onto a second line where they do not fit. */
-export function ValueLine({ text, values }: { text: string; values: (string | null)[] }) {
+/** A head's line under a name: its plain words (a short name, a code) and then the values that are badges, the missing ones left out; the badges wrap onto a second line where they do not fit. With `below` (a phone's head) the badges sit on a line of their own under the words, left-aligned with them and wrapping where they do not fit. */
+export function ValueLine({
+  text,
+  values,
+  below,
+}: {
+  text: ReactNode;
+  values: (string | null)[];
+  below?: boolean;
+}) {
   const shown = values.filter((value): value is string => !!value);
+  const badges = shown.map((value, at) => <ValueBadge key={`${at}-${value}`} value={value} />);
+  if (below) {
+    return (
+      <Stack component="span" gap={4} align="flex-start">
+        {text}
+        {badges.length > 0 && (
+          <Group component="span" gap={6} wrap="wrap">
+            {badges}
+          </Group>
+        )}
+      </Stack>
+    );
+  }
   return (
     <Group component="span" gap={6} wrap="wrap" display="inline-flex">
       {text}
-      {shown.map((value, at) => (
-        <ValueBadge key={`${at}-${value}`} value={value} />
-      ))}
+      {badges}
     </Group>
   );
 }
 
-/** A head's line, or nothing where there is nothing to show (no words and no value), so a head draws no empty line under a name. */
-export const valueLine = (text: string, values: (string | null)[]) =>
-  text || values.some(Boolean) ? <ValueLine text={text} values={values} /> : null;
+/** A head's line, or nothing where there is nothing to show (no words and no value), so a head draws no empty line under a name; `below` as `ValueLine`'s. */
+export const valueLine = (text: ReactNode, values: (string | null)[], below?: boolean) =>
+  text || values.some(Boolean) ? <ValueLine text={text} values={values} below={below} /> : null;

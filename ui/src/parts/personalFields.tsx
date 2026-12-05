@@ -143,6 +143,9 @@ type Props = {
   record?: boolean;
   /** Whether the card sits inside a frame already (the add form's fold): drawn plain, so there is one frame. */
   plain?: boolean;
+  /** Whether, on a phone, the card folds under its title (a record's page); `open` holds it open. */
+  collapsible?: boolean;
+  open?: boolean;
 };
 
 /** The personal information card of a person's page and of the add form, for whoever may see it:
@@ -157,6 +160,8 @@ export function PersonalCard({
   onChange,
   record,
   plain,
+  collapsible,
+  open,
 }: Props) {
   const { t } = useTranslation();
   const input = (key: Key, error: ErrorWord, type?: 'date') => (
@@ -174,6 +179,8 @@ export function PersonalCard({
     <SectionCard
       record={record}
       plain={plain}
+      collapsible={collapsible}
+      open={open}
       icon={<IconId size={14} />}
       title={t('fields.personalCard')}
     >

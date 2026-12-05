@@ -3,6 +3,7 @@ import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { draw } from '../../../tests/render';
+import { atWidth } from '../../../tests/width';
 import { SIZES } from '../../design-system/tokens';
 import { DICTIONARIES } from '../../i18n';
 import { PersonAvatar } from './PersonAvatar';
@@ -72,5 +73,16 @@ describe('PersonAvatar', () => {
 
     const camera = screen.getByRole('button', { name: DICTIONARIES.en.person.photoChange });
     expect(camera.className).toContain('camera');
+  });
+
+  it('draws its letter at the size table’s portrait letter on a phone’s page, and at the default elsewhere', () => {
+    atWidth('phone');
+    const phone = draw(<PersonAvatar name="An" letters="A" place="page" />);
+    const letter = () => document.querySelector('.mantine-Avatar-placeholder') as HTMLElement;
+    expect(letter().getAttribute('style') ?? '').toContain(`${SIZES.avatarLetterPhone}px`);
+    phone.unmount();
+    atWidth('wide');
+    draw(<PersonAvatar name="An" letters="A" place="page" />);
+    expect(letter().getAttribute('style') ?? '').not.toContain(`${SIZES.avatarLetterPhone}px`);
   });
 });
