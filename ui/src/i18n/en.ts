@@ -175,6 +175,9 @@ export const en = {
         "A settings file replaces the company's current settings, once you've seen what changes.",
       field: 'Settings file (.json)',
       pcOnly: 'Importing a settings file works on a computer only.',
+      conflict:
+        "Someone else saved the company's settings first. The table now compares the file with the latest settings; nothing was saved.",
+      saveFailed: "Couldn't save. The file is still here; please try again.",
       colSetting: 'Setting',
       colNow: 'Now',
       colFile: 'In the file',
@@ -340,7 +343,7 @@ export const en = {
     companySettings: 'Company settings',
     companyTitle: '{{name}} · {{code}}',
     companyIntro:
-      'What credo sets for this company; each group is saved on its own. Its brand, languages, departments and positions are set by its root.',
+      'What credo sets for this company; each group is saved on its own. Its root sets its brand, languages, departments and positions; the brand and languages can also be imported here from a settings file.',
     sectionSignIn: 'Sign-in',
     sectionStaff: 'Staff',
     sectionStorage: 'Storage',

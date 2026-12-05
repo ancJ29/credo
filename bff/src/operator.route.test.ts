@@ -450,7 +450,7 @@ describe('The operator never reads or changes a client, never sees a root’s pa
         '│       ├── /root-password (POST)',
         '│       ├── /staff-switches (GET, HEAD, PUT)',
         '│       ├── /sign-in-methods (GET, HEAD, PUT)',
-        '│       ├── /settings (GET, HEAD)',
+        '│       ├── /settings (GET, HEAD, PUT)',
         '│       └── /move (POST)',
         '├── /api/operator/operators (GET, HEAD, POST)',
         '│   └── /:id (DELETE)',

@@ -87,6 +87,13 @@ function valueWords(t: TFunction, setting: keyof TenantConfig, config: TenantCon
   );
 }
 
+/** The settings a file would change in these, in the settings' own order: those whose value differs. */
+export function changedSettings(config: TenantConfig, file: TenantConfig): (keyof TenantConfig)[] {
+  return (Object.keys(FIELD_WORDS) as (keyof TenantConfig)[]).filter(
+    (setting) => !sameValue(config[setting], file[setting]),
+  );
+}
+
 /** What a file read would change in these settings: a line when nothing, else the settings that differ, now beside the file's, with a warning first when the file came from another company. */
 function Changes({
   read,
@@ -98,9 +105,7 @@ function Changes({
   code: string;
 }) {
   const { t } = useTranslation();
-  const changed = (Object.keys(FIELD_WORDS) as (keyof TenantConfig)[]).filter(
-    (setting) => !sameValue(config[setting], read.settings[setting]),
-  );
+  const changed = changedSettings(config, read.settings);
   return (
     <Stack gap="md">
       {read.company !== code && (

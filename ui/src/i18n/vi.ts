@@ -174,6 +174,9 @@ export const vi: Dictionary = {
         'Tệp cài đặt sẽ thay các cài đặt hiện tại của công ty, sau khi bạn xem những gì thay đổi.',
       field: 'Tệp cài đặt (.json)',
       pcOnly: 'Nhập tệp cài đặt chỉ dùng được trên máy tính.',
+      conflict:
+        'Cài đặt của công ty vừa được người khác lưu. Bảng đã so tệp với cài đặt mới nhất; chưa có gì được lưu.',
+      saveFailed: 'Chưa lưu được. Tệp vẫn còn đây; hãy thử lại.',
       colSetting: 'Cài đặt',
       colNow: 'Hiện tại',
       colFile: 'Trong tệp',
@@ -339,7 +342,7 @@ export const vi: Dictionary = {
     companySettings: 'Cài đặt công ty',
     companyTitle: '{{name}} · {{code}}',
     companyIntro:
-      'Những gì credo đặt cho công ty này; mỗi nhóm lưu riêng. Thương hiệu, ngôn ngữ, phòng ban và vị trí do tài khoản root của công ty tự đặt.',
+      'Những gì credo đặt cho công ty này; mỗi nhóm lưu riêng. Thương hiệu, ngôn ngữ, phòng ban và vị trí do tài khoản root của công ty tự đặt; thương hiệu và ngôn ngữ cũng có thể nhập từ tệp cài đặt ở đây.',
     sectionSignIn: 'Đăng nhập',
     sectionStaff: 'Nhân viên',
     sectionStorage: 'Lưu trữ',

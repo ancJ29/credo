@@ -1,14 +1,15 @@
 import { type ConfigDoc, settingsFileOf } from '@credo/shared';
 import { DEMO_CODE, DEMO_CONFIG } from '@credo/shared/demo';
-import { screen, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { openApp } from '../../../tests/open';
 import { ApiError } from '../../api';
 import { paletteOfColour } from '../../design-system/palettes';
 import { demoImportFile } from '../../importDemo';
 import { DICTIONARIES } from '../../i18n';
 import { saveAs } from '../../saveAs';
+import { SAVED_SHOWN_MS } from '../../settingsGroups';
 
 vi.mock('../../saveAs', () => ({ saveAs: vi.fn() }));
 
@@ -40,7 +41,9 @@ describe('a client’s settings as a file, for the operator', () => {
       }),
     ).toBeTruthy();
     expect(
-      screen.getByText(words.operator.settingsFileIntro.replaceAll('{{name}}', NAME)),
+      screen.getByText(
+        `${words.operator.settingsFileIntro.replaceAll('{{name}}', NAME)} ${words.settings.savesWithBar}`,
+      ),
     ).toBeTruthy();
     expect(
       screen
@@ -319,6 +322,132 @@ describe('a client’s settings as a file, for the operator', () => {
       expect(download.closest('[data-testid="settings-file-field"]')).toBeNull();
       expect(download.closest('[data-testid="settings-file-note"]')).toBeNull();
       expect(screen.getByText(file.importLine) && screen.getByText(file.importTitle)).toBeTruthy();
+    });
+  });
+
+  describe('the save', () => {
+    afterEach(() => vi.useRealTimers());
+    const bar = () => screen.queryByTestId('save-bar');
+    const save = () => screen.getByRole('button', { name: words.settings.save });
+    const undo = () => within(bar()!).getByRole('button', { name: words.settings.undo });
+
+    it('A file read shows the save bar naming the settings that differ, in the settings’ order', async () => {
+      open();
+      expect(bar()).toBeNull();
+
+      await choose(await demoImportFile('en', 'settings'));
+
+      expect(
+        within(await screen.findByTestId('save-bar')).getByText(
+          words.settings.dirtyMany
+            .replace('{{count}}', '3')
+            .replace(
+              '{{fields}}',
+              `${words.settings.name}, ${words.settings.description}, ${words.settings.colourBrand}`,
+            ),
+        ),
+      ).toBeTruthy();
+    });
+
+    it('Save sends the file’s settings whole, once, with the version read; saved, “Saved” stands by the title, the file is cleared and the mark fades', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      const { api } = open();
+      const doc = (await api.getClientSettings.mock.results[0]?.value) as ConfigDoc | undefined;
+      await choose(demoFile({ name: '  Hoa Sen Mới  ', colour: '#2f7d6d' }));
+      await screen.findByTestId('save-bar');
+
+      await userEvent.click(save());
+
+      expect((await screen.findByRole('status')).textContent).toBe(words.settings.savedMark);
+      expect(api.setClientSettings).toHaveBeenCalledOnce();
+      expect(api.setClientSettings).toHaveBeenCalledWith(DEMO_CODE, {
+        config: { ...DEMO_CONFIG, name: '  Hoa Sen Mới  ', colour: '#2f7d6d' },
+        version: expect.any(String),
+      });
+      expect(api.setClientSettings.mock.calls[0]?.[1].version).toBe(doc?.version);
+      expect(bar()).toBeNull();
+      expect(screen.queryByRole('table')).toBeNull();
+      // The file field starts empty again, and the client's settings are the saved ones.
+      expect(field().files).toHaveLength(0);
+      expect((await api.getClientSettings(DEMO_CODE)).config.colour).toBe('#2f7d6d');
+      act(() => void vi.advanceTimersByTime(SAVED_SHOWN_MS + 100));
+      await waitFor(() => expect(screen.queryByRole('status')).toBeNull());
+    });
+
+    it('Undo drops the file and what it would change, saving nothing; the copy’s acts never submit the form', async () => {
+      const { api } = open();
+      await choose(await demoImportFile('en', 'settings'));
+      await screen.findByTestId('save-bar');
+
+      await userEvent.click(undo());
+
+      expect(bar()).toBeNull();
+      expect(screen.queryByRole('table')).toBeNull();
+      expect(field().files).toHaveLength(0);
+      await userEvent.click(screen.getByRole('button', { name: file.download }));
+      expect(api.setClientSettings).not.toHaveBeenCalled();
+    });
+
+    it('A save over newer settings says so, the table compares the file with them, and the next Save sends their version', async () => {
+      const newer = { ...DEMO_CONFIG, colour: '#2f7d6d' };
+      const { api } = open({
+        override: (spied) =>
+          spied.setClientSettings.mockResolvedValueOnce({
+            kind: 'conflict',
+            current: { config: newer, version: 'v9', pictures: {} } as unknown as ConfigDoc,
+          }),
+      });
+      await choose(demoFile({ colour: '#9e2d20' }));
+      await screen.findByTestId('save-bar');
+
+      await userEvent.click(save());
+
+      expect(await screen.findByText(file.conflict)).toBeTruthy();
+      const row = within(screen.getByRole('table')).getAllByRole('row')[1]!;
+      expect(within(row).getAllByRole('cell')[1]?.textContent).toContain('#2f7d6d');
+      expect(bar()).not.toBeNull();
+
+      await userEvent.click(save());
+
+      await waitFor(() => expect(api.setClientSettings).toHaveBeenCalledTimes(2));
+      expect(api.setClientSettings.mock.calls[1]?.[1].version).toBe('v9');
+    });
+
+    it('A failed save says so and keeps the file, a 400 included; a 401 opens the prompt', async () => {
+      const { api } = open({
+        override: (spied) =>
+          spied.setClientSettings
+            .mockRejectedValueOnce(new ApiError(400))
+            .mockRejectedValueOnce(new ApiError(401)),
+      });
+      await choose(demoFile({ colour: '#9e2d20' }));
+      await screen.findByTestId('save-bar');
+
+      await userEvent.click(save());
+      expect(await screen.findByText(file.saveFailed)).toBeTruthy();
+      expect(bar()).not.toBeNull();
+      expect(screen.getByRole('table')).toBeTruthy();
+
+      await userEvent.click(save());
+      expect(await screen.findByRole('dialog', { name: words.passkey.endedTitle })).toBeTruthy();
+      expect(api.setClientSettings).toHaveBeenCalledTimes(2);
+    });
+
+    it('A refused file, or one with nothing to change, shows no save bar; a submit with no file sends nothing', async () => {
+      const { api } = open();
+
+      await choose(textFile('nope'));
+      await screen.findByText(file.notJson);
+      expect(bar()).toBeNull();
+
+      await choose(demoFile({}));
+      await screen.findByText(file.same);
+      expect(bar()).toBeNull();
+
+      await choose(textFile('nope'));
+      await screen.findByText(file.notJson);
+      fireEvent.submit(field().closest('form')!);
+      expect(api.setClientSettings).not.toHaveBeenCalled();
     });
   });
 });

@@ -279,6 +279,40 @@ describe('the API client', () => {
     expect(headersOf(calls[0]).get('x-auth-id')).toBe('device-0001.operator');
   });
 
+  it('A client’s settings are saved over the version read at the client’s route; a 409 is a result holding the settings now, and a 409 without them, a refusal or a wrong shape is an error', async () => {
+    const next = { ...config, name: 'Hoa Sen Mới' };
+    const { calls, api } = fake(
+      json({ ...doc, config: next, version: 'v2' }),
+      json({ error: 'Conflict', current: doc }, 409),
+      json({ error: 'Conflict' }, 409),
+      json({}, 400),
+      new Error('offline'),
+    );
+
+    expect(await api.setClientSettings('binh-an', { config: next, version: 'v1' })).toMatchObject({
+      kind: 'saved',
+      doc: { config: next, version: 'v2' },
+    });
+    expect(await api.setClientSettings('binh-an', { config: next, version: 'v0' })).toMatchObject({
+      kind: 'conflict',
+      current: doc,
+    });
+    await expect(
+      api.setClientSettings('binh-an', { config: next, version: 'v0' }),
+    ).rejects.toMatchObject({ status: 409 });
+    await expect(
+      api.setClientSettings('binh-an', { config: next, version: 'v0' }),
+    ).rejects.toMatchObject({ status: 400 });
+    await expect(
+      api.setClientSettings('binh-an', { config: next, version: 'v0' }),
+    ).rejects.toMatchObject({ status: null });
+    expect(calls[0]?.path).toBe('/api/operator/clients/binh-an/settings');
+    expect(calls[0]?.init.method).toBe('PUT');
+    expect(JSON.parse(calls[0]?.init.body as string)).toEqual({ config: next, version: 'v1' });
+    expect(headersOf(calls[0]).has('x-client-code')).toBe(false);
+    expect(headersOf(calls[0]).get('x-auth-id')).toBe('device-0001.operator');
+  });
+
   it('A client’s staff switches are read and saved with the operator’s handle and no client code; a 409 is a result holding the switches as now, and a refusal or a wrong shape is an error', async () => {
     const off = {
       avatar: false,

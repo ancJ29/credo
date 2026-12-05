@@ -16,7 +16,7 @@ const card = async (name: string) =>
   (await screen.findByText(name, { selector: 'p' })).closest('a') as HTMLAnchorElement;
 
 describe('one company’s settings, for the operator', () => {
-  it('names the company and its code over the intro that leaves the rest to its root, with the way back above', async () => {
+  it('names the company and its code over the intro that says its brand and languages may also be imported from a settings file, with the way back above', async () => {
     open();
 
     expect(
