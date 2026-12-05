@@ -5,7 +5,7 @@ import {
   type ConfigDoc,
 } from '@credo/shared';
 import { Stack } from '@mantine/core';
-import { type SubmitEvent, useState } from 'react';
+import { type SubmitEvent, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router';
 import { ActionButton } from '../../components/atoms/ActionButton';
@@ -40,9 +40,7 @@ async function readChosen(file: File): Promise<ChosenRead> {
   }
   let text: string;
   try {
-    text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(
-      await file.arrayBuffer(),
-    );
+    text = new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer());
   } catch {
     return { kind: 'refused', problems: [{ kind: 'not-json' }] };
   }
@@ -66,11 +64,20 @@ function SettingsFileForm({ api, client, first, onSignedOut }: FormProps) {
   const changed = file
     ? changedSettings(doc.config, file).map((setting) => t(FIELD_WORDS[setting]))
     : [];
+  /** The file chosen last: a read that ends after another choice is not of it and is dropped. */
+  const chosenLast = useRef<File | null>(null);
   const choose = (chosen: File | null) => {
+    chosenLast.current = chosen;
+    setOutcome(null);
     if (chosen === null) setRead(null);
-    else void readChosen(chosen).then(setRead);
+    else
+      void readChosen(chosen).then((result) => {
+        if (chosenLast.current === chosen) setRead(result);
+      });
   };
   const drop = () => {
+    chosenLast.current = null;
+    setOutcome(null);
     setRead(null);
     setCleared((count) => count + 1);
   };
@@ -99,7 +106,7 @@ function SettingsFileForm({ api, client, first, onSignedOut }: FormProps) {
   return (
     <TicksPage
       title={t('operator.settingsFileTitle', { name: client.name })}
-      intro={`${t('operator.settingsFileIntro', { name: client.name })} ${t('settings.savesWithBar')}`}
+      intro={t('operator.settingsFileIntro', { name: client.name })}
       back={{ href: companyAddress(client.code), children: client.name }}
       saved={outcome === 'saved'}
       message={

@@ -41,10 +41,9 @@ describe('a client’s settings as a file, for the operator', () => {
       }),
     ).toBeTruthy();
     expect(
-      screen.getByText(
-        `${words.operator.settingsFileIntro.replaceAll('{{name}}', NAME)} ${words.settings.savesWithBar}`,
-      ),
+      screen.getByText(words.operator.settingsFileIntro.replaceAll('{{name}}', NAME)),
     ).toBeTruthy();
+    expect(screen.queryByText(words.settings.savesWithBar, { exact: false })).toBeNull();
     expect(
       screen
         .getAllByRole('link', { name: NAME })
@@ -133,9 +132,91 @@ describe('a client’s settings as a file, for the operator', () => {
       await choose(textFile('{ not json'));
       expect(await screen.findByText(file.notJson)).toBeTruthy();
 
-      await choose(new File([new Uint8Array([0x7b, 0xff, 0xfe, 0x7d])], 'bytes.json'));
+      await choose(textFile('{ not json again'));
       expect(await screen.findAllByText(file.notJson)).toHaveLength(1);
       expect(screen.getByText(file.problems)).toBeTruthy();
+    });
+
+    it('A whole settings file that is not UTF-8 (a name with one Latin-1 byte) is not read as a changed name', async () => {
+      open();
+      const bytes = new TextEncoder().encode(
+        settingsFileOf({ ...DEMO_CONFIG, name: 'Minh PhAt' }, DEMO_CODE),
+      );
+      bytes[new TextDecoder().decode(bytes).indexOf('PhAt') + 3] = 0xe1;
+
+      await choose(new File([bytes], 'latin1.json'));
+
+      expect(await screen.findByText(file.notJson)).toBeTruthy();
+      expect(screen.queryByRole('table')).toBeNull();
+      expect(screen.queryByText(file.same)).toBeNull();
+    });
+
+    it('A copy saved with a byte-order mark before it reads as the copy', async () => {
+      open();
+
+      await choose(textFile(`\uFEFF${settingsFileOf(DEMO_CONFIG, DEMO_CODE)}`));
+
+      expect(await screen.findByText(file.same)).toBeTruthy();
+      expect(screen.queryByText(file.notJson)).toBeNull();
+    });
+
+    it('A formatted name or a description that is no text, and a name that is none, are told so, not as too long or empty', async () => {
+      open();
+
+      await choose(
+        textFile(
+          JSON.stringify({
+            format: 'credo-settings',
+            version: 1,
+            company: DEMO_CODE,
+            settings: { ...DEMO_CONFIG, name: 5, formattedName: null, description: 7 },
+          }),
+        ),
+      );
+
+      for (const setting of [
+        words.settings.name,
+        words.settings.formattedName,
+        words.settings.description,
+      ]) {
+        expect(await screen.findByText(file.text.replace('{{setting}}', setting))).toBeTruthy();
+      }
+      expect(screen.queryByText(file.empty.replace('{{setting}}', words.settings.name))).toBeNull();
+    });
+
+    it('A read that ends after another file was chosen, or the field cleared, is dropped', async () => {
+      open();
+      await screen.findByRole('heading', { level: 2 });
+      const slow = (text: string) => {
+        let release = () => {};
+        const held = new Promise<void>((resolve) => (release = resolve));
+        const chosen = textFile(text);
+        const bytes = chosen.arrayBuffer.bind(chosen);
+        chosen.arrayBuffer = async () => {
+          await held;
+          return bytes();
+        };
+        return { chosen, release };
+      };
+      const first = slow(settingsFileOf({ ...DEMO_CONFIG, colour: '#123456' }, DEMO_CODE));
+      const second = slow(settingsFileOf({ ...DEMO_CONFIG, colour: '#9e2d20' }, DEMO_CODE));
+
+      await userEvent.upload(field(), first.chosen);
+      await userEvent.upload(field(), second.chosen);
+      second.release();
+      expect(await screen.findByRole('table')).toBeTruthy();
+      first.release();
+      await act(async () => {});
+      expect(screen.queryByText('#123456', { exact: false })).toBeNull();
+      expect(screen.getByText('#9e2d20', { exact: false })).toBeTruthy();
+
+      const third = slow('{ late');
+      await userEvent.upload(field(), third.chosen);
+      await userEvent.upload(field(), []);
+      third.release();
+      await act(async () => {});
+      expect(screen.queryByText(file.notJson)).toBeNull();
+      expect(screen.queryByRole('table')).toBeNull();
     });
 
     it('A chosen file is read at once; a refused one lists its problems, one a line, in the settings’ own words', async () => {
@@ -242,7 +323,7 @@ describe('a client’s settings as a file, for the operator', () => {
         ],
       ]);
       expect(screen.getByText(file.blank).tagName).toBe('SPAN');
-      expect(screen.getByText(file.blank).getAttribute('style') ?? '').toBeDefined();
+      expect(screen.getByText(file.blank).style.fontStyle).toBe('italic');
     });
 
     it('A switch is Yes or No, the languages are named, a formatted name is shown as its text and a colour that is no palette’s is its code', async () => {
@@ -352,7 +433,7 @@ describe('a client’s settings as a file, for the operator', () => {
     it('Save sends the file’s settings whole, once, with the version read; saved, “Saved” stands by the title, the file is cleared and the mark fades', async () => {
       vi.useFakeTimers({ shouldAdvanceTime: true });
       const { api } = open();
-      await choose(demoFile({ name: 'Hoa Sen Mới', colour: '#2f7d6d' }));
+      await choose(demoFile({ name: 'Hoa Sen Mới' }));
       await screen.findByTestId('save-bar');
       const doc = (await api.getClientSettings.mock.results[0]?.value) as ConfigDoc;
 
@@ -361,14 +442,14 @@ describe('a client’s settings as a file, for the operator', () => {
       expect((await screen.findByRole('status')).textContent).toBe(words.settings.savedMark);
       expect(api.setClientSettings).toHaveBeenCalledOnce();
       expect(api.setClientSettings).toHaveBeenCalledWith(DEMO_CODE, {
-        config: { ...DEMO_CONFIG, name: 'Hoa Sen Mới', colour: '#2f7d6d' },
+        config: { ...DEMO_CONFIG, name: 'Hoa Sen Mới' },
         version: doc.version,
       });
       expect(bar()).toBeNull();
       expect(screen.queryByRole('table')).toBeNull();
       // The file field starts empty again, and the client's settings are the saved ones.
       expect(field().files).toHaveLength(0);
-      expect((await api.getClientSettings(DEMO_CODE)).config.colour).toBe('#2f7d6d');
+      expect((await api.getClientSettings(DEMO_CODE)).config.name).toBe('Hoa Sen Mới');
       act(() => void vi.advanceTimersByTime(SAVED_SHOWN_MS + 100));
       await waitFor(() => expect(screen.queryByRole('status')).toBeNull());
     });
@@ -377,18 +458,22 @@ describe('a client’s settings as a file, for the operator', () => {
       const { api } = open();
       await choose(await demoImportFile('en', 'settings'));
       await screen.findByTestId('save-bar');
+      await userEvent.click(screen.getByRole('button', { name: file.download }));
+      await userEvent.click(
+        screen.getByRole('button', { name: `${file.copy}: ${file.copyAbout}` }),
+      );
+      expect(api.setClientSettings).not.toHaveBeenCalled();
 
       await userEvent.click(undo());
 
       expect(bar()).toBeNull();
       expect(screen.queryByRole('table')).toBeNull();
       expect(field().files).toHaveLength(0);
-      await userEvent.click(screen.getByRole('button', { name: file.download }));
       expect(api.setClientSettings).not.toHaveBeenCalled();
     });
 
     it('A save over newer settings says so, the table compares the file with them, and the next Save sends their version', async () => {
-      const newer = { ...DEMO_CONFIG, colour: '#2f7d6d' };
+      const newer = { ...DEMO_CONFIG, colour: '#123456' };
       const { api } = open({
         override: (spied) =>
           spied.setClientSettings.mockResolvedValueOnce({
@@ -403,7 +488,7 @@ describe('a client’s settings as a file, for the operator', () => {
 
       expect(await screen.findByText(file.conflict)).toBeTruthy();
       const row = within(screen.getByRole('table')).getAllByRole('row')[1];
-      expect(within(row).getAllByRole('cell')[1]?.textContent).toContain('#2f7d6d');
+      expect(within(row).getAllByRole('cell')[1]?.textContent).toContain('#123456');
       expect(bar()).not.toBeNull();
 
       await userEvent.click(save());
@@ -430,6 +515,33 @@ describe('a client’s settings as a file, for the operator', () => {
       await userEvent.click(save());
       expect(await screen.findByRole('dialog', { name: words.passkey.endedTitle })).toBeTruthy();
       expect(api.setClientSettings).toHaveBeenCalledTimes(2);
+    });
+
+    it('After a failed save, Undo and a new choice leave no “couldn’t save” over no file or another one', async () => {
+      open({
+        override: (spied) =>
+          spied.setClientSettings
+            .mockRejectedValueOnce(new ApiError(500))
+            .mockRejectedValueOnce(new ApiError(500)),
+      });
+      await choose(demoFile({ colour: '#9e2d20' }));
+      await screen.findByTestId('save-bar');
+      await userEvent.click(save());
+      expect(await screen.findByText(file.saveFailed)).toBeTruthy();
+
+      await userEvent.click(undo());
+
+      expect(screen.queryByText(file.saveFailed)).toBeNull();
+
+      await choose(demoFile({ colour: '#9e2d20' }));
+      await screen.findByTestId('save-bar');
+      await userEvent.click(save());
+      expect(await screen.findByText(file.saveFailed)).toBeTruthy();
+
+      await choose(demoFile({ colour: '#123456' }));
+
+      await screen.findByRole('table');
+      expect(screen.queryByText(file.saveFailed)).toBeNull();
     });
 
     it('A refused file, or one with nothing to change, shows no save bar; a submit with no file sends nothing', async () => {
