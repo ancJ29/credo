@@ -1767,6 +1767,8 @@ describe('Gallery', () => {
       groupLabel: 'size 12 px · line height 1.4 · weight 600 · spacing 0.72 px',
       sectionLabel: 'size 12 px · line height 1.4 · weight 700 · spacing 0.5 px',
       fieldLabel: 'size 12 px · line height 1.4 · weight 600 · spacing 0.3 px',
+      fieldLabelPhone: 'size 14 px · line height 1.45 · weight 400 · spacing 0 px',
+      fieldValuePhone: 'size 16 px · line height 1.55 · weight 400 · spacing 0 px',
       body: 'size 16 px · line height 1.55 · weight 400 · spacing 0 px',
       bodyStrong: 'size 16 px · line height 1.55 · weight 600 · spacing 0 px',
       caption: 'size 14 px · line height 1.45 · weight 400 · spacing 0 px',

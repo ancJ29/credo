@@ -107,6 +107,10 @@ export const TYPE = {
   sectionLabel: { size: 'xs', fw: WEIGHTS.title, lts: 0.5, tt: 'uppercase' },
   /** A field's label: small capitals, bolder than body, spaced, in grey. */
   fieldLabel: { size: 'xs', fw: WEIGHTS.emphasis, lts: 0.3, tt: 'uppercase', c: 'dimmed' },
+  /** A field's label on a phone: 14 px, sentence case, grey (the value under it is `fieldValuePhone`). */
+  fieldLabelPhone: { size: 'sm', c: 'dimmed' },
+  /** A field's value on a phone: 16 px, dark, the loudest word of an opened section. */
+  fieldValuePhone: { size: 'md', c: 'var(--credo-text)' },
   /** Body text: Mantine's `md` at 400, which a `Text` with no prop already draws. */
   body: {},
   /** Body text, bolder: a name or an amount. */
