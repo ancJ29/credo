@@ -136,17 +136,28 @@ describe('credo’s operator saves a client’s settings', () => {
     const t = await setup();
     const { was, config } = await withNew(t);
     const before = await t.records();
-    const bad: Array<[string, object]> = [
-      ['name', { ...config, name: '' }],
-      ['colour', { ...config, colour: 'green' }],
-      ['languages', { ...config, languages: ['vi', 'vi'] }],
-      ['defaultLanguage', { ...config, languages: ['vi'], defaultLanguage: 'en' }],
-      ['nothing', { ...config, nothing: 1 }],
+    // The setting each refused value is named by in the reply's details: the schema's own path.
+    const bad: Array<[string, object, string]> = [
+      ['name', { ...config, name: '' }, 'config.name'],
+      ['colour', { ...config, colour: 'green' }, 'config.colour'],
+      ['languages', { ...config, languages: ['vi', 'vi'] }, 'config.languages'],
+      [
+        'defaultLanguage',
+        { ...config, languages: ['vi'], defaultLanguage: 'en' },
+        'config.languages',
+      ],
+      ['nothing', { ...config, nothing: 1 }, 'config'],
     ];
 
-    for (const [field, body] of bad) {
+    for (const [field, body, path] of bad) {
       const refused = await t.put({ config: body, version: was.version });
       expect(refused.statusCode, field).toBe(400);
+      const { details } = refused.json<{ details: string }>();
+      expect(details, field).toContain(`${path}: `);
+      for (const other of ['name', 'colour']) {
+        if (other !== field) expect(details, field).not.toContain(`config.${other}: `);
+      }
+      if (field === 'nothing') expect(details).toContain('nothing');
     }
     expect((await t.put({ config, version: 'not-a-tag' })).statusCode).toBe(400);
     expect((await t.put({ config })).statusCode).toBe(400);
