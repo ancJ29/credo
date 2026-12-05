@@ -647,8 +647,8 @@ watch_guard() {
   must "$1" "AlarmBox does not read this stack's box StatusCheckFailed" \
     '.Resources.AlarmBox.Properties | .Namespace == "AWS/EC2" and .MetricName == "StatusCheckFailed" and .Dimensions == [{"Name":"InstanceId","Value":{"Ref":"Box"}}]'
   # case 19 of docs/plans/2026-11-18-ridge-night-stop.md: a stopped box reports nothing, and the alarm keeps its state through it
-  must "$1" "AlarmBox does not count three minutes of failed reports as down, or does not keep its state through missing data (a stopped box reports none)" \
-    '.Resources.AlarmBox.Properties | .Period == 60 and .EvaluationPeriods == 3 and .Threshold == 1 and .TreatMissingData == "ignore"'
+  must "$1" "AlarmBox does not count three minutes of failed reports as down, or does not keep its state through missing data with the night on, and read it as down with the night off (a stopped box reports none)" \
+    '.Resources.AlarmBox.Properties | .Period == 60 and .EvaluationPeriods == 3 and .Threshold == 1 and .TreatMissingData == {"Fn::If":["HasNight","ignore","breaching"]}'
   # row 5: with no Slack IDs the topic and the four alarms stay, the channel and its role go
   must "$1" "HasSlack is not both IDs given" \
     '.Conditions.HasSlack == {"Fn::And":[{"Fn::Not":[{"Fn::Equals":[{"Ref":"SlackWorkspaceId"},"none"]}]},{"Fn::Not":[{"Fn::Equals":[{"Ref":"SlackChannelId"},"none"]}]}]}'
@@ -695,8 +695,12 @@ refuses "  a box alarm on another instance is refused (row 4)" "AlarmBox does no
   watch_guard "$(mut '.Resources.AlarmBox.Properties.Dimensions[0].Value = "i-0123456789abcdef0"')"
 refuses "  a box alarm that reads missing data as normal is refused (row 4)" "AlarmBox does not count three minutes" \
   watch_guard "$(mut '.Resources.AlarmBox.Properties.TreatMissingData = "notBreaching"')"
-refuses "  a box alarm that reads missing data as down, so each night's stop sends a message, is refused (case 19)" "keep its state through missing data" \
+refuses "  a box alarm that reads missing data as down even with the night on, so each night's stop sends a message, is refused (case 19)" "keep its state through missing data" \
   watch_guard "$(mut '.Resources.AlarmBox.Properties.TreatMissingData = "breaching"')"
+refuses "  a box alarm that ignores missing data even with the night off, so a box stopped or gone raises nothing, is refused (case 19)" "keep its state through missing data" \
+  watch_guard "$(mut '.Resources.AlarmBox.Properties.TreatMissingData = {"Fn::If":["HasNight","ignore","ignore"]}')"
+refuses "  a box alarm that reads missing data as down with the night on and off both, is refused (case 19)" "keep its state through missing data" \
+  watch_guard "$(mut '.Resources.AlarmBox.Properties.TreatMissingData = {"Fn::If":["HasNight","breaching","breaching"]}')"
 refuses "  a fifth resource beside the start alarm acting on the topic is refused" "the start alarm and the channel acts on Alerts" \
   watch_guard "$(mut '.Resources.AlarmNight2 = {"Type":"AWS::CloudWatch::Alarm","Properties":{"AlarmActions":[{"Ref":"Alerts"}]}}')"
 refuses "  a channel made with no Slack IDs is refused (row 5)" "the channel and its role are not both held to HasSlack" \
@@ -1178,6 +1182,30 @@ refuses "  a start alarm that counts no start as a failure is refused (case 20)"
 refuses "  a start alarm that sends to a second topic is refused (case 20)" "to Alerts alone" night_guard "$(mut '.Resources.AlarmStart.Properties.AlarmActions += [{"Ref":"Other"}]')"
 # shellcheck disable=SC2016 # jq program, in single quotes
 refuses "  a start alarm on another group than the schedule's is refused (case 20)" "does not read this stack's night group" night_guard "$(mut '.Resources.AlarmStart.Properties.Dimensions[0].Value = {"Fn::Sub":"credo-${Env}-other"}')"
+
+# later 2 of the 2026-12-05 evening review: switching the night off removes what HasNight holds, and the fence refuses each id unless it
+# is named; the runbook and stack.sh's header name each as `--take <id>`, read here from the template's own logical ids (the four
+# of the home box, and the loop's start schedule as MoreBoxStart<name>), so a resource added to the switch is red until they say it.
+# night_flags → the ids the switch holds, one a line (MoreBoxStart<name> for the loop's)
+night_flags() {
+  jq -r '(.Resources | to_entries[] | select(.value | type == "object" and .Condition == "HasNight") | .key),
+    (.Resources["Fn::ForEach::Boxes"][2] | to_entries[] | select(.value.Condition == "HasMoreNight") | .key | sub("\\$\\{Name\\}$"; "<name>"))' "$WORK/env-full.json"
+}
+check "the switch holds the four of the home box and the start schedule of a box added" \
+  "AlarmStart BoxStart MoreBoxStart<name> NightGroup NightStartRole" "$(night_flags | sort | tr '\n' ' ' | sed 's/ $//')"
+# night_flags_named <file>: dies naming an id the file does not give as --take <id>
+night_flags_named() {
+  local id
+  while IFS= read -r id; do
+    grep -qF -- "--take $id" "$1" || die "$1 does not name --take $id, which switching the night off makes the fence refuse"
+  done <<<"$(night_flags)"
+}
+passes "the runbook names each removal switching the night off makes the fence refuse (later 2)" night_flags_named "$OPS_DIR/README.md"
+passes "stack.sh's header names each removal switching the night off makes the fence refuse (later 2)" night_flags_named "$OPS_DIR/stack.sh"
+sed 's/--take NightGroup/--take NoGroup/g' "$OPS_DIR/README.md" >"$WORK/README-noflag.md"
+refuses "  a runbook that lacks one of the flags is refused (later 2)" "does not name --take NightGroup" night_flags_named "$WORK/README-noflag.md"
+sed 's/MoreBoxStart<name>/MoreBoxStartb2/g' "$OPS_DIR/stack.sh" >"$WORK/stack-noflag.sh"
+refuses "  a stack.sh header that lacks the added box's start schedule is refused (later 2)" "does not name --take MoreBoxStart<name>" night_flags_named "$WORK/stack-noflag.sh"
 
 echo "== the box's side of the copy: Litestream's pin, its configuration, the unit, the mount and the move (rows 7 to 12 of docs/plans/2026-11-11-continuous-copy.md)"
 # need <file> <ERE> <what is missing>: dies unless a line of the file matches
