@@ -4,6 +4,7 @@ import {
   type OwnAction,
   type PersonAction,
   type PersonLine,
+  type Ref,
 } from '@credo/shared';
 import { Anchor, Group, Stack, Text } from '@mantine/core';
 import { IconHistory } from '@tabler/icons-react';
@@ -13,6 +14,7 @@ import { Link } from 'react-router';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { ActList, type ActKind, type ActLine } from '../components/atoms/ActList';
 import { PersonAvatar } from '../components/atoms/PersonAvatar';
+import { RecordCode } from '../components/atoms/RecordCode';
 import { FormMessage } from '../components/molecules/FormMessage';
 import { SectionCard } from '../components/organisms/SectionCard';
 import { TYPE } from '../design-system/tokens';
@@ -157,6 +159,22 @@ function Named({ word, name, to }: { word: string; name: string; to?: string }) 
   );
 }
 
+/** The page of a record an act was on, inside the app. */
+const pageOf = ({ kind, id, day }: Ref) => {
+  switch (kind) {
+    case 'order':
+      return `/orders/${day}/${id}`;
+    case 'delivery':
+      return `/deliveries/${day}/${id}`;
+    case 'driverDay':
+      return `/deliveries/${day}/drivers/${id}`;
+    case 'customer':
+      return `/customers/${id}`;
+    case 'product':
+      return `/products/${id}`;
+  }
+};
+
 /** One row of the history, whichever side it came from: the act, who did it (an act done to the
  * person) or whom it was on (an act the person did on another), the time. */
 type Row = {
@@ -166,6 +184,7 @@ type Row = {
   changed?: PersonLine['changed'];
   by?: string;
   target?: string;
+  ref?: Ref;
 };
 
 function useRows() {
@@ -186,6 +205,8 @@ function useRows() {
             <Named word={t('history.byWho')} name={row.by} />
           ) : name !== null ? (
             <Named word={t('history.for')} name={name} to={`/staff/${row.target}`} />
+          ) : row.ref !== undefined ? (
+            <RecordCode code={row.ref.code} to={pageOf(row.ref)} />
           ) : undefined,
       };
     });

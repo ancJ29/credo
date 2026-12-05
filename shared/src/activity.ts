@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { customerSchema } from './lists';
+import { daySchema } from './orders';
 import { PERMISSIONS } from './permissions';
 import { employeeSchema, personalOf, type StaffSetup, staffConfig } from './staff';
 
@@ -477,14 +478,32 @@ export const OWN_ACTIONS = [
 const ownActionSchema = z.enum(OWN_ACTIONS);
 export type OwnAction = z.infer<typeof ownActionSchema>;
 
-/** One line of what a person did: the act, when, for an act on another person that person's id, and
- * for a save of a person the names of the fields it changed. Never a record's name or a value. */
+/** The kinds of record an act of a person's may name besides a person. */
+export const REF_KINDS = ['order', 'delivery', 'driverDay', 'customer', 'product'] as const;
+
+/** The record an act was on, as far as a line may name it: its kind, its id, and its code as people
+ * read it (an order's number `DH-…`, a delivery request's `GH-…`, a customer's or product's code, a
+ * driver's code for the driver's day), and the day where the record's page is under a day. Never a
+ * name or a value. Carried at the human's word (2026-12-05: "show the code only"). */
+export const refSchema = z.strictObject({
+  kind: z.enum(REF_KINDS),
+  id: z.string(),
+  code: z.string(),
+  day: daySchema.optional(),
+});
+export type Ref = z.infer<typeof refSchema>;
+
+/** One line of what a person did: the act, when, for an act on another person that person's id, for
+ * a save of a person the names of the fields it changed, and for an act on a record of another kind
+ * that record's reference (its code alone, and only to a viewer who may open its page). Never a
+ * record's name or a value. */
 export const ownLineSchema = z.strictObject({
   id: z.string(),
   action: ownActionSchema,
   at: z.string(),
   target: z.string().optional(),
   changed: z.array(changedSchema).optional(),
+  ref: refSchema.optional(),
 });
 export type OwnLine = z.infer<typeof ownLineSchema>;
 
@@ -495,20 +514,63 @@ export const ownHistoryReplySchema = z.strictObject({
 });
 export type OwnHistoryReply = z.infer<typeof ownHistoryReplySchema>;
 
+const codedSchema = z.looseObject({ code: z.string().min(1) });
+const numberedSchema = z.looseObject({
+  number: z.string().min(1),
+  day: daySchema.optional(),
+});
+const closedDaySchema = z.looseObject({
+  day: daySchema,
+  driver: z.looseObject({ id: z.string(), code: z.string().min(1) }),
+});
+
+/** The record an entry was on, read from its memo (the record after the act, else before it, as the
+ * act wrote it) and its target: none when the memo holds no code for it. */
+function refOf(entry: ReadEntry, memo: z.infer<typeof printedMemoSchema>): Ref | null {
+  const record = memo.after ?? memo.before;
+  const id = entry.targetId;
+  if (id === null) return null;
+  const [kind] = entry.action.split('.');
+  if (kind === 'customer' || kind === 'product') {
+    const coded = codedSchema.safeParse(record);
+    return coded.success ? { kind, id, code: coded.data.code } : null;
+  }
+  if (kind === 'order' || kind === 'delivery') {
+    const numbered = numberedSchema.safeParse(record);
+    if (!numbered.success || numbered.data.day === undefined) return null;
+    return { kind, id, code: numbered.data.number, day: numbered.data.day };
+  }
+  if (entry.action === 'reconciliation.close') {
+    const closed = closedDaySchema.safeParse(record);
+    if (!closed.success) return null;
+    return {
+      kind: 'driverDay',
+      id: closed.data.driver.id,
+      code: closed.data.driver.code,
+      day: closed.data.day,
+    };
+  }
+  return null;
+}
+
 /** What one entry the person made says on their page, or null for none: an act of no company
  * person, a refused attempt, a memo in no known shape, an item the company switched off, or a
- * passkey or QR act to a viewer who is not the root. An act on another person carries their id; any
- * record of another kind is the act alone. */
+ * passkey or QR act to a viewer who is not the root. An act on another person carries their id; an
+ * act on a record of another kind carries its reference, when the viewer may open the pages of
+ * orders (`office`, none unless given) and the memo holds the record's code, else it is the act alone. */
 export function ownLineOf(
   entry: ReadEntry,
-  viewer: { setup: StaffSetup; root: boolean; sees: boolean; self: string },
+  viewer: { setup: StaffSetup; root: boolean; sees: boolean; self: string; office?: boolean },
 ): OwnLine | null {
   const action = ownActionSchema.safeParse(entry.action);
   const memo = printedMemoSchema.safeParse(entry.memo);
   if (!action.success || !memo.success || memo.data.outcome === 'refused') return null;
   if (!shown(action.data, viewer)) return null;
   const line: OwnLine = { id: entry.id, action: action.data, at: entry.createdAt };
-  if (!action.data.startsWith('employee.')) return line;
+  if (!action.data.startsWith('employee.')) {
+    const ref = viewer.office ? refOf(entry, memo.data) : null;
+    return ref === null ? line : { ...line, ref };
+  }
   const target = entry.targetId !== null && entry.targetId !== viewer.self ? entry.targetId : null;
   const changed =
     action.data === 'employee.save' ? changedNames(memo.data.before, memo.data.after, viewer) : [];

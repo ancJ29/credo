@@ -25,7 +25,7 @@ const ICONS: Record<ActKind, typeof IconUser> = {
   setting: IconSettings,
 };
 
-// One act of a record's history: its kind, its words (a short verb phrase), what it was done to (already drawn: a person with their letter, and later a record's code), the sentence of what a save changed (already worded, none for an act that changed nothing) and when (already written).
+// One act of a record's history: its kind, its words (a short verb phrase), what it was done to (already drawn: a person with their letter, or a record's code, a link), the sentence of what a save changed (already worded, none for an act that changed nothing) and when (already written).
 export type ActLine = {
   id: string;
   kind: ActKind;

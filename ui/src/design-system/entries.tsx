@@ -41,6 +41,7 @@ import { Tag } from '../components/atoms/Tag';
 import { StatusBadge, type Status } from '../components/atoms/StatusBadge';
 import { BrandBand } from '../components/molecules/BrandBand';
 import { ActList } from '../components/atoms/ActList';
+import { RecordCode } from '../components/atoms/RecordCode';
 import { DetailField } from '../components/molecules/DetailField';
 import { PhoneInputStates, PhoneTextStates } from './PhoneStates';
 import { SectionTitle } from '../components/molecules/SectionTitle';
@@ -447,6 +448,7 @@ function ActListSample() {
             kind: 'order',
             title: t('history.by.orderConfirm'),
             at: '16:05 13/02/2027',
+            object: <RecordCode code="DH-00012" to="/orders/2027-02-13/1" />,
           },
           { id: 'qr', kind: 'key', title: t('history.did.qr'), at: '08:12 12/02/2027' },
         ]}
