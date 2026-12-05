@@ -285,6 +285,17 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
       await press(words.person.openCode);
     }
   };
+  /** A folded section of the person's page, opened on a phone (every section there is closed when the page opens, its head a button named by the title and its grey summary); a tablet and a PC draw it open. */
+  const unfold = async (heading: string) => {
+    if (width >= WIDTHS.tablet) return;
+    await page
+      .getByRole('main')
+      .getByRole('button', {
+        name: new RegExp(`^${heading.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`),
+        expanded: false,
+      })
+      .click();
+  };
   /** A form's heading is clicked, so no field is left focused for the picture. */
   const unfocus = () => page.getByRole('heading', { level: 2 }).click();
   /** The same inside a dialog standing over the page: its own heading. */
@@ -477,6 +488,7 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
     await open(page, language, { path: '/staff' });
     await personNamed(page, 'Phạm Quốc Bảo', language);
     await tab(words.person.tab.permissions);
+    await unfold(words.permissions.area.staff);
     await page
       .getByRole('radiogroup', {
         name: `${words.person.permissions}: ${words.permissions.staff_canDelete}`,
@@ -499,6 +511,7 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
     // 7. Locking the account from the person's danger zone, after a check in a dialog.
     await open(page, language, { path: '/staff' });
     await personNamed(page, 'Đặng Hoài Nam', language);
+    await unfold(words.parts.dangerZone);
     await press(words.person.switchOff);
     await expect(
       page
@@ -582,6 +595,8 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
     await personNamed(page, 'Lê Minh Châu', language);
     await expect(title('Lê Minh Châu')).toBeVisible();
     await expect(page.getByRole('img', { name: 'Lê Minh Châu' }).first()).toBeVisible();
+    // the camera shows on a phone only while the page is edited
+    if (width < WIDTHS.tablet) await press(words.person.edit);
     // the avatar's camera opens the dialog: her photo as it will be kept, the square and the circle
     await press(words.person.photoChange);
     await expect(page.getByRole('dialog').getByRole('img', { name: 'Lê Minh Châu' })).toHaveCount(
@@ -812,12 +827,14 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
   await open(page, language, { path: '/staff' });
   await personNamed(page, 'Nguyễn Thị Lan', language);
   await tab(words.person.tab.signIn);
+  await unfold(words.person.passkeysTitle);
   await expect(page.getByText(words.person.passkeysCount)).toBeVisible();
   await at('staff-31-person-passkeys');
 
   // 32. The press to remove them all asks first.
   await open(page, language, { path: '/staff' });
   await personNamed(page, 'Nguyễn Thị Lan', language);
+  await unfold(words.parts.dangerZone);
   await press(words.person.passkeysRemoveAll);
   await expect(
     page
@@ -829,6 +846,7 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
   // 33. Removed: the person is signed out everywhere, said by name.
   await open(page, language, { path: '/staff' });
   await personNamed(page, 'Nguyễn Thị Lan', language);
+  await unfold(words.parts.dangerZone);
   await press(words.person.passkeysRemoveAll);
   await pressInDialog(words.person.passkeysConfirm);
   await expect(page.getByRole('status')).toHaveText(

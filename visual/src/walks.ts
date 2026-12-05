@@ -1302,8 +1302,8 @@ export const WALKS: Walk[] = [
         path: 'main',
         scene: { path: personAt('EMP-0002') },
         sentence: {
-          en: 'A person’s page: details, note, how they sign in, and the danger zone at its foot',
-          vi: 'Trang của một người: thông tin, ghi chú, cách đăng nhập, và vùng nguy hiểm ở cuối',
+          en: 'A person’s page: details, note, how they sign in, and the danger zone at its foot; on a phone each section is a row that opens',
+          vi: 'Trang của một người: thông tin, ghi chú, cách đăng nhập, và vùng nguy hiểm ở cuối; trên điện thoại mỗi phần là một dòng bấm để mở',
         },
         question: 'Is anything missing from a person’s page?',
       },
@@ -1421,8 +1421,8 @@ export const WALKS: Walk[] = [
         path: 'main',
         scene: { path: personAt('EMP-0003'), steps: [{ press: 'person.photoChange' }] },
         sentence: {
-          en: 'A person’s photo, in the dialog the avatar’s camera opens: as it will be kept',
-          vi: 'Ảnh của một người, trong hộp thoại mở từ máy ảnh trên ảnh đại diện: như sẽ được lưu',
+          en: 'A person’s photo, in the dialog the avatar’s camera opens (on a phone the camera shows while the page is edited): as it will be kept',
+          vi: 'Ảnh của một người, trong hộp thoại mở từ máy ảnh trên ảnh đại diện (trên điện thoại máy ảnh chỉ hiện khi đang sửa): như sẽ được lưu',
         },
         question: 'Is the photo where the admin would look for it?',
       },
