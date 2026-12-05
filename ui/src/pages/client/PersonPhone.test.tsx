@@ -439,14 +439,12 @@ describe('one edit of a person on a phone, both tabs', () => {
     await user.type(box, '0903111999');
     return opened;
   };
-  const sent = (api: Awaited<ReturnType<typeof editedBoth>>['api']) =>
-    expect(api.saveEmployee).toHaveBeenCalledWith(
-      person('EMP-0004').id,
-      expect.objectContaining({
-        permissions: { 'staff.canDelete': true },
-        extra: expect.objectContaining({ phone: '0903111999' }),
-      }),
-    );
+  const sent = (api: Awaited<ReturnType<typeof editedBoth>>['api']) => {
+    const [id, body] = api.saveEmployee.mock.lastCall!;
+    expect(id).toBe(person('EMP-0004').id);
+    expect(body.permissions).toEqual({ 'staff.canDelete': true });
+    expect(body.extra.phone).toBe('0903111999');
+  };
 
   it('saved from the profile tab, the permission changed on the other tab goes with the number', async () => {
     const { api } = await editedBoth();
