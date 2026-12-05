@@ -1,4 +1,4 @@
-import { DEMO_ROOT_NAME } from '@credo/shared/demo';
+import { DEMO_ROOT_NAME, DEMO_TODAY } from '@credo/shared/demo';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
@@ -88,13 +88,15 @@ describe('the history tab of a person’s page', () => {
     }
   });
 
-  it('heads a line of today “Today” and one of the day before “Yesterday”, whatever the day the test runs on', async () => {
+  it('heads a line of the app’s today “Today” and one of the day before “Yesterday”, by the app’s clock and not the browser’s', async () => {
     const day = 86_400_000;
+    // the data set's today, whatever day the test runs on
+    const noon = Date.parse(`${DEMO_TODAY}T12:00:00`);
     const line = (id: string, ago: number) => ({
       id,
       action: 'employee.save' as const,
       by: 'Lan',
-      at: new Date(Date.now() - ago).toISOString(),
+      at: new Date(noon - ago).toISOString(),
     });
     openApp(at, {
       override: (spied) =>
@@ -285,6 +287,42 @@ describe('the history tab of a person’s page', () => {
       expect(api.personHistoryBy).toHaveBeenNthCalledWith(2, hung.id, 'cursor-1');
     });
 
+    it('bounds a side that gave a cursor and no lines by how far back it read, so the lines of the other side newer than that show, and moves the bound as it is asked on', async () => {
+      const { api } = openApp(at, {
+        override: (spied) => {
+          spied.personHistory.mockResolvedValue({
+            lines: [
+              {
+                id: 'p1',
+                action: 'employee.save' as const,
+                by: 'Lan',
+                at: '2026-11-20T10:00:00.000Z',
+              },
+            ],
+            next: null,
+          });
+          spied.personHistoryBy
+            .mockResolvedValueOnce({
+              lines: [],
+              next: 'cursor-1',
+              reached: '2026-11-10T10:00:00.000Z',
+            })
+            .mockResolvedValueOnce({
+              lines: [],
+              next: 'cursor-2',
+              reached: '2026-11-25T10:00:00.000Z',
+            });
+        },
+      });
+      await open();
+
+      expect(await screen.findByText(words.history.did.save)).toBeTruthy();
+      await userEvent.click(await screen.findByRole('button', { name: words.history.more }));
+      await waitFor(() => expect(api.personHistoryBy).toHaveBeenCalledTimes(2));
+      // the side now reads back only to the 25th, newer than the line of the 20th, which waits
+      await waitFor(() => expect(screen.queryByText(words.history.did.save)).toBeNull());
+    });
+
     it('names the other person an act was on as a link to their page, and shows the act alone for one the staff copy lacks', async () => {
       openApp(at, {
         override: (spied) =>
@@ -334,6 +372,28 @@ describe('the history tab of a person’s page', () => {
           .getAllByRole('link')
           .filter((link) => link.getAttribute('href')?.includes('/staff/')),
       ).toEqual([press]);
+    });
+
+    it('makes the name of the person an act was on a press of 44 px on a tablet, its words where they were, and plain on a PC', async () => {
+      for (const [width, height] of [
+        ['rows', '44px'],
+        ['wide', ''],
+      ] as const) {
+        atWidth(width);
+        const { unmount } = openApp(at, {
+          override: (spied) =>
+            spied.personHistoryBy.mockResolvedValue({
+              lines: [own({ id: 'o1', action: 'employee.save', target: lan.id })],
+              next: null,
+            }),
+        });
+        await open();
+
+        const link = await screen.findByRole('link', { name: lan.name });
+        expect(link.style.minHeight, width).toBe(height);
+        if (height !== '') expect(link.style.marginBlock).toBe('-10px');
+        unmount();
+      }
     });
 
     it('asks for more, and a failed ask says so and can be pressed again', async () => {

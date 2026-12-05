@@ -357,10 +357,14 @@ export const personLineSchema = z.strictObject({
 });
 export type PersonLine = z.infer<typeof personLineSchema>;
 
-/** A page of lines and the cursor to ask for the next one, null at the last. */
+/** A page of lines and the cursor to ask for the next one, null at the last. `reached` is the time of
+ * the oldest log entry the page read, whether or not it gave a line: the list is complete back to it,
+ * which a page that read past entries giving no line cannot say by its last line. Optional, so a client
+ * and a back end deployed apart still read each other. */
 export const personHistoryReplySchema = z.strictObject({
   lines: z.array(personLineSchema),
   next: z.string().nullable(),
+  reached: z.string().optional(),
 });
 export type PersonHistoryReply = z.infer<typeof personHistoryReplySchema>;
 
@@ -511,6 +515,8 @@ export type OwnLine = z.infer<typeof ownLineSchema>;
 export const ownHistoryReplySchema = z.strictObject({
   lines: z.array(ownLineSchema),
   next: z.string().nullable(),
+  /** The time of the oldest log entry the page read, as the person's history says. */
+  reached: z.string().optional(),
 });
 export type OwnHistoryReply = z.infer<typeof ownHistoryReplySchema>;
 

@@ -14,10 +14,10 @@ import { Link } from 'react-router';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { ActList, type ActKind, type ActLine } from '../components/atoms/ActList';
 import { PersonAvatar } from '../components/atoms/PersonAvatar';
-import { RecordCode } from '../components/atoms/RecordCode';
+import { FINGER_PRESS, RecordCode } from '../components/atoms/RecordCode';
 import { FormMessage } from '../components/molecules/FormMessage';
 import { SectionCard } from '../components/organisms/SectionCard';
-import { PHONE_QUERY, TYPE } from '../design-system/tokens';
+import { PHONE_QUERY, PRESS_QUERY, TYPE } from '../design-system/tokens';
 import { dayOf, minuteOf, nearDay } from '../day';
 import { useMatches } from '../useMatches';
 import { type PageProps, refusal, useLoad } from '../page';
@@ -119,12 +119,12 @@ const KIND: Record<OwnAction, ActKind> = {
 };
 
 /** The day a line falls on as its heading reads ("Today", "Yesterday", else the date in the language's own writing) and its time to the minute, drawn by the day's own words. */
-function useStamp() {
+function useStamp(today: string) {
   const { t, i18n } = useTranslation();
   const language = i18n.language as Language;
   return (at: string) => {
     const when = Date.parse(at);
-    const near = nearDay(when, Date.now());
+    const near = nearDay(when, Date.parse(`${today}T12:00:00`));
     return {
       day: near === null ? dayOf(when, language) : t(`history.${near}`),
       time: <span data-testid="history-when">{minuteOf(when, language)}</span>,
@@ -148,6 +148,7 @@ function useChanged() {
  * where the page holds them (on a phone no link: the row is the press). */
 function Named({ word, name, to }: { word: string; name: string; to?: string }) {
   const phone = useMatches(null, PHONE_QUERY);
+  const finger = useMatches(null, PRESS_QUERY);
   return (
     <Group gap="xs" wrap="nowrap">
       <Text {...TYPE.caption}>{word}</Text>
@@ -155,7 +156,12 @@ function Named({ word, name, to }: { word: string; name: string; to?: string }) 
       {to === undefined || phone ? (
         <Text {...TYPE.bodyStrong}>{name}</Text>
       ) : (
-        <Anchor component={Link} to={to} {...TYPE.bodyStrong}>
+        <Anchor
+          component={Link}
+          to={to}
+          {...TYPE.bodyStrong}
+          style={finger ? FINGER_PRESS : undefined}
+        >
           {name}
         </Anchor>
       )}
@@ -191,10 +197,10 @@ type Row = {
   ref?: Ref;
 };
 
-function useRows() {
+function useRows(today: string) {
   const { t } = useTranslation();
   const changedOf = useChanged();
-  const stamp = useStamp();
+  const stamp = useStamp(today);
   return (rows: Row[], nameOf: (id: string) => string | null): ActLine[] =>
     rows.map((row) => {
       const name = row.target === undefined ? null : nameOf(row.target);
@@ -228,7 +234,7 @@ function useRows() {
 }
 
 /** The lines read after the first page, and the cursor of the page after them. */
-type More<Line> = { lines: Line[]; next: string | null };
+type More<Line> = { lines: Line[]; next: string | null; reached?: string };
 
 /** One source of the history, read when the history is first shown: the first page, the pages asked
  * after it, and the cursor of the one after those. */
@@ -243,6 +249,8 @@ function useSource<Line extends { id: string }>(
   const [failed, setFailed] = useState(false);
   const lines = first.data === null ? [] : [...first.data.lines, ...(more?.lines ?? [])];
   const next = first.data === null ? null : more ? more.next : first.data.next;
+  // How far back the log was read, whether or not what it read gave a line.
+  const reached = first.data === null ? undefined : more ? more.reached : first.data.reached;
   async function ask() {
     /* v8 ignore next -- unreachable: the button is drawn only while a side has a page left, and it asks that side */
     if (next === null) return;
@@ -250,22 +258,28 @@ function useSource<Line extends { id: string }>(
     setFailed(false);
     try {
       const reply = await read(next);
-      setMore({ lines: [...(more?.lines ?? []), ...reply.lines], next: reply.next });
+      setMore({
+        lines: [...(more?.lines ?? []), ...reply.lines],
+        next: reply.next,
+        reached: reply.reached,
+      });
     } catch (error) {
       refusal(error, page);
       setFailed(true);
     }
     setAsking(false);
   }
-  return { status: first.status, reload: first.reload, lines, next, asking, failed, ask };
+  return { status: first.status, reload: first.reload, lines, next, reached, asking, failed, ask };
 }
 
-/** The time a source is read back to: its oldest loaded line, none loaded yet at the far future (so
- * nothing shows before it is), and no limit for a source with no page left. */
-function boundOf(source: { lines: { at: string }[]; next: string | null }) {
+/** The time a source is read back to: the oldest entry of the log it read, which a run of entries
+ * giving no line (a driver's day closings) leaves older than its last line; a back end that does not
+ * say falls back to its oldest loaded line, none loaded yet at the far future (so nothing shows before
+ * it is), and no limit for a source with no page left. */
+function boundOf(source: { lines: { at: string }[]; next: string | null; reached?: string }) {
   if (source.next === null) return -Infinity;
-  const last = source.lines.at(-1);
-  return last === undefined ? Infinity : Date.parse(last.at);
+  const read = source.reached ?? source.lines.at(-1)?.at;
+  return read === undefined ? Infinity : Date.parse(read);
 }
 
 /**
@@ -291,7 +305,7 @@ export function HistoryView({
   editing?: boolean;
 }) {
   const { t } = useTranslation();
-  const rowsOf = useRows();
+  const rowsOf = useRows(page.today());
   const to = useSource(['person-history', id, version], page, (...after) =>
     page.api.personHistory(id, ...after),
   );

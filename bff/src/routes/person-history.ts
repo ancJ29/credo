@@ -40,7 +40,9 @@ function readOf<Line>(
   lineOf: (entry: ReadEntry, viewer: Viewer & { self: string }) => Line | null,
 ) {
   const { signedIn, mustCan, activity } = deps;
-  return async (request: FastifyRequest): Promise<{ lines: Line[]; next: string | null }> => {
+  return async (
+    request: FastifyRequest,
+  ): Promise<{ lines: Line[]; next: string | null; reached?: string }> => {
     const who = await signedIn(request);
     mustCan(who, 'staff.canView');
     const id = idOf(request);
@@ -72,6 +74,8 @@ function readOf<Line>(
     // A page of the log can hold no line the viewer's page shows (a driver's day closings are acts
     // on them but not person acts): read on, a few pages at most, so a page holds lines or is the last.
     const lines: Line[] = [];
+    // The oldest entry read, line or none: the log answers newest first, so it is the last of the last page.
+    let reached: string | undefined;
     let next: string | null | undefined = after;
     for (let read = 0; read < MAX_PAGES_READ; read += 1) {
       const page = await readPage(next ?? undefined);
@@ -79,10 +83,11 @@ function readOf<Line>(
         const line = lineOf(entry, viewer);
         if (line !== null) lines.push(line);
       }
+      reached = page.entries.at(-1)?.createdAt ?? reached;
       next = page.next;
       if (lines.length > 0 || next === null) break;
     }
-    return { lines, next: next ?? null };
+    return { lines, next: next ?? null, ...(reached === undefined ? {} : { reached }) };
   };
 }
 

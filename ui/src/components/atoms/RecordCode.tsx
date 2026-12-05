@@ -8,6 +8,15 @@ const PRESS = 44;
 const LINE = 24;
 const EXTRA = (PRESS - LINE) / 2;
 
+/** The style of a link that is a press of 44 px where a finger presses: its extra height is padding, and an equal negative margin takes it back, so the words stay where they were. */
+export const FINGER_PRESS = {
+  display: 'inline-flex',
+  alignItems: 'center',
+  minHeight: PRESS,
+  marginBlock: -EXTRA,
+  boxSizing: 'border-box',
+} as const;
+
 /** A record's code as people read it (an order's number, a customer's code) in the code face, the link to the record's page inside the app where there is one, else the code alone. On a tablet the link is a press of 44 px, its extra height padding that a margin of the same size takes back, so the words stay where they are; on a phone the code is no link, the row it sits in is the press, and the code stays in the brand's text colour. */
 export function RecordCode({ code, to }: { code: string; to?: string }) {
   const phone = useMatches(null, PHONE_QUERY);
@@ -27,15 +36,7 @@ export function RecordCode({ code, to }: { code: string; to?: string }) {
       {...TYPE.bodyStrong}
       style={{
         ...TOKENS.codeFace,
-        ...(finger
-          ? {
-              display: 'inline-flex',
-              alignItems: 'center',
-              minHeight: PRESS,
-              marginBlock: -EXTRA,
-              boxSizing: 'border-box',
-            }
-          : {}),
+        ...(finger ? FINGER_PRESS : {}),
       }}
     >
       {code}

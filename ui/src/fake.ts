@@ -912,8 +912,10 @@ export function createFakeApi({
     // As the BFF does: a page of the log that gives no line is read past, a few pages at most.
     const lines: Line[] = [];
     let next: string | null = null;
+    let reached: string | undefined;
     for (let read = 0; read < 5; read += 1) {
       const page = mine.slice(from, from + HISTORY_PAGE);
+      reached = page.at(-1)?.createdAt ?? reached;
       for (const entry of page) {
         const line = lineOf(entry, viewer);
         if (line !== null) lines.push(line);
@@ -922,7 +924,7 @@ export function createFakeApi({
       next = from < mine.length ? page.at(-1)!.id : null;
       if (lines.length > 0 || next === null) break;
     }
-    return { lines, next };
+    return { lines, next, ...(reached === undefined ? {} : { reached }) };
   };
   const linkOf = (units: StaffSetup['departments'], id: string | null | undefined) => {
     const unit = units.find((candidate) => candidate.id === id);
