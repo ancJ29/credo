@@ -1826,7 +1826,7 @@ export const ENTRIES: Entry[] = [
     useWhen: ['A phone is read: a person’s page, a customer, an order.'],
     dontUseWhen: [
       'The phone is typed: that is PhoneInput’s.',
-      'A row that is one press and shows a number: set `withoutCall`, the row’s other acts are never icons on it.',
+      'A row that is one press and shows a number: set `withoutCall`, the row’s acts are in its action icon’s sheet.',
     ],
     instead: 'PhoneInput',
     states: PhoneTextStates,
@@ -2074,9 +2074,9 @@ export const ENTRIES: Entry[] = [
     name: 'ListRow',
     kind: 'Lists',
     description:
-      'One record of a phone’s list: 64 px, its picture (`lead`), its name and under it one muted line (or, where that is empty, the `placeholder` it is given: a `Placeholder`), a tag after the line (never shrunk or cut: the line’s words give way to it), and a divider inset to the words (none above a group’s first row). It is one press that opens the record, named by the name alone, the line its description. The acts it is given wait behind it: a drag to the left, more across than down, slides the row over them (a vertical drag still scrolls the page) and a press on the open row closes it; the acts follow the row in the tab order and the row slides open while one holds the keyboard’s focus (not a tap’s, nor a focus returned after a dialog closed), so a keyboard and a reader reach them. It holds no state: the screen says whether it is open (`swiped`) and hears each change.',
+      'One record of a phone’s list: 64 px, its picture (`lead`), its name and under it one muted line (or, where that is empty, the `placeholder` it is given: a `Placeholder`), a tag after the line (never shrunk or cut: the line’s words give way to it), and a hairline across the full width between rows (none above a group’s first row). It is one press that opens the record, named by the name alone, the line its description. The acts it is given wait behind it: a drag to the left, more across than down, slides the row over them (a vertical drag still scrolls the page) and a press on the open row closes it; the acts follow the row in the tab order and the row slides open while one holds the keyboard’s focus (not a tap’s, nor a focus returned after a dialog closed), so a keyboard and a reader reach them. At its end sits an action icon (three dots, a 44 px press beside the row’s press, never inside it) named for a reader of the screen by the name, that calls `onMenu` (the list draws the sheet it opens; none given draws no icon). It holds no state: the screen says whether the swipe is open (`swiped`) and hears each change.',
     props:
-      'lead?: ReactNode · name: string · line?: string · placeholder?: ReactNode · tag?: ReactNode · first?: boolean · acts?: RowAct[] · swiped: boolean · onSwiped: (open: boolean) => void · onOpen: () => void',
+      'lead?: ReactNode · name: string · line?: string · placeholder?: ReactNode · tag?: ReactNode · first?: boolean · acts?: RowAct[] · onMenu?: () => void · swiped: boolean · onSwiped: (open: boolean) => void · onOpen: () => void',
     useWhen: [
       'A phone’s list of people or records, each opening its page and having one or two other acts.',
     ],
@@ -2304,7 +2304,7 @@ export const ENTRIES: Entry[] = [
     name: 'GroupedList',
     kind: 'Lists',
     description:
-      'A phone’s list as plain rows under small grey capitals, one header a group (a group with no title has none), no divider above a group’s first row, running to the screen’s edges (the page’s 16 px given back). One row is swiped open at a time: a press anywhere else closes it.',
+      'A phone’s list as plain rows under small grey capitals, one header a group (a group with no title has none), no divider above a group’s first row, running to the screen’s edges (the page’s 16 px given back). One row is swiped open at a time: a press anywhere else closes it. Each row with acts (or a `menu`) has the action icon at its end, opening them as a bottom sheet titled by the row’s name: its own `menu`, else its swipe’s acts.',
     props: 'groups: RowGroup[]',
     useWhen: ['A phone’s list of records that fall into groups (a department, a day).'],
     dontUseWhen: [

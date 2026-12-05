@@ -697,6 +697,7 @@ export const en = {
   },
   parts: {
     close: 'Close',
+    rowActs: 'Actions for {{name}}',
     dangerZone: 'Danger zone',
     cancel: 'Cancel',
     done: 'Done',

@@ -31,11 +31,14 @@ import {
 import {
   IconEye,
   IconId,
+  IconKey,
   IconLock,
+  IconLockOpen,
   IconMail,
   IconPencil,
   IconPhone,
   IconQrcode,
+  IconUser,
   IconExternalLink,
 } from '@tabler/icons-react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -250,6 +253,64 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
             : []),
           ...(call
             ? [{ label: t('staff.call'), icon: <IconPhone size={ICON_SIZES.button} />, href: call }]
+            : []),
+        ],
+        // The action icon's sheet: the person page's acts with the same rights (the profile, the edit, the QR, the password, the call), the lock (or the unlock) last, a danger. Each opens as on the person's page: the dialogs here, the edit on the page.
+        menu: [
+          {
+            label: t('staff.openProfile'),
+            icon: <IconUser size={ICON_SIZES.field} />,
+            onClick: () => openPage(person.id),
+          },
+          ...(may.edit
+            ? [
+                {
+                  label: t('staff.editInfo'),
+                  icon: <IconPencil size={ICON_SIZES.field} />,
+                  onClick: () => openPage(person.id, true),
+                },
+              ]
+            : []),
+          ...(may.qr
+            ? [
+                {
+                  label: t('person.openQr'),
+                  icon: <IconQrcode size={ICON_SIZES.field} />,
+                  onClick: act(person.id, 'qr'),
+                },
+              ]
+            : []),
+          ...(may.password
+            ? [
+                {
+                  label: t('person.openPassword'),
+                  icon: <IconKey size={ICON_SIZES.field} />,
+                  onClick: act(person.id, 'password'),
+                },
+              ]
+            : []),
+          ...(call
+            ? [
+                {
+                  label: t('staff.call'),
+                  icon: <IconPhone size={ICON_SIZES.field} />,
+                  onClick: () => window.location.assign(call),
+                },
+              ]
+            : []),
+          ...(may.switch
+            ? [
+                {
+                  label: t(person.archived ? 'person.switchOn' : 'person.switchOff'),
+                  icon: person.archived ? (
+                    <IconLockOpen size={ICON_SIZES.field} />
+                  ) : (
+                    <IconLock size={ICON_SIZES.field} />
+                  ),
+                  onClick: act(person.id, 'switch'),
+                  danger: !person.archived,
+                },
+              ]
             : []),
         ],
         onOpen: () => openPage(person.id),
