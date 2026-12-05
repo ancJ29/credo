@@ -224,16 +224,16 @@ export const MENU_WASHES = { 'menu-hover': 5, 'menu-current': 10 } as const;
 /** The frame's sizes, weights, lines and shadows that Mantine has no slot for, written as
  * `--credo-<name>` variables by the theme's resolver beside the colours. */
 export const FRAME_VALUES = {
-  /** The text of the menu's labels and the bar's links: 14 px (weight: `weight-emphasis`). */
-  'menu-size': '14px',
+  /** The text of the menu's labels and the bar's links: 0.875rem, 14 px at the default root (weight: `weight-emphasis`). */
+  'menu-size': '0.875rem',
   /** The weights by role, for a stylesheet: `var(--credo-weight-label)`. */
   'weight-label': String(WEIGHTS.label),
   'weight-emphasis': String(WEIGHTS.emphasis),
   'weight-title': String(WEIGHTS.title),
   /** The frame's small sizes: the side tip, the language chip, the avatar, a bar link. */
-  'tip-size': '13px',
-  'chip-size': `${SIZES.chip}px`,
-  'avatar-size': '11px',
+  'tip-size': '0.8125rem',
+  'chip-size': `${SIZES.chip / 16}rem`,
+  'avatar-size': '0.6875rem',
   /** The phone bar's line above and its soft shadow cast upward: the legacy's `base/src/components/app/MobileAppLayout.tsx#L268-L269`. */
   'bar-line': '1px solid var(--mantine-color-default-border)',
   'bar-shadow': '0 -2px 8px rgba(0, 0, 0, 0.06)',
