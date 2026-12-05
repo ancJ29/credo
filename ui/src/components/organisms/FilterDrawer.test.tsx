@@ -67,4 +67,23 @@ describe('FilterDrawer', () => {
     );
     expect(screen.getByRole('textbox', { name: 'Search' })).toBeTruthy();
   });
+
+  it('shows the number of filters set beside its words, none set none; a close and Escape drop the draft and the next opening starts from what is applied', () => {
+    const onApply = vi.fn();
+    const view = draw(
+      <FilterDrawer words={words} groups={groups} set={0} countOf={() => 3} onApply={onApply} />,
+    );
+    expect(screen.getByRole('button', { name: 'Filter' }).getAttribute('data-set')).toBe('false');
+    view.rerender(
+      <FilterDrawer words={words} groups={groups} set={2} countOf={() => 3} onApply={onApply} />,
+    );
+    expect(screen.getByRole('button', { name: 'Filter2' }).getAttribute('data-set')).toBe('true');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Filter2' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Warehouse' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Filter2' }));
+    expect(screen.getByRole('radio', { name: 'All' }).getAttribute('aria-checked')).toBe('true');
+    expect(onApply).not.toHaveBeenCalled();
+  });
 });

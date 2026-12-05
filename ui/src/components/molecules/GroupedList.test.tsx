@@ -1,4 +1,4 @@
-import { fireEvent, screen, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { pointer } from '../../../tests/pointer';
@@ -87,5 +87,85 @@ describe('GroupedList', () => {
 
     expect(remove).toHaveBeenCalledWith('pointerdown', expect.any(Function));
     remove.mockRestore();
+  });
+
+  it('a row with acts has the action icon, opening them as a sheet titled by its name; a press on an act does it and closes the sheet, a call following its address', async () => {
+    const assign = vi.fn();
+    vi.stubGlobal('location', { ...window.location, assign });
+    const onClick = vi.fn();
+    draw(
+      <GroupedList
+        groups={[
+          {
+            key: 'g',
+            rows: [
+              {
+                key: 'a',
+                name: 'Châu',
+                acts: [
+                  { label: 'QR code', icon: <svg />, onClick },
+                  { label: 'Call', icon: <svg />, href: 'tel:0903111001' },
+                  { label: 'Bare', icon: <svg /> },
+                ],
+                onOpen: vi.fn(),
+              },
+            ],
+          },
+        ]}
+      />,
+    );
+
+    await userEvent.click(screen.getByRole('button', { name: 'Actions for Châu' }));
+    let sheet = within(await screen.findByRole('dialog', { name: 'Châu' }));
+    await userEvent.click(sheet.getByRole('button', { name: 'QR code' }));
+    expect(onClick).toHaveBeenCalledOnce();
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    await userEvent.click(screen.getByRole('button', { name: 'Actions for Châu' }));
+    sheet = within(await screen.findByRole('dialog', { name: 'Châu' }));
+    await userEvent.click(sheet.getByRole('button', { name: 'Call' }));
+    expect(assign).toHaveBeenCalledWith('tel:0903111001');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    // an act with neither does nothing, and still closes
+    await userEvent.click(screen.getByRole('button', { name: 'Actions for Châu' }));
+    await userEvent.click(
+      within(await screen.findByRole('dialog', { name: 'Châu' })).getByRole('button', {
+        name: 'Bare',
+      }),
+    );
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    vi.unstubAllGlobals();
+  });
+
+  it('a row’s own `menu` is its sheet instead of its swipe’s acts, and a row with neither has no action icon, nor one whose menu is empty', async () => {
+    const own = vi.fn();
+    draw(
+      <GroupedList
+        groups={[
+          {
+            key: 'g',
+            rows: [
+              {
+                key: 'a',
+                name: 'Châu',
+                acts,
+                menu: [{ label: 'Open profile', icon: <svg />, onClick: own }],
+                onOpen: vi.fn(),
+              },
+              { key: 'b', name: 'Anh', onOpen: vi.fn() },
+              { key: 'c', name: 'Bảo', acts, menu: [], onOpen: vi.fn() },
+            ],
+          },
+        ]}
+      />,
+    );
+
+    expect(screen.getAllByRole('button', { name: /^Actions for/ })).toHaveLength(1);
+    await userEvent.click(screen.getByRole('button', { name: 'Actions for Châu' }));
+    const sheet = within(await screen.findByRole('dialog', { name: 'Châu' }));
+    expect(sheet.queryByRole('button', { name: 'QR code' })).toBeNull();
+    await userEvent.click(sheet.getByRole('button', { name: 'Open profile' }));
+    expect(own).toHaveBeenCalledOnce();
   });
 });

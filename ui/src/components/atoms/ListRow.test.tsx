@@ -250,4 +250,21 @@ describe('ListRow', () => {
     expect(screen.getByRole('link', { name: 'Call' })).toBe(document.activeElement);
     expect(onSwiped).toHaveBeenLastCalledWith(true);
   });
+
+  it('ends in an action icon named for the person that calls `onMenu`, beside the row’s press and never inside it; none given, none drawn', async () => {
+    const onMenu = vi.fn();
+    const onOpen = vi.fn();
+    const view = draw(<Held onOpen={onOpen} over={{ onMenu }} />);
+
+    const dots = screen.getByRole('button', { name: 'Actions for Nguyễn Thị Lan' });
+    expect(dots.getAttribute('aria-haspopup')).toBe('dialog');
+    expect(screen.getByRole('button', { name: 'Nguyễn Thị Lan' }).contains(dots)).toBe(false);
+    await userEvent.click(dots);
+    expect(onMenu).toHaveBeenCalledOnce();
+    expect(onOpen).not.toHaveBeenCalled();
+    view.unmount();
+
+    draw(<Held />);
+    expect(screen.queryByRole('button', { name: /^Actions for/ })).toBeNull();
+  });
 });

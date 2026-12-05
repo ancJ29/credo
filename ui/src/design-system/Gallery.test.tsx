@@ -1452,11 +1452,8 @@ describe('Gallery', () => {
       const row = onPhone('Three sizes, at the phone’s width');
       fireEvent.click(row.getByRole('radio', { name: DICTIONARIES.vi.user.textSizes.larger }));
       expect(
-        (
-          row.getByRole('radio', {
-            name: DICTIONARIES.vi.user.textSizes.larger,
-          }) as HTMLInputElement
-        ).checked,
+        row.getByRole<HTMLInputElement>('radio', { name: DICTIONARIES.vi.user.textSizes.larger })
+          .checked,
       ).toBe(true);
     });
 
