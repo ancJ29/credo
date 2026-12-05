@@ -24,10 +24,11 @@ type FilterWords = {
   title: string;
   clear: string;
   show: (count: number) => string;
+  none: string;
   close: string;
 };
 
-/** A phone list’s filters as one button and the drawer it opens from the bottom: the button (a three-line filter icon and its words, 44 px, in the brand’s tint with the number of filters set beside its words while any is set), and, given `lead` (the list’s search box), the row’s start: the box takes the row’s width and the button sits at its end (`| box button |`), both 44 px. The drawer has a grab handle, its title with a close, then one section a filter, each its name over its choices as chips that wrap (44 px, one chosen at a time, the chosen one on the brand’s tint), and a foot that stays while the sections scroll: “Clear filters” (puts every filter that has a `reset` back to it) and the main act “Show N”, N the live count `countOf` gives the draft. The choices are a draft until the main act applies them (`onApply`, with the key chosen of each filter) and closes the drawer; the close, a press outside, Escape and a pull down on the handle close it and drop the draft. It holds the draft and nothing else: the screen says what is chosen and what applying does. */
+/** A phone list’s filters as one button and the drawer it opens from the bottom: the button (a three-line filter icon and its words, 44 px, in the brand’s tint with the number of filters set beside its words while any is set), and, given `lead` (the list’s search box), the row’s start: the box takes the row’s width and the button sits at its end (`| box button |`), both 44 px. The drawer has a grab handle, its title with a close, then one section a filter, each its name over its choices as chips that wrap (44 px, one chosen at a time, the chosen one on the brand’s tint), and a foot that stays while the sections scroll: “Clear filters” (puts every filter that has a `reset` back to it) and the main act “Show N”, N the live count `countOf` gives the draft (where the draft keeps nobody it reads `none` and is disabled, since it would lead to an empty list). The choices are a draft until the main act applies them (`onApply`, with the key chosen of each filter) and closes the drawer; the close, a press outside, Escape and a pull down on the handle close it and drop the draft. It holds the draft and nothing else: the screen says what is chosen and what applying does. */
 export function FilterDrawer({
   words,
   groups,
@@ -49,19 +50,21 @@ export function FilterDrawer({
   const [opened, setOpened] = useState(false);
   const icons = useIconSizes();
   return (
-    <div className={classes.row}>
-      {lead && <div className={classes.lead}>{lead}</div>}
-      <button
-        type="button"
-        className={set > 0 ? `${classes.button} ${classes.set}` : classes.button}
-        aria-haspopup="dialog"
-        data-set={set > 0}
-        onClick={() => setOpened(true)}
-      >
-        <IconFilter2 size={icons.button} aria-hidden />
-        {words.button}
-        {set > 0 && <span className={classes.number}>{set}</span>}
-      </button>
+    <>
+      <div className={classes.row}>
+        {lead && <div className={classes.lead}>{lead}</div>}
+        <button
+          type="button"
+          className={set > 0 ? `${classes.button} ${classes.set}` : classes.button}
+          aria-haspopup="dialog"
+          data-set={set > 0}
+          onClick={() => setOpened(true)}
+        >
+          <IconFilter2 size={icons.button} aria-hidden />
+          {words.button}
+          {set > 0 && <span className={classes.number}>{set}</span>}
+        </button>
+      </div>
       <Drawer.Root
         opened={opened}
         onClose={() => setOpened(false)}
@@ -93,7 +96,7 @@ export function FilterDrawer({
           />
         </Drawer.Content>
       </Drawer.Root>
-    </div>
+    </>
   );
 }
 
@@ -113,6 +116,7 @@ function Draft({
   const [draft, setDraft] = useState<Record<string, string>>(() =>
     Object.fromEntries(groups.map(({ key, chosen }) => [key, chosen])),
   );
+  const kept = countOf(draft);
   return (
     <>
       <Drawer.Body className={classes.body}>
@@ -155,8 +159,13 @@ function Draft({
         >
           {words.clear}
         </button>
-        <button type="button" className={classes.apply} onClick={() => onApply(draft)}>
-          {words.show(countOf(draft))}
+        <button
+          type="button"
+          className={classes.apply}
+          disabled={kept === 0}
+          onClick={() => onApply(draft)}
+        >
+          {kept === 0 ? words.none : words.show(kept)}
         </button>
       </div>
     </>

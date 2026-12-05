@@ -30,7 +30,7 @@ import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate, useParams } from 'react-router';
 import { ActionButton } from '../../components/atoms/ActionButton';
 import { BackLink } from '../../components/atoms/BackLink';
-import { ValueLine } from '../../components/atoms/ValueBadge';
+import { valueLine } from '../../components/atoms/ValueBadge';
 import { ActionMenu, type MenuAct } from '../../components/atoms/ActionMenu';
 import { IconAction } from '../../components/atoms/IconAction';
 import { PersonAvatar } from '../../components/atoms/PersonAvatar';
@@ -549,22 +549,20 @@ function PersonForm({
       onChange={editable && photo ? () => setDialog('photo') : undefined}
     />
   ) : undefined;
-  const line = (
-    <ValueLine
-      below={phone}
-      text={[
-        fields.shortName ? shortNameShown(employee) : '',
-        employee.code,
-        // the call act carries the number on a phone
-        phone ? '' : phoneShown(number),
-      ]
-        .filter((part) => part)
-        .join(' · ')}
-      values={[
-        unitName(employee.department, setup.departments),
-        unitName(employee.position, setup.positions),
-      ]}
-    />
+  const line = valueLine(
+    [
+      fields.shortName ? shortNameShown(employee) : '',
+      employee.code,
+      // the call act carries the number on a phone
+      phone ? '' : phoneShown(number),
+    ]
+      .filter((part) => part)
+      .join(' · '),
+    [
+      unitName(employee.department, setup.departments),
+      unitName(employee.position, setup.positions),
+    ],
+    phone,
   );
 
   const backTo = `/staff${typeof listed === 'string' ? listed : ''}`;

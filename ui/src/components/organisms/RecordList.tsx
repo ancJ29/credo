@@ -46,6 +46,8 @@ export type RecordItem = {
   tags?: ReactNode;
   subtitle: string;
   lines: string[];
+  /** The tablet's first line where it is more than words (the badges of a department and a position): used instead of the first of `lines`. */
+  head?: ReactNode;
   cells: Cell[];
   status?: ReactNode;
   quick: RecordAct[];
@@ -210,7 +212,7 @@ export function RecordList({
               {item.lead}
               <Stack gap={0}>
                 {name(item)}
-                <Text {...TYPE.caption}>{item.lines[0]}</Text>
+                <Text {...TYPE.caption}>{item.head ?? item.lines[0]}</Text>
               </Stack>
             </Group>
             <Group gap="xs" wrap="nowrap">
