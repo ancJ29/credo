@@ -336,6 +336,9 @@ export const GUIDELINE: {
         'A group’s header in a phone’s list ("KHO · 2"): 12 px, bold, in capitals, 0.06em apart, in muted text.',
       sectionLabel: 'The title of a block inside a page: small capitals, bold and wide.',
       fieldLabel: 'The name of a field or of a fact: small capitals, spaced, in grey.',
+      fieldLabelPhone: 'The name of a field on a phone: 14 px, sentence case, in grey.',
+      fieldValuePhone:
+        'The value of a field on a phone: 16 px, dark, the loudest word of an opened section.',
       body: 'Any running text and any value a person reads.',
       bodyStrong: 'A name or an amount that must stand out from the text around it.',
       caption: 'A note under or beside content: small and grey.',

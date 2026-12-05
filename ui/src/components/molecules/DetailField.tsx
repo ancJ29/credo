@@ -3,6 +3,8 @@ import type { ReactNode } from 'react';
 import { FieldLabel } from '../atoms/FieldLabel';
 import { Tag } from '../atoms/Tag';
 import { ValueBadge } from '../atoms/ValueBadge';
+import { PHONE_QUERY, TYPE } from '../../design-system/tokens';
+import { useMatches } from '../../useMatches';
 
 // A mark beside a value: its words and the meaning it is drawn in.
 export type Mark = { text: string; meaning: 'warning' | 'danger' };
@@ -22,6 +24,7 @@ export function DetailField({
   badge?: boolean;
   children?: ReactNode;
 }) {
+  const phone = useMatches(null, PHONE_QUERY);
   return (
     <Stack gap={2}>
       <FieldLabel>{label}</FieldLabel>
@@ -30,7 +33,9 @@ export function DetailField({
           (badge && value ? (
             <ValueBadge value={value} />
           ) : (
-            <Text size="sm">{value === undefined || value === '' ? '—' : value}</Text>
+            <Text {...(phone ? TYPE.fieldValuePhone : { size: 'sm' })}>
+              {value === undefined || value === '' ? '—' : value}
+            </Text>
           ))}
         {mark && <Tag meaning={mark.meaning}>{mark.text}</Tag>}
       </Group>
