@@ -11,6 +11,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { choose, optionsOf } from '../../../tests/choose';
 import { openApp } from '../../../tests/open';
+import { atWidth } from '../../../tests/width';
 import { ApiError } from '../../api';
 
 import { DICTIONARIES } from '../../i18n';
@@ -175,6 +176,89 @@ describe('the orders list', () => {
 
     await screen.findByRole('alert');
     await waitFor(() => expect(drawn.api.me).toHaveBeenCalledTimes(2));
+  });
+});
+
+describe('the orders list on a phone', () => {
+  const sorted = [...DEMO_ORDERS].sort(newestOrdersFirst);
+  const days = [...new Set(sorted.map((one) => one.day))];
+
+  it('the orders are grouped by day, newest first, each group headed by its day and its count', async () => {
+    atWidth('phone');
+    openApp('/orders', { as: LAN });
+
+    await screen.findByRole('button', {
+      name: `${draftToday.number} · ${draftToday.customer.name}`,
+    });
+    expect(screen.queryByRole('table')).toBeNull();
+    expect(screen.getAllByRole('heading', { level: 3 }).map((one) => one.textContent)).toEqual(
+      days.map((one) => `${day(one)} · ${sorted.filter((order) => order.day === one).length}`),
+    );
+  });
+
+  it('an order’s row says its total and, once sent, its driver; never its day', async () => {
+    atWidth('phone');
+    openApp('/orders', { as: LAN });
+
+    const sent = await screen.findByRole('button', {
+      name: `${sentToday.number} · ${sentToday.customer.name}`,
+    });
+    expect(
+      within(sent).getByText(`${money(sentToday.total)} · ${sentToday.request!.driver.name}`),
+    ).toBeTruthy();
+    const open = await screen.findByRole('button', {
+      name: `${unsent.number} · ${unsent.customer.name}`,
+    });
+    expect(within(open).getByText(money(unsent.total))).toBeTruthy();
+    expect(within(sent).queryByText(new RegExp(day(sentToday.day)))).toBeNull();
+  });
+
+  it('the title row’s "+" makes an order for whoever may edit orders, and is not drawn for whoever may not', async () => {
+    atWidth('phone');
+    openApp('/orders', { as: LAN });
+
+    expect((await screen.findByRole('link', { name: words.orders.new })).getAttribute('href')).toBe(
+      '/orders/new',
+    );
+    cleanupPage();
+
+    openApp('/orders', {
+      override: (spied) => {
+        spied.me.mockResolvedValue({
+          user: { name: 'Xem', root: false, permissions: { 'orders.canView': true } },
+        });
+      },
+    });
+    await heading(words.nav.orders);
+    expect(screen.queryByRole('link', { name: words.orders.new })).toBeNull();
+  });
+
+  it('no "since" line is drawn, and the earlier week’s days join as their own groups', async () => {
+    atWidth('phone');
+    const drawn = openApp('/orders', {
+      as: LAN,
+      override: (spied, original) => {
+        spied.listOrders.mockImplementation(async (from, to) =>
+          to === DEMO_TODAY
+            ? original.listOrders(from, to)
+            : [{ ...draftToday, id: 'older', day: to }],
+        );
+      },
+    });
+
+    await screen.findByRole('button', {
+      name: `${draftToday.number} · ${draftToday.customer.name}`,
+    });
+    expect(screen.queryByText(/^Orders from /)).toBeNull();
+    const before = screen.getAllByRole('heading', { level: 3 }).length;
+
+    await userEvent.click(screen.getByRole('button', { name: words.orders.earlier }));
+
+    await waitFor(() => expect(drawn.api.listOrders).toHaveBeenCalledTimes(3));
+    await waitFor(() =>
+      expect(screen.getAllByRole('heading', { level: 3 }).length).toBe(before + 1),
+    );
+    expect(screen.queryByText(/^Orders from /)).toBeNull();
   });
 });
 
