@@ -163,7 +163,11 @@ async function walk(page: Page, language: Language, width: number) {
           exact: true,
         });
   const reconcileLink = reconcileOf(driver.name);
-  const dayTitle = words.reconcile.title.replace('{{name}}', driver.name);
+  /** The day's title: on a phone the name of the row that opened it, from 768 the driver's name in it. */
+  const dayTitle =
+    width < WIDTHS.tablet
+      ? words.reconcile.open
+      : words.reconcile.title.replace('{{name}}', driver.name);
   /** A driver's day opened, with the cash typed: the field takes the digits as a person types them. */
   const typed = async (opening: Opening) => {
     const client = await open(page, language, opening);
