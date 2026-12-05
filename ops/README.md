@@ -163,12 +163,24 @@ Use this when a stack's template has changed: it reads each change before it is 
    - `env` reads the deploy role's subject from GitHub (`gh api repos/<owner>/<name>/actions/oidc/customization/sub`),
      prints it as `subject prefix:` in the log, and keeps the stack's. It stops if GitHub's differs
      from the stack's, if the settings use custom claim keys, or if it cannot read them.
-3. Run it again without `--plan`.
+3. Run it again without `--plan`. CloudFormation takes a template body of at most 51,200 bytes; `ops/test.sh` holds each
+   template under it (so the `ops` job is red first) and `stack.sh` refuses a longer one by name before the change set.
+   The way past it is a shorter template (a long comment moves to this page, see "The template's long notes"), never a
+   body sent another way.
    - **REFUSED:** the change set removes or replaces something and nothing changed. If the plan's
      step names that change on purpose, run again with `--take <LogicalId>`; otherwise change the
      template. `--take Box` leaves the old box running with the records' live file while the
      new box comes up empty: read [Reading what the fence kept](#reading-what-the-fence-kept) first.
    - **no changes:** the stack already matches the template.
+
+### The template's long notes
+
+What `ops/env.yml`'s comments said before the template was cut under CloudFormation's 51,200-byte limit; each is a note on the resource named, moved here whole.
+
+- **The box and its records.** No key pair (each run pushes a key of its own through Instance Connect), no public address, IMDSv2 alone. The instance role (BoxProfile) lets the box put, get and list its own copy in CopyBucket and nothing else. IamInstanceProfile is not create-only on an instance, so adding it modifies the box in place; every create-only property below stays as it was (the guard in ops/test.sh pins the property names and the first-boot script), since one change there replaces the box and its records stay behind on the old one. The records are one SQLite file; its disk is RecordsVolume, attached below, and CopyBucket holds the copy. The box's root disk holds nothing of the records once the release has moved the file. Retain on a stack delete and on a replacement; DeleteOnTermination false on the root disk for a termination outside CloudFormation, which neither attribute reaches. DeletionPolicy is RetainExceptOnCreate, not Retain: plain Retain also keeps a box whose creation rolled back, outside the stack, holding the subnet and the group the stack's delete must then remove (a DELETE_FAILED stack and a box nobody sees). A rollback of the creation deletes a box that never served; every other act retains. Not Snapshot: an instance is not a type that can snapshot, and the UpdateReplacePolicy page documents that CloudFormation then reverts to Delete.
+- **The BFF's group.** The function's side of the hop to the box: c-storage's port and the activity log's writing port on the box's group, and nothing else. Naming an egress rule here removes the default allow-all rule. The rules are inline because BoxGroup holds no rule that names this group (BoxFromBff and BoxFromBffActivity are their own resources), so the two groups do not depend on each other. Adding the second rule is expected to update this group in place; the change set is read before it is run, and stack.sh refuses a replacement.
+- **The distribution.** CloudFront's own name and certificate, or with a Domain every name under it (*.<Domain>) under CertificateArn, SNI only. The files come from the bucket, under the managed CachingOptimized policy (658327ea-f89d-4fab-a63d-7e88639e58f6); /api/* goes to the HTTP API under CachingDisabled (4135ea2d-6df8-44a3-9df3-4b5a84be39ad), with every viewer header but Host (AllViewerExceptHostHeader, b689b0a8-53d0-40ab-baf2-68738e2966ac). No custom error responses: they apply to the whole distribution.
+- **The deploy role's VPC keys.** ForAllValues passes a request whose lists are absent or empty, so the role could detach the function from the VPC. Both keys must be present: every settings change from ops/app.sh sends the VPC settings. AWS's Lambda guide, "Using IAM condition keys for VPC settings", denies a function without a VPC the same way, by Null on the keys.
 
 ## The first deploy was refused at the role
 
@@ -408,6 +420,11 @@ Ridge's box stops itself at 22:00 and AWS starts it at 9:00, the human's hours (
 **The order of the acts** (`ops/` scripts run only at `origin/main`): the push of `main` with the piece (its deploy ships the timer switched off; `night.sh ridge start` in the job does nothing to a running box); then `ops/stack.sh env ridge --night on`, about 5 minutes; then a press of `ci` on `main`, whose release reads `NightStop` as `on` and switches the timer on. Ridge sleeps from that evening. Switching off is the same two acts with `--night off`, on one day before 22:00, and it removes the start schedule, its group, the role and the alarm, which the fence refuses until each is named: `ops/stack.sh env ridge --night off --take NightGroup --take NightStartRole --take BoxStart --take AlarmStart`, and `--take MoreBoxStart<name>` for each box added (the template's own logical ids, those its `HasNight` holds; the guard in `ops/test.sh` reads them from the template). If a morning start was missed, `ops/night.sh ridge start` is the answer.
 
 **Litestream's daily full copy.** The 24-hour boundaries fall at 00:00 UTC (7:00 +07, asleep); Litestream's own start makes the full copy that is due (read in `store.go` at the pinned 0.5.18), so the 9:00 start makes the day's, and `ops/test.sh` holds the interval at a day or less and the pin where it was read.
+
+**What the template's night-stop comments said** (`ops/env.yml`, moved here whole):
+
+- **The schedule.** The box stops itself at 22:00 (ops/night-stop.timer on the box, after the proof that the copy holds the last write); AWS only starts it, at 9:00, since a schedule in AWS can call EC2's stop but cannot run the proof first. Everything here is made only when NightStop is on. Both times are UTC (+07 has no daylight saving): the timer at 15:00, this schedule at 02:00, which ops/test.sh holds eleven hours apart. AWS: "EventBridge Scheduler ... universal target", arn:aws:scheduler:::aws-sdk:ec2:startInstances, input {"InstanceIds": [...]} https://docs.aws.amazon.com/scheduler/latest/UserGuide/managing-targets-universal.html
+- **The schedule's role.** The one thing the schedule may do: start this environment's boxes, found by the Env tag every box carries (the deploy role's key push is held the same way), so a box added needs no change here. The account holds the trust, as AWS's guide for an execution role.
 
 ## Ridge down and back
 
@@ -921,6 +938,10 @@ in the copy's bucket (`<name>/records`).
 The deploy role needs no change for a box added: it pushes a key to any instance tagged for its environment and opens the
 tunnel to its subnet's range. No alarm watches a box added (open item 447).
 
+**What the template's comments on the added boxes said** (`ops/env.yml`, moved here whole):
+
+- **The loop's boxes.** The box (Box), its role and profile, its records disk and the disk's attachment, once for each name in MoreBoxes: ops/test.sh holds the body equal to the home box's block but for its names (case 12). A box added joins BoxGroup, so the rules into it already hold. The box's path in the copy's bucket is its name, and its role reaches that path alone. The ids have a stem of their own (More), so no name, an empty one included, makes one equal to the home box's, and the word none (no box) keeps them all out (HasMoreBoxes).
+
 ## Reading what the fence kept
 
 Use this when a box or a disk survived a delete or a replacement: it says what was kept and how each path would go.
@@ -1098,6 +1119,16 @@ Neither ID is a credential, and neither is written into any committed file.
    follow in the channel, the alarm and, at the next five-minute evaluation, its return to normal.
    The alarm's history shows each action run. A forced alarm proves the path from alarm to channel,
    not the metric under it.
+
+**AWS's wording and the missing-data choice**, as `ops/env.yml` quoted them before the template was cut under the size limit:
+
+- **The calls alarm.** AWS: "The number of server-side errors captured in a given period." (5xx) AWS: "ApiId, Stage | Filters API Gateway metrics for an API stage with the specified API ID and stage ID." https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-metrics.html
+- **The back end's errors alarm.** AWS: "Errors - The number of invocations that result in a function error. Function errors include exceptions that your code throws and exceptions that the Lambda runtime throws." AWS: "FunctionName - View aggregate metrics for all versions and aliases of an Event Function." https://docs.aws.amazon.com/lambda/latest/dg/monitoring-metrics-types.html https://docs.aws.amazon.com/lambda/latest/dg/monitoring-metrics-view.html
+- **The back end's throttles alarm.** AWS: "Throttles - The number of invocation requests that are throttled. When all function instances are processing requests and no concurrency is available to scale up, Lambda rejects additional requests with a TooManyRequestsException error." https://docs.aws.amazon.com/lambda/latest/dg/monitoring-metrics-types.html
+- **The box alarm.** AWS: "StatusCheckFailed - Reports whether the instance has passed all status checks in the last minute. This metric can be either 0 (passed) or 1 (failed)." AWS: "InstanceId - This dimension filters the data you request for the identified instance only." https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/viewing_metrics_with_cloudwatch.html
+- **The box alarm and a stopped box.** A stopped box reports nothing, so missing data keeps the alarm's state (AWS: "ignore: The current alarm state is maintained", "Configuring how CloudWatch alarms treat missing data"): the night's stop sends no message at 22:00 and none at 9:00. A box that fails its status check still reports 1 and still alarms. What it gives up: a box stopped by a person in the day raises nothing, and every such stop is now ops/night.sh's. Only with the night on (HasNight): with it off nothing stops the box at night, so missing data is read as down (breaching, its value before the night stop) and a box stopped or gone still warns.
+- **The start alarm.** AWS: "TargetErrorCount - The total number of invocation attempts that returned an error from the target" (EventBridge Scheduler's own metrics, namespace AWS/Scheduler, dimension ScheduleGroup) https://docs.aws.amazon.com/scheduler/latest/UserGuide/monitoring-cloudwatch.html
+- **The Slack channel.** AWS: "The AWS managed 'AdministratorAccess' policy is applied as a default if this is not set." https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-chatbot-slackchannelconfiguration.html So the guardrail is set, to AWS's managed deny-all. AWS: "AWSDenyAll ... Description: Deny all access." https://docs.aws.amazon.com/aws-managed-policy/latest/reference/AWSDenyAll.html
 
 ## The ops job
 
