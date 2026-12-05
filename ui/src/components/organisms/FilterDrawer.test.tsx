@@ -117,4 +117,23 @@ describe('FilterDrawer', () => {
     expect(row).toMatch(/top:\s*var\(--app-shell-header-height/);
     expect(row).toMatch(/z-index:\s*5/);
   });
+
+  it('closes by its close, its handle’s close and Escape, dropping the draft', () => {
+    const onApply = vi.fn();
+    draw(
+      <FilterDrawer words={words} groups={groups} set={0} countOf={() => 3} onApply={onApply} />,
+    );
+    for (const close of [
+      () => fireEvent.click(screen.getAllByRole('button', { name: 'Close' })[0]),
+      () => fireEvent.click(screen.getAllByRole('button', { name: 'Close' }).at(-1)!),
+      () => fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' }),
+    ]) {
+      fireEvent.click(screen.getByRole('button', { name: /Filter/ }));
+      fireEvent.click(screen.getByRole('radio', { name: 'Warehouse' }));
+      close();
+    }
+    fireEvent.click(screen.getByRole('button', { name: /Filter/ }));
+    expect(screen.getByRole('radio', { name: 'All' }).getAttribute('aria-checked')).toBe('true');
+    expect(onApply).not.toHaveBeenCalled();
+  });
 });

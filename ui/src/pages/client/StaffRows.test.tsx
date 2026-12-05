@@ -37,7 +37,7 @@ describe('the staff rows', () => {
   it('keeps the tag on a search result of the locked side (break 4)', async () => {
     await phone('/staff?status=inactive');
     const box = screen.getByRole<HTMLInputElement>('textbox', { name: words.staff.search });
-    const first = rows()[0].querySelector('[id$="-name"]')!.textContent!;
+    const first = rows()[0].querySelector('[id$="-name"]')!.textContent;
     fireEvent.change(box, { target: { value: first.split(' ').at(-1) } });
     await waitFor(() => expect(rows().length).toBeGreaterThan(0));
     for (const row of rows()) expect(within(row).getByText(words.staff.chipInactive)).toBeTruthy();
