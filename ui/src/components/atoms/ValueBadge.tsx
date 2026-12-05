@@ -1,13 +1,18 @@
 import { Badge, Group } from '@mantine/core';
-import { hashFrom } from '../../design-system/tokens';
+import { hashFrom, PHONE_QUERY } from '../../design-system/tokens';
+import { useMatches } from '../../useMatches';
 
-/** A value of a record (a department, a position, a choice) as a small solid chip: its tone is made from the value alone (`hashFrom`), so the same value reads the same everywhere. It takes the line's own height and its word is never cut: it is a `span`, so it may stand in a paragraph or a button, and one wider than its line is the line's width with an ellipsis. */
+/** A value of a record (a department, a position, a choice) as a small solid chip: its tone is made from the value alone (`hashFrom`), so the same value reads the same everywhere. On a phone its word is plain case at 12 px, on a PC small capitals. It takes the line's own height and its word is never cut: it is a `span`, so it may stand in a paragraph or a button, and one wider than its line is the line's width with an ellipsis. */
 export function ValueBadge({ value }: { value: string }) {
   const { color, ink } = hashFrom(value);
+  const phone = useMatches(null, PHONE_QUERY);
   return (
     <Badge
       component="span"
-      size="sm"
+      // On a phone the word is plain case at the theme's `xs` (12 px), one step larger than the PC's capitals.
+      size={phone ? 'md' : 'sm'}
+      fz={phone ? 'xs' : undefined}
+      tt={phone ? 'none' : undefined}
       variant="filled"
       color={color}
       c={ink}

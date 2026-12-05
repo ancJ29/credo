@@ -11,6 +11,7 @@ const INKS: Record<string, string> = {
   // `--credo-text` is the neutral palette's shade 8
   'var(--credo-text)': NEUTRAL[8],
 };
+const INKS_DARK = 'var(--credo-text)';
 const hexOf = (color: string) => {
   const [name, shade] = color.split('.');
   return theme.colors[name][Number(shade)];
@@ -36,6 +37,25 @@ describe('VALUE_TONES', () => {
       const ink = INKS[tone.ink];
       expect(ink, `${tone.color}'s ink`).toBeDefined();
       expect(contrast(hexOf(tone.color), ink), tone.color).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it('keeps the two shades of a hue far apart, one light with dark words and one deep (suggestion 2)', () => {
+    const hues = new Map<string, number[]>();
+    for (const { color } of VALUE_TONES) {
+      const [name, shade] = color.split('.');
+      hues.set(name, [...(hues.get(name) ?? []), Number(shade)]);
+    }
+    for (const [name, [light, deep]] of hues) {
+      expect(deep - light, name).toBeGreaterThanOrEqual(3);
+      expect(contrast(hexOf(`${name}.${light}`), hexOf(`${name}.${deep}`)), name).toBeGreaterThan(
+        1.5,
+      );
+    }
+    // the light shade carries dark words, and the deep one white where white can read
+    for (const tone of VALUE_TONES.filter((one) => one.color !== 'yellow.7')) {
+      const [, shade] = tone.color.split('.');
+      expect(tone.ink === INKS_DARK, tone.color).toBe(Number(shade) <= 4);
     }
   });
 

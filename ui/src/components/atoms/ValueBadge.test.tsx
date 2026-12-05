@@ -1,6 +1,7 @@
 import { screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { draw } from '../../../tests/render';
+import { atWidth, backToWide } from '../../../tests/width';
 import { ValueBadge, ValueLine, valueLine } from './ValueBadge';
 
 afterEach(() => vi.restoreAllMocks());
@@ -17,6 +18,22 @@ describe('ValueBadge', () => {
     expect(screen.getByTestId('para').querySelector('div')).toBeNull();
     expect(badge.style.flexShrink).toBe('0');
     expect(badge.style.maxWidth).toBe('100%');
+  });
+});
+
+describe('ValueBadge on a phone', () => {
+  it('draws plain case at the theme’s 12 px, and capitals on a PC (suggestion 1)', () => {
+    atWidth('wide');
+    const wide = draw(<ValueBadge value="Kế toán" />);
+    const pc = wide.getByText('Kế toán').closest('.mantine-Badge-root') as HTMLElement;
+    expect(pc.getAttribute('style')).not.toContain('text-transform');
+    wide.unmount();
+    atWidth('phone');
+    draw(<ValueBadge value="Kế toán" />);
+    const badge = screen.getByText('Kế toán').closest('.mantine-Badge-root') as HTMLElement;
+    expect(badge.getAttribute('style')).toContain('text-transform: none');
+    expect(badge.getAttribute('style')).toContain('font-size: var(--mantine-font-size-xs)');
+    backToWide();
   });
 });
 
