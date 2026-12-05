@@ -33,7 +33,12 @@ export function SectionCard({
   if (collapsible && phone) {
     if (bare) {
       return (
-        <Stack component="section" gap="xs" pb="md">
+        <Stack
+          component="section"
+          gap="xs"
+          pb="md"
+          style={{ borderBottom: '1px solid var(--credo-border)' }}
+        >
           {children}
         </Stack>
       );

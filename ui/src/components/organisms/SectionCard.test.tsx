@@ -74,6 +74,22 @@ describe('SectionCard', () => {
     expect(screen.getByTestId('section-icon')).toBeTruthy();
   });
 
+  it('given `bare` on a phone, it is open with no title and ends with the register’s thin line', () => {
+    atWidth('phone');
+    render(
+      <MantineProvider env="test">
+        <SectionCard record collapsible bare icon={<svg />} title="Sign-in">
+          <p>Inside</p>
+        </SectionCard>
+      </MantineProvider>,
+    );
+
+    expect(screen.queryByText('Sign-in')).toBeNull();
+    expect(screen.getByText('Inside').closest('section')?.getAttribute('style')).toContain(
+      'border-bottom: 1px solid var(--credo-border)',
+    );
+  });
+
   it('given `plain`, it is drawn plain at every width: no border, no tile, for a section inside a frame already', () => {
     render(
       <MantineProvider env="test">
