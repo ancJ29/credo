@@ -15,6 +15,7 @@ import { ActionButton } from '../components/atoms/ActionButton';
 import { PhoneInput } from '../components/atoms/PhoneInput';
 import { PhoneText } from '../components/molecules/PhoneText';
 import { DetailField } from '../components/molecules/DetailField';
+import { TYPE } from '../design-system/tokens';
 import { shownDay } from '../day';
 import { ownValueShown } from '../ownValue';
 import { idShown, licenceMark, unitName } from '../staffNames';
@@ -237,7 +238,9 @@ export function PersonProfile({
         <NothingYet />
       ) : (
         // the section's title says it is the note: its text stands under it with no label of its own
-        <Text size="sm">{draft.note === '' ? '—' : draft.note}</Text>
+        <Text {...(phone ? TYPE.fieldValuePhone : { size: 'sm' })}>
+          {draft.note === '' ? '—' : draft.note}
+        </Text>
       )}
     </SectionCard>
   );
@@ -278,7 +281,11 @@ export function PersonProfile({
       icon={<IconId size={14} />}
       title={t('fields.personalCard')}
       summary={
-        personalCount > 0 ? t('person.heldCount', { count: personalCount }) : t('person.nothingYet')
+        personalCount > 0
+          ? t(personalCount === 1 ? 'person.heldCountOne' : 'person.heldCount', {
+              count: personalCount,
+            })
+          : t('person.nothingYet')
       }
       summaryEmpty={personalCount === 0}
     >
@@ -340,7 +347,11 @@ export function PersonProfile({
       open={editing}
       icon={<IconBuilding size={14} />}
       title={t('person.ownFields')}
-      summary={ownCount > 0 ? t('person.heldCount', { count: ownCount }) : t('person.nothingYet')}
+      summary={
+        ownCount > 0
+          ? t(ownCount === 1 ? 'person.heldCountOne' : 'person.heldCount', { count: ownCount })
+          : t('person.nothingYet')
+      }
       summaryEmpty={ownCount === 0}
     >
       {editing ? (

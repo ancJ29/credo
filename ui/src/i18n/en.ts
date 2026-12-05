@@ -785,7 +785,8 @@ export const en = {
       'Another change occurred first. The list has been refreshed; click again to act on the latest version.',
     photo: 'Profile photo',
     photoChoose: 'Choose photo',
-    photoHint: 'The photo is cropped square.',
+    photoHint:
+      'The photo is saved square, from its middle. On a phone the page shows it as a 3×4 portrait.',
     photoChange: 'Change profile photo',
     photoSave: 'Save photo',
     photoSquare: 'Saved preview',
@@ -848,6 +849,7 @@ export const en = {
     acts: 'The person’s acts',
     nothingYet: 'Nothing yet',
     heldCount: '{{count}} items',
+    heldCountOne: '{{count}} item',
     allowedOf: '{{allowed}}/{{total}} allowed',
     latest: 'Latest: {{value}}',
     licenceLeft: '{{count}} days left',
