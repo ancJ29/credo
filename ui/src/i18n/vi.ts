@@ -162,6 +162,14 @@ export const vi: Dictionary = {
       customers: { name: 'Khách hàng' },
       products: { name: 'Sản phẩm' },
     },
+    file: {
+      copyTitle: 'Sao chép cài đặt',
+      copyLine:
+        'Tên, mô tả, màu, bố cục và ngôn ngữ của công ty trong một tệp JSON, không gồm hình ảnh. Cùng cài đặt luôn cho cùng một tệp, nên công cụ so sánh chỉ hiện những gì thay đổi.',
+      download: 'Tải tệp .json',
+      copy: 'Sao chép',
+      copyAbout: 'cài đặt dạng JSON',
+    },
     formattedNameAdvanced: 'Tên có định dạng (nâng cao)',
     picturesNote: 'Ảnh lưu ngay khi chọn',
     pictureChoose: 'Chọn ảnh',
@@ -321,6 +329,13 @@ export const vi: Dictionary = {
     boxSweeping: '{{box}} · đang dọn dẹp {{from}}',
     deleteCompany: 'Xóa công ty',
     deletePurpose: 'Xóa vĩnh viễn công ty và toàn bộ dữ liệu; không thể hoàn tác',
+    sectionBrand: 'Thương hiệu và ngôn ngữ',
+    settingsFile: 'Tệp cài đặt',
+    settingsFilePurpose:
+      'Sao chép tên, màu, bố cục và ngôn ngữ của công ty ra tệp JSON, hoặc nhập từ tệp',
+    settingsFileTitle: '{{name}} › Tệp cài đặt',
+    settingsFileIntro:
+      'Sao chép cài đặt của {{name}} sang công ty khác, hoặc nhập cài đặt của công ty khác vào đây, thay vì đặt từng mục.',
     unavailableStorage:
       'Ứng dụng web đang chạy nhưng API không thể kết nối kho dữ liệu. Tạm thời không thể đăng nhập hoặc chỉnh sửa.',
     unavailableBff:

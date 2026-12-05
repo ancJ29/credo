@@ -44,7 +44,7 @@ operator-setup/op-17-sign-in-methods-saved steel bdf7cfe6d1b4
 operator-setup/op-18-door-without-qr steel ef017cc388e9
 operator-setup/op-19-methods-no-way-in steel 7d3d996e5195
 operator-setup/op-20-methods-failed steel 7d3d996e5195
-operator-setup/op-21-company steel 3f4d2e00b2b4
+operator-setup/op-21-company steel a9ddb7428899
 operator-passkeys/pk-1-join steel 1c93898b4746
 operator-passkeys/pk-2-passkeys steel 15bb0944a117
 operator-passkeys/pk-3-not-given steel 91994e094645
@@ -233,7 +233,7 @@ operator-setup/op-17-sign-in-methods-saved emerald d399fd2927d3
 operator-setup/op-18-door-without-qr emerald 29071b5cfbd8
 operator-setup/op-19-methods-no-way-in emerald d028fa14f2f4
 operator-setup/op-20-methods-failed emerald d028fa14f2f4
-operator-setup/op-21-company emerald 59b0cab850a2
+operator-setup/op-21-company emerald 026ca15c1041
 operator-passkeys/pk-1-join emerald 4d898dd75386
 operator-passkeys/pk-2-passkeys emerald f5e9b333ea7e
 operator-passkeys/pk-3-not-given emerald e388220f72da
@@ -422,7 +422,7 @@ operator-setup/op-17-sign-in-methods-saved brick 59812c812371
 operator-setup/op-18-door-without-qr brick 9ce59c460580
 operator-setup/op-19-methods-no-way-in brick 01ca55bd4970
 operator-setup/op-20-methods-failed brick 01ca55bd4970
-operator-setup/op-21-company brick 03824998b618
+operator-setup/op-21-company brick 9356e69d5e13
 operator-passkeys/pk-1-join brick 1db89411aaf8
 operator-passkeys/pk-2-passkeys brick d4b276d39a51
 operator-passkeys/pk-3-not-given brick 5fe4cff92904
@@ -611,7 +611,7 @@ operator-setup/op-17-sign-in-methods-saved bronze 6a41d01dc467
 operator-setup/op-18-door-without-qr bronze 0bb5e11fd4e6
 operator-setup/op-19-methods-no-way-in bronze 76f6d40faabf
 operator-setup/op-20-methods-failed bronze 76f6d40faabf
-operator-setup/op-21-company bronze 4026efa1f27e
+operator-setup/op-21-company bronze 61dd228e8b67
 operator-passkeys/pk-1-join bronze 4f6d032d4f89
 operator-passkeys/pk-2-passkeys bronze afcc0b311df9
 operator-passkeys/pk-3-not-given bronze 2d1e50d0b79c
@@ -800,7 +800,7 @@ operator-setup/op-17-sign-in-methods-saved plum 1cd58cef6c94
 operator-setup/op-18-door-without-qr plum c617c81dd2d5
 operator-setup/op-19-methods-no-way-in plum 2c6bee7aa3d0
 operator-setup/op-20-methods-failed plum 2c6bee7aa3d0
-operator-setup/op-21-company plum bede728bfd16
+operator-setup/op-21-company plum 5daffbffbd02
 operator-passkeys/pk-1-join plum a6cbab4c4794
 operator-passkeys/pk-2-passkeys plum 49214c22754f
 operator-passkeys/pk-3-not-given plum c75aad04ed6a
@@ -989,7 +989,7 @@ operator-setup/op-17-sign-in-methods-saved indigo 046f1a49ef7a
 operator-setup/op-18-door-without-qr indigo 60e575071d46
 operator-setup/op-19-methods-no-way-in indigo 5a60ac15f078
 operator-setup/op-20-methods-failed indigo 5a60ac15f078
-operator-setup/op-21-company indigo 61346b2709ea
+operator-setup/op-21-company indigo 8eff010aa8db
 operator-passkeys/pk-1-join indigo 046ab9324ff8
 operator-passkeys/pk-2-passkeys indigo a63383aa14d3
 operator-passkeys/pk-3-not-given indigo 362ffee4e96d
@@ -1178,7 +1178,7 @@ operator-setup/op-17-sign-in-methods-saved company 4bc1561e15a9
 operator-setup/op-18-door-without-qr company 573a2f6a913d
 operator-setup/op-19-methods-no-way-in company 3080d2966623
 operator-setup/op-20-methods-failed company 3080d2966623
-operator-setup/op-21-company company 84a1f80c15ef
+operator-setup/op-21-company company b67e0b10cc0d
 operator-passkeys/pk-1-join company c57d06e0f5aa
 operator-passkeys/pk-2-passkeys company a3db419ebcc9
 operator-passkeys/pk-3-not-given company 497fd58ff193
@@ -1367,7 +1367,7 @@ operator-setup/op-17-sign-in-methods-saved terracotta 5c9f812c4d2f
 operator-setup/op-18-door-without-qr terracotta 67d4686673ca
 operator-setup/op-19-methods-no-way-in terracotta 8c017ecd449d
 operator-setup/op-20-methods-failed terracotta 8c017ecd449d
-operator-setup/op-21-company terracotta 28e0f1ab8fa6
+operator-setup/op-21-company terracotta e3a55b97eec4
 operator-passkeys/pk-1-join terracotta 2efd48d27406
 operator-passkeys/pk-2-passkeys terracotta 46bde7b5acf0
 operator-passkeys/pk-3-not-given terracotta 6632fb78f64a
@@ -1556,7 +1556,7 @@ operator-setup/op-17-sign-in-methods-saved red 9d9b1ff1ab67
 operator-setup/op-18-door-without-qr red 11831dfff566
 operator-setup/op-19-methods-no-way-in red 00df85c0c573
 operator-setup/op-20-methods-failed red 00df85c0c573
-operator-setup/op-21-company red 758d6783b909
+operator-setup/op-21-company red 4e0c1ec29b27
 operator-passkeys/pk-1-join red 55632dda612c
 operator-passkeys/pk-2-passkeys red 329dc26c1858
 operator-passkeys/pk-3-not-given red a410c75d1ee7
@@ -1745,7 +1745,7 @@ operator-setup/op-17-sign-in-methods-saved amber 4c7ad9b6fb31
 operator-setup/op-18-door-without-qr amber 956f5da694ec
 operator-setup/op-19-methods-no-way-in amber b41278a64952
 operator-setup/op-20-methods-failed amber b41278a64952
-operator-setup/op-21-company amber 236e9c42ca70
+operator-setup/op-21-company amber 5fd19b09cd03
 operator-passkeys/pk-1-join amber acfd38c64ef3
 operator-passkeys/pk-2-passkeys amber 1e17aebd3982
 operator-passkeys/pk-3-not-given amber bf6169a710fc

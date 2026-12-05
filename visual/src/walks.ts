@@ -1032,8 +1032,8 @@ export const WALKS: Walk[] = [
           steps: [{ see: 'operator.companyTitle', with: { name: 'Minh Phát', code: 'demo' } }],
         },
         sentence: {
-          en: 'A company’s page: what credo sets for it in five cards under four headings, each saying what is set now, and the delete last in red',
-          vi: 'Trang của một công ty: những gì credo đặt cho công ty trong năm thẻ dưới bốn đề mục, mỗi thẻ nói đang đặt gì, thẻ xóa ở cuối màu đỏ',
+          en: 'A company’s page: what credo sets for it in six cards under five headings, each saying what is set now, and the delete last in red',
+          vi: 'Trang của một công ty: những gì credo đặt cho công ty trong sáu thẻ dưới năm đề mục, mỗi thẻ nói đang đặt gì, thẻ xóa ở cuối màu đỏ',
         },
         question:
           'Does it read as credo’s settings of that one company, with the delete last and in red?',
