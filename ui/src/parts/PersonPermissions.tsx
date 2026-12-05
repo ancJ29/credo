@@ -1,10 +1,18 @@
-import type { PermissionLayer, StaffSetup } from '@credo/shared';
+import {
+  PERMISSION_AREAS,
+  type PermissionArea,
+  permissionsOf,
+  type PermissionLayer,
+  resolvePermissions,
+  type StaffSetup,
+} from '@credo/shared';
 import { Stack, Text } from '@mantine/core';
 import { IconShieldCheck } from '@tabler/icons-react';
 import type { SubmitEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { SaveBar } from '../components/organisms/SaveBar';
-import { TYPE } from '../design-system/tokens';
+import { PHONE_QUERY, TYPE } from '../design-system/tokens';
+import { useMatches } from '../useMatches';
 
 import { PermissionEditor, type Source } from './PermissionEditor';
 import { SectionCard } from '../components/organisms/SectionCard';
@@ -19,6 +27,7 @@ export function PersonPermissions({
   onChange,
   onUndo,
   onSave,
+  editing,
 }: {
   own: PermissionLayer;
   below: readonly PermissionLayer[];
@@ -28,27 +37,66 @@ export function PersonPermissions({
   onChange: (layer: PermissionLayer) => void;
   onUndo: () => void;
   onSave: () => void;
+  /** While the record is edited, every section is open on a phone. */
+  editing?: boolean;
 }) {
   const { t } = useTranslation();
+  const phone = useMatches(null, PHONE_QUERY);
+  // How many of an area's permissions the person holds in the end (the layers beneath, then their own), for its folded line.
+  const resolved = resolvePermissions([...below, own]);
+  const allowedIn = (area: PermissionArea) => {
+    const ids = permissionsOf(area);
+    return { allowed: ids.filter((id) => resolved[id]).length, total: ids.length };
+  };
   const submit = (event: SubmitEvent) => {
     event.preventDefault();
     onSave();
   };
   return (
     <form onSubmit={submit}>
-      <Stack gap="lg">
-        <SectionCard record icon={<IconShieldCheck size={14} />} title={t('person.permissions')}>
-          <Text {...TYPE.caption}>{t('person.permissionsIntro')}</Text>
-          <PermissionEditor
-            mode="each"
-            label={t('person.permissions')}
-            layer={own}
-            below={below}
-            from={from}
-            grouped
-            onChange={onChange}
-          />
-        </SectionCard>
+      <Stack gap={phone ? 0 : 'lg'}>
+        {phone ? (
+          <>
+            <Text {...TYPE.caption} pb="xs">
+              {t('person.permissionsIntro')}
+            </Text>
+            {PERMISSION_AREAS.map((area) => (
+              <SectionCard
+                key={area}
+                record
+                collapsible
+                open={editing}
+                icon={<IconShieldCheck size={14} />}
+                title={t(`permissions.area.${area}`)}
+                summary={t('person.allowedOf', allowedIn(area))}
+              >
+                <PermissionEditor
+                  mode="each"
+                  label={t('person.permissions')}
+                  layer={own}
+                  below={below}
+                  from={from}
+                  area={area}
+                  reading={!editing}
+                  onChange={onChange}
+                />
+              </SectionCard>
+            ))}
+          </>
+        ) : (
+          <SectionCard record icon={<IconShieldCheck size={14} />} title={t('person.permissions')}>
+            <Text {...TYPE.caption}>{t('person.permissionsIntro')}</Text>
+            <PermissionEditor
+              mode="each"
+              label={t('person.permissions')}
+              layer={own}
+              below={below}
+              from={from}
+              grouped
+              onChange={onChange}
+            />
+          </SectionCard>
+        )}
         {changed && (
           <SaveBar fields={[t('person.permissions')]} problem={null} busy={busy} onUndo={onUndo} />
         )}

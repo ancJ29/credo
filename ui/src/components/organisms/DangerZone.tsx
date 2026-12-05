@@ -1,16 +1,76 @@
-import { Divider, Group, Paper, Stack, Text, Title } from '@mantine/core';
+import { Divider, Group, Paper, Stack, Text, Title, UnstyledButton } from '@mantine/core';
 import { IconAlertTriangle } from '@tabler/icons-react';
-import { Fragment, type ReactNode } from 'react';
+import { Fragment, type ReactNode, useId } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ICON_SIZES, TONES, TOKENS, TYPE, WEIGHTS } from '../../design-system/tokens';
+import { ICON_SIZES, PHONE_QUERY, TONES, TOKENS, TYPE, WEIGHTS } from '../../design-system/tokens';
+import { useMatches } from '../../useMatches';
 import { IconAction } from '../atoms/IconAction';
+import { Fold } from '../atoms/Fold';
 
 // One act of the zone: its title and the line that says what it does, the icon of its button and what the button does.
 export type DangerRow = { title: string; line: string; icon: ReactNode; onAct: () => void };
 
-/** The card of a record's dangerous acts: a card in the danger tone's light tint with a danger border, its title in capitals beside a warning triangle, and each act a bold title over a caption line with a framed icon button at the right, named by the title; the rows are parted by a dashed line. The buttons are not red: red is a delete's last step. */
-export function DangerZone({ rows }: { rows: DangerRow[] }) {
+/** The card of a record's dangerous acts: a card in the danger tone's light tint with a danger border, its title in capitals beside a warning triangle, and each act a bold title over a caption line with a framed icon button at the right, named by the title; the rows are parted by a dashed line. The buttons are not red: red is a delete's last step. Given `collapsible`, on a phone the card goes: the zone is the page's last row, its title in red words with a chevron at the end (one press of 44 px, folded when the page opens), and opened each act is a whole-row press in red words (icon and title, the reason line in grey under them) as the list's ⋯ sheet draws a red act; a tablet and a PC are unchanged. */
+export function DangerZone({ rows, collapsible }: { rows: DangerRow[]; collapsible?: boolean }) {
   const { t } = useTranslation();
+  const phone = useMatches(null, PHONE_QUERY);
+  const id = useId();
+  const list = rows.map((row, at) => (
+    <Fragment key={row.title}>
+      {at > 0 && <Divider variant="dashed" />}
+      <Group justify="space-between" wrap="nowrap" gap="md">
+        <Stack gap={2}>
+          <Text fw={WEIGHTS.emphasis}>{row.title}</Text>
+          <Text {...TYPE.caption} id={`${id}-${at}`}>
+            {row.line}
+          </Text>
+        </Stack>
+        <IconAction
+          framed
+          label={row.title}
+          icon={row.icon}
+          onClick={row.onAct}
+          describedBy={`${id}-${at}`}
+        />
+      </Group>
+    </Fragment>
+  ));
+  if (collapsible && phone) {
+    // On a phone the zone is the page's last row in red words, folded like the other sections; opened, each act is a
+    // whole-row press drawn as the list's ⋯ sheet draws a red act: its icon and title in red, its reason line in grey.
+    return (
+      <section>
+        <Fold title={t('parts.dangerZone')} titleProps={TYPE.rowTitle} danger ruled>
+          <Stack gap={0}>
+            {rows.map((row, at) => (
+              <UnstyledButton
+                key={row.title}
+                type="button"
+                aria-label={row.title}
+                aria-describedby={`${id}-${at}`}
+                onClick={row.onAct}
+                c={TONES.danger}
+                py="xs"
+                style={{ minHeight: 44, display: 'flex', alignItems: 'flex-start', gap: 12 }}
+              >
+                <span style={{ display: 'flex', alignItems: 'center', minHeight: 24 }}>
+                  {row.icon}
+                </span>
+                <Stack gap={2}>
+                  <Text fw={WEIGHTS.emphasis} c={TONES.danger}>
+                    {row.title}
+                  </Text>
+                  <Text {...TYPE.caption} id={`${id}-${at}`}>
+                    {row.line}
+                  </Text>
+                </Stack>
+              </UnstyledButton>
+            ))}
+          </Stack>
+        </Fold>
+      </section>
+    );
+  }
   return (
     <Paper
       component="section"
@@ -28,18 +88,7 @@ export function DangerZone({ rows }: { rows: DangerRow[] }) {
             {t('parts.dangerZone')}
           </Title>
         </Group>
-        {rows.map((row, at) => (
-          <Fragment key={row.title}>
-            {at > 0 && <Divider variant="dashed" />}
-            <Group justify="space-between" wrap="nowrap" gap="md">
-              <Stack gap={2}>
-                <Text fw={WEIGHTS.emphasis}>{row.title}</Text>
-                <Text {...TYPE.caption}>{row.line}</Text>
-              </Stack>
-              <IconAction framed label={row.title} icon={row.icon} onClick={row.onAct} />
-            </Group>
-          </Fragment>
-        ))}
+        {list}
       </Stack>
     </Paper>
   );

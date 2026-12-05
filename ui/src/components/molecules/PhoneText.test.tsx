@@ -1,6 +1,7 @@
 import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { draw } from '../../../tests/render';
+import { atWidth } from '../../../tests/width';
 import { PhoneText } from './PhoneText';
 
 describe('PhoneText', () => {
@@ -29,5 +30,19 @@ describe('PhoneText', () => {
 
     expect(screen.getByText('—')).toBeDefined();
     expect(screen.queryByRole('link')).toBeNull();
+  });
+
+  it('reads at the phone value size on a phone, as every other value, and at the small size on a PC', () => {
+    atWidth('phone');
+    const phone = draw(<PhoneText phone="0903111001" />);
+    expect(screen.getByText('0903-111-001').style.getPropertyValue('--text-fz')).toBe(
+      'var(--mantine-font-size-md)',
+    );
+    phone.unmount();
+    atWidth('wide');
+    draw(<PhoneText phone="0903111001" />);
+    expect(screen.getByText('0903-111-001').style.getPropertyValue('--text-fz')).toBe(
+      'var(--mantine-font-size-sm)',
+    );
   });
 });

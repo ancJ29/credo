@@ -2,7 +2,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { staffConfig } from '@credo/shared';
-import { changePeople, changeSetup, openApp, person } from '../../../tests/open';
+import { changeCopy, changePeople, changeSetup, openApp, person } from '../../../tests/open';
 import { atWidth, hideByWidthNow } from '../../../tests/width';
 import { DICTIONARIES } from '../../i18n';
 
@@ -16,6 +16,16 @@ const acts = async (code: string) => {
   await heading(code);
   const row = screen.queryByRole('group', { name: words.person.acts });
   return row ? [...row.querySelectorAll('button, a')].map((act) => act.textContent) : [];
+};
+/** A section's title row on a phone: a press named by its title, then what the section holds in grey. */
+const section = (title: string) =>
+  screen.findByRole('heading', { level: 3, name: new RegExp(`^${title}`) });
+/** The sections are folded when the page opens: this opens one and says so. */
+const unfold = async (title: string) => {
+  const press = within(await section(title)).getByRole('button');
+  expect(press.getAttribute('aria-expanded')).toBe('false');
+  await user.click(press);
+  return press;
 };
 const basic = () => screen.queryByRole('heading', { level: 3, name: words.person.basic });
 
@@ -59,12 +69,10 @@ describe('a person’s page on a phone', () => {
     openApp(at('EMP-0002'));
     await heading('EMP-0002');
 
-    const contacts = within(
-      (await screen.findByRole('heading', { level: 3, name: words.person.contacts })).closest(
-        'section',
-      )!,
-    );
-    expect(contacts.getByText('0903-111-002')).toBeTruthy();
+    await unfold(words.person.contacts);
+    const contacts = within((await section(words.person.contacts)).closest('section')!);
+    // the number stands once as the folded line under the title and once as the value
+    expect(contacts.getAllByText('0903-111-002')).toHaveLength(2);
     expect(
       contacts
         .getByRole('link', { name: words.phone.call.replace('{{phone}}', '0903-111-002') })
@@ -132,9 +140,7 @@ describe('a person’s page on a phone', () => {
     atWidth('phone');
     openApp(at('EMP-0002'));
     await heading('EMP-0002');
-    expect(
-      await screen.findByRole('heading', { level: 3, name: words.person.contacts }),
-    ).toBeTruthy();
+    expect(await section(words.person.contacts)).toBeTruthy();
     expect(basic()).toBeNull();
 
     await user.click(screen.getByRole('button', { name: words.person.edit }));
@@ -149,6 +155,28 @@ describe('a person’s page on a phone', () => {
     expect(basic()).toBeNull();
   });
 
+  it('after a save, the section it changed stays open and the others stay folded; a cancel folds all as before', async () => {
+    atWidth('phone');
+    openApp(at('EMP-0002'));
+    await heading('EMP-0002');
+    const open = (name: string) =>
+      screen.getByRole('button', { name: new RegExp(`^${name}`) }).getAttribute('aria-expanded');
+
+    await user.click(screen.getByRole('button', { name: words.person.edit }));
+    const box = await screen.findByLabelText(words.person.phone);
+    await user.clear(box);
+    await user.type(box, '0903111999');
+    await user.click(screen.getByRole('button', { name: words.person.save }));
+    await screen.findByText(words.person.saved);
+
+    expect(open(words.person.contacts)).toBe('true');
+    expect(open(words.person.note)).toBe('false');
+
+    await user.click(screen.getByRole('button', { name: words.person.edit }));
+    await user.click(screen.getByRole('button', { name: words.person.stopEdit }));
+    expect(open(words.person.contacts)).toBe('false');
+  });
+
   it('the code’s change is under the sign-in name, in the sign-in tab, for the root', async () => {
     atWidth('phone');
     openApp(at('EMP-0002'));
@@ -157,6 +185,17 @@ describe('a person’s page on a phone', () => {
 
     await user.click(await screen.findByRole('button', { name: words.person.openCode }));
     expect(await screen.findByRole('dialog')).toBeTruthy();
+  });
+
+  it('the code’s change sits at the end of the code’s row, a 44 px press with its words', async () => {
+    atWidth('phone');
+    openApp(at('EMP-0002'));
+    await heading('EMP-0002');
+    await user.click(screen.getByRole('tab', { name: words.person.tab.signIn }));
+
+    const act = await screen.findByRole('button', { name: words.person.openCode });
+    expect(act.getAttribute('data-meaning')).toBe('quiet');
+    expect(act.closest('.mantine-Group-root')?.textContent).toContain(words.person.code);
   });
 
   it('the code’s change is not offered on a phone to someone who is not the root', async () => {
@@ -174,7 +213,10 @@ describe('a person’s page on a phone', () => {
     openApp(at('EMP-0006'));
     await heading('EMP-0006');
 
-    await user.click(await screen.findByRole('button', { name: words.person.switchOff }));
+    await user.click(await screen.findByRole('button', { name: words.parts.dangerZone }));
+    await user.click(
+      await screen.findByRole('button', { name: new RegExp(words.person.switchOff) }),
+    );
     const dialog = await screen.findByRole('dialog');
     expect(dialog.closest('.mantine-Drawer-content')).not.toBeNull();
   });
@@ -184,7 +226,10 @@ describe('a person’s page on a phone', () => {
     openApp(at('EMP-0001'));
     await heading('EMP-0001');
 
-    await user.click(await screen.findByRole('button', { name: words.person.passkeysRemoveAll }));
+    await user.click(await screen.findByRole('button', { name: words.parts.dangerZone }));
+    await user.click(
+      await screen.findByRole('button', { name: new RegExp(words.person.passkeysRemoveAll) }),
+    );
     const dialog = await screen.findByRole('dialog');
     expect(dialog.closest('.mantine-Drawer-content')).not.toBeNull();
   });
@@ -245,7 +290,7 @@ describe('a person’s page on a phone', () => {
     });
     await heading('EMP-0002');
 
-    await screen.findByRole('heading', { level: 3, name: words.person.contacts });
+    await section(words.person.contacts);
     expect(screen.queryByText('—')).toBeNull();
     expect(screen.queryByText(words.person.phone)).toBeNull();
     expect(screen.getAllByText(words.person.nothingYet).length).toBeGreaterThanOrEqual(2);
@@ -267,6 +312,88 @@ describe('a person’s page on a phone', () => {
 
     expect(await screen.findByText('Prefers mornings')).toBeTruthy();
     expect(screen.getAllByText(words.person.note)).toHaveLength(1);
+  });
+});
+
+describe('a folded section says what it holds', () => {
+  it('the contacts name the own number, else the personal one where the company keeps it; the note its first line with an ellipsis when more follows', async () => {
+    atWidth('phone');
+    openApp(at('EMP-0002'), {
+      override: (api, original) => {
+        changeSetup(api, original, (setup) => ({
+          ...setup,
+          fields: { ...staffConfig(setup).fields, personalPhone: true },
+        }));
+        changePeople(api, original, (employee) => ({
+          ...employee,
+          extra: {
+            ...employee.extra,
+            phone: undefined,
+            personalPhone: '0912345678',
+            note: 'Prefers mornings\nNot on Sundays',
+          },
+        }));
+      },
+    });
+    await heading('EMP-0002');
+
+    expect((await section(words.person.contacts)).textContent).toContain('0912-345-678');
+    expect((await section(words.person.note)).textContent).toContain('Prefers mornings…');
+    expect((await section(words.person.note)).textContent).not.toContain('Not on Sundays');
+  });
+
+  it('the contacts say nothing yet where there is no number and the company keeps no personal one', async () => {
+    atWidth('phone');
+    openApp(at('EMP-0002'), {
+      override: (api, original) =>
+        changeCopy(api, original, (data) => ({
+          ...data,
+          setup: {
+            ...data.setup,
+            fields: { ...staffConfig(data.setup).fields, personalPhone: false },
+          },
+          people: data.people.map((held) => ({
+            ...held,
+            employee: {
+              ...held.employee,
+              extra: { ...held.employee.extra, phone: undefined, personalPhone: '0912345678' },
+            },
+          })),
+        })),
+    });
+    await heading('EMP-0002');
+
+    const title = await section(words.person.contacts);
+    expect(title.textContent).toContain(words.person.nothingYet);
+    expect(title.textContent).not.toContain('0912');
+  });
+});
+
+describe('a person’s permissions on a phone', () => {
+  it('say the intro once, then each area as a section of its own, folded at first with how many of its permissions are allowed, and the area opens to its permissions read, the choices only once the record edits', async () => {
+    atWidth('phone');
+    openApp(at('EMP-0004'));
+    await heading('EMP-0004');
+    await user.click(await screen.findByRole('tab', { name: words.person.tab.permissions }));
+
+    expect(await screen.findByText(words.person.permissionsIntro)).toBeTruthy();
+    expect(screen.queryByRole('heading', { level: 3, name: words.person.permissions })).toBeNull();
+    for (const area of Object.values(words.permissions.area)) {
+      const title = await section(area);
+      expect(title.textContent).toMatch(/\d+\/\d+ allowed/);
+    }
+    expect(screen.queryAllByRole('radiogroup')).toHaveLength(0);
+
+    await unfold(words.permissions.area.staff);
+    expect(screen.getByText(words.permissions.staff_canDelete)).toBeTruthy();
+    expect(screen.queryAllByRole('radiogroup')).toHaveLength(0);
+
+    await user.click(screen.getByRole('button', { name: words.person.edit }));
+    expect(
+      await screen.findByRole('radiogroup', {
+        name: `${words.person.permissions}: ${words.permissions.staff_canDelete}`,
+      }),
+    ).toBeTruthy();
   });
 });
 

@@ -37,7 +37,7 @@ import { Panel } from '../components/organisms/Panel';
 import { priceOf } from '../number';
 import { SIGN_IN_LINK } from './Photos';
 import { NOTHING, SAMPLES, useLanguage } from './samples';
-import { ICON_SIZES, VALUE_TONES } from './tokens';
+import { ICON_SIZES, TYPE, VALUE_TONES } from './tokens';
 
 /** The contract of a part, by the name of its entry. */
 export const contractOf = (part: string) =>
@@ -542,26 +542,60 @@ export const PhotoPreviewStates = platesOf('PhotoPreview', ({ name }) => (
   <PhotoPreviewSample name={name} />
 ));
 
-/** A fold, closed, with the words of the staff add's own and two fields inside. */
-function FoldSample() {
+/** A fold in each of its states, with the words of the staff add's own (closed, open) and of a person's page (a ruled row, held open, the danger row in red). */
+function FoldSample({ state: { name } }: { state: PartState }) {
   const { t } = useTranslation();
   const words = SAMPLES[useLanguage()];
+  const inside = (
+    <Stack>
+      <TextInput label={t('addPerson.shortName')} defaultValue={words.shortName} />
+      <TextInput label={t('addPerson.note')} />
+    </Stack>
+  );
+  const line = `${t('addPerson.shortName')}, ${t('addPerson.note')}`;
   return (
     <Stack w={394} maw="100%">
-      <Fold
-        title={t('addPerson.more')}
-        line={`${t('addPerson.shortName')}, ${t('addPerson.note')}`}
-      >
-        <Stack>
-          <TextInput label={t('addPerson.shortName')} defaultValue={words.shortName} />
-          <TextInput label={t('addPerson.note')} />
-        </Stack>
-      </Fold>
+      {name === 'Closed' && (
+        <Fold title={t('addPerson.more')} line={line}>
+          {inside}
+        </Fold>
+      )}
+      {name === 'Open' && (
+        <Fold title={t('addPerson.more')} line={line} startOpen>
+          {inside}
+        </Fold>
+      )}
+      {name === 'A row of a list' && (
+        <Fold title={t('person.contacts')} line={words.phone} titleProps={TYPE.rowTitle} ruled>
+          {inside}
+        </Fold>
+      )}
+      {name === 'Nothing held' && (
+        <Fold
+          title={t('person.note')}
+          line={t('person.nothingYet')}
+          lineEmpty
+          titleProps={TYPE.rowTitle}
+          ruled
+        >
+          {inside}
+        </Fold>
+      )}
+      {name === 'Held open' && (
+        <Fold title={t('person.contacts')} titleProps={TYPE.rowTitle} ruled open>
+          {inside}
+        </Fold>
+      )}
+      {name === 'In red' && (
+        <Fold title={t('parts.dangerZone')} titleProps={TYPE.rowTitle} danger ruled>
+          {inside}
+        </Fold>
+      )}
     </Stack>
   );
 }
 
-export const FoldStates = platesOf('Fold', () => <FoldSample />);
+export const FoldStates = platesOf('Fold', (state) => <FoldSample state={state} />);
 
 /** The code, drawn by the part itself, for a sample sign-in link. */
 function QrCodeSample() {

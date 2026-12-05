@@ -24,6 +24,15 @@ export function timeOf(time: number, language: Language) {
   }).format(time);
 }
 
+/** A time as the clock reads it to the minute, as `13:47`, in the browser's time zone, on 24 hours. */
+export function minuteOf(time: number, language: Language) {
+  return new Intl.DateTimeFormat(LOCALE[language], {
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).format(time);
+}
+
 /** The office's calendar day at this browser: today as `YYYY-MM-DD`, the day a new order is filed
  * under. The walk fixes the browser's clock, and the fake build takes the data set's. */
 export function localToday() {
@@ -41,4 +50,16 @@ export function shownDay(day: string, language: Language) {
       ? { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC' }
       : { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' },
   ).format(Date.parse(`${day}T00:00:00Z`));
+}
+
+/** Whether a time falls on the same calendar day as `now`, or the one before it, in the browser's time zone; none for any other day. */
+export function nearDay(time: number, now: number): 'today' | 'yesterday' | null {
+  const day = (at: number) => {
+    const date = new Date(at);
+    return new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
+  };
+  const back = Math.round((day(now) - day(time)) / 86_400_000);
+  if (back === 0) return 'today';
+  if (back === 1) return 'yesterday';
+  return null;
 }

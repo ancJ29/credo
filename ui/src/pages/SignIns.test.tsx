@@ -429,7 +429,6 @@ describe('16: the passkeys panel on a person’s page', () => {
       await screen.findByRole('heading', { level: 3, name: words.person.passkeysTitle }),
     ).toBeTruthy();
     expect(screen.getByText(heldWords).parentElement?.textContent).toContain('2');
-    expect(screen.getByText(filled(words.person.passkeysText, { name: lanSpoken }))).toBeTruthy();
     expect(api.personPasskeys).toHaveBeenCalledExactlyOnceWith(lan.id);
     // the sign-in tab keeps the count and its caption; the press is not there
     expect(screen.queryByRole('button', { name: words.person.passkeysRemoveAll })).toBeNull();

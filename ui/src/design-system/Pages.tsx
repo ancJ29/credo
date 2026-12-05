@@ -30,6 +30,7 @@ import {
   IconPhoto,
   IconPlus,
   IconQrcode,
+  IconTrash,
   IconUser,
 } from '@tabler/icons-react';
 import { useMemo, useState } from 'react';
@@ -41,6 +42,7 @@ import { IconAction } from '../components/atoms/IconAction';
 import { QuickActs } from '../components/atoms/QuickActs';
 import { TitleRow } from '../components/molecules/TitleRow';
 import { PersonAvatar } from '../components/atoms/PersonAvatar';
+import { ValueLine } from '../components/atoms/ValueBadge';
 import { MenuRow } from '../components/atoms/MenuRow';
 import { StatusBadge, type Status } from '../components/atoms/StatusBadge';
 import { ActionRow } from '../components/atoms/ActionRow';
@@ -84,7 +86,7 @@ import { PICTURE, PICTURE_ON_COLOUR } from './Photos';
 import { DangerZone } from '../components/organisms/DangerZone';
 import { NOTHING, SAMPLES, useLanguage } from './samples';
 import { spokenName } from '../staffNames';
-import { ICON_SIZES, TONES, TYPE, WEIGHTS } from './tokens';
+import { ICON_SIZES, TOKENS, TONES, TYPE, WEIGHTS } from './tokens';
 
 /** The day, the request and the photo the phone page's samples hold: no real person's. */
 const DAY = '2026-11-23';
@@ -1049,7 +1051,6 @@ function PersonPasskeys({ asked }: { asked: boolean }) {
         <Stack gap="sm" align="flex-start">
           <DetailField label={t('person.passkeysCount')} value="2" />
           <Text {...TYPE.caption}>{t('person.passkeysWhat')}</Text>
-          <Text {...TYPE.caption}>{t('person.passkeysText', { name })}</Text>
         </Stack>
       </SectionCard>
       <DangerZone
@@ -1106,6 +1107,7 @@ function RecordPage({ state }: { state: 'read' | 'editing' | 'lost' | 'phone' })
   const { t } = useTranslation();
   const words = SAMPLES[useLanguage()];
   const [editing, setEditing] = useState(state !== 'read' && state !== 'phone');
+  const onPhone = state === 'phone';
   const [tab, setTab] = useState('profile');
   const [phone, setPhone] = useState(
     state === 'editing' || state === 'lost' ? '0901 234 000' : words.phone,
@@ -1125,7 +1127,7 @@ function RecordPage({ state }: { state: 'read' | 'editing' | 'lost' | 'phone' })
       <DetailField label={label} value={value} />
     );
   const profile = (
-    <Stack gap="lg">
+    <Stack gap={onPhone ? 0 : 'lg'}>
       {lost && (
         <FormMessage
           kind="warning"
@@ -1134,17 +1136,56 @@ function RecordPage({ state }: { state: 'read' | 'editing' | 'lost' | 'phone' })
           {t('person.conflict')}
         </FormMessage>
       )}
-      <SectionCard record icon={<IconUser size={14} />} title={t('person.basic')}>
-        <FieldPair>
-          {field(t('person.name'), words.person, 'name')}
-          {field(t('person.shortName'), words.shortName, 'shortName')}
-          {field(t('person.code'), words.codeValue, 'code')}
-          {field(t('person.department'), words.departmentValue, 'department')}
-        </FieldPair>
-      </SectionCard>
-      <SectionCard record icon={<IconPhone size={14} />} title={t('person.contacts')}>
-        {field(t('person.phone'), phone, 'phone', lost ? '0903 111 999' : undefined)}
-      </SectionCard>
+      {onPhone ? (
+        <>
+          <SectionCard
+            record
+            collapsible
+            open={editing}
+            icon={<IconPhone size={14} />}
+            title={t('person.contacts')}
+            summary={phone}
+          >
+            {field(t('person.phone'), phone, 'phone')}
+          </SectionCard>
+          <SectionCard
+            record
+            collapsible
+            open={editing}
+            icon={<IconNote size={14} />}
+            title={t('person.note')}
+            summary={t('person.nothingYet')}
+            summaryEmpty
+          >
+            <DetailField label={t('person.note')} value={t('person.nothingYet')} />
+          </SectionCard>
+          <DangerZone
+            collapsible
+            rows={[
+              {
+                title: t('person.delete'),
+                line: t('person.deleteLine'),
+                icon: <IconTrash size={ICON_SIZES.field} />,
+                onAct: NOTHING,
+              },
+            ]}
+          />
+        </>
+      ) : (
+        <>
+          <SectionCard record icon={<IconUser size={14} />} title={t('person.basic')}>
+            <FieldPair>
+              {field(t('person.name'), words.person, 'name')}
+              {field(t('person.shortName'), words.shortName, 'shortName')}
+              {field(t('person.code'), words.codeValue, 'code')}
+              {field(t('person.department'), words.departmentValue, 'department')}
+            </FieldPair>
+          </SectionCard>
+          <SectionCard record icon={<IconPhone size={14} />} title={t('person.contacts')}>
+            {field(t('person.phone'), phone, 'phone', lost ? '0903 111 999' : undefined)}
+          </SectionCard>
+        </>
+      )}
       {editing && changed && (
         <SaveBar
           fields={[t('person.phone')]}
@@ -1166,7 +1207,6 @@ function RecordPage({ state }: { state: 'read' | 'editing' | 'lost' | 'phone' })
   const lead = (
     <PersonAvatar name={words.person} letters={avatarLetters(words.person)} place="page" />
   );
-  const line = `${words.shortNameTwo} · ${words.codeValue} · ${words.departmentValue} · ${words.phone}`;
   // On a phone: one title row (the way back, the edit as the brand's pencil), the person under it, one row of acts.
   if (state === 'phone') {
     return (
@@ -1182,7 +1222,24 @@ function RecordPage({ state }: { state: 'read' | 'editing' | 'lost' | 'phone' })
             />
           }
         />
-        <PageHeader title={words.person} lead={lead} subtitle={line} />
+        <PageHeader
+          title={words.person}
+          lead={lead}
+          subtitle={
+            <ValueLine
+              below
+              text={
+                <>
+                  {words.shortNameTwo} ·{' '}
+                  <Text span inherit c="dimmed" style={TOKENS.codeFace}>
+                    {words.codeValue}
+                  </Text>
+                </>
+              }
+              values={[words.departmentValue, words.staffMember]}
+            />
+          }
+        />
         <QuickActs
           label={t('person.acts')}
           acts={[

@@ -1,7 +1,10 @@
 import {
+  PERMISSION_AREAS,
   PERMISSIONS,
+  type PermissionArea,
   type PermissionId,
   type PermissionLayer,
+  permissionsOf,
   resolvePermissions,
 } from '@credo/shared';
 import { Checkbox, Group, Stack, Text } from '@mantine/core';
@@ -31,6 +34,10 @@ type Props = {
   from?: { department: Source | null; position: Source | null };
   /** For `each`: a heading over each area's permissions, the area being the id's prefix. */
   grouped?: boolean;
+  /** For `each`: only the permissions of this area (the id's prefix), with no heading over them. */
+  area?: PermissionArea;
+  /** For `each`: only read, each permission its name and its state, with no choice (a phone's tab until the record edits). */
+  reading?: boolean;
 };
 
 const withValue = (layer: PermissionLayer, id: PermissionId, value: boolean | undefined) => {
@@ -40,7 +47,17 @@ const withValue = (layer: PermissionLayer, id: PermissionId, value: boolean | un
 
 /** The catalogue, in its order, as a set of choices: the one editor a department, a position and
  * a person all use. */
-export function PermissionEditor({ layer, onChange, mode, below, label, from, grouped }: Props) {
+export function PermissionEditor({
+  layer,
+  onChange,
+  mode,
+  below,
+  label,
+  from,
+  grouped,
+  area: only,
+  reading,
+}: Props) {
   const { t } = useTranslation();
   const inherited = below ? resolvePermissions(below) : null;
   // What a permission comes to here: this layer's choice, else the level above's, and unknown when
@@ -99,23 +116,25 @@ export function PermissionEditor({ layer, onChange, mode, below, label, from, gr
             </Text>
           )}
         </div>
-        <div className={classes.control}>
-          <PermissionChoice
-            label={`${label}: ${t(PERMISSION_LABEL[id])}`}
-            value={layer[id] === undefined ? 'follow' : layer[id] ? 'allow' : 'refuse'}
-            words={{
-              follow: t(below ? 'permissions.follow' : 'permissions.followDepartment'),
-              allow: t('permissions.allow'),
-              refuse: t('permissions.refuse'),
-            }}
-            onChange={(value) =>
-              onChange(withValue(layer, id, value === 'follow' ? undefined : value === 'allow'))
-            }
-          />
-        </div>
+        {!reading && (
+          <div className={classes.control}>
+            <PermissionChoice
+              label={`${label}: ${t(PERMISSION_LABEL[id])}`}
+              value={layer[id] === undefined ? 'follow' : layer[id] ? 'allow' : 'refuse'}
+              words={{
+                follow: t(below ? 'permissions.follow' : 'permissions.followDepartment'),
+                allow: t('permissions.allow'),
+                refuse: t('permissions.refuse'),
+              }}
+              onChange={(value) =>
+                onChange(withValue(layer, id, value === 'follow' ? undefined : value === 'allow'))
+              }
+            />
+          </div>
+        )}
       </div>
     );
-  const areas = grouped ? [...new Set(PERMISSIONS.map((id) => id.split('.')[0]))] : [];
+  const areas = grouped ? PERMISSION_AREAS : [];
   return (
     <Stack
       gap="xs"
@@ -127,12 +146,12 @@ export function PermissionEditor({ layer, onChange, mode, below, label, from, gr
         ? areas.map((area) => (
             <Stack key={area} gap="xs">
               <Text {...TYPE.bodyStrong} role="heading" aria-level={4}>
-                {t(`permissions.area.${area as 'staff'}`)}
+                {t(`permissions.area.${area}`)}
               </Text>
-              {PERMISSIONS.filter((id) => id.startsWith(`${area}.`)).map(row)}
+              {permissionsOf(area).map(row)}
             </Stack>
           ))
-        : PERMISSIONS.map(row)}
+        : (only === undefined ? PERMISSIONS : permissionsOf(only)).map(row)}
     </Stack>
   );
 }

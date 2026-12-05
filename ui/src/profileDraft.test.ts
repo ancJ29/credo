@@ -1,7 +1,7 @@
 import { type CustomField, staffConfig } from '@credo/shared';
 import { describe, expect, it } from 'vitest';
 import { NO_PERSONAL } from './parts/personalFields';
-import { staffDraftRefused } from './profileDraft';
+import { sectionOf, staffDraftRefused } from './profileDraft';
 
 const age: CustomField = {
   key: 'age',
@@ -41,5 +41,13 @@ describe('whether a save of a person is refused', () => {
     const typed = { ...draft, personal: { ...NO_PERSONAL, birthDate: 'tomorrow' } };
     expect(staffDraftRefused(full, typed, true)).toBe(true);
     expect(staffDraftRefused(full, typed, false)).toBe(false);
+  });
+});
+
+describe('the folded section that holds a key', () => {
+  it('names the contacts, the note, the personal card and the own fields, and none for the basic card', () => {
+    expect(
+      ['phone', 'personalPhone', 'note', 'personal.address', 'own.size', 'name'].map(sectionOf),
+    ).toEqual(['contacts', 'contacts', 'note', 'personal', 'own', null]);
   });
 });

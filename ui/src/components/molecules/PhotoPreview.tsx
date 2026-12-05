@@ -22,7 +22,7 @@ export function PhotoPreview({
   const { t } = useTranslation();
   const phone = useMatches(null, PHONE_QUERY);
   // Each picture sits centred in a slot as tall as the square, so the two words start on one line.
-  const slot = phone ? SIZES.avatarPagePhone : SIZES.avatarPage;
+  const slot = phone ? SIZES.avatarPagePhoneHeight : SIZES.avatarPage;
   return (
     <Flex gap={SPACING.lg} align="flex-start" justify="center" w="100%">
       <Stack gap={SPACING.xs} align="center" flex={1} miw={0}>

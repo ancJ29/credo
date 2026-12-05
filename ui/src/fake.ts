@@ -743,7 +743,10 @@ export function createFakeApi({
     requestVersions.set(made.id, 1);
     found.state = 'confirmed';
     found.request = { id: made.id, number: made.number, day: made.day, driver };
-    enter(confirming ? 'order.confirm' : 'order.send', found.id);
+    enter(confirming ? 'order.confirm' : 'order.send', found.id, null, {
+      number: found.number,
+      day: found.day,
+    });
     return orderMoved(found);
   };
   /** A driver's day closed as the BFF closes it: the cash is whole đồng, the request has to name
@@ -785,7 +788,7 @@ export function createFakeApi({
       closedAt: Date.now(),
     };
     closed.set(key, made);
-    enter('reconciliation.close', null);
+    enter('reconciliation.close', made.driver.id, null, { day: made.day, driver: made.driver });
     return { kind: 'closed', reconciliation: structuredClone(made) };
   };
   const customerDocOf = (found: Customer): CustomerDoc => ({
@@ -898,7 +901,13 @@ export function createFakeApi({
     after: string | undefined,
     lineOf: (
       entry: ReadEntry,
-      viewer: { setup: StaffSetup; root: boolean; sees: boolean; self: string },
+      viewer: {
+        setup: StaffSetup;
+        root: boolean;
+        sees: boolean;
+        office: boolean;
+        self: string;
+      },
     ) => Line | null,
   ) => {
     if (!device.authId()) throw signedOut();
@@ -906,17 +915,29 @@ export function createFakeApi({
     // A deleted person's history is still read.
     if (!people.has(id)) throw notFound();
     const mine = logged.filter(belongs).reverse();
-    const from = after === undefined ? 0 : mine.findIndex((entry) => entry.id === after) + 1;
+    let from = after === undefined ? 0 : mine.findIndex((entry) => entry.id === after) + 1;
     if (after !== undefined && from === 0) throw new ApiError(400);
-    const page = mine.slice(from, from + HISTORY_PAGE);
-    const viewer = { setup: servedSetup(), root: isRoot(), sees: sees(), self: id };
-    return {
-      lines: page.flatMap((entry) => {
-        const line = lineOf(entry, viewer);
-        return line === null ? [] : [line];
-      }),
-      next: from + HISTORY_PAGE < mine.length ? page.at(-1)!.id : null,
+    const viewer = {
+      setup: servedSetup(),
+      root: isRoot(),
+      sees: sees(),
+      office: isRoot() || can(signedInUser(device.authId()!), 'orders.canView'),
+      self: id,
     };
+    // As the BFF does: a page of the log that gives no line is read past, a few pages at most.
+    const lines: Line[] = [];
+    let next: string | null = null;
+    for (let read = 0; read < 5; read += 1) {
+      const page = mine.slice(from, from + HISTORY_PAGE);
+      for (const entry of page) {
+        const line = lineOf(entry, viewer);
+        if (line !== null) lines.push(line);
+      }
+      from += HISTORY_PAGE;
+      next = from < mine.length ? page.at(-1)!.id : null;
+      if (lines.length > 0 || next === null) break;
+    }
+    return { lines, next };
   };
   const linkOf = (units: StaffSetup['departments'], id: string | null | undefined) => {
     const unit = units.find((candidate) => candidate.id === id);
@@ -1577,7 +1598,7 @@ export function createFakeApi({
                 extra: row.extra,
               }),
           );
-          if (record) enter('customer.create', record.id);
+          if (record) enter('customer.create', record.id, null, { code: record.code });
           return record
             ? { kind: 'added' as const, doc: customerDocOf(record) }
             : { kind: 'taken' as const };
@@ -1598,7 +1619,7 @@ export function createFakeApi({
           found.name = request.name;
           found.extra = structuredClone(request.extra);
           customerVersions.set(id, (customerVersions.get(id) as number) + 1);
-          enter('customer.save', id);
+          enter('customer.save', id, null, { code: found.code });
           return { kind: 'saved' as const, doc: customerDocOf(found) };
         },
         () => ({ kind: 'conflict' as const }),
@@ -1637,7 +1658,7 @@ export function createFakeApi({
                 extra: row.extra,
               }),
           );
-          if (record) enter('product.create', record.id);
+          if (record) enter('product.create', record.id, null, { code: record.code });
           return record
             ? { kind: 'added' as const, doc: productDocOf(record) }
             : { kind: 'taken' as const };
@@ -1661,7 +1682,7 @@ export function createFakeApi({
           found.stocked = request.stocked;
           found.extra = structuredClone(request.extra);
           productVersions.set(id, (productVersions.get(id) as number) + 1);
-          enter('product.save', id);
+          enter('product.save', id, null, { code: found.code });
           return { kind: 'saved' as const, doc: productDocOf(found) };
         },
         () => ({ kind: 'conflict' as const }),
@@ -1728,7 +1749,7 @@ export function createFakeApi({
         lastOrder += 1;
         orders.set(made.id, made);
         orderVersions.set(made.id, 1);
-        enter('order.create', made.id);
+        enter('order.create', made.id, null, { number: made.number, day: made.day });
         return orderDoc(made);
       }),
 
@@ -1742,7 +1763,7 @@ export function createFakeApi({
           if (stale) return stale;
           if (request.day !== day) throw new ApiError(400);
           Object.assign(found, priced(request), { extra: structuredClone(request.extra) });
-          enter('order.save', found.id);
+          enter('order.save', found.id, null, { number: found.number, day: found.day });
           return orderMoved(found);
         },
         () => ({ kind: 'conflict' as const, current: orderDoc(orderAt(day, id)) }),
@@ -1774,7 +1795,7 @@ export function createFakeApi({
             found.state === 'draft' || (found.state === 'confirmed' && !deliveredOf(found)),
           );
           if (stale) return stale;
-          enter('order.cancel', found.id);
+          enter('order.cancel', found.id, null, { number: found.number, day: found.day });
           return withdraw(found);
         },
         () => ({ kind: 'conflict' as const, current: orderDoc(orderAt(day, id)) }),
@@ -1823,7 +1844,7 @@ export function createFakeApi({
           if (!asked.has(id)) throw new ApiError(400);
           // The photo, then the request, then the order, as the BFF writes them.
           deliverRequest(found, sent.get(id) ?? null);
-          enter('delivery.deliver', found.id);
+          enter('delivery.deliver', found.id, null, { number: found.number, day: found.day });
           return { kind: 'done', doc: requestDoc(found) };
         },
         // The office cancels the order, and so the request, before the driver's send arrives.
@@ -1842,7 +1863,7 @@ export function createFakeApi({
         if (found.driver.id !== driver.id) throw new ApiError(403);
         if (found.state !== 'waiting') return { kind: 'conflict', current: requestDoc(found) };
         asked.add(id);
-        enter('delivery.photo', found.id);
+        enter('delivery.photo', found.id, null, { number: found.number, day: found.day });
         return { kind: 'address', url: `${PHOTO_STORE}/upload/${id}` };
       }),
 
@@ -1873,7 +1894,7 @@ export function createFakeApi({
           }
           // The request is cancelled first; the order then names no live request.
           cancelRequest(found);
-          enter('delivery.cancel', found.id);
+          enter('delivery.cancel', found.id, null, { number: found.number, day: found.day });
           return { kind: 'done', doc: requestDoc(found) };
         },
         () => ({ kind: 'conflict', current: requestDoc(requestAt(day, id)) }),

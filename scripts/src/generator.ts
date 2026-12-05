@@ -22,6 +22,7 @@ import {
   type Reconciliation,
   reconciliationRoutes,
   CLIENT_HEADER,
+  type ActivityClient,
   type CStorageClient,
   IMPORT_CALL_ROWS,
   listImportRoute,
@@ -65,6 +66,7 @@ import {
   OPERATOR_NAME,
 } from '@credo/shared/demo';
 
+import { demoLogEntries, type MadeOrders } from './demo-log';
 import { FORGETTING_SINK, type PhotoSink, sendPicture } from './running/photo-store';
 
 export { ROOT_NAME };
@@ -109,6 +111,8 @@ export async function seedClient(
   photos: PhotoSink = FORGETTING_SINK,
   /** People added after the data set's own, through the same routes (the demo environment's `DEMO_MORE_EMPLOYEES`); none for a walk's client. */
   more: readonly Employee[] = [],
+  /** The audit service, for the demo environment: when given, the company's history is written to it (`demoLogEntries`). */
+  activity?: ActivityClient,
 ): Promise<SeededClient> {
   const made = await createClient(storage, {
     code,
@@ -257,7 +261,7 @@ export async function seedClient(
     }
   }
 
-  await replayWeek(
+  const orders = await replayWeek(
     call,
     root,
     (time) => {
@@ -270,6 +274,7 @@ export async function seedClient(
     clock = time;
   });
   clock = null;
+  if (activity) await writeDemoLog(call, root, made.id, orders, activity);
   return { code, rootPassword: made.password, people };
 }
 
@@ -322,7 +327,8 @@ async function replayWeek(
   setClock: (time: number) => void,
   signInAs: (code: string) => Promise<string>,
   photos: PhotoSink,
-) {
+): Promise<MadeOrders> {
+  const made: MadeOrders = {};
   const customers = await call<{ customers: Customer[] }>('GET', ROUTES.customers, root);
   const products = await call<{ products: Product[] }>('GET', ROUTES.products, root);
   const drivers = await call<{ drivers: Driver[] }>('GET', ROUTES.drivers, root);
@@ -368,6 +374,7 @@ async function replayWeek(
     }
     const request = DEMO_DELIVERIES.find((one) => one.order.id === order.id);
     let doc = saved;
+    made[order.number] = { orderId: saved.order.id, requestId: null };
     if (request) {
       setClock(request.madeAt);
       doc = await call<OrderDoc>('POST', orderRoutes.confirm(order.day, saved.order.id), root, {
@@ -375,6 +382,7 @@ async function replayWeek(
         driverId: idOf(drivers.drivers, request.driver.code),
         day: request.day,
       });
+      made[order.number].requestId = doc.order.request!.id;
     }
     if (order.state === 'cancelled') {
       await call<OrderDoc>('POST', orderRoutes.cancel(order.day, saved.order.id), root, {
@@ -406,7 +414,29 @@ async function replayWeek(
       });
     }
   }
+  return made;
 }
+
+/** Writes the demo company's history (`demoLogEntries`) to the audit service over the records the generator made, in the
+ * order the log reads back newest written first. */
+async function writeDemoLog(
+  call: Call,
+  root: string,
+  tenantId: string,
+  made: MadeOrders,
+  activity: ActivityClient,
+) {
+  const { employees } = await call<{ employees: Employee[] }>('GET', ROUTES.employees, root);
+  const { customers } = await call<{ customers: Customer[] }>('GET', ROUTES.customers, root);
+  const { products } = await call<{ products: Product[] }>('GET', ROUTES.products, root);
+  const entries = demoLogEntries({ tenantId, people: employees, customers, products, made });
+  for (let from = 0; from < entries.length; from += DEMO_LOG_BATCH) {
+    await activity.log(entries.slice(from, from + DEMO_LOG_BATCH));
+  }
+}
+
+/** How many entries one call to the audit service carries: well under its bound of a thousand. */
+const DEMO_LOG_BATCH = 200;
 
 /** The office person who closes the data set's past days at the day's end. */
 const CLOSER = 'EMP-0001';
@@ -562,6 +592,8 @@ export async function seedDemo(
   photos: PhotoSink = FORGETTING_SINK,
   /** The people the demo environment holds besides the data set's (`pnpm local`'s fill); none for a walk's stack. */
   more: readonly Employee[] = [],
+  /** The audit service, where the demo environment's history is written; none for a walk's stack. */
+  activity?: ActivityClient,
 ) {
   const { invitedToken, operatorHandle, operatorPasskey } = await seedOperators(storage, now);
   const demo = DEMO_CLIENTS.find((client) => client.code === DEMO_CODE)!;
@@ -572,6 +604,7 @@ export async function seedDemo(
     undefined,
     photos,
     more,
+    activity,
   );
   // The operator's list shows three clients: the other two are only made, with their fixed times.
   for (const { code, name, madeAt } of DEMO_CLIENTS.filter((client) => client !== demo)) {

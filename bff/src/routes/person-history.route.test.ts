@@ -279,6 +279,25 @@ describe('A person’s history comes in pages of twenty, each asked for by the c
     expect(new Set(ids).size).toBe(25);
   });
 
+  it('reads past a page of day closings, which are acts on a driver but no line of the person, so a page holds lines or is the last', async () => {
+    const { t, person } = await setup();
+    await clientOf(audit).log([
+      ...Array.from({ length: 21 }, (_, index) => ({
+        clientId: t.id,
+        actorId: 'root',
+        action: 'reconciliation.close' as const,
+        targetId: person.id,
+        memo: { by: 'Lan', before: null, after: null, outcome: 'saved' },
+        timestamp: new Date(NOW + 10_000 + index).toISOString(),
+      })),
+    ]);
+
+    const first = await lines(t.rootCall, person.id);
+    expect(first.lines.length).toBeGreaterThan(0);
+    expect(first.lines.map((line) => line.action)).not.toContain('reconciliation.close');
+    expect(first.next).toBeNull();
+  });
+
   it('refuses a cursor that is no text, one the log refuses, and a query it does not know, as a 400', async () => {
     const { t, person } = await setup();
     for (const query of ['?after=!!', '?after=', '?after=abc', '?page=2']) {
@@ -372,6 +391,22 @@ describe('A person’s own acts are what they did, newest first, each with what 
     expect(page.lines[1]).not.toHaveProperty('target');
     const text = JSON.stringify(page);
     for (const value of ['Acme', 'Else', 'EMP-7']) expect(text).not.toContain(value);
+  });
+
+  it('names the record an act was on by its code, to whoever may see orders and to no one else, never a name or a value', async () => {
+    const { t, clerk } = await clerkSetup();
+    const reader = await t.staff('READER', { own: { 'staff.canView': true } });
+
+    const seen = await own(t.rootCall, clerk.employee.id);
+    const unseen = await own(reader.call, clerk.employee.id);
+
+    expect(seen.lines.find((line) => line.action === 'customer.save')?.ref).toMatchObject({
+      kind: 'customer',
+      code: 'KH-1',
+    });
+    expect(unseen.lines.map((line) => line.action)).toEqual(['employee.create', 'customer.save']);
+    for (const line of unseen.lines) expect(line).not.toHaveProperty('ref');
+    expect(JSON.stringify(seen)).not.toContain('Acme');
   });
 
   it('never reads another person’s acts, nor the root’s', async () => {
