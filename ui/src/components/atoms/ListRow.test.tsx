@@ -266,7 +266,24 @@ describe('ListRow', () => {
   it('grows past 64 px where its line wraps onto a second line, never cuts it (break 3)', () => {
     const css = readFileSync(join(__dirname, 'ListRow.module.css'), 'utf8');
     const row = /\n\.row \{([^}]*)\}/.exec(css)![1];
-    expect(row).toMatch(/min-height:\s*64px/);
+    expect(row).toMatch(/min-height:\s*calc\(64px/);
     expect(row).not.toMatch(/\n\s*height:/);
+  });
+
+  it('ends in an action icon named for the person that calls `onMenu`, beside the row’s press and never inside it; none given, none drawn', async () => {
+    const onMenu = vi.fn();
+    const onOpen = vi.fn();
+    const view = draw(<Held onOpen={onOpen} over={{ onMenu }} />);
+
+    const dots = screen.getByRole('button', { name: 'Actions for Nguyễn Thị Lan' });
+    expect(dots.getAttribute('aria-haspopup')).toBe('dialog');
+    expect(screen.getByRole('button', { name: 'Nguyễn Thị Lan' }).contains(dots)).toBe(false);
+    await userEvent.click(dots);
+    expect(onMenu).toHaveBeenCalledOnce();
+    expect(onOpen).not.toHaveBeenCalled();
+    view.unmount();
+
+    draw(<Held />);
+    expect(screen.queryByRole('button', { name: /^Actions for/ })).toBeNull();
   });
 });

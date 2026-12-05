@@ -5,10 +5,7 @@ import { decodeState, encodeState } from './addressState';
 import {
   BLANK,
   type Criteria,
-  countsBy,
-  countsByStatus,
   criteriaOf,
-  groupsOf,
   known,
   lacksUnit,
   lowerFirst,
@@ -425,43 +422,6 @@ describe('the staff list on a phone: none, counts and groups', () => {
     expect(stateIn(paramsOf(set))).toEqual({ d: '~', p: '~' });
   });
 
-  it('A choice’s count keeps every other narrowing, the status, the search and the other chips, and sets only its own aside', () => {
-    const [warehouse, office, delivery] = DEMO_STAFF_SETUP.departments;
-    const base = countsBy(DEMO_EMPLOYEES, none, shown, { unit: 'department' });
-    expect(base.all).toBe(7);
-    expect(base.by).toEqual({ [office.id]: 2, [warehouse.id]: 2, [delivery.id]: 2, [BLANK]: 1 });
-    // its own choice does not narrow its counts; another chip and the search do
-    const narrowed = { ...none, department: office.id, position: DEMO_STAFF_SETUP.positions[1].id };
-    expect(countsBy(DEMO_EMPLOYEES, narrowed, shown, { unit: 'department' }).by).toEqual({
-      [office.id]: 1,
-      [warehouse.id]: 1,
-      [delivery.id]: 1,
-    });
-    expect(countsBy(DEMO_EMPLOYEES, { ...none, q: 'lan' }, shown, { unit: 'position' }).all).toBe(
-      1,
-    );
-    // the locked side
-    expect(
-      countsBy(DEMO_EMPLOYEES, { ...none, status: 'inactive' }, shown, { unit: 'department' }).by,
-    ).toEqual({
-      [warehouse.id]: 1,
-    });
-    // a field's values, the empty cell as the blank, its own choice set aside
-    const contract = countsBy(
-      DEMO_EMPLOYEES,
-      { ...none, values: { contract: ['probation'] } },
-      shown,
-      { field: 'contract' },
-    );
-    expect(contract.all).toBe(7);
-    expect(Object.values(contract.by).reduce((sum, each) => sum + each, 0)).toBe(7);
-    expect(
-      countsBy(DEMO_EMPLOYEES, { ...none, values: { contract: ['probation'] } }, shown, {
-        unit: 'position',
-      }).all,
-    ).toBe(contract.by.probation ?? 0);
-  });
-
   it('"None" is offered where someone has no department or position, or one since removed from the setup', () => {
     const everyone = DEMO_EMPLOYEES.filter((person) => !person.archived);
     expect(lacksUnit(everyone, shown, 'department')).toBe(true);
@@ -472,35 +432,5 @@ describe('the staff list on a phone: none, counts and groups', () => {
     const removed = { ...placed[0], department: { id: 'gone', name: 'Cũ' } };
     expect(lacksUnit([removed], shown, 'department')).toBe(true);
     expect(lacksUnit([removed], shown, 'position')).toBe(false);
-  });
-
-  it('The status sides count the people every other narrowing keeps, split by locked or not', () => {
-    expect(countsByStatus(DEMO_EMPLOYEES, none, shown)).toEqual({ active: 7, inactive: 1 });
-    expect(countsByStatus(DEMO_EMPLOYEES, { ...none, status: 'inactive' }, shown)).toEqual({
-      active: 7,
-      inactive: 1,
-    });
-    expect(countsByStatus(DEMO_EMPLOYEES, { ...none, q: 'kho' }, shown)).toEqual({
-      active: 2,
-      inactive: 1,
-    });
-  });
-
-  it('Groups come by department in Vietnamese order, the people with none last, each group by name', () => {
-    const active = DEMO_EMPLOYEES.filter((person) => !person.archived);
-    const groups = groupsOf(active, shown);
-    expect(groups.map((group) => group.name)).toEqual(['Giao hàng', 'Kho', 'Văn phòng', null]);
-    expect(groups.map((group) => group.people.map((person) => person.name))).toEqual([
-      ['Đặng Hoài Nam', 'Võ Thanh Tùng'],
-      ['Lê Minh Châu', 'Phạm Quốc Bảo'],
-      ['Nguyễn Thị Lan', 'Trần Văn Hùng'],
-      ['Bùi Ngọc Anh'],
-    ]);
-    expect(groups.at(-1)!.key).toBe(BLANK);
-    // a department removed from the setup is no department; one group has one key
-    const removed = { ...named('Lê Minh Châu'), department: { id: 'gone', name: 'Cũ' } };
-    const withRemoved = groupsOf([removed, named('Bùi Ngọc Anh'), named('Lê Minh Châu')], shown);
-    expect(withRemoved.map((group) => group.people.length)).toEqual([1, 2]);
-    expect(groupsOf([], shown)).toEqual([]);
   });
 });

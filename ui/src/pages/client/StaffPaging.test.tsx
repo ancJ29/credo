@@ -133,18 +133,16 @@ describe('the staff list’s pages', () => {
     expect(screen.getByRole('combobox', { name: words.pager.size })).toBeTruthy();
   });
 
-  it('on a phone shows the first 20 rows and “Show 1 more”, each press showing 20 more, the groups keeping their whole counts', async () => {
+  it('on a phone shows the first 20 rows and “Show 1 more”, each press showing 20 more, in one list with no group heads', async () => {
     atWidth('phone');
     drawn(34);
-    await screen.findByRole('group', { name: words.staff.filters });
+    await screen.findByRole('button', { name: new RegExp(`^${words.staff.filterButton}`) });
     expect(phoneRows()).toBe(20);
     expect(screen.queryByRole('combobox', { name: words.pager.size })).toBeNull();
     // 41 people working: 21 more rows
     await user.click(screen.getByRole('button', { name: pagerWords.more(21) }));
     expect(phoneRows()).toBe(40);
-    // the office group's header says its whole count (the first person and the clones) wherever the cut falls
-    const headers = screen.getAllByRole('heading', { level: 3 }).map((one) => one.textContent);
-    expect(headers.every((text) => / · \d+$/.test(text ?? ''))).toBe(true);
+    expect(screen.queryAllByRole('heading', { level: 3 })).toHaveLength(0);
     await user.click(screen.getByRole('button', { name: pagerWords.more(1) }));
     expect(phoneRows()).toBe(41);
     expect(screen.queryByRole('button', { name: pagerWords.anyMore })).toBeNull();
@@ -152,24 +150,25 @@ describe('the staff list’s pages', () => {
     expect(address()).toBe('');
   });
 
-  it('on a phone a narrowing starts again at the first rows, and a group whose rows all lie past the cut is not drawn yet', async () => {
+  it('on a phone a narrowing starts again at the first rows', async () => {
     atWidth('phone');
     drawn(20);
-    await screen.findByRole('group', { name: words.staff.filters });
+    await screen.findByRole('button', { name: new RegExp(`^${words.staff.filterButton}`) });
     expect(phoneRows()).toBe(20);
-    // the people in no department come last and lie past the cut: three groups drawn, then four
-    expect(screen.getAllByRole('heading', { level: 3 })).toHaveLength(3);
     await user.click(screen.getByRole('button', { name: pagerWords.more(7) }));
-    expect(screen.getAllByRole('heading', { level: 3 })).toHaveLength(4);
     expect(phoneRows()).toBe(27);
 
     await user.click(
-      screen.getByRole('button', { name: new RegExp(`^${words.staff.filterDepartment}`) }),
+      screen.getByRole('button', { name: new RegExp(`^${words.staff.filterButton}`) }),
     );
     const sheet = within(await screen.findByRole('dialog'));
     await user.click(
-      sheet.getByRole('radio', { name: new RegExp(`^${words.staff.noDepartment}`) }),
+      within(sheet.getByRole('radiogroup', { name: words.staff.filterDepartment })).getByRole(
+        'radio',
+        { name: words.staff.noDepartment },
+      ),
     );
+    await user.click(sheet.getByRole('button', { name: /^Show/ }));
     await waitFor(() => expect(readable(address())).toBe('?{"d":"~"}'));
     expect(phoneRows()).toBe(1);
     expect(screen.queryByRole('button', { name: pagerWords.anyMore })).toBeNull();

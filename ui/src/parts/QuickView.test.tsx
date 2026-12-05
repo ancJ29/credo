@@ -38,18 +38,20 @@ describe('QuickView', () => {
   it('leads the line under the name with a short name that says more than the given name, in normal case and not as a chip', () => {
     const { sheet } = show(docOf(personOf('EMP-0002')));
 
-    expect(sheet.getByText(/^Hùng T\. · EMP-0002 · /)).toBeDefined();
+    expect(sheet.getByText(/^Hùng T\. · EMP-0002$/)).toBeDefined();
   });
 
   it('names the person with their avatar letters, status and code line, and offers the root every act, then the sections from the copy: contact, personal information, own fields and sign-in', () => {
     const { sheet } = show(docOf(personOf('EMP-0005')));
 
     expect(screen.getByRole('dialog', { name: 'Võ Thanh Tùng' })).toBeDefined();
-    expect(sheet.getByText('VT')).toBeDefined();
+    expect(sheet.getByText('T')).toBeDefined();
     // the short name "Tùng" is the given name again, so it is not drawn
     expect(sheet.queryByText(/Tùng/, { selector: 'span' })).toBeNull();
     expect(sheet.getByText(en.staff.chipActive)).toBeDefined();
-    expect(sheet.getByText('EMP-0005 · Giao hàng · Nhân viên')).toBeDefined();
+    expect(sheet.getAllByText('EMP-0005').length).toBeGreaterThan(0);
+    expect(sheet.getByText('Giao hàng')).toBeDefined();
+    expect(sheet.getByText('Nhân viên')).toBeDefined();
     expect(
       sheet.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent),
     ).toEqual([
@@ -61,7 +63,7 @@ describe('QuickView', () => {
     expect(sheet.getByText('0903-111-005')).toBeDefined();
     expect(sheet.getByText('C0054321 · Class C')).toBeDefined();
     expect(sheet.getByText('21 Aug 2029')).toBeDefined();
-    expect(sheet.getByText('EMP-0005')).toBeDefined();
+    expect(sheet.getAllByText('EMP-0005').length).toBeGreaterThan(0);
     expect(sheet.getByText(en.staff.passwordSet)).toBeDefined();
     expect(
       [en.person.edit, en.person.openPassword, en.person.openQr, en.staff.call].map((name) =>

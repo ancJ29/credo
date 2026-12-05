@@ -1,3 +1,4 @@
+import { IconTrash } from '@tabler/icons-react';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -252,5 +253,37 @@ describe('ActionMenu', () => {
       'dialog',
     );
     leave();
+  });
+
+  it('on a phone each row of the sheet carries its icon before its words, and one line stands before the dangers where there are plain acts too, and none where there are only dangers', async () => {
+    atWidth('phone');
+    const view = draw(
+      <ActionMenu
+        label="Row menu"
+        acts={[
+          { label: 'Rename', icon: <svg data-icon="pencil" />, onClick: vi.fn() },
+          {
+            label: 'Delete',
+            icon: <IconTrash size={18} />,
+            onClick: vi.fn(),
+            danger: true,
+          },
+        ]}
+      />,
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Row menu' }));
+    const sheet = await screen.findByRole('dialog');
+    expect(
+      within(sheet).getByRole('button', { name: 'Rename' }).querySelector('[data-icon="pencil"]'),
+    ).not.toBeNull();
+    expect(within(sheet).getAllByRole('separator')).toHaveLength(1);
+    view.unmount();
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    draw(
+      <ActionMenu label="Row menu" acts={[{ label: 'Delete', onClick: vi.fn(), danger: true }]} />,
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Row menu' }));
+    expect(within(await screen.findByRole('dialog')).queryByRole('separator')).toBeNull();
   });
 });
