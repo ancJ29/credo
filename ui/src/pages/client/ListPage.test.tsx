@@ -1,10 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DEMO_CUSTOMERS, DEMO_PRODUCTS } from '@credo/shared/demo';
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { openApp, type Spied } from '../../../tests/open';
+import { atWidth } from '../../../tests/width';
 import { type CustomerDoc, type ProductDoc, normalisePhone, phoneShown } from '@credo/shared';
 import { ApiError, type Api } from '../../api';
 
@@ -1299,4 +1300,89 @@ describe('the lists open from a copy the browser keeps', () => {
       ).toHaveBeenCalledTimes(1);
     },
   );
+});
+
+describe('the customers and the products on a phone', () => {
+  it.each(['customers', 'products'] as const)(
+    'The title row’s plus adds a record of %s for whoever may edit orders, and no import or refresh is drawn',
+    async (kind) => {
+      atWidth('phone');
+      openApp(`/${kind}`, { as: 'EMP-0001' });
+
+      const add = await screen.findByRole('link', { name: words.lists[kind].newButton });
+      expect(add.getAttribute('href')).toBe(`/${kind}/new`);
+      expect(screen.queryByRole('link', { name: words.lists.import })).toBeNull();
+      expect(screen.queryByRole('button', { name: words.common.copyRefresh })).toBeNull();
+      expect(screen.queryByTestId('copy-age')).toBeNull();
+    },
+  );
+
+  it('The plus is not drawn for whoever may not edit orders', async () => {
+    atWidth('phone');
+    openApp('/customers', {
+      override: (spied) => {
+        spied.me.mockResolvedValue({
+          user: { name: 'Xem', root: false, permissions: { 'orders.canView': true } },
+        });
+      },
+    });
+
+    await screen.findByRole('button', { name: DEMO_CUSTOMERS[0].name });
+    expect(screen.queryByRole('link', { name: words.lists.customers.newButton })).toBeNull();
+  });
+
+  it('A pull from the top checks the copy once and draws its mark meanwhile', async () => {
+    atWidth('phone');
+    const { api } = openApp('/customers');
+    await waitFor(() => expect(api.customersCopy).toHaveBeenCalled());
+    await screen.findByText(DEMO_CUSTOMERS[0].name);
+    const before = api.customersCopy.mock.calls.length;
+
+    fireEvent.touchStart(document, { touches: [{ clientY: 100 }] });
+    fireEvent.touchMove(document, { touches: [{ clientY: 300 }] });
+    expect(screen.getByRole('status', { name: words.common.copyRefresh })).toBeTruthy();
+    fireEvent.touchEnd(document);
+
+    await waitFor(() => expect(api.customersCopy.mock.calls.length).toBe(before + 1));
+    await waitFor(() => expect(screen.queryByRole('status')).toBeNull());
+  });
+
+  it('A customer with a phone has Call on a left swipe, its address tel: and the digits; one with none has no act', async () => {
+    atWidth('phone');
+    const [first, second] = DEMO_CUSTOMERS;
+    openApp('/customers', {
+      override: (spied, original) =>
+        customersOnce(spied, original, (docs) =>
+          docs.map((read) =>
+            read.customer.id === second.id
+              ? {
+                  ...read,
+                  customer: { ...read.customer, extra: { ...read.customer.extra, phone: '' } },
+                }
+              : read,
+          ),
+        ),
+    });
+
+    await screen.findByRole('button', { name: first.name });
+    const calls = screen.getAllByRole('link', { name: words.staff.call });
+    expect(calls).toHaveLength(DEMO_CUSTOMERS.length - 1);
+    expect(calls[0].getAttribute('href')).toBe(
+      `tel:${normalisePhone(textOf(first.extra['phone']))}`,
+    );
+  });
+
+  it('A product’s row says its code and its price per unit, in the language’s words', async () => {
+    atWidth('phone');
+    openApp('/products', { language: 'vi' });
+
+    const product = DEMO_PRODUCTS[0];
+    await screen.findByRole('button', { name: product.name });
+    const amount = new Intl.NumberFormat('vi').format(product.price);
+    expect(
+      screen.getAllByText(
+        `${product.code} · ${wordsVi.orders.money.replace('{{amount}}', amount)}/${product.unit}`,
+      ).length,
+    ).toBeGreaterThan(0);
+  });
 });

@@ -121,7 +121,7 @@ describe('the office’s tables on a phone', () => {
     const product = DEMO_PRODUCTS[0];
     await rowOf(product.name);
     expect(
-      screen.getAllByText(new RegExp(`^${product.code} · ${product.unit}`)).length,
+      screen.getAllByText(new RegExp(`^${product.code} · .*/${product.unit}$`)).length,
     ).toBeGreaterThan(0);
   });
 
