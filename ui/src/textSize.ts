@@ -31,16 +31,24 @@ function keepTextSize(size: TextSize) {
   }
 }
 
-/** The person's text size and the way to change it. Read from the device at the first draw, and drawn on the root of the window the app is in before the first paint, on a phone alone: the type and Mantine's sizes are `rem`, so the root's font size grows them all, and the breakpoints are `em` media queries, which answer to the browser's own size and do not move. A tablet and a PC are never touched, whatever is kept. */
+/** The custom property the zoom is also kept in, so a height that is the window's (`100dvh`) is divided by it where the zoom would draw it too tall. */
+export const ZOOM_VAR = '--credo-zoom';
+
+/** The person's text size and the way to change it. Read from the device at the first draw, and drawn on the root of the window the app is in before the first paint, on a phone alone, as a CSS `zoom`: the type, the spacing, the heights and the icons all grow in one step, Mantine's portals (sheets, drawers, menus) sit inside the root so they grow too, and the breakpoints are media queries, which answer to the browser's own size and do not move. A tablet and a PC are never touched, whatever is kept. */
 export function useTextSize(): [TextSize, (size: TextSize) => void] {
   const [size, setSize] = useState(keptTextSize);
   const phone = usePhone();
   const root = useContext(WindowRoot);
   useLayoutEffect(() => {
     const element = root?.() ?? document.documentElement;
-    element.style.fontSize = phone && size !== 'normal' ? `${TEXT_SIZES[size]}%` : '';
+    if (phone && size !== 'normal') {
+      const zoom = String(TEXT_SIZES[size] / 100);
+      element.style.zoom = zoom;
+      element.style.setProperty(ZOOM_VAR, zoom);
+    }
     return () => {
-      element.style.fontSize = '';
+      element.style.zoom = '';
+      element.style.removeProperty(ZOOM_VAR);
     };
   }, [phone, size, root]);
   return [
