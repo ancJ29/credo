@@ -51,6 +51,8 @@
 .slide {
   position: relative;
   z-index: 1;
+  display: flex;
+  align-items: center;
   background: var(--credo-surface);
   touch-action: pan-y;
   transition: transform 0.18s ease-out;
@@ -64,7 +66,8 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  width: 100%;
+  flex: 1;
+  min-width: 0;
   height: 64px;
   padding: 0 16px;
   border: 0;
@@ -118,4 +121,25 @@
 /* The tag never gives up its words: what the line holds besides its words does not shrink. */
 .line > :not(.words) {
   flex: none;
+}
+
+/* The action icon: a 44 px press beside the row's own, 8 px from the edge. */
+.dots {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  margin-inline-end: 8px;
+  border: 0;
+  border-radius: var(--mantine-radius-md);
+  background: transparent;
+  color: var(--credo-text-muted);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.dots:active {
+  background: var(--credo-hover-ink);
 }

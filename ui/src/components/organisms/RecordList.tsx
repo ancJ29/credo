@@ -23,13 +23,14 @@ export type RecordAct = { label: string; icon: ReactNode; onClick: () => void; m
 // A cell of the table: one line of words, or several (the first plain, the others dimmed).
 export type Cell = string | string[];
 
-// What a record's phone row says where it differs from its other forms, all of it: the lead, the line (or the placeholder said where it is empty), the tag, the acts a left swipe shows and what a press does.
+// What a record's phone row says where it differs from its other forms, all of it: the lead, the line (or the placeholder said where it is empty), the tag, the acts a left swipe shows, the acts of the action icon’s sheet (none given: the swipe’s) and what a press does.
 export type PhoneRow = {
   lead?: ReactNode;
   line?: string;
   placeholder?: string;
   tag?: ReactNode;
   acts: RowAct[];
+  menu?: MenuAct[];
   onOpen: () => void;
 };
 
@@ -238,6 +239,8 @@ export function RecordList({
       line: item.lines[0],
       tag: item.tags ?? item.status,
       acts: swipe,
+      // A record with no press opens its sheet on the press, so its row has no icon for it.
+      menu: item.onOpen ? undefined : [],
       onOpen: item.onOpen ?? (() => setMenuOpen(item.key)),
     };
   };

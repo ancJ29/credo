@@ -2367,7 +2367,7 @@ export const GUIDELINE: {
         'Its three forms, by `WIDE_QUERY` (75em) and `PHONE_QUERY` (below 48em): from 1200 a table (every quick act an icon), from 768 one row a record, below 768 plain rows (GroupedList), one a record.',
         'A tablet’s row keeps the first quick act; the other quick acts join the top of the menu.',
         'Its order in a tablet’s row: the lead, the name with its tags, the lines, the status, the acts. A phone’s row: the lead, the name, the first line, the tag (else the status).',
-        'On a phone a record with a press opens on it, its quick acts and its call on a left swipe, never a danger; one with no press opens its acts on a press in a bottom sheet (the quick acts, then the menu, the dangers last in their tone).',
+        'On a phone a record with a press opens on it, its quick acts and its call on a left swipe, never a danger; one with no press opens its acts on a press in a bottom sheet (the quick acts, then the menu, the dangers last in their tone). A row that has acts also draws an action icon at its end, opening them as the same kind of sheet.',
         'A name is a press, never a link, and starts at the left on one line; its tags follow it and wrap under it where there is no room. A record with no press has its title as plain words.',
         'Its table is framed as the rows are.',
         'A menu open stays open when the width changes and the list is drawn in another form; the menu’s dangers come last after a line (ActionMenu’s).',
@@ -3372,6 +3372,11 @@ export const GUIDELINE: {
           is: 'content',
           line: 'The acts a left swipe shows: each its words, its icon and what it does or the address it follows.',
         },
+        {
+          prop: 'onMenu',
+          is: 'content',
+          line: 'What the action icon at the end does when pressed: open the row’s sheet of acts, which the list draws; none given, no icon.',
+        },
         { prop: 'swiped', is: 'meaning', line: 'Whether the row is slid open over its acts.' },
         {
           prop: 'onSwiped',
@@ -3392,10 +3397,11 @@ export const GUIDELINE: {
         'It is one press, named by the name alone, the line its description; the name is never drawn as a link.',
         'Its swipe: a drag to the left, more across than down, slides the row over its acts (80 px each, icon over words, the first on the brand’s colour, the others on the sunken grey); a vertical drag still scrolls the page.',
         'Its acts follow the row in the tab order, and the row slides open while one holds the focus.',
+        'Its action icon (three dots, 44 px) sits beside the row’s press at its end, never inside it, and calls `onMenu`, which opens the sheet of the row’s quick acts, titled by the name; the row’s press is unchanged and the swipe stays.',
         'Its tag keeps its whole word: the line’s words give way to it, never the other way.',
       ],
       states: [
-        { name: 'Plain', line: 'A picture, the name and its line.' },
+        { name: 'Plain', line: 'A picture, the name and its line, the action icon at its end.' },
         { name: 'Placeholder', line: 'No line: the placeholder in italic.' },
         { name: 'With a tag', line: 'A tag after the line.' },
         { name: 'Swiped open', line: 'Slid to the left over its two acts.' },
@@ -3546,7 +3552,7 @@ export const GUIDELINE: {
         {
           prop: 'groups',
           is: 'content',
-          line: 'The groups: each its header’s words ("Kho · 2"; none draws no header) and its rows, each a ListRow’s own takes.',
+          line: 'The groups: each its header’s words ("Kho · 2"; none draws no header) and its rows, each a ListRow’s own takes, and its `menu` (the acts of the action icon’s sheet; none given, the swipe’s acts; an empty list, no icon).',
         },
       ],
       decides: [
@@ -3556,6 +3562,7 @@ export const GUIDELINE: {
         'Its rows run to the screen’s edges: the page’s 16 px is given back, so a row’s press and swipe span the width.',
         'Each group is a section named by its header; a header has 20 px above and 6 below.',
         'One row is swiped open at a time; a press anywhere else closes it.',
+        'A row with acts has the action icon at its end; the one sheet of the list opens with that row’s acts, titled by its name.',
       ],
       states: [{ name: 'Groups', line: 'Two groups under their headers, the rows plain.' }],
       serves: 'A screen picks parts, never a style',

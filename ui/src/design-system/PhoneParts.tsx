@@ -1,6 +1,7 @@
 import { avatarLetters } from '@credo/shared';
 import { Box, Stack } from '@mantine/core';
 import {
+  IconKey,
   IconLock,
   IconLockOpen,
   IconPencil,
@@ -8,6 +9,7 @@ import {
   IconPlus,
   IconQrcode,
   IconSearch,
+  IconUser,
 } from '@tabler/icons-react';
 import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -62,6 +64,36 @@ function useGroups(tagged?: boolean): RowGroup[] {
           label: t('staff.call'),
           icon: <IconPhone size={ICON_SIZES.button} />,
           href: `tel:${person.phone.replace(/\s/g, '')}`,
+        },
+      ],
+      // The action icon's sheet: the staff list's acts as the sample person has them, the lock last.
+      menu: [
+        {
+          label: t('staff.openProfile'),
+          icon: <IconUser size={ICON_SIZES.field} />,
+          onClick: NOTHING,
+        },
+        {
+          label: t('staff.editInfo'),
+          icon: <IconPencil size={ICON_SIZES.field} />,
+          onClick: NOTHING,
+        },
+        {
+          label: t('person.openQr'),
+          icon: <IconQrcode size={ICON_SIZES.field} />,
+          onClick: NOTHING,
+        },
+        {
+          label: t('person.openPassword'),
+          icon: <IconKey size={ICON_SIZES.field} />,
+          onClick: NOTHING,
+        },
+        { label: t('staff.call'), icon: <IconPhone size={ICON_SIZES.field} />, onClick: NOTHING },
+        {
+          label: t('person.switchOff'),
+          icon: <IconLock size={ICON_SIZES.field} />,
+          onClick: NOTHING,
+          danger: true,
         },
       ],
       onOpen: NOTHING,
