@@ -1384,7 +1384,7 @@ export const ENTRIES: Entry[] = [
     name: 'ValueBadge',
     kind: 'Marks',
     description:
-      "A value of a record (a department, a position, a choice) as a small solid chip: its tone is made from the value alone (`hashFrom`), so the same value reads the same everywhere. It takes the line's own height and its word is never cut.",
+      "A value of a record (a department, a position, a choice) as a small solid chip: its tone is made from the value alone (`hashFrom`), so the same value reads the same everywhere. On a phone its word is plain case at 12 px, on a PC small capitals. It takes the line's own height and its word is never cut: it is a `span`, so it may stand in a paragraph or a button, and one wider than its line is the line's width with an ellipsis.",
     props: 'value: string',
     useWhen: [
       'A department, a position or a choice field’s value is shown as a value, in a row’s line, a table’s cell, a record’s head or its fields.',
@@ -2289,7 +2289,7 @@ export const ENTRIES: Entry[] = [
     name: 'FilterDrawer',
     kind: 'Overlays',
     description:
-      'A phone list’s filters as one button and the drawer it opens from the bottom: the button (a three-line filter icon and its words, 44 px, in the brand’s tint with the number of filters set beside its words while any is set), and, given `lead` (the list’s search box), the row’s start: the box takes the row’s width and the button sits at its end (`| box button |`), both 44 px. The drawer has a grab handle, its title with a close, then one section a filter, each its name over its choices as chips that wrap (44 px, one chosen at a time, the chosen one on the brand’s tint), and a foot that stays while the sections scroll: “Clear filters” (puts every filter that has a `reset` back to it) and the main act “Show N”, N the live count `countOf` gives the draft. The choices are a draft until the main act applies them (`onApply`, with the key chosen of each filter) and closes the drawer; the close, a press outside, Escape and a pull down on the handle close it and drop the draft. It holds the draft and nothing else: the screen says what is chosen and what applying does.',
+      'A phone list’s filters as one button and the drawer it opens from the bottom: the button (a three-line filter icon and its words, 44 px, in the brand’s tint with the number of filters set beside its words while any is set), and, given `lead` (the list’s search box), the row’s start: the box takes the row’s width and the button sits at its end (`| box button |`), both 44 px. The drawer has a grab handle, its title with a close, then one section a filter, each its name over its choices as chips that wrap (44 px, one chosen at a time, the chosen one on the brand’s tint), and a foot that stays while the sections scroll: “Clear filters” (puts every filter that has a `reset` back to it) and the main act “Show N”, N the live count `countOf` gives the draft (where the draft keeps nobody it reads `none` and is disabled, since it would lead to an empty list). The choices are a draft until the main act applies them (`onApply`, with the key chosen of each filter) and closes the drawer; the close, a press outside, Escape and a pull down on the handle close it and drop the draft. It holds the draft and nothing else: the screen says what is chosen and what applying does.',
     props:
       'words: FilterWords · groups: FilterGroup[] · /** How many filters are set now (a view that is only a default does not count). */ · set: number · /** What stands before the button in its row and takes the room left: the list’s search box. */ · lead?: ReactNode · /** How many records the filters of a draft keep. */ · countOf: (draft: Record<string, string>) => number · onApply: (draft: Record<string, string>) => void',
     useWhen: [
@@ -2343,7 +2343,7 @@ export const ENTRIES: Entry[] = [
     name: 'GroupedList',
     kind: 'Lists',
     description:
-      'A phone’s list as plain rows under small grey capitals, one header a group (a group with no title has none), no divider above a group’s first row, running to the screen’s edges (the page’s 16 px given back). One row is swiped open at a time: a press anywhere else closes it. Each row with acts (or a `menu`) has the action icon at its end, opening them as a bottom sheet titled by the row’s name: its own `menu`, else its swipe’s acts.',
+      'A phone’s list as plain rows under small grey capitals, one header a group (a group with no title has none), no divider above a group’s first row, running to the screen’s edges (the page’s 16 px given back). One row is swiped open at a time: a press anywhere else closes it. Each row whose sheet holds two acts or more (its own `menu`, else its swipe’s acts) has the action icon at its end (one act alone is the swipe’s to give), opening them as a bottom sheet titled by the row’s name: its own `menu`, else its swipe’s acts.',
     props: 'groups: RowGroup[]',
     useWhen: ['A phone’s list of records that fall into groups (a department, a day).'],
     dontUseWhen: [
