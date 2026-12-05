@@ -232,4 +232,19 @@ describe('credo’s operator saves a client’s settings', () => {
       memo: { outcome: 'saved', before: was.config, after: config },
     });
   });
+
+  it('saves the first settings of a client that has none, over no version, and logs them with no settings before', async () => {
+    const recorded = recordingActivity();
+    const t = await setup({ activity: recorded.client });
+    const id = await seedTenant(t.client, 'bare-co');
+    const { config } = await t.read();
+
+    const saved = await t.put({ config, version: null }, 'bare-co');
+
+    expect(saved.statusCode).toBe(200);
+    expect(configDocSchema.parse(saved.json()).config).toEqual(config);
+    expect(await t.read('bare-co')).toEqual(saved.json());
+    const entry = recorded.entries.find((one) => one.targetId === id);
+    expect(entry?.memo).toMatchObject({ outcome: 'saved', before: null, after: config });
+  });
 });
