@@ -1,4 +1,4 @@
-import { Divider, Group, Paper, Stack, Text, Title } from '@mantine/core';
+import { Divider, Group, Paper, Stack, Text, Title, UnstyledButton } from '@mantine/core';
 import { IconAlertTriangle } from '@tabler/icons-react';
 import { Fragment, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -10,7 +10,7 @@ import { Fold } from '../molecules/Fold';
 // One act of the zone: its title and the line that says what it does, the icon of its button and what the button does.
 export type DangerRow = { title: string; line: string; icon: ReactNode; onAct: () => void };
 
-/** The card of a record's dangerous acts: a card in the danger tone's light tint with a danger border, its title in capitals beside a warning triangle, and each act a bold title over a caption line with a framed icon button at the right, named by the title; the rows are parted by a dashed line. The buttons are not red: red is a delete's last step. Given `collapsible`, on a phone its head is one press of 44 px (the triangle, the title, a chevron at the end) that opens and closes the rows, closed when the page opens; a tablet and a PC are unchanged. */
+/** The card of a record's dangerous acts: a card in the danger tone's light tint with a danger border, its title in capitals beside a warning triangle, and each act a bold title over a caption line with a framed icon button at the right, named by the title; the rows are parted by a dashed line. The buttons are not red: red is a delete's last step. Given `collapsible`, on a phone the card goes: the zone is the page's last row, its title in red words with a chevron at the end (one press of 44 px, folded when the page opens), and opened each act is a whole-row press in red words (icon and title, the reason line in grey under them) as the list's ⋯ sheet draws a red act; a tablet and a PC are unchanged. */
 export function DangerZone({ rows, collapsible }: { rows: DangerRow[]; collapsible?: boolean }) {
   const { t } = useTranslation();
   const phone = useMatches(null, PHONE_QUERY);
@@ -26,6 +26,39 @@ export function DangerZone({ rows, collapsible }: { rows: DangerRow[]; collapsib
       </Group>
     </Fragment>
   ));
+  if (collapsible && phone) {
+    // On a phone the zone is the page's last row in red words, folded like the other sections; opened, each act is a
+    // whole-row press drawn as the list's ⋯ sheet draws a red act: its icon and title in red, its reason line in grey.
+    return (
+      <section>
+        <Fold title={t('parts.dangerZone')} titleProps={TYPE.sectionLabel} color={TONES.danger}>
+          <Stack gap={0}>
+            {rows.map((row) => (
+              <UnstyledButton
+                key={row.title}
+                type="button"
+                aria-label={row.title}
+                onClick={row.onAct}
+                c={TONES.danger}
+                py="xs"
+                style={{ minHeight: 44, display: 'flex', alignItems: 'flex-start', gap: 12 }}
+              >
+                <span style={{ display: 'flex', alignItems: 'center', minHeight: 24 }}>
+                  {row.icon}
+                </span>
+                <Stack gap={2}>
+                  <Text fw={WEIGHTS.emphasis} c={TONES.danger}>
+                    {row.title}
+                  </Text>
+                  <Text {...TYPE.caption}>{row.line}</Text>
+                </Stack>
+              </UnstyledButton>
+            ))}
+          </Stack>
+        </Fold>
+      </section>
+    );
+  }
   return (
     <Paper
       component="section"
@@ -36,28 +69,15 @@ export function DangerZone({ rows, collapsible }: { rows: DangerRow[]; collapsib
         borderColor: `var(--mantine-color-${TONES.danger}-outline)`,
       }}
     >
-      {collapsible && phone ? (
-        <Fold
-          title={t('parts.dangerZone')}
-          icon={<IconAlertTriangle size={ICON_SIZES.inline} aria-hidden />}
-          titleProps={TYPE.sectionLabel}
-          color={TONES.danger}
-        >
-          <Stack gap="md" pt="xs">
-            {list}
-          </Stack>
-        </Fold>
-      ) : (
-        <Stack gap="md">
-          <Group gap={8} wrap="nowrap" c={TONES.danger}>
-            <IconAlertTriangle size={ICON_SIZES.inline} aria-hidden />
-            <Title order={3} c={TONES.danger} {...TYPE.sectionLabel}>
-              {t('parts.dangerZone')}
-            </Title>
-          </Group>
-          {list}
-        </Stack>
-      )}
+      <Stack gap="md">
+        <Group gap={8} wrap="nowrap" c={TONES.danger}>
+          <IconAlertTriangle size={ICON_SIZES.inline} aria-hidden />
+          <Title order={3} c={TONES.danger} {...TYPE.sectionLabel}>
+            {t('parts.dangerZone')}
+          </Title>
+        </Group>
+        {list}
+      </Stack>
     </Paper>
   );
 }
