@@ -2455,6 +2455,17 @@ export const WALKS: Walk[] = [
         },
         question: 'Would the office know the customer is now in the list?',
       },
+      {
+        id: 'lists-22-customers-search',
+        number: 22,
+        path: 'main',
+        scene: { path: '/customers', steps: [{ fill: 'staff.search', text: 'hung thinh' }] },
+        sentence: {
+          en: 'The customers searched: the rows narrowed to what is typed, the address keeping it',
+          vi: 'Khách hàng đã tìm: chỉ còn những dòng khớp, địa chỉ giữ lại lựa chọn',
+        },
+        question: 'Would the office find a customer this way?',
+      },
     ],
   },
   {
@@ -2671,6 +2682,21 @@ export const WALKS: Walk[] = [
           vi: 'Một yêu cầu đã giao mà ảnh không đến: trang nói rõ ở chỗ lẽ ra có ảnh',
         },
         question: 'Does this line tell the office enough to ask the driver for the photo?',
+      },
+      {
+        id: 'orders-16-search',
+        number: 16,
+        path: 'main',
+        scene: {
+          path: '/orders',
+          as: 'EMP-0001',
+          steps: [{ fill: 'staff.search', text: 'phuoc loc' }],
+        },
+        sentence: {
+          en: 'The orders searched: the weeks’ orders narrowed to what is typed',
+          vi: 'Đơn hàng đã tìm: các đơn đang hiện chỉ còn những đơn khớp',
+        },
+        question: 'Would the office find an order this way?',
       },
     ],
   },

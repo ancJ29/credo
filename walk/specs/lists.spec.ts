@@ -6,8 +6,8 @@ import { expect, type Page, test } from '@playwright/test';
 import { required, shot, WIDTHS } from '../support';
 
 /**
- * The customers and products from Excel, one walk of twenty-one screens, each in Vietnamese and in
- * English at the three widths (21 × 2 × 3 = 126, less the More screen at the PC's width). The `lists-fake` project runs it on `pnpm fake -- …`
+ * The customers and products from Excel, one walk of twenty-two screens, each in Vietnamese and in
+ * English at the three widths (22 × 2 × 3 = 132, less the More screen at the PC's width). The `lists-fake` project runs it on `pnpm fake -- …`
  * and the `lists-full` project on the stack (`pnpm stack -- …`); both write their pictures for
  * `walk/run.sh` to compare, raw. Each screen opens at an address of its own, signed in as
  * the root, on a client of its own on the stack, so an import never meets what an earlier one
@@ -365,6 +365,35 @@ async function walk(page: Page, language: Language, width: number) {
   await expect(title(ADDED_NAME)).toBeVisible();
   await expect(page.getByText(ADDED_CODE, { exact: true })).toBeVisible();
   await at('lists-21-customer-added');
+
+  // 22. The customers searched: last, so no kept search meets an earlier step on the fake. On a phone the search
+  // is behind its icon; the box narrows the rows and the address keeps the words.
+  await open(page, language, '/customers');
+  if (width < WIDTHS.tablet) await press(words.lists.customers.searchOpen);
+  await page.getByRole('textbox', { name: exactly(words.staff.search) }).fill('hung thinh');
+  await expect(
+    page
+      .getByRole('cell', { name: 'KH-001', exact: true })
+      .or(page.locator('section').getByText(/^KH-001 · /)),
+  ).toBeVisible();
+  await expect(
+    page
+      .getByRole('cell', { name: 'KH-002', exact: true })
+      .or(page.locator('section').getByText(/^KH-002 · /)),
+  ).toHaveCount(0);
+  // The words are kept in the address's `f` (base64url of the state's JSON).
+  await expect(page).toHaveURL((url) =>
+    Buffer.from(url.searchParams.get('f') ?? '', 'base64url')
+      .toString('utf8')
+      .includes('"q":"hung thinh"'),
+  );
+  // Nothing is left focused for the picture: on a phone the open box took the title row, so the focus is dropped.
+  if (width < WIDTHS.tablet) {
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  } else {
+    await title(words.nav.customers).click();
+  }
+  await at('lists-22-customers-search');
 }
 
 for (const [device, width] of Object.entries(WIDTHS)) {
@@ -375,7 +404,7 @@ for (const [device, width] of Object.entries(WIDTHS)) {
       ['vi', 'Vietnamese'],
       ['en', 'English'],
     ] as const) {
-      test(`walks all twenty-one screens in ${name}`, async ({ page }) => {
+      test(`walks all twenty-two screens in ${name}`, async ({ page }) => {
         await walk(page, language, width);
       });
     }

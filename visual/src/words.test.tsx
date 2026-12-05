@@ -287,6 +287,8 @@ const PROOF: Record<string, (w: (typeof DICTIONARIES)['en']) => string> = {
   'admin-lists:lists-19-code-taken': (w) => `alert: ${w.lists.customers.codeTaken}`,
   'admin-lists:lists-20-product-new': (w) => `heading: ${w.lists.products.newTitle}`,
   'admin-lists:lists-21-customer-added': () => 'heading: Cửa hàng Hải Âu',
+  'admin-lists:lists-22-customers-search': (w) =>
+    `textbox "${w.staff.search}" = "hung thinh" placeholder "${w.lists.customers.searchPlaceholder}"`,
   'office-orders:orders-1-list': (w) => `heading: ${w.nav.orders}`,
   // the second line is the one added by the steps; the form's own list holds the product too, as an option
   'office-orders:orders-2-new': () => 'cell: Cát xây tô',
@@ -310,6 +312,8 @@ const PROOF: Record<string, (w: (typeof DICTIONARIES)['en']) => string> = {
   // jsdom loads no picture, so the browser's error on the lost address, which draws the line
   // `orders.proofMissing`, is held by `DeliveriesPages.test.tsx`; the page's own heading is here
   'office-orders:orders-15-photo-missing': (w) => `heading: ${w.orders.proofTitle}`,
+  'office-orders:orders-16-search': (w) =>
+    `textbox "${w.staff.search}" = "phuoc loc" placeholder "${w.orders.searchPlaceholder}"`,
   'driver-deliveries:driver-1-today': (w) => `heading: ${w.nav.myDeliveries}`,
   'driver-deliveries:driver-2-request': (w) =>
     `heading: ${w.orders.requestTitle.replace('{{number}}', WAITING_OF_DRIVER.number)}`,

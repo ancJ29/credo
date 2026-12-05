@@ -43,6 +43,7 @@ const KEPT: { term: string; at: string; why: string }[] = [
     'lists-15-customer-conflict',
     'lists-18-customer-new',
     'lists-21-customer-added',
+    'lists-22-customers-search',
   ].map((screen) => ({
     term: OWN_CUSTOMER,
     at: `walks.${screen}.sentence`,
@@ -97,6 +98,11 @@ const KEPT: { term: string; at: string; why: string }[] = [
     term: OWN_CUSTOMER,
     at: 'question.Would the office know the customer is now in the list',
     why: "a company's own customer, the question about the list after an add",
+  },
+  {
+    term: OWN_CUSTOMER,
+    at: 'question.Would the office find a customer this way',
+    why: "a company's own customer, the question about its list's search",
   },
 ];
 

@@ -19,8 +19,8 @@ import { expect, type Page, test } from '@playwright/test';
 import { required, shot, WIDTHS } from '../support';
 
 /**
- * An order, sent to a driver: the office's walk of fifteen screens, each in Vietnamese and in English at
- * the three widths (15 × 2 × 3 = 90). The `orders-fake` project runs it on `pnpm fake -- …` and the
+ * An order, sent to a driver: the office's walk of sixteen screens, each in Vietnamese and in English at
+ * the three widths (16 × 2 × 3 = 96). The `orders-fake` project runs it on `pnpm fake -- …` and the
  * `orders-full` project on the stack (`pnpm stack -- …`); both write their pictures for `walk/run.sh`
  * to compare, raw. Each screen opens on a client of its own, signed in as the office's manager of the
  * data set, and the browser's clock is fixed at the data set's today, so the day an order is filed
@@ -46,6 +46,8 @@ const draft = DEMO_ORDERS.find((one) => one.day === DEMO_TODAY && one.state === 
 const yesterdays = DEMO_ORDERS.find(
   (one) => one.day === addDays(DEMO_TODAY, -1) && one.state === 'draft',
 )!;
+/** An order of the customer the walk's search finds, among the weeks shown. */
+const searched = DEMO_ORDERS.find((one) => one.customer.code === 'KH-004')!;
 const waiting = DEMO_DELIVERIES.find(
   (one) => one.day === DEMO_TODAY && one.state === 'waiting' && one.driver.code === 'EMP-0006',
 )!;
@@ -399,6 +401,21 @@ async function walk(page: Page, language: Language, width: number) {
   ).toBeVisible();
   await expect(page.getByRole('alert')).toContainText(words.orders.proofMissing);
   await at('orders-15-photo-missing');
+
+  // 16. The orders searched: last, so no kept search meets an earlier step on the fake. The words narrow the weeks
+  // shown to the orders of the customer named, and today's draft, another customer's, is gone.
+  await listed();
+  if (width < WIDTHS.tablet) await press(words.orders.searchOpen);
+  await page.getByRole('textbox', { name: exactly(words.staff.search) }).fill('phuoc loc');
+  await expect(numbered(page, searched.number)).toBeVisible();
+  await expect(numbered(page, draft.number)).toHaveCount(0);
+  // Nothing is left focused for the picture: on a phone the open box took the title row, so the focus is dropped.
+  if (width < WIDTHS.tablet) {
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  } else {
+    await title(words.nav.orders).click();
+  }
+  await at('orders-16-search');
 }
 
 for (const [device, width] of Object.entries(WIDTHS)) {
@@ -409,7 +426,7 @@ for (const [device, width] of Object.entries(WIDTHS)) {
       ['vi', 'Vietnamese'],
       ['en', 'English'],
     ] as const) {
-      test(`walks all fifteen screens in ${name}`, async ({ page }) => {
+      test(`walks all sixteen screens in ${name}`, async ({ page }) => {
         await walk(page, language, width);
       });
     }
