@@ -77,16 +77,16 @@ describe('what a list remembers of its narrowing', () => {
     expect(createListKeep(store, () => 1, scope).read('staff')).toEqual({ q: 'lan' });
   });
 
-  it('forgets every kept list of one person alone: the staff, the customers and the products', () => {
+  it('forgets every kept list of one person alone: the staff, the customers, the products and the orders', () => {
     const store = memory();
-    for (const list of ['staff', 'customers', 'products'] as const) {
+    for (const list of ['staff', 'customers', 'products', 'orders'] as const) {
       createListKeep(store, () => 1, scope).write(list, { q: 'lan' });
       createListKeep(store, () => 1, { ...scope, person: 'other' }).write(list, { q: 'x' });
     }
 
     forgetLists(store, scope);
 
-    for (const list of ['staff', 'customers', 'products'] as const) {
+    for (const list of ['staff', 'customers', 'products', 'orders'] as const) {
       expect(createListKeep(store, () => 1, scope).read(list)).toBeNull();
       expect(createListKeep(store, () => 1, { ...scope, person: 'other' }).read(list)).toEqual({
         q: 'x',
