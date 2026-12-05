@@ -11,8 +11,8 @@ import {
 } from '@mantine/core';
 import {
   IconChevronDown,
-  IconDots,
   IconFingerprint,
+  IconLayoutGridAdd,
   IconLock,
   IconMenu2,
   IconX,
@@ -409,7 +409,7 @@ export function Shell({
             aria-current={barPages.some(({ path }) => open(path)) ? undefined : 'page'}
           >
             <span className={classes.barIcon}>
-              <IconDots size={22} stroke={1.8} />
+              <IconLayoutGridAdd size={22} stroke={1.8} />
             </span>
             <span className={classes.barWord}>{t('nav.more')}</span>
           </Link>
