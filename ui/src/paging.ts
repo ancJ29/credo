@@ -16,3 +16,15 @@ export function pageOfRows<T>(rows: readonly T[], page: number, size: number) {
   const at = Math.min(page, pages);
   return { page: at, rows: rows.slice((at - 1) * size, at * size) };
 }
+
+/** The groups' rows as far as the first `count` rows reach (in the groups' order), each group's title kept as given; a group with none left is dropped. */
+export function groupsShown<T>(
+  groups: readonly { key: string; title: string; rows: readonly T[] }[],
+  count: number,
+) {
+  return groups.flatMap((group, at) => {
+    const before = groups.slice(0, at).reduce((sum, each) => sum + each.rows.length, 0);
+    const rows = group.rows.slice(0, Math.max(0, count - before));
+    return rows.length === 0 ? [] : [{ ...group, rows }];
+  });
+}

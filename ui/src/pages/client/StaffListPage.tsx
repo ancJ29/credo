@@ -75,7 +75,7 @@ import {
   takesValues,
   valueOptions,
 } from '../../staffFilter';
-import { pageOfRows } from '../../paging';
+import { groupsShown, pageOfRows } from '../../paging';
 import { useListState, type ListPatch } from '../../useListState';
 import { parseFormula } from '../../formula';
 import { ICON_SIZES } from '../../design-system/tokens';
@@ -630,19 +630,14 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
     Object.values(criteria.values).some((chosen) => chosen.length > 0) ||
     Object.values(criteria.formulas).some((typed) => typed.trim() !== '');
   // The groups' rows as far as the phone shows (in the groups' order); a group's header keeps its whole count, and one whose rows all lie past the cut is not drawn yet.
-  const shownGroups = groupsOf(found, shownBy).flatMap((group, at, all) => {
-    const before = all.slice(0, at).reduce((sum, each) => sum + each.people.length, 0);
-    const rows = group.people.slice(0, Math.max(0, rowsShown - before));
-    return rows.length === 0
-      ? []
-      : [
-          {
-            key: group.key,
-            title: `${group.name ?? t('staff.noDepartment')} · ${group.people.length}`,
-            people: rows,
-          },
-        ];
-  });
+  const shownGroups = groupsShown(
+    groupsOf(found, shownBy).map((group) => ({
+      key: group.key,
+      title: `${group.name ?? t('staff.noDepartment')} · ${group.people.length}`,
+      rows: group.people,
+    })),
+    rowsShown,
+  ).map(({ key, title, rows }) => ({ key, title, people: rows }));
   const groups: RecordGroup[] = shownGroups.map(({ key, title, people: rows }) => ({
     key,
     title,

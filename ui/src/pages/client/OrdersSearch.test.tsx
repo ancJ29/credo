@@ -1,0 +1,336 @@
+import { DEMO_ORDERS, DEMO_TODAY } from '@credo/shared/demo';
+import { addDays, newestOrdersFirst, type Order } from '@credo/shared';
+import { screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { Route, Routes, useLocation } from 'react-router';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { encodeState, readable } from '../../../tests/address';
+import { choose } from '../../../tests/choose';
+import { draw } from '../../../tests/render';
+import { atWidth, hideByWidthNow } from '../../../tests/width';
+import { DICTIONARIES } from '../../i18n';
+import { createListKeep, type ListKeep } from '../../listKeep';
+import { sceneParts } from '../../scene';
+import { OrdersPage } from './OrdersPage';
+
+const words = DICTIONARIES.en;
+const root = { name: 'root', root: true, permissions: {} };
+const viewer = { name: 'Xem', root: false, permissions: { 'orders.canView': true } };
+const user = userEvent.setup({ delay: null });
+const scope = { client: 'minh-phat', person: 'root' };
+const draft = DEMO_ORDERS.find((one) => one.day === DEMO_TODAY && one.state === 'draft')!;
+
+const day = (value: string) =>
+  new Intl.DateTimeFormat('en-GB', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(Date.parse(`${value}T00:00:00Z`));
+
+function Probe() {
+  return <output aria-label="address">{useLocation().search}</output>;
+}
+const address = () => screen.getByLabelText('address').textContent;
+
+type Fixture = {
+  /** Orders in the week as the data set holds it (the default), or this many drafts of today, each cloned with a number of its own. */
+  clones?: number;
+  /** No order in any week. */
+  none?: boolean;
+  /** One order of the week before, of a customer no order of the first week has. */
+  older?: boolean;
+  lists?: ListKeep;
+  as?: typeof root;
+};
+
+/** The orders page as the app routes it at `path`, over the week `fixture` says. */
+function drawn(path: string, { clones, none, older, lists, as = root }: Fixture = {}) {
+  const { api, shrink } = sceneParts({ language: 'en' });
+  const original = api.listOrders.bind(api);
+  const listOrders = vi.spyOn(api, 'listOrders').mockImplementation(async (from, to) => {
+    if (none) return [];
+    if (to !== DEMO_TODAY) {
+      return older
+        ? [
+            {
+              ...draft,
+              id: '00000000-0000-4000-8000-000000000999',
+              number: 'DH-00099',
+              day: to,
+              customer: { ...draft.customer, code: 'KH-099', name: 'Khách cũ' },
+            },
+          ]
+        : [];
+    }
+    if (clones === undefined) return original(from, to);
+    return Array.from({ length: clones }, (_, at) => ({
+      ...draft,
+      id: `00000000-0000-4000-8000-${String(700 + at).padStart(12, '0')}`,
+      number: `DH-9${String(at + 1).padStart(4, '0')}`,
+    }));
+  });
+  const props = {
+    api,
+    user: as,
+    onSignedOut: () => {},
+    onForbidden: () => {},
+    today: () => DEMO_TODAY,
+    shrink,
+    lists,
+  };
+  return {
+    listOrders,
+    ...draw(
+      <>
+        <Routes>
+          <Route path="/orders" element={<OrdersPage {...props} />} />
+          <Route path="/orders/:day/:id" element={<p>an order opened</p>} />
+        </Routes>
+        <Probe />
+      </>,
+      'en',
+      path,
+    ),
+  };
+}
+
+const sorted = [...DEMO_ORDERS].sort(newestOrdersFirst);
+const named = (order: Order) => `${order.number} · ${order.customer.name}`;
+/** The numbers of the table's rows, or of a phone's rows by the number each names. */
+const numbers = () =>
+  screen
+    .getAllByRole('row')
+    .slice(1)
+    .map((row) => row.querySelector('td')?.textContent);
+const phoneRows = () =>
+  screen
+    .getAllByRole('button')
+    .filter((button) => button.getAttribute('aria-labelledby')?.endsWith('-name'));
+const box = () => screen.getByRole<HTMLInputElement>('textbox', { name: words.staff.search });
+const search = async (text: string) => {
+  await user.clear(box());
+  await user.type(box(), `${text}{Enter}`);
+};
+const earlier = () => screen.queryByRole('button', { name: words.orders.earlier });
+
+describe('the orders’ search and pages', () => {
+  beforeEach(hideByWidthNow);
+
+  it('on a phone the orders’ title row holds the title, the search icon and, for whoever may edit orders, the “+”; a search narrows the day groups, each headed by its day and the count found that day, and writes the search in the address’s f', async () => {
+    atWidth('phone');
+    drawn('/orders');
+    await screen.findByRole('button', { name: named(sorted[0]) });
+    expect(screen.getByRole('heading', { level: 2, name: words.nav.orders })).toBeTruthy();
+    expect(screen.getByRole('link', { name: words.orders.new })).toBeTruthy();
+    expect(phoneRows()).toHaveLength(17);
+
+    await user.click(screen.getByRole('button', { name: words.orders.searchOpen }));
+    expect(document.activeElement).toBe(box());
+    expect(box().placeholder).toBe(words.orders.searchPlaceholder);
+    expect(screen.queryByRole('heading', { level: 2 })).toBeNull();
+    await user.type(box(), 'hoai nam');
+    // DH-00016 and DH-00013 on the 4th, DH-00011 and DH-00009 on the 3rd, DH-00006 and DH-00002
+    expect(screen.getAllByRole('heading', { level: 3 }).map((one) => one.textContent)).toEqual([
+      `${day('2026-11-04')} · 2`,
+      `${day('2026-11-03')} · 2`,
+      `${day('2026-11-01')} · 1`,
+      `${day('2026-10-29')} · 1`,
+    ]);
+    expect(phoneRows()).toHaveLength(6);
+    expect(readable(address())).toBe('?{"q":"hoai nam"}');
+
+    await user.click(screen.getByRole('button', { name: words.parts.cancel }));
+    expect(screen.getByRole('heading', { level: 2, name: words.nav.orders })).toBeTruthy();
+    expect(phoneRows()).toHaveLength(17);
+    expect(address()).toBe('');
+  });
+
+  it('on a phone a press on an order’s row opens it', async () => {
+    atWidth('phone');
+    drawn('/orders');
+    await user.click(await screen.findByRole('button', { name: named(sorted[0]) }));
+    expect(await screen.findByText('an order opened')).toBeTruthy();
+  });
+
+  it('a phone’s title row without the “+” for whoever may not edit orders', async () => {
+    atWidth('phone');
+    drawn('/orders', { as: viewer });
+    await screen.findByRole('button', { name: named(sorted[0]) });
+    expect(screen.getByRole('button', { name: words.orders.searchOpen })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: words.orders.new })).toBeNull();
+  });
+
+  it('a search finds an order by its number, its customer’s code, its customer’s name typed without accents or its phone in any typed form, its driver’s name, or its state’s word', async () => {
+    atWidth('rows');
+    drawn('/orders');
+    await screen.findByText('DH-00016');
+
+    await search('dh-00012');
+    expect(numbers()).toEqual(['DH-00012']);
+    await search('kh-006');
+    expect(numbers()).toEqual(['DH-00012', 'DH-00006']);
+    await search('phuoc loc');
+    expect(numbers()).toEqual(['DH-00011', 'DH-00005']);
+    await search('0908-220-004');
+    expect(numbers()).toEqual(['DH-00011', 'DH-00005']);
+    await search('+84908220004');
+    expect(numbers()).toEqual(['DH-00011', 'DH-00005']);
+    await search('vo thanh tung');
+    expect(numbers()).toEqual([
+      'DH-00012',
+      'DH-00010',
+      'DH-00008',
+      'DH-00005',
+      'DH-00003',
+      'DH-00001',
+    ]);
+    await search('cancelled');
+    expect(numbers()).toEqual(['DH-00004']);
+    await search('draft');
+    expect(numbers()).toEqual(['DH-00015', 'DH-00017', 'DH-00007']);
+    // the day and the address are not searched
+    await search('nov');
+    expect(screen.queryByRole('table')).toBeNull();
+    await search('tan binh');
+    expect(screen.queryByRole('table')).toBeNull();
+  });
+
+  it('from 768 the search box sits above the table and narrows it; a search that finds nothing says so, with “Clear filters”, and the week before is offered under it', async () => {
+    atWidth('rows');
+    const { listOrders } = drawn('/orders', { older: true });
+    await screen.findByText('DH-00016');
+    const table = screen.getByRole('table');
+    expect(box().compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(box().placeholder).toBe(words.orders.searchPlaceholder);
+    expect(screen.queryByRole('button', { name: words.staff.filtersClear })).toBeNull();
+
+    await search('bao long');
+    expect(numbers()).toEqual(['DH-00012', 'DH-00006']);
+    await user.click(screen.getByRole('button', { name: words.staff.filtersClear }));
+    expect(box().value).toBe('');
+    expect(numbers()).toHaveLength(17);
+    expect(address()).toBe('');
+
+    await search('khach cu');
+    expect(screen.getByText(words.orders.noMatch)).toBeTruthy();
+    expect(screen.queryByRole('table')).toBeNull();
+    expect(earlier()).toBeTruthy();
+    // a search reads the weeks shown: the week before's order is found once that week is shown
+    await user.click(earlier()!);
+    await waitFor(() => expect(listOrders).toHaveBeenCalledTimes(3));
+    await waitFor(() => expect(numbers()).toEqual(['DH-00099']));
+    expect(readable(address())).toBe('?{"q":"khach cu"}');
+    expect(listOrders).toHaveBeenLastCalledWith(addDays(DEMO_TODAY, -13), addDays(DEMO_TODAY, -7));
+  });
+
+  it('on a phone “Clear filters” under a search that finds nothing closes the box and gives the title and every day back', async () => {
+    atWidth('phone');
+    drawn('/orders');
+    await screen.findByRole('button', { name: named(sorted[0]) });
+    await user.click(screen.getByRole('button', { name: words.orders.searchOpen }));
+    await user.type(box(), 'zzzz');
+    expect(screen.getByText(words.orders.noMatch)).toBeTruthy();
+
+    await user.click(screen.getByRole('button', { name: words.staff.filtersClear }));
+    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(screen.getByRole('heading', { level: 2, name: words.nav.orders })).toBeTruthy();
+    expect(phoneRows()).toHaveLength(17);
+  });
+
+  it('from 768, 21 orders give a page of 20 and the pager, and “Show previous 7 days” is drawn on the last page alone', async () => {
+    atWidth('rows');
+    drawn('/orders', { clones: 21 });
+    await screen.findByText('1–20 / 21');
+    expect(numbers()).toHaveLength(20);
+    expect(earlier()).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: 'Page 2' }));
+    expect(readable(address())).toBe('?{"g":2}');
+    expect(numbers()).toEqual(['DH-90021']);
+    expect(earlier()).toBeTruthy();
+
+    await search('90021');
+    await waitFor(() => expect(readable(address())).toBe('?{"q":"90021"}'));
+    expect(numbers()).toEqual(['DH-90021']);
+    expect(earlier()).toBeTruthy();
+  });
+
+  it('a size chosen under the pager is written in the address and shows every order on one page', async () => {
+    atWidth('rows');
+    drawn('/orders', { clones: 21 });
+    await screen.findByText('1–20 / 21');
+
+    await choose(user, screen.getByRole('combobox', { name: words.pager.size }), '50');
+    await waitFor(() => expect(readable(address())).toBe('?{"z":50}'));
+    expect(numbers()).toHaveLength(21);
+    expect(earlier()).toBeTruthy();
+  });
+
+  it('on a phone, 21 orders show 20 rows under their days and “Show 1 more”; “Show previous 7 days” is drawn once every row is shown, and the week before’s days join after them', async () => {
+    atWidth('phone');
+    drawn('/orders', { clones: 21, older: true });
+    await screen.findByRole('button', { name: 'Show 1 more' });
+    expect(phoneRows()).toHaveLength(20);
+    expect(screen.getAllByRole('heading', { level: 3 }).map((one) => one.textContent)).toEqual([
+      `${day(DEMO_TODAY)} · 21`,
+    ]);
+    expect(earlier()).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: 'Show 1 more' }));
+    expect(phoneRows()).toHaveLength(21);
+    expect(screen.queryByRole('button', { name: /more$/ })).toBeNull();
+    expect(address()).toBe('');
+
+    await user.click(earlier()!);
+    await screen.findByRole('button', { name: 'DH-00099 · Khách cũ' });
+    expect(phoneRows()).toHaveLength(22);
+    expect(screen.getAllByRole('heading', { level: 3 })).toHaveLength(2);
+  });
+
+  it('a bare address opens the orders as they were left on this device', async () => {
+    const kept = JSON.stringify({ at: 1000, state: { q: 'bao long' } });
+    const lists = createListKeep(
+      {
+        getItem: (key) => (key === 'credo.list.minh-phat.root.orders' ? kept : null),
+        setItem: () => {},
+        removeItem: () => {},
+      },
+      () => 1000,
+      scope,
+    );
+    atWidth('phone');
+    drawn('/orders', { lists });
+    await screen.findByRole('button', { name: 'DH-00012 · Nhà thầu Bảo Long' });
+    await waitFor(() => expect(readable(address())).toBe('?{"q":"bao long"}'));
+    expect(box().value).toBe('bao long');
+    expect(phoneRows()).toHaveLength(2);
+  });
+
+  it('a link’s search wins over the one kept', async () => {
+    atWidth('rows');
+    drawn(`/orders?f=${encodeState({ q: 'sua nha' })}`);
+    await screen.findByText('DH-00016');
+    expect(numbers()).toEqual(['DH-00016', 'DH-00010', 'DH-00004']);
+    expect(box().value).toBe('sua nha');
+  });
+
+  it('an empty week keeps its empty line alone, with no search and no pager, and offers the week before', async () => {
+    atWidth('rows');
+    drawn('/orders', { none: true });
+    await screen.findByText(words.orders.empty);
+    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(screen.queryByRole('combobox', { name: words.pager.size })).toBeNull();
+    expect(earlier()).toBeTruthy();
+  });
+
+  it('a phone’s empty week keeps its title row, with no search icon', async () => {
+    atWidth('phone');
+    drawn('/orders', { none: true });
+    await screen.findByText(words.orders.empty);
+    expect(screen.queryByRole('button', { name: words.orders.searchOpen })).toBeNull();
+    expect(screen.getByRole('heading', { level: 2, name: words.nav.orders })).toBeTruthy();
+    expect(screen.getByRole('link', { name: words.orders.new })).toBeTruthy();
+    expect(earlier()).toBeTruthy();
+  });
+});

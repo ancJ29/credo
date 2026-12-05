@@ -1,4 +1,11 @@
-import { addDays, can, type Language, ORDER_LIST_DAYS, type Order } from '@credo/shared';
+import {
+  addDays,
+  can,
+  type Language,
+  ORDER_LIST_DAYS,
+  type Order,
+  phoneShown,
+} from '@credo/shared';
 import { Anchor, Stack, Table, Text } from '@mantine/core';
 import { ActionRow } from '../../components/atoms/ActionRow';
 import { TableScroll } from '../../components/atoms/TableScroll';
@@ -16,6 +23,14 @@ import { type PageProps, useLoad } from '../../page';
 import { ActionButton } from '../../components/atoms/ActionButton';
 import { ListTitleRow } from '../../parts/ListTitleRow';
 import { PageHeader } from '../../components/organisms/PageHeader';
+import { SearchBox } from '../../components/atoms/SearchBox';
+import { FilterBar } from '../../components/molecules/FilterBar';
+import { Pager } from '../../components/molecules/Pager';
+import { ListHead } from '../../components/organisms/ListHead';
+import { holdsTyped, searchSetup } from '../../listSearch';
+import { textIn } from '../../listSheet';
+import { groupsShown, pageOfRows } from '../../paging';
+import { useListState } from '../../useListState';
 
 /** The last `weeks` weeks of orders ending today, newest first: each week is one call, since the
  * BFF answers at most seven days. */
@@ -39,15 +54,64 @@ export function OrdersPage(page: PageProps) {
   const phone = usePhone();
   const loaded = useLoad(['orders', weeks], () => readWeeks(page, weeks), page);
   const rows: Order[] = loaded.data ?? [];
+  const { criteria, typed, setTyped, setSearchOpen, searching, narrow, rowsShown, showMore } =
+    useListState(searchSetup(page.lists, 'orders'));
+  // Every typed word among an order's number, its customer's code, name and phone, its driver and its state's word, over the weeks shown (a phone also by its digits).
+  const found = rows.filter((order) => {
+    const phoneText = phoneShown(textIn(order.customer.extra['phone']));
+    return holdsTyped(
+      criteria.q,
+      [
+        order.number,
+        order.customer.code,
+        order.customer.name,
+        phoneText,
+        order.request?.driver.name ?? '',
+        t(`orders.state.${order.state}`),
+      ],
+      phoneText,
+    );
+  });
+  // From a tablet's width a page of `size` orders; on a phone the first rows, more at each press of "more".
+  const { page: at, rows: pageRows } = pageOfRows(found, criteria.page, criteria.size);
+  // No order in the weeks loaded: the empty line alone, with no search and no pager.
+  const nobody = loaded.data !== null && rows.length === 0;
+  // The week before is offered once the list's last row is on screen.
+  const lastShown = phone ? rowsShown >= found.length : at * criteria.size >= found.length;
+  // "Bỏ lọc" empties the words and closes a phone's box.
+  const clearNarrowing = () => {
+    setTyped('');
+    setSearchOpen(false);
+    narrow({ q: '' });
+  };
+  const add = can(page.user, 'orders.canEdit')
+    ? { label: t('orders.new'), to: '/orders/new' }
+    : undefined;
+  const pager = found.length > 0 && (
+    <Pager
+      total={found.length}
+      page={at}
+      pageSize={criteria.size}
+      shown={rowsShown}
+      onPage={(next) => narrow({ page: next })}
+      onSize={(size) => narrow({ size })}
+      onMore={showMore}
+    />
+  );
   const from = addDays(page.today(), 1 - weeks * ORDER_LIST_DAYS);
 
-  /** The orders as one group a day, in the list's order (newest first), each titled by its day and its count; a row says its total and, once sent, its driver (the day is the group's). */
+  /** The orders found as one group a day, in the list's order (newest first), each titled by its day and the count found that day, cut to the first rows a phone shows; a row says its total and, once sent, its driver (the day is the group's). */
   const dayGroups = () => {
     const days = new Map<string, Order[]>();
-    for (const order of rows) days.set(order.day, [...(days.get(order.day) ?? []), order]);
-    return [...days].map(([day, orders]) => ({
+    for (const order of found) days.set(order.day, [...(days.get(order.day) ?? []), order]);
+    const groups = [...days].map(([day, orders]) => ({
       key: day,
       title: `${shownDay(day, language)} · ${orders.length}`,
+      rows: orders,
+    }));
+    return groupsShown(groups, rowsShown).map(({ key, title, rows: orders }) => ({
+      key,
+      title,
       rows: orders.map((order) => ({
         key: order.id,
         name: `${order.number} · ${order.customer.name}`,
@@ -61,14 +125,25 @@ export function OrdersPage(page: PageProps) {
   return (
     <Stack gap="lg">
       {phone ? (
-        <ListTitleRow
-          title={t('nav.orders')}
-          add={
-            can(page.user, 'orders.canEdit')
-              ? { label: t('orders.new'), to: '/orders/new' }
-              : undefined
-          }
-        />
+        nobody ? (
+          <ListTitleRow title={t('nav.orders')} add={add} />
+        ) : (
+          <ListHead
+            title={t('nav.orders')}
+            searching={searching}
+            onSearching={setSearchOpen}
+            typed={typed}
+            onType={setTyped}
+            onSearch={(q) => narrow({ q })}
+            words={{
+              open: t('orders.searchOpen'),
+              box: t('staff.search'),
+              hint: t('orders.searchPlaceholder'),
+              cancel: t('parts.cancel'),
+            }}
+            add={add}
+          />
+        )
       ) : (
         <PageHeader
           title={t('nav.orders')}
@@ -82,11 +157,41 @@ export function OrdersPage(page: PageProps) {
         />
       )}
       {!phone && <Text c="dimmed">{t('orders.since', { day: shownDay(from, language) })}</Text>}
+      {!phone && !nobody && (
+        <FilterBar
+          search={
+            <SearchBox
+              label={t('staff.search')}
+              hint={t('orders.searchPlaceholder')}
+              typed={typed}
+              onType={setTyped}
+              onSearch={(q) => narrow({ q })}
+              clear={t('staff.searchClear')}
+            />
+          }
+          filters={[]}
+          clear={criteria.q.trim() !== '' ? clearNarrowing : undefined}
+        />
+      )}
       <Loaded status={loaded.status} onRetry={loaded.reload}>
         {rows.length === 0 ? (
           <PageState state="empty">{t('orders.empty')}</PageState>
+        ) : found.length === 0 ? (
+          <PageState
+            state="empty"
+            add={
+              <ActionButton meaning="other" onClick={clearNarrowing}>
+                {t('staff.filtersClear')}
+              </ActionButton>
+            }
+          >
+            {t('orders.noMatch')}
+          </PageState>
         ) : phone ? (
-          <GroupedList groups={dayGroups()} />
+          <Stack gap="xs">
+            <GroupedList groups={dayGroups()} />
+            {pager}
+          </Stack>
         ) : (
           <TableScroll>
             <Table highlightOnHover>
@@ -101,7 +206,7 @@ export function OrdersPage(page: PageProps) {
                 </Table.Tr>
               </Table.Thead>
               <Table.Tbody>
-                {rows.map((order) => (
+                {pageRows.map((order) => (
                   <Table.Tr key={order.id}>
                     <Table.Td>
                       <Anchor
@@ -126,11 +231,14 @@ export function OrdersPage(page: PageProps) {
           </TableScroll>
         )}
       </Loaded>
-      <ActionRow>
-        <ActionButton meaning="other" onClick={() => setWeeks(weeks + 1)}>
-          {t('orders.earlier')}
-        </ActionButton>
-      </ActionRow>
+      {!phone && found.length > 0 && pager}
+      {lastShown && (
+        <ActionRow>
+          <ActionButton meaning="other" onClick={() => setWeeks(weeks + 1)}>
+            {t('orders.earlier')}
+          </ActionButton>
+        </ActionRow>
+      )}
     </Stack>
   );
 }

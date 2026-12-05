@@ -2,7 +2,7 @@
 export const KEEP_MS = 4 * 60 * 60 * 1000;
 
 /** The lists that keep their narrowing; a sign-out forgets each. */
-const KEPT_LISTS = ['staff', 'customers', 'products'] as const;
+const KEPT_LISTS = ['staff', 'customers', 'products', 'orders'] as const;
 export type KeptList = (typeof KEPT_LISTS)[number];
 
 type Store = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
