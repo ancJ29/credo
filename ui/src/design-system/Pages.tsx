@@ -41,6 +41,7 @@ import { IconAction } from '../components/atoms/IconAction';
 import { QuickActs } from '../components/atoms/QuickActs';
 import { TitleRow } from '../components/molecules/TitleRow';
 import { PersonAvatar } from '../components/atoms/PersonAvatar';
+import { ValueLine } from '../components/atoms/ValueBadge';
 import { MenuRow } from '../components/atoms/MenuRow';
 import { StatusBadge, type Status } from '../components/atoms/StatusBadge';
 import { ActionRow } from '../components/atoms/ActionRow';
@@ -1166,7 +1167,6 @@ function RecordPage({ state }: { state: 'read' | 'editing' | 'lost' | 'phone' })
   const lead = (
     <PersonAvatar name={words.person} letters={avatarLetters(words.person)} place="page" />
   );
-  const line = `${words.shortNameTwo} · ${words.codeValue} · ${words.departmentValue} · ${words.phone}`;
   // On a phone: one title row (the way back, the edit as the brand's pencil), the person under it, one row of acts.
   if (state === 'phone') {
     return (
@@ -1182,7 +1182,17 @@ function RecordPage({ state }: { state: 'read' | 'editing' | 'lost' | 'phone' })
             />
           }
         />
-        <PageHeader title={words.person} lead={lead} subtitle={line} />
+        <PageHeader
+          title={words.person}
+          lead={lead}
+          subtitle={
+            <ValueLine
+              below
+              text={`${words.shortNameTwo} · ${words.codeValue}`}
+              values={[words.departmentValue, words.staffMember]}
+            />
+          }
+        />
         <QuickActs
           label={t('person.acts')}
           acts={[
