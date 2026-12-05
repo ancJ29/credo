@@ -16,7 +16,7 @@ export type SheetAct = { label: string; icon: ReactNode; onClick?: () => void; h
 // A section of the sheet: its title, and its fields, each a label over its value with a mark where it has one.
 export type SheetSection = {
   title: string;
-  fields: { label: string; value?: string; mark?: Mark }[];
+  fields: { label: string; value?: string; mark?: Mark; badge?: boolean }[];
 };
 
 // The sheet’s foot: the main act at the end, and at the start an act that opens a confirm, in the danger tone where it is a danger.
@@ -42,7 +42,7 @@ export function Sheet({
   lead?: ReactNode;
   title: string;
   tags?: ReactNode;
-  line?: string;
+  line?: ReactNode;
   acts: SheetAct[];
   sections: SheetSection[];
   foot: SheetFoot;
@@ -108,8 +108,14 @@ export function Sheet({
                     {heading}
                   </Title>
                   <SimpleGrid cols={{ base: 1, sm: 2 }}>
-                    {fields.map(({ label, value, mark }) => (
-                      <DetailField key={label} label={label} value={value} mark={mark} />
+                    {fields.map(({ label, value, mark, badge }) => (
+                      <DetailField
+                        key={label}
+                        label={label}
+                        value={value}
+                        mark={mark}
+                        badge={badge}
+                      />
                     ))}
                   </SimpleGrid>
                 </Stack>

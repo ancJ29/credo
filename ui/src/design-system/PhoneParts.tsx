@@ -1,5 +1,5 @@
 import { avatarLetters } from '@credo/shared';
-import { Box, Stack } from '@mantine/core';
+import { Box, Group, Stack } from '@mantine/core';
 import {
   IconKey,
   IconLock,
@@ -16,6 +16,7 @@ import { useTranslation } from 'react-i18next';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { IconAction } from '../components/atoms/IconAction';
 import { ListRow } from '../components/atoms/ListRow';
+import { ValueBadge } from '../components/atoms/ValueBadge';
 import { PersonAvatar } from '../components/atoms/PersonAvatar';
 import { Placeholder } from '../components/atoms/Placeholder';
 import { PullMark } from '../components/atoms/PullMark';
@@ -41,6 +42,14 @@ type State = { name: string; node: ReactNode; phone?: true; tablet?: true; pc?: 
 /** The plates of a part's contract, each drawn by `draw` in a phone's frame. */
 const phonePlates = (part: string, draw: (name: string) => ReactNode): State[] =>
   contractOf(part)!.states.map(({ name }) => ({ name, node: draw(name), phone: true as const }));
+
+/** A row's line as the staff list draws it: the department, then the position as a badge. */
+const unitsLine = (department: ReactNode, position: string) => (
+  <Group component="span" gap={6} wrap="nowrap">
+    {department}
+    <ValueBadge value={position} />
+  </Group>
+);
 
 /** The sample people as a phone list draws them: one list with no group heads, each row's line its department, then its position, the third person's department a placeholder. Every value is the gallery's own (`samples.ts`). */
 function useGroups(tagged?: boolean): RowGroup[] {
@@ -106,14 +115,9 @@ function useGroups(tagged?: boolean): RowGroup[] {
     {
       key: 'all',
       rows: [
-        row(0, `${words.departmentValue} · ${words.staffMember}`),
-        row(1, `${words.departmentValue} · ${words.staffMember}`),
-        row(
-          2,
-          <>
-            {place(t('staff.noDepartment'))} · {words.staffMember}
-          </>,
-        ),
+        row(0, unitsLine(<ValueBadge value={words.departmentValue} />, words.staffMember)),
+        row(1, unitsLine(<ValueBadge value={words.departmentValue} />, words.staffMember)),
+        row(2, unitsLine(place(t('staff.noDepartment')), words.staffMember)),
       ],
     },
   ];

@@ -2023,6 +2023,31 @@ export const GUIDELINE: {
       followed: { item: 651 },
     },
     {
+      part: 'ValueBadge',
+      takes: [
+        {
+          prop: 'value',
+          is: 'content',
+          line: 'The value’s words (a department’s name, a position’s, a choice’s option): what the tone is made from.',
+        },
+      ],
+      decides: [],
+      fixes: [
+        'Its tone: `hashFrom(value)`, a stable string hash picking one of twelve solid tones (two strong shades each of red, blue, yellow, green, orange and brown), so the same value is the same tone in every session and on every device.',
+        'Its ink: white on the dark tones, the theme’s dark text on yellow.',
+        'Its size: the small chip, so it fits a row’s one muted line; its word is never cut.',
+        'Its missing value: none; a screen draws the italic placeholder instead.',
+      ],
+      states: [
+        { name: 'A value', line: 'A department and a position, each in its own tone.' },
+        { name: 'The palette', line: 'Every tone of the palette side by side.' },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: 'review',
+      followed: 'yes',
+      used: true,
+    },
+    {
       part: 'PersonAvatar',
       takes: [
         {
@@ -2064,7 +2089,7 @@ export const GUIDELINE: {
         { what: 'The size of the camera’s icon.', from: [{ table: 'ICON_SIZES', key: 'inline' }] },
       ],
       fixes: [
-        'Its tone: a strong solid colour with a white letter, picked from the name, so a person keeps theirs; never a pale tint.',
+        'Its tone: a strong solid colour from the value badge’s palette (`hashFrom` of the name), its letter white (dark on yellow), so a person keeps theirs; never a pale tint.',
         'Its corners: square with a soft corner on the page, round in a row.',
         'Its place in the reading: its letters are a mark beside the name, which a reader of the screen skips; its photo is named by the person.',
         'Its camera: a round button at the bottom corner in the default look, named for what it does in the language shown, drawn only where an act is given.',
@@ -2073,7 +2098,7 @@ export const GUIDELINE: {
         { name: 'A photo', line: 'The photo, at each place.' },
         {
           name: 'One letter',
-          line: 'The first letter of the given name, the last word of the name, white on a strong solid tone, at each place.',
+          line: 'The first letter of the given name, the last word of the name, on a strong solid tone, at each place.',
         },
         {
           name: 'A name of one word',

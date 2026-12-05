@@ -1,6 +1,6 @@
 import { Anchor, Divider, Group, Paper, Stack, Text } from '@mantine/core';
 import { IconPhone } from '@tabler/icons-react';
-import { useId, useState, type ReactNode } from 'react';
+import { useId, useState, type ReactElement, type ReactNode } from 'react';
 import {
   ICON_SIZES,
   PHONE_QUERY,
@@ -21,7 +21,7 @@ import { GroupedList, type RowGroup } from '../molecules/GroupedList';
 export type RecordAct = { label: string; icon: ReactNode; onClick: () => void; main?: boolean };
 
 // A cell of the table: one line of words, or several (the first plain, the others dimmed).
-export type Cell = string | string[];
+export type Cell = string | string[] | ReactElement;
 
 // What a record's phone row says where it differs from its other forms, all of it: the lead, the line (or the placeholder said where it is empty), the tag, the acts a left swipe shows, the acts of the action icon’s sheet (none given: the swipe’s) and what a press does.
 export type PhoneRow = {
@@ -177,6 +177,8 @@ export function RecordList({
             </Group>,
             ...item.cells.map((cell, at) =>
               typeof cell === 'string' ? (
+                cell
+              ) : !Array.isArray(cell) ? (
                 cell
               ) : (
                 <Stack key={at} gap={0}>
