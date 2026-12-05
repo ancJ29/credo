@@ -2,6 +2,7 @@ import { fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { draw } from '../../../tests/render';
+import { atWidth } from '../../../tests/width';
 import { ROLES } from '../../design-system/tokens';
 import { DICTIONARIES } from '../../i18n';
 import { DataTable } from './DataTable';
@@ -71,6 +72,15 @@ describe('ColumnMenu', () => {
 
     await userEvent.hover(button('Sort by Staff (Z → A)'));
     expect((await screen.findByRole('tooltip')).textContent).toBe('Sort by Staff (Z → A)');
+  });
+
+  it('8: on a phone a sort’s hover names nothing, its button keeping its name', async () => {
+    atWidth('phone');
+    draw(<ColumnMenu column="Staff" sort={null} onSort={vi.fn()} />);
+
+    await userEvent.hover(button('Sort by Staff'));
+
+    expect(screen.queryByRole('tooltip')).toBeNull();
   });
 
   it('8: Enter and Space press the sort, and a sort without a handler is pressed harmlessly', async () => {

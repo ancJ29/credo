@@ -1,8 +1,9 @@
-import { ActionIcon, Tooltip } from '@mantine/core';
+import { ActionIcon } from '@mantine/core';
 import type { ReactNode } from 'react';
 import { Link, useInRouterContext } from 'react-router';
 import { PRESS_QUERY } from '../../design-system/tokens';
 import { useMatches } from '../../useMatches';
+import { Tooltip } from './Tooltip';
 
 /** An act drawn as its icon alone, named by its words for a reader of the screen and as a tip under the pointer: pressed, followed to an address in the app (`to`, a router link) or to one outside it (`href`, a phone call’s `tel:`). Framed in the default look where it stands among buttons, bare in a table’s row, filled where it is a record’s main act, and in the brand’s colour (`accent`) where it is a phone title row’s main act. It is 44 px square below 1200 (a phone and a tablet) and the height of a small input from 1200. */
 export function IconAction({
