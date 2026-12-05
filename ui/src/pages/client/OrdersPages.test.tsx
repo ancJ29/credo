@@ -26,6 +26,8 @@ const productName = (product: { code: string; name: string; unit: string }) =>
 
 const starting = (word: string) => new RegExp(`^${word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`);
 const wordsVi = DICTIONARIES.vi;
+// The since line's words before its day, whatever day the page counts from.
+const sinceWords = words.orders.since.split('{{day}}')[0];
 const LAN = 'EMP-0001';
 const money = (amount: number) =>
   words.orders.money.replace('{{amount}}', new Intl.NumberFormat('en').format(amount));
@@ -249,7 +251,7 @@ describe('the orders list on a phone', () => {
     await screen.findByRole('button', {
       name: `${draftToday.number} · ${draftToday.customer.name}`,
     });
-    expect(screen.queryByText(/^Orders from /)).toBeNull();
+    expect(screen.queryByText((text) => text.startsWith(sinceWords))).toBeNull();
     const before = screen.getAllByRole('heading', { level: 3 }).length;
 
     await userEvent.click(screen.getByRole('button', { name: words.orders.earlier }));
@@ -258,7 +260,7 @@ describe('the orders list on a phone', () => {
     await waitFor(() =>
       expect(screen.getAllByRole('heading', { level: 3 }).length).toBe(before + 1),
     );
-    expect(screen.queryByText(/^Orders from /)).toBeNull();
+    expect(screen.queryByText((text) => text.startsWith(sinceWords))).toBeNull();
   });
 });
 

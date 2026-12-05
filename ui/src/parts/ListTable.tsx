@@ -31,7 +31,7 @@ function ListRow({ kind, shown, row }: { kind: ListKind; shown: Columns; row: Sh
   );
 }
 
-/** A kind's list as a table: its headings, then one row for each record. */
+/** A kind's list as a table: its headings, then one row for each record. On a phone each record is a row instead: its name, a line of its code and price per unit (a product) or of its next columns (a customer), and a customer with a phone has its call on a left swipe. */
 export function ListTable({
   kind,
   shown,
@@ -46,7 +46,7 @@ export function ListTable({
   const navigate = useNavigate();
   const { t } = useTranslation();
   const phone = usePhone();
-  // On a phone each record is a row: its name, a line of its next two columns, a press opening its page.
+  // On a phone each record is a row: its name, a line (a product's code and its price per unit, a customer's next columns), a call on a left swipe for a customer with a phone, a press opening its page.
   const others = shown.filter((key) => key !== 'name');
   const callActs = (own: ListKind, phoneShown: string) => {
     const href = own === 'customers' ? callHref(phoneShown) : undefined;
