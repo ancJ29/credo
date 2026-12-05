@@ -261,7 +261,7 @@ const DARK = 'var(--credo-text)';
 export const VALUE_TONES: readonly ValueTone[] = [
   { color: 'red.7', ink: WHITE },
   { color: 'red.9', ink: WHITE },
-  { color: 'blue.7', ink: WHITE },
+  { color: 'blue.8', ink: WHITE },
   { color: 'blue.9', ink: WHITE },
   { color: 'yellow.5', ink: DARK },
   { color: 'yellow.7', ink: DARK },

@@ -49,19 +49,21 @@ export function FilterDrawer({
   const [opened, setOpened] = useState(false);
   const icons = useIconSizes();
   return (
-    <div className={classes.row}>
-      {lead && <div className={classes.lead}>{lead}</div>}
-      <button
-        type="button"
-        className={set > 0 ? `${classes.button} ${classes.set}` : classes.button}
-        aria-haspopup="dialog"
-        data-set={set > 0}
-        onClick={() => setOpened(true)}
-      >
-        <IconFilter2 size={icons.button} aria-hidden />
-        {words.button}
-        {set > 0 && <span className={classes.number}>{set}</span>}
-      </button>
+    <>
+      <div className={classes.row}>
+        {lead && <div className={classes.lead}>{lead}</div>}
+        <button
+          type="button"
+          className={set > 0 ? `${classes.button} ${classes.set}` : classes.button}
+          aria-haspopup="dialog"
+          data-set={set > 0}
+          onClick={() => setOpened(true)}
+        >
+          <IconFilter2 size={icons.button} aria-hidden />
+          {words.button}
+          {set > 0 && <span className={classes.number}>{set}</span>}
+        </button>
+      </div>
       <Drawer.Root
         opened={opened}
         onClose={() => setOpened(false)}
@@ -93,7 +95,7 @@ export function FilterDrawer({
           />
         </Drawer.Content>
       </Drawer.Root>
-    </div>
+    </>
   );
 }
 

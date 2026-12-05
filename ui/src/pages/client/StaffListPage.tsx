@@ -58,7 +58,7 @@ import { actsOf, type PersonAct } from '../../staffActs';
 import { usePull } from '../../usePull';
 import { saveStaffTemplate } from '../../staffTemplate';
 import { ownValueShown } from '../../ownValue';
-import { ValueBadge } from '../../components/atoms/ValueBadge';
+import { ValueBadge, valueLine } from '../../components/atoms/ValueBadge';
 import { callHref, phoneOf, shortNameShown, unitName } from '../../staffNames';
 import {
   BLANK,
@@ -202,13 +202,16 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
       // The name opens the quick view, a drawer from the right.
       onOpen: () => setQuick(person.id),
       subtitle: [short, person.code].filter(Boolean).join(' · '),
+      head: valueLine([short, person.code].filter(Boolean).join(' · '), [department, position]),
       lines: [
         [short, person.code, department, position].filter(Boolean).join(' · '),
         ...(phone ? [phoneShown(phone)] : []),
       ],
       cells: [
         <Group key="units" gap={6} wrap="wrap">
-          {[department, position].map((unit) => unit && <ValueBadge key={unit} value={unit} />)}
+          {[department, position].map(
+            (unit, at) => unit && <ValueBadge key={`${at}-${unit}`} value={unit} />,
+          )}
         </Group>,
         phoneShown(phone),
         ...columns.map((field) => {
@@ -248,7 +251,7 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
         ) : undefined,
         // The department, then the position, each a badge; a missing one is its placeholder, in italic.
         line: (
-          <Group component="span" gap={6} wrap="nowrap">
+          <Group component="span" gap={6} wrap="wrap">
             {department ? (
               <ValueBadge value={department} />
             ) : (
@@ -261,6 +264,8 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
             )}
           </Group>
         ),
+        // The locked side says so on each row, in a search too: the working side is the default and needs no tag.
+        tag: person.archived ? <StatusBadge status="inactive" /> : undefined,
         // The phone's row opens the person's page, and a left swipe shows the acts to whom may.
         acts: [
           ...(may.qr
@@ -700,7 +705,11 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
     (draft: Record<string, string>): Patch =>
     (newest) =>
       drawerChips.reduce<Partial<Criteria>>((made, chip) => {
-        const patch = draft[chip.key] === chip.chosen ? null : chip.patch(draft[chip.key]);
+        // A filter that appeared while the drawer was open has no key in the draft: it is left as it is.
+        const patch =
+          !(chip.key in draft) || draft[chip.key] === chip.chosen
+            ? null
+            : chip.patch(draft[chip.key]);
         return patch
           ? { ...made, ...(typeof patch === 'function' ? patch({ ...newest, ...made }) : patch) }
           : made;
