@@ -79,7 +79,9 @@ export const SIZES = {
   avatarRow: 28,
   avatarList: 40,
   avatarPage: 96,
-  avatarPagePhone: 64,
+  avatarPagePhone: 60,
+  /** The height of that tile: a 3×4 portrait, like a staff badge's photo. */
+  avatarPagePhoneHeight: 80,
   /** A confirm dialog's tile at the start of its title row. */
   dialogTile: 40,
   /** The least a list's search box is drawn wide (15rem), so its hint reads and a row of many filters never squeezes it. */

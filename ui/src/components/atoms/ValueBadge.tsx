@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Badge, Group, Stack } from '@mantine/core';
 import { hashFrom, PHONE_QUERY } from '../../design-system/tokens';
 import { useMatches } from '../../useMatches';
@@ -29,7 +30,7 @@ export function ValueLine({
   values,
   below,
 }: {
-  text: string;
+  text: ReactNode;
   values: (string | null)[];
   below?: boolean;
 }) {
@@ -56,5 +57,5 @@ export function ValueLine({
 }
 
 /** A head's line, or nothing where there is nothing to show (no words and no value), so a head draws no empty line under a name; `below` as `ValueLine`'s. */
-export const valueLine = (text: string, values: (string | null)[], below?: boolean) =>
+export const valueLine = (text: ReactNode, values: (string | null)[], below?: boolean) =>
   text || values.some(Boolean) ? <ValueLine text={text} values={values} below={below} /> : null;

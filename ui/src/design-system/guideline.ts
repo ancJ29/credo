@@ -353,7 +353,8 @@ export const GUIDELINE: {
       avatarPage:
         'A person’s avatar on their own page, where it is the picture shown large. 96 px.',
       avatarPagePhone:
-        'A person’s avatar on their own page on a phone, at the left of their name. 64 px.',
+        'A person’s picture on their own page on a phone: a 3×4 portrait tile, at the left of their name. 60 px wide.',
+      avatarPagePhoneHeight: 'The height of that tile. 80 px.',
       dialogTile:
         'A confirm dialog’s tile, at the start of its title row, beside the title. 40 px.',
       searchLeast:
@@ -2087,6 +2088,7 @@ export const GUIDELINE: {
             { table: 'SIZES', key: 'avatarList' },
             { table: 'SIZES', key: 'avatarPage' },
             { table: 'SIZES', key: 'avatarPagePhone' },
+            { table: 'SIZES', key: 'avatarPagePhoneHeight' },
           ],
         },
         { what: 'The size of the camera’s icon.', from: [{ table: 'ICON_SIZES', key: 'inline' }] },
