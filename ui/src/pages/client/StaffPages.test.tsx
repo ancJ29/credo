@@ -377,7 +377,7 @@ describe('the staff list', () => {
     expect(screen.queryByRole('button', { name: words.staff.searchClear })).toBeNull();
   });
 
-  it('4: Above a phone, the no-match page’s clear does what the bar’s does: it keeps the status', async () => {
+  it('4: Above a phone, a search that finds nothing has the bar’s one “Clear filters”, and it keeps the status', async () => {
     openApp('/staff?status=inactive');
     await rowOf('Hoàng Gia Huy');
     await user.type(
@@ -386,7 +386,8 @@ describe('the staff list', () => {
     );
     expect(await screen.findByText(words.staff.noMatch)).toBeTruthy();
 
-    await user.click(screen.getAllByRole('button', { name: words.staff.filtersClear }).at(-1)!);
+    expect(screen.getAllByRole('button', { name: words.staff.filtersClear })).toHaveLength(1);
+    await user.click(screen.getByRole('button', { name: words.staff.filtersClear }));
 
     await rowOf('Hoàng Gia Huy');
     expect(screen.getByRole<HTMLInputElement>('combobox', { name: words.staff.status }).value).toBe(

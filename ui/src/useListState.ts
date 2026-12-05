@@ -66,7 +66,10 @@ export function useListState<C extends { q: string; page: number }>(setup: ListS
         keep?.write(list, kept);
         if (!carriesState(now)) setAddress.current(writeState(kept), { replace: true });
       }
-      setTyped(criteriaOf(kept ? writeState(kept) : now).q);
+      const words = criteriaOf(kept ? writeState(kept) : now).q;
+      setTyped(words);
+      // A phone's box opens with words set from outside, and stays open when they are emptied.
+      if (words !== '') setSearchOpen(true);
     }
   }, [address]);
   const narrow = (next: ListPatch<C>) => {

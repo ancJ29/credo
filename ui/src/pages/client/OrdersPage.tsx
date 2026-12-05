@@ -44,7 +44,8 @@ async function readWeeks(page: PageProps, weeks: number) {
 }
 
 /** The orders of the last 7 days, newest first, each with its number, day, customer, total, state
- * and the driver of the one sent; the 7 days before are one click away. */
+ * and the driver of the one sent; the 7 days before are one click away once the last row is shown. The search
+ * reads the number, the customer, the driver and the state's word over the weeks shown, and a page or a phone's "more" pages the found. */
 export function OrdersPage(page: PageProps) {
   const { t, i18n } = useTranslation();
   const language = i18n.language as Language;
@@ -180,9 +181,12 @@ export function OrdersPage(page: PageProps) {
           <PageState
             state="empty"
             add={
-              <ActionButton meaning="other" onClick={clearNarrowing}>
-                {t('staff.filtersClear')}
-              </ActionButton>
+              // From a tablet's width the bar's filter-off icon is the one "Bỏ lọc" in view.
+              phone ? (
+                <ActionButton meaning="other" onClick={clearNarrowing}>
+                  {t('staff.filtersClear')}
+                </ActionButton>
+              ) : undefined
             }
           >
             {t('orders.noMatch')}

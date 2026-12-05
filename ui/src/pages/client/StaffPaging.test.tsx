@@ -4,6 +4,7 @@ import { useLocation } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { readable } from '../../../tests/address';
 import { choose } from '../../../tests/choose';
+import { pagerWords } from '../../../tests/pager';
 import { draw } from '../../../tests/render';
 import { atWidth, hideByWidthNow } from '../../../tests/width';
 import { DICTIONARIES } from '../../i18n';
@@ -81,18 +82,18 @@ describe('the staff list’s pages', () => {
     drawn(14);
     await screen.findByText('Nguyễn Thị Lan');
     expect(tableRows()).toBe(20);
-    expect(screen.getByText('1–20 / 21')).toBeTruthy();
+    expect(screen.getByText(pagerWords.range(1, 20, 21))).toBeTruthy();
     expect(address()).toBe('');
 
-    await user.click(screen.getByRole('button', { name: 'Page 2' }));
+    await user.click(screen.getByRole('button', { name: pagerWords.goTo(2) }));
     expect(readable(address())).toBe('?{"g":2}');
     expect(tableRows()).toBe(1);
-    expect(screen.getByText('21–21 / 21')).toBeTruthy();
+    expect(screen.getByText(pagerWords.range(21, 21, 21))).toBeTruthy();
   });
 
   it('a narrowing, a status and a size each go back to page 1, and the size is kept in the address', async () => {
     drawn(14, '/staff?page=2');
-    await screen.findByText('21–21 / 21');
+    await screen.findByText(pagerWords.range(21, 21, 21));
     expect(tableRows()).toBe(1);
 
     await choose(
@@ -101,9 +102,9 @@ describe('the staff list’s pages', () => {
       words.staff.statusAll,
     );
     await waitFor(() => expect(readable(address())).toBe('?{"s":"all"}'));
-    expect(screen.getByText('1–20 / 22')).toBeTruthy();
+    expect(screen.getByText(pagerWords.range(1, 20, 22))).toBeTruthy();
 
-    await user.click(screen.getByRole('button', { name: 'Page 2' }));
+    await user.click(screen.getByRole('button', { name: pagerWords.goTo(2) }));
     expect(readable(address())).toBe('?{"s":"all","g":2}');
     await user.type(screen.getByLabelText(words.staff.search), 'thử 0{Enter}');
     await waitFor(() => expect(readable(address())).not.toContain('"g"'));
@@ -112,23 +113,23 @@ describe('the staff list’s pages', () => {
     await user.clear(screen.getByLabelText(words.staff.search));
     await user.keyboard('{Enter}');
     await waitFor(() => expect(readable(address())).toBe('?{"s":"all"}'));
-    await user.click(screen.getByRole('button', { name: 'Page 2' }));
+    await user.click(screen.getByRole('button', { name: pagerWords.goTo(2) }));
     await choose(user, screen.getByRole('combobox', { name: words.pager.size }), '50');
     await waitFor(() => expect(readable(address())).toBe('?{"s":"all","z":50}'));
     expect(tableRows()).toBe(22);
-    expect(screen.queryByRole('button', { name: 'Page 2' })).toBeNull();
+    expect(screen.queryByRole('button', { name: pagerWords.goTo(2) })).toBeNull();
   });
 
   it('reads a page and a size from the address, a page past the last as the last', async () => {
     drawn(14, '/staff?page=9');
-    await screen.findByText('21–21 / 21');
+    await screen.findByText(pagerWords.range(21, 21, 21));
     expect(tableRows()).toBe(1);
   });
 
   it('on a tablet draws the same pager under its rows', async () => {
     atWidth('rows');
     drawn(14);
-    await screen.findByText('1–20 / 21');
+    await screen.findByText(pagerWords.range(1, 20, 21));
     expect(screen.getByRole('combobox', { name: words.pager.size })).toBeTruthy();
   });
 
@@ -139,14 +140,14 @@ describe('the staff list’s pages', () => {
     expect(phoneRows()).toBe(20);
     expect(screen.queryByRole('combobox', { name: words.pager.size })).toBeNull();
     // 41 people working: 21 more rows
-    await user.click(screen.getByRole('button', { name: 'Show 21 more' }));
+    await user.click(screen.getByRole('button', { name: pagerWords.more(21) }));
     expect(phoneRows()).toBe(40);
     // the office group's header says its whole count (the first person and the clones) wherever the cut falls
     const headers = screen.getAllByRole('heading', { level: 3 }).map((one) => one.textContent);
     expect(headers.every((text) => / · \d+$/.test(text ?? ''))).toBe(true);
-    await user.click(screen.getByRole('button', { name: 'Show 1 more' }));
+    await user.click(screen.getByRole('button', { name: pagerWords.more(1) }));
     expect(phoneRows()).toBe(41);
-    expect(screen.queryByRole('button', { name: /more$/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: pagerWords.anyMore })).toBeNull();
     // nothing of it is in the address
     expect(address()).toBe('');
   });
@@ -158,7 +159,7 @@ describe('the staff list’s pages', () => {
     expect(phoneRows()).toBe(20);
     // the people in no department come last and lie past the cut: three groups drawn, then four
     expect(screen.getAllByRole('heading', { level: 3 })).toHaveLength(3);
-    await user.click(screen.getByRole('button', { name: 'Show 7 more' }));
+    await user.click(screen.getByRole('button', { name: pagerWords.more(7) }));
     expect(screen.getAllByRole('heading', { level: 3 })).toHaveLength(4);
     expect(phoneRows()).toBe(27);
 
@@ -171,6 +172,6 @@ describe('the staff list’s pages', () => {
     );
     await waitFor(() => expect(readable(address())).toBe('?{"d":"~"}'));
     expect(phoneRows()).toBe(1);
-    expect(screen.queryByRole('button', { name: /more$/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: pagerWords.anyMore })).toBeNull();
   });
 });

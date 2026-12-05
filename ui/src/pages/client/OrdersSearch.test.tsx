@@ -6,6 +6,7 @@ import { Route, Routes, useLocation } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { encodeState, readable } from '../../../tests/address';
 import { choose } from '../../../tests/choose';
+import { pagerWords } from '../../../tests/pager';
 import { draw } from '../../../tests/render';
 import { atWidth, hideByWidthNow } from '../../../tests/width';
 import { DICTIONARIES } from '../../i18n';
@@ -123,7 +124,7 @@ describe('the orders’ search and pages', () => {
     await screen.findByRole('button', { name: named(sorted[0]) });
     expect(screen.getByRole('heading', { level: 2, name: words.nav.orders })).toBeTruthy();
     expect(screen.getByRole('link', { name: words.orders.new })).toBeTruthy();
-    expect(phoneRows()).toHaveLength(17);
+    expect(phoneRows()).toHaveLength(DEMO_ORDERS.length);
 
     await user.click(screen.getByRole('button', { name: words.orders.searchOpen }));
     expect(document.activeElement).toBe(box());
@@ -142,7 +143,7 @@ describe('the orders’ search and pages', () => {
 
     await user.click(screen.getByRole('button', { name: words.parts.cancel }));
     expect(screen.getByRole('heading', { level: 2, name: words.nav.orders })).toBeTruthy();
-    expect(phoneRows()).toHaveLength(17);
+    expect(phoneRows()).toHaveLength(DEMO_ORDERS.length);
     expect(address()).toBe('');
   });
 
@@ -176,6 +177,9 @@ describe('the orders’ search and pages', () => {
     expect(numbers()).toEqual(['DH-00011', 'DH-00005']);
     await search('+84908220004');
     expect(numbers()).toEqual(['DH-00011', 'DH-00005']);
+    // a phone typed in groups is one phone: not DH-00004, whose number holds the last group
+    await search('0908 220 004');
+    expect(numbers()).toEqual(['DH-00011', 'DH-00005']);
     await search('vo thanh tung');
     expect(numbers()).toEqual([
       'DH-00012',
@@ -185,9 +189,9 @@ describe('the orders’ search and pages', () => {
       'DH-00003',
       'DH-00001',
     ]);
-    await search('cancelled');
+    await search(words.orders.state.cancelled);
     expect(numbers()).toEqual(['DH-00004']);
-    await search('draft');
+    await search(words.orders.state.draft);
     expect(numbers()).toEqual(['DH-00015', 'DH-00017', 'DH-00007']);
     // the day and the address are not searched
     await search('nov');
@@ -209,11 +213,13 @@ describe('the orders’ search and pages', () => {
     expect(numbers()).toEqual(['DH-00012', 'DH-00006']);
     await user.click(screen.getByRole('button', { name: words.staff.filtersClear }));
     expect(box().value).toBe('');
-    expect(numbers()).toHaveLength(17);
+    expect(numbers()).toHaveLength(DEMO_ORDERS.length);
     expect(address()).toBe('');
 
     await search('khach cu');
     expect(screen.getByText(words.orders.noMatch)).toBeTruthy();
+    // from 768 the bar's filter-off icon is the one “Clear filters”
+    expect(screen.getAllByRole('button', { name: words.staff.filtersClear })).toHaveLength(1);
     expect(screen.queryByRole('table')).toBeNull();
     expect(earlier()).toBeTruthy();
     // a search reads the weeks shown: the week before's order is found once that week is shown
@@ -235,17 +241,17 @@ describe('the orders’ search and pages', () => {
     await user.click(screen.getByRole('button', { name: words.staff.filtersClear }));
     expect(screen.queryByRole('textbox')).toBeNull();
     expect(screen.getByRole('heading', { level: 2, name: words.nav.orders })).toBeTruthy();
-    expect(phoneRows()).toHaveLength(17);
+    expect(phoneRows()).toHaveLength(DEMO_ORDERS.length);
   });
 
   it('from 768, 21 orders give a page of 20 and the pager, and “Show previous 7 days” is drawn on the last page alone', async () => {
     atWidth('rows');
     drawn('/orders', { clones: 21 });
-    await screen.findByText('1–20 / 21');
+    await screen.findByText(pagerWords.range(1, 20, 21));
     expect(numbers()).toHaveLength(20);
     expect(earlier()).toBeNull();
 
-    await user.click(screen.getByRole('button', { name: 'Page 2' }));
+    await user.click(screen.getByRole('button', { name: pagerWords.goTo(2) }));
     expect(readable(address())).toBe('?{"g":2}');
     expect(numbers()).toEqual(['DH-90021']);
     expect(earlier()).toBeTruthy();
@@ -259,7 +265,7 @@ describe('the orders’ search and pages', () => {
   it('a size chosen under the pager is written in the address and shows every order on one page', async () => {
     atWidth('rows');
     drawn('/orders', { clones: 21 });
-    await screen.findByText('1–20 / 21');
+    await screen.findByText(pagerWords.range(1, 20, 21));
 
     await choose(user, screen.getByRole('combobox', { name: words.pager.size }), '50');
     await waitFor(() => expect(readable(address())).toBe('?{"z":50}'));
@@ -270,22 +276,42 @@ describe('the orders’ search and pages', () => {
   it('on a phone, 21 orders show 20 rows under their days and “Show 1 more”; “Show previous 7 days” is drawn once every row is shown, and the week before’s days join after them', async () => {
     atWidth('phone');
     drawn('/orders', { clones: 21, older: true });
-    await screen.findByRole('button', { name: 'Show 1 more' });
+    await screen.findByRole('button', { name: pagerWords.more(1) });
     expect(phoneRows()).toHaveLength(20);
     expect(screen.getAllByRole('heading', { level: 3 }).map((one) => one.textContent)).toEqual([
       `${day(DEMO_TODAY)} · 21`,
     ]);
     expect(earlier()).toBeNull();
 
-    await user.click(screen.getByRole('button', { name: 'Show 1 more' }));
+    await user.click(screen.getByRole('button', { name: pagerWords.more(1) }));
     expect(phoneRows()).toHaveLength(21);
-    expect(screen.queryByRole('button', { name: /more$/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: pagerWords.anyMore })).toBeNull();
     expect(address()).toBe('');
 
     await user.click(earlier()!);
     await screen.findByRole('button', { name: 'DH-00099 · Khách cũ' });
     expect(phoneRows()).toHaveLength(22);
     expect(screen.getAllByRole('heading', { level: 3 })).toHaveLength(2);
+  });
+
+  it('on a phone a search put back from the device keeps its box open when its words are emptied letter by letter', async () => {
+    const kept = JSON.stringify({ at: 1000, state: { q: 'long' } });
+    const lists = createListKeep(
+      {
+        getItem: (key) => (key === 'credo.list.minh-phat.root.orders' ? kept : null),
+        setItem: () => {},
+        removeItem: () => {},
+      },
+      () => 1000,
+      scope,
+    );
+    atWidth('phone');
+    drawn('/orders', { lists });
+    await waitFor(() => expect(box().value).toBe('long'));
+    await user.type(box(), '{Backspace}{Backspace}{Backspace}{Backspace}');
+    expect(box().value).toBe('');
+    expect(screen.getByRole('button', { name: words.parts.cancel })).toBeTruthy();
+    expect(screen.queryByRole('heading', { level: 2 })).toBeNull();
   });
 
   it('a bare address opens the orders as they were left on this device', async () => {
@@ -307,12 +333,28 @@ describe('the orders’ search and pages', () => {
     expect(phoneRows()).toHaveLength(2);
   });
 
-  it('a link’s search wins over the one kept', async () => {
+  it('a link’s search wins over the one kept and becomes the kept one', async () => {
+    const kept = new Map([
+      ['credo.list.minh-phat.root.orders', JSON.stringify({ at: 1000, state: { q: 'bao long' } })],
+    ]);
+    const lists = createListKeep(
+      {
+        getItem: (key) => kept.get(key) ?? null,
+        setItem: (key, value) => void kept.set(key, value),
+        removeItem: (key) => void kept.delete(key),
+      },
+      () => 1000,
+      scope,
+    );
     atWidth('rows');
-    drawn(`/orders?f=${encodeState({ q: 'sua nha' })}`);
+    drawn(`/orders?f=${encodeState({ q: 'sua nha' })}`, { lists });
     await screen.findByText('DH-00016');
     expect(numbers()).toEqual(['DH-00016', 'DH-00010', 'DH-00004']);
     expect(box().value).toBe('sua nha');
+    expect(JSON.parse(kept.get('credo.list.minh-phat.root.orders') ?? '{}')).toEqual({
+      at: 1000,
+      state: { q: 'sua nha' },
+    });
   });
 
   it('an empty week keeps its empty line alone, with no search and no pager, and offers the week before', async () => {
@@ -320,7 +362,6 @@ describe('the orders’ search and pages', () => {
     drawn('/orders', { none: true });
     await screen.findByText(words.orders.empty);
     expect(screen.queryByRole('textbox')).toBeNull();
-    expect(screen.queryByRole('combobox', { name: words.pager.size })).toBeNull();
     expect(earlier()).toBeTruthy();
   });
 

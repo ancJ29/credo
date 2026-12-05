@@ -78,9 +78,12 @@ function KindPage({ kind, ...page }: PageProps & { kind: ListKind }) {
       <PageState
         state="empty"
         add={
-          <ActionButton meaning="other" onClick={clearNarrowing}>
-            {t('staff.filtersClear')}
-          </ActionButton>
+          // From a tablet's width the bar's filter-off icon is the one "Bỏ lọc" in view.
+          onPhone ? (
+            <ActionButton meaning="other" onClick={clearNarrowing}>
+              {t('staff.filtersClear')}
+            </ActionButton>
+          ) : undefined
         }
       >
         {t(`lists.${kind}.noMatch`)}
