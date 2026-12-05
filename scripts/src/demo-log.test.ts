@@ -1,4 +1,4 @@
-import type { Customer, Employee, Product } from '@credo/shared';
+import type { Employee } from '@credo/shared';
 import {
   DEMO_CUSTOMERS,
   DEMO_DELIVERIES,
@@ -27,8 +27,8 @@ describe('the demo’s log', () => {
     const entries = demoLogEntries({
       tenantId: 'demo',
       people,
-      customers: DEMO_CUSTOMERS as Customer[],
-      products: DEMO_PRODUCTS as Product[],
+      customers: DEMO_CUSTOMERS,
+      products: DEMO_PRODUCTS,
       made,
     });
 
@@ -55,8 +55,8 @@ describe('the demo’s log', () => {
     const entries = demoLogEntries({
       tenantId: 'demo',
       people,
-      customers: DEMO_CUSTOMERS as Customer[],
-      products: DEMO_PRODUCTS as Product[],
+      customers: DEMO_CUSTOMERS,
+      products: DEMO_PRODUCTS,
       made,
     });
 
@@ -79,9 +79,9 @@ const madeFor = (withRequests: boolean): MadeOrders =>
 const entries = (withRequests: boolean) =>
   demoLogEntries({
     tenantId: 'demo',
-    people: DEMO_EMPLOYEES as unknown as Employee[],
-    customers: DEMO_CUSTOMERS as Customer[],
-    products: DEMO_PRODUCTS as Product[],
+    people: DEMO_EMPLOYEES,
+    customers: DEMO_CUSTOMERS,
+    products: DEMO_PRODUCTS,
     made: madeFor(withRequests),
   });
 
