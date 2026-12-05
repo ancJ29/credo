@@ -471,6 +471,18 @@ refuses "  a website bucket is refused" "is a website" \
 # reader above takes every scalar as text and cannot see it: the condition operator is quoted.
 check "no key of env.yml is a plain null word (the IAM condition operator Null is quoted)" 0 \
   "$(grep -cE '^[[:space:]]*(Null|null|NULL|~):' "$OPS_DIR/env.yml" || true)"
+# CloudFormation refuses a template body over 51,200 bytes (ValidationError at the change set; env.yml was 51,510 on
+# 2026-12-05, the night stop having grown it): each template stack.sh sends is held under it here, so CI's ops job is red first.
+template_size_guard() { # <template...>: dies naming the first one over the limit
+  local f n
+  for f in "$@"; do
+    n=$(wc -c <"$f" | tr -d ' ')
+    [ "$n" -le 51200 ] || die "$(basename "$f") is $n bytes, over CloudFormation's 51,200-byte limit for a template body"
+  done
+}
+passes "each template stack.sh sends is at most 51,200 bytes" template_size_guard "$OPS_DIR/env.yml" "$OPS_DIR/network.yml" "$OPS_DIR/github.yml"
+{ cat "$OPS_DIR/env.yml"; head -c 600 /dev/zero | tr '\0' 'x' | sed 's/^/# /'; for i in 1 2 3 4 5 6 7 8 9 10 11 12; do head -c 600 /dev/zero | tr '\0' 'x' | sed 's/^/# /'; done; } >"$WORK/env-over.yml"
+refuses "  a template over the limit is refused, naming its size" "env-over.yml is 5" template_size_guard "$WORK/env-over.yml"
 passes "the deploy role holds exactly its actions (row 29)" deploy_role_guard "$WORK/env.json"
 refuses "  one more action (cloudformation:UpdateStack) is refused" "actions are not the wanted ones" \
   deploy_role_guard "$(mut '.Resources.DeployRole.Properties.Policies[0].PolicyDocument.Statement[0].Action = ["cloudformation:DescribeStacks","cloudformation:UpdateStack"]')"
@@ -5809,6 +5821,20 @@ check "  and two of them are too" 2 "$RC"
 rc=0
 (cd "$E2E/stackrepo" && PATH="$E2E/stackbin:$PATH" bash ops/stack.sh network --night on) >/dev/null 2>&1 </dev/null || rc=$?
 check "  --night on a network stack is a usage error too" 2 "$rc"
+# a template body over CloudFormation's 51,200 bytes is refused by name before any change set (the stand-in's origin/main holds one padded past it)
+OVER_REMOTE=$E2E/github.com/test-owner/test-repo.git
+OVER_BASE=$(git -C "$OVER_REMOTE" rev-parse main)
+OVER_BLOB=$({ git -C "$OVER_REMOTE" show main:ops/env.yml; for i in $(seq 1 90); do head -c 600 /dev/zero | tr '\0' 'x' | sed 's/^/# /'; done; } | git -C "$OVER_REMOTE" hash-object -w --stdin)
+OVER_TREE=$(GIT_INDEX_FILE="$E2E/over.index" bash -c 'git -C "$1" read-tree main && git -C "$1" update-index --cacheinfo "100644,$2,ops/env.yml" && git -C "$1" write-tree' _ "$OVER_REMOTE" "$OVER_BLOB")
+OVER_COMMIT=$(git -C "$OVER_REMOTE" -c user.name=test -c user.email=test@example.com -c commit.gpgsign=false commit-tree "$OVER_TREE" -p "$OVER_BASE" -m over)
+git -C "$OVER_REMOTE" update-ref refs/heads/main "$OVER_COMMIT"
+git -C "$E2E/stackrepo" pull -q --ff-only origin main
+stack_run stack-over --plan
+git -C "$OVER_REMOTE" update-ref refs/heads/main "$OVER_BASE"
+git -C "$E2E/stackrepo" fetch -q origin
+git -C "$E2E/stackrepo" reset -q --hard "$OVER_BASE"
+check "a template over 51,200 bytes is refused before any change set, naming its size and the limit" "1 1 0" \
+  "$RC $(grep -cE "^error: ops/env.yml at origin/main is [0-9]+ bytes, over CloudFormation's limit of 51200" "$S/out" || true) $(cat "$S/aws.calls" 2>/dev/null | grep -c create-change-set || true)"
 
 # The box taken out takes its copy with it (docs/plans/2026-11-17-move-fixes.md, cases 1, 2 and 6): the stand-in's bucket holds
 # keys under b2, Box and b20, so only the first is the delete's reach.

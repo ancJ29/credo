@@ -208,6 +208,12 @@ step "the parameters"
 git -C "$REPO_DIR" show "origin/main:ops/$TEMPLATE" >"$WORK/template.yml" ||
   die "origin/main holds no ops/$TEMPLATE: the template must be merged first"
 echo "template: ops/$TEMPLATE at origin/main $(git -C "$REPO_DIR" rev-parse --short origin/main)"
+# CloudFormation takes a template body of at most 51,200 bytes (a larger one fails at the change set); the way past it is
+# a shorter template, never a body sent another way (ops/README.md, "A change to a template").
+TEMPLATE_LIMIT=51200
+template_bytes=$(wc -c <"$WORK/template.yml" | tr -d ' ')
+[ "$template_bytes" -le "$TEMPLATE_LIMIT" ] ||
+  die "ops/$TEMPLATE at origin/main is $template_bytes bytes, over CloudFormation's limit of $TEMPLATE_LIMIT for a template body: shorten the template, then merge it; nothing was changed"
 
 stack_load "$STACK"
 choose_change_type
