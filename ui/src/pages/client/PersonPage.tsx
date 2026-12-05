@@ -552,7 +552,7 @@ function PersonForm({
   // On a phone the code is the badge's number: monospace, grey, after the short name.
   const words = [fields.shortName ? shortNameShown(employee) : '', phone ? '' : phoneShown(number)];
   const plain = phone
-    ? [words[0], words[1]].filter((part) => part).join(' · ')
+    ? words[0]
     : [words[0], employee.code, words[1]].filter((part) => part).join(' · ');
   const line = valueLine(
     phone ? (

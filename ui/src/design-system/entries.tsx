@@ -1691,7 +1691,7 @@ export const ENTRIES: Entry[] = [
     name: 'ActList',
     kind: 'Lists',
     description:
-      "A record's acts one under another, newest first as it is given, each a plain row across the full width: the kind's icon, the act's words and what it was done to, the time at the row's end (under the words on a phone) and the sentence of the fields a save changed; a hairline between one row and the next. It takes its words as props.",
+      "A record's acts one under another (each title a heading one level under the section's title, which on a phone is the section's own level: the history has no title over its rows there), newest first as it is given, each a plain row across the full width with a hairline between one and the next: the kind's icon, the act's words and what it was done to, the time at the row's end (under the words on a phone, muted), and under them the sentence of the fields a save changed. It takes its words as props.",
     props: 'acts: ActLine[]',
     useWhen: ['A record’s history lists what was done, one act to a row.'],
     dontUseWhen: [

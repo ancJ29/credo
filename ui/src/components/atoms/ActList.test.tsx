@@ -1,6 +1,7 @@
 import { screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { draw } from '../../../tests/render';
+import { atWidth } from '../../../tests/width';
 import { ActList } from './ActList';
 
 describe('ActList', () => {
@@ -31,5 +32,16 @@ describe('ActList', () => {
     expect(within(container).getAllByRole('separator')).toHaveLength(2);
     expect(screen.getByText('08:00 14/02/2027')).toBeTruthy();
     expect(screen.getByText('An')).toBeTruthy();
+  });
+
+  it('names each act a level-3 heading on a phone, where the history has no title over its rows, and level 4 from the tablet', () => {
+    const acts = [{ id: 'a', kind: 'person' as const, title: 'Saved', at: '09:30' }];
+    atWidth('phone');
+    const phone = draw(<ActList acts={acts} />);
+    expect(screen.getByRole('heading', { level: 3, name: 'Saved' })).toBeTruthy();
+    phone.unmount();
+    atWidth('wide');
+    draw(<ActList acts={acts} />);
+    expect(screen.getByRole('heading', { level: 4, name: 'Saved' })).toBeTruthy();
   });
 });

@@ -783,7 +783,8 @@ export const vi: Dictionary = {
       'Có thay đổi khác đến trước. Đã kiểm tra lại danh sách; bấm lần nữa để làm trên bản mới.',
     photo: 'Ảnh đại diện',
     photoChoose: 'Chọn ảnh',
-    photoHint: 'Ảnh được cắt vuông.',
+    photoHint:
+      'Ảnh được lưu vuông, lấy phần giữa. Trên điện thoại, trang hiện ảnh theo khung dọc 3×4.',
     photoChange: 'Đổi ảnh đại diện',
     photoSave: 'Lưu ảnh',
     photoSquare: 'Ảnh sẽ được lưu',
@@ -845,6 +846,7 @@ export const vi: Dictionary = {
     acts: 'Thao tác với nhân viên',
     nothingYet: 'Chưa có thông tin',
     heldCount: '{{count}} mục',
+    heldCountOne: '{{count}} mục',
     allowedOf: '{{allowed}}/{{total}} được phép',
     latest: 'Mới nhất: {{value}}',
     licenceLeft: 'Còn {{count}} ngày',
