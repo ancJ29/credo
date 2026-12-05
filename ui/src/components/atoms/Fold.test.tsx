@@ -77,6 +77,7 @@ describe('Fold', () => {
     expect(screen.getByRole('heading', { name: 'Contact' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: /^Contact/ })).toBeNull();
     expect(screen.getByRole('textbox', { name: 'Inside' })).toBeTruthy();
+    expect(screen.queryByText('0903 111 001')).toBeNull();
     rerender(
       <Fold title="Contact" line="0903 111 001" titleProps={TYPE.rowTitle} ruled>
         <input aria-label="Inside" />

@@ -71,7 +71,8 @@ describe('a person’s page on a phone', () => {
 
     await unfold(words.person.contacts);
     const contacts = within((await section(words.person.contacts)).closest('section')!);
-    expect(contacts.getByText('0903-111-002')).toBeTruthy();
+    // the number stands once as the folded line under the title and once as the value
+    expect(contacts.getAllByText('0903-111-002')).toHaveLength(2);
     expect(
       contacts
         .getByRole('link', { name: words.phone.call.replace('{{phone}}', '0903-111-002') })
