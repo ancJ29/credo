@@ -68,9 +68,8 @@ export function registerClientSettingsRoutes(
         });
       }
       entry.saved(before?.config ?? null, body.config);
-      const now = await readConfig(held, request.params.code);
-      if (!now) throw new HttpError(404, 'Not set up');
-      return now;
+      // Just written, so it is there: the read gives the version it now holds.
+      return (await readConfig(held, request.params.code)) as ConfigDoc;
     },
   );
 }
