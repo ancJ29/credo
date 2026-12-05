@@ -77,6 +77,7 @@ export function PersonPermissions({
                   below={below}
                   from={from}
                   area={area}
+                  reading={!editing}
                   onChange={onChange}
                 />
               </SectionCard>

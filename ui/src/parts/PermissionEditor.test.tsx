@@ -97,6 +97,18 @@ describe('PermissionEditor', () => {
     expect(screen.queryByText(words.permissions.inherit, { exact: false })).toBeNull();
   });
 
+  it('reading draws each permission’s name, state and source and no choice', () => {
+    each({
+      layer: { 'staff.canView': true },
+      from: { department: { name: 'Office', layer: { 'staff.canEdit': true } }, position: null },
+      reading: true,
+    });
+
+    expect(screen.getAllByText(words.permissions.allowed).length).toBeGreaterThan(0);
+    expect(screen.getByText(/Office/)).toBeTruthy();
+    expect(screen.queryAllByRole('radio')).toHaveLength(0);
+  });
+
   it('says that a permission granted while the one it needs is refused needs it, in both modes', () => {
     each({ layer: { 'staff.canEdit': true, 'staff.canView': false } });
 

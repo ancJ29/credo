@@ -36,6 +36,8 @@ type Props = {
   grouped?: boolean;
   /** For `each`: only the permissions of this area (the id's prefix), with no heading over them. */
   area?: PermissionArea;
+  /** For `each`: only read, each permission its name and its state, with no choice (a phone's tab until the record edits). */
+  reading?: boolean;
 };
 
 const withValue = (layer: PermissionLayer, id: PermissionId, value: boolean | undefined) => {
@@ -54,6 +56,7 @@ export function PermissionEditor({
   from,
   grouped,
   area: only,
+  reading,
 }: Props) {
   const { t } = useTranslation();
   const inherited = below ? resolvePermissions(below) : null;
@@ -113,20 +116,22 @@ export function PermissionEditor({
             </Text>
           )}
         </div>
-        <div className={classes.control}>
-          <PermissionChoice
-            label={`${label}: ${t(PERMISSION_LABEL[id])}`}
-            value={layer[id] === undefined ? 'follow' : layer[id] ? 'allow' : 'refuse'}
-            words={{
-              follow: t(below ? 'permissions.follow' : 'permissions.followDepartment'),
-              allow: t('permissions.allow'),
-              refuse: t('permissions.refuse'),
-            }}
-            onChange={(value) =>
-              onChange(withValue(layer, id, value === 'follow' ? undefined : value === 'allow'))
-            }
-          />
-        </div>
+        {!reading && (
+          <div className={classes.control}>
+            <PermissionChoice
+              label={`${label}: ${t(PERMISSION_LABEL[id])}`}
+              value={layer[id] === undefined ? 'follow' : layer[id] ? 'allow' : 'refuse'}
+              words={{
+                follow: t(below ? 'permissions.follow' : 'permissions.followDepartment'),
+                allow: t('permissions.allow'),
+                refuse: t('permissions.refuse'),
+              }}
+              onChange={(value) =>
+                onChange(withValue(layer, id, value === 'follow' ? undefined : value === 'allow'))
+              }
+            />
+          </div>
+        )}
       </div>
     );
   const areas = grouped ? PERMISSION_AREAS : [];
