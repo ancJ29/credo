@@ -1,4 +1,4 @@
-/* A phone list's row: 64 px, 16 at the sides and 12 between the parts, a divider inset to the words, and acts behind it that a left swipe shows. */
+/* A phone list's row: 64 px, 16 at the sides and 12 between the parts, a hairline across the full width between rows, and acts behind it that a left swipe shows. */
 .root {
   position: relative;
   overflow: hidden;
@@ -6,7 +6,7 @@
 
 .divider {
   position: absolute;
-  inset-inline: 72px 0;
+  inset-inline: 0;
   top: 0;
   height: 1px;
   background: var(--credo-border);
