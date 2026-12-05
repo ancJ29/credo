@@ -776,7 +776,9 @@ Use this when you want one package's check, or every package's, run the way the 
 `ops/gate.sh [<pkg>]` is the five steps of one package's check, or of all six: typecheck and test of each
 package (its own scripts, so the coverage and the 100 % thresholds are the package's), then eslint, prettier
 and knip once over the whole tree, because their configs are repo-wide. It runs all five whatever any one
-does, takes `.gate-lock` once the one-minute load is under 8, and writes `logs/<stamp>-gate-<pkg>.log` ending
+does, takes `.gate-lock` once the one-minute load is under 8, waits for the load under 8 a second time (at most
+`GATE_SCRIPTS_WAIT_MAX`, 300 seconds, one logged line a poll, then goes on) just before the `scripts` package's tests
+(the stack tests that end at 120 seconds), and writes `logs/<stamp>-gate-<pkg>.log` ending
 `== exit <code>`. Read the `== steps:` line: `skip` is a step that ran nowhere (a package with no `test`
 script, `walk`), `0+1skipped` is one that skipped a package, and neither is a pass. A red names its step and
 the other four still show. It does not cover c-storage: that gate is `make check` in `services/c-storage/`.
@@ -835,7 +837,9 @@ The walk is one plain word (`[a-z0-9-]`, at most 40, not starting with a dash) t
 4. The verdict is `<credo root>/.check-queue/done/<id>.verdict`, about ten lines: `exit` is `logged.sh`'s, never a line of the output; `verdict` is `green`, `red`, `refused` (nothing ran, `why:` says why), `stopped` (limit, cancel, Ctrl-C) or `void` (it ran, but the tree moved under it); `read:` names the red step's lines in the log and `seen:` at most ten matching lines, an aid to reading, never the verdict. A request the runner cannot take still gets its verdict file, so `--wait` always ends.
 5. The trust, in three lines: the code that runs is the code you run today from the commands page, unread, with your rights; what goes is your presence at each start, so every run is a named commit on a clean `pre-merge` or `wip-<slug>` worktree (never `orch`, never your own), checked again at the end; a request is data (`key=value` lines read with `read -r`, never sourced, never `eval`ed), every command an array of checked values, git run with hooks and fsmonitor off.
 
-`ops/check-queue-test.sh` holds its cases on a stand-in credo root (about 75 seconds); `ops/test.sh` runs them as one section. `QUEUE_DIR`, `QUEUE_SHARED_LOCK`, `QUEUE_TICK`, `QUEUE_POLL`, `QUEUE_LIFE_S`, `QUEUE_IDLE_S`, `QUEUE_LIMIT_S`, `QUEUE_WAIT_S` and `QUEUE_STALE_S` are for the tests only.
+**The local demo beside a gate.** While a `gate` or `whole` check runs, the runner pauses the demo's UI watcher (`pnpm local up --watch`, whose rebuilds loaded the Mac) with SIGSTOP once it holds both locks, and resumes it with SIGCONT on every way out of the check (its end, a refusal, a cancel, the limit, Ctrl-C, the stop file), one logged line each naming the pid. It reads only the keeper's pid from `<credo root>/.local-env/handle.json` (the file holds keys: it is never printed), goes on only when that pid is alive and runs `local-main.ts keep <credo root>`, and pauses only a process whose first word is `node`, whose last three words are `local-main.ts up --watch` and whose folder is under the credo root. No demo, a dead keeper or no watcher is one logged line. The demo's servers are never touched and serve their last build; the watcher catches up at the resume. A runner killed hard cannot resume it: its log names the pid, and `kill -CONT <pid>` does.
+
+`ops/check-queue-test.sh` holds its cases on a stand-in credo root (about 75 seconds; `CQ_TEST_ONLY=demo bash ops/check-queue-test.sh` runs the demo's watcher cases alone, about 20 seconds); `ops/test.sh` runs them as one section. `QUEUE_DIR`, `QUEUE_SHARED_LOCK`, `QUEUE_TICK`, `QUEUE_POLL`, `QUEUE_LIFE_S`, `QUEUE_IDLE_S`, `QUEUE_LIMIT_S`, `QUEUE_WAIT_S` and `QUEUE_STALE_S` are for the tests only.
 
 ## The check
 

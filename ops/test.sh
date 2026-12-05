@@ -6548,6 +6548,7 @@ cat >"$GW/bin/pnpm" <<'STUB'
 echo "$*" >>"$GATE_CALLS"
 [ -z "${GATE_OWNER_SEEN:-}" ] || [ -s "$GATE_OWNER_SEEN" ] || cat "$GATE_LOCK/owner" >"$GATE_OWNER_SEEN" 2>/dev/null
 [ -z "${GATE_SLOW:-}" ] || sleep "$GATE_SLOW"
+[ -z "${GATE_HIGH_AT:-}" ] || case "$*" in *"run typecheck"*) cp "$GATE_HIGH_AT" "$GATE_UPTIME_FILE" ;; esac
 if [ -n "${GATE_FAIL:-}" ]; then
   case "$*" in *"$GATE_FAIL"*) exit 1 ;; esac
 fi
@@ -6656,6 +6657,28 @@ check "a call with two packages is a usage refusal, exit 2" 2 "$GRC"
 # case 13: the verdict names the gate it is not
 gate_run -- shared
 check "case 13: the log names make check as each Go service's own gate" 1 "$(grep -cF "not covered: each Go service's own gate, make check in services/<name>/" "$GLOG" || true)"
+
+# the second load wait: before the scripts package's tests, the load is waited under the ceiling again, bounded
+# (GATE_SCRIPTS_WAIT_MAX), logged; the first wait (the lock's) passes at 1.00, the load rises at the first typecheck
+gate_run -- scripts
+check "the second load wait: a quiet load before the scripts tests is one line, exit 0" "0 1" "$GRC $(hits "$GLOG" 'load wait before the scripts tests: one-minute load 1.00 is under 8')"
+gate_run -- shared
+check "  a package other than scripts has none" 0 "$(hits "$GLOG" 'before the scripts tests')"
+gate_run -- 
+check "  the whole gate has it once, inside its test step (after the step's line, before the next)" "1 1" \
+  "$(hits "$GLOG" 'load wait before the scripts tests: one-minute load 1.00 is under 8') $(awk '/^\[4\/5\]/ {t = 1} /load wait before the scripts tests/ && t {ok = 1} /^\[5\/5\]/ {t = 0} END {print ok + 0}' "$GLOG")"
+cp "$GW/load-ok" "$GW/load-live"
+gate_run GATE_UPTIME_FILE="$GW/load-live" GATE_HIGH_AT="$GW/load-high" GATE_SCRIPTS_WAIT_MAX=2 GATE_POLL=1 -- 
+check "  a load that stays high is waited for up to the bound, a line a poll, then the gate goes on: exit 0" "0 1" \
+  "$GRC $([ "$(hits "$GLOG" 'waiting before the scripts tests: one-minute load 9.50 is not under 8, up to 2s')" -ge 1 ] && echo 1 || echo 0)"
+check "  the bound's line names the load and the seconds" 1 "$(hits "$GLOG" 'one-minute load 9.50 is still not under 8 after 2s: going on')"
+check "  and the scripts tests were run after it" 1 "$(hits "$GCALLS" '--filter @credo/scripts run test')"
+cp "$GW/load-ok" "$GW/load-live"
+gate_run GATE_UPTIME_FILE="$GW/load-live" GATE_HIGH_AT="$GW/load-high" GATE_SCRIPTS_WAIT_MAX=2 GATE_POLL=1 CI=1 -- 
+check "  under CI the wait is skipped with one line" "0 1 0" "$GRC $(hits "$GLOG" 'load wait before the scripts tests: skipped, CI is set') $(hits "$GLOG" 'waiting before the scripts tests')"
+cp "$GW/load-ok" "$GW/load-live"
+gate_run GATE_UPTIME_FILE="$GW/load-live" GATE_HIGH_AT="$GW/load-bad" GATE_SCRIPTS_WAIT_MAX=2 GATE_POLL=1 -- scripts
+check "  a load that cannot be read goes on with one line, exit 0" "0 1" "$GRC $(hits "$GLOG" 'the load could not be read from uptime')"
 
 # case 8: the load is waited for, and the wait is logged
 gate_run GATE_UPTIME_FILE="$GW/load-high" -- shared
