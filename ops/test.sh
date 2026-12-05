@@ -4592,6 +4592,8 @@ case "$*" in
   *"ec2 start-instances"*) echo "aws $*" >>"$S/aws.calls"; echo start >>"$S/events"; echo pending >"$S/box.state"; echo pending ;;
   *"ec2 wait instance-running"*) echo "aws $*" >>"$S/aws.calls"; echo wait-running >>"$S/events"; echo running >"$S/box.state" ;;
   *"ec2 wait instance-stopped"*) echo "aws $*" >>"$S/aws.calls"; echo wait-stopped >>"$S/events"; [ ! -e "$S/never-stops" ] || exit 255 ;;
+  *"describe-stacks --stack-name credo-network"*) exec "${NT_BASE:?}/aws" "$@" ;;
+  *"cloudformation describe-stacks"*) "${NT_BASE:?}/aws" "$@" | jq -c '.Stacks[0].Outputs += (if env.FAKE_NIGHT then [{OutputKey: "NightStop", OutputValue: env.FAKE_NIGHT}] else [] end)' ;;
   *) exec "${NT_BASE:?}/aws" "$@" ;;
 esac
 STANDIN
@@ -4639,6 +4641,21 @@ night_run running ridge stop
 check "8: stop on a running box sends the box's script over the tunnel, waits for the box to read stopped, ends green with the proof's line" "0 1 1 1 1" \
   "$RC $(night_lines "^ok   box home: proved: the copy holds the last write of 2026-12-04T10:00:00.123Z") $(night_lines '^== green') $(night_calls 'wait instance-stopped') $(night_lines "^ok   box home's state: stopped")"
 check "  the script that arrived is ops/night-stop.sh, whole" "$(cksum <"$OPS_DIR/night-stop.sh")" "$(cat "$S/proof.stdin")"
+# later 3 of the 2026-12-05 evening review: the last line says what starts the box again, read from the stack's NightStop output
+check "  with the night off (no NightStop output) the last line says nothing starts the box, and gives the command" "1 0" \
+  "$(night_lines '^the way back: nothing starts it (the stack.s night is off, so no schedule at 9:00): ops/night.sh ridge start') $(night_lines "the stack's schedule at 9:00 (+07), starts it")"
+e2e_fresh night-stop-on
+printf 'night-stop: proved: the copy holds the last write of 2026-12-04T10:00:00.123Z\n' >"$S/proof.out"
+echo 0 >"$S/proof.rc"
+FAKE_NIGHT=on night_run running ridge stop
+check "  with the night on the last line names the stack's 9:00 schedule, as before, and not the off line" "0 1 0" \
+  "$RC $(night_lines "^the way back: ops/night.sh ridge start, or the stack's schedule at 9:00 (+07), starts it") $(night_lines '^the way back: nothing starts it')"
+e2e_fresh night-stop-off
+printf 'night-stop: proved: the copy holds the last write of 2026-12-04T10:00:00.123Z\n' >"$S/proof.out"
+echo 0 >"$S/proof.rc"
+FAKE_NIGHT=off night_run running ridge stop
+check "  with NightStop read as off the last line says nothing starts the box" "0 1 0" \
+  "$RC $(night_lines '^the way back: nothing starts it') $(night_lines "the stack's schedule at 9:00 (+07), starts it")"
 check "  the proof ran before the power-off, and the wait for stopped came after it" "poweroff wait-stopped" "$(grep -E '^(poweroff|wait-stopped)$' "$S/events" | tr '\n' ' ' | sed 's/ $//')"
 # a box that dropped the connection at its power-off answers 255: the proof's own line is what counts
 e2e_fresh night-stop-dropped
