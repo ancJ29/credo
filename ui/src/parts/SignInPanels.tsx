@@ -17,6 +17,7 @@ export function PasskeysPanel({ held, editing }: { held: number; editing?: boole
       open={editing}
       icon={<IconFingerprint size={14} />}
       title={t('person.passkeysTitle')}
+      summary={t('person.heldCount', { count: held })}
     >
       <Stack gap="sm" align="flex-start">
         <DetailField label={t('person.passkeysCount')} value={String(held)} />

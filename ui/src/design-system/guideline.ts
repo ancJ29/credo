@@ -334,6 +334,8 @@ export const GUIDELINE: {
         'The title of a list on a phone, in its title row: a level-2 heading at 28 px, bold, so the page keeps one title and a list reads as a top-level screen.',
       groupLabel:
         'A group’s header in a phone’s list ("KHO · 2"): 12 px, bold, in capitals, 0.06em apart, in muted text.',
+      rowTitle:
+        'The title of a folded section on a record page on a phone: 16 px, semibold, dark, in sentence case, with a grey line under it of what it holds.',
       sectionLabel: 'The title of a block inside a page: small capitals, bold and wide.',
       fieldLabel: 'The name of a field or of a fact: small capitals, spaced, in grey.',
       body: 'Any running text and any value a person reads.',

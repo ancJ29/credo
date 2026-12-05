@@ -9,6 +9,7 @@ import type { PageProps } from '../page';
 import { TYPE } from '../design-system/tokens';
 import { PasskeysPanel } from './SignInPanels';
 import { emailActKey } from '../emailAct';
+import { usePhone } from '../usePhone';
 import { SectionCard } from '../components/organisms/SectionCard';
 
 /** The Sign-in tab of a person's page: the name they sign in with, whether they can yet and the email, for whoever may see the person; for the root, the way to the email's dialog and the passkeys held. */
@@ -34,14 +35,16 @@ export function PersonSignIn({
   editing?: boolean;
 }) {
   const { t } = useTranslation();
+  const phone = usePhone();
   const { employee } = doc;
   const { fields } = staffConfig(setup);
   const panel = page.user.root && !employee.archived && fields.email;
   return (
-    <Stack gap="lg">
+    <Stack gap={phone ? 0 : 'lg'}>
       <SectionCard
         record
         collapsible
+        bare
         open={editing}
         icon={<IconLogin size={14} />}
         title={t('person.tab.signIn')}

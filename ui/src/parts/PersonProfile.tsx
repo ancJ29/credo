@@ -75,7 +75,8 @@ export function PersonProfile({
   const language = i18n.language as Language;
   const { fields, customFields } = staffConfig(setup);
   // Read on a phone, a field with no value leaves the page: a row of dashes reads as broken, and the edit shows every box.
-  const lean = usePhone() && !editing;
+  const phone = usePhone();
+  const lean = phone && !editing;
   const kept = (value: string) => !lean || value !== '';
   const latest = (key: string) =>
     newer[key] === undefined ? undefined : t('person.latest', { value: newer[key] });
@@ -119,6 +120,14 @@ export function PersonProfile({
     );
   // A day as the language writes it; what is not a day is shown as it stands.
   const day = (value: string) => (dayIsValid(value) ? shownDay(value, language) : value);
+
+  // What each folded section holds, for its grey line: the number, the note's first line, a count of facts.
+  const contactLine = draft.phone || (fields.personalPhone ? draft.personalPhone : '');
+  const [noteFirst = '', ...noteRest] = draft.note.trim().split('\n');
+  const noteLine = noteRest.length > 0 && noteFirst !== '' ? `${noteFirst}…` : noteFirst;
+  const ownCount = customFields.filter(
+    (field) => ownValueShown(field, draft.own[field.key], language) !== '',
+  ).length;
 
   const basic = (
     <SectionCard record icon={<IconUser size={14} />} title={t('person.basic')}>
@@ -172,6 +181,8 @@ export function PersonProfile({
       open={editing}
       icon={<IconPhone size={14} />}
       title={t('person.contacts')}
+      summary={contactLine || t('person.nothingYet')}
+      summaryEmpty={contactLine === ''}
     >
       {editing ? (
         <FieldPair>
@@ -205,6 +216,8 @@ export function PersonProfile({
       open={editing}
       icon={<IconNote size={14} />}
       title={t('person.note')}
+      summary={noteLine || t('person.nothingYet')}
+      summaryEmpty={noteLine === ''}
     >
       {editing ? (
         <Textarea
@@ -236,6 +249,14 @@ export function PersonProfile({
       ? t('person.licenceShown', { number: personal.licenceNumber, class: personal.licenceClass })
       : personal.licenceNumber || personal.licenceClass;
   const licenceKept = kept(licenceLine) || kept(personal.licenceExpires);
+  const personalCount = [
+    fields.idCard && personal.idCard !== '',
+    fields.licence && licenceLine !== '',
+    fields.licence && personal.licenceExpires !== '',
+    fields.startDate && personal.startDate !== '',
+    fields.birthDate && personal.birthDate !== '',
+    fields.address && personal.address !== '',
+  ].filter(Boolean).length;
   const personalFilled =
     (fields.idCard && personal.idCard !== '') ||
     (fields.licence && (licenceLine !== '' || personal.licenceExpires !== '')) ||
@@ -249,6 +270,10 @@ export function PersonProfile({
       open={editing}
       icon={<IconId size={14} />}
       title={t('fields.personalCard')}
+      summary={
+        personalCount > 0 ? t('person.heldCount', { count: personalCount }) : t('person.nothingYet')
+      }
+      summaryEmpty={personalCount === 0}
     >
       <Stack gap="md">
         {((fields.idCard && kept(personal.idCard)) ||
@@ -308,6 +333,8 @@ export function PersonProfile({
       open={editing}
       icon={<IconBuilding size={14} />}
       title={t('person.ownFields')}
+      summary={ownCount > 0 ? t('person.heldCount', { count: ownCount }) : t('person.nothingYet')}
+      summaryEmpty={ownCount === 0}
     >
       {editing ? (
         customFields.map((field) => (
@@ -346,6 +373,39 @@ export function PersonProfile({
     </SectionCard>
   );
 
+  const sidePart = (
+    <>
+      {seesPersonal &&
+        (editing ? (
+          <PersonalCard
+            record
+            collapsible
+            open
+            fields={fields}
+            texts={personal}
+            refused={refusedPersonal}
+            readOnly={false}
+            newer={personalNewer}
+            onChange={(next) => onChange({ personal: { ...personal, ...next } })}
+          />
+        ) : (
+          personalRead
+        ))}
+      {own}
+      {danger}
+    </>
+  );
+  // On a phone the sections are the rows of one ruled list: no gap between the columns or the rows.
+  if (phone) {
+    return (
+      <Stack gap={0}>
+        {!withoutBasic && basic}
+        {contact}
+        {note}
+        {sidePart}
+      </Stack>
+    );
+  }
   return (
     <DetailColumns
       main={
@@ -355,30 +415,7 @@ export function PersonProfile({
           {note}
         </Stack>
       }
-      side={
-        seesPersonal || own || danger ? (
-          <Stack gap="lg">
-            {seesPersonal &&
-              (editing ? (
-                <PersonalCard
-                  record
-                  collapsible
-                  open
-                  fields={fields}
-                  texts={personal}
-                  refused={refusedPersonal}
-                  readOnly={false}
-                  newer={personalNewer}
-                  onChange={(next) => onChange({ personal: { ...personal, ...next } })}
-                />
-              ) : (
-                personalRead
-              ))}
-            {own}
-            {danger}
-          </Stack>
-        ) : undefined
-      }
+      side={seesPersonal || own || danger ? <Stack gap="lg">{sidePart}</Stack> : undefined}
     />
   );
 }
