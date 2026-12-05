@@ -3216,9 +3216,9 @@ export const GUIDELINE: {
           line: 'How many filters are set now; the button shows it while it is above none.',
         },
         {
-          prop: 'narrowing',
+          prop: 'lead',
           is: 'content',
-          line: 'The clear beside the button: its words and what a press does; given only while a search or a filter narrows.',
+          line: 'What stands before the button in its row and takes the room left: the list’s search box.',
         },
         {
           prop: 'countOf',
@@ -3244,7 +3244,7 @@ export const GUIDELINE: {
       ],
       states: [
         { name: 'Bare', line: 'The button with nothing set.' },
-        { name: 'Set', line: 'A filter set: its number in the button and the clear beside it.' },
+        { name: 'Set', line: 'A filter set: its number in the button.' },
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/components/organisms/FilterDrawer.test.tsx' },

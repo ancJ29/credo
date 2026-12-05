@@ -877,7 +877,7 @@ export const ENTRIES: Entry[] = [
       'A kind’s records in ListTable, any other table in DataTable.',
       'A status as a StatusBadge column.',
       'Empty said by PageState with its add.',
-      'At the phone’s width, from the phone’s parts: ListHead (the title, the search behind its icon, the add as the brand’s icon), FilterDrawer for the filters (one button “Filter” at the row’s start and “Clear filters” beside it while anything narrows; its drawer holds a section a filter, the status, working or locked, the last, applied together with “Show N”), GroupedList of ListRows with their acts on a left swipe, and a pull from the top to refresh.',
+      'At the phone’s width, from the phone’s parts: TitleRow (the title, the add as the brand’s icon), then one row of the search box, always shown, and FilterDrawer’s button “Filter” at its end (`| box button |`; its drawer holds a section a filter, the status, working or locked, the last, applied together with “Show N”), GroupedList of ListRows with their acts on a left swipe, and a pull from the top to refresh.',
       'A switch that changes a record asks first: a press opens the confirm and the switch stays as it was until it is confirmed.',
     ],
     states: ListPageStates,
@@ -2158,7 +2158,7 @@ export const ENTRIES: Entry[] = [
     props:
       'label: string · hint: string · typed: string · onType: (text: string) => void · onSearch: (text: string) => void · focused?: boolean · className?: string · flex?: number · clear?: string',
     useWhen: [
-      'A list’s search, on a phone behind ListHead’s icon and on a tablet or a PC always shown above the list.',
+      'A list’s search, on a phone behind ListHead’s icon (the staff list’s, in the row of FilterDrawer’s button) and on a tablet or a PC always shown above the list.',
     ],
     dontUseWhen: [
       'A field that picks one of a few values: that is Mantine’s Select (or a MultiSelect for several), never the browser’s own NativeSelect.',
@@ -2250,9 +2250,9 @@ export const ENTRIES: Entry[] = [
     name: 'FilterDrawer',
     kind: 'Overlays',
     description:
-      'A phone list’s filters as one button and the drawer it opens from the bottom: the button (a three-line filter icon and its words, 44 px, in the brand’s tint with the number of filters set beside its words while any is set), and beside it, only while `narrowing` is given, a plain “Clear filters” button. The drawer has a grab handle, its title with a close, then one section a filter, each its name over its choices as chips that wrap (44 px, one chosen at a time, the chosen one on the brand’s tint), and a foot that stays while the sections scroll: “Clear filters” (puts every filter that has a `reset` back to it) and the main act “Show N”, N the live count `countOf` gives the draft. The choices are a draft until the main act applies them and closes the drawer; the close, a press outside, Escape and a pull down on the handle close it and drop the draft. It holds the draft and nothing else: the screen says what is chosen and what applying does.',
+      'A phone list’s filters as one button and the drawer it opens from the bottom: the button (a three-line filter icon and its words, 44 px, in the brand’s tint with the number of filters set beside its words while any is set), and, given `lead` (the list’s search box), the row’s start: the box takes the row’s width and the button sits at its end (`| box button |`), both 44 px. The drawer has a grab handle, its title with a close, then one section a filter, each its name over its choices as chips that wrap (44 px, one chosen at a time, the chosen one on the brand’s tint), and a foot that stays while the sections scroll: “Clear filters” (puts every filter that has a `reset` back to it) and the main act “Show N”, N the live count `countOf` gives the draft. The choices are a draft until the main act applies them and closes the drawer; the close, a press outside, Escape and a pull down on the handle close it and drop the draft. It holds the draft and nothing else: the screen says what is chosen and what applying does.',
     props:
-      'words: FilterWords · groups: FilterGroup[] · set: number · narrowing?: { label: string; onClick: () => void } · countOf: (draft) => number · onApply: (draft) => void',
+      'words: FilterWords · groups: FilterGroup[] · set: number · lead?: ReactNode · countOf: (draft) => number · onApply: (draft) => void',
     useWhen: [
       'A phone’s list can be narrowed by filters: all of them in one drawer, the status last.',
     ],

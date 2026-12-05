@@ -299,7 +299,7 @@ function useFilterGroups(): FilterGroup[] {
   ];
 }
 
-/** The filter button of a list: bare, or with a filter set (its number in the button and the clear beside it); pressed, it opens the drawer, whose main act applies the draft. */
+/** The filter button of a list: bare, or with a filter set (its number in the button), the search box before it; pressed, it opens the drawer, whose main act applies the draft. */
 function FilterDrawerSample({ name }: { name: string }) {
   const { t } = useTranslation();
   const start = useFilterGroups();
@@ -308,6 +308,7 @@ function FilterDrawerSample({ name }: { name: string }) {
       name === 'Set' && group.key === 'department' ? { ...group, chosen: 'department' } : group,
     ),
   );
+  const [typed, setTyped] = useState('');
   const set = groups.filter(
     (group) => group.chosen !== (group.key === 'status' ? 'active' : ''),
   ).length;
@@ -324,7 +325,16 @@ function FilterDrawerSample({ name }: { name: string }) {
         }}
         groups={groups}
         set={set}
-        narrowing={set > 0 ? { label: t('staff.filtersClear'), onClick: NOTHING } : undefined}
+        lead={
+          <SearchBox
+            label={t('staff.search')}
+            hint={t('staff.searchPlaceholder')}
+            typed={typed}
+            onType={setTyped}
+            onSearch={NOTHING}
+            clear={t('staff.searchClear')}
+          />
+        }
         // The sample's people: three, two of them in the department, one locked.
         countOf={(draft) =>
           draft.status === 'inactive' ? 1 : draft.department === 'department' ? 2 : 3
@@ -490,12 +500,11 @@ export const SearchBoxStates: State[] = contractOf('SearchBox')!.states.map(({ n
   node: <SearchBoxSample name={name} />,
 }));
 
-/** The staff list as a phone draws it, from the parts: the title row with its search and add, the filter button (its drawer holds the filters, the status the last), the groups. Every value is the gallery's own. */
+/** The staff list as a phone draws it, from the parts: the title row with its add, the search box with the filter button at its end (its drawer holds the filters, the status the last), the groups. Every value is the gallery's own. */
 export function PhoneStaffList() {
   const { t } = useTranslation();
   const groups = useGroups();
   const filters = useFilterGroups();
-  const [searching, setSearching] = useState(false);
   const [typed, setTyped] = useState('');
   return (
     <Box p="md">
@@ -503,20 +512,16 @@ export function PhoneStaffList() {
         title={t('staff.title')}
         status="ready"
         head={
-          <ListHead
+          <TitleRow
             title={t('staff.title')}
-            searching={searching}
-            onSearching={setSearching}
-            typed={typed}
-            onType={setTyped}
-            onSearch={NOTHING}
-            words={{
-              open: t('staff.searchOpen'),
-              box: t('staff.search'),
-              hint: t('staff.searchPlaceholder'),
-              cancel: t('parts.cancel'),
-            }}
-            add={{ label: t('staff.add'), to: '/staff/new' }}
+            acts={
+              <IconAction
+                accent
+                to="/staff/new"
+                label={t('staff.add')}
+                icon={<IconPlus size={ICON_SIZES.bar} aria-hidden />}
+              />
+            }
           />
         }
       >
@@ -531,7 +536,16 @@ export function PhoneStaffList() {
             }}
             groups={filters}
             set={1}
-            narrowing={{ label: t('staff.filtersClear'), onClick: NOTHING }}
+            lead={
+              <SearchBox
+                label={t('staff.search')}
+                hint={t('staff.searchPlaceholder')}
+                typed={typed}
+                onType={setTyped}
+                onSearch={NOTHING}
+                clear={t('staff.searchClear')}
+              />
+            }
             countOf={() => 3}
             onApply={NOTHING}
           />
