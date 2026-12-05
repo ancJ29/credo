@@ -22,4 +22,12 @@ describe('ListTitleRow', () => {
 
     expect(onClick).toHaveBeenCalledOnce();
   });
+
+  it('is the title alone where there is nothing to add', () => {
+    draw(<ListTitleRow title="Orders" />);
+
+    expect(screen.getByRole('heading', { level: 2, name: 'Orders' })).toBeTruthy();
+    expect(screen.queryByRole('link')).toBeNull();
+    expect(screen.queryByRole('button')).toBeNull();
+  });
 });

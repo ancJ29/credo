@@ -3359,6 +3359,7 @@ export const GUIDELINE: {
         'It is one press, named by the name alone, the line its description; the name is never drawn as a link.',
         'Its swipe: a drag to the left, more across than down, slides the row over its acts (80 px each, icon over words, the first on the brand’s colour, the others on the sunken grey); a vertical drag still scrolls the page.',
         'Its acts follow the row in the tab order, and the row slides open while one holds the focus.',
+        'Its tag keeps its whole word: the line’s words give way to it, never the other way.',
       ],
       states: [
         { name: 'Plain', line: 'A picture, the name and its line.' },

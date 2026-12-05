@@ -3,6 +3,10 @@ import { Anchor, Table } from '@mantine/core';
 import { TableScroll } from '../components/atoms/TableScroll';
 import { Link, useNavigate } from 'react-router';
 import { GroupedList } from '../components/molecules/GroupedList';
+import { useTranslation } from 'react-i18next';
+import { IconPhone } from '@tabler/icons-react';
+import { ICON_SIZES } from '../design-system/tokens';
+import { callHref } from '../staffNames';
 import { usePhone } from '../usePhone';
 import { type ColumnKey, headingOf, type ListKind, type Shown } from '../listSheet';
 
@@ -40,9 +44,16 @@ export function ListTable({
   language: Language;
 }) {
   const navigate = useNavigate();
+  const { t } = useTranslation();
   const phone = usePhone();
   // On a phone each record is a row: its name, a line of its next two columns, a press opening its page.
   const others = shown.filter((key) => key !== 'name');
+  const callActs = (own: ListKind, phoneShown: string) => {
+    const href = own === 'customers' ? callHref(phoneShown) : undefined;
+    return href
+      ? [{ label: t('staff.call'), icon: <IconPhone size={ICON_SIZES.button} />, href }]
+      : undefined;
+  };
   const rowsOnPhone = (
     <GroupedList
       groups={[
@@ -51,11 +62,16 @@ export function ListTable({
           rows: rows.map((row) => ({
             key: row.code,
             name: row.name!,
-            line: others
-              .slice(0, 2)
-              .map((key) => row[key])
-              .filter((part) => part !== '')
-              .join(' · '),
+            line:
+              kind === 'products'
+                ? `${row.code} · ${t('orders.money', { amount: row.price })}/${row.unit}`
+                : others
+                    .slice(0, 2)
+                    .map((key) => row[key])
+                    .filter((part) => part !== '')
+                    .join(' · '),
+            // A customer with a number is called by a left swipe.
+            acts: callActs(kind, row.phone ?? ''),
             onOpen: () => void navigate(`/${kind}/${row.id}`),
           })),
         },

@@ -152,11 +152,22 @@ async function walk(page: Page, language: Language, width: number) {
   const words = DICTIONARIES[language];
   const title = (heading: string) => page.getByRole('heading', { level: 2, name: heading });
   const press = (name: string) => page.getByRole('button', { name, exact: true }).click();
-  const reconcileLink = page.getByRole('link', {
-    name: words.reconcile.openFor.replace('{{name}}', driver.name),
-    exact: true,
-  });
-  const dayTitle = words.reconcile.title.replace('{{name}}', driver.name);
+  /** The way to a driver's day as a person finds it: from 768 the link beside the driver's requests; on a phone the group's first row, a button named "Reconcile" inside the group headed by the driver's name and count. */
+  const reconcileOf = (name: string) =>
+    width < WIDTHS.tablet
+      ? page
+          .getByRole('region', { name: new RegExp(`^${name} · \\d+$`) })
+          .getByRole('button', { name: words.reconcile.open, exact: true })
+      : page.getByRole('link', {
+          name: words.reconcile.openFor.replace('{{name}}', name),
+          exact: true,
+        });
+  const reconcileLink = reconcileOf(driver.name);
+  /** The day's title: on a phone the name of the row that opened it, from 768 the driver's name in it. */
+  const dayTitle =
+    width < WIDTHS.tablet
+      ? words.reconcile.open
+      : words.reconcile.title.replace('{{name}}', driver.name);
   /** A driver's day opened, with the cash typed: the field takes the digits as a person types them. */
   const typed = async (opening: Opening) => {
     const client = await open(page, language, opening);
@@ -205,12 +216,7 @@ async function walk(page: Page, language: Language, width: number) {
 
   // 6. Yesterday: every driver's day closed, one short.
   await open(page, language, { path: `/deliveries?day=${YESTERDAY}` });
-  await expect(
-    page.getByRole('link', {
-      name: words.reconcile.openFor.replace('{{name}}', 'Đặng Hoài Nam'),
-      exact: true,
-    }),
-  ).toBeVisible();
+  await expect(reconcileOf('Đặng Hoài Nam')).toBeVisible();
   await at('reconcile-6-yesterday');
 
   // 7. A delivery made meanwhile. On the stack the driver's delivery is the real API's own, made after
