@@ -31,7 +31,7 @@ export function DangerZone({ rows, collapsible }: { rows: DangerRow[]; collapsib
     // whole-row press drawn as the list's ⋯ sheet draws a red act: its icon and title in red, its reason line in grey.
     return (
       <section>
-        <Fold title={t('parts.dangerZone')} titleProps={TYPE.sectionLabel} color={TONES.danger}>
+        <Fold title={t('parts.dangerZone')} titleProps={TYPE.rowTitle} color={TONES.danger} ruled>
           <Stack gap={0}>
             {rows.map((row) => (
               <UnstyledButton
