@@ -4,6 +4,7 @@ import {
   type Language,
   SHORT_NAME_MAX,
   type StaffSetup,
+  phoneShown,
   staffConfig,
 } from '@credo/shared';
 import { Select, Stack, Text, Textarea, TextInput } from '@mantine/core';
@@ -122,7 +123,7 @@ export function PersonProfile({
   const day = (value: string) => (dayIsValid(value) ? shownDay(value, language) : value);
 
   // What each folded section holds, for its grey line: the number, the note's first line, a count of facts.
-  const contactLine = draft.phone || (fields.personalPhone ? draft.personalPhone : '');
+  const contactLine = phoneShown(draft.phone || (fields.personalPhone ? draft.personalPhone : ''));
   const [noteFirst = '', ...noteRest] = draft.note.trim().split('\n');
   const noteLine = noteRest.length > 0 && noteFirst !== '' ? `${noteFirst}…` : noteFirst;
   const ownCount = customFields.filter(
