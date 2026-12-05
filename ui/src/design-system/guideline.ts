@@ -360,6 +360,7 @@ export const GUIDELINE: {
       avatarPagePhone:
         'A person’s picture on their own page on a phone: a 3×4 portrait tile, at the left of their name. 60 px wide.',
       avatarPagePhoneHeight: 'The height of that tile. 80 px.',
+      avatarLetterPhone: 'The letter on that portrait tile. 32 px.',
       dialogTile:
         'A confirm dialog’s tile, at the start of its title row, beside the title. 40 px.',
       searchLeast:

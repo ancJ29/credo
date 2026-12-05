@@ -30,8 +30,7 @@ export function PersonAvatar({
       styles={{
         placeholder: {
           color: ink,
-          // the portrait tile's letter, 32 px
-          fontSize: place === 'page' && phone ? 32 : undefined,
+          fontSize: place === 'page' && phone ? SIZES.avatarLetterPhone : undefined,
         },
       }}
       src={photo ?? undefined}
