@@ -246,6 +246,20 @@ describe('the history tab of a person’s page', () => {
       expect(await href('SP-5')).toBe('/products/product-id');
     });
 
+    it('asks again from a side that gave a cursor with no lines on it', async () => {
+      const { api } = openApp(at, {
+        override: (spied) =>
+          spied.personHistoryBy
+            .mockResolvedValueOnce({ lines: [], next: 'cursor-1' })
+            .mockResolvedValueOnce({ lines: [own({ id: 'o9' })], next: null }),
+      });
+      await open();
+
+      await userEvent.click(await screen.findByRole('button', { name: words.history.more }));
+      expect(await screen.findByText(words.history.by.customerSave)).toBeTruthy();
+      expect(api.personHistoryBy).toHaveBeenNthCalledWith(2, hung.id, 'cursor-1');
+    });
+
     it('names the other person an act was on as a link to their page, and shows the act alone for one the staff copy lacks', async () => {
       openApp(at, {
         override: (spied) =>

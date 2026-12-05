@@ -2,7 +2,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { staffConfig } from '@credo/shared';
-import { changePeople, changeSetup, openApp, person } from '../../../tests/open';
+import { changeCopy, changePeople, changeSetup, openApp, person } from '../../../tests/open';
 import { atWidth, hideByWidthNow } from '../../../tests/width';
 import { DICTIONARIES } from '../../i18n';
 
@@ -306,6 +306,32 @@ describe('a folded section says what it holds', () => {
     expect((await section(words.person.contacts)).textContent).toContain('0912-345-678');
     expect((await section(words.person.note)).textContent).toContain('Prefers mornings…');
     expect((await section(words.person.note)).textContent).not.toContain('Not on Sundays');
+  });
+
+  it('the contacts say nothing yet where there is no number and the company keeps no personal one', async () => {
+    atWidth('phone');
+    openApp(at('EMP-0002'), {
+      override: (api, original) =>
+        changeCopy(api, original, (data) => ({
+          ...data,
+          setup: {
+            ...data.setup,
+            fields: { ...staffConfig(data.setup).fields, personalPhone: false },
+          },
+          people: data.people.map((held) => ({
+            ...held,
+            employee: {
+              ...held.employee,
+              extra: { ...held.employee.extra, phone: undefined, personalPhone: '0912345678' },
+            },
+          })),
+        })),
+    });
+    await heading('EMP-0002');
+
+    const title = await section(words.person.contacts);
+    expect(title.textContent).toContain(words.person.nothingYet);
+    expect(title.textContent).not.toContain('0912');
   });
 });
 

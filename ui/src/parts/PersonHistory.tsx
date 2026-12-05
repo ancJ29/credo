@@ -229,6 +229,7 @@ function useSource<Line extends { id: string }>(
   const lines = first.data === null ? [] : [...first.data.lines, ...(more?.lines ?? [])];
   const next = first.data === null ? null : more ? more.next : first.data.next;
   async function ask() {
+    /* v8 ignore next -- unreachable: the button is drawn only while a side has a page left, and it asks that side */
     if (next === null) return;
     setAsking(true);
     setFailed(false);
