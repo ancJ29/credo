@@ -1,4 +1,10 @@
-import { PHONE_QUERY, PRESS_QUERY, TABLET_QUERY, WIDE_QUERY } from '../src/design-system/tokens';
+import {
+  HOVER_QUERY,
+  PHONE_QUERY,
+  PRESS_QUERY,
+  TABLET_QUERY,
+  WIDE_QUERY,
+} from '../src/design-system/tokens';
 
 /** The screen a test draws at: a PC (the table, the default), a tablet (one row a record) or a phone (one card a record). */
 export type Width = 'wide' | 'rows' | 'phone';
@@ -13,6 +19,7 @@ export const onWidthChange = (fn: () => void) => {
 };
 
 let hiding = false;
+let hovers = true;
 
 /** Hides what Mantine's `visibleFrom` and `hiddenFrom` hide by a media query, by their own classes, at the width a test chose (jsdom reads no media query): from `sm` (48em) a phone is below, from `lg` (75em) a phone and a tablet are. Only where a test turned it on (`hideByWidthNow`). */
 const hideByWidth = () => {
@@ -40,9 +47,16 @@ export const atWidth = (width: Width) => {
   listeners.forEach((fn) => fn());
 };
 
-/** The setup's end of each test: back to a PC, and the hiding off. */
+/** Draws what follows on a device that cannot hover (a tablet held by touch), at whatever width the test chose. It lasts until the test ends. */
+export const withoutHover = () => {
+  hovers = false;
+  listeners.forEach((fn) => fn());
+};
+
+/** The setup's end of each test: back to a PC that hovers, and the hiding off. */
 export const backToWide = () => {
   current = 'wide';
+  hovers = true;
   if (hiding) {
     hiding = false;
     if (typeof document !== 'undefined') document.getElementById('width-hides')?.remove();
@@ -52,6 +66,7 @@ export const backToWide = () => {
 
 /** Whether a media query matches at the width a test chose. */
 export const matchesNow = (query: string) =>
+  (query === HOVER_QUERY && hovers && current !== 'phone') ||
   (query === PHONE_QUERY && current === 'phone') ||
   (query === WIDE_QUERY && current === 'wide') ||
   (query === TABLET_QUERY && current === 'rows') ||

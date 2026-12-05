@@ -129,6 +129,7 @@ import {
 } from './Contract';
 import {
   IconActionStates,
+  TooltipStates,
   RecordListStates,
   ColumnMenuStates,
   FilterBarStates,
@@ -1525,6 +1526,23 @@ export const ENTRIES: Entry[] = [
     ],
     instead: 'ActionButton',
     states: IconActionStates,
+  },
+  {
+    group: 'Atoms',
+    name: 'Tooltip',
+    kind: 'Buttons',
+    description:
+      'The app’s one tooltip: the name of what it wraps, shown under a pointer that hovers. On a phone, and on any device that cannot hover (a tablet held by touch), it draws nothing but its child, so a press never flashes a bubble; the child keeps its own name for a reader of the screen. Where its look and its timing are decided; Mantine’s `Tooltip` is imported nowhere else.',
+    props: 'label: string · withArrow?: boolean · withinPortal?: boolean · children: ReactElement',
+    useWhen: [
+      'An icon alone, which needs its name shown to a pointer: IconAction and a column’s sort draw through it.',
+    ],
+    dontUseWhen: [
+      'A name every reader must see, a phone’s too: that is a visible label, not a tooltip.',
+      'Mantine’s own `Tooltip`: the lint refuses its import outside this part.',
+    ],
+    instead: 'IconAction',
+    states: TooltipStates,
   },
   {
     group: 'Atoms',

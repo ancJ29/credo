@@ -57,6 +57,16 @@ const WIDTH_RULES = [
   },
 ];
 
+// The tooltip is the app's own (`ui/src/components/atoms/Tooltip.tsx`): it draws nothing on a phone or a device that cannot hover. Mantine's is imported nowhere else.
+const TOOLTIP_RULES = [
+  {
+    selector:
+      "ImportDeclaration[source.value='@mantine/core'] > ImportSpecifier[imported.name='Tooltip']",
+    message:
+      "Draw a tooltip through the app's own (`ui/src/components/atoms/Tooltip.tsx`'s `Tooltip`): Mantine's shows a bubble on a phone, where nothing hovers.",
+  },
+];
+
 export default defineConfig(
   // services/c-storage/ is a Go project with its own face and gate (its CLAUDE.md line 2). ui/frame-mock/ is
   // a static look for the human to judge, its data written from the app's own files: no product code;
@@ -107,9 +117,9 @@ export default defineConfig(
                   },
                 ]),
             // The same level too: a part is made of the levels below it, never of its own (a
-            // stylesheet beside it is not a part).
+            // stylesheet beside it is not a part; the tooltip is the one atom another atom may draw, as an icon act does).
             {
-              regex: `^(\\./(?!.*\\.css$)|\\.\\./${level}(/|$))`,
+              regex: `^(\\./(?!.*\\.css$|Tooltip$)|\\.\\./${level}(/|$))`,
               message: `A ${level.slice(0, -1)} imports no part of its own level: it is made of the levels below.`,
             },
             {
@@ -147,14 +157,19 @@ export default defineConfig(
     files: ['ui/src/**/*.{ts,tsx}'],
     ignores: ['ui/src/design-system/**', 'ui/src/mock/**', '**/*.test.{ts,tsx}'],
     rules: {
-      'no-restricted-syntax': ['error', ...COLOUR_RULES, ...WIDTH_RULES],
+      'no-restricted-syntax': ['error', ...COLOUR_RULES, ...WIDTH_RULES, ...TOOLTIP_RULES],
     },
   },
   // The width rule alone over the two folders the block above leaves out: the gallery's own home, where a frame matters most, and the mock harness.
   {
     files: ['ui/src/design-system/**/*.{ts,tsx}', 'ui/src/mock/**/*.{ts,tsx}'],
     ignores: ['**/*.test.{ts,tsx}'],
-    rules: { 'no-restricted-syntax': ['error', ...WIDTH_RULES] },
+    rules: { 'no-restricted-syntax': ['error', ...WIDTH_RULES, ...TOOLTIP_RULES] },
+  },
+  // The one place Mantine's tooltip is drawn: the app's own, which keeps the colour rules.
+  {
+    files: ['ui/src/components/atoms/Tooltip.tsx'],
+    rules: { 'no-restricted-syntax': ['error', ...COLOUR_RULES, ...WIDTH_RULES] },
   },
   // The one place a width is asked of a window: only the two width rules are off there.
   {

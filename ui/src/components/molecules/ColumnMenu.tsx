@@ -8,7 +8,6 @@ import {
   Stack,
   Text,
   TextInput,
-  Tooltip,
 } from '@mantine/core';
 import {
   IconArrowDown,
@@ -21,6 +20,7 @@ import { useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ICON_SIZES, ROLES, TYPE, WEIGHTS } from '../../design-system/tokens';
 import { ActionButton } from '../atoms/ActionButton';
+import { Tooltip } from '../atoms/Tooltip';
 
 /** The small button after a column’s heading: a sort, one icon pressed to turn the order on to A to Z, Z to A, then none (an arrow up or down while set, a tooltip naming it), or a filter by values (a search and a ticked list) or by a formula such as >=01/01/2025. The button is grey at rest and takes the theme’s colour, its name saying so, while something is set; the ticks are a draft that Apply keeps. */
 export function ColumnMenu({
