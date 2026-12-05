@@ -1,22 +1,24 @@
 import {
+  avatarLetters,
   type Language,
   type OwnAction,
   type OwnLine,
   type PersonAction,
   type PersonLine,
 } from '@credo/shared';
-import { Anchor, Stack, Text } from '@mantine/core';
+import { Anchor, Group, Stack, Text } from '@mantine/core';
 import { IconHistory } from '@tabler/icons-react';
 import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { SideSwitch } from '../components/atoms/SideSwitch';
-import { ActList } from '../components/atoms/ActList';
+import { ActList, type ActKind, type ActLine } from '../components/atoms/ActList';
+import { PersonAvatar } from '../components/atoms/PersonAvatar';
 import { FormMessage } from '../components/molecules/FormMessage';
 import { SectionCard } from '../components/organisms/SectionCard';
 import { TYPE } from '../design-system/tokens';
-import { dayOf, timeOf } from '../day';
+import { dayOf, minuteOf } from '../day';
 import { type PageProps, refusal, useLoad } from '../page';
 
 /** What each act reads as, in the dictionary. */
@@ -85,14 +87,52 @@ type Side = 'to' | 'by';
 /** The lines read after the first page, and the cursor of the page after them. */
 type More<Line> = { lines: Line[]; next: string | null };
 
-/** The time of a line, drawn by the day's own words. */
-function When({ at }: { at: string }) {
+/** The kind of act, which picks the row's icon. */
+const KIND: Record<OwnAction, ActKind> = {
+  'employee.create': 'person',
+  'employee.import': 'person',
+  'employee.save': 'person',
+  'employee.archive': 'person',
+  'employee.restore': 'person',
+  'employee.delete': 'person',
+  'employee.password': 'key',
+  'employee.code': 'key',
+  'employee.photo': 'person',
+  'employee.email': 'key',
+  'employee.qr': 'key',
+  'employee.passkey': 'key',
+  'employee.passkeyRemove': 'key',
+  'employee.passkeysRemove': 'key',
+  'customer.save': 'customer',
+  'customer.create': 'customer',
+  'customer.import': 'customer',
+  'product.save': 'product',
+  'product.create': 'product',
+  'product.import': 'product',
+  'order.create': 'order',
+  'order.save': 'order',
+  'order.confirm': 'order',
+  'order.send': 'order',
+  'order.cancel': 'order',
+  'delivery.deliver': 'delivery',
+  'delivery.cancel': 'delivery',
+  'delivery.photo': 'delivery',
+  'reconciliation.close': 'delivery',
+  'staff.setup': 'setting',
+  'config.save': 'setting',
+  'config.picture': 'setting',
+};
+
+/** The time of a line as the legacy writes it, `13:47 04/12/2026`, drawn by the day's own words. */
+function useStamp() {
   const { i18n } = useTranslation();
   const language = i18n.language as Language;
-  const when = Date.parse(at);
-  return (
-    <span data-testid="history-when">{`${dayOf(when, language)} ${timeOf(when, language)}`}</span>
-  );
+  return (at: string) => {
+    const when = Date.parse(at);
+    return (
+      <span data-testid="history-when">{`${minuteOf(when, language)} ${dayOf(when, language)}`}</span>
+    );
+  };
 }
 
 /** The sentence of the fields a save changed, none for an act that changed nothing. */
@@ -107,54 +147,68 @@ function useChanged() {
   };
 }
 
-function Lines({ lines }: { lines: PersonLine[] }) {
+/** A person an act names: the joining word, their small letter and their name, a link to their page
+ * where the page holds them. */
+function Named({ word, name, to }: { word: string; name: string; to?: string }) {
+  return (
+    <Group gap="xs" wrap="nowrap">
+      <Text {...TYPE.caption}>{word}</Text>
+      <PersonAvatar name={name} letters={avatarLetters(name)} place="row" />
+      {to === undefined ? (
+        <Text {...TYPE.bodyStrong}>{name}</Text>
+      ) : (
+        <Anchor component={Link} to={to} {...TYPE.bodyStrong}>
+          {name}
+        </Anchor>
+      )}
+    </Group>
+  );
+}
+
+/** One row of the history, whichever side it came from: the act, who did it (an act done to the
+ * person) or whom it was on (an act the person did on another), the time. */
+type Row = {
+  id: string;
+  at: string;
+  action: OwnAction;
+  changed?: PersonLine['changed'];
+  by?: string;
+  target?: string;
+};
+
+function useRows() {
   const { t } = useTranslation();
   const changedOf = useChanged();
-  return (
-    <ActList
-      acts={lines.map((line) => ({
-        id: line.id,
-        title: t(DID[line.action]),
-        changed: changedOf(line.changed),
-        children: (
-          <Text {...TYPE.caption}>
-            {line.by} · <When at={line.at} />
-          </Text>
-        ),
-      }))}
-    />
-  );
+  const stamp = useStamp();
+  return (rows: Row[], nameOf: (id: string) => string | null): ActLine[] =>
+    rows.map((row) => {
+      const name = row.target === undefined ? null : nameOf(row.target);
+      return {
+        id: row.id,
+        kind: KIND[row.action],
+        title: t(OWN[row.action]),
+        changed: changedOf(row.changed),
+        at: stamp(row.at),
+        object:
+          row.by !== undefined ? (
+            <Named word={t('history.byWho')} name={row.by} />
+          ) : name !== null ? (
+            <Named word={t('history.for')} name={name} to={`/staff/${row.target}`} />
+          ) : undefined,
+      };
+    });
+}
+
+function Lines({ lines, nameOf }: { lines: PersonLine[]; nameOf: (id: string) => string | null }) {
+  const rowsOf = useRows();
+  return <ActList acts={rowsOf(lines, nameOf)} />;
 }
 
 /** What the person did: the act, the other person's name as a link to their page where the staff
  * copy holds it, and when. */
 function OwnLines({ lines, nameOf }: { lines: OwnLine[]; nameOf: (id: string) => string | null }) {
-  const { t } = useTranslation();
-  const changedOf = useChanged();
-  return (
-    <ActList
-      acts={lines.map((line) => {
-        const name = line.target === undefined ? null : nameOf(line.target);
-        return {
-          id: line.id,
-          title: t(OWN[line.action]),
-          changed: changedOf(line.changed),
-          children: (
-            <>
-              {name !== null && (
-                <Anchor component={Link} to={`/staff/${line.target}`}>
-                  {name}
-                </Anchor>
-              )}
-              <Text {...TYPE.caption}>
-                <When at={line.at} />
-              </Text>
-            </>
-          ),
-        };
-      })}
-    />
-  );
+  const rowsOf = useRows();
+  return <ActList acts={rowsOf(lines, nameOf)} />;
 }
 
 /** One side of the history, read when it is first shown: the last page, newest first, and "more" for
@@ -212,7 +266,7 @@ function OpenSide<Line extends { id: string }>({
   }
 
   return (
-    <Stack gap="md" align="flex-start">
+    <Stack gap="md" align="flex-start" w="100%">
       {lines.length === 0 ? <Text c="dimmed">{empty}</Text> : draw(lines)}
       {failed && <FormMessage kind="error">{t('history.failed')}</FormMessage>}
       {next !== null && (
@@ -275,7 +329,7 @@ export function HistoryView({
           page={page}
           read={(...after) => page.api.personHistory(id, ...after)}
           empty={t('history.empty')}
-          draw={(lines) => <Lines lines={lines} />}
+          draw={(lines) => <Lines lines={lines} nameOf={nameOf} />}
         />
       </div>
       {shown.includes('by') && (

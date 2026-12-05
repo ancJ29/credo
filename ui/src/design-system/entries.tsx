@@ -414,7 +414,7 @@ function DetailFieldMarkSample() {
   );
 }
 
-/** A person's history card on a phone: the acts, one under another, parted by a line. */
+/** A person's history card: the acts, one under another, parted by a hairline, each with its icon, its words, the person it names with their letter, and the time. */
 function ActListSample() {
   const { t } = useTranslation();
   const words = SAMPLES[useLanguage()];
@@ -424,17 +424,31 @@ function ActListSample() {
         acts={[
           {
             id: 'save',
+            kind: 'person',
             title: t('history.did.save'),
             changed: t('history.changed', {
               fields: `${t('person.phone')}, ${t('person.position')}`,
             }),
-            children: <Text {...TYPE.caption}>{words.person} · 14/02/2027 09:30</Text>,
+            at: '09:30 14/02/2027',
+            object: (
+              <Group gap="xs" wrap="nowrap">
+                <Text {...TYPE.caption}>{t('history.for')}</Text>
+                <PersonAvatar
+                  name={words.person}
+                  letters={avatarLetters(words.person)}
+                  place="row"
+                />
+                <Text {...TYPE.bodyStrong}>{words.person}</Text>
+              </Group>
+            ),
           },
           {
-            id: 'passkey',
-            title: t('history.did.passkey'),
-            children: <Text {...TYPE.caption}>{words.person} · 13/02/2027 16:05</Text>,
+            id: 'order',
+            kind: 'order',
+            title: t('history.by.orderConfirm'),
+            at: '16:05 13/02/2027',
           },
+          { id: 'qr', kind: 'key', title: t('history.did.qr'), at: '08:12 12/02/2027' },
         ]}
       />
     </SectionCard>
@@ -1646,9 +1660,9 @@ export const ENTRIES: Entry[] = [
     name: 'ActList',
     kind: 'Lists',
     description:
-      "A record's acts one under another, newest first as it is given: each a bold title, the sentence of the fields it changed and the lines under them, with a line between one act and the next. It takes its words as props.",
+      "A record's acts one under another, newest first as it is given, each a plain row across the full width: the kind's icon, the act's words and what it was done to, the time at the row's end (under the words on a phone) and the sentence of the fields a save changed; a hairline between one row and the next. It takes its words as props.",
     props: 'acts: ActLine[]',
-    useWhen: ['A record’s history lists what was done, one act to a block.'],
+    useWhen: ['A record’s history lists what was done, one act to a row.'],
     dontUseWhen: [
       'Rows that open a record: that is RowList’s.',
       'A table of records: that is DataTable’s.',
@@ -1656,6 +1670,7 @@ export const ENTRIES: Entry[] = [
     instead: 'RowList',
     states: [
       { name: 'In a record’s card, on a phone', node: <ActListSample />, phone: true as const },
+      { name: 'In a record’s card, on a PC', node: <ActListSample /> },
     ],
   },
   {
