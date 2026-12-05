@@ -177,7 +177,9 @@ describe('credo’s operator saves a client’s settings', () => {
     const late = await t.put({ config, version: was.version });
 
     expect(late.statusCode).toBe(409);
-    expect(configDocSchema.parse(late.json().current).config.name).toBe('Elsewhere');
+    expect(configDocSchema.parse(late.json<{ current: unknown }>().current).config.name).toBe(
+      'Elsewhere',
+    );
     expect((await t.read()).config.name).toBe('Elsewhere');
   });
 
@@ -222,9 +224,9 @@ describe('credo’s operator saves a client’s settings', () => {
     expect(refused[0]).toMatchObject({ action: 'client.settings', memo: { outcome: 'refused' } });
     expect(refused[0]?.memo).not.toHaveProperty('after');
     expect(saved).toHaveLength(1);
+    expect(saved[0]?.actorId).toMatch(/^operator\./);
     expect(saved[0]).toMatchObject({
       action: 'client.settings',
-      actorId: expect.stringMatching(/^operator\./),
       clientId: t.id,
       targetId: t.id,
       memo: { outcome: 'saved', before: was.config, after: config },

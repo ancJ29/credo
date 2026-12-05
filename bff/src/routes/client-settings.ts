@@ -53,13 +53,19 @@ export function registerClientSettingsRoutes(
     { config: { audit: 'client.settings' } },
     async (request): Promise<ConfigDoc> => {
       const operator = await operatorSignedIn(request);
-      const { id, held } = await clientOfCode({ storage, storeOfLine }, request, request.params.code);
+      const { id, held } = await clientOfCode(
+        { storage, storeOfLine },
+        request,
+        request.params.code,
+      );
       const entry = declare(request, operatorOf(operator), id, id);
       const body = parse(saveConfigRequestSchema, request.body);
       const before = await readConfig(held, request.params.code);
       const result = await held.putRecord(recordKeys.tenant(id).config, body.config, body.version);
       if (result === 'moved') {
-        throw new HttpError(409, 'Conflict', { current: await readConfig(held, request.params.code) });
+        throw new HttpError(409, 'Conflict', {
+          current: await readConfig(held, request.params.code),
+        });
       }
       entry.saved(before?.config ?? null, body.config);
       const now = await readConfig(held, request.params.code);

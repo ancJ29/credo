@@ -352,19 +352,18 @@ describe('a client’s settings as a file, for the operator', () => {
     it('Save sends the file’s settings whole, once, with the version read; saved, “Saved” stands by the title, the file is cleared and the mark fades', async () => {
       vi.useFakeTimers({ shouldAdvanceTime: true });
       const { api } = open();
-      const doc = (await api.getClientSettings.mock.results[0]?.value) as ConfigDoc | undefined;
-      await choose(demoFile({ name: '  Hoa Sen Mới  ', colour: '#2f7d6d' }));
+      await choose(demoFile({ name: 'Hoa Sen Mới', colour: '#2f7d6d' }));
       await screen.findByTestId('save-bar');
+      const doc = (await api.getClientSettings.mock.results[0]?.value) as ConfigDoc;
 
       await userEvent.click(save());
 
       expect((await screen.findByRole('status')).textContent).toBe(words.settings.savedMark);
       expect(api.setClientSettings).toHaveBeenCalledOnce();
       expect(api.setClientSettings).toHaveBeenCalledWith(DEMO_CODE, {
-        config: { ...DEMO_CONFIG, name: '  Hoa Sen Mới  ', colour: '#2f7d6d' },
-        version: expect.any(String),
+        config: { ...DEMO_CONFIG, name: 'Hoa Sen Mới', colour: '#2f7d6d' },
+        version: doc.version,
       });
-      expect(api.setClientSettings.mock.calls[0]?.[1].version).toBe(doc?.version);
       expect(bar()).toBeNull();
       expect(screen.queryByRole('table')).toBeNull();
       // The file field starts empty again, and the client's settings are the saved ones.
@@ -403,7 +402,7 @@ describe('a client’s settings as a file, for the operator', () => {
       await userEvent.click(save());
 
       expect(await screen.findByText(file.conflict)).toBeTruthy();
-      const row = within(screen.getByRole('table')).getAllByRole('row')[1]!;
+      const row = within(screen.getByRole('table')).getAllByRole('row')[1];
       expect(within(row).getAllByRole('cell')[1]?.textContent).toContain('#2f7d6d');
       expect(bar()).not.toBeNull();
 

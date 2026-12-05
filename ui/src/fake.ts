@@ -1359,16 +1359,17 @@ export function createFakeApi({
         (): SaveClientSettingsResult => {
           if (!device.operatorAuthId()) throw signedOut();
           const current = settingsOf(code);
-          const parsed = saveConfigRequestSchema.safeParse(request);
+          // The settings are checked as the BFF checks them; the fake's versions are not tags, so the version is only compared.
+          const parsed = saveConfigRequestSchema.shape.config.safeParse(request.config);
           if (!parsed.success) throw new ApiError(400, true);
-          if (parsed.data.version !== current.version) {
+          if (request.version !== current.version) {
             return { kind: 'conflict', current: structuredClone(current) };
           }
           // Saved as the company's own save saves them: the name and the description trimmed, a new version.
           const saved = {
-            ...structuredClone(parsed.data.config),
-            name: parsed.data.config.name.trim(),
-            description: parsed.data.config.description.trim(),
+            ...structuredClone(parsed.data),
+            name: parsed.data.name.trim(),
+            description: parsed.data.description.trim(),
           };
           if (code === DEMO_CODE) {
             // The demo company's app wears them.
@@ -1376,7 +1377,11 @@ export function createFakeApi({
             version += 1;
             return { kind: 'saved', doc: docNow() };
           }
-          const kept = { ...current, config: saved, version: `v${Number(current.version.slice(1)) + 1}` };
+          const kept = {
+            ...current,
+            config: saved,
+            version: `v${Number(current.version.slice(1)) + 1}`,
+          };
           otherSettings.set(code, kept);
           return { kind: 'saved', doc: structuredClone(kept) };
         },

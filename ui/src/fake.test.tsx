@@ -2743,13 +2743,22 @@ describe('the staff switches in the fake', () => {
   it('saves a client’s settings as the company’s own save does: the demo company’s app wears them, another client’s stand in its map, an old version is a conflict holding the settings now', async () => {
     const { api } = withStorage();
     const demo = await api.getClientSettings(DEMO_CODE);
-    const next = { ...demo.config, name: '  Hoa Sen Mới  ', description: ' Imported ', colour: '#2f7d6d' };
+    const next = {
+      ...demo.config,
+      name: '  Hoa Sen Mới  ',
+      description: ' Imported ',
+      colour: '#2f7d6d',
+    };
 
     const saved = await api.setClientSettings(DEMO_CODE, { config: next, version: demo.version });
 
     expect(saved.kind).toBe('saved');
     const worn = await api.getConfig();
-    expect(worn.config).toMatchObject({ name: 'Hoa Sen Mới', description: 'Imported', colour: '#2f7d6d' });
+    expect(worn.config).toMatchObject({
+      name: 'Hoa Sen Mới',
+      description: 'Imported',
+      colour: '#2f7d6d',
+    });
     expect(worn.version).not.toBe(demo.version);
     expect(saved.kind === 'saved' && saved.doc).toEqual(worn);
     const stale = await api.setClientSettings(DEMO_CODE, { config: next, version: demo.version });
@@ -2763,7 +2772,10 @@ describe('the staff switches in the fake', () => {
     expect(kept.kind === 'saved' && kept.doc.version).not.toBe(other.version);
     expect((await api.getClientSettings('hoa-sen')).config.colour).toBe('#2f7d6d');
     expect((await api.getConfig()).config.name).toBe('Hoa Sen Mới');
-    const late = await api.setClientSettings('hoa-sen', { config: other.config, version: other.version });
+    const late = await api.setClientSettings('hoa-sen', {
+      config: other.config,
+      version: other.version,
+    });
     expect(late.kind).toBe('conflict');
   });
 
@@ -2779,7 +2791,12 @@ describe('the staff switches in the fake', () => {
     expect(await status(noOperator.setClientSettings(DEMO_CODE, ok))).toBe(401);
     expect(await status(api.setClientSettings('nobody', ok))).toBe(404);
     expect(
-      await status(api.setClientSettings(DEMO_CODE, { config: { ...demo.config, name: '' }, version: demo.version })),
+      await status(
+        api.setClientSettings(DEMO_CODE, {
+          config: { ...demo.config, name: '' },
+          version: demo.version,
+        }),
+      ),
     ).toBe(400);
   });
 
