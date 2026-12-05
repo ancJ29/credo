@@ -293,10 +293,7 @@ function PersonForm({
   };
   const permissionsChanged = JSON.stringify(own) !== JSON.stringify(drawn.employee.permissions);
   // The bars of both tabs name the same changes, since either one saves them all.
-  const everyChange = [
-    ...names(changed),
-    ...(permissionsChanged ? [t('person.permissions')] : []),
-  ];
+  const everyChange = [...names(changed), ...(permissionsChanged ? [t('person.permissions')] : [])];
 
   // Each act of the header is shown to whom the server lets do it, as the person stands.
   const canSwitch = can(user, 'staff.canDelete');
@@ -831,9 +828,11 @@ export function PersonPage(page: PageProps) {
     }
   }
 
-  /** What a write answered with the person's doc: the copy takes it, and the form starts afresh. */
-  const took = (written: EmployeeDoc) => {
+  /** What a write answered with the person's doc: the copy takes it, and the form starts afresh.
+   * `kept` are the sections the write changed, drawn open from this one fresh start only. */
+  const took = (written: EmployeeDoc, kept: string[] = []) => {
     putDoc(client, 'staff', written);
+    setKeptOpen(kept);
     setFormKey((n) => n + 1);
   };
 
@@ -847,8 +846,7 @@ export function PersonPage(page: PageProps) {
     await act(
       () => api.saveEmployee(id, { ...request, version }),
       (result) => {
-        setKeptOpen(sections);
-        took(result.doc);
+        took(result.doc, sections);
         setEditing(false);
         setOutcome('saved');
       },
@@ -914,6 +912,7 @@ export function PersonPage(page: PageProps) {
             setPasskeysNow(null);
             setOutcome(null);
             setCodeChanged(null);
+            setKeptOpen([]);
             photoRead.reload();
             passkeysRead.reload();
             // The check brings their newer person; the form starts afresh from it.
@@ -928,7 +927,11 @@ export function PersonPage(page: PageProps) {
             setFormKey((n) => n + 1);
           }}
           tab={tab}
-          onTab={setTab}
+          onTab={(next) => {
+            setTab(next);
+            // coming back to the profile draws its sections as the person left them, closed
+            setKeptOpen([]);
+          }}
           onSwitched={(next) => {
             took(next);
             setEditing(false);

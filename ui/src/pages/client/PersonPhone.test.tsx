@@ -177,6 +177,27 @@ describe('a person’s page on a phone', () => {
     expect(open(words.person.contacts)).toBe('false');
   });
 
+  it('the section a save changed is open only right after that save: leaving the profile tab and coming back finds it folded', async () => {
+    atWidth('phone');
+    openApp(at('EMP-0002'));
+    await heading('EMP-0002');
+    const open = (name: string) =>
+      screen.getByRole('button', { name: new RegExp(`^${name}`) }).getAttribute('aria-expanded');
+
+    await user.click(screen.getByRole('button', { name: words.person.edit }));
+    const box = await screen.findByLabelText(words.person.phone);
+    await user.clear(box);
+    await user.type(box, '0903111999');
+    await user.click(screen.getByRole('button', { name: words.person.save }));
+    await screen.findByText(words.person.saved);
+    expect(open(words.person.contacts)).toBe('true');
+
+    await user.click(await screen.findByRole('tab', { name: words.person.tab.signIn }));
+    await user.click(await screen.findByRole('tab', { name: words.person.tab.profile }));
+
+    expect(open(words.person.contacts)).toBe('false');
+  });
+
   it('the code’s change is under the sign-in name, in the sign-in tab, for the root', async () => {
     atWidth('phone');
     openApp(at('EMP-0002'));
