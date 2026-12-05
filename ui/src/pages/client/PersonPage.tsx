@@ -12,7 +12,7 @@ import {
   phoneKept,
   phoneShown,
 } from '@credo/shared';
-import { Box, Group, Stack } from '@mantine/core';
+import { Box, Group, Stack, Text } from '@mantine/core';
 import {
   IconFingerprint,
   IconKey,
@@ -44,7 +44,7 @@ import { PageTabs } from '../../components/organisms/PageTabs';
 import { SaveBar } from '../../components/organisms/SaveBar';
 import { PageState } from '../../components/organisms/PageState';
 import { Loaded } from '../../frame/Loaded';
-import { ICON_SIZES } from '../../design-system/tokens';
+import { ICON_SIZES, TOKENS } from '../../design-system/tokens';
 import { shownDay } from '../../day';
 import { type PageProps, refusal, useLoad } from '../../page';
 import { dropDoc, putDoc, useCopy } from '../../copies';
@@ -359,7 +359,7 @@ function PersonForm({
       )}
       {user.root && working && !editing && (
         <HeaderAct
-          icon={<IconLock size={ICON_SIZES.button} />}
+          icon={<IconKey size={ICON_SIZES.button} />}
           label={t('person.openPassword')}
           onClick={() => setDialog('password')}
         />
@@ -408,7 +408,7 @@ function PersonForm({
               {
                 key: 'password',
                 label: t('person.openPassword'),
-                icon: <IconLock size={ICON_SIZES.button} />,
+                icon: <IconKey size={ICON_SIZES.button} />,
                 onClick: () => setDialog('password'),
               },
             ]
@@ -546,18 +546,25 @@ function PersonForm({
       letters={avatarLetters(employee.name)}
       photo={photo?.photo}
       place="page"
-      onChange={editable && photo ? () => setDialog('photo') : undefined}
+      onChange={editable && photo && (!phone || editing) ? () => setDialog('photo') : undefined}
     />
   ) : undefined;
+  // On a phone the code is the badge's number: monospace, grey, after the short name.
+  const words = [fields.shortName ? shortNameShown(employee) : '', phone ? '' : phoneShown(number)];
+  const plain = phone
+    ? [words[0], words[1]].filter((part) => part).join(' · ')
+    : [words[0], employee.code, words[1]].filter((part) => part).join(' · ');
   const line = valueLine(
-    [
-      fields.shortName ? shortNameShown(employee) : '',
-      employee.code,
-      // the call act carries the number on a phone
-      phone ? '' : phoneShown(number),
-    ]
-      .filter((part) => part)
-      .join(' · '),
+    phone ? (
+      <>
+        {plain && `${plain} · `}
+        <Text span inherit c="dimmed" style={TOKENS.codeFace}>
+          {employee.code}
+        </Text>
+      </>
+    ) : (
+      plain
+    ),
     [
       unitName(employee.department, setup.departments),
       unitName(employee.position, setup.positions),
@@ -611,7 +618,7 @@ function PersonForm({
     >
       <PullMark offset={pulling} checking={pulled} label={t('common.copyRefresh')} />
       {acts}
-      {employee.archived && (
+      {employee.archived && !phone && (
         <FormMessage kind="info" standing>
           {t('person.archived')}
         </FormMessage>

@@ -27,7 +27,13 @@ export function PersonAvatar({
       name={name}
       color={color}
       variant="filled"
-      styles={{ placeholder: { color: ink } }}
+      styles={{
+        placeholder: {
+          color: ink,
+          // the portrait tile's letter, 32 px
+          fontSize: place === 'page' && phone ? 32 : undefined,
+        },
+      }}
       src={photo ?? undefined}
       alt={name}
       size={
@@ -40,6 +46,7 @@ export function PersonAvatar({
               : SIZES.avatarPage
       }
       radius={place === 'page' ? 'md' : undefined}
+      h={place === 'page' && phone ? SIZES.avatarPagePhoneHeight : undefined}
       aria-hidden={photo ? undefined : true}
     >
       {letters}
