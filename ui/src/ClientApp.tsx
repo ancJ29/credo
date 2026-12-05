@@ -496,6 +496,7 @@ function ClientAppBody({
         <SettingsPage
           api={api}
           doc={doc}
+          code={code ?? ''}
           onDoc={setDoc}
           onSignedOut={signedOut}
           onForbidden={() => void readAgain()}

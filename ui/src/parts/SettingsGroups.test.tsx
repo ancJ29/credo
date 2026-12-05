@@ -39,6 +39,7 @@ const props = (more: Partial<Props> = {}): Props => ({
   status: 'ready',
   group: 'branding',
   config,
+  code: 'minh-phat',
   outcome: null,
   saving: false,
   onSave: vi.fn(),
@@ -90,10 +91,11 @@ const cards = () => screen.getAllByRole('link').filter((link) => link.className.
 const typeName = (text: string) => user.type(screen.getByLabelText(new RegExp(words.name)), text);
 
 describe('the one list of groups', () => {
-  it('holds the seven groups in order, the first two ready under Company, Staff keeping its own record, and the last four coming under Operations', () => {
+  it('holds the eight groups in order, the first two ready under Company, the settings file third under Company taking the settings whole, Staff keeping its own record, and the last four coming under Operations', () => {
     expect(GROUPS.map((group) => [group.id, group.section, group.status])).toEqual([
       ['branding', 'company', 'ready'],
       ['languages', 'company', 'ready'],
+      ['file', 'company', 'whole'],
       ['staff', 'business', 'apart'],
       ['orders', 'business', 'coming'],
       ['deliveries', 'business', 'coming'],
@@ -152,10 +154,12 @@ describe('the landing', () => {
     expect(cards().map((card) => card.getAttribute('href'))).toEqual([
       settingsAddress('branding'),
       settingsAddress('languages'),
+      settingsAddress('file'),
     ]);
     expect(cards().map((card) => card.textContent)).toEqual([
       `${words.group.branding.name}${said(words.summaryBranding, { name: 'Minh Phát', colour: '#2f7d6d' })}`,
       `${words.group.languages.name}${said(words.summaryDefault, { name: 'Tiếng Việt' })}, English`,
+      `${words.group.file.name}${words.group.file.purpose}`,
     ]);
     // the four still to come: no card, one muted list after the live ones, each a link
     const coming = screen
@@ -177,7 +181,26 @@ describe('the landing', () => {
     expect(cards()[0].textContent).toBe(
       `${wordsVi.group.branding.name}${said(wordsVi.summaryBranding, { name: 'Minh Phát', colour: '#2f7d6d' })}`,
     );
+    expect(cards()[2].textContent).toBe(`${wordsVi.group.file.name}${wordsVi.group.file.purpose}`);
     expect(screen.getByRole('heading', { level: 3, name: wordsVi.coming })).toBeTruthy();
+  });
+
+  it('draws the settings file’s card after Languages with its purpose and no summary, for the root and for a person allowed to change the settings', () => {
+    const { unmount } = page({ group: null, apart: pageProps(ROOT) });
+    const hrefs = () => cards().map((card) => card.getAttribute('href'));
+    expect(hrefs()).toEqual([
+      '/settings/branding',
+      '/settings/languages',
+      '/settings/file',
+      '/settings/staff',
+    ]);
+    unmount();
+
+    page({
+      group: null,
+      apart: pageProps({ name: 'Hạnh', root: false, permissions: { 'settings.canEdit': true } }),
+    });
+    expect(hrefs()).toEqual(['/settings/branding', '/settings/languages', '/settings/file']);
   });
 
   it('names a palette’s colour by the palette', () => {
@@ -198,7 +221,11 @@ describe('the landing', () => {
   it('marks a ready card whose group holds an unsaved change, and no other', () => {
     page({ group: null, typed: { ...config, name: 'Typed name' } });
 
-    expect(cards().map((card) => card.textContent?.includes(words.unsaved))).toEqual([true, false]);
+    expect(cards().map((card) => card.textContent?.includes(words.unsaved))).toEqual([
+      true,
+      false,
+      false,
+    ]);
   });
 
   it('a click on a card goes to the group at once, a coming one too', async () => {

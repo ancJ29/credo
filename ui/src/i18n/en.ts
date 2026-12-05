@@ -154,6 +154,10 @@ export const en = {
       languages: {
         name: 'Languages',
       },
+      file: {
+        name: 'Settings file',
+        purpose: 'Copy the settings as a JSON file, or import one',
+      },
       staff: {
         name: 'Staff',
         purpose: 'Departments, positions, and custom fields',
@@ -162,6 +166,14 @@ export const en = {
       deliveries: { name: 'Delivery requests' },
       customers: { name: 'Customers' },
       products: { name: 'Products' },
+    },
+    file: {
+      copyTitle: 'Copy the settings',
+      copyLine:
+        "The company's name, description, color, layout and languages, in one JSON file. Images aren't included.",
+      download: 'Download .json',
+      copy: 'Copy',
+      copyAbout: 'the settings as JSON',
     },
     formattedNameAdvanced: 'Formatted name (advanced)',
     picturesNote: 'Images save as soon as you choose them',

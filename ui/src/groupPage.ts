@@ -15,3 +15,11 @@ export type GroupPageProps = {
   onChoose: (kind: PictureKind) => (file: File | null) => void;
   onRemove: (kind: PictureKind) => void;
 };
+
+/** What a whole group's page is given to draw: the stored settings and the company's code. */
+export type WholePageProps = {
+  /** The stored settings. */
+  config: TenantConfig;
+  /** The company's code: what its file is named for. */
+  code: string;
+};

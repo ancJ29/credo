@@ -153,6 +153,10 @@ export const vi: Dictionary = {
       languages: {
         name: 'Ngôn ngữ',
       },
+      file: {
+        name: 'Tệp cài đặt',
+        purpose: 'Sao chép cài đặt ra tệp JSON, hoặc nhập từ tệp',
+      },
       staff: {
         name: 'Nhân viên',
         purpose: 'Phòng ban, vị trí và trường tùy chỉnh',
@@ -161,6 +165,14 @@ export const vi: Dictionary = {
       deliveries: { name: 'Yêu cầu giao hàng' },
       customers: { name: 'Khách hàng' },
       products: { name: 'Sản phẩm' },
+    },
+    file: {
+      copyTitle: 'Sao chép cài đặt',
+      copyLine:
+        'Tên, mô tả, màu, bố cục và ngôn ngữ của công ty, trong một tệp JSON. Không gồm hình ảnh.',
+      download: 'Tải tệp .json',
+      copy: 'Sao chép',
+      copyAbout: 'cài đặt dạng JSON',
     },
     formattedNameAdvanced: 'Tên có định dạng (nâng cao)',
     picturesNote: 'Ảnh lưu ngay khi chọn',

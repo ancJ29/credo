@@ -29,6 +29,7 @@ const props = (more: Partial<Props> = {}): Props => ({
   status: 'ready',
   group: 'branding',
   config,
+  code: 'minh-phat',
   outcome: null,
   saving: false,
   onSave: vi.fn(),
