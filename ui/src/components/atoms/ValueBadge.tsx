@@ -24,7 +24,7 @@ export function ValueBadge({ value }: { value: string }) {
   );
 }
 
-/** A head's line under a name: its plain words (a short name, a code) and then the values that are badges, the missing ones left out.; the badges wrap onto a second line where they do not fit. With `below` (a phone's head) the badges sit on a line of their own under the words, left-aligned with them and wrapping where they do not fit. */
+/** A head's line under a name: its plain words (a short name, a code) and then the values that are badges, the missing ones left out; the badges wrap onto a second line where they do not fit. With `below` (a phone's head) the badges sit on a line of their own under the words, left-aligned with them and wrapping where they do not fit. */
 export function ValueLine({
   text,
   values,
