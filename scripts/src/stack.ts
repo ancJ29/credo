@@ -6,7 +6,13 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildAudit, buildCStorage } from '@credo/bff/tests/build';
-import { type BodyEncoding, type CStorageClient, joinLinkPath, ROUTES } from '@credo/shared';
+import {
+  type BodyEncoding,
+  type CStorageClient,
+  createActivityClient,
+  joinLinkPath,
+  ROUTES,
+} from '@credo/shared';
 import { DEMO_CODE, DEMO_MORE_EMPLOYEES, OPERATOR_NAME } from '@credo/shared/demo';
 import { build, type Rollup } from 'vite';
 import { createFront } from './running/front';
@@ -348,6 +354,10 @@ export async function startStack(
           undefined,
           photos,
           options.moreDemoPeople ? DEMO_MORE_EMPLOYEES : [],
+          // the demo environment's history: written over a long call, so the wait is longer than a change's
+          options.moreDemoPeople
+            ? createActivityClient({ baseUrl: auditUrl, key: auditKey, timeoutMs: 30_000 })
+            : undefined,
         );
     if (seededDemo && options.localSignIns) {
       await setDemoRootPassword(storage, options.localSignIns.rootPassword);
