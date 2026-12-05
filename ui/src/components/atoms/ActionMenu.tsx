@@ -3,9 +3,8 @@ import { IconDots } from '@tabler/icons-react';
 import { Fragment, type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { PHONE_QUERY, PRESS_QUERY, SHEET_VARS, TONES, TOKENS } from '../../design-system/tokens';
-import { SheetHandle } from './SheetHandle';
 import classes from './ActionMenu.module.css';
-import { useIconSizes, useMatches, useSizedIcon } from '../../useMatches';
+import { useIconSizes, useMatches, useSheetPull, useSizedIcon } from '../../useMatches';
 
 // One act of the menu: its words and icon, what it does, and whether it is a danger.
 export type MenuAct = { label: string; icon?: ReactNode; onClick: () => void; danger?: boolean };
@@ -33,6 +32,7 @@ export function ActionMenu({
   const icons = useIconSizes();
   const sized = useSizedIcon();
   const [own, setOwn] = useState(false);
+  const pull = useSheetPull(() => (onChange ? onChange(false) : setOwn(false)));
   const plain = acts.filter(({ danger }) => !danger);
   const dangers = acts.filter(({ danger }) => danger);
   const item = ({ label: words, icon, onClick, danger }: MenuAct) => (
@@ -63,7 +63,7 @@ export function ActionMenu({
     return (
       <>
         {!bare && button}
-        {/* An atom cannot import the menu sheet organism, so the sheet is Mantine's own drawer dressed as it is: a grab handle (a pull down closes it), the name in bold as the title with a close, the acts as rows of 52 px, the dangers last in their tone. */}
+        {/* An atom cannot import the menu sheet organism, so the sheet is Mantine's own drawer dressed as it is: a grab handle (the sheet handle's strip, its pull the same hook), the name in bold as the title with a close, the acts as rows of 52 px, the dangers last in their tone. */}
         <Drawer.Root
           opened={opened ?? own}
           onClose={close}
@@ -78,7 +78,9 @@ export function ActionMenu({
         >
           <Drawer.Overlay />
           <Drawer.Content className={classes.content}>
-            <SheetHandle onClose={close} />
+            <div className={classes.handle} data-testid="picker-handle" {...pull}>
+              <div className={classes.grip} aria-hidden />
+            </div>
             <Drawer.Header>
               <Drawer.Title style={TOKENS.dialogTitle}>{label}</Drawer.Title>
               <Drawer.CloseButton aria-label={t('parts.close')} />

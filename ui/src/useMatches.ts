@@ -4,7 +4,9 @@ import {
   isValidElement,
   useContext,
   useMemo,
+  useRef,
   useSyncExternalStore,
+  type PointerEvent,
   type ReactElement,
   type ReactNode,
 } from 'react';
@@ -73,4 +75,29 @@ export function useSizedIcon(): (icon: ReactNode) => ReactNode {
 /** The first draw of a load, before React's: the kept size on the page's root, by the page's own width, so the boot screen and the sign-in draw at the size too. */
 export function startTextSize(page: Window = window) {
   drawTextSize(page.document.documentElement, keptTextSize(), page.matchMedia(PHONE_QUERY).matches);
+}
+
+// How far down a pull on a sheet's handle, in px, closes the sheet.
+const PULL_CLOSES = 48;
+
+/** The pointer handlers of a bottom sheet's grab strip: a pull of it down past 48 px closes the sheet, once, and a short pull, a pull up, a pull let go or a cancelled one does nothing. Shared by the handle atom and the act sheet. */
+export function useSheetPull(onClose: () => void) {
+  const from = useRef<number | null>(null);
+  return {
+    onPointerDown: (event: PointerEvent) => {
+      from.current = event.clientY;
+    },
+    onPointerMove: (event: PointerEvent) => {
+      if (from.current !== null && event.clientY - from.current > PULL_CLOSES) {
+        from.current = null;
+        onClose();
+      }
+    },
+    onPointerUp: () => {
+      from.current = null;
+    },
+    onPointerCancel: () => {
+      from.current = null;
+    },
+  };
 }
