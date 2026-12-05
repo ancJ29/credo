@@ -17,6 +17,16 @@ const acts = async (code: string) => {
   const row = screen.queryByRole('group', { name: words.person.acts });
   return row ? [...row.querySelectorAll('button, a')].map((act) => act.textContent) : [];
 };
+/** A section's title row on a phone: a press named by its title, then what the section holds in grey. */
+const section = (title: string) =>
+  screen.findByRole('heading', { level: 3, name: new RegExp(`^${title}`) });
+/** The sections are folded when the page opens: this opens one and says so. */
+const unfold = async (title: string) => {
+  const press = within(await section(title)).getByRole('button');
+  expect(press.getAttribute('aria-expanded')).toBe('false');
+  await user.click(press);
+  return press;
+};
 const basic = () => screen.queryByRole('heading', { level: 3, name: words.person.basic });
 
 // These screens draw both forms of an act (words and icon); the stylesheet hides one, so the test does as well.
@@ -59,11 +69,8 @@ describe('a person’s page on a phone', () => {
     openApp(at('EMP-0002'));
     await heading('EMP-0002');
 
-    const contacts = within(
-      (await screen.findByRole('heading', { level: 3, name: words.person.contacts })).closest(
-        'section',
-      )!,
-    );
+    await unfold(words.person.contacts);
+    const contacts = within((await section(words.person.contacts)).closest('section')!);
     expect(contacts.getByText('0903-111-002')).toBeTruthy();
     expect(
       contacts
@@ -132,9 +139,7 @@ describe('a person’s page on a phone', () => {
     atWidth('phone');
     openApp(at('EMP-0002'));
     await heading('EMP-0002');
-    expect(
-      await screen.findByRole('heading', { level: 3, name: words.person.contacts }),
-    ).toBeTruthy();
+    expect(await section(words.person.contacts)).toBeTruthy();
     expect(basic()).toBeNull();
 
     await user.click(screen.getByRole('button', { name: words.person.edit }));
@@ -174,7 +179,10 @@ describe('a person’s page on a phone', () => {
     openApp(at('EMP-0006'));
     await heading('EMP-0006');
 
-    await user.click(await screen.findByRole('button', { name: words.person.switchOff }));
+    await user.click(await screen.findByRole('button', { name: words.parts.dangerZone }));
+    await user.click(
+      await screen.findByRole('button', { name: new RegExp(words.person.switchOff) }),
+    );
     const dialog = await screen.findByRole('dialog');
     expect(dialog.closest('.mantine-Drawer-content')).not.toBeNull();
   });
@@ -184,7 +192,10 @@ describe('a person’s page on a phone', () => {
     openApp(at('EMP-0001'));
     await heading('EMP-0001');
 
-    await user.click(await screen.findByRole('button', { name: words.person.passkeysRemoveAll }));
+    await user.click(await screen.findByRole('button', { name: words.parts.dangerZone }));
+    await user.click(
+      await screen.findByRole('button', { name: new RegExp(words.person.passkeysRemoveAll) }),
+    );
     const dialog = await screen.findByRole('dialog');
     expect(dialog.closest('.mantine-Drawer-content')).not.toBeNull();
   });
@@ -245,7 +256,7 @@ describe('a person’s page on a phone', () => {
     });
     await heading('EMP-0002');
 
-    await screen.findByRole('heading', { level: 3, name: words.person.contacts });
+    await section(words.person.contacts);
     expect(screen.queryByText('—')).toBeNull();
     expect(screen.queryByText(words.person.phone)).toBeNull();
     expect(screen.getAllByText(words.person.nothingYet).length).toBeGreaterThanOrEqual(2);
