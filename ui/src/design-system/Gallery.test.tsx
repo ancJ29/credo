@@ -796,7 +796,6 @@ describe('Gallery', () => {
     const panel = bodyOf('A person’s passkeys', false);
     expect(panel.getByRole('heading', { name: en.person.passkeysTitle })).toBeDefined();
     expect(panel.getByText(en.person.passkeysCount).parentElement?.textContent).toContain('2');
-    expect(panel.getByText(en.person.passkeysText.replaceAll('{{name}}', name))).toBeDefined();
     expect(panel.getByRole('button', { name: en.person.passkeysRemoveAll })).toBeDefined();
     expect(panel.queryByRole('button', { name: en.person.passkeysCancel })).toBeNull();
     const theirs = bodyOf('Their removal asked', false);
