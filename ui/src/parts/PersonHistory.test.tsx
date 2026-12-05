@@ -41,7 +41,7 @@ describe('the history tab of a person’s page', () => {
     expect(
       screen.getByText(words.history.changed.replace('{{fields}}', words.person.phone)),
     ).toBeTruthy();
-    expect(screen.getAllByText(new RegExp(`^${DEMO_ROOT_NAME} ·`))).toHaveLength(2);
+    expect(screen.getAllByText(DEMO_ROOT_NAME)).toHaveLength(2);
     expect(screen.queryByRole('button', { name: words.history.open })).toBeNull();
     expect(screen.queryByRole('button', { name: words.history.more })).toBeNull();
     expect(document.body.textContent).not.toContain('0901234567');
@@ -148,10 +148,8 @@ describe('the history tab of a person’s page', () => {
     expect(api.personHistory).toHaveBeenCalledTimes(2);
   });
 
-  describe('what the person did', () => {
+  describe('what the person did, in the same list', () => {
     const lan = person('EMP-0001');
-    const hidden = (shown: HTMLElement) => shown.closest('[hidden]') !== null;
-    const by = () => screen.findByRole('radio', { name: words.history.side.by });
     const own = (over: object = {}) => ({
       id: 'o1',
       action: 'customer.save' as const,
@@ -159,39 +157,24 @@ describe('the history tab of a person’s page', () => {
       ...over,
     });
 
-    it('opens on what was done to the person and reads the other side once, when it is first shown', async () => {
+    it('reads both sources when it is first shown and has no switch', async () => {
       const { api } = openApp(at, {
         override: (spied) =>
           spied.personHistoryBy.mockResolvedValue({ lines: [own()], next: null }),
       });
       await open();
-      await screen.findByText(words.history.empty);
-      expect(api.personHistoryBy).not.toHaveBeenCalled();
-      expect(screen.getByRole('radio', { name: words.history.side.to })).toHaveProperty(
-        'checked',
-        true,
-      );
 
-      await userEvent.click(await by());
-
-      expect(hidden(await screen.findByText(words.history.by.customerSave))).toBe(false);
-      expect(hidden(screen.getByText(words.history.empty))).toBe(true);
-      await userEvent.click(screen.getByRole('radio', { name: words.history.side.to }));
-      expect(hidden(screen.getByText(words.history.empty))).toBe(false);
-      expect(hidden(screen.getByText(words.history.by.customerSave))).toBe(true);
-      await userEvent.click(await by());
-      expect(hidden(screen.getByText(words.history.by.customerSave))).toBe(false);
+      expect(await screen.findByText(words.history.by.customerSave)).toBeTruthy();
+      expect(screen.queryByRole('radio')).toBeNull();
       expect(api.personHistoryBy).toHaveBeenCalledExactlyOnceWith(hung.id);
       expect(api.personHistory).toHaveBeenCalledTimes(1);
     });
 
-    it('says so when the person has done nothing', async () => {
+    it('says so when there is nothing on either side', async () => {
       openApp(at);
       await open();
-      await userEvent.click(await by());
 
-      const lines = await screen.findAllByText(words.history.emptyBy);
-      expect(lines.some((line) => !hidden(line))).toBe(true);
+      expect(await screen.findByText(words.history.empty)).toBeTruthy();
     });
 
     it('names the other person an act was on as a link to their page, and shows the act alone for one the staff copy lacks', async () => {
@@ -206,7 +189,6 @@ describe('the history tab of a person’s page', () => {
           }),
       });
       await open();
-      await userEvent.click(await by());
 
       const link = await screen.findByRole('link', { name: lan.name });
       expect(link.getAttribute('href')).toBe(`/staff/${lan.id}`);
@@ -217,22 +199,20 @@ describe('the history tab of a person’s page', () => {
         screen.getByText(words.history.changed.replace('{{fields}}', words.person.phone)),
       ).toBeTruthy();
       expect(screen.getAllByTestId('history-when')).toHaveLength(2);
-      expect(screen.queryByText(new RegExp(`^${DEMO_ROOT_NAME} ·`))).toBeNull();
     });
 
-    it('asks for more on this side, and a failed ask says so and can be pressed again', async () => {
+    it('asks for more, and a failed ask says so and can be pressed again', async () => {
       const { api } = openApp(at, {
         override: (spied) =>
           spied.personHistoryBy
             .mockResolvedValueOnce({ lines: [own({ id: 'o1' })], next: 'cursor-1' })
             .mockRejectedValueOnce(new ApiError(503))
             .mockResolvedValueOnce({
-              lines: [own({ id: 'o2', action: 'product.create' })],
+              lines: [own({ id: 'o2', action: 'product.create', at: '2026-11-27T10:00:00.000Z' })],
               next: null,
             }),
       });
       await open();
-      await userEvent.click(await by());
       await screen.findByText(words.history.by.customerSave);
 
       await userEvent.click(screen.getByRole('button', { name: words.history.more }));
@@ -245,27 +225,15 @@ describe('the history tab of a person’s page', () => {
       expect(api.personHistoryBy).toHaveBeenNthCalledWith(2, hung.id, 'cursor-1');
     });
 
-    it('says a failed read could not be loaded and reads that side again when pressed', async () => {
+    it('says a failed read could not be loaded and reads that source again when pressed', async () => {
       const { api } = openApp(at, { cue: 'personHistoryBy:503' });
       await open();
-      await screen.findByText(words.history.empty);
-      await userEvent.click(await by());
 
-      const alerts = await screen.findAllByRole('alert');
-      expect(alerts.map((alert) => alert.textContent)).toEqual([words.history.failed]);
+      expect((await screen.findByRole('alert')).textContent).toBe(words.history.failed);
       await userEvent.click(screen.getByRole('button', { name: words.history.open }));
 
-      const lines = await screen.findAllByText(words.history.emptyBy);
-      expect(lines.some((line) => !hidden(line))).toBe(true);
+      expect(await screen.findByText(words.history.empty)).toBeTruthy();
       expect(api.personHistoryBy).toHaveBeenCalledTimes(2);
-    });
-
-    it('draws the switch in the language shown', async () => {
-      openApp(at, { language: 'vi' });
-      await userEvent.click(await screen.findByRole('tab', { name: wordsVi.person.tab.history }));
-
-      expect(await screen.findByRole('radio', { name: wordsVi.history.side.by })).toBeTruthy();
-      expect(screen.getByRole('radio', { name: wordsVi.history.side.to })).toBeTruthy();
     });
   });
 });

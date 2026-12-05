@@ -1979,16 +1979,14 @@ export const WALKS: Walk[] = [
             { press: 'person.moreActs' },
             { press: 'staff.openProfile' },
             { press: 'person.tab.history' },
-            { press: 'history.side.by' },
             { see: 'history.did.create' },
           ],
         },
         sentence: {
-          en: 'What a person did: the person they added, by name, and when',
-          vi: 'Những gì một người đã làm: người họ vừa thêm, ghi tên, và khi nào',
+          en: 'A person’s history in one list: who did what, and when',
+          vi: 'Lịch sử của một người trong một danh sách: ai đã làm gì, và khi nào',
         },
-        question:
-          'Do the switch and the line it shows read right: what they did, to whom by name, and when?',
+        question: 'Does the one list read right: who did what, to whom by name, and when?',
       },
       {
         id: 'office-3-forbidden',

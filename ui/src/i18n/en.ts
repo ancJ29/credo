@@ -864,7 +864,6 @@ export const en = {
     side: { to: 'Actions on this account', by: 'Actions by this account' },
     for: 'for',
     byWho: 'by',
-    emptyBy: 'No actions yet.',
     by: {
       customerSave: 'Edit customer',
       customerCreate: 'Add customer',

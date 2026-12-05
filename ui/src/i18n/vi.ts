@@ -861,7 +861,6 @@ export const vi: Dictionary = {
     side: { to: 'Việc làm với người này', by: 'Việc người này đã làm' },
     for: 'cho',
     byWho: 'bởi',
-    emptyBy: 'Chưa có thao tác.',
     by: {
       customerSave: 'Sửa khách hàng',
       customerCreate: 'Thêm khách hàng',

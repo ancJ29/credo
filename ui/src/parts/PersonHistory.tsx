@@ -2,7 +2,6 @@ import {
   avatarLetters,
   type Language,
   type OwnAction,
-  type OwnLine,
   type PersonAction,
   type PersonLine,
 } from '@credo/shared';
@@ -12,7 +11,6 @@ import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { ActionButton } from '../components/atoms/ActionButton';
-import { SideSwitch } from '../components/atoms/SideSwitch';
 import { ActList, type ActKind, type ActLine } from '../components/atoms/ActList';
 import { PersonAvatar } from '../components/atoms/PersonAvatar';
 import { FormMessage } from '../components/molecules/FormMessage';
@@ -80,12 +78,6 @@ const FIELD = {
   note: 'person.note',
   permissions: 'person.permissions',
 } as const;
-
-/** The side of the history a card shows: what was done to the person, or what the person did. */
-type Side = 'to' | 'by';
-
-/** The lines read after the first page, and the cursor of the page after them. */
-type More<Line> = { lines: Line[]; next: string | null };
 
 /** The kind of act, which picks the row's icon. */
 const KIND: Record<OwnAction, ActKind> = {
@@ -199,64 +191,28 @@ function useRows() {
     });
 }
 
-function Lines({ lines, nameOf }: { lines: PersonLine[]; nameOf: (id: string) => string | null }) {
-  const rowsOf = useRows();
-  return <ActList acts={rowsOf(lines, nameOf)} />;
-}
+/** The lines read after the first page, and the cursor of the page after them. */
+type More<Line> = { lines: Line[]; next: string | null };
 
-/** What the person did: the act, the other person's name as a link to their page where the staff
- * copy holds it, and when. */
-function OwnLines({ lines, nameOf }: { lines: OwnLine[]; nameOf: (id: string) => string | null }) {
-  const rowsOf = useRows();
-  return <ActList acts={rowsOf(lines, nameOf)} />;
-}
-
-/** One side of the history, read when it is first shown: the last page, newest first, and "more" for
- * the page after it. A failed read says so and offers the press again. */
-function OpenSide<Line extends { id: string }>({
-  loadKey,
-  page,
-  read,
-  empty,
-  draw,
-}: {
-  loadKey: string[];
-  page: PageProps;
-  read: (...after: [] | [string]) => Promise<More<Line>>;
-  empty: string;
-  draw: (lines: Line[]) => ReactNode;
-}) {
-  const { t } = useTranslation();
+/** One source of the history, read when the history is first shown: the first page, the pages asked
+ * after it, and the cursor of the one after those. */
+function useSource<Line extends { id: string }>(
+  loadKey: string[],
+  page: PageProps,
+  read: (...after: [] | [string]) => Promise<More<Line>>,
+) {
   const first = useLoad(loadKey, () => read(), page);
   const [more, setMore] = useState<More<Line> | null>(null);
   const [asking, setAsking] = useState(false);
   const [failed, setFailed] = useState(false);
-
-  if (first.status === 'failed') {
-    return (
-      <Stack gap="sm" align="flex-start">
-        <FormMessage kind="error">{t('history.failed')}</FormMessage>
-        <ActionButton meaning="other" onClick={first.reload}>
-          {t('history.open')}
-        </ActionButton>
-      </Stack>
-    );
-  }
-  if (first.data === null) {
-    return (
-      <ActionButton meaning="other" busy>
-        {t('history.open')}
-      </ActionButton>
-    );
-  }
-  const lines = [...first.data.lines, ...(more?.lines ?? [])];
-  const next = more ? more.next : first.data.next;
-
-  async function ask(after: string) {
+  const lines = first.data === null ? [] : [...first.data.lines, ...(more?.lines ?? [])];
+  const next = first.data === null ? null : more ? more.next : first.data.next;
+  async function ask() {
+    if (next === null) return;
     setAsking(true);
     setFailed(false);
     try {
-      const reply = await read(after);
+      const reply = await read(next);
       setMore({ lines: [...(more?.lines ?? []), ...reply.lines], next: reply.next });
     } catch (error) {
       refusal(error, page);
@@ -264,25 +220,23 @@ function OpenSide<Line extends { id: string }>({
     }
     setAsking(false);
   }
+  return { status: first.status, reload: first.reload, lines, next, asking, failed, ask };
+}
 
-  return (
-    <Stack gap="md" align="flex-start" w="100%">
-      {lines.length === 0 ? <Text c="dimmed">{empty}</Text> : draw(lines)}
-      {failed && <FormMessage kind="error">{t('history.failed')}</FormMessage>}
-      {next !== null && (
-        <ActionButton meaning="other" busy={asking} onClick={() => void ask(next)}>
-          {t('history.more')}
-        </ActionButton>
-      )}
-    </Stack>
-  );
+/** The time a source is read back to: its oldest loaded line, none loaded yet at the far future (so
+ * nothing shows before it is), and no limit for a source with no page left. */
+function boundOf(source: { lines: { at: string }[]; next: string | null }) {
+  if (source.next === null) return -Infinity;
+  const last = source.lines.at(-1);
+  return last === undefined ? Infinity : Date.parse(last.at);
 }
 
 /**
- * A person's history, the two sides of it under a switch: what was done to them, which it opens on,
- * and what they did. A side is read when it is first shown and keeps what it read while the switch
- * goes back and forth. The names of the people an act was on come from `nameOf`, from the staff copy
- * the page already holds; one it lacks shows the act alone.
+ * A person's history in one list, newest first: what was done to them (who did it) and what they did
+ * (to whom) together. Each side is paged on its own cursor, so the list shows no line older than what
+ * both sides have loaded; "more" asks the next page of the side that stops the list. An entry both
+ * sides hold, an act on themself, shows once. The names of the people an act was on come from
+ * `nameOf`, from the staff copy the page already holds; one it lacks shows the act alone.
  */
 export function HistoryView({
   page,
@@ -300,12 +254,72 @@ export function HistoryView({
   editing?: boolean;
 }) {
   const { t } = useTranslation();
-  const [side, setSide] = useState<Side>('to');
-  const [shown, setShown] = useState<Side[]>(['to']);
-  const show = (next: string) => {
-    setSide(next as Side);
-    setShown((was) => [...new Set([...was, next as Side])]);
-  };
+  const rowsOf = useRows();
+  const to = useSource(['person-history', id, version], page, (...after) =>
+    page.api.personHistory(id, ...after),
+  );
+  const by = useSource(['person-history-by', id, version], page, (...after) =>
+    page.api.personHistoryBy(id, ...after),
+  );
+
+  const failed = to.status === 'failed' || by.status === 'failed';
+  const loading = !failed && (to.status === 'loading' || by.status === 'loading');
+  const bounds = { to: boundOf(to), by: boundOf(by) };
+  const bound = Math.max(bounds.to, bounds.by);
+  const rows = new Map<string, Row>();
+  for (const line of to.lines) rows.set(line.id, line);
+  for (const line of by.lines) {
+    const held = rows.get(line.id);
+    if (held === undefined) rows.set(line.id, line);
+    else rows.set(line.id, { ...held, by: undefined });
+  }
+  const shown = [...rows.values()]
+    .filter((row) => Date.parse(row.at) >= bound)
+    .sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+  const stopper = bounds.to >= bounds.by ? to : by;
+  const asking = to.asking || by.asking;
+  const more = to.next !== null || by.next !== null;
+
+  let body: ReactNode;
+  if (failed) {
+    body = (
+      <Stack gap="sm" align="flex-start">
+        <FormMessage kind="error">{t('history.failed')}</FormMessage>
+        <ActionButton
+          meaning="other"
+          onClick={() => {
+            if (to.status === 'failed') to.reload();
+            if (by.status === 'failed') by.reload();
+          }}
+        >
+          {t('history.open')}
+        </ActionButton>
+      </Stack>
+    );
+  } else if (loading) {
+    body = (
+      <ActionButton meaning="other" busy>
+        {t('history.open')}
+      </ActionButton>
+    );
+  } else {
+    body = (
+      <Stack gap="md" align="flex-start" w="100%">
+        {shown.length === 0 && !more ? (
+          <Text c="dimmed">{t('history.empty')}</Text>
+        ) : (
+          <ActList acts={rowsOf(shown, nameOf)} />
+        )}
+        {(to.failed || by.failed) && <FormMessage kind="error">{t('history.failed')}</FormMessage>}
+        {more && (
+          <ActionButton meaning="other" busy={asking} onClick={() => void stopper.ask()}>
+            {t('history.more')}
+          </ActionButton>
+        )}
+      </Stack>
+    );
+  }
+
   return (
     <SectionCard
       record
@@ -314,35 +328,7 @@ export function HistoryView({
       icon={<IconHistory size={14} />}
       title={t('history.title')}
     >
-      <SideSwitch
-        label={t('history.title')}
-        value={side}
-        sides={[
-          { value: 'to', label: t('history.side.to') },
-          { value: 'by', label: t('history.side.by') },
-        ]}
-        onChange={show}
-      />
-      <div hidden={side !== 'to'}>
-        <OpenSide
-          loadKey={['person-history', id, version]}
-          page={page}
-          read={(...after) => page.api.personHistory(id, ...after)}
-          empty={t('history.empty')}
-          draw={(lines) => <Lines lines={lines} nameOf={nameOf} />}
-        />
-      </div>
-      {shown.includes('by') && (
-        <div hidden={side !== 'by'}>
-          <OpenSide
-            loadKey={['person-history-by', id, version]}
-            page={page}
-            read={(...after) => page.api.personHistoryBy(id, ...after)}
-            empty={t('history.emptyBy')}
-            draw={(lines) => <OwnLines lines={lines} nameOf={nameOf} />}
-          />
-        </div>
-      )}
+      {body}
     </SectionCard>
   );
 }
