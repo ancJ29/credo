@@ -5,8 +5,9 @@ import {
   DEMO_PRODUCTS,
   DEMO_TODAY,
 } from '@credo/shared/demo';
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { addDays, driverDay } from '@credo/shared';
 import { describe, expect, it } from 'vitest';
 import { openApp, person } from '../../../tests/open';
 import { atWidth } from '../../../tests/width';
@@ -18,33 +19,57 @@ const LAN = 'EMP-0001';
 const TUNG = person('EMP-0005');
 const money = (amount: number) =>
   words.orders.money.replace('{{amount}}', new Intl.NumberFormat('en').format(amount));
-const heading = (name: string | RegExp) => screen.findByRole('heading', { level: 2, name });
+const heading = (name: string | RegExp, level = 2) => screen.findByRole('heading', { level, name });
 const today = DEMO_DELIVERIES.filter((one) => one.day === DEMO_TODAY);
 const request = today.find((one) => one.driver.id === TUNG.id && one.state === 'delivered')!;
 const waiting = today.find((one) => one.driver.id === TUNG.id && one.state !== 'delivered')!;
 const rowOf = (name: string) => screen.findByRole('button', { name });
 
 describe('the office’s tables on a phone', () => {
-  it('the driver’s requests are rows, a group a driver, a row its number and customer with its total, address and state, a press opening the request', async () => {
+  it('On a phone the day’s requests are one group a driver, headed by the driver’s name and the count of their requests, with no table and no bordered card', async () => {
     atWidth('phone');
     openApp('/deliveries', { as: LAN });
 
     const groups = await screen.findAllByRole('heading', { level: 3 });
     expect(groups.map((one) => one.textContent)).toEqual([
-      `Võ Thanh Tùng ${words.orders.requestCount.replace('{{n}}', '3')}`,
-      `Đặng Hoài Nam ${words.orders.requestCount.replace('{{n}}', '2')}`,
+      'Võ Thanh Tùng · 3',
+      'Đặng Hoài Nam · 2',
     ]);
-    expect(screen.queryByRole('table')).toBeNull();
-    const row = await rowOf(`${request.number} · ${request.customer.name}`);
-    expect(row.getAttribute('aria-describedby')).toBeTruthy();
-    expect(screen.getAllByText(new RegExp(`^${money(request.total)}`)).length).toBeGreaterThan(0);
-    await user.click(row);
     expect(
-      await heading(words.orders.requestTitle.replace('{{number}}', request.number)),
+      await screen.findByRole('heading', { level: 2, name: words.nav.deliveries }),
     ).toBeTruthy();
+    expect(screen.queryByRole('table')).toBeNull();
+    expect(screen.queryByRole('link', { name: /Reconcile driver/ })).toBeNull();
   });
 
-  it('a request with no address says its total alone', async () => {
+  it('A group’s first row is the driver’s day, saying the cash to bring back; a press opens that driver’s day', async () => {
+    atWidth('phone');
+    openApp('/deliveries', { as: LAN });
+
+    const group = await screen.findByRole('region', { name: 'Võ Thanh Tùng · 3' });
+    const first = within(group).getAllByRole('button')[0];
+    expect(first.textContent).toContain(words.reconcile.open);
+    const line = document.getElementById(first.getAttribute('aria-describedby')!)!;
+    expect(line.textContent).toBe(
+      words.reconcile.bringBack.replace('{{total}}', money(driverDay(today, TUNG.id).toCollect)),
+    );
+    await user.click(first);
+    expect(await heading(words.reconcile.deliveredTitle, 3)).toBeTruthy();
+  });
+
+  it('A closed day’s row says it is reconciled, and the gap', async () => {
+    atWidth('phone');
+    const yesterday = addDays(DEMO_TODAY, -1);
+    const driverName = DEMO_DELIVERIES.find((one) => one.day === yesterday)!.driver.name;
+    openApp(`/deliveries?day=${yesterday}`, { as: LAN });
+
+    const group = await screen.findByRole('region', { name: new RegExp(`^${driverName} · \\d+$`) });
+    const first = within(group).getAllByRole('button')[0];
+    const line = document.getElementById(first.getAttribute('aria-describedby')!)!;
+    expect(line.textContent).toMatch(/^Reconciled · /);
+  });
+
+  it('A request’s row says its total alone and its state as its tag; a press opens the request', async () => {
     atWidth('phone');
     openApp('/deliveries', {
       as: LAN,
@@ -52,14 +77,21 @@ describe('the office’s tables on a phone', () => {
         spied.listDeliveries.mockImplementation(async (day) =>
           (await original.listDeliveries(day)).map((one) => ({
             ...one,
-            customer: { ...one.customer, extra: {} },
+            customer: { ...one.customer, extra: { address: 'Somewhere 1' } },
           })),
         );
       },
     });
 
-    await rowOf(`${request.number} · ${request.customer.name}`);
-    expect(screen.getAllByText(money(request.total)).length).toBeGreaterThan(0);
+    const row = await rowOf(`${request.number} · ${request.customer.name}`);
+    const line = document.getElementById(row.getAttribute('aria-describedby')!)!;
+    expect(line.textContent).toBe(money(request.total));
+    expect(row.textContent).not.toContain('Somewhere 1');
+    expect(within(row).getByText(words.orders.state.delivered)).toBeTruthy();
+    await user.click(row);
+    expect(
+      await heading(words.orders.requestTitle.replace('{{number}}', request.number)),
+    ).toBeTruthy();
   });
 
   it('the orders are rows, an order’s number and customer, its total and day, its state, a press opening the order', async () => {

@@ -10,6 +10,7 @@ import { type PageProps, useLoad } from '../../page';
 import { useGapText } from '../../ReconcileParts';
 import { ActionButton } from '../../components/atoms/ActionButton';
 import { PageHeader } from '../../components/organisms/PageHeader';
+import { TitleRow } from '../../components/molecules/TitleRow';
 import { GroupedList } from '../../components/molecules/GroupedList';
 import { usePhone } from '../../usePhone';
 
@@ -20,7 +21,8 @@ const addressOf = (request: DeliveryRequest) => {
 
 /** The delivery requests of one day, today unless another is picked, one group for each driver,
  * each request with its number, customer, address, order number, total and state; the office opens
- * one to read it. */
+ * one to read it. On a phone the group's first row is the driver's day (the cash to bring back, or
+ * that it is reconciled and the gap) and each request a row with its total and state. */
 export function DeliveriesPage(page: PageProps) {
   const { t } = useTranslation();
   const money = useMoney();
@@ -40,7 +42,11 @@ export function DeliveriesPage(page: PageProps) {
 
   return (
     <Stack gap="lg">
-      <PageHeader title={t('nav.deliveries')} />
+      {phone ? (
+        <TitleRow title={t('nav.deliveries')} />
+      ) : (
+        <PageHeader title={t('nav.deliveries')} />
+      )}
       <TextInput
         label={t('orders.sendDay')}
         type="date"
@@ -55,6 +61,36 @@ export function DeliveriesPage(page: PageProps) {
       <Loaded status={loaded.status} onRetry={loaded.reload}>
         {rows.length === 0 ? (
           <Text c="dimmed">{t('orders.noRequests')}</Text>
+        ) : phone ? (
+          <GroupedList
+            groups={drivers.map((driver) => {
+              const mine = rows.filter((row) => row.driver.id === driver.id);
+              const closed = closedDays.find((one) => one.driver.id === driver.id);
+              return {
+                key: driver.id,
+                title: `${driver.name} · ${mine.length}`,
+                rows: [
+                  {
+                    key: `day-${driver.id}`,
+                    name: t('reconcile.open'),
+                    line: closed
+                      ? t('reconcile.dayClosedGap', { gap: gapText(closed.difference) })
+                      : t('reconcile.bringBack', {
+                          total: money(driverDay(rows, driver.id).toCollect),
+                        }),
+                    onOpen: () => void navigate(`/deliveries/${day}/drivers/${driver.id}`),
+                  },
+                  ...mine.map((request) => ({
+                    key: request.id,
+                    name: `${request.number} · ${request.customer.name}`,
+                    line: money(request.total),
+                    tag: <StatusBadge status={request.state} />,
+                    onOpen: () => void navigate(`/deliveries/${request.day}/${request.id}`),
+                  })),
+                ],
+              };
+            })}
+          />
         ) : (
           drivers.map((driver) => {
             const mine = rows.filter((row) => row.driver.id === driver.id);
@@ -93,61 +129,42 @@ export function DeliveriesPage(page: PageProps) {
                       {t('reconcile.open')}
                     </ActionButton>
                   </Group>
-                  {phone ? (
-                    <GroupedList
-                      groups={[
-                        {
-                          key: driver.id,
-                          rows: mine.map((request) => ({
-                            key: request.id,
-                            name: `${request.number} · ${request.customer.name}`,
-                            line: [money(request.total), addressOf(request)]
-                              .filter((part) => part !== '')
-                              .join(' · '),
-                            tag: <StatusBadge status={request.state} />,
-                            onOpen: () => void navigate(`/deliveries/${request.day}/${request.id}`),
-                          })),
-                        },
-                      ]}
-                    />
-                  ) : (
-                    <TableScroll>
-                      <Table highlightOnHover aria-label={driver.name}>
-                        <Table.Thead>
-                          <Table.Tr>
-                            <Table.Th>{t('orders.requestNumber')}</Table.Th>
-                            <Table.Th>{t('orders.customer')}</Table.Th>
-                            <Table.Th>{t('orders.addressHeading')}</Table.Th>
-                            <Table.Th>{t('orders.orderNumber')}</Table.Th>
-                            <Table.Th ta="right">{t('orders.total')}</Table.Th>
-                            <Table.Th>{t('orders.stateHeading')}</Table.Th>
+                  <TableScroll>
+                    <Table highlightOnHover aria-label={driver.name}>
+                      <Table.Thead>
+                        <Table.Tr>
+                          <Table.Th>{t('orders.requestNumber')}</Table.Th>
+                          <Table.Th>{t('orders.customer')}</Table.Th>
+                          <Table.Th>{t('orders.addressHeading')}</Table.Th>
+                          <Table.Th>{t('orders.orderNumber')}</Table.Th>
+                          <Table.Th ta="right">{t('orders.total')}</Table.Th>
+                          <Table.Th>{t('orders.stateHeading')}</Table.Th>
+                        </Table.Tr>
+                      </Table.Thead>
+                      <Table.Tbody>
+                        {mine.map((request) => (
+                          <Table.Tr key={request.id}>
+                            <Table.Td>
+                              <Anchor
+                                component={Link}
+                                to={`/deliveries/${request.day}/${request.id}`}
+                                underline="never"
+                              >
+                                {request.number}
+                              </Anchor>
+                            </Table.Td>
+                            <Table.Td>{request.customer.name}</Table.Td>
+                            <Table.Td>{addressOf(request)}</Table.Td>
+                            <Table.Td>{request.order.number}</Table.Td>
+                            <Table.Td ta="right">{money(request.total)}</Table.Td>
+                            <Table.Td>
+                              <StatusBadge status={request.state} />
+                            </Table.Td>
                           </Table.Tr>
-                        </Table.Thead>
-                        <Table.Tbody>
-                          {mine.map((request) => (
-                            <Table.Tr key={request.id}>
-                              <Table.Td>
-                                <Anchor
-                                  component={Link}
-                                  to={`/deliveries/${request.day}/${request.id}`}
-                                  underline="never"
-                                >
-                                  {request.number}
-                                </Anchor>
-                              </Table.Td>
-                              <Table.Td>{request.customer.name}</Table.Td>
-                              <Table.Td>{addressOf(request)}</Table.Td>
-                              <Table.Td>{request.order.number}</Table.Td>
-                              <Table.Td ta="right">{money(request.total)}</Table.Td>
-                              <Table.Td>
-                                <StatusBadge status={request.state} />
-                              </Table.Td>
-                            </Table.Tr>
-                          ))}
-                        </Table.Tbody>
-                      </Table>
-                    </TableScroll>
-                  )}
+                        ))}
+                      </Table.Tbody>
+                    </Table>
+                  </TableScroll>
                 </Stack>
               </Paper>
             );

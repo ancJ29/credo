@@ -114,3 +114,8 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* The tag never gives up its words: what the line holds besides its words does not shrink. */
+.line > :not(.words) {
+  flex: none;
+}
