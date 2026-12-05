@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { act, fireEvent, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
@@ -249,5 +251,12 @@ describe('ListRow', () => {
     await userEvent.tab();
     expect(screen.getByRole('link', { name: 'Call' })).toBe(document.activeElement);
     expect(onSwiped).toHaveBeenLastCalledWith(true);
+  });
+
+  it('grows past 64 px where its line wraps onto a second line, never cuts it (break 3)', () => {
+    const css = readFileSync(join(__dirname, 'ListRow.module.css'), 'utf8');
+    const row = /\n\.row \{([^}]*)\}/.exec(css)![1];
+    expect(row).toMatch(/min-height:\s*64px/);
+    expect(row).not.toMatch(/\n\s*height:/);
   });
 });

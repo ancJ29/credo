@@ -257,19 +257,19 @@ export type ValueTone = { color: string; ink: string };
 const WHITE = 'var(--mantine-color-white)';
 const DARK = 'var(--credo-text)';
 
-/** The palette a value's tone is picked from: red, blue, yellow, green, orange and brown, two strong shades of each so neighbouring values differ. */
+/** The palette a value's tone is picked from: red, blue, yellow, green, orange and brown, one light shade with dark words and one deep shade with white words of each (yellow, which white cannot read on, two shades with dark words), so two values of one hue still differ. */
 export const VALUE_TONES: readonly ValueTone[] = [
-  { color: 'red.7', ink: WHITE },
-  { color: 'red.9', ink: WHITE },
-  { color: 'blue.7', ink: WHITE },
-  { color: 'blue.9', ink: WHITE },
-  { color: 'yellow.5', ink: DARK },
+  { color: 'red.4', ink: DARK },
+  { color: 'red.8', ink: WHITE },
+  { color: 'blue.4', ink: DARK },
+  { color: 'blue.8', ink: WHITE },
+  { color: 'yellow.3', ink: DARK },
   { color: 'yellow.7', ink: DARK },
-  { color: 'green.7', ink: WHITE },
-  { color: 'green.9', ink: WHITE },
+  { color: 'green.4', ink: DARK },
+  { color: 'green.8', ink: WHITE },
+  { color: 'orange.4', ink: DARK },
   { color: 'orange.8', ink: WHITE },
-  { color: 'orange.9', ink: WHITE },
-  { color: 'brown.6', ink: WHITE },
+  { color: 'brown.3', ink: DARK },
   { color: 'brown.8', ink: WHITE },
 ];
 

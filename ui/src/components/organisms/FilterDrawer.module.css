@@ -1,8 +1,13 @@
 /* The search box and the filter button: one row, 44 px tall (rule 26). */
 .row {
+  position: sticky;
+  /* Under the app bar, which is fixed: the search box and the button stay in reach while the list scrolls, above the rows' own layers. */
+  top: var(--app-shell-header-height, 56px);
+  z-index: 5;
   display: flex;
   gap: var(--mantine-spacing-xs);
   padding: 4px 0;
+  background: var(--mantine-color-body);
 }
 
 .button {
@@ -130,4 +135,12 @@
   border-color: var(--mantine-color-brand-filled);
   background: var(--mantine-color-brand-filled);
   color: var(--mantine-color-white);
+}
+
+/* A main act with nothing to show is greyed and not pressed. */
+.apply:disabled {
+  border-color: var(--credo-border-strong);
+  background: var(--credo-surface-sunken);
+  color: var(--credo-text-muted);
+  cursor: not-allowed;
 }

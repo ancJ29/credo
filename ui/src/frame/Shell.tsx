@@ -1,4 +1,4 @@
-import type { Language, TenantConfig } from '@credo/shared';
+import { avatarLetters, type Language, type TenantConfig } from '@credo/shared';
 import {
   ActionIcon,
   AppShell,
@@ -35,7 +35,13 @@ import { useIconSizes, useMatches } from '../useMatches';
 import { MenuSheet } from '../components/organisms/MenuSheet';
 import { type MenuPage, PAGES } from '../nav';
 import { BRAND_GRADIENT, MENU_GRADIENT } from '../design-system/appTheme';
-import { PHONE_ICON_SIZES, PRESS_QUERY, TABLET_QUERY, WEIGHTS } from '../design-system/tokens';
+import {
+  hashFrom,
+  PHONE_ICON_SIZES,
+  PRESS_QUERY,
+  TABLET_QUERY,
+  WEIGHTS,
+} from '../design-system/tokens';
 
 /** How many pages the phone's bar holds before More. */
 export const BAR_PAGES = 4;
@@ -128,15 +134,6 @@ export function HeaderBrand({
   );
 }
 
-/** A name's initials, up to two, for the user's mark in the header. */
-const initialsOf = (name: string) =>
-  name
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((word) => word.charAt(0))
-    .join('')
-    .toUpperCase();
-
 // The word under a page's icon in the phone's bar: a short one, since the page's own name may not fit under it.
 /** The phone's bottom bar, in px, drawn at this height at the normal text size. */
 const BAR_HEIGHT = 64;
@@ -217,10 +214,19 @@ export function Shell({
   const press = useMatches(null, PRESS_QUERY);
   const [sheetOpen, setSheetOpen] = useState(!!userMenuOpen);
   // A phone's header holds the mark alone: a long name would push the brand out.
+  const userTone = hashFrom(user);
   const userMark = (
     <>
-      <span className={head(classes.avatar, 'avatar')} aria-hidden>
-        {initialsOf(user)}
+      <span
+        className={head(classes.avatar, 'avatar')}
+        // The person's one letter on the tone every list gives them (F9, F11).
+        style={{
+          background: `var(--mantine-color-${userTone.color.replace('.', '-')})`,
+          color: userTone.ink,
+        }}
+        aria-hidden
+      >
+        {avatarLetters(user)}
       </span>
       <Text span inherit fw={WEIGHTS.emphasis} visibleFrom="sm">
         {user}

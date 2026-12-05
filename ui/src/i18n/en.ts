@@ -611,6 +611,7 @@ export const en = {
     filterButton: 'Filter',
     filterDrawerTitle: 'Filter staff',
     filterShow: 'Show {{count}} staff',
+    filterNone: 'No staff',
     filterMore: 'More',
     filterMoreSet: 'Filters set: {{count}}',
     filtersNone: 'No filters applied',

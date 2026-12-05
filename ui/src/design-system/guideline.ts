@@ -2033,7 +2033,7 @@ export const GUIDELINE: {
       ],
       decides: [],
       fixes: [
-        'Its tone: `hashFrom(value)`, a stable string hash picking one of twelve solid tones (two strong shades each of red, blue, yellow, green, orange and brown), so the same value is the same tone in every session and on every device.',
+        'Its tone: `hashFrom(value)`, a stable string hash picking one of twelve solid tones (a light shade with dark words and a deep one with white words of each of red, blue, yellow, green, orange and brown), so the same value is the same tone in every session and on every device.',
         'Its ink: white on the dark tones, the theme’s dark text on yellow.',
         'Its size: the small chip, so it fits a row’s one muted line; its word is never cut.',
         'Its missing value: none; a screen draws the italic placeholder instead.',
