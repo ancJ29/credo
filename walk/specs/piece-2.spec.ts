@@ -260,6 +260,9 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
   const title = (heading: string) => page.getByRole('heading', { level: 2, name: heading });
   const typed = (label: string, text: string) =>
     page.getByRole('textbox', { name: exactly(label) }).fill(text);
+  /** The drawer's main act, "Show N staff", N being whatever the draft keeps. */
+  const showStaffName = () =>
+    new RegExp(`^${words.staff.filterShow.replace('{{count}}', '\\d+')}$`);
   const press = (name: string) => page.getByRole('button', { name, exact: true }).click();
   /** A button of the open dialog: the page behind it may hold an act of the same name (the header's, in Vietnamese). */
   const pressInDialog = (name: string) =>
@@ -589,11 +592,11 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
     // 14. The list searched and filtered.
     await open(page, language, { path: '/staff' });
     if (width < WIDTHS.tablet) {
-      // On a phone the search is behind its icon, and the position is a chip with a sheet of its own, which applies a choice at once and closes (no "Done").
-      await press(words.staff.searchOpen);
+      // On a phone the search box is always on the line beside "Lọc", and the position is a section of the filter drawer: its radio is a draft until the main act ("Xem N nhân viên") applies it and closes the drawer.
       await typed(words.staff.search, 'phong');
-      await press(words.staff.filterPosition);
-      await page.getByRole('dialog').getByRole('radio', { name: 'Quản lý' }).click();
+      await press(words.staff.filterButton);
+      await page.getByRole('dialog').getByRole('radio', { name: 'Quản lý', exact: true }).click();
+      await page.getByRole('dialog').getByRole('button', { name: showStaffName() }).click();
       await expect(page.getByRole('dialog')).toHaveCount(0);
     } else {
       await typed(words.staff.search, 'phong');
@@ -621,8 +624,8 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
         .toString('utf8')
         .includes('"q":"phong"'),
     );
-    // On a phone the open search box took the title row, so the page has no heading to press: nothing is focused for the
-    // picture by leaving whichever element holds the focus (the search box, or the chip the sheet gave it back to).
+    // On a phone the title row is a title and its add act, so the page has no heading level 2 to press: nothing is focused for the
+    // picture by leaving whichever element holds the focus (the search box, or the button the drawer gave it back to).
     if (width < WIDTHS.tablet) {
       await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
     } else {
@@ -997,11 +1000,12 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
   await expect(title(words.staff.title)).toBeVisible();
   await at('staff-43-filtered');
 
-  // 45. A phone's department chip pressed: its sheet of one radio a department, each with its count, "all" first and
-  // "no department" last. Below 768 only: from a tablet up the department is a select on the line.
+  // 45. A phone's "Lọc" pressed: its drawer of one section a filter, the department's radios "all" first and
+  // "no department" last, the status last. Below 768 only: from a tablet up the department is a select on the line.
   if (width < WIDTHS.tablet) {
     await open(page, language, { path: '/staff' });
-    await press(words.staff.filterDepartment);
+    await press(words.staff.filterButton);
+    await expect(page.getByRole('dialog').getByText(words.staff.filterDrawerTitle)).toBeVisible();
     await expect(
       page.getByRole('dialog').getByRole('radio', { name: words.staff.noDepartment }),
     ).toBeVisible();
