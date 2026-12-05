@@ -691,6 +691,79 @@ describe('what a person did', () => {
     expect(ownLineOf(entry('employee.passkeyRename', memo), viewer)).toBeNull();
   });
 
+  it('names the record an act was on by its code, to a viewer who may open the orders’ pages, read from the memo as saved and else as it was', () => {
+    const office = { ...viewer, office: true };
+    const day = '2026-11-04';
+    const line = (
+      action: string,
+      record: unknown,
+      id = 'rec-1',
+      side: 'after' | 'before' = 'after',
+    ) =>
+      ownLineOf(entry(action, { by: 'Lan', before: null, after: null, [side]: record }, id), office)
+        ?.ref;
+
+    expect(line('order.confirm', { number: 'DH-1', day })).toEqual({
+      kind: 'order',
+      id: 'rec-1',
+      code: 'DH-1',
+      day,
+    });
+    expect(line('delivery.deliver', { number: 'GH-2', day })).toEqual({
+      kind: 'delivery',
+      id: 'rec-1',
+      code: 'GH-2',
+      day,
+    });
+    expect(line('customer.save', { code: 'KH-3' })).toEqual({
+      kind: 'customer',
+      id: 'rec-1',
+      code: 'KH-3',
+    });
+    expect(line('product.create', { code: 'SP-4' }, 'rec-2', 'before')).toEqual({
+      kind: 'product',
+      id: 'rec-2',
+      code: 'SP-4',
+    });
+    expect(line('reconciliation.close', { day, driver: { id: 'd1', code: 'TX-5' } })).toEqual({
+      kind: 'driverDay',
+      id: 'd1',
+      code: 'TX-5',
+      day,
+    });
+    expect(
+      ownHistoryReplySchema.safeParse({
+        lines: [
+          ownLineOf(
+            entry('order.confirm', { ...memo, after: { number: 'DH-1', day } }, 'rec-1'),
+            office,
+          ),
+        ],
+        next: null,
+      }).success,
+    ).toBe(true);
+  });
+
+  it('gives the act alone where the viewer may not open the pages, there is no target, or the memo holds no code', () => {
+    const office = { ...viewer, office: true };
+    const day = '2026-11-04';
+    const withMemo = (action: string, after: unknown, target: string | null = 'rec-1') =>
+      ownLineOf(entry(action, { ...memo, after }, target), office);
+
+    expect(
+      ownLineOf(
+        entry('order.confirm', { ...memo, after: { number: 'DH-1', day } }, 'rec-1'),
+        viewer,
+      ),
+    ).not.toHaveProperty('ref');
+    expect(withMemo('order.confirm', { number: 'DH-1', day }, null)).not.toHaveProperty('ref');
+    expect(withMemo('customer.save', { name: 'no code' })).not.toHaveProperty('ref');
+    expect(withMemo('order.confirm', { number: 'DH-1' })).not.toHaveProperty('ref');
+    expect(withMemo('order.confirm', { day })).not.toHaveProperty('ref');
+    expect(withMemo('reconciliation.close', { day })).not.toHaveProperty('ref');
+    expect(withMemo('staff.setup', { code: 'x' })).not.toHaveProperty('ref');
+  });
+
   it('drops a refused attempt and a memo in no known shape', () => {
     expect(ownLineOf(entry('customer.save', { ...memo, outcome: 'refused' }), viewer)).toBeNull();
     expect(ownLineOf(entry('customer.save', 'odd'), viewer)).toBeNull();
