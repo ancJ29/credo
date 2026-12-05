@@ -12,7 +12,7 @@ import { Fragment, type ReactNode } from 'react';
 import { ICON_SIZES, PHONE_QUERY, ROLES, TYPE } from '../../design-system/tokens';
 import { useMatches } from '../../useMatches';
 
-/** The kinds of act, one icon each. */
+// The kinds of act, one icon each.
 export type ActKind = 'order' | 'delivery' | 'customer' | 'product' | 'person' | 'key' | 'setting';
 
 const ICONS: Record<ActKind, typeof IconUser> = {

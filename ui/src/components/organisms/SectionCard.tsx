@@ -2,7 +2,7 @@ import { Paper, Stack, Title } from '@mantine/core';
 import type { ReactNode } from 'react';
 import { PHONE_QUERY, TOKENS, TYPE } from '../../design-system/tokens';
 import { useMatches } from '../../useMatches';
-import { Fold } from '../molecules/Fold';
+import { SectionFold } from '../atoms/SectionFold';
 import { SectionTitle } from '../molecules/SectionTitle';
 
 /** A bordered block: a section title over what it holds. No edit mode. Given `record`, the section is one of a record’s page: on a phone it is drawn plain, its title in small grey capitals over what it holds with no border, tile or padding box; from 768 it is the card. Given `plain`, it is drawn so at every width, for a section that already sits inside a frame of its own (a fold), so the frames are not nested. Given `collapsible`, on a phone its title row is a press of 44 px that opens and closes what it holds, closed when the page opens, and `open` holds it open (while the record is edited, with no arrow); the rows are one ruled list with no gap, each title in sentence case (`TYPE.rowTitle`) over an optional grey `summary` of what it holds while folded (italic with `summaryEmpty`); `bare` draws the section with no title and no fold, open, where the tab already names it; a tablet and a PC are unchanged. */
@@ -40,7 +40,7 @@ export function SectionCard({
     }
     return (
       <Stack component="section" gap={0}>
-        <Fold
+        <SectionFold
           title={title}
           titleProps={TYPE.rowTitle}
           open={open}
@@ -51,7 +51,7 @@ export function SectionCard({
           <Stack gap="xs" pt="xs" pb="md">
             {children}
           </Stack>
-        </Fold>
+        </SectionFold>
       </Stack>
     );
   }

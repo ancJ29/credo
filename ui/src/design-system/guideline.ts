@@ -2197,6 +2197,76 @@ export const GUIDELINE: {
       followed: 'yes',
     },
     {
+      part: 'SectionFold',
+      takes: [
+        { prop: 'title', is: 'content', line: 'The section’s name, shown on its press.' },
+        { prop: 'icon', is: 'content', line: 'A mark before the name, where the section has one.' },
+        {
+          prop: 'titleProps',
+          is: 'content',
+          line: 'The name’s look, given by the card that draws it.',
+        },
+        {
+          prop: 'danger',
+          is: 'meaning',
+          line: 'The section is a danger: its name is drawn in the danger tone.',
+        },
+        {
+          prop: 'open',
+          is: 'meaning',
+          line: 'Held open while the record is edited: no arrow, no press.',
+        },
+        {
+          prop: 'line',
+          is: 'content',
+          line: 'A grey line under the name of what the section holds, while it is folded.',
+        },
+        {
+          prop: 'lineEmpty',
+          is: 'meaning',
+          line: 'The line says there is nothing: drawn in italic.',
+        },
+        {
+          prop: 'ruled',
+          is: 'meaning',
+          line: 'The section is a row of a list: a thin line under it.',
+        },
+        { prop: 'children', is: 'content', line: 'What is inside, kept mounted while closed.' },
+      ],
+      decides: [],
+      fixes: [
+        'Its press: the whole row, 44 px tall at least, with a chevron at the end that turns when it is open.',
+        'Its line: one grey line under the name, cut with an ellipsis.',
+      ],
+      states: [
+        { name: 'Closed, on a phone', line: 'The name over its grey line, a chevron at the end.' },
+        { name: 'Held open, on a phone', line: 'The name alone, no chevron, the contents shown.' },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/components/atoms/SectionFold.test.tsx' },
+      followed: 'yes',
+    },
+    {
+      part: 'RecordCode',
+      takes: [
+        { prop: 'code', is: 'content', line: 'The record’s code.' },
+        {
+          prop: 'to',
+          is: 'content',
+          line: 'The record’s page inside the app; none draws the code alone.',
+        },
+      ],
+      decides: [{ what: 'The code’s style.', from: [{ table: 'TYPE', key: 'bodyStrong' }] }],
+      fixes: ['Its face: the code face, a link where it has an address.'],
+      states: [
+        { name: 'A link', line: 'The code as a link.' },
+        { name: 'The code alone', line: 'The code as text.' },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/components/atoms/RecordCode.test.tsx' },
+      followed: 'yes',
+    },
+    {
       part: 'IconAction',
       takes: [
         {

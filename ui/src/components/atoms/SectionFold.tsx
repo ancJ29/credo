@@ -1,14 +1,14 @@
 import { Box, Collapse, Group, Text, Title, UnstyledButton, type TitleProps } from '@mantine/core';
 import { IconChevronDown } from '@tabler/icons-react';
 import { useId, useState, type ReactNode } from 'react';
-import { ICON_SIZES } from '../../design-system/tokens';
+import { ICON_SIZES, TONES } from '../../design-system/tokens';
 
-/** A phone's collapsible section: its head is one press (the whole row, 44 px tall at least) of the title, an optional icon before it and a chevron at the row's end that turns when it is open; the press holds `aria-expanded` and `aria-controls`. It opens closed, and `open` forces it open (while the record is edited, so every box and its error is seen); a section held open is a plain title with no arrow and no press; the leave of that returns it to what the person last chose. `line` is a grey second line under the title while it is folded (what the section holds), in italic with `lineEmpty` and cut to one line with an ellipsis; `ruled` makes the section a row of a list, a thin line under it across its full width. What it holds is kept mounted while closed. */
-export function Fold({
+/** A phone's collapsible section: its head is one press (the whole row, 44 px tall at least) of the title, an optional icon before it and a chevron at the row's end that turns when it is open; the press holds `aria-expanded` and `aria-controls`. It opens closed, and `danger` draws the title in the danger tone, `open` forces it open (while the record is edited, so every box and its error is seen); a section held open is a plain title with no arrow and no press; the leave of that returns it to what the person last chose. `line` is a grey second line under the title while it is folded (what the section holds), in italic with `lineEmpty` and cut to one line with an ellipsis; `ruled` makes the section a row of a list, a thin line under it across its full width. What it holds is kept mounted while closed. */
+export function SectionFold({
   title,
   icon,
   titleProps,
-  color,
+  danger,
   open,
   line,
   lineEmpty,
@@ -18,7 +18,7 @@ export function Fold({
   title: string;
   icon?: ReactNode;
   titleProps: TitleProps;
-  color?: string;
+  danger?: boolean;
   open?: boolean;
   line?: string;
   lineEmpty?: boolean;
@@ -37,7 +37,7 @@ export function Fold({
   );
   return (
     <Box style={ruled ? { borderBottom: '1px solid var(--credo-border)' } : undefined}>
-      <Title order={3} c={color} {...titleProps}>
+      <Title order={3} c={danger ? TONES.danger : undefined} {...titleProps}>
         {held ? (
           <span style={{ display: 'flex', alignItems: 'center', minHeight: 44 }}>{head}</span>
         ) : (
