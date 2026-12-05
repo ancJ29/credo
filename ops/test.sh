@@ -4584,6 +4584,49 @@ check "6: no write since c-storage started: the line says so with its start time
 check "  the status is read with the internal key in curl's config, never in an argument" "yes 0" \
   "$(grep -q 'X-Internal-Access-Key: a' "$NS/curl.config" && echo yes || echo no) $(grep -c "$(sed -n 's/^INTERNAL_ACCESS_KEY=//p' "$NS/etc/keys.env")" "$NS/curl.args" || true)"
 
+# later 5 of the 2026-12-05 evening review: no stop during a release. ops/release.sh keeps /run/credo-release on the box from before
+# c-storage restarts to its end; the stop refuses while that file is under 30 minutes old, naming the release, and ignores an older one.
+ago() { TZ=UTC date -u -d "$1 minutes ago" +%Y%m%d%H%M 2>/dev/null || TZ=UTC date -u -v-"$1"M +%Y%m%d%H%M; }
+ns_fresh
+ns_status 30
+ns_listing 1 1
+rm -f "$NS/release"
+touch "$NS/release"
+ns_run "$OPS_DIR/night-stop.sh" NIGHT_RELEASE="$NS/release"
+check "later 5: a release's marker made just now refuses the stop, naming the release: no power-off, nothing read, exit 1" "1 1 gone 0 0" \
+  "$NS_RC $(ns_has 'night-stop: refused: a release is running on this box') $(file_state "$NS/poweroff") $(ns_calls curl.args) $(ns_calls aws.calls)"
+check "  the refusal is kept on the system disk for the check" 1 "$(grep -c 'night-stop: refused: a release is running on this box' "$NS/last")"
+ns_fresh
+ns_status 30
+ns_listing 1 1
+TZ=UTC touch -t "$(ago 29)" "$NS/release"
+ns_run "$OPS_DIR/night-stop.sh" NIGHT_RELEASE="$NS/release"
+check "  a marker 29 minutes old still refuses" "1 gone" "$NS_RC $(file_state "$NS/poweroff")"
+ns_fresh
+ns_status 30
+ns_listing 1 1
+TZ=UTC touch -t "$(ago 120)" "$NS/release"
+ns_run "$OPS_DIR/night-stop.sh" NIGHT_RELEASE="$NS/release"
+check "  a marker two hours old (a release that died) is not held to: proved and powered off, exit 0" "0 1 there" \
+  "$NS_RC $(ns_has 'night-stop: proved') $(file_state "$NS/poweroff")"
+rm -f "$NS/release"
+
+# release_marker_guard <release.sh>: the marker is written before anything reaches c-storage's restart, and every end removes it
+# shellcheck disable=SC2016 # the script's source text is searched, not expanded
+release_marker_guard() {
+  need "$1" "^box 'sudo touch /run/credo-release'" "the release does not write /run/credo-release on the box"
+  first_before "$1" "^box 'sudo touch /run/credo-release'" "sudo systemctl daemon-reload && sudo systemctl enable c-storage" "the release's marker is written after c-storage is restarted"
+  first_before "$1" "^box 'sudo touch /run/credo-release'" '^step "the binary and the unit, sent"' "the release's marker is written after the first byte is sent"
+  awk '/^cleanup_extra\(\) \{/ {on = 1} on && /sudo rm -f \/run\/credo-release/ {found = 1} on && /^\}/ {on = 0} END {exit !found}' "$1" || die "cleanup_extra, which runs on every end, does not remove /run/credo-release"
+}
+passes "the release writes its marker on the box before c-storage restarts, and every end removes it (later 5)" release_marker_guard "$OPS_DIR/release.sh"
+refuses "  a release that never writes the marker is refused (later 5)" "does not write /run/credo-release" \
+  release_marker_guard "$(mutated release-nomark.sh "/^box 'sudo touch \/run\/credo-release'/d" "$OPS_DIR/release.sh")"
+refuses "  a release that writes it after the restart is refused (later 5)" "after c-storage is restarted" \
+  release_marker_guard "$(mutated release-latemark.sh "/^box 'sudo touch \/run\/credo-release'/d; s#^step \"/health names the commit\"#box 'sudo touch /run/credo-release'\n&#" "$OPS_DIR/release.sh")"
+refuses "  a release that leaves the marker standing at its end is refused (later 5)" "does not remove /run/credo-release" \
+  release_marker_guard "$(mutated release-keepmark.sh 's#sudo rm -f /run/credo-release#true#' "$OPS_DIR/release.sh")"
+
 echo "== ops/night.sh run whole, on stand-ins for aws and ssh (cases 7 to 11 of docs/plans/2026-11-18-ridge-night-stop.md: ridge alone, the proof over the tunnel, the box read stopped, a start only for a stopped box and /health before green)"
 # The stand-ins on top of the base ones: aws answers a box's state from a file and counts the starts and the waits; ssh answers the
 # script the stop sends (`sudo bash -s`) with a canned proof line, powering the stand-in box off (its state file) when it is proved,

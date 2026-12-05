@@ -26,6 +26,8 @@
 #   installed beside c-storage's unit, and the timer is switched on when the stack's NightStop output reads on and off otherwise
 #   (lib.sh's night_action), so a push that lands before the stack run ships the timer off. A failure there ends the run red
 #   naming that half, with c-storage and the log released and running as they are.
+#   The release keeps a marker on the box, /run/credo-release, from before c-storage is restarted to its end, green or red (ops/night-stop.sh
+#   refuses to stop the box while it stands and is under 30 minutes old).
 # Needs `make box` in services/c-storage (the plan's step 6): it writes dist/c-storage stamped with the commit.
 # Expected length: about 4 minutes by hand (the gate and the build), under a minute in the job.
 set -euo pipefail
@@ -65,8 +67,13 @@ log_start release "$ENVNAME$([ "$BOX_WANTED" = home ] || echo "-$BOX_WANTED")"
 mkwork
 real_ok "$ENVNAME" "it ships main's commits alone, never backwards, above the box's floor"
 
+# release_marked: set once the release's marker is on the box (below); cleanup_extra removes it on every end, green or red
+release_marked=''
 cleanup_extra() {
   git -C "$REPO_DIR" worktree remove --force "$WORK/src" >/dev/null 2>&1 || true
+  if [ -n "$release_marked" ] && [ "${box_ready:-0}" = 1 ]; then
+    box 'sudo rm -f /run/credo-release' || echo "the release's marker /run/credo-release could not be removed; the night stop stops honouring it after 30 minutes"
+  fi
 }
 
 step "the commit, which main must hold"
@@ -109,6 +116,12 @@ if superseded "$ENVNAME" "$sha" box curl -fsS -m 5 "http://$BOX_LISTEN_ADDR:$BOX
   if [ -n "${GITHUB_OUTPUT:-}" ]; then echo superseded=true >>"$GITHUB_OUTPUT"; fi
   exit 0
 fi
+
+# The release's marker on the box: /run/credo-release (a tmpfs, gone at boot), written before anything is sent and so before c-storage
+# is restarted, removed by cleanup_extra on every end, green or red. ops/night-stop.sh refuses to stop the box while it is under
+# 30 minutes old, so a push released just before 22:00 is never cut off by the night's stop (a release takes under 10 minutes).
+box 'sudo touch /run/credo-release' || die "the release's marker /run/credo-release could not be written on the box"
+release_marked=1
 
 step "the box's disk, memory and swap, read first"
 box_floor
