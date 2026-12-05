@@ -2033,7 +2033,7 @@ export const GUIDELINE: {
         {
           prop: 'letters',
           is: 'content',
-          line: 'The letters drawn when there is no photo, one or two.',
+          line: 'The letter drawn when there is no photo: the first letter of the given name, the name’s last word.',
         },
         {
           prop: 'photo',
@@ -2064,7 +2064,7 @@ export const GUIDELINE: {
         { what: 'The size of the camera’s icon.', from: [{ table: 'ICON_SIZES', key: 'inline' }] },
       ],
       fixes: [
-        'Its tone: made from the name, so a person keeps theirs.',
+        'Its tone: a strong solid colour with a white letter, picked from the name, so a person keeps theirs; never a pale tint.',
         'Its corners: square with a soft corner on the page, round in a row.',
         'Its place in the reading: its letters are a mark beside the name, which a reader of the screen skips; its photo is named by the person.',
         'Its camera: a round button at the bottom corner in the default look, named for what it does in the language shown, drawn only where an act is given.',
@@ -2072,12 +2072,12 @@ export const GUIDELINE: {
       states: [
         { name: 'A photo', line: 'The photo, at each place.' },
         {
-          name: 'Two letters',
-          line: 'The first letter of the first word and of the last word on a tone, at each place.',
+          name: 'One letter',
+          line: 'The first letter of the given name, the last word of the name, white on a strong solid tone, at each place.',
         },
         {
-          name: 'One letter',
-          line: 'One letter on a tone, for a name of one word, at each place.',
+          name: 'A name of one word',
+          line: 'The first letter of that word on a tone, at each place.',
         },
         { name: 'A camera', line: 'The photo with the camera at its corner, a press changing it.' },
       ],
