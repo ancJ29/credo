@@ -393,6 +393,22 @@ describe('A person’s own acts are what they did, newest first, each with what 
     for (const value of ['Acme', 'Else', 'EMP-7']) expect(text).not.toContain(value);
   });
 
+  it('names the record an act was on by its code, to whoever may see orders and to no one else, never a name or a value', async () => {
+    const { t, clerk } = await clerkSetup();
+    const reader = await t.staff('READER', { own: { 'staff.canView': true } });
+
+    const seen = await own(t.rootCall, clerk.employee.id);
+    const unseen = await own(reader.call, clerk.employee.id);
+
+    expect(seen.lines.find((line) => line.action === 'customer.save')?.ref).toMatchObject({
+      kind: 'customer',
+      code: 'KH-1',
+    });
+    expect(unseen.lines.map((line) => line.action)).toEqual(['employee.create', 'customer.save']);
+    for (const line of unseen.lines) expect(line).not.toHaveProperty('ref');
+    expect(JSON.stringify(seen)).not.toContain('Acme');
+  });
+
   it('never reads another person’s acts, nor the root’s', async () => {
     const { t, person, clerk } = await clerkSetup();
 

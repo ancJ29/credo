@@ -1203,7 +1203,7 @@ export const ENTRIES: Entry[] = [
     name: 'FieldLabel',
     kind: 'Text',
     description:
-      "A label in small capitals, bold and spaced: the legacy's field and section label.",
+      "A label in small capitals, bold and spaced: the legacy's field and section label. On a phone it is 14 px grey in sentence case.",
     props: 'children: string',
     useWhen: ['A small capitalised label sits over a field or a value in a form.'],
     dontUseWhen: [
@@ -1384,7 +1384,7 @@ export const ENTRIES: Entry[] = [
     name: 'Tag',
     kind: 'Marks',
     description:
-      'A word beside a name or in a row, drawn light at the chip’s size: in the brand’s tone, or in the tone of its meaning (danger, success, warning or info). It is never cut: its word stays whole and a row that is too tight wraps it.',
+      'A word beside a name or in a row, drawn light at the chip’s size (plain case on a phone, small capitals from 768): in the brand’s tone, or in the tone of its meaning (danger, success, warning or info). It is never cut: its word stays whole and a row that is too tight wraps it.',
     props: "meaning?: 'brand' | 'danger' | 'success' | 'warning' | 'info' · children: string",
     useWhen: [
       'A word marks a person or a setting, as a colleague’s “you” or a permission that is custom.',
@@ -1488,7 +1488,7 @@ export const ENTRIES: Entry[] = [
     name: 'Fold',
     kind: 'Forms',
     description:
-      'A folded block, closed until a press opens it: its title, which names the press, and, where it is given, a grey line naming what it holds, which describes it, over what is inside. In a ruled row it is a section of a record on a phone; held open it is a plain title.',
+      "A folded block, closed until a press opens it: its title, which names the press, and, where it is given, a grey line naming what it holds, which describes it, over what is inside. The press is the whole head (44 px tall at least) with a chevron at its end that turns when it is open; it holds `aria-expanded` and `aria-controls`. The line stays under the title while open, so the head does not shrink under the finger. What is inside is hidden from the keyboard and the reader while closed; with Mantine 9's `Collapse` it stays in the tree, hidden in a React `Activity`, so its state is kept and its effects stop: a part inside that loads its own data waits for the first opening. `titleProps` sets the title's text style (a section's row title) and `danger` draws it in the danger tone; `lineEmpty` sets the line in italic (nothing held); `ruled` makes the fold a row of a list, a thin line under it across its full width, with no frame of its own; `open` forces it open while the screen needs every box seen (an edited record), shown as a plain title with no arrow, no press and no line, and the leave of that returns it to what the person last chose; `startOpen` opens it as it is first drawn.",
     props:
       'title: string · line?: string · lineEmpty?: boolean · titleProps?: TextProps · danger?: boolean · open?: boolean · startOpen?: boolean · ruled?: boolean · children: ReactNode',
     useWhen: [
@@ -1500,6 +1500,23 @@ export const ENTRIES: Entry[] = [
     ],
     instead: 'SectionCard',
     states: FoldStates,
+  },
+  {
+    group: 'Atoms',
+    name: 'RecordCode',
+    kind: 'Marks',
+    description:
+      "A record's code as people read it (an order's number, a customer's code) in the code face, the link to the record's page inside the app where there is one, else the code alone. Where a finger presses (a phone and a tablet) the link is a press of 44 px, its extra height padding that a margin of the same size takes back, so the words stay where they are.",
+    props: 'code: string · to?: string',
+    useWhen: [
+      'A record’s code is shown in a line, and a person may open the record’s page from it.',
+    ],
+    dontUseWhen: ['A word beside a name: that is Tag’s.'],
+    instead: 'Tag',
+    states: [
+      { name: 'A link', node: <RecordCode code="DH-00012" to="/orders/2027-02-13/1" /> },
+      { name: 'The code alone', node: <RecordCode code="DH-00012" /> },
+    ],
   },
   {
     group: 'Atoms',
@@ -1522,7 +1539,7 @@ export const ENTRIES: Entry[] = [
     name: 'PermissionChoice',
     kind: 'Forms',
     description:
-      'The three choices of one permission: follow the units above, allow, refuse. The chosen one is filled (green for allow, grey otherwise), its text at the small body size, every segment 44 px tall below 1200, and the whole width of the block it is put in (the row gives it a fixed column on a PC and the full width under the label on a phone). It holds nothing: the screen says which is chosen.',
+      'The three choices of one permission: follow the units above, allow, refuse. The chosen one is filled by hand only: green for allow, dark grey for refuse; the default (follow) is drawn pale, light grey with dark words, so a choice made by hand stands out on a page of defaults. Its text at the small body size, every segment 44 px tall below 1200, and the whole width of the block it is put in (the row gives it a fixed column on a PC and the full width under the label on a phone). It holds nothing: the screen says which is chosen.',
     props:
       'label: string · value: Decision · words: Record<Decision, string> · onChange: (value: Decision) => void',
     useWhen: [
@@ -2050,7 +2067,7 @@ export const ENTRIES: Entry[] = [
     name: 'SectionCard',
     kind: 'Cards',
     description:
-      'A bordered block: a section title over what it holds. No edit mode. Given `record`, the section is one of a record’s page: on a phone it is drawn plain, its title in small grey capitals over what it holds with no border, tile or padding box; from 768 it is the card. Given `plain`, it is drawn so at every width, for a section that already sits inside a frame of its own (a fold), so the frames are not nested. Given `collapsible`, on a phone its title row is a press of 44 px that opens and closes what it holds, closed when the page opens, and `open` holds it open (while the record is edited, with no arrow). The folded rows are one ruled list, edge to edge with a thin line between them and no gap; each title is in sentence case at 16 px, over an optional grey `summary` of what it holds (in italic with `summaryEmpty`, cut with an ellipsis); `bare` draws the section open with no title and no fold, where the tab already names it. A tablet and a PC are unchanged.',
+      'A bordered block: a section title over what it holds. No edit mode. Given `record`, the section is one of a record’s page: on a phone it is drawn plain, its title in small grey capitals over what it holds with no border, tile or padding box; from 768 it is the card. Given `plain`, it is drawn so at every width, for a section that already sits inside a frame of its own (a fold), so the frames are not nested. Given `collapsible`, on a phone its title row is a press of 44 px that opens and closes what it holds, closed when the page opens, and `open` holds it open (while the record is edited, with no arrow); the rows are one ruled list with no gap, each title in sentence case (`TYPE.rowTitle`) over an optional grey `summary` of what it holds while folded (italic with `summaryEmpty`); `bare` draws the section with no title and no fold, open, where the tab already names it; a tablet and a PC are unchanged.',
     props:
       'icon: ReactNode · title: string · children: ReactNode · record?: boolean · plain?: boolean · collapsible?: boolean · open?: boolean · summary?: string · summaryEmpty?: boolean · bare?: boolean',
     useWhen: ['A signed-in page groups its fields or details in a block with a title.'],
@@ -2100,7 +2117,7 @@ export const ENTRIES: Entry[] = [
     name: 'DangerZone',
     kind: 'Cards',
     description:
-      "The card of a record's dangerous acts: a card in the danger tone's light tint with a danger border, its title in capitals beside a warning triangle, and each act a bold title over a caption line with a framed icon button at the right, named by the title; the rows are parted by a dashed line. The buttons are not red: red is a delete's last step. Given `collapsible`, on a phone the card goes: the zone is the page's last row in red words, folded when the page opens; opened, each act is a whole-row press in red words with its reason line in grey, as the list's ⋯ sheet draws a red act.",
+      "The card of a record's dangerous acts: a card in the danger tone's light tint with a danger border, its title in capitals beside a warning triangle, and each act a bold title over a caption line with a framed icon button at the right, named by the title; the rows are parted by a dashed line. The buttons are not red: red is a delete's last step. Given `collapsible`, on a phone the card goes: the zone is the page's last row, its title in red words with a chevron at the end (one press of 44 px, folded when the page opens), and opened each act is a whole-row press in red words (icon and title, the reason line in grey under them) as the list's ⋯ sheet draws a red act; a tablet and a PC are unchanged.",
     props: 'rows: DangerRow[] · collapsible?: boolean',
     useWhen: ['A record’s page gathers the acts that lock it out or remove it, in one place.'],
     dontUseWhen: [
@@ -2457,7 +2474,7 @@ export const ENTRIES: Entry[] = [
     name: 'PageTabs',
     kind: 'Navigation',
     description:
-      'The tabs of one page: a line of tab names over the open tab’s panel. Only the open panel is drawn, so what a panel reads, it reads when its tab opens; on a phone the names scroll sideways. It holds nothing: the screen says which tab is open.',
+      'The tabs of one page: a line of tab names over the open tab’s panel. Only the open panel is drawn, so what a panel reads, it reads when its tab opens; on a phone the names scroll sideways. On a phone the panel starts 8 px under the names, so a ruled list of rows sits close to them. It holds nothing: the screen says which tab is open.',
     props: 'tabs: readonly PageTab[] · value: string · onChange: (value: string) => void',
     useWhen: ['A record’s page holds more than its profile: sign-in, permissions, history.'],
     dontUseWhen: [

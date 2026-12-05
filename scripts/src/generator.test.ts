@@ -2,6 +2,10 @@ import { createHash } from 'node:crypto';
 import { buildApp } from '@credo/bff';
 import { joinByLink } from '@credo/bff/tests/join';
 import {
+  type ActivityClient,
+  type ActivityEntry,
+  ACTIONS,
+  OWN_ACTIONS,
   addDays,
   AUTH_HEADER,
   CLIENT_HEADER,
@@ -332,6 +336,66 @@ describe('the demo generator', () => {
         .sort((a, b) => b.madeAt - a.madeAt)
         .map((client) => ({ ...client, link: clientLinkPath(client.code), box: 'home' })),
     );
+  });
+
+  it('The demo environment’s history is written to the audit service over what the generator made: two weeks of acts in batches, each on a record or person the stack holds, only the acts that exist, and the week’s orders and deliveries by their numbers', async () => {
+    const { storage } = memoryStorage();
+    const batches: ActivityEntry[][] = [];
+    const none = () => Promise.resolve({ entries: [], next: null });
+    const activity: ActivityClient = {
+      mintToken: () => Promise.resolve('token'),
+      readTarget: none,
+      readActor: none,
+      log: (entries) => {
+        batches.push(entries);
+        return Promise.resolve();
+      },
+    };
+    const { code } = await seedClient(
+      storage,
+      'walk-log',
+      undefined,
+      undefined,
+      FORGETTING_SINK,
+      DEMO_MORE_EMPLOYEES,
+      activity,
+    );
+
+    const entries = batches.flat();
+    expect(batches.length).toBeGreaterThan(0);
+    for (const batch of batches) expect(batch.length).toBeLessThanOrEqual(200);
+    expect(entries.length).toBeGreaterThan(100);
+    // oldest first, the order the log is written in; every act one the log knows, the person's own
+    const times = entries.map((entry) => Date.parse(entry.timestamp));
+    expect(times).toEqual([...times].sort((a, b) => a - b));
+    const own = new Set<string>(OWN_ACTIONS);
+    for (const entry of entries) {
+      expect(Object.keys(ACTIONS)).toContain(entry.action);
+      expect(own.has(entry.action), entry.action).toBe(true);
+      expect(entry.memo).toMatchObject({ outcome: 'saved' });
+    }
+    // two weeks of the kinds a person sees: orders made and sent, deliveries, lists, people, settings
+    const kinds = new Set(entries.map((entry) => entry.action));
+    for (const kind of [
+      'order.create',
+      'order.confirm',
+      'order.cancel',
+      'delivery.photo',
+      'delivery.deliver',
+      'customer.save',
+      'product.save',
+      'employee.create',
+      'employee.save',
+      'reconciliation.close',
+      'config.save',
+    ])
+      expect(kinds.has(kind as ActivityEntry['action']), kind).toBe(true);
+    // an order's line carries its number and day, which the page names it by
+    const order = entries.find((entry) => entry.action === 'order.create');
+    expect(order?.memo.after).toMatchObject({ number: DEMO_ORDERS[0]?.number });
+    expect(entries.every((entry) => entry.clientId === entries[0]?.clientId)).toBe(true);
+    // the log is written over the client the stack made, and no other
+    expect(code).toBe('walk-log');
   });
 
   it('The demo environment’s thirty more people are added after the data set’s own, through the same routes: listed with their units, locked ones locked, none in a unit where they have none; a client made with none holds the 8', async () => {

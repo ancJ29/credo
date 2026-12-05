@@ -4,6 +4,10 @@ import { draw } from '../../../tests/render';
 import { atWidth } from '../../../tests/width';
 import { RecordCode } from './RecordCode';
 
+function code(to?: string) {
+  draw(<RecordCode code="DH-00012" to={to} />);
+}
+
 describe('RecordCode', () => {
   it('draws the code alone where there is no page, and as a link where there is one', () => {
     const none = draw(<RecordCode code="DH-00016" />);
@@ -28,5 +32,16 @@ describe('RecordCode', () => {
     atWidth('wide');
     draw(<RecordCode code="DH-00016" to="/orders/16" />);
     expect(screen.getByRole('link').style.minHeight).toBe('');
+  });
+
+  it('is a link to the record’s page where it has an address', () => {
+    code('/orders/1');
+    expect(screen.getByRole('link', { name: 'DH-00012' }).getAttribute('href')).toBe('/orders/1');
+  });
+
+  it('is the code alone, no link, where it has none', () => {
+    code();
+    expect(screen.getByText('DH-00012')).toBeTruthy();
+    expect(screen.queryByRole('link')).toBeNull();
   });
 });

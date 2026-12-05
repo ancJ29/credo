@@ -24,6 +24,22 @@ const each = (props: Partial<Parameters<typeof PermissionEditor>[0]> = {}) => {
 };
 
 describe('PermissionEditor', () => {
+  it('given an area draws the choices of that area alone, with no heading over them', () => {
+    each({ area: 'staff' });
+
+    const names = screen
+      .getAllByRole('radiogroup')
+      .map((group) => group.getAttribute('aria-label') ?? group.getAttribute('aria-labelledby'));
+    expect(names.length).toBeGreaterThan(0);
+    expect(
+      screen.getByRole('radiogroup', { name: `Person: ${words.permissions.staff_canView}` }),
+    ).toBeTruthy();
+    expect(
+      screen.queryByRole('radiogroup', { name: `Person: ${words.permissions.orders_canView}` }),
+    ).toBeNull();
+    expect(screen.queryByRole('heading')).toBeNull();
+  });
+
   it('in allow mode draws a tick for each permission, ticked where the layer allows it, and puts a tick into the layer', async () => {
     const onChange = vi.fn();
     draw(

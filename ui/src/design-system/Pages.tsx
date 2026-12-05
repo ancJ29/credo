@@ -1146,7 +1146,7 @@ function RecordPage({ state }: { state: 'read' | 'editing' | 'lost' | 'phone' })
             title={t('person.contacts')}
             summary={phone}
           >
-            {field(t('person.phone'), phone, 'phone', lost ? '0903 111 999' : undefined)}
+            {field(t('person.phone'), phone, 'phone')}
           </SectionCard>
           <SectionCard
             record
