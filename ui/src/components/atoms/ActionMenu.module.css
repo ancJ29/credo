@@ -1,0 +1,22 @@
+/* The act sheet is a column as tall as its rows, never over nine tenths of the screen, as the other sheets are: the handle and the head stay, the rows scroll. */
+.content {
+  display: flex;
+  flex-direction: column;
+  max-height: 90%;
+  border-radius: var(--mantine-radius-lg) var(--mantine-radius-lg) 0 0;
+}
+
+.body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 0 0 var(--mantine-spacing-md);
+}
+
+/* The sheet's grab strip is the shared handle's, drawn as it is. */
+.handle {
+  composes: handle from './SheetHandle.module.css';
+}
+
+.grip {
+  composes: grip from './SheetHandle.module.css';
+}

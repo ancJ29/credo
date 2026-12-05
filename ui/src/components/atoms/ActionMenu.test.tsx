@@ -1,9 +1,12 @@
+import { IconTrash } from '@tabler/icons-react';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { draw } from '../../../tests/render';
 import { atWidth } from '../../../tests/width';
-import { TONES } from '../../design-system/tokens';
+import { TOKENS, TONES } from '../../design-system/tokens';
+import { DICTIONARIES } from '../../i18n';
+import { pointer } from '../../../tests/pointer';
 import { ActionMenu } from './ActionMenu';
 import { drawInFrame } from '../../../tests/frame';
 
@@ -151,6 +154,32 @@ describe('ActionMenu', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 
+  it('review suggestion 4: the phone’s sheet is dressed as the other sheets: a grab handle a pull down closes, the name in bold as the title, and a close', async () => {
+    atWidth('phone');
+    draw(<ActionMenu label="Row menu" acts={[{ label: 'Rename', onClick: vi.fn() }]} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Row menu' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Row menu' });
+    const sheet = within(dialog);
+
+    expect(sheet.getByText('Row menu').style.fontWeight).toBe(
+      String(TOKENS.dialogTitle.fontWeight),
+    );
+    expect(sheet.getByRole('button', { name: DICTIONARIES.en.parts.close })).toBeDefined();
+    const handle = sheet.getByTestId('picker-handle');
+    pointer(handle, 'pointerdown', { y: 100 });
+    pointer(handle, 'pointermove', { y: 220 });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    // the close closes it too
+    await userEvent.click(screen.getByRole('button', { name: 'Row menu' }));
+    await userEvent.click(
+      within(await screen.findByRole('dialog')).getByRole('button', {
+        name: DICTIONARIES.en.parts.close,
+      }),
+    );
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
   it('12: on a phone the sheet is held open by its parent where it is given `opened`, which hears each press and each close', async () => {
     atWidth('phone');
     const change = vi.fn();
@@ -168,6 +197,25 @@ describe('ActionMenu', () => {
     expect(change).toHaveBeenLastCalledWith(false);
     await userEvent.click(screen.getByRole('button', { name: 'Rename' }));
     expect(change).toHaveBeenLastCalledWith(false);
+  });
+
+  it('a pull down of the handle of a sheet held open by its parent asks the parent to close it', async () => {
+    atWidth('phone');
+    const change = vi.fn();
+    draw(
+      <ActionMenu
+        label="Row menu"
+        acts={[{ label: 'Rename', onClick: vi.fn() }]}
+        opened
+        onChange={change}
+      />,
+    );
+    const handle = (await screen.findByRole('dialog')).querySelector(
+      '[data-testid="picker-handle"]',
+    )!;
+    pointer(handle, 'pointerdown', { y: 100 });
+    pointer(handle, 'pointermove', { y: 220 });
+    await waitFor(() => expect(change).toHaveBeenLastCalledWith(false));
   });
 
   it('a bare menu is the sheet alone: no button, open as its parent says at any width, each act closing it, and the dangers last', async () => {
@@ -224,5 +272,37 @@ describe('ActionMenu', () => {
       'dialog',
     );
     leave();
+  });
+
+  it('on a phone each row of the sheet carries its icon before its words, and one line stands before the dangers where there are plain acts too, and none where there are only dangers', async () => {
+    atWidth('phone');
+    const view = draw(
+      <ActionMenu
+        label="Row menu"
+        acts={[
+          { label: 'Rename', icon: <svg data-icon="pencil" />, onClick: vi.fn() },
+          {
+            label: 'Delete',
+            icon: <IconTrash size={18} />,
+            onClick: vi.fn(),
+            danger: true,
+          },
+        ]}
+      />,
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Row menu' }));
+    const sheet = await screen.findByRole('dialog');
+    expect(
+      within(sheet).getByRole('button', { name: 'Rename' }).querySelector('[data-icon="pencil"]'),
+    ).not.toBeNull();
+    expect(within(sheet).getAllByRole('separator')).toHaveLength(1);
+    view.unmount();
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    draw(
+      <ActionMenu label="Row menu" acts={[{ label: 'Delete', onClick: vi.fn(), danger: true }]} />,
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Row menu' }));
+    expect(within(await screen.findByRole('dialog')).queryByRole('separator')).toBeNull();
   });
 });

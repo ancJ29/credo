@@ -19,6 +19,7 @@ import { PersonAvatar } from '../components/atoms/PersonAvatar';
 import { StatusBadge } from '../components/atoms/StatusBadge';
 import { StatusSwitch } from '../components/atoms/StatusSwitch';
 import { Tooltip } from '../components/atoms/Tooltip';
+import { ValueBadge, ValueLine } from '../components/atoms/ValueBadge';
 import { RecordList, type RecordItem } from '../components/organisms/RecordList';
 import { ColumnMenu } from '../components/molecules/ColumnMenu';
 import { FilterBar, type BarFilter } from '../components/molecules/FilterBar';
@@ -59,7 +60,13 @@ function useSampleRecords(plain?: boolean): RecordItem[] {
         [short, code, words.departmentValue, words.staffMember].filter(Boolean).join(' · '),
         person.phone,
       ],
-      cells: [[words.departmentValue, words.staffMember], person.phone],
+      cells: [
+        <Group key="units" gap={6} wrap="wrap">
+          <ValueBadge value={words.departmentValue} />
+          <ValueBadge value={words.staffMember} />
+        </Group>,
+        person.phone,
+      ],
       status: left ? (
         <StatusBadge status="inactive" />
       ) : (
@@ -70,7 +77,12 @@ function useSampleRecords(plain?: boolean): RecordItem[] {
       // The phone's row, as the staff list gives it: the status switch is never its tag (a switch inside the row's button), a press opens the person, a left swipe shows the QR code and the call.
       row: {
         lead: <PersonAvatar name={person.name} letters={avatarLetters(person.name)} place="row" />,
-        line: [short, words.departmentValue].filter(Boolean).join(' · '),
+        line: (
+          <Group component="span" gap={6} wrap="nowrap">
+            <ValueBadge value={words.departmentValue} />
+            <ValueBadge value={words.staffMember} />
+          </Group>
+        ),
         acts: [
           quick[0],
           {
@@ -150,7 +162,12 @@ export function SheetSample({ openAtStart }: { openAtStart?: boolean }): ReactNo
         }
         title={words.person}
         tags={<StatusBadge status="active" />}
-        line={`${words.shortNameTwo} · NV-001 · ${words.departmentValue} · ${words.staffMember}`}
+        line={
+          <ValueLine
+            text={`${words.shortNameTwo} · NV-001`}
+            values={[words.departmentValue, words.staffMember]}
+          />
+        }
         acts={[
           {
             label: t('person.edit'),

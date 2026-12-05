@@ -73,4 +73,13 @@ describe('MenuSheet', () => {
     rerender(sheet({ opened: false }));
     expect(screen.queryByRole('dialog')).toBeNull();
   });
+
+  it('draws what the screen gives as `above` over its rows', () => {
+    draw(sheet({ above: <p>Text size</p> }));
+
+    const dialog = within(screen.getByRole('dialog', { name: 'Lan' }));
+    const above = dialog.getByText('Text size');
+    const first = dialog.getByRole('link', { name: 'Change password' });
+    expect(above.compareDocumentPosition(first) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
 });

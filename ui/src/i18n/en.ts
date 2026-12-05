@@ -69,6 +69,8 @@ export const en = {
     signOut: 'Sign out',
     password: 'Change password',
     passkey: 'Passkeys',
+    textSize: 'Text size',
+    textSizes: { normal: 'Normal', large: 'Large', larger: 'Larger' },
   },
   settings: {
     title: 'Settings',
@@ -606,6 +608,10 @@ export const en = {
     deleted: 'Staff member {{name}} deleted.',
     call: 'Call',
     filters: 'Filters',
+    filterButton: 'Filter',
+    filterDrawerTitle: 'Filter staff',
+    filterShow: 'Show {{count}} staff',
+    filterNone: 'No staff',
     filterMore: 'More',
     filterMoreSet: 'Filters set: {{count}}',
     filtersNone: 'No filters applied',
@@ -692,6 +698,7 @@ export const en = {
   },
   parts: {
     close: 'Close',
+    rowActs: 'Actions for {{name}}',
     dangerZone: 'Danger zone',
     cancel: 'Cancel',
     done: 'Done',

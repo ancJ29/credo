@@ -2,6 +2,7 @@ import { Group, Stack, Text } from '@mantine/core';
 import type { ReactNode } from 'react';
 import { FieldLabel } from '../atoms/FieldLabel';
 import { Tag } from '../atoms/Tag';
+import { ValueBadge } from '../atoms/ValueBadge';
 
 // A mark beside a value: its words and the meaning it is drawn in.
 export type Mark = { text: string; meaning: 'warning' | 'danger' };
@@ -11,18 +12,26 @@ export function DetailField({
   label,
   value,
   mark,
+  badge,
   children,
 }: {
   label: string;
   value?: string;
   mark?: Mark;
+  /** The value is a value of a record (a department, a position, a choice), drawn as its badge. */
+  badge?: boolean;
   children?: ReactNode;
 }) {
   return (
     <Stack gap={2}>
       <FieldLabel>{label}</FieldLabel>
       <Group gap="xs">
-        {children ?? <Text size="sm">{value === undefined || value === '' ? '—' : value}</Text>}
+        {children ??
+          (badge && value ? (
+            <ValueBadge value={value} />
+          ) : (
+            <Text size="sm">{value === undefined || value === '' ? '—' : value}</Text>
+          ))}
         {mark && <Tag meaning={mark.meaning}>{mark.text}</Tag>}
       </Group>
     </Stack>

@@ -153,10 +153,12 @@ export function PersonProfile({
           <DetailField
             label={t('person.department')}
             value={unitName(employee.department, setup.departments) ?? ''}
+            badge
           />
           <DetailField
             label={t('person.position')}
             value={unitName(employee.position, setup.positions) ?? ''}
+            badge
           />
         </FieldPair>
       )}
@@ -304,7 +306,12 @@ export function PersonProfile({
             }))
             .filter(({ value }) => kept(value))
             .map(({ field, value }) => (
-              <DetailField key={field.key} label={field.label[language]} value={value} />
+              <DetailField
+                key={field.key}
+                label={field.label[language]}
+                value={value}
+                badge={field.kind === 'choice'}
+              />
             ))}
           {lean &&
             customFields.every(

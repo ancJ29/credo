@@ -35,7 +35,7 @@ export function PageShell({
   onRetry?: () => void;
   back?: { href: string; children: string };
   recordStatus?: Status;
-  subtitle?: string;
+  subtitle?: ReactNode;
   lead?: ReactNode;
   tags?: ReactNode;
   actsBeside?: boolean;

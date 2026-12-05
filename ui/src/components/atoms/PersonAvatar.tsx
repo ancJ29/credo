@@ -1,11 +1,11 @@
 import { ActionIcon, Avatar, Box } from '@mantine/core';
 import { IconCamera } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
-import { ICON_SIZES, PHONE_QUERY, SIZES } from '../../design-system/tokens';
+import { hashFrom, ICON_SIZES, PHONE_QUERY, SIZES } from '../../design-system/tokens';
 import { useMatches } from '../../useMatches';
 import classes from './PersonAvatar.module.css';
 
-/** A person’s picture: their photo, or their letters on a tone made from their name. It is drawn small in a table’s row, medium (40 px) in a phone list’s row and large on the person’s page (smaller on a phone); its letters are a mark beside the name, so a reader of the screen skips them, and its photo is named by the person. Given an act to change the photo, it draws a camera at its corner, named for what it does, drawn 28 px and pressed over 44. */
+/** A person’s picture: their photo, or their one letter on a strong solid tone made from their name (`hashFrom`, the palette the value badges share). It is drawn small in a table’s row, medium (40 px) in a phone list’s row and large on the person’s page (smaller on a phone); its letters are a mark beside the name, so a reader of the screen skips them, and its photo is named by the person. Given an act to change the photo, it draws a camera at its corner, named for what it does, drawn 28 px and pressed over 44. */
 export function PersonAvatar({
   name,
   letters,
@@ -21,10 +21,13 @@ export function PersonAvatar({
 }) {
   const { t } = useTranslation();
   const phone = useMatches(null, PHONE_QUERY);
+  const { color, ink } = hashFrom(name);
   const avatar = (
     <Avatar
       name={name}
-      color="initials"
+      color={color}
+      variant="filled"
+      styles={{ placeholder: { color: ink } }}
       src={photo ?? undefined}
       alt={name}
       size={

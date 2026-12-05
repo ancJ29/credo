@@ -126,7 +126,10 @@ export function Dialog({
   });
   const form = (
     <form ref={formRef} onSubmit={submit}>
-      <Stack justify="space-between" mih={phone && !sheet ? 'calc(100dvh - 96px)' : undefined}>
+      <Stack
+        justify="space-between"
+        mih={phone && !sheet ? 'calc(100dvh - 96px * var(--credo-scale, 1))' : undefined}
+      >
         <Stack>
           {confirm && (
             <List spacing="xs">

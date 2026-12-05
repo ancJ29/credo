@@ -70,6 +70,8 @@ export const vi: Dictionary = {
     signOut: 'Đăng xuất',
     password: 'Đổi mật khẩu',
     passkey: 'Khóa truy cập',
+    textSize: 'Cỡ chữ',
+    textSizes: { normal: 'Thường', large: 'Lớn', larger: 'Rất lớn' },
   },
   settings: {
     title: 'Cài đặt',
@@ -607,6 +609,10 @@ export const vi: Dictionary = {
     deleted: 'Đã xóa nhân viên {{name}}.',
     call: 'Gọi điện',
     filters: 'Bộ lọc',
+    filterButton: 'Lọc',
+    filterDrawerTitle: 'Lọc nhân viên',
+    filterShow: 'Xem {{count}} nhân viên',
+    filterNone: 'Không có nhân viên',
     filterMore: 'Thêm',
     filterMoreSet: 'Bộ lọc đang đặt: {{count}}',
     filtersNone: 'Chưa áp dụng bộ lọc nào',
@@ -693,6 +699,7 @@ export const vi: Dictionary = {
   },
   parts: {
     close: 'Đóng',
+    rowActs: 'Thao tác với {{name}}',
     dangerZone: 'Khu vực nguy hiểm',
     cancel: 'Hủy',
     save: 'Lưu',

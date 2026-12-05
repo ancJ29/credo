@@ -1,6 +1,7 @@
 import { avatarLetters } from '@credo/shared';
-import { Box, Stack } from '@mantine/core';
+import { Box, Group, Stack } from '@mantine/core';
 import {
+  IconKey,
   IconLock,
   IconLockOpen,
   IconPencil,
@@ -8,13 +9,14 @@ import {
   IconPlus,
   IconQrcode,
   IconSearch,
+  IconUser,
 } from '@tabler/icons-react';
 import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActionButton } from '../components/atoms/ActionButton';
-import { FilterChip } from '../components/atoms/FilterChip';
 import { IconAction } from '../components/atoms/IconAction';
 import { ListRow } from '../components/atoms/ListRow';
+import { ValueBadge } from '../components/atoms/ValueBadge';
 import { PersonAvatar } from '../components/atoms/PersonAvatar';
 import { Placeholder } from '../components/atoms/Placeholder';
 import { PullMark } from '../components/atoms/PullMark';
@@ -22,11 +24,13 @@ import { QuickActs } from '../components/atoms/QuickActs';
 import { SheetHandle } from '../components/atoms/SheetHandle';
 import { SearchBox } from '../components/atoms/SearchBox';
 import { Tag } from '../components/atoms/Tag';
-import { FilterChips } from '../components/molecules/FilterChips';
 import { TitleRow } from '../components/molecules/TitleRow';
 import { GroupedList, type RowGroup } from '../components/molecules/GroupedList';
+import { FilterDrawer, type FilterGroup } from '../components/organisms/FilterDrawer';
 import { ListHead } from '../components/organisms/ListHead';
 import { MenuSheet } from '../components/organisms/MenuSheet';
+import { TextSizeChoice } from '../components/atoms/TextSizeChoice';
+import { asTextSize, textSizeChoices, type TextSize } from '../textSize';
 import { PickerSheet } from '../components/organisms/PickerSheet';
 import { PageShell } from '../parts/PageShell';
 import { contractOf } from './Contract';
@@ -39,11 +43,19 @@ type State = { name: string; node: ReactNode; phone?: true; tablet?: true; pc?: 
 const phonePlates = (part: string, draw: (name: string) => ReactNode): State[] =>
   contractOf(part)!.states.map(({ name }) => ({ name, node: draw(name), phone: true as const }));
 
-/** The sample people as a phone list draws them: the first two in a department, the third in none, each with a line of position and short name, none, or a placeholder. Every value is the gallery's own (`samples.ts`). */
+/** A row's line as the staff list draws it: the department, then the position as a badge. */
+const unitsLine = (department: ReactNode, position: string) => (
+  <Group component="span" gap={6} wrap="nowrap">
+    {department}
+    <ValueBadge value={position} />
+  </Group>
+);
+
+/** The sample people as a phone list draws them: one list with no group heads, each row's line its department, then its position, the third person's department a placeholder. Every value is the gallery's own (`samples.ts`). */
 function useGroups(tagged?: boolean): RowGroup[] {
   const { t } = useTranslation();
   const words = SAMPLES[useLanguage()];
-  const row = (at: number, line: string) => {
+  const row = (at: number, line: ReactNode) => {
     const person = words.people[at];
     return {
       key: person.name,
@@ -64,16 +76,50 @@ function useGroups(tagged?: boolean): RowGroup[] {
           href: `tel:${person.phone.replace(/\s/g, '')}`,
         },
       ],
+      // The action icon's sheet: the staff list's acts as the sample person has them, the lock last.
+      menu: [
+        {
+          label: t('staff.openProfile'),
+          icon: <IconUser size={ICON_SIZES.field} />,
+          onClick: NOTHING,
+        },
+        {
+          label: t('staff.editInfo'),
+          icon: <IconPencil size={ICON_SIZES.field} />,
+          onClick: NOTHING,
+        },
+        {
+          label: t('person.openQr'),
+          icon: <IconQrcode size={ICON_SIZES.field} />,
+          onClick: NOTHING,
+        },
+        {
+          label: t('person.openPassword'),
+          icon: <IconKey size={ICON_SIZES.field} />,
+          onClick: NOTHING,
+        },
+        { label: t('staff.call'), icon: <IconPhone size={ICON_SIZES.field} />, onClick: NOTHING },
+        {
+          label: t('person.switchOff'),
+          icon: <IconLock size={ICON_SIZES.field} />,
+          onClick: NOTHING,
+          danger: true,
+        },
+      ],
       onOpen: NOTHING,
     };
   };
+  const place = (text: string) => <Placeholder inline>{text}</Placeholder>;
+  // One list with no group heads; each row's line is its department, then its position, a missing one its placeholder.
   return [
     {
-      key: 'department',
-      title: `${words.departmentValue} · 2`,
-      rows: [row(0, `${words.staffMember} · “${words.shortNameTwo}”`), row(1, words.staffMember)],
+      key: 'all',
+      rows: [
+        row(0, unitsLine(<ValueBadge value={words.departmentValue} />, words.staffMember)),
+        row(1, unitsLine(<ValueBadge value={words.departmentValue} />, words.staffMember)),
+        row(2, unitsLine(place(t('staff.noDepartment')), words.staffMember)),
+      ],
     },
-    { key: 'none', title: `${t('staff.noDepartment')} · 1`, rows: [row(2, '')] },
   ];
 }
 
@@ -229,48 +275,86 @@ function ListHeadSample({ name }: { name: string }) {
 
 export const ListHeadStates = phonePlates('ListHead', (name) => <ListHeadSample name={name} />);
 
-/** A chip unset and set. */
-function ChipSample({ name }: { name: string }) {
+/** The sample's filters: a department and a status, each its own values (the gallery's, never the demo's). */
+function useFilterGroups(): FilterGroup[] {
   const { t } = useTranslation();
   const words = SAMPLES[useLanguage()];
-  return (
-    <FilterChip
-      label={t('staff.filterDepartment')}
-      value={name === 'Set' ? words.departmentValue : undefined}
-      onClick={NOTHING}
-    />
-  );
+  return [
+    {
+      key: 'department',
+      label: t('staff.filterDepartment'),
+      choices: [
+        { value: '', label: t('staff.pickAll') },
+        { value: 'department', label: words.departmentValue },
+        { value: 'none', label: t('staff.noDepartment') },
+      ],
+      chosen: '',
+      reset: '',
+    },
+    {
+      key: 'status',
+      label: t('staff.status'),
+      choices: [
+        { value: 'active', label: t('staff.statusActive') },
+        { value: 'inactive', label: t('staff.statusInactive') },
+      ],
+      chosen: 'active',
+    },
+  ];
 }
 
-export const FilterChipStates: State[] = contractOf('FilterChip')!.states.map(({ name }) => ({
-  name,
-  node: <ChipSample name={name} />,
-}));
-
-/** More chips than a narrow row holds, the first set. */
-function ChipsSample() {
+/** The filter button of a list: bare, or with a filter set (its number in the button), the search box before it; pressed, it opens the drawer, whose main act applies the draft. */
+function FilterDrawerSample({ name }: { name: string }) {
   const { t } = useTranslation();
-  const words = SAMPLES[useLanguage()];
-  const chips = [
-    { label: t('staff.filterDepartment'), value: words.departmentValue },
-    { label: t('staff.filterPosition') },
-    { label: t('staff.noDepartment') },
-    { label: t('staff.noPosition') },
-    { label: t('staff.status') },
-  ];
+  const start = useFilterGroups();
+  const [groups, setGroups] = useState(
+    start.map((group) =>
+      name === 'Set' && group.key === 'department' ? { ...group, chosen: 'department' } : group,
+    ),
+  );
+  const [typed, setTyped] = useState('');
+  const set = groups.filter(
+    (group) => group.chosen !== (group.key === 'status' ? 'active' : ''),
+  ).length;
   return (
-    <Box w={300} maw="100%">
-      <FilterChips
-        label={t('staff.filters')}
-        chips={chips.map((chip) => ({ key: chip.label, ...chip, onClick: NOTHING }))}
-        // The first chip is set, so the list narrows and the clear chip leads the row.
-        clear={{ label: t('staff.filtersClear'), onClick: NOTHING }}
+    <Box w={394} maw="100%" px="md">
+      <FilterDrawer
+        key={name}
+        words={{
+          button: t('staff.filterButton'),
+          title: t('staff.filterDrawerTitle'),
+          clear: t('staff.filtersClear'),
+          show: (count) => t('staff.filterShow', { count }),
+          none: t('staff.filterNone'),
+          close: t('parts.close'),
+        }}
+        groups={groups}
+        set={set}
+        lead={
+          <SearchBox
+            label={t('staff.search')}
+            hint={t('staff.searchPlaceholder')}
+            typed={typed}
+            onType={setTyped}
+            onSearch={NOTHING}
+            clear={t('staff.searchClear')}
+          />
+        }
+        // The sample's people: three, two of them in the department, one locked.
+        countOf={(draft) =>
+          draft.status === 'inactive' ? 1 : draft.department === 'department' ? 2 : 3
+        }
+        onApply={(draft) =>
+          setGroups(groups.map((group) => ({ ...group, chosen: draft[group.key] })))
+        }
       />
     </Box>
   );
 }
 
-export const FilterChipsStates = phonePlates('FilterChips', () => <ChipsSample />);
+export const FilterDrawerStates = phonePlates('FilterDrawer', (name) => (
+  <FilterDrawerSample name={name} />
+));
 
 /** A chip that opens its sheet; a row pressed is chosen, closes the sheet and sets the chip. */
 function PickerSample() {
@@ -286,13 +370,11 @@ function PickerSample() {
   return (
     <Stack w={394} maw="100%" p="md">
       <Box>
-        <FilterChip
-          label={t('staff.filterDepartment')}
-          value={
-            chosen === '' ? undefined : choices.find((choice) => choice.value === chosen)!.label
-          }
-          onClick={() => setOpened(true)}
-        />
+        <ActionButton meaning="other" onClick={() => setOpened(true)}>
+          {chosen === ''
+            ? t('staff.filterDepartment')
+            : choices.find((choice) => choice.value === chosen)!.label}
+        </ActionButton>
       </Box>
       <PickerSheet
         opened={opened}
@@ -316,6 +398,7 @@ function MenuSheetSample() {
   const { t } = useTranslation();
   const words = SAMPLES[useLanguage()];
   const [opened, setOpened] = useState(false);
+  const [size, setSize] = useState<TextSize>('normal');
   return (
     <Stack w={394} maw="100%" p="md">
       <Box>
@@ -332,10 +415,44 @@ function MenuSheetSample() {
           { label: t('user.passkey'), onClick: NOTHING },
           { label: t('user.signOut'), onClick: NOTHING },
         ]}
+        above={
+          <TextSizeChoice
+            label={t('user.textSize')}
+            value={size}
+            data={textSizeChoices({
+              normal: t('user.textSizes.normal'),
+              large: t('user.textSizes.large'),
+              larger: t('user.textSizes.larger'),
+            })}
+            onChange={(value) => setSize(asTextSize(value))}
+          />
+        }
       />
     </Stack>
   );
 }
+
+/** The text-size row alone, the chosen size kept in the plate. */
+function TextSizeSample() {
+  const { t } = useTranslation();
+  const [size, setSize] = useState<TextSize>('large');
+  return (
+    <Box w={394} maw="100%">
+      <TextSizeChoice
+        label={t('user.textSize')}
+        value={size}
+        data={textSizeChoices({
+          normal: t('user.textSizes.normal'),
+          large: t('user.textSizes.large'),
+          larger: t('user.textSizes.larger'),
+        })}
+        onChange={(value) => setSize(asTextSize(value))}
+      />
+    </Box>
+  );
+}
+
+export const TextSizeChoiceStates = phonePlates('TextSizeChoice', () => <TextSizeSample />);
 
 export const MenuSheetStates = phonePlates('MenuSheet', () => <MenuSheetSample />);
 
@@ -410,12 +527,11 @@ export const SearchBoxStates: State[] = contractOf('SearchBox')!.states.map(({ n
   node: <SearchBoxSample name={name} />,
 }));
 
-/** The staff list as a phone draws it, from the parts: the title row with its search and add, the chips (the status the last), the groups. Every value is the gallery's own. */
+/** The staff list as a phone draws it, from the parts: the title row with its add, the search box with the filter button at its end (its drawer holds the filters, the status the last), the groups. Every value is the gallery's own. */
 export function PhoneStaffList() {
   const { t } = useTranslation();
-  const words = SAMPLES[useLanguage()];
   const groups = useGroups();
-  const [searching, setSearching] = useState(false);
+  const filters = useFilterGroups();
   const [typed, setTyped] = useState('');
   return (
     <Box p="md">
@@ -423,37 +539,43 @@ export function PhoneStaffList() {
         title={t('staff.title')}
         status="ready"
         head={
-          <ListHead
+          <TitleRow
             title={t('staff.title')}
-            searching={searching}
-            onSearching={setSearching}
-            typed={typed}
-            onType={setTyped}
-            onSearch={NOTHING}
-            words={{
-              open: t('staff.searchOpen'),
-              box: t('staff.search'),
-              hint: t('staff.searchPlaceholder'),
-              cancel: t('parts.cancel'),
-            }}
-            add={{ label: t('staff.add'), to: '/staff/new' }}
+            acts={
+              <IconAction
+                accent
+                to="/staff/new"
+                label={t('staff.add')}
+                icon={<IconPlus size={ICON_SIZES.bar} aria-hidden />}
+              />
+            }
           />
         }
       >
         <Stack gap="xs">
-          <FilterChips
-            label={t('staff.filters')}
-            clear={{ label: t('staff.filtersClear'), onClick: NOTHING }}
-            chips={[
-              { key: 'department', label: t('staff.filterDepartment'), onClick: NOTHING },
-              {
-                key: 'position',
-                label: t('staff.filterPosition'),
-                value: words.staffMember,
-                onClick: NOTHING,
-              },
-              { key: 'status', label: t('staff.status'), onClick: NOTHING },
-            ]}
+          <FilterDrawer
+            words={{
+              button: t('staff.filterButton'),
+              title: t('staff.filterDrawerTitle'),
+              clear: t('staff.filtersClear'),
+              show: (count) => t('staff.filterShow', { count }),
+              none: t('staff.filterNone'),
+              close: t('parts.close'),
+            }}
+            groups={filters}
+            set={1}
+            lead={
+              <SearchBox
+                label={t('staff.search')}
+                hint={t('staff.searchPlaceholder')}
+                typed={typed}
+                onType={setTyped}
+                onSearch={NOTHING}
+                clear={t('staff.searchClear')}
+              />
+            }
+            countOf={() => 3}
+            onApply={NOTHING}
           />
           <GroupedList groups={groups} />
         </Stack>

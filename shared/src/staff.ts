@@ -498,12 +498,10 @@ export function keptPerson(
   };
 }
 
-/** The letters of a person's avatar, in capitals: the first letter of the name's first word and of its
- * last ("Nguyễn Thị Lan" gives "NL"); a name of one word gives its one letter. A composed letter is
- * kept whole. */
+/** The letter of a person's avatar, in capitals: the first letter of the given name, which in a Vietnamese
+ * full name is its last word ("Tạ Minh Phúc" gives "P"); a name of one word gives its first letter. A
+ * composed letter is kept whole. */
 export function avatarLetters(name: string) {
-  const letter = (word: string) => [...word.normalize('NFC')].slice(0, 1).join('');
   const words = name.trim().split(/\s+/);
-  const picked = words.length > 1 ? [words[0], words[words.length - 1]] : words;
-  return picked.map(letter).join('').toUpperCase();
+  return [...words[words.length - 1].normalize('NFC')].slice(0, 1).join('').toUpperCase();
 }

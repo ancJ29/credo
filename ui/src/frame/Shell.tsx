@@ -1,4 +1,4 @@
-import type { Language, TenantConfig } from '@credo/shared';
+import { avatarLetters, type Language, type TenantConfig } from '@credo/shared';
 import {
   ActionIcon,
   AppShell,
@@ -11,8 +11,8 @@ import {
 } from '@mantine/core';
 import {
   IconChevronDown,
-  IconDots,
   IconFingerprint,
+  IconLayoutGridAdd,
   IconLock,
   IconMenu2,
   IconX,
@@ -29,11 +29,19 @@ import looks from './frameLook.module.css';
 import { LANGUAGE_NAMES } from '../i18n';
 import { languageChoices } from '../languageChoices';
 import { usePhone } from '../usePhone';
-import { useMatches } from '../useMatches';
+import { asTextSize, textSizeChoices, useTextSize } from '../textSize';
+import { TextSizeChoice } from '../components/atoms/TextSizeChoice';
+import { useIconSizes, useMatches, useTextScale } from '../useMatches';
 import { MenuSheet } from '../components/organisms/MenuSheet';
 import { type MenuPage, PAGES } from '../nav';
 import { BRAND_GRADIENT, MENU_GRADIENT } from '../design-system/appTheme';
-import { PRESS_QUERY, TABLET_QUERY, WEIGHTS } from '../design-system/tokens';
+import {
+  hashFrom,
+  PHONE_ICON_SIZES,
+  PRESS_QUERY,
+  TABLET_QUERY,
+  WEIGHTS,
+} from '../design-system/tokens';
 
 /** How many pages the phone's bar holds before More. */
 export const BAR_PAGES = 4;
@@ -126,16 +134,10 @@ export function HeaderBrand({
   );
 }
 
-/** A name's initials, up to two, for the user's mark in the header. */
-const initialsOf = (name: string) =>
-  name
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((word) => word.charAt(0))
-    .join('')
-    .toUpperCase();
-
 // The word under a page's icon in the phone's bar: a short one, since the page's own name may not fit under it.
+/** The phone's bottom bar: its own 32 px (the words and the gaps, which keep their size) plus the icon box, 32 px at the normal text size and grown by `--credo-scale`, and the safe area under it, added here once: the footer's own height and the page's foot reserve are this one length. */
+const BAR_HEIGHT = 'calc(32px + 32px * var(--credo-scale, 1) + env(safe-area-inset-bottom))';
+
 const SHORT = {
   'nav.myDeliveries': 'nav.short.myDeliveries',
   'nav.orders': 'nav.short.orders',
@@ -201,18 +203,31 @@ export function Shell({
   const head = (base: string | undefined, white: string) => twin(!!whiteHeader, base, looks[white]);
   const side = (base: string | undefined, white: string) => twin(!!whiteMenu, base, looks[white]);
   const phone = usePhone();
+  const icons = useIconSizes();
+  // The bottom bar's icons: the phone's step grown by the text size's scale.
+  const tabIcon = Math.round(PHONE_ICON_SIZES.tab * useTextScale());
+  const [textSize, setTextSize] = useTextSize();
   const press = useMatches(null, PRESS_QUERY);
   const [sheetOpen, setSheetOpen] = useState(!!userMenuOpen);
   // A phone's header holds the mark alone: a long name would push the brand out.
+  const userTone = hashFrom(user);
   const userMark = (
     <>
-      <span className={head(classes.avatar, 'avatar')} aria-hidden>
-        {initialsOf(user)}
+      <span
+        className={head(classes.avatar, 'avatar')}
+        // The person's one letter on the tone every list gives them (F9, F11).
+        style={{
+          background: `var(--mantine-color-${userTone.color.replace('.', '-')})`,
+          color: userTone.ink,
+        }}
+        aria-hidden
+      >
+        {avatarLetters(user)}
       </span>
       <Text span inherit fw={WEIGHTS.emphasis} visibleFrom="sm">
         {user}
       </Text>
-      <IconChevronDown size={14} />
+      <IconChevronDown size={icons.inline} />
     </>
   );
   const toggle = () => {
@@ -228,7 +243,7 @@ export function Shell({
         breakpoint: 'sm',
         collapsed: { mobile: true, desktop: !shown && !strip },
       }}
-      footer={{ height: { base: 64, sm: 0 } }}
+      footer={{ height: { base: BAR_HEIGHT, sm: 0 } }}
       padding="md"
     >
       <AppShell.Header {...headerLook(!!whiteHeader)}>
@@ -342,6 +357,18 @@ export function Shell({
             ...links.map(({ to, label }) => ({ to, label })),
             { label: t('user.signOut'), onClick: onSignOut },
           ]}
+          above={
+            <TextSizeChoice
+              label={t('user.textSize')}
+              value={textSize}
+              data={textSizeChoices({
+                normal: t('user.textSizes.normal'),
+                large: t('user.textSizes.large'),
+                larger: t('user.textSizes.larger'),
+              })}
+              onChange={(value) => setTextSize(asTextSize(value))}
+            />
+          }
         />
       )}
       {(shown || strip) && (
@@ -385,7 +412,10 @@ export function Shell({
       </AppShell.Main>
       <AppShell.Footer
         hiddenFrom="sm"
-        style={{ borderTop: 'var(--credo-bar-line)', boxShadow: 'var(--credo-bar-shadow)' }}
+        style={{
+          borderTop: 'var(--credo-bar-line)',
+          boxShadow: 'var(--credo-bar-shadow)',
+        }}
       >
         <nav className={classes.bar} aria-label={t('nav.menu')}>
           {barPages.map(({ id, path, label, icon: Icon }) => (
@@ -397,7 +427,7 @@ export function Shell({
               aria-current={open(path) ? 'page' : undefined}
             >
               <span className={classes.barIcon}>
-                <Icon size={22} stroke={1.8} />
+                <Icon size={tabIcon} stroke={1.8} />
               </span>
               <span className={classes.barWord}>{t(SHORT[label as keyof typeof SHORT])}</span>
             </Link>
@@ -409,7 +439,7 @@ export function Shell({
             aria-current={barPages.some(({ path }) => open(path)) ? undefined : 'page'}
           >
             <span className={classes.barIcon}>
-              <IconDots size={22} stroke={1.8} />
+              <IconLayoutGridAdd size={tabIcon} stroke={1.8} />
             </span>
             <span className={classes.barWord}>{t('nav.more')}</span>
           </Link>

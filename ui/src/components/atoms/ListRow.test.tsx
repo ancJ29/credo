@@ -1,8 +1,12 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { act, fireEvent, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { pointer } from '../../../tests/pointer';
+import { atWidth } from '../../../tests/width';
+import { keepTextSize } from '../../textScale';
 import { draw } from '../../../tests/render';
 import { Placeholder } from './Placeholder';
 import { ListRow, type RowAct } from './ListRow';
@@ -233,6 +237,14 @@ describe('ListRow', () => {
     expect(slideOf().parentElement!.style.getPropertyValue('--act-width')).toBe('80px');
   });
 
+  it('a phone at Rất lớn draws each act wider by the scale and slides the row as far as the acts are wide', () => {
+    atWidth('phone');
+    keepTextSize('larger');
+    draw(<Held onSwiped={vi.fn()} />);
+    expect(slideOf().parentElement!.style.getPropertyValue('--act-width')).toBe('104px');
+    keepTextSize('normal');
+  });
+
   it('an act without an action only closes the row, and the row slides open while an act holds the focus', async () => {
     const onSwiped = vi.fn();
     draw(
@@ -249,5 +261,29 @@ describe('ListRow', () => {
     await userEvent.tab();
     expect(screen.getByRole('link', { name: 'Call' })).toBe(document.activeElement);
     expect(onSwiped).toHaveBeenLastCalledWith(true);
+  });
+
+  it('grows past 64 px where its line wraps onto a second line, never cuts it (break 3)', () => {
+    const css = readFileSync(join(__dirname, 'ListRow.module.css'), 'utf8');
+    const row = /\n\.row \{([^}]*)\}/.exec(css)![1];
+    expect(row).toMatch(/min-height:\s*calc\(64px/);
+    expect(row).not.toMatch(/\n\s*height:/);
+  });
+
+  it('ends in an action icon named for the person that calls `onMenu`, beside the row’s press and never inside it; none given, none drawn', async () => {
+    const onMenu = vi.fn();
+    const onOpen = vi.fn();
+    const view = draw(<Held onOpen={onOpen} over={{ onMenu }} />);
+
+    const dots = screen.getByRole('button', { name: 'Actions for Nguyễn Thị Lan' });
+    expect(dots.getAttribute('aria-haspopup')).toBe('dialog');
+    expect(screen.getByRole('button', { name: 'Nguyễn Thị Lan' }).contains(dots)).toBe(false);
+    await userEvent.click(dots);
+    expect(onMenu).toHaveBeenCalledOnce();
+    expect(onOpen).not.toHaveBeenCalled();
+    view.unmount();
+
+    draw(<Held />);
+    expect(screen.queryByRole('button', { name: /^Actions for/ })).toBeNull();
   });
 });

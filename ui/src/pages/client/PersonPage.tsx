@@ -30,6 +30,7 @@ import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate, useParams } from 'react-router';
 import { ActionButton } from '../../components/atoms/ActionButton';
 import { BackLink } from '../../components/atoms/BackLink';
+import { valueLine } from '../../components/atoms/ValueBadge';
 import { ActionMenu, type MenuAct } from '../../components/atoms/ActionMenu';
 import { IconAction } from '../../components/atoms/IconAction';
 import { PersonAvatar } from '../../components/atoms/PersonAvatar';
@@ -541,16 +542,20 @@ function PersonForm({
       onChange={editable && photo ? () => setDialog('photo') : undefined}
     />
   ) : undefined;
-  const line = [
-    fields.shortName ? shortNameShown(employee) : '',
-    employee.code,
-    unitName(employee.department, setup.departments),
-    unitName(employee.position, setup.positions),
-    // the call act carries the number on a phone
-    phone ? '' : phoneShown(number),
-  ]
-    .filter((part) => part)
-    .join(' · ');
+  const line = valueLine(
+    [
+      fields.shortName ? shortNameShown(employee) : '',
+      employee.code,
+      // the call act carries the number on a phone
+      phone ? '' : phoneShown(number),
+    ]
+      .filter((part) => part)
+      .join(' · '),
+    [
+      unitName(employee.department, setup.departments),
+      unitName(employee.position, setup.positions),
+    ],
+  );
 
   const backTo = `/staff${typeof listed === 'string' ? listed : ''}`;
   // On a phone the head is one title row (the way back, the edit's pencil, or its cancel while editing) over the

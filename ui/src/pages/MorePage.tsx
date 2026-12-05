@@ -12,7 +12,11 @@ import { PickerSheet } from '../components/organisms/PickerSheet';
 import { PageHeader } from '../components/organisms/PageHeader';
 import { BAR_PAGES, FrameContext } from '../frame/Shell';
 import { WIDE_QUERY } from '../design-system/tokens';
+import { keepTextSize, useKeptTextSize } from '../textScale';
+import { asTextSize, textSizeChoices } from '../textSize';
+import { usePhone } from '../usePhone';
 import { useMatches } from '../useMatches';
+import { TextSizeChoice } from '../components/atoms/TextSizeChoice';
 
 /** The phone's and the tablet's More: the pages its bar leaves out, then the person's own links and sign-out. Drawn
  * inside the frame, which knows them. A PC has no More (its side menu, its language menu and its user's menu hold all of it):
@@ -24,6 +28,9 @@ export function MorePage({ home }: { home: string }) {
   // The window More is drawn in decides (a frame is another window than the page's): known once the root is there, before the first paint.
   const [node, watch] = useState<HTMLDivElement | null>(null);
   const pc = useMatches(node, WIDE_QUERY);
+  // The text size is a phone's alone, kept once for the device: the user menu's row and this one show the same choice.
+  const phone = usePhone();
+  const textSize = useKeptTextSize();
   if (!frame) throw new Error('MorePage is drawn inside the frame');
   const { pages, links, languages, onLanguage, onSignOut } = frame;
   const others = pages.slice(BAR_PAGES);
@@ -52,6 +59,18 @@ export function MorePage({ home }: { home: string }) {
                   current={i18n.language as Language}
                   name={LANGUAGE_NAMES[i18n.language as Language]}
                   onOpen={() => setChoosing(true)}
+                />
+              )}
+              {phone && (
+                <TextSizeChoice
+                  label={t('user.textSize')}
+                  value={textSize}
+                  data={textSizeChoices({
+                    normal: t('user.textSizes.normal'),
+                    large: t('user.textSizes.large'),
+                    larger: t('user.textSizes.larger'),
+                  })}
+                  onChange={(value) => keepTextSize(asTextSize(value))}
                 />
               )}
               {links.map(({ to, label, icon: Icon = IconUserCircle }) => (

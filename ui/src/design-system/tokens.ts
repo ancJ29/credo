@@ -50,6 +50,16 @@ export const TABLET_QUERY = BREAK_QUERIES.tablet;
  * screens write the numbers today (the guideline's values page). */
 export const ICON_SIZES = { inline: 14, field: 16, button: 18, bar: 22, mark: 36 } as const;
 
+/** The same places on a phone (below `sm`), one step larger so an icon reads at arm's length; `tab` is the bottom bar's icon. A text size above the default (`--credo-scale`) grows each of them by its share, `useIconSizes()` rounding the product; the `mark` stays: it is a logo, not an act. */
+export const PHONE_ICON_SIZES = {
+  inline: 16,
+  field: 20,
+  button: 24,
+  bar: 24,
+  mark: 36,
+  tab: 26,
+} as const;
+
 /** Where the frame's brand text starts looking for a shade that reads on white: shade 7 (`onWhite`). */
 export const BRAND_TEXT_FROM = 7;
 
@@ -224,19 +234,51 @@ export const MENU_WASHES = { 'menu-hover': 5, 'menu-current': 10 } as const;
 /** The frame's sizes, weights, lines and shadows that Mantine has no slot for, written as
  * `--credo-<name>` variables by the theme's resolver beside the colours. */
 export const FRAME_VALUES = {
-  /** The text of the menu's labels and the bar's links: 14 px (weight: `weight-emphasis`). */
-  'menu-size': '14px',
+  /** The text of the menu's labels and the bar's links: 0.875rem, 14 px at the default root (weight: `weight-emphasis`). */
+  'menu-size': '0.875rem',
   /** The weights by role, for a stylesheet: `var(--credo-weight-label)`. */
   'weight-label': String(WEIGHTS.label),
   'weight-emphasis': String(WEIGHTS.emphasis),
   'weight-title': String(WEIGHTS.title),
   /** The frame's small sizes: the side tip, the language chip, the avatar, a bar link. */
-  'tip-size': '13px',
-  'chip-size': `${SIZES.chip}px`,
-  'avatar-size': '11px',
+  'tip-size': '0.8125rem',
+  'chip-size': `${SIZES.chip / 16}rem`,
+  'avatar-size': '0.6875rem',
   /** The phone bar's line above and its soft shadow cast upward: the legacy's `base/src/components/app/MobileAppLayout.tsx#L268-L269`. */
   'bar-line': '1px solid var(--mantine-color-default-border)',
   'bar-shadow': '0 -2px 8px rgba(0, 0, 0, 0.06)',
   /** The header's soft shadow below: the legacy's `base/src/components/app/MobileAppLayout.tsx#L167`. */
   'header-shadow': '0 2px 8px rgba(0, 0, 0, 0.08)',
 } as const;
+
+/** One tone of the value palette: a theme colour with its shade (`red.8`) as a solid fill, and the ink that reads on it (white on the dark ones, the theme's dark text on yellow). */
+export type ValueTone = { color: string; ink: string };
+
+const WHITE = 'var(--mantine-color-white)';
+const DARK = 'var(--credo-text)';
+
+/** The palette a value's tone is picked from: red, blue, yellow, green, orange and brown, one light shade with dark words and one deep shade with white words of each (yellow, which white cannot read on, two shades with dark words), so two values of one hue still differ. */
+export const VALUE_TONES: readonly ValueTone[] = [
+  { color: 'red.4', ink: DARK },
+  { color: 'red.8', ink: WHITE },
+  { color: 'blue.4', ink: DARK },
+  { color: 'blue.8', ink: WHITE },
+  { color: 'yellow.3', ink: DARK },
+  { color: 'yellow.7', ink: DARK },
+  { color: 'green.4', ink: DARK },
+  { color: 'green.8', ink: WHITE },
+  { color: 'orange.4', ink: DARK },
+  { color: 'orange.8', ink: WHITE },
+  { color: 'brown.3', ink: DARK },
+  { color: 'brown.8', ink: WHITE },
+];
+
+/** The tone a value always gets: a stable string hash (FNV-1a over the value's UTF-16 units), so the same value is the same tone in every session and on every device. */
+export function hashFrom(value: string): ValueTone {
+  let hash = 0x811c9dc5;
+  for (let at = 0; at < value.length; at += 1) {
+    hash ^= value.charCodeAt(at);
+    hash = Math.imul(hash, 0x01000193) >>> 0;
+  }
+  return VALUE_TONES[hash % VALUE_TONES.length];
+}

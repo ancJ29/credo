@@ -2,6 +2,7 @@ import { Button } from '@mantine/core';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { TONES, WEIGHTS } from '../../design-system/tokens';
+import { useSizedIcon } from '../../useMatches';
 
 // The looks of the four meanings: the main action filled, another the default look, a quiet one subtle, a danger red filled.
 const LOOKS = {
@@ -41,6 +42,7 @@ export function ActionButton({
   describedBy?: string;
   visibleFrom?: 'sm' | 'lg';
 }) {
+  const sized = useSizedIcon();
   // `visibleFrom`: the width from which it is drawn, decided by the stylesheet (Mantine's break), so a narrower screen never shows it.
   const shared = {
     ...LOOKS[meaning],
@@ -49,7 +51,7 @@ export function ActionButton({
     style: { width: wide ? '100%' : 'fit-content' },
     loading: busy,
     disabled,
-    leftSection: icon,
+    leftSection: sized(icon),
     'aria-label': label,
     'data-meaning': meaning,
     'aria-describedby': describedBy,

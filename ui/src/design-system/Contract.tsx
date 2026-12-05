@@ -19,6 +19,7 @@ import { PersonAvatar } from '../components/atoms/PersonAvatar';
 import { PermissionChoice, type Decision } from '../components/atoms/PermissionChoice';
 import { SideSwitch } from '../components/atoms/SideSwitch';
 import { Tag } from '../components/atoms/Tag';
+import { ValueBadge } from '../components/atoms/ValueBadge';
 import { OpenableRow } from '../components/molecules/OpenableRow';
 import { PhotoPreview } from '../components/molecules/PhotoPreview';
 import { TickGroup } from '../components/molecules/TickGroup';
@@ -36,7 +37,7 @@ import { Panel } from '../components/organisms/Panel';
 import { priceOf } from '../number';
 import { SIGN_IN_LINK } from './Photos';
 import { NOTHING, SAMPLES, useLanguage } from './samples';
-import { ICON_SIZES } from './tokens';
+import { ICON_SIZES, VALUE_TONES } from './tokens';
 
 /** The contract of a part, by the name of its entry. */
 export const contractOf = (part: string) =>
@@ -480,8 +481,8 @@ function PersonAvatarSample({ name }: { name: string }) {
   const words = SAMPLES[useLanguage()];
   const shown = {
     'A photo': { letters: avatarLetters(words.person), photo: SAMPLE_PHOTO },
-    'Two letters': { letters: avatarLetters(words.person), photo: null },
-    'One letter': { letters: avatarLetters(words.person.split(' ')[0]), photo: null },
+    'One letter': { letters: avatarLetters(words.person), photo: null },
+    'A name of one word': { letters: avatarLetters(words.person.split(' ')[0]), photo: null },
     'A camera': { letters: avatarLetters(words.person), photo: SAMPLE_PHOTO },
   }[name as 'A photo'];
   const places = name === 'A camera' ? (['page'] as const) : (['row', 'list', 'page'] as const);
@@ -499,6 +500,27 @@ function PersonAvatarSample({ name }: { name: string }) {
     </Group>
   );
 }
+
+/** A value badge at each of its states: values the gallery names itself, and the whole palette. */
+function ValueBadgeSample({ name }: { name: string }) {
+  const words = SAMPLES[useLanguage()];
+  return name === 'The palette' ? (
+    <Group gap="xs">
+      {VALUE_TONES.map(({ color }) => (
+        <ValueBadge key={color} value={color} />
+      ))}
+    </Group>
+  ) : (
+    <Group gap="xs">
+      <ValueBadge value={words.departmentValue} />
+      <ValueBadge value={words.staffMember} />
+    </Group>
+  );
+}
+
+export const ValueBadgeStates = platesOf('ValueBadge', ({ name }) => (
+  <ValueBadgeSample name={name} />
+));
 
 export const PersonAvatarStates = platesOf('PersonAvatar', ({ name }) => (
   <PersonAvatarSample name={name} />
