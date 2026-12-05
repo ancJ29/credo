@@ -128,7 +128,7 @@ export function Dialog({
     <form ref={formRef} onSubmit={submit}>
       <Stack
         justify="space-between"
-        mih={phone && !sheet ? 'calc(100dvh / var(--credo-zoom, 1) - 96px)' : undefined}
+        mih={phone && !sheet ? 'calc(100dvh - 96px * var(--credo-scale, 1))' : undefined}
       >
         <Stack>
           {confirm && (

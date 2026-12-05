@@ -50,7 +50,7 @@ export const TABLET_QUERY = BREAK_QUERIES.tablet;
  * screens write the numbers today (the guideline's values page). */
 export const ICON_SIZES = { inline: 14, field: 16, button: 18, bar: 22, mark: 36 } as const;
 
-/** The same places on a phone (below `sm`), one step larger so an icon reads at arm's length; `tab` is the bottom bar's icon, which a text size grows by the zoom but never its words. The `mark` stays: it is a logo, not an act. */
+/** The same places on a phone (below `sm`), one step larger so an icon reads at arm's length; `tab` is the bottom bar's icon. A text size above the default (`--credo-scale`) grows each of them by its share, `useIconSizes()` rounding the product; the `mark` stays: it is a logo, not an act. */
 export const PHONE_ICON_SIZES = {
   inline: 16,
   field: 20,

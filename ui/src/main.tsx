@@ -10,6 +10,7 @@ import { scrambledStore } from './copies';
 import { createDeviceStore } from './device';
 import { withLocalPasskey } from './localPasskeys';
 import { encodingOf, tunnelFetch } from './tunnel';
+import { startTextSize } from './useMatches';
 
 /** On a production page every call to the BFF is one sealed `POST`, and the copies kept in the
  * browser are sealed too. The page learns it from its own `index.html`, so one build serves every
@@ -58,6 +59,9 @@ const copyStore = fake ? undefined : encoded ? scrambledStore(indexedDb) : index
 
 /** The address names a company only on the real build: the fake build is served at names of its own. */
 const address = fake ? undefined : location.hostname;
+
+// The kept text size is on the page's root before React's first render, so no screen draws at 100 % first.
+startTextSize();
 
 createRoot(document.getElementById('root')!).render(
   <BrowserRouter>
