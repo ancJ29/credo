@@ -63,7 +63,9 @@ describe('the office’s tables on a phone', () => {
       words.reconcile.bringBack.replace('{{total}}', money(driverDay(today, TUNG.id).toCollect)),
     );
     await user.click(first);
-    expect(await heading(words.reconcile.deliveredTitle, 3)).toBeTruthy();
+    expect(
+      await screen.findByRole('button', { name: words.reconcile.deliveredTitle }),
+    ).toBeTruthy();
     expect(await screen.findByText(new RegExp(`^${TUNG.name} · `))).toBeTruthy();
   });
 
@@ -139,6 +141,9 @@ describe('the office’s tables on a phone', () => {
     atWidth('phone');
     openApp(`/deliveries/${DEMO_TODAY}/drivers/${TUNG.id}`, { as: LAN });
 
+    // the rows are inside their folds, which a press opens
+    await user.click(await screen.findByRole('button', { name: words.reconcile.deliveredTitle }));
+    await user.click(await screen.findByRole('button', { name: words.reconcile.waitingTitle }));
     const row = await rowOf(`${request.number} · ${request.customer.name}`);
     expect(screen.queryByRole('table')).toBeNull();
     expect(screen.getByText(`${words.reconcile.toCollect} ${money(request.total)}`)).toBeTruthy();
