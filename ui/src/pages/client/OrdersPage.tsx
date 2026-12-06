@@ -19,7 +19,8 @@ import { shownDay } from '../../day';
 import { Loaded } from '../../frame/Loaded';
 import { useMoney } from '../../number';
 import { StatusBadge } from '../../components/atoms/StatusBadge';
-import { type PageProps, useLoad } from '../../page';
+import { type PageProps, refusal } from '../../page';
+import { useQueries, useQueryClient } from '@tanstack/react-query';
 import { ActionButton } from '../../components/atoms/ActionButton';
 import { ListTitleRow } from '../../parts/ListTitleRow';
 import { PageHeader } from '../../components/organisms/PageHeader';
@@ -32,15 +33,51 @@ import { textIn } from '../../listSheet';
 import { groupsShown, pageOfRows } from '../../paging';
 import { useListState } from '../../useListState';
 
-/** The last `weeks` weeks of orders ending today, newest first: each week is one call, since the
- * BFF answers at most seven days. */
-async function readWeeks(page: PageProps, weeks: number) {
+/** The most weeks kept on a device: what a kept value holds beyond it is read as one week. */
+const MOST_WEEKS = 52;
+
+/** The weeks this device kept for the orders, 1 where none (or an unreadable value) is kept. */
+function keptWeeks(lists: PageProps['lists']) {
+  const weeks = lists?.read('orderWeeks')?.['weeks'];
+  return typeof weeks === 'number' && Number.isInteger(weeks) && weeks >= 1 && weeks <= MOST_WEEKS
+    ? weeks
+    : 1;
+}
+
+/** The last `weeks` weeks of orders ending today, newest first, one read a week (the BFF answers at most seven days) under a key of its own: a week added is read alone and the weeks above it stay drawn. `data` is `null` until the newest week is read; a week that failed fails the list. */
+function useWeeks(page: PageProps, weeks: number) {
+  const client = useQueryClient();
   const today = page.today();
-  const calls = Array.from({ length: weeks }, (_, week) => {
+  const keys = Array.from({ length: weeks }, (_, week) => {
     const to = addDays(today, -week * ORDER_LIST_DAYS);
-    return page.api.listOrders(addDays(to, 1 - ORDER_LIST_DAYS), to);
+    return { to, from: addDays(to, 1 - ORDER_LIST_DAYS) };
   });
-  return (await Promise.all(calls)).flat();
+  const reads = useQueries({
+    queries: keys.map(({ from, to }) => ({
+      queryKey: ['orders', from, to],
+      queryFn: async () => {
+        try {
+          return await page.api.listOrders(from, to);
+        } catch (error) {
+          refusal(error, page);
+          throw error;
+        }
+      },
+    })),
+  });
+  const failed = reads.some((read) => read.isError && read.data === undefined);
+  const first = reads[0]?.data;
+  return {
+    status: failed
+      ? ('failed' as const)
+      : first === undefined
+        ? ('loading' as const)
+        : ('ready' as const),
+    data: first === undefined ? null : reads.flatMap((read) => read.data ?? []),
+    // Every week's read is settled: a list empty before then may still fill.
+    settled: reads.every((read) => !read.isPending),
+    reload: () => void client.resetQueries({ queryKey: ['orders'] }),
+  };
 }
 
 /** The orders of the last 7 days, newest first, each with its number, day, customer, total, state
@@ -50,10 +87,10 @@ export function OrdersPage(page: PageProps) {
   const { t, i18n } = useTranslation();
   const language = i18n.language as Language;
   const money = useMoney();
-  const [weeks, setWeeks] = useState(1);
+  const [weeks, setWeeks] = useState(() => keptWeeks(page.lists));
   const navigate = useNavigate();
   const phone = usePhone();
-  const loaded = useLoad(['orders', weeks], () => readWeeks(page, weeks), page);
+  const loaded = useWeeks(page, weeks);
   const rows: Order[] = loaded.data ?? [];
   const { criteria, typed, setTyped, setSearchOpen, searching, narrow, rowsShown, showMore } =
     useListState(searchSetup(page.lists, 'orders'));
@@ -76,7 +113,7 @@ export function OrdersPage(page: PageProps) {
   // From a tablet's width a page of `size` orders; on a phone the first rows, more at each press of "more".
   const { page: at, rows: pageRows } = pageOfRows(found, criteria.page, criteria.size);
   // No order in the weeks loaded: the empty line alone, with no search and no pager.
-  const nobody = loaded.data !== null && rows.length === 0;
+  const nobody = loaded.data !== null && loaded.settled && rows.length === 0;
   // The week before is offered once the list's last row is on screen.
   const lastShown = phone ? rowsShown >= found.length : at * criteria.size >= found.length;
   // "Bỏ lọc" empties the words and closes a phone's box.
@@ -238,7 +275,13 @@ export function OrdersPage(page: PageProps) {
       {!phone && found.length > 0 && pager}
       {lastShown && (
         <ActionRow>
-          <ActionButton meaning="other" onClick={() => setWeeks(weeks + 1)}>
+          <ActionButton
+            meaning="other"
+            onClick={() => {
+              setWeeks(weeks + 1);
+              page.lists?.write('orderWeeks', { weeks: weeks + 1 });
+            }}
+          >
             {t('orders.earlier')}
           </ActionButton>
         </ActionRow>
