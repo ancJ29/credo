@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { draw } from '../../../tests/render';
@@ -74,5 +74,17 @@ describe('AddClientPage, the boxes', () => {
     ).toBeTruthy();
     expect(screen.queryAllByRole('radio')).toHaveLength(0);
     expect(makeClient).toHaveBeenCalledExactlyOnceWith('minh-phat', 'Minh Phát');
+  });
+
+  it('signs the person out where the boxes are read after a session that ended', async () => {
+    const onSignedOut = vi.fn();
+    draw(
+      <AddClientPage
+        api={{ operatorBoxes: () => Promise.reject(new ApiError(401)) } as unknown as Api}
+        onSignedOut={onSignedOut}
+      />,
+    );
+
+    await waitFor(() => expect(onSignedOut).toHaveBeenCalledOnce());
   });
 });

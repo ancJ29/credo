@@ -41,14 +41,30 @@
   width: 200px;
   flex: none;
   overflow: auto;
-  padding: 12px 0 24px;
+  padding: 0 0 24px;
+  scroll-padding-top: 72px;
   font-size: 13px;
   border-right: 1px solid var(--mantine-color-gray-3);
   background: var(--mantine-color-gray-0);
 }
 
 .search {
-  padding: 0 12px 10px;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 12px 12px 10px;
+  background: var(--mantine-color-gray-0);
+}
+
+.none {
+  padding: 0 12px;
+}
+
+.hit {
+  padding: 0 14px 4px 25px;
+  font-size: 11px;
+  line-height: 1.35;
+  color: var(--mantine-color-gray-7);
 }
 
 .list > section {
@@ -228,4 +244,8 @@
   font-weight: 700;
   color: var(--mantine-color-brand-9);
   background: var(--mantine-color-brand-0);
+}
+
+.kind .hit {
+  padding-left: 38px;
 }
