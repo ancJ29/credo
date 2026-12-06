@@ -43,10 +43,6 @@
     "file": "demo/apply.pnpm-demo.test.ts",
     "ms": 33071
   },
-  "a3bfe853a43de27a": {
-    "file": "demo/apply.run-error.test.ts",
-    "ms": 1059
-  },
   "c887ca9a4f588045": {
     "file": "demo/apply.up-to-yesterday.test.ts",
     "ms": 203931
@@ -110,10 +106,6 @@
   "faef9914a638fb6b": {
     "file": "ridge-root-password.test.ts",
     "ms": 39509
-  },
-  "c7e35213b53a26e4": {
-    "file": "ridge-seed.test.ts",
-    "ms": 30285
   },
   "27453c081ac66f4f": {
     "file": "ridge.test.ts",

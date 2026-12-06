@@ -47,7 +47,6 @@ vi.mock('./demo/apply', async (importOriginal) => {
             status: 'refused' as const,
             filled: false,
             days: [],
-            remaining: 0,
             skipped: [],
             note: 'another run holds it, left',
           })
@@ -174,7 +173,7 @@ describe('ridge_cli remake', () => {
     const [first, second] = copies;
     const made = await createClient(storage, { code: first.code, name: first.company, madeAt: 1 });
     if (made === 'taken') throw new Error('taken');
-    expect((await applyCopy(storage, first, TODAY, undefined, 1)).status).toBe('ok');
+    expect((await applyCopy(storage, first, TODAY)).status).toBe('ok');
     await pad(storage, made.id);
     expect(await signInStatus(storage, first.code, made.password)).toBe(200);
     expect((await recordCount(storage, made.id)).count).toBeGreaterThan(200);

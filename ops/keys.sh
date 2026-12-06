@@ -43,7 +43,7 @@ case "$WHICH" in
 esac
 STEPS=6
 # Neither the local stack's port (3181), the check's (3191), the tunnel's (3192), the deploy's (3193),
-# the operator's (3194), the seed's (3195), the root password's (3196) nor the demo remake's (3197).
+# the operator's (3194), the root password's (3196) nor the demo remake's (3197).
 LOCAL_PORT=${KEYS_LOCAL_PORT:-3198}
 
 # STOP_STATE: what a stop leaves once the first change is made, and what mends it; empty before the first change
