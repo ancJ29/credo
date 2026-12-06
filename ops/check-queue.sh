@@ -601,6 +601,12 @@ shared_release() {
     echo "== the shared lock $SHARED_LOCK is no longer this runner's (owner: ${LOCK_RELEASE_OWNER:-none}): left alone"
   fi
 }
+# proc_cwd <pid>: the process's own folder: Linux's /proc/<pid>/cwd, else lsof (macOS; Ubuntu has no lsof by default); empty when neither tells
+proc_cwd() {
+  local d
+  d=$(readlink "/proc/$1/cwd" 2>/dev/null) && [ -n "$d" ] && { printf '%s\n' "$d"; return 0; }
+  lsof -a -p "$1" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p' | head -n 1
+}
 # demo_pause: the header's THE DEMO'S WATCHER, once the locks are held. DEMO_PAUSED holds "pid<TAB>command" lines.
 DEMO_PAUSED=''
 demo_pause() {
@@ -633,7 +639,7 @@ demo_pause() {
     [ "${words[nwords - 2]} ${words[nwords - 1]}" = "up --watch" ] || continue
     case $path in
       /*) where=$path ;;
-      *) where=$(lsof -a -p "$pid" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p' | head -n 1) ;;
+      *) where=$(proc_cwd "$pid") ;;
     esac
     case $where in "$ROOT"/*) ;; *) continue ;; esac
     if kill -STOP "$pid" 2>/dev/null; then
