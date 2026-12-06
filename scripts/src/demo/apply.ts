@@ -55,15 +55,6 @@ import { ANCHOR, dayEvents, type Person, staffAsOf, type StaffEvent } from './st
 
 /** A first fill holds the last three weeks: this many days, the last of them yesterday. */
 export const HISTORY_DAYS = 21;
-/**
- * The days one run applies to a copy, the rest left for the next run somebody asks for, however far behind
- * the copy is: there is no backlog a copy is refused for, because a refusal nobody can clear would be a
- * dead end (a re-run never shortens a backlog it does not touch). A day costs the heavier client about
- * 7.5 minutes (measured 2026-11-08, the copies running side by side), so two days are about 15 minutes:
- * inside seed.yml's 18-minute Seed step, which ends inside the deploy role's 20 minutes (three days,
- * about 22, would outlive the credentials). ops/test.sh reads this number.
- */
-export const MAX_DAYS_PER_RUN = 2;
 const DEVICE = 'device-seed-0001';
 /** The hour a session opens on a day, before its first event. */
 const OPENING_MINUTE = 6 * 60;
@@ -75,8 +66,6 @@ export type Report = {
   filled: boolean;
   /** The days this run applied, in order. */
   days: string[];
-  /** The missed days this run left for the next ones, because of its per-run limit. */
-  remaining: number;
   /** What was left as its users had it, one line each. */
   skipped: string[];
   note: string;
@@ -665,17 +654,15 @@ export async function applyCopy(
   copy: MappedCopy,
   today: string,
   log: Log = () => undefined,
-  limit: number = Infinity,
   photos: PhotoSink = FORGETTING_SINK,
 ): Promise<Report> {
   const through = addDays(today, -1);
   const skipped: string[] = [];
   const days: string[] = [];
   let filled = false;
-  let remaining = 0;
   const done = (status: Report['status'], note: string): Report => {
     log(`${copy.code}: ${note}`);
-    return { code: copy.code, status, filled, days, remaining, skipped, note };
+    return { code: copy.code, status, filled, days, skipped, note };
   };
 
   const index = await storage.getRecord(recordKeys.client(copy.code));
@@ -721,9 +708,6 @@ export async function applyCopy(
   }
 
   const missed = daysBetween(addDays(ledger.lastDay, 1), addDays(through, 1));
-  // At most `limit` days a run, oldest first; the ledger moves a day at a time, so the next run goes on.
-  const todo = missed.slice(0, limit);
-  remaining = missed.length - todo.length;
 
   const driver = driverFor(storage, tenantId, copy.code, photos);
   if (!ledger.filled) {
@@ -741,7 +725,7 @@ export async function applyCopy(
   }
   const blocks: readonly SeedBlock[] = ledger.blocks ?? [];
   const delivered = { delivered: 0, largest: 0 };
-  for (const day of todo) {
+  for (const day of missed) {
     await driver.open(atMinute(day, OPENING_MINUTE));
     try {
       const events = dayEvents(copy.client, copy.scenario, day);
@@ -786,34 +770,7 @@ export async function applyCopy(
       `${copy.code}: ${delivered.delivered} requests delivered with a photo, the largest ${delivered.largest} bytes`,
     );
   }
-  if (remaining > 0) {
-    return done(
-      'ok',
-      `up to ${ledger.lastDay}, ${remaining} days still behind ${through}, left for the next runs`,
-    );
-  }
   return done('ok', `up to ${through}`);
-}
-
-/** Every copy of the mapping, or one partner's, each brought up to yesterday. A code that is not
- * in the mapping is never read. An error that stops a copy names it. */
-export async function applyAll(
-  storage: CStorageClient,
-  today: string,
-  log: Log,
-  partner?: string,
-  limit?: number,
-  photos?: PhotoSink,
-) {
-  return await Promise.all(
-    allCopies()
-      .filter((copy) => partner === undefined || copy.partner === partner)
-      .map((copy) =>
-        applyCopy(storage, copy, today, log, limit, photos).catch((error: unknown) => {
-          throw new Error(`${copy.code}: ${(error as Error).message}`, { cause: error });
-        }),
-      ),
-  );
 }
 
 export type DemoCopy = MappedCopy & { rootPassword: string };
@@ -840,14 +797,7 @@ export async function startDemo(
       });
       if (made === 'taken') throw new Error(`${copy.code}: the service already holds it`);
       for (const back of [3, 2, 1, 0]) {
-        const report = await applyCopy(
-          storage,
-          copy,
-          addDays(today, -back),
-          undefined,
-          undefined,
-          photos,
-        );
+        const report = await applyCopy(storage, copy, addDays(today, -back), undefined, photos);
         if (report.status !== 'ok') throw new Error(`${copy.code}: ${report.note}`);
       }
       return { ...copy, rootPassword: made.password };

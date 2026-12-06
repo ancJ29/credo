@@ -255,7 +255,7 @@ real_ok() {
 # ops_match_main: dies unless the tracked and untracked files git does not ignore, under every path
 #   ci.yml's push trigger deploys on, and the root .gitignore (one local line there would hide a new
 #   file under any of them), are as reviewed. Ignored files (node_modules, dist) are not compared.
-#   Those paths are what the scripts here execute, deploy or seed (ridge_cli runs scripts/ and the
+#   Those paths are what the scripts here execute or deploy (ridge_cli runs scripts/ and the
 #   packages it imports), and the list is read from the base's own ci.yml through push_paths: one
 #   home, and a working copy cannot shorten it.
 #   By hand: equal to origin/main's.
@@ -271,7 +271,7 @@ ops_match_main() {
     base=HEAD
     whose="this commit's"
   fi
-  # push_paths reads a real file, as seed.sh gives it: the base's ci.yml, removed on every way out.
+  # push_paths reads a real file, as a script gives it: the base's ci.yml, removed on every way out.
   ci=$(mktemp "${TMPDIR:-/tmp}/ci-base.XXXXXX")
   git -C "$REPO_DIR" show "$base:.github/workflows/ci.yml" >"$ci" || {
     rm -f "$ci"
@@ -1376,7 +1376,7 @@ build_of() {
 #   holding it, or with a glob, stops the read.
 #   Fails closed: under `paths:`, any line that is not `      - "<plain path>"` or
 #   `      - "<plain path>/**"` (a blank line apart) dies naming the line, since a line read as
-#   nothing would leave a path out of the comparison and let a seed run on older code.
+#   nothing would leave a path out of the comparison and let a deploy run on older code.
 push_paths() {
   local out
   out=$(awk '

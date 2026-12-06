@@ -130,7 +130,7 @@ client's stack, whatever it is called, meets the rules below.
   `/health`, layer four's reads and the six reads through the app's address that need no client.
   A save is proved by ridge's full check on the same commit first. This closed open item 131.
 - **Refuse:** `drill.sh` (it kills the store and reboots the box; ridge's drill proves the same
-  template and unit), `tunnel.sh`, `seed.sh` and `root-password.sh`, each in its own words.
+  template and unit), `tunnel.sh` and `root-password.sh`, each in its own words.
 - **Not done:** **a client's root password still cannot be set from a terminal.** The only path
   is the console's own route, which needs a live operator session and a fresh passkey touch
   (`bff/src/routes/root-password.ts`). If that client's BFF is broken, there is no way to set
@@ -249,8 +249,8 @@ and only its renames are atomic (the one `box` command that follows that comment
 leaves the box running what it ran and a failure after leaves the new binary installed. The BFF's
 environment is written before its code and its description after it
 (the `update-function-configuration` and `update-function-code` calls in [`ops/app.sh`](../ops/app.sh)): a stop
-between the two leaves the old commit's name on the function, so the seed's own precondition
-(`fn_commit` in [`ops/seed.sh`](../ops/seed.sh)) never passes against a BFF whose code did not arrive. The UI is safer
+between the two leaves the old commit's name on the function, so the check's own precondition
+(`fn_commit` in [`ops/check.sh`](../ops/check.sh)) never passes against a BFF whose code did not arrive. The UI is safer
 than it looks — assets go first and `index.html` last
 (the step "the UI's files, index.html last" in [`ops/app.sh`](../ops/app.sh)) and the deploy role cannot delete from the bucket
 (`ops/env.yml`'s `DeployRole`, its `PutUiFiles` statement) — so a stop leaves the old app whole.
@@ -294,7 +294,7 @@ its steps.
 ### What this half verified first-hand, and what it did not
 
 - **Read whole, first-hand:** `docs/open-items.md` (all 129 items), `docs/architecture.md`,
-  `docs/products.md`, `ops/lib.sh`, `ops/check.sh`, `ops/release.sh`, `ops/app.sh`, `ops/seed.sh`,
+  `docs/products.md`, `ops/lib.sh`, `ops/check.sh`, `ops/release.sh`, `ops/app.sh`,
   `ops/tunnel.sh`, `ops/root-password.sh`, `ops/operator.sh`, `ops/unsafe-changes.jq`,
   `.github/workflows/ci.yml`, `bff/src/routes/operator-auth.ts`, `bff/src/calling/challenge.ts`,
   `bff/src/records/clients.ts`, `bff/src/routes/clients-delete.ts`, `bff/src/routes/root-password.ts`,
@@ -305,8 +305,8 @@ its steps.
   `ops/network.yml` (its resource list), `ops/stack.sh` (its header and the change-set steps),
   `ops/drill.sh` (its header), `services/c-storage/internal/auth/auth.go`.
 - **Established by search rather than by reading the file:** that no record key is built outside
-  `shared/src/records.ts` in product code; that only `tunnel.sh`, `root-password.sh` and `seed.sh`
-  test the environment name; that only `seed.sh` and `root-password.sh` check the tree against
+  `shared/src/records.ts` in product code; that only `tunnel.sh` and `root-password.sh`
+  test the environment name; that only `root-password.sh` checks the tree against
   `HEAD`; that nothing but `clients.ts` reads the client-deletion record; that every client-facing
   route carries the tenant guard. Each of those is a negative proved by a search over the whole
   tree, which is weaker than reading every file and stronger than an assumption — a file added
@@ -490,10 +490,6 @@ care.**
   `demo-join-link` — the fake's own handle, the invented company's name, the fake authenticator's
   credential and the invited operator's link. [`ops/app.sh`](../ops/app.sh) uploads
   `dist/app` (its `ui=` assignments); the fake builds to `dist/fake`, a folder of its own.
-- **The demo seed cannot run anywhere but ridge, and the refusal carries its reason.**
-  [`ops/seed.sh`](../ops/seed.sh)'s `refuse_real` — "seed.sh seeds ridge alone: a client's stack must never
-  receive demo data". It also makes no client and no password, which its header says in its own
-  words.
 - **No seeded root password exists anywhere.** A new client's root gets a freshly minted random
   password, shown once ([`bff/src/records/clients.ts#L70-L83`](../bff/src/records/clients.ts#L70)). The demo copies'
   passwords are typed by hand into `ops/root-password.sh` and never printed.
@@ -547,7 +543,7 @@ invented one, is [item 256](open-items.md).
 - **Read whole, first-hand:** `docs/open-items.md` (all 129 items as they stood at `760d434f`, plus
   130 to 134 as the other half filed them), `docs/products.md`, `ui/src/nav.ts`,
   `shared/src/permissions.ts`, `shared/src/lists.ts`, `bff/src/env.ts`, `ui/src/pages/client/OrdersPage.tsx`,
-  `ops/seed.sh`'s guard section, this week's recaps in `docs/recaps/` by their headings and the two
+  `ops/root-password.sh`'s guard section, this week's recaps in `docs/recaps/` by their headings and the two
   edit recaps in full.
 - **Read in part, at the lines cited and their neighbourhood:** `bff/src/routes/orders.ts` (the list,
   create, save, confirm and cancel routes and the deliver route's result handling),

@@ -15,6 +15,8 @@ import {
   storedClientSchema,
 } from '@credo/shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { applyCopy } from './demo/apply';
+import { vietnamToday } from './demo/days';
 import { allCopies } from './demo/mapping';
 import { runRidge } from './ridge';
 
@@ -281,11 +283,10 @@ describe('ridge_cli root-password', () => {
     expect(await after.me()).toBe(200);
   });
 
-  it('row 5: nothing else of the copy changes: its records differ in the root’s sign-in alone, the read-back’s session gone, and the seed’s next morning goes on', async () => {
+  it('row 5: nothing else of the copy changes: its records differ in the root’s sign-in alone, the read-back’s session gone', async () => {
     const { storage, run, make } = await ridge();
     const one = await make(0);
-    const filled = await run(['seed'], { now: MORNING });
-    expect(filled.status).toBe(0);
+    expect((await applyCopy(storage, copies[0], vietnamToday(MORNING))).status).toBe('ok');
     const before = await recordsOf(storage, one);
 
     const result = await run(['root-password', one.code], { now: MORNING });
@@ -298,11 +299,6 @@ describe('ridge_cli root-password', () => {
     expect(changed).toEqual([one.keys.user(ROOT_NAME)]);
     expect([...after.keys()].filter((key) => key.startsWith(one.keys.session('')))).toEqual(
       [...before.keys()].filter((key) => key.startsWith(one.keys.session(''))),
-    );
-    const next = await run(['seed'], { now: MORNING + 24 * 3_600_000 });
-    expect(next.status).toBe(0);
-    expect(next.out.at(-1)).toBe(
-      'seed: 6 copies mapped, 0 up to date, 5 not on this service, 2 days applied',
     );
   });
 

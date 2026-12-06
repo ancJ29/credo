@@ -279,7 +279,7 @@ points here for this and does not word it again.
      and the company opens on its old box at once, which was only read; the part copy goes from
      `sweepAt`.
   While the line carries any mark, the operator's delete and a root password get 409 and the
-  terminal's `untenant` (through `deleteClient`), `seed`, `copy-company`, `drill-record` and
+  terminal's `untenant` (through `deleteClient`), `copy-company`, `drill-record` and
   `root-password` refuse the company, writing nothing (the refusals sit in `scripts/src/ridge.ts`,
   `scripts/src/demo/apply.ts` and `scripts/src/root-password.ts`, each reading
   `shared/src/records.ts`'s `isMoving`). The mark, the switch and a stop each enter the activity
@@ -335,7 +335,7 @@ points here for this and does not word it again.
 | Local | `pnpm stack` builds c-storage and the activity log with `go build` and the UI with Vite, then runs c-storage on two boxes, the activity log, the BFF, a photo store stand-in and the UI behind the local front (`scripts/src/running/front.ts`'s `createFront`); `pnpm stack -- <command>` is one invocation, up-command-down, because the sandbox cannot signal a process an earlier command started ([`scripts/src/stack.ts`](../scripts/src/stack.ts), [`CLAUDE.md`](../CLAUDE.md)) | the real stack, data gone on Ctrl-C |
 | Local, no server | `pnpm fake` — the UI alone over invented data, the one build that holds `?fake` and the fake `Api`; the bundle that deploys contains none of it (`ui/src/main.tsx`'s `fake`) | a screen's look before its back end exists |
 | ridge | the shared pre-production environment, and the only deployed one; its box sleeps from 22:00 to 9:00 +07 and every call then answers 503 ([the runbook](../ops/README.md#ridge-asleep-at-night)) | others check a piece without the code |
-| production | **not built.** Intended as one more stack from `ops/env.yml`, every group's box in it ([how a call finds its tenant's box](#how-a-call-finds-its-tenants-box)), with a stack of a tenant's own only where a contract needs its keys apart. `ops/env.yml` is parameterised by `Env` and ridge is one instance of it; several scripts hard-refuse any environment but ridge (`ops/seed.sh`'s `seeds ridge alone`) | — |
+| production | **not built.** Intended as one more stack from `ops/env.yml`, every group's box in it ([how a call finds its tenant's box](#how-a-call-finds-its-tenants-box)), with a stack of a tenant's own only where a contract needs its keys apart. `ops/env.yml` is parameterised by `Env` and ridge is one instance of it; several scripts hard-refuse any environment but ridge (`ops/tunnel.sh`'s `holds ridge alone`) | — |
 
 **Stack shape is the human's; code is CI's.** Only [`ops/stack.sh`](../ops/stack.sh) makes and changes stacks, and
 only through change sets (`create-change-set`, print every change, then `execute-change-set`), run by a human from a
@@ -361,8 +361,7 @@ binary and the night-stop units over an Instance Connect tunnel
 bucket ([`ops/app.sh`](../ops/app.sh)), then [`ops/check.sh`](../ops/check.sh) verifies it. All
 third-party code builds *before* the AWS role is assumed (`ci.yml`'s comment "The app's builds and installs run third-party code"), and the role names the one function
 (`Bff.Arn`) and reaches the environment's boxes by their `Env` tag, so a box added needs no change, and may start them and never stop
-(`ops/env.yml`'s `DeployRole`). Four other workflows:
-[`seed.yml`](../.github/workflows/seed.yml) brings ridge's demo copies up to yesterday when somebody runs it (it has no schedule),
+(`ops/env.yml`'s `DeployRole`). Three other workflows:
 [`walk.yml`](../.github/workflows/walk.yml) runs the day's final walk on GitHub's runners, on a push of `exp-walk` alone,
 and deploys nothing,
 [`walks.yml`](../.github/workflows/walks.yml) deploys the walks page to Cloudflare Pages, behind a password box the page

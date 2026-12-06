@@ -26,7 +26,7 @@
 #      anything it cannot attribute to ridge, and at a workflow run still in progress or queued.
 #   3. Prints "RE-UP": the commands that bring ridge back, and what nothing re-creates.
 #   4. Asks you to type the environment's name. Anything else stops the run, with nothing changed.
-#   5. Switches off the workflows that name `environment: ridge` (ci.yml and seed.yml today, read
+#   5. Switches off the workflows that name `environment: ridge` (ci.yml today, read
 #      from the files), reads each back, and looks again for a run in progress. Others stay on.
 #   6. Destroys, each step followed by a read-back that it is gone: the box (CloudFormation keeps
 #      it on a stack delete), its root disk, the UI bucket's files, the copy bucket's files and the
@@ -359,7 +359,7 @@ say "   2. make the operator again, and open its link at the new address to make
 say "        cd $REPO_DIR && bash $OPS_DIR/operator.sh $ENVNAME"
 say "-- what nothing re-creates (read this before you type the confirmation):"
 say "   a. THE RECORDS. All of ridge's data is one SQLite file on the records disk, a disk of its own, copied second by second to the copy bucket. After this run the copy bucket and its files are gone, and the records disk is deleted by the stack delete after it takes one snapshot of it (the template's Snapshot policy); that snapshot stays until you delete it, and no script in ops/ restores a snapshot into a new box. The box's root disk holds only the file as it stood before the copy began and is deleted with the box. With RIDGE_KEEP_DISK_SNAPSHOT=1 one more snapshot of the records disk is taken first. Snapshots of the records disk existing right now: ${NRSNAP:-none to read (no records disk in the stack)}; of the root disk: ${NSNAP:-unknown, not read}."
-say "   b. THE COPIES AND THE OPERATOR. The demo copies are made by ops/demo-remake.sh, and the operator by ops/operator.sh. After the remake ridge holds no operator and no demo copy; ops/seed.sh only fills copies that already exist. Passkeys are bound to the address, so old ones stop working at the new one: ops/operator.sh makes the operator's one-time join link on the new ridge, and ops/root-password.sh gives each demo copy's root a new password."
+say "   b. THE COPIES AND THE OPERATOR. The demo copies are made by ops/demo-remake.sh, and the operator by ops/operator.sh. After the remake ridge holds no operator and no demo copy. Passkeys are bound to the address, so old ones stop working at the new one: ops/operator.sh makes the operator's one-time join link on the new ridge, and ops/root-password.sh gives each demo copy's root a new password."
 say "   c. THE ADDRESS. The app's address is a CloudFront domain CloudFront chooses, so a re-created ridge has a NEW address unless a custom domain is set; a DNS record that points at the old distribution is repointed by hand. Anything that holds the old address (links given to people, Bruno environment files, bookmarks, docs) must be updated."
 say "   d. THE KEYS ON THE BOX. ops/app.sh reads the BFF's keys from the box and copies them to the function; they live on the box's disk and are gone with it. A new box makes new ones."
 say "   e. THE LOG LINES. The two log groups keep 14 days of lines. They are deleted here; the lines cannot be re-created."
