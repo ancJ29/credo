@@ -1704,7 +1704,7 @@ describe('Gallery', () => {
       const entry = ENTRIES.find((each) => each.name === 'The record page')!;
       expect(entry.kind).toBe(KIND_OF_PAGE);
       expect(entry.mustHave).toHaveLength(6);
-      expect(entry.states.map((state) => state.name)).toEqual([
+      expect(entry.states.slice(0, 6).map((state) => state.name)).toEqual([
         'Read first',
         'Editing with the bar',
         'A save that lost',
@@ -1712,7 +1712,7 @@ describe('Gallery', () => {
         'Editing on a phone',
         'Locked on a phone',
       ]);
-      expect(entry.states.map((state) => 'phone' in state && state.phone)).toEqual([
+      expect(entry.states.slice(0, 6).map((state) => 'phone' in state && state.phone)).toEqual([
         false,
         false,
         false,
@@ -1866,6 +1866,70 @@ describe('Gallery', () => {
       }
       const code = onPhone.getByText(SAMPLES.en.codeValue);
       expect(code.style.fontFamily).toBe(TOKENS.codeFace.fontFamily);
+    });
+
+    describe('an order on a phone', () => {
+      it('is two states after the person’s six, both at the phone’s width', () => {
+        const entry = openRecordPage();
+        expect(entry.states.slice(6).map((state) => state.name)).toEqual([
+          'An order on a phone',
+          'Confirming on a phone',
+        ]);
+        expect(entry.states.slice(6).every((state) => 'phone' in state && state.phone)).toBe(true);
+      });
+
+      it('reads as a card and a register: the number and its chip over the customer, each row with its line, the danger row last', () => {
+        openRecordPage();
+        const onPhone = phoneFrame('An order on a phone');
+        expect(
+          onPhone.getByRole('heading', {
+            level: 2,
+            name: en.orders.orderTitle.replace('{{number}}', 'DH-0001'),
+          }),
+        ).toBeDefined();
+        expect(onPhone.getByText(en.orders.state.confirmed)).toBeDefined();
+        expect(onPhone.getByRole('link', { name: en.orders.back }).textContent).toBe(en.nav.orders);
+        expect(onPhone.getByRole('link', { name: en.staff.call })).toBeDefined();
+        expect(onPhone.queryByRole('button', { name: en.orders.confirm })).toBeNull();
+        const rows = [
+          [en.orders.details, '23 Nov 2026'],
+          [en.orders.lines, '3 items, 945,000 VND'],
+          [en.orders.sentTitle, en.orders.byDriver.replace('{{name}}', SAMPLES.en.people[1].name)],
+        ];
+        for (const [title, line] of rows) {
+          const row = onPhone.getByRole('button', { name: title, expanded: false });
+          expect(row.textContent).toContain(line);
+        }
+        const names = onPhone
+          .getAllByRole('button', { expanded: false })
+          .map((one) => one.textContent);
+        expect(names.at(-1)).toContain(en.parts.dangerZone);
+      });
+
+      it('asks the step in a dialog over a draft: the driver and the day, the main held until a driver is picked', () => {
+        openRecordPage();
+        const onPhone = phoneFrame('Confirming on a phone');
+        expect(onPhone.getByText(en.orders.state.draft)).toBeDefined();
+        const dialog = within(onPhone.getByRole('dialog'));
+        expect(dialog.getByText(en.orders.driver)).toBeDefined();
+        expect(dialog.getByLabelText(en.orders.sendDay)).toBeDefined();
+        expect(
+          dialog.getByRole('button', { name: en.orders.confirmSubmit }).hasAttribute('disabled'),
+        ).toBe(true);
+
+        // the main goes once a driver is picked, and the dialog closes with it; the quick act asks again
+        fireEvent.click(dialog.getByRole('combobox', { name: new RegExp(`^${en.orders.driver}`) }));
+        fireEvent.click(
+          onPhone.getByRole('option', { name: new RegExp(SAMPLES.en.people[1].name) }),
+        );
+        fireEvent.click(dialog.getByRole('button', { name: en.orders.confirmSubmit }));
+        expect(onPhone.queryByRole('dialog')).toBeNull();
+        fireEvent.click(onPhone.getByRole('button', { name: en.orders.confirm }));
+        fireEvent.click(
+          within(onPhone.getByRole('dialog')).getByRole('button', { name: en.parts.close }),
+        );
+        expect(onPhone.queryByRole('dialog')).toBeNull();
+      });
     });
   });
 
