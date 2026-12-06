@@ -10,8 +10,8 @@ How it behaves, which a person at a screen can be surprised by:
 ## What belongs here, and what does not
 
 - **A screen, the words it shows, and the fake that lets it be walked** belong here. Which app a
-  new screen belongs to is decided by its address: `ui/src/App.tsx`'s `isOperatorPath` sends
-  `/operator` to `ui/src/OperatorApp.tsx`, every other address to `ui/src/ClientApp.tsx`, and a screen
+  new screen belongs to is decided by its address: `ui/src/App.tsx`'s `App` picks the app
+  (which address gets which is in [the code memo](../docs/memo/ui-code.md#where-a-call-goes-in-order)), and a screen
   is mounted in the one file that serves its address. What both apps import is common, and the
   repo records it nowhere but in those two files' imports
   ([open item 166](../docs/open-items.md)).
@@ -117,9 +117,8 @@ by these headings.
 
 ## Non-obvious facts
 
-- **`useLoad` reads again only when its `deps` change; the caller names them**, because `load` is
-  new every render and the lint rule is switched off at that line (`ui/src/page.ts`'s `useLoad`).
-  A missing dependency shows a stale page and fails nothing.
+- **`useLoad` is named by its query key and its arguments**; the why and the hazard of a missing
+  argument are in [the code memo](../docs/memo/ui-code.md#what-looks-wrong-but-is-not).
 - **A page never answers a 401 or 403 itself:** `ui/src/page.ts`'s `refusal` signs the person out
   or has the app read who they are again, and the page shows its failure.
 - **The operator's door is drawn outside the client's boot,** which asks a company's settings

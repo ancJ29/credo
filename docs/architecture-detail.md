@@ -20,12 +20,12 @@ needs before touching any of it, is on
 
 | Part | The thing it does | Gone, this breaks |
 | --- | --- | --- |
-| `ui/` | every screen a person sees: the client app and the operator console, one bundle split by address | everything anyone sees, and the walks and the visual report with it |
+| `ui/` | every screen a person sees: the client app, the operator console, the public sign-up page and the design gallery, one bundle split by path | everything anyone sees, and the walks and the visual report with it |
 | `bff/` | one Fastify app behind two entries, holding every rule: who is calling, what they may do, what a record's key is | every rule. c-storage enforces none of them |
 | `shared/` | what the two halves agree on: the wire contract, the record layout, the permission catalogue, the bounds | the halves drift apart in silence |
 | `services/c-storage/` | eight HTTP routes over one SQLite file, in Go, with no framework and no router library | all data. Its file is copied to a bucket within a second, what runs on ridge is in [`products.md`](products.md) |
-| `services/audit-backbone/` | a second Go service, in this repository and called by the back end for every change a person makes (locally; shipped by the release) | the history of every change ([the activity log](activity-log.md); whether it runs on ridge is [`products.md`](products.md)) |
-| `scripts/` | the local lanes — `pnpm stack`, `pnpm fake`, `pnpm demo` — and the steps the ops scripts hand to the product's own code | any way to run or seed anything locally, and the BFF's route tests |
+| `services/audit-backbone/` | a second Go service, in this repository, written by the back end for every change a person makes and read by it for a person's history, and installed on the home box by the release | the history of every change ([the activity log](activity-log.md); whether it runs on ridge is [`products.md`](products.md)) |
+| `scripts/` | the local lanes — `pnpm stack`, `pnpm fake`, `pnpm demo` — and the steps the ops scripts hand to the product's own code | any way to run or seed anything locally, and the browser walks |
 | `visual/` | the walks page: the app's own screens drawn without a browser | the one artefact a non-coder judges a screen from |
 | `site/` | the docs site: the repository's own Markdown shown in place for readers who do not code, by Docusaurus (its config, the docs map it reads, its sidebar and its link rewrite; [`docs.yml`](../.github/workflows/docs.yml) builds it on every push that changes a page it shows and publishes it from `main`) | the documents a partner reads without opening the repository, and the red for a page that no longer renders |
 | `walk/` | the browser walks: one spec a walk, every screen counted pixel by pixel | the end-to-end check |
@@ -34,25 +34,36 @@ needs before touching any of it, is on
 Seven of the ten are in the pnpm workspace ([`pnpm-workspace.yaml`](../pnpm-workspace.yaml));
 `services/c-storage/`, `services/audit-backbone/` and `ops/` are deliberately outside it. Two shapes are easy to miss:
 the BFF is **one app with two entries**, not two back ends (`bff/src/server.ts`'s `buildBff` is
-shared and only the listener differs), and the UI is **one bundle with two apps in it** — the
-operator console is not a separate deployment, only the path it is opened at (`ui/src/App.tsx`'s
-`isOperatorPath`).
+shared and only the listener differs), and the UI is **one bundle**: the client app, the operator console, the public sign-up page and the design
+gallery (a chunk of its own), chosen by path (`ui/src/App.tsx`'s `App`, with `isOperatorPath`, `isSignUpPath` and
+`isGalleryPath`); the console is not a separate deployment.
 
 ## The data
 
-**Where it lives.** One SQLite file per box, and one box per deployment on ridge (the back end reaches more, one per
-group of tenants, and the local stack runs two:
+**Where it lives.** One c-storage SQLite file per box, and a box holds the tenants put on it (the back end reaches
+more than one box, one per group of tenants, and the local stack runs two:
 [how a call finds its tenant's box](#how-a-call-finds-its-tenants-box)), at the path the box's systemd unit names
 (`ops/c-storage.service`'s `DB_PATH`), served by a unit that restarts the process whenever it stops
 (`ops/c-storage.service`'s `Restart=always`), opened in WAL with
-`_txlock=immediate` ([`services/c-storage/internal/sqlitedb/open.go#L33`](../services/c-storage/internal/sqlitedb/open.go#L33)).
+`_txlock=immediate` (`services/c-storage/internal/sqlitedb/open.go`'s `Open`).
 The whole schema is three `STRICT` tables — `services(code, hashed_access_key)`,
 `records(service_code, key, data)` and `list_tags(service_code, prefix, tag)` — in
-[`services/c-storage/internal/store/schema.sql#L4`](../services/c-storage/internal/store/schema.sql#L4). There are no
+[`services/c-storage/internal/store/schema.sql`](../services/c-storage/internal/store/schema.sql), read through
+`services/c-storage/internal/store/store.go`'s `Schema`. There are no
 timestamps, no indexes beyond the primary keys: the schema is applied to a file with no tables, stamped
 `user_version = 2`, and a file at version 1 is carried up by the one step in `store.Steps` (adding
 `list_tags`); a file at a newer version stops the process at start-up
-([`open.go#L67`](../services/c-storage/internal/sqlitedb/open.go#L67)).
+(`services/c-storage/internal/sqlitedb/open.go`'s `apply`).
+
+**A second SQLite file sits on the home box, the activity log's** (`ops/audit-backbone.service`'s `DB_PATH`): the
+history of every change. `ops/litestream.yml` lists c-storage's file alone, so nothing copies it: it is the only copy,
+and a lost box loses it ([the activity log](activity-log.md), its home).
+
+**The browser keeps copies too.** A signed-in browser keeps the company's staff, customers and products between visits
+in IndexedDB (sealed on a deployed page) and refreshes a list when its tag moves: the list tag is c-storage's
+per-prefix mark, renewed by every write under the prefix (`list_tags`; the BFF reads it for the copies in
+`bff/src/records/copies.ts`). [The UI's memo](memo/ui.md#on-a-production-page-every-call-goes-through-the-tunnel-and-the-copies-are-kept-sealed)
+is the copies' home.
 
 **What a tenant is — and where it is not.** A client is a tenant, its records sit under its minted
 id, the key layout has one home, and **c-storage has no concept of a tenant at all**, so separation
@@ -100,28 +111,33 @@ The parts of this that a session reads while changing the code, and that are not
 
 **What was measured about the actor, which the memo's claim rests on.** That no record says who
 changed it is [the BFF's memo](memo/bff.md#no-record-says-who-changed-it); the measurement behind it
-is here. There is no `request.user` anywhere in `bff/src/` (zero hits, against `request.tenantId`,
-which hits in `app.ts`, `lists.ts` and `orders.ts`). Measured over the
-BFF's **39 deliberate write sites: 11 have the identity in scope at the write and 28 do not**, and
-the two that write customers and products — the highest-value history there is — carry no actor at
-all. That half of the gap is in no open item ([the docs index](README.md)).
+is here. There is no `request.user` anywhere in `bff/src/` (zero hits, against a control that hits:
+`request.tenantId`). The record itself carries no actor; the actor of every change is in its activity entry, which a
+route declares (`bff/src/audit.ts`'s `declare` and `personOf`) and the `onSend` hook in `bff/src/app.ts`'s `buildApp`
+posts to the log, held by `bff/tests/customer-audit.route.test.ts` and `bff/tests/every-change-audit.route.test.ts`.
 
 **Keys, and who holds which.** c-storage has three: `x-internal-access-key`, which gates every
 route but `/health` including the 404 fallback, so an unknown path answers 401 exactly like a real
 one; a per-service `x-access-key`, stored only as a SHA-256 and compared in constant time; and
-`x-super-admin-key`, whose sole power is creating a service
-([`services/c-storage/internal/auth/auth.go#L17`](../services/c-storage/internal/auth/auth.go#L17),
+`x-super-admin-key`, whose powers are creating a service and replacing a service's key (`func Build(` in
+`services/c-storage/internal/server/server.go` puts `POST /api/services/register` and `/rekey` behind it;
+`services/c-storage/internal/server/handlers.go`'s `func (s *Server) rekeyService(` keeps the records and refuses the old
+key; the header names are `services/c-storage/internal/auth/auth.go`'s `InternalHeader` and `SuperAdminHeader`,
+
 [`Server.Handler` in `services/c-storage/internal/server/server.go`](../services/c-storage/internal/server/server.go),
 [`Store.Admits` in `services/c-storage/internal/store/store.go`](../services/c-storage/internal/store/store.go)). **The BFF never holds
-the super-admin key** — registration is the stack's own step, done once
+the super-admin key** — registering and re-keying are the stack's own steps, run by a script
 ([`readEnv` in `bff/src/env.ts`](../bff/src/env.ts),
 [`Connection` in `scripts/src/register.ts`](../scripts/src/register.ts)). The rule, in `env.ts`'s own
 words, is that the variables the BFF reads are "the only ones it is given": as a listener that is
 eight — `PORT`, `HOST`, the four for c-storage, `APP_ORIGIN` and `FRONT_DOOR_KEYS`, all supplied by the local stack
 ([`envSchema` in `bff/src/env.ts`](../bff/src/env.ts),
-[the environment `scripts/src/stack.ts` hands the back end](../scripts/src/stack.ts)) — and as a Lambda six, the same set
-without the listener's two, since API Gateway is the listener
-([`readLambdaEnv` in `bff/src/env.ts`](../bff/src/env.ts)). The optional audit pair and the photo store's three are on top of both.
+[the environment `scripts/src/stack.ts` hands the back end](../scripts/src/stack.ts)), and it may take `BODY_ENCODING`
+(default `off`) and `SIGN_UP_FIXED_TIME` — and as a Lambda seven, the same set without the listener's two and with
+`BODY_ENCODING`, which has no default there so that a deploy cannot go plain by omission, since API Gateway is the
+listener; a Lambda refuses `SIGN_UP_FIXED_TIME` by name
+([`readLambdaEnv` in `bff/src/env.ts`](../bff/src/env.ts)). Both may take `STORAGE_BOXES`, the optional audit pair and
+the photo store's three. The whole list is `bff/src/env.ts`'s `BFF_ENV_KEYS`.
 
 ## How a call finds its tenant's box
 
@@ -131,18 +147,20 @@ without the listener's two, since API Gateway is the listener
 > boxes included, and a box added to an environment by command; what has run on ridge is in
 > [`products.md`](products.md).
 
-### Built today: one stack, one box in an environment, every tenant in it
+### Built today: one stack an environment, a home box and the boxes added to it
 
 - **The stacks.** Three templates make three kinds of stack, and only `ops/stack.sh` makes them
   (`network | github | env <name>`): the network under every environment (`ops/stack.sh`'s
   `NETWORK_STACK`), the account's one GitHub provider (`ops/stack.sh`'s `GITHUB_STACK`), and one
-  stack per environment from `ops/env.yml`. That last holds 21 resources: the box and its door, the
-  back end's door and its rule into the box (`ops/env.yml`'s `BoxFromBff`), the function, its role
-  and two log groups, the HTTP API with its integration, route, stage and permission, the bucket of
-  screens with its access and policy, the page-path rewrite, the distribution, the deploy role, and
-  the subnet with its route.
-- **The box.** One (`ops/env.yml`'s `Box`), whose type, disk size and image are template
-  parameters it alone reads, kept by the stack on replacement and on deletion
+  stack per environment from `ops/env.yml`. That last holds, in groups: the home box with its records disk, copy bucket,
+  role and door, and the back end's door and its rules into the box (`ops/env.yml`'s `BoxFromBff` and
+  `BoxFromBffActivity`, the second the activity log's writing port); the BFF with its function, role, groups and two log
+  groups; the HTTP API with its integration, route, stage and permission; the bucket of screens with its access and
+  policy, the page-path rewrite and the distribution; the deploy role; the night stop, under the template's `HasNight`; the
+  watch (the alarms and their channel to one topic); and the loop that makes each added box (`MoreBox<name>`: instance, role,
+  profile, records disk and attachment, start schedule).
+- **The box.** The home box (`ops/env.yml`'s `Box`), whose type, disk size and image are template
+  parameters the added boxes read too, kept by the stack on replacement and on deletion
   (`UpdateReplacePolicy: Retain`, `DeletionPolicy: RetainExceptOnCreate`), its address an output
   (`ops/env.yml`'s `BoxAddress`).
 - **The back end knows the home box, and the others it is handed.** Its environment holds one
@@ -161,9 +179,9 @@ without the listener's two, since API Gateway is the listener
   `operator.` keys in the same `recordKeys`.
 - **Every client call reads it, uncached.** `bff/src/app.ts`'s `resolveTenant` reads the code from
   the header `shared/src/wire.ts`'s `CLIENT_HEADER` names, then the index record, on every call.
-  Nothing in `bff/src` caches it: a search of its non-test files for `cache` and `new Map` finds two
-  `cache-control: no-store` replies and one `Map` local to one handler in
-  `bff/src/routes/orders.ts`, against a control that hits: `getRecord`, twice in `bff/src/app.ts`.
+  Nothing in `bff/src` caches it: a search of its non-test files for `cache` and `new Map` finds `cache-control` replies and `Map`s local to a handler or
+  a client (`bff/src/app.ts`'s `boxStorage`, `bff/src/records/copies.ts`, `bff/src/records/clients.ts` and
+  `bff/src/routes/orders.ts`), none holding the index, against a control that hits: `getRecord`, twice in `bff/src/app.ts`.
   The line then picks the company's client: `resolveTenant` hands it to `storeOfLine` (both in
   `bff/src/app.ts`), which answers the store of the box the line names, or a refusal by the line's
   mark (the table in [the BFF's memo](memo/bff.md#the-company-is-resolved-first-and-that-authenticates-nobody)),
@@ -175,7 +193,8 @@ without the listener's two, since API Gateway is the listener
   the code from the address's first part, ahead of the link and the device; elsewhere
   `ui/src/ClientApp.tsx`'s `linkedCode` reads the link's `?client-code=` (made by `shared/src/wire.ts`'s
   `clientLinkPath`) and `boot` falls back to the code the device keeps. The distribution forwards
-  every viewer header to the back end but `Host` (the comment above `ops/env.yml`'s `Distribution`),
+  every viewer header to the back end but `Host` (the `/api/*` behaviour's `OriginRequestPolicyId` in `ops/env.yml` is AWS's
+  managed all-viewer-except-Host policy; its name is in [`ops/README.md`](../ops/README.md#the-templates-long-notes), "The template's long notes"),
   so the back end could not read the address if it tried. With the stack's `Domain` and
   `CertificateArn` empty it serves CloudFront's own name and certificate (`ops/env.yml`'s
   `CloudFrontDefaultCertificate`); set, it answers `*.<Domain>` under that certificate.
@@ -189,7 +208,7 @@ without the listener's two, since API Gateway is the listener
   there is more than one. No number of companies a box is written anywhere.
 - **The box reads nothing per tenant.** c-storage starts on five values
   (`services/c-storage/internal/config/config.go`'s `Load`), and its Go code has no word for a
-  tenant: zero lines say `tenant`, one says `client` and names a caller that hung up, against 38
+  tenant: zero lines say `tenant`, one says `client` and names a caller that hung up, against many
   that say `service`. It knows its callers as services, each with a key.
 - **The audit store has one write key** (`services/audit-backbone/internal/config/config.go`'s
   `Load` reads `ACTIVITY_WRITE_KEY`), and the tenant is named in each entry's body, so the one key
@@ -202,9 +221,8 @@ without the listener's two, since API Gateway is the listener
 **Whether the pooled shape is built, stated once, here.** It is built in the code and the template: the
 back end's reach to a second box, the operator's choice of box and the move of a company between
 boxes, the terminal and the local stack with two boxes, and a box added to an environment by command
-(a loop in `ops/env.yml`). Whether a second box has run on ridge is in
-[`products.md`](products.md). **Not built:** production's own stack, the list of
-boxes read from the stack's outputs at each deploy, and the audit store's own box. Every other page
+(a loop in `ops/env.yml`), with the list of boxes read from the stack's outputs at each deploy. Whether a second box has run on ridge is in
+[`products.md`](products.md). **Not built:** production's own stack and the audit store's own box. Every other page
 points here for this and does not word it again.
 
 - **The groups.** The operator puts each tenant on a box when adding it, seeing each box's free disk
@@ -270,8 +288,10 @@ points here for this and does not word it again.
   box it goes to or the box being swept (`bff/src/records/clients.ts`'s `listClients`), so a page
   opened mid-move offers to go on or to stop.
 - **The boxes and their keys.** Built: the keys stay in the back end's environment
-  (`STORAGE_BOXES`), and the operator's list is the boxes that environment holds. **Not built:** the
-  list from the stack's outputs at each deploy. By an estimate the keys of about twenty boxes fit under the function's 4 KB
+  (`STORAGE_BOXES`), and the operator's list is the boxes that environment holds. At each deploy `ops/lib.sh`'s
+  `other_boxes_read`, run by `ops/app.sh`, reads the added boxes from the stack's outputs (`ops/lib.sh`'s `stack_boxes`,
+  the `MoreBox<name>Id` outputs), opens each, reads its keys, makes sure of the back end's service on it and writes
+  `STORAGE_BOXES`. By an estimate the keys of about twenty boxes fit under the function's 4 KB
   limit; past that the keys go to a secret store, and the record
   still holds none.
 - **One stack per environment, every box in it.** Built in the template; the stack of production is
@@ -286,21 +306,17 @@ points here for this and does not word it again.
 - **The address.** Built in the code and the template; whether it runs on ridge is [`products.md`](products.md).
   `<tenant-code>.<credo-domain>` on the one distribution, through one free ACM certificate for
   `*.<credo-domain>` in `us-east-1` (made by hand, since CloudFront takes no other Region's) and one
-  wildcard DNS name; the screens read the code from the address instead of the link, and
+  wildcard DNS name, given to the template as `Domain` and `CertificateArn` (`ops/env.yml`); the screens read the code from the address instead of the link, and
   `CLIENT_HEADER` still carries it to the back end. The operator keeps one name of its own,
   `operator.<credo-domain>`, because every operator's passkey is checked against it (`bff/src/env.ts`'s
   `originShape`), and `operator` and `www` are kept back from tenants (`shared/src/records.ts`'s
   `KEPT_CODES`). The domain is the stack's `Domain` setting, never in git.
 - **A tenant whose contract needs its keys or its code apart** takes a stack of its own from
   `ops/env.yml` as it is, and the rest stay pooled.
-- **The address.** `<tenant-code>.<credo-domain>` on the one distribution, through one free ACM
-  certificate for `*.<credo-domain>` in `us-east-1` and one wildcard DNS name; the screens read the
-  code from the address instead of the link, and `CLIENT_HEADER` still carries it to the back end.
-  The operator keeps one name of its own, because every operator's passkey is checked against it
-  (`bff/src/env.ts`'s `originShape`), and a few codes are kept back from tenants. The domain is a
-  setting.
-- **The audit store** is routed by the same record, one store a group, the fit being the group's
-  own box beside storage, which is still the nano's unmeasured memory
+- **The audit store is one log for every box.** `bff/src/env.ts`'s `auditShape` takes one `AUDIT_URL`, and the log is
+  installed on the home box alone (`ops/release.sh`'s activity-log half runs where `BOX_WANTED` is `home`); nothing reads a
+  company's line to pick a log. **Not built:** one store a group, the fit being the group's own box beside storage, which
+  is still the nano's unmeasured memory
   ([the activity log](activity-log.md#where-it-runs-the-box-beside-c-storage-its-fit-unmeasured)).
 - **Rejected:** a cache service for the lookup, which would be a hop of the same kind as the read
   it saves, from about $6 a month; a Caddy server for the addresses, about $8 a month fixed, with a
@@ -316,33 +332,40 @@ points here for this and does not word it again.
 
 | Lane | How | What it is for |
 | --- | --- | --- |
-| Local | `pnpm stack` builds c-storage with `go build` and the UI with Vite, then runs both behind the local front; `pnpm stack -- <command>` is one invocation, up-command-down, because the sandbox cannot signal a process an earlier command started ([`scripts/src/stack.ts`](../scripts/src/stack.ts), [`CLAUDE.md`](../CLAUDE.md)) | the real stack, data gone on Ctrl-C |
-| Local, no server | `pnpm fake` — the UI alone over invented data, the one build that holds `?fake` and the fake `Api`; the bundle that deploys contains none of it ([`ui/src/main.tsx#L10`](../ui/src/main.tsx#L10)) | a screen's look before its back end exists |
-| ridge | the shared pre-production environment, and the only deployed one | others check a piece without the code |
+| Local | `pnpm stack` builds c-storage and the activity log with `go build` and the UI with Vite, then runs c-storage on two boxes, the activity log, the BFF, a photo store stand-in and the UI behind the local front (`scripts/src/running/front.ts`'s `createFront`); `pnpm stack -- <command>` is one invocation, up-command-down, because the sandbox cannot signal a process an earlier command started ([`scripts/src/stack.ts`](../scripts/src/stack.ts), [`CLAUDE.md`](../CLAUDE.md)) | the real stack, data gone on Ctrl-C |
+| Local, no server | `pnpm fake` — the UI alone over invented data, the one build that holds `?fake` and the fake `Api`; the bundle that deploys contains none of it (`ui/src/main.tsx`'s `fake`) | a screen's look before its back end exists |
+| ridge | the shared pre-production environment, and the only deployed one; its box sleeps from 22:00 to 9:00 +07 and every call then answers 503 ([the runbook](../ops/README.md#ridge-asleep-at-night)) | others check a piece without the code |
 | production | **not built.** Intended as one more stack from `ops/env.yml`, every group's box in it ([how a call finds its tenant's box](#how-a-call-finds-its-tenants-box)), with a stack of a tenant's own only where a contract needs its keys apart. `ops/env.yml` is parameterised by `Env` and ridge is one instance of it; several scripts hard-refuse any environment but ridge (`ops/tunnel.sh`'s `holds ridge alone`) | — |
 
-**Stack shape is the human's; code is CI's.** Only [`ops/stack.sh`](../ops/stack.sh) touches
-CloudFormation, and only through change sets — `create-change-set`, print every change, then
-`execute-change-set` (`#L204`, `#L242`) — run by a human from a terminal, never by CI (`#L8`). A
-change set that removes or replaces anything is **refused by default** and needs the human to name
-the logical id, because a replaced box deletes its disk and the database with it
-([`ops/unsafe-changes.jq#L5`](../ops/unsafe-changes.jq#L5), the `unsafe=$(jq` line of [`ops/stack.sh`](../ops/stack.sh)).
-Templates are read from `origin/main`, not the working copy (`#L140`). There is no CDK, SAM or
-Terraform anywhere.
+**Stack shape is the human's; code is CI's.** Only [`ops/stack.sh`](../ops/stack.sh) makes and changes stacks, and
+only through change sets (`create-change-set`, print every change, then `execute-change-set`), run by a human from a
+terminal, never by CI (its header's "Never by CI"). `ops/destroy.sh` deletes ridge's stack outright, ridge alone and
+after the human types the environment's name (`ops/remake.sh` brings it back); that too is the human's, never CI's.
+A change set that removes or replaces anything is **refused by default** and needs the human to name the logical id,
+because a replacement leaves the old box, kept, with the only records and brings up a new one with an empty database,
+which the next deploy points the app at: a push that deploys before a reseed points the app at an empty store
+(`ops/unsafe-changes.jq`, whose `select(.Action == "Remove"` line is the test, and the `unsafe=$(jq` line of
+[`ops/stack.sh`](../ops/stack.sh)). Templates are read from `origin/main`, not the working copy
+(`ops/stack.sh`'s `origin/main:ops/`). There is no CDK, SAM or Terraform anywhere.
 
 **What CI does.** [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) holds fifteen jobs: five
-gate jobs that run on every push and pull request — `check` (`make check` in c-storage), `audit` (the activity log's `make check`),
+gate jobs that run on a push or pull request changing code, ops or the workflows (`on.push.paths`: a docs-only push runs
+none) — `check` (`make check` in c-storage), `audit` (the activity log's `make check`),
 `e2e` (its Bruno collection against the built binary), `app` (waits on seven package jobs, `app-bff` to `app-walk`, each one package's `pnpm check`; the scripts package's job waits on its two shard jobs, `scripts-shard` and `scripts-stages`) and
-`ops` (ShellCheck at a pinned SHA-256 plus cfn-lint over the three templates) — and then,
+`ops` (ShellCheck at a pinned SHA-256 plus cfn-lint over the three templates, then the guards, `ops/test.sh`, and three
+tests of the scripts' own, `ops/logged-test.sh`, `ops/lock-test.sh` and `ops/check-queue-test.sh`) — and then,
 on a push to `main` or a press of `ci` on `main` only, `deploy` in the `ridge` GitHub environment. That job ships **code, never stack
-shape** (`ci.yml`'s comment "Releases only: a template change stays the human's change set"): c-storage's arm64 binary to the box over an Instance Connect tunnel
+shape** (`ci.yml`'s comment "Releases only: a template change stays the human's change set"): it starts a sleeping box, then ships to each box c-storage's arm64 binary under Litestream, the activity log's
+binary and the night-stop units over an Instance Connect tunnel
 ([`ops/release.sh`](../ops/release.sh)), the BFF bundle to the one Lambda and the UI files to the one
 bucket ([`ops/app.sh`](../ops/app.sh)), then [`ops/check.sh`](../ops/check.sh) verifies it. All
-third-party code builds *before* the AWS role is assumed (`ci.yml`'s comment "The app's builds and installs run third-party code"), and the role itself is narrow
-to the point of naming the one function and the one instance
-(`ops/env.yml`'s `DeployRole`). Two other workflows:
-[`walks.yml`](../.github/workflows/walks.yml) deploys the walks page to Cloudflare Pages, open by its
-link, and [`docs.yml`](../.github/workflows/docs.yml) builds the docs site and, from `main`, deploys it
+third-party code builds *before* the AWS role is assumed (`ci.yml`'s comment "The app's builds and installs run third-party code"), and the role names the one function
+(`Bff.Arn`) and reaches the environment's boxes by their `Env` tag, so a box added needs no change, and may start them and never stop
+(`ops/env.yml`'s `DeployRole`). Three other workflows:
+[`walk.yml`](../.github/workflows/walk.yml) runs the day's final walk on GitHub's runners, on a push of `exp-walk` alone,
+and deploys nothing,
+[`walks.yml`](../.github/workflows/walks.yml) deploys the walks page to Cloudflare Pages, behind a password box the page
+itself draws, and [`docs.yml`](../.github/workflows/docs.yml) builds the docs site and, from `main`, deploys it
 to its own Pages project — the only deploy targets that are not AWS.
 
 One hazard the split creates: a change set that updates the `Bff` resource can restore its inline
@@ -373,21 +396,20 @@ behind them are [QA](conventions/qa.md) and the whole list of gate commands is
    product's own client meets the real server ([`bff/tests/`](../bff/tests)).
 2. **The walks.** Twelve Playwright specs take every screen in Vietnamese and English at three widths,
    first on the fake UI, then on a real stack, then on fresh stacks again, and count **every moved
-   pixel raw — no threshold, no tolerance** against base images committed beside each spec. Green
-   means fake = stack = stack again, and nothing moved against the bases except the screens named
-   in `--moved` ([`walk/run.sh#L7`](../walk/run.sh#L7)). It needs a real browser, so it runs in a
-   terminal and never in the agent's sandbox, where Chromium cannot start; `pnpm check` only
-   typechecks and lints it. Bases are rewritten with `--write`, by a human's run, once a piece.
-   [`ops/full-run.sh`](../ops/full-run.sh) is **a piece's** full run, not every walk: two
-   `walk/run.sh` invocations over the walk list it is given — the first with `--write`, which takes
-   the pictures and writes the new and moved bases, the second a `--bytes` compare of those
-   pictures against the committed bases with no browser at all — and one local commit of the base
-   pictures alone between them, since `walk/run.sh` refuses a dirty tree. Nothing is pushed
-   ([`ops/full-run.sh#L4`](../ops/full-run.sh#L4)).
+   pixel raw against base images** committed beside each spec. Between two passes one tolerance holds: a picture with at
+   most 1,000 pixels differing reads the same (`scripts/src/walks.ts`'s `PASS_TOLERANCE_PIXELS`); against the bases
+   nothing is tolerated. The verdict runs on GitHub's runners: [`walk.yml`](../.github/workflows/walk.yml) starts on a
+   push of `exp-walk` alone, against Linux bases (the `-linux` names) written only by a green run there
+   (`walk/run.sh`'s header names `--gh-build`, `--gh-shard` and `--gh-join --write`). On a Mac the verdict, `--write`
+   and `--steady` refuse; the small loops stay (`--fake-look`, `--only`, `--checks`, `--bytes`), comparing a run's own
+   passes. A walk needs a real browser, so it never runs in the agent's sandbox, where Chromium cannot start;
+   `pnpm check` only typechecks and lints it. [`ops/full-run.sh`](../ops/full-run.sh) is retired for the walk, as its
+   header says.
 3. **The visual report.** `pnpm report` builds the walks page without a browser at all, drawing the
    app's own components on jsdom ([`visual/run.mjs`](../visual/run.mjs)). It is the artefact a
-   non-coder judges: each screen asked yes or no, a no becoming a case. The deployed copy is behind
-   a sign-in for partners.
+   non-coder judges: each screen asked yes or no, a no becoming a case. The deployed copy, like the docs site, opens on a password box the page itself draws (`visual/site/gate.ts`'s
+   `GATE_PREFIX`, against the public hash in `ops/site-password.sha256` that `ops/site-password.sh` writes), a courtesy
+   against a curious outsider and not a lock ([the runbook](../ops/README.md#the-sites-password)).
 4. **ridge.** The last stage: others check a piece in the shared environment without reading code.
 
 A note for anyone reporting a check on this page: [`.prettierignore`](../.prettierignore) excludes
@@ -399,12 +421,12 @@ A note for anyone reporting a check on this page: [`.prettierignore`](../.pretti
 its costs and its rejected alternatives. These parts of it are no longer true, and will mislead:
 
 - **"CloudFront → the BFF's function URL, signed by origin access control", and the API client
-  hashing each write into `x-amz-content-sha256`** (its `#L74`, `#L130`, the body hash at `#L133`).
+  hashing each write into `x-amz-content-sha256`** (its table's "CloudFront → BFF" row, its decision 2, and the body hash in that decision).
   CloudFront reaches an API
   Gateway HTTP API ([`ops/env.yml`](../ops/env.yml), `Distribution`); function URLs are not offered in the
-  Region. The body hash is gone from the codebase. The plan carries an amendment note at `#L137`
+  Region. The body hash is gone from the codebase. The plan carries an amendment note under that decision
   but its own table still says otherwise.
-- **"Only CloudFront calls the back end"** (`#L41`). The HTTP API's own address answered anyone,
+- **"Only CloudFront calls the back end"** (its "At a glance"). The HTTP API's own address answered anyone,
   and a request throttle, not a signature, bounded the cost (`ops/env.yml`'s `ApiStage`); it was the one
   property of the day-one design given up without anyone deciding to — it followed from the Region's limit
   when function URLs turned out not to be offered there. It is regained since 2026-11-13: CloudFront sends a
@@ -413,15 +435,15 @@ its costs and its rejected alternatives. These parts of it are no longer true, a
   but the front door. The front door's key closes what open item 121 recorded, and
   [`ops/keys.sh`](../ops/keys.sh) replaces the key with no call refused. Two logs record a call, and they are not
   the same age. The function has written a line per request to its own group all along: nothing in
-  `bff/src/lambda-main.ts#L3` turns the logger off, so the `logger = true` default of `bff/src/server.ts`'s `buildBff` stands
-  (`app.ts#L86`), and the function's `LoggingConfig` names that group
+  `bff/src/lambda-main.ts`'s `handler` turns the logger off, so the `logger = true` default of `bff/src/server.ts`'s `buildBff` stands, and the function's `LoggingConfig` names that group
   (`ops/env.yml`'s `Bff`). The stage's own access log, `ApiLogs` and `ApiStage`'s `AccessLogSettings`
   (both in `ops/env.yml`), is in the template
   and runs on a stack only once the change set for it has been applied. Neither names the client
   whose records were read ([open item 152](open-items.md)).
 - **"A name under our domain per client, in Cloudflare, with an ACM certificate in `us-east-1`"**.
-  There is no Route53, ACM or custom domain anywhere in the repository; the distribution uses
-  CloudFront's own certificate and name (`ops/env.yml`'s `CloudFrontDefaultCertificate`). The
+  There is still no Route53 in the repository and the certificate is made by hand; the template takes a `Domain` and its
+  `CertificateArn` and serves `*.<Domain>` when both are set, and CloudFront's own certificate and name when not
+  (`ops/env.yml`'s `CloudFrontDefaultCertificate`). The
   pooled shape keeps a name a tenant but puts every one under one wildcard
   certificate on the one distribution (built in the code and the template), rather than a certificate and a stack a client
   ([how a call finds its tenant's box](#how-a-call-finds-its-tenants-box)).
@@ -434,7 +456,7 @@ its costs and its rejected alternatives. These parts of it are no longer true, a
   (`docs/plans/2026-10-27-architecture.md`'s `Left behind from the old app`, its decision 7). Half of
   that went wrong on 2026-11-09: the service is in this repository, with its own gate
   ([its recap](recaps/2026-11-09-audit-backbone-move.md)). The other half has gone too: the back end
-  calls it for every change a person makes, in the local copy ([the activity log](activity-log.md)), and the rest of that decision's list (credo-sso, the upload, Caddy, the
+  calls it for every change a person makes, wherever it is handed the log's address ([the activity log](activity-log.md)), and the rest of that decision's list (credo-sso, the upload, Caddy, the
   `x-origin-key`) is unchanged.
 - **"Nothing is built before a client signs"** and **"no code holds it yet"**.
   ridge is built and deploys on every push to `main`. What is still unbuilt is production: in the
@@ -456,11 +478,12 @@ session can read on for the detail it needs, and **split in two on 2026-11-10**:
 **Amended 2026-11-11** with where a tenant's records live and
 [how a call finds its tenant's box](#how-a-call-finds-its-tenants-box): what is built today, cited,
 and the pooled shape the human gave, marked on both pages with what is built and what is not.
+**Amended 2026-12-06** from the memo review of the code: each hop of one request, what is built, where the data lives and the deploy, read
+against the code.
 
 **Nothing was shortened when this page was rearranged**: the detail
 moved to the page beside the code it describes — each part's own `CLAUDE.md` for that part's
-internals, and [`docs/activity-log.md`](activity-log.md) for the activity log, a page of decisions
-about work not yet started. The first-day plan,
+internals, and [`docs/activity-log.md`](activity-log.md) for the activity log. The first-day plan,
 [`plans/2026-10-27-architecture.md`](plans/2026-10-27-architecture.md), keeps the cost reasoning and
 the rejected alternatives and is stale on several facts — see
 [what the day-one plan gets wrong](#what-the-day-one-plan-now-gets-wrong). What was not read for
@@ -469,9 +492,10 @@ this page is named at [the end](#what-this-page-did-not-read).
 **The diagram on [`architecture.md`](architecture.md) is drawn from**
 [`ops/env.yml`](../ops/env.yml) (`ops/env.yml`'s `Distribution`, `Api`, `Bff` and `Box`),
 `bff/src/lambda.ts`, `shared/src/c-storage.ts`'s `createCStorageClient` and
-`services/c-storage/internal/server/server.go`'s `func Build(`. The two dashed boxes are drawn from
-no deployment: the activity log is built, and the further boxes are the pooled
-shape, built in the back end and the local stack; what runs on ridge is [`products.md`](products.md).
+`services/c-storage/internal/server/server.go`'s `func Build(`. The activity log's box is drawn from
+`ops/release.sh`'s activity-log half, `ops/audit-backbone.service` and `ops/env.yml`'s `BoxFromBffActivity`, and the further
+boxes from `ops/env.yml`'s loop and `bff/src/app.ts`'s `storeOfLine`: both are built, and what runs on ridge is
+[`products.md`](products.md).
 
 ## What this page did not read
 
@@ -507,10 +531,7 @@ Stated plainly, for both pages, so the next reader knows which parts to trust.
   reading, not this page's — the first draft claimed cross-tenant key building was untested, and a
   reviewer disproved it from three route tests now cited above. `shared/src/demo.ts`,
   `scripts/src/demo/` and the seeding path were read only through `CLAUDE.md` and `products.md`.
-- **The write-site counts in [who may do what](#who-may-do-what) are relayed, not re-derived** — the
-  39 deliberate write sites, the 11 with the actor in scope and the 28 without come from an earlier
-  costing of that question that is **not in this repository**. The one negative re-checked directly
-  here is `request.user`: zero hits in `bff/src/`, against a control that hits.
+- **The one negative re-checked directly** for the actor is `request.user`: zero hits in `bff/src/`, against a control that hits.
 - **For the 2026-11-09 rearrangement** (the one sentence, the diagram, the walk, the codemap and the
   absences) the walk was traced first-hand through the files it names, in order:
   `ui/src/pages/client/RecordPage.tsx`'s save, `ui/src/api.ts`'s `send` and `saveCustomer`, `bff/src/app.ts`'s
@@ -528,7 +549,7 @@ Stated plainly, for both pages, so the next reader knows which parts to trust.
   keep it at one altitude, is this:** no non-test file in `bff/src` holds the word `fetch`; one test
   file in `shared/` names `node:` and no other file does; the layer-named directory search ran over
   every tracked path; and the coverage thresholds are declared per package (`ui/vitest.config.ts`'s
-  `thresholds`, and the same line in the other four). The parts' one-line descriptions were read off each part's own `CLAUDE.md`,
+  `thresholds`, and the same line in the other five). The parts' one-line descriptions were read off each part's own `CLAUDE.md`,
   and nothing of their internals was re-derived here.
 - **For the 2026-11-11 amendment** ([how a call finds its tenant's box](#how-a-call-finds-its-tenants-box)
   and its pair, [where a tenant's records live](architecture.md#where-a-tenants-records-live)), read

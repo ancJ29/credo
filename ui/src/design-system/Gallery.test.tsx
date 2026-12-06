@@ -348,15 +348,26 @@ describe('Gallery', () => {
     ).toEqual(['a', 'b?', 'e', 'f', 'h']);
   });
 
+  /** The file of a part that a folder of sources exports as a function, whatever the file is called. */
+  const exporter = (sources: Record<string, unknown>, part: string) =>
+    Object.keys(sources).find((each) =>
+      new RegExp(`export function ${part}\\(`).test(String(sources[each])),
+    );
+
   /** A part of the contracts: the file that holds it, from the components' sources or the page parts'. */
   const sourceOf = (part: string) => {
-    const path = Object.keys(SOURCES).find((each) => each.endsWith(`/${part}.tsx`));
+    const path =
+      Object.keys(SOURCES).find((each) => each.endsWith(`/${part}.tsx`)) ?? exporter(SOURCES, part);
     if (path) return String(SOURCES[path]);
-    const own = Object.keys(PARTS).find((each) =>
-      new RegExp(`export function ${part}\\(`).test(String(PARTS[each])),
-    );
+    const own = exporter(PARTS, part);
     return own ? String(PARTS[own]) : undefined;
   };
+
+  it('8: a second export of a component’s file is found by its name, not only a file of that name', () => {
+    expect(sourceOf('RecordSections')).toContain('export function RecordSections(');
+    expect(sourceOf('ValueLine')).toContain('export function ValueLine(');
+    expect(sourceOf('NoSuchPart')).toBeUndefined();
+  });
 
   it.each(GUIDELINE.contracts.map((contract) => [contract.part] as const))(
     '8: what %s’s contract takes from a screen are its part’s props',
@@ -376,25 +387,19 @@ describe('Gallery', () => {
     },
   );
 
-  it.each([
-    'BrandPreview',
-    'DetailColumns',
-    'FieldPair',
-    'IconPreview',
-    'IdentityFields',
-    'ListTable',
-    'PageShell',
-    'PictureField',
-  ])('8: the entry of %s names its file’s props, as they are typed', (name) => {
-    const line = ENTRIES.find((entry) => entry.name === name)!.props;
-    expect(
-      differs(
-        propNames(line.replaceAll(' · ', ';')),
-        propNames(typedBlock(sourceOf(name)!, name)!),
-      ),
-      name,
-    ).toEqual({ missing: [], extra: [] });
-  });
+  it.each(ENTRIES.filter(({ name }) => exporter(PARTS, name)).map(({ name }) => [name] as const))(
+    '8: the entry of %s names its file’s props, as they are typed',
+    (name) => {
+      const line = ENTRIES.find((entry) => entry.name === name)!.props;
+      expect(
+        differs(
+          propNames(line.replaceAll(' · ', ';')),
+          propNames(typedBlock(sourceOf(name)!, name)!),
+        ),
+        name,
+      ).toEqual({ missing: [], extra: [] });
+    },
+  );
 
   it.each([
     ['atoms/person-avatar', 'On a phone'],
@@ -408,6 +413,14 @@ describe('Gallery', () => {
     expect(stateNames()).toContain(state);
     expect(part().getByTitle(`${state}, at the phone’s width`)).toBeDefined();
     expect(stateNames().filter((name) => name === state)).toHaveLength(1);
+  });
+
+  it('9b: the re-read’s age has an entry whose failure is a state of its own', () => {
+    open(`${BASE}/pages/copy-age`);
+    expect(stateNames()).toEqual(['Checked a while ago', 'The check failed', 'The failure alone']);
+    expect(part().getAllByTestId('copy-age')).toHaveLength(2);
+    expect(part().getAllByText(new RegExp(DICTIONARIES.vi.common.copyFailed))).toHaveLength(2);
+    expect(part().getAllByTestId('copy-failed')).toHaveLength(1);
   });
 
   it('9: on a part of two states or more “One at a time” shows one state and a row to pick another; a part of one state has no switch; another part opens on all states', async () => {
@@ -1808,6 +1821,16 @@ describe('Gallery', () => {
       expect(onPhone.queryByRole('button', { name: en.person.openQr })).toBeNull();
     });
 
+    it('locked on a phone leaves out the permissions tab and the email act, as the person page does', () => {
+      openRecordPage();
+      const onPhone = phoneFrame('Locked on a phone');
+      expect(onPhone.queryByRole('tab', { name: en.person.tab.permissions })).toBeNull();
+      expect(onPhone.getByRole('tab', { name: en.person.tab.history })).toBeDefined();
+      fireEvent.click(onPhone.getByRole('tab', { name: en.person.tab.signIn }));
+      expect(onPhone.getByText(SAMPLES.en.email)).toBeDefined();
+      expect(onPhone.queryByRole('button', { name: en.person.emailChange })).toBeNull();
+    });
+
     it('on a phone draws the title row’s way back, the row of acts and the tabs', () => {
       openRecordPage();
       const frame = part().getByTitle<HTMLIFrameElement>('On a phone, at the phone’s width');
@@ -2545,7 +2568,7 @@ describe('Gallery', () => {
     expect(screen.queryByRole('complementary', { name: 'About this part' })).toBeNull();
   });
 
-  it('505: an entry outside the three levels that names a part names a file of `parts/` that exports it, and the files with an entry are the page base’s and the branding’s', () => {
+  it('505: an entry outside the three levels that names a part names a file of `parts/` that exports it, and the files with an entry are the page base’s, the branding’s and the re-read’s age', () => {
     /** The file of `parts/` that exports `name`, if any, among the sources given. */
     const fileOf = (name: string, sources: Record<string, unknown>) =>
       Object.keys(sources).find((path) =>
@@ -2564,9 +2587,10 @@ describe('Gallery', () => {
     const files = [
       ...new Set(named.map(({ name }) => fileOf(name, PARTS)!.split('/').pop())),
     ].sort();
-    // the page base's four (PageShell, DetailColumns, FieldPair, ListTable) and the branding four
+    // the page base's four (PageShell, DetailColumns, FieldPair, ListTable), the branding four and CopyAge
     expect(files).toEqual([
       'BrandPreview.tsx',
+      'CopyAge.tsx',
       'DetailCards.tsx',
       'IconPreview.tsx',
       'IdentityFields.tsx',
@@ -2576,6 +2600,7 @@ describe('Gallery', () => {
     ]);
     expect(named.map(({ name }) => name).sort()).toEqual([
       'BrandPreview',
+      'CopyAge',
       'DetailColumns',
       'FieldPair',
       'IconPreview',
@@ -2587,7 +2612,7 @@ describe('Gallery', () => {
   });
 
   it('213 case 1: every entry carries one to three use lines and one to three don’t-use lines', () => {
-    expect(ENTRIES).toHaveLength(102);
+    expect(ENTRIES).toHaveLength(103);
     for (const entry of ENTRIES) {
       for (const lines of [entry.useWhen, entry.dontUseWhen]) {
         expect(lines.length, entry.name).toBeGreaterThanOrEqual(1);
@@ -2838,6 +2863,7 @@ describe('Gallery', () => {
       'PageShell',
       'DetailColumns',
       'FieldPair',
+      'CopyAge',
       'ListTable',
       'The list page',
       'The form page',
@@ -2969,7 +2995,7 @@ describe('Gallery', () => {
 
   it('213 case 17: the parts are the contracts’ parts, none missing and none more', () => {
     // A set that found nothing would quiet the loop below.
-    expect(contractParts.length).toBe(82);
+    expect(contractParts.length).toBe(83);
     expect(GUIDELINE.contracts.map((contract) => contract.part).sort()).toEqual(
       contractParts.map((entry) => entry.name).sort(),
     );

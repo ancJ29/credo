@@ -33,7 +33,7 @@ An `ops/` change needs the three gate rows, as [the ops job](README.md#the-ops-j
 - **`ops/gate.sh` is the one gate command:** every package's `check` script and the root's call it, it takes the gate lock and writes `logs/<stamp>-gate-<pkg>.log`, and `ops/test.sh`'s gate section holds its cases ([the gate](README.md#the-gate)).
 - **`ops/check-queue.sh`'s runner runs outside the sandbox, with the human's rights, from a frozen copy of its own committed code, and a request is data, never a command:** `key=value` lines read with `read -r`, every value checked again by the runner, every command an array; its cases are `ops/check-queue-test.sh`, which `ops/test.sh` runs ([the check queue](README.md#the-check-queue)).
 - **`.prettierignore`'s `# ridge's infrastructure` entry (`ops/`) keeps the formatter off this folder;** only the three rows read it.
-- **A script stops when `ops/` differs from `origin/main`** (`main_synced`): a branch's edit runs only after it merges.
+- **A script stops when its code differs from `origin/main`** (`main_synced`): a branch's edit runs only after it merges; the paths compared are in [before any step](README.md#before-any-step).
 - **Local ports are one a script,** 3191 to 3198; a new one takes 3199, and the comment above `LOCAL_PORT` in `ops/root-password.sh` lists the others.
 - **Open item 160 in [`docs/open-items.md`](../docs/open-items.md) asks a check to hold one `refuse()`, one log opener and one shebang;** until it does, OP6 and OP7 are per kind.
 
