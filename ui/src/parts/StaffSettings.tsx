@@ -17,6 +17,7 @@ import { OpenableRow } from '../components/molecules/OpenableRow';
 import { TYPE } from '../design-system/tokens';
 import { PageHeader } from '../components/organisms/PageHeader';
 import { RowList } from '../components/organisms/RowList';
+import { CopyFailed } from './CopyAge';
 import { useCopy } from '../copies';
 import { Loaded } from '../frame/Loaded';
 import { type PageProps, refusal, useLoad } from '../page';
@@ -174,6 +175,8 @@ type FormProps = {
   head?: Head;
   /** Whether the line of what credo turned on is drawn: the root is told it, credo's own console is not. */
   credoLine?: boolean;
+  /** The page's last re-read failed: the setup drawn is the one held before it. */
+  stale?: boolean;
   saving: boolean;
   outcome: Outcome;
   onSave: (setup: SaveStaffSetupRequest['setup']) => void;
@@ -187,6 +190,7 @@ export function StaffForm({
   countOf,
   head,
   credoLine = true,
+  stale = false,
   saving,
   outcome,
   onSave,
@@ -255,6 +259,7 @@ export function StaffForm({
           subtitle={head?.subtitle}
           back={head?.back ?? { href: settingsAddress(), children: t('settings.title') }}
         />
+        <CopyFailed failed={stale} />
         {outcome === 'saved' && <FormMessage kind="saved">{t('setup.saved')}</FormMessage>}
         {outcome === 'failed' && <FormMessage kind="error">{t('setup.saveFailed')}</FormMessage>}
         {outcome === 'refused' && <FormMessage kind="error">{t('setup.saveRefused')}</FormMessage>}
@@ -440,7 +445,10 @@ export function StaffSettings(page: PageProps) {
     setOutcome(null);
     try {
       const result = await api.saveStaffSetup(setup, version);
-      if (result.kind === 'saved') setSaved(result.doc);
+      if (result.kind === 'saved') {
+        setSaved(result.doc);
+        loaded.put(result.doc);
+      }
       setOutcome(result.kind === 'saved' ? 'saved' : 'conflict');
     } catch (error) {
       refusal(error, page);
@@ -465,6 +473,7 @@ export function StaffSettings(page: PageProps) {
             key={doc.version}
             setup={doc.setup}
             countOf={countOfPeople(copy.data?.people ?? null)}
+            stale={loaded.checkFailed}
             saving={saving}
             outcome={outcome}
             onSave={(setup) => void save(setup, doc.version)}

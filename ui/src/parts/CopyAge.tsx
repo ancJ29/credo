@@ -68,3 +68,13 @@ export function CopyAge({
     </Group>
   );
 }
+
+/** The failure alone, for a page whose re-read failed and that shows no age: the data drawn is the one held before it. Nothing while reads succeed. */
+export function CopyFailed({ failed }: { failed: boolean }) {
+  const { t } = useTranslation();
+  return failed ? (
+    <Text {...TYPE.caption} c={TONES.danger} data-testid="copy-failed">
+      {t('common.copyFailed')}
+    </Text>
+  ) : null;
+}

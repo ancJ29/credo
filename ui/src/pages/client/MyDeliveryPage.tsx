@@ -10,6 +10,7 @@ import { useMoney } from '../../number';
 import { type PageProps, refusal, useLoad } from '../../page';
 import { WEIGHTS } from '../../design-system/tokens';
 import { ActionButton } from '../../components/atoms/ActionButton';
+import { CopyFailed } from '../../parts/CopyAge';
 import { PageShell } from '../../parts/PageShell';
 import { FormMessage } from '../../components/molecules/FormMessage';
 
@@ -76,6 +77,7 @@ export function MyDeliveryPage(page: PageProps) {
           status="ready"
           onRetry={loaded.reload}
         >
+          <CopyFailed failed={loaded.checkFailed} />
           {doc.request.state === 'cancelled' && (
             <FormMessage kind="error">{t('myDeliveries.cancelled')}</FormMessage>
           )}

@@ -23,6 +23,7 @@ import { type PageProps, refusal, useLoad } from '../../page';
 import { useGapText } from '../../ReconcileParts';
 import { TYPE, WEIGHTS } from '../../design-system/tokens';
 import { ActionButton } from '../../components/atoms/ActionButton';
+import { CopyFailed } from '../../parts/CopyAge';
 import { PageShell } from '../../parts/PageShell';
 import { FormMessage } from '../../components/molecules/FormMessage';
 import { SectionCard } from '../../components/organisms/SectionCard';
@@ -180,6 +181,7 @@ export function DriverDayPage(page: PageProps) {
           status="ready"
           onRetry={loaded.reload}
         >
+          <CopyFailed failed={loaded.checkFailed} />
           {outcome === 'closed' && (
             <FormMessage kind="success">{t('reconcile.closedNow')}</FormMessage>
           )}

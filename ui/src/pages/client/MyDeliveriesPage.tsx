@@ -9,6 +9,7 @@ import { StatusBadge } from '../../components/atoms/StatusBadge';
 import { type PageProps, useLoad } from '../../page';
 import { TYPE, WEIGHTS } from '../../design-system/tokens';
 import { PageHeader } from '../../components/organisms/PageHeader';
+import { CopyFailed } from '../../parts/CopyAge';
 
 const addressOf = (request: DeliveryRequest) => {
   const address = request.customer.extra['address'];
@@ -27,6 +28,7 @@ export function MyDeliveriesPage(page: PageProps) {
   return (
     <Stack gap="md">
       <PageHeader title={t('nav.myDeliveries')} />
+      <CopyFailed failed={loaded.checkFailed} />
       <Text c="dimmed">
         {t('myDeliveries.forDay', { day: shownDay(day, i18n.language as Language) })}
       </Text>

@@ -1,0 +1,120 @@
+import { DEMO_DELIVERIES, DEMO_TODAY } from '@credo/shared/demo';
+import { screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { type Mock, describe, expect, it } from 'vitest';
+import { openApp, type Spied } from '../../../tests/open';
+import { type Api, ApiError } from '../../api';
+import { DICTIONARIES } from '../../i18n';
+
+const words = DICTIONARIES.en;
+const user = userEvent.setup({ delay: null });
+const LAN = 'EMP-0001';
+const TUNG = 'EMP-0005';
+const FAILED = words.common.copyFailed;
+
+const mine = DEMO_DELIVERIES.find(
+  (one) => one.day === DEMO_TODAY && one.driver.code === TUNG && one.state === 'waiting',
+)!;
+const any = DEMO_DELIVERIES.find((one) => one.day === DEMO_TODAY && one.state === 'waiting')!;
+
+/** A read that answers as the fake does the first times and fails every time after. */
+function failsAfterFirst(spied: Spied, original: Api, name: keyof Api, held = 1) {
+  let reads = 0;
+  (spied[name] as Mock<(...args: unknown[]) => Promise<unknown>>).mockImplementation((...args) =>
+    ++reads <= held
+      ? (original[name] as (...args: unknown[]) => Promise<unknown>)(...args)
+      : Promise.reject(new ApiError(503)),
+  );
+}
+
+const link = async (href: string) => {
+  await waitFor(() => expect(document.querySelector(`a[href="${href}"]`)).not.toBeNull());
+  await user.click(document.querySelector(`a[href="${href}"]`)!);
+};
+
+describe('a page whose re-read failed says so under its head', () => {
+  it('the driver’s list and request: a first read draws no line, a second that fails draws it over what was held', async () => {
+    openApp('/my-deliveries', {
+      as: TUNG,
+      override: (spied, original) => {
+        failsAfterFirst(spied, original, 'myDeliveries');
+        failsAfterFirst(spied, original, 'getDelivery');
+      },
+    });
+    const open = () => link(`/my-deliveries/${mine.day}/${mine.id}`);
+    await open();
+    expect(await screen.findByText(mine.customer.name)).toBeTruthy();
+    expect(screen.queryByText(FAILED)).toBeNull();
+
+    await user.click(screen.getByRole('link', { name: words.myDeliveries.back }));
+    expect(await screen.findByText(FAILED)).toBeTruthy();
+    expect(screen.getByText(mine.customer.name)).toBeTruthy();
+
+    await open();
+    expect(await screen.findByText(FAILED)).toBeTruthy();
+    expect(screen.getByText(mine.customer.name)).toBeTruthy();
+  });
+
+  it('the office’s request and order', async () => {
+    openApp(`/deliveries/${any.day}/${any.id}`, {
+      as: LAN,
+      override: (spied, original) => {
+        failsAfterFirst(spied, original, 'getDelivery');
+        failsAfterFirst(spied, original, 'getOrder');
+      },
+    });
+    expect(await screen.findByText(any.customer.name)).toBeTruthy();
+    expect(screen.queryByText(FAILED)).toBeNull();
+
+    await link(`/orders/${any.order.day}/${any.order.id}`);
+    await screen.findByText(any.order.number, { exact: false });
+    expect(screen.queryByText(FAILED)).toBeNull();
+
+    await link(`/deliveries/${any.day}/${any.id}`);
+    expect(await screen.findByText(FAILED)).toBeTruthy();
+    expect(screen.getByText(any.customer.name)).toBeTruthy();
+
+    await link(`/orders/${any.order.day}/${any.order.id}`);
+    expect(await screen.findByText(FAILED)).toBeTruthy();
+  });
+
+  it('the driver’s day', async () => {
+    const day = `/deliveries/${DEMO_TODAY}/drivers/${any.driver.id}`;
+    openApp(day, {
+      as: LAN,
+      override: (spied, original) => failsAfterFirst(spied, original, 'listDeliveries', 2),
+    });
+    expect(
+      await screen.findByRole('heading', {
+        level: 2,
+        name: words.reconcile.title.replace('{{name}}', any.driver.name),
+      }),
+    ).toBeTruthy();
+    expect(screen.queryByText(FAILED)).toBeNull();
+
+    await user.click(screen.getByRole('link', { name: words.reconcile.back }));
+    await link(day);
+    expect(await screen.findByText(FAILED)).toBeTruthy();
+  });
+
+  it('Settings > Staff: a save is kept for the next visit, and a re-read that fails says so over it', async () => {
+    openApp('/settings/staff', {
+      override: (spied, original) => failsAfterFirst(spied, original, 'getStaffSetup'),
+    });
+    const edit = words.setup.edit.replace('{{name}}', 'Kho');
+    await user.click(await screen.findByRole('button', { name: edit }));
+    expect(screen.queryByText(FAILED)).toBeNull();
+    const field = screen.getAllByRole('textbox', { name: /^Name/ })[0];
+    await user.type(field, '!');
+    await user.click(screen.getByRole('button', { name: words.settings.save }));
+    expect(await screen.findByText(words.setup.saved)).toBeTruthy();
+
+    await link('/settings');
+    await link('/settings/staff');
+
+    expect(await screen.findByText(FAILED)).toBeTruthy();
+    expect(
+      await screen.findByRole('button', { name: words.setup.edit.replace('{{name}}', 'Kho!') }),
+    ).toBeTruthy();
+  });
+});

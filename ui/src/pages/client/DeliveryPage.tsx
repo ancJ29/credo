@@ -17,6 +17,7 @@ import { useMoney } from '../../number';
 import { type PageProps, refusal, useLoad } from '../../page';
 import { TYPE } from '../../design-system/tokens';
 import { ActionButton } from '../../components/atoms/ActionButton';
+import { CopyFailed } from '../../parts/CopyAge';
 import { PageShell } from '../../parts/PageShell';
 import { FormMessage } from '../../components/molecules/FormMessage';
 
@@ -67,6 +68,7 @@ export function DeliveryPage(page: PageProps) {
           status="ready"
           onRetry={loaded.reload}
         >
+          <CopyFailed failed={loaded.checkFailed} />
           {cancelled && (
             <FormMessage
               kind="success"
