@@ -285,4 +285,17 @@ describe('the QR scan page', () => {
     expect((await screen.findByRole('alert')).textContent).toBe(words.qrScan.noCode);
     expect(readQr).not.toHaveBeenCalled();
   });
+
+  it('7: a picture the browser cannot open is no code', async () => {
+    vi.stubGlobal(
+      'createImageBitmap',
+      vi.fn(() => Promise.reject(new Error('not an image'))),
+    );
+    scan();
+    await userEvent.click(await screen.findByRole('button', { name: words.qrScan.scan }));
+    await screen.findByText(words.qrScan.scanning);
+    fireEvent.change(fileInput(), { target: { files: [picture()] } });
+    expect((await screen.findByRole('alert')).textContent).toBe(words.qrScan.noCode);
+    expect(readQr).not.toHaveBeenCalled();
+  });
 });
