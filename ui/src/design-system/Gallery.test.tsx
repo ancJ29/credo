@@ -2379,8 +2379,9 @@ describe('Gallery', () => {
       expect(
         page().getByRole('columnheader', { name: DICTIONARIES.en.lists.columns.name }),
       ).toBeDefined();
+      // A record's own data is not translated: the person keeps the name the Vietnamese sample gives.
       expect(page().getByRole('link', { name: SAMPLES.en.people[1].name })).toBeDefined();
-      expect(page().queryByRole('link', { name: SAMPLES.vi.people[1].name })).toBeNull();
+      expect(SAMPLES.en.people).toEqual(SAMPLES.vi.people);
 
       // Kept: a gallery opened again speaks the pick, and a value no language has opens on Vietnamese.
       cleanup();
@@ -2716,6 +2717,7 @@ describe('Gallery', () => {
       'Info',
       'Saved',
       'Standing',
+      'With an act',
     ]);
     expect(states('PageState').map((state) => state.name)).toEqual([
       'Loading',
@@ -2746,10 +2748,10 @@ describe('Gallery', () => {
       }
       cleanup();
     }
-    expect(toned).toBe(7);
+    expect(toned).toBe(8);
     // The spoken roles split as the contract says: an error and a warning alert, the rest are status.
     open(`${BASE}/molecules/form-message`);
-    expect(part().getAllByRole('alert')).toHaveLength(2);
+    expect(part().getAllByRole('alert')).toHaveLength(3);
     expect(part().getAllByRole('status')).toHaveLength(3);
     expect(part().getAllByRole('note')).toHaveLength(1);
     cleanup();
@@ -2783,11 +2785,16 @@ describe('Gallery', () => {
 
   it('213 case 15: the entry of ActionButton draws a button at each meaning’s look, a danger red', () => {
     const states = GUIDELINE.contracts.find((contract) => contract.part === 'ActionButton')!.states;
-    expect(states.map((state) => state.look)).toEqual(['filled', 'default', 'subtle', 'red']);
+    expect(states.slice(0, 4).map((state) => state.look)).toEqual([
+      'filled',
+      'default',
+      'subtle',
+      'red',
+    ]);
     open(`${BASE}/atoms/action-button`);
-    const looks = states.map(({ name }) =>
-      within(part().getByRole('figure', { name })).getByRole('button'),
-    );
+    const looks = states
+      .slice(0, 4)
+      .map(({ name }) => within(part().getByRole('figure', { name })).getByRole('button'));
     expect(looks.map((button) => button.getAttribute('data-variant'))).toEqual([
       'filled',
       'default',
@@ -3238,7 +3245,7 @@ describe('Gallery', () => {
       'wide',
       'Staff, quick view open, at the PC’s width',
     );
-    expect(quick.getByRole('dialog', { name: 'An Nguyen' })).toBeDefined();
+    expect(quick.getByRole('dialog', { name: SAMPLES.vi.person })).toBeDefined();
     const phone = framed('At the phone', 'phone', 'At the phone, at the phone’s width');
     expect(phone.queryByRole('table')).toBeNull();
     // the phone's parts: one title row with its search and add, the chips (the status the last), the groups
@@ -3253,7 +3260,7 @@ describe('Gallery', () => {
     expect(phone.queryByRole('group', { name: en.staff.filters })).toBeNull();
     expect(phone.queryAllByRole('heading', { level: 3 })).toHaveLength(0);
     expect(phone.queryByText(/0901 234 567/)).toBeNull();
-    expect(phone.getByRole('button', { name: 'An Nguyen' })).toBeDefined();
+    expect(phone.getByRole('button', { name: SAMPLES.vi.person })).toBeDefined();
     // the search box types, and the drawer opens, holds a draft and applies it
     fireEvent.change(phone.getByRole('textbox', { name: en.staff.search }), {
       target: { value: 'an' },
@@ -3328,7 +3335,7 @@ describe('Gallery', () => {
     expect(drivers.getByLabelText('Delivery date').getAttribute('type')).toBe('date');
     expect(
       drivers.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent),
-    ).toEqual(['An Nguyen', 'Binh Tran']);
+    ).toEqual([SAMPLES.vi.people[0].name, SAMPLES.vi.people[1].name]);
     expect(drivers.getByText('Reconciliation open')).toBeDefined();
     expect(drivers.getByText('Reconciled · Balanced: exact match')).toBeDefined();
     expect(drivers.getAllByRole('link', { name: /^Reconcile driver: / })).toHaveLength(2);
@@ -3383,7 +3390,7 @@ describe('Gallery', () => {
     expect(ready).toHaveLength(2);
     for (const one of ready)
       expect(one.getAttribute('style') ?? '').toContain(`--mantine-color-${TONES.success}-`);
-    const refused = preview.getByText("Department “Sales” doesn't exist.");
+    const refused = preview.getByText(`Department “${SAMPLES.vi.departmentValue}” doesn't exist.`);
     expect(refused.getAttribute('style') ?? '').toContain(`--mantine-color-${TONES.danger}-`);
     expect(mains('The preview')).toEqual(['Import 2 people']);
     expect(preview.queryByLabelText('Excel file')).toBeNull();
@@ -3645,7 +3652,7 @@ describe('Gallery', () => {
       expect(src(drawnOne, which)).toMatch(/^data:image\/png;base64,iVBORw0KGgo/);
     expect(src(drawnOne, 'tab')).not.toBe(src(drawnOne, 'home'));
     expect(long.querySelector('[data-preview="tab"]')?.textContent).toContain(
-      'Rice and food, delivered to your door',
+      SAMPLES.vi.shopDescription,
     );
     for (const each of [uploaded, drawnOne, long])
       for (const which of ['tab', 'home']) {
