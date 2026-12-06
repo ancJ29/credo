@@ -7,6 +7,34 @@ export function useLanguage(): Language {
 }
 
 /**
+ * A record's own data, what the app stores and never translates: a person's name, department and
+ * position, a company's and a customer's name, a good's name. The picked language does not move it,
+ * so a badge or an avatar drawn from it keeps its colour in either language.
+ */
+const RECORD = {
+  person: 'Nguyễn Văn An',
+  shortName: 'An',
+  shortNameTwo: 'An V.',
+  phone: '0901 234 567',
+  people: [
+    { name: 'Nguyễn Văn An', phone: '0901 234 567' },
+    { name: 'Trần Thị Bình', phone: '0902 345 678' },
+    { name: 'Lê Minh Chi', phone: '0903 456 789' },
+  ],
+  lines: [
+    { name: 'Gạo nếp', quantity: 12, amount: 480000 },
+    { name: 'Nước mắm', quantity: 6, amount: 270000 },
+    { name: 'Trà nhài', quantity: 3, amount: 195000 },
+  ],
+  staffMember: 'Nhân viên',
+  shop: 'Công ty An Phát',
+  shopFormatted: '<b>An</b><br><span style="color:#1d3557">Phát</span>',
+  shopDescription: 'Gạo và thực phẩm, giao tận nơi',
+  shopAddress: '12 Lê Lợi',
+  departmentValue: 'Kinh doanh',
+} as const;
+
+/**
  * The words a gallery sample says that no screen says (a person, a shop, a message), in both
  * languages. A word a screen says is read from the dictionary by its key, never written here, and
  * nothing of the data set is imported: the app's bundle holds this file in the gallery's chunk.
@@ -57,27 +85,9 @@ export const SAMPLES: Record<
   }
 > = {
   en: {
-    person: 'An Nguyen',
-    shortName: 'An',
-    shortNameTwo: 'An N.',
-    phone: '0901 234 567',
-    people: [
-      { name: 'An Nguyen', phone: '0901 234 567' },
-      { name: 'Binh Tran', phone: '0902 345 678' },
-      { name: 'Chi Le', phone: '0903 456 789' },
-    ],
-    lines: [
-      { name: 'Sticky rice', quantity: 12, amount: 480000 },
-      { name: 'Fish sauce', quantity: 6, amount: 270000 },
-      { name: 'Jasmine tea', quantity: 3, amount: 195000 },
-    ],
-    staffMember: 'Staff member',
+    ...RECORD,
     actions: 'Actions',
     changesKept: 'Changes are kept when you save.',
-    shop: 'An Phat',
-    shopFormatted: '<b>An</b><br><span style="color:#1d3557">Phat</span>',
-    shopDescription: 'Rice and food, delivered to your door',
-    shopAddress: '12 Le Loi',
     address: 'Address',
     email: 'Email',
     save: 'Save',
@@ -103,7 +113,6 @@ export const SAMPLES: Record<
     departmentError: 'Pick a department first.',
     colourHint: 'A hex value such as the palette gives.',
     colourError: 'Enter the colour as # and six hex digits.',
-    departmentValue: 'Sales',
     messages: {
       Error: 'The name could not be saved.',
       Warning: 'Someone changed this record first.',
@@ -115,27 +124,9 @@ export const SAMPLES: Record<
     },
   },
   vi: {
-    person: 'Nguyễn Văn An',
-    shortName: 'An',
-    shortNameTwo: 'An V.',
-    phone: '0901 234 567',
-    people: [
-      { name: 'Nguyễn Văn An', phone: '0901 234 567' },
-      { name: 'Trần Thị Bình', phone: '0902 345 678' },
-      { name: 'Lê Minh Chi', phone: '0903 456 789' },
-    ],
-    lines: [
-      { name: 'Gạo nếp', quantity: 12, amount: 480000 },
-      { name: 'Nước mắm', quantity: 6, amount: 270000 },
-      { name: 'Trà nhài', quantity: 3, amount: 195000 },
-    ],
-    staffMember: 'Nhân viên',
+    ...RECORD,
     actions: 'Thao tác',
     changesKept: 'Thay đổi được lưu khi bạn bấm lưu.',
-    shop: 'Công ty An Phát',
-    shopFormatted: '<b>An</b><br><span style="color:#1d3557">Phát</span>',
-    shopDescription: 'Gạo và thực phẩm, giao tận nơi',
-    shopAddress: '12 Lê Lợi',
     address: 'Địa chỉ',
     email: 'Email',
     save: 'Lưu',
@@ -161,7 +152,6 @@ export const SAMPLES: Record<
     departmentError: 'Hãy chọn phòng ban trước.',
     colourHint: 'Mã màu như bảng màu cho.',
     colourError: 'Nhập màu dạng # và sáu chữ số hex.',
-    departmentValue: 'Kinh doanh',
     messages: {
       Error: 'Không thể lưu tên.',
       Warning: 'Người khác đã sửa bản ghi này trước.',

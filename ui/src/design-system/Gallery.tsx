@@ -1,4 +1,4 @@
-import { Burger, Button, Collapse, Select, Stack, Text, TextInput, Title } from '@mantine/core';
+import { Button, Collapse, Select, Stack, Text, TextInput, Title } from '@mantine/core';
 import { IconChevronRight } from '@tabler/icons-react';
 import { CREDO_COLOUR, type Language } from '@credo/shared';
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -49,6 +49,28 @@ function remember(colour: string) {
     window.localStorage.setItem(SAVED, colour);
   } catch {
     // No storage: the gallery draws the same, and forgets the choice when it closes.
+  }
+}
+
+/** Where the browser remembers which folds of the side list are closed; nothing outside the gallery reads it. */
+const SAVED_FOLDS = 'credo-gallery-folds';
+
+/** The folds the browser remembers as closed; none where it holds nothing usable. */
+function rememberedFolds(): ReadonlySet<string> {
+  try {
+    const saved: unknown = JSON.parse(window.localStorage.getItem(SAVED_FOLDS) ?? '[]');
+    return new Set(Array.isArray(saved) ? saved.filter((key) => typeof key === 'string') : []);
+  } catch {
+    return new Set();
+  }
+}
+
+/** Remembers the closed folds where the browser lets it; where it does not, they last the visit. */
+function rememberFolds(folded: ReadonlySet<string>) {
+  try {
+    window.localStorage.setItem(SAVED_FOLDS, JSON.stringify([...folded]));
+  } catch {
+    // No storage: the folds hold for the visit only.
   }
 }
 
@@ -211,17 +233,75 @@ export function Part({
 /** The words typed in the search box, lower case. */
 const wordsOf = (typed: string) => typed.toLowerCase().split(/\s+/).filter(Boolean);
 
-/** Whether a part holds every word, case ignored, in its name, kind, description or one state's name. */
+/** The lines of a part that the search reads beyond its name, kind and states: its words, its use lines, its props and its contract's lines. */
+function linesOf(part: Entry): string[] {
+  const contract = contractOf(part.name);
+  return [
+    part.description,
+    ...part.useWhen,
+    ...part.dontUseWhen,
+    ...(part.mustHave ?? []),
+    part.props,
+    ...(contract === undefined
+      ? []
+      : [
+          ...contract.takes.map(({ prop, is, line }) => `${prop} (${is}): ${line}`),
+          ...contract.decides.map(({ what }) => what),
+          ...contract.fixes,
+          contract.serves,
+        ]),
+  ];
+}
+
+/** Whether a part holds every word, case ignored, in its name, kind, description, one state's name, its use lines, its props or its contract's lines. */
 function holds(part: Entry, words: readonly string[]) {
   const text = [
     part.name,
     part.kind ?? '',
-    part.description,
     ...part.states.map(({ name }) => name),
+    ...linesOf(part),
   ]
     .join('\n')
     .toLowerCase();
   return words.every((word) => text.includes(word));
+}
+
+/** How many characters of a line are kept on each side of a hit. */
+const AROUND = 28;
+
+/** The words around the first hit of a typed word in a part's lines, with an ellipsis where the line goes on; nothing where only the name, kind or a state holds the word. */
+function around(part: Entry, words: readonly string[]): string | undefined {
+  const lines = linesOf(part).map((line) => line.replace(/\s+/g, ' '));
+  for (const word of words) {
+    for (const line of lines) {
+      const at = line.toLowerCase().indexOf(word);
+      if (at < 0) continue;
+      const from = Math.max(0, at - AROUND);
+      const to = Math.min(line.length, at + word.length + AROUND);
+      return `${from > 0 ? '…' : ''}${line.slice(from, to).trim()}${to < line.length ? '…' : ''}`;
+    }
+  }
+  return undefined;
+}
+
+/** The parts of a group in the list's order: those with no kind first, then each kind A to Z, a kind's parts A to Z. */
+function listed(parts: readonly Entry[]): { kind: string | undefined; parts: Entry[] }[] {
+  const byName = (a: string, b: string) => a.localeCompare(b);
+  const named = [...new Set(parts.flatMap((part) => (part.kind === undefined ? [] : [part.kind])))];
+  const kinds = [
+    ...(parts.some((part) => part.kind === undefined) ? [undefined] : []),
+    ...named.sort(byName),
+  ];
+  return kinds.map((kind) => ({
+    kind,
+    parts: parts.filter((part) => part.kind === kind).sort((a, b) => byName(a.name, b.name)),
+  }));
+}
+
+/** The line under a match in the list: the words around the first hit, muted; none where only the name holds it. */
+function HitLine({ words, part }: { words: readonly string[]; part: Entry }) {
+  const line = around(part, words);
+  return line === undefined ? null : <div className={classes.hit}>{line}</div>;
 }
 
 /** A label that folds and unfolds what sits under it: a group's heading with its count, or a kind's line; whether it is open is kept by the gallery, so hiding the list forgets no fold. */
@@ -277,7 +357,7 @@ export function Gallery({
   const entry = partAt(pathname);
   const [listShown, setListShown] = useState(true);
   // The folds closed, by group, or by group and kind: kept here, outside the list a hide unmounts.
-  const [folded, setFolded] = useState<ReadonlySet<string>>(new Set());
+  const [folded, setFolded] = useState<ReadonlySet<string>>(rememberedFolds);
   const fold = (key: string) => ({
     // While words are typed every match shows, whatever the folds.
     open: searching || !folded.has(key),
@@ -285,6 +365,7 @@ export function Gallery({
       setFolded((was) => {
         const next = new Set(was);
         if (!next.delete(key)) next.add(key);
+        rememberFolds(next);
         return next;
       }),
   });
@@ -310,14 +391,16 @@ export function Gallery({
       rememberLanguage(picked);
     });
   const link = (part: Entry) => (
-    <Link
-      key={part.name}
-      className={classes.link}
-      to={pathOf(part)}
-      aria-current={part === entry ? 'page' : undefined}
-    >
-      {part.name}
-    </Link>
+    <Fragment key={part.name}>
+      <Link
+        className={classes.link}
+        to={pathOf(part)}
+        aria-current={part === entry ? 'page' : undefined}
+      >
+        {part.name}
+      </Link>
+      {searching && <HitLine words={words} part={part} />}
+    </Fragment>
   );
   const picker = (
     <Stack gap="xs">
@@ -345,14 +428,15 @@ export function Gallery({
       <meta name="robots" content="noindex" />
       <div className={classes.root}>
         <header className={classes.top}>
-          <Burger
-            size="sm"
+          <Button
+            size="compact-xs"
+            variant="outline"
             color="white"
-            opened={listShown}
             aria-expanded={listShown}
-            aria-label={listShown ? 'Hide the list' : 'Show the list'}
             onClick={() => setListShown(!listShown)}
-          />
+          >
+            {listShown ? 'Hide the list' : 'Show the list'}
+          </Button>
           <Title order={1} fz={14}>
             Design system
           </Title>
@@ -377,18 +461,22 @@ export function Gallery({
                 />
               </div>
               {kept.length === 0 && (
-                <Text size="xs" c="dimmed" px={12} role="status">
-                  No part matches
-                </Text>
+                <div role="status" className={classes.none}>
+                  <Text size="xs" c="dimmed">
+                    No part matches
+                  </Text>
+                  <Text size="xs" c="dimmed">
+                    The parts are named and described in English: try the English word.
+                  </Text>
+                </div>
               )}
               {GROUPS.map((group) => {
                 const parts = kept.filter((each) => each.group === group);
                 if (parts.length === 0) return null;
-                const kinds = [...new Set(parts.map((part) => part.kind))];
                 return (
                   <Fold key={group} label={group} count={parts.length} {...fold(group)}>
-                    {kinds.map((kind) => {
-                      const links = parts.filter((part) => part.kind === kind).map(link);
+                    {listed(parts).map(({ kind, parts: inKind }) => {
+                      const links = inKind.map(link);
                       return kind === undefined ? (
                         <Fragment key="">{links}</Fragment>
                       ) : (
