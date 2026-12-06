@@ -44,7 +44,7 @@ operator-setup/op-17-sign-in-methods-saved steel bdf7cfe6d1b4
 operator-setup/op-18-door-without-qr steel ef017cc388e9
 operator-setup/op-19-methods-no-way-in steel 7d3d996e5195
 operator-setup/op-20-methods-failed steel 7d3d996e5195
-operator-setup/op-21-company steel a9ddb7428899
+operator-setup/op-21-company steel 87b7aca5239e
 operator-setup/op-22-settings-file steel 07743a75477c
 operator-setup/op-23-settings-file-read steel 2a02c7fff2b3
 operator-setup/op-24-settings-file-refused steel 51e0584c9e1b
@@ -236,7 +236,7 @@ operator-setup/op-17-sign-in-methods-saved emerald d399fd2927d3
 operator-setup/op-18-door-without-qr emerald 29071b5cfbd8
 operator-setup/op-19-methods-no-way-in emerald d028fa14f2f4
 operator-setup/op-20-methods-failed emerald d028fa14f2f4
-operator-setup/op-21-company emerald 026ca15c1041
+operator-setup/op-21-company emerald 49e33ebe3bb8
 operator-setup/op-22-settings-file emerald 10c218b74c57
 operator-setup/op-23-settings-file-read emerald 085825422cf1
 operator-setup/op-24-settings-file-refused emerald cb44e5856137
@@ -428,7 +428,7 @@ operator-setup/op-17-sign-in-methods-saved brick 59812c812371
 operator-setup/op-18-door-without-qr brick 9ce59c460580
 operator-setup/op-19-methods-no-way-in brick 01ca55bd4970
 operator-setup/op-20-methods-failed brick 01ca55bd4970
-operator-setup/op-21-company brick 9356e69d5e13
+operator-setup/op-21-company brick a097855ab0de
 operator-setup/op-22-settings-file brick d42ff4e76cf7
 operator-setup/op-23-settings-file-read brick 8720ad342f8c
 operator-setup/op-24-settings-file-refused brick 80c57a128cc1
@@ -620,7 +620,7 @@ operator-setup/op-17-sign-in-methods-saved bronze 6a41d01dc467
 operator-setup/op-18-door-without-qr bronze 0bb5e11fd4e6
 operator-setup/op-19-methods-no-way-in bronze 76f6d40faabf
 operator-setup/op-20-methods-failed bronze 76f6d40faabf
-operator-setup/op-21-company bronze 61dd228e8b67
+operator-setup/op-21-company bronze dfa73017d6a6
 operator-setup/op-22-settings-file bronze 3101f5f0499c
 operator-setup/op-23-settings-file-read bronze 72e99aeccd2c
 operator-setup/op-24-settings-file-refused bronze 44b39392536f
@@ -812,7 +812,7 @@ operator-setup/op-17-sign-in-methods-saved plum 1cd58cef6c94
 operator-setup/op-18-door-without-qr plum c617c81dd2d5
 operator-setup/op-19-methods-no-way-in plum 2c6bee7aa3d0
 operator-setup/op-20-methods-failed plum 2c6bee7aa3d0
-operator-setup/op-21-company plum 5daffbffbd02
+operator-setup/op-21-company plum a2c04d823857
 operator-setup/op-22-settings-file plum 05c7f2a191b6
 operator-setup/op-23-settings-file-read plum fba1557cc434
 operator-setup/op-24-settings-file-refused plum f37c3407ec2f
@@ -1004,7 +1004,7 @@ operator-setup/op-17-sign-in-methods-saved indigo 046f1a49ef7a
 operator-setup/op-18-door-without-qr indigo 60e575071d46
 operator-setup/op-19-methods-no-way-in indigo 5a60ac15f078
 operator-setup/op-20-methods-failed indigo 5a60ac15f078
-operator-setup/op-21-company indigo 8eff010aa8db
+operator-setup/op-21-company indigo e619d4a3f386
 operator-setup/op-22-settings-file indigo fd7732f293e7
 operator-setup/op-23-settings-file-read indigo dd21dc3c3dad
 operator-setup/op-24-settings-file-refused indigo bf3b01ce230d
@@ -1196,7 +1196,7 @@ operator-setup/op-17-sign-in-methods-saved company 4bc1561e15a9
 operator-setup/op-18-door-without-qr company 573a2f6a913d
 operator-setup/op-19-methods-no-way-in company 3080d2966623
 operator-setup/op-20-methods-failed company 3080d2966623
-operator-setup/op-21-company company b67e0b10cc0d
+operator-setup/op-21-company company 1b07acccb330
 operator-setup/op-22-settings-file company 10cd98e76305
 operator-setup/op-23-settings-file-read company 85d15d90d37b
 operator-setup/op-24-settings-file-refused company a682f3991854
@@ -1388,7 +1388,7 @@ operator-setup/op-17-sign-in-methods-saved terracotta 5c9f812c4d2f
 operator-setup/op-18-door-without-qr terracotta 67d4686673ca
 operator-setup/op-19-methods-no-way-in terracotta 8c017ecd449d
 operator-setup/op-20-methods-failed terracotta 8c017ecd449d
-operator-setup/op-21-company terracotta e3a55b97eec4
+operator-setup/op-21-company terracotta 92817901c697
 operator-setup/op-22-settings-file terracotta 78ece3b829fe
 operator-setup/op-23-settings-file-read terracotta b7d4f5b6cf23
 operator-setup/op-24-settings-file-refused terracotta c6ba6c6876fc
@@ -1580,7 +1580,7 @@ operator-setup/op-17-sign-in-methods-saved red 9d9b1ff1ab67
 operator-setup/op-18-door-without-qr red 11831dfff566
 operator-setup/op-19-methods-no-way-in red 00df85c0c573
 operator-setup/op-20-methods-failed red 00df85c0c573
-operator-setup/op-21-company red 4e0c1ec29b27
+operator-setup/op-21-company red 7e78136c1700
 operator-setup/op-22-settings-file red 3bf6c8161ed0
 operator-setup/op-23-settings-file-read red 80367c8fe2ca
 operator-setup/op-24-settings-file-refused red 83a99041f76e
@@ -1772,7 +1772,7 @@ operator-setup/op-17-sign-in-methods-saved amber 4c7ad9b6fb31
 operator-setup/op-18-door-without-qr amber 956f5da694ec
 operator-setup/op-19-methods-no-way-in amber b41278a64952
 operator-setup/op-20-methods-failed amber b41278a64952
-operator-setup/op-21-company amber 5fd19b09cd03
+operator-setup/op-21-company amber 362b3fa7eef3
 operator-setup/op-22-settings-file amber 4ed33c8eeb75
 operator-setup/op-23-settings-file-read amber dcef16122a3c
 operator-setup/op-24-settings-file-refused amber 38a99dc67466

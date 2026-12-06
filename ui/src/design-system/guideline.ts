@@ -511,6 +511,42 @@ export const GUIDELINE: {
       used: true,
     },
     {
+      part: 'SaveMessage',
+      takes: [
+        {
+          prop: 'outcome',
+          is: 'meaning',
+          line: 'What the last save of the record left: saved, failed, not allowed, refused by the server, met a newer record; none draws nothing.',
+        },
+        {
+          prop: 'words',
+          is: 'content',
+          line: 'The words of each outcome, and of the conflict’s reload; a refusal with no words draws nothing.',
+        },
+        {
+          prop: 'onReload',
+          is: 'content',
+          line: 'What the conflict’s reload does: the page reads the record again.',
+        },
+      ],
+      decides: [],
+      fixes: [
+        'Each message is a `FormMessage`: saved in the saved kind, a failure, a refusal and a “not allowed” as errors, a conflict as a warning with its reload act.',
+        'Where it sits is its column’s: the whole width, above the form.',
+      ],
+      states: [
+        { name: 'Saved', line: 'The save is done.' },
+        { name: 'Failed', line: 'The save failed; what was typed is kept.' },
+        { name: 'Not allowed', line: 'The person may not save.' },
+        { name: 'Refused', line: 'The server refused the values.' },
+        { name: 'Changed by someone else', line: 'A newer record exists, with its reload act.' },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/components/organisms/SaveMessage.test.tsx' },
+      followed: 'yes',
+      used: true,
+    },
+    {
       part: 'PageState',
       takes: [
         {
@@ -751,6 +787,11 @@ export const GUIDELINE: {
           is: 'content',
           line: 'A phone’s own title row, drawn in place of the way back and the heading (a list’s ListHead); none draws them.',
         },
+        {
+          prop: 'card',
+          is: 'content',
+          line: 'A record’s head on a phone, with the way back: its code, words, badges, the list’s name and its edit; none draws the heading as before.',
+        },
         { prop: 'children', is: 'content', line: 'The page’s body, drawn when its data is ready.' },
       ],
       decides: [
@@ -807,6 +848,11 @@ export const GUIDELINE: {
           is: 'content',
           line: 'The words that mark the record, after the title and before its chip: a short name.',
         },
+        {
+          prop: 'card',
+          is: 'content',
+          line: 'A record’s head on a phone, with a way back: its code, the words before it, the badges below, the list’s name and its edit.',
+        },
       ],
       decides: [
         { what: 'The title’s style.', from: [{ table: 'TYPE', key: 'pageTitle' }] },
@@ -837,7 +883,15 @@ export const GUIDELINE: {
         },
         {
           name: 'A person on a phone',
-          line: 'The avatar at the left of the name, its tag, chip and line, then one row of acts.',
+          line: 'The title row (the way back, the pencil) over the avatar, the name, the line with the code in the code face and the badges below.',
+        },
+        {
+          name: 'A person on a phone, editing',
+          line: 'The same, with the title row ending in the cancel.',
+        },
+        {
+          name: 'With a way back, on a phone',
+          line: 'The way back and the page’s main act in one title row, the title not drawn again.',
         },
       ],
       serves: 'A screen picks parts, never a style',
@@ -847,7 +901,11 @@ export const GUIDELINE: {
     {
       part: 'SectionCard',
       takes: [
-        { prop: 'icon', is: 'content', line: 'The icon of the section, never its size.' },
+        {
+          prop: 'icon',
+          is: 'content',
+          line: 'The icon of the section, never its size; a section may have none.',
+        },
         { prop: 'title', is: 'content', line: 'The section’s title.' },
         { prop: 'children', is: 'content', line: 'What the section holds.' },
         {
@@ -859,6 +917,16 @@ export const GUIDELINE: {
           prop: 'plain',
           is: 'meaning',
           line: 'Whether it sits inside a frame already (a fold): it is then drawn plain at every width, so the frames are not nested.',
+        },
+        {
+          prop: 'fold',
+          is: 'meaning',
+          line: 'That it is a record’s register row on a phone, folded as `RecordSections` says once for the page: the section’s id, or `true` for none.',
+        },
+        {
+          prop: 'line',
+          is: 'content',
+          line: 'The grey line under the folded title; empty, the page’s `nothing` words in italic.',
         },
       ],
       decides: [
@@ -892,6 +960,10 @@ export const GUIDELINE: {
         {
           name: 'A record’s, on a phone',
           line: 'Plain: the title in small grey capitals over its content, no border, no tile.',
+        },
+        {
+          name: 'A record’s sections, set once',
+          line: 'Inside `RecordSections`, on a phone: one folded with its line, one empty with the `nothing` words, one a save changed, open.',
         },
       ],
       serves: 'A screen picks parts, never a style',
@@ -2963,6 +3035,11 @@ export const GUIDELINE: {
           is: 'content',
           line: 'A value that is a part of its own, in place of the text: a phone with its call button.',
         },
+        {
+          prop: 'act',
+          is: 'content',
+          line: 'The value’s own act: its words and what a press does; none draws none.',
+        },
       ],
       decides: [{ what: 'The label’s style.', from: [{ table: 'TYPE', key: 'fieldLabel' }] }],
       fixes: [
@@ -2972,6 +3049,11 @@ export const GUIDELINE: {
       states: [
         { name: 'With a value, and with none', line: 'A label over its value, or over a dash.' },
         { name: 'With a mark', tone: 'warning', line: 'The value with its mark beside it.' },
+        { name: 'With its own act', line: 'The field, then a button under it.' },
+        {
+          name: 'With its own act, on a phone',
+          line: 'The field and a quiet button in one row, the act at its end.',
+        },
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/design-system/guideline.test.ts' },
@@ -3014,7 +3096,11 @@ export const GUIDELINE: {
     {
       part: 'SectionTitle',
       takes: [
-        { prop: 'icon', is: 'content', line: 'The icon of the section, never its size.' },
+        {
+          prop: 'icon',
+          is: 'content',
+          line: 'The icon of the section, never its size; a section may have none.',
+        },
         { prop: 'label', is: 'content', line: 'The section’s short title.' },
       ],
       decides: [
@@ -3026,7 +3112,10 @@ export const GUIDELINE: {
         'Its tile: a grey square of 24 px behind the icon.',
         'Not yet: the screens pass the icon’s size themselves; open item 651 moves them into the part.',
       ],
-      states: [{ name: 'Default', line: 'A tile with its icon, then the label.' }],
+      states: [
+        { name: 'Default', line: 'A tile with its icon, then the label.' },
+        { name: 'With no icon', line: 'The label alone, no tile.' },
+      ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/design-system/guideline.test.ts' },
       followed: { item: 651 },
@@ -3180,7 +3269,7 @@ export const GUIDELINE: {
         {
           prop: 'acts',
           is: 'content',
-          line: 'The acts, one a column: each its key, its words, its icon and what a press does, or the address it leads to outside the app.',
+          line: 'The acts, one a column: each its key, its words, its icon and what a press does, or the address it leads to outside the app; an act `only` the PC’s head’s is left out.',
         },
       ],
       decides: [],
@@ -3195,6 +3284,47 @@ export const GUIDELINE: {
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/components/atoms/QuickActs.test.tsx' },
+      followed: 'yes',
+      used: true,
+    },
+    {
+      part: 'RecordActs',
+      takes: [
+        {
+          prop: 'acts',
+          is: 'content',
+          line: 'The record’s one list of acts, the same QuickActs draws on a phone: each its key, words, icon and press or address, `only` a phone’s or the PC’s, `tight` where the head is narrow.',
+        },
+        {
+          prop: 'edit',
+          is: 'content',
+          line: 'The record’s edit: whether it is on, the words that start and stop it and what each press does; none draws none.',
+        },
+        {
+          prop: 'menu',
+          is: 'content',
+          line: 'The “⋯” menu: its name and its acts; none, or no act, draws none.',
+        },
+      ],
+      decides: [
+        { what: 'The gap between the acts.', from: [{ table: 'SPACING', key: 'xs' }] },
+        { what: 'The icons’ size.', from: [{ table: 'ICON_SIZES', key: 'button' }] },
+      ],
+      fixes: [
+        'The order: the acts as listed, then the edit, then the menu, on one line that does not wrap.',
+        'The edit is the main act with its pencil, or a quiet “stop” while editing.',
+        'A `tight` act is a framed button with words from 1200, and below it the same act as a framed icon named by them.',
+      ],
+      states: [
+        {
+          name: 'A person’s acts',
+          line: 'Two tight acts, the edit, then the menu with the code’s change.',
+        },
+        { name: 'Editing', line: 'The quiet “stop” alone.' },
+        { name: 'A locked person', line: 'The unlock, a framed button, and no edit.' },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/components/molecules/RecordActs.test.tsx' },
       followed: 'yes',
       used: true,
     },

@@ -1,13 +1,18 @@
 import { Group, Stack, Text, Title } from '@mantine/core';
+import { IconPencil } from '@tabler/icons-react';
 import { type ReactNode, useState } from 'react';
 import { useMatches } from '../../useMatches';
 import { BackLink } from '../atoms/BackLink';
+import { IconAction } from '../atoms/IconAction';
 import { StatusBadge, type Status } from '../atoms/StatusBadge';
-import { PHONE_QUERY, TYPE } from '../../design-system/tokens';
+import { valueLine } from '../atoms/ValueBadge';
+import { ActionButton } from '../atoms/ActionButton';
+import { ICON_SIZES, PHONE_QUERY, TOKENS, TYPE } from '../../design-system/tokens';
+import type { EditAct } from '../molecules/RecordActs';
 import { TitleRow } from '../molecules/TitleRow';
 import classes from './PageHeader.module.css';
 
-/** A page's heading, with what acts on the page beside it. A record's status is a chip beside the title, and a subtitle the line under it, dimmed and close to it; a record's picture (`lead`) stands before the title and its tags (`tags`) after it, before the chip. The title, its tags, its chip and its line are one block and the acts another, which wraps under the whole block where the width runs out, so a wrap never splits the title from its line. On a phone the acts are one row below the block (or, given `actsBeside`, beside the title where the words fit whole, and under it only where they do not), and a record's picture stays at the left of its words. */
+/** A page's heading, with what acts on the page beside it. A record's status is a chip beside the title, and a subtitle the line under it, dimmed and close to it; a record's picture (`lead`) stands before the title and its tags (`tags`) after it, before the chip. The title, its tags, its chip and its line are one block and the acts another, which wraps under the whole block where the width runs out, so a wrap never splits the title from its line. On a phone the acts are one row below the block (or, given `actsBeside`, beside the title where the words fit whole, and under it only where they do not), and a record's picture stays at the left of its words. Given `back` and `card` (a record's), a phone draws the title row (the way back named by `card.parent`, at its end the brand's pencil, or its cancel while editing) over the lead block: the picture, the title, the chip of a status other than active, and the line of words, the code in the code face and the badges below; the other forms are as before. */
 export function PageHeader({
   title,
   actions,
@@ -19,6 +24,7 @@ export function PageHeader({
   back,
   phoneAct,
   titleless,
+  card,
 }: {
   title: string;
   actions?: ReactNode;
@@ -30,10 +36,53 @@ export function PageHeader({
   back?: WayBack;
   phoneAct?: ReactNode;
   titleless?: boolean;
+  card?: RecordCard;
 }) {
-  // `back`: the way back to the parent: a link above the heading on a PC, on a phone the chevron and the parent's name in the one title row that holds the title (the name left out where it and the title would not fit). `phoneAct`: the page's main act on a phone, the accent icon at the title row's end. `titleless`: the title is already drawn (a phone's title row).
+  // `card`: a record's head on a phone (with `back`): the title row (the way back named by `card.parent`, the edit's pencil or its cancel at its end) over the lead block, which keeps the title, the chip of a status other than `'active'`, and the line of words, code and badges; without `card` every form is as before. `back`: the way back to the parent: a link above the heading on a PC, on a phone the chevron and the parent's name in the one title row that holds the title (the name left out where it and the title would not fit). `phoneAct`: the page's main act on a phone, the accent icon at the title row's end. `titleless`: the title is already drawn (a phone's title row).
   const [node, watch] = useState<HTMLDivElement | null>(null);
   const phone = useMatches(node, PHONE_QUERY);
+  if (back && card && phone && !titleless) {
+    // A record's head on a phone: the title row (the way back, the edit's pencil or its cancel) over the card, drawn as its own lead block.
+    const line = valueLine(
+      <>
+        {card.words && `${card.words} · `}
+        <Text span inherit c="dimmed" style={TOKENS.codeFace}>
+          {card.code}
+        </Text>
+      </>,
+      card.values ?? [],
+      true,
+    );
+    const { edit } = card;
+    return (
+      <>
+        <TitleRow
+          back={{ to: back.href, label: back.children, words: card.parent }}
+          acts={
+            edit &&
+            (edit.editing ? (
+              <ActionButton meaning="quiet" onClick={edit.onStop}>
+                {edit.stop}
+              </ActionButton>
+            ) : (
+              <IconAction
+                accent
+                label={edit.edit}
+                icon={<IconPencil size={ICON_SIZES.bar} />}
+                onClick={edit.onEdit}
+              />
+            ))
+          }
+        />
+        <PageHeader
+          title={title}
+          status={status === 'active' ? undefined : status}
+          subtitle={line}
+          lead={lead}
+        />
+      </>
+    );
+  }
   if (back && phone && !lead && !titleless) {
     // The page's main act is the title row's own where `phoneAct` says so, never drawn twice.
     const rest = phoneAct ? undefined : actions;
@@ -118,3 +167,12 @@ export function PageHeader({
 
 // The way back to a parent page: its address and its name.
 export type WayBack = { href: string; children: string };
+
+/** A record's card on a phone: its code (drawn in the code face, dimmed, after its `words`), the `values` that are badges on a line of their own below, the name of the list it belongs to (the way back's words in the title row) and its edit. */
+export type RecordCard = {
+  code: string;
+  words?: string;
+  values?: (string | null)[];
+  parent: string;
+  edit?: EditAct;
+};

@@ -8,7 +8,13 @@ import {
   type TenantConfig,
 } from '@credo/shared';
 import { Stack, Text } from '@mantine/core';
-import { type Dispatch, type SetStateAction, type SubmitEvent, useState } from 'react';
+import {
+  type ComponentProps,
+  type Dispatch,
+  type SetStateAction,
+  type SubmitEvent,
+  useState,
+} from 'react';
 import { useTranslation } from 'react-i18next';
 import { Loaded } from '../frame/Loaded';
 import { ActionButton } from '../components/atoms/ActionButton';
@@ -58,6 +64,8 @@ type Props = {
     kind: PictureKind;
     outcome: 'saved' | 'failed' | 'refused' | 'conflict';
   } | null;
+  /** The page's own title, line and way back, drawn in place of the group's name and the way back to Settings (and, while the settings load, of "Settings"): another screen's use of the root's page. */
+  head?: Pick<ComponentProps<typeof PageHeader>, 'title' | 'subtitle' | 'back'>;
   /** What a group that keeps its own record is drawn with: the staff area's page props, which carry who is signed in. None draws such a group nowhere. */
   apart?: PageProps;
   /** Where the mock draws a form already typed in: what the draft starts as, over the stored `config`. */
@@ -103,6 +111,7 @@ function SettingsForm({
   foldOpen,
   makeIcon = makeIconReal,
   apart,
+  head,
 }: Props & {
   /** What the form holds: the stored settings with this person's changes. */
   draft: TenantConfig;
@@ -239,8 +248,9 @@ function SettingsForm({
   return (
     <Stack gap="lg">
       <PageHeader
-        title={name}
-        back={{ href: settingsAddress(), children: t('settings.title') }}
+        title={head?.title ?? name}
+        subtitle={head?.subtitle}
+        back={head?.back ?? { href: settingsAddress(), children: t('settings.title') }}
         actions={
           outcome === 'saved' && (
             <Text role="status" fw={WEIGHTS.label} c={TONES.success}>
@@ -266,7 +276,9 @@ export function Settings(props: Props) {
   const [draft, setDraft] = useDraft(props.config, props.outcome, props.group, props.typed);
   return (
     <>
-      {props.status !== 'ready' && <PageHeader title={t('settings.title')} />}
+      {props.status !== 'ready' && (
+        <PageHeader title={props.head?.title ?? t('settings.title')} back={props.head?.back} />
+      )}
       <Loaded status={props.status} onRetry={props.onRetry}>
         <SettingsForm {...props} draft={draft} setDraft={setDraft} />
       </Loaded>

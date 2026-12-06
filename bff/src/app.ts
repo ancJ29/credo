@@ -467,7 +467,7 @@ export function buildApp({
           .status(409)
           .send({ error: 'Conflict', current: await readConfig(request.storage, codeOf(request)) });
       }
-      entry.saved(before, body.config);
+      entry.saved(before?.config ?? null, body.config);
       return await readConfig(request.storage, codeOf(request));
     },
   );

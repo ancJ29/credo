@@ -150,7 +150,7 @@ export function DriverDayPage(page: PageProps) {
   // from 768 the bordered block with its title.
   const section = (title: string, body: ReactNode, align?: 'flex-start') =>
     phone ? (
-      <SectionCard icon={null} record title={title}>
+      <SectionCard record title={title}>
         <Stack gap="sm" align={align}>
           {body}
         </Stack>

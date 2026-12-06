@@ -1,6 +1,7 @@
+import { MantineProvider } from '@mantine/core';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { usePull } from './usePull';
+import { usePull, usePullMark } from './usePull';
 
 function Probe({ on = true, onPull }: { on?: boolean; onPull: () => void }) {
   const offset = usePull(onPull, on);
@@ -122,5 +123,46 @@ describe('usePull', () => {
     });
     expect(first).not.toHaveBeenCalled();
     expect(second).toHaveBeenCalledOnce();
+  });
+});
+
+describe('usePullMark', () => {
+  function Mark({ check, on = true }: { check: () => Promise<unknown>; on?: boolean }) {
+    return <MantineProvider env="test">{usePullMark(check, on, 'Checking')}</MantineProvider>;
+  }
+  const pull = () => {
+    fireEvent.touchStart(document, at(0));
+    fireEvent.touchMove(document, at(200));
+    fireEvent.touchEnd(document);
+  };
+
+  it('draws no mark at rest', () => {
+    render(<Mark check={vi.fn()} />);
+
+    expect(screen.queryByRole('status')).toBeNull();
+  });
+
+  it('a pull calls the check and the mark stays, named, until the check ends', async () => {
+    let release: () => void = () => {};
+    const check = vi.fn(() => new Promise<void>((resolve) => (release = resolve)));
+    render(<Mark check={check} />);
+
+    act(pull);
+    expect(check).toHaveBeenCalledOnce();
+    expect(screen.getByRole('status', { name: 'Checking' })).toBeTruthy();
+    await act(async () => {
+      release();
+      await Promise.resolve();
+    });
+    expect(screen.queryByRole('status')).toBeNull();
+  });
+
+  it('draws and calls nothing while it is off', () => {
+    const check = vi.fn();
+    render(<Mark check={check} on={false} />);
+
+    act(pull);
+    expect(check).not.toHaveBeenCalled();
+    expect(screen.queryByRole('status')).toBeNull();
   });
 });

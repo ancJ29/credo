@@ -346,6 +346,10 @@ export const clientStaffSwitchesRoute = (code: string) =>
 /** The route of a client's settings (its brand and languages), by the client's code: the operator's alone. Its reply is a `configDocSchema`, a save's body a `saveConfigRequestSchema`. */
 export const clientSettingsRoute = (code: string) => `${ROUTES.operatorClients}/${code}/settings`;
 
+/** The route of a client's picture save, by the client's code and the picture's kind: the operator's alone. Its body is a `savePictureRequestSchema`, its reply a `configDocSchema`. */
+export const clientPictureRoute = (code: string, kind: string) =>
+  `${ROUTES.operatorClients}/${code}/pictures/${kind}`;
+
 /** A company's staff switches and the tag they were read at: `null` for a company whose operator has
  * never saved them. */
 export const staffSwitchesReplySchema = z.strictObject({

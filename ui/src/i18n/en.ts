@@ -344,7 +344,7 @@ export const en = {
     companySettings: 'Company settings',
     companyTitle: '{{name}} · {{code}}',
     companyIntro:
-      'What credo sets for this company; each group is saved on its own. Its root sets its brand, languages, departments and positions; the brand and languages can also be imported here from a settings file.',
+      "What credo sets for this company; each group is saved on its own. Its brand and languages can be set here too, in its root's place, or imported from a settings file; its root sets its departments and positions.",
     sectionSignIn: 'Sign-in',
     sectionStaff: 'Staff',
     sectionStorage: 'Storage',
@@ -365,6 +365,12 @@ export const en = {
     settingsFileTitle: '{{name}} › Settings file',
     settingsFileIntro:
       "Copy {{name}}'s settings to another company, or bring another company's in here, instead of setting each one by hand.",
+    brandingPurpose: "The company's name, description, color, layout and pictures",
+    languagesPurpose: 'The languages the company uses, and the default',
+    brandingTitle: '{{name}} › Branding',
+    languagesTitle: '{{name}} › Languages',
+    asRootIntro:
+      "This is {{name}}'s Settings as its root sees them. You save in the root's place without signing in as it.",
     unavailableStorage:
       'Web application is running, but the API cannot reach storage. Sign-in and edits are temporarily disabled.',
     unavailableBff:

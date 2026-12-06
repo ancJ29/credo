@@ -5,8 +5,10 @@ import {
   type StaffSwitches,
 } from '@credo/shared';
 import {
+  IconBuilding,
   IconFileSettings,
   IconKey,
+  IconLanguage,
   IconLock,
   IconServer,
   IconTrash,
@@ -16,6 +18,20 @@ import type { TFunction } from 'i18next';
 
 /** The groups of what credo sets for one company, in the order its page draws them: the one list the page, the list's menu and the back links read. `id` is the last part of the group's address; `danger` is the delete. */
 export const COMPANY_GROUPS = [
+  {
+    id: 'branding',
+    section: 'brand',
+    icon: IconBuilding,
+    name: 'settings.group.branding.name',
+    purpose: 'operator.brandingPurpose',
+  },
+  {
+    id: 'languages',
+    section: 'brand',
+    icon: IconLanguage,
+    name: 'settings.group.languages.name',
+    purpose: 'operator.languagesPurpose',
+  },
   {
     id: 'settings-file',
     section: 'brand',

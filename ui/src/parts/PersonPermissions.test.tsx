@@ -6,21 +6,24 @@ import { atWidth } from '../../tests/width';
 import { DICTIONARIES } from '../i18n';
 
 const words = DICTIONARIES.en;
+import { RecordSections } from '../components/organisms/SectionCard';
 import { PersonPermissions } from './PersonPermissions';
 
 const drawn = (editing: boolean) =>
   draw(
-    <PersonPermissions
-      own={{}}
-      below={[{ 'staff.canView': true }]}
-      from={{ department: { name: 'Office', layer: { 'staff.canView': true } }, position: null }}
-      fields={[]}
-      busy={false}
-      onChange={vi.fn()}
-      onUndo={vi.fn()}
-      onSave={vi.fn()}
-      editing={editing}
-    />,
+    <RecordSections editing={editing}>
+      <PersonPermissions
+        own={{}}
+        below={[{ 'staff.canView': true }]}
+        from={{ department: { name: 'Office', layer: { 'staff.canView': true } }, position: null }}
+        fields={[]}
+        busy={false}
+        onChange={vi.fn()}
+        onUndo={vi.fn()}
+        onSave={vi.fn()}
+        editing={editing}
+      />
+    </RecordSections>,
   );
 
 describe('PersonPermissions on a phone', () => {

@@ -398,7 +398,7 @@ describe('A root’s first password is random per client, stored only as its scr
   });
 });
 
-describe('The operator never reads or changes a client, never sees a root’s password again, and never signs in as one: no route does', () => {
+describe('The operator reads and changes a client’s settings only through its named routes, never sees a root’s password again, and never signs in as one: no route does', () => {
   it('serves exactly these routes, and no other reaches a tenant’s settings, users or sessions', async () => {
     const t = await withOperator();
     await t.app.ready();
@@ -451,6 +451,7 @@ describe('The operator never reads or changes a client, never sees a root’s pa
         '│       ├── /staff-switches (GET, HEAD, PUT)',
         '│       ├── /sign-in-methods (GET, HEAD, PUT)',
         '│       ├── /settings (GET, HEAD, PUT)',
+        '│       ├── /pictures/:kind (PUT)',
         '│       └── /move (POST)',
         '├── /api/operator/operators (GET, HEAD, POST)',
         '│   └── /:id (DELETE)',

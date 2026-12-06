@@ -343,7 +343,7 @@ export const vi: Dictionary = {
     companySettings: 'Cài đặt công ty',
     companyTitle: '{{name}} · {{code}}',
     companyIntro:
-      'Những gì credo đặt cho công ty này; mỗi nhóm lưu riêng. Thương hiệu, ngôn ngữ, phòng ban và vị trí do tài khoản root của công ty tự đặt; thương hiệu và ngôn ngữ cũng có thể nhập từ tệp cài đặt ở đây.',
+      'Những gì credo đặt cho công ty này; mỗi nhóm lưu riêng. Thương hiệu và ngôn ngữ của công ty cũng đặt được ở đây thay tài khoản root, hoặc nhập từ tệp cài đặt; phòng ban và vị trí do tài khoản root tự đặt.',
     sectionSignIn: 'Đăng nhập',
     sectionStaff: 'Nhân viên',
     sectionStorage: 'Lưu trữ',
@@ -364,6 +364,12 @@ export const vi: Dictionary = {
     settingsFileTitle: '{{name}} › Tệp cài đặt',
     settingsFileIntro:
       'Sao chép cài đặt của {{name}} sang công ty khác, hoặc nhập cài đặt của công ty khác vào đây, thay vì đặt từng mục.',
+    brandingPurpose: 'Tên, mô tả, màu, bố cục và hình ảnh của công ty',
+    languagesPurpose: 'Ngôn ngữ công ty dùng và ngôn ngữ mặc định',
+    brandingTitle: '{{name}} › Thương hiệu',
+    languagesTitle: '{{name}} › Ngôn ngữ',
+    asRootIntro:
+      'Đây là Cài đặt của {{name}} như tài khoản root của công ty thấy. Bạn lưu thay tài khoản root mà không cần đăng nhập.',
     unavailableStorage:
       'Ứng dụng web đang chạy nhưng API không thể kết nối kho dữ liệu. Tạm thời không thể đăng nhập hoặc chỉnh sửa.',
     unavailableBff:

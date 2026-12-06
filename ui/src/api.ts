@@ -122,6 +122,7 @@ import {
   rootPasswordRoute,
   type SetRootPasswordRequest,
   clientSignInMethodsReplySchema,
+  clientPictureRoute,
   clientSettingsRoute,
   clientSignInMethodsRoute,
   type ClientSignInMethodsReply,
@@ -856,6 +857,28 @@ export function createApi({
         const current = await currentOf(response, configDocSchema);
         if (!current) throw new ApiError(409);
         return { kind: 'conflict', current };
+      }
+      if (!response.ok) throw new ApiError(response.status);
+      return { kind: 'saved', doc: await read(response, configDocSchema) };
+    },
+
+    /** The operator's save of a client's picture (a data URL, or null to remove it), over the tag it was read at, null where it has none, and the phone-app icon's 192-pixel size beside it; a moved tag is a conflict, not an error. */
+    async setClientPicture(
+      code: string,
+      kind: PictureKind,
+      picture: string | null,
+      version: string | null,
+      small?: string,
+    ): Promise<PictureResult> {
+      const response = await send(
+        'PUT',
+        clientPictureRoute(code, kind),
+        { picture, version, small },
+        'operator',
+        UPLOAD_MS,
+      );
+      if (response.status === 409) {
+        return { kind: 'conflict', doc: await currentOf(response, configDocSchema) };
       }
       if (!response.ok) throw new ApiError(response.status);
       return { kind: 'saved', doc: await read(response, configDocSchema) };

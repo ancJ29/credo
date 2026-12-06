@@ -139,13 +139,10 @@ type Props = {
   /** What a newer save holds for an item, said under its box. */
   newer?: Partial<Record<Key, string>>;
   onChange: (next: Partial<PersonalTexts>) => void;
-  /** Whether the card is a section of one record's page (drawn plain on a phone); the add form's is not. */
-  record?: boolean;
+  /** The card is a section of one record's page, folded on a phone as `RecordSections` says (`SectionCard`'s `fold`); the add form's is not. */
+  fold?: string | true;
   /** Whether the card sits inside a frame already (the add form's fold): drawn plain, so there is one frame. */
   plain?: boolean;
-  /** Whether, on a phone, the card folds under its title (a record's page); `open` holds it open. */
-  collapsible?: boolean;
-  open?: boolean;
 };
 
 /** The personal information card of a person's page and of the add form, for whoever may see it:
@@ -158,10 +155,8 @@ export function PersonalCard({
   readOnly,
   newer = {},
   onChange,
-  record,
+  fold,
   plain,
-  collapsible,
-  open,
 }: Props) {
   const { t } = useTranslation();
   const input = (key: Key, error: ErrorWord, type?: 'date') => (
@@ -177,10 +172,8 @@ export function PersonalCard({
   );
   return (
     <SectionCard
-      record={record}
+      fold={fold}
       plain={plain}
-      collapsible={collapsible}
-      open={open}
       icon={<IconId size={14} />}
       title={t('fields.personalCard')}
     >

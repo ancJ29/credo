@@ -310,6 +310,8 @@ describe('Gallery', () => {
       'A person',
       'On a phone',
       'A person on a phone',
+      'A person on a phone, editing',
+      'With a way back, on a phone',
     ]);
 
     await user.click(list().getByRole('link', { name: 'FieldLabel' }));
@@ -1218,7 +1220,12 @@ describe('Gallery', () => {
   it('the detail field draws a value, none, and a mark with its count', () => {
     const { vi: words } = DICTIONARIES;
     open(`${BASE}/molecules/detail-field`);
-    expect(stateNames()).toEqual(['With a value, and with none', 'With a mark']);
+    expect(stateNames()).toEqual([
+      'With a value, and with none',
+      'With a mark',
+      'With its own act',
+      'With its own act, on a phone',
+    ]);
     const mark = within(part().getByRole('figure', { name: 'With a mark' }));
     expect(mark.getByText(words.person.licenceLeft.replace('{{count}}', '78'))).toBeDefined();
   });
@@ -2250,6 +2257,8 @@ describe('Gallery', () => {
           'A person',
           'On a phone',
           'A person on a phone',
+          'A person on a phone, editing',
+          'With a way back, on a phone',
         ]);
         expect(
           part().getAllByRole('heading', { level: 2, name: DICTIONARIES[language].nav.staff }),
@@ -2399,7 +2408,7 @@ describe('Gallery', () => {
   });
 
   it('213 case 1: every entry carries one to three use lines and one to three don’t-use lines', () => {
-    expect(ENTRIES).toHaveLength(100);
+    expect(ENTRIES).toHaveLength(102);
     for (const entry of ENTRIES) {
       for (const lines of [entry.useWhen, entry.dontUseWhen]) {
         expect(lines.length, entry.name).toBeGreaterThanOrEqual(1);
@@ -2781,7 +2790,7 @@ describe('Gallery', () => {
 
   it('213 case 17: the parts are the contracts’ parts, none missing and none more', () => {
     // A set that found nothing would quiet the loop below.
-    expect(contractParts.length).toBe(80);
+    expect(contractParts.length).toBe(82);
     expect(GUIDELINE.contracts.map((contract) => contract.part).sort()).toEqual(
       contractParts.map((entry) => entry.name).sort(),
     );
