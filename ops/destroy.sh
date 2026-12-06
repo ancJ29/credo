@@ -26,7 +26,7 @@
 #      anything it cannot attribute to ridge, and at a workflow run still in progress or queued.
 #   3. Prints "RE-UP": the commands that bring ridge back, and what nothing re-creates.
 #   4. Asks you to type the environment's name. Anything else stops the run, with nothing changed.
-#   5. Switches off the workflows that name `environment: ridge` (ci.yml and seed.yml today, read
+#   5. Switches off the workflows that name `environment: ridge` (ci.yml today, read
 #      from the files), reads each back, and looks again for a run in progress. Others stay on.
 #   6. Destroys, each step followed by a read-back that it is gone: the box (CloudFormation keeps
 #      it on a stack delete), its root disk, the UI bucket's files, the copy bucket's files and the

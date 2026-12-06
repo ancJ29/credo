@@ -11,9 +11,7 @@
 # ssh (every way the tunnel ends), and the release's checks of /health against the real c-storage
 # binary, built here with several stamps and without one (it needs Go): the build it waits for, and
 # the newer build it must never overwrite; and the walks page's two guards (walks-digest.sh,
-# walks-served.sh), which the walks workflow runs; and ops/seed.sh whole (/health must
-# name its own commit, the box above its floor, no key, address or password in its log) and the seed
-# workflow's guards.
+# walks-served.sh), which the walks workflow runs.
 # Expected length: 7 to 12.5 minutes, as measured on 2026-11-27 (run it through ops/logged.sh with --expect 13);
 # ops/logged-test.sh (the runner's and the watcher's own tests) is about 30 seconds of it, ops/lock-test.sh (the one-off lock's) about 40, ops/check-queue-test.sh (the check queue's) about 55.
 set -euo pipefail
@@ -2390,7 +2388,6 @@ cache_guards() {
 # node_pin_guard <file>: .node-version is one exact Node 26 release, the version the toolchain cache is keyed on.
 node_pin_guard() { grep -qxE '26\.[0-9]+\.[0-9]+' "$1" || die ".node-version is not one exact 26.x.y release"; }
 passes "every job restores what it downloads: toolchains by version, the pnpm store by the lock file, in ci.yml" cache_guards "$WORKFLOW"
-passes "  the same in the seed workflow" cache_guards "$REPO_DIR/.github/workflows/seed.yml"
 passes "  and in the walks workflow" cache_guards "$REPO_DIR/.github/workflows/walks.yml"
 passes "  and in the docs workflow" cache_guards "$REPO_DIR/.github/workflows/docs.yml"
 passes "  and in the walk workflow" cache_guards "$REPO_DIR/.github/workflows/walk.yml"
@@ -2417,10 +2414,9 @@ sed 's#^          key: tools-\(.*\)-node-\${{ steps.pins.outputs.node }}-pnpm-12
 refuses "  a toolchain key that does not follow the Node version is refused" "the toolchain key lacks the Node version" cache_guards "$WORK/wf-fixednode.yml"
 sed 's#-go-\${{ steps.pins.outputs.go }}$#-go-1.26#' "$WORKFLOW" >"$WORK/wf-fixedgo.yml"
 refuses "  a toolchain key that does not follow the Go version is refused" "the toolchain key lacks the Go version" cache_guards "$WORK/wf-fixedgo.yml"
-# A credentialed job restores nothing: the same step put into the deploy job, the seed and the walks deploy is refused, and
+# A credentialed job restores nothing: the same step put into the deploy job and the walks deploy is refused, and
 # so is a job that holds the credential by its OIDC token or a secret alone (the environment line gone), and a deploy's
 # setup-go that keeps its own cache.
-SEED_YML=$REPO_DIR/.github/workflows/seed.yml
 WALKS_YML=$REPO_DIR/.github/workflows/walks.yml
 # with_cache <file> <the line the step goes before> <out>: the file with one actions/cache step in front of that line, first match
 with_cache() {
@@ -2429,12 +2425,10 @@ with_cache() {
 with_cache "$WORKFLOW" "      - name: Set up Go" "$WORK/wf-depcache.yml"
 # the deploy's Set up Go is the only one of that name
 refuses "  a cache step in the deploy job, which holds the role, is refused" "deploy: holds a credential, so no actions/cache" cache_guards "$WORK/wf-depcache.yml"
-with_cache "$SEED_YML" "      - name: Set up Node" "$WORK/seed-cache.yml"
-refuses "  a cache step in the seed job is refused" "seed: holds a credential, so no actions/cache" cache_guards "$WORK/seed-cache.yml"
 with_cache "$WALKS_YML" "      - name: Node for wrangler" "$WORK/walks-depcache.yml"
 refuses "  a cache step in the walks deploy, which holds the Cloudflare token, is refused" "deploy: holds a credential, so no actions/cache" cache_guards "$WORK/walks-depcache.yml"
-sed '/^    environment: ridge$/d' "$WORK/seed-cache.yml" >"$WORK/seed-cache-noenv.yml"
-refuses "  and one whose environment line is gone, its OIDC token still there, is refused" "seed: holds a credential" cache_guards "$WORK/seed-cache-noenv.yml"
+sed -e '/^    environment: ridge$/d' -e 's/secrets\./vars./g' "$WORK/wf-depcache.yml" >"$WORK/wf-depcache-noenv.yml"
+refuses "  and one whose environment line is gone, its OIDC token still there, is refused" "deploy: holds a credential" cache_guards "$WORK/wf-depcache-noenv.yml"
 sed -e '/^    environment: ridge$/d' -e '/^      id-token: write$/d' "$WORK/wf-depcache.yml" >"$WORK/wf-depcache-secret.yml"
 refuses "  and one holding only a secret is refused" "deploy: holds a credential" cache_guards "$WORK/wf-depcache-secret.yml"
 awk '$0 == "          cache: false" {next} 1' "$WORKFLOW" >"$WORK/wf-depgocache.yml"
@@ -2445,147 +2439,10 @@ refuses "  a toolchain key that names another Bruno than the install line is ref
 sed 's/-bruno-4\.2\.0$//' "$WORKFLOW" >"$WORK/wf-nobrunokey.yml"
 refuses "  and one that leaves Bruno out of the key is refused" "the toolchain key's Bruno version '' is not the install line's '4.2.0'" cache_guards "$WORK/wf-nobrunokey.yml"
 
-echo "== the seed workflow (a manual run alone, never a schedule; main alone, environment ridge, its own group, one job, no permission but the OIDC token, never under act; row 24)"
-SEED_WORKFLOW=$REPO_DIR/.github/workflows/seed.yml
-# seed_guards <workflow>: dies naming each condition of the seed workflow that it lacks: since 2026-11-08 it
-# is run on demand only, so a schedule, any other trigger, a second job and any permission but the OIDC
-# token are refused (the plan's "The daily run" is history). As in the deploy job, the job's own `if` cannot read env, so every step carries
-# `if: ${{ !env.ACT }}` for act, which has no AWS.
-seed_guards() {
-  local block missing='' credmin steps guarded role inst run want_region have_region ontrig jobs stepmin jobmin rolesec maxdays
-  [ -f "$1" ] || die "no seed workflow"
-  block=$(awk '/^  seed:$/ {f = 1; next} f && /^  [A-Za-z0-9_-]+:/ {exit} f' "$1")
-  [ -n "$block" ] || die "no seed job"
-  need() { grep -qxF -- "$1" <<<"$block" || missing="${missing}[$1] "; }
-  grep -qxF -- '  workflow_dispatch:' "$1" || missing="${missing}[a manual run] "
-  # Read the parsed shape, not words: a comment may name a schedule, a block may not hold one.
-  if grep -qE '^ *(schedule:|- *cron:|cron:)' "$1"; then missing="${missing}[no schedule: the seed is run when somebody asks] "; fi
-  ontrig=$(awk '/^on:$/ {f = 1; next} f && /^[A-Za-z_]/ {exit} f && /^  [A-Za-z0-9_-]+:/ {print $1}' "$1" | tr '\n' ' ')
-  [ "$ontrig" = 'workflow_dispatch: ' ] || missing="${missing}[no trigger but the manual run, found: $ontrig] "
-  jobs=$(awk '/^jobs:$/ {f = 1; next} f && /^[A-Za-z_]/ {exit} f && /^  [A-Za-z0-9_-]+:$/ {print $1}' "$1" | tr '\n' ' ')
-  [ "$jobs" = 'seed: ' ] || missing="${missing}[the seed job alone, found: $jobs] "
-  [ "$(grep -cE '^ +[a-z-]+: (write|read-all|write-all)$' "$1" || true)" = 1 ] || missing="${missing}[no permission but id-token: write] "
-  if grep -qE '^ +(issues|actions|checks|deployments|discussions|packages|pages|pull-requests|security-events|statuses|attestations):' "$1"; then missing="${missing}[no permission but id-token and contents: read] "; fi
-  need "    if: github.ref == 'refs/heads/main'"
-  need "    runs-on: ubuntu-24.04"
-  need "    environment: ridge"
-  need "      group: ridge-seed"
-  need "      cancel-in-progress: false"
-  need "      id-token: write"
-  need "      contents: read"
-  need "          mask-aws-account-id: true"
-  grep -qE '^    timeout-minutes: [0-9]+$' <<<"$block" || missing="${missing}[a job timeout] "
-  # The chain that must hold: days a run x 7.5 minutes a day (measured) x 1.2 <= the Seed step's limit,
-  # which, after the credentials step's own limit (the role's life starts inside that step), ends a
-  # minute or more before the role's life, which the job outlasts by the setup's 9. At 2 days: 15 (18
-  # with the margin) <= 18, 18 + 1 = 19 <= 20 - 1, and 18 + 9 = 27 <= 30. At 3 days a full catch-up
-  # (about 22) outlived its own credentials. The pins stay exact; the sums are checked beside them.
-  need "    timeout-minutes: 30"
-  grep -qxF -- '        timeout-minutes: 18' <<<"$block" || missing="${missing}[the Seed step's 18 minutes] "
-  credmin=$(awk '/^      - name: Take the deploy role$/ {f = 1} f && /^        timeout-minutes: [0-9]+$/ {print $2; exit}' <<<"$block")
-  stepmin=$(awk '/^      - name: Seed$/ {f = 1} f && /^        timeout-minutes: [0-9]+$/ {print $2; exit}' <<<"$block")
-  jobmin=$(sed -n 's/^    timeout-minutes: \([0-9][0-9]*\)$/\1/p' <<<"$block" | head -n 1)
-  rolesec=$(sed -n 's/^ *role-duration-seconds: \([0-9][0-9]*\)$/\1/p' <<<"$block" | head -n 1)
-  maxdays=$(sed -n 's/^export const MAX_DAYS_PER_RUN = \([0-9][0-9]*\);$/\1/p' "$REPO_DIR/scripts/src/demo/apply.ts")
-  if [ -n "$credmin" ] && [ -n "$stepmin" ] && [ -n "$jobmin" ] && [ -n "$rolesec" ] && [ -n "$maxdays" ]; then
-    [ $((credmin * 60 + stepmin * 60 + 60)) -le "$rolesec" ] ||
-      missing="${missing}[the credentials step's $credmin and the Seed step's $stepmin minutes end a minute or more before the role's $rolesec s] "
-    [ $((maxdays * 90)) -le $((stepmin * 10)) ] ||
-      missing="${missing}[the Seed step's $stepmin minutes hold $maxdays days at 7.5 minutes a day with a fifth over] "
-    [ $((stepmin + 9)) -le "$jobmin" ] || missing="${missing}[the job's $jobmin minutes hold the Seed step's $stepmin and the setup's 9] "
-  else
-    missing="${missing}[the credentials step's, the Seed step's, the job's and the role's limits and MAX_DAYS_PER_RUN, all readable] "
-  fi
-  grep -qE '^        uses: aws-actions/configure-aws-credentials@[0-9a-f]{40} # v[0-9.]+$' <<<"$block" ||
-    missing="${missing}[credentials step pinned by sha] "
-  steps=$(grep -c '^      - ' <<<"$block" || true)
-  # shellcheck disable=SC2016 # a literal workflow expression
-  guarded=$(grep -cxF -- '        if: ${{ !env.ACT }}' <<<"$block" || true)
-  # shellcheck disable=SC2016 # a literal workflow expression
-  [ "$steps" -gt 0 ] && [ "$steps" = "$guarded" ] || missing="${missing}[if: \${{ !env.ACT }} on each of the $steps steps, found $guarded] "
-  # The seed's own group, never the deploy's, which a waiting seed would replace a waiting deploy in.
-  if grep -qE '^ +group: ridge$' "$1"; then missing="${missing}[never the deploy's group, ridge] "; fi
-  if grep 'cancel-in-progress:' "$1" | grep -qv 'cancel-in-progress: false$'; then missing="${missing}[cancel-in-progress: false everywhere in the file] "; fi
-  if grep -q 'continue-on-error' "$1"; then missing="${missing}[no continue-on-error] "; fi
-  [ "$(grep -c 'id-token:' "$1" || true)" = 1 ] || missing="${missing}[id-token in the seed job alone] "
-  [ "$(grep -c 'secrets\.' "$1" || true)" = 1 ] || missing="${missing}[one secret read, in the seed job] "
-  # The install runs third-party code, so it comes before the role; the seed comes after it.
-  inst=$(grep -nF 'run: pnpm install --frozen-lockfile' <<<"$block" | head -n 1 | cut -d: -f1)
-  role=$(grep -nF 'uses: aws-actions/configure-aws-credentials' <<<"$block" | head -n 1 | cut -d: -f1)
-  run=$(grep -nF 'run: bash ops/seed.sh ridge' <<<"$block" | head -n 1 | cut -d: -f1)
-  [ -n "$inst" ] && [ -n "$role" ] && [ -n "$run" ] && [ "$inst" -lt "$role" ] && [ "$role" -lt "$run" ] ||
-    missing="${missing}[the install, then the role, then ops/seed.sh ridge] "
-  # shellcheck disable=SC2016 # lib.sh's text, not an expansion
-  want_region=$(sed -n 's/^CREDO_REGION=\${CREDO_REGION:-\(.*\)}$/\1/p' "$OPS_DIR/lib.sh")
-  have_region=$(sed -n 's/^ *aws-region: //p' <<<"$block")
-  [ -n "$want_region" ] && [ "$want_region" = "$have_region" ] || missing="${missing}[aws-region is lib.sh's $want_region, found '$have_region'] "
-  [ -z "$missing" ] || die "the seed workflow lacks: $missing"
-}
-passes "the seed workflow holds every condition" seed_guards "$SEED_WORKFLOW"
-# A schedule block put back before the manual run, comment and keyword both real: the decision it guards.
-awk '/^  workflow_dispatch:$/ {print "  schedule:"; print "    - cron: \"17 20 * * *\""} 1' "$SEED_WORKFLOW" >"$WORK/seed-cron.yml"
-refuses "a seed that regains a schedule is refused" "no schedule" seed_guards "$WORK/seed-cron.yml"
-# The guard reads the document, not words: a comment that names the keyword is not a schedule.
-awk '/^  workflow_dispatch:$/ {print "  # schedule: - cron: \"17 20 * * *\""} 1' "$SEED_WORKFLOW" >"$WORK/seed-cron-comment.yml"
-passes "a comment that names a schedule is not one" seed_guards "$WORK/seed-cron-comment.yml"
-sed 's/^    timeout-minutes: 30$/    timeout-minutes: 25/' "$SEED_WORKFLOW" >"$WORK/seed-jobtime.yml"
-refuses "a seed job with less than 30 minutes is refused" "timeout-minutes: 30" seed_guards "$WORK/seed-jobtime.yml"
-sed 's/^        timeout-minutes: 18$/        timeout-minutes: 15/' "$SEED_WORKFLOW" >"$WORK/seed-steptime.yml"
-refuses "a Seed step with less than 18 minutes is refused" "the Seed step's 18 minutes" seed_guards "$WORK/seed-steptime.yml"
-# The step that outlives its credentials: the step and the job moved together (30 and 40, the old pair), so every
-# pin above is met only by the sums, and the role's 20 minutes are what refuses it.
-sed -e 's/^        timeout-minutes: 18$/        timeout-minutes: 30/' -e 's/^    timeout-minutes: 30$/    timeout-minutes: 40/' "$SEED_WORKFLOW" >"$WORK/seed-outlives.yml"
-refuses "a Seed step that outlives the role's credentials is refused" "end a minute or more before the role" seed_guards "$WORK/seed-outlives.yml"
-# The credentials step given its old two minutes: 2 + 18 + the spare minute is 21 against the role's 20.
-awk '/^      - name: Take the deploy role$/ {f = 1} f && $0 == "        timeout-minutes: 1" {print "        timeout-minutes: 2"; f = 0; next} 1' "$SEED_WORKFLOW" >"$WORK/seed-credtime.yml"
-refuses "a credentials step allowed 2 minutes, which leaves the Seed step no spare minute inside the role, is refused" "end a minute or more before the role" seed_guards "$WORK/seed-credtime.yml"
-# A job whose name holds a digit is a second job all the same: the name class once had no digits. Its step carries
-# the act guard, so only the job list can refuse it (a bare step would be refused for lacking the guard, hiding the hole).
-# shellcheck disable=SC2016 # a literal workflow expression
-{ cat "$SEED_WORKFLOW"; printf '\n  tell2:\n    needs: seed\n    runs-on: ubuntu-24.04\n    steps:\n      - run: true\n        if: ${{ !env.ACT }}\n'; } >"$WORK/seed-digitjob.yml"
-refuses "a second job whose name holds a digit is refused" "the seed job alone, found: seed: tell2:" seed_guards "$WORK/seed-digitjob.yml"
-# The role's life cut short under the same step: the other end of the same sum.
-sed 's/^\( *\)role-duration-seconds: 1200$/\1role-duration-seconds: 1080/' "$SEED_WORKFLOW" >"$WORK/seed-shortrole.yml"
-refuses "a role that does not outlast the credentials and Seed steps by a minute is refused" "end a minute or more before the role" seed_guards "$WORK/seed-shortrole.yml"
-# More days a run than the step holds (the constant raised, the workflow untouched), against a scratch copy of the tree.
-mkdir -p "$WORK/seed-days/scripts/src/demo"
-sed 's/^export const MAX_DAYS_PER_RUN = 2;$/export const MAX_DAYS_PER_RUN = 3;/' "$REPO_DIR/scripts/src/demo/apply.ts" >"$WORK/seed-days/scripts/src/demo/apply.ts"
-seed_guards_days() { REPO_DIR="$WORK/seed-days" seed_guards "$SEED_WORKFLOW"; }
-refuses "three days a run in an 18-minute Seed step is refused" "hold 3 days at 7.5 minutes a day" seed_guards_days
-awk '$0 == "      contents: read" && !d {d = 1; print; print "      issues: write"; next} 1' "$SEED_WORKFLOW" >"$WORK/seed-issuesseed.yml"
-refuses "an issues: permission on the seed job is refused" "no permission but" seed_guards "$WORK/seed-issuesseed.yml"
-awk '/^    permissions:$/ && !d {d = 1; print "    permissions:"; print "      contents: write"; skip = 1; next} skip && /^      contents: read$/ {skip = 0; next} 1' "$SEED_WORKFLOW" >"$WORK/seed-contentswrite.yml"
-refuses "contents: write in place of read is refused" "no permission but id-token: write" seed_guards "$WORK/seed-contentswrite.yml"
-{ cat "$SEED_WORKFLOW"; printf '\n  tell:\n    needs: seed\n    if: failure()\n    runs-on: ubuntu-24.04\n    steps:\n      - run: true\n'; } >"$WORK/seed-secondjob.yml"
-refuses "a second job beside the seed is refused" "the seed job alone" seed_guards "$WORK/seed-secondjob.yml"
-sed '/^  workflow_dispatch:$/d' "$SEED_WORKFLOW" >"$WORK/seed-nodispatch.yml"
-refuses "a seed with no manual run is refused" "a manual run" seed_guards "$WORK/seed-nodispatch.yml"
-awk '/^  workflow_dispatch:$/ {print "  push:"; print "    branches: [main]"} 1' "$SEED_WORKFLOW" >"$WORK/seed-push.yml"
-refuses "a seed that also runs on a push is refused" "no trigger but the manual run" seed_guards "$WORK/seed-push.yml"
-sed "s/^    if: github.ref == 'refs\/heads\/main'\$/    if: true/" "$SEED_WORKFLOW" >"$WORK/seed-branch.yml"
-refuses "a seed job that also runs from a branch is refused" "github.ref == 'refs/heads/main'" seed_guards "$WORK/seed-branch.yml"
-sed '/^    environment: ridge$/d' "$SEED_WORKFLOW" >"$WORK/seed-env.yml"
-refuses "a seed outside environment ridge is refused" "environment: ridge" seed_guards "$WORK/seed-env.yml"
-sed 's/^      group: ridge-seed$/      group: ridge/' "$SEED_WORKFLOW" >"$WORK/seed-group.yml"
-refuses "a seed in the deploy's group, where it would replace a waiting deploy, is refused" "group: ridge-seed" seed_guards "$WORK/seed-group.yml"
-sed 's/cancel-in-progress: false/cancel-in-progress: true/' "$SEED_WORKFLOW" >"$WORK/seed-cancel.yml"
-refuses "a seed that may cancel a running one is refused" "cancel-in-progress" seed_guards "$WORK/seed-cancel.yml"
-awk '$0 == "        if: ${{ !env.ACT }}" && !d {d = 1; next} 1' "$SEED_WORKFLOW" >"$WORK/seed-act.yml"
-refuses "a seed step that would run under act is refused" "!env.ACT" seed_guards "$WORK/seed-act.yml"
-awk '/^        run: bash ops\/seed.sh ridge$/ {print "        continue-on-error: true"} 1' "$SEED_WORKFLOW" >"$WORK/seed-continue.yml"
-refuses "a seed step that may fail and go on is refused" "continue-on-error" seed_guards "$WORK/seed-continue.yml"
-sed 's/mask-aws-account-id: true/mask-aws-account-id: false/' "$SEED_WORKFLOW" >"$WORK/seed-mask.yml"
-refuses "a seed that leaves the account id unmasked is refused" "mask-aws-account-id" seed_guards "$WORK/seed-mask.yml"
-sed 's/aws-region: ap-southeast-5/aws-region: eu-west-1/' "$SEED_WORKFLOW" >"$WORK/seed-region.yml"
-refuses "a seed in another Region than lib.sh's is refused" "aws-region is lib.sh's" seed_guards "$WORK/seed-region.yml"
-# shellcheck disable=SC2016 # a literal workflow expression
-awk '/^      - name: pnpm 12.10.1$/ {skip = 1} skip && /^      # The same exchange/ {skip = 0} !skip' "$SEED_WORKFLOW" >"$WORK/seed-noinstall.yml"
-refuses "a seed that installs nothing before the role is refused" "the install, then the role" seed_guards "$WORK/seed-noinstall.yml"
-
-echo "== the paths a push deploys on, read from ci.yml (seed.sh compares them; a line it cannot read stops it, nothing written)"
+echo "== the paths a push deploys on, read from ci.yml (the release compares them; a line it cannot read stops it, nothing written)"
 CI_YML=$REPO_DIR/.github/workflows/ci.yml
-check "the real ci.yml's push trigger reads as its 19 lines, a trailing /** dropped, the password file's negation an exclusion" "19 services/c-storage :(exclude)ops/site-password.sha256 walk .github/workflows/seed.yml" \
-  "$(push_paths "$CI_YML" | wc -l | tr -d ' ') $(push_paths "$CI_YML" | sed -n '1p;10p;19p;4p' | tr '\n' ' ' | sed 's/ $//')"
+check "the real ci.yml's push trigger reads as its 18 lines, a trailing /** dropped, the password file's negation an exclusion" "18 services/c-storage :(exclude)ops/site-password.sha256 walk .github/workflows/ci.yml" \
+  "$(push_paths "$CI_YML" | wc -l | tr -d ' ') $(push_paths "$CI_YML" | sed -n '1p;10p;18p;4p' | tr '\n' ' ' | sed 's/ $//')"
 # The press: ci.yml holds one workflow_dispatch trigger, beside push and pull_request and outside
 # the push's paths.
 check "the real ci.yml holds a workflow_dispatch trigger, once, at the top level of on:" 1 \
@@ -3012,10 +2869,10 @@ cp -R "$OPS_DIR" "$E2E/repo/ops"
 cp "$REPO_DIR/services/c-storage/bruno/environments/.gitignore" "$E2E/repo/services/c-storage/bruno/environments/.gitignore"
 echo 'info: {}' >"$E2E/repo/services/c-storage/bruno/opencollection.yml"
 # docs/ is outside every path ci.yml deploys on: an edit there passes main_synced and meets the
-# whole-tree check against HEAD that seed.sh and root-password.sh keep.
+# whole-tree check against HEAD that root-password.sh keeps.
 mkdir -p "$E2E/repo/docs"
 echo 'a note' >"$E2E/repo/docs/note.md"
-# seed.sh reads the paths a push deploys on from ci.yml, so the clone holds the real one.
+# The scripts read the paths a push deploys on from ci.yml, so the clone holds the real one.
 mkdir -p "$E2E/repo/.github/workflows"
 cp "$REPO_DIR/.github/workflows/ci.yml" "$E2E/repo/.github/workflows/ci.yml"
 sed -i.bak -e "s/^TUNNEL_PORT=3192\$/TUNNEL_PORT=$tport/" -e 's/^CHECK_EVERY=5$/CHECK_EVERY=1/' "$E2E/repo/ops/tunnel.sh"
@@ -5328,128 +5185,6 @@ refuses "  the serve that lets a climbing name through is refused" "took a climb
 # shellcheck disable=SC2016 # the scripts' source text is searched, not expanded
 first_before "$OPS_DIR/company-restore.sh" '^RESTORED_FILE=\$RECORDS_MOUNT/restored-c\$stamp[.]db$' '^got=\$\(box_restore' "the restored file's name is not known before the restore writes it"
 
-echo "== ops/seed.sh run whole (rows 7 and 23: nothing is written unless /health names its own commit and the box is above its floor; no client and no password is made; no key, address or password in the log)"
-build "$WORK/server-newer" "$desc_newer"
-# seed_copy: makes the first mapped copy as the operator's page would, through a c-storage on this
-# state's database and the BFF's own service; prints the root's first password. The tunnel's server
-# is a stand-in that stops with its run, so the copy is made apart from it.
-seed_copy() {
-  local port pid code
-  port=$(free_port)
-  mkdir -p "$S/db"
-  env -i PATH="$PATH" PORT="$port" DB_PATH="$S/db/c-storage.db" INTERNAL_ACCESS_KEY="$FAKE_IKEY" X_SUPER_ADMIN_KEY="$FAKE_AKEY" \
-    "$FAKE_CS" >>"$S/server.log" 2>&1 &
-  pid=$!
-  for _ in $(seq 1 50); do curl -fsS -m 1 "http://127.0.0.1:$port/health" >/dev/null 2>&1 && break; sleep 0.1; done
-  code=$(cd "$REPO_DIR/scripts" && node --import tsx -e "import('./src/demo/mapping.ts').then((m) => console.log(m.allCopies()[0].code))")
-  INTERNAL_ACCESS_KEY=$FAKE_IKEY SERVICE_CODE=bff SERVICE_ACCESS_KEY=$FAKE_SKEY C_STORAGE_URL=http://127.0.0.1:$port \
-    ridge_cli tenant "$code" "A demo copy"
-  kill "$pid" 2>/dev/null || true
-  wait "$pid" 2>/dev/null || true
-}
-seed_log() { cat "$OPS_LOG_DIR"/*.log; }
-seed_lines() { grep -c -- "$1" "$OPS_LOG_DIR"/*.log || true; }
-sport=$(free_port)
-export SEED_LOCAL_PORT=$sport
-
-e2e_fresh seed-other-env
-OPS_LOG_DIR=$E2E/logs-seed-other-env e2e_run seed.sh other
-check "seed.sh seeds ridge alone: another environment is refused before any aws call" "1 1 gone" \
-  "$RC $(grep -c '^error: seed.sh seeds ridge alone' "$E2E/logs-seed-other-env"/*.log || true) $(file_state "$S/aws.calls")"
-
-e2e_fresh seed-dirty
-export OPS_LOG_DIR=$E2E/logs-seed-dirty
-printf '# touched\n' >>"$E2E/repo/docs/note.md"
-e2e_run seed.sh ridge
-git -C "$E2E/repo" checkout -q -- docs/note.md
-check "a tree that differs from its commit is refused before any aws call, naming why" "1 1 gone" \
-  "$RC $(seed_lines '^error: this tree differs from') $(file_state "$S/aws.calls")"
-
-e2e_fresh seed
-export OPS_LOG_DIR=$E2E/logs-seed-app
-GITHUB_ACTIONS='' e2e_run app.sh ridge
-check "the BFF's service exists on the box, for the seed to write with it" 0 "$RC"
-root_password=$(seed_copy)
-check "the human's part is done by the operator's own create: the first mapped copy exists, with a root password" 16 "${#root_password}"
-
-export OPS_LOG_DIR=$E2E/logs-seed-newer
-FAKE_CS=$WORK/server-newer e2e_run seed.sh ridge
-check "a ridge that runs another commit than the seed's stops the run, naming both" "1 1" \
-  "$RC $(seed_lines "^error: /health names $desc_newer, not $e2e_sha")"
-check "  before the seed ran" 0 "$(seed_lines '^seed: ')"
-export OPS_LOG_DIR=$E2E/logs-seed-dev
-FAKE_CS=$WORK/server-dev e2e_run seed.sh ridge
-check "an unstamped ridge (dev) stops the run, naming why" "1 1 0" "$RC $(seed_lines '^error: /health names no commit') $(seed_lines '^seed: ')"
-export OPS_LOG_DIR=$E2E/logs-seed-disk
-FAKE_BOX='2048 2048 100' e2e_run seed.sh ridge
-check "a box below the disk floor stops the run before /health is read" "1 1 0 0" \
-  "$RC $(seed_lines "^error: disk: 100 MiB free, below the floor of $FLOOR_DISK_MB") $(seed_lines '^ok   /health names') $(seed_lines '^seed: ')"
-export OPS_LOG_DIR=$E2E/logs-seed-memory
-FAKE_BOX="$((FLOOR_MEM_MB - 1)) 2048 8192" e2e_run seed.sh ridge
-check "  and one below the memory floor" "1 1" "$RC $(seed_lines "^error: memory: $((FLOOR_MEM_MB - 1)) MiB available, below the floor")"
-
-export OPS_LOG_DIR=$E2E/logs-seed-first
-e2e_launch seed.sh ridge
-e2e_reap 120
-check "ridge on the seed's own commit: the copy is filled and 2 of its 21 days applied, the 19 left said plainly, exit 0 (nothing before had written it)" "0 1 1 1" \
-  "$RC $(seed_lines '^seed: 6 copies mapped, 0 up to date, 5 not on this service, 2 days applied$') $(seed_lines '^seed: STILL BEHIND, 1 copies have days left .* 19); ') $(seed_lines "^seeded $e2e_sha\$")"
-check "  it made no client: the five copies nobody made are named, and left" 5 "$(seed_lines 'not on this service, left$')"
-check "  the log holds no key, no address and not the copy's root password" "0 0 0" \
-  "$(seed_log | grep -cE "$FAKE_IKEY|$FAKE_AKEY|$FAKE_SKEY" || true) $(seed_log | grep -cF 10.20.30.40 || true) $(cat "$S/out" "$OPS_LOG_DIR"/*.log | grep -cF -e "$root_password" || true)"
-check "  and the log's search for the keys ran" 1 "$(seed_lines '^ok   no key in this log')"
-export OPS_LOG_DIR=$E2E/logs-seed-second
-e2e_run seed.sh ridge
-check "a second run goes on from the ledger, 2 more days" "0 1" "$RC $(seed_lines '^seed: 6 copies mapped, 0 up to date, 5 not on this service, 2 days applied$')"
-
-# A push touching none of ci.yml's paths deploys nothing: ridge stays on the commit before it, and the next run somebody asks for goes on.
-export OPS_LOG_DIR=$E2E/logs-seed-docs-ahead
-printf 'a note\n' >"$E2E/repo/NOTES.md"
-git -C "$E2E/repo" add NOTES.md
-git -C "$E2E/repo" -c user.name=test -c user.email=test@example.com -c commit.gpgsign=false commit -q -m 'docs: a note'
-git -C "$E2E/repo" push -q origin HEAD:refs/heads/main
-docs_sha=$(git -C "$E2E/repo" rev-parse HEAD)
-e2e_run seed.sh ridge
-check "a main one commit past ridge's that changes no path ci.yml deploys on still seeds, saying so" "0 0 1 1" \
-  "$RC $(seed_lines '^error: /health names') $(seed_lines "^ridge runs $e2e_sha, an earlier commit of main") $(seed_lines "^seeded $docs_sha\$")"
-# ...but one that changes a path of ci.yml's deploys, and ridge has not yet got it: refused, nothing written.
-export OPS_LOG_DIR=$E2E/logs-seed-code-ahead
-mkdir -p "$E2E/repo/ui"
-printf 'a note\n' >"$E2E/repo/ui/NOTES.md"
-git -C "$E2E/repo" add ui/NOTES.md
-git -C "$E2E/repo" -c user.name=test -c user.email=test@example.com -c commit.gpgsign=false commit -q -m 'feat: a change to the UI'
-git -C "$E2E/repo" push -q origin HEAD:refs/heads/main
-e2e_run seed.sh ridge
-check "a main one commit past ridge's that changes a path ci.yml deploys on is refused before the seed" "1 1 0" \
-  "$RC $(seed_lines "^error: /health names $e2e_sha, not") $(seed_lines '^seed: ')"
-git -C "$E2E/repo" reset -q --hard "$e2e_sha"
-git -C "$E2E/repo" push -qf origin HEAD:refs/heads/main
-# ...and a ci.yml whose push list this script cannot read stops the run before the comparison, nothing written.
-export OPS_LOG_DIR=$E2E/logs-seed-ci-unread
-sed -i.bak 's/^      - "ui\/\*\*"$/      - ui\/**/' "$E2E/repo/.github/workflows/ci.yml"
-rm -f "$E2E/repo/.github/workflows/ci.yml.bak"
-git -C "$E2E/repo" add .github/workflows/ci.yml
-git -C "$E2E/repo" -c user.name=test -c user.email=test@example.com -c commit.gpgsign=false commit -q -m 'ci: an entry unquoted'
-git -C "$E2E/repo" push -q origin HEAD:refs/heads/main
-e2e_run seed.sh ridge
-check "a ci.yml whose push list holds an unreadable line stops the seed, naming it, before any comparison or write" "1 1 0 0 0" \
-  "$RC $(seed_lines '^error: ci.yml.s push trigger holds a line this script cannot read.*      - ui/\*\*') $(seed_lines '^error: /health names') $(seed_lines '^seed: ') $(seed_lines '^seeded')"
-git -C "$E2E/repo" reset -q --hard "$e2e_sha"
-git -C "$E2E/repo" push -qf origin HEAD:refs/heads/main
-# c-storage is on this commit, the BFF's function a deploy behind (a half-failed deploy): nothing is written.
-export OPS_LOG_DIR=$E2E/logs-seed-bff-behind
-cp "$S/description" "$S/description.kept"
-printf '%s\n' 1111111111111111111111111111111111111111 >"$S/description"
-e2e_run seed.sh ridge
-check "a BFF function a deploy behind /health stops the seed before it writes, naming both" "1 1 0 0" \
-  "$RC $(seed_lines "^error: the BFF's function names 1111111111111111111111111111111111111111, /health $e2e_sha") $(seed_lines '^seed: ') $(seed_lines '^seeded')"
-mv "$S/description.kept" "$S/description"
-# A seed that stops is not a seed done: its last line is never "seeded", and its exit is red.
-export OPS_LOG_DIR=$E2E/logs-seed-stops
-FAKE_SKEY=00000000000000000000000000000000 e2e_run seed.sh ridge
-check "a seed that stops (the BFF's key refused) ends red, naming that it stopped, and never says seeded" "1 1 0" \
-  "$RC $(seed_lines '^error: the seed stopped') $(seed_lines '^seeded')"
-unset SEED_LOCAL_PORT
-
 echo "== ops/demo-remake.sh run whole (rows 12 to 14: ridge's demo copies alone, a terminal, never a job; nothing deleted without the typed words; the wait named and kept alive on one tunnel; a dropped run gone on with by --go-on; case 5: a store on this Mac that does not start is a refusal)"
 # The node half is a stand-in under RIDGE_SCRIPTS_DIR: it answers remake, remake --check and remake --go-on with a
 # line, records the store's folder it was handed, holds the remake FAKE_REMAKE_MS and, with FAKE_DROP, ends the
@@ -7028,8 +6763,8 @@ e2e_run drill.sh crest
 check "3: the drill on an unlisted environment refuses, naming why" "1 1" "$RC $(grep -c '^error: drill.sh holds the environments that keep invented data alone (ridge)' "$OPS_LOG_DIR"/*.log || true)"
 check "  before any aws or box call" "gone gone" "$(file_state "$S/aws.calls") $(file_state "$S/ssh.calls")"
 # shellcheck disable=SC2016 # the scripts' source text is searched, not expanded
-check "4: the tunnel, the seed and the root password keep their words, now through refuse_real (their whole runs are the cases above)" "1 1 1" \
-  "$(grep -c 'refuse_real "\$ENVNAME" "tunnel.sh holds ridge alone for now: another stack' "$OPS_DIR/tunnel.sh" || true) $(grep -c 'refuse_real "\$ENVNAME" "seed.sh seeds ridge alone: a client' "$OPS_DIR/seed.sh" || true) $(grep -c "refuse_real \"\\\$ENVNAME\" \"root-password.sh holds ridge's demo copies alone" "$OPS_DIR/root-password.sh" || true)"
+check "4: the tunnel and the root password keep their words, now through refuse_real (their whole runs are the cases above)" "1 1" \
+  "$(grep -c 'refuse_real "\$ENVNAME" "tunnel.sh holds ridge alone for now: another stack' "$OPS_DIR/tunnel.sh" || true) $(grep -c "refuse_real \"\\\$ENVNAME\" \"root-password.sh holds ridge's demo copies alone" "$OPS_DIR/root-password.sh" || true)"
 stack_other() { # <state name> <env> <args…>: stack.sh env <env> in the stack clone, its terminal output in the state's out file
   e2e_fresh "$1"
   local env=$2
@@ -7043,7 +6778,7 @@ stack_other stack-ridge-stance ridge --plan
 check "  and nothing new on ridge" 0 "$(grep -c 'may hold real data' "$S/out" || true)"
 
 echo "== workflows_of names the workflows that reach an environment (the destroy and the remake switch those, never walks.yml)"
-check "15: workflows_of ridge names ci.yml and seed.yml" "ci.yml seed.yml" "$(workflows_of ridge | tr '\n' ' ' | sed 's/ $//')"
+check "15: workflows_of ridge names ci.yml alone" "ci.yml" "$(workflows_of ridge | tr '\n' ' ' | sed 's/ $//')"
 check "  and an environment no workflow names gets nothing" "" "$(workflows_of nowhere)"
 wf_odd_shape() { # <file body>: workflows_of ridge over a folder holding that one workflow file, "<exit> <the error names the file and the line>"
   local d=$WORK/wfodd rc=0 out
@@ -7077,6 +6812,18 @@ git init -q --bare "$E2E/github.com/test-owner/cycle-repo.git"
 mkdir -p "$CYC/repo/.github"
 cp -R "$OPS_DIR" "$CYC/repo/ops"
 cp -R "$REPO_DIR/.github/workflows" "$CYC/repo/.github/workflows"
+# The real workflows name `environment: ridge` in ci.yml alone, so a stand-in second one gives the cases their
+# two workflows going off and on in order.
+cat >"$CYC/repo/.github/workflows/second.yml" <<'SECONDWF'
+name: second
+on: workflow_dispatch
+jobs:
+  second:
+    runs-on: ubuntu-24.04
+    environment: ridge
+    steps:
+      - run: "true"
+SECONDWF
 for child in stack release app check; do
   cat >"$CYC/repo/ops/$child.sh" <<'CHILD'
 #!/usr/bin/env bash
@@ -7199,7 +6946,7 @@ case "$*" in
       jq -R -s -c 'split("\n") | map(select(length > 0) | split(" ")) | map({name: .[0], path: (".github/workflows/" + .[0]), state: .[1]})' ;;
   "workflow disable "*) echo disabled_manually >"$FAKE_STATE/wf.$3" ;;
   "workflow enable "*) [ "${FAKE_ENABLE_FAIL:-}" != "$3" ] || { echo "HTTP 502: Bad gateway" >&2; exit 1; }; echo active >"$FAKE_STATE/wf.$3" ;;
-  "run list"*) if [ -n "${FAKE_RUN:-}" ] && [[ "$*" == *in_progress* ]]; then echo '[{"databaseId":1,"workflowName":"ci","status":"in_progress","url":"https://example.test/run/1"}]'; elif [ -n "${FAKE_RUN_QUEUED:-}" ] && [[ "$*" == *queued* ]]; then echo '[{"databaseId":2,"workflowName":"seed","status":"queued","url":"https://example.test/run/2"}]'; elif [ -n "${FAKE_RUN_LATE:-}" ] && [[ "$*" == *in_progress* ]] && grep -q disabled_manually "$FAKE_STATE/wf.ci.yml"; then echo '[{"databaseId":3,"workflowName":"ci","status":"in_progress","url":"https://example.test/run/3"}]'; else echo '[]'; fi ;;
+  "run list"*) if [ -n "${FAKE_RUN:-}" ] && [[ "$*" == *in_progress* ]]; then echo '[{"databaseId":1,"workflowName":"ci","status":"in_progress","url":"https://example.test/run/1"}]'; elif [ -n "${FAKE_RUN_QUEUED:-}" ] && [[ "$*" == *queued* ]]; then echo '[{"databaseId":2,"workflowName":"second","status":"queued","url":"https://example.test/run/2"}]'; elif [ -n "${FAKE_RUN_LATE:-}" ] && [[ "$*" == *in_progress* ]] && grep -q disabled_manually "$FAKE_STATE/wf.ci.yml"; then echo '[{"databaseId":3,"workflowName":"ci","status":"in_progress","url":"https://example.test/run/3"}]'; else echo '[]'; fi ;;
   *) echo "stand-in gh: unknown: $*" >&2; exit 1 ;;
 esac
 STANDIN
@@ -7236,18 +6983,18 @@ cycle_case() { # <state name> <initial workflow state> <typed text> <script> <ar
 }
 cycle_run destroy-whole active ridge destroy.sh ridge
 check "8: the destroy on a whole ridge: exit 0, its verdict, the log ending on its exit" "0 1 == exit 0" \
-  "$RC $(grep -c '^== verdict: ridge is destroyed, ci.yml and seed.yml are off$' "$OPS_LOG_DIR"/*.log || true) $(tail -n 1 "$OPS_LOG_DIR"/*.log)"
+  "$RC $(grep -c '^== verdict: ridge is destroyed, ci.yml and second.yml are off$' "$OPS_LOG_DIR"/*.log || true) $(tail -n 1 "$OPS_LOG_DIR"/*.log)"
 check "  it deleted in the one-off's order: the box, its disk, the bucket's files, the stack" "wait instance-terminated,ec2 delete-volume,s3 rm,cloudformation delete-stack," \
   "$(grep -oE -e 'wait instance-terminated|ec2 delete-volume|s3 rm|cloudformation delete-stack' "$S/aws.calls" | tr '\n' ',')"
-check "  ci.yml and seed.yml are off, walks.yml stays on (so does walk.yml, which names no environment), no workflow file is deleted (the five: ci, docs, seed, walk, walks)" "disabled_manually disabled_manually active 5" \
-  "$(cat "$S/wf.ci.yml") $(cat "$S/wf.seed.yml") $(cat "$S/wf.walks.yml") $(find "$CYC/repo/.github/workflows" -type f | wc -l | tr -d ' ')"
+check "  ci.yml and second.yml are off, walks.yml stays on (so does walk.yml, which names no environment), no workflow file is deleted (the five: ci, docs, second, walk, walks)" "disabled_manually disabled_manually active 5" \
+  "$(cat "$S/wf.ci.yml") $(cat "$S/wf.second.yml") $(cat "$S/wf.walks.yml") $(find "$CYC/repo/.github/workflows" -type f | wc -l | tr -d ' ')"
 check "  the account id is in neither the log nor the terminal" 0 "$(cat "$OPS_LOG_DIR"/*.log "$S/out" | grep -cF "$ACCT" || true)"
 check "  the bucket's three deletes were counted against the three files" 1 "$(grep -c '^   AWS reported 3 delete(s); 3 file(s) were counted before$' "$OPS_LOG_DIR"/*.log || true)"
 echo "== the destroy's guards, each on its own case (rows 1 to 7 and 9 to 14)"
 destroy_calls() { cat "$S/aws.calls" "$S/gh.calls" 2>/dev/null | grep -cE 'terminate-instances|delete-volume|s3 rm|delete-stack|delete-log-group|workflow disable|create-snapshot' || true; }
-wf_states() { echo "$(cat "$S/wf.ci.yml") $(cat "$S/wf.seed.yml") $(cat "$S/wf.walks.yml")"; }
+wf_states() { echo "$(cat "$S/wf.ci.yml") $(cat "$S/wf.second.yml") $(cat "$S/wf.walks.yml")"; }
 # rows 4, 9 and 13 read the whole run above (the state folder and logs of destroy-whole are still the current ones)
-check "4: it disabled ci.yml and seed.yml, in that order, and nothing else" "gh workflow disable ci.yml,gh workflow disable seed.yml," \
+check "4: it disabled ci.yml and second.yml, in that order, and nothing else" "gh workflow disable ci.yml,gh workflow disable second.yml," \
   "$(grep '^gh workflow disable' "$S/gh.calls" | sed 's/ --repo.*//' | tr '\n' ',')"
 check "  after the typed name, never before" "after" \
   "$(awk '/^   typed: /{t=NR} /^   disabling /{if(!d)d=NR} END{print (t&&d&&t<d)?"after":"not after"}' "$OPS_LOG_DIR"/*.log)"
@@ -7325,10 +7072,10 @@ check "22: an id the list names that no step deletes stops it before the name is
   "$RC $(grep -c '^== STOPPED: DESTROY_BY_HAND (ops/lib.sh) lists Archive, and no step of this script deletes it\. Nothing was destroyed' "$S/out" || true) $(grep -c '^   > ' "$S/out" || true) $(destroy_calls)"
 CASE_ENV=FAKE_RUN_LATE=1 cycle_case destroy-late active ridge destroy.sh ridge
 check "23: a run that starts after the workflows go off stops it before any delete, and the stop says the two are off and how to turn them on" "1 1 disabled_manually disabled_manually active 0 1" \
-  "$RC $(grep -c '^== STOPPED: a workflow run is still in progress or queued' "$S/out" || true) $(wf_states) $(grep -cE 'terminate-instances|delete-volume|s3 rm|delete-stack' "$S/aws.calls" || true) $(grep -c '^-- This run stopped after the workflows (ci.yml and seed.yml) were switched off, and they are still off\..*ops/remake.sh ridge\.$' "$OPS_LOG_DIR"/*.log || true)"
+  "$RC $(grep -c '^== STOPPED: a workflow run is still in progress or queued' "$S/out" || true) $(wf_states) $(grep -cE 'terminate-instances|delete-volume|s3 rm|delete-stack' "$S/aws.calls" || true) $(grep -c '^-- This run stopped after the workflows (ci.yml and second.yml) were switched off, and they are still off\..*ops/remake.sh ridge\.$' "$OPS_LOG_DIR"/*.log || true)"
 CASE_ENV=FAKE_DELETE_DENIED=1 cycle_case destroy-denied active ridge destroy.sh ridge
 check "  a command failing under set -e after the disable says so too, and AWS's words are kept" "nonzero 1 1" \
-  "$([ "$RC" != 0 ] && echo nonzero || echo "$RC") $(grep -c 'AccessDenied' "$OPS_LOG_DIR"/*.log || true) $(grep -c '^-- This run stopped after the workflows (ci.yml and seed.yml) were switched off' "$OPS_LOG_DIR"/*.log || true)"
+  "$([ "$RC" != 0 ] && echo nonzero || echo "$RC") $(grep -c 'AccessDenied' "$OPS_LOG_DIR"/*.log || true) $(grep -c '^-- This run stopped after the workflows (ci.yml and second.yml) were switched off' "$OPS_LOG_DIR"/*.log || true)"
 check "24: and the account id AWS quoted in that error is in neither the log nor the terminal" "0 0" \
   "$(grep -cF "$ACCT" "$OPS_LOG_DIR"/*.log || true) $(grep -cF "$ACCT" "$S/out" || true)"
 check "  and a run that finished says nothing of the kind" 0 "$(cat "$E2E"/logs-destroy-whole/*.log | grep -c 'This run stopped after the workflows' || true)"
@@ -7378,7 +7125,7 @@ check "18: the remake on a stack that is down: exit 0, ending == green then == e
 check "  it ran the stack, the release, the app and the check, in that order" "stack.sh env ridge,release.sh ridge,app.sh ridge,check.sh ridge," \
   "$(tr '\n' ',' <"$S/children.calls")"
 check "  and turned the two workflows on, read back active, walks.yml untouched" "active active disabled_manually" \
-  "$(cat "$S/wf.ci.yml") $(cat "$S/wf.seed.yml") $(cat "$S/wf.walks.yml")"
+  "$(cat "$S/wf.ci.yml") $(cat "$S/wf.second.yml") $(cat "$S/wf.walks.yml")"
 check "  its log holds its own lines only: four steps named with their logs, one == green, no child's line" "4 1 0" \
   "$(grep -c '^-- step [1-4]/5: ops/.* ended with exit 0; its log: .*-ridge.log$' "$OPS_LOG_DIR"/*-remake-ridge.log || true) $(grep -c '^== green$' "$OPS_LOG_DIR"/*-remake-ridge.log || true) $(grep -c 'stand-in' "$OPS_LOG_DIR"/*-remake-ridge.log || true)"
 
@@ -7400,9 +7147,9 @@ check "19: a red at the release stops it there: the app and the check never ran"
 check "  the workflows stay off and none was enabled" "disabled_manually disabled_manually disabled_manually 0" "$(wf_states) $(cat "$S/gh.calls" 2>/dev/null | grep -c 'workflow enable' || true)"
 check "  and the log's last two lines name the step, then the exit" "1 == exit 1" \
   "$(tail -n 2 "$OPS_LOG_DIR"/*-remake-ridge.log | grep -c '^== stopped at step 2/5, ops/release.sh (exit 1)' || true) $(tail -n 1 "$OPS_LOG_DIR"/*-remake-ridge.log)"
-CASE_ENV=FAKE_ENABLE_FAIL=seed.yml cycle_case remake-enablefail disabled_manually '' remake.sh ridge
-check "26: a gh enable that fails on seed.yml after ci.yml ends it on the stop line naming step 5 and the workflows, with ci.yml on and seed.yml off" "1 1 active disabled_manually" \
-  "$RC $(tail -n 2 "$OPS_LOG_DIR"/*-remake-ridge.log | grep -c '^== stopped at step 5/5, the workflows: seed.yml: gh could not enable it' || true) $(cat "$S/wf.ci.yml") $(cat "$S/wf.seed.yml")"
+CASE_ENV=FAKE_ENABLE_FAIL=second.yml cycle_case remake-enablefail disabled_manually '' remake.sh ridge
+check "26: a gh enable that fails on second.yml after ci.yml ends it on the stop line naming step 5 and the workflows, with ci.yml on and second.yml off" "1 1 active disabled_manually" \
+  "$RC $(tail -n 2 "$OPS_LOG_DIR"/*-remake-ridge.log | grep -c '^== stopped at step 5/5, the workflows: second.yml: gh could not enable it' || true) $(cat "$S/wf.ci.yml") $(cat "$S/wf.second.yml")"
 check "  and the log ends on its exit" "== exit 1" "$(tail -n 1 "$OPS_LOG_DIR"/*-remake-ridge.log)"
 check "27: the Bruno version is declared once, in lib.sh, and neither check.sh nor remake.sh sets its own" "1 0" \
   "$(grep -c '^WANT_BRUNO=' "$OPS_DIR/lib.sh") $(cat "$OPS_DIR/check.sh" "$OPS_DIR/remake.sh" | grep -c '^[[:space:]]*WANT_BRUNO=' || true)"

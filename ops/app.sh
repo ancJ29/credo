@@ -143,7 +143,7 @@ lambda_wait "$BFF_NAME" "$bff_wait"
 got_code=$(aws lambda get-function-configuration --function-name "$BFF_NAME" --query CodeSha256 --output text)
 [ "$got_code" = "$want_code" ] || die "the function runs code of checksum $got_code, sent as $want_code"
 ok "the function's CodeSha256 is the one sent"
-# The description names the commit, and the seed and the never-backwards rule read it as the commit
+# The description names the commit, and the never-backwards rule reads it as the commit
 # that runs: it is written only once the code is known to be there.
 aws lambda update-function-configuration --function-name "$BFF_NAME" --description "$sha" \
   --vpc-config "$bff_vpc" --query LastUpdateStatus --output text >/dev/null

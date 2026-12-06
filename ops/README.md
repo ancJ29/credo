@@ -28,11 +28,10 @@ If you only want to do a task and see what happens, [the operator guide](../docs
 | one of the four keys replaced (the front door's, the store's internal key or super-admin key, the back end's own service key) | `ops/keys.sh <env> <key>` ([the keys](#the-keys)) | under a minute; the front door's about 5 minutes |
 | the operator and their join link on ridge | `ops/operator.sh ridge [--replace] [<name>]` ([the operator](#the-operator)) | about a minute |
 | ridge destroyed, from your terminal | `ops/destroy.sh ridge`, then type `ridge` ([ridge down and back](#ridge-down-and-back)) | about 5 minutes |
-| ridge made again from `main`, and the two workflows turned on | `ops/remake.sh ridge`, then `ops/operator.sh ridge` ([ridge down and back](#ridge-down-and-back)) | about 15 minutes |
+| ridge made again from `main`, and its workflow turned on | `ops/remake.sh ridge`, then `ops/operator.sh ridge` ([ridge down and back](#ridge-down-and-back)) | about 15 minutes |
 | ridge's box put to sleep or woken at any hour, by hand | `ops/night.sh ridge stop`, then `ops/night.sh ridge start` ([ridge asleep at night](#ridge-asleep-at-night)) | about 2 minutes each |
 | the nightly sleep switched on or off for ridge (22:00 to 9:00 +07) | `ops/stack.sh env ridge --night on` (or `off`), then a release ([ridge asleep at night](#ridge-asleep-at-night)) | about 5 minutes, then a press of `ci` |
 | the six demo copies remade and filled with 21 days | `ops/demo-remake.sh ridge` ([the demo copies](#the-demo-copies)) | about 10 minutes, up to 15 |
-| the demo copies brought up to yesterday, when Actions is down or for a copy just made | `ops/seed.sh ridge` ([the seed](#the-seed)) | up to about 15 minutes (2 days a copy at most), longer for a first fill |
 | a demo copy's root, given a new password | `ops/root-password.sh ridge <code>…` ([the root password](#the-demo-copies-root-password)) | about a minute, plus the typing |
 | the password of the walks page and the docs site, set or changed (run in `pre-merge`'s worktree; it writes only `ops/site-password.sha256`, which the machine then commits there, checks, moves `main` over and hands you the push for; the push publishes the two pages and runs no app checks) | `cd <the credo root>/pre-merge && bash ops/site-password.sh` ([the site's password](#the-sites-password)) | under a minute, plus the typing |
 | your own preview of a walks page built here | `ops/walks-preview.sh [<built folder>]` ([previews](#previews-on-cloudflare-pages)) | about 2 minutes |
@@ -99,7 +98,6 @@ back against the same answer.
 | `ops/company-restore.sh` | refuses | it holds ridge's demo copies alone, and a client's own stack is never reached by it |
 | `ops/drill.sh` | refuses | it kills the store and reboots the box; ridge's drill proves the same template and unit |
 | `ops/tunnel.sh` | refuses | another stack's admin keys would land on this disk, and the collection would write test records into it |
-| `ops/seed.sh` | refuses | a client's stack must never receive demo data |
 | `ops/root-password.sh` | refuses | a client's own stack is the console's; a terminal path to a client's root password does not exist (open item 132) |
 | `ops/destroy.sh` | refuses | it deletes by name in an account that holds other stacks, a client's among them; it destroys ridge alone |
 | `ops/remake.sh` | refuses | it makes the stack, ships and turns workflows on for ridge alone |
@@ -437,7 +435,7 @@ can only read its stack, so no scheduled run of it exists either (the night stop
 in the credo root's `logs/`.
 
 1. Down, about 5 minutes. It reads the account, prints what will go, asks you to type `ridge`, switches
-   off the workflows that name `environment: ridge` (`ci.yml` and `seed.yml`, never `walks.yml`), then
+   off the workflows that name `environment: ridge` (`ci.yml`, never `walks.yml`), then
    deletes the box and its root disk, the UI bucket's files, the copy bucket's files and the bucket, the stack
    (its records disk goes with it, after the stack's own snapshot of it, which stays) and the two log groups,
    each read back as gone. `RIDGE_KEEP_DISK_SNAPSHOT=1` takes one more snapshot of the records disk first.
@@ -445,7 +443,7 @@ in the credo root's `logs/`.
    The command to paste is in [the operator guide, "Take ridge down (Friday night)"](../docs/operator-guide.md#take-ridge-down-friday-night).
 
 2. Up, about 15 minutes. It runs `ops/stack.sh env ridge`, `ops/release.sh ridge`, `ops/app.sh ridge` and
-   `ops/check.sh ridge` in that order, then turns the two workflows on and reads them back active. A red
+   `ops/check.sh ridge` in that order, then turns the workflow on and reads it back active. A red
    stops it at that step with the workflows still off; run it again.
 
    The command to paste is in [the operator guide, "Bring ridge back (Monday morning)"](../docs/operator-guide.md#bring-ridge-back-monday-morning).
@@ -457,7 +455,7 @@ in the credo root's `logs/`.
 
 What each log's last lines read:
 
-- The destroy's log has `== verdict: ridge is destroyed, ci.yml and seed.yml are off`, then
+- The destroy's log has `== verdict: ridge is destroyed, ci.yml are off`, then
   `== CLOSING, in plain words:` with the two commands above, and ends `== exit 0`. With no stack and no box
   it reads `== verdict: ridge's stack and box were already gone, so nothing was destroyed by this run, and no workflow was changed`.
 - The remake's log ends `== ridge is remade from main and checked. It is empty: it holds no operator and no demo copy.`,
@@ -480,7 +478,7 @@ click; nothing else of the copy changes. The six demo copies of `scripts/src/dem
 client's own stack is the console's. The why is
 [the plan](../docs/plans/2026-11-02-ridge-root-password.md).
 
-1. Run it from a worktree at `main` with `pnpm install` done, in a terminal, not while the seed runs, naming the codes of the copies one person holds, for example
+1. Run it from a worktree at `main` with `pnpm install` done, in a terminal, naming the codes of the copies one person holds, for example
    `ops/root-password.sh ridge <code> <code>`. Type the password at each prompt (8 to 128 characters, a
    capital, a small letter, a digit, one of `@$!%*?&`, no space at either end). Send it to the person
    by your own channel; the script never shows it again.
@@ -507,7 +505,7 @@ Once, from a terminal; it takes about 10 minutes (up to 15) plus your typing, an
 
 1. On a ridge with no operator yet, first `ops/operator.sh ridge` ([the operator](#the-operator)); the
    remake itself needs no operator. Use a worktree at `main` with `pnpm install` done and Go on PATH (it
-   builds the store on this Mac), not while the seed runs.
+   builds the store on this Mac).
 2. Run it, then type one password for each partner (`p1`, `p2`, then yours), each twice, and `remake ridge` when
    it lists the six copies. A password is never shown, logged or kept.
 
@@ -521,49 +519,6 @@ Once, from a terminal; it takes about 10 minutes (up to 15) plus your typing, an
    cut off mid-copy stays unreachable until a run ends equal.
 4. Send each partner their link and password by your own channel. `/operator` is where you sign in
    to see the copies, not where they are made.
-
-## The seed
-
-Use this when the demo copies must be brought up to yesterday: it adds at most two days a copy a run.
-
-The demo copies on ridge are brought up to yesterday by `.github/workflows/seed.yml`, which runs only when
-somebody asks ("Run workflow" on `main`, or `gh workflow run seed`; it has no schedule since 2026-11-08) and
-runs `ops/seed.sh ridge` under the deploy role, at most 2 days a copy a run (about 15 minutes; the Seed step is limited to 18, inside the role's 20). The script makes no client and
-no password: the copies are made first, all six by `ops/demo-remake.sh ridge` ([the demo copies](#the-demo-copies)). The why is
-[the plan](../docs/plans/2026-10-29-demo-seed.md#how-the-data-reaches-ridge).
-
-1. Have the copies made first: `ops/demo-remake.sh ridge` makes the six in the mapping (`scripts/src/demo/mapping.ts`)
-   and fills them. Then run `ops/seed.sh ridge` by hand from a worktree at `main` with `pnpm install` done,
-   or run the workflow, to bring them up to yesterday.
-2. Read the log's lines: `seed: <n> copies mapped, <n> up to date, <n> not on this service, <n> days
-   applied`, then `seeded <sha>`.
-   - **<code>: not on this service, left:** that mapped code has no client on ridge. Run
-     `ops/demo-remake.sh ridge` to make it; a mistyped code is not in the mapping, so it stays empty.
-   - **<code>: holds more than a new client does, left:** its users used it before the seed filled it. It
-     stays as it is; make a new copy under a new code.
-   - **<code>: the ledger names client <X>, the mapping <Y>** (or **the ledger names <S>, the mapping
-     <S>**, for the scenario): the copy was filled for another client or trade than the mapping now
-     maps to that code. It is refused and left, never switched; make a new copy under a new code.
-   - **/health names <sha>, not <sha>:** ridge runs another commit than the seed's, and not an earlier
-     one that differs from it in no path `ci.yml` deploys on (a push touching none deploys nothing, so
-     the seed goes on). Nothing was written. After a deploy, run it again once the deploy is green.
-   - **ci.yml's push trigger holds a line this script cannot read:** the seed reads the paths a push
-     deploys on from `ci.yml`, and only as `      - "<path>"` or `      - "<path>/**"`; the line
-     named is quoted another way, commented or a deeper glob. Nothing was written; write the entry in
-     that form, or teach `push_paths` in `ops/lib.sh` the new one. It reads one more form: `      - "!<plain path>"` after an entry holding that path, as `ci.yml`
-     leaves the password file out; the seed compares everything else under `ops/`.
-   - **the BFF's function names <sha>, /health <sha>:** a deploy shipped c-storage and stopped before
-     the BFF. Nothing was written; read the deploy's log, and run it again once the deploy is green.
-   - **below the floor:** the box has too little free disk, memory or swap; free it first.
-   - **this tree differs from <sha>:** commit or drop the change; the seed runs the code in this tree.
-3. A run that ends `seed: STILL BEHIND` is green: it applied 2 days a copy and the line names what is
-   left and how many more runs it takes; run it again to go on, at once if you like, each run takes off 2
-   days whatever the backlog (a month's gap is about 15 runs of about 15 minutes; no backlog is refused).
-   A gap of N days takes N/2 runs, so a week's gap is 4 runs one after the other (about an hour in all);
-   a single run asked once a week falls 5 days further behind each time, and never catches up. A red run is read before it is run again. Ridge's data is only as fresh as
-   the last run, so run the workflow before anyone checks anything against it.
-   - **the credentials step fails:** the environment `ridge` or its secret is missing; `ops/stack.sh env ridge`.
-   - **a key is in this log:** as in [the check](#the-check).
 
 ## The site's password
 
@@ -1140,7 +1095,7 @@ Use this when the ops job in CI is red, or you change a script: it says what the
 
 CI lints the scripts (ShellCheck 0.11.0, installed in the job from its release) and templates
 (cfn-lint), and runs `ops/test.sh`: the guards on hand-written input (the change-set filter among
-them), `app.sh`, `keys.sh` (each of the four keys replaced, the old one read back refused), `operator.sh`, `root-password.sh` and `seed.sh` whole on stand-ins for aws and ssh, and the `/health` check against
+them), `app.sh`, `keys.sh` (each of the four keys replaced, the old one read back refused), `operator.sh` and `root-password.sh` whole on stand-ins for aws and ssh, and the `/health` check against
 the real c-storage, built there, so Go must be installed. In CI the three own-files (`logged-test.sh`, `lock-test.sh`, `check-queue-test.sh`) run as steps of their own, streamed, each under its own cap, and `ops/test.sh` skips them when `OPS_TEST_OWN_FILES=apart`; with it unset they run inside it. The guards also need Ruby (reads `env.yml`
 as JSON), Node (the CloudFront Function, the scripts under `scripts/`) and `pnpm install` done.
 Run the same three before pushing an `ops/` change:
@@ -1149,8 +1104,7 @@ Run the same three before pushing an `ops/` change:
 2. `cfn-lint ops/network.yml ops/github.yml ops/env.yml`
 3. `bash ops/test.sh`, which also reads the workflow's `deploy` job: its branch condition,
    `!env.ACT` on each step, `needs`, the environment, the single concurrency and its `cancel-in-progress`,
-   no `continue-on-error`, the Region, and the account id's mask; and the seed workflow's (a manual run
-   and nothing else, no schedule and no permission but the OIDC token, `main` alone, environment `ridge`, the group `ridge-seed`, `!env.ACT` on each step).
+   no `continue-on-error`, the Region, and the account id's mask.
 
 Under `act` two things are act's own, not the scripts': the `check` job's "Post actions/setup-go"
 fails (act's copy of the action lacks its cache-save module, and its cache server is unreachable),

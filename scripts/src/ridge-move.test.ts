@@ -121,14 +121,6 @@ describe.each(['copying', 'sweeping'] as const)(
       expect(await t.everything(t.store)).toEqual(before);
     });
 
-    it('case 2: seed', async () => {
-      const t = await moving(form);
-      const before = await t.everything(t.store);
-      const result = await t.run(['seed']);
-      expect(result.out).toContain(`${t.code}: it is moving to another box, left, nothing written`);
-      expect(await t.everything(t.store)).toEqual(before);
-    });
-
     it('case 2: copy-company and drill-record', async () => {
       const t = await moving(form);
       const before = await t.everything(t.store);

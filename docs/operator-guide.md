@@ -153,24 +153,6 @@ About 3 minutes. It makes a throwaway company, signs it in through the app's add
 deletes it again. Near its end the log reads `== green`, or `== red` followed by one line for each thing
 that failed. Add `--reads-only` after `ridge` to change nothing at all.
 
-### Bring the demo copies up to yesterday
-
-Do this before anyone checks anything against ridge.
-
-```sh
-gh workflow run seed
-```
-
-It starts the `seed` workflow on GitHub, which has no schedule. Read its run on GitHub. Or, while Actions
-is down:
-
-```sh
-cd "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/main" && bash ops/seed.sh ridge
-```
-
-Up to about 15 minutes; it applies 2 days a copy a run. It prints `seed:` with how many copies are mapped, up
-to date, not on the service and how many days it applied, then `seeded` and the commit. A `seed: STILL BEHIND` line just before that `seed:` line means it is green but not yet at yesterday: run it again to go on.
-
 ### See whether the services answer
 
 **in the console**: `/operator/services`.
@@ -283,7 +265,7 @@ one is signed out now.
 
 ### Remake the six demo copies
 
-**This deletes all six copies, and whatever partners did in them.** Do not run it while the seed runs.
+**This deletes all six copies, and whatever partners did in them.**
 
 ```sh
 cd "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/main" && bash ops/demo-remake.sh ridge
@@ -305,7 +287,7 @@ cd "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/main" 
 ```
 
 Put the copy's code from `scripts/src/demo/mapping.ts` where `CODE` is; name several codes, space apart, for
-copies one person holds. Do not run it while the seed runs. It asks for the password twice, shows nothing,
+copies one person holds. It asks for the password twice, shows nothing,
 logs nothing and keeps nothing. Near its end it says `set on` and the number of roots, `root(s); every session of them ended`.
 
 ### Read a partner's returned words in
@@ -366,9 +348,9 @@ cd "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/main" 
 ```
 
 About 5 minutes. It lists what it found and what will go, prints the way back, and then asks you to type
-`ridge`. Anything else stops it with nothing changed. Once you type it, it switches off the two workflows
-that reach ridge (`ci` and `seed`, never `walks`), deletes everything of ridge's one piece at a time and
-reads each back as gone. The log's verdict is `== verdict: ridge is destroyed, ci.yml and seed.yml are off`,
+`ridge`. Anything else stops it with nothing changed. Once you type it, it switches off the workflow
+that reaches ridge (`ci`, never `walks`), deletes everything of ridge's one piece at a time and
+reads each back as gone. The log's verdict is `== verdict: ridge is destroyed, ci.yml are off`,
 and it ends `== exit 0`. If it stops part-way, run the same block again: it looks again and skips what is
 gone.
 
@@ -380,14 +362,13 @@ While ridge is down, a push to `main` runs nothing of `ci`, the five gates inclu
 cd "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/main" && bash ops/remake.sh ridge
 ```
 
-About 15 minutes, five steps: the stack, the release, the app, the check, then the two workflows switched
+About 15 minutes, five steps: the stack, the release, the app, the check, then the workflow switched
 back on and read back active. Near its end it reads `== ridge is remade from main and checked. It is empty: it holds no operator and no demo copy.` and then `== green`. If a step is red it says `== stopped at step`
 and which one, the workflows stay off, and the remedy is to run the same block again.
 
 Ridge is empty now, and its address may be a new one: a link you kept to the old address, and every old
 passkey, no longer works. Then [make the first operator](#make-the-first-operator-on-ridge), [remake the six
-demo copies](#remake-the-six-demo-copies) and [bring them up to
-yesterday](#bring-the-demo-copies-up-to-yesterday).
+demo copies](#remake-the-six-demo-copies).
 
 ## Something wrong
 
