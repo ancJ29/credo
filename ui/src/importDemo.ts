@@ -54,7 +54,7 @@ export const DEMO_SETTINGS_COMPANY = 'hoa-sen';
 /** The demo company's staff parts, the base of Hoa Sen's. */
 const DEMO_STAFF_PARTS = staffPartsOf(DEMO_STAFF_SETUP);
 
-/** The demo's two settings files, as text: another client's, whole (its name, colour and description, the passkey on and Staff not shown, a position "Thủ kho" added and the warehouse department allowed to see orders, the rest as the demo company has it), and one written by hand with a colour that is no code, a language that is neither vi nor en, a key that is no setting, every sign-in method off and a department named twice. */
+/** The demo's two settings files, as text: another client's, whole (its name, colour and description, the passkey on and Staff not shown, a position "Thủ kho" added and the warehouse department allowed to see orders, the four pictures none, the rest as the demo company has it), and one written by hand with a colour that is no code, a language that is neither vi nor en, a key that is no setting, every sign-in method off, a department named twice and a logo that is an outside address. */
 const settingsText = (which: 'settings' | 'settings-wrong') =>
   which === 'settings'
     ? settingsFileOf(
@@ -75,6 +75,8 @@ const settingsText = (which: 'settings' | 'settings-wrong') =>
               : unit,
           ),
           positions: [...DEMO_STAFF_PARTS.positions, { name: 'Thủ kho', permissions: {} }],
+          // Hoa Sen stores none on the stack, and its icons are drawn: the four lines are null.
+          pictures: { logo: null, 'logo-on-colour': null, 'tab-icon': null, 'app-icon': null },
         },
         DEMO_SETTINGS_COMPANY,
       )
@@ -94,6 +96,7 @@ const settingsText = (which: 'settings' | 'settings-wrong') =>
             { name: 'Kho', permissions: {} },
             { name: 'Kho', permissions: {} },
           ],
+          pictures: { logo: 'https://example.com/logo.png' },
         },
         null,
         2,

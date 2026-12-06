@@ -99,10 +99,16 @@ describe('the demo’s two settings files', () => {
         permissions: { 'orders.canView': true, 'staff.canView': true },
       });
       expect(read.parts.departments?.slice(1)).toEqual(staff.departments.slice(1));
+      expect(read.parts.pictures).toEqual({
+        logo: null,
+        'logo-on-colour': null,
+        'tab-icon': null,
+        'app-icon': null,
+      });
     }
   });
 
-  it('the wrong file holds five problems: the colour, the languages, a logo key, every sign-in method off and a department named twice', async () => {
+  it('the wrong file holds six problems: the colour, the languages, a logo key, every sign-in method off, a department named twice and a logo that is an outside address', async () => {
     const file = await demoImportFile('en', 'settings-wrong');
 
     expect(file.name).toBe('settings-wrong.json');
@@ -114,6 +120,7 @@ describe('the demo’s two settings files', () => {
         { kind: 'unknown', key: 'logo', part: 'settings' },
         { kind: 'methodsNone' },
         { kind: 'twice', part: 'departments', name: 'Kho' },
+        { kind: 'picture', picture: 'logo' },
       ],
     });
   });

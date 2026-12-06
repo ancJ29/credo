@@ -1,11 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { tenantConfigSchema, type SettingsShown, type TenantConfig } from './config';
+import type { ConfigDoc } from './wire';
 import { DEFAULT_NUMBERING, type CustomField, type StaffSwitches } from './fields';
 import type { StaffSetup } from './staff';
 import type { SignInMethods } from './sign-in-methods';
 import {
   type ClientConfiguration,
   mergeStaff,
+  pictureCopies,
+  picturesAgainst,
+  picturesOf,
   readSettingsFile,
   SETTINGS_FILE_FORMAT,
   SETTINGS_FILE_MAX_BYTES,
@@ -57,6 +61,12 @@ const whole: ClientConfiguration = {
   positions: [MANAGER],
   customFields: [plate],
   numbering: { prefix: 'NV-', digits: 3 },
+  pictures: {
+    logo: '/api/pictures/minh-phat/logo?v=abc1',
+    'logo-on-colour': null,
+    'tab-icon': null,
+    'app-icon': '/api/pictures/hoa-sen/app-icon?v=q7',
+  },
 };
 
 type Parsed = { format: string; version: number; company: string; settings: TenantConfig };
@@ -320,6 +330,7 @@ describe('the client’s whole file, version 2', () => {
       'positions',
       'customFields',
       'numbering',
+      'pictures',
     ]);
     expect(Object.keys(file.shown)).toEqual(['branding', 'languages', 'staff']);
     expect(Object.keys(file.signInMethods)).toEqual(['code', 'email', 'qr', 'passkey']);
@@ -650,5 +661,176 @@ describe('the staff parts of a stored setup, and a file merged into it', () => {
       mergeStaff({ customFields: [bad, { ...plate, key: 'isDeleted' }] }, stored).refusedKeys,
     ).toEqual(['startDate', 'isDeleted']);
     expect(mergeStaff({ customFields: [bad] }, holds).refusedKeys).toEqual([]);
+  });
+});
+
+const view = (company: string, kind: string, version: string) => ({
+  address: `/api/pictures/${company}/${kind}?v=${version}`,
+  version,
+});
+const doc = (pictures: Partial<ConfigDoc['pictures']>): ConfigDoc => ({
+  config,
+  version: 'c1',
+  pictures: {
+    logo: null,
+    'logo-on-colour': null,
+    'tab-icon': null,
+    'app-icon': null,
+    ...pictures,
+  },
+});
+
+describe('the pictures part, each by its address', () => {
+  const v2 = (pictures: unknown) =>
+    text({ format: 'credo-settings', version: 2, company: 'minh-phat', pictures });
+  const problemsOf = (pictures: unknown) => {
+    const read = readSettingsFile(v2(pictures));
+    if (read.kind !== 'refused') throw new Error('expected a refusal');
+    return read.problems;
+  };
+
+  it('is written last, the kinds in their order, each its address or null, a kind not given left out', () => {
+    const file = JSON.parse(
+      settingsFileOf(
+        { pictures: { 'app-icon': null, logo: '/api/pictures/minh-phat/logo?v=abc1' } },
+        'minh-phat',
+      ),
+    ) as { pictures: Record<string, unknown> };
+
+    expect(Object.entries(file.pictures)).toEqual([
+      ['logo', '/api/pictures/minh-phat/logo?v=abc1'],
+      ['app-icon', null],
+    ]);
+    expect(settingsFileOf(whole, 'minh-phat')).toBe(settingsFileOf(whole, 'minh-phat'));
+    expect(settingsFileOf(whole, 'minh-phat')).toContain('"pictures": {');
+  });
+
+  it('a settings doc’s pictures are their addresses with their versions, none for a kind with nothing stored and for a drawn icon', () => {
+    expect(
+      picturesOf(
+        doc({
+          logo: view('minh-phat', 'logo', 'abc1'),
+          'tab-icon': { address: 'x', version: '' },
+        }),
+        'minh-phat',
+      ),
+    ).toEqual({
+      logo: '/api/pictures/minh-phat/logo?v=abc1',
+      'logo-on-colour': null,
+      'tab-icon': null,
+      'app-icon': null,
+    });
+  });
+
+  it('reads each kind as null or as credo’s address for that very kind; a kind left out is not held', () => {
+    expect(
+      readSettingsFile(v2({ logo: '/api/pictures/hoa-sen/logo?v=q2', 'app-icon': null })),
+    ).toEqual({
+      kind: 'read',
+      company: 'minh-phat',
+      parts: { pictures: { logo: '/api/pictures/hoa-sen/logo?v=q2', 'app-icon': null } },
+    });
+    expect(readSettingsFile(v2({}))).toMatchObject({ parts: { pictures: {} } });
+  });
+
+  it('refuses a line that is no credo picture address of its own kind, naming the picture, and a key that is no kind', () => {
+    expect(
+      problemsOf({
+        logo: 'https://example.com/logo.png',
+        'logo-on-colour': '/api/pictures/hoa-sen/logo?v=q1',
+        'tab-icon': 'https://x.test/api/pictures/hoa-sen/tab-icon?v=q1',
+        'app-icon': 3,
+        banner: null,
+      }),
+    ).toEqual([
+      { kind: 'picture', picture: 'logo' },
+      { kind: 'picture', picture: 'logo-on-colour' },
+      { kind: 'picture', picture: 'tab-icon' },
+      { kind: 'picture', picture: 'app-icon' },
+      { kind: 'unknown', key: 'banner', part: 'pictures' },
+    ]);
+  });
+
+  it('a part that is no object is invalid as a whole', () => {
+    expect(problemsOf([])).toEqual([{ kind: 'invalid', part: 'pictures' }]);
+  });
+
+  it('a file written from the parts reads back as them', () => {
+    const read = readSettingsFile(settingsFileOf(whole, 'minh-phat'));
+    expect(read).toEqual({ kind: 'read', company: 'minh-phat', parts: whole });
+  });
+
+  it('the copies are the pictures named at a version other than the one held, in the kinds’ order; null, a kind left out, an address that reads as none and the same version name none', () => {
+    const now = picturesOf(
+      doc({
+        logo: view('minh-phat', 'logo', 'abc1'),
+        'app-icon': view('minh-phat', 'app-icon', 'q7'),
+      }),
+      'minh-phat',
+    );
+
+    expect(
+      pictureCopies(
+        {
+          logo: '/api/pictures/hoa-sen/logo?v=abc1',
+          'logo-on-colour': '/api/pictures/hoa-sen/logo-on-colour?v=zz9',
+          'tab-icon': null,
+          'app-icon': 'not an address',
+        },
+        now,
+      ),
+    ).toEqual([{ picture: 'logo-on-colour', from: { code: 'hoa-sen', version: 'zz9' } }]);
+    expect(
+      pictureCopies(
+        {
+          logo: '/api/pictures/hoa-sen/logo?v=new',
+          'app-icon': '/api/pictures/hoa-sen/app-icon?v=q8',
+        },
+        now,
+      ),
+    ).toHaveLength(2);
+    expect(pictureCopies(undefined, now)).toEqual([]);
+  });
+
+  it('against the clients now: the version held is no row, one a named client holds is a row, one gone, changed, drawn since, moving or deleted is a problem naming the picture and the client, the client’s own address read against its own doc', () => {
+    const now = doc({ logo: view('minh-phat', 'logo', 'old') });
+    const file = {
+      logo: '/api/pictures/hoa-sen/logo?v=new',
+      'logo-on-colour': '/api/pictures/hoa-sen/logo-on-colour?v=gone',
+      'tab-icon': '/api/pictures/binh-an/tab-icon?v=q3',
+      'app-icon': '/api/pictures/minh-phat/app-icon?v=q9',
+    };
+    const sources = {
+      'hoa-sen': doc({
+        logo: view('hoa-sen', 'logo', 'new'),
+        'logo-on-colour': view('hoa-sen', 'logo-on-colour', 'other'),
+      }),
+      'binh-an': null,
+    };
+
+    const { rows, problems } = picturesAgainst(file, 'minh-phat', now, sources);
+
+    expect(rows).toEqual([
+      {
+        picture: 'logo',
+        now: now.pictures.logo,
+        file: sources['hoa-sen'].pictures.logo,
+        from: 'hoa-sen',
+      },
+    ]);
+    expect(problems).toEqual([
+      { kind: 'pictureGone', picture: 'logo-on-colour', company: 'hoa-sen' },
+      { kind: 'pictureGone', picture: 'tab-icon', company: 'binh-an' },
+      { kind: 'pictureGone', picture: 'app-icon', company: 'minh-phat' },
+    ]);
+    expect(
+      picturesAgainst(
+        { 'app-icon': '/api/pictures/minh-phat/app-icon?v=q9' },
+        'minh-phat',
+        doc({ 'app-icon': view('minh-phat', 'app-icon', 'q8') }),
+        {},
+      ).problems,
+    ).toHaveLength(1);
+    expect(picturesAgainst(file, 'minh-phat', now, {}).rows).toEqual([]);
   });
 });

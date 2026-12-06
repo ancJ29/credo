@@ -1,5 +1,11 @@
 import { z } from 'zod';
-import { logoIsValid, type PictureKind, settingsShownSchema, tenantConfigSchema } from './config';
+import {
+  logoIsValid,
+  type PictureKind,
+  pictureKindSchema,
+  settingsShownSchema,
+  tenantConfigSchema,
+} from './config';
 import { staffSwitchesSchema } from './fields';
 import { permissionLayerSchema } from './permissions';
 import { boxNameSchema, clientCodeSchema, KEPT_CODES, passkeyNameSchema } from './records';
@@ -158,6 +164,19 @@ export type Pictures = z.infer<typeof picturesSchema>;
 export const pictureAddress = (code: string, kind: PictureKind, tag: string) =>
   `${ROUTES.pictures}/${code}/${kind}?v=${tag}`;
 
+/** The inverse of `pictureAddress`: the code, kind and version a picture's address names, when the text is that address and nothing around it (no host, no other path, no size); else `null`. */
+export function pictureOfAddress(
+  text: string,
+): { code: string; kind: PictureKind; version: string } | null {
+  const found = new RegExp(`^${ROUTES.pictures}/([^/?]+)/([^/?]+)\\?v=([0-9a-z]+)$`).exec(text);
+  if (!found) return null;
+  const code = clientCodeSchema.safeParse(found[1]);
+  const kind = pictureKindSchema.safeParse(found[2]);
+  return code.success && kind.success
+    ? { code: code.data, kind: kind.data, version: found[3] }
+    : null;
+}
+
 /** Where a company's phone-app description is served: the browser fetches it by itself, so the
  * address stays plain (`PLAIN_ROUTES`). */
 export const manifestAddress = (code: string) => `${ROUTES.manifest}/${code}`;
@@ -223,6 +242,13 @@ export const savePictureRequestSchema = z.strictObject({
   version: tagSchema.nullable(),
 });
 export type SavePictureRequest = z.infer<typeof savePictureRequestSchema>;
+
+/** A picture's copy: the picture of this kind that the client `from.code` holds at `from.version` (the tag its address names), saved over the tag this client's picture was read at (null where it has none). Sent to the picture's own route; the BFF copies inside credo and fetches nothing. */
+export const copyPictureRequestSchema = z.strictObject({
+  from: z.strictObject({ code: clientCodeSchema, version: tagSchema }),
+  version: tagSchema.nullable(),
+});
+export type CopyPictureRequest = z.infer<typeof copyPictureRequestSchema>;
 
 export const errorReplySchema = z.strictObject({
   error: z.string(),

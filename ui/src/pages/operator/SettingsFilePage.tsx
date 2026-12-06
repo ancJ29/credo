@@ -1,5 +1,8 @@
 import {
   mergeStaff,
+  pictureCopies,
+  picturesAgainst,
+  picturesOf,
   readSettingsFile,
   SETTINGS_FILE_MAX_BYTES,
   STAFF_PARTS,
@@ -54,7 +57,8 @@ const readDocs = async (api: Api, code: string): Promise<Docs> => {
 };
 
 /** The client's parts as the file writes them. */
-const configurationOf = (docs: Docs): ClientConfiguration => ({
+const configurationOf = (docs: Docs, code: string): ClientConfiguration => ({
+  pictures: picturesOf(docs.settings, code),
   settings: docs.settings.config,
   shown: docs.shown.shown,
   signInMethods: docs.methods.methods,
@@ -62,9 +66,37 @@ const configurationOf = (docs: Docs): ClientConfiguration => ({
   ...staffPartsOf(docs.staff.setup),
 });
 
+/** The clients the file's pictures name, other than this one, each read as the operator's settings read serves them: a client not on this credo (404) or moving (409) is none, any other failure is the read's. */
+async function readSources(
+  api: Api,
+  code: string,
+  file: Partial<ClientConfiguration>,
+  docs: Docs,
+): Promise<Record<string, ConfigDoc | null>> {
+  const codes = [
+    ...new Set(
+      pictureCopies(file.pictures, picturesOf(docs.settings, code)).map((c) => c.from.code),
+    ),
+  ].filter((named) => named !== code);
+  const read = await Promise.all(
+    codes.map(async (named): Promise<[string, ConfigDoc | null]> => {
+      try {
+        return [named, await api.getClientSettings(named)];
+      } catch (error) {
+        if (error instanceof ApiError && (error.status === 404 || error.status === 409)) {
+          return [named, null];
+        }
+        throw error;
+      }
+    }),
+  );
+  return Object.fromEntries(read);
+}
+
 /** The order the parts are saved in, the staff setup's four as one step: the content first, what the company sees last. */
 const SAVE_ORDER: readonly (readonly FilePart[])[] = [
   ['settings'],
+  ['pictures'],
   STAFF_PARTS,
   ['staffSwitches'],
   ['signInMethods'],
@@ -105,6 +137,21 @@ async function savePart(
       'settings',
       await api.setClientSettings(code, { config, version: docs.settings.version }),
     );
+  }
+  if (part === 'pictures') {
+    // Each picture the file names is copied over the tag read, one after another; the doc each answers is the next one's.
+    let settings = docs.settings;
+    for (const { picture, from } of pictureCopies(file.pictures, picturesOf(settings, code))) {
+      const result = await api.copyClientPicture(
+        code,
+        picture,
+        from,
+        settings.pictures[picture]?.version || null,
+      );
+      if (result.kind === 'conflict') return { kind: 'conflict' };
+      settings = result.doc;
+    }
+    return { kind: 'saved', docs: { ...docs, settings } };
   }
   if ((STAFF_PARTS as readonly FilePart[]).includes(part)) {
     const { setup } = mergeStaff(file, docs.staff.setup);
@@ -157,7 +204,7 @@ async function readChosen(file: File): Promise<ChosenRead> {
 }
 
 /**
- * The page of one client's settings file: its title, what it is for, the way back, the file, and the file chosen to read, saved as the staff switches are: the save bar names the items the file would change, "Lưu thay đổi" sends each part that differs over the version read, one after another (the settings, the staff setup, the staff record's items, the sign-in methods, the groups shown), "Hoàn tác" drops the file. All saved, the answer is the parts now and the file is cleared; a part not saved stops there: the page says which parts saved and which did not, reads every part again, compares the file anew and keeps it, so Save sends the rest.
+ * The page of one client's settings file: its title, what it is for, the way back, the file, and the file chosen to read, saved as the staff switches are: the save bar names the items the file would change, "Lưu thay đổi" sends each part that differs over the version read, one after another (the settings, the pictures, the staff setup, the staff record's items, the sign-in methods, the groups shown), "Hoàn tác" drops the file. All saved, the answer is the parts now and the file is cleared; a part not saved stops there: the page says which parts saved and which did not, reads every part again, compares the file anew and keeps it, so Save sends the rest.
  */
 function SettingsFileForm({ api, client, first, onSignedOut }: FormProps) {
   const { t } = useTranslation();
@@ -170,31 +217,51 @@ function SettingsFileForm({ api, client, first, onSignedOut }: FormProps) {
   const [stop, setStop] = useState<Stop | null>(null);
   const { busy, run } = useSave<Docs>({ onSignedOut });
   useSavedFades(saved, setSaved);
-  const config = configurationOf(docs);
+  /** The clients the file's pictures name, as read when it was chosen or after a stop. */
+  const [sources, setSources] = useState<Record<string, ConfigDoc | null>>({});
+  /** The clients the file's pictures name could not be read. */
+  const [sourcesFailed, setSourcesFailed] = useState(false);
+  const config = configurationOf(docs, client.code);
   const file = read?.kind === 'read' ? read.parts : null;
   /** The own fields' keys a new field may not take, told against the setup now. */
   const refusedKeys = file ? mergeStaff(file, docs.staff.setup).refusedKeys : [];
-  const shownRead: ChosenRead | null =
-    refusedKeys.length > 0
-      ? { kind: 'refused', problems: refusedKeys.map((key) => ({ kind: 'fieldKey', key })) }
-      : read;
-  const changes = file && refusedKeys.length === 0 ? changedItems(config, file) : [];
+  const against = picturesAgainst(file?.pictures, client.code, docs.settings, sources);
+  const problems = [
+    ...refusedKeys.map((key) => ({ kind: 'fieldKey' as const, key })),
+    ...against.problems,
+  ];
+  const shownRead: ChosenRead | null = problems.length > 0 ? { kind: 'refused', problems } : read;
+  const changes = file && problems.length === 0 ? changedItems(config, file) : [];
   /** The file chosen last: a read that ends after another choice is not of it and is dropped. */
   const chosenLast = useRef<File | null>(null);
   const choose = (chosen: File | null) => {
     chosenLast.current = chosen;
     setStop(null);
     setSaved(null);
+    setSourcesFailed(false);
     if (chosen === null) setRead(null);
     else
-      void readChosen(chosen).then((result) => {
-        if (chosenLast.current === chosen) setRead(result);
-      });
+      void readChosen(chosen)
+        .then(async (result) => {
+          // The clients the file's pictures name are read before the file is shown, so its table and its problems come together.
+          const named =
+            result.kind === 'read' ? await readSources(api, client.code, result.parts, docs) : {};
+          if (chosenLast.current !== chosen) return;
+          setSources(named);
+          setRead(result);
+        })
+        .catch((error: unknown) => {
+          refusal(error, { onSignedOut });
+          if (chosenLast.current !== chosen) return;
+          setRead(null);
+          setSourcesFailed(true);
+        });
   };
   const drop = () => {
     chosenLast.current = null;
     setStop(null);
     setRead(null);
+    setSourcesFailed(false);
     setCleared((count) => count + 1);
   };
 
@@ -243,7 +310,9 @@ function SettingsFileForm({ api, client, first, onSignedOut }: FormProps) {
       setStop(stopped);
       if (!signedOut) {
         try {
-          setDocs(await readDocs(api, client.code));
+          const fresh = await readDocs(api, client.code);
+          setSources(await readSources(api, client.code, file, fresh));
+          setDocs(fresh);
         } catch (error) {
           refusal(error, { onSignedOut });
         }
@@ -282,6 +351,8 @@ function SettingsFileForm({ api, client, first, onSignedOut }: FormProps) {
         config={config}
         code={client.code}
         read={shownRead}
+        pictures={against.rows}
+        failed={sourcesFailed}
         onChoose={choose}
       />
     </TicksPage>

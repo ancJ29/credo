@@ -418,4 +418,103 @@ describe('credo’s operator saves a client’s pictures', () => {
     });
     expect(JSON.stringify(saved[0])).not.toContain(Buffer.alloc(7, 1).toString('base64'));
   });
+
+  describe('a copy of another client’s picture', () => {
+    /** A second client holding a logo (and, if asked, a phone icon with its small size), and the copy's body for the logo. */
+    async function copyFrom() {
+      const recorded = recordingActivity();
+      const t = await setup({ activity: recorded.client });
+      await t.another('hoa-sen', 'Hoa Sen');
+      const source = await t.putPicture('logo', { picture: image(7, 5), version: null }, 'hoa-sen');
+      const version = configDocSchema.parse(source.json()).pictures.logo!.version;
+      return { t, recorded, version, from: { code: 'hoa-sen', version } };
+    }
+
+    it('copies the picture inside credo: the company is served it at the source’s version, the entry names where it came from and holds no bytes', async () => {
+      const { t, recorded, version, from } = await copyFrom();
+      const start = recorded.entries.length;
+
+      const copied = await t.putPicture('logo', { from, version: null });
+
+      expect(copied.statusCode).toBe(200);
+      const doc = configDocSchema.parse(copied.json());
+      expect(doc.pictures.logo?.version).toBe(version);
+      const fetched = await t.app.inject({ method: 'GET', url: doc.pictures.logo!.address });
+      expect(fetched.rawPayload.equals(Buffer.alloc(7, 5))).toBe(true);
+      const entry = recorded.entries.slice(start);
+      expect(entry).toHaveLength(1);
+      expect(entry[0]).toMatchObject({
+        action: 'client.picture',
+        clientId: t.id,
+        targetId: 'logo',
+        memo: { outcome: 'saved', after: { from: `/api/pictures/hoa-sen/logo?v=${version}` } },
+      });
+      expect(JSON.stringify(entry[0])).not.toContain(Buffer.alloc(7, 5).toString('base64'));
+    });
+
+    it('copies a phone icon with its small size', async () => {
+      const t = await setup();
+      await t.another('hoa-sen', 'Hoa Sen');
+      const made = await t.putPicture(
+        'app-icon',
+        { picture: upload(512), small: upload(192), version: null },
+        'hoa-sen',
+      );
+      const version = configDocSchema.parse(made.json()).pictures['app-icon']!.version;
+
+      const copied = await t.putPicture('app-icon', {
+        from: { code: 'hoa-sen', version },
+        version: null,
+      });
+
+      expect(copied.statusCode).toBe(200);
+      const address = configDocSchema.parse(copied.json()).pictures['app-icon']!.address;
+      const small = await t.app.inject({ method: 'GET', url: `${address}&size=192` });
+      const big = await t.app.inject({ method: 'GET', url: address });
+      expect(small.statusCode).toBe(200);
+      expect(small.rawPayload.equals(big.rawPayload)).toBe(false);
+    });
+
+    it('is a 400 for a source that is no client, moves, holds no picture of the kind or holds it at another version, and writes nothing', async () => {
+      const { t, from } = await copyFrom();
+      const before = await t.records();
+      const line = await t.client.getRecord(recordKeys.client('hoa-sen'));
+
+      expect(
+        (await t.putPicture('logo', { from: { ...from, version: 'b'.repeat(64) }, version: null }))
+          .statusCode,
+      ).toBe(400);
+      expect((await t.putPicture('tab-icon', { from, version: null })).statusCode).toBe(400);
+      expect(
+        (await t.putPicture('logo', { from: { ...from, code: 'nobody-here' }, version: null }))
+          .statusCode,
+      ).toBe(400);
+      await t.client.putRecord(
+        recordKeys.client('hoa-sen'),
+        { ...(line?.data as object), move: { form: 'copying', to: 'zz', markedAt: 1 } },
+        line?.tag ?? null,
+      );
+      expect((await t.putPicture('logo', { from, version: null })).statusCode).toBe(400);
+      expect(await t.records()).toEqual(before);
+    });
+
+    it('is a 404 for an unknown kind, a 409 holding the settings now over a moved tag, and a fault for a stored picture that does not parse', async () => {
+      const { t, from } = await copyFrom();
+      expect((await t.putPicture('banner', { from, version: null })).statusCode).toBe(404);
+
+      await t.putPicture('logo', { picture: image(9), version: null });
+      const stale = await t.putPicture('logo', { from, version: null });
+      expect(stale.statusCode).toBe(409);
+      expect(conflictReplySchema.parse(stale.json()).current).not.toBeNull();
+
+      const id = await t.another('bad-co', 'Bad');
+      await t.client.putRecord(recordKeys.tenant(id).picture('logo'), { nonsense: 1 }, null);
+      const bad = await t.client.getRecord(recordKeys.tenant(id).picture('logo'));
+      const broken = await t.putPicture('logo', {
+        from: { code: 'bad-co', version: bad!.tag },
+        version: null,
+      });
+      expect(broken.statusCode).toBe(500);
+    });
+  });
 });

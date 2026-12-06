@@ -2,9 +2,14 @@ import {
   type ConfigDoc,
   clientPictureRoute,
   clientSettingsRoute,
+  copyPictureRequestSchema,
   type CStorageClient,
+  pictureAddress,
+  type PictureKind,
+  pictureKindSchema,
   recordKeys,
   saveConfigRequestSchema,
+  storedPictureSchema,
 } from '@credo/shared';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { declare, operatorOf } from '../audit';
@@ -39,11 +44,31 @@ type Deps = {
  * A picture's save, in the same order, is the company's own steps after their check (`writePicture`):
  * the kind (404), the body and the picture (400), one write or removal over the tag read, a moved
  * tag a 409 holding the settings now. The entry names the picture's kind, never its bytes.
+ *
+ * A body that is a copy (`copyPictureRequestSchema`) takes the picture of the kind that another
+ * client holds at the version named, inside credo, and saves it as a picture of this client by the
+ * same steps (the 200 KB bound, an icon's sides and the 409 over the tag read are the company's
+ * own). A source that is no client, moves, holds no picture of the kind or holds it at another
+ * version is a 400 and nothing is written; a stored picture that does not parse is a fault. Nothing
+ * is fetched: the file names credo's own address. The entry names where it came from, never bytes.
  */
 export function registerClientSettingsRoutes(
   app: FastifyInstance,
   { storage, storeOfLine, operatorSignedIn, readConfig }: Deps,
 ) {
+  /** The picture of a kind another client holds, or a 400: the client is none, moves or holds none of the kind. */
+  const sourceOf = async (request: FastifyRequest, code: string, kind: PictureKind) => {
+    let source: Awaited<ReturnType<typeof clientOfCode>>;
+    try {
+      source = await clientOfCode({ storage, storeOfLine }, request, code);
+    } catch (error) {
+      throw error instanceof HttpError ? new HttpError(400, 'Bad request') : error;
+    }
+    const record = await source.held.getRecord(recordKeys.tenant(source.id).picture(kind));
+    if (!record) throw new HttpError(400, 'Bad request');
+    return { record };
+  };
+
   app.get<{ Params: { code: string } }>(
     clientSettingsRoute(':code'),
     async (request): Promise<ConfigDoc> => {
@@ -92,8 +117,35 @@ export function registerClientSettingsRoutes(
       );
       // The act alone: a picture's bytes are never in the memo.
       const entry = declare(request, operatorOf(operator), request.params.kind, id);
-      await writePicture(held, request.params.code, request.params.kind, request.body, readConfig);
-      entry.saved(null, null);
+      const copy = copyPictureRequestSchema.safeParse(request.body);
+      if (copy.success) {
+        const kind = pictureKindSchema.safeParse(request.params.kind);
+        if (!kind.success) throw new HttpError(404, 'Not found');
+        const source = await sourceOf(request, copy.data.from.code, kind.data);
+        if (source.record.tag !== copy.data.from.version) throw new HttpError(400, 'Bad request');
+        const stored = storedPictureSchema.safeParse(source.record.data);
+        // A fault of the back end, as the picture's own read says.
+        if (!stored.success) throw new Error('a picture record does not parse');
+        await writePicture(
+          held,
+          request.params.code,
+          kind.data,
+          { ...stored.data, version: copy.data.version },
+          readConfig,
+        );
+        entry.saved(null, {
+          from: pictureAddress(copy.data.from.code, kind.data, source.record.tag),
+        });
+      } else {
+        await writePicture(
+          held,
+          request.params.code,
+          request.params.kind,
+          request.body,
+          readConfig,
+        );
+        entry.saved(null, null);
+      }
       // The company may have no settings stored at all: then there is nothing to answer with.
       const doc = await readConfig(held, request.params.code);
       if (!doc) throw new HttpError(404, 'Not set up');

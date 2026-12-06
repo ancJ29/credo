@@ -334,6 +334,8 @@ export function createFakeApi({
     'tab-icon': { picture: null, tick: 1 },
     'app-icon': { picture: null, tick: 1 },
   };
+  /** The tick the last picture of any client was saved at: one counter for every client, so two different pictures never share a version and equal versions mean the same picture, as the stack's tags do. */
+  let pictureTick = 1;
   /** The drawn icon of the company as it is now, as a data URL, kept by name and colour: the tab's at 64, the phone's at 192. */
   const drawnIcons = new Map<string, string>();
   const drawnIcon = (kind: 'tab-icon' | 'app-icon') => {
@@ -1171,7 +1173,7 @@ export function createFakeApi({
           if ((viewOf(kind)?.version || null) !== readAt) {
             return { kind: 'conflict' as const, doc: docNow() };
           }
-          held[kind] = { picture, tick: held[kind].tick + 1 };
+          held[kind] = { picture, tick: ++pictureTick };
           enter('config.picture', null);
           return { kind: 'saved' as const, doc: docNow() };
         },
@@ -1538,10 +1540,10 @@ export function createFakeApi({
           }
           if (code === DEMO_CODE) {
             // The demo company's app wears it.
-            held[kind] = { picture, tick: held[kind].tick + 1 };
+            held[kind] = { picture, tick: ++pictureTick };
             return { kind: 'saved', doc: docNow() };
           }
-          const tick = Number(current.pictures[kind]?.version.slice(1) || 0) + 1;
+          const tick = ++pictureTick;
           const view =
             picture !== null
               ? { address: picture, version: `q${tick}` }
@@ -1549,6 +1551,32 @@ export function createFakeApi({
                 ? { ...docNow().pictures[kind]!, version: '' }
                 : null;
           const kept = { ...current, pictures: { ...current.pictures, [kind]: view } };
+          otherSettings.set(code, kept);
+          return { kind: 'saved', doc: structuredClone(kept) };
+        },
+        (): PictureResult => ({ kind: 'conflict', doc: structuredClone(settingsOf(code)) }),
+      ),
+
+    copyClientPicture: (code, kind, from, readAt) =>
+      call(
+        'copyClientPicture',
+        (): PictureResult => {
+          if (!device.operatorAuthId()) throw signedOut();
+          const current = settingsOf(code);
+          if ((current.pictures[kind]?.version || null) !== readAt) {
+            return { kind: 'conflict', doc: structuredClone(current) };
+          }
+          // The source is a picture another client stores at that very version: none, or another, is a 400.
+          const source = clients.has(from.code) ? settingsOf(from.code).pictures[kind] : null;
+          if (!source || source.version === '' || source.version !== from.version) {
+            throw new ApiError(400, true);
+          }
+          if (code === DEMO_CODE) {
+            // The demo company's app wears it, at the source's version.
+            held[kind] = { picture: source.address, tick: Number(source.version.slice(1)) };
+            return { kind: 'saved', doc: docNow() };
+          }
+          const kept = { ...current, pictures: { ...current.pictures, [kind]: { ...source } } };
           otherSettings.set(code, kept);
           return { kind: 'saved', doc: structuredClone(kept) };
         },

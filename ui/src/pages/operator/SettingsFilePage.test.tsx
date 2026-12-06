@@ -1,4 +1,6 @@
 import {
+  pictureAddress,
+  picturesOf,
   type ClientSettingsShownReply,
   type ClientSignInMethodsReply,
   type ConfigDoc,
@@ -40,6 +42,7 @@ const storedText = async (api: ReturnType<typeof open>['api']) => {
   return settingsFileOf(
     {
       ...staffPartsOf(staff.setup),
+      pictures: picturesOf(doc, DEMO_CODE),
       settings: doc.config,
       shown: shown.shown,
       signInMethods: methods.methods,
@@ -263,6 +266,7 @@ describe('a client’s settings as a file, for the operator', () => {
         file.unknown.replace('{{key}}', 'logo'),
         file.methodsNone,
         file.twice.replace('{{part}}', words.setup.departments).replace('{{name}}', 'Kho'),
+        file.picture.replace('{{picture}}', words.settings.logo),
       ]);
       expect(screen.queryByRole('table')).toBeNull();
     });
@@ -590,10 +594,337 @@ describe('a client’s settings as a file, for the operator', () => {
               words.setup.positions,
               words.setup.ownTitle,
               words.setup.numberingTitle,
+              words.settings.pictures,
             ),
           ),
         ),
       ).toBeTruthy();
+    });
+
+    describe('the pictures', () => {
+      const png = 'data:image/png;base64,iVBORw0KGgo=';
+      /** Hoa Sen stores a logo; its address as a file names it, and the file of the pictures alone. */
+      async function hoaSenLogo(api: ReturnType<typeof open>['api'], kind: 'logo' = 'logo') {
+        const now = await api.getClientSettings('hoa-sen');
+        const saved = await api.setClientPicture('hoa-sen', kind, png, now.pictures[kind]!.version);
+        const version = saved.kind === 'saved' ? saved.doc.pictures[kind]!.version : '';
+        const named = (address: string | null) =>
+          textFile(settingsFileOf({ pictures: { [kind]: address } }, 'hoa-sen'));
+        return { version, named, address: pictureAddress('hoa-sen', kind, version) };
+      }
+
+      it('A file naming another client’s logo shows both small, Save copies it over the tag read, and nothing is left to compare', async () => {
+        const { api } = open();
+        await screen.findByRole('heading', { level: 2 });
+        const { version, named, address } = await hoaSenLogo(api);
+        const before = (await api.getClientSettings(DEMO_CODE)).pictures.logo!.version;
+
+        await choose(named(address));
+
+        const row = within(await screen.findByRole('table')).getAllByRole('row')[1];
+        const cells = within(row).getAllByRole('cell');
+        expect(cells[0]?.textContent).toBe(words.settings.group.branding.name);
+        expect(cells[1]?.textContent).toBe(words.settings.logo);
+        expect(within(cells[2]).getByRole('img').getAttribute('src')).toContain('data:image');
+        expect(within(cells[3]).getByRole('img').getAttribute('src')).toBe(png);
+        expect(
+          within(screen.getByTestId('save-bar')).getByText(
+            words.settings.dirty
+              .replace('{{count}}', '1')
+              .replace('{{fields}}', `${words.settings.pictures} › ${words.settings.logo}`),
+          ),
+        ).toBeTruthy();
+
+        await userEvent.click(save());
+
+        expect(await screen.findByText(words.settings.savedMark)).toBeTruthy();
+        expect(api.copyClientPicture).toHaveBeenCalledExactlyOnceWith(
+          DEMO_CODE,
+          'logo',
+          { code: 'hoa-sen', version },
+          before,
+        );
+        expect((await api.getClientSettings(DEMO_CODE)).pictures.logo?.version).toBe(version);
+        expect(bar()).toBeNull();
+      });
+
+      it('A null line, a picture the client holds already and a kind left out change nothing and read no other client', async () => {
+        const { api } = open();
+        await screen.findByRole('heading', { level: 2 });
+        const own = (await api.getClientSettings(DEMO_CODE)).pictures.logo!.version;
+        const calls = api.getClientSettings.mock.calls.length;
+
+        await choose(
+          textFile(
+            settingsFileOf(
+              { pictures: { logo: pictureAddress('hoa-sen', 'logo', own), 'app-icon': null } },
+              'hoa-sen',
+            ),
+          ),
+        );
+
+        expect(await screen.findByText(file.same)).toBeTruthy();
+        expect(api.getClientSettings).toHaveBeenCalledTimes(calls);
+      });
+
+      it('A picture changed or removed since the file was taken refuses the file, naming the picture and the client; a client that is gone or moving the same', async () => {
+        const { api } = open();
+        await screen.findByRole('heading', { level: 2 });
+        const { named, address } = await hoaSenLogo(api);
+        const later = await api.getClientSettings('hoa-sen');
+        await api.setClientPicture('hoa-sen', 'logo', null, later.pictures.logo!.version);
+
+        await choose(named(address));
+
+        const said = file.pictureGone
+          .replace('{{picture}}', words.settings.logo)
+          .replace('{{company}}', 'hoa-sen');
+        expect(await screen.findByText(said)).toBeTruthy();
+        expect(screen.queryByRole('table')).toBeNull();
+        expect(screen.queryByTestId('save-bar')).toBeNull();
+
+        await choose(
+          textFile(
+            settingsFileOf(
+              { pictures: { logo: pictureAddress('gone-co', 'logo', 'q4') } },
+              'gone-co',
+            ),
+          ),
+        );
+
+        expect(
+          await screen.findByText(
+            file.pictureGone
+              .replace('{{picture}}', words.settings.logo)
+              .replace('{{company}}', 'gone-co'),
+          ),
+        ).toBeTruthy();
+      });
+
+      it('A client whose read moves (409) is a problem too, and a read that fails otherwise says so with no table', async () => {
+        const { api } = open({
+          override: (spied, original) => {
+            spied.getClientSettings.mockImplementation((code) =>
+              code === 'moving-co'
+                ? Promise.reject(new ApiError(409))
+                : code === 'down-co'
+                  ? Promise.reject(new ApiError(500))
+                  : original.getClientSettings(code),
+            );
+          },
+        });
+        await screen.findByRole('heading', { level: 2 });
+
+        await choose(
+          textFile(
+            settingsFileOf(
+              { pictures: { logo: pictureAddress('moving-co', 'logo', 'q4') } },
+              'moving-co',
+            ),
+          ),
+        );
+        expect(
+          await screen.findByText(
+            file.pictureGone
+              .replace('{{picture}}', words.settings.logo)
+              .replace('{{company}}', 'moving-co'),
+          ),
+        ).toBeTruthy();
+
+        await choose(
+          textFile(
+            settingsFileOf(
+              { pictures: { logo: pictureAddress('down-co', 'logo', 'q4') } },
+              'down-co',
+            ),
+          ),
+        );
+        expect(await screen.findByText(words.common.loadFailed)).toBeTruthy();
+        expect(screen.queryByRole('table')).toBeNull();
+        expect(api.getClientSettings).toHaveBeenCalled();
+      });
+
+      it('A picture copied over a client that stores none, and over a drawn icon, is sent over no tag', async () => {
+        const { api } = open();
+        await screen.findByRole('heading', { level: 2 });
+        const hoaSen = await api.getClientSettings('hoa-sen');
+        const light = await api.setClientPicture('hoa-sen', 'logo-on-colour', png, null);
+        const icon = await api.setClientPicture(
+          'hoa-sen',
+          'app-icon',
+          png,
+          hoaSen.pictures['app-icon']!.version || null,
+        );
+        const addressOf = (done: typeof light, kind: 'logo-on-colour' | 'app-icon') =>
+          pictureAddress(
+            'hoa-sen',
+            kind,
+            done.kind === 'saved' ? done.doc.pictures[kind]!.version : '',
+          );
+
+        await choose(
+          textFile(
+            settingsFileOf(
+              {
+                pictures: {
+                  'logo-on-colour': addressOf(light, 'logo-on-colour'),
+                  'app-icon': addressOf(icon, 'app-icon'),
+                },
+              },
+              'hoa-sen',
+            ),
+          ),
+        );
+        const rows = within(await screen.findByRole('table'))
+          .getAllByRole('row')
+          .slice(1);
+        expect(within(rows[0]).getAllByRole('cell')[2]?.textContent).toBe(file.absent);
+        await userEvent.click(save());
+
+        expect(await screen.findByText(words.settings.savedMark)).toBeTruthy();
+        expect(api.copyClientPicture.mock.calls.map((call) => [call[1], call[3]])).toEqual([
+          ['logo-on-colour', null],
+          ['app-icon', null],
+        ]);
+      });
+
+      it('A failed read of a file chosen before is dropped as a newer one is', async () => {
+        let fail: (error: unknown) => void = () => undefined;
+        open({
+          override: (spied, original) => {
+            spied.getClientSettings.mockImplementation((code) =>
+              code === 'slow-co'
+                ? new Promise<ConfigDoc>((_, reject) => {
+                    fail = reject;
+                  })
+                : original.getClientSettings(code),
+            );
+          },
+        });
+        await screen.findByRole('heading', { level: 2 });
+        await choose(
+          textFile(
+            settingsFileOf(
+              { pictures: { logo: pictureAddress('slow-co', 'logo', 'q4') } },
+              'slow-co',
+            ),
+          ),
+        );
+        await choose(demoFile({ name: 'Hoa Sen Mới' }));
+        expect(await screen.findByRole('table')).toBeTruthy();
+
+        fail(new ApiError(500));
+
+        await waitFor(() => expect(screen.queryByText(words.common.loadFailed)).toBeNull());
+        expect(screen.getByRole('table')).toBeTruthy();
+      });
+
+      it('A 401 on a client’s read opens the prompt', async () => {
+        open({
+          override: (spied, original) => {
+            spied.getClientSettings.mockImplementation((code) =>
+              code === 'moving-co'
+                ? Promise.reject(new ApiError(401))
+                : original.getClientSettings(code),
+            );
+          },
+        });
+        await screen.findByRole('heading', { level: 2 });
+
+        await choose(
+          textFile(
+            settingsFileOf(
+              { pictures: { logo: pictureAddress('moving-co', 'logo', 'q4') } },
+              'moving-co',
+            ),
+          ),
+        );
+
+        expect(await screen.findByRole('dialog', { name: words.passkey.endedTitle })).toBeTruthy();
+      });
+
+      it('A newer choice wins over a read of the clients still coming', async () => {
+        let release: (doc: ConfigDoc) => void = () => undefined;
+        const { api } = open({
+          override: (spied, original) => {
+            spied.getClientSettings.mockImplementation((code) =>
+              code === 'slow-co'
+                ? new Promise<ConfigDoc>((resolve) => {
+                    release = resolve;
+                  })
+                : original.getClientSettings(code),
+            );
+          },
+        });
+        await screen.findByRole('heading', { level: 2 });
+        const logo = pictureAddress('slow-co', 'logo', 'q4');
+
+        await choose(textFile(settingsFileOf({ pictures: { logo } }, 'slow-co')));
+        await choose(demoFile({ name: 'Hoa Sen Mới' }));
+        expect(await screen.findByRole('table')).toBeTruthy();
+        release(await api.getClientSettings('hoa-sen'));
+
+        await waitFor(() => expect(screen.getAllByRole('row').length).toBeGreaterThan(1));
+        expect(screen.queryByText(words.settings.logo)).toBeNull();
+      });
+
+      it('A 400 at the copy stops there as the server’s refusal, reads the clients again and names the picture that is gone; the file is kept', async () => {
+        const { api } = open({
+          override: (spied) => {
+            spied.copyClientPicture.mockRejectedValueOnce(new ApiError(400));
+          },
+        });
+        await screen.findByRole('heading', { level: 2 });
+        const { named, address } = await hoaSenLogo(api);
+        await choose(named(address));
+        await screen.findByTestId('save-bar');
+        const later = await api.getClientSettings('hoa-sen');
+        await api.setClientPicture('hoa-sen', 'logo', null, later.pictures.logo!.version);
+
+        await userEvent.click(save());
+
+        expect(
+          await screen.findByText(file.stoppedRefused.replace('{{part}}', words.settings.pictures)),
+        ).toBeTruthy();
+        expect(
+          await screen.findByText(
+            file.pictureGone
+              .replace('{{picture}}', words.settings.logo)
+              .replace('{{company}}', 'hoa-sen'),
+          ),
+        ).toBeTruthy();
+      });
+
+      it('A conflict at a copy stops there, saying the pictures were not saved; the pictures come after the settings and before the staff setup', async () => {
+        const { api } = open({
+          override: (spied, original) => {
+            spied.copyClientPicture.mockImplementationOnce(async (code, kind, from, version) => {
+              await original.setClientPicture(code, kind, png.replace('Kg', 'KgAA'), version);
+              return original.copyClientPicture(code, kind, from, version);
+            });
+          },
+        });
+        await screen.findByRole('heading', { level: 2 });
+        const { address } = await hoaSenLogo(api);
+        await choose(
+          textFile(
+            settingsFileOf(
+              { settings: { ...DEMO_CONFIG, name: 'Hoa Sen Mới' }, pictures: { logo: address } },
+              'hoa-sen',
+            ),
+          ),
+        );
+        await screen.findByTestId('save-bar');
+
+        await userEvent.click(save());
+
+        expect(
+          await screen.findByText(
+            `${file.savedParts.replace('{{saved}}', settingsName)} ${file.stoppedConflict.replace('{{part}}', words.settings.pictures)}`,
+          ),
+        ).toBeTruthy();
+        expect(api.setClientSettings).toHaveBeenCalledOnce();
+      });
     });
 
     it('A file that holds one part alone shows that part’s rows, a tick as Yes or No', async () => {

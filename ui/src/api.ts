@@ -923,6 +923,26 @@ export function createApi({
       return { kind: 'saved', doc: await read(response, configDocSchema) };
     },
 
+    /** The operator's copy of another client's stored picture into a client, inside credo: the picture of this kind that `from.code` holds at `from.version`, saved over the tag read here (null where none is stored); a moved tag is a conflict, a source that changed or is gone a 400. */
+    async copyClientPicture(
+      code: string,
+      kind: PictureKind,
+      from: { code: string; version: string },
+      version: string | null,
+    ): Promise<PictureResult> {
+      const response = await send(
+        'PUT',
+        clientPictureRoute(code, kind),
+        { from, version },
+        'operator',
+      );
+      if (response.status === 409) {
+        return { kind: 'conflict', doc: await currentOf(response, configDocSchema) };
+      }
+      if (!response.ok) throw new ApiError(response.status);
+      return { kind: 'saved', doc: await read(response, configDocSchema) };
+    },
+
     /** Every client on this stack, newest first, as the operator is shown them. */
     async listClients(): Promise<ClientListItem[]> {
       const response = await send('GET', ROUTES.operatorClients, undefined, 'operator');
