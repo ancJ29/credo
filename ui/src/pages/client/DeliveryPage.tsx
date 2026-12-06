@@ -10,12 +10,12 @@ import {
   CancelPanel,
   CustomerBlock,
   LinesTable,
-  type Outcome,
   OutcomeAlert,
   ProofPhoto,
 } from '../../parts/OrderParts';
 import { useMoney } from '../../number';
-import { type PageProps, refusal, useLoad } from '../../page';
+import { type PageProps, useLoad } from '../../page';
+import { useSave } from '../../useSave';
 import { ICON_SIZES, TYPE } from '../../design-system/tokens';
 import { ActionButton } from '../../components/atoms/ActionButton';
 import { CopyFailed } from '../../parts/CopyAge';
@@ -48,36 +48,30 @@ export function DeliveryPage(page: PageProps) {
   const phone = usePhone();
   // A pull from the page's top reads the request again with what is drawn kept, while the page is read.
   const pulling = usePullMark(loaded.check, phone, t('common.copyRefresh'));
-  const [outcome, setOutcome] = useState<Outcome<DeliveryDoc>>(null);
-  const [busy, setBusy] = useState(false);
+  const { busy, outcome, run, clear } = useSave<DeliveryDoc>(page);
   const [cancelled, setCancelled] = useState(false);
   const doc = loaded.data;
 
   async function cancel(version: string) {
-    setBusy(true);
-    setOutcome(null);
-    try {
-      const result = await api.cancelDelivery(day, id, { version });
-      if (result.kind === 'done') {
-        loaded.put(result.doc);
-        setCancelled(true);
-      } else setOutcome({ kind: 'conflict', current: result.current });
-    } catch (error) {
-      refusal(error, page);
-      setOutcome({ kind: 'failed' });
+    const result = await run(() => api.cancelDelivery(day, id, { version }));
+    if (result) {
+      loaded.put(result.doc);
+      setCancelled(true);
     }
-    setBusy(false);
   }
 
   /** Their newer record is shown, or read again when the answer held none. */
   function showTheirs(current: DeliveryDoc | null) {
-    setOutcome(null);
+    clear();
     if (current === null) loaded.reload();
     else loaded.put(current);
   }
 
   // The call under the card, where the customer has a number; a phone's row alone.
   const call = doc ? callHref(textOf(doc.request.customer.extra['phone'])) : undefined;
+  const proof = doc?.request.state === 'delivered' && (
+    <ProofPhoto page={page} day={doc.request.day} id={doc.request.id} fold={phone} />
+  );
   const quick: QuickAct[] = call
     ? [
         {
@@ -130,37 +124,41 @@ export function DeliveryPage(page: PageProps) {
           {phone ? (
             <>
               {quick.length > 0 && <QuickActs label={t('orders.requestActs')} acts={quick} />}
-              <SectionCard fold bare title={t('orders.driver')}>
-                <DetailField label={t('orders.driver')} value={doc.request.driver.name} />
-                <GroupedList
-                  groups={[
-                    {
-                      key: 'order',
-                      rows: [
-                        {
-                          key: doc.request.order.id,
-                          name: t('orders.fromOrder'),
-                          line: doc.request.order.number,
-                          onOpen: () =>
-                            void navigate(
-                              `/orders/${doc.request.order.day}/${doc.request.order.id}`,
-                            ),
-                        },
-                      ],
-                    },
-                  ]}
-                />
-              </SectionCard>
-              <SectionCard fold title={t('orders.customer')} line={doc.request.customer.name}>
-                <CustomerBlock customer={doc.request.customer} />
-              </SectionCard>
-              <SectionCard
-                fold
-                title={t('orders.lines')}
-                line={t('orders.collect', { total: money(doc.request.total) })}
-              >
-                <LinesTable lines={doc.request.lines} total={doc.request.total} />
-              </SectionCard>
+              {/* One ruled list: the register's rows hold no gap between them. */}
+              <Stack gap={0}>
+                <SectionCard fold bare title={t('orders.driver')}>
+                  <DetailField label={t('orders.driver')} value={doc.request.driver.name} />
+                  <GroupedList
+                    groups={[
+                      {
+                        key: 'order',
+                        rows: [
+                          {
+                            key: doc.request.order.id,
+                            name: t('orders.fromOrder'),
+                            line: doc.request.order.number,
+                            onOpen: () =>
+                              void navigate(
+                                `/orders/${doc.request.order.day}/${doc.request.order.id}`,
+                              ),
+                          },
+                        ],
+                      },
+                    ]}
+                  />
+                </SectionCard>
+                <SectionCard fold title={t('orders.customer')} line={doc.request.customer.name}>
+                  <CustomerBlock customer={doc.request.customer} />
+                </SectionCard>
+                <SectionCard
+                  fold
+                  title={t('orders.lines')}
+                  line={t('orders.collect', { total: money(doc.request.total) })}
+                >
+                  <LinesTable lines={doc.request.lines} total={doc.request.total} />
+                </SectionCard>
+                {proof}
+              </Stack>
             </>
           ) : (
             <>
@@ -186,9 +184,7 @@ export function DeliveryPage(page: PageProps) {
               </Text>
             </>
           )}
-          {doc.request.state === 'delivered' && (
-            <ProofPhoto page={page} day={doc.request.day} id={doc.request.id} fold={phone} />
-          )}
+          {!phone && proof}
           {doc.request.state === 'waiting' && can(page.user, 'orders.canEdit') && (
             <CancelPanel
               title={t('orders.cancelRequest')}

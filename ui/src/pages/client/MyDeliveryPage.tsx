@@ -7,7 +7,8 @@ import { shownDay } from '../../day';
 import { Loaded } from '../../frame/Loaded';
 import { CustomerBlock, LinesTable, ProofPhoto } from '../../parts/OrderParts';
 import { useMoney } from '../../number';
-import { type PageProps, refusal, useLoad } from '../../page';
+import { type PageProps, useLoad } from '../../page';
+import { useSave } from '../../useSave';
 import { WEIGHTS } from '../../design-system/tokens';
 import { ActionButton } from '../../components/atoms/ActionButton';
 import { CopyFailed } from '../../parts/CopyAge';
@@ -37,8 +38,8 @@ export function MyDeliveryPage(page: PageProps) {
   const language = i18n.language as Language;
   /** The photo as it will be sent: made small, kept until it is sent. */
   const [photo, setPhoto] = useState<string | null>(null);
-  const [problem, setProblem] = useState<'unusable' | 'failed' | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<'unusable' | null>(null);
+  const { busy, outcome, run } = useSave<never>(page);
   const camera = useRef<HTMLInputElement>(null);
   const doc = loaded.data;
 
@@ -53,27 +54,23 @@ export function MyDeliveryPage(page: PageProps) {
   }
 
   async function send(version: string) {
-    setBusy(true);
     setProblem(null);
-    try {
+    // A newer record is not this save's conflict: the page shows it and drops the photo, whichever call met it.
+    const sent = await run(async () => {
       // The photo first: an address is asked for, the picture goes to it, then the request is marked
       // delivered. A stop between leaves the request waiting, and Send again asks afresh.
       const asked = await api.askPhotoAddress(day, id, photoAddressRequestOf(photo!));
-      let result;
-      if (asked.kind === 'address') {
-        await api.putPhoto(asked.url, photo!);
-        result = await api.deliver(day, id, { version });
-      } else result = asked;
-      if (result.kind === 'done') loaded.put(result.doc);
-      else if (result.current) loaded.put(result.current);
-      else loaded.reload();
-      // Sent, or refused because the request is no longer waiting: the photo is not needed now.
-      setPhoto(null);
-    } catch (error) {
-      refusal(error, page);
-      setProblem('failed');
-    }
-    setBusy(false);
+      if (asked.kind === 'conflict') return { kind: 'moved' as const, current: asked.current };
+      await api.putPhoto(asked.url, photo!);
+      const result = await api.deliver(day, id, { version });
+      return result.kind === 'done' ? result : { kind: 'moved' as const, current: result.current };
+    });
+    if (sent === null) return;
+    if (sent.kind === 'done') loaded.put(sent.doc);
+    else if (sent.current) loaded.put(sent.current);
+    else loaded.reload();
+    // Sent, or refused because the request is no longer waiting: the photo is not needed now.
+    setPhoto(null);
   }
 
   return (
@@ -140,7 +137,7 @@ export function MyDeliveryPage(page: PageProps) {
               {problem === 'unusable' && (
                 <FormMessage kind="error">{t('myDeliveries.unusable')}</FormMessage>
               )}
-              {problem === 'failed' && (
+              {outcome !== null && (
                 <FormMessage kind="error">{t('myDeliveries.sendFailed')}</FormMessage>
               )}
               {photo === null ? (

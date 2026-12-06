@@ -77,7 +77,7 @@ export function LinesTable({ lines, total }: { lines: readonly OrderLine[]; tota
 /** What a write left: the save hook's, kept here for the pages that read it. */
 export type { Outcome } from '../useSave';
 
-/** The cancel an order and a request both draw, asked once. On a phone it is the page's danger zone, folded at the page's end: its one red row says the act and why, and a press opens a bottom sheet that asks once (the confirm in the danger tone, "Keep" beside it); the sheet closes as the main is pressed and the page says the outcome. From 768 it is a card with the ask under its text: the act, then the confirm and "Keep". */
+/** The cancel an order and a request both draw, asked once. On a phone it is the page's danger zone, folded at the page's end: its one red row says the act and why, and a press opens a bottom sheet that asks once (the confirm in the danger tone, "Keep" beside it); the sheet stays up, its main running, until the outcome is in, and the page says it. From 768 it is a card with the ask under its text: the act, then the confirm and "Keep". */
 export function CancelPanel({
   title,
   text,
@@ -94,6 +94,8 @@ export function CancelPanel({
   const { t } = useTranslation();
   const phone = usePhone();
   const [asking, setAsking] = useState(false);
+  // The sheet pressed to cancel stays up, its main running, until the outcome is in.
+  const [sent, setSent] = useState(false);
   if (phone) {
     return (
       <>
@@ -104,12 +106,15 @@ export function CancelPanel({
               title,
               line: text,
               icon: <IconCircleX size={ICON_SIZES.field} />,
-              onAct: () => setAsking(true),
+              onAct: () => {
+                setSent(false);
+                setAsking(true);
+              },
             },
           ]}
         />
         <Dialog
-          opened={asking}
+          opened={asking && (!sent || busy)}
           onClose={() => setAsking(false)}
           title={title}
           sheet
@@ -118,7 +123,7 @@ export function CancelPanel({
             main: {
               label: confirm,
               onClick: () => {
-                setAsking(false);
+                setSent(true);
                 onCancel();
               },
               busy,
@@ -325,7 +330,12 @@ export function ProofPhoto({
   );
   const [missing, setMissing] = useState(false);
   return (
-    <SectionCard record fold={fold ? true : undefined} title={t('orders.proofTitle')}>
+    <SectionCard
+      record
+      fold={fold ? true : undefined}
+      title={t('orders.proofTitle')}
+      line={fold ? t('orders.proofLine') : undefined}
+    >
       <Loaded status={loaded.status} onRetry={loaded.reload}>
         {loaded.data &&
           (missing ? (
