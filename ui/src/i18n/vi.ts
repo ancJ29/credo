@@ -193,6 +193,8 @@ export const vi: Dictionary = {
       fieldKey: '“{{key}}” không phải khóa mà trường thông tin tùy chỉnh mới được dùng.',
       storedTwice:
         '{{part}}: công ty đang có hai mục cùng tên “{{name}}” nên tệp không biết là mục nào. Hãy đổi tên một mục, ở cả hai ngôn ngữ, trong phần thiết lập nhân viên của công ty trước.',
+      heldTwice:
+        '{{part}}: công ty đang có hai mục cùng tên “{{name}}”. Hãy đổi tên một mục, ở cả hai ngôn ngữ, trong phần thiết lập nhân viên của công ty rồi chọn lại tệp.',
       fieldsMost:
         'Trường thông tin tùy chỉnh: với tệp này công ty sẽ có {{count}} trường, tối đa là {{max}}.',
       absent: 'Chưa có',

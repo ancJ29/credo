@@ -195,6 +195,8 @@ export const en = {
       fieldKey: '“{{key}}” is not a key a new custom field may take.',
       storedTwice:
         '{{part}}: this company has two entries called “{{name}}”, so the file can’t tell which it means. Rename one of them, in both languages, on the company’s staff setup first.',
+      heldTwice:
+        '{{part}}: this company has two entries called “{{name}}”. Rename one of them, in both languages, on the company’s staff setup, then choose the file again.',
       fieldsMost:
         'Custom fields: with this file the company would have {{count}}, and the most is {{max}}.',
       absent: 'Not there yet',

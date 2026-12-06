@@ -687,11 +687,14 @@ describe('the staff parts of a stored setup, and a file merged into it', () => {
       mergeStaff({ departments: [unit('Kho'), unit('Xe')], positions: [unit('Lái')] }, twice)
         .heldTwice,
     ).toEqual([
-      { part: 'departments', name: 'Kho' },
-      { part: 'positions', name: 'Lái' },
+      { part: 'departments', name: 'Kho', inFile: true },
+      { part: 'positions', name: 'Lái', inFile: true },
     ]);
-    // A name the file does not carry, or a part it does not hold, is not a problem of the file.
-    expect(mergeStaff({ departments: [unit('Xe')] }, twice).heldTwice).toEqual([]);
+    // A stored duplicate the file does not name is named too (the save's schema refuses it), marked as not in the file.
+    expect(mergeStaff({ departments: [unit('Xe')] }, twice).heldTwice).toEqual([
+      { part: 'departments', name: 'Kho', inFile: false },
+    ]);
+    // A part the file does not hold is not saved, so not read.
     expect(mergeStaff({}, twice).heldTwice).toEqual([]);
   });
 

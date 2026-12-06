@@ -176,7 +176,8 @@ function problemLine(t: TFunction, problem: SettingsFileProblem | { kind: 'tooBi
     case 'fieldKey':
       return t('settings.file.fieldKey', { key: problem.key });
     case 'storedTwice':
-      return t('settings.file.storedTwice', {
+    case 'heldTwice':
+      return t(`settings.file.${problem.kind}`, {
         part: partName(t, problem.part),
         name: problem.name,
       });
