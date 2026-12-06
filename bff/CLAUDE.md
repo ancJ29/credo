@@ -12,12 +12,13 @@ section per claim.
   someone may do a thing is decided here, on every call, and the UI's display is never the guard.
 - **A name, bound, status meaning or wire shape belongs in `shared/`**, imported, never declared
   here a second time.
-- **A client's own difference is not coded here:** data a client owns goes in `extra`, which this
-  package stores untouched ([the memo](../docs/memo/extra.md)).
+- **A client's own difference is not coded here:** data a client owns goes in `extra`; what the BFF
+  does and does not read of it is [the memo](../docs/memo/extra.md)'s.
 - **Storage is reached only through the client `bff/src/server.ts`'s `buildBff` makes;** there is
   no `fetch` anywhere in `bff/src`, and a route never builds its own. A company's routes read and
   write only through `request.storage`, the company's client `resolveTenant` makes with
-  `bff/src/records/records.ts`'s `tenantStorage`; a route module is handed no whole client.
+  `bff/src/records/records.ts`'s `tenantStorage`; which route files hold the whole client is
+  [the memo](../docs/memo/bff.md#the-tenant-prefix-is-this-packages-alone-and-the-store-does-not-enforce-it)'s.
 
 ## The directories of `bff/src`
 
@@ -28,7 +29,7 @@ directory not on this list is not a directory, and a file with no sentence stays
 is no `index.ts` in any of them, and no directory for configuration, connections or middleware: each
 was measured and has one file or two.
 
-- **`routes/`**: the routes and the authorisation of them, mostly one kind of record's and four the operator's, a `register*Routes`
+- **`routes/`**: the routes and the authorisation of them, one kind of record's each or the operator's (which files: [the code's layout](../docs/memo/bff-code.md)), a `register*Routes`
   function `buildApp` registers (`bff/src/routes/staff.ts`'s `registerStaffRoutes`), with the
   test of each beside it.
 - **`records/`**: the reads and writes of a record kind, with no route in it
