@@ -95,14 +95,6 @@
     "file": "ridge-copy.test.ts",
     "ms": 3123
   },
-  "7fb40e2bf2fb0bec": {
-    "file": "ridge-remake-local.test.ts",
-    "ms": 156500
-  },
-  "8f0e39ce5f566bc1": {
-    "file": "ridge-remake.test.ts",
-    "ms": 304917
-  },
   "faef9914a638fb6b": {
     "file": "ridge-root-password.test.ts",
     "ms": 39509

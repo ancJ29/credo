@@ -31,7 +31,6 @@ If you only want to do a task and see what happens, [the operator guide](../docs
 | ridge made again from `main`, and its workflow turned on (with `CREDO_DOMAIN` and `CREDO_CERTIFICATE_ARN` in the environment where ridge had a domain; a new box stops at the check until its photo store's file is written) | `ops/remake.sh ridge`, then `ops/operator.sh ridge` ([ridge down and back](#ridge-down-and-back), [the photo store's file](#the-photo-stores-file)) | about 15 minutes |
 | ridge's box put to sleep or woken at any hour, by hand | `ops/night.sh ridge stop`, then `ops/night.sh ridge start` ([ridge asleep at night](#ridge-asleep-at-night)) | about 2 minutes each |
 | the nightly sleep switched on or off for ridge (22:00 to 9:00 +07) | `ops/stack.sh env ridge --night on` (or `off`), then a release ([ridge asleep at night](#ridge-asleep-at-night)) | about 5 minutes, then a press of `ci` |
-| the six demo copies remade and filled with 21 days | `ops/demo-remake.sh ridge` ([the demo copies](#the-demo-copies)) | about 10 minutes, up to 15 |
 | a demo copy's root, given a new password | `ops/root-password.sh ridge <code>…` ([the root password](#the-demo-copies-root-password)) | about a minute, plus the typing |
 | the password of the walks page and the docs site, set or changed (run in `pre-merge`'s worktree; it writes only `ops/site-password.sha256`, which the machine then commits there, checks, moves `main` over and hands you the push for; the push publishes the two pages and runs no app checks) | `cd <the credo root>/pre-merge && bash ops/site-password.sh` ([the site's password](#the-sites-password)) | under a minute, plus the typing |
 | your own preview of a walks page built here | `ops/walks-preview.sh [<built folder>]` ([previews](#previews-on-cloudflare-pages)) | about 2 minutes |
@@ -69,7 +68,7 @@ Use this when you are about to run any script here: it lists what to hold first,
 3. Have `jq`, `ssh`, and `gh` logged in with rights on the repository (`stack.sh env` needs them).
    - `check.sh` also needs Bruno CLI 4.2.0: `npm install -g --ignore-scripts @usebruno/cli@4.2.0`.
 4. With ridge's night on, between 22:00 and 9:00 (+07) its box sleeps, and every script here that reaches the box
-   (`release.sh`, `app.sh`, `check.sh`, `keys.sh`, `demo-remake.sh`, `root-password.sh`, `tunnel.sh`,
+   (`release.sh`, `app.sh`, `check.sh`, `keys.sh`, `root-password.sh`, `tunnel.sh`,
    `drill.sh`, `restore.sh`, `company-restore.sh`, `operator.sh`) reads it only as "the box does not answer through
    the endpoint". Run `ops/night.sh ridge start` first ([ridge asleep at night](#ridge-asleep-at-night)); only the
    deploy job does it by itself.
@@ -93,7 +92,7 @@ environment's name. `app.sh` and `keys.sh` write it into the function's `BODY_EN
 `index.html` it sends. A `BODY_ENCODING=on` or `off` in the run's own environment wins, for one deploy (readable calls
 in devtools); `check.sh` reads the function's value back against its own `body_encoding_of` and is red on an `off`
 until a plain deploy puts `on` back, unless the check is run with the same `BODY_ENCODING`. What the encoding is:
-[the BFF's memo](../docs/memo/bff.md#on-production-every-call-is-one-sealed-post-and-a-plain-call-is-refused).
+[the BFF's memo](../docs/memo/bff.md#on-every-deployed-environment-every-call-is-one-sealed-post-and-a-plain-call-is-refused).
 
 | Script | On production | Why |
 | --- | --- | --- |
@@ -111,7 +110,6 @@ until a plain deploy puts `on` back, unless the check is run with the same `BODY
 | `ops/destroy.sh` | refuses | it deletes by name in an account that holds other stacks, a client's among them; it destroys ridge alone |
 | `ops/remake.sh` | refuses | it makes the stack, ships and turns workflows on for ridge alone |
 | `ops/night.sh` | refuses | it stops and starts ridge's boxes alone: a client's own stack is never put to sleep by it |
-| `ops/demo-remake.sh` | refuses | it deletes and refills ridge's six demo copies alone; a client's own stack is the console's |
 
 `ops/walks-preview.sh` and `ops/pages-preview.sh` are not credo's environment: they send a folder to
 Cloudflare Pages and refuse that service's own production branch. `ops/legacy-capture.sh` writes
@@ -493,8 +491,8 @@ What each log's last lines read:
   the operator's command, a line that the address may be new, then `== green` and `== exit 0`. A stop reads
   `== stopped at step <n>/<total>, ops/<script> (exit <code>). No later step ran and the workflows stay off.`
 
-Ridge is empty after the remake. This command does not re-make the demo copies, and the records are gone with
-the disk. The app's address may be new, and a DNS record that points at the old one is repointed by hand.
+Ridge is empty after the remake. Nothing makes the demo copies again, and the records are gone with
+the disk; empty clients are made at `/operator`. The app's address may be new, and a DNS record that points at the old one is repointed by hand.
 The address lane's two settings, `CREDO_DOMAIN` and `CREDO_CERTIFICATE_ARN`, are read by `ops/stack.sh` from your
 environment and passed through unchanged; a stack made fresh after the destroy holds neither, so without them the
 new distribution answers only at CloudFront's own name, and each company's address and the operator's passkeys
@@ -522,35 +520,18 @@ client's own stack is the console's. The why is
      naming no commit of main.
    - **error: the run stopped:** the lines above name the roots set and the roots not reached; those
      keep their old password. Run it again for the same codes.
-   - **<code> is not on this service:** that copy was never made (`ops/demo-remake.sh ridge` makes all six); nothing was written.
+   - **<code> is not on this service:** that copy is not on ridge; nothing was written.
    - **the new password is in this log:** redact the log; nothing to replace.
 
 ## The demo copies
 
-Use this when the six demo copies must be made again from nothing: it deletes them and fills them anew.
-
 The six demo copies on ridge (two invented companies, three copies each, the codes in
-`scripts/src/demo/mapping.ts`) are made by one command, never made by hand in the console. It makes the six
-under their partners' passwords and fills them with 21 days ending yesterday on a store of this Mac's own, then
-deletes each copy on ridge to zero records and copies it there whole, one at a time.
-Once, from a terminal; it takes about 10 minutes (up to 15) plus your typing, and it refuses GitHub's job.
-
-1. On a ridge with no operator yet, first `ops/operator.sh ridge` ([the operator](#the-operator)); the
-   remake itself needs no operator. Use a worktree at `main` with `pnpm install` done and Go on PATH (it
-   builds the store on this Mac).
-2. Run it, then type one password for each partner (`p1`, `p2`, then yours), each twice, and `remake ridge` when
-   it lists the six copies. A password is never shown, logged or kept.
-
-   The command to paste is in [the operator guide, "Remake the six demo copies"](../docs/operator-guide.md#remake-the-six-demo-copies).
-
-3. Read the log: it ends on `the 6 demo copies on ridge are remade`, each copy compared at 0 differ after its
-   copy. A line `== refused: <why>` (exit 2) means nothing was deleted, a store on this Mac that did not start
-   or a fill that stopped there included. A red after the first delete (exit 1), such as a dropped tunnel:
-   run `ops/demo-remake.sh ridge --go-on`, which asks nothing, starts the store this Mac kept for it again and
-   copies only what differs; or the same command again, whole, which asks the passwords and fills anew. A copy
-   cut off mid-copy stays unreachable until a run ends equal.
-4. Send each partner their link and password by your own channel. `/operator` is where you sign in
-   to see the copies, not where they are made.
+`scripts/src/demo/mapping.ts`) were made once, under their partners' passwords, and keep their records as last
+written; no script or job fills or remakes them, and no day is added. Partners still sign in to them, and
+`ops/root-password.sh` ([the root password](#the-demo-copies-root-password)) and `ops/company-restore.sh`
+([restoring the records](#restoring-the-records)) still act on them. After a destroy they are gone with the records,
+and nothing makes them again: the operator makes empty clients at `/operator`. Demo data is made on a local stack
+alone (`pnpm local up`, `pnpm stack`, `pnpm demo`), never on ridge.
 
 ## The site's password
 

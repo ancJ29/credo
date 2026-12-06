@@ -8,7 +8,7 @@ import { PageState } from '../../components/organisms/PageState';
 import { companyAddress } from '../../companyGroups';
 import { Loaded } from '../../frame/Loaded';
 import type { Api } from '../../api';
-import { useLoad, type OperatorPageProps } from '../../page';
+import { refusal, useLoad, type OperatorPageProps } from '../../page';
 import { StaffForm } from '../../parts/StaffSettings';
 import { useSave } from '../../useSave';
 
@@ -43,8 +43,9 @@ function ClientStaffSetupForm({ api, client, first, onSignedOut }: FormProps) {
       setDoc(await api.getClientStaffSetup(client.code));
       save.clear();
       setSaid(null);
-    } catch {
-      // The read failed: the conflict stays said, and Reload can be tried again.
+    } catch (error) {
+      // A 401 signs out; any other failure leaves the conflict said, and Reload can be tried again.
+      refusal(error, { onSignedOut });
     }
   }
 

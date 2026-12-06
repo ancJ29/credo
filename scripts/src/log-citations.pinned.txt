@@ -31,7 +31,6 @@ docs/open-items.md	logs/20261107-233422-clerk-add-records-step7-whole-check.log
 docs/open-items.md	logs/20261108-120141-money-defects-step1-bff-gate.log
 docs/open-items.md	logs/20261108-1205-money-defects-clients-delete-alone.log
 docs/open-items.md	logs/20261108-1214-github-reds-run-42380906824.failed.txt
-docs/open-items.md	logs/20261108-1214-github-reds-run-42426192862.failed.txt
 docs/open-items.md	logs/20261108-1715-ridge-box-fence-receipt.log
 docs/open-items.md	logs/20261108-1809-ridge-access-log-read.log
 docs/plans/2026-10-28-ridge-app.md	logs/2026-10-28-205251-stack-ridge.log
