@@ -140,4 +140,6 @@ a spinner to stay on any particular screen.
 **A no** means a cache may be adopted on a judgement call instead, and the second home for client
 state (the URL and the device) stops being the whole list.
 
-> **Last amended** 2026-12-06, from the memo review of the code.
+> **Last amended** 2026-12-06, from the memo review of the code; section 3's one cache and its "no third way" stand
+> on the human's words "all yes" to the week's review of 2026-12-03 (R20), and "1 yes" of 2026-12-06 to keeping that
+> rule as written.
