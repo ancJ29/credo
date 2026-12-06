@@ -2386,7 +2386,8 @@ describe('Gallery', () => {
   });
 
   it('the side list: a group and a kind folded stay folded when the list is hidden and shown again', async () => {
-    open(`${BASE}/atoms/field-label`);
+    // Opened on a part outside both folds: the open part's own group and kind never fold shut.
+    open(`${BASE}/foundations/values`);
     const folded = (name: string) =>
       list().getByRole('button', { name }).getAttribute('aria-expanded');
 
@@ -2805,7 +2806,7 @@ describe('Gallery', () => {
       open(`${BASE}/${slugOf(entry.group)}/${slugOf(entry.name)}`);
       const link = about().getByRole('link', { name: entry.instead });
       expect(link.getAttribute('href')).toBe(
-        `${BASE}/${slugOf(target!.group)}/${slugOf(target!.name)}`,
+        `${BASE}/${slugOf(target!.group)}/${slugOf(target!.name)}?language=vi&theme=steel`,
       );
       cleanup();
     }
@@ -4245,7 +4246,8 @@ describe('Gallery', () => {
       const box = () => list().getByRole('textbox', { name: 'Search the parts' });
       const total = list().getAllByRole('link').length;
 
-      await user.click(list().getByRole('button', { name: 'Atoms' }));
+      // A fold the person closed, not the open part's own: that one never folds shut.
+      await user.click(list().getByRole('button', { name: 'Molecules' }));
       await user.type(box(), 'PassKey');
       const kept = pagesOf('passkey');
       expect(kept.length).toBeGreaterThan(0);
@@ -4273,7 +4275,7 @@ describe('Gallery', () => {
       // An empty box gives today's list, the folds as they were.
       await user.clear(box());
       expect(list().queryByRole('status')).toBeNull();
-      expect(list().getByRole('button', { name: 'Atoms' }).getAttribute('aria-expanded')).toBe(
+      expect(list().getByRole('button', { name: 'Molecules' }).getAttribute('aria-expanded')).toBe(
         'false',
       );
       expect(list().getByRole('link', { name: 'DoorCard' })).toBeDefined();
