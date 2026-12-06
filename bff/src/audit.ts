@@ -31,7 +31,7 @@ export const personOf = (who: { employeeId?: string | null; name: string }) => (
 
 /** What a client reads as the one who made an operator's change, never the operator's name (the
  * human, 2026-12-06: "display as `system` on activity log"). */
-export const SYSTEM = 'system';
+const SYSTEM = 'system';
 
 /** An operator signed in: the actor keeps which operator it was (credo's own trace), the `by` the
  * client reads is `system`. */
