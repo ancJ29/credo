@@ -422,6 +422,38 @@ describe('Settings › Staff', () => {
     expect(api.getStaffSetup).toHaveBeenCalledTimes(2);
   });
 
+  it('A second save in the same visit goes out on the version the first one made, with no conflict between them', async () => {
+    const { api } = openApp(PATH);
+    await title();
+    await user.type((await opened('Kho')).getByRole('textbox', { name: /^Name/ }), '!');
+    await user.click(save());
+    expect(await screen.findByText(words.setup.saved)).toBeTruthy();
+    const { version } = await api.getStaffSetup();
+
+    await user.type((await opened('Kho!')).getByRole('textbox', { name: /^Name/ }), '?');
+    await user.click(save());
+
+    await waitFor(() => expect(api.saveStaffSetup).toHaveBeenCalledTimes(2));
+    expect(vi.mocked(api.saveStaffSetup).mock.calls[1]?.[1]).toBe(version);
+    expect(screen.queryByText(words.setup.conflict)).toBeNull();
+  });
+
+  it('A closed row whose name another row of its kind holds says so in its note, so the root sees which to rename', async () => {
+    openApp(PATH);
+    await title();
+    await user.click(screen.getByRole('button', { name: words.setup.add }));
+    const fresh = within(screen.getByRole('group', { name: edit(words.setup.newDepartment) }));
+    await user.type(fresh.getByRole('textbox', { name: /^Name/ }), 'Kho');
+    // the open row says it in its box, the closed one holding the name first in its note
+    expect(screen.getAllByText(words.setup.nameTakenDepartment)).toHaveLength(2);
+    const [held] = screen.getAllByRole('button', { name: edit('Kho') });
+    await user.click(held);
+    await user.click(held);
+    // both rows closed: each says it in its note
+    expect(screen.queryByRole('group', { name: edit('Kho') })).toBeNull();
+    expect(screen.getAllByText(words.setup.nameTakenDepartment)).toHaveLength(2);
+  });
+
   it('A save that fails says so and keeps what was typed', async () => {
     openApp(PATH, { cue: 'saveStaffSetup:503' });
     await title();
