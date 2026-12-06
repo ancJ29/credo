@@ -5,6 +5,7 @@ import {
   MAX_LOGO_BYTES,
   type PictureKind,
   type Pictures,
+  type SettingsShown,
   type TenantConfig,
 } from '@credo/shared';
 import { Stack, Text } from '@mantine/core';
@@ -66,6 +67,8 @@ type Props = {
   } | null;
   /** The page's own title, line and way back, drawn in place of the group's name and the way back to Settings (and, while the settings load, of "Settings"): another screen's use of the root's page. */
   head?: Pick<ComponentProps<typeof PageHeader>, 'title' | 'subtitle' | 'back'>;
+  /** The groups the landing draws: a group set false is left out. None draws every group, as the operator's page and the gallery do. */
+  shown?: SettingsShown;
   /** What a group that keeps its own record is drawn with: the staff area's page props, which carry who is signed in. None draws such a group nowhere. */
   apart?: PageProps;
   /** Where the mock draws a form already typed in: what the draft starts as, over the stored `config`. */
@@ -112,6 +115,7 @@ function SettingsForm({
   makeIcon = makeIconReal,
   apart,
   head,
+  shown,
 }: Props & {
   /** What the form holds: the stored settings with this person's changes. */
   draft: TenantConfig;
@@ -226,7 +230,8 @@ function SettingsForm({
     );
   };
 
-  if (!found) return <SettingsLanding config={config} unsaved={dirtyIds} user={apart?.user} />;
+  if (!found)
+    return <SettingsLanding config={config} unsaved={dirtyIds} user={apart?.user} shown={shown} />;
   const name = t(`settings.group.${found.id}.name`);
   if (isApart(found)) {
     // Its page draws its own title and way back and saves itself; to anyone it does not allow it is the forbidden notice.

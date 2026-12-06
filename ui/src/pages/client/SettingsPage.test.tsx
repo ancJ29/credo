@@ -186,6 +186,62 @@ function Where() {
   return <output data-testid="where">{useLocation().pathname}</output>;
 }
 
+describe('the settings page, by the groups credo shows the company', () => {
+  const NO_LANGUAGES = { branding: true, languages: false, staff: true };
+  const at = (path: string, held: ConfigDoc) =>
+    render(
+      <Providers colour="#2f7d6d" language="en" test>
+        <MemoryRouter initialEntries={[path]}>
+          <SettingsPage
+            api={{} as Api}
+            doc={held}
+            onDoc={vi.fn()}
+            onSignedOut={vi.fn()}
+            onForbidden={vi.fn()}
+          />
+          <Where />
+        </MemoryRouter>
+      </Providers>,
+    );
+  const where = () => screen.getByTestId('where').textContent;
+  const languages = () =>
+    screen.queryByRole('link', { name: starting(words.settings.group.languages.name) });
+
+  it('draws only the groups shown on the landing', () => {
+    at('/settings', { ...doc, shown: NO_LANGUAGES });
+
+    expect(
+      screen.getByRole('link', { name: starting(words.settings.group.branding.name) }),
+    ).toBeTruthy();
+    expect(languages()).toBeNull();
+  });
+
+  it('sends the address of a group not shown to the landing, and opens one that is shown', async () => {
+    const { unmount } = at('/settings/languages', { ...doc, shown: NO_LANGUAGES });
+
+    await waitFor(() => expect(where()).toBe('/settings'));
+    expect(languages()).toBeNull();
+    unmount();
+
+    at('/settings/branding', { ...doc, shown: NO_LANGUAGES });
+    expect(where()).toBe('/settings/branding');
+    expect(screen.getByLabelText(starting(words.settings.name))).toBeTruthy();
+  });
+
+  it('draws every group, and opens any address, for a company credo has not set', () => {
+    at('/settings/languages', doc);
+
+    expect(where()).toBe('/settings/languages');
+    expect(screen.getByRole('combobox', { name: words.settings.defaultLanguage })).toBeTruthy();
+  });
+
+  it('says credo sets the settings when none is shown', () => {
+    at('/settings', { ...doc, shown: { branding: false, languages: false, staff: false } });
+
+    expect(screen.getByText(words.settings.noneShown)).toBeTruthy();
+  });
+});
+
 describe('the settings page by its address', () => {
   const at = (path: string, api: Partial<Api> = {}, onDoc = vi.fn()) =>
     render(

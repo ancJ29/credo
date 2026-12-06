@@ -1,0 +1,46 @@
+import { type CStorageClient, recordKeys } from '@credo/shared';
+import { describe, expect, it } from 'vitest';
+import { readSettingsShown, writeSettingsShown } from './settings-shown';
+
+const TENANT = '3f2c1d4e-5a6b-4c7d-8e9f-0a1b2c3d4e5f';
+const key = recordKeys.tenant(TENANT).settingsShown;
+const SHOWN = { branding: true, languages: false, staff: true };
+
+/** A store holding `held`, each record at the tag `t-<key>`, and the writes it was sent. */
+function records(held: Record<string, unknown>) {
+  const writes: { key: string; data: unknown; tag: string | null }[] = [];
+  const storage = {
+    getRecord: (k: string) => Promise.resolve(k in held ? { data: held[k], tag: `t-${k}` } : null),
+    putRecord: (k: string, data: unknown, tag: string | null) => {
+      writes.push({ key: k, data, tag });
+      return Promise.resolve('saved' as const);
+    },
+  } as unknown as CStorageClient;
+  return { storage, writes };
+}
+
+describe('The groups shown, as a record', () => {
+  it('reads a record with its tag, none as null, and writes it over the tag given', async () => {
+    const { storage, writes } = records({ [key]: SHOWN });
+    expect(await readSettingsShown(storage, TENANT)).toEqual({ shown: SHOWN, tag: `t-${key}` });
+    expect(await readSettingsShown(records({}).storage, TENANT)).toBeNull();
+    expect(await writeSettingsShown(storage, TENANT, SHOWN, 'old')).toBe('saved');
+    expect(writes).toEqual([{ key, data: SHOWN, tag: 'old' }]);
+  });
+
+  it('reads a group the record lacks as shown', async () => {
+    const { storage } = records({ [key]: { staff: false } });
+    expect((await readSettingsShown(storage, TENANT))?.shown).toEqual({
+      branding: true,
+      languages: true,
+      staff: false,
+    });
+  });
+
+  it('is a fault when the record does not parse', async () => {
+    const { storage } = records({ [key]: { branding: 'yes' } });
+    await expect(readSettingsShown(storage, TENANT)).rejects.toThrow(
+      'the groups shown do not parse',
+    );
+  });
+});

@@ -6,6 +6,7 @@ import {
   COMPANY_SECTIONS,
   companyAddress,
   methodsLine,
+  shownLine,
   storageLine,
   switchesLine,
 } from './companyGroups';
@@ -33,8 +34,9 @@ describe('companyAddress', () => {
 });
 
 describe('the groups and the headings', () => {
-  it('has nine groups, each under a heading, and the delete alone as the danger', () => {
+  it('has ten groups, each under a heading, and the delete alone as the danger', () => {
     expect(COMPANY_GROUPS.map(({ id }) => id)).toEqual([
+      'settings-shown',
       'branding',
       'languages',
       'settings-file',
@@ -69,6 +71,19 @@ describe('the cards lines', () => {
     expect(switchesLine(NONE, t)).toBe('operator.switchesNone');
     expect(switchesLine({ ...NONE, avatar: true, address: true }, t)).toBe(
       'setup.fieldPhoto, setup.fieldAddress',
+    );
+  });
+
+  it('names the groups the company is shown, in the order the page draws them, or says none is', () => {
+    const all = { branding: true, languages: true, staff: true };
+    expect(shownLine(all, t)).toBe(
+      'settings.group.branding.name, settings.group.languages.name, settings.group.staff.name',
+    );
+    expect(shownLine({ ...all, languages: false }, t)).toBe(
+      'settings.group.branding.name, settings.group.staff.name',
+    );
+    expect(shownLine({ branding: false, languages: false, staff: false }, t)).toBe(
+      'operator.shownNone',
     );
   });
 

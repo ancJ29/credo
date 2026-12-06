@@ -1,4 +1,10 @@
-import type { ClientListItem, ConfigDoc, SignInMethods, StaffSwitches } from '@credo/shared';
+import type {
+  ClientListItem,
+  ConfigDoc,
+  SettingsShown,
+  SignInMethods,
+  StaffSwitches,
+} from '@credo/shared';
 import { Stack } from '@mantine/core';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
@@ -11,6 +17,7 @@ import {
   type CompanyGroup,
   companyAddress,
   methodsLine,
+  shownLine,
   storageLine,
   switchesLine,
 } from '../../companyGroups';
@@ -26,11 +33,12 @@ type Company = {
   methods: SignInMethods | null;
   switches: StaffSwitches | null;
   settings: ConfigDoc | null;
+  shown: SettingsShown | null;
 };
 
 /** What a card says is set now, from the records read; none where its record did not read, and for a group with no live line. */
 function lineOf(
-  { client, methods, switches, settings }: Company,
+  { client, methods, switches, settings, shown }: Company,
   group: CompanyGroup,
   t: TFunction,
 ) {
@@ -40,6 +48,8 @@ function lineOf(
       return settings ? GROUPS[0].summary(settings.config, t) : undefined;
     case 'languages':
       return settings ? GROUPS[1].summary(settings.config, t) : undefined;
+    case 'settings-shown':
+      return shown ? shownLine(shown, t) : undefined;
     case 'sign-in-methods':
       return methods ? methodsLine(methods, t) : undefined;
     case 'staff':
@@ -53,7 +63,7 @@ function lineOf(
 
 /**
  * One company's settings from credo's side, at `/operator/clients/:code`: the company's name and
- * code, one line saying what credo sets and what its root sets, and a card for each of the nine
+ * code, one line saying what credo sets and what its root sets, and a card for each of the ten
  * groups credo sets, under five headings, each card saying what is
  * set now and opening its page. A record that does not read leaves its card's line out; the card
  * still opens its page. A code that is not in the list is said so, with the way back.
@@ -71,12 +81,13 @@ export function CompanyPage({ api, onSignedOut }: OperatorPageProps) {
         refusal(error, { onSignedOut });
         return null;
       };
-      const [methods, switches, settings] = await Promise.all([
+      const [methods, switches, settings, shown] = await Promise.all([
         api.getClientSignInMethods(code).then((reply) => reply.methods, lost),
         api.getStaffSwitches(code).then((reply) => reply.switches, lost),
         api.getClientSettings(code).catch(lost),
+        api.getSettingsShown(code).then((reply) => reply.shown, lost),
       ]);
-      return { client, methods, switches, settings };
+      return { client, methods, switches, settings, shown };
     },
     { onSignedOut },
     { fresh: true },

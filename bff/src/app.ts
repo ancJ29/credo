@@ -49,6 +49,7 @@ import Fastify, { type FastifyRequest, type RouteOptions } from 'fastify';
 import { companiesByBox, createClient, listClients, ROOT_NAME } from './records/clients';
 import { type StoreOfLine, type TenantStorage, tenantStorage } from './records/records';
 import { clearWait, countTry, waitKeyFrom } from './records/sign-in-wait';
+import { readSettingsShown } from './records/settings-shown';
 import { readSignInMethods } from './records/sign-in-methods';
 import { HttpError, parse, replyFor } from './errors';
 import { type Declared, declare, type Entry, exempt, operatorOf, personOf } from './audit';
@@ -77,6 +78,7 @@ import { registerOperatorTeamRoutes } from './routes/operator-team';
 import { registerDeleteClientRoutes } from './routes/clients-delete';
 import { registerMoveClientRoutes } from './routes/client-move';
 import { registerRootPasswordRoutes } from './routes/root-password';
+import { registerSettingsShownRoutes } from './routes/settings-shown';
 import { registerSignInMethodsRoutes } from './routes/sign-in-methods';
 import { registerStaffSwitchesRoutes } from './routes/staff-switches';
 import { registerClientSettingsRoutes } from './routes/client-settings';
@@ -396,11 +398,14 @@ export function buildApp({
             ] as const;
           }),
         );
+        // The groups shown ride in the doc only where the operator saved them.
+        const shown = await readSettingsShown(storage, storage.tenantId);
         return {
           config: tenantConfigSchema.parse(stored),
           version: found.tag,
           // Named by kind, never by position: a kind inserted in the list moves no other's address.
           pictures: Object.fromEntries(views) as Pictures,
+          ...(shown ? { shown: shown.shown } : {}),
         };
       }
       // A logo of null is dropped alike: nothing to keep. A picture there is kept over this one.
@@ -703,6 +708,7 @@ export function buildApp({
   registerRootPasswordRoutes(app, { storage, storeOfLine, now, operatorSignedIn, confirmed });
   registerStaffSwitchesRoutes(app, { storage, storeOfLine, operatorSignedIn });
   registerSignInMethodsRoutes(app, { storage, storeOfLine, operatorSignedIn });
+  registerSettingsShownRoutes(app, { storage, storeOfLine, operatorSignedIn });
   registerClientSettingsRoutes(app, { storage, storeOfLine, operatorSignedIn, readConfig });
   registerClientStaffSetupRoutes(app, { storage, storeOfLine, operatorSignedIn });
   registerDeleteClientRoutes(app, { storage, storeOfLine, now, operatorSignedIn, confirmed });

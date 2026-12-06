@@ -11,6 +11,10 @@ import {
   MAX_FORMATTED_NAME,
   MAX_LOGO_BYTES,
   tenantConfigSchema,
+  ALL_SHOWN,
+  SHOWN_GROUPS,
+  settingsShownOf,
+  settingsShownSchema,
 } from './config';
 
 describe('isHexColour', () => {
@@ -169,5 +173,29 @@ describe('A settings record as an older company stored it', () => {
     ).toBe(false);
     expect(storedConfigSchema.safeParse({ ...older, languages: [] }).success).toBe(false);
     expect(tenantConfigSchema.safeParse({ ...older, logo: null }).success).toBe(false);
+  });
+});
+
+describe('The groups of its Settings a company is shown', () => {
+  it('1: name the three live groups, and all are shown where none were saved', () => {
+    expect([...SHOWN_GROUPS]).toEqual(['branding', 'languages', 'staff']);
+    expect(settingsShownOf()).toEqual(ALL_SHOWN);
+    expect(settingsShownOf(null)).toEqual(ALL_SHOWN);
+    expect(settingsShownOf({ branding: false, languages: true, staff: false })).toEqual({
+      branding: false,
+      languages: true,
+      staff: false,
+    });
+  });
+
+  it('2: read a group a record lacks as shown, and refuse a key that is no group', () => {
+    expect(settingsShownSchema.parse({ branding: false })).toEqual({
+      branding: false,
+      languages: true,
+      staff: true,
+    });
+    expect(settingsShownSchema.parse({})).toEqual(ALL_SHOWN);
+    expect(settingsShownSchema.safeParse({ orders: false }).success).toBe(false);
+    expect(settingsShownSchema.safeParse({ branding: 'no' }).success).toBe(false);
   });
 });

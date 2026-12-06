@@ -118,6 +118,20 @@ describe('the wire contract', () => {
     expect(errorReplySchema.safeParse({ error: 'Bad request', details: 'x' }).success).toBe(true);
   });
 
+  it('22: the settings’ reply names the groups shown once saved, and none before', () => {
+    expect(configDocSchema.parse({ config, version: 'tag' }).shown).toBeUndefined();
+    const shown = { branding: false, languages: true, staff: true };
+    expect(configDocSchema.parse({ config, version: 'tag', shown }).shown).toEqual(shown);
+    expect(configDocSchema.parse({ config, version: 'tag', shown: {} }).shown).toEqual({
+      branding: true,
+      languages: true,
+      staff: true,
+    });
+    expect(configDocSchema.safeParse({ config, version: 'tag', shown: { x: true } }).success).toBe(
+      false,
+    );
+  });
+
   it('21: the settings’ reply names each picture, and none where an older reply names none', () => {
     const parsed = configDocSchema.parse({ config, version: 'tag' });
     expect(parsed.pictures).toEqual(NO_PICTURES);

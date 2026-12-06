@@ -267,6 +267,45 @@ describe('the API client', () => {
     expect(headersOf(calls[0]).get('x-auth-id')).toBe('device-0001.operator');
   });
 
+  it('A client’s groups shown are read and saved with the operator’s handle and no client code; a 409 is a result holding the groups as now, and a refusal or a wrong shape is an error', async () => {
+    const some = { branding: true, languages: false, staff: true };
+    const tag = 'a'.repeat(64);
+    const { calls, api } = fake(
+      json({ shown: some, version: null }),
+      json({ shown: { ...some, staff: false }, version: tag }),
+      json({ error: 'Conflict', current: { shown: some, version: tag } }, 409),
+      json({ error: 'Conflict' }, 409),
+      json({}, 503),
+      json({ shown: { branding: 1 }, version: null }),
+      json({}, 404),
+    );
+
+    expect(await api.getSettingsShown('binh-an')).toEqual({ shown: some, version: null });
+    expect(
+      await api.setSettingsShown('binh-an', { shown: { ...some, staff: false }, version: null }),
+    ).toEqual({ kind: 'saved', doc: { shown: { ...some, staff: false }, version: tag } });
+    expect(await api.setSettingsShown('binh-an', { shown: some, version: null })).toEqual({
+      kind: 'conflict',
+      current: { shown: some, version: tag },
+    });
+    await expect(
+      api.setSettingsShown('binh-an', { shown: some, version: null }),
+    ).rejects.toMatchObject({ status: 409 });
+    await expect(
+      api.setSettingsShown('binh-an', { shown: some, version: tag }),
+    ).rejects.toMatchObject({ status: 503 });
+    await expect(api.getSettingsShown('binh-an')).rejects.toMatchObject({ status: null });
+    await expect(api.getSettingsShown('nobody')).rejects.toMatchObject({ status: 404 });
+    expect(calls[0]?.path).toBe('/api/operator/clients/binh-an/settings-shown');
+    expect(calls[1]?.init.method).toBe('PUT');
+    expect(JSON.parse(calls[1]?.init.body as string)).toEqual({
+      shown: { ...some, staff: false },
+      version: null,
+    });
+    expect(headersOf(calls[0]).has('x-client-code')).toBe(false);
+    expect(headersOf(calls[0]).get('x-auth-id')).toBe('device-0001.operator');
+  });
+
   it('A client’s settings are read at the client’s route with the operator’s handle and no client code; a 404 or a failure throws its status', async () => {
     const { calls, api } = fake(json(doc), json({}, 404), json({}, 503), new Error('offline'));
 

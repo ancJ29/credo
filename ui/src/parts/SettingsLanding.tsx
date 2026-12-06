@@ -1,4 +1,4 @@
-import type { TenantConfig, UserView } from '@credo/shared';
+import type { SettingsShown, TenantConfig, UserView } from '@credo/shared';
 import { Stack, Text, ThemeIcon, Title } from '@mantine/core';
 import { IconChevronRight } from '@tabler/icons-react';
 import type { ComponentType, ReactNode } from 'react';
@@ -143,20 +143,28 @@ export function SettingsLanding({
   config,
   unsaved,
   user,
+  shown,
 }: {
   config: TenantConfig;
   /** The groups holding an unsaved change. */
   unsaved: readonly GroupId[];
   /** Who is signed in: a group that keeps its own record is drawn only for those it allows; none given draws none. */
   user?: UserView;
+  /** The groups the company is shown: one set false is not drawn. None draws every group. */
+  shown?: SettingsShown;
 }) {
   const { t } = useTranslation();
   const live = (group: SettingsGroup): group is Exclude<SettingsGroup, { status: 'coming' }> =>
-    group.status !== 'coming' && (!isApart(group) || (user !== undefined && group.allowed(user)));
+    group.status !== 'coming' &&
+    shown?.[group.id] !== false &&
+    (!isApart(group) || (user !== undefined && group.allowed(user)));
   const coming = GROUPS.filter((group) => group.status === 'coming');
+  // Credo hides every group the person could open: the landing says who sets the company's settings.
+  const noneShown = !GROUPS.some(live);
   return (
     <Stack gap="xl">
       <PageHeader title={t('settings.title')} />
+      {noneShown && <Text {...TYPE.body}>{t('settings.noneShown')}</Text>}
       {SECTIONS.map(({ section, word }) => {
         const groups = GROUPS.filter((group) => group.section === section).filter(live);
         return (

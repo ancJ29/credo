@@ -1,4 +1,4 @@
-import type { ConfigDoc, PictureKind, TenantConfig } from '@credo/shared';
+import type { ConfigDoc, PictureKind, SettingsShown, TenantConfig } from '@credo/shared';
 import { type ComponentProps, useEffect, useState } from 'react';
 import { type Api, ApiError, type PictureResult, type SaveResult } from '../api';
 import { type PageProps, refusal } from '../page';
@@ -49,6 +49,8 @@ type Props = {
   apart?: PageProps;
   /** The page's own title and way back, in place of the root's. */
   head?: ComponentProps<typeof Settings>['head'];
+  /** The groups the landing draws; none draws every group. */
+  shown?: SettingsShown;
 };
 
 /** Settings wired to calls: a save sends the version it was read at, and an outcome that is
@@ -63,6 +65,7 @@ export function SavedSettings({
   onForbidden,
   apart,
   head,
+  shown,
 }: Props) {
   const [status, setStatus] = useState<'loading' | 'failed' | 'ready'>('ready');
   /** How the last save ended, and for which group: another group shows none of it. */
@@ -154,6 +157,7 @@ export function SavedSettings({
       onReload={() => void reload()}
       apart={apart}
       head={head}
+      shown={shown}
     />
   );
 }

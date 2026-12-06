@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { logoIsValid, type PictureKind, tenantConfigSchema } from './config';
+import { logoIsValid, type PictureKind, settingsShownSchema, tenantConfigSchema } from './config';
 import { staffSwitchesSchema } from './fields';
 import { permissionLayerSchema } from './permissions';
 import { boxNameSchema, clientCodeSchema, KEPT_CODES, passkeyNameSchema } from './records';
@@ -179,6 +179,8 @@ export const configDocSchema = z.strictObject({
   config: tenantConfigSchema,
   version: z.string(),
   pictures: picturesSchema.default(NO_PICTURES),
+  /** The groups of its Settings the company is shown: served once the operator has saved them. */
+  shown: settingsShownSchema.optional(),
 });
 export type ConfigDoc = z.infer<typeof configDocSchema>;
 

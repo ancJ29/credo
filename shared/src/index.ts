@@ -17,6 +17,7 @@ export * from './photo';
 export * from './reconciliations';
 export * from './records';
 export * from './search';
+export * from './settings-shown';
 export * from './settingsFile';
 export * from './sign-in-methods';
 export * from './signins';

@@ -1,4 +1,4 @@
-import type { ConfigDoc } from '@credo/shared';
+import { type ConfigDoc, settingsShownOf, type ShownGroup } from '@credo/shared';
 import { Navigate, useLocation } from 'react-router';
 import { type Api } from '../../api';
 import { type PageProps } from '../../page';
@@ -21,8 +21,12 @@ type Props = {
 export function SettingsPage({ api, doc, onDoc, onSignedOut, onForbidden, apart }: Props) {
   const { pathname } = useLocation();
   const group = groupAt(pathname)?.id ?? null;
-  // An address that names no group of the settings goes to the list.
-  if (group === null && pathname.replace(/\/$/, '') !== settingsAddress())
+  const shown = settingsShownOf(doc.shown);
+  // An address that names no group of the settings, or a group credo does not show the company, goes to the list.
+  if (
+    (group === null && pathname.replace(/\/$/, '') !== settingsAddress()) ||
+    (group !== null && shown[group as ShownGroup] === false)
+  )
     return <Navigate to={settingsAddress()} replace />;
   return (
     <SavedSettings
@@ -33,6 +37,7 @@ export function SettingsPage({ api, doc, onDoc, onSignedOut, onForbidden, apart 
       onSignedOut={onSignedOut}
       onForbidden={onForbidden}
       apart={apart}
+      shown={shown}
     />
   );
 }

@@ -74,6 +74,9 @@ export const recordKeys = {
     /** The company's sign-in methods, the operator's alone: its own record, copied by a move and
      * swept by a deletion with every key under the prefix. */
     signInMethods: `tenant.${id}.signin-methods`,
+    /** The groups of its Settings the company is shown, the operator's alone: its own record, copied
+     * by a move and swept by a deletion with every key under the prefix. */
+    settingsShown: `tenant.${id}.settings-shown`,
     /** The demo seed's ledger for the tenant, the seed's alone: the BFF never reads it, and its key
      * starts with none of the prefixes the BFF lists. */
     seed: `tenant.${id}.seed`,

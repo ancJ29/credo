@@ -112,6 +112,7 @@ export const vi: Dictionary = {
     saveFailed: 'Không thể lưu cài đặt. Dữ liệu đã nhập vẫn được giữ nguyên; vui lòng thử lại.',
     saveRefused: 'Cài đặt chưa hợp lệ. Vui lòng kiểm tra lại logo, tên và màu sắc.',
     conflict: 'Cài đặt đã được cập nhật từ phiên khác. Thay đổi của bạn chưa được lưu.',
+    noneShown: 'Cài đặt của công ty do credo đặt. Muốn thay đổi, hãy liên hệ credo.',
     conflictReload: 'Tải cài đặt mới nhất',
     identity: 'Tên và mô tả',
     pictures: 'Hình ảnh',
@@ -343,7 +344,7 @@ export const vi: Dictionary = {
     companySettings: 'Cài đặt công ty',
     companyTitle: '{{name}} · {{code}}',
     companyIntro:
-      'Những gì credo đặt cho công ty này; mỗi nhóm lưu riêng. Thương hiệu, ngôn ngữ, phòng ban và vị trí của công ty cũng đặt được ở đây thay tài khoản root; thương hiệu và ngôn ngữ còn nhập được từ tệp cài đặt.',
+      'Những gì credo đặt cho công ty này; mỗi nhóm lưu riêng. Thương hiệu, ngôn ngữ, phòng ban và vị trí của công ty cũng đặt được ở đây thay tài khoản root; thương hiệu và ngôn ngữ còn nhập được từ tệp cài đặt. Credo chọn những nhóm công ty thấy trong Cài đặt của mình.',
     sectionSignIn: 'Đăng nhập',
     sectionStaff: 'Nhân viên',
     sectionStorage: 'Lưu trữ',
@@ -357,7 +358,7 @@ export const vi: Dictionary = {
     boxSweeping: '{{box}} · đang dọn dẹp {{from}}',
     deleteCompany: 'Xóa công ty',
     deletePurpose: 'Xóa vĩnh viễn công ty và toàn bộ dữ liệu; không thể hoàn tác',
-    sectionBrand: 'Thương hiệu và ngôn ngữ',
+    sectionBrand: 'Cài đặt của công ty',
     settingsFile: 'Tệp cài đặt',
     settingsFilePurpose:
       'Sao chép tên, màu, bố cục và ngôn ngữ của công ty ra tệp JSON, hoặc nhập từ tệp',
@@ -373,7 +374,14 @@ export const vi: Dictionary = {
       'Phòng ban, vị trí và quyền của từng nơi, trường thông tin tùy chỉnh, cách đánh mã nhân viên',
     staffSetupTitle: '{{name}} › Phòng ban và vị trí',
     asRootIntro:
-      'Đây là Cài đặt của {{name}} như tài khoản root của công ty thấy. Bạn lưu thay tài khoản root mà không cần đăng nhập.',
+      'Cài đặt của {{name}}, trên chính trang của tài khoản root. Bạn lưu thay tài khoản root mà không cần đăng nhập.',
+    shown: 'Nhóm hiện trong Cài đặt',
+    shownPurpose:
+      'Những nhóm công ty thấy và tự đặt trong Cài đặt; credo luôn thấy và đặt được tất cả',
+    shownTitle: '{{name}} › Nhóm hiện trong Cài đặt',
+    shownIntro:
+      'Bỏ chọn một nhóm để {{name}} không thấy nhóm đó trong Cài đặt của mình. Credo vẫn đặt được nhóm đó ở đây.',
+    shownNone: 'Không nhóm nào',
     unavailableStorage:
       'Ứng dụng web đang chạy nhưng API không thể kết nối kho dữ liệu. Tạm thời không thể đăng nhập hoặc chỉnh sửa.',
     unavailableBff:

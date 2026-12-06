@@ -452,6 +452,7 @@ describe('The operator reads and changes a client’s settings only through its 
         '│       ├── /staff-setup (GET, HEAD, PUT)',
         '│       ├── /sign-in-methods (GET, HEAD, PUT)',
         '│       ├── /settings (GET, HEAD, PUT)',
+        '│       │   └── -shown (GET, HEAD, PUT)',
         '│       ├── /pictures/:kind (PUT)',
         '│       └── /move (POST)',
         '├── /api/operator/operators (GET, HEAD, POST)',

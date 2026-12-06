@@ -54,6 +54,7 @@ export const ACTIONS = {
   'client.staffSwitches': 'staff switches saved',
   'client.staffSetup': 'staff setup saved',
   'client.signInMethods': 'sign-in methods set',
+  'client.settingsShown': 'settings shown set',
   'client.settings': 'settings saved',
   'client.picture': 'picture saved',
 } as const;
@@ -458,6 +459,7 @@ export const OPERATOR_ACTIONS = [
   'client.staffSwitches',
   'client.staffSetup',
   'client.signInMethods',
+  'client.settingsShown',
   'client.settings',
   'client.picture',
 ] as const satisfies readonly ActionId[];

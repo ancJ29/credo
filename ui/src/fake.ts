@@ -91,6 +91,10 @@ import {
   sendableOn,
   saveConfigRequestSchema,
   saveStaffSwitchesRequestSchema,
+  clientSettingsShownReplySchema,
+  type ClientSettingsShownReply,
+  saveClientSettingsShownRequestSchema,
+  settingsShownOf,
   clientSignInMethodsReplySchema,
   type ClientSignInMethodsReply,
   saveClientSignInMethodsRequestSchema,
@@ -150,6 +154,7 @@ import {
   type PhotoAddressResult,
   type OrderResult,
   type SaveClientSignInMethodsResult,
+  type SaveSettingsShownResult,
   type PictureResult,
   type SaveClientSettingsResult,
   type SaveClientStaffSetupResult,
@@ -279,6 +284,9 @@ const SWITCHES_KEY = 'credo.fake.staffSwitches';
 /** The key under which the tab keeps the sign-in methods the operator saved, with the company's code
  * after it: the answer the operator's read gives, as the tab's own JSON. */
 const METHODS_KEY = 'credo.fake.signInMethods';
+/** The key under which the tab keeps the groups of its Settings the operator chose to show, with the
+ * company's code after it: the answer the operator's read gives, as the tab's own JSON. */
+const SHOWN_KEY = 'credo.fake.settingsShown';
 /** A tag as the BFF's are, 64 hex digits, here the number of saves. */
 const switchesTag = (saves: number) => saves.toString(16).padStart(64, '0');
 
@@ -357,6 +365,8 @@ export function createFakeApi({
       'tab-icon': viewOf('tab-icon'),
       'app-icon': viewOf('app-icon'),
     },
+    // The groups ride in the doc only once the operator has saved them, as the BFF serves them.
+    ...(shownNow() ? { shown: shownNow() } : {}),
   });
   let pending = cue;
   let setup: StaffSetup = structuredClone(DEMO_STAFF_SETUP);
@@ -394,6 +404,21 @@ export function createFakeApi({
     const doc = { methods, version: switchesTag(saves) };
     storage.setItem(`${METHODS_KEY}.${code}`, JSON.stringify(doc));
     return doc;
+  };
+  /** A company's shown groups and tag: the operator's save as the tab keeps it (a value that does not
+   * read is dropped), else every group, with no tag. */
+  const shownOf = (code: string): ClientSettingsShownReply => {
+    const kept = clientSettingsShownReplySchema.safeParse(
+      jsonOf(storage.getItem(`${SHOWN_KEY}.${code}`)),
+    );
+    return kept.success && kept.data.version !== null
+      ? kept.data
+      : { shown: settingsShownOf(), version: null };
+  };
+  /** The groups the demo company's own app is shown: those the operator saved, none before. */
+  const shownNow = () => {
+    const kept = shownOf(DEMO_CODE);
+    return kept.version === null ? undefined : kept.shown;
   };
   /** The demo company's setup as it is served: credo's switches over its own, then the operator's
    * methods once some are kept. */
@@ -1426,6 +1451,31 @@ export function createFakeApi({
           return { kind: 'saved', doc: keepMethods(code, parsed.data.methods, now.version) };
         },
         (): SaveClientSignInMethodsResult => ({ kind: 'conflict', current: methodsOf(code) }),
+      ),
+
+    getSettingsShown: (code) =>
+      call('getSettingsShown', () => {
+        if (!device.operatorAuthId()) throw signedOut();
+        if (!clients.has(code)) throw notFound();
+        return structuredClone(shownOf(code));
+      }),
+
+    setSettingsShown: (code, request) =>
+      call(
+        'setSettingsShown',
+        (): SaveSettingsShownResult => {
+          if (!device.operatorAuthId()) throw signedOut();
+          if (!clients.has(code)) throw notFound();
+          const parsed = saveClientSettingsShownRequestSchema.safeParse(request);
+          if (!parsed.success) throw new ApiError(400, true);
+          const now = shownOf(code);
+          if (parsed.data.version !== now.version) return { kind: 'conflict', current: now };
+          const saves = now.version === null ? 1 : Number.parseInt(now.version, 16) + 1;
+          const doc = { shown: parsed.data.shown, version: switchesTag(saves) };
+          storage.setItem(`${SHOWN_KEY}.${code}`, JSON.stringify(doc));
+          return { kind: 'saved', doc };
+        },
+        (): SaveSettingsShownResult => ({ kind: 'conflict', current: shownOf(code) }),
       ),
 
     getClientSettings: (code) =>
