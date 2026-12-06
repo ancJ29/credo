@@ -12,7 +12,7 @@ import type { EditAct } from '../molecules/RecordActs';
 import { TitleRow } from '../molecules/TitleRow';
 import classes from './PageHeader.module.css';
 
-/** A page's heading, with what acts on the page beside it. A record's status is a chip beside the title, and a subtitle the line under it, dimmed and close to it; a record's picture (`lead`) stands before the title and its tags (`tags`) after it, before the chip. The title, its tags, its chip and its line are one block and the acts another, which wraps under the whole block where the width runs out, so a wrap never splits the title from its line. On a phone the acts are one row below the block (or, given `actsBeside`, beside the title where the words fit whole, and under it only where they do not), and a record's picture stays at the left of its words. Given `back` and `card` (a record's), a phone draws the title row (the way back named by `card.parent`, at its end the brand's pencil, or its cancel while editing) over the lead block: the picture, the title, the chip of a status other than active, and the line of words, the code in the code face and the badges below; the other forms are as before. */
+/** A page's heading, with what acts on the page beside it. A record's status is a chip beside the title, and a subtitle the line under it, dimmed and close to it; a record's picture (`lead`) stands before the title and its tags (`tags`) after it, before the chip. The title, its tags, its chip and its line are one block and the acts another, which wraps under the whole block where the width runs out, so a wrap never splits the title from its line. On a phone the acts are one row below the block (or, given `actsBeside`, beside the title where the words fit whole, and under it only where they do not), and a record's picture stays at the left of its words. Given `back` and `card` (a record's), a phone draws the title row (the way back named by `card.parent`, at its end the brand's pencil, or its cancel while editing) over the lead block: the picture, the title, the chip of a status other than active, and the line of words, the code in the code face and the badges below (a record named by its number has no code, and its line is its words alone); the other forms are as before. */
 export function PageHeader({
   title,
   actions,
@@ -43,13 +43,18 @@ export function PageHeader({
   const phone = useMatches(node, PHONE_QUERY);
   if (back && card && phone && !titleless) {
     // A record's head on a phone: the title row (the way back, the edit's pencil or its cancel) over the card, drawn as its own lead block.
+    // A record named by its number has no code: its line is its words alone, no code face and no dot.
     const line = valueLine(
-      <>
-        {card.words && `${card.words} · `}
-        <Text span inherit c="dimmed" style={TOKENS.codeFace}>
-          {card.code}
-        </Text>
-      </>,
+      card.code ? (
+        <>
+          {card.words && `${card.words} · `}
+          <Text span inherit c="dimmed" style={TOKENS.codeFace}>
+            {card.code}
+          </Text>
+        </>
+      ) : (
+        card.words
+      ),
       card.values ?? [],
       true,
     );
@@ -168,9 +173,9 @@ export function PageHeader({
 // The way back to a parent page: its address and its name.
 export type WayBack = { href: string; children: string };
 
-/** A record's card on a phone: its code (drawn in the code face, dimmed, after its `words`), the `values` that are badges on a line of their own below, the name of the list it belongs to (the way back's words in the title row) and its edit. */
+/** A record's card on a phone: its code (drawn in the code face, dimmed, after its `words`; a record named by its number, an order's, a request's or a day's, has none, and its line is its words alone), the `values` that are badges on a line of their own below, the name of the list it belongs to (the way back's words in the title row) and its edit. */
 export type RecordCard = {
-  code: string;
+  code?: string;
   words?: string;
   values?: (string | null)[];
   parent: string;

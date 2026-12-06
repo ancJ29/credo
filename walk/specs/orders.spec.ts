@@ -305,7 +305,14 @@ async function walk(page: Page, language: Language, width: number) {
   ).toBeVisible();
   await at('orders-6-request');
 
-  // 7. A request cancelled; its order offers to send it again.
+  // 7. A request cancelled; its order offers to send it again. On a phone the cancel is the red row of the folded danger
+  // zone, so the zone is opened first and the confirm is a sheet; from 768 the card asks in place.
+  if (width < WIDTHS.tablet) {
+    await page
+      .getByRole('main')
+      .getByRole('button', { name: exactly(words.parts.dangerZone), expanded: false })
+      .click();
+  }
   await press(words.orders.cancelRequest);
   await press(words.orders.cancelRequestConfirm.replace('{{number}}', waiting.number));
   await expect(page.getByRole('status')).toContainText(words.orders.requestCancelled);

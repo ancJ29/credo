@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { choose } from '../../../tests/choose';
 import { openApp } from '../../../tests/open';
+import { atWidth } from '../../../tests/width';
 import { ApiError } from '../../api';
 
 import { DICTIONARIES } from '../../i18n';
@@ -339,6 +340,42 @@ describe('cancelling a request', () => {
       words.orders.done.sent.replace('{{number}}', number),
     );
     expect(number).not.toBe(waiting.number);
+  });
+
+  it('on a phone the cancel sits in the folded danger zone: its press opens a sheet that asks once, Keep closes it, the main cancels', async () => {
+    atWidth('phone');
+    const drawn = openApp(at(waiting), { as: LAN });
+    await heading(words.orders.requestTitle.replace('{{number}}', waiting.number));
+
+    const zone = await screen.findByRole('button', { name: words.parts.dangerZone });
+    expect(zone.getAttribute('aria-expanded')).toBe('false');
+    await userEvent.click(zone);
+    await userEvent.click(await cancelButton());
+    const sheet = await screen.findByRole('dialog');
+    expect(within(sheet).getByText(words.orders.cancelRequestText)).toBeTruthy();
+    // the sheet's own close leaves it as Keep does
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await userEvent.click(await cancelButton());
+    await userEvent.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: words.orders.keep }),
+    );
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(drawn.api.cancelDelivery).not.toHaveBeenCalled();
+
+    await userEvent.click(await cancelButton());
+    await userEvent.click(
+      within(await screen.findByRole('dialog')).getByRole('button', {
+        name: words.orders.cancelRequestConfirm.replace('{{number}}', waiting.number),
+      }),
+    );
+
+    expect(drawn.api.cancelDelivery).toHaveBeenCalledExactlyOnceWith(waiting.day, waiting.id, {
+      version: 'g1',
+    });
+    expect((await screen.findByRole('status')).textContent).toContain(
+      words.orders.requestCancelled,
+    );
   });
 
   it('A cancel over someone else’s newer one is refused and theirs is offered; one that fails says so', async () => {

@@ -211,8 +211,25 @@ function WayBackSample() {
   );
 }
 
+/** A record named by its number, on a phone: an order's head, with its chip and the customer as its line, no code face, no picture, no pencil. */
+function NumberedCardSample() {
+  const { t } = useTranslation();
+  const words = SAMPLES[useLanguage()];
+  return (
+    <Box w={394} maw="100%" px="md">
+      <PageHeader
+        title={t('orders.orderTitle', { number: 'DH-00015' })}
+        back={{ href: '/orders', children: t('nav.orders') }}
+        status="draft"
+        card={{ words: words.shop, parent: t('nav.orders') }}
+      />
+    </Box>
+  );
+}
+
 export const CardStates: State[] = [
   { name: 'A person on a phone', node: <CardSample />, phone: true },
   { name: 'A person on a phone, editing', node: <CardSample editing />, phone: true },
   { name: 'With a way back, on a phone', node: <WayBackSample />, phone: true },
+  { name: 'A record named by its number, on a phone', node: <NumberedCardSample />, phone: true },
 ];
