@@ -128,6 +128,37 @@ describe('a read that is read again', () => {
     await waitFor(() => expect(hook.result.current.data).toBe('sent'));
   });
 
+  it('check reads again with the data kept: the first stays while it runs, the new one after, and a failed one keeps the old and says so', async () => {
+    let answer: (value: string) => void = () => {};
+    const load = vi
+      .fn()
+      .mockResolvedValueOnce('first')
+      .mockImplementationOnce(() => new Promise<string>((resolve) => (answer = resolve)))
+      .mockRejectedValue(new ApiError(503));
+    const { hook } = setup(load);
+    await waitFor(() => expect(hook.result.current.status).toBe('ready'));
+
+    let again: Promise<unknown> = Promise.resolve();
+    act(() => {
+      again = hook.result.current.check();
+    });
+    await waitFor(() => expect(load).toHaveBeenCalledTimes(2));
+    expect(hook.result.current.status).toBe('ready');
+    expect(hook.result.current.data).toBe('first');
+
+    await act(async () => {
+      answer('second');
+      await again;
+    });
+    await waitFor(() => expect(hook.result.current.data).toBe('second'));
+    expect(hook.result.current.checkFailed).toBe(false);
+
+    await act(() => hook.result.current.check());
+    await waitFor(() => expect(hook.result.current.checkFailed).toBe(true));
+    expect(hook.result.current.status).toBe('ready');
+    expect(hook.result.current.data).toBe('second');
+  });
+
   it('reload reads again as a first visit', async () => {
     const load = vi.fn().mockResolvedValueOnce('first').mockResolvedValue('second');
     const { hook } = setup(load);
