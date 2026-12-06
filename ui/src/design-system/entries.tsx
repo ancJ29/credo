@@ -973,7 +973,7 @@ export const ENTRIES: Entry[] = [
       'The phone’s width: the page is drawn at 390 px, in a frame whose breakpoints are the phone’s.',
       'One main press a state, under what it acts on, the other under it.',
       'The money to collect in bold under the goods.',
-      'Every press at least 36 px tall, as ActionButton’s small size stands.',
+      'Every press at least 44 × 44 px, as the theme makes every press below 1200.',
     ],
     states: PhonePageStates,
   },
@@ -1101,9 +1101,9 @@ export const ENTRIES: Entry[] = [
     kind: KIND_OF_PAGE,
     name: 'The record page',
     description:
-      'One record read first, as a staff member’s page: a header with the picture, the name, its tag and chip and one line of who it is, the record’s acts beside it, one main, and tabs for what is not the profile. The main act turns the profile’s values into boxes in place, and a bar at the foot counts the changes; a save that lost shows what the others saved, under each field. Drawn from parts only.',
+      'One record read first, as a staff member’s page: a head with the picture, the name and one line of who it is with its badges, the record’s acts beside it from 768, one main; on a phone the card under a title row, the acts in one row of quick acts, no chip but a lock’s; and tabs for what is not the profile. The main act turns the profile’s values into boxes in place, and a bar at the foot counts the changes; a save that lost shows what the others saved, under each field. Drawn from parts only.',
     props:
-      'PageHeader · PageTabs · SectionCard · DetailField · TextInput · SaveBar · FormMessage · ActionButton · ActionMenu · TitleRow · QuickActs',
+      'PageShell · RecordActs · QuickActs · PageTabs · RecordSections · SectionCard · DetailField · PersonPermissions · PasskeysPanel · ActList · DangerZone · SaveBar · SaveMessage · PersonAvatar · TextInput',
     useWhen: [
       'You are about to build the page of one record that people read far more than they change.',
       'You need a record whose edit stays on its page, with its changes counted.',
@@ -1115,10 +1115,10 @@ export const ENTRIES: Entry[] = [
     instead: 'The form page',
     mustHave: [
       'The record read first, its values as text and not as boxes.',
-      'The record’s acts beside its title, one main.',
+      'The record’s acts beside its title from 768, one main; on a phone the pencil in the title row, the rest in one row of quick acts.',
       'Tabs for what is not the profile; a tab reads when it opens.',
       'Editing in place with the save bar, which counts the changes.',
-      'On a phone: one title row with the way back and the edit as its pencil, one row of acts, and plain sections under small grey capitals.',
+      'On a phone, the card and the register: the title row with the way back and the pencil over the record’s card (its picture, its name, the code in the code face, the badges on their own line, no chip but a lock’s), then under the tabs one ruled register in sentence case, each section folded at first with a grey line of what it holds, all open while editing, the danger zone its last row in red words.',
       'A conflict shows the newer values under their fields.',
     ],
     states: RecordPageStates,

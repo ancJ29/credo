@@ -1556,7 +1556,16 @@ describe('Gallery', () => {
       return entry;
     };
 
-    it('is a kind of page whose four states read first, edit in place, show a lost save and fit a phone', () => {
+    const phoneFrame = (title: string) => {
+      const frame = part().getByTitle<HTMLIFrameElement>(`${title}, at the phone’s width`);
+      atWidth('phone');
+      act(() => {
+        fireEvent.load(frame);
+      });
+      return within(frame.contentDocument!.body);
+    };
+
+    it('is a kind of page whose six states read first, edit in place, show a lost save and fit a phone', () => {
       const entry = ENTRIES.find((each) => each.name === 'The record page')!;
       expect(entry.kind).toBe(KIND_OF_PAGE);
       expect(entry.mustHave).toHaveLength(6);
@@ -1565,11 +1574,15 @@ describe('Gallery', () => {
         'Editing with the bar',
         'A save that lost',
         'On a phone',
+        'Editing on a phone',
+        'Locked on a phone',
       ]);
       expect(entry.states.map((state) => 'phone' in state && state.phone)).toEqual([
         false,
         false,
         false,
+        true,
+        true,
         true,
       ]);
     });
@@ -1622,11 +1635,53 @@ describe('Gallery', () => {
       expect(read.queryByRole('menuitem')).toBeNull();
     });
 
-    it('draws another tab as a placeholder panel', () => {
+    it('on a phone draws each tab from its part: the sign-in’s act at its row’s end, a permission’s source, a day’s heading', () => {
+      openRecordPage();
+      const onPhone = phoneFrame('On a phone');
+      fireEvent.click(onPhone.getByRole('tab', { name: en.person.tab.signIn }));
+      expect(onPhone.getByRole('button', { name: en.person.openCode })).toBeDefined();
+      expect(onPhone.getByRole('button', { name: en.person.emailChange })).toBeDefined();
+      expect(onPhone.getByText(en.person.passkeysTitle)).toBeDefined();
+      fireEvent.click(onPhone.getByRole('tab', { name: en.person.tab.permissions }));
+      expect(onPhone.getByText(en.person.permissionsIntro)).toBeDefined();
+      fireEvent.click(
+        onPhone.getByRole('button', { name: new RegExp(`^${en.permissions.area.staff}`) }),
+      );
+      expect(
+        onPhone.getAllByText(
+          en.permissions.fromDepartment.replace('{{name}}', SAMPLES.en.departmentValue),
+          { exact: false },
+        ).length,
+      ).toBeGreaterThan(0);
+      fireEvent.click(onPhone.getByRole('tab', { name: en.person.tab.history }));
+      expect(onPhone.getAllByRole('heading', { name: '14/02/2027' }).length).toBeGreaterThan(0);
+    });
+
+    it('on a PC draws the tabs’ panels from the same parts: no act on the code, a day’s heading', () => {
       openRecordPage();
       const read = figure('Read first');
+      fireEvent.click(read.getByRole('tab', { name: en.person.tab.signIn }));
+      expect(read.queryByRole('button', { name: en.person.openCode })).toBeNull();
       fireEvent.click(read.getByRole('tab', { name: en.person.tab.history }));
-      expect(read.getByText(en.person.tab.history, { selector: 'p' })).toBeDefined();
+      expect(read.getAllByRole('heading', { name: '14/02/2027' }).length).toBeGreaterThan(0);
+    });
+
+    it('editing on a phone opens every section with no arrow, with Cancel, the camera and the save bar', () => {
+      openRecordPage();
+      const onPhone = phoneFrame('Editing on a phone');
+      expect(onPhone.queryAllByRole('button', { expanded: false })).toHaveLength(0);
+      expect(onPhone.getByRole('button', { name: en.person.stopEdit })).toBeDefined();
+      expect(onPhone.getByRole('button', { name: en.person.photoChange })).toBeDefined();
+      expect(onPhone.getByTestId('save-bar')).toBeDefined();
+    });
+
+    it('locked on a phone draws the lock’s chip and the unlock alone, with no pencil', () => {
+      openRecordPage();
+      const onPhone = phoneFrame('Locked on a phone');
+      expect(onPhone.getByText(en.staff.chipInactive)).toBeDefined();
+      expect(onPhone.getByRole('button', { name: en.person.switchOn })).toBeDefined();
+      expect(onPhone.queryByRole('button', { name: en.person.edit })).toBeNull();
+      expect(onPhone.queryByRole('button', { name: en.person.openQr })).toBeNull();
     });
 
     it('on a phone draws the title row’s way back, the row of acts and the tabs', () => {
