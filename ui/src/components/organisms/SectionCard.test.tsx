@@ -52,7 +52,7 @@ describe('SectionCard', () => {
     expect(screen.getByText('Inside')).toBeTruthy();
   });
 
-  it('a record’s section on a phone is plain: its title in small grey capitals over its content, no border, no tile', () => {
+  it('a record’s section on a phone is the register’s open row: its title in sentence case, still a level-3 heading, a thin line under it, no fold, no small capitals, no tile', () => {
     atWidth('phone');
     render(
       <MantineProvider env="test">
@@ -63,10 +63,28 @@ describe('SectionCard', () => {
     );
 
     const title = screen.getByRole('heading', { name: 'Contact', level: 3 });
-    expect(title.getAttribute('style')).toContain('text-transform: uppercase');
-    expect(title.closest('section')?.getAttribute('data-with-border')).toBeNull();
+    expect(title.getAttribute('style') ?? '').not.toContain('text-transform: uppercase');
+    expect(title.getAttribute('style')).toContain('font-weight');
+    const section = title.closest('section')!;
+    expect(section.getAttribute('data-with-border')).toBeNull();
+    expect(section.getAttribute('style')).toContain('border-bottom: 1px solid var(--credo-border)');
+    expect(screen.queryByRole('button')).toBeNull();
     expect(screen.queryByTestId('section-icon')).toBeNull();
     expect(screen.getByText('Inside')).toBeTruthy();
+  });
+
+  it('a plain section keeps its small grey capitals on a phone', () => {
+    atWidth('phone');
+    render(
+      <MantineProvider env="test">
+        <SectionCard plain title="Contact">
+          <p>Inside</p>
+        </SectionCard>
+      </MantineProvider>,
+    );
+
+    const title = screen.getByRole('heading', { name: 'Contact', level: 3 });
+    expect(title.getAttribute('style')).toContain('text-transform: uppercase');
   });
 
   it('a record’s section from 768 is the card as any other', () => {

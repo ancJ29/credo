@@ -16,6 +16,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from 'react-router';
 import { GroupedList } from '../../components/molecules/GroupedList';
 import { usePhone } from '../../usePhone';
+import { usePullMark } from '../../usePull';
 import { shownDay } from '../../day';
 import { Loaded } from '../../frame/Loaded';
 import { useMoney } from '../../number';
@@ -49,6 +50,8 @@ export function DriverDayPage(page: PageProps) {
   );
   const navigate = useNavigate();
   const phone = usePhone();
+  // A pull from the page's top reads the day again with what is drawn kept, while the page is read.
+  const pulling = usePullMark(loaded.check, phone, t('common.copyRefresh'));
   const [cash, setCash] = useState<number | ''>('');
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -181,6 +184,7 @@ export function DriverDayPage(page: PageProps) {
           status="ready"
           onRetry={loaded.reload}
         >
+          {pulling}
           <CopyFailed failed={loaded.checkFailed} />
           {outcome === 'closed' && (
             <FormMessage kind="success">{t('reconcile.closedNow')}</FormMessage>
