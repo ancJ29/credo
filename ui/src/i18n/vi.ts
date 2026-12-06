@@ -1234,6 +1234,7 @@ export const vi: Dictionary = {
       createForbidden: 'Không thể tạo: bạn không có quyền thêm khách hàng mới.',
       codeInvalid: 'Mã khách hàng phải gồm 2–20 ký tự chữ, số hoặc gạch nối.',
       codeTaken: 'Mã khách hàng này đã có người sử dụng. Vui lòng chọn mã khác.',
+      acts: 'Thao tác với khách hàng',
     },
     products: {
       searchOpen: 'Tìm sản phẩm',
@@ -1270,6 +1271,7 @@ export const vi: Dictionary = {
       createForbidden: 'Không thể tạo: bạn không có quyền thêm sản phẩm mới.',
       codeInvalid: 'Mã sản phẩm phải gồm 2–20 ký tự chữ, số hoặc gạch nối.',
       codeTaken: 'Mã sản phẩm này đã được sử dụng. Vui lòng chọn mã khác.',
+      priceLine: '{{price}} / {{unit}}',
     },
   },
   orders: {
@@ -1285,6 +1287,10 @@ export const vi: Dictionary = {
     new: 'Tạo đơn hàng',
     newTitle: 'Đơn hàng mới',
     orderTitle: 'Đơn hàng {{number}}',
+    back: 'Quay lại danh sách đơn hàng',
+    acts: 'Thao tác với đơn hàng',
+    linesHeld: '{{count}} sản phẩm, {{total}}',
+    linesHeldOne: '{{count}} sản phẩm, {{total}}',
     since: 'Đơn hàng từ {{day}} đến nay (mới nhất xếp trước).',
     empty: 'Chưa có đơn hàng nào trong khoảng thời gian này.',
     earlier: 'Xem 7 ngày trước đó',

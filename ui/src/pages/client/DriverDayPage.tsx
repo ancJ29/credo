@@ -7,13 +7,14 @@ import {
   type Language,
   TOTAL_MAX,
 } from '@credo/shared';
-import { Anchor, NumberInput, Paper, Stack, Table, Text, Title } from '@mantine/core';
+import { Anchor, NumberInput, Stack, Text } from '@mantine/core';
 import type { ReactNode } from 'react';
 import { ActionRow } from '../../components/atoms/ActionRow';
-import { TableScroll } from '../../components/atoms/TableScroll';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from 'react-router';
+import { DataTable } from '../../components/molecules/DataTable';
+import { DetailField } from '../../components/molecules/DetailField';
 import { GroupedList } from '../../components/molecules/GroupedList';
 import { usePhone } from '../../usePhone';
 import { usePullMark } from '../../usePull';
@@ -27,7 +28,7 @@ import { ActionButton } from '../../components/atoms/ActionButton';
 import { CopyFailed } from '../../parts/CopyAge';
 import { PageShell } from '../../parts/PageShell';
 import { FormMessage } from '../../components/molecules/FormMessage';
-import { SectionCard } from '../../components/organisms/SectionCard';
+import { RecordSections, SectionCard } from '../../components/organisms/SectionCard';
 
 /** What the page says of its last try to close: nothing, a day closed, a failure that kept the
  * cash, or a day that moved under the page (another set of requests, or closed already). */
@@ -62,6 +63,12 @@ export function DriverDayPage(page: PageProps) {
   const figures = driverDay(requests, driverId);
   const typed = handedInSchema.safeParse(cash);
   const handedIn = typed.success ? typed.data : null;
+  const closedBy =
+    closed === null
+      ? ''
+      : closed.closedBy.code === null
+        ? t('reconcile.byRoot', { name: closed.closedBy.name })
+        : `${closed.closedBy.code} · ${closed.closedBy.name}`;
 
   async function close(amount: number) {
     setBusy(true);
@@ -79,94 +86,71 @@ export function DriverDayPage(page: PageProps) {
     setBusy(false);
   }
 
-  // On a phone each request is a row, its sum under the rows as the table's foot says it.
-  const requestRows = (rows: typeof requests, withTotal: boolean) => (
-    <>
-      <GroupedList
-        groups={[
-          {
-            key: 'requests',
-            rows: rows.map((request) => ({
-              key: request.id,
-              name: `${request.number} · ${request.customer.name}`,
-              line: withTotal
-                ? `${request.order.number} · ${money(request.total)}`
-                : request.order.number,
-              onOpen: () => void navigate(`/deliveries/${request.day}/${request.id}`),
-            })),
-          },
-        ]}
-      />
-      {withTotal && (
-        <Text fw={WEIGHTS.emphasis}>
-          {t('reconcile.toCollect')} {money(figures.toCollect)}
-        </Text>
-      )}
-    </>
-  );
+  // On a phone each request is a row, its sum under the rows as the table's foot says it; from 768 the app's table.
   const requestTable = (rows: typeof requests, withTotal: boolean) =>
     phone ? (
-      requestRows(rows, withTotal)
+      <>
+        <GroupedList
+          groups={[
+            {
+              key: 'requests',
+              rows: rows.map((request) => ({
+                key: request.id,
+                name: `${request.number} · ${request.customer.name}`,
+                line: withTotal
+                  ? `${request.order.number} · ${money(request.total)}`
+                  : request.order.number,
+                onOpen: () => void navigate(`/deliveries/${request.day}/${request.id}`),
+              })),
+            },
+          ]}
+        />
+        {withTotal && (
+          <Text fw={WEIGHTS.emphasis}>
+            {t('reconcile.toCollect')} {money(figures.toCollect)}
+          </Text>
+        )}
+      </>
     ) : (
-      <TableScroll>
-        <Table>
-          <Table.Thead>
-            <Table.Tr>
-              <Table.Th>{t('orders.requestNumber')}</Table.Th>
-              <Table.Th>{t('orders.customer')}</Table.Th>
-              <Table.Th>{t('orders.orderNumber')}</Table.Th>
-              {withTotal && <Table.Th ta="right">{t('orders.total')}</Table.Th>}
-            </Table.Tr>
-          </Table.Thead>
-          <Table.Tbody>
-            {rows.map((request) => (
-              <Table.Tr key={request.id}>
-                <Table.Td>
-                  <Anchor
-                    component={Link}
-                    to={`/deliveries/${request.day}/${request.id}`}
-                    underline="never"
-                  >
-                    {request.number}
-                  </Anchor>
-                </Table.Td>
-                <Table.Td>{request.customer.name}</Table.Td>
-                <Table.Td>{request.order.number}</Table.Td>
-                {withTotal && <Table.Td ta="right">{money(request.total)}</Table.Td>}
-              </Table.Tr>
-            ))}
-          </Table.Tbody>
-          {withTotal && (
-            <Table.Tfoot>
-              <Table.Tr>
-                <Table.Th colSpan={3} ta="right">
-                  {t('reconcile.toCollect')}
-                </Table.Th>
-                <Table.Th ta="right">{money(figures.toCollect)}</Table.Th>
-              </Table.Tr>
-            </Table.Tfoot>
-          )}
-        </Table>
-      </TableScroll>
+      <DataTable
+        columns={[
+          { heading: t('orders.requestNumber') },
+          { heading: t('orders.customer') },
+          { heading: t('orders.orderNumber') },
+          ...(withTotal ? [{ heading: t('orders.total'), number: true }] : []),
+        ]}
+        rows={rows.map((request) => ({
+          key: request.id,
+          cells: [
+            <Anchor
+              key="number"
+              component={Link}
+              to={`/deliveries/${request.day}/${request.id}`}
+              underline="never"
+            >
+              {request.number}
+            </Anchor>,
+            request.customer.name,
+            request.order.number,
+            ...(withTotal ? [money(request.total)] : []),
+          ],
+        }))}
+        total={withTotal ? [t('reconcile.toCollect'), '', '', money(figures.toCollect)] : undefined}
+      />
     );
 
-  // One section of the page: on a phone a record's plain section (its title small, grey, no border),
-  // from 768 the bordered block with its title.
-  const section = (title: string, body: ReactNode, align?: 'flex-start') =>
-    phone ? (
-      <SectionCard record title={title}>
-        <Stack gap="sm" align={align}>
-          {body}
-        </Stack>
-      </SectionCard>
-    ) : (
-      <Paper withBorder p="md">
-        <Stack gap="sm" align={align}>
-          <Title order={3}>{title}</Title>
-          {body}
-        </Stack>
-      </Paper>
-    );
+  // One section of the page: on a phone a register row (the delivered and the waiting folded with their grey line, the cash and the close open with no head: the box's label and the act's words name them), from 768 the card with its title.
+  const section = (
+    title: string,
+    body: ReactNode,
+    { line, bare, align }: { line?: string; bare?: boolean; align?: 'flex-start' } = {},
+  ) => (
+    <SectionCard fold bare={bare} title={title} line={line}>
+      <Stack gap="sm" align={align}>
+        {body}
+      </Stack>
+    </SectionCard>
+  );
 
   return (
     <Loaded status={loaded.status} onRetry={loaded.reload}>
@@ -175,12 +159,12 @@ export function DriverDayPage(page: PageProps) {
       ) : (
         <PageShell
           title={phone ? t('reconcile.open') : t('reconcile.title', { name: driver.name })}
-          subtitle={
-            phone
-              ? `${driver.name} · ${t('orders.forDay', { day: shownDay(day, language) })}`
-              : t('orders.forDay', { day: shownDay(day, language) })
-          }
+          subtitle={t('orders.forDay', { day: shownDay(day, language) })}
           back={{ href: `/deliveries?day=${day}`, children: t('reconcile.back') }}
+          card={{
+            words: `${driver.name} · ${t('orders.forDay', { day: shownDay(day, language) })}`,
+            parent: t('nav.short.deliveries'),
+          }}
           status="ready"
           onRetry={loaded.reload}
         >
@@ -191,51 +175,62 @@ export function DriverDayPage(page: PageProps) {
           )}
           {outcome === 'failed' && <FormMessage kind="error">{t('reconcile.failed')}</FormMessage>}
           {outcome === 'moved' && <FormMessage kind="warning">{t('reconcile.moved')}</FormMessage>}
-          {section(
-            t('reconcile.deliveredTitle'),
-            figures.delivered.length === 0 ? (
-              <Text c="dimmed">{t('reconcile.noDelivered')}</Text>
-            ) : (
-              requestTable(figures.delivered, true)
-            ),
-          )}
-          {figures.waiting.length > 0 &&
-            section(
-              t('reconcile.waitingTitle'),
-              <>
-                <Text c="dimmed">{t('reconcile.waitingText')}</Text>
-                {requestTable(figures.waiting, false)}
-              </>,
+          <RecordSections editing={false}>
+            {section(
+              t('reconcile.deliveredTitle'),
+              figures.delivered.length === 0 ? (
+                <Text c="dimmed">{t('reconcile.noDelivered')}</Text>
+              ) : (
+                requestTable(figures.delivered, true)
+              ),
+              { line: t('reconcile.bringBack', { total: money(figures.toCollect) }) },
             )}
-          {closed
-            ? section(
-                t('reconcile.closedTitle'),
-                <Table aria-label={t('reconcile.closedTitle')}>
-                  <Table.Tbody>
-                    <Table.Tr>
-                      <Table.Th scope="row">{t('reconcile.toCollect')}</Table.Th>
-                      <Table.Td ta="right">{money(closed.toCollect)}</Table.Td>
-                    </Table.Tr>
-                    <Table.Tr>
-                      <Table.Th scope="row">{t('reconcile.handedIn')}</Table.Th>
-                      <Table.Td ta="right">{money(closed.handedIn)}</Table.Td>
-                    </Table.Tr>
-                    <Table.Tr>
-                      <Table.Th scope="row">{t('reconcile.difference')}</Table.Th>
-                      <Table.Td ta="right">{gapText(closed.difference)}</Table.Td>
-                    </Table.Tr>
-                    <Table.Tr>
-                      <Table.Th scope="row">{t('reconcile.closedBy')}</Table.Th>
-                      <Table.Td ta="right">
-                        {closed.closedBy.code === null
-                          ? t('reconcile.byRoot', { name: closed.closedBy.name })
-                          : `${closed.closedBy.code} · ${closed.closedBy.name}`}
-                      </Table.Td>
-                    </Table.Tr>
-                  </Table.Tbody>
-                </Table>,
-              )
-            : can(page.user, 'orders.canEdit') &&
+            {figures.waiting.length > 0 &&
+              section(
+                t('reconcile.waitingTitle'),
+                <>
+                  <Text c="dimmed">{t('reconcile.waitingText')}</Text>
+                  {requestTable(figures.waiting, false)}
+                </>,
+                { line: t('orders.requestCount', { n: figures.waiting.length }) },
+              )}
+            {closed ? (
+              <SectionCard record title={t('reconcile.closedTitle')}>
+                {phone ? (
+                  <Stack gap="sm">
+                    <DetailField label={t('reconcile.toCollect')} value={money(closed.toCollect)} />
+                    <DetailField label={t('reconcile.handedIn')} value={money(closed.handedIn)} />
+                    <DetailField
+                      label={t('reconcile.difference')}
+                      value={gapText(closed.difference)}
+                    />
+                    <DetailField label={t('reconcile.closedBy')} value={closedBy} />
+                  </Stack>
+                ) : (
+                  <DataTable
+                    label={t('reconcile.closedTitle')}
+                    columns={[
+                      { heading: t('reconcile.toCollect'), number: true },
+                      { heading: t('reconcile.handedIn'), number: true },
+                      { heading: t('reconcile.difference') },
+                      { heading: t('reconcile.closedBy') },
+                    ]}
+                    rows={[
+                      {
+                        key: 'closed',
+                        cells: [
+                          money(closed.toCollect),
+                          money(closed.handedIn),
+                          gapText(closed.difference),
+                          closedBy,
+                        ],
+                      },
+                    ]}
+                  />
+                )}
+              </SectionCard>
+            ) : (
+              can(page.user, 'orders.canEdit') &&
               (day > page.today() ? (
                 <Text c="dimmed">{t('reconcile.notYet')}</Text>
               ) : (
@@ -264,6 +259,7 @@ export function DriverDayPage(page: PageProps) {
                           : gapText(gapOf(figures.toCollect, handedIn))}
                       </Text>
                     </>,
+                    { bare: true },
                   )}
                   {section(
                     t('reconcile.close'),
@@ -311,10 +307,12 @@ export function DriverDayPage(page: PageProps) {
                         </ActionButton>
                       )}
                     </>,
-                    'flex-start',
+                    { bare: true, align: 'flex-start' },
                   )}
                 </>
-              ))}
+              ))
+            )}
+          </RecordSections>
         </PageShell>
       )}
     </Loaded>

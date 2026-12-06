@@ -10,7 +10,13 @@ import {
 import { Anchor, Group, NumberInput, Select, Stack, Table, Text, TextInput } from '@mantine/core';
 import { ActionRow } from '../../components/atoms/ActionRow';
 import { TableScroll } from '../../components/atoms/TableScroll';
-import { IconListDetails, IconPackage, IconTruck } from '@tabler/icons-react';
+import {
+  IconListDetails,
+  IconPackage,
+  IconPhone,
+  IconRepeat,
+  IconTruck,
+} from '@tabler/icons-react';
 import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from 'react-router';
@@ -25,17 +31,27 @@ import {
   CustomerBlock,
   LinesTable,
   OutcomeAlert,
+  SendForm,
   SendPanel,
+  useSendBoxes,
 } from '../../parts/OrderParts';
 import { useCopy } from '../../copies';
 import { type PageProps, useLoad } from '../../page';
-import { useSave } from '../../useSave';
+import { type Outcome, useSave } from '../../useSave';
 import { ActionButton } from '../../components/atoms/ActionButton';
 import { CopyFailed } from '../../parts/CopyAge';
 import { PageShell } from '../../parts/PageShell';
 import { FormMessage } from '../../components/molecules/FormMessage';
 import { PageHeader } from '../../components/organisms/PageHeader';
-import { SectionCard } from '../../components/organisms/SectionCard';
+import { RecordSections, SectionCard } from '../../components/organisms/SectionCard';
+import { QuickActs, type QuickAct } from '../../components/atoms/QuickActs';
+import { DetailField } from '../../components/molecules/DetailField';
+import { GroupedList } from '../../components/molecules/GroupedList';
+import { Dialog } from '../../components/organisms/Dialog';
+import { callHref } from '../../staffNames';
+import { ICON_SIZES } from '../../design-system/tokens';
+import { usePhone } from '../../usePhone';
+import { usePullMark } from '../../usePull';
 
 /** What the page tells after a step that went through. */
 type Done = 'saved' | 'confirmed' | 'sent' | 'cancelled';
@@ -76,6 +92,7 @@ function FormFields({
   const language = i18n.language as Language;
   const money = useMoney();
   const navigate = useNavigate();
+  const phone = usePhone();
   const day = doc?.order.day ?? page.today();
   const [customerId, setCustomerId] = useState(doc?.order.customer.id ?? '');
   const [lines, setLines] = useState<Lines>(() => linesOf(doc));
@@ -256,6 +273,16 @@ function FormFields({
       </ActionRow>
     </Stack>
   );
+  // On a phone a draft's steps are the quick acts above the form and the danger row under it, until the draft is read first.
+  if (phone && existing) {
+    return (
+      <Stack gap="lg">
+        <OrderQuick page={page} {...existing} may unsaved={dirty} />
+        {main}
+        <OrderActions page={page} {...existing} unsaved={dirty} />
+      </Stack>
+    );
+  }
   return (
     <DetailColumns
       main={main}
@@ -264,8 +291,35 @@ function FormFields({
   );
 }
 
+/** The steps an order's page takes, one at a time: what a step that sends or cancels asks of the api, and what the page says when it goes through. */
+function useSteps(page: PageProps, doc: OrderDoc, onDoc: (doc: OrderDoc, done: Done) => void) {
+  const { order } = doc;
+  const { busy, outcome, run: save, clear } = useSave<OrderDoc>(page);
+
+  async function run(call: () => Promise<OrderResult>, done: Done) {
+    const result = await save(call);
+    if (result) onDoc(result.doc, done);
+  }
+  const send = (confirming: boolean) => (driverId: string, day: string) =>
+    void run(
+      () =>
+        confirming
+          ? page.api.confirmOrder(order.day, order.id, { version: doc.version, driverId, day })
+          : page.api.sendOrder(order.day, order.id, { version: doc.version, driverId, day }),
+      confirming ? 'confirmed' : 'sent',
+    );
+  const cancel = () =>
+    void run(
+      () => page.api.cancelOrder(order.day, order.id, { version: doc.version }),
+      'cancelled',
+    );
+  return { busy, outcome, send, cancel, clear };
+}
+
 /** The steps an order offers, by its state: a draft is confirmed or cancelled, a confirmed order
- * whose request is gone is sent again, and one that is confirmed is cancelled with its request. */
+ * whose request is gone is sent again, and one that is confirmed is cancelled with its request. On a
+ * phone the cancel alone is drawn here (the danger row at the page's end); the other steps are the
+ * quick acts' (`OrderQuick`). */
 function OrderActions({
   page,
   doc,
@@ -281,21 +335,9 @@ function OrderActions({
   onTheirs: (current: OrderDoc | null) => void;
 }) {
   const { t } = useTranslation();
+  const phone = usePhone();
   const { order } = doc;
-  const { busy, outcome, run: save } = useSave<OrderDoc>(page);
-
-  async function run(call: () => Promise<OrderResult>, done: Done) {
-    const result = await save(call);
-    if (result) onDoc(result.doc, done);
-  }
-  const send = (confirming: boolean) => (driverId: string, day: string) =>
-    void run(
-      () =>
-        confirming
-          ? page.api.confirmOrder(order.day, order.id, { version: doc.version, driverId, day })
-          : page.api.sendOrder(order.day, order.id, { version: doc.version, driverId, day }),
-      confirming ? 'confirmed' : 'sent',
-    );
+  const { busy, outcome, send, cancel } = useSteps(page, doc, onDoc);
 
   return (
     <Stack gap="lg">
@@ -305,7 +347,7 @@ function OrderActions({
         conflict={t('orders.conflict')}
         onTheirs={onTheirs}
       />
-      {order.state === 'draft' && (
+      {!phone && order.state === 'draft' && (
         <SendPanel
           page={page}
           title={t('orders.confirm')}
@@ -317,7 +359,7 @@ function OrderActions({
           onSend={send(true)}
         />
       )}
-      {order.state === 'confirmed' && order.request === null && (
+      {!phone && order.state === 'confirmed' && order.request === null && (
         <SendPanel
           page={page}
           title={t('orders.sendAgain')}
@@ -333,23 +375,228 @@ function OrderActions({
         text={t(order.request ? 'orders.cancelOrderSentText' : 'orders.cancelOrderText')}
         confirm={t('orders.cancelOrderConfirm', { number: order.number })}
         busy={busy}
-        onCancel={() =>
-          void run(
-            () => page.api.cancelOrder(order.day, order.id, { version: doc.version }),
-            'cancelled',
-          )
-        }
+        onCancel={cancel}
       />
     </Stack>
   );
 }
 
+/** A step's boxes in a full-screen dialog: the driver and the day, the step's outcome inside it, its main at the foot. */
+function SendDialog({
+  page,
+  title,
+  submit,
+  minDay,
+  disabled,
+  hint,
+  busy,
+  outcome,
+  onSend,
+  onTheirs,
+  onClose,
+}: {
+  page: PageProps;
+  title: string;
+  submit: string;
+  minDay: string;
+  disabled: boolean;
+  hint?: string;
+  busy: boolean;
+  outcome: Outcome<OrderDoc>;
+  onSend: (driverId: string, day: string) => void;
+  onTheirs: (current: OrderDoc | null) => void;
+  onClose: () => void;
+}) {
+  const { t } = useTranslation();
+  const boxes = useSendBoxes(page, minDay, disabled);
+  const { loaded, drivers, driverId, day, ready } = boxes;
+  return (
+    <Dialog
+      opened
+      onClose={onClose}
+      title={title}
+      acts={
+        drivers.length > 0
+          ? {
+              main: {
+                label: submit,
+                onClick: () => ready && onSend(driverId, day),
+                disabled: !ready,
+                busy,
+              },
+            }
+          : undefined
+      }
+    >
+      <Loaded status={loaded.status} onRetry={loaded.reload}>
+        <SendForm {...boxes} hint={hint} />
+      </Loaded>
+      <OutcomeAlert
+        outcome={outcome}
+        failed={t('orders.stepFailed')}
+        conflict={t('orders.conflict')}
+        onTheirs={onTheirs}
+      />
+    </Dialog>
+  );
+}
+
+/** A phone's quick acts under the order's card: the call where the customer's number is held, and for whoever may edit ( `may`) the step the state allows, which opens its dialog: Confirm on a draft, Send again on a confirmed order whose request is gone. */
+function OrderQuick({
+  page,
+  doc,
+  may,
+  unsaved,
+  onDoc,
+  onTheirs,
+}: {
+  page: PageProps;
+  doc: OrderDoc;
+  may: boolean;
+  unsaved: boolean;
+  onDoc: (doc: OrderDoc, done: Done) => void;
+  onTheirs: (current: OrderDoc | null) => void;
+}) {
+  const { t } = useTranslation();
+  const [asking, setAsking] = useState(false);
+  const { busy, outcome, send, clear } = useSteps(page, doc, onDoc);
+  const { order } = doc;
+  const number = order.customer.extra['phone'];
+  const call = typeof number === 'string' ? callHref(number) : undefined;
+  const confirming = order.state === 'draft';
+  const step =
+    may && (confirming || (order.state === 'confirmed' && order.request === null))
+      ? {
+          key: confirming ? 'confirm' : 'send',
+          label: t(confirming ? 'orders.confirm' : 'orders.sendAgain'),
+          submit: t(confirming ? 'orders.confirmSubmit' : 'orders.sendAgainSubmit'),
+        }
+      : null;
+  const acts: QuickAct[] = [
+    ...(call
+      ? [
+          {
+            key: 'call',
+            label: t('staff.call'),
+            icon: <IconPhone size={ICON_SIZES.button} />,
+            href: call,
+          },
+        ]
+      : []),
+    ...(step
+      ? [
+          {
+            key: step.key,
+            label: step.label,
+            icon: confirming ? (
+              <IconTruck size={ICON_SIZES.button} />
+            ) : (
+              <IconRepeat size={ICON_SIZES.button} />
+            ),
+            onClick: () => setAsking(true),
+          },
+        ]
+      : []),
+  ];
+  if (acts.length === 0) return null;
+  return (
+    <>
+      <QuickActs label={t('orders.acts')} acts={acts} />
+      {step && asking && (
+        <SendDialog
+          page={page}
+          title={step.label}
+          submit={step.submit}
+          minDay={order.day}
+          disabled={unsaved}
+          hint={unsaved ? t('orders.saveFirst') : undefined}
+          busy={busy}
+          outcome={outcome}
+          onSend={send(confirming)}
+          onTheirs={(current) => {
+            setAsking(false);
+            clear();
+            onTheirs(current);
+          }}
+          onClose={() => {
+            setAsking(false);
+            clear();
+          }}
+        />
+      )}
+    </>
+  );
+}
+
 /** An order read: its customer, lines and total left, its request and the steps its state allows
- * (`steps`, none when there are none) right. */
-function OrderView({ doc, steps }: { doc: OrderDoc; steps: ReactNode }) {
+ * (`steps`, none when there are none) right. On a phone it is the register: the quick acts, then
+ * three folded rows (the day and the customer, the goods, the request), then the steps. */
+function OrderView({ doc, quick, steps }: { doc: OrderDoc; quick: ReactNode; steps: ReactNode }) {
   const { t, i18n } = useTranslation();
   const language = i18n.language as Language;
+  const phone = usePhone();
+  const navigate = useNavigate();
+  const money = useMoney();
   const { order } = doc;
+  const { request } = order;
+  const none = t(order.state === 'confirmed' ? 'orders.notSent' : 'orders.noRequest');
+  if (phone) {
+    const count = order.lines.length;
+    return (
+      <>
+        {quick}
+        <RecordSections editing={false} nothing={t('person.nothingYet')}>
+          <SectionCard
+            fold
+            icon={<IconListDetails size={14} />}
+            title={t('orders.details')}
+            line={shownDay(order.day, language)}
+          >
+            <DetailField label={t('orders.day')} value={shownDay(order.day, language)} />
+            <CustomerBlock customer={order.customer} />
+          </SectionCard>
+          <SectionCard
+            fold
+            icon={<IconPackage size={14} />}
+            title={t('orders.lines')}
+            line={t(count === 1 ? 'orders.linesHeldOne' : 'orders.linesHeld', {
+              count,
+              total: money(order.total),
+            })}
+          >
+            <LinesTable lines={order.lines} total={order.total} />
+          </SectionCard>
+          <SectionCard
+            fold
+            icon={<IconTruck size={14} />}
+            title={t('orders.sentTitle')}
+            line={request ? t('orders.byDriver', { name: request.driver.name }) : none}
+          >
+            {request ? (
+              <GroupedList
+                groups={[
+                  {
+                    key: 'request',
+                    rows: [
+                      {
+                        key: request.id,
+                        name: `${request.number} · ${request.driver.name}`,
+                        line: t('orders.forDay', { day: shownDay(request.day, language) }),
+                        onOpen: () => void navigate(`/deliveries/${request.day}/${request.id}`),
+                      },
+                    ],
+                  },
+                ]}
+              />
+            ) : (
+              <Text c="dimmed">{none}</Text>
+            )}
+          </SectionCard>
+        </RecordSections>
+        {steps}
+      </>
+    );
+  }
   return (
     <DetailColumns
       main={
@@ -366,23 +613,18 @@ function OrderView({ doc, steps }: { doc: OrderDoc; steps: ReactNode }) {
       side={
         <Stack gap="lg">
           <SectionCard icon={<IconTruck size={14} />} title={t('orders.sentTitle')}>
-            {order.request ? (
+            {request ? (
               <Text>
-                <Anchor
-                  component={Link}
-                  to={`/deliveries/${order.request.day}/${order.request.id}`}
-                >
-                  {order.request.number}
+                <Anchor component={Link} to={`/deliveries/${request.day}/${request.id}`}>
+                  {request.number}
                 </Anchor>
                 {' · '}
-                {t('orders.byDriver', { name: order.request.driver.name })}
+                {t('orders.byDriver', { name: request.driver.name })}
                 {' · '}
-                {t('orders.forDay', { day: shownDay(order.request.day, language) })}
+                {t('orders.forDay', { day: shownDay(request.day, language) })}
               </Text>
             ) : (
-              <Text c="dimmed">
-                {t(order.state === 'confirmed' ? 'orders.notSent' : 'orders.noRequest')}
-              </Text>
+              <Text c="dimmed">{none}</Text>
             )}
           </SectionCard>
           {steps}
@@ -444,6 +686,10 @@ export function OrderPage(page: PageProps) {
   const [resets, setResets] = useState(0);
   const doc = written ?? loaded.data;
   const editor = can(page.user, 'orders.canEdit');
+  const phone = usePhone();
+  const drafting = doc?.order.state === 'draft' && editor;
+  // A pull from the page's top reads the order again while it is read, never over a draft's boxes.
+  const pulling = usePullMark(loaded.check, phone && !drafting, t('common.copyRefresh'));
 
   const onDoc = (next: OrderDoc, what: Done) => {
     // kept where the next visit reads it, so that visit draws this order and not the one before it
@@ -466,16 +712,19 @@ export function OrderPage(page: PageProps) {
         <PageShell
           title={t('orders.orderTitle', { number: doc.order.number })}
           recordStatus={doc.order.state}
+          back={{ href: '/orders', children: t('orders.back') }}
+          card={{ words: doc.order.customer.name, parent: t('nav.orders') }}
           status="ready"
           onRetry={loaded.reload}
         >
+          {pulling}
           <CopyFailed failed={loaded.checkFailed} />
           {done && (
             <FormMessage kind="success">
               {t(`orders.done.${done}`, { number: doc.order.request?.number })}
             </FormMessage>
           )}
-          {doc.order.state === 'draft' && editor ? (
+          {drafting ? (
             <Editor
               key={`${doc.order.id}:${resets}`}
               page={page}
@@ -484,11 +733,24 @@ export function OrderPage(page: PageProps) {
           ) : (
             <OrderView
               doc={doc}
+              quick={
+                phone && (
+                  <OrderQuick
+                    key={`quick:${doc.version}`}
+                    page={page}
+                    doc={doc}
+                    may={editor}
+                    unsaved={false}
+                    onDoc={onDoc}
+                    onTheirs={onTheirs}
+                  />
+                )
+              }
               steps={
                 editor &&
                 doc.order.state === 'confirmed' && (
                   <OrderActions
-                    key={doc.version}
+                    key={`steps:${doc.version}`}
                     page={page}
                     doc={doc}
                     unsaved={false}

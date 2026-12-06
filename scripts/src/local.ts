@@ -2,7 +2,6 @@ import { access, chmod, mkdir, readFile, rename, rm, writeFile } from 'node:fs/p
 import { createServer } from 'node:net';
 import { dirname, join } from 'node:path';
 import { listClients } from '@credo/bff/clients';
-import { readAppOrigin, readStorageEnv } from '@credo/bff/env';
 import {
   ActivityError,
   type CStorageClient,
@@ -134,8 +133,7 @@ export type LocalIo = {
   /** `up`: how long the build and the start-up may take, and how often a line says they go on. */
   waitMs: number;
   heartbeatMs: number;
-  /** The variables of this process: a target in them (`C_STORAGE_URL` and the BFF's other three, and
-   * `APP_ORIGIN` for the link) is where `seed` goes, in place of the handle's. */
+  /** The variables of this process: `seed` refuses when `C_STORAGE_URL` is among them. */
   env: Record<string, string | undefined>;
   /** `status` and `seed`: the c-storage client for a target. */
   connect: (target: StorageConnection) => CStorageClient;
@@ -479,34 +477,29 @@ async function status(io: LocalIo) {
 }
 
 /**
- * `pnpm local seed <code> [<name>]`: one more tenant, filled with the data set. The target is
- * c-storage as the environment names it (`C_STORAGE_URL`, `INTERNAL_ACCESS_KEY`, `SERVICE_CODE`,
- * `SERVICE_ACCESS_KEY`, `APP_ORIGIN`, the variables `runRidge` reads) when `C_STORAGE_URL` is set,
- * and the handle's otherwise, so nothing below the choice knows which stack it fills. A code that
- * already holds a tenant is refused, exit 2, and nothing is replaced.
+ * `pnpm local seed <code> [<name>]`: one more tenant, filled with the data set, on this Mac's local
+ * stack alone: the target is the handle's, never the environment's. When `C_STORAGE_URL` is set the
+ * environment names another store, so it is refused, exit 2, and nothing is written. A code that
+ * already holds a tenant is refused too, exit 2, and nothing is replaced.
  */
 async function seed(io: LocalIo, code: string | undefined, name: string | undefined) {
   if (!clientCodeSchema.safeParse(code).success) {
     io.err(`${USAGE}: ${code ?? 'no code'} is not a client code`);
     return 2;
   }
+  if (io.env['C_STORAGE_URL']) {
+    io.err(
+      'seed fills this Mac’s local stack alone, and the environment names another store (C_STORAGE_URL): nothing was seeded',
+    );
+    return 2;
+  }
   let target: StorageTarget;
   try {
-    if (io.env['C_STORAGE_URL']) {
-      const storage = readStorageEnv(io.env);
-      target = {
-        baseUrl: storage.C_STORAGE_URL,
-        internalAccessKey: storage.INTERNAL_ACCESS_KEY,
-        serviceCode: storage.SERVICE_CODE,
-        accessKey: storage.SERVICE_ACCESS_KEY,
-        origin: readAppOrigin(io.env),
-      };
-    } else if (await exists(io.paths.handle)) {
-      target = targetOfHandle(JSON.parse(await readFile(io.paths.handle, 'utf8')) as Handle);
-    } else {
-      io.err('there is nowhere to seed: no C_STORAGE_URL in the environment and no handle');
+    if (!(await exists(io.paths.handle))) {
+      io.err('there is nowhere to seed: no handle (start the local stack first)');
       return 2;
     }
+    target = targetOfHandle(JSON.parse(await readFile(io.paths.handle, 'utf8')) as Handle);
   } catch (error) {
     io.err(messageOf(error));
     return 2;

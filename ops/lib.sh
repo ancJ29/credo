@@ -1376,7 +1376,7 @@ build_of() {
 #   holding it, or with a glob, stops the read.
 #   Fails closed: under `paths:`, any line that is not `      - "<plain path>"` or
 #   `      - "<plain path>/**"` (a blank line apart) dies naming the line, since a line read as
-#   nothing would leave a path out of the comparison and let a deploy run on older code.
+#   nothing would leave a path out of the comparison and let a guarded script run on a tree that differs from `main` (`ops_match_main` reads this list).
 push_paths() {
   local out
   out=$(awk '

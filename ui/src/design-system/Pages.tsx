@@ -32,11 +32,12 @@ import {
   IconPlus,
   IconQrcode,
   IconTrash,
+  IconTruck,
   IconUser,
 } from '@tabler/icons-react';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { avatarLetters, type PasskeyItem } from '@credo/shared';
+import { avatarLetters, type CustomerDoc, type PasskeyItem, type ProductDoc } from '@credo/shared';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { IconAction } from '../components/atoms/IconAction';
 import { QuickActs, type QuickAct } from '../components/atoms/QuickActs';
@@ -80,7 +81,9 @@ import { PictureField } from '../parts/PictureField';
 import { DetailColumns, FieldPair } from '../parts/DetailCards';
 
 import { PageShell } from '../parts/PageShell';
-import { CustomerBlock } from '../parts/OrderParts';
+import { CustomerForm } from '../parts/CustomerForm';
+import { ProductForm } from '../parts/ProductForm';
+import { CancelPanel, CustomerBlock, LinesTable, SendForm } from '../parts/OrderParts';
 import { OwnHead } from '../parts/OwnHead';
 import { SettingsLanding } from '../parts/SettingsLanding';
 import { BackLink } from '../components/atoms/BackLink';
@@ -486,17 +489,126 @@ function StaffList({ quickView }: { quickView?: boolean }) {
 
 /** The list page's eleven states: a list, filtered with a status, empty, loading, failed, the staff list as a table with its quick acts, as rows, with its quick view open and, on a phone, from the phone's parts (the title row, the status switch with its counts, the chips and the grouped rows), then the console's list of companies waiting for approval and a refusal asked. */
 export const ListPageStates = [
-  { name: 'A list', node: <ListState state="list" /> },
-  { name: 'Filtered, with a status', node: <Filtered /> },
-  { name: 'Empty', node: <ListState state="empty" /> },
-  { name: 'Loading', node: <ListState state="loading" /> },
-  { name: 'Failed', node: <ListState state="failed" /> },
+  { name: 'A list', node: <ListState state="list" />, pc: true as const },
+  { name: 'Filtered, with a status', node: <Filtered />, pc: true as const },
+  { name: 'Empty', node: <ListState state="empty" />, pc: true as const },
+  { name: 'Loading', node: <ListState state="loading" />, pc: true as const },
+  { name: 'Failed', node: <ListState state="failed" />, pc: true as const },
   { name: 'Staff, quick acts', node: <StaffList />, pc: true as const },
   { name: 'Staff, rows', node: <StaffList />, tablet: true as const },
   { name: 'Staff, quick view open', node: <StaffList quickView />, pc: true as const },
   { name: 'At the phone', node: <PhoneStaffList />, phone: true as const },
-  { name: 'Waiting for approval', node: <WaitingRows /> },
-  { name: 'A refusal asked', node: <WaitingRows asked /> },
+  { name: 'Waiting for approval', node: <WaitingRows />, pc: true as const },
+  { name: 'A refusal asked', node: <WaitingRows asked />, pc: true as const },
+];
+
+/** The customer a record page's sample reads, its own values: a code, a name, a number, an address and a note. */
+const SAMPLE_CUSTOMER: CustomerDoc = {
+  customer: {
+    id: 'sample-customer',
+    code: 'KH-003',
+    name: 'Anh Tuấn, thầu xây nhà',
+    extra: {
+      phone: '0908220003',
+      address: '25 Lê Lợi, Gò Vấp',
+      note: 'Giao sau 15 giờ, gọi trước khi đến.',
+    },
+  },
+  version: 'sample',
+};
+
+/** The product a record page's sample reads, its own values: a code, a name, a unit, a price, the stock and a note. */
+const SAMPLE_PRODUCT: ProductDoc = {
+  product: {
+    id: 'sample-product',
+    code: 'VT-006',
+    name: 'Sơn nước ngoại thất 18 L',
+    unit: 'thùng',
+    price: 1890000,
+    stocked: true,
+    extra: { note: 'Hàng nặng, cần xe có nâng.' },
+  },
+  version: 'sample',
+};
+
+/** A customer's or a product's page as the app draws it on a phone, from the forms themselves: the card (the way back, the pencil or its cancel, the name and the code), a customer's call under it, then the register, read first as folded rows with their grey lines, every box open while edited. The pencil and "Hủy" work. */
+function RecordListSample({
+  kind,
+  editing: start,
+}: {
+  kind: 'customers' | 'products';
+  editing: boolean;
+}) {
+  const { t } = useTranslation();
+  const phone = usePhone();
+  const [editing, setEditing] = useState(start);
+  const head = kind === 'customers' ? SAMPLE_CUSTOMER.customer : SAMPLE_PRODUCT.product;
+  const edit: EditAct = {
+    editing,
+    edit: t('person.edit'),
+    stop: t('person.stopEdit'),
+    onEdit: () => setEditing(true),
+    onStop: () => setEditing(false),
+  };
+  const card: RecordCard = { code: head.code, parent: t(`nav.${kind}`), edit };
+  const call: QuickAct = {
+    key: 'call',
+    label: t('staff.call'),
+    icon: <IconPhone size={ICON_SIZES.button} />,
+    href: 'tel:0908220003',
+    only: 'phone',
+  };
+  const reading = phone && !editing;
+  return (
+    <Stack p="md" maw={960}>
+      <PageShell
+        title={head.name}
+        subtitle={head.code}
+        back={{ href: '#', children: t(`lists.${kind}.back`) }}
+        card={card}
+        status="ready"
+      >
+        {phone && kind === 'customers' && !editing && (
+          <QuickActs label={t('lists.customers.acts')} acts={[call]} />
+        )}
+        <RecordSections editing={editing} nothing={t('person.nothingYet')}>
+          {kind === 'customers' ? (
+            <CustomerForm
+              key={String(editing)}
+              doc={SAMPLE_CUSTOMER}
+              editable
+              saving={false}
+              reading={reading}
+              onSave={NOTHING}
+            />
+          ) : (
+            <ProductForm
+              key={String(editing)}
+              doc={SAMPLE_PRODUCT}
+              editable
+              saving={false}
+              reading={reading}
+              onSave={NOTHING}
+            />
+          )}
+        </RecordSections>
+      </PageShell>
+    </Stack>
+  );
+}
+
+/** The customer's and the product's pages on a phone: a customer read first, a product with its boxes open. */
+const RecordListStates = [
+  {
+    name: 'A customer on a phone',
+    node: <RecordListSample kind="customers" editing={false} />,
+    phone: true as const,
+  },
+  {
+    name: 'A product being edited on a phone',
+    node: <RecordListSample kind="products" editing />,
+    phone: true as const,
+  },
 ];
 
 /** The form page as the staff member's add draws it: the way back above the title, fields in titled blocks two a row, one main at the foot; `refused` adds a whole-form message above the blocks and the code's refusal on its field. */
@@ -700,113 +812,173 @@ function Drivers() {
   );
 }
 
-/** One driver's day, as the close asks it: the delivered and the waiting in their panels, the cash field read-only while the close is asked once, in its own block, with its main and the way to keep the day open. */
+/** The sheet's requests for a day's page as the page draws them: a table from 768, on a phone a row each with its order number and its sum, the sum to collect under the delivered ones. */
+function DayRows({ rows, collect }: { rows: typeof SHEET; collect?: boolean }) {
+  const { t } = useTranslation();
+  const language = useLanguage();
+  const phone = usePhone();
+  const words = SAMPLES[language];
+  const money = (amount: number) => t('orders.money', { amount: priceOf(amount, language) });
+  if (!phone) return <SheetTable rows={rows} collect={collect} />;
+  const amountOf = (row: (typeof SHEET)[number]) => words.lines[row.line].amount;
+  return (
+    <>
+      <GroupedList
+        groups={[
+          {
+            key: 'requests',
+            rows: rows.map((row) => ({
+              key: row.number,
+              name: `${row.number} · ${row.person < 0 ? words.shop : words.people[row.person].name}`,
+              line: collect ? `${row.number} · ${money(amountOf(row))}` : row.number,
+              onOpen: NOTHING,
+            })),
+          },
+        ]}
+      />
+      {collect && (
+        <Text fw={WEIGHTS.emphasis}>
+          {t('reconcile.toCollect')} {money(rows.reduce((sum, row) => sum + amountOf(row), 0))}
+        </Text>
+      )}
+    </>
+  );
+}
+
+/** One driver's day, as the close asks it: the delivered and the waiting each a section of the register (folded with its grey line on a phone, a card from 768), the cash field read-only while the close is asked once, in its own section, with its main and the way to keep the day open. On a phone the head is the card. */
 function OneDay() {
   const { t, i18n } = useTranslation();
   const language = useLanguage();
+  const phone = usePhone();
   const words = SAMPLES[language];
   const cash = words.lines[0].amount;
+  const day = t('orders.forDay', { day: shownDay(DAY, i18n.language as 'vi' | 'en') });
+  const money = (amount: number) => t('orders.money', { amount: priceOf(amount, language) });
   return (
     <Stack p="md">
       <PageShell
-        title={t('reconcile.title', { name: words.people[0].name })}
-        subtitle={t('orders.forDay', { day: shownDay(DAY, i18n.language as 'vi' | 'en') })}
+        title={phone ? t('reconcile.open') : t('reconcile.title', { name: words.people[0].name })}
+        subtitle={day}
         back={{ href: `/deliveries?day=${DAY}`, children: t('reconcile.back') }}
+        card={{ words: `${words.people[0].name} · ${day}`, parent: t('nav.short.deliveries') }}
         status="ready"
       >
-        <Panel title={t('reconcile.deliveredTitle')}>
-          <SheetTable rows={SHEET.slice(0, 1)} collect />
-        </Panel>
-        <Panel title={t('reconcile.waitingTitle')}>
-          <Text c="dimmed">{t('reconcile.waitingText')}</Text>
-          <SheetTable rows={SHEET.slice(1, 2)} />
-        </Panel>
-        <Panel title={t('reconcile.cashTitle')}>
-          <NumberInput
-            label={t('reconcile.cash')}
-            description={t('reconcile.wholeDong')}
-            allowDecimal={false}
-            allowNegative={false}
-            thousandSeparator={language === 'vi' ? '.' : ','}
-            decimalSeparator={language === 'vi' ? ',' : '.'}
-            readOnly
-            defaultValue={cash}
-            maw={320}
-          />
-          <Text role="status">{t('reconcile.gapExact')}</Text>
-        </Panel>
-        <Panel title={t('reconcile.close')}>
-          <Text c="dimmed">{t('reconcile.closeText')}</Text>
-          <Text {...TYPE.bodyStrong}>
-            {t('reconcile.closeAsk', { name: words.people[0].name })}
-          </Text>
-          <Text>
-            {t('reconcile.closeCash', {
-              amount: t('orders.money', { amount: priceOf(cash, language) }),
-            })}
-          </Text>
-          <Text>{t('reconcile.closeGap', { gap: t('reconcile.gapExact') })}</Text>
-          <Text>{t('reconcile.closeWaiting', { count: 1 })}</Text>
-          <ActionRow>
-            <ActionButton meaning="main">{t('reconcile.closeConfirm')}</ActionButton>
-            <ActionButton meaning="other">{t('reconcile.keepOpen')}</ActionButton>
-          </ActionRow>
-        </Panel>
+        <RecordSections editing={false}>
+          <SectionCard
+            fold
+            title={t('reconcile.deliveredTitle')}
+            line={t('reconcile.bringBack', { total: money(cash) })}
+          >
+            <DayRows rows={SHEET.slice(0, 1)} collect />
+          </SectionCard>
+          <SectionCard
+            fold
+            title={t('reconcile.waitingTitle')}
+            line={t('orders.requestCount', { n: 1 })}
+          >
+            <Text c="dimmed">{t('reconcile.waitingText')}</Text>
+            <DayRows rows={SHEET.slice(1, 2)} />
+          </SectionCard>
+          <SectionCard fold bare title={t('reconcile.cashTitle')}>
+            <NumberInput
+              label={t('reconcile.cash')}
+              description={t('reconcile.wholeDong')}
+              allowDecimal={false}
+              allowNegative={false}
+              thousandSeparator={language === 'vi' ? '.' : ','}
+              decimalSeparator={language === 'vi' ? ',' : '.'}
+              readOnly
+              defaultValue={cash}
+              maw={320}
+            />
+            <Text role="status">{t('reconcile.gapExact')}</Text>
+          </SectionCard>
+          <SectionCard fold bare title={t('reconcile.close')}>
+            <Text c="dimmed">{t('reconcile.closeText')}</Text>
+            <Text {...TYPE.bodyStrong}>
+              {t('reconcile.closeAsk', { name: words.people[0].name })}
+            </Text>
+            <Text>{t('reconcile.closeCash', { amount: money(cash) })}</Text>
+            <Text>{t('reconcile.closeGap', { gap: t('reconcile.gapExact') })}</Text>
+            <Text>{t('reconcile.closeWaiting', { count: 1 })}</Text>
+            <ActionRow>
+              <ActionButton meaning="main">{t('reconcile.closeConfirm')}</ActionButton>
+              <ActionButton meaning="other">{t('reconcile.keepOpen')}</ActionButton>
+            </ActionRow>
+          </SectionCard>
+        </RecordSections>
       </PageShell>
     </Stack>
   );
 }
 
-/** One driver's day once closed: the message, what was delivered, and the closed day's figures in one row, the money at the right. */
+/** One driver's day once closed: the message, what was delivered, and the closed day's figures, in one row of four from 768 (the money at the right) and as fields on a phone. */
 function ClosedDay() {
   const { t, i18n } = useTranslation();
   const language = useLanguage();
+  const phone = usePhone();
   const words = SAMPLES[language];
   const cash = priceOf(words.lines[0].amount, language);
   const money = (amount: string) => t('orders.money', { amount });
+  const day = t('orders.forDay', { day: shownDay(DAY, i18n.language as 'vi' | 'en') });
+  const closedBy = t('reconcile.byRoot', { name: words.people[1].name });
   return (
     <Stack p="md">
       <PageShell
-        title={t('reconcile.title', { name: words.people[0].name })}
-        subtitle={t('orders.forDay', { day: shownDay(DAY, i18n.language as 'vi' | 'en') })}
+        title={phone ? t('reconcile.open') : t('reconcile.title', { name: words.people[0].name })}
+        subtitle={day}
         back={{ href: `/deliveries?day=${DAY}`, children: t('reconcile.back') }}
+        card={{ words: `${words.people[0].name} · ${day}`, parent: t('nav.short.deliveries') }}
         status="ready"
       >
         <FormMessage kind="success">{t('reconcile.closedNow')}</FormMessage>
-        <Panel title={t('reconcile.deliveredTitle')}>
-          <SheetTable rows={SHEET.slice(0, 1)} collect />
-        </Panel>
-        <Panel title={t('reconcile.closedTitle')}>
-          <DataTable
-            columns={[
-              { heading: t('reconcile.toCollect'), number: true },
-              { heading: t('reconcile.handedIn'), number: true },
-              { heading: t('reconcile.difference') },
-              { heading: t('reconcile.closedBy') },
-            ]}
-            rows={[
-              {
-                key: 'closed',
-                cells: [
-                  money(cash),
-                  money(cash),
-                  t('reconcile.gapExact'),
-                  t('reconcile.byRoot', { name: words.people[1].name }),
-                ],
-              },
-            ]}
-          />
-        </Panel>
+        <RecordSections editing={false}>
+          <SectionCard
+            fold
+            title={t('reconcile.deliveredTitle')}
+            line={t('reconcile.bringBack', { total: money(cash) })}
+          >
+            <DayRows rows={SHEET.slice(0, 1)} collect />
+          </SectionCard>
+          <SectionCard record title={t('reconcile.closedTitle')}>
+            {phone ? (
+              <Stack gap="sm">
+                <DetailField label={t('reconcile.toCollect')} value={money(cash)} />
+                <DetailField label={t('reconcile.handedIn')} value={money(cash)} />
+                <DetailField label={t('reconcile.difference')} value={t('reconcile.gapExact')} />
+                <DetailField label={t('reconcile.closedBy')} value={closedBy} />
+              </Stack>
+            ) : (
+              <DataTable
+                label={t('reconcile.closedTitle')}
+                columns={[
+                  { heading: t('reconcile.toCollect'), number: true },
+                  { heading: t('reconcile.handedIn'), number: true },
+                  { heading: t('reconcile.difference') },
+                  { heading: t('reconcile.closedBy') },
+                ]}
+                rows={[
+                  {
+                    key: 'closed',
+                    cells: [money(cash), money(cash), t('reconcile.gapExact'), closedBy],
+                  },
+                ]}
+              />
+            )}
+          </SectionCard>
+        </RecordSections>
       </PageShell>
     </Stack>
   );
 }
 
-/** The day sheet's three states: the day's drivers, one driver's day with the close asked, and the day closed. */
+/** The day sheet's five states: the day's drivers, one driver's day with the close asked, and the day closed, then the day and the closed day on a phone (the card, the folded rows, the fields). */
 export const DaySheetStates = [
   { name: 'The day’s drivers', node: <Drivers /> },
   { name: 'One driver’s day', node: <OneDay /> },
   { name: 'Closed', node: <ClosedDay /> },
+  { name: 'One driver’s day on a phone', node: <OneDay />, phone: true as const },
+  { name: 'Closed, on a phone', node: <ClosedDay />, phone: true as const },
 ];
 
 /** The import's rows: a name each, the row's number and its result. */
@@ -1468,16 +1640,155 @@ function RecordPage({ state }: { state: RecordState }) {
   );
 }
 
-/** The record page's six states: read first, editing in place with the bar, a save that lost, on a phone, editing on a phone and a locked person on a phone. */
+/** The record page's six states: read first, editing in place with the bar, a save that lost, on a phone, editing on a phone and a locked person on a phone; then the customer's and the product's on a phone. */
 export const RecordPageStates = [
-  { name: 'Read first', node: <RecordPage state="read" /> },
-  { name: 'Editing with the bar', node: <RecordPage state="editing" /> },
-  { name: 'A save that lost', node: <RecordPage state="lost" /> },
+  { name: 'Read first', node: <RecordPage state="read" />, pc: true as const },
+  { name: 'Editing with the bar', node: <RecordPage state="editing" />, pc: true as const },
+  { name: 'A save that lost', node: <RecordPage state="lost" />, pc: true as const },
   { name: 'On a phone', node: <RecordPage state="phone" />, phone: true as const },
   { name: 'Editing on a phone', node: <RecordPage state="phoneEditing" />, phone: true as const },
   { name: 'Locked on a phone', node: <RecordPage state="phoneLocked" />, phone: true as const },
+  ...orderStates(),
+  ...RecordListStates,
   ...OfficeRequestStates,
 ];
+
+/** An order as the office's page draws it on a phone, from the screen's own parts: the card (the number and its chip, the customer, no code), the quick acts (the call, and Confirm on a draft), the register's three folded rows with their grey lines, the goods by `LinesTable`, the request as one press, and the danger row last; `confirming` opens the step's dialog (the driver and the day) over a draft. */
+function OrderSample({ confirming }: { confirming: boolean }) {
+  const { t, i18n } = useTranslation();
+  const language = useLanguage();
+  const words = SAMPLES[language];
+  const money = useMoney();
+  const [asking, setAsking] = useState(confirming);
+  const [driverId, setDriverId] = useState('');
+  const [day, setDay] = useState(DAY);
+  const customer = {
+    id: 'sample',
+    code: 'KH-0001',
+    name: words.people[0].name,
+    extra: { phone: words.people[0].phone, address: words.shopAddress },
+  };
+  const lines = words.lines.map((line, index) => ({
+    productId: line.name,
+    code: `VT-000${index + 1}`,
+    name: line.name,
+    unit: { vi: 'thùng', en: 'box' }[language],
+    price: line.amount / line.quantity,
+    quantity: line.quantity,
+    amount: line.amount,
+  }));
+  const total = lines.reduce((sum, line) => sum + line.amount, 0);
+  const driver = { id: 'driver', code: 'EMP-0006', name: words.people[1].name };
+  const shown = shownDay(DAY, i18n.language as 'vi' | 'en');
+  const state: Status = confirming ? 'draft' : 'confirmed';
+  const quick: QuickAct[] = [
+    {
+      key: 'call',
+      label: t('staff.call'),
+      icon: <IconPhone size={ICON_SIZES.button} />,
+      href: `tel:${words.people[0].phone.replace(/\s/g, '')}`,
+    },
+    ...(confirming
+      ? [
+          {
+            key: 'confirm',
+            label: t('orders.confirm'),
+            icon: <IconTruck size={ICON_SIZES.button} />,
+            onClick: () => setAsking(true),
+          },
+        ]
+      : []),
+  ];
+  return (
+    <Stack p="md">
+      <PageShell
+        title={t('orders.orderTitle', { number: 'DH-0001' })}
+        recordStatus={state}
+        back={{ href: '#', children: t('orders.back') }}
+        card={{ words: customer.name, parent: t('nav.orders') }}
+        status="ready"
+      >
+        <QuickActs label={t('orders.acts')} acts={quick} />
+        <RecordSections editing={false} nothing={t('person.nothingYet')}>
+          <SectionCard fold title={t('orders.details')} line={shown}>
+            <DetailField label={t('orders.day')} value={shown} />
+            <CustomerBlock customer={customer} />
+          </SectionCard>
+          <SectionCard
+            fold
+            title={t('orders.lines')}
+            line={t('orders.linesHeld', { count: lines.length, total: money(total) })}
+          >
+            <LinesTable lines={lines} total={total} />
+          </SectionCard>
+          <SectionCard
+            fold
+            title={t('orders.sentTitle')}
+            line={confirming ? t('orders.noRequest') : t('orders.byDriver', { name: driver.name })}
+          >
+            {confirming ? (
+              <Text c="dimmed">{t('orders.noRequest')}</Text>
+            ) : (
+              <GroupedList
+                groups={[
+                  {
+                    key: 'request',
+                    rows: [
+                      {
+                        key: NUMBER,
+                        name: `${NUMBER} · ${driver.name}`,
+                        line: t('orders.forDay', { day: shown }),
+                        onOpen: NOTHING,
+                      },
+                    ],
+                  },
+                ]}
+              />
+            )}
+          </SectionCard>
+        </RecordSections>
+        <CancelPanel
+          title={t('orders.cancelOrder')}
+          text={t('orders.cancelOrderText')}
+          confirm={t('orders.cancelOrderConfirm', { number: 'DH-0001' })}
+          busy={false}
+          onCancel={NOTHING}
+        />
+        {asking && (
+          <Dialog
+            opened
+            onClose={() => setAsking(false)}
+            title={t('orders.confirm')}
+            acts={{
+              main: {
+                label: t('orders.confirmSubmit'),
+                onClick: () => setAsking(false),
+                disabled: driverId === '',
+              },
+            }}
+          >
+            <SendForm
+              drivers={[driver]}
+              driverId={driverId}
+              day={day}
+              minDay={DAY}
+              onDriver={setDriverId}
+              onDay={setDay}
+            />
+          </Dialog>
+        )}
+      </PageShell>
+    </Stack>
+  );
+}
+
+/** The order's states on a phone: an order read, and the step that confirms a draft asked in its dialog. */
+function orderStates() {
+  return [
+    { name: 'An order on a phone', node: <OrderSample confirming={false} />, phone: true as const },
+    { name: 'Confirming on a phone', node: <OrderSample confirming />, phone: true as const },
+  ];
+}
 
 /** The settings page as the company's own draws it: four titled blocks (the name with its formatted name and description, the two logos from the photos, each with its choose and remove, the palette, the colour and the three switches, the languages) beside a preview of the header and the sign-in card, which comes first on a phone; `saved` says so by the title, `refused` says why above them and under the logo. */
 function SettingsPage({ state }: { state: 'basics' | 'saved' | 'refused' | 'formatted' }) {

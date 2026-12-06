@@ -211,7 +211,15 @@ async function walk(page: Page, language: Language, width: number) {
   await asked({ path: DAY_PATH });
   await press(words.reconcile.closeConfirm);
   await expect(page.getByRole('status')).toContainText(words.reconcile.closedNow);
-  await expect(page.getByRole('table', { name: words.reconcile.closedTitle })).toBeVisible();
+  // On a phone the closed figures are fields under their heading; from 768 the table named by it.
+  if (width < WIDTHS.tablet) {
+    await expect(
+      page.getByRole('heading', { level: 3, name: words.reconcile.closedTitle, exact: true }),
+    ).toBeVisible();
+    await expect(page.getByText(words.reconcile.handedIn, { exact: true })).toBeVisible();
+  } else {
+    await expect(page.getByRole('table', { name: words.reconcile.closedTitle })).toBeVisible();
+  }
   await at('reconcile-5-closed');
 
   // 6. Yesterday: every driver's day closed, one short.

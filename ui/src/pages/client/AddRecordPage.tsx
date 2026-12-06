@@ -15,6 +15,7 @@ import { type PageProps, refusal } from '../../page';
 import { CustomerForm } from '../../parts/CustomerForm';
 import { ProductForm } from '../../parts/ProductForm';
 import { PageShell } from '../../parts/PageShell';
+import { RecordSections } from '../../components/organisms/SectionCard';
 import { FormMessage } from '../../components/molecules/FormMessage';
 
 type Outcome = 'taken' | 'failed' | 'forbidden' | null;
@@ -134,11 +135,13 @@ function Add<V>({ kind, spec, page }: { kind: ListKind; spec: Spec<V>; page: Pag
           {t(outcome === 'failed' ? `lists.${kind}.createFailed` : `lists.${kind}.createForbidden`)}
         </FormMessage>
       )}
-      {spec.form({
-        saving,
-        taken: outcome === 'taken',
-        onSave: (values, code) => void add(values, code),
-      })}
+      <RecordSections editing>
+        {spec.form({
+          saving,
+          taken: outcome === 'taken',
+          onSave: (values, code) => void add(values, code),
+        })}
+      </RecordSections>
     </PageShell>
   );
 }

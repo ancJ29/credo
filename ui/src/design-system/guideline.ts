@@ -1475,6 +1475,11 @@ export const GUIDELINE: {
           is: 'content',
           line: 'How the page keeps the widths once a drag ends; none leaves the columns unresizable.',
         },
+        {
+          prop: 'label',
+          is: 'content',
+          line: 'The table’s name for a reader (a screen reader, a test); none leaves it unnamed.',
+        },
       ],
       decides: [
         {
