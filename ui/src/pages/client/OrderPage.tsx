@@ -31,6 +31,7 @@ import { useCopy } from '../../copies';
 import { type PageProps, useLoad } from '../../page';
 import { useSave } from '../../useSave';
 import { ActionButton } from '../../components/atoms/ActionButton';
+import { CopyFailed } from '../../parts/CopyAge';
 import { PageShell } from '../../parts/PageShell';
 import { FormMessage } from '../../components/molecules/FormMessage';
 import { PageHeader } from '../../components/organisms/PageHeader';
@@ -468,6 +469,7 @@ export function OrderPage(page: PageProps) {
           status="ready"
           onRetry={loaded.reload}
         >
+          <CopyFailed failed={loaded.checkFailed} />
           {done && (
             <FormMessage kind="success">
               {t(`orders.done.${done}`, { number: doc.order.request?.number })}
