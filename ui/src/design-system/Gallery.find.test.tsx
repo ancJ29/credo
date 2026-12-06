@@ -3,10 +3,10 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it } from 'vitest';
 import { Gallery } from './Gallery';
-import { ENTRIES, GROUPS } from './entries';
+import { ENTRIES, GROUPS, slugOf as slug } from './entries';
 
 const BASE = '/48b74d079/gallery';
-const user = userEvent.setup();
+const user = userEvent.setup({ delay: null });
 
 function open(path = BASE) {
   return render(
@@ -86,7 +86,37 @@ describe('Gallery, finding a part', () => {
         .queryAllByRole('region')
         .map((each) => each.getAttribute('aria-label'));
       expect(shownKinds).toEqual(wanted);
+      // Each kind's parts run A to Z.
+      for (const kind of wanted) {
+        const shown = within(region.getByRole('region', { name: kind }))
+          .getAllByRole('link')
+          .map((link) => link.textContent);
+        expect(shown, `${group}/${kind}`).toEqual([...shown].sort());
+      }
     }
+  });
+
+  it('never folds shut the group and kind holding the open part, and keeps the person’s other folds', () => {
+    const inKind = ENTRIES.find((entry) => entry.kind !== undefined)!;
+    const other = ENTRIES.find((entry) => entry.group !== inKind.group)!;
+    window.localStorage.setItem(
+      'credo-gallery-folds',
+      JSON.stringify([inKind.group, `${inKind.group}/${inKind.kind!}`, other.group]),
+    );
+    open(`${BASE}/${slug(inKind.group)}/${slug(inKind.name)}`);
+    const expanded = (name: string) =>
+      list().getByRole('button', { name }).getAttribute('aria-expanded');
+    expect(expanded(inKind.group)).toBe('true');
+    expect(expanded(inKind.kind!)).toBe('true');
+    expect(list().getByRole('link', { name: inKind.name }).getAttribute('aria-current')).toBe(
+      'page',
+    );
+    expect(expanded(other.group)).toBe('false');
+    expect(JSON.parse(window.localStorage.getItem('credo-gallery-folds')!)).toEqual([
+      inKind.group,
+      `${inKind.group}/${inKind.kind!}`,
+      other.group,
+    ]);
   });
 
   it('keeps the folds a person closed in the browser, as the theme is kept', async () => {
