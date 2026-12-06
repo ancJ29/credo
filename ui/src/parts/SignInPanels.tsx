@@ -7,17 +7,15 @@ import { SectionCard } from '../components/organisms/SectionCard';
 import { TYPE } from '../design-system/tokens';
 
 /** A person's passkeys, the root's alone, shown while one is held: how many, what a passkey is and when to remove them all; the removal itself is in the person's danger zone. */
-export function PasskeysPanel({ held, editing }: { held: number; editing?: boolean }) {
+export function PasskeysPanel({ held }: { held: number }) {
   const { t } = useTranslation();
   if (held === 0) return null;
   return (
     <SectionCard
-      record
-      collapsible
-      open={editing}
+      fold
       icon={<IconFingerprint size={14} />}
       title={t('person.passkeysTitle')}
-      summary={t(held === 1 ? 'person.heldCountOne' : 'person.heldCount', { count: held })}
+      line={t(held === 1 ? 'person.heldCountOne' : 'person.heldCount', { count: held })}
     >
       <Stack gap="sm" align="flex-start">
         <DetailField label={t('person.passkeysCount')} value={String(held)} />

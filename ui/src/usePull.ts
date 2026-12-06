@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { createElement, type ReactNode, useEffect, useRef, useState } from 'react';
+import { PullMark } from './components/atoms/PullMark';
 
 /** How far the finger must travel down, in px, for a release to refresh. */
 const PULL_REFRESHES = 64;
@@ -61,4 +62,14 @@ export function usePull(onPull: () => void, on: boolean): number {
     };
   }, [on]);
   return offset;
+}
+
+/** A pull that checks something, and the mark to draw for it: a pull from the top (as `usePull` reads it, while `on`) calls `check` and the mark stays, steady, until the promise ends; the mark follows the finger while it pulls, and is nothing at rest. `label` names the mark for a reader of the screen. Draw the node above what the pull refreshes. */
+export function usePullMark(check: () => Promise<unknown>, on: boolean, label: string): ReactNode {
+  const [checking, setChecking] = useState(false);
+  const offset = usePull(() => {
+    setChecking(true);
+    void check().finally(() => setChecking(false));
+  }, on);
+  return createElement(PullMark, { offset, checking, label });
 }

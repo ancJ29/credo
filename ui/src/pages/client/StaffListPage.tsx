@@ -20,7 +20,6 @@ import { PageState } from '../../components/organisms/PageState';
 import { FilterDrawer, type FilterChoice } from '../../components/organisms/FilterDrawer';
 import { FilterBar, type BarFilter } from '../../components/molecules/FilterBar';
 import { Pager } from '../../components/molecules/Pager';
-import { PullMark } from '../../components/atoms/PullMark';
 import { SearchBox } from '../../components/atoms/SearchBox';
 import { IconAction } from '../../components/atoms/IconAction';
 import { TitleRow } from '../../components/molecules/TitleRow';
@@ -55,7 +54,7 @@ import { AddPersonDialog } from '../../parts/AddPersonDialog';
 import { PersonActDialog } from '../../parts/PersonActDialog';
 import { QuickView } from '../../parts/QuickView';
 import { actsOf, type PersonAct } from '../../staffActs';
-import { usePull } from '../../usePull';
+import { usePullMark } from '../../usePull';
 import { saveStaffTemplate } from '../../staffTemplate';
 import { ownValueShown } from '../../ownValue';
 import { ValueBadge, valueLine } from '../../components/atoms/ValueBadge';
@@ -91,10 +90,10 @@ import { StatusSwitch } from '../../components/atoms/StatusSwitch';
 /** A filter's name: only its accessible name, as the old app's one-line filters show the value alone (a phone draws none of these). */
 const named = (label: string) => ({ 'aria-label': label });
 
-/** The select's value for a set it cannot name: two or more values chosen. */
 // The company's own columns share what the fixed ones leave of the narrowest PC's table (1200 px, the side menu open: about 920), and never go under this.
 const CUSTOM_ROOM = 200;
 const CUSTOM_LEAST = 80;
+/** The select's value for a set it cannot name: two or more values chosen. */
 const MANY = '\u0000many';
 
 /** A filter's drop-down is drawn inside the "More" popover below a PC, so its list is drawn there too: a press on an option is no press outside the popover. */
@@ -407,12 +406,11 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
     />
   );
 
-  // A column's sort, in the heading's button: one column at a time.
-  // An own field's filter, in the heading's button, by its kind: a choice or a text gets the list of
-  // values, a date or a number the formula.
   // The empty cell of an own field, as the department's and the position's: "Chưa có <the field's name>" (rule 12).
   const blankOf = (field: CustomField) =>
     t('staff.noValueOf', { field: lowerFirst(field.label[language], language) });
+  // An own field's filter, in the heading's button, by its kind: a choice or a text gets the list of
+  // values, a date or a number the formula.
   const filterMenu = (field: CustomField) => {
     const column = field.label[language];
     if (takesValues(field)) {
@@ -586,7 +584,7 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
         }))),
   ];
 
-  // A phone's filter chips: the department, the position, then each of the company's choice fields shown in the list, then what only a PC's headings can set. A filter with nothing to choose from is not drawn. Each choice's count keeps every other narrowing.
+  // A phone's filter chips: the department, the position, then each of the company's choice fields shown in the list, then what only a PC's headings can set. A filter with nothing to choose from is not drawn.
   const pickAll = t('staff.pickAll');
   const unitChip = (
     key: 'department' | 'position',
@@ -744,11 +742,7 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
     />
   );
   // A pull checks the copy: its mark stays until the check ends. A check that is not a pull (the page's own, on opening) draws none.
-  const [pulled, setPulled] = useState(false);
-  const refreshing = usePull(() => {
-    setPulled(true);
-    void loaded.check().finally(() => setPulled(false));
-  }, onPhone && !nobody);
+  const pullMark = usePullMark(() => loaded.check(), onPhone && !nobody, t('common.copyRefresh'));
 
   // What a select cannot show, a chip at every width below 1200: more than one value, a text's values, a
   // formula, the sort.
@@ -815,7 +809,7 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
       quiet={onPhone}
     />
   );
-  // A phone's list (the title row, the switch, the chips, the grouped rows) once there are people; before that the page keeps its heading and the empty state's acts.
+  // A phone's list (the title row, the search and the filter drawer, the rows) once there are people; before that the page keeps its heading and the empty state's acts.
   const phoneList = onPhone && !nobody;
 
   const nobodyYet = (
@@ -867,7 +861,7 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
       {t(seen.status === 'inactive' ? 'staff.noLocked' : 'staff.noWorking')}
     </PageState>
   );
-  // The list at every width: a phone's plain rows under the departments (as far as the phone shows), a tablet's rows or a table of the page.
+  // The list at every width: a phone's plain rows in one group, a tablet's rows or a table of the page.
   const records = (
     <RecordList
       widths={widthKeep?.widths}
@@ -924,7 +918,7 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
   );
   const phoneBody = (
     <Stack gap="xs">
-      <PullMark offset={refreshing} checking={pulled} label={t('common.copyRefresh')} />
+      {pullMark}
       <FilterDrawer
         words={{
           button: t('staff.filterButton'),

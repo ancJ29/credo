@@ -44,6 +44,13 @@ import { ActList } from '../components/atoms/ActList';
 import { RecordCode } from '../components/atoms/RecordCode';
 import { DetailField } from '../components/molecules/DetailField';
 import { PhoneInputStates, PhoneTextStates } from './PhoneStates';
+import {
+  CardStates,
+  FieldActStates,
+  RecordActsStates,
+  RegisterStates,
+  SaveMessageStates,
+} from './RecordStates';
 import { SectionTitle } from '../components/molecules/SectionTitle';
 import { DoorCard } from '../components/organisms/DoorCard';
 import { DoorPage } from '../components/organisms/DoorPage';
@@ -476,9 +483,14 @@ function NoteBlockSample() {
 }
 
 /** The section title, worded by the dictionary's basics line. */
-function SectionTitleSample() {
+function SectionTitleSample({ bare }: { bare?: boolean }) {
   const { t } = useTranslation();
-  return <SectionTitle icon={<IconBuilding size={14} />} label={t('settings.basics')} />;
+  return (
+    <SectionTitle
+      icon={bare ? undefined : <IconBuilding size={14} />}
+      label={t('settings.basics')}
+    />
+  );
 }
 
 /** The danger zone, with the person page's two rows. */
@@ -559,7 +571,7 @@ function PageHeaderSample({ state }: { state: string }) {
             </Group>
           }
         />
-      ) : state === 'A person' || state === 'A person on a phone' ? (
+      ) : state === 'A person' ? (
         <PageHeader
           title={words.person}
           lead={
@@ -568,16 +580,7 @@ function PageHeaderSample({ state }: { state: string }) {
           tags={<Tag>{words.shortName}</Tag>}
           status="active"
           subtitle="EMP-0001 · 0903 111 001"
-          actions={
-            state === 'A person' ? (
-              <Button>{t('person.edit')}</Button>
-            ) : (
-              <Group gap="xs" wrap="nowrap">
-                <Button>{t('person.edit')}</Button>
-                <Button variant="default">{t('person.openQr')}</Button>
-              </Group>
-            )
-          }
+          actions={<Button>{t('person.edit')}</Button>}
         />
       ) : (
         <PageHeader title={words.person} status="inactive" subtitle="NV-001" />
@@ -846,9 +849,9 @@ export const ENTRIES: Entry[] = [
     name: 'PageShell',
     kind: 'Layout',
     description:
-      'The shell of a page: a way back above, its heading with the record’s status chip and what acts on it beside, then its body, drawn only when its data is ready.',
+      'The shell of a page: a way back above, its heading with the record’s status chip and what acts on it beside, then its body, drawn only when its data is ready. Given `card` and a way back, a record’s page on a phone draws the title row with the edit over its card, as PageHeader does.',
     props:
-      "title: string · actions?: ReactNode · status: 'loading' | 'failed' | 'ready' · onRetry?: () => void · back?: WayBack · recordStatus?: Status · subtitle?: ReactNode · lead?: ReactNode · tags?: ReactNode · children: ReactNode",
+      "title: string · actions?: ReactNode · status: 'loading' | 'failed' | 'ready' · onRetry?: () => void · back?: WayBack · recordStatus?: Status · subtitle?: ReactNode · lead?: ReactNode · tags?: ReactNode · actsBeside?: boolean · phoneAct?: ReactNode · head?: ReactNode · card?: RecordCard · children: ReactNode",
     useWhen: ['A signed-in page loads its data and shows it under its title.'],
     dontUseWhen: [
       'A page before sign-in: that is DoorCard’s.',
@@ -1896,9 +1899,9 @@ export const ENTRIES: Entry[] = [
     name: 'DetailField',
     kind: 'Fields',
     description:
-      'A label over its value; with no value, a dash. A mark may stand beside the value, a tag in a meaning, as a licence’s days left; `children` stand in place of the text where the value is a part of its own (a phone with its call button). It takes its words as props.',
+      "A label over its value; with no value, a dash. A mark may stand beside the value, a tag in a meaning, as a licence’s days left; `children` stand in place of the text where the value is a part of its own (a phone with its call button). A value's own act (`act`) is a button: on a phone the field and a quiet button in one row, the act at its end; from 768 the field, then a button under it. It takes its words as props.",
     props:
-      'label: string · value?: string · mark?: Mark · /** The value is a value of a record (a department, a position, a choice), drawn as its badge. */ · badge?: boolean · children?: ReactNode',
+      "label: string · value?: string · mark?: Mark · /** The value is a value of a record (a department, a position, a choice), drawn as its badge. */ · badge?: boolean · /** The value's own act (a code's change, an email's): a button beside the value on a phone, under it from 768. */ · act?: FieldAct · children?: ReactNode",
     useWhen: ["A record's label and its value are read, not edited."],
     dontUseWhen: [
       'The value is edited: use a field.',
@@ -1912,6 +1915,7 @@ export const ENTRIES: Entry[] = [
         node: <DetailFieldSample />,
       },
       { name: 'With a mark', node: <DetailFieldMarkSample /> },
+      ...FieldActStates,
     ],
   },
   {
@@ -1953,15 +1957,19 @@ export const ENTRIES: Entry[] = [
     group: 'Molecules',
     name: 'SectionTitle',
     kind: 'Headings',
-    description: "A section's title: a grey icon tile beside a small, bold label in capitals.",
-    props: 'icon: ReactNode · label: string',
+    description:
+      "A section's title: a grey icon tile beside a small, bold label in capitals; with no icon, the label alone.",
+    props: 'icon?: ReactNode · label: string',
     useWhen: ['A section of a page or a card opens with its icon and a short label.'],
     dontUseWhen: [
       "The page's own title: that is PageHeader's.",
       "A label over one field: that is FieldLabel's.",
     ],
     instead: 'PageHeader',
-    states: [{ name: 'Default', node: <SectionTitleSample /> }],
+    states: [
+      { name: 'Default', node: <SectionTitleSample /> },
+      { name: 'With no icon', node: <SectionTitleSample bare /> },
+    ],
   },
   {
     group: 'Molecules',
@@ -1981,6 +1989,22 @@ export const ENTRIES: Entry[] = [
     ],
     instead: 'PageState',
     states: FormMessageStates,
+  },
+  {
+    group: 'Organisms',
+    name: 'SaveMessage',
+    kind: 'Messages',
+    description:
+      "What a record's save left, said once: the save done (a green note), failed or not allowed (an error), refused by the server (an error, where the record has words for it) or met a newer record (a warning with its reload act, which the page answers by reading the record again). It takes the outcome and each outcome's words as props, and draws nothing for none.",
+    props:
+      'outcome: RecordOutcome · words: { · saved: string · failed: string · forbidden: string · refused?: string · conflict: string · reload: string · } · onReload: () => void',
+    useWhen: ['A record’s page tells the person what its save did, in the column of its form.'],
+    dontUseWhen: [
+      'Any other message to the person: that is FormMessage’s.',
+      'A page that cannot load, or has nothing: that is PageState’s.',
+    ],
+    instead: 'FormMessage',
+    states: SaveMessageStates,
   },
   {
     group: 'Organisms',
@@ -2071,9 +2095,9 @@ export const ENTRIES: Entry[] = [
     name: 'SectionCard',
     kind: 'Cards',
     description:
-      'A bordered block: a section title over what it holds. No edit mode. Given `record`, the section is one of a record’s page: on a phone it is drawn plain, its title in small grey capitals over what it holds with no border, tile or padding box; from 768 it is the card. Given `plain`, it is drawn so at every width, for a section that already sits inside a frame of its own (a fold), so the frames are not nested. Given `collapsible`, on a phone its title row is a press of 44 px that opens and closes what it holds, closed when the page opens, and `open` holds it open (while the record is edited, with no arrow); `startOpen` draws it open as a plain fold that can be closed (the sections a save changed); the rows are one ruled list with no gap, each title in sentence case (`TYPE.rowTitle`) over an optional grey `summary` of what it holds while folded (italic with `summaryEmpty`); `bare` draws the section with no title and no fold, open, where the tab already names it; a tablet and a PC are unchanged.',
+      "A bordered block: a section title over what it holds. No edit mode. Given `record`, the section is one of a record’s page: on a phone it is drawn plain, its title in small grey capitals over what it holds with no border, tile or padding box; from 768 it is the card. Given `plain`, it is drawn so at every width, for a section that already sits inside a frame of its own (a fold), so the frames are not nested. Given `collapsible`, on a phone its title row is a press of 44 px that opens and closes what it holds, closed when the page opens, and `open` holds it open (while the record is edited, with no arrow); `startOpen` draws it open as a plain fold that can be closed (the sections a save changed); the rows are one ruled list with no gap, each title in sentence case (`TYPE.rowTitle`) over an optional grey `summary` of what it holds while folded (italic with `summaryEmpty`); `bare` draws the section with no title and no fold, open, where the tab already names it; a tablet and a PC are unchanged. Given `fold`, the section is a record's register row on a phone (`record` and `collapsible`) whose fold `RecordSections` sets once: open while the record is edited, open where a save changed it (`fold` names it by its id; `true` names none), and `line` is its grey line, the `nothing` words of `RecordSections` in italic where it is empty; outside `RecordSections` nothing is edited or kept.",
     props:
-      'icon: ReactNode · title: string · children: ReactNode · record?: boolean · plain?: boolean · collapsible?: boolean · open?: boolean · startOpen?: boolean · summary?: string · summaryEmpty?: boolean · bare?: boolean',
+      'icon?: ReactNode · title: string · children: ReactNode · record?: boolean · plain?: boolean · collapsible?: boolean · open?: boolean · startOpen?: boolean · summary?: string · summaryEmpty?: boolean · bare?: boolean · fold?: string | true · line?: string',
     useWhen: ['A signed-in page groups its fields or details in a block with a title.'],
     dontUseWhen: [
       "A page before sign-in: that is DoorCard's.",
@@ -2114,6 +2138,7 @@ export const ENTRIES: Entry[] = [
         node: <SectionCardSample record collapsible bare />,
         phone: true as const,
       },
+      ...RegisterStates,
     ],
   },
   {
@@ -2342,7 +2367,7 @@ export const ENTRIES: Entry[] = [
     name: 'QuickActs',
     kind: 'Buttons',
     description:
-      'A record’s acts in one row: equal columns (up to four), each an icon over its words, 64 px tall, a press or a link to an address outside the app (a phone call’s `tel:`). The words are whole, wrapping to a second line and never cut. The row is named for a reader of the screen by `label`.',
+      "A record’s acts in one row: equal columns (up to four), each an icon over its words, 64 px tall, a press or a link to an address outside the app (a phone call’s `tel:`). The words are whole, wrapping to a second line and never cut. The row is named for a reader of the screen by `label`. An act that is `only: 'pc'` is left out of the row: it is the head's (`RecordActs`).",
     props: 'label: string · acts: QuickAct[]',
     useWhen: ['A record’s page on a phone has three or four acts besides its main one.'],
     dontUseWhen: [
@@ -2351,6 +2376,21 @@ export const ENTRIES: Entry[] = [
     ],
     instead: 'IconAction',
     states: QuickActsStates,
+  },
+  {
+    group: 'Molecules',
+    name: 'RecordActs',
+    kind: 'Buttons',
+    description:
+      'A record\'s acts in the head from 768, one row: each act of the list (the ones that are not `only` a phone\'s) as a framed button with its icon and words, a `tight` one as `TightAct` is; then the edit, the main act, or "stop" in a quiet button while editing; then the "⋯" menu, where it holds acts.',
+    props: 'acts: QuickAct[] · edit?: EditAct · menu?: { label: string · acts: MenuAct[] }',
+    useWhen: ['A record’s page lists its acts in its head, from 768, beside the title.'],
+    dontUseWhen: [
+      'A phone’s acts: that is QuickActs’, drawn from the same list.',
+      'One act on its own: that is ActionButton’s.',
+    ],
+    instead: 'ActionButton',
+    states: RecordActsStates,
   },
   {
     group: 'Organisms',
@@ -2511,9 +2551,9 @@ export const ENTRIES: Entry[] = [
     name: 'PageHeader',
     kind: 'Headers',
     description:
-      "A page's heading, with what acts on the page beside it. A record's status is a chip beside the title, and a subtitle the line under it, dimmed and close to it; a record's picture (`lead`) stands before the title and its tags (`tags`) after it, before the chip. The title, its tags, its chip and its line are one block and the acts another, which wraps under the whole block where the width runs out, so a wrap never splits the title from its line. On a phone the acts are one row below the block (or, given `actsBeside`, beside the title where the words fit whole, and under it only where they do not), and a record's picture stays at the left of its words.",
+      "A page's heading, with what acts on the page beside it. A record's status is a chip beside the title, and a subtitle the line under it, dimmed and close to it; a record's picture (`lead`) stands before the title and its tags (`tags`) after it, before the chip. The title, its tags, its chip and its line are one block and the acts another, which wraps under the whole block where the width runs out, so a wrap never splits the title from its line. On a phone the acts are one row below the block (or, given `actsBeside`, beside the title where the words fit whole, and under it only where they do not), and a record's picture stays at the left of its words. Given `back` and `card` (a record's), a phone draws the title row (the way back named by `card.parent`, at its end the brand's pencil, or its cancel while editing) over the lead block: the picture, the title, the chip of a status other than active, and the line of words, the code in the code face and the badges below; the other forms are as before.",
     props:
-      'title: string · actions?: ReactNode · status?: Status · subtitle?: ReactNode · lead?: ReactNode · tags?: ReactNode · actsBeside?: boolean · back?: WayBack · phoneAct?: ReactNode · titleless?: boolean',
+      'title: string · actions?: ReactNode · status?: Status · subtitle?: ReactNode · lead?: ReactNode · tags?: ReactNode · actsBeside?: boolean · back?: WayBack · phoneAct?: ReactNode · titleless?: boolean · card?: RecordCard',
     useWhen: ['A page opens with its title, and the actions that act on the whole page beside it.'],
     dontUseWhen: [
       "A section inside the page: that is SectionTitle's.",
@@ -2539,11 +2579,7 @@ export const ENTRIES: Entry[] = [
         node: <PageHeaderSample state="On a phone" />,
         phone: true as const,
       },
-      {
-        name: 'A person on a phone',
-        node: <PageHeaderSample state="A person on a phone" />,
-        phone: true as const,
-      },
+      ...CardStates,
     ],
   },
   {

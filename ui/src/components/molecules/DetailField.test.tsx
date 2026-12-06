@@ -1,6 +1,8 @@
 import { MantineProvider } from '@mantine/core';
 import { render, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
+import { atWidth } from '../../../tests/width';
 import { DetailField } from './DetailField';
 
 const draw = (value?: string) =>
@@ -44,5 +46,38 @@ describe('DetailField', () => {
     expect(screen.getByText('78 days left').parentElement!.parentElement).toBe(
       screen.getByText('14/02/2027').parentElement,
     );
+  });
+
+  describe('with its own act', () => {
+    const drawn = () => {
+      const onPress = vi.fn();
+      render(
+        <MantineProvider env="test">
+          <DetailField label="Code" value="EMP-1" act={{ words: 'Change', onPress }} />
+        </MantineProvider>,
+      );
+      return onPress;
+    };
+
+    it('from 768 is the field, then a framed button under it, as siblings', async () => {
+      const onPress = drawn();
+      const button = screen.getByRole('button', { name: 'Change' });
+      expect(button.getAttribute('data-variant')).toBe('default');
+      expect(button.parentElement).toBe(screen.getByText('Code').parentElement!.parentElement);
+      await userEvent.click(button);
+      expect(onPress).toHaveBeenCalledOnce();
+    });
+
+    it('on a phone is the field and a quiet button in one row, the act at its end', async () => {
+      atWidth('phone');
+      const onPress = drawn();
+      const button = screen.getByRole('button', { name: 'Change' });
+      expect(button.getAttribute('data-variant')).toBe('subtle');
+      const row = button.parentElement!;
+      expect(row.contains(screen.getByText('Code'))).toBe(true);
+      expect(row.lastElementChild).toBe(button);
+      await userEvent.click(button);
+      expect(onPress).toHaveBeenCalledOnce();
+    });
   });
 });

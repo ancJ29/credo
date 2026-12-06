@@ -53,8 +53,6 @@ type Props = {
   danger?: ReactNode;
   /** Leaves out the basic card while the person is read, where the page's header already shows each of its values (a phone's). */
   withoutBasic?: boolean;
-  /** The folded sections a save just changed, drawn open (a phone) so the person sees what they changed. */
-  keptOpen?: readonly string[];
 };
 
 /** The Profile tab of a person's page: the basic details, contacts, note, personal information and the company's own fields, read as text, or as boxes while the person is edited in place. */
@@ -74,7 +72,6 @@ export function PersonProfile({
   onOpenCode,
   danger,
   withoutBasic,
-  keptOpen = [],
 }: Props) {
   const { t, i18n } = useTranslation();
   const language = i18n.language as Language;
@@ -135,13 +132,7 @@ export function PersonProfile({
   ).length;
 
   const basic = (
-    <SectionCard
-      record
-      collapsible={editing}
-      open={editing}
-      icon={<IconUser size={14} />}
-      title={t('person.basic')}
-    >
+    <SectionCard fold="basic" icon={<IconUser size={14} />} title={t('person.basic')}>
       {editing ? (
         <FieldPair>
           <TextInput
@@ -187,14 +178,10 @@ export function PersonProfile({
 
   const contact = (
     <SectionCard
-      record
-      collapsible
-      open={editing}
+      fold="contacts"
       icon={<IconPhone size={14} />}
-      startOpen={keptOpen.includes('contacts')}
       title={t('person.contacts')}
-      summary={contactLine || t('person.nothingYet')}
-      summaryEmpty={contactLine === ''}
+      line={contactLine}
     >
       {editing ? (
         <FieldPair>
@@ -222,16 +209,7 @@ export function PersonProfile({
   );
 
   const note = (
-    <SectionCard
-      record
-      collapsible
-      open={editing}
-      icon={<IconNote size={14} />}
-      startOpen={keptOpen.includes('note')}
-      title={t('person.note')}
-      summary={noteLine || t('person.nothingYet')}
-      summaryEmpty={noteLine === ''}
-    >
+    <SectionCard fold="note" icon={<IconNote size={14} />} title={t('person.note')} line={noteLine}>
       {editing ? (
         <Textarea
           aria-label={t('person.note')}
@@ -280,20 +258,16 @@ export function PersonProfile({
     (fields.address && personal.address !== '');
   const personalRead = (
     <SectionCard
-      record
-      collapsible
-      open={editing}
+      fold="personal"
       icon={<IconId size={14} />}
-      startOpen={keptOpen.includes('personal')}
       title={t('fields.personalCard')}
-      summary={
+      line={
         personalCount > 0
           ? t(personalCount === 1 ? 'person.heldCountOne' : 'person.heldCount', {
               count: personalCount,
             })
-          : t('person.nothingYet')
+          : ''
       }
-      summaryEmpty={personalCount === 0}
     >
       <Stack gap="md">
         {((fields.idCard && kept(personal.idCard)) ||
@@ -348,18 +322,14 @@ export function PersonProfile({
 
   const own = customFields.length > 0 && (
     <SectionCard
-      record
-      collapsible
-      open={editing}
+      fold="own"
       icon={<IconBuilding size={14} />}
-      startOpen={keptOpen.includes('own')}
       title={t('person.ownFields')}
-      summary={
+      line={
         ownCount > 0
           ? t(ownCount === 1 ? 'person.heldCountOne' : 'person.heldCount', { count: ownCount })
-          : t('person.nothingYet')
+          : ''
       }
-      summaryEmpty={ownCount === 0}
     >
       {editing ? (
         customFields.map((field) => (
@@ -403,9 +373,7 @@ export function PersonProfile({
       {seesPersonal &&
         (editing ? (
           <PersonalCard
-            record
-            collapsible
-            open
+            fold="personal"
             fields={fields}
             texts={personal}
             refused={refusedPersonal}
