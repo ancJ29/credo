@@ -488,7 +488,8 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
     await open(page, language, { path: '/staff' });
     await personNamed(page, 'Phạm Quốc Bảo', language);
     await tab(words.person.tab.permissions);
-    await unfold(words.permissions.area.staff);
+    // a phone reads each permission first and changes it behind Edit, which opens every section
+    if (width < WIDTHS.tablet) await press(words.person.edit);
     await page
       .getByRole('radiogroup', {
         name: `${words.person.permissions}: ${words.permissions.staff_canDelete}`,
@@ -872,7 +873,8 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
   await expect(
     page.getByRole('heading', { level: 3, name: words.fields.personalCard }),
   ).toHaveCount(0);
-  await expect(page.getByText('0903-111-005', { exact: true })).toBeVisible();
+  // a phone draws the number twice: in the folded contacts head and in the section under it
+  await expect(page.getByText('0903-111-005', { exact: true }).first()).toBeVisible();
   await at('staff-35-no-personal');
 
   // 36. A new code already taken: the data set's EMP-0003, refused at its field with its holder named.
