@@ -420,11 +420,12 @@ async function walk(page: Page, language: Language, width: number) {
   await expect(
     title(words.orders.orderTitle.replace('{{number}}', yesterdays.number)),
   ).toBeVisible();
-  await editing();
+  // On a phone the read says the moved price in its goods row, open, before the confirm; from 768 the form does.
   await expect(moved).toBeVisible();
   await at('orders-13-moved-price');
 
   // 14. The draft saved again: the moved line repriced, and a new total.
+  await editing();
   await press(words.orders.saveDraft);
   await expect(page.getByRole('status')).toContainText(words.orders.done.saved);
   await expect(moved).toHaveCount(0);

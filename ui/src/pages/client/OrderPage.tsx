@@ -515,16 +515,108 @@ function OrderQuick({
 const linesLine = (t: TFunction, count: number, total: string) =>
   t(count === 1 ? 'orders.linesHeldOne' : 'orders.linesHeld', { count, total });
 
+/** The order's lines at the prices they were saved at, each marked with the price its product holds now where that has moved, as the form marks them. `products` null marks none. */
+const movedOf = (doc: OrderDoc, products: readonly Product[] | null) =>
+  new Map(
+    doc.order.lines.flatMap((line) => {
+      const now = products?.find((one) => one.id === line.productId)?.price;
+      return now === undefined || now === line.price ? [] : [[line.productId, now] as const];
+    }),
+  );
+
+/** The phone's goods row of an order read, open where a price moved so a confirm is never made blind. */
+function GoodsRow({
+  doc,
+  products,
+  keptOpen,
+}: {
+  doc: OrderDoc;
+  products: readonly Product[] | null;
+  keptOpen: readonly string[];
+}) {
+  const { t, i18n } = useTranslation();
+  const language = i18n.language as Language;
+  const money = useMoney();
+  const headings = useLineHeadings();
+  const { order } = doc;
+  const moved = movedOf(doc, products);
+  return (
+    <RecordSections
+      // drawn again, open, once the products' copy shows a price moved
+      key={moved.size > 0 ? 'moved' : 'plain'}
+      editing={false}
+      keptOpen={moved.size > 0 ? [...keptOpen, 'lines'] : keptOpen}
+      nothing={t('person.nothingYet')}
+    >
+      <SectionCard
+        fold="lines"
+        icon={<IconPackage size={14} />}
+        title={t('orders.lines')}
+        line={linesLine(t, order.lines.length, money(order.total))}
+      >
+        <RecordLines
+          headings={headings}
+          lines={order.lines.map((line) => {
+            const now = moved.get(line.productId);
+            return {
+              key: line.productId,
+              name: `${line.code} · ${line.name}`,
+              unit: line.unit,
+              price: priceOf(line.price, language),
+              quantity: numberOf(line.quantity, language),
+              amount: priceOf(line.amount, language),
+              each: t('orders.lineEach', {
+                quantity: numberOf(line.quantity, language),
+                unit: line.unit,
+                price: money(line.price),
+              }),
+              sum: money(line.amount),
+              note:
+                now === undefined
+                  ? undefined
+                  : t('orders.priceMoved', { price: priceOf(now, language) }),
+            };
+          })}
+          total={{ label: t('orders.total'), amount: money(order.total) }}
+        />
+      </SectionCard>
+    </RecordSections>
+  );
+}
+
+/** A draft's goods row, read with the products' copy (checked at every open) beside it. */
+function DraftGoodsRow({
+  page,
+  doc,
+  keptOpen,
+}: {
+  page: PageProps;
+  doc: OrderDoc;
+  keptOpen: readonly string[];
+}) {
+  const products = useCopy('products', page, { every: true });
+  return (
+    <GoodsRow
+      doc={doc}
+      keptOpen={keptOpen}
+      products={products.data ? products.data.products.map((one) => one.product) : null}
+    />
+  );
+}
+
 /** An order read: its customer, lines and total left, its request and the steps its state allows
  * (`steps`, none when there are none) right. On a phone it is the register: the quick acts, then
  * three folded rows (the day and the customer, the goods, the request), then the steps. */
 function OrderView({
   doc,
+  page,
   quick,
   steps,
   keptOpen,
 }: {
   doc: OrderDoc;
+  /** Given for a draft read by whoever may edit it: its goods row then says a price that moved. */
+  page?: PageProps;
   quick: ReactNode;
   steps: ReactNode;
   /** The rows (by their ids) a save changed, drawn open on a phone. */
@@ -534,59 +626,56 @@ function OrderView({
   const language = i18n.language as Language;
   const phone = usePhone();
   const navigate = useNavigate();
-  const money = useMoney();
   const { order } = doc;
   const { request } = order;
   const none = t(order.state === 'confirmed' ? 'orders.notSent' : 'orders.noRequest');
   if (phone) {
-    const count = order.lines.length;
     return (
       <>
         {quick}
         <RecordSections editing={false} keptOpen={keptOpen} nothing={t('person.nothingYet')}>
-          <SectionCard
-            fold="details"
-            icon={<IconListDetails size={14} />}
-            title={t('orders.details')}
-            line={shownDay(order.day, language)}
-          >
-            <DetailField label={t('orders.day')} value={shownDay(order.day, language)} />
-            <CustomerBlock customer={order.customer} />
-          </SectionCard>
-          <SectionCard
-            fold="lines"
-            icon={<IconPackage size={14} />}
-            title={t('orders.lines')}
-            line={linesLine(t, count, money(order.total))}
-          >
-            <LinesTable lines={order.lines} total={order.total} />
-          </SectionCard>
-          <SectionCard
-            fold
-            icon={<IconTruck size={14} />}
-            title={t('orders.sentTitle')}
-            line={request ? t('orders.byDriver', { name: request.driver.name }) : none}
-          >
-            {request ? (
-              <GroupedList
-                groups={[
-                  {
-                    key: 'request',
-                    rows: [
-                      {
-                        key: request.id,
-                        name: `${request.number} · ${request.driver.name}`,
-                        line: t('orders.forDay', { day: shownDay(request.day, language) }),
-                        onOpen: () => void navigate(`/deliveries/${request.day}/${request.id}`),
-                      },
-                    ],
-                  },
-                ]}
-              />
+          <Stack gap={0}>
+            <SectionCard
+              fold="details"
+              icon={<IconListDetails size={14} />}
+              title={t('orders.details')}
+              line={shownDay(order.day, language)}
+            >
+              <DetailField label={t('orders.day')} value={shownDay(order.day, language)} />
+              <CustomerBlock customer={order.customer} />
+            </SectionCard>
+            {page ? (
+              <DraftGoodsRow page={page} doc={doc} keptOpen={keptOpen} />
             ) : (
-              <Text c="dimmed">{none}</Text>
+              <GoodsRow doc={doc} products={null} keptOpen={keptOpen} />
             )}
-          </SectionCard>
+            <SectionCard
+              fold
+              icon={<IconTruck size={14} />}
+              title={t('orders.sentTitle')}
+              line={request ? t('orders.byDriver', { name: request.driver.name }) : none}
+            >
+              {request ? (
+                <GroupedList
+                  groups={[
+                    {
+                      key: 'request',
+                      rows: [
+                        {
+                          key: request.id,
+                          name: `${request.number} · ${request.driver.name}`,
+                          line: t('orders.forDay', { day: shownDay(request.day, language) }),
+                          onOpen: () => void navigate(`/deliveries/${request.day}/${request.id}`),
+                        },
+                      ],
+                    },
+                  ]}
+                />
+              ) : (
+                <Text c="dimmed">{none}</Text>
+              )}
+            </SectionCard>
+          </Stack>
         </RecordSections>
         {steps}
       </>
@@ -718,8 +807,13 @@ export function OrderPage(page: PageProps) {
   const phone = usePhone();
   const record = useRecordEdit(page, doc);
   const drafting = doc?.order.state === 'draft' && editor;
-  // A pull from the page's top reads the order again while it is read, never over a draft's boxes.
-  const pulling = usePullMark(loaded.check, phone && !record.editing, t('common.copyRefresh'));
+  // A pull from the page's top reads the order again while it is read, never over a draft's boxes;
+  // what the page wrote is let go so the newer order is drawn.
+  const pulling = usePullMark(
+    () => loaded.check().then(() => setWritten(null)),
+    phone && !record.editing,
+    t('common.copyRefresh'),
+  );
 
   // kept where the next visit reads it, so that visit draws this order and not the one before it
   const keep = (next: OrderDoc) => {
@@ -794,6 +888,7 @@ export function OrderPage(page: PageProps) {
           ) : (
             <OrderView
               doc={doc}
+              page={phone && drafting ? page : undefined}
               keptOpen={phone ? record.keptOpen : []}
               quick={
                 phone && (
