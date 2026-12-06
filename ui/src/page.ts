@@ -42,6 +42,17 @@ function isForbidden(error: unknown) {
   return error instanceof ApiError && error.status === 403;
 }
 
+/** A 401: the person is signed out. */
+function isSignedOut(error: unknown) {
+  return error instanceof ApiError && error.status === 401;
+}
+
+/** The two kinds of refusal, the one place that says which errors are one: `refusal` answers them and
+ * `useLoad` fails on them even where it holds data. */
+function isRefused(error: unknown) {
+  return isSignedOut(error) || isForbidden(error);
+}
+
 /** A refusal is the app's to answer, and names its kind for the page's own outcome, whatever the page was doing: a 401 signs the person out, and a
  * 403 reads `me` again, since what they may do has changed. The redraw replaces this page if it is
  * no longer theirs; if it still is, the page shows its failure and offers another try. */
@@ -49,7 +60,7 @@ export function refusal(
   error: unknown,
   { onSignedOut, onForbidden }: Refusal,
 ): 'signedOut' | 'forbidden' | 'failed' {
-  if (error instanceof ApiError && error.status === 401) {
+  if (isSignedOut(error)) {
     onSignedOut();
     return 'signedOut';
   }
@@ -100,13 +111,7 @@ export function useLoad<T>(
   });
   // A read that failed after one that held data keeps that data: only a refusal, or no data, fails.
   const held = query.data !== undefined;
-  const status =
-    held &&
-    !(query.error instanceof ApiError && (query.error.status === 401 || query.error.status === 403))
-      ? 'ready'
-      : query.isError
-        ? 'failed'
-        : 'loading';
+  const status = held && !isRefused(query.error) ? 'ready' : query.isError ? 'failed' : 'loading';
   return {
     status,
     data: status === 'ready' ? (query.data as T) : null,
