@@ -43,4 +43,20 @@ describe('QuickActs', () => {
 
     expect(screen.getByRole('group', { name: 'Acts' }).children).toHaveLength(2);
   });
+
+  it('leaves out an act that is only the PC’s head’s', () => {
+    draw(
+      <QuickActs
+        label="Acts"
+        acts={[
+          { key: 'edit', label: 'Edit', icon: <svg />, onClick: vi.fn(), only: 'pc' },
+          { key: 'call', label: 'Call', icon: <svg />, href: 'tel:0901', only: 'phone' },
+          { key: 'qr', label: 'QR code', icon: <svg />, onClick: vi.fn(), tight: true },
+        ]}
+      />,
+    );
+
+    expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
+    expect(screen.getByRole('group', { name: 'Acts' }).children).toHaveLength(2);
+  });
 });

@@ -64,12 +64,10 @@ export function PersonPermissions({
             {PERMISSION_AREAS.map((area) => (
               <SectionCard
                 key={area}
-                record
-                collapsible
-                open={editing}
+                fold
                 icon={<IconShieldCheck size={14} />}
                 title={t(`permissions.area.${area}`)}
-                summary={t('person.allowedOf', allowedIn(area))}
+                line={t('person.allowedOf', allowedIn(area))}
               >
                 <PermissionEditor
                   mode="each"

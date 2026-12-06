@@ -2,6 +2,7 @@ import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { draw } from '../../tests/render';
+import { atWidth } from '../../tests/width';
 import { PageShell } from './PageShell';
 
 const NO_RETRY = () => undefined;
@@ -84,5 +85,25 @@ describe('PageShell', () => {
     await userEvent.click(screen.getByRole('button'));
     expect(screen.getByRole('heading', { name: 'Staff' })).toBeDefined();
     expect(screen.queryByText('Body')).toBeNull();
+  });
+
+  it('given a `card` and a way back on a phone, it draws the record’s title row and card, the stack close as a head’s is', () => {
+    atWidth('phone');
+    draw(
+      <PageShell
+        title="Staff member"
+        status="ready"
+        onRetry={NO_RETRY}
+        back={{ href: '/staff', children: 'Back to staff' }}
+        card={{ code: 'NV-001', parent: 'Staff' }}
+      >
+        <p>Body</p>
+      </PageShell>,
+    );
+
+    expect(screen.getByRole('link', { name: 'Back to staff' }).textContent).toBe('Staff');
+    expect(screen.getByText('NV-001')).toBeTruthy();
+    const stack = screen.getByText('Body').closest('.mantine-Stack-root') as HTMLElement;
+    expect(stack.style.getPropertyValue('--stack-gap')).toContain('xs');
   });
 });

@@ -1,9 +1,10 @@
 import { MantineProvider } from '@mantine/core';
 import { render, screen, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { draw } from '../../../tests/render';
 import { atWidth } from '../../../tests/width';
-import { PageHeader } from './PageHeader';
+import userEvent from '@testing-library/user-event';
+import { PageHeader, type RecordCard } from './PageHeader';
 import { drawInFrame } from '../../../tests/frame';
 
 describe('PageHeader', () => {
@@ -225,5 +226,106 @@ describe('PageHeader', () => {
     expect(row).not.toBeNull();
     expect(within(row as HTMLElement).getByRole('link', { name: 'More' })).toBeDefined();
     leave();
+  });
+
+  describe('a record’s card on a phone', () => {
+    const edit = (editing: boolean) => ({
+      editing,
+      edit: 'Edit',
+      stop: 'Cancel',
+      onEdit: vi.fn(),
+      onStop: vi.fn(),
+    });
+    const card = (over: Partial<RecordCard> = {}): RecordCard => ({
+      code: 'EMP-0002',
+      words: 'Bob',
+      values: ['Sales', 'Driver'],
+      parent: 'Staff',
+      edit: edit(false),
+      ...over,
+    });
+    const drawn = (props: Partial<Parameters<typeof PageHeader>[0]> = {}) => {
+      atWidth('phone');
+      return draw(
+        <PageHeader
+          title="Bob Smith"
+          back={{ href: '/staff', children: 'Back to staff' }}
+          card={card()}
+          status="active"
+          lead={<span data-testid="pic" />}
+          {...props}
+        />,
+      );
+    };
+
+    it('is the title row over the lead block: the way back named for a reader and worded by the list, the pencil at its end, no title in the row', () => {
+      drawn();
+
+      const back = screen.getByRole('link', { name: 'Back to staff' });
+      expect(back.textContent).toBe('Staff');
+      const pencil = screen.getByRole('button', { name: 'Edit' });
+      const row = back.closest('.mantine-Group-root')!.parentElement!;
+      expect(row.contains(pencil)).toBe(true);
+      expect(row.contains(screen.getByRole('heading', { name: 'Bob Smith' }))).toBe(false);
+      expect(screen.getAllByRole('heading', { name: 'Bob Smith' })).toHaveLength(1);
+      expect(screen.getByTestId('pic')).toBeTruthy();
+    });
+
+    it('draws the code in the code face, dimmed, after the words, and the badges below; no chip for "active"', () => {
+      drawn();
+
+      const code = screen.getByText('EMP-0002');
+      expect(code.getAttribute('style')).toContain('font-family');
+      expect(code.parentElement?.textContent).toContain('Bob · EMP-0002');
+      expect(screen.getByText('Sales')).toBeTruthy();
+      expect(screen.getByText('Driver')).toBeTruthy();
+      expect(document.querySelector('[data-status]')).toBeNull();
+    });
+
+    it('a locked one has its chip', () => {
+      drawn({ status: 'inactive' });
+
+      expect(document.querySelector('[data-status="inactive"]')).not.toBeNull();
+    });
+
+    it('while editing the row ends in "Cancel", a quiet button, and a press stops', async () => {
+      const editing = edit(true);
+      drawn({ card: card({ edit: editing }) });
+
+      expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
+      const stop = screen.getByRole('button', { name: 'Cancel' });
+      expect(stop.getAttribute('data-meaning')).toBe('quiet');
+      await userEvent.click(stop);
+      expect(editing.onStop).toHaveBeenCalledOnce();
+    });
+
+    it('the pencil starts the edit', async () => {
+      const reading = edit(false);
+      drawn({ card: card({ edit: reading }) });
+
+      await userEvent.click(screen.getByRole('button', { name: 'Edit' }));
+      expect(reading.onEdit).toHaveBeenCalledOnce();
+    });
+
+    it('with no edit the row has no act, and with no words or badges the line is the code alone', () => {
+      drawn({ card: card({ edit: undefined, words: '', values: undefined }) });
+
+      expect(screen.queryByRole('button')).toBeNull();
+      expect(screen.getByText('EMP-0002').parentElement?.textContent).toBe('EMP-0002');
+    });
+
+    it('is not drawn from 768: the way back is a link above the title, as without a card', () => {
+      draw(
+        <PageHeader
+          title="Bob Smith"
+          back={{ href: '/staff', children: 'Back to staff' }}
+          card={card()}
+          subtitle="EMP-0002"
+        />,
+      );
+
+      expect(screen.getByRole('heading', { name: 'Bob Smith' })).toBeTruthy();
+      expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
+    });
   });
 });
