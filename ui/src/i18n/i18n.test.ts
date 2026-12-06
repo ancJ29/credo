@@ -32,6 +32,7 @@ describe('the Vietnamese dictionary', () => {
       'app.name',
       'column.sortedDown',
       'column.sortedUp',
+      'lists.products.priceLine',
       'nav.menu',
       'operator.companyTitle',
       'orders.lineEach',
