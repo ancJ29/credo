@@ -44,7 +44,7 @@ export function Fold({
       <Accordion
         variant={ruled ? 'default' : 'contained'}
         chevronPosition="right"
-        order={3}
+        order={held ? undefined : 3}
         value={held || chosen ? 'fold' : null}
         onChange={(value) => setChosen(value === 'fold')}
         styles={

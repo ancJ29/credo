@@ -298,6 +298,30 @@ describe('A person’s history comes in pages of twenty, each asked for by the c
     expect(first.next).toBeNull();
   });
 
+  it('says how far back it read when a run of entries giving no line is longer than it reads past, so a client bounds the list by it', async () => {
+    const { t, person } = await setup();
+    await clientOf(audit).log(
+      Array.from({ length: 130 }, (_, index) => ({
+        clientId: t.id,
+        actorId: 'root',
+        action: 'reconciliation.close' as const,
+        targetId: person.id,
+        memo: { by: 'Lan', before: null, after: null, outcome: 'saved' },
+        timestamp: new Date(NOW + 10_000 + index).toISOString(),
+      })),
+    );
+
+    const first = await lines(t.rootCall, person.id);
+
+    // five pages of twenty were read, newest first: the oldest of them is the 31st closing
+    expect(first.lines).toEqual([]);
+    expect(first.next).not.toBeNull();
+    expect(first.reached).toBe(new Date(NOW + 10_000 + 30).toISOString());
+    const rest = await lines(t.rootCall, person.id, `?after=${first.next}`);
+    expect(Date.parse(rest.reached!)).toBeLessThan(Date.parse(first.reached!));
+    expect(rest.lines.length).toBeGreaterThan(0);
+  });
+
   it('refuses a cursor that is no text, one the log refuses, and a query it does not know, as a 400', async () => {
     const { t, person } = await setup();
     for (const query of ['?after=!!', '?after=', '?after=abc', '?page=2']) {

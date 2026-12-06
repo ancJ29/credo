@@ -22,7 +22,7 @@ export function PersonPermissions({
   own,
   below,
   from,
-  changed,
+  fields,
   busy,
   onChange,
   onUndo,
@@ -32,7 +32,8 @@ export function PersonPermissions({
   own: PermissionLayer;
   below: readonly PermissionLayer[];
   from: { department: Source | null; position: Source | null };
-  changed: boolean;
+  /** What is changed on the person, the permissions and the profile's boxes: the bar names them all. */
+  fields: string[];
   busy: boolean;
   onChange: (layer: PermissionLayer) => void;
   onUndo: () => void;
@@ -97,8 +98,8 @@ export function PersonPermissions({
             />
           </SectionCard>
         )}
-        {changed && (
-          <SaveBar fields={[t('person.permissions')]} problem={null} busy={busy} onUndo={onUndo} />
+        {fields.length > 0 && (
+          <SaveBar fields={fields} problem={null} busy={busy} onUndo={onUndo} />
         )}
       </Stack>
     </form>

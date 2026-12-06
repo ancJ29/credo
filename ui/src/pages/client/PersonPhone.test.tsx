@@ -177,6 +177,27 @@ describe('a person’s page on a phone', () => {
     expect(open(words.person.contacts)).toBe('false');
   });
 
+  it('the section a save changed is open only right after that save: leaving the profile tab and coming back finds it folded', async () => {
+    atWidth('phone');
+    openApp(at('EMP-0002'));
+    await heading('EMP-0002');
+    const open = (name: string) =>
+      screen.getByRole('button', { name: new RegExp(`^${name}`) }).getAttribute('aria-expanded');
+
+    await user.click(screen.getByRole('button', { name: words.person.edit }));
+    const box = await screen.findByLabelText(words.person.phone);
+    await user.clear(box);
+    await user.type(box, '0903111999');
+    await user.click(screen.getByRole('button', { name: words.person.save }));
+    await screen.findByText(words.person.saved);
+    expect(open(words.person.contacts)).toBe('true');
+
+    await user.click(await screen.findByRole('tab', { name: words.person.tab.signIn }));
+    await user.click(await screen.findByRole('tab', { name: words.person.tab.profile }));
+
+    expect(open(words.person.contacts)).toBe('false');
+  });
+
   it('the code’s change is under the sign-in name, in the sign-in tab, for the root', async () => {
     atWidth('phone');
     openApp(at('EMP-0002'));
@@ -394,6 +415,84 @@ describe('a person’s permissions on a phone', () => {
         name: `${words.person.permissions}: ${words.permissions.staff_canDelete}`,
       }),
     ).toBeTruthy();
+  });
+});
+
+describe('one edit of a person on a phone, both tabs', () => {
+  const tab = async (name: string) => user.click(await screen.findByRole('tab', { name }));
+  const allowDelete = async () => {
+    const group = await screen.findByRole('radiogroup', {
+      name: `${words.person.permissions}: ${words.permissions.staff_canDelete}`,
+    });
+    await user.click(within(group).getByText(words.permissions.allow));
+  };
+  const editedBoth = async () => {
+    atWidth('phone');
+    const opened = openApp(at('EMP-0004'));
+    await heading('EMP-0004');
+    await user.click(screen.getByRole('button', { name: words.person.edit }));
+    await tab(words.person.tab.permissions);
+    await allowDelete();
+    await tab(words.person.tab.profile);
+    const box = await screen.findByLabelText(words.person.phone);
+    await user.clear(box);
+    await user.type(box, '0903111999');
+    return opened;
+  };
+  const sent = (api: Awaited<ReturnType<typeof editedBoth>>['api']) => {
+    const [id, body] = api.saveEmployee.mock.lastCall!;
+    expect(id).toBe(person('EMP-0004').id);
+    expect(body.permissions).toEqual({ 'staff.canDelete': true });
+    expect(body.extra.phone).toBe('0903111999');
+  };
+
+  it('saved from the profile tab, the permission changed on the other tab goes with the number', async () => {
+    const { api } = await editedBoth();
+    expect(screen.getByTestId('save-bar').textContent).toContain(words.person.permissions);
+
+    await user.click(screen.getByRole('button', { name: words.person.save }));
+    await screen.findByText(words.person.saved);
+
+    sent(api);
+  });
+
+  it('saved from the permissions tab, the number changed on the other tab goes with the permission', async () => {
+    const { api } = await editedBoth();
+    await tab(words.person.tab.permissions);
+    expect(screen.getByTestId('save-bar').textContent).toContain(words.person.phone);
+
+    await user.click(screen.getByRole('button', { name: words.person.save }));
+    await screen.findByText(words.person.saved);
+
+    sent(api);
+  });
+
+  it('the undo of the permissions’ bar leaves every change, the profile’s too', async () => {
+    const { api } = await editedBoth();
+    await tab(words.person.tab.permissions);
+
+    await user.click(screen.getByRole('button', { name: words.settings.undo }));
+
+    expect(screen.queryByTestId('save-bar')).toBeNull();
+    expect(screen.queryByRole('radiogroup')).toBeNull();
+    expect(api.saveEmployee).not.toHaveBeenCalled();
+  });
+
+  it('a save from the permissions tab with a number the profile refuses takes the person to the profile', async () => {
+    const { api } = await editedBoth();
+    const box = screen.getByLabelText(words.person.phone);
+    await user.clear(box);
+    await user.type(box, '12');
+    await tab(words.person.tab.permissions);
+
+    await user.click(screen.getByRole('button', { name: words.person.save }));
+
+    await waitFor(() =>
+      expect(
+        screen.getByRole('tab', { name: words.person.tab.profile }).getAttribute('aria-selected'),
+      ).toBe('true'),
+    );
+    expect(api.saveEmployee).not.toHaveBeenCalled();
   });
 });
 

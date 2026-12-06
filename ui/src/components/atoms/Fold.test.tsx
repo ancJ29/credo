@@ -75,6 +75,8 @@ describe('Fold', () => {
       </Fold>,
     );
     expect(screen.getByRole('heading', { name: 'Contact' })).toBeTruthy();
+    // the hidden press wraps itself in no heading, which a reader would list as a blank one
+    expect(screen.getAllByRole('heading', { level: 3 })).toHaveLength(1);
     expect(screen.queryByRole('button', { name: /^Contact/ })).toBeNull();
     expect(screen.getByRole('textbox', { name: 'Inside' })).toBeTruthy();
     expect(screen.queryByText('0903 111 001')).toBeNull();

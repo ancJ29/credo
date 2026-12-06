@@ -27,18 +27,19 @@ export function RecordCode({ code, to }: { code: string; to?: string }) {
       {...TYPE.bodyStrong}
       style={{
         ...TOKENS.codeFace,
-        ...(finger
-          ? {
-              display: 'inline-flex',
-              alignItems: 'center',
-              minHeight: PRESS,
-              marginBlock: -EXTRA,
-              boxSizing: 'border-box',
-            }
-          : {}),
+        ...(finger ? FINGER_PRESS : {}),
       }}
     >
       {code}
     </Anchor>
   );
 }
+
+// The style of a link that is a press of 44 px where a finger presses: its extra height is padding, and an equal negative margin takes it back, so the words stay where they were.
+export const FINGER_PRESS = {
+  display: 'inline-flex',
+  alignItems: 'center',
+  minHeight: PRESS,
+  marginBlock: -EXTRA,
+  boxSizing: 'border-box',
+} as const;
