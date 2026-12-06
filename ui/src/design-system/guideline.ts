@@ -281,7 +281,7 @@ export const GUIDELINE: {
         says: 'Every look a screen needs is a part in the gallery first, with its entry, even at its first use, and the screen draws that part; it never copies another screen’s drawing. A part that is not a look (it decides nothing of Mantine’s) is not made one.',
         why: 'The human’s answer of 2026-11-29: a part made at its first use cost one deletion in eight hours, while a page built under the rule of three was copied from another screen and drifted. The rule of three is dropped.',
         heldBy: 'review',
-        followed: 'yes',
+        followed: { item: 704 },
       },
       {
         says: 'The app is light only, whatever the device asks.',

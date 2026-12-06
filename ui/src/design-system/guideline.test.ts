@@ -362,33 +362,33 @@ type RawCounts = Record<string, number>;
 
 /**
  * Each file that still draws raw pieces of its own, and how many of each: a file absent draws none, and a count above or below its number is red, so the table only falls, written down. A page title and a least width stay at none everywhere.
- * Moved to a part (`ActionButton`, `Panel`, `Dialog`, a menu, a table part) when the file is next touched; the doors' Buttons stay until item 651.
+ * Each file's line names the piece that empties it; a file no piece is cut for names open item 704.
  */
 const RAW_DRAWN: Record<string, RawCounts> = {
-  'pages/SignIn.tsx': { 'a Button': 3 },
-  'pages/operator/JoinPage.tsx': { 'a Button': 1 },
-  'pages/operator/OperatorSignIn.tsx': { 'a Button': 1 },
-  'pages/SignUpPage.tsx': { 'a Button': 1 },
-  'parts/SessionEnded.tsx': { 'a Modal': 1 },
-  'parts/BrandingPreview.tsx': { 'a Drawer': 1 },
-  'frame/Shell.tsx': { 'a Menu': 2, 'a Badge': 1, 'an ActionIcon': 1 },
-  'parts/IdentityFields.tsx': { 'an Accordion': 1 },
-  'parts/CopyAge.tsx': { 'an ActionIcon': 1 },
-  'pages/operator/ServicesPage.tsx': { 'a Badge': 2 },
-  'parts/ListTable.tsx': { 'a Table': 1 },
-  'pages/client/OrderPage.tsx': { 'a Table': 1 },
-  'pages/client/OrdersPage.tsx': { 'a Table': 1 },
-  'pages/client/ImportPage.tsx': { 'a Table': 2 },
-  'pages/client/ListImportPage.tsx': { 'a Table': 2 },
-  'pages/MorePage.tsx': { 'a bordered Paper': 3 },
-  'pages/client/DriverDayPage.tsx': { 'a bordered Paper': 1, 'a Table': 2 },
-  'parts/OrderParts.tsx': { 'a bordered Paper': 3 },
-  'pages/client/MyDeliveryPage.tsx': { 'a bordered Paper': 1 },
-  'pages/client/DeliveryPage.tsx': { 'a bordered Paper': 1 },
-  'pages/client/DeliveriesPage.tsx': { 'a bordered Paper': 1, 'a Table': 1 },
-  'pages/client/MyDeliveriesPage.tsx': { 'a bordered Paper': 1 },
-  'pages/client/OwnPasswordPage.tsx': { 'a bordered Paper': 1 },
-  'parts/IconPreview.tsx': { 'a bordered Paper': 1 },
+  'pages/SignIn.tsx': { 'a Button': 3 }, // open item 651 (the doors)
+  'pages/operator/JoinPage.tsx': { 'a Button': 1 }, // open item 651 (the doors)
+  'pages/operator/OperatorSignIn.tsx': { 'a Button': 1 }, // open item 651 (the doors)
+  'pages/SignUpPage.tsx': { 'a Button': 1 }, // open item 651 (the doors)
+  'parts/SessionEnded.tsx': { 'a Modal': 1 }, // open item 704: no piece cut yet
+  'parts/BrandingPreview.tsx': { 'a Drawer': 1 }, // open item 704: no piece cut yet, after the operator's configuration lands (its files)
+  'frame/Shell.tsx': { 'a Menu': 2, 'a Badge': 1, 'an ActionIcon': 1 }, // open item 704: no piece cut yet
+  'parts/IdentityFields.tsx': { 'an Accordion': 1 }, // open item 704: no piece cut yet, after the operator's configuration lands (its files)
+  'parts/CopyAge.tsx': { 'an ActionIcon': 1 }, // open item 704: no piece cut yet
+  'pages/operator/ServicesPage.tsx': { 'a Badge': 2 }, // open item 704: no piece cut yet, after the operator's configuration lands (its files)
+  'parts/ListTable.tsx': { 'a Table': 1 }, // open item 704: no piece cut yet
+  'pages/client/OrderPage.tsx': { 'a Table': 1 }, // round 7's order piece (the draft's table)
+  'pages/client/OrdersPage.tsx': { 'a Table': 1 }, // open item 704: no piece cut yet
+  'pages/client/ImportPage.tsx': { 'a Table': 2 }, // open item 704: no piece cut yet
+  'pages/client/ListImportPage.tsx': { 'a Table': 2 }, // open item 704: no piece cut yet
+  'pages/MorePage.tsx': { 'a bordered Paper': 3 }, // open item 704: no piece cut yet
+  'pages/client/DriverDayPage.tsx': { 'a bordered Paper': 1, 'a Table': 2 }, // round 7's driver's-day piece
+  'parts/OrderParts.tsx': { 'a bordered Paper': 3 }, // round 7's order piece
+  'pages/client/MyDeliveryPage.tsx': { 'a bordered Paper': 1 }, // round 7's request piece
+  'pages/client/DeliveryPage.tsx': { 'a bordered Paper': 1 }, // round 7's request piece
+  'pages/client/DeliveriesPage.tsx': { 'a bordered Paper': 1, 'a Table': 1 }, // open item 704: no piece cut yet
+  'pages/client/MyDeliveriesPage.tsx': { 'a bordered Paper': 1 }, // open item 704: no piece cut yet
+  'pages/client/OwnPasswordPage.tsx': { 'a bordered Paper': 1 }, // open item 704: no piece cut yet
+  'parts/IconPreview.tsx': { 'a bordered Paper': 1 }, // open item 704: no piece cut yet, after the operator's configuration lands (its files)
 };
 
 /** What a source draws itself that a part decides, and how many of each: a page title, a table's least width, a `Button`, a Modal, Drawer, Tabs, Menu, Avatar, Accordion, Table, Badge, ActionIcon, Pill or bordered Paper. */

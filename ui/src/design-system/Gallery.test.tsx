@@ -242,6 +242,13 @@ describe('Gallery', () => {
     expect(unmet.length).toBeGreaterThan(0);
     expect(plate.getAllByText(/The app follows it\.$/)).toHaveLength(rules.length - unmet.length);
     expect(plate.getAllByText(/Not yet: open item \d+ moves it\.$/)).toHaveLength(unmet.length);
+    // The gallery-first rule is followed only partly: open item 704 moves the rest.
+    expect(
+      rules.find((rule) =>
+        rule.says.startsWith('Every look a screen needs is a part in the gallery first'),
+      )!.followed,
+    ).toEqual({ item: 704 });
+    expect(plate.getAllByText('Not yet: open item 704 moves it.')).toHaveLength(1);
   });
 
   it('7: an address that names no part says so beside the list and draws no part', () => {
