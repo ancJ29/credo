@@ -6,8 +6,12 @@ import {
   settingsFileOf,
   FILE_PARTS,
   type ClientConfiguration,
+  type CustomField,
   type FilePart,
+  type FileUnit,
   type Language,
+  type PermissionLayer,
+  type PermissionId,
   type SettingsFileProblem,
   type SettingsFileRead,
   type TenantConfig,
@@ -30,6 +34,7 @@ import { ICON_SIZES } from '../design-system/tokens';
 import { LANGUAGE_NAMES } from '../i18n';
 import { saveAs } from '../saveAs';
 import { METHOD_WORDS, SHOWN_WORDS, SWITCH_WORDS } from '../companyGroups';
+import { PERMISSION_LABEL } from '../permissionLabels';
 import { FIELD_WORDS, sameValue } from '../settingsGroups';
 import classes from './settings.module.css';
 
@@ -57,6 +62,29 @@ const PART_WORDS = {
   shown: 'operator.shown',
   signInMethods: 'operator.methodsButton',
   staffSwitches: 'operator.staffSwitches',
+  departments: 'setup.departments',
+  positions: 'setup.positions',
+  customFields: 'setup.ownTitle',
+  numbering: 'setup.numberingTitle',
+} as const;
+
+/** The parts that are a list of ticks, one item a key. */
+type TickPart = 'shown' | 'signInMethods' | 'staffSwitches';
+/** The parts that are a list of entries named by a name or a key. */
+type ListPart = 'departments' | 'positions' | 'customFields';
+
+/** The word of each own field's kind. */
+const KIND_WORDS = {
+  text: 'setup.ownKindText',
+  number: 'setup.ownKindNumber',
+  date: 'setup.ownKindDate',
+  choice: 'setup.ownKindChoice',
+} as const;
+
+/** The word of each of the numbering's two items. */
+const NUMBERING_WORDS = {
+  prefix: 'setup.numberingPrefix',
+  digits: 'setup.numberingDigits',
 } as const;
 
 /** The word of each item of the parts that are a list of ticks. */
@@ -64,7 +92,7 @@ type ItemWord =
   | (typeof SHOWN_WORDS)[number][1]
   | (typeof METHOD_WORDS)[number][1]
   | (typeof SWITCH_WORDS)[number][1];
-const ITEM_WORDS: Record<Exclude<FilePart, 'settings'>, Record<string, ItemWord>> = {
+const ITEM_WORDS: Record<TickPart, Record<string, ItemWord>> = {
   shown: Object.fromEntries(SHOWN_WORDS.map(([key, word]) => [key, word])),
   signInMethods: Object.fromEntries(METHOD_WORDS.map(([key, word]) => [key, word])),
   staffSwitches: Object.fromEntries(SWITCH_WORDS.map(([key, word]) => [key, word])),
@@ -86,9 +114,14 @@ export const partName = (t: TFunction, part: FilePart): string =>
 
 /** An item's name: a setting by its own word, any other by its part's name and its own. */
 function itemName(t: TFunction, part: FilePart, item: string): string {
-  return part === 'settings'
-    ? t(FIELD_WORDS[item as keyof TenantConfig])
-    : `${t(PART_WORDS[part])} › ${t(ITEM_WORDS[part][item])}`;
+  if (part === 'settings') return t(FIELD_WORDS[item as keyof TenantConfig]);
+  if (part === 'numbering') {
+    return `${t(PART_WORDS[part])} › ${t(NUMBERING_WORDS[item as keyof typeof NUMBERING_WORDS])}`;
+  }
+  if (part === 'departments' || part === 'positions' || part === 'customFields') {
+    return `${t(PART_WORDS[part])} › ${item}`;
+  }
+  return `${t(PART_WORDS[part])} › ${t(ITEM_WORDS[part][item])}`;
 }
 
 /** One problem as a line of words, naming its part and item. */
@@ -106,11 +139,25 @@ function problemLine(t: TFunction, problem: SettingsFileProblem | { kind: 'tooBi
       return t('settings.file.unknown', { key: problem.key });
     case 'methodsNone':
       return t('settings.file.methodsNone');
+    case 'item':
+      return t('settings.file.item', { part: partName(t, problem.part), at: problem.at });
+    case 'twice':
+      return t('settings.file.twice', { part: partName(t, problem.part), name: problem.name });
+    case 'numbering':
+      return t('settings.file.numbering');
+    case 'fieldKey':
+      return t('settings.file.fieldKey', { key: problem.key });
     case 'missing':
       return t('settings.file.missing', { setting: itemName(t, problem.part, problem.setting) });
     case 'invalid': {
       if (problem.setting === undefined) {
-        return t('settings.file.partInvalid', { part: partName(t, problem.part) });
+        const list =
+          problem.part === 'departments' ||
+          problem.part === 'positions' ||
+          problem.part === 'customFields';
+        return t(list ? 'settings.file.partList' : 'settings.file.partInvalid', {
+          part: partName(t, problem.part),
+        });
       }
       const setting = itemName(t, problem.part, problem.setting);
       if (problem.part !== 'settings') return t('settings.file.switch', { setting });
@@ -122,6 +169,39 @@ function problemLine(t: TFunction, problem: SettingsFileProblem | { kind: 'tooBi
   }
 }
 
+/** What a unit may do in words: the permissions allowed, then those refused, or the placeholder for a layer that names none. */
+function layerWords(t: TFunction, layer: PermissionLayer): ReactNode {
+  const named = (allowed: boolean) =>
+    (Object.keys(layer) as PermissionId[])
+      .filter((id) => layer[id] === allowed)
+      .map((id) => t(PERMISSION_LABEL[id]))
+      .join(', ');
+  const lines = [
+    [true, 'settings.file.allowed'],
+    [false, 'settings.file.denied'],
+  ] as const;
+  const said = lines
+    .filter(([allowed]) => named(allowed) !== '')
+    .map(([allowed, word]) => t(word, { items: named(allowed) }));
+  return said.length === 0 ? (
+    <Placeholder inline>{t('settings.file.blank')}</Placeholder>
+  ) : (
+    said.join('; ')
+  );
+}
+
+/** An own field in words: its two names, its kind, its options' count and whether the list shows it. */
+function fieldWords(t: TFunction, field: CustomField): string {
+  return [
+    `${field.label.vi} / ${field.label.en}`,
+    t(KIND_WORDS[field.kind]),
+    ...(field.options.length > 0
+      ? [t('settings.file.options', { count: field.options.length })]
+      : []),
+    ...(field.inList ? [t('settings.file.inList')] : []),
+  ].join(' · ');
+}
+
 /** A value in words: a text as it is (an empty one as its placeholder), a colour by its palette's name and its code, a switch Yes or No, the languages by name. */
 function valueWords(
   t: TFunction,
@@ -129,6 +209,30 @@ function valueWords(
   item: string,
   config: ClientConfiguration,
 ): ReactNode {
+  if (part === 'departments' || part === 'positions') {
+    const unit = config[part].find((one) => one.name === item);
+    return unit ? (
+      layerWords(t, unit.permissions)
+    ) : (
+      <Placeholder inline>{t('settings.file.absent')}</Placeholder>
+    );
+  }
+  if (part === 'customFields') {
+    const field = config.customFields.find((one) => one.key === item);
+    return field ? (
+      fieldWords(t, field)
+    ) : (
+      <Placeholder inline>{t('settings.file.absent')}</Placeholder>
+    );
+  }
+  if (part === 'numbering') {
+    const value = config.numbering[item as keyof typeof NUMBERING_WORDS];
+    return value === '' ? (
+      <Placeholder inline>{t('settings.file.blank')}</Placeholder>
+    ) : (
+      String(value)
+    );
+  }
   const value = (config[part] as Record<string, unknown>)[item];
   if (part !== 'settings') return t(value ? 'lists.yes' : 'lists.no');
   const settings = config.settings;
@@ -148,19 +252,44 @@ function valueWords(
   );
 }
 
-/** One item a file would change: its part and the item's key in it. */
-export type Change = { part: FilePart; item: string };
+/** One item a file would change: its part and the item's key in it (a unit's name, an own field's key); `isNew` when the client has none of that name or key yet. */
+export type Change = { part: FilePart; item: string; isNew?: true };
+
+/** The entries a file holds that this client has not or has otherwise, by name (by key for own fields). */
+function entryChanges<E>(
+  part: ListPart,
+  now: readonly E[],
+  held: readonly E[],
+  nameOf: (entry: E) => string,
+): Change[] {
+  return held.flatMap((entry) => {
+    const mine = now.find((one) => nameOf(one) === nameOf(entry));
+    if (!mine) return [{ part, item: nameOf(entry), isNew: true as const }];
+    return sameValue(mine, entry) ? [] : [{ part, item: nameOf(entry) }];
+  });
+}
 
 /** The items a file would change in these, part by part in the file's order, each part's items in its own order: those whose value differs, in the parts the file holds. */
 export function changedItems(
   config: ClientConfiguration,
   file: Partial<ClientConfiguration>,
 ): Change[] {
-  return FILE_PARTS.flatMap((part) => {
+  return FILE_PARTS.flatMap((part): Change[] => {
     const held = file[part];
     if (!held) return [];
+    if (part === 'departments' || part === 'positions') {
+      return entryChanges(part, config[part], file[part] as FileUnit[], (unit) => unit.name);
+    }
+    if (part === 'customFields') {
+      return entryChanges(part, config[part], file[part] as CustomField[], (field) => field.key);
+    }
     const now = config[part] as Record<string, unknown>;
-    const items = part === 'settings' ? Object.keys(FIELD_WORDS) : Object.keys(ITEM_WORDS[part]);
+    const items =
+      part === 'settings'
+        ? Object.keys(FIELD_WORDS)
+        : part === 'numbering'
+          ? Object.keys(NUMBERING_WORDS)
+          : Object.keys(ITEM_WORDS[part]);
     return items
       .filter((item) => !sameValue(now[item], (held as Record<string, unknown>)[item]))
       .map((item) => ({ part, item }));
@@ -172,7 +301,16 @@ export const partsNotHeld = (file: Partial<ClientConfiguration>): FilePart[] =>
   FILE_PARTS.filter((part) => !file[part]);
 
 /** A change as one name for the save bar: a setting by its word, any other item by its part's name and its own. */
-export const changeName = (t: TFunction, { part, item }: Change): string => itemName(t, part, item);
+export const changeName = (t: TFunction, { part, item, isNew }: Change): string =>
+  isNew ? t('settings.file.newItem', { item: itemName(t, part, item) }) : itemName(t, part, item);
+
+/** The second column's name of an item: a setting or a tick by its word, a unit or an own field by its name, the numbering's item by its word. */
+function rowName(t: TFunction, part: FilePart, item: string): string {
+  if (part === 'settings') return t(FIELD_WORDS[item as keyof TenantConfig]);
+  if (part === 'numbering') return t(NUMBERING_WORDS[item as keyof typeof NUMBERING_WORDS]);
+  if (part === 'departments' || part === 'positions' || part === 'customFields') return item;
+  return t(ITEM_WORDS[part][item]);
+}
 
 /** What a file read would change in this client: a line when nothing, else the items that differ, their part first, now beside the file's, with a warning first when the file came from another company and a line naming the parts the file does not hold. */
 function Changes({
@@ -216,11 +354,7 @@ function Changes({
             key: `${part}.${item}`,
             cells: [
               t(part === 'settings' ? settingsGroupWord(item) : PART_WORDS[part]),
-              t(
-                part === 'settings'
-                  ? FIELD_WORDS[item as keyof TenantConfig]
-                  : ITEM_WORDS[part][item],
-              ),
+              rowName(t, part, item),
               valueWords(t, part, item, config),
               valueWords(t, part, item, file),
             ],

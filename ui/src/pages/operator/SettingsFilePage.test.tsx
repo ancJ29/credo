@@ -2,10 +2,13 @@ import {
   type ClientSettingsShownReply,
   type ClientSignInMethodsReply,
   type ConfigDoc,
+  type ClientStaffSetupReply,
+  mergeStaff,
   settingsFileOf,
+  staffPartsOf,
   type StaffSwitchesReply,
 } from '@credo/shared';
-import { DEMO_CODE, DEMO_CONFIG } from '@credo/shared/demo';
+import { DEMO_CODE, DEMO_CONFIG, DEMO_STAFF_SETUP } from '@credo/shared/demo';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -33,8 +36,10 @@ const storedText = async (api: ReturnType<typeof open>['api']) => {
   const methods = (await api.getClientSignInMethods.mock.results[0]
     ?.value) as ClientSignInMethodsReply;
   const switches = (await api.getStaffSwitches.mock.results[0]?.value) as StaffSwitchesReply;
+  const staff = (await api.getClientStaffSetup.mock.results[0]?.value) as ClientStaffSetupReply;
   return settingsFileOf(
     {
+      ...staffPartsOf(staff.setup),
       settings: doc.config,
       shown: shown.shown,
       signInMethods: methods.methods,
@@ -135,13 +140,13 @@ describe('a client’s settings as a file, for the operator', () => {
     textFile(settingsFileOf({ settings: { ...DEMO_CONFIG, ...changes } }, company));
 
   describe('the import', () => {
-    it('A file over 64 KB is refused unread, saying so', async () => {
+    it('A file over 256 KB is refused unread, saying so', async () => {
       open();
 
-      await choose(textFile('x'.repeat(64 * 1024 + 1), 'big.json'));
+      await choose(textFile('x'.repeat(256 * 1024 + 1), 'big.json'));
 
       expect(await screen.findByText(file.problems)).toBeTruthy();
-      expect(screen.getByText(file.tooBig.replace('{{max}}', '64'))).toBeTruthy();
+      expect(screen.getByText(file.tooBig.replace('{{max}}', '256'))).toBeTruthy();
     });
 
     it('A text that is not JSON says the file can’t be read as JSON, and so does a file that is not UTF-8', async () => {
@@ -257,6 +262,7 @@ describe('a client’s settings as a file, for the operator', () => {
         file.languages.replace('{{setting}}', words.settings.languages),
         file.unknown.replace('{{key}}', 'logo'),
         file.methodsNone,
+        file.twice.replace('{{part}}', words.setup.departments).replace('{{name}}', 'Kho'),
       ]);
       expect(screen.queryByRole('table')).toBeNull();
     });
@@ -352,9 +358,19 @@ describe('a client’s settings as a file, for the operator', () => {
           `${words.settings.palettes.brick} (#9e2d20)`,
         ],
         [words.operator.shown, words.settings.group.staff.name, words.lists.yes, words.lists.no],
+        [
+          words.setup.departments,
+          'Kho',
+          file.allowed.replace('{{items}}', words.permissions.staff_canView),
+          file.allowed.replace(
+            '{{items}}',
+            `${words.permissions.orders_canView}, ${words.permissions.staff_canView}`,
+          ),
+        ],
+        [words.setup.positions, 'Thủ kho', file.absent, file.blank],
       ]);
-      expect(screen.getByText(file.blank).tagName).toBe('SPAN');
-      expect(screen.getByText(file.blank).style.fontStyle).toBe('italic');
+      expect(screen.getAllByText(file.blank)[0].tagName).toBe('SPAN');
+      expect(screen.getAllByText(file.blank)[0].style.fontStyle).toBe('italic');
     });
 
     it('A switch is Yes or No, the languages are named, a formatted name is shown as its text and a colour that is no palette’s is its code', async () => {
@@ -452,10 +468,10 @@ describe('a client’s settings as a file, for the operator', () => {
       expect(
         within(await screen.findByTestId('save-bar')).getByText(
           words.settings.dirtyMany
-            .replace('{{count}}', '4')
+            .replace('{{count}}', '6')
             .replace(
               '{{fields}}',
-              `${words.settings.name}, ${words.settings.description}, ${words.settings.colourBrand}, ${words.operator.shown} › ${words.settings.group.staff.name}`,
+              `${words.settings.name}, ${words.settings.description}, ${words.settings.colourBrand}, ${words.operator.shown} › ${words.settings.group.staff.name}, ${words.setup.departments} › Kho, ${file.newItem.replace('{{item}}', `${words.setup.positions} › Thủ kho`)}`,
             ),
         ),
       ).toBeTruthy();
@@ -566,7 +582,15 @@ describe('a client’s settings as a file, for the operator', () => {
         await screen.findByText(
           file.notHeld.replace(
             '{{parts}}',
-            names(words.operator.shown, words.operator.methodsButton, words.operator.staffSwitches),
+            names(
+              words.operator.shown,
+              words.operator.methodsButton,
+              words.operator.staffSwitches,
+              words.setup.departments,
+              words.setup.positions,
+              words.setup.ownTitle,
+              words.setup.numberingTitle,
+            ),
           ),
         ),
       ).toBeTruthy();
@@ -725,6 +749,270 @@ describe('a client’s settings as a file, for the operator', () => {
         call.mock.invocationCallOrder[0];
       expect(at(api.setClientSettings)).toBeLessThan(at(api.setStaffSwitches));
       expect(at(api.setStaffSwitches)).toBeLessThan(at(api.setClientSignInMethods));
+    });
+
+    /** The demo company's staff parts as its page read them, with these changes. */
+    const staffFile = async (
+      api: ReturnType<typeof open>['api'],
+      change: (parts: ReturnType<typeof staffPartsOf>) => Partial<ReturnType<typeof staffPartsOf>>,
+    ) => {
+      const reply = (await api.getClientStaffSetup.mock.results[0]?.value) as ClientStaffSetupReply;
+      return textFile(settingsFileOf(change(staffPartsOf(reply.setup)), DEMO_CODE));
+    };
+    const SIZE = {
+      key: 'size',
+      label: { vi: 'Cỡ', en: 'Size' },
+      kind: 'choice' as const,
+      options: [
+        { value: 's', label: { vi: 'Nhỏ', en: 'Small' } },
+        { value: 'l', label: { vi: 'Lớn', en: 'Large' } },
+      ],
+      inList: true,
+    };
+
+    it('The staff parts show what they change: a unit new or with other permissions, an own field new or changed, the numbering’s items, each now beside the file’s', async () => {
+      const { api } = open();
+      await screen.findByRole('heading', { level: 2 });
+
+      await choose(
+        await staffFile(api, (parts) => ({
+          departments: [
+            { name: 'Kho', permissions: { 'staff.canView': false, 'orders.canView': true } },
+            { name: 'Xe', permissions: { 'staff.canView': true } },
+          ],
+          positions: [{ name: 'Thực tập', permissions: {} }],
+          customFields: [
+            { ...parts.customFields[0], inList: !parts.customFields[0].inList },
+            SIZE,
+            {
+              key: 'badge',
+              label: { vi: 'Thẻ', en: 'Badge' },
+              kind: 'text',
+              options: [],
+              inList: false,
+            },
+          ],
+          numbering: { prefix: '', digits: 4 },
+        })),
+      );
+
+      const rows = within(await screen.findByRole('table'))
+        .getAllByRole('row')
+        .slice(1)
+        .map((row) =>
+          within(row)
+            .getAllByRole('cell')
+            .map((cell) => cell.textContent),
+        );
+      const first = DEMO_STAFF_SETUP.customFields![0];
+      expect(rows).toEqual([
+        [
+          words.setup.departments,
+          'Kho',
+          file.allowed.replace('{{items}}', words.permissions.staff_canView),
+          `${file.allowed.replace('{{items}}', words.permissions.orders_canView)}; ${file.denied.replace('{{items}}', words.permissions.staff_canView)}`,
+        ],
+        [
+          words.setup.departments,
+          'Xe',
+          file.absent,
+          file.allowed.replace('{{items}}', words.permissions.staff_canView),
+        ],
+        [
+          words.setup.positions,
+          'Thực tập',
+          file.denied.replace('{{items}}', words.permissions.staff_canEdit),
+          file.blank,
+        ],
+        [
+          words.setup.ownTitle,
+          first.key,
+          expect.stringContaining(first.label.en),
+          expect.stringContaining(first.label.en),
+        ],
+        [
+          words.setup.ownTitle,
+          'size',
+          file.absent,
+          `Cỡ / Size · ${words.setup.ownKindChoice} · ${file.options.replace('{{count}}', '2')} · ${file.inList}`,
+        ],
+        [words.setup.ownTitle, 'badge', file.absent, `Thẻ / Badge · ${words.setup.ownKindText}`],
+        [words.setup.numberingTitle, words.setup.numberingPrefix, 'EMP-', file.blank],
+      ]);
+    });
+
+    it('Save sends the merged setup once over the version read, after the settings and before the staff record’s items; the people’s units keep their ids, the setup’s extra and its record items stay, nothing is removed', async () => {
+      const { api } = open();
+      await screen.findByRole('heading', { level: 2 });
+      const read = (await api.getClientStaffSetup.mock.results[0]?.value) as ClientStaffSetupReply;
+      await choose(
+        textFile(
+          settingsFileOf(
+            {
+              settings: { ...DEMO_CONFIG, name: 'Hoa Sen' },
+              departments: [{ name: 'Kho', permissions: { 'orders.canView': true } }],
+              positions: [{ name: 'Thủ kho', permissions: {} }],
+              customFields: [SIZE],
+              numbering: { prefix: 'NV-', digits: 4 },
+              staffSwitches: {
+                avatar: false,
+                personalPhone: false,
+                shortName: false,
+                idCard: false,
+                licence: false,
+                birthDate: false,
+                startDate: false,
+                address: false,
+              },
+            },
+            'hoa-sen',
+          ),
+        ),
+      );
+      await screen.findByTestId('save-bar');
+
+      await userEvent.click(save());
+
+      expect((await screen.findByRole('status')).textContent).toBe(words.settings.savedMark);
+      const { setup } = mergeStaff(
+        {
+          departments: [{ name: 'Kho', permissions: { 'orders.canView': true } }],
+          positions: [{ name: 'Thủ kho', permissions: {} }],
+          customFields: [SIZE],
+          numbering: { prefix: 'NV-', digits: 4 },
+        },
+        read.setup,
+      );
+      expect(api.setClientStaffSetup).toHaveBeenCalledExactlyOnceWith(
+        DEMO_CODE,
+        setup,
+        read.version,
+      );
+      expect(setup.departments.map((unit) => unit.name)).toEqual(
+        read.setup.departments.map((unit) => unit.name),
+      );
+      expect(setup.positions.at(-1)).toEqual({ name: 'Thủ kho', permissions: {}, extra: {} });
+      expect(setup.customFields).toEqual([...(read.setup.customFields ?? []), SIZE]);
+      const at = (call: { mock: { invocationCallOrder: number[] } }) =>
+        call.mock.invocationCallOrder[0];
+      expect(at(api.setClientSettings)).toBeLessThan(at(api.setClientStaffSetup));
+      expect(at(api.setClientStaffSetup)).toBeLessThan(at(api.setStaffSwitches));
+      expect(
+        (await api.getClientStaffSetup(DEMO_CODE)).setup.departments.map((unit) => unit.id),
+      ).toEqual(read.setup.departments.map((unit) => unit.id));
+    });
+
+    it('A file whose staff parts match the client’s changes nothing and sends nothing', async () => {
+      const { api } = open();
+      await screen.findByRole('heading', { level: 2 });
+
+      await choose(await staffFile(api, (parts) => parts));
+
+      expect(await screen.findByText(file.same)).toBeTruthy();
+      expect(bar()).toBeNull();
+    });
+
+    it('A conflict on the staff setup leaves the settings saved, names the first changed staff part, compares anew and keeps the file', async () => {
+      const { api } = open({
+        override: (spied) => {
+          spied.setClientStaffSetup.mockResolvedValueOnce({ kind: 'conflict' });
+        },
+      });
+      await screen.findByRole('heading', { level: 2 });
+      await choose(
+        textFile(
+          settingsFileOf(
+            {
+              settings: { ...DEMO_CONFIG, name: 'Hoa Sen' },
+              positions: [{ name: 'Thủ kho', permissions: {} }],
+              numbering: { prefix: 'NV-', digits: 4 },
+            },
+            'hoa-sen',
+          ),
+        ),
+      );
+      await screen.findByTestId('save-bar');
+
+      await userEvent.click(save());
+
+      expect(
+        await screen.findByText(
+          `${file.savedParts.replace('{{saved}}', settingsName)} ${file.stoppedConflict.replace('{{part}}', words.setup.positions)}`,
+        ),
+      ).toBeTruthy();
+      expect(api.setStaffSwitches).not.toHaveBeenCalled();
+      expect(api.getClientStaffSetup).toHaveBeenCalledTimes(2);
+      expect(bar()).not.toBeNull();
+    });
+
+    it('A refusal of the staff setup says so, naming its part, the file kept', async () => {
+      open({
+        override: (spied) => {
+          spied.setClientStaffSetup.mockRejectedValueOnce(new ApiError(400));
+        },
+      });
+      await screen.findByRole('heading', { level: 2 });
+      await choose(
+        textFile(settingsFileOf({ numbering: { prefix: 'NV-', digits: 4 } }, 'hoa-sen')),
+      );
+      await screen.findByTestId('save-bar');
+
+      await userEvent.click(save());
+
+      expect(
+        await screen.findByText(
+          file.stoppedRefused.replace('{{part}}', words.setup.numberingTitle),
+        ),
+      ).toBeTruthy();
+      expect(bar()).not.toBeNull();
+    });
+
+    it('The staff parts’ problems are told in words: a list that is none, an entry, a name twice, a numbering, an own field’s key a new field may not take', async () => {
+      open();
+      await screen.findByRole('heading', { level: 2 });
+      const refusedWith = async (parts: Record<string, unknown>) => {
+        await choose(
+          textFile(
+            JSON.stringify({ format: 'credo-settings', version: 2, company: DEMO_CODE, ...parts }),
+          ),
+        );
+        const box = (await screen.findByText(file.problems)).closest(
+          '[role="alert"]',
+        ) as HTMLElement;
+        return within(box)
+          .getAllByText(/./)
+          .map((one) => one.textContent)
+          .filter((text) => text !== file.problems);
+      };
+
+      expect(
+        await refusedWith({
+          departments: 'x',
+          positions: [{ name: '' }, { name: 'A', permissions: {} }, { name: 'A', permissions: {} }],
+          customFields: [],
+          numbering: { prefix: 'a', digits: 1 },
+        }),
+      ).toEqual([
+        file.partList.replace('{{part}}', words.setup.departments),
+        file.item.replace('{{part}}', words.setup.positions).replace('{{at}}', '1'),
+        file.numbering,
+      ]);
+      expect(
+        await refusedWith({
+          positions: [
+            { name: 'A', permissions: {} },
+            { name: 'A', permissions: {} },
+          ],
+          numbering: 3,
+        }),
+      ).toEqual([
+        file.twice.replace('{{part}}', words.setup.positions).replace('{{name}}', 'A'),
+        file.partInvalid.replace('{{part}}', words.setup.numberingTitle),
+      ]);
+      expect(await refusedWith({ customFields: [{ ...SIZE, key: 'startDate' }] })).toEqual([
+        file.fieldKey.replace('{{key}}', 'startDate'),
+      ]);
+      expect(bar()).toBeNull();
     });
 
     it('A part that is no object is told as a whole, and a stop whose re-read fails still says what stopped', async () => {

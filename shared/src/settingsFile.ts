@@ -1,4 +1,4 @@
-import type { z } from 'zod';
+import { z } from 'zod';
 import {
   LANGUAGES,
   languagesAreValid,
@@ -7,21 +7,45 @@ import {
   type SettingsShown,
   type TenantConfig,
 } from './config';
-import { staffSwitchesSchema, type StaffSwitches } from './fields';
+import {
+  customFieldSchema,
+  customFieldsSchema,
+  numberingSchema,
+  refusedFieldKeys,
+  staffSwitchesSchema,
+  type CustomField,
+  type Numbering,
+  type StaffSwitches,
+} from './fields';
+import { permissionLayerSchema, type PermissionLayer } from './permissions';
 import { clientCodeSchema } from './records';
 import { signInMethodsIsValid, signInMethodsSchema, type SignInMethods } from './sign-in-methods';
+import {
+  nameSchema,
+  staffConfig,
+  type SaveStaffSetupRequest,
+  type StaffSetup,
+  type StaffUnit,
+} from './staff';
 
 /** The name a settings file gives its own kind, so another file is never read as one. */
 export const SETTINGS_FILE_FORMAT = 'credo-settings';
-/** The version of the settings file's shape: 2 carries what credo switches for the client beside the nine settings; 1, the nine settings alone, is still read. */
+/** The version of the settings file's shape: 2 carries what credo switches for the client and its staff setup beside the nine settings; 1, the nine settings alone, is still read. */
 export const SETTINGS_FILE_VERSION = 2;
 
-/** What a client's file holds, a part each: the nine settings, the groups its Settings shows, its sign-in methods and its staff record's items. */
+/** A department or position as the file carries it: its name and what it may do, never its id, `extra` or a person. */
+export type FileUnit = { name: string; permissions: PermissionLayer };
+
+/** What a client's file holds, a part each: the nine settings, the groups its Settings shows, its sign-in methods, its staff record's items, its departments and positions by name, its own fields and its code's numbering. */
 export type ClientConfiguration = {
   settings: TenantConfig;
   shown: SettingsShown;
   signInMethods: SignInMethods;
   staffSwitches: StaffSwitches;
+  departments: FileUnit[];
+  positions: FileUnit[];
+  customFields: CustomField[];
+  numbering: Numbering;
 };
 /** The name of one part of the file. */
 export type FilePart = keyof ClientConfiguration;
@@ -31,7 +55,22 @@ export const FILE_PARTS = [
   'shown',
   'signInMethods',
   'staffSwitches',
+  'departments',
+  'positions',
+  'customFields',
+  'numbering',
 ] as const satisfies readonly FilePart[];
+
+/** The parts that are the client's staff setup, saved together. */
+export const STAFF_PARTS = [
+  'departments',
+  'positions',
+  'customFields',
+  'numbering',
+] as const satisfies readonly FilePart[];
+
+/** The most own fields a company keeps (the save's own bound). */
+const MAX_CUSTOM_FIELDS = 30;
 
 /** The nine settings in the schema's order, which the problems are listed in. */
 const SETTINGS = [
@@ -51,11 +90,34 @@ const take = (keys: readonly string[], record: object): Record<string, unknown> 
   Object.fromEntries(keys.map((key) => [key, (record as Record<string, unknown>)[key]]));
 
 /** Each part but the settings: its schema and its keys in the schema's order. */
-const OTHER_PARTS = {
+const TICK_PARTS = {
   shown: { schema: settingsShownSchema, keys: Object.keys(settingsShownSchema.shape) },
   signInMethods: { schema: signInMethodsSchema, keys: Object.keys(signInMethodsSchema.shape) },
   staffSwitches: { schema: staffSwitchesSchema, keys: Object.keys(staffSwitchesSchema.shape) },
 } as const;
+
+/** A unit as the file carries it: its name and its permissions, the keys sorted so the same unit is the same bytes. */
+const fileUnitOf = ({ name, permissions }: FileUnit): FileUnit => ({
+  name,
+  permissions: Object.fromEntries(
+    Object.entries(permissions)
+      .filter(([, allowed]) => allowed !== undefined)
+      .sort(([a], [b]) => (a < b ? -1 : 1)),
+  ),
+});
+
+/** The staff parts of a stored setup as the file carries them: each unit by name with its permissions, the own fields and the numbering (the defaults where the setup says nothing). */
+export function staffPartsOf(
+  setup: Partial<StaffSetup> & Pick<StaffSetup, 'departments' | 'positions'>,
+): Pick<ClientConfiguration, (typeof STAFF_PARTS)[number]> {
+  const { customFields, numbering } = staffConfig(setup);
+  return {
+    departments: setup.departments.map(fileUnitOf),
+    positions: setup.positions.map(fileUnitOf),
+    customFields,
+    numbering,
+  };
+}
 
 /** The client's configuration as the text of a file: the format, the version, the company's code and each part held, in order, each part's keys in its schema's order. Nothing else the records given hold passes into it: no version tag, id or time, so the same parts are the same bytes. */
 export function settingsFileOf(parts: Partial<ClientConfiguration>, company: string): string {
@@ -68,18 +130,25 @@ export function settingsFileOf(parts: Partial<ClientConfiguration>, company: str
   if (parts.settings) file.settings = tenantConfigSchema.parse(take(SETTINGS, parts.settings));
   for (const part of ['shown', 'signInMethods', 'staffSwitches'] as const) {
     const held = parts[part];
-    if (held) file[part] = OTHER_PARTS[part].schema.parse(take(OTHER_PARTS[part].keys, held));
+    if (held) file[part] = TICK_PARTS[part].schema.parse(take(TICK_PARTS[part].keys, held));
   }
+  for (const part of ['departments', 'positions'] as const) {
+    const held = parts[part];
+    if (held) file[part] = held.map(fileUnitOf);
+  }
+  if (parts.customFields) file.customFields = customFieldsSchema.parse(parts.customFields);
+  if (parts.numbering)
+    file.numbering = numberingSchema.parse(take(['prefix', 'digits'], parts.numbering));
   return `${JSON.stringify(file, null, 2)}\n`;
 }
 
 /** The name the file is saved under. */
 export const settingsFileName = (company: string): string => `${company}-settings.json`;
 
-/** The largest settings file the import reads, in bytes: far above what the parts make. */
-export const SETTINGS_FILE_MAX_BYTES = 64 * 1024;
+/** The largest settings file the import reads, in bytes: far above what the parts make (thirty own fields with their options are the most). */
+export const SETTINGS_FILE_MAX_BYTES = 256 * 1024;
 
-/** What is wrong with a file, one problem to tell. `missing` and `invalid` name the part and its item, a setting, a group, a method or a staff record's item (an `invalid` with no item is a part that is no object; an `invalid` text setting whose value is no text at all says `notText`); `unknown` names the key that is none and the part it is in, none for a key beside the parts; `methodsNone` is every sign-in method off; `version` holds what the file says its version is, as text. */
+/** What is wrong with a file, one problem to tell. `missing` and `invalid` name the part and its item, a setting, a group, a method or a staff record's item (an `invalid` with no item is a part that is no object; an `invalid` text setting whose value is no text at all says `notText`); `unknown` names the key that is none and the part it is in, none for a key beside the parts; `item` is the entry of a list part (a unit or an own field), counted from 1, that its schema refuses, or the one past the most a list may hold; `twice` a name (a key, for own fields) that a list holds more than once; `numbering` a numbering the save would refuse; `fieldKey` an own field's key a new field may not take (read against the client's stored fields by the page, never by the file's own read); `methodsNone` is every sign-in method off; `version` holds what the file says its version is, as text. */
 export type SettingsFileProblem =
   | { kind: 'not-json' }
   | { kind: 'not-settings' }
@@ -87,6 +156,10 @@ export type SettingsFileProblem =
   | { kind: 'missing'; part: FilePart; setting: string }
   | { kind: 'invalid'; part: FilePart; setting?: string; notText?: true }
   | { kind: 'unknown'; key: string; part?: FilePart }
+  | { kind: 'item'; part: FilePart; at: number }
+  | { kind: 'twice'; part: FilePart; name: string }
+  | { kind: 'numbering' }
+  | { kind: 'fieldKey'; key: string }
   | { kind: 'methodsNone' };
 
 /** A file read: the code of the company it was copied from and the parts it holds, as the saves' own schemas read them (a part left out is not held); or every problem it holds. */
@@ -110,6 +183,61 @@ const languagesRead = (settings: Record<string, unknown>) =>
 
 /** The settings that are text. */
 const TEXT_SETTINGS: readonly string[] = ['name', 'formattedName', 'description'];
+
+/** One unit as the file carries it, read as the save reads a unit's name and permissions. */
+const fileUnitSchema = z.strictObject({ name: nameSchema, permissions: permissionLayerSchema });
+
+/** A list part read entry by entry: every entry the schema refuses, then a name (or key) twice; the entries read, or the problems. */
+function readList(
+  part: FilePart,
+  value: unknown,
+  schema: z.ZodType,
+  nameOf: (entry: never) => string,
+  most = Infinity,
+): { data?: unknown[]; problems: SettingsFileProblem[] } {
+  if (!Array.isArray(value)) return { problems: [{ kind: 'invalid', part }] };
+  const entries: unknown[] = [];
+  const problems: SettingsFileProblem[] = [];
+  value.forEach((entry, at) => {
+    const parsed = schema.safeParse(entry);
+    if (parsed.success) entries.push(parsed.data);
+    else problems.push({ kind: 'item', part, at: at + 1 });
+  });
+  if (value.length > most) problems.push({ kind: 'item', part, at: most + 1 });
+  if (problems.length > 0) return { problems };
+  const names = entries.map((entry) => nameOf(entry as never));
+  const twice = [...new Set(names.filter((name, at) => names.indexOf(name) !== at))];
+  return twice.length > 0
+    ? { problems: twice.map((name) => ({ kind: 'twice' as const, part, name })) }
+    : { data: entries, problems };
+}
+
+/** One of the staff parts read: a list of units or own fields, or the numbering. */
+function readStaffPart(
+  part: (typeof STAFF_PARTS)[number],
+  value: unknown,
+): { data?: unknown; problems: SettingsFileProblem[] } {
+  if (part === 'numbering') {
+    if (!isObject(value)) return { problems: [{ kind: 'invalid', part }] };
+    const parsed = numberingSchema.safeParse(value);
+    return parsed.success
+      ? { data: parsed.data, problems: [] }
+      : { problems: [{ kind: 'numbering' }] };
+  }
+  if (part === 'customFields') {
+    return readList(
+      part,
+      value,
+      customFieldSchema,
+      (field: CustomField) => field.key,
+      MAX_CUSTOM_FIELDS,
+    );
+  }
+  const units = readList(part, value, fileUnitSchema, (unit: FileUnit) => unit.name);
+  return units.data
+    ? { ...units, data: units.data.map((unit) => fileUnitOf(unit as FileUnit)) }
+    : units;
+}
 
 /** The keys a file may hold: a version 1 file, the settings alone; a version 2 file, every part. */
 const KEYS = ['format', 'version', 'company'];
@@ -197,7 +325,14 @@ export function readSettingsFile(text: string): SettingsFileRead {
     const read =
       part === 'settings'
         ? readPart(part, file.settings, tenantConfigSchema, SETTINGS)
-        : readPart(part, file[part], OTHER_PARTS[part].schema, OTHER_PARTS[part].keys);
+        : part in TICK_PARTS
+          ? readPart(
+              part,
+              file[part],
+              TICK_PARTS[part as keyof typeof TICK_PARTS].schema,
+              TICK_PARTS[part as keyof typeof TICK_PARTS].keys,
+            )
+          : readStaffPart(part as (typeof STAFF_PARTS)[number], file[part]);
     problems.push(...read.problems);
     if (read.data !== undefined) parts[part] = read.data;
     if (
@@ -216,5 +351,44 @@ export function readSettingsFile(text: string): SettingsFileRead {
     kind: 'read',
     company: file.company as string,
     parts,
+  };
+}
+
+/** What a file's staff parts do to a client's stored setup: the setup to save, and the own fields' keys the save would refuse. A unit is matched by its name, exactly: a match keeps its id and `extra` and takes the file's permissions, a new name is added last with no id, a unit the file lacks stays; own fields by key (the file's replace the same key, new ones are added last, none is removed); the numbering is the file's; a part the file does not hold, the staff record's items (`fields`) and the setup's `extra` stay as stored. Nothing is removed. */
+export function mergeStaff(
+  file: Partial<ClientConfiguration>,
+  stored: StaffSetup,
+): { setup: SaveStaffSetupRequest['setup']; refusedKeys: string[] } {
+  const units = (kept: StaffUnit[], held: FileUnit[] | undefined) => {
+    if (!held) return kept;
+    return [
+      ...kept.map((unit) => {
+        const match = held.find((one) => one.name === unit.name);
+        return match ? { ...unit, permissions: match.permissions } : unit;
+      }),
+      ...held
+        .filter((one) => !kept.some((unit) => unit.name === one.name))
+        .map((one) => ({ name: one.name, permissions: one.permissions, extra: {} })),
+    ];
+  };
+  const storedFields = stored.customFields ?? [];
+  const fields = file.customFields;
+  const customFields = fields
+    ? [
+        ...storedFields.map((field) => fields.find((one) => one.key === field.key) ?? field),
+        ...fields.filter((one) => !storedFields.some((field) => field.key === one.key)),
+      ]
+    : stored.customFields;
+  const numbering = file.numbering ?? stored.numbering;
+  return {
+    setup: {
+      departments: units(stored.departments, file.departments),
+      positions: units(stored.positions, file.positions),
+      ...(stored.fields ? { fields: stored.fields } : {}),
+      ...(customFields ? { customFields } : {}),
+      ...(numbering ? { numbering } : {}),
+      extra: stored.extra,
+    },
+    refusedKeys: fields ? refusedFieldKeys(fields, storedFields) : [],
   };
 }

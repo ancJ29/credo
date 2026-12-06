@@ -1,4 +1,4 @@
-import { readSettingsFile, signInMethodsOf, staffSwitchesOf } from '@credo/shared';
+import { readSettingsFile, signInMethodsOf, staffPartsOf, staffSwitchesOf } from '@credo/shared';
 import { DEMO_CONFIG, DEMO_STAFF_SETUP } from '@credo/shared/demo';
 import { describe, expect, it } from 'vitest';
 import { paletteOfColour } from './design-system/palettes';
@@ -84,10 +84,25 @@ describe('the demo’s two settings files', () => {
         passkey: true,
       });
       expect(read.parts.staffSwitches).toEqual(staffSwitchesOf(null, DEMO_STAFF_SETUP));
+      const staff = staffPartsOf(DEMO_STAFF_SETUP);
+      expect(read.parts.customFields).toEqual(staff.customFields);
+      expect(read.parts.numbering).toEqual(staff.numbering);
+      expect(read.parts.positions).toEqual([
+        ...staff.positions,
+        { name: 'Thủ kho', permissions: {} },
+      ]);
+      expect(read.parts.departments?.map((unit) => unit.name)).toEqual(
+        staff.departments.map((unit) => unit.name),
+      );
+      expect(read.parts.departments?.[0]).toEqual({
+        name: 'Kho',
+        permissions: { 'orders.canView': true, 'staff.canView': true },
+      });
+      expect(read.parts.departments?.slice(1)).toEqual(staff.departments.slice(1));
     }
   });
 
-  it('the wrong file holds four problems: the colour, the languages, a logo key and every sign-in method off', async () => {
+  it('the wrong file holds five problems: the colour, the languages, a logo key, every sign-in method off and a department named twice', async () => {
     const file = await demoImportFile('en', 'settings-wrong');
 
     expect(file.name).toBe('settings-wrong.json');
@@ -98,6 +113,7 @@ describe('the demo’s two settings files', () => {
         { kind: 'invalid', part: 'settings', setting: 'languages' },
         { kind: 'unknown', key: 'logo', part: 'settings' },
         { kind: 'methodsNone' },
+        { kind: 'twice', part: 'departments', name: 'Kho' },
       ],
     });
   });

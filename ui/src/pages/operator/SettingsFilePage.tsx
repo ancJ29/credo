@@ -1,8 +1,12 @@
 import {
+  mergeStaff,
   readSettingsFile,
   SETTINGS_FILE_MAX_BYTES,
+  STAFF_PARTS,
+  staffPartsOf,
   type ClientConfiguration,
   type ClientListItem,
+  type ClientStaffSetupReply,
   type ClientSettingsShownReply,
   type ClientSignInMethodsReply,
   type ConfigDoc,
@@ -34,17 +38,19 @@ type Docs = {
   shown: ClientSettingsShownReply;
   methods: ClientSignInMethodsReply;
   switches: StaffSwitchesReply;
+  staff: ClientStaffSetupReply;
 };
 
 /** Every part of the client as the operator's routes serve it now, each with its version. */
 const readDocs = async (api: Api, code: string): Promise<Docs> => {
-  const [settings, shown, methods, switches] = await Promise.all([
+  const [settings, shown, methods, switches, staff] = await Promise.all([
     api.getClientSettings(code),
     api.getSettingsShown(code),
     api.getClientSignInMethods(code),
     api.getStaffSwitches(code),
+    api.getClientStaffSetup(code),
   ]);
-  return { settings, shown, methods, switches };
+  return { settings, shown, methods, switches, staff };
 };
 
 /** The client's parts as the file writes them. */
@@ -53,10 +59,17 @@ const configurationOf = (docs: Docs): ClientConfiguration => ({
   shown: docs.shown.shown,
   signInMethods: docs.methods.methods,
   staffSwitches: docs.switches.switches,
+  ...staffPartsOf(docs.staff.setup),
 });
 
-/** The order the parts are saved in: the content first, what the company sees last. */
-const SAVE_ORDER = ['settings', 'staffSwitches', 'signInMethods', 'shown'] as const;
+/** The order the parts are saved in, the staff setup's four as one step: the content first, what the company sees last. */
+const SAVE_ORDER: readonly (readonly FilePart[])[] = [
+  ['settings'],
+  STAFF_PARTS,
+  ['staffSwitches'],
+  ['signInMethods'],
+  ['shown'],
+];
 
 /** Why a save stopped: someone's newer record, the server's refusal or a failure. */
 type Stop = { saved: FilePart[]; part: FilePart; why: 'conflict' | 'refused' | 'failed' };
@@ -77,7 +90,7 @@ const after = <K extends keyof Docs>(
     ? { kind: 'saved', docs: { ...docs, [key]: result.doc } }
     : { kind: 'conflict' };
 
-/** One part of the file saved over the version read: the docs after it, or a newer record's. */
+/** One step of the file saved over the version read (the staff setup's parts are one step, named by its first): the docs after it, or a newer record's. */
 async function savePart(
   api: Api,
   code: string,
@@ -92,6 +105,10 @@ async function savePart(
       'settings',
       await api.setClientSettings(code, { config, version: docs.settings.version }),
     );
+  }
+  if ((STAFF_PARTS as readonly FilePart[]).includes(part)) {
+    const { setup } = mergeStaff(file, docs.staff.setup);
+    return after(docs, 'staff', await api.setClientStaffSetup(code, setup, docs.staff.version));
   }
   if (part === 'staffSwitches') {
     const switches = file.staffSwitches as ClientConfiguration['staffSwitches'];
@@ -140,7 +157,7 @@ async function readChosen(file: File): Promise<ChosenRead> {
 }
 
 /**
- * The page of one client's settings file: its title, what it is for, the way back, the file, and the file chosen to read, saved as the staff switches are: the save bar names the items the file would change, "Lưu thay đổi" sends each part that differs over the version read, one after another (the settings, the staff record's items, the sign-in methods, the groups shown), "Hoàn tác" drops the file. All saved, the answer is the parts now and the file is cleared; a part not saved stops there: the page says which parts saved and which did not, reads every part again, compares the file anew and keeps it, so Save sends the rest.
+ * The page of one client's settings file: its title, what it is for, the way back, the file, and the file chosen to read, saved as the staff switches are: the save bar names the items the file would change, "Lưu thay đổi" sends each part that differs over the version read, one after another (the settings, the staff setup, the staff record's items, the sign-in methods, the groups shown), "Hoàn tác" drops the file. All saved, the answer is the parts now and the file is cleared; a part not saved stops there: the page says which parts saved and which did not, reads every part again, compares the file anew and keeps it, so Save sends the rest.
  */
 function SettingsFileForm({ api, client, first, onSignedOut }: FormProps) {
   const { t } = useTranslation();
@@ -155,7 +172,13 @@ function SettingsFileForm({ api, client, first, onSignedOut }: FormProps) {
   useSavedFades(saved, setSaved);
   const config = configurationOf(docs);
   const file = read?.kind === 'read' ? read.parts : null;
-  const changes = file ? changedItems(config, file) : [];
+  /** The own fields' keys a new field may not take, told against the setup now. */
+  const refusedKeys = file ? mergeStaff(file, docs.staff.setup).refusedKeys : [];
+  const shownRead: ChosenRead | null =
+    refusedKeys.length > 0
+      ? { kind: 'refused', problems: refusedKeys.map((key) => ({ kind: 'fieldKey', key })) }
+      : read;
+  const changes = file && refusedKeys.length === 0 ? changedItems(config, file) : [];
   /** The file chosen last: a read that ends after another choice is not of it and is dropped. */
   const chosenLast = useRef<File | null>(null);
   const choose = (chosen: File | null) => {
@@ -180,13 +203,16 @@ function SettingsFileForm({ api, client, first, onSignedOut }: FormProps) {
     if (file === null || changes.length === 0) return;
     setSaved(null);
     setStop(null);
-    const parts = SAVE_ORDER.filter((part) => changes.some((change) => change.part === part));
+    const steps = SAVE_ORDER.map((step) =>
+      step.filter((part) => changes.some((change) => change.part === part)),
+    ).filter((step) => step.length > 0);
     const done: FilePart[] = [];
     let stopped: Stop | null = null;
     let signedOut = false;
     let now = docs;
     const answer = await run(async () => {
-      for (const part of parts) {
+      for (const step of steps) {
+        const part = step[0];
         try {
           const result = await savePart(api, client.code, part, file, now);
           if (result.kind === 'conflict') {
@@ -194,7 +220,7 @@ function SettingsFileForm({ api, client, first, onSignedOut }: FormProps) {
             return result;
           }
           now = result.docs;
-          done.push(part);
+          done.push(...step);
         } catch (error) {
           signedOut = error instanceof ApiError && error.status === 401;
           stopped = {
@@ -255,7 +281,7 @@ function SettingsFileForm({ api, client, first, onSignedOut }: FormProps) {
         key={cleared}
         config={config}
         code={client.code}
-        read={read}
+        read={shownRead}
         onChoose={choose}
       />
     </TicksPage>
@@ -264,7 +290,7 @@ function SettingsFileForm({ api, client, first, onSignedOut }: FormProps) {
 
 /**
  * One client's configuration as a JSON file, at `/operator/clients/:code/settings-file`: the stored
- * settings, the groups shown, the sign-in methods and the staff record's items to download or to copy, so the same
+ * settings, the groups shown, the sign-in methods, the staff record's items and the staff setup to download or to copy, so the same
  * configuration can be taken to another client. A code that is not in the list is said so, with the
  * way back.
  */
