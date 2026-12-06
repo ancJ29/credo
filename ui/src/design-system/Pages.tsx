@@ -1212,7 +1212,7 @@ function RecordPage({ state }: { state: RecordState }) {
         <DetailField
           label={t('person.emailTitle')}
           value={words.email}
-          act={{ words: t(emailActKey(words.email)), onPress: NOTHING }}
+          act={locked ? undefined : { words: t(emailActKey(words.email)), onPress: NOTHING }}
         />
         <Text {...TYPE.caption}>
           {t('person.signInReadyEmail', { code: words.codeValue, email: words.email })}
@@ -1259,7 +1259,9 @@ function RecordPage({ state }: { state: RecordState }) {
   const tabs = [
     { value: 'profile', label: t('person.tab.profile'), panel: profile },
     { value: 'signIn', label: t('person.tab.signIn'), panel: signIn },
-    { value: 'permissions', label: t('person.tab.permissions'), panel: permissions },
+    ...(locked
+      ? []
+      : [{ value: 'permissions', label: t('person.tab.permissions'), panel: permissions }]),
     { value: 'history', label: t('person.tab.history'), panel: history },
   ];
   // The acts of the head, one list: the PC's buttons (`RecordActs`) and the phone's row under the card (`QuickActs`), a locked person's unlock instead of the sign-in acts.
