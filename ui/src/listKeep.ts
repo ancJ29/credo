@@ -1,8 +1,8 @@
 /** How long a list's narrowing is kept after the list was last used: 4 hours, so a person who goes home and opens it again next day finds it clean. */
 export const KEEP_MS = 4 * 60 * 60 * 1000;
 
-/** The lists that keep their narrowing; a sign-out forgets each. */
-const KEPT_LISTS = ['staff', 'customers', 'products', 'orders'] as const;
+/** The lists that keep their narrowing (`orderWeeks`: how many weeks of orders the list has read, a thing of the orders' own, not of the address); a sign-out forgets each. */
+const KEPT_LISTS = ['staff', 'customers', 'products', 'orders', 'orderWeeks'] as const;
 export type KeptList = (typeof KEPT_LISTS)[number];
 
 type Store = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
