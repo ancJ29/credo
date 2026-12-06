@@ -225,14 +225,16 @@ echo "coverage: 100 % of statements outside cmd/server"
 exit 0
 MAKE
 # ps: the demo's stand-ins register their command line in $T/psdir/<pid> (one file a process, the text ps would print);
-# `ps -axww -o pid=,command=` lists them and `ps -ww -p <pid> -o command=` reads one; any other call is the real ps
+# `ps -axww -o pid=,command=` lists them and `ps -ww -p <pid> -o command=` reads one; any other call is the real ps, with its arguments as they came (an earlier version shifted them away, and the real ps
+# then listed this shell's own processes: on Linux a live runner's command line read as another process's)
 mkdir -p "$T/psdir"
 cat >"$T/bin/ps" <<PS
 #!/bin/sh
-list=0 pid=''
-while [ \$# -gt 0 ]; do
-  case "\$1" in -axww) list=1 ;; -p) pid=\$2; shift ;; esac
-  shift
+list=0 pid='' prev=''
+for a in "\$@"; do
+  case "\$a" in -axww) list=1 ;; esac
+  [ "\$prev" != -p ] || pid=\$a
+  prev=\$a
 done
 if [ "\$list" = 1 ]; then
   for f in "$T"/psdir/*; do [ -f "\$f" ] && printf '%s %s\n' "\$(basename "\$f")" "\$(cat "\$f")"; done
@@ -620,7 +622,16 @@ check "  the idle line each tick, alive beaten, the lock and the info there" "1 
 check "  done/ keeps a new file and prunes the one older than 7 days" "gone there" \
   "$([ -e "$Q/done/old.verdict" ] && echo there || echo gone) $([ -e "$Q/done/new.verdict" ] && echo there || echo gone)"
 RC=0
-OUT=$(bash "$CQ" 2>&1) || RC=$?
+bash "$CQ" >"$T/second.out" 2>&1 &
+SECOND=$!
+PIDS="$PIDS $SECOND"
+if ! await 20 ended "$SECOND"; then
+  echo "  FAIL a second start served instead of being refused: still running after 20 s (pid $SECOND), killed; its lines: $(head -n 3 "$T/second.out" | tr '\n' '|' | cut -c1-300)"
+  fail=1
+  kill -KILL "$SECOND" 2>/dev/null || true
+fi
+wait "$SECOND" 2>/dev/null || RC=$?
+OUT=$(cat "$T/second.out")
 check "a second start while this one beats: refused, exit 2, the first's lock as it was" "2 1 1" "$RC $(grep -c '^== refused: another runner is live' <<<"$OUT") $(grep -c "^pid=$RPID " "$Q/runner.lock/owner")"
 RC=0
 OUT=$(bash "$CQ" --status 2>&1) || RC=$?
