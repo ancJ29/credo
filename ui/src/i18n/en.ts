@@ -167,13 +167,13 @@ export const en = {
     file: {
       copyTitle: 'Copy the settings',
       copyLine:
-        "The company's settings, the groups shown in Settings, the sign-in methods, the staff record fields, the departments and positions with what each may do, the custom fields and the staff code numbering in one JSON file, without images. The same configuration always gives the same file, so a diff tool shows only what changed.",
+        "The company's settings, the groups shown in Settings, the sign-in methods, the staff record fields, the departments and positions with what each may do, the custom fields and the staff code numbering in one JSON file; the four pictures are named by their addresses in credo, never included. The same configuration always gives the same file, so a diff tool shows only what changed.",
       download: 'Download .json',
       copy: 'Copy',
       copyAbout: 'the settings as JSON',
       importTitle: 'Import a file',
       importLine:
-        "Each part in a settings file replaces that part of the company's configuration, once you've seen what changes; departments, positions and custom fields are added or changed by name and never removed; a part the file doesn't hold stays as it is.",
+        "Each part in a settings file replaces that part of the company's configuration, once you've seen what changes; departments, positions and custom fields are added or changed by name and never removed; a part the file doesn't hold stays as it is. The pictures the file names are copied inside credo from the company that holds them and replace the ones now; a picture replaced is kept nowhere.",
       field: 'Settings file (.json)',
       pcOnly: 'Importing a settings file works on a computer only.',
       savedParts: 'Saved: {{saved}}.',
@@ -219,6 +219,10 @@ export const en = {
       language: '{{setting}}: must be vi or en.',
       tooLong: '{{setting}}: at most {{max}} characters.',
       text: '{{setting}}: must be text.',
+      picture:
+        '{{picture}}: not a credo picture address. Write it as the downloaded file has it, or null.',
+      pictureGone:
+        "{{picture}}: credo no longer holds {{company}}'s picture as the file names it (changed or removed since). Take the file again, or write null to keep the one now.",
     },
     formattedNameAdvanced: 'Formatted name (advanced)',
     picturesNote: 'Images save as soon as you choose them',
@@ -382,7 +386,7 @@ export const en = {
     sectionBrand: "The company's settings",
     settingsFile: 'Settings file',
     settingsFilePurpose:
-      "Copy the company's settings, the groups shown in Settings, the sign-in methods, the staff record fields and the departments and positions as a JSON file, or import one",
+      "Copy the company's settings, the groups shown in Settings, the sign-in methods, the staff record fields, the departments and positions, and the pictures by their addresses as a JSON file, or import one",
     settingsFileTitle: '{{name}} › Settings file',
     settingsFileIntro:
       "Copy {{name}}'s settings to another company, or bring another company's in here, instead of setting each one by hand.",

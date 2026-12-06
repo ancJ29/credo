@@ -5,6 +5,10 @@ import {
   settingsFileName,
   settingsFileOf,
   FILE_PARTS,
+  pictureCopies,
+  type PictureKind,
+  type PictureRow,
+  type PictureView,
   type ClientConfiguration,
   type CustomField,
   type FilePart,
@@ -16,7 +20,7 @@ import {
   type SettingsFileRead,
   type TenantConfig,
 } from '@credo/shared';
-import { Box, FileInput, Stack } from '@mantine/core';
+import { Box, FileInput, Image, Stack } from '@mantine/core';
 import { IconDeviceDesktop } from '@tabler/icons-react';
 import type { TFunction } from 'i18next';
 import type { ReactNode } from 'react';
@@ -66,7 +70,16 @@ const PART_WORDS = {
   positions: 'setup.positions',
   customFields: 'setup.ownTitle',
   numbering: 'setup.numberingTitle',
+  pictures: 'settings.pictures',
 } as const;
+
+/** The word of each picture's own name. */
+const PICTURE_WORDS = {
+  logo: 'settings.logo',
+  'logo-on-colour': 'settings.logoOnColour',
+  'tab-icon': 'settings.tabIcon',
+  'app-icon': 'settings.appIcon',
+} as const satisfies Record<PictureKind, string>;
 
 /** The parts that are a list of ticks, one item a key. */
 type TickPart = 'shown' | 'signInMethods' | 'staffSwitches';
@@ -118,6 +131,8 @@ function itemName(t: TFunction, part: FilePart, item: string): string {
   if (part === 'numbering') {
     return `${t(PART_WORDS[part])} › ${t(NUMBERING_WORDS[item as keyof typeof NUMBERING_WORDS])}`;
   }
+  if (part === 'pictures')
+    return `${t(PART_WORDS[part])} › ${t(PICTURE_WORDS[item as PictureKind])}`;
   if (part === 'departments' || part === 'positions' || part === 'customFields') {
     return `${t(PART_WORDS[part])} › ${item}`;
   }
@@ -145,6 +160,13 @@ function problemLine(t: TFunction, problem: SettingsFileProblem | { kind: 'tooBi
       return t('settings.file.twice', { part: partName(t, problem.part), name: problem.name });
     case 'numbering':
       return t('settings.file.numbering');
+    case 'picture':
+      return t('settings.file.picture', { picture: t(PICTURE_WORDS[problem.picture]) });
+    case 'pictureGone':
+      return t('settings.file.pictureGone', {
+        company: problem.company,
+        picture: t(PICTURE_WORDS[problem.picture]),
+      });
     case 'fieldKey':
       return t('settings.file.fieldKey', { key: problem.key });
     case 'missing':
@@ -283,6 +305,12 @@ export function changedItems(
     if (part === 'customFields') {
       return entryChanges(part, config[part], file[part] as CustomField[], (field) => field.key);
     }
+    if (part === 'pictures') {
+      return pictureCopies(file.pictures, config.pictures).map(({ picture }) => ({
+        part,
+        item: picture,
+      }));
+    }
     const now = config[part] as Record<string, unknown>;
     const items =
       part === 'settings'
@@ -305,11 +333,21 @@ export const changeName = (t: TFunction, { part, item, isNew }: Change): string 
   isNew ? t('settings.file.newItem', { item: itemName(t, part, item) }) : itemName(t, part, item);
 
 /** The second column's name of an item: a setting or a tick by its word, a unit or an own field by its name, the numbering's item by its word. */
-function rowName(t: TFunction, part: FilePart, item: string): string {
+function rowName(t: TFunction, part: Exclude<FilePart, 'pictures'>, item: string): string {
   if (part === 'settings') return t(FIELD_WORDS[item as keyof TenantConfig]);
   if (part === 'numbering') return t(NUMBERING_WORDS[item as keyof typeof NUMBERING_WORDS]);
   if (part === 'departments' || part === 'positions' || part === 'customFields') return item;
   return t(ITEM_WORDS[part][item]);
+}
+
+/** One picture as the table draws it, small, or the word for none stored. */
+function PictureCell({ view, name }: { view: PictureView | null; name: string }) {
+  const { t } = useTranslation();
+  return view ? (
+    <Image src={view.address} alt={name} w={40} h={40} fit="contain" />
+  ) : (
+    <Placeholder inline>{t('settings.file.absent')}</Placeholder>
+  );
 }
 
 /** What a file read would change in this client: a line when nothing, else the items that differ, their part first, now beside the file's, with a warning first when the file came from another company and a line naming the parts the file does not hold. */
@@ -317,13 +355,18 @@ function Changes({
   read,
   config,
   code,
+  pictures,
 }: {
   read: ChosenRead & { kind: 'read' };
   config: ClientConfiguration;
   code: string;
+  pictures: readonly PictureRow[];
 }) {
   const { t } = useTranslation();
-  const changed = changedItems(config, read.parts);
+  const changed = changedItems(config, read.parts).filter(
+    (change): change is Change & { part: Exclude<FilePart, 'pictures'> } =>
+      change.part !== 'pictures',
+  );
   const absent = partsNotHeld(read.parts);
   const file: ClientConfiguration = { ...config, ...read.parts };
   return (
@@ -340,7 +383,7 @@ function Changes({
           })}
         </FormMessage>
       )}
-      {changed.length === 0 ? (
+      {changed.length + pictures.length === 0 ? (
         <FormMessage kind="info">{t('settings.file.same')}</FormMessage>
       ) : (
         <DataTable
@@ -350,15 +393,29 @@ function Changes({
             { heading: t('settings.file.colNow') },
             { heading: t('settings.file.colFile') },
           ]}
-          rows={changed.map(({ part, item }) => ({
-            key: `${part}.${item}`,
-            cells: [
-              t(part === 'settings' ? settingsGroupWord(item) : PART_WORDS[part]),
-              rowName(t, part, item),
-              valueWords(t, part, item, config),
-              valueWords(t, part, item, file),
-            ],
-          }))}
+          rows={[
+            ...changed.map(({ part, item }) => ({
+              key: `${part}.${item}`,
+              cells: [
+                t(part === 'settings' ? settingsGroupWord(item) : PART_WORDS[part]),
+                rowName(t, part, item),
+                valueWords(t, part, item, config),
+                valueWords(t, part, item, file),
+              ],
+            })),
+            ...pictures.map((row) => {
+              const name = t(PICTURE_WORDS[row.picture]);
+              return {
+                key: `pictures.${row.picture}`,
+                cells: [
+                  t('settings.group.branding.name'),
+                  name,
+                  <PictureCell key="now" view={row.now} name={name} />,
+                  <PictureCell key="file" view={row.file} name={name} />,
+                ],
+              };
+            }),
+          ]}
         />
       )}
     </Stack>
@@ -370,11 +427,17 @@ export function SettingsFile({
   config,
   code,
   read,
+  pictures = [],
+  failed = false,
   onChoose,
 }: {
   config: ClientConfiguration;
   code: string;
   read: ChosenRead | null;
+  /** The pictures a file read names that this client does not hold, each with the view now and the file's. */
+  pictures?: readonly PictureRow[];
+  /** The clients the file's pictures name could not be read: no table is drawn. */
+  failed?: boolean;
   onChoose: (file: File | null) => void;
 }) {
   const { t } = useTranslation();
@@ -432,7 +495,10 @@ export function SettingsFile({
               </Stack>
             </FormMessage>
           )}
-          {read?.kind === 'read' && <Changes read={read} config={config} code={code} />}
+          {failed && <FormMessage kind="error">{t('common.loadFailed')}</FormMessage>}
+          {read?.kind === 'read' && (
+            <Changes read={read} config={config} code={code} pictures={pictures} />
+          )}
         </Stack>
       </SettingsSection>
     </Stack>

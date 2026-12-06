@@ -93,6 +93,7 @@ function setup(
     getClientSettings: vi.fn(() => Promise.reject(new ApiError(null))),
     setClientSettings: vi.fn(() => Promise.reject(new ApiError(null))),
     setClientPicture: vi.fn(() => Promise.reject(new ApiError(null))),
+    copyClientPicture: vi.fn(() => Promise.reject(new ApiError(null))),
     getClientStaffSetup: vi.fn(() => Promise.reject(new ApiError(null))),
     setClientStaffSetup: vi.fn(() => Promise.reject(new ApiError(null))),
     ...staffCalls,

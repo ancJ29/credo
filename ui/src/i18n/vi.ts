@@ -166,13 +166,13 @@ export const vi: Dictionary = {
     file: {
       copyTitle: 'Sao chép cài đặt',
       copyLine:
-        'Cài đặt của công ty, các nhóm hiện trong Cài đặt, phương thức đăng nhập, trường hồ sơ nhân viên, phòng ban và vị trí cùng quyền của từng nơi, trường thông tin tùy chỉnh và cách tự động đánh mã nhân viên trong một tệp JSON, không gồm hình ảnh. Cùng cấu hình luôn cho cùng một tệp, nên công cụ so sánh chỉ hiện những gì thay đổi.',
+        'Cài đặt của công ty, các nhóm hiện trong Cài đặt, phương thức đăng nhập, trường hồ sơ nhân viên, phòng ban và vị trí cùng quyền của từng nơi, trường thông tin tùy chỉnh và cách tự động đánh mã nhân viên trong một tệp JSON; bốn hình ảnh chỉ được ghi bằng địa chỉ trong credo, không nằm trong tệp. Cùng cấu hình luôn cho cùng một tệp, nên công cụ so sánh chỉ hiện những gì thay đổi.',
       download: 'Tải tệp .json',
       copy: 'Sao chép',
       copyAbout: 'cài đặt dạng JSON',
       importTitle: 'Nhập từ tệp',
       importLine:
-        'Mỗi phần trong tệp sẽ thay phần hiện tại của công ty, sau khi bạn xem những gì thay đổi; phòng ban, vị trí và trường thông tin tùy chỉnh được thêm hoặc đổi theo tên và không bao giờ bị xóa; phần nào tệp không có thì giữ nguyên.',
+        'Mỗi phần trong tệp sẽ thay phần hiện tại của công ty, sau khi bạn xem những gì thay đổi; phòng ban, vị trí và trường thông tin tùy chỉnh được thêm hoặc đổi theo tên và không bao giờ bị xóa; phần nào tệp không có thì giữ nguyên. Hình ảnh tệp nêu tên được sao chép trong credo từ công ty đang giữ chúng và thay hình hiện tại; hình bị thay không được giữ ở đâu cả.',
       field: 'Tệp cài đặt (.json)',
       pcOnly: 'Nhập tệp cài đặt chỉ dùng được trên máy tính.',
       savedParts: 'Đã lưu: {{saved}}.',
@@ -217,6 +217,10 @@ export const vi: Dictionary = {
       language: '{{setting}}: phải là vi hoặc en.',
       tooLong: '{{setting}}: tối đa {{max}} ký tự.',
       text: '{{setting}}: phải là văn bản.',
+      picture:
+        '{{picture}}: không phải địa chỉ hình ảnh của credo. Hãy ghi đúng như tệp đã tải về, hoặc ghi null.',
+      pictureGone:
+        '{{picture}}: credo không còn giữ hình của {{company}} như tệp nêu (đã đổi hoặc đã xóa). Hãy lấy lại tệp, hoặc ghi null để giữ hình hiện tại.',
     },
     formattedNameAdvanced: 'Tên có định dạng (nâng cao)',
     picturesNote: 'Ảnh lưu ngay khi chọn',
@@ -380,7 +384,7 @@ export const vi: Dictionary = {
     sectionBrand: 'Cài đặt của công ty',
     settingsFile: 'Tệp cài đặt',
     settingsFilePurpose:
-      'Sao chép cài đặt, nhóm hiện trong Cài đặt, phương thức đăng nhập, trường hồ sơ nhân viên, phòng ban và vị trí của công ty ra tệp JSON, hoặc nhập từ tệp',
+      'Sao chép cài đặt, nhóm hiện trong Cài đặt, phương thức đăng nhập, trường hồ sơ nhân viên, phòng ban và vị trí, hình ảnh (theo địa chỉ) của công ty ra tệp JSON, hoặc nhập từ tệp',
     settingsFileTitle: '{{name}} › Tệp cài đặt',
     settingsFileIntro:
       'Sao chép cài đặt của {{name}} sang công ty khác, hoặc nhập cài đặt của công ty khác vào đây, thay vì đặt từng mục.',

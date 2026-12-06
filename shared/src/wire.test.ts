@@ -21,7 +21,9 @@ import {
   conflictReplySchema,
   configDocSchema,
   NO_PICTURES,
+  copyPictureRequestSchema,
   pictureAddress,
+  pictureOfAddress,
   savePictureRequestSchema,
   smallAddress,
   createClientReplySchema,
@@ -174,6 +176,39 @@ describe('the wire contract', () => {
       savePictureRequestSchema.safeParse({ picture: png, small, version: null }).success;
     expect(withSmall(png)).toBe(true);
     expect(withSmall('nope')).toBe(false);
+  });
+
+  it('a picture’s address read back is its code, kind and version; an outside URL, a host, another shape, no version or a size read as none', () => {
+    expect(pictureOfAddress(pictureAddress('an-phat', 'logo-on-colour', TAG))).toEqual({
+      code: 'an-phat',
+      kind: 'logo-on-colour',
+      version: TAG,
+    });
+    expect(pictureOfAddress('/api/pictures/an-phat/logo?v=q7')).toMatchObject({ version: 'q7' });
+    for (const text of [
+      'https://example.com/logo.png',
+      'https://x.test/api/pictures/an-phat/logo?v=q7',
+      '/api/pictures/an-phat/logo',
+      '/api/pictures/an-phat/logo?v=',
+      '/api/pictures/an-phat/logo?v=q7&size=192',
+      '/api/pictures/an-phat/banner?v=q7',
+      '/api/pictures/An_Phat/logo?v=q7',
+      ' /api/pictures/an-phat/logo?v=q7',
+    ]) {
+      expect(pictureOfAddress(text), text).toBeNull();
+    }
+  });
+
+  it('a picture’s copy names the client and the tag it is taken from and the tag it is saved over, nothing more', () => {
+    const copy = (body: unknown) => copyPictureRequestSchema.safeParse(body).success;
+    expect(copy({ from: { code: 'hoa-sen', version: TAG }, version: null })).toBe(true);
+    expect(copy({ from: { code: 'hoa-sen', version: TAG }, version: TAG })).toBe(true);
+    expect(copy({ from: { code: 'hoa-sen', version: 'q1' }, version: null })).toBe(false);
+    expect(copy({ from: { code: 'X', version: TAG }, version: null })).toBe(false);
+    expect(copy({ from: { code: 'hoa-sen', version: TAG } })).toBe(false);
+    expect(copy({ from: { code: 'hoa-sen', version: TAG }, version: null, picture: 'x' })).toBe(
+      false,
+    );
   });
 
   it('takes a save’s version only as a c-storage tag or null: anything else can never match', () => {

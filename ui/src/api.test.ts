@@ -357,6 +357,33 @@ describe('the API client', () => {
     });
   });
 
+  it('A client’s picture is copied from another client by the picture’s own route with a body naming the source and the tag read; a 409 holds the settings now, and a failure throws its status', async () => {
+    const { calls, api } = fake(
+      json(doc),
+      json({ error: 'Conflict', current: doc }, 409),
+      json({}, 400),
+    );
+    const from = { code: 'hoa-sen', version: 'a'.repeat(64) };
+
+    expect(await api.copyClientPicture('binh-an', 'logo', from, null)).toMatchObject({
+      kind: 'saved',
+      doc: { config, version: doc.version },
+    });
+    expect(calls[0]?.path).toBe('/api/operator/clients/binh-an/pictures/logo');
+    expect(calls[0]?.init.method).toBe('PUT');
+    expect(calls[0]?.init.body).toBe(
+      `{"from":{"code":"hoa-sen","version":"${'a'.repeat(64)}"},"version":null}`,
+    );
+    expect(headersOf(calls[0]).has('x-client-code')).toBe(false);
+    expect(await api.copyClientPicture('binh-an', 'logo', from, 'old')).toMatchObject({
+      kind: 'conflict',
+      doc: { config, version: doc.version },
+    });
+    await expect(api.copyClientPicture('binh-an', 'logo', from, null)).rejects.toMatchObject({
+      status: 400,
+    });
+  });
+
   it('A client’s settings are saved over the version read at the client’s route; a 409 is a result holding the settings now, and a 409 without them, a refusal or a wrong shape is an error', async () => {
     const next = { ...config, name: 'Hoa Sen Mới' };
     const { calls, api } = fake(

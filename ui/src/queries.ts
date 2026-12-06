@@ -130,6 +130,7 @@ const STALE_AFTER = {
   getClientSettings: NOTHING,
   setClientSettings: NOTHING,
   setClientPicture: NOTHING,
+  copyClientPicture: NOTHING,
   getClientStaffSetup: NOTHING,
   setClientStaffSetup: NOTHING,
   listClients: NOTHING,

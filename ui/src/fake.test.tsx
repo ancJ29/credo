@@ -561,6 +561,16 @@ describe('the fake Api', () => {
       configDocSchema,
       pictureSet.kind === 'saved' ? pictureSet.doc : null,
     );
+    const copied = await api.copyClientPicture(
+      'hoa-sen',
+      'logo',
+      {
+        code: 'hoa-sen',
+        version: pictureSet.kind === 'saved' ? pictureSet.doc.pictures.logo!.version : '',
+      },
+      pictureSet.kind === 'saved' ? pictureSet.doc.pictures.logo!.version : null,
+    );
+    parses('copyClientPicture', configDocSchema, copied.kind === 'saved' ? copied.doc : null);
     const hoaSenStaff = await api.getClientStaffSetup('hoa-sen');
     parses('getClientStaffSetup', clientStaffSetupReplySchema, hoaSenStaff);
     const staffSet = await api.setClientStaffSetup(
@@ -609,6 +619,7 @@ describe('the fake Api', () => {
         'getClientSettings',
         'setClientSettings',
         'setClientPicture',
+        'copyClientPicture',
         'getClientStaffSetup',
         'setClientStaffSetup',
         'signIn',
@@ -2956,20 +2967,24 @@ describe('the staff switches in the fake', () => {
     expect(staleDemo.kind).toBe('conflict');
 
     const logo = await api.setClientPicture('hoa-sen', 'logo', png, null);
+    const logoVersion = logo.kind === 'saved' ? logo.doc.pictures.logo!.version : '';
     expect(logo.kind === 'saved' && logo.doc.pictures.logo).toEqual({
       address: png,
-      version: 'q1',
+      version: logoVersion,
     });
+    // one counter for every client: the version of the demo's last picture is never this one
+    expect(logoVersion).not.toBe(wornLogo!.version);
     expect((await api.getClientSettings('hoa-sen')).pictures.logo?.address).toBe(png);
     expect((await api.getConfig()).pictures.logo).toBeNull();
     const icon = await api.setClientPicture('hoa-sen', 'app-icon', png, null);
     const iconVersion = icon.kind === 'saved' ? icon.doc.pictures['app-icon']?.version : null;
-    expect(iconVersion).toBe('q1');
+    expect(iconVersion).toMatch(/^q\d+$/);
+    expect(iconVersion).not.toBe(logoVersion);
     const iconRemoved = await api.setClientPicture('hoa-sen', 'app-icon', null, iconVersion!);
     expect(iconRemoved.kind === 'saved' && iconRemoved.doc.pictures['app-icon']?.version).toBe('');
-    const logoRemoved = await api.setClientPicture('hoa-sen', 'logo', null, 'q1');
+    const logoRemoved = await api.setClientPicture('hoa-sen', 'logo', null, logoVersion);
     expect(logoRemoved.kind === 'saved' && logoRemoved.doc.pictures.logo).toBeNull();
-    const stale = await api.setClientPicture('hoa-sen', 'logo', png, 'q1');
+    const stale = await api.setClientPicture('hoa-sen', 'logo', png, logoVersion);
     expect(stale.kind === 'conflict' && stale.doc?.pictures.logo).toBeNull();
   });
 
@@ -2990,6 +3005,82 @@ describe('the staff switches in the fake', () => {
     expect(answer.kind === 'conflict' && answer.doc?.config.name).toBe(
       DEMO_CLIENTS.find((one) => one.code === 'hoa-sen')?.name,
     );
+  });
+
+  it('copies a client’s picture from another client that holds it at that version: the demo company’s app wears it, another client’s stands in its settings at the same version, so equal versions are the same picture', async () => {
+    const { api } = withStorage();
+    const png = 'data:image/png;base64,iVBORw0KGgo=';
+    const other = 'data:image/png;base64,iVBORw0KGgoAAAA=';
+    const hoaSen = await api.getClientSettings('hoa-sen');
+    const made = await api.setClientPicture('hoa-sen', 'logo', png, hoaSen.pictures.logo!.version);
+    const from = {
+      code: 'hoa-sen',
+      version: made.kind === 'saved' ? made.doc.pictures.logo!.version : '',
+    };
+    const demoNow = await api.getClientSettings(DEMO_CODE);
+
+    const copied = await api.copyClientPicture(
+      DEMO_CODE,
+      'logo',
+      from,
+      demoNow.pictures.logo!.version,
+    );
+
+    expect(copied.kind === 'saved' && copied.doc.pictures.logo).toEqual({
+      address: png,
+      version: from.version,
+    });
+    expect((await api.getConfig()).pictures.logo?.address).toBe(png);
+    const minhPhat = await api.makeClient('minh-phat', 'Minh Phát');
+    expect(minhPhat.kind).toBe('made');
+    const startOfMinh = await api.getClientSettings('minh-phat');
+    const second = await api.setClientPicture(
+      'minh-phat',
+      'logo',
+      other,
+      startOfMinh.pictures.logo!.version,
+    );
+    const secondVersion = second.kind === 'saved' ? second.doc.pictures.logo!.version : '';
+    expect(secondVersion).not.toBe(from.version);
+    const into = await api.copyClientPicture('minh-phat', 'logo', from, secondVersion);
+    expect(into.kind === 'saved' && into.doc.pictures.logo).toEqual({
+      address: png,
+      version: from.version,
+    });
+    expect((await api.getClientSettings('minh-phat')).pictures.logo?.version).toBe(from.version);
+  });
+
+  it('refuses a picture copy as the BFF does: 401 without the operator, 404 for an unknown client, a conflict over a moved tag holding the settings now, 400 for a source that is no client, holds none or holds another version, and answers its cue once', async () => {
+    const noOperator = createFakeApi({
+      device: { authId: () => null, operatorAuthId: () => null },
+      cue: null,
+    });
+    const { api } = withStorage();
+    const png = 'data:image/png;base64,iVBORw0KGgo=';
+    const hoaSen = await api.getClientSettings('hoa-sen');
+    const made = await api.setClientPicture('hoa-sen', 'logo', png, hoaSen.pictures.logo!.version);
+    const version = made.kind === 'saved' ? made.doc.pictures.logo!.version : '';
+    const from = { code: 'hoa-sen', version };
+
+    expect(await status(noOperator.copyClientPicture(DEMO_CODE, 'logo', from, null))).toBe(401);
+    expect(await status(api.copyClientPicture('nobody', 'logo', from, null))).toBe(404);
+    const moved = await api.copyClientPicture(DEMO_CODE, 'logo', from, 'old');
+    expect(moved.kind === 'conflict' && moved.doc?.config.name).toBeTruthy();
+    const demoLogo = (await api.getClientSettings(DEMO_CODE)).pictures.logo!.version;
+    for (const bad of [
+      { code: 'nobody', version },
+      { code: 'hoa-sen', version: 'q999' },
+      { code: DEMO_CODE, version: 'q1' },
+    ]) {
+      expect(await status(api.copyClientPicture('hoa-sen', 'tab-icon', bad, null))).toBe(400);
+    }
+    expect(await status(api.copyClientPicture(DEMO_CODE, 'tab-icon', from, null))).toBe(400);
+    expect(demoLogo).toBeTruthy();
+    const down = withStorage(memory(), 'copyClientPicture:503').api;
+    expect(await status(down.copyClientPicture(DEMO_CODE, 'logo', from, null))).toBe(503);
+    const { api: stale } = withStorage(memory(), 'copyClientPicture:409');
+    const answer = await stale.copyClientPicture('hoa-sen', 'logo', from, null);
+    expect(answer.kind).toBe('conflict');
   });
 
   it('refuses a client’s settings save as the BFF does: 401 without the operator, 404 for an unknown client, 400 for a malformed save', async () => {

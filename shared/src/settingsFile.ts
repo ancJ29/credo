@@ -1,6 +1,8 @@
 import { z } from 'zod';
 import {
   LANGUAGES,
+  PICTURE_KINDS,
+  type PictureKind,
   languagesAreValid,
   settingsShownSchema,
   tenantConfigSchema,
@@ -27,6 +29,7 @@ import {
   type StaffSetup,
   type StaffUnit,
 } from './staff';
+import { type ConfigDoc, type PictureView, pictureAddress, pictureOfAddress } from './wire';
 
 /** The name a settings file gives its own kind, so another file is never read as one. */
 export const SETTINGS_FILE_FORMAT = 'credo-settings';
@@ -35,6 +38,9 @@ export const SETTINGS_FILE_VERSION = 2;
 
 /** A department or position as the file carries it: its name and what it may do, never its id, `extra` or a person. */
 export type FileUnit = { name: string; permissions: PermissionLayer };
+
+/** The four pictures as the file carries them: each kind's address in credo with its version, or `null` where none is stored; a kind a file leaves out is not held. */
+export type FilePictures = Partial<Record<PictureKind, string | null>>;
 
 /** What a client's file holds, a part each: the nine settings, the groups its Settings shows, its sign-in methods, its staff record's items, its departments and positions by name, its own fields and its code's numbering. */
 export type ClientConfiguration = {
@@ -46,6 +52,7 @@ export type ClientConfiguration = {
   positions: FileUnit[];
   customFields: CustomField[];
   numbering: Numbering;
+  pictures: FilePictures;
 };
 /** The name of one part of the file. */
 export type FilePart = keyof ClientConfiguration;
@@ -59,6 +66,7 @@ export const FILE_PARTS = [
   'positions',
   'customFields',
   'numbering',
+  'pictures',
 ] as const satisfies readonly FilePart[];
 
 /** The parts that are the client's staff setup, saved together. */
@@ -119,6 +127,15 @@ export function staffPartsOf(
   };
 }
 
+/** The pictures a settings' doc names, as the file carries them: each its address with its version, `null` where none is stored (a drawn icon's version is `''`). */
+export const picturesOf = (doc: ConfigDoc, code: string): Record<PictureKind, string | null> =>
+  Object.fromEntries(
+    PICTURE_KINDS.map((kind) => {
+      const view = doc.pictures[kind];
+      return [kind, view && view.version !== '' ? pictureAddress(code, kind, view.version) : null];
+    }),
+  ) as Record<PictureKind, string | null>;
+
 /** The client's configuration as the text of a file: the format, the version, the company's code and each part held, in order, each part's keys in its schema's order. Nothing else the records given hold passes into it: no version tag, id or time, so the same parts are the same bytes. */
 export function settingsFileOf(parts: Partial<ClientConfiguration>, company: string): string {
   const file: Record<string, unknown> = {
@@ -139,6 +156,12 @@ export function settingsFileOf(parts: Partial<ClientConfiguration>, company: str
   if (parts.customFields) file.customFields = customFieldsSchema.parse(parts.customFields);
   if (parts.numbering)
     file.numbering = numberingSchema.parse(take(['prefix', 'digits'], parts.numbering));
+  if (parts.pictures) {
+    const held = parts.pictures;
+    file.pictures = Object.fromEntries(
+      PICTURE_KINDS.filter((kind) => held[kind] !== undefined).map((kind) => [kind, held[kind]]),
+    );
+  }
   return `${JSON.stringify(file, null, 2)}\n`;
 }
 
@@ -148,7 +171,7 @@ export const settingsFileName = (company: string): string => `${company}-setting
 /** The largest settings file the import reads, in bytes: far above what the parts make (thirty own fields with their options are the most). */
 export const SETTINGS_FILE_MAX_BYTES = 256 * 1024;
 
-/** What is wrong with a file, one problem to tell. `missing` and `invalid` name the part and its item, a setting, a group, a method or a staff record's item (an `invalid` with no item is a part that is no object; an `invalid` text setting whose value is no text at all says `notText`); `unknown` names the key that is none and the part it is in, none for a key beside the parts; `item` is the entry of a list part (a unit or an own field), counted from 1, that its schema refuses, or the one past the most a list may hold; `twice` a name (a key, for own fields) that a list holds more than once; `numbering` a numbering the save would refuse; `fieldKey` an own field's key a new field may not take (read against the client's stored fields by the page, never by the file's own read); `methodsNone` is every sign-in method off; `version` holds what the file says its version is, as text. */
+/** What is wrong with a file, one problem to tell. `missing` and `invalid` name the part and its item, a setting, a group, a method or a staff record's item (an `invalid` with no item is a part that is no object; an `invalid` text setting whose value is no text at all says `notText`); `unknown` names the key that is none and the part it is in, none for a key beside the parts; `item` is the entry of a list part (a unit or an own field), counted from 1, that its schema refuses, or the one past the most a list may hold; `twice` a name (a key, for own fields) that a list holds more than once; `numbering` a numbering the save would refuse; `picture` a picture's line that is no address in credo for its own kind (an outside URL, a host, another kind's path, no version); `pictureGone` a picture the file names that the client it names no longer holds at that version (found by the page, never by the file's own read); `fieldKey` an own field's key a new field may not take (read against the client's stored fields by the page, never by the file's own read); `methodsNone` is every sign-in method off; `version` holds what the file says its version is, as text. */
 export type SettingsFileProblem =
   | { kind: 'not-json' }
   | { kind: 'not-settings' }
@@ -159,6 +182,8 @@ export type SettingsFileProblem =
   | { kind: 'item'; part: FilePart; at: number }
   | { kind: 'twice'; part: FilePart; name: string }
   | { kind: 'numbering' }
+  | { kind: 'picture'; picture: PictureKind }
+  | { kind: 'pictureGone'; picture: PictureKind; company: string }
   | { kind: 'fieldKey'; key: string }
   | { kind: 'methodsNone' };
 
@@ -237,6 +262,26 @@ function readStaffPart(
   return units.data
     ? { ...units, data: units.data.map((unit) => fileUnitOf(unit as FileUnit)) }
     : units;
+}
+
+/** The pictures part read: each kind held is `null` or the address credo writes for its own kind; a key that is no kind is none. */
+function readPictures(value: unknown): { data?: FilePictures; problems: SettingsFileProblem[] } {
+  if (!isObject(value)) return { problems: [{ kind: 'invalid', part: 'pictures' }] };
+  const data: Record<string, string | null> = {};
+  const problems: SettingsFileProblem[] = [];
+  for (const kind of PICTURE_KINDS) {
+    if (!(kind in value)) continue;
+    const line = value[kind];
+    if (line === null) data[kind] = null;
+    else if (typeof line === 'string' && pictureOfAddress(line)?.kind === kind) data[kind] = line;
+    else problems.push({ kind: 'picture', picture: kind });
+  }
+  for (const key of Object.keys(value)) {
+    if (!(PICTURE_KINDS as readonly string[]).includes(key)) {
+      problems.push({ kind: 'unknown', key, part: 'pictures' });
+    }
+  }
+  return problems.length > 0 ? { problems } : { data, problems };
 }
 
 /** The keys a file may hold: a version 1 file, the settings alone; a version 2 file, every part. */
@@ -332,7 +377,9 @@ export function readSettingsFile(text: string): SettingsFileRead {
               TICK_PARTS[part as keyof typeof TICK_PARTS].schema,
               TICK_PARTS[part as keyof typeof TICK_PARTS].keys,
             )
-          : readStaffPart(part as (typeof STAFF_PARTS)[number], file[part]);
+          : part === 'pictures'
+            ? readPictures(file[part])
+            : readStaffPart(part as (typeof STAFF_PARTS)[number], file[part]);
     problems.push(...read.problems);
     if (read.data !== undefined) parts[part] = read.data;
     if (
@@ -391,4 +438,51 @@ export function mergeStaff(
     },
     refusedKeys: fields ? refusedFieldKeys(fields, storedFields) : [],
   };
+}
+
+/** A picture the file names that this client does not hold at that version: where to copy it from. */
+export type PictureCopy = { picture: PictureKind; from: { code: string; version: string } };
+
+/** The pictures a file names at a version other than the one this client holds now, in the kinds' order. A `null` line, a kind left out and a line that reads as no address name none: nothing is ever removed. */
+export function pictureCopies(file: FilePictures | undefined, now: FilePictures): PictureCopy[] {
+  return PICTURE_KINDS.flatMap((picture): PictureCopy[] => {
+    const named = file?.[picture] ? pictureOfAddress(file[picture]) : null;
+    if (!named) return [];
+    const held = now[picture] ? pictureOfAddress(now[picture]) : null;
+    return held?.version === named.version
+      ? []
+      : [{ picture, from: { code: named.code, version: named.version } }];
+  });
+}
+
+/** One picture the file would change: the picture now, the one the file names (each the view to draw, `now` none where nothing is stored) and the client it is copied from. */
+export type PictureRow = {
+  picture: PictureKind;
+  now: PictureView | null;
+  file: PictureView;
+  from: string;
+};
+
+/**
+ * The pictures a file names set against what credo holds: for each picture at another version than
+ * this client's, a row when the client it names holds that picture at exactly that version (a
+ * client's own address is read against its own doc), else a problem naming the picture and the
+ * client: gone, changed, drawn since, moving or deleted (`sources` holds none for a client whose
+ * read was a 404 or a 409).
+ */
+export function picturesAgainst(
+  file: FilePictures | undefined,
+  code: string,
+  now: ConfigDoc,
+  sources: Record<string, ConfigDoc | null>,
+): { rows: PictureRow[]; problems: SettingsFileProblem[] } {
+  const rows: PictureRow[] = [];
+  const problems: SettingsFileProblem[] = [];
+  for (const { picture, from } of pictureCopies(file, picturesOf(now, code))) {
+    const view = (from.code === code ? now : sources[from.code])?.pictures[picture];
+    if (view && view.version === from.version) {
+      rows.push({ picture, now: now.pictures[picture], file: view, from: from.code });
+    } else problems.push({ kind: 'pictureGone', picture, company: from.code });
+  }
+  return { rows, problems };
 }
