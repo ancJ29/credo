@@ -196,7 +196,7 @@ export const GUIDELINE: {
       {
         need: 'The human or a partner: how a screen looks',
         where:
-          'Pages, under Kinds of page: each page in its states, a phone’s among them. The colour theme and the sample language are picked at the top of the right column.',
+          'Pages, under Kinds of page: each page in its states, a phone’s among them. The colour theme and the sample language are picked in the top bar.',
       },
       {
         need: 'A design-system coder: a colour, a text style, a gap, a width, an icon size or a corner',

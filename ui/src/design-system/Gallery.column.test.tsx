@@ -137,7 +137,7 @@ describe('Gallery, the right column as a part’s page', () => {
     expect(line.where).toContain('Pages');
     expect(line.where).toContain(KIND_OF_PAGE);
     expect(line.where).toMatch(/phone/);
-    expect(line.where).toContain('top of the right column');
+    expect(line.where).toContain('in the top bar');
     column('Start here', 'The charter');
     expect(screen.getByText(`${line.need}.`)).toBeDefined();
     expect(screen.getByText(line.where, { exact: false })).toBeDefined();
