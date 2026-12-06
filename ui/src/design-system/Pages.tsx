@@ -1643,10 +1643,10 @@ function RecordPage({ state }: { state: RecordState }) {
 /** The record page's six states: read first, editing in place with the bar, a save that lost, on a phone, editing on a phone and a locked person on a phone; then the customer's and the product's on a phone. */
 export const RecordPageStates = [
   { name: 'Read first', node: <RecordPage state="read" />, pc: true as const },
-  { name: 'Editing with the bar', node: <RecordPage state="editing" />, pc: true as const },
-  { name: 'A save that lost', node: <RecordPage state="lost" />, pc: true as const },
   { name: 'On a phone', node: <RecordPage state="phone" />, phone: true as const },
+  { name: 'Editing with the bar', node: <RecordPage state="editing" />, pc: true as const },
   { name: 'Editing on a phone', node: <RecordPage state="phoneEditing" />, phone: true as const },
+  { name: 'A save that lost', node: <RecordPage state="lost" />, pc: true as const },
   { name: 'Locked on a phone', node: <RecordPage state="phoneLocked" />, phone: true as const },
   ...orderStates(),
   ...RecordListStates,

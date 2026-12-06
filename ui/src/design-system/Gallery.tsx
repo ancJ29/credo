@@ -1,9 +1,9 @@
-import { Button, Collapse, Select, Stack, Text, TextInput, Title } from '@mantine/core';
+import { Button, Collapse, Select, Text, TextInput, Title } from '@mantine/core';
 import { IconChevronRight } from '@tabler/icons-react';
 import { CREDO_COLOUR, type Language } from '@credo/shared';
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { I18nextProvider } from 'react-i18next';
-import { Link, useLocation } from 'react-router';
+import { Link, useLocation, useNavigate, type To } from 'react-router';
 import { createI18n, LANGUAGE_NAMES } from '../i18n';
 import { ENTRIES, GROUPS, slugOf, type Entry } from './entries';
 import classes from './Gallery.module.css';
@@ -30,6 +30,7 @@ const APP_COLOUR = CREDO_COLOUR.toLowerCase();
 /** The gallery's themes: each stock palette by name, drawn from its shade 7, the app's own marked. */
 const THEMES = PALETTES.map(({ name, shades }) => ({
   value: shades[7],
+  key: name,
   label: `${name[0].toUpperCase()}${name.slice(1)}${shades[7] === APP_COLOUR ? ' · the app’s' : ''}`,
 }));
 
@@ -93,7 +94,44 @@ function rememberLanguage(language: Language) {
   }
 }
 
+/** The address's keys: the colour theme by its palette's name, the sample language by its code. A key at its default is left out. */
+const THEME_KEY = 'theme';
+const LANGUAGE_KEY = 'language';
+
+/** The theme an address names: none where it has no key, the app's own colour where the key names no theme. */
+function themeIn(params: URLSearchParams): string | undefined {
+  const key = params.get(THEME_KEY);
+  if (key === null) return undefined;
+  return THEMES.find((theme) => theme.key === key)?.value ?? APP_COLOUR;
+}
+
+/** The language an address names: none where it has no key, Vietnamese where the key names no language. */
+function languageIn(params: URLSearchParams): Language | undefined {
+  const key = params.get(LANGUAGE_KEY);
+  if (key === null) return undefined;
+  return LANGUAGES.find((language) => language === key) ?? 'vi';
+}
+
+/** The address's search part, reduced to the gallery's keys, so a link to another part shows what this one shows. */
+function keptSearch(search: string): string {
+  const from = new URLSearchParams(search);
+  const kept = new URLSearchParams();
+  for (const key of [LANGUAGE_KEY, THEME_KEY]) {
+    const value = from.get(key);
+    if (value !== null) kept.set(key, value);
+  }
+  const text = kept.toString();
+  return text === '' ? '' : `?${text}`;
+}
+
 const pathOf = (entry: Entry) => `${BASE}/${slugOf(entry.group)}/${slugOf(entry.name)}`;
+
+/** Where a link to a part (and, where given, one of its pictures) goes, the gallery's keys kept. */
+const toPart = (entry: Entry, search: string, picture?: string): To => ({
+  pathname: pathOf(entry),
+  search: keptSearch(search),
+  hash: picture === undefined ? '' : `#${slugOf(picture)}`,
+});
 
 /** The part an address names: the bare address names the first, an address matching none names none. */
 function partAt(pathname: string): Entry | undefined {
@@ -102,35 +140,80 @@ function partAt(pathname: string): Entry | undefined {
   return ENTRIES.find((entry) => pathOf(entry) === `${BASE}/${rest}`);
 }
 
-/** One part on the workbench: its states as plates on the stage, and a right column with its name, description, props, the Show switch, the states to pick and the theme and language pickers. */
+/** A description cut at its first sentence: the sentence, and what follows it (empty where the description is one sentence). */
+export function sentenceOf(text: string) {
+  const [, first, rest] = /^(.*?[.!?])\s+(\S[\s\S]*)$/.exec(text) ?? [text, text, ''];
+  return { first, rest };
+}
+
+/** A part's description: its first sentence, and the whole of it behind a press of "More". */
+function Description({ text }: { text: string }) {
+  const [more, setMore] = useState(false);
+  const { first, rest } = sentenceOf(text);
+  return (
+    <>
+      <Text c="dimmed" inherit mb={rest === '' ? 18 : 4}>
+        {more ? text : first}
+      </Text>
+      {rest !== '' && (
+        <Button
+          variant="subtle"
+          size="compact-xs"
+          mb={14}
+          aria-expanded={more}
+          onClick={() => setMore(!more)}
+        >
+          {more ? 'Less' : 'More'}
+        </Button>
+      )}
+    </>
+  );
+}
+
+/** One part on the workbench: its states as plates on the stage, each named by a link to itself, and a right column with the Show switch, the states to pick, its name, description, what it takes and its props (or the parts a page is drawn from). */
 export function Part({
   entry,
-  picker,
   language,
   colour,
   test,
 }: {
   entry: Entry;
-  picker: ReactNode;
   language: Language;
   colour: string;
   test?: boolean;
 }) {
+  const { search, hash } = useLocation();
+  const navigate = useNavigate();
   const [alone, setAlone] = useState(false);
-  const [at, setAt] = useState(0);
+  // The picture an address names, by its slug: the one picked in "One at a time", and the one marked in "All".
+  const named = entry.states.findIndex((state) => slugOf(state.name) === hash.slice(1));
+  const at = Math.max(named, 0);
+  const stage = useRef<HTMLDivElement>(null);
+  // An address that names a picture brings it into the stage's view; a browser without the call (jsdom) leaves it.
+  useEffect(() => {
+    if (alone || named < 0) return;
+    const slug = slugOf(entry.states[named].name);
+    stage.current
+      ?.querySelector(`[data-picture="${slug}"]`)
+      ?.scrollIntoView?.({ block: 'center', inline: 'center' });
+  }, [alone, named, entry]);
   const shown = alone ? [entry.states[at]] : entry.states;
   const instead = ENTRIES.find(({ name }) => name === entry.instead);
   const contract = contractOf(entry.name);
+  // A page's parts, each as its entry; the entries' test holds every name to one.
+  const drawn = entry.drawnFrom?.flatMap((name) => ENTRIES.filter((part) => part.name === name));
   // One instance per pick, so a sample that says a word reads the dictionary a screen reads.
   const words = useMemo(() => createI18n(language), [language]);
   return (
     <article className={classes.part}>
-      <div className={classes.stage}>
+      <div ref={stage} className={classes.stage}>
         <I18nextProvider i18n={words}>
           {shown.map((state) => (
             <Plate
               key={state.name}
               state={state}
+              to={toPart(entry, search, state.name)}
+              marked={slugOf(state.name) === hash.slice(1)}
               colour={colour}
               language={language}
               test={test}
@@ -152,7 +235,7 @@ export function Part({
                   aria-pressed={!alone}
                   onClick={() => setAlone(false)}
                 >
-                  Side by side
+                  All
                 </Button>
                 <Button
                   size="xs"
@@ -172,7 +255,12 @@ export function Part({
                       type="button"
                       className={classes.pickOne}
                       aria-pressed={index === at}
-                      onClick={() => setAt(index)}
+                      onClick={() => {
+                        void navigate(
+                          { search, hash: `#${slugOf(state.name)}` },
+                          { replace: true },
+                        );
+                      }}
                     >
                       {state.name}
                     </button>
@@ -181,14 +269,11 @@ export function Part({
               )}
             </section>
           )}
-          <section className={classes.sideSection}>{picker}</section>
         </div>
         <Title order={2} fz={22} lh={1.2} mb={8}>
           {entry.name}
         </Title>
-        <Text c="dimmed" inherit mb={18}>
-          {entry.description}
-        </Text>
+        <Description text={entry.description} />
         <section className={classes.sideSection}>
           <h3 className={classes.sideHead}>Use when</h3>
           <ul className={classes.useLines}>
@@ -206,7 +291,7 @@ export function Part({
           </ul>
           {instead && (
             <Text size="sm" mt={6}>
-              Instead: <Link to={pathOf(instead)}>{instead.name}</Link>
+              Instead: <Link to={toPart(instead, search)}>{instead.name}</Link>
             </Text>
           )}
         </section>
@@ -220,14 +305,34 @@ export function Part({
             </ul>
           </section>
         )}
-        <section className={classes.sideSection}>
-          <h3 className={classes.sideHead}>Props</h3>
-          <code className={classes.props}>{entry.props}</code>
-        </section>
         {contract && <ContractPanel contract={contract} built={!entry.toCome} />}
+        {drawn !== undefined && (
+          <section className={classes.sideSection}>
+            <h3 className={classes.sideHead}>Drawn from</h3>
+            <code className={classes.props}>
+              {drawn.map((part, at) => (
+                <Fragment key={part.name}>
+                  {at > 0 && ' · '}
+                  <Link to={toPart(part, search)}>{part.name}</Link>
+                </Fragment>
+              ))}
+            </code>
+          </section>
+        )}
+        {drawn === undefined && entry.props !== undefined && (
+          <section className={classes.sideSection}>
+            <h3 className={classes.sideHead}>{entry.propsHeading ?? 'Props'}</h3>
+            <code className={classes.props}>{entry.props}</code>
+          </section>
+        )}
       </aside>
     </article>
   );
+}
+
+/** A small square of a theme's colour, drawn before its name; the name says it, so it is hidden from a reader. */
+function Swatch({ colour }: { colour: string | undefined }) {
+  return <span className={classes.swatch} style={{ background: colour }} aria-hidden="true" />;
 }
 
 /** The words typed in the search box, lower case. */
@@ -241,7 +346,7 @@ function linesOf(part: Entry): string[] {
     ...part.useWhen,
     ...part.dontUseWhen,
     ...(part.mustHave ?? []),
-    part.props,
+    part.props ?? part.drawnFrom?.join(' · ') ?? '',
     ...(contract === undefined
       ? []
       : [
@@ -353,9 +458,12 @@ export function Gallery({
    * its field as out of sight and hides itself. */
   test?: boolean;
 }) {
-  const { pathname } = useLocation();
+  const { pathname, search, hash } = useLocation();
+  const navigate = useNavigate();
   const entry = partAt(pathname);
   const [listShown, setListShown] = useState(true);
+  // Below about 1,100 px a stylesheet folds the right column unless this is set; above it the column always shows.
+  const [detailsShown, setDetailsShown] = useState(false);
   // The folds closed, by group, or by group and kind: kept here, outside the list a hide unmounts.
   const [folded, setFolded] = useState<ReadonlySet<string>>(rememberedFolds);
   const fold = (key: string) => ({
@@ -378,23 +486,38 @@ export function Gallery({
   useEffect(() => {
     nav.current?.querySelector('[aria-current="page"]')?.scrollIntoView?.({ block: 'nearest' });
   }, [entry, listShown, typed]);
-  const [colour, setColour] = useState<string>(remembered);
-  const choose = (next: string) => {
-    setColour(next);
-    remember(next);
+  const params = new URLSearchParams(search);
+  const [savedColour, setSavedColour] = useState<string>(remembered);
+  const [savedLanguage, setSavedLanguage] = useState<Language>(rememberedLanguage);
+  // The address is read first, then the browser's memory.
+  const colour = themeIn(params) ?? savedColour;
+  const language = languageIn(params) ?? savedLanguage;
+  // One key of the address written, or left out where it is at its default; Back does not walk through picks.
+  const write = (key: string, value: string | undefined) => {
+    const next = new URLSearchParams(search);
+    if (value === undefined) next.delete(key);
+    else next.set(key, value);
+    const text = next.toString();
+    void navigate({ pathname, search: text === '' ? '' : `?${text}`, hash }, { replace: true });
   };
-  const [language, setLanguage] = useState<Language>(rememberedLanguage);
   // The picker offers only these, so the one that matches is the pick.
+  const choose = (next: string) =>
+    THEMES.filter(({ value }) => value === next).forEach(({ value, key }) => {
+      setSavedColour(value);
+      remember(value);
+      write(THEME_KEY, value === APP_COLOUR ? undefined : key);
+    });
   const chooseLanguage = (next: string) =>
     LANGUAGES.filter((each) => each === next).forEach((picked) => {
-      setLanguage(picked);
+      setSavedLanguage(picked);
       rememberLanguage(picked);
+      write(LANGUAGE_KEY, picked === 'vi' ? undefined : picked);
     });
   const link = (part: Entry) => (
     <Fragment key={part.name}>
       <Link
         className={classes.link}
-        to={pathOf(part)}
+        to={toPart(part, search)}
         aria-current={part === entry ? 'page' : undefined}
       >
         {part.name}
@@ -402,31 +525,11 @@ export function Gallery({
       {searching && <HitLine words={words} part={part} />}
     </Fragment>
   );
-  const picker = (
-    <Stack gap="xs">
-      <Select
-        size="xs"
-        label="Colour theme"
-        data={THEMES}
-        value={colour}
-        allowDeselect={false}
-        onOptionSubmit={choose}
-      />
-      <Select
-        size="xs"
-        label="Sample language"
-        data={LANGUAGES.map((each) => ({ value: each, label: LANGUAGE_NAMES[each] }))}
-        value={language}
-        allowDeselect={false}
-        onOptionSubmit={chooseLanguage}
-      />
-    </Stack>
-  );
   return (
     <CredoMantine colour={colour} test={test}>
       <title>Credo: the design system’s gallery</title>
       <meta name="robots" content="noindex" />
-      <div className={classes.root}>
+      <div className={classes.root} data-details={detailsShown ? 'open' : 'folded'}>
         <header className={classes.top}>
           <Button
             size="compact-xs"
@@ -446,6 +549,48 @@ export function Gallery({
                 {[entry.group, ...(entry.kind === undefined ? [] : [entry.kind])].join(' / ')} /
               </span>{' '}
               <b>{entry.name}</b>
+            </span>
+          )}
+          <div className={classes.pickers}>
+            <Select
+              size="xs"
+              className={classes.pickColour}
+              classNames={{ label: classes.pickLabel }}
+              label="Colour theme"
+              data={THEMES}
+              value={colour}
+              allowDeselect={false}
+              onOptionSubmit={choose}
+              leftSection={<Swatch colour={colour} />}
+              renderOption={({ option }) => (
+                <span className={classes.option}>
+                  <Swatch colour={option.value} />
+                  {option.label}
+                </span>
+              )}
+            />
+            <Select
+              size="xs"
+              className={classes.pickLanguage}
+              classNames={{ label: classes.pickLabel }}
+              label="Sample language"
+              data={LANGUAGES.map((each) => ({ value: each, label: LANGUAGE_NAMES[each] }))}
+              value={language}
+              allowDeselect={false}
+              onOptionSubmit={chooseLanguage}
+            />
+          </div>
+          {entry !== undefined && (
+            <span className={classes.details}>
+              <Button
+                size="compact-xs"
+                variant="outline"
+                color="white"
+                aria-expanded={detailsShown}
+                onClick={() => setDetailsShown(!detailsShown)}
+              >
+                {detailsShown ? 'Hide the details' : 'Show the details'}
+              </Button>
             </span>
           )}
         </header>
@@ -495,17 +640,9 @@ export function Gallery({
               <div className={classes.stage} role="status">
                 <Text>No part has this address. Pick one from the list.</Text>
               </div>
-              <div className={classes.side}>{picker}</div>
             </div>
           ) : (
-            <Part
-              key={entry.name}
-              entry={entry}
-              picker={picker}
-              language={language}
-              colour={colour}
-              test={test}
-            />
+            <Part key={entry.name} entry={entry} language={language} colour={colour} test={test} />
           )}
         </div>
       </div>

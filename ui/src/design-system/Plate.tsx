@@ -1,5 +1,7 @@
 import { WIDTHS, type Language } from '@credo/shared';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Link, type To } from 'react-router';
+import { slugOf } from './entries';
 import { Viewport, type Width } from '../mock/Frame';
 import classes from './Gallery.module.css';
 
@@ -34,12 +36,18 @@ const PADDING = 28;
  */
 export function Plate({
   state,
+  to,
+  marked,
   colour,
   language,
   test,
   floor,
 }: {
   state: PlateState;
+  /** The picture's own address: its part's, with the picture named after the `#`; its name links there. */
+  to: To;
+  /** Whether the address names this picture. */
+  marked: boolean;
   colour: string;
   language: Language;
   test?: boolean;
@@ -66,6 +74,8 @@ export function Plate({
   return (
     <figure
       aria-label={state.name}
+      data-picture={slugOf(state.name)}
+      data-marked={marked}
       className={scales ? `${classes.plate} ${classes.plateWide}` : classes.plate}
       style={scales ? { maxWidth: needed + 2 * PADDING } : undefined}
     >
@@ -96,7 +106,9 @@ export function Plate({
         )}
       </div>
       <figcaption className={classes.plateName}>
-        {state.name}{' '}
+        <Link className={classes.plateLink} to={to}>
+          {state.name}
+        </Link>{' '}
         <span className={classes.plateWidth}>
           {frame ? `${frame.name}, ${frame.width}` : 'the gallery’s width'}
         </span>

@@ -8,7 +8,7 @@ import { choose } from '../../tests/choose';
 import { openApp } from '../../tests/open';
 import { atWidth, hideByWidthNow, type Width } from '../../tests/width';
 import { DICTIONARIES, LANGUAGE_NAMES } from '../i18n';
-import { Gallery, Part } from './Gallery';
+import { Gallery, Part, sentenceOf } from './Gallery';
 import { ENTRIES, KIND_OF_PAGE, slugOf, type Entry } from './entries';
 import { followedWords, heldWords } from './Charter';
 import { GUIDELINE } from './guideline';
@@ -121,6 +121,9 @@ const barIn = (name: string) => {
   });
   return within(frame.contentDocument!.body);
 };
+/** A picture's own links: the one its caption makes to itself is left out. */
+const inSample = (links: HTMLElement[]) =>
+  links.filter((link) => link.closest('figcaption') === null);
 const about = () => within(screen.getByRole('complementary', { name: 'About this part' }));
 // Each state is a figure named for it, so a sample's own headings are not taken for states.
 const stateNames = () =>
@@ -295,6 +298,9 @@ describe('Gallery', () => {
           .join(' · ');
 
         await user.click(list().getByRole('link', { name }));
+        // A description of more than a sentence shows its first, the whole behind "More".
+        const more = part().queryByRole('button', { name: 'More' });
+        if (more !== null) await user.click(more);
         expect(part().getByText(doc)).toBeDefined();
         expect(part().getByText(props)).toBeDefined();
       }
@@ -395,7 +401,7 @@ describe('Gallery', () => {
   it.each(ENTRIES.filter(({ name }) => exporter(PARTS, name)).map(({ name }) => [name] as const))(
     '8: the entry of %s names its file’s props, as they are typed',
     (name) => {
-      const line = ENTRIES.find((entry) => entry.name === name)!.props;
+      const line = ENTRIES.find((entry) => entry.name === name)!.props!;
       expect(
         differs(
           propNames(line.replaceAll(' · ', ';')),
@@ -436,7 +442,7 @@ describe('Gallery', () => {
     expect(stateNames()).toEqual(['Sign-in']);
     await user.click(screen.getByRole('button', { name: 'Login link' }));
     expect(stateNames()).toEqual(['Login link']);
-    await user.click(screen.getByRole('button', { name: 'Side by side' }));
+    await user.click(screen.getByRole('button', { name: 'All' }));
     expect(stateNames()).toEqual(DOOR_CARD_STATES);
 
     await user.click(screen.getByRole('button', { name: 'One at a time' }));
@@ -455,7 +461,7 @@ describe('Gallery', () => {
 
     await user.click(list().getByRole('link', { name: 'BackLink' }));
     expect(screen.queryByRole('button', { name: 'One at a time' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Side by side' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'All' })).toBeNull();
   });
 
   it('10: the door heading, the logo tile and the page header each draw the state the mock adds', () => {
@@ -562,7 +568,7 @@ describe('Gallery', () => {
     expect(total.closest('tfoot')).not.toBeNull();
     expect(lines.getByRole('cell', { name: SAMPLES.vi.lines[0].name })).toBeDefined();
     const list = within(part().getByRole('figure', { name: 'A list' }));
-    expect(list.getAllByRole('link').map((link) => link.textContent)).toEqual(
+    expect(inSample(list.getAllByRole('link')).map((link) => link.textContent)).toEqual(
       SAMPLES.vi.people.map((person) => person.name),
     );
     expect(list.queryByRole('cell', { name: vi.orders.total })).toBeNull();
@@ -1012,7 +1018,7 @@ describe('Gallery', () => {
     const waiting = card('Waiting for approval');
     expect(waiting.getByRole('heading', { name: dict.signUp.waitingTitle })).toBeDefined();
     expect(waiting.getByText(dict.signUp.waitingText)).toBeDefined();
-    expect(waiting.queryByRole('link')).toBeNull();
+    expect(inSample(waiting.queryAllByRole('link'))).toHaveLength(0);
     cleanup();
     // 3. The list page's two: the waiting rows above the companies, and a refusal asked.
     const list = ENTRIES.find((each) => each.name === 'The list page')!;
@@ -1710,18 +1716,18 @@ describe('Gallery', () => {
       expect(entry.mustHave).toHaveLength(6);
       expect(entry.states.slice(0, 6).map((state) => state.name)).toEqual([
         'Read first',
-        'Editing with the bar',
-        'A save that lost',
         'On a phone',
+        'Editing with the bar',
         'Editing on a phone',
+        'A save that lost',
         'Locked on a phone',
       ]);
       expect(entry.states.slice(0, 6).map((state) => 'phone' in state && state.phone)).toEqual([
         false,
-        false,
+        true,
         false,
         true,
-        true,
+        false,
         true,
       ]);
     });
@@ -2524,10 +2530,9 @@ describe('Gallery', () => {
         page().getByRole('columnheader', { name: DICTIONARIES.vi.lists.columns.name }),
       ).toBeDefined();
       expect(page().getByRole('link', { name: SAMPLES.vi.people[1].name })).toBeDefined();
-      // The picker sits beside the colour theme, in one section of the right column.
-      expect(picker().closest('section')).toBe(
-        about().getByRole('combobox', { name: 'Colour theme' }).closest('section'),
-      );
+      // The picker sits beside the colour theme, in the top bar.
+      expect(bar().getByRole('combobox', { name: 'Sample language' })).toBe(picker());
+      expect(bar().getByRole('combobox', { name: 'Colour theme' })).toBeDefined();
 
       await choose(LANGUAGE_NAMES.en);
       expect(picker().value).toBe(LANGUAGE_NAMES.en);
@@ -2606,8 +2611,11 @@ describe('Gallery', () => {
       const entry = ENTRIES.find((each) => each.name === 'PageHeader')!;
       for (const language of ['vi', 'en'] as const) {
         if (language === 'en') await choose(LANGUAGE_NAMES.en);
+        // The first pass opens the description; the picked language keeps it open.
+        const more = about().queryByRole('button', { name: 'More' });
+        if (more !== null) await user.click(more);
         expect(about().getByText(entry.description)).toBeDefined();
-        expect(about().getByText(entry.props)).toBeDefined();
+        expect(about().getByText(entry.props!)).toBeDefined();
         expect(about().getByRole('heading', { level: 3, name: 'Use when' })).toBeDefined();
         expect(stateNames()).toEqual([
           'With actions',
@@ -2658,7 +2666,8 @@ describe('Gallery', () => {
     expect(bar().getByText('DoorCard')).toBeDefined();
     expect(screen.queryByText('Every part, one at a time')).toBeNull();
     expect(screen.queryByText(BASE)).toBeNull();
-    expect(bar().queryByRole('combobox')).toBeNull();
+    // The colour theme and the sample language are in the bar.
+    expect(bar().getAllByRole('combobox')).toHaveLength(2);
   });
 
   it('the workbench: a part with no kind has its group and name for a path, and an address naming no part has none', () => {
@@ -2671,7 +2680,7 @@ describe('Gallery', () => {
     expect(bar().queryByText(/\//)).toBeNull();
   });
 
-  it('the workbench: the right column holds the part’s name, description, props, the Show switch, the states to pick and the theme picker', async () => {
+  it('the workbench: the right column holds the part’s name, description, props, the Show switch and the states to pick, the theme picker being in the top bar', async () => {
     open(`${BASE}/organisms/door-card`);
 
     expect(about().getByRole('heading', { level: 2, name: 'DoorCard' })).toBeDefined();
@@ -2683,14 +2692,15 @@ describe('Gallery', () => {
       ),
     ).toBeDefined();
     expect(about().getByRole('heading', { level: 3, name: 'Show' })).toBeDefined();
-    expect(about().getByRole('combobox', { name: 'Colour theme' })).toBeDefined();
+    expect(bar().getByRole('combobox', { name: 'Colour theme' })).toBeDefined();
+    expect(about().queryByRole('combobox')).toBeNull();
     expect(about().queryAllByRole('figure')).toHaveLength(0);
 
     await user.click(about().getByRole('button', { name: 'One at a time' }));
     expect(about().getByRole('button', { name: 'Login link' })).toBeDefined();
   });
 
-  it('232: the right column puts the controls (Show, the states, the theme picker) before the part’s notes', async () => {
+  it('232: the right column puts the controls (Show, the states) before the part’s notes', async () => {
     open(`${BASE}/organisms/door-card`);
     await user.click(about().getByRole('button', { name: 'One at a time' }));
 
@@ -2702,9 +2712,8 @@ describe('Gallery', () => {
     ];
     const controls = [
       about().getByRole('heading', { level: 3, name: 'Show' }),
-      about().getByRole('button', { name: 'Side by side' }),
+      about().getByRole('button', { name: 'All' }),
       about().getByRole('group', { name: 'States' }),
-      about().getByRole('combobox', { name: 'Colour theme' }),
     ];
     for (const control of controls) {
       for (const note of notes) expect(before(control, note)).toBe(true);
@@ -2715,7 +2724,9 @@ describe('Gallery', () => {
     open(`${BASE}/organisms/door-card`);
 
     const plate = part().getByRole('figure', { name: 'Sign-in' });
-    expect(within(plate).getByText('Sign-in').tagName).toBe('FIGCAPTION');
+    expect(
+      within(plate).getByRole('link', { name: 'Sign-in' }).closest('figcaption'),
+    ).not.toBeNull();
     expect(plate.closest('aside')).toBeNull();
   });
 
@@ -2822,12 +2833,19 @@ describe('Gallery', () => {
         }
         const before = (a: Node, b: Node) =>
           Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
-        expect(before(side.getByText(entry.description), use), entry.name).toBe(true);
+        expect(before(side.getByText(sentenceOf(entry.description).first), use), entry.name).toBe(
+          true,
+        );
         expect(before(use, dont), entry.name).toBe(true);
-        expect(
-          before(dont, side.getByRole('heading', { level: 3, name: 'Props' })),
-          entry.name,
-        ).toBe(true);
+        // The list a part has, under the heading its kind of entry has; the charter has none.
+        const heading =
+          entry.drawnFrom !== undefined ? 'Drawn from' : (entry.propsHeading ?? 'Props');
+        if (entry.drawnFrom !== undefined || entry.props !== undefined) {
+          expect(
+            before(dont, side.getByRole('heading', { level: 3, name: heading })),
+            entry.name,
+          ).toBe(true);
+        }
         cleanup();
       }
     },
@@ -3210,7 +3228,7 @@ describe('Gallery', () => {
     render(
       <MemoryRouter>
         <CredoMantine colour={CREDO_COLOUR} test>
-          <Part entry={entry} picker={null} language={language} colour={CREDO_COLOUR} test />
+          <Part entry={entry} language={language} colour={CREDO_COLOUR} test />
         </CredoMantine>
       </MemoryRouter>,
     );
@@ -3710,7 +3728,7 @@ describe('Gallery', () => {
     const figure = (name: string) => within(part().getByRole('figure', { name }));
     // 0. The landing: a card a group, the one with an unsaved change marked; a group still to come: its empty state and way back.
     const landing = figure('The landing');
-    expect(landing.getAllByRole('link')).toHaveLength(6);
+    expect(inSample(landing.getAllByRole('link'))).toHaveLength(6);
     expect(landing.getAllByText(settings.unsaved)).toHaveLength(1);
     const coming = figure('A group still to come');
     expect(coming.getByRole('heading', { level: 2 }).textContent).toBe(settings.group.staff.name);
@@ -4204,7 +4222,7 @@ describe('Gallery', () => {
       name: DICTIONARIES.vi.staff.emptyHintLink,
     });
     expect(hinted.getAttribute('href')).toBe('/settings/staff');
-    expect(plate('Forbidden').queryByRole('link')).toBeNull();
+    expect(inSample(plate('Forbidden').queryAllByRole('link'))).toHaveLength(0);
     cleanup();
 
     open(`${BASE}/molecules/tick-group`);
@@ -4291,13 +4309,7 @@ describe('the card of a record named by its number', () => {
     render(
       <MemoryRouter>
         <CredoMantine colour={CREDO_COLOUR} test>
-          <Part
-            entry={{ ...entry, states: [state] }}
-            picker={null}
-            language="vi"
-            colour={CREDO_COLOUR}
-            test
-          />
+          <Part entry={{ ...entry, states: [state] }} language="vi" colour={CREDO_COLOUR} test />
         </CredoMantine>
       </MemoryRouter>,
     );
@@ -4333,13 +4345,7 @@ describe('the day sheet on a phone', () => {
     render(
       <MemoryRouter>
         <CredoMantine colour={CREDO_COLOUR} test>
-          <Part
-            entry={{ ...entry, states: [state] }}
-            picker={null}
-            language="en"
-            colour={CREDO_COLOUR}
-            test
-          />
+          <Part entry={{ ...entry, states: [state] }} language="en" colour={CREDO_COLOUR} test />
         </CredoMantine>
       </MemoryRouter>,
     );
@@ -4397,13 +4403,7 @@ describe('the delivery request on a phone', () => {
     render(
       <MemoryRouter>
         <CredoMantine colour={CREDO_COLOUR} test>
-          <Part
-            entry={{ ...entry, states: [state] }}
-            picker={null}
-            language="vi"
-            colour={CREDO_COLOUR}
-            test
-          />
+          <Part entry={{ ...entry, states: [state] }} language="vi" colour={CREDO_COLOUR} test />
         </CredoMantine>
       </MemoryRouter>,
     );
