@@ -166,18 +166,25 @@ export const vi: Dictionary = {
     file: {
       copyTitle: 'Sao chép cài đặt',
       copyLine:
-        'Tên, mô tả, màu, bố cục và ngôn ngữ của công ty trong một tệp JSON, không gồm hình ảnh. Cùng cài đặt luôn cho cùng một tệp, nên công cụ so sánh chỉ hiện những gì thay đổi.',
+        'Cài đặt của công ty, các nhóm hiện trong Cài đặt, phương thức đăng nhập và trường hồ sơ nhân viên trong một tệp JSON, không gồm hình ảnh. Cùng cấu hình luôn cho cùng một tệp, nên công cụ so sánh chỉ hiện những gì thay đổi.',
       download: 'Tải tệp .json',
       copy: 'Sao chép',
       copyAbout: 'cài đặt dạng JSON',
       importTitle: 'Nhập từ tệp',
       importLine:
-        'Tệp cài đặt sẽ thay các cài đặt hiện tại của công ty, sau khi bạn xem những gì thay đổi.',
+        'Mỗi phần trong tệp sẽ thay phần hiện tại của công ty, sau khi bạn xem những gì thay đổi; phần nào tệp không có thì giữ nguyên.',
       field: 'Tệp cài đặt (.json)',
       pcOnly: 'Nhập tệp cài đặt chỉ dùng được trên máy tính.',
-      conflict:
-        'Cài đặt của công ty vừa được người khác lưu. Bảng đã so tệp với cài đặt mới nhất; chưa có gì được lưu.',
-      saveFailed: 'Chưa lưu được. Tệp vẫn còn đây; hãy thử lại.',
+      savedParts: 'Đã lưu: {{saved}}.',
+      stoppedConflict:
+        'Chưa lưu từ {{part}}: người khác vừa lưu phần này. Bảng đã so tệp với dữ liệu mới nhất; bấm Lưu để gửi phần còn lại.',
+      stoppedRefused:
+        'Chưa lưu từ {{part}}: máy chủ từ chối phần này. Bảng đã so lại; tệp vẫn còn đây.',
+      stoppedFailed: 'Chưa lưu từ {{part}}: không lưu được. Tệp vẫn còn đây; hãy thử lại.',
+      colPart: 'Phần',
+      notHeld: 'Tệp không có: {{parts}}. Những phần này giữ nguyên.',
+      methodsNone: 'Phương thức đăng nhập: phải bật ít nhất một phương thức.',
+      partInvalid: '{{part}}: phải là một khối JSON.',
       colSetting: 'Cài đặt',
       colNow: 'Hiện tại',
       colFile: 'Trong tệp',
@@ -361,7 +368,7 @@ export const vi: Dictionary = {
     sectionBrand: 'Cài đặt của công ty',
     settingsFile: 'Tệp cài đặt',
     settingsFilePurpose:
-      'Sao chép tên, màu, bố cục và ngôn ngữ của công ty ra tệp JSON, hoặc nhập từ tệp',
+      'Sao chép cài đặt, nhóm hiện trong Cài đặt, phương thức đăng nhập và trường hồ sơ nhân viên của công ty ra tệp JSON, hoặc nhập từ tệp',
     settingsFileTitle: '{{name}} › Tệp cài đặt',
     settingsFileIntro:
       'Sao chép cài đặt của {{name}} sang công ty khác, hoặc nhập cài đặt của công ty khác vào đây, thay vì đặt từng mục.',

@@ -1,4 +1,10 @@
-import { type ConfigDoc, settingsFileOf } from '@credo/shared';
+import {
+  type ClientSettingsShownReply,
+  type ClientSignInMethodsReply,
+  type ConfigDoc,
+  settingsFileOf,
+  type StaffSwitchesReply,
+} from '@credo/shared';
 import { DEMO_CODE, DEMO_CONFIG } from '@credo/shared/demo';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -20,10 +26,22 @@ const PATH = `/operator/clients/${DEMO_CODE}/settings-file`;
 const open = (options: Parameters<typeof openApp>[1] = {}) =>
   openApp(PATH, { operator: true, ...options });
 
-/** The settings as the page read them, the file's text made from them. */
+/** The four parts as the page read them, the file's text made from them. */
 const storedText = async (api: ReturnType<typeof open>['api']) => {
   const doc = (await api.getClientSettings.mock.results[0]?.value) as ConfigDoc;
-  return settingsFileOf(doc.config, DEMO_CODE);
+  const shown = (await api.getSettingsShown.mock.results[0]?.value) as ClientSettingsShownReply;
+  const methods = (await api.getClientSignInMethods.mock.results[0]
+    ?.value) as ClientSignInMethodsReply;
+  const switches = (await api.getStaffSwitches.mock.results[0]?.value) as StaffSwitchesReply;
+  return settingsFileOf(
+    {
+      settings: doc.config,
+      shown: shown.shown,
+      signInMethods: methods.methods,
+      staffSwitches: switches.switches,
+    },
+    DEMO_CODE,
+  );
 };
 
 describe('a client’s settings as a file, for the operator', () => {
@@ -114,7 +132,7 @@ describe('a client’s settings as a file, for the operator', () => {
   const textFile = (text: string, name = 'settings.json') => new File([text], name);
   /** The demo company's own settings as a file, with these changes. */
   const demoFile = (changes: Record<string, unknown>, company = DEMO_CODE) =>
-    textFile(settingsFileOf({ ...DEMO_CONFIG, ...changes }, company));
+    textFile(settingsFileOf({ settings: { ...DEMO_CONFIG, ...changes } }, company));
 
   describe('the import', () => {
     it('A file over 64 KB is refused unread, saying so', async () => {
@@ -140,7 +158,7 @@ describe('a client’s settings as a file, for the operator', () => {
     it('A whole settings file that is not UTF-8 (a name with one Latin-1 byte) is not read as a changed name', async () => {
       open();
       const bytes = new TextEncoder().encode(
-        settingsFileOf({ ...DEMO_CONFIG, name: 'Minh PhAt' }, DEMO_CODE),
+        settingsFileOf({ settings: { ...DEMO_CONFIG, name: 'Minh PhAt' } }, DEMO_CODE),
       );
       bytes[new TextDecoder().decode(bytes).indexOf('PhAt') + 3] = 0xe1;
 
@@ -154,7 +172,7 @@ describe('a client’s settings as a file, for the operator', () => {
     it('A copy saved with a byte-order mark before it reads as the copy', async () => {
       open();
 
-      await choose(textFile(`\uFEFF${settingsFileOf(DEMO_CONFIG, DEMO_CODE)}`));
+      await choose(textFile(`\uFEFF${settingsFileOf({ settings: DEMO_CONFIG }, DEMO_CODE)}`));
 
       expect(await screen.findByText(file.same)).toBeTruthy();
       expect(screen.queryByText(file.notJson)).toBeNull();
@@ -198,8 +216,12 @@ describe('a client’s settings as a file, for the operator', () => {
         };
         return { chosen, release };
       };
-      const first = slow(settingsFileOf({ ...DEMO_CONFIG, colour: '#123456' }, DEMO_CODE));
-      const second = slow(settingsFileOf({ ...DEMO_CONFIG, colour: '#9e2d20' }, DEMO_CODE));
+      const first = slow(
+        settingsFileOf({ settings: { ...DEMO_CONFIG, colour: '#123456' } }, DEMO_CODE),
+      );
+      const second = slow(
+        settingsFileOf({ settings: { ...DEMO_CONFIG, colour: '#9e2d20' } }, DEMO_CODE),
+      );
 
       await userEvent.upload(field(), first.chosen);
       await userEvent.upload(field(), second.chosen);
@@ -234,6 +256,7 @@ describe('a client’s settings as a file, for the operator', () => {
         file.colour.replace('{{setting}}', words.settings.colourBrand),
         file.languages.replace('{{setting}}', words.settings.languages),
         file.unknown.replace('{{key}}', 'logo'),
+        file.methodsNone,
       ]);
       expect(screen.queryByRole('table')).toBeNull();
     });
@@ -303,7 +326,7 @@ describe('a client’s settings as a file, for the operator', () => {
         within(table)
           .getAllByRole('columnheader')
           .map((one) => one.textContent),
-      ).toEqual([file.colSetting, file.colNow, file.colFile]);
+      ).toEqual([file.colPart, file.colSetting, file.colNow, file.colFile]);
       const rows = within(table)
         .getAllByRole('row')
         .slice(1)
@@ -313,14 +336,22 @@ describe('a client’s settings as a file, for the operator', () => {
             .map((cell) => cell.textContent),
         );
       const now = paletteOfColour(DEMO_CONFIG.colour);
+      const branding = words.settings.group.branding.name;
       expect(rows).toEqual([
-        [words.settings.name, 'Minh Phát', 'Hoa Sen'],
-        [words.settings.description, file.blank, 'Vật liệu xây dựng, giao tận công trình'],
+        [branding, words.settings.name, 'Minh Phát', 'Hoa Sen'],
         [
+          branding,
+          words.settings.description,
+          file.blank,
+          'Vật liệu xây dựng, giao tận công trình',
+        ],
+        [
+          branding,
           words.settings.colourBrand,
           now ? `${words.settings.palettes[now.name]} (${DEMO_CONFIG.colour})` : DEMO_CONFIG.colour,
           `${words.settings.palettes.brick} (#9e2d20)`,
         ],
+        [words.operator.shown, words.settings.group.staff.name, words.lists.yes, words.lists.no],
       ]);
       expect(screen.getByText(file.blank).tagName).toBe('SPAN');
       expect(screen.getByText(file.blank).style.fontStyle).toBe('italic');
@@ -346,7 +377,7 @@ describe('a client’s settings as a file, for the operator', () => {
           .slice(1)
           .map((row) => {
             const cells = within(row).getAllByRole('cell');
-            return [cells[0].textContent, [cells[1].textContent, cells[2].textContent]];
+            return [cells[1].textContent, [cells[2].textContent, cells[3].textContent]];
           }),
       );
       expect(Object.keys(rows)).toEqual([
@@ -412,7 +443,7 @@ describe('a client’s settings as a file, for the operator', () => {
     const save = () => screen.getByRole('button', { name: words.settings.save });
     const undo = () => within(bar()!).getByRole('button', { name: words.settings.undo });
 
-    it('A file read shows the save bar naming the settings that differ, in the settings’ order', async () => {
+    it('A file read shows the save bar naming the items that differ, part by part in the file’s order', async () => {
       open();
       expect(bar()).toBeNull();
 
@@ -421,10 +452,10 @@ describe('a client’s settings as a file, for the operator', () => {
       expect(
         within(await screen.findByTestId('save-bar')).getByText(
           words.settings.dirtyMany
-            .replace('{{count}}', '3')
+            .replace('{{count}}', '4')
             .replace(
               '{{fields}}',
-              `${words.settings.name}, ${words.settings.description}, ${words.settings.colourBrand}`,
+              `${words.settings.name}, ${words.settings.description}, ${words.settings.colourBrand}, ${words.operator.shown} › ${words.settings.group.staff.name}`,
             ),
         ),
       ).toBeTruthy();
@@ -472,23 +503,134 @@ describe('a client’s settings as a file, for the operator', () => {
       expect(api.setClientSettings).not.toHaveBeenCalled();
     });
 
-    it('A save over newer settings says so, the table compares the file with them, and the next Save sends their version', async () => {
+    /** The settings doc as a read gives it, with this version. */
+    const settingsDoc = (config: typeof DEMO_CONFIG, version: string) =>
+      ({ config, version, pictures: {} }) as unknown as ConfigDoc;
+    /** Hoa Sen’s whole file changes the settings, the sign-in methods and the groups shown: three parts to save. */
+    const wholeFile = () =>
+      textFile(
+        settingsFileOf(
+          {
+            settings: { ...DEMO_CONFIG, name: 'Hoa Sen' },
+            shown: { branding: true, languages: true, staff: false },
+            signInMethods: { code: true, email: true, qr: false, passkey: false },
+          },
+          'hoa-sen',
+        ),
+      );
+    const names = (...parts: string[]) => parts.join(', ');
+    const settingsName = `${words.settings.group.branding.name}, ${words.settings.group.languages.name}`;
+
+    it('Save sends each changed part over the version read, in order: the settings, the sign-in methods, the groups shown; a part already as the file is not sent; saved, the parts are the ones now and the file is cleared', async () => {
+      const { api } = open();
+      await choose(wholeFile());
+      await screen.findByTestId('save-bar');
+      const settings = (await api.getClientSettings.mock.results[0]?.value) as ConfigDoc;
+
+      await userEvent.click(save());
+
+      expect((await screen.findByRole('status')).textContent).toBe(words.settings.savedMark);
+      expect(api.setClientSettings).toHaveBeenCalledExactlyOnceWith(DEMO_CODE, {
+        config: { ...DEMO_CONFIG, name: 'Hoa Sen' },
+        version: settings.version,
+      });
+      expect(api.setClientSignInMethods).toHaveBeenCalledExactlyOnceWith(DEMO_CODE, {
+        methods: { code: true, email: true, qr: false, passkey: false },
+        version: null,
+      });
+      expect(api.setSettingsShown).toHaveBeenCalledExactlyOnceWith(DEMO_CODE, {
+        shown: { branding: true, languages: true, staff: false },
+        version: null,
+      });
+      expect(api.setStaffSwitches).not.toHaveBeenCalled();
+      const at = (call: { mock: { invocationCallOrder: number[] } }) =>
+        call.mock.invocationCallOrder[0];
+      expect(at(api.setClientSettings)).toBeLessThan(at(api.setClientSignInMethods));
+      expect(at(api.setClientSignInMethods)).toBeLessThan(at(api.setSettingsShown));
+      expect(bar()).toBeNull();
+      expect(field().files).toHaveLength(0);
+      expect((await api.getSettingsShown(DEMO_CODE)).shown.staff).toBe(false);
+    });
+
+    it('The page reads the four parts, copies them whole, and names the parts a file does not hold', async () => {
+      const { api } = open();
+      await screen.findByRole('heading', { level: 2 });
+      expect(api.getClientSettings).toHaveBeenCalledOnce();
+      expect(api.getSettingsShown).toHaveBeenCalledOnce();
+      expect(api.getClientSignInMethods).toHaveBeenCalledOnce();
+      expect(api.getStaffSwitches).toHaveBeenCalledOnce();
+
+      await choose(demoFile({ name: 'Hoa Sen Mới' }));
+
+      expect(
+        await screen.findByText(
+          file.notHeld.replace(
+            '{{parts}}',
+            names(words.operator.shown, words.operator.methodsButton, words.operator.staffSwitches),
+          ),
+        ),
+      ).toBeTruthy();
+    });
+
+    it('A file that holds one part alone shows that part’s rows, a tick as Yes or No', async () => {
+      open();
+
+      await choose(
+        textFile(
+          settingsFileOf(
+            {
+              staffSwitches: {
+                avatar: true,
+                personalPhone: false,
+                shortName: false,
+                idCard: false,
+                licence: false,
+                birthDate: false,
+                startDate: false,
+                address: false,
+              },
+            },
+            DEMO_CODE,
+          ),
+        ),
+      );
+
+      const row = within(await screen.findByRole('table')).getAllByRole('row')[1];
+      expect(
+        within(row)
+          .getAllByRole('cell')
+          .map((cell) => cell.textContent),
+      ).toEqual([
+        words.operator.staffSwitches,
+        words.setup.fieldShortName,
+        words.lists.yes,
+        words.lists.no,
+      ]);
+    });
+
+    it('A save over newer settings stops at the first part, says so, compares the file with them, keeps it, and the next Save sends their version', async () => {
       const newer = { ...DEMO_CONFIG, colour: '#123456' };
       const { api } = open({
-        override: (spied) =>
+        override: (spied) => {
+          spied.getClientSettings
+            .mockResolvedValueOnce(settingsDoc(DEMO_CONFIG, 'v1'))
+            .mockResolvedValueOnce(settingsDoc(newer, 'v9'));
           spied.setClientSettings.mockResolvedValueOnce({
             kind: 'conflict',
-            current: { config: newer, version: 'v9', pictures: {} } as unknown as ConfigDoc,
-          }),
+            current: settingsDoc(newer, 'v9'),
+          });
+        },
       });
       await choose(demoFile({ colour: '#9e2d20' }));
       await screen.findByTestId('save-bar');
 
       await userEvent.click(save());
 
-      expect(await screen.findByText(file.conflict)).toBeTruthy();
+      expect(
+        await screen.findByText(file.stoppedConflict.replace('{{part}}', settingsName)),
+      ).toBeTruthy();
       const row = within(screen.getByRole('table')).getAllByRole('row')[1];
-      expect(within(row).getAllByRole('cell')[1]?.textContent).toContain('#123456');
+      expect(within(row).getAllByRole('cell')[2]?.textContent).toContain('#123456');
       expect(bar()).not.toBeNull();
 
       await userEvent.click(save());
@@ -497,51 +639,216 @@ describe('a client’s settings as a file, for the operator', () => {
       expect(api.setClientSettings.mock.calls[1]?.[1].version).toBe('v9');
     });
 
-    it('A failed save says so and keeps the file, a 400 included; a 401 opens the prompt', async () => {
+    it('A conflict at the third part leaves the first two saved, says so, compares anew, keeps the file, and Save sends the rest', async () => {
+      const newer = { shown: { branding: false, languages: true, staff: true }, version: 'v9' };
       const { api } = open({
-        override: (spied) =>
-          spied.setClientSettings
+        override: (spied) => {
+          spied.getSettingsShown
+            .mockResolvedValueOnce({
+              shown: { branding: true, languages: true, staff: true },
+              version: null,
+            })
+            .mockResolvedValueOnce(newer);
+          spied.setSettingsShown
+            .mockResolvedValueOnce({ kind: 'conflict', current: newer })
+            .mockResolvedValueOnce({
+              kind: 'saved',
+              doc: { shown: { branding: true, languages: true, staff: false }, version: 'v10' },
+            });
+        },
+      });
+      await choose(wholeFile());
+      await screen.findByTestId('save-bar');
+
+      await userEvent.click(save());
+
+      const said = `${file.savedParts.replace(
+        '{{saved}}',
+        names(settingsName, words.operator.methodsButton),
+      )} ${file.stoppedConflict.replace('{{part}}', words.operator.shown)}`;
+      expect(await screen.findByText(said)).toBeTruthy();
+      expect(api.setClientSettings).toHaveBeenCalledOnce();
+      expect(api.setClientSignInMethods).toHaveBeenCalledOnce();
+      // Compared anew: the table holds what still differs, the groups shown, now beside the file's.
+      const rows = within(screen.getByRole('table')).getAllByRole('row').slice(1);
+      expect(rows.map((row) => within(row).getAllByRole('cell')[1]?.textContent)).toEqual([
+        words.settings.group.branding.name,
+        words.settings.group.staff.name,
+      ]);
+      expect(screen.queryByText(words.settings.savedMark)).toBeNull();
+
+      await userEvent.click(save());
+
+      await waitFor(() => expect(api.setSettingsShown).toHaveBeenCalledTimes(2));
+      expect(api.setSettingsShown.mock.calls[1]?.[1]).toEqual({
+        shown: { branding: true, languages: true, staff: false },
+        version: 'v9',
+      });
+      expect(api.setClientSettings).toHaveBeenCalledOnce();
+      expect(await screen.findByText(words.settings.savedMark)).toBeTruthy();
+    });
+
+    it('The staff record’s items are sent after the settings and before the sign-in methods', async () => {
+      const { api } = open();
+      const off = {
+        avatar: false,
+        personalPhone: false,
+        shortName: false,
+        idCard: false,
+        licence: false,
+        birthDate: false,
+        startDate: false,
+        address: false,
+      };
+      await choose(
+        textFile(
+          settingsFileOf(
+            {
+              settings: { ...DEMO_CONFIG, name: 'Hoa Sen' },
+              signInMethods: { code: true, email: true, qr: false, passkey: false },
+              staffSwitches: off,
+            },
+            'hoa-sen',
+          ),
+        ),
+      );
+      await screen.findByTestId('save-bar');
+
+      await userEvent.click(save());
+
+      await screen.findByText(words.settings.savedMark);
+      expect(api.setStaffSwitches).toHaveBeenCalledExactlyOnceWith(DEMO_CODE, {
+        switches: off,
+        version: null,
+      });
+      const at = (call: { mock: { invocationCallOrder: number[] } }) =>
+        call.mock.invocationCallOrder[0];
+      expect(at(api.setClientSettings)).toBeLessThan(at(api.setStaffSwitches));
+      expect(at(api.setStaffSwitches)).toBeLessThan(at(api.setClientSignInMethods));
+    });
+
+    it('A part that is no object is told as a whole, and a stop whose re-read fails still says what stopped', async () => {
+      const { api } = open({
+        override: (spied) => {
+          spied.setClientSettings.mockRejectedValueOnce(new ApiError(500));
+        },
+      });
+      await choose(
+        textFile(
+          JSON.stringify({
+            format: 'credo-settings',
+            version: 2,
+            company: DEMO_CODE,
+            shown: [],
+          }),
+        ),
+      );
+      expect(
+        await screen.findByText(file.partInvalid.replace('{{part}}', words.operator.shown)),
+      ).toBeTruthy();
+
+      await choose(
+        textFile(
+          JSON.stringify({
+            format: 'credo-settings',
+            version: 2,
+            company: DEMO_CODE,
+            shown: { branding: 'yes' },
+          }),
+        ),
+      );
+      expect(
+        await screen.findByText(
+          file.switch.replace(
+            '{{setting}}',
+            `${words.operator.shown} › ${words.settings.group.branding.name}`,
+          ),
+        ),
+      ).toBeTruthy();
+
+      api.getClientSettings.mockRejectedValueOnce(new ApiError(500));
+      await choose(demoFile({ colour: '#9e2d20' }));
+      await screen.findByTestId('save-bar');
+      await userEvent.click(save());
+
+      expect(
+        await screen.findByText(file.stoppedFailed.replace('{{part}}', settingsName)),
+      ).toBeTruthy();
+      expect(bar()).not.toBeNull();
+    });
+
+    it('A refusal and a failure stop the same way, each naming the part, the file kept; a 400 is the server’s refusal', async () => {
+      const { api } = open({
+        override: (spied) => {
+          spied.setClientSignInMethods
             .mockRejectedValueOnce(new ApiError(400))
-            .mockRejectedValueOnce(new ApiError(401)),
+            .mockRejectedValueOnce(new ApiError(500));
+        },
+      });
+      await choose(wholeFile());
+      await screen.findByTestId('save-bar');
+
+      await userEvent.click(save());
+      const saved = file.savedParts.replace('{{saved}}', settingsName);
+      expect(
+        await screen.findByText(
+          `${saved} ${file.stoppedRefused.replace('{{part}}', words.operator.methodsButton)}`,
+        ),
+      ).toBeTruthy();
+      expect(api.setSettingsShown).not.toHaveBeenCalled();
+      expect(bar()).not.toBeNull();
+
+      await userEvent.click(save());
+      expect(
+        await screen.findByText(
+          file.stoppedFailed.replace('{{part}}', words.operator.methodsButton),
+        ),
+      ).toBeTruthy();
+      expect(screen.queryByText(saved, { exact: false })).toBeNull();
+      expect(api.setSettingsShown).not.toHaveBeenCalled();
+      expect(screen.getByRole('table')).toBeTruthy();
+    });
+
+    it('A 401 opens the prompt', async () => {
+      const { api } = open({
+        override: (spied) => spied.setClientSettings.mockRejectedValueOnce(new ApiError(401)),
       });
       await choose(demoFile({ colour: '#9e2d20' }));
       await screen.findByTestId('save-bar');
 
       await userEvent.click(save());
-      expect(await screen.findByText(file.saveFailed)).toBeTruthy();
-      expect(bar()).not.toBeNull();
-      expect(screen.getByRole('table')).toBeTruthy();
 
-      await userEvent.click(save());
       expect(await screen.findByRole('dialog', { name: words.passkey.endedTitle })).toBeTruthy();
-      expect(api.setClientSettings).toHaveBeenCalledTimes(2);
+      expect(api.setClientSettings).toHaveBeenCalledOnce();
+      expect(api.getClientSettings).toHaveBeenCalledOnce();
     });
 
-    it('After a failed save, Undo and a new choice leave no “couldn’t save” over no file or another one', async () => {
+    it('After a failed save, Undo and a new choice leave no stop over no file or another one', async () => {
       open({
         override: (spied) =>
           spied.setClientSettings
             .mockRejectedValueOnce(new ApiError(500))
             .mockRejectedValueOnce(new ApiError(500)),
       });
+      const failed = file.stoppedFailed.replace('{{part}}', settingsName);
       await choose(demoFile({ colour: '#9e2d20' }));
       await screen.findByTestId('save-bar');
       await userEvent.click(save());
-      expect(await screen.findByText(file.saveFailed)).toBeTruthy();
+      expect(await screen.findByText(failed)).toBeTruthy();
 
       await userEvent.click(undo());
 
-      expect(screen.queryByText(file.saveFailed)).toBeNull();
+      expect(screen.queryByText(failed)).toBeNull();
 
       await choose(demoFile({ colour: '#9e2d20' }));
       await screen.findByTestId('save-bar');
       await userEvent.click(save());
-      expect(await screen.findByText(file.saveFailed)).toBeTruthy();
+      expect(await screen.findByText(failed)).toBeTruthy();
 
       await choose(demoFile({ colour: '#123456' }));
 
       await screen.findByRole('table');
-      expect(screen.queryByText(file.saveFailed)).toBeNull();
+      expect(screen.queryByText(failed)).toBeNull();
     });
 
     it('A refused file, or one with nothing to change, shows no save bar; a submit with no file sends nothing', async () => {

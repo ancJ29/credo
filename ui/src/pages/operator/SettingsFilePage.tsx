@@ -1,8 +1,13 @@
 import {
   readSettingsFile,
   SETTINGS_FILE_MAX_BYTES,
+  type ClientConfiguration,
   type ClientListItem,
+  type ClientSettingsShownReply,
+  type ClientSignInMethodsReply,
   type ConfigDoc,
+  type FilePart,
+  type StaffSwitchesReply,
 } from '@credo/shared';
 import { Stack } from '@mantine/core';
 import { type SubmitEvent, useRef, useState } from 'react';
@@ -12,24 +17,111 @@ import { ActionButton } from '../../components/atoms/ActionButton';
 import { PageState } from '../../components/organisms/PageState';
 import { companyAddress } from '../../companyGroups';
 import { Loaded } from '../../frame/Loaded';
-import type { Api } from '../../api';
+import { ApiError, type Api } from '../../api';
 import { refusal, useLoad, type OperatorPageProps } from '../../page';
-import { changedSettings, SettingsFile, type ChosenRead } from '../../parts/SettingsFile';
+import {
+  changedItems,
+  changeName,
+  partName,
+  SettingsFile,
+  type ChosenRead,
+} from '../../parts/SettingsFile';
 import { TicksPage, useSavedFades } from '../../parts/TicksPage';
-import { FIELD_WORDS } from '../../settingsGroups';
+import { useSave } from '../../useSave';
 
-type Outcome = 'saved' | 'failed' | 'conflict' | null;
+type Docs = {
+  settings: ConfigDoc;
+  shown: ClientSettingsShownReply;
+  methods: ClientSignInMethodsReply;
+  switches: StaffSwitchesReply;
+};
 
-const OUTCOME = {
-  failed: { kind: 'error', word: 'settings.file.saveFailed' },
-  conflict: { kind: 'warning', word: 'settings.file.conflict' },
+/** Every part of the client as the operator's routes serve it now, each with its version. */
+const readDocs = async (api: Api, code: string): Promise<Docs> => {
+  const [settings, shown, methods, switches] = await Promise.all([
+    api.getClientSettings(code),
+    api.getSettingsShown(code),
+    api.getClientSignInMethods(code),
+    api.getStaffSwitches(code),
+  ]);
+  return { settings, shown, methods, switches };
+};
+
+/** The client's parts as the file writes them. */
+const configurationOf = (docs: Docs): ClientConfiguration => ({
+  settings: docs.settings.config,
+  shown: docs.shown.shown,
+  signInMethods: docs.methods.methods,
+  staffSwitches: docs.switches.switches,
+});
+
+/** The order the parts are saved in: the content first, what the company sees last. */
+const SAVE_ORDER = ['settings', 'staffSwitches', 'signInMethods', 'shown'] as const;
+
+/** Why a save stopped: someone's newer record, the server's refusal or a failure. */
+type Stop = { saved: FilePart[]; part: FilePart; why: 'conflict' | 'refused' | 'failed' };
+
+const STOPPED = {
+  conflict: 'settings.file.stoppedConflict',
+  refused: 'settings.file.stoppedRefused',
+  failed: 'settings.file.stoppedFailed',
 } as const;
+
+/** What a part's save left: the docs with the part's answer put in, or a newer record's. */
+const after = <K extends keyof Docs>(
+  docs: Docs,
+  key: K,
+  result: { kind: 'saved'; doc: Docs[K] } | { kind: 'conflict' },
+): { kind: 'saved'; docs: Docs } | { kind: 'conflict' } =>
+  result.kind === 'saved'
+    ? { kind: 'saved', docs: { ...docs, [key]: result.doc } }
+    : { kind: 'conflict' };
+
+/** One part of the file saved over the version read: the docs after it, or a newer record's. */
+async function savePart(
+  api: Api,
+  code: string,
+  part: FilePart,
+  file: Partial<ClientConfiguration>,
+  docs: Docs,
+): Promise<{ kind: 'saved'; docs: Docs } | { kind: 'conflict' }> {
+  if (part === 'settings') {
+    const config = file.settings as ClientConfiguration['settings'];
+    return after(
+      docs,
+      'settings',
+      await api.setClientSettings(code, { config, version: docs.settings.version }),
+    );
+  }
+  if (part === 'staffSwitches') {
+    const switches = file.staffSwitches as ClientConfiguration['staffSwitches'];
+    return after(
+      docs,
+      'switches',
+      await api.setStaffSwitches(code, { switches, version: docs.switches.version }),
+    );
+  }
+  if (part === 'signInMethods') {
+    const methods = file.signInMethods as ClientConfiguration['signInMethods'];
+    return after(
+      docs,
+      'methods',
+      await api.setClientSignInMethods(code, { methods, version: docs.methods.version }),
+    );
+  }
+  const shown = file.shown as ClientConfiguration['shown'];
+  return after(
+    docs,
+    'shown',
+    await api.setSettingsShown(code, { shown, version: docs.shown.version }),
+  );
+}
 
 type FormProps = {
   api: Api;
   client: ClientListItem;
-  /** The client's settings as first read. */
-  first: ConfigDoc;
+  /** The client's parts as first read. */
+  first: Docs;
   onSignedOut: () => void;
 };
 
@@ -48,27 +140,28 @@ async function readChosen(file: File): Promise<ChosenRead> {
 }
 
 /**
- * The page of one client's settings file: its title, what it is for, the way back, the file, and the file chosen to read, saved as the staff switches are: the save bar names the settings the file would change, "Lưu thay đổi" sends the file's settings whole over the version read, "Hoàn tác" drops the file. Saved, the answer is the settings now and the file is cleared; over newer settings, the table compares the file with those and nothing is saved; any other refusal keeps the file.
+ * The page of one client's settings file: its title, what it is for, the way back, the file, and the file chosen to read, saved as the staff switches are: the save bar names the items the file would change, "Lưu thay đổi" sends each part that differs over the version read, one after another (the settings, the staff record's items, the sign-in methods, the groups shown), "Hoàn tác" drops the file. All saved, the answer is the parts now and the file is cleared; a part not saved stops there: the page says which parts saved and which did not, reads every part again, compares the file anew and keeps it, so Save sends the rest.
  */
 function SettingsFileForm({ api, client, first, onSignedOut }: FormProps) {
   const { t } = useTranslation();
-  /** The settings as read, as saved, or as a conflict showed them. */
-  const [doc, setDoc] = useState(first);
+  /** The parts as read, as saved, or as a stop showed them. */
+  const [docs, setDocs] = useState(first);
   const [read, setRead] = useState<ChosenRead | null>(null);
   /** Counts the files cleared, so the file field starts empty again. */
   const [cleared, setCleared] = useState(0);
-  const [outcome, setOutcome] = useState<Outcome>(null);
-  const [busy, setBusy] = useState(false);
-  useSavedFades(outcome, setOutcome);
-  const file = read?.kind === 'read' ? read.settings : null;
-  const changed = file
-    ? changedSettings(doc.config, file).map((setting) => t(FIELD_WORDS[setting]))
-    : [];
+  const [saved, setSaved] = useState<'saved' | null>(null);
+  const [stop, setStop] = useState<Stop | null>(null);
+  const { busy, run } = useSave<Docs>({ onSignedOut });
+  useSavedFades(saved, setSaved);
+  const config = configurationOf(docs);
+  const file = read?.kind === 'read' ? read.parts : null;
+  const changes = file ? changedItems(config, file) : [];
   /** The file chosen last: a read that ends after another choice is not of it and is dropped. */
   const chosenLast = useRef<File | null>(null);
   const choose = (chosen: File | null) => {
     chosenLast.current = chosen;
-    setOutcome(null);
+    setStop(null);
+    setSaved(null);
     if (chosen === null) setRead(null);
     else
       void readChosen(chosen).then((result) => {
@@ -77,51 +170,90 @@ function SettingsFileForm({ api, client, first, onSignedOut }: FormProps) {
   };
   const drop = () => {
     chosenLast.current = null;
-    setOutcome(null);
+    setStop(null);
     setRead(null);
     setCleared((count) => count + 1);
   };
 
   async function save(event: SubmitEvent) {
     event.preventDefault();
-    if (file === null) return;
-    setBusy(true);
-    try {
-      const result = await api.setClientSettings(client.code, {
-        config: file,
-        version: doc.version,
-      });
-      if (result.kind === 'saved') {
-        setDoc(result.doc);
-        drop();
-      } else setDoc(result.current);
-      setOutcome(result.kind);
-    } catch (error) {
-      refusal(error, { onSignedOut });
-      setOutcome('failed');
+    if (file === null || changes.length === 0) return;
+    setSaved(null);
+    setStop(null);
+    const parts = SAVE_ORDER.filter((part) => changes.some((change) => change.part === part));
+    const done: FilePart[] = [];
+    let stopped: Stop | null = null;
+    let signedOut = false;
+    let now = docs;
+    const answer = await run(async () => {
+      for (const part of parts) {
+        try {
+          const result = await savePart(api, client.code, part, file, now);
+          if (result.kind === 'conflict') {
+            stopped = { saved: [...done], part, why: 'conflict' };
+            return result;
+          }
+          now = result.docs;
+          done.push(part);
+        } catch (error) {
+          signedOut = error instanceof ApiError && error.status === 401;
+          stopped = {
+            saved: [...done],
+            part,
+            why: error instanceof ApiError && error.status === 400 ? 'refused' : 'failed',
+          };
+          throw error;
+        }
+      }
+      return { kind: 'saved' as const };
+    });
+    if (answer) {
+      setDocs(now);
+      drop();
+      setSaved('saved');
+    } else {
+      // Nothing is rolled back: what saved stays, and every part is read again to compare the file anew.
+      setDocs(now);
+      setStop(stopped);
+      if (!signedOut) {
+        try {
+          setDocs(await readDocs(api, client.code));
+        } catch (error) {
+          refusal(error, { onSignedOut });
+        }
+      }
     }
-    setBusy(false);
   }
+
+  const message =
+    stop === null
+      ? undefined
+      : {
+          kind: stop.why === 'conflict' ? ('warning' as const) : ('error' as const),
+          text: `${
+            stop.saved.length > 0
+              ? `${t('settings.file.savedParts', {
+                  saved: stop.saved.map((part) => partName(t, part)).join(', '),
+                })} `
+              : ''
+          }${t(STOPPED[stop.why], { part: partName(t, stop.part) })}`,
+        };
 
   return (
     <TicksPage
       title={t('operator.settingsFileTitle', { name: client.name })}
       intro={t('operator.settingsFileIntro', { name: client.name })}
       back={{ href: companyAddress(client.code), children: client.name }}
-      saved={outcome === 'saved'}
-      message={
-        outcome === null || outcome === 'saved'
-          ? undefined
-          : { kind: OUTCOME[outcome].kind, text: t(OUTCOME[outcome].word) }
-      }
-      changed={changed}
+      saved={saved === 'saved'}
+      message={message}
+      changed={changes.map((change) => changeName(t, change))}
       busy={busy}
       onUndo={drop}
       onSubmit={(event) => void save(event)}
     >
       <SettingsFile
         key={cleared}
-        config={doc.config}
+        config={config}
         code={client.code}
         read={read}
         onChoose={choose}
@@ -131,9 +263,9 @@ function SettingsFileForm({ api, client, first, onSignedOut }: FormProps) {
 }
 
 /**
- * One client's settings as a JSON file, at `/operator/clients/:code/settings-file`: the stored
- * settings (name, description, colour, layout and languages) to download or to copy, so the same
- * settings can be taken to another client. A code that is not in the list is said so, with the
+ * One client's configuration as a JSON file, at `/operator/clients/:code/settings-file`: the stored
+ * settings, the groups shown, the sign-in methods and the staff record's items to download or to copy, so the same
+ * configuration can be taken to another client. A code that is not in the list is said so, with the
  * way back.
  */
 export function SettingsFilePage({ api, onSignedOut }: OperatorPageProps) {
@@ -143,7 +275,7 @@ export function SettingsFilePage({ api, onSignedOut }: OperatorPageProps) {
     ['settings-file', code],
     async () => {
       const client = (await api.listClients()).find((item) => item.code === code);
-      return client ? { client, doc: await api.getClientSettings(code) } : null;
+      return client ? { client, docs: await readDocs(api, code) } : null;
     },
     { onSignedOut },
     { fresh: true },
@@ -154,7 +286,7 @@ export function SettingsFilePage({ api, onSignedOut }: OperatorPageProps) {
         <SettingsFileForm
           api={api}
           client={loaded.data.client}
-          first={loaded.data.doc}
+          first={loaded.data.docs}
           onSignedOut={onSignedOut}
         />
       ) : (

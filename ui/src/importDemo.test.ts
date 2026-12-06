@@ -1,5 +1,5 @@
-import { readSettingsFile } from '@credo/shared';
-import { DEMO_CONFIG } from '@credo/shared/demo';
+import { readSettingsFile, signInMethodsOf, staffSwitchesOf } from '@credo/shared';
+import { DEMO_CONFIG, DEMO_STAFF_SETUP } from '@credo/shared/demo';
 import { describe, expect, it } from 'vitest';
 import { paletteOfColour } from './design-system/palettes';
 import { DICTIONARIES } from './i18n';
@@ -58,7 +58,7 @@ describe('the camera’s file', () => {
 });
 
 describe('the demo’s two settings files', () => {
-  it('the settings file comes from hoa-sen and changes the demo company’s name, colour and description alone, in either language', async () => {
+  it('the settings file comes from hoa-sen, holds every part and changes the demo company’s name, colour, description, passkey and Staff group alone, in either language', async () => {
     for (const language of ['vi', 'en'] as const) {
       const file = await demoImportFile(language, 'settings');
       const read = readSettingsFile(await file.text());
@@ -68,27 +68,36 @@ describe('the demo’s two settings files', () => {
       if (read.kind !== 'read') throw new Error('expected a read');
       expect(read.company).toBe(DEMO_SETTINGS_COMPANY);
       expect(read.company).toBe('hoa-sen');
-      expect(read.settings).toEqual({
+      const settings = read.parts.settings;
+      if (!settings) throw new Error('expected the settings');
+      expect(settings).toEqual({
         ...DEMO_CONFIG,
         name: 'Hoa Sen',
-        colour: read.settings.colour,
+        colour: settings.colour,
         description: 'Vật liệu xây dựng, giao tận công trình',
       });
-      expect(paletteOfColour(read.settings.colour)?.name).toBe('brick');
-      expect(read.settings.colour).not.toBe(DEMO_CONFIG.colour);
+      expect(paletteOfColour(settings.colour)?.name).toBe('brick');
+      expect(settings.colour).not.toBe(DEMO_CONFIG.colour);
+      expect(read.parts.shown).toEqual({ branding: true, languages: true, staff: false });
+      expect(read.parts.signInMethods).toEqual({
+        ...signInMethodsOf(null, DEMO_STAFF_SETUP),
+        passkey: true,
+      });
+      expect(read.parts.staffSwitches).toEqual(staffSwitchesOf(null, DEMO_STAFF_SETUP));
     }
   });
 
-  it('the wrong file holds three problems: the colour, the languages and a logo key', async () => {
+  it('the wrong file holds four problems: the colour, the languages, a logo key and every sign-in method off', async () => {
     const file = await demoImportFile('en', 'settings-wrong');
 
     expect(file.name).toBe('settings-wrong.json');
     expect(readSettingsFile(await file.text())).toEqual({
       kind: 'refused',
       problems: [
-        { kind: 'invalid', setting: 'colour' },
-        { kind: 'invalid', setting: 'languages' },
-        { kind: 'unknown', key: 'logo' },
+        { kind: 'invalid', part: 'settings', setting: 'colour' },
+        { kind: 'invalid', part: 'settings', setting: 'languages' },
+        { kind: 'unknown', key: 'logo', part: 'settings' },
+        { kind: 'methodsNone' },
       ],
     });
   });

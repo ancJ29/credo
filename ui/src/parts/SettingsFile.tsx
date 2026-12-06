@@ -4,6 +4,9 @@ import {
   SETTINGS_FILE_MAX_BYTES,
   settingsFileName,
   settingsFileOf,
+  FILE_PARTS,
+  type ClientConfiguration,
+  type FilePart,
   type Language,
   type SettingsFileProblem,
   type SettingsFileRead,
@@ -26,10 +29,11 @@ import { paletteOfColour } from '../design-system/palettes';
 import { ICON_SIZES } from '../design-system/tokens';
 import { LANGUAGE_NAMES } from '../i18n';
 import { saveAs } from '../saveAs';
+import { METHOD_WORDS, SHOWN_WORDS, SWITCH_WORDS } from '../companyGroups';
 import { FIELD_WORDS, sameValue } from '../settingsGroups';
 import classes from './settings.module.css';
 
-/** What a chosen file came to: a file read (its company's code and the nine settings), or the problems that refuse it, among them one of its own, a file over the bound that was never read. */
+/** What a chosen file came to: a file read (its company's code and the parts it holds), or the problems that refuse it, among them one of its own, a file over the bound that was never read. */
 export type ChosenRead =
   | Extract<SettingsFileRead, { kind: 'read' }>
   | { kind: 'refused'; problems: (SettingsFileProblem | { kind: 'tooBig' })[] };
@@ -48,7 +52,46 @@ const RULES = {
 } as const satisfies Record<keyof TenantConfig, { word: `settings.file.${string}`; max?: number }>;
 type RuleWord = (typeof RULES)[keyof typeof RULES]['word'] | 'settings.file.text';
 
-/** One problem as a line of words, naming its setting. */
+/** The word of each part's own name, the first column of the changes and the parts' names in a line. */
+const PART_WORDS = {
+  shown: 'operator.shown',
+  signInMethods: 'operator.methodsButton',
+  staffSwitches: 'operator.staffSwitches',
+} as const;
+
+/** The word of each item of the parts that are a list of ticks. */
+type ItemWord =
+  | (typeof SHOWN_WORDS)[number][1]
+  | (typeof METHOD_WORDS)[number][1]
+  | (typeof SWITCH_WORDS)[number][1];
+const ITEM_WORDS: Record<Exclude<FilePart, 'settings'>, Record<string, ItemWord>> = {
+  shown: Object.fromEntries(SHOWN_WORDS.map(([key, word]) => [key, word])),
+  signInMethods: Object.fromEntries(METHOD_WORDS.map(([key, word]) => [key, word])),
+  staffSwitches: Object.fromEntries(SWITCH_WORDS.map(([key, word]) => [key, word])),
+};
+
+/** The group of the company's Settings a setting is on: the languages' two, else Branding. */
+const settingsGroupWord = (
+  setting: string,
+): 'settings.group.languages.name' | 'settings.group.branding.name' =>
+  setting === 'languages' || setting === 'defaultLanguage'
+    ? 'settings.group.languages.name'
+    : 'settings.group.branding.name';
+
+/** A part's name: the settings are the two groups they are on. */
+export const partName = (t: TFunction, part: FilePart): string =>
+  part === 'settings'
+    ? `${t('settings.group.branding.name')}, ${t('settings.group.languages.name')}`
+    : t(PART_WORDS[part]);
+
+/** An item's name: a setting by its own word, any other by its part's name and its own. */
+function itemName(t: TFunction, part: FilePart, item: string): string {
+  return part === 'settings'
+    ? t(FIELD_WORDS[item as keyof TenantConfig])
+    : `${t(PART_WORDS[part])} › ${t(ITEM_WORDS[part][item])}`;
+}
+
+/** One problem as a line of words, naming its part and item. */
 function problemLine(t: TFunction, problem: SettingsFileProblem | { kind: 'tooBig' }): string {
   switch (problem.kind) {
     case 'tooBig':
@@ -61,26 +104,42 @@ function problemLine(t: TFunction, problem: SettingsFileProblem | { kind: 'tooBi
       return t('settings.file.version', { version: problem.version });
     case 'unknown':
       return t('settings.file.unknown', { key: problem.key });
+    case 'methodsNone':
+      return t('settings.file.methodsNone');
     case 'missing':
-      return t('settings.file.missing', { setting: t(FIELD_WORDS[problem.setting]) });
+      return t('settings.file.missing', { setting: itemName(t, problem.part, problem.setting) });
     case 'invalid': {
+      if (problem.setting === undefined) {
+        return t('settings.file.partInvalid', { part: partName(t, problem.part) });
+      }
+      const setting = itemName(t, problem.part, problem.setting);
+      if (problem.part !== 'settings') return t('settings.file.switch', { setting });
       const rule: { word: RuleWord; max?: number } = problem.notText
         ? { word: 'settings.file.text' }
-        : RULES[problem.setting];
-      return t(rule.word, { setting: t(FIELD_WORDS[problem.setting]), max: rule.max });
+        : RULES[problem.setting as keyof TenantConfig];
+      return t(rule.word, { setting, max: rule.max });
     }
   }
 }
 
-/** A setting's value in words: a text as it is (an empty one as its placeholder), a colour by its palette's name and its code, a switch Yes or No, the languages by name. */
-function valueWords(t: TFunction, setting: keyof TenantConfig, config: TenantConfig): ReactNode {
-  const value = config[setting];
-  if (setting === 'colour') {
-    const palette = paletteOfColour(config.colour);
-    return palette ? `${t(`settings.palettes.${palette.name}`)} (${config.colour})` : config.colour;
+/** A value in words: a text as it is (an empty one as its placeholder), a colour by its palette's name and its code, a switch Yes or No, the languages by name. */
+function valueWords(
+  t: TFunction,
+  part: FilePart,
+  item: string,
+  config: ClientConfiguration,
+): ReactNode {
+  const value = (config[part] as Record<string, unknown>)[item];
+  if (part !== 'settings') return t(value ? 'lists.yes' : 'lists.no');
+  const settings = config.settings;
+  if (item === 'colour') {
+    const palette = paletteOfColour(settings.colour);
+    return palette
+      ? `${t(`settings.palettes.${palette.name}`)} (${settings.colour})`
+      : settings.colour;
   }
-  if (setting === 'languages') return config.languages.map((one) => LANGUAGE_NAMES[one]).join(', ');
-  if (setting === 'defaultLanguage') return LANGUAGE_NAMES[value as Language];
+  if (item === 'languages') return settings.languages.map((one) => LANGUAGE_NAMES[one]).join(', ');
+  if (item === 'defaultLanguage') return LANGUAGE_NAMES[value as Language];
   if (typeof value === 'boolean') return t(value ? 'lists.yes' : 'lists.no');
   return value === '' ? (
     <Placeholder inline>{t('settings.file.blank')}</Placeholder>
@@ -89,25 +148,46 @@ function valueWords(t: TFunction, setting: keyof TenantConfig, config: TenantCon
   );
 }
 
-/** The settings a file would change in these, in the settings' own order: those whose value differs. */
-export function changedSettings(config: TenantConfig, file: TenantConfig): (keyof TenantConfig)[] {
-  return (Object.keys(FIELD_WORDS) as (keyof TenantConfig)[]).filter(
-    (setting) => !sameValue(config[setting], file[setting]),
-  );
+/** One item a file would change: its part and the item's key in it. */
+export type Change = { part: FilePart; item: string };
+
+/** The items a file would change in these, part by part in the file's order, each part's items in its own order: those whose value differs, in the parts the file holds. */
+export function changedItems(
+  config: ClientConfiguration,
+  file: Partial<ClientConfiguration>,
+): Change[] {
+  return FILE_PARTS.flatMap((part) => {
+    const held = file[part];
+    if (!held) return [];
+    const now = config[part] as Record<string, unknown>;
+    const items = part === 'settings' ? Object.keys(FIELD_WORDS) : Object.keys(ITEM_WORDS[part]);
+    return items
+      .filter((item) => !sameValue(now[item], (held as Record<string, unknown>)[item]))
+      .map((item) => ({ part, item }));
+  });
 }
 
-/** What a file read would change in these settings: a line when nothing, else the settings that differ, now beside the file's, with a warning first when the file came from another company. */
+/** The parts a file does not hold, in the file's order. */
+export const partsNotHeld = (file: Partial<ClientConfiguration>): FilePart[] =>
+  FILE_PARTS.filter((part) => !file[part]);
+
+/** A change as one name for the save bar: a setting by its word, any other item by its part's name and its own. */
+export const changeName = (t: TFunction, { part, item }: Change): string => itemName(t, part, item);
+
+/** What a file read would change in this client: a line when nothing, else the items that differ, their part first, now beside the file's, with a warning first when the file came from another company and a line naming the parts the file does not hold. */
 function Changes({
   read,
   config,
   code,
 }: {
   read: ChosenRead & { kind: 'read' };
-  config: TenantConfig;
+  config: ClientConfiguration;
   code: string;
 }) {
   const { t } = useTranslation();
-  const changed = changedSettings(config, read.settings);
+  const changed = changedItems(config, read.parts);
+  const absent = partsNotHeld(read.parts);
+  const file: ClientConfiguration = { ...config, ...read.parts };
   return (
     <Stack gap="md">
       {read.company !== code && (
@@ -115,21 +195,34 @@ function Changes({
           {t('settings.file.otherCompany', { company: read.company })}
         </FormMessage>
       )}
+      {absent.length > 0 && (
+        <FormMessage kind="info">
+          {t('settings.file.notHeld', {
+            parts: absent.map((part) => partName(t, part)).join(', '),
+          })}
+        </FormMessage>
+      )}
       {changed.length === 0 ? (
         <FormMessage kind="info">{t('settings.file.same')}</FormMessage>
       ) : (
         <DataTable
           columns={[
+            { heading: t('settings.file.colPart') },
             { heading: t('settings.file.colSetting') },
             { heading: t('settings.file.colNow') },
             { heading: t('settings.file.colFile') },
           ]}
-          rows={changed.map((setting) => ({
-            key: setting,
+          rows={changed.map(({ part, item }) => ({
+            key: `${part}.${item}`,
             cells: [
-              t(FIELD_WORDS[setting]),
-              valueWords(t, setting, config),
-              valueWords(t, setting, read.settings),
+              t(part === 'settings' ? settingsGroupWord(item) : PART_WORDS[part]),
+              t(
+                part === 'settings'
+                  ? FIELD_WORDS[item as keyof TenantConfig]
+                  : ITEM_WORDS[part][item],
+              ),
+              valueWords(t, part, item, config),
+              valueWords(t, part, item, file),
             ],
           }))}
         />
@@ -138,14 +231,14 @@ function Changes({
   );
 }
 
-/** A client's stored settings as a JSON file, to download or to copy, named for the client's code; and, from a PC's width, a file chosen to read: what is wrong with it, or what it would change. The form holds the file and its read. */
+/** A client's configuration (its settings, the groups shown, its sign-in methods and its staff record's items) as a JSON file, to download or to copy, named for the client's code; and, from a PC's width, a file chosen to read: what is wrong with it, or what it would change. The form holds the file and its read. */
 export function SettingsFile({
   config,
   code,
   read,
   onChoose,
 }: {
-  config: TenantConfig;
+  config: ClientConfiguration;
   code: string;
   read: ChosenRead | null;
   onChoose: (file: File | null) => void;
