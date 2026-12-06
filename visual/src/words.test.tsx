@@ -331,8 +331,9 @@ const PROOF: Record<string, (w: (typeof DICTIONARIES)['en']) => string> = {
   // the button of the check exists only once Close the day was pressed
   'office-reconcile:reconcile-4-check': (w) => `button: ${w.reconcile.closeConfirm}`,
   'office-reconcile:reconcile-5-closed': (w) => `status: ${w.reconcile.closedNow}`,
+  // the closed day's line sits in the driver's record card, a titled section (a region)
   'office-reconcile:reconcile-6-yesterday': (w) =>
-    `main: ${w.reconcile.dayClosedGap.replace('{{gap}}', w.reconcile.gapShort.replace('{{amount}}', moneyIn(w, 20_000)))}`,
+    `region: ${w.reconcile.dayClosedGap.replace('{{gap}}', w.reconcile.gapShort.replace('{{amount}}', moneyIn(w, 20_000)))}`,
   'office-reconcile:reconcile-7-moved': (w) => `alert: ${w.reconcile.moved}`,
   'office-reconcile:reconcile-8-failed': (w) => `alert: ${w.reconcile.failed}`,
 };
