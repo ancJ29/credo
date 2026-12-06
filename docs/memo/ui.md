@@ -170,15 +170,15 @@ rather than decided at boot, because the predicate reads the router's location.
   else is one entry of React and Mantine, about 1,010 kB raw when it was last measured (open item
   555). **The console's code, its routes and its words are all in the entry file a client's phone
   downloads on first load** — grep the entry for `/operator/clients` and it is there.
-- _What the code says about itself:_ `ui/vite.config.ts`'s comment names the split and raises the
-  warning limit past the entry, and "one bundle" is a fair description of the apps and not of the
+- _What the code says about itself:_ `ui/vite.config.ts`'s comment names the split and sets the
+  1,000 kB warning limit that the entry is already past, and "one bundle" is a fair description of the apps and not of the
   files: a build emits an entry and the chunks above. The number of files and their sizes are read
   from a build (`pnpm --filter @credo/ui build`), never from this page.
 - _The rule:_ split off a page that is heavy or that a client never opens: the gallery, the scan
   page and the spreadsheet readers, each by its own dynamic import. The console's pages stay in the entry, since
   the predicate reads the router and an operator's address is the same app.
-- _Hazard no gate catches:_ nothing fails when the entry passes the warning limit, because the limit
-  was raised above it. _Trigger:_ the entry reaching 1,000 kB, when the build starts warning again: it has (open item 555).
+- _Hazard no gate catches:_ nothing fails when the entry passes the warning limit, because a build warns and a warning fails
+  nothing. _Trigger:_ the entry reaching 1,000 kB, when the build starts warning: it has (open item 555).
 
 ## The operator's address is matched exactly, and a near miss is a client's app
 
