@@ -248,7 +248,7 @@ describe('Gallery', () => {
         rule.says.startsWith('Every look a screen needs is a part in the gallery first'),
       )!.followed,
     ).toEqual({ item: 704 });
-    expect(plate.getAllByText('Not yet: open item 704 moves it.')).toHaveLength(1);
+    expect(plate.getAllByText(/Not yet: open item 704 moves it\.$/)).toHaveLength(1);
   });
 
   it('7: an address that names no part says so beside the list and draws no part', () => {
@@ -1794,6 +1794,9 @@ describe('Gallery', () => {
       expect(onPhone.getByRole('button', { name: en.person.stopEdit })).toBeDefined();
       expect(onPhone.getByRole('button', { name: en.person.photoChange })).toBeDefined();
       expect(onPhone.getByTestId('save-bar')).toBeDefined();
+      fireEvent.click(onPhone.getByRole('button', { name: en.person.stopEdit }));
+      expect(onPhone.queryByTestId('save-bar')).toBeNull();
+      expect(onPhone.getByRole('button', { name: en.person.edit })).toBeDefined();
     });
 
     it('locked on a phone draws the lock’s chip and the unlock alone, with no pencil', () => {
