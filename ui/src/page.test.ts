@@ -59,7 +59,7 @@ describe('a read that is read again', () => {
       createElement(QueryClientProvider, { client }, children);
     const page = { onSignedOut: vi.fn(), onForbidden: vi.fn() };
     const hook = renderHook(() => useLoad(['k'], load, page), { wrapper });
-    return { client, hook };
+    return { client, hook, page };
   };
 
   it('A second read that fails keeps the first data and says the check failed', async () => {
@@ -74,24 +74,66 @@ describe('a read that is read again', () => {
     expect(hook.result.current.data).toBe('first');
   });
 
-  it('A first read that fails fails, and a refused second read fails too', async () => {
+  it('A first read that fails fails', async () => {
     const bad = setup(vi.fn().mockRejectedValue(new ApiError(503)));
     await waitFor(() => expect(bad.hook.result.current.status).toBe('failed'));
     expect(bad.hook.result.current.checkFailed).toBe(false);
-
-    const load = vi.fn().mockResolvedValueOnce('first').mockRejectedValue(new ApiError(403));
-    const { client, hook } = setup(load);
-    await waitFor(() => expect(hook.result.current.status).toBe('ready'));
-    await act(() => client.refetchQueries({ queryKey: ['k'] }));
-    await waitFor(() => expect(hook.result.current.status).toBe('failed'));
-    expect(hook.result.current.data).toBeNull();
   });
+
+  it.each([401, 403])(
+    'a refused second read (%i) fails too, and signs out or asks who one is',
+    async (status) => {
+      const load = vi.fn().mockResolvedValueOnce('first').mockRejectedValue(new ApiError(status));
+      const { client, hook, page } = setup(load);
+      await waitFor(() => expect(hook.result.current.status).toBe('ready'));
+      await act(() => client.refetchQueries({ queryKey: ['k'] }));
+      await waitFor(() => expect(hook.result.current.status).toBe('failed'));
+      expect(hook.result.current.data).toBeNull();
+      expect(status === 401 ? page.onSignedOut : page.onForbidden).toHaveBeenCalledOnce();
+    },
+  );
 
   it('put keeps a record under the read’s own key', async () => {
     const { client, hook } = setup(vi.fn().mockResolvedValue('first'));
     await waitFor(() => expect(hook.result.current.status).toBe('ready'));
-    act(() => hook.result.current.put('written'));
+    await act(async () => {
+      hook.result.current.put('written');
+      await Promise.resolve();
+    });
     expect(client.getQueryData(['k'])).toBe('written');
     await waitFor(() => expect(hook.result.current.data).toBe('written'));
+  });
+
+  it('put wins over a read asked before it that answers after it', async () => {
+    let answer: (value: string) => void = () => {};
+    const load = vi
+      .fn()
+      .mockResolvedValueOnce('waiting')
+      .mockImplementationOnce(() => new Promise<string>((resolve) => (answer = resolve)));
+    const { client, hook } = setup(load);
+    await waitFor(() => expect(hook.result.current.status).toBe('ready'));
+    const again = act(() => client.refetchQueries({ queryKey: ['k'] }));
+    await waitFor(() => expect(load).toHaveBeenCalledTimes(2));
+
+    await act(async () => {
+      hook.result.current.put('sent');
+      await Promise.resolve();
+    });
+    await act(async () => {
+      answer('waiting');
+      await Promise.resolve();
+    });
+    await again;
+    expect(client.getQueryData(['k'])).toBe('sent');
+    await waitFor(() => expect(hook.result.current.data).toBe('sent'));
+  });
+
+  it('reload reads again as a first visit', async () => {
+    const load = vi.fn().mockResolvedValueOnce('first').mockResolvedValue('second');
+    const { hook } = setup(load);
+    await waitFor(() => expect(hook.result.current.status).toBe('ready'));
+    expect(hook.result.current.data).toBe('first');
+    act(() => hook.result.current.reload());
+    await waitFor(() => expect(hook.result.current.data).toBe('second'));
   });
 });

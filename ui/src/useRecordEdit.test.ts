@@ -101,21 +101,28 @@ describe('a record page’s edit', () => {
   });
 
   it('a failure keeps what was typed, a 403 is forbidden and a 400 is refused where asked', async () => {
-    const { hook } = setup(one, { refusedOn400: true });
+    const { hook } = setup(one, { editing: true, refusedOn400: true });
+    const formKey = hook.result.current.formKey;
     const fails = (status: number) => () => Promise.reject(new ApiError(status));
     const put = vi.fn();
     await act(async () => {
       await hook.result.current.save(fails(500), { put });
     });
     expect(hook.result.current.outcome).toBe('failed');
+    expect(hook.result.current.formKey).toBe(formKey);
+    expect(hook.result.current.editing).toBe(true);
     await act(async () => {
       await hook.result.current.save(fails(403), { put });
     });
     expect(hook.result.current.outcome).toBe('forbidden');
+    expect(hook.result.current.formKey).toBe(formKey);
+    expect(hook.result.current.editing).toBe(true);
     await act(async () => {
       await hook.result.current.save(fails(400), { put });
     });
     expect(hook.result.current.outcome).toBe('refused');
+    expect(hook.result.current.formKey).toBe(formKey);
+    expect(hook.result.current.editing).toBe(true);
     expect(put).not.toHaveBeenCalled();
   });
 
