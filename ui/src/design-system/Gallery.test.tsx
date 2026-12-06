@@ -290,6 +290,105 @@ describe('Gallery', () => {
     30_000,
   );
 
+  /** The props a part's source types inline, `export function <name>({ ... }: { ... })`: the typed block, comments and all, as the entries' props lines read it. */
+  const typedBlock = (text: string, name: string) => {
+    const at = text.indexOf(`export function ${name}(`);
+    return /export function \w+\(\{[\s\S]*?\}: \{([\s\S]*?)\}\) \{/.exec(text.slice(at))?.[1];
+  };
+
+  /** The names of the props in a typed block, the ones at its top level, read past its comments and nested types. */
+  const propNames = (typed: string) => {
+    const bare = typed
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .replace(/\/\/[^\n]*/g, '')
+      .replace(/=>/g, '=:');
+    const names: string[] = [];
+    let depth = 0;
+    let chunk = '';
+    const close = () => {
+      const name = /^\s*(\w+\??)\s*:/.exec(chunk)?.[1];
+      if (name !== undefined) names.push(name);
+      chunk = '';
+    };
+    for (const char of bare) {
+      if ('{[(<'.includes(char)) depth += 1;
+      if ('}])>'.includes(char)) depth -= 1;
+      if (depth === 0 && (char === ';' || char === '\n')) close();
+      else chunk += char;
+    }
+    close();
+    return names;
+  };
+
+  /** What `held` lacks of `typed` and what it has besides. */
+  const differs = (held: string[], typed: string[]) => ({
+    missing: typed.filter((name) => !held.includes(name)),
+    extra: held.filter((name) => !typed.includes(name)),
+  });
+
+  it('8: the prop reader finds the top-level names, past comments and nested types', () => {
+    expect(
+      propNames(`
+        /** A doc: with a colon. */
+        a: string;
+        b?: { c: number; d: string };
+        e:
+          | 'x'
+          | 'y';
+        f: (g: number) => void;
+        h: Array<{ i: string }>;
+      `),
+    ).toEqual(['a', 'b?', 'e', 'f', 'h']);
+  });
+
+  /** A part of the contracts: the file that holds it, from the components' sources or the page parts'. */
+  const sourceOf = (part: string) => {
+    const path = Object.keys(SOURCES).find((each) => each.endsWith(`/${part}.tsx`));
+    if (path) return String(SOURCES[path]);
+    const own = Object.keys(PARTS).find((each) =>
+      new RegExp(`export function ${part}\\(`).test(String(PARTS[each])),
+    );
+    return own ? String(PARTS[own]) : undefined;
+  };
+
+  it.each(GUIDELINE.contracts.map((contract) => [contract.part] as const))(
+    '8: what %s’s contract takes from a screen are its part’s props',
+    (part) => {
+      const text = sourceOf(part);
+      expect(text, `${part}: a file`).toBeDefined();
+      const typed = typedBlock(text!, part);
+      expect(typed, `${part}: props typed inline`).toBeDefined();
+      const takes = GUIDELINE.contracts.find((contract) => contract.part === part)!.takes;
+      expect(
+        differs(
+          takes.map(({ prop }) => prop),
+          propNames(typed!).map((name) => name.replace('?', '')),
+        ),
+        part,
+      ).toEqual({ missing: [], extra: [] });
+    },
+  );
+
+  it.each([
+    'BrandPreview',
+    'DetailColumns',
+    'FieldPair',
+    'IconPreview',
+    'IdentityFields',
+    'ListTable',
+    'PageShell',
+    'PictureField',
+  ])('8: the entry of %s names its file’s props, as they are typed', (name) => {
+    const line = ENTRIES.find((entry) => entry.name === name)!.props;
+    expect(
+      differs(
+        propNames(line.replaceAll(' · ', ';')),
+        propNames(typedBlock(sourceOf(name)!, name)!),
+      ),
+      name,
+    ).toEqual({ missing: [], extra: [] });
+  });
+
   it('9: on a part of two states or more “One at a time” shows one state and a row to pick another; a part of one state has no switch; another part opens on all states', async () => {
     open(`${BASE}/organisms/door-card`);
 

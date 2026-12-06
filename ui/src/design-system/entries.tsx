@@ -892,7 +892,7 @@ export const ENTRIES: Entry[] = [
     kind: 'Lists',
     description:
       'A kind’s records as a table: its headings, a row each, the name linking to the record, the price at the right.',
-    props: 'kind: customers | products · shown: ColumnKey[] · rows: Shown[] · language',
+    props: 'kind: customers | products · shown: ColumnKey[] · rows: Shown[] · language: Language',
     useWhen: ['A page lists the records of a kind, one row each.'],
     dontUseWhen: [
       'A few facts about one record: that is DetailField’s.',
@@ -1154,7 +1154,7 @@ export const ENTRIES: Entry[] = [
     description:
       'A block titled Preview that shows a company header and the title of its sign-in card in the colour given, with the logo on the card, the logos of the header (which chooses between them as the app header does), the formatted name and the description where given, before anything is saved; both pictures are hidden from a reader and take no focus, only the title and two captions are read.',
     props:
-      'name: string · logo?: string · headerLogo?: string · headerLogoOnColour?: string · formatted?: string · description?: string · brand: string · whiteHeader?: boolean',
+      'name: string · logo?: string · headerLogo?: string · headerLogoOnColour?: string · formatted?: string · description?: string · brand: string · whiteHeader?: boolean · changed?: { name?: boolean · description?: boolean }',
     useWhen: ['A page sets a company look and shows it before the save, beside its fields.'],
     dontUseWhen: [
       'The real header or a real door: those are Shell and DoorCard, which the app draws.',
@@ -1181,7 +1181,7 @@ export const ENTRIES: Entry[] = [
     description:
       'The fields of the Identity block: the company name, the name with formatting typed as HTML with its hint and a preview of it as the company draws it, and the short description for the sign-in card; each is told what was typed.',
     props:
-      "name: string · formattedName: string · description: string · onChange: (field: 'name' | 'formattedName' | 'description', value: string) => void",
+      "name: string · formattedName: string · description: string · changed?: { name?: boolean · formattedName?: boolean · description?: boolean } · foldOpen?: boolean · onChange: (field: 'name' | 'formattedName' | 'description', value: string) => void",
     useWhen: ['A page sets the company name, its formatted name and its description in one block.'],
     dontUseWhen: ['The picture of the header and the card: that is BrandPreview’s.'],
     instead: 'BrandPreview',
