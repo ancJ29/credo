@@ -203,7 +203,7 @@ repo.
 
 **C10 · The next route added to `bff/src/routes/staff.ts` or `bff/src/routes/orders.ts` goes in its own module**, as the
 five smaller modules already do. `[next copy · reader]` *Why:* `bff/src/routes/staff.ts`'s
-`registerStaffRoutes` calls six named groups (the largest, `registerStaffChanges`, is 242 lines) and
+`registerStaffRoutes` calls seven named groups (the largest, `registerStaffChanges`, is about 250 lines) and
 `bff/src/routes/orders.ts`'s `registerOrderRoutes` calls three (the largest, `registerOrderBook`, is
 221), split 2026-11-18. Each file is still the length of one read or more, so a new kind of record
 still gets its own module.
@@ -303,8 +303,8 @@ screen's markup by hand names that screen, and a test holds the two together, so
 nothing red.
 
 **C21 · A behaviour gets an option of its own name; it is never inferred from another.** `[next copy · reader]`
-`scripts/src/stack.ts` fills 30 more people whenever `localSignIns` is set, so a caller that wants local sign-ins gets
-38 people unasked.
+`scripts/src/stack.ts`'s `moreDemoPeople` fills 30 more people by its own name and is never read from `localSignIns`,
+so a caller that wants local sign-ins gets no people unasked.
 
 ## History of this file
 

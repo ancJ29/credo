@@ -6,7 +6,14 @@ import { type ReactNode, useState } from 'react';
 import { GUIDELINE, type Contract, type PartState } from './guideline';
 import { followedWords, heldWords } from './Charter';
 import classes from './Gallery.module.css';
-import { IconKey, IconLock, IconPower, IconSettings, IconUsers } from '@tabler/icons-react';
+import {
+  IconKey,
+  IconLock,
+  IconPlus,
+  IconPower,
+  IconSettings,
+  IconUsers,
+} from '@tabler/icons-react';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { ActionMenu } from '../components/atoms/ActionMenu';
 import { CheckList } from '../components/atoms/CheckList';
@@ -87,13 +94,16 @@ export function ContractPanel({ contract, built }: { contract: Contract; built?:
   );
 }
 
+/** The states drawn in a phone's frame: the part's own look there is the point. */
+const PHONE_STATES = new Set(['On a phone', 'Wide, on a phone']);
+
 /** The plates of a part to come, one for each state its contract names, drawn by `draw`. */
 const platesOf = (part: string, draw: (state: PartState) => ReactNode) =>
   contractOf(part)!.states.map((state) => ({
     name: state.name,
     node: draw(state),
     // A state named "On a phone" is framed at the phone's width, the cause fixed once.
-    ...(state.name === 'On a phone' ? { phone: true as const } : {}),
+    ...(PHONE_STATES.has(state.name) ? { phone: true as const } : {}),
   }));
 
 /** The words a message kind or a page state is drawn with, in the picked language: the dictionary's where a screen says them, else the samples'. */
@@ -105,6 +115,7 @@ function useStateWords() {
       Forbidden: t('forbidden.text'),
       Nothing: t('nothing.text'),
       Empty: t('staff.empty'),
+      Failed: t('common.loadFailed'),
     };
     return read[name] ?? words.messages[name] ?? '';
   };
@@ -112,12 +123,24 @@ function useStateWords() {
 
 /** A form message at each kind, drawn by the part itself: the standing plate is a warning read at load, with a code above. */
 function FormMessageSample({ state: { name } }: { state: PartState }) {
+  const { t } = useTranslation();
   const words = useStateWords();
   return (
     <Stack w={394} maw="100%">
       {name === 'Standing' ? (
         <FormMessage kind="warning" standing title="ACME-01">
           {words(name)}
+        </FormMessage>
+      ) : name === 'With an act' ? (
+        <FormMessage
+          kind="error"
+          act={
+            <ActionButton meaning="other" onClick={NOTHING}>
+              {t('common.retry')}
+            </ActionButton>
+          }
+        >
+          {words('Error')}
         </FormMessage>
       ) : (
         <FormMessage kind={name.toLowerCase() as 'error'}>{words(name)}</FormMessage>
@@ -165,17 +188,36 @@ function PageStateSample({ state: { name } }: { state: PartState }) {
 /** Each state a page can be in instead of its body, at its contract's tone and role. */
 export const PageStateStates = platesOf('PageState', (state) => <PageStateSample state={state} />);
 
-/** A button at each meaning, drawn by the part itself: the page's one main action first. */
+/** A button at each meaning and look, drawn by the part itself: the page's one main action first. */
 function ActionButtonSample({ name }: { name: string }) {
   const words = SAMPLES[useLanguage()];
-  const meaning = name.toLowerCase() as 'main';
-  const label = {
-    Main: words.mainAction,
-    Other: words.otherAction,
-    Quiet: words.quietAction,
-    Danger: words.deleteRecord,
-  }[name as 'Main'];
-  return <ActionButton meaning={meaning}>{label}</ActionButton>;
+  const meaning =
+    (
+      {
+        Busy: 'main',
+        Disabled: 'main',
+        'Wide, on a phone': 'main',
+        'With an icon': 'other',
+      } as const
+    )[name as 'Busy'] ?? (name.toLowerCase() as 'main');
+  const label =
+    {
+      Main: words.mainAction,
+      Other: words.otherAction,
+      Quiet: words.quietAction,
+      Danger: words.deleteRecord,
+    }[name as 'Main'] ?? words.save;
+  return (
+    <ActionButton
+      meaning={meaning}
+      busy={name === 'Busy'}
+      disabled={name === 'Disabled'}
+      wide={name === 'Wide, on a phone'}
+      icon={name === 'With an icon' ? <IconPlus size={ICON_SIZES.button} /> : undefined}
+    >
+      {label}
+    </ActionButton>
+  );
 }
 
 export const ActionButtonStates = platesOf('ActionButton', ({ name }) => (
