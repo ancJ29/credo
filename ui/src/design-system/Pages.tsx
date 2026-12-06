@@ -32,6 +32,7 @@ import {
   IconPlus,
   IconQrcode,
   IconTrash,
+  IconTruck,
   IconUser,
 } from '@tabler/icons-react';
 import { useMemo, useState } from 'react';
@@ -55,8 +56,8 @@ import { StatusBadge, type Status } from '../components/atoms/StatusBadge';
 import { ActionRow } from '../components/atoms/ActionRow';
 import { CopyText } from '../components/molecules/CopyText';
 import { DataTable } from '../components/molecules/DataTable';
-import { GroupedList } from '../components/molecules/GroupedList';
 import { DetailField } from '../components/molecules/DetailField';
+import { GroupedList } from '../components/molecules/GroupedList';
 import { FormMessage } from '../components/molecules/FormMessage';
 import { Dialog } from '../components/organisms/Dialog';
 import { PageHeader } from '../components/organisms/PageHeader';
@@ -80,7 +81,7 @@ import { PictureField } from '../parts/PictureField';
 import { DetailColumns, FieldPair } from '../parts/DetailCards';
 
 import { PageShell } from '../parts/PageShell';
-import { CustomerBlock } from '../parts/OrderParts';
+import { CancelPanel, CustomerBlock, LinesTable, SendForm } from '../parts/OrderParts';
 import { OwnHead } from '../parts/OwnHead';
 import { SettingsLanding } from '../parts/SettingsLanding';
 import { BackLink } from '../components/atoms/BackLink';
@@ -1427,7 +1428,145 @@ export const RecordPageStates = [
   { name: 'On a phone', node: <RecordPage state="phone" />, phone: true as const },
   { name: 'Editing on a phone', node: <RecordPage state="phoneEditing" />, phone: true as const },
   { name: 'Locked on a phone', node: <RecordPage state="phoneLocked" />, phone: true as const },
+  ...orderStates(),
 ];
+
+/** An order as the office's page draws it on a phone, from the screen's own parts: the card (the number and its chip, the customer, no code), the quick acts (the call, and Confirm on a draft), the register's three folded rows with their grey lines, the goods by `LinesTable`, the request as one press, and the danger row last; `confirming` opens the step's dialog (the driver and the day) over a draft. */
+function OrderSample({ confirming }: { confirming: boolean }) {
+  const { t, i18n } = useTranslation();
+  const language = useLanguage();
+  const words = SAMPLES[language];
+  const money = useMoney();
+  const [asking, setAsking] = useState(confirming);
+  const [driverId, setDriverId] = useState('');
+  const [day, setDay] = useState(DAY);
+  const customer = {
+    id: 'sample',
+    code: 'KH-0001',
+    name: words.people[0].name,
+    extra: { phone: words.people[0].phone, address: words.shopAddress },
+  };
+  const lines = words.lines.map((line, index) => ({
+    productId: line.name,
+    code: `VT-000${index + 1}`,
+    name: line.name,
+    unit: { vi: 'thùng', en: 'box' }[language],
+    price: line.amount / line.quantity,
+    quantity: line.quantity,
+    amount: line.amount,
+  }));
+  const total = lines.reduce((sum, line) => sum + line.amount, 0);
+  const driver = { id: 'driver', code: 'EMP-0006', name: words.people[1].name };
+  const shown = shownDay(DAY, i18n.language as 'vi' | 'en');
+  const state: Status = confirming ? 'draft' : 'confirmed';
+  const quick: QuickAct[] = [
+    {
+      key: 'call',
+      label: t('staff.call'),
+      icon: <IconPhone size={ICON_SIZES.button} />,
+      href: `tel:${words.people[0].phone.replace(/\s/g, '')}`,
+    },
+    ...(confirming
+      ? [
+          {
+            key: 'confirm',
+            label: t('orders.confirm'),
+            icon: <IconTruck size={ICON_SIZES.button} />,
+            onClick: () => setAsking(true),
+          },
+        ]
+      : []),
+  ];
+  return (
+    <Stack p="md">
+      <PageShell
+        title={t('orders.orderTitle', { number: 'DH-0001' })}
+        recordStatus={state}
+        back={{ href: '#', children: t('orders.back') }}
+        card={{ words: customer.name, parent: t('nav.orders') }}
+        status="ready"
+      >
+        <QuickActs label={t('orders.acts')} acts={quick} />
+        <RecordSections editing={false} nothing={t('person.nothingYet')}>
+          <SectionCard fold title={t('orders.details')} line={shown}>
+            <DetailField label={t('orders.day')} value={shown} />
+            <CustomerBlock customer={customer} />
+          </SectionCard>
+          <SectionCard
+            fold
+            title={t('orders.lines')}
+            line={t('orders.linesHeld', { count: lines.length, total: money(total) })}
+          >
+            <LinesTable lines={lines} total={total} />
+          </SectionCard>
+          <SectionCard
+            fold
+            title={t('orders.sentTitle')}
+            line={confirming ? t('orders.noRequest') : t('orders.byDriver', { name: driver.name })}
+          >
+            {confirming ? (
+              <Text c="dimmed">{t('orders.noRequest')}</Text>
+            ) : (
+              <GroupedList
+                groups={[
+                  {
+                    key: 'request',
+                    rows: [
+                      {
+                        key: NUMBER,
+                        name: `${NUMBER} · ${driver.name}`,
+                        line: t('orders.forDay', { day: shown }),
+                        onOpen: NOTHING,
+                      },
+                    ],
+                  },
+                ]}
+              />
+            )}
+          </SectionCard>
+        </RecordSections>
+        <CancelPanel
+          title={t('orders.cancelOrder')}
+          text={t('orders.cancelOrderText')}
+          confirm={t('orders.cancelOrderConfirm', { number: 'DH-0001' })}
+          busy={false}
+          onCancel={NOTHING}
+        />
+        {asking && (
+          <Dialog
+            opened
+            onClose={() => setAsking(false)}
+            title={t('orders.confirm')}
+            acts={{
+              main: {
+                label: t('orders.confirmSubmit'),
+                onClick: () => setAsking(false),
+                disabled: driverId === '',
+              },
+            }}
+          >
+            <SendForm
+              drivers={[driver]}
+              driverId={driverId}
+              day={day}
+              minDay={DAY}
+              onDriver={setDriverId}
+              onDay={setDay}
+            />
+          </Dialog>
+        )}
+      </PageShell>
+    </Stack>
+  );
+}
+
+/** The order's states on a phone: an order read, and the step that confirms a draft asked in its dialog. */
+function orderStates() {
+  return [
+    { name: 'An order on a phone', node: <OrderSample confirming={false} />, phone: true as const },
+    { name: 'Confirming on a phone', node: <OrderSample confirming />, phone: true as const },
+  ];
+}
 
 /** The settings page as the company's own draws it: four titled blocks (the name with its formatted name and description, the two logos from the photos, each with its choose and remove, the palette, the colour and the three switches, the languages) beside a preview of the header and the sign-in card, which comes first on a phone; `saved` says so by the title, `refused` says why above them and under the logo. */
 function SettingsPage({ state }: { state: 'basics' | 'saved' | 'refused' | 'formatted' }) {
