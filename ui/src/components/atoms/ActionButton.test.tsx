@@ -110,6 +110,8 @@ describe('ActionButton', () => {
       'icon:content',
       'label:content',
       'wide:meaning',
+      'describedBy:content',
+      'visibleFrom:meaning',
     ]);
   });
 
