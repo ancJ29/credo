@@ -297,7 +297,7 @@ function linesOf(part: Entry): string[] {
     ...part.useWhen,
     ...part.dontUseWhen,
     ...(part.mustHave ?? []),
-    part.props,
+    part.props ?? part.drawnFrom?.join(' · ') ?? '',
     ...(contract === undefined
       ? []
       : [
