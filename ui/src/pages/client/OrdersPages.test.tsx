@@ -119,7 +119,7 @@ describe('the orders list', () => {
 
     await userEvent.click(screen.getByRole('button', { name: words.orders.earlier }));
 
-    await waitFor(() => expect(drawn.api.listOrders).toHaveBeenCalledTimes(3));
+    await waitFor(() => expect(drawn.api.listOrders).toHaveBeenCalledTimes(2));
     expect(drawn.api.listOrders).toHaveBeenCalledWith(
       addDays(DEMO_TODAY, -13),
       addDays(DEMO_TODAY, -7),
@@ -256,7 +256,7 @@ describe('the orders list on a phone', () => {
 
     await userEvent.click(screen.getByRole('button', { name: words.orders.earlier }));
 
-    await waitFor(() => expect(drawn.api.listOrders).toHaveBeenCalledTimes(3));
+    await waitFor(() => expect(drawn.api.listOrders).toHaveBeenCalledTimes(2));
     await waitFor(() =>
       expect(screen.getAllByRole('heading', { level: 3 }).length).toBe(before + 1),
     );

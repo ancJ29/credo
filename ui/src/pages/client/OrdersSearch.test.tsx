@@ -10,7 +10,7 @@ import { pagerWords } from '../../../tests/pager';
 import { draw } from '../../../tests/render';
 import { atWidth, hideByWidthNow } from '../../../tests/width';
 import { DICTIONARIES } from '../../i18n';
-import { createListKeep, type ListKeep } from '../../listKeep';
+import { createListKeep, forgetLists, type ListKeep } from '../../listKeep';
 import { sceneParts } from '../../scene';
 import { OrdersPage } from './OrdersPage';
 
@@ -43,20 +43,23 @@ type Fixture = {
   older?: boolean;
   lists?: ListKeep;
   as?: typeof root;
+  /** The weeks before today are read once this is resolved. */
+  gate?: Promise<void>;
 };
 
 /** The orders page as the app routes it at `path`, over the week `fixture` says. */
-function drawn(path: string, { clones, none, older, lists, as = root }: Fixture = {}) {
+function drawn(path: string, { clones, none, older, lists, as = root, gate }: Fixture = {}) {
   const { api, shrink } = sceneParts({ language: 'en' });
   const original = api.listOrders.bind(api);
   const listOrders = vi.spyOn(api, 'listOrders').mockImplementation(async (from, to) => {
     if (none) return [];
     if (to !== DEMO_TODAY) {
+      await gate;
       return older
         ? [
             {
               ...draft,
-              id: '00000000-0000-4000-8000-000000000999',
+              id: `00000000-0000-4000-8000-${to.replaceAll('-', '').padStart(12, '0')}`,
               number: 'DH-00099',
               day: to,
               customer: { ...draft.customer, code: 'KH-099', name: 'Khách cũ' },
@@ -224,7 +227,7 @@ describe('the orders’ search and pages', () => {
     expect(earlier()).toBeTruthy();
     // a search reads the weeks shown: the week before's order is found once that week is shown
     await user.click(earlier()!);
-    await waitFor(() => expect(listOrders).toHaveBeenCalledTimes(3));
+    await waitFor(() => expect(listOrders).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(numbers()).toEqual(['DH-00099']));
     expect(readable(address())).toBe('?{"q":"khach cu"}');
     expect(listOrders).toHaveBeenLastCalledWith(addDays(DEMO_TODAY, -13), addDays(DEMO_TODAY, -7));
@@ -373,5 +376,91 @@ describe('the orders’ search and pages', () => {
     expect(screen.getByRole('heading', { level: 2, name: words.nav.orders })).toBeTruthy();
     expect(screen.getByRole('link', { name: words.orders.new })).toBeTruthy();
     expect(earlier()).toBeTruthy();
+  });
+
+  it('earlier twice, away and back: the three weeks are shown with the old order in them; a new sign-in shows one week', async () => {
+    const store = new Map<string, string>();
+    const keeping = (person: string) =>
+      createListKeep(
+        {
+          getItem: (key) => store.get(key) ?? null,
+          setItem: (key, value) => void store.set(key, value),
+          removeItem: (key) => void store.delete(key),
+        },
+        () => 1000,
+        { ...scope, person },
+      );
+    atWidth('rows');
+    const first = drawn('/orders', { older: true, lists: keeping('root') });
+    await screen.findByText('DH-00016');
+    await user.click(earlier()!);
+    await waitFor(() => expect(numbers()).toContain('DH-00099'));
+    await user.click(earlier()!);
+    await waitFor(() =>
+      expect(numbers().filter((number) => number === 'DH-00099')).toHaveLength(2),
+    );
+    first.unmount();
+
+    // back from an order: the list opens as it was left
+    const back = drawn('/orders', { older: true, lists: keeping('root') });
+    await screen.findByText('DH-00016');
+    await waitFor(() =>
+      expect(numbers().filter((number) => number === 'DH-00099')).toHaveLength(2),
+    );
+    expect(back.listOrders).toHaveBeenCalledTimes(3);
+    back.unmount();
+
+    // a person who signs in newly (their keep forgotten) sees one week
+    forgetLists(
+      {
+        getItem: (key) => store.get(key) ?? null,
+        setItem: (key, value) => void store.set(key, value),
+        removeItem: (key) => void store.delete(key),
+      },
+      { ...scope, person: 'root' },
+    );
+    const fresh = drawn('/orders', { older: true, lists: keeping('root') });
+    await screen.findByText('DH-00016');
+    expect(numbers()).not.toContain('DH-00099');
+    expect(fresh.listOrders).toHaveBeenCalledTimes(1);
+  });
+
+  it('a week kept that is unreadable or beyond reach shows one week', async () => {
+    for (const weeks of [0, 1.5, 'x', 53]) {
+      const lists = createListKeep(
+        {
+          getItem: (key) =>
+            key === 'credo.list.minh-phat.root.orderWeeks'
+              ? JSON.stringify({ at: 1000, state: { weeks } })
+              : null,
+          setItem: () => {},
+          removeItem: () => {},
+        },
+        () => 1000,
+        scope,
+      );
+      atWidth('rows');
+      const { listOrders, unmount } = drawn('/orders', { lists });
+      await screen.findByText('DH-00016');
+      expect(listOrders).toHaveBeenCalledTimes(1);
+      unmount();
+    }
+  });
+
+  it('the list stays drawn while the week before is read, and the week’s rows are added under it', async () => {
+    let release = () => {};
+    const gate = new Promise<void>((done) => {
+      release = done;
+    });
+    atWidth('rows');
+    drawn('/orders', { older: true, gate });
+    await screen.findByText('DH-00016');
+    // the first week's own read is held only for the weeks before: wait for the table
+    const before = numbers();
+    await user.click(earlier()!);
+    expect(numbers()).toEqual(before);
+    expect(screen.queryByRole('progressbar')).toBeNull();
+    release();
+    await waitFor(() => expect(numbers()).toEqual([...before, 'DH-00099']));
   });
 });
