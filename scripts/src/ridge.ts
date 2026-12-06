@@ -31,7 +31,7 @@ export type RidgeIo = {
   show: (line: string) => void;
   err: (line: string) => void;
   fetch?: typeof fetch;
-  /** The clock `root-password` reads the time from; the real one when none. */
+  /** The clock `root-password`, `untenant` and `clear-checks` read the time from; the real one when none. */
   now?: () => number;
   /** Everything on the standard input, which `root-password` reads the new password from. */
   stdin?: () => Promise<string>;

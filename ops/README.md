@@ -484,7 +484,7 @@ in the credo root's `logs/`.
 
 What each log's last lines read:
 
-- The destroy's log has `== verdict: ridge is destroyed, ci.yml are off`, then
+- The destroy's log has `== verdict: ridge is destroyed, ci.yml is off`, then
   `== CLOSING, in plain words:` with the two commands above, and ends `== exit 0`. With no stack and no box
   it reads `== verdict: ridge's stack and box were already gone, so nothing was destroyed by this run, and no workflow was changed`.
 - The remake's log ends `== ridge is remade from main and checked. It is empty: it holds no operator and no demo copy.`,

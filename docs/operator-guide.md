@@ -333,7 +333,7 @@ cd "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/main" 
 About 5 minutes. It lists what it found and what will go, prints the way back, and then asks you to type
 `ridge`. Anything else stops it with nothing changed. Once you type it, it switches off the workflow
 that reaches ridge (`ci`, never `walks`), deletes everything of ridge's one piece at a time and
-reads each back as gone. The log's verdict is `== verdict: ridge is destroyed, ci.yml are off`,
+reads each back as gone. The log's verdict is `== verdict: ridge is destroyed, ci.yml is off`,
 and it ends `== exit 0`. If it stops part-way, run the same block again: it looks again and skips what is
 gone.
 

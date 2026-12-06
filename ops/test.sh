@@ -2439,7 +2439,7 @@ refuses "  a toolchain key that names another Bruno than the install line is ref
 sed 's/-bruno-4\.2\.0$//' "$WORKFLOW" >"$WORK/wf-nobrunokey.yml"
 refuses "  and one that leaves Bruno out of the key is refused" "the toolchain key's Bruno version '' is not the install line's '4.2.0'" cache_guards "$WORK/wf-nobrunokey.yml"
 
-echo "== the paths a push deploys on, read from ci.yml (the release compares them; a line it cannot read stops it, nothing written)"
+echo "== the paths a push deploys on, read from ci.yml (every guarded script's tree check compares them through main_synced; a line it cannot read stops it, nothing written)"
 CI_YML=$REPO_DIR/.github/workflows/ci.yml
 check "the real ci.yml's push trigger reads as its 18 lines, a trailing /** dropped, the password file's negation an exclusion" "18 services/c-storage :(exclude)ops/site-password.sha256 walk .github/workflows/ci.yml" \
   "$(push_paths "$CI_YML" | wc -l | tr -d ' ') $(push_paths "$CI_YML" | sed -n '1p;10p;18p;4p' | tr '\n' ' ' | sed 's/ $//')"
