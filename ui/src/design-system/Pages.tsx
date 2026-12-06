@@ -1,5 +1,4 @@
 import {
-  Anchor,
   Checkbox,
   ColorInput,
   FileInput,
@@ -72,6 +71,7 @@ import { PictureField } from '../parts/PictureField';
 import { DetailColumns, FieldPair } from '../parts/DetailCards';
 
 import { PageShell } from '../parts/PageShell';
+import { CustomerBlock } from '../parts/OrderParts';
 import { OwnHead } from '../parts/OwnHead';
 import { SettingsLanding } from '../parts/SettingsLanding';
 import { BackLink } from '../components/atoms/BackLink';
@@ -165,15 +165,14 @@ function Request({ step }: { step: Step }) {
         {step === 'delivered' && <FormMessage kind="success">{t('myDeliveries.done')}</FormMessage>}
         <Panel>
           <Text>{t('orders.forDay', { day: shownDay(DAY, i18n.language as 'vi' | 'en') })}</Text>
-          <Stack gap={4}>
-            <Text {...TYPE.bodyStrong}>{words.people[0].name}</Text>
-            <Text>
-              <Anchor href={`tel:${words.phone.replace(/\s/g, '')}`}>
-                {t('myDeliveries.call', { phone: words.phone })}
-              </Anchor>
-            </Text>
-            <Text>{t('orders.address', { address: words.shopAddress })}</Text>
-          </Stack>
+          <CustomerBlock
+            customer={{
+              id: 'sample',
+              code: 'KH-0001',
+              name: words.people[0].name,
+              extra: { phone: words.phone, address: words.shopAddress },
+            }}
+          />
         </Panel>
         <RecordLines
           headings={{

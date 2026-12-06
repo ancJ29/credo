@@ -1262,7 +1262,6 @@ export const vi: Dictionary = {
     total: 'Tổng tiền',
     stateHeading: 'Trạng thái',
     driver: 'Tài xế',
-    phone: 'Điện thoại: {{phone}}',
     address: 'Địa chỉ: {{address}}',
     details: 'Chi tiết đơn hàng',
     chooseCustomer: 'Chọn khách hàng',
@@ -1332,7 +1331,6 @@ export const vi: Dictionary = {
   myDeliveries: {
     forDay: 'Đơn hàng cần giao ngày {{day}}',
     none: 'Hôm nay bạn không có đơn giao nào.',
-    call: 'Gọi điện: {{phone}}',
     cancelled: 'Đơn giao này đã bị hủy từ văn phòng điều phối. Vui lòng không giao hàng.',
     done: 'Đã hoàn thành giao hàng. Cảm ơn bạn!',
     photoField: 'Ảnh xác nhận giao hàng',

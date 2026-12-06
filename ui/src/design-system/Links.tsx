@@ -27,7 +27,7 @@ function PhoneLink() {
   const { phone } = SAMPLES[useLanguage()];
   return (
     <Text>
-      <Anchor href={`tel:${phone.replace(/\s/g, '')}`}>{t('myDeliveries.call', { phone })}</Anchor>
+      <Anchor href={`tel:${phone.replace(/\s/g, '')}`}>{t('phone.call', { phone })}</Anchor>
     </Text>
   );
 }

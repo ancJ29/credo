@@ -1,4 +1,4 @@
-import { type DeliveryRequest, type OrderLine, phoneShown } from '@credo/shared';
+import type { DeliveryRequest, OrderLine } from '@credo/shared';
 import { Image, Paper, Select, Stack, Text, TextInput, Title } from '@mantine/core';
 import { ActionRow } from '../components/atoms/ActionRow';
 import { ActionButton } from '../components/atoms/ActionButton';
@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { Loaded } from '../frame/Loaded';
 import { type PageProps, useLoad } from '../page';
 import { TYPE } from '../design-system/tokens';
+import { PhoneText } from '../components/molecules/PhoneText';
 import { FormMessage } from '../components/molecules/FormMessage';
 import { numberOf, priceOf, useMoney } from '../number';
 import { RecordLines } from '../components/organisms/RecordLines';
@@ -23,7 +24,7 @@ export function CustomerBlock({ customer }: { customer: DeliveryRequest['custome
     <Stack gap={2}>
       <Text {...TYPE.bodyStrong}>{customer.name}</Text>
       <Text {...TYPE.caption}>{customer.code}</Text>
-      {phone !== '' && <Text size="sm">{t('orders.phone', { phone: phoneShown(phone) })}</Text>}
+      {phone !== '' && <PhoneText phone={phone} />}
       {address !== '' && <Text size="sm">{t('orders.address', { address })}</Text>}
     </Stack>
   );
