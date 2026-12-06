@@ -133,7 +133,7 @@ The Slack steps are by hand, in [`ops/README.md`](../ops/README.md), "The watch"
 cd "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/main" && CREDO_SLACK_WORKSPACE_ID=<workspace id> CREDO_SLACK_CHANNEL_ID=<channel id> bash ops/stack.sh env ridge --plan
 ```
 
-You will see the change: a topic, four alarms, a channel and its role added, nothing changed or removed.
+You will see the change: a topic, its alarms ([the watch](../ops/README.md#the-watch)), a channel and its role added, nothing changed or removed.
 Then the same without `--plan`; its log ends `== exit 0` and its outputs read `Watch = alarms reach Slack`.
 
 ### Production's first environment
@@ -382,7 +382,10 @@ cd "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/main" 
 
 About 15 minutes, five steps: the stack, the release, the app, the check, then the two workflows switched
 back on and read back active. Near its end it reads `== ridge is remade from main and checked. It is empty: it holds no operator and no demo copy.` and then `== green`. If a step is red it says `== stopped at step`
-and which one, the workflows stay off, and the remedy is to run the same block again.
+and which one, the workflows stay off, and the remedy is to run the same block again. Where ridge had a domain, the
+block is run with `CREDO_DOMAIN` and `CREDO_CERTIFICATE_ARN` in its environment, and on a new box the check stays red until the
+photo store's file is written: both are in [the runbook, "Ridge down and back"](../ops/README.md#ridge-down-and-back) and
+[the photo store's file](../ops/README.md#the-photo-stores-file).
 
 Ridge is empty now, and its address may be a new one: a link you kept to the old address, and every old
 passkey, no longer works. Then [make the first operator](#make-the-first-operator-on-ridge), [remake the six
