@@ -239,8 +239,8 @@ function SettingsFileForm({ api, client, first, onSignedOut }: FormProps) {
   const refusedKeys = merged?.refusedKeys ?? [];
   const against = picturesAgainst(file?.pictures, client.code, docs.settings, sources);
   const problems = [
-    ...(merged?.heldTwice ?? []).map(({ part, name }) => ({
-      kind: 'storedTwice' as const,
+    ...(merged?.heldTwice ?? []).map(({ part, name, inFile }) => ({
+      kind: inFile ? ('storedTwice' as const) : ('heldTwice' as const),
       part,
       name,
     })),

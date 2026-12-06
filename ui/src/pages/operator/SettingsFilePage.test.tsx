@@ -1490,7 +1490,7 @@ describe('a client’s settings as a file, for the operator', () => {
       customFields: Array.from({ length: count }, (_, at) => ({ ...SIZE, key: `own${at}` })),
     });
 
-    it('A file whose unit matches a name the client holds twice is refused before Save, naming the part and the name; a name it does not carry is not', async () => {
+    it('A file whose unit matches a name the client holds twice is refused before Save, naming the part and the name, and one the file does not carry is refused in words that do not say the file names it', async () => {
       holding(twiceKho);
       await screen.findByRole('heading', { level: 2 });
 
@@ -1510,6 +1510,29 @@ describe('a client’s settings as a file, for the operator', () => {
       ).toBeTruthy();
       expect(screen.queryByRole('table')).toBeNull();
       expect(bar()).toBeNull();
+
+      // A file of other departments: the company's duplicate is still a problem before Save, worded without the file naming it.
+      await choose(
+        textFile(settingsFileOf({ departments: [{ name: 'Xe', permissions: {} }] }, DEMO_CODE)),
+      );
+
+      expect(
+        await screen.findByText(
+          file.heldTwice.replace('{{part}}', words.setup.departments).replace('{{name}}', 'Kho'),
+        ),
+      ).toBeTruthy();
+      expect(
+        screen.queryByText(
+          file.storedTwice.replace('{{part}}', words.setup.departments).replace('{{name}}', 'Kho'),
+        ),
+      ).toBeNull();
+      expect(screen.queryByRole('table')).toBeNull();
+      expect(bar()).toBeNull();
+    });
+
+    it('A company with no name held twice saves a file of departments as before', async () => {
+      holding((setup) => setup);
+      await screen.findByRole('heading', { level: 2 });
 
       await choose(
         textFile(settingsFileOf({ departments: [{ name: 'Xe', permissions: {} }] }, DEMO_CODE)),
