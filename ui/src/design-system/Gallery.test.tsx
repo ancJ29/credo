@@ -242,6 +242,13 @@ describe('Gallery', () => {
     expect(unmet.length).toBeGreaterThan(0);
     expect(plate.getAllByText(/The app follows it\.$/)).toHaveLength(rules.length - unmet.length);
     expect(plate.getAllByText(/Not yet: open item \d+ moves it\.$/)).toHaveLength(unmet.length);
+    // The gallery-first rule is followed only partly: open item 704 moves the rest.
+    expect(
+      rules.find((rule) =>
+        rule.says.startsWith('Every look a screen needs is a part in the gallery first'),
+      )!.followed,
+    ).toEqual({ item: 704 });
+    expect(plate.getAllByText(/Not yet: open item 704 moves it\.$/)).toHaveLength(1);
   });
 
   it('7: an address that names no part says so beside the list and draws no part', () => {
@@ -290,6 +297,119 @@ describe('Gallery', () => {
     30_000,
   );
 
+  /** The props a part's source types inline, `export function <name>({ ... }: { ... })`: the typed block, comments and all, as the entries' props lines read it. */
+  const typedBlock = (text: string, name: string) => {
+    const at = text.indexOf(`export function ${name}(`);
+    return /export function \w+\(\{[\s\S]*?\}: \{([\s\S]*?)\}\) \{/.exec(text.slice(at))?.[1];
+  };
+
+  /** The names of the props in a typed block, the ones at its top level, read past its comments and nested types. */
+  const propNames = (typed: string) => {
+    const bare = typed
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .replace(/\/\/[^\n]*/g, '')
+      .replace(/=>/g, '=:');
+    const names: string[] = [];
+    let depth = 0;
+    let chunk = '';
+    const close = () => {
+      const name = /^\s*(\w+\??)\s*:/.exec(chunk)?.[1];
+      if (name !== undefined) names.push(name);
+      chunk = '';
+    };
+    for (const char of bare) {
+      if ('{[(<'.includes(char)) depth += 1;
+      if ('}])>'.includes(char)) depth -= 1;
+      if (depth === 0 && (char === ';' || char === '\n')) close();
+      else chunk += char;
+    }
+    close();
+    return names;
+  };
+
+  /** What `held` lacks of `typed` and what it has besides. */
+  const differs = (held: string[], typed: string[]) => ({
+    missing: typed.filter((name) => !held.includes(name)),
+    extra: held.filter((name) => !typed.includes(name)),
+  });
+
+  it('8: the prop reader finds the top-level names, past comments and nested types', () => {
+    expect(
+      propNames(`
+        /** A doc: with a colon. */
+        a: string;
+        b?: { c: number; d: string };
+        e:
+          | 'x'
+          | 'y';
+        f: (g: number) => void;
+        h: Array<{ i: string }>;
+      `),
+    ).toEqual(['a', 'b?', 'e', 'f', 'h']);
+  });
+
+  /** A part of the contracts: the file that holds it, from the components' sources or the page parts'. */
+  const sourceOf = (part: string) => {
+    const path = Object.keys(SOURCES).find((each) => each.endsWith(`/${part}.tsx`));
+    if (path) return String(SOURCES[path]);
+    const own = Object.keys(PARTS).find((each) =>
+      new RegExp(`export function ${part}\\(`).test(String(PARTS[each])),
+    );
+    return own ? String(PARTS[own]) : undefined;
+  };
+
+  it.each(GUIDELINE.contracts.map((contract) => [contract.part] as const))(
+    '8: what %s’s contract takes from a screen are its part’s props',
+    (part) => {
+      const text = sourceOf(part);
+      expect(text, `${part}: a file`).toBeDefined();
+      const typed = typedBlock(text!, part);
+      expect(typed, `${part}: props typed inline`).toBeDefined();
+      const takes = GUIDELINE.contracts.find((contract) => contract.part === part)!.takes;
+      expect(
+        differs(
+          takes.map(({ prop }) => prop),
+          propNames(typed!).map((name) => name.replace('?', '')),
+        ),
+        part,
+      ).toEqual({ missing: [], extra: [] });
+    },
+  );
+
+  it.each([
+    'BrandPreview',
+    'DetailColumns',
+    'FieldPair',
+    'IconPreview',
+    'IdentityFields',
+    'ListTable',
+    'PageShell',
+    'PictureField',
+  ])('8: the entry of %s names its file’s props, as they are typed', (name) => {
+    const line = ENTRIES.find((entry) => entry.name === name)!.props;
+    expect(
+      differs(
+        propNames(line.replaceAll(' · ', ';')),
+        propNames(typedBlock(sourceOf(name)!, name)!),
+      ),
+      name,
+    ).toEqual({ missing: [], extra: [] });
+  });
+
+  it.each([
+    ['atoms/person-avatar', 'On a phone'],
+    ['atoms/value-badge', 'On a phone'],
+    ['organisms/page-tabs', 'On a phone'],
+    ['molecules/detail-field', 'On a phone'],
+    ['atoms/record-code', 'On a phone'],
+    ['atoms/field-label', 'On a phone'],
+  ])('4: the entry %s draws one state in the phone’s frame', (path, state) => {
+    open(`${BASE}/${path}`);
+    expect(stateNames()).toContain(state);
+    expect(part().getByTitle(`${state}, at the phone’s width`)).toBeDefined();
+    expect(stateNames().filter((name) => name === state)).toHaveLength(1);
+  });
+
   it('9: on a part of two states or more “One at a time” shows one state and a row to pick another; a part of one state has no switch; another part opens on all states', async () => {
     open(`${BASE}/organisms/door-card`);
 
@@ -314,7 +434,7 @@ describe('Gallery', () => {
       'With a way back, on a phone',
     ]);
 
-    await user.click(list().getByRole('link', { name: 'FieldLabel' }));
+    await user.click(list().getByRole('link', { name: 'BackLink' }));
     expect(screen.queryByRole('button', { name: 'One at a time' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Side by side' })).toBeNull();
   });
@@ -1178,7 +1298,7 @@ describe('Gallery', () => {
   it('the page tabs draw the person’s four tabs and a press moves the selection', async () => {
     const { vi: words } = DICTIONARIES;
     open(`${BASE}/organisms/page-tabs`);
-    expect(stateNames()).toEqual(['First open', 'Another open']);
+    expect(stateNames()).toEqual(['First open', 'Another open', 'On a phone']);
     const first = within(part().getByRole('figure', { name: 'First open' }));
     expect(first.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
       words.person.tab.profile,
@@ -1223,6 +1343,7 @@ describe('Gallery', () => {
     expect(stateNames()).toEqual([
       'With a value, and with none',
       'With a mark',
+      'On a phone',
       'With its own act',
       'With its own act, on a phone',
     ]);
@@ -1556,7 +1677,16 @@ describe('Gallery', () => {
       return entry;
     };
 
-    it('is a kind of page whose four states read first, edit in place, show a lost save and fit a phone', () => {
+    const phoneFrame = (title: string) => {
+      const frame = part().getByTitle<HTMLIFrameElement>(`${title}, at the phone’s width`);
+      atWidth('phone');
+      act(() => {
+        fireEvent.load(frame);
+      });
+      return within(frame.contentDocument!.body);
+    };
+
+    it('is a kind of page whose six states read first, edit in place, show a lost save and fit a phone', () => {
       const entry = ENTRIES.find((each) => each.name === 'The record page')!;
       expect(entry.kind).toBe(KIND_OF_PAGE);
       expect(entry.mustHave).toHaveLength(6);
@@ -1565,11 +1695,15 @@ describe('Gallery', () => {
         'Editing with the bar',
         'A save that lost',
         'On a phone',
+        'Editing on a phone',
+        'Locked on a phone',
       ]);
       expect(entry.states.map((state) => 'phone' in state && state.phone)).toEqual([
         false,
         false,
         false,
+        true,
+        true,
         true,
       ]);
     });
@@ -1622,11 +1756,56 @@ describe('Gallery', () => {
       expect(read.queryByRole('menuitem')).toBeNull();
     });
 
-    it('draws another tab as a placeholder panel', () => {
+    it('on a phone draws each tab from its part: the sign-in’s act at its row’s end, a permission’s source, a day’s heading', () => {
+      openRecordPage();
+      const onPhone = phoneFrame('On a phone');
+      fireEvent.click(onPhone.getByRole('tab', { name: en.person.tab.signIn }));
+      expect(onPhone.getByRole('button', { name: en.person.openCode })).toBeDefined();
+      expect(onPhone.getByRole('button', { name: en.person.emailChange })).toBeDefined();
+      expect(onPhone.getByText(en.person.passkeysTitle)).toBeDefined();
+      fireEvent.click(onPhone.getByRole('tab', { name: en.person.tab.permissions }));
+      expect(onPhone.getByText(en.person.permissionsIntro)).toBeDefined();
+      fireEvent.click(
+        onPhone.getByRole('button', { name: new RegExp(`^${en.permissions.area.staff}`) }),
+      );
+      expect(
+        onPhone.getAllByText(
+          en.permissions.fromDepartment.replace('{{name}}', SAMPLES.en.departmentValue),
+          { exact: false },
+        ).length,
+      ).toBeGreaterThan(0);
+      fireEvent.click(onPhone.getByRole('tab', { name: en.person.tab.history }));
+      expect(onPhone.getAllByRole('heading', { name: '14/02/2027' }).length).toBeGreaterThan(0);
+    });
+
+    it('on a PC draws the tabs’ panels from the same parts: no act on the code, a day’s heading', () => {
       openRecordPage();
       const read = figure('Read first');
+      fireEvent.click(read.getByRole('tab', { name: en.person.tab.signIn }));
+      expect(read.queryByRole('button', { name: en.person.openCode })).toBeNull();
       fireEvent.click(read.getByRole('tab', { name: en.person.tab.history }));
-      expect(read.getByText(en.person.tab.history, { selector: 'p' })).toBeDefined();
+      expect(read.getAllByRole('heading', { name: '14/02/2027' }).length).toBeGreaterThan(0);
+    });
+
+    it('editing on a phone opens every section with no arrow, with Cancel, the camera and the save bar', () => {
+      openRecordPage();
+      const onPhone = phoneFrame('Editing on a phone');
+      expect(onPhone.queryAllByRole('button', { expanded: false })).toHaveLength(0);
+      expect(onPhone.getByRole('button', { name: en.person.stopEdit })).toBeDefined();
+      expect(onPhone.getByRole('button', { name: en.person.photoChange })).toBeDefined();
+      expect(onPhone.getByTestId('save-bar')).toBeDefined();
+      fireEvent.click(onPhone.getByRole('button', { name: en.person.stopEdit }));
+      expect(onPhone.queryByTestId('save-bar')).toBeNull();
+      expect(onPhone.getByRole('button', { name: en.person.edit })).toBeDefined();
+    });
+
+    it('locked on a phone draws the lock’s chip and the unlock alone, with no pencil', () => {
+      openRecordPage();
+      const onPhone = phoneFrame('Locked on a phone');
+      expect(onPhone.getByText(en.staff.chipInactive)).toBeDefined();
+      expect(onPhone.getByRole('button', { name: en.person.switchOn })).toBeDefined();
+      expect(onPhone.queryByRole('button', { name: en.person.edit })).toBeNull();
+      expect(onPhone.queryByRole('button', { name: en.person.openQr })).toBeNull();
     });
 
     it('on a phone draws the title row’s way back, the row of acts and the tabs', () => {
@@ -3770,7 +3949,13 @@ describe('Gallery', () => {
   it('the avatar and the group’s note draw each state, at both places, in the picked language', () => {
     const plate = (name: string) => within(part().getByRole('figure', { name }));
     open(`${BASE}/atoms/person-avatar`);
-    expect(stateNames()).toEqual(['A photo', 'One letter', 'A name of one word', 'A camera']);
+    expect(stateNames()).toEqual([
+      'A photo',
+      'One letter',
+      'A name of one word',
+      'A camera',
+      'On a phone',
+    ]);
     const photo = plate('A photo');
     expect(photo.getAllByRole('img', { hidden: true })).toHaveLength(3);
     expect(photo.queryByRole('button')).toBeNull();

@@ -281,7 +281,7 @@ export const GUIDELINE: {
         says: 'Every look a screen needs is a part in the gallery first, with its entry, even at its first use, and the screen draws that part; it never copies another screen’s drawing. A part that is not a look (it decides nothing of Mantine’s) is not made one.',
         why: 'The human’s answer of 2026-11-29: a part made at its first use cost one deletion in eight hours, while a page built under the rule of three was copied from another screen and drifted. The rule of three is dropped.',
         heldBy: 'review',
-        followed: 'yes',
+        followed: { item: 704 },
       },
       {
         says: 'The app is light only, whatever the device asks.',
@@ -667,6 +667,16 @@ export const GUIDELINE: {
           is: 'meaning',
           line: 'That it takes the width of its block, as a phone’s sheet draws its buttons.',
         },
+        {
+          prop: 'describedBy',
+          is: 'content',
+          line: 'The id of the words that describe it, which a reader of the screen hears after its name.',
+        },
+        {
+          prop: 'visibleFrom',
+          is: 'meaning',
+          line: 'The width from which it is drawn (a tablet’s, or a PC’s); a narrower screen never shows it.',
+        },
       ],
       decides: [
         {
@@ -783,6 +793,16 @@ export const GUIDELINE: {
           line: 'The words that mark the record, after the title; none draws none.',
         },
         {
+          prop: 'actsBeside',
+          is: 'meaning',
+          line: 'Whether, on a phone, the acts stand on the title’s line where the words fit whole, and under it only where they do not.',
+        },
+        {
+          prop: 'phoneAct',
+          is: 'content',
+          line: 'The page’s main act on a phone: the accent icon at the title row’s end, drawn once.',
+        },
+        {
           prop: 'head',
           is: 'content',
           line: 'A phone’s own title row, drawn in place of the way back and the heading (a list’s ListHead); none draws them.',
@@ -842,6 +862,26 @@ export const GUIDELINE: {
           prop: 'lead',
           is: 'content',
           line: 'A record’s picture, before the title: a person’s avatar; none draws none.',
+        },
+        {
+          prop: 'actsBeside',
+          is: 'meaning',
+          line: 'Whether, on a phone, the acts stand on the title’s line where the words fit whole, and under it only where they do not.',
+        },
+        {
+          prop: 'back',
+          is: 'content',
+          line: 'The way back to where the person came from: its address and its words; on a phone the chevron and the parent’s name in the one title row.',
+        },
+        {
+          prop: 'phoneAct',
+          is: 'content',
+          line: 'The page’s main act on a phone: the accent icon at the title row’s end, drawn once.',
+        },
+        {
+          prop: 'titleless',
+          is: 'meaning',
+          line: 'That the title is already drawn (a phone’s title row), so the heading leaves it out.',
         },
         {
           prop: 'tags',
@@ -919,6 +959,36 @@ export const GUIDELINE: {
           line: 'Whether it sits inside a frame already (a fold): it is then drawn plain at every width, so the frames are not nested.',
         },
         {
+          prop: 'collapsible',
+          is: 'meaning',
+          line: 'Whether, on a phone, its title row is a press of 44 px that opens and closes what it holds, closed when the page opens.',
+        },
+        {
+          prop: 'open',
+          is: 'meaning',
+          line: 'Whether it is held open while the record is edited, drawn as a plain title with no arrow.',
+        },
+        {
+          prop: 'startOpen',
+          is: 'meaning',
+          line: 'That it is drawn open at first as a fold that can be closed: the sections a save changed.',
+        },
+        {
+          prop: 'summary',
+          is: 'content',
+          line: 'The grey line under a folded title, of what it holds.',
+        },
+        {
+          prop: 'summaryEmpty',
+          is: 'meaning',
+          line: 'That the summary says nothing is held: drawn in italic.',
+        },
+        {
+          prop: 'bare',
+          is: 'meaning',
+          line: 'That it is drawn with no title and no fold, open, where the tab already names it.',
+        },
+        {
           prop: 'fold',
           is: 'meaning',
           line: 'That it is a record’s register row on a phone, folded as `RecordSections` says once for the page: the section’s id, or `true` for none.',
@@ -978,6 +1048,11 @@ export const GUIDELINE: {
           prop: 'rows',
           is: 'content',
           line: 'The record’s dangerous acts: for each, its title, the line that says what it does, the icon of its button and what the button does.',
+        },
+        {
+          prop: 'collapsible',
+          is: 'meaning',
+          line: 'Whether, on a phone, the zone is the page’s last row, its title in red words, folded when the page opens.',
         },
       ],
       decides: [
@@ -1078,6 +1153,11 @@ export const GUIDELINE: {
           is: 'content',
           line: 'The short line under the name on the card; none draws none.',
         },
+        {
+          prop: 'changed',
+          is: 'meaning',
+          line: 'The name or the description of the card that changed and is not saved yet: outlined.',
+        },
         { prop: 'brand', is: 'content', line: 'The brand colour the two pictures wear.' },
         { prop: 'whiteHeader', is: 'meaning', line: 'Whether the header is drawn white.' },
       ],
@@ -1158,6 +1238,16 @@ export const GUIDELINE: {
         { prop: 'name', is: 'content', line: 'The company’s name as typed.' },
         { prop: 'formattedName', is: 'content', line: 'The name with formatting as typed, HTML.' },
         { prop: 'description', is: 'content', line: 'The short description as typed.' },
+        {
+          prop: 'changed',
+          is: 'meaning',
+          line: 'The fields that differ from what is saved: each carries the mark “Edited”.',
+        },
+        {
+          prop: 'foldOpen',
+          is: 'meaning',
+          line: 'Whether the formatted name’s fold is drawn already open, as the walk opens it before typing there.',
+        },
         { prop: 'onChange', is: 'content', line: 'The act of each typed change, with its field.' },
       ],
       decides: [
@@ -1249,6 +1339,11 @@ export const GUIDELINE: {
           prop: 'label',
           is: 'content',
           line: 'The full words a reader of the screen hears as its name, where the words drawn are short.',
+        },
+        {
+          prop: 'onClick',
+          is: 'content',
+          line: 'What it does when pressed, before the move: it may stop the move to ask first.',
         },
         {
           prop: 'tall',
@@ -1767,6 +1862,11 @@ export const GUIDELINE: {
           line: 'The acts: each its words, its icon, what it does and whether it is a danger.',
         },
         {
+          prop: 'describedBy',
+          is: 'content',
+          line: 'The id of the words that describe the button, which a reader of the screen hears after its name.',
+        },
+        {
           prop: 'opened',
           is: 'meaning',
           line: 'Whether the menu is open, where the parent holds it (so it stays open when the parent draws another form); none lets the menu hold itself.',
@@ -1829,6 +1929,10 @@ export const GUIDELINE: {
       states: [
         { name: 'First open', line: 'The first tab marked, its panel under the line.' },
         { name: 'Another open', line: 'A later tab marked, its panel under the line.' },
+        {
+          name: 'On a phone',
+          line: 'The tab names scroll across the phone’s width; the chosen one is marked.',
+        },
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/components/organisms/PageTabs.test.tsx' },
@@ -1837,11 +1941,6 @@ export const GUIDELINE: {
     {
       part: 'SaveBar',
       takes: [
-        {
-          prop: 'subject',
-          is: 'content',
-          line: 'Whose changes these are: a group’s or a person’s name.',
-        },
         {
           prop: 'fields',
           is: 'content',
@@ -1910,6 +2009,11 @@ export const GUIDELINE: {
           prop: 'sheet',
           is: 'meaning',
           line: 'Whether, on a phone, it is a bottom sheet as tall as what it holds rather than the whole screen.',
+        },
+        {
+          prop: 'hold',
+          is: 'meaning',
+          line: 'Whether it stays until an act is taken: no close, no click outside, no escape.',
         },
         {
           prop: 'children',
@@ -2164,6 +2268,10 @@ export const GUIDELINE: {
       states: [
         { name: 'A value', line: 'A department and a position, each in its own tone.' },
         { name: 'The palette', line: 'Every tone of the palette side by side.' },
+        {
+          name: 'On a phone',
+          line: 'The badges on their own line under the words they belong to, as a record’s card draws them.',
+        },
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: 'review',
@@ -2229,6 +2337,10 @@ export const GUIDELINE: {
           line: 'The first letter of that word on a tone, at each place.',
         },
         { name: 'A camera', line: 'The photo with the camera at its corner, a press changing it.' },
+        {
+          name: 'On a phone',
+          line: 'The portrait of a person’s page at the phone’s width: its 3×4 tile, smaller than a PC’s.',
+        },
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/components/atoms/PersonAvatar.test.tsx' },
@@ -2359,6 +2471,10 @@ export const GUIDELINE: {
       states: [
         { name: 'A link', line: 'The code as a link.' },
         { name: 'The code alone', line: 'The code as text.' },
+        {
+          name: 'On a phone',
+          line: 'The code in the code face with no link: the row it sits in is the press.',
+        },
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/components/atoms/RecordCode.test.tsx' },
@@ -2378,6 +2494,11 @@ export const GUIDELINE: {
           prop: 'href',
           is: 'content',
           line: 'An address outside the app, as a phone call’s `tel:`: it is then a link.',
+        },
+        {
+          prop: 'describedBy',
+          is: 'content',
+          line: 'The id of the words that describe it, which a reader of the screen hears after its name.',
         },
         {
           prop: 'framed',
@@ -2696,7 +2817,13 @@ export const GUIDELINE: {
         },
       ],
       fixes: ['Its element: a span, so it sits inside a line.'],
-      states: [{ name: 'Phone', line: 'A label over a field or a value.' }],
+      states: [
+        { name: 'A label', line: 'A label over a field or a value.' },
+        {
+          name: 'On a phone',
+          line: 'The label grey at 14 px in sentence case, at the phone’s width.',
+        },
+      ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/design-system/guideline.test.ts' },
       followed: 'yes',
@@ -2856,6 +2983,11 @@ export const GUIDELINE: {
           prop: 'description',
           is: 'content',
           line: 'The short line under the name; none draws none.',
+        },
+        {
+          prop: 'changed',
+          is: 'meaning',
+          line: 'The name or the description that changed and is not saved yet: outlined.',
         },
       ],
       decides: [
@@ -3031,6 +3163,11 @@ export const GUIDELINE: {
           line: 'A word beside the value in a meaning, warning or danger: a licence’s days left.',
         },
         {
+          prop: 'badge',
+          is: 'meaning',
+          line: 'That the value is a value of a record (a department, a position, a choice): drawn as its badge.',
+        },
+        {
           prop: 'children',
           is: 'content',
           line: 'A value that is a part of its own, in place of the text: a phone with its call button.',
@@ -3054,6 +3191,7 @@ export const GUIDELINE: {
           name: 'With its own act, on a phone',
           line: 'The field and a quiet button in one row, the act at its end.',
         },
+        { name: 'On a phone', line: 'The label grey at 14 px over the value dark at 16 px.' },
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/design-system/guideline.test.ts' },
@@ -3171,6 +3309,11 @@ export const GUIDELINE: {
           prop: 'description',
           is: 'content',
           line: 'The short line under the name in the band; none draws none.',
+        },
+        {
+          prop: 'changed',
+          is: 'meaning',
+          line: 'The name or the description that changed and is not saved yet: outlined.',
         },
         { prop: 'children', is: 'content', line: 'What the card holds.' },
       ],
@@ -3822,6 +3965,11 @@ export const GUIDELINE: {
           prop: 'focused',
           is: 'meaning',
           line: 'Whether the box takes the keyboard as it appears: where a press opened it.',
+        },
+        {
+          prop: 'clear',
+          is: 'content',
+          line: 'The words of a small x at the end that empties the box while it holds words; none draws none.',
         },
         { prop: 'className', is: 'content', line: 'The screen’s own place for the box.' },
         { prop: 'flex', is: 'content', line: 'Its share of the row it stands in.' },

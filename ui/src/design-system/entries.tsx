@@ -892,7 +892,7 @@ export const ENTRIES: Entry[] = [
     kind: 'Lists',
     description:
       'A kind’s records as a table: its headings, a row each, the name linking to the record, the price at the right.',
-    props: 'kind: customers | products · shown: ColumnKey[] · rows: Shown[] · language',
+    props: 'kind: customers | products · shown: ColumnKey[] · rows: Shown[] · language: Language',
     useWhen: ['A page lists the records of a kind, one row each.'],
     dontUseWhen: [
       'A few facts about one record: that is DetailField’s.',
@@ -973,7 +973,7 @@ export const ENTRIES: Entry[] = [
       'The phone’s width: the page is drawn at 390 px, in a frame whose breakpoints are the phone’s.',
       'One main press a state, under what it acts on, the other under it.',
       'The money to collect in bold under the goods.',
-      'Every press at least 36 px tall, as ActionButton’s small size stands.',
+      'Every press at least 44 × 44 px, as the theme makes every press below 1200.',
     ],
     states: PhonePageStates,
   },
@@ -1101,9 +1101,9 @@ export const ENTRIES: Entry[] = [
     kind: KIND_OF_PAGE,
     name: 'The record page',
     description:
-      'One record read first, as a staff member’s page: a header with the picture, the name, its tag and chip and one line of who it is, the record’s acts beside it, one main, and tabs for what is not the profile. The main act turns the profile’s values into boxes in place, and a bar at the foot counts the changes; a save that lost shows what the others saved, under each field. Drawn from parts only.',
+      'One record read first, as a staff member’s page: a head with the picture, the name and one line of who it is with its badges, the record’s acts beside it from 768, one main; on a phone the card under a title row, the acts in one row of quick acts, no chip but a lock’s; and tabs for what is not the profile. The main act turns the profile’s values into boxes in place, and a bar at the foot counts the changes; a save that lost shows what the others saved, under each field. Drawn from parts only.',
     props:
-      'PageHeader · PageTabs · SectionCard · DetailField · TextInput · SaveBar · FormMessage · ActionButton · ActionMenu · TitleRow · QuickActs',
+      'PageShell · RecordActs · QuickActs · PageTabs · RecordSections · SectionCard · DetailField · PersonPermissions · PasskeysPanel · ActList · DangerZone · SaveBar · SaveMessage · PersonAvatar · TextInput',
     useWhen: [
       'You are about to build the page of one record that people read far more than they change.',
       'You need a record whose edit stays on its page, with its changes counted.',
@@ -1115,10 +1115,10 @@ export const ENTRIES: Entry[] = [
     instead: 'The form page',
     mustHave: [
       'The record read first, its values as text and not as boxes.',
-      'The record’s acts beside its title, one main.',
+      'The record’s acts beside its title from 768, one main; on a phone the pencil in the title row, the rest in one row of quick acts.',
       'Tabs for what is not the profile; a tab reads when it opens.',
       'Editing in place with the save bar, which counts the changes.',
-      'On a phone: one title row with the way back and the edit as its pencil, one row of acts, and plain sections under small grey capitals.',
+      'On a phone, the card and the register: the title row with the way back and the pencil over the record’s card (its picture, its name, the code in the code face, the badges on their own line, no chip but a lock’s), then under the tabs one ruled register in sentence case, each section folded at first with a grey line of what it holds, all open while editing, the danger zone its last row in red words.',
       'A conflict shows the newer values under their fields.',
     ],
     states: RecordPageStates,
@@ -1154,7 +1154,7 @@ export const ENTRIES: Entry[] = [
     description:
       'A block titled Preview that shows a company header and the title of its sign-in card in the colour given, with the logo on the card, the logos of the header (which chooses between them as the app header does), the formatted name and the description where given, before anything is saved; both pictures are hidden from a reader and take no focus, only the title and two captions are read.',
     props:
-      'name: string · logo?: string · headerLogo?: string · headerLogoOnColour?: string · formatted?: string · description?: string · brand: string · whiteHeader?: boolean',
+      'name: string · logo?: string · headerLogo?: string · headerLogoOnColour?: string · formatted?: string · description?: string · brand: string · whiteHeader?: boolean · changed?: { name?: boolean · description?: boolean }',
     useWhen: ['A page sets a company look and shows it before the save, beside its fields.'],
     dontUseWhen: [
       'The real header or a real door: those are Shell and DoorCard, which the app draws.',
@@ -1181,7 +1181,7 @@ export const ENTRIES: Entry[] = [
     description:
       'The fields of the Identity block: the company name, the name with formatting typed as HTML with its hint and a preview of it as the company draws it, and the short description for the sign-in card; each is told what was typed.',
     props:
-      "name: string · formattedName: string · description: string · onChange: (field: 'name' | 'formattedName' | 'description', value: string) => void",
+      "name: string · formattedName: string · description: string · changed?: { name?: boolean · formattedName?: boolean · description?: boolean } · foldOpen?: boolean · onChange: (field: 'name' | 'formattedName' | 'description', value: string) => void",
     useWhen: ['A page sets the company name, its formatted name and its description in one block.'],
     dontUseWhen: ['The picture of the header and the card: that is BrandPreview’s.'],
     instead: 'BrandPreview',
@@ -1219,7 +1219,10 @@ export const ENTRIES: Entry[] = [
       "A page's title: that is PageHeader's.",
     ],
     instead: 'SectionTitle',
-    states: [{ name: 'Phone', node: <FieldLabelSample /> }],
+    states: [
+      { name: 'A label', node: <FieldLabelSample /> },
+      { name: 'On a phone', node: <FieldLabelSample />, phone: true as const },
+    ],
   },
   {
     group: 'Atoms',
@@ -1524,6 +1527,11 @@ export const ENTRIES: Entry[] = [
     states: [
       { name: 'A link', node: <RecordCode code="DH-00012" to="/orders/2027-02-13/1" /> },
       { name: 'The code alone', node: <RecordCode code="DH-00012" /> },
+      {
+        name: 'On a phone',
+        node: <RecordCode code="DH-00012" />,
+        phone: true as const,
+      },
     ],
   },
   {
@@ -1931,6 +1939,7 @@ export const ENTRIES: Entry[] = [
         node: <DetailFieldSample />,
       },
       { name: 'With a mark', node: <DetailFieldMarkSample /> },
+      { name: 'On a phone', node: <DetailFieldSample />, phone: true as const },
       ...FieldActStates,
     ],
   },

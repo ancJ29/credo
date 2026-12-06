@@ -18,13 +18,15 @@ import {
 import {
   IconBuildingStore,
   IconFingerprint,
+  IconHistory,
   IconId,
   IconLanguage,
+  IconKey,
+  IconLockOpen,
   IconLogin,
   IconNote,
   IconPackage,
   IconPalette,
-  IconPencil,
   IconPhone,
   IconPhoto,
   IconPlus,
@@ -36,12 +38,18 @@ import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { avatarLetters, type PasskeyItem } from '@credo/shared';
 import { ActionButton } from '../components/atoms/ActionButton';
-import { ActionMenu } from '../components/atoms/ActionMenu';
 import { IconAction } from '../components/atoms/IconAction';
-import { QuickActs } from '../components/atoms/QuickActs';
-import { TitleRow } from '../components/molecules/TitleRow';
+import { QuickActs, type QuickAct } from '../components/atoms/QuickActs';
+import { ActList } from '../components/atoms/ActList';
+import { type EditAct, RecordActs } from '../components/molecules/RecordActs';
+import type { RecordCard } from '../components/organisms/PageHeader';
+import { SaveMessage } from '../components/organisms/SaveMessage';
+import { PasskeysPanel } from '../parts/SignInPanels';
+import { PersonPermissions } from '../parts/PersonPermissions';
+import { emailActKey } from '../emailAct';
+import { usePhone } from '../usePhone';
 import { PersonAvatar } from '../components/atoms/PersonAvatar';
-import { ValueLine } from '../components/atoms/ValueBadge';
+import { valueLine } from '../components/atoms/ValueBadge';
 import { MenuRow } from '../components/atoms/MenuRow';
 import { StatusBadge, type Status } from '../components/atoms/StatusBadge';
 import { ActionRow } from '../components/atoms/ActionRow';
@@ -76,7 +84,7 @@ import { OwnHead } from '../parts/OwnHead';
 import { SettingsLanding } from '../parts/SettingsLanding';
 import { BackLink } from '../components/atoms/BackLink';
 import { settingsAddress } from '../settingsGroups';
-import { SectionCard } from '../components/organisms/SectionCard';
+import { RecordSections, SectionCard } from '../components/organisms/SectionCard';
 import { drawIcon, MAX_LOGO_BYTES, pngOf, storedDeflate } from '@credo/shared';
 import { FilterBar } from './Fields';
 import { PhoneStaffList } from './PhoneParts';
@@ -88,7 +96,7 @@ import { PICTURE, PICTURE_ON_COLOUR } from './Photos';
 import { DangerZone } from '../components/organisms/DangerZone';
 import { NOTHING, SAMPLES, useLanguage } from './samples';
 import { spokenName } from '../staffNames';
-import { ICON_SIZES, TOKENS, TONES, TYPE, WEIGHTS } from './tokens';
+import { ICON_SIZES, TONES, TYPE, WEIGHTS } from './tokens';
 
 /** The day, the request and the photo the phone page's samples hold: no real person's. */
 const DAY = '2026-11-23';
@@ -1097,78 +1105,63 @@ export const ConfirmPageStates = [
   { name: 'Their removal asked', node: <PersonPasskeys asked /> },
 ];
 
-/** What a person's page shows of one person, at each state: read first, editing in place with the save bar, a save that lost (the newer values under the fields), and on a phone. */
-function RecordPage({ state }: { state: 'read' | 'editing' | 'lost' | 'phone' }) {
+/** A person's page as the screen draws it, from its own parts (the head's card and acts, the register's folds, the sign-in's value acts, the permissions with their source, the history by day): read first, editing in place with the bar, a save that lost (the newer values under the fields), on a phone, editing on a phone and a locked person on a phone. The width is the frame's own. */
+type RecordState = 'read' | 'editing' | 'lost' | 'phone' | 'phoneEditing' | 'phoneLocked';
+
+function RecordPage({ state }: { state: RecordState }) {
   const { t } = useTranslation();
   const words = SAMPLES[useLanguage()];
-  const [editing, setEditing] = useState(state !== 'read' && state !== 'phone');
-  const onPhone = state === 'phone';
+  const phone = usePhone();
+  const locked = state === 'phoneLocked';
+  const [editing, setEditing] = useState(
+    state === 'editing' || state === 'lost' || state === 'phoneEditing',
+  );
   const [tab, setTab] = useState('profile');
-  const [phone, setPhone] = useState(
-    state === 'editing' || state === 'lost' ? '0901 234 000' : words.phone,
+  const [number, setNumber] = useState(
+    state === 'editing' || state === 'lost' || state === 'phoneEditing'
+      ? '0901 234 000'
+      : words.phone,
   );
   const lost = state === 'lost';
-  const changed = phone !== words.phone;
+  const changed = number !== words.phone;
   const field = (label: string, value: string, name: string, newer?: string) =>
     editing ? (
       <TextInput
         label={label}
-        value={name === 'phone' ? phone : value}
+        value={name === 'phone' ? number : value}
         readOnly={name !== 'phone'}
         description={newer ? t('person.latest', { value: newer }) : undefined}
-        onChange={(event) => name === 'phone' && setPhone(event.currentTarget.value)}
+        onChange={(event) => name === 'phone' && setNumber(event.currentTarget.value)}
       />
     ) : (
       <DetailField label={label} value={value} />
     );
+  const dangerRows = [
+    {
+      title: t('person.delete'),
+      line: t('person.deleteLine'),
+      icon: <IconTrash size={ICON_SIZES.field} />,
+      onAct: NOTHING,
+    },
+  ];
   const profile = (
-    <Stack gap={onPhone ? 0 : 'lg'}>
+    <Stack gap="lg">
       {lost && (
-        <FormMessage
-          kind="warning"
-          act={<ActionButton meaning="other">{t('person.conflictReload')}</ActionButton>}
-        >
-          {t('person.conflict')}
-        </FormMessage>
+        <SaveMessage
+          outcome="conflict"
+          words={{
+            saved: t('person.saved'),
+            failed: t('person.saveFailed'),
+            forbidden: t('person.saveForbidden'),
+            conflict: t('person.conflict'),
+            reload: t('person.conflictReload'),
+          }}
+          onReload={NOTHING}
+        />
       )}
-      {onPhone ? (
-        <>
-          <SectionCard
-            record
-            collapsible
-            open={editing}
-            icon={<IconPhone size={14} />}
-            title={t('person.contacts')}
-            summary={phone}
-          >
-            {field(t('person.phone'), phone, 'phone')}
-          </SectionCard>
-          <SectionCard
-            record
-            collapsible
-            open={editing}
-            icon={<IconNote size={14} />}
-            title={t('person.note')}
-            summary={t('person.nothingYet')}
-            summaryEmpty
-          >
-            <DetailField label={t('person.note')} value={t('person.nothingYet')} />
-          </SectionCard>
-          <DangerZone
-            collapsible
-            rows={[
-              {
-                title: t('person.delete'),
-                line: t('person.deleteLine'),
-                icon: <IconTrash size={ICON_SIZES.field} />,
-                onAct: NOTHING,
-              },
-            ]}
-          />
-        </>
-      ) : (
-        <>
-          <SectionCard record icon={<IconUser size={14} />} title={t('person.basic')}>
+      <Stack gap={phone ? 0 : 'lg'}>
+        {(!phone || editing) && (
+          <SectionCard fold="basic" icon={<IconUser size={14} />} title={t('person.basic')}>
             <FieldPair>
               {field(t('person.name'), words.person, 'name')}
               {field(t('person.shortName'), words.shortName, 'shortName')}
@@ -1176,123 +1169,201 @@ function RecordPage({ state }: { state: 'read' | 'editing' | 'lost' | 'phone' })
               {field(t('person.department'), words.departmentValue, 'department')}
             </FieldPair>
           </SectionCard>
-          <SectionCard record icon={<IconPhone size={14} />} title={t('person.contacts')}>
-            {field(t('person.phone'), phone, 'phone', lost ? '0903 111 999' : undefined)}
-          </SectionCard>
-        </>
-      )}
+        )}
+        <SectionCard
+          fold="contacts"
+          icon={<IconPhone size={14} />}
+          title={t('person.contacts')}
+          line={number}
+        >
+          {field(t('person.phone'), number, 'phone', lost ? '0903 111 999' : undefined)}
+        </SectionCard>
+        <SectionCard fold="note" icon={<IconNote size={14} />} title={t('person.note')} line="">
+          {editing ? (
+            <TextInput aria-label={t('person.note')} value="" onChange={NOTHING} />
+          ) : (
+            <DetailField label={t('person.note')} value={t('person.nothingYet')} />
+          )}
+        </SectionCard>
+        {!editing && <DangerZone rows={dangerRows} collapsible />}
+      </Stack>
       {editing && changed && (
         <SaveBar
           fields={[t('person.phone')]}
           problem={null}
           busy={false}
           onUndo={() => {
-            setPhone(words.phone);
+            setNumber(words.phone);
             setEditing(false);
           }}
         />
       )}
     </Stack>
   );
-  const tabs = (['profile', 'signIn', 'permissions', 'history'] as const).map((value) => ({
-    value,
-    label: t(`person.tab.${value}`),
-    panel: value === 'profile' ? profile : <Text c="dimmed">{t(`person.tab.${value}`)}</Text>,
-  }));
-  const lead = (
-    <PersonAvatar name={words.person} letters={avatarLetters(words.person)} place="page" />
+  const code = !locked && phone && !editing;
+  const signIn = (
+    <Stack gap={phone ? 0 : 'lg'}>
+      <SectionCard fold bare icon={<IconLogin size={14} />} title={t('person.tab.signIn')}>
+        <DetailField
+          label={t('person.code')}
+          value={words.codeValue}
+          act={code ? { words: t('person.openCode'), onPress: NOTHING } : undefined}
+        />
+        <DetailField
+          label={t('person.emailTitle')}
+          value={words.email}
+          act={{ words: t(emailActKey(words.email)), onPress: NOTHING }}
+        />
+        <Text {...TYPE.caption}>
+          {t('person.signInReadyEmail', { code: words.codeValue, email: words.email })}
+        </Text>
+      </SectionCard>
+      <PasskeysPanel held={2} />
+    </Stack>
   );
-  // On a phone: one title row (the way back, the edit as the brand's pencil), the person under it, one row of acts.
-  if (state === 'phone') {
-    return (
-      <Stack p="md" gap="xs">
-        <TitleRow
-          back={{ to: '#', label: t('staff.back'), words: t('staff.title') }}
-          acts={
-            <IconAction
-              accent
-              label={t('person.edit')}
-              icon={<IconPencil size={ICON_SIZES.bar} />}
-              onClick={NOTHING}
-            />
-          }
-        />
-        <PageHeader
-          title={words.person}
-          lead={lead}
-          subtitle={
-            <ValueLine
-              below
-              text={
-                <>
-                  {words.shortNameTwo} ·{' '}
-                  <Text span inherit c="dimmed" style={TOKENS.codeFace}>
-                    {words.codeValue}
-                  </Text>
-                </>
-              }
-              values={[words.departmentValue, words.staffMember]}
-            />
-          }
-        />
-        <QuickActs
-          label={t('person.acts')}
-          acts={[
-            {
-              key: 'qr',
-              label: t('person.openQr'),
-              icon: <IconQrcode size={ICON_SIZES.button} />,
-              onClick: NOTHING,
-            },
-            {
-              key: 'call',
-              label: t('staff.call'),
-              icon: <IconPhone size={ICON_SIZES.button} />,
-              href: `tel:${words.phone.replace(/\s/g, '')}`,
-            },
-          ]}
-        />
-        <PageTabs tabs={tabs} value={tab} onChange={setTab} />
-      </Stack>
-    );
-  }
-  return (
-    <Stack p="md" gap="lg" maw={960}>
-      <PageHeader
-        title={words.person}
-        lead={
-          <PersonAvatar name={words.person} letters={avatarLetters(words.person)} place="page" />
-        }
-        status="active"
-        subtitle={`${words.shortNameTwo} · ${words.codeValue} · ${words.departmentValue} · ${words.phone}`}
-        actions={
-          <Group gap="xs">
-            <ActionButton
-              meaning={editing ? 'quiet' : 'main'}
-              onClick={() => setEditing((was) => !was)}
-            >
-              {t(editing ? 'person.stopEdit' : 'person.edit')}
-            </ActionButton>
-            {!editing && (
-              <ActionMenu
-                label={t('person.moreActs')}
-                acts={[{ label: t('person.openCode'), onClick: NOTHING }]}
-              />
-            )}
-          </Group>
-        }
+  const department = {
+    name: words.departmentValue,
+    layer: { 'staff.canView': true, 'orders.canView': true },
+  };
+  const permissions = (
+    <PersonPermissions
+      own={{ 'staff.canEdit': true }}
+      below={[department.layer]}
+      from={{ department, position: null }}
+      fields={editing && changed ? [t('person.phone')] : []}
+      busy={false}
+      onChange={NOTHING}
+      onUndo={NOTHING}
+      onSave={NOTHING}
+      editing={editing}
+    />
+  );
+  const history = (
+    <SectionCard fold bare icon={<IconHistory size={14} />} title={t('history.title')}>
+      <ActList
+        acts={[
+          {
+            id: 'edit',
+            kind: 'person',
+            title: t('history.did.save'),
+            changed: t('history.changed', { fields: t('person.phone') }),
+            at: '09:30',
+            day: '14/02/2027',
+          },
+          { id: 'qr', kind: 'key', title: t('history.did.qr'), at: '08:12', day: '14/02/2027' },
+          { id: 'code', kind: 'key', title: t('history.did.code'), at: '16:05', day: '13/02/2027' },
+        ]}
       />
-      <PageTabs tabs={tabs} value={tab} onChange={setTab} />
+    </SectionCard>
+  );
+  const tabs = [
+    { value: 'profile', label: t('person.tab.profile'), panel: profile },
+    { value: 'signIn', label: t('person.tab.signIn'), panel: signIn },
+    { value: 'permissions', label: t('person.tab.permissions'), panel: permissions },
+    { value: 'history', label: t('person.tab.history'), panel: history },
+  ];
+  // The acts of the head, one list: the PC's buttons (`RecordActs`) and the phone's row under the card (`QuickActs`), a locked person's unlock instead of the sign-in acts.
+  const quick: QuickAct[] = editing
+    ? []
+    : [
+        ...(locked
+          ? [
+              {
+                key: 'unlock',
+                label: t('person.switchOn'),
+                icon: <IconLockOpen size={ICON_SIZES.button} />,
+                onClick: NOTHING,
+              },
+            ]
+          : [
+              {
+                key: 'qr',
+                label: t('person.openQr'),
+                icon: <IconQrcode size={ICON_SIZES.button} />,
+                onClick: NOTHING,
+                tight: true,
+              },
+              {
+                key: 'password',
+                label: t('person.openPassword'),
+                icon: <IconKey size={ICON_SIZES.button} />,
+                onClick: NOTHING,
+                tight: true,
+              },
+            ]),
+        {
+          key: 'call',
+          label: t('staff.call'),
+          icon: <IconPhone size={ICON_SIZES.button} />,
+          href: `tel:${words.phone.replace(/\s/g, '')}`,
+          only: 'phone' as const,
+        },
+      ];
+  const edit: EditAct | undefined = locked
+    ? undefined
+    : {
+        editing,
+        edit: t('person.edit'),
+        stop: t('person.stopEdit'),
+        onEdit: () => setEditing(true),
+        onStop: () => setEditing(false),
+      };
+  const card: RecordCard = {
+    code: words.codeValue,
+    words: words.shortNameTwo,
+    values: [words.departmentValue, words.staffMember],
+    parent: t('staff.title'),
+    edit,
+  };
+  const line = valueLine(`${words.shortNameTwo} · ${words.codeValue} · ${words.phone}`, [
+    words.departmentValue,
+    words.staffMember,
+  ]);
+  return (
+    <Stack p="md" maw={960}>
+      <PageShell
+        title={words.person}
+        actions={
+          <RecordActs
+            acts={quick}
+            edit={edit}
+            menu={{
+              label: t('person.moreActs'),
+              acts: [{ label: t('person.openCode'), onClick: NOTHING }],
+            }}
+          />
+        }
+        back={{ href: '#', children: t('staff.back') }}
+        card={card}
+        recordStatus={locked ? 'inactive' : 'active'}
+        subtitle={line}
+        lead={
+          <PersonAvatar
+            name={words.person}
+            letters={avatarLetters(words.person)}
+            place="page"
+            onChange={edit && (!phone || editing) ? NOTHING : undefined}
+          />
+        }
+        status="ready"
+      >
+        {phone && quick.length > 0 && <QuickActs label={t('person.acts')} acts={quick} />}
+        <RecordSections editing={editing} nothing={t('person.nothingYet')}>
+          <PageTabs tabs={tabs} value={tab} onChange={setTab} />
+        </RecordSections>
+      </PageShell>
     </Stack>
   );
 }
 
-/** The record page's four states: read first, editing in place with the bar, a save that lost, and on a phone. */
+/** The record page's six states: read first, editing in place with the bar, a save that lost, on a phone, editing on a phone and a locked person on a phone. */
 export const RecordPageStates = [
   { name: 'Read first', node: <RecordPage state="read" /> },
   { name: 'Editing with the bar', node: <RecordPage state="editing" /> },
   { name: 'A save that lost', node: <RecordPage state="lost" /> },
   { name: 'On a phone', node: <RecordPage state="phone" />, phone: true as const },
+  { name: 'Editing on a phone', node: <RecordPage state="phoneEditing" />, phone: true as const },
+  { name: 'Locked on a phone', node: <RecordPage state="phoneLocked" />, phone: true as const },
 ];
 
 /** The settings page as the company's own draws it: four titled blocks (the name with its formatted name and description, the two logos from the photos, each with its choose and remove, the palette, the colour and the three switches, the languages) beside a preview of the header and the sign-in card, which comes first on a phone; `saved` says so by the title, `refused` says why above them and under the logo. */
