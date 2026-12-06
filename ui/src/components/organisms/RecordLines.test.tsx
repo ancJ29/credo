@@ -51,11 +51,19 @@ describe('RecordLines', () => {
     expect(within(rows[2]).getByText('Total').getAttribute('style')).toContain('font-weight');
   });
 
-  it('on a phone keeps a long name whole', () => {
+  it('on a phone gives the name’s element no truncate, no line clamp and no ellipsis (the look is the pins’ and the walk’s)', () => {
     atWidth('phone');
     draw(<RecordLines headings={headings} lines={lines} total={total} />);
 
-    expect(screen.getByText(LONG).textContent).toBe(LONG);
+    const row = screen.getAllByRole('listitem')[1];
+    for (
+      let el: Element | null = screen.getByText(LONG);
+      el && el !== row.parentElement;
+      el = el.parentElement
+    ) {
+      const read = `${el.getAttribute('class') ?? ''} ${el.getAttribute('style') ?? ''}`;
+      expect(read).not.toMatch(/truncate|clamp|ellipsis|nowrap/i);
+    }
   });
 
   it('from 768 draws the table under its headings with the total line last', () => {
