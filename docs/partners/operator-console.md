@@ -88,4 +88,4 @@ Healthy for all three means credo is up. If the storage is not healthy, sign-in 
 
 ## What is not in the console
 
-Some tasks still need a terminal: taking the shared test copy down and bringing it back, checking it, refilling the demo copies and putting records back from a backup. We do them today. Ask us, and the operator guide lists each one.
+Some tasks still need a terminal: taking the shared test copy down and bringing it back, checking it and putting records back from a backup. We do them today. Ask us, and the operator guide lists each one.
