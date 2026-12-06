@@ -36,12 +36,9 @@ describe('the delivery requests', () => {
     const drawn = openApp('/deliveries', { as: LAN });
 
     expect(await heading(words.nav.deliveries)).toBeTruthy();
-    // one group for each driver, in code order, with how many it holds
+    // one card for each driver, in code order, titled by the driver's name
     const groups = await screen.findAllByRole('heading', { level: 3 });
-    expect(groups.map((one) => one.textContent)).toEqual([
-      `Võ Thanh Tùng ${words.orders.requestCount.replace('{{n}}', '3')}`,
-      `Đặng Hoài Nam ${words.orders.requestCount.replace('{{n}}', '2')}`,
-    ]);
+    expect(groups.map((one) => one.textContent)).toEqual(['Võ Thanh Tùng', 'Đặng Hoài Nam']);
     expect(drawn.api.listDeliveries).toHaveBeenCalledExactlyOnceWith(DEMO_TODAY);
     const mine = today.filter((one) => one.driver.code === 'EMP-0005');
     const table = screen.getByRole('table', { name: 'Võ Thanh Tùng' });
@@ -99,7 +96,9 @@ describe('the delivery requests', () => {
     const bad = openApp('/deliveries?day=2026-02-30', { as: LAN, language: 'vi' });
     expect(await screen.findByRole('table', { name: 'Võ Thanh Tùng' })).toBeTruthy();
     expect(bad.api.listDeliveries).toHaveBeenCalledWith(DEMO_TODAY);
-    expect(screen.getByText(wordsVi.orders.requestCount.replace('{{n}}', '3'))).toBeTruthy();
+    // the driver's card says how many of its requests are delivered, in place of a count in the title
+    const delivered = wordsVi.reconcile.deliveredOf.replace('{{n}}', '1').replace('{{m}}', '2');
+    expect(screen.getByText((text) => text.endsWith(delivered))).toBeTruthy();
   });
 
   it('says it could not load and tries again', async () => {

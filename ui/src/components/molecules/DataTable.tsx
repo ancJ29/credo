@@ -15,19 +15,21 @@ import classes from './DataTable.module.css';
 // What an arrow key moves a column's edge by.
 const STEP = 16;
 
-/** A table of rows under headings, in a scrolling frame: numbers at the right, a one-line column (a phone number, a status) kept on one line, an optional total line in bold, every row lit under the pointer; a column may carry a control after its heading, its parts kept whole; given the way to read the widths kept and a way to keep them (`widths`, `onWidths`; the widths are read each time the table is drawn anew), each heading has a grip on its right edge that resizes the column, the page keeping them on this device only. It takes its words as props. */
+/** A table of rows under headings, in a scrolling frame: numbers at the right, a one-line column (a phone number, a status) kept on one line, an optional total line in bold, every row lit under the pointer; a column may carry a control after its heading, its parts kept whole; given the way to read the widths kept and a way to keep them (`widths`, `onWidths`; the widths are read each time the table is drawn anew), each heading has a grip on its right edge that resizes the column, the page keeping them on this device only; `label` names the table for a reader. It takes its words as props. */
 export function DataTable({
   columns,
   rows,
   total,
   widths: kept,
   onWidths,
+  label,
 }: {
   columns: Column[];
   rows: Row[];
   total?: ReactNode[];
   widths?: () => Record<string, number>;
   onWidths?: (widths: Record<string, number>) => void;
+  label?: string;
 }) {
   const { t } = useTranslation();
   const ids = columns.map(({ id, heading }) => id ?? heading);
@@ -100,7 +102,7 @@ export function DataTable({
   const line = (index: number) => lineOf(columns[index].oneLine);
   return (
     <TableScroll>
-      <Table highlightOnHover>
+      <Table highlightOnHover aria-label={label}>
         <Table.Thead>
           <Table.Tr>
             {columns.map(({ heading, number, oneLine, control, width, give }, at) => (

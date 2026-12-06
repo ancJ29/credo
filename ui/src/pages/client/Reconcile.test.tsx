@@ -130,7 +130,7 @@ describe('a driver’s day opened', () => {
         words.orders.total,
       ],
       [delivered.number, delivered.customer.name, delivered.order.number, TUNG_COLLECT],
-      [words.reconcile.toCollect, TUNG_COLLECT],
+      [words.reconcile.toCollect, '', '', TUNG_COLLECT],
     ]);
     // those still waiting are apart, with no total
     expect(
@@ -279,10 +279,13 @@ describe('closing the day', () => {
         .getAllByRole('row')
         .map((row) => [...row.querySelectorAll('th, td')].map((cell) => cell.textContent)),
     ).toEqual([
-      [words.reconcile.toCollect, TUNG_COLLECT],
-      [words.reconcile.handedIn, '47,380,000 VND'],
-      [words.reconcile.difference, short(20_000)],
-      [words.reconcile.closedBy, 'EMP-0001 · Nguyễn Thị Lan'],
+      [
+        words.reconcile.toCollect,
+        words.reconcile.handedIn,
+        words.reconcile.difference,
+        words.reconcile.closedBy,
+      ],
+      [TUNG_COLLECT, '47,380,000 VND', short(20_000), 'EMP-0001 · Nguyễn Thị Lan'],
     ]);
     // the request that waited is cancelled: the day lists it no more, and no cash or close is offered
     expect(
@@ -312,7 +315,7 @@ describe('a day that moved, a close that failed', () => {
     ).toBeNull();
     const delivered = (await screen.findAllByRole('table'))[0];
     expect(within(delivered).getAllByRole('row')).toHaveLength(4);
-    expect(within(delivered).getByText('51,180,000 VND', { selector: 'th' })).toBeTruthy();
+    expect(within(delivered).getByText('51,180,000 VND', { selector: 'td' })).toBeTruthy();
     // the cash typed is kept, and now it is short of the new sum
     expect((await cashField()).value).toBe('47,400,000');
     expect(screen.getByRole('status').textContent).toBe(short(3_780_000));
@@ -435,23 +438,37 @@ describe('a driver’s day on a phone', () => {
     ).toBeNull();
   });
 
-  it('On a phone a driver’s day keeps each section’s title as its heading: the delivered, the waiting, the cash and the close, and once closed the figures’ table by its name', async () => {
+  it('On a phone the delivered and the waiting are folded rows with their grey lines, the cash and the close are open with no head, and once closed the figures are fields', async () => {
     atWidth('phone');
     const open = openApp(dayOf(TUNG), { as: LAN });
 
-    for (const name of [
-      words.reconcile.deliveredTitle,
-      words.reconcile.waitingTitle,
-      words.reconcile.cashTitle,
-      words.reconcile.close,
-    ]) {
-      expect(await heading(name, 3)).toBeTruthy();
+    for (const name of [words.reconcile.deliveredTitle, words.reconcile.waitingTitle]) {
+      const fold = await screen.findByRole('button', { name });
+      expect(fold.getAttribute('aria-expanded')).toBe('false');
     }
+    expect(
+      screen.getByText(words.reconcile.bringBack.replace('{{total}}', TUNG_COLLECT)),
+    ).toBeTruthy();
+    expect(screen.getByText(words.orders.requestCount.replace('{{n}}', '1'))).toBeTruthy();
+    // the cash and the close stand open, named by their box and their act, so no fold is named like the act
+    expect(await cashField()).toBeTruthy();
+    expect(screen.getAllByRole('button', { name: words.reconcile.close })).toHaveLength(1);
+    expect(screen.queryByRole('heading', { name: words.reconcile.cashTitle })).toBeNull();
+    expect(screen.queryByRole('table')).toBeNull();
     open.unmount();
 
     openApp(dayOf(NAM, YESTERDAY), { as: LAN });
     expect(await heading(words.reconcile.closedTitle, 3)).toBeTruthy();
-    expect(screen.getByRole('table', { name: words.reconcile.closedTitle })).toBeTruthy();
+    for (const label of [
+      words.reconcile.toCollect,
+      words.reconcile.handedIn,
+      words.reconcile.difference,
+      words.reconcile.closedBy,
+    ]) {
+      expect(screen.getByText(label)).toBeTruthy();
+    }
+    expect(screen.getByText('2,540,000 VND')).toBeTruthy();
+    expect(screen.queryByRole('table')).toBeNull();
   });
 
   it('On a phone a request’s row opens that request', async () => {
@@ -461,6 +478,9 @@ describe('a driver’s day on a phone', () => {
       (one) => one.day === DEMO_TODAY && one.driver.id === TUNG.id && one.state === 'delivered',
     )!;
 
+    await userEvent.click(
+      await screen.findByRole('button', { name: words.reconcile.deliveredTitle }),
+    );
     await userEvent.click(
       await screen.findByRole('button', {
         name: `${delivered.number} · ${delivered.customer.name}`,
@@ -475,7 +495,9 @@ describe('a driver’s day on a phone', () => {
   it('a pull from the top reads the day again and keeps it drawn, with the mark meanwhile', async () => {
     atWidth('phone');
     const drawn = openApp(dayOf(TUNG), { as: LAN });
-    expect(await heading(words.reconcile.deliveredTitle, 3)).toBeTruthy();
+    expect(
+      await screen.findByRole('button', { name: words.reconcile.deliveredTitle }),
+    ).toBeTruthy();
     const before = drawn.api.listDeliveries.mock.calls.length;
 
     fireEvent.touchStart(document, { touches: [{ clientY: 100 }] });
@@ -485,9 +507,7 @@ describe('a driver’s day on a phone', () => {
 
     await waitFor(() => expect(drawn.api.listDeliveries.mock.calls.length).toBe(before + 1));
     // the day stayed drawn through the read
-    expect(
-      screen.getByRole('heading', { level: 3, name: words.reconcile.deliveredTitle }),
-    ).toBeTruthy();
+    expect(screen.getByRole('button', { name: words.reconcile.deliveredTitle })).toBeTruthy();
     await waitFor(() =>
       expect(screen.queryByRole('status', { name: words.common.copyRefresh })).toBeNull(),
     );

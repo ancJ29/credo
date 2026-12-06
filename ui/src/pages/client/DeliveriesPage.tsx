@@ -1,5 +1,5 @@
 import { daySchema, type DeliveryRequest, driverDay } from '@credo/shared';
-import { Anchor, Group, Paper, Stack, Table, Text, TextInput, Title } from '@mantine/core';
+import { Anchor, Group, Stack, Table, Text, TextInput } from '@mantine/core';
 import { TableScroll } from '../../components/atoms/TableScroll';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useSearchParams } from 'react-router';
@@ -9,6 +9,7 @@ import { StatusBadge } from '../../components/atoms/StatusBadge';
 import { type PageProps, useLoad } from '../../page';
 import { useGapText } from '../../ReconcileParts';
 import { ActionButton } from '../../components/atoms/ActionButton';
+import { SectionCard } from '../../components/organisms/SectionCard';
 import { PageHeader } from '../../components/organisms/PageHeader';
 import { TitleRow } from '../../components/molecules/TitleRow';
 import { GroupedList } from '../../components/molecules/GroupedList';
@@ -97,14 +98,8 @@ export function DeliveriesPage(page: PageProps) {
             const figures = driverDay(rows, driver.id);
             const closed = closedDays.find((one) => one.driver.id === driver.id);
             return (
-              <Paper key={driver.id} withBorder p="md">
+              <SectionCard key={driver.id} record title={driver.name}>
                 <Stack gap="sm">
-                  <Title order={3}>
-                    {driver.name}{' '}
-                    <Text span c="dimmed" inherit>
-                      {t('orders.requestCount', { n: mine.length })}
-                    </Text>
-                  </Title>
                   <Group justify="space-between" align="flex-end">
                     <Stack gap={2}>
                       <Text>
@@ -166,7 +161,7 @@ export function DeliveriesPage(page: PageProps) {
                     </Table>
                   </TableScroll>
                 </Stack>
-              </Paper>
+              </SectionCard>
             );
           })
         )}

@@ -119,7 +119,7 @@ describe('the orders list', () => {
 
     await userEvent.click(screen.getByRole('button', { name: words.orders.earlier }));
 
-    await waitFor(() => expect(drawn.api.listOrders).toHaveBeenCalledTimes(3));
+    await waitFor(() => expect(drawn.api.listOrders).toHaveBeenCalledTimes(2));
     expect(drawn.api.listOrders).toHaveBeenCalledWith(
       addDays(DEMO_TODAY, -13),
       addDays(DEMO_TODAY, -7),
@@ -256,7 +256,7 @@ describe('the orders list on a phone', () => {
 
     await userEvent.click(screen.getByRole('button', { name: words.orders.earlier }));
 
-    await waitFor(() => expect(drawn.api.listOrders).toHaveBeenCalledTimes(3));
+    await waitFor(() => expect(drawn.api.listOrders).toHaveBeenCalledTimes(2));
     await waitFor(() =>
       expect(screen.getAllByRole('heading', { level: 3 }).length).toBe(before + 1),
     );
@@ -718,6 +718,18 @@ describe('an order read', () => {
     ).toBeTruthy();
     // it has a live request, so no second one is offered
     expect(screen.queryByRole('heading', { level: 3, name: words.orders.sendAgain })).toBeNull();
+  });
+
+  it('from 768 the way back to the orders stands above the title, and a step is a card of its own with the ask in it', async () => {
+    openApp(at(unsent), { as: LAN });
+    const title = await heading(orderTitle(unsent.number));
+
+    const back = screen.getByRole('link', { name: words.orders.back });
+    expect(back.getAttribute('href')).toBe('/orders');
+    expect(back.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.queryByRole('group', { name: words.orders.acts })).toBeNull();
+    const card = (await heading(words.orders.sendAgain, 3)).closest('section')!;
+    expect(within(card).getByRole('button', { name: words.orders.sendAgainSubmit })).toBeTruthy();
   });
 
   it('shows a cancelled order and a draft to someone who may only see as read, without a step to take', async () => {
