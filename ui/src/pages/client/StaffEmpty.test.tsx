@@ -62,6 +62,21 @@ describe('a staff list with nobody in it', () => {
     expect(screen.queryByRole('table')).toBeNull();
   });
 
+  it('leaves the line to Settings › Staff out while credo does not show the company that group', async () => {
+    openApp('/staff', {
+      noStaff: true,
+      override: (spied, original) =>
+        spied.getConfig.mockImplementation(async () => ({
+          ...(await original.getConfig()),
+          shown: { branding: true, languages: true, staff: false },
+        })),
+    });
+
+    expect(await screen.findByRole('heading', { name: words.staff.emptyTitle })).toBeTruthy();
+    expect(screen.getByText(words.staff.empty)).toBeTruthy();
+    expect(screen.queryByRole('link', { name: words.staff.emptyHintLink })).toBeNull();
+  });
+
   it('does not ask the root for departments before people: the hint holds no "before" in either language', async () => {
     openApp('/staff', { noStaff: true });
     const hint = (await screen.findByRole('link', { name: words.staff.emptyHintLink }))

@@ -1,3 +1,4 @@
+import type { ConfigDoc } from '@credo/shared';
 import { DEMO_EMPLOYEES, DEMO_STAFF_SETUP } from '@credo/shared/demo';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -595,5 +596,53 @@ describe('Settings › Staff', () => {
       expect(screen.getByRole('alert').textContent).toContain(words.setup.ownInvalid),
     );
     expect(api.saveStaffSetup).not.toHaveBeenCalled();
+  });
+});
+
+describe('Settings › Staff, hidden by credo while the page is open', () => {
+  /** A save of a new department, refused 403, with the settings read again as `read` says. */
+  async function refusedSave(read: (original: () => Promise<ConfigDoc>) => Promise<ConfigDoc>) {
+    let refused = false;
+    const { api } = openApp(PATH, {
+      override: (spied, original) => {
+        spied.saveStaffSetup.mockImplementation(async () => {
+          refused = true;
+          throw new ApiError(403);
+        });
+        spied.getConfig.mockImplementation(() =>
+          refused ? read(() => original.getConfig()) : original.getConfig(),
+        );
+      },
+    });
+    await title();
+    await user.click(screen.getByRole('button', { name: words.setup.add }));
+    const fresh = within(screen.getByRole('group', { name: edit(words.setup.newDepartment) }));
+    await user.type(fresh.getByRole('textbox', { name: /^Name/ }), 'Bếp');
+    await user.click(save());
+    return api;
+  }
+
+  it('a 403 on the save reads the settings again, and the page goes to the Settings list where the group is no longer shown', async () => {
+    const api = await refusedSave(async (original) => ({
+      ...(await original()),
+      shown: { branding: true, languages: true, staff: false },
+    }));
+
+    expect(
+      await screen.findByRole('heading', { level: 2, name: words.settings.title }),
+    ).toBeTruthy();
+    expect(api.getConfig).toHaveBeenCalledTimes(2);
+    expect(
+      screen.queryByRole('heading', { level: 2, name: words.settings.group.staff.name }),
+    ).toBeNull();
+  });
+
+  it('keeps the page where it is when the settings cannot be read again', async () => {
+    await refusedSave(() => Promise.reject(new ApiError(503)));
+
+    expect(await screen.findByText(words.setup.saveFailed)).toBeTruthy();
+    expect(
+      screen.getByRole('heading', { level: 2, name: words.settings.group.staff.name }),
+    ).toBeTruthy();
   });
 });

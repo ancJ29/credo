@@ -4419,6 +4419,24 @@ describe('the fake refuses the company a change to a group credo does not show i
     ).toBe('answered');
   });
 
+  it('answers a conflict, not 403, where the version moved since it was read, the hidden group changed meanwhile', async () => {
+    const api = fake('', BOTH);
+    await hide(api, { branding: false, languages: true, staff: true });
+    const read = await api.getConfig();
+    // credo renames the company (a hidden group) after the page read the settings
+    await api.setClientSettings(DEMO_CODE, {
+      config: { ...read.config, name: 'By credo' },
+      version: read.version,
+    });
+
+    expect(
+      await api.saveConfig(
+        { ...read.config, languages: ['en'], defaultLanguage: 'en' },
+        read.version,
+      ),
+    ).toEqual({ kind: 'conflict' });
+  });
+
   it('refuses a picture while Branding is hidden and the staff setup while Staff is, reading both as ever', async () => {
     const api = fake('', BOTH);
     const setup = await api.getStaffSetup();
