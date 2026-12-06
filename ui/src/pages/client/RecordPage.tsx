@@ -54,7 +54,7 @@ type Spec<D, V> = {
   refusedOn400: boolean;
   refusedWords: 'lists.products.saveRefused' | 'lists.customers.saveFailed';
   form: (props: {
-    formKey: number;
+    formKey: number | string;
     doc: D;
     editable: boolean;
     saving: boolean;
@@ -265,7 +265,9 @@ function Record<D extends { version: string }, V>({
           nothing={t('person.nothingYet')}
         >
           {spec.form({
-            formKey: record.formKey,
+            // Read on a phone, a newer record (a pull, the copy's own check) draws the form afresh; an open form keeps its boxes and meets the conflict on save.
+            formKey:
+              onPhone && !record.editing ? `${record.formKey}:${doc.version}` : record.formKey,
             doc,
             editable,
             saving: record.saving,

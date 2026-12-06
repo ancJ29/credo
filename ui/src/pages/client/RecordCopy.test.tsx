@@ -125,6 +125,43 @@ describe.each(KINDS)('a $kind record’s page over its list’s copy', ({ kind, 
     await waitFor(() => expect(screen.queryByRole('status')).toBeNull());
   });
 
+  it('On a phone a pull that brings a newer record draws it in the read', async () => {
+    atWidth('phone');
+    const { api, client } = await opened(kind, one.id);
+    await screen.findByRole('heading', { level: 2, name });
+    const held = client.getQueryData<CopyData['customers'] & CopyData['products']>(
+      COPIES[kind].key,
+    );
+    const list = kind === 'customers' ? held!.customers : held!.products;
+    const read = list.find(
+      (doc) => ('customer' in doc ? doc.customer.id : doc.product.id) === one.id,
+    )!;
+    const newer = kind === 'customers' ? 'Newer street 77' : 'Newer note 77';
+    if (kind === 'customers') {
+      await api.saveCustomer(one.id, {
+        version: read.version,
+        name,
+        extra: { address: newer },
+      });
+    } else {
+      await api.saveProduct(one.id, {
+        version: read.version,
+        name,
+        unit: 'kg',
+        price: 1,
+        stocked: true,
+        extra: { note: newer },
+      });
+    }
+    expect(screen.queryAllByText(newer)).toHaveLength(0);
+
+    fireEvent.touchStart(document, { touches: [{ clientY: 100 }] });
+    fireEvent.touchMove(document, { touches: [{ clientY: 300 }] });
+    fireEvent.touchEnd(document);
+
+    expect((await screen.findAllByText(newer)).length).toBeGreaterThan(0);
+  });
+
   it('A newer record that lands under an open form meets a conflict on save, not an overwrite', async () => {
     const { api, client } = await opened(kind, one.id);
     await screen.findByRole('heading', { level: 2, name });
