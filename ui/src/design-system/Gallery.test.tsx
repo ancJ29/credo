@@ -4452,3 +4452,82 @@ describe('the delivery request on a phone', () => {
     expect(main.style.width).toBe('100%');
   });
 });
+
+describe('the draft on a phone and the goods being edited', () => {
+  const stateOf = (which: string) => {
+    const entry = ENTRIES.find((one) => one.name === 'The record page')!;
+    const state = entry.states.find((one) => one.name === which)!;
+    expect('phone' in state && state.phone).toBe(true);
+    render(
+      <MemoryRouter>
+        <CredoMantine colour={CREDO_COLOUR} test>
+          <Part entry={{ ...entry, states: [state] }} language="vi" colour={CREDO_COLOUR} test />
+        </CredoMantine>
+      </MemoryRouter>,
+    );
+    const frame = screen.getByTitle<HTMLIFrameElement>(`${which}, at the phone’s width`);
+    atWidth('phone');
+    act(() => {
+      fireEvent.load(frame);
+    });
+    return within(frame.contentDocument!.body);
+  };
+  const words = DICTIONARIES.vi;
+
+  it('join the record page’s states at its end, after the request’s, each at the phone’s width', () => {
+    const entry = ENTRIES.find((one) => one.name === 'The record page')!;
+    expect(entry.states.slice(-2).map((state) => state.name)).toEqual([
+      'A draft on a phone',
+      'A draft being edited on a phone',
+    ]);
+    expect(entry.states.slice(-2).every((state) => 'phone' in state && state.phone)).toBe(true);
+  });
+
+  it('draws a draft read: the pencil in its card, the call and Confirm, the three rows folded, the danger row last', () => {
+    const onPhone = stateOf('A draft on a phone');
+    expect(onPhone.getByText(words.orders.state.draft)).toBeDefined();
+    expect(onPhone.getByRole('button', { name: words.person.edit })).toBeDefined();
+    expect(onPhone.getByRole('button', { name: words.orders.confirm })).toBeDefined();
+    expect(onPhone.getByRole('link', { name: words.staff.call })).toBeDefined();
+    for (const title of [words.orders.details, words.orders.lines, words.orders.sentTitle]) {
+      expect(onPhone.getByRole('button', { name: title, expanded: false })).toBeDefined();
+    }
+    expect(onPhone.queryByRole('button', { name: words.orders.saveDraft })).toBeNull();
+  });
+
+  it('draws a draft being edited: Hủy in the pencil’s place, every row open with its boxes, a moved price said, each line with its removal, the save full width, no quick act', () => {
+    const onPhone = stateOf('A draft being edited on a phone');
+    expect(onPhone.getByRole('button', { name: words.person.stopEdit })).toBeDefined();
+    expect(onPhone.queryByRole('group', { name: words.orders.acts })).toBeNull();
+    expect(onPhone.getByRole('combobox', { name: words.orders.customer })).toBeDefined();
+    expect(onPhone.getByRole('combobox', { name: words.orders.product })).toBeDefined();
+    expect(onPhone.getAllByText(/^Đơn giá đã đổi thành/)).toHaveLength(1);
+    const removals = onPhone.getAllByRole('button', { name: /^Xóa / });
+    expect(removals).toHaveLength(SAMPLES.vi.lines.length);
+    expect(onPhone.getByRole('button', { name: words.orders.saveDraft }).style.width).toBe('100%');
+    expect(onPhone.queryByRole('button', { name: words.orders.details })).toBeNull();
+  });
+
+  it('draws RecordLines being edited as a table with the removal in a last column, and the read one with none', () => {
+    open(`${BASE}/organisms/record-lines`);
+
+    expect(stateNames()).toEqual([
+      'From 768',
+      'On a phone',
+      'Being edited',
+      'Being edited, on a phone',
+    ]);
+    const framed = (state: string) => {
+      const frame = part().getByTitle<HTMLIFrameElement>(`${state}, at the PC’s width`);
+      atWidth('wide');
+      act(() => {
+        fireEvent.load(frame);
+      });
+      return within(frame.contentDocument!.body);
+    };
+    const edited = framed('Being edited');
+    expect(edited.getAllByRole('button', { name: /^Xóa / })).toHaveLength(SAMPLES.vi.lines.length);
+    expect(edited.getAllByText(/^Đơn giá đã đổi thành/)).toHaveLength(1);
+    expect(framed('From 768').queryByRole('button')).toBeNull();
+  });
+});

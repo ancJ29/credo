@@ -297,7 +297,7 @@ describe('a new order', () => {
       ],
       ['VT-001 · Xi măng PCB40', 'bao', '95,000', '50', '4,750,000', words.orders.remove],
       ['VT-002 · Cát xây tô', 'm³', '320,000', '3', '960,000', words.orders.remove],
-      [words.orders.total, money(5_710_000), ''],
+      ['', '', '', words.orders.total, money(5_710_000), ''],
     ]);
     // a quantity is in whole units, and no price is typed anywhere
     expect(screen.getByText(words.orders.wholeUnits)).toBeTruthy();
@@ -308,7 +308,7 @@ describe('a new order', () => {
         name: words.orders.removeLine.replace('{{name}}', 'Cát xây tô'),
       }),
     );
-    expect(rows().at(-1)).toEqual([words.orders.total, money(4_750_000), '']);
+    expect(rows().at(-1)).toEqual(['', '', '', words.orders.total, money(4_750_000), '']);
   });
 
   it('A line’s price is the product’s, set by the app, never typed; the total is the sum of the lines, with no VAT, discount or fee beyond a product’s own line (S1’s transport fee is one); a confirmed order keeps its prices and its customer’s name, phone and address as they were', async () => {
@@ -321,7 +321,7 @@ describe('a new order', () => {
     await chooseProduct('DV-001', 1);
 
     // the product's price, and the fee as a line of its own, and nothing else added
-    expect(rows().at(-1)).toEqual([words.orders.total, money(95_000 + 150_000), '']);
+    expect(rows().at(-1)).toEqual(['', '', '', words.orders.total, money(95_000 + 150_000), '']);
     expect(
       rows()
         .slice(1, 3)
@@ -922,7 +922,24 @@ describe('confirming an order', () => {
     expect(screen.getByText(words.orders.state.draft)).toBeTruthy();
   });
 
-  it('reads the order again when the refusal carried no newer one', async () => {
+  it('reads the order again when a confirm’s refusal carried no newer one', async () => {
+    const drawn = openApp(at(draftToday), {
+      as: LAN,
+      override: (spied) =>
+        spied.confirmOrder.mockResolvedValue({ kind: 'conflict', current: null }),
+    });
+    await heading(orderTitle(draftToday.number));
+    await formReady();
+    await choose(userEvent, await driverField(), 'EMP-0005 · Võ Thanh Tùng');
+    await userEvent.click(confirmButton());
+
+    await userEvent.click(await screen.findByRole('button', { name: words.orders.showTheirs }));
+
+    await waitFor(() => expect(drawn.api.getOrder).toHaveBeenCalledTimes(2));
+    expect(await formReady()).toBeTruthy();
+  });
+
+  it('reads the order again when a save’s refusal carried no newer one', async () => {
     const drawn = openApp(at(draftToday), {
       as: LAN,
       override: (spied) => spied.saveOrder.mockResolvedValue({ kind: 'conflict', current: null }),
@@ -1088,7 +1105,14 @@ describe('a draft read at the prices it was saved at', () => {
       '20',
       '1,800,000',
     ]);
-    expect(rows().at(-1)).toEqual([words.orders.total, money(draftYesterday.total), '']);
+    expect(rows().at(-1)).toEqual([
+      '',
+      '',
+      '',
+      words.orders.total,
+      money(draftYesterday.total),
+      '',
+    ]);
     expect(draftYesterday.total).toBe(1_800_000 + 5 * 410_000);
   });
 

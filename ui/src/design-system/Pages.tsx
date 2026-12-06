@@ -70,7 +70,7 @@ import { LANGUAGE_NAMES } from '../i18n';
 import { LISTS } from '../listSheet';
 import { priceOf, useMoney } from '../number';
 import { RecordLines } from '../components/organisms/RecordLines';
-import { useSampleLines } from './LinesStates';
+import { useEditingLines, useSampleLines } from './LinesStates';
 import { ListTable } from '../parts/ListTable';
 import { PasskeyList } from '../parts/PasskeyList';
 import { BrandingPreview } from '../parts/BrandingPreview';
@@ -1651,10 +1651,11 @@ export const RecordPageStates = [
   ...orderStates(),
   ...RecordListStates,
   ...OfficeRequestStates,
+  ...draftStates(),
 ];
 
 /** An order as the office's page draws it on a phone, from the screen's own parts: the card (the number and its chip, the customer, no code), the quick acts (the call, and Confirm on a draft), the register's three folded rows with their grey lines, the goods by `LinesTable`, the request as one press, and the danger row last; `confirming` opens the step's dialog (the driver and the day) over a draft. */
-function OrderSample({ confirming }: { confirming: boolean }) {
+function OrderSample({ confirming, pencil }: { confirming: boolean; pencil?: boolean }) {
   const { t, i18n } = useTranslation();
   const language = useLanguage();
   const words = SAMPLES[language];
@@ -1680,7 +1681,8 @@ function OrderSample({ confirming }: { confirming: boolean }) {
   const total = lines.reduce((sum, line) => sum + line.amount, 0);
   const driver = { id: 'driver', code: 'EMP-0006', name: words.people[1].name };
   const shown = shownDay(DAY, i18n.language as 'vi' | 'en');
-  const state: Status = confirming ? 'draft' : 'confirmed';
+  const draft = confirming || pencil;
+  const state: Status = draft ? 'draft' : 'confirmed';
   const quick: QuickAct[] = [
     {
       key: 'call',
@@ -1688,7 +1690,7 @@ function OrderSample({ confirming }: { confirming: boolean }) {
       icon: <IconPhone size={ICON_SIZES.button} />,
       href: `tel:${words.people[0].phone.replace(/\s/g, '')}`,
     },
-    ...(confirming
+    ...(draft
       ? [
           {
             key: 'confirm',
@@ -1705,7 +1707,19 @@ function OrderSample({ confirming }: { confirming: boolean }) {
         title={t('orders.orderTitle', { number: 'DH-0001' })}
         recordStatus={state}
         back={{ href: '#', children: t('orders.back') }}
-        card={{ words: customer.name, parent: t('nav.orders') }}
+        card={{
+          words: customer.name,
+          parent: t('nav.orders'),
+          edit: pencil
+            ? {
+                editing: false,
+                edit: t('person.edit'),
+                stop: t('person.stopEdit'),
+                onEdit: NOTHING,
+                onStop: NOTHING,
+              }
+            : undefined,
+        }}
         status="ready"
       >
         <QuickActs label={t('orders.acts')} acts={quick} />
@@ -1724,9 +1738,9 @@ function OrderSample({ confirming }: { confirming: boolean }) {
           <SectionCard
             fold
             title={t('orders.sentTitle')}
-            line={confirming ? t('orders.noRequest') : t('orders.byDriver', { name: driver.name })}
+            line={draft ? t('orders.noRequest') : t('orders.byDriver', { name: driver.name })}
           >
-            {confirming ? (
+            {draft ? (
               <Text c="dimmed">{t('orders.noRequest')}</Text>
             ) : (
               <GroupedList
@@ -1780,6 +1794,96 @@ function OrderSample({ confirming }: { confirming: boolean }) {
       </PageShell>
     </Stack>
   );
+}
+
+/** A draft being edited on a phone, from the screen's own parts: the card with its cancel in the pencil's place, every row open with its boxes (the day read, the customer's select; the product, its quantity and its add, the goods with a moved price said and each line's removal), no quick acts, the save full width at the foot. */
+function DraftEditingSample() {
+  const { t, i18n } = useTranslation();
+  const language = useLanguage();
+  const words = SAMPLES[language];
+  const money = useMoney();
+  const { lines, total } = useEditingLines();
+  const shown = shownDay(DAY, i18n.language as 'vi' | 'en');
+  return (
+    <Stack p="md">
+      <PageShell
+        title={t('orders.orderTitle', { number: 'DH-0001' })}
+        recordStatus="draft"
+        back={{ href: '#', children: t('orders.back') }}
+        card={{
+          words: words.people[0].name,
+          parent: t('nav.orders'),
+          edit: {
+            editing: true,
+            edit: t('person.edit'),
+            stop: t('person.stopEdit'),
+            onEdit: NOTHING,
+            onStop: NOTHING,
+          },
+        }}
+        status="ready"
+      >
+        <RecordSections editing nothing={t('person.nothingYet')}>
+          <SectionCard fold title={t('orders.details')}>
+            <TextInput label={t('orders.day')} readOnly value={shown} />
+            <Select
+              label={t('orders.customer')}
+              placeholder={t('orders.chooseCustomer')}
+              data={words.people.map((one) => one.name)}
+              value={words.people[0].name}
+            />
+          </SectionCard>
+          <SectionCard fold title={t('orders.lines')}>
+            <Select
+              label={t('orders.product')}
+              placeholder={t('orders.chooseProduct')}
+              data={words.lines.map((one) => one.name)}
+            />
+            <NumberInput
+              label={t('orders.quantity')}
+              description={t('orders.wholeUnits')}
+              allowDecimal={false}
+              min={1}
+              value={1}
+            />
+            <ActionButton meaning="other" disabled>
+              {t('orders.addLine')}
+            </ActionButton>
+            <RecordLines
+              headings={{
+                product: t('orders.product'),
+                unit: t('orders.unit'),
+                price: t('orders.price'),
+                quantity: t('orders.quantity'),
+                amount: t('orders.amount'),
+              }}
+              lines={lines}
+              total={{ label: t('orders.total'), amount: money(total) }}
+            />
+          </SectionCard>
+        </RecordSections>
+        <ActionButton meaning="main" wide>
+          {t('orders.saveDraft')}
+        </ActionButton>
+      </PageShell>
+    </Stack>
+  );
+}
+
+/** The draft's two states on a phone: read first, with the pencil, and being edited. */
+function draftStates() {
+  return [
+    {
+      name: 'A draft on a phone',
+      node: <OrderSample confirming={false} pencil />,
+      phone: true as const,
+    },
+    {
+      name: 'A draft being edited on a phone',
+      node: <DraftEditingSample />,
+      phone: true as const,
+    },
+  ];
 }
 
 /** The order's states on a phone: an order read, and the step that confirms a draft asked in its dialog. */

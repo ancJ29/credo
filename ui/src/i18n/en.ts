@@ -1326,6 +1326,7 @@ export const en = {
     saveDraft: 'Save draft',
     priceMoved: 'Price updated to {{price}}. Saving will apply the current price.',
     saveFailed: "Couldn't save order. Your inputs have been kept; please try again.",
+    saveForbidden: "Save failed: you don't have permission to edit orders.",
     stepFailed: 'Action failed. Please check your inputs and try again.',
     conflict: "Order updated by another user. Your changes weren't saved.",
     showTheirs: 'View updated order',

@@ -256,7 +256,16 @@ async function walk(page: Page, language: Language, width: number) {
   const openDraft = async () => {
     await numbered(page, draft.number).click();
     await expect(title(words.orders.orderTitle.replace('{{number}}', draft.number))).toBeVisible();
-    await expect(page.getByRole('button', { name: words.orders.saveDraft })).toBeVisible();
+    // A phone reads the draft first, the pencil in its card; from 768 the form is open.
+    await expect(
+      width < WIDTHS.tablet
+        ? page.getByRole('button', { name: words.person.edit, exact: true })
+        : page.getByRole('button', { name: words.orders.saveDraft }),
+    ).toBeVisible();
+  };
+  /** A draft's boxes opened: on a phone the pencil in the card; from 768 they are open already. */
+  const editing = async () => {
+    if (width < WIDTHS.tablet) await press(words.person.edit);
   };
   /** The step that asks a driver and a day: on a phone the quick act under the card opens its dialog; from 768 the card is on the page. */
   const asking = async (act: string) => {
@@ -281,7 +290,8 @@ async function walk(page: Page, language: Language, width: number) {
   await choose(words.orders.customer, customerChoice('KH-001'));
   await line(productChoice('VT-001'), '40');
   await line(productChoice('VT-002'), '3');
-  await expect(page.getByRole('row', { name: /VT-002/ })).toBeVisible();
+  // The lines are drawn by the goods' part: a table's rows from 768, a ruled list on a phone; the line is found by its name.
+  await expect(page.getByText(/^VT-002 · /)).toBeVisible();
   await at('orders-2-new');
 
   // 3. Confirm: the driver and the day, today chosen.
@@ -334,6 +344,7 @@ async function walk(page: Page, language: Language, width: number) {
   const office = await listed({ path: '/orders', cue: 'saveOrder:409' });
   await openDraft();
   if (office) await theirSave(page, office);
+  await editing();
   await page
     .getByRole('button', {
       name: words.orders.removeLine.replace('{{name}}', draft.lines[0].name),
@@ -409,6 +420,7 @@ async function walk(page: Page, language: Language, width: number) {
   await expect(
     title(words.orders.orderTitle.replace('{{number}}', yesterdays.number)),
   ).toBeVisible();
+  await editing();
   await expect(moved).toBeVisible();
   await at('orders-13-moved-price');
 

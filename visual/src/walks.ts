@@ -286,7 +286,8 @@ const FILLED_ORDER: Step[] = [
 ];
 /** Today's draft, opened from its page, with its first line taken off and another put in. */
 const CHANGED_DRAFT: Step[] = [
-  { press: 'orders.removeLine', with: { name: DRAFT_TODAY.lines[0].name } },
+  // on a phone the draft is read first: the pencil opens its boxes
+  { press: 'orders.removeLine', with: { name: DRAFT_TODAY.lines[0].name }, via: 'person.edit' },
   ...LINE('VT-001', 1),
 ];
 const DRAFT_PATH = `/orders/${DRAFT_TODAY.day}/${DRAFT_TODAY.id}`;
@@ -2769,7 +2770,7 @@ export const WALKS: Walk[] = [
         scene: {
           path: DRAFT_YESTERDAY_PATH,
           as: 'EMP-0001',
-          steps: [{ press: 'orders.saveDraft' }],
+          steps: [{ press: 'orders.saveDraft', via: 'person.edit' }],
         },
         sentence: {
           en: 'The draft saved again: the moved line repriced, and a new total',

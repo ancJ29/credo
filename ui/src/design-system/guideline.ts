@@ -1526,7 +1526,7 @@ export const GUIDELINE: {
         {
           prop: 'lines',
           is: 'content',
-          line: 'Each line: its cells for the table and, for a phone, the grey line under its name and its amount at the row’s end.',
+          line: 'Each line: its cells for the table and, for a phone, the grey line under its name and its amount at the row’s end; for goods being edited, a `note` (a line in the warning tone: under the price from 768, under the grey line on a phone) and an `act` (a plain quiet button: the table’s last column from 768, with no heading, under the amount at the row’s end on a phone, 44 px).',
         },
         {
           prop: 'total',
@@ -1547,10 +1547,19 @@ export const GUIDELINE: {
         'From 768 the goods are a table, drawn by `DataTable`, the three numbers at the right.',
         'On a phone each line is a row of the one ruled list, the name over its quantity, unit and price, its amount at the end; the total is the last row.',
         'A name wraps and is never cut.',
+        'A line’s `note` is in the warning tone and its `act` a plain quiet button, never a filled one; the page keeps the removal in its own state.',
       ],
       states: [
         { name: 'From 768', line: 'The goods as a table, the total line at the right.' },
         { name: 'On a phone', line: 'The goods as rows, the total last.' },
+        {
+          name: 'Being edited',
+          line: 'The goods as a table with a moved price said under the price and a removal at the end of each line.',
+        },
+        {
+          name: 'Being edited, on a phone',
+          line: 'The goods as rows with a moved price said under the grey line and a removal under each amount, 44 px high.',
+        },
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/components/organisms/RecordLines.test.tsx' },

@@ -1,10 +1,11 @@
 import { Text } from '@mantine/core';
 import { PHONE_QUERY, TYPE } from '../../design-system/tokens';
 import { useMatches } from '../../useMatches';
+import { ActionButton } from '../atoms/ActionButton';
 import { DataTable } from '../molecules/DataTable';
 import classes from './RecordLines.module.css';
 
-/** A record’s goods read whole: from 768 a table under its headings, the three numbers at the right and the total’s label in the quantity column beside its amount, in bold; on a phone one ruled list edge to edge, each row the name over its grey `each` line with the `sum` at its end, the total last in bold, a long name wrapping, never cut. It takes its words as props. */
+/** A record’s goods read whole: from 768 a table under its headings, the three numbers at the right and the total’s label in the quantity column beside its amount, in bold; on a phone one ruled list edge to edge, each row the name over its grey `each` line with the `sum` at its end, the total last in bold, a long name wrapping, never cut. A line may carry a `note` (a line in the warning tone: under the price from 768, under the grey line on a phone) and an `act` (a plain quiet button: the table’s last column from 768, with no heading, under the amount at the row’s end on a phone, 44 px), for the goods of a record being edited. It takes its words as props. */
 export function RecordLines({
   headings,
   lines,
@@ -15,6 +16,7 @@ export function RecordLines({
   total: Total;
 }) {
   const phone = useMatches(null, PHONE_QUERY);
+  const acting = lines.some((line) => line.act);
   if (!phone) {
     return (
       <DataTable
@@ -24,24 +26,49 @@ export function RecordLines({
           { heading: headings.price, number: true },
           { heading: headings.quantity, number: true },
           { heading: headings.amount, number: true },
+          ...(acting ? [{ heading: '' }] : []),
         ]}
-        rows={lines.map(({ key, name, unit, price, quantity, amount }) => ({
+        rows={lines.map(({ key, name, unit, price, quantity, amount, note, act }) => ({
           key,
-          cells: [name, unit, price, quantity, amount],
+          cells: [
+            name,
+            unit,
+            note ? (
+              <>
+                {price}
+                <Text size="xs" c="var(--credo-warning-text)">
+                  {note}
+                </Text>
+              </>
+            ) : (
+              price
+            ),
+            quantity,
+            amount,
+            ...(acting ? [act && <Act act={act} />] : []),
+          ],
         }))}
-        total={['', '', '', total.label, total.amount]}
+        total={['', '', '', total.label, total.amount, ...(acting ? [''] : [])]}
       />
     );
   }
   return (
     <ul className={classes.list} style={{ listStyle: 'none', padding: 0, marginBlock: 0 }}>
-      {lines.map(({ key, name, each, sum }) => (
+      {lines.map(({ key, name, each, sum, note, act }) => (
         <li key={key} className={classes.row}>
           <div className={classes.name}>
             <Text>{name}</Text>
             <Text {...TYPE.caption}>{each}</Text>
+            {note && (
+              <Text size="sm" c="var(--credo-warning-text)">
+                {note}
+              </Text>
+            )}
           </div>
-          <Text className={classes.sum}>{sum}</Text>
+          <div className={classes.end}>
+            <Text className={classes.sum}>{sum}</Text>
+            {act && <Act act={act} />}
+          </div>
         </li>
       ))}
       <li className={classes.row}>
@@ -53,6 +80,20 @@ export function RecordLines({
     </ul>
   );
 }
+
+/** A line’s act: a plain quiet button named by `label`, drawn with its `words`. */
+function Act({ act }: { act: LineAct }) {
+  return (
+    <span className={classes.act}>
+      <ActionButton meaning="quiet" label={act.label} onClick={act.onPress}>
+        {act.words}
+      </ActionButton>
+    </span>
+  );
+}
+
+/** A line’s act: the words it shows, the name it is pressed by and what a press does. */
+export type LineAct = { words: string; label: string; onPress: () => void };
 
 /** The table’s five headings. */
 export type Headings = {
@@ -78,4 +119,8 @@ export type RecordLine = {
   each: string;
   /** The phone’s amount at the row’s end, with its unit. */
   sum: string;
+  /** A line in the warning tone: under the price from 768, under the grey line on a phone (a price that moved). */
+  note?: string;
+  /** A plain quiet button: the table’s last column from 768, under the amount at the row’s end on a phone. */
+  act?: LineAct;
 };

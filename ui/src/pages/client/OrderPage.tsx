@@ -7,9 +7,8 @@ import {
   type Product,
   type SaveOrderRequest,
 } from '@credo/shared';
-import { Anchor, Group, NumberInput, Select, Stack, Table, Text, TextInput } from '@mantine/core';
+import { Anchor, Group, NumberInput, Select, Stack, Text, TextInput } from '@mantine/core';
 import { ActionRow } from '../../components/atoms/ActionRow';
-import { TableScroll } from '../../components/atoms/TableScroll';
 import {
   IconListDetails,
   IconPackage,
@@ -18,6 +17,7 @@ import {
   IconTruck,
 } from '@tabler/icons-react';
 import { type ReactNode, useState } from 'react';
+import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from 'react-router';
 import type { OrderResult } from '../../api';
@@ -33,9 +33,14 @@ import {
   OutcomeAlert,
   SendForm,
   SendPanel,
+  useLineHeadings,
   useSendBoxes,
 } from '../../parts/OrderParts';
 import { useCopy } from '../../copies';
+import { useRecordEdit } from '../../useRecordEdit';
+import { SaveMessage, type RecordOutcome } from '../../components/organisms/SaveMessage';
+import { RecordLines } from '../../components/organisms/RecordLines';
+import type { EditAct } from '../../components/molecules/RecordActs';
 import { type PageProps, useLoad } from '../../page';
 import { type Outcome, useSave } from '../../useSave';
 import { ActionButton } from '../../components/atoms/ActionButton';
@@ -54,7 +59,7 @@ import { usePhone } from '../../usePhone';
 import { usePullMark } from '../../usePull';
 
 /** What the page tells after a step that went through. */
-type Done = 'saved' | 'confirmed' | 'sent' | 'cancelled';
+type Done = 'confirmed' | 'sent' | 'cancelled';
 
 /** An order already saved, with what its page does when a step goes through and when someone's
  * newer record is asked for. */
@@ -71,18 +76,26 @@ const linesOf = (doc: OrderDoc | null): Lines =>
 
 /** The draft's customer and lines as the form edits them. A line already saved is drawn at the price
  * it was saved at, as Confirm will copy it, and marked when its product's price has moved since,
- * since a save takes the new one; a line added now is drawn at the list's price. */
+ * since a save takes the new one; a line added now is drawn at the list's price. On a phone the two
+ * sections are the register's rows, open (`RecordSections` holds them), and the save is full width
+ * at the foot; from 768 they are cards beside the steps. The save is the page's: it is given the
+ * request and the rows it changed. */
 function FormFields({
   page,
   existing,
   customers,
   products,
+  saving,
+  onSave,
 }: {
   page: PageProps;
-  /** The draft being changed and what its page does with a save; none for a new order. */
+  /** The draft being changed and what its page does with a step; none for a new order. */
   existing: Existing | null;
   customers: Customer[];
   products: Product[];
+  saving: boolean;
+  /** What the boxes hold (over the version they were drawn from, for a draft) and the rows the save changes. */
+  onSave: (request: SaveOrderRequest, changed: string[]) => void;
 }) {
   const latest = existing?.doc ?? null;
   // The order the form was drawn from: a save goes out over its version, never over a newer one that
@@ -91,14 +104,13 @@ function FormFields({
   const { t, i18n } = useTranslation();
   const language = i18n.language as Language;
   const money = useMoney();
-  const navigate = useNavigate();
   const phone = usePhone();
+  const headings = useLineHeadings();
   const day = doc?.order.day ?? page.today();
   const [customerId, setCustomerId] = useState(doc?.order.customer.id ?? '');
   const [lines, setLines] = useState<Lines>(() => linesOf(doc));
   const [productId, setProductId] = useState('');
   const [quantity, setQuantity] = useState<number>(1);
-  const { busy: saving, outcome, run } = useSave<OrderDoc>(page);
 
   const priced = lines.flatMap((line) => {
     const product = products.find((one) => one.id === line.productId);
@@ -109,9 +121,10 @@ function FormFields({
     return [{ ...line, product, price, moved, amount: price * line.quantity }];
   });
   const total = priced.reduce((sum, line) => sum + line.amount, 0);
-  const holds = (order: OrderDoc | null) =>
-    customerId === (order?.order.customer.id ?? '') &&
+  const customerHeld = (order: OrderDoc | null) => customerId === (order?.order.customer.id ?? '');
+  const linesHeld = (order: OrderDoc | null) =>
     JSON.stringify(lines) === JSON.stringify(linesOf(order));
+  const holds = (order: OrderDoc | null) => customerHeld(order) && linesHeld(order);
   const dirty = !holds(doc);
   // A newer order is drawn when nothing was typed, or when what was typed is that order itself (a
   // save just made): then the form follows it.
@@ -137,32 +150,31 @@ function FormFields({
     setQuantity(1);
   };
 
-  async function save() {
-    const request: SaveOrderRequest = { day, customerId, lines, extra: doc?.order.extra ?? {} };
-    if (!existing) {
-      const made = await run(async () => ({
-        kind: 'done' as const,
-        doc: await page.api.createOrder(request),
-      }));
-      if (made) void navigate(`/orders/${made.doc.order.day}/${made.doc.order.id}`);
-      return;
-    }
-    const result = await run(() =>
-      page.api.saveOrder(day, existing.doc.order.id, { ...request, version: doc!.version }),
+  const save = () =>
+    onSave(
+      {
+        day,
+        customerId,
+        lines,
+        extra: doc?.order.extra ?? {},
+        ...(doc ? { version: doc.version } : {}),
+      },
+      [
+        ...(customerHeld(doc) ? [] : ['details']),
+        ...(linesHeld(doc) && !priced.some((line) => line.moved !== null) ? [] : ['lines']),
+      ],
     );
-    if (result) existing.onDoc(result.doc, 'saved');
-  }
 
-  const main = (
-    <Stack gap="lg">
-      <OutcomeAlert
-        outcome={outcome}
-        failed={t('orders.saveFailed')}
-        conflict={t('orders.conflict')}
-        // Only a save of an order already made can meet a newer one.
-        onTheirs={(current) => existing!.onTheirs(current)}
-      />
-      <SectionCard icon={<IconListDetails size={14} />} title={t('orders.details')}>
+  // A draft's two sections are the register's rows on a phone; a new order's, which has no register, are plain open rows.
+  const sections = (
+    <>
+      <SectionCard
+        fold={existing ? 'details' : undefined}
+        record={!existing}
+        icon={<IconListDetails size={14} />}
+        title={t('orders.details')}
+        line={shownDay(day, language)}
+      >
         <TextInput label={t('orders.day')} readOnly value={shownDay(day, language)} maw={240} />
         <Select
           label={t('orders.customer')}
@@ -174,7 +186,13 @@ function FormFields({
           data={customers.map((one) => ({ value: one.id, label: `${one.code} · ${one.name}` }))}
         />
       </SectionCard>
-      <SectionCard icon={<IconPackage size={14} />} title={t('orders.lines')}>
+      <SectionCard
+        fold={existing ? 'lines' : undefined}
+        record={!existing}
+        icon={<IconPackage size={14} />}
+        title={t('orders.lines')}
+        line={linesLine(t, priced.length, money(total))}
+      >
         <Group align="flex-end" wrap="wrap">
           <Select
             label={t('orders.product')}
@@ -205,85 +223,58 @@ function FormFields({
         {priced.length === 0 ? (
           <Text c="dimmed">{t('orders.noLines')}</Text>
         ) : (
-          <TableScroll>
-            <Table>
-              <Table.Thead>
-                <Table.Tr>
-                  <Table.Th>{t('orders.product')}</Table.Th>
-                  <Table.Th>{t('orders.unit')}</Table.Th>
-                  <Table.Th ta="right">{t('orders.price')}</Table.Th>
-                  <Table.Th ta="right">{t('orders.quantity')}</Table.Th>
-                  <Table.Th ta="right">{t('orders.amount')}</Table.Th>
-                  <Table.Th />
-                </Table.Tr>
-              </Table.Thead>
-              <Table.Tbody>
-                {priced.map(({ product, price, moved, quantity: count, amount }) => (
-                  <Table.Tr key={product.id}>
-                    <Table.Td>
-                      {product.code} · {product.name}
-                    </Table.Td>
-                    <Table.Td>{product.unit}</Table.Td>
-                    <Table.Td ta="right">
-                      {priceOf(price, language)}
-                      {moved !== null && (
-                        <Text size="xs" c="var(--credo-warning-text)">
-                          {t('orders.priceMoved', { price: priceOf(moved, language) })}
-                        </Text>
-                      )}
-                    </Table.Td>
-                    <Table.Td ta="right">{numberOf(count, language)}</Table.Td>
-                    <Table.Td ta="right">{priceOf(amount, language)}</Table.Td>
-                    <Table.Td ta="right">
-                      <ActionButton
-                        meaning="quiet"
-                        label={t('orders.removeLine', { name: product.name })}
-                        onClick={() =>
-                          setLines(lines.filter((line) => line.productId !== product.id))
-                        }
-                      >
-                        {t('orders.remove')}
-                      </ActionButton>
-                    </Table.Td>
-                  </Table.Tr>
-                ))}
-              </Table.Tbody>
-              <Table.Tfoot>
-                <Table.Tr>
-                  <Table.Th colSpan={4} ta="right">
-                    {t('orders.total')}
-                  </Table.Th>
-                  <Table.Th ta="right">{money(total)}</Table.Th>
-                  <Table.Th />
-                </Table.Tr>
-              </Table.Tfoot>
-            </Table>
-          </TableScroll>
+          <RecordLines
+            headings={headings}
+            lines={priced.map(({ product, price, moved, quantity: count, amount }) => ({
+              key: product.id,
+              name: `${product.code} · ${product.name}`,
+              unit: product.unit,
+              price: priceOf(price, language),
+              quantity: numberOf(count, language),
+              amount: priceOf(amount, language),
+              each: t('orders.lineEach', {
+                quantity: numberOf(count, language),
+                unit: product.unit,
+                price: money(price),
+              }),
+              sum: money(amount),
+              note:
+                moved === null
+                  ? undefined
+                  : t('orders.priceMoved', { price: priceOf(moved, language) }),
+              act: {
+                words: t('orders.remove'),
+                label: t('orders.removeLine', { name: product.name }),
+                onPress: () => setLines(lines.filter((line) => line.productId !== product.id)),
+              },
+            }))}
+            total={{ label: t('orders.total'), amount: money(total) }}
+          />
         )}
       </SectionCard>
-      <ActionRow>
-        <ActionButton
-          meaning="main"
-          busy={saving}
-          disabled={!complete || (doc !== null && !worthSaving)}
-          onClick={() => void save()}
-        >
-          {t('orders.saveDraft')}
-        </ActionButton>
-      </ActionRow>
+    </>
+  );
+  const submit = (
+    <ActionButton
+      meaning="main"
+      busy={saving}
+      wide={phone}
+      disabled={!complete || (doc !== null && !worthSaving)}
+      onClick={save}
+    >
+      {t('orders.saveDraft')}
+    </ActionButton>
+  );
+  const main = (
+    <Stack gap="lg">
+      {phone ? <Stack gap={0}>{sections}</Stack> : sections}
+      {phone ? submit : <ActionRow>{submit}</ActionRow>}
     </Stack>
   );
-  // On a phone a draft's steps are the quick acts above the form and the danger row under it, until the draft is read first.
-  if (phone && existing) {
-    return (
-      <Stack gap="lg">
-        <OrderQuick page={page} {...existing} may unsaved={dirty} />
-        {main}
-        <OrderActions page={page} {...existing} unsaved={dirty} />
-      </Stack>
-    );
-  }
-  return (
+  // On a phone the draft's steps are the quick acts and the danger row of its read (`OrderView`); the form holds none.
+  return phone ? (
+    main
+  ) : (
     <DetailColumns
       main={main}
       side={existing && <OrderActions page={page} {...existing} unsaved={dirty} />}
@@ -387,8 +378,6 @@ function SendDialog({
   title,
   submit,
   minDay,
-  disabled,
-  hint,
   busy,
   outcome,
   onSend,
@@ -399,8 +388,6 @@ function SendDialog({
   title: string;
   submit: string;
   minDay: string;
-  disabled: boolean;
-  hint?: string;
   busy: boolean;
   outcome: Outcome<OrderDoc>;
   onSend: (driverId: string, day: string) => void;
@@ -408,7 +395,7 @@ function SendDialog({
   onClose: () => void;
 }) {
   const { t } = useTranslation();
-  const boxes = useSendBoxes(page, minDay, disabled);
+  const boxes = useSendBoxes(page, minDay, false);
   const { loaded, drivers, driverId, day, ready } = boxes;
   return (
     <Dialog
@@ -429,7 +416,7 @@ function SendDialog({
       }
     >
       <Loaded status={loaded.status} onRetry={loaded.reload}>
-        <SendForm {...boxes} hint={hint} />
+        <SendForm {...boxes} />
       </Loaded>
       <OutcomeAlert
         outcome={outcome}
@@ -441,19 +428,17 @@ function SendDialog({
   );
 }
 
-/** A phone's quick acts under the order's card: the call where the customer's number is held, and for whoever may edit ( `may`) the step the state allows, which opens its dialog: Confirm on a draft, Send again on a confirmed order whose request is gone. */
+/** A phone's quick acts under the order's card: the call where the customer's number is held, and for whoever may edit (`may`) the step the state allows, which opens its dialog: Confirm on a draft that is read (not while it is edited), Send again on a confirmed order whose request is gone. */
 function OrderQuick({
   page,
   doc,
   may,
-  unsaved,
   onDoc,
   onTheirs,
 }: {
   page: PageProps;
   doc: OrderDoc;
   may: boolean;
-  unsaved: boolean;
   onDoc: (doc: OrderDoc, done: Done) => void;
   onTheirs: (current: OrderDoc | null) => void;
 }) {
@@ -508,8 +493,6 @@ function OrderQuick({
           title={step.label}
           submit={step.submit}
           minDay={order.day}
-          disabled={unsaved}
-          hint={unsaved ? t('orders.saveFirst') : undefined}
           busy={busy}
           outcome={outcome}
           onSend={send(confirming)}
@@ -528,10 +511,25 @@ function OrderQuick({
   );
 }
 
+/** The grey line of the goods' row: how many items and what they come to. */
+const linesLine = (t: TFunction, count: number, total: string) =>
+  t(count === 1 ? 'orders.linesHeldOne' : 'orders.linesHeld', { count, total });
+
 /** An order read: its customer, lines and total left, its request and the steps its state allows
  * (`steps`, none when there are none) right. On a phone it is the register: the quick acts, then
  * three folded rows (the day and the customer, the goods, the request), then the steps. */
-function OrderView({ doc, quick, steps }: { doc: OrderDoc; quick: ReactNode; steps: ReactNode }) {
+function OrderView({
+  doc,
+  quick,
+  steps,
+  keptOpen,
+}: {
+  doc: OrderDoc;
+  quick: ReactNode;
+  steps: ReactNode;
+  /** The rows (by their ids) a save changed, drawn open on a phone. */
+  keptOpen: readonly string[];
+}) {
   const { t, i18n } = useTranslation();
   const language = i18n.language as Language;
   const phone = usePhone();
@@ -545,9 +543,9 @@ function OrderView({ doc, quick, steps }: { doc: OrderDoc; quick: ReactNode; ste
     return (
       <>
         {quick}
-        <RecordSections editing={false} nothing={t('person.nothingYet')}>
+        <RecordSections editing={false} keptOpen={keptOpen} nothing={t('person.nothingYet')}>
           <SectionCard
-            fold
+            fold="details"
             icon={<IconListDetails size={14} />}
             title={t('orders.details')}
             line={shownDay(order.day, language)}
@@ -556,13 +554,10 @@ function OrderView({ doc, quick, steps }: { doc: OrderDoc; quick: ReactNode; ste
             <CustomerBlock customer={order.customer} />
           </SectionCard>
           <SectionCard
-            fold
+            fold="lines"
             icon={<IconPackage size={14} />}
             title={t('orders.lines')}
-            line={t(count === 1 ? 'orders.linesHeldOne' : 'orders.linesHeld', {
-              count,
-              total: money(order.total),
-            })}
+            line={linesLine(t, count, money(order.total))}
           >
             <LinesTable lines={order.lines} total={order.total} />
           </SectionCard>
@@ -636,7 +631,12 @@ function OrderView({ doc, quick, steps }: { doc: OrderDoc; quick: ReactNode; ste
 
 /** The company's lists an order picks from, as the browser's copies of them, each checked at every
  * open (this page has no age line); the form is drawn when both are in. */
-function Editor(props: { page: PageProps; existing: Existing | null }) {
+function Editor(props: {
+  page: PageProps;
+  existing: Existing | null;
+  saving: boolean;
+  onSave: (request: SaveOrderRequest, changed: string[]) => void;
+}) {
   const customers = useCopy('customers', props.page, { every: true });
   const products = useCopy('products', props.page, { every: true });
   const status =
@@ -664,37 +664,71 @@ function Editor(props: { page: PageProps; existing: Existing | null }) {
   );
 }
 
+/** What a draft's save left, said once: saved, failed, not allowed, or over someone else's newer order (its act reads the order again). */
+function SaveSays({ outcome, onReload }: { outcome: RecordOutcome; onReload: () => void }) {
+  const { t } = useTranslation();
+  return (
+    <SaveMessage
+      outcome={outcome}
+      words={{
+        saved: t('orders.done.saved'),
+        failed: t('orders.saveFailed'),
+        forbidden: t('orders.saveForbidden'),
+        conflict: t('orders.conflict'),
+        reload: t('orders.showTheirs'),
+      }}
+      onReload={onReload}
+    />
+  );
+}
+
 /** A new order: the form, and the order's own page once it is saved. */
 export function NewOrderPage(page: PageProps) {
   const { t } = useTranslation();
+  const navigate = useNavigate();
+  const record = useRecordEdit<OrderDoc>(page, null);
+  const create = (request: SaveOrderRequest) =>
+    void record.save(
+      async () => ({ kind: 'done' as const, doc: await page.api.createOrder(request) }),
+      {
+        put: (made) => void navigate(`/orders/${made.order.day}/${made.order.id}`),
+      },
+    );
   return (
     <Stack gap="lg">
       <PageHeader title={t('orders.newTitle')} />
-      <Editor page={page} existing={null} />
+      <SaveSays outcome={record.outcome} onReload={record.clear} />
+      <Editor page={page} existing={null} saving={record.saving} onSave={create} />
     </Stack>
   );
 }
 
 /** An order by its day and id: a draft is changed, confirmed or cancelled by whoever may edit; any
- * other is read, with its request, and offers what its state allows. */
+ * other is read, with its request, and offers what its state allows. On a phone a draft is read
+ * first, as the register, with the pencil in the card; the pencil opens every box and a save
+ * leaves the rows it changed open. From 768 the form is open. */
 export function OrderPage(page: PageProps) {
   const { day = '', id = '' } = useParams();
   const { t } = useTranslation();
   const loaded = useLoad(['order', day, id], () => page.api.getOrder(day, id), page);
   const [written, setWritten] = useState<OrderDoc | null>(null);
   const [done, setDone] = useState<Done | null>(null);
-  const [resets, setResets] = useState(0);
   const doc = written ?? loaded.data;
   const editor = can(page.user, 'orders.canEdit');
   const phone = usePhone();
+  const record = useRecordEdit(page, doc);
   const drafting = doc?.order.state === 'draft' && editor;
   // A pull from the page's top reads the order again while it is read, never over a draft's boxes.
-  const pulling = usePullMark(loaded.check, phone && !drafting, t('common.copyRefresh'));
+  const pulling = usePullMark(loaded.check, phone && !record.editing, t('common.copyRefresh'));
 
-  const onDoc = (next: OrderDoc, what: Done) => {
-    // kept where the next visit reads it, so that visit draws this order and not the one before it
+  // kept where the next visit reads it, so that visit draws this order and not the one before it
+  const keep = (next: OrderDoc) => {
     loaded.put(next);
     setWritten(next);
+  };
+  const onDoc = (next: OrderDoc, what: Done) => {
+    record.clear();
+    keep(next);
     setDone(what);
   };
   /** Their newer record is shown and the form drawn again from it, or the page reads again when
@@ -702,9 +736,27 @@ export function OrderPage(page: PageProps) {
   const onTheirs = (current: OrderDoc | null) => {
     setWritten(current);
     setDone(null);
-    setResets(resets + 1);
+    record.restart();
     if (current === null) loaded.reload();
   };
+  const save = (request: SaveOrderRequest, changed: string[]) =>
+    void record.save(
+      async () => {
+        const result = await page.api.saveOrder(day, id, request);
+        return result.kind === 'conflict' ? { kind: 'conflict' as const } : result;
+      },
+      { put: keep, sections: changed },
+    );
+
+  const edit: EditAct | undefined = drafting
+    ? {
+        editing: record.editing,
+        edit: t('person.edit'),
+        stop: t('person.stopEdit'),
+        onEdit: () => record.edit(true),
+        onStop: () => record.edit(false),
+      }
+    : undefined;
 
   return (
     <Loaded status={loaded.status} onRetry={loaded.reload}>
@@ -713,7 +765,7 @@ export function OrderPage(page: PageProps) {
           title={t('orders.orderTitle', { number: doc.order.number })}
           recordStatus={doc.order.state}
           back={{ href: '/orders', children: t('orders.back') }}
-          card={{ words: doc.order.customer.name, parent: t('nav.orders') }}
+          card={{ words: doc.order.customer.name, parent: t('nav.orders'), edit }}
           status="ready"
           onRetry={loaded.reload}
         >
@@ -724,15 +776,25 @@ export function OrderPage(page: PageProps) {
               {t(`orders.done.${done}`, { number: doc.order.request?.number })}
             </FormMessage>
           )}
-          {drafting ? (
-            <Editor
-              key={`${doc.order.id}:${resets}`}
-              page={page}
-              existing={{ doc, onDoc, onTheirs }}
-            />
+          <SaveSays
+            outcome={record.outcome}
+            // The order is read again and the form drawn afresh from it.
+            onReload={() => void record.reload(() => loaded.check().then(() => setWritten(null)))}
+          />
+          {drafting && (!phone || record.editing) ? (
+            <RecordSections editing nothing={t('person.nothingYet')}>
+              <Editor
+                key={`${doc.order.id}:${record.formKey}`}
+                page={page}
+                existing={{ doc, onDoc, onTheirs }}
+                saving={record.saving}
+                onSave={save}
+              />
+            </RecordSections>
           ) : (
             <OrderView
               doc={doc}
+              keptOpen={phone ? record.keptOpen : []}
               quick={
                 phone && (
                   <OrderQuick
@@ -740,7 +802,6 @@ export function OrderPage(page: PageProps) {
                     page={page}
                     doc={doc}
                     may={editor}
-                    unsaved={false}
                     onDoc={onDoc}
                     onTheirs={onTheirs}
                   />
@@ -748,7 +809,7 @@ export function OrderPage(page: PageProps) {
               }
               steps={
                 editor &&
-                doc.order.state === 'confirmed' && (
+                (doc.order.state === 'confirmed' || doc.order.state === 'draft') && (
                   <OrderActions
                     key={`steps:${doc.version}`}
                     page={page}
