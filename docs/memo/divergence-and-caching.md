@@ -140,4 +140,4 @@ a spinner to stay on any particular screen.
 **A no** means a cache may be adopted on a judgement call instead, and the second home for client
 state (the URL and the device) stops being the whole list.
 
-Revised 2026-12-06 by the memo review of the code (sections 1 and 3 read true to the code); and 2026-12-03, the human's words "all yes" to the week's review: section 3 says `useCopy` is the one cache (R20), the way `ui/CLAUDE.md` and `code.md` now say it.
+> **Last amended** 2026-12-06, from the memo review of the code.

@@ -92,7 +92,7 @@ environment's name. `app.sh` and `keys.sh` write it into the function's `BODY_EN
 `index.html` it sends. A `BODY_ENCODING=on` or `off` in the run's own environment wins, for one deploy (readable calls
 in devtools); `check.sh` reads the function's value back against its own `body_encoding_of` and is red on an `off`
 until a plain deploy puts `on` back, unless the check is run with the same `BODY_ENCODING`. What the encoding is:
-[the BFF's memo](../docs/memo/bff.md#on-production-every-call-is-one-sealed-post-and-a-plain-call-is-refused).
+[the BFF's memo](../docs/memo/bff.md#on-every-deployed-environment-every-call-is-one-sealed-post-and-a-plain-call-is-refused).
 
 | Script | On production | Why |
 | --- | --- | --- |
