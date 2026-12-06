@@ -1032,11 +1032,11 @@ export const WALKS: Walk[] = [
           steps: [{ see: 'operator.companyTitle', with: { name: 'Minh Phát', code: 'demo' } }],
         },
         sentence: {
-          en: 'A company’s page: what credo sets for it in six cards under five headings, each saying what is set now, and the delete last in red',
-          vi: 'Trang của một công ty: những gì credo đặt cho công ty trong sáu thẻ dưới năm đề mục, mỗi thẻ nói đang đặt gì, thẻ xóa ở cuối màu đỏ',
+          en: 'A company’s page: what credo sets for it and what its root sets, in ten cards under five headings, each saying what is set now, the delete last in red',
+          vi: 'Trang của một công ty: những gì credo đặt cho công ty và những gì tài khoản root đặt, trong mười thẻ dưới năm đề mục, mỗi thẻ nói đang đặt gì, thẻ xóa ở cuối màu đỏ',
         },
         question:
-          'Does it read as credo’s settings of that one company, with the delete last and in red?',
+          'Does it read as that one company’s settings, credo’s and its root’s, with the delete last and in red?',
       },
       {
         id: 'op-22-settings-file',
@@ -1048,11 +1048,11 @@ export const WALKS: Walk[] = [
           steps: [{ see: 'operator.settingsFileTitle', with: { name: 'Minh Phát' } }],
         },
         sentence: {
-          en: 'A company’s settings file: its settings to download as a JSON file or copy, and the import from a file',
-          vi: 'Tệp cài đặt của một công ty: tải cài đặt thành tệp JSON hoặc sao chép, và nhập từ tệp',
+          en: 'A company’s whole configuration as one JSON file to download or copy, and the import from a file',
+          vi: 'Toàn bộ cấu hình của một công ty trong một tệp JSON: tải hoặc sao chép, và nhập từ tệp',
         },
         question:
-          'Would you know this takes the company’s settings away as a file, and brings another company’s in?',
+          'Would you know this takes the whole company away as a file, and brings another’s in?',
       },
       {
         id: 'op-23-settings-file-read',
@@ -1068,10 +1068,11 @@ export const WALKS: Walk[] = [
           ],
         },
         sentence: {
-          en: 'Another company’s settings file read: the warning naming it, and the settings it would change, now beside the file’s, saved only by Save',
-          vi: 'Đã đọc tệp cài đặt của công ty khác: cảnh báo nêu tên công ty đó, và những cài đặt sẽ thay đổi, giá trị hiện tại bên cạnh giá trị trong tệp, chỉ lưu khi bấm Lưu',
+          en: 'Another company’s file read: the warning naming it, and what it changes part by part, now beside the file’s, saved only by Save',
+          vi: 'Đã đọc tệp của công ty khác: cảnh báo nêu tên công ty đó, và những gì sẽ thay đổi theo từng phần, giá trị hiện tại bên cạnh giá trị trong tệp, chỉ lưu khi bấm Lưu',
         },
-        question: 'Would you see exactly what the file changes, and whose it is, before saving it?',
+        question:
+          'Would you see exactly what the file changes, part by part, and whose it is, before saving it?',
       },
       {
         id: 'op-24-settings-file-refused',
@@ -1084,10 +1085,70 @@ export const WALKS: Walk[] = [
           steps: [{ attach: 'settings.file.field', file: 'settings-wrong' }],
         },
         sentence: {
-          en: 'A file that can’t be imported: each problem named by its setting',
-          vi: 'Tệp không nhập được: mỗi lỗi nêu đúng cài đặt của nó',
+          en: 'A file that can’t be imported: each problem named by its part and setting',
+          vi: 'Tệp không nhập được: mỗi lỗi nêu đúng phần và mục của nó',
         },
-        question: 'Does it say what to fix in the file, setting by setting?',
+        question: 'Does it say what to fix in the file, part by part?',
+      },
+      {
+        id: 'op-25-client-branding',
+        number: 25,
+        path: 'main',
+        scene: {
+          path: '/operator/clients/demo/branding',
+          operator: true,
+          steps: [{ see: 'operator.brandingTitle', with: { name: 'Minh Phát' } }],
+        },
+        sentence: {
+          en: 'A company’s Branding, set from credo’s console on its root’s own page: its name, colour, layout and pictures, with the preview',
+          vi: 'Thương hiệu của một công ty, đặt từ bảng điều khiển của credo trên chính trang của tài khoản root: tên, màu, bố cục và hình ảnh, cùng bản xem trước',
+        },
+        question: 'Would you know this is that company’s own Branding, saved in its root’s place?',
+      },
+      {
+        id: 'op-26-client-languages',
+        number: 26,
+        path: 'main',
+        scene: {
+          path: '/operator/clients/demo/languages',
+          operator: true,
+          steps: [{ see: 'operator.languagesTitle', with: { name: 'Minh Phát' } }],
+        },
+        sentence: {
+          en: 'A company’s languages and its default, set as its root would',
+          vi: 'Ngôn ngữ và ngôn ngữ mặc định của một công ty, đặt như tài khoản root',
+        },
+        question: 'Would you know these are the company’s own languages?',
+      },
+      {
+        id: 'op-27-client-staff-setup',
+        number: 27,
+        path: 'main',
+        scene: {
+          path: '/operator/clients/demo/staff-setup',
+          operator: true,
+          steps: [{ see: 'operator.staffSetupTitle', with: { name: 'Minh Phát' } }],
+        },
+        sentence: {
+          en: 'A company’s departments and positions with the people in each, its custom fields and numbering, set as its root would',
+          vi: 'Phòng ban và vị trí của một công ty cùng số người ở mỗi nơi, trường tùy chỉnh và cách đánh mã, đặt như tài khoản root',
+        },
+        question: 'Would you see where the company’s people work before changing a department?',
+      },
+      {
+        id: 'op-28-settings-shown',
+        number: 28,
+        path: 'main',
+        scene: {
+          path: '/operator/clients/demo/settings-shown',
+          operator: true,
+          steps: [{ see: 'operator.shownTitle', with: { name: 'Minh Phát' } }],
+        },
+        sentence: {
+          en: 'Which groups of its Settings a company sees: Branding, Languages and Staff, each ticked or not; credo sees them all',
+          vi: 'Những nhóm công ty thấy trong Cài đặt: Thương hiệu, Ngôn ngữ và Nhân viên, mỗi nhóm có chọn hoặc không; credo thấy tất cả',
+        },
+        question: 'Would you know unticking a group hides it from the company and not from credo?',
       },
     ],
   },

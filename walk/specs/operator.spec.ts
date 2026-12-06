@@ -7,8 +7,8 @@ import { expect, type Locator, type Page, test } from '@playwright/test';
 import { boxFigures, recordAct, required, shot, showSideMenu, WIDTHS } from '../support';
 
 /**
- * The operator's walk: twenty-four screens, each in Vietnamese and in English at the three widths
- * (the last two at a PC's width alone: 22 × 6 + 2 × 2 = 136 pictures). The `operator-fake` project runs it on `pnpm fake -- …`, the UI alone over the
+ * The operator's walk: twenty-eight screens, each in Vietnamese and in English at the three widths
+ * (two at a PC's width alone: 26 × 6 + 2 × 2 = 160 pictures). The `operator-fake` project runs it on `pnpm fake -- …`, the UI alone over the
  * data set, and keeps the pictures as the full run's reference; the `operator-full` project runs it
  * on a stack (`pnpm stack -- …`) and compares them with the bases, or with the fake run's pictures.
  * Each screen opens at an address of its own, so a screen never meets what an earlier one made. The
@@ -238,6 +238,33 @@ async function walk(page: Page, language: Language, width: number) {
     );
   }
 
+  // 25 to 28. What credo sets in the root's place, each page opened at its own address and read before it is
+  // shot, none saved: the company's Branding, its Languages, its departments and positions with the people
+  // counted in each, and the three groups its Settings shows, ticked as the data set has them.
+  const named = (heading: string) => title(heading.replace('{{name}}', 'Minh Phát'));
+  await open(page, language, { path: '/operator/clients/demo/branding', operator: true });
+  await expect(named(words.operator.brandingTitle)).toBeVisible();
+  await at('op-25-client-branding');
+
+  await open(page, language, { path: '/operator/clients/demo/languages', operator: true });
+  await expect(named(words.operator.languagesTitle)).toBeVisible();
+  await at('op-26-client-languages');
+
+  await open(page, language, { path: '/operator/clients/demo/staff-setup', operator: true });
+  await expect(named(words.operator.staffSetupTitle)).toBeVisible();
+  await at('op-27-client-staff-setup');
+
+  await open(page, language, { path: '/operator/clients/demo/settings-shown', operator: true });
+  await expect(named(words.operator.shownTitle)).toBeVisible();
+  for (const group of [
+    words.settings.group.branding.name,
+    words.settings.group.languages.name,
+    words.settings.group.staff.name,
+  ]) {
+    await expect(page.getByRole('checkbox', { name: group })).toBeChecked();
+  }
+  await at('op-28-settings-shown');
+
   // 14. A company's staff details: what the operator has switched on for Minh Phát's people.
   await open(page, language, { path: '/operator/clients/demo/staff', operator: true });
   await expect(page.getByRole('checkbox', { name: words.setup.fieldPhoto })).toBeChecked();
@@ -379,7 +406,7 @@ for (const [device, width] of Object.entries(WIDTHS)) {
       ['vi', 'Vietnamese'],
       ['en', 'English'],
     ] as const) {
-      test(`walks all twenty-four screens in ${name}`, async ({ page }) => {
+      test(`walks all twenty-eight screens in ${name}`, async ({ page }) => {
         await walk(page, language, width);
       });
     }

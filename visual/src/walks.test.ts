@@ -110,12 +110,13 @@ describe('the walks', () => {
     ]);
   });
 
-  it('puts the operator’s walk after piece 1’s: twenty-four screens, numbered 1 to 24, each a scene and none from the mock, the failures on the wrong path', () => {
+  it('puts the operator’s walk after piece 1’s: twenty-eight screens, numbered 1 to 28, each a scene and none from the mock, the failures on the wrong path', () => {
     const walk = WALKS[1];
 
     expect(walk.id).toBe('operator-setup');
     expect(walk.screens.map((screen) => screen.number)).toEqual([
-      1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24,
+      1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26,
+      27, 28,
     ]);
     expect(walk.screens.filter((s) => s.path === 'wrong').map((s) => s.id)).toEqual([
       'op-4-code-taken',
@@ -153,6 +154,10 @@ describe('the walks', () => {
       'op-22-settings-file',
       'op-23-settings-file-read',
       'op-24-settings-file-refused',
+      'op-25-client-branding',
+      'op-26-client-languages',
+      'op-27-client-staff-setup',
+      'op-28-settings-shown',
       'op-14-staff-switches',
       'op-15-staff-switches-saved',
       'op-16-sign-in-methods',
