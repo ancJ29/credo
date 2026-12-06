@@ -37,6 +37,7 @@ import {
   type Customer,
   type CustomerDoc,
   type Driver,
+  type ClientStaffSetupReply,
   type Employee,
   type EmployeeDoc,
   gapOf,
@@ -44,6 +45,8 @@ import {
   handedInSchema,
   type ImportResult,
   keptSetupParts,
+  type SaveStaffSetupRequest,
+  type StaffSetupDoc,
   layersOf,
   newestFirst,
   type OperatorItem,
@@ -149,6 +152,7 @@ import {
   type SaveClientSignInMethodsResult,
   type PictureResult,
   type SaveClientSettingsResult,
+  type SaveClientStaffSetupResult,
   type SaveStaffSwitchesResult,
 } from './api';
 import { createDeviceStore } from './device';
@@ -397,6 +401,59 @@ export function createFakeApi({
     const served = withSwitches(structuredClone(setup), switchesOf(DEMO_CODE).switches);
     const kept = methodsOf(DEMO_CODE);
     return kept.version === null ? served : withSignInMethods(served, kept.methods);
+  };
+  /** The setup a save makes of the one stored: ids minted, the parts it leaves out kept as they were, credo's switches as stored. A unit removed that a working person holds is a 400, as the BFF refuses it. */
+  const settledSetup = (
+    stored: StaffSetup,
+    next: SaveStaffSetupRequest['setup'],
+    working: Employee[],
+  ): StaffSetup => {
+    const mint = (units: typeof next.departments) =>
+      units.map((unit) => ({ ...unit, id: unit.id ?? crypto.randomUUID() }));
+    const saved: StaffSetup = structuredClone({
+      departments: mint(next.departments),
+      positions: mint(next.positions),
+      ...keptSetupParts(next, stored),
+      extra: next.extra,
+    });
+    const kept = (units: StaffSetup['departments']) => new Set(units.map((unit) => unit.id));
+    const [departments, positions] = [kept(saved.departments), kept(saved.positions)];
+    const stranded = working.some(
+      (person) =>
+        !person.archived &&
+        ((person.department !== null && !departments.has(person.department.id)) ||
+          (person.position !== null && !positions.has(person.position.id))),
+    );
+    if (stranded) throw new ApiError(400, true);
+    return saved;
+  };
+  /** Another client's setup, held for the tab's life: an empty one with no version until a save. */
+  const otherSetups = new Map<string, StaffSetupDoc>();
+  /** A client's setup as the operator reads it, with the working people in each unit as counts: the demo company's own, or another client's, empty until a save. */
+  const staffSetupOf = (code: string): ClientStaffSetupReply => {
+    if (!clients.has(code)) throw notFound();
+    if (code !== DEMO_CODE) {
+      const doc = otherSetups.get(code) ?? {
+        setup: { departments: [], positions: [], extra: {} },
+        version: '',
+      };
+      return { ...structuredClone(doc), people: { departments: {}, positions: {} } };
+    }
+    const counts: ClientStaffSetupReply['people'] = { departments: {}, positions: {} };
+    for (const person of people.values()) {
+      if (person.archived) continue;
+      for (const [kind, unit] of [
+        ['departments', person.department],
+        ['positions', person.position],
+      ] as const) {
+        if (unit) counts[kind][unit.id] = (counts[kind][unit.id] ?? 0) + 1;
+      }
+    }
+    return {
+      setup: servedSetup(),
+      version: `s${setupVersion}`,
+      people: counts,
+    };
   };
   if (noQr && methodsOf(DEMO_CODE).version === null) {
     keepMethods(DEMO_CODE, { ...methodsOf(DEMO_CODE).methods, qr: false }, null);
@@ -1448,27 +1505,7 @@ export function createFakeApi({
         'saveStaffSetup',
         () => {
           if (readAt !== `s${setupVersion}`) return { kind: 'conflict' as const };
-          const mint = (units: typeof next.departments) =>
-            units.map((unit) => ({ ...unit, id: unit.id ?? crypto.randomUUID() }));
-          const saved: StaffSetup = structuredClone({
-            departments: mint(next.departments),
-            positions: mint(next.positions),
-            // A part the save leaves out stays as it was, as the BFF keeps it, and credo's switches
-            // stay as stored.
-            ...keptSetupParts(next, setup),
-            extra: next.extra,
-          });
-          // A unit a working person holds is not removed, as the BFF refuses it.
-          const kept = (units: StaffSetup['departments']) => new Set(units.map((unit) => unit.id));
-          const [departments, positions] = [kept(saved.departments), kept(saved.positions)];
-          const stranded = [...people.values()].some(
-            (person) =>
-              !person.archived &&
-              ((person.department !== null && !departments.has(person.department.id)) ||
-                (person.position !== null && !positions.has(person.position.id))),
-          );
-          if (stranded) throw new ApiError(400, true);
-          setup = saved;
+          setup = settledSetup(setup, next, [...people.values()]);
           setupVersion += 1;
           enter('staff.setup', null);
           return {
@@ -1477,6 +1514,34 @@ export function createFakeApi({
           };
         },
         () => ({ kind: 'conflict' as const }),
+      ),
+
+    getClientStaffSetup: (code) =>
+      call('getClientStaffSetup', (): ClientStaffSetupReply => {
+        if (!device.operatorAuthId()) throw signedOut();
+        return staffSetupOf(code);
+      }),
+
+    setClientStaffSetup: (code, next, readAt) =>
+      call(
+        'setClientStaffSetup',
+        (): SaveClientStaffSetupResult => {
+          if (!device.operatorAuthId()) throw signedOut();
+          const current = staffSetupOf(code);
+          if (readAt !== current.version) return { kind: 'conflict' };
+          if (code === DEMO_CODE) {
+            // The demo company's own setup: its app reads it as the root's save leaves it.
+            setup = settledSetup(setup, next, [...people.values()]);
+            setupVersion += 1;
+          } else {
+            otherSetups.set(code, {
+              setup: settledSetup(current.setup, next, []),
+              version: `o${Number(current.version.slice(1) || 0) + 1}`,
+            });
+          }
+          return { kind: 'saved', doc: staffSetupOf(code) };
+        },
+        (): SaveClientStaffSetupResult => ({ kind: 'conflict' }),
       ),
 
     // The version is whatever the copy is made of, read as text and folded to 64 hex digits: the same

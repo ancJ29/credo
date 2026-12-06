@@ -285,6 +285,16 @@ export function staffConfig(setup: Partial<StaffSetup>): {
 export const staffSetupDocSchema = z.strictObject({ setup: staffSetupSchema, version: z.string() });
 export type StaffSetupDoc = z.infer<typeof staffSetupDocSchema>;
 
+/** What credo's operator reads of a client's setup: the doc as the company is served it, and how
+ * many people work in each unit, by the unit's id: counts, never a person. */
+export const clientStaffSetupReplySchema = staffSetupDocSchema.extend({
+  people: z.strictObject({
+    departments: z.record(z.string(), z.number().int().min(0)),
+    positions: z.record(z.string(), z.number().int().min(0)),
+  }),
+});
+export type ClientStaffSetupReply = z.infer<typeof clientStaffSetupReplySchema>;
+
 /** A unit sent without an id is new: the BFF mints it. A save replaces a unit whole, so its
  * permissions and `extra` are required: an absent one would erase what is stored. */
 const staffUnitInputSchema = staffUnitSchema.extend({

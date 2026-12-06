@@ -33,13 +33,14 @@ describe('companyAddress', () => {
 });
 
 describe('the groups and the headings', () => {
-  it('has eight groups, each under a heading, and the delete alone as the danger', () => {
+  it('has nine groups, each under a heading, and the delete alone as the danger', () => {
     expect(COMPANY_GROUPS.map(({ id }) => id)).toEqual([
       'branding',
       'languages',
       'settings-file',
       'sign-in-methods',
       'root-password',
+      'staff-setup',
       'staff',
       'move',
       'delete',

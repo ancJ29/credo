@@ -67,6 +67,23 @@ export async function readEveryEmployee(storage: TenantStorage) {
   return listed.map(({ record, tag }) => ({ employee: record, tag }));
 }
 
+/** The working people in each unit, counted by the unit's id: a person who left or is deleted
+ * (archived) does not count, as the root's own page counts them. Counts only, never a person. */
+export async function peopleInUnits(storage: TenantStorage) {
+  const departments: Record<string, number> = {};
+  const positions: Record<string, number> = {};
+  for (const { employee } of await readEveryEmployee(storage)) {
+    if (employee.archived) continue;
+    if (employee.department) {
+      departments[employee.department.id] = (departments[employee.department.id] ?? 0) + 1;
+    }
+    if (employee.position) {
+      positions[employee.position.id] = (positions[employee.position.id] ?? 0) + 1;
+    }
+  }
+  return { departments, positions };
+}
+
 /** Every person who is not deleted, those who left too, with the tag each was read at. */
 export async function readLiveEmployees(storage: TenantStorage) {
   return (await readEveryEmployee(storage)).filter(({ employee }) => !isDeleted(employee));
