@@ -1,4 +1,10 @@
-import { recordKeys, type SettingsShown, settingsShownSchema } from '@credo/shared';
+import {
+  recordKeys,
+  type SettingsShown,
+  type ShownGroup,
+  settingsShownOf,
+  settingsShownSchema,
+} from '@credo/shared';
 import type { RecordStore } from './records';
 
 /** The groups of its Settings a company is shown, as the operator saved them, with the tag they were
@@ -24,4 +30,15 @@ export async function writeSettingsShown(
   tag: string | null,
 ) {
   return await storage.putRecord(recordKeys.tenant(tenantId).settingsShown, shown, tag);
+}
+
+/** The groups a company is shown now: the operator's record, or every group where it saved none. */
+export async function shownGroupsOf(storage: RecordStore, tenantId: string) {
+  return settingsShownOf((await readSettingsShown(storage, tenantId))?.shown);
+}
+
+/** Whether the company is shown a group: its own routes refuse a change to one it is not, whoever
+ * sends it. Reading stays open, and the operator's routes never ask. */
+export async function groupIsShown(storage: RecordStore, tenantId: string, group: ShownGroup) {
+  return (await shownGroupsOf(storage, tenantId))[group];
 }

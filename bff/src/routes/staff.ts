@@ -53,6 +53,7 @@ import { declare, exempt, personOf } from '../audit';
 import { HttpError, parse, replyFor } from '../errors';
 import { readOwnPasskeys, removeAllOwnPasskeys } from '../records/passkeys';
 import { type TenantStorage } from '../records/records';
+import { groupIsShown } from '../records/settings-shown';
 import { registerStaffDelete } from './staff-delete';
 import { hashPassword, madePassword } from '../calling/password';
 import {
@@ -326,6 +327,9 @@ function registerStaffSetup(app: FastifyInstance, deps: Deps) {
       const who = await signedIn(request);
       const entry = declare(request, personOf(who), 'setup');
       mustBeRoot(who);
+      // The staff setup is the Staff group's: refused while credo does not show the company that group.
+      if (!(await groupIsShown(request.storage, request.tenantId, 'staff')))
+        throw new HttpError(403, 'Forbidden');
       const body = parse(saveStaffSetupRequestSchema, request.body);
       const { before, after, served } = await saveSetup(request.storage, body);
       entry.saved(before, after);

@@ -1,5 +1,6 @@
 import {
   type ConfigDoc,
+  changesHiddenGroup,
   CREDO_COLOUR,
   drawIcon,
   type PictureKind,
@@ -1145,6 +1146,9 @@ export function createFakeApi({
       call(
         'saveConfig',
         () => {
+          // A group credo does not show the company is refused, as the back end refuses it.
+          if (changesHiddenGroup(settingsShownOf(shownNow()), config, next))
+            throw new ApiError(403);
           if (readAt !== `v${version}`) return { kind: 'conflict' as const };
           // The back end trims the name and the description as the shared schema does.
           config = {
@@ -1163,6 +1167,7 @@ export function createFakeApi({
       call(
         'savePicture',
         () => {
+          if (!settingsShownOf(shownNow()).branding) throw new ApiError(403);
           if ((viewOf(kind)?.version || null) !== readAt) {
             return { kind: 'conflict' as const, doc: docNow() };
           }
@@ -1554,6 +1559,7 @@ export function createFakeApi({
       call(
         'saveStaffSetup',
         () => {
+          if (!settingsShownOf(shownNow()).staff) throw new ApiError(403);
           if (readAt !== `s${setupVersion}`) return { kind: 'conflict' as const };
           setup = settledSetup(setup, next, [...people.values()]);
           setupVersion += 1;

@@ -91,6 +91,16 @@ export function SavedSettings({
     return () => clearTimeout(timer);
   }, [ended]);
 
+  /** A 403 on a save can be a group credo hid meanwhile: the settings are read again, quietly, so
+   * the page redraws without it (a read that fails leaves the page as it is). */
+  async function readAfterForbidden() {
+    try {
+      onDoc(await calls.read());
+    } catch {
+      // The page keeps what it draws.
+    }
+  }
+
   /** One group's save: the stored settings with only that group's change. */
   async function save(config: TenantConfig) {
     const end = (kind: 'saved' | 'failed' | 'refused' | 'conflict') => setOutcome({ group, kind });
@@ -103,7 +113,7 @@ export function SavedSettings({
     } catch (error) {
       // A 401 signs out and a 403 reads who they are again, the redraw replacing this page if the
       // right is gone; the page itself only tells a 400 from the rest.
-      refusal(error, { onSignedOut, onForbidden });
+      if (refusal(error, { onSignedOut, onForbidden }) === 'forbidden') void readAfterForbidden();
       // A 400 is the BFF refusing these settings: trying again as they are can never succeed.
       end(error instanceof ApiError && error.status === 400 ? 'refused' : 'failed');
     } finally {
@@ -122,7 +132,7 @@ export function SavedSettings({
       if (result.doc) onDoc(result.doc);
       setPictureOutcome({ kind, outcome: result.kind === 'saved' ? 'saved' : 'conflict' });
     } catch (error) {
-      refusal(error, { onSignedOut, onForbidden });
+      if (refusal(error, { onSignedOut, onForbidden }) === 'forbidden') void readAfterForbidden();
       setPictureOutcome({
         kind,
         outcome: error instanceof ApiError && error.status === 400 ? 'refused' : 'failed',

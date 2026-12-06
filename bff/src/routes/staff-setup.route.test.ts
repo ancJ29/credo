@@ -1,4 +1,4 @@
-import { staffSetupDocSchema } from '@credo/shared';
+import { settingsShownSchema, staffSetupDocSchema } from '@credo/shared';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
 import { personCalls, staffTenant } from '../../tests/staff';
@@ -365,5 +365,34 @@ describe('The root chooses which optional fields the company keeps on a person, 
       expect(refused.statusCode, JSON.stringify(setup)).toBe(400);
     }
     expect((await t.rootCall.get('/api/staff-setup')).json()).toEqual(saved);
+  });
+});
+
+describe('The staff setup is the Staff group’s: refused while the company is not shown Staff, read as ever', () => {
+  it('refuses a save, 403, and stores nothing; the setup is still read; a company shown Staff saves', async () => {
+    const t = await staffTenant(cs);
+    const first = await t.setup({ departments: [unit('Sales')] });
+    await t.client.putRecord(
+      t.keys.settingsShown,
+      settingsShownSchema.parse({ staff: false }),
+      null,
+    );
+
+    const refused = await t.rootCall.send('PUT', '/api/staff-setup', {
+      setup: { ...first.setup, departments: [] },
+      version: first.version,
+    });
+
+    expect(refused.statusCode).toBe(403);
+    const read = staffSetupDocSchema.parse((await t.rootCall.get('/api/staff-setup')).json());
+    expect(read).toEqual(first);
+
+    await t.client.putRecord(
+      t.keys.settingsShown,
+      settingsShownSchema.parse({ branding: false }),
+      (await t.client.getRecord(t.keys.settingsShown))!.tag,
+    );
+    const saved = await t.setup({ departments: [] });
+    expect(saved.setup.departments).toEqual([]);
   });
 });

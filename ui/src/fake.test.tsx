@@ -4292,3 +4292,51 @@ describe('a client’s staff setup in the fake', () => {
     expect(stale).toEqual({ kind: 'conflict' });
   });
 });
+
+describe('the fake refuses the company a change to a group credo does not show it, as the BFF does', () => {
+  const hide = async (
+    api: ReturnType<typeof fake>,
+    shown: { branding: boolean; languages: boolean; staff: boolean },
+  ) => {
+    const now = await api.getSettingsShown(DEMO_CODE);
+    const saved = await api.setSettingsShown(DEMO_CODE, { shown, version: now.version });
+    expect(saved.kind).toBe('saved');
+  };
+
+  it('refuses a changed field of a hidden group, 403, and passes the same save with it as stored', async () => {
+    const api = fake('', BOTH);
+    await hide(api, { branding: false, languages: true, staff: true });
+    const read = await api.getConfig();
+
+    expect(await status(api.saveConfig({ ...read.config, name: 'Renamed' }, read.version))).toBe(
+      403,
+    );
+    expect((await api.getConfig()).config.name).toBe(read.config.name);
+    const saved = await api.saveConfig(
+      { ...read.config, languages: ['en'], defaultLanguage: 'en' },
+      read.version,
+    );
+    expect(saved.kind).toBe('saved');
+    // the operator's own save of that client passes whatever is shown
+    expect(
+      await status(
+        api.setClientSettings(DEMO_CODE, {
+          config: { ...read.config, name: 'By credo' },
+          version: (await api.getConfig()).version,
+        }),
+      ),
+    ).toBe('answered');
+  });
+
+  it('refuses a picture while Branding is hidden and the staff setup while Staff is, reading both as ever', async () => {
+    const api = fake('', BOTH);
+    const setup = await api.getStaffSetup();
+    const doc = await api.getConfig();
+    await hide(api, { branding: false, languages: true, staff: false });
+
+    expect(await status(api.savePicture('logo', 'data:image/png;base64,AAAA', null))).toBe(403);
+    expect(await status(api.saveStaffSetup(setup.setup, setup.version))).toBe(403);
+    expect((await api.getStaffSetup()).version).toBe(setup.version);
+    expect((await api.getConfig()).version).toBe(doc.version);
+  });
+});

@@ -44,12 +44,13 @@ import {
   tenantConfigSchema,
   type UserView,
   waitAfter,
+  changesHiddenGroup,
 } from '@credo/shared';
 import Fastify, { type FastifyRequest, type RouteOptions } from 'fastify';
 import { companiesByBox, createClient, listClients, ROOT_NAME } from './records/clients';
 import { type StoreOfLine, type TenantStorage, tenantStorage } from './records/records';
 import { clearWait, countTry, waitKeyFrom } from './records/sign-in-wait';
-import { readSettingsShown } from './records/settings-shown';
+import { readSettingsShown, shownGroupsOf } from './records/settings-shown';
 import { readSignInMethods } from './records/sign-in-methods';
 import { HttpError, parse, replyFor } from './errors';
 import { type Declared, declare, type Entry, exempt, operatorOf, personOf } from './audit';
@@ -467,6 +468,10 @@ export function buildApp({
       const body = parse(saveConfigRequestSchema, request.body);
       const key = recordKeys.tenant(request.tenantId).config;
       const before = await readConfig(request.storage, codeOf(request));
+      // A group credo does not show the company is not the company's to change, by its page or its API.
+      const shown = await shownGroupsOf(request.storage, request.tenantId);
+      if (before && changesHiddenGroup(shown, before.config, body.config))
+        throw new HttpError(403, 'Forbidden');
       const result = await request.storage.putRecord(key, body.config, body.version);
       if (result === 'moved') {
         return reply
