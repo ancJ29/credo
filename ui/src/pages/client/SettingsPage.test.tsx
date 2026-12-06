@@ -93,6 +93,30 @@ describe('a group credo hid meanwhile, found by a 403 on a save', () => {
     expect(onForbidden).toHaveBeenCalledOnce();
   });
 
+  it('signs the person out where the settings read again after a refused save find the session ended', async () => {
+    const onSignedOut = vi.fn();
+    const api = {
+      saveConfig: vi.fn().mockRejectedValue(new ApiError(403)),
+      getConfig: vi.fn().mockRejectedValue(new ApiError(401)),
+    } as unknown as Api;
+    draw(
+      <SettingsPage
+        api={api}
+        doc={doc}
+        onDoc={vi.fn()}
+        onSignedOut={onSignedOut}
+        onForbidden={vi.fn()}
+      />,
+      'en',
+      '/settings/branding',
+    );
+    await user.type(await screen.findByLabelText(starting(words.settings.name)), 'x');
+
+    await userEvent.click(screen.getByRole('button', { name: words.settings.save }));
+
+    await waitFor(() => expect(onSignedOut).toHaveBeenCalledOnce());
+  });
+
   it('does the same after a refused picture, and keeps the page where it is if the read fails', async () => {
     const onDoc = vi.fn();
     const getConfig = vi.fn().mockRejectedValue(new ApiError(503));

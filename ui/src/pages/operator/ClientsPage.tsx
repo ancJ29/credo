@@ -7,7 +7,7 @@ import {
 } from '@credo/shared';
 import { Stack, Title } from '@mantine/core';
 import { IconCheck, IconCopy, IconSettings, IconTrash, IconX } from '@tabler/icons-react';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 import { ActionButton } from '../../components/atoms/ActionButton';
@@ -34,7 +34,10 @@ export function ClientsPage({ api, onSignedOut, columnWidths }: OperatorPageProp
   const clientColumns = columnWidths?.('clientsOther');
   const loaded = useLoad(['clients'], () => api.listClients(), { onSignedOut });
   const clients = loaded.data ?? [];
-  const [waiting, setWaiting] = useState<WaitingSignUp[]>([]);
+  /** The companies waiting for approval, above the list. A list that does not come shows none, and
+   * the companies still show. */
+  const signUps = useLoad(['signUps'], () => api.listSignUps(), { onSignedOut });
+  const waiting = signUps.data ?? [];
   /** The waiting company a refusal is asked of, whether it is under way, and what the last act said. */
   const [asking, setAsking] = useState<string | null>(null);
   const [refusing, setRefusing] = useState(false);
@@ -44,25 +47,13 @@ export function ClientsPage({ api, onSignedOut, columnWidths }: OperatorPageProp
     | null
   >(null);
 
-  /** The companies waiting for approval, above the list. A list that does not come shows none, and
-   * the companies still show. */
-  useEffect(() => {
-    void (async () => {
-      try {
-        setWaiting(await api.listSignUps());
-      } catch {
-        // no list, no block
-      }
-    })();
-  }, [api]);
-
   async function approve(one: WaitingSignUp) {
     setSaid(null);
     setAsking(null);
     try {
       const result = await api.approveSignUp(one.code);
       if (result.kind === 'taken') return setSaid({ kind: 'taken' });
-      setWaiting((was) => was.filter((other) => other.code !== one.code));
+      signUps.put(waiting.filter((other) => other.code !== one.code));
       setSaid({ kind: 'approved', name: one.name });
       loaded.reload();
     } catch (error) {
@@ -76,7 +67,7 @@ export function ClientsPage({ api, onSignedOut, columnWidths }: OperatorPageProp
     setRefusing(true);
     try {
       await api.refuseSignUp(one.code);
-      setWaiting((was) => was.filter((other) => other.code !== one.code));
+      signUps.put(waiting.filter((other) => other.code !== one.code));
     } catch (error) {
       refusal(error, { onSignedOut });
       setSaid({ kind: 'unavailable' });
