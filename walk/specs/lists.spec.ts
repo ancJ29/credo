@@ -155,6 +155,11 @@ async function walk(page: Page, language: Language, width: number) {
   const words = DICTIONARIES[language];
   const title = (heading: string) => page.getByRole('heading', { level: 2, name: heading });
   const press = (name: string) => page.getByRole('button', { name, exact: true }).click();
+  /** A phone reads a record first, folded: its pencil opens every box. From 768 the boxes are always open. */
+  const phone = width < WIDTHS.tablet;
+  const pencil = async () => {
+    if (phone) await press(words.person.edit);
+  };
   /** By the keyboard: the pointer stays parked, so the hover scrollbar of the table never shows. */
   const read = () =>
     page.getByRole('button', { name: words.import.read, exact: true }).press('Enter');
@@ -260,7 +265,14 @@ async function walk(page: Page, language: Language, width: number) {
   await expect(
     page.getByRole('heading', { level: 3, name: words.lists.customers.note }),
   ).toBeVisible();
-  await expect(page.getByRole('textbox', { name: words.lists.customers.note })).toHaveValue('');
+  if (phone) {
+    // the note's row is folded and says nothing yet (the address row may say the same words: never by text)
+    await expect(
+      page.getByRole('button', { name: words.lists.customers.note, exact: true }),
+    ).toHaveAccessibleDescription(words.person.nothingYet);
+  } else {
+    await expect(page.getByRole('textbox', { name: words.lists.customers.note })).toHaveValue('');
+  }
   await at('lists-11-customer-no-note');
 
   /** The price box, named by its label alone: its description is a separate text. */
@@ -289,12 +301,19 @@ async function walk(page: Page, language: Language, width: number) {
   await expect(
     page.getByRole('heading', { level: 3, name: words.lists.products.note }),
   ).toBeVisible();
-  await expect(page.getByRole('textbox', { name: words.lists.products.note })).toHaveValue('');
+  if (phone) {
+    await expect(
+      page.getByRole('button', { name: words.lists.products.note, exact: true }),
+    ).toHaveAccessibleDescription(words.person.nothingYet);
+  } else {
+    await expect(page.getByRole('textbox', { name: words.lists.products.note })).toHaveValue('');
+  }
   await at('lists-13-product-no-note');
 
   // 14. A note written into the empty card and saved: the green notice.
   await openCustomer(PLAIN_CUSTOMER.name);
   await expect(title(PLAIN_CUSTOMER.name)).toBeVisible();
+  await pencil();
   await page.getByRole('textbox', { name: words.lists.customers.note }).fill(NOTE_WRITTEN);
   await press(words.lists.customers.save);
   await expect(page.getByRole('status')).toHaveText(words.lists.customers.saved);
@@ -304,6 +323,7 @@ async function walk(page: Page, language: Language, width: number) {
   // another save goes in through the real API, so the page's own save meets the BFF's 409.
   await openCustomer(NOTED_CUSTOMER.name, 'saveCustomer:409');
   await expect(title(NOTED_CUSTOMER.name)).toBeVisible();
+  await pencil();
   await page.getByRole('textbox', { name: exactly(words.lists.columns.phone) }).fill(NEW_PHONE);
   if (FULL()) await someoneSavesFirst(page, 'customers', NOTED_CUSTOMER.code);
   await press(words.lists.customers.save);
@@ -313,6 +333,7 @@ async function walk(page: Page, language: Language, width: number) {
   // 16. A new price typed into the product with no note and saved: the green notice.
   await openProduct(PLAIN_PRODUCT.name);
   await expect(title(PLAIN_PRODUCT.name)).toBeVisible();
+  await pencil();
   await page.getByRole('textbox', { name: priceLabel }).fill(NEW_PRICE);
   await press(words.lists.products.save);
   await expect(page.getByRole('status')).toHaveText(words.lists.products.saved);
@@ -321,6 +342,7 @@ async function walk(page: Page, language: Language, width: number) {
   // 17. Someone else saved the product first, as on screen 15.
   await openProduct(NOTED_PRODUCT.name, 'saveProduct:409');
   await expect(title(NOTED_PRODUCT.name)).toBeVisible();
+  await pencil();
   await page.getByRole('textbox', { name: priceLabel }).fill(NEW_PRICE);
   if (FULL()) await someoneSavesFirst(page, 'products', NOTED_PRODUCT.code);
   await press(words.lists.products.save);

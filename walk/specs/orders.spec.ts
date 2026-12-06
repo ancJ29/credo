@@ -258,6 +258,10 @@ async function walk(page: Page, language: Language, width: number) {
     await expect(title(words.orders.orderTitle.replace('{{number}}', draft.number))).toBeVisible();
     await expect(page.getByRole('button', { name: words.orders.saveDraft })).toBeVisible();
   };
+  /** The step that asks a driver and a day: on a phone the quick act under the card opens its dialog; from 768 the card is on the page. */
+  const asking = async (act: string) => {
+    if (width < WIDTHS.tablet) await press(act);
+  };
   const listed = async (opening: Opening = { path: '/orders' }) => {
     const office = await open(page, language, opening);
     await expect(numbered(page, draft.number)).toBeVisible();
@@ -283,6 +287,7 @@ async function walk(page: Page, language: Language, width: number) {
   // 3. Confirm: the driver and the day, today chosen.
   await listed();
   await openDraft();
+  await asking(words.orders.confirm);
   await choose(words.orders.driver, DRIVER);
   await at('orders-3-confirm');
 
@@ -317,7 +322,12 @@ async function walk(page: Page, language: Language, width: number) {
   await press(words.orders.cancelRequestConfirm.replace('{{number}}', waiting.number));
   await expect(page.getByRole('status')).toContainText(words.orders.requestCancelled);
   await page.getByRole('link', { name: words.orders.openOrder }).click();
-  await expect(page.getByRole('heading', { level: 3, name: words.orders.sendAgain })).toBeVisible();
+  // On a phone the step is the quick act under the card; from 768 it is the card's own heading.
+  await expect(
+    width < WIDTHS.tablet
+      ? page.getByRole('button', { name: words.orders.sendAgain, exact: true })
+      : page.getByRole('heading', { level: 3, name: words.orders.sendAgain }),
+  ).toBeVisible();
   await at('orders-7-cancelled');
 
   // 8. Someone else saved the draft first. On the stack the second save is the real API's own.
@@ -342,6 +352,7 @@ async function walk(page: Page, language: Language, width: number) {
   }
   await listed({ path: '/orders', cue: 'confirmOrder:503' });
   await openDraft();
+  await asking(words.orders.confirm);
   await choose(words.orders.driver, DRIVER);
   await press(words.orders.confirmSubmit);
   await expect(page.getByRole('alert')).toContainText(words.orders.stepFailed);
@@ -351,6 +362,7 @@ async function walk(page: Page, language: Language, width: number) {
   // 10. No one allowed to deliver yet: the root's setup was saved without the right, through the real API.
   await listed({ path: '/orders', noDrivers: true });
   await openDraft();
+  await asking(words.orders.confirm);
   await expect(page.getByRole('alert')).toContainText(words.orders.noDrivers);
   await at('orders-10-no-drivers');
 
@@ -369,6 +381,13 @@ async function walk(page: Page, language: Language, width: number) {
   await expect(
     title(words.orders.requestTitle.replace('{{number}}', delivered.number)),
   ).toBeVisible();
+  // On a phone the proof is a fold, closed when the page opens; its photo is read at the first opening.
+  if (width < WIDTHS.tablet) {
+    await page
+      .getByRole('main')
+      .getByRole('button', { name: exactly(words.orders.proofTitle), expanded: false })
+      .click();
+  }
   const proof = page.getByRole('img', { name: words.orders.proofAlt });
   await expect(proof).toBeVisible();
   await expect(proof).toHaveJSProperty('complete', true);
@@ -406,6 +425,13 @@ async function walk(page: Page, language: Language, width: number) {
   await expect(
     title(words.orders.requestTitle.replace('{{number}}', waiting.number)),
   ).toBeVisible();
+  // On a phone the proof is a fold, closed when the page opens; its photo is read at the first opening.
+  if (width < WIDTHS.tablet) {
+    await page
+      .getByRole('main')
+      .getByRole('button', { name: exactly(words.orders.proofTitle), expanded: false })
+      .click();
+  }
   await expect(page.getByRole('alert')).toContainText(words.orders.proofMissing);
   await at('orders-15-photo-missing');
 

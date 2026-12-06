@@ -8,6 +8,8 @@ import { RecordPageStates } from './Pages';
 
 const BASE = '/48b74d079/gallery';
 const RECORD = `${BASE}/pages/the-record-page`;
+/** A part light to draw, where a test only picks from the bar. */
+const DOOR = `${BASE}/organisms/door-card`;
 const user = userEvent.setup({ delay: null });
 
 beforeEach(() => window.localStorage.clear());
@@ -151,15 +153,15 @@ describe('Gallery, the language and the colours in the address', () => {
   });
 
   it('a pick writes its key by replace, leaves the other, and the default leaves its key out', async () => {
-    open(`${RECORD}#read-first`);
+    open(`${DOOR}#login-link`);
     await choose(languagePicker(), 'English');
-    expect(where()).toBe(`${RECORD}?language=en#read-first`);
+    expect(where()).toBe(`${DOOR}?language=en#login-link`);
     await choose(colourPicker(), 'Emerald');
-    expect(where()).toBe(`${RECORD}?language=en&theme=emerald#read-first`);
+    expect(where()).toBe(`${DOOR}?language=en&theme=emerald#login-link`);
     await choose(languagePicker(), 'Tiếng Việt');
-    expect(where()).toBe(`${RECORD}?theme=emerald#read-first`);
+    expect(where()).toBe(`${DOOR}?theme=emerald#login-link`);
     await choose(colourPicker(), 'Steel · the app’s');
-    expect(where()).toBe(`${RECORD}#read-first`);
+    expect(where()).toBe(`${DOOR}#login-link`);
     expect(colourPicker().value).toMatch(/^Steel/);
   });
 
@@ -188,7 +190,8 @@ describe('Gallery, the language and the colours in the address', () => {
 
 describe('Gallery, the record page’s pairs', () => {
   it('each phone picture follows its computer twin', () => {
-    const names = RecordPageStates.map(({ name }) => name);
+    // Round 7's states for the office's other records follow the six.
+    const names = RecordPageStates.map(({ name }) => name).slice(0, 6);
     expect(names).toEqual([
       'Read first',
       'On a phone',
@@ -202,7 +205,7 @@ describe('Gallery, the record page’s pairs', () => {
 
 describe('Gallery, the top bar and the column', () => {
   it('the colour and language pickers sit in the top bar, each theme with a swatch; “Show” stays in the column', async () => {
-    open(RECORD);
+    open(DOOR);
     expect(bar().getByRole('combobox', { name: 'Colour theme' })).toBeDefined();
     expect(bar().getByRole('combobox', { name: 'Sample language' })).toBeDefined();
     expect(about().queryByRole('combobox')).toBeNull();

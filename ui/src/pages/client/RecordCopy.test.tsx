@@ -1,10 +1,11 @@
 import { DEMO_CUSTOMERS, DEMO_PRODUCTS } from '@credo/shared/demo';
 import { QueryClientProvider } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 import type { Spied } from '../../../tests/open';
+import { atWidth } from '../../../tests/width';
 import { createFakeApi } from '../../fake';
 import { COPIES, type CopyData } from '../../copies';
 import { Providers } from '../../frame/Providers';
@@ -107,6 +108,21 @@ describe.each(KINDS)('a $kind record’s page over its list’s copy', ({ kind, 
     await opened(kind, one.id, { seed: false, cue: `${kind}Copy:503` });
 
     expect((await screen.findByRole('alert')).textContent).toContain(words.common.loadFailed);
+  });
+
+  it('On a phone a pull from the top checks the list’s copy once, and the mark is drawn meanwhile', async () => {
+    atWidth('phone');
+    const { api } = await opened(kind, one.id);
+    await screen.findByRole('heading', { level: 2, name });
+    expect(asked(api, kind)).not.toHaveBeenCalled();
+
+    fireEvent.touchStart(document, { touches: [{ clientY: 100 }] });
+    fireEvent.touchMove(document, { touches: [{ clientY: 300 }] });
+    expect(screen.getByRole('status', { name: words.common.copyRefresh })).toBeTruthy();
+    fireEvent.touchEnd(document);
+
+    await waitFor(() => expect(asked(api, kind)).toHaveBeenCalledOnce());
+    await waitFor(() => expect(screen.queryByRole('status')).toBeNull());
   });
 
   it('A newer record that lands under an open form meets a conflict on save, not an overwrite', async () => {

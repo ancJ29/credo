@@ -217,6 +217,53 @@ describe('a request opened on the phone', () => {
   });
 });
 
+describe('a request opened on the phone, as a card', () => {
+  it('draws the card (the way back, the title whole, the day its line), the customer and the goods open under their titles with nothing folded, the money bold, and the main press full width', async () => {
+    atWidth('phone');
+    openApp(at(waiting), { as: TUNG });
+
+    expect(
+      await heading(words.orders.requestTitle.replace('{{number}}', waiting.number)),
+    ).toBeTruthy();
+    expect(screen.getByRole('link', { name: words.myDeliveries.back }).getAttribute('href')).toBe(
+      '/my-deliveries',
+    );
+    for (const title of [words.orders.customer, words.orders.lines]) {
+      expect(await heading(title, 3)).toBeTruthy();
+      expect(screen.queryByRole('button', { name: title })).toBeNull();
+    }
+    expect(screen.getByText(collect(waiting.total))).toBeTruthy();
+    expect(screen.getByRole('button', { name: words.myDeliveries.deliver }).style.width).toBe(
+      '100%',
+    );
+    // The photo's presses are full width as well.
+    await userEvent.upload(await cameraField(), picture());
+    await screen.findByRole('img', { name: words.myDeliveries.photoAlt });
+    for (const name of [words.myDeliveries.send, words.myDeliveries.again]) {
+      expect(screen.getByRole('button', { name }).style.width).toBe('100%');
+    }
+  });
+
+  it('a delivered one opens its proof with no fold', async () => {
+    atWidth('phone');
+    openApp(at(delivered), { as: TUNG });
+
+    expect(await heading(words.orders.proofTitle, 3)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: words.orders.proofTitle })).toBeNull();
+    expect(await screen.findByRole('img', { name: words.orders.proofAlt })).toBeTruthy();
+  });
+
+  it('on a PC the day and the customer share one frame and the main press is not stretched', async () => {
+    openApp(at(waiting), { as: TUNG });
+
+    await heading(words.orders.requestTitle.replace('{{number}}', waiting.number));
+    expect(screen.queryByRole('heading', { level: 3, name: words.orders.customer })).toBeNull();
+    expect(screen.getByRole('button', { name: words.myDeliveries.deliver }).style.width).toBe(
+      'fit-content',
+    );
+  });
+});
+
 describe('Delivered', () => {
   it('Delivered opens the phone’s camera; the photo is shown before it is sent, to send or to take again; the phone makes it smaller first; without a photo nothing is delivered', async () => {
     const drawn = openApp(at(waiting), { as: TUNG });

@@ -1714,7 +1714,7 @@ describe('Gallery', () => {
       const entry = ENTRIES.find((each) => each.name === 'The record page')!;
       expect(entry.kind).toBe(KIND_OF_PAGE);
       expect(entry.mustHave).toHaveLength(6);
-      expect(entry.states.map((state) => state.name)).toEqual([
+      expect(entry.states.slice(0, 6).map((state) => state.name)).toEqual([
         'Read first',
         'On a phone',
         'Editing with the bar',
@@ -1722,7 +1722,7 @@ describe('Gallery', () => {
         'A save that lost',
         'Locked on a phone',
       ]);
-      expect(entry.states.map((state) => 'phone' in state && state.phone)).toEqual([
+      expect(entry.states.slice(0, 6).map((state) => 'phone' in state && state.phone)).toEqual([
         false,
         true,
         false,
@@ -1876,6 +1876,157 @@ describe('Gallery', () => {
       }
       const code = onPhone.getByText(SAMPLES.en.codeValue);
       expect(code.style.fontFamily).toBe(TOKENS.codeFace.fontFamily);
+    });
+
+    describe('an order on a phone', () => {
+      it('is two states after the person’s six, both at the phone’s width', () => {
+        const entry = openRecordPage();
+        expect(entry.states.slice(6, 8).map((state) => state.name)).toEqual([
+          'An order on a phone',
+          'Confirming on a phone',
+        ]);
+        expect(entry.states.slice(6, 8).every((state) => 'phone' in state && state.phone)).toBe(
+          true,
+        );
+      });
+
+      it('reads as a card and a register: the number and its chip over the customer, each row with its line, the danger row last', () => {
+        openRecordPage();
+        const onPhone = phoneFrame('An order on a phone');
+        expect(
+          onPhone.getByRole('heading', {
+            level: 2,
+            name: en.orders.orderTitle.replace('{{number}}', 'DH-0001'),
+          }),
+        ).toBeDefined();
+        expect(onPhone.getByText(en.orders.state.confirmed)).toBeDefined();
+        expect(onPhone.getByRole('link', { name: en.orders.back }).textContent).toBe(en.nav.orders);
+        expect(onPhone.getByRole('link', { name: en.staff.call })).toBeDefined();
+        expect(onPhone.queryByRole('button', { name: en.orders.confirm })).toBeNull();
+        const rows = [
+          [en.orders.details, '23 Nov 2026'],
+          [en.orders.lines, '3 items, 945,000 VND'],
+          [en.orders.sentTitle, en.orders.byDriver.replace('{{name}}', SAMPLES.en.people[1].name)],
+        ];
+        for (const [title, line] of rows) {
+          const row = onPhone.getByRole('button', { name: title, expanded: false });
+          expect(row.textContent).toContain(line);
+        }
+        const names = onPhone
+          .getAllByRole('button', { expanded: false })
+          .map((one) => one.textContent);
+        expect(names.at(-1)).toContain(en.parts.dangerZone);
+      });
+
+      it('asks the step in a dialog over a draft: the driver and the day, the main held until a driver is picked', () => {
+        openRecordPage();
+        const onPhone = phoneFrame('Confirming on a phone');
+        expect(onPhone.getByText(en.orders.state.draft)).toBeDefined();
+        const dialog = within(onPhone.getByRole('dialog'));
+        expect(dialog.getByText(en.orders.driver)).toBeDefined();
+        expect(dialog.getByLabelText(en.orders.sendDay)).toBeDefined();
+        expect(
+          dialog.getByRole('button', { name: en.orders.confirmSubmit }).hasAttribute('disabled'),
+        ).toBe(true);
+
+        // the main goes once a driver is picked, and the dialog closes with it; the quick act asks again
+        fireEvent.click(dialog.getByRole('combobox', { name: new RegExp(`^${en.orders.driver}`) }));
+        fireEvent.click(
+          onPhone.getByRole('option', { name: new RegExp(SAMPLES.en.people[1].name) }),
+        );
+        fireEvent.click(dialog.getByRole('button', { name: en.orders.confirmSubmit }));
+        expect(onPhone.queryByRole('dialog')).toBeNull();
+        fireEvent.click(onPhone.getByRole('button', { name: en.orders.confirm }));
+        fireEvent.click(
+          within(onPhone.getByRole('dialog')).getByRole('button', { name: en.parts.close }),
+        );
+        expect(onPhone.queryByRole('dialog')).toBeNull();
+      });
+    });
+  });
+
+  describe('the customer’s and the product’s pages on a phone', () => {
+    const { en } = DICTIONARIES;
+    const open = () => {
+      const entry = ENTRIES.find((each) => each.name === 'The record page')!;
+      drawn(entry);
+    };
+    const phoneFrame = (title: string) => {
+      const frame = part().getByTitle<HTMLIFrameElement>(`${title}, at the phone’s width`);
+      atWidth('phone');
+      act(() => {
+        fireEvent.load(frame);
+      });
+      return within(frame.contentDocument!.body);
+    };
+
+    it('are two states of the record page, after the person’s six and the order’s two, each on a phone', () => {
+      const entry = ENTRIES.find((each) => each.name === 'The record page')!;
+      expect(entry.states.slice(8, 10).map((state) => state.name)).toEqual([
+        'A customer on a phone',
+        'A product being edited on a phone',
+      ]);
+      expect(entry.states.slice(8, 10).map((state) => 'phone' in state && state.phone)).toEqual([
+        true,
+        true,
+      ]);
+    });
+
+    it('a customer is read first: the pencil, the call, the folded rows with their grey lines and the code drawn once', () => {
+      open();
+      const read = phoneFrame('A customer on a phone');
+      expect(read.queryAllByRole('textbox')).toHaveLength(0);
+      expect(read.getByRole('button', { name: en.person.edit })).toBeDefined();
+      expect(read.getByRole('link', { name: en.staff.call }).getAttribute('href')).toBe(
+        'tel:0908220003',
+      );
+      expect(read.getAllByText('KH-003')).toHaveLength(1);
+      const row = (title: string) => read.getByRole('button', { name: new RegExp(`^${title}`) });
+      expect(row(en.lists.customers.contacts).getAttribute('aria-expanded')).toBe('false');
+      expect(row(en.lists.customers.contacts).textContent).toContain('0908-220-003');
+      expect(row(en.lists.customers.address).textContent).toContain('25 Lê Lợi, Gò Vấp');
+      expect(row(en.lists.customers.note).textContent).toContain('Giao sau 15 giờ');
+      expect(
+        read.queryByRole('button', { name: new RegExp(`^${en.lists.customers.basic}`) }),
+      ).toBeNull();
+      expect(read.queryByRole('button', { name: en.lists.customers.save })).toBeNull();
+    });
+
+    it('the pencil opens every box of a customer with the save, and Cancel reads again', () => {
+      open();
+      const page = phoneFrame('A customer on a phone');
+      fireEvent.click(page.getByRole('button', { name: en.person.edit }));
+      expect(page.queryAllByRole('button', { expanded: false })).toHaveLength(0);
+      expect(page.getByRole('textbox', { name: en.lists.columns.name })).toBeDefined();
+      expect(page.getByRole('textbox', { name: en.lists.columns.address })).toBeDefined();
+      expect(page.getByRole('button', { name: en.lists.customers.save })).toBeDefined();
+      expect(page.queryByRole('link', { name: en.staff.call })).toBeNull();
+      fireEvent.click(page.getByRole('button', { name: en.person.stopEdit }));
+      expect(page.queryAllByRole('textbox')).toHaveLength(0);
+      expect(page.getByRole('button', { name: en.person.edit })).toBeDefined();
+    });
+
+    it('a product being edited has every box open, its code read, and Cancel reads its unit and price', () => {
+      open();
+      const page = phoneFrame('A product being edited on a phone');
+      expect(page.queryAllByRole('button', { expanded: false })).toHaveLength(0);
+      expect(
+        page.getByRole('textbox', { name: en.lists.columns.code }).hasAttribute('readonly'),
+      ).toBe(true);
+      expect(page.getByRole('textbox', { name: en.lists.columns.unit })).toBeDefined();
+      expect(page.getByRole('switch', { name: en.lists.columns.stocked })).toBeDefined();
+      expect(page.getByRole('button', { name: en.lists.products.save })).toBeDefined();
+      fireEvent.click(page.getByRole('button', { name: en.person.stopEdit }));
+      const line = en.lists.products.priceLine
+        .replace('{{price}}', en.orders.money.replace('{{amount}}', '1,890,000'))
+        .replace('{{unit}}', 'thùng');
+      expect(
+        page.getByRole('button', { name: new RegExp(`^${en.lists.products.unitPrice}`) })
+          .textContent,
+      ).toContain(line);
+      expect(
+        page.getByRole('button', { name: new RegExp(`^${en.lists.products.stock}`) }).textContent,
+      ).toContain(en.lists.yes);
     });
   });
 
@@ -4182,5 +4333,122 @@ describe('the card of a record named by its number', () => {
     expect(line.querySelector('[style*="font-family"]')).toBeNull();
     expect(onPhone.getByRole('link', { name: DICTIONARIES.vi.nav.orders })).toBeDefined();
     expect(onPhone.queryByRole('button')).toBeNull();
+  });
+});
+
+describe('the day sheet on a phone', () => {
+  const { en } = DICTIONARIES;
+  const phoneState = (name: string) => {
+    const entry = ENTRIES.find((one) => one.name === 'The day sheet')!;
+    const state = entry.states.find((one) => one.name === name)!;
+    expect('phone' in state && state.phone).toBe(true);
+    render(
+      <MemoryRouter>
+        <CredoMantine colour={CREDO_COLOUR} test>
+          <Part entry={{ ...entry, states: [state] }} language="en" colour={CREDO_COLOUR} test />
+        </CredoMantine>
+      </MemoryRouter>,
+    );
+    const frame = screen.getByTitle<HTMLIFrameElement>(`${name}, at the phone’s width`);
+    atWidth('phone');
+    act(() => {
+      fireEvent.load(frame);
+    });
+    return within(frame.contentDocument!.body);
+  };
+
+  it('draws one driver’s day from the page’s parts: the card’s head, the delivered and the waiting folded with their lines, the cash and the close open with no head', () => {
+    const onPhone = phoneState('One driver’s day on a phone');
+
+    expect(onPhone.getByRole('heading', { level: 2, name: en.reconcile.open })).toBeDefined();
+    expect(onPhone.getByRole('link', { name: en.reconcile.back })).toBeDefined();
+    for (const name of [en.reconcile.deliveredTitle, en.reconcile.waitingTitle]) {
+      expect(onPhone.getByRole('button', { name }).getAttribute('aria-expanded')).toBe('false');
+    }
+    expect(onPhone.getByText(en.orders.requestCount.replace('{{n}}', '1'))).toBeDefined();
+    // the cash and the close are open, named by their box and their act, with no fold's press
+    expect(onPhone.getByRole('textbox', { name: en.reconcile.cash })).toBeDefined();
+    expect(onPhone.getByRole('button', { name: en.reconcile.closeConfirm })).toBeDefined();
+    expect(onPhone.queryByRole('button', { name: en.reconcile.cashTitle })).toBeNull();
+    expect(onPhone.queryByRole('heading', { level: 3, name: en.reconcile.close })).toBeNull();
+    expect(onPhone.queryByRole('table')).toBeNull();
+    // a fold opens to the rows with their sum
+    fireEvent.click(onPhone.getByRole('button', { name: en.reconcile.deliveredTitle }));
+    expect(onPhone.getByText(new RegExp(`^${en.reconcile.toCollect} `))).toBeDefined();
+  });
+
+  it('draws the closed day’s figures as fields, with no table', () => {
+    const onPhone = phoneState('Closed, on a phone');
+
+    expect(
+      onPhone.getByRole('heading', { level: 3, name: en.reconcile.closedTitle }),
+    ).toBeDefined();
+    for (const label of [
+      en.reconcile.toCollect,
+      en.reconcile.handedIn,
+      en.reconcile.difference,
+      en.reconcile.closedBy,
+    ]) {
+      expect(onPhone.getAllByText(label).length).toBeGreaterThan(0);
+    }
+    expect(onPhone.queryByRole('table')).toBeNull();
+  });
+});
+
+describe('the delivery request on a phone', () => {
+  const stateOf = (name: string, which: string) => {
+    const entry = ENTRIES.find((one) => one.name === name)!;
+    const state = entry.states.find((one) => one.name === which)!;
+    expect('phone' in state && state.phone).toBe(true);
+    render(
+      <MemoryRouter>
+        <CredoMantine colour={CREDO_COLOUR} test>
+          <Part entry={{ ...entry, states: [state] }} language="vi" colour={CREDO_COLOUR} test />
+        </CredoMantine>
+      </MemoryRouter>,
+    );
+    const frame = screen.getByTitle<HTMLIFrameElement>(`${which}, at the phone’s width`);
+    atWidth('phone');
+    act(() => {
+      fireEvent.load(frame);
+    });
+    return within(frame.contentDocument!.body);
+  };
+  const words = DICTIONARIES.vi;
+
+  it('draws the office’s request as a card and a register: its title whole over the day, the call, the driver and the order open, the customer and the goods folded, the cancel the red row', () => {
+    const onPhone = stateOf('The record page', 'A delivery request on a phone');
+    expect(
+      onPhone.getByRole('heading', {
+        name: words.orders.requestTitle.replace('{{number}}', 'GH-0001'),
+      }),
+    ).toBeDefined();
+    expect(onPhone.getByRole('link', { name: words.reconcile.back })).toBeDefined();
+    expect(onPhone.getByRole('link', { name: words.staff.call }).getAttribute('href')).toMatch(
+      /^tel:/,
+    );
+    expect(onPhone.getByRole('group', { name: words.orders.requestActs })).toBeDefined();
+    // The driver as a field and the order it came from as one press, open with no fold of their own.
+    expect(onPhone.getByText(words.orders.driver)).toBeDefined();
+    expect(onPhone.getByRole('button', { name: new RegExp(words.orders.fromOrder) })).toBeDefined();
+    expect(onPhone.queryByRole('button', { name: words.orders.driver })).toBeNull();
+    // The customer and the goods are folds with their grey lines, closed.
+    for (const title of [words.orders.customer, words.orders.lines]) {
+      expect(onPhone.getByRole('button', { name: title }).getAttribute('aria-expanded')).toBe(
+        'false',
+      );
+    }
+    expect(onPhone.getByRole('button', { name: words.parts.dangerZone })).toBeDefined();
+  });
+
+  it('draws the driver’s request with nothing folded: the customer and the goods open under their titles, the main press full width', () => {
+    const onPhone = stateOf('The phone page', 'One request');
+    expect(onPhone.getByRole('link', { name: words.myDeliveries.back })).toBeDefined();
+    for (const title of [words.orders.customer, words.orders.lines]) {
+      expect(onPhone.getByRole('heading', { level: 3, name: title })).toBeDefined();
+      expect(onPhone.queryByRole('button', { name: title })).toBeNull();
+    }
+    const main = onPhone.getByRole('button', { name: words.myDeliveries.deliver });
+    expect(main.style.width).toBe('100%');
   });
 });

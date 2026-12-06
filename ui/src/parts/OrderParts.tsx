@@ -1,5 +1,5 @@
 import type { DeliveryRequest, OrderLine } from '@credo/shared';
-import { Image, Paper, Select, Stack, Text, TextInput, Title } from '@mantine/core';
+import { Image, Select, Stack, Text, TextInput } from '@mantine/core';
 import { ActionRow } from '../components/atoms/ActionRow';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { IconCircleX } from '@tabler/icons-react';
@@ -146,9 +146,79 @@ export function CancelPanel({
   );
 }
 
-/** The driver and the day a request is made for: Confirm and Send again both ask them, the day
- * today unless another is picked and never before the order's. With no one allowed to deliver, it
- * says to ask the admin. */
+/** What a step that sends asks, read once: the people allowed to deliver, the one picked and the day, the day today unless another is picked and never before the order's. A day cleared is '', which is before any order's day. `ready` says the step may go: a driver, a day, and not `disabled`. */
+export function useSendBoxes(page: PageProps, minDay: string, disabled: boolean) {
+  const loaded = useLoad(['drivers'], () => page.api.listDrivers(), page);
+  const [driverId, setDriverId] = useState('');
+  const [day, setDay] = useState(() => {
+    const today = page.today();
+    return today < minDay ? minDay : today;
+  });
+  return {
+    loaded,
+    drivers: loaded.data ?? [],
+    driverId,
+    day,
+    minDay,
+    onDriver: setDriverId,
+    onDay: setDay,
+    ready: driverId !== '' && day >= minDay && !disabled,
+  };
+}
+
+/** The boxes of a step that sends (Confirm, Send again): the driver among the people allowed to deliver and the day, with a line under them when the step cannot be pressed yet; with no one allowed to deliver, it says to ask the admin instead. The submit is the caller's: the panel's own button from 768, a dialog's foot on a phone. */
+export function SendForm({
+  drivers,
+  driverId,
+  day,
+  minDay,
+  hint,
+  onDriver,
+  onDay,
+}: {
+  drivers: readonly { id: string; code: string; name: string }[];
+  driverId: string;
+  day: string;
+  /** The order's own day: a request is for it or a later one. */
+  minDay: string;
+  /** A line under the boxes, when the step cannot be pressed yet. */
+  hint?: string;
+  onDriver: (id: string) => void;
+  onDay: (day: string) => void;
+}) {
+  const { t } = useTranslation();
+  if (drivers.length === 0)
+    return <FormMessage kind="warning">{t('orders.noDrivers')}</FormMessage>;
+  return (
+    <Stack gap="sm" align="flex-start" w="100%">
+      <Select
+        label={t('orders.driver')}
+        placeholder={t('orders.chooseDriver')}
+        searchable
+        w="100%"
+        maw={420}
+        value={driverId || null}
+        onChange={(value) => onDriver(value as string)}
+        data={drivers.map((driver) => ({
+          value: driver.id,
+          label: `${driver.code} · ${driver.name}`,
+        }))}
+      />
+      <TextInput
+        label={t('orders.sendDay')}
+        type="date"
+        w="100%"
+        maw={420}
+        min={minDay}
+        value={day}
+        onChange={(event) => onDay(event.currentTarget.value)}
+      />
+      {hint !== undefined && <Text {...TYPE.caption}>{hint}</Text>}
+    </Stack>
+  );
+}
+
+/** The driver and the day a request is made for, as a card from 768 (a phone asks them in a dialog from the quick acts): Confirm and Send again both ask them. */
 export function SendPanel({
   page,
   title,
@@ -170,62 +240,27 @@ export function SendPanel({
   hint?: string;
   onSend: (driverId: string, day: string) => void;
 }) {
-  const { t } = useTranslation();
-  const loaded = useLoad(['drivers'], () => page.api.listDrivers(), page);
-  const drivers = loaded.data ?? [];
-  const [driverId, setDriverId] = useState('');
-  const [day, setDay] = useState(() => {
-    const today = page.today();
-    return today < minDay ? minDay : today;
-  });
-  // A day cleared is '', which is before any order's day.
-  const ready = driverId !== '' && day >= minDay && !disabled;
+  const boxes = useSendBoxes(page, minDay, disabled);
+  const { loaded, drivers, driverId, day, ready } = boxes;
   const send = (event: SubmitEvent) => {
     event.preventDefault();
     if (ready) onSend(driverId, day);
   };
   return (
-    <Paper withBorder p="md">
+    <SectionCard record title={title}>
       <Loaded status={loaded.status} onRetry={loaded.reload}>
         <form onSubmit={send}>
           <Stack gap="sm" align="flex-start">
-            <Title order={3}>{title}</Title>
-            {drivers.length === 0 ? (
-              <FormMessage kind="warning">{t('orders.noDrivers')}</FormMessage>
-            ) : (
-              <>
-                <Select
-                  label={t('orders.driver')}
-                  placeholder={t('orders.chooseDriver')}
-                  searchable
-                  w="100%"
-                  maw={420}
-                  value={driverId || null}
-                  onChange={(value) => setDriverId(value as string)}
-                  data={drivers.map((driver) => ({
-                    value: driver.id,
-                    label: `${driver.code} · ${driver.name}`,
-                  }))}
-                />
-                <TextInput
-                  label={t('orders.sendDay')}
-                  type="date"
-                  w="100%"
-                  maw={420}
-                  min={minDay}
-                  value={day}
-                  onChange={(event) => setDay(event.currentTarget.value)}
-                />
-                {hint !== undefined && <Text {...TYPE.caption}>{hint}</Text>}
-                <ActionButton meaning="main" submit busy={busy} disabled={!ready}>
-                  {submit}
-                </ActionButton>
-              </>
+            <SendForm {...boxes} hint={hint} />
+            {drivers.length > 0 && (
+              <ActionButton meaning="main" submit busy={busy} disabled={!ready}>
+                {submit}
+              </ActionButton>
             )}
           </Stack>
         </form>
       </Loaded>
-    </Paper>
+    </SectionCard>
   );
 }
 
@@ -260,9 +295,18 @@ export function OutcomeAlert<Doc>({
   );
 }
 
-/** A delivered request's photo, drawn from the address its own route gives. A picture that never
- * arrived leaves an address that leads nowhere: the page then says so, never a broken picture. */
-export function ProofPhoto({ page, day, id }: { page: PageProps; day: string; id: string }) {
+/** A delivered request's photo, drawn from the address its own route gives, in a record's section (the register's open row on a phone, a card from 768). Given `fold`, on a phone the section is a fold, closed when the page opens, and the photo is read at its first opening. A picture that never arrived leaves an address that leads nowhere: the page then says so, never a broken picture. */
+export function ProofPhoto({
+  page,
+  day,
+  id,
+  fold,
+}: {
+  page: PageProps;
+  day: string;
+  id: string;
+  fold?: boolean;
+}) {
   const { t } = useTranslation();
   const loaded = useLoad(
     ['delivery-photo', day, id],
@@ -274,23 +318,20 @@ export function ProofPhoto({ page, day, id }: { page: PageProps; day: string; id
   );
   const [missing, setMissing] = useState(false);
   return (
-    <Paper withBorder p="md">
-      <Stack gap="sm">
-        <Title order={3}>{t('orders.proofTitle')}</Title>
-        <Loaded status={loaded.status} onRetry={loaded.reload}>
-          {loaded.data &&
-            (missing ? (
-              <FormMessage kind="warning">{t('orders.proofMissing')}</FormMessage>
-            ) : (
-              <Image
-                src={loaded.data.url}
-                alt={t('orders.proofAlt')}
-                radius="md"
-                onError={() => setMissing(true)}
-              />
-            ))}
-        </Loaded>
-      </Stack>
-    </Paper>
+    <SectionCard record fold={fold ? true : undefined} title={t('orders.proofTitle')}>
+      <Loaded status={loaded.status} onRetry={loaded.reload}>
+        {loaded.data &&
+          (missing ? (
+            <FormMessage kind="warning">{t('orders.proofMissing')}</FormMessage>
+          ) : (
+            <Image
+              src={loaded.data.url}
+              alt={t('orders.proofAlt')}
+              radius="md"
+              onError={() => setMissing(true)}
+            />
+          ))}
+      </Loaded>
+    </SectionCard>
   );
 }
