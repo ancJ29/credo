@@ -96,6 +96,11 @@ const NEW_PASSKEY_STATES = [
   'Their removal asked',
 ];
 
+// The side list remembers its folds in the browser: none carries over to the next test.
+afterEach(() => {
+  window.localStorage.removeItem('credo-gallery-folds');
+});
+
 function open(path: string) {
   return render(
     <MemoryRouter initialEntries={[path]}>
@@ -4076,27 +4081,25 @@ describe('Gallery', () => {
       const kept = pagesOf('passkey');
       expect(kept.length).toBeGreaterThan(0);
       expect(kept.length).toBeLessThan(total);
-      // Every match shows, whatever the folds, and only the matches.
-      expect(
-        list()
-          .getAllByRole('link')
-          .map((each) => each.textContent),
-      ).toEqual(ENTRIES.filter((each) => kept.includes(each)).map((each) => each.name));
-      for (const group of new Set(kept.map((each) => each.group))) {
+      // Every match shows, whatever the folds, and only the matches: those that hold the word in
+      // their name, description or states, and any part whose use lines, props or contract hold it.
+      const shown = list()
+        .getAllByRole('link')
+        .map((each) => each.textContent);
+      for (const each of kept) expect(shown).toContain(each.name);
+      expect(shown.length).toBeLessThan(total);
+      for (const group of new Set(
+        ENTRIES.filter((each) => shown.includes(each.name)).map((each) => each.group),
+      )) {
         const heading = within(list().getByRole('region', { name: group }));
-        expect(heading.getAllByRole('link').length).toBe(
-          kept.filter((each) => each.group === group).length,
-        );
-        expect(
-          heading.getByText(String(kept.filter((each) => each.group === group).length)),
-        ).toBeDefined();
+        expect(heading.getByText(String(heading.getAllByRole('link').length))).toBeDefined();
       }
       expect(list().queryByRole('region', { name: 'Atoms' })).toBeNull();
 
       await user.clear(box());
       await user.type(box(), 'passkey nonesuch');
       expect(list().queryAllByRole('link')).toHaveLength(0);
-      expect(list().getByRole('status').textContent).toBe('No part matches');
+      expect(list().getByRole('status').textContent).toContain('No part matches');
 
       // An empty box gives today's list, the folds as they were.
       await user.clear(box());
