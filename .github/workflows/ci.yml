@@ -734,8 +734,21 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/lint"
           "$RUNNER_TEMP/lint/bin/pip" install --quiet cfn-lint==1.46.0
           "$RUNNER_TEMP/lint/bin/cfn-lint" ops/network.yml ops/github.yml ops/env.yml
+      # The three own-files of ops/test.sh run as steps of their own, output streamed and each under its own cap, so a hang in one is named
+      # and bounded; the guards skip them when OPS_TEST_OWN_FILES=apart (unset on the Mac, in the check runner and under act, they run in ops/test.sh).
+      - name: The runner's own tests
+        timeout-minutes: 4
+        run: bash ops/logged-test.sh
+      - name: The one-off lock's own tests
+        timeout-minutes: 4
+        run: bash ops/lock-test.sh
+      - name: The check queue's own tests
+        timeout-minutes: 5
+        run: bash ops/check-queue-test.sh
       - name: The guards
         timeout-minutes: 15
+        env:
+          OPS_TEST_OWN_FILES: apart
         run: bash ops/test.sh
 
   # Ridge's release, the app's ship and the check, after the five gates above (check, audit, e2e, ops and app) are green. The human's push to main, or

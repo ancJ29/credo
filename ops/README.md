@@ -1141,7 +1141,7 @@ Use this when the ops job in CI is red, or you change a script: it says what the
 CI lints the scripts (ShellCheck 0.11.0, installed in the job from its release) and templates
 (cfn-lint), and runs `ops/test.sh`: the guards on hand-written input (the change-set filter among
 them), `app.sh`, `keys.sh` (each of the four keys replaced, the old one read back refused), `operator.sh`, `root-password.sh` and `seed.sh` whole on stand-ins for aws and ssh, and the `/health` check against
-the real c-storage, built there, so Go must be installed. The guards also need Ruby (reads `env.yml`
+the real c-storage, built there, so Go must be installed. In CI the three own-files (`logged-test.sh`, `lock-test.sh`, `check-queue-test.sh`) run as steps of their own, streamed, each under its own cap, and `ops/test.sh` skips them when `OPS_TEST_OWN_FILES=apart`; with it unset they run inside it. The guards also need Ruby (reads `env.yml`
 as JSON), Node (the CloudFront Function, the scripts under `scripts/`) and `pnpm install` done.
 Run the same three before pushing an `ops/` change:
 
