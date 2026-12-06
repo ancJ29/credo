@@ -3,12 +3,14 @@
 > **Decided** 2026-10-27: the machine's decisions on the service as built, written at the human's
 > request for one memo for it, so each section below holds one decision or one hazard in place of
 > a memo each. Arguments kept from the old service's memos where they still hold. **Amended**
-> 2026-11-18, from the knowledge proposal: the store decision's argument, SQLite over DynamoDB.
+> 2026-11-18, from the knowledge proposal: the store decision's argument, SQLite over DynamoDB;
+> 2026-12-06, from the memo review of the code.
 
 ## At a glance
 
-**c-storage keeps the records of every tenant the BFF sends it in one SQLite file, and answers only
-the BFF, the app's back end.** Today that is every tenant of an environment; in the pooled shape, it is one group of them
+**c-storage keeps the records of the tenants the BFF sends it in one SQLite file, and answers only
+the callers that hold the stack's keys, the BFF first.** Which tenants sit on a box is the operator's choice, one
+box may hold every tenant of an environment
 ([what is built](../../../../docs/architecture-detail.md#pooled-on-boxes-in-the-same-one-stack-what-is-built-and-what-is-not)). The routing needs
 no change here, since the service reads nothing per tenant
 (`services/c-storage/internal/config/config.go`'s `Load`); the pooled shape's one need of it, the
@@ -23,8 +25,9 @@ flowchart TD
   health -- "yes" --> ok["OK<br/>the one answer without a key"]
   health -- "no" --> shared{"the shared key,<br/>exactly?"}
   shared -- "yes" --> route{"which route?"}
-  route -- "a record" --> own{"the key of the<br/>record's service?"}
-  route -- "add a service" --> admin{"the admin key?"}
+  route -- "a record or a list's tag" --> own{"the key of the<br/>record's service?"}
+  route -- "the status" --> status["free disk and last write"]
+  route -- "add or rekey a service" --> admin{"the admin key?"}
   own -- "yes: a read" --> db[("one SQLite file<br/>its version checked at start")]
   own -- "yes: a save or delete" --> turn["one at a time:<br/>is the record as it was read?"]
   turn -- "yes" --> db
@@ -48,10 +51,12 @@ Drawn from [`server.go`](../../internal/server/server.go),
 | Keys match exactly; a service's key is stored only as a hash | a nearly right key; a copied file giving a key away | [keys](#keys-are-compared-exactly-and-stored-hashed) |
 | A save over a record changed since it was read is refused, 412 | one person's save erasing another's | [412](#a-write-on-a-moved-record-is-refused) |
 | A list answers one prefix, a page of at most 1,000 records or about 4 MiB, says when there are more, and the next page starts after a key | a short list taken for the whole | [the list](#a-list-reads-one-prefix) |
+| A list's tag moves with every write one segment under it, and answers `""` before any | a copy kept as whole after its list changed | [the tag](#a-lists-tag-moves-with-every-write-one-segment-under-it) |
+| A body over 10 MiB is 413, every refusal is `{error, details?}`, a store failure is a generic 500 | a caller reading a cause out of a refusal | [the replies](#every-reply-has-one-shape-and-a-body-has-a-cap) |
 | One save at a time | two saves at once losing one | [one writer](#one-writer-at-a-time) |
 | The file's version is checked at start | running on a file it cannot read | [the schema](#the-schema-version-is-checked-at-open) |
 | It listens on one address: loopback, or the box's private address when told | every interface answering, so a firewall is the only wall | [the listener](#the-listener-binds-one-address) |
-| ridge answers no public URL, for now | a stranger or a flood reaching it; it is reached through a tunnel from one Mac | [no public URL](#no-public-url-for-now) |
+| ridge answers no public URL, for now | a stranger or a flood reaching it; it is reached by the BFF on the private address, and through a tunnel from the operator's Mac and the deploy job | [no public URL](#no-public-url-for-now) |
 
 **No test catches** a save that does not name what it read, which still overwrites, or a copy
 taken by hand mid-write ([412](#a-write-on-a-moved-record-is-refused),
@@ -87,8 +92,9 @@ ever answers 405 (`TestUnknownPathsRevealNothingWithoutTheInternalKey`,
   path then answers 404 beside a real one's 401, and a wrong verb 405: a caller with no key maps
   the surface. *Price of the choice:* a wrong verb on a real route reads as 404 even with every
   key, so a caller's mistaken method looks like a missing route.
-- *Rejected:* one internal key per caller. Every caller is ours and runs in its environment's own stack
-  (the BFF, and on the local stack the demo generator), and a key per caller adds a table and a
+- *Rejected:* one internal key per caller. Every caller is ours and holds the stack's own keys (the BFF, the
+  operator's terminal and the deploy's release and check, both through the tunnel, and on the local stack its
+  scripts), and a key per caller adds a table and a
   rotation for no boundary each service's access key does not already draw. *Trigger to revisit:*
   a caller that must be cut off without rotating the others' key.
 - *Hazard no gate catches:* a route put on the mux directly, not through `s.handle`, is missing
@@ -139,7 +145,7 @@ A record's tag is the SHA-256 of its stored text, and a read returns it. A push 
 name it in `If-Match`, or name no record with `If-None-Match: *`; where the record is not as
 named, the write answers 412 and changes nothing, checked inside the write's own transaction
 (`TestAWriteNamingAMovedRecordIsRefused`). A precondition the service cannot read, or one sent to
-register, which cannot honour it, answers 400 (`TestNoWriteIgnoresAPrecondition`): ignored, it
+register or rekey, which cannot honour it, answers 400 (`TestNoWriteIgnoresAPrecondition`): ignored, it
 would run a guarded write unguarded while its caller believes otherwise.
 
 - *Rejected:* the last write wins. Two people save the same record, and the earlier save is gone
@@ -194,6 +200,36 @@ encoding, so a page of 1,000 would be about 70 MB on a box with a little over 27
 (`TestAListEndsAtAboutFourMebibytesAndHoldsOneRecordHoweverLarge`). `more` says so, and no caller
 sizes its own pages.
 
+## A list's tag moves with every write one segment under it
+
+`GET /api/list-tags/{serviceCode}?prefix=…` answers `{tag}`, behind the same two key gates as a record, and takes
+the same one non-empty prefix as a list, a 400 otherwise (`TestAListTagNeedsOneNonEmptyPrefix`). A list is a key up to
+and with its last dot (`listOf`, in `services/c-storage/internal/store/store.go`): `t.1.employee.` is the list of
+`t.1.employee.a`, never of `t.1.employee.a.b`, whose list is `t.1.employee.a.`, and a key with no dot is in no list.
+Each write that changes a row renews the tag of that one list, in the write's own transaction, to fresh random text
+(`renewTag`, from `rand.Text()`), and a read renews nothing (`TestAWriteRenewsItsListsTagAndAReadDoesNot`,
+`TestAListTagMovesWithWritesUnderItsList`, `TestOnlyAChangeUnderTheListMovesItsTag`). A write refused 412, and a removal
+of a record that is not there, change no row and move nothing. The tag `""` means that no write under that list has
+touched it since the table began, never that the list is empty. The BFF builds its copies' versions on it
+(`bff/src/records/copies.ts`'s `versionOf` and `listVersionOf`).
+
+- *Why random:* a counter would repeat a number a caller already holds once a file is restored or copied; fresh
+  random text cannot. *Price of the choice:* a row per list, written inside every write.
+- *Hazard no gate catches:* a prefix that is not some key's last-dot list (`t.1.` or `t.1.emp`) never has a tag, so
+  it answers `""` for ever while records under it change, and a caller that took that for "unchanged" keeps a stale
+  copy as whole. A caller asks for the list that is the immediate parent of the keys it holds, with its closing dot.
+  *Trigger:* each new key shape a caller keeps a copy of.
+
+## Every reply has one shape, and a body has a cap
+
+`MaxBody` (`services/c-storage/internal/httpx/httpx.go`) caps every request body at 10 MiB: past it the answer is 413
+`{error: "Request body too large"}`, and `Decode` refuses a body with bytes after its one JSON value, 400
+(`TestAMalformedOrOversizedBodyIsRefused`). Every refusal is `{error, details?}` (`ErrorBody`); a store failure is a
+generic 500 whose cause is only logged (`TestAStoreFailureIsAGeneric500`). Every request and its reply, the success
+bodies included, is in [the Bruno collection](../../bruno/), its `02-records/folder.yml` the overview of the records'.
+
+- *Price of the choice:* a caller never reads the cause of a 500 from its body, so a 500 is read in the service's log.
+
 ## One writer at a time
 
 Every transaction begins IMMEDIATE (`_txlock=immediate`): it takes SQLite's write lock at BEGIN,
@@ -230,10 +266,10 @@ anything answers, never on a caller's request.
   already holds data in an earlier shape (`TestAVersionOneFileOpensAtTwoWithItsRecords` holds that
   the step and the schema make the same table).
 - *Hazard no gate catches:* editing `schema.sql` changes no existing database. The file is read
-  only for a new one, so an edit with the version left at 1 passes every test, each on a fresh
+  only for a new one, so an edit with the version left where it is passes every test, each on a fresh
   file, and does nothing to a database that already holds data. A schema change then needs the
   version raised beside it (`Version` in `internal/store`) and a step in `Steps` that carries the
-  file from the old version to it, written with that change, as `list_tags` did for version 2.
+  file from the old version to it, written with that change, as `list_tags` did for version 2 (`Version` is 2 today).
   *Hazard:* a binary from before a step refuses the file once it is stamped higher, so rolling a
   box back needs the step undone first.
 
@@ -253,17 +289,19 @@ the port on the private address.
   between the network and the port. *Rejected:* a name, which resolves to whatever the box's
   resolver says at start.
 - *Price:* loopback stops being a second wall. The box's group, which admits c-storage's port from
-  the BFF's group alone once layer four exists, and c-storage's keys remain.
+  the BFF's group alone (`ops/env.yml`'s `BoxFromBff`), and c-storage's keys remain.
 - *Hazard no gate catches:* a box whose `listen.env` was never written fails to start, since the
   unit names the file. `ops/release.sh` writes it before the restart; a box set up any other way
   needs it by hand.
 
 ## No public URL, for now
 
-*Decided* 2026-10-28 by the human: "we'll go back later, when really necessary". ridge's c-storage
-is reached through the Instance Connect tunnel from the human's own Mac only. Nothing else, a
-partner or a CI outside AWS included, reaches it. The plan stays as the record:
-[ridge's public URL](../../../../docs/plans/2026-10-28-ridge-url.md), parked ([open item 13](../../../../docs/open-items.md)).
+*Decided* 2026-10-28 by the human: "we'll go back later, when really necessary". ridge's c-storage has no public
+address. It is reached by the BFF in Lambda on the box's private address (`ops/env.yml`'s `BoxFromBff`), and through
+the Instance Connect tunnel by the human's own Mac (`ops/tunnel.sh`, the operator's terminal) and by GitHub's deploy job,
+whose release and check open the same tunnel (`.github/workflows/ci.yml`'s `deploy` job; `ops/lib.sh`'s `box_open`),
+each holding the stack's keys. No partner, and no caller with no AWS role of ours, reaches it. The plan stays as the
+record: [ridge's public URL](../../../../docs/plans/2026-10-28-ridge-url.md), parked ([open item 13](../../../../docs/open-items.md)).
 
 - *Chosen, if a URL is needed:* shape H, an HTTP API whose one route invokes a small relay function
   in ridge's subnet, which calls the box's private address. *Price:* about $0.02 a month at ridge's
@@ -279,9 +317,8 @@ partner or a CI outside AWS included, reaches it. The plan stays as the record:
   has one.
 - *Rejected:* a public function URL with no CloudFront (E): whoever finds it runs the function, on
   our bill; not offered here either.
-- *Trigger to revisit:* someone other than the human, or a machine other than the human's Mac,
-  needs to reach ridge's c-storage: partners sending requests themselves, or a CI or tool outside
-  AWS.
+- *Trigger to revisit:* a caller with no AWS role of ours needs to reach ridge's c-storage: a partner
+  sending requests itself, or a tool outside our own CI.
 
 ## A second copy follows the file within a second
 

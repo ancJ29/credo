@@ -121,7 +121,7 @@ on 2026-11-18 with that writer, and its id stays unused.
 
 ## Where the rest is
 
-**The back end calls this package, in the local copy only.** One hook in `bff/src/app.ts` sends an
+**The back end calls this package** ([how, and where it runs](../../docs/activity-log.md)). One hook in `bff/src/app.ts` sends an
 entry for every change a person makes to the keyed write, under a 600 ms bound, and a failure is
 logged and never refuses the change; `pnpm local` starts the service beside c-storage and prints an
 entry's record with `pnpm local activity`. `ops/release.sh` ships it to the box as its own unit after c-storage's
