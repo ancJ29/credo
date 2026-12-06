@@ -96,7 +96,10 @@ describe('a read that is read again', () => {
   it('put keeps a record under the read’s own key', async () => {
     const { client, hook } = setup(vi.fn().mockResolvedValue('first'));
     await waitFor(() => expect(hook.result.current.status).toBe('ready'));
-    await act(async () => hook.result.current.put('written'));
+    await act(async () => {
+      hook.result.current.put('written');
+      await Promise.resolve();
+    });
     expect(client.getQueryData(['k'])).toBe('written');
     await waitFor(() => expect(hook.result.current.data).toBe('written'));
   });
@@ -109,12 +112,28 @@ describe('a read that is read again', () => {
       .mockImplementationOnce(() => new Promise<string>((resolve) => (answer = resolve)));
     const { client, hook } = setup(load);
     await waitFor(() => expect(hook.result.current.status).toBe('ready'));
-    void act(() => client.refetchQueries({ queryKey: ['k'] }));
+    const again = act(() => client.refetchQueries({ queryKey: ['k'] }));
     await waitFor(() => expect(load).toHaveBeenCalledTimes(2));
 
-    await act(async () => hook.result.current.put('sent'));
-    await act(async () => answer('waiting'));
+    await act(async () => {
+      hook.result.current.put('sent');
+      await Promise.resolve();
+    });
+    await act(async () => {
+      answer('waiting');
+      await Promise.resolve();
+    });
+    await again;
     expect(client.getQueryData(['k'])).toBe('sent');
     await waitFor(() => expect(hook.result.current.data).toBe('sent'));
+  });
+
+  it('reload reads again as a first visit', async () => {
+    const load = vi.fn().mockResolvedValueOnce('first').mockResolvedValue('second');
+    const { hook } = setup(load);
+    await waitFor(() => expect(hook.result.current.status).toBe('ready'));
+    expect(hook.result.current.data).toBe('first');
+    act(() => hook.result.current.reload());
+    await waitFor(() => expect(hook.result.current.data).toBe('second'));
   });
 });
