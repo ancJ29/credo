@@ -167,18 +167,26 @@ export const en = {
     file: {
       copyTitle: 'Copy the settings',
       copyLine:
-        "The company's name, description, color, layout and languages in one JSON file, without images. The same settings always give the same file, so a diff tool shows only what changed.",
+        "The company's settings, the groups shown in Settings, the sign-in methods and the staff record fields in one JSON file, without images. The same configuration always gives the same file, so a diff tool shows only what changed.",
       download: 'Download .json',
       copy: 'Copy',
       copyAbout: 'the settings as JSON',
       importTitle: 'Import a file',
       importLine:
-        "A settings file replaces the company's current settings, once you've seen what changes.",
+        "Each part in a settings file replaces that part of the company's configuration, once you've seen what changes; a part the file doesn't hold stays as it is.",
       field: 'Settings file (.json)',
       pcOnly: 'Importing a settings file works on a computer only.',
-      conflict:
-        "Someone else saved the company's settings first. The table now compares the file with the latest settings; nothing was saved.",
-      saveFailed: "Couldn't save. The file is still here; please try again.",
+      savedParts: 'Saved: {{saved}}.',
+      stoppedConflict:
+        'Not saved from {{part}} on: someone else saved this part first. The table now compares the file with the latest; Save sends the rest.',
+      stoppedRefused:
+        'Not saved from {{part}} on: the server refused this part. The table compares again; the file is still here.',
+      stoppedFailed:
+        "Not saved from {{part}} on: couldn't save. The file is still here; please try again.",
+      colPart: 'Part',
+      notHeld: "The file doesn't hold: {{parts}}. These parts stay as they are.",
+      methodsNone: 'Sign-in methods: at least one method must be on.',
+      partInvalid: '{{part}}: must be a JSON object.',
       colSetting: 'Setting',
       colNow: 'Now',
       colFile: 'In the file',
@@ -362,7 +370,7 @@ export const en = {
     sectionBrand: "The company's settings",
     settingsFile: 'Settings file',
     settingsFilePurpose:
-      "Copy the company's name, color, layout and languages as a JSON file, or import one",
+      "Copy the company's settings, the groups shown in Settings, the sign-in methods and the staff record fields as a JSON file, or import one",
     settingsFileTitle: '{{name}} › Settings file',
     settingsFileIntro:
       "Copy {{name}}'s settings to another company, or bring another company's in here, instead of setting each one by hand.",

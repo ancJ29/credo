@@ -1,4 +1,4 @@
-import { type Language, settingsFileOf } from '@credo/shared';
+import { type Language, settingsFileOf, signInMethodsOf, staffSwitchesOf } from '@credo/shared';
 import {
   DEMO_CONFIG,
   DEMO_CUSTOMER_IMPORT_ROWS,
@@ -26,7 +26,7 @@ const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
  * without the name column), the customers' (`customers`, or `customers-no-code` without the code
  * column) and the products'; `photo` is the picture a driver's camera gives, a drawn PNG; `settings` is
  * another client's settings file (`hoa-sen`, which changes the demo company's name, colour and
- * description) and `settings-wrong` a settings file with three problems. */
+ * description) and `settings-wrong` a settings file with four problems. */
 export type DemoFile =
   | 'import'
   | 'import-no-name'
@@ -45,22 +45,27 @@ const BRICK = PALETTES.filter((palette) => palette.name === 'brick').map(
 /** The code of the client the demo's settings file comes from. */
 export const DEMO_SETTINGS_COMPANY = 'hoa-sen';
 
-/** The demo's two settings files, as text: another client's, whole, and one written by hand with a colour that is no code, a language that is neither vi nor en and a key that is no setting. */
+/** The demo's two settings files, as text: another client's, whole (its name, colour and description, the passkey on and Staff not shown, the rest as the demo company has it), and one written by hand with a colour that is no code, a language that is neither vi nor en, a key that is no setting and every sign-in method off. */
 const settingsText = (which: 'settings' | 'settings-wrong') =>
   which === 'settings'
     ? settingsFileOf(
         {
-          ...DEMO_CONFIG,
-          name: 'Hoa Sen',
-          colour: BRICK,
-          description: 'Vật liệu xây dựng, giao tận công trình',
+          settings: {
+            ...DEMO_CONFIG,
+            name: 'Hoa Sen',
+            colour: BRICK,
+            description: 'Vật liệu xây dựng, giao tận công trình',
+          },
+          shown: { branding: true, languages: true, staff: false },
+          signInMethods: { ...signInMethodsOf(null, DEMO_STAFF_SETUP), passkey: true },
+          staffSwitches: staffSwitchesOf(null, DEMO_STAFF_SETUP),
         },
         DEMO_SETTINGS_COMPANY,
       )
     : `${JSON.stringify(
         {
           format: 'credo-settings',
-          version: 1,
+          version: 2,
           company: DEMO_SETTINGS_COMPANY,
           settings: {
             ...DEMO_CONFIG,
@@ -68,6 +73,7 @@ const settingsText = (which: 'settings' | 'settings-wrong') =>
             languages: ['vi', 'fr'],
             logo: 'logo.png',
           },
+          signInMethods: { code: false, email: false, qr: false, passkey: false },
         },
         null,
         2,

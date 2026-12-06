@@ -189,8 +189,12 @@ async function walk(page: Page, language: Language, width: number) {
   expect(file.suggestedFilename()).toBe('demo-settings.json');
   const text = await readFile(await file.path(), 'utf8');
   const read = readSettingsFile(text);
-  expect(read).toMatchObject({ kind: 'read', company: 'demo', settings: { name: 'Minh Phát' } });
-  if (read.kind === 'read') expect(settingsFileOf(read.settings, read.company)).toBe(text);
+  expect(read).toMatchObject({
+    kind: 'read',
+    company: 'demo',
+    parts: { settings: { name: 'Minh Phát' } },
+  });
+  if (read.kind === 'read') expect(settingsFileOf(read.parts, read.company)).toBe(text);
   if (width < BREAKS.wide) {
     await expect(page.getByText(words.settings.file.pcOnly, { exact: true })).toBeVisible();
   } else {
