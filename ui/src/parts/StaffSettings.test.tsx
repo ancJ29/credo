@@ -1,6 +1,6 @@
 import type { ConfigDoc } from '@credo/shared';
 import { DEMO_EMPLOYEES, DEMO_STAFF_SETUP } from '@credo/shared/demo';
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { openApp } from '../../tests/open';
@@ -527,6 +527,29 @@ describe('Settings › Staff', () => {
 
     expect((await screen.findByRole('alert')).textContent).toContain(words.setup.saveRefused);
     expect(screen.getByDisplayValue('Kho!')).toBeTruthy();
+  });
+
+  it('A department name another department holds, or a position name another position holds, is said so on the second row and Save stays off; a department and a position may share one', async () => {
+    const { api } = openApp(PATH);
+    await title();
+    const position = (await api.getStaffSetup()).setup.positions[0].name;
+    await user.click(screen.getByRole('button', { name: words.setup.add }));
+    const fresh = within(screen.getByRole('group', { name: edit(words.setup.newDepartment) }));
+    await user.type(fresh.getByRole('textbox', { name: /^Name/ }), 'Kho');
+    expect(fresh.getByText(words.setup.nameTakenDepartment)).toBeTruthy();
+    expect((save() as HTMLButtonElement).disabled).toBe(true);
+    await user.clear(fresh.getByRole('textbox', { name: /^Name/ }));
+    await user.type(fresh.getByRole('textbox', { name: /^Name/ }), position);
+    expect(screen.queryByText(words.setup.nameTakenDepartment)).toBeNull();
+    expect((save() as HTMLButtonElement).disabled).toBe(false);
+    await user.click(screen.getByRole('button', { name: words.setup.addPosition }));
+    const second = within(screen.getByRole('group', { name: edit(words.setup.newPosition) }));
+    await user.type(second.getByRole('textbox', { name: /^Name/ }), position);
+    expect(second.getByText(words.setup.nameTakenPosition)).toBeTruthy();
+    expect((save() as HTMLButtonElement).disabled).toBe(true);
+    // a submit by another way (the Enter key) sends nothing either
+    fireEvent.submit(save().closest('form')!);
+    expect(api.saveStaffSetup).not.toHaveBeenCalled();
   });
 
   it('A company with no position or own field says none yet in its place', async () => {

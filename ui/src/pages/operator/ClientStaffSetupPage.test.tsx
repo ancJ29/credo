@@ -72,6 +72,26 @@ describe('a client’s departments and positions, set by the operator in its roo
     expect((await api.getClientStaffSetup(DEMO_CODE)).setup.departments.at(-1)?.name).toBe('Bếp');
   });
 
+  it('A department name another department holds, or a position name another position holds, is said so on the second row and Save stays off; a department and a position may share one', async () => {
+    const { api } = open();
+    await loaded();
+    const position = (await api.getStaffSetup()).setup.positions[0].name;
+    await user.click(screen.getByRole('button', { name: words.setup.add }));
+    const fresh = within(screen.getByRole('group', { name: edit(words.setup.newDepartment) }));
+    await user.type(fresh.getByRole('textbox', { name: /^Name/ }), 'Kho');
+    expect(fresh.getByText(words.setup.nameTakenDepartment)).toBeTruthy();
+    expect((save() as HTMLButtonElement).disabled).toBe(true);
+    await user.clear(fresh.getByRole('textbox', { name: /^Name/ }));
+    await user.type(fresh.getByRole('textbox', { name: /^Name/ }), position);
+    expect(screen.queryByText(words.setup.nameTakenDepartment)).toBeNull();
+    expect((save() as HTMLButtonElement).disabled).toBe(false);
+    await user.click(screen.getByRole('button', { name: words.setup.addPosition }));
+    const second = within(screen.getByRole('group', { name: edit(words.setup.newPosition) }));
+    await user.type(second.getByRole('textbox', { name: /^Name/ }), position);
+    expect(second.getByText(words.setup.nameTakenPosition)).toBeTruthy();
+    expect((save() as HTMLButtonElement).disabled).toBe(true);
+  });
+
   it('says a save over a newer setup is refused and its reload shows the newer; while the reload fails the conflict stands', async () => {
     const { api } = open(PATH, { cue: 'setClientStaffSetup:409' });
     await loaded();

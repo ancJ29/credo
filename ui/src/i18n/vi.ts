@@ -609,6 +609,8 @@ export const vi: Dictionary = {
     people: '{{count}} người',
     peopleOne: '{{count}} người',
     edit: 'Sửa {{name}}',
+    nameTakenDepartment: 'Tên này đã dùng cho một phòng ban khác.',
+    nameTakenPosition: 'Tên này đã dùng cho một vị trí khác.',
     stillPeople:
       'Còn {{count}} nhân viên thuộc mục này: hãy chuyển họ sang mục khác trước khi xóa.',
     extraTitle: 'Thông tin bổ sung',

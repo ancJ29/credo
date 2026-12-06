@@ -302,15 +302,40 @@ const staffUnitInputSchema = staffUnitSchema.extend({
   permissions: permissionLayerSchema,
   extra: extraInputSchema,
 });
+/** The places in a list whose name an earlier unit already holds (names compared trimmed and exact,
+ * as the settings file matches units): the one rule the save's schema and the form both read. */
+export function namesHeldTwice(units: readonly { name: string }[]): number[] {
+  const seen = new Set<string>();
+  return units.flatMap(({ name }, index) => {
+    const held = name.trim();
+    if (held === '') return [];
+    if (seen.has(held)) return [index];
+    seen.add(held);
+    return [];
+  });
+}
+
 export const saveStaffSetupRequestSchema = z.strictObject({
-  setup: z.strictObject({
-    departments: z.array(staffUnitInputSchema),
-    positions: z.array(staffUnitInputSchema),
-    fields: staffFieldsSchema.optional(),
-    customFields: customFieldsSchema.optional(),
-    numbering: numberingSchema.optional(),
-    extra: extraInputSchema,
-  }),
+  setup: z
+    .strictObject({
+      departments: z.array(staffUnitInputSchema),
+      positions: z.array(staffUnitInputSchema),
+      fields: staffFieldsSchema.optional(),
+      customFields: customFieldsSchema.optional(),
+      numbering: numberingSchema.optional(),
+      extra: extraInputSchema,
+    })
+    .superRefine((setup, context) => {
+      for (const part of ['departments', 'positions'] as const) {
+        for (const index of namesHeldTwice(setup[part])) {
+          context.addIssue({
+            code: 'custom',
+            path: [part, index, 'name'],
+            message: `${part} hold "${setup[part][index]?.name.trim()}" twice`,
+          });
+        }
+      }
+    }),
   /** The tag the setup was read at; `''` names a company that has never saved one. */
   version: tagSchema.or(z.literal('')),
 });

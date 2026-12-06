@@ -610,6 +610,8 @@ export const en = {
     people: '{{count}} people',
     peopleOne: '{{count}} person',
     edit: 'Edit {{name}}',
+    nameTakenDepartment: 'Another department already has this name.',
+    nameTakenPosition: 'Another position already has this name.',
     stillPeople: '{{count}} staff still assigned here: reassign them before removing.',
     extraTitle: 'Extra information',
     switchesOn: 'Enabled by Credo: {{items}}. To change, contact Credo.',

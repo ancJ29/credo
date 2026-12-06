@@ -107,6 +107,7 @@ import {
   staffSwitchesReplySchema,
   setRootPasswordRequestSchema,
   sha256Hex,
+  namesHeldTwice,
   staffConfig,
   type StaffSetup,
   staffSwitchesOf,
@@ -444,6 +445,8 @@ export function createFakeApi({
       ...keptSetupParts(next, stored),
       extra: next.extra,
     });
+    if (namesHeldTwice(saved.departments).length > 0 || namesHeldTwice(saved.positions).length > 0)
+      throw new ApiError(400, true);
     const kept = (units: StaffSetup['departments']) => new Set(units.map((unit) => unit.id));
     const [departments, positions] = [kept(saved.departments), kept(saved.positions)];
     const stranded = working.some(

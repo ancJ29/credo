@@ -234,6 +234,27 @@ describe('credo’s operator saves a client’s staff setup', () => {
     });
   });
 
+  it('refuses a department name or a position name held twice, 400 naming the part and the name, writing nothing; a department and a position may share one', async () => {
+    const t = await setup();
+    const was = await t.read();
+    const recordsBefore = await t.records();
+    for (const [part, name, body] of [
+      ['departments', 'Sales', { departments: [unit('Sales'), unit('Sales')], positions: [] }],
+      ['positions', 'Clerk', { departments: [], positions: [unit('Clerk'), unit('Clerk')] }],
+    ] as const) {
+      const refused = await t.put({ setup: { ...was.setup, ...body }, version: was.version });
+      expect(refused.statusCode).toBe(400);
+      expect(refused.body).toContain(part);
+      expect(refused.body).toContain(name);
+    }
+    expect(await t.records()).toEqual(recordsBefore);
+    const shared = await t.put({
+      setup: { ...was.setup, departments: [unit('Sales')], positions: [unit('Sales')] },
+      version: was.version,
+    });
+    expect(shared.statusCode).toBe(200);
+  });
+
   it('is a 409 holding the setup now for an old version, writes nothing, and the next save over that version lands', async () => {
     const t = await setup();
     const first = await t.read();
