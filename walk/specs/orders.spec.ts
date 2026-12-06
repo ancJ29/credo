@@ -291,7 +291,7 @@ async function walk(page: Page, language: Language, width: number) {
   await line(productChoice('VT-001'), '40');
   await line(productChoice('VT-002'), '3');
   // The lines are drawn by the goods' part: a table's rows from 768, a ruled list on a phone; the line is found by its name.
-  await expect(page.getByText(/^VT-002 · /)).toBeVisible();
+  await expect(page.getByText(/^VT-002 · [^·]+$/)).toBeVisible();
   await at('orders-2-new');
 
   // 3. Confirm: the driver and the day, today chosen.
