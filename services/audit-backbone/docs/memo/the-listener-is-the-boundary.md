@@ -3,7 +3,7 @@
 **Decided** 2026-08-31. **Amended** 2026-10-04 (trimmed; ported to opus with
 one key, `/health` on both listeners, loopback binding); 2026-10-16 (a gate on
 each mux, the read token on the open one); 2026-11-13 (the keyed listener binds
-the box's private address on ridge, the open one stays on loopback); 2026-11-28 (a keyed read by subject).
+the box's private address on ridge, the open one stays on loopback); 2026-11-28 (a keyed read by subject); 2026-12-06 (the memo review of the code).
 
 A reader a browser calls and a keyed writer share one process, so "a browser's
 token cannot write" has to be a fact about the code. It is made structural,
@@ -39,23 +39,27 @@ in the browser of everyone on the client's staff, people the key is kept from.
 The catch-all also suppresses net/http's own 405, so a wrong verb on a real
 route reads as 404. That cost is priced and accepted.
 
-**`/health` on both listeners, two fields.** After a ship, the verify step
-reads `buildVersion` on every hostname in the app's row, so the door callers
-use is the door verified. It is the one answer before either gate, and only
-for GET; the open listener's preflight is the other. The platform once had a health
+**`/health` on both listeners, two fields.** After a ship, the release reads
+`buildVersion` on the keyed listener (`ops/release.sh`, its step "the activity
+log: installed, started, and /health names the commit"), the door the back end
+uses, and the check reads the same port's `/health` and that the open listener
+is on loopback (`ops/lib.sh`'s `audit_problems`); nothing reads the open
+listener's `/health` after a ship. It is the one answer before either gate, and
+only for GET; the open listener's preflight is the other. The platform once had a health
 body that leaked its environment. The answer is a test that pins the body to
 `status` and `buildVersion`, not leaving the route out.
 *Rejected:* verify reading the unit's journal. That is a second kind of
 verdict for one app, and verify would stop reading what callers see.
 
-**The open listener binds 127.0.0.1; the keyed one binds `LISTEN_ADDR`.** Caddy on the same box
-is the one public door, with one hostname per listener. *Rejected:* binding every interface and
+**The open listener binds 127.0.0.1; the keyed one binds `LISTEN_ADDR`.** There is no proxy and no hostname
+in credo: the keyed listener is reached by the back end alone, on the box's private address, and the open one has
+no door off the box, so on ridge only the check reads it, on the box (`ops/check.sh`). *Rejected:* binding every interface and
 trusting the box's firewall, which this binary cannot check.
 *Amended* 2026-11-13: the app's back end, in Lambda, writes to the log across the network, so the
 keyed listener binds the one address `LISTEN_ADDR` names (a single IP, never an unspecified or a
 named one, loopback when unset; on ridge the box's private address, with the box's two group rules
-as the network's wall, as the store's). The open listener, which the browser's token reads
-through Caddy, stays on 127.0.0.1 whatever is set. `TestListenBindsTheAddressItIsGiven` holds
+as the network's wall, as the store's). The open listener, which a read token reads,
+stays on 127.0.0.1 whatever is set. `TestListenBindsTheAddressItIsGiven` holds
 the bind, and `internal/lifecycle`'s
 `TestTheKeyedListenerTakesTheConfiguredAddressAndTheOpenOneStaysOnLoopback` holds the split. The
 test that said both were loopback, `TestListenersBindLoopbackOnly`, is gone.
