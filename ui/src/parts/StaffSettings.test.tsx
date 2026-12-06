@@ -439,7 +439,7 @@ describe('Settings › Staff', () => {
   });
 
   it('A closed row whose name another row of its kind holds says so in its note, so the root sees which to rename', async () => {
-    openApp(PATH);
+    const { api } = openApp(PATH);
     await title();
     await user.click(screen.getByRole('button', { name: words.setup.add }));
     const fresh = within(screen.getByRole('group', { name: edit(words.setup.newDepartment) }));
@@ -452,6 +452,13 @@ describe('Settings › Staff', () => {
     // both rows closed: each says it in its note
     expect(screen.queryByRole('group', { name: edit('Kho') })).toBeNull();
     expect(screen.getAllByText(words.setup.nameTakenDepartment)).toHaveLength(2);
+    // a position held twice says it the same way
+    const position = (await api.getStaffSetup()).setup.positions[0].name;
+    await user.click(screen.getByRole('button', { name: words.setup.addPosition }));
+    const second = within(screen.getByRole('group', { name: edit(words.setup.newPosition) }));
+    await user.type(second.getByRole('textbox', { name: /^Name/ }), position);
+    await user.click(screen.getAllByRole('button', { name: edit(position) })[0]);
+    expect(screen.getAllByText(words.setup.nameTakenPosition).length).toBeGreaterThan(0);
   });
 
   it('A save that fails says so and keeps what was typed', async () => {
