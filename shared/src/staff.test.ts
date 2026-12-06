@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   addEmployeeRequestSchema,
   changeCodeRequestSchema,
+  clientStaffSetupReplySchema,
   byCode,
   employeeCodeIsValid,
   avatarLetters,
@@ -522,6 +523,22 @@ describe('staff', () => {
         fields: { birthDate: true, address: true },
       }).success,
     ).toBe(true);
+  });
+});
+
+describe('what credo’s operator reads of a client’s staff setup', () => {
+  const doc = { setup: { departments: [], positions: [], extra: {} }, version: 'v1' };
+
+  it('holds the setup with its version and the people in each unit as counts, never a person', () => {
+    const people = { departments: { d1: 2 }, positions: { p1: 0 } };
+    expect(clientStaffSetupReplySchema.parse({ ...doc, people }).people).toEqual(people);
+    for (const bad of [
+      { ...doc },
+      { ...doc, people: { departments: { d1: -1 }, positions: {} } },
+      { ...doc, people: { departments: { d1: 1.5 }, positions: {} } },
+      { ...doc, people: { departments: {}, positions: {}, names: [] } },
+    ])
+      expect(clientStaffSetupReplySchema.safeParse(bad).success).toBe(false);
   });
 });
 

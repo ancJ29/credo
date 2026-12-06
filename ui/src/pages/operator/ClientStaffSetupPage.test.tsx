@@ -1,0 +1,134 @@
+import { DEMO_CODE, DEMO_EMPLOYEES } from '@credo/shared/demo';
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it } from 'vitest';
+import { openApp } from '../../../tests/open';
+import { ApiError } from '../../api';
+import { DICTIONARIES } from '../../i18n';
+
+const words = DICTIONARIES.en;
+const NAME = 'Minh Phát';
+const PATH = `/operator/clients/${DEMO_CODE}/staff-setup`;
+const open = (path = PATH, options: Parameters<typeof openApp>[1] = {}) =>
+  openApp(path, { operator: true, ...options });
+const user = userEvent.setup({ delay: null });
+const edit = (name: string) => words.setup.edit.replace('{{name}}', name);
+const save = () => screen.getByRole('button', { name: words.settings.save });
+const working = (name: string) =>
+  DEMO_EMPLOYEES.filter((person) => !person.archived && person.department?.name === name).length;
+/** The page once the setup is read. */
+const loaded = async () => await screen.findByRole('button', { name: edit('Kho') });
+async function opened(name: string) {
+  await user.click(await screen.findByRole('button', { name: edit(name) }));
+  return within(screen.getByRole('group', { name: edit(name) }));
+}
+
+describe('a client’s departments and positions, set by the operator in its root’s place', () => {
+  it('names the client in its title, leads back to it, draws the departments with their people, and no line of what credo turned on', async () => {
+    open();
+
+    expect(
+      await screen.findByRole('heading', {
+        level: 2,
+        name: words.operator.staffSetupTitle.replace('{{name}}', NAME),
+      }),
+    ).toBeTruthy();
+    await loaded();
+    expect(screen.getByText(words.operator.asRootIntro.replace('{{name}}', NAME))).toBeTruthy();
+    expect(
+      screen
+        .getAllByRole('link', { name: NAME })
+        .filter((one) => !one.hasAttribute('aria-current'))
+        .map((one) => one.getAttribute('href')),
+    ).toEqual([`/operator/clients/${DEMO_CODE}`]);
+    expect(
+      screen.getAllByText(words.setup.people.replace('{{count}}', String(working('Kho')))).length,
+    ).toBeGreaterThan(0);
+    expect(screen.queryByText(words.setup.extraTitle)).toBeNull();
+    expect(screen.queryByText(/Enabled by Credo|Credo has/)).toBeNull();
+  });
+
+  it('refuses a department with people and says why; one nobody works in goes; Save sends the setup over the version read and “Saved” shows', async () => {
+    const { api } = open();
+    await loaded();
+    const kho = working('Kho');
+    const row = await opened('Kho');
+    const remove = row.getByRole('button', { name: `${words.setup.remove} Kho` });
+    await waitFor(() => expect((remove as HTMLButtonElement).disabled).toBe(false));
+    await user.click(remove);
+    expect(row.getByText(words.setup.stillPeople.replace('{{count}}', String(kho)))).toBeTruthy();
+
+    await user.click(screen.getByRole('button', { name: words.setup.add }));
+    const fresh = within(screen.getByRole('group', { name: edit(words.setup.newDepartment) }));
+    await user.type(fresh.getByRole('textbox', { name: /^Name/ }), 'Bếp');
+    await user.click(save());
+
+    await waitFor(() => expect(api.setClientStaffSetup).toHaveBeenCalledOnce());
+    const read = (await api.getClientStaffSetup.mock.results[0]?.value) as { version: string };
+    const [code, sent, version] = api.setClientStaffSetup.mock.calls[0];
+    expect(code).toBe(DEMO_CODE);
+    expect(sent.departments.at(-1)).toMatchObject({ name: 'Bếp' });
+    expect(version).toBe(read.version);
+    expect((await screen.findByText(words.setup.saved)).textContent).toBe(words.setup.saved);
+    expect((await api.getClientStaffSetup(DEMO_CODE)).setup.departments.at(-1)?.name).toBe('Bếp');
+  });
+
+  it('says a save over a newer setup is refused and its reload shows the newer; while the reload fails the conflict stands', async () => {
+    const { api } = open(PATH, { cue: 'setClientStaffSetup:409' });
+    await loaded();
+    await user.type((await opened('Kho')).getByRole('textbox', { name: /^Name/ }), ' 2');
+
+    await user.click(save());
+
+    expect((await screen.findByRole('alert')).textContent).toContain(words.setup.conflict);
+    expect(screen.getByDisplayValue('Kho 2')).toBeTruthy();
+    api.getClientStaffSetup.mockRejectedValueOnce(new ApiError(503));
+    await user.click(screen.getByRole('button', { name: words.setup.conflictReload }));
+    await waitFor(() => expect(api.getClientStaffSetup).toHaveBeenCalledTimes(2));
+    expect(screen.getByText(words.setup.conflict)).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: words.setup.conflictReload }));
+    await waitFor(() => expect(screen.queryByText(words.setup.conflict)).toBeNull());
+    expect(api.getClientStaffSetup).toHaveBeenCalledTimes(3);
+  });
+
+  it('says a failure and a refusal and keeps what was typed, and a 401 opens the prompt', async () => {
+    const { api } = open();
+    await loaded();
+    await user.type((await opened('Kho')).getByRole('textbox', { name: /^Name/ }), '!');
+
+    api.setClientStaffSetup.mockRejectedValueOnce(new ApiError(503));
+    await user.click(save());
+    expect((await screen.findByRole('alert')).textContent).toContain(words.setup.saveFailed);
+    expect(screen.getByDisplayValue('Kho!')).toBeTruthy();
+
+    api.setClientStaffSetup.mockRejectedValueOnce(new ApiError(400));
+    await user.click(save());
+    expect(await screen.findByText(words.setup.saveRefused)).toBeTruthy();
+
+    api.setClientStaffSetup.mockRejectedValueOnce(new ApiError(401));
+    await user.click(save());
+    expect(await screen.findByRole('dialog', { name: words.passkey.endedTitle })).toBeTruthy();
+  });
+
+  it('sends nothing for a numbering it would not take, and says so', async () => {
+    const { api } = open();
+    await loaded();
+    const digits = screen.getByRole('textbox', { name: words.setup.numberingDigits });
+    await user.clear(digits);
+    await user.type(digits, 'x');
+
+    await user.click(save());
+
+    expect(await screen.findByText(words.setup.numberingInvalid)).toBeTruthy();
+    expect(api.setClientStaffSetup).not.toHaveBeenCalled();
+  });
+
+  it('is said so, with the way back, for a code that is no client', async () => {
+    open('/operator/clients/nobody/staff-setup');
+
+    expect(await screen.findByText(words.operator.rootUnknown)).toBeTruthy();
+    expect(screen.getByRole('link', { name: words.operator.back }).getAttribute('href')).toBe(
+      '/operator/clients',
+    );
+  });
+});

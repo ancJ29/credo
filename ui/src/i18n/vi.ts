@@ -343,7 +343,7 @@ export const vi: Dictionary = {
     companySettings: 'Cài đặt công ty',
     companyTitle: '{{name}} · {{code}}',
     companyIntro:
-      'Những gì credo đặt cho công ty này; mỗi nhóm lưu riêng. Thương hiệu và ngôn ngữ của công ty cũng đặt được ở đây thay tài khoản root, hoặc nhập từ tệp cài đặt; phòng ban và vị trí do tài khoản root tự đặt.',
+      'Những gì credo đặt cho công ty này; mỗi nhóm lưu riêng. Thương hiệu, ngôn ngữ, phòng ban và vị trí của công ty cũng đặt được ở đây thay tài khoản root; thương hiệu và ngôn ngữ còn nhập được từ tệp cài đặt.',
     sectionSignIn: 'Đăng nhập',
     sectionStaff: 'Nhân viên',
     sectionStorage: 'Lưu trữ',
@@ -368,6 +368,10 @@ export const vi: Dictionary = {
     languagesPurpose: 'Ngôn ngữ công ty dùng và ngôn ngữ mặc định',
     brandingTitle: '{{name}} › Thương hiệu',
     languagesTitle: '{{name}} › Ngôn ngữ',
+    staffSetup: 'Phòng ban và vị trí',
+    staffSetupPurpose:
+      'Phòng ban, vị trí và quyền của từng nơi, trường thông tin tùy chỉnh, cách đánh mã nhân viên',
+    staffSetupTitle: '{{name}} › Phòng ban và vị trí',
     asRootIntro:
       'Đây là Cài đặt của {{name}} như tài khoản root của công ty thấy. Bạn lưu thay tài khoản root mà không cần đăng nhập.',
     unavailableStorage:
