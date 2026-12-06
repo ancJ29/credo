@@ -871,7 +871,7 @@ smallest first use and does not need one if a one-time link shown on the root's 
 
 ## 143. `RIDGE_SCRIPTS_DIR` lets the code the ops scripts run sit outside the guarded tree on ridge — the machine; `[DEFERRED]` (tree guard, review of the guard, 2026-11-07, Low; narrowed 2026-11-12)
 
-`ridge_cli` runs `${RIDGE_SCRIPTS_DIR:-$REPO_DIR/scripts}` (`ops/lib.sh`), so with the variable set the code executed is not the tree the guard compared. *Narrowed:* on an environment not listed in `INVENTED_ENVS`, `real_ok` refuses the variable unless the tests' own marker is set, so only ridge keeps this. It is read by the suite's own harness (`ops/test.sh`, the `RIDGE_SCRIPTS_DIR` stand-ins), and `seed.sh` and `root-password.sh` test it as a switch, so it cannot simply go. *Fix:* refuse the variable when `GITHUB_ACTIONS` is true or when set outside a test (`OPS_TEST_*`), on ridge too. *Trigger:* the same as item 142.
+`ridge_cli` runs `${RIDGE_SCRIPTS_DIR:-$REPO_DIR/scripts}` (`ops/lib.sh`), so with the variable set the code executed is not the tree the guard compared. *Narrowed:* on an environment not listed in `INVENTED_ENVS`, `real_ok` refuses the variable unless the tests' own marker is set, so only ridge keeps this. It is read by the suite's own harness (`ops/test.sh`, the `RIDGE_SCRIPTS_DIR` stand-ins), and `root-password.sh` tests it as a switch, so it cannot simply go. *Fix:* refuse the variable when `GITHUB_ACTIONS` is true or when set outside a test (`OPS_TEST_*`), on ridge too. *Trigger:* the same as item 142.
 
 ## 144. `ops_match_main`'s `mktemp` is not checked, so a failed one reports a misleading cause — the machine; `[DEFERRED]` (tree guard, the recap's own read, 2026-11-07, Low)
 
@@ -1437,7 +1437,7 @@ The one-off `watch-force` counts an alarm-history Action item as a success when 
 
 ## 369. The destroy's stop line names every workflow as off, though only the ones this run switched off are — the machine; `[DEFERRED]` (the reread of the ridge cycle's fix pass, 2026-11-12, Low)
 
-`ops/destroy.sh`, the stop line near `#L87` with the disable at `#L346-L362`: `WF_OFF=1` is set once the first workflow is off, and the line then says "the workflows (ci.yml and seed.yml) were switched off, and they are still off". If `seed.yml`'s disable fails under `set -e`, or its read-back finds it still `active` (`#L362`), the line is false for `seed.yml`; in the second case the line above it says so. *Fix:* make `WF_OFF` the list of workflows this run switched off or found off, added to as each disable returns; at `#L362` take the one that read back active out of the list before the `fail`, and have the line name the list. *Trigger:* the next change to the destroy's stop line, or before the rehearsal on ridge.
+`ops/destroy.sh`, the stop line near `#L87` with the disable at `#L346-L362`: `WF_OFF=1` is set once the first workflow is off, and the line then says the workflow (`ci.yml`) was switched off and is still off. If the read-back finds it still `active` (`#L362`), the line is false for it, as the line names `ci.yml` alone now that the seed workflow is gone; the line above it says so. *Fix:* make `WF_OFF` the list of workflows this run switched off or found off, added to as each disable returns; at `#L362` take the one that read back active out of the list before the `fail`, and have the line name the list. *Trigger:* the next change to the destroy's stop line, or before the rehearsal on ridge.
 
 ## 370. After the box is terminated, the destroy's stop line tells the reader to run the remake, which a half-deleted stack cannot take — the machine; `[DEFERRED]` (the reread of the ridge cycle's fix pass, 2026-11-12, Low)
 
@@ -1674,7 +1674,7 @@ The page for conditions lists `Fn::FindInMap`, `Ref` and other condition functio
 
 ## 469. The data set's pictures are PNGs and the back end takes a JPEG alone, so the seed, the generator and the walk ask for `image/jpeg` for a PNG's bytes — the machine; `[DEFERRED]` (the delivery photos' plan, step 4, 2026-11-14, Low)
 
-`DEMO_PROOFS` in `shared/src/demo-proofs.ts` are drawn PNG data URLs; the ask (`bff/src/routes/delivery-photo.ts`) refuses any type but `image/jpeg`. `sendPicture` in `scripts/src/running/photo-store.ts` says JPEG for the same length and the stand-in keeps the bytes under that type; a browser sniffs a PNG shown as JPEG, but a real bucket holds a mislabelled object. Real JPEG pictures in the data set end it; wanted before the ridge seed sends pictures to the real bucket.
+`DEMO_PROOFS` in `shared/src/demo-proofs.ts` are drawn PNG data URLs; the ask (`bff/src/routes/delivery-photo.ts`) refuses any type but `image/jpeg`. `sendPicture` in `scripts/src/running/photo-store.ts` says JPEG for the same length and the stand-in keeps the bytes under that type; a browser sniffs a PNG shown as JPEG, but a real bucket holds a mislabelled object. Real JPEG pictures in the data set end it; wanted before any data set's pictures go to a real bucket (none do now: demo data is made on a local stack alone).
 
 ## 471. A request that its users delivered between the seed's read and its ask of the photo address stops the run red instead of being skipped — the machine; `[DEFERRED]` (the delivery photos' plan, step 4, 2026-11-14, Low)
 
