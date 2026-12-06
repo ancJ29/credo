@@ -9,32 +9,38 @@ export type QuickAct = {
   icon: ReactNode;
   onClick?: () => void;
   href?: string;
+  // Where the act is drawn: a phone's row alone, or a PC's head alone (this row leaves it out); both where not given.
+  only?: 'phone' | 'pc';
+  // In the PC's head the act is a button with words from 1200 and a framed icon named by them below (`RecordActs`); this row ignores it.
+  tight?: boolean;
 };
 
-/** A record’s acts in one row: equal columns (up to four), each an icon over its words, 64 px tall, a press or a link to an address outside the app (a phone call’s `tel:`). The words are whole, wrapping to a second line and never cut. The row is named for a reader of the screen by `label`. */
+/** A record’s acts in one row: equal columns (up to four), each an icon over its words, 64 px tall, a press or a link to an address outside the app (a phone call’s `tel:`). The words are whole, wrapping to a second line and never cut. The row is named for a reader of the screen by `label`. An act that is `only: 'pc'` is left out of the row: it is the head's (`RecordActs`). */
 export function QuickActs({ label, acts }: { label: string; acts: QuickAct[] }) {
   const sized = useSizedIcon();
   return (
     <div role="group" aria-label={label} className={classes.row}>
-      {acts.map(({ key, label: words, icon, onClick, href }) => {
-        const inside = (
-          <>
-            <span className={classes.icon} aria-hidden>
-              {sized(icon)}
-            </span>
-            <span>{words}</span>
-          </>
-        );
-        return href !== undefined ? (
-          <a key={key} className={classes.act} href={href}>
-            {inside}
-          </a>
-        ) : (
-          <button key={key} type="button" className={classes.act} onClick={onClick}>
-            {inside}
-          </button>
-        );
-      })}
+      {acts
+        .filter(({ only }) => only !== 'pc')
+        .map(({ key, label: words, icon, onClick, href }) => {
+          const inside = (
+            <>
+              <span className={classes.icon} aria-hidden>
+                {sized(icon)}
+              </span>
+              <span>{words}</span>
+            </>
+          );
+          return href !== undefined ? (
+            <a key={key} className={classes.act} href={href}>
+              {inside}
+            </a>
+          ) : (
+            <button key={key} type="button" className={classes.act} onClick={onClick}>
+              {inside}
+            </button>
+          );
+        })}
     </div>
   );
 }

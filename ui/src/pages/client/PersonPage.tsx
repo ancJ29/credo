@@ -12,48 +12,47 @@ import {
   phoneKept,
   phoneShown,
 } from '@credo/shared';
-import { Box, Group, Stack, Text } from '@mantine/core';
+import { Stack } from '@mantine/core';
 import {
   IconFingerprint,
   IconKey,
   IconLock,
   IconLockOpen,
   IconMail,
-  IconPencil,
   IconPhone,
   IconQrcode,
   IconTrash,
 } from '@tabler/icons-react';
 import { useQueryClient } from '@tanstack/react-query';
-import { type ReactNode, type SubmitEvent, useEffect, useRef, useState } from 'react';
+import { type SubmitEvent, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate, useParams } from 'react-router';
-import { ActionButton } from '../../components/atoms/ActionButton';
 import { BackLink } from '../../components/atoms/BackLink';
 import { valueLine } from '../../components/atoms/ValueBadge';
-import { ActionMenu, type MenuAct } from '../../components/atoms/ActionMenu';
-import { IconAction } from '../../components/atoms/IconAction';
+import type { MenuAct } from '../../components/atoms/ActionMenu';
 import { PersonAvatar } from '../../components/atoms/PersonAvatar';
-import { PullMark } from '../../components/atoms/PullMark';
 import { QuickActs, type QuickAct } from '../../components/atoms/QuickActs';
-import { TitleRow } from '../../components/molecules/TitleRow';
-import { PageHeader } from '../../components/organisms/PageHeader';
+import { type EditAct, RecordActs } from '../../components/molecules/RecordActs';
+import type { RecordCard } from '../../components/organisms/PageHeader';
 import { FormMessage } from '../../components/molecules/FormMessage';
+import { type RecordOutcome, SaveMessage } from '../../components/organisms/SaveMessage';
 import { DangerZone, type DangerRow } from '../../components/organisms/DangerZone';
 import { PageTabs } from '../../components/organisms/PageTabs';
+import { RecordSections } from '../../components/organisms/SectionCard';
 import { SaveBar } from '../../components/organisms/SaveBar';
 import { PageState } from '../../components/organisms/PageState';
 import { Loaded } from '../../frame/Loaded';
-import { ICON_SIZES, TOKENS } from '../../design-system/tokens';
+import { ICON_SIZES } from '../../design-system/tokens';
 import { shownDay } from '../../day';
-import { type PageProps, refusal, useLoad } from '../../page';
+import { type PageProps, useLoad } from '../../page';
 import { dropDoc, putDoc, useCopy } from '../../copies';
 import { PasskeysDialog } from '../../parts/PasskeysDialog';
 import { DeleteStaffDialog } from '../../parts/DeleteStaffDialog';
 import { mergeExtra, ownStored, refusedFields } from '../../parts/ownFields';
 import { PageShell } from '../../parts/PageShell';
 import { usePhone } from '../../usePhone';
-import { usePull } from '../../usePull';
+import { usePullMark } from '../../usePull';
+import { useRecordEdit } from '../../useRecordEdit';
 import { PersonPermissions, sourcesOf } from '../../parts/PersonPermissions';
 import { HistoryView } from '../../parts/PersonHistory';
 import { PersonProfile } from '../../parts/PersonProfile';
@@ -73,8 +72,6 @@ import {
   spokenName,
   unitName,
 } from '../../staffNames';
-
-type SaveOutcome = 'saved' | 'failed' | 'forbidden' | 'conflict' | null;
 
 /** The words each key of a draft is named by in the bar: the person's own, then the personal items'. */
 const KEY_WORD: Record<string, string> = {
@@ -101,7 +98,7 @@ type FormProps = {
   /** The person as the form was drawn from: a save goes over its version, and what moved since is said. */
   drawn: EmployeeDoc;
   setup: StaffSetup;
-  outcome: SaveOutcome;
+  outcome: RecordOutcome;
   saving: boolean;
   ready: boolean;
   photo: PhotoReply | null;
@@ -137,28 +134,6 @@ type FormProps = {
   /** A pull from the page's top: the staff copy is checked; the promise ends with the check. */
   onRefresh: () => Promise<unknown>;
 };
-
-/** A head act of the page: a framed button with its words from the PC's width, and below it (a tablet's head is narrower) the same act as a framed icon named by them. Both are drawn and the stylesheet hides one, so the first paint is already the right one. */
-function HeaderAct({
-  icon,
-  label,
-  onClick,
-}: {
-  icon: ReactNode;
-  label: string;
-  onClick: () => void;
-}) {
-  return (
-    <>
-      <ActionButton meaning="other" icon={icon} onClick={onClick} visibleFrom="lg">
-        {label}
-      </ActionButton>
-      <Box hiddenFrom="lg">
-        <IconAction framed label={label} icon={icon} onClick={onClick} />
-      </Box>
-    </>
-  );
-}
 
 function PersonForm({
   page,
@@ -355,49 +330,10 @@ function PersonForm({
         ]
       : []),
   ];
-  const header = (
-    <Group gap="xs" wrap="nowrap">
-      {user.root && working && fields.qr && !editing && (
-        <HeaderAct
-          icon={<IconQrcode size={ICON_SIZES.button} />}
-          label={t('person.openQr')}
-          onClick={() => setDialog('qr')}
-        />
-      )}
-      {user.root && working && !editing && (
-        <HeaderAct
-          icon={<IconKey size={ICON_SIZES.button} />}
-          label={t('person.openPassword')}
-          onClick={() => setDialog('password')}
-        />
-      )}
-      {canSwitch && !working && (
-        <ActionButton
-          meaning="other"
-          icon={<IconLockOpen size={ICON_SIZES.button} />}
-          onClick={() => setDialog('switch')}
-        >
-          {t('person.switchOn')}
-        </ActionButton>
-      )}
-      {editable && (
-        <ActionButton
-          meaning={editing ? 'quiet' : 'main'}
-          icon={editing ? undefined : <IconPencil size={ICON_SIZES.button} />}
-          onClick={() => onEditing(!editing)}
-        >
-          {t(editing ? 'person.stopEdit' : 'person.edit')}
-        </ActionButton>
-      )}
-      {more.length > 0 && <ActionMenu label={t('person.moreActs')} acts={more} />}
-    </Group>
-  );
-  // On a phone the acts are one row under the header, an icon over its words: the sign-in acts first, then
-  // the call (a locked person's unlock instead of them); the page's main act, the edit, is the title row's
-  // pencil, and none of them is drawn while the details are boxes.
+  // The acts of the head, one list: on a PC they are the head's buttons (`RecordActs`), on a phone the row under the card (`QuickActs`): the sign-in acts first, then the call (a locked person's unlock instead of them); none while the details are boxes. The edit, the page's main act, is its own (`edit`).
   const number = draftOf(doc, customFields).phone;
   const call = callHref(number);
-  const phoneActs: QuickAct[] = editing
+  const quick: QuickAct[] = editing
     ? []
     : [
         ...(user.root && working && fields.qr
@@ -407,6 +343,7 @@ function PersonForm({
                 label: t('person.openQr'),
                 icon: <IconQrcode size={ICON_SIZES.button} />,
                 onClick: () => setDialog('qr'),
+                tight: true,
               },
             ]
           : []),
@@ -417,6 +354,7 @@ function PersonForm({
                 label: t('person.openPassword'),
                 icon: <IconKey size={ICON_SIZES.button} />,
                 onClick: () => setDialog('password'),
+                tight: true,
               },
             ]
           : []),
@@ -437,18 +375,24 @@ function PersonForm({
                 label: t('staff.call'),
                 icon: <IconPhone size={ICON_SIZES.button} />,
                 href: call,
+                only: 'phone' as const,
               },
             ]
           : []),
       ];
+  const edit: EditAct | undefined = editable
+    ? {
+        editing,
+        edit: t('person.edit'),
+        stop: t('person.stopEdit'),
+        onEdit: () => onEditing(true),
+        onStop: () => onEditing(false),
+      }
+    : undefined;
   const acts =
-    phone && phoneActs.length > 0 ? <QuickActs label={t('person.acts')} acts={phoneActs} /> : null;
+    phone && quick.length > 0 ? <QuickActs label={t('person.acts')} acts={quick} /> : null;
   // A pull from the page's top checks the staff copy while the person is read, never over typed boxes.
-  const [pulled, setPulled] = useState(false);
-  const pulling = usePull(() => {
-    setPulled(true);
-    void actions.onRefresh().finally(() => setPulled(false));
-  }, phone && !editing);
+  const pulling = usePullMark(actions.onRefresh, phone && !editing, t('common.copyRefresh'));
   const close = () => setDialog(null);
 
   const profile = (
@@ -469,7 +413,6 @@ function PersonForm({
           today={page.today()}
           onOpenCode={() => setDialog('code')}
           withoutBasic={phone && !editing}
-          keptOpen={phone && !editing ? keptOpen : []}
           danger={
             !editing && dangerRows.length > 0 ? (
               <DangerZone rows={dangerRows} collapsible />
@@ -500,7 +443,6 @@ function PersonForm({
           setup={setup}
           ready={ready}
           passkeys={passkeys}
-          editing={editing}
           onOpenEmail={() => setDialog('email')}
           onOpenCode={
             phone && user.root && working && !editing ? () => setDialog('code') : undefined
@@ -546,7 +488,6 @@ function PersonForm({
           id={employee.id}
           version={doc.version}
           nameOf={nameOf}
-          editing={editing}
         />
       ),
     },
@@ -560,81 +501,60 @@ function PersonForm({
       onChange={editable && photo && (!phone || editing) ? () => setDialog('photo') : undefined}
     />
   ) : undefined;
-  // On a phone the code is the badge's number: monospace, grey, after the short name.
-  const words = [fields.shortName ? shortNameShown(employee) : '', phone ? '' : phoneShown(number)];
-  const plain = phone
-    ? words[0]
-    : [words[0], employee.code, words[1]].filter((part) => part).join(' · ');
+  // On a PC the line is the short name, the code and the number, then the badges; on a phone the card draws it (the code in the code face).
   const line = valueLine(
-    phone ? (
-      <>
-        {plain && `${plain} · `}
-        <Text span inherit c="dimmed" style={TOKENS.codeFace}>
-          {employee.code}
-        </Text>
-      </>
-    ) : (
-      plain
-    ),
+    [fields.shortName ? shortNameShown(employee) : '', employee.code, phoneShown(number)]
+      .filter((part) => part)
+      .join(' · '),
     [
       unitName(employee.department, setup.departments),
       unitName(employee.position, setup.positions),
     ],
-    phone,
   );
-
   const backTo = `/staff${typeof listed === 'string' ? listed : ''}`;
-  // On a phone the head is one title row (the way back, the edit's pencil, or its cancel while editing) over the
-  // person's header; the chip is drawn only for a locked person, the list's switch saying who is.
-  const phoneHead = (
-    <>
-      <TitleRow
-        back={{ to: backTo, label: t('staff.back'), words: t('staff.title') }}
-        acts={
-          editable ? (
-            editing ? (
-              <ActionButton meaning="quiet" onClick={() => onEditing(false)}>
-                {t('person.stopEdit')}
-              </ActionButton>
-            ) : (
-              <IconAction
-                accent
-                label={t('person.edit')}
-                icon={<IconPencil size={ICON_SIZES.bar} />}
-                onClick={() => onEditing(true)}
-              />
-            )
-          ) : undefined
-        }
-      />
-      <PageHeader
-        title={employee.name}
-        status={employee.archived ? 'inactive' : undefined}
-        subtitle={line}
-        lead={lead}
-      />
-    </>
-  );
+  // On a phone the head is the card: the title row (the way back, the edit's pencil, or its cancel while editing) over the person's picture, name and line; the chip is drawn only for a locked person, the list's switch saying who is.
+  const card: RecordCard = {
+    code: employee.code,
+    words: fields.shortName ? shortNameShown(employee) : '',
+    values: [
+      unitName(employee.department, setup.departments),
+      unitName(employee.position, setup.positions),
+    ],
+    parent: t('staff.title'),
+    edit,
+  };
 
   return (
     <PageShell
       title={employee.name}
-      actions={phone ? undefined : header}
+      actions={
+        <RecordActs acts={quick} edit={edit} menu={{ label: t('person.moreActs'), acts: more }} />
+      }
       back={{ href: backTo, children: t('staff.back') }}
-      head={phone ? phoneHead : undefined}
+      card={card}
       recordStatus={employee.archived ? 'inactive' : 'active'}
       subtitle={line}
       lead={lead}
       status="ready"
     >
-      <PullMark offset={pulling} checking={pulled} label={t('common.copyRefresh')} />
+      {pulling}
       {acts}
       {employee.archived && !phone && (
         <FormMessage kind="info" standing>
           {t('person.archived')}
         </FormMessage>
       )}
-      {outcome === 'saved' && <FormMessage kind="saved">{t('person.saved')}</FormMessage>}
+      <SaveMessage
+        outcome={outcome}
+        words={{
+          saved: t('person.saved'),
+          failed: t('person.saveFailed'),
+          forbidden: t('person.saveForbidden'),
+          conflict: t('person.conflict'),
+          reload: t('person.conflictReload'),
+        }}
+        onReload={actions.onReload}
+      />
       {keysRemoved && (
         <FormMessage kind="saved">
           {t('person.passkeysRemoved', { name: spokenName(employee) })}
@@ -643,28 +563,17 @@ function PersonForm({
       {codeChanged !== null && (
         <FormMessage kind="saved">{t('person.codeChanged', { code: codeChanged })}</FormMessage>
       )}
-      {(outcome === 'failed' || outcome === 'forbidden') && (
-        <FormMessage kind="error">
-          {t(outcome === 'failed' ? 'person.saveFailed' : 'person.saveForbidden')}
-        </FormMessage>
-      )}
-      {outcome === 'conflict' && (
-        <FormMessage
-          kind="warning"
-          act={
-            <ActionButton meaning="other" onClick={actions.onReload}>
-              {t('person.conflictReload')}
-            </ActionButton>
-          }
-        >
-          {t('person.conflict')}
-        </FormMessage>
-      )}
-      <PageTabs
-        tabs={tabs}
-        value={tabs.some((one) => one.value === tab) ? tab : 'profile'}
-        onChange={onTab}
-      />
+      <RecordSections
+        editing={editing}
+        keptOpen={phone && !editing ? keptOpen : []}
+        nothing={t('person.nothingYet')}
+      >
+        <PageTabs
+          tabs={tabs}
+          value={tabs.some((one) => one.value === tab) ? tab : 'profile'}
+          onChange={onTab}
+        />
+      </RecordSections>
       {isPersonAct(dialog) && (
         <PersonActDialog
           act={dialog}
@@ -777,8 +686,7 @@ export function PersonPage(page: PageProps) {
       copy.refresh();
     }
   }, [missing, checkedSince, copy]);
-  const [outcome, setOutcome] = useState<SaveOutcome>(null);
-  const [saving, setSaving] = useState(false);
+  const record = useRecordEdit(page, doc, { editing: routed?.edit === true });
   const [gavePassword, setGavePassword] = useState(false);
   const [codeChanged, setCodeChanged] = useState<string | null>(null);
   // The photo as last saved or taken from a conflict, held here and not in the form: a save of the
@@ -786,19 +694,7 @@ export function PersonPage(page: PageProps) {
   const [photoNow, setPhotoNow] = useState<PhotoReply | null>(null);
   // The passkeys held once the root removed them: none, held here as the photo is.
   const [passkeysNow, setPasskeysNow] = useState<number | null>(null);
-  // The form starts afresh from the stored person when this changes: after a save or an archive,
-  // not after a new code, so what was typed in the details survives it.
-  const [formKey, setFormKey] = useState(0);
-  // The version the form was drawn from: a save goes out over it, not the copy's newest, so a newer
-  // person that lands under an open form meets a conflict instead of being overwritten.
-  // It keeps the whole person, so a save that lost can say what moved under it.
-  const [drawn, setDrawn] = useState<{ key: number; doc: EmployeeDoc } | null>(null);
-  if (doc && (drawn === null || drawn.key !== formKey)) setDrawn({ key: formKey, doc });
-  // The details are boxes while editing, open from the first draw when the router says so.
-  const [editing, setEditing] = useState(() => routed?.edit === true);
   const [tab, setTab] = useState('profile');
-  // The folded sections the last save changed: they are drawn open after it, so the person sees what they changed.
-  const [keptOpen, setKeptOpen] = useState<string[]>([]);
 
   // A person still missing after a check made since the page opened is not there: deleted, or no such address.
   const notThere = missing && checkedSince && !copy.checking && copy.status !== 'failed';
@@ -810,50 +706,6 @@ export function PersonPage(page: PageProps) {
         : doc === null || photoRead.status === 'loading' || passkeysRead.status === 'loading'
           ? 'loading'
           : 'ready';
-
-  async function act<T extends { kind: string }>(
-    run: () => Promise<T | { kind: 'conflict' }>,
-    onDone: (result: T) => void,
-    onFailed: (kind: ReturnType<typeof refusal>) => void,
-  ) {
-    try {
-      const result = await run();
-      if (result.kind === 'conflict') {
-        // The check brings their newer person, so each box they moved can say so.
-        setOutcome('conflict');
-        void copy.check();
-      } else onDone(result as T);
-    } catch (error) {
-      onFailed(refusal(error, page));
-    }
-  }
-
-  /** What a write answered with the person's doc: the copy takes it, and the form starts afresh.
-   * `kept` are the sections the write changed, drawn open from this one fresh start only. */
-  const took = (written: EmployeeDoc, kept: string[] = []) => {
-    putDoc(client, 'staff', written);
-    setKeptOpen(kept);
-    setFormKey((n) => n + 1);
-  };
-
-  async function save(
-    request: Omit<SaveEmployeeRequest, 'version'>,
-    version: string,
-    sections: string[],
-  ) {
-    setSaving(true);
-    setOutcome(null);
-    await act(
-      () => api.saveEmployee(id, { ...request, version }),
-      (result) => {
-        took(result.doc, sections);
-        setEditing(false);
-        setOutcome('saved');
-      },
-      (kind) => setOutcome(kind === 'forbidden' ? 'forbidden' : 'failed'),
-    );
-    setSaving(false);
-  }
 
   if (notThere) {
     const back = {
@@ -872,14 +724,14 @@ export function PersonPage(page: PageProps) {
     <Loaded status={status} onRetry={copy.reload}>
       {doc && setup && (
         <PersonForm
-          key={formKey}
+          key={record.formKey}
           page={page}
           doc={doc}
           // The render that first has the person draws from it; `drawn` holds it from the next.
-          drawn={(drawn ?? { doc }).doc}
+          drawn={record.drawn ?? doc}
           setup={setup}
-          outcome={outcome}
-          saving={saving}
+          outcome={record.outcome}
+          saving={record.saving}
           ready={doc.signIn.ready || gavePassword}
           photo={photoNow ?? photoRead.data}
           onPhoto={setPhotoNow}
@@ -896,45 +748,49 @@ export function PersonPage(page: PageProps) {
           onCodeChanged={(next) => {
             putDoc(client, 'staff', next);
             // The change is this person's own: what is typed stays, over the version it made.
-            setDrawn((was) => was && { ...was, doc: ownChange(was.doc, next) });
-            setOutcome(null);
+            record.redraw((was) => ownChange(was, next));
+            record.clear();
             setCodeChanged(next.employee.code);
           }}
           onEmailChanged={(next) => {
             putDoc(client, 'staff', next);
-            setDrawn((was) => was && { ...was, doc: ownChange(was.doc, next) });
-            setOutcome(null);
+            record.redraw((was) => ownChange(was, next));
+            record.clear();
           }}
-          onSave={(request, sections) => void save(request, drawn!.doc.version, sections)}
-          keptOpen={keptOpen}
+          onSave={(request, sections) =>
+            void record.save(
+              // `drawn` is set in the render that first has the person, before the form can be pressed.
+              () => api.saveEmployee(id, { ...request, version: record.drawn!.version }),
+              {
+                put: (written) => putDoc(client, 'staff', written),
+                sections,
+                // The check brings their newer person, so each box they moved can say so.
+                onConflict: () => void copy.check(),
+              },
+            )
+          }
+          keptOpen={record.keptOpen}
           onReload={() => {
             setPhotoNow(null);
             setPasskeysNow(null);
-            setOutcome(null);
             setCodeChanged(null);
-            setKeptOpen([]);
             photoRead.reload();
             passkeysRead.reload();
             // The check brings their newer person; the form starts afresh from it.
-            void copy.check().then(() => setFormKey((n) => n + 1));
+            void record.reload(() => copy.check());
           }}
-          editing={editing}
-          onEditing={(next) => {
-            setEditing(next);
-            setOutcome(null);
-            setKeptOpen([]);
-            // The boxes are drawn afresh from the person as they stand, or the typing is dropped.
-            setFormKey((n) => n + 1);
-          }}
+          editing={record.editing}
+          // The boxes are drawn afresh from the person as they stand, or the typing is dropped.
+          onEditing={record.edit}
           tab={tab}
           onTab={(next) => {
             setTab(next);
             // coming back to the profile draws its sections as the person left them, closed
-            setKeptOpen([]);
+            record.closeKept();
           }}
           onSwitched={(next) => {
-            took(next);
-            setEditing(false);
+            putDoc(client, 'staff', next);
+            record.restart({ editing: false });
           }}
           onDeleted={() => {
             // The list as it was left, and the line that says who went; the copy then drops them, so

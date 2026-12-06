@@ -10,11 +10,10 @@ import { type CopyData, putDoc, useCopy } from '../../copies';
 import type { ListKind } from '../../listSheet';
 import { Loaded } from '../../frame/Loaded';
 import type { PageProps } from '../../page';
-import { useSave } from '../../useSave';
+import { useRecordEdit } from '../../useRecordEdit';
 import { CustomerForm } from '../../parts/CustomerForm';
 import { ProductForm } from '../../parts/ProductForm';
-import { ActionButton } from '../../components/atoms/ActionButton';
-import { FormMessage } from '../../components/molecules/FormMessage';
+import { SaveMessage } from '../../components/organisms/SaveMessage';
 import { BackLink } from '../../components/atoms/BackLink';
 import { PageShell } from '../../parts/PageShell';
 
@@ -129,30 +128,7 @@ function Record<D extends { version: string }, V>({
       : copy.data === null || (missing && !(checkedSince && !copy.checking))
         ? 'loading'
         : 'ready';
-  const {
-    busy: saving,
-    outcome: write,
-    run,
-    clear,
-  } = useSave<D>(page, { refusedOn400: spec.refusedOn400 });
-  const [saved, setSaved] = useState(false);
-  const outcome = saved ? 'saved' : (write?.kind ?? null);
-  // The form starts afresh from the stored record when this changes: after a save or a reload.
-  const [formKey, setFormKey] = useState(0);
-  // The record the form was drawn from: a save goes out over its version, not the copy's newest, so
-  // a newer record that lands under an open form meets a conflict instead of being overwritten.
-  const [drawn, setDrawn] = useState<{ key: number; doc: D } | null>(null);
-  if (doc && (drawn === null || drawn.key !== formKey)) setDrawn({ key: formKey, doc });
-
-  async function save(read: D, values: V) {
-    setSaved(false);
-    const result = await run(() => spec.save(api, id, read, values));
-    if (result) {
-      spec.put(client, result.doc);
-      setFormKey((n) => n + 1);
-      setSaved(true);
-    }
-  }
+  const record = useRecordEdit(page, doc, { refusedOn400: spec.refusedOn400 });
 
   const back = { href: `/${kind}`, children: t(`lists.${kind}.back`) };
 
@@ -177,44 +153,30 @@ function Record<D extends { version: string }, V>({
         status="ready"
         onRetry={copy.reload}
       >
-        {outcome === 'saved' && <FormMessage kind="saved">{t(`lists.${kind}.saved`)}</FormMessage>}
-        {(outcome === 'failed' || outcome === 'forbidden' || outcome === 'refused') && (
-          <FormMessage kind="error">
-            {t(
-              outcome === 'failed'
-                ? `lists.${kind}.saveFailed`
-                : outcome === 'forbidden'
-                  ? `lists.${kind}.saveForbidden`
-                  : spec.refusedWords,
-            )}
-          </FormMessage>
-        )}
-        {outcome === 'conflict' && (
-          <FormMessage
-            kind="warning"
-            act={
-              <ActionButton
-                meaning="other"
-                onClick={() => {
-                  clear();
-                  // The check brings their newer record; the form starts afresh from it.
-                  void copy.check().then(() => setFormKey((n) => n + 1));
-                }}
-              >
-                {t(`lists.${kind}.conflictReload`)}
-              </ActionButton>
-            }
-          >
-            {t(`lists.${kind}.conflict`)}
-          </FormMessage>
-        )}
+        <SaveMessage
+          outcome={record.outcome}
+          words={{
+            saved: t(`lists.${kind}.saved`),
+            failed: t(`lists.${kind}.saveFailed`),
+            forbidden: t(`lists.${kind}.saveForbidden`),
+            refused: t(spec.refusedWords),
+            conflict: t(`lists.${kind}.conflict`),
+            reload: t(`lists.${kind}.conflictReload`),
+          }}
+          // The check brings their newer record; the form starts afresh from it.
+          onReload={() => void record.reload(() => copy.check())}
+        />
         {spec.form({
-          formKey,
+          formKey: record.formKey,
           doc,
           editable: can(user, 'orders.canEdit'),
-          saving,
-          // `drawn` is set in the render that first has the record, before the form can be pressed.
-          onSave: (values) => void save(drawn!.doc, values),
+          saving: record.saving,
+          onSave: (values) =>
+            void record.save(
+              // `drawn` is set in the render that first has the record, before the form can be pressed.
+              () => spec.save(api, id, record.drawn!, values),
+              { put: (written) => spec.put(client, written) },
+            ),
         })}
       </PageShell>
     </Loaded>

@@ -294,15 +294,12 @@ export function HistoryView({
   id,
   version,
   nameOf,
-  editing,
 }: {
   page: PageProps;
   id: string;
   /** The version the person is at: a save reads the history again. */
   version: string;
   nameOf: (id: string) => string | null;
-  /** While the record is edited, the section is open on a phone. */
-  editing?: boolean;
 }) {
   const { t } = useTranslation();
   const rowsOf = useRows(page.today());
@@ -372,14 +369,7 @@ export function HistoryView({
   }
 
   return (
-    <SectionCard
-      record
-      collapsible
-      bare
-      open={editing}
-      icon={<IconHistory size={14} />}
-      title={t('history.title')}
-    >
+    <SectionCard fold bare icon={<IconHistory size={14} />} title={t('history.title')}>
       {body}
     </SectionCard>
   );

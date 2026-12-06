@@ -1,6 +1,5 @@
 import { can, type Language } from '@credo/shared';
 import { Stack } from '@mantine/core';
-import { useState } from 'react';
 import { ActionRow } from '../../components/atoms/ActionRow';
 import { SearchBox } from '../../components/atoms/SearchBox';
 import { FilterBar } from '../../components/molecules/FilterBar';
@@ -18,10 +17,9 @@ import { CopyAge } from '../../parts/CopyAge';
 import { ListTable } from '../../parts/ListTable';
 import { PageShell } from '../../parts/PageShell';
 import { ActionButton } from '../../components/atoms/ActionButton';
-import { PullMark } from '../../components/atoms/PullMark';
 import { ListTitleRow } from '../../parts/ListTitleRow';
 import { usePhone } from '../../usePhone';
-import { usePull } from '../../usePull';
+import { usePullMark } from '../../usePull';
 
 /**
  * The company's customers or products as the browser's copy of the list holds them, in code order,
@@ -66,11 +64,7 @@ function KindPage({ kind, ...page }: PageProps & { kind: ListKind }) {
   };
   const mayAdd = can(page.user, 'orders.canEdit');
   // A pull checks the copy: its mark stays until the check ends.
-  const [pulled, setPulled] = useState(false);
-  const refreshing = usePull(() => {
-    setPulled(true);
-    void loaded.check().finally(() => setPulled(false));
-  }, onPhone);
+  const pullMark = usePullMark(() => loaded.check(), onPhone, t('common.copyRefresh'));
   const body =
     all.length === 0 ? (
       <PageState state="empty">{t(`lists.${kind}.empty`)}</PageState>
@@ -157,7 +151,7 @@ function KindPage({ kind, ...page }: PageProps & { kind: ListKind }) {
     >
       {onPhone ? (
         <Stack gap="xs">
-          <PullMark offset={refreshing} checking={pulled} label={t('common.copyRefresh')} />
+          {pullMark}
           {body}
           {pager}
           {loaded.checkedAt !== null && (

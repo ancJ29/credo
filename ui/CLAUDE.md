@@ -85,6 +85,10 @@ or in `frame/` when importers stand on both sides (`ui/src/frame/frame.module.cs
   `ui/src/parts/ListTable.tsx`'s `ListTable` for its rows.
 - **A call to the back end:** a method on `createApi`, with its twin in `ui/src/fake.ts`'s
   `createFakeApi`, which must answer the same shape.
+- **A save:** `ui/src/useSave.ts`'s `useSave`, in every screen that writes: busy through the call, the outcome of the
+  last one, a 400 read as refused where the screen asks. A record's page edits through `ui/src/useRecordEdit.ts`'s
+  `useRecordEdit` on it and says the outcome with `ui/src/components/organisms/SaveMessage.tsx`'s `SaveMessage`.
+  There is no second way: a screen that still writes its own save moves onto it in the piece that next changes it.
 - **A screen's test:** `ui/src/pages/client/ListPage.test.tsx`, which opens the whole app through
   `ui/tests/open.tsx`'s `openApp` and walks a person's story.
 - **A word:** both dictionaries, `ui/src/i18n/en.ts` first; `vi.ts` takes its shape from it. A test finds a word by
@@ -134,4 +138,4 @@ by these headings.
 - The cross-package rules: [`code.md`](../docs/conventions/code.md).
 - The sibling to copy: [`bff/CLAUDE.md`](../bff/CLAUDE.md), the other half of the same wire.
 
-Revised 2026-12-03, the human's words "all yes" to the week's review (`useCopy` is the way a kept list is read, a part asks its width with `useMatches`, a bound only the UI reads stays in `ui/`, the typing test is a rule held by eslint, no new test reads a stylesheet).
+Revised 2026-12-06, the human's words "thank you, all as recommended" to the UI code review's item 8 (a save has one way, `useSave`, and a record's page edits through `useRecordEdit`). Revised 2026-12-03, the human's words "all yes" to the week's review (`useCopy` is the way a kept list is read, a part asks its width with `useMatches`, a bound only the UI reads stays in `ui/`, the typing test is a rule held by eslint, no new test reads a stylesheet).
