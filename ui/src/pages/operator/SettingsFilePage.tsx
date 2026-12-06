@@ -67,6 +67,16 @@ const STOPPED = {
   failed: 'settings.file.stoppedFailed',
 } as const;
 
+/** What a part's save left: the docs with the part's answer put in, or a newer record's. */
+const after = <K extends keyof Docs>(
+  docs: Docs,
+  key: K,
+  result: { kind: 'saved'; doc: Docs[K] } | { kind: 'conflict' },
+): { kind: 'saved'; docs: Docs } | { kind: 'conflict' } =>
+  result.kind === 'saved'
+    ? { kind: 'saved', docs: { ...docs, [key]: result.doc } }
+    : { kind: 'conflict' };
+
 /** One part of the file saved over the version read: the docs after it, or a newer record's. */
 async function savePart(
   api: Api,
@@ -76,37 +86,35 @@ async function savePart(
   docs: Docs,
 ): Promise<{ kind: 'saved'; docs: Docs } | { kind: 'conflict' }> {
   if (part === 'settings') {
-    const result = await api.setClientSettings(code, {
-      config: file.settings as ClientConfiguration['settings'],
-      version: docs.settings.version,
-    });
-    return result.kind === 'saved'
-      ? { kind: 'saved', docs: { ...docs, settings: result.doc } }
-      : result;
+    const config = file.settings as ClientConfiguration['settings'];
+    return after(
+      docs,
+      'settings',
+      await api.setClientSettings(code, { config, version: docs.settings.version }),
+    );
   }
   if (part === 'staffSwitches') {
-    const result = await api.setStaffSwitches(code, {
-      switches: file.staffSwitches as ClientConfiguration['staffSwitches'],
-      version: docs.switches.version,
-    });
-    return result.kind === 'saved'
-      ? { kind: 'saved', docs: { ...docs, switches: result.doc } }
-      : result;
+    const switches = file.staffSwitches as ClientConfiguration['staffSwitches'];
+    return after(
+      docs,
+      'switches',
+      await api.setStaffSwitches(code, { switches, version: docs.switches.version }),
+    );
   }
   if (part === 'signInMethods') {
-    const result = await api.setClientSignInMethods(code, {
-      methods: file.signInMethods as ClientConfiguration['signInMethods'],
-      version: docs.methods.version,
-    });
-    return result.kind === 'saved'
-      ? { kind: 'saved', docs: { ...docs, methods: result.doc } }
-      : result;
+    const methods = file.signInMethods as ClientConfiguration['signInMethods'];
+    return after(
+      docs,
+      'methods',
+      await api.setClientSignInMethods(code, { methods, version: docs.methods.version }),
+    );
   }
-  const result = await api.setSettingsShown(code, {
-    shown: file.shown as ClientConfiguration['shown'],
-    version: docs.shown.version,
-  });
-  return result.kind === 'saved' ? { kind: 'saved', docs: { ...docs, shown: result.doc } } : result;
+  const shown = file.shown as ClientConfiguration['shown'];
+  return after(
+    docs,
+    'shown',
+    await api.setSettingsShown(code, { shown, version: docs.shown.version }),
+  );
 }
 
 type FormProps = {

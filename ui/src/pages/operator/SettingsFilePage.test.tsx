@@ -572,7 +572,7 @@ describe('a client’s settings as a file, for the operator', () => {
       ).toBeTruthy();
     });
 
-    it('A part of a version 1 file’s kind that the file holds shows its rows by part: a tick is Yes or No', async () => {
+    it('A file that holds one part alone shows that part’s rows, a tick as Yes or No', async () => {
       open();
 
       await choose(
@@ -602,9 +602,9 @@ describe('a client’s settings as a file, for the operator', () => {
           .map((cell) => cell.textContent),
       ).toEqual([
         words.operator.staffSwitches,
-        words.setup.fieldPhoto,
-        words.lists.no,
+        words.setup.fieldShortName,
         words.lists.yes,
+        words.lists.no,
       ]);
     });
 
@@ -640,12 +640,22 @@ describe('a client’s settings as a file, for the operator', () => {
     });
 
     it('A conflict at the third part leaves the first two saved, says so, compares anew, keeps the file, and Save sends the rest', async () => {
+      const newer = { shown: { branding: false, languages: true, staff: true }, version: 'v9' };
       const { api } = open({
-        override: (spied) =>
-          spied.setSettingsShown.mockResolvedValueOnce({
-            kind: 'conflict',
-            current: { shown: { branding: false, languages: true, staff: true }, version: 'v9' },
-          }),
+        override: (spied) => {
+          spied.getSettingsShown
+            .mockResolvedValueOnce({
+              shown: { branding: true, languages: true, staff: true },
+              version: null,
+            })
+            .mockResolvedValueOnce(newer);
+          spied.setSettingsShown
+            .mockResolvedValueOnce({ kind: 'conflict', current: newer })
+            .mockResolvedValueOnce({
+              kind: 'saved',
+              doc: { shown: { branding: true, languages: true, staff: false }, version: 'v10' },
+            });
+        },
       });
       await choose(wholeFile());
       await screen.findByTestId('save-bar');
@@ -665,7 +675,7 @@ describe('a client’s settings as a file, for the operator', () => {
         words.settings.group.branding.name,
         words.settings.group.staff.name,
       ]);
-      expect(screen.queryByRole('status')).toBeNull();
+      expect(screen.queryByText(words.settings.savedMark)).toBeNull();
 
       await userEvent.click(save());
 
@@ -675,7 +685,96 @@ describe('a client’s settings as a file, for the operator', () => {
         version: 'v9',
       });
       expect(api.setClientSettings).toHaveBeenCalledOnce();
-      expect((await screen.findByRole('status')).textContent).toBe(words.settings.savedMark);
+      expect(await screen.findByText(words.settings.savedMark)).toBeTruthy();
+    });
+
+    it('The staff record’s items are sent after the settings and before the sign-in methods', async () => {
+      const { api } = open();
+      const off = {
+        avatar: false,
+        personalPhone: false,
+        shortName: false,
+        idCard: false,
+        licence: false,
+        birthDate: false,
+        startDate: false,
+        address: false,
+      };
+      await choose(
+        textFile(
+          settingsFileOf(
+            {
+              settings: { ...DEMO_CONFIG, name: 'Hoa Sen' },
+              signInMethods: { code: true, email: true, qr: false, passkey: false },
+              staffSwitches: off,
+            },
+            'hoa-sen',
+          ),
+        ),
+      );
+      await screen.findByTestId('save-bar');
+
+      await userEvent.click(save());
+
+      await screen.findByText(words.settings.savedMark);
+      expect(api.setStaffSwitches).toHaveBeenCalledExactlyOnceWith(DEMO_CODE, {
+        switches: off,
+        version: null,
+      });
+      const at = (call: { mock: { invocationCallOrder: number[] } }) =>
+        call.mock.invocationCallOrder[0];
+      expect(at(api.setClientSettings)).toBeLessThan(at(api.setStaffSwitches));
+      expect(at(api.setStaffSwitches)).toBeLessThan(at(api.setClientSignInMethods));
+    });
+
+    it('A part that is no object is told as a whole, and a stop whose re-read fails still says what stopped', async () => {
+      const { api } = open({
+        override: (spied) => {
+          spied.setClientSettings.mockRejectedValueOnce(new ApiError(500));
+        },
+      });
+      await choose(
+        textFile(
+          JSON.stringify({
+            format: 'credo-settings',
+            version: 2,
+            company: DEMO_CODE,
+            shown: [],
+          }),
+        ),
+      );
+      expect(
+        await screen.findByText(file.partInvalid.replace('{{part}}', words.operator.shown)),
+      ).toBeTruthy();
+
+      await choose(
+        textFile(
+          JSON.stringify({
+            format: 'credo-settings',
+            version: 2,
+            company: DEMO_CODE,
+            shown: { branding: 'yes' },
+          }),
+        ),
+      );
+      expect(
+        await screen.findByText(
+          file.switch.replace(
+            '{{setting}}',
+            `${words.operator.shown} › ${words.settings.group.branding.name}`,
+          ),
+        ),
+      ).toBeTruthy();
+
+      api.getClientSettings.mockRejectedValueOnce(new ApiError(500));
+      await choose(demoFile({ colour: '#9e2d20' }));
+      await screen.findByTestId('save-bar');
+      await userEvent.click(save());
+
+      expect(
+        await screen.findByText(file.stoppedFailed.replace('{{part}}', settingsName)),
+      ).toBeTruthy();
+      expect(bar()).not.toBeNull();
     });
 
     it('A refusal and a failure stop the same way, each naming the part, the file kept; a 400 is the server’s refusal', async () => {
