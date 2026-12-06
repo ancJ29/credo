@@ -1,4 +1,5 @@
 import {
+  MAX_CUSTOM_FIELDS,
   mergeStaff,
   pictureCopies,
   picturesAgainst,
@@ -14,6 +15,7 @@ import {
   type ClientSignInMethodsReply,
   type ConfigDoc,
   type FilePart,
+  type PictureKind,
   type StaffSwitchesReply,
 } from '@credo/shared';
 import { Stack } from '@mantine/core';
@@ -30,6 +32,7 @@ import {
   changedItems,
   changeName,
   partName,
+  pictureName,
   SettingsFile,
   type ChosenRead,
 } from '../../parts/SettingsFile';
@@ -104,7 +107,13 @@ const SAVE_ORDER: readonly (readonly FilePart[])[] = [
 ];
 
 /** Why a save stopped: someone's newer record, the server's refusal or a failure. */
-type Stop = { saved: FilePart[]; part: FilePart; why: 'conflict' | 'refused' | 'failed' };
+type Stop = {
+  saved: FilePart[];
+  /** The pictures copied before a stop inside the pictures step. */
+  copied: PictureKind[];
+  part: FilePart;
+  why: 'conflict' | 'refused' | 'failed';
+};
 
 const STOPPED = {
   conflict: 'settings.file.stoppedConflict',
@@ -129,6 +138,7 @@ async function savePart(
   part: FilePart,
   file: Partial<ClientConfiguration>,
   docs: Docs,
+  onCopied: (picture: PictureKind) => void,
 ): Promise<{ kind: 'saved'; docs: Docs } | { kind: 'conflict' }> {
   if (part === 'settings') {
     const config = file.settings as ClientConfiguration['settings'];
@@ -150,6 +160,7 @@ async function savePart(
       );
       if (result.kind === 'conflict') return { kind: 'conflict' };
       settings = result.doc;
+      onCopied(picture);
     }
     return { kind: 'saved', docs: { ...docs, settings } };
   }
@@ -224,10 +235,19 @@ function SettingsFileForm({ api, client, first, onSignedOut }: FormProps) {
   const config = configurationOf(docs, client.code);
   const file = read?.kind === 'read' ? read.parts : null;
   /** The own fields' keys a new field may not take, told against the setup now. */
-  const refusedKeys = file ? mergeStaff(file, docs.staff.setup).refusedKeys : [];
+  const merged = file ? mergeStaff(file, docs.staff.setup) : null;
+  const refusedKeys = merged?.refusedKeys ?? [];
   const against = picturesAgainst(file?.pictures, client.code, docs.settings, sources);
   const problems = [
+    ...(merged?.heldTwice ?? []).map(({ part, name }) => ({
+      kind: 'storedTwice' as const,
+      part,
+      name,
+    })),
     ...refusedKeys.map((key) => ({ kind: 'fieldKey' as const, key })),
+    ...(merged && merged.fieldCount > MAX_CUSTOM_FIELDS
+      ? [{ kind: 'fieldsMost' as const, count: merged.fieldCount, most: MAX_CUSTOM_FIELDS }]
+      : []),
     ...against.problems,
   ];
   const shownRead: ChosenRead | null = problems.length > 0 ? { kind: 'refused', problems } : read;
@@ -274,6 +294,7 @@ function SettingsFileForm({ api, client, first, onSignedOut }: FormProps) {
       step.filter((part) => changes.some((change) => change.part === part)),
     ).filter((step) => step.length > 0);
     const done: FilePart[] = [];
+    const copied: PictureKind[] = [];
     let stopped: Stop | null = null;
     let signedOut = false;
     let now = docs;
@@ -281,9 +302,11 @@ function SettingsFileForm({ api, client, first, onSignedOut }: FormProps) {
       for (const step of steps) {
         const part = step[0];
         try {
-          const result = await savePart(api, client.code, part, file, now);
+          const result = await savePart(api, client.code, part, file, now, (picture) =>
+            copied.push(picture),
+          );
           if (result.kind === 'conflict') {
-            stopped = { saved: [...done], part, why: 'conflict' };
+            stopped = { saved: [...done], copied: [...copied], part, why: 'conflict' };
             return result;
           }
           now = result.docs;
@@ -292,6 +315,7 @@ function SettingsFileForm({ api, client, first, onSignedOut }: FormProps) {
           signedOut = error instanceof ApiError && error.status === 401;
           stopped = {
             saved: [...done],
+            copied: [...copied],
             part,
             why: error instanceof ApiError && error.status === 400 ? 'refused' : 'failed',
           };
@@ -326,9 +350,12 @@ function SettingsFileForm({ api, client, first, onSignedOut }: FormProps) {
       : {
           kind: stop.why === 'conflict' ? ('warning' as const) : ('error' as const),
           text: `${
-            stop.saved.length > 0
+            stop.saved.length > 0 || stop.copied.length > 0
               ? `${t('settings.file.savedParts', {
-                  saved: stop.saved.map((part) => partName(t, part)).join(', '),
+                  saved: [
+                    ...stop.saved.map((part) => partName(t, part)),
+                    ...stop.copied.map((picture) => pictureName(t, picture)),
+                  ].join(', '),
                 })} `
               : ''
           }${t(STOPPED[stop.why], { part: partName(t, stop.part) })}`,

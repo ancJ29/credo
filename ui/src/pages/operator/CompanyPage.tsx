@@ -25,7 +25,7 @@ import { Loaded } from '../../frame/Loaded';
 import { refusal, useLoad, type OperatorPageProps } from '../../page';
 import { LandingCard, LandingSection } from '../../parts/SettingsLanding';
 import { PageShell } from '../../parts/PageShell';
-import { GROUPS } from '../../settingsGroups';
+import { type GroupId, GROUPS, type SettingsGroup } from '../../settingsGroups';
 
 /** What the page shows of one company: the list's line and the three records its cards read, each null where its read failed. */
 type Company = {
@@ -36,6 +36,10 @@ type Company = {
   shown: SettingsShown | null;
 };
 
+/** A group of the company's settings by its id, never by its place in the list. */
+const groupOf = <Id extends GroupId>(id: Id) =>
+  GROUPS.find((group) => group.id === id) as Extract<SettingsGroup, { id: Id }>;
+
 /** What a card says is set now, from the records read; none where its record did not read, and for a group with no live line. */
 function lineOf(
   { client, methods, switches, settings, shown }: Company,
@@ -45,9 +49,9 @@ function lineOf(
   switch (group.id) {
     // The root's own landing words them: its brand's name and colour, its languages with the default.
     case 'branding':
-      return settings ? GROUPS[0].summary(settings.config, t) : undefined;
+      return settings ? groupOf('branding').summary(settings.config, t) : undefined;
     case 'languages':
-      return settings ? GROUPS[1].summary(settings.config, t) : undefined;
+      return settings ? groupOf('languages').summary(settings.config, t) : undefined;
     case 'settings-shown':
       return shown ? shownLine(shown, t) : undefined;
     case 'sign-in-methods':
@@ -115,7 +119,7 @@ export function CompanyPage({ api, onSignedOut }: OperatorPageProps) {
                     line={lineOf(company, group, t)}
                     swatch={
                       group.id === 'branding' && company.settings
-                        ? GROUPS[0].swatch(company.settings.config)
+                        ? groupOf('branding').swatch(company.settings.config)
                         : undefined
                     }
                     danger={'danger' in group}

@@ -2,6 +2,7 @@ import {
   clientStaffSetupReplySchema,
   clientStaffSetupRoute,
   recordKeys,
+  settingsShownSchema,
   staffSetupDocSchema,
 } from '@credo/shared';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
@@ -179,6 +180,28 @@ describe('credo’s operator saves a client’s staff setup', () => {
     const root = staffSetupDocSchema.parse((await t.rootCall.get('/api/staff-setup')).json());
     expect({ setup: doc.setup, version: doc.version }).toEqual(root);
     expect(root.setup.customFields?.map((f) => f.key)).toEqual(['licence']);
+  });
+
+  it('saves the operator’s setup while credo shows the company no Staff group', async () => {
+    const t = await setup();
+    expect(
+      await t.client.putRecord(
+        t.keys.settingsShown,
+        settingsShownSchema.parse({ staff: false }),
+        null,
+      ),
+    ).not.toBe('moved');
+    const was = await t.read();
+
+    const saved = await t.put({
+      setup: { ...was.setup, departments: [unit('Sales')] },
+      version: was.version,
+    });
+
+    expect(saved.statusCode).toBe(200);
+    expect(clientStaffSetupReplySchema.parse(saved.json()).setup.departments[0]?.name).toBe(
+      'Sales',
+    );
   });
 
   it('refuses a unit removed while someone works in it, an id the client never had and an own field keyed as a personal item, 400, writing nothing; credo’s switches stay as stored whatever is sent', async () => {

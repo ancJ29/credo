@@ -112,7 +112,7 @@ export const en = {
     saveFailed: "Couldn't save settings. Your inputs have been kept; please try again.",
     saveRefused: "Settings couldn't be validated. Please check the logo, name, and color.",
     conflict: "Settings were updated in another session. Your changes weren't saved.",
-    noneShown: "Credo sets your company's settings. To change them, contact credo.",
+    noneShown: "Credo sets your company's settings. To change them, contact Credo.",
     conflictReload: 'Load latest settings',
     identity: 'Name and description',
     pictures: 'Images',
@@ -193,6 +193,10 @@ export const en = {
       numbering:
         'Staff code auto-numbering: the prefix is up to 10 capitals, digits or hyphens, with 1 to 8 digits and a code of at least 2 characters.',
       fieldKey: '“{{key}}” is not a key a new custom field may take.',
+      storedTwice:
+        '{{part}}: this company has two entries called “{{name}}”, so the file can’t tell which it means. Rename one of them, in both languages, on the company’s staff setup first.',
+      fieldsMost:
+        'Custom fields: with this file the company would have {{count}}, and the most is {{max}}.',
       absent: 'Not there yet',
       allowed: 'Allowed: {{items}}',
       denied: 'Denied: {{items}}',
@@ -211,6 +215,7 @@ export const en = {
       notSettings: "This isn't a credo settings file.",
       version: "The file is in format {{version}}, which this app can't read.",
       unknown: "“{{key}}” isn't a setting.",
+      unknownIn: "{{part}}: “{{key}}” isn't one of its items.",
       missing: '{{setting}}: missing from the file.',
       empty: "{{setting}}: can't be empty.",
       colour: '{{setting}}: must be a color code like #rrggbb.',
@@ -406,6 +411,9 @@ export const en = {
     shownTitle: '{{name}} › Groups shown in Settings',
     shownIntro:
       "Untick a group to hide it from {{name}}'s own Settings. Credo can still set it here.",
+    shownConflict:
+      "These groups were saved by someone else first. The current saved groups are shown; your changes weren't saved.",
+    shownFailed: "Couldn't save. Your selections have been kept; please try again.",
     shownNone: 'None',
     unavailableStorage:
       'Web application is running, but the API cannot reach storage. Sign-in and edits are temporarily disabled.',

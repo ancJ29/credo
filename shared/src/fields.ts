@@ -55,10 +55,13 @@ export const customFieldSchema = z
   );
 export type CustomField = z.output<typeof customFieldSchema>;
 
-/** Up to 30 fields, each key once. */
+/** The most own fields a company keeps: the save's own bound, read by the schema below and by the settings file. */
+export const MAX_CUSTOM_FIELDS = 30;
+
+/** Up to `MAX_CUSTOM_FIELDS` fields, each key once. */
 export const customFieldsSchema = z
   .array(customFieldSchema)
-  .max(30)
+  .max(MAX_CUSTOM_FIELDS)
   .refine((fields) => new Set(fields.map((field) => field.key)).size === fields.length, {
     error: 'each key once',
   });

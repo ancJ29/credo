@@ -12,6 +12,8 @@ export type PageProps = {
   onSignedOut: () => void;
   /** A 403 means what the person may do changed: the app reads who they are again. */
   onForbidden: () => void;
+  /** Whether credo shows the company its Staff settings group: none where the page is shown without the settings (taken as shown). */
+  staffSetupShown?: boolean;
   /** The office's day now, `YYYY-MM-DD`: the day a new order is filed under. */
   today: () => string;
   /** A photo chosen or taken, made small enough to send: the browser's canvas on a phone. */

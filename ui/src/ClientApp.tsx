@@ -9,6 +9,7 @@ import {
   type OptionsReply,
   manifestAddress,
   parseQr,
+  settingsShownOf,
   type SessionReply,
   type UserView,
 } from '@credo/shared';
@@ -469,6 +470,7 @@ function ClientAppBody({
     user: who,
     onSignedOut: signedOut,
     onForbidden: () => void readAgain(),
+    staffSetupShown: doc ? settingsShownOf(doc.shown).staff : true,
     today,
     shrink,
     lists: device.listKeep(who.name),

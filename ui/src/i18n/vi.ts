@@ -112,7 +112,7 @@ export const vi: Dictionary = {
     saveFailed: 'Không thể lưu cài đặt. Dữ liệu đã nhập vẫn được giữ nguyên; vui lòng thử lại.',
     saveRefused: 'Cài đặt chưa hợp lệ. Vui lòng kiểm tra lại logo, tên và màu sắc.',
     conflict: 'Cài đặt đã được cập nhật từ phiên khác. Thay đổi của bạn chưa được lưu.',
-    noneShown: 'Cài đặt của công ty do credo đặt. Muốn thay đổi, hãy liên hệ credo.',
+    noneShown: 'Cài đặt của công ty do credo đặt. Muốn thay đổi, hãy liên hệ Credo.',
     conflictReload: 'Tải cài đặt mới nhất',
     identity: 'Tên và mô tả',
     pictures: 'Hình ảnh',
@@ -191,6 +191,10 @@ export const vi: Dictionary = {
       numbering:
         'Tự động đánh mã nhân viên: tiền tố tối đa 10 ký tự gồm chữ in hoa, chữ số hoặc dấu gạch ngang, có từ 1 đến 8 chữ số, và mã dài ít nhất 2 ký tự.',
       fieldKey: '“{{key}}” không phải khóa mà trường thông tin tùy chỉnh mới được dùng.',
+      storedTwice:
+        '{{part}}: công ty đang có hai mục cùng tên “{{name}}” nên tệp không biết là mục nào. Hãy đổi tên một mục, ở cả hai ngôn ngữ, trong phần thiết lập nhân viên của công ty trước.',
+      fieldsMost:
+        'Trường thông tin tùy chỉnh: với tệp này công ty sẽ có {{count}} trường, tối đa là {{max}}.',
       absent: 'Chưa có',
       allowed: 'Được phép: {{items}}',
       denied: 'Bị từ chối: {{items}}',
@@ -209,6 +213,7 @@ export const vi: Dictionary = {
       notSettings: 'Đây không phải tệp cài đặt của credo.',
       version: 'Tệp ở định dạng {{version}}, ứng dụng này chưa đọc được.',
       unknown: '“{{key}}” không phải một cài đặt.',
+      unknownIn: '{{part}}: “{{key}}” không phải một mục của phần này.',
       missing: '{{setting}}: thiếu trong tệp.',
       empty: '{{setting}}: không được để trống.',
       colour: '{{setting}}: phải là mã màu dạng #rrggbb.',
@@ -404,6 +409,9 @@ export const vi: Dictionary = {
     shownTitle: '{{name}} › Nhóm hiện trong Cài đặt',
     shownIntro:
       'Bỏ chọn một nhóm để {{name}} không thấy nhóm đó trong Cài đặt của mình. Credo vẫn đặt được nhóm đó ở đây.',
+    shownConflict:
+      'Người khác đã lưu trước. Các nhóm hiện tại là bản đã lưu; thay đổi của bạn chưa được lưu.',
+    shownFailed: 'Không thể lưu. Các tùy chọn đã được giữ lại; vui lòng thử lại.',
     shownNone: 'Không nhóm nào',
     unavailableStorage:
       'Ứng dụng web đang chạy nhưng API không thể kết nối kho dữ liệu. Tạm thời không thể đăng nhập hoặc chỉnh sửa.',

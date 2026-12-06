@@ -9,6 +9,7 @@ import {
   MAX_LOGO_BYTES,
   pngOf,
   recordKeys,
+  settingsShownSchema,
 } from '@credo/shared';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { recordingActivity } from '../../tests/audit';
@@ -243,6 +244,40 @@ describe('credo’s operator saves a client’s settings', () => {
     expect((await t.put({ nonsense: true })).statusCode).toBe(409);
   });
 
+  it('saves the settings, a picture and a copy of one for the operator while credo shows the company none of the groups', async () => {
+    const t = await setup();
+    await t.another('hoa-sen', 'Hoa Sen');
+    const source = await t.putPicture('logo', { picture: image(7, 5), version: null }, 'hoa-sen');
+    const from = {
+      code: 'hoa-sen',
+      version: configDocSchema.parse(source.json()).pictures.logo!.version,
+    };
+    expect(
+      await t.client.putRecord(
+        t.keys.settingsShown,
+        settingsShownSchema.parse({ branding: false, languages: false, staff: false }),
+        null,
+      ),
+    ).not.toBe('moved');
+    const was = await t.read();
+
+    const settings = await t.put({
+      config: { ...was.config, name: 'Renamed', languages: ['en'], defaultLanguage: 'en' },
+      version: was.version,
+    });
+    const picture = await t.putPicture('logo', { picture: image(9), version: null });
+    const copied = await t.putPicture('logo', {
+      from,
+      version: configDocSchema.parse(picture.json()).pictures.logo!.version,
+    });
+
+    expect(settings.statusCode).toBe(200);
+    expect(picture.statusCode).toBe(200);
+    expect(copied.statusCode).toBe(200);
+    expect(configDocSchema.parse(copied.json()).pictures.logo?.version).toBe(from.version);
+    expect((await t.read()).config.name).toBe('Renamed');
+  });
+
   it('writes one entry a save: the operator, the client, the settings before and after; a refused one is logged refused', async () => {
     const recorded = recordingActivity();
     const t = await setup({ activity: recorded.client });
@@ -475,9 +510,10 @@ describe('credo’s operator saves a client’s pictures', () => {
       expect(small.rawPayload.equals(big.rawPayload)).toBe(false);
     });
 
-    it('is a 400 for a source that is no client, moves, holds no picture of the kind or holds it at another version, and writes nothing', async () => {
-      const { t, from } = await copyFrom();
+    it('is a 400 for a source that is no client, moves, holds no picture of the kind or holds it at another version, writes nothing and logs each refused', async () => {
+      const { t, recorded, from } = await copyFrom();
       const before = await t.records();
+      const start = recorded.entries.length;
       const line = await t.client.getRecord(recordKeys.client('hoa-sen'));
 
       expect(
@@ -496,6 +532,16 @@ describe('credo’s operator saves a client’s pictures', () => {
       );
       expect((await t.putPicture('logo', { from, version: null })).statusCode).toBe(400);
       expect(await t.records()).toEqual(before);
+      const entries = recorded.entries.slice(start);
+      expect(entries).toHaveLength(4);
+      for (const entry of entries) {
+        expect(entry).toMatchObject({
+          action: 'client.picture',
+          clientId: t.id,
+          memo: { outcome: 'refused' },
+        });
+        expect(entry.memo).not.toHaveProperty('after');
+      }
     });
 
     it('is a 404 for an unknown kind, a 409 holding the settings now over a moved tag, and a fault for a stored picture that does not parse', async () => {

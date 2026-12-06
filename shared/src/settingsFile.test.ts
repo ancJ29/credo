@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { tenantConfigSchema, type SettingsShown, type TenantConfig } from './config';
 import type { ConfigDoc } from './wire';
-import { DEFAULT_NUMBERING, type CustomField, type StaffSwitches } from './fields';
+import {
+  DEFAULT_NUMBERING,
+  MAX_CUSTOM_FIELDS,
+  type CustomField,
+  type StaffSwitches,
+} from './fields';
 import type { StaffSetup } from './staff';
 import type { SignInMethods } from './sign-in-methods';
 import {
@@ -661,6 +666,45 @@ describe('the staff parts of a stored setup, and a file merged into it', () => {
       mergeStaff({ customFields: [bad, { ...plate, key: 'isDeleted' }] }, stored).refusedKeys,
     ).toEqual(['startDate', 'isDeleted']);
     expect(mergeStaff({ customFields: [bad] }, holds).refusedKeys).toEqual([]);
+  });
+
+  it('a file’s unit that matches a name the client holds twice is named, so no file unit gives its permissions to two stored units', () => {
+    const twice = {
+      ...stored,
+      departments: [
+        { id: 'd1', name: 'Kho', permissions: {}, extra: {} },
+        { id: 'd9', name: 'Kho', permissions: {}, extra: {} },
+        { id: 'd2', name: 'Xe', permissions: {}, extra: {} },
+      ],
+      positions: [
+        { id: 'p1', name: 'Lái', permissions: {}, extra: {} },
+        { id: 'p2', name: 'Lái', permissions: {}, extra: {} },
+      ],
+    };
+    const unit = (name: string) => ({ name, permissions: {} });
+
+    expect(
+      mergeStaff({ departments: [unit('Kho'), unit('Xe')], positions: [unit('Lái')] }, twice)
+        .heldTwice,
+    ).toEqual([
+      { part: 'departments', name: 'Kho' },
+      { part: 'positions', name: 'Lái' },
+    ]);
+    // A name the file does not carry, or a part it does not hold, is not a problem of the file.
+    expect(mergeStaff({ departments: [unit('Xe')] }, twice).heldTwice).toEqual([]);
+    expect(mergeStaff({}, twice).heldTwice).toEqual([]);
+  });
+
+  it('the merged own fields are counted: the file’s new ones beside the stored, the stored kept', () => {
+    const many = (count: number, from = 0) =>
+      Array.from({ length: count }, (_, at) => ({ ...plate, key: `f${from + at}` }));
+    const holds = { ...stored, customFields: many(20) };
+
+    expect(mergeStaff({ customFields: many(15, 10) }, holds).fieldCount).toBe(25);
+    expect(mergeStaff({ customFields: many(15, 100) }, holds).fieldCount).toBe(35);
+    expect(mergeStaff({}, holds).fieldCount).toBe(20);
+    expect(mergeStaff({}, { departments: [], positions: [], extra: {} }).fieldCount).toBe(0);
+    expect(MAX_CUSTOM_FIELDS).toBe(30);
   });
 });
 

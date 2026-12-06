@@ -9,14 +9,13 @@ import {
   pictureKindSchema,
   recordKeys,
   saveConfigRequestSchema,
-  storedPictureSchema,
 } from '@credo/shared';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { declare, operatorOf } from '../audit';
 import { HttpError, parse } from '../errors';
 import type { StoreOfLine, TenantStorage } from '../records/records';
 import { clientOfCode } from './operator-company';
-import { writePicture } from './pictures';
+import { storedPictureOf, writePicture } from './pictures';
 
 type Deps = {
   storage: CStorageClient;
@@ -47,7 +46,7 @@ type Deps = {
  *
  * A body that is a copy (`copyPictureRequestSchema`) takes the picture of the kind that another
  * client holds at the version named, inside credo, and saves it as a picture of this client by the
- * same steps (the 200 KB bound, an icon's sides and the 409 over the tag read are the company's
+ * same steps (`MAX_LOGO_BYTES`, an icon's sides and the 409 over the tag read are the company's
  * own). A source that is no client, moves, holds no picture of the kind or holds it at another
  * version is a 400 and nothing is written; a stored picture that does not parse is a fault. Nothing
  * is fetched: the file names credo's own address. The entry names where it came from, never bytes.
@@ -123,9 +122,7 @@ export function registerClientSettingsRoutes(
         if (!kind.success) throw new HttpError(404, 'Not found');
         const source = await sourceOf(request, copy.data.from.code, kind.data);
         if (source.record.tag !== copy.data.from.version) throw new HttpError(400, 'Bad request');
-        const stored = storedPictureSchema.safeParse(source.record.data);
-        // A fault of the back end, as the picture's own read says.
-        if (!stored.success) throw new Error('a picture record does not parse');
+        const stored = { data: storedPictureOf(source.record.data) };
         await writePicture(
           held,
           request.params.code,
