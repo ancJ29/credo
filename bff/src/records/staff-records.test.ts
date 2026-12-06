@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { tenantStorage } from './records';
 import {
   deleteEmployee,
+  peopleInUnits,
   readEveryEmployee,
   readLiveEmployee,
   readLiveEmployees,
@@ -269,5 +270,46 @@ describe('The staff reads that leave a deleted person out', () => {
     expect(written).toHaveLength(1);
     expect(written[0].tag).toBe('v1');
     expect(await deleteEmployee(company('moved').storage, TENANT, held.alive, 'v1')).toBe('moved');
+  });
+});
+
+describe('The people in each unit', () => {
+  const keys = recordKeys.tenant(TENANT);
+  const unit = (id: string) => ({ id, name: 'Unit' });
+  const D1 = '1a0c9a52-5b2e-4a39-9d5f-0c6a8e1b2d31';
+  const D2 = '1a0c9a52-5b2e-4a39-9d5f-0c6a8e1b2d32';
+  const P1 = '2a0c9a52-5b2e-4a39-9d5f-0c6a8e1b2d31';
+  const person = (n: number, over: Record<string, unknown> = {}) => ({
+    id: `7f0c9a52-5b2e-4a39-9d5f-0c6a8e1b2d3${n}`,
+    code: `EMP-${n}`,
+    name: `Person ${n}`,
+    department: null,
+    position: null,
+    permissions: {},
+    archived: false,
+    extra: {},
+    ...over,
+  });
+
+  it('counts the working people by their department’s and their position’s id, never one who left or is deleted', async () => {
+    const people = [
+      person(1, { department: unit(D1), position: unit(P1) }),
+      person(2, { department: unit(D1) }),
+      person(3, { department: unit(D2), position: unit(P1), archived: true }),
+      person(4, { department: unit(D1), archived: true, extra: { isDeleted: true } }),
+      person(5),
+    ];
+    const store = {
+      listRecords: () =>
+        Promise.resolve({
+          records: people.map((one) => ({ key: keys.employee(one.id), data: one, tag: 't' })),
+          next: null,
+        }),
+    } as unknown as CStorageClient;
+
+    expect(await peopleInUnits(tenantStorage(store, TENANT))).toEqual({
+      departments: { [D1]: 2 },
+      positions: { [P1]: 1 },
+    });
   });
 });

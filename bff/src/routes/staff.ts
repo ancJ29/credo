@@ -34,6 +34,7 @@ import {
   ROUTES,
   saveEmployeeRequestSchema,
   savePhotoRequestSchema,
+  type SaveStaffSetupRequest,
   saveStaffSetupRequestSchema,
   setEmailRequestSchema,
   setPasswordRequestSchema,
@@ -129,7 +130,7 @@ const setupDoc = (storage: TenantStorage) => readSetup(storage, storage.tenantId
 
 /** What a call answers of a setup read: the setup as the company has it and its tag, nothing of
  * how the two records were read. */
-const servedSetup = ({ setup, version }: Awaited<ReturnType<typeof readSetup>>) => ({
+export const servedSetup = ({ setup, version }: Awaited<ReturnType<typeof readSetup>>) => ({
   setup,
   version,
 });
@@ -262,6 +263,52 @@ async function mustNotStrandPeople(storage: TenantStorage, was: StaffSetup, now:
   if (held) throw new HttpError(400, 'Bad request', { details: 'setup: a unit still has people' });
 }
 
+/**
+ * The steps of a staff setup's save after the caller's own check, one home for the root's route and
+ * credo's operator's: the version (a 409 holding the setup now), the own fields' keys, the ids
+ * minted, credo's parts kept, no one stranded, one write. Gives the setup stored before and after,
+ * and the setup as served.
+ */
+export async function saveSetup(storage: TenantStorage, body: SaveStaffSetupRequest) {
+  const current = await setupDoc(storage);
+  if (current.version !== body.version) throw conflict(servedSetup(current));
+  /** A key a new own field may not take (the start date's, the birth date's, the address's) is
+   * refused; one the stored list holds stays. */
+  if (
+    refusedFieldKeys(body.setup.customFields ?? [], current.stored.customFields ?? []).length > 0
+  ) {
+    throw new HttpError(400, 'Bad request', { details: 'setup: a field key' });
+  }
+  /** An id sent must be one this list already holds: the BFF mints, a caller never chooses. */
+  const mint = (units: typeof body.setup.departments, held: StaffSetup['departments']) => {
+    const known = new Set(held.map((unit) => unit.id));
+    const given = units.flatMap((unit) => (unit.id ? [unit.id] : []));
+    if (new Set(given).size !== given.length || given.some((id) => !known.has(id))) {
+      throw new HttpError(400, 'Bad request', {
+        details: 'setup: an id is repeated or unknown',
+      });
+    }
+    return units.map((unit) => ({ ...unit, id: unit.id ?? randomUUID() }));
+  };
+  const setup: StaffSetup = {
+    departments: mint(body.setup.departments, current.stored.departments),
+    positions: mint(body.setup.positions, current.stored.positions),
+    // A part the request leaves out stays as it was, so a caller that predates it erases
+    // nothing; credo's switches stay as stored, whatever the request sends.
+    ...keptSetupParts(body.setup, current.stored),
+    extra: body.setup.extra,
+  };
+  await mustNotStrandPeople(storage, current.stored, setup);
+  const key = recordKeys.tenant(storage.tenantId).staffSetup;
+  const saved = await storage.putRecord(
+    key,
+    setup,
+    body.version === NO_SETUP_VERSION ? null : body.version,
+  );
+  if (saved === 'moved') throw conflict(servedSetup(await setupDoc(storage)));
+  return { before: current.stored, after: setup, served: servedSetup(await setupDoc(storage)) };
+}
+
 /** The staff setup, its departments and positions: read, and saved. */
 function registerStaffSetup(app: FastifyInstance, deps: Deps) {
   const { forClient, signedIn, mustBeRoot, mustCan } = deps;
@@ -280,45 +327,9 @@ function registerStaffSetup(app: FastifyInstance, deps: Deps) {
       const entry = declare(request, personOf(who), 'setup');
       mustBeRoot(who);
       const body = parse(saveStaffSetupRequestSchema, request.body);
-      const current = await setupDoc(request.storage);
-      if (current.version !== body.version) throw conflict(servedSetup(current));
-      /** A key a new own field may not take (the start date's, the birth date's, the address's) is
-       * refused; one the stored list holds stays. */
-      if (
-        refusedFieldKeys(body.setup.customFields ?? [], current.stored.customFields ?? []).length >
-        0
-      ) {
-        throw new HttpError(400, 'Bad request', { details: 'setup: a field key' });
-      }
-      /** An id sent must be one this list already holds: the BFF mints, a caller never chooses. */
-      const mint = (units: typeof body.setup.departments, held: StaffSetup['departments']) => {
-        const known = new Set(held.map((unit) => unit.id));
-        const given = units.flatMap((unit) => (unit.id ? [unit.id] : []));
-        if (new Set(given).size !== given.length || given.some((id) => !known.has(id))) {
-          throw new HttpError(400, 'Bad request', {
-            details: 'setup: an id is repeated or unknown',
-          });
-        }
-        return units.map((unit) => ({ ...unit, id: unit.id ?? randomUUID() }));
-      };
-      const setup: StaffSetup = {
-        departments: mint(body.setup.departments, current.stored.departments),
-        positions: mint(body.setup.positions, current.stored.positions),
-        // A part the request leaves out stays as it was, so a caller that predates it erases
-        // nothing; credo's switches stay as stored, whatever the request sends.
-        ...keptSetupParts(body.setup, current.stored),
-        extra: body.setup.extra,
-      };
-      await mustNotStrandPeople(request.storage, current.stored, setup);
-      const key = recordKeys.tenant(request.tenantId).staffSetup;
-      const saved = await request.storage.putRecord(
-        key,
-        setup,
-        body.version === NO_SETUP_VERSION ? null : body.version,
-      );
-      if (saved === 'moved') throw conflict(servedSetup(await setupDoc(request.storage)));
-      entry.saved(current.stored, setup);
-      return servedSetup(await setupDoc(request.storage));
+      const { before, after, served } = await saveSetup(request.storage, body);
+      entry.saved(before, after);
+      return served;
     },
   );
 }

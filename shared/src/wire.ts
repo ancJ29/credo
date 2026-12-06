@@ -350,6 +350,10 @@ export const clientSettingsRoute = (code: string) => `${ROUTES.operatorClients}/
 export const clientPictureRoute = (code: string, kind: string) =>
   `${ROUTES.operatorClients}/${code}/pictures/${kind}`;
 
+/** The route of a client's staff setup (its departments, positions, own fields and numbering), by the client's code: the operator's alone. Its reply is a `clientStaffSetupReplySchema`, a save's body a `saveStaffSetupRequestSchema`. */
+export const clientStaffSetupRoute = (code: string) =>
+  `${ROUTES.operatorClients}/${code}/staff-setup`;
+
 /** A company's staff switches and the tag they were read at: `null` for a company whose operator has
  * never saved them. */
 export const staffSwitchesReplySchema = z.strictObject({

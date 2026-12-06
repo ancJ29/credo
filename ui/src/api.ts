@@ -127,7 +127,10 @@ import {
   clientSignInMethodsRoute,
   type ClientSignInMethodsReply,
   type SaveClientSignInMethodsRequest,
+  clientStaffSetupReplySchema,
+  clientStaffSetupRoute,
   clientStaffSwitchesRoute,
+  type ClientStaffSetupReply,
   type SaveConfigRequest,
   type SaveStaffSwitchesRequest,
   type StaffSwitchesReply,
@@ -275,6 +278,9 @@ export type CloseDayResult = { kind: 'closed'; reconciliation: Reconciliation } 
 
 /** A staff setup or a person saved, or the version moved: a conflict is a result, not an error. */
 export type SaveStaffSetupResult = { kind: 'saved'; doc: StaffSetupDoc } | { kind: 'conflict' };
+/** A client's staff setup saved by the operator, or the version moved: a conflict is a result, and the page reads the setup anew. */
+export type SaveClientStaffSetupResult =
+  { kind: 'saved'; doc: ClientStaffSetupReply } | { kind: 'conflict' };
 /** A company's staff switches saved by the operator, or the tag moved: a conflict is a result and
  * holds the switches as they are now. */
 export type SaveStaffSwitchesResult =
@@ -905,6 +911,30 @@ export function createApi({
       if (response.status === 409) return { kind: 'conflict' };
       if (!response.ok) throw new ApiError(response.status);
       return { kind: 'saved', doc: await read(response, staffSetupDocSchema) };
+    },
+
+    /** A client's staff setup as credo's operator reads it: the setup and its version as the company is served them, with the working people in each unit as counts. */
+    async getClientStaffSetup(code: string): Promise<ClientStaffSetupReply> {
+      const response = await send('GET', clientStaffSetupRoute(code), undefined, 'operator');
+      if (!response.ok) throw new ApiError(response.status);
+      return await read(response, clientStaffSetupReplySchema);
+    },
+
+    /** The operator's save of a client's staff setup over the version read; a moved version is a conflict, not an error. */
+    async setClientStaffSetup(
+      code: string,
+      setup: SaveStaffSetupRequest['setup'],
+      version: string,
+    ): Promise<SaveClientStaffSetupResult> {
+      const response = await send(
+        'PUT',
+        clientStaffSetupRoute(code),
+        { setup, version },
+        'operator',
+      );
+      if (response.status === 409) return { kind: 'conflict' };
+      if (!response.ok) throw new ApiError(response.status);
+      return { kind: 'saved', doc: await read(response, clientStaffSetupReplySchema) };
     },
 
     async listEmployees(): Promise<Employee[]> {

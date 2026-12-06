@@ -10,6 +10,7 @@ import {
   IconKey,
   IconLanguage,
   IconLock,
+  IconSitemap,
   IconServer,
   IconTrash,
   IconUsers,
@@ -52,6 +53,13 @@ export const COMPANY_GROUPS = [
     icon: IconKey,
     name: 'operator.rootPassword',
     purpose: 'operator.rootPurpose',
+  },
+  {
+    id: 'staff-setup',
+    section: 'staff',
+    icon: IconSitemap,
+    name: 'operator.staffSetup',
+    purpose: 'operator.staffSetupPurpose',
   },
   {
     id: 'staff',
