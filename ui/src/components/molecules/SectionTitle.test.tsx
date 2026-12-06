@@ -16,4 +16,15 @@ describe('SectionTitle', () => {
     expect(tile.contains(screen.getByTestId('glyph'))).toBe(true);
     expect(screen.getByRole('heading', { name: 'Basics', level: 3 })).toBeDefined();
   });
+
+  it('with no icon draws the title alone, no tile', () => {
+    render(
+      <MantineProvider env="test">
+        <SectionTitle label="Basics" />
+      </MantineProvider>,
+    );
+
+    expect(screen.queryByTestId('section-icon')).toBeNull();
+    expect(screen.getByRole('heading', { name: 'Basics', level: 3 })).toBeDefined();
+  });
 });

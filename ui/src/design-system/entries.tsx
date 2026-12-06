@@ -476,9 +476,14 @@ function NoteBlockSample() {
 }
 
 /** The section title, worded by the dictionary's basics line. */
-function SectionTitleSample() {
+function SectionTitleSample({ bare }: { bare?: boolean }) {
   const { t } = useTranslation();
-  return <SectionTitle icon={<IconBuilding size={14} />} label={t('settings.basics')} />;
+  return (
+    <SectionTitle
+      icon={bare ? undefined : <IconBuilding size={14} />}
+      label={t('settings.basics')}
+    />
+  );
 }
 
 /** The danger zone, with the person page's two rows. */
@@ -1953,15 +1958,19 @@ export const ENTRIES: Entry[] = [
     group: 'Molecules',
     name: 'SectionTitle',
     kind: 'Headings',
-    description: "A section's title: a grey icon tile beside a small, bold label in capitals.",
-    props: 'icon: ReactNode · label: string',
+    description:
+      "A section's title: a grey icon tile beside a small, bold label in capitals; with no icon, the label alone.",
+    props: 'icon?: ReactNode · label: string',
     useWhen: ['A section of a page or a card opens with its icon and a short label.'],
     dontUseWhen: [
       "The page's own title: that is PageHeader's.",
       "A label over one field: that is FieldLabel's.",
     ],
     instead: 'PageHeader',
-    states: [{ name: 'Default', node: <SectionTitleSample /> }],
+    states: [
+      { name: 'Default', node: <SectionTitleSample /> },
+      { name: 'With no icon', node: <SectionTitleSample bare /> },
+    ],
   },
   {
     group: 'Molecules',
@@ -2073,7 +2082,7 @@ export const ENTRIES: Entry[] = [
     description:
       'A bordered block: a section title over what it holds. No edit mode. Given `record`, the section is one of a record’s page: on a phone it is drawn plain, its title in small grey capitals over what it holds with no border, tile or padding box; from 768 it is the card. Given `plain`, it is drawn so at every width, for a section that already sits inside a frame of its own (a fold), so the frames are not nested. Given `collapsible`, on a phone its title row is a press of 44 px that opens and closes what it holds, closed when the page opens, and `open` holds it open (while the record is edited, with no arrow); `startOpen` draws it open as a plain fold that can be closed (the sections a save changed); the rows are one ruled list with no gap, each title in sentence case (`TYPE.rowTitle`) over an optional grey `summary` of what it holds while folded (italic with `summaryEmpty`); `bare` draws the section with no title and no fold, open, where the tab already names it; a tablet and a PC are unchanged.',
     props:
-      'icon: ReactNode · title: string · children: ReactNode · record?: boolean · plain?: boolean · collapsible?: boolean · open?: boolean · startOpen?: boolean · summary?: string · summaryEmpty?: boolean · bare?: boolean',
+      'icon?: ReactNode · title: string · children: ReactNode · record?: boolean · plain?: boolean · collapsible?: boolean · open?: boolean · startOpen?: boolean · summary?: string · summaryEmpty?: boolean · bare?: boolean',
     useWhen: ['A signed-in page groups its fields or details in a block with a title.'],
     dontUseWhen: [
       "A page before sign-in: that is DoorCard's.",

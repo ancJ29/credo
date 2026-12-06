@@ -19,7 +19,7 @@ export function SectionCard({
   summaryEmpty,
   bare,
 }: {
-  icon: ReactNode;
+  icon?: ReactNode;
   title: string;
   children: ReactNode;
   record?: boolean;

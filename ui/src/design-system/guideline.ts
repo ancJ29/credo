@@ -847,7 +847,11 @@ export const GUIDELINE: {
     {
       part: 'SectionCard',
       takes: [
-        { prop: 'icon', is: 'content', line: 'The icon of the section, never its size.' },
+        {
+          prop: 'icon',
+          is: 'content',
+          line: 'The icon of the section, never its size; a section may have none.',
+        },
         { prop: 'title', is: 'content', line: 'The section’s title.' },
         { prop: 'children', is: 'content', line: 'What the section holds.' },
         {
@@ -2973,7 +2977,11 @@ export const GUIDELINE: {
     {
       part: 'SectionTitle',
       takes: [
-        { prop: 'icon', is: 'content', line: 'The icon of the section, never its size.' },
+        {
+          prop: 'icon',
+          is: 'content',
+          line: 'The icon of the section, never its size; a section may have none.',
+        },
         { prop: 'label', is: 'content', line: 'The section’s short title.' },
       ],
       decides: [
@@ -2985,7 +2993,10 @@ export const GUIDELINE: {
         'Its tile: a grey square of 24 px behind the icon.',
         'Not yet: the screens pass the icon’s size themselves; open item 651 moves them into the part.',
       ],
-      states: [{ name: 'Default', line: 'A tile with its icon, then the label.' }],
+      states: [
+        { name: 'Default', line: 'A tile with its icon, then the label.' },
+        { name: 'With no icon', line: 'The label alone, no tile.' },
+      ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/design-system/guideline.test.ts' },
       followed: { item: 651 },

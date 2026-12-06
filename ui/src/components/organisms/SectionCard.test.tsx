@@ -20,6 +20,19 @@ describe('SectionCard', () => {
     expect(section?.textContent).toContain('Inside');
   });
 
+  it('with no icon draws its title alone, no tile', () => {
+    render(
+      <MantineProvider env="test">
+        <SectionCard title="Basics">
+          <p>Inside</p>
+        </SectionCard>
+      </MantineProvider>,
+    );
+
+    expect(screen.queryByTestId('section-icon')).toBeNull();
+    expect(screen.getByRole('heading', { name: 'Basics', level: 3 })).toBeTruthy();
+  });
+
   it('12: shows its icon in a grey tile and its title small, bold, in capitals', () => {
     render(
       <MantineProvider env="test">
