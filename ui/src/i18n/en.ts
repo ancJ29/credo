@@ -167,13 +167,13 @@ export const en = {
     file: {
       copyTitle: 'Copy the settings',
       copyLine:
-        "The company's settings, the groups shown in Settings, the sign-in methods and the staff record fields in one JSON file, without images. The same configuration always gives the same file, so a diff tool shows only what changed.",
+        "The company's settings, the groups shown in Settings, the sign-in methods, the staff record fields, the departments and positions with what each may do, the custom fields and the staff code numbering in one JSON file, without images. The same configuration always gives the same file, so a diff tool shows only what changed.",
       download: 'Download .json',
       copy: 'Copy',
       copyAbout: 'the settings as JSON',
       importTitle: 'Import a file',
       importLine:
-        "Each part in a settings file replaces that part of the company's configuration, once you've seen what changes; a part the file doesn't hold stays as it is.",
+        "Each part in a settings file replaces that part of the company's configuration, once you've seen what changes; departments, positions and custom fields are added or changed by name and never removed; a part the file doesn't hold stays as it is.",
       field: 'Settings file (.json)',
       pcOnly: 'Importing a settings file works on a computer only.',
       savedParts: 'Saved: {{saved}}.',
@@ -187,6 +187,18 @@ export const en = {
       notHeld: "The file doesn't hold: {{parts}}. These parts stay as they are.",
       methodsNone: 'Sign-in methods: at least one method must be on.',
       partInvalid: '{{part}}: must be a JSON object.',
+      partList: '{{part}}: must be a list.',
+      item: "{{part}}, entry {{at}}: can't be read (or there are too many).",
+      twice: '{{part}}: “{{name}}” appears more than once.',
+      numbering:
+        'Staff code auto-numbering: the prefix is up to 10 capitals, digits or hyphens, with 1 to 8 digits and a code of at least 2 characters.',
+      fieldKey: '“{{key}}” is not a key a new custom field may take.',
+      absent: 'Not there yet',
+      allowed: 'Allowed: {{items}}',
+      denied: 'Denied: {{items}}',
+      options: '{{count}} options',
+      inList: 'shown in the list',
+      newItem: '{{item}} (new)',
       colSetting: 'Setting',
       colNow: 'Now',
       colFile: 'In the file',
@@ -370,7 +382,7 @@ export const en = {
     sectionBrand: "The company's settings",
     settingsFile: 'Settings file',
     settingsFilePurpose:
-      "Copy the company's settings, the groups shown in Settings, the sign-in methods and the staff record fields as a JSON file, or import one",
+      "Copy the company's settings, the groups shown in Settings, the sign-in methods, the staff record fields and the departments and positions as a JSON file, or import one",
     settingsFileTitle: '{{name}} › Settings file',
     settingsFileIntro:
       "Copy {{name}}'s settings to another company, or bring another company's in here, instead of setting each one by hand.",

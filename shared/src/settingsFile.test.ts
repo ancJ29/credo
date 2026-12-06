@@ -1,15 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import { tenantConfigSchema, type SettingsShown, type TenantConfig } from './config';
-import type { StaffSwitches } from './fields';
+import { DEFAULT_NUMBERING, type CustomField, type StaffSwitches } from './fields';
+import type { StaffSetup } from './staff';
 import type { SignInMethods } from './sign-in-methods';
 import {
   type ClientConfiguration,
+  mergeStaff,
   readSettingsFile,
   SETTINGS_FILE_FORMAT,
   SETTINGS_FILE_MAX_BYTES,
   SETTINGS_FILE_VERSION,
   settingsFileName,
   settingsFileOf,
+  staffPartsOf,
 } from './settingsFile';
 
 const config: TenantConfig = {
@@ -36,11 +39,24 @@ const switches: StaffSwitches = {
   startDate: true,
   address: false,
 };
+const KHO = { name: 'Kho', permissions: { 'orders.canView': true, 'staff.canView': true } };
+const MANAGER = { name: 'Quản lý', permissions: { 'staff.canDelete': false } };
+const plate: CustomField = {
+  key: 'plate',
+  label: { vi: 'Biển số', en: 'Plate' },
+  kind: 'text',
+  options: [],
+  inList: true,
+};
 const whole: ClientConfiguration = {
   settings: config,
   shown,
   signInMethods: methods,
   staffSwitches: switches,
+  departments: [KHO],
+  positions: [MANAGER],
+  customFields: [plate],
+  numbering: { prefix: 'NV-', digits: 3 },
 };
 
 type Parsed = { format: string; version: number; company: string; settings: TenantConfig };
@@ -109,7 +125,7 @@ describe('a settings file read', () => {
     const read = readSettingsFile(settingsFileOf({ settings: config }, 'minh-phat'));
 
     expect(read).toEqual({ kind: 'read', company: 'minh-phat', parts: { settings: config } });
-    expect(SETTINGS_FILE_MAX_BYTES).toBe(65536);
+    expect(SETTINGS_FILE_MAX_BYTES).toBe(262144);
   });
 
   it('a text that is not JSON is refused alone', () => {
@@ -300,12 +316,68 @@ describe('the client’s whole file, version 2', () => {
       'shown',
       'signInMethods',
       'staffSwitches',
+      'departments',
+      'positions',
+      'customFields',
+      'numbering',
     ]);
     expect(Object.keys(file.shown)).toEqual(['branding', 'languages', 'staff']);
     expect(Object.keys(file.signInMethods)).toEqual(['code', 'email', 'qr', 'passkey']);
     expect(Object.keys(file.staffSwitches)).toEqual(Object.keys(switches));
     expect(file.signInMethods).toEqual(methods);
     expect(settingsFileOf(whole, 'minh-phat')).toBe(written);
+  });
+
+  it('writes a unit by name with its permissions’ keys sorted, none unset, and no id, extra or person; the own fields and the numbering in their schemas’ order', () => {
+    const unit = {
+      id: 'x',
+      extra: {},
+      name: 'Kho',
+      permissions: {
+        'staff.canView': true,
+        'orders.canEdit': undefined,
+        'deliveries.canDeliver': false,
+      },
+    };
+    const file = JSON.parse(
+      settingsFileOf(
+        {
+          departments: [unit],
+          customFields: [
+            {
+              inList: true,
+              kind: 'text',
+              label: { en: 'Plate', vi: 'Biển số' },
+              key: 'plate',
+              options: [],
+            },
+          ],
+          numbering: { digits: 3, prefix: 'NV-' },
+        },
+        'minh-phat',
+      ),
+    ) as {
+      departments: { permissions: object }[];
+      customFields: { label: object }[];
+      numbering: object;
+    };
+
+    expect(file.departments).toEqual([
+      { name: 'Kho', permissions: { 'deliveries.canDeliver': false, 'staff.canView': true } },
+    ]);
+    expect(Object.keys(file.departments[0].permissions)).toEqual([
+      'deliveries.canDeliver',
+      'staff.canView',
+    ]);
+    expect(Object.keys(file.customFields[0])).toEqual([
+      'key',
+      'label',
+      'kind',
+      'options',
+      'inList',
+    ]);
+    expect(Object.keys(file.customFields[0].label)).toEqual(['vi', 'en']);
+    expect(Object.keys(file.numbering)).toEqual(['prefix', 'digits']);
   });
 
   it('writes only the parts it is given, still in order', () => {
@@ -411,5 +483,172 @@ describe('the client’s whole file, version 2', () => {
 
     expect(refusedWith(v2({ signInMethods: off }))).toEqual([{ kind: 'methodsNone' }]);
     expect(readSettingsFile(v2({ signInMethods: { ...off, qr: true } })).kind).toBe('read');
+  });
+
+  it('a unit read keeps its name trimmed and its permissions, and the staff parts read back as written', () => {
+    const read = readSettingsFile(
+      v2({ departments: [{ name: ' Kho ', permissions: { 'staff.canView': true } }] }),
+    );
+
+    expect(read).toEqual({
+      kind: 'read',
+      company: 'minh-phat',
+      parts: { departments: [{ name: 'Kho', permissions: { 'staff.canView': true } }] },
+    });
+  });
+
+  it('a list part that is no list, an entry its schema refuses and a seventh-one-past-thirty own fields are told, each entry counted from 1', () => {
+    const many = Array.from({ length: 31 }, (_, at) => ({ ...plate, key: `k${at}` }));
+
+    expect(
+      refusedWith(
+        v2({
+          departments: 'x',
+          positions: [
+            KHO,
+            { name: '', permissions: {} },
+            { name: 'A', permissions: { nope: true } },
+            7,
+          ],
+          customFields: many,
+          numbering: [],
+        }),
+      ),
+    ).toEqual([
+      { kind: 'invalid', part: 'departments' },
+      { kind: 'item', part: 'positions', at: 2 },
+      { kind: 'item', part: 'positions', at: 3 },
+      { kind: 'item', part: 'positions', at: 4 },
+      { kind: 'item', part: 'customFields', at: 31 },
+      { kind: 'invalid', part: 'numbering' },
+    ]);
+  });
+
+  it('a name twice in one list is told once, a key twice in the own fields too; the same name in the two lists is no problem', () => {
+    expect(
+      refusedWith(
+        v2({
+          departments: [KHO, { ...KHO }, { ...KHO }, MANAGER],
+          positions: [KHO, MANAGER],
+          customFields: [plate, { ...plate }],
+        }),
+      ),
+    ).toEqual([
+      { kind: 'twice', part: 'departments', name: 'Kho' },
+      { kind: 'twice', part: 'customFields', name: 'plate' },
+    ]);
+    expect(readSettingsFile(v2({ departments: [KHO], positions: [KHO] })).kind).toBe('read');
+  });
+
+  it('a numbering the save would refuse is told as a whole', () => {
+    expect(refusedWith(v2({ numbering: { prefix: 'ab', digits: 3 } }))).toEqual([
+      { kind: 'numbering' },
+    ]);
+    expect(refusedWith(v2({ numbering: { prefix: '', digits: 1 } }))).toEqual([
+      { kind: 'numbering' },
+    ]);
+    expect(refusedWith(v2({ numbering: { prefix: 'A', digits: 3, more: 1 } }))).toEqual([
+      { kind: 'numbering' },
+    ]);
+  });
+
+  it('a version 1 file that holds a staff part refuses its key;', () => {
+    expect(refusedWith(text({ ...good, departments: [] }))).toEqual([
+      { kind: 'unknown', key: 'departments' },
+    ]);
+  });
+});
+
+describe('the staff parts of a stored setup, and a file merged into it', () => {
+  const stored: StaffSetup = {
+    departments: [
+      { id: 'd1', name: 'Kho', permissions: { 'staff.canView': true }, extra: { a: 1 } },
+      { id: 'd2', name: 'Văn phòng', permissions: {}, extra: {} },
+    ],
+    positions: [{ id: 'p1', name: 'Quản lý', permissions: {}, extra: {} }],
+    fields: { personalPhone: false, avatar: true, email: true },
+    customFields: [plate],
+    numbering: { prefix: 'NV-', digits: 3 },
+    extra: { z: 1 },
+  };
+  const other: CustomField = { ...plate, key: 'size', label: { vi: 'Cỡ', en: 'Size' } };
+
+  it('a setup’s parts are its units by name, its fields and numbering, the defaults where it says nothing', () => {
+    expect(staffPartsOf(stored)).toEqual({
+      departments: [
+        { name: 'Kho', permissions: { 'staff.canView': true } },
+        { name: 'Văn phòng', permissions: {} },
+      ],
+      positions: [{ name: 'Quản lý', permissions: {} }],
+      customFields: [plate],
+      numbering: { prefix: 'NV-', digits: 3 },
+    });
+    expect(staffPartsOf({ departments: [], positions: [] })).toEqual({
+      departments: [],
+      positions: [],
+      customFields: [],
+      numbering: DEFAULT_NUMBERING,
+    });
+  });
+
+  it('a match by name keeps its id and extra and takes the file’s permissions, a new name is added last with no id, a unit the file lacks stays', () => {
+    const { setup, refusedKeys } = mergeStaff(
+      {
+        departments: [
+          { name: 'Kho', permissions: { 'orders.canView': true } },
+          { name: 'Xe', permissions: {} },
+        ],
+        positions: [{ name: 'Thủ kho', permissions: { 'staff.canEdit': true } }],
+      },
+      stored,
+    );
+
+    expect(setup.departments).toEqual([
+      { id: 'd1', name: 'Kho', permissions: { 'orders.canView': true }, extra: { a: 1 } },
+      { id: 'd2', name: 'Văn phòng', permissions: {}, extra: {} },
+      { name: 'Xe', permissions: {}, extra: {} },
+    ]);
+    expect(setup.positions).toEqual([
+      { id: 'p1', name: 'Quản lý', permissions: {}, extra: {} },
+      { name: 'Thủ kho', permissions: { 'staff.canEdit': true }, extra: {} },
+    ]);
+    expect(refusedKeys).toEqual([]);
+  });
+
+  it('own fields go by key (the file’s replace, new ones come last, none is removed), the numbering is the file’s, the items and extra stay as stored', () => {
+    const replaced = { ...plate, inList: false };
+    const { setup } = mergeStaff(
+      { customFields: [other, replaced], numbering: { prefix: 'X', digits: 5 } },
+      stored,
+    );
+
+    expect(setup.customFields).toEqual([replaced, other]);
+    expect(setup.numbering).toEqual({ prefix: 'X', digits: 5 });
+    expect(setup.fields).toEqual(stored.fields);
+    expect(setup.extra).toEqual({ z: 1 });
+    expect(setup.departments).toEqual(stored.departments);
+  });
+
+  it('a part the file does not hold stays as stored, and a setup without own fields or numbering sends none', () => {
+    expect(mergeStaff({}, stored).setup).toEqual(stored);
+    const bare = mergeStaff({}, { departments: [], positions: [], extra: {} });
+
+    expect(bare.setup).toEqual({ departments: [], positions: [], extra: {} });
+    expect(
+      mergeStaff(
+        { customFields: [], numbering: DEFAULT_NUMBERING },
+        { departments: [], positions: [], extra: {} },
+      ).setup,
+    ).toMatchObject({ customFields: [], numbering: DEFAULT_NUMBERING });
+  });
+
+  it('a new own field’s key the save would refuse is named; a key already stored stays whatever it is', () => {
+    const bad = { ...plate, key: 'startDate' };
+    const holds = { ...stored, customFields: [bad] };
+
+    expect(
+      mergeStaff({ customFields: [bad, { ...plate, key: 'isDeleted' }] }, stored).refusedKeys,
+    ).toEqual(['startDate', 'isDeleted']);
+    expect(mergeStaff({ customFields: [bad] }, holds).refusedKeys).toEqual([]);
   });
 });

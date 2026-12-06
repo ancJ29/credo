@@ -1,4 +1,10 @@
-import { type Language, settingsFileOf, signInMethodsOf, staffSwitchesOf } from '@credo/shared';
+import {
+  type Language,
+  settingsFileOf,
+  signInMethodsOf,
+  staffPartsOf,
+  staffSwitchesOf,
+} from '@credo/shared';
 import {
   DEMO_CONFIG,
   DEMO_CUSTOMER_IMPORT_ROWS,
@@ -45,7 +51,10 @@ const BRICK = PALETTES.filter((palette) => palette.name === 'brick').map(
 /** The code of the client the demo's settings file comes from. */
 export const DEMO_SETTINGS_COMPANY = 'hoa-sen';
 
-/** The demo's two settings files, as text: another client's, whole (its name, colour and description, the passkey on and Staff not shown, the rest as the demo company has it), and one written by hand with a colour that is no code, a language that is neither vi nor en, a key that is no setting and every sign-in method off. */
+/** The demo company's staff parts, the base of Hoa Sen's. */
+const DEMO_STAFF_PARTS = staffPartsOf(DEMO_STAFF_SETUP);
+
+/** The demo's two settings files, as text: another client's, whole (its name, colour and description, the passkey on and Staff not shown, a position "Thủ kho" added and the warehouse department allowed to see orders, the rest as the demo company has it), and one written by hand with a colour that is no code, a language that is neither vi nor en, a key that is no setting, every sign-in method off and a department named twice. */
 const settingsText = (which: 'settings' | 'settings-wrong') =>
   which === 'settings'
     ? settingsFileOf(
@@ -59,6 +68,13 @@ const settingsText = (which: 'settings' | 'settings-wrong') =>
           shown: { branding: true, languages: true, staff: false },
           signInMethods: { ...signInMethodsOf(null, DEMO_STAFF_SETUP), passkey: true },
           staffSwitches: staffSwitchesOf(null, DEMO_STAFF_SETUP),
+          ...DEMO_STAFF_PARTS,
+          departments: DEMO_STAFF_PARTS.departments.map((unit) =>
+            unit.name === 'Kho'
+              ? { ...unit, permissions: { ...unit.permissions, 'orders.canView': true } }
+              : unit,
+          ),
+          positions: [...DEMO_STAFF_PARTS.positions, { name: 'Thủ kho', permissions: {} }],
         },
         DEMO_SETTINGS_COMPANY,
       )
@@ -74,6 +90,10 @@ const settingsText = (which: 'settings' | 'settings-wrong') =>
             logo: 'logo.png',
           },
           signInMethods: { code: false, email: false, qr: false, passkey: false },
+          departments: [
+            { name: 'Kho', permissions: {} },
+            { name: 'Kho', permissions: {} },
+          ],
         },
         null,
         2,

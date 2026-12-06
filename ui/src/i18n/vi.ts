@@ -166,13 +166,13 @@ export const vi: Dictionary = {
     file: {
       copyTitle: 'Sao chép cài đặt',
       copyLine:
-        'Cài đặt của công ty, các nhóm hiện trong Cài đặt, phương thức đăng nhập và trường hồ sơ nhân viên trong một tệp JSON, không gồm hình ảnh. Cùng cấu hình luôn cho cùng một tệp, nên công cụ so sánh chỉ hiện những gì thay đổi.',
+        'Cài đặt của công ty, các nhóm hiện trong Cài đặt, phương thức đăng nhập, trường hồ sơ nhân viên, phòng ban và vị trí cùng quyền của từng nơi, trường thông tin tùy chỉnh và cách tự động đánh mã nhân viên trong một tệp JSON, không gồm hình ảnh. Cùng cấu hình luôn cho cùng một tệp, nên công cụ so sánh chỉ hiện những gì thay đổi.',
       download: 'Tải tệp .json',
       copy: 'Sao chép',
       copyAbout: 'cài đặt dạng JSON',
       importTitle: 'Nhập từ tệp',
       importLine:
-        'Mỗi phần trong tệp sẽ thay phần hiện tại của công ty, sau khi bạn xem những gì thay đổi; phần nào tệp không có thì giữ nguyên.',
+        'Mỗi phần trong tệp sẽ thay phần hiện tại của công ty, sau khi bạn xem những gì thay đổi; phòng ban, vị trí và trường thông tin tùy chỉnh được thêm hoặc đổi theo tên và không bao giờ bị xóa; phần nào tệp không có thì giữ nguyên.',
       field: 'Tệp cài đặt (.json)',
       pcOnly: 'Nhập tệp cài đặt chỉ dùng được trên máy tính.',
       savedParts: 'Đã lưu: {{saved}}.',
@@ -185,6 +185,18 @@ export const vi: Dictionary = {
       notHeld: 'Tệp không có: {{parts}}. Những phần này giữ nguyên.',
       methodsNone: 'Phương thức đăng nhập: phải bật ít nhất một phương thức.',
       partInvalid: '{{part}}: phải là một khối JSON.',
+      partList: '{{part}}: phải là một danh sách.',
+      item: '{{part}}, mục {{at}}: không đọc được (hoặc có quá nhiều mục).',
+      twice: '{{part}}: “{{name}}” xuất hiện nhiều hơn một lần.',
+      numbering:
+        'Tự động đánh mã nhân viên: tiền tố tối đa 10 ký tự gồm chữ in hoa, chữ số hoặc dấu gạch ngang, có từ 1 đến 8 chữ số, và mã dài ít nhất 2 ký tự.',
+      fieldKey: '“{{key}}” không phải khóa mà trường thông tin tùy chỉnh mới được dùng.',
+      absent: 'Chưa có',
+      allowed: 'Được phép: {{items}}',
+      denied: 'Bị từ chối: {{items}}',
+      options: '{{count}} lựa chọn',
+      inList: 'hiện trong danh sách',
+      newItem: '{{item}} (mới)',
       colSetting: 'Cài đặt',
       colNow: 'Hiện tại',
       colFile: 'Trong tệp',
@@ -368,7 +380,7 @@ export const vi: Dictionary = {
     sectionBrand: 'Cài đặt của công ty',
     settingsFile: 'Tệp cài đặt',
     settingsFilePurpose:
-      'Sao chép cài đặt, nhóm hiện trong Cài đặt, phương thức đăng nhập và trường hồ sơ nhân viên của công ty ra tệp JSON, hoặc nhập từ tệp',
+      'Sao chép cài đặt, nhóm hiện trong Cài đặt, phương thức đăng nhập, trường hồ sơ nhân viên, phòng ban và vị trí của công ty ra tệp JSON, hoặc nhập từ tệp',
     settingsFileTitle: '{{name}} › Tệp cài đặt',
     settingsFileIntro:
       'Sao chép cài đặt của {{name}} sang công ty khác, hoặc nhập cài đặt của công ty khác vào đây, thay vì đặt từng mục.',
