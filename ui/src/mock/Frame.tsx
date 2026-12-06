@@ -1,4 +1,5 @@
 import type { Language, Width } from '@credo/shared';
+import { MantineThemeProvider } from '@mantine/core';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { MemoryRouter } from 'react-router';
@@ -20,7 +21,22 @@ type StageProps = {
   children: ReactNode;
 };
 
-type ViewportProps = Omit<StageProps, 'root' | 'path'> & { title: string; width: Width };
+type ViewportProps = Omit<StageProps, 'root' | 'path'> & {
+  title: string;
+  width: Width;
+  /** The least the frame stands: a page's own floor unless the host says a part may be as short as it is. */
+  floor?: number;
+  /** A dialog or a sheet drawn inside never locks the host page's scroll or takes its focus: the host draws many frames, each its own window. */
+  apart?: true;
+};
+
+/** What `apart` sets: a modal inside the frame leaves the host page's scroll and focus alone. */
+const APART = {
+  components: {
+    Modal: { defaultProps: { lockScroll: false, trapFocus: false } },
+    DrawerRoot: { defaultProps: { lockScroll: false, trapFocus: false } },
+  },
+};
 type Props = Omit<ViewportProps, 'test'> & { path?: string };
 
 /** Where a mock screen's router starts: the page the screens are drawn from. */
@@ -44,14 +60,14 @@ export function Stage({
   );
 }
 
-/** The least a frame stands, and where it starts before its screen has told its height. */
+/** The least a frame stands for a page, and where it starts before its screen has told its height. */
 const FLOOR = 320;
 
 /**
  * One page in its own window: an iframe is the only box whose width is the viewport's, so the
  * app's breakpoints answer to the frame's width, not the host's. The page is drawn into it
  * with the host's styles copied in, and the frame is as tall as the page, never shorter than
- * `FLOOR`: a screen that fills the viewport (the sign-in's centred card) is then centred in a
+ * `floor` (`FLOOR` unless the host gives another, as the gallery does for a part): a screen that fills the viewport (the sign-in's centred card) is then centred in a
  * frame that fits it, with no empty block above. It draws the look and the words and no router,
  * so a host that has one (the gallery's) reaches the page through the portal, and the mock's
  * `Frame` puts its own round the page.
@@ -63,10 +79,12 @@ export function Viewport({
   scheme,
   width,
   test,
+  floor = FLOOR,
+  apart,
   children,
 }: ViewportProps) {
   const [body, setBody] = useState<HTMLElement | null>(null);
-  const [height, setHeight] = useState(FLOOR);
+  const [height, setHeight] = useState(floor);
   const watcher = useRef<MutationObserver>(undefined);
   useEffect(() => () => watcher.current?.disconnect(), []);
 
@@ -88,12 +106,12 @@ export function Viewport({
         page.scrollTop,
         inner.documentElement.scrollTop,
       ];
-      frame.height = String(FLOOR);
+      frame.height = String(floor);
       const tall = inner.documentElement.scrollHeight;
       frame.height = was;
       page.scrollTop = kept;
       inner.documentElement.scrollTop = keptInside;
-      setHeight(Math.max(FLOOR, tall));
+      setHeight(Math.max(floor, tall));
     };
     watcher.current = new MutationObserver(fit);
     watcher.current.observe(inner.documentElement, {
@@ -129,7 +147,13 @@ export function Viewport({
             root={() => body.ownerDocument.documentElement}
             test={test}
           >
-            {children}
+            {apart ? (
+              <MantineThemeProvider inherit theme={APART}>
+                {children}
+              </MantineThemeProvider>
+            ) : (
+              children
+            )}
           </Providers>,
           body,
         )}
