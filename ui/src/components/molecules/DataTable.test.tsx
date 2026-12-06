@@ -65,6 +65,20 @@ describe('DataTable', () => {
     expect(document.querySelector('tfoot')).toBeNull();
   });
 
+  it('given a label the table is named for a reader, and with none it is unnamed', () => {
+    const { unmount } = draw(<DataTable columns={columns} rows={rows} label="Day figures" />);
+    expect(screen.getByRole('table', { name: 'Day figures' })).toBeTruthy();
+    unmount();
+
+    draw(<DataTable columns={columns} rows={rows} />);
+    expect(screen.getByRole('table').getAttribute('aria-label')).toBeNull();
+  });
+
+  it('the least width of a column with a control keeps each part of its heading, and room for the control', () => {
+    expect(leastWidth('Department · Position', true)).toBe(10 * 9 + 56);
+    expect(leastWidth('Department Position', false)).toBe(10 * 9 + 32);
+  });
+
   it('a one-line column keeps its heading and its cells on one line, and the others may wrap', () => {
     draw(
       <DataTable

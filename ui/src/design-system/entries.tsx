@@ -1000,9 +1000,9 @@ export const ENTRIES: Entry[] = [
     kind: KIND_OF_PAGE,
     name: 'The day sheet',
     description:
-      'The office’s day sheet, drawn from parts only: the day’s drivers each in a titled panel with what to bring back and the way into their day, one driver’s day with the cash field and the close asked once in its own block, and the closed day.',
+      'The office’s day sheet, drawn from parts only: the day’s drivers each in a titled panel with what to bring back and the way into their day, one driver’s day with the cash field and the close asked once in its own block, and the closed day; on a phone the head is the card and the delivered and the waiting are folded rows with their sums, the cash and the close open, a closed day’s figures read as fields.',
     props:
-      'PageHeader · PageShell · Panel · DataTable · StatusBadge · Fields · ActionRow · ActionButton · FormMessage',
+      'PageHeader · PageShell · Panel · SectionCard · GroupedList · DetailField · DataTable · StatusBadge · Fields · ActionRow · ActionButton · FormMessage',
     useWhen: [
       'You are about to build a page that gathers a day’s money by driver.',
       'You need a page that asks once before it closes something for good.',
@@ -1810,9 +1810,9 @@ export const ENTRIES: Entry[] = [
     name: 'DataTable',
     kind: 'Lists',
     description:
-      'A table of rows under headings, in a scrolling frame: numbers at the right, a one-line column (a phone number, a status) kept on one line, an optional total line in bold, every row lit under the pointer; a column may carry a control after its heading, its parts kept whole; given the way to read the widths kept and a way to keep them (`widths`, `onWidths`; the widths are read each time the table is drawn anew), each heading has a grip on its right edge that resizes the column, the page keeping them on this device only. It takes its words as props.',
+      'A table of rows under headings, in a scrolling frame: numbers at the right, a one-line column (a phone number, a status) kept on one line, an optional total line in bold, every row lit under the pointer; a column may carry a control after its heading, its parts kept whole; given the way to read the widths kept and a way to keep them (`widths`, `onWidths`; the widths are read each time the table is drawn anew), each heading has a grip on its right edge that resizes the column, the page keeping them on this device only; `label` names the table for a reader. It takes its words as props.',
     props:
-      'columns: Column[] · rows: Row[] · total?: ReactNode[] · widths?: () => Record<string, number> · onWidths?: (widths: Record<string, number>) => void',
+      'columns: Column[] · rows: Row[] · total?: ReactNode[] · widths?: () => Record<string, number> · onWidths?: (widths: Record<string, number>) => void · label?: string',
     useWhen: [
       'A page draws a table of its own: an order’s lines with their total, or a list whose name opens a page.',
     ],
