@@ -125,6 +125,10 @@ export const partName = (t: TFunction, part: FilePart): string =>
     ? `${t('settings.group.branding.name')}, ${t('settings.group.languages.name')}`
     : t(PART_WORDS[part]);
 
+/** A picture's name beside its part's: where the pictures that saved are listed. */
+export const pictureName = (t: TFunction, picture: PictureKind): string =>
+  itemName(t, 'pictures', picture);
+
 /** An item's name: a setting by its own word, any other by its part's name and its own. */
 function itemName(t: TFunction, part: FilePart, item: string): string {
   if (part === 'settings') return t(FIELD_WORDS[item as keyof TenantConfig]);
@@ -151,7 +155,9 @@ function problemLine(t: TFunction, problem: SettingsFileProblem | { kind: 'tooBi
     case 'version':
       return t('settings.file.version', { version: problem.version });
     case 'unknown':
-      return t('settings.file.unknown', { key: problem.key });
+      return problem.part === undefined
+        ? t('settings.file.unknown', { key: problem.key })
+        : t('settings.file.unknownIn', { part: partName(t, problem.part), key: problem.key });
     case 'methodsNone':
       return t('settings.file.methodsNone');
     case 'item':
@@ -169,6 +175,13 @@ function problemLine(t: TFunction, problem: SettingsFileProblem | { kind: 'tooBi
       });
     case 'fieldKey':
       return t('settings.file.fieldKey', { key: problem.key });
+    case 'storedTwice':
+      return t('settings.file.storedTwice', {
+        part: partName(t, problem.part),
+        name: problem.name,
+      });
+    case 'fieldsMost':
+      return t('settings.file.fieldsMost', { count: problem.count, max: problem.most });
     case 'missing':
       return t('settings.file.missing', { setting: itemName(t, problem.part, problem.setting) });
     case 'invalid': {

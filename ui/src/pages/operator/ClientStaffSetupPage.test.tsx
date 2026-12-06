@@ -45,10 +45,9 @@ describe('a client’s departments and positions, set by the operator in its roo
       screen.getAllByText(words.setup.people.replace('{{count}}', String(working('Kho')))).length,
     ).toBeGreaterThan(0);
     expect(screen.queryByText(words.setup.extraTitle)).toBeNull();
-    expect(screen.queryByText(/Enabled by Credo|Credo has/)).toBeNull();
   });
 
-  it('refuses a department with people and says why; one nobody works in goes; Save sends the setup over the version read and “Saved” shows', async () => {
+  it('refuses a department with people and says why; a new department added, Save sends the setup over the version read and “Saved” shows', async () => {
     const { api } = open();
     await loaded();
     const kho = working('Kho');

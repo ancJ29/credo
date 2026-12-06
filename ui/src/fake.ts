@@ -1148,10 +1148,11 @@ export function createFakeApi({
       call(
         'saveConfig',
         () => {
+          // A moved version is a conflict before anything else, as the back end answers it.
+          if (readAt !== `v${version}`) return { kind: 'conflict' as const };
           // A group credo does not show the company is refused, as the back end refuses it.
           if (changesHiddenGroup(settingsShownOf(shownNow()), config, next))
             throw new ApiError(403);
-          if (readAt !== `v${version}`) return { kind: 'conflict' as const };
           // The back end trims the name and the description as the shared schema does.
           config = {
             ...structuredClone(next),

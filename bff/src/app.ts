@@ -469,8 +469,13 @@ export function buildApp({
       const key = recordKeys.tenant(request.tenantId).config;
       const before = await readConfig(request.storage, codeOf(request));
       // A group credo does not show the company is not the company's to change, by its page or its API.
+      // Asked only over the version read: a moved version is the write's 409, which offers the newer settings.
       const shown = await shownGroupsOf(request.storage, request.tenantId);
-      if (before && changesHiddenGroup(shown, before.config, body.config))
+      if (
+        before &&
+        body.version === before.version &&
+        changesHiddenGroup(shown, before.config, body.config)
+      )
         throw new HttpError(403, 'Forbidden');
       const result = await request.storage.putRecord(key, body.config, body.version);
       if (result === 'moved') {

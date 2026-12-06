@@ -28,6 +28,14 @@ export function SettingsPage({ api, doc, onDoc, onSignedOut, onForbidden, apart 
     (group !== null && shown[group as ShownGroup] === false)
   )
     return <Navigate to={settingsAddress()} replace />;
+  // The Staff page keeps its own record: a 403 on its save reads the settings again too, so the page goes where the settings now say.
+  const staffApart = apart && {
+    ...apart,
+    onForbidden: () => {
+      apart.onForbidden();
+      void api.getConfig().then(onDoc, () => undefined);
+    },
+  };
   return (
     <SavedSettings
       calls={companyCalls(api)}
@@ -36,7 +44,7 @@ export function SettingsPage({ api, doc, onDoc, onSignedOut, onForbidden, apart 
       onDoc={onDoc}
       onSignedOut={onSignedOut}
       onForbidden={onForbidden}
-      apart={apart}
+      apart={staffApart}
       shown={shown}
     />
   );

@@ -5,6 +5,7 @@ import {
   type ClientSignInMethodsReply,
   type ConfigDoc,
   type ClientStaffSetupReply,
+  MAX_CUSTOM_FIELDS,
   mergeStaff,
   settingsFileOf,
   staffPartsOf,
@@ -263,12 +264,46 @@ describe('a client’s settings as a file, for the operator', () => {
       ).toEqual([
         file.colour.replace('{{setting}}', words.settings.colourBrand),
         file.languages.replace('{{setting}}', words.settings.languages),
-        file.unknown.replace('{{key}}', 'logo'),
+        file.unknownIn
+          .replace(
+            '{{part}}',
+            `${words.settings.group.branding.name}, ${words.settings.group.languages.name}`,
+          )
+          .replace('{{key}}', 'logo'),
         file.methodsNone,
         file.twice.replace('{{part}}', words.setup.departments).replace('{{name}}', 'Kho'),
         file.picture.replace('{{picture}}', words.settings.logo),
       ]);
       expect(screen.queryByRole('table')).toBeNull();
+    });
+
+    it('names a key beside the parts as no setting, and a key inside a part by its part', async () => {
+      open();
+
+      await choose(
+        textFile(
+          JSON.stringify({ format: 'credo-settings', version: 2, company: DEMO_CODE, banner: 1 }),
+        ),
+      );
+
+      expect(await screen.findByText(file.unknown.replace('{{key}}', 'banner'))).toBeTruthy();
+
+      await choose(
+        textFile(
+          JSON.stringify({
+            format: 'credo-settings',
+            version: 2,
+            company: DEMO_CODE,
+            pictures: { banner: null },
+          }),
+        ),
+      );
+
+      expect(
+        await screen.findByText(
+          file.unknownIn.replace('{{part}}', words.settings.pictures).replace('{{key}}', 'banner'),
+        ),
+      ).toBeTruthy();
     });
 
     it('names a setting left out, a rule of each kind and the formatted name’s bound', async () => {
@@ -865,7 +900,14 @@ describe('a client’s settings as a file, for the operator', () => {
         release(await api.getClientSettings('hoa-sen'));
 
         await waitFor(() => expect(screen.getAllByRole('row').length).toBeGreaterThan(1));
-        expect(screen.queryByText(words.settings.logo)).toBeNull();
+        // The late read of the first file's client would draw this problem line; the newer choice drops it.
+        expect(
+          screen.queryByText(
+            file.pictureGone
+              .replace('{{picture}}', words.settings.logo)
+              .replace('{{company}}', 'slow-co'),
+          ),
+        ).toBeNull();
       });
 
       it('A 400 at the copy stops there as the server’s refusal, reads the clients again and names the picture that is gone; the file is kept', async () => {
@@ -895,7 +937,7 @@ describe('a client’s settings as a file, for the operator', () => {
         ).toBeTruthy();
       });
 
-      it('A conflict at a copy stops there, saying the pictures were not saved; the pictures come after the settings and before the staff setup', async () => {
+      it('A conflict at a copy stops there, saying the pictures were not saved, and sends nothing after them', async () => {
         const { api } = open({
           override: (spied, original) => {
             spied.copyClientPicture.mockImplementationOnce(async (code, kind, from, version) => {
@@ -909,7 +951,11 @@ describe('a client’s settings as a file, for the operator', () => {
         await choose(
           textFile(
             settingsFileOf(
-              { settings: { ...DEMO_CONFIG, name: 'Hoa Sen Mới' }, pictures: { logo: address } },
+              {
+                settings: { ...DEMO_CONFIG, name: 'Hoa Sen Mới' },
+                pictures: { logo: address },
+                departments: [{ name: 'Xe', permissions: {} }],
+              },
               'hoa-sen',
             ),
           ),
@@ -924,6 +970,80 @@ describe('a client’s settings as a file, for the operator', () => {
           ),
         ).toBeTruthy();
         expect(api.setClientSettings).toHaveBeenCalledOnce();
+        expect(api.setClientStaffSetup).not.toHaveBeenCalled();
+      });
+
+      it('The pictures are copied after the settings and before the staff setup', async () => {
+        const { api } = open();
+        await screen.findByRole('heading', { level: 2 });
+        const { address } = await hoaSenLogo(api);
+        await choose(
+          textFile(
+            settingsFileOf(
+              {
+                settings: { ...DEMO_CONFIG, name: 'Hoa Sen Mới' },
+                pictures: { logo: address },
+                departments: [{ name: 'Xe', permissions: {} }],
+              },
+              'hoa-sen',
+            ),
+          ),
+        );
+        await screen.findByTestId('save-bar');
+
+        await userEvent.click(save());
+
+        expect(await screen.findByText(words.settings.savedMark)).toBeTruthy();
+        const at = (call: { mock: { invocationCallOrder: number[] } }) =>
+          call.mock.invocationCallOrder[0];
+        expect(at(api.setClientSettings)).toBeLessThan(at(api.copyClientPicture));
+        expect(at(api.copyClientPicture)).toBeLessThan(at(api.setClientStaffSetup));
+      });
+
+      it('A stop at the second copy names the first picture as saved, not the pictures as a whole, and the table no longer shows it', async () => {
+        let copies = 0;
+        const { api } = open({
+          override: (spied, original) => {
+            spied.copyClientPicture.mockImplementation((code, kind, from, version) =>
+              ++copies === 1
+                ? original.copyClientPicture(code, kind, from, version)
+                : Promise.resolve({ kind: 'conflict' as const, doc: null }),
+            );
+          },
+        });
+        await screen.findByRole('heading', { level: 2 });
+        const { address } = await hoaSenLogo(api);
+        const icon = await api.getClientSettings('hoa-sen');
+        const made = await api.setClientPicture(
+          'hoa-sen',
+          'tab-icon',
+          png,
+          icon.pictures['tab-icon']?.version || null,
+        );
+        const iconAddress = pictureAddress(
+          'hoa-sen',
+          'tab-icon',
+          made.kind === 'saved' ? made.doc.pictures['tab-icon']!.version : '',
+        );
+        await choose(
+          textFile(
+            settingsFileOf({ pictures: { logo: address, 'tab-icon': iconAddress } }, 'hoa-sen'),
+          ),
+        );
+        await screen.findByTestId('save-bar');
+
+        await userEvent.click(save());
+
+        expect(
+          await screen.findByText(
+            `${file.savedParts.replace('{{saved}}', `${words.settings.pictures} › ${words.settings.logo}`)} ${file.stoppedConflict.replace('{{part}}', words.settings.pictures)}`,
+          ),
+        ).toBeTruthy();
+        const cells = within(await screen.findByRole('table'))
+          .getAllByRole('cell')
+          .map((cell) => cell.textContent);
+        expect(cells).toContain(words.settings.tabIcon);
+        expect(cells).not.toContain(words.settings.logo);
       });
     });
 
@@ -1344,6 +1464,90 @@ describe('a client’s settings as a file, for the operator', () => {
         file.fieldKey.replace('{{key}}', 'startDate'),
       ]);
       expect(bar()).toBeNull();
+    });
+
+    /** The staff setup read with the setup changed, as the page first reads it. */
+    const holding = (
+      change: (setup: ClientStaffSetupReply['setup']) => ClientStaffSetupReply['setup'],
+    ) =>
+      open({
+        override: (spied, original) => {
+          spied.getClientStaffSetup.mockImplementation(async (code) => {
+            const read = await original.getClientStaffSetup(code);
+            return { ...read, setup: change(read.setup) };
+          });
+        },
+      });
+    const twiceKho = (setup: ClientStaffSetupReply['setup']) => ({
+      ...setup,
+      departments: [
+        ...setup.departments,
+        { id: crypto.randomUUID(), name: 'Kho', permissions: {}, extra: {} },
+      ],
+    });
+    const ownFields = (count: number) => (setup: ClientStaffSetupReply['setup']) => ({
+      ...setup,
+      customFields: Array.from({ length: count }, (_, at) => ({ ...SIZE, key: `own${at}` })),
+    });
+
+    it('A file whose unit matches a name the client holds twice is refused before Save, naming the part and the name; a name it does not carry is not', async () => {
+      holding(twiceKho);
+      await screen.findByRole('heading', { level: 2 });
+
+      await choose(
+        textFile(
+          settingsFileOf(
+            { departments: [{ name: 'Kho', permissions: { 'orders.canView': true } }] },
+            DEMO_CODE,
+          ),
+        ),
+      );
+
+      expect(
+        await screen.findByText(
+          file.storedTwice.replace('{{part}}', words.setup.departments).replace('{{name}}', 'Kho'),
+        ),
+      ).toBeTruthy();
+      expect(screen.queryByRole('table')).toBeNull();
+      expect(bar()).toBeNull();
+
+      await choose(
+        textFile(settingsFileOf({ departments: [{ name: 'Xe', permissions: {} }] }, DEMO_CODE)),
+      );
+
+      expect(await screen.findByRole('table')).toBeTruthy();
+      expect(screen.queryByText(file.problems)).toBeNull();
+    });
+
+    it('A file whose own fields, added to the client’s, pass the most a save takes is refused before Save, naming the count and the most; up to the most passes', async () => {
+      holding(ownFields(20));
+      await screen.findByRole('heading', { level: 2 });
+      const more = (count: number, from: number) =>
+        textFile(
+          settingsFileOf(
+            {
+              customFields: Array.from({ length: count }, (_, at) => ({
+                ...SIZE,
+                key: `new${from + at}`,
+              })),
+            },
+            DEMO_CODE,
+          ),
+        );
+
+      await choose(more(15, 0));
+
+      expect(
+        await screen.findByText(
+          file.fieldsMost.replace('{{count}}', '35').replace('{{max}}', String(MAX_CUSTOM_FIELDS)),
+        ),
+      ).toBeTruthy();
+      expect(bar()).toBeNull();
+
+      await choose(more(10, 0));
+
+      expect(await screen.findByTestId('save-bar')).toBeTruthy();
+      expect(screen.queryByText(file.problems)).toBeNull();
     });
 
     it('A part that is no object is told as a whole, and a stop whose re-read fails still says what stopped', async () => {

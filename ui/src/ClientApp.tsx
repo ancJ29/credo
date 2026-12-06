@@ -9,6 +9,7 @@ import {
   type OptionsReply,
   manifestAddress,
   parseQr,
+  settingsShownOf,
   type SessionReply,
   type UserView,
 } from '@credo/shared';
@@ -368,6 +369,7 @@ function ClientAppBody({
   }
 
   const { config, pictures } = doc;
+  const staffSetupShown = settingsShownOf(doc.shown).staff;
   /** What every screen draws of the company: the settings, with its pictures as addresses. */
   const brand: Brand = {
     ...config,
@@ -469,6 +471,7 @@ function ClientAppBody({
     user: who,
     onSignedOut: signedOut,
     onForbidden: () => void readAgain(),
+    staffSetupShown,
     today,
     shrink,
     lists: device.listKeep(who.name),

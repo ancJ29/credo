@@ -153,7 +153,7 @@ describe('what credo’s operator chooses a company’s Settings shows', () => {
     await userEvent.click(await staff());
     await userEvent.click(save());
 
-    expect(await screen.findByText(words.operator.methodsConflict)).toBeTruthy();
+    expect(await screen.findByText(words.operator.shownConflict)).toBeTruthy();
     expect((await branding()).checked).toBe(false);
     expect((await staff()).checked).toBe(true);
     expect(bar()).toBeNull();
@@ -164,11 +164,11 @@ describe('what credo’s operator chooses a company’s Settings shows', () => {
     await userEvent.click(await staff());
     await userEvent.click(save());
 
-    expect(await screen.findByText(words.operator.methodsFailed)).toBeTruthy();
+    expect(await screen.findByText(words.operator.shownFailed)).toBeTruthy();
     expect((await staff()).checked).toBe(false);
 
     await userEvent.click(within(bar()!).getByRole('button', { name: words.settings.undo }));
-    expect(screen.queryByText(words.operator.methodsFailed)).toBeNull();
+    expect(screen.queryByText(words.operator.shownFailed)).toBeNull();
   });
 
   it('A 401 on the save opens the prompt over the page, the ticks kept', async () => {

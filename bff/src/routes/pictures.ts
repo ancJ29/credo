@@ -37,6 +37,13 @@ const POLICY = "default-src 'none'; style-src 'unsafe-inline'; sandbox";
 /** A year, at the tag the picture is at: a new picture is a new address. */
 const FOR_A_YEAR = 'public, max-age=31536000, immutable';
 
+/** A stored picture record's picture as the record holds it; one that does not parse is a fault of the back end, named by its kind and never by its key. The read of the company's own route and of the operator's copy. */
+export function storedPictureOf(data: unknown) {
+  const stored = storedPictureSchema.safeParse(data);
+  if (!stored.success) throw new Error('a picture record does not parse');
+  return stored.data;
+}
+
 /**
  * One picture's save or removal, the steps after the caller's check, for the company's own route
  * and the operator's: the kind (404 if unknown), the body (400), the picture's own check (an icon
@@ -104,9 +111,7 @@ export function registerPictureRoutes(app: FastifyInstance, deps: PictureDeps) {
         .header('cache-control', 'no-cache')
         .send(Buffer.from(drawn));
     }
-    const stored = storedPictureSchema.safeParse(found.data);
-    // A fault of the back end, named by its kind and never by its key.
-    if (!stored.success) throw new Error('a picture record does not parse');
+    const stored = { data: storedPictureOf(found.data) };
     // The phone-app icon's 192-pixel size is asked by `size`; any other kind has the one picture.
     const shown = small && stored.data.small ? stored.data.small : stored.data.picture;
     const image = imageDataUrl(shown)!;

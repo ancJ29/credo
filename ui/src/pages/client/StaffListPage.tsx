@@ -828,7 +828,7 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
         </Group>
       }
       hint={
-        user.root
+        user.root && page.staffSetupShown !== false
           ? {
               text: t('staff.emptyHint'),
               link: t('staff.emptyHintLink'),

@@ -69,8 +69,8 @@ function ShownForm({ api, client, first, onSignedOut }: FormProps) {
         outcome === null
           ? undefined
           : outcome.kind === 'conflict'
-            ? { kind: 'warning', text: t('operator.methodsConflict') }
-            : { kind: 'error', text: t('operator.methodsFailed') }
+            ? { kind: 'warning', text: t('operator.shownConflict') }
+            : { kind: 'error', text: t('operator.shownFailed') }
       }
       changed={changed}
       busy={busy}

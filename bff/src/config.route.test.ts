@@ -459,6 +459,26 @@ describe('A change to a group the company is not shown is refused, whoever sends
     expect(configDocSchema.parse(saved.json()).config.languages).toEqual(['en']);
   });
 
+  it('answers 409, not 403, where the version moved since the page read it: the hidden group changed meanwhile, the save is of a group shown', async () => {
+    const t = await hidden({ branding: false });
+    // The operator renames the company (a hidden group) after the root's page read the settings.
+    expect(
+      await t.client.putRecord(
+        t.keys.config,
+        { ...company, name: 'Renamed by credo' },
+        t.first.version,
+      ),
+    ).not.toBe('moved');
+
+    const answer = await t.save(
+      { ...company, languages: ['en'], defaultLanguage: 'en' },
+      t.first.version,
+    );
+
+    expect(answer.statusCode).toBe(409);
+    expect(conflictReplySchema.parse(answer.json()).current?.config.name).toBe('Renamed by credo');
+  });
+
   it('refuses a changed language while Languages is hidden, and still serves everything to read', async () => {
     const t = await hidden({ languages: false });
 
