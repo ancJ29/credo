@@ -1322,6 +1322,7 @@ export const vi: Dictionary = {
     saveDraft: 'Lưu nháp',
     priceMoved: 'Đơn giá đã đổi thành {{price}}. Khi lưu sẽ áp dụng giá mới.',
     saveFailed: 'Không thể lưu đơn hàng. Dữ liệu đã nhập được giữ nguyên; vui lòng thử lại.',
+    saveForbidden: 'Không thể lưu: bạn không có quyền chỉnh sửa đơn hàng.',
     stepFailed: 'Thao tác chưa thành công. Vui lòng thử lại.',
     conflict: 'Đơn hàng đã được cập nhật từ phiên khác. Thay đổi của bạn chưa được lưu.',
     showTheirs: 'Xem bản cập nhật mới',

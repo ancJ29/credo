@@ -376,7 +376,6 @@ const RAW_DRAWN: Record<string, RawCounts> = {
   'parts/CopyAge.tsx': { 'an ActionIcon': 1 }, // open item 704: no piece cut yet
   'pages/operator/ServicesPage.tsx': { 'a Badge': 2 }, // open item 704: no piece cut yet
   'parts/ListTable.tsx': { 'a Table': 1 }, // open item 704: no piece cut yet
-  'pages/client/OrderPage.tsx': { 'a Table': 1 }, // round 7's order piece (the draft's table)
   'pages/client/OrdersPage.tsx': { 'a Table': 1 }, // open item 704: no piece cut yet
   'pages/client/ImportPage.tsx': { 'a Table': 2 }, // open item 704: no piece cut yet
   'pages/client/ListImportPage.tsx': { 'a Table': 2 }, // open item 704: no piece cut yet

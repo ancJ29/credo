@@ -35,19 +35,26 @@ export function CustomerBlock({ customer }: { customer: DeliveryRequest['custome
   );
 }
 
+/** The five headings of a record's goods, in the language drawn. */
+export function useLineHeadings() {
+  const { t } = useTranslation();
+  return {
+    product: t('orders.product'),
+    unit: t('orders.unit'),
+    price: t('orders.price'),
+    quantity: t('orders.quantity'),
+    amount: t('orders.amount'),
+  };
+}
+
 /** The lines as they were saved, with the total under them: a table from 768, plain rows on a phone. */
 export function LinesTable({ lines, total }: { lines: readonly OrderLine[]; total: number }) {
   const { t, i18n } = useTranslation();
   const money = useMoney();
+  const headings = useLineHeadings();
   return (
     <RecordLines
-      headings={{
-        product: t('orders.product'),
-        unit: t('orders.unit'),
-        price: t('orders.price'),
-        quantity: t('orders.quantity'),
-        amount: t('orders.amount'),
-      }}
+      headings={headings}
       lines={lines.map((line) => ({
         key: line.productId,
         name: `${line.code} · ${line.name}`,
