@@ -28,7 +28,7 @@ export function useSampleLines(): { lines: RecordLine[]; total: number } {
 }
 
 /** A record's goods drawn by the part itself, with the sample's lines. */
-export function RecordLinesSample() {
+function RecordLinesSample() {
   const { t } = useTranslation();
   const money = useMoney();
   const { lines, total } = useSampleLines();
