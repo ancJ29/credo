@@ -341,7 +341,7 @@ describe('a new order', () => {
     await heading(orderTitle(sentToday.number));
     expect(screen.getByText('Tên cũ')).toBeTruthy();
     expect(rows()[1]?.[2]).toBe('1');
-    expect(rows().at(-1)).toEqual([words.orders.total, money(sentToday.total)]);
+    expect(rows().at(-1)).toEqual(['', '', '', words.orders.total, money(sentToday.total)]);
   });
 
   it('An order is saved as a draft and changed again, or confirmed; once confirmed it is not changed', async () => {

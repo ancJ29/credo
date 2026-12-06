@@ -18,7 +18,7 @@ import type { OrderResult } from '../../api';
 import { DetailColumns } from '../../parts/DetailCards';
 
 import { shownDay } from '../../day';
-import { numberOf, priceOf } from '../../number';
+import { numberOf, priceOf, useMoney } from '../../number';
 import { Loaded } from '../../frame/Loaded';
 import {
   CancelPanel,
@@ -26,7 +26,6 @@ import {
   LinesTable,
   OutcomeAlert,
   SendPanel,
-  useMoney,
 } from '../../parts/OrderParts';
 import { useCopy } from '../../copies';
 import { type PageProps, useLoad } from '../../page';

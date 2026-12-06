@@ -382,7 +382,7 @@ const RAW_DRAWN: Record<string, RawCounts> = {
   'pages/client/ListImportPage.tsx': { 'a Table': 2 },
   'pages/MorePage.tsx': { 'a bordered Paper': 3 },
   'pages/client/DriverDayPage.tsx': { 'a bordered Paper': 1, 'a Table': 2 },
-  'parts/OrderParts.tsx': { 'a bordered Paper': 3, 'a Table': 1 },
+  'parts/OrderParts.tsx': { 'a bordered Paper': 3 },
   'pages/client/MyDeliveryPage.tsx': { 'a bordered Paper': 1 },
   'pages/client/DeliveryPage.tsx': { 'a bordered Paper': 1 },
   'pages/client/DeliveriesPage.tsx': { 'a bordered Paper': 1, 'a Table': 1 },

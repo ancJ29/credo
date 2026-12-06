@@ -59,7 +59,9 @@ import { Panel } from '../components/organisms/Panel';
 import { shownDay } from '../day';
 import { LANGUAGE_NAMES } from '../i18n';
 import { LISTS } from '../listSheet';
-import { numberOf, priceOf } from '../number';
+import { priceOf, useMoney } from '../number';
+import { RecordLines } from '../components/organisms/RecordLines';
+import { useSampleLines } from './LinesStates';
 import { ListTable } from '../parts/ListTable';
 import { PasskeyList } from '../parts/PasskeyList';
 import { BrandingPreview } from '../parts/BrandingPreview';
@@ -145,6 +147,8 @@ function Request({ step }: { step: Step }) {
   const language = useLanguage();
   const words = SAMPLES[language];
   const total = totalOf(language);
+  const money = useMoney();
+  const sample = useSampleLines();
   const state: Status =
     step === 'delivered' ? 'delivered' : step === 'cancelled' ? 'cancelled' : 'waiting';
   return (
@@ -171,24 +175,16 @@ function Request({ step }: { step: Step }) {
             <Text>{t('orders.address', { address: words.shopAddress })}</Text>
           </Stack>
         </Panel>
-        <DataTable
-          columns={[
-            { heading: t('orders.product') },
-            { heading: t('orders.quantity'), number: true },
-            { heading: t('orders.amount'), number: true },
-          ]}
-          rows={words.lines.map((line) => ({
-            key: line.name,
-            cells: [line.name, numberOf(line.quantity, language), priceOf(line.amount, language)],
-          }))}
-          total={[
-            t('orders.total'),
-            numberOf(
-              words.lines.reduce((sum, line) => sum + line.quantity, 0),
-              language,
-            ),
-            priceOf(total, language),
-          ]}
+        <RecordLines
+          headings={{
+            product: t('orders.product'),
+            unit: t('orders.unit'),
+            price: t('orders.price'),
+            quantity: t('orders.quantity'),
+            amount: t('orders.amount'),
+          }}
+          lines={sample.lines}
+          total={{ label: t('orders.total'), amount: money(sample.total) }}
         />
         <Text fw={WEIGHTS.title} size="lg">
           {t('orders.collect', { total: t('orders.money', { amount: priceOf(total, language) }) })}

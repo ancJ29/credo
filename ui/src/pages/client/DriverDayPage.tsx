@@ -18,7 +18,7 @@ import { GroupedList } from '../../components/molecules/GroupedList';
 import { usePhone } from '../../usePhone';
 import { shownDay } from '../../day';
 import { Loaded } from '../../frame/Loaded';
-import { useMoney } from '../../parts/OrderParts';
+import { useMoney } from '../../number';
 import { type PageProps, refusal, useLoad } from '../../page';
 import { useGapText } from '../../ReconcileParts';
 import { TYPE, WEIGHTS } from '../../design-system/tokens';

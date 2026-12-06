@@ -1281,6 +1281,7 @@ export const en = {
     noLines: 'No items added yet. Select a product and quantity to add to the order.',
     remove: 'Remove',
     removeLine: 'Remove {{name}}',
+    lineEach: '{{quantity}} {{unit}} × {{price}}',
     saveDraft: 'Save draft',
     priceMoved: 'Price updated to {{price}}. Saving will apply the current price.',
     saveFailed: "Couldn't save order. Your inputs have been kept; please try again.",

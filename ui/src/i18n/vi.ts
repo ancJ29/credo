@@ -1278,6 +1278,7 @@ export const vi: Dictionary = {
     noLines: 'Chưa có sản phẩm nào. Chọn sản phẩm và số lượng để thêm vào đơn.',
     remove: 'Xóa',
     removeLine: 'Xóa {{name}}',
+    lineEach: '{{quantity}} {{unit}} × {{price}}',
     saveDraft: 'Lưu nháp',
     priceMoved: 'Đơn giá đã đổi thành {{price}}. Khi lưu sẽ áp dụng giá mới.',
     saveFailed: 'Không thể lưu đơn hàng. Dữ liệu đã nhập được giữ nguyên; vui lòng thử lại.',

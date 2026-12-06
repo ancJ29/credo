@@ -93,6 +93,7 @@ import {
 } from './Pages';
 import { TicksPageStates } from './TicksPageStates';
 import { PagerStates } from './PagerStates';
+import { LinesStates } from './LinesStates';
 import {
   FilterDrawerStates,
   GroupedListStates,
@@ -1795,6 +1796,21 @@ export const ENTRIES: Entry[] = [
     ],
     instead: 'ListTable',
     states: DataTableStates,
+  },
+  {
+    group: 'Organisms',
+    name: 'RecordLines',
+    kind: 'Lists',
+    description:
+      'A record’s goods read whole: from 768 a table under its headings, the three numbers at the right and the total’s label in the quantity column beside its amount, in bold; on a phone one ruled list edge to edge, each row the name over its grey `each` line with the `sum` at its end, the total last in bold, a long name wrapping, never cut. It takes its words as props.',
+    props: 'headings: Headings · lines: RecordLine[] · total: Total',
+    useWhen: ['An order or a request is read: its goods, line by line, with the total last.'],
+    dontUseWhen: [
+      'A list whose name opens a page: that is DataTable’s.',
+      'The lines of an order being edited: that is the order page’s own table.',
+    ],
+    instead: 'DataTable',
+    states: LinesStates,
   },
   {
     group: 'Molecules',
