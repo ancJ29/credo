@@ -1,6 +1,6 @@
 import { addDays, TOTAL_MAX } from '@credo/shared';
 import { DEMO_DELIVERIES, DEMO_TODAY } from '@credo/shared/demo';
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { openApp, person } from '../../../tests/open';
@@ -452,5 +452,44 @@ describe('a driver’s day on a phone', () => {
     openApp(dayOf(NAM, YESTERDAY), { as: LAN });
     expect(await heading(words.reconcile.closedTitle, 3)).toBeTruthy();
     expect(screen.getByRole('table', { name: words.reconcile.closedTitle })).toBeTruthy();
+  });
+
+  it('On a phone a request’s row opens that request', async () => {
+    atWidth('phone');
+    openApp(dayOf(TUNG), { as: LAN });
+    const delivered = DEMO_DELIVERIES.find(
+      (one) => one.day === DEMO_TODAY && one.driver.id === TUNG.id && one.state === 'delivered',
+    )!;
+
+    await userEvent.click(
+      await screen.findByRole('button', {
+        name: `${delivered.number} · ${delivered.customer.name}`,
+      }),
+    );
+
+    expect(
+      await heading(words.orders.requestTitle.replace('{{number}}', delivered.number)),
+    ).toBeTruthy();
+  });
+
+  it('a pull from the top reads the day again and keeps it drawn, with the mark meanwhile', async () => {
+    atWidth('phone');
+    const drawn = openApp(dayOf(TUNG), { as: LAN });
+    expect(await heading(words.reconcile.deliveredTitle, 3)).toBeTruthy();
+    const before = drawn.api.listDeliveries.mock.calls.length;
+
+    fireEvent.touchStart(document, { touches: [{ clientY: 100 }] });
+    fireEvent.touchMove(document, { touches: [{ clientY: 300 }] });
+    expect(screen.getByRole('status', { name: words.common.copyRefresh })).toBeTruthy();
+    fireEvent.touchEnd(document);
+
+    await waitFor(() => expect(drawn.api.listDeliveries.mock.calls.length).toBe(before + 1));
+    // the day stayed drawn through the read
+    expect(
+      screen.getByRole('heading', { level: 3, name: words.reconcile.deliveredTitle }),
+    ).toBeTruthy();
+    await waitFor(() =>
+      expect(screen.queryByRole('status', { name: words.common.copyRefresh })).toBeNull(),
+    );
   });
 });

@@ -9,10 +9,11 @@ import {
   tenantConfigSchema,
 } from '@credo/shared';
 import { describe, expect, it } from 'vitest';
-import { applyAll, applyCopy } from './apply';
+import { applyCopy } from './apply';
 import { companyLogo } from './company';
 import { addDays } from './days';
 import { writeLedger } from './ledger';
+import { allCopies } from './mapping';
 import {
   A1,
   A2,
@@ -45,7 +46,9 @@ describe('which clients are touched', () => {
     const usedBefore = JSON.stringify(await everything(storage, A1.code));
     const lines: string[] = [];
 
-    const reports = await applyAll(storage, TODAY, (line) => lines.push(line));
+    const reports = await Promise.all(
+      allCopies().map((copy) => applyCopy(storage, copy, TODAY, (line) => lines.push(line))),
+    );
 
     expect(reports).toHaveLength(6);
     const byCode = Object.fromEntries(reports.map((r) => [r.code, r.status]));
@@ -242,16 +245,5 @@ describe('which clients are touched', () => {
     expect(report.status).toBe('refused');
     expect(report.note).toContain('the ledger names client C, the mapping A');
     expect(JSON.stringify(await everything(storage, A1.code))).toBe(before);
-  });
-
-  it('applyAll with a partner reaches that partner’s copies alone', async () => {
-    const storage = await fresh();
-    await make(storage, A1);
-    await make(storage, B1);
-    const reports = await applyAll(storage, TODAY, () => undefined, 'p1');
-    expect(reports.map((r) => [r.code, r.status]).sort()).toEqual([
-      [B1.code, 'ok'],
-      [A1.code, 'ok'],
-    ]);
   });
 });

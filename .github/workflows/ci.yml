@@ -27,7 +27,6 @@ on:
       - "eslint.config.js"
       - "knip.json"
       - ".github/workflows/ci.yml"
-      - ".github/workflows/seed.yml"
   pull_request:
     paths:
       - "services/c-storage/**"
@@ -48,7 +47,6 @@ on:
       - "eslint.config.js"
       - "knip.json"
       - ".github/workflows/ci.yml"
-      - ".github/workflows/seed.yml"
   workflow_dispatch:
 
 permissions:

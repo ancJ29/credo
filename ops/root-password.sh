@@ -13,7 +13,7 @@
 # Until the first write a stop is a refusal, "== refused: <why>" and exit 2; from the write on, "error:"
 # and exit 1, and the lines above name the roots set and the roots not reached (which keep their
 # password; the same run again ends in the same state). By hand, from a terminal, in a worktree at
-# main with pnpm install done; not during the seed's run (docs/plans/2026-11-02-ridge-root-password.md).
+# main with pnpm install done (docs/plans/2026-11-02-ridge-root-password.md).
 # Expected length: about a minute, plus the typing.
 set -euo pipefail
 
@@ -29,7 +29,7 @@ shift
 CODES=("$@")
 STEPS=5
 # Neither the local stack's port (3181), the check's (3191), the tunnel's (3192), the deploy's
-# (3193), the operator's (3194), the seed's (3195), the demo remake's (3197) nor the key script's (3198).
+# (3193), the operator's (3194), the demo remake's (3197) nor the key script's (3198).
 LOCAL_PORT=${ROOT_PASSWORD_LOCAL_PORT:-3196}
 
 # A stop before the first write is a refusal (walk/run.sh's form), lib.sh's guards included: they call

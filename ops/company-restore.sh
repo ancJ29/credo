@@ -27,7 +27,7 @@ ENVNAME=$1
 CODE=$2
 STEPS=8
 # Neither the local stack's port (3181), the check's (3191), the tunnel's (3192), the deploy's (3193), the
-# operator's (3194), the seed's (3195), the root password's (3196) nor the demo remake's (3197).
+# operator's (3194), the root password's (3196) nor the demo remake's (3197).
 LIVE_PORT=${COMPANY_RESTORE_LIVE_PORT:-3198}
 RESTORED_PORT=${COMPANY_RESTORE_RESTORED_PORT:-3199}
 # The second c-storage's port on the box's loopback, and the most seconds it may live: it ends by itself.
