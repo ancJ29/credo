@@ -605,9 +605,9 @@ describe('Settings › Staff, hidden by credo while the page is open', () => {
     let refused = false;
     const { api } = openApp(PATH, {
       override: (spied, original) => {
-        spied.saveStaffSetup.mockImplementation(async () => {
+        spied.saveStaffSetup.mockImplementation(() => {
           refused = true;
-          throw new ApiError(403);
+          return Promise.reject(new ApiError(403));
         });
         spied.getConfig.mockImplementation(() =>
           refused ? read(() => original.getConfig()) : original.getConfig(),

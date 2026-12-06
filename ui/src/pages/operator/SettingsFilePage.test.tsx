@@ -277,6 +277,35 @@ describe('a client’s settings as a file, for the operator', () => {
       expect(screen.queryByRole('table')).toBeNull();
     });
 
+    it('names a key beside the parts as no setting, and a key inside a part by its part', async () => {
+      open();
+
+      await choose(
+        textFile(
+          JSON.stringify({ format: 'credo-settings', version: 2, company: DEMO_CODE, banner: 1 }),
+        ),
+      );
+
+      expect(await screen.findByText(file.unknown.replace('{{key}}', 'banner'))).toBeTruthy();
+
+      await choose(
+        textFile(
+          JSON.stringify({
+            format: 'credo-settings',
+            version: 2,
+            company: DEMO_CODE,
+            pictures: { banner: null },
+          }),
+        ),
+      );
+
+      expect(
+        await screen.findByText(
+          file.unknownIn.replace('{{part}}', words.settings.pictures).replace('{{key}}', 'banner'),
+        ),
+      ).toBeTruthy();
+    });
+
     it('names a setting left out, a rule of each kind and the formatted name’s bound', async () => {
       open();
       const wrong = {

@@ -476,7 +476,7 @@ describe('A change to a group the company is not shown is refused, whoever sends
     );
 
     expect(answer.statusCode).toBe(409);
-    expect(answer.json().current.config.name).toBe('Renamed by credo');
+    expect(conflictReplySchema.parse(answer.json()).current?.config.name).toBe('Renamed by credo');
   });
 
   it('refuses a changed language while Languages is hidden, and still serves everything to read', async () => {

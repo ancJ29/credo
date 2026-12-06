@@ -176,7 +176,10 @@ function problemLine(t: TFunction, problem: SettingsFileProblem | { kind: 'tooBi
     case 'fieldKey':
       return t('settings.file.fieldKey', { key: problem.key });
     case 'storedTwice':
-      return t('settings.file.storedTwice', { part: partName(t, problem.part), name: problem.name });
+      return t('settings.file.storedTwice', {
+        part: partName(t, problem.part),
+        name: problem.name,
+      });
     case 'fieldsMost':
       return t('settings.file.fieldsMost', { count: problem.count, max: problem.most });
     case 'missing':

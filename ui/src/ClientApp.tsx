@@ -369,6 +369,7 @@ function ClientAppBody({
   }
 
   const { config, pictures } = doc;
+  const staffSetupShown = settingsShownOf(doc.shown).staff;
   /** What every screen draws of the company: the settings, with its pictures as addresses. */
   const brand: Brand = {
     ...config,
@@ -470,7 +471,7 @@ function ClientAppBody({
     user: who,
     onSignedOut: signedOut,
     onForbidden: () => void readAgain(),
-    staffSetupShown: doc ? settingsShownOf(doc.shown).staff : true,
+    staffSetupShown,
     today,
     shrink,
     lists: device.listKeep(who.name),
