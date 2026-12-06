@@ -110,6 +110,19 @@ describe('a client’s departments and positions, set by the operator in its roo
     expect(api.getClientStaffSetup).toHaveBeenCalledTimes(3);
   });
 
+  it('opens the sign-in prompt where the reload after a conflict finds the session ended', async () => {
+    const { api } = open(PATH, { cue: 'setClientStaffSetup:409' });
+    await loaded();
+    await user.type((await opened('Kho')).getByRole('textbox', { name: /^Name/ }), ' 2');
+    await user.click(save());
+    await screen.findByText(words.setup.conflict);
+    api.getClientStaffSetup.mockRejectedValueOnce(new ApiError(401));
+
+    await user.click(screen.getByRole('button', { name: words.setup.conflictReload }));
+
+    expect(await screen.findByRole('dialog', { name: words.passkey.endedTitle })).toBeTruthy();
+  });
+
   it('says a failure and a refusal and keeps what was typed, and a 401 opens the prompt', async () => {
     const { api } = open();
     await loaded();
