@@ -1273,7 +1273,6 @@ export const en = {
     total: 'Total amount',
     stateHeading: 'Status',
     driver: 'Driver',
-    phone: 'Phone: {{phone}}',
     address: 'Address: {{address}}',
     details: 'Order details',
     chooseCustomer: 'Select customer',
@@ -1346,7 +1345,6 @@ export const en = {
   myDeliveries: {
     forDay: 'Your assigned deliveries for {{day}}',
     none: 'No deliveries assigned for today.',
-    call: 'Call {{phone}}',
     cancelled: 'This delivery was cancelled by dispatch. Do not deliver.',
     done: 'Delivered successfully. Thank you!',
     photoField: 'Delivery photo proof',

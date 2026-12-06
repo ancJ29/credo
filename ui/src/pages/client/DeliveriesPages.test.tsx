@@ -141,14 +141,7 @@ describe('a delivery request opened', () => {
       `/orders/${waiting.order.day}/${waiting.order.id}`,
     );
     expect(screen.getByText(waiting.customer.name)).toBeTruthy();
-    expect(
-      screen.getByText(
-        words.orders.phone.replace(
-          '{{phone}}',
-          phoneShown(waiting.customer.extra['phone'] as string),
-        ),
-      ),
-    ).toBeTruthy();
+    expect(screen.getByText(phoneShown(waiting.customer.extra['phone'] as string))).toBeTruthy();
     expect(
       screen.getByText(
         words.orders.address.replace('{{address}}', waiting.customer.extra['address'] as string),
@@ -184,7 +177,9 @@ describe('a delivery request opened', () => {
       await heading(words.orders.requestTitle.replace('{{number}}', cancelled.number)),
     ).toBeTruthy();
     expect(screen.getByText(words.orders.state.cancelled)).toBeTruthy();
-    expect(screen.queryByText(starting(words.orders.phone.replace('{{phone}}', '')))).toBeNull();
+    expect(
+      screen.queryByRole('link', { name: starting(words.phone.call.replace('{{phone}}', '')) }),
+    ).toBeNull();
     expect(
       screen.queryByText(starting(words.orders.address.replace('{{address}}', ''))),
     ).toBeNull();

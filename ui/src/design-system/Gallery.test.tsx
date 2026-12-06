@@ -1029,7 +1029,7 @@ describe('Gallery', () => {
     );
     const phone = within(part().getByRole('figure', { name: 'A phone link' }));
     const call = phone.getByRole('link', {
-      name: words.myDeliveries.call.replace('{{phone}}', SAMPLES.vi.phone),
+      name: words.phone.call.replace('{{phone}}', SAMPLES.vi.phone),
     });
     expect(call.getAttribute('href')).toBe(`tel:${SAMPLES.vi.phone.replace(/\s/g, '')}`);
     const sentence = within(part().getByRole('figure', { name: 'A link in a sentence' }));
@@ -2930,7 +2930,7 @@ describe('Gallery', () => {
     expect(cards[0].textContent).toContain('GH-0001');
     expect(pressesOf(0)).toHaveLength(0);
     // 2. One request: the customer's call, the goods, the money in bold under them, one main press.
-    expect(at(1).getByRole('link', { name: 'Call 0901 234 567' }).getAttribute('href')).toBe(
+    expect(at(1).getByRole('link', { name: 'Call 0901-234-567' }).getAttribute('href')).toBe(
       'tel:0901234567',
     );
     expect(at(1).getAllByRole('row')).toHaveLength(5);

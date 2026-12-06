@@ -143,7 +143,7 @@ describe('a request opened on the phone', () => {
     expect(
       screen
         .getByRole('link', {
-          name: words.myDeliveries.call.replace('{{phone}}', phoneShown(phone)),
+          name: words.phone.call.replace('{{phone}}', phoneShown(phone)),
         })
         .getAttribute('href'),
     ).toBe(`tel:${normalisePhone(phone)}`);
@@ -204,7 +204,7 @@ describe('a request opened on the phone', () => {
     ).toBeTruthy();
     expect(
       screen.queryByRole('link', {
-        name: starting(words.myDeliveries.call.replace('{{phone}}', '')),
+        name: starting(words.phone.call.replace('{{phone}}', '')),
       }),
     ).toBeNull();
     expect(

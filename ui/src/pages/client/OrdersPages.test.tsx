@@ -706,14 +706,7 @@ describe('an order read', () => {
     expect(await heading(orderTitle(sentToday.number))).toBeTruthy();
     expect(screen.getByText(words.orders.state.confirmed)).toBeTruthy();
     expect(screen.getByText(sentToday.customer.name)).toBeTruthy();
-    expect(
-      screen.getByText(
-        words.orders.phone.replace(
-          '{{phone}}',
-          phoneShown(sentToday.customer.extra['phone'] as string),
-        ),
-      ),
-    ).toBeTruthy();
+    expect(screen.getByText(phoneShown(sentToday.customer.extra['phone'] as string))).toBeTruthy();
     const link = screen.getByRole('link', { name: sentToday.request!.number });
     expect(link.getAttribute('href')).toBe(
       `/deliveries/${sentToday.request!.day}/${sentToday.request!.id}`,

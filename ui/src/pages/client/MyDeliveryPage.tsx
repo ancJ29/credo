@@ -1,45 +1,17 @@
-import {
-  type DeliveryDoc,
-  type Language,
-  photoAddressRequestOf,
-  normalisePhone,
-  phoneShown,
-} from '@credo/shared';
-import { Anchor, Image, Paper, Stack, Text, Title } from '@mantine/core';
+import { type Language, photoAddressRequestOf } from '@credo/shared';
+import { Image, Paper, Stack, Text, Title } from '@mantine/core';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router';
 import { shownDay } from '../../day';
 import { Loaded } from '../../frame/Loaded';
-import { LinesTable, ProofPhoto } from '../../parts/OrderParts';
+import { CustomerBlock, LinesTable, ProofPhoto } from '../../parts/OrderParts';
 import { useMoney } from '../../number';
 import { type PageProps, refusal, useLoad } from '../../page';
-import { TYPE, WEIGHTS } from '../../design-system/tokens';
+import { WEIGHTS } from '../../design-system/tokens';
 import { ActionButton } from '../../components/atoms/ActionButton';
 import { PageShell } from '../../parts/PageShell';
 import { FormMessage } from '../../components/molecules/FormMessage';
-
-/** The customer as the driver needs them: their name, their phone (a tap calls it) and their address. */
-function WhereTo({ customer }: { customer: DeliveryDoc['request']['customer'] }) {
-  const { t } = useTranslation();
-  const phone = customer.extra['phone'];
-  const address = customer.extra['address'];
-  return (
-    <Stack gap={4}>
-      <Text {...TYPE.bodyStrong}>{customer.name}</Text>
-      {typeof phone === 'string' && phone !== '' && (
-        <Text>
-          <Anchor href={`tel:${normalisePhone(phone)}`}>
-            {t('myDeliveries.call', { phone: phoneShown(phone) })}
-          </Anchor>
-        </Text>
-      )}
-      {typeof address === 'string' && address !== '' && (
-        <Text>{t('orders.address', { address })}</Text>
-      )}
-    </Stack>
-  );
-}
 
 /**
  * One of the driver's requests opened on the phone: the customer, the goods and the money to
@@ -117,7 +89,7 @@ export function MyDeliveryPage(page: PageProps) {
                   day: shownDay(doc.request.day, i18n.language as Language),
                 })}
               </Text>
-              <WhereTo customer={doc.request.customer} />
+              <CustomerBlock customer={doc.request.customer} />
             </Stack>
           </Paper>
           <LinesTable lines={doc.request.lines} total={doc.request.total} />
