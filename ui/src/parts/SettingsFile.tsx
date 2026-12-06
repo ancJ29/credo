@@ -338,7 +338,7 @@ export function changedItems(
 }
 
 /** The parts a file does not hold, in the file's order. */
-export const partsNotHeld = (file: Partial<ClientConfiguration>): FilePart[] =>
+const partsNotHeld = (file: Partial<ClientConfiguration>): FilePart[] =>
   FILE_PARTS.filter((part) => !file[part]);
 
 /** A change as one name for the save bar: a setting by its word, any other item by its part's name and its own. */
