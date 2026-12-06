@@ -31,7 +31,7 @@ type ViewportProps = Omit<StageProps, 'root' | 'path'> & {
 };
 
 /** What `apart` sets: a modal inside the frame leaves the host page's scroll and focus alone. */
-const APART = {
+export const APART = {
   components: {
     Modal: { defaultProps: { lockScroll: false, trapFocus: false } },
     DrawerRoot: { defaultProps: { lockScroll: false, trapFocus: false } },

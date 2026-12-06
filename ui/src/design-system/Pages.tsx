@@ -98,6 +98,7 @@ import { ColourButtons } from '../parts/ColourButtons';
 import { PALETTES } from './palettes';
 import { PICTURE, PICTURE_ON_COLOUR } from './Photos';
 import { DangerZone } from '../components/organisms/DangerZone';
+import { InPlace } from './InPlace';
 import { NOTHING, SAMPLES, useLanguage } from './samples';
 import { spokenName } from '../staffNames';
 import { ICON_SIZES, TONES, TYPE, WEIGHTS } from './tokens';
@@ -1383,8 +1384,22 @@ export const ConfirmPageStates = [
     phone: true as const,
   },
   { name: 'No passkey yet', node: <OwnPasskeysSample state="empty" />, phone: true as const },
-  { name: 'A person’s passkeys', node: <PersonPasskeys asked={false} /> },
-  { name: 'Their removal asked', node: <PersonPasskeys asked /> },
+  {
+    name: 'A person’s passkeys',
+    node: (
+      <InPlace>
+        <PersonPasskeys asked={false} />
+      </InPlace>
+    ),
+  },
+  {
+    name: 'Their removal asked',
+    node: (
+      <InPlace>
+        <PersonPasskeys asked />
+      </InPlace>
+    ),
+  },
 ];
 
 /** A person's page as the screen draws it, from its own parts (the head's card and acts, the register's folds, the sign-in's value acts, the permissions with their source, the history by day): read first, editing in place with the bar, a save that lost (the newer values under the fields), on a phone, editing on a phone and a locked person on a phone. The width is the frame's own. */

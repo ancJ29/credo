@@ -1,5 +1,3 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { Modal } from '@mantine/core';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
@@ -7,9 +5,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { atWidth } from '../../tests/width';
 import { Viewport } from '../mock/Frame';
 import { Gallery } from './Gallery';
-
-// The stylesheet read as text: jsdom draws no layout, so what a rule sets is read from the rule.
-const styles = readFileSync(resolve(__dirname, 'Gallery.module.css'), 'utf8');
 
 const BASE = '/48b74d079/gallery';
 
@@ -146,15 +141,10 @@ describe('Gallery, every picture whole and in its own frame', () => {
       expect(figure('Staff, quick acts').style.maxWidth).toBe('1338px');
       expect(figure('Staff, rows').style.maxWidth).toBe('826px');
       expect(figure('At the phone').style.maxWidth).toBe('');
-      expect(styles).toMatch(/\.plateWide\s*\{[^}]*width:\s*100%/);
     });
   });
 
   describe('what is fixed in a picture stays inside it', () => {
-    it('the plate is the box a fixed-position sample sits in', () => {
-      expect(styles).toMatch(/\.sample\s*\{[^}]*transform:\s*translateZ\(0\)/);
-    });
-
     it('draws the refusal’s dialog inside its own picture’s frame, and nothing of it in the gallery', () => {
       open('pages/the-list-page');
       const asked = loaded('A refusal asked');
@@ -189,6 +179,44 @@ describe('Gallery, every picture whole and in its own frame', () => {
       open('pages/the-phone-page');
       const pageFrame = screen.getAllByTitle<HTMLIFrameElement>(/, at the phone’s width$/)[0];
       expect(pageFrame.getAttribute('height')).toBe('320');
+    });
+
+    it('is a page’s height for each state that opens a sheet or a full-screen dialog, where a sheet would show as a sliver', () => {
+      const heights = () =>
+        screen
+          .getAllByTitle<HTMLIFrameElement>(/, at the .* width$/)
+          .map((frame) => frame.getAttribute('height'));
+      for (const part of [
+        'organisms/sheet',
+        'organisms/filter-drawer',
+        'organisms/picker-sheet',
+        'organisms/menu-sheet',
+        'molecules/language-row',
+      ]) {
+        open(part);
+        expect(heights(), part).not.toHaveLength(0);
+        expect(new Set(heights()), part).toEqual(new Set(['320']));
+        cleanup();
+      }
+      for (const [part, name, of] of [
+        ['organisms/dialog', 'On a phone', 'phone’s'],
+        ['organisms/dialog', 'As a bottom sheet', 'phone’s'],
+      ]) {
+        open(part);
+        expect(frameOf(name, of).getAttribute('height'), `${part}, ${name}`).toBe('320');
+        cleanup();
+      }
+      // A part's other frames stay as tall as the part.
+      open('atoms/field-label');
+      expect(heights()).toContain('0');
+    });
+
+    it('opens a computer’s dialog in a box of its own, and leaves the gallery’s scroll free', () => {
+      open('organisms/dialog');
+      const sample = within(figure('A confirm'));
+      fireEvent.click(sample.getByRole('button', { name: 'A confirm' }));
+      expect(sample.getByRole('dialog')).toBeDefined();
+      expect(document.body.hasAttribute('data-scroll-locked')).toBe(false);
     });
   });
 

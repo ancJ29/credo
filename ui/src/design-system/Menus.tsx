@@ -17,7 +17,7 @@ function LanguageMenu() {
   const { t } = useTranslation();
   const picked = useLanguage();
   return (
-    <Stack mih={160}>
+    <Stack mih={200}>
       <Menu position="bottom-start" withinPortal={false}>
         <Menu.Target>
           <Button
@@ -46,7 +46,7 @@ function PersonMenu() {
   const { t } = useTranslation();
   const words = SAMPLES[useLanguage()];
   return (
-    <Stack mih={160}>
+    <Stack mih={200}>
       <Menu position="bottom-start" withinPortal={false}>
         <Menu.Target>
           <Button

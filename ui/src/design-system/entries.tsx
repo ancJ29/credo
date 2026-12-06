@@ -625,7 +625,14 @@ export type Entry = {
   /** What a new page of this kind must have, one short line each: only a kind of page has them. */
   mustHave?: string[];
   /** A state drawn `phone`, `tablet` or `pc` stands in a frame as wide as that screen, where the app's breakpoints answer to it. */
-  states: { name: string; node: ReactNode; phone?: true; tablet?: true; pc?: true }[];
+  states: {
+    name: string;
+    node: ReactNode;
+    phone?: true;
+    tablet?: true;
+    pc?: true;
+    tall?: true;
+  }[];
 };
 
 /** The kind a page of the app's own sits under in Pages: each entry in it carries `mustHave`. */
@@ -2002,7 +2009,7 @@ export const ENTRIES: Entry[] = [
       'A row that opens an address: that is MenuRow’s.',
     ],
     instead: 'MenuRow',
-    states: [{ name: 'Two languages', node: <LanguageRowSample />, phone: true }],
+    states: [{ name: 'Two languages', node: <LanguageRowSample />, phone: true, tall: true }],
   },
   {
     group: 'Molecules',
