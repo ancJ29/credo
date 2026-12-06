@@ -50,9 +50,9 @@ describe('The route list: every route that changes data writes an entry or says 
     const exempt = changing.filter((one) => one.exempt);
     expect(declared.length + exempt.length).toBe(changing.length);
     expect({ declared: declared.length, exempt: exempt.length, total: changing.length }).toEqual({
-      declared: 44,
+      declared: 45,
       exempt: 22,
-      total: 66,
+      total: 67,
     });
   });
 

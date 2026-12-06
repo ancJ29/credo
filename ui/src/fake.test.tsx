@@ -59,6 +59,7 @@ import {
   setPasswordReplySchema,
   newestOrdersFirst,
   numberText,
+  clientStaffSetupReplySchema,
   staffSetupDocSchema,
   staffSwitchesReplySchema,
   clientSettingsShownReplySchema,
@@ -560,6 +561,18 @@ describe('the fake Api', () => {
       configDocSchema,
       pictureSet.kind === 'saved' ? pictureSet.doc : null,
     );
+    const hoaSenStaff = await api.getClientStaffSetup('hoa-sen');
+    parses('getClientStaffSetup', clientStaffSetupReplySchema, hoaSenStaff);
+    const staffSet = await api.setClientStaffSetup(
+      'hoa-sen',
+      hoaSenStaff.setup,
+      hoaSenStaff.version,
+    );
+    parses(
+      'setClientStaffSetup',
+      clientStaffSetupReplySchema,
+      staffSet.kind === 'saved' ? staffSet.doc : null,
+    );
     const methods = await api.getClientSignInMethods('hoa-sen');
     parses('getClientSignInMethods', clientSignInMethodsReplySchema, methods);
     const methodsSet = await api.setClientSignInMethods('hoa-sen', {
@@ -596,6 +609,8 @@ describe('the fake Api', () => {
         'getClientSettings',
         'setClientSettings',
         'setClientPicture',
+        'getClientStaffSetup',
+        'setClientStaffSetup',
         'signIn',
         'me',
         'passkeyOptions',
@@ -4171,5 +4186,109 @@ describe('the fake Api’s days settled', () => {
     expect((await api.closeDay(DEMO_TODAY, tung.id, closeRequestFor(now, 51_180_000))).kind).toBe(
       'closed',
     );
+  });
+});
+
+describe('a client’s staff setup in the fake', () => {
+  const withStorage = (cue = '', held = { operator: 'fake.operator', client: 'fake.session' }) => {
+    const storage = memory();
+    return createFakeApi({
+      device: { authId: () => held.client, operatorAuthId: () => held.operator },
+      cue: parseCue(cue || null),
+      storage,
+    });
+  };
+  const unit = (name: string, id?: string) => ({
+    ...(id ? { id } : {}),
+    name,
+    permissions: {},
+    extra: {},
+  });
+
+  it('reads the demo company’s own setup with the working people in each unit as counts, and saves it as the root’s save does: ids minted, a stranded unit a 400, an old version a conflict', async () => {
+    const api = withStorage();
+
+    const read = await api.getClientStaffSetup(DEMO_CODE);
+
+    const own = await api.getStaffSetup();
+    expect({ setup: read.setup, version: read.version }).toEqual(own);
+    const working = DEMO_EMPLOYEES.filter((person) => !person.archived);
+    const held = working.filter((person) => person.department).length;
+    expect(Object.values(read.people.departments).reduce((a, b) => a + b, 0)).toBe(held);
+    const [first] = read.setup.departments;
+    expect(read.people.departments[first.id]).toBe(
+      working.filter((person) => person.department?.id === first.id).length,
+    );
+    const stranded = await status(
+      api.setClientStaffSetup(DEMO_CODE, { ...read.setup, departments: [] }, read.version),
+    );
+    expect(stranded).toBe(400);
+    const saved = await api.setClientStaffSetup(
+      DEMO_CODE,
+      { ...read.setup, departments: [...read.setup.departments, unit('Night shift')] },
+      read.version,
+    );
+    expect(saved.kind === 'saved' && saved.doc.setup.departments.at(-1)?.id).toMatch(
+      /^[0-9a-f-]{36}$/,
+    );
+    expect(saved.kind === 'saved' && saved.doc.version).not.toBe(read.version);
+    expect(saved.kind === 'saved' && saved.doc.people).toEqual(read.people);
+    expect((await api.getStaffSetup()).setup.departments).toHaveLength(
+      read.setup.departments.length + 1,
+    );
+    expect(await api.setClientStaffSetup(DEMO_CODE, read.setup, read.version)).toEqual({
+      kind: 'conflict',
+    });
+  });
+
+  it('holds another client’s setup apart, empty with no version until a save, for the tab’s life', async () => {
+    const api = withStorage();
+
+    const empty = await api.getClientStaffSetup('hoa-sen');
+    expect(empty).toEqual({
+      setup: { departments: [], positions: [], extra: {} },
+      version: '',
+      people: { departments: {}, positions: {} },
+    });
+    const saved = await api.setClientStaffSetup(
+      'hoa-sen',
+      { ...empty.setup, departments: [unit('Sales')] },
+      '',
+    );
+    expect(saved.kind === 'saved' && saved.doc.version).toBe('o1');
+    expect((await api.getClientStaffSetup('hoa-sen')).setup.departments).toHaveLength(1);
+    expect(
+      (await api.getClientStaffSetup(DEMO_CODE)).setup.departments.map((d) => d.name),
+    ).not.toContain('Sales');
+    const again = await api.setClientStaffSetup('hoa-sen', empty.setup, 'o1');
+    expect(again.kind === 'saved' && again.doc.setup.departments).toEqual([]);
+    expect(again.kind === 'saved' && again.doc.version).toBe('o2');
+    expect(await api.setClientStaffSetup('hoa-sen', empty.setup, '')).toEqual({ kind: 'conflict' });
+  });
+
+  it('refuses as the BFF does (401 without the operator, 404 for an unknown client) and answers its cue once', async () => {
+    const noOperator = withStorage('', { operator: null as unknown as string, client: 'x' });
+    const api = withStorage();
+
+    expect(await status(noOperator.getClientStaffSetup(DEMO_CODE))).toBe(401);
+    expect(
+      await status(
+        noOperator.setClientStaffSetup(
+          DEMO_CODE,
+          { departments: [], positions: [], extra: {} },
+          '',
+        ),
+      ),
+    ).toBe(401);
+    expect(await status(api.getClientStaffSetup('nobody'))).toBe(404);
+    expect(
+      await status(withStorage('getClientStaffSetup:503').getClientStaffSetup('hoa-sen')),
+    ).toBe(503);
+    const stale = await withStorage('setClientStaffSetup:409').setClientStaffSetup(
+      'hoa-sen',
+      { departments: [], positions: [], extra: {} },
+      '',
+    );
+    expect(stale).toEqual({ kind: 'conflict' });
   });
 });

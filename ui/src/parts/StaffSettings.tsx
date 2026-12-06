@@ -7,7 +7,7 @@ import {
   staffConfig,
 } from '@credo/shared';
 import { Group, Stack, Text, TextInput } from '@mantine/core';
-import { type SubmitEvent, useState } from 'react';
+import { type ComponentProps, type SubmitEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '../api';
 import { ActionButton } from '../components/atoms/ActionButton';
@@ -81,13 +81,13 @@ type ListProps = {
   drafts: Draft[];
   onChange: (drafts: Draft[]) => void;
   nextKey: () => number;
-  /** The people who still work, from the staff copy; none until it is held. */
-  people: EmployeeDoc[] | null;
+  /** How many people who still work hold a unit; none until the counts are held. */
+  countOf: CountOf | null;
   open: string | null;
   onOpen: (row: string | null) => void;
 };
 
-function UnitList({ kind, drafts, onChange, nextKey, people, open, onOpen }: ListProps) {
+function UnitList({ kind, drafts, onChange, nextKey, countOf, open, onOpen }: ListProps) {
   const { t } = useTranslation();
   /** The row whose removal was refused. */
   const [refused, setRefused] = useState<number | null>(null);
@@ -95,14 +95,7 @@ function UnitList({ kind, drafts, onChange, nextKey, people, open, onOpen }: Lis
     onChange(drafts.map((draft) => (draft.key === key ? { ...draft, ...next } : draft)));
   /** How many people who still work hold this unit; a unit not yet saved has none. */
   const count = (draft: Draft) =>
-    draft.id === undefined
-      ? 0
-      : (people ?? []).filter(
-          (doc) =>
-            !doc.employee.archived &&
-            (kind === 'departments' ? doc.employee.department : doc.employee.position)?.id ===
-              draft.id,
-        ).length;
+    draft.id === undefined || countOf === null ? 0 : countOf(kind, draft.id);
   const rowOf = (draft: Draft) => {
     const row = `${kind}:${draft.key}`;
     const working = count(draft);
@@ -112,7 +105,7 @@ function UnitList({ kind, drafts, onChange, nextKey, people, open, onOpen }: Lis
         key={draft.key}
         name={draft.name || title}
         note={
-          people === null || draft.id === undefined
+          countOf === null || draft.id === undefined
             ? undefined
             : t(working === 1 ? 'setup.peopleOne' : 'setup.people', { count: working })
         }
@@ -141,7 +134,7 @@ function UnitList({ kind, drafts, onChange, nextKey, people, open, onOpen }: Lis
           )}
           <DeleteButton
             name={draft.name || title}
-            disabled={people === null}
+            disabled={countOf === null}
             refused={working > 0}
             label={`${t('setup.remove')} ${draft.name}`}
             onDelete={() => {
@@ -167,9 +160,20 @@ function UnitList({ kind, drafts, onChange, nextKey, people, open, onOpen }: Lis
   );
 }
 
+/** How many people who still work hold the unit of this kind with this id. */
+type CountOf = (kind: Kind, id: string) => number;
+
+/** The page's own title, line and way back, drawn in place of the root's. */
+type Head = Pick<ComponentProps<typeof PageHeader>, 'title' | 'subtitle' | 'back'>;
+
 type FormProps = {
   setup: StaffSetup;
-  people: EmployeeDoc[] | null;
+  /** The count of people in a unit, or `null` while the counts are not held: the note is gone and no unit can be removed. */
+  countOf: CountOf | null;
+  /** The page's own head, drawn in place of the root's: another screen's use of the root's form. */
+  head?: Head;
+  /** Whether the line of what credo turned on is drawn: the root is told it, credo's own console is not. */
+  credoLine?: boolean;
   saving: boolean;
   outcome: Outcome;
   onSave: (setup: SaveStaffSetupRequest['setup']) => void;
@@ -178,7 +182,17 @@ type FormProps = {
   onReload: () => void;
 };
 
-function StaffForm({ setup, people, saving, outcome, onSave, onRefused, onReload }: FormProps) {
+export function StaffForm({
+  setup,
+  countOf,
+  head,
+  credoLine = true,
+  saving,
+  outcome,
+  onSave,
+  onRefused,
+  onReload,
+}: FormProps) {
   const { t } = useTranslation();
   const [first] = useState(() => ({
     departments: draftOf(setup.departments, 0),
@@ -237,8 +251,9 @@ function StaffForm({ setup, people, saving, outcome, onSave, onRefused, onReload
     <form onSubmit={submit} noValidate>
       <Stack gap="lg">
         <PageHeader
-          title={t('settings.group.staff.name')}
-          back={{ href: settingsAddress(), children: t('settings.title') }}
+          title={head?.title ?? t('settings.group.staff.name')}
+          subtitle={head?.subtitle}
+          back={head?.back ?? { href: settingsAddress(), children: t('settings.title') }}
         />
         {outcome === 'saved' && <FormMessage kind="saved">{t('setup.saved')}</FormMessage>}
         {outcome === 'failed' && <FormMessage kind="error">{t('setup.saveFailed')}</FormMessage>}
@@ -261,20 +276,22 @@ function StaffForm({ setup, people, saving, outcome, onSave, onRefused, onReload
           </FormMessage>
         )}
         <Stack gap="lg" className={classes.sections}>
-          <SettingsSection title={t('setup.extraTitle')} split>
-            <FormMessage kind="info" standing>
-              {on.length > 0
-                ? t('setup.switchesOn', { items: on.join(', ') })
-                : t('setup.switchesNone')}
-            </FormMessage>
-          </SettingsSection>
+          {credoLine && (
+            <SettingsSection title={t('setup.extraTitle')} split>
+              <FormMessage kind="info" standing>
+                {on.length > 0
+                  ? t('setup.switchesOn', { items: on.join(', ') })
+                  : t('setup.switchesNone')}
+              </FormMessage>
+            </SettingsSection>
+          )}
           <SettingsSection title={t('setup.departments')} line={t('setup.departmentsLine')} split>
             <UnitList
               kind="departments"
               drafts={departments}
               onChange={setDepartments}
               nextKey={nextKey}
-              people={people}
+              countOf={countOf}
               open={open}
               onOpen={setOpen}
             />
@@ -285,7 +302,7 @@ function StaffForm({ setup, people, saving, outcome, onSave, onRefused, onReload
               drafts={positions}
               onChange={setPositions}
               nextKey={nextKey}
-              people={people}
+              countOf={countOf}
               open={open}
               onOpen={setOpen}
             />
@@ -396,6 +413,17 @@ function StaffForm({ setup, people, saving, outcome, onSave, onRefused, onReload
   );
 }
 
+/** The count of working people in a unit, from the staff copy's people; `null` until they are held. */
+const countOfPeople = (people: EmployeeDoc[] | null): CountOf | null =>
+  people === null
+    ? null
+    : (kind, id) =>
+        people.filter(
+          (doc) =>
+            !doc.employee.archived &&
+            (kind === 'departments' ? doc.employee.department : doc.employee.position)?.id === id,
+        ).length;
+
 /** The root's page for what the company records of its people, in Settings: credo's switches in one line, departments and positions with the people in each, the company's own fields, the sign-in ways and the numbering. It keeps its own record and saves on its own version; an outcome that is not "saved" keeps what was typed. */
 export function StaffSettings(page: PageProps) {
   const { api } = page;
@@ -436,7 +464,7 @@ export function StaffSettings(page: PageProps) {
           <StaffForm
             key={doc.version}
             setup={doc.setup}
-            people={copy.data?.people ?? null}
+            countOf={countOfPeople(copy.data?.people ?? null)}
             saving={saving}
             outcome={outcome}
             onSave={(setup) => void save(setup, doc.version)}

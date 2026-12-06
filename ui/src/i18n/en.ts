@@ -345,7 +345,7 @@ export const en = {
     companySettings: 'Company settings',
     companyTitle: '{{name}} · {{code}}',
     companyIntro:
-      "What credo sets for this company; each group is saved on its own. Its brand and languages can be set here too, in its root's place, or imported from a settings file; its root sets its departments and positions. Credo chooses which groups the company sees in its own Settings.",
+      "What credo sets for this company; each group is saved on its own. Its brand, languages, departments and positions can be set here too, in its root's place; its brand and languages can also be imported from a settings file. Credo chooses which groups the company sees in its own Settings.",
     sectionSignIn: 'Sign-in',
     sectionStaff: 'Staff',
     sectionStorage: 'Storage',
@@ -370,6 +370,10 @@ export const en = {
     languagesPurpose: 'The languages the company uses, and the default',
     brandingTitle: '{{name}} › Branding',
     languagesTitle: '{{name}} › Languages',
+    staffSetup: 'Departments and positions',
+    staffSetupPurpose:
+      'Departments, positions and what each may do, custom fields, how staff codes are numbered',
+    staffSetupTitle: '{{name}} › Departments and positions',
     asRootIntro:
       "{{name}}'s Settings, on its root's own page. You save in the root's place without signing in as it.",
     shown: 'Groups shown in Settings',

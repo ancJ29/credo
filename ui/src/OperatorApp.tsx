@@ -28,6 +28,7 @@ import { RootPasswordPage } from './pages/operator/RootPasswordPage';
 import { SettingsShownPage } from './pages/operator/SettingsShownPage';
 import { SignInMethodsPage } from './pages/operator/SignInMethodsPage';
 import { ClientSettingsPage } from './pages/operator/ClientSettingsPage';
+import { ClientStaffSetupPage } from './pages/operator/ClientStaffSetupPage';
 import { SettingsFilePage } from './pages/operator/SettingsFilePage';
 import { StaffSwitchesPage } from './pages/operator/StaffSwitchesPage';
 import { ServicesPage } from './pages/operator/ServicesPage';
@@ -198,6 +199,7 @@ function ConsoleBody({ api, device, passkeys, build, test }: Props) {
     'settings-file': <SettingsFilePage api={pageApi} onSignedOut={refused} />,
     'sign-in-methods': <SignInMethodsPage api={pageApi} onSignedOut={refused} />,
     'root-password': <RootPasswordPage api={pageApi} passkeys={passkeys} onSignedOut={refused} />,
+    'staff-setup': <ClientStaffSetupPage api={pageApi} onSignedOut={refused} />,
     staff: <StaffSwitchesPage api={pageApi} onSignedOut={refused} />,
     move: <MoveClientPage api={pageApi} passkeys={passkeys} onSignedOut={refused} />,
     delete: <DeleteClientPage api={pageApi} passkeys={passkeys} onSignedOut={refused} />,

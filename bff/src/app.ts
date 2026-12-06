@@ -82,6 +82,7 @@ import { registerSettingsShownRoutes } from './routes/settings-shown';
 import { registerSignInMethodsRoutes } from './routes/sign-in-methods';
 import { registerStaffSwitchesRoutes } from './routes/staff-switches';
 import { registerClientSettingsRoutes } from './routes/client-settings';
+import { registerClientStaffSetupRoutes } from './routes/client-staff-setup';
 import { registerManifestRoute } from './routes/manifest';
 import { registerPictureRoutes } from './routes/pictures';
 import { registerStaffRoutes } from './routes/staff';
@@ -709,6 +710,7 @@ export function buildApp({
   registerSignInMethodsRoutes(app, { storage, storeOfLine, operatorSignedIn });
   registerSettingsShownRoutes(app, { storage, storeOfLine, operatorSignedIn });
   registerClientSettingsRoutes(app, { storage, storeOfLine, operatorSignedIn, readConfig });
+  registerClientStaffSetupRoutes(app, { storage, storeOfLine, operatorSignedIn });
   registerDeleteClientRoutes(app, { storage, storeOfLine, now, operatorSignedIn, confirmed });
   registerMoveClientRoutes(app, { storage, boxStorage, now, operatorSignedIn, confirmed });
   registerOperatorTeamRoutes(app, { storage, now, operatorSignedIn, confirmed });

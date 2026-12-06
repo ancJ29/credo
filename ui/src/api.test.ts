@@ -2006,6 +2006,34 @@ describe('the API client’s time limit', () => {
     restore();
   });
 
+  it('A client’s staff setup is read with its counts and saved over the version read at the client’s route; a 409 is a conflict, and a failure throws its status', async () => {
+    const setup = { departments: [], positions: [], extra: {} };
+    const read = { setup, version: 's1', people: { departments: { d1: 2 }, positions: {} } };
+    const { calls, api } = fake(
+      json(read),
+      json({}, 404),
+      json(read),
+      json({ error: 'Conflict', current: { setup, version: 's2' } }, 409),
+      json({}, 400),
+    );
+
+    expect(await api.getClientStaffSetup('binh-an')).toEqual(read);
+    await expect(api.getClientStaffSetup('nobody')).rejects.toMatchObject({ status: 404 });
+    expect(await api.setClientStaffSetup('binh-an', setup, 's1')).toEqual({
+      kind: 'saved',
+      doc: read,
+    });
+    expect(await api.setClientStaffSetup('binh-an', setup, 's0')).toEqual({ kind: 'conflict' });
+    await expect(api.setClientStaffSetup('binh-an', setup, 's1')).rejects.toMatchObject({
+      status: 400,
+    });
+    expect(calls[0]?.path).toBe('/api/operator/clients/binh-an/staff-setup');
+    expect(calls[2]?.init.method).toBe('PUT');
+    expect(JSON.parse(calls[2]?.init.body as string)).toEqual({ setup, version: 's1' });
+    expect(headersOf(calls[2]).has('x-client-code')).toBe(false);
+    expect(headersOf(calls[2]).get('x-auth-id')).toBe('device-0001.operator');
+  });
+
   it('gives an import and a picture sent up the same one limit as any call', async () => {
     const { ask, end, restore } = limits();
     const api = hanging();

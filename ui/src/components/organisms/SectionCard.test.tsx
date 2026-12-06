@@ -1,8 +1,8 @@
 import { MantineProvider } from '@mantine/core';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { atWidth } from '../../../tests/width';
-import { SectionCard } from './SectionCard';
+import { RecordSections, SectionCard } from './SectionCard';
 
 describe('SectionCard', () => {
   it('draws its title and its content in a bordered section', () => {
@@ -18,6 +18,19 @@ describe('SectionCard', () => {
     expect(section).not.toBeNull();
     expect(section?.getAttribute('data-with-border')).toBe('true');
     expect(section?.textContent).toContain('Inside');
+  });
+
+  it('with no icon draws its title alone, no tile', () => {
+    render(
+      <MantineProvider env="test">
+        <SectionCard title="Basics">
+          <p>Inside</p>
+        </SectionCard>
+      </MantineProvider>,
+    );
+
+    expect(screen.queryByTestId('section-icon')).toBeNull();
+    expect(screen.getByRole('heading', { name: 'Basics', level: 3 })).toBeTruthy();
   });
 
   it('12: shows its icon in a grey tile and its title small, bold, in capitals', () => {
@@ -107,5 +120,74 @@ describe('SectionCard', () => {
     ).toBeNull();
     expect(screen.queryByTestId('section-icon')).toBeNull();
     expect(screen.getByText('Inside')).toBeTruthy();
+  });
+
+  describe('given `fold`, on a phone', () => {
+    const drawn = (
+      inside: boolean,
+      props: { editing?: boolean; line?: string; id?: string | true },
+    ) => {
+      atWidth('phone');
+      const card = (
+        <SectionCard fold={props.id ?? 'contacts'} line={props.line} title="Contact">
+          <p>Inside</p>
+        </SectionCard>
+      );
+      render(
+        <MantineProvider env="test">
+          {inside ? (
+            <RecordSections
+              editing={props.editing ?? false}
+              keptOpen={['note']}
+              nothing="Nothing yet"
+            >
+              {card}
+            </RecordSections>
+          ) : (
+            card
+          )}
+        </MantineProvider>,
+      );
+    };
+    const press = () =>
+      within(screen.getByRole('heading', { name: /^Contact/ })).queryByRole('button');
+
+    it('inside `RecordSections` it is folded with its grey line', () => {
+      drawn(true, { line: 'Held' });
+      expect(press()?.getAttribute('aria-expanded')).toBe('false');
+      expect(screen.getByText('Held')).toBeTruthy();
+    });
+
+    it('an empty line is the `nothing` words, in italic', () => {
+      drawn(true, { line: '' });
+      expect(screen.getByText('Nothing yet').getAttribute('style') ?? '').toContain('italic');
+    });
+
+    it('while editing it is open with no arrow', () => {
+      drawn(true, { editing: true, line: 'Held' });
+      expect(press()).toBeNull();
+      expect(screen.getByText('Inside')).toBeTruthy();
+    });
+
+    it('open where a save changed it, by its id', () => {
+      drawn(true, { id: 'note', line: 'Held' });
+      expect(press()?.getAttribute('aria-expanded')).toBe('true');
+    });
+
+    it('a fold with no id is never kept open', () => {
+      drawn(true, { id: true, line: 'Held' });
+      expect(press()?.getAttribute('aria-expanded')).toBe('false');
+    });
+
+    it('outside `RecordSections` nothing is edited or kept, and an empty line has no words', () => {
+      drawn(false, { id: 'note', line: '' });
+      expect(press()?.getAttribute('aria-expanded')).toBe('false');
+      expect(screen.queryByText('Nothing yet')).toBeNull();
+    });
+
+    it('given no line, it has none', () => {
+      drawn(true, {});
+      expect(screen.queryByText('Nothing yet')).toBeNull();
+    });
   });
 });

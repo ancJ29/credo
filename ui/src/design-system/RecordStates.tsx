@@ -1,0 +1,218 @@
+import { avatarLetters } from '@credo/shared';
+import { Box, Stack } from '@mantine/core';
+import { IconBuilding, IconKey, IconLockOpen, IconQrcode } from '@tabler/icons-react';
+import type { ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
+import { PersonAvatar } from '../components/atoms/PersonAvatar';
+import type { QuickAct } from '../components/atoms/QuickActs';
+import { Tag } from '../components/atoms/Tag';
+import { DetailField } from '../components/molecules/DetailField';
+import { RecordActs } from '../components/molecules/RecordActs';
+import { PageHeader } from '../components/organisms/PageHeader';
+import { RecordSections, SectionCard } from '../components/organisms/SectionCard';
+import { SaveMessage } from '../components/organisms/SaveMessage';
+import { NOTHING, SAMPLES, useLanguage } from './samples';
+import { ICON_SIZES } from './tokens';
+
+type State = { name: string; node: ReactNode; phone?: true; tablet?: true; pc?: true };
+
+/** The sign-in acts of a person's head, the first two `tight`. */
+function useActs(): QuickAct[] {
+  const { t } = useTranslation();
+  return [
+    {
+      key: 'qr',
+      label: t('person.openQr'),
+      icon: <IconQrcode size={ICON_SIZES.button} />,
+      onClick: NOTHING,
+      tight: true,
+    },
+    {
+      key: 'password',
+      label: t('person.openPassword'),
+      icon: <IconKey size={ICON_SIZES.button} />,
+      onClick: NOTHING,
+      tight: true,
+    },
+  ];
+}
+
+/** The head's acts as a person's page draws them from 768: the acts, the edit, the "⋯" menu. */
+function RecordActsSample({ state }: { state: 'A person’s acts' | 'Editing' | 'A locked person' }) {
+  const { t } = useTranslation();
+  const acts = useActs();
+  const edit = (editing: boolean) => ({
+    editing,
+    edit: t('person.edit'),
+    stop: t('person.stopEdit'),
+    onEdit: NOTHING,
+    onStop: NOTHING,
+  });
+  return (
+    <Box w={640} maw="100%">
+      {state === 'A person’s acts' ? (
+        <RecordActs
+          acts={acts}
+          edit={edit(false)}
+          menu={{
+            label: t('person.moreActs'),
+            acts: [{ label: t('person.openCode'), onClick: NOTHING }],
+          }}
+        />
+      ) : state === 'Editing' ? (
+        <RecordActs acts={[]} edit={edit(true)} />
+      ) : (
+        <RecordActs
+          acts={[
+            {
+              key: 'unlock',
+              label: t('person.switchOn'),
+              icon: <IconLockOpen size={ICON_SIZES.button} />,
+              onClick: NOTHING,
+            },
+          ]}
+        />
+      )}
+    </Box>
+  );
+}
+
+export const RecordActsStates: State[] = [
+  { name: 'A person’s acts', node: <RecordActsSample state="A person’s acts" /> },
+  { name: 'Editing', node: <RecordActsSample state="Editing" /> },
+  { name: 'A locked person', node: <RecordActsSample state="A locked person" /> },
+];
+
+/** What a save left, one outcome a state, in the words of the person's page. */
+function SaveMessageSample({
+  outcome,
+}: {
+  outcome: 'saved' | 'failed' | 'forbidden' | 'refused' | 'conflict';
+}) {
+  const { t } = useTranslation();
+  return (
+    <Box w={480} maw="100%">
+      <SaveMessage
+        outcome={outcome}
+        words={{
+          saved: t('person.saved'),
+          failed: t('person.saveFailed'),
+          forbidden: t('person.saveForbidden'),
+          refused: t('lists.products.saveRefused'),
+          conflict: t('person.conflict'),
+          reload: t('person.conflictReload'),
+        }}
+        onReload={NOTHING}
+      />
+    </Box>
+  );
+}
+
+export const SaveMessageStates: State[] = [
+  { name: 'Saved', node: <SaveMessageSample outcome="saved" /> },
+  { name: 'Failed', node: <SaveMessageSample outcome="failed" /> },
+  { name: 'Not allowed', node: <SaveMessageSample outcome="forbidden" /> },
+  { name: 'Refused', node: <SaveMessageSample outcome="refused" /> },
+  { name: 'Changed by someone else', node: <SaveMessageSample outcome="conflict" /> },
+];
+
+/** A record's sections inside `RecordSections`: one folded with its line, one empty (the `nothing` words), one a save changed, open. */
+function RegisterSample() {
+  const { t } = useTranslation();
+  const words = SAMPLES[useLanguage()];
+  const section = (fold: string, title: string, line: string) => (
+    <SectionCard
+      fold={fold}
+      icon={<IconBuilding size={ICON_SIZES.field} />}
+      title={title}
+      line={line}
+    >
+      <DetailField label={t('staff.colName')} value={words.shop} />
+    </SectionCard>
+  );
+  return (
+    <Box w={394} maw="100%" px="md">
+      <RecordSections editing={false} keptOpen={['note']} nothing={t('person.nothingYet')}>
+        {section('contacts', t('person.contacts'), words.phone)}
+        {section('personal', t('fields.personalCard'), '')}
+        {section('note', t('person.note'), words.shop)}
+      </RecordSections>
+    </Box>
+  );
+}
+
+export const RegisterStates: State[] = [
+  { name: 'A record’s sections, set once', node: <RegisterSample />, phone: true },
+];
+
+/** A value's own act, on a PC and on a phone. */
+function FieldActSample() {
+  const { t } = useTranslation();
+  const words = SAMPLES[useLanguage()];
+  return (
+    <Stack gap="xs" w={394} maw="100%">
+      <DetailField
+        label={t('person.code')}
+        value={words.codeValue}
+        act={{ words: t('person.openCode'), onPress: NOTHING }}
+      />
+    </Stack>
+  );
+}
+
+export const FieldActStates: State[] = [
+  { name: 'With its own act', node: <FieldActSample /> },
+  { name: 'With its own act, on a phone', node: <FieldActSample />, phone: true },
+];
+
+/** A person's head on a phone: the title row (the way back, the pencil or "Cancel") over the card. */
+function CardSample({ editing }: { editing?: boolean }) {
+  const { t } = useTranslation();
+  const words = SAMPLES[useLanguage()];
+  return (
+    <Box w={394} maw="100%" px="md">
+      <PageHeader
+        title={words.person}
+        back={{ href: '/staff', children: t('staff.back') }}
+        status="active"
+        lead={
+          <PersonAvatar name={words.person} letters={avatarLetters(words.person)} place="page" />
+        }
+        card={{
+          code: words.codeValue,
+          words: words.shortName,
+          values: [words.departmentValue, null],
+          parent: t('staff.title'),
+          edit: {
+            editing: editing === true,
+            edit: t('person.edit'),
+            stop: t('person.stopEdit'),
+            onEdit: NOTHING,
+            onStop: NOTHING,
+          },
+        }}
+      />
+    </Box>
+  );
+}
+
+/** The way back with the page's main act, on a phone (the settings pages' form: no card). */
+function WayBackSample() {
+  const { t } = useTranslation();
+  const words = SAMPLES[useLanguage()];
+  return (
+    <Box w={394} maw="100%" px="md">
+      <PageHeader
+        title={words.staffMember}
+        back={{ href: '/staff', children: t('staff.back') }}
+        phoneAct={<Tag>{words.shortName}</Tag>}
+      />
+    </Box>
+  );
+}
+
+export const CardStates: State[] = [
+  { name: 'A person on a phone', node: <CardSample />, phone: true },
+  { name: 'A person on a phone, editing', node: <CardSample editing />, phone: true },
+  { name: 'With a way back, on a phone', node: <WayBackSample />, phone: true },
+];

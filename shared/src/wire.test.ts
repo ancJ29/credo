@@ -57,6 +57,7 @@ import {
   rootPasswordRoute,
   clientSettingsRoute,
   clientPictureRoute,
+  clientStaffSetupRoute,
   clientStaffSwitchesRoute,
   saveStaffSwitchesRequestSchema,
   staffSwitchesConflictSchema,
@@ -471,6 +472,10 @@ describe('the operator’s passkey ceremonies', () => {
     expect(clientPictureRoute('acme-vn', 'logo')).toBe(
       '/api/operator/clients/acme-vn/pictures/logo',
     );
+  });
+
+  it('A client’s staff setup is read and saved at a route named by its code', () => {
+    expect(clientStaffSetupRoute('acme-vn')).toBe('/api/operator/clients/acme-vn/staff-setup');
   });
 
   it('A client’s staff switches are read and saved at a route named by the code, the save over the tag read or none', () => {
