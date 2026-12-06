@@ -3,7 +3,7 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import { createElement, type ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { ApiError } from './api';
-import { refusal, useLoad } from './page';
+import { refusal, useLoad, useLoads } from './page';
 
 describe('a refusal on a page', () => {
   const props = () => ({
@@ -166,5 +166,81 @@ describe('a read that is read again', () => {
     expect(hook.result.current.data).toBe('first');
     act(() => hook.result.current.reload());
     await waitFor(() => expect(hook.result.current.data).toBe('second'));
+  });
+});
+
+describe('reads of one kind read together', () => {
+  const setup = (keys: string[], load: (index: number) => Promise<string>) => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const wrapper = ({ children }: { children: ReactNode }) =>
+      createElement(QueryClientProvider, { client }, children);
+    const page = { onSignedOut: vi.fn(), onForbidden: vi.fn() };
+    const hook = renderHook(
+      () =>
+        useLoads(
+          keys.map((key) => ['k', key]),
+          load,
+          page,
+        ),
+      { wrapper },
+    );
+    return { client, hook, page };
+  };
+
+  it('Is loading with no data until the first is read, then ready with each read held', async () => {
+    let answer: (value: string) => void = () => {};
+    const { hook } = setup(['a', 'b'], (index) =>
+      index === 0 ? new Promise<string>((resolve) => (answer = resolve)) : Promise.resolve('b'),
+    );
+    await waitFor(() => expect(hook.result.current.settled).toBe(false));
+    expect(hook.result.current.status).toBe('loading');
+    expect(hook.result.current.data).toBeNull();
+    await act(async () => {
+      answer('a');
+      await Promise.resolve();
+    });
+    await waitFor(() => expect(hook.result.current.settled).toBe(true));
+    expect(hook.result.current.status).toBe('ready');
+    expect(hook.result.current.data).toEqual(['a', 'b']);
+  });
+
+  it('With no read it stays loading', () => {
+    const { hook } = setup([], () => Promise.resolve('x'));
+    expect(hook.result.current.status).toBe('loading');
+  });
+
+  it('A read that fails with nothing held fails the whole', async () => {
+    const { hook } = setup(['a', 'b'], (index) =>
+      index === 0 ? Promise.resolve('a') : Promise.reject(new ApiError(503)),
+    );
+    await waitFor(() => expect(hook.result.current.status).toBe('failed'));
+    expect(hook.result.current.checkFailed).toBe(false);
+  });
+
+  it('A read that fails again with its data held keeps it and says the check failed; a refusal fails the whole', async () => {
+    const load = vi
+      .fn()
+      .mockResolvedValueOnce('a')
+      .mockRejectedValueOnce(new ApiError(503))
+      .mockResolvedValue('a');
+    const { client, hook, page } = setup(['a'], load);
+    await waitFor(() => expect(hook.result.current.status).toBe('ready'));
+    await act(() => client.refetchQueries({ queryKey: ['k'] }));
+    await waitFor(() => expect(hook.result.current.checkFailed).toBe(true));
+    expect(hook.result.current.status).toBe('ready');
+    expect(hook.result.current.data).toEqual(['a']);
+
+    load.mockRejectedValue(new ApiError(403));
+    await act(() => client.refetchQueries({ queryKey: ['k'] }));
+    await waitFor(() => expect(hook.result.current.status).toBe('failed'));
+    expect(page.onForbidden).toHaveBeenCalledOnce();
+  });
+
+  it('reload empties every read and reads them again', async () => {
+    const load = vi.fn().mockResolvedValue('a');
+    const { hook } = setup(['a', 'b'], load);
+    await waitFor(() => expect(hook.result.current.status).toBe('ready'));
+    act(() => hook.result.current.reload());
+    await waitFor(() => expect(load).toHaveBeenCalledTimes(4));
   });
 });

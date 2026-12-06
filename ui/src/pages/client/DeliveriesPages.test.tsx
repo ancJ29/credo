@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { choose } from '../../../tests/choose';
 import { openApp } from '../../../tests/open';
 import { atWidth } from '../../../tests/width';
-import { ApiError } from '../../api';
+import { ApiError, type DeliveryResult } from '../../api';
 
 import { DICTIONARIES } from '../../i18n';
 
@@ -276,6 +276,8 @@ describe('a delivery request opened on a phone', () => {
     expect(await heading(title(delivered))).toBeTruthy();
     const proof = screen.getByRole('button', { name: words.orders.proofTitle });
     expect(proof.getAttribute('aria-expanded')).toBe('false');
+    // the folded row says what it holds
+    expect(screen.getByText(words.orders.proofLine)).toBeTruthy();
     await userEvent.click(proof);
     const picture = await screen.findByRole('img', { name: words.orders.proofAlt });
     expect(picture.getAttribute('src')).toBe(DEMO_DELIVERY_PHOTOS[delivered.id]);
@@ -462,6 +464,37 @@ describe('cancelling a request', () => {
     expect((await screen.findByRole('status')).textContent).toContain(
       words.orders.requestCancelled,
     );
+  });
+
+  it('on a phone the sheet stays up, its main running, until the cancel is answered, so a second press cannot happen', async () => {
+    atWidth('phone');
+    let answer: (result: DeliveryResult) => void = () => {};
+    const drawn = openApp(at(waiting), {
+      as: LAN,
+      override: (spied) =>
+        spied.cancelDelivery.mockImplementation(
+          () => new Promise<DeliveryResult>((resolve) => (answer = resolve)),
+        ),
+    });
+    await heading(words.orders.requestTitle.replace('{{number}}', waiting.number));
+    await userEvent.click(await screen.findByRole('button', { name: words.parts.dangerZone }));
+    await userEvent.click(await cancelButton());
+    const confirm = within(await screen.findByRole('dialog')).getByRole('button', {
+      name: words.orders.cancelRequestConfirm.replace('{{number}}', waiting.number),
+    });
+    await userEvent.click(confirm);
+
+    await waitFor(() => expect(drawn.api.cancelDelivery).toHaveBeenCalledOnce());
+    expect(screen.getByRole('dialog')).toBeTruthy();
+    expect(confirm.hasAttribute('disabled') || confirm.getAttribute('aria-busy') === 'true').toBe(
+      true,
+    );
+    await userEvent.click(confirm);
+    expect(drawn.api.cancelDelivery).toHaveBeenCalledOnce();
+
+    answer({ kind: 'conflict', current: null });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect((await screen.findByRole('alert')).textContent).toContain(words.orders.conflict);
   });
 
   it('A cancel over someone else’s newer one is refused and theirs is offered; one that fails says so', async () => {

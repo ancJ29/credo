@@ -1368,6 +1368,7 @@ export const vi: Dictionary = {
     requestCancelled: 'Yêu cầu giao hàng đã được hủy.',
     cancelFailed: 'Không thể hủy yêu cầu. Vui lòng thử lại.',
     proofTitle: 'Bằng chứng giao hàng',
+    proofLine: 'Ảnh chụp lúc giao',
     proofAlt: 'Ảnh xác nhận đã giao hàng',
     proofMissing: 'Chưa nhận được ảnh chụp giao hàng.',
   },

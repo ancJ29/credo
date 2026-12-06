@@ -1375,6 +1375,7 @@ export const en = {
     requestCancelled: 'Delivery request cancelled.',
     cancelFailed: "Couldn't cancel request. Please try again.",
     proofTitle: 'Proof of delivery',
+    proofLine: 'Photo taken at delivery',
     proofAlt: 'Delivery verification photo',
     proofMissing: 'Delivery photo not received.',
   },

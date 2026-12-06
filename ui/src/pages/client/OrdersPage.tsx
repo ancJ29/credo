@@ -19,8 +19,7 @@ import { shownDay } from '../../day';
 import { Loaded } from '../../frame/Loaded';
 import { useMoney } from '../../number';
 import { StatusBadge } from '../../components/atoms/StatusBadge';
-import { type PageProps, refusal } from '../../page';
-import { useQueries, useQueryClient } from '@tanstack/react-query';
+import { type PageProps, useLoads } from '../../page';
 import { ActionButton } from '../../components/atoms/ActionButton';
 import { ListTitleRow } from '../../parts/ListTitleRow';
 import { PageHeader } from '../../components/organisms/PageHeader';
@@ -46,38 +45,17 @@ function keptWeeks(lists: PageProps['lists']) {
 
 /** The last `weeks` weeks of orders ending today, newest first, one read a week (the BFF answers at most seven days) under a key of its own: a week added is read alone and the weeks above it stay drawn. `data` is `null` until the newest week is read; a week that failed fails the list. */
 function useWeeks(page: PageProps, weeks: number) {
-  const client = useQueryClient();
   const today = page.today();
-  const keys = Array.from({ length: weeks }, (_, week) => {
+  const spans = Array.from({ length: weeks }, (_, week) => {
     const to = addDays(today, -week * ORDER_LIST_DAYS);
     return { to, from: addDays(to, 1 - ORDER_LIST_DAYS) };
   });
-  const reads = useQueries({
-    queries: keys.map(({ from, to }) => ({
-      queryKey: ['orders', from, to],
-      queryFn: async () => {
-        try {
-          return await page.api.listOrders(from, to);
-        } catch (error) {
-          refusal(error, page);
-          throw error;
-        }
-      },
-    })),
-  });
-  const failed = reads.some((read) => read.isError && read.data === undefined);
-  const first = reads[0]?.data;
-  return {
-    status: failed
-      ? ('failed' as const)
-      : first === undefined
-        ? ('loading' as const)
-        : ('ready' as const),
-    data: first === undefined ? null : reads.flatMap((read) => read.data ?? []),
-    // Every week's read is settled: a list empty before then may still fill.
-    settled: reads.every((read) => !read.isPending),
-    reload: () => void client.resetQueries({ queryKey: ['orders'] }),
-  };
+  const reads = useLoads(
+    spans.map(({ from, to }) => ['orders', from, to]),
+    (index) => page.api.listOrders(spans[index].from, spans[index].to),
+    page,
+  );
+  return { ...reads, data: reads.data === null ? null : reads.data.flat() };
 }
 
 /** The orders of the last 7 days, newest first, each with its number, day, customer, total, state
