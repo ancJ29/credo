@@ -325,6 +325,17 @@ describe('17: the waiting companies above the list', () => {
     expect(screen.queryByRole('heading', { name: words.operator.waitingTitle })).toBeNull();
   });
 
+  it('signs the person out where the waiting sign-ups are read after a session that ended', async () => {
+    const onSignedOut = vi.fn();
+    const api = {
+      listClients: vi.fn(() => Promise.resolve(SOME)),
+      listSignUps: vi.fn(() => Promise.reject(new ApiError(401))),
+    };
+    draw(<ClientsPage api={api as unknown as Api} onSignedOut={onSignedOut} />);
+
+    await waitFor(() => expect(onSignedOut).toHaveBeenCalledOnce());
+  });
+
   it('approves a company: says so by its name, takes it off the waiting rows and reads the companies again', async () => {
     const api = apiOf();
     await screen.findByText(waiting.name);

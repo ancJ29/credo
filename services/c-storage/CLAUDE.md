@@ -1,14 +1,15 @@
 # c-storage
-Stack: Go 1.25 (both modules' floor; c-storage builds on 1.26.7), modernc.org/sqlite · Gate: make check · Ship: none yet
+Stack: Go 1.25 (both modules' floor; c-storage builds on 1.26.7), modernc.org/sqlite · Gate: make check · Ship: `ops/release.sh`
 
 Key-value records for the BFF, each under its own service: one Go binary, one SQLite file, one
-listener. Eight routes, each with a caller in [the app frame](../../docs/plans/2026-10-27-app-frame.md) or
+listener. Eight routes, registered through `func (s *Server) handle(` in `services/c-storage/internal/server/server.go`, `/health`
+before the gates. Their first callers are in [the app frame](../../docs/plans/2026-10-27-app-frame.md) and
 [the employee list](../../docs/plans/2026-10-29-employee-list.md#the-records).
 Why it is built so: [the memo](docs/memo/c-storage.md), one section per decision or hazard.
 
 ## What belongs here, and what does not
 
-A route belongs only with a caller named above ([collaboration](../../docs/conventions/collaboration.md):
+A route belongs only with a caller ([collaboration](../../docs/conventions/collaboration.md):
 "Nothing enters unless something calls it now"). A record's meaning is the BFF's.
 
 ## The file to copy
