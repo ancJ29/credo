@@ -9,6 +9,7 @@ import { CopyText } from '../components/molecules/CopyText';
 import { Dialog } from '../components/organisms/Dialog';
 import { QrCode } from '../components/atoms/QrCode';
 import { contractOf } from './Contract';
+import { InPlace } from './InPlace';
 import { SAMPLES, useLanguage } from './samples';
 import { ICON_SIZES } from './tokens';
 
@@ -136,10 +137,22 @@ function DialogSample({ name }: { name: string }) {
 }
 
 /** The dialog at each state its contract names, each closed until a press opens it; the phone's, in a frame as wide as a phone. */
-export const DialogStates: { name: string; node: ReactNode; phone?: true }[] = contractOf(
-  'Dialog',
-)!.states.map(({ name }) => ({
-  name,
-  node: <DialogSample name={name} />,
-  ...(name === 'On a phone' || name === 'As a bottom sheet' ? { phone: true as const } : {}),
-}));
+export const DialogStates: {
+  name: string;
+  node: ReactNode;
+  phone?: true;
+  tall?: true;
+}[] = contractOf('Dialog')!.states.map(({ name }) => {
+  const phone = name === 'On a phone' || name === 'As a bottom sheet';
+  // A phone's frame stands as tall as a page, for the screen or the sheet it opens; a computer's dialog opens in a box of its own.
+  return phone
+    ? { name, node: <DialogSample name={name} />, phone: true as const, tall: true as const }
+    : {
+        name,
+        node: (
+          <InPlace>
+            <DialogSample name={name} />
+          </InPlace>
+        ),
+      };
+});

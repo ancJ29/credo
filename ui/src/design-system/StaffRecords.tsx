@@ -250,7 +250,14 @@ function IconActionSample({ name }: { name: string }) {
   );
 }
 
-type State = { name: string; node: ReactNode; phone?: true; tablet?: true; pc?: true };
+type State = {
+  name: string;
+  node: ReactNode;
+  phone?: true;
+  tablet?: true;
+  pc?: true;
+  tall?: true;
+};
 
 /** The records at each state its contract names: the table in a frame as wide as a PC, the rows as a tablet and the cards as a phone. */
 export const RecordListStates: State[] = contractOf('RecordList')!.states.map(({ name }) => ({
@@ -267,7 +274,9 @@ export const RecordListStates: State[] = contractOf('RecordList')!.states.map(({
 export const SheetStates: State[] = contractOf('Sheet')!.states.map(({ name }) => ({
   name,
   node: <SheetSample />,
+  // Both open a sheet over the page: the frame stands as tall as a page.
   ...(name === 'From the right' ? { pc: true as const } : { phone: true as const }),
+  tall: true as const,
 }));
 
 /** The switch on and off. */

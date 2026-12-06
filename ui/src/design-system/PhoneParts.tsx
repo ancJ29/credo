@@ -37,11 +37,23 @@ import { contractOf } from './Contract';
 import { NOTHING, SAMPLES, useLanguage } from './samples';
 import { ICON_SIZES } from './tokens';
 
-type State = { name: string; node: ReactNode; phone?: true; tablet?: true; pc?: true };
+type State = {
+  name: string;
+  node: ReactNode;
+  phone?: true;
+  tablet?: true;
+  pc?: true;
+  tall?: true;
+};
 
 /** The plates of a part's contract, each drawn by `draw` in a phone's frame. */
-const phonePlates = (part: string, draw: (name: string) => ReactNode): State[] =>
-  contractOf(part)!.states.map(({ name }) => ({ name, node: draw(name), phone: true as const }));
+const phonePlates = (part: string, draw: (name: string) => ReactNode, tall?: true): State[] =>
+  contractOf(part)!.states.map(({ name }) => ({
+    name,
+    node: draw(name),
+    phone: true as const,
+    ...(tall ? { tall } : {}),
+  }));
 
 /** A row's line as the staff list draws it: the department, then the position as a badge. */
 const unitsLine = (department: ReactNode, position: string) => (
@@ -352,9 +364,11 @@ function FilterDrawerSample({ name }: { name: string }) {
   );
 }
 
-export const FilterDrawerStates = phonePlates('FilterDrawer', (name) => (
-  <FilterDrawerSample name={name} />
-));
+export const FilterDrawerStates = phonePlates(
+  'FilterDrawer',
+  (name) => <FilterDrawerSample name={name} />,
+  true,
+);
 
 /** A chip that opens its sheet; a row pressed is chosen, closes the sheet and sets the chip. */
 function PickerSample() {
@@ -391,7 +405,7 @@ function PickerSample() {
   );
 }
 
-export const PickerSheetStates = phonePlates('PickerSheet', () => <PickerSample />);
+export const PickerSheetStates = phonePlates('PickerSheet', () => <PickerSample />, true);
 
 /** A button that opens the user menu's sheet; a row pressed does its act and closes it. */
 function MenuSheetSample() {
@@ -454,7 +468,7 @@ function TextSizeSample() {
 
 export const TextSizeChoiceStates = phonePlates('TextSizeChoice', () => <TextSizeSample />);
 
-export const MenuSheetStates = phonePlates('MenuSheet', () => <MenuSheetSample />);
+export const MenuSheetStates = phonePlates('MenuSheet', () => <MenuSheetSample />, true);
 
 /** The mark while a finger pulls and while the copy checks. */
 function PullSample({ name }: { name: string }) {

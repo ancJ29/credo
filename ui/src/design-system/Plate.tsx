@@ -12,6 +12,8 @@ type PlateState = {
   phone?: true;
   tablet?: true;
   pc?: true;
+  /** A frame that opens a sheet or a full-screen dialog stands as tall as a page, not as the part. */
+  tall?: true;
 };
 
 /** The frame a state stands in: what the gallery calls it, how its title says it, and its width; none for a picture drawn at the gallery's own width. */
@@ -51,7 +53,7 @@ export function Plate({
   colour: string;
   language: Language;
   test?: boolean;
-  /** The least a frame stands: left out for a page's states, 0 for a part's. */
+  /** The least a frame stands: left out for a page's states and a state marked `tall`, 0 for a part's. */
   floor?: number;
 }) {
   const frame = frameOf(state);
@@ -94,7 +96,7 @@ export function Plate({
                 scheme="light"
                 width={frame.width}
                 test={test}
-                floor={floor}
+                floor={state.tall ? undefined : floor}
                 apart
               >
                 {state.node}
