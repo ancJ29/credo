@@ -1,5 +1,11 @@
 import type { UserView } from '@credo/shared';
-import { hashKey, type QueryKey, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  hashKey,
+  type QueryKey,
+  useQueries,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { type Api, ApiError } from './api';
 import type { ColumnWidths } from './device';
@@ -128,5 +134,48 @@ export function useLoad<T>(
     },
     reload: () => void client.resetQueries({ queryKey: key, exact: true }),
     check: () => client.refetchQueries({ queryKey: key, exact: true }),
+  };
+}
+
+/** Several reads of one kind as one state, `useLoad`'s second form for a list read a part at a time (the orders' weeks): `keys` name the reads, `load(index)` reads the one at that index, and the status is `useLoad`'s rule over them all: `data` is `null` until the first is held and holds each read held after it, a read that failed with data held leaves `checkFailed`, and one that failed with none, or was refused, fails the whole. `settled` says no read is still pending; `reload` empties every read and runs them again. */
+export function useLoads<T>(
+  keys: readonly QueryKey[],
+  load: (index: number) => Promise<T>,
+  page: Refusal,
+): {
+  status: 'loading' | 'failed' | 'ready';
+  data: T[] | null;
+  checkFailed: boolean;
+  settled: boolean;
+  reload: () => void;
+} {
+  const client = useQueryClient();
+  const reads = useQueries({
+    queries: keys.map((queryKey, index) => ({
+      queryKey,
+      queryFn: async () => {
+        try {
+          return await load(index);
+        } catch (error) {
+          // Once per failed read, whatever has left the page by the time it ends.
+          refusal(error, page);
+          throw error;
+        }
+      },
+    })),
+  });
+  const failed = reads.some(
+    (read) => read.isError && (read.data === undefined || isRefused(read.error)),
+  );
+  const first = reads[0]?.data;
+  return {
+    status: failed ? 'failed' : first === undefined ? 'loading' : 'ready',
+    data:
+      first === undefined
+        ? null
+        : reads.flatMap((read) => (read.data === undefined ? [] : [read.data])),
+    checkFailed: !failed && reads.some((read) => read.isError),
+    settled: reads.every((read) => !read.isPending),
+    reload: () => keys.forEach((key) => void client.resetQueries({ queryKey: key, exact: true })),
   };
 }
