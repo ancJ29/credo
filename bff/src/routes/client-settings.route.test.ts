@@ -1,6 +1,7 @@
 import { deflateSync } from 'node:zlib';
 import {
   clientPictureRoute,
+  conflictReplySchema,
   clientSettingsRoute,
   configDocSchema,
   type ConfigDoc,
@@ -355,7 +356,7 @@ describe('credo’s operator saves a client’s pictures', () => {
 
     for (const refused of [stale, staleRemoval]) {
       expect(refused.statusCode).toBe(409);
-      expect(configDocSchema.parse(refused.json().current).pictures.logo!.version).toBe(
+      expect(conflictReplySchema.parse(refused.json()).current?.pictures.logo?.version).toBe(
         logo.version,
       );
     }

@@ -454,7 +454,9 @@ describe('the operator’s passkey ceremonies', () => {
   });
 
   it('A client’s picture is saved at a route named by its code and the picture’s kind', () => {
-    expect(clientPictureRoute('acme-vn', 'logo')).toBe('/api/operator/clients/acme-vn/pictures/logo');
+    expect(clientPictureRoute('acme-vn', 'logo')).toBe(
+      '/api/operator/clients/acme-vn/pictures/logo',
+    );
   });
 
   it('A client’s staff switches are read and saved at a route named by the code, the save over the tag read or none', () => {

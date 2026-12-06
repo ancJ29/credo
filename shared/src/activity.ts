@@ -53,8 +53,8 @@ export const ACTIONS = {
   'client.move': 'client moved',
   'client.staffSwitches': 'staff switches saved',
   'client.signInMethods': 'sign-in methods set',
-  'client.settings': 'settings saved by credo',
-  'client.picture': 'picture saved by credo',
+  'client.settings': 'settings saved',
+  'client.picture': 'picture saved',
 } as const;
 export type ActionId = keyof typeof ACTIONS;
 

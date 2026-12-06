@@ -1434,7 +1434,7 @@ export function createFakeApi({
             picture !== null
               ? { address: picture, version: `q${tick}` }
               : isIconKind(kind)
-                ? { address: current.pictures[kind]?.address ?? '', version: '' }
+                ? { ...docNow().pictures[kind]!, version: '' }
                 : null;
           const kept = { ...current, pictures: { ...current.pictures, [kind]: view } };
           otherSettings.set(code, kept);

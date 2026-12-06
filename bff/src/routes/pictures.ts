@@ -127,13 +127,7 @@ export function registerPictureRoutes(app: FastifyInstance, deps: PictureDeps) {
       const entry = declare(request, personOf(who), paramsOf(request).kind);
       mustCan(who, 'settings.canEdit');
       const code = request.headers[CLIENT_HEADER] as string;
-      await writePicture(
-        request.storage,
-        code,
-        paramsOf(request).kind,
-        request.body,
-        readConfig,
-      );
+      await writePicture(request.storage, code, paramsOf(request).kind, request.body, readConfig);
       entry.saved(null, null);
       const doc = await readConfig(request.storage, code);
       if (!doc) throw new HttpError(404, 'Not set up');

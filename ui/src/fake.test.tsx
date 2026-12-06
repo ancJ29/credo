@@ -2814,7 +2814,12 @@ describe('the staff switches in the fake', () => {
     expect(saved.kind === 'saved' && saved.doc).toEqual(await api.getConfig());
     expect((await api.getConfig()).pictures['tab-icon']?.address).toBe(png);
     const demo = await api.getClientSettings(DEMO_CODE);
-    const savedLogo = await api.setClientPicture(DEMO_CODE, 'logo', png, demo.pictures.logo!.version);
+    const savedLogo = await api.setClientPicture(
+      DEMO_CODE,
+      'logo',
+      png,
+      demo.pictures.logo!.version,
+    );
     const wornLogo = savedLogo.kind === 'saved' ? savedLogo.doc.pictures.logo : null;
     expect(wornLogo?.address).toBe(png);
     const removedDemo = await api.setClientPicture(DEMO_CODE, 'logo', null, wornLogo!.version);
@@ -2823,7 +2828,10 @@ describe('the staff switches in the fake', () => {
     expect(staleDemo.kind).toBe('conflict');
 
     const logo = await api.setClientPicture('hoa-sen', 'logo', png, null);
-    expect(logo.kind === 'saved' && logo.doc.pictures.logo).toEqual({ address: png, version: 'q1' });
+    expect(logo.kind === 'saved' && logo.doc.pictures.logo).toEqual({
+      address: png,
+      version: 'q1',
+    });
     expect((await api.getClientSettings('hoa-sen')).pictures.logo?.address).toBe(png);
     expect((await api.getConfig()).pictures.logo).toBeNull();
     const icon = await api.setClientPicture('hoa-sen', 'app-icon', png, null);
