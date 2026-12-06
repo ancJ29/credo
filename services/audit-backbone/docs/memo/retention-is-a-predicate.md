@@ -1,11 +1,12 @@
 # Retention is a predicate, not a dropped file
 
 **Decided** 2026-08-31. **Amended** 2026-10-04 (trimmed; the interval and the
-window became constants).
+window became constants) and 2026-12-06 (the memo review of the code).
 
-Retention is `DELETE … WHERE expires_at < ?`, run on the writer goroutine in
-bounded batches, so a year of expired rows cannot hold the write transaction
-while live traffic queues behind it. `expires_at` counts from `createdAt`, the
+Retention is `DELETE … WHERE expires_at < ?`, run by a goroutine of its own
+(`runSweeper`), each batch of at most 5,000 rows one transaction on the writer's
+one connection, so a write waits behind one batch at most and a year of expired
+rows cannot hold the write transaction while live traffic queues behind it. `expires_at` counts from `createdAt`, the
 caller's action time, never from insert time, so a backdated backfill does
 not buy itself a fresh window
 (`TestBackdatedEntryKeepsInsertOrderButExpiresEarlier`).
