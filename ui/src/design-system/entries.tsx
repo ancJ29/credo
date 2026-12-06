@@ -608,7 +608,12 @@ export type Entry = {
   /** The kind it sits under inside its group in the list; a part with none sits straight under the group. */
   kind?: string;
   description: string;
-  props: string;
+  /** A part's typed props as its file declares them; an entry that is not a part has none, or names what it lists in `propsHeading`. */
+  props?: string;
+  /** The heading over `props` where the entry is not a part (Foundations); a part's is "Props". */
+  propsHeading?: string;
+  /** A page's parts, by the names of their entries: each is drawn as a link to its entry, and every name is an entry. */
+  drawnFrom?: string[];
   /** One to three short lines: when a screen builder uses this part. */
   useWhen: string[];
   /** One to three short lines: when not to, each saying what is right instead. */
@@ -652,7 +657,6 @@ export const ENTRIES: Entry[] = [
     name: 'The charter',
     description:
       'What the guideline is for, what credo is, where a coder looks for a choice, and the rules that hold for every screen.',
-    props: 'GUIDELINE.charter',
     useWhen: [
       'You are about to code a screen and have not read the guideline.',
       'A choice of look or feel comes up and you do not know where to look.',
@@ -669,6 +673,7 @@ export const ENTRIES: Entry[] = [
     name: 'Values',
     description:
       "The brand's ten shades, each text style with its size, line height, weight and spacing, each spacing step, width, icon size, corner and shadow with its use, the formats' places, each colour role with its value for the chosen colour and what it is for, and the four meanings a colour carries.",
+    propsHeading: 'Tokens',
     props:
       'theme.colors.brand · TYPE · WEIGHTS · SIZES · SPACING · WIDTHS · ICON_SIZES · RADII · ROLES · TONES',
     useWhen: [
@@ -699,6 +704,7 @@ export const ENTRIES: Entry[] = [
     name: 'On the brand',
     description:
       "The text on a client's colour, the white before the rule beside the rule's pick (white where it reaches 4.5:1, else dark), for each of the six stock colours and two typed ones, with the least ratio against the surface's shades; and the links, shade 6 before beside the rule's pick on white.",
+    propsHeading: 'Helpers',
     props: 'onBrand(shades, surface) · surface: filled | header | menu · onWhite(shades, from)',
     useWhen: [
       "Text or a link sits on the client's colour, in a button, the header or the menu.",
@@ -719,6 +725,7 @@ export const ENTRIES: Entry[] = [
     kind: 'Mantine’s own',
     description:
       "Mantine's own button, field and badge, as the theme dresses them; the gradient button, the default button and the labelled divider each have their own row.",
+    propsHeading: 'Mantine pieces',
     props: 'Button · TextInput · Badge · Divider',
     useWhen: [
       'You need a button, a field, a badge or a divider no part of ours draws.',
@@ -738,6 +745,7 @@ export const ENTRIES: Entry[] = [
     kind: 'Mantine’s own',
     description:
       'Mantine’s own fields as the theme dresses them: text, password, number, long text, drop-down (one value, searchable or not, and a list of values), file and colour, each with a label and a hint, with an error and read-only, and the staff list’s filter bar of a search and three drop-downs.',
+    propsHeading: 'Mantine pieces',
     props:
       'TextInput · PasswordInput · NumberInput · Textarea · Select · MultiSelect · FileInput · ColorInput · label · description · error · readOnly',
     useWhen: [
@@ -757,6 +765,7 @@ export const ENTRIES: Entry[] = [
     kind: 'Mantine’s own',
     description:
       'Mantine’s own choices as the theme dresses them: a tick box and a list of them, a switch, a one-of-many list and the segmented pick, as the settings page and the permission editor draw them.',
+    propsHeading: 'Mantine pieces',
     props:
       'Checkbox · Checkbox.Group · Switch · Radio.Group · SegmentedControl · label · description',
     useWhen: [
@@ -777,6 +786,7 @@ export const ENTRIES: Entry[] = [
     kind: 'Mantine’s own',
     description:
       'Mantine’s own menus as the theme dresses them: the frame’s language menu and person menu, each a button that a press opens onto a list.',
+    propsHeading: 'Mantine pieces',
     props: 'Menu · Menu.Target · Menu.Dropdown · Menu.Label · Menu.Item',
     useWhen: [
       'A few choices or acts sit behind one button in the header: the language, the person.',
@@ -795,6 +805,7 @@ export const ENTRIES: Entry[] = [
     kind: 'Mantine’s own',
     description:
       'Mantine’s own picture as the theme dresses it, with the sign-in QR code beside it: what the photo dialog holds (the picture as it will be kept, and its choose button), a delivery’s proof, a company’s logo, the code a phone reads to sign in. Its link, its countdown and the question a new code asks are the dialog’s, under Organisms.',
+    propsHeading: 'Pieces used',
     props: 'Image · FileButton · PhotoPreview · QrCode (value, label)',
     useWhen: [
       'A person’s or a company’s picture is shown, or chosen from a file on the device.',
@@ -814,6 +825,7 @@ export const ENTRIES: Entry[] = [
     kind: 'Mantine’s own',
     description:
       'Mantine’s own link as the theme dresses it, in the link colour: a name that opens its page in a row, a phone number a tap calls and a link inside a sentence.',
+    propsHeading: 'Mantine pieces',
     props: 'Anchor · component · to · href',
     useWhen: [
       'A name or a number in a row or a sentence opens a page or calls a phone.',
@@ -831,7 +843,16 @@ export const ENTRIES: Entry[] = [
     name: 'The page base',
     description:
       'The frame every signed-in page sits in, then one page drawn from parts only, each slot named: the back link, the title, the actions, the body’s blocks and their fields, a status, the table and a message. A new page is built from these slots, and no style is chosen in it.',
-    props: 'Shell · BackLink · PageShell · DetailColumns · SectionCard · FieldPair · ListTable',
+    drawnFrom: [
+      'BackLink',
+      'PageShell',
+      'DetailColumns',
+      'SectionCard',
+      'FieldPair',
+      'ListTable',
+      'DetailField',
+      'StatusBadge',
+    ],
     useWhen: [
       'You are about to build a signed-in page and need to know which parts it is made of.',
       'You need to know where a page’s back link, title, actions and blocks go.',
@@ -925,8 +946,28 @@ export const ENTRIES: Entry[] = [
     name: 'The list page',
     description:
       'A list of records, drawn from parts only: the title with its acts beside it, a kind’s records in a table, the staff list filtered by a status chip, the staff list acting from its rows (a table with quick acts, rows, its quick view open), empty with its add, loading, failed, and at a phone’s width the staff list drawn from the phone’s parts.',
-    props:
-      'PageShell · ActionRow · ActionButton · ListTable · DataTable · StatusBadge · PageState · Panel',
+    drawnFrom: [
+      'PageShell',
+      'TitleRow',
+      'SearchBox',
+      'FilterDrawer',
+      'FilterBar',
+      'ActionRow',
+      'ActionButton',
+      'IconAction',
+      'ListTable',
+      'DataTable',
+      'RecordList',
+      'GroupedList',
+      'StatusBadge',
+      'ValueBadge',
+      'PersonAvatar',
+      'PhoneInput',
+      'PageState',
+      'Panel',
+      'Sheet',
+      'Dialog',
+    ],
     useWhen: [
       'You are about to build a page that lists records and opens each one.',
       'You need a page whose add is the main act beside its title.',
@@ -952,7 +993,16 @@ export const ENTRIES: Entry[] = [
     name: 'The form page',
     description:
       'A form that adds a record, drawn from parts only: the way back above the title, fields in titled blocks two a row, a refusal on its field and a whole form’s above the blocks, one main at the foot, and what was made.',
-    props: 'PageShell · SectionCard · FieldPair · Fields · Choices · FormMessage · ActionButton',
+    drawnFrom: [
+      'PageShell',
+      'PageHeader',
+      'SectionCard',
+      'FieldPair',
+      'Fields',
+      'Choices',
+      'FormMessage',
+      'ActionButton',
+    ],
     useWhen: [
       'You are about to build a page where someone fills in fields and saves one record.',
       'You need a page that says what it made after the save.',
@@ -977,7 +1027,17 @@ export const ENTRIES: Entry[] = [
     name: 'The phone page',
     description:
       'The driver’s phone page, drawn at a phone’s width from parts only: the day’s requests as cards that each open a request, then one request with its customer, goods and money to collect, the photo before it is sent, delivered, a send that failed and cancelled by the office.',
-    props: 'PageHeader · PageShell · Panel · DataTable · StatusBadge · FormMessage · ActionButton',
+    drawnFrom: [
+      'PageHeader',
+      'PageShell',
+      'Panel',
+      'RecordLines',
+      'PhoneText',
+      'DataTable',
+      'StatusBadge',
+      'FormMessage',
+      'ActionButton',
+    ],
     useWhen: [
       'You are about to build a page a person reads on a phone, outdoors, with a thumb.',
       'You need a page whose acts are one main press a state.',
@@ -1001,8 +1061,20 @@ export const ENTRIES: Entry[] = [
     name: 'The day sheet',
     description:
       'The office’s day sheet, drawn from parts only: the day’s drivers each in a titled panel with what to bring back and the way into their day, one driver’s day with the cash field and the close asked once in its own block, and the closed day; on a phone the head is the card and the delivered and the waiting are folded rows with their sums, the cash and the close open, a closed day’s figures read as fields.',
-    props:
-      'PageHeader · PageShell · Panel · SectionCard · GroupedList · DetailField · DataTable · StatusBadge · Fields · ActionRow · ActionButton · FormMessage',
+    drawnFrom: [
+      'PageHeader',
+      'PageShell',
+      'Panel',
+      'SectionCard',
+      'GroupedList',
+      'DetailField',
+      'Fields',
+      'DataTable',
+      'ActionRow',
+      'ActionButton',
+      'StatusBadge',
+      'FormMessage',
+    ],
     useWhen: [
       'You are about to build a page that gathers a day’s money by driver.',
       'You need a page that asks once before it closes something for good.',
@@ -1026,7 +1098,15 @@ export const ENTRIES: Entry[] = [
     name: 'The import page',
     description:
       'The page that adds many records from a spreadsheet, drawn from parts only and one step at a time: choose the file, the preview that counts what will be added and says each row’s result, and done.',
-    props: 'PageHeader · Panel · Fields · DataTable · ActionRow · ActionButton · FormMessage',
+    drawnFrom: [
+      'PageHeader',
+      'Panel',
+      'Fields',
+      'DataTable',
+      'ActionRow',
+      'ActionButton',
+      'FormMessage',
+    ],
     useWhen: [
       'You are about to build a page that adds many records from one file.',
       'You need a page that shows what a file will do before it does it.',
@@ -1049,7 +1129,7 @@ export const ENTRIES: Entry[] = [
     name: 'The menu page',
     description:
       'The page of rows a phone opens from its bar’s last place, drawn from parts only at the phone’s width: the pages the bar leaves out first, then the person’s own links and sign-out last, each a row in a panel.',
-    props: 'PageHeader · Panel · MenuRow',
+    drawnFrom: ['PageHeader', 'Panel', 'MenuRow'],
     useWhen: [
       'You are about to build the page a phone’s bar opens for what it has no room for.',
       'You need a page whose whole content is a few places to go and one act.',
@@ -1072,7 +1152,24 @@ export const ENTRIES: Entry[] = [
     name: 'The confirm page',
     description:
       'The page that asks before an act that changes a company for good, drawn from parts only: what will happen first, a standing warning at a delete, the code to type, the last press, and once made, the new value read-only beside its copy button.',
-    props: 'PageHeader · FormMessage · Panel · TextInput · ActionRow · ActionButton · CopyText',
+    drawnFrom: [
+      'PageHeader',
+      'PageShell',
+      'PageState',
+      'Panel',
+      'SectionCard',
+      'DetailField',
+      'Fields',
+      'DangerZone',
+      'Dialog',
+      'RecordList',
+      'Tag',
+      'IconAction',
+      'FormMessage',
+      'ActionRow',
+      'ActionButton',
+      'CopyText',
+    ],
     useWhen: [
       'You are about to build the page that asks before a delete, a move or a new password.',
       'You need a page that hands back a made value once and never again.',
@@ -1096,7 +1193,7 @@ export const ENTRIES: Entry[] = [
     name: 'The ticks page',
     description:
       'A page of ticks saved as the settings are, drawn from parts only: the way back above the title, the intro as the title’s subtitle, the “Saved” mark by the title for a few seconds after a save, what the last save said, the ticks in the settings’ column, and the save bar at the foot while a tick differs from what is saved. The operator’s staff record items and a company’s sign-in methods are drawn from it.',
-    props: 'BackLink · PageHeader · Checkbox · TickGroup · FormMessage · SaveBar',
+    drawnFrom: ['PageHeader', 'Choices', 'TickGroup', 'FormMessage', 'SaveBar'],
     useWhen: [
       'You are about to build a page whose whole job is to switch a few things on and off for one record, saved together.',
       'You need a page that keeps what was ticked when a save fails.',
@@ -1120,8 +1217,24 @@ export const ENTRIES: Entry[] = [
     name: 'The record page',
     description:
       'One record read first, as a staff member’s page: a head with the picture, the name and one line of who it is with its badges, the record’s acts beside it from 768, one main; on a phone the card under a title row, the acts in one row of quick acts, no chip but a lock’s; and tabs for what is not the profile. The main act turns the profile’s values into boxes in place, and a bar at the foot counts the changes; a save that lost shows what the others saved, under each field. The office’s other records are drawn the same way on a phone, named by their number where they have no name (an order: its card, quick acts, a folded register and its danger row, its step asked in a dialog). Drawn from parts only.',
-    props:
-      'PageShell · RecordActs · QuickActs · PageTabs · RecordSections · SectionCard · DetailField · PersonPermissions · PasskeysPanel · ActList · DangerZone · SaveBar · SaveMessage · PersonAvatar · TextInput · LinesTable · CancelPanel · SendForm · GroupedList · Dialog',
+    drawnFrom: [
+      'PageShell',
+      'RecordActs',
+      'QuickActs',
+      'PageTabs',
+      'SectionCard',
+      'DetailField',
+      'Fields',
+      'PermissionChoice',
+      'ActList',
+      'DangerZone',
+      'SaveBar',
+      'SaveMessage',
+      'PersonAvatar',
+      'Tag',
+      'GroupedList',
+      'Dialog',
+    ],
     useWhen: [
       'You are about to build the page of one record that people read far more than they change.',
       'You need a record whose edit stays on its page, with its changes counted.',
@@ -1147,8 +1260,26 @@ export const ENTRIES: Entry[] = [
     name: 'The settings page',
     description:
       'Settings as a landing of cards, one for every group, and a page for each group, drawn from parts only: a back link, a title, sections divided by hairlines, a save that stays on the page and says saved by the title, and a refusal said through a message, the logo’s too; a group still to come is its page title and one line, with the page’s back link its one way back; a colour that is none of the six palettes shows a tag naming it the company’s own.',
-    props:
-      'PageHeader · SectionCard · IdentityFields · ColorInput · Radio.Group · Switch · Checkbox.Group · Select · FormMessage · ActionButton',
+    drawnFrom: [
+      'PageHeader',
+      'BackLink',
+      'PageShell',
+      'SectionCard',
+      'DetailColumns',
+      'FieldPair',
+      'IdentityFields',
+      'PictureField',
+      'BrandPreview',
+      'IconPreview',
+      'Fields',
+      'Choices',
+      'FormMessage',
+      'PageState',
+      'SaveBar',
+      'SaveMessage',
+      'Tag',
+      'ActionButton',
+    ],
     useWhen: [
       'You are about to build a page that edits one record in place and stays on it after the save.',
       'You need a field that takes a picture, with its refusal under it.',
