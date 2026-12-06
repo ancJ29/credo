@@ -55,6 +55,7 @@ import { StatusBadge, type Status } from '../components/atoms/StatusBadge';
 import { ActionRow } from '../components/atoms/ActionRow';
 import { CopyText } from '../components/molecules/CopyText';
 import { DataTable } from '../components/molecules/DataTable';
+import { GroupedList } from '../components/molecules/GroupedList';
 import { DetailField } from '../components/molecules/DetailField';
 import { FormMessage } from '../components/molecules/FormMessage';
 import { Dialog } from '../components/organisms/Dialog';
@@ -590,113 +591,173 @@ function Drivers() {
   );
 }
 
-/** One driver's day, as the close asks it: the delivered and the waiting in their panels, the cash field read-only while the close is asked once, in its own block, with its main and the way to keep the day open. */
+/** The sheet's requests for a day's page as the page draws them: a table from 768, on a phone a row each with its order number and its sum, the sum to collect under the delivered ones. */
+function DayRows({ rows, collect }: { rows: typeof SHEET; collect?: boolean }) {
+  const { t } = useTranslation();
+  const language = useLanguage();
+  const phone = usePhone();
+  const words = SAMPLES[language];
+  const money = (amount: number) => t('orders.money', { amount: priceOf(amount, language) });
+  if (!phone) return <SheetTable rows={rows} collect={collect} />;
+  const amountOf = (row: (typeof SHEET)[number]) => words.lines[row.line].amount;
+  return (
+    <>
+      <GroupedList
+        groups={[
+          {
+            key: 'requests',
+            rows: rows.map((row) => ({
+              key: row.number,
+              name: `${row.number} · ${row.person < 0 ? words.shop : words.people[row.person].name}`,
+              line: collect ? `${row.number} · ${money(amountOf(row))}` : row.number,
+              onOpen: NOTHING,
+            })),
+          },
+        ]}
+      />
+      {collect && (
+        <Text fw={WEIGHTS.emphasis}>
+          {t('reconcile.toCollect')} {money(rows.reduce((sum, row) => sum + amountOf(row), 0))}
+        </Text>
+      )}
+    </>
+  );
+}
+
+/** One driver's day, as the close asks it: the delivered and the waiting each a section of the register (folded with its grey line on a phone, a card from 768), the cash field read-only while the close is asked once, in its own section, with its main and the way to keep the day open. On a phone the head is the card. */
 function OneDay() {
   const { t, i18n } = useTranslation();
   const language = useLanguage();
+  const phone = usePhone();
   const words = SAMPLES[language];
   const cash = words.lines[0].amount;
+  const day = t('orders.forDay', { day: shownDay(DAY, i18n.language as 'vi' | 'en') });
+  const money = (amount: number) => t('orders.money', { amount: priceOf(amount, language) });
   return (
     <Stack p="md">
       <PageShell
-        title={t('reconcile.title', { name: words.people[0].name })}
-        subtitle={t('orders.forDay', { day: shownDay(DAY, i18n.language as 'vi' | 'en') })}
+        title={phone ? t('reconcile.open') : t('reconcile.title', { name: words.people[0].name })}
+        subtitle={day}
         back={{ href: `/deliveries?day=${DAY}`, children: t('reconcile.back') }}
+        card={{ words: `${words.people[0].name} · ${day}`, parent: t('nav.short.deliveries') }}
         status="ready"
       >
-        <Panel title={t('reconcile.deliveredTitle')}>
-          <SheetTable rows={SHEET.slice(0, 1)} collect />
-        </Panel>
-        <Panel title={t('reconcile.waitingTitle')}>
-          <Text c="dimmed">{t('reconcile.waitingText')}</Text>
-          <SheetTable rows={SHEET.slice(1, 2)} />
-        </Panel>
-        <Panel title={t('reconcile.cashTitle')}>
-          <NumberInput
-            label={t('reconcile.cash')}
-            description={t('reconcile.wholeDong')}
-            allowDecimal={false}
-            allowNegative={false}
-            thousandSeparator={language === 'vi' ? '.' : ','}
-            decimalSeparator={language === 'vi' ? ',' : '.'}
-            readOnly
-            defaultValue={cash}
-            maw={320}
-          />
-          <Text role="status">{t('reconcile.gapExact')}</Text>
-        </Panel>
-        <Panel title={t('reconcile.close')}>
-          <Text c="dimmed">{t('reconcile.closeText')}</Text>
-          <Text {...TYPE.bodyStrong}>
-            {t('reconcile.closeAsk', { name: words.people[0].name })}
-          </Text>
-          <Text>
-            {t('reconcile.closeCash', {
-              amount: t('orders.money', { amount: priceOf(cash, language) }),
-            })}
-          </Text>
-          <Text>{t('reconcile.closeGap', { gap: t('reconcile.gapExact') })}</Text>
-          <Text>{t('reconcile.closeWaiting', { count: 1 })}</Text>
-          <ActionRow>
-            <ActionButton meaning="main">{t('reconcile.closeConfirm')}</ActionButton>
-            <ActionButton meaning="other">{t('reconcile.keepOpen')}</ActionButton>
-          </ActionRow>
-        </Panel>
+        <RecordSections editing={false}>
+          <SectionCard
+            fold
+            title={t('reconcile.deliveredTitle')}
+            line={t('reconcile.bringBack', { total: money(cash) })}
+          >
+            <DayRows rows={SHEET.slice(0, 1)} collect />
+          </SectionCard>
+          <SectionCard
+            fold
+            title={t('reconcile.waitingTitle')}
+            line={t('orders.requestCount', { n: 1 })}
+          >
+            <Text c="dimmed">{t('reconcile.waitingText')}</Text>
+            <DayRows rows={SHEET.slice(1, 2)} />
+          </SectionCard>
+          <SectionCard fold bare title={t('reconcile.cashTitle')}>
+            <NumberInput
+              label={t('reconcile.cash')}
+              description={t('reconcile.wholeDong')}
+              allowDecimal={false}
+              allowNegative={false}
+              thousandSeparator={language === 'vi' ? '.' : ','}
+              decimalSeparator={language === 'vi' ? ',' : '.'}
+              readOnly
+              defaultValue={cash}
+              maw={320}
+            />
+            <Text role="status">{t('reconcile.gapExact')}</Text>
+          </SectionCard>
+          <SectionCard fold bare title={t('reconcile.close')}>
+            <Text c="dimmed">{t('reconcile.closeText')}</Text>
+            <Text {...TYPE.bodyStrong}>
+              {t('reconcile.closeAsk', { name: words.people[0].name })}
+            </Text>
+            <Text>{t('reconcile.closeCash', { amount: money(cash) })}</Text>
+            <Text>{t('reconcile.closeGap', { gap: t('reconcile.gapExact') })}</Text>
+            <Text>{t('reconcile.closeWaiting', { count: 1 })}</Text>
+            <ActionRow>
+              <ActionButton meaning="main">{t('reconcile.closeConfirm')}</ActionButton>
+              <ActionButton meaning="other">{t('reconcile.keepOpen')}</ActionButton>
+            </ActionRow>
+          </SectionCard>
+        </RecordSections>
       </PageShell>
     </Stack>
   );
 }
 
-/** One driver's day once closed: the message, what was delivered, and the closed day's figures in one row, the money at the right. */
+/** One driver's day once closed: the message, what was delivered, and the closed day's figures, in one row of four from 768 (the money at the right) and as fields on a phone. */
 function ClosedDay() {
   const { t, i18n } = useTranslation();
   const language = useLanguage();
+  const phone = usePhone();
   const words = SAMPLES[language];
   const cash = priceOf(words.lines[0].amount, language);
   const money = (amount: string) => t('orders.money', { amount });
+  const day = t('orders.forDay', { day: shownDay(DAY, i18n.language as 'vi' | 'en') });
+  const closedBy = t('reconcile.byRoot', { name: words.people[1].name });
   return (
     <Stack p="md">
       <PageShell
-        title={t('reconcile.title', { name: words.people[0].name })}
-        subtitle={t('orders.forDay', { day: shownDay(DAY, i18n.language as 'vi' | 'en') })}
+        title={phone ? t('reconcile.open') : t('reconcile.title', { name: words.people[0].name })}
+        subtitle={day}
         back={{ href: `/deliveries?day=${DAY}`, children: t('reconcile.back') }}
+        card={{ words: `${words.people[0].name} · ${day}`, parent: t('nav.short.deliveries') }}
         status="ready"
       >
         <FormMessage kind="success">{t('reconcile.closedNow')}</FormMessage>
-        <Panel title={t('reconcile.deliveredTitle')}>
-          <SheetTable rows={SHEET.slice(0, 1)} collect />
-        </Panel>
-        <Panel title={t('reconcile.closedTitle')}>
-          <DataTable
-            columns={[
-              { heading: t('reconcile.toCollect'), number: true },
-              { heading: t('reconcile.handedIn'), number: true },
-              { heading: t('reconcile.difference') },
-              { heading: t('reconcile.closedBy') },
-            ]}
-            rows={[
-              {
-                key: 'closed',
-                cells: [
-                  money(cash),
-                  money(cash),
-                  t('reconcile.gapExact'),
-                  t('reconcile.byRoot', { name: words.people[1].name }),
-                ],
-              },
-            ]}
-          />
-        </Panel>
+        <RecordSections editing={false}>
+          <SectionCard
+            fold
+            title={t('reconcile.deliveredTitle')}
+            line={t('reconcile.bringBack', { total: money(cash) })}
+          >
+            <DayRows rows={SHEET.slice(0, 1)} collect />
+          </SectionCard>
+          <SectionCard record title={t('reconcile.closedTitle')}>
+            {phone ? (
+              <Stack gap="sm">
+                <DetailField label={t('reconcile.toCollect')} value={money(cash)} />
+                <DetailField label={t('reconcile.handedIn')} value={money(cash)} />
+                <DetailField label={t('reconcile.difference')} value={t('reconcile.gapExact')} />
+                <DetailField label={t('reconcile.closedBy')} value={closedBy} />
+              </Stack>
+            ) : (
+              <DataTable
+                label={t('reconcile.closedTitle')}
+                columns={[
+                  { heading: t('reconcile.toCollect'), number: true },
+                  { heading: t('reconcile.handedIn'), number: true },
+                  { heading: t('reconcile.difference') },
+                  { heading: t('reconcile.closedBy') },
+                ]}
+                rows={[
+                  {
+                    key: 'closed',
+                    cells: [money(cash), money(cash), t('reconcile.gapExact'), closedBy],
+                  },
+                ]}
+              />
+            )}
+          </SectionCard>
+        </RecordSections>
       </PageShell>
     </Stack>
   );
 }
 
-/** The day sheet's three states: the day's drivers, one driver's day with the close asked, and the day closed. */
+/** The day sheet's five states: the day's drivers, one driver's day with the close asked, and the day closed, then the day and the closed day on a phone (the card, the folded rows, the fields). */
 export const DaySheetStates = [
   { name: 'The day’s drivers', node: <Drivers /> },
   { name: 'One driver’s day', node: <OneDay /> },
   { name: 'Closed', node: <ClosedDay /> },
+  { name: 'One driver’s day on a phone', node: <OneDay />, phone: true as const },
+  { name: 'Closed, on a phone', node: <ClosedDay />, phone: true as const },
 ];
 
 /** The import's rows: a name each, the row's number and its result. */

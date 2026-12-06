@@ -4172,3 +4172,68 @@ describe('the card of a record named by its number', () => {
     expect(onPhone.queryByRole('button')).toBeNull();
   });
 });
+
+describe('the day sheet on a phone', () => {
+  const { en } = DICTIONARIES;
+  const phoneState = (name: string) => {
+    const entry = ENTRIES.find((one) => one.name === 'The day sheet')!;
+    const state = entry.states.find((one) => one.name === name)!;
+    expect('phone' in state && state.phone).toBe(true);
+    render(
+      <MemoryRouter>
+        <CredoMantine colour={CREDO_COLOUR} test>
+          <Part
+            entry={{ ...entry, states: [state] }}
+            picker={null}
+            language="en"
+            colour={CREDO_COLOUR}
+            test
+          />
+        </CredoMantine>
+      </MemoryRouter>,
+    );
+    const frame = screen.getByTitle<HTMLIFrameElement>(`${name}, at the phone’s width`);
+    atWidth('phone');
+    act(() => {
+      fireEvent.load(frame);
+    });
+    return within(frame.contentDocument!.body);
+  };
+
+  it('draws one driver’s day from the page’s parts: the card’s head, the delivered and the waiting folded with their lines, the cash and the close open with no head', () => {
+    const onPhone = phoneState('One driver’s day on a phone');
+
+    expect(onPhone.getByRole('heading', { level: 2, name: en.reconcile.open })).toBeDefined();
+    expect(onPhone.getByRole('link', { name: en.reconcile.back })).toBeDefined();
+    for (const name of [en.reconcile.deliveredTitle, en.reconcile.waitingTitle]) {
+      expect(onPhone.getByRole('button', { name }).getAttribute('aria-expanded')).toBe('false');
+    }
+    expect(onPhone.getByText(en.orders.requestCount.replace('{{n}}', '1'))).toBeDefined();
+    // the cash and the close are open, named by their box and their act, with no fold's press
+    expect(onPhone.getByRole('textbox', { name: en.reconcile.cash })).toBeDefined();
+    expect(onPhone.getByRole('button', { name: en.reconcile.closeConfirm })).toBeDefined();
+    expect(onPhone.queryByRole('button', { name: en.reconcile.cashTitle })).toBeNull();
+    expect(onPhone.queryByRole('heading', { level: 3, name: en.reconcile.close })).toBeNull();
+    expect(onPhone.queryByRole('table')).toBeNull();
+    // a fold opens to the rows with their sum
+    fireEvent.click(onPhone.getByRole('button', { name: en.reconcile.deliveredTitle }));
+    expect(onPhone.getByText(new RegExp(`^${en.reconcile.toCollect} `))).toBeDefined();
+  });
+
+  it('draws the closed day’s figures as fields, with no table', () => {
+    const onPhone = phoneState('Closed, on a phone');
+
+    expect(
+      onPhone.getByRole('heading', { level: 3, name: en.reconcile.closedTitle }),
+    ).toBeDefined();
+    for (const label of [
+      en.reconcile.toCollect,
+      en.reconcile.handedIn,
+      en.reconcile.difference,
+      en.reconcile.closedBy,
+    ]) {
+      expect(onPhone.getAllByText(label).length).toBeGreaterThan(0);
+    }
+    expect(onPhone.queryByRole('table')).toBeNull();
+  });
+});
