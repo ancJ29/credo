@@ -223,6 +223,25 @@ describe('credo’s operator reads and saves how a company’s people sign in', 
   });
 });
 
+describe('An operator’s change reads as the system', () => {
+  it('logs a save, saved and refused alike, as `system`, with the operator who made it as its actor', async () => {
+    const { entries, client: activity } = recordingActivity();
+    const t = await setup({ activity });
+    entries.length = 0;
+
+    await t.save(CODE_ONLY, null);
+    await t.save(ALL_ON, 'a'.repeat(64));
+
+    const saves = entries.filter((entry) => entry.action === 'client.signInMethods');
+    expect(saves.map((entry) => entry.memo.outcome)).toEqual(['saved', 'refused']);
+    for (const entry of saves) {
+      expect(entry.actorId).toBe(`operator.${t.op.id}`);
+      expect(entry.memo.by).toBe('system');
+      expect(entry.memo.by).not.toBe(t.op.name);
+    }
+  });
+});
+
 describe('A methods record that does not parse is a fault', () => {
   it('answers 500, naming no key, to the operator and to the company’s root, and never reads it as on', async () => {
     const t = await setup();
