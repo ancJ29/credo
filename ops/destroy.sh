@@ -89,7 +89,12 @@ WF_OFF=''
 FINISHED=''
 cleanup_extra() {
   if [ -n "$WF_OFF" ] && [ -z "$FINISHED" ]; then
-    echo "-- This run stopped after the workflows ($(printf '%s' "$WF_FILES" | tr '\n' ' ' | sed 's/ $//; s/ / and /g')) were switched off, and they are still off. To finish the destroy run ops/destroy.sh $ENVNAME again; to bring ridge back and turn them on run ops/remake.sh $ENVNAME."
+    local off
+    off=$(printf '%s' "$WF_FILES" | tr '\n' ' ' | sed 's/ $//; s/ / and /g')
+    case "$off" in
+      *" and "*) echo "-- This run stopped after the workflows ($off) were switched off, and they are still off. To finish the destroy run ops/destroy.sh $ENVNAME again; to bring ridge back and turn them on run ops/remake.sh $ENVNAME." ;;
+      *) echo "-- This run stopped after the workflow ($off) was switched off, and it is still off. To finish the destroy run ops/destroy.sh $ENVNAME again; to bring ridge back and turn it on run ops/remake.sh $ENVNAME." ;;
+    esac
   fi
 }
 # OPS_TEST_NO_TTY is ops/test.sh's alone, on a machine that cannot open a pseudo-terminal: the name is
