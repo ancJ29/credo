@@ -4461,13 +4461,7 @@ describe('the draft on a phone and the goods being edited', () => {
     render(
       <MemoryRouter>
         <CredoMantine colour={CREDO_COLOUR} test>
-          <Part
-            entry={{ ...entry, states: [state] }}
-            picker={null}
-            language="vi"
-            colour={CREDO_COLOUR}
-            test
-          />
+          <Part entry={{ ...entry, states: [state] }} language="vi" colour={CREDO_COLOUR} test />
         </CredoMantine>
       </MemoryRouter>,
     );

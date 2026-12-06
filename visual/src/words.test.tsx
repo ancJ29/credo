@@ -291,7 +291,7 @@ const PROOF: Record<string, (w: (typeof DICTIONARIES)['en']) => string> = {
     `textbox "${w.staff.search}" = "hung thinh" placeholder "${w.lists.customers.searchPlaceholder}"`,
   'office-orders:orders-1-list': (w) => `heading: ${w.nav.orders}`,
   // the second line is the one added by the steps; the form's own list holds the product too, as an option
-  'office-orders:orders-2-new': () => 'cell: Cát xây tô',
+  'office-orders:orders-2-new': () => 'cell: VT-002 · Cát xây tô',
   'office-orders:orders-3-confirm': (w) =>
     `combobox "${w.orders.driver}" = "${DRIVER_SHOWN}" placeholder "${w.orders.chooseDriver}"`,
   'office-orders:orders-4-confirmed': (w) =>
