@@ -418,7 +418,7 @@ export const GUIDELINE: {
     },
     formats: {
       money:
-        'An amount in dong is written by `useMoney` (in `ui/src/parts/OrderParts.tsx`), a price without its unit by `priceOf`, a plain number by `numberOf` and a number’s marks by `marksOf`, all in `ui/src/number.ts`, never by a formatter in a screen.',
+        'An amount in dong is written by `useMoney`, a price without its unit by `priceOf`, a plain number by `numberOf` and a number’s marks by `marksOf`, all in `ui/src/number.ts`, never by a formatter in a screen.',
       date: 'A day is written by `dayOf` for a saved time and `shownDay` for a day as `YYYY-MM-DD`, both in `ui/src/day.ts`, in the language shown.',
       time: 'A time of day is written by `timeOf` in `ui/src/day.ts`, to the second on 24 hours, in the language shown.',
     },
@@ -1280,6 +1280,47 @@ export const GUIDELINE: {
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/components/molecules/DataTable.test.tsx' },
       followed: { item: 651 },
+    },
+    {
+      part: 'RecordLines',
+      takes: [
+        {
+          prop: 'headings',
+          is: 'content',
+          line: 'The table’s five headings: product, unit, price, quantity and amount.',
+        },
+        {
+          prop: 'lines',
+          is: 'content',
+          line: 'Each line: its cells for the table and, for a phone, the grey line under its name and its amount at the row’s end.',
+        },
+        {
+          prop: 'total',
+          is: 'content',
+          line: 'The total’s label and its amount, drawn last in bold.',
+        },
+      ],
+      decides: [
+        {
+          what: 'The total’s weight, and the grey line’s text.',
+          from: [
+            { table: 'TYPE', key: 'bodyStrong' },
+            { table: 'TYPE', key: 'caption' },
+          ],
+        },
+      ],
+      fixes: [
+        'From 768 the goods are a table, drawn by `DataTable`, the three numbers at the right.',
+        'On a phone each line is a row of the one ruled list, the name over its quantity, unit and price, its amount at the end; the total is the last row.',
+        'A name wraps and is never cut.',
+      ],
+      states: [
+        { name: 'From 768', line: 'The goods as a table, the total line at the right.' },
+        { name: 'On a phone', line: 'The goods as rows, the total last.' },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/components/organisms/RecordLines.test.tsx' },
+      followed: 'yes',
     },
     {
       part: 'ColumnMenu',

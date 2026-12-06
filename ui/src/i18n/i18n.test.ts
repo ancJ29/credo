@@ -34,6 +34,7 @@ describe('the Vietnamese dictionary', () => {
       'column.sortedUp',
       'nav.menu',
       'operator.companyTitle',
+      'orders.lineEach',
       'pager.range',
       'settings.logo',
       'settings.summaryBranding',

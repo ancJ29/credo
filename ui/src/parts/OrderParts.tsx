@@ -1,7 +1,6 @@
 import { type DeliveryRequest, type OrderLine, phoneShown } from '@credo/shared';
-import { Image, Paper, Select, Stack, Table, Text, TextInput, Title } from '@mantine/core';
+import { Image, Paper, Select, Stack, Text, TextInput, Title } from '@mantine/core';
 import { ActionRow } from '../components/atoms/ActionRow';
-import { TableScroll } from '../components/atoms/TableScroll';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { type SubmitEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -9,14 +8,9 @@ import { Loaded } from '../frame/Loaded';
 import { type PageProps, useLoad } from '../page';
 import { TYPE } from '../design-system/tokens';
 import { FormMessage } from '../components/molecules/FormMessage';
-import { numberOf, priceOf } from '../number';
+import { numberOf, priceOf, useMoney } from '../number';
+import { RecordLines } from '../components/organisms/RecordLines';
 import type { Outcome } from '../useSave';
-
-/** An amount in đồng as the language writes a number. */
-export function useMoney() {
-  const { t, i18n } = useTranslation();
-  return (amount: number) => t('orders.money', { amount: priceOf(amount, i18n.language) });
-}
 
 const textIn = (value: unknown) => (typeof value === 'string' ? value : '');
 
@@ -35,45 +29,35 @@ export function CustomerBlock({ customer }: { customer: DeliveryRequest['custome
   );
 }
 
-/** The lines as they were saved, with the total under them. */
+/** The lines as they were saved, with the total under them: a table from 768, plain rows on a phone. */
 export function LinesTable({ lines, total }: { lines: readonly OrderLine[]; total: number }) {
   const { t, i18n } = useTranslation();
   const money = useMoney();
   return (
-    <TableScroll>
-      <Table>
-        <Table.Thead>
-          <Table.Tr>
-            <Table.Th>{t('orders.product')}</Table.Th>
-            <Table.Th>{t('orders.unit')}</Table.Th>
-            <Table.Th ta="right">{t('orders.price')}</Table.Th>
-            <Table.Th ta="right">{t('orders.quantity')}</Table.Th>
-            <Table.Th ta="right">{t('orders.amount')}</Table.Th>
-          </Table.Tr>
-        </Table.Thead>
-        <Table.Tbody>
-          {lines.map((line) => (
-            <Table.Tr key={line.productId}>
-              <Table.Td>
-                {line.code} · {line.name}
-              </Table.Td>
-              <Table.Td>{line.unit}</Table.Td>
-              <Table.Td ta="right">{priceOf(line.price, i18n.language)}</Table.Td>
-              <Table.Td ta="right">{numberOf(line.quantity, i18n.language)}</Table.Td>
-              <Table.Td ta="right">{priceOf(line.amount, i18n.language)}</Table.Td>
-            </Table.Tr>
-          ))}
-        </Table.Tbody>
-        <Table.Tfoot>
-          <Table.Tr>
-            <Table.Th colSpan={4} ta="right">
-              {t('orders.total')}
-            </Table.Th>
-            <Table.Th ta="right">{money(total)}</Table.Th>
-          </Table.Tr>
-        </Table.Tfoot>
-      </Table>
-    </TableScroll>
+    <RecordLines
+      headings={{
+        product: t('orders.product'),
+        unit: t('orders.unit'),
+        price: t('orders.price'),
+        quantity: t('orders.quantity'),
+        amount: t('orders.amount'),
+      }}
+      lines={lines.map((line) => ({
+        key: line.productId,
+        name: `${line.code} · ${line.name}`,
+        unit: line.unit,
+        price: priceOf(line.price, i18n.language),
+        quantity: numberOf(line.quantity, i18n.language),
+        amount: priceOf(line.amount, i18n.language),
+        each: t('orders.lineEach', {
+          quantity: numberOf(line.quantity, i18n.language),
+          unit: line.unit,
+          price: money(line.price),
+        }),
+        sum: money(line.amount),
+      }))}
+      total={{ label: t('orders.total'), amount: money(total) }}
+    />
   );
 }
 

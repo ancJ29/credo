@@ -12,8 +12,8 @@ import {
   type Outcome,
   OutcomeAlert,
   ProofPhoto,
-  useMoney,
 } from '../../parts/OrderParts';
+import { useMoney } from '../../number';
 import { type PageProps, refusal, useLoad } from '../../page';
 import { TYPE } from '../../design-system/tokens';
 import { ActionButton } from '../../components/atoms/ActionButton';

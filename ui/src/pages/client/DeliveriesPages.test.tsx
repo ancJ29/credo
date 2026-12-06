@@ -164,7 +164,7 @@ describe('a delivery request opened', () => {
         new Intl.NumberFormat('en').format(line.quantity),
       ]),
     );
-    expect(lines.at(-1)).toEqual([words.orders.total, money(waiting.total)]);
+    expect(lines.at(-1)).toEqual(['', '', '', words.orders.total, money(waiting.total)]);
     expect(
       screen.getByText(words.orders.collect.replace('{{total}}', money(waiting.total))),
     ).toBeTruthy();

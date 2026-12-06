@@ -4,7 +4,7 @@ import { TableScroll } from '../../components/atoms/TableScroll';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { Loaded } from '../../frame/Loaded';
-import { useMoney } from '../../parts/OrderParts';
+import { useMoney } from '../../number';
 import { StatusBadge } from '../../components/atoms/StatusBadge';
 import { type PageProps, useLoad } from '../../page';
 import { useGapText } from '../../ReconcileParts';

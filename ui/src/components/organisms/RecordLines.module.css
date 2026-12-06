@@ -1,0 +1,25 @@
+/* A record's goods on a phone: one ruled list running to the screen's edges, a thin line between rows. */
+.list {
+  margin-inline: calc(-1 * var(--mantine-spacing-md));
+  border-top: 1px solid var(--credo-border);
+}
+
+.row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: calc(12px * var(--credo-scale, 1));
+  padding: calc(10px * var(--credo-scale, 1)) calc(16px * var(--credo-scale, 1));
+  border-bottom: 1px solid var(--credo-border);
+}
+
+.name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.sum {
+  flex: none;
+  text-align: end;
+  white-space: nowrap;
+}

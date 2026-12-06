@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { useMoney } from './parts/OrderParts';
+import { useMoney } from './number';
 
 /** A difference in words: exact, short by an amount, or over by one. */
 export function useGapText() {

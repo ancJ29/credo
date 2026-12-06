@@ -9,6 +9,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { openApp } from '../../../tests/open';
+import { atWidth } from '../../../tests/width';
 import { ApiError } from '../../api';
 
 import { DICTIONARIES } from '../../i18n';
@@ -166,6 +167,27 @@ describe('a request opened on the phone', () => {
       words.myDeliveries.deliver,
     );
     expect(screen.queryByRole('button', { name: words.myDeliveries.send })).toBeNull();
+  });
+
+  it('A request opened on a phone reads its goods as rows: each line’s quantity, unit and price under its name, its amount at the end, and the total last', async () => {
+    atWidth('phone');
+    openApp(at(waiting), { as: TUNG });
+
+    await heading(words.orders.requestTitle.replace('{{number}}', waiting.number));
+    expect(screen.queryByRole('table')).toBeNull();
+    const rows = screen.getAllByRole('listitem').filter((row) => row.className.includes('row'));
+    expect(rows).toHaveLength(waiting.lines.length + 1);
+    waiting.lines.forEach((line, at) => {
+      expect(rows[at].textContent).toContain(`${line.code} · ${line.name}`);
+      expect(rows[at].textContent).toContain(
+        words.orders.lineEach
+          .replace('{{quantity}}', new Intl.NumberFormat('en').format(line.quantity))
+          .replace('{{unit}}', line.unit)
+          .replace('{{price}}', money(line.price)),
+      );
+      expect(rows[at].textContent).toContain(money(line.amount));
+    });
+    expect(rows[rows.length - 1].textContent).toBe(`${words.orders.total}${money(waiting.total)}`);
   });
 
   it('reads a customer with no phone and no address, and says it could not load a request that is not there', async () => {
