@@ -1,6 +1,9 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, renderHook, waitFor } from '@testing-library/react';
+import { createElement, type ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { ApiError } from './api';
-import { refusal } from './page';
+import { refusal, useLoad } from './page';
 
 describe('a refusal on a page', () => {
   const props = () => ({
@@ -46,5 +49,49 @@ describe('a refusal on a page with no 403 to answer', () => {
     expect(onSignedOut).not.toHaveBeenCalled();
     refusal(new ApiError(401), { onSignedOut });
     expect(onSignedOut).toHaveBeenCalledOnce();
+  });
+});
+
+describe('a read that is read again', () => {
+  const setup = (load: () => Promise<string>) => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const wrapper = ({ children }: { children: ReactNode }) =>
+      createElement(QueryClientProvider, { client }, children);
+    const page = { onSignedOut: vi.fn(), onForbidden: vi.fn() };
+    const hook = renderHook(() => useLoad(['k'], load, page), { wrapper });
+    return { client, hook };
+  };
+
+  it('A second read that fails keeps the first data and says the check failed', async () => {
+    const load = vi.fn().mockResolvedValueOnce('first').mockRejectedValue(new ApiError(503));
+    const { client, hook } = setup(load);
+    await waitFor(() => expect(hook.result.current.status).toBe('ready'));
+    expect(hook.result.current.checkFailed).toBe(false);
+
+    await act(() => client.refetchQueries({ queryKey: ['k'] }));
+    await waitFor(() => expect(hook.result.current.checkFailed).toBe(true));
+    expect(hook.result.current.status).toBe('ready');
+    expect(hook.result.current.data).toBe('first');
+  });
+
+  it('A first read that fails fails, and a refused second read fails too', async () => {
+    const bad = setup(vi.fn().mockRejectedValue(new ApiError(503)));
+    await waitFor(() => expect(bad.hook.result.current.status).toBe('failed'));
+    expect(bad.hook.result.current.checkFailed).toBe(false);
+
+    const load = vi.fn().mockResolvedValueOnce('first').mockRejectedValue(new ApiError(403));
+    const { client, hook } = setup(load);
+    await waitFor(() => expect(hook.result.current.status).toBe('ready'));
+    await act(() => client.refetchQueries({ queryKey: ['k'] }));
+    await waitFor(() => expect(hook.result.current.status).toBe('failed'));
+    expect(hook.result.current.data).toBeNull();
+  });
+
+  it('put keeps a record under the read’s own key', async () => {
+    const { client, hook } = setup(vi.fn().mockResolvedValue('first'));
+    await waitFor(() => expect(hook.result.current.status).toBe('ready'));
+    act(() => hook.result.current.put('written'));
+    expect(client.getQueryData(['k'])).toBe('written');
+    await waitFor(() => expect(hook.result.current.data).toBe('written'));
   });
 });

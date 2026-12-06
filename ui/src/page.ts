@@ -68,7 +68,15 @@ export function useLoad<T>(
   load: () => Promise<T>,
   page: Refusal,
   { fresh = false }: { fresh?: boolean } = {},
-): { status: 'loading' | 'failed' | 'ready'; data: T | null; reload: () => void } {
+): {
+  status: 'loading' | 'failed' | 'ready';
+  data: T | null;
+  /** The last read failed and the data drawn is the one before it. */
+  checkFailed: boolean;
+  /** Keeps a record a write answered under the read's own key, where the next visit reads it. */
+  put: (doc: T) => void;
+  reload: () => void;
+} {
   const client = useQueryClient();
   const hash = hashKey(key);
   // A read that is no use later, such as one's own passkey challenge, is not kept once its page leaves.
@@ -90,11 +98,20 @@ export function useLoad<T>(
       }
     },
   });
-  const status = query.isError ? 'failed' : query.isPending ? 'loading' : 'ready';
+  // A read that failed after one that held data keeps that data: only a refusal, or no data, fails.
+  const held = query.data !== undefined;
+  const status =
+    held &&
+    !(query.error instanceof ApiError && (query.error.status === 401 || query.error.status === 403))
+      ? 'ready'
+      : query.isError
+        ? 'failed'
+        : 'loading';
   return {
     status,
-    // Ready is neither pending nor failed, so the data is there.
     data: status === 'ready' ? (query.data as T) : null,
+    checkFailed: query.isError && status === 'ready',
+    put: (doc: T) => void client.setQueryData(key, doc),
     reload: () => void client.resetQueries({ queryKey: key, exact: true }),
   };
 }

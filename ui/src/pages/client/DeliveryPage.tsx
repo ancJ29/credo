@@ -30,11 +30,10 @@ export function DeliveryPage(page: PageProps) {
   const language = i18n.language as Language;
   const money = useMoney();
   const loaded = useLoad(['delivery', day, id], () => api.getDelivery(day, id), page);
-  const [written, setWritten] = useState<DeliveryDoc | null>(null);
   const [outcome, setOutcome] = useState<Outcome<DeliveryDoc>>(null);
   const [busy, setBusy] = useState(false);
   const [cancelled, setCancelled] = useState(false);
-  const doc = written ?? loaded.data;
+  const doc = loaded.data;
 
   async function cancel(version: string) {
     setBusy(true);
@@ -42,7 +41,7 @@ export function DeliveryPage(page: PageProps) {
     try {
       const result = await api.cancelDelivery(day, id, { version });
       if (result.kind === 'done') {
-        setWritten(result.doc);
+        loaded.put(result.doc);
         setCancelled(true);
       } else setOutcome({ kind: 'conflict', current: result.current });
     } catch (error) {
@@ -55,8 +54,8 @@ export function DeliveryPage(page: PageProps) {
   /** Their newer record is shown, or read again when the answer held none. */
   function showTheirs(current: DeliveryDoc | null) {
     setOutcome(null);
-    setWritten(current);
     if (current === null) loaded.reload();
+    else loaded.put(current);
   }
 
   return (
