@@ -13,7 +13,7 @@ export type PhotoSink = {
   keep: (address: string, bytes: Buffer, type: string) => void;
 };
 
-/** The sink a seed uses when no stand-in is given (the ridge seed, a test): the address is asked, the
+/** The sink a seed uses when no stand-in is given (the demo's stack, a test): the address is asked, the
  * picture is not kept anywhere. */
 export const FORGETTING_SINK: PhotoSink = {
   store: { url: 'http://photos.invalid/seed', keyId: 'seed', keySecret: 'seed' },

@@ -295,7 +295,7 @@ its steps.
 
 - **Read whole, first-hand:** `docs/open-items.md` (all 129 items), `docs/architecture.md`,
   `docs/products.md`, `ops/lib.sh`, `ops/check.sh`, `ops/release.sh`, `ops/app.sh`,
-  `ops/tunnel.sh`, `ops/root-password.sh`, `ops/operator.sh`, `ops/unsafe-changes.jq`,
+  `ops/tunnel.sh`, `ops/root-password.sh`, the seed script (since removed), `ops/operator.sh`, `ops/unsafe-changes.jq`,
   `.github/workflows/ci.yml`, `bff/src/routes/operator-auth.ts`, `bff/src/calling/challenge.ts`,
   `bff/src/records/clients.ts`, `bff/src/routes/clients-delete.ts`, `bff/src/routes/root-password.ts`,
   `scripts/src/ridge-main.ts`.
@@ -305,8 +305,8 @@ its steps.
   `ops/network.yml` (its resource list), `ops/stack.sh` (its header and the change-set steps),
   `ops/drill.sh` (its header), `services/c-storage/internal/auth/auth.go`.
 - **Established by search rather than by reading the file:** that no record key is built outside
-  `shared/src/records.ts` in product code; that only `tunnel.sh` and `root-password.sh`
-  test the environment name; that only `root-password.sh` checks the tree against
+  `shared/src/records.ts` in product code; that `tunnel.sh`, `root-password.sh` and the seed script (since removed)
+  tested the environment name; that `root-password.sh` and the seed script checked the tree against
   `HEAD`; that nothing but `clients.ts` reads the client-deletion record; that every client-facing
   route carries the tenant guard. Each of those is a negative proved by a search over the whole
   tree, which is weaker than reading every file and stronger than an assumption — a file added
@@ -543,7 +543,7 @@ invented one, is [item 256](open-items.md).
 - **Read whole, first-hand:** `docs/open-items.md` (all 129 items as they stood at `760d434f`, plus
   130 to 134 as the other half filed them), `docs/products.md`, `ui/src/nav.ts`,
   `shared/src/permissions.ts`, `shared/src/lists.ts`, `bff/src/env.ts`, `ui/src/pages/client/OrdersPage.tsx`,
-  `ops/root-password.sh`'s guard section, this week's recaps in `docs/recaps/` by their headings and the two
+  the seed script's guard section (the script has since been removed), this week's recaps in `docs/recaps/` by their headings and the two
   edit recaps in full.
 - **Read in part, at the lines cited and their neighbourhood:** `bff/src/routes/orders.ts` (the list,
   create, save, confirm and cancel routes and the deliver route's result handling),

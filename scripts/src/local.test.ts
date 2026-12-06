@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { createServer as createHttpServer, type Server } from 'node:http';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import {
   type CStorageClient,
   createActivityClient,
@@ -625,13 +625,7 @@ describe('local activity', () => {
 });
 
 describe('local seed', () => {
-  const envOf = (port: number) => ({
-    C_STORAGE_URL: `http://127.0.0.1:${port}`,
-    INTERNAL_ACCESS_KEY: 'env-internal',
-    SERVICE_CODE: 'env-service',
-    SERVICE_ACCESS_KEY: 'env-access',
-    APP_ORIGIN: 'https://ridge.example.com',
-  });
+  const envOf = (port: number) => ({ C_STORAGE_URL: `http://127.0.0.1:${port}` });
 
   it('makes a tenant under the name given on the handle’s stack, prints its link and passwords, and status counts four', async () => {
     const said = lines();
@@ -693,47 +687,34 @@ describe('local seed', () => {
     expect(pulse.out.at(-1)).toBe('tenants: 4');
   });
 
-  it('takes its target from the environment when one is given, and reads no handle', async () => {
+  it('refuses when the environment names a store: exit 2, nothing written, connect never called', async () => {
     const said = lines();
-    const { storage } = memoryStorage();
+    const { records, storage } = memoryStorage();
     await writeHandle(paths, handleOf({ ports }));
     const connect = vi.fn(() => storage);
 
     const status = await runLocal(['seed', 'ridge-one'], baseIo(said, { connect, env: envOf(9) }));
 
-    expect(status).toBe(0);
-    expect(connect).toHaveBeenCalledWith({
-      baseUrl: 'http://127.0.0.1:9',
-      internalAccessKey: 'env-internal',
-      serviceCode: 'env-service',
-      accessKey: 'env-access',
-      origin: 'https://ridge.example.com',
-    });
-    expect(said.out[0]).toBe(
-      'ridge-one (ridge-one): https://ridge.example.com/login?client-code=ridge-one',
-    );
+    expect(status).toBe(2);
+    expect(connect).not.toHaveBeenCalled();
+    expect(said.out).toEqual([]);
+    expect(said.err.join()).toContain('seed fills this Mac’s local stack alone');
+    expect(records.size).toBe(0);
   });
 
-  it('seed prints the company’s own address when the origin is the operator’s', async () => {
+  it('refuses a handle that cannot be read: exit 2, connect never called', async () => {
     const said = lines();
-    const { storage } = memoryStorage();
-    await writeHandle(paths, handleOf({ ports }));
-    const connect = vi.fn(() => storage);
-    const env = envOf(9);
+    const connect = vi.fn(() => memoryStorage().storage);
+    await mkdir(dirname(paths.handle), { recursive: true });
+    await writeFile(paths.handle, '{not json');
 
-    const status = await runLocal(
-      ['seed', 'ridge-one'],
-      baseIo(said, { connect, env: { ...env, APP_ORIGIN: 'https://operator.ridge.example.test' } }),
-    );
-
-    expect(status).toBe(0);
-    expect(said.out[0]).toBe('ridge-one (ridge-one): https://ridge-one.ridge.example.test/login');
+    expect(await runLocal(['seed', 'acme'], baseIo(said, { connect }))).toBe(2);
+    expect(connect).not.toHaveBeenCalled();
   });
 
-  it('refuses before writing when the environment names a target badly, or names none and there is no handle', async () => {
+  it('refuses before writing when there is no handle or the code is not one', async () => {
     const connect = vi.fn(() => memoryStorage().storage);
     const cases: [string[], Partial<LocalIo>, string][] = [
-      [['seed', 'acme'], { env: { C_STORAGE_URL: 'http://127.0.0.1:9' } }, 'invalid environment'],
       [['seed', 'acme'], {}, 'there is nowhere to seed'],
       [['seed', 'Not A Code'], {}, 'is not a client code'],
       [['seed'], {}, 'no code is not a client code'],
