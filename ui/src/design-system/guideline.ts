@@ -194,6 +194,11 @@ export const GUIDELINE: {
           'The part’s contract, in the panel beside its entry: what a screen gives it and what it decides. A rule that holds for every screen is in the rules below.',
       },
       {
+        need: 'The human or a partner: how a screen looks',
+        where:
+          'Pages, under Kinds of page: each page in its states, a phone’s among them. The colour theme and the sample language are picked at the top of the right column.',
+      },
+      {
         need: 'A design-system coder: a colour, a text style, a gap, a width, an icon size or a corner',
         where:
           'A value and its use line, in Foundations. A screen’s coder does not pick these: the part does.',

@@ -8,7 +8,7 @@ import { choose } from '../../tests/choose';
 import { openApp } from '../../tests/open';
 import { atWidth, hideByWidthNow, type Width } from '../../tests/width';
 import { DICTIONARIES, LANGUAGE_NAMES } from '../i18n';
-import { Gallery, Part } from './Gallery';
+import { Gallery, Part, sentenceOf } from './Gallery';
 import { ENTRIES, KIND_OF_PAGE, slugOf, type Entry } from './entries';
 import { followedWords, heldWords } from './Charter';
 import { GUIDELINE } from './guideline';
@@ -290,6 +290,9 @@ describe('Gallery', () => {
           .join(' · ');
 
         await user.click(list().getByRole('link', { name }));
+        // A description of more than a sentence shows its first, the whole behind "More".
+        const more = part().queryByRole('button', { name: 'More' });
+        if (more !== null) await user.click(more);
         expect(part().getByText(doc)).toBeDefined();
         expect(part().getByText(props)).toBeDefined();
       }
@@ -390,7 +393,7 @@ describe('Gallery', () => {
   it.each(ENTRIES.filter(({ name }) => exporter(PARTS, name)).map(({ name }) => [name] as const))(
     '8: the entry of %s names its file’s props, as they are typed',
     (name) => {
-      const line = ENTRIES.find((entry) => entry.name === name)!.props;
+      const line = ENTRIES.find((entry) => entry.name === name)!.props!;
       expect(
         differs(
           propNames(line.replaceAll(' · ', ';')),
@@ -431,7 +434,7 @@ describe('Gallery', () => {
     expect(stateNames()).toEqual(['Sign-in']);
     await user.click(screen.getByRole('button', { name: 'Login link' }));
     expect(stateNames()).toEqual(['Login link']);
-    await user.click(screen.getByRole('button', { name: 'Side by side' }));
+    await user.click(screen.getByRole('button', { name: 'All' }));
     expect(stateNames()).toEqual(DOOR_CARD_STATES);
 
     await user.click(screen.getByRole('button', { name: 'One at a time' }));
@@ -450,7 +453,7 @@ describe('Gallery', () => {
 
     await user.click(list().getByRole('link', { name: 'BackLink' }));
     expect(screen.queryByRole('button', { name: 'One at a time' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Side by side' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'All' })).toBeNull();
   });
 
   it('10: the door heading, the logo tile and the page header each draw the state the mock adds', () => {
@@ -2450,8 +2453,11 @@ describe('Gallery', () => {
       const entry = ENTRIES.find((each) => each.name === 'PageHeader')!;
       for (const language of ['vi', 'en'] as const) {
         if (language === 'en') await choose(LANGUAGE_NAMES.en);
+        // The first pass opens the description; the picked language keeps it open.
+        const more = about().queryByRole('button', { name: 'More' });
+        if (more !== null) await user.click(more);
         expect(about().getByText(entry.description)).toBeDefined();
-        expect(about().getByText(entry.props)).toBeDefined();
+        expect(about().getByText(entry.props!)).toBeDefined();
         expect(about().getByRole('heading', { level: 3, name: 'Use when' })).toBeDefined();
         expect(stateNames()).toEqual([
           'With actions',
@@ -2546,7 +2552,7 @@ describe('Gallery', () => {
     ];
     const controls = [
       about().getByRole('heading', { level: 3, name: 'Show' }),
-      about().getByRole('button', { name: 'Side by side' }),
+      about().getByRole('button', { name: 'All' }),
       about().getByRole('group', { name: 'States' }),
       about().getByRole('combobox', { name: 'Colour theme' }),
     ];
@@ -2666,12 +2672,19 @@ describe('Gallery', () => {
         }
         const before = (a: Node, b: Node) =>
           Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
-        expect(before(side.getByText(entry.description), use), entry.name).toBe(true);
+        expect(before(side.getByText(sentenceOf(entry.description).first), use), entry.name).toBe(
+          true,
+        );
         expect(before(use, dont), entry.name).toBe(true);
-        expect(
-          before(dont, side.getByRole('heading', { level: 3, name: 'Props' })),
-          entry.name,
-        ).toBe(true);
+        // The list a part has, under the heading its kind of entry has; the charter has none.
+        const heading =
+          entry.drawnFrom !== undefined ? 'Drawn from' : (entry.propsHeading ?? 'Props');
+        if (entry.drawnFrom !== undefined || entry.props !== undefined) {
+          expect(
+            before(dont, side.getByRole('heading', { level: 3, name: heading })),
+            entry.name,
+          ).toBe(true);
+        }
         cleanup();
       }
     },

@@ -80,7 +80,37 @@ function partAt(pathname: string): Entry | undefined {
   return ENTRIES.find((entry) => pathOf(entry) === `${BASE}/${rest}`);
 }
 
-/** One part on the workbench: its states as plates on the stage, and a right column with its name, description, props, the Show switch, the states to pick and the theme and language pickers. */
+/** A description cut at its first sentence: the sentence, and what follows it (empty where the description is one sentence). */
+export function sentenceOf(text: string) {
+  const [, first, rest] = /^(.*?[.!?])\s+(\S[\s\S]*)$/.exec(text) ?? [text, text, ''];
+  return { first, rest };
+}
+
+/** A part's description: its first sentence, and the whole of it behind a press of "More". */
+function Description({ text }: { text: string }) {
+  const [more, setMore] = useState(false);
+  const { first, rest } = sentenceOf(text);
+  return (
+    <>
+      <Text c="dimmed" inherit mb={rest === '' ? 18 : 4}>
+        {more ? text : first}
+      </Text>
+      {rest !== '' && (
+        <Button
+          variant="subtle"
+          size="compact-xs"
+          mb={14}
+          aria-expanded={more}
+          onClick={() => setMore(!more)}
+        >
+          {more ? 'Less' : 'More'}
+        </Button>
+      )}
+    </>
+  );
+}
+
+/** One part on the workbench: its states as plates on the stage, and a right column with its name, description, what it takes and its props (or the parts a page is drawn from), the Show switch, the states to pick and the theme and language pickers. */
 export function Part({
   entry,
   picker,
@@ -99,6 +129,8 @@ export function Part({
   const shown = alone ? [entry.states[at]] : entry.states;
   const instead = ENTRIES.find(({ name }) => name === entry.instead);
   const contract = contractOf(entry.name);
+  // A page's parts, each as its entry; the entries' test holds every name to one.
+  const drawn = entry.drawnFrom?.flatMap((name) => ENTRIES.filter((part) => part.name === name));
   // One instance per pick, so a sample that says a word reads the dictionary a screen reads.
   const words = useMemo(() => createI18n(language), [language]);
   return (
@@ -141,7 +173,7 @@ export function Part({
                   aria-pressed={!alone}
                   onClick={() => setAlone(false)}
                 >
-                  Side by side
+                  All
                 </Button>
                 <Button
                   size="xs"
@@ -175,9 +207,7 @@ export function Part({
         <Title order={2} fz={22} lh={1.2} mb={8}>
           {entry.name}
         </Title>
-        <Text c="dimmed" inherit mb={18}>
-          {entry.description}
-        </Text>
+        <Description text={entry.description} />
         <section className={classes.sideSection}>
           <h3 className={classes.sideHead}>Use when</h3>
           <ul className={classes.useLines}>
@@ -209,11 +239,26 @@ export function Part({
             </ul>
           </section>
         )}
-        <section className={classes.sideSection}>
-          <h3 className={classes.sideHead}>Props</h3>
-          <code className={classes.props}>{entry.props}</code>
-        </section>
         {contract && <ContractPanel contract={contract} built={!entry.toCome} />}
+        {drawn !== undefined && (
+          <section className={classes.sideSection}>
+            <h3 className={classes.sideHead}>Drawn from</h3>
+            <code className={classes.props}>
+              {drawn.map((part, at) => (
+                <Fragment key={part.name}>
+                  {at > 0 && ' · '}
+                  <Link to={pathOf(part)}>{part.name}</Link>
+                </Fragment>
+              ))}
+            </code>
+          </section>
+        )}
+        {drawn === undefined && entry.props !== undefined && (
+          <section className={classes.sideSection}>
+            <h3 className={classes.sideHead}>{entry.propsHeading ?? 'Props'}</h3>
+            <code className={classes.props}>{entry.props}</code>
+          </section>
+        )}
       </aside>
     </article>
   );
