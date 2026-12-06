@@ -12,7 +12,7 @@
 
 | The decision | What a yes commits to | Does code have to change? |
 | --- | --- | --- |
-| **1 · A client's own difference** goes in config, or else in that client's own page on the human's commercial call — never a knob on a shared body | a policy and an ordering: the three extractions come before the first client page exists. No code today | **Yes, when the first difference arrives.** Config holds presentation fields only and there is no `features` object, so no screen reads a per-client behaviour switch today |
+| **1 · A client's own difference** goes in config, or else in that client's own page on the human's commercial call — never a knob on a shared body | a policy and an ordering: the three extractions come before the first client page exists. No code today | **Yes, when the first difference arrives.** Config holds nine presentation fields and no `features` object; the per-company switches built so far are the operator's own records (staff switches, sign-in methods, groups shown), each a switch over an existing affordance |
 | **2 · A tier changes what a screen offers**, never how it behaves when it refuses, confirms or saves | one behaviour everywhere, whatever a client's screen offers | **No.** The decision is true of the product the day it is said; what brings today's forms into line is the house style, one screen at a time |
 | **3 · Server data has one cache and no store** | keeping what already holds, and three named conditions as the only ones that may add a cache | **No.** The code holds it today: a list kept on the device is read through `useCopy`, every other server read through `useLoad`, there is no store, and no component calls `fetch` |
 
@@ -43,10 +43,15 @@ flowchart LR
   root could own** — a label, a logo, a colour, a declared field, a switch over an existing
   affordance. A common pattern belongs here whichever client asked. **The test:** could an operator
   be handed this switch and get it right? What carries it: `TenantConfig`
-  (`shared/src/config.ts#L7-L24`), and a company's declared fields (`shared/src/fields.ts#L4-L6`)
-  whose values live in `extra`. *The honest limit:* `TenantConfig` holds eight presentation fields
-  and no `features` object, so no screen reads a per-tenant switch today; the smallest honest
-  extension is one defaulted `features` record on it, each key named for the behaviour and never for
+  (`shared/src/config.ts`'s `TenantConfig`), and a company's declared fields
+  (`shared/src/fields.ts`'s `FIELD_KINDS`) whose values live in `extra`. *The honest limit:*
+  `TenantConfig` holds nine presentation fields and no `features` object. The per-company switches
+  built so far are the operator's own records beside it (`shared/src/records.ts`'s `recordKeys`:
+  `staffSwitches`, `signInMethods`, `settingsShown`: the staff fields switched on, the four sign-in
+  methods and the Settings groups shown), each a switch over an existing affordance, which is tier 1,
+  and the BFF refuses acts by them ([the 403s](bff.md#a-401-ends-the-session-a-403-ends-only-the-act)).
+  The smallest honest extension for a behaviour no such record holds is one defaulted `features`
+  record on `TenantConfig`, each key named for the behaviour and never for
   the client, defaulted on read as `extraSchema` is ([extra](extra.md#the-rules)). That is a
   code change, and it belongs to the first piece that needs it.
 - **Tier 2, that client's own page, and the gate is commercial: the human decides whether a
@@ -62,8 +67,8 @@ flowchart LR
   judgement of that code.
 - **A client's own page is composed of the shared pieces, never a copy of the default page's
   body.** *Why:* otherwise one melting pot becomes N drifting copies, which is this review's top
-  finding. What makes it possible: one `Api` passed in (`ui/src/page.ts#L6-L16`), one load hook
-  carrying refusal handling (`useLoad`, `refusal`, `ui/src/page.ts#L51`, `#L25`), one
+  finding. What makes it possible: one `Api` passed in (`ui/src/page.ts`'s `PageProps`), one load hook
+  carrying refusal handling (`ui/src/page.ts`'s `useLoad` and `refusal`), one
   loading/failed/retry component (`ui/src/frame/Loaded.tsx`) and a kind-driven list.
 - **Three extractions come before the first client page exists** — a piece, not a line: the page
   shell (title, action row, `Loaded` wrapper), once written by hand twice, now
@@ -106,14 +111,19 @@ refusal shape in the code convention becomes a preference rather than a rule.
 **A list the browser keeps a copy of is read through `useCopy` (`ui/src/copies.ts`, adopted 2026-11-28 on the
 conditions below, three kinds today: staff, customers, products); every other read goes through `useLoad`
 (`ui/src/page.ts`'s `useLoad`); both are drawn through `Loaded` (`ui/src/frame/Loaded.tsx`); there is no third way
-and no store, so a screen that keeps no copy reads the server on every mount and a write is followed by `reload()`.
+and no store, so a screen that keeps no copy reads the server on every mount, and a write puts its answer into the read or the copy or marks the other reads it changes stale.
 Client state has two homes and no third: how a list is filtered or paged goes in the URL, what the device keeps
-between visits in `ui/src/device.ts`. No component calls `fetch`.** *Why:* a copy is kept only where a list is large
+between visits in `ui/src/device.ts` and, for the text size, `ui/src/textScale.ts`. No component calls `fetch`.** *Why:* a copy is kept only where a list is large
 and read by many screens, and a check beside it sends the version held, so an answer of "no change" keeps it; every
-other screen is correct by construction, its cost a wait wherever it reads the server (a page visited again is drawn from its last data at once, `useLoad`), drawn by `Loaded`
+other screen is correct by construction, its cost a wait wherever it reads the server (a page visited again is drawn from its last data at once while it reads again, `useLoad`), drawn by `Loaded`
 and, for the screens that draw their own, by `Boot`, `JoinPage`, `QrLanding` and `ServicesPage`. A store would be
-a third home for what has two. The library is TanStack Query, beside `useLoad` for the reads that keep no copy, not
-in place of it.
+a third home for what has two. The library is TanStack Query, and both hooks sit on the one query client
+(`ui/src/queries.ts`'s `makeQueryClient`): `useLoad` for the reads that keep no copy, `useCopy` for the three lists, every mount reading
+again while the last data is drawn. A write keeps its answer in the read (`useLoad`'s `put`) or the copy
+(`ui/src/copies.ts`'s `putDoc`, `dropDoc`), and `ui/src/queries.ts`'s `withStaleMarks` marks the other reads
+the call changes stale (`STALE_AFTER`) or empties a copy (`DROPS_COPY`: the staff setup save and the three
+imports), read again at their next visit; `reload()` serves a read whose answer the write does not give. The BFF's side
+of the copies is [its memo](bff.md#a-copy-answers-no-change-for-the-version-held-and-a-deploy-sends-every-copy-whole-once).
 
 **A cache is adopted only when one of these is true and named in the piece adopting it:** one read
 is made by three or more screens *and* answers a list too large to re-read each visit; a screen
@@ -130,4 +140,4 @@ a spinner to stay on any particular screen.
 **A no** means a cache may be adopted on a judgement call instead, and the second home for client
 state (the URL and the device) stops being the whole list.
 
-Revised 2026-12-03, the human's words "all yes" to the week's review: section 3 says `useCopy` is the one cache (R20), the way `ui/CLAUDE.md` and `code.md` now say it.
+Revised 2026-12-06 by the memo review of the code (sections 1 and 3 read true to the code); and 2026-12-03, the human's words "all yes" to the week's review: section 3 says `useCopy` is the one cache (R20), the way `ui/CLAUDE.md` and `code.md` now say it.

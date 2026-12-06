@@ -75,24 +75,24 @@ hold a layout for all of them.
 
 Go is divided by internal package instead (`services/c-storage/internal`), one
 package to a thing in the running system. A file is named for the thing it serves, never for its
-layer, and a screen's test sits beside it as `<Name>Page.test.tsx`.
+layer, and a screen's test sits beside it, named for the screen (`<Name>Page.test.tsx`) or for the flow it walks (`StaffPages.test.tsx`).
 
 ### The one file to open, by part
 
 | The part | What decides it | Next, if that was not enough |
 | --- | --- | --- |
-| which app an address gets | `ui/src/App.tsx`'s `App`; the operator's door is its `isOperatorPath` | `ui/src/ClientApp.tsx`, `ui/src/OperatorApp.tsx` |
+| which app an address gets | `ui/src/App.tsx`'s `App`; the gallery's door is its `isGalleryPath`, the public sign-up page's its `isSignUpPath`, the operator's its `isOperatorPath` | `ui/src/ClientApp.tsx`, `ui/src/OperatorApp.tsx` |
 | what is on screen before any data, and when the service does not answer | `ui/src/frame/Boot.tsx`'s `Boot` | the verdict is `ui/src/ClientApp.tsx`'s `boot`, whose catch answers the failing case |
-| what one page shows while loading or after a failed load | `ui/src/frame/Loaded.tsx`'s `Loaded` | `ui/src/page.ts`'s `useLoad`, the state it draws |
-| what every screen is handed | `ui/src/page.ts#L6` (`PageProps`) | built at `ui/src/ClientApp.tsx`; see [the winner](#the-winner-named)'s third row before assuming it |
-| the words a screen shows | `ui/src/i18n/en.ts#L2`, whose shape `vi.ts` must match (`ui/src/i18n/en.ts`'s `en`) | — |
-| a list of customers or of products | `ui/src/listSheet.ts#L29` (`LISTS`), drawn by `ui/src/pages/client/ListPage.tsx`'s `ListPage` | `bff/src/routes/lists.ts` serves both |
-| the day an order is filed under | `ui/src/day.ts#L29` — the browser's calendar day, not the server's clock | — |
-| whether a call is allowed | `bff/src/app.ts#L188-L192` (`mustCan`); the note at `#L184` is why the UI is never the guard | who the caller is, `#L157` (`signedIn`); the booleans, `shared/src/permissions.ts#L48`; the catalogue, `#L9` |
-| what a failure becomes on the wire | `bff/src/errors.ts#L19` (`replyFor`) | a 400 that names its field, `#L35-L41` |
-| a person's sign-in | `bff/src/app.ts#L251` | the refusal and why it names nothing, `#L261-L264` |
-| which records exist, and under which key | `shared/src/records.ts#L9` (`recordKeys`), the layout's one home | — |
-| how the back end reaches storage, and how long it waits | `shared/src/c-storage.ts#L24` (5 s), the signal, `AbortSignal.timeout(timeoutMs)` | `bff/src/server.ts`'s `buildBff` builds the one client |
+| what one page shows while loading or after a failed load | `ui/src/frame/Loaded.tsx`'s `Loaded` draws it | `ui/src/page.ts`'s `useLoad` and `ui/src/copies.ts`'s `useCopy` decide the state: a failed re-read over data held keeps the data, and only a refusal or no data fails |
+| what every screen is handed | `ui/src/page.ts`'s `PageProps` | built at `ui/src/ClientApp.tsx`; see [the winner](#the-winner-named)'s third row before assuming it |
+| the words a screen shows | `ui/src/i18n/en.ts`'s `en`, whose shape `vi.ts` must match | — |
+| a list of customers or of products | `ui/src/listSheet.ts`'s `LISTS`, drawn by `ui/src/pages/client/ListPage.tsx`'s `ListPage` | `bff/src/routes/lists.ts` serves both |
+| the day an order is filed under | `ui/src/day.ts`'s `localToday` — the browser's calendar day, not the server's clock | — |
+| whether a call is allowed | `bff/src/app.ts`'s `mustCan`, beside `mustBeRoot`, whose comment says why the UI is never the guard | who the caller is, `bff/src/app.ts`'s `signedIn`; the booleans, `shared/src/permissions.ts`'s `resolvePermissions`; the catalogue, `PERMISSIONS` |
+| what a failure becomes on the wire | `bff/src/errors.ts`'s `replyFor` | a 400 that names its field, `bff/src/errors.ts`'s `parse` |
+| a person's sign-in | `bff/src/app.ts`'s `buildApp`, in the route on `ROUTES.signIn` | the refusal and why it names nothing, the same route's one answer for an unknown name, a wrong password and a person who left |
+| which records exist, and under which key | `shared/src/records.ts`'s `recordKeys`, the layout's one home | — |
+| how the back end reaches storage, and how long it waits | `shared/src/c-storage.ts`'s `DEFAULT_TIMEOUT_MS` (5 s), the signal, `AbortSignal.timeout(timeoutMs)` | `bff/src/server.ts`'s `buildBff` builds the one client |
 | what [c-storage](../partners/words.md#c-storage) will answer | `Server.handle` in `services/c-storage/internal/server/server.go`, which registers a route and appends its pattern to the list a test reads | `services/c-storage/internal/` by package |
 | what `pnpm stack`, `pnpm fake` and `pnpm demo` do | `scripts/src/cli.ts`, which drives `withStack`, `withFake` and `startDemo` (imported from `./fake`, `./demo/apply` and `./stack`) | `scripts/src/stack.ts`, `fake.ts` |
 | which commands must be green | [the gate](../../CLAUDE.md#the-gate) | [QA](qa.md)'s rule 6 for which of them a step runs |
@@ -102,11 +102,11 @@ layer, and a screen's test sits beside it as `<Name>Page.test.tsx`.
 
 | A new … | Where it goes | Copy | The rule |
 | --- | --- | --- | --- |
-| screen | `ui/src/pages/client/<Name>Page.tsx`, or `pages/operator/` for the operator's console, or `pages/` itself for one both apps mount, with `<Name>Page.test.tsx` beside it | `ui/src/pages/client/ListPage.tsx`'s `ListPage` for a list of a second kind | the seven places it touches, [before a new screen](#before-a-new-screen) |
+| screen | `ui/src/pages/client/<Name>Page.tsx`, or `pages/operator/` for the operator's console, or `pages/` itself for one both apps mount, with its test beside it, `<Name>Page.test.tsx` or a flow's name | `ui/src/pages/client/ListPage.tsx`'s `ListPage` for a list of a second kind | the seven places it touches, [before a new screen](#before-a-new-screen) |
 | word a screen shows | both dictionaries, `ui/src/i18n/en.ts` and `vi.ts` | — | [before a new screen](#before-a-new-screen) |
 | [BFF](../partners/words.md#bff) route | its own module, `bff/src/routes/<area>.ts`, with `bff/src/routes/<area>.route.test.ts` beside it — 15 such test files stand there, and 6 more at the top, beside the `bff/src/app.ts` that declares their routes inline | `bff/src/routes/staff.ts`'s `parse(saveEmployeeRequestSchema, request.body)` for the order: resolve, authorise, parse, then storage | [the winner](#the-winner-named), and its rule for `staff.ts` and `orders.ts` |
 | read or write of a record kind | a module of its own, never the route closure | `bff/src/records/staff-records.ts`'s `readEmployee` | [the winner](#the-winner-named)'s second row |
-| name, bound, status meaning or wire shape | `shared/src/<area>.ts`, re-exported from `shared/src/index.ts` — 17 lines, one an area, and `demo` deliberately absent from it | `shared/src/records.ts`, `shared/src/permissions.ts` | [one home](#one-home-for-one-decision) |
+| name, bound, status meaning or wire shape | `shared/src/<area>.ts`, re-exported from `shared/src/index.ts`, one `export *` an area, and `demo` deliberately absent from it | `shared/src/records.ts`, `shared/src/permissions.ts` | [one home](#one-home-for-one-decision) |
 | c-storage route | `services/c-storage/internal/server/`, registered through the function that appends its pattern | `Server.handle` in `services/c-storage/internal/server/server.go` | [the patterns to copy](#the-patterns-to-copy) |
 | local command | `scripts/src/<name>.ts` holding the work, with a `<name>-main.ts` of wiring only — `fake-main.ts` is four lines | `scripts/src/fake-main.ts` with `fake.ts` | [the patterns to copy](#the-patterns-to-copy), entry points hold no logic |
 | [walk](../partners/words.md#walk) | `walk/specs/<name>.spec.ts`, its name in the walk table at `walk/run.sh`'s `WALKS`, its base images in `<name>.spec.ts-snapshots/` beside it | an existing spec | [before a new screen](#before-a-new-screen) |
@@ -119,24 +119,24 @@ Named because a structure can be disciplined and still be slow to read under pre
 the 2026-11-08 review measured the first and not the second. These are not rules and nothing here
 asks for a fix.
 
-- **A 403 takes four hops to explain.** `bff/src/app.ts#L188-L192` asks one boolean; the caller is
-  built by `signedIn` at `#L157`, whose view comes from `viewOf` at `#L121`, which resolves the
-  booleans through `shared/src/permissions.ts#L48` over the layers `#L36` returns. And the data
+- **A 403 takes four hops to explain.** `bff/src/app.ts`'s `mustCan` asks one boolean; the caller is
+  built by `signedIn`, whose view comes from `viewOf`, which resolves the
+  booleans through `shared/src/permissions.ts`'s `resolvePermissions` over the layers its `layersOf` returns. And the data
   that decided it — the [tenant](../partners/words.md#tenant)'s setup and the person's own layer — is in two records, not in any
   file a reader can open.
 - **How a screen gets its data cannot be read off the screen.** The one way is handed down in
-  `PageProps` (`ui/src/page.ts#L6`), and [the winner](#the-winner-named)'s third row records how
+  `PageProps` (`ui/src/page.ts`'s `PageProps`), and [the winner](#the-winner-named)'s third row records how
   many screens import the client directly instead. Until that is one way, a reader opens the
   particular screen's imports first.
 - **Two routes do not use the one error path**, so a wrong reply shape is not always explained by
-  `bff/src/errors.ts`; [the winner](#the-winner-named)'s fourth row names both.
+  `bff/src/errors.ts`'s `replyFor`; [the winner](#the-winner-named)'s fourth row names both.
 
 ## One home for one decision
 
 **C1 · A name, a bound, a width, a status's meaning or a path derivation is declared once and
 imported; no file reads another file's source text to check that two copies agree.**
 `[next copy · reader]` *Why:* a
-missed copy fails nothing — `walk/run.sh#L296` still hands out `CREDO_OPERATOR_PASSWORD`, a name
+missed copy fails nothing — `walk/run.sh`'s `listing_env` still hands out `CREDO_OPERATOR_PASSWORD`, a name
 dropped when the operator console replaced it with `CREDO_OPERATOR_LINK`, and a wrong name reads as
 `undefined` and fails at some later assertion in another file.
 
@@ -192,8 +192,8 @@ written again.
 | --- | --- | --- | --- |
 | C4 · a form reports a refusal | per field against the shared schema, the message on the field; one alert above the card only for a whole-form refusal | `ui/src/parts/ProductForm.tsx`'s `ProductForm` | `pnpm counts` (C4: a named list of the forms); the other shapes are a `tried` flag and a guard clause with one alert (`ui/src/pages/client/OwnPasswordPage.tsx`'s `change`) |
 | C5 · storage is reached in the back end | a record kind's reads and writes in a module of its own, never in the route closure | `bff/src/records/staff-records.ts`'s `readEmployee` | `pnpm counts` (C5: the calls made in a file that registers routes, against those made in a module) |
-| C6 · a screen gets its data | handed down in `PageProps`, never the API client imported into the screen | `ui/src/page.ts#L6`, built in `ui/src/ClientApp.tsx`'s `ClientApp` | `pnpm counts` (C6) |
-| C7 · an error becomes a response | thrown, and the one handler writes the reply | `bff/src/app.ts#L92` | two routes write it themselves (`bff/src/app.ts#L226-L228`, `bff/src/routes/operator-auth.ts`'s `registerOperatorAuth`), and the conflict reply has four spellings while `shared/src/wire.ts#L151` declares the schema all of them mean to meet |
+| C6 · a screen gets its data | handed down in `PageProps`, never the API client imported into the screen | `ui/src/page.ts`'s `PageProps`, built in `ui/src/ClientApp.tsx`'s `ClientApp` | `pnpm counts` (C6) |
+| C7 · an error becomes a response | thrown, and the one handler writes the reply | `bff/src/app.ts`'s `buildApp`, in its `setErrorHandler` | the routes that write a reply themselves are the settings save in `bff/src/app.ts` and `bff/src/routes/operator-auth.ts`'s `registerOperatorAuth`, beside the door's hook in `bff/src/server.ts`'s `buildBff` (`pnpm counts` prints them), and the conflict reply has four spellings while `shared/src/wire.ts`'s `conflictReplySchema` declares the schema all of them mean to meet |
 | C8 · a command dispatches and fails | one dispatch with one catch, the exit codes stated once | — | `scripts/src/ridge.ts`'s `runRidge` is a seven-arm chain under one catch that turns a new failure into exit 1; `scripts/src/walks.ts`'s `walksCommand` is three arms each with its own catch and prefix. `scripts/src/cli.ts` is outside this rule: its three commands are a lifecycle, not a verb table |
 
 **C9 · A handler's steps run in this order — resolve the caller, authorise, parse the body, then touch
@@ -217,9 +217,9 @@ red when a new file invents a second one — except the last, which is `[holds �
 | The shape | Where it is |
 | --- | --- |
 | C11 · one object makes every call to the back end, taking `fetch` as a parameter; storage is reached only through the client declared once and built once | `ui/src/api.ts`, `shared/src/c-storage.ts`'s `createCStorageClient`, `bff/src/server.ts`'s `buildBff` (no `fetch` anywhere in `bff/src`) |
-| C12 · a contract declared once and passed down, never resolved by hand per caller | `ui/src/page.ts#L6`; authorisation at `bff/src/app.ts#L157-L188`; loading and failure drawn by `ui/src/frame/Loaded.tsx`'s `Loaded` |
+| C12 · a contract declared once and passed down, never resolved by hand per caller | `ui/src/page.ts`'s `PageProps`; authorisation by `bff/src/app.ts`'s `signedIn` and `mustCan`; loading and failure drawn by `ui/src/frame/Loaded.tsx`'s `Loaded` |
 | C13 · entry points hold wiring and no logic | `scripts/src/*-main.ts` (4–23 lines each, but `local-main.ts`, 79 lines with `git`, signals and a `try`, the third exception after `demo-files-main.ts` and `walks-main.ts`), `services/c-storage/cmd/server/main.go` (35 lines, the process in `internal/lifecycle`) |
-| C14 · one body serving every kind, the kind as data | `LISTS` in `ui/src/listSheet.ts#L29`, drawn by `ui/src/pages/client/ListPage.tsx`'s `ListPage`, served by `bff/src/routes/lists.ts` |
+| C14 · one body serving every kind, the kind as data | `ui/src/listSheet.ts`'s `LISTS`, drawn by `ui/src/pages/client/ListPage.tsx`'s `ListPage`, served by `bff/src/routes/lists.ts` |
 | C15 · **a rule held by code rather than by a reviewer**: the function that registers a route also appends its pattern to a list, and a test fails when one is added without an entry | `Server.handle` in `services/c-storage/internal/server/server.go`, held by `TestEveryRegisteredRouteIsListed` in `services/c-storage/internal/server/server_test.go` |
 
 ## Where a client's difference lands
@@ -295,8 +295,8 @@ page's window, not the frame's, so a part drawn in the gallery's phone frame wou
 
 **C19 · A screen's own state machine (address, kept state, paging) goes into a hook or module beside it** once a second
 list needs it, or once the screen passes about 400 lines. `[next copy · reader]` C10 bounds only two BFF files; the
-staff list (about 930 lines) and the person page (944) are the two the review measured, and each shrinks when a piece
-touches it.
+staff list (`ui/src/pages/client/StaffListPage.tsx`) and the person page (`ui/src/pages/client/PersonPage.tsx`) are the
+two the review measured, both past the bound, and each shrinks when a piece touches it; `wc -l` gives today's size.
 
 **C20 · A "Pages" gallery sample is built from the screen's own parts.** `[next copy · reader]` A sample that draws a
 screen's markup by hand names that screen, and a test holds the two together, so it cannot drift from the screen with

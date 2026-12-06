@@ -1129,6 +1129,50 @@ export const GUIDELINE: {
       followed: 'yes',
     },
     {
+      part: 'CopyAge',
+      takes: [
+        { prop: 'checkedAt', is: 'content', line: 'The time of the last check, in milliseconds.' },
+        {
+          prop: 'failed',
+          is: 'meaning',
+          line: 'The last check failed: the copy drawn is the one before it.',
+        },
+        { prop: 'checking', is: 'meaning', line: 'A check is running now: the icon spins.' },
+        { prop: 'onRefresh', is: 'content', line: 'What the icon does: check again.' },
+        {
+          prop: 'quiet',
+          is: 'meaning',
+          line: 'Where the page refreshes by a pull (a phone): the words alone, and only when they tell something.',
+        },
+      ],
+      decides: [
+        { what: 'The words’ style.', from: [{ table: 'TYPE', key: 'caption' }] },
+        { what: 'The failure’s colour.', from: [{ table: 'TONES', key: 'danger' }] },
+        { what: 'The check icon’s colour.', from: [{ table: 'TONES', key: 'info' }] },
+      ],
+      fixes: [
+        'Its words: “just now”, then minutes, hours and days, read again every 15 seconds.',
+        'Its failure: the age, then the failure line, in the danger colour; `CopyFailed` says the failure alone, nothing while reads succeed.',
+      ],
+      states: [
+        {
+          name: 'Checked a while ago',
+          tone: 'info',
+          line: 'The age and the icon that checks now.',
+        },
+        { name: 'The check failed', tone: 'danger', line: 'The age, then the failure line.' },
+        {
+          name: 'The failure alone',
+          tone: 'danger',
+          line: 'The failure line, for a page that draws no age.',
+        },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/design-system/guideline.test.ts' },
+      followed: 'yes',
+      used: true,
+    },
+    {
       part: 'BrandPreview',
       takes: [
         { prop: 'name', is: 'content', line: 'The company’s name, in the header and on the card.' },

@@ -41,7 +41,7 @@ Drawn from [`app.ts`](../../bff/src/app.ts), [`errors.ts`](../../bff/src/errors.
 | It promises | Protects against | Why |
 | --- | --- | --- |
 | A call without the front door's key is a 403 before anything is read, and a key can be replaced with two held | an address reached around CloudFront | [the front door](#a-call-without-the-front-doors-key-is-refused-before-anything-is-read) |
-| On a production deploy every call is one sealed `POST /api/request`, and a plain call is a 406 | a body read in devtools, a proxy or a log | [the tunnel](#on-production-every-call-is-one-sealed-post-and-a-plain-call-is-refused) |
+| On every deployed environment, ridge included, every call is one sealed `POST /api/request`, and a plain call is a 406 | a body read in devtools, a proxy or a log | [the tunnel](#on-every-deployed-environment-every-call-is-one-sealed-post-and-a-plain-call-is-refused) |
 | The company is read first, and reading it authenticates nobody | a caller taking a resolved company for a signed-in person | [the company](#the-company-is-resolved-first-and-that-authenticates-nobody) |
 | A session lasts a week; an operator's ends an hour unused, twelve from issue | a console left open all day | [the session](#a-session-lasts-a-week-and-an-operators-an-hour-unused) |
 | A 401 means the session is over; a 403 means only this act is refused | an outage signing everyone out | [401 against 403](#a-401-ends-the-session-a-403-ends-only-the-act) |
@@ -49,25 +49,27 @@ Drawn from [`app.ts`](../../bff/src/app.ts), [`errors.ts`](../../bff/src/errors.
 | Permissions are resolved on **every** call, in three layers | a right taken away still working | [the layers](#the-permission-layers-are-read-on-every-call) |
 | A refusal carries a status, a short message, and nothing of its cause | a caller learning why from an error body | [the wire](#a-refusal-says-its-status-and-nothing-of-its-cause) |
 | A c-storage that cannot answer is 503, never 401 | an outage read as a lapsed session | [503](#a-c-storage-that-cannot-answer-is-a-503-never-a-401) |
-| One call to storage waits five seconds and is sent once | a request hanging on a silent store | [five seconds](#one-call-to-storage-waits-five-seconds-and-is-sent-once) |
-| A write over a record that moved is tried three times, then 503 | a save lost to another writer | [three tries](#a-write-over-a-moved-record-is-tried-three-times) |
+| One call to storage waits five seconds and is sent once, and on Lambda the function's own 10 seconds ends a call that meets two slow reads | a request hanging on a silent store | [five seconds](#one-call-to-storage-waits-five-seconds-and-is-sent-once) |
+| A write over a record that moved is tried three times, then 503 (a sign-in claim, 409) | a save lost to another writer | [three tries](#a-write-over-a-moved-record-is-tried-three-times) |
 | A record already holding what was asked counts as our own write | a conflict reported for a write that landed | [the identity compare](#a-record-that-already-holds-what-was-asked-counts-as-our-own-write) |
 | Every client's records sit under a prefix this package builds | nothing. The store does not enforce it | [the prefix](#the-tenant-prefix-is-this-packages-alone-and-the-store-does-not-enforce-it) |
+| A person's delete keeps the record and hides it: every call on them is a 404 | a deleted person still reachable, or their code taken again | [the delete](#a-persons-delete-keeps-the-record-and-hides-it-and-every-call-on-them-is-a-404) |
+| A copy of a list answers "no change" for the version the browser holds, and a deploy sends every copy whole once | a list read whole on every visit | [the copies](#a-copy-answers-no-change-for-the-version-held-and-a-deploy-sends-every-copy-whole-once) |
 
 **No test catches** a key built outside `shared/`, nor the two cases below that depend on a record's
 shape rather than on a branch: the identity compare once a record gains a second mutable field, and
 a write path copied without its re-read
 ([the identity compare](#a-record-that-already-holds-what-was-asked-counts-as-our-own-write),
 [each write path](#each-write-path-recovers-in-its-own-way-and-there-is-no-shared-helper)).
-**And no record says who changed it** ([the actor](#no-record-says-who-changed-it)).
+**And no customer, product, person, order or settings record says who changed it** ([the actor](#no-record-says-who-changed-it)).
 
 ## A call without the front door's key is refused before anything is read
 
 CloudFront adds a secret key to every call it passes on, as `x-front-door-key`. The first hook of
 [`buildBff`](../../bff/src/server.ts), which runs on every route and on the not-found handler, compares the
 digest of what was sent with the digest of each key it holds (`FRONT_DOOR_KEYS`, one key or two with a comma
-between them) and answers `403 Forbidden` to a call that matches none, before a company is looked up or anything
-is logged. Every key is compared, so the time does not tell which one matched. Two keys are held only while the
+between them) and answers `403 Forbidden` to a call that matches none, before a company is looked up. The hook
+logs nothing of the call; Fastify's own request lines (method, path, remote address) are still logged for it. Every key is compared, so the time does not tell which one matched. Two keys are held only while the
 key is replaced by `ops/keys.sh <env> front-door`, so no call is refused meanwhile. *Price of the choice:* the
 key sits in the function's environment as a plain variable, like the other keys there.
 
@@ -78,7 +80,9 @@ the body is read and before any session: it reads the client's code from the hea
 `shared/src/wire.ts`'s `CLIENT_HEADER` names (`x-client-code`), reads the one index record that maps
 that code to the company's minted id, and puts the id on the request. A header that is missing or
 malformed is a **400** naming the header; a code no index record matches is a **404**, `Unknown
-client`. Nothing about the caller has been established at that point.
+client`, carrying `details: 'waiting'` (`shared/src/signups.ts`'s `SIGN_UP_WAITING`) where a sign-up
+request waits under that code, which the UI reads to show a waiting company. Nothing about the caller
+has been established at that point.
 
 - *The surprise for a caller:* a 404 here is about the **address**, not about the record asked for.
   The UI reads a 404 during its boot as "we do not know this address" and shows an unknown-company
@@ -89,11 +93,13 @@ client`. Nothing about the caller has been established at that point.
   operator's routes are registered outside it entirely
   ([the operator's door](#the-operators-door-resolves-no-company-and-reads-no-permission)).
 - *Hazard no gate catches:* `resolveTenant` covers the routes registered with the shared
-  `forClient` option. The operator's routes that act on one client resolve a code to an id
-  themselves (`bff/src/routes/root-password.ts`, `bff/src/routes/client-move.ts`,
-  `bff/src/records/clients.ts`), so "one home" holds
-  for the key *layout* and not for resolving a company. *Trigger:* each operator route that names a
-  client.
+  `forClient` option, and the public picture and manifest routes reach a company through
+  `bff/src/app.ts`'s `tenantOfCode`. The operator's routes that act on one client resolve a code to an
+  id themselves: most through `bff/src/routes/operator-company.ts`'s `clientOfCode`, and
+  `bff/src/routes/root-password.ts`, `bff/src/routes/clients-delete.ts`,
+  `bff/src/routes/client-move.ts` and `bff/src/records/clients.ts` each in their own way, so "one
+  home" holds for the key *layout* and not for resolving a company. *Trigger:* each operator route
+  that names a client.
 - *Decided and built (the pooled shape,
   [the detail page](../architecture-detail.md#how-a-call-finds-its-tenants-box)):* the same index
   record also names the company's box (none means the home box), and `resolveTenant` reads it on
@@ -108,12 +114,13 @@ client`. Nothing about the caller has been established at that point.
   [the detail page](../architecture-detail.md#pooled-on-boxes-in-the-same-one-stack-what-is-built-and-what-is-not)):*
   the line may carry a mark, `move` (`shared/src/records.ts`'s `storedMoveSchema`), and
   `resolveTenant` does not choose the store itself: `storeOfLine` in `bff/src/app.ts` answers it,
-  or refuses, by the line and by who asks. The same function serves the delete route
-  (`bff/src/routes/clients-delete.ts`) and the root password route
-  (`bff/src/routes/root-password.ts`), so the three callers share one answer; only the
-  move's route (`bff/src/routes/client-move.ts`) reads past a mark.
+  or refuses, by the line and by who asks. Every operator act on one company asks it with `'act'`
+  (the delete, the root password, the staff switches, the sign-in methods, the groups shown, the
+  company's settings and staff setup, most through `clientOfCode`), the company's own calls and its
+  public picture and manifest ask it with `'company'`, and they share one answer; only the move's
+  route (`bff/src/routes/client-move.ts`) reads past a mark.
 
-  | The line | The company's own calls | The operator's delete and root password |
+  | The line | The company's own calls | The operator's acts on one company |
   | --- | --- | --- |
   | box A, no `move` | served from A | served from A |
   | `copying` to B, in its wait or in the copy | **503** | **409**, "The client is moving" |
@@ -143,8 +150,9 @@ keeps every request from writing. An operator's session, under that file's `OPER
 - *Rejected:* renewing on every use. At the full lifetime every request would write a record, and
   every write queues behind the one before it in c-storage.
 - *Price of the choice:* a client's handle that was used six days ago is still valid and will be
-  renewed; there is no "signed in elsewhere" list and no way to end one person's other sessions
-  short of giving them a password, which ends all of them.
+  renewed; there is no "signed in elsewhere" list and no way to end one session alone. All of a
+  person's sessions end together with a new password, an archive, a delete, the root's removal of
+  their passkeys, or their own removal of one passkey.
 - *Hazard for a caller:* the expiry is the store's, not the app's. Nothing in the UI holds a clock
   ([the UI's memo](ui.md#the-handle-lives-in-the-browsers-storage-where-remember-me-says-with-no-clock-of-its-own)),
   so a device learns its session has lapsed only from the 401 on its next call.
@@ -160,11 +168,18 @@ has left or been archived. its `mustCan` and `mustBeRoot` throw **403** when the
 may not do this one thing. The two mean different things to the app: a 401 signs the device out, a
 403 does not.
 
-- *The surprise for a caller:* **two routes answer 403 for something other than a permission.**
-  Changing one's own password answers 403 when the *current* password is wrong, and the operator's
-  new-passkey link answers 403 for oneself. A caller that treats every 403 as "you may not" will
-  tell the person the wrong thing, which is why the UI keeps one predicate for the permission
-  reading and those two call sites do not use it (`ui/src/page.ts`'s `refusal`, which returns `forbidden` for a 403).
+- *The surprise for a caller:* **some 403s do not mean "this person may not".** Changing one's own
+  password answers 403 when the *current* password is wrong; the operator's new-passkey link and the
+  removal of an operator answer 403 for oneself; a passkey add on a session issued more than ten
+  minutes ago (`bff/src/routes/own-passkeys.ts`'s `ADD_FRESH_MS`) and an operator act without its
+  fresh passkey touch (`bff/src/routes/operator-auth.ts`'s `confirmed`) answer 403 too. And a switch
+  or group credo has off for the company is a 403 whatever the person holds: the staff setup save
+  while the Staff group is hidden, the email and QR sign-in routes while those are off, the photo
+  routes while photos are off, a picture save while Branding is hidden, a settings save that changes
+  a hidden group. A caller that treats every 403 as "you may not" will tell the person the wrong
+  thing, which is why the UI keeps one reading of a page's own 403 (`ui/src/page.ts`'s `refusal`,
+  which returns `forbidden` for a 403) and the calls that mean something else do not use it
+  (`changePassword`, `newOperatorLink` and `ownPasskeyAdd` in `ui/src/api.ts`).
 - *Rejected:* one status for every refusal. The app must tell "sign in again" from "ask the person
   who runs the staff list", and only the status carries that.
 - *Price of the choice:* a sign-in answers one 401 for an unknown name, a wrong password and a
@@ -178,7 +193,7 @@ may not do this one thing. The two mean different things to the app: a 401 signs
 
 ## The permission layers are read on every call
 
-Eight named permissions are catalogued once, in `shared/src/permissions.ts`'s `PERMISSIONS`. A
+The named permissions are catalogued once, in `shared/src/permissions.ts`'s `PERMISSIONS`. A
 person's set is resolved by `shared/src/permissions.ts`'s `resolvePermissions` from three **sparse**
 layers in a fixed order — the department's, then the position's, then the person's own — each
 winning where it names a permission and the base allowing nothing (the order itself is
@@ -186,14 +201,17 @@ winning where it names a permission and the base allowing nothing (the order its
 are read inside `bff/src/app.ts`'s `viewOf` on **every** call, so a change the root makes holds at
 the person's next step without anyone signing out.
 
-- *Price of the choice:* a staff call reads five records. The person's record and the staff setup
-  are read once and handed on so a route does not read them again, which is why that number is five
-  and not more.
+- *Price of the choice:* a staff call reads seven records in five sequential steps before its route's
+  own work: the code's index line, the session, the sign-in record, the person, then the staff setup,
+  the operator's staff switches and the sign-in methods together (`bff/src/records/staff-records.ts`'s
+  `readSetup`). The person's record and the setup are read once and handed on so a route does not
+  read them again.
 - *Rejected:* a resolved set stored on the session. It would be a second copy of the answer, stale
   from the moment the root edits a position.
 - - *Hazard for a caller:* a set that cannot be read is a **503**, never a partial set —
   `bff/src/records/staff-records.ts`'s `readSetup` throws and the error handler maps it. A caller
-  must not read 503 as "no permissions".
+  must not read 503 as "no permissions". A setup that does not parse is a plain error, so a 500, not
+  the 503.
 - *Hazard no gate catches:* a unit that is not in the setup, or has been removed from it,
   contributes an empty layer rather than failing. So a person whose department was deleted keeps
   exactly their own layer, silently. *Trigger:* the first report of a person losing rights after a
@@ -203,13 +221,16 @@ the person's next step without anyone signing out.
 
 Every refusal goes through one error handler, `bff/src/errors.ts`'s `replyFor`. The body is `{
 error: <a short message> }`, with named extras only where the caller needs them: a 400 carries
-`details` naming the field or header that failed, and a 409 carries `current`, the record as it now
-stands. Nothing of an exception's own text, stack or cause reaches the caller; a 500 is logged with
+`details` naming the field or header that failed, a 404 carries `details` where the caller reads the
+cause (`waiting` for a code a sign-up waits under, `deleted` for a person already deleted), a 409
+carries `current`, the record as it now stands, where a record moved (a taken code and a moving
+company carry none), and a 429 carries `waitSeconds`. Nothing of an exception's own text, stack or cause reaches the caller; a 500 is logged with
 its error and answers `Internal error`.
 
 - *Rejected:* a route writing its own error reply. One home means one shape, and
-  `docs/conventions/code.md`'s C7 counts the breaches: two of 58 route registrations still write
-  one, which `pnpm counts` prints.
+  `docs/conventions/code.md`'s C7 counts the breaches: `pnpm counts` prints the registrations that
+  still write their own error reply (two routes today, the settings save and the last-operator
+  refusal, beside the door's hook in `bff/src/server.ts`'s `buildBff`).
 - *Price of the choice:* a caller cannot tell two 500s apart, and a 400's `details` is the only
   machine-readable part of any refusal.
 - *Hazard for a caller:* a **409 is not an error** in this repository's own client. The UI turns it
@@ -246,9 +267,12 @@ key. A call that times out, is refused or returns an answer in no known shape th
 - *The surprise, and it is the one worth reading this section for:* **the retry bound and the
   timeout are unrelated.** `ATTEMPTS` is not a transport retry: a store that does not answer is
   given exactly one chance per call.
-- *Price of the choice:* a Lambda call that meets a slow store waits five seconds per record read,
-  and a staff call reads five records, so a slow store is felt as a 25-second worst case rather
-  than as a failure.
+- *Price of the choice:* on Lambda a slow store is a failure, not a long wait. The function stops
+  at 10 seconds (`ops/env.yml`'s `Bff`, `Timeout`), and a staff call makes five sequential waits of
+  up to five seconds before its route's own reads (see
+  [the layers](#the-permission-layers-are-read-on-every-call)), so a call that meets two slow reads
+  ends with the gateway's own error answer, not a 503 the BFF wrote. On a listener (a laptop, a
+  walk) nothing stops the call, and the worst case is those five waits plus the route's own.
 - *Hazard no gate catches:* a write whose **answer** was lost is indistinguishable from a write
   that never landed. Only a route that re-reads can tell, and that is per route
   ([the identity compare](#a-record-that-already-holds-what-was-asked-counts-as-our-own-write)).
@@ -306,14 +330,17 @@ can, so the keyed hash protects a copy of the store, not the box itself. A right
 
 `shared/src/c-storage.ts`'s `ATTEMPTS` is **3**: the one bound every retry loop in
 this package reads. The loop is always the same shape — read the record for its tag, write over
-that version, and on `moved` read again — and after three tries the save fails, as a **503**. There
-are **nineteen** such loops across six files, counted by `attempt < ATTEMPTS`: six in
-`bff/src/routes/staff.ts`, four in `bff/src/records/operators.ts`, three each in
-`bff/src/routes/orders.ts` and `bff/src/routes/operator-auth.ts`, two in
-`bff/src/calling/sessions.ts` and one in `bff/src/records/staff-records.ts`.
+that version, and on `moved` read again — and after three tries the save fails, mostly as a **503**:
+the sign-in claim in `bff/src/routes/staff.ts`'s `claimSignIn` ends in a **409** ("That code is
+taken"), and a session's renewal in `bff/src/calling/sessions.ts`'s `createSessions` gives up
+silently and answers the session as it was. The loops are found by `attempt < ATTEMPTS` across
+`bff/src`; one loop has a bound of its own, `bff/src/app.ts`'s `readConfig`, which reads the settings
+`MOVE_READS` (3) times.
 
-- *Rejected:* a bound per call site. `pnpm counts` tracks exactly this as a counted decision, so a
-  local `const ATTEMPTS` in any of the named files is reported.
+- *Rejected:* a bound per call site. `pnpm counts` tracks this as a counted decision, but watches
+  four named files only (`records/staff-records`, `records/operators`, `routes/orders`,
+  `calling/sessions`, in `scripts/src/counts.ts`'s `RULES`) and finds only a local `const ATTEMPTS`,
+  never a bound under another name.
 - *Price of the choice:* three is enough for two writers and not for a burst. A numbered staff code
   under contention fails 503 rather than waiting, because the number must be raised in its own
   record before it is claimed: a number lost to a refused claim is never given again, so the codes
@@ -367,22 +394,27 @@ leaves it.**
 
 - *This is the design, not a slip* ([what is never there](../architecture.md#what-is-never-there)).
 - *What stops a breach:* `bff/src/records/records.ts`'s `tenantStorage` makes one company's client
-  over the storage client. Each of its four record calls first checks that its key, or its list's
-  prefix, starts with the company's own prefix (`recordKeys.tenant(id).all`, the trailing dot
+  over the storage client. Each of its record calls (five: get, list, list tag, put, remove) first
+  checks that its key, or its list's prefix, starts with the company's own prefix (`recordKeys.tenant(id).all`, the trailing dot
   included, so an id that begins another's cannot pass); a key that does not is a fault of this
   package, thrown before anything is sent and answered 500 with no key in the message.
   `resolveTenant` in `bff/src/app.ts` makes that client once a call, from the company the code's
-  index names, and puts it on the request as `request.storage`. The route modules (`lists`, `orders`,
-  `reconciliations`, `staff`) are handed no whole client, the sessions and the helpers take a
-  `RecordStore`, and the client's `tenantId` field is its brand: handing the whole client where a
+  index names, and puts it on the request as `request.storage`. The company's route modules (`lists`,
+  `orders`, `reconciliations`, `staff` and the rest registered with `forClient`) are handed no whole
+  client, the sessions and the helpers take a `RecordStore`, and the client's `tenantId` field is its brand: handing the whole client where a
   company's is typed is a type error. The guard has its own test (`bff/src/records/records.test.ts`),
   and isolation is still tested at the route level (`bff/src/tenants.route.test.ts`,
   `bff/src/routes/cross-tenant.route.test.ts`, and "reaches one client only" in
   `bff/src/routes/clients-delete.route.test.ts` and
   `bff/src/routes/operator-root-password.route.test.ts`).
-- *What still does not stop one:* `buildApp` in `bff/src/app.ts` still holds the whole client, for the
-  code's index, each deletion's mark, the operator's records and `/health`, so a handler written
-  there could reach it and nothing but review would say so. A client made for the wrong company
+- *What still does not stop one:* `buildApp` in `bff/src/app.ts` holds the whole client, and for the
+  move every box's, and hands the whole client to the operator's eleven route files
+  (`registerOperatorAuth`, `registerRootPasswordRoutes`, `registerStaffSwitchesRoutes`,
+  `registerSignInMethodsRoutes`, `registerSettingsShownRoutes`, `registerClientSettingsRoutes`,
+  `registerClientStaffSetupRoutes`, `registerDeleteClientRoutes`, `registerMoveClientRoutes`,
+  `registerOperatorTeamRoutes` and `registerSignUpRoutes`); it also uses it itself for the code's
+  index and the boxes' status reads. A handler written in any of them could reach another company's
+  keys, and nothing but review would say so. A client made for the wrong company
   passes every key of that company: the guard checks a key against the company its client was made
   for, never that this is the company the caller's code names, and only `resolveTenant` in
   `bff/src/app.ts` decides that, held by the route tests above. The terminal scripts reach a company's records through
@@ -396,14 +428,20 @@ leaves it.**
 
 The identity is resolved and then consumed: `signedIn` returns who is calling and `mustCan` asks
 one boolean of it, and neither binds it to the request. There is no `request.user` anywhere in
-`bff/src`. So **no record this package writes carries an actor** — not the customer and product
-records, which are the highest-value history there is. The actor goes instead to the activity log's
-entry, which each declaring route names itself (`bff/src/audit.ts`'s `declare`).
+`bff/src`. So **no customer, product, person, order or settings record carries an actor** — not
+the customer and product records, which are the highest-value history there is. The records that do
+keep one are few and each names its own: a closed day's `closedBy`
+(`shared/src/reconciliations.ts`'s `reconciliationSchema`), and the operator's records, a deletion's
+`by`, a roster operator's `addedBy` and a link's `madeBy` (`shared/src/records.ts`). The actor of
+every change goes to the activity log's entry, which each declaring route names itself
+(`bff/src/audit.ts`'s `declare`).
 
 - *The record carries no history; the activity log does.* Every route that changes a client's data
   declares an entry the back end sends to the audit service before it replies, with the actor and the
-  record before and after ([the activity log](../activity-log.md)); a failed entry is logged and never
-  refuses the change. Whether they are written on ridge is in [`products.md`](../products.md).
+  record before and after ([the activity log](../activity-log.md)); a failed entry is logged ("audit
+  entry lost", also when no answer comes within `shared/src/activity.ts`'s `AUDIT_TIMEOUT_MS`) and never
+  refuses the change. The back end does not retry or queue it, so a lost entry is a gap in the log.
+  Whether they are written on ridge is in [`products.md`](../products.md).
 - *Price of the choice:* a record restored from a backup cannot be told from one a person saved, and
   a wrong value in a record has no history to read it out of.
 
@@ -429,7 +467,7 @@ is the one gradation there is.
 A person's passkeys are one record under their id (the company's own id for the root), kept in
 the company's box beside the sign-in record and never on it, since each write of the sign-in
 record ends the person's other sessions while each passkey sign-in moves a counter.
-`bff/src/routes/own-passkeys.ts` holds the routes: the sign-in's options and answer, the add's options and answer, one's own list and the removal of one, and `bff/src/routes/staff.ts` the root's count and removal of all of a person's. The ceremony is checked against the company's
+`bff/src/routes/own-passkeys.ts` holds the routes: the sign-in's options and answer, the add's options and answer, one's own list, the rename of one (which ends no session) and the removal of one, and `bff/src/routes/staff.ts` the root's count and removal of all of a person's. The ceremony is checked against the company's
 own address, made from `APP_ORIGIN` and the code the call names (`clientAddress`), never from the
 request's host: a browser refuses a ceremony for another name, and on ridge the operators' address
 is `operator.<Domain>` while a company's is `<code>.<Domain>`. The sign-in answers one 401 for every
@@ -501,12 +539,13 @@ refuses them, and the stage's throttle bounds the rate.
   requests in flight.
 - *Rejected:* a mail to the requester, since the new app sends none.
 
-## On production every call is one sealed `POST`, and a plain call is refused
+## On every deployed environment every call is one sealed `POST`, and a plain call is refused
 
 `BODY_ENCODING` is `on` or `off`. A listener (a laptop, a test, a walk) reads it from its environment and
-defaults to `off`; the Lambda refuses to start without it named (`readLambdaEnv`), so a deploy cannot go
-plain by omission. `ops/` writes it: `on` for any environment not in `INVENTED_ENVS`, `off` for ridge, unless
-`BODY_ENCODING=on|off` is named in the deploy's own environment, which wins. `POST /api/request`
+defaults to `off` (`bff/src/env.ts`'s `encodingShape`); the Lambda refuses to start without it named
+(`readLambdaEnv`), so a deploy cannot go plain by omission. `ops/` writes it from `ops/lib.sh`'s
+`body_encoding_of`: `on` for every deployed environment, ridge included, unless `BODY_ENCODING=on|off` is
+named in the deploy's own environment, which wins (one deploy may name `off` to read calls in devtools). `POST /api/request`
 ([`bff/src/routes/tunnel.ts`](../../bff/src/routes/tunnel.ts)) takes a body sealed by
 [`shared/src/tunnel.ts`](../../shared/src/tunnel.ts): 16 random bytes, then the call (its method, a path under
 `/api/`, the three call headers and its JSON) and a check, XORed with the SHA-256 of a seed and those bytes. It
@@ -523,6 +562,41 @@ pictures and the phone-app manifest (`PLAIN_ROUTES`: an `img` tag and the browse
   `bff/src/lambda.test.ts` (the sealed answer leaves as base64), `shared/src/tunnel.test.ts`.
 - *Not covered:* a tab left open across the deploy that turns it on meets the 406 until it is reloaded;
   the largest answer once base64'd against the Lambda's 6 MB.
+
+## A person's delete keeps the record and hides it, and every call on them is a 404
+
+`bff/src/routes/staff-delete.ts`'s `registerStaffDelete` is the root's alone. The body (a version) is
+read first, then one write over that version sets the person off and `extra.isDeleted`
+(`bff/src/records/staff-records.ts`'s `deleteEmployee`; the key is `shared/src/fields.ts`'s
+`DELETED_KEY`, the one key of a person's `extra` the BFF owns, see [extra](extra.md#the-rules)), the
+person's sessions end, and the answer is 204. The record, its history, its code and its email stay,
+so a new person with the same code or email is a 409. `shared/src/staff.ts`'s `isDeleted` then
+hides the person: `bff/src/records/staff-records.ts`'s `readLiveEmployees` leaves them out of every
+list, and every read and act on them answers 404.
+
+- *The surprise for a caller:* a second delete's 404 carries `details: 'deleted'`
+  (`shared/src/staff.ts`'s `EMPLOYEE_DELETED`), which the app reads as the end the delete wanted; a
+  404 for an id never there carries none.
+- *Price of the choice:* nothing is erased, so a deleted person's code and email are never free
+  again, and the record stays in the store.
+
+## A copy answers "no change" for the version held, and a deploy sends every copy whole once
+
+`bff/src/routes/copies.ts`'s `registerCopy` serves `GET /api/copies/<kind>` (`shared/src/wire.ts`'s
+`copyRoute`) for `staff`, `customers` and `products`: the call is signed in, the permission is checked
+before anything is read, a version that is no tag is a 400, and a version equal to the one the records
+stand at now is answered `{ changed: false }` without the data being read. The version is a SHA-256:
+for a list (`bff/src/records/copies.ts`'s `listVersionOf`) of the company's id, the kind, the list's tag
+(`shared/src/c-storage.ts`'s `listTag`) and the BFF's build; for staff (`versionOf`) of the company's id,
+the people's and the sign-ins' list tags, the staff setup's, switches' and methods' versions, the
+viewer's root flag and permissions, and the build. The UI's side is in
+[the caching memo](divergence-and-caching.md#3-server-data-and-client-state).
+
+- *The surprise for a caller:* the build is in every version, so **every deploy sends every copy whole
+  once**, and the viewer's permissions are in the staff version, so a permission change sends the staff
+  copy again.
+- *Hazard no gate catches:* the tags are read before the records, so a write that lands during the read
+  is sent at the next check, never lost; reading them after would hide it.
 
 ## Where the rest is
 
@@ -542,6 +616,6 @@ Every claim above was read from the file named beside it. Read whole for this me
 `bff/src/routes/orders.ts`, `operator-auth.ts`, `reconciliations.ts`, `clients-delete.ts`,
 `operator-team.ts`, `root-password.ts` and every `records/` module — what this memo says about them
 comes from `git grep` for `ATTEMPTS` and from the detail page it moved these claims out of, so the
-nineteen retry loops are counted and their routes are not described. **No test file was read**: the
+retry loops are counted and their routes are not described. **No test file was read**: the
 tests named are named by their path, and `bff/src/errors.test.ts`'s four cases were read from its
 `it(` lines alone.
