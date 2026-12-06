@@ -392,4 +392,24 @@ describe('cancelling a request', () => {
 
     await waitFor(() => expect(drawn.api.getDelivery).toHaveBeenCalledTimes(2));
   });
+
+  it('A request cancelled, the page left and opened again with the read held back, shows it cancelled', async () => {
+    const drawn = openApp(at(waiting), { as: LAN });
+    await heading(words.orders.requestTitle.replace('{{number}}', waiting.number));
+    await userEvent.click(await cancelButton());
+    await userEvent.click(
+      screen.getByRole('button', {
+        name: words.orders.cancelRequestConfirm.replace('{{number}}', waiting.number),
+      }),
+    );
+    expect((await screen.findByRole('status')).textContent).toContain(
+      words.orders.requestCancelled,
+    );
+
+    drawn.api.getDelivery.mockImplementation(() => new Promise(() => {}));
+    await userEvent.click(screen.getAllByRole('link', { name: words.nav.deliveries })[0]);
+    await userEvent.click(await screen.findByRole('link', { name: waiting.number }));
+
+    expect(await screen.findByText(words.orders.state.cancelled)).toBeTruthy();
+  });
 });

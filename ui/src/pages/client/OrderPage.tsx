@@ -28,7 +28,6 @@ import {
   SendPanel,
   useMoney,
 } from '../../parts/OrderParts';
-import { useQueryClient } from '@tanstack/react-query';
 import { useCopy } from '../../copies';
 import { type PageProps, useLoad } from '../../page';
 import { useSave } from '../../useSave';
@@ -440,7 +439,6 @@ export function OrderPage(page: PageProps) {
   const { day = '', id = '' } = useParams();
   const { t } = useTranslation();
   const loaded = useLoad(['order', day, id], () => page.api.getOrder(day, id), page);
-  const client = useQueryClient();
   const [written, setWritten] = useState<OrderDoc | null>(null);
   const [done, setDone] = useState<Done | null>(null);
   const [resets, setResets] = useState(0);
@@ -449,7 +447,7 @@ export function OrderPage(page: PageProps) {
 
   const onDoc = (next: OrderDoc, what: Done) => {
     // kept where the next visit reads it, so that visit draws this order and not the one before it
-    client.setQueryData(['order', next.order.day, next.order.id], next);
+    loaded.put(next);
     setWritten(next);
     setDone(what);
   };

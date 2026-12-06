@@ -20,6 +20,7 @@ T=$(cd "$T" && pwd -P)
 PIDS='' LIVE='' HBPIDS=''
 cleanup() {
   local p
+  { kill "$WATCHDOG" && wait "$WATCHDOG"; } 2>/dev/null || true
   # a stopped process takes no TERM: the demo's stand-ins are killed outright
   for p in $HBPIDS; do kill -KILL "$p" 2>/dev/null || true; done
   for p in $PIDS; do kill -TERM "$p" 2>/dev/null || true; done
@@ -29,6 +30,12 @@ cleanup() {
   rm -rf "$T"
 }
 trap cleanup EXIT
+# a watchdog: a hang anywhere (a wait that never ends, a process holding the output) becomes one named failure instead of a
+# silent step timeout. CQ_TEST_LIMIT seconds after the start it signals the test, which names the line it is at and ends.
+CQ_LIMIT=${CQ_TEST_LIMIT:-540}
+trap 'echo "  FAIL the test was still running after ${CQ_LIMIT} s, at line $LINENO of ops/check-queue-test.sh"; fail=1; exit 1' USR1
+bash -c 'sleep "$1"; kill -USR1 "$2"' _ "$CQ_LIMIT" "$$" >/dev/null 2>&1 &
+WATCHDOG=$!
 export TMPDIR=$T/tmp
 mkdir -p "$TMPDIR" "$T/bin"
 # job control: a background job then takes an INT sent to it (Ctrl-C's case)
@@ -218,14 +225,16 @@ echo "coverage: 100 % of statements outside cmd/server"
 exit 0
 MAKE
 # ps: the demo's stand-ins register their command line in $T/psdir/<pid> (one file a process, the text ps would print);
-# `ps -axww -o pid=,command=` lists them and `ps -ww -p <pid> -o command=` reads one; any other call is the real ps
+# `ps -axww -o pid=,command=` lists them and `ps -ww -p <pid> -o command=` reads one; any other call is the real ps, with its arguments as they came (an earlier version shifted them away, and the real ps
+# then listed this shell's own processes: on Linux a live runner's command line read as another process's)
 mkdir -p "$T/psdir"
 cat >"$T/bin/ps" <<PS
 #!/bin/sh
-list=0 pid=''
-while [ \$# -gt 0 ]; do
-  case "\$1" in -axww) list=1 ;; -p) pid=\$2; shift ;; esac
-  shift
+list=0 pid='' prev=''
+for a in "\$@"; do
+  case "\$a" in -axww) list=1 ;; esac
+  [ "\$prev" != -p ] || pid=\$a
+  prev=\$a
 done
 if [ "\$list" = 1 ]; then
   for f in "$T"/psdir/*; do [ -f "\$f" ] && printf '%s %s\n' "\$(basename "\$f")" "\$(cat "\$f")"; done
@@ -241,16 +250,28 @@ LIVE=$!
 
 # ---- helpers
 count() { grep -c -- "$1" "$2" 2>/dev/null || true; }
-await() { # <seconds> <command...>: until the command succeeds
+await() { # <seconds> <command...>: until the command succeeds; when the bound ends it says what it waited for
   local n=$1 i
   shift
   for i in $(seq 1 $((n * 10))); do
     if "$@" >/dev/null 2>&1; then return 0; fi
     sleep 0.1
   done
+  echo "  note: waited $n s and gave up: $*"
   return 1
 }
 ended() { ! kill -0 "$1" 2>/dev/null; }
+# reap <pid> <seconds> <what>: waits for a background job's end, never longer than the bound; at the bound it names what it
+# waited for, counts a failure and kills it; RRC is its exit code
+reap() {
+  RRC=0
+  if ! await "$2" ended "$1"; then
+    echo "  FAIL $3: still running after $2 s (pid $1): killed"
+    fail=1
+    kill -KILL "$1" 2>/dev/null || true
+  fi
+  wait "$1" 2>/dev/null || RRC=$?
+}
 N_RUN=0 N_ID=0 RPID='' ROUT='' ID='' REQRC=0
 start_runner() { # [VAR=value ...]: a runner in the background; RPID, ROUT
   N_RUN=$((N_RUN + 1))
@@ -262,9 +283,7 @@ start_runner() { # [VAR=value ...]: a runner in the background; RPID, ROUT
 }
 stop_runner() { # asks the runner to stop, waits for its end; RRC
   bash "$CQ" --stop >/dev/null 2>&1
-  await 15 ended "$RPID"
-  RRC=0
-  wait "$RPID" 2>/dev/null || RRC=$?
+  reap "$RPID" 15 "the runner's end after --stop"
 }
 askx() { # <worktree> <item> [--key value ...]: queues a request of any item for the worktree's tip; ID, REQRC; a refusal is a FAIL in the writer's words
   local wt=$1 item=$2 out
@@ -304,8 +323,8 @@ WX=${WX:-$R/wip-x}
 echo "== the local demo's UI watcher is paused while a gate or whole check runs, and resumed on green, red and Ctrl-C; no demo is a no-op"
 # stand-ins: a keeper and a watcher are processes that count in a file (<root>/hb-*): a stopped one stops counting. Each is
 # registered in $T/psdir with the command line the real one has (ps is the stand-in above), and only the watcher of this root is paused.
-hb_start() { # <name> <registered command line>: a counter in <root>/hb-<name>; HBP
-  bash -c 'i=0; while :; do i=$((i + 1)); echo "$i" >"$1"; sleep 0.1; done' _ "$R/hb-$1" >/dev/null 2>&1 &
+hb_start() { # <name> <registered command line> [<folder it runs in>]: a counter in <root>/hb-<name>; HBP
+  bash -c 'cd "$2" || exit 1; i=0; while :; do i=$((i + 1)); echo "$i" >"$1"; sleep 0.1; done' _ "$R/hb-$1" "${3:-.}" >/dev/null 2>&1 &
   HBP=$!
   HBPIDS="$HBPIDS $HBP"
   printf '%s\n' "$2" >"$T/psdir/$HBP"
@@ -313,9 +332,13 @@ hb_start() { # <name> <registered command line>: a counter in <root>/hb-<name>; 
 hb_moves() { local a; a=$(cat "$R/hb-$1" 2>/dev/null || echo 0); sleep 0.5; [ "$(cat "$R/hb-$1" 2>/dev/null || echo 0)" != "$a" ]; }
 hb_state() { if hb_moves "$1"; then echo running; else echo paused; fi; }
 demo_lines() { count "== demo: $1" "$2"; } # <text> <log>
-# the watcher is told apart by its folder (lsof, for the relative path the real one has); here its path is absolute
+# the watcher is told apart by its folder (/proc/<pid>/cwd on Linux, lsof on a Mac, for the relative path the real one has); relwatch has
+# a relative path and runs in this root, so the runner reads its folder from the operating system, as on each platform
 hb_start watch "node --import tsx $R/pre-merge/scripts/src/local-main.ts up --watch"
 WATCH=$HBP
+mkdir -p "$R/pre-merge/scripts"
+hb_start relwatch "node --import tsx src/local-main.ts up --watch" "$R/pre-merge/scripts"
+RELWATCH=$HBP
 hb_start shwrap "sh -c node --import tsx $R/pre-merge/scripts/src/local-main.ts up --watch"
 SHWRAP=$HBP
 hb_start other "node --import tsx /elsewhere/credo/pre-merge/scripts/src/local-main.ts up --watch"
@@ -332,7 +355,7 @@ ask "$WX" ui
 DEMO1=$ID
 await_verdict "$DEMO1" || true
 check "a gate with the demo up: green, exit 0" "green 0" "$(field "$DEMO1" verdict) $(field "$DEMO1" exit)"
-check "  during the gate only the watcher of this root stood still; the sh -c of it, another root's, and the keeper ran" "hb-keeper running hb-other running hb-shwrap running hb-watch paused" \
+check "  during the gate only the watchers of this root (its path absolute, and relative with the folder read from the system) stood still; the sh -c of it, another root's, and the keeper ran" "hb-keeper running hb-other running hb-relwatch paused hb-shwrap running hb-watch paused" \
   "$(sort "$R/demo-probe" | tr '\n' ' ' | sed 's/ $//')"
 check "  after it the watcher counts again" running "$(hb_state watch)"
 check "  one line each, naming the pid, in the runner's terminal" "1 1" "$(demo_lines "the UI watcher (pid $WATCH) is paused" "$ROUT") $(demo_lines "the UI watcher (pid $WATCH) is resumed" "$ROUT")"
@@ -359,14 +382,12 @@ gate_mode demointr
 start_runner
 ask "$WX" ui
 DEMO4=$ID
-await 20 ended "$RPID" || true
-RRC=0
-wait "$RPID" 2>/dev/null || RRC=$?
+reap "$RPID" 20 "the runner's end"
 SLOWPID=$(cat "$R/slow.pid" 2>/dev/null || echo 0)
 check "Ctrl-C during a gate: the runner exits 130, the verdict is stopped, the watcher was paused and counts again" "130 stopped paused running" \
   "$RRC $(field "$DEMO4" verdict) $(grep '^hb-watch ' "$R/demo-probe" | cut -d' ' -f2) $(hb_state watch)"
 check "  and its resume is one logged line" 1 "$(demo_lines "the UI watcher (pid $WATCH) is resumed" "$ROUT")"
-kill "$SLOWPID" 2>/dev/null || true
+[ "$SLOWPID" = 0 ] || kill "$SLOWPID" 2>/dev/null || true
 # no demo: no handle, a dead keeper, no watcher; each is one line, nothing paused, the gate runs as before
 rm -f "$R/demo-probe" "$R/slow.pid"
 gate_mode demoprobe
@@ -386,7 +407,7 @@ await_verdict "$DEMO6" || true
 check "a handle whose keeper is gone: green, the watcher untouched, one line says so" "green running 1" \
   "$(field "$DEMO6" verdict) $(grep '^hb-watch ' "$R/demo-probe" | cut -d' ' -f2) $(demo_lines "the handle's keeper 99999999 is not a live keeper" "$ROUT")"
 printf '{\n  "keeper": %s\n}\n' "$KEEPHB" >"$R/.local-env/handle.json"
-rm -f "$T/psdir/$WATCH"
+rm -f "$T/psdir/$WATCH" "$T/psdir/$RELWATCH"
 rm -f "$R/demo-probe"
 ask "$WX" ui
 DEMO7=$ID
@@ -394,7 +415,7 @@ await_verdict "$DEMO7" || true
 check "a live keeper and no watcher: green, one line says so, no pause line beyond the first runner's" "green 1 0" \
   "$(field "$DEMO7" verdict) $(demo_lines "the keeper $KEEPHB is up but no UI watcher" "$ROUT") $(demo_lines "the UI watcher (pid $WATCH) is paused" "$ROUT" | sed -n '$p' | tr -d '\n')"
 stop_runner
-{ for p in $HBPIDS; do kill -KILL "$p" && wait "$p"; done; } 2>/dev/null || true
+{ for p in $HBPIDS; do kill -KILL "$p" 2>/dev/null || true; reap "$p" 5 "a demo stand-in killed"; done; } 2>/dev/null
 HBPIDS=''
 rm -rf "$R/.local-env"
 gate_mode green
@@ -601,7 +622,16 @@ check "  the idle line each tick, alive beaten, the lock and the info there" "1 
 check "  done/ keeps a new file and prunes the one older than 7 days" "gone there" \
   "$([ -e "$Q/done/old.verdict" ] && echo there || echo gone) $([ -e "$Q/done/new.verdict" ] && echo there || echo gone)"
 RC=0
-OUT=$(bash "$CQ" 2>&1) || RC=$?
+bash "$CQ" >"$T/second.out" 2>&1 &
+SECOND=$!
+PIDS="$PIDS $SECOND"
+if ! await 20 ended "$SECOND"; then
+  echo "  FAIL a second start served instead of being refused: still running after 20 s (pid $SECOND), killed; its lines: $(head -n 3 "$T/second.out" | tr '\n' '|' | cut -c1-300)"
+  fail=1
+  kill -KILL "$SECOND" 2>/dev/null || true
+fi
+wait "$SECOND" 2>/dev/null || RC=$?
+OUT=$(cat "$T/second.out")
 check "a second start while this one beats: refused, exit 2, the first's lock as it was" "2 1 1" "$RC $(grep -c '^== refused: another runner is live' <<<"$OUT") $(grep -c "^pid=$RPID " "$Q/runner.lock/owner")"
 RC=0
 OUT=$(bash "$CQ" --status 2>&1) || RC=$?
@@ -746,8 +776,8 @@ WQ=$T/wq
   mkdir -p "$WQ/done"
   printf 'id: cmd-c00001\nverdict: green\n' >"$WQ/done/.t"
   mv "$WQ/done/.t" "$WQ/done/cmd-c00001.verdict"
-  RC=0
-  wait "$W" || RC=$?
+  reap "$W" 20 "--wait's verdict"
+  RC=$RRC
   echo "$RC" >"$T/wait1.rc"
 )
 check "the first line, then the verdict whole, exit 0" "0 1 1 1" \
@@ -789,14 +819,10 @@ check "  no process of the runner is left" 1 "$(ended "$RPID" && echo 1 || echo 
 
 echo "== the runner's own bounds: its life, and no request for a while"
 start_runner QUEUE_LIFE_S=2
-await 10 ended "$RPID" || true
-RRC=0
-wait "$RPID" 2>/dev/null || RRC=$?
+reap "$RPID" 10 "the runner's end"
 check "the life over: it ends by itself, exit 0, one line" "0 1 1" "$RRC $(grep -c '^== verdict: the runner ended: its life of 2s is over;' "$ROUT") $(grep -c '^== done$' "$ROUT")"
 start_runner QUEUE_IDLE_S=2
-await 10 ended "$RPID" || true
-RRC=0
-wait "$RPID" 2>/dev/null || RRC=$?
+reap "$RPID" 10 "the runner's end"
 check "no request for the bound: it ends by itself, exit 0, one line" "0 1 gone" "$RRC $(grep -c '^== verdict: the runner ended: no request for 2s;' "$ROUT") $([ -d "$Q/runner.lock" ] && echo there || echo gone)"
 
 echo "== a dead runner's lock is cleared with one logged line, then the runner serves"
@@ -845,9 +871,7 @@ rm -f "$R/slow.pid"
 start_runner
 ask "$WX" ui
 RUN3=$ID
-await 15 ended "$RPID" || true
-RRC=0
-wait "$RPID" 2>/dev/null || RRC=$?
+reap "$RPID" 15 "the runner's end"
 SLOWPID=$(cat "$R/slow.pid" 2>/dev/null || echo 0)
 check "the runner exits 130, its log ends on it" "130 1" "$RRC $(tail -n 1 "$ROUT" | grep -c '^== exit 130 after ')"
 check "  the check in hand got a stopped verdict, its group is gone, the locks are free" "stopped gone free" \
@@ -887,9 +911,7 @@ echo '# changed under the runner' >>"$COPY/ops/lib.sh"
 printf '%s %s %s  ops/check-queue.sh ops/lib.sh ops/logged.sh\n' "$(shasum -a 256 "$COPY/ops/check-queue.sh" | cut -d' ' -f1)" "$(shasum -a 256 "$COPY/ops/lib.sh" | cut -d' ' -f1)" "$(shasum -a 256 "$COPY/ops/logged.sh" | cut -d' ' -f1)" >"$COPY/SUMS"
 unhold "$SHARED"
 await_verdict "$ID" 15 || true
-await 10 ended "$RPID" || true
-RRC=0
-wait "$RPID" 2>/dev/null || RRC=$?
+reap "$RPID" 10 "the runner's end"
 check "the request is stopped, nothing run, the runner ends by itself, exit 1" "stopped 1 $CALLS 1" \
   "$(field "$ID" verdict) $(field "$ID" why | grep -c "the runner's own copy changed under it: restart the runner") $(calls) $RRC"
 check "  the runner says so in one line, and holds no lock" "1 gone free" \

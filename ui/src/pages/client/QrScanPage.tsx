@@ -87,10 +87,15 @@ export function QrScanPage({ brand, api, onSession, languages, onLanguage }: Pro
   }
 
   async function readPicture(file: File) {
-    const bitmap = await createImageBitmap(file);
-    const pixels = pixelsOf(bitmap, bitmap.width, bitmap.height);
-    bitmap.close();
-    const text = pixels ? await readQr(pixels) : null;
+    let text: string | null = null;
+    try {
+      const bitmap = await createImageBitmap(file);
+      const pixels = pixelsOf(bitmap, bitmap.width, bitmap.height);
+      bitmap.close();
+      text = pixels ? await readQr(pixels) : null;
+    } catch {
+      // a picture the browser cannot open holds no code to read
+    }
     if (text === null) return setTold('noCode');
     await enter(text);
   }

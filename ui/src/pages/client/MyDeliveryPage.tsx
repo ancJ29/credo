@@ -52,13 +52,12 @@ export function MyDeliveryPage(page: PageProps) {
   const { t, i18n } = useTranslation();
   const money = useMoney();
   const loaded = useLoad(['delivery', day, id], () => api.getDelivery(day, id), page);
-  const [written, setWritten] = useState<DeliveryDoc | null>(null);
   /** The photo as it will be sent: made small, kept until it is sent. */
   const [photo, setPhoto] = useState<string | null>(null);
   const [problem, setProblem] = useState<'unusable' | 'failed' | null>(null);
   const [busy, setBusy] = useState(false);
   const camera = useRef<HTMLInputElement>(null);
-  const doc = written ?? loaded.data;
+  const doc = loaded.data;
 
   async function choose(file: File | undefined) {
     if (!file) return;
@@ -82,8 +81,8 @@ export function MyDeliveryPage(page: PageProps) {
         await api.putPhoto(asked.url, photo!);
         result = await api.deliver(day, id, { version });
       } else result = asked;
-      if (result.kind === 'done') setWritten(result.doc);
-      else if (result.current) setWritten(result.current);
+      if (result.kind === 'done') loaded.put(result.doc);
+      else if (result.current) loaded.put(result.current);
       else loaded.reload();
       // Sent, or refused because the request is no longer waiting: the photo is not needed now.
       setPhoto(null);

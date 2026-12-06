@@ -380,4 +380,18 @@ describe('Delivered, when it goes wrong', () => {
     expect(await opened()).toBeTruthy();
     expect(screen.queryByRole('img', { name: words.myDeliveries.photoAlt })).toBeNull();
   });
+
+  it('A request sent, the page left and opened again with the read held back, shows it delivered', async () => {
+    const drawn = openApp(at(waiting), { as: TUNG });
+    await take();
+    await userEvent.click(screen.getByRole('button', { name: words.myDeliveries.send }));
+    expect((await screen.findByRole('status')).textContent).toBe(words.myDeliveries.done);
+
+    drawn.api.getDelivery.mockImplementation(() => new Promise(() => {}));
+    await userEvent.click(screen.getByRole('link', { name: words.myDeliveries.back }));
+    await userEvent.click(await screen.findByRole('link', { name: new RegExp(waiting.number) }));
+
+    expect(await screen.findByText(words.orders.state.delivered)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: words.myDeliveries.send })).toBeNull();
+  });
 });

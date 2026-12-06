@@ -2011,22 +2011,34 @@ check "  the log names it" "RED  a key is in this log" "$(tail -n 2 "$WORK"/logs
 check "  and the keys file is removed all the same" gone "$(if [ -e "$KENV" ]; then echo there; else echo gone; fi)"
 
 echo "== ops/logged.sh and ops/watch-log.sh, run whole on stand-in commands (the beat shortened to a second; its own file, which also runs alone)"
-rc=0
-LT_OUT=$(bash "$OPS_DIR/logged-test.sh" 2>&1) || rc=$?
-[ "$rc" = 0 ] || printf '%s\n' "$LT_OUT" | grep -E 'FAIL' | sed 's/^/  | /' || true
-check "the runner's and the watcher's own tests pass" 0 "$rc"
+if [ "${OPS_TEST_OWN_FILES:-}" = apart ]; then
+  echo "skipped here: ops/logged-test.sh runs as the CI step \"The runner's own tests\""
+else
+  rc=0
+  LT_OUT=$(bash "$OPS_DIR/logged-test.sh" 2>&1) || rc=$?
+  [ "$rc" = 0 ] || printf '%s\n' "$LT_OUT" | grep -E 'FAIL' | sed 's/^/  | /' || true
+  check "the runner's and the watcher's own tests pass" 0 "$rc"
+fi
 
 echo "== the one-off lock (lib.sh's one_off_lock, lock_orphan, lock_clear: its own file, which also runs alone)"
-rc=0
-LK_OUT=$(bash "$OPS_DIR/lock-test.sh" 2>&1) || rc=$?
-[ "$rc" = 0 ] || printf '%s\n' "$LK_OUT" | grep -E 'FAIL' | sed 's/^/  | /' || true
-check "the one-off lock's own tests pass" 0 "$rc"
+if [ "${OPS_TEST_OWN_FILES:-}" = apart ]; then
+  echo "skipped here: ops/lock-test.sh runs as the CI step \"The one-off lock's own tests\""
+else
+  rc=0
+  LK_OUT=$(bash "$OPS_DIR/lock-test.sh" 2>&1) || rc=$?
+  [ "$rc" = 0 ] || printf '%s\n' "$LK_OUT" | grep -E 'FAIL' | sed 's/^/  | /' || true
+  check "the one-off lock's own tests pass" 0 "$rc"
+fi
 
 echo "== the check queue (ops/check-queue.sh: the request's rules, the runner's frozen copy, the locks, the verdict, --wait; its own file, which also runs alone)"
-rc=0
-CQ_OUT=$(bash "$OPS_DIR/check-queue-test.sh" 2>&1) || rc=$?
-[ "$rc" = 0 ] || printf '%s\n' "$CQ_OUT" | grep -E 'FAIL' | sed 's/^/  | /' || true
-check "the check queue's own tests pass" 0 "$rc"
+if [ "${OPS_TEST_OWN_FILES:-}" = apart ]; then
+  echo "skipped here: ops/check-queue-test.sh runs as the CI step \"The check queue's own tests\""
+else
+  rc=0
+  CQ_OUT=$(bash "$OPS_DIR/check-queue-test.sh" 2>&1) || rc=$?
+  [ "$rc" = 0 ] || printf '%s\n' "$CQ_OUT" | grep -E 'FAIL' | sed 's/^/  | /' || true
+  check "the check queue's own tests pass" 0 "$rc"
+fi
 
 echo "== the workflow's deploy job (a push to main or a press of ci on main only, never under act, one at a time, the account id masked; the app's gate and ship: rows 28 and 34)"
 WORKFLOW=$REPO_DIR/.github/workflows/ci.yml
