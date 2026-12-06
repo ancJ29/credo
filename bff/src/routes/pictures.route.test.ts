@@ -6,6 +6,7 @@ import {
   MAX_LOGO_BYTES,
   pngOf,
   pngSides,
+  settingsShownSchema,
   smallAddress,
 } from '@credo/shared';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
@@ -494,5 +495,38 @@ describe('The tab icon and the phone-app icon are two more kinds of picture', ()
     expect(stored.version).toMatch(/^[0-9a-f]{64}$/);
     expect(stored.address).toBe(`/api/pictures/acme-co/tab-icon?v=${stored.version}`);
     expect(names(await t.doc(), 'app-icon').version).toBe('');
+  });
+});
+
+describe('A picture is Branding’s: refused while the company is not shown Branding, read as ever', () => {
+  it('refuses a save and a removal, 403, writes nothing and logs it refused; a company shown Branding saves', async () => {
+    const t = await company();
+    const stored = await t.save('logo', image(300), null);
+    const view = configDocSchema.parse(stored.json()).pictures.logo!;
+    await t.client.putRecord(
+      t.keys.settingsShown,
+      settingsShownSchema.parse({ branding: false }),
+      null,
+    );
+
+    const saved = await t.save('logo', image(400), view.version);
+    const removed = await t.save('logo', null, view.version);
+
+    expect(saved.statusCode).toBe(403);
+    expect(removed.statusCode).toBe(403);
+    const served = await t.fetchPicture(view.address);
+    expect(served.statusCode).toBe(200);
+    expect(served.rawPayload.equals(Buffer.alloc(300, 1))).toBe(true);
+    expect((await t.doc()).pictures.logo?.version).toBe(view.version);
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    const mine = t.activity.entries.filter((entry) => entry.action === 'config.picture');
+    expect(mine.at(-1)?.memo).toMatchObject({ outcome: 'refused' });
+
+    await t.client.putRecord(
+      t.keys.settingsShown,
+      settingsShownSchema.parse({ staff: false }),
+      (await t.client.getRecord(t.keys.settingsShown))!.tag,
+    );
+    expect((await t.save('logo', image(400), view.version)).statusCode).toBe(200);
   });
 });

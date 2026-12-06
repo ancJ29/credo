@@ -131,3 +131,35 @@ export const ALL_SHOWN: SettingsShown = { branding: true, languages: true, staff
 
 /** The groups a company is shown: those saved, or all where none were. */
 export const settingsShownOf = (shown?: SettingsShown | null): SettingsShown => shown ?? ALL_SHOWN;
+
+/** The fields of the stored settings each group saves: the one home the root's page and the BFF's
+ * refusal both read. The staff group keeps a record of its own, so holds none here. */
+export const GROUP_FIELDS = {
+  branding: [
+    'name',
+    'formattedName',
+    'description',
+    'colour',
+    'whiteHeader',
+    'whiteMenu',
+    'menuIcons',
+  ],
+  languages: ['languages', 'defaultLanguage'],
+} as const satisfies Partial<Record<ShownGroup, readonly (keyof TenantConfig)[]>>;
+
+/** Whether a save of the settings changes a group the company is not shown: some field of that group
+ * differs from the settings now stored. A save that sends such a group as stored passes. */
+export function changesHiddenGroup(
+  shown: SettingsShown,
+  stored: TenantConfig,
+  next: TenantConfig,
+): boolean {
+  return (Object.keys(GROUP_FIELDS) as (keyof typeof GROUP_FIELDS)[]).some(
+    (group) =>
+      !shown[group] &&
+      GROUP_FIELDS[group].some(
+        (field: keyof TenantConfig) =>
+          JSON.stringify(stored[field]) !== JSON.stringify(next[field]),
+      ),
+  );
+}

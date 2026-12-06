@@ -59,6 +59,70 @@ describe('a save the BFF refuses on the settings page', () => {
   });
 });
 
+describe('a group credo hid meanwhile, found by a 403 on a save', () => {
+  const hiddenNow: ConfigDoc = {
+    ...doc,
+    shown: { branding: false, languages: true, staff: true },
+  };
+
+  it('reads the settings again after a refused save and takes them, so the page can redraw without the group', async () => {
+    const onDoc = vi.fn();
+    const onForbidden = vi.fn();
+    const getConfig = vi.fn().mockResolvedValue(hiddenNow);
+    const api = {
+      saveConfig: vi.fn().mockRejectedValue(new ApiError(403)),
+      getConfig,
+    } as unknown as Api;
+    draw(
+      <SettingsPage
+        api={api}
+        doc={doc}
+        onDoc={onDoc}
+        onSignedOut={vi.fn()}
+        onForbidden={onForbidden}
+      />,
+      'en',
+      '/settings/branding',
+    );
+    await user.type(await screen.findByLabelText(starting(words.settings.name)), 'x');
+
+    await userEvent.click(screen.getByRole('button', { name: words.settings.save }));
+
+    await waitFor(() => expect(onDoc).toHaveBeenCalledWith(hiddenNow));
+    expect(getConfig).toHaveBeenCalledOnce();
+    expect(onForbidden).toHaveBeenCalledOnce();
+  });
+
+  it('does the same after a refused picture, and keeps the page where it is if the read fails', async () => {
+    const onDoc = vi.fn();
+    const getConfig = vi.fn().mockRejectedValue(new ApiError(503));
+    const api = {
+      savePicture: vi.fn().mockRejectedValue(new ApiError(403)),
+      getConfig,
+    } as unknown as Api;
+    draw(
+      <SettingsPage
+        api={api}
+        doc={doc}
+        onDoc={onDoc}
+        onSignedOut={vi.fn()}
+        onForbidden={vi.fn()}
+      />,
+      'en',
+      '/settings/branding',
+    );
+
+    await userEvent.upload(
+      document.querySelectorAll<HTMLInputElement>('input[type=file]')[1],
+      new File(['x'], 'light.png', { type: 'image/png' }),
+    );
+
+    await waitFor(() => expect(getConfig).toHaveBeenCalledOnce());
+    expect(onDoc).not.toHaveBeenCalled();
+    expect(screen.getByLabelText(starting(words.settings.name))).toBeTruthy();
+  });
+});
+
 describe('a picture saved at its choice on the settings page', () => {
   const png = () => new File(['x'], 'light.png', { type: 'image/png' });
   const held = {

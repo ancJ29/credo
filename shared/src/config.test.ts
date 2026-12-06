@@ -13,6 +13,8 @@ import {
   tenantConfigSchema,
   ALL_SHOWN,
   SHOWN_GROUPS,
+  GROUP_FIELDS,
+  changesHiddenGroup,
   settingsShownOf,
   settingsShownSchema,
 } from './config';
@@ -197,5 +199,40 @@ describe('The groups of its Settings a company is shown', () => {
     expect(settingsShownSchema.parse({})).toEqual(ALL_SHOWN);
     expect(settingsShownSchema.safeParse({ orders: false }).success).toBe(false);
     expect(settingsShownSchema.safeParse({ branding: 'no' }).success).toBe(false);
+  });
+});
+
+describe('A save that changes a group the company is not shown', () => {
+  const stored = tenantConfigSchema.parse({
+    name: 'Hoa Sen',
+    colour: '#3e618c',
+    languages: ['en', 'vi'],
+    defaultLanguage: 'vi',
+  });
+  const noBranding = { ...ALL_SHOWN, branding: false };
+  const noLanguages = { ...ALL_SHOWN, languages: false };
+
+  it('1: name the fields each group saves, one home', () => {
+    expect(GROUP_FIELDS.branding).toContain('colour');
+    expect(GROUP_FIELDS.languages).toEqual(['languages', 'defaultLanguage']);
+  });
+
+  it('2: pass a field changed in a group shown, and a hidden group sent as stored', () => {
+    expect(changesHiddenGroup(ALL_SHOWN, stored, { ...stored, name: 'Other' })).toBe(false);
+    expect(
+      changesHiddenGroup(noBranding, stored, {
+        ...stored,
+        languages: ['en'],
+        defaultLanguage: 'en',
+      }),
+    ).toBe(false);
+  });
+
+  it('3: refuse a field changed in a hidden group, a list included', () => {
+    expect(changesHiddenGroup(noBranding, stored, { ...stored, colour: '#112233' })).toBe(true);
+    expect(changesHiddenGroup(noLanguages, stored, { ...stored, languages: ['vi'] })).toBe(true);
+    expect(changesHiddenGroup(noLanguages, stored, { ...stored, defaultLanguage: 'en' })).toBe(
+      true,
+    );
   });
 });

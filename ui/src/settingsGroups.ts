@@ -1,4 +1,10 @@
-import { isHexColour, languagesAreValid, type TenantConfig, type UserView } from '@credo/shared';
+import {
+  GROUP_FIELDS,
+  isHexColour,
+  languagesAreValid,
+  type TenantConfig,
+  type UserView,
+} from '@credo/shared';
 import {
   IconAddressBook,
   IconBox,
@@ -78,15 +84,7 @@ export const GROUPS = [
     icon: IconBuilding,
     status: 'ready',
     page: BrandingPage,
-    fields: [
-      'name',
-      'formattedName',
-      'description',
-      'colour',
-      'whiteHeader',
-      'whiteMenu',
-      'menuIcons',
-    ],
+    fields: GROUP_FIELDS.branding,
     summary: (config, t) => {
       const palette = paletteOfColour(config.colour);
       return t('settings.summaryBranding', {
@@ -108,7 +106,7 @@ export const GROUPS = [
     icon: IconLanguage,
     status: 'ready',
     page: LanguagesPage,
-    fields: ['languages', 'defaultLanguage'],
+    fields: GROUP_FIELDS.languages,
     summary: (config, t) =>
       config.languages
         .map((language) =>

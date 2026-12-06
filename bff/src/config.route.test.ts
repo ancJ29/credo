@@ -2,6 +2,7 @@ import {
   configDocSchema,
   conflictReplySchema,
   PICTURE_KINDS,
+  settingsShownSchema,
   type TenantConfig,
 } from '@credo/shared';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
@@ -407,5 +408,65 @@ describe('The company’s own settings save is logged with the settings before a
       after: { ...company, name: 'Renamed' },
     });
     expect(JSON.stringify(entry)).not.toContain(first.version);
+  });
+});
+
+describe('A change to a group the company is not shown is refused, whoever sends it', () => {
+  /** A company with its settings saved, and the groups shown as the operator left them. */
+  async function hidden(shown: { branding?: boolean; languages?: boolean; staff?: boolean }) {
+    const recorded = recordingActivity();
+    const t = await tenantWithRoot(cs, { activity: recorded.client });
+    const { body } = await signIn(t.app);
+    const save = (config: unknown, version: string | null) =>
+      t.app.inject({
+        method: 'PUT',
+        url: '/api/config',
+        headers: withAuth(body.authId),
+        payload: { config, version },
+      });
+    const first = configDocSchema.parse((await save(company, null)).json());
+    expect(
+      await t.client.putRecord(t.keys.settingsShown, settingsShownSchema.parse(shown), null),
+    ).not.toBe('moved');
+    return { ...t, save, first, recorded };
+  }
+
+  it('refuses a changed field of a hidden group, 403, writes nothing and logs it refused', async () => {
+    const t = await hidden({ branding: false });
+
+    const refused = await t.save({ ...company, name: 'Renamed' }, t.first.version);
+
+    expect(refused.statusCode).toBe(403);
+    const read = configDocSchema.parse(
+      (await t.app.inject({ method: 'GET', url: '/api/config' })).json(),
+    );
+    expect(read.config.name).toBe(company.name);
+    expect(read.version).toBe(t.first.version);
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    const entry = t.recorded.entries.filter((one) => one.action === 'config.save').at(-1);
+    expect(entry?.memo).toMatchObject({ outcome: 'refused' });
+  });
+
+  it('passes the same save with the hidden group as stored, and a change to the group shown', async () => {
+    const t = await hidden({ branding: false });
+
+    const saved = await t.save(
+      { ...company, languages: ['en'], defaultLanguage: 'en' },
+      t.first.version,
+    );
+
+    expect(saved.statusCode).toBe(200);
+    expect(configDocSchema.parse(saved.json()).config.languages).toEqual(['en']);
+  });
+
+  it('refuses a changed language while Languages is hidden, and still serves everything to read', async () => {
+    const t = await hidden({ languages: false });
+
+    const refused = await t.save({ ...company, defaultLanguage: 'en' }, t.first.version);
+
+    expect(refused.statusCode).toBe(403);
+    const read = await t.app.inject({ method: 'GET', url: '/api/config' });
+    expect(read.statusCode).toBe(200);
+    expect(configDocSchema.parse(read.json()).config).toEqual(company);
   });
 });
