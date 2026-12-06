@@ -61,7 +61,7 @@ shape rather than on a branch: the identity compare once a record gains a second
 a write path copied without its re-read
 ([the identity compare](#a-record-that-already-holds-what-was-asked-counts-as-our-own-write),
 [each write path](#each-write-path-recovers-in-its-own-way-and-there-is-no-shared-helper)).
-**And no customer, product, person, order or settings record says who changed it** ([the actor](#no-record-says-who-changed-it)).
+**And no customer, product, person, order or settings record says who changed it** ([the actor](#no-customer-product-person-order-or-settings-record-says-who-changed-it)).
 
 ## A call without the front door's key is refused before anything is read
 
@@ -178,8 +178,11 @@ may not do this one thing. The two mean different things to the app: a 401 signs
   routes while photos are off, a picture save while Branding is hidden, a settings save that changes
   a hidden group. A caller that treats every 403 as "you may not" will tell the person the wrong
   thing, which is why the UI keeps one reading of a page's own 403 (`ui/src/page.ts`'s `refusal`,
-  which returns `forbidden` for a 403) and the calls that mean something else do not use it
-  (`changePassword`, `newOperatorLink` and `ownPasskeyAdd` in `ui/src/api.ts`).
+  which returns `forbidden` for a 403) and the calls that mean something else hand it no `onForbidden`, so a 403 never makes the app read who
+  the person is again: the callers of `newOperatorLink` and `ownPasskeyAdd` (`ui/src/api.ts`) pass the error through
+  `refusal` that way (`ui/src/pages/operator/OperatorLinkDialog.tsx`'s `give`,
+  `ui/src/pages/client/OwnPasskeyPage.tsx`'s `add`, which reads `forbidden` as too old a sign-in), and
+  `changePassword` reads its own 403 itself, as `{ kind: 'wrong' }`.
 - *Rejected:* one status for every refusal. The app must tell "sign in again" from "ask the person
   who runs the staff list", and only the status carries that.
 - *Price of the choice:* a sign-in answers one 401 for an unknown name, a wrong password and a
@@ -424,7 +427,7 @@ leaves it.**
   is every company's ceiling ([c-storage's memo](../../services/c-storage/docs/memo/c-storage.md#one-writer-at-a-time)). In the pooled
   shape, built in the back end, that narrows to the companies on the same box.
 
-## No record says who changed it
+## No customer, product, person, order or settings record says who changed it
 
 The identity is resolved and then consumed: `signedIn` returns who is calling and `mustCan` asks
 one boolean of it, and neither binds it to the request. There is no `request.user` anywhere in

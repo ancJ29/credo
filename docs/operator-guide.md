@@ -263,23 +263,6 @@ one is signed out now.
 
 **in the console**: the client's row in Clients, "Migrate to another server".
 
-### Remake the six demo copies
-
-**This deletes all six copies, and whatever partners did in them.**
-
-```sh
-cd "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/main" && bash ops/demo-remake.sh ridge
-```
-
-About 10 minutes, up to 15, with Go on your PATH. It first asks for one password for each partner, each
-typed twice and never shown; send each partner their link and password by your own channel. It then lists
-the six copies and asks you to type `remake ridge`, and prints a line every 30 seconds while it works. Its
-last line before `== exit` is `the 6 demo copies on ridge are remade, each with its partner's password, 21 days filled up to yesterday`.
-
-A stop before the first delete reads `== refused:` and changed nothing. A stop after it reads `error:`: add
-`--go-on` after `ridge`, which asks nothing and copies only what differs from the store this Mac kept, or
-run the block again whole.
-
 ### Give a demo copy's root a new password
 
 ```sh
@@ -370,8 +353,8 @@ photo store's file is written: both are in [the runbook, "Ridge down and back"](
 [the photo store's file](../ops/README.md#the-photo-stores-file).
 
 Ridge is empty now, and its address may be a new one: a link you kept to the old address, and every old
-passkey, no longer works. Then [make the first operator](#make-the-first-operator-on-ridge), [remake the six
-demo copies](#remake-the-six-demo-copies).
+passkey, no longer works. Then [make the first operator](#make-the-first-operator-on-ridge). Nothing fills the demo copies again: make
+empty clients at `/operator`.
 
 ## Something wrong
 
