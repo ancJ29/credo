@@ -150,6 +150,7 @@ import {
 import {
   DetailColumnsStates,
   FieldPairStates,
+  CopyAgeStates,
   ListTableStates,
   PageFrame,
   PageSample,
@@ -885,6 +886,23 @@ export const ENTRIES: Entry[] = [
     dontUseWhen: ['The blocks of a page: that is DetailColumns’.'],
     instead: 'DetailColumns',
     states: FieldPairStates,
+  },
+  {
+    group: 'Pages',
+    name: 'CopyAge',
+    kind: 'Text',
+    description:
+      'When a copy was last checked, in words that grow with the age, with the icon that checks it now; a check that failed says so, and a phone’s pull to refresh draws the words alone. The failure alone is `CopyFailed`.',
+    props:
+      'checkedAt: number · failed: boolean · checking: boolean · onRefresh: () => void · quiet?: boolean',
+    useWhen: [
+      'A page draws a copy it read earlier and says how old it is.',
+      'A re-read failed and the page says the data drawn is the one held before.',
+    ],
+    dontUseWhen: [
+      'A page that draws no age but needs the failure line: that is `CopyFailed`, no age.',
+    ],
+    states: CopyAgeStates,
   },
   {
     group: 'Pages',

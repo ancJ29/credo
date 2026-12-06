@@ -9,6 +9,7 @@ import { DetailField } from '../components/molecules/DetailField';
 import { SectionCard } from '../components/organisms/SectionCard';
 import type { Shown } from '../listSheet';
 import { DetailColumns, FieldPair } from '../parts/DetailCards';
+import { CopyAge, CopyFailed } from '../parts/CopyAge';
 import { ListTable } from '../parts/ListTable';
 import { PageShell } from '../parts/PageShell';
 import { NOTHING, SAMPLES, useLanguage } from './samples';
@@ -187,6 +188,39 @@ export const FieldPairStates = [
           <DetailField label="Name" value="An Nguyen" />
           <DetailField label="Phone" value="0901 234 567" />
         </FieldPair>
+      </Sample>
+    ),
+  },
+];
+
+/** When a copy was last checked, and the re-read's failure on its own. */
+export const CopyAgeStates = [
+  {
+    name: 'Checked a while ago',
+    node: (
+      <Sample>
+        <CopyAge
+          checkedAt={Date.now() - 3 * 60_000}
+          failed={false}
+          checking={false}
+          onRefresh={NOTHING}
+        />
+      </Sample>
+    ),
+  },
+  {
+    name: 'The check failed',
+    node: (
+      <Sample>
+        <CopyAge checkedAt={Date.now() - 3 * 60_000} failed checking={false} onRefresh={NOTHING} />
+      </Sample>
+    ),
+  },
+  {
+    name: 'The failure alone',
+    node: (
+      <Sample>
+        <CopyFailed failed />
       </Sample>
     ),
   },

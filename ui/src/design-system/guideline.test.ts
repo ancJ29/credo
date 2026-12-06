@@ -370,11 +370,11 @@ const RAW_DRAWN: Record<string, RawCounts> = {
   'pages/operator/OperatorSignIn.tsx': { 'a Button': 1 }, // open item 651 (the doors)
   'pages/SignUpPage.tsx': { 'a Button': 1 }, // open item 651 (the doors)
   'parts/SessionEnded.tsx': { 'a Modal': 1 }, // open item 704: no piece cut yet
-  'parts/BrandingPreview.tsx': { 'a Drawer': 1 }, // open item 704: no piece cut yet, after the operator's configuration lands (its files)
+  'parts/BrandingPreview.tsx': { 'a Drawer': 1 }, // open item 704: no piece cut yet
   'frame/Shell.tsx': { 'a Menu': 2, 'a Badge': 1, 'an ActionIcon': 1 }, // open item 704: no piece cut yet
-  'parts/IdentityFields.tsx': { 'an Accordion': 1 }, // open item 704: no piece cut yet, after the operator's configuration lands (its files)
+  'parts/IdentityFields.tsx': { 'an Accordion': 1 }, // open item 704: no piece cut yet
   'parts/CopyAge.tsx': { 'an ActionIcon': 1 }, // open item 704: no piece cut yet
-  'pages/operator/ServicesPage.tsx': { 'a Badge': 2 }, // open item 704: no piece cut yet, after the operator's configuration lands (its files)
+  'pages/operator/ServicesPage.tsx': { 'a Badge': 2 }, // open item 704: no piece cut yet
   'parts/ListTable.tsx': { 'a Table': 1 }, // open item 704: no piece cut yet
   'pages/client/OrderPage.tsx': { 'a Table': 1 }, // round 7's order piece (the draft's table)
   'pages/client/OrdersPage.tsx': { 'a Table': 1 }, // open item 704: no piece cut yet
@@ -388,7 +388,7 @@ const RAW_DRAWN: Record<string, RawCounts> = {
   'pages/client/DeliveriesPage.tsx': { 'a bordered Paper': 1, 'a Table': 1 }, // open item 704: no piece cut yet
   'pages/client/MyDeliveriesPage.tsx': { 'a bordered Paper': 1 }, // open item 704: no piece cut yet
   'pages/client/OwnPasswordPage.tsx': { 'a bordered Paper': 1 }, // open item 704: no piece cut yet
-  'parts/IconPreview.tsx': { 'a bordered Paper': 1 }, // open item 704: no piece cut yet, after the operator's configuration lands (its files)
+  'parts/IconPreview.tsx': { 'a bordered Paper': 1 }, // open item 704: no piece cut yet
 };
 
 /** What a source draws itself that a part decides, and how many of each: a page title, a table's least width, a `Button`, a Modal, Drawer, Tabs, Menu, Avatar, Accordion, Table, Badge, ActionIcon, Pill or bordered Paper. */

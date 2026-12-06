@@ -10,7 +10,6 @@ import {
 import { Group, Stack, Text, TextInput } from '@mantine/core';
 import { type ComponentProps, type SubmitEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ApiError } from '../api';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { DeleteButton } from './DeleteButton';
 import { FormMessage } from '../components/molecules/FormMessage';
@@ -21,7 +20,8 @@ import { RowList } from '../components/organisms/RowList';
 import { CopyFailed } from './CopyAge';
 import { useCopy } from '../copies';
 import { Loaded } from '../frame/Loaded';
-import { type PageProps, refusal, useLoad } from '../page';
+import { useSave } from '../useSave';
+import { type PageProps, useLoad } from '../page';
 import { PermissionEditor } from './PermissionEditor';
 import { SaveBar } from '../components/organisms/SaveBar';
 import { SettingsSection } from '../components/atoms/SettingsSection';
@@ -109,9 +109,11 @@ function UnitList({ kind, drafts, onChange, nextKey, countOf, open, onOpen }: Li
         key={draft.key}
         name={draft.name || title}
         note={
-          countOf === null || draft.id === undefined
-            ? undefined
-            : t(working === 1 ? 'setup.peopleOne' : 'setup.people', { count: working })
+          twice.has(draft.key) && open !== row
+            ? t(kind === 'departments' ? 'setup.nameTakenDepartment' : 'setup.nameTakenPosition')
+            : countOf === null || draft.id === undefined
+              ? undefined
+              : t(working === 1 ? 'setup.peopleOne' : 'setup.people', { count: working })
         }
         open={open === row}
         onToggle={() => onOpen(open === row ? null : row)}
@@ -456,26 +458,23 @@ export function StaffSettings(page: PageProps) {
   const { t } = useTranslation();
   const loaded = useLoad(['staff-setup-doc'], () => api.getStaffSetup(), page);
   const copy = useCopy('staff', page);
-  const [outcome, setOutcome] = useState<Outcome>(null);
-  const [saving, setSaving] = useState(false);
-  const [saved, setSaved] = useState<typeof loaded.data>(null);
-  const doc = saved ?? loaded.data;
+  const write = useSave<undefined>(page, { refusedOn400: true });
+  /** What the form itself or a saved write says; a failed one is `write`'s. */
+  const [said, setSaid] = useState<Outcome>(null);
+  const outcome: Outcome =
+    write.outcome === null
+      ? said
+      : write.outcome.kind === 'forbidden'
+        ? 'failed'
+        : write.outcome.kind;
+  const doc = loaded.data;
 
   async function save(setup: SaveStaffSetupRequest['setup'], version: string) {
-    setSaving(true);
-    setOutcome(null);
-    try {
-      const result = await api.saveStaffSetup(setup, version);
-      if (result.kind === 'saved') {
-        setSaved(result.doc);
-        loaded.put(result.doc);
-      }
-      setOutcome(result.kind === 'saved' ? 'saved' : 'conflict');
-    } catch (error) {
-      refusal(error, page);
-      setOutcome(error instanceof ApiError && error.status === 400 ? 'refused' : 'failed');
-    } finally {
-      setSaving(false);
+    setSaid(null);
+    const result = await write.run(() => api.saveStaffSetup(setup, version));
+    if (result) {
+      loaded.put(result.doc);
+      setSaid('saved');
     }
   }
 
@@ -495,13 +494,13 @@ export function StaffSettings(page: PageProps) {
             setup={doc.setup}
             countOf={countOfPeople(copy.data?.people ?? null)}
             stale={loaded.checkFailed}
-            saving={saving}
+            saving={write.busy}
             outcome={outcome}
             onSave={(setup) => void save(setup, doc.version)}
-            onRefused={setOutcome}
+            onRefused={setSaid}
             onReload={() => {
-              setSaved(null);
-              setOutcome(null);
+              write.clear();
+              setSaid(null);
               loaded.reload();
             }}
           />
