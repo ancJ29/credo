@@ -1,7 +1,7 @@
 import { type ConfigDoc, settingsShownOf, type ShownGroup } from '@credo/shared';
 import { Navigate, useLocation } from 'react-router';
 import { type Api } from '../../api';
-import { type PageProps } from '../../page';
+import { refusal, type PageProps } from '../../page';
 import { companyCalls, SavedSettings } from '../../parts/SavedSettings';
 import { groupAt, settingsAddress } from '../../settingsGroups';
 
@@ -33,7 +33,7 @@ export function SettingsPage({ api, doc, onDoc, onSignedOut, onForbidden, apart 
     ...apart,
     onForbidden: () => {
       apart.onForbidden();
-      void api.getConfig().then(onDoc, () => undefined);
+      api.getConfig().then(onDoc, (error: unknown) => void refusal(error, { onSignedOut }));
     },
   };
   return (
