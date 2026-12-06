@@ -19,7 +19,7 @@ import { PersonAvatar } from '../components/atoms/PersonAvatar';
 import { PermissionChoice, type Decision } from '../components/atoms/PermissionChoice';
 import { SideSwitch } from '../components/atoms/SideSwitch';
 import { Tag } from '../components/atoms/Tag';
-import { ValueBadge } from '../components/atoms/ValueBadge';
+import { ValueBadge, ValueLine } from '../components/atoms/ValueBadge';
 import { OpenableRow } from '../components/molecules/OpenableRow';
 import { PhotoPreview } from '../components/molecules/PhotoPreview';
 import { TickGroup } from '../components/molecules/TickGroup';
@@ -89,7 +89,12 @@ export function ContractPanel({ contract, built }: { contract: Contract; built?:
 
 /** The plates of a part to come, one for each state its contract names, drawn by `draw`. */
 const platesOf = (part: string, draw: (state: PartState) => ReactNode) =>
-  contractOf(part)!.states.map((state) => ({ name: state.name, node: draw(state) }));
+  contractOf(part)!.states.map((state) => ({
+    name: state.name,
+    node: draw(state),
+    // A state named "On a phone" is framed at the phone's width, the cause fixed once.
+    ...(state.name === 'On a phone' ? { phone: true as const } : {}),
+  }));
 
 /** The words a message kind or a page state is drawn with, in the picked language: the dictionary's where a screen says them, else the samples'. */
 function useStateWords() {
@@ -484,8 +489,12 @@ function PersonAvatarSample({ name }: { name: string }) {
     'One letter': { letters: avatarLetters(words.person), photo: null },
     'A name of one word': { letters: avatarLetters(words.person.split(' ')[0]), photo: null },
     'A camera': { letters: avatarLetters(words.person), photo: SAMPLE_PHOTO },
+    'On a phone': { letters: avatarLetters(words.person), photo: null },
   }[name as 'A photo'];
-  const places = name === 'A camera' ? (['page'] as const) : (['row', 'list', 'page'] as const);
+  const places =
+    name === 'A camera' || name === 'On a phone'
+      ? (['page'] as const)
+      : (['row', 'list', 'page'] as const);
   return (
     <Group>
       {places.map((place) => (
@@ -504,6 +513,15 @@ function PersonAvatarSample({ name }: { name: string }) {
 /** A value badge at each of its states: values the gallery names itself, and the whole palette. */
 function ValueBadgeSample({ name }: { name: string }) {
   const words = SAMPLES[useLanguage()];
+  if (name === 'On a phone') {
+    return (
+      <ValueLine
+        below
+        text={words.shortNameTwo}
+        values={[words.departmentValue, words.staffMember]}
+      />
+    );
+  }
   return name === 'The palette' ? (
     <Group gap="xs">
       {VALUE_TONES.map(({ color }) => (

@@ -389,6 +389,20 @@ describe('Gallery', () => {
     ).toEqual({ missing: [], extra: [] });
   });
 
+  it.each([
+    ['atoms/person-avatar', 'On a phone'],
+    ['atoms/value-badge', 'On a phone'],
+    ['organisms/page-tabs', 'On a phone'],
+    ['molecules/detail-field', 'On a phone'],
+    ['atoms/record-code', 'On a phone'],
+    ['atoms/field-label', 'On a phone'],
+  ])('4: the entry %s draws one state in the phone’s frame', (path, state) => {
+    open(`${BASE}/${path}`);
+    expect(stateNames()).toContain(state);
+    expect(part().getByTitle(`${state}, at the phone’s width`)).toBeDefined();
+    expect(stateNames().filter((name) => name === state)).toHaveLength(1);
+  });
+
   it('9: on a part of two states or more “One at a time” shows one state and a row to pick another; a part of one state has no switch; another part opens on all states', async () => {
     open(`${BASE}/organisms/door-card`);
 
@@ -413,7 +427,7 @@ describe('Gallery', () => {
       'With a way back, on a phone',
     ]);
 
-    await user.click(list().getByRole('link', { name: 'FieldLabel' }));
+    await user.click(list().getByRole('link', { name: 'BackLink' }));
     expect(screen.queryByRole('button', { name: 'One at a time' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Side by side' })).toBeNull();
   });
@@ -1277,7 +1291,7 @@ describe('Gallery', () => {
   it('the page tabs draw the person’s four tabs and a press moves the selection', async () => {
     const { vi: words } = DICTIONARIES;
     open(`${BASE}/organisms/page-tabs`);
-    expect(stateNames()).toEqual(['First open', 'Another open']);
+    expect(stateNames()).toEqual(['First open', 'Another open', 'On a phone']);
     const first = within(part().getByRole('figure', { name: 'First open' }));
     expect(first.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
       words.person.tab.profile,
@@ -1322,6 +1336,7 @@ describe('Gallery', () => {
     expect(stateNames()).toEqual([
       'With a value, and with none',
       'With a mark',
+      'On a phone',
       'With its own act',
       'With its own act, on a phone',
     ]);
@@ -3924,7 +3939,13 @@ describe('Gallery', () => {
   it('the avatar and the group’s note draw each state, at both places, in the picked language', () => {
     const plate = (name: string) => within(part().getByRole('figure', { name }));
     open(`${BASE}/atoms/person-avatar`);
-    expect(stateNames()).toEqual(['A photo', 'One letter', 'A name of one word', 'A camera']);
+    expect(stateNames()).toEqual([
+      'A photo',
+      'One letter',
+      'A name of one word',
+      'A camera',
+      'On a phone',
+    ]);
     const photo = plate('A photo');
     expect(photo.getAllByRole('img', { hidden: true })).toHaveLength(3);
     expect(photo.queryByRole('button')).toBeNull();

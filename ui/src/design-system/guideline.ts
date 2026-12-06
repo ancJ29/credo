@@ -1929,6 +1929,10 @@ export const GUIDELINE: {
       states: [
         { name: 'First open', line: 'The first tab marked, its panel under the line.' },
         { name: 'Another open', line: 'A later tab marked, its panel under the line.' },
+        {
+          name: 'On a phone',
+          line: 'The tab names scroll across the phone’s width; the chosen one is marked.',
+        },
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/components/organisms/PageTabs.test.tsx' },
@@ -2264,6 +2268,10 @@ export const GUIDELINE: {
       states: [
         { name: 'A value', line: 'A department and a position, each in its own tone.' },
         { name: 'The palette', line: 'Every tone of the palette side by side.' },
+        {
+          name: 'On a phone',
+          line: 'The badges on their own line under the words they belong to, as a record’s card draws them.',
+        },
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: 'review',
@@ -2329,6 +2337,10 @@ export const GUIDELINE: {
           line: 'The first letter of that word on a tone, at each place.',
         },
         { name: 'A camera', line: 'The photo with the camera at its corner, a press changing it.' },
+        {
+          name: 'On a phone',
+          line: 'The portrait of a person’s page at the phone’s width: its 3×4 tile, smaller than a PC’s.',
+        },
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/components/atoms/PersonAvatar.test.tsx' },
@@ -2459,6 +2471,10 @@ export const GUIDELINE: {
       states: [
         { name: 'A link', line: 'The code as a link.' },
         { name: 'The code alone', line: 'The code as text.' },
+        {
+          name: 'On a phone',
+          line: 'The code in the code face with no link: the row it sits in is the press.',
+        },
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/components/atoms/RecordCode.test.tsx' },
@@ -2801,7 +2817,13 @@ export const GUIDELINE: {
         },
       ],
       fixes: ['Its element: a span, so it sits inside a line.'],
-      states: [{ name: 'Phone', line: 'A label over a field or a value.' }],
+      states: [
+        { name: 'A label', line: 'A label over a field or a value.' },
+        {
+          name: 'On a phone',
+          line: 'The label grey at 14 px in sentence case, at the phone’s width.',
+        },
+      ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/design-system/guideline.test.ts' },
       followed: 'yes',
@@ -3169,6 +3191,7 @@ export const GUIDELINE: {
           name: 'With its own act, on a phone',
           line: 'The field and a quiet button in one row, the act at its end.',
         },
+        { name: 'On a phone', line: 'The label grey at 14 px over the value dark at 16 px.' },
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/design-system/guideline.test.ts' },

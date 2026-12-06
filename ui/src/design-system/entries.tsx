@@ -1219,7 +1219,10 @@ export const ENTRIES: Entry[] = [
       "A page's title: that is PageHeader's.",
     ],
     instead: 'SectionTitle',
-    states: [{ name: 'Phone', node: <FieldLabelSample /> }],
+    states: [
+      { name: 'A label', node: <FieldLabelSample /> },
+      { name: 'On a phone', node: <FieldLabelSample />, phone: true as const },
+    ],
   },
   {
     group: 'Atoms',
@@ -1524,6 +1527,11 @@ export const ENTRIES: Entry[] = [
     states: [
       { name: 'A link', node: <RecordCode code="DH-00012" to="/orders/2027-02-13/1" /> },
       { name: 'The code alone', node: <RecordCode code="DH-00012" /> },
+      {
+        name: 'On a phone',
+        node: <RecordCode code="DH-00012" />,
+        phone: true as const,
+      },
     ],
   },
   {
@@ -1931,6 +1939,7 @@ export const ENTRIES: Entry[] = [
         node: <DetailFieldSample />,
       },
       { name: 'With a mark', node: <DetailFieldMarkSample /> },
+      { name: 'On a phone', node: <DetailFieldSample />, phone: true as const },
       ...FieldActStates,
     ],
   },
