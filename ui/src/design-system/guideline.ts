@@ -810,7 +810,7 @@ export const GUIDELINE: {
         {
           prop: 'card',
           is: 'content',
-          line: 'A record’s head on a phone, with the way back: its code, words, badges, the list’s name and its edit; none draws the heading as before.',
+          line: 'A record’s head on a phone, with the way back: its code (none for a record named by its number), words, badges, the list’s name and its edit; none draws the heading as before.',
         },
         { prop: 'children', is: 'content', line: 'The page’s body, drawn when its data is ready.' },
       ],
@@ -891,7 +891,7 @@ export const GUIDELINE: {
         {
           prop: 'card',
           is: 'content',
-          line: 'A record’s head on a phone, with a way back: its code, the words before it, the badges below, the list’s name and its edit.',
+          line: 'A record’s head on a phone, with a way back: its code (none for a record named by its number), the words before it, the badges below, the list’s name and its edit.',
         },
       ],
       decides: [
@@ -951,7 +951,7 @@ export const GUIDELINE: {
         {
           prop: 'record',
           is: 'meaning',
-          line: 'Whether it is a section of one record’s page: on a phone it is then drawn plain.',
+          line: 'Whether it is a section of one record’s page: on a phone it is then the register’s open row, its title in sentence case with a thin line under it.',
         },
         {
           prop: 'plain',
@@ -1029,7 +1029,7 @@ export const GUIDELINE: {
         { name: 'Default', line: 'A title over what the section holds.' },
         {
           name: 'A record’s, on a phone',
-          line: 'Plain: the title in small grey capitals over its content, no border, no tile.',
+          line: 'The register’s open row: the title in sentence case over its content, a thin line under it, no fold, no tile.',
         },
         {
           name: 'A record’s sections, set once',

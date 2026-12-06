@@ -445,6 +445,7 @@ describe('Gallery', () => {
       'A person on a phone',
       'A person on a phone, editing',
       'With a way back, on a phone',
+      'A record named by its number, on a phone',
     ]);
 
     await user.click(list().getByRole('link', { name: 'BackLink' }));
@@ -2461,6 +2462,7 @@ describe('Gallery', () => {
           'A person on a phone',
           'A person on a phone, editing',
           'With a way back, on a phone',
+          'A record named by its number, on a phone',
         ]);
         expect(
           part().getAllByRole('heading', { level: 2, name: DICTIONARIES[language].nav.staff }),
@@ -4115,5 +4117,48 @@ describe('Gallery', () => {
 
       expect(scrolled).toHaveBeenCalledWith('DoorCard', { block: 'nearest' });
     });
+  });
+});
+
+describe('the card of a record named by its number', () => {
+  it('draws an order’s title with its chip beside it and the customer as its line, no code face, no pencil', () => {
+    const entry = ENTRIES.find((one) => one.name === 'PageHeader')!;
+    const state = entry.states.find(
+      (one) => one.name === 'A record named by its number, on a phone',
+    )!;
+    expect('phone' in state && state.phone).toBe(true);
+    render(
+      <MemoryRouter>
+        <CredoMantine colour={CREDO_COLOUR} test>
+          <Part
+            entry={{ ...entry, states: [state] }}
+            picker={null}
+            language="vi"
+            colour={CREDO_COLOUR}
+            test
+          />
+        </CredoMantine>
+      </MemoryRouter>,
+    );
+    const frame = screen.getByTitle<HTMLIFrameElement>(
+      'A record named by its number, on a phone, at the phone’s width',
+    );
+    atWidth('phone');
+    act(() => {
+      fireEvent.load(frame);
+    });
+    const onPhone = within(frame.contentDocument!.body);
+
+    const title = onPhone.getByRole('heading', {
+      name: DICTIONARIES.vi.orders.orderTitle.replace('{{number}}', 'DH-00015'),
+    });
+    expect(frame.contentDocument!.querySelector('[data-status="draft"]')!.parentElement).toBe(
+      title.parentElement,
+    );
+    const line = onPhone.getByText(SAMPLES.vi.shop);
+    expect(line.textContent).toBe(SAMPLES.vi.shop);
+    expect(line.querySelector('[style*="font-family"]')).toBeNull();
+    expect(onPhone.getByRole('link', { name: DICTIONARIES.vi.nav.orders })).toBeDefined();
+    expect(onPhone.queryByRole('button')).toBeNull();
   });
 });
