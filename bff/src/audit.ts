@@ -29,10 +29,15 @@ export const personOf = (who: { employeeId?: string | null; name: string }) => (
   by: who.name,
 });
 
-/** An operator signed in. */
+/** What a client reads as the one who made an operator's change, never the operator's name (the
+ * human, 2026-12-06: "display as `system` on activity log"). */
+const SYSTEM = 'system';
+
+/** An operator signed in: the actor keeps which operator it was (credo's own trace), the `by` the
+ * client reads is `system`. */
 export const operatorOf = (operator: { id: string; name: string }) => ({
   actorId: `operator.${operator.id}`,
-  by: operator.name,
+  by: SYSTEM,
 });
 
 /** The entry a route declares, as it stands now. */
