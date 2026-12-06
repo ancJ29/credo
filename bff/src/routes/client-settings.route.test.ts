@@ -8,6 +8,7 @@ import {
   drawIcon,
   MAX_LOGO_BYTES,
   pngOf,
+  type CStorageClient,
   recordKeys,
   settingsShownSchema,
 } from '@credo/shared';
@@ -542,6 +543,30 @@ describe('credo’s operator saves a client’s pictures', () => {
         });
         expect(entry.memo).not.toHaveProperty('after');
       }
+    });
+
+    it('is a fault, not a 400, when the store fails while the source client is found', async () => {
+      let down = false;
+      const t = await setup({
+        wrap: (client): CStorageClient => ({
+          ...client,
+          async getRecord(key) {
+            if (down && key === recordKeys.client('hoa-sen')) throw new Error('the store is down');
+            return await client.getRecord(key);
+          },
+        }),
+      });
+      await t.another('hoa-sen', 'Hoa Sen');
+      const source = await t.putPicture('logo', { picture: image(7, 5), version: null }, 'hoa-sen');
+      const version = configDocSchema.parse(source.json()).pictures.logo!.version;
+
+      down = true;
+      const reply = await t.putPicture('logo', {
+        from: { code: 'hoa-sen', version },
+        version: null,
+      });
+
+      expect(reply.statusCode).toBe(500);
     });
 
     it('is a 404 for an unknown kind, a 409 holding the settings now over a moved tag, and a fault for a stored picture that does not parse', async () => {
