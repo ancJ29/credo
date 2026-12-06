@@ -92,12 +92,12 @@ export function SavedSettings({
   }, [ended]);
 
   /** A 403 on a save can be a group credo hid meanwhile: the settings are read again, quietly, so
-   * the page redraws without it (a read that fails leaves the page as it is). */
+   * the page redraws without it (a read that fails leaves the page as it is, a 401 apart: it signs out). */
   async function readAfterForbidden() {
     try {
       onDoc(await calls.read());
-    } catch {
-      // The page keeps what it draws.
+    } catch (error) {
+      refusal(error, { onSignedOut });
     }
   }
 
@@ -147,7 +147,8 @@ export function SavedSettings({
       onDoc(await calls.read());
       setOutcome(null);
       setStatus('ready');
-    } catch {
+    } catch (error) {
+      refusal(error, { onSignedOut });
       setStatus('failed');
     }
   }
