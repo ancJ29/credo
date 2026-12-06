@@ -1,4 +1,14 @@
-import { clientSettingsRoute, configDocSchema, type ConfigDoc, recordKeys } from '@credo/shared';
+import { deflateSync } from 'node:zlib';
+import {
+  clientPictureRoute,
+  clientSettingsRoute,
+  configDocSchema,
+  type ConfigDoc,
+  drawIcon,
+  MAX_LOGO_BYTES,
+  pngOf,
+  recordKeys,
+} from '@credo/shared';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { recordingActivity } from '../../tests/audit';
 import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
@@ -34,6 +44,18 @@ async function setup(options: Parameters<typeof staffTenant>[1] = {}) {
       headers,
       payload: payload as object,
     });
+  const putPicture = (
+    kind: string,
+    payload: unknown,
+    code = t.code,
+    headers: Record<string, string> = withAuth(op.authId),
+  ) =>
+    t.app.app.inject({
+      method: 'PUT',
+      url: clientPictureRoute(code, kind),
+      headers,
+      payload: payload as object,
+    });
   const read = async (code = t.code) => configDocSchema.parse((await call(code)).json());
   /** Another company in the same service, with settings of its own. */
   const another = async (code: string, name: string) => {
@@ -43,7 +65,7 @@ async function setup(options: Parameters<typeof staffTenant>[1] = {}) {
   };
   const records = async () =>
     (await t.client.listRecords('tenant.')).records.map((r) => `${r.key}@${r.tag}`).sort();
-  return { ...t, op, call, put, read, another, records };
+  return { ...t, op, call, put, putPicture, read, another, records };
 }
 
 describe('credo’s operator reads a client’s settings', () => {
@@ -239,7 +261,7 @@ describe('credo’s operator saves a client’s settings', () => {
     expect(saved[0]).toMatchObject({
       action: 'client.settings',
       clientId: t.id,
-      targetId: t.id,
+      targetId: 'config',
       memo: { outcome: 'saved', before: was.config, after: config },
     });
   });
@@ -255,7 +277,144 @@ describe('credo’s operator saves a client’s settings', () => {
     expect(saved.statusCode).toBe(200);
     expect(configDocSchema.parse(saved.json()).config).toEqual(config);
     expect(await t.read('bare-co')).toEqual(saved.json());
-    const entry = recorded.entries.find((one) => one.targetId === id);
+    const entry = recorded.entries.find((one) => one.clientId === id);
     expect(entry?.memo).toMatchObject({ outcome: 'saved', before: null, after: config });
+  });
+});
+
+/** An uploaded icon: a PNG `side` pixels square, as the browser makes it, a data URL. */
+const upload = (side: number) =>
+  `data:image/png;base64,${Buffer.from(
+    pngOf(drawIcon({ name: 'Bee', code: 'bee', colour: '#b5472a' }, side), (raw) =>
+      deflateSync(raw),
+    ),
+  ).toString('base64')}`;
+const image = (bytes: number, fill = 1) =>
+  `data:image/png;base64,${Buffer.alloc(bytes, fill).toString('base64')}`;
+
+describe('credo’s operator saves a client’s pictures', () => {
+  it('saves a logo and then removes it: the company is served it at its settings and its address, then none', async () => {
+    const t = await setup();
+
+    const saved = await t.putPicture('logo', { picture: image(7, 3), version: null });
+
+    expect(saved.statusCode).toBe(200);
+    const doc = configDocSchema.parse(saved.json());
+    const logo = doc.pictures.logo!;
+    expect(logo.version).toMatch(/^[0-9a-f]{64}$/);
+    const served = (await t.app.inject({ method: 'GET', url: '/api/config' })).json<ConfigDoc>();
+    expect(served).toEqual(doc);
+    const fetched = await t.app.inject({ method: 'GET', url: logo.address });
+    expect(fetched.rawPayload.equals(Buffer.alloc(7, 3))).toBe(true);
+
+    const removed = await t.putPicture('logo', { picture: null, version: logo.version });
+
+    expect(removed.statusCode).toBe(200);
+    expect(configDocSchema.parse(removed.json()).pictures.logo).toBeNull();
+    expect((await t.app.inject({ method: 'GET', url: logo.address })).statusCode).toBe(404);
+  });
+
+  it('saves the phone icon with its small size; refuses a picture over the bound, one that is not an image, a small size beside a removal (400) and an unknown kind (404), writing nothing', async () => {
+    const t = await setup();
+    const before = await t.records();
+
+    const phone = await t.putPicture('app-icon', {
+      picture: upload(512),
+      small: upload(192),
+      version: null,
+    });
+    expect(phone.statusCode).toBe(200);
+    const afterPhone = await t.records();
+    expect(afterPhone.length).toBe(before.length + 1);
+
+    for (const [kind, body] of [
+      ['logo', { picture: image(MAX_LOGO_BYTES + 1), version: null }],
+      ['logo', { picture: 'data:text/plain;base64,aGk=', version: null }],
+      ['logo', { picture: image(10), version: 'v1' }],
+      ['tab-icon', { picture: upload(128), version: null }],
+      ['app-icon', { picture: upload(512), version: null, small: upload(512) }],
+      ['logo', { picture: null, version: null, small: upload(192) }],
+      ['logo', { nonsense: true }],
+    ] as const) {
+      expect((await t.putPicture(kind, body)).statusCode, kind).toBe(400);
+    }
+    expect((await t.putPicture('banner', { picture: image(10), version: null })).statusCode).toBe(
+      404,
+    );
+    expect(await t.records()).toEqual(afterPhone);
+  });
+
+  it('is a 409 holding the settings now for a picture that moved, and writes nothing', async () => {
+    const t = await setup();
+    const first = await t.putPicture('logo', { picture: image(7), version: null });
+    const logo = configDocSchema.parse(first.json()).pictures.logo!;
+    const before = await t.records();
+
+    const stale = await t.putPicture('logo', { picture: image(9), version: null });
+    const staleRemoval = await t.putPicture('logo', { picture: null, version: 'a'.repeat(64) });
+
+    for (const refused of [stale, staleRemoval]) {
+      expect(refused.statusCode).toBe(409);
+      expect(configDocSchema.parse(refused.json().current).pictures.logo!.version).toBe(
+        logo.version,
+      );
+    }
+    expect(await t.records()).toEqual(before);
+  });
+
+  it('is a 404 for a client whose settings are not stored, after the picture is written', async () => {
+    const t = await setup();
+    await seedTenant(t.client, 'bare-co');
+
+    expect(
+      (await t.putPicture('logo', { picture: image(7), version: null }, 'bare-co')).statusCode,
+    ).toBe(404);
+  });
+
+  it('is a 401 without an operator’s session or with a client root’s, a 400 for a bad code, a 404 for an unknown client, a 409 while it moves, before the body is read', async () => {
+    const t = await setup();
+    const body = { picture: image(7), version: null };
+    const before = await t.records();
+
+    for (const headers of [{}, withAuth('not-a-handle'), withAuth(t.root)]) {
+      expect((await t.putPicture('logo', body, t.code, headers)).statusCode).toBe(401);
+    }
+    expect((await t.putPicture('logo', body, 'Not A Code')).statusCode).toBe(400);
+    expect((await t.putPicture('logo', body, 'nobody-here')).statusCode).toBe(404);
+    expect(await t.records()).toEqual(before);
+    const line = await t.client.getRecord(recordKeys.client(t.code));
+    await t.client.putRecord(
+      recordKeys.client(t.code),
+      { ...(line?.data as object), move: { form: 'copying', to: 'zz', markedAt: 1 } },
+      line?.tag ?? null,
+    );
+    expect((await t.putPicture('logo', { nonsense: true })).statusCode).toBe(409);
+  });
+
+  it('writes one entry a picture: the operator, the client, the picture’s kind as its record, no bytes; a refused one is logged refused', async () => {
+    const recorded = recordingActivity();
+    const t = await setup({ activity: recorded.client });
+    const start = recorded.entries.length;
+
+    await t.putPicture('logo', { picture: 'not a data url', version: null });
+    const refused = recorded.entries.slice(start);
+    await t.putPicture('logo', { picture: image(7), version: null });
+    const saved = recorded.entries.slice(start + refused.length);
+
+    expect(refused).toHaveLength(1);
+    expect(refused[0]).toMatchObject({
+      action: 'client.picture',
+      targetId: 'logo',
+      memo: { outcome: 'refused' },
+    });
+    expect(saved).toHaveLength(1);
+    expect(saved[0]?.actorId).toMatch(/^operator\./);
+    expect(saved[0]).toMatchObject({
+      action: 'client.picture',
+      clientId: t.id,
+      targetId: 'logo',
+      memo: { outcome: 'saved' },
+    });
+    expect(JSON.stringify(saved[0])).not.toContain(Buffer.alloc(7, 1).toString('base64'));
   });
 });
