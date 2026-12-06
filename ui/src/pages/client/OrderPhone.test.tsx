@@ -1,6 +1,6 @@
 import { DEMO_CUSTOMERS, DEMO_ORDERS, DEMO_PRODUCTS, DEMO_TODAY } from '@credo/shared/demo';
 import { addDays, type OrderDoc, phoneShown } from '@credo/shared';
-import { cleanup, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { choose } from '../../../tests/choose';
@@ -213,6 +213,33 @@ describe('an order on a phone, its steps', () => {
     expect(screen.getByText(vi.orders.state.confirmed)).toBeTruthy();
   });
 
+  it('draws the newer order a pull brings after the page itself wrote one', async () => {
+    atWidth('phone');
+    const drawn = openApp(at(draftToday), { as: LAN, language: 'vi' });
+    await heading(draftToday.number);
+    await user.click(screen.getByRole('button', { name: vi.orders.confirm }));
+    const dialog = await screen.findByRole('dialog');
+    await choose(
+      user,
+      await within(dialog).findByRole('combobox', { name: vi.orders.driver }),
+      'EMP-0006 · Đặng Hoài Nam',
+    );
+    await user.click(within(dialog).getByRole('button', { name: vi.orders.confirmSubmit }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(screen.getByText(vi.orders.state.confirmed)).toBeTruthy();
+    // someone else cancels it, and the pull reads theirs
+    drawn.api.getOrder.mockResolvedValue({
+      order: { ...draftToday, state: 'cancelled' },
+      version: 'o9',
+    });
+
+    fireEvent.touchStart(document, { touches: [{ clientY: 100 }] });
+    fireEvent.touchMove(document, { touches: [{ clientY: 300 }] });
+    fireEvent.touchEnd(document);
+
+    expect(await screen.findByText(vi.orders.state.cancelled)).toBeTruthy();
+  });
+
   it('says a confirm failed inside the dialog, which stays, and forgets it when the dialog is closed', async () => {
     atWidth('phone');
     openApp(at(draftToday), { as: LAN, language: 'vi', cue: 'confirmOrder:503' });
@@ -389,6 +416,25 @@ describe('a draft on a phone', () => {
     expect(screen.queryByRole('button', { name: vi.orders.details })).toBeNull();
   });
 
+  it('reads a moved price under its line with the goods row open, before the confirm, and no word of it where nothing moved', async () => {
+    atWidth('phone');
+    openApp(at(draftYesterday), { as: LAN, language: 'vi' });
+    await heading(draftYesterday.number);
+
+    expect(
+      await screen.findByRole('button', { name: vi.orders.lines, expanded: true }),
+    ).toBeTruthy();
+    expect(screen.getAllByText(/^Đơn giá đã đổi thành/)).toHaveLength(1);
+    expect(folded(vi.orders.details)).toBeTruthy();
+    cleanup();
+
+    openApp(at(draftToday), { as: LAN, language: 'vi' });
+    await heading(draftToday.number);
+    expect(await row(vi.orders.lines)).toBeTruthy();
+    expect(folded(vi.orders.lines)).toBeTruthy();
+    expect(screen.queryAllByText(/^Đơn giá đã đổi thành/)).toHaveLength(0);
+  });
+
   it('says a moved price under the line’s grey line, and a press of its removal takes the line off, Hủy dropping it', async () => {
     atWidth('phone');
     openApp(at(draftYesterday), { as: LAN, language: 'vi' });
@@ -403,7 +449,8 @@ describe('a draft on a phone', () => {
     expect(screen.queryAllByText(/^Đơn giá đã đổi thành/)).toHaveLength(0);
 
     await user.click(screen.getByRole('button', { name: vi.person.stopEdit }));
-    await user.click(folded(vi.orders.lines));
+    // the goods row is open where a price moved
+    expect(screen.getByRole('button', { name: vi.orders.lines, expanded: true })).toBeTruthy();
     expect(screen.getByText(first.name, { exact: false })).toBeTruthy();
   });
 
