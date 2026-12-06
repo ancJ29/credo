@@ -982,6 +982,37 @@ describe('cancelling and sending again', () => {
     expect(await screen.findByText(sentToday.number)).toBeTruthy();
   });
 
+  it('on a phone the cancel sits in the folded danger zone: its press opens a sheet that asks once, Keep closes it, the main cancels and the page says so', async () => {
+    atWidth('phone');
+    const drawn = openApp(at(sentToday), { as: LAN });
+    await heading(orderTitle(sentToday.number));
+
+    const zone = await screen.findByRole('button', { name: words.parts.dangerZone });
+    expect(zone.getAttribute('aria-expanded')).toBe('false');
+    expect(screen.queryByRole('button', { name: words.orders.cancelOrder })).toBeNull();
+    await userEvent.click(zone);
+    await userEvent.click(await screen.findByRole('button', { name: words.orders.cancelOrder }));
+    const sheet = await screen.findByRole('dialog');
+    expect(within(sheet).getByText(words.orders.cancelOrderSentText)).toBeTruthy();
+    expect(drawn.api.cancelOrder).not.toHaveBeenCalled();
+    await userEvent.click(within(sheet).getByRole('button', { name: words.orders.keep }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(drawn.api.cancelOrder).not.toHaveBeenCalled();
+
+    await userEvent.click(await screen.findByRole('button', { name: words.orders.cancelOrder }));
+    await userEvent.click(
+      within(await screen.findByRole('dialog')).getByRole('button', {
+        name: words.orders.cancelOrderConfirm.replace('{{number}}', sentToday.number),
+      }),
+    );
+
+    expect(drawn.api.cancelOrder).toHaveBeenCalledExactlyOnceWith(sentToday.day, sentToday.id, {
+      version: 'o1',
+    });
+    expect((await screen.findByRole('status')).textContent).toBe(words.orders.done.cancelled);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
   it('cancels a draft the same way, and says when the cancel did not go through', async () => {
     openApp(at(draftToday), { as: LAN, cue: 'cancelOrder:503' });
     await heading(orderTitle(draftToday.number));

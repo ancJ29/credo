@@ -2,15 +2,20 @@ import type { DeliveryRequest, OrderLine } from '@credo/shared';
 import { Image, Paper, Select, Stack, Text, TextInput, Title } from '@mantine/core';
 import { ActionRow } from '../components/atoms/ActionRow';
 import { ActionButton } from '../components/atoms/ActionButton';
+import { IconCircleX } from '@tabler/icons-react';
 import { type SubmitEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Loaded } from '../frame/Loaded';
 import { type PageProps, useLoad } from '../page';
-import { TYPE } from '../design-system/tokens';
+import { ICON_SIZES, TYPE } from '../design-system/tokens';
 import { PhoneText } from '../components/molecules/PhoneText';
 import { FormMessage } from '../components/molecules/FormMessage';
 import { numberOf, priceOf, useMoney } from '../number';
 import { RecordLines } from '../components/organisms/RecordLines';
+import { DangerZone } from '../components/organisms/DangerZone';
+import { Dialog } from '../components/organisms/Dialog';
+import { SectionCard } from '../components/organisms/SectionCard';
+import { usePhone } from '../usePhone';
 import type { Outcome } from '../useSave';
 
 const textIn = (value: unknown) => (typeof value === 'string' ? value : '');
@@ -65,7 +70,7 @@ export function LinesTable({ lines, total }: { lines: readonly OrderLine[]; tota
 /** What a write left: the save hook's, kept here for the pages that read it. */
 export type { Outcome } from '../useSave';
 
-/** A refusal to cancel, after a check: the one panel an order and a request both use. */
+/** The cancel an order and a request both draw, asked once. On a phone it is the page's danger zone, folded at the page's end: its one red row says the act and why, and a press opens a bottom sheet that asks once (the confirm in the danger tone, "Keep" beside it); the sheet closes as the main is pressed and the page says the outcome. From 768 it is a card with the ask under its text: the act, then the confirm and "Keep". */
 export function CancelPanel({
   title,
   text,
@@ -80,11 +85,47 @@ export function CancelPanel({
   onCancel: () => void;
 }) {
   const { t } = useTranslation();
+  const phone = usePhone();
   const [asking, setAsking] = useState(false);
+  if (phone) {
+    return (
+      <>
+        <DangerZone
+          collapsible
+          rows={[
+            {
+              title,
+              line: text,
+              icon: <IconCircleX size={ICON_SIZES.field} />,
+              onAct: () => setAsking(true),
+            },
+          ]}
+        />
+        <Dialog
+          opened={asking}
+          onClose={() => setAsking(false)}
+          title={title}
+          sheet
+          confirm={{ tone: 'danger', icon: <IconCircleX size={ICON_SIZES.mark} />, lines: [text] }}
+          acts={{
+            main: {
+              label: confirm,
+              onClick: () => {
+                setAsking(false);
+                onCancel();
+              },
+              busy,
+            },
+            others: [{ label: t('orders.keep'), onClick: () => setAsking(false) }],
+            danger: true,
+          }}
+        />
+      </>
+    );
+  }
   return (
-    <Paper withBorder p="md">
+    <SectionCard record title={title}>
       <Stack gap="sm" align="flex-start">
-        <Title order={3}>{title}</Title>
         <Text c="dimmed">{text}</Text>
         {asking ? (
           <ActionRow>
@@ -101,7 +142,7 @@ export function CancelPanel({
           </ActionButton>
         )}
       </Stack>
-    </Paper>
+    </SectionCard>
   );
 }
 

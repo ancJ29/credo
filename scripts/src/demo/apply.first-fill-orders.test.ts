@@ -66,7 +66,7 @@ describe('the copy’s orders, deliveries and closed days, written with the firs
     const made = await make(storage, A1);
     root = await asRoot(storage, A1.code, made.password);
     lines = [];
-    await applyCopy(storage, A1, TODAY, (line) => lines.push(line), Infinity, {
+    await applyCopy(storage, A1, TODAY, (line) => lines.push(line), {
       store: FORGETTING_SINK.store,
       keep: (address, bytes) => void kept.set(new URL(address).pathname, bytes),
     });

@@ -75,7 +75,7 @@ export function refusal(
 
 /** A page's data as one state, read through the query client under `key`: the key names the read and
  * its arguments (`['employee', id]`), never an object. A page visited again draws the last data at
- * once while the read runs again; `reload` empties the read and runs it again, as a first visit. */
+ * once while the read runs again; `reload` empties the read and runs it again, as a first visit, and `check` runs it again with what is drawn kept (a pull, a conflict's re-read), a failed one leaving `checkFailed`. */
 export function useLoad<T>(
   key: QueryKey,
   load: () => Promise<T>,
@@ -89,6 +89,8 @@ export function useLoad<T>(
   /** Keeps a record a write answered under the read's own key, where the next visit reads it. */
   put: (doc: T) => void;
   reload: () => void;
+  /** Reads again with the data drawn kept; ends when the read does, failed or not. */
+  check: () => Promise<unknown>;
 } {
   const client = useQueryClient();
   const hash = hashKey(key);
@@ -125,5 +127,6 @@ export function useLoad<T>(
       });
     },
     reload: () => void client.resetQueries({ queryKey: key, exact: true }),
+    check: () => client.refetchQueries({ queryKey: key, exact: true }),
   };
 }

@@ -28,45 +28,51 @@ If you only want to do a task and see what happens, [the operator guide](../docs
 | one of the four keys replaced (the front door's, the store's internal key or super-admin key, the back end's own service key) | `ops/keys.sh <env> <key>` ([the keys](#the-keys)) | under a minute; the front door's about 5 minutes |
 | the operator and their join link on ridge | `ops/operator.sh ridge [--replace] [<name>]` ([the operator](#the-operator)) | about a minute |
 | ridge destroyed, from your terminal | `ops/destroy.sh ridge`, then type `ridge` ([ridge down and back](#ridge-down-and-back)) | about 5 minutes |
-| ridge made again from `main`, and the two workflows turned on | `ops/remake.sh ridge`, then `ops/operator.sh ridge` ([ridge down and back](#ridge-down-and-back)) | about 15 minutes |
+| ridge made again from `main`, and its workflow turned on (with `CREDO_DOMAIN` and `CREDO_CERTIFICATE_ARN` in the environment where ridge had a domain; a new box stops at the check until its photo store's file is written) | `ops/remake.sh ridge`, then `ops/operator.sh ridge` ([ridge down and back](#ridge-down-and-back), [the photo store's file](#the-photo-stores-file)) | about 15 minutes |
 | ridge's box put to sleep or woken at any hour, by hand | `ops/night.sh ridge stop`, then `ops/night.sh ridge start` ([ridge asleep at night](#ridge-asleep-at-night)) | about 2 minutes each |
 | the nightly sleep switched on or off for ridge (22:00 to 9:00 +07) | `ops/stack.sh env ridge --night on` (or `off`), then a release ([ridge asleep at night](#ridge-asleep-at-night)) | about 5 minutes, then a press of `ci` |
 | the six demo copies remade and filled with 21 days | `ops/demo-remake.sh ridge` ([the demo copies](#the-demo-copies)) | about 10 minutes, up to 15 |
-| the demo copies brought up to yesterday, when Actions is down or for a copy just made | `ops/seed.sh ridge` ([the seed](#the-seed)) | up to about 15 minutes (2 days a copy at most), longer for a first fill |
 | a demo copy's root, given a new password | `ops/root-password.sh ridge <code>…` ([the root password](#the-demo-copies-root-password)) | about a minute, plus the typing |
 | the password of the walks page and the docs site, set or changed (run in `pre-merge`'s worktree; it writes only `ops/site-password.sha256`, which the machine then commits there, checks, moves `main` over and hands you the push for; the push publishes the two pages and runs no app checks) | `cd <the credo root>/pre-merge && bash ops/site-password.sh` ([the site's password](#the-sites-password)) | under a minute, plus the typing |
 | your own preview of a walks page built here | `ops/walks-preview.sh [<built folder>]` ([previews](#previews-on-cloudflare-pages)) | about 2 minutes |
 | your own preview of a committed folder (such as the app frame's mock) | `ops/pages-preview.sh --worktree … --sub … --branch …` ([previews](#previews-on-cloudflare-pages)) | about 2 minutes |
 | the day's final walk, all twelve walks on GitHub's runners, the bases Linux's | one push of `exp-walk` (an empty commit on the tip that the session makes), which starts `.github/workflows/walk.yml` and nothing else; the verdict is its last job ([the walk's header](../walk/run.sh)) | about 13 minutes on GitHub's clock, none of this Mac's |
-| a piece's full run of the walks, retired for the walk since the bases moved to GitHub (the walk and visual package checks unless the gate just passed the tree, then two runs, the bases committed between) | `ops/full-run.sh --worktree … --branch … --walks …` ([the full run](#the-full-run)) | the walks' own, about 15 minutes a run for all twelve walks |
-| a piece's fake look in the middle of the day: each walk's fake against its bases, the moved and new screens as pairs of pictures in one folder, never a verdict | `bash <the piece's worktree>/walk/run.sh <walks…> --fake-look` ([the fake look](#the-fake-look)) | about 4 minutes for all twelve walks |
-| one failed test of a walk run again, never the verdict: on the fake alone, or on every pass | `bash <the piece's worktree>/walk/run.sh <one walk> --only '<test title>' [--fake-look]` ([the fake look](#the-fake-look)) | about 1 minute on the fake, about 3 on every pass, for one piece-2 test |
+| a piece's full run of the walks: retired on the Mac, its run 1 refuses; the day's walk and every base change are the `walk` workflow's (the row above) | `ops/full-run.sh --worktree … --branch … --walks …` ([the full run](#the-full-run)) | refuses at run 1 |
+| a piece's fake look in the middle of the day: each walk's fake pass and its tests, never a verdict; on the Mac no picture is read against a base ([the fake look](#the-fake-look)) | `bash <the piece's worktree>/walk/run.sh <walks…> --fake-look` ([the fake look](#the-fake-look)) | about 4 minutes for all twelve walks |
+| one failed test of a walk run again, never the verdict: on the fake alone, or on every pass (compared only with the walk's own passes) | `bash <the piece's worktree>/walk/run.sh <one walk> --only '<test title>' [--fake-look]` ([the fake look](#the-fake-look)) | about 1 minute on the fake, about 3 on every pass, for one piece-2 test |
 | one failed test of a walk run again on GitHub's runners, never the verdict: the red verdict's last lines are ready `Walk-only:` lines (also `only.txt` in the `walk-verdict` artifact); the session puts them in the empty commit's message, and that push walks only those tests on their three passes | the same push of `exp-walk`; its last lines are `== only: …` and `== done`, and no base is written ([the walk's header](../walk/run.sh)) | about 8 minutes on GitHub's clock and about 14 runner minutes for one test |
 | ridge's acts on one page of copy-and-paste blocks: deploy, check, down, back, the operator, the demo copies | [the operator guide](../docs/operator-guide.md), which draws on this runbook | the page's own, per act |
 | a copy of the app on this Mac that stays up between commands | [the quick start](../docs/quick-start.md), which holds the five commands, what each prints and which two print a password | the build, then seconds |
 | a partner's returned words read in and landed on `pre-merge`, one paste | `ops/words-in.sh <returned file> p1` ([the section](#a-partners-returned-words), which also holds making the file to send) | about 2 minutes, plus the question |
-| a package's gate (typecheck, eslint, prettier, tests, knip), or the whole repository's | `pnpm --filter @credo/<pkg> check`, or `pnpm check` for all six; each runs `ops/gate.sh`, which waits for the load and the gate lock and writes `logs/<stamp>-gate-<pkg>.log` ending `== exit <code>` (each Go service's own gate is `make check` in `services/<name>/`) | about 30 seconds a package, about 6 minutes for all |
+| a package's gate (typecheck, eslint, prettier, tests, knip), or the whole repository's | `pnpm --filter @credo/<pkg> check`, or `pnpm check` for every package `pnpm-workspace.yaml` lists; each runs `ops/gate.sh`, which waits for the load and the gate lock and writes `logs/<stamp>-gate-<pkg>.log` ending `== exit <code>` (each Go service's own gate is `make check` in `services/<name>/`) | about 30 seconds a package, about 6 minutes for all |
 | any long command run for the machine, with a log, a beat every 30 seconds and one exit line | `bash /abs/ops/logged.sh --name <stem> --expect <minutes> [--quiet <minutes>] [--dir <worktree>] -- <command…>` ([the logged runner](#the-logged-runner)) | the command's own, plus nothing |
 | a check from the menu (a package's gate, the whole gate, the pins, `ops/test.sh`, a Go service's `make check`, a walk's failed tests) asked for by a session and read from its verdict, with no command handed for each | the human starts the runner once: `cd <credo root>/pre-merge && bash <credo root>/pre-merge/ops/check-queue.sh`; the session queues and reads with `check-queue.sh --request`, `--wait`, `--status` ([the check queue](#the-check-queue)) | the runner lives at most 16 hours; a gate as its own, with the wait for the locks |
 | a log read from another place, only the lines that change the next action | `ops/watch-log.sh (<log> \| --name <stem> [--dir <logs folder>]) [--silence <seconds>]` ([the logged runner](#the-logged-runner)) | until the log's `== exit` line |
 | to check an environment | `ops/check.sh <env> [--reads-only]` ([on production](#on-production)) | about 3 minutes |
+| pictures of a legacy app's screens, for setting beside the walks' | `ops/legacy-capture.sh --url <address> --screens <file> --tunnel-seed-from <file>`, in your terminal ([the legacy capture](#the-legacy-capture)) | about 1 to 3 minutes |
 | to read ridge's c-storage from this Mac, with Bruno or curl | `ops/tunnel.sh ridge` ([the tunnel](#the-tunnel)) | until Ctrl-C, an hour at most |
 | the records back from the copy, to a new file, or onto the live one | `ops/restore.sh <env> [--at <time>] [--onto-live | --onto-blank] [--box <name>]` ([restoring the records](#restoring-the-records)) | about a minute |
 | one demo copy back to the copy's newest moment, alone | `ops/company-restore.sh ridge <code>` ([restoring the records](#restoring-the-records)) | about two minutes |
-| the alarms and their Slack channel | your Slack steps, then `ops/stack.sh env ridge` with the two IDs ([the watch](#the-watch)) | about 5 minutes, plus the Slack steps |
+| the alarms (four, a fifth with the night on) and their Slack channel | your Slack steps, then `ops/stack.sh env ridge` with the two IDs ([the watch](#the-watch)) | about 5 minutes, plus the Slack steps |
 | the crash and reboot drill | `ops/drill.sh <env>`, then `ops/check.sh <env>` | about 5 minutes |
 
 ## Before any step
 
 Use this when you are about to run any script here: it lists what to hold first, so the script does not stop.
 
-1. Work in a worktree at `main`. Each script fetches `origin/main` itself and stops when `ops/`
-   here differs from it, so only reviewed scripts act under your AWS session.
+1. Work in a clean worktree at `main`. Each script fetches `origin/main` itself and stops when any file under
+   the paths `ci.yml` deploys on, or the root `.gitignore`, differs from it (`ops/lib.sh`'s `ops_match_main`; an
+   untracked file there counts), so only reviewed scripts act under your AWS session.
 2. Hold an AWS session for the account, in the terminal you run the script from.
-   - The Region is fixed in `ops/lib.sh` (`ap-southeast-5`); the script stops if the account has it
-     disabled.
+   - The Region is `ops/lib.sh`'s `CREDO_REGION`, `ap-southeast-5` unless `CREDO_REGION` is set in your shell
+     (never set it for a run on ridge); the script stops if the account has it disabled.
 3. Have `jq`, `ssh`, and `gh` logged in with rights on the repository (`stack.sh env` needs them).
    - `check.sh` also needs Bruno CLI 4.2.0: `npm install -g --ignore-scripts @usebruno/cli@4.2.0`.
+4. With ridge's night on, between 22:00 and 9:00 (+07) its box sleeps, and every script here that reaches the box
+   (`release.sh`, `app.sh`, `check.sh`, `keys.sh`, `demo-remake.sh`, `root-password.sh`, `tunnel.sh`,
+   `drill.sh`, `restore.sh`, `company-restore.sh`, `operator.sh`) reads it only as "the box does not answer through
+   the endpoint". Run `ops/night.sh ridge start` first ([ridge asleep at night](#ridge-asleep-at-night)); only the
+   deploy job does it by itself.
 
 ## On production
 
@@ -82,10 +88,12 @@ every such script calls exactly one of the two (the section "every script that r
 says what it does on production"), so a new script meets the same rule. The production plan must never
 name its stack `ridge`.
 
-The same list decides the body encoding: production is `on` and ridge `off`, by `body_encoding_of` in `ops/lib.sh`,
-written by `app.sh` and `keys.sh` into the function's `BODY_ENCODING` and, by `app.sh`, into the `index.html` it sends.
-A `BODY_ENCODING=on` or `off` in the run's own environment wins, for one deploy; `check.sh` reads the function's value
-back against the same answer.
+Every deployed environment, ridge included, has the body encoding `on`: `ops/lib.sh`'s `body_encoding_of` ignores the
+environment's name. `app.sh` and `keys.sh` write it into the function's `BODY_ENCODING` and, by `app.sh`, into the
+`index.html` it sends. A `BODY_ENCODING=on` or `off` in the run's own environment wins, for one deploy (readable calls
+in devtools); `check.sh` reads the function's value back against its own `body_encoding_of` and is red on an `off`
+until a plain deploy puts `on` back, unless the check is run with the same `BODY_ENCODING`. What the encoding is:
+[the BFF's memo](../docs/memo/bff.md#on-production-every-call-is-one-sealed-post-and-a-plain-call-is-refused).
 
 | Script | On production | Why |
 | --- | --- | --- |
@@ -99,15 +107,15 @@ back against the same answer.
 | `ops/company-restore.sh` | refuses | it holds ridge's demo copies alone, and a client's own stack is never reached by it |
 | `ops/drill.sh` | refuses | it kills the store and reboots the box; ridge's drill proves the same template and unit |
 | `ops/tunnel.sh` | refuses | another stack's admin keys would land on this disk, and the collection would write test records into it |
-| `ops/seed.sh` | refuses | a client's stack must never receive demo data |
 | `ops/root-password.sh` | refuses | a client's own stack is the console's; a terminal path to a client's root password does not exist (open item 132) |
 | `ops/destroy.sh` | refuses | it deletes by name in an account that holds other stacks, a client's among them; it destroys ridge alone |
 | `ops/remake.sh` | refuses | it makes the stack, ships and turns workflows on for ridge alone |
 | `ops/night.sh` | refuses | it stops and starts ridge's boxes alone: a client's own stack is never put to sleep by it |
+| `ops/demo-remake.sh` | refuses | it deletes and refills ridge's six demo copies alone; a client's own stack is the console's |
 
 `ops/walks-preview.sh` and `ops/pages-preview.sh` are not credo's environment: they send a folder to
 Cloudflare Pages and refuse that service's own production branch. `ops/legacy-capture.sh` writes
-nothing. On a real environment `real_ok` also refuses `RIDGE_SCRIPTS_DIR` and `OPS_TEST_NO_TTY`, the
+nothing to the legacy app ([the legacy capture](#the-legacy-capture)). On a real environment `real_ok` also refuses `RIDGE_SCRIPTS_DIR` and `OPS_TEST_NO_TTY`, the
 tests' two switches, so the code run there is the reviewed tree's.
 
 `ops/check.sh <env> --reads-only` gives ridge the production run, which is the way to rehearse it
@@ -134,7 +142,7 @@ working copy.
    - A stack that stays in `ROLLBACK_COMPLETE` (its creation did not complete and was rolled back, so
      it holds nothing) is deleted by hand in the console before the script is run again; the script
      stops and says so. A rolled-back creation's box is terminated, and `DeleteOnTermination: false`
-     (`ops/env.yml#L151`) leaves its empty root disk behind as an `available` volume, a few cents a
+     (`ops/env.yml`'s `Box`, its root disk) leaves its empty root disk behind as an `available` volume, a few cents a
      month: remove it. *Reasoned, not seen:* CloudFormation's deletion of the instance terminates it,
      so EC2's attribute governs (high confidence, never tried).
 
@@ -198,8 +206,8 @@ sts:AssumeRoleWithWebIdentity"). The template now takes the prefix from GitHub. 
    Then run `ops/stack.sh env ridge`.
 3. Re-run the run of the push that brought this fix to `main`, not the older failed run: it deploys
    `main`'s tip, so one re-run is enough (`gh run rerun <id> --failed`). If step 2 landed before
-   that job's role step stopped retrying, the job is green and nothing is re-run. The job compares
-   `ops/` with its own commit, so the re-run is valid.
+   that job's role step stopped retrying, the job is green and nothing is re-run. The job compares the deployed paths
+   with its own commit, so the re-run is valid.
 
 ## A release by hand
 
@@ -212,8 +220,8 @@ Only while GitHub Actions is down: its concurrency group cannot see a run made h
    - **superseded: ridge runs <sha>:** green, nothing sent. ridge never moves backwards, so a sha
      behind what runs is not released. To go back, revert the commit on `main` and release that.
    - **below the floor:** the box has too little free disk, memory or swap; free it before releasing.
-   - **/health answered ...:** the new binary is installed and c-storage did not name it. Read the
-     journal lines the log prints, then revert the bad commit on `main` and release `main`'s tip
+   - **release of <sha> failed: the new binary is installed, c-storage did not name it:** read the
+     journal lines the log prints (20 of them), then revert the bad commit on `main` and release `main`'s tip
      to put the last good tree back.
    - **the activity log's half stopped:** the message begins `c-storage <sha> is released and runs; the
      activity log's half stopped` and names the step: its gate or build failed (by hand the release
@@ -222,7 +230,13 @@ Only while GitHub Actions is down: its concurrency group cannot see a run made h
      be made, the unit could not be installed or started, or the log did not name <sha> on its `/health`.
      c-storage is as it was; read the journal lines the log prints, fix forward, and release again. The
      log's write key is made by the first release and never rewritten by a later one.
-2. Read the log's last lines: `released <sha>`, printed only after c-storage and the activity log both named the commit.
+   - **the night stop's half stopped:** the message begins `c-storage <sha> and the activity log are released and
+     run; the night stop's half stopped, and both are as they were` and names the step: the script, service or timer
+     could not be sent or installed, or the timer does not read as the stack's `NightStop` output wants. c-storage and
+     the log run as they were; read the line, fix forward, and release again.
+2. Read the log's last lines: `released <sha>`, printed only after c-storage, the activity log and the night stop's
+   timer all read as wanted. Without `--box`, the run then releases each box added, each in its own run and log; a
+   failure there ends the home run red (`the release of box <name> failed: its own log says why`).
 
 c-storage listens on the box's private address, the stack's `BoxAddress`, and on no other interface.
 Each release writes `/etc/c-storage/listen.env` from it and the unit reads that file. The first
@@ -239,8 +253,9 @@ The human's push to `main` that touches `services/c-storage/`, `services/audit-b
 `scripts/`, `visual/`, `walk/`, the workspace's files) or the workflow starts it, and a press of `ci` on `main` ("Run workflow" on GitHub) starts it as well, whatever main's last push touched, once `check`, `audit`, `e2e`,
 `ops` and `app` are green. It builds the binary, the BFF's bundle and the UI (before it holds the
 role, since those run third-party code), takes the deploy role (environment `ridge`, secret
-`AWS_ROLE_ARN`), then runs `ops/release.sh ridge`, `ops/app.sh ridge` and `ops/check.sh ridge` over the
-tunnel. It also builds the activity log's binary from the same commit and names it to the release (`RELEASE_AUDIT_BINARY`), and waits on the `audit` job as it does on `check`. It changes no stack: a template change stays your change set. After a change set on ridge,
+`AWS_ROLE_ARN`), then runs `ops/night.sh ridge start` (nothing for a running box; a red here is the box not
+starting, see [ridge asleep at night](#ridge-asleep-at-night)), `ops/release.sh ridge`, `ops/app.sh ridge` and
+`ops/check.sh ridge` over the tunnel. It also builds the activity log's binary from the same commit and names it to the release (`RELEASE_AUDIT_BINARY`), and waits on the `audit` job as it does on `check`. It changes no stack: a template change stays your change set. After a change set on ridge,
 re-run the latest deploy: the template's `Bff` is a stub with no environment, and a change to it may
 put that back (the BFF then answers 503 until the next deploy).
 
@@ -274,7 +289,7 @@ put that back (the BFF then answers 503 until the next deploy).
      group's rule, the back end group's, the customer's entry found) end `== green`.
    - **the credentials step fails:** the environment `ridge` or its secret is missing; run
      `ops/stack.sh env ridge` (plan step 11).
-   - The job checks `ops/` against its own commit, not the newer `main`, so a push that lands
+   - The job checks the deployed paths against its own commit, not the newer `main`, so a push that lands
      during the run turns nothing red.
 2. It never runs on a branch or in a pull request, and never under `act`: each of its steps is
    skipped there (`ops/test.sh` holds this).
@@ -303,6 +318,17 @@ code only: the deploy role holds no stack, IAM or [CloudFront](../docs/partners/
      from `origin/main`, so on ridge the order is: the push (the piece lands whole); its deploy ends red once,
      at this refusal, before `app.sh` changes anything on the function, and the app keeps answering on the
      old code; then `ops/stack.sh env <env>`; then a rerun of the deploy job; then `ops/check.sh <env>`.
+
+### The photo store's file
+
+The delivery photos' bucket and key live in `/etc/c-storage/photo-store.env` on the box (0600, written by a one-off
+outside git, never in a committed file). `ops/app.sh` and `ops/keys.sh` copy its three settings,
+`PHOTO_STORE_URL`, `PHOTO_STORE_KEY_ID` and `PHOTO_STORE_KEY_SECRET`, into the function (`ops/lib.sh`'s
+`photo_store_read`); with no file `app.sh` prints `photo-store.env: absent, photos off` and sets none, and a file
+holding some but not all three is refused. `ops/check.sh` is red without them ("the function holds the photo store's
+three settings"). `ops/destroy.sh` deletes the box's root disk, which holds the file, so a remake stops at its check
+step on the new box: write the file with the photo-store-env-write one-off, then run `ops/remake.sh ridge` again
+(every step can be run again).
 
 ## The keys
 
@@ -417,7 +443,7 @@ Ridge's box stops itself at 22:00 and AWS starts it at 9:00, the human's hours (
 
 **The switch** is the stack's `NightStop`, `on` or `off`, default `off`: `ops/stack.sh env ridge --night on|off` (a run without the flag keeps the stack's value). On makes the start schedule of each box (a box added has its own), their group, the role they take (it can start this environment's boxes by their `Env` tag and nothing else) and `AlarmStart`, which sends one message to the alarms' topic when the 9:00 start fails. The release (`ops/release.sh`) installs the timer beside c-storage's unit and enables it when the stack's `NightStop` output reads `on`, disables it otherwise, so a push that lands before the stack run ships the timer off and no box stops with nothing to start it. With the night on, the box alarm keeps its state through missing data (`ignore`), so a stop sends no message; what that gives up is that a box stopped in the day by a person raises nothing, and every such stop is now this command's. With the night off nothing stops the box at night, so the alarm reads missing data as down (`breaching`, its value before the night stop) and a box stopped by hand or gone still warns; `ops/night.sh` says so, too, when it ends a stop on a stack with the night off. The calls alarm is unchanged: at night it fires only when someone calls a stopped ridge.
 
-**The order of the acts** (`ops/` scripts run only at `origin/main`): the push of `main` with the piece (its deploy ships the timer switched off; `night.sh ridge start` in the job does nothing to a running box); then `ops/stack.sh env ridge --night on`, about 5 minutes; then a press of `ci` on `main`, whose release reads `NightStop` as `on` and switches the timer on. Ridge sleeps from that evening. Switching off is the same two acts with `--night off`, on one day before 22:00, and it removes the start schedule, its group, the role and the alarm, which the fence refuses until each is named: `ops/stack.sh env ridge --night off --take NightGroup --take NightStartRole --take BoxStart --take AlarmStart`, and `--take MoreBoxStart<name>` for each box added (the template's own logical ids, those its `HasNight` holds; the guard in `ops/test.sh` reads them from the template). If a morning start was missed, `ops/night.sh ridge start` is the answer.
+**The order of the acts** (`ops/` scripts run only at `origin/main`): the push of `main` with the piece (its deploy ships the timer switched off; `night.sh ridge start` in the job does nothing to a running box); then `ops/stack.sh env ridge --night on`, about 5 minutes; then a press of `ci` on `main`, whose release reads `NightStop` as `on` and switches the timer on. Ridge sleeps from that evening. Switching off is the same two acts with `--night off`, on one day before 22:00, and it removes the start schedule, its group, the role and the alarm, which the fence refuses until each is named: `ops/stack.sh env ridge --night off --take NightGroup --take NightStartRole --take BoxStart --take AlarmStart`, and `--take MoreBoxStart<name>` for each box added (the template's own logical ids, those its `HasNight` holds; the guard in `ops/test.sh` reads them from the template). If a morning start was missed (`AlarmStart`), `ops/night.sh ridge start` is the answer; it is also the first step before any script here that reaches the box in the night's hours ([before any step](#before-any-step)).
 
 **Litestream's daily full copy.** The 24-hour boundaries fall at 00:00 UTC (7:00 +07, asleep); Litestream's own start makes the full copy that is due (read in `store.go` at the pinned 0.5.18), so the 9:00 start makes the day's, and `ops/test.sh` holds the interval at a day or less and the pin where it was read.
 
@@ -437,7 +463,7 @@ can only read its stack, so no scheduled run of it exists either (the night stop
 in the credo root's `logs/`.
 
 1. Down, about 5 minutes. It reads the account, prints what will go, asks you to type `ridge`, switches
-   off the workflows that name `environment: ridge` (`ci.yml` and `seed.yml`, never `walks.yml`), then
+   off the workflows that name `environment: ridge` (`ci.yml`, never `walks.yml`), then
    deletes the box and its root disk, the UI bucket's files, the copy bucket's files and the bucket, the stack
    (its records disk goes with it, after the stack's own snapshot of it, which stays) and the two log groups,
    each read back as gone. `RIDGE_KEEP_DISK_SNAPSHOT=1` takes one more snapshot of the records disk first.
@@ -445,8 +471,11 @@ in the credo root's `logs/`.
    The command to paste is in [the operator guide, "Take ridge down (Friday night)"](../docs/operator-guide.md#take-ridge-down-friday-night).
 
 2. Up, about 15 minutes. It runs `ops/stack.sh env ridge`, `ops/release.sh ridge`, `ops/app.sh ridge` and
-   `ops/check.sh ridge` in that order, then turns the two workflows on and reads them back active. A red
-   stops it at that step with the workflows still off; run it again.
+   `ops/check.sh ridge` in that order, then turns the workflow on and reads it back active. A red
+   stops it at that step with the workflows still off; run it again. On a new box the check is red until
+   the photo store's file is written ([the photo store's file](#the-photo-stores-file)): write it, then run
+   the remake again. Where ridge had a domain, run it with `CREDO_DOMAIN` and `CREDO_CERTIFICATE_ARN` in its
+   environment ([a company's own address](#a-companys-own-address)).
 
    The command to paste is in [the operator guide, "Bring ridge back (Monday morning)"](../docs/operator-guide.md#bring-ridge-back-monday-morning).
 
@@ -457,7 +486,7 @@ in the credo root's `logs/`.
 
 What each log's last lines read:
 
-- The destroy's log has `== verdict: ridge is destroyed, ci.yml and seed.yml are off`, then
+- The destroy's log has `== verdict: ridge is destroyed, ci.yml are off`, then
   `== CLOSING, in plain words:` with the two commands above, and ends `== exit 0`. With no stack and no box
   it reads `== verdict: ridge's stack and box were already gone, so nothing was destroyed by this run, and no workflow was changed`.
 - The remake's log ends `== ridge is remade from main and checked. It is empty: it holds no operator and no demo copy.`,
@@ -466,9 +495,10 @@ What each log's last lines read:
 
 Ridge is empty after the remake. This command does not re-make the demo copies, and the records are gone with
 the disk. The app's address may be new, and a DNS record that points at the old one is repointed by hand.
-The address lane's two settings, `CREDO_DOMAIN` and `CREDO_CERTIFICATE_ARN`, are not in `main` yet: once the
-address lane lands, the remake's stack step takes them from your environment, passed through unchanged,
-and the certificate, outside the stack, survives.
+The address lane's two settings, `CREDO_DOMAIN` and `CREDO_CERTIFICATE_ARN`, are read by `ops/stack.sh` from your
+environment and passed through unchanged; a stack made fresh after the destroy holds neither, so without them the
+new distribution answers only at CloudFront's own name, and each company's address and the operator's passkeys
+stop working until a stack run sets them. The certificate, outside the stack, survives the destroy.
 
 ## The demo copies' root password
 
@@ -480,7 +510,7 @@ click; nothing else of the copy changes. The six demo copies of `scripts/src/dem
 client's own stack is the console's. The why is
 [the plan](../docs/plans/2026-11-02-ridge-root-password.md).
 
-1. Run it from a worktree at `main` with `pnpm install` done, in a terminal, not while the seed runs, naming the codes of the copies one person holds, for example
+1. Run it from a worktree at `main` with `pnpm install` done, in a terminal, naming the codes of the copies one person holds, for example
    `ops/root-password.sh ridge <code> <code>`. Type the password at each prompt (8 to 128 characters, a
    capital, a small letter, a digit, one of `@$!%*?&`, no space at either end). Send it to the person
    by your own channel; the script never shows it again.
@@ -507,7 +537,7 @@ Once, from a terminal; it takes about 10 minutes (up to 15) plus your typing, an
 
 1. On a ridge with no operator yet, first `ops/operator.sh ridge` ([the operator](#the-operator)); the
    remake itself needs no operator. Use a worktree at `main` with `pnpm install` done and Go on PATH (it
-   builds the store on this Mac), not while the seed runs.
+   builds the store on this Mac).
 2. Run it, then type one password for each partner (`p1`, `p2`, then yours), each twice, and `remake ridge` when
    it lists the six copies. A password is never shown, logged or kept.
 
@@ -521,49 +551,6 @@ Once, from a terminal; it takes about 10 minutes (up to 15) plus your typing, an
    cut off mid-copy stays unreachable until a run ends equal.
 4. Send each partner their link and password by your own channel. `/operator` is where you sign in
    to see the copies, not where they are made.
-
-## The seed
-
-Use this when the demo copies must be brought up to yesterday: it adds at most two days a copy a run.
-
-The demo copies on ridge are brought up to yesterday by `.github/workflows/seed.yml`, which runs only when
-somebody asks ("Run workflow" on `main`, or `gh workflow run seed`; it has no schedule since 2026-11-08) and
-runs `ops/seed.sh ridge` under the deploy role, at most 2 days a copy a run (about 15 minutes; the Seed step is limited to 18, inside the role's 20). The script makes no client and
-no password: the copies are made first, all six by `ops/demo-remake.sh ridge` ([the demo copies](#the-demo-copies)). The why is
-[the plan](../docs/plans/2026-10-29-demo-seed.md#how-the-data-reaches-ridge).
-
-1. Have the copies made first: `ops/demo-remake.sh ridge` makes the six in the mapping (`scripts/src/demo/mapping.ts`)
-   and fills them. Then run `ops/seed.sh ridge` by hand from a worktree at `main` with `pnpm install` done,
-   or run the workflow, to bring them up to yesterday.
-2. Read the log's lines: `seed: <n> copies mapped, <n> up to date, <n> not on this service, <n> days
-   applied`, then `seeded <sha>`.
-   - **<code>: not on this service, left:** that mapped code has no client on ridge. Run
-     `ops/demo-remake.sh ridge` to make it; a mistyped code is not in the mapping, so it stays empty.
-   - **<code>: holds more than a new client does, left:** its users used it before the seed filled it. It
-     stays as it is; make a new copy under a new code.
-   - **<code>: the ledger names client <X>, the mapping <Y>** (or **the ledger names <S>, the mapping
-     <S>**, for the scenario): the copy was filled for another client or trade than the mapping now
-     maps to that code. It is refused and left, never switched; make a new copy under a new code.
-   - **/health names <sha>, not <sha>:** ridge runs another commit than the seed's, and not an earlier
-     one that differs from it in no path `ci.yml` deploys on (a push touching none deploys nothing, so
-     the seed goes on). Nothing was written. After a deploy, run it again once the deploy is green.
-   - **ci.yml's push trigger holds a line this script cannot read:** the seed reads the paths a push
-     deploys on from `ci.yml`, and only as `      - "<path>"` or `      - "<path>/**"`; the line
-     named is quoted another way, commented or a deeper glob. Nothing was written; write the entry in
-     that form, or teach `push_paths` in `ops/lib.sh` the new one. It reads one more form: `      - "!<plain path>"` after an entry holding that path, as `ci.yml`
-     leaves the password file out; the seed compares everything else under `ops/`.
-   - **the BFF's function names <sha>, /health <sha>:** a deploy shipped c-storage and stopped before
-     the BFF. Nothing was written; read the deploy's log, and run it again once the deploy is green.
-   - **below the floor:** the box has too little free disk, memory or swap; free it first.
-   - **this tree differs from <sha>:** commit or drop the change; the seed runs the code in this tree.
-3. A run that ends `seed: STILL BEHIND` is green: it applied 2 days a copy and the line names what is
-   left and how many more runs it takes; run it again to go on, at once if you like, each run takes off 2
-   days whatever the backlog (a month's gap is about 15 runs of about 15 minutes; no backlog is refused).
-   A gap of N days takes N/2 runs, so a week's gap is 4 runs one after the other (about an hour in all);
-   a single run asked once a week falls 5 days further behind each time, and never catches up. A red run is read before it is run again. Ridge's data is only as fresh as
-   the last run, so run the workflow before anyone checks anything against it.
-   - **the credentials step fails:** the environment `ridge` or its secret is missing; `ops/stack.sh env ridge`.
-   - **a key is in this log:** as in [the check](#the-check).
 
 ## The site's password
 
@@ -600,11 +587,10 @@ the newest under `walks/` in the credo root that does not end in `-changes`. Log
 **The app frame's mock.** The mock at its committed HEAD, previewed at the branch `app-frame-mock`:
 
 ```
-bash <credo root>/wip-app-frame-mock/ops/pages-preview.sh --worktree <credo root>/wip-app-frame-mock --sub ui/frame-mock --branch app-frame-mock --stem frame-mock-preview
+bash <credo root>/pre-merge/ops/pages-preview.sh --worktree <credo root>/pre-merge --sub ui/frame-mock --branch app-frame-mock --stem frame-mock-preview
 ```
 
-(Once this script is in `main` and merged into that worktree; until then run it from any worktree that has it.)
-Uncommitted files are not sent.
+Run it from a clean worktree that holds `ui/frame-mock`, such as `pre-merge`. Uncommitted files are not sent.
 
 Read the terminal, where the two addresses show (never in the log, `logs/<YYYYMMDD-HHMM>-<stem>.log` in the credo
 root). A good ending is `project found`, `== verdict: good` and `== done`.
@@ -613,31 +599,58 @@ root). A good ending is `project found`, `== verdict: good` and `== done`.
 - **== verdict: bad: ...:** the line names what failed (wrangler did not install, its deploy exited non-zero, or the
   deployment's address was not in its output).
 
+## The legacy capture
+
+Use this when pictures of the legacy app's screens are wanted, to set beside the new app's walks: it signs in, opens each screen a file names and takes a picture of it, reading only.
+
+`ops/legacy-capture.sh --url <the legacy app's address> --screens <file> --tunnel-seed-from <file> [--out <dir>] [--stem <log name>] [--check]`
+signs in to the legacy app as a client's root and takes one picture of each screen the screens file names, at the PC width
+(1280x800) and on a phone (Playwright's emulated iPhone). It opens a headless Chromium, so it runs in your terminal, on
+non-production data. It opens screens only: it never saves, submits, deletes or switches anything in the legacy app, and
+after the sign-in aborts every call that is not a read. `--url`, `--screens` and `--tunnel-seed-from` are required;
+`--url` is given on the command line only and never written or logged. The script's own header holds the screens file's
+format (the top of `walk/legacy-capture.ts`) and the seed file (a legacy source file holding the constant
+`SCRAMBLE_SEED`, read at run time and never written down).
+
+1. Run `--check` first: it parses the refusals and the screens file and stops, with no prompt, no browser and nothing
+   written but the log. Then run it without, and type the root's name and password at the prompt (the password is not shown).
+2. Read the log, `logs/<YYYYMMDD-HHMM>-<stem>.log` (default stem `legacy-capture`): `== screens file parsed`,
+   `== pc: signed in`, a `== <screen>-pc: picture taken` line each, then `== verdict: good` and `== done`. About 1 to 3
+   minutes. The pictures, `<screen>-pc.png`, `<screen>-phone.png` and `calls.json`, are in
+   `<credo root>/captures/<YYYYMMDD-HHMM>-legacy-<screens file name>/` (or `--out`, which must be new or empty and
+   outside the repo).
+   - **== refused: ...:** nothing opened (exit 2); the line names why: a bad or missing flag, a screens file or seed file
+     that is missing or does not parse, no Node 26, a pictures' folder inside the repo or not empty, no terminal, or an
+     empty name or password.
+   - **== verdict:** names each screen that failed (exit 1).
+
 ## The fake look
 
 Use this in the middle of the day, when a piece has moved screens and you want to see them before the evening's walk.
 `bash <the piece's worktree>/walk/run.sh <walks…> --fake-look` runs only each walk's fake pass (no stack is built or started),
-on the same refusals, strays and lanes as a full run, and reads each fake's pictures against the walk's bases, counts only.
-After about 4 minutes on four lanes it prints `== look: 5 screens moved (…), 1 new, in 3 walks; on the fake alone, not the verdict`
-and `== done`, and the walks folder of the run (`walks/run-<date>-<sha>/look/`) holds each moved or new picture as
-`<screen>-<language>-<width>.fake.png`, beside its `.base.png` where it has a base; Finder lists them in pairs, and Preview's
-arrow keys flip through a pair. It is a look, never a verdict: it prints no `== verdict:` line, writes no base and no record, and is
+on the same refusals, strays and lanes as a full run. The bases are GitHub's runners' (`-linux`), so on the Mac no
+picture is read against a base: the look is the fake passes' tests alone, its folder (`walks/run-<date>-<sha>/look/`)
+holds no pairs, and the run says so in one line (`the bases are linux's and this machine is darwin: not compared
+here, the look is its tests alone`). The comparison against the bases is the `walk` workflow's, on a push of
+`exp-walk` ([the walk's header](../walk/run.sh)). After about 4 minutes on four lanes it prints `== done`. It is a look,
+never a verdict: it prints no `== verdict:` line, writes no base and no record, and is
 refused with `--write`, `--bytes` and `--steady`. A walk with no fake (piece-1) is named as left out. It exits 0 when every fake
 pass took all its tests, whatever moved, and 1 when a fake pass is red (`walk/run.sh`'s header).
 
 After a red walk, `--only '<test title>'` (one named walk) runs just the matching tests: with `--fake-look` on the fake alone,
-about a minute for one piece-2 test; without it on the fake and both stack passes, about 3 minutes. It is a part of a walk, so
+about a minute for one piece-2 test; without it on the fake and both stack passes, about 3 minutes, and a picture is
+compared only with the walk's own passes (fake to full-1, full-1 to full-2). It is a part of a walk, so
 it ends `== only: <n> of <m> tests green, <k> screens moved (…); a part of <walk>, not the verdict` and `== done`, never a
-verdict, and writes no base and no record; then the walk whole, once.
+verdict, and writes no base and no record; then the walk whole, on GitHub.
 
 ## The full run
 
-Use this when a piece has passed its checks and needs its one full run before it moves on: it runs the walks twice.
+Retired on the Mac: the day's walk and every base change are the `walk` workflow's (a push of `exp-walk`, [the walk's header](../walk/run.sh)), and `ops/full-run.sh` refuses at run 1 here, since the bases are GitHub's runners' and `walk/run.sh` refuses `--write` and the verdict on a machine that is not linux. The script stays in place; what it does is below.
 
 `ops/full-run.sh` is the one body of a piece's full run, in your terminal on the Mac: it runs the walk and visual package
 checks first (`pnpm --filter @credo/walk check`, then `@credo/visual`'s, each verdict its exit code, a red refusing run 1),
 unless a whole green gate just passed this tree, and then runs `walk/run.sh` twice in the
-piece's worktree, run 1 with `--write` (the new and moved bases), run 2 plain, every count 0. Run 1 builds the stack and the
+piece's worktree, run 1 with `--write` (the new and moved bases), run 2 plain (`--bytes <run 1's folder>`: run 1's pictures against the committed bases byte for byte, no browser, no stack), every count 0. Run 1 builds the stack and the
 fake once, then four lanes take the passes in turn, the longest first (`walk/run.sh`'s header: `--lanes`, `--serial`). A walk's
 second stack pass runs only when its pictures moved or are new against its bases, or a cause of steadiness changed since it last
 read 0 (`walk/run.sh`'s header: the causes, the record, `--steady`); the others are named apart in the
@@ -746,8 +759,7 @@ a terminal opened in any folder of the project (any worktree); each finds the pr
    A red `ui` check is often an English word a test looks for by its text; a session fixes that on the kept branch.
 
 6. **The pictures.** A words change moves the walk's base pictures on each screen whose words changed. They are compared
-   by the walk's full run alone, never by the quick check the script runs, and the walk runs in your terminal, not
-   the script's. Today the script lands on `pre-merge` straight after the ui check, so the pictures are retaken after the
+   by the walk on GitHub alone, never by the quick check the script runs. Today the script lands on `pre-merge` straight after the ui check, so the pictures are retaken after the
    landing, not before it: they stay old on `pre-merge` until then, which no check reads before the full run. After
    `landed`, tell the orchestrator:
 
@@ -755,8 +767,7 @@ a terminal opened in any folder of the project (any worktree); each finds the pr
    p1's words landed on pre-merge, retake the pictures.
    ```
 
-   It names the screens that moved and hands you the one `ops/full-run.sh` line ([the full run](#the-full-run)) for your
-   terminal, with its `--moved` list; its `== verdict: green` is what you read back.
+   The next walk on GitHub retakes them ([the walk's header](../walk/run.sh)); `ops/full-run.sh` refuses at run 1 on the Mac ([the full run](#the-full-run)).
 
 7. **The landing again, when a stop kept the branch** (the lock was busy, `pre-merge` moved, the merge failed). The script printed
    `to land it again, paste: …`, a line you can paste as it stands; the same block, with the branch's name:
@@ -773,7 +784,7 @@ a terminal opened in any folder of the project (any worktree); each finds the pr
 
 Use this when you want one package's check, or every package's, run the way the machine runs it, with its log.
 
-`ops/gate.sh [<pkg>]` is the five steps of one package's check, or of all six: typecheck and test of each
+`ops/gate.sh [<pkg>]` is the five steps of one package's check, or of every package `pnpm-workspace.yaml` lists: typecheck and test of each
 package (its own scripts, so the coverage and the 100 % thresholds are the package's), then eslint, prettier
 and knip once over the whole tree, because their configs are repo-wide. It runs all five whatever any one
 does, takes `.gate-lock` once the one-minute load is under 8, waits for the load under 8 a second time (at most
@@ -853,8 +864,11 @@ Use this when you want to know whether ridge is healthy: it ends green, or names
    - **needs pnpm install done:** the client is made by `scripts/`, run under Node.
    - **no services/c-storage/bruno, or the wrong Bruno CLI:** merge `main` in, or install 4.2.0.
    - **something already answers on the check's local port:** free it, or set `CHECK_LOCAL_PORT`.
-   - **a key is in this log:** delete the log, delete `/etc/c-storage/keys.env` on the box, then run
-     `ops/release.sh ridge`, which makes new keys and restarts c-storage.
+   - **a key is in this log:** delete the log, then replace the key the line names with
+     `ops/keys.sh <env> <key>` ([the keys](#the-keys)); never by deleting `keys.env`, which leaves the function on the
+     old key.
+   - **the function does not hold the photo store's three settings:** the box's `/etc/c-storage/photo-store.env` is
+     missing or incomplete ([the photo store's file](#the-photo-stores-file)).
    - **the box's private address is in this log:** the line names what matched, and it is not a key:
      redact it in this log (nothing is replaced), and find which step printed the address.
 
@@ -1081,11 +1095,13 @@ The drill reads the copy for real.
    copy's record gone, the neighbour's kept and the compare at 0. The restored file is removed at the end; if the connection is gone by then, a `WARN` line in the log names the file, the time the second c-storage ends by itself and the copies that may still hold a drill record.
 ## The watch
 
-Use this when an alarm has gone to the topic, or you set up where alarms go: it names the four alarms and what each means.
+Use this when an alarm has gone to the topic, or you set up where alarms go: it names the alarms, four and a fifth with the night on, and what each means.
 
 Four alarms on an environment, all to one topic, `Alerts`: the app's calls failing (the API's `5xx`),
 the back end's own errors, the back end refusing work under load (its function's `Errors` and
-`Throttles`), and the box failing its health check (`StatusCheckFailed`). Each alarm, and its return to
+`Throttles`), and the box failing its health check (`StatusCheckFailed`). While the stack's `NightStop` is on, a
+fifth, `AlarmStart`, sends one message when the morning start fails: start the box with `ops/night.sh ridge start`
+([ridge asleep at night](#ridge-asleep-at-night)). Each alarm, and its return to
 normal, goes to the topic. With a Slack workspace ID and a channel ID the stack also makes AWS's Slack
 app's channel configuration, which carries the topic into your channel; with neither, the topic and the
 alarms exist and tell no one, and the output `Watch` says `alarms reach no one: no Slack channel`.
@@ -1105,7 +1121,7 @@ Neither ID is a credential, and neither is written into any committed file.
       console; the stack makes it.
 2. The stack run, from a worktree at `main`, with both IDs in the environment of that one command
    (`CREDO_SLACK_WORKSPACE_ID` and `CREDO_SLACK_CHANNEL_ID`): `ops/stack.sh env ridge --plan`, read
-   the change (a topic, four alarms, a channel and its role added, nothing changed or removed), then
+   the change (a topic, its alarms, a channel and its role added, nothing changed or removed), then
    the same without `--plan`. The log ends `== exit 0` and its outputs read `Watch = alarms reach
    Slack`.
    - **One ID without the other** is refused before any change set: a lone channel ID makes no channel.
@@ -1140,7 +1156,7 @@ Use this when the ops job in CI is red, or you change a script: it says what the
 
 CI lints the scripts (ShellCheck 0.11.0, installed in the job from its release) and templates
 (cfn-lint), and runs `ops/test.sh`: the guards on hand-written input (the change-set filter among
-them), `app.sh`, `keys.sh` (each of the four keys replaced, the old one read back refused), `operator.sh`, `root-password.sh` and `seed.sh` whole on stand-ins for aws and ssh, and the `/health` check against
+them), `app.sh`, `keys.sh` (each of the four keys replaced, the old one read back refused), `operator.sh` and `root-password.sh` whole on stand-ins for aws and ssh, and the `/health` check against
 the real c-storage, built there, so Go must be installed. In CI the three own-files (`logged-test.sh`, `lock-test.sh`, `check-queue-test.sh`) run as steps of their own, streamed, each under its own cap, and `ops/test.sh` skips them when `OPS_TEST_OWN_FILES=apart`; with it unset they run inside it. The guards also need Ruby (reads `env.yml`
 as JSON), Node (the CloudFront Function, the scripts under `scripts/`) and `pnpm install` done.
 Run the same three before pushing an `ops/` change:
@@ -1149,8 +1165,7 @@ Run the same three before pushing an `ops/` change:
 2. `cfn-lint ops/network.yml ops/github.yml ops/env.yml`
 3. `bash ops/test.sh`, which also reads the workflow's `deploy` job: its branch condition,
    `!env.ACT` on each step, `needs`, the environment, the single concurrency and its `cancel-in-progress`,
-   no `continue-on-error`, the Region, and the account id's mask; and the seed workflow's (a manual run
-   and nothing else, no schedule and no permission but the OIDC token, `main` alone, environment `ridge`, the group `ridge-seed`, `!env.ACT` on each step).
+   no `continue-on-error`, the Region, and the account id's mask.
 
 Under `act` two things are act's own, not the scripts': the `check` job's "Post actions/setup-go"
 fails (act's copy of the action lacks its cache-save module, and its cache server is unreachable),

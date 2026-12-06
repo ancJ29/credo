@@ -21,7 +21,7 @@ import {
 import { OPERATOR_NAME } from '@credo/shared/demo';
 import { SEAL_CLAUSE, sealedCall } from './ridge-seal';
 import { pageWithEncoding } from './running/page';
-import { applyAll, applyCopy, MAX_DAYS_PER_RUN } from './demo/apply';
+import { applyCopy } from './demo/apply';
 import { vietnamToday } from './demo/days';
 import { allCopies, copyOfCode, type MappedCopy } from './demo/mapping';
 import { withLocalStore } from './local-store';
@@ -35,7 +35,7 @@ export type RidgeIo = {
   show: (line: string) => void;
   err: (line: string) => void;
   fetch?: typeof fetch;
-  /** The clock `seed` and `root-password` read the day and the time from; the real one when none. */
+  /** The clock `remake` and `root-password` read the day and the time from; the real one when none. */
   now?: () => number;
   /** Everything on the standard input, which `root-password` reads the new password from. */
   stdin?: () => Promise<string>;
@@ -281,7 +281,7 @@ function demoCopy(code: string) {
 }
 
 const USAGE =
-  'usage: register | rekey (the new key on stdin) | operator [--replace] [<name>] | tenant <code> <name> | tenant-id <code> | untenant <code> | clear-checks | seed | remake [--check | --go-on] | root-password [--check] <code>… | drill-record put|has|remove <code> | copy-company [--check] <code> (the source in FROM_C_STORAGE_URL, FROM_INTERNAL_ACCESS_KEY, FROM_SERVICE_CODE and FROM_SERVICE_ACCESS_KEY) | page <on|off> <index.html in> <index.html out>' +
+  'usage: register | rekey (the new key on stdin) | operator [--replace] [<name>] | tenant <code> <name> | tenant-id <code> | untenant <code> | clear-checks | remake [--check | --go-on] | root-password [--check] <code>… | drill-record put|has|remove <code> | copy-company [--check] <code> (the source in FROM_C_STORAGE_URL, FROM_INTERNAL_ACCESS_KEY, FROM_SERVICE_CODE and FROM_SERVICE_ACCESS_KEY) | page <on|off> <index.html in> <index.html out>' +
   ` | ${SEAL_CLAUSE}`;
 
 /**
@@ -294,9 +294,7 @@ const USAGE =
  * `clear-checks` deletes every check client older than {@link CHECK_AGE_HOURS}, by the age in its
  * code, one line each, the rest still going after a failure and the exit 1. The connection comes from the environment (C_STORAGE_URL and the BFF's
  * three keys; X_SUPER_ADMIN_KEY for `register` alone). Nothing it prints holds a key; a password is
- * printed once: the operator's to `show`, a client's root's to `out`. `seed` brings every mapped copy
- * that exists up to yesterday ({@link applyAll}); it makes no client and prints no password, and a
- * copy it had to leave (used first, or held by another run) ends it red after the others are done.
+ * printed once: the operator's to `show`, a client's root's to `out`.
  * `root-password` sets the named demo copies' roots to the password on the standard input and
  * prints no password; `--check` needs no connection. `page <on|off> <in> <out>` writes the UI's `index.html`
  * with the body encoding's meta (or none, off) and needs no connection either; `seal <method> <path> <base> <headers out> <body out>` makes one sealed call to an app's address, as a page does (`ridge-seal.ts`). `remake` makes and fills the six copies on a
@@ -536,37 +534,6 @@ export async function runRidge(
       return 0;
     }
 
-    if (command === 'seed') {
-      const reports = await applyAll(
-        client(),
-        vietnamToday((io.now ?? Date.now)()),
-        io.out,
-        undefined,
-        MAX_DAYS_PER_RUN,
-      );
-      const count = (status: (typeof reports)[number]['status']) =>
-        reports.filter((report) => report.status === status).length;
-      const days = reports.reduce((sum, report) => sum + report.days.length, 0);
-      // Only a copy that ended ok is behind: a refused one can carry a count too (the ledger moved under
-      // the run after the days were counted), and it is named in the error below, not subtracted from ok.
-      const behind = reports.filter((report) => report.status === 'ok' && report.remaining > 0);
-      // Ends green, and says so where a person reading the log looks: before the summary line.
-      if (behind.length > 0) {
-        const most = Math.max(...behind.map((report) => report.remaining));
-        io.out(
-          `seed: STILL BEHIND, ${behind.length} copies have days left (${behind.map((r) => `${r.code} ${r.remaining}`).join(', ')}); this run applied ${MAX_DAYS_PER_RUN} days at most a copy, run it again to go on: ${Math.ceil(most / MAX_DAYS_PER_RUN)} more runs`,
-        );
-      }
-      io.out(
-        `seed: ${reports.length} copies mapped, ${count('ok') - behind.length} up to date, ${count('missing')} not on this service, ${days} days applied`,
-      );
-      const stopped = reports.filter((r) => r.status === 'refused');
-      if (stopped.length > 0) {
-        throw new Error(`left as they were, see above: ${stopped.map((r) => r.code).join(', ')}`);
-      }
-      return 0;
-    }
-
     if (command === 'copy-company') {
       // The code as the product takes it, as --check and drill-record read it: Demo-A is demo-a.
       const code = normaliseClientCode(rest[0] ?? '');
@@ -596,8 +563,8 @@ export async function runRidge(
         throw new Refused(
           `the source's line for ${code} is moving to another box: nothing was written`,
         );
-      // The copy reads the source's home box alone: a line naming another is refused by name, as the
-      // seed refuses one, before anything is written.
+      // The copy reads the source's home box alone: a line naming another is refused by name, before
+      // anything is written.
       if (box !== HOME_BOX)
         throw new Refused(`the source's line for ${code} names box ${box}: nothing was written`);
       // A target remade since the moment restored names the code under another id: the records would go under an

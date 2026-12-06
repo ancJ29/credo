@@ -314,6 +314,24 @@ describe('PageHeader', () => {
       expect(screen.getByText('EMP-0002').parentElement?.textContent).toBe('EMP-0002');
     });
 
+    it('a record named by its number has no code: its line is its words alone, no code face and no dot, and its chip stands beside the title', () => {
+      drawn({
+        title: 'Đơn hàng DH-00015',
+        status: 'draft',
+        lead: undefined,
+        card: card({ code: undefined, words: 'Anh Tuấn', values: undefined, edit: undefined }),
+      });
+
+      const line = screen.getByText('Anh Tuấn');
+      expect(line.textContent).toBe('Anh Tuấn');
+      expect(line.querySelector('[style*="font-family"]')).toBeNull();
+      expect(line.parentElement?.textContent).not.toContain('·');
+      const title = screen.getByRole('heading', { name: 'Đơn hàng DH-00015' });
+      expect(document.querySelector('[data-status="draft"]')!.parentElement).toBe(
+        title.parentElement,
+      );
+    });
+
     it('is not drawn from 768: the way back is a link above the title, as without a card', () => {
       draw(
         <PageHeader
