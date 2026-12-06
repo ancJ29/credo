@@ -2718,7 +2718,7 @@ export const ENTRIES: Entry[] = [
   {
     group: 'Organisms',
     name: 'PageHeader',
-    kind: 'Headers',
+    kind: 'Headings',
     description:
       "A page's heading, with what acts on the page beside it. A record's status is a chip beside the title, and a subtitle the line under it, dimmed and close to it; a record's picture (`lead`) stands before the title and its tags (`tags`) after it, before the chip. The title, its tags, its chip and its line are one block and the acts another, which wraps under the whole block where the width runs out, so a wrap never splits the title from its line. On a phone the acts are one row below the block (or, given `actsBeside`, beside the title where the words fit whole, and under it only where they do not), and a record's picture stays at the left of its words. Given `back` and `card` (a record's), a phone draws the title row (the way back named by `card.parent`, at its end the brand's pencil, or its cancel while editing) over the lead block: the picture, the title, the chip of a status other than active, and the line of words, the code in the code face and the badges below (a record named by its number has no code, and its line is its words alone); the other forms are as before.",
     props:

@@ -62,7 +62,7 @@ and a lost box loses it ([the activity log](activity-log.md), its home).
 **The browser keeps copies too.** A signed-in browser keeps the company's staff, customers and products between visits
 in IndexedDB (sealed on a deployed page) and refreshes a list when its tag moves: the list tag is c-storage's
 per-prefix mark, renewed by every write under the prefix (`list_tags`; the BFF reads it for the copies in
-`bff/src/records/copies.ts`). [The UI's memo](memo/ui.md#on-a-production-page-every-call-goes-through-the-tunnel-and-the-copies-are-kept-sealed)
+`bff/src/records/copies.ts`). [The UI's memo](memo/ui.md#every-deployed-page-sends-its-calls-through-the-tunnel-and-the-copies-are-kept-sealed)
 is the copies' home.
 
 **What a tenant is — and where it is not.** A client is a tenant, its records sit under its minted
@@ -110,7 +110,7 @@ the last time the app read who the person is — is
 The parts of this that a session reads while changing the code, and that are not a promise, follow.
 
 **What was measured about the actor, which the memo's claim rests on.** That no record says who
-changed it is [the BFF's memo](memo/bff.md#no-record-says-who-changed-it); the measurement behind it
+changed it is [the BFF's memo](memo/bff.md#no-customer-product-person-order-or-settings-record-says-who-changed-it); the measurement behind it
 is here. There is no `request.user` anywhere in `bff/src/` (zero hits, against a control that hits:
 `request.tenantId`). The record itself carries no actor; the actor of every change is in its activity entry, which a
 route declares (`bff/src/audit.ts`'s `declare` and `personOf`) and the `onSend` hook in `bff/src/app.ts`'s `buildApp`
@@ -123,7 +123,6 @@ one; a per-service `x-access-key`, stored only as a SHA-256 and compared in cons
 `services/c-storage/internal/server/server.go` puts `POST /api/services/register` and `/rekey` behind it;
 `services/c-storage/internal/server/handlers.go`'s `func (s *Server) rekeyService(` keeps the records and refuses the old
 key; the header names are `services/c-storage/internal/auth/auth.go`'s `InternalHeader` and `SuperAdminHeader`,
-
 [`Server.Handler` in `services/c-storage/internal/server/server.go`](../services/c-storage/internal/server/server.go),
 [`Store.Admits` in `services/c-storage/internal/store/store.go`](../services/c-storage/internal/store/store.go)). **The BFF never holds
 the super-admin key** — registering and re-keying are the stack's own steps, run by a script
@@ -313,8 +312,8 @@ points here for this and does not word it again.
   `KEPT_CODES`). The domain is the stack's `Domain` setting, never in git.
 - **A tenant whose contract needs its keys or its code apart** takes a stack of its own from
   `ops/env.yml` as it is, and the rest stay pooled.
-- **The audit store is one log for every box.** `bff/src/env.ts`'s `auditShape` takes one `AUDIT_URL`, and the log is
-  installed on the home box alone (`ops/release.sh`'s activity-log half runs where `BOX_WANTED` is `home`); nothing reads a
+- **The audit store is one log for every box.** `bff/src/env.ts`'s `auditShape` takes one `AUDIT_URL`, and the release
+  installs a log on every box, but the back end is handed the home box's alone (`ops/lib.sh`'s `audit_read`, run by `ops/app.sh`); nothing reads a
   company's line to pick a log. **Not built:** one store a group, the fit being the group's own box beside storage, which
   is still the nano's unmeasured memory
   ([the activity log](activity-log.md#where-it-runs-the-box-beside-c-storage-its-fit-unmeasured)).
@@ -343,13 +342,13 @@ terminal, never by CI (its header's "Never by CI"). `ops/destroy.sh` deletes rid
 after the human types the environment's name (`ops/remake.sh` brings it back); that too is the human's, never CI's.
 A change set that removes or replaces anything is **refused by default** and needs the human to name the logical id,
 because a replacement leaves the old box, kept, with the only records and brings up a new one with an empty database,
-which the next deploy points the app at: a push that deploys before a reseed points the app at an empty store
+which the next deploy points the app at: a push that deploys before the records are put back points the app at an empty store
 (`ops/unsafe-changes.jq`, whose `select(.Action == "Remove"` line is the test, and the `unsafe=$(jq` line of
 [`ops/stack.sh`](../ops/stack.sh)). Templates are read from `origin/main`, not the working copy
 (`ops/stack.sh`'s `origin/main:ops/`). There is no CDK, SAM or Terraform anywhere.
 
 **What CI does.** [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) holds fifteen jobs: five
-gate jobs that run on a push or pull request changing code, ops or the workflows (`on.push.paths`: a docs-only push runs
+gate jobs that run on a push or pull request changing code, ops or `ci.yml` itself (`on.push.paths`: a docs-only push runs
 none) — `check` (`make check` in c-storage), `audit` (the activity log's `make check`),
 `e2e` (its Bruno collection against the built binary), `app` (waits on seven package jobs, `app-bff` to `app-walk`, each one package's `pnpm check`; the scripts package's job waits on its two shard jobs, `scripts-shard` and `scripts-stages`) and
 `ops` (ShellCheck at a pinned SHA-256 plus cfn-lint over the three templates, then the guards, `ops/test.sh`, and three
