@@ -1,0 +1,147 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it } from 'vitest';
+import { DEMO_CODE, DEMO_CONFIG } from '@credo/shared/demo';
+import { openApp } from '../../../tests/open';
+import { ApiError } from '../../api';
+import { DICTIONARIES, LANGUAGE_NAMES } from '../../i18n';
+
+const words = DICTIONARIES.en;
+const NAME = 'Minh Phát';
+const BRANDING = `/operator/clients/${DEMO_CODE}/branding`;
+const LANGUAGES = `/operator/clients/${DEMO_CODE}/languages`;
+const open = (path = BRANDING, options: Parameters<typeof openApp>[1] = {}) =>
+  openApp(path, { operator: true, ...options });
+const user = userEvent.setup({ delay: null });
+const starting = (word: string) => new RegExp(`^${word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`);
+const nameField = async () =>
+  await screen.findByLabelText<HTMLInputElement>(starting(words.settings.name));
+const save = () => userEvent.click(screen.getByRole('button', { name: words.settings.save }));
+
+describe('a client’s Branding, set by the operator in its root’s place', () => {
+  it('names the client in its title, says it is the root’s page saved in its place, leads back to the client’s page, and draws the client’s stored settings', async () => {
+    open();
+
+    expect(
+      await screen.findByRole('heading', {
+        level: 2,
+        name: words.operator.brandingTitle.replace('{{name}}', NAME),
+      }),
+    ).toBeTruthy();
+    expect(screen.getByText(words.operator.asRootIntro.replace('{{name}}', NAME))).toBeTruthy();
+    expect(
+      screen
+        .getAllByRole('link', { name: NAME })
+        .filter((one) => !one.hasAttribute('aria-current'))
+        .map((one) => one.getAttribute('href')),
+    ).toEqual([`/operator/clients/${DEMO_CODE}`]);
+    expect((await nameField()).value).toBe(DEMO_CONFIG.name);
+  });
+
+  it('brings the save bar naming a change, and Save sends the client’s settings with this group’s fields changed over the version read; saved, “Saved” stands by the title', async () => {
+    const { api } = open();
+    const field = await nameField();
+    const read = (await api.getClientSettings.mock.results[0]?.value) as { version: string };
+
+    await user.type(field, ' Mới');
+    await save();
+
+    await waitFor(() => expect(api.setClientSettings).toHaveBeenCalledOnce());
+    expect(api.setClientSettings).toHaveBeenCalledWith(DEMO_CODE, {
+      config: { ...DEMO_CONFIG, name: `${NAME} Mới` },
+      version: read.version,
+    });
+    expect(await screen.findByRole('status')).toBeTruthy();
+    expect(screen.getByText(words.settings.savedMark)).toBeTruthy();
+  });
+
+  it('says a save over newer settings is refused, and its reload shows the newer', async () => {
+    const { api } = open(BRANDING, { cue: 'setClientSettings:409' });
+    await user.type(await nameField(), ' Mới');
+
+    await save();
+
+    expect(await screen.findByText(words.settings.conflict)).toBeTruthy();
+    api.getClientSettings.mockImplementationOnce(async () => ({
+      config: { ...DEMO_CONFIG, name: 'Newer' },
+      version: 'v9',
+      pictures: (await api.getClientSettings(DEMO_CODE)).pictures,
+    }));
+    await userEvent.click(screen.getByRole('button', { name: words.settings.conflictReload }));
+    await waitFor(async () => expect((await nameField()).value).toBe('Newer'));
+  });
+
+  it('says a failure and keeps what was typed, a 400 that it is refused, and a 401 opens the prompt', async () => {
+    const { api } = open();
+    const field = await nameField();
+    await user.type(field, ' Mới');
+
+    api.setClientSettings.mockRejectedValueOnce(new ApiError(503));
+    await save();
+    expect(await screen.findByText(words.settings.saveFailed)).toBeTruthy();
+    expect(field.value).toBe(`${NAME} Mới`);
+
+    api.setClientSettings.mockRejectedValueOnce(new ApiError(400));
+    await save();
+    expect(await screen.findByText(words.settings.saveRefused)).toBeTruthy();
+
+    api.setClientSettings.mockRejectedValueOnce(new ApiError(401));
+    await save();
+    expect(await screen.findByRole('dialog', { name: words.passkey.endedTitle })).toBeTruthy();
+  });
+
+  it('saves a logo at once through the operator’s call, and the tile says it is saved', async () => {
+    const { api } = open();
+    const logo = (await screen.findByText(words.settings.logoOnColour, { selector: 'p' }))
+      .parentElement!;
+    const content = '<svg xmlns="http://www.w3.org/2000/svg"/>';
+    const file = new File([content], 'light.svg', { type: 'image/svg+xml' });
+
+    await userEvent.upload(logo.querySelector<HTMLInputElement>('input[type="file"]')!, file);
+
+    expect((await within(logo).findByRole('status')).textContent).toBe(words.settings.saved);
+    expect(api.setClientPicture).toHaveBeenCalledWith(
+      DEMO_CODE,
+      'logo-on-colour',
+      `data:image/svg+xml;base64,${btoa(content)}`,
+      null,
+      undefined,
+    );
+    expect(api.setClientSettings).not.toHaveBeenCalled();
+  });
+});
+
+describe('a client’s Languages, set by the operator in its root’s place', () => {
+  it('saves the languages and the default the same way', async () => {
+    const { api } = open(LANGUAGES);
+    expect(
+      await screen.findByRole('heading', {
+        level: 2,
+        name: words.operator.languagesTitle.replace('{{name}}', NAME),
+      }),
+    ).toBeTruthy();
+
+    await userEvent.click(
+      await screen.findByRole('checkbox', { name: starting(LANGUAGE_NAMES.en) }),
+    );
+    await save();
+
+    await waitFor(() => expect(api.setClientSettings).toHaveBeenCalledOnce());
+    expect(api.setClientSettings.mock.calls[0]?.[1].config).toEqual({
+      ...DEMO_CONFIG,
+      languages: ['vi'],
+    });
+    expect(await screen.findByText(words.settings.savedMark)).toBeTruthy();
+  });
+});
+
+describe('a code that is no client', () => {
+  it('is said so, with the way back', async () => {
+    openApp('/operator/clients/nobody/branding', { operator: true });
+
+    expect(await screen.findByText(words.operator.rootUnknown)).toBeTruthy();
+    expect(screen.getByRole('link', { name: words.operator.back }).getAttribute('href')).toBe(
+      '/operator/clients',
+    );
+  });
+});

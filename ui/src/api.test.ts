@@ -279,6 +279,45 @@ describe('the API client', () => {
     expect(headersOf(calls[0]).get('x-auth-id')).toBe('device-0001.operator');
   });
 
+  it('A client’s picture is saved over the tag read at the client’s route, with the phone icon’s small size; a 409 holds the settings now, and a failure throws its status', async () => {
+    const { calls, api } = fake(
+      json(doc),
+      json(doc),
+      json({ error: 'Conflict', current: doc }, 409),
+      json({ error: 'Conflict', current: null }, 409),
+      json({}, 400),
+    );
+
+    expect(
+      await api.setClientPicture('binh-an', 'logo', 'data:image/png;base64,AAAA', null),
+    ).toMatchObject({ kind: 'saved', doc: { config, version: doc.version } });
+    await api.setClientPicture(
+      'binh-an',
+      'app-icon',
+      'data:image/png;base64,AAAA',
+      'q1',
+      'data:image/png;base64,BBBB',
+    );
+    expect(calls[0]?.path).toBe('/api/operator/clients/binh-an/pictures/logo');
+    expect(calls[0]?.init.method).toBe('PUT');
+    expect(calls[0]?.init.body).toBe('{"picture":"data:image/png;base64,AAAA","version":null}');
+    expect(headersOf(calls[0]).has('x-client-code')).toBe(false);
+    expect(calls[1]?.init.body).toBe(
+      '{"picture":"data:image/png;base64,AAAA","version":"q1","small":"data:image/png;base64,BBBB"}',
+    );
+    expect(await api.setClientPicture('binh-an', 'logo', null, 'old')).toMatchObject({
+      kind: 'conflict',
+      doc: { config, version: doc.version },
+    });
+    expect(await api.setClientPicture('binh-an', 'logo', null, 'old')).toEqual({
+      kind: 'conflict',
+      doc: null,
+    });
+    await expect(api.setClientPicture('binh-an', 'logo', null, null)).rejects.toMatchObject({
+      status: 400,
+    });
+  });
+
   it('A client’s settings are saved over the version read at the client’s route; a 409 is a result holding the settings now, and a 409 without them, a refusal or a wrong shape is an error', async () => {
     const next = { ...config, name: 'Hoa Sen Mới' };
     const { calls, api } = fake(
@@ -1937,12 +1976,13 @@ describe('the API client’s time limit', () => {
       api.importProducts([]),
       api.savePhoto('e1', {} as never),
       api.savePicture('logo', null, null),
+      api.setClientPicture('binh-an', 'logo', null, null),
     ].map((one) => one.catch((error: unknown) => error));
 
     end();
 
     expect((await Promise.all(calls)).every((one) => one instanceof ApiError)).toBe(true);
-    expect(ask).toEqual(Array(5).fill(CALL_WAIT_MS));
+    expect(ask).toEqual(Array(6).fill(CALL_WAIT_MS));
     restore();
   });
 });

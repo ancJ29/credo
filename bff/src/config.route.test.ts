@@ -7,6 +7,7 @@ import {
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { type RunningCStorage, startCStorage } from '../tests/c-storage';
 import { personCalls, staffTenant } from '../tests/staff';
+import { recordingActivity } from '../tests/audit';
 import { signIn, tenantWithRoot, withAuth } from '../tests/tenant';
 
 let cs: RunningCStorage;
@@ -379,5 +380,32 @@ describe('The root types a formatted name and a description, which every screen 
       stored?.tag ?? null,
     );
     expect(longest.statusCode).toBe(200);
+  });
+});
+
+describe('The company’s own settings save is logged with the settings before and after', () => {
+  it('logs the settings before and after, never the version or the pictures', async () => {
+    const recorded = recordingActivity();
+    const t = await tenantWithRoot(cs, { activity: recorded.client });
+    const { body } = await signIn(t.app);
+    const save = (config: unknown, version: string | null) =>
+      t.app.inject({
+        method: 'PUT',
+        url: '/api/config',
+        headers: withAuth(body.authId),
+        payload: { config, version },
+      });
+    const first = configDocSchema.parse((await save(company, null)).json());
+    const start = recorded.entries.length;
+
+    await save({ ...company, name: 'Renamed' }, first.version);
+
+    const entry = recorded.entries.slice(start).find((one) => one.action === 'config.save');
+    expect(entry?.memo).toMatchObject({
+      outcome: 'saved',
+      before: company,
+      after: { ...company, name: 'Renamed' },
+    });
+    expect(JSON.stringify(entry)).not.toContain(first.version);
   });
 });

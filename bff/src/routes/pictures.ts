@@ -36,6 +36,43 @@ const POLICY = "default-src 'none'; style-src 'unsafe-inline'; sandbox";
 /** A year, at the tag the picture is at: a new picture is a new address. */
 const FOR_A_YEAR = 'public, max-age=31536000, immutable';
 
+/**
+ * One picture's save or removal, the steps after the caller's check, for the company's own route
+ * and the operator's: the kind (404 if unknown), the body (400), the picture's own check (an icon
+ * is a PNG of its kind's side, the phone-app icon with its smaller size beside it; a size beside
+ * a removal is refused), then one write or removal over the tag read; a tag that has moved is a
+ * 409 holding the settings as they are now, and nothing is written.
+ */
+export async function writePicture(
+  storage: TenantStorage,
+  code: string,
+  kindParam: string | undefined,
+  rawBody: unknown,
+  readConfig: PictureDeps['readConfig'],
+) {
+  const kind = pictureKindSchema.safeParse(kindParam);
+  if (!kind.success) throw new HttpError(404, 'Not found');
+  const body = parse(savePictureRequestSchema, rawBody);
+  if (
+    body.picture === null
+      ? body.small !== undefined
+      : !pictureIsValid(kind.data, body.picture, body.small)
+  )
+    throw new HttpError(400, 'Bad request');
+  const key = recordKeys.tenant(storage.tenantId).picture(kind.data);
+  const moved =
+    body.picture !== null
+      ? (await storage.putRecord(
+          key,
+          { picture: body.picture, ...(body.small === undefined ? {} : { small: body.small }) },
+          body.version,
+        )) === 'moved'
+      : body.version === null
+        ? (await storage.getRecord(key)) !== null
+        : (await storage.removeRecord(key, body.version)) === 'moved';
+  if (moved) throw new HttpError(409, 'Conflict', { current: await readConfig(storage, code) });
+}
+
 /** The company's pictures: the bytes at an address that names the company and needs no sign-in (the
  * card shows the logo before one, and an `img` sends no header), and the save, by whoever holds
  * the settings right, at the person's choice. */
@@ -89,31 +126,8 @@ export function registerPictureRoutes(app: FastifyInstance, deps: PictureDeps) {
       // The act alone: a picture's bytes are never in the memo.
       const entry = declare(request, personOf(who), paramsOf(request).kind);
       mustCan(who, 'settings.canEdit');
-      const kind = pictureKindSchema.safeParse(paramsOf(request).kind);
-      if (!kind.success) throw new HttpError(404, 'Not found');
-      const body = parse(savePictureRequestSchema, request.body);
-      // An icon is a PNG of its kind's side, the phone-app icon with its smaller size beside it.
-      if (
-        body.picture === null
-          ? body.small !== undefined
-          : !pictureIsValid(kind.data, body.picture, body.small)
-      )
-        throw new HttpError(400, 'Bad request');
       const code = request.headers[CLIENT_HEADER] as string;
-      const key = recordKeys.tenant(request.tenantId).picture(kind.data);
-      const moved =
-        body.picture !== null
-          ? (await request.storage.putRecord(
-              key,
-              { picture: body.picture, ...(body.small === undefined ? {} : { small: body.small }) },
-              body.version,
-            )) === 'moved'
-          : body.version === null
-            ? (await request.storage.getRecord(key)) !== null
-            : (await request.storage.removeRecord(key, body.version)) === 'moved';
-      if (moved) {
-        throw new HttpError(409, 'Conflict', { current: await readConfig(request.storage, code) });
-      }
+      await writePicture(request.storage, code, paramsOf(request).kind, request.body, readConfig);
       entry.saved(null, null);
       const doc = await readConfig(request.storage, code);
       if (!doc) throw new HttpError(404, 'Not set up');

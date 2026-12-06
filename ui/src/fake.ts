@@ -147,6 +147,7 @@ import {
   type PhotoAddressResult,
   type OrderResult,
   type SaveClientSignInMethodsResult,
+  type PictureResult,
   type SaveClientSettingsResult,
   type SaveStaffSwitchesResult,
 } from './api';
@@ -1412,6 +1413,34 @@ export function createFakeApi({
           kind: 'conflict',
           current: structuredClone(settingsOf(code)),
         }),
+      ),
+
+    setClientPicture: (code, kind, picture, readAt) =>
+      call(
+        'setClientPicture',
+        (): PictureResult => {
+          if (!device.operatorAuthId()) throw signedOut();
+          const current = settingsOf(code);
+          if ((current.pictures[kind]?.version || null) !== readAt) {
+            return { kind: 'conflict', doc: structuredClone(current) };
+          }
+          if (code === DEMO_CODE) {
+            // The demo company's app wears it.
+            held[kind] = { picture, tick: held[kind].tick + 1 };
+            return { kind: 'saved', doc: docNow() };
+          }
+          const tick = Number(current.pictures[kind]?.version.slice(1) || 0) + 1;
+          const view =
+            picture !== null
+              ? { address: picture, version: `q${tick}` }
+              : isIconKind(kind)
+                ? { ...docNow().pictures[kind]!, version: '' }
+                : null;
+          const kept = { ...current, pictures: { ...current.pictures, [kind]: view } };
+          otherSettings.set(code, kept);
+          return { kind: 'saved', doc: structuredClone(kept) };
+        },
+        (): PictureResult => ({ kind: 'conflict', doc: structuredClone(settingsOf(code)) }),
       ),
 
     saveStaffSetup: (next, readAt) =>

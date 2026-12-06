@@ -3,7 +3,7 @@ import { screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { openApp } from '../../../tests/open';
 import { ApiError } from '../../api';
-import { DICTIONARIES } from '../../i18n';
+import { DICTIONARIES, LANGUAGE_NAMES } from '../../i18n';
 
 const words = DICTIONARIES.en;
 const PATH = `/operator/clients/${DEMO_CODE}`;
@@ -16,7 +16,7 @@ const card = async (name: string) =>
   (await screen.findByText(name, { selector: 'p' })).closest('a') as HTMLAnchorElement;
 
 describe('one company’s settings, for the operator', () => {
-  it('names the company and its code over the intro that says its brand and languages may also be imported from a settings file, with the way back above', async () => {
+  it('names the company and its code over the intro that says its brand and languages can be set there in its root’s place, with the way back above', async () => {
     open();
 
     expect(
@@ -34,7 +34,7 @@ describe('one company’s settings, for the operator', () => {
     ).toBe('/operator/clients');
   });
 
-  it('draws five headings in order, “Brand and languages” first, and six cards, the settings file’s first, each linking to its page', async () => {
+  it('draws five headings in order, “Brand and languages” first holding Branding, Languages and the settings file, and eight cards, each linking to its page', async () => {
     open();
     await card(words.operator.methodsButton);
 
@@ -47,6 +47,8 @@ describe('one company’s settings, for the operator', () => {
     ]);
     const base = `/operator/clients/${DEMO_CODE}`;
     for (const [name, purpose, path] of [
+      [words.settings.group.branding.name, words.operator.brandingPurpose, 'branding'],
+      [words.settings.group.languages.name, words.operator.languagesPurpose, 'languages'],
       [words.operator.settingsFile, words.operator.settingsFilePurpose, 'settings-file'],
       [words.operator.methodsButton, words.operator.methodsPurpose, 'sign-in-methods'],
       [words.operator.rootPassword, words.operator.rootPurpose, 'root-password'],
@@ -58,6 +60,21 @@ describe('one company’s settings, for the operator', () => {
       expect(link.getAttribute('href')).toBe(`${base}/${path}`);
       expect(within(link).getByText(purpose)).toBeTruthy();
     }
+  });
+
+  it('says on the brand’s card the company’s name and colour beside the colour’s dot, and on the languages’ card the languages with the default', async () => {
+    open();
+
+    const branding = await card(words.settings.group.branding.name);
+    expect(branding.textContent).toContain(
+      words.settings.summaryBranding.replace('{{name}}', NAME).replace('{{colour}}', '#2f7d6d'),
+    );
+    expect(branding.querySelector<HTMLElement>('span[aria-hidden]')?.style.background).toBe(
+      'rgb(47, 125, 109)',
+    );
+    expect((await card(words.settings.group.languages.name)).textContent).toContain(
+      `${words.settings.summaryDefault.replace('{{name}}', LANGUAGE_NAMES.vi)}, ${LANGUAGE_NAMES.en}`,
+    );
   });
 
   it('says on each card what is set now: the methods on, the items on, the server', async () => {
@@ -134,6 +151,7 @@ describe('one company’s settings, for the operator', () => {
       override: (api) => {
         api.getClientSignInMethods.mockRejectedValue(new ApiError(503));
         api.getStaffSwitches.mockRejectedValue(new ApiError(503));
+        api.getClientSettings.mockRejectedValue(new ApiError(503));
       },
     });
 
@@ -144,6 +162,14 @@ describe('one company’s settings, for the operator', () => {
     expect(methods.getAttribute('href')).toBe(`${PATH}/sign-in-methods`);
     expect((await card(words.operator.staffSwitches)).textContent).toBe(
       `${words.operator.staffSwitches}${words.operator.switchesPurpose}`,
+    );
+    const branding = await card(words.settings.group.branding.name);
+    expect(branding.textContent).toBe(
+      `${words.settings.group.branding.name}${words.operator.brandingPurpose}`,
+    );
+    expect(branding.querySelector('span[aria-hidden][style]')).toBeNull();
+    expect((await card(words.settings.group.languages.name)).textContent).toBe(
+      `${words.settings.group.languages.name}${words.operator.languagesPurpose}`,
     );
   });
 
