@@ -94,7 +94,7 @@ function rememberLanguage(language: Language) {
   }
 }
 
-/** The address's keys: the colour theme by its palette's name, the sample language by its code. A key at its default is left out. */
+/** The address's keys: the colour theme by its palette's name, the sample language by its code. Both are always written. */
 const THEME_KEY = 'theme';
 const LANGUAGE_KEY = 'language';
 
@@ -466,9 +466,11 @@ export function Gallery({
   const [detailsShown, setDetailsShown] = useState(false);
   // The folds closed, by group, or by group and kind: kept here, outside the list a hide unmounts.
   const [folded, setFolded] = useState<ReadonlySet<string>>(rememberedFolds);
+  const holdsOpen = (key: string) =>
+    entry !== undefined && (key === entry.group || key === `${entry.group}/${entry.kind}`);
   const fold = (key: string) => ({
-    // While words are typed every match shows, whatever the folds.
-    open: searching || !folded.has(key),
+    // While words are typed every match shows, whatever the folds; the group and kind holding the open part never fold shut.
+    open: searching || holdsOpen(key) || !folded.has(key),
     onToggle: () =>
       setFolded((was) => {
         const next = new Set(was);
@@ -492,26 +494,35 @@ export function Gallery({
   // The address is read first, then the browser's memory.
   const colour = themeIn(params) ?? savedColour;
   const language = languageIn(params) ?? savedLanguage;
-  // One key of the address written, or left out where it is at its default; Back does not walk through picks.
-  const write = (key: string, value: string | undefined) => {
+  // Both keys written with what is shown, defaults included; a replace, so Back does not walk through picks.
+  const write = (shown: { colour: string; language: Language }) => {
     const next = new URLSearchParams(search);
-    if (value === undefined) next.delete(key);
-    else next.set(key, value);
+    next.set(LANGUAGE_KEY, shown.language);
+    THEMES.filter(({ value }) => value === shown.colour).forEach(({ key }) =>
+      next.set(THEME_KEY, key),
+    );
     const text = next.toString();
-    void navigate({ pathname, search: text === '' ? '' : `?${text}`, hash }, { replace: true });
+    if (text !== params.toString()) {
+      void navigate({ pathname, search: `?${text}`, hash }, { replace: true });
+    }
   };
+  // An address always names the language and colours on screen: on open, a bare or half-written one is completed.
+  useEffect(() => {
+    write({ colour, language });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- write reads this render's address.
+  }, [colour, language, search]);
   // The picker offers only these, so the one that matches is the pick.
   const choose = (next: string) =>
-    THEMES.filter(({ value }) => value === next).forEach(({ value, key }) => {
+    THEMES.filter(({ value }) => value === next).forEach(({ value }) => {
       setSavedColour(value);
       remember(value);
-      write(THEME_KEY, value === APP_COLOUR ? undefined : key);
+      write({ colour: value, language });
     });
   const chooseLanguage = (next: string) =>
     LANGUAGES.filter((each) => each === next).forEach((picked) => {
       setSavedLanguage(picked);
       rememberLanguage(picked);
-      write(LANGUAGE_KEY, picked === 'vi' ? undefined : picked);
+      write({ colour, language: picked });
     });
   const link = (part: Entry) => (
     <Fragment key={part.name}>

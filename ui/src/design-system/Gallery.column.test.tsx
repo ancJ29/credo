@@ -1,4 +1,4 @@
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -19,6 +19,63 @@ function column(group: string, name: string) {
     </MemoryRouter>,
   );
   return within(screen.getByRole('complementary', { name: 'About this part' }));
+}
+
+type Fiber = { type: unknown; return: Fiber | null; _debugOwner?: Fiber | null };
+
+/** A component's name, by function or display name, memo and forwardRef looked through. */
+function nameOf(fiber: Fiber | null | undefined): string | undefined {
+  const type = fiber?.type as
+    | { displayName?: string; name?: string; type?: unknown; render?: unknown }
+    | string
+    | null
+    | undefined;
+  if (type === null || type === undefined || typeof type === 'string') return undefined;
+  const inner = (type.type ?? type.render ?? type) as { displayName?: string; name?: string };
+  return type.displayName ?? inner.displayName ?? inner.name;
+}
+
+/** The rendered node's React fibers, from the node up to the root. */
+function fibersAbove(node: Element): Fiber[] {
+  const key = Object.keys(node).find((each) => each.startsWith('__reactFiber$'));
+  const found: Fiber[] = [];
+  let fiber = key === undefined ? null : (node as unknown as Record<string, Fiber>)[key];
+  while (fiber !== null) {
+    found.push(fiber);
+    fiber = fiber.return;
+  }
+  return found;
+}
+
+function partsDrawn(partNames: ReadonlySet<string>): Set<string> {
+  for (const frame of screen.queryAllByTitle<HTMLIFrameElement>(/ width$/)) {
+    act(() => {
+      fireEvent.load(frame);
+    });
+  }
+  // The open part's own pictures: the list beside them is the gallery's, and draws its own Fold.
+  const stage = screen.getByRole('article');
+  const roots = [
+    stage,
+    ...[...stage.querySelectorAll('iframe')].map((frame) => frame.contentDocument!.body),
+  ];
+  const drawn = new Set<string>();
+  for (const root of roots) {
+    for (const node of root.querySelectorAll('*')) {
+      for (const fiber of fibersAbove(node)) {
+        const name = nameOf(fiber);
+        // A part a page draws is made by the page's own code; one made inside another part is that part's.
+        if (
+          name !== undefined &&
+          partNames.has(name) &&
+          !partNames.has(nameOf(fiber._debugOwner) ?? '')
+        ) {
+          drawn.add(name);
+        }
+      }
+    }
+  }
+  return drawn;
 }
 
 const heads = (side: ReturnType<typeof column>) =>
@@ -56,6 +113,28 @@ describe('Gallery, the right column as a part’s page', () => {
     }
   });
 
+  it('every part a kind of page, or the page base, draws in any of its pictures is in its “Drawn from”', () => {
+    const pages = ENTRIES.filter(
+      ({ kind, name }) => kind === KIND_OF_PAGE || name === 'The page base',
+    );
+    const partNames = new Set(
+      ENTRIES.filter(({ group, kind, name }) => {
+        const isPage = kind === KIND_OF_PAGE || name === 'The page base';
+        return !isPage && group !== 'Start here' && group !== 'Foundations';
+      }).map(({ name }) => name),
+    );
+    const missing: Record<string, string[]> = {};
+    for (const page of pages) {
+      column(page.group, page.name);
+      const drawn = partsDrawn(partNames);
+      expect(drawn.size, page.name).toBeGreaterThan(0);
+      missing[page.name] = [...drawn].filter((name) => !page.drawnFrom!.includes(name)).sort();
+      cleanup();
+    }
+    // Each page, and the parts it draws that its “Drawn from” leaves out.
+    expect(missing).toEqual(Object.fromEntries(pages.map(({ name }) => [name, []])));
+  });
+
   it('a page’s right column has “Drawn from”, each name a link to its entry, and no “Props”', async () => {
     const side = column('Pages', 'The list page');
     expect(heads(side)).toContain('Drawn from');
@@ -64,7 +143,7 @@ describe('Gallery, the right column as a part’s page', () => {
     for (const name of list.drawnFrom!) {
       const part = ENTRIES.find((entry) => entry.name === name)!;
       expect(side.getByRole('link', { name }).getAttribute('href'), name).toBe(
-        `${BASE}/${slugOf(part.group)}/${slugOf(part.name)}`,
+        `${BASE}/${slugOf(part.group)}/${slugOf(part.name)}?language=vi&theme=steel`,
       );
     }
     await user.click(side.getByRole('link', { name: 'TitleRow' }));

@@ -4,6 +4,7 @@ import { MemoryRouter, useLocation, useNavigate } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ENTRIES, slugOf } from './entries';
 import { Gallery } from './Gallery';
+import { PALETTES } from './palettes';
 import { RecordPageStates } from './Pages';
 
 const BASE = '/48b74d079/gallery';
@@ -50,7 +51,7 @@ describe('Gallery, a link opens what you see', () => {
   it('each picture’s name links to its part with the picture after the #, and every picture of a part has its own slug', () => {
     open(RECORD);
     const link = part().getByRole('link', { name: 'Locked on a phone' });
-    expect(link.getAttribute('href')).toBe(`${RECORD}#locked-on-a-phone`);
+    expect(link.getAttribute('href')).toBe(`${RECORD}?language=vi&theme=steel#locked-on-a-phone`);
     expect(link.closest('figcaption')).not.toBeNull();
     for (const { name, states } of ENTRIES) {
       const slugs = states.map((state) => slugOf(state.name));
@@ -79,7 +80,7 @@ describe('Gallery, a link opens what you see', () => {
   });
 
   it('in “One at a time” an address with a # opens that picture, and a pick writes the # by replace', async () => {
-    open(`${RECORD}#locked-on-a-phone`);
+    open(`${RECORD}?language=vi&theme=steel#locked-on-a-phone`);
     await user.click(about().getByRole('button', { name: 'One at a time' }));
     expect(
       part()
@@ -88,7 +89,7 @@ describe('Gallery, a link opens what you see', () => {
     ).toEqual(['Locked on a phone']);
 
     await user.click(about().getByRole('button', { name: 'On a phone' }));
-    expect(where()).toBe(`${RECORD}#on-a-phone`);
+    expect(where()).toBe(`${RECORD}?language=vi&theme=steel#on-a-phone`);
     expect(
       part()
         .getAllByRole('figure')
@@ -127,9 +128,10 @@ describe('Gallery, a link opens what you see', () => {
     await user.click(about().getByRole('button', { name: 'On a phone' }));
     await user.click(about().getByRole('button', { name: 'Read first' }));
     await choose(languagePicker(), 'English');
-    expect(where()).toBe(`${RECORD}?language=en#read-first`);
+    expect(where()).toBe(`${RECORD}?language=en&theme=steel#read-first`);
     await user.click(screen.getByRole('button', { name: 'Back' }));
-    expect(where()).toBe(`${BASE}/pages/the-page-base`);
+    // The page before was opened bare too, so it carries its keys; Back is one step out.
+    expect(where()).toBe(`${BASE}/pages/the-page-base?language=en&theme=steel`);
   });
 });
 
@@ -152,17 +154,29 @@ describe('Gallery, the language and the colours in the address', () => {
     expect(colourPicker().value).toMatch(/^Steel/);
   });
 
-  it('a pick writes its key by replace, leaves the other, and the default leaves its key out', async () => {
+  it('a pick writes both keys by replace, the defaults too', async () => {
     open(`${DOOR}#login-link`);
+    expect(where()).toBe(`${DOOR}?language=vi&theme=steel#login-link`);
     await choose(languagePicker(), 'English');
-    expect(where()).toBe(`${DOOR}?language=en#login-link`);
+    expect(where()).toBe(`${DOOR}?language=en&theme=steel#login-link`);
     await choose(colourPicker(), 'Emerald');
     expect(where()).toBe(`${DOOR}?language=en&theme=emerald#login-link`);
     await choose(languagePicker(), 'Tiếng Việt');
-    expect(where()).toBe(`${DOOR}?theme=emerald#login-link`);
+    expect(where()).toBe(`${DOOR}?language=vi&theme=emerald#login-link`);
     await choose(colourPicker(), 'Steel · the app’s');
-    expect(where()).toBe(`${DOOR}#login-link`);
+    expect(where()).toBe(`${DOOR}?language=vi&theme=steel#login-link`);
     expect(colourPicker().value).toMatch(/^Steel/);
+  });
+
+  it('a bare address opens with the remembered language and colours written into it', () => {
+    window.localStorage.setItem('credo-gallery-language', 'en');
+    window.localStorage.setItem(
+      'credo-gallery-theme',
+      PALETTES.find(({ name }) => name === 'plum')!.shades[7],
+    );
+    open(`${DOOR}?other=1#login-link`);
+    expect(where()).toBe(`${DOOR}?other=1&language=en&theme=plum#login-link`);
+    expect(languagePicker().value).toBe('English');
   });
 
   it('the keys go with a part link in the side list, a drawn-from link and a picture’s link; no other key does', async () => {
@@ -181,10 +195,12 @@ describe('Gallery, the language and the colours in the address', () => {
     expect(where()).toBe(`${RECORD}?language=en&theme=plum`);
   });
 
-  it('a link with no keys has none', () => {
+  it('a link from a bare address carries both keys, as written on open', () => {
     open(RECORD);
     const nav = within(screen.getByRole('navigation', { name: 'Parts' }));
-    expect(nav.getByRole('link', { name: 'The record page' }).getAttribute('href')).toBe(RECORD);
+    expect(nav.getByRole('link', { name: 'The record page' }).getAttribute('href')).toBe(
+      `${RECORD}?language=vi&theme=steel`,
+    );
   });
 });
 
