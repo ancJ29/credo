@@ -1956,11 +1956,11 @@ describe('Gallery', () => {
 
     it('are two states of the record page, after the person’s six and the order’s two, each on a phone', () => {
       const entry = ENTRIES.find((each) => each.name === 'The record page')!;
-      expect(entry.states.slice(8).map((state) => state.name)).toEqual([
+      expect(entry.states.slice(8, 10).map((state) => state.name)).toEqual([
         'A customer on a phone',
         'A product being edited on a phone',
       ]);
-      expect(entry.states.slice(8).map((state) => 'phone' in state && state.phone)).toEqual([
+      expect(entry.states.slice(8, 10).map((state) => 'phone' in state && state.phone)).toEqual([
         true,
         true,
       ]);
@@ -4386,5 +4386,69 @@ describe('the day sheet on a phone', () => {
       expect(onPhone.getAllByText(label).length).toBeGreaterThan(0);
     }
     expect(onPhone.queryByRole('table')).toBeNull();
+  });
+});
+
+describe('the delivery request on a phone', () => {
+  const stateOf = (name: string, which: string) => {
+    const entry = ENTRIES.find((one) => one.name === name)!;
+    const state = entry.states.find((one) => one.name === which)!;
+    expect('phone' in state && state.phone).toBe(true);
+    render(
+      <MemoryRouter>
+        <CredoMantine colour={CREDO_COLOUR} test>
+          <Part
+            entry={{ ...entry, states: [state] }}
+            picker={null}
+            language="vi"
+            colour={CREDO_COLOUR}
+            test
+          />
+        </CredoMantine>
+      </MemoryRouter>,
+    );
+    const frame = screen.getByTitle<HTMLIFrameElement>(`${which}, at the phone’s width`);
+    atWidth('phone');
+    act(() => {
+      fireEvent.load(frame);
+    });
+    return within(frame.contentDocument!.body);
+  };
+  const words = DICTIONARIES.vi;
+
+  it('draws the office’s request as a card and a register: its title whole over the day, the call, the driver and the order open, the customer and the goods folded, the cancel the red row', () => {
+    const onPhone = stateOf('The record page', 'A delivery request on a phone');
+    expect(
+      onPhone.getByRole('heading', {
+        name: words.orders.requestTitle.replace('{{number}}', 'GH-0001'),
+      }),
+    ).toBeDefined();
+    expect(onPhone.getByRole('link', { name: words.reconcile.back })).toBeDefined();
+    expect(onPhone.getByRole('link', { name: words.staff.call }).getAttribute('href')).toMatch(
+      /^tel:/,
+    );
+    expect(onPhone.getByRole('group', { name: words.orders.requestActs })).toBeDefined();
+    // The driver as a field and the order it came from as one press, open with no fold of their own.
+    expect(onPhone.getByText(words.orders.driver)).toBeDefined();
+    expect(onPhone.getByRole('button', { name: new RegExp(words.orders.fromOrder) })).toBeDefined();
+    expect(onPhone.queryByRole('button', { name: words.orders.driver })).toBeNull();
+    // The customer and the goods are folds with their grey lines, closed.
+    for (const title of [words.orders.customer, words.orders.lines]) {
+      expect(onPhone.getByRole('button', { name: title }).getAttribute('aria-expanded')).toBe(
+        'false',
+      );
+    }
+    expect(onPhone.getByRole('button', { name: words.parts.dangerZone })).toBeDefined();
+  });
+
+  it('draws the driver’s request with nothing folded: the customer and the goods open under their titles, the main press full width', () => {
+    const onPhone = stateOf('The phone page', 'One request');
+    expect(onPhone.getByRole('link', { name: words.myDeliveries.back })).toBeDefined();
+    for (const title of [words.orders.customer, words.orders.lines]) {
+      expect(onPhone.getByRole('heading', { level: 3, name: title })).toBeDefined();
+      expect(onPhone.queryByRole('button', { name: title })).toBeNull();
+    }
+    const main = onPhone.getByRole('button', { name: words.myDeliveries.deliver });
+    expect(main.style.width).toBe('100%');
   });
 });
