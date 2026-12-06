@@ -116,7 +116,12 @@ export function useLoad<T>(
     status,
     data: status === 'ready' ? (query.data as T) : null,
     checkFailed: query.isError && status === 'ready',
-    put: (doc: T) => void client.setQueryData(key, doc),
+    // A read already on its way would overwrite the record, so it is cancelled first.
+    put: (doc: T) => {
+      void client.cancelQueries({ queryKey: key, exact: true }).then(() => {
+        client.setQueryData(key, doc);
+      });
+    },
     reload: () => void client.resetQueries({ queryKey: key, exact: true }),
   };
 }

@@ -96,8 +96,25 @@ describe('a read that is read again', () => {
   it('put keeps a record under the read’s own key', async () => {
     const { client, hook } = setup(vi.fn().mockResolvedValue('first'));
     await waitFor(() => expect(hook.result.current.status).toBe('ready'));
-    act(() => hook.result.current.put('written'));
+    await act(async () => hook.result.current.put('written'));
     expect(client.getQueryData(['k'])).toBe('written');
     await waitFor(() => expect(hook.result.current.data).toBe('written'));
+  });
+
+  it('put wins over a read asked before it that answers after it', async () => {
+    let answer: (value: string) => void = () => {};
+    const load = vi
+      .fn()
+      .mockResolvedValueOnce('waiting')
+      .mockImplementationOnce(() => new Promise<string>((resolve) => (answer = resolve)));
+    const { client, hook } = setup(load);
+    await waitFor(() => expect(hook.result.current.status).toBe('ready'));
+    void act(() => client.refetchQueries({ queryKey: ['k'] }));
+    await waitFor(() => expect(load).toHaveBeenCalledTimes(2));
+
+    await act(async () => hook.result.current.put('sent'));
+    await act(async () => answer('waiting'));
+    expect(client.getQueryData(['k'])).toBe('sent');
+    await waitFor(() => expect(hook.result.current.data).toBe('sent'));
   });
 });
