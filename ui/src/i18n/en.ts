@@ -1350,6 +1350,7 @@ export const en = {
       cancelled: 'Order cancelled.',
     },
     requestTitle: 'Delivery request {{number}}',
+    requestActs: 'The delivery request’s acts',
     requestNumber: 'Request #',
     orderNumber: 'Order #',
     addressHeading: 'Delivery address',

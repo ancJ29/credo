@@ -1,8 +1,9 @@
 import { can, type DeliveryDoc, type Language } from '@credo/shared';
-import { Anchor, Paper, Stack, Text } from '@mantine/core';
+import { Anchor, Stack, Text } from '@mantine/core';
+import { IconPhone } from '@tabler/icons-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useParams } from 'react-router';
+import { Link, useNavigate, useParams } from 'react-router';
 import { shownDay } from '../../day';
 import { Loaded } from '../../frame/Loaded';
 import {
@@ -15,15 +16,27 @@ import {
 } from '../../parts/OrderParts';
 import { useMoney } from '../../number';
 import { type PageProps, refusal, useLoad } from '../../page';
-import { TYPE } from '../../design-system/tokens';
+import { ICON_SIZES, TYPE } from '../../design-system/tokens';
 import { ActionButton } from '../../components/atoms/ActionButton';
 import { CopyFailed } from '../../parts/CopyAge';
 import { PageShell } from '../../parts/PageShell';
 import { FormMessage } from '../../components/molecules/FormMessage';
+import { DetailField } from '../../components/molecules/DetailField';
+import { GroupedList } from '../../components/molecules/GroupedList';
+import { QuickActs, type QuickAct } from '../../components/atoms/QuickActs';
+import { Panel } from '../../components/organisms/Panel';
+import { SectionCard } from '../../components/organisms/SectionCard';
+import { callHref } from '../../staffNames';
+import { usePhone } from '../../usePhone';
+import { usePullMark } from '../../usePull';
+
+const textOf = (value: unknown) => (typeof value === 'string' ? value : '');
 
 /** A delivery request opened to be read: its number, day and driver, the order it came from, the
  * customer with their phone and address, the lines and the total to collect, and for a delivered one
- * its photo. The office cancels a waiting one after a check; its order then offers to send it again. */
+ * its photo. The office cancels a waiting one after a check; its order then offers to send it again.
+ * On a phone it is a card and a register: the way back over the title, the call under the card, the
+ * driver and the order it came from open, then the customer, the goods and the photo each a fold. */
 export function DeliveryPage(page: PageProps) {
   const { api } = page;
   const { day = '', id = '' } = useParams();
@@ -31,6 +44,10 @@ export function DeliveryPage(page: PageProps) {
   const language = i18n.language as Language;
   const money = useMoney();
   const loaded = useLoad(['delivery', day, id], () => api.getDelivery(day, id), page);
+  const navigate = useNavigate();
+  const phone = usePhone();
+  // A pull from the page's top reads the request again with what is drawn kept, while the page is read.
+  const pulling = usePullMark(loaded.check, phone, t('common.copyRefresh'));
   const [outcome, setOutcome] = useState<Outcome<DeliveryDoc>>(null);
   const [busy, setBusy] = useState(false);
   const [cancelled, setCancelled] = useState(false);
@@ -59,15 +76,35 @@ export function DeliveryPage(page: PageProps) {
     else loaded.put(current);
   }
 
+  // The call under the card, where the customer has a number; a phone's row alone.
+  const call = doc ? callHref(textOf(doc.request.customer.extra['phone'])) : undefined;
+  const quick: QuickAct[] = call
+    ? [
+        {
+          key: 'call',
+          label: t('staff.call'),
+          icon: <IconPhone size={ICON_SIZES.button} />,
+          href: call,
+          only: 'phone',
+        },
+      ]
+    : [];
+
   return (
     <Loaded status={loaded.status} onRetry={loaded.reload}>
       {doc && (
         <PageShell
           title={t('orders.requestTitle', { number: doc.request.number })}
+          back={{ href: `/deliveries?day=${doc.request.day}`, children: t('reconcile.back') }}
+          card={{
+            words: t('orders.forDay', { day: shownDay(doc.request.day, language) }),
+            parent: t('nav.short.deliveries'),
+          }}
           recordStatus={doc.request.state}
           status="ready"
           onRetry={loaded.reload}
         >
+          {pulling}
           <CopyFailed failed={loaded.checkFailed} />
           {cancelled && (
             <FormMessage
@@ -90,28 +127,67 @@ export function DeliveryPage(page: PageProps) {
             conflict={t('orders.conflict')}
             onTheirs={showTheirs}
           />
-          <Paper withBorder p="md">
-            <Stack gap="sm">
-              <Text>{t('orders.forDay', { day: shownDay(doc.request.day, language) })}</Text>
-              <Text>{t('orders.byDriver', { name: doc.request.driver.name })}</Text>
-              <Text>
-                {t('orders.fromOrder')}{' '}
-                <Anchor
-                  component={Link}
-                  to={`/orders/${doc.request.order.day}/${doc.request.order.id}`}
-                >
-                  {doc.request.order.number}
-                </Anchor>
+          {phone ? (
+            <>
+              {quick.length > 0 && <QuickActs label={t('orders.requestActs')} acts={quick} />}
+              <SectionCard fold bare title={t('orders.driver')}>
+                <DetailField label={t('orders.driver')} value={doc.request.driver.name} />
+                <GroupedList
+                  groups={[
+                    {
+                      key: 'order',
+                      rows: [
+                        {
+                          key: doc.request.order.id,
+                          name: t('orders.fromOrder'),
+                          line: doc.request.order.number,
+                          onOpen: () =>
+                            void navigate(
+                              `/orders/${doc.request.order.day}/${doc.request.order.id}`,
+                            ),
+                        },
+                      ],
+                    },
+                  ]}
+                />
+              </SectionCard>
+              <SectionCard fold title={t('orders.customer')} line={doc.request.customer.name}>
+                <CustomerBlock customer={doc.request.customer} />
+              </SectionCard>
+              <SectionCard
+                fold
+                title={t('orders.lines')}
+                line={t('orders.collect', { total: money(doc.request.total) })}
+              >
+                <LinesTable lines={doc.request.lines} total={doc.request.total} />
+              </SectionCard>
+            </>
+          ) : (
+            <>
+              <Panel>
+                <Stack gap="sm">
+                  <Text>{t('orders.forDay', { day: shownDay(doc.request.day, language) })}</Text>
+                  <Text>{t('orders.byDriver', { name: doc.request.driver.name })}</Text>
+                  <Text>
+                    {t('orders.fromOrder')}{' '}
+                    <Anchor
+                      component={Link}
+                      to={`/orders/${doc.request.order.day}/${doc.request.order.id}`}
+                    >
+                      {doc.request.order.number}
+                    </Anchor>
+                  </Text>
+                  <CustomerBlock customer={doc.request.customer} />
+                </Stack>
+              </Panel>
+              <LinesTable lines={doc.request.lines} total={doc.request.total} />
+              <Text {...TYPE.bodyStrong}>
+                {t('orders.collect', { total: money(doc.request.total) })}
               </Text>
-              <CustomerBlock customer={doc.request.customer} />
-            </Stack>
-          </Paper>
-          <LinesTable lines={doc.request.lines} total={doc.request.total} />
-          <Text {...TYPE.bodyStrong}>
-            {t('orders.collect', { total: money(doc.request.total) })}
-          </Text>
+            </>
+          )}
           {doc.request.state === 'delivered' && (
-            <ProofPhoto page={page} day={doc.request.day} id={doc.request.id} />
+            <ProofPhoto page={page} day={doc.request.day} id={doc.request.id} fold={phone} />
           )}
           {doc.request.state === 'waiting' && can(page.user, 'orders.canEdit') && (
             <CancelPanel

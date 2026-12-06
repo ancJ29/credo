@@ -56,6 +56,7 @@ import { ActionRow } from '../components/atoms/ActionRow';
 import { CopyText } from '../components/molecules/CopyText';
 import { DataTable } from '../components/molecules/DataTable';
 import { DetailField } from '../components/molecules/DetailField';
+import { GroupedList } from '../components/molecules/GroupedList';
 import { FormMessage } from '../components/molecules/FormMessage';
 import { Dialog } from '../components/organisms/Dialog';
 import { PageHeader } from '../components/organisms/PageHeader';
@@ -164,6 +165,10 @@ function Request({ step }: { step: Step }) {
       <PageShell
         title={t('orders.requestTitle', { number: NUMBER })}
         back={{ href: `/my-deliveries`, children: t('myDeliveries.back') }}
+        card={{
+          words: t('orders.forDay', { day: shownDay(DAY, i18n.language as 'vi' | 'en') }),
+          parent: t('nav.myDeliveries'),
+        }}
         recordStatus={state}
         status="ready"
       >
@@ -171,8 +176,7 @@ function Request({ step }: { step: Step }) {
           <FormMessage kind="error">{t('myDeliveries.cancelled')}</FormMessage>
         )}
         {step === 'delivered' && <FormMessage kind="success">{t('myDeliveries.done')}</FormMessage>}
-        <Panel>
-          <Text>{t('orders.forDay', { day: shownDay(DAY, i18n.language as 'vi' | 'en') })}</Text>
+        <SectionCard record title={t('orders.customer')}>
           <CustomerBlock
             customer={{
               id: 'sample',
@@ -181,28 +185,32 @@ function Request({ step }: { step: Step }) {
               extra: { phone: words.phone, address: words.shopAddress },
             }}
           />
-        </Panel>
-        <RecordLines
-          headings={{
-            product: t('orders.product'),
-            unit: t('orders.unit'),
-            price: t('orders.price'),
-            quantity: t('orders.quantity'),
-            amount: t('orders.amount'),
-          }}
-          lines={sample.lines}
-          total={{ label: t('orders.total'), amount: money(sample.total) }}
-        />
+        </SectionCard>
+        <SectionCard record title={t('orders.lines')}>
+          <RecordLines
+            headings={{
+              product: t('orders.product'),
+              unit: t('orders.unit'),
+              price: t('orders.price'),
+              quantity: t('orders.quantity'),
+              amount: t('orders.amount'),
+            }}
+            lines={sample.lines}
+            total={{ label: t('orders.total'), amount: money(sample.total) }}
+          />
+        </SectionCard>
         <Text fw={WEIGHTS.title} size="lg">
           {t('orders.collect', { total: t('orders.money', { amount: priceOf(total, language) }) })}
         </Text>
         {step === 'delivered' && (
-          <Panel title={t('orders.proofTitle')}>
+          <SectionCard record title={t('orders.proofTitle')}>
             <Image src={PHOTO} alt={t('orders.proofAlt')} radius="md" />
-          </Panel>
+          </SectionCard>
         )}
         {step === 'waiting' && (
-          <ActionButton meaning="main">{t('myDeliveries.deliver')}</ActionButton>
+          <ActionButton meaning="main" wide>
+            {t('myDeliveries.deliver')}
+          </ActionButton>
         )}
         {(step === 'photo' || step === 'failed') && (
           <Stack gap="sm">
@@ -211,8 +219,12 @@ function Request({ step }: { step: Step }) {
             )}
             <Text {...TYPE.bodyStrong}>{t('myDeliveries.photoTitle')}</Text>
             <Image src={PHOTO} alt={t('myDeliveries.photoAlt')} radius="md" />
-            <ActionButton meaning="main">{t('myDeliveries.send')}</ActionButton>
-            <ActionButton meaning="other">{t('myDeliveries.again')}</ActionButton>
+            <ActionButton meaning="main" wide>
+              {t('myDeliveries.send')}
+            </ActionButton>
+            <ActionButton meaning="other" wide>
+              {t('myDeliveries.again')}
+            </ActionButton>
           </Stack>
         )}
       </PageShell>
@@ -228,6 +240,104 @@ export const PhonePageStates = [
   { name: 'Delivered', node: <Request step="delivered" />, phone: true as const },
   { name: 'A send that failed', node: <Request step="failed" />, phone: true as const },
   { name: 'Cancelled by the office', node: <Request step="cancelled" />, phone: true as const },
+];
+
+/** The office's delivery request on a phone, from the screen's own parts: the way back over the card (the day its line, no code), the call under it, the driver as a field and the order it came from as one press (an open register row with no head), then the customer and the goods each a fold with its grey line, the cancel the register's red row. The width is the frame's own. */
+function OfficeRequestSample() {
+  const { t, i18n } = useTranslation();
+  const language = useLanguage();
+  const words = SAMPLES[language];
+  const money = useMoney();
+  const sample = useSampleLines();
+  const collect = t('orders.collect', {
+    total: t('orders.money', { amount: priceOf(totalOf(language), language) }),
+  });
+  const acts: QuickAct[] = [
+    {
+      key: 'call',
+      label: t('staff.call'),
+      icon: <IconPhone size={ICON_SIZES.button} />,
+      href: `tel:${words.phone.replace(/\s/g, '')}`,
+      only: 'phone',
+    },
+  ];
+  return (
+    <Stack p="md">
+      <PageShell
+        title={t('orders.requestTitle', { number: NUMBER })}
+        back={{ href: '#', children: t('reconcile.back') }}
+        card={{
+          words: t('orders.forDay', { day: shownDay(DAY, i18n.language as 'vi' | 'en') }),
+          parent: t('nav.short.deliveries'),
+        }}
+        recordStatus="waiting"
+        status="ready"
+      >
+        <QuickActs label={t('orders.requestActs')} acts={acts} />
+        <SectionCard fold bare title={t('orders.driver')}>
+          <DetailField label={t('orders.driver')} value={words.people[1].name} />
+          <GroupedList
+            groups={[
+              {
+                key: 'order',
+                rows: [
+                  {
+                    key: 'order',
+                    name: t('orders.fromOrder'),
+                    line: 'DH-0001',
+                    onOpen: NOTHING,
+                  },
+                ],
+              },
+            ]}
+          />
+        </SectionCard>
+        <SectionCard fold title={t('orders.customer')} line={words.people[0].name}>
+          <CustomerBlock
+            customer={{
+              id: 'sample',
+              code: 'KH-0001',
+              name: words.people[0].name,
+              extra: { phone: words.phone, address: words.shopAddress },
+            }}
+          />
+        </SectionCard>
+        <SectionCard fold title={t('orders.lines')} line={collect}>
+          <RecordLines
+            headings={{
+              product: t('orders.product'),
+              unit: t('orders.unit'),
+              price: t('orders.price'),
+              quantity: t('orders.quantity'),
+              amount: t('orders.amount'),
+            }}
+            lines={sample.lines}
+            total={{ label: t('orders.total'), amount: money(sample.total) }}
+          />
+        </SectionCard>
+        <DangerZone
+          collapsible
+          rows={[
+            {
+              title: t('orders.cancelRequest'),
+              line: t('orders.cancelRequestText'),
+              icon: <IconTrash size={ICON_SIZES.field} />,
+              onAct: NOTHING,
+            },
+          ]}
+        />
+      </PageShell>
+    </Stack>
+  );
+}
+
+/** The office's request on a phone: its own state, spread at the end of the record page's. */
+const OfficeRequestStates = [
+  {
+    name: 'A delivery request on a phone',
+    node: <OfficeRequestSample />,
+    phone: true as const,
+  },
 ];
 
 /** A customer the list page's samples hold: its code, and the words of the sample people. */
@@ -1366,6 +1476,7 @@ export const RecordPageStates = [
   { name: 'On a phone', node: <RecordPage state="phone" />, phone: true as const },
   { name: 'Editing on a phone', node: <RecordPage state="phoneEditing" />, phone: true as const },
   { name: 'Locked on a phone', node: <RecordPage state="phoneLocked" />, phone: true as const },
+  ...OfficeRequestStates,
 ];
 
 /** The settings page as the company's own draws it: four titled blocks (the name with its formatted name and description, the two logos from the photos, each with its choose and remove, the palette, the colour and the three switches, the languages) beside a preview of the header and the sign-in card, which comes first on a phone; `saved` says so by the title, `refused` says why above them and under the logo. */

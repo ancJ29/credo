@@ -210,6 +210,93 @@ describe('a delivery request opened', () => {
   });
 });
 
+describe('a delivery request opened on a phone', () => {
+  const title = (request: { number: string }) =>
+    words.orders.requestTitle.replace('{{number}}', request.number);
+
+  it('is a card and a register: its title whole under the way back to that day’s deliveries, the call under it, the driver and the order open, the customer and the goods folded with their lines, and the cancel the last row', async () => {
+    atWidth('phone');
+    const drawn = openApp(at(waiting), { as: LAN });
+
+    expect(await heading(title(waiting))).toBeTruthy();
+    expect(screen.getByRole('link', { name: words.reconcile.back }).getAttribute('href')).toBe(
+      `/deliveries?day=${waiting.day}`,
+    );
+    const acts = screen.getByRole('group', { name: words.orders.requestActs });
+    expect(within(acts).getByRole('link', { name: words.staff.call }).getAttribute('href')).toMatch(
+      /^tel:/,
+    );
+    // The driver as a field, the order as one press; neither is a fold.
+    expect(screen.getByText(waiting.driver.name)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: words.orders.driver })).toBeNull();
+    // The customer and the goods are folds, each saying what it holds, closed.
+    const customer = screen.getByRole('button', { name: words.orders.customer });
+    const lines = screen.getByRole('button', { name: words.orders.lines });
+    expect(customer.getAttribute('aria-expanded')).toBe('false');
+    expect(lines.getAttribute('aria-expanded')).toBe('false');
+    expect(customer.getAttribute('aria-describedby')).toBeTruthy();
+    expect(document.getElementById(lines.getAttribute('aria-describedby')!)!.textContent).toBe(
+      words.orders.collect.replace('{{total}}', money(waiting.total)),
+    );
+    await userEvent.click(lines);
+    expect(lines.getAttribute('aria-expanded')).toBe('true');
+    expect(screen.getByText(waiting.lines[0].name, { exact: false })).toBeTruthy();
+    // No proof of a request not delivered, and the cancel is the register's last row.
+    expect(screen.queryByRole('button', { name: words.orders.proofTitle })).toBeNull();
+    expect(screen.getByRole('button', { name: words.parts.dangerZone })).toBeTruthy();
+    // The press on the order opens it.
+    await userEvent.click(screen.getByRole('button', { name: new RegExp(words.orders.fromOrder) }));
+    expect(
+      await heading(words.orders.orderTitle.replace('{{number}}', waiting.order.number)),
+    ).toBeTruthy();
+    expect(drawn.api.getDelivery).toHaveBeenCalled();
+  });
+
+  it('keeps the call out where the customer has no number, and the cancel out of a cancelled one', async () => {
+    atWidth('phone');
+    openApp(at(cancelled), {
+      as: LAN,
+      override: (spied) =>
+        spied.getDelivery.mockResolvedValue({
+          request: { ...cancelled, customer: { ...cancelled.customer, extra: {} } },
+          version: 'g2',
+        }),
+    });
+
+    expect(await heading(title(cancelled))).toBeTruthy();
+    expect(screen.getByRole('link', { name: words.reconcile.back })).toBeTruthy();
+    expect(screen.queryByRole('group', { name: words.orders.requestActs })).toBeNull();
+    expect(screen.queryByRole('button', { name: words.parts.dangerZone })).toBeNull();
+  });
+
+  it('a delivered one folds its proof, closed until a press opens it and shows the photo', async () => {
+    atWidth('phone');
+    const delivered = today.find((one) => one.state === 'delivered')!;
+    openApp(at(delivered), { as: LAN });
+
+    expect(await heading(title(delivered))).toBeTruthy();
+    const proof = screen.getByRole('button', { name: words.orders.proofTitle });
+    expect(proof.getAttribute('aria-expanded')).toBe('false');
+    await userEvent.click(proof);
+    const picture = await screen.findByRole('img', { name: words.orders.proofAlt });
+    expect(picture.getAttribute('src')).toBe(DEMO_DELIVERY_PHOTOS[delivered.id]);
+  });
+});
+
+describe('a delivery request opened on a PC', () => {
+  it('has the way back to that day’s deliveries above its title, and its facts in one frame', async () => {
+    openApp(at(waiting), { as: LAN });
+
+    expect(
+      await heading(words.orders.requestTitle.replace('{{number}}', waiting.number)),
+    ).toBeTruthy();
+    expect(screen.getByRole('link', { name: words.reconcile.back }).getAttribute('href')).toBe(
+      `/deliveries?day=${waiting.day}`,
+    );
+    expect(screen.queryByRole('button', { name: words.orders.customer })).toBeNull();
+  });
+});
+
 describe('a delivered request', () => {
   const delivered = today.find((one) => one.state === 'delivered')!;
 

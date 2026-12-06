@@ -1343,6 +1343,7 @@ export const vi: Dictionary = {
       cancelled: 'Đã hủy đơn hàng.',
     },
     requestTitle: 'Yêu cầu giao hàng {{number}}',
+    requestActs: 'Thao tác với yêu cầu giao hàng',
     requestNumber: 'Mã yêu cầu',
     orderNumber: 'Mã đơn hàng',
     addressHeading: 'Địa chỉ giao hàng',

@@ -1,5 +1,5 @@
 import { type Language, photoAddressRequestOf } from '@credo/shared';
-import { Image, Paper, Stack, Text, Title } from '@mantine/core';
+import { Image, Stack, Text, Title } from '@mantine/core';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router';
@@ -13,12 +13,17 @@ import { ActionButton } from '../../components/atoms/ActionButton';
 import { CopyFailed } from '../../parts/CopyAge';
 import { PageShell } from '../../parts/PageShell';
 import { FormMessage } from '../../components/molecules/FormMessage';
+import { Panel } from '../../components/organisms/Panel';
+import { SectionCard } from '../../components/organisms/SectionCard';
+import { usePhone } from '../../usePhone';
+import { usePullMark } from '../../usePull';
 
 /**
  * One of the driver's requests opened on the phone: the customer, the goods and the money to
  * collect, and for a waiting one a single button, Delivered, which opens the camera. The photo is
  * made small and shown before it is sent, to send or to take again; a send that fails keeps it.
  * The office having cancelled the request first, the driver reads so and nothing is delivered.
+ * On a phone nothing folds: the card, then the customer, the goods and the money open, the presses full width.
  */
 export function MyDeliveryPage(page: PageProps) {
   const { api } = page;
@@ -26,6 +31,10 @@ export function MyDeliveryPage(page: PageProps) {
   const { t, i18n } = useTranslation();
   const money = useMoney();
   const loaded = useLoad(['delivery', day, id], () => api.getDelivery(day, id), page);
+  const phone = usePhone();
+  // A pull from the page's top reads the request again with what is drawn kept, while the page is read.
+  const pulling = usePullMark(loaded.check, phone, t('common.copyRefresh'));
+  const language = i18n.language as Language;
   /** The photo as it will be sent: made small, kept until it is sent. */
   const [photo, setPhoto] = useState<string | null>(null);
   const [problem, setProblem] = useState<'unusable' | 'failed' | null>(null);
@@ -73,10 +82,15 @@ export function MyDeliveryPage(page: PageProps) {
         <PageShell
           title={t('orders.requestTitle', { number: doc.request.number })}
           back={{ href: '/my-deliveries', children: t('myDeliveries.back') }}
+          card={{
+            words: t('orders.forDay', { day: shownDay(doc.request.day, language) }),
+            parent: t('nav.myDeliveries'),
+          }}
           recordStatus={doc.request.state}
           status="ready"
           onRetry={loaded.reload}
         >
+          {pulling}
           <CopyFailed failed={loaded.checkFailed} />
           {doc.request.state === 'cancelled' && (
             <FormMessage kind="error">{t('myDeliveries.cancelled')}</FormMessage>
@@ -84,17 +98,26 @@ export function MyDeliveryPage(page: PageProps) {
           {doc.request.state === 'delivered' && (
             <FormMessage kind="success">{t('myDeliveries.done')}</FormMessage>
           )}
-          <Paper withBorder p="md">
-            <Stack gap="sm">
-              <Text>
-                {t('orders.forDay', {
-                  day: shownDay(doc.request.day, i18n.language as Language),
-                })}
-              </Text>
-              <CustomerBlock customer={doc.request.customer} />
-            </Stack>
-          </Paper>
-          <LinesTable lines={doc.request.lines} total={doc.request.total} />
+          {phone ? (
+            <>
+              <SectionCard record title={t('orders.customer')}>
+                <CustomerBlock customer={doc.request.customer} />
+              </SectionCard>
+              <SectionCard record title={t('orders.lines')}>
+                <LinesTable lines={doc.request.lines} total={doc.request.total} />
+              </SectionCard>
+            </>
+          ) : (
+            <>
+              <Panel>
+                <Stack gap="sm">
+                  <Text>{t('orders.forDay', { day: shownDay(doc.request.day, language) })}</Text>
+                  <CustomerBlock customer={doc.request.customer} />
+                </Stack>
+              </Panel>
+              <LinesTable lines={doc.request.lines} total={doc.request.total} />
+            </>
+          )}
           <Text fw={WEIGHTS.title} size="lg">
             {t('orders.collect', { total: money(doc.request.total) })}
           </Text>
@@ -121,17 +144,26 @@ export function MyDeliveryPage(page: PageProps) {
                 <FormMessage kind="error">{t('myDeliveries.sendFailed')}</FormMessage>
               )}
               {photo === null ? (
-                <ActionButton meaning="main" onClick={() => camera.current?.click()}>
+                <ActionButton meaning="main" wide={phone} onClick={() => camera.current?.click()}>
                   {t('myDeliveries.deliver')}
                 </ActionButton>
               ) : (
                 <>
                   <Title order={3}>{t('myDeliveries.photoTitle')}</Title>
                   <Image src={photo} alt={t('myDeliveries.photoAlt')} radius="md" />
-                  <ActionButton meaning="main" busy={busy} onClick={() => void send(doc.version)}>
+                  <ActionButton
+                    meaning="main"
+                    wide={phone}
+                    busy={busy}
+                    onClick={() => void send(doc.version)}
+                  >
                     {t('myDeliveries.send')}
                   </ActionButton>
-                  <ActionButton meaning="other" onClick={() => camera.current?.click()}>
+                  <ActionButton
+                    meaning="other"
+                    wide={phone}
+                    onClick={() => camera.current?.click()}
+                  >
                     {t('myDeliveries.again')}
                   </ActionButton>
                 </>

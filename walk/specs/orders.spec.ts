@@ -369,6 +369,13 @@ async function walk(page: Page, language: Language, width: number) {
   await expect(
     title(words.orders.requestTitle.replace('{{number}}', delivered.number)),
   ).toBeVisible();
+  // On a phone the proof is a fold, closed when the page opens; its photo is read at the first opening.
+  if (width < WIDTHS.tablet) {
+    await page
+      .getByRole('main')
+      .getByRole('button', { name: exactly(words.orders.proofTitle), expanded: false })
+      .click();
+  }
   const proof = page.getByRole('img', { name: words.orders.proofAlt });
   await expect(proof).toBeVisible();
   await expect(proof).toHaveJSProperty('complete', true);
@@ -406,6 +413,13 @@ async function walk(page: Page, language: Language, width: number) {
   await expect(
     title(words.orders.requestTitle.replace('{{number}}', waiting.number)),
   ).toBeVisible();
+  // On a phone the proof is a fold, closed when the page opens; its photo is read at the first opening.
+  if (width < WIDTHS.tablet) {
+    await page
+      .getByRole('main')
+      .getByRole('button', { name: exactly(words.orders.proofTitle), expanded: false })
+      .click();
+  }
   await expect(page.getByRole('alert')).toContainText(words.orders.proofMissing);
   await at('orders-15-photo-missing');
 

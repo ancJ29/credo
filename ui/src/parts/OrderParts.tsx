@@ -260,9 +260,18 @@ export function OutcomeAlert<Doc>({
   );
 }
 
-/** A delivered request's photo, drawn from the address its own route gives. A picture that never
- * arrived leaves an address that leads nowhere: the page then says so, never a broken picture. */
-export function ProofPhoto({ page, day, id }: { page: PageProps; day: string; id: string }) {
+/** A delivered request's photo, drawn from the address its own route gives, in a record's section (the register's open row on a phone, a card from 768). Given `fold`, on a phone the section is a fold, closed when the page opens, and the photo is read at its first opening. A picture that never arrived leaves an address that leads nowhere: the page then says so, never a broken picture. */
+export function ProofPhoto({
+  page,
+  day,
+  id,
+  fold,
+}: {
+  page: PageProps;
+  day: string;
+  id: string;
+  fold?: boolean;
+}) {
   const { t } = useTranslation();
   const loaded = useLoad(
     ['delivery-photo', day, id],
@@ -274,23 +283,20 @@ export function ProofPhoto({ page, day, id }: { page: PageProps; day: string; id
   );
   const [missing, setMissing] = useState(false);
   return (
-    <Paper withBorder p="md">
-      <Stack gap="sm">
-        <Title order={3}>{t('orders.proofTitle')}</Title>
-        <Loaded status={loaded.status} onRetry={loaded.reload}>
-          {loaded.data &&
-            (missing ? (
-              <FormMessage kind="warning">{t('orders.proofMissing')}</FormMessage>
-            ) : (
-              <Image
-                src={loaded.data.url}
-                alt={t('orders.proofAlt')}
-                radius="md"
-                onError={() => setMissing(true)}
-              />
-            ))}
-        </Loaded>
-      </Stack>
-    </Paper>
+    <SectionCard record fold={fold ? true : undefined} title={t('orders.proofTitle')}>
+      <Loaded status={loaded.status} onRetry={loaded.reload}>
+        {loaded.data &&
+          (missing ? (
+            <FormMessage kind="warning">{t('orders.proofMissing')}</FormMessage>
+          ) : (
+            <Image
+              src={loaded.data.url}
+              alt={t('orders.proofAlt')}
+              radius="md"
+              onError={() => setMissing(true)}
+            />
+          ))}
+      </Loaded>
+    </SectionCard>
   );
 }
